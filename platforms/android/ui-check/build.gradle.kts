@@ -48,7 +48,7 @@ val generateR = tasks.register("generateR") {
     doLast {
         val names = sortedMapOf<String, MutableSet<String>>()
         fun add(type: String, name: String) = names.getOrPut(type) { sortedSetOf() }.add(name)
-        val valueTag = Regex("<(string|plurals|string-array|color|dimen|bool|integer)\\s+name=\"([A-Za-z0-9_]+)\"")
+        val valueTag = Regex("<(string|plurals|string-array|color|dimen|bool|integer|drawable|style)\\s+name=\"([A-Za-z0-9_.]+)\"")
         resDir.listFiles().orEmpty().filter { it.isDirectory }.forEach { dir ->
             val type = dir.name.substringBefore('-')
             dir.listFiles().orEmpty().forEach { file ->
@@ -58,7 +58,7 @@ val generateR = tasks.register("generateR") {
                             "string-array" -> "array"
                             else -> t
                         }
-                        add(kind, m.groupValues[2])
+                        add(kind, m.groupValues[2].replace('.', '_'))
                     }
                 } else {
                     add(type, file.name.substringBefore('.'))

@@ -77,6 +77,13 @@ data class CoreState(
     val currentLyrics: LyricsSnapshot?
         get() = lyrics?.takeIf { it.uid == nowPlaying?.uid }
 
+    /**
+     * The core has not said yet whether the song playing has lyrics: the slice is still the last song's. With a
+     * busy source that can take a minute (docs/busy-sources.md), in which nothing says that it has none.
+     */
+    val lyricsPending: Boolean
+        get() = nowPlaying != null && lyrics?.uid != nowPlaying.uid
+
     val isBuffering: Boolean
         get() = bufferingUid != null && bufferingUid == nowPlaying?.uid
 }

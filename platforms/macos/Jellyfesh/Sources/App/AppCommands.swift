@@ -1,12 +1,10 @@
 // The menu bar: the app menu's About Jellyfesh and Settings… (pages of the main window, ADR-0023),
 // File (playlists, folders, plugins), View (sections, search, Now Playing, Desktop Lyrics) and
-// Controls (transport, volume, shuffle and repeat), with the keys every Jellyfesh shares
-// (docs/ui.md, "Keyboard"). Space (play and pause), Shift-Right and Shift-Left (skip 5 seconds)
-// and Esc (back) go through SharedKeyMonitor instead of key equivalents, so text fields keep them;
-// the skip items also answer Option-Command-arrows, as before. Items that show a page open the main
-// window first, as it may be closed while music plays. View › Open Mini Player is ⌥⌘M; View › Show
-// Translations is ⌥⌘T, beside Lyrics (⌥⌘L) and Up Next (⌥⌘U), while the song has a translation
-// (ADR-0038); View › Refresh (⌘R) reloads the page shown (ADR-0044).
+// Controls (transport, volume, shuffle and repeat). An item of a command has the first of its keys with ⌘,
+// as the look lists them (ADR-0052): the Mac's own (⌘1 to ⌘8 for the places, ⌘F, ⌘R, ⌘L…) or the person's;
+// Space, Shift with the arrows and Esc have none, and go through KeyMonitor, so text fields keep them. File's
+// keys and ⌘J are the app's own and stay. Items that show a page open the main window first, as it may be
+// closed while music plays.
 
 import SwiftUI
 
@@ -40,13 +38,13 @@ struct AppCommands: Commands {
 /// View menu, before the Window menu's Minimize All (also ⌥⌘M while Option is held), so the
 /// shortcut reaches it first.
 private struct MiniPlayerMenuItem: View {
-    let miniPlayer: MiniPlayerStore
+    let model: AppModel
 
     var body: some View {
-        Button(miniPlayer.shown ? LocalizedStringKey("Close Mini Player") : LocalizedStringKey("Open Mini Player")) {
-            miniPlayer.toggle()
+        Button(model.miniPlayer.shown ? LocalizedStringKey("Close Mini Player") : LocalizedStringKey("Open Mini Player")) {
+            model.perform(.miniPlayer)
         }
-        .keyboardShortcut("m", modifiers: [.command, .option])
+        .keyboardShortcut(model.menuKey(.miniPlayer))
     }
 }
 
@@ -73,7 +71,7 @@ private struct SettingsMenuItem: View {
             openWindow(id: JellyfeshApp.mainWindowID)
             model.openSettings()
         }
-        .keyboardShortcut(",")
+        .keyboardShortcut(model.menuKey(.settings))
     }
 }
 
@@ -131,86 +129,66 @@ private struct ViewMenuItems: View {
     let model: AppModel
     @Environment(\.openWindow) private var openWindow
 
-    private struct Shortcut: Identifiable {
-        var item: SidebarItem
-        var key: KeyEquivalent?
-        var id: SidebarItem { item }
-    }
-
-    /// The places in the sidebar's order (Search has ⌘F). For You (v0.0.10) keeps ⌘1–⌘8 as they
-    /// were and has no key of its own.
-    private let shortcuts: [Shortcut] = [
-        Shortcut(item: .home, key: "1"), Shortcut(item: .forYou, key: nil),
-        Shortcut(item: .albums, key: "2"), Shortcut(item: .artists, key: "3"),
-        Shortcut(item: .songs, key: "4"), Shortcut(item: .playlists, key: "5"), Shortcut(item: .favorites, key: "6"),
-        Shortcut(item: .downloads, key: "7"), Shortcut(item: .sources, key: "8"),
-    ]
-
-    /// A page that can refresh is shown, under no Now Playing, and its Refresh is not running.
-    private var canRefresh: Bool {
-        guard let page = model.refresh.shownPage, !model.router.nowPlayingShown else { return false }
-        return !model.refresh.isRefreshing(page.target)
-    }
+    /// The places in the sidebar's order (Search has an item of its own).
+    private let places: [KeyCommand] = [.home, .forYou, .albums, .artists, .songs, .playlists, .favourites,
+                                        .downloads, .sources]
 
     var body: some View {
-        ForEach(shortcuts) { shortcut in
-            Button(shortcut.item.title) {
+        ForEach(places, id: \.self) { command in
+            Button(command.place?.title ?? "") {
                 openWindow(id: JellyfeshApp.mainWindowID)
-                model.router.showNowPlaying(false, reduceMotion: true)
-                model.router.select(shortcut.item)
+                model.perform(command)
             }
-            .keyboardShortcut(shortcut.key.map { KeyboardShortcut($0) })
+            .keyboardShortcut(model.menuKey(command))
         }
 
         Divider()
 
         Button("Search") {
             openWindow(id: JellyfeshApp.mainWindowID)
-            model.router.focusSearch()
+            model.perform(.search)
         }
-        .keyboardShortcut("f")
+        .keyboardShortcut(model.menuKey(.search))
 
         // The page shown loads again from the library and the sources (ADR-0044).
         Button("Refresh") {
-            model.refresh.refreshShownPage()
+            model.perform(.refresh)
         }
-        .keyboardShortcut("r")
-        .disabled(!canRefresh)
+        .keyboardShortcut(model.menuKey(.refresh))
+        .disabled(!model.canRefresh)
 
         Button(model.router.nowPlayingShown ? LocalizedStringKey("Hide Now Playing") : LocalizedStringKey("Show Now Playing")) {
-            model.router.showNowPlaying(!model.router.nowPlayingShown, reduceMotion: false)
+            model.perform(.nowPlaying)
         }
-        .keyboardShortcut("l")
+        .keyboardShortcut(model.menuKey(.nowPlaying))
         .disabled(!model.playback.hasTrack && !model.router.nowPlayingShown)
 
         Button("Lyrics") {
-            model.router.showNowPlaying(true, panel: .lyrics, reduceMotion: false)
+            model.perform(.lyrics)
         }
-        .keyboardShortcut("l", modifiers: [.command, .option])
+        .keyboardShortcut(model.menuKey(.lyrics))
         .disabled(!model.playback.hasTrack)
 
         Button("Up Next") {
-            model.router.showNowPlaying(true, panel: .queue, reduceMotion: false)
+            model.perform(.queue)
         }
-        .keyboardShortcut("u", modifiers: [.command, .option])
+        .keyboardShortcut(model.menuKey(.queue))
         .disabled(!model.playback.hasTrack)
 
-        // Show Translations, as Now Playing's button (ADR-0038 §2): the setting, while the lyrics
-        // of the song playing have a translation.
         Toggle("Show Translations", isOn: Binding(
             get: { model.settings.current.showTranslation },
             set: { model.settings.setShowTranslation($0) }
         ))
-        .keyboardShortcut("t", modifiers: [.command, .option])
-        .disabled(model.playback.isRemote
-                  || !NowPlayingLinks.hasTranslation(model.lyrics.document(for: model.playback.nowPlaying?.uid)))
+        .keyboardShortcut(model.menuKey(.translations))
+        .disabled(!model.canTranslate)
 
         Divider()
 
-        DesktopLyricsMenuItems(settings: model.settings, desktop: model.desktopLyrics)
+        DesktopLyricsMenuItems(settings: model.settings, desktop: model.desktopLyrics,
+                               key: model.menuKey(.desktopLyrics))
             .disabled(model.startupError != nil)
 
-        MiniPlayerMenuItem(miniPlayer: model.miniPlayer)
+        MiniPlayerMenuItem(model: model)
     }
 }
 
@@ -221,60 +199,61 @@ private struct ControlsMenuItems: View {
 
     var body: some View {
         Button(playback.isPlaying ? LocalizedStringKey("Pause") : LocalizedStringKey("Play")) {
-            playback.togglePlayPause()
+            model.perform(.playPause)
         }
+        .keyboardShortcut(model.menuKey(.playPause))
         .disabled(!playback.hasTrack && playback.queue.length == 0)
 
         Button("Stop") {
-            playback.stop()
+            model.perform(.stop)
         }
-        .keyboardShortcut(".")
+        .keyboardShortcut(model.menuKey(.stop))
         .disabled(!playback.hasTrack)
 
         Divider()
 
         Button("Next") {
-            playback.next()
+            model.perform(.next)
         }
-        .keyboardShortcut(.rightArrow)
+        .keyboardShortcut(model.menuKey(.next))
         .disabled(!playback.hasTrack)
 
         Button("Previous") {
-            playback.previous()
+            model.perform(.previous)
         }
-        .keyboardShortcut(.leftArrow)
+        .keyboardShortcut(model.menuKey(.previous))
         .disabled(!playback.hasTrack)
 
         Button("Skip Forward 5 Seconds") {
-            playback.seek(byUs: 5_000_000)
+            model.perform(.skipForward)
         }
-        .keyboardShortcut(.rightArrow, modifiers: [.command, .option])
+        .keyboardShortcut(model.menuKey(.skipForward))
         .disabled(!playback.hasTrack)
 
         Button("Skip Back 5 Seconds") {
-            playback.seek(byUs: -5_000_000)
+            model.perform(.skipBack)
         }
-        .keyboardShortcut(.leftArrow, modifiers: [.command, .option])
+        .keyboardShortcut(model.menuKey(.skipBack))
         .disabled(!playback.hasTrack)
 
         Divider()
 
         Button("Increase Volume") {
-            playback.nudgeVolume(by: 0.05)
+            model.perform(.volumeUp)
         }
-        .keyboardShortcut(.upArrow)
+        .keyboardShortcut(model.menuKey(.volumeUp))
         .disabled(!playback.showsVolume)
 
         Button("Decrease Volume") {
-            playback.nudgeVolume(by: -0.05)
+            model.perform(.volumeDown)
         }
-        .keyboardShortcut(.downArrow)
+        .keyboardShortcut(model.menuKey(.volumeDown))
         .disabled(!playback.showsVolume)
 
         Button(playback.muted ? LocalizedStringKey("Unmute") : LocalizedStringKey("Mute")) {
-            playback.toggleMute()
+            model.perform(.mute)
         }
-        .keyboardShortcut(.downArrow, modifiers: [.command, .option])
+        .keyboardShortcut(model.menuKey(.mute))
         .disabled(!playback.canMute)
 
         Divider()
@@ -284,6 +263,7 @@ private struct ControlsMenuItems: View {
             get: { playback.shuffle },
             set: { playback.setShuffle($0) }
         ))
+        .keyboardShortcut(model.menuKey(.shuffle))
 
         Picker("Repeat", selection: Binding(
             get: { playback.repeatMode },
@@ -309,12 +289,15 @@ private struct ControlsMenuItems: View {
 struct DesktopLyricsMenuItems: View {
     let settings: SettingsStore
     let desktop: DesktopLyricsStore
+    /// Its shortcut key, in the menu bar.
+    var key: KeyboardShortcut? = nil
 
     var body: some View {
         Toggle("Desktop Lyrics", isOn: Binding(
             get: { settings.current.desktopLyrics },
             set: { settings.setDesktopLyrics($0) }
         ))
+        .keyboardShortcut(key)
         if desktop.shown {
             Button(desktop.locked ? LocalizedStringKey("Unlock Desktop Lyrics") : LocalizedStringKey("Lock Desktop Lyrics")) {
                 desktop.setLocked(!desktop.locked)

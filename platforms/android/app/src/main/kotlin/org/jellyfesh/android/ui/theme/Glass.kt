@@ -4,8 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -14,14 +12,22 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
@@ -33,6 +39,7 @@ import com.skydoves.cloudy.cloudy
 import com.skydoves.cloudy.rememberSky
 import com.skydoves.cloudy.sky
 import org.jellyfesh.android.system.GlassTier
+import org.jellyfesh.android.ui.statusBarInset
 import org.jellyfesh.logic.theme.PanelMaterial
 import org.jellyfesh.shared.glassAlpha
 import org.jellyfesh.tokens.GlassGrade as TokenGrade
@@ -125,23 +132,19 @@ fun GlassSurface(
 ) {
     val colors = Jf.colors
     val effects = Jf.effects
-    val tint = tint(colors, grade, Jf.look.glassRecipe).let { it.copy(alpha = glassAlpha(it.alpha, effects.transparency)) }
+    val tint = shownTint(grade)
     // Opaque glass is the solid Cloud look, and costs no blur.
-    val tier = if (tint.alpha >= 0.999f) GlassTier.Solid else effects.glassTier
+    val tier = if (tint.alpha >= OPAQUE) GlassTier.Solid else effects.glassTier
     val sky = LocalGlassBackdrop.current.sky
-    val edgeColor = colors.glassEdge
     var m = modifier
     when {
         floating -> m = m.jfShadow(2, shape)
         raised -> m = m.jfShadow(1, shape)
     }
     when {
-        tier == GlassTier.Solid ->
-            // Misty Cloud: the solid surface every glass grade falls back to.
-            m = m.background(if (grade == GlassGrade.Clear) colors.cloudSoft else colors.cloud, shape)
-        !blur ->
-            // The tint alone: the surface sits on the field or the backdrop, where a blur would change nothing.
-            m = m.background(tint, shape)
+        // Misty Cloud, the solid surface every glass grade falls back to, or the tint alone: the surface
+        // sits on the field or the backdrop, where a blur would change nothing.
+        tier == GlassTier.Solid || !blur -> m = m.background(stillGlass(grade), shape)
         sky == null ->
             m = m.background(if (grade == GlassGrade.Clear) colors.cloudSoft else colors.cloud, shape)
         tier == GlassTier.Uniform && edge != GlassEdge.None ->
@@ -161,10 +164,37 @@ fun GlassSurface(
             m = m.cloudy(sky = sky, radius = radius, progressive = progressive, tint = tint, shape = shape)
         }
     }
-    // One edge (PRI-02): the full glass edge, the soft one for Clear, which only frames artwork.
-    if (showEdge) m = m.border(1.dp, if (grade == GlassGrade.Clear) colors.glassEdgeSoft else edgeColor, shape)
+    if (showEdge) m = m.border(1.dp, glassEdge(grade), shape)
     Box(m, content = content)
 }
+
+/** One edge (PRI-02): the full glass edge, the soft one for Clear, which only frames artwork. */
+@Composable
+private fun glassEdge(grade: GlassGrade): Color = if (grade == GlassGrade.Clear) Jf.colors.glassEdgeSoft else Jf.colors.glassEdge
+
+/** An alpha from which a tint hides what is behind it. */
+private const val OPAQUE = 0.999f
+
+/** [grade]'s tint in the look's glass, at the person's Transparency. */
+@Composable
+private fun shownTint(grade: GlassGrade): Color =
+    tint(Jf.colors, grade, Jf.look.glassRecipe).let { it.copy(alpha = glassAlpha(it.alpha, Jf.effects.transparency)) }
+
+/** What glass of [grade] without a blur of its own is filled with: its tint, or solid Cloud where glass falls back. */
+@Composable
+private fun stillGlass(grade: GlassGrade): Color {
+    val colors = Jf.colors
+    val tint = shownTint(grade)
+    if (tint.alpha < OPAQUE && Jf.effects.glassTier != GlassTier.Solid) return tint
+    return if (grade == GlassGrade.Clear) colors.cloudSoft else colors.cloud
+}
+
+/**
+ * Glass without a blur of its own behind a small thing (a page's buttons): [grade]'s tint and its edge,
+ * as [GlassSurface]'s with `blur = false`, in no layer.
+ */
+@Composable
+fun Modifier.glassTint(grade: GlassGrade, shape: Shape): Modifier = background(stillGlass(grade), shape).border(1.dp, glassEdge(grade), shape)
 
 /**
  * The pages a frosted panel can blur: each [GlassBackdrop] with a live capture, in the order they
@@ -259,14 +289,22 @@ private fun Modifier.edgeScrim(color: Color, edge: GlassEdge): Modifier = drawWi
     drawContent()
 }
 
-/** A scrim from the field colour to clear, under the status bar where content scrolls past. */
-fun Modifier.topEdgeFade(color: Color, height: Dp): Modifier = drawWithContent {
-    drawContent()
-    val h = height.toPx()
-    drawRect(
-        Brush.verticalGradient(0f to color.copy(alpha = 0.92f), 1f to color.copy(alpha = 0f), startY = 0f, endY = h),
-        size = size.copy(height = h),
-    )
+/**
+ * Fades what this draws out over its top [height], where content scrolls past under the status bar and
+ * a page's own bar: the field shows there as it is, also in a page that ends inside the window. Only
+ * the band is drawn in a layer of its own, so a page costs no second one of its whole size.
+ */
+fun Modifier.fadeUnderTop(height: Dp): Modifier = drawWithCache {
+    val band = Size(size.width, height.toPx())
+    val fade = Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.08f), 1f to Color.Black, startY = 0f, endY = band.height)
+    val paint = Paint()
+    onDrawWithContent {
+        clipRect(top = band.height) { this@onDrawWithContent.drawContent() }
+        drawIntoCanvas { it.saveLayer(Rect(Offset.Zero, band), paint) }
+        clipRect(bottom = band.height) { this@onDrawWithContent.drawContent() }
+        drawRect(fade, size = band, blendMode = BlendMode.DstIn)
+        drawIntoCanvas { it.restore() }
+    }
 }
 
 /**
@@ -283,9 +321,25 @@ fun Modifier.fadeOutAbove(bottom: Dp, fade: Dp = Tokens.EdgeBlur.bottomHeight.dp
             drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = start, endY = end), blendMode = BlendMode.DstIn)
         }
 
-/** [topEdgeFade] under the status bar and a little below it, in the field colour. */
+/**
+ * Fades what this draws towards its top and bottom edge, over [fraction] of its height at each (the
+ * lyrics pane's, as on the Mac), so lines leave softly instead of being cut. One layer and two
+ * gradients, made again only for another size: nothing is worked out per frame.
+ */
+fun Modifier.fadeEdges(fraction: Float): Modifier =
+    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        .drawWithCache {
+            val band = Size(size.width, size.height * fraction)
+            val foot = Offset(0f, size.height - band.height)
+            val top = Brush.verticalGradient(listOf(Color.Transparent, Color.Black), startY = 0f, endY = band.height)
+            val bottom = Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = foot.y, endY = size.height)
+            onDrawWithContent {
+                drawContent()
+                drawRect(top, size = band, blendMode = BlendMode.DstIn)
+                drawRect(bottom, topLeft = foot, size = band, blendMode = BlendMode.DstIn)
+            }
+        }
+
+/** [fadeUnderTop] under the status bar and a little below it. */
 @Composable
-fun Modifier.statusBarFade(): Modifier {
-    val inset = androidx.compose.foundation.layout.WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    return topEdgeFade(Jf.colors.sky, inset + 12.dp)
-}
+fun Modifier.statusBarFade(): Modifier = fadeUnderTop(statusBarInset() + 12.dp)

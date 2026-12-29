@@ -315,6 +315,7 @@ object FfiMappingV7 {
         backdrop = with(FfiMappingV11) { backdrop.toLogic() },
         fluid = fluid?.let { with(FfiMappingV11) { it.toLogic() } },
         vinyl = vinyl,
+        miniWindow = with(FfiMappingV12) { miniWindow.toLogic() },
     )
 
     fun FProSnapshot.toLogic(): ProSnapshot = ProSnapshot(

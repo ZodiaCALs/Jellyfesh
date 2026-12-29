@@ -73,10 +73,15 @@ class CoreStoreTest {
         var state = CoreReducer.reduce(CoreState(), CoreEvent.NowPlayingChanged(now(1)))
         state = CoreReducer.reduce(state, CoreEvent.Lyrics(LyricsSnapshot(1, null, null, null)))
         assertEquals(1, state.currentLyrics?.uid)
+        assertFalse(state.lyricsPending)
         state = CoreReducer.reduce(state, CoreEvent.NowPlayingChanged(now(2)))
         assertNull(state.currentLyrics, "the old track's lyrics are not shown")
+        // A busy source can take a minute to answer: until then nothing says that the song has none.
+        assertTrue(state.lyricsPending)
         state = CoreReducer.reduce(state, CoreEvent.Lyrics(LyricsSnapshot(2, null, null, null)))
         assertEquals(2, state.currentLyrics?.uid)
+        assertFalse(state.lyricsPending, "it has none, or has them: either way it is known")
+        assertFalse(CoreState().lyricsPending, "nothing plays")
     }
 
     @Test

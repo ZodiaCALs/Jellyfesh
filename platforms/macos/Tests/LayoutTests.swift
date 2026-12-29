@@ -25,13 +25,19 @@ final class SettingsPageTests: XCTestCase {
         XCTAssertEqual(SettingsTab.allCases, [.appearance, .playback, .library, .downloads, .sources, .extensions, .about])
     }
 
-    func testAboutListsTheSharedKeysWithCommand() {
-        XCTAssertEqual(AboutInfo.shortcuts.map(\.keys),
-                       ["Space", "⌘ →", "⌘ ←", "⇧ →", "⇧ ←", "⌘ ↑", "⌘ ↓", "⌘ F", "⌥⌘ M", "⌘ ,", "Esc"])
-        XCTAssertEqual(AboutInfo.shortcuts.map(\.action),
-                       ["Play or Pause", "Next Song", "Previous Song", "Skip Forward 5 Seconds",
-                        "Skip Back 5 Seconds", "Volume Up", "Volume Down", "Search", "Open Mini Player",
-                        "Settings", "Back"])
+    /// The commands that have a key now, each with the first of its keys, in the look's order (ADR-0052).
+    func testAboutListsTheCommandsThatHaveAKey() {
+        let shortcuts = AboutInfo.shortcuts(MacKeys.own)
+        XCTAssertEqual(shortcuts.count, 26, "every command but the five without a key")
+        XCTAssertEqual(shortcuts.prefix(4).map { "\($0.command.title) \($0.chord.sentence)" },
+                       ["Play or Pause Space", "Stop ⌘.", "Next Song ⌘→", "Previous Song ⌘←"])
+        XCTAssertEqual(shortcuts.first { $0.command == .skipForward }?.chord.sentence, "⇧→", "the first of its two")
+        XCTAssertEqual(shortcuts.last?.command, .back)
+
+        var recorded = MacKeys.own
+        recorded[recorded.firstIndex { $0.command == .like }!].chords = [MacKeys.chord("Ctrl+Cmd+K")]
+        XCTAssertEqual(AboutInfo.shortcuts(recorded).first { $0.command == .like }?.chord.sentence, "⌃⌘K",
+                       "a recorded key shows at once")
     }
 }
 
@@ -132,10 +138,10 @@ final class ShellLayoutTests: XCTestCase {
         XCTAssertEqual(cramped.lines, 600 - 300 - 32 - 220)
     }
 
-    /// The quality badge at its widest (132 pt) and as "Lossless" draws it (about 86 pt), each with
-    /// its 4 pt margin.
-    private static let widestBadge: CGFloat = 132 + 4
-    private static let lossless: CGFloat = 86 + 4
+    /// The quality badge at its widest and as "Lossless" draws it (about 90 pt), each with its 4 pt
+    /// margin.
+    private static let widestBadge: CGFloat = QualityBadge.widest + 4
+    private static let lossless: CGFloat = 90 + 4
 
     /// The tools at their widest at a bar width: the widest badge while the engine plays (a remote
     /// session's badge is a level's name, so its device button keeps within this width).

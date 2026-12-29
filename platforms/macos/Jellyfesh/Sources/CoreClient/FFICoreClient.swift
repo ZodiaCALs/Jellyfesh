@@ -130,6 +130,19 @@ final class FFICoreClient: CoreClient, @unchecked Sendable {
         JellyfeshFFI.eqPresets().map(EqualizerPreset.init)
     }
 
+    func command(for press: ReportedKey, typing: Bool) -> KeyCommand? {
+        (try? core.shortcutFor(press: press.ffi, typing: typing)).map(KeyCommand.init)
+    }
+
+    func keySettings(plugin: String, settingsJSON: String) -> [KeySetting] {
+        ((try? core.pluginShortcuts(plugin: plugin, settingsJson: settingsJSON)) ?? []).map(KeySetting.init)
+    }
+
+    func chooseKey(plugin: String, settingsJSON: String, command: KeyCommand, choice: KeyChoice) -> KeyAnswer {
+        (try? core.chooseShortcut(plugin: plugin, settingsJson: settingsJSON, command: command.ffi, choice: choice.ffi))
+            .map(KeyAnswer.init) ?? .cancelled
+    }
+
     func shutdown() {
         core.shutdown()
         listener = nil

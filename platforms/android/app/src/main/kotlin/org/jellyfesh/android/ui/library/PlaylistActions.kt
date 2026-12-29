@@ -211,7 +211,7 @@ private fun ImportProgress(update: PlaylistImportUpdate, send: (Command) -> Long
             )
             ImportBar(PlaylistImports.fraction(update))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                JfButton(stringResource(R.string.action_cancel), { send(PlaylistImports.cancel(update)) }, style = ButtonStyle.Quiet)
+                JfButton(stringResource(R.string.action_cancel), { send(PlaylistImports.cancel(update)) })
             }
         } else {
             JfText(

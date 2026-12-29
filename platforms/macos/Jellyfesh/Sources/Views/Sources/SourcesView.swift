@@ -84,7 +84,7 @@ struct SourcesView: View {
                 Button("Sources Settings…") {
                     model.openSettings(.sources)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.pill)
                 Spacer(minLength: 0)
             }
             .padding(.vertical, Tokens.Space.s5)
@@ -274,9 +274,13 @@ struct BrowseView: View {
                         .padding(.vertical, Tokens.Space.s4)
                         .trackListRow()
                 } else if let error = model.error, items.isEmpty {
-                    EmptyState(title: "This Source Did Not Answer", symbol: "exclamationmark.triangle", error: error)
-                        .frame(minHeight: 240)
-                        .trackListRow()
+                    VStack(spacing: Tokens.Space.s3) {
+                        EmptyState(title: "This Source Did Not Answer", symbol: "exclamationmark.triangle", error: error)
+                        Button("Try Again") { model.start(sources) }
+                            .buttonStyle(.pill)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 240)
+                    .trackListRow()
                 } else if model.isLoading && items.isEmpty {
                     HStack {
                         Spacer()
@@ -296,12 +300,18 @@ struct BrowseView: View {
                     .trackListRow()
             }
             if let model, model.nextPage != nil {
-                HStack {
-                    Spacer()
+                VStack(spacing: Tokens.Space.s2) {
+                    if let error = model.error {
+                        Text(error)
+                            .typography(Tokens.TypeRoles.listSecondary)
+                            .foregroundStyle(palette[Tokens.Ink.ink70])
+                            .multilineTextAlignment(.center)
+                    }
                     Button("Load More") { model.loadMore(sources) }
+                        .buttonStyle(.pillSmall)
                         .disabled(model.isLoading)
-                    Spacer()
                 }
+                .frame(maxWidth: .infinity)
                 .trackListRow()
             }
             if let model, model.isComplete, !songs.isEmpty {
@@ -410,7 +420,7 @@ struct BrowseView: View {
             } label: {
                 Label(String(localized: "Open in \(sources.name(of: plugin))"), systemImage: "arrow.up.right.square")
             }
-            .buttonStyle(PillButtonStyle(prominent: true))
+            .buttonStyle(.pillProminent)
         }
         let info = sources.plugin(plugin)?.hasDetails == true
             ? InfoRequest.container(item, sourceName: sources.name(of: plugin)) : nil
@@ -604,7 +614,7 @@ private struct SourcePageMoreMenu: View {
     }
 
     var body: some View {
-        Menu {
+        IconMenu(symbol: "ellipsis", size: .page, backing: .pill, label: Text("More Actions")) {
             if let collection, !sources.isRemote(plugin) {
                 Button("Play Next") { playback.enqueue(collection, next: true) }
                 Button("Play Last") { playback.enqueue(collection, next: false) }
@@ -635,14 +645,7 @@ private struct SourcePageMoreMenu: View {
                     router.infoRequest = info
                 }
             }
-        } label: {
-            Label("More", systemImage: "ellipsis")
         }
-        .menuStyle(.button)
-        .buttonStyle(.bordered)
-        .controlSize(.large)
-        .fixedSize()
-        .accessibilityLabel(Text("More Actions"))
     }
 }
 
@@ -664,7 +667,8 @@ struct ExpandableNotes: View {
                 Button("More") {
                     expanded = true
                 }
-                .buttonStyle(.link)
+                .buttonStyle(.pillSmall)
+                .padding(.top, Tokens.Space.s1)
             }
         }
         .frame(maxWidth: 720, alignment: .leading)

@@ -1,5 +1,6 @@
 package org.jellyfesh.logic.sources
 
+import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -271,6 +272,40 @@ class SettingsSchemaTest {
         assertFalse(SettingsSchema.hasFields("{}"))
         assertFalse(SettingsSchema.hasFields("""{"type":"object","properties":{}}"""))
         assertTrue(SettingsSchema.hasFields("""{"type":"object","properties":{"server":{"type":"string","title":"Server"}}}"""))
+    }
+}
+
+/** Customize's own schema, as this release has it (plugins/customize). */
+class CustomizeSchemaTest {
+    private val schema: String by lazy {
+        val name = "plugins/customize/settings.schema.json"
+        var dir: File? = File("").absoluteFile
+        while (dir != null && !dir.resolve(name).isFile) dir = dir.parentFile
+        requireNotNull(dir) { "$name not found" }.resolve(name).readText()
+    }
+
+    @Test
+    fun aPhoneHasNoShortcutKeys() {
+        // The plugin has them for computers: one setting for each command of the app.
+        assertTrue(schema.contains("\"format\": \"shortcut\""))
+        val fields = SettingsSchema.parse(schema)
+        assertEquals(emptyList(), fields.filter { it.key.startsWith("shortcut") })
+        // Neither they nor a heading with nothing under it.
+        assertEquals(listOf("Look", "Lyrics", "Layout"), SettingsSchema.groups(fields).map { it.title })
+        // Every other setting has its field: none of them is typed.
+        assertEquals(emptyList(), fields.filterIsInstance<SchemaField.Text>())
+        assertEquals(listOf("sidebar", "home", "now_playing", "mini_player"), SettingsSchema.groups(fields).last().fields.map { it.key })
+    }
+
+    @Test
+    fun keysChosenOnAComputerStayWhenTheFormSaves() {
+        val fields = SettingsSchema.parse(schema)
+        val stored = """{"shortcut_like":"Ctrl+Shift+L","corners":1}"""
+        val values = SettingsSchema.values(fields, stored) + ("corners" to "1.5")
+        assertTrue(SettingsSchema.validate(fields, values).isEmpty())
+        val saved = Json.parseToJsonElement(SettingsSchema.toJson(fields, values, stored)).jsonObject
+        assertEquals(JsonPrimitive("Ctrl+Shift+L"), saved["shortcut_like"])
+        assertEquals("1.5", saved["corners"].toString())
     }
 }
 

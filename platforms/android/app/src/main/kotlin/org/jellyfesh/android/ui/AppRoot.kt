@@ -22,9 +22,15 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.windowInsetsPadding
+import org.jellyfesh.android.ui.nav.IconRail
+import org.jellyfesh.android.ui.nav.RailWidth
 import org.jellyfesh.android.ui.nav.SidebarPanel
 import org.jellyfesh.android.ui.nav.SidebarWidth
+import org.jellyfesh.android.ui.nav.TopBarPanel
+import org.jellyfesh.android.ui.nav.TopBarRoom
+import org.jellyfesh.android.ui.search.LocalSearchQuery
 import org.jellyfesh.logic.nav.Layout
+import org.jellyfesh.logic.nav.PlacesAt
 import org.jellyfesh.logic.nav.Sidebar
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
@@ -41,11 +47,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -57,12 +67,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharedFlow
 import org.jellyfesh.android.AppGraph
 import org.jellyfesh.android.CoreStartup
 import org.jellyfesh.android.R
 import org.jellyfesh.android.system.DeviceEffects
 import org.jellyfesh.android.system.PointerDevices
+import org.jellyfesh.android.ui.components.Coverable
 import org.jellyfesh.android.ui.components.EmptyState
 import org.jellyfesh.android.billing.StoreNotice
 import org.jellyfesh.android.ui.components.LocalOverlays
@@ -78,6 +90,7 @@ import org.jellyfesh.android.ui.nav.BottomChrome
 import org.jellyfesh.android.ui.nav.LocalNav
 import org.jellyfesh.android.ui.nav.NavController
 import org.jellyfesh.android.ui.nav.chromeHeight
+import org.jellyfesh.android.ui.opening.OpeningOverlay
 import org.jellyfesh.android.ui.player.NowPlayingScreen
 import org.jellyfesh.android.ui.player.PipPlayer
 import org.jellyfesh.android.ui.player.lyricsBarHeight
@@ -85,7 +98,12 @@ import org.jellyfesh.android.ui.player.lyricsBarTranslates
 import org.jellyfesh.android.ui.search.SearchScreen
 import org.jellyfesh.android.ui.settings.ExtensionScreen
 import org.jellyfesh.android.ui.settings.SettingsScreen
+import org.jellyfesh.android.ui.settings.TrialBar
+import org.jellyfesh.android.ui.settings.rememberPluginGuide
+import org.jellyfesh.android.ui.settings.rememberSignInDevice
 import org.jellyfesh.android.ui.settings.rememberWelcomeGuide
+import org.jellyfesh.logic.settings.PluginGuideModel
+import org.jellyfesh.logic.settings.SignInDeviceModel
 import org.jellyfesh.logic.settings.WelcomeModel
 import org.jellyfesh.android.ui.signals.SignalMessages
 import org.jellyfesh.android.ui.sources.SourceBrowseScreen
@@ -112,7 +130,6 @@ import org.jellyfesh.android.ui.time.LocalPlaybackTime
 import org.jellyfesh.android.ui.time.rememberPlaybackTime
 import org.jellyfesh.logic.player.MiniPlayerKind
 import org.jellyfesh.logic.player.NowPlayingLayouts
-import org.jellyfesh.logic.player.NowPlayingPanel
 import org.jellyfesh.logic.lyrics.LyricsBars
 import org.jellyfesh.logic.nav.Screen
 import org.jellyfesh.logic.nav.SwitchMotion
@@ -129,7 +146,9 @@ fun AppRoot(graph: AppGraph, authRedirects: SharedFlow<String>) {
     val state by graph.store.state.collectAsStateWithLifecycle()
     val startup by graph.startup.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val dark = AppearanceRule.isDark(state.settings.appearance, isSystemInDarkTheme())
+    // Until the core has said its settings, the theme is the one the last start kept (ADR-0047 §4).
+    val appearance = if (state.ready) state.settings.appearance else graph.openingCopy.value.appearance
+    val dark = AppearanceRule.isDark(appearance, isSystemInDarkTheme())
     // The system's "Remove animations", its blur and contrast settings and battery saver change
     // without telling the app: read them again whenever it comes back to the foreground.
     var systemReducesMotion by remember { mutableStateOf(DeviceEffects.systemReducesMotion(context)) }
@@ -178,11 +197,15 @@ fun AppRoot(graph: AppGraph, authRedirects: SharedFlow<String>) {
             val time = rememberPlaybackTime(graph)
             CompositionLocalProvider(LocalPlaybackTime provides time) {
                 val pictureInPicture by graph.pictureInPicture.collectAsStateWithLifecycle()
-                when (val s = startup) {
-                    CoreStartup.Starting -> Box(Modifier.fillMaxSize()) { MistyField(Modifier.fillMaxSize()) }
-                    is CoreStartup.Failed -> StartupFailed(s.message)
-                    // The mini player in picture-in-picture: the window shows nothing else.
-                    CoreStartup.Ready -> if (pictureInPicture) PipPlayer(state) else MainUi(graph, state, overlays)
+                Box(Modifier.fillMaxSize()) {
+                    when (val s = startup) {
+                        CoreStartup.Starting -> MistyField(Modifier.fillMaxSize())
+                        is CoreStartup.Failed -> StartupFailed(s.message)
+                        // The mini player in picture-in-picture: the window shows nothing else.
+                        CoreStartup.Ready -> if (pictureInPicture) PipPlayer(state) else MainUi(graph, state, overlays)
+                    }
+                    // Over all of it, once at a cold start; what lies under it knows nothing of it.
+                    if (!pictureInPicture) OpeningOverlay(graph.opening)
                 }
             }
         }
@@ -205,6 +228,8 @@ private fun StartupFailed(message: String) {
 private fun MainUi(graph: AppGraph, state: CoreState, overlays: Overlays) {
     // Back to a gallery focuses the card or row that opened the page (PRI-06).
     val returns = remember { FocusReturns() }
+    // What Search's field and the top bar's hold, one and the same.
+    val searchQuery = rememberSaveable { mutableStateOf("") }
     val nav = remember { NavController(graph.nav, returns) }
     val touchExploration = rememberTouchExploration()
     // What the store says about a purchase the person asked for (Google Play builds).
@@ -227,22 +252,45 @@ private fun MainUi(graph: AppGraph, state: CoreState, overlays: Overlays) {
     val hasPlayer = PlayerModel.track(state) != null
     // Show Lyrics Bar: the line being sung above the player, while the song playing here has timed lyrics.
     val lyricsBar = hasPlayer && LyricsBars.shows(state.settings.showLyricsBar, state.currentLyrics, PlayerModel.isRemote(state))
-    var requestedPanel by remember { mutableStateOf<NowPlayingPanel?>(null) }
     val navigationInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     SignalMessages(graph, overlays)
+    // What opens by itself waits until the opening animation has gone.
+    val opening by graph.opening.run.collectAsStateWithLifecycle()
     // The welcome guide, once the core's settings are in, until it has been seen (ADR-0042).
     val welcome = rememberWelcomeGuide()
-    val welcomeDue = WelcomeModel.due(state)
+    val welcomeDue = WelcomeModel.due(state) && opening == null
     LaunchedEffect(welcomeDue) { if (welcomeDue) welcome.open() }
+    // Then the plugin guide, once too (ADR-0048), when nothing else is open.
+    val pluginGuide = rememberPluginGuide()
+    var pluginGuideShown by rememberSaveable { mutableStateOf(false) }
+    val pluginGuideDue = PluginGuideModel.due(state) && !pluginGuideShown && !overlays.isOpen && opening == null
+    LaunchedEffect(pluginGuideDue) {
+        if (!pluginGuideDue) return@LaunchedEffect
+        // The sheet before it has slid away.
+        delay(GUIDE_PAUSE_MS)
+        pluginGuideShown = true
+        pluginGuide.open()
+    }
+    // Then the offer to sign this device in, once, over nothing else and not while Now Playing opens (ADR-0054).
+    val signInDevice = rememberSignInDevice()
+    var offerClosedAt by rememberSaveable { mutableStateOf<Long?>(null) }
+    val offerDue = SignInDeviceModel.due(state, offerClosedAt) && !overlays.isOpen && opening == null
+    val pro by rememberUpdatedState(state.pro)
+    LaunchedEffect(offerDue, navState.nowPlayingOpen) {
+        if (!offerDue) return@LaunchedEffect
+        delay(GUIDE_PAUSE_MS)
+        signInDevice.open { offerClosedAt = pro.version }
+    }
     // A CSV import's progress and result (v0.0.10).
     org.jellyfesh.android.ui.library.PlaylistImportSheets()
-    val rise = with(androidx.compose.ui.platform.LocalDensity.current) { SwitchMotion.PAGE_RISE_DP.dp.roundToPx() }
+    val rise = with(LocalDensity.current) { SwitchMotion.PAGE_RISE_DP.dp.roundToPx() }
     CompositionLocalProvider(
         LocalNav provides nav,
         LocalPlaybackRunning provides (PlayerModel.isPlaying(state.playback.status) && !PlayerModel.isRemote(state)),
         LocalLibraryRevision provides state.libraryRevision,
         LocalFocusReturns provides returns,
         LocalTouchExploration provides touchExploration,
+        LocalSearchQuery provides searchQuery,
     ) {
         BackHandler(enabled = navState.canGoBack && !overlays.isOpen) { nav.back() }
         val saveable = rememberSaveableStateHolder()
@@ -251,8 +299,10 @@ private fun MainUi(graph: AppGraph, state: CoreState, overlays: Overlays) {
         ProvideLocalNetwork(state.sources.plugins) { ProvideDownloadGate {
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val windowWidth = maxWidth.value
-                // ADR-0023: the sidebar panel from 761 dp, the phone layout's tab bar below that.
-                val sidebar = Layout.usesSidebar(windowWidth)
+                // ADR-0023: the phone layout's tab bar up to 760 dp; wider windows have the places where
+                // the person chose, in the sidebar, the icon rail or the top bar (ADR-0050).
+                val places = Layout.places(windowWidth, state.settings.navigation)
+                val wideLayout = places != PlacesAt.Tabs
                 // From 900 dp (tablets, desktop mode) the full player bar replaces the capsule.
                 val wide = SeekGeometry.usesPlayerBar(windowWidth)
                 // The look's player style (ADR-0020): v0.0.6's Bar unless an appearance plugin chose another.
@@ -262,84 +312,104 @@ private fun MainUi(graph: AppGraph, state: CoreState, overlays: Overlays) {
                 // The pages keep the bar's room while something plays, Now Playing open or not, so
                 // opening and closing it lays nothing out again under it (ADR-0045).
                 val chromeHeight: Dp = chromeHeight(
-                    tabs = !sidebar,
+                    tabs = !wideLayout,
                     player = playerKind.takeIf { hasPlayer },
                     // The strip above the capsule; the full bar shows the line under the title.
                     lyricsBar = lyricsBarHeight(lyricsBarTranslates(state)).takeIf { lyricsBar && hasPlayer && playerKind != MiniPlayerKind.Bar },
                 )
-                // Library screens and their chrome. Hidden from accessibility while a layer covers them.
+                // The bar of a look being tried stands on the player and the tab bar (ADR-0046): the pages
+                // end above it, as they do above those.
+                var trialBar by remember { mutableStateOf(0.dp) }
+                val density = LocalDensity.current
+                val foot = chromeHeight + navigationInset + trialBar
+                // Library screens and their chrome. Hidden from accessibility, and no place for the keyboard's focus, while a layer covers them.
                 val covered = navState.nowPlayingOpen || overlays.isOpen
-                GlassBackdrop(
-                    Modifier.fillMaxSize().then(if (covered) Modifier.clearAndSetSemantics {} else Modifier),
-                    invalidateKey = state.theme,
-                ) {
-                    MistyField(Modifier.fillMaxSize())
-                    Row(Modifier.fillMaxSize()) {
-                        if (sidebar) {
-                            SidebarPanel(
-                                selected = Sidebar.selected(navState),
-                                appIcon = state.settings.appIcon,
-                                onSelect = nav::select,
-                                modifier = Modifier
-                                    .width(SidebarWidth)
-                                    .fillMaxHeight()
-                                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical)),
-                            )
+                Coverable(covered) {
+                    GlassBackdrop(
+                        Modifier.fillMaxSize().then(if (covered) Modifier.clearAndSetSemantics {} else Modifier),
+                        invalidateKey = state.theme,
+                    ) {
+                        MistyField(Modifier.fillMaxSize())
+                        val here = Sidebar.selected(navState)
+                        val appIcon = state.settings.appIcon
+                        val underStatusBar = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+                        if (places == PlacesAt.TopBar) {
+                            TopBarPanel(here, appIcon, nav::select, underStatusBar.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)))
                         }
-                        Box(Modifier.weight(1f).fillMaxHeight()) {
-                            CompositionLocalProvider(
-                                LocalChromePadding provides PaddingValues(bottom = chromeHeight + navigationInset),
-                                LocalWindowWidthDp provides windowWidth,
-                            ) {
-                                // Pages fade in and rise 8 dp (switching.page-in, Fluid; ADR-0045); going back
-                                // fades (switching.page-back); the page left fades out as quickly, so the two
-                                // overlap briefly. Under reduced motion both are a fade of at most dur-1.
-                                // Settings' sections change in place.
-                                AnimatedContent(
-                                    targetState = Triple(navState.tab, navState.screen, navState.stack.size),
-                                    contentKey = { (tab, screen, depth) -> Triple(tab, if (screen is Screen.Settings) SETTINGS_PAGE else screen, depth) },
-                                    transitionSpec = {
-                                        val back = targetState.first == initialState.first && targetState.third < initialState.third
-                                        val inMs = SwitchMotion.pageMs(back, reduce)
-                                        val outMs = SwitchMotion.pageMs(back = true, reduceMotion = reduce)
-                                        when {
-                                            reduce -> fadeIn(JfMotion.fade(inMs, true)) togetherWith fadeOut(JfMotion.fadeOut(outMs, true))
-                                            back -> fadeIn(JfMotion.fluid(inMs, false)) togetherWith fadeOut(JfMotion.exit(outMs, false))
-                                            else -> (fadeIn(JfMotion.fluid(inMs, false)) + slideIn(JfMotion.fluid(inMs, false)) { IntOffset(0, rise) }) togetherWith
-                                                fadeOut(JfMotion.exit(outMs, false))
+                        // The pages stay the same ones in every layout: a layout being tried is chosen on one of them.
+                        Row(Modifier.fillMaxSize().then(if (places == PlacesAt.TopBar) underStatusBar.padding(top = TopBarRoom) else Modifier)) {
+                            val panel = Modifier.fillMaxHeight().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical))
+                            when (places) {
+                                PlacesAt.Sidebar -> SidebarPanel(here, appIcon, nav::select, panel.width(SidebarWidth))
+                                PlacesAt.Rail -> IconRail(here, appIcon, nav::select, panel.width(RailWidth))
+                                PlacesAt.TopBar, PlacesAt.Tabs -> Unit
+                            }
+                            Box(Modifier.weight(1f).fillMaxHeight()) {
+                                CompositionLocalProvider(
+                                    LocalChromePadding provides PaddingValues(bottom = foot),
+                                    LocalWindowWidthDp provides windowWidth,
+                                    LocalPlacesAt provides places,
+                                ) {
+                                    // Pages fade in and rise 8 dp (switching.page-in, Fluid; ADR-0045); going back
+                                    // fades (switching.page-back); the page left fades out as quickly, so the two
+                                    // overlap briefly. Under reduced motion both are a fade of at most dur-1.
+                                    // Settings' sections change in place.
+                                    AnimatedContent(
+                                        targetState = Triple(navState.tab, navState.screen, navState.stack.size),
+                                        contentKey = { (tab, screen, depth) -> Triple(tab, if (screen is Screen.Settings) SETTINGS_PAGE else screen, depth) },
+                                        transitionSpec = {
+                                            val back = targetState.first == initialState.first && targetState.third < initialState.third
+                                            val inMs = SwitchMotion.pageMs(back, reduce)
+                                            val outMs = SwitchMotion.pageMs(back = true, reduceMotion = reduce)
+                                            when {
+                                                reduce -> fadeIn(JfMotion.fade(inMs, true)) togetherWith fadeOut(JfMotion.fadeOut(outMs, true))
+                                                back -> fadeIn(JfMotion.fluid(inMs, false)) togetherWith fadeOut(JfMotion.exit(outMs, false))
+                                                else -> (fadeIn(JfMotion.fluid(inMs, false)) + slideIn(JfMotion.fluid(inMs, false)) { IntOffset(0, rise) }) togetherWith
+                                                    fadeOut(JfMotion.exit(outMs, false))
+                                            }
+                                        },
+                                        label = "screen",
+                                        // The content fades out just above the floating chrome (Luminous), and
+                                        // in a wide window its sides follow the web's fluid gutter.
+                                        modifier = Modifier
+                                            .fadeOutAbove(foot)
+                                            .then(
+                                                if (wideLayout) {
+                                                    Modifier.padding(horizontal = pageInset(windowWidth)).padding(top = if (places == PlacesAt.TopBar) Tokens.Space.s1.dp else Tokens.Space.s4.dp)
+                                                } else {
+                                                    Modifier
+                                                },
+                                            ),
+                                    ) { (tab, target, _) ->
+                                        val page = pageKey(tab, target)
+                                        saveable.SaveableStateProvider(page) {
+                                            CompositionLocalProvider(LocalPageKey provides page) {
+                                                ScreenContent(target, state)
+                                            }
+                                            LaunchedEffect(page) { returns.restore(page) }
                                         }
-                                    },
-                                    label = "screen",
-                                    // The content fades out just above the floating chrome (Luminous), and
-                                    // beside the sidebar its sides follow the web's fluid gutter.
-                                    modifier = Modifier
-                                        .fadeOutAbove(chromeHeight + navigationInset)
-                                        .then(if (sidebar) Modifier.padding(horizontal = pageInset(windowWidth), vertical = 0.dp).padding(top = Tokens.Space.s4.dp) else Modifier),
-                                ) { (tab, target, _) ->
-                                    val page = pageKey(tab, target)
-                                    saveable.SaveableStateProvider(page) {
-                                        CompositionLocalProvider(LocalPageKey provides page) {
-                                            ScreenContent(target, state)
-                                        }
-                                        LaunchedEffect(page) { returns.restore(page) }
                                     }
                                 }
+                                TrialBar(
+                                    state.trial,
+                                    Modifier
+                                        .align(Alignment.BottomCenter)
+                                        .padding(bottom = chromeHeight + navigationInset)
+                                        .onSizeChanged { trialBar = with(density) { it.height.toDp() } },
+                                )
+                                BottomChrome(
+                                    state = state,
+                                    tab = navState.tab,
+                                    kind = playerKind,
+                                    tabs = !wideLayout,
+                                    player = showsPlayer,
+                                    onSelect = nav::select,
+                                    lyricsBar = lyricsBar,
+                                    sides = if (wideLayout) gutter(windowWidth) else null,
+                                    onOpenNowPlaying = nav::openNowPlaying,
+                                    modifier = Modifier.align(Alignment.BottomCenter),
+                                )
                             }
-                            BottomChrome(
-                                state = state,
-                                tab = navState.tab,
-                                kind = playerKind,
-                                tabs = !sidebar,
-                                player = showsPlayer,
-                                onSelect = nav::select,
-                                lyricsBar = lyricsBar,
-                                sides = if (sidebar) gutter(windowWidth) else null,
-                                onOpenNowPlaying = { panel ->
-                                    requestedPanel = panel
-                                    nav.openNowPlaying()
-                                },
-                                modifier = Modifier.align(Alignment.BottomCenter),
-                            )
                         }
                     }
                 }
@@ -350,13 +420,15 @@ private fun MainUi(graph: AppGraph, state: CoreState, overlays: Overlays) {
                     exit = slideOutVertically(JfMotion.exit(JfMotion.CLOSE_NOW_PLAYING_MS, reduce)) { it / 6 } +
                         fadeOut(JfMotion.fadeOut(JfMotion.CLOSE_NOW_PLAYING_MS, reduce)),
                 ) {
-                    Box(Modifier.fillMaxSize().then(if (overlays.isOpen) Modifier.clearAndSetSemantics {} else Modifier)) {
-                        CompositionLocalProvider(LocalWindowWidthDp provides windowWidth) {
-                            NowPlayingScreen(state, onClose = nav::closeNowPlaying, requestedPanel = requestedPanel)
+                    Coverable(overlays.isOpen) {
+                        Box(Modifier.fillMaxSize().then(if (overlays.isOpen) Modifier.clearAndSetSemantics {} else Modifier)) {
+                            CompositionLocalProvider(LocalWindowWidthDp provides windowWidth) {
+                                NowPlayingScreen(state, onClose = nav::closeNowPlaying, requestedPanel = navState.nowPlayingPanel)
+                            }
                         }
                     }
                 }
-                OverlayHost(overlays, bottomInset = if (navState.nowPlayingOpen) 0.dp else chromeHeight)
+                OverlayHost(overlays, bottomInset = if (navState.nowPlayingOpen) 0.dp else chromeHeight + trialBar)
             }
         }
         }
@@ -376,6 +448,9 @@ private fun rememberTouchExploration(): Boolean {
     }
     return on
 }
+
+/** Between a sheet that closed and the guide that opens by itself after it. */
+private const val GUIDE_PAUSE_MS = 400L
 
 /** Settings' page, whatever section it shows: changing sections is no page change. */
 private object SETTINGS_PAGE

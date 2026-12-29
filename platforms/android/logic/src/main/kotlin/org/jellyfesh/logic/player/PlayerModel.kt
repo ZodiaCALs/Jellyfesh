@@ -114,6 +114,9 @@ object PlayerModel {
 
     /** The play/pause button's command. */
     fun playPause(status: Status): Command = if (status == Status.Playing) Command.Pause else Command.Play
+
+    /** Choosing a lyric line: the song goes to its start and plays on from there, paused or not. */
+    fun playFrom(positionMs: Long, playing: Boolean): List<Command> = listOfNotNull(Command.Seek(positionMs), Command.Play.takeUnless { playing })
 }
 
 /** What the system media session shows (Media3 `SimpleBasePlayer` state), from the core's slices. */

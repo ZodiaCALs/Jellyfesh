@@ -75,6 +75,7 @@ struct NowPlayingView: View {
                 .nowPlayingFrame("now playing")
             }
         }
+        .environment(\.buttonGround, .stage)
         .onExitCommand {
             router.showNowPlaying(false, reduceMotion: !effects.animates)
         }
@@ -182,51 +183,36 @@ struct NowPlayingBar: View {
     @Environment(Router.self) private var router
     @Environment(PlaybackStore.self) private var playback
     @Environment(SourcesStore.self) private var sources
-    @Environment(\.palette) private var palette
     @Environment(\.effects) private var effects
 
     var body: some View {
         @Bindable var router = router
         let comments = CommentsModel.item(for: playback.nowPlaying?.track, remote: playback.isRemote,
                                           showsComments: { sources.plugin($0)?.hasComments == true }) != nil
-        ZStack {
+        StageBarColumns(spacing: Tokens.Space.s2) {
+            Button {
+                router.showNowPlaying(false, reduceMotion: !effects.animates)
+            } label: {
+                Label("Library", systemImage: "chevron.left")
+            }
+            .buttonStyle(PillButtonStyle(size: .bar))
+            .accessibilityLabel(Text("Back to Library"))
+            .help(Text("Back to Library"))
+            .nowPlayingFrame("Library")
+
             SegmentedControl(
                 selection: $router.panel,
                 options: Self.panes(comments: comments),
-                label: "Now Playing views"
+                label: "Now Playing views",
+                size: .bar
             )
             .onChange(of: comments) { _, shown in
                 // A song whose source shows no comments goes back to its lyrics.
                 if !shown && router.panel == .comments { router.panel = .lyrics }
             }
-            .padding(3)
-            .glass(.veil, in: Capsule())
-            .elevation(Tokens.Elevation.shadow1)
             .nowPlayingFrame("views")
 
-            HStack {
-                Button {
-                    router.showNowPlaying(false, reduceMotion: !effects.animates)
-                } label: {
-                    HStack(spacing: Tokens.Space.s1) {
-                        Image(systemName: "chevron.left")
-                            .font(.system(size: 14, weight: .semibold))
-                        Text("Library")
-                            .lookFont(size: 13, weight: .semibold)
-                    }
-                    .foregroundStyle(palette[Tokens.Ink.ink90])
-                    .padding(.horizontal, 14)
-                    .frame(height: 40)
-                    .glass(.veil, in: Capsule())
-                    .elevation(Tokens.Elevation.shadow1)
-                    .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .keyboardShortcut(.escape, modifiers: [])
-                .accessibilityLabel(Text("Back to Library"))
-                .help(Text("Back to Library"))
-                .nowPlayingFrame("Library")
-                Spacer(minLength: 0)
+            HStack(spacing: Tokens.Space.s2) {
                 NowPlayingToolButtons()
                     .nowPlayingFrame("tools")
                 NowPlayingMiniPlayerButton()
@@ -234,7 +220,7 @@ struct NowPlayingBar: View {
             }
         }
         .padding(.horizontal, 28)
-        .frame(height: 78)
+        .frame(height: LuminousGeometry.stageBarHeight)
     }
 
     /// Lyrics, Queue and Info, and Comments where the song's source shows them.
@@ -251,12 +237,35 @@ struct NowPlayingBar: View {
     }
 }
 
+/// The bar's three parts: one at each end, and one in the window's middle, which moves aside in a
+/// narrow window instead of lying over the buttons at an end (LuminousGeometry.barMiddle).
+private struct StageBarColumns: Layout {
+    var spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        let own = sizes.reduce(0) { $0 + $1.width } + CGFloat(max(sizes.count - 1, 0)) * spacing
+        return CGSize(width: proposal.replacingUnspecifiedDimensions(by: CGSize(width: own, height: 0)).width,
+                      height: sizes.map(\.height).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count == 3 else { return }
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        let middle = LuminousGeometry.barMiddle(width: bounds.width, leading: sizes[0].width, middle: sizes[1].width,
+                                                trailing: sizes[2].width, spacing: spacing)
+        let starts = [0, middle, bounds.width - sizes[2].width]
+        for (subview, start) in zip(subviews, starts) {
+            subview.place(at: CGPoint(x: bounds.minX + start, y: bounds.midY), anchor: .leading, proposal: .unspecified)
+        }
+    }
+}
+
 /// Open Mini Player, or Close Mini Player while it is open: a round Veil button at the top right of
 /// the stage, like the way back, as Windows has it. View › Open Mini Player (⌥⌘M) and the player
 /// bar's button do the same outside Now Playing.
 private struct NowPlayingMiniPlayerButton: View {
     @Environment(MiniPlayerStore.self) private var miniPlayer
-    @Environment(\.palette) private var palette
 
     var body: some View {
         let label = miniPlayer.shown ? Text("Close Mini Player") : Text("Open Mini Player")
@@ -264,14 +273,8 @@ private struct NowPlayingMiniPlayerButton: View {
             miniPlayer.toggle()
         } label: {
             Image(systemName: "pip")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(palette[Tokens.Ink.ink90])
-                .frame(width: 40, height: 40)
-                .glass(.veil, in: Circle())
-                .elevation(Tokens.Elevation.shadow1)
-                .contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(IconButtonStyle(.bar, backing: .veil))
         .accessibilityLabel(label)
         .help(label)
     }
@@ -459,7 +462,7 @@ private struct DockControls: View {
                 } label: {
                     Image(systemName: "shuffle")
                 }
-                .buttonStyle(ToggleButtonStyle(isOn: playback.shuffle, size: 40, glyph: 16))
+                .buttonStyle(ToggleButtonStyle(isOn: playback.shuffle, size: .bar))
                 .accessibilityLabel(Text("Shuffle"))
                 .accessibilityValue(playback.shuffle ? Text("On") : Text("Off"))
                 .help(Text("Shuffle"))
@@ -469,18 +472,18 @@ private struct DockControls: View {
                 } label: {
                     Image(systemName: "backward.end")
                 }
-                .buttonStyle(IconButtonStyle(size: 44, glyph: 20, prominent: true))
+                .buttonStyle(IconButtonStyle(.large, prominent: true))
                 .accessibilityLabel(Text("Previous"))
                 .help(Text("Previous"))
 
-                PlayPauseButton(size: 54, glyph: 22, prominent: true)
+                PlayPauseButton(.accent(54))
 
                 Button {
                     playback.next()
                 } label: {
                     Image(systemName: "forward.end")
                 }
-                .buttonStyle(IconButtonStyle(size: 44, glyph: 20, prominent: true))
+                .buttonStyle(IconButtonStyle(.large, prominent: true))
                 .accessibilityLabel(Text("Next"))
                 .help(Text("Next"))
 
@@ -489,7 +492,7 @@ private struct DockControls: View {
                 } label: {
                     Image(systemName: playback.repeatMode == .one ? "repeat.1" : "repeat")
                 }
-                .buttonStyle(ToggleButtonStyle(isOn: playback.repeatMode != .off, size: 40, glyph: 16))
+                .buttonStyle(ToggleButtonStyle(isOn: playback.repeatMode != .off, size: .bar))
                 .accessibilityLabel(Text("Repeat"))
                 .accessibilityValue(Text(repeatText))
                 .help(Text("Repeat: \(repeatText)"))
@@ -516,7 +519,7 @@ private struct DockControls: View {
                     .padding(.trailing, Tokens.Space.s1)
                 }
                 if playback.isRemote {
-                    RemoteDevicesButton(size: 40, glyph: 17)
+                    RemoteDevicesButton()
                 } else {
                     OutputDeviceMenu()
                 }
@@ -550,11 +553,10 @@ struct NowPlayingMoreMenu: View {
     @Environment(DesktopLyricsStore.self) private var desktopLyrics
     @Environment(AiLyricsStore.self) private var aiLyrics
     @Environment(RadioStore.self) private var radio
-    @Environment(\.palette) private var palette
     @State private var confirmDelete = false
 
     var body: some View {
-        Menu {
+        IconMenu(symbol: "ellipsis", size: .bar, label: Text("More Actions")) {
             if playback.isRemote {
                 RemoteMoreItems()
             } else if let now = playback.nowPlaying {
@@ -573,19 +575,7 @@ struct NowPlayingMoreMenu: View {
             if miniPlayerItem {
                 MiniPlayerMenuItem()
             }
-        } label: {
-            Image(systemName: "ellipsis")
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(palette[Tokens.Ink.ink90])
-                .frame(width: 40, height: 40)
-                .contentShape(Circle())
         }
-        .menuStyle(.button)
-        .buttonStyle(.plain)
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .accessibilityLabel(Text("More Actions"))
-        .help(Text("More Actions"))
         .confirmDeletingMadeLyrics($confirmDelete, aiLyrics: aiLyrics)
     }
 }

@@ -95,7 +95,7 @@ struct PluginUpdateNotice: View {
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
                 if let url = sources.communityPluginsURL {
-                    Link("Download", destination: url)
+                    PillLink("Download", destination: url)
                 }
             }
             .padding(Tokens.Space.s3)

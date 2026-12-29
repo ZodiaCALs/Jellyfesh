@@ -45,19 +45,18 @@ struct SortPlaylistSheet: View {
             HStack(spacing: Tokens.Space.s3) {
                 Text("Group By")
                     .foregroundStyle(palette[Tokens.Ink.ink70])
-                Picker("Group By", selection: Binding(get: { by }, set: { if let value = $0 { choose(value) } })) {
-                    ForEach(SortingGroupBy.allCases, id: \.self) { facet in
-                        Text(AiSortingText.facet(facet)).tag(Optional(facet))
-                    }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
+                SegmentedControl<SortingGroupBy?>(
+                    selection: Binding(get: { by }, set: { if let value = $0 { choose(value) } }),
+                    options: SortingGroupBy.allCases.map { facet in
+                        .init(value: facet, verbatim: AiSortingText.facet(facet))
+                    },
+                    label: "Group By"
+                )
             }
             if let by {
                 step(for: by)
             }
-            HStack(spacing: Tokens.Space.s3) {
+            HStack(spacing: Tokens.Space.s2) {
                 Spacer()
                 if let grouping = sorting.grouping, grouping.by == by, grouping.phase == .done {
                     if grouping.canMakePlaylists {
@@ -65,23 +64,26 @@ struct SortPlaylistSheet: View {
                             sorting.makePlaylists()
                             sorting.close()
                         }
+                        .buttonStyle(.pill)
                     }
                     if grouping.canSortPlaylist {
                         Button("Sort Playlist") {
                             sorting.sortPlaylist()
                             sorting.close()
                         }
+                        .buttonStyle(.pillProminent)
                         .keyboardShortcut(.defaultAction)
                     }
                 }
                 Button("Done") {
                     sorting.close()
                 }
+                .buttonStyle(.pill)
                 .keyboardShortcut(.cancelAction)
             }
         }
         .padding(Tokens.Space.s6)
-        .frame(width: 480, alignment: .leading)
+        .frame(width: 560, alignment: .leading)
         .onChange(of: by.map { sorting.need($0) }) { old, new in
             // The text model is ready: the grouping it waited for starts.
             if case .model? = old, new == .nothing, let by {
@@ -121,6 +123,7 @@ struct SortPlaylistSheet: View {
                     Button("Cancel") {
                         sorting.cancelDownload(model: id)
                     }
+                    .buttonStyle(.pillSmall)
                 }
             } else {
                 HStack(spacing: Tokens.Space.s3) {
@@ -131,6 +134,7 @@ struct SortPlaylistSheet: View {
                     Button("Download") {
                         sorting.download(model: id)
                     }
+                    .buttonStyle(.pillSmall)
                 }
             }
         case .nothing:
@@ -152,6 +156,7 @@ struct SortPlaylistSheet: View {
                 Button("Cancel") {
                     sorting.cancelGrouping()
                 }
+                .buttonStyle(.pillSmall)
             }
             groups(grouping)
         case .failed(let message):
@@ -163,6 +168,7 @@ struct SortPlaylistSheet: View {
                 Button("Try Again") {
                     sorting.group(by: grouping.by)
                 }
+                .buttonStyle(.pillSmall)
             }
         case .cancelled:
             EmptyView()

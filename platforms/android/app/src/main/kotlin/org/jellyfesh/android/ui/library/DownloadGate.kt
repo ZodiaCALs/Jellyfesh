@@ -130,7 +130,7 @@ class DownloadGate internal constructor(
             Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 JfText(stringResource(R.string.storage_off_body), style = JfType.small, color = Jf.colors.ink90)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-                    JfButton(stringResource(R.string.pro_not_now), dismiss, style = ButtonStyle.Quiet)
+                    JfButton(stringResource(R.string.pro_not_now), dismiss)
                     JfButton(
                         stringResource(if (settings) R.string.local_network_open_settings else R.string.local_network_allow),
                         {

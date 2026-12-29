@@ -30,19 +30,37 @@ sealed interface RefreshPage {
 }
 
 /**
- * How a Shuffle of a source's list gathering every page goes: sent while more pages are to come,
- * and once more when the list is in or gathering stopped ([done]).
+ * Why a source's long list is not whole yet (v0.1.2, ADR-0053; docs/busy-sources.md). [service] is
+ * the source's name as the person knows it.
+ */
+sealed interface ListNotice {
+    val service: String
+
+    /** The service says that it is asked too often. */
+    data class Busy(override val service: String) : ListNotice
+    data class Unreachable(override val service: String) : ListNotice
+
+    /** Something that waiting does not mend, in the source's own words ([error]). It only ever ends a list. */
+    data class Failed(override val service: String, val error: String) : ListNotice
+}
+
+/**
+ * How gathering the pages of a source's list goes: sent while more pages are to come (for a
+ * Shuffle; for every other use of a list once it is kept waiting), and once more when the list is
+ * in or gathering stopped ([done]).
  */
 data class CollectionLoadingUpdate(
-    /** The `PlayCollection` command. */
+    /** The command that loads the list, as [Command.CancelCollectionLoading] takes it. */
     val request: Long,
-    /** Songs gathered so far. */
+    /** Songs gathered so far; 0 while nothing came yet. */
     val loaded: Int,
     /** How many items the list has, when the source says. */
     val total: Int?,
-    /** The most songs a Shuffle gathers (5,000). */
+    /** The most songs gathered (5,000 for a Shuffle, 10,000 for the others). */
     val limit: Int,
     val done: Boolean,
     /** The list has more than [limit] songs: its first [limit] are shuffled. */
     val capped: Boolean,
+    /** What the list waits for, or, once [done], why it ended early. */
+    val notice: ListNotice? = null,
 )

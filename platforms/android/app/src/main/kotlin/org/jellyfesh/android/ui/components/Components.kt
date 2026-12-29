@@ -31,10 +31,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -80,18 +81,21 @@ import org.jellyfesh.android.ui.LocalWindowWidthDp
 import org.jellyfesh.android.ui.data.LocalGraph
 import org.jellyfesh.android.ui.nav.returnFocus
 import org.jellyfesh.android.ui.nav.returnFocusTitle
-import org.jellyfesh.android.ui.theme.ButtonStyle
+import org.jellyfesh.android.ui.theme.BackButton
+import org.jellyfesh.android.ui.theme.ButtonKind
 import org.jellyfesh.android.ui.theme.GlassGrade
 import org.jellyfesh.android.ui.theme.GlassSurface
+import org.jellyfesh.android.ui.theme.Ground
+import org.jellyfesh.android.ui.theme.IconKind
 import org.jellyfesh.android.ui.theme.Jf
 import org.jellyfesh.android.ui.theme.JfButton
 import org.jellyfesh.android.ui.theme.JfIconButton
 import org.jellyfesh.android.ui.theme.JfMotion
 import org.jellyfesh.android.ui.theme.LevelGlyph
+import org.jellyfesh.android.ui.theme.LocalGround
 import org.jellyfesh.android.ui.theme.LocalPlaybackRunning
 import org.jellyfesh.android.ui.theme.TouchTarget
 import org.jellyfesh.android.ui.theme.JfType
-import org.jellyfesh.android.ui.theme.focusRing
 import org.jellyfesh.android.ui.theme.jfShadow
 import org.jellyfesh.logic.format.Labels
 import org.jellyfesh.logic.format.TimeFormat
@@ -302,7 +306,6 @@ fun TrackRow(
         }
         if (heart == null && favorite) JfIcon(R.drawable.ic_heart_filled, colors.accentText, size = 16.dp, description = stringResource(R.string.a11y_favourite))
         if (downloaded) JfIcon(R.drawable.ic_downloaded, colors.ink50, size = 16.dp, description = stringResource(R.string.a11y_downloaded))
-        trailing?.invoke(this)
         // The heart, the length and More: fixed widths 4 dp apart, lined up down the list.
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(SongRows.TRAILING_GAP_DP.dp)) {
             if (heart != null) HeartButton(heart, title)
@@ -313,8 +316,9 @@ fun TrackRow(
             } else if (heart == null && durationMs != null && durationMs > 0) {
                 JfText(TimeFormat.clock(durationMs), style = JfType.listTime, color = colors.ink50, maxLines = 1)
             }
-            if (onMore != null) JfIconButton(R.drawable.ic_more, moreLabel, onMore, size = 40.dp, iconSize = 20.dp)
+            if (onMore != null) JfIconButton(R.drawable.ic_more, moreLabel, onMore)
         }
+        trailing?.invoke(this)
     }
 }
 
@@ -416,9 +420,8 @@ fun HeartButton(heart: RowHeart, title: String, modifier: Modifier = Modifier) {
         stringResource(if (heart.on) R.string.heart_remove else R.string.heart_add, title),
         heart.toggle,
         modifier,
+        IconKind.Heart,
         tint = if (heart.on) colors.accentText else colors.ink50,
-        size = 32.dp,
-        iconSize = 18.dp,
     )
 }
 
@@ -461,7 +464,7 @@ fun NavRow(
         }
         // The Pro badge, as the Mac's (the only badge these rows carry).
         if (badge != null) org.jellyfesh.android.ui.theme.ProBadge()
-        if (onMore != null) JfIconButton(R.drawable.ic_more, stringResource(R.string.action_more), onMore, size = 40.dp, iconSize = 20.dp)
+        if (onMore != null) JfIconButton(R.drawable.ic_more, stringResource(R.string.action_more), onMore)
         JfIcon(trailingIcon, colors.ink30, size = 18.dp)
     }
 }
@@ -478,8 +481,8 @@ fun InitialTile(text: String, size: Dp = 44.dp, icon: Int? = null) {
 /**
  * An album card for grids and shelves (Luminous): square artwork with artwork.radius-grid (16)
  * and shadow-2, title and artist. Hovering with a mouse (desktop mode) or keyboard focus on the
- * card or a button in it lifts the cover 4 dp and shows a 36 dp glass play button in its bottom
- * start corner ([onPlay]) and More in its top end corner; a press scales it to 97 % (after Apple
+ * card or a button in it lifts the cover 4 dp and shows a play button in its bottom start corner
+ * ([onPlay]) and More in its top end corner; a press scales it to 97 % (after Apple
  * Music). Where nothing can hover (no mouse, touchpad or trackball), More shows at all times
  * ([CardControls]). A tap opens it; More, a long press or a right-click opens its menu ([onMenu]:
  * Play, Shuffle, Play Next, Play Last, Add to Playlist…, Go to Artist, Download and Open in
@@ -543,43 +546,28 @@ fun AlbumCard(
                 .jfShadow(if (raised) 3 else 2, coverShape),
         ) {
             ArtworkFill(art, title, coverShape, sizePx)
+            // On a cover they have a surface of their own: the tint alone, for a third live layer would
+            // break the glass budget, and it reads on any cover.
             if (onPlay != null && playAlpha > 0f) {
-                val playLabel = stringResource(R.string.card_play, title)
-                GlassSurface(
-                    Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(8.dp)
-                        .size(36.dp)
-                        .graphicsLayer { alpha = playAlpha }
-                        .clickable(role = Role.Button, onClick = onPlay)
-                        .semantics { contentDescription = playLabel },
-                    grade = GlassGrade.Mist,
-                    shape = CircleShape,
-                    // A third live layer would break the glass budget; the tint alone reads on any cover.
-                    blur = false,
-                ) {
-                    JfIcon(R.drawable.ic_play, colors.ink90, Modifier.align(Alignment.Center), size = 16.dp)
-                }
+                JfIconButton(
+                    R.drawable.ic_play,
+                    stringResource(R.string.card_play, title),
+                    onPlay,
+                    Modifier.align(Alignment.BottomStart).padding(8.dp).graphicsLayer { alpha = playAlpha },
+                    IconKind.Bar,
+                    Ground.Page,
+                )
             }
             if (onMenu != null && moreAlpha > 0f) {
-                val moreLabel = stringResource(R.string.card_more, title)
-                // A 36 dp glass circle in a 48 dp target: on touch screens it is always there to tap.
-                val moreInteraction = remember { MutableInteractionSource() }
-                Box(
-                    Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(2.dp)
-                        .size(TouchTarget)
-                        .graphicsLayer { alpha = moreAlpha }
-                        .focusRing(moreInteraction)
-                        .clickable(moreInteraction, indication = null, role = Role.Button, onClick = onMenu)
-                        .semantics { contentDescription = moreLabel },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    GlassSurface(Modifier.size(36.dp), grade = GlassGrade.Mist, shape = CircleShape, blur = false) {
-                        JfIcon(R.drawable.ic_more, colors.ink90, Modifier.align(Alignment.Center), size = 18.dp)
-                    }
-                }
+                // On touch screens it is always there to tap.
+                JfIconButton(
+                    R.drawable.ic_more,
+                    stringResource(R.string.card_more, title),
+                    onMenu,
+                    Modifier.align(Alignment.TopEnd).padding(8.dp).graphicsLayer { alpha = moreAlpha },
+                    IconKind.Row,
+                    Ground.Page,
+                )
             }
         }
         Column(Modifier.padding(horizontal = 2.dp)) {
@@ -596,12 +584,27 @@ fun AlbumCard(
 @Composable
 fun SectionHeader(text: String, modifier: Modifier = Modifier, style: TextStyle = JfType.section, action: (@Composable () -> Unit)? = null) {
     Row(
-        modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = spaced(20.dp), bottom = spaced(8.dp)),
+        modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = spaced(20.dp), bottom = spaced(8.dp)),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         JfText(text, style = style, maxLines = 2, modifier = Modifier.weight(1f).semantics { heading() })
-        action?.invoke()
+        if (action != null) HeadingAction { action() }
     }
+}
+
+/**
+ * What stands at a heading's end: a button is higher than the line and reaches past it, so a heading
+ * stands as far under what is above it with a button as without.
+ */
+@Composable
+fun HeadingAction(action: @Composable RowScope.() -> Unit) {
+    Row(
+        Modifier.height(28.dp).wrapContentHeight(unbounded = true),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        content = action,
+    )
 }
 
 /**
@@ -614,14 +617,15 @@ fun ScreenTitle(title: String, modifier: Modifier = Modifier, subtitle: String? 
     val width = LocalWindowWidthDp.current
     val size = Luminous.pageTitleSp(width, Tokens.TypeScale.textH2, Tokens.TypeScale.textH1)
     Row(
-        modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 4.dp),
+        modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Column(Modifier.weight(1f)) {
             JfText(title, style = JfType.pageTitle(size), maxLines = 2, modifier = Modifier.returnFocusTitle().semantics { heading() })
             if (subtitle != null) JfText(subtitle, style = JfType.small, color = colors.ink70, maxLines = 2)
         }
-        actions()
+        HeadingAction(actions)
     }
 }
 
@@ -632,37 +636,17 @@ fun ScreenTitle(title: String, modifier: Modifier = Modifier, subtitle: String? 
 @Composable
 fun BackBar(onBack: () -> Unit, modifier: Modifier = Modifier, title: String? = null, actions: @Composable RowScope.() -> Unit = {}) {
     Row(
-        modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp),
+        modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 4.dp, end = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         BackButton(onBack)
         if (title != null) {
-            JfText(title, style = JfType.label.copy(fontSize = JfType.body.fontSize), maxLines = 1, modifier = Modifier.weight(1f).padding(horizontal = 4.dp))
+            JfText(title, style = JfType.label.copy(fontSize = JfType.body.fontSize), maxLines = 1, modifier = Modifier.weight(1f))
         } else {
             Spacer(Modifier.weight(1f))
         }
         actions()
-    }
-}
-
-/** Back as on Jellyfesh Web: the chevron and the word, in accent text, on a capsule that tints when pressed. */
-@Composable
-fun BackButton(onBack: () -> Unit, modifier: Modifier = Modifier) {
-    val colors = Jf.colors
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    Row(
-        modifier
-            .heightIn(min = 48.dp)
-            .clip(CircleShape)
-            .background(if (pressed) colors.fillPress else androidx.compose.ui.graphics.Color.Transparent, CircleShape)
-            .clickable(interaction, indication = null, role = Role.Button, onClick = onBack)
-            .padding(start = 6.dp, end = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        JfIcon(R.drawable.ic_back, colors.accentText, size = 18.dp)
-        JfText(stringResource(R.string.action_back), style = JfType.label.copy(fontSize = JfType.body.fontSize), color = colors.accentText, maxLines = 1)
     }
 }
 
@@ -704,7 +688,7 @@ fun Notice(text: String, modifier: Modifier = Modifier, warning: Boolean = false
             if (title != null) JfText(title, style = JfType.label, color = colors.ink90)
             JfText(text, style = JfType.small, color = colors.ink70)
         }
-        if (action != null) JfButton(action.first, action.second, style = ButtonStyle.Quiet)
+        if (action != null) JfButton(action.first, action.second, kind = ButtonKind.Small)
     }
 }
 
@@ -734,7 +718,9 @@ fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> 
         blur = false,
         raised = true,
     ) {
-        Column(Modifier.fillMaxWidth().clip(shape).padding(vertical = 4.dp), content = content)
+        CompositionLocalProvider(LocalGround provides Ground.Card) {
+            Column(Modifier.fillMaxWidth().clip(shape).padding(vertical = 4.dp), content = content)
+        }
     }
 }
 

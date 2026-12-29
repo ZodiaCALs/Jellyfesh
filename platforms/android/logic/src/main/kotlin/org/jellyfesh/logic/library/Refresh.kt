@@ -3,6 +3,7 @@ package org.jellyfesh.logic.library
 import org.jellyfesh.logic.core.CollectionLoadingUpdate
 import org.jellyfesh.logic.core.Command
 import org.jellyfesh.logic.core.CoreEvent
+import org.jellyfesh.logic.core.ListNotice
 import org.jellyfesh.logic.core.RefreshPage
 import org.jellyfesh.logic.nav.LibrarySection
 
@@ -66,20 +67,53 @@ data class Pull(val distance: Float = 0f) {
     }
 }
 
-/** What the notice of a Shuffle gathering a source's whole list says. */
+/** How many songs of a list there are, [of] how many when the source says. */
+data class GatherCount(val loaded: Int, val of: Int?)
+
+/** What the notice of a source's long list says (docs/busy-sources.md, "When to show what, and where"). */
 sealed interface GatherNotice {
-    /** "Loading Songs… {loaded}", with Cancel. */
-    data class Loading(val loaded: Int) : GatherNotice
-    /** "Loading Songs… {loaded} of {total}", with Cancel. */
-    data class LoadingOf(val loaded: Int, val total: Int) : GatherNotice
-    /** Gathering ended; with [capped], "Shuffling the first {n} songs." says how many play. */
+    /**
+     * The list is coming, with Cancel: "Loading Songs… {loaded} of {total}", and under it what it [waits] for.
+     * While nothing came there is no [count], only that.
+     */
+    data class Loading(val count: GatherCount?, val waits: ListNotice?) : GatherNotice
+
+    /** It ended early: how many songs are in the queue and [why], with Load the Rest. It goes by itself. */
+    data class Left(val count: GatherCount, val why: ListNotice) : GatherNotice
+
+    /** The list is in, or was cancelled; with [capped], "Shuffling the first {n} songs." says how many play. */
     data class Done(val capped: Int?) : GatherNotice
 
     companion object {
-        fun of(loading: CollectionLoadingUpdate): GatherNotice = when {
-            loading.done -> Done(if (loading.capped) loading.limit else null)
-            loading.total != null && loading.total >= loading.loaded -> LoadingOf(loading.loaded, minOf(loading.total, loading.limit))
-            else -> Loading(loading.loaded)
+        fun of(loading: CollectionLoadingUpdate): GatherNotice {
+            val count = GatherCount(loading.loaded, loading.total?.takeIf { it >= loading.loaded }?.let { minOf(it, loading.limit) })
+            val notice = loading.notice
+            return when {
+                loading.done && notice != null -> Left(count, notice)
+                loading.done -> Done(if (loading.capped) loading.limit else null)
+                notice == null || notice is ListNotice.Failed -> Loading(count, null)
+                else -> Loading(count.takeIf { it.loaded > 0 }, notice)
+            }
         }
+
+        /**
+         * What TalkBack says of a text that counts ("Loading Songs… 1,200 of 3,000"): the words before the count, so
+         * that it says them once and not at every page.
+         */
+        fun withoutCount(text: String): String = text.substringBefore('…') + '…'
     }
+}
+
+/** The list the notice is about: one at a time, the last one that said something. */
+data class Gathering(val request: Long? = null, val notice: GatherNotice? = null, private val cancelled: Long? = null) {
+    /** After an update: another list's replaces the one shown, but its end does not, unless it says why it ended. */
+    fun on(update: CollectionLoadingUpdate): Gathering = when (val next = GatherNotice.of(update)) {
+        is GatherNotice.Done -> if (update.request == request) copy(request = null, notice = null) else this
+        // A page that was on its way when the person cancelled.
+        is GatherNotice.Loading -> if (update.request == cancelled) this else Gathering(update.request, next, cancelled)
+        is GatherNotice.Left -> Gathering(update.request, next, cancelled)
+    }
+
+    /** The person cancelled the list shown: the songs that came stay. */
+    fun cancel(): Gathering = Gathering(cancelled = request)
 }

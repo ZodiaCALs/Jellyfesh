@@ -9,8 +9,14 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.CompositionLocalProvider
+import org.jellyfesh.android.ui.theme.ButtonKind
+import org.jellyfesh.android.ui.theme.CheckMark
+import org.jellyfesh.android.ui.theme.DISABLED_ALPHA
+import org.jellyfesh.android.ui.theme.Ground
+import org.jellyfesh.android.ui.theme.IconKind
+import org.jellyfesh.android.ui.theme.LocalGround
 import org.jellyfesh.android.ui.theme.spaced
 import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.layout.widthIn
@@ -47,9 +53,14 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import org.jellyfesh.android.ui.LocalWindowWidthDp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -62,23 +73,23 @@ import org.jellyfesh.android.QueryResult
 import org.jellyfesh.android.R
 import org.jellyfesh.android.ui.components.ChoiceRow
 import org.jellyfesh.android.ui.components.Divider
+import org.jellyfesh.android.ui.components.HeadingAction
 import org.jellyfesh.android.ui.components.JfIcon
 import org.jellyfesh.android.ui.components.JfText
 import org.jellyfesh.android.ui.components.LocalOverlays
 import org.jellyfesh.android.ui.components.Notice
 import org.jellyfesh.android.ui.components.ScreenTitle
 import org.jellyfesh.android.ui.components.SettingRow
-import org.jellyfesh.android.ui.LocalChromePadding
 import org.jellyfesh.android.ui.data.LocalGraph
 import org.jellyfesh.android.ui.data.ok
 import org.jellyfesh.android.ui.data.rememberQuery
 import org.jellyfesh.android.ui.library.listPadding
 import org.jellyfesh.android.ui.library.rememberLibraryAccess
 import org.jellyfesh.android.ui.nav.LocalNav
+import org.jellyfesh.android.ui.sources.AllowUnofficialSwitch
 import org.jellyfesh.android.ui.sources.InstalledSource
 import org.jellyfesh.android.ui.sources.PresetRow
 import org.jellyfesh.android.ui.sources.rememberConnectSheet
-import org.jellyfesh.android.ui.sources.rememberUnofficialWarning
 import org.jellyfesh.android.ui.sources.rememberPluginInstaller
 import org.jellyfesh.android.ui.theme.ProBadge
 import org.jellyfesh.android.ui.theme.ButtonStyle
@@ -102,6 +113,7 @@ import org.jellyfesh.logic.core.Command
 import org.jellyfesh.logic.core.HueSource
 import org.jellyfesh.logic.core.LyricsAlign
 import org.jellyfesh.logic.core.LyricsSize
+import org.jellyfesh.logic.core.MiniPlayerLayout
 import org.jellyfesh.logic.core.ReplayGainMode
 import org.jellyfesh.logic.core.ScanStatus
 import android.text.format.Formatter
@@ -125,7 +137,11 @@ import org.jellyfesh.logic.core.RadioExplore
 import org.jellyfesh.logic.core.Settings
 import org.jellyfesh.logic.core.StreamingQuality
 import org.jellyfesh.android.ui.player.streamingQualityName
+import org.jellyfesh.logic.core.HomeLayout
+import org.jellyfesh.logic.core.Navigation
+import org.jellyfesh.logic.nav.Layout
 import org.jellyfesh.logic.nav.SettingsSection
+import org.jellyfesh.logic.player.MiniPlayerPip
 import org.jellyfesh.logic.player.PlayerModel
 import org.jellyfesh.logic.settings.AboutInfo
 import org.jellyfesh.logic.settings.EqChoice
@@ -135,7 +151,6 @@ import org.jellyfesh.logic.settings.SettingsEdits
 import org.jellyfesh.logic.settings.TrialModel
 import org.jellyfesh.logic.settings.SettingsGroup
 import org.jellyfesh.logic.settings.SettingsLayout
-import org.jellyfesh.logic.sources.UnofficialPlugins
 import org.jellyfesh.logic.sources.YourSources
 import org.jellyfesh.logic.state.CoreState
 import org.jellyfesh.logic.theme.AccentChoices
@@ -160,28 +175,26 @@ import org.jellyfesh.android.ui.theme.rounded
 @Composable
 fun SettingsScreen(section: SettingsSection, state: CoreState) {
     val nav = LocalNav.current
-    val appearance = section == SettingsSection.Appearance
-    if (appearance) UndoTrialWhenLeft(section, state.trial)
-    Box(Modifier.fillMaxSize()) {
-        val room = if (appearance && state.trial.active) TrialBarRoom else 0.dp
-        val padding = listPadding()
-        LazyColumn(Modifier.fillMaxSize().statusBarFade(), contentPadding = PaddingValues(bottom = padding.calculateBottomPadding() + room)) {
-            item(key = "title") { ScreenTitle(stringResource(R.string.settings_title), Modifier.windowInsetsPadding(WindowInsets.statusBars).readingWidth()) }
-            item(key = "sections") {
-                PillTabs(
-                    options = SettingsSection.entries,
-                    selected = section,
-                    label = { stringResource(sectionTitle(it)) },
-                    onSelect = nav::showSettingsSection,
-                    description = stringResource(R.string.settings_title),
-                    modifier = Modifier.readingWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
-                )
+    if (section == SettingsSection.Appearance) UndoTrialWhenLeft(section, state.trial)
+    LazyColumn(Modifier.fillMaxSize().statusBarFade(), contentPadding = listPadding()) {
+        item(key = "title") {
+            val guide = rememberPluginGuide()
+            ScreenTitle(stringResource(R.string.settings_title), Modifier.windowInsetsPadding(WindowInsets.statusBars).readingWidth()) {
+                // Where the plugins are, their guide is a button away (ADR-0048).
+                if (section == SettingsSection.Sources || section == SettingsSection.Extensions) JfButton(stringResource(R.string.about_plugin_guide), guide::open)
             }
-            SettingsLayout.groups(section).forEach { group(it, state) }
         }
-        if (appearance) {
-            TrialBar(state.trial, Modifier.align(Alignment.BottomCenter).padding(bottom = LocalChromePadding.current.calculateBottomPadding()))
+        item(key = "sections") {
+            PillTabs(
+                options = SettingsSection.entries,
+                selected = section,
+                label = { stringResource(sectionTitle(it)) },
+                onSelect = nav::showSettingsSection,
+                description = stringResource(R.string.settings_title),
+                modifier = Modifier.readingWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
+            )
         }
+        SettingsLayout.groups(section).forEach { group(it, state) }
     }
 }
 
@@ -208,15 +221,17 @@ internal fun SettingsCard(
         blur = false,
         raised = true,
     ) {
-        // As the Mac's cards: 20 dp above the heading, 24 dp at the sides (with the rows' 16), 8 dp below.
-        Column(Modifier.fillMaxWidth().clip(shape).padding(start = 8.dp, end = 8.dp, top = if (title != null) 20.dp else 4.dp, bottom = 8.dp)) {
-            if (title != null) {
-                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    JfText(title, style = JfType.section, maxLines = 2, modifier = Modifier.weight(1f).semantics { heading() })
-                    action?.invoke()
+        CompositionLocalProvider(LocalGround provides Ground.Card) {
+            // As the Mac's cards: 20 dp above the heading, 24 dp at the sides (with the rows' 16), 8 dp below.
+            Column(Modifier.fillMaxWidth().clip(shape).padding(start = 8.dp, end = 8.dp, top = if (title != null) 20.dp else 4.dp, bottom = 8.dp)) {
+                if (title != null) {
+                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        JfText(title, style = JfType.section, maxLines = 2, modifier = Modifier.weight(1f).semantics { heading() })
+                        if (action != null) HeadingAction { action() }
+                    }
                 }
+                content()
             }
-            content()
         }
     }
 }
@@ -237,9 +252,11 @@ private fun LazyListScope.group(group: SettingsGroup, state: CoreState) {
         SettingsGroup.Theme -> theme(state)
         SettingsGroup.AccentColour -> accentColour(state.settings)
         SettingsGroup.Transparency -> transparency(state.settings, state.pro)
+        SettingsGroup.Layout -> layout(state)
         SettingsGroup.NowPlayingBackdrop -> backdrop(state)
         SettingsGroup.Lyrics -> lyrics(state.settings)
         SettingsGroup.AppIcon -> item(key = "icon") { AppIconPicker(state.settings) }
+        SettingsGroup.OpeningAnimation -> openingAnimation(state.settings)
         SettingsGroup.Customize -> customize(state)
         SettingsGroup.MiniPlayer -> miniPlayer(state.settings)
         SettingsGroup.Streaming -> streaming(state)
@@ -436,6 +453,86 @@ private fun LazyListScope.transparency(settings: Settings, pro: org.jellyfesh.lo
 }
 
 /**
+ * Layout (v0.1.2, ADR-0050), two looks to try: Navigation, where the places are in a wide window, each with
+ * a small picture, and Home, its sections as shelves or as columns of small rows. A window that has the tab
+ * bar has nothing to choose of the first: a phone, but not one turned on its side.
+ */
+private fun LazyListScope.layout(state: CoreState) {
+    val settings = state.settings
+    item(key = "layout") {
+        val edit = rememberTry(settings)
+        SettingsCard(stringResource(R.string.layout_title)) {
+            if (Layout.isWide(LocalWindowWidthDp.current)) {
+                SettingColumn(stringResource(R.string.navigation_title), stringResource(R.string.navigation_desc)) {
+                    Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Navigation.entries.forEach { navigation ->
+                            PreviewChoice(stringResource(navigationName(navigation)), settings.navigation == navigation, {
+                                if (navigation != settings.navigation) edit { copy(navigation = navigation) }
+                            }) { NavigationPreview(navigation) }
+                        }
+                    }
+                }
+                Divider()
+            }
+            val home = stringResource(R.string.tab_home)
+            SettingColumn(home, stringResource(R.string.home_layout_desc)) {
+                SegmentedControl(
+                    options = HomeLayout.entries,
+                    selected = settings.homeLayout,
+                    label = { stringResource(if (it == HomeLayout.Compact) R.string.home_layout_compact else R.string.home_layout_shelves) },
+                    onSelect = { layout -> if (layout != settings.homeLayout) edit { copy(homeLayout = layout) } },
+                    description = home,
+                )
+            }
+        }
+    }
+}
+
+private fun navigationName(navigation: Navigation): Int = when (navigation) {
+    Navigation.Sidebar -> R.string.navigation_sidebar
+    Navigation.TopBar -> R.string.navigation_top_bar
+    Navigation.Rail -> R.string.navigation_rail
+}
+
+/** The app's window with its places in the panel, the rail or the bar, drawn small: the first one shown, and a page's lines. */
+@Composable
+private fun NavigationPreview(navigation: Navigation) {
+    val colors = Jf.colors
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    Canvas(Modifier.fillMaxSize().graphicsLayer { scaleX = if (rtl) -1f else 1f }) {
+        fun pill(x: Float, y: Float, w: Float, h: Float, colour: Color) =
+            drawRoundRect(colour, Offset(x.dp.toPx(), y.dp.toPx()), Size(w.dp.toPx(), h.dp.toPx()), CornerRadius(h.dp.toPx() / 2))
+        fun place(x: Float, y: Float, w: Float, first: Boolean) = pill(x, y, w, 3f, if (first) colors.accent else colors.ink30)
+        drawRect(colors.sky)
+        // Where the page begins, beside or under the places.
+        val (left, top) = when (navigation) {
+            Navigation.Sidebar -> {
+                drawRect(colors.cloud, size = Size(20.dp.toPx(), size.height))
+                repeat(4) { place(5f, 8f + it * 7f, if (it == 0) 11f else 9f, it == 0) }
+                20f to 0f
+            }
+            Navigation.Rail -> {
+                drawRect(colors.cloud, size = Size(11.dp.toPx(), size.height))
+                repeat(4) { place(4f, 8f + it * 7f, 3f, it == 0) }
+                11f to 0f
+            }
+            Navigation.TopBar -> {
+                drawRect(colors.cloud, size = Size(size.width, 12.dp.toPx()))
+                place(6f, 4.5f, 8f, true)
+                repeat(3) { place(17f + it * 8f, 4.5f, 5f, false) }
+                // The search field.
+                drawRoundRect(colors.ink30, Offset(47.dp.toPx(), 3.dp.toPx()), Size(19.dp.toPx(), 6.dp.toPx()), CornerRadius(3.dp.toPx()), style = Stroke(1.dp.toPx()))
+                0f to 12f
+            }
+        }
+        pill(left + 6f, top + 7f, 22f, 4f, colors.ink70)
+        pill(left + 6f, top + 15f, 32f, 3f, colors.ink30)
+        pill(left + 6f, top + 22f, 28f, 3f, colors.ink30)
+        drawCircle(colors.accent, 4.dp.toPx(), Offset(size.width - 9.dp.toPx(), size.height - 8.dp.toPx()))
+    }
+}
+
+/**
  * Panel Material (v0.0.10): Solid or Frosted, for menus, sheets and popovers, which the core keeps
  * (`Settings.panel_material`). While Reduce Motion and Transparency is on (or the system asks for
  * less transparency) menus stay solid, and it says so.
@@ -474,7 +571,7 @@ private fun GlassStyleChoice(settings: Settings, pro: org.jellyfesh.logic.core.P
             if (!org.jellyfesh.logic.settings.ProModel.allows(pro)) ProBadge()
         }
         JfText(stringResource(R.string.glass_style_desc), style = JfType.settingHelp, color = colors.ink70)
-        Row(Modifier.selectableGroup().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.selectableGroup().horizontalScroll(rememberScrollState()).padding(end = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             org.jellyfesh.logic.theme.GlassStyles.ALL.forEach { style ->
                 val label = stringResource(glassStyleName(style))
                 PreviewChoice(label, settings.glassStyle == style, {
@@ -522,7 +619,7 @@ private fun LazyListScope.backdrop(state: CoreState) {
         val proActive = org.jellyfesh.logic.settings.ProModel.allows(state.pro)
         SettingsCard(stringResource(R.string.style_title)) {
             SettingColumn(null, stringResource(R.string.style_desc)) {
-                Row(Modifier.selectableGroup().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.selectableGroup().horizontalScroll(rememberScrollState()).padding(end = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     NowPlayingBackground.entries.forEach { background ->
                         val name = stringResource(
                             when (background) {
@@ -584,10 +681,10 @@ private fun BakePreview(path: String?) {
     }
 }
 
-/** Appearance › Lyrics: the only place the lyrics settings live (docs/ui.md). */
 /**
  * Settings › Appearance › Mini Player (ADR-0026 §4): on Android, Mini Player in Picture-in-Picture,
- * off by default. A device without picture-in-picture (low-RAM devices) says so.
+ * off by default, and the layout of its window (ADR-0049), at once and not a look to try: the page
+ * does not show it. A device without picture-in-picture (low-RAM devices) says so, and has no Layout.
  */
 private fun LazyListScope.miniPlayer(settings: Settings) {
     item(key = "mini-player") {
@@ -604,10 +701,74 @@ private fun LazyListScope.miniPlayer(settings: Settings) {
                     enabled = supported,
                 )
             }
+            if (supported) {
+                val chosen = MiniPlayerPip.layout(settings.miniPlayer)
+                Divider()
+                SettingColumn(stringResource(R.string.layout_title), null) {
+                    Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        MiniPlayerPip.LAYOUTS.forEach { layout ->
+                            PreviewChoice(stringResource(if (layout == MiniPlayerLayout.Cover) R.string.mini_player_cover else R.string.mini_player_card), chosen == layout, {
+                                if (layout != chosen) edit { copy(miniPlayer = miniPlayer.copy(layout = layout)) }
+                            }) { MiniPlayerPreview(layout) }
+                        }
+                    }
+                }
+            }
         }
     }
 }
 
+/** The mini player over the field, drawn small: the cover with two lines and the progress line, or the cover alone. */
+@Composable
+private fun MiniPlayerPreview(layout: MiniPlayerLayout) {
+    val colors = Jf.colors
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    Canvas(Modifier.fillMaxSize().background(colors.sky).graphicsLayer { scaleX = if (rtl) -1f else 1f }) {
+        fun Float.px() = dp.toPx()
+        val (width, height) = if (layout == MiniPlayerLayout.Cover) 32f to 32f else 54f to 22.6f
+        val at = Offset((size.width - width.px()) / 2, (size.height - height.px()) / 2)
+        fun box(x: Float, y: Float, w: Float, h: Float, corner: Float, brush: Brush) =
+            drawRoundRect(brush, at + Offset(x.px(), y.px()), Size(w.px(), h.px()), CornerRadius(corner.px()))
+        fun cover(x: Float, y: Float, side: Float, corner: Float) = box(
+            x, y, side, side, corner,
+            Brush.linearGradient(listOf(colors.accent, colors[Tokens.Field.aurora2]), at + Offset(x.px(), y.px()), at + Offset((x + side).px(), (y + side).px())),
+        )
+        // A soft edge under the window, as the system gives it.
+        box(0f, 1f, width, height, 5f, SolidColor(Color.Black.copy(alpha = 0.12f)))
+        if (layout == MiniPlayerLayout.Cover) {
+            cover(0f, 0f, 32f, 5f)
+        } else {
+            box(0f, 0f, width, height, 5f, SolidColor(colors.cloud))
+            cover(3f, 3f, 14f, 3f)
+            box(21f, 6f, 24f, 2.5f, 1.25f, SolidColor(colors.ink70))
+            box(21f, 11.5f, 16f, 2.5f, 1.25f, SolidColor(colors.ink30))
+            box(4f, 19.4f, 46f, 1.2f, 0.6f, SolidColor(colors.ink10))
+            box(4f, 19.4f, 18f, 1.2f, 0.6f, SolidColor(colors.accent))
+        }
+    }
+}
+
+private fun LazyListScope.openingAnimation(settings: Settings) {
+    item(key = "opening-animation") {
+        val edit = rememberEdit(settings)
+        val opening = LocalGraph.current.opening
+        val still = Jf.effects.reduceMotion
+        SettingsCard(null) {
+            SettingRow(stringResource(R.string.opening_animation), description = stringResource(R.string.opening_animation_desc)) {
+                JfSwitch(
+                    settings.openingAnimation,
+                    { on ->
+                        edit { copy(openingAnimation = on) }
+                        // Turning it on plays it once over the window as it is.
+                        if (on) opening.play(settings.appIcon, still)
+                    },
+                )
+            }
+        }
+    }
+}
+
+/** Appearance › Lyrics: the only place the lyrics settings live (docs/ui.md). */
 private fun LazyListScope.lyrics(settings: Settings) {
     item(key = "lyrics") {
         val edit = rememberTry(settings)
@@ -646,6 +807,10 @@ private fun LazyListScope.lyrics(settings: Settings) {
             Divider()
             SettingRow(stringResource(R.string.show_romanization), description = stringResource(R.string.show_romanization_desc)) {
                 JfSwitch(settings.showRomanization, { on -> edit { copy(showRomanization = on) } })
+            }
+            Divider()
+            SettingRow(stringResource(R.string.gradual_change), description = stringResource(R.string.gradual_change_desc)) {
+                JfSwitch(settings.lyricsGradual, { on -> edit { copy(lyricsGradual = on) } })
             }
             Divider()
             // Desktop Lyrics, the other v0.0.7 switch here, is for desktops (docs/ui.md, Allowed differences).
@@ -876,8 +1041,10 @@ private fun LazyListScope.downloadFolder(state: CoreState) {
             SettingRow(stringResource(R.string.download_ask_each_time), description = stringResource(R.string.download_ask_each_time_desc)) {
                 JfSwitch(state.settings.downloads.askEachTime, { on -> edit { copy(downloads = this.downloads.copy(askEachTime = on)) } })
             }
-            Divider()
-            SettingColumn(null, state.downloads.folder.ifBlank { null }) {}
+            if (state.downloads.folder.isNotBlank()) {
+                Divider()
+                SettingColumn(null, state.downloads.folder) {}
+            }
             // Android 8 and 9 once storage access was refused (ADR-0025 §2).
             org.jellyfesh.android.ui.library.StorageOffNotice()
         }
@@ -966,26 +1133,17 @@ private fun LazyListScope.downloadFileNames() {
                                 .takeIf { DownloadSettingsModel.canMoveRight(i, shown.parts.size) },
                             SheetAction(remove, R.drawable.ic_trash, destructive = true) { edit(NameEdit.Remove(i)) },
                         )
-                        JfButton(
-                            namePartChip(part, name),
-                            { overlays.showActions(name, null, actions) },
-                            Modifier.semantics { contentDescription = name },
-                        )
+                        JfButton(namePartChip(part, name), { overlays.showActions(name, null, actions) }, kind = ButtonKind.Small, description = name)
                     }
                 }
                 JfText(stringResource(R.string.download_add_part), style = JfType.settingHelp, color = colors.ink70)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     DownloadSettingsModel.FIELDS.forEach { field ->
-                        JfButton(nameFieldName(field), { edit(NameEdit.Add(NamePart.Field(field))) }, style = ButtonStyle.Quiet)
+                        JfButton(nameFieldName(field), { edit(NameEdit.Add(NamePart.Field(field))) }, kind = ButtonKind.Small)
                     }
                     DownloadSettingsModel.MARKS.forEach { mark ->
                         val name = namePartName(mark)
-                        JfButton(
-                            "${DownloadSettingsModel.symbol(mark)}  $name",
-                            { edit(NameEdit.Add(mark)) },
-                            Modifier.semantics { contentDescription = name },
-                            style = ButtonStyle.Quiet,
-                        )
+                        JfButton("${DownloadSettingsModel.symbol(mark)}  $name", { edit(NameEdit.Add(mark)) }, kind = ButtonKind.Small, description = name)
                     }
                 }
                 if (shown.preview.isNotEmpty()) {
@@ -995,17 +1153,12 @@ private fun LazyListScope.downloadFileNames() {
                     JfText(nameIssueText(issue), style = JfType.small, color = if (DownloadSettingsModel.isError(issue)) colors.danger else colors.ink70)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    JfButton(
-                        stringResource(R.string.download_edit_as_text),
-                        { asText = !asText },
-                        Modifier.semantics { selected = asText },
-                        style = if (asText) ButtonStyle.Tonal else ButtonStyle.Quiet,
-                    )
+                    JfButton(stringResource(R.string.download_edit_as_text), { asText = !asText }, kind = ButtonKind.Small, on = asText)
                     if (!draft.isDefault) {
                         JfButton(
                             stringResource(R.string.download_use_default),
                             { graph.client?.let { core -> applyChange(runCatching { draft.commit(core, NameDraft.DEFAULT_TEMPLATE) }.getOrNull()) } },
-                            style = ButtonStyle.Quiet,
+                            kind = ButtonKind.Small,
                         )
                     }
                 }
@@ -1112,29 +1265,18 @@ internal fun downloadTagName(key: String): String = stringResource(
 /** A checkbox row: the whole row toggles, and TalkBack reads it as a checkbox; greyed and inert when not [enabled]. */
 @Composable
 internal fun TagCheckRow(label: String, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
-    val colors = Jf.colors
-    val box = RoundedCornerShape(6.dp)
     Row(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .toggleable(checked, enabled = enabled, role = Role.Checkbox, onValueChange = onChange)
-            .graphicsLayer { alpha = if (enabled) 1f else 0.45f }
+            .graphicsLayer { alpha = if (enabled) 1f else DISABLED_ALPHA }
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(
-            Modifier
-                .size(22.dp)
-                .clip(box)
-                .background(if (checked) colors.accent else Color.Transparent)
-                .border(if (checked) 0.dp else 1.5.dp, colors.lineStrong, box),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (checked) JfIcon(R.drawable.ic_check, colors.onAccent, size = 16.dp)
-        }
-        JfText(label, style = JfType.body, color = colors.ink90)
+        CheckMark(checked)
+        JfText(label, style = JfType.body, color = Jf.colors.ink90)
     }
 }
 
@@ -1342,13 +1484,12 @@ private fun Equalizer(settings: Settings) {
                 }
             }
         }
-        SettingRow(
-            presetTitle,
+        SettingRow(presetTitle) {
             // Nothing until the core's presets have answered, rather than a passing "Custom".
-            description = if (presets is QueryResult.Ok) eqChoiceLabel(EqPresets.choice(eq, known)) else null,
-            onClick = choose.takeIf { eq.enabled && known.isNotEmpty() },
-        ) {
-            JfIcon(R.drawable.ic_chevron_right, Jf.colors.ink30, size = 18.dp)
+            if (presets is QueryResult.Ok) {
+                val chosen = eqChoiceLabel(EqPresets.choice(eq, known))
+                JfButton(chosen, choose, menu = true, enabled = eq.enabled && known.isNotEmpty(), description = "$presetTitle, $chosen")
+            }
         }
         Divider()
         DecibelSlider(
@@ -1387,11 +1528,11 @@ private fun Equalizer(settings: Settings) {
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), horizontalArrangement = Arrangement.End) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.End) {
             JfButton(stringResource(R.string.eq_reset), {
                 eq = EqPresets.resetToFlat(eq, known)
                 send(true)
-            }, style = ButtonStyle.Quiet, enabled = eq.enabled)
+            }, enabled = eq.enabled)
         }
     }
 }
@@ -1475,7 +1616,7 @@ private fun LazyListScope.musicFolders(state: CoreState) {
                                 overlays.confirm(context.getString(R.string.folder_remove_title, name), removeBody, removeLabel, destructive = true) {
                                     graph.send(Command.RemoveRoot(path))
                                 }
-                            })
+                            }, kind = IconKind.Page)
                         }
                     }
                 }
@@ -1557,7 +1698,7 @@ private fun LazyListScope.installed(state: CoreState) {
         val sources = YourSources.sources(state.sources.plugins)
         SettingsCard(
             stringResource(R.string.sources_installed),
-            action = install?.let { { JfButton(stringResource(R.string.action_install_plugin), it, style = ButtonStyle.Quiet, icon = R.drawable.ic_add) } },
+            action = install?.let { { JfButton(stringResource(R.string.action_install_plugin), it, kind = ButtonKind.Small, icon = R.drawable.ic_add) } },
         ) {
             if (sources.isEmpty()) {
                 SettingRow(stringResource(R.string.sources_empty_title), description = stringResource(R.string.sources_empty_body))
@@ -1571,27 +1712,13 @@ private fun LazyListScope.installed(state: CoreState) {
 }
 
 /**
- * Unofficial Plugins: what they are, and Allow Unofficial Plugins, which shows its one warning the
- * first time it turns on (ADR-0033); on, every unofficial plugin is on with no question of its own.
- * Not in store builds, which allow no unofficial plugins (`can_install_plugins` false).
+ * Unofficial Plugins: what they are, and Allow Unofficial Plugins ([AllowUnofficialSwitch]). Not in store builds, which allow no unofficial plugins (`can_install_plugins` false).
  */
 private fun LazyListScope.communityPlugins(state: CoreState) {
     if (!state.sources.canInstallPlugins) return
-    val settings = state.settings
     item(key = "community") {
-        val graph = LocalGraph.current
-        val edit = rememberEdit(settings)
-        val warning = rememberUnofficialWarning()
         SettingsCard(stringResource(R.string.community_plugins)) {
-            SettingRow(stringResource(R.string.allow_community), description = stringResource(R.string.allow_community_desc)) {
-                JfSwitch(settings.allowCommunityPlugins, { on ->
-                    when (UnofficialPlugins.step(on, state.sources.communityWarning)) {
-                        UnofficialPlugins.Step.Warn -> warning.show { graph.send(Command.AllowCommunityPlugins) }
-                        UnofficialPlugins.Step.Allow -> graph.send(Command.AllowCommunityPlugins)
-                        UnofficialPlugins.Step.TurnOff -> edit { copy(allowCommunityPlugins = false) }
-                    }
-                })
-            }
+            SettingRow(stringResource(R.string.allow_community), description = stringResource(R.string.allow_community_desc)) { AllowUnofficialSwitch(state) }
         }
     }
 }
@@ -1609,12 +1736,17 @@ private fun LazyListScope.about() {
         val core = rememberQuery(Unit) { it.libraryVersion() }
         val links = remember { AboutInfo.links(BuildConfig.WEBSITE) }
         val welcome = rememberWelcomeGuide()
+        val plugins = rememberPluginGuide()
         SettingsCard(null) {
             SettingRow(stringResource(R.string.about_version_title)) {
                 JfText(AboutInfo.version(BuildConfig.VERSION_NAME, core.ok), style = JfType.small, color = Jf.colors.ink70)
             }
             Divider()
-            SettingRow(stringResource(R.string.about_welcome_guide), onClick = { welcome.open() }) {
+            SettingRow(stringResource(R.string.about_welcome_guide), onClick = welcome::open) {
+                JfIcon(R.drawable.ic_chevron_right, Jf.colors.ink30, size = 18.dp)
+            }
+            Divider()
+            SettingRow(stringResource(R.string.about_plugin_guide), onClick = plugins::open) {
                 JfIcon(R.drawable.ic_chevron_right, Jf.colors.ink30, size = 18.dp)
             }
             if (links != null) {

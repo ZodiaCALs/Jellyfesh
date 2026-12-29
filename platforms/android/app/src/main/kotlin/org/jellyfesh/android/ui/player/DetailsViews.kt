@@ -40,7 +40,7 @@ import org.jellyfesh.android.ui.components.Notice
 import org.jellyfesh.android.ui.components.Overlays
 import org.jellyfesh.android.ui.data.LocalGraph
 import org.jellyfesh.android.ui.signals.describeFailure
-import org.jellyfesh.android.ui.theme.ButtonStyle
+import org.jellyfesh.android.ui.theme.ButtonKind
 import org.jellyfesh.android.ui.theme.Jf
 import org.jellyfesh.android.ui.theme.JfButton
 import org.jellyfesh.android.ui.theme.JfType
@@ -221,7 +221,7 @@ fun Blurb(text: String, modifier: Modifier = Modifier) {
     var open by remember(text) { mutableStateOf(false) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         JfText(text, style = JfType.small, color = Jf.colors.ink70, maxLines = if (open) Int.MAX_VALUE else 4)
-        if (!open && text.length > 160) JfButton(stringResource(R.string.action_more), { open = true }, style = ButtonStyle.Quiet)
+        if (!open && text.length > 160) JfButton(stringResource(R.string.action_more), { open = true }, kind = ButtonKind.Small)
     }
 }
 

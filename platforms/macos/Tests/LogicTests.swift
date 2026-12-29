@@ -226,8 +226,6 @@ final class LyricsLayoutTests: XCTestCase {
         XCTAssertNil(LyricsLayout.lastStarted(lineStarts: [1000, 2000, 3000], atMs: 999))
         XCTAssertEqual(LyricsLayout.lastStarted(lineStarts: [1000, 2000, 3000], atMs: 2000), 1)
         XCTAssertEqual(LyricsLayout.lastStarted(lineStarts: [1000, 2000, 3000], atMs: 9000), 2)
-        XCTAssertEqual(LyricsLayout.scrollLine(active: nil, lastStarted: 2), 2)
-        XCTAssertEqual(LyricsLayout.scrollLine(active: 1, lastStarted: 2), 1)
     }
 
     func testLineSizeIsFluidWithinTheTokens() {

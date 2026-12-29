@@ -21,6 +21,7 @@ import org.jellyfesh.logic.core.StoreEntitlement
 import org.jellyfesh.logic.core.EqPreset
 import org.jellyfesh.logic.core.HistoryEntry
 import org.jellyfesh.logic.core.LibraryStats
+import org.jellyfesh.logic.core.MiniWindow
 import org.jellyfesh.logic.core.NameEdit
 import org.jellyfesh.logic.core.PlaylistEntry
 import org.jellyfesh.logic.core.PlaylistSummary
@@ -115,6 +116,9 @@ class UniffiCoreClient private constructor(private val core: JellyfeshCore) : Co
     override fun eqPresets(): List<EqPreset> = query { org.jellyfesh.ffi.eqPresets().map { it.toLogic() } }
 
     override fun libraryVersion(): String = query { org.jellyfesh.ffi.libraryVersion() }
+
+    override fun miniWindowSized(window: MiniWindow, width: Float, height: Float): MiniWindow =
+        query { with(FfiMappingV12) { org.jellyfesh.ffi.miniWindowSized(ffi(window), width, height).toLogic() } }
 
     override fun addressIsLocal(address: String): Boolean = query { org.jellyfesh.ffi.addressIsLocal(address) }
 

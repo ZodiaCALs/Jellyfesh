@@ -18,6 +18,7 @@ private struct GetInfoPresenter: ViewModifier {
     func body(content: Content) -> some View {
         content.sheet(item: Binding(get: { router.infoRequest }, set: { router.infoRequest = $0 })) { request in
             GetInfoSheet(request: request)
+                .sheetGround()
         }
     }
 }
@@ -82,6 +83,7 @@ struct GetInfoSheet: View {
                 Button("Done") {
                     router.infoRequest = nil
                 }
+                .buttonStyle(.pillProminent)
                 .keyboardShortcut(.defaultAction)
             }
         }
@@ -101,7 +103,7 @@ struct GetInfoSheet: View {
     }
 }
 
-/// Rows of Get Info: a label and its value, in a grouped surface.
+/// Rows of Get Info: the labels and their values in two columns, in a grouped surface.
 struct InfoSection: View {
     var title: String? = nil
     var lines: [InfoLine]
@@ -117,21 +119,24 @@ struct InfoSection: View {
                         .foregroundStyle(palette[Tokens.Ink.ink50])
                         .accessibilityAddTraits(.isHeader)
                 }
-                VStack(alignment: .leading, spacing: Tokens.Space.s2) {
+                Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: Tokens.Space.s5,
+                     verticalSpacing: Tokens.Space.s2) {
                     ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
-                        LabeledContent {
+                        GridRow {
+                            Text(InfoWords.label(line.key))
+                                .foregroundStyle(palette[Tokens.Ink.ink70])
+                                .accessibilityHidden(true)
                             Text(line.value)
                                 .foregroundStyle(palette[Tokens.Ink.ink90])
                                 .textSelection(.enabled)
-                                .multilineTextAlignment(.trailing)
                                 .lineLimit(line.key == .file ? 4 : nil)
-                        } label: {
-                            Text(InfoWords.label(line.key))
-                                .foregroundStyle(palette[Tokens.Ink.ink70])
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .accessibilityLabel(Text(InfoWords.label(line.key)))
+                                .accessibilityValue(Text(line.value))
                         }
-                        .lookFont(size: 13)
                     }
                 }
+                .lookFont(size: 13)
                 .padding(Tokens.Space.s4)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .surfaceCard()
