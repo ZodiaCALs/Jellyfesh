@@ -112,7 +112,7 @@ def main() -> None:
     printer.add_argument("folder", type=pathlib.Path)
     printer.add_argument("patterns")
     printer.add_argument("--width", type=int, default=1200)
-    printer.add_argument("--limit", type=int, default=60)
+    printer.add_argument("--limit", type=int, default=200)
     reader = commands.add_parser("read")
     reader.add_argument("log", type=pathlib.Path)
     reader.add_argument("folder", type=pathlib.Path)
