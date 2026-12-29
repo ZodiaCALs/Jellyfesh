@@ -15,7 +15,7 @@ namespace Jellyfesh.App.Shell;
 /// </summary>
 internal static class ProDialogs
 {
-    /// <summary>Enter Code or Sign In This Device while it is open, for the smoke test to picture and close it.</summary>
+    /// <summary>The one of these that is open, for the smoke test to picture and close.</summary>
     internal static ContentDialog? Current { get; private set; }
 
     /// <summary>
@@ -82,12 +82,14 @@ internal static class ProDialogs
         }
 
         pro.PropertyChanged += OnPro;
+        Current = dialog;
         try
         {
             await platform.ShowAsync(dialog);
         }
         finally
         {
+            Current = null;
             pro.PropertyChanged -= OnPro;
         }
 

@@ -25,8 +25,9 @@ public sealed partial class SignInDeviceViewModel : ObservableObject
 
     /// <param name="offer">The core's offer.</param>
     /// <param name="byItself">The dialog opens by itself, not from a button.</param>
-    internal SignInDeviceViewModel(ShellServices services, ProSignIn offer, bool byItself)
+    public SignInDeviceViewModel(ShellServices services, ProSignIn offer, bool byItself)
     {
+        ArgumentNullException.ThrowIfNull(services);
         _s = services;
         _offer = offer;
         _wasOn = services.Hub.State.Pro.Active;

@@ -122,21 +122,8 @@ internal static class SmokeTest
                 await PlayAndOpenNowPlayingAsync(window);
             }
 
-            // The welcome guide (ADR-0042) opens over the window and closes again, as from Settings ›
-            // About; closing it records it as seen, as the person's Continue would.
-            Startup.EnterStage("smoke test: opening and closing the welcome guide");
-            window.ShowWelcomeGuide();
-            for (var frame = 0; frame < 300 && WelcomeDialog.Current is null; frame++)
-            {
-                await FramesAsync(1);
-            }
-
-            var guide = WelcomeDialog.Current ?? throw new InvalidOperationException("the welcome guide did not open");
-            SmokeShapes.Collect();
-            await FramesAsync(Frames);
-            await shapes.CheckAsync(window, "the welcome guide");
-            guide.Hide();
-            await FramesAsync(Frames);
+            // The welcome guide (ADR-0042) opens over the window and closes again; with pictures, the other dialogs too.
+            await new SmokeDialogs(window, shots, shapes).RunAsync();
 
             // The mini player opens and closes (empty unless the screenshots' sample music plays).
             await new SmokeMini(window, shots, shapes).RunAsync();
