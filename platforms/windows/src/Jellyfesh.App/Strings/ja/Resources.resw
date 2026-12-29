@@ -1552,6 +1552,9 @@
   <data name="Mini_Window.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>ミニプレーヤー</value>
   </data>
+  <data name="Pro_SignInDevice.Content" xml:space="preserve">
+    <value>このデバイスでサインイン…</value>
+  </data>
   <data name="Shortcut_Cancel.Content" xml:space="preserve">
     <value>キャンセル</value>
   </data>
@@ -1587,6 +1590,18 @@
   </data>
   <data name="Trial_Keep.Content" xml:space="preserve">
     <value>このままにする</value>
+  </data>
+  <data name="Pro_IsOn" xml:space="preserve">
+    <value>Jellyfesh Pro がオンになりました。</value>
+  </data>
+  <data name="Pro_PausedSignIn" xml:space="preserve">
+    <value>Pro は一時停止中です。コードを使うには、このデバイスでサインインしてください。</value>
+  </data>
+  <data name="Pro_SignInBy" xml:space="preserve">
+    <value>Pro をオンのままにするには、{0} までにこのデバイスでサインインしてください。</value>
+  </data>
+  <data name="Pro_SignInDeviceLabel" xml:space="preserve">
+    <value>このデバイスでサインイン…</value>
   </data>
   <data name="Shortcut_Albums" xml:space="preserve">
     <value>アルバム</value>
@@ -1681,6 +1696,24 @@
   <data name="Shortcut_Unknown" xml:space="preserve">
     <value>このキーは使えません。</value>
   </data>
+  <data name="SignInDevice_Kept" xml:space="preserve">
+    <value>サインインすると、Jellyfesh Pro サーバーは、このデバイスのシステムとモデル、Jellyfesh のバージョン、IP アドレスとそこから推定される場所、最初のサインインと最後の確認の日時を保存し、コードが 1 日に何回使われたかを数えます。コードそのものや音楽に関する情報は送られません。</value>
+  </data>
+  <data name="SignInDevice_Needed" xml:space="preserve">
+    <value>サインインするまで、Jellyfesh Pro は一時停止しています。音楽もほかの機能も、これまでどおり使えます。</value>
+  </data>
+  <data name="SignInDevice_SigningIn" xml:space="preserve">
+    <value>サインイン中…</value>
+  </data>
+  <data name="SignInDevice_Title" xml:space="preserve">
+    <value>このデバイスでサインイン</value>
+  </data>
+  <data name="SignInDevice_Until" xml:space="preserve">
+    <value>サインインしなくても、Jellyfesh Pro は {0} までオンのままです。その後は、サインインするまで一時停止します。音楽もほかの機能も、これまでどおり使えます。</value>
+  </data>
+  <data name="SignInDevice_Why" xml:space="preserve">
+    <value>お使いの Jellyfesh Pro のコードは、使うデバイスでサインインするようになりました。販売者が、コードがどこで使われているかを確認し、デバイスの数を制限できるようにするためです。</value>
+  </data>
   <data name="Trial_KeepOrUndo" xml:space="preserve">
     <value>このままにするか、元に戻すかを選べます。</value>
   </data>
@@ -1730,7 +1763,7 @@
     <value>アカウントも、解析も、トラッキングもありません。ライブラリ、設定、サインイン情報はこのデバイスに保存されます。</value>
   </data>
   <data name="Welcome_PrivacyCode" xml:space="preserve">
-    <value>Pro のコードは GitHub 上の公開一覧と照合されます。確認ではコードも、あなたを識別する情報も送信しません。コードがなければ、何もダウンロードされません。</value>
+    <value>Pro のコードは GitHub 上の公開一覧と照合されます。確認ではコードも、あなたを識別する情報も送信しません。コードがなければ、何もダウンロードされません。コードがデバイスでのサインインを必要とする場合は、先に確認します。</value>
   </data>
   <data name="Welcome_PrivacyServer" xml:space="preserve">
     <value>Jellyfesh Pro のコードを入力すると、このデバイスは Jellyfesh Pro サーバーにサインインし、サーバーはコードのデバイス上限を守るため、デバイスの情報と IP アドレスを保存します。コードがなければ、何もダウンロードされません。</value>
@@ -2444,7 +2477,7 @@
     <value>コードを入力すると、このデバイスは Jellyfesh Pro サーバーにサインインします。Jellyfesh はサーバーに、コードの指紋（コードそのものは送りません）、このインストールのランダムな ID、デバイスのシステムとモデル、Jellyfesh のバージョンを送信し、サーバーには IP アドレスとおおよその場所がわかります。起動時の確認でも再度問い合わせます。「コードを削除」でこのデバイスはサインアウトします。</value>
   </data>
   <data name="Pro_SentList" xml:space="preserve">
-    <value>Jellyfesh は、有効なコードの公開一覧をダウンロードしてコードを確認します。あなたやコードに関する情報は何も送信しません。</value>
+    <value>Jellyfesh は、有効なコードの公開一覧をダウンロードしてコードを確認します。あなたやコードに関する情報は何も送信しません。コードがデバイスでのサインインを必要とする場合は、先に確認します。</value>
   </data>
   <data name="Code_Limit" xml:space="preserve">
     <value>このコードはデバイスの上限（{0}）に達しています。いずれかのデバイスからコードを削除するか、販売者にデバイスのサインアウトを依頼してください。</value>

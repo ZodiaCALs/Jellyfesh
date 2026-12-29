@@ -91,6 +91,8 @@ public sealed partial class MainWindow : Window, IShortcutWindow
     private NetworkStateReporter? _network;
     private bool _visible = true;
     private bool _nowPlayingOpen;
+    private long _nowPlayingMoved = long.MinValue / 2; // when it last opened or closed
+    private readonly DispatcherQueueTimer _due; // what opens by itself
     private ShellLayout _layout = ShellLayout.Initial;
     private bool _layoutApplied;
 
@@ -161,7 +163,8 @@ public sealed partial class MainWindow : Window, IShortcutWindow
             new DispatcherOneShotTimer(queue),
             store,
             AppHost.Website,
-            new DevicePreferences(DevicePreferencesFile()));
+            new DevicePreferences(DevicePreferencesFile()),
+            automated: Startup.SmokeTest);
         AppHost.Set(_vm, _platform, this);
 
         // The core's first snapshot is read on the thread pool while the window is built (it took
@@ -184,13 +187,21 @@ public sealed partial class MainWindow : Window, IShortcutWindow
             Navigate(typeof(SettingsPage), SettingsSection.Extensions);
         };
 
-        // The Pro sheet and Enter Code, from any Pro action (docs/ui.md).
+        // The Pro sheet, Enter Code and Sign In This Device, from any Pro action (docs/ui.md).
         _vm.Pro.SheetRequested += () => _ = ProDialogs.ShowSheetAsync(_platform, _vm.Pro, l);
         _vm.Pro.CodeEntryRequested += entry => _ = ProDialogs.ShowCodeEntryAsync(_platform, entry, l);
-        // The welcome guide (ADR-0042): once the window has loaded, until it has been seen (a smoke
-        // test opens it as one of its steps instead), and from Settings › About.
+        _vm.Pro.SignInRequested += offer => _ = ProDialogs.ShowSignInAsync(_platform, _vm.Pro, offer, l);
+        // The welcome guide (ADR-0042): once at launch, until it has been seen, and from Settings › About.
         _vm.Welcome.Requested += () => _ = WelcomeDialog.ShowAsync(_platform, _vm.Welcome, l);
-        Root.Loaded += (_, _) => _vm.Welcome.StartIfDue(automated: Startup.SmokeTest);
+
+        // What opens by itself, one after the other: asked when the window has loaded, when what was over
+        // it has gone, and when the core has something new to offer.
+        _due = queue.CreateTimer();
+        _due.Interval = TimeSpan.FromMilliseconds(400);
+        _due.Tick += OnDue;
+        Root.Loaded += (_, _) => OpenWhatIsDue();
+        _platform.Freed += OpenWhatIsDue;
+        _vm.Pro.PropertyChanged += (_, _) => OpenWhatIsDue();
 
         // The keyboard's Back key. In code because WinUI's XAML parser has no name for it: its table
         // of VirtualKey values (EnumValueTable) stops at the original keys, so Key="GoBack" fails to load.
@@ -522,6 +533,29 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         }
     }
 
+    /// <summary>Opens what is due by itself (ViewModels/ByItself), a moment later: the window has shown itself then, and the dialog before has faded away.</summary>
+    private void OpenWhatIsDue()
+    {
+        if (_vm.ByItself.Next != OwnDialog.None)
+        {
+            _due.Start();
+        }
+    }
+
+    private void OnDue(DispatcherQueueTimer sender, object args)
+    {
+        if (Environment.TickCount64 - _nowPlayingMoved < 1000)
+        {
+            return; // Now Playing is on its way: again in a moment
+        }
+
+        _due.Stop();
+        if (_visible && !_compact && !_platform.IsBusy)
+        {
+            _vm.ByItself.Open();
+        }
+    }
+
     /// <summary>Settings (Ctrl+,): the page in the main window (ADR-0023).</summary>
     public void ShowSettings()
     {
@@ -544,6 +578,7 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         }
 
         _nowPlayingOpen = true;
+        _nowPlayingMoved = Environment.TickCount64;
         if (!_vm.ReduceMotion)
         {
             // The artwork grows from the mini player's or the bar's (a connected animation).
@@ -669,6 +704,7 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         }
 
         _nowPlayingOpen = false;
+        _nowPlayingMoved = Environment.TickCount64;
         NowPlaying.Close(animate: true);
         UpdateActivity();
         ShowRefresh();
@@ -874,6 +910,10 @@ public sealed partial class MainWindow : Window, IShortcutWindow
 
         _visible = args.Visible;
         UpdateActivity();
+        if (_visible)
+        {
+            OpenWhatIsDue();
+        }
     }
 
     private void OnPlayerPropertyChanged(object? sender, PropertyChangedEventArgs e)

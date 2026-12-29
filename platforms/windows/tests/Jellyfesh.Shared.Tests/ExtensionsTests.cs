@@ -120,7 +120,7 @@ public class ExtensionsTests
         Assert.Null(ProWords.Expiry(expired, l, utc));
         Assert.Equal("This device was signed out of this code, so Pro is off. Enter the code again to sign it back in.", ProWords.Status(WithCode(CodeState.SignedOut), l, morning, utc));
         Assert.StartsWith("Entering a code signs this device in with the Jellyfesh Pro server", ProWords.Sent(signedIn, l), StringComparison.Ordinal);
-        Assert.Equal("Jellyfesh checks a code by downloading the public list of valid codes; it sends nothing about you or the code.", ProWords.Sent(WithCode(CodeState.On), l));
+        Assert.Equal("Jellyfesh checks a code by downloading the public list of valid codes; it sends nothing about you or the code. If the code signs devices in, Jellyfesh asks you first.", ProWords.Sent(WithCode(CodeState.On), l));
         Assert.Null(ProWords.Sent(ProState.Initial with { Codes = false }, l));
         Assert.Equal("This code has reached its device limit (3). Remove it from one of its devices, or ask the seller to sign one out.", ProWords.CodeErrorText(CodeError.Limit, l, 3));
         Assert.Equal("This code has expired.", ProWords.CodeErrorText(CodeError.Expired, l));
@@ -210,7 +210,7 @@ public class ExtensionsTests
         var id = (ulong)h.Core.Sent.Count;
         h.Emit(new CoreEvent.CommandFailed(id, "codes are not used in this edition"));
         Assert.Equal("codes are not used in this edition", dialog.Error);
-        Assert.Empty(h.App.Notifications.Items); // shown in the dialog, not as a notice
+        Assert.Equal(["Pro_IsOn"], h.App.Notifications.Items.Select(n => n.Title)); // the code that worked; this one is said in the dialog
         dialog.Close();
 
         Assert.Equal("Code_Malformed", ProWords.CodeErrorText(CodeError.Malformed, KeyLocalizer.Instance));

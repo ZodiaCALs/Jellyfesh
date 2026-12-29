@@ -65,6 +65,12 @@ public static class ProWords
             return l.Get("Pro_Inactive");
         }
 
+        // Whatever the last check said: signing in is what turns Pro on again (ADR-0054).
+        if (state.SignIn is { Needed: true })
+        {
+            return l.Get("Pro_PausedSignIn");
+        }
+
         return code.State switch
         {
             CodeState.On when code.SignedIn && SameDay(code.CheckedAtMs, now, zone) => l.Format("Pro_CodeSignedInToday", code.Suffix),
@@ -101,6 +107,13 @@ public static class ProWords
             : null;
     }
 
+    /// <summary>
+    /// The line under the status while this PC should sign in and Pro is still on (ADR-0054): "Sign in this
+    /// device by {date} to keep Pro on."; null otherwise.
+    /// </summary>
+    public static string? SignInBy(ProState state, ILocalizer l, TimeZoneInfo zone) =>
+        state.SignIn is { Needed: false } offer ? l.Format("Pro_SignInBy", Date(offer.UntilMs, l, zone)) : null;
+
     /// <summary>What entering a code sends (ADR-0043 §7); null in Preview builds and builds that take no codes.</summary>
     public static string? Sent(ProState state, ILocalizer l) =>
         state.Preview || !state.Codes ? null : l.Get(state.SignsIn ? "Pro_SentServer" : "Pro_SentList");
@@ -121,6 +134,9 @@ public static class ProWords
     /// <summary>Whether a moment falls on the calendar day of <paramref name="now"/> in <paramref name="zone"/>.</summary>
     public static bool SameDay(long ms, DateTimeOffset now, TimeZoneInfo zone) =>
         TimeZoneInfo.ConvertTime(DateTimeOffset.FromUnixTimeMilliseconds(ms), zone).Date == TimeZoneInfo.ConvertTime(now, zone).Date;
+
+    /// <summary>A day in these lines and in Sign In This Device.</summary>
+    internal static string Day(long ms, ILocalizer l, TimeZoneInfo zone) => Date(ms, l, zone);
 
     private static string Date(long ms, ILocalizer l, TimeZoneInfo zone) =>
         TimeZoneInfo.ConvertTime(DateTimeOffset.FromUnixTimeMilliseconds(ms), zone).ToString("d", l.Culture);
@@ -165,6 +181,9 @@ public sealed partial class ProViewModel : ObservableObject
     /// <summary>Raised when Enter Code should open, with its dialog's model.</summary>
     public event Action<CodeEntryViewModel>? CodeEntryRequested;
 
+    /// <summary>Raised when Sign In This Device should open, with its dialog's model (ADR-0054).</summary>
+    public event Action<SignInDeviceViewModel>? SignInRequested;
+
     public bool IsActive => State.Active;
 
     /// <summary>The status line (ProWords.Status), for today in this PC's time zone.</summary>
@@ -174,6 +193,17 @@ public sealed partial class ProViewModel : ObservableObject
     public string ExpiryText => ProWords.Expiry(State, _s.L, TimeZoneInfo.Local) ?? string.Empty;
 
     public bool HasExpiry => ExpiryText.Length > 0;
+
+    /// <summary>There is a Pro server to sign this PC in with: Sign In This Device… shows (ADR-0054).</summary>
+    public bool OffersSignIn => State.SignIn is not null;
+
+    /// <summary>Pro is paused until this PC signs in: the Pro sheet offers it before Enter Code….</summary>
+    public bool NeedsSignIn => State.SignIn is { Needed: true };
+
+    /// <summary>"Sign in this device by {date} to keep Pro on.", or empty.</summary>
+    public string SignInByText => ProWords.SignInBy(State, _s.L, TimeZoneInfo.Local) ?? string.Empty;
+
+    public bool HasSignInBy => SignInByText.Length > 0;
 
     /// <summary>What entering a code sends, or empty (ADR-0043).</summary>
     public string SentText => ProWords.Sent(State, _s.L) ?? string.Empty;
@@ -256,6 +286,23 @@ public sealed partial class ProViewModel : ObservableObject
     [RelayCommand]
     private void EnterCode() => CodeEntryRequested?.Invoke(new CodeEntryViewModel(_s));
 
+    /// <summary>Sign In This Device…, in Settings and the Pro sheet.</summary>
+    [RelayCommand]
+    private void ShowSignIn() => OfferSignIn(byItself: false);
+
+    /// <summary>Opens the offer, by itself or for the person; Enter Code instead once the code is gone from the credential store.</summary>
+    internal void OfferSignIn(bool byItself)
+    {
+        if (State.SignIn is { CodeNeeded: true })
+        {
+            EnterCode();
+        }
+        else if (State.SignIn is { } offer)
+        {
+            SignInRequested?.Invoke(new SignInDeviceViewModel(_s, offer, byItself));
+        }
+    }
+
     [RelayCommand]
     private async Task Buy()
     {
@@ -321,9 +368,10 @@ public sealed partial class ProViewModel : ObservableObject
 }
 
 /// <summary>
-/// Enter Code: the code, Activate (which reads "Checking…" while the core reads the code list), and
-/// why the core refused it in the app's words. The dialog closes once the Pro slice says the code
-/// was kept; the core decides everything.
+/// Enter Code: the code, what entering it sends, Activate (which reads "Checking…" while the core reads
+/// the code list), and why the core refused it in the app's words. The dialog closes once the Pro slice
+/// says the code was kept; the core decides everything. A code that is kept no longer means that Pro is on:
+/// "Jellyfesh Pro is on." only when it is, else Sign In This Device opens by itself (ADR-0054).
 /// </summary>
 public sealed partial class CodeEntryViewModel : ObservableObject
 {
@@ -355,6 +403,9 @@ public sealed partial class CodeEntryViewModel : ObservableObject
 
     public bool CanActivate => Code.Trim().Length > 0 && !IsWorking;
 
+    /// <summary>What entering a code sends, as under Enter Code… in Settings: the list may name a server while the app runs.</summary>
+    public string SentText => ProWords.Sent(_s.Hub.State.Pro, _s.L) ?? string.Empty;
+
     /// <summary>"Activate", or "Checking…" while the core reads the list.</summary>
     public string ActivateLabel => IsWorking ? _s.L.Get("Code_Checking") : _s.L.Get("Code_Activate");
 
@@ -382,6 +433,7 @@ public sealed partial class CodeEntryViewModel : ObservableObject
         }
 
         var pro = _s.Hub.State.Pro;
+        OnPropertyChanged(nameof(SentText));
         if (pro.Version <= before || pro.Entering)
         {
             return;
@@ -397,6 +449,11 @@ public sealed partial class CodeEntryViewModel : ObservableObject
         {
             IsWorking = false;
             _sentAt = null;
+            if (pro.Active)
+            {
+                _s.Notifications.Success(_s.L.Get("Pro_IsOn"), string.Empty);
+            }
+
             Activated?.Invoke();
         }
     }

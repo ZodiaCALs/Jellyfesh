@@ -81,7 +81,8 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
         IOneShotTimer timer,
         IProStore? store = null,
         AboutInfo.Links? links = null,
-        DevicePreferences? device = null)
+        DevicePreferences? device = null,
+        bool automated = false)
     {
         var hub = new CoreHub(core, ui);
         var ticker = new PlaybackTicker(time.CreateClock(), clock, timer);
@@ -97,6 +98,8 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
         MiniWindow = new MiniWindowViewModel(Services, Pro, Player);
         Comments = new CommentsViewModel(Services);
         Welcome = new WelcomeViewModel(Services, Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory), links);
+        ByItself = new ByItself(Services, automated);
+        ByItself.Requested += OpenByItself;
         Links = links;
         ticker.Attach(Lyrics);
         ticker.Attach(LyricsBar);
@@ -133,6 +136,9 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
 
     /// <summary>The welcome guide (ADR-0042): once at launch, and from Settings › About.</summary>
     public WelcomeViewModel Welcome { get; }
+
+    /// <summary>What opens over the window without being asked for, one after the other; never in a test's run.</summary>
+    public ByItself ByItself { get; }
 
     /// <summary>The website's pages (About, the legal links), when the build knows the website.</summary>
     public AboutInfo.Links? Links { get; }
@@ -265,6 +271,18 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
         Services.Send(new CoreCommand.SetSettings(settings with { Vinyl = !settings.Vinyl }));
     });
 
+    private void OpenByItself(OwnDialog dialog)
+    {
+        if (dialog == OwnDialog.WelcomeGuide)
+        {
+            Welcome.Show();
+        }
+        else
+        {
+            Pro.OfferSignIn(byItself: true);
+        }
+    }
+
     private void OnChanged(SliceChange changes)
     {
         var state = Services.Hub.State;
@@ -332,6 +350,7 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
         }
 
         MiniWindow.Follow(changes);
+        ByItself.Follow(changes);
 
         // The look says whether Fluid is drawn (Jellyfesh Pro, ADR-0039).
         if (changes.HasFlag(SliceChange.Theme) || changes.HasFlag(SliceChange.Settings) || changes.HasFlag(SliceChange.Look))

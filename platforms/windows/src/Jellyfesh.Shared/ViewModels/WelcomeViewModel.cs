@@ -23,7 +23,7 @@ public enum WelcomeProLine
 /// The welcome guide (ADR-0042; docs/ui.md, "Welcome Guide"): where Jellyfesh is installed (the app's
 /// own folder), what is free, what Jellyfesh Pro adds and how this build unlocks it, privacy in short,
 /// and the legal pages. It opens once at launch while the core's <see cref="AppSettings.WelcomeSeen"/>
-/// is off, and from Settings › About › Welcome Guide…; the app shows it as a dialog when
+/// is off (<see cref="ByItself"/>), and from Settings › About › Welcome Guide…; the app shows it as a dialog when
 /// <see cref="Requested"/> is raised and reports its closing with <see cref="Closed"/>, which turns the
 /// setting on. The same rules as the other apps' (platforms/linux/src/logic/welcome.rs).
 /// </summary>
@@ -73,19 +73,7 @@ public sealed class WelcomeViewModel(ShellServices services, string installPath,
     /// <summary>Which sentence: builds made with a Pro server sign the PC in with it (<see cref="ProState.SignsIn"/>).</summary>
     public static string CodeCheckKey(ProState pro) => pro.SignsIn ? "Welcome_PrivacyServer" : "Welcome_PrivacyCode";
 
-    /// <summary>Whether the guide opens at launch: until it has been seen, never in a smoke test (which opens it as a step).</summary>
-    public static bool OpensAtLaunch(bool seen, bool automated) => !seen && !automated;
-
-    /// <summary>At launch, once the core's settings are in.</summary>
-    public void StartIfDue(bool automated)
-    {
-        if (OpensAtLaunch(_s.Hub.State.Settings.WelcomeSeen, automated))
-        {
-            Requested?.Invoke();
-        }
-    }
-
-    /// <summary>Settings › About › Welcome Guide….</summary>
+    /// <summary>At launch, and with Settings › About › Welcome Guide….</summary>
     public void Show() => Requested?.Invoke();
 
     /// <summary>The dialog closed (Continue, Esc or its close button): the guide has been seen.</summary>

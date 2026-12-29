@@ -16,11 +16,18 @@ namespace Jellyfesh.App.Platform;
 internal sealed class ShellPlatform(Window window, ILocalizer l) : IShellPlatform
 {
     private bool _dialogOpen;
+    private int _over;
+
+    /// <summary>A dialog or a file picker is over the window.</summary>
+    public bool IsBusy => _over > 0;
+
+    /// <summary>Raised when none is any longer.</summary>
+    public event Action? Freed;
 
     public async Task<string?> PickFolderAsync()
     {
         var picker = new FolderPicker(window.AppWindow.Id) { SuggestedStartLocation = PickerLocationId.MusicLibrary };
-        var result = await picker.PickSingleFolderAsync();
+        var result = await OverAsync(picker.PickSingleFolderAsync().AsTask);
         return result?.Path;
     }
 
@@ -32,7 +39,7 @@ internal sealed class ShellPlatform(Window window, ILocalizer l) : IShellPlatfor
             picker.FileTypeFilter.Add(ext);
         }
 
-        var result = await picker.PickSingleFileAsync();
+        var result = await OverAsync(picker.PickSingleFileAsync().AsTask);
         return result?.Path;
     }
 
@@ -49,7 +56,7 @@ internal sealed class ShellPlatform(Window window, ILocalizer l) : IShellPlatfor
             picker.FileTypeFilter.Add("*");
         }
 
-        var results = await picker.PickMultipleFilesAsync();
+        var results = await OverAsync(picker.PickMultipleFilesAsync().AsTask);
         return results is null ? [] : results.Select(r => r.Path).Where(p => !string.IsNullOrEmpty(p)).ToList();
     }
 
@@ -67,7 +74,7 @@ internal sealed class ShellPlatform(Window window, ILocalizer l) : IShellPlatfor
             picker.FileTypeChoices.Add(l.Get(extension == ".csv" ? "Picker_PlaylistCsv" : "Picker_Playlist"), new List<string> { extension });
         }
 
-        var result = await picker.PickSaveFileAsync();
+        var result = await OverAsync(picker.PickSaveFileAsync().AsTask);
         return result?.Path;
     }
 
@@ -174,11 +181,27 @@ internal sealed class ShellPlatform(Window window, ILocalizer l) : IShellPlatfor
         _dialogOpen = true;
         try
         {
-            return await dialog.ShowAsync();
+            return await OverAsync(dialog.ShowAsync().AsTask);
         }
         finally
         {
             _dialogOpen = false;
+        }
+    }
+
+    private async Task<T> OverAsync<T>(Func<Task<T>> show)
+    {
+        _over++;
+        try
+        {
+            return await show();
+        }
+        finally
+        {
+            if (--_over == 0)
+            {
+                Freed?.Invoke();
+            }
         }
     }
 }

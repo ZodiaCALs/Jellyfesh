@@ -9,19 +9,22 @@ using Microsoft.UI.Xaml.Media;
 namespace Jellyfesh.App.Shell;
 
 /// <summary>
-/// The Pro sheet and Enter Code (docs/ui.md, "AI Lyrics, Customize and Pro"; ADR-0032), as content
-/// dialogs over the window. What they offer and what the core answered come from ProViewModel and
-/// CodeEntryViewModel; these only lay them out.
+/// The Pro sheet, Enter Code and Sign In This Device (docs/ui.md, "AI Lyrics, Customize and Pro";
+/// ADR-0032, ADR-0054), as content dialogs over the window. What they offer and what the core answered
+/// come from ProViewModel, CodeEntryViewModel and SignInDeviceViewModel; these only lay them out.
 /// </summary>
 internal static class ProDialogs
 {
+    /// <summary>Enter Code or Sign In This Device while it is open, for the smoke test to picture and close it.</summary>
+    internal static ContentDialog? Current { get; private set; }
+
     /// <summary>
-    /// "Jellyfesh Pro": what Pro is, Buy and Restore Purchases (store builds), Enter Code…, Not Now,
-    /// and the Licence Agreement and Privacy Policy.
+    /// "Jellyfesh Pro": what Pro is, Buy and Restore Purchases (store builds), Sign In This Device… while Pro
+    /// is paused for it, Enter Code…, Not Now, and the Licence Agreement and Privacy Policy.
     /// </summary>
     public static async Task ShowSheetAsync(ShellPlatform platform, ProViewModel pro, ILocalizer l)
     {
-        var enterCode = false;
+        Action? next = null; // one dialog at a time: the sheet closes, then the next one opens
         var panel = new StackPanel { Spacing = 12, MaxWidth = 440 };
         panel.Children.Add(new TextBlock { Text = l.Get("Pro_Pitch"), TextWrapping = TextWrapping.Wrap });
         var dialog = new ContentDialog
@@ -39,15 +42,22 @@ internal static class ProDialogs
             actions.Children.Add(Button(l.Get("Pro_RestoreLabel"), accent: false, async () => await pro.RestoreCommand.ExecuteAsync(null)));
         }
 
+        Button Then(string text, bool accent, System.Windows.Input.ICommand command) => Button(text, accent, () =>
+        {
+            next = () => command.Execute(null);
+            dialog.Hide();
+            return Task.CompletedTask;
+        });
+
+        if (pro.NeedsSignIn)
+        {
+            panel.Children.Add(new TextBlock { Text = pro.Status, TextWrapping = TextWrapping.Wrap });
+            actions.Children.Add(Then(l.Get("Pro_SignInDeviceLabel"), accent: !pro.CanBuy, pro.ShowSignInCommand));
+        }
+
         if (pro.CanEnterCode)
         {
-            // One dialog at a time: the sheet closes, then Enter Code opens.
-            actions.Children.Add(Button(l.Get("Pro_EnterCodeLabel"), accent: !pro.CanBuy, () =>
-            {
-                enterCode = true;
-                dialog.Hide();
-                return Task.CompletedTask;
-            }));
+            actions.Children.Add(Then(l.Get("Pro_EnterCodeLabel"), accent: !pro.CanBuy && !pro.NeedsSignIn, pro.EnterCodeCommand));
         }
 
         if (actions.Children.Count > 0)
@@ -81,16 +91,86 @@ internal static class ProDialogs
             pro.PropertyChanged -= OnPro;
         }
 
-        if (enterCode)
+        next?.Invoke();
+    }
+
+    /// <summary>
+    /// Sign In This Device: why the code asks for it, what the server keeps, until when Pro stays on
+    /// without it, Not Now and Sign In This Device, which reads "Signing In…" while it runs. It stays open
+    /// when a try failed, with the reason above its buttons, and closes by itself once this PC is signed
+    /// in. When it opened by itself, a key meant for something else sends nothing: it takes none in its
+    /// first second.
+    /// </summary>
+    public static async Task ShowSignInAsync(ShellPlatform platform, ProViewModel pro, SignInDeviceViewModel offer, ILocalizer l)
+    {
+        var until = Paragraph(offer.UntilText);
+        var error = ErrorLine();
+        var working = new ProgressRing { Width = 20, Height = 20, IsActive = false, HorizontalAlignment = HorizontalAlignment.Left };
+        var panel = new StackPanel { Spacing = 12, MaxWidth = 480 };
+        panel.Children.Add(Paragraph(offer.WhyText));
+        panel.Children.Add(Paragraph(offer.KeptText));
+        panel.Children.Add(until);
+        panel.Children.Add(error);
+        panel.Children.Add(working);
+        var ready = !offer.OpenedByItself;
+        var dialog = new ContentDialog
+        {
+            Title = offer.Title,
+            Content = panel,
+            PrimaryButtonText = offer.ActionLabel,
+            PrimaryButtonStyle = (Style)Application.Current.Resources["JfAccentPillStyle"],
+            CloseButtonText = l.Get("Pro_NotNow"),
+            DefaultButton = ready ? ContentDialogButton.Primary : ContentDialogButton.None,
+        };
+
+        void Refresh()
+        {
+            until.Text = offer.UntilText;
+            Say(error, offer.ErrorText);
+            working.IsActive = offer.IsSigningIn;
+            working.Visibility = offer.IsSigningIn ? Visibility.Visible : Visibility.Collapsed;
+            dialog.PrimaryButtonText = offer.ActionLabel;
+            dialog.IsPrimaryButtonEnabled = offer.CanSignIn;
+        }
+
+        dialog.Opened += async (_, _) =>
+        {
+            await Task.Delay(1000);
+            ready = true;
+            dialog.DefaultButton = ContentDialogButton.Primary;
+        };
+        dialog.PrimaryButtonClick += (_, e) =>
+        {
+            e.Cancel = true; // open until the core has signed this PC in
+            if (ready)
+            {
+                offer.SignInCommand.Execute(null);
+            }
+        };
+        offer.PropertyChanged += (_, _) => Refresh();
+        offer.Finished += dialog.Hide;
+        Refresh();
+        Current = dialog;
+        try
+        {
+            await platform.ShowAsync(dialog);
+        }
+        finally
+        {
+            Current = null;
+            offer.Closed();
+        }
+
+        if (offer.NeedsCode)
         {
             pro.EnterCodeCommand.Execute(null);
         }
     }
 
     /// <summary>
-    /// Enter Code: the code (XXXXX-XXXXX-XXXXX-XXXXX), Cancel and Activate, which reads "Checking…"
-    /// while the core reads the code list. The dialog stays open until the core kept the code, and
-    /// says why it did not in the app's words.
+    /// Enter Code: the code (XXXXX-XXXXX-XXXXX-XXXXX), what entering it sends, Cancel and Activate, which
+    /// reads "Checking…" while the core reads the code list. The dialog stays open until the core kept the
+    /// code, and says why it did not in the app's words.
     /// </summary>
     public static async Task ShowCodeEntryAsync(ShellPlatform platform, CodeEntryViewModel entry, ILocalizer l)
     {
@@ -102,16 +182,12 @@ internal static class ProDialogs
             CharacterCasing = CharacterCasing.Upper,
             IsSpellCheckEnabled = false,
         };
-        var error = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
-        if (Application.Current.Resources.TryGetValue("JfDanger", out var danger) && danger is Brush brush)
-        {
-            error.Foreground = brush;
-        }
-
-        AutomationProperties.SetLiveSetting(error, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Assertive);
+        var error = ErrorLine();
+        var sent = new TextBlock { Text = entry.SentText, Style = (Style)Application.Current.Resources["JfSecondaryBodyText"], FontSize = 13, TextWrapping = TextWrapping.Wrap };
         var working = new ProgressRing { Width = 20, Height = 20, IsActive = false, HorizontalAlignment = HorizontalAlignment.Left };
-        var panel = new StackPanel { Spacing = 8 };
+        var panel = new StackPanel { Spacing = 8, MaxWidth = 440 };
         panel.Children.Add(box);
+        panel.Children.Add(sent);
         panel.Children.Add(error);
         panel.Children.Add(working);
         var dialog = new ContentDialog
@@ -129,8 +205,8 @@ internal static class ProDialogs
             dialog.IsPrimaryButtonEnabled = entry.CanActivate;
             dialog.PrimaryButtonText = entry.ActivateLabel;
             working.IsActive = entry.IsWorking;
-            error.Text = entry.Error ?? string.Empty;
-            error.Visibility = string.IsNullOrEmpty(entry.Error) ? Visibility.Collapsed : Visibility.Visible;
+            sent.Text = entry.SentText;
+            Say(error, entry.Error);
         }
 
         box.TextChanged += (_, _) =>
@@ -146,14 +222,38 @@ internal static class ProDialogs
         };
         entry.PropertyChanged += (_, _) => Refresh();
         entry.Activated += dialog.Hide;
+        Current = dialog;
         try
         {
             await platform.ShowAsync(dialog);
         }
         finally
         {
+            Current = null;
             entry.Close();
         }
+    }
+
+    private static TextBlock Paragraph(string text) => new() { Text = text, TextWrapping = TextWrapping.Wrap };
+
+    /// <summary>Why something did not work, in the danger colour, read out as soon as it comes.</summary>
+    private static TextBlock ErrorLine()
+    {
+        var error = Paragraph(string.Empty);
+        error.Visibility = Visibility.Collapsed;
+        if (Application.Current.Resources.TryGetValue("JfDanger", out var danger) && danger is Brush brush)
+        {
+            error.Foreground = brush;
+        }
+
+        AutomationProperties.SetLiveSetting(error, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Assertive);
+        return error;
+    }
+
+    private static void Say(TextBlock error, string? why)
+    {
+        error.Text = why ?? string.Empty;
+        error.Visibility = string.IsNullOrEmpty(why) ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private static Button Button(string text, bool accent, Func<Task> click)

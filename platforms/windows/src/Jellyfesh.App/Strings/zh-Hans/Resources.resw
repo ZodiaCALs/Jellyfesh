@@ -1552,6 +1552,9 @@
   <data name="Mini_Window.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>迷你播放器</value>
   </data>
+  <data name="Pro_SignInDevice.Content" xml:space="preserve">
+    <value>在此设备上登录…</value>
+  </data>
   <data name="Shortcut_Cancel.Content" xml:space="preserve">
     <value>取消</value>
   </data>
@@ -1587,6 +1590,18 @@
   </data>
   <data name="Trial_Keep.Content" xml:space="preserve">
     <value>保留</value>
+  </data>
+  <data name="Pro_IsOn" xml:space="preserve">
+    <value>Jellyfesh Pro 已开启。</value>
+  </data>
+  <data name="Pro_PausedSignIn" xml:space="preserve">
+    <value>Pro 已暂停：请在此设备上登录，以使用你的激活码。</value>
+  </data>
+  <data name="Pro_SignInBy" xml:space="preserve">
+    <value>请在 {0} 前在此设备上登录，以保持 Pro 开启。</value>
+  </data>
+  <data name="Pro_SignInDeviceLabel" xml:space="preserve">
+    <value>在此设备上登录…</value>
   </data>
   <data name="Shortcut_Albums" xml:space="preserve">
     <value>专辑</value>
@@ -1681,6 +1696,24 @@
   <data name="Shortcut_Unknown" xml:space="preserve">
     <value>无法使用此按键。</value>
   </data>
+  <data name="SignInDevice_Kept" xml:space="preserve">
+    <value>登录后，Jellyfesh Pro 服务器会保存此设备的系统和型号、Jellyfesh 版本、IP 地址及其对应的大致位置，以及首次登录和最后一次检查的时间，并统计激活码每天的使用次数。它绝不会收到激活码本身，也不会收到任何关于你的音乐的信息。</value>
+  </data>
+  <data name="SignInDevice_Needed" xml:space="preserve">
+    <value>在你登录之前，Jellyfesh Pro 会暂停。你的音乐和其他功能都照常使用。</value>
+  </data>
+  <data name="SignInDevice_SigningIn" xml:space="preserve">
+    <value>正在登录…</value>
+  </data>
+  <data name="SignInDevice_Title" xml:space="preserve">
+    <value>在此设备上登录</value>
+  </data>
+  <data name="SignInDevice_Until" xml:space="preserve">
+    <value>不登录的话，Jellyfesh Pro 将保持开启至 {0}，之后会暂停，直到你登录。你的音乐和其他功能都照常使用。</value>
+  </data>
+  <data name="SignInDevice_Why" xml:space="preserve">
+    <value>你的 Jellyfesh Pro 激活码现在需要在使用它的设备上登录，以便卖家查看并限制它的使用范围。</value>
+  </data>
   <data name="Trial_KeepOrUndo" xml:space="preserve">
     <value>可以保留，或撤销以恢复原样。</value>
   </data>
@@ -1730,7 +1763,7 @@
     <value>无需账号，没有统计分析，也没有追踪：你的资料库、设置和登录信息都保存在此设备上。</value>
   </data>
   <data name="Welcome_PrivacyCode" xml:space="preserve">
-    <value>Pro 激活码会与 GitHub 上的公开列表核对。检查时不会发送激活码，也不会发送任何能识别你的信息；没有激活码时，不会下载任何内容。</value>
+    <value>Pro 激活码会与 GitHub 上的公开列表核对。检查时不会发送激活码，也不会发送任何能识别你的信息；没有激活码时，不会下载任何内容。如果激活码需要在设备上登录，Jellyfesh 会先询问你。</value>
   </data>
   <data name="Welcome_PrivacyServer" xml:space="preserve">
     <value>如果你输入 Jellyfesh Pro 激活码，此设备会登录 Jellyfesh Pro 服务器，服务器会保存设备信息和你的 IP 地址，以执行激活码的设备上限。没有激活码时，不会下载任何内容。</value>
@@ -2444,7 +2477,7 @@
     <value>输入激活码后，此设备会登录 Jellyfesh Pro 服务器：Jellyfesh 会向它发送激活码的指纹（绝不发送激活码本身）、此次安装的随机 ID、设备的系统和型号以及 Jellyfesh 版本，服务器也会看到你的 IP 地址和大致位置。启动时的检查会再次询问服务器。“移除激活码”会让此设备退出登录。</value>
   </data>
   <data name="Pro_SentList" xml:space="preserve">
-    <value>Jellyfesh 通过下载公开的有效激活码列表来检查激活码，不会发送任何关于你或激活码的信息。</value>
+    <value>Jellyfesh 通过下载公开的有效激活码列表来检查激活码，不会发送任何关于你或激活码的信息。如果激活码需要在设备上登录，Jellyfesh 会先询问你。</value>
   </data>
   <data name="Code_Limit" xml:space="preserve">
     <value>此激活码已达到设备上限（{0}）。请在其中一台设备上移除它，或请卖家将一台设备退出登录。</value>
