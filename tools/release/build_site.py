@@ -234,15 +234,19 @@ def pro_server_origin(environ=os.environ):
     return url
 
 
+# What the control panel's Content-Security-Policy lets it ask: GitHub's API, and any Pro server at
+# workers.dev, where its deploy puts it (the signed list names it, so the page learns it at run time).
+ADMIN_CONNECT = "connect-src 'self' https://api.github.com https://*.workers.dev;"
+
+
 def admin_page(source, server_url):
-    """The controller's page with the Pro server's origin added to what its
-    Content-Security-Policy lets it connect to (GitHub's API only otherwise)."""
-    if not server_url:
-        return source
-    allowed = "connect-src 'self' https://api.github.com;"
-    if source.count(allowed) != 1:
+    """The controller's page with the origin of a Pro server at another address
+    (JF_PRO_SERVER_URL) added to what its Content-Security-Policy lets it connect to."""
+    if source.count(ADMIN_CONNECT) != 1:
         sys.exit("website/admin/index.html: its Content-Security-Policy has no connect-src to add the Pro server to")
-    return source.replace(allowed, f"connect-src 'self' https://api.github.com {server_url};")
+    if not server_url or re.fullmatch(r"https://[a-z0-9.-]+\.workers\.dev", server_url):
+        return source
+    return source.replace(ADMIN_CONNECT, ADMIN_CONNECT.replace(";", f" {server_url};"))
 
 
 def option(name):

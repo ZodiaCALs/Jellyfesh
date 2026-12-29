@@ -186,7 +186,8 @@ describe('the controller’s Pro server client', () => {
     const fake = fakeServer((op) => (op.op === 'devices' ? [200, { devices: [{ device: server.device, state: 'active' }] }] : [200, { ok: true, signed_out: true, events: [], codes: [] }]));
     const client = new ProServer({ url: 'https://pro.example.workers.dev/', key, fetch: fake.fetch, now: () => 1_800_000_000_000 });
     const hash = server.codes[0].hash;
-    expect(await client.devices(hash)).toEqual([{ device: server.device, state: 'active' }]);
+    // With the server's time and the devices the limit kept out (ADR-0054).
+    expect(await client.devices(hash)).toEqual({ now_ms: 1_800_000_000_000, devices: [{ device: server.device, state: 'active' }], refused: [] });
     expect(await client.signOut(hash, server.device)).toBe(true);
     await client.log(hash, 'expiry', null, 1_900_000_000_000);
     await client.forget(hash);
