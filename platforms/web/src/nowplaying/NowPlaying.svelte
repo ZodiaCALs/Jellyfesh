@@ -212,7 +212,7 @@
         {/if}
       </div>
       <div class="titles">
-        <div class="title-row">
+        <div class="title-line">
           <h1 class="title">{row?.title ?? t('Nothing Playing')}</h1>
           {#if saved}
             <button
@@ -440,12 +440,12 @@
     gap: 6px;
     min-width: 0;
   }
-  .title-row {
+  .title-line {
     display: flex;
     align-items: flex-start;
     gap: var(--jf-space-s2);
   }
-  .title-row .title {
+  .title-line .title {
     flex: 1;
     min-width: 0;
   }
@@ -455,7 +455,7 @@
   .title {
     margin: 0;
     font-size: calc(var(--jf-type-roles-now-playing-title-size) * var(--jf-text-scale, 1));
-    line-height: var(--jf-type-roles-now-playing-title-row-height);
+    line-height: var(--jf-type-roles-now-playing-title-line-height);
     font-weight: var(--jf-type-roles-now-playing-title-weight);
     letter-spacing: -0.018em;
     overflow-wrap: anywhere;
