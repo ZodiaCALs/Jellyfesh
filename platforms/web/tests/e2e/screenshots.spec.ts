@@ -163,14 +163,14 @@ async function go(tab: string) {
  * Plays Morning Harbour and holds it 4.5 s in, on the second lyric line with its third word being
  * sung: paused first, then sought, so every run stops at the same moment.
  */
-async function holdOnLyrics() {
-  await openAlbum(page, 'Subsonic', 'Slow Tide');
-  await page.getByRole('button', { name: 'Play Morning Harbour' }).click();
-  await waitPlaying(page, 'Morning Harbour');
-  await page.evaluate(() => (globalThis as any).jellyfesh.player.pause());
-  await page.evaluate(() => (globalThis as any).jellyfesh.player.seek(4500));
-  await expect.poll(() => page.evaluate(() => Math.abs((globalThis as any).jellyfesh.player.positionMs - 4500) < 50)).toBe(true);
-  await page.waitForTimeout(500);
+async function holdOnLyrics(on: Page = page) {
+  await openAlbum(on, 'Subsonic', 'Slow Tide');
+  await on.getByRole('button', { name: 'Play Morning Harbour' }).click();
+  await waitPlaying(on, 'Morning Harbour');
+  await on.evaluate(() => (globalThis as any).jellyfesh.player.pause());
+  await on.evaluate(() => (globalThis as any).jellyfesh.player.seek(4500));
+  await expect.poll(() => on.evaluate(() => Math.abs((globalThis as any).jellyfesh.player.positionMs - 4500) < 50)).toBe(true);
+  await on.waitForTimeout(500);
 }
 
 /** The mock Subsonic server's page in Sources. */
@@ -261,18 +261,37 @@ async function shootOpening() {
   await second.close();
 }
 
-/** The plugin guide (v0.1.2, ADR-0048), which opens once after the welcome guide; its first page. */
-async function shootPluginGuide() {
-  await page.goto('./?e2e&plugins');
-  const guide = page.getByRole('dialog', { name: 'Managing Plugins' });
+/**
+ * The plugin guide (v0.1.2, ADR-0048), which opens once after the welcome guide: its first page, and the one
+ * that lists the services. That one is as a release has it, whose packages are signed: this build's are not,
+ * so none of its plugins would count as official or be on. In a browser profile of its own, for that reason.
+ */
+async function shootPluginGuide(browser: Browser) {
+  const own = await browser.newContext({ viewport: DESKTOP, deviceScaleFactor: 1 });
+  const first = await own.newPage();
+  await first.goto('./?e2e&plugins');
+  const guide = first.getByRole('dialog', { name: 'Managing Plugins' });
   await expect(guide.getByRole('heading', { name: 'What Plugins Are' })).toBeVisible();
   for (const appearance of APPEARANCES) {
-    await setLook(appearance);
-    await shot(`plugin-guide-${appearance}-desktop`);
+    await setLook(appearance, 'artwork', null, first);
+    await shot(`plugin-guide-${appearance}-desktop`, false, first);
   }
-  await setLook('light');
-  await guide.getByRole('button', { name: 'Skip' }).click();
-  await expect(guide).toBeHidden();
+  await first.evaluate(() => {
+    const { sources } = (globalThis as any).jellyfesh;
+    for (const plugin of sources.host.plugins) {
+      if (!plugin.id.startsWith('org.jellyfesh.')) continue;
+      Object.defineProperty(plugin, 'official', { get: () => true });
+      plugin.state.enabled = true;
+    }
+    sources.refresh();
+  });
+  await guide.getByRole('button', { name: 'Continue' }).click();
+  await expect(guide.getByRole('button', { name: /^Navidrome/ })).toBeVisible();
+  for (const appearance of APPEARANCES) {
+    await setLook(appearance, 'artwork', null, first);
+    await shot(`plugin-guide-source-${appearance}-desktop`, false, first);
+  }
+  await own.close();
 }
 
 /**
@@ -335,19 +354,10 @@ test.beforeAll(async ({ browser }: { browser: Browser }) => {
   // The folder picker of browsers that keep no folders (Playwright cannot drive the native one).
   await page.addInitScript(() => {
     delete (window as unknown as { showDirectoryPicker?: unknown }).showDirectoryPicker;
-    // The size the mini player's window is asked for: this browser gives a window none.
-    const pip = (window as any).documentPictureInPicture;
-    const request = pip.requestWindow.bind(pip);
-    pip.requestWindow = async (options: { width: number; height: number }) => {
-      (window as any).askedFor = options;
-      const win = await request(options);
-      win.resizeBy = (x: number, y: number) => ((window as any).askedFor = { width: win.innerWidth + x, height: win.innerHeight + y });
-      return win;
-    };
   });
   await shootOpening();
   await shootWelcome();
-  await shootPluginGuide();
+  await shootPluginGuide(browser);
   await openApp(page);
   await shootUnofficialWarning();
   await signInSubsonic(page);
@@ -615,29 +625,46 @@ test('Now Playing on a phone', async () => {
   await setLook('light');
 });
 
-test('the mini player', async () => {
-  // v0.1.2 (ADR-0049): the three layouts, each window alone, as large as the page asks for.
-  const opened = context.waitForEvent('page');
-  await page.getByRole('region', { name: 'Now Playing' }).getByRole('button', { name: 'Open Mini Player' }).click();
-  const mini = await opened;
-  await expect(mini.locator('.title')).toHaveText('Morning Harbour');
-  for (const layout of ['card', 'cover', 'bar']) {
-    await page.evaluate((layout) => (globalThis as any).jellyfesh.settings.update((d: any) => (d.mini_player.layout = layout)), layout);
-    await mini.waitForTimeout(200);
-    const { width, height } = await page.evaluate(() => (window as any).askedFor as { width: number; height: number });
-    await mini.setViewportSize({ width, height });
-    for (const appearance of APPEARANCES) {
-      await setLook(appearance);
-      // The cover's title and buttons show while the pointer is there.
-      if (layout === 'cover') await mini.mouse.move(width / 2, height / 3);
-      await shot(`mini-player-${layout}-${appearance}-desktop`, layout === 'cover', mini);
+test('the mini player', async ({ browser }) => {
+  // v0.1.2 (ADR-0049): the three layouts, each window alone and as large as the page asks for, at twice
+  // the pixels: the website shows them at their own size.
+  const sharp = await browser.newContext({ viewport: DESKTOP, deviceScaleFactor: 2 });
+  await sharp.addInitScript(() => {
+    // The size the window is asked for: this browser gives it another.
+    const pip = (window as any).documentPictureInPicture;
+    const request = pip?.requestWindow.bind(pip);
+    if (!pip) return;
+    pip.requestWindow = async (options: { width: number; height: number }) => {
+      (window as any).askedFor = options;
+      const win = await request(options);
+      win.resizeBy = (x: number, y: number) => ((window as any).askedFor = { width: win.innerWidth + x, height: win.innerHeight + y });
+      return win;
+    };
+  });
+  const other = await sharp.newPage();
+  try {
+    await openApp(other);
+    await signInSubsonic(other);
+    await holdOnLyrics(other);
+    const opened = sharp.waitForEvent('page');
+    await other.getByRole('region', { name: 'Now Playing' }).getByRole('button', { name: 'Open Mini Player' }).click();
+    const mini = await opened;
+    await expect(mini.locator('.title')).toHaveText('Morning Harbour');
+    for (const layout of ['card', 'cover', 'bar']) {
+      await other.evaluate((layout) => (globalThis as any).jellyfesh.settings.update((d: any) => (d.mini_player.layout = layout)), layout);
+      await mini.waitForTimeout(200);
+      const { width, height } = await other.evaluate(() => (window as any).askedFor as { width: number; height: number });
+      await mini.setViewportSize({ width, height });
+      for (const appearance of APPEARANCES) {
+        await setLook(appearance, 'artwork', null, other);
+        // The cover's title and buttons show while the pointer is there.
+        if (layout === 'cover') await mini.mouse.move(width / 2, height / 3);
+        await shot(`mini-player-${layout}-${appearance}-desktop`, layout === 'cover', mini);
+      }
     }
+  } finally {
+    await sharp.close();
   }
-  await page.evaluate(() => (globalThis as any).jellyfesh.settings.update((d: any) => (d.mini_player.layout = 'card')));
-  const closed = mini.waitForEvent('close');
-  await page.getByRole('region', { name: 'Now Playing' }).getByRole('button', { name: 'Close Mini Player' }).click();
-  await closed;
-  await setLook('light');
 });
 
 test('Radio, started from Favourites', async () => {
