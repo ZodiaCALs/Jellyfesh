@@ -233,7 +233,6 @@
     background: var(--jf-fill-press);
     color: var(--jf-ink-70);
     font-size: calc(12px * var(--jf-text-scale, 1));
-    white-space: nowrap;
   }
   .badge.official {
     background: var(--jf-accent-soft);

@@ -256,8 +256,15 @@ test('as the window narrows the field gives up width, then the names fold away, 
 test('longer names and larger text fold them away, and shorter ones bring them back', async () => {
   const names = () => bar().locator('.places:not(.copy) .name').count();
   await nav(page, 'Home').click();
-  await page.setViewportSize({ width: 1200, height: 800 });
   try {
+    // A window that is just wide enough for the names, which depends on the system's font.
+    for (let width = 1440; width > 800; width -= 20) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+      if ((await names()) > 0) continue;
+      await page.setViewportSize({ width: width + 20, height: 800 });
+      break;
+    }
     await expect.poll(names).toBe(PLACES.length + 1);
     await page.evaluate(() => document.documentElement.style.setProperty('--jf-text-scale', '1.3'));
     await expect.poll(names).toBe(0);

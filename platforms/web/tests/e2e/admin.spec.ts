@@ -390,7 +390,8 @@ test('Remember keeps the token only sealed, and the next visit opens it with the
     sessionStorage.setItem('jellyfesh-pro-codes-token', 'github_pat_old');
   });
   await page.reload();
-  expect(await storedText(page)).not.toContain('github_pat_old');
+  // The page's script does it as it starts, which may be after the page has loaded.
+  await expect.poll(() => storedText(page)).not.toContain('github_pat_old');
 
   await signIn(page, { remember: true });
   await expect(heading(page, 'Overview')).toBeVisible();
