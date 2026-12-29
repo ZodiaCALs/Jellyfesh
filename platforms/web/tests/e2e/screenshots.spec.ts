@@ -2,8 +2,10 @@
 // dark, desktop and phone), the v0.0.10 screens the website shows (For You, a CSV import, a
 // source's accounts, Download in an album's menu, the Blurred Cover backdrop and AI Sorting),
 // v0.1.0's (Allow Unofficial Plugins' one warning, Radio's queue, Settings › Downloads' File Names,
-// Sign In with QR Code and the Pro sheet) and v0.1.1's (the welcome guide, the Download sheet and
-// Now Playing with Vinyl), taken from the app running against the mock servers and a generated
+// Sign In with QR Code and the Pro sheet), v0.1.1's (the welcome guide, the Download sheet and
+// Now Playing with Vinyl) and v0.1.2's (the opening animation, the plugin guide, the top bar with
+// Compact Home, the icon rail, the mini player's layouts, the shortcut keys in Customize and Sign In
+// This Device), taken from the app running against the mock servers and a generated
 // music folder (invented names, generated tones and gradient covers): every file name ends in
 // -mock-server.png, and the website captions the ones it shows as sample music or sample data.
 // Only with JF_SCREENSHOTS=1:
@@ -23,7 +25,8 @@
 //     JF_PRO_CODES_URL=http://127.0.0.1:4650/pro-codes/pro-codes.json npm run build
 //
 //   It waits for the "Jellyfesh Pro is on." notice to go before it shoots, and it runs last but for
-//   Vinyl, which needs Pro, so Pro and the playlist it sorts show in no other screenshot.
+//   Vinyl, the shortcut keys and Sign In This Device, which need Pro, so Pro and the playlist it sorts
+//   show in no other screenshot.
 // * This build's plugins are unsigned, so every one of them counts as unofficial and shows the
 //   Community · unofficial badge where the releases, signed, show Official. The v0.1.0 pictures keep
 //   those badges out of sight: Allow Unofficial Plugins is shot at the end of Settings › Sources,
@@ -36,7 +39,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type Browser, type BrowserContext, expect, type Page, test } from '@playwright/test';
 import { png, taggedWav } from '../mock/media.mjs';
-import { TEST_CODE } from '../mock/procodes.mjs';
+import { PRO_SERVER, TEST_CODE } from '../mock/procodes.mjs';
 import {
   JELLYFIN,
   NEWCOMER,
@@ -234,6 +237,44 @@ async function shootWelcome() {
   await expect(guide).toBeHidden();
 }
 
+/** The opening animation (v0.1.2, ADR-0047) one second in, the icon drawn: its clock stands still. */
+async function shootOpening() {
+  const second = await context.newPage();
+  await second.addInitScript(() => {
+    const wait = window.setTimeout;
+    // Its own two: when it begins to go, and when it is gone.
+    window.setTimeout = ((act: () => void, ms?: number, ...rest: unknown[]) => (ms === 1240 || ms === 1500 ? 0 : wait(act, ms, ...rest))) as typeof setTimeout;
+  });
+  for (const colorScheme of APPEARANCES) {
+    await second.emulateMedia({ colorScheme });
+    await second.goto('./?e2e&opening');
+    const cover = second.locator('body > .opening');
+    await expect(cover).toBeVisible();
+    await cover.evaluate((element) => {
+      for (const animation of element.getAnimations({ subtree: true })) {
+        animation.pause();
+        animation.currentTime = 1000;
+      }
+    });
+    await shot(`opening-${colorScheme}-desktop`, false, second);
+  }
+  await second.close();
+}
+
+/** The plugin guide (v0.1.2, ADR-0048), which opens once after the welcome guide; its first page. */
+async function shootPluginGuide() {
+  await page.goto('./?e2e&plugins');
+  const guide = page.getByRole('dialog', { name: 'Managing Plugins' });
+  await expect(guide.getByRole('heading', { name: 'What Plugins Are' })).toBeVisible();
+  for (const appearance of APPEARANCES) {
+    await setLook(appearance);
+    await shot(`plugin-guide-${appearance}-desktop`);
+  }
+  await setLook('light');
+  await guide.getByRole('button', { name: 'Skip' }).click();
+  await expect(guide).toBeHidden();
+}
+
 /**
  * Allow Unofficial Plugins and its one warning (ADR-0033), before anything has turned the switch
  * on: the end of Settings › Sources, where the unofficial NetEase Cloud Music and QQ Music plugins
@@ -294,8 +335,19 @@ test.beforeAll(async ({ browser }: { browser: Browser }) => {
   // The folder picker of browsers that keep no folders (Playwright cannot drive the native one).
   await page.addInitScript(() => {
     delete (window as unknown as { showDirectoryPicker?: unknown }).showDirectoryPicker;
+    // The size the mini player's window is asked for: this browser gives a window none.
+    const pip = (window as any).documentPictureInPicture;
+    const request = pip.requestWindow.bind(pip);
+    pip.requestWindow = async (options: { width: number; height: number }) => {
+      (window as any).askedFor = options;
+      const win = await request(options);
+      win.resizeBy = (x: number, y: number) => ((window as any).askedFor = { width: win.innerWidth + x, height: win.innerHeight + y });
+      return win;
+    };
   });
+  await shootOpening();
   await shootWelcome();
+  await shootPluginGuide();
   await openApp(page);
   await shootUnofficialWarning();
   await signInSubsonic(page);
@@ -346,6 +398,33 @@ test.beforeAll(async ({ browser }: { browser: Browser }) => {
 test.afterAll(async () => {
   await context.close();
   rmSync(root, { recursive: true, force: true });
+});
+
+test('the page layouts', async () => {
+  // v0.1.2 (ADR-0050): the places in a bar at the top, over a Compact Home, and as an icon rail. Before
+  // anything is searched for, so that the bar's field is empty.
+  const layout = (navigation: string, home_layout: string) =>
+    page.evaluate((part) => (globalThis as any).jellyfesh.settings.update((d: any) => Object.assign(d, part)), { navigation, home_layout });
+  const recent = page.getByRole('region', { name: 'Recently Played' });
+  await layout('top_bar', 'compact');
+  await everyLook(
+    'home-top-bar-compact',
+    async () => {
+      await go('home');
+      await expect(recent.getByRole('button', { name: 'Play Salt Lamp' }).first()).toBeVisible();
+    },
+    ['desktop'],
+  );
+  await layout('rail', 'shelves');
+  await everyLook(
+    'home-icon-rail',
+    async () => {
+      await go('home');
+      await expect(recent).toBeVisible();
+    },
+    ['desktop'],
+  );
+  await layout('sidebar', 'shelves');
 });
 
 test('the library places', async () => {
@@ -533,6 +612,31 @@ test('Now Playing on a phone', async () => {
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog', { name: 'Now Playing' })).toBeHidden();
   await page.setViewportSize(DESKTOP);
+  await setLook('light');
+});
+
+test('the mini player', async () => {
+  // v0.1.2 (ADR-0049): the three layouts, each window alone, as large as the page asks for.
+  const opened = context.waitForEvent('page');
+  await page.getByRole('region', { name: 'Now Playing' }).getByRole('button', { name: 'Open Mini Player' }).click();
+  const mini = await opened;
+  await expect(mini.locator('.title')).toHaveText('Morning Harbour');
+  for (const layout of ['card', 'cover', 'bar']) {
+    await page.evaluate((layout) => (globalThis as any).jellyfesh.settings.update((d: any) => (d.mini_player.layout = layout)), layout);
+    await mini.waitForTimeout(200);
+    const { width, height } = await page.evaluate(() => (window as any).askedFor as { width: number; height: number });
+    await mini.setViewportSize({ width, height });
+    for (const appearance of APPEARANCES) {
+      await setLook(appearance);
+      // The cover's title and buttons show while the pointer is there.
+      if (layout === 'cover') await mini.mouse.move(width / 2, height / 3);
+      await shot(`mini-player-${layout}-${appearance}-desktop`, layout === 'cover', mini);
+    }
+  }
+  await page.evaluate(() => (globalThis as any).jellyfesh.settings.update((d: any) => (d.mini_player.layout = 'card')));
+  const closed = mini.waitForEvent('close');
+  await page.getByRole('region', { name: 'Now Playing' }).getByRole('button', { name: 'Close Mini Player' }).click();
+  await closed;
   await setLook('light');
 });
 
@@ -816,4 +920,43 @@ test('Now Playing with Vinyl', async () => {
   await setLook('light');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog', { name: 'Now Playing' })).toBeHidden();
+});
+
+test('the shortcut keys in Customize', async () => {
+  // v0.1.2 (ADR-0052): a row for each command, with its key.
+  await go('settings');
+  await page.getByRole('tab', { name: 'Extensions' }).click();
+  await sourceCard(page, 'Customize').getByRole('button', { name: 'Settings', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'Customize' });
+  const heading = sheet.getByRole('heading', { name: 'Shortcut Keys' });
+  await heading.evaluate((element) => element.scrollIntoView({ block: 'start' }));
+  for (const appearance of APPEARANCES) {
+    await setLook(appearance);
+    await shot(`shortcut-keys-${appearance}-desktop`);
+  }
+  await setLook('light');
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+});
+
+test('Sign In This Device', async () => {
+  // v0.1.2 (ADR-0054): the owner's list of codes names a server now, and the next visit offers to sign
+  // in there, once. Nothing is sent before the person agrees.
+  const list = async (server: unknown) => {
+    const response = await fetch('http://127.0.0.1:4650/__mock/pro-codes', { method: 'POST', body: JSON.stringify({ server }) });
+    expect(response.status).toBe(204);
+  };
+  await list(PRO_SERVER);
+  try {
+    await openApp(page);
+    const offer = page.getByRole('dialog', { name: 'Sign In This Device' });
+    await expect(offer).toBeVisible();
+    for (const appearance of APPEARANCES) {
+      await setLook(appearance);
+      await shot(`sign-in-device-${appearance}-desktop`);
+    }
+    await setLook('light');
+  } finally {
+    await list(null);
+  }
 });
