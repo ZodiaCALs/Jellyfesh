@@ -1,9 +1,11 @@
 <script lang="ts">
   // A modal sheet on <dialog>: the browser keeps focus inside, makes the page behind inert, and
   // closes it with Esc. It scales from 96 % and fades in. `wide` makes it 600 px instead of 520 px,
-  // for a sheet whose footer needs the room (AI Sorting's three buttons).
-  import type { Snippet } from 'svelte';
+  // for a sheet whose footer needs the room (AI Sorting's three buttons, the plugin guide's with its
+  // dots between them).
+  import { type Snippet, untrack } from 'svelte';
   import { t } from '../lib/i18n/index.svelte';
+  import { openSheets } from '../lib/state/openSheets.svelte';
   import Icon from './Icon.svelte';
 
   let {
@@ -21,8 +23,10 @@
 
   $effect(() => {
     dialog?.showModal();
+    untrack(() => (openSheets.count += 1));
     return () => {
       leaving = true;
+      openSheets.count -= 1;
       dialog?.close();
     };
   });
@@ -40,7 +44,7 @@
   <div class="sheet">
     <header>
       <h2 {id}>{title}</h2>
-      <button class="close" aria-label={t('Close')} title={t('Close')} onclick={() => dialog?.close()}><Icon name="close" /></button>
+      <button class="icon-button in-page" aria-label={t('Close')} title={t('Close')} onclick={() => dialog?.close()}><Icon name="close" /></button>
     </header>
     <div class="body">
       {@render children()}
@@ -95,27 +99,17 @@
     margin: 0;
     font-size: calc(var(--jf-type-roles-section-size) * var(--jf-text-scale, 1));
     line-height: var(--jf-type-roles-section-line-height);
+    text-wrap: balance;
+    word-break: auto-phrase;
   }
-  .close {
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    background: transparent;
-    color: var(--jf-ink-70);
-    cursor: pointer;
-  }
-  .close:hover {
-    background: var(--jf-fill-hover);
-  }
-  .close:focus-visible {
-    outline: none;
-    box-shadow: var(--jf-elevation-focus);
-  }
+  /* What is placed out of the flow in it (words for screen readers) scrolls with it, not with the sheet. */
   .body {
+    position: relative;
     overflow: auto;
     padding: var(--jf-space-s4) var(--jf-space-s6) var(--jf-space-s6);
+  }
+  /* What gets the focus scrolls clear of the bar at the foot. */
+  .body:has(:global(.trial-bar)) {
+    scroll-padding-bottom: 96px;
   }
 </style>

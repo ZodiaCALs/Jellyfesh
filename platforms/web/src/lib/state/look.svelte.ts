@@ -7,15 +7,18 @@
 // plugin's Typeface names (a family, after the common stacks, ending with the system's font), the
 // glass style's blur and saturation (its tints are the theme's: theme.svelte.ts) and the Now
 // Playing backdrop to draw (Fluid needs Pro, like the glass styles), and the vinyl record while the
-// Vinyl setting is on and Pro is active (ADR-0038 §4): settings of the page, resolved again when
-// they change. While looks are tried (ADR-0046) the tried glass style and backdrop show without Pro,
+// Vinyl setting is on and Pro is active (ADR-0038 §4); from v0.1.2 the mini player's window, every
+// length of it, with this look's corners and text size (ADR-0049): settings of the page, resolved
+// again when they change. The page's shortcut keys are in the look, too (ADR-0052): its own, or the ones
+// the plugin's settings choose. While looks are tried (ADR-0046) the tried glass style and backdrop show without Pro,
 // and the appearance plugin's look is the one it gives for its tried settings (asked with
 // `lookFor`, one call at a time while a slider moves), Pro or not.
 
 import tokens from '../../../generated/tokens.css?raw';
-import type { BackdropStyle, FluidSpec, GlassRecipe, GlassStyle, TrialUnlocks, WebSettings } from '../core/types';
+import type { BackdropStyle, FluidSpec, GlassRecipe, GlassStyle, MiniWindow, Shortcut, TrialUnlocks, WebSettings } from '../core/types';
 import type { Jf } from '../core/wasm';
 import { stackFor } from '../fonts';
+import { MAC } from '../keys';
 import type { HomeSection, MiniPlayerStyle, NowPlayingLayout, Place } from '../look';
 import type { Plugin, PluginHost } from '../plugins/host';
 import type { Pro } from './pro.svelte';
@@ -48,6 +51,10 @@ export interface LookValue {
   fluid: FluidSpec | null;
   /** Now Playing's artwork as a turning record: the Vinyl setting while Pro is active. */
   vinyl: boolean;
+  /** The mini player's window (ADR-0049): Settings › Appearance › Mini Player with this look. */
+  mini_window: MiniWindow;
+  /** Every command with the keys it has now, in the order to list them (ADR-0052). */
+  shortcuts: Shortcut[];
 }
 
 /** The tokens a look scales, with their base values (px), from the generated tokens' text. The
@@ -99,33 +106,57 @@ export function lookCss(look: LookValue, scaled = TOKENS, system = SYSTEM_SANS):
   return `${css}}`;
 }
 
-/** What the look takes from the page's settings and Pro (jf-web's LookInputs), and what a trial of
- *  looks shows without Pro (ADR-0046). */
+/** What the look takes from the plugin's settings, which are not in the look it gives: the family its
+ *  Typeface names (ADR-0039), and the keys its shortcut settings choose (ADR-0052). */
+export interface PluginInputs {
+  font: string | null;
+  shortcuts: Record<string, string>;
+}
+
+/** Those of `settings`, by the plugin's schema. */
+export function pluginInputs(jf: Pick<Jf, 'look_font_family' | 'look_shortcuts'>, schema: unknown, settings: unknown): PluginInputs {
+  const [text, values] = [JSON.stringify(schema), JSON.stringify(settings)];
+  return { font: jf.look_font_family(text, values) ?? null, shortcuts: JSON.parse(jf.look_shortcuts(text, values)) };
+}
+
+/** What the look takes from the page's settings and Pro (jf-web's LookInputs), what it takes from the
+ *  plugin's settings, and what a trial of looks shows without Pro (ADR-0046). */
 export function lookInputs(
   settings: WebSettings,
   pro: boolean,
-  fontFamily: string | null,
+  plugin: PluginInputs | null,
   unlocks: TrialUnlocks = { glass_style: false, backdrop: false },
+  mac = MAC,
 ): string {
   return JSON.stringify({
-    font_family: fontFamily,
+    font_family: plugin?.font ?? null,
+    shortcuts: plugin?.shortcuts ?? {},
+    mac,
     glass_style: settings.glass_style,
     backdrop: settings.style,
     fluid_motion: settings.fluid_motion,
     vinyl: settings.vinyl === true,
+    mini_player: settings.mini_player,
     pro,
     unlocks,
   });
+}
+
+/** An appearance plugin's look (checked, JSON), its id, and what else its settings give. */
+interface PluginLook {
+  look: string;
+  plugin: string;
+  inputs: PluginInputs;
 }
 
 export class Look {
   value = $state.raw<LookValue>() as LookValue;
   private key = '';
   private readonly style: HTMLStyleElement | null;
-  /** The plugin's last look (checked) and its id; the family its Typeface names. */
-  private plugged: { look: string; plugin: string; font: string | null } | null = null;
+  /** The plugin's last look (checked) and its id, and what else its settings give. */
+  private plugged: PluginLook | null = null;
   /** The look the appearance plugin gives for the settings being tried (ADR-0046), and for which. */
-  private tried: { look: string; plugin: string; font: string | null; settings: string } | null = null;
+  private tried: (PluginLook & { settings: string }) | null = null;
   /** A `lookFor` call is running; `triedAgain`: settings were tried meanwhile. */
   private asking = false;
   private triedAgain = false;
@@ -150,12 +181,12 @@ export class Look {
   }
 
   /** The look that shows: the one for the tried settings while they are tried, else the plugin's. */
-  private current(): { look: string; plugin: string; font: string | null } | null {
+  private current(): PluginLook | null {
     return this.tried ?? this.plugged;
   }
 
   private inputs(): string {
-    return lookInputs(this.settings.value, this.pro.active, this.current()?.font ?? null, this.settings.trialUnlocks());
+    return lookInputs(this.settings.value, this.pro.active, this.current()?.inputs ?? null, this.settings.trialUnlocks());
   }
 
   /** Resolves the look again from the plugin's last look, the settings and Pro. */
@@ -199,8 +230,8 @@ export class Look {
       const look = await plugin.lookFor(wanted.settings);
       const still = this.settings.triedPlugin();
       if (still && still.id === plugin.id) {
-        const font = plugin.info ? (this.jf.look_font_family(JSON.stringify(plugin.info.settings_schema), settings) ?? null) : null;
-        this.tried = { look: JSON.stringify(look), plugin: plugin.id, font, settings };
+        const inputs = pluginInputs(this.jf, plugin.info?.settings_schema ?? {}, wanted.settings);
+        this.tried = { look: JSON.stringify(look), plugin: plugin.id, inputs, settings };
         this.resolve();
       }
     } catch {
@@ -217,7 +248,7 @@ export class Look {
   /** Keep is about to save the trial: the look for its plugin settings becomes the plugin's look, so
    *  nothing flickers while the plugin is asked again with them stored (with Pro). */
   adoptTried(pro: boolean) {
-    if (pro && this.tried) this.plugged = { look: this.tried.look, plugin: this.tried.plugin, font: this.tried.font };
+    if (pro && this.tried) this.plugged = { look: this.tried.look, plugin: this.tried.plugin, inputs: this.tried.inputs };
   }
 
   /** The vinyl record's switch (Now Playing's Vinyl button): without Pro, the Pro sheet. */
@@ -253,9 +284,10 @@ export class Look {
     try {
       const look = await plugin.look();
       if (this.key !== key) return;
-      // Typeface's family is read from the settings (plugin API 1.6), not from the plugin's look.
-      const font = plugin.info ? (this.jf.look_font_family(JSON.stringify(plugin.info.settings_schema), JSON.stringify(plugin.settings)) ?? null) : null;
-      this.plugged = { look: JSON.stringify(look), plugin: plugin.id, font };
+      // Typeface's family (plugin API 1.6) and the shortcut keys (1.7) are read from the settings, not from
+      // the plugin's look.
+      const inputs = pluginInputs(this.jf, plugin.info?.settings_schema ?? {}, plugin.settings);
+      this.plugged = { look: JSON.stringify(look), plugin: plugin.id, inputs };
       this.resolve();
     } catch {
       if (this.key === key) {

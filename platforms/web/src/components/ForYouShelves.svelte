@@ -80,7 +80,7 @@
     {:else if shelf.error}
       <div class="problem" role="alert">
         <p>{shelf.error}</p>
-        <button class="secondary" onclick={() => app.forYou.refresh(shelf.plugin)}>{t('Try Again')}</button>
+        <button class="pill" onclick={() => app.forYou.refresh(shelf.plugin)}>{t('Try Again')}</button>
       </div>
     {/if}
   </section>
@@ -146,20 +146,5 @@
   .problem p {
     margin: 0 0 var(--jf-space-s3);
     color: var(--jf-ink-70);
-  }
-  .secondary {
-    min-height: 40px;
-    padding: 0 var(--jf-space-s4);
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    background: var(--jf-fill);
-    color: var(--jf-ink-90);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .secondary:focus-visible {
-    outline: none;
-    box-shadow: var(--jf-elevation-focus);
   }
 </style>

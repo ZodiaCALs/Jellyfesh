@@ -33,21 +33,23 @@
 </script>
 
 <section class="page" aria-labelledby="albums-title">
-  <header class="page-head">
+  <header class="title-row">
     <h1 id="albums-title" class="page-title">{t('Albums')}</h1>
-    <RefreshButton onrefresh={refresh} />
     {#if total > 0}
-      <SortMenu
-        options={[
-          ['title', t('Title')],
-          ['artist', t('Artist')],
-          ['year', t('Year')],
-          ['added', t('Recently Added')],
-        ]}
-        bind:sort
-        bind:descending
-      />
+      <div class="tools">
+        <SortMenu
+          options={[
+            ['title', t('Title')],
+            ['artist', t('Artist')],
+            ['year', t('Year')],
+            ['added', t('Recently Added')],
+          ]}
+          bind:sort
+          bind:descending
+        />
+      </div>
     {/if}
+    <RefreshButton onrefresh={refresh} />
   </header>
   <LibraryState title={t('No Albums Yet')} text={t('Add a music folder to see your albums here.')} empty={sources.length === 0} />
   {#if total > 0}
@@ -57,13 +59,3 @@
     <SourceLibrarySection {source} />
   {/each}
 </section>
-
-<style>
-  .page-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--jf-space-s3);
-  }
-</style>

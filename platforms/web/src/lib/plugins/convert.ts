@@ -252,7 +252,7 @@ export function pluginErrorText(e: PluginError): string {
       case 'NotFound':
         return 'not found';
       case 'RateLimited':
-        return 'the service asked to slow down';
+        return 'the service is busy; try again in a minute';
     }
   }
   if ('InvalidInput' in e) return e.InvalidInput;

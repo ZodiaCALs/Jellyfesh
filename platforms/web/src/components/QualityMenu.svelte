@@ -77,7 +77,7 @@
 </script>
 
 <button
-  class="badge"
+  class="pill small quiet badge"
   bind:this={button}
   aria-haspopup="menu"
   aria-expanded={open}
@@ -85,7 +85,7 @@
   title={t('Streaming Quality')}
   onclick={toggle}
 >
-  {label}
+  <span class="label">{label}</span>
 </button>
 <div
   class="menu panel-surface"
@@ -112,26 +112,14 @@
 
 <style>
   .badge {
-    flex: none;
     max-width: 132px;
-    min-height: 28px;
-    padding: 0 10px;
+  }
+  .label {
+    min-width: 0;
     overflow: hidden;
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    background: var(--jf-fill);
-    color: var(--jf-ink-90);
-    font: inherit;
-    font-size: calc(12px * var(--jf-text-scale, 1));
-    font-weight: 600;
     text-overflow: ellipsis;
     white-space: nowrap;
-    cursor: pointer;
   }
-  .badge:hover {
-    background: var(--jf-fill-hover);
-  }
-  .badge:focus-visible,
   .menu button:focus-visible {
     outline: none;
     box-shadow: var(--jf-elevation-focus);

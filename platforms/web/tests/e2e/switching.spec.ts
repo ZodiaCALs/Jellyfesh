@@ -4,7 +4,7 @@
 // motion lengths a switch runs with, which are exact. The numbers measured are printed.
 
 import { expect, type Page, test } from '@playwright/test';
-import { openAlbum, openApp, signInSubsonic, waitPlaying } from './helpers';
+import { nav, openAlbum, openApp, signInSubsonic, waitPlaying } from './helpers';
 
 /** Wall-clock budgets: the switches take a fraction of these on a desktop. */
 const PLACE_BUDGET_MS = 1500;
@@ -95,6 +95,37 @@ test('places switch within their budget, on the switching tokens', async ({ page
   );
   expect(ends.length).toBeLessThanOrEqual(8);
   expect(Math.max(...ends)).toBeLessThanOrEqual(0.32);
+});
+
+test('a page that grew out of its cover is in its place, and does not come in a second time', async ({ page }) => {
+  await openApp(page);
+  await signInSubsonic(page);
+  await nav(page, 'Home').click();
+  await page.getByRole('region', { name: 'Subsonic' }).getByRole('button', { name: 'Open Albums' }).click();
+  await page.getByRole('button', { name: 'Open Recently added' }).click();
+  await expect(page.getByRole('button', { name: 'Open Slow Tide' })).toBeVisible();
+  // What each page after this one comes in with.
+  await page.evaluate(() => {
+    const entrances = ((globalThis as any).entrances = [] as string[]);
+    document.addEventListener('animationstart', (event) => {
+      if ((event.target as Element).matches('.route')) entrances.push(event.animationName);
+    });
+  });
+  const entrances = async () => {
+    await page.waitForFunction(() => !document.documentElement.dataset.viewTransition);
+    await page.waitForTimeout(300);
+    return page.evaluate(() => (globalThis as any).entrances.splice(0) as string[]);
+  };
+  await page.getByRole('button', { name: 'Open Slow Tide' }).click();
+  await expect(page.getByRole('heading', { name: 'Slow Tide', level: 1 })).toBeVisible();
+  expect(await entrances()).toEqual([]);
+  // Any other page rises, and going back fades.
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Open Slow Tide' })).toBeVisible();
+  expect(await entrances()).toEqual(['jf-fade-in']);
+  await nav(page, 'Songs').click();
+  await expect(page.getByRole('heading', { name: 'Songs', level: 1 })).toBeVisible();
+  expect(await entrances()).toEqual(['jf-page-in']);
 });
 
 test('Now Playing opens and closes within its budget', async ({ page }) => {

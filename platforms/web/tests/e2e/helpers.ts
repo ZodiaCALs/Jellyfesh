@@ -158,3 +158,23 @@ export async function keepLooks(page: Page) {
   await bar.getByRole('button', { name: 'Keep' }).click();
   await expect(bar).toBeHidden();
 }
+
+/**
+ * Drops a song and its lyrics file on the page, as a person does from a folder: the song plays with
+ * those lyrics and is not kept. `audio` is a WAV from tests/mock/media.mjs.
+ */
+export async function dropSong(page: Page, name: string, audio: Buffer, lyrics: { extension: 'ttml' | 'lrc'; text: string }) {
+  const dataTransfer = await page.evaluateHandle(
+    ({ name, audio, extension, text }) => {
+      const bytes = Uint8Array.from(atob(audio), (c) => c.charCodeAt(0));
+      const transfer = new DataTransfer();
+      transfer.items.add(new File([bytes], `${name}.wav`, { type: 'audio/wav' }));
+      transfer.items.add(new File([text], `${name}.${extension}`, { type: 'text/plain' }));
+      return transfer;
+    },
+    { name, audio: audio.toString('base64'), ...lyrics },
+  );
+  await page.dispatchEvent('body', 'dragenter', { dataTransfer });
+  await page.dispatchEvent('body', 'drop', { dataTransfer });
+  await waitPlaying(page, name, 0);
+}

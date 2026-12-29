@@ -32,6 +32,7 @@ import type { Plan } from '../audio/scheduler';
 import { prepareStream } from '../audio/streams';
 import { monotonicNowNs, type PlaybackAnchor } from '../drawing/displayClock';
 import { t } from '../i18n/index.svelte';
+import { untilEnd } from '../nowPlaying';
 import type { Plugin } from '../plugins/host';
 import type { Artworks } from './artwork';
 import type { Files } from './files';
@@ -132,7 +133,13 @@ export class Player {
   durationMs = $state<number | null>(null);
   volume = $state(1);
   muted = $state(false);
-  lyrics = $state.raw<LyricsState>({ status: 'none' });
+  /** The lyrics found for the song playing. */
+  private found = $state.raw<LyricsState>({ status: 'none' });
+  /** The same with the timeline of a song of this length, once it is known: the pause after the last
+   *  line ends with the song (docs/lyrics-model.md, "The current line"). */
+  readonly lyrics = $derived.by((): LyricsState =>
+    this.found.status === 'ready' ? { ...this.found, lyrics: untilEnd(this.jf, this.found.lyrics, this.durationMs) } : this.found,
+  );
   /** The last problem, for the banner. */
   problem = $state<string | null>(null);
   /** The person must press play (autoplay policy, or a restored queue). */
@@ -324,6 +331,20 @@ export class Player {
     this.replaceQueue(entries, () => this.core.play_shuffled(JSON.stringify(entries)));
   }
 
+  /** What came of a list that is being gathered (src/lib/gather.ts), from its start or shuffled: more of
+   *  it may be on its way, so its gathering goes on. */
+  playGathered(entries: NewEntry[], shuffle: boolean) {
+    const json = JSON.stringify(entries);
+    this.replaceQueue(entries, () => (shuffle ? this.core.play_shuffled(json) : this.core.play(json, 0, false)), { gathered: true });
+  }
+
+  /** Songs of that list that came after the ones that play: at the queue's end, or shuffled in. */
+  arrive(entries: NewEntry[]) {
+    if (entries.length === 0) return;
+    this.core.extend_arriving(JSON.stringify(entries));
+    this.changed();
+  }
+
   /** Radio's first song: the queue becomes it, in order, not repeating (as the core starts Radio). */
   playRadio(entries: NewEntry[]) {
     this.replaceQueue(
@@ -332,7 +353,7 @@ export class Player {
         this.core.set_repeat('off');
         this.core.play(JSON.stringify(entries), 0, false);
       },
-      true,
+      { radio: true },
     );
   }
 
@@ -358,10 +379,10 @@ export class Player {
   /** Radio follows the queue (set by the Radio state). */
   radio: RadioHooks | null = null;
 
-  private replaceQueue(entries: NewEntry[], replace: () => void, radio = false) {
+  private replaceQueue(entries: NewEntry[], replace: () => void, { radio = false, gathered = false } = {}) {
     if (entries.length === 0) return;
     // Something else plays: a Shuffle still gathering its list stops (ADR-0044).
-    gathering.stop();
+    if (!gathered) gathering.stop();
     if (!radio) this.radio?.replaced();
     this.engine.ensureContext();
     this.endPlay(false);
@@ -609,7 +630,7 @@ export class Player {
     this.format = null;
     this.durationMs = null;
     this.anchor = stoppedAnchor();
-    this.lyrics = { status: 'none' };
+    this.found = { status: 'none' };
     void this.theme.setArtwork(null);
     mediaSession.setMetadata(null);
     mediaSession.setPlaybackState('none');
@@ -963,7 +984,7 @@ export class Player {
   }
 
   private async loadLyrics(row: Row) {
-    this.lyrics = { status: 'loading' };
+    this.found = { status: 'loading' };
     let lyrics: Lyrics | null = null;
     try {
       if (row.kind === 'file') {
@@ -980,8 +1001,8 @@ export class Player {
     const own = lyrics && lyrics.doc.lines.length > 0 ? lyrics : null;
     // Made lyrics show when the song has no synced lyrics of its own (ADR-0019).
     const made = own?.synced ? null : (this.madeLyrics?.(row) ?? null);
-    if (made) this.lyrics = { status: 'ready', lyrics: made.lyrics, made: made.engine };
-    else this.lyrics = own ? { status: 'ready', lyrics: own } : { status: 'missing' };
+    if (made) this.found = { status: 'ready', lyrics: made.lyrics, made: made.engine };
+    else this.found = own ? { status: 'ready', lyrics: own } : { status: 'missing' };
   }
 
   private async loadArtwork(row: Row) {

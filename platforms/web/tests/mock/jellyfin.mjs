@@ -2,7 +2,10 @@
 // Jellyfin plugin makes, like the Jellyfin API (PascalCase JSON, QueryResult pages, the
 // `MediaBrowser` Authorization header, Quick Connect), with the invented library of ./library.mjs.
 // `POST /__mock/approve` with `{"Code": "…"}` approves a Quick Connect code, as a person would in
-// Jellyfin's own app.
+// Jellyfin's own app. `POST /__mock/playlists` with `{"songs": 450, "from": 200, "busy": 2, "broken": false}`
+// makes every playlist that long (its own songs over and over) and answers the next `busy` requests for its
+// songs from the `from`th on with 429, as a server that is asked too often does; `broken` answers all of
+// them with 500. `{}`: as before.
 
 import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
@@ -161,6 +164,7 @@ function authParts(header) {
 
 export function startJellyfin({ port = 0, host = '127.0.0.1' } = {}) {
   const sessions = new Map();
+  let playlists = { songs: 0, from: 0, busy: 0, broken: false };
   const quick = [];
   const audio = new Map();
   const covers = new Map();
@@ -254,6 +258,10 @@ export function startJellyfin({ port = 0, host = '127.0.0.1' } = {}) {
         request.approved = true;
         return send(204, '', 'text/plain');
       }
+      if (req.method === 'POST' && path === '/__mock/playlists') {
+        playlists = { songs: 0, from: 0, busy: 0, broken: false, ...body };
+        return send(204, '', 'text/plain');
+      }
       const parts = authParts(req.headers.authorization);
       if (!parts) return send(401, '', 'text/plain');
       if (['Client', 'Device', 'DeviceId', 'Version'].some((k) => !parts[k])) return send(400, 'Error processing request.', 'text/plain');
@@ -334,7 +342,14 @@ export function startJellyfin({ port = 0, host = '127.0.0.1' } = {}) {
       if (segments[0] === 'Playlists' && segments[2] === 'Items') {
         const playlist = PLAYLISTS.find((p) => playlistId(p) === segments[1]?.toLowerCase());
         if (!playlist) return send(404, 'Error processing request.', 'text/plain');
-        const { items, start, total } = page(playlist.tracks.map((t) => songDto(track(t))), params);
+        let songs = playlist.tracks.map((t) => songDto(track(t)));
+        if (playlists.songs) songs = Array.from({ length: playlists.songs }, (_, n) => songs[n % songs.length]);
+        const { items, start, total } = page(songs, params);
+        if (start >= playlists.from && playlists.broken) return send(500, 'Error processing request.', 'text/plain');
+        if (start >= playlists.from && playlists.busy > 0) {
+          playlists.busy -= 1;
+          return send(429, '', 'text/plain');
+        }
         return send(200, { Items: items.map((i) => shape(i, fields)), TotalRecordCount: total, StartIndex: start });
       }
       if (req.method === 'GET' && segments[0] === 'Items' && segments[2] === 'Download') {

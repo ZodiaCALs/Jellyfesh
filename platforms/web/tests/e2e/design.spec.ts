@@ -331,13 +331,15 @@ test('sizes and aligns lyrics from the settings', async () => {
   const medium = await fontSize();
   expect(medium.align).toBe('start');
   await openPreferences();
-  await page.getByRole('radio', { name: 'Large' }).check();
+  // The mini player has a Size of its own, with the same names.
+  const sizes = page.getByRole('radiogroup', { name: 'Lyrics Size' });
+  await sizes.getByRole('radio', { name: 'Large' }).check();
   await page.getByRole('radio', { name: 'Centre' }).check();
   const large = await fontSize();
   expect(large.size).toBeCloseTo(medium.size * 1.2, 0);
   expect(large.align).toBe('center');
   await openPreferences();
-  await page.getByRole('radio', { name: 'Small' }).check();
+  await sizes.getByRole('radio', { name: 'Small' }).check();
   const small = await fontSize();
   expect(small.size).toBeCloseTo(medium.size * 0.8, 0);
   await page.evaluate(() =>

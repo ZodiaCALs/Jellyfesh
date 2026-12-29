@@ -35,14 +35,12 @@
 </script>
 
 <section class="page" aria-labelledby="songs-title">
-  <header class="page-head">
+  <header class="title-row">
     <h1 id="songs-title" class="page-title">{t('Songs')}</h1>
-    <!-- Refresh (ADR-0044): the library this page reads is in the browser, read as it is. -->
-    <RefreshButton onrefresh={() => Promise.resolve()} />
     {#if total > 0}
       <div class="tools">
         <button class="pill primary" onclick={() => playAll(null, false)}><Icon name="play" size={18} />{t('Play')}</button>
-        <button class="pill secondary" onclick={() => playAll(null, true)}><Icon name="shuffle" size={18} />{t('Shuffle')}</button>
+        <button class="pill" onclick={() => playAll(null, true)}><Icon name="shuffle" size={18} />{t('Shuffle')}</button>
         <SortMenu
           options={[
             ['title', t('Title')],
@@ -56,6 +54,8 @@
         />
       </div>
     {/if}
+    <!-- Refresh (ADR-0044): the library this page reads is in the browser, read as it is. -->
+    <RefreshButton onrefresh={() => Promise.resolve()} />
   </header>
   <LibraryState title={t('No Songs Yet')} text={t('Add a music folder to see your songs here.')} />
   {#if total > 0}
@@ -64,22 +64,11 @@
 </section>
 
 <style>
-  .page-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--jf-space-s3);
-  }
-  .tools {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--jf-space-s2);
-  }
-  /* Play and Shuffle are the shared page actions (app.css .pill, the Mac's). */
-  button:focus-visible {
-    outline: none;
-    box-shadow: var(--jf-elevation-focus);
+  /* These are too many to stand beside the title and the sidebar in a smaller window. */
+  @media (max-width: 1040px) {
+    .tools {
+      order: 1;
+      flex: 1 0 100%;
+    }
   }
 </style>

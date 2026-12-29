@@ -112,7 +112,7 @@
 {/if}
 {#if hasMore}
   <div class="more" bind:this={sentinel}>
-    <button onclick={() => onmore?.()} disabled={loadingMore}>{t('Load More')}</button>
+    <button class="pill" onclick={() => onmore?.()} disabled={loadingMore}>{t('Load More')}</button>
   </div>
 {/if}
 
@@ -223,19 +223,5 @@
     display: flex;
     justify-content: center;
     padding: var(--jf-space-s4);
-  }
-  .more button {
-    min-height: 40px;
-    padding: 0 var(--jf-space-s5);
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    background: var(--jf-fill);
-    color: var(--jf-ink-90);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .more button:hover {
-    background: var(--jf-fill-hover);
   }
 </style>

@@ -29,6 +29,11 @@ describe('the welcome guide', () => {
     expect(opensAtStart(false, '?e2e')).toBe(false);
     expect(opensAtStart(false, '?e2e&welcome')).toBe(true);
     expect(opensAtStart(true, '?e2e&welcome')).toBe(false);
+    // The plugin guide the same way, with its own word (ADR-0048).
+    expect(opensAtStart(false, '', 'plugins')).toBe(true);
+    expect(opensAtStart(false, '?e2e&welcome', 'plugins')).toBe(false);
+    expect(opensAtStart(false, '?e2e&plugins', 'plugins')).toBe(true);
+    expect(opensAtStart(true, '?e2e&plugins', 'plugins')).toBe(false);
   });
 
   it('shows the address Jellyfesh Web runs from, without its query or fragment', () => {

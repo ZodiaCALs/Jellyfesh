@@ -54,9 +54,9 @@
         <div class="actions">
           {#if rows.length > 0}
             <button class="pill primary" onclick={() => play()}><Icon name="play" size={18} />{t('Play')}</button>
-            <button class="pill secondary" onclick={shuffle}><Icon name="shuffle" size={18} />{t('Shuffle')}</button>
+            <button class="pill" onclick={shuffle}><Icon name="shuffle" size={18} />{t('Shuffle')}</button>
           {/if}
-          <Menu items={() => playlistMenu(app, playlist, () => app.nav.back())} label={t('More for {title}', { title: playlist.name })} />
+          <Menu items={() => playlistMenu(app, playlist, () => app.nav.back())} label={t('More for {title}', { title: playlist.name })} place="in-page" />
           <!-- Refresh (ADR-0044): the playlist is kept in this browser, read as it is. -->
           <RefreshButton onrefresh={() => Promise.resolve()} />
         </div>

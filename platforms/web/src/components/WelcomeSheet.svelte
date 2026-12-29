@@ -43,7 +43,7 @@
     {#if check === 'server'}
       <p>{t('If you enter a Jellyfesh Pro code, this device signs in with the Jellyfesh Pro server, which keeps its details and your IP address to enforce the code’s device limit. Without a code, nothing is downloaded.')}</p>
     {:else}
-      <p>{t('A Pro code is checked against a public list on GitHub. The check sends no code and nothing that identifies you; without a code, nothing is downloaded.')}</p>
+      <p>{t('A Pro code is checked against a public list on GitHub. The check sends no code and nothing that identifies you; without a code, nothing is downloaded. If the code signs devices in, Jellyfesh asks you first.')}</p>
     {/if}
 
     {#if site}
@@ -53,8 +53,8 @@
         <a href="{site}legal/terms-of-sale.html" target="_blank" rel="noopener">{t('Terms of Sale')}</a>
       </p>
     {/if}
-    <div class="actions">
-      <button class="primary" onclick={onclose}>{t('Continue')}</button>
+    <div class="sheet-actions">
+      <button class="pill primary" onclick={onclose}>{t('Continue')}</button>
     </div>
   </div>
 </Sheet>
@@ -90,25 +90,5 @@
   }
   .links a {
     color: var(--jf-accent-text);
-  }
-  .actions {
-    display: flex;
-    justify-content: flex-end;
-    margin-top: var(--jf-space-s5);
-  }
-  .primary {
-    min-height: 44px;
-    padding: 0 var(--jf-space-s5);
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    background: var(--jf-accent);
-    color: var(--jf-on-accent);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .primary:focus-visible {
-    outline: none;
-    box-shadow: var(--jf-elevation-focus);
   }
 </style>

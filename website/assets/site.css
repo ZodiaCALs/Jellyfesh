@@ -318,6 +318,7 @@ footer img { height: 12px; width: auto; opacity: 0.7; }
 .feature .head { max-width: 760px; }
 .feature .row { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(28px, 5vw, 72px); align-items: center; margin-bottom: 80px; }
 .feature .row.flip .text { order: 2; }
+.feature .row.flip.wide { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
 .feature .row .lead { margin-bottom: 0; }
 .feature .row:last-child { margin-bottom: 0; }
 /* A card under a row's words (Export Playlist…). */
@@ -325,6 +326,15 @@ footer img { height: 12px; width: auto; opacity: 0.7; }
 .art { position: relative; margin: 0; }
 /* A caption under a framed screen: the frame drifts up to 20 px (.drift), so it stands above it. */
 .feature .art figcaption { position: relative; z-index: 1; margin-top: 28px; }
+/* The mini player's layouts: three windows without a frame, as large as they are (shrunk together where
+   the column is narrower): the Card over the Bar, the Cover beside them. */
+.minis { display: grid; grid-template-columns: minmax(0, 400fr) minmax(0, 224fr); gap: 28px clamp(16px, 2.4vw, 32px); align-items: center; max-width: 680px; margin-inline: auto; }
+.minis picture { position: relative; z-index: 1; }
+.minis img { display: block; width: 100%; height: auto; border-radius: 16px; box-shadow: 0 0 0 1px var(--line), var(--shadow-2); }
+.minis picture:nth-of-type(1) { width: 85%; align-self: end; }
+.minis picture:nth-of-type(2) { grid-area: 1 / 2 / span 2; }
+.minis picture:nth-of-type(3) { align-self: start; }
+.feature .minis figcaption { grid-column: 1 / -1; margin-top: 0; }
 .offline { overflow: hidden; }
 .offline > .glow { opacity: 1; inset: -20% -30% 0 30%; --h1: 190; --h2: 262; }
 .offline .note { max-width: 70ch; }
@@ -465,6 +475,12 @@ footer img { height: 12px; width: auto; opacity: 0.7; }
   /* Stacked, the second frame drifts up to 48 px (.drift.deep): room enough that it never covers
      the first one's caption. */
   .design .pair figure:nth-child(2) { margin-top: 40px; }
+  /* On a phone the Card and the Bar take the width, so that their words can be read, and the Cover stands
+     between them. */
+  .minis { grid-template-columns: minmax(0, 1fr); gap: 20px; justify-items: center; }
+  .minis picture:nth-of-type(1) { width: min(100%, 340px); }
+  .minis picture:nth-of-type(2) { grid-area: auto; width: min(62%, 224px); }
+  .minis picture:nth-of-type(3) { width: min(100%, 400px); }
   .lyrics .pin { border-radius: 20px; }
   .feature, .tour { padding: 72px 0; }
   .device { padding: 5px; border-radius: 14px; }

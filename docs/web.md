@@ -81,6 +81,18 @@ secret).
   terms allow merging, each result where its first playable copy is), then
   a link to the tab of each source that keeps its results apart. A source's
   tab lists its songs, albums, artists and playlists, each with Show More.
+* **A source's long list**: Shuffle of a source's playlist, album or artist, and
+  Play or Shuffle of its liked songs, ask for all of the songs first ("Loading
+  Songs… 200 of 450", with Cancel). From v0.1.2 (ADR-0053;
+  [busy-sources.md](busy-sources.md)) a service that is asked too often, or that
+  can't be reached, is asked again by itself after a while, and the message says
+  so. What came plays once that takes longer than a few seconds, and the rest
+  joins the queue as it comes, shuffled in with Shuffle on. A list that ends early
+  all the same says how many of its songs are in the queue and why, and goes after
+  ten seconds. There is no Load the Rest: Shuffle asks for the whole list again.
+  Play, Play Next, Play Last, Add to Playlist… and Save as Playlist… do not wait:
+  they say at once that the service is busy, or why else there are no songs, and
+  take no part of a list.
 * **Quality**: the player bar and Now Playing show the playing quality; its
   menu has the format line and the levels the source offers (or why there
   are none), the same setting as Settings › Playback › Streaming Quality
@@ -88,10 +100,22 @@ secret).
 * **Mini player**: the player bar's mini player button or Ctrl+M (⌥⌘M on
   macOS) opens a small window above other windows, where the browser offers
   Document Picture-in-Picture (Chrome and Edge 116+, Firefox 151+, on
-  computers): the cover, the title and artist, previous, play and next, the
-  line being sung (Settings › Appearance › Mini Player › Show Lyrics Line)
-  and a progress line. A page has one such window, so it and Desktop Lyrics
-  take turns.
+  computers). It has the apps' three layouts (v0.1.2, ADR-0049): **Card**, the
+  cover with the title, the artist, the line being sung and the buttons beside
+  it; **Cover**, the cover alone, whose lines and buttons show over it while the
+  pointer or the keyboard is there; and **Bar**, one thin row. Each is Small,
+  Medium or Large, and every length in it is the core's. Settings ›
+  Appearance › Mini Player has Layout, Size and Show Lyrics Line, and so has the
+  window's own menu (a secondary click, a long press or the menu key), which
+  also has Open Jellyfesh and Close Mini Player. A window dragged to another
+  size keeps it as Custom, and every part follows while it is dragged. A click
+  on the cover brings the page's window to the front (in the Cover layout a
+  double click). The window is the browser's: always above the others, with the
+  browser's corners, closed with the page, and moved only by the person, so
+  Shape, Keep on Top, Open When the Window Is Closed and Hide at the Screen's
+  Edge are not offered. A browser lets a page size it only in answer to a
+  click; without one, what is in it takes the size there is. A page has one
+  such window, so it and Desktop Lyrics take turns.
 * **Download**: a song from a source that allows downloads (plugin API 1.3)
   has Download in its More menu, which saves its original file, named by
   Settings › Downloads › File Names as the apps name downloads (ADR-0034):
@@ -125,6 +149,11 @@ secret).
   service's name and an example address. Plugins that are not signed with
   the release key are not listed there (sign in from their card in Settings
   › Sources instead).
+* **The plugin guide**, **Managing Plugins** (v0.1.2, ADR-0048), opens once,
+  after the welcome guide, and again with Plugin Guide… in Settings › Sources,
+  Extensions and About: five short pages (what plugins are, adding a source,
+  unofficial plugins, turning one on and off, installing from a file), whose
+  controls are those of Settings and do the same. ← and → turn the pages.
 * **Install a plugin**: Settings › Sources › Install from File… reads a
   `.jfpkg` with the native host's checks (below), refuses unofficial packages
   while Allow Unofficial Plugins is off and updates signed by another key, starts
@@ -165,13 +194,29 @@ secret).
   A lyrics file with the same name (`.ttml`, `.lrc`, `.vtt`) dropped with
   them is used, else lyrics in the tags. They play for this visit only and
   are not uploaded or stored.
-* The keyboard shortcuts are the apps' ([ui.md](ui.md); Settings › About lists them):
-  Space, Ctrl+→/←, Shift+→/←, Ctrl+↑/↓, Ctrl+M, Ctrl+S, Ctrl+R, Ctrl+P,
-  Ctrl+L, Ctrl+U, Ctrl+F, Esc. Media keys, lock screens and system media
-  controls work through the Media Session API.
+* **Shortcut keys** are the core's ([shortcut-keys.md](shortcut-keys.md),
+  ADR-0052): Space, Ctrl+→/←, Shift+→/←, Ctrl+↑/↓, Ctrl+M, Ctrl+S, Ctrl+R,
+  Ctrl+P, Ctrl+L, Ctrl+U, Ctrl+F, T, Shift+R, Ctrl+, and Esc, on a Mac with ⌘ for
+  Ctrl. Settings › About lists the ones there are now. With Customize (Jellyfesh
+  Pro) each can be another: its **Shortcut Keys** have a row for every command
+  the page has (all but Downloads), and a click on a row's key records the next
+  one pressed. It works in the whole page at once while it is tried, and Undo
+  takes it back. A key another command has asks first (Replace or Cancel); one
+  that the browser, the system or typing needs says why it can't be used
+  (Ctrl+W never reaches a page). While a row listens, no other key does
+  anything. Chromium tells the page what each key types on the person's
+  keyboard; elsewhere the page goes by what the key typed. Media keys, lock
+  screens and system media controls work through the Media Session API.
 * **Shift+R** presses the page's Refresh (ADR-0044), the button by each
   page's title. It is Shift+R because Ctrl+R (⌘R) is Repeat here; the
   browser's own reload stays on F5 and Ctrl+Shift+R (⌘⇧R).
+* **Jellyfesh Pro** is unlocked with a code: Settings › Extensions › Enter
+  Code…, which says what entering one sends. When the owner's list of codes
+  names a Pro server (v0.1.2, ADR-0054; [sign-in-this-device.md](sign-in-this-device.md)),
+  the page asks once whether this browser may sign in with it, after the
+  guides and never over another sheet or Now Playing: **Sign In This Device** or
+  Not Now. Nothing is sent before the person agrees. Pro stays on for 14 days
+  without it, then pauses; Settings and the Pro sheet offer it again.
 * Languages: English, Simplified Chinese, Traditional Chinese and Japanese,
   from the browser's languages or Settings › Appearance › Language.
 
@@ -199,12 +244,36 @@ after Apple Music and Windows Media Player.
   dock alone in Now Playing; on phones the tab bar and the mini-player, or
   the dock (the end-to-end test counts them). **Reduce Motion and
   Transparency** makes all of it solid Cloud.
+* **Where the places are** (v0.1.2, ADR-0050). In windows from 761 px, Settings
+  › Appearance › Layout › Navigation has them in the **Sidebar**, in a **Top
+  Bar** (56 px high: the places as capsules, the search field in Search's
+  place, Open Files… and Settings) or in an **Icon Rail** (the sidebar's panel,
+  68 px wide, with circles and their names as tooltips). As the window narrows,
+  the top bar's search field gives up width first, down to 200 px, then the
+  places' names fold away, all at once. Narrower windows and phones keep the tab
+  bar at the foot. **Home** is Shelves, or **Compact**: columns of small rows, as
+  many as fit, at most four rows high.
+
+  ![The top bar over a compact Home, light, against the mock server](screenshots/web/home-top-bar-compact-light-desktop-mock-server.png)
+
+* **The opening animation** (v0.1.2, ADR-0047): the app icon draws itself over
+  the window for 1.5 s while the page loads underneath, in Ice or, in the dark,
+  Steel. The build writes it into `index.html` (`scripts/opening.mjs`, from the
+  `opening` tokens and the wordmark's artwork), so it is in the page's first
+  paint, before any script of the app's; a small script beside it reads the
+  settings kept in this browser and starts it. Nothing waits for it. A click
+  ends it and reaches nothing under it, a key ends it and acts; with Reduce
+  Motion the finished icon fades in and out; the guides open after it. Settings
+  › Appearance › Opening Animation turns it off for the next start, and plays it
+  once when turned on. Pages opened with `?e2e` have none unless the address also
+  has `&opening`.
 * **The player.** In windows 900 px wide and wider, the **player bar** floats
   at the bottom of the content column: 80 px high, Veil, 24 px corners. The
   artwork (56 px) and two lines open Now Playing; in the middle the transport
   (shuffle, previous, play, next, repeat; play is its one accent fill) sits
   above the seek bar and its times; at the end, Lyrics, Queue and the volume
-  (under about 1040 px the volume keeps only its mute button). Narrower
+  (in a bar narrower than 1,100 px, a button that opens the volume above the
+  bar). Narrower
   windows and phones keep the floating **capsule** (artwork, two lines, the
   play button), with its progress as a 2 px straight line along its bottom
   edge, between the ends' curves; on phones it floats above the tab bar.
@@ -227,13 +296,27 @@ after Apple Music and Windows Media Player.
   {Service}). It has no device button: a browser decides where sound goes,
   and Jellyfesh Web has no remote sessions. The artwork settles at 88 %
   while paused and springs back when playing; play and pause morph into each
-  other; the backdrop crossfades between songs; lyrics are 40 px bold at line
-  height 1.18 where the pane is wide (`lyrics.line`; 28 px on phones) and move
-  up in a cascade, each line 40 ms after the one above (`lyrics.stagger`), the
-  active line full size and the others faded and at 92 %
-  (`lyrics.scale-inactive`). Tap a line to go there. As it opens, its
+  other; the backdrop crossfades between songs. As it opens, its
   artwork grows out of the player's (a view transition; where a browser has
   none, Now Playing rises and fades in); it closes sinking back.
+* **Lyrics** are 40 px bold at line height 1.18 where the pane is wide
+  (`lyrics.line`; 28 px on phones) and move up in a cascade, each line 40 ms
+  after the one above (`lyrics.stagger`). A line keeps its size, its line
+  breaks and its place when it becomes the sung one: only its ink changes.
+  Between two lines the one just sung stays the current one until the next
+  begins; in a long pause, or one the lyrics mark as instrumental, it dims
+  with the others, and nothing moves. All of a line is a button that goes
+  there, its translation and romanization too: under a pointer it gets a soft
+  fill around it and a little more ink, and nothing in it moves. Dragging to
+  scroll or to select text goes nowhere; after scrolling away, a click brings
+  the list back to the current line; Enter goes to the line with the focus.
+  Lines without times do none of this. With **Gradual Change** (v0.1.2,
+  ADR-0051; on, in Settings › Appearance › Lyrics) a line's colours take 600 ms
+  to become the current one's and as long to stop being them, the sung part of
+  a word ends in a soft edge of 0.8 em, and the lines fade over the top and
+  bottom 24 % of the pane; without it 240 ms, a sharp edge and 12 %. The line
+  just left is drawn as it stood while it changes, so no word jumps. The lyrics
+  bar, the mini player and Desktop Lyrics have the same edge.
 * **Library**: page titles at 48 px (`type.text-h1`) on wide windows; covers
   with 16 px corners (`artwork.radius-grid`) and `shadow-2`, four to a row on
   a 1280 px window, lifting 4 px with `shadow-3` on hover or keyboard focus
@@ -243,23 +326,22 @@ after Apple Music and Windows Media Player.
   glyph on hover, and the playing song has a level glyph that moves only
   while it plays. (The servers' plugins give no genre, so album pages show
   none.) Secondary text is `ink-70` or stronger.
-* **Motion** comes from Misty's tokens, with switches at the `switching`
-  tokens (ADR-0045): pages fade in and rise 8 px (180 ms), and the first rows
-  and covers of a list rise in one after another (16 ms apart, the first 8);
-  an album, artist or playlist opened from its cover grows out of it (a view
+* **Motion** comes from Misty's tokens, with switches at the `switching` tokens
+  (ADR-0045): pages fade in and rise 8 px (180 ms), and the first rows and
+  covers of a list rise in one after another (16 ms apart, the first 8); an
+  album, artist or playlist opened from its cover grows out of it (a view
   transition of 240 ms; elsewhere the page rises as usual); sheets and menus
-  grow from 96 % (180 ms); pill buttons sink to 97 % while pressed,
+  grow from 96 % (180 ms); a pressed button sinks to 96 %, a circle to 92 %;
   covers lift on hover; theme colours crossfade over 600 ms and a new song's
-  artwork crossfades in over the last; a sung word's light has a soft
-  leading edge; while loading, placeholders the shape of what comes have a
-  slow sheen; and while music plays the aurora drifts very slowly (two
-  minutes each way, a transform of its own layer), resting where it is when
-  the music stops. With the system's reduced-motion preference or **Reduce
-  Motion and Transparency**, nothing moves: what changes fades briefly, the
-  artwork keeps its size, lyrics jump, lists appear at once, the aurora and
-  the sheen stand still and the level glyph stands still. Pages keep where
-  they were scrolled to: one opened anew starts at its top, going back finds
-  the one below as it was left.
+  artwork crossfades in over the last; while loading, placeholders the shape of
+  what comes have a slow sheen; and while music plays the aurora drifts very
+  slowly (two minutes each way, a transform of its own layer), resting where it
+  is when the music stops. With the system's reduced-motion preference or
+  **Reduce Motion and Transparency**, nothing moves: what changes fades briefly,
+  the artwork keeps its size, lyrics jump and a line lights whole, lists appear
+  at once, the aurora and the sheen stand still and the level glyph stands
+  still. Pages keep where they were scrolled to: one opened anew starts at its
+  top, going back finds the one below as it was left.
 * **Contrast** (WCAG AA) on the stronger field, checked with the core's
   themes for every tenth hue in both appearances, with the field sampled
   across a 1280 × 800 window as the page paints it and the glass at the
@@ -271,26 +353,80 @@ after Apple Music and Windows Media Player.
   (`ink-30`, large text) stay below 3:1 by design, as in v0.0.5.
 
 **Settings** has the apps' sections, one at a time: Appearance, Playback,
-Library, Sources and About ([ui.md](ui.md)). **Settings › Appearance**, where
-every change applies at once (the hue and transparency sliders while they
-move):
+Library, Downloads, Sources, Extensions and About ([ui.md](ui.md)). **Settings ›
+Appearance**, where every change shows at once (the hue and transparency
+sliders while they move). Looks are tried, with Keep and Undo in a bar at the
+page's top (ADR-0046); the rows marked "at once" are kept as they are chosen:
 
 | Setting | Choices |
 | --- | --- |
 | Theme | System, Light, Dark, with small previews |
 | Accent Colour | Follow the Artwork; or one of ten swatches (hues 250, 210, 180, 150, 120, 60, 30, 0, 330, 290) or any hue on the Custom slider |
 | Transparency | Solid … Clear, 50 % by default (the glass tints' alpha, from the core's `glass_alpha`), with a live preview |
-| Reduce Motion and Transparency | Solid glass and no movement |
-| Now Playing Backdrop | Artwork or Misty, with previews |
+| Reduce Motion and Transparency | Solid glass and no movement; at once |
+| Layout | Navigation: Sidebar, Top Bar, Icon Rail; Home: Shelves, Compact, with small pictures (Navigation only where a window can be wider than 760 px) |
+| Now Playing Backdrop | Artwork, Blurred Cover, Misty or Fluid (Pro), with previews |
 | Lyrics Size | Small, Medium, Large (0.8×, 1×, 1.2×) |
 | Lyrics Alignment | Start, Centre |
-| Show Translations, Show Romanization | Switches |
-| Language | System, English, 简体中文, 繁體中文, 日本語 |
+| Show Translations, Show Romanization, Gradual Change, Show Lyrics Bar | Switches |
+| Desktop Lyrics | A switch, where the browser has such windows; at once |
+| Mini Player | Layout, Size and Show Lyrics Line, where the browser has such windows; at once |
+| Opening Animation | A switch; at once |
+| Language | System, English, 简体中文, 繁體中文, 日本語; at once |
 
 The apps' app icon picker has no counterpart here: an installed web app
 takes its icon from the manifest.
 
 ![Settings, Appearance, dark, against the mock server](screenshots/web/preferences-appearance-dark-desktop-mock-server.png)
+
+### The controls
+
+Every control is one of a few kinds, and a kind has one shape and one size
+wherever it stands ([ui.md](ui.md), "Buttons (v0.1.2)"): with words a
+capsule, with only an icon a circle, a few choices side by side a capsule in
+a capsule track, as far from its edge on every side. The kinds are the
+classes of `platforms/web/src/controls.css`. A component chooses one, places
+it and may give it a colour; it never sets a control's corners, height,
+padding or icon size itself. A row, a tile or a link that can be clicked is
+not a button to the eye and keeps its surface's corners.
+
+| Kind | Class | With a mouse |
+| --- | --- | --- |
+| Button on a page (Mist), a card or a sheet (`quiet`); a view's main action (`primary`) | `.pill` | 36 px high, at least 96 px wide, 18 px at the sides, 13 px semibold |
+| The same in a row, a notice or a heading | `.pill.small` | 28 px, 12 px at the sides, 12 px semibold |
+| The same on Now Playing | `.pill.on-stage` (Veil) | 40 px |
+| A smaller choice in a card or a field (a part of a name, Descending) | `.chip` | 36 px, 14 px at the sides |
+| The same in the mini player's menu | `.chip.small` | 28 px, 12 px at the sides, 12 px semibold |
+| A place in the top bar | `.place-button` | 36 px, 12 px at the sides, 13 px, semibold while it shows |
+| Back to the page before | `.back-button` | 40 px |
+| Icon button: Now Playing's previous, next and heart | `.icon-button` | 44 px |
+| … in the player bar, Now Playing's top bar and dock, on a cover | `.in-bar` (`.on-stage`, `.on-cover`: on Veil) | 40 px |
+| … beside a page's buttons (Refresh, More) | `.in-page` | 36 px |
+| … a row's heart | `.in-row.heart` | 32 px |
+| … in the mini player | `.in-mini` | `--size` and `--glyph`: the core's, for the window's size |
+| … in rows, cards and notices, and what closes a small window | `.in-row` | 28 px |
+| Play and pause in the players | `.play-button` | `--size`: 44 px, 54 px in the dock, the core's in the mini player |
+| A few choices side by side | `components/Segmented.svelte` (`.segmented`) | 36 px, 40 px on Now Playing, 3 px inside its track |
+| Tabs | `.pill-tabs` | 44 px, 4 px inside their track |
+| A choice from a list | `components/Select.svelte` (`.select`) | 36 px, with a chevron |
+| Words to type; words to search for | `.text-field`; `components/SearchField.svelte` (`.search-field`) | 44 px, with `r-md` corners; a capsule of 36 px, 48 px on the Search page, with Clear |
+| On and off; one of several; how far | `.switch`, `.checkbox`, `.progress` | 32 px, 20 px, 4 px |
+
+Under a finger (`pointer: coarse`) every button is 44 px high. A view has at
+most one accent-filled button, its main action. A button that deletes has
+its words in the danger colour; one that is on is accent-soft with accent
+text. A page's heading (`.title-row` in `app.css`) has the title, then the
+page's tools (Play, Sort), then Refresh at its end; where there is no room,
+the tools take a line of their own. The icons lie on a 24-unit grid with 3 units of room
+around the drawing, so their boxes are a third larger than the sizes in
+ui.md, which are the drawings'. Nothing keeps the browser's own look: lists
+open on the Panel Material where the browser lets a page draw them (Chrome
+and Edge 135), and on the system's list elsewhere. With the system's forced
+colours, switches, checkboxes and lists are the browser's own again.
+
+`tests/e2e/controls.spec.ts` opens every page, sheet, menu, pane and small
+window, on a computer and on a phone, and `tests/e2e/shapes.ts` measures
+every control there against this table. A new kind of control goes into both.
 
 ## Browsers
 
@@ -430,7 +566,9 @@ URL in it is relative. Notes:
   any server (it cannot know yours in advance). If your server adds its own
   policy, it needs at least `script-src 'self' 'wasm-unsafe-eval'`,
   `worker-src 'self' blob:`, and your server's origin in `connect-src`,
-  `media-src` and `img-src` (with `blob:` in `media-src` and `img-src`).
+  `media-src` and `img-src` (with `blob:` in `media-src` and `img-src`). The
+  opening animation's script is in the page itself: its `'sha256-…'` from the
+  page's own policy has to be in yours, too, or there is no animation.
 
 ## How it differs from the apps
 
@@ -439,7 +577,9 @@ URL in it is relative. Notes:
 | Library | Folders scanned into a local library (SQLite) | Folders read through the browser, catalogued in IndexedDB by the same grouping, sorting and search rules (`jf_web::library`); each folder picked again on a new visit before its songs play; no Watch Folders |
 | Playlists, favourites, history | Kept locally (SQLite) | Kept in this browser (IndexedDB) by the same rules (`jf_web::collections`); Import Playlist… matches lines to library songs by the end of their paths, as a page knows no folder's place on the disk (`jf_web::m3u`) |
 | Downloads | A queue into a folder, played offline from the library; Settings › Downloads with Quality, Network and Space Used | Download saves one song's original file into a folder you chose (Chrome and Edge on a computer) or through the browser, after the Download sheet (no quality); Settings › Downloads has Ask Each Time, Folder, File Names, Tags and Lyrics and Cover Files; no queue, Downloads page or offline library |
-| Mini player | A window above the others, with Keep on Top and Open When the Window Is Closed | A Document Picture-in-Picture window where the browser offers one (always on top, closed with the page); only Show Lyrics Line |
+| Mini player | A window above the others, with a shape, hiding at the screen's edge, Keep on Top and Open When the Window Is Closed | A Document Picture-in-Picture window where the browser offers one (always on top, closed with the page), with Layout, Size and Show Lyrics Line |
+| App icon | Ten to choose from | The manifest's; the opening animation has Automatic's two |
+| A source that is busy | A list that ended early goes on with the next song, or with Load the Rest | A list goes on while the page gathers it (`gather.ts`, with the core's waits), not later |
 | Audio | `jf-engine` on a thread of its own, cpal output | The browser's decoders and Web Audio (below) |
 | Gapless | Sample-accurate | Near-gapless: the next song starts by the element clock (below) |
 | Output device | Choosable | The browser's |
@@ -623,7 +763,9 @@ allows them:
 
 * **http**: the request rules and the allowlist are `jf-plugin-model`'s
   (only the server you entered; the plugin cannot reach anything else), the
-  same token bucket for the manifest's `max_rps`, responses up to 16 MiB and
+  same token bucket for the manifest's `max_rps` (a request that would have to
+  wait past its call's end fails with `timeout`, not `rate-limited`: the service
+  was not asked, so it is not busy), responses up to 16 MiB and
   64 MiB per call, the redirect target checked again. Differences: the
   browser sends the request (a synchronous `XMLHttpRequest` in the worker,
   since jco's imports are synchronous), follows redirects itself, keeps no
@@ -689,8 +831,9 @@ settings, plain values and encrypted secrets, and the packages you installed
 (IndexedDB `jellyfesh`), with the cookies of sources that go through a relay
 encrypted like the secrets, and the relay's address and token (the token
 encrypted); a Jellyfesh Pro code (with the encrypted secrets) and its hash,
-last group, what its checks said and, with a Pro server, this browser's
-random installation ID (`localStorage`), the origins you allowed
+last group, what its checks said and, with a Pro server, its address and this
+browser's random installation ID (`localStorage`; the server is told nothing
+before you sign this device in), the origins you allowed
 AI Lyrics to send songs to, and the lyrics it made (`localStorage`); AI Sorting's
 remembered verdicts, the language, style or mood of each song it sorted
 (IndexedDB `jellyfesh`; it sends nothing anywhere, and Settings ›
@@ -702,10 +845,11 @@ copied. Clearing the site's data in the browser removes all of it.
 
 ## Performance
 
-* First load, compressed: **569 KiB with gzip, 448 KiB with Brotli** (the
-  page, its script and styles, the core's WebAssembly, 465 KiB of it with
+* First load, compressed: **1,095 KiB with gzip, 809 KiB with Brotli** (the
+  page, its script and styles, the core's WebAssembly, 890 KiB of it with
   gzip, the manifest, icon and plugin list; `npm run build` prints the
-  table), measured with the v0.0.6 working copy. The
+  table), measured with the v0.1.2 working copy (the page itself is 4 KiB of
+  it, with the opening animation written into it). The
   media worker (artwork colours, backdrops, tags), the plugin sandbox and the
   plugins load when first needed; translations load only for their language.
 * Nothing runs per frame unless something on screen moves, and what moves
@@ -796,13 +940,20 @@ Tests:
   as opacities, the cascade's order, the motion curves read from the tokens
   and the songs-and-minutes footer; item links and the remote-source refusal
   through the core's real exports; the age line of the sources' kept
-  lists and the API 1.3 answers' conversion; and AI Sorting
+  lists and the API 1.3 answers' conversion; a source's long list
+  (`gather.test.ts`: its pages, the waits for a busy source on a fake clock, the
+  songs that come late, and the notice's states and words); and AI Sorting
   (`sorting.test.ts`): the API 1.4 answers' conversion, and groupings run
   step by step through the real core with fake plugins (Mood unavailable,
   the groups, the remembered verdicts reused, Sort Playlist, Make a Playlist
   for Each Group, a source playlist, Clear Sorting Results, the Pro sheet);
-  Pro codes (`pro.test.ts`: the status lines and Check Again through the
-  real rules on a fake clock); and the owner's control panel
+  the places in their orders and when the top bar's names fit
+  (`places.test.ts`), the mini player's window size (`miniSize.test.ts`), the
+  shortcut keys through the real core (`shortcuts.test.ts`), the plugin guide's
+  pages (`pluginGuide.test.ts`) and the opening animation's parts
+  (`opening.test.ts`);
+  Pro codes (`pro.test.ts`: the status lines, Check Again and the offer to sign
+  in through the real rules on a fake clock); and the owner's control panel
   (`proAdmin.test.ts`: `website/admin`'s codes, signatures and notes against
   the Rust golden vectors, the remembered token's seal and open (another
   key, a changed byte, Node's own HKDF and AES-GCM), and its GitHub client
@@ -829,7 +980,26 @@ Tests:
   motion, nothing moving or redrawing while paused, and Luminous (48 px
   titles, 40 px lyrics, covers at radius 16 with `shadow-2`, and the live blur
   layers counted: three at most on a desktop, two on a phone, none with
-  Reduce Motion and Transparency); and API 1.1 (`links.spec.ts`): a plugin
+  Reduce Motion and Transparency); one shape and one size for each kind of
+  control (`controls.spec.ts`, "The controls" above); lyrics
+  (`lyrics.spec.ts`): a line's breaks, height and place before and while it
+  is sung, for wrapped, Japanese, right-to-left and centred lines with a
+  translation and a romanization, the pauses between lines, and clicks,
+  taps, drags, selections and Enter on them; Gradual Change
+  (`gradual.spec.ts`: no jump in a line's colours as they change, the soft
+  edge's place, the switch as a tried look, Reduce Motion); the page's layouts
+  (`layouts.spec.ts`: the top bar as the window narrows, its search field, the
+  icon rail, Compact Home); the mini player's window (`miniplayer.spec.ts`: each
+  layout and size, its menu, a size dragged to); shortcut keys
+  (`shortcuts.spec.ts`: one recorded, one in use, one refused, Keep and Undo);
+  the guides (`welcome.spec.ts`, `plugin-guide.spec.ts`), the opening animation
+  (`opening.spec.ts`) and the offer to sign this device in
+  (`sign-in-device.spec.ts`), each of which a `?e2e` page has only when its
+  address also asks for it (`&welcome`, `&plugins`, `&opening`) or the mock code
+  list names a server; a busy source (`busy.spec.ts`: the mock Jellyfin server
+  answers 429 for a while, fails or can't be reached in the middle of a long
+  playlist; what plays meanwhile, Cancel, and the notice in every language on two
+  sizes of phone); and API 1.1 (`links.spec.ts`): a plugin
   made from the Subsonic package with `[links]` offers Open in {Service} in
   search results and on its album page, and one with
   `playback_mode = "remote"` is refused at install; motion (`motion.spec.ts`:
@@ -839,7 +1009,7 @@ Tests:
   switching (`switching.spec.ts`, ADR-0045): each place arrives within 1.5 s
   and Now Playing opens and closes within 2 s, measured in the page and
   printed, with the entrance's length and the cascade's end checked
-  exactly; and services that refuse
+  exactly, and a page grown out of its cover comes in once; and services that refuse
   browsers (`relay.spec.ts`): the unofficial QQ Music plugin, built with its
   `mock-service` feature, says before sign-in that QQ Music refuses browsers,
   then signs in with WeChat's QR flow through `jf-relay` (built and started

@@ -85,8 +85,9 @@
           <article class="card reveal"><h3 data-i18n="ly.bar.t">The lyrics bar</h3><p data-i18n="ly.bar.d">The line being sung, with its translation, in the player bar on every page.</p></article>
           <article class="card reveal"><h3 data-i18n="ly.desk.t">Desktop Lyrics</h3><p data-i18n="ly.desk.d">A floating window above your other apps, with the current and next line. Lock it, and clicks pass through. On macOS, Windows, Linux (X11) and in Chromium browsers.</p></article>
           <article class="card reveal"><h3><span data-i18n="ly.ai.t">AI Lyrics</span> <span class="pro" data-i18n="pro.badge">Pro</span></h3><p data-i18n="ly.ai.d">Synced lyrics for songs that have none, and timing for plain lyrics: on your device with an open Whisper model, or online with your own OpenAI, Groq or self-hosted key, only after you agree to send the song. Made lyrics are always labelled.</p><p class="fine" data-i18n="ly.ai.web">Jellyfesh Web makes lyrics online only.</p></article>
-          <!-- v0.1.1, free (ADR-0038): crisp lines, and Show Translations in Now Playing's top bar. -->
-          <article class="card reveal"><h3 data-i18n="ly.crisp.t">Crisp lines</h3><p data-i18n="ly.crisp.d">No glow, blur or shadow: every line keeps its size, and the line being sung stands out by its colour and weight.</p></article>
+          <!-- Free: lines that keep their layout, a click on one and Gradual Change (v0.1.2, ADR-0051), and
+               Show Translations in Now Playing's top bar (v0.1.1, ADR-0038). -->
+          <article class="card reveal"><h3 data-i18n="ly.still.t">Lines that stay still</h3><p data-i18n="ly.still.d">A line keeps its size, its line breaks and its place while it is sung, with no glow, blur or shadow. Click a line to play from there. Gradual Change lets lines brighten and dim slowly, and fills words with a soft edge.</p></article>
           <article class="card reveal"><h3 data-i18n="ly.tr.t">Show Translations</h3><p data-i18n="ly.tr.d">When a song’s lyrics have a translation, a button in Now Playing shows or hides it. Keys: ⌥⌘T on a Mac, Ctrl+T on Linux, Ctrl+Shift+T on Windows and T in Jellyfesh Web.</p></article>
         </div>
       </div>
@@ -110,8 +111,8 @@
             </article>
             <article class="step" data-step="sources">
               <h3 data-i18n="tour.src.t">Servers and services in one place</h3>
-              <p data-i18n="tour.src.d">Jellyfin, Navidrome and other Subsonic servers, and QQ Music, Spotify and NetEase Cloud Music through official plugins, in beta. Every source is a plugin in a strict sandbox.</p>
-              <div class="device desk inline"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/shots/sources-dark-desktop-mock-server.webp"><img src="assets/shots/sources-light-desktop-mock-server.webp" data-i18n-alt="alt.sources" alt="Sources: two signed-in servers, the extensions and the two unofficial plugins" width="1280" height="800" loading="lazy" decoding="async"></picture></div>
+              <p data-i18n="tour.src.d">Jellyfin, Navidrome and other Subsonic servers, and QQ Music, Spotify and NetEase Cloud Music through official plugins, in beta. Every source is a plugin in a strict sandbox. Managing Plugins, a short guide at the first start, shows how to add them and turn them on and off. When a service is busy, a long list waits and goes on by itself.</p>
+              <div class="device desk inline"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/shots/plugin-guide-source-dark-desktop-mock-server.webp"><img src="assets/shots/plugin-guide-source-light-desktop-mock-server.webp" data-i18n-alt="alt.guide" alt="Managing Plugins, the plugin guide, at Add a Source: Jellyfin, Navidrome and Subsonic, with Skip, Back and Continue" width="1280" height="800" loading="lazy" decoding="async"></picture></div>
             </article>
             <article class="step" data-step="discover">
               <h3 data-i18n="tour.disc.t">Discover, in every source</h3>
@@ -145,7 +146,7 @@
               <div class="device desk">
                 <div class="screen">
                   <picture data-slide="home"><source media="(prefers-color-scheme: dark)" srcset="assets/shots/home-dark-desktop-mock-server.webp"><img src="assets/shots/home-light-desktop-mock-server.webp" data-tint="g-home" data-i18n-alt="alt.home" alt="Home: recently added albums and recently played songs" width="1280" height="800" loading="lazy" decoding="async"></picture>
-                  <picture data-slide="sources"><source media="(prefers-color-scheme: dark)" srcset="assets/shots/sources-dark-desktop-mock-server.webp"><img src="assets/shots/sources-light-desktop-mock-server.webp" data-tint="g-sources" data-i18n-alt="alt.sources" alt="Sources: two signed-in servers, the extensions and the two unofficial plugins" width="1280" height="800" loading="lazy" decoding="async"></picture>
+                  <picture data-slide="sources"><source media="(prefers-color-scheme: dark)" srcset="assets/shots/plugin-guide-source-dark-desktop-mock-server.webp"><img src="assets/shots/plugin-guide-source-light-desktop-mock-server.webp" data-tint="g-sources" data-i18n-alt="alt.guide" alt="Managing Plugins, the plugin guide, at Add a Source: Jellyfin, Navidrome and Subsonic, with Skip, Back and Continue" width="1280" height="800" loading="lazy" decoding="async"></picture>
                   <picture data-slide="discover"><source media="(prefers-color-scheme: dark)" srcset="assets/shots/discover-dark-desktop-mock-server.webp"><img src="assets/shots/discover-light-desktop-mock-server.webp" data-tint="g-discover" data-i18n-alt="alt.discover" alt="A server’s Discover page: Recently Added and Most Played" width="1280" height="800" loading="lazy" decoding="async"></picture>
                   <picture data-slide="accounts"><source media="(prefers-color-scheme: dark)" srcset="assets/shots/source-accounts-dark-desktop-mock-server.webp"><img src="assets/shots/source-accounts-light-desktop-mock-server.webp" data-tint="g-accounts" data-i18n-alt="alt.accounts" alt="A server’s page with its Accounts menu open: two accounts, Add Account… and Sign Out" width="1280" height="800" loading="lazy" decoding="async"></picture>
                   <picture data-slide="search"><source media="(prefers-color-scheme: dark)" srcset="assets/shots/search-source-dark-desktop-mock-server.webp"><img src="assets/shots/search-source-light-desktop-mock-server.webp" data-tint="g-search" data-i18n-alt="alt.search" alt="Search results from one source, in its own tab" width="1280" height="800" loading="lazy" decoding="async"></picture>
@@ -252,22 +253,27 @@
             </div>
           </figure>
         </div>
-        <div class="row flip">
+        <!-- v0.1.2 (ADR-0049): the mini player's layouts, shapes and sizes, and, with Pro, hiding at the
+             screen's edge. Each picture is a window of its own, at its own size. -->
+        <div class="row flip wide">
           <div class="text reveal">
-            <h3 class="subtitle" data-i18n="snd.info.t">Get Info</h3>
-            <p class="lead" data-i18n="snd.info.d">About This Song, then Audio: the quality, the format being decoded, the bitrate, size and ReplayGain, for your files and your sources’ songs alike.</p>
+            <h3 class="subtitle" data-i18n="snd.mini.t">The mini player</h3>
+            <p class="lead" data-i18n="snd.mini.d">The cover, the controls and the line being sung, in a small window above your other windows: a Card, a Cover or a Bar, Rounded, Square or a Capsule, in three sizes or any you drag it to. Ctrl+M opens it (⌥⌘M on a Mac).</p>
+            <article class="card follow"><h3><span data-i18n="snd.edge.t">Hide at the Screen’s Edge</span> <span class="pro" data-i18n="pro.badge">Pro</span></h3><p data-i18n="snd.edge.d">Dragged to an edge, the mini player slides out of sight until you point at its tab.</p></article>
+            <p class="fine" data-i18n="snd.mini.fine">On Android it is picture-in-picture, as a Card or a Cover; in Jellyfesh Web, a picture-in-picture window in Chrome, Edge and Firefox on a computer. On Linux, hiding needs X11.</p>
           </div>
-          <figure class="art reveal" data-scrub>
-            <span class="glow" id="g-info" aria-hidden="true"></span>
-            <div class="device desk drift">
-              <picture><source media="(prefers-color-scheme: dark)" srcset="assets/shots/now-playing-info-dark-desktop-mock-server.webp"><img src="assets/shots/now-playing-info-light-desktop-mock-server.webp" data-tint="g-info" data-i18n-alt="alt.info" alt="Now Playing’s Info pane: About This Song, and Audio with the quality Lossless" width="1280" height="800" loading="lazy" decoding="async"></picture>
-            </div>
+          <figure class="art minis reveal" data-scrub>
+            <span class="glow" id="g-mini" aria-hidden="true"></span>
+            <picture><source media="(prefers-color-scheme: dark)" srcset="assets/shots/mini-player-card-dark-desktop-mock-server.webp"><img src="assets/shots/mini-player-card-light-desktop-mock-server.webp" data-i18n-alt="alt.miniCard" alt="The mini player as a Card: the cover, the title, the artist, the line being sung and the buttons" width="340" height="122" loading="lazy" decoding="async"></picture>
+            <picture><source media="(prefers-color-scheme: dark)" srcset="assets/shots/mini-player-cover-dark-desktop-mock-server.webp"><img src="assets/shots/mini-player-cover-light-desktop-mock-server.webp" data-tint="g-mini" data-i18n-alt="alt.miniCover" alt="The mini player as a Cover, with the title and the buttons over it" width="224" height="224" loading="lazy" decoding="async"></picture>
+            <picture><source media="(prefers-color-scheme: dark)" srcset="assets/shots/mini-player-bar-dark-desktop-mock-server.webp"><img src="assets/shots/mini-player-bar-light-desktop-mock-server.webp" data-i18n-alt="alt.miniBar" alt="The mini player as a Bar, one thin row" width="400" height="52" loading="lazy" decoding="async"></picture>
+            <figcaption data-i18n="snd.mini.cap">The Card, the Cover and the Bar in Jellyfesh Web, with sample music.</figcaption>
           </figure>
         </div>
         <div class="grid cards">
           <article class="card reveal"><h3 data-i18n="f2.t">Albums as one piece</h3><p data-i18n="f2.d">Gapless playback, crossfade, ReplayGain, a 10-band equaliser and a limiter that only steps in when needed.</p></article>
           <article class="card reveal"><h3 data-i18n="snd.bar.t">The player bar</h3><p data-i18n="snd.bar.d">It keeps the heart beside the song, and the artist and album under the title open their pages. Short of room, it folds the volume and the mini player button away before the title gives up any.</p></article>
-          <article class="card reveal"><h3 data-i18n="snd.mini.t">The mini player</h3><p data-i18n="snd.mini.d">The cover, the controls and the line being sung, in a small window above your other windows. Ctrl+M opens it (⌥⌘M on a Mac). On Android it is picture-in-picture, and in Chromium browsers a picture-in-picture window.</p></article>
+          <article class="card reveal"><h3 data-i18n="snd.info.t">Get Info</h3><p data-i18n="snd.info.d">About This Song, then Audio: the quality, the format being decoded, the bitrate, size and ReplayGain, for your files and your sources’ songs alike.</p></article>
         </div>
         <p class="sample" data-i18n="hero.sample">Jellyfesh Web with sample music.</p>
       </div>
@@ -371,22 +377,25 @@
             <figcaption data-i18n="des.misty">Misty backdrop, dark</figcaption>
           </figure>
         </div>
+        <!-- v0.1.2, free (ADR-0050): where the places are, and Home in small rows. -->
         <div class="row">
           <div class="text reveal">
-            <h3 class="subtitle" data-i18n="des.blur.t">Blurred Cover</h3>
-            <p class="lead" data-i18n="des.blur.d">A third Now Playing backdrop: the cover itself fills the window, blurred and toned so the words stay readable on any cover. It is drawn once per song, never frame by frame.</p>
+            <h3 class="subtitle" data-i18n="des.layout.t">Your layout</h3>
+            <p class="lead" data-i18n="des.layout.d">In Settings › Appearance, the places go in the Sidebar, in a Top Bar with the search field, or in a narrow Icon Rail, and Home shows Shelves of covers or Compact rows. Try a layout on the whole app, then keep it or undo it.</p>
           </div>
           <figure class="art reveal" data-scrub>
-            <span class="glow" id="g-blur" aria-hidden="true"></span>
+            <span class="glow" id="g-layout" aria-hidden="true"></span>
             <div class="device desk drift">
-              <picture><source media="(prefers-color-scheme: dark)" srcset="assets/shots/now-playing-blurred-cover-dark-desktop-mock-server.webp"><img src="assets/shots/now-playing-blurred-cover-light-desktop-mock-server.webp" data-tint="g-blur" data-i18n-alt="alt.blur" alt="Now Playing with the Blurred Cover backdrop: the cover, blurred, fills the window behind the lyrics" width="1280" height="800" loading="lazy" decoding="async"></picture>
+              <picture><source media="(prefers-color-scheme: dark)" srcset="assets/shots/home-top-bar-compact-dark-desktop-mock-server.webp"><img src="assets/shots/home-top-bar-compact-light-desktop-mock-server.webp" data-tint="g-layout" data-i18n-alt="alt.layout" alt="Home under the Top Bar: the places and the search field in one bar, and small rows in columns" width="1280" height="800" loading="lazy" decoding="async"></picture>
             </div>
-            <figcaption data-i18n="des.blur.cap">The Blurred Cover backdrop in Jellyfesh Web, with sample music.</figcaption>
+            <figcaption data-i18n="des.layout.cap">The Top Bar over a Compact Home in Jellyfesh Web, with sample music.</figcaption>
           </figure>
         </div>
         <div class="grid cards">
+          <article class="card reveal"><h3 data-i18n="des.blur.t">Blurred Cover</h3><p data-i18n="des.blur.d">A third Now Playing backdrop: the cover itself fills the window, blurred and toned so the words stay readable on any cover. It is drawn once per song, never frame by frame.</p></article>
           <article class="card reveal"><h3 data-i18n="des.panel.t">Panel Material</h3><p data-i18n="des.panel.d">Menus and popovers open on a solid surface, so nothing behind them shows through. Choose Frosted in Settings › Appearance, and the page shows faintly through them.</p></article>
-          <article class="card reveal"><h3 data-i18n="des.m12.t">Misty 1.2</h3><p data-i18n="des.m12.d">The sidebar is Mist glass, each surface has one edge and one shadow, the current place and the playing song take the artwork’s colour, and going back returns you to the card or row you came from.</p></article>
+          <!-- v0.1.2, free (ADR-0047). -->
+          <article class="card reveal"><h3 data-i18n="des.open.t">Opening Animation</h3><p data-i18n="des.open.d">The app icon draws itself in a second and a half, in the colours of the icon you chose, while Jellyfesh loads underneath. A click or a key ends it. When motion is reduced it only fades, and Settings › Appearance turns it off.</p></article>
           <article class="card reveal"><h3><span data-i18n="des.cz.t">Customize</span> <span class="pro" data-i18n="pro.badge">Pro</span></h3><p data-i18n="des.cz.d">Corners, glass, aurora, typeface, text size and density; the lyrics’ weight and colour; the order of the sidebar and Home; three Now Playing layouts and three player bar styles. Every change shows as you make it.</p></article>
           <!-- v0.1.1, Pro (ADR-0039, ADR-0038): Customize's fonts, glass styles and Fluid backdrop, and Vinyl. -->
           <article class="card reveal"><h3><span data-i18n="des.font.t">Your own fonts</span> <span class="pro" data-i18n="pro.badge">Pro</span></h3><p data-i18n="des.font.d">Customize’s Typeface takes any font installed on your device, for the whole app and its lyrics, as well as System, Rounded, Serif and Monospaced. Jellyfesh adds no fonts.</p><p class="fine" data-i18n="des.font.web">In Jellyfesh Web, the fonts on your device need Chrome or Edge on a computer; other browsers list common fonts.</p></article>
@@ -398,29 +407,29 @@
       </div>
     </section>
 
-    <!-- Jellyfesh Pro (v0.1.0, ADR-0032): what Pro adds and where a code goes. Everything else is
-         free. No prices and no shop here. -->
+    <!-- Jellyfesh Pro (v0.1.0, ADR-0032): what Pro adds, with the shortcut keys (v0.1.2, ADR-0052), and
+         where a code goes. Everything else is free. No prices and no shop here. -->
     <section class="feature jfpro" id="pro" aria-labelledby="pro-title">
       <div class="wrap">
         <div class="row">
           <div class="text reveal">
             <p class="eyebrow" data-i18n="pro.t">Jellyfesh Pro</p>
             <h2 class="title" id="pro-title" data-i18n="pro.title">What Pro adds</h2>
-            <p class="lead" data-i18n="pro.lead">Jellyfesh is free, with your library, your sources, Radio, downloads and everything else. Jellyfesh Pro adds AI Lyrics, AI Sorting and Customize.</p>
-            <article class="card follow"><h3 data-i18n="pro.code.t">Enter a code</h3><p data-i18n="pro.code.d">Enter your code with Enter Code…, in Settings › Extensions › Jellyfesh Pro or in the sheet any Pro feature opens while Pro is off. Settings then shows whether Pro is on and when the code was last checked.</p><p class="fine" data-i18n="pro.code.fine">Jellyfesh checks the code against a public list on GitHub; the check sends no code and nothing that identifies you. From v0.1.1, once the seller sets up the Jellyfesh Pro server, entering a code signs your device in with it to keep each code within its device limit; Privacy says what it receives.</p><!-- v0.1.1 (ADR-0043): expiry dates, in every build that takes codes. --><p class="fine" data-i18n="pro.code.expiry">From v0.1.1 a code can have an expiry date: Settings says until when it works, and Pro turns off after it.</p></article>
+            <p class="lead" data-i18n="pro.lead">Jellyfesh is free, with your library, your sources, Radio, downloads and everything else. Jellyfesh Pro adds AI Lyrics, AI Sorting and Customize, and lets the mini player hide at the screen’s edge.</p>
+            <article class="card follow"><h3 data-i18n="pro.code.t">Enter a code</h3><p data-i18n="pro.code.d">Enter your code with Enter Code…, in Settings › Extensions › Jellyfesh Pro or in the sheet any Pro feature opens while Pro is off. Settings then shows whether Pro is on and when the code was last checked.</p><p class="fine" data-i18n="pro.code.fine">Jellyfesh checks the code against a public list on GitHub; the check sends no code and nothing that identifies you. From v0.1.1, once the seller sets up the Jellyfesh Pro server, entering a code signs your device in with it to keep each code within its device limit; Privacy says what it receives. A code you entered earlier signs a device in only after Jellyfesh has asked you.</p><!-- v0.1.1 (ADR-0043): expiry dates, in every build that takes codes. --><p class="fine" data-i18n="pro.code.expiry">From v0.1.1 a code can have an expiry date: Settings says until when it works, and Pro turns off after it.</p></article>
           </div>
           <figure class="art reveal" data-scrub>
             <span class="glow" id="g-pro" aria-hidden="true"></span>
             <div class="device desk drift">
-              <picture><source media="(prefers-color-scheme: dark)" srcset="assets/shots/pro-sheet-dark-desktop-mock-server.webp"><img src="assets/shots/pro-sheet-light-desktop-mock-server.webp" data-tint="g-pro" data-i18n-alt="alt.pro" alt="The Jellyfesh Pro sheet over a playlist: what AI Lyrics, AI Sorting and Customize do, with Enter Code… and Not Now" width="1280" height="800" loading="lazy" decoding="async"></picture>
+              <picture><source media="(prefers-color-scheme: dark)" srcset="assets/shots/shortcut-keys-dark-desktop-mock-server.webp"><img src="assets/shots/shortcut-keys-light-desktop-mock-server.webp" data-tint="g-pro" data-i18n-alt="alt.keys" alt="Customize’s Shortcut Keys: a row for each command, from Play or Pause to Add to Favourites, with its key" width="1280" height="800" loading="lazy" decoding="async"></picture>
             </div>
-            <figcaption data-i18n="pro.cap">The Jellyfesh Pro sheet, opened from Sort… in Jellyfesh Web, with sample music.</figcaption>
+            <figcaption data-i18n="pro.keys.cap">Shortcut Keys in Customize, in Jellyfesh Web, with sample music.</figcaption>
           </figure>
         </div>
         <div class="grid cards">
           <article class="card reveal"><h3><a href="#lyrics" data-i18n="ly.ai.t">AI Lyrics</a> <span class="pro" data-i18n="pro.badge">Pro</span></h3><p data-i18n="pro.ly.d">Synced lyrics for songs that have none, and timing for plain lyrics, on your device or with your own key.</p></article>
           <article class="card reveal"><h3><a href="#playlists" data-i18n="pl.ai.t">AI Sorting</a> <span class="pro" data-i18n="pro.badge">Pro</span></h3><p data-i18n="pro.sort.d">A playlist grouped by language, singer, style or mood, then sorted group by group or made into a playlist for each group.</p></article>
-          <article class="card reveal"><h3><a href="#design" data-i18n="des.cz.t">Customize</a> <span class="pro" data-i18n="pro.badge">Pro</span></h3><p data-i18n="pro.cz.d">Corners, glass and its styles, aurora, any font on your device, lyrics, layout, the Fluid backdrop and Vinyl, the way you like them.</p></article>
+          <article class="card reveal"><h3><a href="#design" data-i18n="des.cz.t">Customize</a> <span class="pro" data-i18n="pro.badge">Pro</span></h3><p data-i18n="pro.cz.d">Corners, glass and its styles, aurora, any font on your device, lyrics, layout, the Fluid backdrop and Vinyl, the way you like them, and your own shortcut keys, from Play or Pause to each place in the sidebar.</p></article>
         </div>
       </div>
     </section>

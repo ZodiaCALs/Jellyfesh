@@ -33,7 +33,7 @@
   <p class="notice" role="note">
     <Icon name="folder" size={18} />
     <span>{t('Pick “{name}” again to play its songs on this visit.', { name: folder.name })}</span>
-    <button onclick={() => app.library.pickAgain(folder.id)}>{t('Pick Folder…')}</button>
+    <button class="pill small quiet" onclick={() => app.library.pickAgain(folder.id)}>{t('Pick Folder…')}</button>
   </p>
 {/each}
 
@@ -41,7 +41,7 @@
   <div class="empty">
     <h2>{title}</h2>
     <p>{text}</p>
-    <button class="primary" onclick={add}><Icon name="folder-plus" size={18} />{t('Add Music Folder…')}</button>
+    <button class="pill primary" onclick={add}><Icon name="folder-plus" size={18} />{t('Add Music Folder…')}</button>
   </div>
 {:else if app.library.progress && app.library.isEmpty}
   <p class="scanning" aria-live="polite">{t('Reading “{name}”… {count} songs so far', { name: app.library.progress.folder, count: app.library.progress.seen })}</p>
@@ -66,18 +66,6 @@
     flex: none;
     color: var(--jf-accent-text);
   }
-  .notice button {
-    flex: none;
-    min-height: 36px;
-    padding: 0 var(--jf-space-s4);
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    background: var(--jf-accent);
-    color: var(--jf-on-accent);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-  }
   .empty {
     max-width: var(--jf-layout-reading);
     padding: var(--jf-space-s7) 0;
@@ -90,24 +78,6 @@
     margin: 0 0 var(--jf-space-s5);
     color: var(--jf-ink-70);
     line-height: 1.5;
-  }
-  .primary {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--jf-space-s2);
-    min-height: 44px;
-    padding: 0 var(--jf-space-s5);
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    background: var(--jf-accent);
-    color: var(--jf-on-accent);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  button:focus-visible {
-    outline: none;
-    box-shadow: var(--jf-elevation-focus);
   }
   .scanning {
     color: var(--jf-ink-70);

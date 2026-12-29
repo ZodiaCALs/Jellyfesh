@@ -1,5 +1,6 @@
 import '../generated/tokens.css';
 import './app.css';
+import './controls.css';
 import { mount } from 'svelte';
 import App from './App.svelte';
 import { createApp } from './lib/app';

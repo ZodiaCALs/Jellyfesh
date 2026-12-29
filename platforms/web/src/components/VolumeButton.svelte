@@ -63,7 +63,7 @@
 </script>
 
 <button
-  class="tool"
+  class="icon-button in-bar"
   bind:this={button}
   aria-label={t('Volume')}
   title={t('Volume')}
@@ -85,26 +85,6 @@
 </div>
 
 <style>
-  .tool {
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    background: transparent;
-    color: var(--jf-ink-70);
-    cursor: pointer;
-  }
-  .tool:hover,
-  .tool[aria-expanded='true'] {
-    background: var(--jf-fill-hover);
-    color: var(--jf-ink-90);
-  }
-  .tool:focus-visible {
-    outline: none;
-    box-shadow: var(--jf-elevation-focus);
-  }
   /* The Panel Material (app.css .panel-surface) draws its fill, edge and shadow. */
   .panel {
     position: fixed;

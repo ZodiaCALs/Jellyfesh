@@ -23,6 +23,8 @@ export const LONG_PRESS_MS = 500;
 const SLOP_PX = 10;
 /** A right-click this soon after its button went up came from it (Windows sends it then). */
 const AFTER_RELEASE_MS = 1000;
+/** How long the tap of a finger that lifted may take to come (mostly it is there in 5 ms, or never). */
+const TAP_MS = 60;
 
 /** Where the browser's own menu stays: fields, links, editable text. */
 const OWN_MENU = 'input, textarea, select, a[href], [contenteditable]:not([contenteditable="false"])';
@@ -57,10 +59,23 @@ export function contextMenu(node: HTMLElement, open: (place: MenuPlace) => void)
   let releasedAt = -Infinity;
   /** The tap that ended a long press is not a tap on the item. */
   let swallow = false;
+  /** Opens the menu that waits for the tap of the finger that lifted. */
+  let afterTap: (() => void) | null = null;
 
+  /** Opens the menu after the release's own events, which would close it again: a mouse button's are over
+   *  at once, a finger's tap (`click`) comes a moment later, where the browser makes one. */
   function settle(place: MenuPlace) {
-    // After the release's own events, so the menu stays open.
-    setTimeout(() => handler(place), 0);
+    if (!('touch' in place && place.touch)) {
+      setTimeout(() => handler(place), 0);
+      return;
+    }
+    const show = () => {
+      if (afterTap !== show) return;
+      afterTap = null;
+      handler(place);
+    };
+    afterTap = show;
+    setTimeout(show, TAP_MS);
   }
 
   function end(event: PointerEvent) {
@@ -129,6 +144,7 @@ export function contextMenu(node: HTMLElement, open: (place: MenuPlace) => void)
     swallow = false;
     event.preventDefault();
     event.stopPropagation();
+    if (afterTap) setTimeout(afterTap, 0);
   }
 
   node.addEventListener('pointerdown', down);
@@ -141,6 +157,7 @@ export function contextMenu(node: HTMLElement, open: (place: MenuPlace) => void)
     },
     destroy() {
       if (press?.timer) clearTimeout(press.timer);
+      afterTap = null;
       removeEventListener('pointerup', end, true);
       removeEventListener('pointercancel', end, true);
       node.removeEventListener('pointerdown', down);

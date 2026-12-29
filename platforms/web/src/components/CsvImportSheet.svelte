@@ -37,9 +37,9 @@
 <Sheet title={t('Import “{name}”', { name: view.name })} onclose={closed}>
   {#if !view.finished}
     <p class="line" aria-live="polite">{t('Finding Songs… {done} of {total}', { done: view.done, total: view.total })}</p>
-    <progress max={Math.max(1, view.total)} value={view.done}></progress>
-    <div class="actions">
-      <button class="secondary" onclick={() => csvImports.cancel()}>{t('Cancel')}</button>
+    <progress class="progress" max={Math.max(1, view.total)} value={view.done}></progress>
+    <div class="sheet-actions">
+      <button class="pill quiet" onclick={() => csvImports.cancel()}>{t('Cancel')}</button>
     </div>
   {:else}
     <p class="line">{t('{found} of {total} songs found', { found: view.found, total: view.total })}</p>
@@ -51,8 +51,8 @@
         {/each}
       </ul>
     {/if}
-    <div class="actions">
-      <button class="primary" onclick={done}>{t('Done')}</button>
+    <div class="sheet-actions">
+      <button class="pill primary" onclick={done}>{t('Done')}</button>
     </div>
   {/if}
 </Sheet>
@@ -62,12 +62,6 @@
     margin: 0 0 var(--jf-space-s4);
     color: var(--jf-ink-90);
   }
-  progress {
-    width: 100%;
-    height: 4px;
-    margin-bottom: var(--jf-space-s5);
-    accent-color: var(--jf-accent);
-  }
   .missing-title {
     margin: 0 0 var(--jf-space-s2);
     font-size: calc(14px * var(--jf-text-scale, 1));
@@ -75,7 +69,7 @@
   }
   .missing {
     max-height: 40vh;
-    margin: 0 0 var(--jf-space-s5);
+    margin: 0;
     padding: 0;
     overflow-y: auto;
     list-style: none;
@@ -89,30 +83,5 @@
   .artist {
     font-size: calc(13px * var(--jf-text-scale, 1));
     color: var(--jf-ink-70);
-  }
-  .actions {
-    display: flex;
-    justify-content: flex-end;
-  }
-  button {
-    min-height: 44px;
-    padding: 0 var(--jf-space-s5);
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  button:focus-visible {
-    outline: none;
-    box-shadow: var(--jf-elevation-focus);
-  }
-  .secondary {
-    background: var(--jf-fill);
-    color: var(--jf-ink-90);
-  }
-  .primary {
-    background: var(--jf-accent);
-    color: var(--jf-on-accent);
   }
 </style>

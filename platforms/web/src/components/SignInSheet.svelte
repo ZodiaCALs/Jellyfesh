@@ -94,7 +94,7 @@
     {#if view.stage === 'refused'}
       <div class="step">
         <p class="refused" role="alert"><Icon name="alert" size={20} /><span>{refusal(view.service)}</span></p>
-        <button class="primary" onclick={onclose}>{t('Close')}</button>
+        <button class="pill primary" onclick={onclose}>{t('Close')}</button>
       </div>
     {:else if view.stage === 'settings'}
       <SettingsForm
@@ -109,11 +109,11 @@
     {:else if view.stage === 'choose'}
       <p class="server">
         <Icon name="globe" size={18} /><span>{app.sources.list.find((s) => s.id === plugin.id)?.server ?? ''}</span>
-        <button class="link" onclick={() => flow?.editSettings()}>{t('Change')}</button>
+        <button class="pill small quiet" onclick={() => flow?.editSettings()}>{t('Change')}</button>
       </p>
       <div class="kinds">
         {#each flow.kinds as kind (kind)}
-          <button class="kind" onclick={() => flow?.start(kind)}>
+          <button class="pill quiet" onclick={() => flow?.start(kind)}>
             <Icon name={kind === 'Qr' ? 'qr' : kind === 'ApiKey' ? 'key' : 'artist'} />{t(KIND_LABELS[kind])}
           </button>
         {/each}
@@ -129,6 +129,7 @@
                 <input
                   id="signin-{field.name}"
                   name={field.name}
+                  class="text-field"
                   type={inputType(field)}
                   inputmode={field.kind === 'Number' ? 'numeric' : undefined}
                   required={field.required}
@@ -143,7 +144,7 @@
               </div>
             {/each}
             {#if view.error}<p class="error" role="alert">{view.error}</p>{/if}
-            <button type="submit" class="primary" disabled={view.busy}>{view.busy ? t('Signing in…') : t('Sign In')}</button>
+            <button type="submit" class="pill primary" disabled={view.busy}>{view.busy ? t('Signing in…') : t('Sign In')}</button>
           </form>
         {:else if 'ShowCode' in step}
           {@const page = step.ShowCode.qr ? qr(step.ShowCode.qr) : null}
@@ -170,7 +171,7 @@
           <p class="hint">{step.ShowQr.hint ?? t('Scan the code with the {name} app on your phone.', { name: plugin.name })}</p>
         {:else if 'OpenUrl' in step}
           <p class="hint">{t('Continue in your browser. Come back here when you are done.')}</p>
-          <a class="primary as-button" href={step.OpenUrl.url} target="_blank" rel="noopener noreferrer">{t('Open Browser Again')}</a>
+          <a class="pill primary as-button" href={step.OpenUrl.url} target="_blank" rel="noopener noreferrer">{t('Open Browser Again')}</a>
         {:else if 'Failed' in step}
           <p class="error" role="alert">{step.Failed.message}</p>
         {:else}
@@ -180,12 +181,12 @@
     {:else if view.stage === 'done'}
       <div class="step">
         <p class="done"><Icon name="check" size={28} />{t('Signed in as {account}.', { account: view.account })}</p>
-        <button class="primary" onclick={onclose}>{t('Done')}</button>
+        <button class="pill primary" onclick={onclose}>{t('Done')}</button>
       </div>
     {:else if view.stage === 'failed'}
       <div class="step">
         <p class="error" role="alert">{view.message}</p>
-        <button class="primary" onclick={() => (flow?.kind ? flow.start(flow.kind) : flow?.editSettings())}>{t('Try Again')}</button>
+        <button class="pill primary" onclick={() => (flow?.kind ? flow.start(flow.kind) : flow?.editSettings())}>{t('Try Again')}</button>
       </div>
     {/if}
   {/if}
@@ -206,35 +207,10 @@
   .server span {
     flex: 1;
   }
-  .link {
-    border: 0;
-    background: none;
-    color: var(--jf-accent-text);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-  }
   .kinds {
     display: flex;
     flex-direction: column;
     gap: var(--jf-space-s2);
-  }
-  .kind {
-    display: flex;
-    align-items: center;
-    gap: var(--jf-space-s3);
-    min-height: 52px;
-    padding: 0 var(--jf-space-s4);
-    border: 0;
-    border-radius: var(--jf-radius-r-lg);
-    background: var(--jf-fill);
-    color: var(--jf-ink-90);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .kind:hover {
-    background: var(--jf-fill-hover);
   }
   .step,
   form {
@@ -250,22 +226,6 @@
   label {
     font-weight: 600;
     font-size: calc(14px * var(--jf-text-scale, 1));
-  }
-  input {
-    min-height: 44px;
-    padding: 0 var(--jf-space-s3);
-    border: 0;
-    border-radius: var(--jf-radius-r-md);
-    background: var(--jf-fill);
-    color: var(--jf-ink-90);
-    font: inherit;
-    box-shadow: inset 0 0 0 1px var(--jf-line);
-  }
-  input:focus-visible,
-  button:focus-visible,
-  a:focus-visible {
-    outline: none;
-    box-shadow: var(--jf-elevation-focus);
   }
   .help {
     margin: 0;
@@ -330,26 +290,10 @@
   .done :global(svg) {
     color: var(--jf-success);
   }
-  .primary {
+  .step .pill {
     align-self: flex-end;
-    display: inline-grid;
-    place-items: center;
-    min-height: 44px;
-    padding: 0 var(--jf-space-s6);
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    background: var(--jf-accent);
-    color: var(--jf-on-accent);
-    font: inherit;
-    font-weight: 600;
-    text-decoration: none;
-    cursor: pointer;
   }
-  .as-button {
+  .step .as-button {
     align-self: center;
-  }
-  .primary:disabled {
-    opacity: 0.6;
-    cursor: default;
   }
 </style>

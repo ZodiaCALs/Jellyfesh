@@ -101,13 +101,14 @@ PRO_CODES_FILE = "pro-codes.json"
 # servers' invented library: the captions say sample music), as (file stem, caption).
 WEB_SHOTS = [
     ("home-light-desktop", "Home"),
-    ("favourites-light-desktop", "Favourites, with your server's likes"),
-    ("search-source-dark-desktop", "Search by source, dark"),
-    ("quality-menu-dark-desktop", "Sound quality in the player bar"),
+    # v0.1.2: the page layouts, the plugin guide and the shortcut keys.
+    ("home-top-bar-compact-dark-desktop", "The top bar over a compact Home, dark"),
+    ("home-icon-rail-light-desktop", "The places as an icon rail"),
+    ("plugin-guide-light-desktop", "Managing Plugins, the guide at the first visit"),
+    ("shortcut-keys-dark-desktop", "Shortcut keys in Customize, dark"),
     ("now-playing-misty-light-desktop", "Now Playing with the Misty backdrop"),
     ("now-playing-lyrics-artwork-dark-phone", "Lyrics on a phone"),
-    # v0.1.1: the welcome guide, the Download sheet and Vinyl.
-    ("welcome-light-desktop", "The welcome guide at the first visit"),
+    # v0.1.1: the Download sheet and Vinyl.
     ("download-sheet-dark-desktop", "The Download sheet, dark"),
     ("now-playing-vinyl-dark-desktop", "Now Playing with Vinyl, dark"),
 ]
@@ -121,12 +122,14 @@ PAGE_SHOTS = [
     ("lyrics-bar-light-desktop", "player-bar-light-desktop", (256, 688, 1272, 800)),
     ("lyrics-bar-dark-desktop", "player-bar-dark-desktop", (256, 688, 1272, 800)),
     *[(f"{page}-{look}-desktop", f"{page}-{look}-desktop", None)
-      for page in ("home", "sources", "discover", "source-accounts", "search-source", "favourites",
-                   "for-you", "csv-import", "ai-sorting", "quality-menu", "now-playing-info",
-                   "download-menu", "now-playing-blurred-cover", "album",
-                   # v0.1.0: Radio's queue, File Names, the QR code, the unofficial plugins' switch
-                   # and the Pro sheet.
-                   "radio-queue", "downloads-names", "sign-in-qr", "unofficial-plugins", "pro-sheet")
+      for page in ("home", "discover", "source-accounts", "search-source", "favourites",
+                   "for-you", "csv-import", "ai-sorting", "quality-menu", "download-menu", "album",
+                   # v0.1.0: Radio's queue, File Names, the QR code and the unofficial plugins' switch.
+                   "radio-queue", "downloads-names", "sign-in-qr", "unofficial-plugins",
+                   # v0.1.2: the plugin guide at Add a Source, the top bar over a compact Home, the
+                   # shortcut keys, and the mini player's layouts (at twice their pixels).
+                   "plugin-guide-source", "home-top-bar-compact", "shortcut-keys",
+                   "mini-player-card", "mini-player-cover", "mini-player-bar")
       for look in ("light", "dark")],
     ("now-playing-artwork-light-desktop", "now-playing-artwork-light-desktop", None),
     ("now-playing-misty-dark-desktop", "now-playing-misty-dark-desktop", None),

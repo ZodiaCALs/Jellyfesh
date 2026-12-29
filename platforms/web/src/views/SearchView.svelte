@@ -6,15 +6,19 @@
   // * Library: the library's results only.
   // * A source's tab: its songs, albums, artists and playlists as it listed them, each with Show
   //   More while it has more, and its attribution.
+  // With the top bar (ADR-0050) the field is in the bar, and this page has none: `field` is off.
   import RefreshButton from '../components/RefreshButton.svelte';
   import Icon from '../components/Icon.svelte';
   import ItemList from '../components/ItemList.svelte';
+  import SearchField from '../components/SearchField.svelte';
   import { useApp } from '../lib/app';
   import type { Item, ItemKind, SectionRow } from '../lib/core/types';
   import { t } from '../lib/i18n/index.svelte';
   import { LIBRARY } from '../lib/state/library.svelte';
   import type { SearchTabId } from '../lib/state/search.svelte';
+  import { chosenInView } from '../lib/tracks';
 
+  let { field = true }: { field?: boolean } = $props();
   const app = useApp();
   const search = app.search;
   let input: HTMLInputElement | undefined = $state();
@@ -119,20 +123,18 @@
     <!-- Refresh (ADR-0044): the same words, every source asked again. -->
     <RefreshButton onrefresh={() => search.refresh()} />
   </div>
-  <form class="field" role="search" onsubmit={(event) => (event.preventDefault(), void search.run())}>
-    <Icon name="search" />
-    <input
-      bind:this={input}
-      type="search"
-      value={search.query}
-      placeholder={t('Songs, albums and artists')}
-      aria-label={t('Search')}
-      autocomplete="off"
-      spellcheck="false"
-      enterkeyhint="search"
-      oninput={(event) => search.input((event.currentTarget as HTMLInputElement).value)}
-    />
-  </form>
+  {#if field}
+    <form class="field" role="search" onsubmit={(event) => (event.preventDefault(), void search.run())}>
+      <SearchField
+        large
+        bind:input
+        value={search.query}
+        label={t('Search')}
+        placeholder={t('Songs, albums and artists')}
+        oninput={(text) => search.input(text)}
+      />
+    </form>
+  {/if}
 
   {#if !searched}
     <div class="hint">
@@ -145,7 +147,7 @@
     </div>
   {:else if view}
     <!-- svelte-ignore a11y_interactive_supports_focus -->
-    <div class="tabs" role="tablist" aria-label={t('Results')} tabindex="-1" onkeydown={keys}>
+    <div class="pill-tabs" role="tablist" aria-label={t('Results')} tabindex="-1" onkeydown={keys} use:chosenInView={search.tab}>
       <button
         role="tab"
         id="search-tab-all"
@@ -220,8 +222,8 @@
         {#if apart.length > 0}
           <div class="apart">
             {#each apart as tab (tab.source)}
-              <button class="link" onclick={() => choose(`source:${tab.source}`)}>
-                {t('Results from {service}', { service: tab.name })}<Icon name="forward" size={16} />
+              <button class="pill" onclick={() => choose(`source:${tab.source}`)}>
+                {t('Results from {service}', { service: tab.name })}<Icon name="forward" size={18} />
               </button>
             {/each}
           </div>
@@ -248,7 +250,7 @@
             {/if}
             {#if group.next}
               <div class="show-more">
-                <button class="pill secondary" disabled={loading} onclick={() => search.more(sourceTab.source, group.kind)}
+                <button class="pill" disabled={loading} onclick={() => search.more(sourceTab.source, group.kind)}
                   >{loading ? t('Loading…') : t('Show More')}</button
                 >
               </div>
@@ -266,73 +268,16 @@
 </section>
 
 <style>
-  .tabs {
-    display: flex;
-    gap: 4px;
+  .pill-tabs {
     width: fit-content;
-    max-width: 100%;
     margin-top: var(--jf-space-s5);
-    padding: 4px;
-    overflow-x: auto;
-    scrollbar-width: none;
-    border-radius: var(--jf-radius-r-full);
-    background: var(--jf-fill);
-  }
-  .tabs::-webkit-scrollbar {
-    display: none;
-  }
-  .tabs button {
-    flex: none;
-    min-height: 36px;
-    padding: 0 var(--jf-space-s4);
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    background: transparent;
-    color: var(--jf-ink-70);
-    font: inherit;
-    font-weight: 600;
-    white-space: nowrap;
-    cursor: pointer;
-  }
-  .tabs button.on {
-    background: var(--jf-cloud);
-    color: var(--jf-ink-90);
-    box-shadow: var(--jf-elevation-shadow-1);
-  }
-  .tabs button:focus-visible,
-  .link:focus-visible {
-    outline: none;
-    box-shadow: var(--jf-elevation-focus);
   }
   .from {
     margin: var(--jf-space-s7) 0 var(--jf-space-s2);
     font-size: calc(var(--jf-type-text-h3) * var(--jf-text-scale, 1));
   }
   .field {
-    display: flex;
-    align-items: center;
-    gap: var(--jf-space-s2);
     max-width: var(--jf-layout-reading);
-    min-height: 48px;
-    padding: 0 var(--jf-space-s4);
-    border-radius: var(--jf-radius-r-full);
-    background: var(--jf-fill);
-    color: var(--jf-ink-70);
-    box-shadow: inset 0 0 0 1px var(--jf-line-soft);
-  }
-  .field:focus-within {
-    box-shadow: var(--jf-elevation-focus);
-  }
-  input {
-    flex: 1;
-    min-width: 0;
-    height: 48px;
-    border: 0;
-    background: transparent;
-    color: var(--jf-ink-90);
-    font: inherit;
-    font-size: calc(16px * var(--jf-text-scale, 1));
-    outline: none;
   }
   .hint {
     margin-top: var(--jf-space-s8);
@@ -370,23 +315,6 @@
     align-items: flex-start;
     gap: var(--jf-space-s2);
     margin-top: var(--jf-space-s7);
-  }
-  .link {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--jf-space-s1);
-    min-height: 44px;
-    padding: 0 var(--jf-space-s4);
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    background: var(--jf-fill);
-    color: var(--jf-ink-90);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .link:hover {
-    background: var(--jf-fill-hover);
   }
   .show-more {
     display: flex;

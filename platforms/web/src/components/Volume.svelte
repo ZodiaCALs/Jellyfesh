@@ -13,8 +13,8 @@
 
 <div class="volume" class:compact>
   <button
+    class="icon-button in-bar"
     aria-label={player.muted ? t('Unmute') : t('Mute')}
-    aria-pressed={player.muted}
     title={player.muted ? t('Unmute') : t('Mute')}
     onclick={() => player.setMuted(!player.muted)}
   >
@@ -46,25 +46,6 @@
     flex: 1;
     min-width: 0;
     display: flex;
-  }
-  button {
-    flex: none;
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    background: transparent;
-    color: inherit;
-    cursor: pointer;
-  }
-  button:hover {
-    background: var(--jf-fill-hover);
-  }
-  button:focus-visible {
-    outline: none;
-    box-shadow: var(--jf-elevation-focus);
   }
   .glyph {
     flex: none;
