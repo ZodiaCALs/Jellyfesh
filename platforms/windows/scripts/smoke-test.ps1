@@ -217,7 +217,8 @@ if ($SampleMusic -and $Screenshots) {
 }
 
 # 2. From a path with spaces and non-ASCII characters, with its folders on such paths too; with
-# -Screenshots in Japanese, whose words the pages, Settings and the dialogs must have room for.
+# -Screenshots in Japanese, on CI with Windows' text at 130 %: the pages, Settings and the dialogs must
+# have room for that.
 if (-not $InPlaceOnly) {
     $copy = Join-Path $WorkDir $unicodeApp
     Copy-Item -LiteralPath $App -Destination $copy -Recurse
@@ -235,7 +236,14 @@ if (-not $InPlaceOnly) {
             $second.JELLYFESH_NULL_OUTPUT = '1'
         }
     }
+    $larger = $Screenshots -and $env:CI -eq 'true'
+    $accessibility = 'HKCU:\Software\Microsoft\Accessibility'
+    if ($larger) {
+        if (-not (Test-Path $accessibility)) { New-Item -Path $accessibility -Force | Out-Null }
+        Set-ItemProperty -Path $accessibility -Name TextScaleFactor -Value 130 -Type DWord
+    }
     $results += Invoke-SmokeRun -Name 'non-ASCII path' -Folder $copy -Log (Join-Path $folders 'logs\app.log') -Environment $second -Timeout $firstTimeout
+    if ($larger) { Remove-ItemProperty -Path $accessibility -Name TextScaleFactor }
 }
 
 $failed = @($results | Where-Object { -not $_ }).Count

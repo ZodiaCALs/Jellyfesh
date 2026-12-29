@@ -22,7 +22,11 @@ internal sealed class SmokeLayouts(MainWindow window, SmokeScreenshots shots, Sm
         await SmokeTest.UntilAsync(() => window.ShownTopBar is not null, "the top bar shows");
         var bar = window.ShownTopBar!;
         await PictureAsync("albums", "top-bar", TopBarForm.Names);
-        await UseBarAsync(bar);
+        if (!shots.ForWords)
+        {
+            await UseBarAsync(bar);
+        }
+
         window.ResizeForSmokeTest(1100, 760);
         await PictureAsync("home", "top-bar-icons", TopBarForm.Icons);
         window.ResizeForSmokeTest(ShellLayout.WideMinWidth + 16, 700);
@@ -106,7 +110,11 @@ internal sealed class SmokeLayouts(MainWindow window, SmokeScreenshots shots, Sm
         window.ShowSection(section);
         await SmokeTest.FramesAsync(3);
         await shapes.CheckAsync(window, name);
-        await SmokeTest.UntilAsync(() => window.ShownTopBar?.Form == form, $"the top bar is as {form}");
+        if (!shots.ForWords) // longer words fold sooner
+        {
+            await SmokeTest.UntilAsync(() => window.ShownTopBar?.Form == form, $"the top bar is as {form}");
+        }
+
         await shots.CaptureAsync(window, name);
     }
 
