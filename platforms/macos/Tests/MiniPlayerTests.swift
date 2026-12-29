@@ -111,11 +111,20 @@ final class MiniPlayerStoreTests: XCTestCase {
 
 final class EdgeHidingTests: XCTestCase {
     private let hides = EdgeHiding.Due(step: .hide, afterMs: 600)
+    private let showsNow = EdgeHiding.Due(step: .show, afterMs: 0)
+
+    /// The person let go of the window at an edge.
+    private func dropped() -> EdgeHiding {
+        var hiding = EdgeHiding()
+        hiding.dragged = true
+        hiding.dragged = false
+        hiding.put(docked: true, anew: false)
+        return hiding
+    }
 
     func testItHidesAWhileAfterThePointerLeft() {
-        var hiding = EdgeHiding()
-        XCTAssertNil(hiding.due, "clear of the edges")
-        hiding.docked = true
+        XCTAssertNil(EdgeHiding().due, "clear of the edges")
+        var hiding = dropped()
         XCTAssertEqual(hiding.due, hides)
         hiding.pointed = true
         XCTAssertNil(hiding.due)
@@ -128,8 +137,7 @@ final class EdgeHidingTests: XCTestCase {
     func testNothingInUseHides() {
         let uses: [WritableKeyPath<EdgeHiding, Bool>] = [\.menuOpen, \.focused, \.dragged, \.pointed]
         for use in uses {
-            var hiding = EdgeHiding()
-            hiding.docked = true
+            var hiding = dropped()
             hiding[keyPath: use] = true
             XCTAssertNil(hiding.due)
             hiding[keyPath: use] = false
@@ -137,9 +145,30 @@ final class EdgeHidingTests: XCTestCase {
         }
     }
 
-    func testTheTabBringsItBack() {
+    /// It opens at an edge, its new size pushes it to one, or its display is gone.
+    func testWhereThePersonDidNotPutItItIsSeenFirst() {
         var hiding = EdgeHiding()
-        hiding.docked = true
+        hiding.put(docked: true, anew: true)
+        XCTAssertNil(hiding.due, "nobody has been with it")
+        hiding.pointed = true
+        XCTAssertNil(hiding.due)
+        hiding.pointed = false
+        XCTAssertEqual(hiding.due, hides, "the pointer has left it")
+        hiding.take(.hide)
+        // The display it was hidden on goes, and it is put at the edge of another one.
+        hiding.put(docked: true, anew: true)
+        XCTAssertEqual(hiding.due, showsNow)
+        hiding.take(.show)
+        XCTAssertNil(hiding.due)
+        // Put at another edge while the pointer is on it: the person has seen it.
+        hiding.pointed = true
+        hiding.put(docked: true, anew: true)
+        hiding.pointed = false
+        XCTAssertEqual(hiding.due, hides)
+    }
+
+    func testTheTabBringsItBack() {
+        var hiding = dropped()
         hiding.take(.hide)
         hiding.pointed = true
         XCTAssertEqual(hiding.due, EdgeHiding.Due(step: .show, afterMs: 80))
@@ -149,15 +178,14 @@ final class EdgeHidingTests: XCTestCase {
     }
 
     func testItComesBackAtOnceWhenItsEdgeGoesOrTheKeyboardComes() {
-        var hiding = EdgeHiding()
-        hiding.docked = true
+        var hiding = dropped()
         hiding.take(.hide)
         hiding.focused = true
-        XCTAssertEqual(hiding.due, EdgeHiding.Due(step: .show, afterMs: 0))
+        XCTAssertEqual(hiding.due, showsNow)
         hiding.focused = false
         XCTAssertNil(hiding.due)
-        hiding.docked = false
-        XCTAssertEqual(hiding.due, EdgeHiding.Due(step: .show, afterMs: 0))
+        hiding.put(docked: false, anew: false)
+        XCTAssertEqual(hiding.due, showsNow)
     }
 }
 
@@ -420,6 +448,31 @@ final class MiniPlayerWindowTests: XCTestCase {
         player.open()
         XCTAssertTrue(panel.isVisible)
         XCTAssertEqual(panel.frame, dock.shown)
+        // It is seen there first, and hides once the pointer has been on it.
+        try await Task.sleep(for: .milliseconds(800))
+        XCTAssertFalse(host.hiding.hidden)
+        player.point(true)
+        player.point(false)
+        await eventually { host.hiding.hidden && !panel.isVisible }
+    }
+
+    func testAnEdgeThatIsFreeSinceADisplayWentShowsItFirst() async throws {
+        let (host, player, model) = open(hiding())
+        defer { close(host, model) }
+        let beside = DisplayArea(frame: CGRect(x: 900, y: 0, width: 900, height: 700),
+                                 visibleFrame: CGRect(x: 900, y: 0, width: 900, height: 675))
+        host.displays = { [display] in [display, beside] }
+        move(host, from: CGPoint(x: 600, y: 600), to: CGPoint(x: 622, y: 400))
+        XCTAssertNil(host.dock, "past the edge is the other display")
+        pointer = CGPoint(x: 100, y: 60)
+        host.displays = { [display] in [display] }
+        NotificationCenter.default.post(name: NSApplication.didChangeScreenParametersNotification, object: nil)
+        XCTAssertEqual(host.dock?.edge, .right)
+        try await Task.sleep(for: .milliseconds(800))
+        XCTAssertFalse(host.hiding.hidden, "the person did not put it at an edge")
+        player.point(true)
+        player.point(false)
+        await eventually { host.hiding.hidden }
     }
 
     /// What takes the pointer: the outline is dragged for a size, the buttons are pressed, and everything

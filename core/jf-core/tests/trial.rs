@@ -413,7 +413,7 @@ fn a_recorded_shortcut_key_is_tried_like_a_look() {
     );
     env.run(
         tried,
-        |e| matches!(e, Event::Look(l) if l.shortcuts[0].chords.is_empty()),
+        |e| matches!(e, Event::Look(l) if !has_key(l, ShortcutCommand::PlayPause, "Space")),
     );
     env.run(Command::KeepTrial, |e| matches!(e, Event::Trial(t) if !t.active));
     assert_eq!(space(), Some(ShortcutCommand::Like));

@@ -55,8 +55,9 @@ has y downwards and the app's own functions for it turn AppKit's coordinates ove
 * `Views/Common/MiniPlayerLayouts.swift` draws Card, Cover and Bar in the three shapes;
   `Platform/MiniPlayerWindow.swift` is the panel: moved by the app's own drag (never under the menu
   bar), resized at its edges (`Support/MiniWindowEdge.swift`), hidden at the screen's edge with a tab
-  (`Support/EdgeHiding.swift` says when). `Platform/MiniPlayerMenu.swift` makes its menu each time it
-  opens.
+  (`Support/EdgeHiding.swift` says when: one that the person did not put at the edge, because it opens
+  there, its display is gone or its new size pushed it, is seen there first and hides once the pointer has
+  been on it). `Platform/MiniPlayerMenu.swift` makes its menu each time it opens.
 * In Cover the lines and buttons show while the window is pointed at, is being resized, or has the
   keyboard with keyboard navigation on, and always with VoiceOver. ⌘` reaches the window, Esc and ⌘W
   close it.
@@ -128,10 +129,14 @@ Transparency on, which `scripts/build.sh --test` turns off there. Each picture i
 their virtual displays sometimes leave a layer undrawn; `diagnostics.txt` says what was missing the first
 time.
 
-On their macOS 15 machines the window server leaves out more, at random and in both drawings: the fill of a
-card, a capsule's round ends, or a whole page with only the opaque middles of its buttons left. It is the
-picture: the app's layers are whole there. A scene can ask about a place (`looksAt`), and `diagnostics.txt`
-lists the layers the app has at it (`Tests/WindowLayers.swift`).
+On their macOS 15 machines the window server also left out a card's fill, a capsule's round ends, or a whole
+page but for the opaque middles in it, in both drawings. The app's layers were whole there; what those
+places had in common were two shadows, one around the other, for which all that is in them is drawn aside
+twice. So a shape in one colour has one shadow (`wideElevation` in `Design/Glass.swift`), and a cover's two
+are cast by its shape behind it (`ShapeShadow`). Glass keeps the two, one around the other: a single one
+would fall from each word on it. In a few of these pictures something on the glass is still missing: a word,
+a control, once the player bar. A scene can ask about a place (`looksAt`), and `diagnostics.txt` lists the
+layers that the app has at it (`Tests/WindowLayers.swift`).
 
 ## v0.0.8: Jellyfesh Web's layout
 

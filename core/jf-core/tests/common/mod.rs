@@ -1244,3 +1244,11 @@ impl ProServer {
         self.server.count(path)
     }
 }
+
+/// Whether `command` has the key `text` in `look`. A platform may have more keys for it: Play or
+/// Pause is Space, and on Windows Ctrl+P as well.
+pub fn has_key(look: &jf_core::LookSnapshot, command: jf_core::ShortcutCommand, text: &str) -> bool {
+    look.shortcuts
+        .iter()
+        .any(|s| s.command == command && s.chords.iter().any(|c| c.text == text))
+}

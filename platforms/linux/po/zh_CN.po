@@ -3536,12 +3536,12 @@ msgstr "后退 5 秒"
 #: src/ui/shortcuts.rs:36
 #, no-c-format
 msgid "Volume Up"
-msgstr "提高音量"
+msgstr "调高音量"
 
 #: src/ui/shortcuts.rs:37
 #, no-c-format
 msgid "Volume Down"
-msgstr "降低音量"
+msgstr "调低音量"
 
 #: src/ui/shortcuts.rs:38 src/ui/transport.rs:152 src/ui/transport.rs:238
 #, no-c-format

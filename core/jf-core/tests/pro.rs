@@ -1244,14 +1244,14 @@ fn recorded_shortcut_keys_follow_pro() {
         ShortcutAnswer::Cancelled
     );
 
-    // Saved, it is Like's everywhere, and Play or Pause goes without.
+    // Saved, it is Like's everywhere, and Play or Pause goes without it.
     let id = env.core.send(Command::SetPluginSettings {
         id: LOOK.into(),
         settings_json: json!({ "like_key": "Space" }).to_string(),
     });
     wait_for(&env.events, Duration::from_secs(20), |e| {
         assert!(!matches!(e, Event::CommandFailed { id: failed, .. } if *failed == id));
-        matches!(e, Event::Look(l) if l.shortcuts[0].chords.is_empty())
+        matches!(e, Event::Look(l) if !has_key(l, ShortcutCommand::PlayPause, "Space"))
     });
     assert_eq!(env.core.shortcut_for(&space, false), Some(ShortcutCommand::Like));
     // Without Pro, the app's own again.

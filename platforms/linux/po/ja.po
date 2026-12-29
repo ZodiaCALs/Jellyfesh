@@ -3598,7 +3598,7 @@ msgstr "前の曲"
 #: src/ui/shortcuts.rs:34
 #, no-c-format
 msgid "Skip Forward 5 Seconds"
-msgstr "5 秒進む"
+msgstr "5 秒先へ"
 
 #: src/ui/shortcuts.rs:35
 #, no-c-format

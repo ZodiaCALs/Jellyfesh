@@ -702,9 +702,11 @@ the others.
 | Icon button: previous, next and the heart on the stage | 44 | | | 18 |
 | … in the player bar, Now Playing's top bar, on a cover | 40 | | | 16 |
 | … beside a page's buttons (Refresh, More) | 36 | | | 15 |
-| … the heart in rows, the mini player's previous and next | 32 | | | 13 |
-| … in rows, cards, notices; what closes a small window | 28 | | | 13 |
+| … the heart in rows and in the player bar | 32 | | | 13 |
+| … in rows, cards and notices | 28 | | | 13 |
+| … in the mini player | the core's (`mini_window`) | | | the core's |
 | Choices side by side | as the buttons beside them: 36, or 40 on the stage | 16 a segment | 13 semibold | |
+| Settings' sections and the library's parts (pill tabs) | 44, with a tab of 36, 4 inside | 16 a tab | 14 semibold | |
 
 * **What they stand on**: on a page the Mist surface with its edge; on a card, a
   sheet or a row a quiet fill (`ink-06`) with a soft edge; in a bar nothing until
