@@ -47,6 +47,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -97,8 +98,10 @@ import org.jellyfesh.android.ui.settings.ExtensionScreen
 import org.jellyfesh.android.ui.settings.SettingsScreen
 import org.jellyfesh.android.ui.settings.TrialBar
 import org.jellyfesh.android.ui.settings.rememberPluginGuide
+import org.jellyfesh.android.ui.settings.rememberSignInDevice
 import org.jellyfesh.android.ui.settings.rememberWelcomeGuide
 import org.jellyfesh.logic.settings.PluginGuideModel
+import org.jellyfesh.logic.settings.SignInDeviceModel
 import org.jellyfesh.logic.settings.WelcomeModel
 import org.jellyfesh.android.ui.signals.SignalMessages
 import org.jellyfesh.android.ui.sources.SourceBrowseScreen
@@ -257,6 +260,16 @@ private fun MainUi(graph: AppGraph, state: CoreState, overlays: Overlays) {
         delay(GUIDE_PAUSE_MS)
         pluginGuideShown = true
         pluginGuide.open()
+    }
+    // Then the offer to sign this device in, once, over nothing else and not while Now Playing opens (ADR-0054).
+    val signInDevice = rememberSignInDevice()
+    var offerClosedAt by rememberSaveable { mutableStateOf<Long?>(null) }
+    val offerDue = SignInDeviceModel.due(state, offerClosedAt) && !overlays.isOpen
+    val pro by rememberUpdatedState(state.pro)
+    LaunchedEffect(offerDue, navState.nowPlayingOpen) {
+        if (!offerDue) return@LaunchedEffect
+        delay(GUIDE_PAUSE_MS)
+        signInDevice.open { offerClosedAt = pro.version }
     }
     // A CSV import's progress and result (v0.0.10).
     org.jellyfesh.android.ui.library.PlaylistImportSheets()

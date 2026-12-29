@@ -12,7 +12,7 @@ import org.jellyfesh.logic.player.RadioModel
 
 /**
  * Turns the core's discrete events into short messages: failed commands (a feature still being
- * integrated reads as "not available in this build yet"), playback errors, the end of a scan, a
+ * integrated reads as "not available in this build yet"; one whose view shows its failure says nothing here), playback errors, the end of a scan, a
  * new playlist, and why a remote session ended ("Sign in to Spotify again."), once: the store
  * forwards only the Remote slice that ends a session. Search results and sign-in steps go to the
  * screens waiting for them.
@@ -23,7 +23,7 @@ fun SignalMessages(graph: AppGraph, overlays: Overlays) {
     LaunchedEffect(graph) {
         graph.store.signals.collect { event ->
             val text = when (event) {
-                is CoreEvent.CommandFailed -> describeFailure(context, event.error)
+                is CoreEvent.CommandFailed -> if (graph.wasQuiet(event.id)) null else describeFailure(context, event.error)
                 is CoreEvent.Error -> event.message
                 is CoreEvent.Scan -> when (val s = event.status) {
                     is ScanStatus.Finished ->

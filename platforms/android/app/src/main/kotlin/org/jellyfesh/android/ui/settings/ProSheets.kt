@@ -41,6 +41,8 @@ import org.jellyfesh.logic.settings.CodeAnswer
 import org.jellyfesh.logic.settings.CodeEntries
 import org.jellyfesh.logic.settings.CodeEntry
 import org.jellyfesh.logic.settings.ProModel
+import org.jellyfesh.logic.settings.ProSent
+import org.jellyfesh.logic.settings.SignInDeviceModel
 
 /**
  * Jellyfesh Pro's sheets (docs/ui.md "The Pro sheet", ADR-0021, ADR-0032): the Pro sheet any Pro
@@ -86,9 +88,10 @@ fun rememberProSheets(): ProSheets {
 }
 
 /**
- * The ways to get Pro, for the Pro group and the Pro sheet: Buy Jellyfesh Pro – {price} and
- * Restore Purchases where this build's store sells it, Enter Code… where codes work.
- * [beforeCode] runs before Enter Code opens (the Pro sheet closes first).
+ * The ways to get Pro, for the Pro group and the Pro sheet: Sign In This Device… while there is that to
+ * offer (ADR-0054), Buy Jellyfesh Pro – {price} and Restore Purchases where this build's store sells it,
+ * Enter Code… where codes work. [beforeCode] runs before a sheet or dialog opens (the Pro sheet closes
+ * first).
  */
 @Composable
 internal fun ProOffers(pro: ProSnapshot, sheets: ProSheets, modifier: Modifier = Modifier, beforeCode: () -> Unit = {}) {
@@ -96,15 +99,28 @@ internal fun ProOffers(pro: ProSnapshot, sheets: ProSheets, modifier: Modifier =
     val context = LocalContext.current
     val sells = purchases != null && ProModel.sellsIn(pro, purchases.store)
     val codes = ProModel.takesCodes(pro)
-    if (!sells && !codes) return
+    val signsIn = pro.signIn != null
+    if (!sells && !codes && !signsIn) return
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (signsIn) {
+            val signIn = rememberSignInDevice()
+            JfButton(
+                stringResource(R.string.sign_in_device_ask),
+                {
+                    beforeCode()
+                    signIn.open()
+                },
+                Modifier.fillMaxWidth(),
+                style = ButtonStyle.Accent,
+            )
+        }
         if (sells && purchases != null) {
             val price by purchases.price.collectAsState()
             JfButton(
                 price?.let { stringResource(R.string.pro_buy, it) } ?: stringResource(R.string.pro_buy_plain),
                 { context.findActivity()?.let(purchases::buy) },
                 Modifier.fillMaxWidth(),
-                style = ButtonStyle.Accent,
+                style = if (signsIn) ButtonStyle.Plain else ButtonStyle.Accent,
             )
             JfButton(stringResource(R.string.pro_restore), purchases::restore, Modifier.fillMaxWidth())
         }
@@ -116,7 +132,7 @@ internal fun ProOffers(pro: ProSnapshot, sheets: ProSheets, modifier: Modifier =
                     sheets.enterCode()
                 },
                 Modifier.fillMaxWidth(),
-                style = if (sells) ButtonStyle.Plain else ButtonStyle.Accent,
+                style = if (sells || signsIn) ButtonStyle.Plain else ButtonStyle.Accent,
                 icon = R.drawable.ic_key,
             )
         }
@@ -134,6 +150,7 @@ private fun ProSheetContent(sheets: ProSheets, dismiss: () -> Unit) {
     val links = remember { AboutInfo.links(BuildConfig.WEBSITE) }
     Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         JfText(stringResource(R.string.pro_pitch), style = JfType.body, color = Jf.colors.ink90)
+        if (SignInDeviceModel.needed(pro)) JfText(stringResource(R.string.pro_paused_sign_in), style = JfType.settingTitle, color = Jf.colors.ink90)
         ProOffers(pro, sheets, beforeCode = dismiss)
         JfButton(stringResource(R.string.pro_not_now), dismiss, Modifier.fillMaxWidth())
         if (links != null) {
@@ -162,14 +179,15 @@ private fun CodeEntryContent(dismiss: () -> Unit) {
             if (event is CoreEvent.CommandFailed) entry = CodeEntries.failed(entry, event.id, describeFailure(context, event.error))
         }
     }
-    LaunchedEffect(answer) { if (answer == CodeAnswer.Accepted) dismiss() }
+    val overlays = LocalOverlays.current
+    LaunchedEffect(answer) {
+        if (answer != CodeAnswer.Accepted) return@LaunchedEffect
+        dismiss()
+        // A code that signs devices in is kept while Pro still waits for that: its own dialog comes then.
+        if (state.pro.active) overlays.toast(context.getString(R.string.pro_is_on))
+    }
     val error = when (answer) {
-        is CodeAnswer.Refused ->
-            if (answer.error == CodeError.Limit) {
-                stringResource(R.string.code_limit, (state.pro.devicesInUse ?: 0L).toString())
-            } else {
-                stringResource(codeErrorText(answer.error))
-            }
+        is CodeAnswer.Refused -> codeErrorWords(answer.error, state.pro.devicesInUse)
         is CodeAnswer.Failed -> answer.message
         else -> null
     }
@@ -186,20 +204,30 @@ private fun CodeEntryContent(dismiss: () -> Unit) {
             placeholder = "XXXXX-XXXXX-XXXXX-XXXXX",
             error = error,
         )
+        // What entering a code sends, read before one is entered.
+        ProModel.sent(state.pro)?.let { JfText(stringResource(codeSentText(it)), style = JfType.small, color = Jf.colors.ink70) }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
             JfButton(stringResource(R.string.action_cancel), dismiss)
             JfButton(stringResource(if (waiting) R.string.code_checking else R.string.code_activate), {
                 CodeEntries.send(state.pro, code)?.let { (sent, command) ->
                     entry = sent
-                    entry = CodeEntries.sent(entry, graph.send(command))
+                    entry = CodeEntries.sent(entry, graph.sendQuietly(command))
                 }
             }, style = ButtonStyle.Accent, enabled = code.isNotBlank() && !waiting)
         }
     }
 }
 
+/** What entering a code sends, by the slice each time: the list of codes can name a server while the app runs. */
+internal fun codeSentText(sent: ProSent): Int = if (sent == ProSent.Server) R.string.pro_sent_server else R.string.pro_sent_list
+
+/** Why a code was refused, or a sign-in with it; for a full code with the [devicesInUse]. */
+@Composable
+internal fun codeErrorWords(error: CodeError, devicesInUse: Long?): String =
+    if (error == CodeError.Limit) stringResource(R.string.code_limit, (devicesInUse ?: 0L).toString()) else stringResource(codeErrorText(error))
+
 /** Why a code was refused, in the words every app uses (docs/ui.md). */
-internal fun codeErrorText(error: CodeError): Int = when (error) {
+private fun codeErrorText(error: CodeError): Int = when (error) {
     CodeError.Malformed -> R.string.code_malformed
     CodeError.NotListed -> R.string.code_not_listed
     CodeError.Offline -> R.string.code_offline

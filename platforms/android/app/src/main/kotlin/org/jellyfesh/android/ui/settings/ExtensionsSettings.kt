@@ -67,7 +67,7 @@ import org.jellyfesh.logic.settings.Extensions
 import org.jellyfesh.logic.settings.ProLine
 import org.jellyfesh.logic.settings.ProModel
 import org.jellyfesh.logic.settings.TrialModel
-import org.jellyfesh.logic.settings.ProSent
+import org.jellyfesh.logic.settings.SignInDeviceModel
 import org.jellyfesh.logic.sources.UnofficialPlugins
 import org.jellyfesh.logic.state.CoreState
 
@@ -101,14 +101,16 @@ internal fun LazyListScope.jellyfeshPro(state: CoreState) {
                         }
                     }
                 }
+                // Until when Pro stays on unless this device signs in (ADR-0054).
+                SignInDeviceModel.byMs(pro)?.let { ProNote(stringResource(R.string.pro_sign_in_by, mediumDate(it))) }
                 // The code's expiry, and what entering a code sends (ADR-0043).
                 ProModel.expiryLastMs(pro)?.let { lastMs ->
                     ProNote(stringResource(R.string.pro_code_works_until, mediumDate(lastMs)))
                 }
                 ProModel.sent(pro)?.let { sent ->
-                    ProNote(stringResource(if (sent == ProSent.Server) R.string.pro_sent_server else R.string.pro_sent_list))
+                    ProNote(stringResource(codeSentText(sent)))
                 }
-                if (!pro.active) {
+                if (!pro.active || pro.signIn != null) {
                     ProOffers(pro, sheets, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
                 }
             }
@@ -147,6 +149,7 @@ private fun proLineText(line: ProLine): String = when (line) {
             CodeProblem.Invalid -> R.string.pro_paused_invalid
         },
     )
+    ProLine.SignInNeeded -> stringResource(R.string.pro_paused_sign_in)
     ProLine.Removed -> stringResource(R.string.pro_code_removed)
     is ProLine.Expired -> stringResource(R.string.pro_code_expired, mediumDate(line.lastMs))
     ProLine.SignedOut -> stringResource(R.string.pro_code_signed_out)
@@ -160,7 +163,7 @@ private fun ProNote(text: String) {
 }
 
 /** A date as the device's locale writes it (medium style). */
-private fun mediumDate(ms: Long): String = DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(ms))
+internal fun mediumDate(ms: Long): String = DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(ms))
 
 /**
  * The installed extensions, each opening its page, with Install from File… in the heading where

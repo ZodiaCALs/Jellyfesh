@@ -229,6 +229,15 @@ class AppGraph(private val app: Application) {
     /** Sends a command; 0 when the core is not running. */
     fun send(command: Command): Long = client?.send(command) ?: 0
 
+    /** Commands whose failure the view that sent them shows: no message says it too. Main thread. */
+    private val quiet = HashSet<Long>()
+
+    /** Sends a command whose failure its view shows itself. */
+    fun sendQuietly(command: Command): Long = send(command).also { if (it != 0L) quiet += it }
+
+    /** Whether [id] was sent by [sendQuietly]; asked once, when it failed. */
+    fun wasQuiet(id: Long): Boolean = quiet.remove(id)
+
     /** Now, on the clock the core stamps anchors with (see [MonotonicBridge]). */
     fun nowNs(): Long = bridge?.nowNs() ?: System.nanoTime()
 

@@ -47,11 +47,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import org.jellyfesh.android.R
@@ -77,7 +79,14 @@ typealias SheetContent = @Composable ColumnScope.(dismiss: () -> Unit) -> Unit
 /** One action of an action sheet (a row's "More" menu). */
 data class SheetAction(val label: String, val icon: Int, val destructive: Boolean = false, val onClick: () -> Unit)
 
+/** A dialog of its own: [close] is what a tap outside does, [finish] when it did what it was for. */
+interface DialogControls {
+    fun close()
+    fun finish()
+}
+
 internal sealed interface DialogSpec {
+    class Custom(val title: String, val onClose: () -> Unit, val content: @Composable ColumnScope.(DialogControls) -> Unit) : DialogSpec
     data class Confirm(val title: String, val message: String?, val confirm: String, val destructive: Boolean, val onConfirm: () -> Unit) : DialogSpec
     data class Prompt(val title: String, val label: String, val initial: String, val confirm: String, val onConfirm: (String) -> Unit) : DialogSpec
 }
@@ -142,6 +151,21 @@ class Overlays {
 
     fun confirm(title: String, message: String?, confirm: String, destructive: Boolean = false, onConfirm: () -> Unit) {
         dialog = DialogSpec.Confirm(title, message, confirm, destructive, onConfirm)
+    }
+
+    /**
+     * A dialog with more than a sentence in it, under its [title]. [onClose] hears that it was closed, by a
+     * button, Back or a tap outside; not that it finished ([DialogControls]).
+     */
+    fun showDialog(title: String, onClose: () -> Unit, content: @Composable ColumnScope.(DialogControls) -> Unit) {
+        dialog = DialogSpec.Custom(title, onClose, content)
+    }
+
+    /** Back, a tap outside, or Cancel. */
+    internal fun closeDialog() {
+        val closed = dialog
+        dialog = null
+        (closed as? DialogSpec.Custom)?.onClose?.invoke()
     }
 
     fun prompt(title: String, label: String, initial: String, confirm: String, onConfirm: (String) -> Unit) {
@@ -282,7 +306,7 @@ private fun OpenOverlays(overlays: Overlays, bottomInset: androidx.compose.ui.un
     }
     // Dialog: scales from 96 % and fades in (switching.popup, ADR-0045); under reduced motion it only fades.
     val current = overlays.dialog
-    BackHandler(enabled = current != null) { overlays.dialog = null }
+    BackHandler(enabled = current != null) { overlays.closeDialog() }
     var lastDialog by remember { mutableStateOf<DialogSpec?>(null) }
     if (current != null) lastDialog = current
     AnimatedVisibility(
@@ -295,7 +319,7 @@ private fun OpenOverlays(overlays: Overlays, bottomInset: androidx.compose.ui.un
             Modifier
                 .fillMaxSize()
                 .background(colors.scrim)
-                .clickable(remember { MutableInteractionSource() }, indication = null) { overlays.dialog = null }
+                .clickable(remember { MutableInteractionSource() }, indication = null) { overlays.closeDialog() }
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .imePadding()
                 .padding(24.dp),
@@ -313,6 +337,19 @@ private fun OpenOverlays(overlays: Overlays, bottomInset: androidx.compose.ui.un
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 when (dialog) {
+                    is DialogSpec.Custom -> {
+                        JfText(dialog.title, style = JfType.heading, modifier = Modifier.semantics { paneTitle = dialog.title })
+                        val controls = remember(dialog) {
+                            object : DialogControls {
+                                override fun close() = overlays.closeDialog()
+
+                                override fun finish() {
+                                    if (overlays.dialog == dialog) overlays.dialog = null
+                                }
+                            }
+                        }
+                        dialog.content(this, controls)
+                    }
                     is DialogSpec.Confirm -> {
                         JfText(dialog.title, style = JfType.heading, modifier = Modifier.semantics { paneTitle = dialog.title })
                         if (dialog.message != null) JfText(dialog.message, style = JfType.small, color = colors.ink70)
@@ -349,9 +386,43 @@ private fun OpenOverlays(overlays: Overlays, bottomInset: androidx.compose.ui.un
 
 @Composable
 private fun DialogButtons(confirm: String, destructive: Boolean, onCancel: () -> Unit, onConfirm: () -> Unit, confirmEnabled: Boolean = true) {
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+    DialogActions {
         JfButton(stringResource(R.string.action_cancel), onCancel)
         JfButton(confirm, onConfirm, style = if (destructive) ButtonStyle.Danger else ButtonStyle.Accent, enabled = confirmEnabled)
+    }
+}
+
+/**
+ * A dialog's buttons, the suggested one last: side by side at its end, or one under another across it,
+ * the suggested one first, where they do not fit (a longer language, larger text).
+ */
+@Composable
+fun DialogActions(content: @Composable () -> Unit) {
+    Layout(content, Modifier.fillMaxWidth().padding(top = 8.dp)) { measurables, constraints ->
+        val gap = 8.dp.roundToPx()
+        val wide = constraints.maxWidth
+        val natural = measurables.map { it.maxIntrinsicWidth(constraints.maxHeight) }
+        val besides = natural.sum() + gap * (measurables.size - 1).coerceAtLeast(0) <= wide
+        val placeables = measurables.mapIndexed { i, m -> m.measure(if (besides) Constraints.fixedWidth(natural[i]) else Constraints.fixedWidth(wide)) }
+        if (besides) {
+            val height = placeables.maxOfOrNull { it.height } ?: 0
+            layout(wide, height) {
+                var x = wide - placeables.sumOf { it.width } - gap * (placeables.size - 1).coerceAtLeast(0)
+                placeables.forEach {
+                    it.placeRelative(x, (height - it.height) / 2)
+                    x += it.width + gap
+                }
+            }
+        } else {
+            // A button's target is higher than its capsule, so there is room between them already.
+            layout(wide, placeables.sumOf { it.height }) {
+                var y = 0
+                placeables.asReversed().forEach {
+                    it.placeRelative(0, y)
+                    y += it.height
+                }
+            }
+        }
     }
 }
 

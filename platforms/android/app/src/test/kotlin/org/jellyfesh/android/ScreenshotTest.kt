@@ -14,8 +14,14 @@ import java.io.File
 import java.time.Duration
 import kotlinx.coroutines.flow.MutableSharedFlow
 import org.jellyfesh.android.ui.AppRoot
+import org.jellyfesh.logic.core.CodeError
+import org.jellyfesh.logic.core.CodeState
 import org.jellyfesh.logic.core.HomeLayout
 import org.jellyfesh.logic.core.Navigation
+import org.jellyfesh.logic.core.ProCodeStatus
+import org.jellyfesh.logic.core.ProSignIn
+import org.jellyfesh.logic.core.ProSnapshot
+import org.jellyfesh.logic.core.ProSource
 import org.jellyfesh.logic.core.Settings
 import org.jellyfesh.logic.nav.NavState
 import org.jellyfesh.logic.nav.Screen
@@ -97,6 +103,13 @@ class ScreenshotTest {
             // The plugin guide's first page, as it opens by itself once the welcome guide has been seen (ADR-0048).
             Shot("plugin-guide-phone-light", "$PHONE-notnight-xhdpi", NavState(), SampleState(settings = Settings(welcomeSeen = true))),
             Shot("plugin-guide-wide-dark", "$WIDE-night-hdpi", NavState(), SampleState(settings = Settings(welcomeSeen = true))),
+            // The offer to sign this device in (ADR-0054): by itself, when Pro waits for it, when it failed, and in Settings.
+            Shot("sign-in-offer-phone-light", "$PHONE-notnight-xhdpi", NavState(), offered()),
+            Shot("sign-in-offer-phone-dark", "$PHONE-night-xhdpi", NavState(), offered()),
+            Shot("sign-in-needed-phone-light", "$PHONE-notnight-xhdpi", NavState(), offered { copy(needed = true) }),
+            Shot("sign-in-error-phone-dark", "$PHONE-night-xhdpi", NavState(), offered { copy(error = CodeError.Limit, devicesInUse = 3) }),
+            Shot("settings-pro-sign-in-phone-light", "$PHONE-notnight-xhdpi", stacked(Tab.Settings, Screen.Settings(SettingsSection.Extensions)), offered { copy(prompt = false) }),
+            Shot("settings-pro-sign-in-phone-dark", "$PHONE-night-xhdpi", stacked(Tab.Settings, Screen.Settings(SettingsSection.Extensions)), offered { copy(prompt = false, needed = true) }),
         ) + SettingsSection.entries.drop(1).flatMap { section ->
             val name = "settings-${section.name.lowercase()}"
             listOf(
@@ -144,6 +157,15 @@ class ScreenshotTest {
     /** The page layouts of Settings › Appearance › Layout. */
     private fun laidOut(navigation: Navigation = Navigation.Sidebar, home: HomeLayout = HomeLayout.Shelves) =
         SampleState(settings = Settings(welcomeSeen = true, pluginGuideSeen = true, navigation = navigation, homeLayout = home))
+
+    /** A device whose Pro code was entered before codes signed devices in, and the offer to do that now. */
+    private fun offered(offer: ProSignIn.() -> ProSignIn = { this }): SampleState {
+        val signIn = ProSignIn(1_798_761_600_000, needed = false, prompt = true, signingIn = false, error = null, devicesInUse = null, codeNeeded = false).offer()
+        val state = if (signIn.needed) CodeState.Paused else CodeState.On
+        val code = ProCodeStatus("7KQ2M", state, System.currentTimeMillis(), null, null, true)
+        val source = if (signIn.needed) ProSource.None else ProSource.Code(code.suffix)
+        return SampleState(more = { it.copy(pro = ProSnapshot.Inactive.copy(version = 1, active = !signIn.needed, source = source, code = code, signsIn = true, signIn = signIn)) })
+    }
 
     /** The song timed word by word, paused there: the picture is the same however long it takes to draw. */
     private fun sungTo(positionMs: Long) = SampleState(SampleLyrics.byWord, positionMs, playing = false)

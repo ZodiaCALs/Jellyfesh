@@ -484,7 +484,7 @@
     <string name="pro_code_expired">このコードは %1$s に期限が切れたため、Pro はオフです。</string>
     <string name="pro_code_signed_out">このデバイスはこのコードからサインアウトされたため、Pro はオフです。もう一度サインインするには、コードを入力し直してください。</string>
     <string name="pro_sent_server">コードを入力すると、このデバイスは Jellyfesh Pro サーバーにサインインします。Jellyfesh はサーバーに、コードの指紋（コードそのものは送りません）、このインストールのランダムな ID、デバイスのシステムとモデル、Jellyfesh のバージョンを送信し、サーバーには IP アドレスとおおよその場所がわかります。起動時の確認でも再度問い合わせます。「コードを削除」でこのデバイスはサインアウトします。</string>
-    <string name="pro_sent_list">Jellyfesh は、有効なコードの公開一覧をダウンロードしてコードを確認します。あなたやコードに関する情報は何も送信しません。</string>
+    <string name="pro_sent_list">Jellyfesh は、有効なコードの公開一覧をダウンロードしてコードを確認します。あなたやコードに関する情報は何も送信しません。コードがデバイスでのサインインを必要とする場合は、先に確認します。</string>
     <string name="pro_check_again">もう一度確認</string>
     <string name="pro_checking">確認しています…</string>
     <string name="pro_remove_code_ask">コードを削除…</string>
@@ -498,7 +498,18 @@
     <string name="pro_buy">Jellyfesh Pro を購入 – %1$s</string>
     <string name="pro_buy_plain">Jellyfesh Pro を購入</string>
     <string name="pro_restore">購入を復元</string>
-    <string name="pro_not_now">後で</string>
+    <!-- v0.1.2: Sign In This Device (ADR-0054; docs/sign-in-this-device.md). -->
+    <string name="sign_in_device">このデバイスでサインイン</string>
+    <string name="sign_in_device_ask">このデバイスでサインイン…</string>
+    <string name="sign_in_device_why">お使いの Jellyfesh Pro のコードは、使うデバイスでサインインするようになりました。販売者が、コードがどこで使われているかを確認し、デバイスの数を制限できるようにするためです。</string>
+    <string name="sign_in_device_kept">サインインすると、Jellyfesh Pro サーバーは、このデバイスのシステムとモデル、Jellyfesh のバージョン、IP アドレスとそこから推定される場所、最初のサインインと最後の確認の日時を保存し、コードが 1 日に何回使われたかを数えます。コードそのものや音楽に関する情報は送られません。</string>
+    <string name="sign_in_device_until">サインインしなくても、Jellyfesh Pro は %1$s までオンのままです。その後は、サインインするまで一時停止します。音楽もほかの機能も、これまでどおり使えます。</string>
+    <string name="sign_in_device_needed">サインインするまで、Jellyfesh Pro は一時停止しています。音楽もほかの機能も、これまでどおり使えます。</string>
+    <string name="sign_in_device_running">サインイン中…</string>
+    <string name="pro_paused_sign_in">Pro は一時停止中です。コードを使うには、このデバイスでサインインしてください。</string>
+    <string name="pro_sign_in_by">Pro をオンのままにするには、%1$s までにこのデバイスでサインインしてください。</string>
+    <string name="pro_is_on">Jellyfesh Pro がオンになりました。</string>
+    <string name="pro_not_now">今はしない</string>
     <string name="about_terms_of_sale">販売条件</string>
     <string name="welcome_title">Jellyfesh へようこそ</string>
     <string name="welcome_tagline">上品で軽やかな音楽プレーヤー。</string>
@@ -511,7 +522,7 @@
     <string name="welcome_pro_store_copies">App Store 版と Google Play 版の Jellyfesh では、Pro はそれぞれのストアで販売され、コードは使えません。</string>
     <string name="welcome_privacy_title">プライバシー</string>
     <string name="welcome_privacy">アカウントも、解析も、トラッキングもありません。ライブラリ、設定、サインイン情報はこのデバイスに保存されます。</string>
-    <string name="welcome_privacy_code">Pro のコードは GitHub 上の公開一覧と照合されます。確認ではコードも、あなたを識別する情報も送信しません。コードがなければ、何もダウンロードされません。</string>
+    <string name="welcome_privacy_code">Pro のコードは GitHub 上の公開一覧と照合されます。確認ではコードも、あなたを識別する情報も送信しません。コードがなければ、何もダウンロードされません。コードがデバイスでのサインインを必要とする場合は、先に確認します。</string>
     <string name="welcome_privacy_server">Jellyfesh Pro のコードを入力すると、このデバイスは Jellyfesh Pro サーバーにサインインし、サーバーはコードのデバイス上限を守るため、デバイスの情報と IP アドレスを保存します。コードがなければ、何もダウンロードされません。</string>
     <string name="welcome_continue">続ける</string>
     <string name="about_welcome_guide">ウェルカムガイド…</string>

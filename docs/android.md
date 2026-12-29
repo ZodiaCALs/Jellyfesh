@@ -72,6 +72,16 @@ else is open; Plugin Guide… opens it again, beside the title of Settings › S
 under Welcome Guide… in About. The pages turn with a swipe, the buttons, or the arrow keys. A sheet can **stay**
 under one opened from it (`Overlays.showSheet(stays = true)`): the steps of a sign-in come back to the guide.
 
+### Sign In This Device (ADR-0054)
+
+`ui/settings/SignInDevice.kt`, with its rules in `settings/SignInDeviceModel.kt`; the rest is the core's
+(docs/sign-in-this-device.md). The dialog opens once by itself, after both guides and over nothing else, while
+the Pro slice says `prompt`; Settings › Extensions › Jellyfesh Pro and the Pro sheet open it again. It sends
+nothing before Sign In This Device; closing it in any way sends `PutOffSignIn`. The slice words a failure, so its
+command goes out with `AppGraph.sendQuietly`, whose failures make no message (Enter Code's too). A dialog with
+more in it than a question is `Overlays.showDialog`; the buttons of every dialog stand one under another where
+they do not fit beside each other (`DialogActions`).
+
 ## v0.0.8: Jellyfesh Web's layout (ADR-0023)
 
 The app draws Jellyfesh Web's structure with Compose, at the web's breakpoints; the rules are in

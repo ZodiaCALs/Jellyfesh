@@ -484,7 +484,7 @@
     <string name="pro_code_expired">此激活码已于 %1$s 过期，因此 Pro 已关闭。</string>
     <string name="pro_code_signed_out">此设备已从此激活码退出登录，因此 Pro 已关闭。再次输入激活码即可重新登录。</string>
     <string name="pro_sent_server">输入激活码后，此设备会登录 Jellyfesh Pro 服务器：Jellyfesh 会向它发送激活码的指纹（绝不发送激活码本身）、此次安装的随机 ID、设备的系统和型号以及 Jellyfesh 版本，服务器也会看到你的 IP 地址和大致位置。启动时的检查会再次询问服务器。“移除激活码”会让此设备退出登录。</string>
-    <string name="pro_sent_list">Jellyfesh 通过下载公开的有效激活码列表来检查激活码，不会发送任何关于你或激活码的信息。</string>
+    <string name="pro_sent_list">Jellyfesh 通过下载公开的有效激活码列表来检查激活码，不会发送任何关于你或激活码的信息。如果激活码需要在设备上登录，Jellyfesh 会先询问你。</string>
     <string name="pro_check_again">重新检查</string>
     <string name="pro_checking">正在检查…</string>
     <string name="pro_remove_code_ask">移除激活码…</string>
@@ -498,6 +498,17 @@
     <string name="pro_buy">购买 Jellyfesh Pro – %1$s</string>
     <string name="pro_buy_plain">购买 Jellyfesh Pro</string>
     <string name="pro_restore">恢复购买</string>
+    <!-- v0.1.2: Sign In This Device (ADR-0054; docs/sign-in-this-device.md). -->
+    <string name="sign_in_device">在此设备上登录</string>
+    <string name="sign_in_device_ask">在此设备上登录…</string>
+    <string name="sign_in_device_why">你的 Jellyfesh Pro 激活码现在需要在使用它的设备上登录，以便卖家查看并限制它的使用范围。</string>
+    <string name="sign_in_device_kept">登录后，Jellyfesh Pro 服务器会保存此设备的系统和型号、Jellyfesh 版本、IP 地址及其对应的大致位置，以及首次登录和最后一次检查的时间，并统计激活码每天的使用次数。它绝不会收到激活码本身，也不会收到任何关于你的音乐的信息。</string>
+    <string name="sign_in_device_until">不登录的话，Jellyfesh Pro 将保持开启至 %1$s，之后会暂停，直到你登录。你的音乐和其他功能都照常使用。</string>
+    <string name="sign_in_device_needed">在你登录之前，Jellyfesh Pro 会暂停。你的音乐和其他功能都照常使用。</string>
+    <string name="sign_in_device_running">正在登录…</string>
+    <string name="pro_paused_sign_in">Pro 已暂停：请在此设备上登录，以使用你的激活码。</string>
+    <string name="pro_sign_in_by">请在 %1$s 前在此设备上登录，以保持 Pro 开启。</string>
+    <string name="pro_is_on">Jellyfesh Pro 已开启。</string>
     <string name="pro_not_now">以后再说</string>
     <string name="about_terms_of_sale">销售条款</string>
     <string name="welcome_title">欢迎使用 Jellyfesh</string>
@@ -511,7 +522,7 @@
     <string name="welcome_pro_store_copies">App Store 和 Google Play 版的 Jellyfesh 在各自的商店中出售 Pro，不接受激活码。</string>
     <string name="welcome_privacy_title">隐私</string>
     <string name="welcome_privacy">无需账号，没有统计分析，也没有追踪：你的资料库、设置和登录信息都保存在此设备上。</string>
-    <string name="welcome_privacy_code">Pro 激活码会与 GitHub 上的公开列表核对。检查时不会发送激活码，也不会发送任何能识别你的信息；没有激活码时，不会下载任何内容。</string>
+    <string name="welcome_privacy_code">Pro 激活码会与 GitHub 上的公开列表核对。检查时不会发送激活码，也不会发送任何能识别你的信息；没有激活码时，不会下载任何内容。如果激活码需要在设备上登录，Jellyfesh 会先询问你。</string>
     <string name="welcome_privacy_server">如果你输入 Jellyfesh Pro 激活码，此设备会登录 Jellyfesh Pro 服务器，服务器会保存设备信息和你的 IP 地址，以执行激活码的设备上限。没有激活码时，不会下载任何内容。</string>
     <string name="welcome_continue">继续</string>
     <string name="about_welcome_guide">欢迎指南…</string>
