@@ -39,6 +39,8 @@ public sealed partial class RowMoreButton : Button
         set => _row.PointedAtFirst = value;
     }
 
+    internal bool IsShownForSmokeTest => _shown;
+
     private void OnClick(object sender, RoutedEventArgs e)
     {
         if (_row.Item?.ContextFlyout is not { } menu)

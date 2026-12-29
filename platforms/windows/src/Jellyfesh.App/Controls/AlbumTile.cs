@@ -43,6 +43,7 @@ public sealed partial class AlbumTile : StackPanel
     private readonly Grid _cover;
     private readonly Image _image = new() { Stretch = Stretch.UniformToFill };
     private Button? _play;
+    private RowMoreButton? _more;
     private readonly TextBlock _title = new();
     private readonly TextBlock _subtitle = new();
     private bool _hovered;
@@ -76,8 +77,22 @@ public sealed partial class AlbumTile : StackPanel
         PointerEntered += (_, _) => SetHovered(true);
         PointerExited += (_, _) => SetHovered(false);
         PointerCanceled += (_, _) => SetHovered(false);
-        Loaded += (_, _) => WatchContainerFocus();
-        Unloaded += (_, _) => WatchContainerFocus(stop: true);
+        Loaded += (_, _) =>
+        {
+            WatchContainerFocus();
+            UpdateLift();
+        };
+        Unloaded += (_, _) =>
+        {
+            // One moved within the tree may load again before its last Unloaded arrives.
+            if (!IsLoaded)
+            {
+                // Gone with its page, as when a click on it opened its album, a tile does not hear that the pointer
+                // or the focus left it; it is at rest when the page comes back.
+                WatchContainerFocus(stop: true);
+                _hovered = _focused = false;
+            }
+        };
         PointerPressed += OnPressed;
         PointerReleased += (_, _) => Press(false);
         PointerCaptureLost += (_, _) => Press(false);
@@ -160,6 +175,10 @@ public sealed partial class AlbumTile : StackPanel
         if (!hovered)
         {
             Press(false);
+            if (_more is not null)
+            {
+                _more.PointedAtFirst = false; // the pointer only crossed the tile and was gone before the button was there
+            }
         }
     }
 
@@ -243,15 +262,19 @@ public sealed partial class AlbumTile : StackPanel
         ToolTipService.SetToolTip(_play, AppHost.L.Get("Album_PlayAlbum"));
         _play.Click += OnPlayClick;
         _cover.Children.Add(_play);
-        _cover.Children.Add(new RowMoreButton
+        _more = new RowMoreButton
         {
             Style = (Style)resources["JfCoverSmallCircleStyle"],
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Top,
             Margin = new Thickness(8),
             PointedAtFirst = _hovered,
-        });
+        };
+        _cover.Children.Add(_more);
     }
+
+    /// <summary>It is lifted, or More shows on it.</summary>
+    internal bool IsActiveForSmokeTest => _lifted || _more is { IsShownForSmokeTest: true };
 
     private void OnPressed(object sender, PointerRoutedEventArgs e)
     {
