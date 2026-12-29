@@ -499,7 +499,7 @@ export async function lockCode(hash, { typed = null, lock = null }) {
     }
   }
   void refresh();
-  return `Published: the code has its lock${copy ? ' and its copy' : ''}. A device limit applies to it now.${out}${unlogged}`;
+  return `Published: the code has its lock${copy ? ' and its copy' : ''}. It can have a device limit now.${out}${unlogged}`;
 }
 
 // ---- the Pro server ------------------------------------------------------------------------------

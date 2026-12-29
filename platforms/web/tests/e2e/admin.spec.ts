@@ -692,7 +692,7 @@ test('a code without a lock gets one from the code itself, or from the devices t
   await expect(dialog(page).getByRole('alert')).toHaveText('That is another code: its fingerprint isn’t this one’s.');
   await dialog(page).getByLabel('Code').fill(SAMPLE.old.toLowerCase());
   await dialog(page).getByRole('button', { name: 'Add the Lock' }).click();
-  await expect(message(page)).toContainText('Published: the code has its lock and its copy. A device limit applies to it now. 1 device that showed something else is signed out.');
+  await expect(message(page)).toContainText('Published: the code has its lock and its copy. It can have a device limit now. 1 device that showed something else is signed out.');
   const locked = (await published(fake)).codes.find((c: any) => c.hash === first.hash) as any;
   expect(locked.lock).toBe(lock);
   expect(server.ops.filter((o) => o.op === 'log').at(-1)).toMatchObject({ hash: first.hash, kind: 'locked' });
@@ -712,7 +712,7 @@ test('a code without a lock gets one from the code itself, or from the devices t
   await page.getByRole('button', { name: 'Lock to These Devices…' }).click();
   await expect(dialog(page)).toContainText('Only do this if you know that the device is the holder’s');
   await sayYes(page, 'Lock the Code');
-  await expect(message(page)).toContainText('Published: the code has its lock. A device limit applies to it now.');
+  await expect(message(page)).toContainText('Published: the code has its lock. It can have a device limit now.');
   const other = (await published(fake)).codes.find((c: any) => c.hash === second.hash) as any;
   expect(other.lock).toBe(secondLock);
   expect(other.code).toBeUndefined();
@@ -829,8 +829,9 @@ test.describe('setting the server up', () => {
     await step(page, 'deploy').getByRole('button', { name: 'Check Again' }).click();
     await expect(step(page, 'secrets')).toContainText('Not set at the last run');
     await expect(state(page, 'secrets')).toHaveText('To do');
-    await page.locator('#step-deploy-title').click();
     await expect(step(page, 'deploy')).toContainText('deployed nothing: CLOUDFLARE_ACCOUNT_ID was not set.');
+    // They may have added it since, which this token can't see: the deploy can still be started.
+    await expect(step(page, 'deploy').getByRole('button', { name: 'Start the Deploy' })).toBeEnabled();
 
     // By hand: an address the page may not reach, one that says another key, then the right one.
     const server = await fakeServer(page, { url: DEPLOYED, github: fake });
@@ -952,6 +953,7 @@ test.describe('on a phone', () => {
     await expect(used).toBeVisible();
     expect(await used.evaluate((cell) => getComputedStyle(cell, '::before').content)).toBe('"Last Use"');
     await bar.getByRole('link', { name: 'Codes' }).tap();
+    await expect(heading(page, 'Codes')).toBeVisible();
     await page.getByRole('link', { name: 'Ana Lima' }).tap();
     await expect(heading(page, 'Code for Ana Lima')).toBeVisible();
     await page.waitForLoadState('networkidle');

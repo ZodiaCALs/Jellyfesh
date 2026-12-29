@@ -387,7 +387,8 @@ describe('which step comes next', () => {
 
   it('goes on when the token may not see the secrets, and believes a run that says one is missing', () => {
     expect(next(unseen)).toBe('todo unknown todo later later');
-    expect(next({ ...unseen, run: ran({ missing: ['CLOUDFLARE_API_TOKEN'] }) })).toBe('todo todo later later later');
+    // It may have been added since, and nobody can see it: the deploy can be tried.
+    expect(next({ ...unseen, run: ran({ missing: ['CLOUDFLARE_API_TOKEN'] }) })).toBe('todo todo todo later later');
     // Both were added since that run.
     expect(next({ ...set, run: ran({ missing: ['CLOUDFLARE_API_TOKEN'] }) })).toBe('done done todo later later');
     // A finished run whose notices can't be read: the owner copies them by hand.

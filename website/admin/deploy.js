@@ -190,7 +190,9 @@ export function setupSteps({ setup, named, status = null, trusted = null }) {
   else if (run && !run.missing && !run.ok) deploy = 'failed';
   else if (deployed || (named && !run)) deploy = 'done';
   else if (run?.ok && !run.read) deploy = 'unknown';
-  else if (secrets === 'todo') deploy = 'later';
+  // Only GitHub's own list says that a secret is still missing: what the last run missed may have been
+  // added since, so the deploy can be tried.
+  else if (secrets === 'todo' && listed) deploy = 'later';
   let use = 'later';
   if (named && (!deployed || names(named, deployed))) use = 'done';
   else if (deployed) use = 'todo';

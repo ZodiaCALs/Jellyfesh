@@ -224,16 +224,14 @@ const SAID = { done: 'Done', todo: 'To do', running: 'Running', failed: 'Failed'
 function steps(states) {
   const to = links(app.repo.repository);
   const contents = { token: () => tokenStep(to), secrets: () => secretsStep(to, states.secrets), deploy: () => deployStep(to, states.deploy), use: () => useStep(states.use), test: () => testStep(states.test) };
-  // Open: what is to do now, and, while nobody can see whether the secrets are there, the steps on
-  // both sides of them. What is done or comes later opens by hand.
-  const first = STEPS.find((name) => !['done', 'unknown', 'later'].includes(states[name]));
   return h(
     'ol',
     { class: 'steps' },
     ...STEPS.map((name, i) => {
       const state = states[name];
-      const auto = name === first || state === 'running' || state === 'failed' || state === 'unknown' || (states.secrets === 'unknown' && ['token', 'deploy'].includes(name) && state === 'todo') || (name === 'secrets' && first === 'token');
-      const open = byHand.get(name) ?? auto;
+      // Open: what can be done now. What is done, or comes later, opens by hand; what the test found
+      // stands in the card of the server in use.
+      const open = byHand.get(name) ?? (!['done', 'later'].includes(state) && !(name === 'test' && app.server));
       const details = h(
         'details',
         { class: `step ${state}`, id: `step-${name}`, open },
