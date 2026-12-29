@@ -88,7 +88,8 @@ struct ScreenshotScene {
     static let buttons: [ScreenshotScene] = [
         section("settings-appearance-2-light", .appearance, scrolled: 620, own: true),
         section("settings-appearance-3-light", .appearance, scrolled: 1_240, own: true),
-        section("settings-appearance-4-light", .appearance, scrolled: 1_860),
+        section("settings-mini-player-light", .appearance, scrolled: 1_740),
+        section("settings-mini-player-2-dark", .appearance, scrolled: 2_110, dark: true, own: true),
         section("settings-appearance-narrow-light", .appearance, scrolled: 620, size: CGSize(width: 600, height: 760)),
         section("settings-playback-light", .playback, own: true),
         section("settings-library-light", .library),

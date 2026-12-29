@@ -4,7 +4,8 @@
 // corners are checked at, then in each state of ScreenshotScenes.swift; each picture is written as a
 // PNG whose name ends in "-sample-data":
 // the library (two artists, six albums), the covers, the lyrics and the backdrops are invented
-// here, never read from a person's library. The real main window of the test host is captured
+// here, never read from a person's library. The mini player's layouts are pictured side by side
+// (MiniPlayerPictures.swift). The real main window of the test host is captured
 // too, as the core left it (nothing playing), then with the same sample song on Now Playing.
 // diagnostics.txt (also in the test's output) records both windows' title bars, toolbars and
 // safe areas, and where Now Playing's Library button, views control, mini player button and dock
@@ -59,6 +60,7 @@ final class ScreenshotTests: XCTestCase {
         if ownWindowOnly {
             note("")
             note("macOS 26: the test's own window is left out; the pictures are the app's own window")
+            await shootMiniPlayers(sample: sample, folder: folder)
             try finish(folder: folder, media: media)
             return
         }
@@ -144,7 +146,66 @@ final class ScreenshotTests: XCTestCase {
                         folder: folder, probe: false)
         }
 
+        await shootMiniPlayers(sample: sample, folder: folder)
         try finish(folder: folder, media: media)
+    }
+
+    /// The mini player: its layouts side by side (MiniPlayerPictures.swift), then the real window in three
+    /// of them, whose outline and shadow are the window server's.
+    private func shootMiniPlayers(sample: SampleLibrary, folder: URL) async {
+        let client = sample.client(backdrop: .artwork)
+        let model = AppModel(client: client)
+        model.system.picture = PictureMode()
+        model.start()
+        defer { model.shutdown() }
+        for sheet in MiniPlayerSheet.all {
+            model.handle([sample.look { look in
+                look.customized = sheet.largeType
+                look.textScale = sheet.largeType ? 1.3 : 1
+            }] + sample.events(backdrop: .artwork) + sample.playing(SampleLibrary.sungLyrics, atMs: 7_050))
+            if sheet.nothingPlays {
+                model.handle([.nowPlaying(nil), .queue(.empty), .playback(CoreState.offline.playback)])
+            }
+            let view = NSHostingView(rootView: MiniPlayerSheetView(sheet).stores(model))
+            view.sizingOptions = []
+            let window = NSWindow(contentRect: CGRect(origin: CGPoint(x: 20, y: 80), size: sheet.size),
+                                  styleMask: [.borderless], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.appearance = NSAppearance(named: sheet.dark ? .darkAqua : .aqua)
+            window.contentView = view
+            window.orderFrontRegardless()
+            await settle(window, seconds: 1.4)
+            note("")
+            note("== \(sheet.name)-sample-data.png")
+            save(window, as: folder.appendingPathComponent("\(sheet.name)-sample-data.png"))
+            window.close()
+        }
+
+        model.handle(sample.events(backdrop: .artwork) + sample.playing(SampleLibrary.sungLyrics, atMs: 7_050))
+        let player = model.miniPlayer
+        let host = MiniPlayerWindow(player: player, content: { AnyView(MiniPlayerView().stores(model)) },
+                                    tab: { AnyView(MiniPlayerTab().stores(model)) }, menu: { NSMenu() },
+                                    still: { true }, placeName: nil)
+        player.attach(host)
+        let windows: [(String, MiniPlayerLayoutOption, MiniPlayerShapeOption, CGSize)] = [
+            ("mini-window-card", .card, .rounded, CGSize(width: 340, height: 122)),
+            ("mini-window-circle", .cover, .capsule, CGSize(width: 224, height: 224)),
+            ("mini-window-bar", .bar, .capsule, CGSize(width: 400, height: 52)),
+        ]
+        for (name, layout, shape, size) in windows {
+            var window = MiniWindowSpec.standard
+            window.layout = layout
+            window.shape = shape
+            player.follow(MiniWindowGeometry.sized(window, to: size))
+            player.open()
+            guard let panel = host.panel else { break }
+            await settle(panel, seconds: 0.8)
+            note("")
+            note("== \(name)-sample-data.png: the real window at \(panel.frame)")
+            save(panel, as: folder.appendingPathComponent("\(name)-sample-data.png"))
+        }
+        player.close()
+        host.panel?.close()
     }
 
     /// The library's Home with the sample song playing, everything as the app starts.
