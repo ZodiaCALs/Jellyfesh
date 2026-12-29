@@ -249,15 +249,15 @@
                         </Grid>
                     </Button>
                 </Grid>
-                <Grid ColumnSpacing="8" Visibility="{x:Bind shell:Bind.VisibleIf(Shortcut.Note), Mode=OneWay}">
+                <Grid Visibility="{x:Bind shell:Bind.VisibleIf(Shortcut.Note), Mode=OneWay}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <TextBlock VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind Shortcut.Note, Mode=OneWay}" TextAlignment="End" TextWrapping="Wrap" />
-                    <Button x:Uid="Shortcut_Cancel" Grid.Column="1" VerticalAlignment="Center" Command="{x:Bind Shortcut.CancelCommand}" Content="Cancel" Style="{StaticResource JfSmallPillStyle}" Visibility="{x:Bind shell:Bind.Visible(Shortcut.OffersReplace), Mode=OneWay}" />
-                    <Button x:Uid="Shortcut_ReplaceKey" Grid.Column="2" VerticalAlignment="Center" Command="{x:Bind Shortcut.ReplaceCommand}" Content="Replace" Style="{StaticResource JfSmallAccentPillStyle}" Visibility="{x:Bind shell:Bind.Visible(Shortcut.OffersReplace), Mode=OneWay}" />
+                    <Button x:Uid="Shortcut_Cancel" Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center" Command="{x:Bind Shortcut.CancelCommand}" Content="Cancel" Style="{StaticResource JfSmallPillStyle}" Visibility="{x:Bind shell:Bind.Visible(Shortcut.OffersReplace), Mode=OneWay}" />
+                    <Button x:Uid="Shortcut_ReplaceKey" Grid.Column="2" Margin="8,0,0,0" VerticalAlignment="Center" Command="{x:Bind Shortcut.ReplaceCommand}" Content="Replace" Style="{StaticResource JfSmallAccentPillStyle}" Visibility="{x:Bind shell:Bind.Visible(Shortcut.OffersReplace), Mode=OneWay}" />
                 </Grid>
             </StackPanel>
         </DataTemplate>
