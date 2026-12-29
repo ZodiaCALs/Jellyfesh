@@ -279,7 +279,35 @@ struct AppearanceSettings: View {
 
     private var miniPlayerCard: some View {
         let current = settings.current
+        let mini = current.miniPlayer
         return SettingsCard(title: "Mini Player") {
+            // Not tried first (ADR-0046): the mini player is a window of its own, which shows them at once.
+            SettingsRow("Layout") {
+                PictureChoices(label: "Layout", options: MiniPlayerLayoutOption.allCases, selection: mini.layout,
+                               title: { Text(verbatim: $0.title) },
+                               choose: { layout in settings.update { $0.miniPlayer.layout = layout } }) { layout in
+                    MiniPlayerSketch(layout: layout, shape: mini.shape)
+                }
+            }
+            SettingsDivider()
+            SettingsRow("Shape") {
+                SegmentedControl<MiniPlayerShapeOption>(
+                    selection: Binding(get: { mini.shape },
+                                       set: { shape in settings.update { $0.miniPlayer.shape = shape } }),
+                    options: MiniPlayerShapeOption.allCases.map { .init(value: $0, verbatim: $0.title) },
+                    label: "Shape"
+                )
+            }
+            SettingsDivider()
+            SettingsRow("Size", help: "Drag the mini player’s edge for any other size.") {
+                SegmentedControl<MiniPlayerSizeOption>(
+                    selection: Binding(get: { mini.size },
+                                       set: { size in settings.update { $0.miniPlayer.size = size } }),
+                    options: MiniPlayerSizeOption.offered(with: mini.size).map { .init(value: $0, verbatim: $0.title) },
+                    label: "Size"
+                )
+            }
+            SettingsDivider()
             SettingsToggleRow("Keep on Top", isOn: Binding(
                 get: { current.miniPlayer.keepOnTop },
                 set: { value in settings.update { $0.miniPlayer.keepOnTop = value } }
@@ -296,6 +324,16 @@ struct AppearanceSettings: View {
                 get: { current.miniPlayer.showLyricsLine },
                 set: { value in settings.update { $0.miniPlayer.showLyricsLine = value } }
             ))
+            SettingsDivider()
+            // Jellyfesh Pro: off without it, whatever the setting says, and turning it on opens the Pro
+            // sheet.
+            SettingsToggleRow("Hide at the Screen’s Edge",
+                              help: "Dragged to an edge, the mini player slides out of sight until you point at its tab.",
+                              badged: !pro.isActive,
+                              isOn: Binding(get: { pro.isActive && mini.hideAtEdge }, set: { value in
+                                  guard pro.require() else { return }
+                                  settings.update { $0.miniPlayer.hideAtEdge = value }
+                              }))
         }
     }
 
@@ -352,8 +390,8 @@ private struct ThemeChoices: View {
     @Environment(ThemeStore.self) private var theme
 
     var body: some View {
-        PictureChoices(label: "Theme", options: AppearanceOption.allCases, selection: selection, title: Self.title,
-                       choose: choose) { option in
+        PictureChoices(label: "Theme", options: AppearanceOption.allCases, selection: selection,
+                       title: { Text(Self.title($0)) }, choose: choose) { option in
             ZStack {
                 switch option {
                 case .light:
@@ -387,7 +425,7 @@ private struct NavigationChoices: View {
 
     var body: some View {
         PictureChoices(label: "Navigation", options: NavigationOption.allCases, selection: selection,
-                       title: \.title, choose: choose) { option in
+                       title: { Text($0.title) }, choose: choose) { option in
             WindowSketch(palette: palette, navigation: option)
         }
     }
@@ -584,7 +622,8 @@ private struct BackdropChoices: View {
 
     var body: some View {
         PictureChoices(label: "Now Playing Backdrop", options: BackdropOption.allCases, selection: selection,
-                       title: \.title, badged: { SettingsStore.needsPro($0) && !proActive }, choose: choose) { option in
+                       title: { Text($0.title) }, badged: { SettingsStore.needsPro($0) && !proActive },
+                       choose: choose) { option in
             preview(option)
         }
     }

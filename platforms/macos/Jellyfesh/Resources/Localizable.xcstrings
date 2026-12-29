@@ -2641,6 +2641,28 @@
         }
       }
     },
+    "Bar": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "バー"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "横条"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "橫條"
+          }
+        }
+      }
+    },
     "Bass Boost": {
       "localizations": {
         "ja": {
@@ -2901,6 +2923,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "取消"
+          }
+        }
+      }
+    },
+    "Capsule": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カプセル"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "胶囊"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "膠囊"
+          }
+        }
+      }
+    },
+    "Card": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カード"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "卡片"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "卡片"
           }
         }
       }
@@ -4841,6 +4907,50 @@
         }
       }
     },
+    "Drag the mini player’s edge for any other size.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ミニプレーヤーの端をドラッグすると、好きな大きさにできます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拖动迷你播放器的边缘即可调成其他大小。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拖曳迷你播放器的邊緣即可調成其他大小。"
+          }
+        }
+      }
+    },
+    "Dragged to an edge, the mini player slides out of sight until you point at its tab.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面の端までドラッグすると、ミニプレーヤーは隠れます。端に残るつまみにポインタを合わせると戻ります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将迷你播放器拖到屏幕边缘后，它会滑出视线；指向边缘的小标签即可让它回来。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "將迷你播放器拖到螢幕邊緣後，它會滑出視線；指向邊緣的小標籤即可讓它回來。"
+          }
+        }
+      }
+    },
     "Easy Listening": {
       "localizations": {
         "ja": {
@@ -6047,6 +6157,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "隱藏正在播放"
+          }
+        }
+      }
+    },
+    "Hide at the Screen’s Edge": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面の端に隠す"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在屏幕边缘隐藏"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在螢幕邊緣隱藏"
           }
         }
       }
@@ -9461,6 +9593,28 @@
         }
       }
     },
+    "Open Jellyfesh": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jellyfesh を開く"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开 Jellyfesh"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開啟 Jellyfesh"
+          }
+        }
+      }
+    },
     "Open Mini Player": {
       "localizations": {
         "ja": {
@@ -11859,6 +12013,28 @@
         }
       }
     },
+    "Rounded": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "角丸"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "圆角"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "圓角"
+          }
+        }
+      }
+    },
     "Royal": {
       "localizations": {
         "ja": {
@@ -12387,6 +12563,28 @@
         }
       }
     },
+    "Shape": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "形"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "形状"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "形狀"
+          }
+        }
+      }
+    },
     "Shelves": {
       "localizations": {
         "ja": {
@@ -12449,6 +12647,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "顯示歌詞行"
+          }
+        }
+      }
+    },
+    "Show Mini Player": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ミニプレーヤーを表示"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示迷你播放器"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "顯示迷你播放器"
           }
         }
       }
@@ -13563,6 +13783,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "已用空間"
+          }
+        }
+      }
+    },
+    "Square": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "四角"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "方角"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "方角"
           }
         }
       }

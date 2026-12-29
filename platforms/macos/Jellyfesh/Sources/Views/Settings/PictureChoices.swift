@@ -9,7 +9,7 @@ struct PictureChoices<Value: Hashable, Picture: View>: View {
     var label: LocalizedStringKey
     var options: [Value]
     var selection: Value
-    var title: (Value) -> LocalizedStringKey
+    var title: (Value) -> Text
     /// The choices that carry the Pro badge.
     var badged: (Value) -> Bool = { _ in false }
     var choose: (Value) -> Void
@@ -41,14 +41,14 @@ struct PictureChoices<Value: Hashable, Picture: View>: View {
                                         .offset(x: 4, y: -4)
                                 }
                             }
-                        Text(title(option))
+                        title(option)
                             .lookFont(size: 11, weight: chosen ? .semibold : .regular)
                             .foregroundStyle(palette[chosen ? Tokens.Accent.accentText : Tokens.Ink.ink70])
                     }
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(Text(title(option)))
+                .accessibilityLabel(title(option))
                 .accessibilityAddTraits(chosen ? [.isButton, .isSelected] : .isButton)
             }
         }
@@ -147,5 +147,77 @@ struct WindowSketch: View {
         .padding(6)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(palette[Tokens.Field.sky])
+    }
+}
+
+/// The mini player in one of its layouts and shapes, drawn small over the field.
+struct MiniPlayerSketch: View {
+    var layout: MiniPlayerLayoutOption
+    var shape: MiniPlayerShapeOption
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        ZStack {
+            palette[Tokens.Field.sky]
+            switch layout {
+            case .card:
+                window(CGSize(width: 54, height: 22)) {
+                    HStack(spacing: 4) {
+                        cover(14)
+                        VStack(alignment: .leading, spacing: 3) {
+                            line(20, Tokens.Ink.ink70)
+                            line(14, Tokens.Ink.ink30)
+                            Circle().fill(palette[Tokens.Accent.accent]).frame(width: 5, height: 5)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 4)
+                }
+            case .cover:
+                window(CGSize(width: 32, height: 32)) { cover(32) }
+            case .bar:
+                window(CGSize(width: 58, height: 12)) {
+                    HStack(spacing: 4) {
+                        cover(8)
+                        line(22, Tokens.Ink.ink70)
+                        Spacer(minLength: 0)
+                        Circle().fill(palette[Tokens.Accent.accent]).frame(width: 5, height: 5)
+                    }
+                    .padding(.leading, 2)
+                    .padding(.trailing, 5)
+                }
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func window<Content: View>(_ size: CGSize, @ViewBuilder content: () -> Content) -> some View {
+        let outline = RoundedRectangle(cornerRadius: corner(of: size.height, rounded: 5), style: .circular)
+        return content()
+            .frame(width: size.width, height: size.height)
+            .background(palette[Tokens.Glass.cloud])
+            .clipShape(outline)
+            .shadow(color: .black.opacity(0.18), radius: 2, y: 1)
+    }
+
+    /// The song's cover, in the accent.
+    private func cover(_ side: CGFloat) -> some View {
+        LinearGradient(colors: [palette[Tokens.Accent.accent], palette[Tokens.Field.aurora2]],
+                       startPoint: .topLeading, endPoint: .bottomTrailing)
+            .frame(width: side, height: side)
+            .clipShape(RoundedRectangle(cornerRadius: corner(of: side, rounded: 3), style: .circular))
+    }
+
+    private func line(_ width: CGFloat, _ ink: ThemeColorKey) -> some View {
+        Capsule().fill(palette[ink]).frame(width: width, height: 2.5)
+    }
+
+    private func corner(of height: CGFloat, rounded: CGFloat) -> CGFloat {
+        switch shape {
+        case .rounded: return rounded
+        case .square: return 0
+        case .capsule: return height / 2
+        }
     }
 }

@@ -132,25 +132,33 @@ extension SettingsRow {
     }
 }
 
-/// A switch row: the label and its help, and the switch at the end.
+/// A switch row: the label and its help, and the switch at the end, after the Pro badge of a switch that
+/// needs Jellyfesh Pro while Pro is inactive.
 struct SettingsToggleRow: View {
     var title: LocalizedStringKey
     var help: LocalizedStringKey?
+    var badged: Bool
     @Binding var isOn: Bool
 
-    init(_ title: LocalizedStringKey, help: LocalizedStringKey? = nil, isOn: Binding<Bool>) {
+    init(_ title: LocalizedStringKey, help: LocalizedStringKey? = nil, badged: Bool = false, isOn: Binding<Bool>) {
         self.title = title
         self.help = help
+        self.badged = badged
         _isOn = isOn
     }
 
     var body: some View {
         SettingsRow(title, help: help) {
-            Toggle(isOn: $isOn) {
-                Text(title)
+            HStack(spacing: Tokens.Space.s2) {
+                if badged {
+                    ProBadge()
+                }
+                Toggle(isOn: $isOn) {
+                    Text(title)
+                }
+                .toggleStyle(.switch)
+                .labelsHidden()
             }
-            .toggleStyle(.switch)
-            .labelsHidden()
         }
         .accessibilityElement(children: .combine)
     }
