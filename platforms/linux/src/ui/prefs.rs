@@ -72,6 +72,21 @@ pub(crate) fn group_with_buttons(title: &str, buttons: &impl IsA<gtk::Widget>) -
     group
 }
 
+/// A settings page's slider, which leaves the wheel to the page: the pointer
+/// comes to rest on one while the person scrolls by, and must not move it. It
+/// is dragged, or set with the arrow keys.
+pub(crate) fn slider(orientation: gtk::Orientation, (min, max, step): (f64, f64, f64)) -> gtk::Scale {
+    let scale = gtk::Scale::with_range(orientation, min, max, step);
+    let controllers = scale.observe_controllers();
+    let wheels: Vec<gtk::EventControllerScroll> = (0..controllers.n_items())
+        .filter_map(|i| controllers.item(i).and_downcast())
+        .collect();
+    for wheel in &wheels {
+        scale.remove_controller(wheel);
+    }
+    scale
+}
+
 /// A combo row over fixed choices, its drop-down under its title when the
 /// row is narrow ([`wrap_row`]).
 pub(crate) fn combo(title: &str, subtitle: Option<&str>, choices: &[String]) -> adw::ComboRow {
@@ -541,7 +556,7 @@ pub fn appearance_page() -> gtk::Box {
         &tr("Transparency"),
         Some(&tr("How much of the background shows through the glass.")),
     );
-    let transparency = gtk::Scale::with_range(gtk::Orientation::Horizontal, 0.0, 100.0, 1.0);
+    let transparency = slider(gtk::Orientation::Horizontal, (0.0, 100.0, 1.0));
     transparency.set_hexpand(true);
     transparency.set_draw_value(false);
     transparency.set_round_digits(0);
@@ -1377,7 +1392,7 @@ pub fn playback_page() -> gtk::Box {
     let mut sliders = Vec::new();
     for band in &EqSettings::flat().bands {
         let freq = band.freq_hz;
-        let scale = gtk::Scale::with_range(gtk::Orientation::Vertical, -range, range, 0.5);
+        let scale = slider(gtk::Orientation::Vertical, (-range, range, 0.5));
         scale.set_inverted(true);
         scale.set_height_request(140);
         // It catches at 0 dB. A mark on each side: with one alone the band

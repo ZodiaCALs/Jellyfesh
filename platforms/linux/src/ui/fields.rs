@@ -428,7 +428,7 @@ fn slider_row(
     current: Option<&Value>,
 ) -> gtk::Widget {
     let row = adw::ActionRow::builder().title(title).build();
-    let scale = gtk::Scale::with_range(gtk::Orientation::Horizontal, min, max, step);
+    let scale = crate::ui::prefs::slider(gtk::Orientation::Horizontal, (min, max, step));
     scale.set_width_request(200);
     scale.set_valign(gtk::Align::Center);
     scale.set_draw_value(true);
