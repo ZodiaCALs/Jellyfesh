@@ -32,7 +32,7 @@ struct ScreenshotScene {
     /// What happens once that has settled, as a pointer comes to a line that is there.
     var then: (@MainActor (_ props: SceneProps) -> Void)?
 
-    static let all: [ScreenshotScene] = lyrics + buttons + layouts + sheets
+    static let all: [ScreenshotScene] = lyrics + buttons + layouts + busySources + sheets
 
     // MARK: Lyrics
 
@@ -192,6 +192,41 @@ struct ScreenshotScene {
         place("home-compact-phone-light", .home, size: CGSize(width: 700, height: 760), settings: compact),
         place("home-compact-large-type-light", .home, size: CGSize(width: 1180, height: 760), settings: compact,
               look: largeType),
+    ]
+
+    // MARK: Busy sources
+
+    static let busySources: [ScreenshotScene] = [
+        ScreenshotScene(name: "busy-waiting-light", inOwnWindow: true) { model, _, _ in
+            model.handle([.collectionLoading(BusySourceSheet.waiting)])
+        },
+        // Over Now Playing, whose bar is under it.
+        ScreenshotScene(name: "busy-waiting-dark", dark: true) { model, _, _ in
+            model.router.showNowPlaying(true, panel: .queue, reduceMotion: true)
+            model.handle([.collectionLoading(BusySourceSheet.waiting)])
+        },
+        // Under the top bar.
+        ScreenshotScene(name: "busy-ended-early-light") { model, sample, _ in
+            model.handle([sample.settings(bar), .collectionLoading(BusySourceSheet.endedEarly)])
+        },
+        ScreenshotScene(name: "busy-ended-early-dark", dark: true, inOwnWindow: true) { model, _, _ in
+            model.handle([.collectionLoading(BusySourceSheet.endedEarly)])
+        },
+        // A source's page, which waited for a few seconds first.
+        ScreenshotScene(name: "busy-page-light") { model, _, _ in
+            model.handle([.sources(PluginGuideSample.sources)])
+            model.router.open(.browse(plugin: "org.jellyfesh.jellyfin", node: nil, title: "Jellyfin"))
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(700))
+                guard let client = model.client as? FakeCoreClient,
+                      let asked = client.sent.lastIndex(where: { if case .browse = $0 { true } else { false } })
+                else { return }
+                // A command's number is its place among those sent.
+                model.handle([.browsePage(BrowseBatch(request: CommandID(asked + 1), plugin: "org.jellyfesh.jellyfin",
+                                                      node: nil, items: [], nextPage: nil,
+                                                      error: "Jellyfin is busy. Try again in a minute."))])
+            }
+        },
     ]
 
     // MARK: Sheets (the picture is the sheet's own window)

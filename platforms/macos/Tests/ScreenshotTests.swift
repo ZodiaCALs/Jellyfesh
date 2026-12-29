@@ -65,6 +65,7 @@ final class ScreenshotTests: XCTestCase {
             await shootPluginGuide(folder: folder)
             await shootSignInDevice(folder: folder)
             await shootOpening(folder: folder)
+            await shootBusySources(sample: sample, folder: folder)
             try finish(folder: folder, media: media)
             return
         }
@@ -157,7 +158,23 @@ final class ScreenshotTests: XCTestCase {
         await shootPluginGuide(folder: folder)
         await shootSignInDevice(folder: folder)
         await shootOpening(folder: folder)
+        await shootBusySources(sample: sample, folder: folder)
         try finish(folder: folder, media: media)
+    }
+
+    /// The notices of a source's long list (BusySourcePictures.swift).
+    private func shootBusySources(sample: SampleLibrary, folder: URL) async {
+        for sheet in BusySourceSheet.all {
+            let model = AppModel(client: FakeCoreClient())
+            model.start()
+            model.handle([sample.look { look in
+                look.customized = sheet.largeType
+                look.textScale = sheet.largeType ? 1.3 : 1
+            }])
+            await shoot(BusySourceSheetView(stores: sheet.stores()).stores(model), as: sheet.name,
+                        size: BusySourceSheet.size, dark: sheet.dark, folder: folder)
+            model.shutdown()
+        }
     }
 
     /// Customize's Shortcut Keys (ShortcutKeyPictures.swift).
@@ -282,6 +299,11 @@ final class ScreenshotTests: XCTestCase {
         props?.locale = Locale(identifier: "en")
         if model.pluginGuide.shown { model.pluginGuide.close(settings: model.settings) }
         model.router.infoRequest = nil
+        // The notice of a long list goes with the list.
+        if let list = model.gathering.progress?.request {
+            model.gathering.apply(CollectionLoadingProgress(request: list, loaded: 0, total: nil, limit: 0, done: true,
+                                                            capped: false))
+        }
         model.router.showNowPlaying(false, reduceMotion: true)
         model.search.text = ""
         model.search.clear()
