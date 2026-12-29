@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Microsoft.UI.Composition;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
 using WinRT.Interop;
@@ -87,8 +88,16 @@ internal static unsafe partial class ClearWindow
         return Win32.DefSubclassProc(hwnd, message, wParam, lParam);
     }
 
-    /// <summary>A system backdrop that draws nothing.</summary>
-    private sealed partial class NoBackdrop : SystemBackdrop;
+    /// <summary>
+    /// A system backdrop that draws nothing, whatever the theme and whether its window is the active one: what
+    /// WinUI does by itself when one of them changes fails for a window without a backdrop of WinUI's.
+    /// </summary>
+    private sealed partial class NoBackdrop : SystemBackdrop
+    {
+        protected override void OnDefaultSystemBackdropConfigurationChanged(ICompositionSupportsSystemBackdrop target, XamlRoot xamlRoot)
+        {
+        }
+    }
 
     [StructLayout(LayoutKind.Sequential)]
     private struct Bounds
