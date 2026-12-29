@@ -32,7 +32,7 @@ internal static class ProDialogs
             DefaultButton = ContentDialogButton.Close,
         };
 
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        var actions = DialogParts.Row();
         if (pro.CanBuy)
         {
             actions.Children.Add(Button(pro.BuyLabel, accent: true, async () => await pro.BuyCommand.ExecuteAsync(null)));
@@ -57,10 +57,9 @@ internal static class ProDialogs
 
         if (pro.Links is { } links)
         {
-            var legal = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
-            legal.Children.Add(Link(l.Get("Legal_LicenceAgreementLabel"), () => pro.OpenLicenceAgreementCommand.Execute(null)));
-            legal.Children.Add(Link(l.Get("Legal_PrivacyPolicyLabel"), () => pro.OpenPrivacyPolicyCommand.Execute(null)));
-            panel.Children.Add(legal);
+            panel.Children.Add(DialogParts.Row(
+                DialogParts.Link(l.Get("Legal_LicenceAgreementLabel"), () => pro.OpenLicenceAgreementCommand.Execute(null)),
+                DialogParts.Link(l.Get("Legal_PrivacyPolicyLabel"), () => pro.OpenPrivacyPolicyCommand.Execute(null))));
         }
 
         // Pro bought or restored meanwhile: the sheet has done its work.
@@ -159,13 +158,7 @@ internal static class ProDialogs
 
     private static Button Button(string text, bool accent, Func<Task> click)
     {
-        var button = new Button { Content = text };
-        if (Application.Current.Resources.TryGetValue(accent ? "JfAccentPillStyle" : "JfChipButtonStyle", out var style) && style is Style s)
-        {
-            button.Style = s;
-        }
-
-        button.Click += async (_, _) =>
+        async void Run()
         {
             try
             {
@@ -176,14 +169,8 @@ internal static class ProDialogs
                 // async void: an exception would end the app.
                 AppLog.Write($"{text} failed", e);
             }
-        };
-        return button;
-    }
+        }
 
-    private static HyperlinkButton Link(string text, Action open)
-    {
-        var link = new HyperlinkButton { Content = text };
-        link.Click += (_, _) => open();
-        return link;
+        return DialogParts.Button(text, Run, accent ? "JfAccentPillStyle" : "JfPillStyle");
     }
 }

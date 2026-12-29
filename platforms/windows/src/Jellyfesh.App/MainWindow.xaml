@@ -82,16 +82,14 @@
                 <Button
                     x:Name="RefreshButton"
                     x:Uid="Refresh_Button"
-                    Width="40"
-                    Height="32"
-                    Margin="0,0,4,0"
+                    Margin="0,0,8,0"
                     AutomationProperties.Name="Refresh"
                     Click="OnRefreshClick"
-                    Style="{StaticResource JfIconButtonStyle}"
+                    Style="{StaticResource JfPageCircleStyle}"
                     ToolTipService.ToolTip="Refresh"
                     Visibility="Collapsed">
                     <Grid>
-                        <controls:StrokeIcon x:Name="RefreshIcon" Data="{StaticResource IconRefresh}" Size="16" />
+                        <controls:StrokeIcon x:Name="RefreshIcon" Data="{StaticResource IconRefresh}" />
                         <ProgressRing x:Name="RefreshRing" Width="16" Height="16" IsActive="False" Visibility="Collapsed" />
                     </Grid>
                 </Button>
@@ -163,7 +161,7 @@
                     VerticalScrollBarVisibility="Disabled"
                     VerticalScrollMode="Disabled"
                     Visibility="Collapsed">
-                    <Border Padding="4" HorizontalAlignment="Left" Background="{ThemeResource JfFill}" th:Corners.Fit="True" CornerRadius="{StaticResource JfFullRadius}">
+                    <Border HorizontalAlignment="Left" Style="{StaticResource JfTabTrackStyle}">
                         <StackPanel x:Name="LibraryTabs" x:Uid="Sidebar_LibraryTabs" AutomationProperties.Name="Library" Orientation="Horizontal" Spacing="4" />
                     </Border>
                 </ScrollViewer>

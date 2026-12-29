@@ -27,7 +27,7 @@ internal sealed partial class DesktopLyricsWindow : Window
     private readonly LyricsBarPresenter _bar;
     private readonly LyricsBarLine _current = new() { LineFontSize = 30 };
     private readonly LyricsBarLine _next = new() { LineFontSize = 20, Dim = true };
-    private readonly StackPanel _tools = new() { Orientation = Orientation.Horizontal, Spacing = 4, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Opacity = 0 };
+    private readonly StackPanel _tools = new() { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(8), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Opacity = 0 };
     private readonly nint _hwnd;
 
     /// <summary>The colour the current line's words light up in (the look's, or the accent).</summary>
@@ -46,8 +46,8 @@ internal sealed partial class DesktopLyricsWindow : Window
         var lines = new StackPanel { Spacing = 6, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(24, 12, 24, 12) };
         lines.Children.Add(_current);
         lines.Children.Add(_next);
-        var lockButton = Tool("", l.Get("DesktopLyrics_Lock"), () => Lock(true));
-        var closeButton = Tool("", l.Get("DesktopLyrics_Close"), close);
+        var lockButton = Tool("IconLock", l.Get("DesktopLyrics_Lock"), () => Lock(true));
+        var closeButton = Tool("IconClose", l.Get("DesktopLyrics_Close"), close);
         _tools.Children.Add(lockButton);
         _tools.Children.Add(closeButton);
         var root = new Grid { Background = new SolidColorBrush(Colors.Transparent) };
@@ -163,12 +163,7 @@ internal sealed partial class DesktopLyricsWindow : Window
 
     private static Button Tool(string glyph, string name, Action click)
     {
-        var button = new Button { Content = new FontIcon { Glyph = glyph, FontSize = 14 }, Padding = new Thickness(8) };
-        if (Application.Current.Resources.TryGetValue("JfIconButtonStyle", out var style) && style is Style s)
-        {
-            button.Style = s;
-        }
-
+        var button = new Button { Content = new StrokeIcon { Data = Bind.Glyph(glyph) }, Style = (Style)Application.Current.Resources["JfSmallCircleStyle"] };
         AutomationProperties.SetName(button, name);
         ToolTipService.SetToolTip(button, name);
         button.Click += (_, _) => click();

@@ -30,7 +30,7 @@
         <StackPanel x:Name="QrPanel" Spacing="12" Visibility="Collapsed">
             <TextBlock Style="{StaticResource JfBodyText}" Text="{x:Bind Flow.QrHint, Mode=OneWay}" />
             <controls:QrCodeView Width="248" Height="248" HorizontalAlignment="Center" AutomationProperties.Name="QR code" x:Uid="SignIn_QrCode" Code="{x:Bind Flow.Qr, Mode=OneWay}" />
-            <Button x:Uid="SignIn_CopyLink" HorizontalAlignment="Center" Command="{x:Bind Flow.CopyLinkCommand}" Content="Copy the Link Instead" Style="{StaticResource JfChipButtonStyle}" />
+            <Button x:Uid="SignIn_CopyLink" HorizontalAlignment="Center" Command="{x:Bind Flow.CopyLinkCommand}" Content="Copy the Link Instead" Style="{StaticResource JfPillStyle}" />
         </StackPanel>
 
         <!-- Jellyfin's Quick Connect: the code large and selectable, read out a character at a time, the plugin's words for where to enter it. -->
@@ -67,8 +67,8 @@
         <StackPanel x:Name="UrlPanel" Spacing="12" Visibility="Collapsed">
             <TextBlock x:Uid="SignIn_Browser" Style="{StaticResource JfBodyText}" Text="Continue in your browser. Come back here when you are done." />
             <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button x:Uid="SignIn_OpenAgain" Command="{x:Bind Flow.OpenBrowserCommand}" Content="Open Browser Again" Style="{StaticResource JfChipButtonStyle}" />
-                <Button x:Uid="SignIn_CopyLinkShort" Command="{x:Bind Flow.CopyLinkCommand}" Content="Copy the Link" Style="{StaticResource JfChipButtonStyle}" />
+                <Button x:Uid="SignIn_OpenAgain" Command="{x:Bind Flow.OpenBrowserCommand}" Content="Open Browser Again" Style="{StaticResource JfPillStyle}" />
+                <Button x:Uid="SignIn_CopyLinkShort" Command="{x:Bind Flow.CopyLinkCommand}" Content="Copy the Link" Style="{StaticResource JfPillStyle}" />
             </StackPanel>
         </StackPanel>
 

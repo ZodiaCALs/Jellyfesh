@@ -1051,7 +1051,7 @@ public sealed partial class MainWindow : Window
         _libraryTabs.Clear();
         foreach (var tag in LookRules.LibraryTags(look))
         {
-            var item = MakePlace(tag, "JfLibraryTabStyle", "LibraryTabs");
+            var item = MakePlace(tag, "JfTabStyle", "LibraryTabs");
             LibraryTabs.Children.Add(item);
             _libraryTabs[tag] = item;
         }
@@ -1231,12 +1231,15 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    /// <summary>
+    /// Refresh stays enabled while the page reloads: disabled it would lose the keyboard's focus and
+    /// dim its ring. The page takes no second refresh meanwhile (PageViewModel.Refresh).
+    /// </summary>
     private void ShowRefresh()
     {
         var model = _refreshModel;
         var busy = model is { IsRefreshing: true };
         RefreshButton.Visibility = model is { CanRefresh: true } && !_nowPlayingOpen ? Visibility.Visible : Visibility.Collapsed;
-        RefreshButton.IsEnabled = !busy;
         RefreshIcon.Visibility = busy ? Visibility.Collapsed : Visibility.Visible;
         RefreshRing.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
         RefreshRing.IsActive = busy;

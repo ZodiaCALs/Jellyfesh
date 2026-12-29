@@ -38,7 +38,7 @@
                     </Grid.ColumnDefinitions>
                     <TextBlock x:Uid="Playlists_Title" AutomationProperties.HeadingLevel="Level1" FontSize="{x:Bind Layout.TitleSize, Mode=OneWay}" Style="{StaticResource JfLargeTitleText}" Text="Playlists" />
                     <Button x:Uid="Playlists_New" Grid.Column="1" VerticalAlignment="Center" Command="{x:Bind ViewModel.CreateCommand}" Content="New Playlist…" Style="{StaticResource JfAccentPillStyle}" />
-                    <Button x:Uid="Playlists_Import" Grid.Column="2" VerticalAlignment="Center" Command="{x:Bind ViewModel.ImportCommand}" Content="Import Playlist…" Style="{StaticResource JfChipButtonStyle}" />
+                    <Button x:Uid="Playlists_Import" Grid.Column="2" VerticalAlignment="Center" Command="{x:Bind ViewModel.ImportCommand}" Content="Import Playlist…" Style="{StaticResource JfPagePillStyle}" />
                 </Grid>
             </ListView.Header>
             <ListView.Footer>

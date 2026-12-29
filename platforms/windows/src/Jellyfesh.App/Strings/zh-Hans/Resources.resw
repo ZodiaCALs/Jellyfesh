@@ -1906,7 +1906,7 @@
   <data name="Playback_ReplayGainAlbum.Content" xml:space="preserve">
     <value>专辑</value>
   </data>
-  <data name="Playback_ReplayGainChoice.Header" xml:space="preserve">
+  <data name="Playback_ReplayGainLabel.Text" xml:space="preserve">
     <value>ReplayGain</value>
   </data>
   <data name="Playback_ReplayGainChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">

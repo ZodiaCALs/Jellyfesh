@@ -11,9 +11,9 @@ namespace Jellyfesh.Tests;
 /// compiler runs only on Windows): radii as macOS draws them (Drawing.CornerFit, Theming/Corners),
 /// never an ellipse; no keyboard accelerator shown as a tooltip.
 /// </summary>
-public partial class ShapesAndXamlTests
+public class ShapesAndXamlTests
 {
-    private static readonly string AppFolder = Contract.PathOf("platforms", "windows", "src", "Jellyfesh.App");
+    private static readonly string AppFolder = AppXaml.Folder;
 
     [Fact]
     public void A_radius_is_at_most_half_the_shorter_side()
@@ -71,7 +71,7 @@ public partial class ShapesAndXamlTests
         // WinUI shows an element's first accelerator as a tooltip under the pointer: v0.1.1 showed
         // "Space" over Settings and "Esc" over the lyrics.
         var hosts = 0;
-        foreach (var (file, element) in Elements())
+        foreach (var (file, element) in AppXaml.Elements())
         {
             if (!element.Elements().Any(c => c.Name.LocalName.EndsWith(".KeyboardAccelerators", StringComparison.Ordinal)))
             {
@@ -92,10 +92,10 @@ public partial class ShapesAndXamlTests
     {
         // As on the Mac and the other apps: a tooltip is the control's name; shortcuts are in docs/ui.md's Keys and the menus.
         var shortcut = new Regex(@"\((?:Ctrl|Shift|Alt|Esc|Space|F\d)", RegexOptions.CultureInvariant);
-        foreach (var (file, element) in Elements())
+        foreach (var (file, element) in AppXaml.Elements())
         {
             var tip = (string?)element.Attribute(XName.Get("ToolTipService.ToolTip"));
-            Assert.False(tip is not null && shortcut.IsMatch(tip), $"{file}: {Describe(element)} names a shortcut in its tooltip: {tip}");
+            Assert.False(tip is not null && shortcut.IsMatch(tip), $"{file}: {AppXaml.Describe(element)} names a shortcut in its tooltip: {tip}");
         }
 
         foreach (var resw in Directory.EnumerateFiles(Path.Combine(AppFolder, "Strings"), "Resources.resw", SearchOption.AllDirectories))
@@ -118,17 +118,17 @@ public partial class ShapesAndXamlTests
         // or by its style. Template parts whose radius comes from their control follow its fit.
         var fitted = FittedStyles();
         var full = 0;
-        foreach (var (file, element) in Elements())
+        foreach (var (file, element) in AppXaml.Elements())
         {
             bool hasFit;
             if (element.Name.LocalName == "Style")
             {
-                if (Setter(element, "CornerRadius") is not { } styled || !IsFull(styled))
+                if (AppXaml.Setter(element, "CornerRadius") is not { } styled || !IsFull(styled))
                 {
                     continue;
                 }
 
-                hasFit = fitted.Contains(Key(element) ?? string.Empty);
+                hasFit = fitted.Contains(AppXaml.Key(element) ?? string.Empty);
             }
             else
             {
@@ -137,12 +137,12 @@ public partial class ShapesAndXamlTests
                     continue;
                 }
 
-                hasFit = (string?)element.Attribute(XName.Get("Corners.Fit", ThemingNamespace)) == "True"
-                    || ((string?)element.Attribute("Style") is { } style && fitted.Contains(StyleKey().Match(style).Groups[1].Value));
+                hasFit = (string?)element.Attribute(XName.Get("Corners.Fit", AppXaml.ThemingNamespace)) == "True"
+                    || (AppXaml.StyleOf(element) is { } style && fitted.Contains(style));
             }
 
             full++;
-            Assert.True(hasFit, $"{file}: {Describe(element)} has a full radius but is not fitted (th:Corners.Fit)");
+            Assert.True(hasFit, $"{file}: {AppXaml.Describe(element)} has a full radius but is not fitted (th:Corners.Fit)");
         }
 
         Assert.True(full >= 20, $"found {full} full radii");
@@ -160,10 +160,6 @@ public partial class ShapesAndXamlTests
         Assert.Contains("JfVeilCapsuleStyle", string.Join(",", FittedStyles()));
     }
 
-    private const string ThemingNamespace = "using:Jellyfesh.App.Theming";
-
-    private const string XamlNamespace = "http://schemas.microsoft.com/winfx/2006/xaml";
-
     private static bool IsFull(string radius) =>
         radius.Contains("Radius.Full", StringComparison.Ordinal) || radius.Contains("JfFullRadius", StringComparison.Ordinal)
         || (double.TryParse(radius, System.Globalization.CultureInfo.InvariantCulture, out var r) && r >= 100);
@@ -171,59 +167,7 @@ public partial class ShapesAndXamlTests
     /// <summary>Styles that set th:Corners.Fit, and those based on them.</summary>
     private static HashSet<string> FittedStyles()
     {
-        var styles = Elements().Select(e => e.Element).Where(e => e.Name.LocalName == "Style" && Key(e) is not null).ToList();
-        var fitted = new HashSet<string>(StringComparer.Ordinal);
-        bool changed;
-        do
-        {
-            changed = false;
-            foreach (var style in styles)
-            {
-                var key = Key(style)!;
-                var baseKey = (string?)style.Attribute("BasedOn") is { } basedOn ? StyleKey().Match(basedOn).Groups[1].Value : null;
-                if (!fitted.Contains(key) && (Setter(style, "th:Corners.Fit") == "True" || (baseKey is not null && fitted.Contains(baseKey))))
-                {
-                    fitted.Add(key);
-                    changed = true;
-                }
-            }
-        }
-        while (changed);
-        return fitted;
+        var styles = AppXaml.Styles();
+        return [.. styles.Keys.Where(key => AppXaml.Value(styles, key, "th:Corners.Fit") == "True")];
     }
-
-    private static string? Key(XElement element) => (string?)element.Attribute(XName.Get("Key", XamlNamespace));
-
-    /// <summary>The value of a style's setter for <paramref name="property"/>.</summary>
-    private static string? Setter(XElement style, string property) =>
-        style.Elements().Where(e => e.Name.LocalName == "Setter" && (string?)e.Attribute("Property") == property).Select(e => (string?)e.Attribute("Value")).FirstOrDefault();
-
-    private static string Describe(XElement element)
-    {
-        var name = (string?)element.Attribute(XName.Get("Name", XamlNamespace)) ?? Key(element);
-        return element.Name.LocalName + (name is null ? string.Empty : $" {name}") + $" (line {((System.Xml.IXmlLineInfo)element).LineNumber})";
-    }
-
-    private static IEnumerable<(string File, XElement Element)> Elements()
-    {
-        foreach (var path in Directory.EnumerateFiles(AppFolder, "*.xaml", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
-        {
-            if (path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
-                || path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
-            {
-                continue;
-            }
-
-            var document = XDocument.Load(path, LoadOptions.SetLineInfo);
-            var name = Path.GetRelativePath(AppFolder, path);
-            foreach (var element in document.Descendants())
-            {
-                yield return (name, element);
-            }
-        }
-    }
-
-    /// <summary>The key in "{StaticResource JfChipButtonStyle}".</summary>
-    [GeneratedRegex(@"(\w+)\}?$")]
-    private static partial Regex StyleKey();
 }

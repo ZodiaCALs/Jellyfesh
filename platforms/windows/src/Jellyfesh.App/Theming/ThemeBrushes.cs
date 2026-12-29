@@ -32,6 +32,7 @@ internal static class ThemeBrushes
     private static readonly Dictionary<string, AcrylicBrush> Glass = [];
     private static readonly List<(RadialGradientBrush Brush, string Color, double Alpha)> Auroras = [];
     private static readonly SolidColorBrush MistSurface = new();
+    private static readonly SolidColorBrush VeilSurface = new();
     private static readonly AcrylicBrush Panel = new();
     private static PanelMaterial _panelMaterial = PanelMaterial.Solid;
     private static readonly LinearGradientBrush ContentFade = new() { StartPoint = new Windows.Foundation.Point(0, 0), EndPoint = new Windows.Foundation.Point(0, 1) };
@@ -66,6 +67,10 @@ internal static class ThemeBrushes
         // Grouped surfaces (Settings groups, cards): the Mist tint without live blur (Luminous), so a
         // screen stays within the glass budget.
         resources["JfMistSurface"] = MistSurface;
+
+        // What stands on Now Playing's stage beside the dock: the Veil tint without a live blur, over a
+        // backdrop that is a blurred picture already (ADR-0039: the dock is the one live blur there).
+        resources["JfVeilSurface"] = VeilSurface;
 
         // Menus and popovers (the song menu, More, the quality menu, Devices, the volume) on the
         // Panel Material, more opaque than the Veil bar they open over.
@@ -259,23 +264,30 @@ internal static class ThemeBrushes
 
     /// <summary>
     /// The brushes that follow the glass setting without being glass: grouped surfaces in the Mist
-    /// tint at its glass alpha (solid Cloud when glass is off), and the fade above the player.
+    /// tint and the stage's buttons in the Veil tint, each at its glass alpha (solid Cloud when glass
+    /// is off), and the fade above the player.
     /// </summary>
     private static void ApplySurfaces()
     {
-        if (!Solid.TryGetValue("JfTintMist", out var mist) || !Solid.TryGetValue("JfCloud", out var cloud) || !Solid.TryGetValue("JfSky", out var sky))
+        if (!Solid.TryGetValue("JfTintMist", out var mist) || !Solid.TryGetValue("JfTintVeil", out var veil)
+            || !Solid.TryGetValue("JfCloud", out var cloud) || !Solid.TryGetValue("JfSky", out var sky))
         {
             return; // during Install
         }
 
-        var tint = StyleTint() ?? mist.Color;
-        var alpha = global::Jellyfesh.Shared.Glass.Alpha(GlassStyles.StyledAlpha(mist.Color.A / 255f, _recipe), _transparency);
-        MistSurface.Color = _solidGlass || alpha >= 0.999f
-            ? cloud.Color
-            : Color.FromArgb((byte)Math.Round(alpha * 255), tint.R, tint.G, tint.B);
+        MistSurface.Color = Surface(mist.Color, cloud.Color);
+        VeilSurface.Color = Surface(veil.Color, cloud.Color);
         var c = sky.Color;
         ContentFade.GradientStops[0].Color = Color.FromArgb(0, c.R, c.G, c.B);
         ContentFade.GradientStops[1].Color = Color.FromArgb(178, c.R, c.G, c.B);
+    }
+
+    /// <summary>A grade's tint at its glass alpha, for a surface without a live blur; solid Cloud when glass is off or opaque.</summary>
+    private static Color Surface(Color grade, Color cloud)
+    {
+        var tint = StyleTint() ?? grade;
+        var alpha = global::Jellyfesh.Shared.Glass.Alpha(GlassStyles.StyledAlpha(grade.A / 255f, _recipe), _transparency);
+        return _solidGlass || alpha >= 0.999f ? cloud : Color.FromArgb((byte)Math.Round(alpha * 255), tint.R, tint.G, tint.B);
     }
 
     /// <summary>The Panel Material in use: Frosted only while chosen and glass may be translucent, else solid Cloud.</summary>

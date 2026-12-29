@@ -1,0 +1,207 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
+using Jellyfesh.Tests.Support;
+using Jellyfesh.ViewModels;
+using Xunit;
+
+namespace Jellyfesh.Tests;
+
+/// <summary>
+/// One shape and one size for each kind of button (docs/ui.md, "Buttons (v0.1.2)"): Styles/Buttons.xaml
+/// has the design's sizes, every button of the app is one of its kinds, and no view gives one a size
+/// or a shape of its own. The app's XAML is read as text here; the smoke test looks at what is drawn.
+/// </summary>
+public class ButtonStylesTests
+{
+    /// <summary>What the design does not count as buttons: areas that act as one (a row, a card, a place, a picture to choose).</summary>
+    private static readonly string[] Areas = ["JfBareButtonStyle", "JfCardButtonStyle", "JfSidebarActionStyle", "JfChoiceTileStyle"];
+
+    private static readonly string[] Buttons = ["Button", "ToggleButton", "RepeatButton", "HyperlinkButton", "DropDownButton", "SplitButton", "ToggleSplitButton"];
+
+    /// <summary>What only a kind says. Where a button stands (margins, alignment) is its view's.</summary>
+    private static readonly string[] Look =
+        ["Width", "Height", "MinWidth", "MinHeight", "Padding", "CornerRadius", "FontSize", "FontWeight", "Background", "Foreground", "BorderBrush", "BorderThickness"];
+
+    // The table of docs/ui.md: a button with words is so high, with so much at its sides, so large its words.
+    [Theory]
+    [InlineData("JfPillStyle", 36, 18, 13, 96)]
+    [InlineData("JfPagePillStyle", 36, 18, 13, 96)]
+    [InlineData("JfAccentPillStyle", 36, 18, 13, 96)]
+    [InlineData("JfDangerPillStyle", 36, 18, 13, 96)]
+    [InlineData("JfSmallPillStyle", 28, 12, 12, 0)]
+    [InlineData("JfSmallAccentPillStyle", 28, 12, 12, 0)]
+    [InlineData("JfSmallDangerPillStyle", 28, 12, 12, 0)]
+    [InlineData("JfSmallPillToggleStyle", 28, 12, 12, 0)]
+    [InlineData("JfSmallPillLinkStyle", 28, 12, 12, 0)]
+    [InlineData("JfQualityBadgeStyle", 28, 12, 12, 0)]
+    [InlineData("JfStagePillStyle", 40, 18, 13, 0)]
+    public void Buttons_with_words_have_the_designs_size(string kind, double height, double sides, double words, double least)
+    {
+        var styles = AppXaml.Styles();
+        Assert.Equal(height, Number(styles, kind, "MinHeight"));
+        Assert.Equal(least, Number(styles, kind, "MinWidth"));
+        Assert.Equal(words, Number(styles, kind, "FontSize"));
+        Assert.Equal("SemiBold", AppXaml.Value(styles, kind, "FontWeight"));
+        var padding = AppXaml.Value(styles, kind, "Padding")!.Split(',');
+        Assert.Equal(sides, double.Parse(padding[0], CultureInfo.InvariantCulture) + Number(styles, kind, "BorderThickness"));
+        Assert.Equal("0", padding[1]);
+        Capsule(styles, kind);
+    }
+
+    // … and one with only an icon is a circle so large, its icon drawn so large.
+    [Theory]
+    [InlineData("JfLargeCircleStyle", 44, 18)]
+    [InlineData("JfLargeToggleCircleStyle", 44, 18)]
+    [InlineData("JfCapsulePlayStyle", 44, 18)]
+    [InlineData("JfBarCircleStyle", 40, 16)]
+    [InlineData("JfBarTransportStyle", 40, 16)]
+    [InlineData("JfBarToggleCircleStyle", 40, 16)]
+    [InlineData("JfStageCircleStyle", 40, 16)]
+    [InlineData("JfStageToggleCircleStyle", 40, 16)]
+    [InlineData("JfCoverCircleStyle", 40, 16)]
+    [InlineData("JfPageCircleStyle", 36, 15)]
+    [InlineData("JfHeartCircleStyle", 32, 13)]
+    [InlineData("JfSmallTransportStyle", 32, 13)]
+    [InlineData("JfSmallCircleStyle", 28, 13)]
+    [InlineData("JfCoverSmallCircleStyle", 28, 13)]
+    [InlineData("JfPlayCircleStyle", 54, 18)]
+    [InlineData("JfBarPlayCircleStyle", 44, 16)]
+    public void Buttons_with_an_icon_have_the_designs_size(string kind, double side, double icon)
+    {
+        var styles = AppXaml.Styles();
+        Assert.Equal((side, side), (Number(styles, kind, "Width"), Number(styles, kind, "Height")));
+        Assert.Equal(icon, Number(styles, kind, "controls:StrokeIcon.Drawing"));
+        Capsule(styles, kind);
+    }
+
+    [Fact]
+    public void A_choice_is_a_capsule_three_inside_its_track_and_as_high_as_the_buttons_beside_it()
+    {
+        var styles = AppXaml.Styles();
+        foreach (var (track, height) in new[] { ("JfSegmentTrackStyle", 36.0), ("JfStageSegmentTrackStyle", 40.0) })
+        {
+            Assert.Equal(height, Number(styles, track, "MinHeight"));
+            Assert.Equal(3, Number(styles, track, "Padding") + Number(styles, track, "BorderThickness"));
+            Capsule(styles, track);
+        }
+
+        Assert.Equal("16,0", AppXaml.Value(styles, "JfSegmentStyle", "Padding"));
+        Assert.Equal((13.0, "SemiBold"), (Number(styles, "JfSegmentStyle", "FontSize"), AppXaml.Value(styles, "JfSegmentStyle", "FontWeight")));
+        Capsule(styles, "JfSegmentStyle");
+        Capsule(styles, "JfTabTrackStyle");
+        Capsule(styles, "JfTabStyle");
+    }
+
+    [Fact]
+    public void Every_choice_from_a_list_is_a_capsule_as_high_as_the_buttons()
+    {
+        // The implicit style: no view needs to name it.
+        var style = Assert.Single(AppXaml.Elements(), e => e.Element.Name.LocalName == "Style" && (string?)e.Element.Attribute("TargetType") == "ComboBox" && AppXaml.Key(e.Element) is null).Element;
+        var pill = Assert.Single(style.Descendants(), e => AppXaml.Describe(e).StartsWith("Grid Pill ", StringComparison.Ordinal));
+        Assert.Equal(("36", "96"), ((string?)pill.Attribute("MinHeight"), (string?)pill.Attribute("MinWidth")));
+        Assert.Contains(pill.Elements(), e => (string?)e.Attribute(XName.Get("Corners.Fit", AppXaml.ThemingNamespace)) == "True");
+        Assert.All(AppXaml.Elements().Where(e => e.Element.Name.LocalName == "ComboBox"), e => Assert.True(
+            e.Element.Attribute("Style") is null && Look.All(p => e.Element.Attribute(p) is null), $"{e.File}: {AppXaml.Describe(e.Element)} has a look of its own"));
+    }
+
+    [Fact]
+    public void The_heart_keeps_its_column_in_song_rows() =>
+        Assert.Equal(SongRowColumns.HeartWidth, Number(AppXaml.Styles(), "JfHeartCircleStyle", "Width"));
+
+    [Fact]
+    public void Every_button_of_a_view_is_of_a_kind_and_has_no_size_of_its_own()
+    {
+        var kinds = AppXaml.Elements().Where(e => e.File.EndsWith("Buttons.xaml", StringComparison.Ordinal) && e.Element.Name.LocalName == "Style")
+            .Select(e => AppXaml.Key(e.Element)).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        var seen = 0;
+        foreach (var (file, element) in AppXaml.Elements())
+        {
+            // The dialogs' buttons take their style from their dialog; a template's parts are the kinds themselves.
+            if (!Buttons.Contains(element.Name.LocalName) || (string?)element.Attribute("Style") is { } bound && bound.StartsWith("{TemplateBinding", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            seen++;
+            var what = $"{file}: {AppXaml.Describe(element)}";
+            var style = AppXaml.StyleOf(element);
+            Assert.True(style is not null, $"{what} has WinUI's own look");
+            if (Areas.Contains(style))
+            {
+                continue;
+            }
+
+            Assert.True(kinds.Contains(style!), $"{what} has the style {style}, which is no kind of Styles/Buttons.xaml");
+            Assert.All(Look, p => Assert.True(element.Attribute(p) is null, $"{what} sets {p}: its kind says it"));
+            Assert.All(
+                element.Descendants(XName.Get("StrokeIcon", AppXaml.ControlsNamespace)),
+                icon => Assert.True(icon.Attribute("Size") is null, $"{what} sizes its icon: its kind says it"));
+        }
+
+        Assert.True(seen > 120, $"looked at {seen} buttons");
+
+        // Radio buttons are segments or pictures to choose, or a list of choices with WinUI's round marks.
+        Assert.All(
+            AppXaml.Elements().Where(e => e.Element.Name.LocalName == "RadioButton"),
+            e => Assert.True(AppXaml.StyleOf(e.Element) is null or "JfSegmentStyle" or "JfChoiceTileStyle", $"{e.File}: {AppXaml.Describe(e.Element)}"));
+    }
+
+    [Fact]
+    public void Buttons_made_in_code_are_of_a_kind_too()
+    {
+        // The start-up error's window opens when the styles may not have loaded: it keeps WinUI's buttons.
+        var made = new Regex(@"new (?:Button|ToggleButton|HyperlinkButton|RepeatButton|DropDownButton)\b", RegexOptions.CultureInvariant);
+        foreach (var path in AppXaml.Files("*.cs").Where(p => !p.EndsWith("StartupErrorWindow.cs", StringComparison.Ordinal)))
+        {
+            var code = File.ReadAllText(path);
+            foreach (Match match in made.Matches(code))
+            {
+                var end = code.IndexOf(';', match.Index);
+                Assert.True(code[match.Index..end].Contains("Style = ", StringComparison.Ordinal), $"{Path.GetRelativePath(AppXaml.Folder, path)}: {code[match.Index..end].Split('\n')[0]} has WinUI's own look");
+            }
+        }
+    }
+
+    [Fact]
+    public void Every_style_and_icon_the_app_names_exists()
+    {
+        // A key that is not there fails only when the page opens. The brushes are made by Theming.
+        var literal = new Regex("\"((?:Jf|Icon)[A-Z0-9]\\w*)\"", RegexOptions.CultureInvariant);
+        var reference = new Regex(@"\{(?:StaticResource|ThemeResource) ((?:Jf|Icon)[A-Z0-9]\w*)\}", RegexOptions.CultureInvariant);
+        var quoted = new Regex(@"'((?:Jf|Icon)[A-Z0-9]\w*)'", RegexOptions.CultureInvariant);
+        var defined = AppXaml.Elements().Select(e => AppXaml.Key(e.Element)).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        foreach (var path in AppXaml.Files("*.cs").Where(p => p.Contains($"{Path.DirectorySeparatorChar}Theming{Path.DirectorySeparatorChar}", StringComparison.Ordinal)))
+        {
+            defined.UnionWith(literal.Matches(File.ReadAllText(path)).Select(m => m.Groups[1].Value));
+        }
+
+        defined.UnionWith(Enumerable.Range(1, 4).Select(i => $"JfAuroraGlow{i}")); // the field's glows, numbered as they are made
+
+        string[] build = ["JfWebsite", "JfEdition", "JfDistribution"]; // what the build wrote into the app, no resources
+        var used = AppXaml.Files("*.cs").SelectMany(path => literal.Matches(File.ReadAllText(path)).Select(m => (path, m.Groups[1].Value)))
+            .Where(u => !build.Contains(u.Value))
+            .Concat(AppXaml.Files("*.xaml").SelectMany(path =>
+            {
+                var text = File.ReadAllText(path);
+                return reference.Matches(text).Concat(quoted.Matches(text)).Select(m => (path, m.Groups[1].Value));
+            }))
+            .ToList();
+        Assert.True(used.Count > 500, $"found {used.Count} names");
+        Assert.All(used, u => Assert.True(defined.Contains(u.Value), $"{Path.GetRelativePath(AppXaml.Folder, u.path)} names {u.Value}, which is not there"));
+    }
+
+    private static void Capsule(IReadOnlyDictionary<string, XElement> styles, string kind)
+    {
+        var radius = AppXaml.Value(styles, kind, "CornerRadius") ?? string.Empty;
+        Assert.True(radius.Contains("Radius.Full", StringComparison.Ordinal) || radius.Contains("JfFullRadius", StringComparison.Ordinal), $"{kind} has the radius {radius}");
+        Assert.Equal("True", AppXaml.Value(styles, kind, "th:Corners.Fit"));
+    }
+
+    private static double Number(IReadOnlyDictionary<string, XElement> styles, string kind, string property)
+    {
+        var value = AppXaml.Value(styles, kind, property);
+        Assert.True(value is not null, $"{kind} does not say its {property}");
+        return double.Parse(value!, CultureInfo.InvariantCulture);
+    }
+}

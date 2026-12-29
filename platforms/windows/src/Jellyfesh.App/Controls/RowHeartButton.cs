@@ -18,15 +18,12 @@ namespace Jellyfesh.App.Controls;
 /// </summary>
 public sealed partial class RowHeartButton : Button
 {
-    private readonly StrokeIcon _icon = new() { Data = Bind.Glyph("IconHeart"), Size = 18 };
+    private readonly StrokeIcon _icon = new() { Data = Bind.Glyph("IconHeart") };
     private TrackItem? _item;
 
     public RowHeartButton()
     {
-        Style = (Style)Application.Current.Resources["JfIconButtonStyle"];
-        Width = SongRowColumns.HeartWidth;
-        Height = SongRowColumns.HeartWidth;
-        VerticalAlignment = VerticalAlignment.Center;
+        Style = (Style)Application.Current.Resources["JfHeartCircleStyle"];
         Content = _icon;
         DataContextChanged += (_, _) => Watch(DataContext as TrackItem);
         Unloaded += (_, _) => Watch(null);

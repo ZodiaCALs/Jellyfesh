@@ -231,13 +231,13 @@ public sealed partial class AlbumTile : StackPanel
         var resources = Application.Current.Resources;
         _play = new Button
         {
-            Style = (Style)resources["JfGlassPlayButtonStyle"],
+            Style = (Style)resources["JfCoverCircleStyle"],
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Bottom,
             Margin = new Thickness(8),
             Opacity = 0,
             IsTabStop = false,
-            Content = new StrokeIcon { Data = Bind.Glyph("IconPlay"), Filled = true, Size = 16 },
+            Content = new StrokeIcon { Data = Bind.Glyph("IconPlay"), Filled = true },
         };
         AutomationProperties.SetName(_play, AppHost.L.Get("Album_PlayAlbum"));
         ToolTipService.SetToolTip(_play, AppHost.L.Get("Album_PlayAlbum"));
@@ -245,9 +245,7 @@ public sealed partial class AlbumTile : StackPanel
         _cover.Children.Add(_play);
         _cover.Children.Add(new RowMoreButton
         {
-            Style = (Style)resources["JfGlassPlayButtonStyle"],
-            Width = 36,
-            Height = 36,
+            Style = (Style)resources["JfCoverSmallCircleStyle"],
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Top,
             Margin = new Thickness(8),

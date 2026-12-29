@@ -22,13 +22,13 @@ public sealed partial class CardPlayButton : Button
 
     public CardPlayButton()
     {
-        Style = (Style)Application.Current.Resources["JfGlassPlayButtonStyle"];
+        Style = (Style)Application.Current.Resources["JfCoverCircleStyle"];
         HorizontalAlignment = HorizontalAlignment.Left;
         VerticalAlignment = VerticalAlignment.Bottom;
         Margin = new Thickness(8);
         Opacity = 0;
         IsTabStop = false;
-        Content = new StrokeIcon { Data = Bind.Glyph("IconPlay"), Filled = true, Size = 16 };
+        Content = new StrokeIcon { Data = Bind.Glyph("IconPlay"), Filled = true };
         ToolTipService.SetToolTip(this, AppHost.L.Get("Menu_Play"));
         _card = new RowHover(this, Update);
         DataContextChanged += (_, _) => Fit();

@@ -8,9 +8,9 @@
             <ResourceDictionary.MergedDictionaries>
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
                 <!--
-                    The Misty brushes (from the core's Theme slice) and the control style dictionary
-                    (Styles/Controls.xaml, style D) are added in App's constructor, after the brushes
-                    exist, so every reference in them resolves.
+                    The Misty brushes (from the core's Theme slice) and the style dictionaries
+                    (Styles/Controls.xaml, Buttons.xaml and Templates.xaml) are added in App's
+                    OnLaunched, after the brushes exist, so every reference in them resolves.
                 -->
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>

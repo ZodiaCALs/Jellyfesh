@@ -58,39 +58,30 @@
             </Button>
             <Button
                 Grid.Column="1"
-                Width="32"
-                Height="32"
-                VerticalAlignment="Center"
                 AutomationProperties.Name="{x:Bind Player.HeartLabel, Mode=OneWay}"
                 Command="{x:Bind Player.ToggleFavoriteCommand}"
-                Style="{StaticResource JfIconButtonStyle}"
+                Style="{StaticResource JfHeartCircleStyle}"
                 ToolTipService.ToolTip="{x:Bind Player.HeartHint, Mode=OneWay}"
                 Visibility="{x:Bind shell:Bind.VisibleIfAll(Player.HasTrack, Player.CanFavorite), Mode=OneWay}">
-                <controls:StrokeIcon Data="{StaticResource IconHeart}" Filled="{x:Bind Player.IsFavorite, Mode=OneWay}" Foreground="{x:Bind shell:Bind.HeartInk(Player.IsFavorite), Mode=OneWay}" Size="18" />
+                <controls:StrokeIcon Data="{StaticResource IconHeart}" Filled="{x:Bind Player.IsFavorite, Mode=OneWay}" Foreground="{x:Bind shell:Bind.HeartInk(Player.IsFavorite), Mode=OneWay}" />
             </Button>
             <Button
                 Grid.Column="2"
-                VerticalAlignment="Center"
                 AutomationProperties.Name="{x:Bind Player.PlayPauseLabel, Mode=OneWay}"
-                Background="{ThemeResource JfFillHover}"
                 Command="{x:Bind Player.PlayPauseCommand}"
-                Foreground="{ThemeResource JfInk90}"
-                Style="{StaticResource JfIconButtonStyle}"
+                Style="{StaticResource JfCapsulePlayStyle}"
                 ToolTipService.ToolTip="{x:Bind Player.PlayPauseLabel, Mode=OneWay}">
-                <controls:PlayPauseGlyph IsPlaying="{x:Bind Player.IsPlaying, Mode=OneWay}" ReduceMotion="{x:Bind Shell.ReduceMotion, Mode=OneWay}" Size="22" />
+                <controls:PlayPauseGlyph IsPlaying="{x:Bind Player.IsPlaying, Mode=OneWay}" ReduceMotion="{x:Bind Shell.ReduceMotion, Mode=OneWay}" />
             </Button>
             <Button
                 x:Uid="Player_NextButton"
                 Grid.Column="3"
-                VerticalAlignment="Center"
                 AutomationProperties.Name="Next"
                 Command="{x:Bind Player.NextCommand}"
                 IsEnabled="{x:Bind Player.CanGoNext, Mode=OneWay}"
-                Style="{StaticResource JfTransportButtonStyle}"
-                Width="44"
-                Height="44"
+                Style="{StaticResource JfLargeCircleStyle}"
                 ToolTipService.ToolTip="Next">
-                <controls:StrokeIcon Data="{StaticResource IconNext}" Size="20" />
+                <controls:StrokeIcon Data="{StaticResource IconNext}" />
             </Button>
         </Grid>
         <!-- The progress line between the pill's round ends (half its height in): the rest ink-10, the played part ink-70. -->

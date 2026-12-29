@@ -14,7 +14,8 @@ namespace Jellyfesh.App.Controls;
 /// <summary>
 /// Play and pause morph into each other (docs/design-controls.md, "Now Playing"): the glyph that
 /// goes fades and shrinks while the one that comes fades in and springs to full size, dur-2 on the
-/// Spring curve, on the compositor. With reduced motion the glyphs swap.
+/// Spring curve, on the compositor. With reduced motion the glyphs swap. As large as the button's
+/// kind says (StrokeIcon.Drawing), unless a Size is set.
 /// </summary>
 public sealed partial class PlayPauseGlyph : Grid
 {
@@ -22,7 +23,7 @@ public sealed partial class PlayPauseGlyph : Grid
         DependencyProperty.Register(nameof(IsPlaying), typeof(bool), typeof(PlayPauseGlyph), new PropertyMetadata(false, (d, _) => ((PlayPauseGlyph)d).Morph(animate: true)));
 
     public static readonly DependencyProperty SizeProperty =
-        DependencyProperty.Register(nameof(Size), typeof(double), typeof(PlayPauseGlyph), new PropertyMetadata(22.0, (d, e) => ((PlayPauseGlyph)d).Resize((double)e.NewValue)));
+        DependencyProperty.Register(nameof(Size), typeof(double), typeof(PlayPauseGlyph), new PropertyMetadata(22.0, (d, _) => ((PlayPauseGlyph)d).Resize()));
 
     public static readonly DependencyProperty ReduceMotionProperty =
         DependencyProperty.Register(nameof(ReduceMotion), typeof(bool), typeof(PlayPauseGlyph), new PropertyMetadata(false));
@@ -38,8 +39,12 @@ public sealed partial class PlayPauseGlyph : Grid
         _pause.Data = Bind.Glyph("IconPause");
         Children.Add(_play);
         Children.Add(_pause);
-        Resize(Size);
-        Loaded += (_, _) => Morph(animate: false);
+        Resize();
+        Loaded += (_, _) =>
+        {
+            Resize();
+            Morph(animate: false);
+        };
     }
 
     public bool IsPlaying
@@ -60,8 +65,11 @@ public sealed partial class PlayPauseGlyph : Grid
         set => SetValue(ReduceMotionProperty, value);
     }
 
-    private void Resize(double size)
+    private void Resize()
     {
+        var size = ReadLocalValue(SizeProperty) == DependencyProperty.UnsetValue && StrokeIcon.DrawingIn(this) is > 0 and var drawing
+            ? StrokeIcon.BoxFor(drawing)
+            : Size;
         foreach (var icon in new[] { _play, _pause })
         {
             icon.Size = size;

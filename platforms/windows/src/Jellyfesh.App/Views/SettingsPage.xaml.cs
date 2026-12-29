@@ -138,10 +138,10 @@ public sealed partial class SettingsPage : JfPage
         return AboutInfo.Version(app, core, AppHost.L);
     }
 
-    /// <summary>The section pills (Controls/SidebarItem in JfLibraryTabStyle), sharing the track's width.</summary>
+    /// <summary>The section pills (Controls/SidebarItem in JfTabStyle), sharing the track's width.</summary>
     private void BuildSections()
     {
-        var style = (Style)Application.Current.Resources["JfLibraryTabStyle"];
+        var style = (Style)Application.Current.Resources["JfTabStyle"];
         foreach (var (section, label) in SectionLabels)
         {
             var item = new SidebarItem
@@ -252,6 +252,9 @@ public sealed partial class SettingsPage : JfPage
             ExploreFamiliar.IsChecked = ViewModel.RadioExplore == global::Jellyfesh.Core.RadioExplore.Familiar;
             ExploreBalanced.IsChecked = ViewModel.RadioExplore == global::Jellyfesh.Core.RadioExplore.Balanced;
             ExploreAdventurous.IsChecked = ViewModel.RadioExplore == global::Jellyfesh.Core.RadioExplore.Adventurous;
+            GainOff.IsChecked = ViewModel.ReplayGainIndex == 0;
+            GainTrack.IsChecked = ViewModel.ReplayGainIndex == 1;
+            GainAlbum.IsChecked = ViewModel.ReplayGainIndex == 2;
             foreach (var child in SwatchPanel.Children)
             {
                 if (child is RadioButton { Tag: AccentSwatch swatch } button)
@@ -275,7 +278,7 @@ public sealed partial class SettingsPage : JfPage
             or nameof(SettingsViewModel.AppearanceIndex) or nameof(SettingsViewModel.SwatchIndex)
             or nameof(SettingsViewModel.LyricsSizeIndex) or nameof(SettingsViewModel.LyricsAlignIndex)
             or nameof(SettingsViewModel.SelectedPreset) or nameof(SettingsViewModel.PanelMaterial)
-            or nameof(SettingsViewModel.RadioExplore)
+            or nameof(SettingsViewModel.RadioExplore) or nameof(SettingsViewModel.ReplayGainIndex)
             or nameof(SettingsViewModel.FluidMotionIndex) or nameof(SettingsViewModel.GlassStyleIndex))
         {
             SyncChoices();
@@ -376,6 +379,14 @@ public sealed partial class SettingsPage : JfPage
             ViewModel.RadioExplore = ReferenceEquals(sender, ExploreFamiliar) ? global::Jellyfesh.Core.RadioExplore.Familiar
                 : ReferenceEquals(sender, ExploreAdventurous) ? global::Jellyfesh.Core.RadioExplore.Adventurous
                 : global::Jellyfesh.Core.RadioExplore.Balanced;
+        }
+    }
+
+    private void OnReplayGainChecked(object sender, RoutedEventArgs e)
+    {
+        if (!_syncing)
+        {
+            ViewModel.ReplayGainIndex = ReferenceEquals(sender, GainTrack) ? 1 : ReferenceEquals(sender, GainAlbum) ? 2 : 0;
         }
     }
 

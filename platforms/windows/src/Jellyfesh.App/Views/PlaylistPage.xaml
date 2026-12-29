@@ -19,10 +19,10 @@
             <TextBlock AutomationProperties.HeadingLevel="Level1" Style="{StaticResource JfHeaderTitleText}" Text="{x:Bind ViewModel.Name, Mode=OneWay}" />
             <TextBlock Style="{StaticResource JfCaptionText}" Text="{x:Bind ViewModel.Summary, Mode=OneWay}" />
             <StackPanel Margin="0,10,0,0" Orientation="Horizontal" Spacing="8">
-                <Button x:Uid="Action_PlayButton" Command="{x:Bind ViewModel.PlayCommand}" Content="Play" IsEnabled="{x:Bind shell:Bind.Not(ViewModel.IsEmpty), Mode=OneWay}" Style="{StaticResource JfAccentPillStyle}" />
-                <Button x:Uid="Action_ShuffleButton" Command="{x:Bind ViewModel.ShuffleCommand}" Content="Shuffle" IsEnabled="{x:Bind shell:Bind.Not(ViewModel.IsEmpty), Mode=OneWay}" Style="{StaticResource JfChipButtonStyle}" />
-                <Button x:Uid="More_Button" Width="36" Height="36" AutomationProperties.Name="More" Style="{StaticResource JfIconButtonStyle}" ToolTipService.ToolTip="More">
-                    <controls:StrokeIcon Data="{StaticResource IconMore}" Size="18" />
+                <Button x:Uid="Action_PlayButton" Command="{x:Bind ViewModel.PlayCommand}" Content="Play" ContentTemplate="{StaticResource JfPlayWords}" IsEnabled="{x:Bind shell:Bind.Not(ViewModel.IsEmpty), Mode=OneWay}" Style="{StaticResource JfAccentPillStyle}" />
+                <Button x:Uid="Action_ShuffleButton" Command="{x:Bind ViewModel.ShuffleCommand}" Content="Shuffle" ContentTemplate="{StaticResource JfShuffleWords}" IsEnabled="{x:Bind shell:Bind.Not(ViewModel.IsEmpty), Mode=OneWay}" Style="{StaticResource JfPagePillStyle}" />
+                <Button x:Uid="More_Button" AutomationProperties.Name="More" Style="{StaticResource JfPageCircleStyle}" ToolTipService.ToolTip="More">
+                    <controls:StrokeIcon Data="{StaticResource IconMore}" />
                     <Button.Flyout>
                         <MenuFlyout Opening="OnMoreOpening" Placement="BottomEdgeAlignedLeft">
                             <MenuFlyoutItem x:Uid="More_PlayNext" Command="{x:Bind ViewModel.PlayNextCommand}" Text="Play Next" />

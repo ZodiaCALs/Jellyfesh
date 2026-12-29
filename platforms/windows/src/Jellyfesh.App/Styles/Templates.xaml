@@ -225,7 +225,7 @@
                     <Image controls:Artwork.DecodeSize="300" controls:Artwork.Uri="{x:Bind ArtworkUri, Mode=OneWay}" Stretch="UniformToFill" />
                 </Border>
                 <controls:CardPlayButton />
-                <controls:RowMoreButton Width="36" Height="36" Margin="8" HorizontalAlignment="Right" VerticalAlignment="Top" Style="{StaticResource JfGlassPlayButtonStyle}" />
+                <controls:RowMoreButton Margin="8" HorizontalAlignment="Right" VerticalAlignment="Top" Style="{StaticResource JfCoverSmallCircleStyle}" />
             </Grid>
             <TextBlock Style="{StaticResource JfListTitleText}" Text="{x:Bind Title}" />
             <TextBlock Style="{StaticResource JfListSecondaryText}" Text="{x:Bind Subtitle}" />
@@ -237,7 +237,7 @@
                 <Border CornerRadius="{th:Token Key=Radius.Lg, Kind=Corner}" Background="{ThemeResource JfFill}">
                     <Image controls:Artwork.DecodeSize="300" controls:Artwork.Uri="{x:Bind ArtworkUri, Mode=OneWay}" Stretch="UniformToFill" />
                 </Border>
-                <controls:RowMoreButton Width="36" Height="36" Margin="8" HorizontalAlignment="Right" VerticalAlignment="Top" Style="{StaticResource JfGlassPlayButtonStyle}" />
+                <controls:RowMoreButton Margin="8" HorizontalAlignment="Right" VerticalAlignment="Top" Style="{StaticResource JfCoverSmallCircleStyle}" />
             </Grid>
             <TextBlock Style="{StaticResource JfListTitleText}" Text="{x:Bind Title, Mode=OneWay}" />
             <TextBlock Style="{StaticResource JfListSecondaryText}" Text="{x:Bind Subtitle, Mode=OneWay}" />

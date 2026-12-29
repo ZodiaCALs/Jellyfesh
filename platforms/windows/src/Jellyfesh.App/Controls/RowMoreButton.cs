@@ -22,12 +22,9 @@ public sealed partial class RowMoreButton : Button
 
     public RowMoreButton()
     {
-        Style = (Style)Application.Current.Resources["JfIconButtonStyle"];
-        Width = 40;
-        Height = 40;
-        VerticalAlignment = VerticalAlignment.Center;
+        Style = (Style)Application.Current.Resources["JfSmallCircleStyle"];
         Opacity = 0;
-        Content = new StrokeIcon { Data = Bind.Glyph("IconMore"), Size = 18 };
+        Content = new StrokeIcon { Data = Bind.Glyph("IconMore") };
         var label = AppHost.L.Get("Row_More");
         AutomationProperties.SetName(this, label);
         ToolTipService.SetToolTip(this, label);

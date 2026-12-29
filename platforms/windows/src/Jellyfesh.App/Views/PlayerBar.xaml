@@ -86,56 +86,49 @@
                 </Button>
                 <Button
                     Grid.Column="1"
-                    Width="32"
-                    Height="32"
-                    VerticalAlignment="Center"
                     AutomationProperties.Name="{x:Bind Player.HeartLabel, Mode=OneWay}"
                     Command="{x:Bind Player.ToggleFavoriteCommand}"
-                    Style="{StaticResource JfIconButtonStyle}"
+                    Style="{StaticResource JfHeartCircleStyle}"
                     ToolTipService.ToolTip="{x:Bind Player.HeartHint, Mode=OneWay}"
                     Visibility="{x:Bind shell:Bind.VisibleIfAll(Player.HasTrack, Player.CanFavorite), Mode=OneWay}">
-                    <controls:StrokeIcon Data="{StaticResource IconHeart}" Filled="{x:Bind Player.IsFavorite, Mode=OneWay}" Foreground="{x:Bind shell:Bind.HeartInk(Player.IsFavorite), Mode=OneWay}" Size="18" />
+                    <controls:StrokeIcon Data="{StaticResource IconHeart}" Filled="{x:Bind Player.IsFavorite, Mode=OneWay}" Foreground="{x:Bind shell:Bind.HeartInk(Player.IsFavorite), Mode=OneWay}" />
                 </Button>
             </Grid>
 
             <!-- The transport above the seek bar. -->
             <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                <!-- The transport: 232 epx at its least (PlayerBarLayout.MiddleMin), the web's. -->
+                <!-- The transport: 216 epx, in a column of at least 232 (PlayerBarLayout.MiddleMin), the web's. -->
                 <StackPanel HorizontalAlignment="Center" Orientation="Horizontal" Spacing="2">
                     <ToggleButton
-                        VerticalAlignment="Center"
                         AutomationProperties.Name="{x:Bind Player.ShuffleLabel, Mode=OneWay}"
                         Command="{x:Bind Player.ToggleShuffleCommand}"
                         IsChecked="{x:Bind Player.Shuffle, Mode=OneWay}"
-                        Style="{StaticResource JfToggleIconButtonStyle}"
+                        Style="{StaticResource JfBarToggleCircleStyle}"
                         ToolTipService.ToolTip="{x:Bind Player.ShuffleLabel, Mode=OneWay}">
-                        <controls:StrokeIcon Data="{StaticResource IconShuffle}" Size="18" />
+                        <controls:StrokeIcon Data="{StaticResource IconShuffle}" />
                     </ToggleButton>
                     <StackPanel Orientation="Horizontal" Spacing="4">
-                        <Button x:Uid="Player_PreviousButton" Width="44" Height="44" AutomationProperties.Name="Previous" Command="{x:Bind Player.PreviousCommand}" IsEnabled="{x:Bind Player.CanGoPrevious, Mode=OneWay}" Style="{StaticResource JfTransportButtonStyle}" ToolTipService.ToolTip="Previous">
-                            <controls:StrokeIcon Data="{StaticResource IconPrevious}" Size="20" />
+                        <Button x:Uid="Player_PreviousButton" AutomationProperties.Name="Previous" Command="{x:Bind Player.PreviousCommand}" IsEnabled="{x:Bind Player.CanGoPrevious, Mode=OneWay}" Style="{StaticResource JfBarTransportStyle}" ToolTipService.ToolTip="Previous">
+                            <controls:StrokeIcon Data="{StaticResource IconPrevious}" />
                         </Button>
                         <Button
-                            Width="44"
-                            Height="44"
                             AutomationProperties.Name="{x:Bind Player.PlayPauseLabel, Mode=OneWay}"
                             Command="{x:Bind Player.PlayPauseCommand}"
-                            Style="{StaticResource JfPlayButtonStyle}"
+                            Style="{StaticResource JfBarPlayCircleStyle}"
                             ToolTipService.ToolTip="{x:Bind Player.PlayPauseLabel, Mode=OneWay}">
-                            <controls:PlayPauseGlyph IsPlaying="{x:Bind Player.IsPlaying, Mode=OneWay}" ReduceMotion="{x:Bind Shell.ReduceMotion, Mode=OneWay}" Size="22" />
+                            <controls:PlayPauseGlyph IsPlaying="{x:Bind Player.IsPlaying, Mode=OneWay}" ReduceMotion="{x:Bind Shell.ReduceMotion, Mode=OneWay}" />
                         </Button>
-                        <Button x:Uid="Player_NextButton" Width="44" Height="44" AutomationProperties.Name="Next" Command="{x:Bind Player.NextCommand}" IsEnabled="{x:Bind Player.CanGoNext, Mode=OneWay}" Style="{StaticResource JfTransportButtonStyle}" ToolTipService.ToolTip="Next">
-                            <controls:StrokeIcon Data="{StaticResource IconNext}" Size="20" />
+                        <Button x:Uid="Player_NextButton" AutomationProperties.Name="Next" Command="{x:Bind Player.NextCommand}" IsEnabled="{x:Bind Player.CanGoNext, Mode=OneWay}" Style="{StaticResource JfBarTransportStyle}" ToolTipService.ToolTip="Next">
+                            <controls:StrokeIcon Data="{StaticResource IconNext}" />
                         </Button>
                     </StackPanel>
                     <ToggleButton
-                        VerticalAlignment="Center"
                         AutomationProperties.Name="{x:Bind Player.RepeatLabel, Mode=OneWay}"
                         Command="{x:Bind Player.CycleRepeatCommand}"
                         IsChecked="{x:Bind shell:Bind.RepeatOn(Player.Repeat), Mode=OneWay}"
-                        Style="{StaticResource JfToggleIconButtonStyle}"
+                        Style="{StaticResource JfBarToggleCircleStyle}"
                         ToolTipService.ToolTip="{x:Bind Player.RepeatLabel, Mode=OneWay}">
-                        <controls:StrokeIcon Data="{x:Bind shell:Bind.RepeatGlyph(Player.Repeat), Mode=OneWay}" Size="18" />
+                        <controls:StrokeIcon Data="{x:Bind shell:Bind.RepeatGlyph(Player.Repeat), Mode=OneWay}" />
                     </ToggleButton>
                 </StackPanel>
                 <Grid ColumnSpacing="10">
@@ -163,10 +156,10 @@
                 <Button
                     AutomationProperties.Name="{x:Bind Shell.Radio.PlayingLabel}"
                     Click="OnQueueClick"
-                    Style="{StaticResource JfIconButtonStyle}"
+                    Style="{StaticResource JfBarCircleStyle}"
                     ToolTipService.ToolTip="{x:Bind Shell.Radio.PlayingLabel}"
                     Visibility="{x:Bind shell:Bind.Visible(Shell.Radio.IsPlaying), Mode=OneWay}">
-                    <controls:StrokeIcon Data="{StaticResource IconRadio}" Size="20" />
+                    <controls:StrokeIcon Data="{StaticResource IconRadio}" />
                 </Button>
                 <Button
                     x:Name="QualityBadge"
@@ -179,20 +172,20 @@
                     Visibility="{x:Bind shell:Bind.Visible(Player.HasQualityBadge), Mode=OneWay}">
                     <TextBlock MaxLines="1" Text="{x:Bind Player.QualityBadge, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
                 </Button>
-                <Button x:Uid="Bar_Lyrics" AutomationProperties.Name="Lyrics" Click="OnLyricsClick" Style="{StaticResource JfIconButtonStyle}" ToolTipService.ToolTip="Lyrics" Visibility="{x:Bind shell:Bind.Visible(FitsPanes), Mode=OneWay}">
-                    <controls:StrokeIcon Data="{StaticResource IconLyrics}" Size="20" />
+                <Button x:Uid="Bar_Lyrics" AutomationProperties.Name="Lyrics" Click="OnLyricsClick" Style="{StaticResource JfBarCircleStyle}" ToolTipService.ToolTip="Lyrics" Visibility="{x:Bind shell:Bind.Visible(FitsPanes), Mode=OneWay}">
+                    <controls:StrokeIcon Data="{StaticResource IconLyrics}" />
                 </Button>
-                <Button x:Uid="Bar_Queue" AutomationProperties.Name="Queue" Click="OnQueueClick" Style="{StaticResource JfIconButtonStyle}" ToolTipService.ToolTip="Queue" Visibility="{x:Bind shell:Bind.Visible(FitsPanes), Mode=OneWay}">
-                    <controls:StrokeIcon Data="{StaticResource IconQueue}" Size="20" />
+                <Button x:Uid="Bar_Queue" AutomationProperties.Name="Queue" Click="OnQueueClick" Style="{StaticResource JfBarCircleStyle}" ToolTipService.ToolTip="Queue" Visibility="{x:Bind shell:Bind.Visible(FitsPanes), Mode=OneWay}">
+                    <controls:StrokeIcon Data="{StaticResource IconQueue}" />
                 </Button>
                 <Button
                     x:Name="DeviceButton"
                     AutomationProperties.Name="{x:Bind Player.OutputLabel, Mode=OneWay}"
                     Click="OnDeviceClick"
-                    Style="{StaticResource JfIconButtonStyle}"
+                    Style="{StaticResource JfBarCircleStyle}"
                     ToolTipService.ToolTip="{x:Bind Player.OutputName, Mode=OneWay}"
                     Visibility="{x:Bind shell:Bind.Visible(Player.IsRemote), Mode=OneWay}">
-                    <controls:StrokeIcon Data="{x:Bind shell:Bind.Glyph(Player.OutputGlyph), Mode=OneWay}" Size="20" />
+                    <controls:StrokeIcon Data="{x:Bind shell:Bind.Glyph(Player.OutputGlyph), Mode=OneWay}" />
                 </Button>
                 <!-- Mute, or below 1,100 epx the volume: it opens the slider in a flyout. Scrolling over it changes the volume. -->
                 <Button
@@ -200,10 +193,10 @@
                     AutomationProperties.Name="{x:Bind VolumeButtonLabel(FoldsVolume, Player.MuteLabel), Mode=OneWay}"
                     Click="OnVolumeButtonClick"
                     PointerWheelChanged="OnVolumeWheel"
-                    Style="{StaticResource JfIconButtonStyle}"
+                    Style="{StaticResource JfBarCircleStyle}"
                     ToolTipService.ToolTip="{x:Bind VolumeButtonLabel(FoldsVolume, Player.MuteLabel), Mode=OneWay}"
                     Visibility="{x:Bind VolumeButtonVisibility(Player.CanMute, Player.ShowsVolume, FitsMute, FoldsVolume), Mode=OneWay}">
-                    <controls:StrokeIcon Data="{x:Bind shell:Bind.VolumeGlyph(Player.Volume, Player.IsMuted), Mode=OneWay}" Size="20" />
+                    <controls:StrokeIcon Data="{x:Bind shell:Bind.VolumeGlyph(Player.Volume, Player.IsMuted), Mode=OneWay}" />
                 </Button>
                 <Slider
                     x:Name="VolumeSlider"
@@ -215,17 +208,17 @@
                     Value="{x:Bind Player.Volume, Mode=OneWay}"
                     ValueChanged="OnVolumeChanged"
                     Visibility="{x:Bind shell:Bind.VisibleIfAll(Player.ShowsVolume, FitsVolumeLine), Mode=OneWay}" />
-                <Button x:Uid="Bar_MiniPlayer" AutomationProperties.Name="Open Mini Player" Click="OnMiniPlayerClick" Style="{StaticResource JfIconButtonStyle}" ToolTipService.ToolTip="Open Mini Player" Visibility="{x:Bind shell:Bind.Visible(FitsMiniPlayer), Mode=OneWay}">
-                    <controls:StrokeIcon Data="{StaticResource IconMiniPlayer}" Size="20" />
+                <Button x:Uid="Bar_MiniPlayer" AutomationProperties.Name="Open Mini Player" Click="OnMiniPlayerClick" Style="{StaticResource JfBarCircleStyle}" ToolTipService.ToolTip="Open Mini Player" Visibility="{x:Bind shell:Bind.Visible(FitsMiniPlayer), Mode=OneWay}">
+                    <controls:StrokeIcon Data="{StaticResource IconMiniPlayer}" />
                 </Button>
                 <Button
                     x:Name="MoreButton"
                     x:Uid="More_Button"
                     AutomationProperties.Name="More"
                     Click="OnMoreClick"
-                    Style="{StaticResource JfIconButtonStyle}"
+                    Style="{StaticResource JfBarCircleStyle}"
                     ToolTipService.ToolTip="More">
-                    <controls:StrokeIcon Data="{StaticResource IconMore}" Size="20" />
+                    <controls:StrokeIcon Data="{StaticResource IconMore}" />
                 </Button>
             </StackPanel>
         </Grid>

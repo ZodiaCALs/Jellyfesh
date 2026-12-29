@@ -36,7 +36,7 @@
                 </Grid.ColumnDefinitions>
                 <TextBlock x:Uid="Queue_UpNext" VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level2" Style="{StaticResource JfSectionText}" Text="Up Next" />
                 <TextBlock Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource JfCaptionText}" Text="{x:Bind Queue.Summary, Mode=OneWay}" />
-                <Button x:Uid="Queue_Clear" Grid.Column="2" Command="{x:Bind Queue.ClearCommand}" Content="Clear Queue" IsEnabled="{x:Bind shell:Bind.Not(Queue.IsEmpty), Mode=OneWay}" Style="{StaticResource JfChipButtonStyle}" />
+                <Button x:Uid="Queue_Clear" Grid.Column="2" Command="{x:Bind Queue.ClearCommand}" Content="Clear Queue" IsEnabled="{x:Bind shell:Bind.Not(Queue.IsEmpty), Mode=OneWay}" Style="{StaticResource JfSmallPillStyle}" />
             </Grid>
             <Grid Grid.Row="1" ColumnSpacing="8" Visibility="{x:Bind shell:Bind.Visible(Radio.IsPlaying), Mode=OneWay}">
                 <Grid.ColumnDefinitions>
@@ -46,7 +46,7 @@
                 </Grid.ColumnDefinitions>
                 <controls:StrokeIcon VerticalAlignment="Center" Data="{StaticResource IconRadio}" Foreground="{ThemeResource JfInk70}" Size="18" />
                 <TextBlock Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind Radio.PlayingLabel}" TextTrimming="CharacterEllipsis" />
-                <Button Grid.Column="2" Click="OnStopRadioClick" Content="{x:Bind Radio.StopLabel}" Style="{StaticResource JfChipButtonStyle}" />
+                <Button Grid.Column="2" Click="OnStopRadioClick" Content="{x:Bind Radio.StopLabel}" Style="{StaticResource JfSmallPillStyle}" />
             </Grid>
             <ListView
                 x:Name="List"

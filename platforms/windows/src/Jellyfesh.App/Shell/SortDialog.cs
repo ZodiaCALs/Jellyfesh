@@ -38,29 +38,29 @@ internal static class SortDialog
                 choices.Children.Add(choice);
             }
 
-            var segment = new Border { Style = (Style)resources["JfSegmentGroupStyle"], HorizontalAlignment = HorizontalAlignment.Left, Child = choices };
+            var segment = new Border { Style = (Style)resources["JfSegmentTrackStyle"], HorizontalAlignment = HorizontalAlignment.Left, Child = choices };
 
             // The step: the model's download, the grouping's progress, or why it failed.
             var step = new TextBlock { Style = (Style)resources["JfSecondaryBodyText"], TextWrapping = TextWrapping.Wrap };
             var progress = new ProgressBar { Maximum = 100 };
-            var download = Button(l.Get("Sorting_Download"), sheet.Download, resources);
-            var cancel = Button(l.Get("Action_Cancel"), sheet.Cancel, resources);
-            var tryAgain = Button(l.Get("Sorting_TryAgain"), sheet.TryAgain, resources);
-            var stepButtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { download, cancel, tryAgain } };
+            var download = DialogParts.Button(l.Get("Sorting_Download"), sheet.Download);
+            var cancel = DialogParts.Button(l.Get("Action_Cancel"), sheet.Cancel);
+            var tryAgain = DialogParts.Button(l.Get("Sorting_TryAgain"), sheet.TryAgain);
+            var stepButtons = DialogParts.Row(download, cancel, tryAgain);
 
             // The groups, then what to do with them.
             var groups = new ListView { ItemsSource = sheet.GroupLines, SelectionMode = ListViewSelectionMode.None, MaxHeight = 280 };
-            var sortPlaylist = Button(l.Get("Sorting_SortPlaylist"), () =>
+            var sortPlaylist = DialogParts.Button(l.Get("Sorting_SortPlaylist"), () =>
             {
                 sheet.SortPlaylist();
                 dialog.Hide();
-            }, resources);
-            var makePlaylists = Button(l.Get("Sorting_MakePlaylists"), () =>
+            });
+            var makePlaylists = DialogParts.Button(l.Get("Sorting_MakePlaylists"), () =>
             {
                 sheet.MakePlaylists();
                 dialog.Hide();
-            }, resources);
-            var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { sortPlaylist, makePlaylists } };
+            });
+            var actions = DialogParts.Row(sortPlaylist, makePlaylists);
 
             var panel = new StackPanel { Spacing = 12, MinWidth = 360 };
             foreach (var part in new UIElement[] { heading, segment, step, progress, stepButtons, groups, actions })
@@ -102,12 +102,5 @@ internal static class SortDialog
             // async void: an exception would end the app.
             AppLog.Write("the Sort sheet failed", e);
         }
-    }
-
-    private static Button Button(string text, Action click, ResourceDictionary resources)
-    {
-        var button = new Button { Content = text, Style = (Style)resources["JfChipButtonStyle"] };
-        button.Click += (_, _) => click();
-        return button;
     }
 }

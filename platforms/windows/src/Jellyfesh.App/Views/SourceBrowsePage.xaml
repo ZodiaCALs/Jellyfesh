@@ -55,29 +55,26 @@
                         <!-- The source's own page: the active account (v0.0.10, "Accounts"). -->
                         <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind ViewModel.SignedInText, Mode=OneWay}" Visibility="{x:Bind shell:Bind.VisibleIf(ViewModel.SignedInText), Mode=OneWay}" />
                         <TextBlock Style="{StaticResource JfCaptionText}" Text="{x:Bind ViewModel.Facts, Mode=OneWay}" Visibility="{x:Bind shell:Bind.VisibleIf(ViewModel.Facts), Mode=OneWay}" />
-                        <StackPanel Margin="0,12,0,0" Orientation="Horizontal" Spacing="8">
-                            <Button x:Uid="Action_PlayButton" Command="{x:Bind ViewModel.PlayCommand}" Content="Play" Style="{StaticResource JfAccentPillStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.CanPlay), Mode=OneWay}" />
+                        <controls:WrapPanel Margin="0,12,0,0" Spacing="8">
+                            <Button x:Uid="Action_PlayButton" Command="{x:Bind ViewModel.PlayCommand}" Content="Play" ContentTemplate="{StaticResource JfPlayWords}" Style="{StaticResource JfAccentPillStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.CanPlay), Mode=OneWay}" />
                             <Button
                                 x:Uid="Action_ShuffleButton"
-                                Background="{ThemeResource JfGlassMist}"
-                                BorderBrush="{ThemeResource JfGlassEdge}"
                                 Command="{x:Bind ViewModel.ShuffleCommand}"
                                 Content="Shuffle"
-                                Style="{StaticResource JfChipButtonStyle}"
+                                ContentTemplate="{StaticResource JfShuffleWords}"
+                                Style="{StaticResource JfPagePillStyle}"
                                 Visibility="{x:Bind shell:Bind.Visible(ViewModel.CanPlay), Mode=OneWay}" />
                             <!-- Accounts: every account (the active one checked; choosing another switches), Add Account…, Sign Out. -->
-                            <Button x:Name="AccountsButton" x:Uid="Source_AccountsButton" Click="OnAccountsClick" Content="Accounts" Style="{StaticResource JfChipButtonStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.HasAccounts), Mode=OneWay}" />
+                            <Button x:Name="AccountsButton" x:Uid="Source_AccountsButton" Click="OnAccountsClick" Content="Accounts" ContentTemplate="{StaticResource JfMenuWords}" Style="{StaticResource JfPagePillStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.HasAccounts), Mode=OneWay}" />
                             <!-- Nothing here plays here: its link is the main action (docs/ui.md). -->
                             <Button Command="{x:Bind ViewModel.OpenLinkCommand}" Content="{x:Bind ViewModel.OpenInLabel}" Style="{StaticResource JfAccentPillStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.OpensLink), Mode=OneWay}" />
                             <Button
                                 x:Uid="More_Button"
-                                Width="36"
-                                Height="36"
                                 AutomationProperties.Name="More"
-                                Style="{StaticResource JfIconButtonStyle}"
+                                Style="{StaticResource JfPageCircleStyle}"
                                 ToolTipService.ToolTip="More"
                                 Visibility="{x:Bind shell:Bind.Visible(ViewModel.HasMore), Mode=OneWay}">
-                                <controls:StrokeIcon Data="{StaticResource IconMore}" Size="18" />
+                                <controls:StrokeIcon Data="{StaticResource IconMore}" />
                                 <Button.Flyout>
                                     <MenuFlyout Placement="BottomEdgeAlignedLeft">
                                         <MenuFlyoutItem x:Uid="More_PlayNext" Command="{x:Bind ViewModel.PlayNextCommand}" Text="Play Next" Visibility="{x:Bind shell:Bind.Visible(ViewModel.CanQueue), Mode=OneWay}" />
@@ -91,14 +88,14 @@
                                     </MenuFlyout>
                                 </Button.Flyout>
                             </Button>
-                        </StackPanel>
+                        </controls:WrapPanel>
                     </StackPanel>
                 </Grid>
 
                 <!-- An album's notes or an artist's biography (its details); More shows it whole. -->
                 <StackPanel MaxWidth="720" HorizontalAlignment="Left" Spacing="2" Visibility="{x:Bind shell:Bind.Visible(ViewModel.HasDescription), Mode=OneWay}">
                     <TextBlock x:Name="DescriptionText" IsTextSelectionEnabled="True" MaxLines="3" Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind ViewModel.Description, Mode=OneWay}" TextTrimming="WordEllipsis" TextWrapping="Wrap" />
-                    <HyperlinkButton x:Name="DescriptionMore" x:Uid="Browse_More" Padding="0" Click="OnDescriptionMoreClick" Content="More" />
+                    <HyperlinkButton x:Name="DescriptionMore" x:Uid="Browse_More" Click="OnDescriptionMoreClick" Content="More" Style="{StaticResource JfTextLinkStyle}" />
                 </StackPanel>
 
                 <!-- A playlist whose songs the service lists only in its own app (ADR-0024 §3). -->
@@ -115,7 +112,7 @@
         <ListView.Footer>
             <StackPanel Margin="0,8,0,0" Spacing="12">
                 <ProgressRing HorizontalAlignment="Center" IsActive="{x:Bind ViewModel.IsBrowsing, Mode=OneWay}" />
-                <Button x:Uid="Sources_More" HorizontalAlignment="Center" Command="{x:Bind ViewModel.LoadMoreCommand}" Content="Load More" Style="{StaticResource JfChipButtonStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.HasNextPage), Mode=OneWay}" />
+                <Button x:Uid="Sources_More" HorizontalAlignment="Center" Command="{x:Bind ViewModel.LoadMoreCommand}" Content="Load More" Style="{StaticResource JfSmallPillStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.HasNextPage), Mode=OneWay}" />
                 <!-- "12 songs, 48 minutes". -->
                 <TextBlock Margin="8,0,0,0" Style="{StaticResource JfCaptionText}" Text="{x:Bind ViewModel.Footer, Mode=OneWay}" Visibility="{x:Bind shell:Bind.VisibleIf(ViewModel.Footer), Mode=OneWay}" />
                 <TextBlock x:Uid="Common_NotAvailable" Style="{StaticResource JfSecondaryBodyText}" Text="Coming in a later build." Visibility="{x:Bind shell:Bind.Visible(ViewModel.IsNotAvailable), Mode=OneWay}" />
@@ -126,7 +123,7 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <TextBlock VerticalAlignment="Center" Style="{StaticResource JfBodyText}" Text="{x:Bind ViewModel.UpdateNotice, Mode=OneWay}" TextWrapping="Wrap" />
-                    <Button x:Uid="Source_DownloadUpdate" Grid.Column="1" VerticalAlignment="Center" Command="{x:Bind ViewModel.DownloadUpdateCommand}" Content="Download" Style="{StaticResource JfChipButtonStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.CanDownloadUpdate), Mode=OneWay}" />
+                    <Button x:Uid="Source_DownloadUpdate" Grid.Column="1" VerticalAlignment="Center" Command="{x:Bind ViewModel.DownloadUpdateCommand}" Content="Download" Style="{StaticResource JfSmallPillStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.CanDownloadUpdate), Mode=OneWay}" />
                 </Grid>
                 <StackPanel Margin="8,16,0,0" Spacing="6" Visibility="{x:Bind shell:Bind.Visible(ViewModel.HasOffers), Mode=OneWay}">
                     <TextBlock Style="{StaticResource JfSectionText}" Text="{x:Bind ViewModel.OffersTitle, Mode=OneWay}" />

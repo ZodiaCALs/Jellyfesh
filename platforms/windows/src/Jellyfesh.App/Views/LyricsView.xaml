@@ -27,17 +27,17 @@
                 <StackPanel Spacing="6" Visibility="{x:Bind shell:Bind.Visible(HasJob), Mode=OneWay}">
                     <TextBlock HorizontalAlignment="Center" Style="{StaticResource JfBodyText}" Text="{x:Bind JobText, Mode=OneWay}" />
                     <ProgressBar Width="240" IsIndeterminate="{x:Bind JobIsIndeterminate, Mode=OneWay}" Maximum="100" Value="{x:Bind JobProgress, Mode=OneWay}" />
-                    <Button x:Uid="AiLyrics_CancelJob" HorizontalAlignment="Center" Command="{x:Bind CancelJobCommand}" Content="Cancel" Style="{StaticResource JfChipButtonStyle}" />
+                    <Button x:Uid="AiLyrics_CancelJob" HorizontalAlignment="Center" Command="{x:Bind CancelJobCommand}" Content="Cancel" Style="{StaticResource JfPillStyle}" />
                 </StackPanel>
                 <StackPanel Spacing="6" Visibility="{x:Bind shell:Bind.VisibleIf(NeedText), Mode=OneWay}">
                     <TextBlock HorizontalAlignment="Center" Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind NeedText, Mode=OneWay}" TextAlignment="Center" TextWrapping="Wrap" />
                     <ProgressBar Width="240" Maximum="100" Value="{x:Bind ModelProgress, Mode=OneWay}" Visibility="{x:Bind shell:Bind.Visible(IsModelDownloading), Mode=OneWay}" />
-                    <Button HorizontalAlignment="Center" Command="{x:Bind ResolveNeedCommand}" Content="{x:Bind NeedAction, Mode=OneWay}" Style="{StaticResource JfChipButtonStyle}" Visibility="{x:Bind shell:Bind.VisibleIf(NeedAction), Mode=OneWay}" />
-                    <Button x:Uid="AiLyrics_CancelDownload" HorizontalAlignment="Center" Command="{x:Bind CancelModelDownloadCommand}" Content="Cancel" Style="{StaticResource JfChipButtonStyle}" Visibility="{x:Bind shell:Bind.Visible(IsModelDownloading), Mode=OneWay}" />
+                    <Button HorizontalAlignment="Center" Command="{x:Bind ResolveNeedCommand}" Content="{x:Bind NeedAction, Mode=OneWay}" Style="{StaticResource JfPillStyle}" Visibility="{x:Bind shell:Bind.VisibleIf(NeedAction), Mode=OneWay}" />
+                    <Button x:Uid="AiLyrics_CancelDownload" HorizontalAlignment="Center" Command="{x:Bind CancelModelDownloadCommand}" Content="Cancel" Style="{StaticResource JfPillStyle}" Visibility="{x:Bind shell:Bind.Visible(IsModelDownloading), Mode=OneWay}" />
                 </StackPanel>
                 <StackPanel Spacing="6" Visibility="{x:Bind shell:Bind.Visible(HasFailure), Mode=OneWay}">
                     <TextBlock HorizontalAlignment="Center" Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind FailureText, Mode=OneWay}" TextAlignment="Center" TextWrapping="Wrap" />
-                    <Button x:Uid="AiLyrics_TryAgain" HorizontalAlignment="Center" Command="{x:Bind MakeAgainCommand}" Content="Try Again" Style="{StaticResource JfChipButtonStyle}" />
+                    <Button x:Uid="AiLyrics_TryAgain" HorizontalAlignment="Center" Command="{x:Bind MakeAgainCommand}" Content="Try Again" Style="{StaticResource JfPillStyle}" />
                 </StackPanel>
             </StackPanel>
         </DataTemplate>

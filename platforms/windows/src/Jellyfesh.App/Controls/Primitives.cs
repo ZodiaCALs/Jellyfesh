@@ -9,50 +9,65 @@ using Path = Microsoft.UI.Xaml.Shapes.Path;
 
 namespace Jellyfesh.App.Controls;
 
-/// <summary>Lays out children left to right, wrapping to new lines (karaoke words; mirrored for RTL by XAML).</summary>
+/// <summary>
+/// Lays its children out along a line and goes on in the next one when they no longer fit: the parts of
+/// a file's name, and the buttons under a heading, which a narrow window or a longer language would cut.
+/// </summary>
 public sealed partial class WrapPanel : Panel
 {
+    public static readonly DependencyProperty SpacingProperty =
+        DependencyProperty.Register(nameof(Spacing), typeof(double), typeof(WrapPanel), new PropertyMetadata(0.0, (d, _) => ((WrapPanel)d).InvalidateMeasure()));
+
+    /// <summary>Between two children, across and down (epx).</summary>
+    public double Spacing
+    {
+        get => (double)GetValue(SpacingProperty);
+        set => SetValue(SpacingProperty, value);
+    }
+
     protected override Size MeasureOverride(Size availableSize)
     {
-        double x = 0, y = 0, line = 0, width = 0;
         foreach (var child in Children)
         {
             child.Measure(new Size(availableSize.Width, double.PositiveInfinity));
-            var s = child.DesiredSize;
-            if (x > 0 && x + s.Width > availableSize.Width)
-            {
-                y += line;
-                x = 0;
-                line = 0;
-            }
-
-            x += s.Width;
-            line = Math.Max(line, s.Height);
-            width = Math.Max(width, x);
         }
 
-        return new Size(double.IsInfinity(availableSize.Width) ? width : Math.Min(width, availableSize.Width), y + line);
+        return Place(availableSize.Width, null);
     }
 
     protected override Size ArrangeOverride(Size finalSize)
     {
-        double x = 0, y = 0, line = 0;
+        Place(finalSize.Width, (child, at) => child.Arrange(at));
+        return finalSize;
+    }
+
+    /// <summary>Goes through the children's places in <paramref name="width"/>; what is collapsed takes neither room nor a gap.</summary>
+    private Size Place(double width, Action<UIElement, Rect>? arrange)
+    {
+        double x = 0, y = 0, line = 0, used = 0;
         foreach (var child in Children)
         {
-            var s = child.DesiredSize;
-            if (x > 0 && x + s.Width > finalSize.Width)
+            var size = child.DesiredSize;
+            if (child.Visibility == Visibility.Collapsed)
             {
-                y += line;
+                arrange?.Invoke(child, new Rect(x, y, 0, 0));
+                continue;
+            }
+
+            if (x > 0 && x + size.Width > width + 0.5)
+            {
+                y += line + Spacing;
                 x = 0;
                 line = 0;
             }
 
-            child.Arrange(new Rect(x, y, s.Width, s.Height));
-            x += s.Width;
-            line = Math.Max(line, s.Height);
+            arrange?.Invoke(child, new Rect(x, y, size.Width, size.Height));
+            used = Math.Max(used, x + size.Width);
+            x += size.Width + Spacing;
+            line = Math.Max(line, size.Height);
         }
 
-        return finalSize;
+        return new Size(double.IsInfinity(width) ? used : Math.Min(used, width), y + line);
     }
 }
 
