@@ -1,6 +1,7 @@
 // Settings › Extensions (docs/ui.md "Settings"; ADR-0019, ADR-0020, ADR-0021, ADR-0032): Jellyfesh Pro
-// (where it comes from or what the code's checks said, Buy and Restore Purchases in the App Store
-// build, Enter Code… where codes work, Check Again and Remove Code… for a code, and the legal pages),
+// (where it comes from or what the code's checks said, Sign In This Device… while it is offered
+// (ADR-0054), Buy and Restore Purchases in the App Store build, Enter Code… where codes work, Check
+// Again and Remove Code… for a code, and the legal pages),
 // then every extension (AI Lyrics, Customize and others: plugins that only make lyrics or set the
 // look) with its switch, its account, its settings in the app's language under their headings, and
 // its version. AI Lyrics adds its On-Device Models (Download, Cancel, Delete… asked first) and the
@@ -98,6 +99,19 @@ private struct ProSection: View {
                 Text(verbatim: "Jellyfesh Pro")
                 Text(ProText.status(pro.state))
                     .fixedSize(horizontal: false, vertical: true)
+            }
+            if pro.state.signIn != nil {
+                HStack {
+                    if let by = ProText.signInBy(pro.state) {
+                        Text(by)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer()
+                    }
+                    Button("Sign In This Device…") {
+                        pro.showSignIn(in: .main)
+                    }
+                    .buttonStyle(.pillSmallProminent)
+                }
             }
             // The code's expiry, and what entering a code sends (ADR-0043).
             if let expiry = ProText.expiry(pro.state) {

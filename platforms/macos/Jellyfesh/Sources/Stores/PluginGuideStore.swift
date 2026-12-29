@@ -1,7 +1,7 @@
 // The plugin guide's sheet (ADR-0048; PluginGuideSheet draws it): it opens by itself once, while the core's
-// `pluginGuideSeen` is off and nothing is in its way: after the welcome guide, and after a sheet that is open.
-// Closing it, however it is closed, sends the settings with it seen, and the core keeps that from then on.
-// Plugin Guide… in Settings opens it again.
+// `pluginGuideSeen` is off and nothing is in its way (OpensByItself): after the welcome guide, and after a
+// sheet that is open. Closing it, however it is closed, sends the settings with it seen, and the core keeps
+// that from then on. Plugin Guide… in Settings opens it again.
 
 import Foundation
 import Observation
@@ -31,13 +31,7 @@ final class PluginGuideStore {
         waits = WelcomeInfo.opensAtLaunch(seen: seen, automated: automated)
     }
 
-    /// Opens it, if it waits and nothing is in its way.
-    func open(whenFree free: Bool) {
-        guard waits, free else { return }
-        show()
-    }
-
-    /// Plugin Guide… in Settings › Sources, Extensions and About.
+    /// Opens it: by itself, and with Plugin Guide… in Settings › Sources, Extensions and About.
     func show() {
         waits = false
         page = 0

@@ -3,7 +3,6 @@
 // and Settings › Extensions and do the same; a sign-in or a warning opened here lies over the guide and comes
 // back to it. ← and → turn the pages, Return goes on, and Esc closes it.
 
-import AppKit
 import SwiftUI
 
 extension View {
@@ -17,7 +16,6 @@ private struct PluginGuidePresenter: ViewModifier {
     @Environment(PluginGuideStore.self) private var guide
     @Environment(WelcomeStore.self) private var welcome
     @Environment(SettingsStore.self) private var settings
-    @Environment(SystemState.self) private var system
 
     func body(content: Content) -> some View {
         content
@@ -26,21 +24,8 @@ private struct PluginGuidePresenter: ViewModifier {
                 PluginGuideSheet()
                     .sheetGround()
             }
-            .onChange(of: due, initial: true) { _, _ in openSoon() }
-            .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEndSheetNotification)) { _ in openSoon() }
-    }
-
-    /// It is to open by itself, and what comes before it has gone.
-    private var due: Bool { guide.waits && !welcome.shown }
-
-    /// Opens it a moment later, once the window has shown itself or a sheet has slid away; not over another
-    /// sheet, whose end asks again.
-    private func openSoon() {
-        guard due else { return }
-        Task {
-            try? await Task.sleep(for: .milliseconds(400))
-            guide.open(whenFree: due && system.mainWindow?.attachedSheet == nil)
-        }
+            // The welcome guide comes first.
+            .opensByItself(when: { guide.waits && !welcome.shown }) { guide.show() }
     }
 }
 

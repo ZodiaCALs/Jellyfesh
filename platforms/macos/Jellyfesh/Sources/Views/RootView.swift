@@ -99,6 +99,7 @@ struct RootView: View {
         .getInfoSheet()
         .welcomeSheet()
         .pluginGuideSheet()
+        .signInOffer()
         .stillForPictures(system.picture)
         .environment(\.palette, palette)
         .environment(\.effects, effects)

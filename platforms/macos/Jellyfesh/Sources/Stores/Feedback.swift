@@ -46,10 +46,13 @@ final class CommandTracker {
 @Observable
 final class ToastCenter {
     private(set) var message: String?
+    /// The message says what worked, not what went wrong.
+    private(set) var good = false
     @ObservationIgnored private var hideTask: Task<Void, Never>?
 
-    func show(_ text: String) {
+    func show(_ text: String, good: Bool = false) {
         message = text
+        self.good = good
         NSAccessibility.post(
             element: NSApplication.shared,
             notification: .announcementRequested,

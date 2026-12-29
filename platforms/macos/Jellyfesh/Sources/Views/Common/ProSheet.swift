@@ -3,7 +3,7 @@
 // Pro in the App Store, Enter Code… where codes work, Not Now, and the Licence Agreement and Privacy
 // Policy where the build knows the website. Enter Code asks for the code and shows why the core
 // refused one (ADR-0032). Both windows that offer Pro actions attach them (`proSheet(in:)`), and they
-// show in the window that asked.
+// show in the window that asked. Sign In This Device (ADR-0054, SignInDeviceSheet) opens like them.
 
 import SwiftUI
 
@@ -25,9 +25,35 @@ private struct ProSheetPresenter: ViewModifier {
                 ProSheet()
                     .sheetGround()
             }
-            .sheet(isPresented: Binding(get: { pro.codeEntryShown && !pro.sheetShown && pro.sheetWindow == window },
-                                        set: { if !$0 { pro.codeEntryShown = false } })) {
+            .proSteps(shown: !pro.sheetShown && pro.sheetWindow == window)
+    }
+}
+
+private extension View {
+    /// Enter Code and Sign In This Device, over the window or over the Pro sheet, whichever is in front. One may
+    /// follow the other, once that has gone.
+    func proSteps(shown: Bool) -> some View {
+        modifier(ProSteps(shown: shown))
+    }
+}
+
+private struct ProSteps: ViewModifier {
+    var shown: Bool
+    @Environment(ProStore.self) private var pro
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(isPresented: Binding(get: { shown && pro.codeEntryShown },
+                                        set: { if !$0 { pro.codeEntryShown = false } }),
+                   onDismiss: { pro.sheetGone() }) {
                 CodeEntrySheet()
+                    .sheetGround()
+            }
+            // Closed in any way, it was put off; it closes by itself once this Mac is signed in.
+            .sheet(isPresented: Binding(get: { shown && pro.signInShown },
+                                        set: { if !$0, pro.signInShown { pro.putOffSignIn() } }),
+                   onDismiss: { pro.sheetGone() }) {
+                SignInDeviceSheet()
                     .sheetGround()
             }
     }
@@ -74,6 +100,16 @@ struct ProSheet: View {
                     .buttonStyle(.pill)
                     .disabled(pro.buying)
                 }
+                if pro.state.signIn?.needed == true {
+                    Text(ProText.status(pro.state))
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button("Sign In This Device…") {
+                        pro.showSignIn()
+                    }
+                    .buttonStyle(.pillProminent)
+                    .keyboardShortcut(.defaultAction)
+                }
                 if pro.state.codes {
                     Button("Enter Code…") {
                         pro.startCodeEntry()
@@ -103,15 +139,12 @@ struct ProSheet: View {
         .padding(Tokens.Space.s6)
         .frame(width: 420)
         // Over the Pro sheet; Pro turning on closes both.
-        .sheet(isPresented: Binding(get: { pro.codeEntryShown }, set: { pro.codeEntryShown = $0 })) {
-            CodeEntrySheet()
-                .sheetGround()
-        }
+        .proSteps(shown: pro.sheetShown)
     }
 }
 
-/// Enter Code: the code (XXXXX-XXXXX-XXXXX-XXXXX), Cancel and Activate, which reads "Checking…" while
-/// the core reads the code list, and why the core refused a code.
+/// Enter Code: the code (XXXXX-XXXXX-XXXXX-XXXXX), what entering it sends, Cancel and Activate, which reads
+/// "Checking…" while the core reads the code list, and why the core refused a code.
 struct CodeEntrySheet: View {
     @Environment(ProStore.self) private var pro
     @Environment(\.palette) private var palette
@@ -135,6 +168,12 @@ struct CodeEntrySheet: View {
                     .foregroundStyle(palette[Tokens.Semantic.danger])
                     .fixedSize(horizontal: false, vertical: true)
             }
+            if let sent = ProText.sent(pro.state) {
+                Text(sent)
+                    .font(.footnote)
+                    .foregroundStyle(palette[Tokens.Ink.ink70])
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             HStack(spacing: Tokens.Space.s2) {
                 if pro.activating {
                     ProgressView()
@@ -155,7 +194,7 @@ struct CodeEntrySheet: View {
             }
         }
         .padding(Tokens.Space.s5)
-        .frame(width: 380)
+        .frame(width: 420)
     }
 
     /// Why the code sent did not work: the core's reason, or the command's failure.

@@ -389,7 +389,9 @@ final class AppModel {
             case .look(let state):
                 apply(look: state)
             case .pro(let state):
-                pro.apply(state)
+                if pro.apply(state) {
+                    toasts.show(String(localized: "Jellyfesh Pro is on."), good: true)
+                }
             case .update(let state):
                 updates.apply(state)
             case .discover(let answer):

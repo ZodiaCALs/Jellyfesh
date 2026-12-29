@@ -32,8 +32,8 @@ struct ToastOverlay: View {
         ZStack {
             if let message = toasts.message {
                 HStack(spacing: Tokens.Space.s2) {
-                    Image(systemName: "exclamationmark.circle")
-                        .foregroundStyle(palette[Tokens.Semantic.warning])
+                    Image(systemName: toasts.good ? "checkmark.circle" : "exclamationmark.circle")
+                        .foregroundStyle(palette[toasts.good ? Tokens.Semantic.success : Tokens.Semantic.warning])
                     Text(message)
                         .lookFont(size: 13, weight: .medium)
                         .foregroundStyle(palette[Tokens.Ink.ink90])
