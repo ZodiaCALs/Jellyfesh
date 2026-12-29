@@ -180,7 +180,7 @@ fn the_published_allowlist_is_two_hosts() {
             .any(|r| r.matches_fixed("interface.music.163.com", 443))
     );
     assert!(manifest.referenced_settings().is_empty());
-    assert_eq!(manifest.max_rps, 5);
+    assert_eq!(manifest.max_rps, 3);
     assert!(!manifest.official_claim);
     assert!(!manifest.id.starts_with("org.jellyfesh."));
 }
