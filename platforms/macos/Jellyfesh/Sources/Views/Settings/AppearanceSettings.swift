@@ -4,12 +4,12 @@
 // style (ADR-0039, Jellyfesh Pro); Reduce motion and transparency; where the places are and how Home
 // shows its music (ADR-0050); the Now Playing background with previews, Fluid (Pro) and its motion
 // among them; the lyrics' size, alignment, translation and romanization, the lyrics bar and Desktop
-// Lyrics (ADR-0022 §6); the mini player
-// (ADR-0026 §4: Keep on Top, Open When the Window Is Closed, Show Lyrics Line); the app icon
-// (ADR-0017); and Customize…, which opens Settings › Extensions › Customize (ADR-0020). Every look
-// is tried on the whole app first (TrySettings, ADR-0046), sliders while they move, and Settings'
-// trial bar keeps or undoes it; leaving the section undoes what was not kept. Reduce Motion and
-// Transparency, Desktop Lyrics, the mini player and the app icon apply at once (SetSettings).
+// Lyrics (ADR-0022 §6); the mini player (ADR-0026 §4, ADR-0049); the app icon (ADR-0017) and the
+// opening animation (ADR-0047); and Customize…, which opens Settings › Extensions › Customize
+// (ADR-0020). Every look is tried on the whole app first (TrySettings, ADR-0046), sliders while they
+// move, and Settings' trial bar keeps or undoes it; leaving the section undoes what was not kept.
+// Reduce Motion and Transparency, Desktop Lyrics, the mini player, the app icon and the opening
+// animation apply at once (SetSettings).
 
 import SwiftUI
 
@@ -20,6 +20,7 @@ struct AppearanceSettings: View {
     @Environment(ThemeStore.self) private var theme
     @Environment(LookStore.self) private var look
     @Environment(TrialStore.self) private var trial
+    @Environment(OpeningStore.self) private var opening
     @Environment(\.palette) private var palette
     @Environment(\.effects) private var effects
     @State private var hueDraft: Double?
@@ -37,6 +38,7 @@ struct AppearanceSettings: View {
             lyricsCard
             miniPlayerCard
             appIconCard
+            openingCard
             customizeCard
         }
         // Another section, another page or the window closing: looks tried here and not kept go.
@@ -340,6 +342,17 @@ struct AppearanceSettings: View {
     private var appIconCard: some View {
         SettingsCard(title: "App Icon", note: Text("Automatic uses Ice in light appearance and Steel in dark appearance. Other choices change the Dock icon while Jellyfesh is open; Finder keeps Ice.")) {
             AppIconPicker()
+        }
+    }
+
+    /// At once, not a tried look; turning it on plays it over the window as it is (ADR-0047).
+    private var openingCard: some View {
+        SettingsCard {
+            SettingsToggleRow("Opening Animation", help: "The Jellyfesh icon draws itself when the app opens.",
+                              isOn: Binding(get: { settings.current.openingAnimation }, set: { on in
+                                  settings.update { $0.openingAnimation = on }
+                                  if on { opening.play(icon: settings.current.appIcon, still: !effects.animates) }
+                              }))
         }
     }
 

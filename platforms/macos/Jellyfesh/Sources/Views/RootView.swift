@@ -52,6 +52,9 @@ struct RootView: View {
         .overlay(alignment: .top) {
             ToastOverlay()
         }
+        .overlay {
+            OpeningOverlay()
+        }
         .background {
             WindowVisibilityReader(onChange: { visible in
                 system.windowVisible = visible

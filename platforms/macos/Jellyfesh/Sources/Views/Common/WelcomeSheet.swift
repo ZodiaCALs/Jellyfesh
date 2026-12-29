@@ -18,10 +18,12 @@ extension View {
 private struct WelcomeSheetPresenter: ViewModifier {
     @Environment(WelcomeStore.self) private var welcome
     @Environment(SettingsStore.self) private var settings
+    @Environment(OpeningStore.self) private var opening
 
     func body(content: Content) -> some View {
         content
-            .sheet(isPresented: Binding(get: { welcome.shown },
+            // Once the opening animation has let the window through.
+            .sheet(isPresented: Binding(get: { welcome.shown && opening.run == nil },
                                         set: { if !$0 { welcome.close(settings: settings) } })) {
                 WelcomeSheet()
                     .sheetGround()

@@ -19,6 +19,8 @@ final class KeyMonitor {
 
     /// What the app answers for a key.
     struct Answers {
+        /// Any key was pressed: it ends the opening animation, and does what it does.
+        var pressed: () -> Void = {}
         var command: (_ press: ReportedKey, _ typing: Bool) -> KeyCommand?
         /// Does it; false when there was nothing to do.
         var perform: (KeyCommand, NSWindow?) -> Bool
@@ -45,6 +47,7 @@ final class KeyMonitor {
                     answers.recorder.clicked()
                     return false
                 }
+                answers.pressed()
                 let app = NSApplication.shared
                 let window = app.keyWindow
                 return Self.takes(ReportedKey(event: event), repeated: event.isARepeat,

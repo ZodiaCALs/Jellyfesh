@@ -55,6 +55,7 @@ extension View {
             .environment(model.aiSorting)
             .environment(model.radio)
             .environment(model.trial)
+            .environment(model.opening)
             .environment(model.welcome)
             .environment(model.pluginGuide)
             .environment(model.refresh)

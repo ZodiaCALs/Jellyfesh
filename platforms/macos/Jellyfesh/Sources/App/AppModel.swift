@@ -68,6 +68,8 @@ final class AppModel {
     let radio: RadioStore
     /// Looks being tried (ADR-0046).
     let trial: TrialStore
+    /// The opening animation over the main window (ADR-0047).
+    let opening: OpeningStore
     /// The welcome guide (ADR-0042).
     let welcome: WelcomeStore
     /// The plugin guide (ADR-0048).
@@ -147,6 +149,7 @@ final class AppModel {
         sources.trialState = { [trial] in trial.state }
         trial.onChange = { [sources] before, after in sources.trialChanged(before: before, after: after) }
         self.trial = trial
+        opening = OpeningStore()
         welcome = WelcomeStore()
         pluginGuide = PluginGuideStore()
         refresh = RefreshStore(client: client, tracker: tracker, toasts: toasts)
@@ -170,8 +173,15 @@ final class AppModel {
 
     /// Starts the core in the default folders with the plugins bundled in the app and this
     /// build's distribution. When it cannot start, the app runs on an offline client and the
-    /// window says why.
+    /// window says why. Its first window opens under the opening animation (ADR-0047).
     static func launch() -> AppModel {
+        let model = make()
+        model.opening.start(OpeningCopy(kept: .standard),
+                            reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+        return model
+    }
+
+    private static func make() -> AppModel {
         let folders = FFICoreClient.defaultDirectories()
         let distribution = AppDistribution.current()
         // The sandboxed build reaches its music folders through bookmarks, opened before the
@@ -260,7 +270,9 @@ final class AppModel {
         }
         watcher.start()
         deviceWatcher = watcher
-        keys.start(KeyMonitor.Answers(command: { [client] press, typing in
+        keys.start(KeyMonitor.Answers(pressed: { [opening] in
+            opening.skip()
+        }, command: { [client] press, typing in
             client.command(for: press, typing: typing)
         }, perform: { [weak self] command, window in
             self?.perform(command, in: window) ?? false
@@ -455,6 +467,7 @@ final class AppModel {
             }
         }
         dockIcon.apply(value.appIcon)
+        OpeningCopy(value).keep()
         desktopLyrics.apply(enabled: value.desktopLyrics)
         miniPlayer.apply(keepOnTop: value.miniPlayer.keepOnTop,
                          opensWhenWindowCloses: value.miniPlayer.openWhenWindowClosed)

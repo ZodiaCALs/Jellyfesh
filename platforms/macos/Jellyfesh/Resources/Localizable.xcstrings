@@ -10121,6 +10121,28 @@
         }
       }
     },
+    "Opening Animation": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オープニングアニメーション"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开场动画"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開場動畫"
+          }
+        }
+      }
+    },
     "Opens Now Playing": {
       "localizations": {
         "ja": {
@@ -15043,6 +15065,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "App Store 無法確認此次購買。"
+          }
+        }
+      }
+    },
+    "The Jellyfesh icon draws itself when the app opens.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アプリを開くと、Jellyfesh のアイコンが描かれます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开应用时，Jellyfesh 的图标会自己画出来。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開啟應用程式時，Jellyfesh 的圖示會自己畫出來。"
           }
         }
       }
