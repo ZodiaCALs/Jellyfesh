@@ -108,8 +108,9 @@ busy service, and sessions for Jellyfesh Pro codes with a new control panel
   Lyrics; tinted shadows glowed on GTK 4.14 (Ubuntu 24.04) with a graphics
   card; Now Playing's panes had almost no width on Wayland desktops without
   GNOME's settings; Space pressed the button clicked last again instead of
-  playing or pausing; and Customize's Text Size reached only part of the
-  text.
+  playing or pausing; Customize's Text Size reached only part of the text; and
+  a heart clicked in Search looked unchanged until the next search, while a
+  source's songs never showed theirs.
 - **Android:** a long line in the lyrics bar ran over the controls, words
   without a time of their own were missing from word-timed lines, "No Lyrics"
   flashed between songs, and the keyboard's focus reached covered pages.

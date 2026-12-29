@@ -26,6 +26,8 @@
     </ul>
   </description>
   <launchable type="desktop-id">org.jellyfesh.Jellyfesh.desktop</launchable>
+  <url type="homepage">https://zodiacals.github.io/Jellyfesh/</url>
+  <url type="bugtracker">https://github.com/ZodiaCALs/Jellyfesh/issues</url>
   <provides>
     <binary>jellyfesh</binary>
   </provides>
