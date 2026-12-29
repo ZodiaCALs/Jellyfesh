@@ -80,7 +80,9 @@ public sealed partial class CompactShelf : GridView
         }
 
         var all = entries.Cast<object>().ToList();
-        var grid = CompactGrid.For(ActualWidth, all.Count);
+
+        // The shelf reaches a column's gap past its place (JfCompactShelfStyle).
+        var grid = CompactGrid.For(ActualWidth - CompactGrid.Gap, all.Count);
         Height = grid.Rows * CompactGrid.RowHeight;
         if (ItemsPanelRoot is ItemsWrapGrid panel)
         {
