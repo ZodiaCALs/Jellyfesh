@@ -2,8 +2,9 @@
 <!--
     A notice at the top of the window (docs/ui.md, "Buttons (v0.1.2)"; the Mac's and the web's toasts):
     one line or a few on a Veil surface, a capsule while it is one line, with its icon in the accent's
-    ink whatever it says, and a round Dismiss. A Shuffle that gathers a source's whole list (ADR-0044)
-    shows in the same panel, with a ring and Cancel. Shown and hidden by MainWindow.
+    ink whatever it says, and a round Dismiss. A source's whole list on its way (ADR-0044) shows in the
+    same panel, with a ring and Cancel, and one that ended early with Load the Rest beside Dismiss
+    (ADR-0053). Shown and hidden by MainWindow.
 -->
 <UserControl
     x:Class="Jellyfesh.App.Views.NoticePanel"
@@ -23,6 +24,7 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <Grid Width="20" Height="28" VerticalAlignment="Top">
                     <controls:StrokeIcon x:Name="Icon" VerticalAlignment="Center" Foreground="{ThemeResource JfAccentText}" Size="20" />
@@ -32,10 +34,11 @@
                     <TextBlock x:Name="TitleText" FontSize="13" FontWeight="SemiBold" Foreground="{ThemeResource JfInk90}" MaxLines="2" TextTrimming="CharacterEllipsis" TextWrapping="Wrap" />
                     <TextBlock x:Name="MessageText" FontSize="13" Foreground="{ThemeResource JfInk70}" MaxLines="4" TextTrimming="CharacterEllipsis" TextWrapping="Wrap" />
                 </StackPanel>
-                <Button x:Name="DismissButton" Grid.Column="2" VerticalAlignment="Top" Click="OnButtonClick" Style="{StaticResource JfSmallCircleStyle}">
+                <Button x:Name="RestButton" x:Uid="Gather_LoadRest" Grid.Column="2" VerticalAlignment="Top" Click="OnRestClick" Content="Load the Rest" Style="{StaticResource JfSmallPillStyle}" Visibility="Collapsed" />
+                <Button x:Name="DismissButton" Grid.Column="3" VerticalAlignment="Top" Click="OnButtonClick" Style="{StaticResource JfSmallCircleStyle}">
                     <controls:StrokeIcon Data="{StaticResource IconClose}" />
                 </Button>
-                <Button x:Name="CancelButton" x:Uid="Action_CancelButton" Grid.Column="2" VerticalAlignment="Top" Click="OnButtonClick" Content="Cancel" Style="{StaticResource JfSmallPillStyle}" Visibility="Collapsed" />
+                <Button x:Name="CancelButton" x:Uid="Action_CancelButton" Grid.Column="3" VerticalAlignment="Top" Click="OnButtonClick" Content="Cancel" Style="{StaticResource JfSmallPillStyle}" Visibility="Collapsed" />
             </Grid>
         </Border>
     </Grid>

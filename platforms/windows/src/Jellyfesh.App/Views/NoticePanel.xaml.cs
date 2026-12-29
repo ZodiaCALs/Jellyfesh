@@ -11,8 +11,8 @@ using Microsoft.UI.Xaml.Controls;
 namespace Jellyfesh.App.Views;
 
 /// <summary>
-/// One notice at the top of the window: a message of NotificationsViewModel, or a Shuffle that is
-/// gathering a list. It comes in from just above its place and fades out; under Reduce Motion it only
+/// One notice at the top of the window: a message of NotificationsViewModel, or a source's list on its way
+/// (GatheringViewModel). It comes in from just above its place and fades out; under Reduce Motion it only
 /// fades. Narrator says it as it comes.
 /// </summary>
 public sealed partial class NoticePanel : UserControl
@@ -22,16 +22,31 @@ public sealed partial class NoticePanel : UserControl
     /// <summary>Counts showing and hiding, so a hide that a new notice overtook collapses nothing.</summary>
     private int _turn;
 
+    /// <summary>What Narrator said last of a list on its way.</summary>
+    private string _spoken = string.Empty;
+    private bool _pointed;
+    private bool _focused;
+
     public NoticePanel()
     {
         InitializeComponent();
         var dismiss = AppHost.L.Get("Notice_Dismiss");
         AutomationProperties.SetName(DismissButton, dismiss);
         ToolTipService.SetToolTip(DismissButton, dismiss);
+        PointerEntered += (_, _) => _pointed = true;
+        PointerExited += (_, _) => _pointed = false;
+        GotFocus += (_, _) => _focused = true;
+        LostFocus += (_, _) => _focused = false;
     }
 
-    /// <summary>Its button was pressed: Dismiss on a message, Cancel on work.</summary>
+    /// <summary>Its button was pressed: Dismiss, or Cancel while a list is on its way.</summary>
     public event EventHandler? ButtonPressed;
+
+    /// <summary>Load the Rest was pressed.</summary>
+    public event EventHandler? RestPressed;
+
+    /// <summary>The pointer or the keyboard's focus is on it: it does not go by itself.</summary>
+    public bool IsHeld => _pointed || _focused;
 
     /// <summary>It is on its way in or there (a fading one is not).</summary>
     public bool IsShown { get; private set; }
@@ -49,14 +64,23 @@ public sealed partial class NoticePanel : UserControl
         Announce(notice.Message.Length > 0 ? $"{notice.Title}. {notice.Message}" : notice.Title, notice.Severity is NotificationSeverity.Warning or NotificationSeverity.Error);
     }
 
-    /// <summary>Shows work under way, a ring and Cancel beside it; again with new words as it goes on.</summary>
-    public void ShowWork(string text)
+    /// <summary>
+    /// Shows a list on its way, a ring and Cancel beside it, or one that ended early, with Load the Rest;
+    /// again with new words as it goes on. A screen reader hears <paramref name="spoken"/>, once.
+    /// </summary>
+    public void ShowList(string text, string detail, bool loading, string spoken)
     {
         var came = !IsShown;
-        Fill(text, string.Empty, working: true);
-        if (came)
+        if (!loading)
         {
-            Announce(text, important: false);
+            Icon.Data = Bind.Glyph("IconInfo");
+        }
+
+        Fill(text, detail, working: loading, rest: !loading);
+        if (came || spoken != _spoken)
+        {
+            _spoken = spoken;
+            Announce(spoken, important: false);
         }
     }
 
@@ -89,8 +113,9 @@ public sealed partial class NoticePanel : UserControl
         }
     }
 
-    private void Fill(string title, string message, bool working)
+    private void Fill(string title, string message, bool working, bool rest = false)
     {
+        RestButton.Visibility = Bind.Visible(rest);
         TitleText.Text = title;
         TitleText.Visibility = Bind.VisibleIf(title);
         MessageText.Text = message;
@@ -126,4 +151,6 @@ public sealed partial class NoticePanel : UserControl
     }
 
     private void OnButtonClick(object sender, RoutedEventArgs e) => ButtonPressed?.Invoke(this, EventArgs.Empty);
+
+    private void OnRestClick(object sender, RoutedEventArgs e) => RestPressed?.Invoke(this, EventArgs.Empty);
 }

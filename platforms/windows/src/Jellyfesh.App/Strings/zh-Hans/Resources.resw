@@ -101,6 +101,24 @@
   <data name="Action_Uninstall" xml:space="preserve">
     <value>卸载</value>
   </data>
+  <data name="Gather_Busy" xml:space="preserve">
+    <value>{0} 当前繁忙，Jellyfesh 会自动继续加载。</value>
+  </data>
+  <data name="Gather_InQueue" xml:space="preserve">
+    <value>{0} 首歌曲已加入播放队列。</value>
+  </data>
+  <data name="Gather_InQueueOf" xml:space="preserve">
+    <value>{1} 首歌曲中的 {0} 首已加入播放队列。</value>
+  </data>
+  <data name="Gather_InQueueOne" xml:space="preserve">
+    <value>1 首歌曲已加入播放队列。</value>
+  </data>
+  <data name="Gather_RestLater" xml:space="preserve">
+    <value>下一首开始播放时会加载其余歌曲。</value>
+  </data>
+  <data name="Gather_Unreachable" xml:space="preserve">
+    <value>无法连接到 {0}，Jellyfesh 会自动继续加载。</value>
+  </data>
   <data name="Key_Space" xml:space="preserve">
     <value>空格</value>
   </data>
@@ -1293,6 +1311,9 @@
   </data>
   <data name="Glass_Standard" xml:space="preserve">
     <value>标准</value>
+  </data>
+  <data name="Gather_LoadRest.Content" xml:space="preserve">
+    <value>加载其余歌曲</value>
   </data>
   <data name="Home_AddSource.Content" xml:space="preserve">
     <value>添加来源</value>

@@ -179,7 +179,13 @@ public static class FfiMapping
         F.Event.Trial trial => new M.CoreEvent.Trial(ToModel(trial.Snapshot)),
         F.Event.Refreshed rf => new M.CoreEvent.Refreshed(rf.Request, rf.Message),
         F.Event.CollectionLoading cl => new M.CoreEvent.CollectionLoading(new M.CollectionLoadingUpdate(
-            cl.Update.Request, cl.Update.Loaded, cl.Update.Total, cl.Update.Limit, cl.Update.Done, cl.Update.Capped)),
+            cl.Update.Request, cl.Update.Loaded, cl.Update.Total, cl.Update.Limit, cl.Update.Done, cl.Update.Capped, cl.Update.Notice switch
+            {
+                F.ListNotice.Busy n => new M.ListNotice.Busy(n.Service),
+                F.ListNotice.Unreachable n => new M.ListNotice.Unreachable(n.Service),
+                F.ListNotice.Failed n => new M.ListNotice.Failed(n.Service, n.Error),
+                _ => null,
+            })),
         F.Event.ForYou fy => new M.CoreEvent.ForYou(new M.ForYouSnapshot(
             fy.Snapshot.Version,
             List(fy.Snapshot.Sources, s => new M.ForYouSource(s.Plugin, s.Name, s.Attribution, List(s.Items, ToModel), s.RefreshedAtMs, s.Loading, s.Error)),

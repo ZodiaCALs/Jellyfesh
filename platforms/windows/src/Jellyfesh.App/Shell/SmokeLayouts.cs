@@ -57,6 +57,8 @@ internal sealed class SmokeLayouts(MainWindow window, SmokeScreenshots shots, Sm
         window.ResizeForSmokeTest(1280, 860);
         await SetAsync(s => s with { HomeLayout = HomeLayout.Shelves });
 
+        await ListNoticesAsync();
+
         // The group itself, with a look being tried.
         window.ShowSection("settings");
         if (window.ShownPage is Views.SettingsPage settings)
@@ -65,6 +67,27 @@ internal sealed class SmokeLayouts(MainWindow window, SmokeScreenshots shots, Sm
             settings.ScrollToForSmokeTest("LayoutGroup");
             await shots.CaptureAsync(window, "settings-layout");
         }
+    }
+
+    /// <summary>
+    /// The notice of a source's list whose service is busy, and of one that ended early (ADR-0053), clear of
+    /// the page's title and the buttons, on a phone's width too. Stand-ins: the sample music has no source.
+    /// </summary>
+    private async Task ListNoticesAsync()
+    {
+        Startup.EnterStage("smoke test: a list from a busy source");
+        var list = AppHost.App.Gathering;
+        list.Apply(new CollectionLoadingUpdate(ulong.MaxValue, 340, 1_200, 10_000, false, false, new ListNotice.Busy("NetEase")));
+        await shapes.CheckAsync(window, "a list from a busy source");
+        await shots.CaptureAsync(window, "list-busy");
+        list.Apply(new CollectionLoadingUpdate(ulong.MaxValue, 340, 1_200, 10_000, true, false, new ListNotice.Busy("NetEase")));
+        await shapes.CheckAsync(window, "a list that ended early");
+        await shots.CaptureAsync(window, "list-rest");
+        window.ResizeForSmokeTest(ShellLayout.LeastWidth, 760);
+        list.Apply(new CollectionLoadingUpdate(ulong.MaxValue, 340, 1_200, 10_000, true, false, new ListNotice.Failed("NetEase", "you need to log in")));
+        await shots.CaptureAsync(window, "list-rest-phone");
+        list.CloseCommand.Execute(null);
+        window.ResizeForSmokeTest(1280, 860);
     }
 
     /// <summary>Every entry a section of Compact Home holds shows: none stands below its section or beside it.</summary>

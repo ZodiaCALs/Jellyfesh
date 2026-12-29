@@ -101,6 +101,24 @@
   <data name="Action_Uninstall" xml:space="preserve">
     <value>Uninstall</value>
   </data>
+  <data name="Gather_Busy" xml:space="preserve">
+    <value>{0} is busy. The rest will load by itself.</value>
+  </data>
+  <data name="Gather_InQueue" xml:space="preserve">
+    <value>{0} songs are in the queue.</value>
+  </data>
+  <data name="Gather_InQueueOf" xml:space="preserve">
+    <value>{0} of {1} songs are in the queue.</value>
+  </data>
+  <data name="Gather_InQueueOne" xml:space="preserve">
+    <value>1 song is in the queue.</value>
+  </data>
+  <data name="Gather_RestLater" xml:space="preserve">
+    <value>The rest will load when the next song starts.</value>
+  </data>
+  <data name="Gather_Unreachable" xml:space="preserve">
+    <value>{0} can’t be reached. The rest will load by itself.</value>
+  </data>
   <data name="Key_Space" xml:space="preserve">
     <value>Space</value>
   </data>
@@ -1293,6 +1311,9 @@
   </data>
   <data name="Glass_Standard" xml:space="preserve">
     <value>Standard</value>
+  </data>
+  <data name="Gather_LoadRest.Content" xml:space="preserve">
+    <value>Load the Rest</value>
   </data>
   <data name="Home_AddSource.Content" xml:space="preserve">
     <value>Add a Source</value>

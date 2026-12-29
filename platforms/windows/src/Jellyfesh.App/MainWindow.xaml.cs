@@ -84,6 +84,7 @@ public sealed partial class MainWindow : Window, IShortcutWindow
     private readonly UISettings _ui = new();
     private readonly AccessibilitySettings _accessibility = new();
     private readonly DispatcherQueueTimer _noticeTimer;
+    private readonly DispatcherQueueTimer _listTimer; // the notice of a list that ended early goes by itself
     private readonly nint _hwnd;
     private WindowShell? _shell;
     private MediaTransport? _media;
@@ -253,7 +254,17 @@ public sealed partial class MainWindow : Window, IShortcutWindow
             DismissNotice();
         };
         Notice.ButtonPressed += (_, _) => DismissNotice();
-        GatheringNotice.ButtonPressed += (_, _) => _vm.Gathering.CancelCommand.Execute(null);
+        GatheringNotice.ButtonPressed += (_, _) => (_vm.Gathering.IsLoading ? _vm.Gathering.CancelCommand : _vm.Gathering.CloseCommand).Execute(null);
+        GatheringNotice.RestPressed += (_, _) => _vm.Gathering.LoadRestCommand.Execute(null);
+        _listTimer = queue.CreateTimer();
+        _listTimer.Interval = TimeSpan.FromSeconds(10);
+        _listTimer.Tick += (_, _) =>
+        {
+            if (!GatheringNotice.IsHeld)
+            {
+                _vm.Gathering.CloseCommand.Execute(null);
+            }
+        };
 
         _vm.ThemeChanged += ApplyTheme;
         _vm.PropertyChanged += OnAppPropertyChanged;
@@ -1572,13 +1583,23 @@ public sealed partial class MainWindow : Window, IShortcutWindow
 
     private void ShowGathering()
     {
-        if (_vm.Gathering.IsShown)
+        var list = _vm.Gathering;
+        if (list.IsShown)
         {
-            GatheringNotice.ShowWork(_vm.Gathering.Text);
+            GatheringNotice.ShowList(list.Text, list.Detail, list.IsLoading, list.Spoken);
         }
         else
         {
             GatheringNotice.Hide();
+        }
+
+        if (list is { IsShown: true, IsLoading: false })
+        {
+            _listTimer.Start();
+        }
+        else
+        {
+            _listTimer.Stop();
         }
     }
 
