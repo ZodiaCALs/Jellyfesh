@@ -253,6 +253,9 @@ after Apple Music and Windows Media Player.
   places' names fold away, all at once. Narrower windows and phones keep the tab
   bar at the foot. **Home** is Shelves, or **Compact**: columns of small rows, as
   many as fit, at most four rows high.
+
+  ![The top bar over a compact Home, light, against the mock server](screenshots/web/home-top-bar-compact-light-desktop-mock-server.png)
+
 * **The opening animation** (v0.1.2, ADR-0047): the app icon draws itself over
   the window for 1.5 s while the page loads underneath, in Ice or, in the dark,
   Steel. The build writes it into `index.html` (`scripts/opening.mjs`, from the
@@ -842,8 +845,8 @@ copied. Clearing the site's data in the browser removes all of it.
 
 ## Performance
 
-* First load, compressed: **1,091 KiB with gzip, 807 KiB with Brotli** (the
-  page, its script and styles, the core's WebAssembly, 888 KiB of it with
+* First load, compressed: **1,095 KiB with gzip, 809 KiB with Brotli** (the
+  page, its script and styles, the core's WebAssembly, 890 KiB of it with
   gzip, the manifest, icon and plugin list; `npm run build` prints the
   table), measured with the v0.1.2 working copy (the page itself is 4 KiB of
   it, with the opening animation written into it). The
