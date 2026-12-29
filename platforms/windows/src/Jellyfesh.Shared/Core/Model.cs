@@ -130,9 +130,10 @@ public abstract record ArtworkRef
 public static class FileUris
 {
     /// <summary>
-    /// The file URI of <paramref name="path"/>, or null when it cannot be one. A rooted path
-    /// without a drive (<c>/cache/a.jpg</c>) is completed with the current drive on Windows,
-    /// where <see cref="Uri(string)"/> would throw.
+    /// The file URI of <paramref name="path"/>, or null when it cannot be one. A rooted path without a drive
+    /// (<c>/cache/a.jpg</c>) is completed with the current drive on Windows. Only what has a meaning in a URI is
+    /// escaped: WinUI reads every escaped byte as a character of its own, so a cover in a folder named in Chinese
+    /// or with an é, as escaped by <see cref="Uri.AbsoluteUri"/>, was never found.
     /// </summary>
     public static string? From(string path)
     {
@@ -141,21 +142,27 @@ public static class FileUris
             return null;
         }
 
-        if (Uri.TryCreate(path, UriKind.Absolute, out var uri) && uri.IsFile)
+        if (path.StartsWith("file:", StringComparison.OrdinalIgnoreCase))
         {
-            return uri.AbsoluteUri;
+            return path;
         }
 
-        try
+        var drive = path.Length > 2 && char.IsAsciiLetter(path[0]) && path[1] == ':' && path[2] is '\\' or '/';
+        var share = path.StartsWith(@"\\", StringComparison.Ordinal);
+        if (!drive && !share)
         {
-            return Uri.TryCreate(System.IO.Path.GetFullPath(path), UriKind.Absolute, out var full) && full.IsFile
-                ? full.AbsoluteUri
-                : null;
+            try
+            {
+                path = System.IO.Path.GetFullPath(path);
+            }
+            catch (Exception e) when (e is ArgumentException or NotSupportedException or System.IO.PathTooLongException)
+            {
+                return null;
+            }
         }
-        catch (Exception e) when (e is ArgumentException or NotSupportedException or System.IO.PathTooLongException)
-        {
-            return null;
-        }
+
+        var rest = path.Replace('\\', '/').Replace("%", "%25").Replace("#", "%23").Replace("?", "%3F").Replace(" ", "%20");
+        return share ? "file:" + rest : "file:///" + rest.TrimStart('/'); // file://server/share, else a path from its root
     }
 }
 

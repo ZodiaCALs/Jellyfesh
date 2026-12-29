@@ -175,6 +175,11 @@ internal static class SmokeTest
 
             Startup.EnterStage("smoke test: looking at the shapes");
             shapes.Finish();
+            if (Artwork.Failed > 0)
+            {
+                throw new InvalidOperationException($"{Artwork.Failed} pictures did not load; the log names them");
+            }
+
             Startup.EnterStage("smoke test: closing");
             AppLog.Write("smoke test: every page opened and was drawn");
             Startup.ExitCode = ExitCodes.Ok;

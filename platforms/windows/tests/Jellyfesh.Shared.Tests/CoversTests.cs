@@ -21,6 +21,18 @@ public class CoversTests
         Assert.True(done());
     }
 
+    [Theory]
+    [InlineData(@"C:\Users\李雷\AppData\Local\Jellyfesh\cache\a.jpg", "file:///C:/Users/李雷/AppData/Local/Jellyfesh/cache/a.jpg")]
+    [InlineData(@"D:\Données 1\100%\#1.png", "file:///D:/Données%201/100%25/%231.png")]
+    [InlineData(@"\\server\音楽\a.jpg", "file://server/音楽/a.jpg")]
+    [InlineData("file:///C:/a.jpg", "file:///C:/a.jpg")]
+    public void A_picture_is_found_in_a_folder_of_any_name(string path, string uri)
+    {
+        // Only what has a meaning in a URI is escaped: WinUI does not read letters back from escaped UTF-8.
+        Assert.Equal(uri, FileUris.From(path));
+        Assert.True(Uri.TryCreate(uri, UriKind.Absolute, out var read) && read.IsFile && read.OriginalString == uri);
+    }
+
     [Fact]
     public async Task A_cached_picture_is_loaded_at_once_and_asked_for_once()
     {

@@ -282,7 +282,7 @@ public sealed partial class NowPlayingView : UserControl
         // A fade still running (a quick skip) ends where it is; its completion must not clear the new image.
         _backdropFade?.Stop();
         (_front, _back) = (_back, _front);
-        _front.Source = path is null ? null : new BitmapImage(new Uri(path));
+        _front.Source = path is null ? null : new BitmapImage(new Uri(FileUris.From(path)!));
         var storyboard = new Storyboard();
         storyboard.Children.Add(Fade(_front, path is null ? 0 : 1, animate ? TokenValues.Duration(4) : TimeSpan.Zero, TokenValues.Fluid));
         storyboard.Children.Add(Fade(_back, 0, animate ? TokenValues.Duration(4) : TimeSpan.Zero, TokenValues.Fluid));

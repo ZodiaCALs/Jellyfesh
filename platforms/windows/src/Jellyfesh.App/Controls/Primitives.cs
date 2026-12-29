@@ -218,6 +218,9 @@ public static class Artwork
     /// <summary>Pictures asked for since the process started (smoke tests only).</summary>
     internal static int Requested { get; private set; }
 
+    /// <summary>Pictures that did not load (smoke tests only).</summary>
+    internal static int Failed { get; private set; }
+
     /// <summary>Whether every picture asked for after the <paramref name="mark"/>th has been decoded, failed, or been replaced.</summary>
     internal static bool SettledSince(int mark) => !Pending.Values.Any(n => n > mark);
 
@@ -257,7 +260,12 @@ public static class Artwork
         {
             Pending[bitmap] = ++Requested;
             bitmap.ImageOpened += (_, _) => Settle(bitmap);
-            bitmap.ImageFailed += (_, _) => Settle(bitmap);
+            bitmap.ImageFailed += (_, failed) =>
+            {
+                Settle(bitmap);
+                Failed++;
+                Shell.AppLog.Write($"a picture did not load: {uri}: {failed.ErrorMessage}");
+            };
         }
 
         image.Source = bitmap;
