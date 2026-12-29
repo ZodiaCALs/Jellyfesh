@@ -43,7 +43,11 @@ struct ButtonBase<S: InsettableShape>: ViewModifier {
     func body(content: Content) -> some View {
         switch on ?? place {
         case .page:
-            content.surface(in: shape)
+            // Its fill, edge and shadows are drawn as one: among neighbours that change (Play and
+            // Shuffle, once an album's songs are in) a circle lost its fill and kept its shadow.
+            content
+                .surface(in: shape)
+                .compositingGroup()
         case .surface:
             content
                 .background(shape.fill(filled ? palette[Tokens.Ink.ink06] : Color.clear))
