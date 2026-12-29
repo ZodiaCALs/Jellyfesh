@@ -401,6 +401,8 @@ final class MiniPlayerWindow: NSObject, MiniPlayerHost {
         applyLevel()
         tab.setFrame(dock.tab, display: true)
         tab.orderFrontRegardless()
+        // A pointer that came there before the tab, and rests, is on it too.
+        if dock.tab.contains(pointer()) { player.pointTab(true) }
     }
 }
 

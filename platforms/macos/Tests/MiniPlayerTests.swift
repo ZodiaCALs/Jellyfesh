@@ -449,6 +449,19 @@ final class MiniPlayerWindowTests: XCTestCase {
         }
     }
 
+    /// The pointer came to the tab's place while the window still slid there, and rests.
+    func testAPointerThatIsThereBeforeTheTabBringsItBack() async throws {
+        let (host, _, model) = open(hiding())
+        defer { close(host, model) }
+        let panel = try XCTUnwrap(host.panel)
+        move(host, from: CGPoint(x: 600, y: 600), to: CGPoint(x: 66, y: 400))
+        let dock = try XCTUnwrap(host.dock)
+        pointer = CGPoint(x: 700, y: 60)
+        await eventually { host.hiding.hidden }
+        pointer = CGPoint(x: dock.tab.midX, y: dock.tab.midY)
+        await eventually { !host.hiding.hidden && panel.frame == dock.shown }
+    }
+
     /// What hears the pointer in a panel's content.
     private func hoverView(in view: NSView?) -> PointerHoverReader.HoverView? {
         if let found = view as? PointerHoverReader.HoverView { return found }

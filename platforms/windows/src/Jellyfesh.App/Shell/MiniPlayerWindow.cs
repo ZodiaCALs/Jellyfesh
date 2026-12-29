@@ -469,6 +469,19 @@ internal sealed partial class MiniPlayerWindow : Window
 
         _tab.Place(dock, Desktop().ScaleAt(dock.Shown));
         _tab.AppWindow.Show(activateWindow: false);
+
+        // A pointer that came before the tab could hear of it, and rests there, is seen once it could.
+        var look = DispatcherQueue.CreateTimer();
+        look.IsRepeating = false;
+        look.Interval = TimeSpan.FromMilliseconds(250);
+        look.Tick += (_, _) =>
+        {
+            if (_open && _hiding.Hidden && _dock is { } at && Displays.Pointer().Shared(at.Tab) > 0)
+            {
+                Change(() => _hiding.Pointed = true);
+            }
+        };
+        look.Start();
     }
 
     private void OnClosed(object sender, WindowEventArgs args)
