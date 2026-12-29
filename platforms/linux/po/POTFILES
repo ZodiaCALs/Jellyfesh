@@ -63,8 +63,10 @@ src/ui/trialbar.rs
 src/ui/welcome.rs
 src/ui/widgets/art.rs
 src/ui/widgets/barcolumns.rs
+src/ui/widgets/buttons.rs
 src/ui/widgets/evencolumns.rs
 src/ui/widgets/fade.rs
+src/ui/widgets/flow.rs
 src/ui/widgets/fold.rs
 src/ui/widgets/glyph.rs
 src/ui/widgets/level.rs

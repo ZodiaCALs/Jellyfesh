@@ -5,12 +5,12 @@
 //! the artist; Desktop Lyrics shows it with the next line. In the player bar
 //! and the mini player a line too long for its column fades out at the
 //! column's edge, and its translation ends with "…" (v0.0.9). Between two
-//! lines the one sung last stays, and dims in a long pause; the second row
-//! keeps its place through the song, so nothing moves from line to line.
+//! lines the one sung last stays, and dims in a long pause; an instrumental
+//! the lyrics mark shows as dots. The second row keeps its place through the
+//! song, so nothing moves from line to line.
 //!
 //! What shows when comes from the core's timing helper
-//! (`jf_core::lyrics_bar`) and the pane's rule for pauses
-//! (`logic::lyrics::one_line`): the view wakes when a line or a word changes
+//! (`jf_core::lyrics_bar`): the view wakes when a line or a word changes
 //! (`LyricTimeline::next_change`) and draws every frame only while a word
 //! is being sung.
 
@@ -20,13 +20,13 @@ use std::sync::Arc;
 
 use gtk::glib;
 use gtk::prelude::*;
-use jf_core::LyricsSnapshot;
+use jf_core::{LineKind, LyricsBar, LyricsSnapshot};
 
-use crate::logic::lyrics::{OneLine, aux_lines, one_line};
+use crate::logic::lyrics::{aux_lines, shown_text};
 use crate::logic::lyricsbar;
 use crate::logic::schedule::cursor_ms;
-use crate::logic::sweep::line_text;
 use crate::ui::clock::frame_time_to_core_ns;
+use crate::ui::i18n::tr;
 use crate::ui::state::{Change, app, try_app};
 use crate::ui::style;
 use crate::ui::widgets::lyricline::LyricLine;
@@ -161,10 +161,10 @@ impl LyricsBarView {
         lyricsbar::shown(setting, a.is_remote(), synced).then_some(lyrics)
     }
 
-    fn line_at(lyrics: &LyricsSnapshot, pos_us: i64) -> Option<OneLine> {
-        let (doc, timeline) = (lyrics.doc.as_ref()?, lyrics.timeline.as_ref()?);
-        let song_end = try_app().and_then(|a| a.duration_us()).map(cursor_ms);
-        one_line(doc, timeline, song_end, cursor_ms(pos_us))
+    /// What shows at `pos_us`; `None` before the first line.
+    fn line_at(lyrics: &LyricsSnapshot, pos_us: i64) -> Option<LyricsBar> {
+        let bar = jf_core::lyrics_bar(lyrics.timeline.as_ref()?, cursor_ms(pos_us));
+        bar.line.is_some().then_some(bar)
     }
 
     /// When the bar next changes while playing.
@@ -184,7 +184,7 @@ impl LyricsBarView {
             self.hide();
             return;
         };
-        let Some((index, line)) = now.bar.line.and_then(|i| Some((i, doc.lines.get(i)?))) else {
+        let Some((index, line)) = now.line.and_then(|i| Some((i, doc.lines.get(i)?))) else {
             self.hide();
             return;
         };
@@ -205,7 +205,11 @@ impl LyricsBarView {
             });
         }
         if !same_line {
-            let widget = LyricLine::new(line_text(line));
+            let kind = if now.dots { LineKind::Dots } else { LineKind::Words };
+            let widget = LyricLine::new(shown_text(line, kind));
+            if now.dots {
+                widget.update_property(&[gtk::accessible::Property::Label(&tr("Instrumental"))]);
+            }
             widget.set_single_line(true);
             // In the player bar and the mini player a long line fades out
             // at its column's edge (docs/ui.md, v0.0.9).
@@ -227,10 +231,9 @@ impl LyricsBarView {
                     .map(|(_, text)| text)
                     .next(),
                 Mode::WithNext => now
-                    .bar
                     .next
                     .and_then(|n| doc.lines.get(n))
-                    .map(|l| l.text.clone()),
+                    .map(|l| shown_text(l, LineKind::Words).text),
             };
             self.second.set_label(second.as_deref().unwrap_or_default());
             *self.shown.borrow_mut() = Some(Shown {
@@ -239,10 +242,11 @@ impl LyricsBarView {
                 translations,
             });
         }
-        if now.resting {
-            self.content.add_css_class("resting");
-        } else {
+        // In a long pause the line stays, dimmed.
+        if now.current {
             self.content.remove_css_class("resting");
+        } else {
+            self.content.add_css_class("resting");
         }
         self.show();
         let sweeping = self.apply_sweep(&now);
@@ -254,25 +258,24 @@ impl LyricsBarView {
     }
 
     /// Draws the words' progress; true while a word is being sung.
-    fn apply_sweep(&self, now: &OneLine) -> bool {
+    fn apply_sweep(&self, now: &LyricsBar) -> bool {
         let line = self.line.borrow();
         let Some(widget) = line.as_ref() else {
             return false;
         };
-        let bar = &now.bar;
         // Desktop Lyrics draws light ink over the desktop, whatever the
         // appearance.
         let sung = match self.mode {
             Mode::Line | Mode::Cover | Mode::Mini => style::lyrics_sung(),
             Mode::WithNext => style::lyrics_sung_on_dark(),
         };
-        if now.resting {
+        if !now.current {
             widget.set_sweep(None, &sung);
             return false;
         }
         if !style::animations_enabled() {
             // With reduced motion a word lights whole as it starts.
-            let lit: Vec<f32> = bar
+            let lit: Vec<f32> = now
                 .words
                 .iter()
                 .map(|w| if *w > 0.0 { 1.0 } else { 0.0 })
@@ -280,8 +283,8 @@ impl LyricsBarView {
             widget.set_sweep(lyricsbar::sweep(&lit), &sung);
             return false;
         }
-        widget.set_sweep(lyricsbar::sweep(&bar.words), &sung);
-        lyricsbar::sweeping(bar)
+        widget.set_sweep(lyricsbar::sweep(&now.words), &sung);
+        lyricsbar::sweeping(now)
     }
 
     fn show(&self) {
@@ -324,7 +327,7 @@ impl LyricsBarView {
                 .shown
                 .borrow()
                 .as_ref()
-                .and_then(|s| Self::line_at(&s.lyrics, pos).filter(|now| now.bar.line == Some(s.line)));
+                .and_then(|s| Self::line_at(&s.lyrics, pos).filter(|now| now.line == Some(s.line)));
             if !now.is_some_and(|now| view.apply_sweep(&now)) {
                 // The word ended or the line moved on: the scheduler takes
                 // over until the next change.

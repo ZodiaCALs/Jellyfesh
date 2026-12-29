@@ -1723,7 +1723,7 @@ button.desktop-lyrics-control:active {
 }
 
 /* In a long pause the line sung last stays, dimmed to lyrics.ink-inactive
- * (logic::lyrics). */
+ * (the core's place). */
 .lyrics-bar .resting .lyrics-bar-text,
 .lyrics-bar .resting .lyrics-bar-translation {
   color: {{ink.ink-50}};
@@ -2010,6 +2010,11 @@ button.lyric-jump:focus-visible {
 .lyric-romanization {
   {{lyrics.romanization}};
   color: {{ink.ink-50}};
+}
+
+/* The voices behind a line, in the translation's size. */
+.lyric-background {
+  font-weight: 600;
 }
 
 .lyric.past .lyric-translation,

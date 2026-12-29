@@ -6,8 +6,9 @@
 //! romanization lines per settings; the Lyrics size and alignment settings.
 //! When the active line changes the lines move up in a cascade (`dur-3`
 //! Fluid, each following line `lyrics.stagger` later). Between two lines the
-//! one sung last stays the current one, except in a long pause
-//! (`logic::lyrics::place`). A timed line is a button: a click anywhere on
+//! one sung last stays the current one, except in a long pause, and an
+//! instrumental the lyrics mark shows as dots: the core says which
+//! (`LyricTimeline::place`). A timed line is a button: a click anywhere on
 //! it, or Enter, sings on from its start; the keyboard enters the lines at
 //! the current one and goes from line to line with Up and Down.
 //!
@@ -23,15 +24,15 @@ use std::time::{Duration, Instant};
 
 use adw::prelude::*;
 use gtk::glib;
-use jf_core::{Command, Cursor, LyricsAlign, LyricsSize, LyricsSnapshot};
+use jf_core::{Command, Cursor, LineKind, LyricsAlign, LyricsSize, LyricsSnapshot};
 
 use crate::logic::lyrics::{
-    LineState, Place, aux_lines, aux_sizes, cascade_ms, cascade_offset, has_words, last_started, line_size,
-    line_state, place, scroll_target,
+    LineState, aux_lines, aux_sizes, background_vocals, cascade_ms, cascade_offset, last_started, line_kind,
+    line_size, line_state, scroll_target, shown_text,
 };
 use crate::logic::motion::{self, FLUID};
 use crate::logic::schedule::{self, cursor_ms};
-use crate::logic::sweep::{self, line_text};
+use crate::logic::sweep;
 use crate::ui::clock::frame_time_to_core_ns;
 use crate::ui::i18n::{tr, trf};
 use crate::ui::state::{app, try_app};
@@ -65,6 +66,18 @@ struct Look {
     align: LyricsAlign,
 }
 
+/// Where the song is in its lines.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Here {
+    /// The current line.
+    current: Option<usize>,
+    /// The line the view stays at: in a long pause the one sung last, with
+    /// no line current.
+    at: Option<usize>,
+    /// The line that started last.
+    started: Option<usize>,
+}
+
 /// A running cascade: per line, the offset it started from.
 #[derive(Default)]
 struct Cascade {
@@ -82,10 +95,10 @@ pub struct Lyrics {
     lines: RefCell<Vec<Line>>,
     lyrics: RefCell<Option<Arc<LyricsSnapshot>>>,
     synced: Cell<bool>,
-    /// The current line, and the one the view stays at ([`Place`]).
+    /// The current line, the one the view stays at and the one that started
+    /// last ([`Here`]).
     active: Cell<Option<usize>>,
     at: Cell<Option<usize>>,
-    /// The line that started last.
     last: Cell<Option<usize>>,
     tick: RefCell<Option<gtk::TickCallbackId>>,
     paused_until: Cell<Option<Instant>>,
@@ -496,18 +509,28 @@ impl Lyrics {
             self.update_making();
             return;
         };
-        if !doc.lines.iter().any(has_words) {
+        let synced = doc.is_synced();
+        let timeline = lyrics
+            .as_ref()
+            .and_then(|l| l.timeline.as_ref())
+            .filter(|_| synced);
+        let kinds: Vec<LineKind> = doc
+            .lines
+            .iter()
+            .enumerate()
+            .map(|(i, line)| line_kind(line, timeline, i))
+            .collect();
+        if kinds.iter().all(|kind| *kind == LineKind::End) {
             self.stack.set_visible_child_name("empty");
             self.update_making();
             return;
         }
-        let synced = doc.is_synced();
         self.synced.set(synced);
         let centred = look.align == LyricsAlign::Center;
         let mut lines = Vec::with_capacity(doc.lines.len());
-        for (index, line) in doc.lines.iter().enumerate() {
+        for (index, (line, kind)) in doc.lines.iter().zip(kinds).enumerate() {
             let words = gtk::Box::new(gtk::Orientation::Vertical, 4);
-            let text = LyricLine::new(line_text(line));
+            let text = LyricLine::new(shown_text(line, kind));
             text.add_css_class("lyric-text");
             text.set_centred(centred);
             words.append(&text);
@@ -518,16 +541,23 @@ impl Lyrics {
                 (false, true) => (1.0, gtk::Justification::Right),
                 (false, false) => (0.0, gtk::Justification::Left),
             };
-            for (kind, aux) in aux_lines(doc, line, look.translation, look.romanization) {
-                let label = gtk::Label::new(Some(&aux));
+            let aux = aux_lines(doc, line, look.translation, look.romanization)
+                .into_iter()
+                .map(|(kind, text)| match kind {
+                    jf_core::AuxKind::Translation => (&["lyric-translation"][..], text),
+                    jf_core::AuxKind::Romanization => (&["lyric-romanization"][..], text),
+                });
+            let background =
+                background_vocals(line).map(|text| (&["lyric-translation", "lyric-background"][..], text));
+            for (classes, text) in background.into_iter().chain(aux) {
+                let label = gtk::Label::new(Some(&text));
                 label.set_xalign(xalign);
                 label.set_justify(justify);
                 label.set_wrap(true);
                 label.set_wrap_mode(gtk::pango::WrapMode::WordChar);
-                label.add_css_class(match kind {
-                    jf_core::AuxKind::Translation => "lyric-translation",
-                    jf_core::AuxKind::Romanization => "lyric-romanization",
-                });
+                for class in classes {
+                    label.add_css_class(class);
+                }
                 words.append(&label);
             }
             let container = gtk::Box::builder()
@@ -535,10 +565,14 @@ impl Lyrics {
                 .build();
             container.add_css_class("lyric");
             container.add_css_class(if synced { "future" } else { "plain" });
+            let name = match kind {
+                LineKind::Dots => tr("Instrumental"),
+                _ => shown_text(line, kind).text,
+            };
             let button = line
                 .start_ms
                 .filter(|_| synced)
-                .map(|start| self.jump_button(index, start, &line.text, &words));
+                .map(|start| self.jump_button(index, start, &name, &words));
             match &button {
                 Some(button) => container.append(button),
                 None => {
@@ -547,9 +581,9 @@ impl Lyrics {
                     container.append(&words);
                 }
             }
-            container.set_visible(has_words(line));
-            self.column
-                .append_line(&container, button.is_some() && has_words(line));
+            let shown = kind != LineKind::End;
+            container.set_visible(shown);
+            self.column.append_line(&container, button.is_some() && shown);
             lines.push(Line {
                 container,
                 button,
@@ -578,7 +612,7 @@ impl Lyrics {
         self: &Rc<Self>,
         index: usize,
         start_ms: u32,
-        text: &str,
+        name: &str,
         words: &gtk::Box,
     ) -> gtk::Button {
         let button = gtk::Button::builder()
@@ -591,7 +625,10 @@ impl Lyrics {
         button.add_css_class("lyric-words");
         button.add_css_class("lyric-jump");
         button.set_cursor_from_name(Some("pointer"));
-        button.update_property(&[gtk::accessible::Property::Label(text)]);
+        button.update_property(&[
+            gtk::accessible::Property::Label(name),
+            gtk::accessible::Property::Description(&tr("Play from this line")),
+        ]);
         let weak = Rc::downgrade(self);
         button.connect_clicked(move |_| {
             if let Some(l) = weak.upgrade() {
@@ -660,18 +697,16 @@ impl Lyrics {
         Some(timeline.cursor(cursor_ms(pos_us)))
     }
 
-    /// The current line, where the view stays, and the line that started
-    /// last.
-    fn place(&self, pos_us: i64) -> Option<(Place, Option<usize>)> {
+    fn here(&self, pos_us: i64) -> Option<Here> {
         let lyrics = self.lyrics.borrow();
-        let lyrics = lyrics.as_ref()?;
-        let (doc, timeline) = (lyrics.doc.as_ref()?, lyrics.timeline.as_ref()?);
+        let timeline = lyrics.as_ref()?.timeline.as_ref()?;
         let t = cursor_ms(pos_us);
-        let song_end = try_app().and_then(|a| a.duration_us()).map(cursor_ms);
-        Some((
-            place(doc, timeline, song_end, t),
-            last_started(&timeline.line_starts, t),
-        ))
+        let place = timeline.place(t);
+        Some(Here {
+            current: place.line.filter(|_| place.current),
+            at: place.line,
+            started: last_started(&timeline.line_starts, t),
+        })
     }
 
     /// When the lyrics next change while playing.
@@ -693,21 +728,25 @@ impl Lyrics {
             return;
         }
         let Some(cursor) = self.cursor(pos_us) else { return };
-        let Some((place, started)) = self.place(pos_us) else {
+        let Some(here) = self.here(pos_us) else {
             return;
         };
-        let begins = place.current != self.active.get() && place.current.is_some();
-        let moves = place.at != self.at.get();
-        if (place.current, place.at, started) != (self.active.get(), self.at.get(), self.last.get()) {
-            self.active.set(place.current);
-            self.at.set(place.at);
-            self.last.set(started);
-            self.column.set_entry(place.at);
+        let was = Here {
+            current: self.active.get(),
+            at: self.at.get(),
+            started: self.last.get(),
+        };
+        if here != was {
+            self.active.set(here.current);
+            self.at.set(here.at);
+            self.last.set(here.started);
+            self.column.set_entry(here.at);
             self.restyle();
         }
         // A line that only dims (a long pause) moves nothing.
-        if begins || moves {
-            self.follow(place.at);
+        let begins = here.current != was.current && here.current.is_some();
+        if begins || here.at != was.at {
+            self.follow(here.at);
         }
         let sweeping = self.apply_sweep(&cursor);
         if sweeping && running {
