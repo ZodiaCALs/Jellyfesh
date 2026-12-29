@@ -94,6 +94,11 @@ internal static class SmokeTest
 
             if (shots is { ForWords: true })
             {
+                if (shots.HasSampleMusic)
+                {
+                    await new SmokeLyrics(window, shots).RunAsync(shapes);
+                }
+
                 await new SmokeLayouts(window, shots, shapes).RunAsync();
             }
             else if (shots is not null)
@@ -129,12 +134,12 @@ internal static class SmokeTest
             // The welcome guide (ADR-0042) opens over the window and closes again; with pictures, the other dialogs too.
             await new SmokeDialogs(window, shots, shapes).RunAsync();
 
-            // The rest has no words, or the same ones: pictured in one language.
+            // What has no words of its own is pictured in one language.
             var once = shots is { ForWords: true } ? null : shots;
             await new SmokeOpening(window, once).RunAsync();
 
             // The mini player opens and closes (empty unless the screenshots' sample music plays).
-            await new SmokeMini(window, once, shapes).RunAsync();
+            await new SmokeMini(window, shots, shapes).RunAsync();
 
             // The phone layout (ADR-0023): narrowed below 761 epx, the window shows the tab bar and,
             // on the library's pages, the Library switcher; their styles first load here.

@@ -46,6 +46,15 @@ internal sealed class SmokeLyrics(MainWindow window, SmokeScreenshots shots)
         AppHost.Services.Send(new CoreCommand.Pause());
         await SmokeTest.UntilAsync(() => !AppHost.App.Player.IsPlaying, "the song pauses");
         await shapes.CheckAsync(window, "the lyrics");
+        if (shots.ForWords)
+        {
+            // With Windows' larger text: a line in two rows, one with what stands under it, and the narrowest window.
+            await AtAsync(5250, "wrapped");
+            await AtAsync(33_300, "joined");
+            await SmallAsync();
+            window.CloseNowPlaying();
+            return;
+        }
 
         // In the middle of a word in a line's first row, then in its second; between two lines; the dots;
         // right-to-left text; words that join, with their romanization; a long pause.
@@ -65,13 +74,7 @@ internal sealed class SmokeLyrics(MainWindow window, SmokeScreenshots shots)
         // A low window, and the smallest: the artwork gives way to the title, which may take two lines.
         window.ResizeForSmokeTest(968, 655);
         await shots.CaptureAsync(window, "lyrics-low", settle: 1200);
-        window.ResizeForSmokeTest(ShellLayout.LeastWidth, ShellLayout.LeastHeight);
-        await SmokeTest.FramesAsync(3);
-        ((NowPlayingView)window.NowPlayingElement).ShowPlayerForSmokeTest();
-        await shots.CaptureAsync(window, "now-playing-smallest", settle: 1200);
-        window.ResizeForSmokeTest(1280, 860);
-        window.OpenNowPlaying(NowPlayingPanel.Lyrics);
-        await Task.Delay(600);
+        await SmallAsync();
 
         // Gradual Change off (ADR-0051): a sharp edge, and lines that fade out over half as much of the pane.
         await GradualAsync(false);
@@ -86,6 +89,18 @@ internal sealed class SmokeLyrics(MainWindow window, SmokeScreenshots shots)
         await Task.Delay(600);
         await BarsAsync();
         AppLog.Write($"smoke test: {_layouts.Count} lyric lines kept their layout while they were sung");
+    }
+
+    /// <summary>The player in the smallest window, whose title may take two lines and whose dock has all its buttons.</summary>
+    private async Task SmallAsync()
+    {
+        window.ResizeForSmokeTest(ShellLayout.LeastWidth, ShellLayout.LeastHeight);
+        await SmokeTest.FramesAsync(3);
+        ((NowPlayingView)window.NowPlayingElement).ShowPlayerForSmokeTest();
+        await shots.CaptureAsync(window, "now-playing-smallest", settle: 1200);
+        window.ResizeForSmokeTest(1280, 860);
+        window.OpenNowPlaying(NowPlayingPanel.Lyrics);
+        await Task.Delay(600);
     }
 
     private static async Task GradualAsync(bool on)

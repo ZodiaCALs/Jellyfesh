@@ -20,7 +20,14 @@ internal sealed class SmokeMini(MainWindow window, SmokeScreenshots? shots, Smok
         var mini = window.MiniPlayerShown ?? throw new InvalidOperationException("the mini player did not open");
         await SmokeTest.FramesAsync(3);
         shapes.Check(mini.View, "the mini player");
-        if (shots is not null)
+        if (shots is { ForWords: true })
+        {
+            // Windows' larger text in the lines' rooms.
+            await PictureAsync(mini, "mini-card", m => m);
+            await PictureAsync(mini, "mini-bar", m => m with { Layout = MiniPlayerLayout.Bar });
+            await PictureAsync(mini, "mini-cover", m => m with { Layout = MiniPlayerLayout.Cover });
+        }
+        else if (shots is not null)
         {
             await PicturesAsync(mini);
             if (SmokeDesktop.IsThere)
