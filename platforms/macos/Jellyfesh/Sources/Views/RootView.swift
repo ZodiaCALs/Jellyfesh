@@ -98,6 +98,7 @@ struct RootView: View {
         .proSheet(in: .main)
         .getInfoSheet()
         .welcomeSheet()
+        .pluginGuideSheet()
         .stillForPictures(system.picture)
         .environment(\.palette, palette)
         .environment(\.effects, effects)

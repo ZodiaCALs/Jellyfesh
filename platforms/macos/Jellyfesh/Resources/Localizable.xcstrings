@@ -913,6 +913,50 @@
         }
       }
     },
+    "**Extensions** add features, such as AI Lyrics and Customize.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**拡張機能**は、AI 歌詞やカスタマイズなどの機能を加えます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**扩展**添加功能，例如 AI 歌词和自定义。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**延伸功能**加入功能，例如 AI 歌詞和自訂。"
+          }
+        }
+      }
+    },
+    "**Sources** play music from your own server or a service.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**ソース**は、自分のサーバーやサービスの音楽を再生します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**来源**播放你自己的服务器或某项服务中的音乐。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**來源**播放你自己的伺服器或某項服務中的音樂。"
+          }
+        }
+      }
+    },
     "A Pro code is checked against a public list on GitHub. The check sends no code and nothing that identifies you; without a code, nothing is downloaded.": {
       "localizations": {
         "ja": {
@@ -1019,6 +1063,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "Jellyfesh 社群外掛中有較新的版本（%@）。"
+          }
+        }
+      }
+    },
+    "A plugin can reach only the addresses it lists, and never your files.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プラグインが接続できるのは、自身が示しているアドレスだけです。あなたのファイルには触れません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "插件只能访问它列出的地址，绝不会接触你的文件。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "外掛只能連線到它列出的位址，絕不會接觸你的檔案。"
+          }
+        }
+      }
+    },
+    "A plugin is one .jfpkg file. Install only plugins whose maker you trust: Jellyfesh doesn’t check unofficial ones.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プラグインは 1 つの .jfpkg ファイルです。作者を信頼できるプラグインだけをインストールしてください。Jellyfesh は非公式のものを確認しません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一个插件就是一个 .jfpkg 文件。请只安装你信任其作者的插件：Jellyfesh 不会检查非官方插件。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一個外掛就是一個 .jfpkg 檔案。請只安裝你信任其作者的外掛：Jellyfesh 不會檢查非官方外掛。"
           }
         }
       }
@@ -3253,6 +3341,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "選擇下載資料夾"
+          }
+        }
+      }
+    },
+    "Choose a service, then sign in. You can add more later in Sources.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サービスを選んでサインインします。後から「ソース」でさらに追加できます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择一项服务，然后登录。以后可以在“来源”中添加更多。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選擇一項服務，然後登入。之後可以在「來源」中新增更多。"
           }
         }
       }
@@ -6799,6 +6909,28 @@
         }
       }
     },
+    "Install from a File": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ファイルからインストール"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从文件安装"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "從檔案安裝"
+          }
+        }
+      }
+    },
     "Installed": {
       "localizations": {
         "ja": {
@@ -7169,6 +7301,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Jellyfesh 安裝在這裡："
+          }
+        }
+      }
+    },
+    "Jellyfesh plays the music in your folders. Plugins add the rest.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jellyfesh はフォルダにある音楽を再生します。それ以外はプラグインが加えます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jellyfesh 播放你文件夹中的音乐，其余的由插件添加。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jellyfesh 播放你資料夾中的音樂，其餘的由外掛加入。"
           }
         }
       }
@@ -8247,6 +8401,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "建立播放清單，把歌曲放在一起。"
+          }
+        }
+      }
+    },
+    "Managing Plugins": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プラグインの管理"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "管理插件"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "管理外掛"
           }
         }
       }
@@ -10011,6 +10187,28 @@
         }
       }
     },
+    "Page %lld of %lld": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$lld ページ中 %1$lld ページ目"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第 %1$lld 页，共 %2$lld 页"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第 %1$lld 頁，共 %2$lld 頁"
+          }
+        }
+      }
+    },
     "Panel Material": {
       "localizations": {
         "ja": {
@@ -10601,6 +10799,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "使用你的訂閱在這台 Mac 上播放。Apple Music 的任何內容都不會儲存到你的資料庫。"
+          }
+        }
+      }
+    },
+    "Plugin Guide…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プラグインガイド…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "插件指南…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "外掛指南…"
           }
         }
       }
@@ -13375,6 +13595,28 @@
         }
       }
     },
+    "Skip": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スキップ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "跳过"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "略過"
+          }
+        }
+      }
+    },
     "Skip Back 5 Seconds": {
       "localizations": {
         "ja": {
@@ -13503,6 +13745,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "以純色表面取代玻璃效果，以短暫的淡入淡出取代移動。"
+          }
+        }
+      }
+    },
+    "Some services have no official way in. Unofficial plugins connect without their permission, so they are off until you allow them.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "公式の接続方法がないサービスもあります。非公式プラグインはサービスの許可なく接続するため、許可するまでオフのままです。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有些服务没有官方的接入方式。非官方插件未经这些服务许可就会连接，因此在你允许之前保持关闭。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有些服務沒有官方的連線方式。非官方外掛未經這些服務許可就會連線，因此在你允許之前保持關閉。"
           }
         }
       }
@@ -15245,6 +15509,28 @@
         }
       }
     },
+    "To remove one, choose Uninstall… under it in Settings.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "削除するには、「設定」でそのプラグインの下にある「アンインストール…」を選びます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要移除插件，请在“设置”中该插件下方选择“卸载…”。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要移除外掛，請在「設定」中該外掛下方選擇「解除安裝…」。"
+          }
+        }
+      }
+    },
     "Top Bar": {
       "localizations": {
         "ja": {
@@ -15505,6 +15791,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "開啟 Apple Music？"
+          }
+        }
+      }
+    },
+    "Turn On, Update and Uninstall": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オン、アップデート、アンインストール"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开启、更新和卸载"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開啟、更新和解除安裝"
+          }
+        }
+      }
+    },
+    "Turn a plugin off and its sign-in and settings stay. The plugins that come with Jellyfesh update with it.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プラグインをオフにしても、サインインと設定は残ります。Jellyfesh に付属するプラグインは、Jellyfesh と一緒にアップデートされます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭插件后，它的登录和设置仍会保留。Jellyfesh 自带的插件会随 Jellyfesh 一起更新。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "關閉外掛後，它的登入和設定仍會保留。Jellyfesh 內建的外掛會隨 Jellyfesh 一起更新。"
           }
         }
       }
@@ -16477,6 +16807,28 @@
         }
       }
     },
+    "What Plugins Are": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プラグインとは"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "什么是插件"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "什麼是外掛"
+          }
+        }
+      }
+    },
     "What to Include": {
       "localizations": {
         "ja": {
@@ -16715,6 +17067,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "你可以再次產生。"
+          }
+        }
+      }
+    },
+    "You find all of this in Settings › Sources and Settings › Extensions.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "これらはすべて「設定 › ソース」と「設定 › 拡張機能」にあります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这些都在“设置 › 来源”和“设置 › 扩展”中。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這些都在「設定 › 來源」和「設定 › 延伸功能」中。"
           }
         }
       }

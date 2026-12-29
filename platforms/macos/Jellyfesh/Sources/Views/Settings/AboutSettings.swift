@@ -1,8 +1,9 @@
 // Settings › About (docs/ui.md, "About"; the app menu's About Jellyfesh opens it): Keyboard
 // Shortcuts, the commands with the keys they have now (ADR-0052); then the icon and name, the version
-// from the build, what Jellyfesh is, Welcome Guide… (ADR-0042), the website, the third-party
-// licences, the Licence Agreement and the Privacy Policy where the build knows where they are
-// published (AboutInfo); the update check for direct downloads (ADR-0021 §5); and the design credits.
+// from the build, what Jellyfesh is, Welcome Guide… (ADR-0042), Plugin Guide… (ADR-0048), the
+// website, the third-party licences, the Licence Agreement and the Privacy Policy where the build
+// knows where they are published (AboutInfo); the update check for direct downloads (ADR-0021 §5);
+// and the design credits.
 
 import AppKit
 import SwiftUI
@@ -10,6 +11,7 @@ import SwiftUI
 struct AboutSettings: View {
     @Environment(UpdatesStore.self) private var updates
     @Environment(WelcomeStore.self) private var welcome
+    @Environment(PluginGuideStore.self) private var pluginGuide
     @Environment(LookStore.self) private var look
     @Environment(\.palette) private var palette
 
@@ -64,6 +66,15 @@ struct AboutSettings: View {
                 HStack {
                     Button("Welcome Guide…") {
                         welcome.show()
+                    }
+                    .buttonStyle(.pill)
+                    Spacer(minLength: 0)
+                }
+                .padding(.vertical, Tokens.Space.s3)
+                SettingsDivider()
+                HStack {
+                    Button("Plugin Guide…") {
+                        pluginGuide.show()
                     }
                     .buttonStyle(.pill)
                     Spacer(minLength: 0)

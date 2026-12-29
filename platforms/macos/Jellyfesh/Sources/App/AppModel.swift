@@ -70,6 +70,8 @@ final class AppModel {
     let trial: TrialStore
     /// The welcome guide (ADR-0042).
     let welcome: WelcomeStore
+    /// The plugin guide (ADR-0048).
+    let pluginGuide: PluginGuideStore
     /// Each page's Refresh, and a Shuffle gathering a source's whole list (v0.1.1, ADR-0044).
     let refresh: RefreshStore
     let gathering: GatheringStore
@@ -146,6 +148,7 @@ final class AppModel {
         trial.onChange = { [sources] before, after in sources.trialChanged(before: before, after: after) }
         self.trial = trial
         welcome = WelcomeStore()
+        pluginGuide = PluginGuideStore()
         refresh = RefreshStore(client: client, tracker: tracker, toasts: toasts)
         gathering = GatheringStore(client: client, toasts: toasts)
         answers = CoreAnswers(client: client, tracker: tracker)
@@ -226,6 +229,8 @@ final class AppModel {
         guard startupError == nil else { return }
         // The welcome guide, once, with the core's settings in hand (ADR-0042).
         welcome.start(seen: settings.current.welcomeSeen)
+        // Then the plugin guide, once too (ADR-0048).
+        pluginGuide.start(seen: settings.current.pluginGuideSeen)
         movePanelMaterialToCore()
         for move in movedFolders {
             library.addFolder(move.to)

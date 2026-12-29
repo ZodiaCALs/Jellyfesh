@@ -10,8 +10,9 @@ import Observation
 /// The window whose sign-in sheet follows a flow: Settings (Sources), or the main window (its
 /// Sources page). The flow's sheet opens where it was started, and only there.
 enum SignInWindow: Hashable {
-    /// Settings › Sources, the Sources page, and Settings › Extensions (AI Lyrics' API key).
-    case settings, main, extensions
+    /// Settings › Sources, the Sources page, Settings › Extensions (AI Lyrics' API key), and the plugin
+    /// guide, whose sheets show over it.
+    case settings, main, extensions, pluginGuide
 }
 
 /// A sign-in flow in progress, as the sign-in sheet shows it.

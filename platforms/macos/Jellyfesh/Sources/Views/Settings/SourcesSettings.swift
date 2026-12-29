@@ -2,15 +2,14 @@
 // server's address and a sign-in method; every installed plugin with its badge, enabling, account
 // and sign-in flows, settings from its JSON Schema and uninstalling, with installing a `.jfpkg`
 // file in the heading; and Allow Unofficial Plugins with its one warning (ADR-0033). Builds that
-// may not install plugins (the App Store's) show neither Install from File… nor the switch.
+// may not install plugins (the App Store's) show neither Install from File… nor the switch. Plugin
+// Guide… in the heading explains all of it with the same rows (PluginGuideSheet.swift).
 
 import SwiftUI
 
 struct SourcesSettings: View {
     @Environment(SourcesStore.self) private var sources
     @Environment(SettingsStore.self) private var settings
-    /// Allow Unofficial Plugins' one warning is showing.
-    @State private var warning = false
     /// The service whose Connect sheet is open.
     @State private var connecting: SourcePreset?
 
@@ -36,12 +35,7 @@ struct SourcesSettings: View {
 
             Section {
                 if sources.plugins.isEmpty {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("No Sources Installed")
-                        Text("Install a source plugin from a .jfpkg file.")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    }
+                    NoSourcesRow()
                 }
                 ForEach(sources.plugins) { plugin in
                     PluginSettingsRow(plugin: plugin, allowCommunity: settings.current.allowCommunityPlugins)
@@ -50,6 +44,7 @@ struct SourcesSettings: View {
                 HStack {
                     Text("Installed")
                     Spacer()
+                    PluginGuideButton()
                     if sources.canInstallPlugins {
                         Button("Install from File…") {
                             FilePanels.choosePlugin { url in sources.install(path: url.path) }
@@ -60,36 +55,15 @@ struct SourcesSettings: View {
             }
 
             if sources.canInstallPlugins {
-                communityPlugins
+                Section {
+                    UnofficialPluginsSwitch()
+                } header: {
+                    Text("Unofficial Plugins")
+                }
             }
         }
         .formStyle(.grouped)
-        .unofficialPluginsWarning(isPresented: $warning) {
-            sources.allowUnofficialPlugins()
-        }
         .connectSourceFlow($connecting, in: .settings)
-    }
-
-    /// Allow Unofficial Plugins: on shows its one warning first while the core says it is due;
-    /// off turns every unofficial plugin off, keeping their accounts and settings (ADR-0033).
-    private var communityPlugins: some View {
-        Section {
-            Toggle(isOn: Binding(
-                get: { settings.current.allowCommunityPlugins },
-                set: { allow in
-                    if !allow {
-                        settings.setAllowCommunityPlugins(false)
-                    } else if sources.turnOnUnofficialPlugins() == .warn {
-                        warning = true
-                    }
-                }
-            )) {
-                Text("Allow Unofficial Plugins")
-                Text("Official sources are signed by Jellyfesh. Unofficial plugins use services without their permission and are off unless you allow them.")
-            }
-        } header: {
-            Text("Unofficial Plugins")
-        }
     }
 }
 

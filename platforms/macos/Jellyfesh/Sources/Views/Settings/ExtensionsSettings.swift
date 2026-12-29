@@ -41,6 +41,7 @@ struct ExtensionsSettings: View {
                 HStack {
                     Text("Extensions")
                     Spacer()
+                    PluginGuideButton()
                     if sources.canInstallPlugins {
                         Button("Install from File…") {
                             FilePanels.choosePlugin { url in sources.install(path: url.path) }

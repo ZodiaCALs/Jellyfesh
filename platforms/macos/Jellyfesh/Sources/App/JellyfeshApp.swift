@@ -56,6 +56,7 @@ extension View {
             .environment(model.radio)
             .environment(model.trial)
             .environment(model.welcome)
+            .environment(model.pluginGuide)
             .environment(model.refresh)
             .environment(model.gathering)
             .environment(model.recorder)

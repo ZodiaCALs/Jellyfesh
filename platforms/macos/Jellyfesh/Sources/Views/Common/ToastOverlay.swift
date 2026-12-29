@@ -5,6 +5,9 @@
 import SwiftUI
 
 struct ToastOverlay: View {
+    /// On a sheet that covers the window's messages: only what went wrong, at the sheet's top.
+    var onSheet = false
+
     @Environment(ToastCenter.self) private var toasts
     @Environment(GatheringStore.self) private var gathering
     @Environment(Router.self) private var router
@@ -13,7 +16,7 @@ struct ToastOverlay: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if gathering.progress != nil {
+            if gathering.progress != nil && !onSheet {
                 GatheringNotice()
                     .padding(.top, Tokens.Space.s3)
                     .transition(.move(edge: .top).combined(with: .opacity))
@@ -21,7 +24,7 @@ struct ToastOverlay: View {
             toast
         }
         // Under the top bar, not over the places in it; Now Playing has no bar.
-        .padding(.top, router.places == .topBar && !router.nowPlayingShown ? ShellLayout.topBarClearance : 0)
+        .padding(.top, router.places == .topBar && !router.nowPlayingShown && !onSheet ? ShellLayout.topBarClearance : 0)
         .animation(Motion.unless(effects.reduceMotion, Motion.move), value: gathering.progress?.request)
     }
 
