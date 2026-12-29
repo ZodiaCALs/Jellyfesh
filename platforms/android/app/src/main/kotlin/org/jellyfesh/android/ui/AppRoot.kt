@@ -89,6 +89,7 @@ import org.jellyfesh.android.ui.nav.BottomChrome
 import org.jellyfesh.android.ui.nav.LocalNav
 import org.jellyfesh.android.ui.nav.NavController
 import org.jellyfesh.android.ui.nav.chromeHeight
+import org.jellyfesh.android.ui.opening.OpeningOverlay
 import org.jellyfesh.android.ui.player.NowPlayingScreen
 import org.jellyfesh.android.ui.player.PipPlayer
 import org.jellyfesh.android.ui.player.lyricsBarHeight
@@ -144,7 +145,9 @@ fun AppRoot(graph: AppGraph, authRedirects: SharedFlow<String>) {
     val state by graph.store.state.collectAsStateWithLifecycle()
     val startup by graph.startup.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val dark = AppearanceRule.isDark(state.settings.appearance, isSystemInDarkTheme())
+    // Until the core has said its settings, the theme is the one the last start kept (ADR-0047 §4).
+    val appearance = if (state.ready) state.settings.appearance else graph.openingCopy.value.appearance
+    val dark = AppearanceRule.isDark(appearance, isSystemInDarkTheme())
     // The system's "Remove animations", its blur and contrast settings and battery saver change
     // without telling the app: read them again whenever it comes back to the foreground.
     var systemReducesMotion by remember { mutableStateOf(DeviceEffects.systemReducesMotion(context)) }
@@ -193,11 +196,15 @@ fun AppRoot(graph: AppGraph, authRedirects: SharedFlow<String>) {
             val time = rememberPlaybackTime(graph)
             CompositionLocalProvider(LocalPlaybackTime provides time) {
                 val pictureInPicture by graph.pictureInPicture.collectAsStateWithLifecycle()
-                when (val s = startup) {
-                    CoreStartup.Starting -> Box(Modifier.fillMaxSize()) { MistyField(Modifier.fillMaxSize()) }
-                    is CoreStartup.Failed -> StartupFailed(s.message)
-                    // The mini player in picture-in-picture: the window shows nothing else.
-                    CoreStartup.Ready -> if (pictureInPicture) PipPlayer(state) else MainUi(graph, state, overlays)
+                Box(Modifier.fillMaxSize()) {
+                    when (val s = startup) {
+                        CoreStartup.Starting -> MistyField(Modifier.fillMaxSize())
+                        is CoreStartup.Failed -> StartupFailed(s.message)
+                        // The mini player in picture-in-picture: the window shows nothing else.
+                        CoreStartup.Ready -> if (pictureInPicture) PipPlayer(state) else MainUi(graph, state, overlays)
+                    }
+                    // Over all of it, once at a cold start; what lies under it knows nothing of it.
+                    if (!pictureInPicture) OpeningOverlay(graph.opening)
                 }
             }
         }
@@ -246,14 +253,16 @@ private fun MainUi(graph: AppGraph, state: CoreState, overlays: Overlays) {
     val lyricsBar = hasPlayer && LyricsBars.shows(state.settings.showLyricsBar, state.currentLyrics, PlayerModel.isRemote(state))
     val navigationInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     SignalMessages(graph, overlays)
+    // What opens by itself waits until the opening animation has gone.
+    val opening by graph.opening.run.collectAsStateWithLifecycle()
     // The welcome guide, once the core's settings are in, until it has been seen (ADR-0042).
     val welcome = rememberWelcomeGuide()
-    val welcomeDue = WelcomeModel.due(state)
+    val welcomeDue = WelcomeModel.due(state) && opening == null
     LaunchedEffect(welcomeDue) { if (welcomeDue) welcome.open() }
     // Then the plugin guide, once too (ADR-0048), when nothing else is open.
     val pluginGuide = rememberPluginGuide()
     var pluginGuideShown by rememberSaveable { mutableStateOf(false) }
-    val pluginGuideDue = PluginGuideModel.due(state) && !pluginGuideShown && !overlays.isOpen
+    val pluginGuideDue = PluginGuideModel.due(state) && !pluginGuideShown && !overlays.isOpen && opening == null
     LaunchedEffect(pluginGuideDue) {
         if (!pluginGuideDue) return@LaunchedEffect
         // The sheet before it has slid away.
@@ -264,7 +273,7 @@ private fun MainUi(graph: AppGraph, state: CoreState, overlays: Overlays) {
     // Then the offer to sign this device in, once, over nothing else and not while Now Playing opens (ADR-0054).
     val signInDevice = rememberSignInDevice()
     var offerClosedAt by rememberSaveable { mutableStateOf<Long?>(null) }
-    val offerDue = SignInDeviceModel.due(state, offerClosedAt) && !overlays.isOpen
+    val offerDue = SignInDeviceModel.due(state, offerClosedAt) && !overlays.isOpen && opening == null
     val pro by rememberUpdatedState(state.pro)
     LaunchedEffect(offerDue, navState.nowPlayingOpen) {
         if (!offerDue) return@LaunchedEffect

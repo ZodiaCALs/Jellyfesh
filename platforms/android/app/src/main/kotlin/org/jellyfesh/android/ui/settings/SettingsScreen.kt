@@ -253,6 +253,7 @@ private fun LazyListScope.group(group: SettingsGroup, state: CoreState) {
         SettingsGroup.NowPlayingBackdrop -> backdrop(state)
         SettingsGroup.Lyrics -> lyrics(state.settings)
         SettingsGroup.AppIcon -> item(key = "icon") { AppIconPicker(state.settings) }
+        SettingsGroup.OpeningAnimation -> openingAnimation(state.settings)
         SettingsGroup.Customize -> customize(state)
         SettingsGroup.MiniPlayer -> miniPlayer(state.settings)
         SettingsGroup.Streaming -> streaming(state)
@@ -695,6 +696,26 @@ private fun LazyListScope.miniPlayer(settings: Settings) {
                     settings.miniPlayer.androidPip && supported,
                     { on -> edit { copy(miniPlayer = miniPlayer.copy(androidPip = on)) } },
                     enabled = supported,
+                )
+            }
+        }
+    }
+}
+
+private fun LazyListScope.openingAnimation(settings: Settings) {
+    item(key = "opening-animation") {
+        val edit = rememberEdit(settings)
+        val opening = LocalGraph.current.opening
+        val still = Jf.effects.reduceMotion
+        SettingsCard(null) {
+            SettingRow(stringResource(R.string.opening_animation), description = stringResource(R.string.opening_animation_desc)) {
+                JfSwitch(
+                    settings.openingAnimation,
+                    { on ->
+                        edit { copy(openingAnimation = on) }
+                        // Turning it on plays it once over the window as it is.
+                        if (on) opening.play(settings.appIcon, still)
+                    },
                 )
             }
         }

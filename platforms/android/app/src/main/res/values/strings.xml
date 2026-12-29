@@ -349,6 +349,8 @@
     <string name="app_icon_confirm_title">Change the App Icon?</string>
     <string name="app_icon_confirm_body">Your launcher may take a few seconds to show it, and may remove the app’s shortcut from the home screen.</string>
     <string name="app_icon_confirm">Change</string>
+    <string name="opening_animation">Opening Animation</string>
+    <string name="opening_animation_desc">The Jellyfesh icon draws itself when the app opens.</string>
     <string name="icon_ice">Ice</string>
     <string name="icon_steel">Steel</string>
     <string name="icon_original">Original</string>

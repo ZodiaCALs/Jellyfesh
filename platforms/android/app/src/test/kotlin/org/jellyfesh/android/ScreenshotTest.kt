@@ -5,6 +5,7 @@ import android.content.ComponentName
 import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
@@ -13,7 +14,11 @@ import com.github.takahirom.roborazzi.captureScreenRoboImage
 import java.io.File
 import java.time.Duration
 import kotlinx.coroutines.flow.MutableSharedFlow
+import org.jellyfesh.android.system.GlassTier
 import org.jellyfesh.android.ui.AppRoot
+import org.jellyfesh.android.ui.opening.OpeningCover
+import org.jellyfesh.android.ui.theme.JfEffects
+import org.jellyfesh.android.ui.theme.JfTheme
 import org.jellyfesh.logic.core.CodeError
 import org.jellyfesh.logic.core.CodeState
 import org.jellyfesh.logic.core.HomeLayout
@@ -27,7 +32,9 @@ import org.jellyfesh.logic.nav.NavState
 import org.jellyfesh.logic.nav.Screen
 import org.jellyfesh.logic.nav.SettingsSection
 import org.jellyfesh.logic.nav.Tab
+import org.jellyfesh.logic.opening.OpeningRun
 import org.jellyfesh.logic.player.NowPlayingPanel
+import org.jellyfesh.logic.settings.AppIcons
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -52,7 +59,14 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [35], application = Application::class)
 @OptIn(ExperimentalRoborazziApi::class)
 class ScreenshotTest {
-    private data class Shot(val name: String, val qualifiers: String, val nav: NavState, val state: SampleState = SampleState())
+    private data class Shot(
+        val name: String,
+        val qualifiers: String,
+        val nav: NavState,
+        val state: SampleState = SampleState(),
+        /** The opening animation over the window, this long after it started; else it is not there. */
+        val openingMs: Int? = null,
+    )
 
     @Test
     fun screens() {
@@ -114,6 +128,12 @@ class ScreenshotTest {
             Shot("sign-in-needed-phone-light", "$PHONE-notnight-xhdpi", NavState(), offered { copy(needed = true) }),
             Shot("sign-in-error-phone-dark", "$PHONE-night-xhdpi", NavState(), offered { copy(error = CodeError.Limit, devicesInUse = 3) }),
             Shot("settings-pro-sign-in-phone-light", "$PHONE-notnight-xhdpi", stacked(Tab.Settings, Screen.Settings(SettingsSection.Extensions)), offered { copy(prompt = false) }),
+            // The opening animation (ADR-0047) while it draws, once all of it is there, and as it lets the window through.
+            Shot("opening-drawing-phone-light", "$PHONE-notnight-xhdpi", NavState(), openingMs = 480),
+            Shot("opening-phone-light", "$PHONE-notnight-xhdpi", NavState(), openingMs = 1_100),
+            Shot("opening-phone-dark", "$PHONE-night-xhdpi", NavState(), openingMs = 1_100),
+            Shot("opening-wide-light", "$WIDE-notnight-hdpi", NavState(), openingMs = 1_100),
+            Shot("opening-leaving-phone-light", "$PHONE-notnight-xhdpi", NavState(), openingMs = 1_380),
             Shot("settings-pro-sign-in-phone-dark", "$PHONE-night-xhdpi", stacked(Tab.Settings, Screen.Settings(SettingsSection.Extensions)), offered { copy(prompt = false, needed = true) }),
         ) + SettingsSection.entries.drop(1).flatMap { section ->
             val name = "settings-${section.name.lowercase()}"
@@ -131,7 +151,14 @@ class ScreenshotTest {
                 sample.state = shot.state
                 graph.showSampleWithoutCore(sample)
                 val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
-                controller.get().setContent { AppRoot(graph, MutableSharedFlow()) }
+                controller.get().setContent {
+                    AppRoot(graph, MutableSharedFlow())
+                    shot.openingMs?.let { ms ->
+                        JfTheme(null, isSystemInDarkTheme(), JfEffects(GlassTier.Solid, reduceMotion = false, systemReducesMotion = false)) {
+                            OpeningCover(OpeningRun(1, AppIcons.AUTOMATIC, still = false), onTouch = {}, onEnd = {}, atMs = ms)
+                        }
+                    }
+                }
                 settle()
                 captureScreenRoboImage(File(out, "${shot.name}-sample-data.png"), options)
                 controller.pause().stop().destroy()

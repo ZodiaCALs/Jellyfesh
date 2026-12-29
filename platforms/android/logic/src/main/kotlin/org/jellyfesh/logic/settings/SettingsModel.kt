@@ -196,6 +196,9 @@ enum class SettingsGroup {
     MiniPlayer,
     AppIcon,
 
+    /** The app icon that draws itself at a cold start (v0.1.2, ADR-0047). */
+    OpeningAnimation,
+
     /** Customize…, which opens Extensions › Customize (v0.0.7). */
     Customize,
 
@@ -264,6 +267,7 @@ object SettingsLayout {
             SettingsGroup.Lyrics,
             SettingsGroup.MiniPlayer,
             SettingsGroup.AppIcon,
+            SettingsGroup.OpeningAnimation,
             SettingsGroup.Customize,
         )
         SettingsSection.Playback -> listOf(

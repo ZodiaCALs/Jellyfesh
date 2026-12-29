@@ -300,6 +300,8 @@
     <string name="app_icon_confirm_title">要更換應用程式圖示嗎？</string>
     <string name="app_icon_confirm_body">啟動器可能要過幾秒才會顯示新圖示，也可能移除主畫面上的 App 捷徑。</string>
     <string name="app_icon_confirm">更換</string>
+    <string name="opening_animation">開場動畫</string>
+    <string name="opening_animation_desc">開啟應用程式時，Jellyfesh 的圖示會自己畫出來。</string>
     <string name="icon_ice">冰晶</string>
     <string name="icon_steel">鋼灰</string>
     <string name="icon_original">原版</string>

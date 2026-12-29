@@ -89,6 +89,30 @@ command goes out with `AppGraph.sendQuietly`, whose failures make no message (En
 more in it than a question is `Overlays.showDialog`; the buttons of every dialog stand one under another where
 they do not fit beside each other (`DialogActions`).
 
+### Opening animation (ADR-0047)
+
+`ui/opening/OpeningCover.kt` draws it, in the units of the icon's own canvas, from what `opening/OpeningPlan.kt`
+says of each moment; `opening/Opening.kt` says when it plays. The numbers are the token group `opening`.
+
+* **It lies over the window at a cold start**: when the first window is created soon after the process began
+  (`AppGraph.windowCreated`, as Resume on Launch has it), and when the switch is turned on. The core starts and
+  the pages are made under it as ever; the guides that open by themselves wait for it. A touch ends it and reaches
+  nothing under it; a key ends it too (`MainActivity.dispatchKeyEvent`). It has no semantics, so TalkBack reads the
+  window from the start.
+* **Android's splash screen is its first frame.** From Android 12 the system draws a splash screen before the app
+  draws anything. Ours is the icon's tile alone (`values-v31/splash.xml`), in the middle of the window and as large
+  as the cover's, 112 dp or 132 in a wide window, so the cover's icon stands in the exact middle here, with the
+  name under it. `system/SplashScreens.kt` takes the splash screen away at once when the cover is under it, and
+  only then does the cover's time begin: the tile is there and the jellyfish draws itself on it. Another app that
+  opens Jellyfesh gets a splash screen without an icon; the tile then fades in, as it does before Android 12.
+* **The next start's splash screen** follows App Icon, Theme and the switch (`SplashScreen.setSplashScreenTheme`):
+  a theme for each, made with the tiles by `python3 platforms/android/scripts/gen_opening.py` from
+  `design/tokens.json`; a test holds them to the tokens. With the switch off it has the launcher's whole icon.
+* **The copy of the settings** that a start goes by is in the preferences `appearance` (`OpeningCopy`), with the
+  theme too, so an app that is dark on a light phone no longer begins light.
+* **Time** follows the frames, but a frame that comes late (the pages' first composition is on the main thread)
+  holds it up instead of making it jump, by 300 ms at most in all (`OpeningClock`).
+
 ## v0.0.8: Jellyfesh Web's layout (ADR-0023)
 
 The app draws Jellyfesh Web's structure with Compose, at the web's breakpoints; the rules are in
@@ -613,6 +637,9 @@ so with a warning, as the macOS and Windows builds do.
 `python3 platforms/android/scripts/gen_icons.py` (Pillow in a virtual environment) writes the ten
 adaptive icons with monochrome layers from `design/icons/round4/`: PNG foregrounds for Ice and
 Steel, vectors for the other eight. The results are committed.
+
+`python3 platforms/android/scripts/gen_opening.py` writes what Android's splash screen shows (above) and the
+name under the opening's icon, from the design's tokens and the brand's artwork.
 
 ## How the app is put together
 

@@ -2,6 +2,7 @@ package org.jellyfesh.android
 
 import android.app.Application
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Environment
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -21,6 +22,7 @@ import org.jellyfesh.android.ffi.UniffiCoreClient
 import org.jellyfesh.android.images.ArtworkLoader
 import org.jellyfesh.android.library.LibraryAccess
 import org.jellyfesh.android.plugins.BundledPlugins
+import org.jellyfesh.android.system.DeviceEffects
 import org.jellyfesh.android.system.DeviceWatcher
 import org.jellyfesh.android.system.NetworkWatcher
 import org.jellyfesh.android.system.StoragePermission
@@ -32,6 +34,8 @@ import org.jellyfesh.logic.core.CoreClient
 import org.jellyfesh.logic.core.CoreException
 import org.jellyfesh.logic.core.Distribution
 import org.jellyfesh.logic.nav.NavState
+import org.jellyfesh.logic.opening.Opening
+import org.jellyfesh.logic.opening.OpeningCopy
 import org.jellyfesh.logic.player.ResumeOnLaunch
 import org.jellyfesh.logic.settings.BuildFlags
 import org.jellyfesh.logic.state.CoreStore
@@ -107,6 +111,16 @@ class AppGraph(private val app: Application) {
     /** Android 8 and 9's storage permission, asked once before the first download (ADR-0025 §2). */
     val storage = StoragePermission(app)
 
+    /** The opening animation over the window (ADR-0047). */
+    val opening = Opening()
+
+    /** Small things this device keeps of the app's looks. */
+    private val looks by lazy { app.getSharedPreferences("appearance", android.content.Context.MODE_PRIVATE) }
+
+    /** What the opening needs of the settings: the last start's copy until the core is up, then as they are. */
+    val openingCopy: StateFlow<OpeningCopy> get() = _openingCopy
+    private val _openingCopy by lazy { MutableStateFlow(OpeningCopy.of { looks.getString(it, null) }) }
+
     /** Whether the window is the mini player in picture-in-picture (ADR-0026 §4); MainActivity sets it. */
     val pictureInPicture = MutableStateFlow(false)
 
@@ -156,6 +170,7 @@ class AppGraph(private val app: Application) {
                 devices = DeviceWatcher(app) { send(Command.RefreshDevices) }.also { it.start() }
                 network = NetworkWatcher(app) { send(it) }.also { it.start() }
                 followAppIcon()
+                keepForOpening()
                 // What Google Play says about Pro, now that the core can hear it.
                 play?.start()
                 moveKeptAppearance()
@@ -171,11 +186,10 @@ class AppGraph(private val app: Application) {
      * settings once (`Settings.panel_material`), then forgotten here. Main thread.
      */
     private fun moveKeptAppearance() {
-        val prefs = app.getSharedPreferences("appearance", android.content.Context.MODE_PRIVATE)
-        val kept = prefs.getString("panel_material", null) ?: return
+        val kept = looks.getString("panel_material", null) ?: return
         val settings = store.state.value.settings
         PanelMaterial.moved(kept, settings.panelMaterial)?.let { send(Command.SetSettings(settings.copy(panelMaterial = it))) }
-        prefs.edit().remove("panel_material").apply()
+        looks.edit().remove("panel_material").apply()
     }
 
     /** When the process started (uptime), to tell a start for the window from one without it. */
@@ -187,10 +201,14 @@ class AppGraph(private val app: Application) {
 
     /**
      * The activity's window was created ([uptimeMs]): the first one tells whether the process
-     * started for it. Main thread.
+     * started for it, which is a cold start and has the opening animation. Main thread.
      */
     fun windowCreated(uptimeMs: Long) {
-        if (startedWithWindow == null) startedWithWindow = ResumeOnLaunch.startedWithWindow(processStartMs, uptimeMs)
+        if (startedWithWindow == null) {
+            val cold = ResumeOnLaunch.startedWithWindow(processStartMs, uptimeMs)
+            startedWithWindow = cold
+            if (cold) opening.start(openingCopy.value, DeviceEffects.systemReducesMotion(app), splash = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+        }
         maybeResume()
     }
 
@@ -256,6 +274,16 @@ class AppGraph(private val app: Application) {
             QueryResult.NotAvailable(e.message.orEmpty())
         } catch (e: CoreException) {
             QueryResult.Failed(e.message.orEmpty())
+        }
+    }
+
+    /** The next start opens by the settings as they are now, before the core can say them (ADR-0047 §4). */
+    private fun keepForOpening() {
+        scope.launch {
+            store.state.map { OpeningCopy(it.settings) }.distinctUntilChanged().collect { copy ->
+                _openingCopy.value = copy
+                looks.edit().apply { copy.entries().forEach { (key, value) -> putString(key, value) } }.apply()
+            }
         }
     }
 

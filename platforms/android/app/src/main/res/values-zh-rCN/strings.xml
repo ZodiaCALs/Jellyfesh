@@ -300,6 +300,8 @@
     <string name="app_icon_confirm_title">更换应用图标？</string>
     <string name="app_icon_confirm_body">启动器可能需要几秒钟才会显示新图标，也可能移除主屏幕上的应用快捷方式。</string>
     <string name="app_icon_confirm">更换</string>
+    <string name="opening_animation">开场动画</string>
+    <string name="opening_animation_desc">打开应用时，Jellyfesh 的图标会自己画出来。</string>
     <string name="icon_ice">冰晶</string>
     <string name="icon_steel">钢灰</string>
     <string name="icon_original">原版</string>

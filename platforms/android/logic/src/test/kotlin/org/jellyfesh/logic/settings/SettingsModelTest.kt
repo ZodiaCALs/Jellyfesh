@@ -128,6 +128,7 @@ class SettingsModelTest {
                 SettingsGroup.Lyrics,
                 SettingsGroup.MiniPlayer,
                 SettingsGroup.AppIcon,
+                SettingsGroup.OpeningAnimation,
                 SettingsGroup.Customize,
             ),
             SettingsLayout.groups(SettingsSection.Appearance),

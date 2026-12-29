@@ -4,7 +4,10 @@
          and the system splash match the app. Everything else is drawn by Compose. -->
     <color name="window_background">#FFEEF3F9</color>
 
-    <style name="Theme.Jellyfesh" parent="android:Theme.Material.Light.NoActionBar">
+    <!-- The app's theme; from Android 12 values-v31/splash.xml adds the splash screen to it. -->
+    <style name="Theme.Jellyfesh" parent="Base.Theme.Jellyfesh" />
+
+    <style name="Base.Theme.Jellyfesh" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/window_background</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
