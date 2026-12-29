@@ -126,32 +126,13 @@ internal sealed class SmokeMini(MainWindow window, SmokeScreenshots? shots, Smok
         });
         mini.LastMenu?.Hide();
 
-        // Dropped at the right edge of the screen, it slides away; its tab brings it back.
-        mini.HidesForSmokeTest = true;
-        await StepAsync(mini, "the mini player hides at the screen's edge", async () =>
+        foreach (var edge in new[] { WindowEdge.Right, WindowEdge.Left, WindowEdge.Top })
         {
-            var area = Displays.Of(mini.AppWindow.Id).Work;
-            await SmokeDesktop.PointAtAsync(mini.Handle, mini.View, 0.75, 0.85);
-            await SmokeDesktop.DragAsync(area.X + area.Width - mini.AppWindow.Position.X - mini.AppWindow.Size.Width, 0);
-            foreach (var time in new[] { "the first time", "again" })
-            {
-                SmokeDesktop.Park();
-                await SmokeTest.UntilAsync(() => mini.IsHidden && mini.Tab is { AppWindow.IsVisible: true }, $"it goes once the pointer has left it, {time}");
-                if (time == "the first time")
-                {
-                    await shots!.CaptureScreenAsync("mini-tab", settle: 200);
-                }
-
-                Require(mini.Tab!.Face is { ActualWidth: >= 11 and <= 13, ActualHeight: >= 71 and <= 73 }, $"the tab is {mini.Tab.Face.ActualWidth} x {mini.Tab.Face.ActualHeight}, not 12 x 72");
-                await SmokeDesktop.PointAtAsync(mini.Tab.Handle, mini.Tab.Face);
-                await SmokeTest.UntilAsync(() => !mini.IsHidden, $"its tab brings it back, {time}; {SmokeDesktop.UnderPointer()}");
-                await Task.Delay(600); // it slides in
-            }
-
-            await shots!.CaptureScreenAsync("mini-back", settle: 0);
-        });
-        mini.HidesForSmokeTest = false;
-        mini.ComeBack(withKeyboard: false); // if its tab did not bring it
+            await StepAsync(mini, $"the mini player hides at the screen's {edge} edge", () => HideAsync(mini, edge));
+            mini.HidesForSmokeTest = false;
+            mini.ComeBack(withKeyboard: false); // if its tab did not bring it
+            await Task.Delay(400);
+        }
 
         await StepAsync(mini, "a click on the mini player's cover", async () =>
         {
@@ -159,6 +140,41 @@ internal sealed class SmokeMini(MainWindow window, SmokeScreenshots? shots, Smok
             await SmokeDesktop.ClickAsync();
             await SmokeTest.UntilAsync(() => window.MiniPlayerShown is null, "it opens Jellyfesh");
         });
+    }
+
+    /// <summary>Dropped at an edge it slides away once the pointer has left it, and its tab brings it back; a second time too.</summary>
+    private async Task HideAsync(MiniPlayerWindow mini, WindowEdge edge)
+    {
+        var area = Displays.Of(mini.AppWindow.Id).Work;
+        await SmokeDesktop.PointAtAsync(mini.Handle, mini.View, 0.75, 0.85);
+        mini.HidesForSmokeTest = true;
+        var (at, size) = (mini.AppWindow.Position, mini.AppWindow.Size);
+        await SmokeDesktop.DragAsync(
+            edge switch
+            {
+                WindowEdge.Right => area.X + area.Width - size.Width - at.X,
+                WindowEdge.Left => area.X - at.X,
+                _ => area.X + ((area.Width - size.Width) / 2) - at.X,
+            },
+            edge == WindowEdge.Top ? area.Y - at.Y : 0);
+        foreach (var time in new[] { "the first time", "again" })
+        {
+            SmokeDesktop.Park();
+            await SmokeTest.UntilAsync(() => mini.IsHidden && mini.Tab is { AppWindow.IsVisible: true }, $"it goes once the pointer has left it, {time}");
+            var face = mini.Tab!.Face;
+            var (across, along) = edge == WindowEdge.Top ? (face.ActualHeight, face.ActualWidth) : (face.ActualWidth, face.ActualHeight);
+            Require(Math.Abs(across - 12) <= 1 && Math.Abs(along - 72) <= 1, $"its tab is {across} x {along}, not 12 x 72");
+            if (time == "the first time")
+            {
+                await shots!.CaptureScreenAsync($"mini-tab-{edge.ToString().ToLowerInvariant()}", settle: 200);
+            }
+
+            await SmokeDesktop.PointAtAsync(mini.Tab.Handle, face);
+            await SmokeTest.UntilAsync(() => !mini.IsHidden, $"its tab brings it back, {time}; {SmokeDesktop.UnderPointer()}");
+            await Task.Delay(600); // it slides in
+        }
+
+        await shots!.CaptureScreenAsync($"mini-back-{edge.ToString().ToLowerInvariant()}", settle: 0);
     }
 
     /// <summary>Drags what is at a point of the window and looks at the size this gives it, which is kept as Custom.</summary>
