@@ -623,11 +623,22 @@ jobs:
           fi
       # Robolectric draws the app on the JVM with an invented library (app/src/test,
       # docs/testing.md "Screenshots"); the pictures are kept as an artifact.
+      # Robolectric's native code ends the whole test process now and then (SIGABRT: "JniConstants:
+      # Class not found: java/nio/DoubleBuffer"), which says nothing about the app: then, and only
+      # then, once more. A test that fails is not tried again.
       - name: Screenshots (sample data)
         working-directory: platforms/android
-        run: >-
-          ./gradlew :app:testDebugUnitTest --tests org.jellyfesh.android.ScreenshotTest
-          -Pjellyfesh.screenshots="$RUNNER_TEMP/android-screenshots"
+        shell: bash
+        run: |
+          draw() {
+            ./gradlew :app:testDebugUnitTest --tests org.jellyfesh.android.ScreenshotTest \
+              -Pjellyfesh.screenshots="$RUNNER_TEMP/android-screenshots" 2>&1 | tee "$RUNNER_TEMP/screenshots.log"
+          }
+          if ! draw; then
+            grep -q "finished with non-zero exit value 134" "$RUNNER_TEMP/screenshots.log"
+            echo "::notice title=Android screenshots::Robolectric's native code aborted; trying once more"
+            draw
+          fi
       - name: Small copies of the chosen screenshots in this log (sample data)
         if: always() && inputs.pictures != ''
         run: |
