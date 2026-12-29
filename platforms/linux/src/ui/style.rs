@@ -63,6 +63,8 @@ pub struct Style {
     /// Where short messages stand, which the player on screen says.
     messages: gtk::CssProvider,
     messages_bottom: Cell<i32>,
+    /// The renderer in use would draw tinted shadows as glows.
+    black_shadows: Cell<bool>,
     shown: RefCell<Colors>,
     from: RefCell<Colors>,
     target: RefCell<Colors>,
@@ -193,6 +195,7 @@ pub fn load() {
         glass_on: Cell::new(false),
         messages,
         messages_bottom: Cell::new(0),
+        black_shadows: Cell::new(false),
         shown: RefCell::new(Colors::new()),
         from: RefCell::new(Colors::new()),
         target: RefCell::new(Colors::new()),
@@ -311,9 +314,25 @@ pub fn theme_for(app: &App, dark: bool) -> jf_core::Theme {
 /// for the Transparency setting (also for previews of the other appearance
 /// in Settings).
 pub fn colors_for(app: &App, dark: bool) -> Colors {
-    crate::logic::look::styled_theme(&theme_for(app, dark), &app.look.borrow())
+    let colors = crate::logic::look::styled_theme(&theme_for(app, dark), &app.look.borrow())
         .with_transparency(transparency(app))
-        .colors
+        .colors;
+    if style().black_shadows.get() {
+        theme::black_shadows(colors)
+    } else {
+        colors
+    }
+}
+
+/// Goes by the renderer GTK chose for `window`, which has one now, for the
+/// shadows' colours (`theme::shadows_glow`).
+pub fn meet_renderer(window: &impl IsA<gtk::Native>) {
+    let renderer = window.renderer().map(|r| r.type_().name()).unwrap_or_default();
+    let gtk = (gtk::major_version(), gtk::minor_version(), gtk::micro_version());
+    let black = theme::shadows_glow(gtk, renderer);
+    if style().black_shadows.replace(black) != black {
+        apply_theme(false);
+    }
 }
 
 /// The font families Pango knows on this computer (fontconfig's), read once:

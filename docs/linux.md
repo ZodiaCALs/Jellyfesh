@@ -34,6 +34,13 @@ Wayland desktop in a window under Xvfb.
   through the portal or GNOME's schemas, and a plain compositor may have neither.
   libadwaita counts columns and breakpoints in it, so `style::know_text_size`
   sets GTK's usual one where none is known.
+* **The renderer** is GTK's choice, and on 4.14 they differ: `GSK_RENDERER=ngl`
+  is what a graphics card gets, `gl` what a virtual machine without one gets (and
+  Xvfb). Look at drawing in both.
+  * Up to 4.14.5 (Ubuntu 24.04 has it) `ngl` draws a tinted shadow as a glow:
+    `style::meet_renderer` makes the shadows black there.
+  * `gl` cuts wide shadows into blocks (`logic::tokens_css`, `DRAWN`), and drew a
+    cover's picture square when a part of it was drawn again (`widgets::art`).
 * **Names start where their line does** in every script: `rows::from_the_start`. In
   a label wider than its words GTK sets words written from right to left at the
   far end.

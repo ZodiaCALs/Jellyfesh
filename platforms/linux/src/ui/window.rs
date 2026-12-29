@@ -178,6 +178,7 @@ pub fn build(application: &adw::Application, state: &Rc<App>) -> adw::Applicatio
         .icon_name(crate::ui::APP_ID)
         .build();
     window.add_css_class("jf-window");
+    window.connect_realize(crate::ui::style::meet_renderer);
     crate::ui::frametimes::install(&window);
 
     let navigation = Navigation::new(state.settings.borrow().navigation);
