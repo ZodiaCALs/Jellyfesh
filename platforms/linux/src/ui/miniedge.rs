@@ -9,18 +9,18 @@
 //! some window managers do not let one go all the way past the edge.
 
 use std::cell::{Cell, RefCell};
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 use std::time::Duration;
 
 use adw::prelude::*;
-use gtk::{gio, glib};
+use gtk::{gdk, gio, glib};
 use jf_core::{WindowDock, WindowRect};
 use jf_tokens::mini_window as tokens;
 
 use crate::logic::miniwindow::{EdgeHiding, Step, on_docked, row_inset};
 use crate::logic::motion::{Allowed, EXIT, FLUID};
 use crate::ui::i18n::tr;
-use crate::ui::miniwindow::{Mini, cut_out, keep_place, put};
+use crate::ui::miniwindow::{Mini, cut_out, keep_on_a_screen, keep_place, put};
 use crate::ui::state::try_app;
 use crate::ui::{style, x11};
 
@@ -35,8 +35,9 @@ pub struct AtEdge {
     timer: RefCell<Option<glib::SourceId>>,
     slide: RefCell<Option<adw::TimedAnimation>>,
     tab: RefCell<Option<gtk::Window>>,
-    /// The displays, watched while the window is open.
+    /// The displays, watched while the window is open, and each one's size.
     displays: RefCell<Option<(gio::ListModel, glib::SignalHandlerId)>>,
+    sizes: RefCell<Vec<(gdk::Monitor, glib::SignalHandlerId)>>,
 }
 
 impl std::fmt::Debug for AtEdge {
@@ -117,6 +118,7 @@ impl AtEdge {
         if let Some((displays, id)) = self.displays.borrow_mut().take() {
             displays.disconnect(id);
         }
+        self.forget_sizes();
     }
 
     fn change(&self, m: &Rc<Mini>, change: impl FnOnce(&mut EdgeHiding)) {
@@ -254,17 +256,43 @@ impl AtEdge {
         }
         let displays = WidgetExt::display(&m.window).monitors();
         let weak = Rc::downgrade(m);
-        let id = displays.connect_items_changed(move |_, _, _, _| {
-            // Once GTK has the new ones' sizes.
-            let weak = weak.clone();
-            glib::idle_add_local_once(move || {
-                if let Some(m) = weak.upgrade() {
-                    m.edge.dropped(&m);
-                }
-            });
-        });
+        let id = displays.connect_items_changed(move |_, _, _, _| displays_changed(&weak));
         *self.displays.borrow_mut() = Some((displays, id));
+        self.watch_sizes(m);
     }
+
+    /// A display with another resolution, or in another place beside the
+    /// others, is the same one in the list.
+    fn watch_sizes(&self, m: &Rc<Mini>) {
+        self.forget_sizes();
+        let displays = WidgetExt::display(&m.window).monitors();
+        *self.sizes.borrow_mut() = (0..displays.n_items())
+            .filter_map(|i| displays.item(i).and_downcast::<gdk::Monitor>())
+            .map(|monitor| {
+                let weak = Rc::downgrade(m);
+                let id = monitor.connect_geometry_notify(move |_| displays_changed(&weak));
+                (monitor, id)
+            })
+            .collect();
+    }
+
+    fn forget_sizes(&self) {
+        for (monitor, id) in self.sizes.take() {
+            monitor.disconnect(id);
+        }
+    }
+}
+
+/// Has the window find its place again, once GTK has the displays' sizes.
+fn displays_changed(m: &Weak<Mini>) {
+    let weak = m.clone();
+    glib::idle_add_local_once(move || {
+        if let Some(m) = weak.upgrade() {
+            m.edge.watch_sizes(&m);
+            keep_on_a_screen(&m);
+            m.edge.dropped(&m);
+        }
+    });
 }
 
 /// The tab that stays at the edge: the pointer on it, or a click, brings the

@@ -6,7 +6,7 @@
 
 use jf_core::{
     MiniPlayerLayout as Layout, MiniWindow, MiniWindowClose as Close, MiniWindowProgress as Progress,
-    WindowDock, WindowRect as Rect,
+    WindowDock, WindowRect as Rect, WindowScreen as Screen,
 };
 
 /// Between two lines of text, and between two of the buttons.
@@ -304,6 +304,17 @@ pub fn row_inset(y: f32, height: f32, radius: f32) -> f32 {
     radius - (radius * radius - rise * rise).max(0.0).sqrt()
 }
 
+/// Whether the window can go back to a place it had: its middle is on a
+/// screen. One left on a display that is gone would be pushed to the edge of
+/// another, and hide there at once.
+pub fn still_there(place: &Rect, screens: &[Screen]) -> bool {
+    let (x, y) = (place.x + place.width / 2.0, place.y + place.height / 2.0);
+    screens.iter().any(|s| {
+        let s = &s.bounds;
+        (s.x..s.x + s.width).contains(&x) && (s.y..s.y + s.height).contains(&y)
+    })
+}
+
 /// Whether the pointer at (`x`, `y`) is on the window kept at an edge, or
 /// between it and that edge, where its tab was: there it does not hide, or
 /// tab and window would take turns under a pointer at rest.
@@ -534,12 +545,26 @@ mod tests {
         assert_eq!(row_inset(3.0, 100.0, 50.0), row_inset(96.0, 100.0, 50.0));
     }
 
+    fn screen(x: f32, width: f32, height: f32) -> Screen {
+        let bounds = Rect::new(x, 0.0, width, height);
+        Screen { bounds, work: bounds }
+    }
+
+    #[test]
+    fn a_place_on_a_display_that_is_gone_is_forgotten() {
+        let (laptop, beside) = (screen(0.0, 1366.0, 768.0), screen(1366.0, 1920.0, 1080.0));
+        let there = Rect::new(2600.0, 40.0, 340.0, 122.0);
+        assert!(still_there(&there, &[laptop, beside]));
+        assert!(!still_there(&there, &[laptop]));
+        assert!(!still_there(&there, &[]));
+        // Dragged partly over the edge it is still there, and stays at it.
+        assert!(still_there(&Rect::new(1190.0, 40.0, 340.0, 122.0), &[laptop]));
+        assert!(!still_there(&Rect::new(1200.0, 40.0, 340.0, 122.0), &[laptop]));
+    }
+
     #[test]
     fn a_pointer_between_the_window_and_its_edge_keeps_it() {
-        let screen = jf_core::WindowScreen {
-            bounds: Rect::new(0.0, 0.0, 1600.0, 900.0),
-            work: Rect::new(0.0, 0.0, 1600.0, 900.0),
-        };
+        let screen = screen(0.0, 1600.0, 900.0);
         let dock = jf_core::dock_window(Rect::new(1255.0, 300.0, 340.0, 122.0), &[screen]).unwrap();
         // 8 px from the edge, where the tab was, and on the window.
         assert!(on_docked(&dock, 1599.0, 360.0));

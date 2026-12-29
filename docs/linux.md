@@ -117,6 +117,10 @@ for it (`LookSnapshot::mini_window`) by `widgets/miniview.rs`, whose parts
     it.
   * Without a compositor the window is cut to its outline (the SHAPE
     extension), without smooth edges.
+  * A place on a display that is gone or smaller now is forgotten, when the window
+    opens and while it is open: pushed to the edge of another it would hide there.
+    `xrandr --newmode`, `--addmode` and `--output screen --mode` make Xvfb's
+    smaller.
 * **On Wayland** no app can place its windows: the desktop chooses where it
   opens, only the right and bottom edges can be dragged, Keep on Top… stands
   beside Close and opens the desktop's window menu, and Hide at the Screen's

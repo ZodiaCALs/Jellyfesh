@@ -31,7 +31,7 @@ use gtk::{gdk, gio, glib};
 use jf_core::{Command, MiniPlayerLayout, MiniPlayerShape, MiniPlayerSize, MiniWindow, WindowRect};
 
 use crate::logic::format;
-use crate::logic::miniwindow::{Edge, row_inset};
+use crate::logic::miniwindow::{Edge, row_inset, still_there};
 use crate::ui::convert;
 use crate::ui::i18n::tr;
 use crate::ui::lyricsbar::{LyricsBarView, Mode};
@@ -481,24 +481,36 @@ pub fn keep_place(m: &Mini) {
 }
 
 /// Where it was the last time, all of it on a screen, or in the top corner at
-/// the end the first time.
+/// the end the first time and when that place is on no screen any more.
 fn put_where_it_was(m: &Rc<Mini>) {
     if !x11::places_windows(&m.window) {
         return;
     }
     let spec = asked();
     let screens = x11::screens(&m.window);
-    let place = match (kept_place(), screens.first()) {
-        (Some((x, y)), _) => {
-            let was = WindowRect::new(x, y, spec.width, spec.height);
-            jf_core::resized_window(was, spec.width, spec.height, &screens)
-        }
+    let was = kept_place()
+        .map(|(x, y)| WindowRect::new(x, y, spec.width, spec.height))
+        .filter(|was| still_there(was, &screens));
+    let place = match (was, screens.first()) {
+        (Some(was), _) => jf_core::resized_window(was, spec.width, spec.height, &screens),
         (None, Some(screen)) => jf_core::first_window_place(spec.width, spec.height, screen),
         (None, None) => return,
     };
     put(m, place);
     cut_out(m, spec);
     m.edge.dropped(m);
+}
+
+/// The displays changed: a window on one that is gone goes to where it opens
+/// the first time.
+pub fn keep_on_a_screen(m: &Rc<Mini>) {
+    let screens = x11::screens(&m.window);
+    if let (Some(place), Some(screen)) = (m.place.get(), screens.first())
+        && !still_there(&place, &screens)
+    {
+        put(m, jf_core::first_window_place(place.width, place.height, screen));
+        keep_place(m);
+    }
 }
 
 /// The pointer on the window: it shows Close and, over a cover, the lines and
