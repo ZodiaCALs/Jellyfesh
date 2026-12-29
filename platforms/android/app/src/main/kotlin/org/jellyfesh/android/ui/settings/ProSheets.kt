@@ -26,6 +26,7 @@ import org.jellyfesh.android.ui.components.Overlays
 import org.jellyfesh.android.ui.data.LocalGraph
 import org.jellyfesh.android.ui.findActivity
 import org.jellyfesh.android.ui.signals.describeFailure
+import org.jellyfesh.android.ui.theme.ButtonKind
 import org.jellyfesh.android.ui.theme.ButtonStyle
 import org.jellyfesh.android.ui.theme.Jf
 import org.jellyfesh.android.ui.theme.JfButton
@@ -115,7 +116,7 @@ internal fun ProOffers(pro: ProSnapshot, sheets: ProSheets, modifier: Modifier =
                     sheets.enterCode()
                 },
                 Modifier.fillMaxWidth(),
-                style = if (sells) ButtonStyle.Tonal else ButtonStyle.Accent,
+                style = if (sells) ButtonStyle.Plain else ButtonStyle.Accent,
                 icon = R.drawable.ic_key,
             )
         }
@@ -134,11 +135,11 @@ private fun ProSheetContent(sheets: ProSheets, dismiss: () -> Unit) {
     Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         JfText(stringResource(R.string.pro_pitch), style = JfType.body, color = Jf.colors.ink90)
         ProOffers(pro, sheets, beforeCode = dismiss)
-        JfButton(stringResource(R.string.pro_not_now), dismiss, Modifier.fillMaxWidth(), style = ButtonStyle.Quiet)
+        JfButton(stringResource(R.string.pro_not_now), dismiss, Modifier.fillMaxWidth())
         if (links != null) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)) {
-                JfButton(stringResource(R.string.about_licence_agreement), { openLink(context, links.licenceAgreement) }, style = ButtonStyle.Quiet)
-                JfButton(stringResource(R.string.about_privacy_policy), { openLink(context, links.privacyPolicy) }, style = ButtonStyle.Quiet)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+                JfButton(stringResource(R.string.about_licence_agreement), { openLink(context, links.licenceAgreement) }, kind = ButtonKind.Small)
+                JfButton(stringResource(R.string.about_privacy_policy), { openLink(context, links.privacyPolicy) }, kind = ButtonKind.Small)
             }
         }
     }
@@ -186,7 +187,7 @@ private fun CodeEntryContent(dismiss: () -> Unit) {
             error = error,
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-            JfButton(stringResource(R.string.action_cancel), dismiss, style = ButtonStyle.Quiet)
+            JfButton(stringResource(R.string.action_cancel), dismiss)
             JfButton(stringResource(if (waiting) R.string.code_checking else R.string.code_activate), {
                 CodeEntries.send(state.pro, code)?.let { (sent, command) ->
                     entry = sent

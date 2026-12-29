@@ -222,7 +222,7 @@ private fun LocalNetworkSheet(
         JfText(why, style = JfType.small, color = Jf.colors.ink90)
         if (step == LocalNetworkStep.OpenSettings) JfText(stringResource(R.string.local_network_blocked), style = JfType.small, color = Jf.colors.ink70)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-            JfButton(stringResource(R.string.pro_not_now), onNotNow, style = ButtonStyle.Quiet)
+            JfButton(stringResource(R.string.pro_not_now), onNotNow)
             JfButton(
                 stringResource(if (step == LocalNetworkStep.OpenSettings) R.string.local_network_open_settings else R.string.local_network_continue),
                 onContinue,

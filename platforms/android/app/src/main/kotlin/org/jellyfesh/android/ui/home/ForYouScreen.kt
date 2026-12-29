@@ -161,7 +161,7 @@ private fun RadioCard(radio: RadioSnapshot, titleStyle: TextStyle) {
         val command = RadioModel.command(card.action)
         if (command != null) {
             val label = if (card.action == RadioModel.CardAction.Stop) R.string.radio_stop else R.string.radio_start
-            val style = if (card.action == RadioModel.CardAction.Stop) ButtonStyle.Tonal else ButtonStyle.Accent
+            val style = if (card.action == RadioModel.CardAction.Stop) ButtonStyle.Plain else ButtonStyle.Accent
             JfButton(stringResource(label), { graph.send(command) }, style = style)
         }
     }

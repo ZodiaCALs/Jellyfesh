@@ -9,8 +9,14 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.CompositionLocalProvider
+import org.jellyfesh.android.ui.theme.ButtonKind
+import org.jellyfesh.android.ui.theme.CheckMark
+import org.jellyfesh.android.ui.theme.DISABLED_ALPHA
+import org.jellyfesh.android.ui.theme.Ground
+import org.jellyfesh.android.ui.theme.IconKind
+import org.jellyfesh.android.ui.theme.LocalGround
 import org.jellyfesh.android.ui.theme.spaced
 import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.layout.widthIn
@@ -62,13 +68,13 @@ import org.jellyfesh.android.QueryResult
 import org.jellyfesh.android.R
 import org.jellyfesh.android.ui.components.ChoiceRow
 import org.jellyfesh.android.ui.components.Divider
+import org.jellyfesh.android.ui.components.HeadingAction
 import org.jellyfesh.android.ui.components.JfIcon
 import org.jellyfesh.android.ui.components.JfText
 import org.jellyfesh.android.ui.components.LocalOverlays
 import org.jellyfesh.android.ui.components.Notice
 import org.jellyfesh.android.ui.components.ScreenTitle
 import org.jellyfesh.android.ui.components.SettingRow
-import org.jellyfesh.android.ui.LocalChromePadding
 import org.jellyfesh.android.ui.data.LocalGraph
 import org.jellyfesh.android.ui.data.ok
 import org.jellyfesh.android.ui.data.rememberQuery
@@ -160,28 +166,20 @@ import org.jellyfesh.android.ui.theme.rounded
 @Composable
 fun SettingsScreen(section: SettingsSection, state: CoreState) {
     val nav = LocalNav.current
-    val appearance = section == SettingsSection.Appearance
-    if (appearance) UndoTrialWhenLeft(section, state.trial)
-    Box(Modifier.fillMaxSize()) {
-        val room = if (appearance && state.trial.active) TrialBarRoom else 0.dp
-        val padding = listPadding()
-        LazyColumn(Modifier.fillMaxSize().statusBarFade(), contentPadding = PaddingValues(bottom = padding.calculateBottomPadding() + room)) {
-            item(key = "title") { ScreenTitle(stringResource(R.string.settings_title), Modifier.windowInsetsPadding(WindowInsets.statusBars).readingWidth()) }
-            item(key = "sections") {
-                PillTabs(
-                    options = SettingsSection.entries,
-                    selected = section,
-                    label = { stringResource(sectionTitle(it)) },
-                    onSelect = nav::showSettingsSection,
-                    description = stringResource(R.string.settings_title),
-                    modifier = Modifier.readingWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
-                )
-            }
-            SettingsLayout.groups(section).forEach { group(it, state) }
+    if (section == SettingsSection.Appearance) UndoTrialWhenLeft(section, state.trial)
+    LazyColumn(Modifier.fillMaxSize().statusBarFade(), contentPadding = listPadding()) {
+        item(key = "title") { ScreenTitle(stringResource(R.string.settings_title), Modifier.windowInsetsPadding(WindowInsets.statusBars).readingWidth()) }
+        item(key = "sections") {
+            PillTabs(
+                options = SettingsSection.entries,
+                selected = section,
+                label = { stringResource(sectionTitle(it)) },
+                onSelect = nav::showSettingsSection,
+                description = stringResource(R.string.settings_title),
+                modifier = Modifier.readingWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
+            )
         }
-        if (appearance) {
-            TrialBar(state.trial, Modifier.align(Alignment.BottomCenter).padding(bottom = LocalChromePadding.current.calculateBottomPadding()))
-        }
+        SettingsLayout.groups(section).forEach { group(it, state) }
     }
 }
 
@@ -208,15 +206,17 @@ internal fun SettingsCard(
         blur = false,
         raised = true,
     ) {
-        // As the Mac's cards: 20 dp above the heading, 24 dp at the sides (with the rows' 16), 8 dp below.
-        Column(Modifier.fillMaxWidth().clip(shape).padding(start = 8.dp, end = 8.dp, top = if (title != null) 20.dp else 4.dp, bottom = 8.dp)) {
-            if (title != null) {
-                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    JfText(title, style = JfType.section, maxLines = 2, modifier = Modifier.weight(1f).semantics { heading() })
-                    action?.invoke()
+        CompositionLocalProvider(LocalGround provides Ground.Card) {
+            // As the Mac's cards: 20 dp above the heading, 24 dp at the sides (with the rows' 16), 8 dp below.
+            Column(Modifier.fillMaxWidth().clip(shape).padding(start = 8.dp, end = 8.dp, top = if (title != null) 20.dp else 4.dp, bottom = 8.dp)) {
+                if (title != null) {
+                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        JfText(title, style = JfType.section, maxLines = 2, modifier = Modifier.weight(1f).semantics { heading() })
+                        if (action != null) HeadingAction { action() }
+                    }
                 }
+                content()
             }
-            content()
         }
     }
 }
@@ -876,8 +876,10 @@ private fun LazyListScope.downloadFolder(state: CoreState) {
             SettingRow(stringResource(R.string.download_ask_each_time), description = stringResource(R.string.download_ask_each_time_desc)) {
                 JfSwitch(state.settings.downloads.askEachTime, { on -> edit { copy(downloads = this.downloads.copy(askEachTime = on)) } })
             }
-            Divider()
-            SettingColumn(null, state.downloads.folder.ifBlank { null }) {}
+            if (state.downloads.folder.isNotBlank()) {
+                Divider()
+                SettingColumn(null, state.downloads.folder) {}
+            }
             // Android 8 and 9 once storage access was refused (ADR-0025 §2).
             org.jellyfesh.android.ui.library.StorageOffNotice()
         }
@@ -966,26 +968,17 @@ private fun LazyListScope.downloadFileNames() {
                                 .takeIf { DownloadSettingsModel.canMoveRight(i, shown.parts.size) },
                             SheetAction(remove, R.drawable.ic_trash, destructive = true) { edit(NameEdit.Remove(i)) },
                         )
-                        JfButton(
-                            namePartChip(part, name),
-                            { overlays.showActions(name, null, actions) },
-                            Modifier.semantics { contentDescription = name },
-                        )
+                        JfButton(namePartChip(part, name), { overlays.showActions(name, null, actions) }, kind = ButtonKind.Small, description = name)
                     }
                 }
                 JfText(stringResource(R.string.download_add_part), style = JfType.settingHelp, color = colors.ink70)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     DownloadSettingsModel.FIELDS.forEach { field ->
-                        JfButton(nameFieldName(field), { edit(NameEdit.Add(NamePart.Field(field))) }, style = ButtonStyle.Quiet)
+                        JfButton(nameFieldName(field), { edit(NameEdit.Add(NamePart.Field(field))) }, kind = ButtonKind.Small)
                     }
                     DownloadSettingsModel.MARKS.forEach { mark ->
                         val name = namePartName(mark)
-                        JfButton(
-                            "${DownloadSettingsModel.symbol(mark)}  $name",
-                            { edit(NameEdit.Add(mark)) },
-                            Modifier.semantics { contentDescription = name },
-                            style = ButtonStyle.Quiet,
-                        )
+                        JfButton("${DownloadSettingsModel.symbol(mark)}  $name", { edit(NameEdit.Add(mark)) }, kind = ButtonKind.Small, description = name)
                     }
                 }
                 if (shown.preview.isNotEmpty()) {
@@ -995,17 +988,12 @@ private fun LazyListScope.downloadFileNames() {
                     JfText(nameIssueText(issue), style = JfType.small, color = if (DownloadSettingsModel.isError(issue)) colors.danger else colors.ink70)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    JfButton(
-                        stringResource(R.string.download_edit_as_text),
-                        { asText = !asText },
-                        Modifier.semantics { selected = asText },
-                        style = if (asText) ButtonStyle.Tonal else ButtonStyle.Quiet,
-                    )
+                    JfButton(stringResource(R.string.download_edit_as_text), { asText = !asText }, kind = ButtonKind.Small, on = asText)
                     if (!draft.isDefault) {
                         JfButton(
                             stringResource(R.string.download_use_default),
                             { graph.client?.let { core -> applyChange(runCatching { draft.commit(core, NameDraft.DEFAULT_TEMPLATE) }.getOrNull()) } },
-                            style = ButtonStyle.Quiet,
+                            kind = ButtonKind.Small,
                         )
                     }
                 }
@@ -1112,29 +1100,18 @@ internal fun downloadTagName(key: String): String = stringResource(
 /** A checkbox row: the whole row toggles, and TalkBack reads it as a checkbox; greyed and inert when not [enabled]. */
 @Composable
 internal fun TagCheckRow(label: String, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
-    val colors = Jf.colors
-    val box = RoundedCornerShape(6.dp)
     Row(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .toggleable(checked, enabled = enabled, role = Role.Checkbox, onValueChange = onChange)
-            .graphicsLayer { alpha = if (enabled) 1f else 0.45f }
+            .graphicsLayer { alpha = if (enabled) 1f else DISABLED_ALPHA }
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(
-            Modifier
-                .size(22.dp)
-                .clip(box)
-                .background(if (checked) colors.accent else Color.Transparent)
-                .border(if (checked) 0.dp else 1.5.dp, colors.lineStrong, box),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (checked) JfIcon(R.drawable.ic_check, colors.onAccent, size = 16.dp)
-        }
-        JfText(label, style = JfType.body, color = colors.ink90)
+        CheckMark(checked)
+        JfText(label, style = JfType.body, color = Jf.colors.ink90)
     }
 }
 
@@ -1342,13 +1319,12 @@ private fun Equalizer(settings: Settings) {
                 }
             }
         }
-        SettingRow(
-            presetTitle,
+        SettingRow(presetTitle) {
             // Nothing until the core's presets have answered, rather than a passing "Custom".
-            description = if (presets is QueryResult.Ok) eqChoiceLabel(EqPresets.choice(eq, known)) else null,
-            onClick = choose.takeIf { eq.enabled && known.isNotEmpty() },
-        ) {
-            JfIcon(R.drawable.ic_chevron_right, Jf.colors.ink30, size = 18.dp)
+            if (presets is QueryResult.Ok) {
+                val chosen = eqChoiceLabel(EqPresets.choice(eq, known))
+                JfButton(chosen, choose, menu = true, enabled = eq.enabled && known.isNotEmpty(), description = "$presetTitle, $chosen")
+            }
         }
         Divider()
         DecibelSlider(
@@ -1387,11 +1363,11 @@ private fun Equalizer(settings: Settings) {
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), horizontalArrangement = Arrangement.End) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.End) {
             JfButton(stringResource(R.string.eq_reset), {
                 eq = EqPresets.resetToFlat(eq, known)
                 send(true)
-            }, style = ButtonStyle.Quiet, enabled = eq.enabled)
+            }, enabled = eq.enabled)
         }
     }
 }
@@ -1475,7 +1451,7 @@ private fun LazyListScope.musicFolders(state: CoreState) {
                                 overlays.confirm(context.getString(R.string.folder_remove_title, name), removeBody, removeLabel, destructive = true) {
                                     graph.send(Command.RemoveRoot(path))
                                 }
-                            })
+                            }, kind = IconKind.Page)
                         }
                     }
                 }
@@ -1557,7 +1533,7 @@ private fun LazyListScope.installed(state: CoreState) {
         val sources = YourSources.sources(state.sources.plugins)
         SettingsCard(
             stringResource(R.string.sources_installed),
-            action = install?.let { { JfButton(stringResource(R.string.action_install_plugin), it, style = ButtonStyle.Quiet, icon = R.drawable.ic_add) } },
+            action = install?.let { { JfButton(stringResource(R.string.action_install_plugin), it, kind = ButtonKind.Small, icon = R.drawable.ic_add) } },
         ) {
             if (sources.isEmpty()) {
                 SettingRow(stringResource(R.string.sources_empty_title), description = stringResource(R.string.sources_empty_body))

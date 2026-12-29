@@ -3,7 +3,6 @@ package org.jellyfesh.android.ui.settings
 import android.text.format.Formatter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -24,7 +23,6 @@ import androidx.compose.ui.unit.dp
 import java.text.DateFormat
 import java.time.ZoneId
 import java.util.Date
-import org.jellyfesh.android.ui.LocalChromePadding
 import org.jellyfesh.android.BuildConfig
 import org.jellyfesh.android.R
 import org.jellyfesh.android.ui.components.BackBar
@@ -47,12 +45,13 @@ import org.jellyfesh.android.ui.sources.rememberPluginInstaller
 import org.jellyfesh.android.ui.sources.rememberSignIn
 import org.jellyfesh.android.ui.sources.signInLabel
 import org.jellyfesh.android.ui.theme.Badge
+import org.jellyfesh.android.ui.theme.ButtonKind
 import org.jellyfesh.android.ui.theme.ButtonStyle
 import org.jellyfesh.android.ui.theme.Jf
 import org.jellyfesh.android.ui.theme.JfButton
 import org.jellyfesh.android.ui.theme.JfSwitch
 import org.jellyfesh.android.ui.theme.JfType
-import org.jellyfesh.android.ui.theme.topEdgeFade
+import org.jellyfesh.android.ui.theme.fadeUnderTop
 import org.jellyfesh.logic.core.AuthMethod
 import org.jellyfesh.logic.core.CodeProblem
 import org.jellyfesh.logic.core.Command
@@ -175,7 +174,7 @@ internal fun LazyListScope.installedExtensions(state: CoreState) {
         val install = if (state.sources.canInstallPlugins) rememberPluginInstaller() else null
         SettingsCard(
             stringResource(R.string.sources_installed),
-            action = install?.let { { JfButton(stringResource(R.string.action_install_plugin), it, style = ButtonStyle.Quiet, icon = R.drawable.ic_add) } },
+            action = install?.let { { JfButton(stringResource(R.string.action_install_plugin), it, kind = ButtonKind.Small, icon = R.drawable.ic_add) } },
         ) {
             if (extensions.isEmpty()) SettingRow(stringResource(R.string.extensions_empty))
             extensions.forEachIndexed { i, plugin ->
@@ -232,11 +231,7 @@ fun ExtensionScreen(pluginId: String, state: CoreState) {
     val tries = plugin != null && TrialModel.triesSettings(plugin)
     if (tries) UndoTrialWhenLeft(pluginId, state.trial)
     Box(Modifier.fillMaxSize()) {
-        val room = if (tries && state.trial.active) TrialBarRoom else 0.dp
-        LazyColumn(
-            Modifier.fillMaxSize().topEdgeFade(Jf.colors.sky, barFade()),
-            contentPadding = PaddingValues(bottom = listPadding().calculateBottomPadding() + room),
-        ) {
+        LazyColumn(Modifier.fillMaxSize().fadeUnderTop(barFade()), contentPadding = listPadding()) {
             item(key = "bar-space") { Box(Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = 56.dp)) }
             if (plugin == null) {
                 item(key = "gone") { EmptyState(R.drawable.ic_sparkle, stringResource(R.string.source_gone), null) }
@@ -298,7 +293,7 @@ fun ExtensionScreen(pluginId: String, state: CoreState) {
                                 SettingRow(consent.origin) {
                                     JfButton(stringResource(R.string.ai_stop_allowing), {
                                         graph.send(Command.RevokeAudioUpload(consent.plugin, consent.origin))
-                                    }, style = ButtonStyle.Quiet)
+                                    })
                                 }
                             }
                         }
@@ -322,7 +317,7 @@ fun ExtensionScreen(pluginId: String, state: CoreState) {
                 item(key = "clear-sorting") {
                     Panel {
                         SettingRow(stringResource(R.string.sort_clear_results)) {
-                            JfButton(stringResource(R.string.sort_clear_results), { graph.send(Command.ClearSortingResults) }, style = ButtonStyle.Quiet)
+                            JfButton(stringResource(R.string.sort_clear_results), { graph.send(Command.ClearSortingResults) })
                         }
                     }
                 }
@@ -337,9 +332,6 @@ fun ExtensionScreen(pluginId: String, state: CoreState) {
             }
         }
         BackBar(onBack = nav::back, title = plugin?.name, modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars))
-        if (tries) {
-            TrialBar(state.trial, Modifier.align(Alignment.BottomCenter).padding(bottom = LocalChromePadding.current.calculateBottomPadding()))
-        }
     }
 }
 
@@ -356,7 +348,7 @@ private fun ExtensionAccount(plugin: PluginSummary) {
         val account = plugin.account
         when {
             account != null -> SettingRow(if (keyOnly) stringResource(R.string.ai_api_key_added) else stringResource(R.string.source_signed_in, account)) {
-                JfButton(stringResource(R.string.action_sign_out), { graph.send(Command.Logout(plugin.id)) }, style = ButtonStyle.Quiet, icon = R.drawable.ic_logout)
+                JfButton(stringResource(R.string.action_sign_out), { graph.send(Command.Logout(plugin.id)) }, icon = R.drawable.ic_logout)
             }
             keyOnly -> SettingRow(stringResource(R.string.sign_in_submit), onClick = { signIn.start(plugin, AuthMethod.ApiKey) })
             else -> plugin.authMethods.forEachIndexed { i, method ->
@@ -382,7 +374,7 @@ private fun TextModelRow(model: TextModelState) {
             JfButton(stringResource(R.string.ai_model_download), { graph.send(Command.DownloadTextModel(model.id)) })
         }
         is TextModelStatus.Downloading -> SettingRow(title, description = stringResource(R.string.ai_model_downloading, (status.fraction.coerceIn(0f, 1f) * 100).toInt())) {
-            JfButton(stringResource(R.string.action_cancel), { graph.send(Command.CancelTextModelDownload(model.id)) }, style = ButtonStyle.Quiet)
+            JfButton(stringResource(R.string.action_cancel), { graph.send(Command.CancelTextModelDownload(model.id)) })
         }
         TextModelStatus.Ready -> SettingRow(title, description = stringResource(R.string.ai_model_ready)) {
             JfButton(stringResource(R.string.ai_model_delete_ask), {
@@ -410,7 +402,7 @@ private fun SpeechModelRow(model: SpeechModel) {
             JfButton(stringResource(R.string.ai_model_download), { graph.send(Command.DownloadSpeechModel(model.id)) })
         }
         is SpeechModelStatus.Downloading -> SettingRow(title, description = stringResource(R.string.ai_model_downloading, (status.fraction.coerceIn(0f, 1f) * 100).toInt())) {
-            JfButton(stringResource(R.string.action_cancel), { graph.send(Command.CancelSpeechModelDownload(model.id)) }, style = ButtonStyle.Quiet)
+            JfButton(stringResource(R.string.action_cancel), { graph.send(Command.CancelSpeechModelDownload(model.id)) })
         }
         SpeechModelStatus.Ready -> SettingRow(title, description = stringResource(R.string.ai_model_ready)) {
             JfButton(stringResource(R.string.ai_model_delete_ask), {

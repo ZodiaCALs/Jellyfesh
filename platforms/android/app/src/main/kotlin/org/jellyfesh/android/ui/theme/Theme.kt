@@ -7,9 +7,11 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.IndicationNodeFactory
 import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.FocusInteraction
 import androidx.compose.foundation.interaction.HoverInteraction
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -29,6 +31,7 @@ import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.invalidateDraw
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import org.jellyfesh.android.system.GlassTier
 import org.jellyfesh.logic.core.ThemeSnapshot
@@ -207,9 +210,10 @@ fun JfTheme(
 }
 
 /**
- * The press feedback of rows, cards and other plain clickables: the theme's press fill over the
- * content while a finger is down (controls draw their own, Controls.kt). The colour is read at
- * draw time, so a hue crossfade redraws pressed rows without recomposing them.
+ * The feedback of rows, cards and other plain clickables: the theme's press fill over the content while
+ * a finger is down, and the focus ring while keys have moved the focus there (controls draw their own,
+ * Buttons.kt and Controls.kt). The colours are read at draw time, so a hue crossfade redraws pressed
+ * rows without recomposing them.
  */
 private class PressFill(private val colors: JfColors) : IndicationNodeFactory {
     override fun create(interactionSource: InteractionSource): DelegatableNode = PressFillNode(interactionSource, colors)
@@ -219,22 +223,25 @@ private class PressFill(private val colors: JfColors) : IndicationNodeFactory {
     override fun hashCode(): Int = System.identityHashCode(colors)
 }
 
+private val RowFocusShape = RoundedCornerShape(Tokens.Radius.rMd.dp)
+
 private class PressFillNode(private val source: InteractionSource, private val colors: JfColors) : Modifier.Node(), DrawModifierNode {
     private var pressed = false
+    private var focused = false
 
     override fun onAttach() {
         coroutineScope.launch {
             var presses = 0
             source.interactions.collect { interaction ->
+                val before = pressed to focused
                 when (interaction) {
                     is PressInteraction.Press -> presses++
                     is PressInteraction.Release, is PressInteraction.Cancel -> presses = (presses - 1).coerceAtLeast(0)
+                    is FocusInteraction.Focus -> focused = true
+                    is FocusInteraction.Unfocus -> focused = false
                 }
-                val now = presses > 0
-                if (now != pressed) {
-                    pressed = now
-                    invalidateDraw()
-                }
+                pressed = presses > 0
+                if (before != (pressed to focused)) invalidateDraw()
             }
         }
     }
@@ -242,6 +249,7 @@ private class PressFillNode(private val source: InteractionSource, private val c
     override fun ContentDrawScope.draw() {
         drawContent()
         if (pressed) drawRect(colors.fillPress)
+        if (focused) drawFocusRing(RowFocusShape, colors)
     }
 }
 

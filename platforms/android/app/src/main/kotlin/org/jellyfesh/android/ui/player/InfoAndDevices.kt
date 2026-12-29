@@ -20,7 +20,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.jellyfesh.android.R
 import org.jellyfesh.android.ui.actions.rememberTrackActions
@@ -31,7 +30,7 @@ import org.jellyfesh.android.ui.components.Overlays
 import org.jellyfesh.android.ui.data.LocalGraph
 import org.jellyfesh.android.ui.data.ok
 import org.jellyfesh.android.ui.data.rememberQuery
-import org.jellyfesh.android.ui.theme.ButtonStyle
+import org.jellyfesh.android.ui.theme.IconKind
 import org.jellyfesh.android.ui.theme.Jf
 import org.jellyfesh.android.ui.theme.JfButton
 import org.jellyfesh.android.ui.theme.JfIconButton
@@ -68,7 +67,7 @@ fun InfoView(track: PlayerTrack, lyrics: LyricsSnapshot?, durationUs: Long?, mod
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         JfText(stringResource(R.string.info_heading), style = JfType.section, modifier = Modifier.semantics { heading() })
         if (link != null && source != null) {
-            JfButton(actions.openInLabel(source), { actions.openLink(link) }, style = ButtonStyle.Tonal, icon = R.drawable.ic_external)
+            JfButton(actions.openInLabel(source), { actions.openLink(link) }, icon = R.drawable.ic_external)
         }
         val known = KnownInfo(track.title, track.artist, track.album, durationUs?.let { it / 1_000 }, source)
         DetailsRows(details, known, decoded = now?.quality) {
@@ -99,16 +98,16 @@ fun InfoView(track: PlayerTrack, lyrics: LyricsSnapshot?, durationUs: Long?, mod
  * glyph), else the output picker.
  */
 @Composable
-fun DeviceButton(state: CoreState, modifier: Modifier = Modifier, size: Dp = 44.dp) {
+fun DeviceButton(state: CoreState, modifier: Modifier = Modifier, kind: IconKind = IconKind.Stage) {
     val overlays = LocalOverlays.current
     val remote = RemoteModel.session(state)
     val devicesTitle = stringResource(R.string.remote_devices)
     val outputTitle = stringResource(R.string.np_output_device)
     if (remote != null) {
         val label = remote.device?.let { "$devicesTitle, " + stringResource(R.string.remote_playing_on, it.name) } ?: devicesTitle
-        JfIconButton(deviceIcon(remote.device?.kind), label, { showRemoteDevices(overlays, devicesTitle) }, modifier, tint = Jf.colors.ink90, size = size)
+        JfIconButton(deviceIcon(remote.device?.kind), label, { showRemoteDevices(overlays, devicesTitle) }, modifier, kind, tint = Jf.colors.ink90)
     } else {
-        JfIconButton(R.drawable.ic_speaker, "$outputTitle, ${outputName(state)}", { showDevices(overlays, outputTitle) }, modifier, tint = Jf.colors.ink90, size = size)
+        JfIconButton(R.drawable.ic_speaker, "$outputTitle, ${outputName(state)}", { showDevices(overlays, outputTitle) }, modifier, kind, tint = Jf.colors.ink90)
     }
 }
 

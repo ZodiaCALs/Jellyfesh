@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Box
@@ -16,17 +17,17 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -71,6 +72,7 @@ import org.jellyfesh.android.ui.components.LoadingRow
 import org.jellyfesh.android.ui.components.Notice
 import org.jellyfesh.android.ui.components.SectionHeader
 import org.jellyfesh.android.ui.components.SheetAction
+import org.jellyfesh.android.ui.components.bleed
 import org.jellyfesh.android.ui.components.PullToRefresh
 import org.jellyfesh.android.ui.components.rememberPageRefresh
 import org.jellyfesh.logic.core.RefreshPage
@@ -79,10 +81,12 @@ import org.jellyfesh.android.ui.data.LocalGraph
 import org.jellyfesh.android.ui.data.rememberPagedSource
 import org.jellyfesh.android.ui.data.rememberQuery
 import org.jellyfesh.android.ui.nav.LocalNav
+import org.jellyfesh.android.ui.theme.IconKind
 import org.jellyfesh.android.ui.theme.Jf
 import org.jellyfesh.android.ui.theme.JfIconButton
 import org.jellyfesh.android.ui.theme.JfType
-import org.jellyfesh.android.ui.theme.topEdgeFade
+import org.jellyfesh.android.ui.theme.rememberSoftFill
+import org.jellyfesh.android.ui.theme.fadeUnderTop
 import org.jellyfesh.logic.core.CollectionRef
 import org.jellyfesh.logic.core.Command
 import org.jellyfesh.logic.core.TrackRef
@@ -112,7 +116,7 @@ private fun DetailHeader(art: ArtKey?, title: String, subtitle: String?, facts: 
     }
 }
 
-/** How far the field fades in under a detail screen's back bar and the status bar. */
+/** How far a detail screen fades out under its back bar and the status bar. */
 @Composable
 fun barFade(): androidx.compose.ui.unit.Dp = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 64.dp
 
@@ -133,10 +137,11 @@ fun AlbumHeader(
     note: String? = null,
 ) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val wide = maxWidth >= 600.dp
+        val wide = maxWidth >= WIDE_PAGE
         val px = with(LocalDensity.current) { (if (wide) 240.dp else maxWidth).roundToPx() }
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+            // At the page's start in a wide window, where Play, Shuffle and the songs begin too.
+            Modifier.fillMaxWidth().padding(horizontal = if (wide) 16.dp else 24.dp, vertical = 8.dp),
             horizontalAlignment = if (wide) Alignment.Start else Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
@@ -150,13 +155,16 @@ fun AlbumHeader(
             if (kind != null) JfText(kind.uppercase(), style = JfType.kind, color = Jf.colors.ink70, textAlign = align)
             JfText(title, style = JfType.title, textAlign = align, modifier = Modifier.semantics { heading() })
             if (artist != null) {
-                JfText(
-                    artist,
-                    style = JfType.nowPlayingArtist,
-                    color = Jf.colors.accentText,
-                    textAlign = align,
-                    modifier = if (onArtist != null) Modifier.clickable(role = Role.Button, onClick = onArtist) else Modifier,
-                )
+                // Pressed or pointed at, the name stands on a soft capsule that reaches a little past it.
+                val link = if (onArtist == null) {
+                    Modifier
+                } else {
+                    Modifier
+                        .offset(x = if (wide) (-10).dp else 0.dp)
+                        .clickable(remember { MutableInteractionSource() }, rememberSoftFill(CircleShape), role = Role.Button, onClick = onArtist)
+                        .padding(horizontal = 10.dp, vertical = 2.dp)
+                }
+                JfText(artist, link, JfType.nowPlayingArtist, Jf.colors.accentText, textAlign = align)
             }
             if (details != null) JfText(details, style = JfType.listSecondary, color = Jf.colors.ink70, textAlign = align)
             if (note != null) JfText(note, style = JfType.listSecondary, color = Jf.colors.ink70, textAlign = align)
@@ -201,7 +209,7 @@ fun AlbumScreen(id: Long, title: String, state: CoreState) {
     val playing = state.nowPlaying?.track
     Box(Modifier.fillMaxSize()) {
         PullToRefresh(refresh.refreshing, onRefresh = refresh::refresh) {
-            LazyColumn(state = listState, modifier = Modifier.fillMaxSize().topEdgeFade(Jf.colors.sky, barFade()), contentPadding = listPadding()) {
+            LazyColumn(state = listState, modifier = Modifier.fillMaxSize().fadeUnderTop(barFade()), contentPadding = listPadding()) {
                 item(key = "bar-space") { Box(Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = 56.dp)) }
                 when (val t = tracks) {
                     QueryResult.Loading -> item(key = "state") { LoadingRow() }
@@ -240,7 +248,7 @@ fun AlbumScreen(id: Long, title: String, state: CoreState) {
                                         title, artist, CollectionRef.Album(id), withPlay = false,
                                         extra = listOf(actions.getInfoAction(ItemRef.Album(id), KnownInfo(title, artist)), refreshAction),
                                     )
-                                })
+                                }, kind = IconKind.Page)
                             }
                         }
                         if (list.isEmpty()) {
@@ -300,28 +308,28 @@ fun ArtistScreen(id: Long, name: String, state: CoreState) {
         PullToRefresh(refresh.refreshing, onRefresh = refresh::refresh) {
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(150.dp),
-                modifier = Modifier.fillMaxSize().topEdgeFade(Jf.colors.sky, barFade()),
+                modifier = Modifier.fillMaxSize().fadeUnderTop(barFade()),
                 contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = listPadding().calculateBottomPadding()),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 item(key = "bar-space", span = { GridItemSpan(maxLineSpan) }) { Box(Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = 56.dp)) }
                 item(key = "header", span = { GridItemSpan(maxLineSpan) }) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(Modifier.bleed(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         JfText(name, style = JfType.title, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 16.dp).semantics { heading() })
                         PlayButtons(
                             onPlay = { graph.send(Command.PlayCollection(CollectionRef.Artist(id), 0, false)) },
                             onShuffle = { graph.send(Command.PlayCollection(CollectionRef.Artist(id), 0, true)) },
-                            modifier = Modifier.widthIn(max = 520.dp),
+                            centred = true,
                         ) {
                             JfIconButton(R.drawable.ic_more, stringResource(R.string.action_more), {
                                 actions.showForCollection(
                                     name, null, CollectionRef.Artist(id), withPlay = false,
                                     extra = listOf(actions.getInfoAction(ItemRef.Artist(id), KnownInfo(name)), refreshAction),
                                 )
-                            })
+                            }, kind = IconKind.Page)
                         }
-                        SectionHeader(stringResource(R.string.section_albums), Modifier.padding(horizontal = 0.dp))
+                        SectionHeader(stringResource(R.string.section_albums))
                     }
                 }
                 when (val a = albums) {
@@ -383,7 +391,7 @@ fun PlaylistScreen(id: Long, name: String, state: CoreState) {
     val shownPending = PlaylistReorder.stillPending(pending, entries.rowsRevision)
     Box(Modifier.fillMaxSize()) {
         PullToRefresh(refresh.refreshing, onRefresh = refresh::refresh) {
-            LazyColumn(state = listState, modifier = Modifier.fillMaxSize().topEdgeFade(Jf.colors.sky, barFade()), contentPadding = listPadding()) {
+            LazyColumn(state = listState, modifier = Modifier.fillMaxSize().fadeUnderTop(barFade()), contentPadding = listPadding()) {
                 item(key = "bar-space") { Box(Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = 56.dp)) }
                 item(key = "header") {
                     val facts = current?.let {
@@ -398,6 +406,7 @@ fun PlaylistScreen(id: Long, name: String, state: CoreState) {
                     PlayButtons(
                         onPlay = { graph.send(Command.PlayCollection(CollectionRef.Playlist(id), 0, false)) },
                         onShuffle = { graph.send(Command.PlayCollection(CollectionRef.Playlist(id), 0, true)) },
+                        centred = true,
                     ) {
                         JfIconButton(R.drawable.ic_more, stringResource(R.string.action_more), {
                             actions.showForCollection(
@@ -407,7 +416,7 @@ fun PlaylistScreen(id: Long, name: String, state: CoreState) {
                                 withPlay = false,
                                 extra = playlistActions.items(id, title) { nav.back() } + refreshAction,
                             )
-                        })
+                        }, kind = IconKind.Page)
                     }
                 }
                 pagedStates(entries, R.drawable.ic_playlist, R.string.playlist_empty, R.string.playlist_empty_body)
@@ -460,7 +469,7 @@ fun PlaylistScreen(id: Long, name: String, state: CoreState) {
                             onMenu = menu,
                             // More, then the handle at the row's end, as in the queue.
                             trailing = {
-                                JfIconButton(R.drawable.ic_more, moreLabel, menu, size = 40.dp, iconSize = 20.dp)
+                                JfIconButton(R.drawable.ic_more, moreLabel, menu)
                                 DragHandle(
                                     key = entry.entryId,
                                     onStart = { drag = PlaylistDrag(entry.entryId, i, 0f) },

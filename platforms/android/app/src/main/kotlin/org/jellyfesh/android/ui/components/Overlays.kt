@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -41,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -50,12 +52,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import org.jellyfesh.android.R
+import org.jellyfesh.android.ui.theme.ButtonKind
 import org.jellyfesh.android.ui.theme.ButtonStyle
+import org.jellyfesh.android.ui.theme.Ground
 import org.jellyfesh.android.ui.theme.Jf
 import org.jellyfesh.android.ui.theme.JfButton
 import org.jellyfesh.android.ui.theme.JfMotion
 import org.jellyfesh.android.ui.theme.JfTextField
 import org.jellyfesh.android.ui.theme.JfType
+import org.jellyfesh.android.ui.theme.LocalGround
 import org.jellyfesh.logic.nav.SwitchMotion
 import org.jellyfesh.tokens.Tokens
 import org.jellyfesh.android.ui.theme.roundedTop
@@ -153,6 +158,12 @@ val LocalOverlays = staticCompositionLocalOf<Overlays> { error("Overlays are mis
 
 @Composable
 fun OverlayHost(overlays: Overlays, bottomInset: androidx.compose.ui.unit.Dp) {
+    // What opens over the app is the surface its buttons stand on.
+    CompositionLocalProvider(LocalGround provides Ground.Card) { OpenOverlays(overlays, bottomInset) }
+}
+
+@Composable
+private fun OpenOverlays(overlays: Overlays, bottomInset: androidx.compose.ui.unit.Dp) {
     val colors = Jf.colors
     val reduce = Jf.effects.reduceMotion
     // Messages.
@@ -180,7 +191,7 @@ fun OverlayHost(overlays: Overlays, bottomInset: androidx.compose.ui.unit.Dp) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 JfText(progress.first, style = JfType.small, maxLines = 2, modifier = Modifier.weight(1f, fill = false))
-                JfButton(stringResource(R.string.action_cancel), progress.second, style = ButtonStyle.Quiet)
+                JfButton(stringResource(R.string.action_cancel), progress.second, kind = ButtonKind.Small)
             }
         }
         if (message != null) {
@@ -194,6 +205,7 @@ fun OverlayHost(overlays: Overlays, bottomInset: androidx.compose.ui.unit.Dp) {
                     .jfShadow(2, CircleShape)
                     .background(colors.cloud, CircleShape)
                     .border(1.dp, colors.glassEdge, CircleShape)
+                    .clip(CircleShape)
                     .clickable { overlays.messages.remove(message) }
                     .semantics { liveRegion = LiveRegionMode.Polite }
                     .padding(horizontal = 16.dp, vertical = 10.dp),
@@ -319,7 +331,7 @@ fun OverlayHost(overlays: Overlays, bottomInset: androidx.compose.ui.unit.Dp) {
 @Composable
 private fun DialogButtons(confirm: String, destructive: Boolean, onCancel: () -> Unit, onConfirm: () -> Unit, confirmEnabled: Boolean = true) {
     Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-        JfButton(stringResource(R.string.action_cancel), onCancel, style = ButtonStyle.Quiet)
+        JfButton(stringResource(R.string.action_cancel), onCancel)
         JfButton(confirm, onConfirm, style = if (destructive) ButtonStyle.Danger else ButtonStyle.Accent, enabled = confirmEnabled)
     }
 }

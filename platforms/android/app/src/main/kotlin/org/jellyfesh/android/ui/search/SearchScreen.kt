@@ -1,5 +1,6 @@
 package org.jellyfesh.android.ui.search
 
+import org.jellyfesh.android.ui.theme.ButtonKind
 import org.jellyfesh.logic.nav.ReturnFocus
 import org.jellyfesh.logic.library.DetailsModel
 import org.jellyfesh.android.ui.player.KnownInfo
@@ -28,7 +29,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -88,7 +88,6 @@ import org.jellyfesh.logic.core.CollectionRef
 import androidx.compose.ui.platform.LocalContext
 import org.jellyfesh.android.ui.signals.describeFailure
 import org.jellyfesh.android.ui.sources.PluginIcon
-import org.jellyfesh.android.ui.theme.ButtonStyle
 import org.jellyfesh.android.ui.theme.JfButton
 import org.jellyfesh.logic.search.SearchGroupKey
 import org.jellyfesh.logic.core.Command
@@ -417,7 +416,7 @@ private fun LazyListScope.sourceTabGroups(
                     JfButton(
                         stringResource(R.string.search_show_more),
                         { onShowMore(kind) },
-                        style = ButtonStyle.Quiet,
+                        kind = ButtonKind.Small,
                         enabled = !SearchModel.loadingMore(search, section.source, kind),
                     )
                 }
@@ -573,15 +572,14 @@ fun kindIcon(kind: ItemKind): Int = when (kind) {
 @Composable
 private fun SearchField(query: String, onQuery: (String) -> Unit, onSubmit: () -> Unit, modifier: Modifier = Modifier) {
     val colors = Jf.colors
-    val shape = rounded(Tokens.Radius.rLg.dp)
     val hint = stringResource(R.string.search_hint)
     Row(
         modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .background(colors.fill, shape)
-            .border(1.dp, colors.line, shape)
-            .padding(start = 14.dp, end = 4.dp),
+            .background(colors.fill, CircleShape)
+            .border(1.dp, colors.line, CircleShape)
+            .padding(start = 16.dp, end = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -600,7 +598,7 @@ private fun SearchField(query: String, onQuery: (String) -> Unit, onSubmit: () -
             )
         }
         if (query.isNotEmpty()) {
-            JfIconButton(R.drawable.ic_close, stringResource(R.string.a11y_clear_search), { onQuery("") }, size = 40.dp, iconSize = 18.dp)
+            JfIconButton(R.drawable.ic_close, stringResource(R.string.a11y_clear_search), { onQuery("") })
         }
     }
 }

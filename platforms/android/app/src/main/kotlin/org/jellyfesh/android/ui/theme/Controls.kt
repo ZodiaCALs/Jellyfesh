@@ -1,21 +1,14 @@
 package org.jellyfesh.android.ui.theme
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -36,10 +29,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -54,8 +43,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -100,19 +87,24 @@ import org.jellyfesh.logic.seek.SeekKey
 import org.jellyfesh.tokens.Tokens
 import kotlin.math.roundToInt
 
-// Control style D as built in v0.0.4 (docs/design-controls.md, "v0.0.4: the controls as built";
-// every bar and button style lives in this one file): Apple's glass grouping for transport, a
-// straight seek line with inline times (Media Player's ringed thumb with a mouse), Misty's
-// segmented control, accent-soft circles for toggles. Touch targets are at least 48 dp (PLT-09);
-// presses scale to 92 % with the Spring curve; the focus ring is Misty's (2 dp field, 4 dp
-// accent). Exactly one accent fill per view (COL-04): the play button on Now Playing.
+// Control style D as built in v0.0.4 (docs/design-controls.md, "v0.0.4: the controls as built"): a
+// straight seek line with inline times (Media Player's ringed thumb with a mouse), the volume in its
+// style, the switch, the sliders and the text field, and what every control shares: the press and the
+// focus ring. The buttons are in Buttons.kt. Touch targets are at least 48 dp (PLT-09); presses scale
+// to 92 % with the Spring curve; the focus ring is Misty's (2 dp field, 4 dp accent).
 
 /** The minimum touch target on Android (Misty PLT-09). */
 val TouchTarget: Dp = 48.dp
 
-/** Scales a control to 92 % while pressed (Spring, dur-0); instant under reduced motion. */
+/** A disabled control's opacity. */
+const val DISABLED_ALPHA = 0.4f
+
+/**
+ * Scales a control to 92 % while pressed (Spring, dur-0); instant under reduced motion. With an [alpha]
+ * under 1 it is faded as well (a disabled button), in the same layer.
+ */
 @Composable
-fun Modifier.pressScale(interaction: MutableInteractionSource, pressedScale: Float = 0.92f): Modifier {
+fun Modifier.pressScale(interaction: MutableInteractionSource, pressedScale: Float = 0.92f, alpha: Float = 1f): Modifier {
     val pressed by interaction.collectIsPressedAsState()
     val reduce = Jf.effects.reduceMotion
     val scale by animateFloatAsState(
@@ -123,6 +115,7 @@ fun Modifier.pressScale(interaction: MutableInteractionSource, pressedScale: Flo
     return graphicsLayer {
         scaleX = scale
         scaleY = scale
+        this.alpha = alpha
     }
 }
 
@@ -137,125 +130,14 @@ fun Modifier.focusRing(interaction: MutableInteractionSource, shape: androidx.co
     val colors = Jf.colors
     return drawWithContent {
         drawContent()
-        inset(1.dp.toPx()) { drawOutline(shape.createOutline(size, layoutDirection, this), colors.accentText, style = Stroke(2.dp.toPx())) }
-        inset(3.dp.toPx()) { drawOutline(shape.createOutline(size, layoutDirection, this), colors.sky, style = Stroke(2.dp.toPx())) }
+        drawFocusRing(shape, colors)
     }
 }
 
-/** A glyph button: transparent at rest, a soft fill and 92 % while pressed. */
-@Composable
-fun JfIconButton(
-    icon: Int,
-    description: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    tint: Color = Jf.colors.ink70,
-    size: Dp = 44.dp,
-    iconSize: Dp = 22.dp,
-    enabled: Boolean = true,
-) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val colors = Jf.colors
-    Box(
-        modifier
-            .size(maxOf(size, TouchTarget))
-            .focusRing(interaction)
-            .clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = description },
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            Modifier
-                .size(size)
-                .pressScale(interaction)
-                .background(if (pressed) colors.fillPress else Color.Transparent, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            JfIcon(icon, if (enabled) tint else tint.copy(alpha = tint.alpha * 0.4f), size = iconSize)
-        }
-    }
-}
-
-/** A toggle (shuffle, repeat, lyrics): an accent-soft circle with an accent glyph when on. */
-@Composable
-fun JfToggleIconButton(
-    icon: Int,
-    description: String,
-    stateText: String,
-    checked: Boolean,
-    onToggle: (Boolean) -> Unit,
-    modifier: Modifier = Modifier,
-    size: Dp = 44.dp,
-) {
-    val interaction = remember { MutableInteractionSource() }
-    val colors = Jf.colors
-    Box(
-        modifier
-            .size(maxOf(size, TouchTarget))
-            .focusRing(interaction)
-            .toggleable(checked, interaction, indication = null, role = Role.Switch, onValueChange = onToggle)
-            .semantics {
-                contentDescription = description
-                stateDescription = stateText
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            Modifier
-                .size(size)
-                .pressScale(interaction)
-                .background(if (checked) colors.accentSoft else Color.Transparent, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            JfIcon(icon, if (checked) colors.accentText else colors.ink70, size = 22.dp)
-        }
-    }
-}
-
-/** The one accent action of Now Playing: an accent circle with a filled play or pause glyph. */
-@Composable
-fun PlayPauseButton(playing: Boolean, description: String, onClick: () -> Unit, modifier: Modifier = Modifier, size: Dp = 60.dp) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val colors = Jf.colors
-    Box(
-        modifier
-            .size(size)
-            .focusRing(interaction)
-            .pressScale(interaction)
-            .background(if (pressed) colors.accentPress else colors.accent, CircleShape)
-            .clickable(interaction, indication = null, role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = description },
-        contentAlignment = Alignment.Center,
-    ) {
-        PlayPauseGlyph(playing, colors.onAccent, size * 0.43f)
-    }
-}
-
-/**
- * Play and pause morph into each other (docs/design-controls.md, "Now Playing"): the glyph that
- * goes fades and shrinks while the one that comes fades in and springs to size, dur-2 on the
- * Spring curve. Reduced motion swaps them.
- */
-@Composable
-fun PlayPauseGlyph(playing: Boolean, tint: Color, size: Dp) {
-    val reduce = Jf.effects.reduceMotion
-    AnimatedContent(
-        targetState = playing,
-        transitionSpec = {
-            if (reduce) {
-                fadeIn(tween(0)) togetherWith fadeOut(tween(0))
-            } else {
-                (fadeIn(JfMotion.spring(Tokens.Motion.dur2Ms, false)) + scaleIn(JfMotion.spring(Tokens.Motion.dur2Ms, false), initialScale = 0.6f)) togetherWith
-                    (fadeOut(JfMotion.fluid(Tokens.Motion.dur1Ms, false)) + scaleOut(JfMotion.fluid(Tokens.Motion.dur1Ms, false), targetScale = 0.6f))
-            }
-        },
-        contentAlignment = Alignment.Center,
-        label = "play-pause",
-    ) { isPlaying ->
-        JfIcon(if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play, tint, size = size)
-    }
+/** The focus ring's two lines, inside the bounds. */
+internal fun DrawScope.drawFocusRing(shape: androidx.compose.ui.graphics.Shape, colors: JfColors) {
+    inset(1.dp.toPx()) { drawOutline(shape.createOutline(size, layoutDirection, this), colors.accentText, style = Stroke(2.dp.toPx())) }
+    inset(3.dp.toPx()) { drawOutline(shape.createOutline(size, layoutDirection, this), colors.sky, style = Stroke(2.dp.toPx())) }
 }
 
 /**
@@ -427,7 +309,7 @@ fun VolumeBar(
     // remote device, which has no mute.
     if (!line) {
         if (muteDescription != null && onToggleMute != null) {
-            JfIconButton(R.drawable.ic_volume_low, muteDescription, onToggleMute, modifier, tint = colors.ink50, size = 40.dp, iconSize = 18.dp)
+            JfIconButton(R.drawable.ic_volume_low, muteDescription, onToggleMute, modifier, IconKind.Bar, tint = colors.ink50)
         }
         return
     }
@@ -445,7 +327,7 @@ fun VolumeBar(
     val thumb by animateFloatAsState(if (SeekGeometry.showsThumb(state, touch)) 1f else 0f, JfMotion.fluid(Tokens.Motion.dur1Ms, reduce), label = "volume-thumb")
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         if (muteDescription != null && onToggleMute != null) {
-            JfIconButton(R.drawable.ic_volume_low, muteDescription, onToggleMute, tint = colors.ink50, size = 40.dp, iconSize = 18.dp)
+            JfIconButton(R.drawable.ic_volume_low, muteDescription, onToggleMute, kind = IconKind.Bar, tint = colors.ink50)
         } else {
             // A remote device has no mute: the low glyph only marks the line's quiet end.
             JfIcon(R.drawable.ic_volume_low, colors.ink50, Modifier.padding(horizontal = 11.dp), size = 18.dp)
@@ -568,126 +450,6 @@ fun LevelGlyph(running: Boolean, modifier: Modifier = Modifier, tint: Color = Jf
     }
 }
 
-/**
- * Misty's segmented control: a recessed capsule track, the chosen segment a raised Cloud chip (never
- * the accent, PRI-05), a capsule 3 dp inside it, as on the web: the corners nest and stay on the
- * radius scale (Misty SHP-01, SHP-03). Scrolls when it overflows. Without [enabled] it shows its
- * choice, faded.
- */
-@Composable
-fun <T> SegmentedControl(
-    options: List<T>,
-    selected: T?,
-    label: @Composable (T) -> String,
-    onSelect: (T) -> Unit,
-    description: String,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-) {
-    val colors = Jf.colors
-    Row(
-        modifier
-            .alpha(if (enabled) 1f else 0.5f)
-            .clip(CircleShape)
-            .background(colors.ink06, CircleShape)
-            .border(1.dp, colors.lineSoft, CircleShape)
-            .horizontalScroll(rememberScrollState())
-            .padding(3.dp)
-            .semantics { contentDescription = description },
-    ) {
-        options.forEach { option ->
-            val isSelected = option == selected
-            val interaction = remember { MutableInteractionSource() }
-            Box(
-                Modifier
-                    .heightIn(min = 36.dp)
-                    .then(
-                        if (isSelected) {
-                            Modifier.jfShadow(1, CircleShape).background(colors.cloud, CircleShape).border(1.dp, colors.glassEdgeSoft, CircleShape)
-                        } else {
-                            Modifier
-                        },
-                    )
-                    .clip(CircleShape)
-                    .selectable(isSelected, interaction, indication = null, enabled = enabled, role = Role.Tab, onClick = { onSelect(option) })
-                    .padding(horizontal = 14.dp, vertical = 7.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                JfText(label(option), style = JfType.label, color = if (isSelected) colors.ink90 else colors.ink70, maxLines = 1)
-            }
-        }
-    }
-}
-
-/** A chip such as "Speakers": a capsule with a glyph and a label. */
-@Composable
-fun ChipButton(icon: Int, text: String, onClick: () -> Unit, modifier: Modifier = Modifier, description: String? = null) {
-    val colors = Jf.colors
-    val interaction = remember { MutableInteractionSource() }
-    Row(
-        modifier
-            .heightIn(min = 40.dp)
-            .focusRing(interaction, CircleShape)
-            .pressScale(interaction, 0.96f)
-            .clip(CircleShape)
-            .background(colors.fill, CircleShape)
-            .border(1.dp, colors.line, CircleShape)
-            .clickable(interaction, indication = null, role = Role.Button, onClick = onClick)
-            .then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier)
-            .padding(start = 10.dp, end = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        JfIcon(icon, colors.ink90, size = 18.dp)
-        JfText(text, style = JfType.label, maxLines = 1, modifier = Modifier.widthIn(max = 160.dp))
-    }
-}
-
-enum class ButtonStyle { Accent, Tonal, Quiet, Danger }
-
-/**
- * A text button: accent (the view's one primary action), tonal, quiet or danger. A [pill] is a
- * capsule, as the Mac's page actions (Play and Shuffle); other buttons have r-md corners.
- */
-@Composable
-fun JfButton(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    style: ButtonStyle = ButtonStyle.Tonal,
-    icon: Int? = null,
-    enabled: Boolean = true,
-    pill: Boolean = false,
-) {
-    val colors = Jf.colors
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val (bg, fg) = when (style) {
-        ButtonStyle.Accent -> (if (pressed) colors.accentPress else colors.accent) to colors.onAccent
-        ButtonStyle.Tonal -> (if (pressed) colors.fillPress else colors.fill) to colors.ink90
-        ButtonStyle.Quiet -> (if (pressed) colors.fillPress else Color.Transparent) to colors.accentText
-        ButtonStyle.Danger -> (if (pressed) colors.fillPress else colors.fill) to colors.danger
-    }
-    val shape = if (pill) CircleShape else rounded(Tokens.Radius.rMd.dp)
-    Row(
-        modifier
-            .heightIn(min = TouchTarget)
-            .focusRing(interaction, shape)
-            .pressScale(interaction, 0.96f)
-            .graphicsLayer { alpha = if (enabled) 1f else 0.45f }
-            .clip(shape)
-            .background(bg, shape)
-            .then(if (style == ButtonStyle.Tonal || style == ButtonStyle.Danger) Modifier.border(1.dp, colors.lineSoft, shape) else Modifier)
-            .clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-    ) {
-        if (icon != null) JfIcon(icon, fg, size = 18.dp)
-        JfText(text, style = JfType.label, color = fg, maxLines = 1)
-    }
-}
-
 /** An on/off switch drawn in the theme (no Material): accent track when on. */
 @Composable
 fun JfSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
@@ -700,19 +462,32 @@ fun JfSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Mod
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Box(
         modifier
-            .size(width = 52.dp, height = TouchTarget)
-            .focusRing(interaction, RoundedCornerShape(16.dp))
+            .size(TouchTarget)
             .toggleable(checked, interaction, indication = null, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
-            .graphicsLayer { alpha = if (enabled) 1f else 0.45f },
-        contentAlignment = Alignment.Center,
+            .graphicsLayer { alpha = if (enabled) 1f else DISABLED_ALPHA },
+        // At the end of its target: under one another, switches and buttons end at the same line.
+        contentAlignment = Alignment.CenterEnd,
     ) {
-        Canvas(Modifier.size(width = 46.dp, height = 28.dp)) {
+        Canvas(Modifier.size(width = 46.dp, height = 28.dp).focusRing(interaction)) {
             drawRoundRect(track, cornerRadius = CornerRadius(size.height / 2f))
             val r = size.height / 2f - 3.dp.toPx()
             val p = if (rtl) 1f - position else position
             val cx = size.height / 2f + p * (size.width - size.height)
             drawCircle(knob, r, Offset(cx, size.height / 2f))
         }
+    }
+}
+
+/** The mark of a checkbox: a small rounded square, filled with the accent and ticked while [on]. The row it is in switches it. */
+@Composable
+fun CheckMark(on: Boolean, modifier: Modifier = Modifier) {
+    val colors = Jf.colors
+    val shape = RoundedCornerShape(6.dp)
+    Box(
+        modifier.size(22.dp).then(if (on) Modifier.background(colors.accent, shape) else Modifier.border(1.5.dp, colors.lineStrong, shape)),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (on) JfIcon(R.drawable.ic_check, colors.onAccent, size = 16.dp)
     }
 }
 
@@ -747,7 +522,7 @@ fun JfSlider(
         modifier
             .fillMaxWidth()
             .height(TouchTarget)
-            .graphicsLayer { alpha = if (enabled) 1f else 0.45f }
+            .graphicsLayer { alpha = if (enabled) 1f else DISABLED_ALPHA }
             .onSizeChanged { widthPx = it.width.toFloat().coerceAtLeast(1f) }
             .semantics {
                 contentDescription = description
@@ -828,7 +603,7 @@ fun VerticalBandSlider(
     Box(
         modifier
             .width(TouchTarget)
-            .graphicsLayer { alpha = if (enabled) 1f else 0.45f }
+            .graphicsLayer { alpha = if (enabled) 1f else DISABLED_ALPHA }
             .onSizeChanged { heightPx = it.height.toFloat().coerceAtLeast(1f) }
             .semantics {
                 contentDescription = description

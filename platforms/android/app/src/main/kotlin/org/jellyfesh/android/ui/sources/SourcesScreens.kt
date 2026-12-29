@@ -1,5 +1,7 @@
 package org.jellyfesh.android.ui.sources
 
+import org.jellyfesh.android.ui.theme.ButtonKind
+import org.jellyfesh.android.ui.theme.IconKind
 import org.jellyfesh.logic.core.ItemRef
 import org.jellyfesh.android.ui.player.rememberDetails
 import org.jellyfesh.android.ui.player.KnownInfo
@@ -85,7 +87,7 @@ import org.jellyfesh.android.ui.theme.JfSwitch
 import org.jellyfesh.android.ui.theme.JfTextField
 import org.jellyfesh.android.ui.theme.JfType
 import org.jellyfesh.android.ui.theme.statusBarFade
-import org.jellyfesh.android.ui.theme.topEdgeFade
+import org.jellyfesh.android.ui.theme.fadeUnderTop
 import org.jellyfesh.logic.core.AuthMethod
 import org.jellyfesh.logic.core.CollectionRef
 import org.jellyfesh.logic.core.Command
@@ -291,7 +293,7 @@ class UnofficialWarning internal constructor(private val overlays: Overlays, pri
                     }
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-                    JfButton(stringResource(R.string.action_cancel), dismiss, style = ButtonStyle.Quiet)
+                    JfButton(stringResource(R.string.action_cancel), dismiss)
                     JfButton(stringResource(R.string.disclosure_accept), {
                         dismiss()
                         onAccept()
@@ -358,13 +360,13 @@ private fun ConnectContent(preset: SourcePreset, dismiss: () -> Unit, connect: (
                     connect(address, method)
                 },
                 modifier = Modifier.fillMaxWidth(),
-                style = if (method == AuthMethod.PasswordExchange) ButtonStyle.Accent else ButtonStyle.Tonal,
+                style = if (method == AuthMethod.PasswordExchange) ButtonStyle.Accent else ButtonStyle.Plain,
                 icon = signInIcon(method),
                 enabled = ready,
             )
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            JfButton(stringResource(R.string.action_cancel), dismiss, style = ButtonStyle.Quiet)
+            JfButton(stringResource(R.string.action_cancel), dismiss)
         }
     }
 }
@@ -487,7 +489,7 @@ fun AccountsButton(plugin: PluginSummary) {
                 }
             }
         }
-    }, style = ButtonStyle.Tonal, icon = R.drawable.ic_artist)
+    }, icon = R.drawable.ic_artist, menu = true)
 }
 
 /**
@@ -504,13 +506,13 @@ private fun SourceAccounts(plugin: PluginSummary) {
         Column(Modifier.selectableGroup()) {
             Accounts.of(plugin).forEach { account ->
                 val signOutLabel = stringResource(R.string.account_sign_out_a11y, account.name)
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ChoiceRow(account.name, account.active, { Accounts.choose(plugin, account)?.let(graph::send) }, Modifier.weight(1f), inset = 0.dp)
                     JfButton(
                         stringResource(R.string.action_sign_out),
                         { graph.send(Accounts.signOut(plugin, account)) },
-                        Modifier.semantics { contentDescription = signOutLabel },
-                        style = ButtonStyle.Quiet,
+                        kind = ButtonKind.Small,
+                        description = signOutLabel,
                     )
                 }
             }
@@ -676,7 +678,7 @@ fun SourceBrowseScreen(screen: Screen.SourceBrowse, state: CoreState) {
     val refreshAction = SheetAction(stringResource(R.string.action_refresh), R.drawable.ic_refresh) { refresh.refresh() }
     Box(Modifier.fillMaxSize()) {
         PullToRefresh(refresh.refreshing, onRefresh = refresh::refresh) {
-            LazyColumn(state = listState, modifier = Modifier.fillMaxSize().topEdgeFade(Jf.colors.sky, barFade()), contentPadding = listPadding()) {
+            LazyColumn(state = listState, modifier = Modifier.fillMaxSize().fadeUnderTop(barFade()), contentPadding = listPadding()) {
                 item(key = "bar-space") { Box(Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = 56.dp)) }
                 if (collection && container != null) {
                     item(key = "header") {
@@ -705,16 +707,16 @@ fun SourceBrowseScreen(screen: Screen.SourceBrowse, state: CoreState) {
                             ) {
                                 JfIconButton(R.drawable.ic_more, moreLabel, {
                                     actions.showForCollection(screen.title, screen.subtitle, container, withPlay = false, link = screen.link, extra = listOfNotNull(infoAction, refreshAction))
-                                })
+                                }, kind = IconKind.Page)
                             }
                             // None of its songs plays here: its service is where they play.
                             BrowseModel.opensLink(browse, screen.link) && link != null -> Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                                 JfButton(actions.openInLabel(pluginId), { actions.openLink(link) }, style = ButtonStyle.Accent, icon = R.drawable.ic_external)
                             }
-                            link != null -> Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+                            link != null -> Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                                 JfIconButton(R.drawable.ic_more, moreLabel, {
                                     actions.showSheetActions(screen.title, screen.subtitle, listOfNotNull(actions.openLinkAction(screen.link, pluginId), refreshAction))
-                                })
+                                }, kind = IconKind.Page)
                             }
                         }
                     }
@@ -755,7 +757,7 @@ fun SourceBrowseScreen(screen: Screen.SourceBrowse, state: CoreState) {
                     // Asking, or about to ask, for the first page.
                     browse.loading || (browse.items.isEmpty() && browse.nextPage == 0) -> item(key = "state") { LoadingRow() }
                     browse.nextPage != null && browse.items.isNotEmpty() -> item(key = "state") {
-                        Row(Modifier.padding(16.dp)) { JfButton(stringResource(R.string.action_load_more), { browse = BrowseModel.loadMore(browse, pluginId, node, graph::send) }) }
+                        Row(Modifier.padding(16.dp)) { JfButton(stringResource(R.string.action_load_more), { browse = BrowseModel.loadMore(browse, pluginId, node, graph::send) }, kind = ButtonKind.Small) }
                     }
                     browse.items.isEmpty() -> item(key = "state") { EmptyState(R.drawable.ic_folder, stringResource(R.string.browse_empty), null) }
                 }
@@ -776,7 +778,7 @@ fun SourceBrowseScreen(screen: Screen.SourceBrowse, state: CoreState) {
             if (!collection && container != null) {
                 JfIconButton(R.drawable.ic_more, moreLabel, {
                     actions.showForCollection(screen.title, null, container, link = screen.link, extra = listOfNotNull(infoAction, refreshAction))
-                }, tint = Jf.colors.ink90)
+                }, kind = IconKind.Page)
             }
         }
     }

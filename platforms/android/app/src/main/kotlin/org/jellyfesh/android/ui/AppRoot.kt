@@ -45,7 +45,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -85,6 +87,7 @@ import org.jellyfesh.android.ui.player.lyricsBarTranslates
 import org.jellyfesh.android.ui.search.SearchScreen
 import org.jellyfesh.android.ui.settings.ExtensionScreen
 import org.jellyfesh.android.ui.settings.SettingsScreen
+import org.jellyfesh.android.ui.settings.TrialBar
 import org.jellyfesh.android.ui.settings.rememberWelcomeGuide
 import org.jellyfesh.logic.settings.WelcomeModel
 import org.jellyfesh.android.ui.signals.SignalMessages
@@ -234,7 +237,7 @@ private fun MainUi(graph: AppGraph, state: CoreState, overlays: Overlays) {
     LaunchedEffect(welcomeDue) { if (welcomeDue) welcome.open() }
     // A CSV import's progress and result (v0.0.10).
     org.jellyfesh.android.ui.library.PlaylistImportSheets()
-    val rise = with(androidx.compose.ui.platform.LocalDensity.current) { SwitchMotion.PAGE_RISE_DP.dp.roundToPx() }
+    val rise = with(LocalDensity.current) { SwitchMotion.PAGE_RISE_DP.dp.roundToPx() }
     CompositionLocalProvider(
         LocalNav provides nav,
         LocalPlaybackRunning provides (PlayerModel.isPlaying(state.playback.status) && !PlayerModel.isRemote(state)),
@@ -265,6 +268,11 @@ private fun MainUi(graph: AppGraph, state: CoreState, overlays: Overlays) {
                     // The strip above the capsule; the full bar shows the line under the title.
                     lyricsBar = lyricsBarHeight(lyricsBarTranslates(state)).takeIf { lyricsBar && hasPlayer && playerKind != MiniPlayerKind.Bar },
                 )
+                // The bar of a look being tried stands on the player and the tab bar (ADR-0046): the pages
+                // end above it, as they do above those.
+                var trialBar by remember { mutableStateOf(0.dp) }
+                val density = LocalDensity.current
+                val foot = chromeHeight + navigationInset + trialBar
                 // Library screens and their chrome. Hidden from accessibility while a layer covers them.
                 val covered = navState.nowPlayingOpen || overlays.isOpen
                 GlassBackdrop(
@@ -286,7 +294,7 @@ private fun MainUi(graph: AppGraph, state: CoreState, overlays: Overlays) {
                         }
                         Box(Modifier.weight(1f).fillMaxHeight()) {
                             CompositionLocalProvider(
-                                LocalChromePadding provides PaddingValues(bottom = chromeHeight + navigationInset),
+                                LocalChromePadding provides PaddingValues(bottom = foot),
                                 LocalWindowWidthDp provides windowWidth,
                             ) {
                                 // Pages fade in and rise 8 dp (switching.page-in, Fluid; ADR-0045); going back
@@ -311,7 +319,7 @@ private fun MainUi(graph: AppGraph, state: CoreState, overlays: Overlays) {
                                     // The content fades out just above the floating chrome (Luminous), and
                                     // beside the sidebar its sides follow the web's fluid gutter.
                                     modifier = Modifier
-                                        .fadeOutAbove(chromeHeight + navigationInset)
+                                        .fadeOutAbove(foot)
                                         .then(if (sidebar) Modifier.padding(horizontal = pageInset(windowWidth), vertical = 0.dp).padding(top = Tokens.Space.s4.dp) else Modifier),
                                 ) { (tab, target, _) ->
                                     val page = pageKey(tab, target)
@@ -323,6 +331,13 @@ private fun MainUi(graph: AppGraph, state: CoreState, overlays: Overlays) {
                                     }
                                 }
                             }
+                            TrialBar(
+                                state.trial,
+                                Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .padding(bottom = chromeHeight + navigationInset)
+                                    .onSizeChanged { trialBar = with(density) { it.height.toDp() } },
+                            )
                             BottomChrome(
                                 state = state,
                                 tab = navState.tab,
@@ -351,7 +366,7 @@ private fun MainUi(graph: AppGraph, state: CoreState, overlays: Overlays) {
                         }
                     }
                 }
-                OverlayHost(overlays, bottomInset = if (navState.nowPlayingOpen) 0.dp else chromeHeight)
+                OverlayHost(overlays, bottomInset = if (navState.nowPlayingOpen) 0.dp else chromeHeight + trialBar)
             }
         }
         }

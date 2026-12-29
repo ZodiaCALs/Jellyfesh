@@ -25,12 +25,11 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,7 +43,6 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -82,16 +80,19 @@ import org.jellyfesh.android.ui.data.rememberQuery
 import org.jellyfesh.android.ui.theme.GlassBackdrop
 import org.jellyfesh.android.ui.theme.GlassGrade
 import org.jellyfesh.android.ui.theme.GlassSurface
+import org.jellyfesh.android.ui.theme.Ground
+import org.jellyfesh.android.ui.theme.IconKind
 import org.jellyfesh.android.ui.theme.Jf
 import org.jellyfesh.android.ui.theme.JfIconButton
 import org.jellyfesh.android.ui.theme.JfMotion
 import org.jellyfesh.android.ui.theme.JfToggleIconButton
 import org.jellyfesh.android.ui.theme.JfType
+import org.jellyfesh.android.ui.theme.LocalGround
 import org.jellyfesh.android.ui.theme.MistyField
+import org.jellyfesh.android.ui.theme.PlayKind
 import org.jellyfesh.android.ui.theme.PlayPauseButton
 import org.jellyfesh.android.ui.theme.SeekBar
 import org.jellyfesh.android.ui.theme.SegmentedControl
-import org.jellyfesh.android.ui.theme.TouchTarget
 import org.jellyfesh.android.ui.theme.VolumeBar
 import org.jellyfesh.android.ui.theme.jfShadow
 import org.jellyfesh.android.ui.time.LocalPlaybackTime
@@ -154,8 +155,19 @@ fun NowPlayingScreen(state: CoreState, onClose: () -> Unit, requestedPanel: NowP
     LaunchedEffect(requestedPanel) {
         if (requestedPanel != null) panel = requestedPanel
     }
+    // Over the backdrop the stage's buttons stand on Veil.
+    CompositionLocalProvider(LocalGround provides Ground.Stage) { Stage(state, onClose, panel) { panel = it } }
+}
+
+@Composable
+private fun Stage(state: CoreState, onClose: () -> Unit, wanted: NowPlayingPanel?, onPanel: (NowPlayingPanel?) -> Unit) {
     val track = PlayerModel.track(state)
     val dark = Jf.colors.dark
+    // Comments are for a song from a source that shows them (docs/ui.md, "Comments"); the next song may
+    // have none, and the pane then goes back to the layout's own.
+    val comments = CommentsModel.offered(state.sources, track?.local?.track)
+    val panel = wanted.takeIf { it != NowPlayingPanel.Comments || comments }
+    SideEffect { if (panel != wanted) onPanel(panel) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth
         val height = maxHeight
@@ -170,18 +182,15 @@ fun NowPlayingScreen(state: CoreState, onClose: () -> Unit, requestedPanel: NowP
             // Now Playing Background (v0.0.10): the artwork backdrop, the Blurred Cover or the field. The core
             // bakes none for a remote session's song: the field stands in rather than another song's.
             if (backdrop !is NowPlayingBackdrop.Fluid) Backdrop(backdrop)
-            // The next song may show no comments: the pane goes back to the layout's own.
-            if (panel == NowPlayingPanel.Comments && !CommentsModel.offered(state.sources, track?.local?.track)) panel = null
             // The look's layout (ADR-0020): Stage (v0.0.6), Artwork or Lyrics.
             val arrangement = NowPlayingLayouts.arrangement(Jf.look.nowPlaying, wide, panel)
             Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
                 TopControls(
                     panel = NowPlayingLayouts.chosen(arrangement),
                     compact = width < 600.dp,
-                    onPanel = { chosen -> panel = if (!wide && panel == chosen) null else chosen },
+                    onPanel = { chosen -> onPanel(if (!wide && panel == chosen) null else chosen) },
                     onClose = onClose,
-                    // Comments for a song from a source that shows them (docs/ui.md, "Comments").
-                    panels = NowPlayingPanel.entries.filter { it != NowPlayingPanel.Comments || CommentsModel.offered(state.sources, track?.local?.track) },
+                    panels = NowPlayingPanel.entries.filter { it != NowPlayingPanel.Comments || comments },
                     tools = { NowPlayingTools(state) },
                 )
                 Box(Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars)) {
@@ -269,10 +278,10 @@ private fun Backdrop(backdrop: NowPlayingBackdrop) {
 }
 
 /**
- * The top controls, floating over the backdrop: close (a round glass button) and the panel switch:
- * Lyrics, Queue and Info as round glyph buttons on phones, a segmented control on wider windows.
- * They take the Veil tint alone: nothing scrolls under them, so a live blur would cost a layer for
- * nothing.
+ * The top controls, floating over the backdrop, all of one height: close, Show Translations and Vinyl
+ * as circles, and the panel switch, a segmented control: Lyrics, Queue and Info as icons on phones, in
+ * words on wider windows. They take the Veil tint alone: nothing scrolls under them, so a live blur
+ * would cost a layer for nothing.
  */
 @Composable
 private fun TopControls(
@@ -291,51 +300,18 @@ private fun TopControls(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        GlassSurface(grade = GlassGrade.Veil, shape = CircleShape, blur = false) {
-            JfIconButton(R.drawable.ic_chevron_down, stringResource(R.string.np_close), onClose, tint = Jf.colors.ink90)
-        }
+        JfIconButton(R.drawable.ic_chevron_down, stringResource(R.string.np_close), onClose, kind = IconKind.Bar, ground = Ground.Stage)
         Spacer(Modifier.weight(1f))
         // Show Translations and Vinyl (ADR-0038), before the panels.
         tools()
-        if (compact) {
-            PanelButtons(panel, onPanel, panels)
-        } else {
-            GlassSurface(grade = GlassGrade.Veil, shape = CircleShape, blur = false) {
-                SegmentedControl(
-                    options = panels,
-                    selected = panel,
-                    label = { stringResource(panelLabel(it)) },
-                    onSelect = onPanel,
-                    description = stringResource(R.string.np_views),
-                )
-            }
-        }
-    }
-}
-
-/** Lyrics, Queue and Info as round glyph buttons in one glass capsule; the chosen one on a soft fill. */
-@Composable
-private fun PanelButtons(selected: NowPlayingPanel?, onSelect: (NowPlayingPanel) -> Unit, panels: List<NowPlayingPanel>) {
-    val colors = Jf.colors
-    val views = stringResource(R.string.np_views)
-    GlassSurface(grade = GlassGrade.Veil, shape = CircleShape, blur = false) {
-        Row(Modifier.padding(3.dp).selectableGroup().semantics { contentDescription = views }, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            panels.forEach { option ->
-                val on = option == selected
-                val label = stringResource(panelLabel(option))
-                Box(
-                    Modifier
-                        .size(width = 44.dp, height = 44.dp)
-                        .clip(CircleShape)
-                        .background(if (on) colors[Tokens.Line.fillHover] else Color.Transparent)
-                        .selectable(on, role = Role.Tab) { onSelect(option) }
-                        .semantics { contentDescription = label },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    JfIcon(panelIcon(option), if (on) colors.ink90 else colors.ink70, size = 20.dp)
-                }
-            }
-        }
+        SegmentedControl(
+            options = panels,
+            selected = panel,
+            label = { stringResource(panelLabel(it)) },
+            onSelect = onPanel,
+            description = stringResource(R.string.np_views),
+            icon = if (compact) ::panelIcon else null,
+        )
     }
 }
 
@@ -487,7 +463,7 @@ private fun VinylRecord(key: ArtKey?, title: String, size: Dp, playing: Boolean)
 
 /**
  * Show Translations (while the lyrics have a translation, ADR-0038 §2) and Vinyl (§4: with Pro it
- * turns the artwork into a record; without, the Pro sheet), in one glass capsule.
+ * turns the artwork into a record; without, the Pro sheet).
  */
 @Composable
 private fun NowPlayingTools(state: CoreState) {
@@ -497,29 +473,27 @@ private fun NowPlayingTools(state: CoreState) {
     val vinyl = Jf.look.vinyl
     val on = stringResource(R.string.state_on)
     val off = stringResource(R.string.state_off)
-    GlassSurface(grade = GlassGrade.Veil, shape = CircleShape, blur = false) {
-        Row(Modifier.padding(horizontal = 2.dp), horizontalArrangement = Arrangement.spacedBy(0.dp)) {
-            if (translatable) {
-                val shown = state.settings.showTranslation
-                JfToggleIconButton(
-                    icon = R.drawable.ic_translate,
-                    description = stringResource(R.string.show_translation),
-                    stateText = if (shown) on else off,
-                    checked = shown,
-                    onToggle = { graph.send(Command.SetSettings(state.settings.copy(showTranslation = it))) },
-                    size = 40.dp,
-                )
-            }
-            JfToggleIconButton(
-                icon = R.drawable.ic_vinyl,
-                description = stringResource(R.string.np_vinyl),
-                stateText = if (vinyl) on else off,
-                checked = vinyl,
-                onToggle = { if (pro.require(state.pro)) graph.send(Command.SetSettings(state.settings.copy(vinyl = !vinyl))) },
-                size = 40.dp,
-            )
-        }
+    if (translatable) {
+        val shown = state.settings.showTranslation
+        JfToggleIconButton(
+            icon = R.drawable.ic_translate,
+            description = stringResource(R.string.show_translation),
+            stateText = if (shown) on else off,
+            checked = shown,
+            onToggle = { graph.send(Command.SetSettings(state.settings.copy(showTranslation = it))) },
+            kind = IconKind.Bar,
+            ground = Ground.Stage,
+        )
     }
+    JfToggleIconButton(
+        icon = R.drawable.ic_vinyl,
+        description = stringResource(R.string.np_vinyl),
+        stateText = if (vinyl) on else off,
+        checked = vinyl,
+        onToggle = { if (pro.require(state.pro)) graph.send(Command.SetSettings(state.settings.copy(vinyl = !vinyl))) },
+        kind = IconKind.Bar,
+        ground = Ground.Stage,
+    )
 }
 
 /**
@@ -665,7 +639,7 @@ private fun Dock(state: CoreState, track: PlayerTrack, wide: Boolean, modifier: 
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Transport(state, playSize = 54.dp, spaced = false)
+                Transport(state, PlayKind.Dock, spaced = false)
                 SeekWithTimes(state, Modifier.weight(1f))
                 DockVolume(state, Modifier.width(180.dp))
                 DeviceButton(state)
@@ -676,7 +650,7 @@ private fun Dock(state: CoreState, track: PlayerTrack, wide: Boolean, modifier: 
             Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 if (withTitle) CompactTitle(state, track)
                 SeekWithTimes(state)
-                Transport(state, playSize = 64.dp, spaced = true)
+                Transport(state, PlayKind.Stage, spaced = true)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     DockVolume(state, Modifier.weight(1f))
                     DeviceButton(state)
@@ -725,7 +699,7 @@ internal fun playerTarget(state: CoreState, track: PlayerTrack): TrackTarget? {
  * A full bar short of room puts Open Mini Player here ([openMiniPlayer], v0.0.10).
  */
 @Composable
-internal fun MoreButton(state: CoreState, track: PlayerTrack, size: Dp = 44.dp, openMiniPlayer: (() -> Unit)? = null) {
+internal fun MoreButton(state: CoreState, track: PlayerTrack, kind: IconKind = IconKind.Stage, openMiniPlayer: (() -> Unit)? = null) {
     val graph = LocalGraph.current
     val overlays = LocalOverlays.current
     val actions = rememberTrackActions()
@@ -768,7 +742,7 @@ internal fun MoreButton(state: CoreState, track: PlayerTrack, size: Dp = 44.dp, 
                     ) + listOfNotNull(miniPlayer),
             )
         }
-    }, tint = Jf.colors.ink90, size = size, iconSize = if (size < 44.dp) 20.dp else 22.dp)
+    }, kind = kind, tint = Jf.colors.ink90)
 }
 
 /**
@@ -900,7 +874,7 @@ fun SeekWithTimes(state: CoreState, modifier: Modifier = Modifier) {
  * send the usual commands; during a remote session the core routes them to the service.
  */
 @Composable
-private fun Transport(state: CoreState, playSize: Dp, spaced: Boolean) {
+private fun Transport(state: CoreState, play: PlayKind, spaced: Boolean) {
     val graph = LocalGraph.current
     val status = PlayerModel.status(state)
     val playing = PlayerModel.isPlaying(status)
@@ -918,9 +892,9 @@ private fun Transport(state: CoreState, playSize: Dp, spaced: Boolean) {
             shuffle,
             { graph.send(Command.SetShuffle(it)) },
         )
-        JfIconButton(R.drawable.ic_previous, stringResource(R.string.a11y_previous), { graph.send(Command.Previous) }, tint = Jf.colors.ink90, size = 52.dp, iconSize = 28.dp)
-        PlayPauseButton(playing, stringResource(if (playing) R.string.a11y_pause else R.string.a11y_play), { graph.send(PlayerModel.playPause(status)) }, size = playSize)
-        JfIconButton(R.drawable.ic_next, stringResource(R.string.a11y_next), { graph.send(Command.Next) }, tint = Jf.colors.ink90, size = 52.dp, iconSize = 28.dp)
+        JfIconButton(R.drawable.ic_previous, stringResource(R.string.a11y_previous), { graph.send(Command.Previous) }, kind = IconKind.Thumb, tint = Jf.colors.ink90)
+        PlayPauseButton(playing, stringResource(if (playing) R.string.a11y_pause else R.string.a11y_play), { graph.send(PlayerModel.playPause(status)) }, play)
+        JfIconButton(R.drawable.ic_next, stringResource(R.string.a11y_next), { graph.send(Command.Next) }, kind = IconKind.Thumb, tint = Jf.colors.ink90)
         JfToggleIconButton(
             if (repeat == RepeatMode.One) R.drawable.ic_repeat_one else R.drawable.ic_repeat,
             stringResource(R.string.a11y_repeat),

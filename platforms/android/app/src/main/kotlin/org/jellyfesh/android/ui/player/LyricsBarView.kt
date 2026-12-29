@@ -1,6 +1,7 @@
 package org.jellyfesh.android.ui.player
 
 import org.jellyfesh.android.ui.theme.sungInk
+import org.jellyfesh.android.ui.theme.focusRing
 import org.jellyfesh.android.ui.theme.fontFamily
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -199,11 +200,13 @@ fun LyricsBarStrip(state: CoreState, onOpen: () -> Unit, modifier: Modifier = Mo
     val row = shown.row
     val lyricsLabel = stringResource(R.string.np_lyrics)
     val shape = rounded(lyricsBarHeight(translates) / 2)
+    val interaction = remember { MutableInteractionSource() }
     GlassSurface(
         modifier
             .fillMaxWidth()
             .height(lyricsBarHeight(translates))
-            .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onOpen)
+            .clickable(interaction, indication = null, role = Role.Button, onClick = onOpen)
+            .focusRing(interaction, shape)
             .semantics { contentDescription = listOfNotNull(lyricsLabel, row?.text).joinToString(", ") },
         grade = GlassGrade.Veil,
         shape = shape,
