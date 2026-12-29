@@ -1,6 +1,7 @@
 <script lang="ts" module>
   // Misty glyphs (ICO-01, ICO-03): 24-unit grid, 1.75-unit round strokes, outlined at rest; the
-  // few filled ones (play, pause) are media states. Decorative: the button around carries the label.
+  // few filled ones (play, pause) are media states. More's three dots are as wide as the strokes of
+  // the others look. Decorative: the button around carries the label.
   const STROKE: Record<string, string> = {
     home: 'M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1z',
     // For You: a four-point spark.
@@ -81,7 +82,7 @@
   viewBox="0 0 24 24"
   fill={filled ? 'currentColor' : 'none'}
   stroke={filled ? 'none' : 'currentColor'}
-  stroke-width="1.75"
+  stroke-width={name === 'more' ? 2.75 : 1.75}
   stroke-linecap="round"
   stroke-linejoin="round"
 >

@@ -1,0 +1,685 @@
+/* The controls (docs/ui.md, "Buttons (v0.1.2)"; docs/web.md, "The controls"): one shape and one size
+ * for each kind, on every page. Buttons with words and chips are capsules, buttons with only an icon
+ * circles, segmented controls and tabs a capsule track with a capsule thumb inset evenly, and nothing
+ * keeps the browser's own look. A component chooses a kind, places it and may give it a colour; the
+ * shape, the height, the padding and the icon's size are only here. tests/e2e/controls.spec.ts walks
+ * the pages and checks them. */
+
+:root {
+  /* A button's height, a small one's, and one's on Now Playing's stage: all 44 px under a finger. */
+  --control: 36px;
+  --control-small: 28px;
+  --control-stage: 40px;
+}
+@media (pointer: coarse) {
+  :root {
+    --control: 44px;
+    --control-small: 44px;
+    --control-stage: 44px;
+  }
+}
+
+/* On Now Playing's stage and on a cover, a control stands on Veil, without a live blur of its own; with
+ * Reduce Motion and Transparency on solid Cloud. */
+:is(.on-stage, .on-cover) {
+  --veil: var(--jf-tint-veil);
+}
+:root[data-effects='reduced'] :is(.on-stage, .on-cover) {
+  --veil: var(--jf-cloud);
+}
+
+/* Buttons with words (Play, New Playlist…, Cancel, Keep), as the Mac's pills: 36 px high and at least
+ * 96 px wide, 18 px at the sides, 13 px semibold, the icon 6 px from the words. On a page they are Mist
+ * with its edge (no live blur over the plain page). `quiet`, on a card, a sheet or a row, is a quiet fill
+ * with a soft edge; `on-stage`, on Now Playing, Veil and 40 px high; `primary` is a view's one accent
+ * fill, its main action; `danger` has its words in the danger colour: it deletes. `small`, in a row, a
+ * notice or a heading, is 28 px high. */
+.pill,
+.chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: var(--control);
+  border: 0;
+  border-radius: var(--jf-radius-r-full);
+  color: var(--jf-ink-90);
+  font: inherit;
+  font-size: calc(13px * var(--jf-text-scale, 1));
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+.pill {
+  min-width: 96px;
+  padding: 0 18px;
+  background: var(--jf-tint-mist);
+  box-shadow:
+    inset 0 0 0 1px var(--jf-glass-edge),
+    var(--jf-elevation-shadow-1);
+}
+.pill.on-stage {
+  min-height: var(--control-stage);
+  background: var(--veil);
+}
+.pill.small {
+  min-width: 0;
+  min-height: var(--control-small);
+  padding: 0 12px;
+  font-size: calc(12px * var(--jf-text-scale, 1));
+}
+.pill.quiet {
+  background: var(--jf-ink-06);
+  box-shadow: inset 0 0 0 1px var(--jf-line-soft);
+}
+.pill.primary {
+  background: var(--jf-accent);
+  color: var(--jf-on-accent);
+  box-shadow: none;
+}
+.pill.danger {
+  color: var(--jf-danger);
+}
+
+/* A smaller choice inside a card or a field (a part of a file's name, Descending), as the Mac's chips:
+ * a quiet fill with a soft edge, as wide as its words. One that is on is accent-soft. */
+.chip {
+  padding: 0 14px;
+  background: var(--jf-ink-06);
+  box-shadow: inset 0 0 0 1px var(--jf-line-soft);
+}
+.chip[aria-pressed='true'] {
+  background: var(--jf-accent-soft);
+  color: var(--jf-accent-text);
+  box-shadow: none;
+}
+
+/* Icons are drawn on a 24-unit grid with 3 units of room around them (components/Icon.svelte), where
+ * the Mac's symbols fill their size. So their boxes are a third larger than the design's sizes, which
+ * are the drawings': 18 px for 13, 20 for 15, 22 for 16, 24 for 18. */
+:is(.pill, .chip) > svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+.pill.small > svg {
+  width: 16px;
+  height: 16px;
+}
+.chip > svg:first-child {
+  margin-inline-start: -4px;
+}
+
+/* The way back to the page before, as the Mac's: a chevron and where it goes, 40 px high, clear until
+ * it is pointed at; on Now Playing's stage (`on-stage`) Veil. */
+.back-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--control-stage);
+  padding: 0 12px 0 6px;
+  border: 0;
+  border-radius: var(--jf-radius-r-full);
+  background: transparent;
+  color: var(--jf-accent-text);
+  font: inherit;
+  font-size: calc(15px * var(--jf-text-scale, 1));
+  font-weight: 600;
+  cursor: pointer;
+}
+.back-button.on-stage {
+  padding: 0 14px 0 8px;
+  background: var(--veil);
+  color: var(--jf-ink-90);
+  font-size: calc(13px * var(--jf-text-scale, 1));
+  box-shadow:
+    inset 0 0 0 1px var(--jf-glass-edge),
+    var(--jf-elevation-shadow-1);
+}
+.back-button > svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+/* Buttons with only an icon: a circle, clear until it is pointed at (Veil on Now Playing's stage and on
+ * a cover), one size for each place: 44 px with an icon of 18 for the stage's previous, next and heart;
+ * `in-bar` 40 with 16, in the player bar, Now Playing's top bar and dock, and on a cover; `in-page` 36
+ * with 15, beside a page's buttons (Refresh, More); `in-row` 28 with 13, in rows, cards and notices and
+ * to close a small window; a row's heart, and the mini player's previous and next (`in-mini`), 32 with
+ * 13. Under a finger all are 44 px. One that is on (Shuffle) has its icon in the accent on accent-soft. */
+.icon-button {
+  --size: 44px;
+  --glyph: 24px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--size);
+  height: var(--size);
+  padding: 0;
+  border: 0;
+  border-radius: var(--jf-radius-r-full);
+  background: transparent;
+  color: var(--jf-ink-70);
+  cursor: pointer;
+}
+.icon-button.in-bar {
+  --glyph: 22px;
+}
+.icon-button:is(.in-page, .in-row, .in-mini) {
+  --glyph: 20px;
+}
+@media not all and (pointer: coarse) {
+  .icon-button.in-bar {
+    --size: 40px;
+  }
+  .icon-button.in-page {
+    --size: 36px;
+  }
+  .icon-button.in-row {
+    --size: 28px;
+    --glyph: 18px;
+  }
+  .icon-button:is(.in-mini, .in-row.heart) {
+    --size: 32px;
+    --glyph: 18px;
+  }
+}
+.icon-button > svg {
+  width: var(--glyph);
+  height: var(--glyph);
+}
+.icon-button:is(.on-stage, .on-cover) {
+  background: var(--veil);
+  color: var(--jf-ink-90);
+  box-shadow:
+    inset 0 0 0 1px var(--jf-glass-edge),
+    var(--jf-elevation-shadow-1);
+}
+.icon-button[aria-pressed='true'] {
+  background: var(--jf-accent-soft);
+  color: var(--jf-accent-text);
+}
+.icon-button.on-stage[aria-pressed='true'] {
+  background:
+    linear-gradient(var(--jf-accent-soft), var(--jf-accent-soft)),
+    var(--veil);
+}
+/* The heart of a row, the player bar and the capsule only fills: a list's would be a column of circles. */
+.icon-button.in-row.heart {
+  color: var(--jf-ink-50);
+}
+.icon-button.in-row.heart.on {
+  color: var(--jf-accent-text);
+}
+
+/* Play and pause in the players: the accent circle, a view's one accent fill, as large as its place
+ * gives it (`--size`: 44 px in the player bar and the mini player, 54 in Now Playing's dock). */
+.play-button {
+  --size: 44px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--size);
+  height: var(--size);
+  padding: 0;
+  border: 0;
+  border-radius: var(--jf-radius-r-full);
+  background: var(--jf-accent);
+  color: var(--jf-on-accent);
+  cursor: pointer;
+}
+
+/* A choice of a few, side by side, as the Mac's SegmentedControl: a quiet capsule track with a soft
+ * edge, 3 px around its options, as high as the buttons beside it (36 px, `on-stage` 40), the chosen
+ * one raised on Cloud. Tabs (Settings' sections, a place's parts), as the Mac's PillTabs, are 44 px
+ * high, 4 px inside their track, and share its width. Neither wraps: where the options do not fit, the
+ * track scrolls sideways. */
+.segmented,
+.pill-tabs {
+  position: relative;
+  max-width: 100%;
+  border-radius: var(--jf-radius-r-full);
+  background: var(--jf-fill);
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.segmented::-webkit-scrollbar,
+.pill-tabs::-webkit-scrollbar {
+  display: none;
+}
+.segmented {
+  --inset: 3px;
+  display: inline-flex;
+  padding: 3px;
+  background: var(--jf-ink-06);
+  box-shadow: inset 0 0 0 1px var(--jf-line-soft);
+}
+/* The track's quiet fill over Veil: the thumb's Cloud would not show on Veil alone. */
+.segmented.on-stage {
+  background:
+    linear-gradient(var(--jf-ink-06), var(--jf-ink-06)),
+    var(--veil);
+  box-shadow:
+    inset 0 0 0 1px var(--jf-glass-edge),
+    var(--jf-elevation-shadow-1);
+}
+.pill-tabs {
+  --inset: 4px;
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+}
+.segmented > *,
+.pill-tabs > * {
+  position: relative;
+  flex: 1 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: calc(var(--control) - 6px);
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--jf-radius-r-full);
+  background: transparent;
+  color: var(--jf-ink-70);
+  font: inherit;
+  font-size: calc(13px * var(--jf-text-scale, 1));
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.segmented.on-stage > * {
+  min-height: calc(var(--control-stage) - 6px);
+}
+.pill-tabs > * {
+  min-height: 36px;
+  font-size: calc(14px * var(--jf-text-scale, 1));
+}
+/* All of the track's height can be hit. */
+.segmented > *::after,
+.pill-tabs > *::after {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--inset)) 0;
+}
+.segmented > .on,
+.pill-tabs > .on {
+  background: var(--jf-cloud);
+  color: var(--jf-ink-90);
+  box-shadow: var(--jf-elevation-shadow-1);
+}
+/* An option that is a radio: the native one (the arrow keys move), invisible over the whole option. */
+.segmented input[type='radio'] {
+  position: absolute;
+  inset: calc(-1 * var(--inset)) 0;
+  z-index: 1;
+  width: 100%;
+  height: calc(100% + 2 * var(--inset));
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+/* On and off. */
+.switch {
+  position: relative;
+  flex: none;
+  width: 52px;
+  height: 32px;
+  margin: 0;
+  appearance: none;
+  border-radius: var(--jf-radius-r-full);
+  background: var(--jf-fill-press);
+  box-shadow: inset 0 0 0 1px var(--jf-line);
+  cursor: pointer;
+}
+.switch::before {
+  content: '';
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--jf-radius-r-full);
+  background: var(--jf-cloud);
+  box-shadow: var(--jf-elevation-shadow-1);
+}
+.switch:checked {
+  background: var(--jf-accent);
+}
+.switch:checked::before {
+  translate: 20px 0;
+}
+
+/* One of several to tick (the tags). */
+.checkbox {
+  position: relative;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  appearance: none;
+  border-radius: var(--jf-radius-r-sm);
+  background: var(--jf-fill);
+  box-shadow: inset 0 0 0 1px var(--jf-line-strong);
+  cursor: pointer;
+}
+.checkbox:checked {
+  background: var(--jf-accent);
+  box-shadow: none;
+}
+.checkbox:checked::before {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 7px;
+  width: 6px;
+  height: 11px;
+  border: solid var(--jf-on-accent);
+  border-width: 0 2px 2px 0;
+  rotate: 45deg;
+}
+
+/* How far something is. */
+.progress {
+  display: block;
+  width: 100%;
+  height: 4px;
+  appearance: none;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--jf-radius-r-full);
+  background: var(--jf-fill-press);
+}
+.progress::-webkit-progress-bar {
+  background: transparent;
+}
+.progress::-webkit-progress-value {
+  border-radius: var(--jf-radius-r-full);
+  background: var(--jf-accent);
+}
+.progress::-moz-progress-bar {
+  border-radius: var(--jf-radius-r-full);
+  background: var(--jf-accent);
+}
+
+/* A choice from a list (components/Select.svelte, FontPicker): a capsule like the chips beside it, with
+ * a chevron, and as wide as its words also in a form's column. */
+.select {
+  position: relative;
+  display: inline-flex;
+  width: fit-content;
+  max-width: 100%;
+}
+.select > :is(select, button) {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: var(--control);
+  margin: 0;
+  padding: 0 34px 0 14px;
+  appearance: none;
+  border: 0;
+  border-radius: var(--jf-radius-r-full);
+  background: var(--jf-ink-06);
+  color: var(--jf-ink-90);
+  font: inherit;
+  font-size: calc(13px * var(--jf-text-scale, 1));
+  font-weight: 600;
+  text-align: start;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px var(--jf-line-soft);
+}
+.select > svg {
+  position: absolute;
+  top: calc(50% - 7px);
+  inset-inline-end: 12px;
+  width: 14px;
+  height: 14px;
+  color: var(--jf-ink-70);
+  pointer-events: none;
+}
+.select option {
+  background-color: var(--jf-cloud);
+  color: var(--jf-ink-90);
+}
+/* Where the browser lets a page draw the list, it opens on the Panel Material like every menu
+ * (Menu.svelte); elsewhere it is the system's own. */
+@supports (appearance: base-select) {
+  .select > select,
+  .select > select::picker(select) {
+    appearance: base-select;
+  }
+  /* A row whose words the browser would put at the top. */
+  .select > select {
+    align-items: center;
+  }
+  .select > select::picker-icon {
+    display: none;
+  }
+  .select > select::picker(select) {
+    margin-block: 4px;
+    padding: 6px;
+    border: 0;
+    border-radius: var(--jf-radius-r-lg);
+    background: var(--jf-cloud);
+    color: var(--jf-ink-90);
+    box-shadow:
+      inset 0 0 0 1px var(--jf-line-soft),
+      var(--jf-elevation-shadow-3);
+  }
+  .select option {
+    display: flex;
+    align-items: center;
+    gap: var(--jf-space-s2);
+    min-height: 40px;
+    padding: 0 var(--jf-space-s3) 0 var(--jf-space-s2);
+    border-radius: var(--jf-radius-r-md);
+    background: transparent;
+    font-size: calc(14px * var(--jf-text-scale, 1));
+    font-weight: 400;
+    cursor: pointer;
+  }
+  .select option::checkmark {
+    content: '';
+    width: 5px;
+    height: 9px;
+    margin: -3px 6px 0 5px;
+    border: solid var(--jf-accent-text);
+    border-width: 0 2px 2px 0;
+    rotate: 45deg;
+  }
+  .select option:is(:hover, :focus-visible) {
+    outline: none;
+    background: var(--jf-fill-hover);
+  }
+}
+
+/* A line of text to type, in sheets and Settings. */
+.text-field {
+  min-height: 44px;
+  margin: 0;
+  padding: 0 var(--jf-space-s3);
+  appearance: none;
+  border: 0;
+  border-radius: var(--jf-radius-r-md);
+  background: var(--jf-fill);
+  color: var(--jf-ink-90);
+  font: inherit;
+  font-weight: 400;
+  box-shadow: inset 0 0 0 1px var(--jf-line);
+}
+.text-field::placeholder {
+  color: var(--jf-ink-50);
+}
+
+/* Where one searches (components/SearchField.svelte): a capsule with a magnifying glass at its start and
+ * Clear at its end, as high as the buttons; the Search page's own (`large`) is 48 px high. */
+.search-field {
+  display: flex;
+  align-items: center;
+  gap: var(--jf-space-s2);
+  min-height: var(--control);
+  padding: 0 4px 0 12px;
+  border-radius: var(--jf-radius-r-full);
+  background: var(--jf-fill);
+  color: var(--jf-ink-70);
+  font-size: calc(14px * var(--jf-text-scale, 1));
+  box-shadow: inset 0 0 0 1px var(--jf-line-soft);
+}
+.search-field.large {
+  min-height: 48px;
+  padding: 0 10px 0 var(--jf-space-s4);
+  font-size: calc(16px * var(--jf-text-scale, 1));
+}
+.search-field > svg {
+  flex: none;
+}
+.search-field > input {
+  flex: 1;
+  align-self: stretch;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--jf-ink-90);
+  font: inherit;
+  outline: none;
+}
+.search-field > input::placeholder {
+  color: var(--jf-ink-50);
+}
+/* Clear is a button of the app's own, for every browser. */
+.search-field > input::-webkit-search-cancel-button {
+  display: none;
+}
+.search-field:focus-within:not(:has(> button:focus-visible)) {
+  box-shadow: var(--jf-elevation-focus);
+}
+
+/* Pointed at: ink-06 more, never a move. Only where there is a pointer that hovers, so nothing stays lit
+ * after a touch. */
+@media (hover: hover) {
+  .pill:hover:not(:disabled) {
+    background:
+      linear-gradient(var(--jf-ink-06), var(--jf-ink-06)),
+      var(--jf-tint-mist);
+  }
+  :is(.pill, .back-button, .icon-button):is(.on-stage, .on-cover):hover:not(:disabled) {
+    background:
+      linear-gradient(var(--jf-ink-06), var(--jf-ink-06)),
+      var(--veil);
+  }
+  .pill.quiet:hover:not(:disabled),
+  .chip:hover:not(:disabled, [aria-pressed='true']),
+  .select > :is(select, button):hover:not(:disabled) {
+    background: var(--jf-ink-10);
+  }
+  .back-button:hover:not(.on-stage),
+  .icon-button:hover:not(:disabled, [aria-pressed='true'], .on-stage, .on-cover) {
+    background: var(--jf-ink-06);
+  }
+  :is(.pill.primary, .play-button):hover:not(:disabled) {
+    background: var(--jf-accent-hover);
+  }
+  .play-button:hover:not(:disabled) {
+    box-shadow: 0 0 0 calc(var(--size) / 11) var(--jf-accent-soft);
+  }
+  .icon-button:hover:not(:disabled, [aria-pressed='true'], .on),
+  .segmented > :hover:not(:has(:disabled)),
+  .pill-tabs > :hover {
+    color: var(--jf-ink-90);
+  }
+}
+/* While its menu or its panel is open. */
+.icon-button[aria-expanded='true']:not(.on-cover) {
+  background: var(--jf-ink-06);
+  color: var(--jf-ink-90);
+}
+
+/* Pressed: buttons sink a little (dur-0); reduced motion: they stay. */
+.pill,
+.chip,
+.back-button,
+.icon-button,
+.play-button,
+.segmented > *,
+.pill-tabs > *,
+.switch,
+.switch::before,
+.select > :is(select, button) {
+  transition:
+    scale var(--jf-motion-dur-0) var(--jf-motion-ease-fluid),
+    background-color var(--jf-motion-dur-1) var(--jf-motion-ease-fluid),
+    color var(--jf-motion-dur-1) var(--jf-motion-ease-fluid),
+    box-shadow var(--jf-motion-dur-1) var(--jf-motion-ease-fluid),
+    translate var(--jf-motion-dur-1) var(--jf-motion-ease-fluid);
+}
+:is(.pill, .chip, .back-button):active:not(:disabled) {
+  scale: 0.96;
+}
+:is(.icon-button, .play-button):active:not(:disabled) {
+  scale: 0.92;
+}
+:root[data-motion='reduced'] :is(.pill, .chip, .back-button, .icon-button, .play-button):active {
+  scale: none;
+}
+
+/* What cannot be used now, and where the keyboard is. */
+:is(.pill, .chip, .icon-button, .play-button, .switch, .checkbox, .select > *, .text-field):disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+:is(.pill, .chip, .back-button, .icon-button, .play-button, .switch, .checkbox, .select > *, .text-field):focus-visible {
+  outline: none;
+  box-shadow: var(--jf-elevation-focus);
+}
+/* Inside a track, the ring lies on the option: the track would cut one around it. */
+:is(.segmented, .pill-tabs) > :is(:focus-visible, :has(:focus-visible)) {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--jf-accent-text);
+}
+
+/* The system's own colours (forced colours) drop fills and shadows: the parts that need them come
+ * back as the browser draws them, and the chosen option takes the system's highlight. */
+@media (forced-colors: active) {
+  .switch,
+  .checkbox,
+  .progress,
+  .select > select {
+    appearance: auto;
+  }
+  .switch::before,
+  .checkbox::before {
+    display: none;
+  }
+  .segmented > .on,
+  .pill-tabs > .on {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
+/* A row of a page's or a sheet's buttons. */
+.page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--jf-space-s2);
+  margin: 0 0 var(--jf-space-s6);
+}
+.sheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--jf-space-s2);
+  margin-top: var(--jf-space-s5);
+}
