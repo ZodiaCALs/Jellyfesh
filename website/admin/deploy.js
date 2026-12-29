@@ -163,7 +163,11 @@ export function isReachable(url, built = '') {
   return /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.workers\.dev$/i.test(url ?? '') || (!!built && url === built.replace(/\/+$/, ''));
 }
 
-const same = (a, b) => !!a && !!b && a.url === b.url && a.keys.toLowerCase() === b.keys.toLowerCase();
+/** Whether the list names the server that was deployed: its address, and its key among the ones the
+ * list has (two, while the server's key changes). */
+export function names(named, deployed) {
+  return !!named && !!deployed && named.url === deployed.url && named.keys.toLowerCase().split(',').includes(deployed.keys.toLowerCase());
+}
 
 /**
  * Where the set-up stands: each step's state, `done`, `todo`, `running`, `failed`, `unknown` (GitHub
@@ -188,10 +192,10 @@ export function setupSteps({ setup, named, status = null, trusted = null }) {
   else if (run?.ok && !run.read) deploy = 'unknown';
   else if (secrets === 'todo') deploy = 'later';
   let use = 'later';
-  if (named && (!deployed || same(named, deployed))) use = 'done';
+  if (named && (!deployed || names(named, deployed))) use = 'done';
   else if (deployed) use = 'todo';
   else if (deploy === 'unknown') use = 'todo';
   let test = 'later';
-  if (named) test = status?.url === named.url && status.admin && trusted === true && status.keys && named.keys.toLowerCase().includes(status.keys.toLowerCase()) ? 'done' : 'todo';
+  if (named) test = status?.keys && status.admin && trusted === true && names(named, status) ? 'done' : 'todo';
   return { token: secrets === 'done' ? 'done' : 'todo', secrets, deploy, use, test };
 }

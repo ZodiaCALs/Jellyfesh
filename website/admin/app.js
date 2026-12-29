@@ -36,11 +36,17 @@ const FRESH_MS = 60_000;
 /** An answer the pages show: the newest one, when it came, and why the last try failed. A newer
  * question makes an older one's answer worthless. */
 class Answer {
+  /** Whether the Pro server gives it (GitHub gives the set-up). */
+  #server;
   data = null;
   error = '';
   at = 0;
   loading = false;
   #turn = 0;
+
+  constructor(server = true) {
+    this.#server = server;
+  }
 
   async ask(question) {
     const turn = ++this.#turn;
@@ -52,8 +58,11 @@ class Answer {
       this.data = data;
       this.error = '';
       this.at = app.now();
+      if (this.#server) app.answering = true;
     } catch (error) {
-      if (turn === this.#turn) this.error = words(error);
+      if (turn !== this.#turn) return;
+      this.error = words(error);
+      if (this.#server) app.answering = false;
     } finally {
       if (turn === this.#turn) {
         this.loading = false;
@@ -92,6 +101,8 @@ export const app = {
   list: null,
   notes: new Map(),
   server: null,
+  /** Whether the server answered when it was last asked (null: not asked yet). */
+  answering: null,
   /** What the Pro server answered. */
   overview: new Answer(),
   sessions: new Answer(),
@@ -100,10 +111,13 @@ export const app = {
   /** The page of one code: its hash and its own answers. */
   code: { hash: null, devices: new Answer(), activity: new Answer(), history: new Answer() },
   /** The server's set-up: what GitHub shows, and what the server says of itself. */
-  setup: new Answer(),
+  setup: new Answer(false),
   status: new Answer(),
   /** Whether the server took a request signed with this key: true, or why not. */
   trusted: null,
+  /** What the GitHub token was seen to do or refused: publish the list, start the deploy (null: not
+   * tried yet). */
+  may: { publish: null, start: null },
   /** What the pages' filters say, kept while the owner looks elsewhere. */
   filters: {
     codes: { text: '', status: '', hash: null },
@@ -114,8 +128,9 @@ export const app = {
   shown: { sessions: 50, history: 30, codeHistory: 15 },
   busy: false,
   now: () => Date.now(),
-  /** Draws the page again (admin.js). */
+  /** Draws the page again, and goes to another one (admin.js). */
   changed: () => {},
+  go: () => {},
 };
 
 export function entryOf(hash) {
@@ -185,6 +200,7 @@ function chooseServer() {
   else app.server = new ProServer({ url, key: app.key });
   for (const answer of [app.overview, app.sessions, app.activity, app.history, app.code.devices, app.code.activity, app.code.history, app.status]) answer.clear();
   app.trusted = null;
+  app.answering = null;
 }
 
 /** Asks the server for what the Overview and the Codes page show. */
@@ -267,12 +283,24 @@ export function refresh() {
 
 // ---- publishing ----------------------------------------------------------------------------------
 
+/** Does `work` on GitHub, and remembers whether the token may do `what`. */
+async function allowed(what, work) {
+  try {
+    const done = await work();
+    app.may[what] = true;
+    return done;
+  } catch (error) {
+    if (error instanceof GitHubError && error.kind === 'access') app.may[what] = false;
+    throw error;
+  }
+}
+
 /** Publishes `codes`, the switch and the server as given: a new signed list in format 2, one version
  * on. */
 async function publish(entries, checkAtLaunch, message, server = app.list?.server ?? null) {
   const payload = nextPayload(app.list, entries, checkAtLaunch, app.now(), server);
   const text = await signListV2(payload, app.key);
-  app.sha = app.sha ? await app.repo.write(text, app.sha, message) : await app.repo.create(text, message);
+  app.sha = await allowed('publish', () => (app.sha ? app.repo.write(text, app.sha, message) : app.repo.create(text, message)));
   app.list = (await verifyList(text, [{ id: app.key.keyId, bytes: app.key.publicKey }])).list;
 }
 
@@ -405,7 +433,8 @@ export async function deleteCode(hash) {
       unforgotten = ` The Pro server didn’t forget its records: ${words(error)} Its retention deletes them within 90 days.`;
     }
   }
-  openCodePage(null);
+  for (const filter of [app.filters.sessions, app.filters.activity]) if (filter.code === hash) filter.code = '';
+  app.go('#/codes');
   void refresh();
   return `Published: the code is deleted.${unforgotten}`;
 }
@@ -503,11 +532,15 @@ export async function nameServer(server) {
 
 /** Starts the deploy on GitHub and follows it; returns what to say. */
 export async function startDeploy() {
-  const id = await app.repo.start(WORKFLOW);
+  const id = await allowed('start', () => app.repo.start(WORKFLOW));
   const at = app.now();
   if (id) {
     // The list of runs may not have it yet: this one is known by its id.
-    await app.setup.ask(async () => ({ ...(app.setup.data ?? { secrets: null, runs: true, deployed: null }), runs: true, run: await followRun(app.repo, { id, at }) }));
+    await app.setup.ask(async () => {
+      const before = app.setup.data ?? { secrets: null, deployed: null };
+      const run = await followRun(app.repo, { id, at });
+      return { ...before, runs: true, run, deployed: run.deployed ?? before.deployed };
+    });
   } else {
     await loadSetup();
   }
@@ -527,5 +560,5 @@ export async function followDeploy() {
 
 /** Ends the session: the key and the token leave memory. */
 export function forgetEverything() {
-  Object.assign(app, { key: null, repo: null, server: null, list: null, sha: null, notes: new Map() });
+  Object.assign(app, { key: null, repo: null, server: null, list: null, sha: null, notes: new Map(), answering: null, may: { publish: null, start: null } });
 }

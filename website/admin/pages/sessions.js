@@ -4,7 +4,7 @@
 import { app, codes, loadSessions, sessions as rowsOfSessions } from '../app.js';
 import { SYSTEMS, count, number, systemName } from '../format.js';
 import { ALL_SESSIONS, SESSION_STATES, countriesOf, filterSessions, isIn } from '../model.js';
-import { button, card, draw, emptyState, h, icon, iconButton, linkButton, pageHead, segmented, select } from '../ui.js';
+import { button, card, draw, emptyState, h, icon, linkButton, pageHead, segmented, select } from '../ui.js';
 import { answered, noServer, sessionTable } from './parts.js';
 
 const PAGE = 50;
@@ -72,7 +72,7 @@ function filters() {
   const all = rowsOfSessions();
   const systems = Object.keys(SYSTEMS).filter((platform) => all.some((row) => row.platform === platform));
   const listed = codes().filter((row) => all.some((session) => session.hash === row.hash));
-  const reset = iconButton('close', 'Clear Filters', { id: 'clear-filters', kind: 'ghost', onclick: clear });
+  const reset = button('Clear Filters', { icon: 'close', id: 'clear-filters', kind: 'ghost', onclick: clear });
   reset.hidden = !filtered();
   return h(
     'div',

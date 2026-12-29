@@ -11,7 +11,8 @@ import { answered, eventList, listLine, systemBars, uses } from './parts.js';
 
 function tiles(rows) {
   const by = (status) => rows.filter((row) => row.status === status).length;
-  const active = tile({ label: 'Active Codes', value: number(by('active')), detail: by('expired') || by('removed') ? `${number(by('expired'))} expired, ${number(by('removed'))} removed` : 'All of them work', href: '#/codes' });
+  const others = by('expired') || by('removed') ? `${number(by('expired'))} expired, ${number(by('removed'))} removed` : null;
+  const active = tile({ label: 'Active Codes', value: number(by('active')), detail: app.server ? others : null, href: '#/codes' });
   if (!app.server) {
     const soon = attention(app.list, rows, app.now()).filter((found) => found.kind === 'soon').length;
     return h('div', { class: 'tiles' }, active, tile({ label: 'Expire Within 14 Days', value: number(soon) }), tile({ label: 'Expired', value: number(by('expired')) }), tile({ label: 'Removed', value: number(by('removed')) }));

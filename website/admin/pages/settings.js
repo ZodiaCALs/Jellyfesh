@@ -3,9 +3,9 @@
 import { app, setSwitch } from '../app.js';
 import { LIST_FORMAT } from '../codes.js';
 import { formatTime, number } from '../format.js';
-import { act, button, card, h, notice, outsideLink, pageHead } from '../ui.js';
+import { act, button, card, columnsOf, h, notice, outsideLink, pageHead } from '../ui.js';
 
-const fact = (term, value) => h('div', { class: 'fact' }, h('dt', {}, term), h('dd', {}, value));
+const fact = (term, value, whole = '') => h('div', { class: `fact ${whole}`.trim() }, h('dt', {}, term), h('dd', {}, value));
 
 function checking() {
   const on = app.list?.check_at_launch ?? true;
@@ -49,7 +49,7 @@ function list() {
       fact('File', app.config.path),
       fact('Version', app.list ? `${number(app.list.version)}, format ${app.list.format}` : 'No list yet: the first change makes it'),
       app.list && fact('Published', formatTime(app.list.updated_ms)),
-      fact('Signing Key', h('span', {}, `Key ${app.key.keyId}, `, h('code', { class: 'hash' }, app.key.publicText.split(':')[1]))),
+      fact('Signing Key', h('span', {}, `Key ${app.key.keyId}, `, h('code', { class: 'hash' }, app.key.publicText.split(':')[1])), 'whole'),
     ),
     app.list && h('p', { class: 'hint' }, outsideLink('See the file on GitHub', at), '. Everyone can read it: it holds fingerprints of the codes, and your notes and the codes only sealed.'),
   );
@@ -70,7 +70,7 @@ export const settings = {
   title: 'Settings',
   load() {},
   view() {
-    return [pageHead('Settings', { line: 'How the codes are checked, and where they are kept' }), h('div', { class: 'cards' }, checking(), token(), list()), h('p', { class: 'hint under' }, 'The owner’s guide is in the repository: docs/github.md. ', outsideLink('Open It on GitHub', `https://github.com/${app.repo.repository}/blob/${app.repo.defaultBranch ?? 'main'}/docs/github.md`))];
+    return [pageHead('Settings', { line: 'How the codes are checked, and where they are kept' }), columnsOf([checking(), list()], [token()]), h('p', { class: 'hint under' }, 'The owner’s guide is in the repository: docs/github.md. ', outsideLink('Open It on GitHub', `https://github.com/${app.repo.repository}/blob/${app.repo.defaultBranch ?? 'main'}/docs/github.md`))];
   },
 };
 

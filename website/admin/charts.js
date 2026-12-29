@@ -81,13 +81,13 @@ export function columns({ id, label, rows, unit, redraw }) {
     tip.replaceChildren(
       h('strong', {}, unit(rows[i].value)),
       h('span', {}, longDay(rows[i].day)),
-      ...(rows[i].parts ?? []).map((part) => h('span', { class: 'part' }, part.name, h('b', {}, number(part.value)))),
+      ...(rows[i].parts ?? []).map((part) => h('span', { class: 'line' }, part.name, h('b', {}, number(part.value)))),
     );
     tip.hidden = false;
-    // Over the day, and never past the chart's edges.
-    const across = ((i + 0.5) / rows.length) * plot.clientWidth;
-    const half = tip.offsetWidth / 2;
-    tip.style.left = `${Math.round(Math.min(Math.max(across, half), plot.clientWidth - half))}px`;
+    // Beside the day, on the side with more room, so its own column stays in sight.
+    const [from, to] = [(i / rows.length) * plot.clientWidth, ((i + 1) / rows.length) * plot.clientWidth];
+    const left = to + tip.offsetWidth + 8 <= plot.clientWidth ? to + 8 : from - tip.offsetWidth - 8;
+    tip.style.left = `${Math.round(plot.offsetLeft + Math.max(left, 0))}px`;
   };
   const at = (event) => {
     const box = plot.getBoundingClientRect();

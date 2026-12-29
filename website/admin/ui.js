@@ -37,6 +37,7 @@ const ICONS = {
   plus: 'M12 5v14M5 12h14',
   copy: 'M11.5 9H18a2 2 0 0 1 2 2v6.5a2 2 0 0 1-2 2h-6.5a2 2 0 0 1-2-2V11a2 2 0 0 1 2-2zM6.5 15H6a2 2 0 0 1-2-2V6.5a2 2 0 0 1 2-2h6.5a2 2 0 0 1 2 2V6.5',
   check: 'M5 12.5l4.5 4.5L19 7.5',
+  verify: 'M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM8.2 12.3l2.6 2.6 5-5.4',
   close: 'M6.5 6.5l11 11M17.5 6.5l-11 11',
   right: 'M9.5 5.5 16 12l-6.5 6.5',
   left: 'M14.5 5.5 8 12l6.5 6.5',
@@ -45,9 +46,9 @@ const ICONS = {
   linux: 'M5 4.5h14A1.5 1.5 0 0 1 20.5 6v12a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18V6A1.5 1.5 0 0 1 5 4.5zM7.5 9l3 3-3 3M13 15h3.5',
   android: 'M9 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM11 18h2',
   web: 'M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM3.5 12h17M12 3.5c2.5 2.6 3.7 5.4 3.7 8.5s-1.2 5.9-3.7 8.5c-2.5-2.6-3.7-5.4-3.7-8.5S9.5 6.1 12 3.5z',
-  pin: 'M12 20.5c4.4-4.3 6.6-7.6 6.6-10.4a6.6 6.6 0 1 0-13.2 0c0 2.8 2.2 6.1 6.6 10.4zM12 12.5a2.4 2.4 0 1 0 0-4.8 2.4 2.4 0 0 0 0 4.8z',
   clock: 'M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM12 7.5V12l3 2',
   alert: 'M12 4.5l8.7 15H3.3zM12 10v4M12 16.7v.1',
+  info: 'M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM12 11v5M12 8v.1',
   lock: 'M7.5 10.5h9A2.5 2.5 0 0 1 19 13v4.5a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 5 17.5V13a2.5 2.5 0 0 1 2.5-2.5zM8 10.5V8a4 4 0 0 1 8 0v2.5',
   refresh: 'M19.5 12a7.5 7.5 0 1 1-2.3-5.4L19.5 9M19.5 4.5V9H15',
   out: 'M13.5 4.5h-6A2.5 2.5 0 0 0 5 7v10a2.5 2.5 0 0 0 2.5 2.5h6M16.5 8l4 4-4 4M20.5 12H10',
@@ -57,8 +58,6 @@ const ICONS = {
   table: 'M6 5h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM4 10h16M10 10v9',
   chart: 'M5 19v-7M10 19V6M15 19v-5M20 19V9',
   pencil: 'M5 19l1-4L16.2 4.8l3 3L9 18z',
-  cloud: 'M7.2 18.5a4.3 4.3 0 0 1-.5-8.6 5.7 5.7 0 0 1 11 1.2 3.8 3.8 0 0 1-.4 7.4z',
-  swap: 'M4.5 8.5h14M15 5l3.5 3.5L15 12M19.5 15.5h-14M9 12l-3.5 3.5L9 19',
 };
 
 export function icon(name, className = '') {
@@ -85,8 +84,8 @@ export function button(text, { kind = '', icon: name = null, label = null, id = 
 }
 
 /** A round button with only an icon, and its name for everyone else. */
-export function iconButton(name, label, { id = null, kind = '', onclick = null, disabled = false, pressed = null } = {}) {
-  return h('button', { type: 'button', class: `btn round ${kind}`.trim(), 'aria-label': label, title: label, id, onclick, disabled, 'aria-pressed': pressed }, icon(name));
+export function iconButton(name, label, { id = null, kind = '', onclick = null, disabled = false } = {}) {
+  return h('button', { type: 'button', class: `btn round ${kind}`.trim(), 'aria-label': label, title: label, id, onclick, disabled }, icon(name));
 }
 
 /** A link that looks like a button; to another site it opens a new tab and says so. */
@@ -125,12 +124,12 @@ export function tickTimes(now) {
 }
 
 /** A card with a title, and what stands beside the title. */
-export function card(title, { side = null, id = null, className = '', hint = null, level = 'h2' } = {}, ...children) {
+export function card(title, { side = null, id = null, className = '', hint = null } = {}, ...children) {
   const name = id ? `${id}-title` : null;
   return h(
     'section',
     { class: `card ${className}`.trim(), id, 'aria-labelledby': name },
-    title && h('header', { class: 'card-head' }, h('div', {}, h(level, { id: name }, title), hint && h('p', { class: 'hint' }, hint)), side),
+    title && h('header', { class: 'card-head' }, h('div', {}, h('h2', { id: name }, title), hint && h('p', { class: 'hint' }, hint)), side),
     ...children,
   );
 }
@@ -153,12 +152,17 @@ export function emptyState(name, title, text, ...actions) {
 
 /** Something to know, with a sign beside it: `info`, `warn` or `bad`. */
 export function notice(tone, ...children) {
-  return h('div', { class: `notice ${tone}` }, icon({ info: 'cloud', warn: 'alert', bad: 'alert', good: 'check' }[tone]), h('div', {}, ...children));
+  return h('div', { class: `notice ${tone}` }, icon({ info: 'info', warn: 'alert', bad: 'alert' }[tone]), h('div', {}, ...children));
 }
 
 /** Rows that stand where the real ones will, so nothing jumps when they come. */
 export function waiting(rows = 3) {
-  return h('div', { class: 'waiting', role: 'status' }, h('span', { class: 'only-heard' }, 'Loading…'), ...Array.from({ length: rows }, () => h('span', { class: 'bone', 'aria-hidden': 'true' })));
+  return h('div', { class: 'bones', role: 'status' }, h('span', { class: 'only-heard' }, 'Loading…'), ...Array.from({ length: rows }, () => h('span', { class: 'bone', 'aria-hidden': 'true' })));
+}
+
+/** Cards in columns of their own, side by side in a wide window: the first column is the wider one. */
+export function columnsOf(...columns) {
+  return h('div', { class: 'columns' }, ...columns.map((cards) => h('div', { class: 'column' }, ...cards)));
 }
 
 /**
@@ -184,6 +188,12 @@ export function table({ label, columns, rows, className = '' }) {
 /** Two lines in a cell: what matters, then the rest. */
 export function twoLines(first, second, { title = null } = {}) {
   return h('span', { class: 'two', title }, h('span', { class: 'one' }, first), second && h('small', {}, second));
+}
+
+/** Short facts on a line, with a dot between them that isn't drawn where the line breaks. */
+export function parts(...facts) {
+  const said = facts.flat().filter((fact) => fact != null && fact !== false && fact !== '');
+  return h('span', { class: 'parts' }, ...said.flatMap((fact, i) => [i > 0 && h('span', { class: 'only-heard' }, ', '), h('span', { class: 'part' }, fact)]));
 }
 
 /** A field with its label and a hint under it. */
@@ -239,7 +249,7 @@ export function say(text, ok = false) {
 }
 
 /** Copies `text`; false when the browser doesn't allow it. */
-export async function copyText(text) {
+async function copyText(text) {
   try {
     await navigator.clipboard.writeText(text);
     return true;
@@ -338,6 +348,10 @@ export function dialog({ title, body, actions, work = null, className = '' }) {
       if (typeof said === 'string') say(said, true);
     };
     const sheet = h('dialog', { class: `sheet ${className}`.trim(), 'aria-labelledby': 'dialog-title' }, work ? h('form', { novalidate: true, onsubmit }, ...inside) : h('div', { class: 'inside' }, ...inside));
+    // While it is at work it stays: what comes of it is said here.
+    sheet.addEventListener('cancel', (event) => {
+      if (app.busy) event.preventDefault();
+    });
     sheet.addEventListener('close', () => {
       sheet.remove();
       // The page may have been drawn again meanwhile: back to the button, or to the page's title.

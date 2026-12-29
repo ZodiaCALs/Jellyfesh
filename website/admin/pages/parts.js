@@ -5,7 +5,7 @@ import { app, codeName, entryOf, moreHistory, signOutDevice } from '../app.js';
 import { bars } from '../charts.js';
 import { count, deviceName, exactTime, formatExpiry, formatTime, number, placeName, shortId, systemName } from '../format.js';
 import { SESSION_STATES, eventText, isIn } from '../model.js';
-import { act, badge, button, emptyState, h, icon, linkButton, notice, sure, systemIcon, table, timeAgo, twoLines, waiting } from '../ui.js';
+import { act, badge, button, emptyState, h, icon, linkButton, notice, parts, sure, systemIcon, table, timeAgo, twoLines, waiting } from '../ui.js';
 
 /** The dimming of what is being asked for again. */
 export const asking = (answer) => (answer.loading && answer.data ? 'true' : null);
@@ -42,7 +42,7 @@ export function answered(answer, again, view, rows = 4) {
 }
 
 /** A link to a code's page, by its note. */
-export function codeLink(hash) {
+function codeLink(hash) {
   return entryOf(hash) ? h('a', { href: `#/codes/${hash}` }, codeName(hash)) : h('span', { class: 'quiet' }, 'A deleted code');
 }
 
@@ -53,11 +53,11 @@ const MEANINGS = {
   active: 'This device has Pro with the code.',
   over: 'The code’s limit is lower than the number of devices signed in, and this one signed in last. It keeps Pro until you sign it out.',
   locked: 'It showed something else than the code before the code had its lock, so it can’t check any more.',
-  refused: 'The code was at its device limit, so this device was not signed in.',
+  refused: 'The code was at its device limit when this device last tried, so it was not signed in.',
   signed_out: 'This device doesn’t have Pro with the code any more.',
 };
 
-export function stateBadge(state) {
+function stateBadge(state) {
   const node = badge(SESSION_STATES[state], TONES[state]);
   node.title = MEANINGS[state];
   return node;
@@ -66,7 +66,7 @@ export function stateBadge(state) {
 /** "Windows 11 · Jellyfesh 0.1.2". */
 function systemLine(row) {
   const system = row.os || systemName(row.platform);
-  return [system === deviceName(row) ? null : system, row.app ? `Jellyfesh ${row.app}` : null].filter(Boolean).join(' · ');
+  return parts(system === deviceName(row) ? null : system, row.app ? `Jellyfesh ${row.app}` : null);
 }
 
 function deviceCell(row) {
@@ -79,7 +79,8 @@ function placeCell(row) {
   return twoLines(place || 'Unknown', row.ip ? h('code', {}, row.ip) : null);
 }
 
-const whole = (ms) => (ms == null ? h('span', { class: 'quiet' }, '—') : h('time', { datetime: new Date(ms).toISOString(), title: exactTime(ms) }, formatTime(ms)));
+/** A day, with the whole time to hover. */
+const dayOf = (ms) => (ms == null ? h('span', { class: 'quiet' }, '—') : h('time', { datetime: new Date(ms).toISOString(), title: exactTime(ms) }, new Date(ms).toLocaleDateString('en-GB', { dateStyle: 'medium' })));
 
 /** Sessions, a row each; `code`: with the code they belong to. */
 export function sessionTable(rows, { label, code = true }) {
@@ -102,8 +103,8 @@ export function sessionTable(rows, { label, code = true }) {
         deviceCell(row),
         code && codeLink(row.hash),
         placeCell(row),
-        whole(row.first_ms),
-        row.state === 'refused' ? h('span', { class: 'two' }, h('span', {}, 'Tried ', timeAgo(row.last_ms, app.now()))) : timeAgo(row.last_ms, app.now()),
+        dayOf(row.first_ms),
+        timeAgo(row.last_ms, app.now()),
         stateBadge(row.state),
         ['active', 'over', 'locked'].includes(row.state)
           ? button('Sign Out', { kind: 'danger small', id: `out-${row.hash.slice(0, 12)}-${row.device}`, label: `Sign Out ${deviceName(row)}, ${shortId(row.device)}`, onclick: () => void askSignOut(row) })
@@ -148,13 +149,13 @@ export function eventList(events, { label, code = true }) {
     'ul',
     { class: 'events', 'aria-label': label },
     ...events.map((event) => {
-      const device = event.device ? [deviceName(event.detail ?? {}), event.detail?.os && event.detail.os !== deviceName(event.detail) ? event.detail.os : null, placeName(event)].filter(Boolean).join(' · ') : '';
-      const about = [code && codeLink(event.hash), device && h('span', { title: `Device ${event.device}` }, device)].filter(Boolean);
+      const device = event.detail ?? {};
+      const about = [code && codeLink(event.hash), ...(event.device ? [h('span', { title: `Device ${event.device}` }, deviceName(device)), device.os === deviceName(device) ? null : device.os, placeName(event)] : [])].filter(Boolean);
       return h(
         'li',
         {},
         h('span', { class: `event-mark ${event.kind === 'limit' || event.kind === 'expired' ? 'warn' : ''}`.trim() }, icon(EVENT_ICONS[event.kind] ?? 'clock')),
-        h('span', { class: 'two' }, h('span', { class: 'one' }, eventText(event, formatExpiry)), about.length > 0 && h('small', {}, ...about.flatMap((part, i) => (i ? [' · ', part] : [part])))),
+        h('span', { class: 'two' }, h('span', { class: 'one' }, eventText(event, formatExpiry)), about.length > 0 && h('small', {}, parts(about))),
         timeAgo(event.at_ms, app.now()),
       );
     }),

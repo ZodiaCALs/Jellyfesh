@@ -213,11 +213,11 @@ function open() {
   $('page-title')?.focus({ preventScroll: true });
 }
 
-/** Goes to another page, keeping what the message line says. */
+/** Goes to another page at once, keeping what the message line says. */
 app.go = (address) => {
-  if (location.hash === address) return;
+  history.pushState(null, '', address);
   keepMessage = true;
-  location.hash = address;
+  open();
 };
 app.remembered = () => rememberedToken() != null;
 app.forgetToken = forgetToken;
@@ -254,8 +254,7 @@ function drawNav() {
 
 /** How the server is, Reload and Sign Out. */
 function drawSideEnd() {
-  const { overview: answer } = app;
-  const [text, tone] = !app.server ? ['No Pro server yet', 'quiet'] : answer.error ? ['Pro server: no answer', 'bad'] : answer.data ? ['Pro server: answering', 'good'] : ['Pro server: asking…', 'quiet'];
+  const [text, tone] = !app.server ? ['No Pro server yet', 'quiet'] : app.answering === null ? ['Pro server', 'quiet'] : app.answering ? ['Pro server: answering', 'good'] : ['Pro server: no answer', 'bad'];
   draw(
     $('side-end'),
     h('a', { class: `chip ${tone}`, href: '#/server', id: 'server-chip' }, h('span', { class: 'dot', 'aria-hidden': 'true' }), text),

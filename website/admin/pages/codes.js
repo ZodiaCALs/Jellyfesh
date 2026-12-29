@@ -77,7 +77,7 @@ export const codes = {
     return [
       pageHead('Codes', {
         line: listLine(),
-        actions: [any && button('Check a Code', { id: 'check-a-code', onclick: () => void checkACode() }), button('New Code', { kind: 'primary', icon: 'plus', id: 'new-code', onclick: () => void newCode() })].filter(Boolean),
+        actions: [any && button('Check a Code', { icon: 'verify', kind: 'folds', id: 'check-a-code', onclick: () => void checkACode() }), any && button('New Code', { kind: 'primary', icon: 'plus', id: 'new-code', onclick: () => void newCode() })].filter(Boolean),
       }),
       any &&
         h(
@@ -145,7 +145,7 @@ const linkClose = (text, href, close) => {
 };
 
 /** Check a Code: what the list says about one that someone holds. */
-export function checkACode() {
+function checkACode() {
   const result = h('p', { id: 'check-result', role: 'status' });
   let done = () => {};
   return dialog({

@@ -6,18 +6,16 @@
 
 import { app, loadOverview, loadSetup, nameServer, startDeploy, testServer, words } from '../app.js';
 import { LIST_FORMAT, namedServer } from '../codes.js';
-import { SECRETS, isReachable, links, setupSteps, tokenLink } from '../deploy.js';
+import { SECRETS, isReachable, links, names, setupSteps, tokenLink } from '../deploy.js';
 import { count, formatTime, number } from '../format.js';
-import { GitHubError } from '../github.js';
 import { SERVER_API, serverStatus } from '../server.js';
-import { act, badge, button, card, copyable, dialog, field, h, icon, linkButton, notice, outsideLink, pageHead, sure, timeAgo } from '../ui.js';
+import { act, badge, button, card, columnsOf, copyable, dialog, field, h, icon, linkButton, notice, outsideLink, pageHead, sure, timeAgo, waiting } from '../ui.js';
 
 const STEPS = ['token', 'secrets', 'deploy', 'use', 'test'];
 
 /** Steps the owner opened or closed by hand. */
 const byHand = new Map();
-/** Whether the token may start the deploy (null until it was tried), and why it could not start. */
-let mayStart = null;
+/** Why the deploy could not be started from here. */
 let startError = '';
 
 const host = (url) => url.replace(/^https?:\/\//, '');
@@ -51,7 +49,7 @@ function secretsStep(to, state) {
   return [
     h('p', {}, 'A secret is a value GitHub keeps for its workflows: nobody can read it again, not even you. Make one for each of these two names: paste the name, paste its value, then choose ', h('strong', {}, 'Add secret'), '.'),
     h('ul', { class: 'secrets' }, ...SECRETS.map((name) => h('li', {}, h('div', {}, copyable(name, { id: `name-${name}`, label: `Copy the Name ${name}` }), h('small', {}, values[name])), h('div', { class: 'end' }, mark(name), linkButton('New Secret', to.newSecret, { outside: true, kind: 'small', id: `new-${name}` }))))),
-    !listed && h('p', { class: 'hint' }, 'This GitHub token can’t list the secrets (it lacks Secrets: Read-only), so this page can’t tell whether they are there. ', outsideLink('See them on GitHub', to.secrets), ', or go on: the deploy says it when one is missing.'),
+    app.setup.data && !listed && h('p', { class: 'hint' }, 'This GitHub token can’t list the secrets (it lacks Secrets: Read-only), so this page can’t tell whether they are there. ', outsideLink('See them on GitHub', to.secrets), ', or go on: the deploy says it when one is missing.'),
     h('div', { class: 'actions' }, button('Check Again', { icon: 'refresh', id: 'check-secrets', onclick: () => void loadSetup() }), state === 'todo' && listed && h('span', { class: 'hint' }, 'After both are added.')),
   ];
 }
@@ -68,16 +66,10 @@ function runSteps(run) {
 
 async function start() {
   const work = async () => {
-    try {
-      const said = await startDeploy();
-      mayStart = true;
-      startError = '';
-      byHand.delete('deploy');
-      return said;
-    } catch (error) {
-      if (error instanceof GitHubError && error.kind === 'access') mayStart = false;
-      throw error;
-    }
+    const said = await startDeploy();
+    startError = '';
+    byHand.delete('deploy');
+    return said;
   };
   // Its step says why it could not start, with the way to start it on GitHub.
   await act(work, {
@@ -145,8 +137,7 @@ async function use(url, keys) {
     throw new Error(`Nothing was published. ${words(error)} A new address can take a few minutes to work.`);
   }
   if (!status.keys) throw new Error('Nothing was published: the server answers, but has no signing key. Deploy it again.');
-  const known = keys.toLowerCase().split(',');
-  if (!known.includes(status.keys.toLowerCase())) throw new Error(`Nothing was published: the server at ${host(url)} has another public key (${status.keys.slice(0, 14)}…) than this one.`);
+  if (!names({ url, keys }, { url, keys: status.keys })) throw new Error(`Nothing was published: the server at ${host(url)} has another public key (${status.keys.slice(0, 14)}…) than this one.`);
   return nameServer({ url, keys });
 }
 
@@ -175,7 +166,7 @@ function useStep(state) {
   if (deployed && state === 'todo') {
     if (named) parts.push(notice('warn', h('p', {}, `The list names ${host(named.url)}; the newest deploy says this one. ${named.url === deployed.url ? 'Its key is new: apps can’t check its answers until the list has it.' : ''}`)));
     parts.push(
-      h('dl', { class: 'facts' }, h('div', { class: 'fact' }, h('dt', {}, 'Address'), h('dd', {}, h('code', {}, deployed.url))), h('div', { class: 'fact' }, h('dt', {}, 'Public Key'), h('dd', {}, h('code', { class: 'hash' }, deployed.keys)))),
+      h('dl', { class: 'facts' }, h('div', { class: 'fact whole' }, h('dt', {}, 'Address'), h('dd', {}, h('code', {}, deployed.url))), h('div', { class: 'fact whole' }, h('dt', {}, 'Public Key'), h('dd', {}, h('code', { class: 'hash' }, deployed.keys)))),
       app.list?.format === LIST_FORMAT && notice('warn', h('p', {}, 'The list is still in v0.1.0’s format. This publishes it in format 2, which apps of v0.1.0 can’t read: they ask their users to update.')),
       h('div', { class: 'actions' }, button('Use This Server', { kind: 'primary', id: 'use-server', onclick: () => void act(() => use(deployed.url, deployed.keys)) }), button('Enter Them by Hand…', { kind: 'ghost', id: 'server-by-hand', onclick: () => void enterByHand() })),
     );
@@ -192,6 +183,7 @@ function findings() {
   const { status } = app;
   const url = app.server?.url;
   if (!url) return [];
+  if (!isReachable(url, app.config.server_url)) return [{ ok: false, text: `This page may only reach servers at workers.dev, so it can’t ask ${host(url)}. Build the website with the variable JF_PRO_SERVER_URL set to that address (docs/github.md). The apps can use the server all the same.` }];
   if (status.loading && !status.data) return [{ ok: null, text: `Asking ${host(url)}…` }];
   if (status.error) return [{ ok: false, text: status.error }];
   if (!status.data) return [];
@@ -200,7 +192,7 @@ function findings() {
   const newest = app.list?.version ?? 0;
   const found = [{ ok: true, text: `It answers at ${host(url)}.` }];
   if (named) {
-    const right = !!keys && named.keys.toLowerCase().split(',').includes(keys.toLowerCase());
+    const right = !!keys && names(named, { url: named.url, keys });
     found.push({ ok: right, text: right ? 'Its public key is the one in the list, so the apps trust its answers.' : `Its public key (${keys ? `${keys.slice(0, 14)}…` : 'none'}) is not the one in the list: the apps don’t trust its answers. Name it again in step 4.` });
   }
   found.push({ ok: admin, text: admin ? 'It takes requests from this page.' : 'It doesn’t take requests from this page: deploy it again with the variable JF_PRO_ADMIN_ORIGIN set to this page’s address.' });
@@ -232,14 +224,15 @@ const SAID = { done: 'Done', todo: 'To do', running: 'Running', failed: 'Failed'
 function steps(states) {
   const to = links(app.repo.repository);
   const contents = { token: () => tokenStep(to), secrets: () => secretsStep(to, states.secrets), deploy: () => deployStep(to, states.deploy), use: () => useStep(states.use), test: () => testStep(states.test) };
-  // Open: what is to do now. What is done or comes later opens by hand.
+  // Open: what is to do now, and, while nobody can see whether the secrets are there, the steps on
+  // both sides of them. What is done or comes later opens by hand.
   const first = STEPS.find((name) => !['done', 'unknown', 'later'].includes(states[name]));
   return h(
     'ol',
     { class: 'steps' },
     ...STEPS.map((name, i) => {
       const state = states[name];
-      const auto = name === first || state === 'running' || state === 'failed' || state === 'unknown' || (name === 'token' && states.secrets === 'unknown') || (name === 'secrets' && first === 'token');
+      const auto = name === first || state === 'running' || state === 'failed' || state === 'unknown' || (states.secrets === 'unknown' && ['token', 'deploy'].includes(name) && state === 'todo') || (name === 'secrets' && first === 'token');
       const open = byHand.get(name) ?? auto;
       const details = h(
         'details',
@@ -276,9 +269,9 @@ function inUse() {
     h(
       'dl',
       { class: 'facts' },
-      h('div', { class: 'fact' }, h('dt', {}, 'Address'), h('dd', {}, copyable(url, { id: 'server-address', label: 'Copy the Address' }))),
-      named && h('div', { class: 'fact' }, h('dt', {}, 'Public Key'), h('dd', {}, copyable(named.keys, { id: 'server-key', label: 'Copy the Public Key', className: 'hash' }))),
-      h('div', { class: 'fact' }, h('dt', {}, 'Known To'), h('dd', {}, named ? 'Every app from v0.1.2 on, through the signed list' : 'Only apps built with its address: the list doesn’t name it yet (step 4)')),
+      h('div', { class: 'fact whole' }, h('dt', {}, 'Address'), h('dd', {}, copyable(url, { id: 'server-address', label: 'Copy the Address' }))),
+      named && h('div', { class: 'fact whole' }, h('dt', {}, 'Public Key'), h('dd', {}, copyable(named.keys, { id: 'server-key', label: 'Copy the Public Key', className: 'hash' }))),
+      h('div', { class: 'fact whole' }, h('dt', {}, 'Known To'), h('dd', {}, named ? 'Every app from v0.1.2 on, through the signed list' : 'Only apps built with its address: the list doesn’t name it yet (step 4)')),
       active !== null && h('div', { class: 'fact' }, h('dt', {}, 'Signed In'), h('dd', {}, count(active, 'device'))),
     ),
     test(),
@@ -317,7 +310,7 @@ function whatNext() {
       'ul',
       { class: 'events wide-text' },
       point('codes', 'A code entered from now on', 'The device signs in as the code is entered. Enter Code says beforehand what is kept.'),
-      point('sessions', 'A device that has a code already', 'Jellyfesh v0.1.2 asks its user once, after a launch, and says what is kept. They have 14 days; then Pro waits until they sign in. Their music is never touched.'),
+      point('sessions', 'A device that has a code already', 'Jellyfesh v0.1.2 and later ask once, after a launch, and say what is kept. The person has 14 days; then Pro waits until they sign in. Their music goes on either way.'),
       point('clock', 'Jellyfesh v0.1.1 and earlier', 'They don’t know this server and go on checking the public list. They don’t show in Sessions.'),
     ),
   );
@@ -329,7 +322,7 @@ function permissions() {
   return card(
     'What Your GitHub Token May Do',
     { id: 'permissions', hint: 'Only the first is needed. Without the others, the steps link to GitHub instead.' },
-    h('ul', { class: 'rows' }, row('Publish the list: codes, the switch, the server', 'Contents: Read and write', true), row('See whether the two secrets are set', 'Secrets: Read-only', listed), row('Start the deploy from this page', 'Actions: Read and write', mayStart)),
+    h('ul', { class: 'rows' }, row('Publish the list: codes, the switch, the server', 'Contents: Read and write', app.may.publish), row('See whether the two secrets are set', 'Secrets: Read-only', listed), row('Start the deploy from this page', 'Actions: Read and write', app.may.start)),
     h('div', { class: 'actions' }, linkButton('Make a Token with All Three', tokenLink(app.repo.repository), { outside: true, id: 'full-token' })),
     h('p', { class: 'hint' }, 'GitHub opens its form with them filled in: choose this repository under Repository access. Then sign out here and sign in with the new token.'),
   );
@@ -343,28 +336,28 @@ export const server = {
     if (app.server && app.overview.stale) void loadOverview();
   },
   view() {
-    const states = setupSteps({ setup: app.setup.data, named: app.list?.server ?? null, status: app.status.data, trusted: app.trusted });
+    // What a server said before it stopped answering proves nothing now.
+    const states = setupSteps({ setup: app.setup.data, named: app.list?.server ?? null, status: app.status.error ? null : app.status.data, trusted: app.trusted });
     const left = STEPS.filter((name) => states[name] !== 'done').length;
     const done = STEPS.length - left;
     return [
-      pageHead('Server', { line: left === 0 ? 'Set up and working' : `Set-up: ${number(done)} of ${STEPS.length} steps done` }),
-      h(
-        'div',
-        { class: 'cards server' },
-        app.server && inUse(),
-        card(
-          left ? 'Set It Up' : 'Its Set-Up',
-          {
-            id: 'set-up',
-            className: 'wide',
-            hint: left ? 'You do this once. The Pro server records each code’s sessions, makes device limits work, and signs devices out. It runs on your own free Cloudflare account; there is no password: your signing key signs every request from this page.' : 'Open a step to do it again: a new token, a new deploy.',
-            side: app.setup.loading && h('span', { class: 'hint', role: 'status' }, 'Asking GitHub…'),
-          },
-          app.setup.error && notice('bad', h('p', {}, app.setup.error), h('div', { class: 'actions' }, button('Try Again', { icon: 'refresh', id: 'setup-again', onclick: () => void loadSetup() }))),
-          steps(states),
-        ),
-        app.list?.server && whatNext(),
-        permissions(),
+      pageHead('Server', { line: !app.setup.data && app.setup.loading ? 'Asking GitHub…' : left === 0 ? 'Set up and working' : `Set-up: ${number(done)} of ${STEPS.length} steps done` }),
+      columnsOf(
+        [
+          app.server && inUse(),
+          card(
+            left ? 'Set It Up' : 'Its Set-Up',
+            {
+              id: 'set-up',
+              hint: left ? 'You do this once. The Pro server records each code’s sessions, makes device limits work, and signs devices out. It runs on your own free Cloudflare account; there is no password: your signing key signs every request from this page.' : 'Open a step to do it again: a new token, a new deploy.',
+              side: app.setup.loading && app.setup.data && h('span', { class: 'hint', role: 'status' }, 'Asking GitHub…'),
+            },
+            app.setup.error && notice('bad', h('p', {}, app.setup.error), h('div', { class: 'actions' }, button('Try Again', { icon: 'refresh', id: 'setup-again', onclick: () => void loadSetup() }))),
+            // Until GitHub has answered nobody knows where the steps stand.
+            app.setup.data || app.setup.error ? steps(states) : waiting(5),
+          ),
+        ],
+        [app.list?.server && whatNext(), permissions()],
       ),
     ];
   },

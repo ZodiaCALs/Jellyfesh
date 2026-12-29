@@ -397,6 +397,9 @@ describe('which step comes next', () => {
   it('asks to name a server again when a newer deploy says another address or key', () => {
     const moved = { url: 'https://jellyfesh-pro.other.workers.dev', keys: SERVER.keys };
     expect(next({ ...set, run: ran({ deployed: moved }), deployed: moved }, { named: SERVER })).toBe('done done done todo todo');
+    // While the server's key changes the list has both: either is the one that was deployed.
+    const both = { url: SERVER.url, keys: `${SERVER.keys},2:${'8'.repeat(64)}` };
+    for (const keys of both.keys.split(',')) expect(next({ ...set, run: ran({ deployed: SERVER }), deployed: { url: SERVER.url, keys } }, { named: both })).toBe('done done done done todo');
     // Named by hand, and GitHub shows no run: that is fine too.
     expect(next(unseen, { named: SERVER })).toBe('done done done done todo');
   });

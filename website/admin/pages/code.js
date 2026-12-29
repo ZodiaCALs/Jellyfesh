@@ -13,9 +13,9 @@ import { answered, historyOf, sessionTable, statusBadge, uses } from './parts.js
 /** The code shown on its page: its hash and its text, gone when the page is left. */
 let shown = null;
 
-/** A fact with its Edit button beside it. */
-function fact(term, value, edit = null) {
-  return h('div', { class: 'fact' }, h('dt', {}, term), h('dd', {}, h('span', { class: 'fact-value' }, value), edit));
+/** A fact with its Edit button beside it; `whole`: over the whole line on a phone. */
+function fact(term, value, edit = null, { whole = false } = {}) {
+  return h('div', { class: `fact${whole ? ' whole' : ''}` }, h('dt', {}, term), h('dd', {}, h('span', { class: 'fact-value' }, value), edit));
 }
 
 const editButton = (what, id, onclick, disabled = false) => iconButton('pencil', `Edit ${what}`, { id, kind: 'ghost small', onclick, disabled });
@@ -66,11 +66,11 @@ function facts(entry, active) {
   const note = app.notes.get(entry.hash);
   return card(
     'Details',
-    { id: 'details' },
+    { id: 'details', className: 'wide' },
     h(
       'dl',
       { class: 'facts' },
-      fact('Code', codeValue(entry)),
+      fact('Code', codeValue(entry), null, { whole: true }),
       fact('Note', note === null ? h('em', {}, 'Sealed with another key') : note || h('span', { class: 'quiet' }, 'No note'), editButton('Note', 'edit-note', () => void editNote(entry), note === null)),
       fact('Expires', entry.expires_ms != null ? `After ${formatExpiry(entry.expires_ms)} (UTC)` : 'Never', editButton('Expiry', 'edit-expiry', () => void editExpiry(entry))),
       fact(
@@ -80,7 +80,7 @@ function facts(entry, active) {
       ),
       fact('Signed In On', !app.server ? h('span', { class: 'quiet' }, 'No Pro server') : active == null ? '—' : meter(active, entry.devices ?? null)),
       fact('Added', entry.added ? formatDay(entry.added) : '—'),
-      fact('Fingerprint', h('code', { class: 'hash', title: 'The code’s hash: what the public list holds in place of the code.' }, entry.hash)),
+      fact('Fingerprint', h('code', { class: 'hash', title: 'The code’s hash: what the public list holds in place of the code.' }, entry.hash), null, { whole: true }),
     ),
   );
 }
@@ -100,7 +100,7 @@ function lockCard(entry, rows) {
   };
   return card(
     'This Code Has No Lock',
-    { id: 'lock', className: 'attention', hint: 'It was made before v0.1.1. It works, and devices sign in with it, but the Pro server can’t tell its holder from someone who only read the public list. So a device limit can’t apply to it, until it has a lock.' },
+    { id: 'lock', className: 'wide', hint: 'It was made before v0.1.1. It works, and devices sign in with it, but the Pro server can’t tell its holder from someone who only read the public list. So a device limit can’t apply to it, until it has a lock.' },
     h(
       'ul',
       { class: 'ways' },
@@ -189,9 +189,7 @@ async function askRemove(hash) {
 
 async function askDelete(hash) {
   const yes = await sure({ title: 'Delete This Code for Good?', text: 'It leaves the list with its note and the copy of the code, and the Pro server forgets its devices and history. This can’t be undone.', action: 'Delete for Good' });
-  if (!yes) return;
-  const done = await act(() => deleteCode(hash));
-  if (done) app.go('#/codes');
+  if (yes) await act(() => deleteCode(hash));
 }
 
 export const code = {
