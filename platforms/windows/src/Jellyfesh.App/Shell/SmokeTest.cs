@@ -376,20 +376,6 @@ internal static class SmokeTest
         return loaded.Task;
     }
 
-    /// <summary>Every <typeparamref name="T"/> that is made in <paramref name="root"/>, none inside another.</summary>
-    internal static IEnumerable<T> All<T>(DependencyObject root)
-        where T : DependencyObject
-    {
-        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
-        {
-            var child = VisualTreeHelper.GetChild(root, i);
-            foreach (var found in child is T wanted ? [wanted] : All<T>(child))
-            {
-                yield return found;
-            }
-        }
-    }
-
     /// <summary>Completes after <paramref name="count"/> frames have been rendered.</summary>
     internal static Task FramesAsync(int count)
     {

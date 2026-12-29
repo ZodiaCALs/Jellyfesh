@@ -65,7 +65,13 @@ internal static class WelcomeDialog
         // Only a guide that was shown counts as seen (another dialog may be open: ShellPlatform shows
         // one at a time and skips the rest).
         var opened = false;
-        dialog.Opened += (_, _) => opened = true;
+        dialog.Opened += (_, _) =>
+        {
+            opened = true;
+
+            // Enter goes on: WinUI gives the focus to the first link in it.
+            Visuals.All<Button>(dialog).FirstOrDefault(b => b.Name == "CloseButton")?.Focus(FocusState.Programmatic);
+        };
         Current = dialog;
         try
         {

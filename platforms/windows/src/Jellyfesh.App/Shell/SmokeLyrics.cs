@@ -220,7 +220,7 @@ internal sealed class SmokeLyrics(MainWindow window, SmokeScreenshots shots)
 
     /// <summary>The lines that are made, in Now Playing.</summary>
     private List<LyricLineView> Views() =>
-        SmokeTest.All<LyricLineView>(window.NowPlayingElement).Where(l => l is { Line: not null, ActualHeight: > 0 }).ToList();
+        Visuals.All<LyricLineView>(window.NowPlayingElement).Where(l => l is { Line: not null, ActualHeight: > 0 }).ToList();
 
     /// <summary>A line's middle, as a share of the pane's height.</summary>
     private static double Place(FrameworkElement line)

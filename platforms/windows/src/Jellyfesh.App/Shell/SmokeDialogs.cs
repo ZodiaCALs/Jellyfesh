@@ -146,7 +146,7 @@ internal sealed class SmokeDialogs(MainWindow window, SmokeScreenshots? shots, S
     private static void CheckAccent(ContentDialog dialog, string name)
     {
         var accent = ((SolidColorBrush)Application.Current.Resources["JfAccent"]).Color;
-        foreach (var track in SmokeTest.All<ToggleSwitch>(dialog).Where(s => s is { IsOn: true, IsEnabled: true, ActualWidth: > 0 }).SelectMany(SmokeTest.All<Rectangle>).Where(r => r.Name == "SwitchKnobBounds"))
+        foreach (var track in Visuals.All<ToggleSwitch>(dialog).Where(s => s is { IsOn: true, IsEnabled: true, ActualWidth: > 0 }).SelectMany(Visuals.All<Rectangle>).Where(r => r.Name == "SwitchKnobBounds"))
         {
             Require(track.Fill is SolidColorBrush fill && fill.Color == accent, $"a switch in {name} has another colour than the theme's accent");
         }

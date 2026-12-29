@@ -75,24 +75,7 @@ public partial class JfPage : Page
     {
         protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Pane;
 
-        protected override string GetNameCore() => Title(page) ?? base.GetNameCore();
-
-        private static string? Title(DependencyObject element)
-        {
-            if (element is TextBlock text && AutomationProperties.GetHeadingLevel(text) == AutomationHeadingLevel.Level1)
-            {
-                return text.Text;
-            }
-
-            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(element); i++)
-            {
-                if (Title(VisualTreeHelper.GetChild(element, i)) is { } title)
-                {
-                    return title;
-                }
-            }
-
-            return null;
-        }
+        protected override string GetNameCore() =>
+            Visuals.All<TextBlock>(page).FirstOrDefault(t => AutomationProperties.GetHeadingLevel(t) == AutomationHeadingLevel.Level1)?.Text ?? base.GetNameCore();
     }
 }

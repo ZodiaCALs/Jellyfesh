@@ -94,7 +94,7 @@ internal sealed class SmokeShortcuts(MainWindow window, SmokeScreenshots shots, 
     /// <summary>Scrolls a row's button this far down the page. The rows are made as they come into view, so it goes down the page until there it is.</summary>
     private static async Task<FrameworkElement> ShowAsync(SettingsPage settings, ShortcutField row, double down)
     {
-        Button? Find() => SmokeTest.All<Button>(settings).FirstOrDefault(b => b.Command == row.ListenCommand);
+        Button? Find() => Visuals.All<Button>(settings).FirstOrDefault(b => b.Command == row.ListenCommand);
         var button = Find();
         for (var offset = 0.0; button is null && settings.ScrollToForSmokeTest(offset); offset += 300)
         {

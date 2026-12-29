@@ -99,7 +99,7 @@ internal sealed class SmokeLayouts(MainWindow window, SmokeScreenshots shots, Sm
     /// <summary>Every entry a section of Compact Home holds shows: none stands below its section or beside it.</summary>
     private void CheckCompactHome()
     {
-        var shelves = SmokeTest.All<CompactShelf>(window.ContentRoot).Where(s => s is { ActualWidth: > 0, ActualHeight: > 0 }).ToList();
+        var shelves = Visuals.All<CompactShelf>(window.ContentRoot).Where(s => s is { ActualWidth: > 0, ActualHeight: > 0 }).ToList();
         Require(shelves.Count > 0, "Compact Home shows no section of small rows");
         foreach (var shelf in shelves)
         {
@@ -168,7 +168,7 @@ internal sealed class SmokeLayouts(MainWindow window, SmokeScreenshots shots, Sm
 
         window.ShowSection("albums");
         await SmokeTest.FramesAsync(3);
-        var album = SmokeTest.All<GridViewItem>(window.ShownPage!).First(card => card is { ActualWidth: > 0, Content: AlbumItem { IsLoaded: true } });
+        var album = Visuals.All<GridViewItem>(window.ShownPage!).First(card => card is { ActualWidth: > 0, Content: AlbumItem { IsLoaded: true } });
         await SmokeDesktop.PointAtAsync(window, album, 0.3, 0.2);
         await SmokeDesktop.ClickAsync();
         await SmokeTest.UntilAsync(() => window.ShownPage is Views.AlbumPage { IsLoaded: true }, "a click on an album opens it");
