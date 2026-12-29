@@ -202,8 +202,13 @@ mod imp {
                 return;
             };
             let bounds = graphene::Rect::new(0.0, 0.0, w.width, w.height);
-            let radius = graphene::Size::new(w.corner, w.corner);
-            let outline = gsk::RoundedRect::new(bounds, radius, radius, radius, radius);
+            let rounded = |by: f32| {
+                let corner = (w.corner - by).max(0.0);
+                let corner = graphene::Size::new(corner, corner);
+                let rect = graphene::Rect::new(by, by, w.width - 2.0 * by, w.height - 2.0 * by);
+                gsk::RoundedRect::new(rect, corner, corner, corner, corner)
+            };
+            let outline = rounded(0.0);
             let theme = style::style();
             let child = |widget: &gtk::Widget| {
                 if widget.is_visible() && widget.is_child_visible() {
@@ -211,10 +216,14 @@ mod imp {
                 }
             };
             snapshot.push_rounded_clip(&outline);
-            snapshot.append_color(&theme.rgba("glass.cloud"), &bounds);
-            child(p.cover.upcast_ref());
             let ring = w.progress == MiniWindowProgress::Ring;
             let over_cover = w.layout == MiniPlayerLayout::Cover;
+            // Under a cover the card stops short of the edge: the light of it
+            // would show through the smoothed corners as a line.
+            snapshot.push_rounded_clip(&rounded(if over_cover { 1.0 } else { 0.0 }));
+            snapshot.append_color(&theme.rgba("glass.cloud"), &bounds);
+            snapshot.pop();
+            child(p.cover.upcast_ref());
             let controls = self.controls.get();
             if !over_cover || controls > 0.0 {
                 if over_cover {
