@@ -19,8 +19,8 @@ struct TopBar: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            WindowButtonsRoom(holds: !router.nowPlayingShown, depth: ShellLayout.margin + ShellLayout.topBarHeight,
-                              fullScreen: $fullScreen)
+            WindowButtonsRoom(holds: !router.nowPlayingShown, holdsNow: { [router] in !router.nowPlayingShown },
+                              depth: ShellLayout.margin + ShellLayout.topBarHeight, fullScreen: $fullScreen)
                 .frame(width: fullScreen ? 0 : nil)
                 .padding(.leading, fullScreen ? Self.inset : Tokens.Space.s5)
                 .padding(.trailing, fullScreen ? 0 : Tokens.Space.s3)

@@ -145,6 +145,7 @@ final class ScreenshotTests: XCTestCase {
         }
 
         // The rest, each from the library's Home and back (ScreenshotScenes.swift).
+        let ownButtons = Self.buttonsMiddle(of: stage.window)
         for scene in ScreenshotScene.all {
             putBack(model, sample: sample, props: stage.props)
             // The page of the scene before goes, with how far it was scrolled and what was open in it.
@@ -152,6 +153,7 @@ final class ScreenshotTests: XCTestCase {
             scene.setUp(model, sample, stage.props)
             await shoot(scene.name, window: stage, size: scene.size, dark: scene.dark, scrolled: scene.scrolled,
                         then: scene.then, looksAt: scene.looksAt, folder: folder, probe: false)
+            checkButtons(of: stage.window, model: model, system: ownButtons, scene: scene.name)
         }
 
         await shootMiniPlayers(sample: sample, folder: folder)
@@ -443,6 +445,7 @@ final class ScreenshotTests: XCTestCase {
             let look = real.look.state
             let (sources, pro) = (real.sources.sources, real.pro.state)
             let frame = window.frame
+            let ownButtons = Self.buttonsMiddle(of: window)
             let props = SceneProps()
             for scene in ScreenshotScene.all where scene.inOwnWindow {
                 putBack(real, sample: sample, props: nil, sources: sources, pro: pro)
@@ -464,6 +467,7 @@ final class ScreenshotTests: XCTestCase {
                 await drawAgain(shown)
                 save(shown, as: folder.appendingPathComponent("\(scene.name)-sample-data.png"))
                 if let place = scene.looksAt { noteLayers(at: place, of: shown) }
+                checkButtons(of: window, model: real, system: ownButtons, scene: scene.name)
             }
             putBack(real, sample: sample, props: nil, sources: sources, pro: pro)
             NSApplication.shared.appearance = nil
@@ -508,6 +512,30 @@ final class ScreenshotTests: XCTestCase {
         if !missing.isEmpty {
             note("drawn only the second time: \(missing.pixels) pixels within \(missing.box)")
         }
+    }
+
+    /// How far from the window's top the middles of its three buttons are.
+    private static func buttonsMiddle(of window: NSWindow) -> CGFloat? {
+        guard let button = TitleBarButtons(window)?.buttons.first else { return nil }
+        return window.frame.height - button.convert(button.bounds, to: nil).midY
+    }
+
+    /// The window's buttons stand in the top bar while it shows, and at the system's places otherwise: over Now
+    /// Playing they would lie on Library.
+    private func checkButtons(of window: NSWindow, model: AppModel, system: CGFloat?, scene: String) {
+        guard let system, let middle = Self.buttonsMiddle(of: window) else {
+            XCTFail("\(scene): a window without its buttons")
+            return
+        }
+        let inBar = model.router.places == .topBar && !model.router.nowPlayingShown
+        let expected = inBar ? ShellLayout.margin + ShellLayout.topBarHeight / 2 : system
+        func rooms(in view: NSView) -> [Bool] {
+            view.subviews.flatMap { child in
+                (child as? WindowButtonsRoom.RoomView).map { [$0.holds] } ?? rooms(in: child)
+            }
+        }
+        XCTAssertEqual(middle, expected, accuracy: 1, "\(scene): the window's buttons, "
+            + "\(String(describing: TitleBarButtons(window)?.places)), held: \(window.contentView.map(rooms) ?? [])")
     }
 
     /// What the app has at a place of the window, beside what the picture shows there.

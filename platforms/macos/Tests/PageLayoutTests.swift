@@ -2,6 +2,7 @@
 // and Home's Compact layout (ADR-0050).
 
 import AppKit
+import SwiftUI
 import XCTest
 @testable import Jellyfesh
 
@@ -230,5 +231,65 @@ final class TitleBarButtonsTests: XCTestCase {
 
         room.removeFromSuperview()
         XCTAssertEqual(title.places, system, "the system's places come back")
+    }
+
+    /// The real bar, as Now Playing opens over it and closes.
+    func testNowPlayingHasTheButtonsAtTheSystemsPlaces() async throws {
+        let model = AppModel(client: FakeCoreClient())
+        model.start()
+        let window = makeWindow()
+        defer {
+            window.close()
+            model.shutdown()
+        }
+        let system = try XCTUnwrap(TitleBarButtons(window)).places
+        let bar = VStack(spacing: 0) {
+            TopBar()
+                .padding([.leading, .top, .trailing], ShellLayout.margin)
+            Spacer(minLength: 0)
+        }
+        window.contentView = NSHostingView(rootView: bar.ignoresSafeArea().stores(model))
+        window.setContentSize(CGSize(width: 900, height: 640))
+        window.orderFrontRegardless()
+        func inBar() -> Bool {
+            TitleBarButtons(window).map { abs(middle(of: $0.buttons[0], in: window).y - 40) < 1 } ?? false
+        }
+        await eventually { inBar() }
+        model.router.showNowPlaying(true, reduceMotion: true)
+        await eventually { TitleBarButtons(window)?.places == system }
+        model.router.showNowPlaying(false, reduceMotion: true)
+        await eventually { inBar() }
+    }
+
+    func testTheSystemsPlacesComeBackWhateverHappenedInTheBar() throws {
+        let window = makeWindow()
+        defer { window.close() }
+        let content = NSView(frame: CGRect(x: 0, y: 0, width: 900, height: 640))
+        window.contentView = content
+        window.orderFrontRegardless()
+        let system = try XCTUnwrap(TitleBarButtons(window)).places
+        func makeRoom() -> WindowButtonsRoom.RoomView {
+            let room = WindowButtonsRoom.RoomView(frame: CGRect(x: 32, y: 640 - 68, width: 54, height: 56))
+            room.autoresizingMask = [.minYMargin]
+            room.depth = 68
+            content.addSubview(room)
+            room.holds = true
+            room.place()
+            return room
+        }
+        let first = makeRoom()
+        // The bar is made anew: its room is there before the old one goes.
+        let second = makeRoom()
+        first.removeFromSuperview()
+        second.place()
+        XCTAssertEqual(middle(of: try XCTUnwrap(TitleBarButtons(window)).buttons[0], in: window).y, 40, accuracy: 0.5)
+        // Another page has another title, for which AppKit may make its strip anew.
+        window.title = "Settings"
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.2))
+        // Now Playing covers the bar.
+        second.holds = false
+        XCTAssertEqual(try XCTUnwrap(TitleBarButtons(window)).places, system)
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.2))
+        XCTAssertEqual(try XCTUnwrap(TitleBarButtons(window)).places, system, "and they stay there")
     }
 }

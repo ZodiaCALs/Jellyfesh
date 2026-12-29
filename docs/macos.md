@@ -134,9 +134,9 @@ page but for the opaque middles in it, in both drawings. The app's layers were w
 places had in common were two shadows, one around the other, for which all that is in them is drawn aside
 twice. So a shape in one colour has one shadow (`wideElevation` in `Design/Glass.swift`), and a cover's two
 are cast by its shape behind it (`ShapeShadow`). Glass keeps the two, one around the other: a single one
-would fall from each word on it. A scene can ask about a place (`looksAt`), and `diagnostics.txt` lists the
-layers that the app has at it (`Tests/WindowLayers.swift`). Now and then a single word is still missing in
-one of these pictures.
+would fall from each word on it. In a few of these pictures something on the glass is still missing: a word,
+a control, once the player bar. A scene can ask about a place (`looksAt`), and `diagnostics.txt` lists the
+layers that the app has at it (`Tests/WindowLayers.swift`).
 
 ## v0.0.8: Jellyfesh Web's layout
 

@@ -81,6 +81,9 @@ struct TitleBarButtons {
 struct WindowButtonsRoom: NSViewRepresentable {
     /// Off while Now Playing covers the bar, whose own top row starts beside the system's places.
     var holds: Bool
+    /// The same, asked whenever the buttons are looked at: for a bar that is made in the moment Now Playing opens,
+    /// `holds` is from before.
+    var holdsNow: @MainActor () -> Bool
     /// The strip reaches this far down from the window's top.
     var depth: CGFloat
     /// The window is in full screen, where its buttons are not in the bar and need no room.
@@ -96,6 +99,7 @@ struct WindowButtonsRoom: NSViewRepresentable {
     func updateNSView(_ view: RoomView, context: Context) {
         view.onFullScreen = { fullScreen = $0 }
         view.depth = depth
+        view.holdsNow = holdsNow
         view.holds = holds
         view.place()
     }
@@ -111,6 +115,7 @@ struct WindowButtonsRoom: NSViewRepresentable {
     final class RoomView: NSView {
         var onFullScreen: ((Bool) -> Void)?
         var depth: CGFloat = 0
+        var holdsNow: @MainActor () -> Bool = { true }
         var holds = false {
             didSet { if !holds { release() } }
         }
@@ -164,8 +169,6 @@ struct WindowButtonsRoom: NSViewRepresentable {
                 center.removeObserver(self, name: NSView.frameDidChangeNotification, object: nil)
             }
             watched = title.strip
-            // The new strip has places of its own.
-            system = nil
             for view in [title.strip, title.buttons[0]] {
                 view.postsFrameChangedNotifications = true
                 center.addObserver(self, selector: #selector(stripChanged(_:)), name: NSView.frameDidChangeNotification,
@@ -178,23 +181,47 @@ struct WindowButtonsRoom: NSViewRepresentable {
             place()
         }
 
-        /// Moves the buttons into the room, if they are to be there and are not.
+        /// Moves the buttons into the room, if they are to be there and are not, or back.
         func place() {
-            guard holds, !releasing, !leaving, let window, !window.styleMask.contains(.fullScreen), bounds.width > 0,
+            guard !releasing, !leaving else { return }
+            guard holds, holdsNow() else {
+                release()
+                return
+            }
+            guard let window, !window.styleMask.contains(.fullScreen), bounds.width > 0,
                   let title = TitleBarButtons(window), let top = title.strip.superview?.bounds.maxY else { return }
             watch(title)
-            if system == nil { system = title.places }
+            if system == nil { system = Self.system(of: window, now: title.places) }
             let room = convert(bounds, to: nil)
             title.place(at: CGPoint(x: room.minX, y: top - room.midY), depth: depth)
         }
 
-        /// Gives the buttons back to the system's places.
+        /// The system's places in a window, from before a room first moved its buttons. They are the same for as long
+        /// as there is the window; read again later, they could be the bar's: AppKit takes the buttons into a new
+        /// strip as they are, and a new room may come before the old one goes.
+        private static func system(of window: NSWindow, now places: TitleBarButtons.Places) -> TitleBarButtons.Places {
+            if let before = known.object(forKey: window) { return before.places }
+            known.setObject(Known(places), forKey: window)
+            return places
+        }
+
+        private static let known = NSMapTable<NSWindow, Known>.weakToStrongObjects()
+
+        private final class Known {
+            let places: TitleBarButtons.Places
+            init(_ places: TitleBarButtons.Places) { self.places = places }
+        }
+
+        /// Gives the buttons back to the system's places, also those that an earlier room of the window left in the
+        /// bar. Nothing changes when they are there already, nor in full screen, where they are the system's.
         func release() {
-            guard let system else { return }
-            self.system = nil
+            let kept = system
+            system = nil
             guard let window, let title = TitleBarButtons(window) else { return }
+            let full = leaving || window.styleMask.contains(.fullScreen)
+            guard let places = kept ?? (full ? nil : Self.known.object(forKey: window)?.places) else { return }
             releasing = true
-            title.restore(system)
+            title.restore(places)
             releasing = false
         }
 
