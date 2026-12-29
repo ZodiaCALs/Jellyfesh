@@ -9,27 +9,21 @@ struct QualityBadge: View {
     var content: QualityMenuContent
     var choose: (StreamingQualityOption) -> Void
 
-    @Environment(\.palette) private var palette
-    @State private var hovering = false
     @State private var open = false
+
+    /// The badge at its widest; longer words end in an ellipsis.
+    static let widest: CGFloat = 132
 
     var body: some View {
         Button {
             open.toggle()
         } label: {
-            Text(content.badge)
-                .lookFont(size: 12, weight: .semibold)
-                .lineLimit(1)
-                .foregroundStyle(palette[Tokens.Ink.ink90])
-                .padding(.horizontal, 10)
-                .frame(height: 28)
-                .frame(maxWidth: 132)
-                .background(Capsule().fill(palette[hovering || open ? Tokens.Line.fillHover : Tokens.Line.fill]))
-                .contentShape(Capsule())
+            AtMost(width: Self.widest - 2 * PillSize.small.padding) {
+                Text(content.badge)
+            }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pillSmall)
         .fixedSize()
-        .onHover { hovering = $0 }
         .accessibilityLabel(Text("Quality: \(content.badge)"))
         .help(Text("Streaming Quality"))
         .popover(isPresented: $open, arrowEdge: .top) {

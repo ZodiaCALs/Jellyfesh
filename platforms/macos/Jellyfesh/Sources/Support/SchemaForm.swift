@@ -7,8 +7,9 @@
 // ordered checklists (arrays of choices with `uniqueItems`, whose value lists the shown items in
 // order) and `x-jf-group` headings for consecutive properties. Profile 1.6 (ADR-0039) adds fonts
 // (`"format": "font"`: one of the `oneOf` presets or the family name of an installed font, in a
-// searchable picker). Other property types are skipped; properties keep the schema's order. The
-// core validates and stores what is sent.
+// searchable picker). Profile 1.7 (ADR-0052) adds shortcut keys (`"format": "shortcut"`), recorded in the
+// app and shown only where the core has a row for them. Other property types are skipped; properties keep
+// the schema's order. The core validates and stores what is sent.
 
 import Foundation
 
@@ -28,6 +29,8 @@ struct SchemaField: Identifiable, Equatable {
         case checklist([Choice])
         /// A font: one of the presets, or an installed family's name (FontChoices).
         case font(presets: [Choice])
+        /// A command's shortcut key; the core says which command, and what its keys are (`KeySetting`).
+        case shortcut
     }
 
     struct Choice: Hashable {
@@ -82,6 +85,12 @@ enum SchemaForm {
             ))
         }
         return fields
+    }
+
+    /// The fields a form shows: a shortcut setting only when the core has a row for its name.
+    static func shown(_ fields: [SchemaField], keys: [KeySetting]) -> [SchemaField] {
+        let known = Set(keys.map(\.setting))
+        return fields.filter { $0.kind != .shortcut || known.contains($0.key) }
     }
 
     /// The fields under their headings: consecutive fields with the same group together.
@@ -214,6 +223,9 @@ enum SchemaForm {
         }
         if type == "string", property["format"]?.stringValue == "font" {
             return .font(presets: choices(property) ?? [])
+        }
+        if type == "string", property["format"]?.stringValue == "shortcut" {
+            return .shortcut
         }
         if let options = choices(property) {
             return .choice(options)

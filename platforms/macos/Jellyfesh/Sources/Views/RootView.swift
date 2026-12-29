@@ -1,6 +1,7 @@
 // The main window, in Jellyfesh Web's layout (ADR-0023): the field behind everything; from 761 pt
-// wide the floating sidebar panel beside the pages, up to 760 pt the pages over the phone tabs;
-// the player floating over every page, Settings included; Now Playing opening over everything.
+// wide the floating sidebar panel beside the pages (or the icon rail there, or the top bar above
+// them, ADR-0050), up to 760 pt the pages over the phone tabs; the player floating over every page,
+// Settings included; Now Playing opening over everything.
 // The window frame and its title-bar controls stay the system's (a hidden title bar over the
 // field). Every view below gets the theme's palette for the window's appearance and the effects
 // the system and the person allow.
@@ -18,6 +19,7 @@ struct RootView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.openWindow) private var openWindow
     /// The name typed for a New Playlist….
     @State private var playlistName = ""
 
@@ -50,6 +52,9 @@ struct RootView: View {
         .overlay(alignment: .top) {
             ToastOverlay()
         }
+        .overlay {
+            OpeningOverlay()
+        }
         .background {
             WindowVisibilityReader(onChange: { visible in
                 system.windowVisible = visible
@@ -73,16 +78,19 @@ struct RootView: View {
         .sheet(item: Binding(get: { model.aiSorting.request },
                              set: { if $0 == nil { model.aiSorting.close() } })) { request in
             SortPlaylistSheet(request: request)
+                .sheetGround()
         }
         // Download's sheet while Ask Each Time is on (ADR-0041).
         .sheet(item: Binding(get: { model.downloads.sheet },
                              set: { if $0 == nil { model.downloads.closeSheet() } })) { request in
             DownloadSheet(request: request)
+                .sheetGround()
         }
         // A CSV playlist import: its progress, then what it found (ADR-0031).
         .sheet(isPresented: Binding(get: { model.library.playlistImport != nil },
                                     set: { if !$0 { model.library.dismissPlaylistImport() } })) {
             PlaylistImportSheet()
+                .sheetGround()
         }
         .audioConsentQuestion(model.aiLyrics)
         .onChange(of: model.library.newPlaylist?.id) { _, _ in
@@ -93,6 +101,9 @@ struct RootView: View {
         .proSheet(in: .main)
         .getInfoSheet()
         .welcomeSheet()
+        .pluginGuideSheet()
+        .signInOffer()
+        .stillForPictures(system.picture)
         .environment(\.palette, palette)
         .environment(\.effects, effects)
         .environment(\.look, style)
@@ -116,6 +127,7 @@ struct RootView: View {
             }
         }
         .task {
+            model.openMainWindow = { [openWindow] in openWindow(id: JellyfeshApp.mainWindowID) }
             model.start()
         }
         .onDisappear {
@@ -135,31 +147,70 @@ struct RootView: View {
         let solid = reduceTransparency || contrast == .increased || system.lowPower || reduceEffects
             || transparency <= 0.001
         return Effects(
-            reduceMotion: reduceMotion,
+            reduceMotion: system.picture?.reduceMotion ?? reduceMotion,
             solidGlass: solid,
             reduceEffects: reduceEffects,
             windowVisible: system.windowVisible,
             transparency: transparency,
-            panelMaterial: PanelMaterial.shown(chosen: settings.current.panelMaterial, solidGlass: solid)
+            panelMaterial: PanelMaterial.shown(chosen: settings.current.panelMaterial, solidGlass: solid),
+            still: system.picture != nil
         )
     }
 }
 
-/// Jellyfesh Web's layout for the window's width (ShellLayout): the floating sidebar panel beside
-/// the pages from 761 pt, the pages alone (over the phone tabs) up to 760 pt; the field behind both.
+extension View {
+    /// Every change shows at once while pictures are taken; without them, as it is.
+    func stillForPictures(_ picture: PictureMode?) -> some View {
+        transaction { transaction in
+            guard picture != nil else { return }
+            transaction.animation = nil
+            transaction.disablesAnimations = true
+        }
+    }
+}
+
+/// Jellyfesh Web's layout for the window's width (ShellLayout): from 761 pt the places in a floating
+/// panel beside the pages (the sidebar or the icon rail) or above them (the top bar), as the person
+/// chose; the pages alone (over the phone tabs) up to 760 pt; the field behind all of it.
 struct AppShell: View {
+    @Environment(SettingsStore.self) private var settings
+    @Environment(Router.self) private var router
+    @Environment(\.look) private var look
     /// The window's width, once measured (the default window's until then).
     @State private var width: CGFloat?
 
     var body: some View {
-        let layout = ShellLayout(width: width ?? 1180)
+        let layout = ShellLayout(width: width ?? 1180, navigation: settings.current.navigation)
         HStack(spacing: 0) {
-            if layout.showsSidebar {
+            switch layout.places {
+            case .sidebar:
                 SidebarPanel()
                     .padding([.leading, .top, .bottom], ShellLayout.margin)
+            case .rail:
+                IconRail()
+                    .padding([.leading, .top, .bottom], ShellLayout.margin)
+            case .topBar, .tabs:
+                EmptyView()
             }
-            ContentColumn(layout: layout)
+            VStack(spacing: 0) {
+                if layout.places == .topBar {
+                    TopBar()
+                        .padding([.leading, .top, .trailing], ShellLayout.margin)
+                }
+                ContentColumn(layout: layout)
+            }
+            // The top bar takes the title bar's place, with the window's buttons in it.
+            .ignoresSafeArea(.container, edges: layout.places == .topBar ? .top : [])
         }
+        .onChange(of: layout.places, initial: true) { _, places in
+            router.places = places
+        }
+        .onChange(of: layout.searchInBar(for: look), initial: true) { _, inBar in
+            router.searchInBar = inBar
+        }
+        // The window's size, whatever the page asks for: measured with a page that is wider than a
+        // narrow window, the layout would change back and forth between the tabs and the panel.
+        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topLeading)
         .nowPlayingFrame("shell")
         .background {
             MistyField()
@@ -217,7 +268,8 @@ struct ContentColumn: View {
             router.pathChanged(from: old, to: new)
         }
         .mask {
-            PlayerFadeMask(playerZone: ShellLayout.bottomZone(playerHeight: playerHeight, tabs: layout.showsTabs))
+            PlayerFadeMask(playerZone: ShellLayout.bottomZone(playerHeight: playerHeight, tabs: layout.showsTabs),
+                           top: layout.places == .topBar ? ShellLayout.topBarFade : 0)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 0) {

@@ -79,6 +79,15 @@ enum SidebarItem: Hashable, CaseIterable {
         }
         return entries
     }
+
+    /// The top bar's places (ADR-0050): the panel's in their order, without the line, and without
+    /// Search, which its search field stands for.
+    static func barPlaces(for look: LookStyle) -> [SidebarItem] {
+        panelEntries(for: look).compactMap { entry in
+            guard case .place(let item) = entry, item != .search else { return nil }
+            return item
+        }
+    }
 }
 
 /// A row of the sidebar panel: a place, or the line between the library and Search and Sources.
@@ -165,6 +174,15 @@ final class Router {
     var panel: NowPlayingPanel = .lyrics
     /// Bumped to move keyboard focus into the search field.
     private(set) var searchFocusRequest = 0
+    /// The last request has not reached a field yet.
+    @ObservationIgnored private var searchFocusWaits = false
+    /// Where the window's layout has the places (AppShell says so).
+    var places = ShellLayout.Places.sidebar
+    /// The search field is the top bar's (ADR-0050; AppShell says so too): Search's page has none of
+    /// its own then.
+    var searchInBar = false
+    /// Where typing in the top bar's field opened Search from; Esc in the empty field goes back.
+    @ObservationIgnored private var beforeSearch: (place: SidebarItem, path: [Route])?
     /// Get Info's sheet, while it is open.
     var infoRequest: InfoRequest?
     /// The page going back closed last: the card that opened it takes the keyboard focus again
@@ -175,10 +193,18 @@ final class Router {
 
     func select(_ item: SidebarItem) {
         if item.isLibraryPlace { libraryPlace = item }
+        if item != .search { beforeSearch = nil }
         guard item != selection || !path.isEmpty else { return }
         if item != selection { placeChanged = true }
         selection = item
         path = []
+    }
+
+    /// A place chosen in the sidebar panel, the icon rail or the top bar: it shows, and Now Playing
+    /// closes over it.
+    func show(_ item: SidebarItem) {
+        showNowPlaying(false, reduceMotion: true)
+        select(item)
     }
 
     /// Notes what going back closed, as the stack of pages changes (Back, Esc, or the stack's own).
@@ -257,9 +283,41 @@ final class Router {
         }
     }
 
+    /// The key for Search: the focus in the search field, on Search's page or in the top bar. There
+    /// the page stays until something is typed.
     func focusSearch() {
         showNowPlaying(false, reduceMotion: true)
-        select(.search)
+        if !searchInBar { select(.search) }
+        searchFocusWaits = true
         searchFocusRequest += 1
+    }
+
+    /// Whether a field takes the focus the key asked for now; it is taken once, so a field that
+    /// appears later (the window opened again, another layout) leaves the focus where it is.
+    func takeSearchFocus() -> Bool {
+        defer { searchFocusWaits = false }
+        return searchFocusWaits
+    }
+
+    /// Typing in the top bar's field shows Search with the results, over any page opened from them.
+    func openSearch() {
+        guard selection != .search else {
+            if !path.isEmpty { path = [] }
+            return
+        }
+        let from = (place: selection, path: path)
+        select(.search)
+        beforeSearch = from
+    }
+
+    /// Esc in the top bar's empty field: back to where Search was opened from. False when Search is
+    /// not shown, and there is nothing to go back from.
+    @discardableResult
+    func leaveSearch() -> Bool {
+        guard selection == .search else { return false }
+        let before = beforeSearch
+        select(before?.place ?? .home)
+        path = before?.path ?? []
+        return true
     }
 }

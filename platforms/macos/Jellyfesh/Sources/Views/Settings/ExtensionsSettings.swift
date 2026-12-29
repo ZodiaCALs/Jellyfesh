@@ -1,9 +1,10 @@
 // Settings › Extensions (docs/ui.md "Settings"; ADR-0019, ADR-0020, ADR-0021, ADR-0032): Jellyfesh Pro
-// (where it comes from or what the code's checks said, Buy and Restore Purchases in the App Store
-// build, Enter Code… where codes work, Check Again and Remove Code… for a code, and the legal pages),
+// (where it comes from or what the code's checks said, Sign In This Device… while it is offered
+// (ADR-0054), Buy and Restore Purchases in the App Store build, Enter Code… where codes work, Check
+// Again and Remove Code… for a code, and the legal pages),
 // then every extension (AI Lyrics, Customize and others: plugins that only make lyrics or set the
-// look) with its switch, its account, its settings in the app's language under their headings, and
-// its version. AI Lyrics adds its On-Device Models (Download, Cancel, Delete… asked first) and the
+// look), a row that opens to its switch, its account, its settings in the app's language under their
+// headings, and its version, all in the cards of the other sections (SettingsCards). AI Lyrics adds its On-Device Models (Download, Cancel, Delete… asked first) and the
 // origins it may send audio to (Stop Allowing). Customize and other appearance plugins add Reset to
 // Defaults. A Pro extension says so while Pro is inactive. Install from File… is in the heading
 // where the build may install plugins. An appearance plugin's settings are tried on the whole app
@@ -19,11 +20,13 @@ struct ExtensionsSettings: View {
     @State private var expanded: Set<String> = []
 
     var body: some View {
-        Form {
+        SettingsCardsColumn {
             ProSection()
 
-            Section {
-                ForEach(sources.extensions) { plugin in
+            SettingsCard(title: "Extensions", note: nil) {
+                PluginButtons()
+            } content: {
+                SettingsRows(sources.extensions) { plugin in
                     ExtensionRow(plugin: plugin, expanded: Binding(
                         get: { expanded.contains(plugin.id) },
                         set: { open in
@@ -37,20 +40,8 @@ struct ExtensionsSettings: View {
                         }
                     ))
                 }
-            } header: {
-                HStack {
-                    Text("Extensions")
-                    Spacer()
-                    if sources.canInstallPlugins {
-                        Button("Install from File…") {
-                            FilePanels.choosePlugin { url in sources.install(path: url.path) }
-                        }
-                        .buttonStyle(.link)
-                    }
-                }
             }
         }
-        .formStyle(.grouped)
         .connectSourceFlow(.constant(nil), in: .extensions)
         .onAppear(perform: reveal)
         .onDisappear { trial.leave() }
@@ -76,78 +67,63 @@ private struct ProSection: View {
     private let links = AboutInfo.links(website: AboutInfo.buildWebsite())
 
     var body: some View {
-        Section {
-            LabeledContent {
-                HStack {
-                    if ProText.canCheckAgain(pro.state) {
-                        Button(ProText.isChecking(pro.state) ? String(localized: "Checking…")
-                                                             : String(localized: "Check Again")) {
-                            pro.checkAgain()
-                        }
-                        .disabled(ProText.isChecking(pro.state))
+        // The product's name is the same in every language.
+        SettingsCard(title: LocalizedStringKey(ProText.name), note: Text(ProText.status(pro.state))) {
+            HStack(spacing: Tokens.Space.s2) {
+                if ProText.canCheckAgain(pro.state) {
+                    Button(ProText.isChecking(pro.state) ? String(localized: "Checking…")
+                                                         : String(localized: "Check Again")) {
+                        pro.checkAgain()
                     }
-                    if ProText.hasCode(pro.state) {
-                        Button("Remove Code…") {
-                            confirmRemove = true
-                        }
+                    .disabled(ProText.isChecking(pro.state))
+                }
+                if ProText.hasCode(pro.state) {
+                    Button("Remove Code…") {
+                        confirmRemove = true
                     }
                 }
-            } label: {
-                Text(verbatim: "Jellyfesh Pro")
-                Text(ProText.status(pro.state))
-                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .buttonStyle(.pillSmall)
+        } content: {
+            // Between its state and the first line under it.
+            Color.clear.frame(height: Tokens.Space.s2)
+            if pro.state.signIn != nil {
+                SettingsDivider()
+                HStack(spacing: Tokens.Space.s3) {
+                    if let by = ProText.signInBy(pro.state) {
+                        SettingsNote(text: Text(by))
+                    }
+                    Button("Sign In This Device…") {
+                        pro.showSignIn(in: .main)
+                    }
+                    .buttonStyle(.pillSmallProminent)
+                }
+                .padding(.vertical, Tokens.Space.s2)
             }
             // The code's expiry, and what entering a code sends (ADR-0043).
             if let expiry = ProText.expiry(pro.state) {
-                Text(expiry)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                SettingsDivider()
+                SettingsNote(text: Text(expiry))
             }
             if let sent = ProText.sent(pro.state) {
-                Text(sent)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                SettingsDivider()
+                SettingsNote(text: Text(sent))
             }
-            if !pro.isActive {
-                if pro.sellsInAppStore {
-                    HStack {
-                        Button {
-                            pro.buy()
-                        } label: {
-                            if let price = pro.price {
-                                Text("Buy Jellyfesh Pro – \(price)")
-                            } else {
-                                ProgressView()
-                                    .controlSize(.small)
-                            }
-                        }
-                        .disabled(pro.buying || pro.price == nil)
-                        Button("Restore Purchases") {
-                            pro.restorePurchases()
-                        }
-                        .disabled(pro.buying)
-                    }
+            if !pro.isActive && (pro.sellsInAppStore || ProText.canEnterCode(pro.state)) {
+                SettingsDivider()
+                VStack(alignment: .leading, spacing: Tokens.Space.s2) {
+                    ways
                 }
-                if ProText.canEnterCode(pro.state) {
-                    Button("Enter Code…") {
-                        pro.startCodeEntry(in: .main)
-                    }
-                }
-                if let failure = pro.storeFailure {
-                    Text(failure)
-                        .font(.footnote)
-                        .foregroundStyle(palette[Tokens.Semantic.danger])
-                }
+                .padding(.vertical, Tokens.Space.s3)
             }
             if let links {
-                HStack(spacing: Tokens.Space.s4) {
-                    Link("Licence Agreement", destination: links.licenceAgreement)
-                    Link("Privacy Policy", destination: links.privacyPolicy)
-                    Link("Terms of Sale", destination: links.termsOfSale)
+                SettingsDivider()
+                PillRow {
+                    PillLink("Licence Agreement", destination: links.licenceAgreement)
+                    PillLink("Privacy Policy", destination: links.privacyPolicy)
+                    PillLink("Terms of Sale", destination: links.termsOfSale)
                 }
-                .font(.footnote)
+                .padding(.vertical, Tokens.Space.s3)
             }
         }
         .confirmationDialog(Text("Remove the Code?"), isPresented: $confirmRemove, titleVisibility: .visible) {
@@ -156,6 +132,43 @@ private struct ProSection: View {
             }
         } message: {
             Text("Pro features stop until you enter a code or buy Jellyfesh Pro.")
+        }
+    }
+
+    /// How this copy unlocks it.
+    @ViewBuilder private var ways: some View {
+        if pro.sellsInAppStore {
+            HStack(spacing: Tokens.Space.s2) {
+                Button {
+                    pro.buy()
+                } label: {
+                    if let price = pro.price {
+                        Text("Buy Jellyfesh Pro – \(price)")
+                    } else {
+                        ProgressView()
+                            .controlSize(.small)
+                    }
+                }
+                .buttonStyle(.pillSmallProminent)
+                .disabled(pro.buying || pro.price == nil)
+                Button("Restore Purchases") {
+                    pro.restorePurchases()
+                }
+                .buttonStyle(.pillSmall)
+                .disabled(pro.buying)
+            }
+        }
+        if ProText.canEnterCode(pro.state) {
+            Button("Enter Code…") {
+                pro.startCodeEntry(in: .main)
+            }
+            .buttonStyle(.pillSmall)
+        }
+        if let failure = pro.storeFailure {
+            Text(failure)
+                .lookFont(size: 13)
+                .foregroundStyle(palette[Tokens.Semantic.danger])
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 }
@@ -175,63 +188,69 @@ private struct ExtensionRow: View {
         let makesLyrics = aiLyrics.state.plugin == plugin.id
         let sorts = aiSorting.state.plugin == plugin.id
         DisclosureGroup(isExpanded: $expanded) {
-            Toggle("Enabled", isOn: Binding(get: { plugin.enabled }, set: { sources.setEnabled(plugin.id, $0) }))
+            SettingsDivider()
+            SettingsToggleRow("Enabled", isOn: Binding(get: { plugin.enabled },
+                                                       set: { sources.setEnabled(plugin.id, $0) }))
             if needsPro {
-                HStack {
-                    Text("Part of Jellyfesh Pro.")
-                        .foregroundStyle(.secondary)
-                    Spacer()
+                SettingsDivider()
+                SettingsRow("Part of Jellyfesh Pro.") {
                     Button("Learn More…") {
                         pro.require()
                     }
+                    .buttonStyle(.pillSmall)
                 }
             }
             if !plugin.signInMethods.isEmpty {
-                LabeledContent("Account") {
+                SettingsDivider()
+                SettingsRow("Account") {
                     account
                 }
             }
             PluginSettingsForm(plugin: plugin)
             if makesLyrics, !aiLyrics.state.models.isEmpty {
-                heading("On-Device Models")
-                ForEach(aiLyrics.state.models) { model in
-                    SpeechModelRow(model: model)
+                SettingsHeading(title: Text("On-Device Models"))
+                SettingsRows(aiLyrics.state.models) { model in
+                    ModelRow(name: model.name, line: AiLyricsText.modelLine(model), progress: progress(of: model),
+                             download: { aiLyrics.download(model: model.id) },
+                             cancel: { aiLyrics.cancelDownload(model: model.id) },
+                             delete: { aiLyrics.delete(model: model.id) })
                 }
             }
             // AI Sorting (ADR-0030): its text model, as AI Lyrics shows its models, and Clear
             // Sorting Results.
             if sorts, !aiSorting.state.models.isEmpty {
-                heading("On-Device Models")
-                ForEach(aiSorting.state.models) { model in
-                    TextModelRow(model: model)
-                }
-            }
-            if sorts {
-                HStack {
-                    Spacer()
-                    Button("Clear Sorting Results") {
-                        aiSorting.clearResults()
-                    }
+                SettingsHeading(title: Text("On-Device Models"))
+                SettingsRows(aiSorting.state.models) { model in
+                    ModelRow(name: model.name, line: "\(model.name) · \(Self.size(of: model))", progress: progress(of: model),
+                             download: { aiSorting.download(model: model.id) },
+                             cancel: { aiSorting.cancelDownload(model: model.id) },
+                             delete: { aiSorting.delete(model: model.id) })
                 }
             }
             if makesLyrics {
                 let consents = aiLyrics.state.consents.filter { $0.plugin == plugin.id }
                 if !consents.isEmpty {
-                    heading("Sending Audio")
+                    SettingsHeading(title: Text("Sending Audio"))
                     ForEach(consents, id: \.self) { consent in
-                        LabeledContent(consent.origin) {
+                        if consent != consents.first {
+                            SettingsDivider()
+                        }
+                        SettingsRow(title: Text(verbatim: consent.origin)) {
                             Button("Stop Allowing") {
                                 aiLyrics.stopAllowing(consent)
                             }
+                            .buttonStyle(.pillSmall)
                         }
                     }
                 }
             }
-            HStack {
-                Text(CountText.joined([String(localized: "Version \(plugin.version)"), plugin.author]))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                Spacer()
+            SettingsDivider()
+            PluginVersionRow(plugin: plugin) {
+                if sorts {
+                    Button("Clear Sorting Results") {
+                        aiSorting.clearResults()
+                    }
+                }
                 if plugin.capabilities.contains("appearance") {
                     Button("Reset to Defaults") {
                         sources.resetSettings(plugin.id)
@@ -240,160 +259,106 @@ private struct ExtensionRow: View {
             }
         } label: {
             HStack(spacing: Tokens.Space.s3) {
-                PluginIcon(plugin: plugin, size: 28)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(plugin.name)
-                    if let summary = plugin.summary, !summary.isEmpty {
-                        Text(summary)
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(2)
-                    }
-                }
-                Spacer()
+                SettingsItemLabel(plugin: plugin, name: plugin.name, detail: plugin.summary)
+                Spacer(minLength: 0)
                 if needsPro {
                     ProBadge()
                 }
             }
         }
+        .disclosureGroupStyle(.settings)
         .id(plugin.id)
     }
 
-    private func heading(_ title: LocalizedStringKey) -> some View {
-        Text(title)
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(.secondary)
-            .padding(.top, Tokens.Space.s1)
-            .accessibilityAddTraits(.isHeader)
+    private func progress(of model: SpeechModelInfo) -> ModelRow.Progress {
+        switch model.progress {
+        case .notDownloaded: return .notDownloaded
+        case .downloading(let fraction): return .downloading(fraction)
+        case .ready: return .ready
+        case .failed(let message): return .failed(message)
+        }
+    }
+
+    private func progress(of model: TextModelInfo) -> ModelRow.Progress {
+        switch model.progress {
+        case .notDownloaded: return .notDownloaded
+        case .downloading(let fraction): return .downloading(fraction)
+        case .ready: return .ready
+        case .failed(let message): return .failed(message)
+        }
+    }
+
+    private static func size(of model: TextModelInfo) -> String {
+        ByteCountFormatter.string(fromByteCount: Int64(clamping: model.bytes), countStyle: .file)
     }
 
     /// Sign In, or what is signed in and Sign Out. A key-only sign-in (AI Lyrics' online mode)
     /// says "API Key Added".
     @ViewBuilder private var account: some View {
         if let name = plugin.account {
-            HStack {
-                Text(plugin.signInMethods == [.apiKey] ? String(localized: "API Key Added")
-                                                       : String(localized: "Signed in as \(name)"))
-                    .foregroundStyle(.secondary)
+            HStack(spacing: Tokens.Space.s2) {
+                PluginStateText(text: Text(plugin.signInMethods == [.apiKey] ? String(localized: "API Key Added")
+                                                                             : String(localized: "Signed in as \(name)")))
                 Button("Sign Out") {
                     sources.logout(plugin.id)
                 }
+                .buttonStyle(.pillSmall)
             }
         } else if let method = plugin.signInMethods.first {
             Button("Sign In") {
                 sources.beginSignIn(plugin, method: method, in: .extensions)
             }
+            .buttonStyle(.pillSmall)
             .disabled(!plugin.enabled)
         }
     }
 }
 
-/// An on-device speech model: "Name · Size" with Download, its download with Cancel, or Ready with
-/// Delete… (asked first).
-private struct SpeechModelRow: View {
-    var model: SpeechModelInfo
-
-    @Environment(AiLyricsStore.self) private var aiLyrics
-    @State private var confirmDelete = false
-
-    var body: some View {
-        LabeledContent {
-            switch model.progress {
-            case .notDownloaded:
-                Button("Download") {
-                    aiLyrics.download(model: model.id)
-                }
-            case .downloading(let fraction):
-                HStack {
-                    Text("Downloading… \(AiLyricsText.percent(fraction))")
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                    Button("Cancel") {
-                        aiLyrics.cancelDownload(model: model.id)
-                    }
-                }
-            case .ready:
-                HStack {
-                    Text("Ready")
-                        .foregroundStyle(.secondary)
-                    Button("Delete…") {
-                        confirmDelete = true
-                    }
-                }
-            case .failed(let message):
-                HStack {
-                    Text(message)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
-                    Button("Download") {
-                        aiLyrics.download(model: model.id)
-                    }
-                }
-            }
-        } label: {
-            Text(AiLyricsText.modelLine(model))
-        }
-        .confirmationDialog(Text("Delete the \(model.name) Model?"), isPresented: $confirmDelete,
-                            titleVisibility: .visible) {
-            Button("Delete", role: .destructive) {
-                aiLyrics.delete(model: model.id)
-            }
-        } message: {
-            Text("You can download it again.")
-        }
+/// An on-device model, AI Lyrics' speech models and AI Sorting's text model: "Name · Size" with Download, its
+/// download with Cancel, or Ready with Delete… (asked first).
+private struct ModelRow: View {
+    enum Progress {
+        case notDownloaded
+        /// 0–1.
+        case downloading(Float)
+        case ready
+        case failed(String)
     }
-}
 
-/// AI Sorting's text model: "Name · Size" with Download, its download with Cancel, or Ready with
-/// Delete… (asked first), as AI Lyrics' models are.
-private struct TextModelRow: View {
-    var model: TextModelInfo
+    var name: String
+    /// "Name · Size".
+    var line: String
+    var progress: Progress
+    var download: () -> Void
+    var cancel: () -> Void
+    var delete: () -> Void
 
-    @Environment(AiSortingStore.self) private var aiSorting
     @State private var confirmDelete = false
 
     var body: some View {
-        LabeledContent {
-            switch model.progress {
-            case .notDownloaded:
-                Button("Download") {
-                    aiSorting.download(model: model.id)
-                }
-            case .downloading(let fraction):
-                HStack {
-                    Text("Downloading… \(AiLyricsText.percent(fraction))")
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                    Button("Cancel") {
-                        aiSorting.cancelDownload(model: model.id)
-                    }
-                }
-            case .ready:
-                HStack {
-                    Text("Ready")
-                        .foregroundStyle(.secondary)
+        SettingsRow(title: Text(verbatim: line)) {
+            HStack(spacing: Tokens.Space.s2) {
+                switch progress {
+                case .notDownloaded:
+                    Button("Download", action: download)
+                case .downloading(let fraction):
+                    PluginStateText(text: Text("Downloading… \(AiLyricsText.percent(fraction))"))
+                    Button("Cancel", action: cancel)
+                case .ready:
+                    PluginStateText(text: Text("Ready"))
                     Button("Delete…") {
                         confirmDelete = true
                     }
-                }
-            case .failed(let message):
-                HStack {
-                    Text(message)
-                        .foregroundStyle(.secondary)
+                case .failed(let message):
+                    PluginStateText(text: Text(verbatim: message))
                         .lineLimit(2)
-                    Button("Download") {
-                        aiSorting.download(model: model.id)
-                    }
+                    Button("Download", action: download)
                 }
             }
-        } label: {
-            Text(verbatim: "\(model.name) · \(ByteCountFormatter.string(fromByteCount: Int64(clamping: model.bytes), countStyle: .file))")
+            .buttonStyle(.pillSmall)
         }
-        .confirmationDialog(Text("Delete the \(model.name) Model?"), isPresented: $confirmDelete,
-                            titleVisibility: .visible) {
-            Button("Delete", role: .destructive) {
-                aiSorting.delete(model: model.id)
-            }
+        .confirmationDialog(Text("Delete the \(name) Model?"), isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete", role: .destructive, action: delete)
         } message: {
             Text("You can download it again.")
         }

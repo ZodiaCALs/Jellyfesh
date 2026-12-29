@@ -78,13 +78,15 @@ struct Effects: Equatable {
     var transparency: Double = 0.5
     /// What menus and popovers open on: Frosted only while glass may be translucent.
     var panelMaterial: PanelMaterial = .solid
+    /// A picture is taken (PictureMode): nothing is on its way anywhere.
+    var still = false
 
     /// The Now Playing backdrop crossfades instead of swapping.
     var crossfadesBackdrop: Bool { !reduceMotion && !reduceEffects }
     /// The karaoke sweep runs; otherwise the whole active line lights at once.
     var sweepsLyrics: Bool { !reduceMotion }
     /// Motion runs: no short fades in its place (the system's Reduce Motion or Reduce effects).
-    var animates: Bool { !reduceMotion && !reduceEffects }
+    var animates: Bool { !reduceMotion && !reduceEffects && !still }
 
     /// These effects for views that cannot be seen, such as the pages under Now Playing: nothing
     /// time-driven is drawn, as in a hidden window (ADR-0045).

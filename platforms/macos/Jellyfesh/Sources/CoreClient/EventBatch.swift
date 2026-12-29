@@ -51,7 +51,7 @@ enum EventBatch {
             case .radio: self = .radio
             case .trial: self = .trial
             // Each import's last update is the one that counts, but imports are kept apart; so
-            // are a Shuffle's gathering updates, whose last says it is done (ADR-0044).
+            // are a long list's updates, whose last says that it is done (ADR-0044, ADR-0053).
             case .scan, .playlistCreated, .signIn, .searchResults, .browsePage, .buffering,
                  .commandFailed, .error, .discover, .details, .comments, .artwork, .searchPage,
                  .sourceLibraryPage, .playlistImport, .refreshed, .collectionLoading:

@@ -1,26 +1,31 @@
 // Settings drawn as Jellyfesh Web draws them (ADR-0023, docs/ui.md "Settings"; Luminous): each
 // group a card of the Mist tint with `r-2xl` corners and `shadow-1` (`surfaceCard`), its heading
 // inside; rows of a label with a line of help and the control at the end, at least 60 pt high,
-// hairlines between them. A section's cards scroll under the page's title and tabs.
+// hairlines between them. A section's cards scroll under the page's title and tabs. A plugin is a row
+// that opens (SettingsDisclosureStyle), with its settings as rows under it. The plugin guide's sheet
+// has the same cards.
 
 import SwiftUI
 
-/// A section's groups, one under another, in Settings' column.
+/// A section's groups, one under another, in Settings' column. The list is as wide as the page, so it scrolls
+/// under the pointer anywhere and its bar stands at the window's edge.
 struct SettingsCardsColumn<Content: View>: View {
     @ViewBuilder var content: Content
+    @Environment(\.look) private var look
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Tokens.Space.s5) {
                 content
             }
-            // The page insets grouped forms by their own margin; cards take it here, so their edges
-            // line up with the title.
-            .padding(.horizontal, SettingsPage.formInset)
+            .frame(maxWidth: SettingsPage.readingWidth, alignment: .leading)
+            // In line with the title over them.
+            .padding(.horizontal, look.spacing(Tokens.Space.s7))
             .padding(.top, Tokens.Space.s5)
             .padding(.bottom, Tokens.Space.s7)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .clearScrollTrack()
     }
 }
 
@@ -56,7 +61,8 @@ struct SettingsCard<Content: View, Accessory: View>: View {
                 content
             }
         }
-        .padding(.top, Tokens.Space.s5)
+        // Rows alone stand in the card's middle.
+        .padding(.top, title == nil && note == nil ? Tokens.Space.s2 : Tokens.Space.s5)
         .padding(.horizontal, Tokens.Space.s6)
         .padding(.bottom, Tokens.Space.s2)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -70,7 +76,8 @@ extension SettingsCard where Accessory == EmptyView {
     }
 }
 
-/// A row: its label and a line of help, and its control at the end (or under them, `stacked`).
+/// A row: its label and a line of help, and its control at the end; or under them, `stacked`, and
+/// where the card is too narrow for a wide control beside its label (a small window, long words).
 struct SettingsRow<Control: View>: View {
     var title: Text
     var help: Text?
@@ -80,23 +87,33 @@ struct SettingsRow<Control: View>: View {
 
     @Environment(\.palette) private var palette
 
+    /// The least room a label keeps beside its control.
+    private static var labelWidth: CGFloat { 160 }
+
     var body: some View {
         Group {
             if stacked {
-                VStack(alignment: .leading, spacing: Tokens.Space.s3) {
-                    label
-                    control
-                }
+                under
             } else {
-                HStack(alignment: .center, spacing: Tokens.Space.s3) {
-                    label
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    control
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .center, spacing: Tokens.Space.s3) {
+                        label
+                            .frame(idealWidth: Self.labelWidth, maxWidth: .infinity, alignment: .leading)
+                        control
+                    }
+                    under
                 }
             }
         }
         .padding(.vertical, Tokens.Space.s3)
         .frame(minHeight: 60)
+    }
+
+    private var under: some View {
+        VStack(alignment: .leading, spacing: Tokens.Space.s3) {
+            label
+            control
+        }
     }
 
     private var label: some View {
@@ -121,25 +138,37 @@ extension SettingsRow {
     }
 }
 
-/// A switch row: the label and its help, and the switch at the end.
+/// A switch row: the label and its help, and the switch at the end, after the Pro badge of a switch that
+/// needs Jellyfesh Pro while Pro is inactive.
 struct SettingsToggleRow: View {
-    var title: LocalizedStringKey
-    var help: LocalizedStringKey?
+    var title: Text
+    var help: Text?
+    var badged: Bool
     @Binding var isOn: Bool
 
-    init(_ title: LocalizedStringKey, help: LocalizedStringKey? = nil, isOn: Binding<Bool>) {
+    init(_ title: LocalizedStringKey, help: LocalizedStringKey? = nil, badged: Bool = false, isOn: Binding<Bool>) {
+        self.init(title: Text(title), help: help.map { Text($0) }, badged: badged, isOn: isOn)
+    }
+
+    init(title: Text, help: Text?, badged: Bool = false, isOn: Binding<Bool>) {
         self.title = title
         self.help = help
+        self.badged = badged
         _isOn = isOn
     }
 
     var body: some View {
-        SettingsRow(title, help: help) {
-            Toggle(isOn: $isOn) {
-                Text(title)
+        SettingsRow(title: title, help: help) {
+            HStack(spacing: Tokens.Space.s2) {
+                if badged {
+                    ProBadge()
+                }
+                Toggle(isOn: $isOn) {
+                    title
+                }
+                .toggleStyle(.switch)
+                .labelsHidden()
             }
-            .toggleStyle(.switch)
-            .labelsHidden()
         }
         .accessibilityElement(children: .combine)
     }
@@ -153,6 +182,155 @@ struct SettingsDivider: View {
         Rectangle()
             .fill(palette[Tokens.Line.lineSoft])
             .frame(height: 1)
+            .accessibilityHidden(true)
+    }
+}
+
+/// Rows of the same kind, one under another with hairlines between them.
+struct SettingsRows<Item: Identifiable, Row: View>: View {
+    var items: [Item]
+    @ViewBuilder var row: (Item) -> Row
+
+    init(_ items: [Item], @ViewBuilder row: @escaping (Item) -> Row) {
+        self.items = items
+        self.row = row
+    }
+
+    var body: some View {
+        ForEach(items) { item in
+            if item.id != items.first?.id {
+                SettingsDivider()
+            }
+            row(item)
+        }
+    }
+}
+
+/// Words among the rows of a card, as wide as it is.
+struct SettingsNote: View {
+    var text: Text
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        text
+            .lookFont(size: 13)
+            .foregroundStyle(palette[Tokens.Ink.ink70])
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, Tokens.Space.s2)
+    }
+}
+
+/// A heading among the rows of a card (the groups of a plugin's settings).
+struct SettingsHeading: View {
+    var title: Text
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        title
+            .lookFont(size: 13, weight: .semibold)
+            .foregroundStyle(palette[Tokens.Ink.ink70])
+            .padding(.top, Tokens.Space.s5)
+            .padding(.bottom, Tokens.Space.s1)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// A plugin or a service at the start of a row: its picture, its name and a line about it.
+struct SettingsItemLabel: View {
+    var plugin: SourcePlugin?
+    var name: String
+    var detail: String?
+    @Environment(\.palette) private var palette
+
+    static let iconSide: CGFloat = 28
+
+    var body: some View {
+        HStack(spacing: Tokens.Space.s3) {
+            PluginIcon(plugin: plugin, size: Self.iconSide)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(name)
+                    .lookFont(size: 15, weight: .semibold)
+                    .foregroundStyle(palette[Tokens.Ink.ink90])
+                if let detail, !detail.isEmpty {
+                    Text(detail)
+                        .lookFont(size: 13)
+                        .foregroundStyle(palette[Tokens.Ink.ink70])
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+}
+
+/// A row that opens: a click anywhere on it, and what it has comes under it, in line with its words.
+struct SettingsDisclosureStyle: DisclosureGroupStyle {
+    /// Where the row's words start: after a plugin's picture.
+    var indent = SettingsItemLabel.iconSide + Tokens.Space.s3
+
+    func makeBody(configuration: Configuration) -> some View {
+        SettingsDisclosureBody(configuration: configuration, indent: indent)
+    }
+}
+
+extension DisclosureGroupStyle where Self == SettingsDisclosureStyle {
+    static var settings: SettingsDisclosureStyle { SettingsDisclosureStyle() }
+}
+
+private struct SettingsDisclosureBody: View {
+    let configuration: DisclosureGroupStyleConfiguration
+    let indent: CGFloat
+    @Environment(\.palette) private var palette
+    @Environment(\.effects) private var effects
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button {
+                withAnimation(Motion.unless(!effects.animates, Motion.move)) {
+                    configuration.isExpanded.toggle()
+                }
+            } label: {
+                HStack(spacing: Tokens.Space.s3) {
+                    configuration.label
+                    Spacer(minLength: 0)
+                    SettingsChevron()
+                        .rotationEffect(.degrees(configuration.isExpanded ? 90 : 0))
+                }
+                .padding(.vertical, Tokens.Space.s2)
+                .frame(minHeight: 60)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            // The system's own, for VoiceOver: a disclosure that is open or closed.
+            .accessibilityRepresentation {
+                DisclosureGroup(isExpanded: configuration.$isExpanded) {
+                    EmptyView()
+                } label: {
+                    configuration.label
+                }
+                .disclosureGroupStyle(.automatic)
+            }
+            if configuration.isExpanded {
+                VStack(alignment: .leading, spacing: 0) {
+                    configuration.content
+                }
+                .padding(.leading, indent)
+                .padding(.bottom, Tokens.Space.s2)
+                .transition(.opacity)
+            }
+        }
+    }
+}
+
+/// The chevron at the end of a row that opens something.
+struct SettingsChevron: View {
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        Image(systemName: "chevron.right")
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(palette[Tokens.Ink.ink50])
             .accessibilityHidden(true)
     }
 }

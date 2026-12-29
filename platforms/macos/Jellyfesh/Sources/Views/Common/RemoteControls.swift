@@ -7,9 +7,6 @@ import SwiftUI
 
 /// Opens Devices; choosing a device moves playback there.
 struct RemoteDevicesButton: View {
-    var size: CGFloat = 44
-    var glyph: CGFloat = 17
-
     @Environment(PlaybackStore.self) private var playback
     @State private var open = false
 
@@ -19,7 +16,7 @@ struct RemoteDevicesButton: View {
         } label: {
             Image(systemName: DeviceGlyph.symbol(playback.remote.device?.kind))
         }
-        .buttonStyle(IconButtonStyle(size: size, glyph: glyph))
+        .buttonStyle(IconButtonStyle(.bar))
         .accessibilityLabel(Text("Devices"))
         .accessibilityValue(Text(playback.remote.device?.name ?? ""))
         .help(Text("Devices"))

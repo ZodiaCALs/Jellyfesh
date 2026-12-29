@@ -45,6 +45,28 @@
         }
       }
     },
+    "%@ can’t be reached. The rest will load by itself.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ に接続できません。続きは自動で読み込みます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法连接到 %@，Jellyfesh 会自动继续加载。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法連線到 %@，Jellyfesh 會自動繼續載入。"
+          }
+        }
+      }
+    },
     "%@ doesn't allow its songs to be used with AI.": {
       "localizations": {
         "ja": {
@@ -85,6 +107,94 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ 不提供下載。"
+          }
+        }
+      }
+    },
+    "%@ is busy. The rest will load by itself.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ が混み合っています。続きは自動で読み込みます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 当前繁忙，Jellyfesh 会自动继续加载。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 目前忙碌，Jellyfesh 會自動繼續載入。"
+          }
+        }
+      }
+    },
+    "%@ is for editing text.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ は文字の編集に使うキーです。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 用于编辑文字。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 用於編輯文字。"
+          }
+        }
+      }
+    },
+    "%@ is for moving around in Jellyfesh.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ は Jellyfesh の操作に使うキーです。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 用于在 Jellyfesh 中导航。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 用於在 Jellyfesh 中瀏覽。"
+          }
+        }
+      }
+    },
+    "%@ is used for %@.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ は「%2$@」に使われています。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 已用于“%2$@”。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 已用於「%2$@」。"
           }
         }
       }
@@ -665,6 +775,28 @@
         }
       }
     },
+    "%lld of %lld songs are in the queue.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$lld 曲中 %1$lld 曲がキューにあります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$lld 首歌曲中的 %1$lld 首已加入播放队列。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$lld 首歌曲中的 %1$lld 首已加入播放佇列。"
+          }
+        }
+      }
+    },
     "%lld of %lld songs found": {
       "localizations": {
         "ja": {
@@ -825,6 +957,64 @@
         }
       }
     },
+    "%lld songs are in the queue.": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld song is in the queue."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld songs are in the queue."
+                }
+              }
+            }
+          }
+        },
+        "ja": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld 曲がキューにあります。"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld 首歌曲已加入播放队列。"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hant": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld 首歌曲已加入播放佇列。"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld-bit": {
       "localizations": {
         "ja": {
@@ -847,24 +1037,68 @@
         }
       }
     },
-    "A Pro code is checked against a public list on GitHub. The check sends no code and nothing that identifies you; without a code, nothing is downloaded.": {
+    "**Extensions** add features, such as AI Lyrics and Customize.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pro のコードは GitHub 上の公開一覧と照合されます。確認ではコードも、あなたを識別する情報も送信しません。コードがなければ、何もダウンロードされません。"
+            "value": "**拡張機能**は、AI 歌詞やカスタマイズなどの機能を加えます。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pro 激活码会与 GitHub 上的公开列表核对。检查时不会发送激活码，也不会发送任何能识别你的信息；没有激活码时，不会下载任何内容。"
+            "value": "**扩展**添加功能，例如 AI 歌词和自定义。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pro 啟用碼會與 GitHub 上的公開清單核對。檢查時不會傳送啟用碼，也不會傳送任何能識別你的資訊；沒有啟用碼時，不會下載任何內容。"
+            "value": "**延伸功能**加入功能，例如 AI 歌詞和自訂。"
+          }
+        }
+      }
+    },
+    "**Sources** play music from your own server or a service.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**ソース**は、自分のサーバーやサービスの音楽を再生します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**来源**播放你自己的服务器或某项服务中的音乐。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**來源**播放你自己的伺服器或某項服務中的音樂。"
+          }
+        }
+      }
+    },
+    "A Pro code is checked against a public list on GitHub. The check sends no code and nothing that identifies you; without a code, nothing is downloaded. If the code signs devices in, Jellyfesh asks you first.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro のコードは GitHub 上の公開一覧と照合されます。確認ではコードも、あなたを識別する情報も送信しません。コードがなければ、何もダウンロードされません。コードがデバイスでのサインインを必要とする場合は、先に確認します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro 激活码会与 GitHub 上的公开列表核对。检查时不会发送激活码，也不会发送任何能识别你的信息；没有激活码时，不会下载任何内容。如果激活码需要在设备上登录，Jellyfesh 会先询问你。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro 啟用碼會與 GitHub 上的公開清單核對。檢查時不會傳送啟用碼，也不會傳送任何能識別你的資訊；沒有啟用碼時，不會下載任何內容。如果啟用碼需要在裝置上登入，Jellyfesh 會先詢問你。"
           }
         }
       }
@@ -953,6 +1187,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "Jellyfesh 社群外掛中有較新的版本（%@）。"
+          }
+        }
+      }
+    },
+    "A plugin can reach only the addresses it lists, and never your files.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プラグインが接続できるのは、自身が示しているアドレスだけです。あなたのファイルには触れません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "插件只能访问它列出的地址，绝不会接触你的文件。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "外掛只能連線到它列出的位址，絕不會接觸你的檔案。"
+          }
+        }
+      }
+    },
+    "A plugin is one .jfpkg file. Install only plugins whose maker you trust: Jellyfesh doesn’t check unofficial ones.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プラグインは 1 つの .jfpkg ファイルです。作者を信頼できるプラグインだけをインストールしてください。Jellyfesh は非公式のものを確認しません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一个插件就是一个 .jfpkg 文件。请只安装你信任其作者的插件：Jellyfesh 不会检查非官方插件。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一個外掛就是一個 .jfpkg 檔案。請只安裝你信任其作者的外掛：Jellyfesh 不會檢查非官方外掛。"
           }
         }
       }
@@ -2641,6 +2919,28 @@
         }
       }
     },
+    "Bar": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "バー"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "横条"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "橫條"
+          }
+        }
+      }
+    },
     "Bass Boost": {
       "localizations": {
         "ja": {
@@ -2905,6 +3205,50 @@
         }
       }
     },
+    "Capsule": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カプセル"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "胶囊"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "膠囊"
+          }
+        }
+      }
+    },
+    "Card": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カード"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "卡片"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "卡片"
+          }
+        }
+      }
+    },
     "Centre": {
       "localizations": {
         "ja": {
@@ -2923,6 +3267,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "置中"
+          }
+        }
+      }
+    },
+    "Changes the shortcut key.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ショートカットキーを変更します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更改快捷键。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更改快捷鍵。"
           }
         }
       }
@@ -3099,6 +3465,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "選擇下載資料夾"
+          }
+        }
+      }
+    },
+    "Choose a service, then sign in. You can add more later in Sources.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サービスを選んでサインインします。後から「ソース」でさらに追加できます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择一项服务，然后登录。以后可以在“来源”中添加更多。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選擇一項服務，然後登入。之後可以在「來源」中新增更多。"
           }
         }
       }
@@ -3433,6 +3821,50 @@
         }
       }
     },
+    "Compact": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コンパクト"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "紧凑"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "精簡"
+          }
+        }
+      }
+    },
+    "Compact shows more of your music at once.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「コンパクト」にすると、一度により多くの音楽を表示します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“紧凑”一次显示更多音乐。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「精簡」一次顯示更多音樂。"
+          }
+        }
+      }
+    },
     "Composer": {
       "localizations": {
         "ja": {
@@ -3587,24 +4019,24 @@
         }
       }
     },
-    "Corners, glass, type, lyrics style and layout.": {
+    "Corners, glass, type, lyrics style, layout and shortcut keys.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "角の丸み、ガラス、文字、歌詞のスタイル、レイアウト。"
+            "value": "角の丸み、ガラス、文字、歌詞のスタイル、レイアウト、ショートカットキー。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "圆角、玻璃、字体、歌词样式和布局。"
+            "value": "圆角、玻璃、字体、歌词样式、布局和快捷键。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "圓角、玻璃、字體、歌詞樣式和版面配置。"
+            "value": "圓角、玻璃、字體、歌詞樣式、版面配置和快捷鍵。"
           }
         }
       }
@@ -4797,6 +5229,50 @@
         }
       }
     },
+    "Drag the mini player’s edge for any other size.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ミニプレーヤーの端をドラッグすると、好きな大きさにできます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拖动迷你播放器的边缘即可调成其他大小。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拖曳迷你播放器的邊緣即可調成其他大小。"
+          }
+        }
+      }
+    },
+    "Dragged to an edge, the mini player slides out of sight until you point at its tab.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面の端までドラッグすると、ミニプレーヤーは隠れます。端に残るつまみにポインタを合わせると戻ります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将迷你播放器拖到屏幕边缘后，它会滑出视线；指向边缘的小标签即可让它回来。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "將迷你播放器拖到螢幕邊緣後，它會滑出視線；指向邊緣的小標籤即可讓它回來。"
+          }
+        }
+      }
+    },
     "Easy Listening": {
       "localizations": {
         "ja": {
@@ -5013,6 +5489,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "等化器"
+          }
+        }
+      }
+    },
+    "Esc cancels, %@ removes the key.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esc でキャンセル、%@ でキーをなしにします。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按 Esc 取消，按 %@ 移除按键。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按 Esc 取消，按 %@ 移除按鍵。"
           }
         }
       }
@@ -5897,6 +6395,28 @@
         }
       }
     },
+    "Gradual Change": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "なめらかに変化"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "渐变"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "漸變"
+          }
+        }
+      }
+    },
     "Green": {
       "localizations": {
         "ja": {
@@ -6003,6 +6523,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "隱藏正在播放"
+          }
+        }
+      }
+    },
+    "Hide at the Screen’s Edge": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面の端に隠す"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在屏幕边缘隐藏"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在螢幕邊緣隱藏"
           }
         }
       }
@@ -6249,6 +6791,28 @@
         }
       }
     },
+    "Icon Rail": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アイコンレール"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "图标栏"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "圖示列"
+          }
+        }
+      }
+    },
     "If you enter a Jellyfesh Pro code, this device signs in with the Jellyfesh Pro server, which keeps its details and your IP address to enforce the code’s device limit. Without a code, nothing is downloaded.": {
       "localizations": {
         "ja": {
@@ -6267,6 +6831,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "如果你輸入 Jellyfesh Pro 啟用碼，此裝置會登入 Jellyfesh Pro 伺服器，伺服器會儲存裝置資訊和你的 IP 位址，以執行啟用碼的裝置上限。沒有啟用碼時，不會下載任何內容。"
+          }
+        }
+      }
+    },
+    "If you sign in, the Jellyfesh Pro server keeps this device’s system and model, the Jellyfesh version, the IP address and the place it suggests, and the times of the first sign-in and the last check, and it counts how often the code is used each day. It never gets the code itself or anything about your music.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サインインすると、Jellyfesh Pro サーバーは、このデバイスのシステムとモデル、Jellyfesh のバージョン、IP アドレスとそこから推定される場所、最初のサインインと最後の確認の日時を保存し、コードが 1 日に何回使われたかを数えます。コードそのものや音楽に関する情報は送られません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登录后，Jellyfesh Pro 服务器会保存此设备的系统和型号、Jellyfesh 版本、IP 地址及其对应的大致位置，以及首次登录和最后一次检查的时间，并统计激活码每天的使用次数。它绝不会收到激活码本身，也不会收到任何关于你的音乐的信息。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登入後，Jellyfesh Pro 伺服器會保存此裝置的系統和型號、Jellyfesh 版本、IP 位址及其對應的大概位置，以及首次登入和最後一次檢查的時間，並統計啟用碼每天的使用次數。它絕不會收到啟用碼本身，也不會收到任何關於你的音樂的資訊。"
           }
         }
       }
@@ -6491,6 +7077,28 @@
         }
       }
     },
+    "Install from a File": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ファイルからインストール"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从文件安装"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "從檔案安裝"
+          }
+        }
+      }
+    },
     "Installed": {
       "localizations": {
         "ja": {
@@ -6689,6 +7297,50 @@
         }
       }
     },
+    "Jellyfesh Pro is on.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jellyfesh Pro がオンになりました。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jellyfesh Pro 已开启。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jellyfesh Pro 已開啟。"
+          }
+        }
+      }
+    },
+    "Jellyfesh Pro is paused until you sign in. Your music and everything else go on as before.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サインインするまで、Jellyfesh Pro は一時停止しています。音楽もほかの機能も、これまでどおり使えます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在你登录之前，Jellyfesh Pro 会暂停。你的音乐和其他功能都照常使用。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在你登入之前，Jellyfesh Pro 會暫停。你的音樂和其他功能都照常使用。"
+          }
+        }
+      }
+    },
     "Jellyfesh Pro isn't available from the App Store right now.": {
       "localizations": {
         "ja": {
@@ -6707,6 +7359,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "目前無法從 App Store 取得 Jellyfesh Pro。"
+          }
+        }
+      }
+    },
+    "Jellyfesh Pro stays on until %@ without it, then pauses until you sign in. Your music and everything else go on as before.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サインインしなくても、Jellyfesh Pro は %@ までオンのままです。その後は、サインインするまで一時停止します。音楽もほかの機能も、これまでどおり使えます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不登录的话，Jellyfesh Pro 将保持开启至 %@，之后会暂停，直到你登录。你的音乐和其他功能都照常使用。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不登入的話，Jellyfesh Pro 將保持開啟至 %@，之後會暫停，直到你登入。你的音樂和其他功能都照常使用。"
           }
         }
       }
@@ -6777,24 +7451,46 @@
         }
       }
     },
-    "Jellyfesh checks a code by downloading the public list of valid codes; it sends nothing about you or the code.": {
+    "Jellyfesh can’t use this key.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Jellyfesh は、有効なコードの公開一覧をダウンロードしてコードを確認します。あなたやコードに関する情報は何も送信しません。"
+            "value": "このキーは使えません。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Jellyfesh 通过下载公开的有效激活码列表来检查激活码，不会发送任何关于你或激活码的信息。"
+            "value": "无法使用此按键。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "Jellyfesh 透過下載公開的有效啟用碼清單來檢查啟用碼，不會傳送任何關於你或啟用碼的資訊。"
+            "value": "無法使用此按鍵。"
+          }
+        }
+      }
+    },
+    "Jellyfesh checks a code by downloading the public list of valid codes; it sends nothing about you or the code. If the code signs devices in, Jellyfesh asks you first.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jellyfesh は、有効なコードの公開一覧をダウンロードしてコードを確認します。あなたやコードに関する情報は何も送信しません。コードがデバイスでのサインインを必要とする場合は、先に確認します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jellyfesh 通过下载公开的有效激活码列表来检查激活码，不会发送任何关于你或激活码的信息。如果激活码需要在设备上登录，Jellyfesh 会先询问你。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jellyfesh 透過下載公開的有效啟用碼清單來檢查啟用碼，不會傳送任何關於你或啟用碼的資訊。如果啟用碼需要在裝置上登入，Jellyfesh 會先詢問你。"
           }
         }
       }
@@ -6843,6 +7539,28 @@
         }
       }
     },
+    "Jellyfesh plays the music in your folders. Plugins add the rest.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jellyfesh はフォルダにある音楽を再生します。それ以外はプラグインが加えます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jellyfesh 播放你文件夹中的音乐，其余的由插件添加。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jellyfesh 播放你資料夾中的音樂，其餘的由外掛加入。"
+          }
+        }
+      }
+    },
     "Jellyfesh reads every audio file in these folders.": {
       "localizations": {
         "ja": {
@@ -6883,6 +7601,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Jellyfesh 會顯示歌曲旁的 .lrc、.ttml 或 .vtt 檔案中的歌詞，或檔案標籤中的歌詞。"
+          }
+        }
+      }
+    },
+    "Jellyfesh uses %@ for something else.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ は Jellyfesh のほかの操作に使われています。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jellyfesh 已将 %@ 用于其他操作。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jellyfesh 已將 %@ 用於其他操作。"
           }
         }
       }
@@ -7195,6 +7935,28 @@
         }
       }
     },
+    "Layout": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "レイアウト"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "布局"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "版面配置"
+          }
+        }
+      }
+    },
     "Learn More…": {
       "localizations": {
         "ja": {
@@ -7393,6 +8155,28 @@
         }
       }
     },
+    "Lines brighten and dim gradually, words fill with a soft edge, and lines fade at the top and bottom.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "行がゆっくり明るくなって暗くなり、単語はやわらかな境目で塗られ、上下の端で行が薄れます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "歌词行逐渐变亮和变暗，逐字填充的边缘柔和，上下两端的歌词逐渐淡出。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "歌詞行逐漸變亮和變暗，逐字填色的邊緣柔和，上下兩端的歌詞逐漸淡出。"
+          }
+        }
+      }
+    },
     "Lively": {
       "localizations": {
         "ja": {
@@ -7433,6 +8217,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "載入更多"
+          }
+        }
+      }
+    },
+    "Load the Rest": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "残りを読み込む"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加载其余歌曲"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "載入其餘歌曲"
           }
         }
       }
@@ -7873,6 +8679,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "建立播放清單，把歌曲放在一起。"
+          }
+        }
+      }
+    },
+    "Managing Plugins": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プラグインの管理"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "管理插件"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "管理外掛"
           }
         }
       }
@@ -8361,6 +9189,28 @@
         }
       }
     },
+    "Navigation": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ナビゲーション"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导航"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "導覽"
+          }
+        }
+      }
+    },
     "Navy Tide": {
       "localizations": {
         "ja": {
@@ -8643,6 +9493,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "找不到字體"
+          }
+        }
+      }
+    },
+    "No Key": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "キーなし"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无按键"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無按鍵"
           }
         }
       }
@@ -9351,6 +10223,28 @@
         }
       }
     },
+    "Open Jellyfesh": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jellyfesh を開く"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开 Jellyfesh"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開啟 Jellyfesh"
+          }
+        }
+      }
+    },
     "Open Mini Player": {
       "localizations": {
         "ja": {
@@ -9413,6 +10307,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "在 %@ 中開啟"
+          }
+        }
+      }
+    },
+    "Opening Animation": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オープニングアニメーション"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开场动画"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開場動畫"
           }
         }
       }
@@ -9567,6 +10483,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "輸出裝置"
+          }
+        }
+      }
+    },
+    "Page %lld of %lld": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$lld ページ中 %1$lld ページ目"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第 %1$lld 页，共 %2$lld 页"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第 %1$lld 頁，共 %2$lld 頁"
           }
         }
       }
@@ -9831,6 +10769,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "立即播放"
+          }
+        }
+      }
+    },
+    "Play from this line": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この行から再生"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从这句歌词开始播放"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "從這句歌詞開始播放"
           }
         }
       }
@@ -10143,6 +11103,28 @@
         }
       }
     },
+    "Plugin Guide…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プラグインガイド…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "插件指南…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "外掛指南…"
+          }
+        }
+      }
+    },
     "Pop": {
       "localizations": {
         "ja": {
@@ -10271,6 +11253,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "預設集"
+          }
+        }
+      }
+    },
+    "Press the keys…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "キーを押してください…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请按下按键…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請按下按鍵…"
           }
         }
       }
@@ -10557,6 +11561,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pro 已暫停：請連上網際網路，以便 Jellyfesh 檢查你的啟用碼。"
+          }
+        }
+      }
+    },
+    "Pro is paused: sign in this device to use your code.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro は一時停止中です。コードを使うには、このデバイスでサインインしてください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro 已暂停：请在此设备上登录，以使用你的激活码。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro 已暫停：請在此裝置上登入，以使用你的啟用碼。"
           }
         }
       }
@@ -11507,6 +12533,28 @@
         }
       }
     },
+    "Replace": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "置き換える"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "替换"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取代"
+          }
+        }
+      }
+    },
     "ReplayGain": {
       "localizations": {
         "ja": {
@@ -11723,6 +12771,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "玫瑰紅"
+          }
+        }
+      }
+    },
+    "Rounded": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "角丸"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "圆角"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "圓角"
           }
         }
       }
@@ -12255,6 +13325,78 @@
         }
       }
     },
+    "Shape": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "形"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "形状"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "形狀"
+          }
+        }
+      }
+    },
+    "Shelves": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "シェルフ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "横排封面"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "橫排封面"
+          }
+        }
+      }
+    },
+    "Shortcut.Like": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add to Favourites"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "お気に入りに追加"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收藏歌曲"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加入最愛"
+          }
+        }
+      }
+    },
     "Show Lyrics Bar": {
       "localizations": {
         "ja": {
@@ -12295,6 +13437,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "顯示歌詞行"
+          }
+        }
+      }
+    },
+    "Show Mini Player": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ミニプレーヤーを表示"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示迷你播放器"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "顯示迷你播放器"
           }
         }
       }
@@ -12489,6 +13653,28 @@
         }
       }
     },
+    "Sidebar": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サイドバー"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "边栏"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "側邊欄"
+          }
+        }
+      }
+    },
     "Sign In": {
       "localizations": {
         "ja": {
@@ -12507,6 +13693,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "登入"
+          }
+        }
+      }
+    },
+    "Sign In This Device": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このデバイスでサインイン"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在此设备上登录"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在此裝置上登入"
+          }
+        }
+      }
+    },
+    "Sign In This Device…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このデバイスでサインイン…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在此设备上登录…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在此裝置上登入…"
           }
         }
       }
@@ -12599,6 +13829,28 @@
         }
       }
     },
+    "Sign in this device by %@ to keep Pro on.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro をオンのままにするには、%@ までにこのデバイスでサインインしてください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请在 %@ 前在此设备上登录，以保持 Pro 开启。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請在 %@ 前在此裝置上登入，以保持 Pro 開啟。"
+          }
+        }
+      }
+    },
     "Sign-in QR code": {
       "localizations": {
         "ja": {
@@ -12661,6 +13913,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "已登入為 %@。"
+          }
+        }
+      }
+    },
+    "Signing In…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サインイン中…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在登录…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在登入…"
           }
         }
       }
@@ -12731,6 +14005,28 @@
         }
       }
     },
+    "Skip": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スキップ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "跳过"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "略過"
+          }
+        }
+      }
+    },
     "Skip Back 5 Seconds": {
       "localizations": {
         "ja": {
@@ -12758,7 +14054,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "5 秒進む"
+            "value": "5 秒先へ"
           }
         },
         "zh-Hans": {
@@ -12859,6 +14155,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "以純色表面取代玻璃效果，以短暫的淡入淡出取代移動。"
+          }
+        }
+      }
+    },
+    "Some services have no official way in. Unofficial plugins connect without their permission, so they are off until you allow them.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "公式の接続方法がないサービスもあります。非公式プラグインはサービスの許可なく接続するため、許可するまでオフのままです。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有些服务没有官方的接入方式。非官方插件未经这些服务许可就会连接，因此在你允许之前保持关闭。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有些服務沒有官方的連線方式。非官方外掛未經這些服務許可就會連線，因此在你允許之前保持關閉。"
           }
         }
       }
@@ -13391,6 +14709,28 @@
         }
       }
     },
+    "Square": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "四角"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "方角"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "方角"
+          }
+        }
+      }
+    },
     "Standard": {
       "localizations": {
         "ja": {
@@ -13919,6 +15259,28 @@
         }
       }
     },
+    "The Jellyfesh icon draws itself when the app opens.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アプリを開くと、Jellyfesh のアイコンが描かれます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开应用时，Jellyfesh 的图标会自己画出来。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開啟應用程式時，Jellyfesh 的圖示會自己畫出來。"
+          }
+        }
+      }
+    },
     "The artwork, blurred, or the Misty field in its colour.": {
       "localizations": {
         "ja": {
@@ -14135,6 +15497,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "播放器已停止運作。"
+          }
+        }
+      }
+    },
+    "The rest will load when the next song starts.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "残りは、次の曲が始まるときに読み込みます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下一首开始播放时会加载其余歌曲。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下一首開始播放時會載入其餘歌曲。"
           }
         }
       }
@@ -14579,6 +15963,50 @@
         }
       }
     },
+    "To remove one, choose Uninstall… under it in Settings.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "削除するには、「設定」でそのプラグインの下にある「アンインストール…」を選びます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要移除插件，请在“设置”中该插件下方选择“卸载…”。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要移除外掛，請在「設定」中該外掛下方選擇「解除安裝…」。"
+          }
+        }
+      }
+    },
+    "Top Bar": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "トップバー"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "顶栏"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "頂端列"
+          }
+        }
+      }
+    },
     "Track": {
       "localizations": {
         "ja": {
@@ -14817,6 +16245,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "開啟 Apple Music？"
+          }
+        }
+      }
+    },
+    "Turn On, Update and Uninstall": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オン、アップデート、アンインストール"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开启、更新和卸载"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開啟、更新和解除安裝"
+          }
+        }
+      }
+    },
+    "Turn a plugin off and its sign-in and settings stay. The plugins that come with Jellyfesh update with it.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プラグインをオフにしても、サインインと設定は残ります。Jellyfesh に付属するプラグインは、Jellyfesh と一緒にアップデートされます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭插件后，它的登录和设置仍会保留。Jellyfesh 自带的插件会随 Jellyfesh 一起更新。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "關閉外掛後，它的登入和設定仍會保留。Jellyfesh 內建的外掛會隨 Jellyfesh 一起更新。"
           }
         }
       }
@@ -15789,6 +17261,28 @@
         }
       }
     },
+    "What Plugins Are": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プラグインとは"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "什么是插件"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "什麼是外掛"
+          }
+        }
+      }
+    },
     "What to Include": {
       "localizations": {
         "ja": {
@@ -15851,6 +17345,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Jellyfesh 的安裝位置"
+          }
+        }
+      }
+    },
+    "Where the places are in a wide window.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "広いウインドウで、各画面への入口を置く場所です。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "宽窗口中各页面入口的位置。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "寬視窗中各頁面入口的位置。"
           }
         }
       }
@@ -16009,6 +17525,28 @@
         }
       }
     },
+    "You find all of this in Settings › Sources and Settings › Extensions.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "これらはすべて「設定 › ソース」と「設定 › 拡張機能」にあります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这些都在“设置 › 来源”和“设置 › 扩展”中。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這些都在「設定 › 來源」和「設定 › 延伸功能」中。"
+          }
+        }
+      }
+    },
     "You're offline, and none of your liked songs is on this device.": {
       "localizations": {
         "ja": {
@@ -16071,6 +17609,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "你在這台 Mac 上的 Apple Music 訂閱"
+          }
+        }
+      }
+    },
+    "Your Jellyfesh Pro code now signs in the devices it is used on, so that the seller can see and limit where it is used.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "お使いの Jellyfesh Pro のコードは、使うデバイスでサインインするようになりました。販売者が、コードがどこで使われているかを確認し、デバイスの数を制限できるようにするためです。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的 Jellyfesh Pro 激活码现在需要在使用它的设备上登录，以便卖家查看并限制它的使用范围。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的 Jellyfesh Pro 啟用碼現在需要在使用它的裝置上登入，以便賣家查看並限制它的使用範圍。"
           }
         }
       }
@@ -16207,6 +17767,28 @@
         }
       }
     },
+    "Your browser uses %@.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ はブラウザが使うキーです。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 已被浏览器使用。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 已被瀏覽器使用。"
+          }
+        }
+      }
+    },
     "Your followed artists": {
       "localizations": {
         "ja": {
@@ -16335,6 +17917,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "你的播放清單"
+          }
+        }
+      }
+    },
+    "Your system uses %@.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ はシステムが使うキーです。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 已被系统使用。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 已被系統使用。"
           }
         }
       }

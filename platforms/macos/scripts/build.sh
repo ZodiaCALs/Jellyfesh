@@ -222,6 +222,14 @@ edition_settings=("JF_EDITION=$edition" "JF_DISTRIBUTION=$distribution"
 
 derived="$out/DerivedData"
 if [ "$run_tests" -eq 1 ]; then
+  # GitHub's Macs have Reduce Motion and Reduce Transparency on (actions/runner-images,
+  # configure-system.sh), so their pictures showed solid panels. Off there, where the system lets
+  # us, so that the pictures show the app's glass; a person's own Mac keeps its settings.
+  if [ "${GITHUB_ACTIONS:-}" = "true" ]; then
+    for setting in reduceMotion reduceTransparency; do
+      defaults write com.apple.universalaccess "$setting" -bool false || echo "$setting stays as it is"
+    done
+  fi
   step "Unit tests"
   xcodebuild -project "$macos/Jellyfesh.xcodeproj" -scheme Jellyfesh -configuration Debug \
     -destination "platform=macOS,arch=$(uname -m)" -derivedDataPath "$derived" \

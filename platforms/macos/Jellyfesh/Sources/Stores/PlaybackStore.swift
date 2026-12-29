@@ -340,6 +340,12 @@ final class PlaybackStore {
         seek(toUs: positionUs() + delta)
     }
 
+    /// Plays from `target`: seeks there, and plays on when paused (a click on a lyric line).
+    func play(fromUs target: Int64) {
+        seek(toUs: target)
+        if !isPlaying { play() }
+    }
+
     private func clearRemoteSeek() {
         remoteSeekGeneration = nil
         remoteSeekExpiry?.cancel()

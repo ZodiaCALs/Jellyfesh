@@ -18,6 +18,7 @@ struct ForYouView: View {
             }
             .pagePadding()
         }
+        .clearScrollTrack()
         .navigationTitle(Text("For You"))
         // Refresh (ADR-0044): every shelf and Because You Played, however new.
         .pageRefresh(.forYou)
@@ -98,6 +99,7 @@ private struct ForYouSourceShelfView: View {
                     Button("Try Again") {
                         forYou.retry(shelf.plugin)
                     }
+                    .buttonStyle(.pillSmall)
                     .disabled(shelf.loading)
                 }
             }

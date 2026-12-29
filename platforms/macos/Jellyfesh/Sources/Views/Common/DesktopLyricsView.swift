@@ -91,10 +91,11 @@ private struct DesktopLyricsLines: View {
                    let timeline = lyrics.timeline(for: uid) {
                     TimelineView(LyricsSchedule(timeline: timeline, start: playback.scheduleStart(),
                                                 active: effects.windowVisible)) { _ in
-                        let bar = timeline.bar(atMs: lyricMilliseconds(playback.positionUs()))
+                        let ms = lyricMilliseconds(playback.positionUs())
+                        let bar = timeline.bar(atMs: ms)
                         VStack(spacing: Tokens.Space.s1) {
                             if let index = bar.line, index < document.lines.count {
-                                LyricsBarLine(line: document.lines[index], index: index, bar: bar, timeline: timeline,
+                                LyricsBarLine(line: document.lines[index], index: index, timeline: timeline, tMs: ms,
                                               fontSize: mainSize,
                                               weight: look.lyricsWeight(token: Tokens.Lyrics.line.weight),
                                               centred: true)
@@ -159,13 +160,8 @@ private struct DesktopLyricsControls: View {
     private func control(_ symbol: String, label: LocalizedStringKey, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 26, height: 26)
-                .background(Circle().fill(Color.white.opacity(0.18)))
-                .contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(IconButtonStyle(.small, backing: .plate))
         .accessibilityLabel(Text(label))
         .help(Text(label))
     }

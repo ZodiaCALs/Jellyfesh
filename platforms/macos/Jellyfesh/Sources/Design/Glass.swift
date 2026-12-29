@@ -96,19 +96,33 @@ private struct GlassBackground<S: InsettableShape>: ViewModifier {
     }
 }
 
+/// One layer of an elevation shadow.
+private struct ElevationLayer: ViewModifier {
+    var layer: ShadowLayer?
+    @Environment(\.palette) private var palette
+
+    func body(content: Content) -> some View {
+        // CSS blur is twice the Gaussian radius SwiftUI takes; spread has no SwiftUI equivalent.
+        content.shadow(color: layer.map { palette[$0.color] } ?? .clear, radius: (layer?.blur ?? 0) / 2,
+                       x: layer?.x ?? 0, y: layer?.y ?? 0)
+    }
+}
+
 private struct Elevation: ViewModifier {
     var shadow: Shadow
+    /// Its wide layer alone.
+    var wide: Bool
     @Environment(\.palette) private var palette
 
     func body(content: Content) -> some View {
         let layers = palette.layers(shadow)
-        // CSS blur is twice the Gaussian radius SwiftUI takes; spread has no SwiftUI equivalent.
-        return content
-            .shadow(color: layers.first.map { palette[$0.color] } ?? .clear,
-                    radius: (layers.first?.blur ?? 0) / 2, x: layers.first?.x ?? 0, y: layers.first?.y ?? 0)
-            .shadow(color: layers.dropFirst().first.map { palette[$0.color] } ?? .clear,
-                    radius: (layers.dropFirst().first?.blur ?? 0) / 2,
-                    x: layers.dropFirst().first?.x ?? 0, y: layers.dropFirst().first?.y ?? 0)
+        if wide {
+            content.modifier(ElevationLayer(layer: layers.last))
+        } else {
+            content
+                .modifier(ElevationLayer(layer: layers.first))
+                .modifier(ElevationLayer(layer: layers.dropFirst().first))
+        }
     }
 }
 
@@ -120,7 +134,14 @@ extension View {
 
     /// One of the elevation shadows (`Tokens.Elevation.shadow1` to `shadow3`).
     func elevation(_ shadow: Shadow) -> some View {
-        modifier(Elevation(shadow: shadow))
+        modifier(Elevation(shadow: shadow, wide: false))
+    }
+
+    /// The same for a shape in one colour, of which a page has many (cards, buttons, a segment's thumb): only its
+    /// wide layer. The narrow one, a breath over 2 pt, does not show under them, and for a shadow around a shadow
+    /// the window server draws the shape aside once more: on macOS 15 it did not always finish that.
+    func wideElevation(_ shadow: Shadow) -> some View {
+        modifier(Elevation(shadow: shadow, wide: true))
     }
 }
 
@@ -206,13 +227,16 @@ struct LiquidThumb: ViewModifier {
 /// Luminous: the content fades out just above the floating player, so the player's glass floats
 /// over the field alone (docs/ui.md, "Luminous"). Use it as a mask over the whole content area
 /// (it ignores the safe area); `playerZone` is the height the player and its margin take at the
-/// bottom, 0 without a player.
+/// bottom, 0 without a player; `top`, the shorter fade under the top bar, 0 without one.
 struct PlayerFadeMask: View {
     var playerZone: CGFloat
+    var top: CGFloat = 0
     var fade: CGFloat = LuminousGeometry.fadeHeight
 
     var body: some View {
         VStack(spacing: 0) {
+            LinearGradient(colors: [.black.opacity(0), .black], startPoint: .top, endPoint: .bottom)
+                .frame(height: top)
             Color.black
             LinearGradient(colors: [.black, .black.opacity(0)], startPoint: .top, endPoint: .bottom)
                 .frame(height: playerZone > 0 ? fade : 0)
@@ -239,7 +263,7 @@ private struct SurfaceBackground<S: InsettableShape>: ViewModifier {
                     .fill(effects.solidGlass
                         ? palette[Tokens.Glass.cloud]
                         : GlassLevel.mist.tintColor(palette, transparency: effects.transparency, recipe: look.glassRecipe))
-                    .elevation(Tokens.Elevation.shadow1)
+                    .wideElevation(Tokens.Elevation.shadow1)
             }
             .overlay {
                 shape.strokeBorder(palette[effects.solidGlass ? Tokens.Line.lineSoft : Tokens.Glass.glassEdge],

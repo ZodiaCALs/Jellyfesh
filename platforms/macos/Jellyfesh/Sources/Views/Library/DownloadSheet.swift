@@ -48,17 +48,17 @@ struct DownloadSheet: View {
                                     choices.folder = url.path
                                 }
                             }
+                            .buttonStyle(.pill)
                         }
                     }
                     section("Quality") {
                         VStack(alignment: .leading, spacing: Tokens.Space.s1) {
-                            Picker("Quality", selection: $choices.quality) {
+                            ChoiceMenu(label: Text("Quality"), selection: $choices.quality,
+                                       chosen: Text(verbatim: choices.quality.title)) {
                                 ForEach(DownloadQualityOption.allCases, id: \.self) { option in
                                     Text(verbatim: option.title).tag(option)
                                 }
                             }
-                            .labelsHidden()
-                            .fixedSize()
                             if choices.quality == .original {
                                 note("The file exactly as your server keeps it.")
                             }
@@ -123,15 +123,17 @@ struct DownloadSheet: View {
                 }
                 .padding(.vertical, Tokens.Space.s1)
             }
-            HStack(spacing: Tokens.Space.s3) {
+            HStack(spacing: Tokens.Space.s2) {
                 Spacer()
                 Button("Cancel", role: .cancel) {
                     downloads.closeSheet()
                 }
+                .buttonStyle(.pill)
                 .keyboardShortcut(.cancelAction)
                 Button("Download") {
                     downloads.confirm(choices, folder: chosenFolder)
                 }
+                .buttonStyle(.pillProminent)
                 .keyboardShortcut(.defaultAction)
             }
         }

@@ -1,71 +1,179 @@
-// Control style D, "Blend" (docs/design-controls.md, design/canvas/Controls-D.dc.html): every
-// button and bar shape of the player lives in this file and SeekBar.swift, so another style is a
-// change here only (the choice is still open; it becomes a `controls.style` token group).
+// Control style D, "Blend" (docs/design-controls.md, design/canvas/Controls-D.dc.html): every icon
+// button of the app is a circle and every segmented control a capsule in a capsule, in the sizes of
+// ButtonSizes.swift; the labelled buttons are in PillStyle.swift and the scrubber in SeekBar.swift.
 //
 // Misty rules kept: one accent fill per view (the play button, COL-04); accent-soft only behind
-// accent glyphs (COL-06); 44 pt targets (ACC-12); Spring only for presses (MOT-05).
+// accent glyphs (COL-06); Spring only for presses (MOT-05).
 
 import SwiftUI
 
-/// Round glyph button: rest, hover (soft fill), pressed (92 %), disabled.
+/// What an icon button stands on.
+enum ButtonBacking {
+    /// Nothing until the pointer is over it: in a bar or a row, which is the surface.
+    case none
+    /// What the pills beside it have (ButtonGround.swift).
+    case pill
+    /// A Mist surface of its own: on a cover.
+    case surface
+    /// Veil: on Now Playing's stage, over the backdrop.
+    case veil
+    /// White on a little white: on the dark plate of Desktop Lyrics, in either appearance.
+    case plate
+}
+
+/// An icon button: a glyph in a circle, in one of the sizes the app has (CircleSize). Rest, hover
+/// (a soft fill), pressed (92 %), disabled (40 %).
 struct IconButtonStyle: ButtonStyle {
-    var size: CGFloat = 44
-    var glyph: CGFloat = 18
-    var prominent = false
+    /// The circle's diameter and its glyph's size.
+    var side: CGFloat
+    var glyph: CGFloat
+    /// Full ink at rest, for what a bar is there for (previous and next); else the pointer brings it.
+    var prominent: Bool
+    var backing: ButtonBacking
+    /// Its label is a spinner: disabled, but not dimmed.
+    var busy: Bool
+
+    init(_ size: CircleSize = .large, prominent: Bool = false, backing: ButtonBacking = .none, busy: Bool = false) {
+        self.init(side: size.side, glyph: size.glyph, prominent: prominent, backing: backing, busy: busy)
+    }
+
+    /// The mini player's, whose sizes are the core's (ADR-0049).
+    init(side: CGFloat, glyph: CGFloat, prominent: Bool = false, backing: ButtonBacking = .none, busy: Bool = false) {
+        self.side = side
+        self.glyph = glyph
+        self.prominent = prominent
+        self.backing = backing
+        self.busy = busy
+    }
 
     func makeBody(configuration: Configuration) -> some View {
-        IconButtonBody(configuration: configuration, size: size, glyph: glyph, prominent: prominent, isOn: nil)
+        IconButtonBody(configuration: configuration, side: side, glyph: glyph, prominent: prominent, backing: backing,
+                       isOn: nil, busy: busy)
     }
 }
 
 /// A toggle (shuffle, repeat, lyrics): accent glyph on an accent-soft circle while on.
 struct ToggleButtonStyle: ButtonStyle {
     var isOn: Bool
-    var size: CGFloat = 44
-    var glyph: CGFloat = 18
+    var size = CircleSize.large
+    var backing = ButtonBacking.none
 
     func makeBody(configuration: Configuration) -> some View {
-        IconButtonBody(configuration: configuration, size: size, glyph: glyph, prominent: false, isOn: isOn)
+        IconButtonBody(configuration: configuration, side: size.side, glyph: size.glyph, prominent: false,
+                       backing: backing, isOn: isOn, busy: false)
     }
 }
 
 private struct IconButtonBody: View {
     let configuration: ButtonStyleConfiguration
-    let size: CGFloat
+    let side: CGFloat
     let glyph: CGFloat
     let prominent: Bool
+    let backing: ButtonBacking
     let isOn: Bool?
+    let busy: Bool
     @State private var hovering = false
-    @Environment(\.palette) private var palette
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.effects) private var effects
 
     var body: some View {
         configuration.label
             .labelStyle(.iconOnly)
-            .font(.system(size: glyph, weight: .regular))
-            .foregroundStyle(foreground)
-            .frame(width: size, height: size)
-            .background(Circle().fill(background))
-            .contentShape(Circle())
+            .modifier(IconFace(side: side, glyph: glyph, prominent: prominent, backing: backing, isOn: isOn,
+                               hovering: hovering && isEnabled, pressed: configuration.isPressed))
             .scaleEffect(configuration.isPressed ? 0.92 : 1)
             .animation(Motion.unless(effects.reduceMotion, Motion.press), value: configuration.isPressed)
             .animation(Motion.unless(effects.reduceMotion, Motion.hover), value: hovering)
             .onHover { hovering = $0 }
-            .opacity(isEnabled ? 1 : 0.4)
+            .opacity(isEnabled || busy ? 1 : 0.4)
+    }
+}
+
+/// The circle around a glyph, a button's or a menu's, in each state.
+private struct IconFace: ViewModifier {
+    var side: CGFloat
+    var glyph: CGFloat
+    var prominent: Bool
+    var backing: ButtonBacking
+    var isOn: Bool?
+    var hovering: Bool
+    var pressed: Bool
+    @Environment(\.palette) private var palette
+
+    func body(content: Content) -> some View {
+        let shape = Circle()
+        let face = content
+            // A small glyph's strokes are a little heavier, so they read as the large ones do.
+            .font(.system(size: glyph, weight: glyph < 16 ? .medium : .regular))
+            .foregroundStyle(ink)
+            .frame(width: side, height: side)
+            .background(shape.fill(fill))
+        return Group {
+            switch backing {
+            case .none:
+                face
+            case .pill:
+                face.modifier(ButtonBase(shape: shape, filled: isOn != true))
+            case .surface:
+                face.modifier(ButtonBase(shape: shape, on: .page))
+            case .veil:
+                face.modifier(ButtonBase(shape: shape, on: .stage))
+            case .plate:
+                face.background(shape.fill(Color.white.opacity(0.18)))
+            }
+        }
+        .contentShape(shape)
+        .contentShape(.focusEffect, shape)
     }
 
-    private var foreground: Color {
+    private var ink: Color {
+        if backing == .plate { return .white }
         if isOn == true { return palette[Tokens.Accent.accentText] }
-        if prominent || hovering || configuration.isPressed { return palette[Tokens.Ink.ink90] }
+        if prominent || backing != .none || hovering || pressed { return palette[Tokens.Ink.ink90] }
         return palette[Tokens.Ink.ink70]
     }
 
-    private var background: Color {
+    private var fill: Color {
+        if backing == .plate { return Color.white.opacity(pressed ? 0.3 : (hovering ? 0.18 : 0)) }
         if isOn == true { return palette[Tokens.Accent.accentSoft] }
-        if configuration.isPressed { return palette[Tokens.Ink.ink10] }
+        if pressed { return palette[Tokens.Ink.ink10] }
         if hovering { return palette[Tokens.Ink.ink06] }
         return .clear
+    }
+}
+
+/// A menu behind an icon button (More, the device button): the button is the app's, the menu that
+/// opens the system's.
+struct IconMenu<Items: View>: View {
+    var symbol: String
+    var size: CircleSize
+    var prominent = false
+    var backing = ButtonBacking.none
+    /// What VoiceOver reads.
+    var label: Text
+    /// The tooltip, when it says something else than the label (the device in use).
+    var tip: Text? = nil
+    @ViewBuilder var items: Items
+
+    @State private var hovering = false
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        Menu {
+            items
+        } label: {
+            Image(systemName: symbol)
+                .modifier(IconFace(side: size.side, glyph: size.glyph, prominent: prominent, backing: backing,
+                                   isOn: nil, hovering: hovering && isEnabled, pressed: false))
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .opacity(isEnabled ? 1 : 0.4)
+        .onHover { hovering = $0 }
+        .accessibilityLabel(label)
+        .help(tip ?? label)
     }
 }
 
@@ -73,15 +181,18 @@ private struct IconButtonBody: View {
 /// darkens and scales to 92 %.
 struct PlayButtonStyle: ButtonStyle {
     var size: CGFloat = 60
+    /// Its glyph's size; nil, two fifths of the circle.
+    var glyph: CGFloat? = nil
 
     func makeBody(configuration: Configuration) -> some View {
-        PlayButtonBody(configuration: configuration, size: size)
+        PlayButtonBody(configuration: configuration, size: size, glyph: glyph ?? size * 0.4)
     }
 }
 
 private struct PlayButtonBody: View {
     let configuration: ButtonStyleConfiguration
     let size: CGFloat
+    let glyph: CGFloat
     @State private var hovering = false
     @Environment(\.palette) private var palette
     @Environment(\.effects) private var effects
@@ -89,7 +200,7 @@ private struct PlayButtonBody: View {
     var body: some View {
         configuration.label
             .labelStyle(.iconOnly)
-            .font(.system(size: size * 0.4, weight: .semibold))
+            .font(.system(size: glyph, weight: .semibold))
             .foregroundStyle(palette[Tokens.Accent.onAccent])
             .frame(width: size, height: size)
             .background(
@@ -110,106 +221,152 @@ private struct PlayButtonBody: View {
     }
 }
 
-/// A pill with a glyph and a label (the Speakers chip of the Now Playing bar).
-struct ChipButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        ChipBody(configuration: configuration)
-    }
-}
-
-private struct ChipBody: View {
-    let configuration: ButtonStyleConfiguration
-    @State private var hovering = false
-    @Environment(\.palette) private var palette
-
-    var body: some View {
-        configuration.label
-            .font(.system(size: 13, weight: .semibold))
-            .foregroundStyle(palette[Tokens.Ink.ink90])
-            .padding(.leading, 10)
-            .padding(.trailing, 14)
-            .frame(height: 36)
-            .background(Capsule().fill(palette[hovering ? Tokens.Ink.ink10 : Tokens.Ink.ink06]))
-            .overlay(Capsule().strokeBorder(palette[Tokens.Line.lineSoft], lineWidth: 1))
-            .contentShape(Capsule())
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .onHover { hovering = $0 }
-    }
-}
-
-/// The chip's shape for a label that is not a button (the Speakers menu).
-struct ChipLabel: ViewModifier {
-    @Environment(\.palette) private var palette
-
-    func body(content: Content) -> some View {
-        content
-            .font(.system(size: 13, weight: .semibold))
-            .foregroundStyle(palette[Tokens.Ink.ink90])
-            .padding(.leading, 10)
-            .padding(.trailing, 14)
-            .frame(height: 36)
-            .background(Capsule().fill(palette[Tokens.Ink.ink06]))
-            .overlay(Capsule().strokeBorder(palette[Tokens.Line.lineSoft], lineWidth: 1))
-            .contentShape(Capsule())
-    }
-}
-
-extension View {
-    func chipLabel() -> some View {
-        modifier(ChipLabel())
-    }
-}
-
-/// Misty's segmented control: a quiet track with the chosen segment raised on Cloud.
+/// Misty's segmented control: a quiet capsule track with the chosen segment raised on Cloud, a
+/// capsule 3 pt inside it all round, as on the web: the corners nest and stay on the radius scale
+/// (Misty SHP-01, SHP-03). It stands where the system's segmented picker would.
 struct SegmentedControl<Value: Hashable>: View {
     struct Option: Identifiable {
         var value: Value
-        var title: LocalizedStringKey
+        var title: Text
         var id: Value { value }
+
+        init(value: Value, title: LocalizedStringKey) {
+            self.value = value
+            self.title = Text(title)
+        }
+
+        /// Words that are in the person's language already.
+        init(value: Value, verbatim: String) {
+            self.value = value
+            self.title = Text(verbatim: verbatim)
+        }
     }
 
     @Binding var selection: Value
     var options: [Option]
     var label: LocalizedStringKey
+    var size = SegmentSize.regular
     @Namespace private var namespace
-    @Environment(\.palette) private var palette
     @Environment(\.effects) private var effects
+    @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
         HStack(spacing: 0) {
             ForEach(options) { option in
-                let selected = option.value == selection
-                Button {
+                Segment(title: option.title, selected: option.value == selection, size: size, namespace: namespace) {
                     withAnimation(Motion.unless(effects.reduceMotion, Motion.move)) {
                         selection = option.value
                     }
-                } label: {
-                    Text(option.title)
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(palette[selected ? Tokens.Ink.ink90 : Tokens.Ink.ink70])
-                        .padding(.horizontal, 16)
-                        .frame(height: 30)
-                        .background {
-                            if selected {
-                                Capsule(style: .continuous)
-                                    .fill(palette[Tokens.Glass.cloud])
-                                    .elevation(Tokens.Elevation.shadow1)
-                                    .matchedGeometryEffect(id: "selection", in: namespace)
-                            }
-                        }
-                        .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
-        .padding(3)
-        // A capsule with capsule chips, 3 pt inside it, as on the web: the corners nest and stay on
-        // the radius scale (Misty SHP-01, SHP-03), also inside Now Playing's glass capsule.
-        .background(Capsule(style: .continuous).fill(palette[Tokens.Ink.ink06]))
-        .overlay(Capsule(style: .continuous).strokeBorder(palette[Tokens.Line.lineSoft], lineWidth: 1))
+        .padding(SegmentSize.inset)
+        .modifier(SegmentTrack(size: size))
+        .fixedSize()
+        .opacity(isEnabled ? 1 : 0.4)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(label))
+    }
+}
+
+/// One of a segmented control's words, on the raised thumb while it is the choice.
+private struct Segment: View {
+    var title: Text
+    var selected: Bool
+    var size: SegmentSize
+    var namespace: Namespace.ID
+    var choose: () -> Void
+
+    @Environment(\.palette) private var palette
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: choose) {
+            title
+                .lookFont(size: SegmentSize.text, weight: .semibold)
+                .lineLimit(1)
+                .foregroundStyle(palette[selected || hovering ? Tokens.Ink.ink90 : Tokens.Ink.ink70])
+                .padding(.horizontal, SegmentSize.padding)
+                .frame(height: size.thumb)
+                .background {
+                    if selected {
+                        SegmentThumb()
+                            .matchedGeometryEffect(id: "selection", in: namespace)
+                    }
+                }
+                .contentShape(Rectangle())
+                .contentShape(.focusEffect, Capsule())
+        }
+        .buttonStyle(SegmentStyle())
+        .onHover { hovering = $0 }
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// The raised capsule under the chosen one of a segmented control's words, or of the pill tabs.
+struct SegmentThumb: View {
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        Capsule()
+            .fill(palette[Tokens.Glass.cloud])
+            .wideElevation(Tokens.Elevation.shadow1)
+    }
+}
+
+/// A segment draws its own states; the control dims as a whole while it is disabled.
+private struct SegmentStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.7 : 1)
+    }
+}
+
+/// The segments' track: quiet ink on a page, the same on Veil over Now Playing's backdrop.
+private struct SegmentTrack: ViewModifier {
+    var size: SegmentSize
+    @Environment(\.palette) private var palette
+
+    func body(content: Content) -> some View {
+        let shape = Capsule()
+        let track = content.background(shape.fill(palette[Tokens.Ink.ink06]))
+        return Group {
+            switch size {
+            case .regular:
+                track.overlay(shape.strokeBorder(palette[Tokens.Line.lineSoft], lineWidth: 1))
+            case .bar:
+                track
+                    .glass(.veil, in: shape)
+                    .elevation(Tokens.Elevation.shadow1)
+            }
+        }
+    }
+}
+
+/// The pointing hand over what a click acts on without looking like a button (a lyric line).
+private struct PointingHand: ViewModifier {
+    @State private var shown = false
+
+    func body(content: Content) -> some View {
+        if #available(macOS 15.0, *) {
+            content.pointerStyle(.link)
+        } else {
+            content
+                .onHover { show($0) }
+                .onDisappear { show(false) }
+        }
+    }
+
+    private func show(_ hand: Bool) {
+        guard hand != shown else { return }
+        shown = hand
+        if hand { NSCursor.pointingHand.push() } else { NSCursor.pop() }
+    }
+}
+
+extension View {
+    func pointingHand() -> some View {
+        modifier(PointingHand())
     }
 }
 

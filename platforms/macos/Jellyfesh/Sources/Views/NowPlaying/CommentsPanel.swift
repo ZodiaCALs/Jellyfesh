@@ -78,6 +78,7 @@ struct CommentsPanel: View {
                                     model.load(app.answers)
                                 }
                             }
+                            .buttonStyle(.pill)
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, Tokens.Space.s3)
@@ -89,6 +90,7 @@ struct CommentsPanel: View {
             }
             .padding(.vertical, Tokens.Space.s4)
         }
+        .clearScrollTrack()
         .scrollIndicators(.automatic)
         .accessibilityLabel(Text("Comments"))
     }
