@@ -557,7 +557,8 @@ public sealed partial class NowPlayingView : UserControl
         }
 
         var room = Body.ActualHeight - Body.Padding.Top - Body.Padding.Bottom;
-        var stage = NowPlayingStage.For(_width, room > 0 ? room : double.PositiveInfinity, _sungShown);
+        var larger = NowPlayingStage.Larger(TextScale.Shown, TokenValues.Number("Type.NowPlayingTitle"), TokenValues.Number("Type.NowPlayingArtist"));
+        var stage = NowPlayingStage.For(_width, room > 0 ? room : double.PositiveInfinity, _sungShown, larger);
         PlayerPanel.Width = stage.Column;
         ArtFrame.Width = ArtFrame.Height = stage.Artwork;
         ArtFrame.HorizontalAlignment = _compact || _sungShown ? HorizontalAlignment.Center : HorizontalAlignment.Left;

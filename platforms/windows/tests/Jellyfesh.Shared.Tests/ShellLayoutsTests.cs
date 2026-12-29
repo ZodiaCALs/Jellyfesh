@@ -143,6 +143,12 @@ public class ShellLayoutsTests
         Assert.Equal(277, low.Artwork);
         Assert.True(low.Artwork + NowPlayingStage.Gap + NowPlayingStage.Titles <= 413);
 
+        // Windows' text at 130 % makes the titles higher, and the artwork gives that much more way; at 100 % none.
+        Assert.Equal(0, NowPlayingStage.Larger(size => TextSizes.Shown(size, 1), 30, 15));
+        var larger = NowPlayingStage.Larger(size => TextSizes.Shown(size, 1.3), 30, 15);
+        Assert.InRange(larger, 10, 13);
+        Assert.Equal(low.Artwork, NowPlayingStage.For(928, 413 + larger, cover: false, larger).Artwork, 1.0);
+
         // The lowest window: a small artwork, but words keep a column they can be read in.
         var lowest = NowPlayingStage.For(761, 298, cover: false);
         Assert.Equal((240.0, 162.0), (lowest.Column, lowest.Artwork));

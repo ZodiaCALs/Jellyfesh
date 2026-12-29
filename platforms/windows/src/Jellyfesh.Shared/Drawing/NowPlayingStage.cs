@@ -59,16 +59,27 @@ public readonly record struct NowPlayingStage(double Column, double Artwork)
     public static double TransportGap(double width) =>
         Math.Clamp(Math.Floor((width - (2 * (DockMargin + DockPadding)) - DockButtons - (2 * DockSpacing)) / 4), 0, 8);
 
+    /// <summary>
+    /// How much higher two lines of the title and the line of names get with Windows' own text size
+    /// (<paramref name="shown"/>: how large a font shows).
+    /// </summary>
+    public static double Larger(Func<double, double> shown, double title, double names)
+    {
+        ArgumentNullException.ThrowIfNull(shown);
+        return 1.33 * ((2 * (shown(title) - title)) + shown(names) - names);
+    }
+
     /// <summary>The sizes for a window <paramref name="width"/> epx wide.</summary>
     /// <param name="width">The window's width.</param>
     /// <param name="room">The height for the column, between the top bar and the dock; infinite before it is laid out.</param>
     /// <param name="cover">The Artwork layout: the cover alone, with the sung line under the titles.</param>
-    public static NowPlayingStage For(double width, double room, bool cover)
+    /// <param name="larger">How much higher the titles are with Windows' own text size (<see cref="Larger"/>).</param>
+    public static NowPlayingStage For(double width, double room, bool cover, double larger = 0)
     {
         var widest = cover ? Math.Min(width < MediumWidth ? MediumCover : Cover, Math.Max(LeastColumn, width - 96))
             : width < CompactWidth ? Math.Min(Hero, Math.Max(LeastColumn, width - 48))
             : width < MediumWidth ? MediumHero : Hero;
-        var under = Gap + Titles + (cover ? Gap + SungLine : 0);
+        var under = Gap + Titles + larger + (cover ? Gap + SungLine : 0);
         var artwork = Math.Clamp(Math.Floor(room - under), Least, widest);
         return new(Math.Max(artwork, LeastColumn), artwork);
     }
