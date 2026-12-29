@@ -9,11 +9,15 @@ namespace Jellyfesh.App.Shell;
 /// <summary>
 /// The desktop, for the smoke test: a window as the screen shows it (with what only the compositor
 /// draws: glass, shadows, the lyrics' faded edges, a hand's hover) and a mouse and a keyboard that
-/// press as a person's do. A session without a desktop has neither; <see cref="IsThere"/> says so
-/// and the steps that need it are left out, with a line in the log.
+/// move and press as a person's do: what they do goes through Windows' input (SendInput). A cursor that is
+/// only put somewhere (SetCursorPos) reaches no window. A session without a desktop has neither;
+/// <see cref="IsThere"/> says so and the steps that need it are left out, with a line in the log.
 /// </summary>
 internal static partial class SmokeDesktop
 {
+    private const uint Move = 0x0001;
+    private const uint Anywhere = 0x8000;
+    private const uint AllDisplays = 0x4000;
     private const uint LeftDown = 0x0002;
     private const uint LeftUp = 0x0004;
     private const uint RightDown = 0x0008;
@@ -66,7 +70,7 @@ internal static partial class SmokeDesktop
     }
 
     /// <summary>The pointer to where it points at nothing, so no picture shows it over something.</summary>
-    public static void Park() => SetCursorPos(0, GetSystemMetrics(1) / 2);
+    public static void Park() => MoveTo(0, GetSystemMetrics(1) / 2);
 
     /// <summary>
     /// The window in front of every other app's (CI's own console, for one). Windows lets an app that the person
@@ -149,15 +153,15 @@ internal static partial class SmokeDesktop
         var scale = element.XamlRoot.RasterizationScale;
         var origin = new Position();
         ClientToScreen(window, ref origin);
-        SetCursorPos(origin.X + (int)Math.Round(at.X * scale), origin.Y + (int)Math.Round(at.Y * scale));
+        MoveTo(origin.X + (int)Math.Round(at.X * scale), origin.Y + (int)Math.Round(at.Y * scale));
         await Task.Delay(250);
     }
 
     public static async Task ClickAsync(bool right = false)
     {
-        mouse_event(right ? RightDown : LeftDown, 0, 0, 0, 0);
+        Mouse(right ? RightDown : LeftDown);
         await Task.Delay(60);
-        mouse_event(right ? RightUp : LeftUp, 0, 0, 0, 0);
+        Mouse(right ? RightUp : LeftUp);
         await Task.Delay(60);
     }
 
@@ -168,49 +172,50 @@ internal static partial class SmokeDesktop
     public static async Task DragAsync(int across, int down)
     {
         GetCursorPos(out var from);
-        mouse_event(LeftDown, 0, 0, 0, 0);
+        Mouse(LeftDown);
         for (var i = 1; i <= 10; i++)
         {
             await Task.Delay(20);
-            SetCursorPos(from.X + (across * i / 10), from.Y + (down * i / 10));
+            MoveTo(from.X + (across * i / 10), from.Y + (down * i / 10));
         }
 
         await Task.Delay(60);
-        mouse_event(LeftUp, 0, 0, 0, 0);
+        Mouse(LeftUp);
         await Task.Delay(60);
     }
 
-    /// <summary>What is under the pointer, for the log when a window does not answer it: the window there and those it stands in.</summary>
-    public static string UnderPointer()
+    /// <summary>Whether what is under the pointer is <paramref name="window"/> or stands in it: a person's press there reaches it.</summary>
+    public static bool IsOver(nint window) => GetCursorPos(out var at) && GetAncestor(WindowFromPoint(at), 2) == window;
+
+    /// <summary>What is under the pointer, for the message of a step that fails: the window there and those it stands in.</summary>
+    public static unsafe string UnderPointer()
     {
         GetCursorPos(out var at);
         var said = $"the pointer at {at.X},{at.Y}";
+        var name = stackalloc char[80];
         for (var window = WindowFromPoint(at); window != 0 && window != GetDesktopWindow(); window = GetAncestor(window, 1))
         {
-            said += $"; {Describe(window)}";
+            GetWindowRect(window, out var place);
+            said += $"; {new string(name, 0, GetClassName(window, name, 80))} {place.Left},{place.Top} to {place.Right},{place.Bottom}";
         }
 
         return said;
     }
 
-    /// <summary>A window and what stands in it, from the top.</summary>
-    public static string Inside(nint window)
+    /// <summary>The mouse moved to a place of the screen: it is told in 65536ths of the desktop.</summary>
+    private static void MoveTo(int x, int y)
     {
-        var said = Describe(window);
-        for (var child = GetWindow(window, 5); child != 0; child = GetWindow(child, 2))
+        var (left, top, width, height) = (GetSystemMetrics(76), GetSystemMetrics(77), GetSystemMetrics(78), GetSystemMetrics(79));
+        Mouse(Move | Anywhere | AllDisplays, (int)Math.Ceiling((x - left) * 65536.0 / width), (int)Math.Ceiling((y - top) * 65536.0 / height));
+    }
+
+    private static unsafe void Mouse(uint what, int x = 0, int y = 0, int data = 0)
+    {
+        var input = new Input { Mouse = new MouseInput { X = x, Y = y, Data = data, What = what } };
+        if (SendInput(1, &input, sizeof(Input)) != 1)
         {
-            said += $" [{Inside(child)}]";
+            AppLog.Write($"smoke test: Windows took no input from the test (error {Marshal.GetLastPInvokeError()})");
         }
-
-        return said;
-    }
-
-    private static unsafe string Describe(nint window)
-    {
-        var name = stackalloc char[80];
-        var length = GetClassName(window, name, 80);
-        GetWindowRect(window, out var at);
-        return $"{window:X} {new string(name, 0, length)} {at.Left},{at.Top} to {at.Right},{at.Bottom}, style {Win32.GetWindowLongPtr(window, -16):X} and {Win32.GetWindowLongPtr(window, Win32.GWL_EXSTYLE):X}";
     }
 
     /// <summary>Turns the wheel by <paramref name="notches"/>, down when negative.</summary>
@@ -218,7 +223,7 @@ internal static partial class SmokeDesktop
     {
         for (var i = 0; i < Math.Abs(notches); i++)
         {
-            mouse_event(Wheel, 0, 0, Math.Sign(notches) * 120, 0);
+            Mouse(Wheel, data: Math.Sign(notches) * 120);
             await Task.Delay(60);
         }
     }
@@ -254,6 +259,25 @@ internal static partial class SmokeDesktop
         public int Top;
         public int Right;
         public int Bottom;
+    }
+
+    /// <summary>INPUT with a MOUSEINPUT, whose last member aligns it.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Input
+    {
+        public uint Type;
+        public MouseInput Mouse;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MouseInput
+    {
+        public int X;
+        public int Y;
+        public int Data;
+        public uint What;
+        public uint Time;
+        public nint More;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -318,9 +342,6 @@ internal static partial class SmokeDesktop
     [LibraryImport("user32.dll")]
     private static partial nint GetDesktopWindow();
 
-    [LibraryImport("user32.dll")]
-    private static partial nint GetWindow(nint window, uint which);
-
     [LibraryImport("user32.dll", EntryPoint = "GetClassNameW")]
     private static unsafe partial int GetClassName(nint window, char* name, int room);
 
@@ -350,8 +371,8 @@ internal static partial class SmokeDesktop
     [LibraryImport("dwmapi.dll")]
     private static partial int DwmGetWindowAttribute(nint window, uint attribute, out Rectangle value, int size);
 
-    [LibraryImport("user32.dll")]
-    private static partial void mouse_event(uint flags, int x, int y, int data, nuint extra);
+    [LibraryImport("user32.dll", SetLastError = true)]
+    private static unsafe partial uint SendInput(uint count, Input* inputs, int size);
 
     [LibraryImport("user32.dll")]
     private static partial void keybd_event(byte key, byte scan, uint flags, nuint extra);

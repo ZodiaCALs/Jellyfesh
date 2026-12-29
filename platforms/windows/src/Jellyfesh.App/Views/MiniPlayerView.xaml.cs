@@ -90,6 +90,12 @@ public sealed partial class MiniPlayerView : UserControl
     /// <summary>The drag begins, or is over.</summary>
     public event Action<bool>? Dragging;
 
+    /// <summary>Close shows, and over a cover the lines and the buttons.</summary>
+    internal bool ShowsControlsForSmokeTest => _pointed || _focused;
+
+    /// <summary>A part of it to point at: PlayButton, CoverButton, CloseButton.</summary>
+    internal FrameworkElement PartForSmokeTest(string name) => (FrameworkElement)FindName(name);
+
     /// <summary>Opened with a key: the focus on Play.</summary>
     public void FocusPlay() => PlayButton.Focus(FocusState.Keyboard);
 
@@ -269,15 +275,11 @@ public sealed partial class MiniPlayerView : UserControl
 
     private void OnPointerEntered(object sender, PointerRoutedEventArgs e) => Point(true);
 
+    /// <summary>The pointer has left the window: going from the ground to a button on it is no leaving. The event's place may be the last one inside.</summary>
     private void OnPointerExited(object sender, PointerRoutedEventArgs e)
     {
-        // The pointer leaves the window, not only a button of it for the ground around it.
-        var at = e.GetCurrentPoint(Ground).Position;
-        if (at.X <= 0 || at.Y <= 0 || at.X >= Ground.ActualWidth - 1 || at.Y >= Ground.ActualHeight - 1)
-        {
-            Point(false);
-            ProtectedCursor = null;
-        }
+        Point(false);
+        ProtectedCursor = null;
     }
 
     private void Point(bool on)

@@ -47,6 +47,7 @@ internal sealed partial class MiniPlayerWindow : Window
     private PixelRect _start;
     private EventHandler<object>? _slide;
     private bool _open;
+    private bool _hidesForSmokeTest;
 
     public MiniPlayerWindow(AppViewModel app, DevicePreferences device)
     {
@@ -84,7 +85,15 @@ internal sealed partial class MiniPlayerWindow : Window
     public event Action? CloseRequested;
 
     /// <summary>The smoke test sees it hide without Pro.</summary>
-    internal bool HidesForSmokeTest { get; set; }
+    internal bool HidesForSmokeTest
+    {
+        get => _hidesForSmokeTest;
+        set
+        {
+            _hidesForSmokeTest = value;
+            DockAgain();
+        }
+    }
 
     internal MiniPlayerView View => _view;
 

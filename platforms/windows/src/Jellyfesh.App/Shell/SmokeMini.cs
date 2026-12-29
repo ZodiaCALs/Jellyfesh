@@ -7,8 +7,9 @@ namespace Jellyfesh.App.Shell;
 
 /// <summary>
 /// The smoke test's look at the mini player (ADR-0049): its window in each layout and shape, pointed at,
-/// dark, with its menu; and what a person does with it: it is moved, its edge is dragged for a size of its
-/// own, and dropped at the screen's edge it slides away and comes back at its tab.
+/// dark, with its menu; and what a person does with it, by a mouse: Play is clicked, it is moved, its edge is
+/// dragged for a size of its own, dropped at the screen's edge it slides away and comes back at its tab, and
+/// a click on its cover opens Jellyfesh.
 /// </summary>
 internal sealed class SmokeMini(MainWindow window, SmokeScreenshots? shots, SmokeShapes shapes)
 {
@@ -29,22 +30,10 @@ internal sealed class SmokeMini(MainWindow window, SmokeScreenshots? shots, Smok
         }
         else if (shots is not null)
         {
-            if (SmokeDesktop.IsThere)
-            {
-                await SmokeProbe.MiniAsync(mini);
-            }
-
             await PicturesAsync(mini);
             if (SmokeDesktop.IsThere)
             {
-                try
-                {
-                    await UseAsync(mini);
-                }
-                catch (InvalidOperationException e)
-                {
-                    AppLog.Write("smoke test: the mini player does not answer the pointer", e);
-                }
+                await UseAsync(mini);
             }
         }
 
@@ -81,24 +70,37 @@ internal sealed class SmokeMini(MainWindow window, SmokeScreenshots? shots, Smok
         if (SmokeDesktop.IsThere)
         {
             await SmokeDesktop.PointAtAsync(mini.Handle, mini.View, 0.5, 0.35);
+            await SmokeTest.UntilAsync(() => mini.View.ShowsControlsForSmokeTest, $"the mini player ({name}) shows its controls to the pointer; {SmokeDesktop.UnderPointer()}");
             await shots.CaptureAsync(mini.Handle, mini.View, name + "-pointed", settle: 300);
             SmokeDesktop.Park();
+            await SmokeTest.UntilAsync(() => !mini.View.ShowsControlsForSmokeTest, $"the mini player ({name}) hides them when the pointer has gone");
         }
     }
 
     private async Task UseAsync(MiniPlayerWindow mini)
     {
-        // Moved by what is no button.
+        // The middle of Play belongs to this window, and a click there plays; another pauses again.
         await SetAsync(MiniPlayerSettings.Default);
+        await SmokeDesktop.PointAtAsync(mini.Handle, mini.View.PartForSmokeTest("PlayButton"));
+        Require(SmokeDesktop.IsOver(mini.Handle), $"the mini player's Play is not under the pointer: {SmokeDesktop.UnderPointer()}");
+        var player = AppHost.App.Player;
+        var played = player.IsPlaying;
+        foreach (var plays in new[] { !played, played })
+        {
+            await SmokeDesktop.ClickAsync();
+            await SmokeTest.UntilAsync(() => player.IsPlaying == plays, $"a click on the mini player's Play {(plays ? "plays" : "pauses")}");
+        }
+
+        // Moved by what is no button.
         var before = mini.AppWindow.Position;
         await SmokeDesktop.PointAtAsync(mini.Handle, mini.View, 0.75, 0.85);
         await SmokeDesktop.DragAsync(60);
-        await SmokeTest.UntilAsync(() => mini.AppWindow.Position.Y == before.Y + 60, "a drag moves the mini player");
+        await SmokeTest.UntilAsync(() => mini.AppWindow.Position is { } now && now.X == before.X && Math.Abs(now.Y - before.Y - 60) <= 1, "a drag moves the mini player");
 
         // Its lower edge dragged: a size of its own, kept as Custom.
         await SmokeDesktop.PointAtAsync(mini.Handle, mini.View, 0.5, 0.985);
         await SmokeDesktop.DragAsync(40);
-        await SmokeTest.UntilAsync(() => AppHost.App.MiniPlayer is { Size: MiniPlayerSize.Custom, Height: 162 }, "a drag of its edge gives it a size of its own");
+        await SmokeTest.UntilAsync(() => AppHost.App.MiniPlayer is { Size: MiniPlayerSize.Custom, Height: >= 161 and <= 163 }, "a drag of its edge gives it a size of its own");
         await shots!.CaptureAsync(mini.Handle, mini.View, "mini-card-custom", settle: 300);
 
         // Its menu, at a click of the other button.
@@ -126,6 +128,19 @@ internal sealed class SmokeMini(MainWindow window, SmokeScreenshots? shots, Smok
         await shots.CaptureScreenAsync("mini-back", settle: 0);
         SmokeDesktop.Park();
         mini.HidesForSmokeTest = false;
+
+        // A click on the cover: the app's window again.
+        await SmokeDesktop.PointAtAsync(mini.Handle, mini.View.PartForSmokeTest("CoverButton"));
+        await SmokeDesktop.ClickAsync();
+        await SmokeTest.UntilAsync(() => window.MiniPlayerShown is null, "a click on the mini player's cover opens Jellyfesh");
+    }
+
+    private static void Require(bool holds, string otherwise)
+    {
+        if (!holds)
+        {
+            throw new InvalidOperationException(otherwise);
+        }
     }
 
     private static async Task SetAsync(MiniPlayerSettings settings)

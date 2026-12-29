@@ -138,11 +138,6 @@ internal static class SmokeTest
             var once = shots is { ForWords: true } ? null : shots;
             await new SmokeOpening(window, once).RunAsync();
 
-            if (once is not null && SmokeDesktop.IsThere)
-            {
-                await SmokeProbe.RunAsync(window);
-            }
-
             // The mini player opens and closes (empty unless the screenshots' sample music plays).
             await new SmokeMini(window, shots, shapes).RunAsync();
 

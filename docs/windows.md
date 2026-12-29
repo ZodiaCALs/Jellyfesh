@@ -780,9 +780,11 @@ a failed one, and keeps the logs in `<WorkDir>\logs`; `-InPlaceOnly` runs only
 the first (the release workflow uses it for the app Setup installed).
 
 With `-Screenshots` the first run also pictures every step and uses the app as a
-person does, with the desktop's own mouse and keyboard: it opens a place from the
-top bar and moves the window by it, clicks a lyric, moves the mini player, drags
-its edge and hides it at the screen's, and records a shortcut key. The pictures are
+person does, with the desktop's own mouse and keyboard (`Shell/SmokeDesktop`, through
+`SendInput`: a cursor that `SetCursorPos` puts somewhere reaches no window): it opens a
+place from the top bar and moves the window by it, clicks a lyric, plays and pauses in
+the mini player, moves it, drags its edge, opens its menu, hides it at the screen's edge
+and opens Jellyfesh from its cover, and records a shortcut key. The pictures are
 read from the screen, since RenderTargetBitmap has none of what only the compositor
 draws. `-SampleMusic` gives it songs, `-Customize` a package of the Customize plugin
 for the shortcut keys: CI packs it from this repository without the release key, so the
