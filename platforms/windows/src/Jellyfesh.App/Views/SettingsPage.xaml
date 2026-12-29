@@ -100,8 +100,7 @@
         <DataTemplate x:Key="FieldToggle" x:DataType="settings:SettingField">
             <StackPanel Spacing="4">
                 <TextBlock Margin="0,8,0,0" Style="{StaticResource RowTitle}" Text="{x:Bind Group}" Visibility="{x:Bind shell:Bind.Visible(StartsGroup)}" />
-                <ToggleSwitch Header="{x:Bind Label}" IsOn="{x:Bind IsOn, Mode=TwoWay}" />
-                <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind Description}" TextWrapping="Wrap" Visibility="{x:Bind shell:Bind.VisibleIf(Description)}" />
+                <controls:SwitchRow Label="{x:Bind Label}" Hint="{x:Bind Description}" IsOn="{x:Bind IsOn, Mode=TwoWay}" />
             </StackPanel>
         </DataTemplate>
         <DataTemplate x:Key="FieldChoice" x:DataType="settings:SettingField">
@@ -279,7 +278,11 @@
         </Grid>
 
         <ScrollViewer x:Name="Scroller" Grid.Row="2">
-            <Grid MaxWidth="704" Padding="{x:Bind Layout.EndPadding, Mode=OneWay}" HorizontalAlignment="Left">
+            <Grid Padding="{x:Bind Layout.EndPadding, Mode=OneWay}">
+                <!-- As wide as the sections' track above, however short a section's words are. -->
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" MaxWidth="704" />
+                </Grid.ColumnDefinitions>
 
                 <!-- ===== Appearance: Theme, Accent Colour, Transparency, Now Playing Backdrop, Lyrics, App Icon =====
                      Grouped cards after Windows Settings; every look is tried on the whole app at once and kept with
@@ -334,7 +337,7 @@
                                     <TextBlock x:Uid="Appearance_Colour" Style="{StaticResource CardHeading}" Text="Accent Colour" />
                                     <TextBlock x:Uid="Appearance_ColourHint" Style="{StaticResource JfSecondaryBodyText}" Text="The colour of buttons, selections and the Misty field." />
                                 </StackPanel>
-                                <ToggleSwitch x:Uid="Appearance_HueFromArtwork" Grid.Column="1" VerticalAlignment="Center" AutomationProperties.Name="Follow the Artwork" IsOn="{x:Bind ViewModel.HueFromArtwork, Mode=TwoWay}" OffContent="Follow the Artwork" OnContent="Follow the Artwork" />
+                                <ToggleSwitch x:Uid="Appearance_HueFromArtwork" Grid.Column="1" Margin="0" VerticalAlignment="Center" AutomationProperties.Name="Follow the Artwork" IsOn="{x:Bind ViewModel.HueFromArtwork, Mode=TwoWay}" OffContent="Follow the Artwork" OnContent="Follow the Artwork" />
                             </Grid>
                             <StackPanel Spacing="12" Visibility="{x:Bind shell:Bind.Collapsed(ViewModel.HueFromArtwork), Mode=OneWay}">
                                 <StackPanel x:Name="SwatchPanel" x:Uid="Appearance_Swatches" AutomationProperties.Name="Accent Colour" Orientation="Horizontal" Spacing="4" />
@@ -445,8 +448,7 @@
                                 </Border>
                             </Grid>
                             <TextBlock x:Uid="Appearance_PanelMaterialSolidOnly" Style="{StaticResource JfSecondaryBodyText}" Text="Menus and popovers stay solid while transparency is reduced." TextWrapping="Wrap" Visibility="{x:Bind shell:Bind.Visible(ViewModel.PanelMaterialSolidOnly), Mode=OneWay}" />
-                            <ToggleSwitch x:Uid="Appearance_ReduceEffects" Header="Reduce Motion and Transparency" IsOn="{x:Bind ViewModel.ReduceEffects, Mode=TwoWay}" />
-                            <TextBlock x:Uid="Appearance_ReduceEffectsHint" Style="{StaticResource JfSecondaryBodyText}" Text="Solid surfaces instead of glass, and short fades instead of movement." />
+                            <controls:SwitchRow x:Uid="Appearance_ReduceEffects" Label="Reduce Motion and Transparency" Hint="Solid surfaces instead of glass, and short fades instead of movement." IsOn="{x:Bind ViewModel.ReduceEffects, Mode=TwoWay}" />
                         </StackPanel>
                     </Border>
 
@@ -566,16 +568,10 @@
                                     </StackPanel>
                                 </Border>
                             </Grid>
-                            <ToggleSwitch x:Uid="Appearance_Translation" Header="Show Translations" IsOn="{x:Bind ViewModel.ShowTranslation, Mode=TwoWay}" />
-                            <ToggleSwitch x:Uid="Appearance_Romanization" Header="Show Romanization" IsOn="{x:Bind ViewModel.ShowRomanization, Mode=TwoWay}" />
-                            <StackPanel Spacing="2">
-                                <ToggleSwitch x:Uid="Appearance_LyricsBar" Header="Show Lyrics Bar" IsOn="{x:Bind ViewModel.ShowLyricsBar, Mode=TwoWay}" />
-                                <TextBlock x:Uid="Appearance_LyricsBarHint" Style="{StaticResource JfSecondaryBodyText}" Text="The line being sung, under the song's title in the player bar." TextWrapping="Wrap" />
-                            </StackPanel>
-                            <StackPanel Spacing="2">
-                                <ToggleSwitch x:Uid="Appearance_DesktopLyrics" Header="Desktop Lyrics" IsOn="{x:Bind ViewModel.DesktopLyrics, Mode=TwoWay}" />
-                                <TextBlock x:Uid="Appearance_DesktopLyricsHint" Style="{StaticResource JfSecondaryBodyText}" Text="The line being sung and the next one, in a window that stays above other apps." TextWrapping="Wrap" />
-                            </StackPanel>
+                            <controls:SwitchRow x:Uid="Appearance_Translation" Label="Show Translations" IsOn="{x:Bind ViewModel.ShowTranslation, Mode=TwoWay}" />
+                            <controls:SwitchRow x:Uid="Appearance_Romanization" Label="Show Romanization" IsOn="{x:Bind ViewModel.ShowRomanization, Mode=TwoWay}" />
+                            <controls:SwitchRow x:Uid="Appearance_LyricsBar" Label="Show Lyrics Bar" Hint="The line being sung, under the song's title in the player bar." IsOn="{x:Bind ViewModel.ShowLyricsBar, Mode=TwoWay}" />
+                            <controls:SwitchRow x:Uid="Appearance_DesktopLyrics" Label="Desktop Lyrics" Hint="The line being sung and the next one, in a window that stays above other apps." IsOn="{x:Bind ViewModel.DesktopLyrics, Mode=TwoWay}" />
                             <TextBlock x:Uid="Appearance_LyricsHint" Style="{StaticResource JfSecondaryBodyText}" Text="Lyrics come from the song's tags and from .lrc, .ttml and .vtt files next to it. Translations and romanizations appear when the lyrics include them." />
                         </StackPanel>
                     </Border>
@@ -1228,7 +1224,7 @@
                                                     <TextBlock VerticalAlignment="Center" Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind UpdateNotice, Mode=OneWay}" TextWrapping="Wrap" />
                                                     <Button x:Uid="Source_DownloadUpdate" Grid.Column="1" VerticalAlignment="Center" Command="{x:Bind DownloadUpdateCommand}" Content="Download" Style="{StaticResource JfSmallPillStyle}" Visibility="{x:Bind shell:Bind.Visible(CanDownloadUpdate), Mode=OneWay}" />
                                                 </Grid>
-                                                <ToggleSwitch x:Uid="Source_Enabled" Header="Enabled" IsOn="{x:Bind IsEnabled, Mode=TwoWay}" />
+                                                <controls:SwitchRow x:Uid="Source_Enabled" Label="Enabled" IsOn="{x:Bind IsEnabled, Mode=TwoWay}" />
                                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                                     <ItemsRepeater ItemTemplate="{StaticResource SignInActionTemplate}" ItemsSource="{x:Bind SignInActions, Mode=OneWay}" Visibility="{x:Bind shell:Bind.Visible(CanSignIn), Mode=OneWay}">
                                                         <ItemsRepeater.Layout>
@@ -1295,7 +1291,7 @@
                                 <TextBlock x:Uid="Sources_Community" Style="{StaticResource CardHeading}" Text="Unofficial Plugins" />
                                 <TextBlock x:Uid="Sources_CommunityHint" Style="{StaticResource JfSecondaryBodyText}" Text="Official sources are signed by Jellyfesh. Unofficial plugins use services without their permission and are off unless you allow them." />
                             </StackPanel>
-                            <ToggleSwitch x:Uid="Sources_AllowCommunity" Header="Allow Unofficial Plugins" IsOn="{x:Bind ViewModel.AllowCommunity, Mode=TwoWay}" />
+                            <controls:SwitchRow x:Uid="Sources_AllowCommunity" Label="Allow Unofficial Plugins" IsOn="{x:Bind ViewModel.AllowCommunity, Mode=TwoWay}" />
                         </StackPanel>
                     </Border>
                 </StackPanel>
@@ -1357,7 +1353,7 @@
                                             </StackPanel>
                                             <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind Info.Description, Mode=OneWay}" TextWrapping="Wrap" />
                                         </StackPanel>
-                                        <ToggleSwitch x:Uid="Source_Enabled" Header="Enabled" IsOn="{x:Bind Plugin.IsEnabled, Mode=TwoWay}" />
+                                        <controls:SwitchRow x:Uid="Source_Enabled" Label="Enabled" IsOn="{x:Bind Plugin.IsEnabled, Mode=TwoWay}" />
 
                                         <!-- AI Lyrics: the online mode's API key. -->
                                         <StackPanel Orientation="Horizontal" Spacing="8" Visibility="{x:Bind shell:Bind.Visible(Plugin.HasAuthMethods), Mode=OneWay}">
@@ -1530,7 +1526,7 @@
                                     <Button x:Uid="Update_Check" Command="{x:Bind ViewModel.Updates.CheckCommand}" Content="Check for Updates" IsEnabled="{x:Bind shell:Bind.Not(ViewModel.Updates.IsChecking), Mode=OneWay}" Style="{StaticResource JfPillStyle}" />
                                 </StackPanel>
                             </Grid>
-                            <ToggleSwitch x:Uid="Update_Auto" Header="Check for Updates Automatically" IsOn="{x:Bind ViewModel.Updates.CheckAutomatically, Mode=TwoWay}" />
+                            <controls:SwitchRow x:Uid="Update_Auto" Label="Check for Updates Automatically" IsOn="{x:Bind ViewModel.Updates.CheckAutomatically, Mode=TwoWay}" />
                         </StackPanel>
                     </Border>
                 </StackPanel>

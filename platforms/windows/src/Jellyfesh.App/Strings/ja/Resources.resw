@@ -230,10 +230,10 @@
   <data name="Appearance_DarkLabel.Text" xml:space="preserve">
     <value>ダーク</value>
   </data>
-  <data name="Appearance_DesktopLyrics.Header" xml:space="preserve">
+  <data name="Appearance_DesktopLyrics.Label" xml:space="preserve">
     <value>デスクトップ歌詞</value>
   </data>
-  <data name="Appearance_DesktopLyricsHint.Text" xml:space="preserve">
+  <data name="Appearance_DesktopLyrics.Hint" xml:space="preserve">
     <value>歌われている行と次の行を、ほかのアプリより手前に表示されるウインドウに表示します。</value>
   </data>
   <data name="Appearance_FluidCalm.Content" xml:space="preserve">
@@ -299,10 +299,10 @@
   <data name="Appearance_LyricsAlignChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>歌詞の配置</value>
   </data>
-  <data name="Appearance_LyricsBar.Header" xml:space="preserve">
+  <data name="Appearance_LyricsBar.Label" xml:space="preserve">
     <value>歌詞バーを表示</value>
   </data>
-  <data name="Appearance_LyricsBarHint.Text" xml:space="preserve">
+  <data name="Appearance_LyricsBar.Hint" xml:space="preserve">
     <value>プレーヤーバーの曲名の下に、歌われている行を表示します。</value>
   </data>
   <data name="Appearance_LyricsCentre.Content" xml:space="preserve">
@@ -386,13 +386,13 @@
   <data name="Appearance_PanelMaterialSolidOnly.Text" xml:space="preserve">
     <value>透明度を減らしているあいだ、メニューとポップオーバーは不透明のままです。</value>
   </data>
-  <data name="Appearance_ReduceEffects.Header" xml:space="preserve">
+  <data name="Appearance_ReduceEffects.Label" xml:space="preserve">
     <value>動きと透明度を減らす</value>
   </data>
-  <data name="Appearance_ReduceEffectsHint.Text" xml:space="preserve">
+  <data name="Appearance_ReduceEffects.Hint" xml:space="preserve">
     <value>ガラスの代わりに不透明な面を使い、動きの代わりに短いフェードにします。</value>
   </data>
-  <data name="Appearance_Romanization.Header" xml:space="preserve">
+  <data name="Appearance_Romanization.Label" xml:space="preserve">
     <value>ローマ字を表示</value>
   </data>
   <data name="Appearance_Style.Text" xml:space="preserve">
@@ -443,7 +443,7 @@
   <data name="Appearance_SystemLabel.Text" xml:space="preserve">
     <value>システム</value>
   </data>
-  <data name="Appearance_Translation.Header" xml:space="preserve">
+  <data name="Appearance_Translation.Label" xml:space="preserve">
     <value>翻訳を表示</value>
   </data>
   <data name="Appearance_Transparency.Text" xml:space="preserve">
@@ -2782,7 +2782,7 @@
   <data name="Source_Details" xml:space="preserve">
     <value>バージョン {0} · {1}</value>
   </data>
-  <data name="Source_Enabled.Header" xml:space="preserve">
+  <data name="Source_Enabled.Label" xml:space="preserve">
     <value>有効</value>
   </data>
   <data name="Source_NotSignedIn" xml:space="preserve">
@@ -2821,7 +2821,7 @@
   <data name="Sources_AddHeading.Text" xml:space="preserve">
     <value>ソースを追加</value>
   </data>
-  <data name="Sources_AllowCommunity.Header" xml:space="preserve">
+  <data name="Sources_AllowCommunity.Label" xml:space="preserve">
     <value>非公式プラグインを許可</value>
   </data>
   <data name="Sources_Community.Text" xml:space="preserve">
@@ -2971,7 +2971,7 @@
   <data name="Track_Unplayable" xml:space="preserve">
     <value>ここでは再生できません</value>
   </data>
-  <data name="Update_Auto.Header" xml:space="preserve">
+  <data name="Update_Auto.Label" xml:space="preserve">
     <value>アップデートを自動的に確認</value>
   </data>
   <data name="Update_Available" xml:space="preserve">

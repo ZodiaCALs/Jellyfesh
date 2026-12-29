@@ -230,10 +230,10 @@
   <data name="Appearance_DarkLabel.Text" xml:space="preserve">
     <value>深色</value>
   </data>
-  <data name="Appearance_DesktopLyrics.Header" xml:space="preserve">
+  <data name="Appearance_DesktopLyrics.Label" xml:space="preserve">
     <value>桌面歌词</value>
   </data>
-  <data name="Appearance_DesktopLyricsHint.Text" xml:space="preserve">
+  <data name="Appearance_DesktopLyrics.Hint" xml:space="preserve">
     <value>在一个始终位于其他应用上方的窗口中，显示正在唱的一行和下一行。</value>
   </data>
   <data name="Appearance_FluidCalm.Content" xml:space="preserve">
@@ -299,10 +299,10 @@
   <data name="Appearance_LyricsAlignChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>歌词对齐</value>
   </data>
-  <data name="Appearance_LyricsBar.Header" xml:space="preserve">
+  <data name="Appearance_LyricsBar.Label" xml:space="preserve">
     <value>显示歌词栏</value>
   </data>
-  <data name="Appearance_LyricsBarHint.Text" xml:space="preserve">
+  <data name="Appearance_LyricsBar.Hint" xml:space="preserve">
     <value>在播放栏的歌曲标题下方显示正在唱的那一行。</value>
   </data>
   <data name="Appearance_LyricsCentre.Content" xml:space="preserve">
@@ -386,13 +386,13 @@
   <data name="Appearance_PanelMaterialSolidOnly.Text" xml:space="preserve">
     <value>减少透明度时，菜单和弹出面板保持不透明。</value>
   </data>
-  <data name="Appearance_ReduceEffects.Header" xml:space="preserve">
+  <data name="Appearance_ReduceEffects.Label" xml:space="preserve">
     <value>减少动态效果和透明度</value>
   </data>
-  <data name="Appearance_ReduceEffectsHint.Text" xml:space="preserve">
+  <data name="Appearance_ReduceEffects.Hint" xml:space="preserve">
     <value>用纯色表面代替玻璃效果，用短暂的淡入淡出代替移动。</value>
   </data>
-  <data name="Appearance_Romanization.Header" xml:space="preserve">
+  <data name="Appearance_Romanization.Label" xml:space="preserve">
     <value>显示罗马字</value>
   </data>
   <data name="Appearance_Style.Text" xml:space="preserve">
@@ -443,7 +443,7 @@
   <data name="Appearance_SystemLabel.Text" xml:space="preserve">
     <value>系统</value>
   </data>
-  <data name="Appearance_Translation.Header" xml:space="preserve">
+  <data name="Appearance_Translation.Label" xml:space="preserve">
     <value>显示翻译</value>
   </data>
   <data name="Appearance_Transparency.Text" xml:space="preserve">
@@ -2782,7 +2782,7 @@
   <data name="Source_Details" xml:space="preserve">
     <value>版本 {0} · {1}</value>
   </data>
-  <data name="Source_Enabled.Header" xml:space="preserve">
+  <data name="Source_Enabled.Label" xml:space="preserve">
     <value>已启用</value>
   </data>
   <data name="Source_NotSignedIn" xml:space="preserve">
@@ -2821,7 +2821,7 @@
   <data name="Sources_AddHeading.Text" xml:space="preserve">
     <value>添加来源</value>
   </data>
-  <data name="Sources_AllowCommunity.Header" xml:space="preserve">
+  <data name="Sources_AllowCommunity.Label" xml:space="preserve">
     <value>允许非官方插件</value>
   </data>
   <data name="Sources_Community.Text" xml:space="preserve">
@@ -2971,7 +2971,7 @@
   <data name="Track_Unplayable" xml:space="preserve">
     <value>在此无法播放</value>
   </data>
-  <data name="Update_Auto.Header" xml:space="preserve">
+  <data name="Update_Auto.Label" xml:space="preserve">
     <value>自动检查更新</value>
   </data>
   <data name="Update_Available" xml:space="preserve">

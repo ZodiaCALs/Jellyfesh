@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    A switch as a row of settings: what it switches and, under it, what that does, and the switch at the
+    row's end, as on the Mac and the web. The switch alone says On or Off, and Narrator reads it.
+-->
+<UserControl
+    x:Class="Jellyfesh.App.Controls.SwitchRow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:shell="using:Jellyfesh.App.Shell"
+    IsTabStop="False">
+    <Grid ColumnSpacing="16">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <StackPanel VerticalAlignment="Center" Spacing="2">
+            <TextBlock FontSize="15" FontWeight="SemiBold" Style="{StaticResource JfBodyText}" Text="{x:Bind Label, Mode=OneWay}" />
+            <TextBlock FontSize="13" Foreground="{ThemeResource JfInk70}" Style="{StaticResource JfBodyText}" Text="{x:Bind Hint, Mode=OneWay}" Visibility="{x:Bind shell:Bind.VisibleIf(Hint), Mode=OneWay}" />
+        </StackPanel>
+        <ToggleSwitch
+            Grid.Column="1"
+            VerticalAlignment="Center"
+            AutomationProperties.HelpText="{x:Bind Hint, Mode=OneWay}"
+            AutomationProperties.Name="{x:Bind Label, Mode=OneWay}"
+            IsOn="{x:Bind IsOn, Mode=TwoWay}" />
+    </Grid>
+</UserControl>

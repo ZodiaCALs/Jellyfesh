@@ -230,10 +230,10 @@
   <data name="Appearance_DarkLabel.Text" xml:space="preserve">
     <value>Dark</value>
   </data>
-  <data name="Appearance_DesktopLyrics.Header" xml:space="preserve">
+  <data name="Appearance_DesktopLyrics.Label" xml:space="preserve">
     <value>Desktop Lyrics</value>
   </data>
-  <data name="Appearance_DesktopLyricsHint.Text" xml:space="preserve">
+  <data name="Appearance_DesktopLyrics.Hint" xml:space="preserve">
     <value>The line being sung and the next one, in a window that stays above other apps.</value>
   </data>
   <data name="Appearance_FluidCalm.Content" xml:space="preserve">
@@ -299,10 +299,10 @@
   <data name="Appearance_LyricsAlignChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Lyrics Alignment</value>
   </data>
-  <data name="Appearance_LyricsBar.Header" xml:space="preserve">
+  <data name="Appearance_LyricsBar.Label" xml:space="preserve">
     <value>Show Lyrics Bar</value>
   </data>
-  <data name="Appearance_LyricsBarHint.Text" xml:space="preserve">
+  <data name="Appearance_LyricsBar.Hint" xml:space="preserve">
     <value>The line being sung, under the song's title in the player bar.</value>
   </data>
   <data name="Appearance_LyricsCentre.Content" xml:space="preserve">
@@ -386,13 +386,13 @@
   <data name="Appearance_PanelMaterialSolidOnly.Text" xml:space="preserve">
     <value>Menus and popovers stay solid while transparency is reduced.</value>
   </data>
-  <data name="Appearance_ReduceEffects.Header" xml:space="preserve">
+  <data name="Appearance_ReduceEffects.Label" xml:space="preserve">
     <value>Reduce Motion and Transparency</value>
   </data>
-  <data name="Appearance_ReduceEffectsHint.Text" xml:space="preserve">
+  <data name="Appearance_ReduceEffects.Hint" xml:space="preserve">
     <value>Solid surfaces instead of glass, and short fades instead of movement.</value>
   </data>
-  <data name="Appearance_Romanization.Header" xml:space="preserve">
+  <data name="Appearance_Romanization.Label" xml:space="preserve">
     <value>Show Romanization</value>
   </data>
   <data name="Appearance_Style.Text" xml:space="preserve">
@@ -443,7 +443,7 @@
   <data name="Appearance_SystemLabel.Text" xml:space="preserve">
     <value>System</value>
   </data>
-  <data name="Appearance_Translation.Header" xml:space="preserve">
+  <data name="Appearance_Translation.Label" xml:space="preserve">
     <value>Show Translations</value>
   </data>
   <data name="Appearance_Transparency.Text" xml:space="preserve">
@@ -2782,7 +2782,7 @@
   <data name="Source_Details" xml:space="preserve">
     <value>Version {0} · {1}</value>
   </data>
-  <data name="Source_Enabled.Header" xml:space="preserve">
+  <data name="Source_Enabled.Label" xml:space="preserve">
     <value>Enabled</value>
   </data>
   <data name="Source_NotSignedIn" xml:space="preserve">
@@ -2821,7 +2821,7 @@
   <data name="Sources_AddHeading.Text" xml:space="preserve">
     <value>Add a Source</value>
   </data>
-  <data name="Sources_AllowCommunity.Header" xml:space="preserve">
+  <data name="Sources_AllowCommunity.Label" xml:space="preserve">
     <value>Allow Unofficial Plugins</value>
   </data>
   <data name="Sources_Community.Text" xml:space="preserve">
@@ -2971,7 +2971,7 @@
   <data name="Track_Unplayable" xml:space="preserve">
     <value>Not available here</value>
   </data>
-  <data name="Update_Auto.Header" xml:space="preserve">
+  <data name="Update_Auto.Label" xml:space="preserve">
     <value>Check for Updates Automatically</value>
   </data>
   <data name="Update_Available" xml:space="preserve">

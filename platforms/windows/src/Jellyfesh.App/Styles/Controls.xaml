@@ -91,6 +91,16 @@
         <Setter Property="CornerRadius" Value="{th:Token Key=Radius.Xs, Kind=Corner}" />
     </Style>
 
+    <!-- A switch at a row's end (Controls/SwitchRow): it says On or Off by itself, and Narrator reads it, so WinUI's words
+         beside it go, with the room it keeps for them (154 wide, 12 after the switch), and every switch ends where its row does. -->
+    <Style TargetType="ToggleSwitch">
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="Margin" Value="0,0,-12,0" />
+        <Setter Property="OnContent" Value="" />
+        <Setter Property="OffContent" Value="" />
+        <Setter Property="FocusVisualMargin" Value="-4,2,8,2" />
+    </Style>
+
     <!-- ===== Type (native face: Segoe UI Variable; CJK falls back by language, Misty TYP-01) ===== -->
 
     <Style x:Key="JfPageTitleText" TargetType="TextBlock">
