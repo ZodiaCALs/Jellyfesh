@@ -674,7 +674,7 @@ is off.
 
 * **No glow** (v0.1.1, ADR-0038 §1): `lyrics_glow` is gone. The host drops
   a plugin's `lyrics-glow` (the WIT record keeps the field so plugins for
-  API 1.2–1.6 still load); lyrics are drawn crisp, with no glow, blur,
+  API 1.2–1.7 still load); lyrics are drawn crisp, with no glow, blur,
   shadow or scale.
 * **`vinyl`** (v0.1.1, ADR-0038 §4): `Settings::vinyl` while Pro is active,
   false without Pro, with or without an appearance plugin, so it is the one
@@ -683,6 +683,29 @@ is off.
 * **`mini_window`** (v0.1.2, ADR-0049): the mini player's window, below. It
   follows the settings with or without an appearance plugin, and the look's
   corners and text size.
+
+* **`shortcuts`** (v0.1.2, ADR-0052): the platform's commands with the keys they
+  have now, below.
+
+### Shortcut keys (v0.1.2, ADR-0052)
+
+`LookSnapshot::shortcuts` lists the platform's commands (`ShortcutCommand`) in the
+order to show them, each with its `group`, its `chords` (the first is the one to
+show) and whether they were `changed`: 31 on desktops, 30 on the web, none on
+phones. It is always filled: the platform's own keys, or with Pro and Customize
+the ones the person recorded, also while they are tried. Three queries go with it:
+
+* `shortcut_for(press, typing)`: the command a key press is for, or none. An app
+  asks it for every key press and has no table of keys of its own.
+* `plugin_shortcuts(plugin, settings_json)`: the rows of a plugin's shortcut
+  settings, with the keys those settings give.
+* `choose_shortcut(plugin, settings_json, command, choice)`: what comes of a key
+  pressed in such a row (`Waiting`, `Done` or `InUse` with the settings to change,
+  `Refused` with the reason, `Cancelled`), and of Use Default. It stores nothing.
+
+Schema profile 1.7 adds `"format": "shortcut"` with `x-jf-command`, and 64
+properties in a schema instead of 32. The guide for the apps is
+[`shortcut-keys.md`](shortcut-keys.md).
 
 ### The mini player's window (v0.1.2, ADR-0049)
 
@@ -1112,8 +1135,10 @@ v0.1.2: the types and commands of the sections above are the contract. New in
 v0.1.2: where the lyrics stay (`LyricTimeline::place`, `LyricsBar::current`
 and `dots`; ADR-0051); the settings `opening_animation` (ADR-0047),
 `plugin_guide_seen` (ADR-0048), `navigation` and `home_layout` (ADR-0050) and
-`lyrics_gradual` (ADR-0051); and the mini player's layout, shape, size and
-edge (`LookSnapshot::mini_window` and its functions; ADR-0049).
+`lyrics_gradual` (ADR-0051); the mini player's layout, shape, size and
+edge (`LookSnapshot::mini_window` and its functions; ADR-0049); and the
+shortcut keys (`LookSnapshot::shortcuts`, `shortcut_for`, `plugin_shortcuts`,
+`choose_shortcut`, plugin API 1.7; ADR-0052).
 
 v0.1.1: the types and commands of the sections above are the contract, and
 all of them are implemented. New in v0.1.1: Now Playing's names
