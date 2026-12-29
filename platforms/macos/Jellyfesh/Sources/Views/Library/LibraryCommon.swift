@@ -266,7 +266,7 @@ struct CollectionHeader<Actions: View>: View {
             ArtworkView(source: artwork, size: Self.artworkSide, cornerRadius: Self.artworkSide / 2,
                         placeholder: placeholder)
                 .clipShape(Circle())
-                .wideElevation(Tokens.Elevation.shadow2)
+                .elevation(Tokens.Elevation.shadow2)
         } else {
             ArtworkView(source: artwork, size: Self.artworkSide, cornerRadius: Tokens.Artwork.radiusGrid,
                         placeholder: placeholder, elevation: Tokens.Elevation.shadow2)

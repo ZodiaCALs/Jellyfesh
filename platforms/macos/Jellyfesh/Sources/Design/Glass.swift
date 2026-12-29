@@ -110,24 +110,15 @@ private struct ElevationLayer: ViewModifier {
 
 private struct Elevation: ViewModifier {
     var shadow: Shadow
-    /// Its wide layer alone.
-    var wide: Bool
     @Environment(\.palette) private var palette
 
     func body(content: Content) -> some View {
-        let layers = palette.layers(shadow)
-        if wide {
-            content.modifier(ElevationLayer(layer: layers.last))
-        } else {
-            content
-                .modifier(ElevationLayer(layer: layers.first))
-                .modifier(ElevationLayer(layer: layers.dropFirst().first))
-        }
+        content.modifier(ElevationLayer(layer: palette.layers(shadow).last))
     }
 }
 
-/// An elevation shadow under something opaque (a cover), cast by its shape behind it: each layer by itself, not one
-/// around the other and both around the picture, which the window server would draw aside twice for every cover.
+/// An elevation shadow under something opaque (a cover), both its layers: each is cast by the shape behind it, not
+/// one around the other and both around the picture (`elevation`).
 struct ShapeShadow<S: InsettableShape>: View {
     var shape: S
     var shadow: Shadow
@@ -153,16 +144,12 @@ extension View {
         modifier(GlassBackground(grade: grade, shape: shape, edge: edge))
     }
 
-    /// One of the elevation shadows (`Tokens.Elevation.shadow1` to `shadow3`).
+    /// One of the elevation shadows (`Tokens.Elevation.shadow1` to `shadow3`): its wide layer. The narrow one, a
+    /// breath over a few points, does not show under a surface with an edge of its own; and for a shadow around a
+    /// shadow the window server draws all that is in them aside twice. On macOS 15 it did not always finish that,
+    /// and left out a card's fill or a button's word. A cover has both (`ShapeShadow`).
     func elevation(_ shadow: Shadow) -> some View {
-        modifier(Elevation(shadow: shadow, wide: false))
-    }
-
-    /// The same for a shape in one colour, of which a page has many (cards, buttons, a segment's thumb): only its
-    /// wide layer. The narrow one, a breath over 2 pt, does not show under them, and for a shadow around a shadow
-    /// the window server draws the shape aside once more: on macOS 15 it did not always finish that.
-    func wideElevation(_ shadow: Shadow) -> some View {
-        modifier(Elevation(shadow: shadow, wide: true))
+        modifier(Elevation(shadow: shadow))
     }
 }
 
@@ -284,7 +271,7 @@ private struct SurfaceBackground<S: InsettableShape>: ViewModifier {
                     .fill(effects.solidGlass
                         ? palette[Tokens.Glass.cloud]
                         : GlassLevel.mist.tintColor(palette, transparency: effects.transparency, recipe: look.glassRecipe))
-                    .wideElevation(Tokens.Elevation.shadow1)
+                    .elevation(Tokens.Elevation.shadow1)
             }
             .overlay {
                 shape.strokeBorder(palette[effects.solidGlass ? Tokens.Line.lineSoft : Tokens.Glass.glassEdge],
