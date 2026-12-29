@@ -153,6 +153,12 @@
       const raw = form.get(name);
       if (raw === null || raw === '') continue;
       const text = String(raw).trim();
+      if (spec.format === 'color') {
+        // The browser's field writes a colour in small letters: the same colour is no change.
+        const before = String(values[name] ?? spec.default ?? '');
+        out[name] = before.toLowerCase() === text.toLowerCase() ? before : text.toUpperCase();
+        continue;
+      }
       const numeric = spec.type === 'integer' ? Number.parseInt(text, 10) : spec.type === 'number' ? Number(text) : null;
       out[name] = numeric ?? (spec.oneOf && typeof spec.oneOf[0]?.const === 'number' ? Number(text) : text);
     }
