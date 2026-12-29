@@ -42,7 +42,7 @@ use crate::ui::widgets::buttons::{self, Circle};
 use crate::ui::widgets::miniview::{MiniView, Parts};
 use crate::ui::widgets::playpause::PlayPause;
 use crate::ui::widgets::progressline::ProgressLine;
-use crate::ui::{window, x11};
+use crate::ui::{keys, window, x11};
 
 /// How long the window's size has to stay as it is before it counts as let go
 /// where the desktop changes it (Wayland says nothing of the kind).
@@ -693,8 +693,10 @@ fn keyboard_in(m: &Mini) -> bool {
     m.window.is_active() && m.window.gets_focus_visible()
 }
 
-/// The keyboard: Tab through the buttons, and the menu key.
+/// The keyboard: the music's shortcut keys, Tab through the buttons, and the
+/// menu key.
 fn follow_the_keyboard(m: &Rc<Mini>) {
+    keys::attach(&m.window, keys::Reach::Music);
     let weak = Rc::downgrade(m);
     let changed = move |_: &gtk::Window| {
         if let Some(m) = weak.upgrade() {
@@ -704,9 +706,9 @@ fn follow_the_keyboard(m: &Rc<Mini>) {
     };
     m.window.connect_is_active_notify(changed.clone());
     m.window.connect_focus_visible_notify(changed);
-    let keys = gtk::EventControllerKey::new();
+    let menu_key = gtk::EventControllerKey::new();
     let weak = Rc::downgrade(m);
-    keys.connect_key_pressed(move |_, key, _, modifiers| {
+    menu_key.connect_key_pressed(move |_, key, _, modifiers| {
         let menu = key == gdk::Key::Menu
             || (key == gdk::Key::F10 && modifiers.contains(gdk::ModifierType::SHIFT_MASK));
         match weak.upgrade() {
@@ -718,7 +720,7 @@ fn follow_the_keyboard(m: &Rc<Mini>) {
             _ => glib::Propagation::Proceed,
         }
     });
-    m.window.add_controller(keys);
+    m.window.add_controller(menu_key);
 }
 
 /// The window as large as the pointer that drags its edge asks for, or the

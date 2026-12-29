@@ -718,7 +718,9 @@ pub fn appearance_page() -> gtk::Box {
     let customize_group = adw::PreferencesGroup::new();
     let customize = adw::ActionRow::builder()
         .title(tr("Customize…"))
-        .subtitle(tr("Corners, glass, type, lyrics style and layout."))
+        .subtitle(tr(
+            "Corners, glass, type, lyrics style, layout and shortcut keys.",
+        ))
         .activatable(true)
         .build();
     let badge = gtk::Label::new(Some("Pro"));

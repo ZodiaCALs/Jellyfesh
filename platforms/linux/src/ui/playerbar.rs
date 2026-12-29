@@ -126,7 +126,10 @@ fn with_mini_player(menu: Option<&gtk::gio::MenuModel>) -> gtk::gio::Menu {
         }
     }
     let mini = gtk::gio::Menu::new();
-    mini.append(Some(&tr("Open Mini Player")), Some("app.mini-player"));
+    let item = gtk::gio::MenuItem::new(Some(&tr("Open Mini Player")), Some("app.mini-player"));
+    let key = crate::ui::shortcuts::accelerator(jf_core::ShortcutCommand::MiniPlayer);
+    item.set_attribute_value("accel", key.map(|k| k.to_variant()).as_ref());
+    mini.append_item(&item);
     out.append_section(None, &mini);
     out
 }

@@ -105,6 +105,31 @@ for it (`LookSnapshot::mini_window`) by `widgets/miniview.rs`, whose parts
 * To picture one from a script: `"'mini-player-look:cover capsule large'"` with
   the action `command`.
 
+## Shortcut keys (v0.1.2, ADR-0052)
+
+[`shortcut-keys.md`](shortcut-keys.md) has the contract. The app has no table of
+keys: `src/ui/keys.rs` reads each press as a `PressedKey`, asks the core which
+command it is for (`Core::shortcut_for`), and does it. The main window has every
+command, the mini player's the music's and its own.
+
+* **Two controllers on the window**, one in the capture phase and one in the
+  bubble phase. Keys with Ctrl, Alt or Super, F keys and the arrows with Shift
+  are the app's first; Space, Escape and the characters only when the focused
+  control left them.
+* **GTK does not say that a press repeats**, so the codes of the keys held are
+  kept until they are let go of or the window is left. A held Space plays or
+  pauses once, also when it presses the focused play button; the volume and the
+  skips go on.
+* **Under a dialog** no key turns to another page, and Back closes the dialog.
+* **The application's accelerators** (`ui::mod`, `set_accels_for_action`) are only
+  what nobody records: Ctrl+?, Ctrl+Q, Ctrl+W and the media keys. A menu item
+  shows its key by the `accel` attribute (`shortcuts::accelerator`), from the look.
+* **Customize's rows** (`src/ui/shortcuts.rs`): while one listens, the capture
+  controller gives it every press and nothing else hears it, Ctrl+Q and the media
+  keys included. It stops with a click elsewhere, when its focus or the window's
+  goes, and when the page is left. The other rows ask the core again after every
+  change of the form's settings, tried ones too.
+
 ## The Flatpak's permissions
 
 `platforms/linux/packaging/org.jellyfesh.Jellyfesh.json` asks for:

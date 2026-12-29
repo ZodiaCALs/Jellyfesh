@@ -242,6 +242,11 @@ impl App {
         app
     }
 
+    /// The core itself, for the few questions that are answered at once.
+    pub fn core(&self) -> Option<std::sync::Arc<jf_core::Core>> {
+        self.bridge.borrow().as_ref().map(|b| b.core().clone())
+    }
+
     /// Removes the app state and returns the bridge for shutdown.
     pub fn uninstall() -> Option<Bridge> {
         let app = APP.with(|a| a.borrow_mut().take())?;

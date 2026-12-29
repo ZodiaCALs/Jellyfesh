@@ -36,7 +36,9 @@ pub fn button() -> gtk::Button {
     heart.add_css_class("row-button");
     heart.add_css_class("song-heart");
     heart.set_focus_on_click(false);
-    heart.connect_clicked(|_| toggle());
+    heart.connect_clicked(|_| {
+        toggle();
+    });
     HEARTS.with(|h| h.borrow_mut().push(heart.downgrade()));
     if !LISTENING.with(|l| l.replace(true)) {
         app().listen(|change| {
@@ -51,15 +53,17 @@ pub fn button() -> gtk::Button {
     heart
 }
 
-/// Marks the song in Jellyfesh's favourites, or takes it out.
-fn toggle() {
+/// Marks the song in Jellyfesh's favourites, or takes it out; false when
+/// nothing of this device's plays.
+pub fn toggle() -> bool {
     let Some(shown) = SHOWN.with(|s| s.borrow().clone()) else {
-        return;
+        return false;
     };
     app().send(Command::SetFavorite {
         track: shown.track,
         favorite: !shown.favorite,
     });
+    true
 }
 
 /// Asks the core whether the song playing is a favourite, then shows it.

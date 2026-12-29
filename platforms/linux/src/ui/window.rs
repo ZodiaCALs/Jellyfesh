@@ -188,6 +188,8 @@ pub fn build(application: &adw::Application, state: &Rc<App>) -> adw::Applicatio
     // rise); swipes keep libadwaita's.
     let content = adw::NavigationView::new();
     content.add_css_class("content-pages");
+    // Back is a shortcut key like the others (`ui::keys`).
+    content.set_pop_on_escape(false);
     content.set_animate_transitions(false);
     let fade = FadeBin::new(&content);
     let content_area = gtk::Overlay::new();
@@ -299,7 +301,7 @@ pub fn build(application: &adw::Application, state: &Rc<App>) -> adw::Applicatio
     });
     actions::install(&window);
     install_window_actions(&window);
-    crate::ui::keys::attach(&window);
+    crate::ui::keys::attach(&window, crate::ui::keys::Reach::Everything);
     track_visibility(&window);
     show_section(Section::Home);
     window

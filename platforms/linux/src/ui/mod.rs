@@ -37,6 +37,7 @@ mod pro;
 mod quality;
 mod radio;
 mod rows;
+mod shortcuts;
 mod songheart;
 mod sortsheet;
 mod sources_ui;
@@ -265,15 +266,18 @@ fn simple(application: &adw::Application, name: &str, accels: &[&str], f: impl F
     }
 }
 
+/// The app's actions, for its menus, its keys (`ui::keys`, which asks the core
+/// what a key is for) and the desktop. The keys here are those nobody records:
+/// the media keys, Keyboard Shortcuts, Close Window and Quit.
 fn install_actions(application: &adw::Application) {
     use crate::logic::seek::SEEK_STEP_MS;
     simple(application, "play-pause", &["AudioPlay", "AudioPause"], || {
         app().send(Command::TogglePlayPause);
     });
-    simple(application, "next", &["<Primary>Right", "AudioNext"], || {
+    simple(application, "next", &["AudioNext"], || {
         app().send(Command::Next);
     });
-    simple(application, "previous", &["<Primary>Left", "AudioPrev"], || {
+    simple(application, "previous", &["AudioPrev"], || {
         app().send(Command::Previous);
     });
     simple(application, "stop", &["AudioStop"], || {
@@ -286,10 +290,10 @@ fn install_actions(application: &adw::Application) {
         let ms = crate::logic::seek::step(pos, delta, crate::logic::format::us_to_ms(duration));
         a.send(Command::Seek { position_ms: ms });
     };
-    simple(application, "seek-forward", &["<Shift>Right"], move || {
+    simple(application, "seek-forward", &[], move || {
         seek_by(SEEK_STEP_MS as i64)
     });
-    simple(application, "seek-back", &["<Shift>Left"], move || {
+    simple(application, "seek-back", &[], move || {
         seek_by(-(SEEK_STEP_MS as i64))
     });
     // While a remote session plays, the keys set its device's volume.
@@ -308,55 +312,44 @@ fn install_actions(application: &adw::Application) {
         let v = (a.playback.borrow().volume + delta).clamp(0.0, 1.0);
         a.send(Command::SetVolume { volume: v });
     };
-    simple(
-        application,
-        "volume-up",
-        &["<Primary>Up", "AudioRaiseVolume"],
-        move || volume_by(0.05),
-    );
-    simple(
-        application,
-        "volume-down",
-        &["<Primary>Down", "AudioLowerVolume"],
-        move || volume_by(-0.05),
-    );
-    // Ctrl+M opens the mini player (docs/ui.md, "Keyboard"); the mute key
-    // still mutes.
+    simple(application, "volume-up", &["AudioRaiseVolume"], move || {
+        volume_by(0.05)
+    });
+    simple(application, "volume-down", &["AudioLowerVolume"], move || {
+        volume_by(-0.05)
+    });
     simple(application, "mute", &["AudioMute"], || {
         let a = app();
         let muted = a.muted.get();
         a.send(Command::SetMuted { muted: !muted });
     });
-    simple(application, "shuffle", &["<Primary>s"], || {
+    simple(application, "shuffle", &[], || {
         let a = app();
         let on = a.shown_shuffle();
         a.send(Command::SetShuffle { on: !on });
     });
-    simple(application, "repeat", &["<Primary>r"], || {
+    simple(application, "repeat", &[], || {
         let a = app();
         let mode = crate::logic::remote::next_repeat(a.shown_repeat());
         a.send(Command::SetRepeat { mode });
     });
-    simple(application, "now-playing", &["<Primary>p"], || {
+    simple(application, "now-playing", &[], || {
         if window::now_playing_open() {
             window::close_now_playing();
         } else {
             window::open_now_playing(None);
         }
     });
-    simple(application, "lyrics", &["<Primary>l"], || {
+    simple(application, "lyrics", &[], || {
         toggle_tab(nowplaying::Tab::Lyrics);
     });
-    simple(application, "queue", &["<Primary>u"], || {
+    simple(application, "queue", &[], || {
         toggle_tab(nowplaying::Tab::Queue);
     });
     // Show Translations (ADR-0038 §2), while the song playing has a translation.
-    simple(
-        application,
-        "translations",
-        &["<Primary>t"],
-        nowplaying::toggle_translations,
-    );
+    simple(application, "translations", &[], || {
+        nowplaying::toggle_translations();
+    });
     // Radio (ADR-0035): Start Radio and Stop Radio, from menus.
     simple(application, "start-radio", &[], radio::start);
     simple(application, "stop-radio", &[], radio::stop);
@@ -391,20 +384,17 @@ fn install_actions(application: &adw::Application) {
         }
     });
     application.add_action(&lock);
-    // Open Mini Player (ADR-0026 §4), Ctrl+M: its state says whether it is
+    // Open Mini Player (ADR-0026 §4): its state says whether it is
     // open, so the player bar's button shows it pressed.
     let mini = gio::SimpleAction::new_stateful("mini-player", None, &false.to_variant());
     mini.connect_activate(|_, _| miniwindow::toggle());
     application.add_action(&mini);
-    application.set_accels_for_action("app.mini-player", &["<Primary>m"]);
-    // Refresh (ADR-0044): F5 presses the page's Refresh; Ctrl+R stays Repeat.
-    simple(application, "refresh", &["F5"], pages::refresh_shown_page);
-    simple(application, "search", &["<Primary>f"], window::open_search);
+    // Refresh (ADR-0044) presses the page's own.
+    simple(application, "refresh", &[], pages::refresh_shown_page);
+    simple(application, "search", &[], window::open_search);
     // Settings is a page of the window (ADR-0023); the keyboard shortcuts
     // and About Jellyfesh are in its About section.
-    simple(application, "settings", &["<Primary>comma"], || {
-        window::show_settings(None)
-    });
+    simple(application, "settings", &[], || window::show_settings(None));
     simple(application, "shortcuts", &["<Primary>question"], || {
         window::show_settings(Some("shortcuts"))
     });

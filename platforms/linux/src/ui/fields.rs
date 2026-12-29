@@ -8,6 +8,7 @@
 //! and its sliders try each value while they move.
 
 use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -84,7 +85,22 @@ fn tried(plugin: &str) -> bool {
 /// Sends `key` = `value` for the plugin, on top of its settings as the form
 /// shows them: saved at once, or tried for an appearance plugin.
 fn send(plugin: &str, key: &str, value: Value) {
-    let settings_json = schema::with_value(&settings_now(plugin), key, value);
+    send_settings(plugin, schema::with_value(&settings_now(plugin), key, value));
+}
+
+/// Sends several settings at once, as [`send`] does one (a shortcut key taken
+/// from another command changes both).
+pub fn send_all(plugin: &str, changes: &[jf_core::ShortcutChange]) {
+    if changes.is_empty() {
+        return;
+    }
+    let settings = changes.iter().fold(settings_now(plugin), |json, change| {
+        schema::with_value(&json, &change.setting, Value::String(change.value.clone()))
+    });
+    send_settings(plugin, settings);
+}
+
+fn send_settings(plugin: &str, settings_json: String) {
     let id = plugin.to_owned();
     let command = if tried(plugin) {
         LAST_TRIED.with(|t| t.set(glib::monotonic_time()));
@@ -127,8 +143,13 @@ pub fn heading_row(text: &str) -> gtk::Widget {
     row.upcast()
 }
 
-/// The row for one setting.
-pub fn field_row(plugin: &str, settings_json: &str, field: &Field) -> gtk::Widget {
+/// The row for one setting; `titles` has every setting's, by its name.
+fn field_row(
+    plugin: &str,
+    settings_json: &str,
+    field: &Field,
+    titles: &Rc<HashMap<String, String>>,
+) -> gtk::Widget {
     let current = schema::current(settings_json, field);
     let (id, key) = (plugin.to_owned(), field.key.clone());
     let title = field.title.clone();
@@ -199,6 +220,8 @@ pub fn field_row(plugin: &str, settings_json: &str, field: &Field) -> gtk::Widge
         }
         FieldKind::Checklist { options } => checklist_row(&id, field, options, current.as_ref()),
         FieldKind::Font { presets } => font_row(&id, &key, &title, presets, current.as_ref()),
+        // It shows its description itself.
+        FieldKind::Shortcut => return crate::ui::shortcuts::row(&id, field, titles),
     };
     if let Some(d) = &field.description {
         widget.set_tooltip_text(Some(d));
@@ -566,14 +589,25 @@ impl Checklist {
 /// language). A schema that cannot be read says so.
 pub fn grouped_rows(plugin: &PluginSummary, schema_json: &str) -> Vec<(Option<String>, Vec<gtk::Widget>)> {
     match schema::fields(schema_json) {
-        Ok(fields) => schema::grouped(fields)
-            .into_iter()
-            .map(|(group, fields)| {
-                let shown = settings_now(&plugin.id);
-                let rows = fields.iter().map(|f| field_row(&plugin.id, &shown, f)).collect();
-                (group, rows)
-            })
-            .collect(),
+        Ok(mut fields) => {
+            // A command this platform does not have has no row.
+            fields.retain(|f| {
+                f.kind != FieldKind::Shortcut || crate::ui::shortcuts::has_row(&plugin.id, &f.key)
+            });
+            let titles: Rc<HashMap<String, String>> =
+                Rc::new(fields.iter().map(|f| (f.key.clone(), f.title.clone())).collect());
+            schema::grouped(fields)
+                .into_iter()
+                .map(|(group, fields)| {
+                    let shown = settings_now(&plugin.id);
+                    let rows = fields
+                        .iter()
+                        .map(|f| field_row(&plugin.id, &shown, f, &titles))
+                        .collect();
+                    (group, rows)
+                })
+                .collect()
+        }
         Err(e) => {
             let row = adw::ActionRow::builder()
                 .title(tr("Settings"))

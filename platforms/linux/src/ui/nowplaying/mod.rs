@@ -235,7 +235,9 @@ impl NowPlaying {
             tools.append(b);
         }
         translation.set_visible(false);
-        translation.connect_clicked(|_| toggle_translations());
+        translation.connect_clicked(|_| {
+            toggle_translations();
+        });
         vinyl_button.connect_clicked(|_| toggle_vinyl());
         let topbar = gtk::CenterBox::new();
         topbar.add_css_class("np-topbar");
@@ -1164,12 +1166,14 @@ fn update_translation(inner: &Inner) {
     set_on(&inner.translation, on, &tr("Show Translations"));
 }
 
-/// Show Translations (the button and Ctrl+T): switches the setting, while
-/// the song playing has a translation.
-pub fn toggle_translations() {
-    if translatable() {
+/// Show Translations (the button and its key): switches the setting, while
+/// the song playing has a translation; false without one.
+pub fn toggle_translations() -> bool {
+    let has = translatable();
+    if has {
         app().update_settings(|s| s.show_translation = !s.show_translation);
     }
+    has
 }
 
 /// Vinyl: switches the record (ADR-0038 §4); without Pro, the Pro sheet.

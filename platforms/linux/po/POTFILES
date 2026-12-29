@@ -54,6 +54,7 @@ src/ui/pro.rs
 src/ui/quality.rs
 src/ui/radio.rs
 src/ui/rows.rs
+src/ui/shortcuts.rs
 src/ui/songheart.rs
 src/ui/sortsheet.rs
 src/ui/sources_ui.rs
