@@ -211,7 +211,7 @@ internal sealed class SmokeScreenshots
         {
             // Pictures decode and transitions end.
             await Task.Delay(settle);
-            Platform.Win32.SetForegroundWindow(window);
+            SmokeDesktop.Raise(window);
             await SmokeTest.FramesAsync(2);
             await Task.Delay(100); // the compositor has shown the last frame
             if (SmokeDesktop.IsThere && SmokeDesktop.Picture(window) is var (pixels, width, height))

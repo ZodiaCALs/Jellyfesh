@@ -20,6 +20,7 @@ internal static partial class SmokeDesktop
     private const uint RightUp = 0x0010;
     private const uint Wheel = 0x0800;
     private const uint KeyUp = 0x0002;
+    private const nint AboveAll = 0x0008;
     private const uint CopyWithLayers = 0x00CC0020 | 0x40000000;
 
     /// <summary>Whether the pointer goes where it is put.</summary>
@@ -66,6 +67,20 @@ internal static partial class SmokeDesktop
 
     /// <summary>The pointer to where it points at nothing, so no picture shows it over something.</summary>
     public static void Park() => SetCursorPos(0, GetSystemMetrics(1) / 2);
+
+    /// <summary>
+    /// The window in front of every other app's (CI's own console, for one). Windows lets an app that the person
+    /// did not use last bring none of its windows to the front, but one may be above all others for a moment.
+    /// </summary>
+    public static void Raise(nint window)
+    {
+        Win32.SetForegroundWindow(window);
+        if ((Win32.GetWindowLongPtr(window, Win32.GWL_EXSTYLE) & AboveAll) == 0)
+        {
+            SetWindowPos(window, -1, 0, 0, 0, 0, 0x13); // where it is, as large, not activated
+            SetWindowPos(window, -2, 0, 0, 0, 0, 0x13);
+        }
+    }
 
     /// <summary>The window as the screen shows it (0: the whole screen), in BGRA rows from the top; null when it cannot be read.</summary>
     public static unsafe (byte[] Pixels, int Width, int Height)? Picture(nint window)
@@ -289,6 +304,10 @@ internal static partial class SmokeDesktop
 
     [LibraryImport("user32.dll")]
     private static partial int GetSystemMetrics(int index);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SetWindowPos(nint window, nint after, int x, int y, int width, int height, uint flags);
 
     [LibraryImport("user32.dll")]
     private static partial nint WindowFromPoint(Position at);
