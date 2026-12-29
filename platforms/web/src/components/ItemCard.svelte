@@ -112,6 +112,8 @@
     min-width: 0;
     content-visibility: auto;
     contain-intrinsic-size: auto 230px;
+    /* It would cut the lifted cover's shadow off in a straight line at the card's box. */
+    overflow-clip-margin: 64px;
   }
   /* The first cards of a list rise in one after another (switching.page-in Fluid,
      switching.cascade-step apart; ADR-0045). */
