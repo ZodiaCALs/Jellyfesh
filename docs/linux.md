@@ -123,8 +123,12 @@ command, the mini player's the music's and its own.
 
 * **Two controllers on the window**, one in the capture phase and one in the
   bubble phase. Keys with Ctrl, Alt or Super, F keys and the arrows with Shift
-  are the app's first; Space, Escape and the characters only when the focused
-  control left them.
+  are the app's first; Escape and the characters only when the focused control
+  left them.
+* **Space** is the focused control's only when the keyboard moved the focus there
+  (`src/logic/keys.rs`): GTK gives the focus to what is clicked too, and after a
+  click on Shuffle Space plays and pauses. Whether the focus ring shows is no
+  answer: GTK hides it after three seconds. Menus and dialogs keep their Space.
 * **GTK does not say that a press repeats**, so the codes of the keys held are
   kept until they are let go of or the window is left. A held Space plays or
   pauses once, also when it presses the focused play button; the volume and the

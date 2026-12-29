@@ -4,9 +4,10 @@
 //! Customize works at once.
 //!
 //! Keys with Ctrl, Alt or Super, F keys and the arrows with Shift are the
-//! app's before the focused control's; the others (Space, Escape, a letter)
-//! only when the control left them. While a row of Customize listens for a
-//! key, every press is its alone.
+//! app's before the focused control's; the others (Escape, a letter) only
+//! when the control left them. Space is the control's when the keyboard moved
+//! the focus there, not when a click did (`logic::keys`). While a row of
+//! Customize listens for a key, every press is its alone.
 //!
 //! The application's accelerators are what nobody records: Keyboard
 //! Shortcuts, Close Window, Quit and the media keys (`ui::mod`).
@@ -20,6 +21,7 @@ use gtk::gdk::{self, ModifierType};
 use gtk::{gio, glib};
 use jf_core::{PressedKey, ShortcutCommand};
 
+use crate::logic::keys::{Focus, before_the_control, moves_the_focus, presses_a_button};
 use crate::ui::state::{app, try_app};
 use crate::ui::window::{self, Section};
 use crate::ui::{nowplaying, songheart};
@@ -37,6 +39,10 @@ thread_local! {
     static HELD: RefCell<HashMap<u32, bool>> = RefCell::new(HashMap::new());
     /// The press on its way through the window repeats one before.
     static REPEATS: Cell<bool> = const { Cell::new(false) };
+    /// The app sees that press before the focused control does.
+    static AHEAD: Cell<bool> = const { Cell::new(false) };
+    /// The keyboard moved the focus last, not a click.
+    static BY_KEYBOARD: Cell<bool> = const { Cell::new(false) };
     static RECORDER: RefCell<Option<Recorder>> = const { RefCell::new(None) };
 }
 
@@ -54,10 +60,15 @@ pub fn attach(window: &(impl IsA<gtk::Window> + IsA<gtk::Widget>), reach: Reach)
     for phase in [gtk::PropagationPhase::Capture, gtk::PropagationPhase::Bubble] {
         let keys = gtk::EventControllerKey::new();
         keys.set_propagation_phase(phase);
+        let weak = window.upcast_ref::<gtk::Window>().downgrade();
         keys.connect_key_pressed(move |keys, _, _, _| {
-            keys.current_event()
-                .and_then(|e| e.downcast::<gdk::KeyEvent>().ok())
-                .map_or(glib::Propagation::Proceed, |event| press(&event, phase, reach))
+            let event = keys
+                .current_event()
+                .and_then(|e| e.downcast::<gdk::KeyEvent>().ok());
+            match (event, weak.upgrade()) {
+                (Some(event), Some(window)) => press(&event, phase, &window, reach),
+                _ => glib::Propagation::Proceed,
+            }
         });
         keys.connect_key_released(|_, _, code, _| {
             HELD.with(|h| h.borrow_mut().remove(&code));
@@ -79,6 +90,7 @@ pub fn attach(window: &(impl IsA<gtk::Window> + IsA<gtk::Widget>), reach: Reach)
         .build();
     let weak = window.upcast_ref::<gtk::Widget>().downgrade();
     click.connect_pressed(move |_, _, x, y| {
+        BY_KEYBOARD.set(false);
         let button = RECORDER.with(|r| r.borrow().as_ref().and_then(|r| r.button.upgrade()));
         let (Some(button), Some(window)) = (button, weak.upgrade()) else {
             return;
@@ -116,7 +128,12 @@ pub fn stop_recording() {
     }
 }
 
-fn press(event: &gdk::KeyEvent, phase: gtk::PropagationPhase, reach: Reach) -> glib::Propagation {
+fn press(
+    event: &gdk::KeyEvent,
+    phase: gtk::PropagationPhase,
+    window: &gtk::Window,
+    reach: Reach,
+) -> glib::Propagation {
     let ahead = phase == gtk::PropagationPhase::Capture;
     let code = event.keycode();
     if ahead {
@@ -134,12 +151,18 @@ fn press(event: &gdk::KeyEvent, phase: gtk::PropagationPhase, reach: Reach) -> g
         return glib::Propagation::Stop;
     }
     let typing = reach == Reach::Everything && typing();
-    if ahead && REPEATS.get() && !typing && matches!(press.key.as_str(), " " | "Space" | "Enter" | "Return") {
+    if ahead && REPEATS.get() && !typing && presses_a_button(&press) {
         // Held down, a button is pressed once: Space on Play must not start
         // and stop the song over and over.
         return glib::Propagation::Stop;
     }
-    if before_the_control(&press) != ahead {
+    if ahead {
+        AHEAD.set(before_the_control(&press, focus(window)));
+        if moves_the_focus(&press) {
+            BY_KEYBOARD.set(true);
+        }
+    }
+    if AHEAD.get() != ahead {
         return glib::Propagation::Proceed;
     }
     let Some(core) = try_app().and_then(|a| a.core()) else {
@@ -164,14 +187,17 @@ fn press(event: &gdk::KeyEvent, phase: gtk::PropagationPhase, reach: Reach) -> g
     glib::Propagation::Stop
 }
 
-/// Whether the app sees a key before the focused control does.
-fn before_the_control(press: &PressedKey) -> bool {
-    let f_key = press
-        .key
-        .strip_prefix('F')
-        .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
-    let arrow = matches!(press.key.as_str(), "Left" | "Right" | "Up" | "Down");
-    press.ctrl || press.alt || press.cmd || f_key || (press.shift && arrow)
+/// What has the window's focus, for `before_the_control`.
+fn focus(window: &gtk::Window) -> Focus {
+    let in_popover = gtk::prelude::GtkWindowExt::focus(window)
+        .is_some_and(|f| f.ancestor(gtk::Popover::static_type()).is_some());
+    let in_dialog = window
+        .downcast_ref::<adw::ApplicationWindow>()
+        .is_some_and(|w| w.visible_dialog().is_some());
+    Focus {
+        by_keyboard: BY_KEYBOARD.get(),
+        in_menu: in_popover || in_dialog,
+    }
 }
 
 /// Whether a text field has the focus: only some keys are the app's there.
