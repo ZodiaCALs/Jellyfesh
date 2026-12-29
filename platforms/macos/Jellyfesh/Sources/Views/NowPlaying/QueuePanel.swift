@@ -41,55 +41,45 @@ private struct LocalQueuePanel: View {
                     .trackListRow()
                     .selectionDisabled()
             }
+            // The headings are rows of the list and scroll with it: a section's own stays at the top, on an
+            // opaque strip across the backdrop.
             if let current = queue.current {
-                Section {
-                    QueueRowView(row: current, isCurrent: true, isPlaying: playback.isPlaying)
-                        .trackListRow()
-                        .selectionDisabled()
-                } header: {
-                    Text("Now Playing")
-                        .lookFont(size: 12, weight: .semibold)
-                        .foregroundStyle(palette[Tokens.Ink.ink70])
-                }
-            }
-            Section {
-                ForEach(rows) { row in
-                    QueueRowView(row: row, isCurrent: false, isPlaying: false, isSelected: selection.contains(row.id))
-                        .trackListRow()
-                        .tag(row.id)
-                }
-                .onMove { from, to in
-                    guard let first = from.first, from.count == 1 else { return }
-                    playback.moveUpNext(from: first, to: to, in: queue.upNext)
-                }
-                if queue.hasMore {
-                    HStack {
-                        Spacer()
-                        ProgressView().controlSize(.small)
-                        Spacer()
-                    }
+                heading("Now Playing") {}
+                QueueRowView(row: current, isCurrent: true, isPlaying: playback.isPlaying)
                     .trackListRow()
                     .selectionDisabled()
-                    .task(id: queue.upNext.count) { await queue.loadMore() }
-                } else if rows.isEmpty && queue.current != nil {
-                    NothingUpNext()
-                        .padding(.vertical, Tokens.Space.s4)
-                        .trackListRow()
-                        .selectionDisabled()
-                }
-            } header: {
-                HStack {
-                    Text("Up Next")
-                        .lookFont(size: 12, weight: .semibold)
-                        .foregroundStyle(palette[Tokens.Ink.ink70])
-                    Spacer()
-                    if queue.current != nil || !rows.isEmpty {
-                        Button("Clear Queue") {
-                            confirmClear = true
-                        }
-                        .buttonStyle(.pillSmall)
+            }
+            if queue.current != nil || !rows.isEmpty {
+                heading("Up Next") {
+                    Button("Clear Queue") {
+                        confirmClear = true
                     }
+                    .buttonStyle(.pillSmall)
                 }
+            }
+            ForEach(rows) { row in
+                QueueRowView(row: row, isCurrent: false, isPlaying: false, isSelected: selection.contains(row.id))
+                    .trackListRow()
+                    .tag(row.id)
+            }
+            .onMove { from, to in
+                guard let first = from.first, from.count == 1 else { return }
+                playback.moveUpNext(from: first, to: to, in: queue.upNext)
+            }
+            if queue.hasMore {
+                HStack {
+                    Spacer()
+                    ProgressView().controlSize(.small)
+                    Spacer()
+                }
+                .trackListRow()
+                .selectionDisabled()
+                .task(id: queue.upNext.count) { await queue.loadMore() }
+            } else if rows.isEmpty && queue.current != nil {
+                NothingUpNext()
+                    .padding(.vertical, Tokens.Space.s4)
+                    .trackListRow()
+                    .selectionDisabled()
             }
         }
         .fieldList()
@@ -123,6 +113,21 @@ private struct LocalQueuePanel: View {
             Text("Playback stops and every song is removed from the queue.")
         }
         .accessibilityLabel(Text("Queue"))
+    }
+
+    private func heading<Accessory: View>(_ title: LocalizedStringKey,
+                                          @ViewBuilder _ accessory: () -> Accessory) -> some View {
+        HStack {
+            Text(title)
+                .lookFont(size: 12, weight: .semibold)
+                .foregroundStyle(palette[Tokens.Ink.ink70])
+                .accessibilityAddTraits(.isHeader)
+            Spacer()
+            accessory()
+        }
+        .frame(minHeight: Tokens.Space.s7)
+        .trackListRow()
+        .selectionDisabled()
     }
 }
 
