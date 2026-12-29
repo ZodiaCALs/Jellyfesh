@@ -2,6 +2,7 @@ src/ui/about.rs
 src/ui/actions.rs
 src/ui/ailyrics.rs
 src/ui/bridge.rs
+src/ui/byitself.rs
 src/ui/clock.rs
 src/ui/convert.rs
 src/ui/desktoplyrics.rs
@@ -49,6 +50,7 @@ src/ui/pages/settings.rs
 src/ui/pages/sourcelib.rs
 src/ui/pages/sources.rs
 src/ui/playerbar.rs
+src/ui/pluginguide.rs
 src/ui/prefs.rs
 src/ui/pro.rs
 src/ui/prosignin.rs

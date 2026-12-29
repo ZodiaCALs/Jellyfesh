@@ -2,8 +2,8 @@
 //! Jellyfesh is installed, what is free, what Jellyfesh Pro adds and how
 //! this build unlocks it, privacy in short, and the Licence Agreement,
 //! Privacy Policy and Terms of Sale as links to the website. It opens once
-//! at launch while the core's `welcome_seen` is off, and closing it turns
-//! that on; Settings › About › Welcome Guide… opens it again
+//! at launch while the core's `welcome_seen` is off (`ui::byitself`), and
+//! closing it turns that on; Settings › About › Welcome Guide… opens it again
 //! (`logic::welcome` decides what it says).
 
 use adw::prelude::*;
@@ -11,14 +11,6 @@ use adw::prelude::*;
 use crate::logic::welcome::{self, CodeCheck, Location, ProLine};
 use crate::ui::i18n::tr;
 use crate::ui::state::app;
-
-/// Opens the guide when the core's settings say it has not been seen.
-pub fn present_if_due() {
-    let due = welcome::due(&app().settings.borrow());
-    if due {
-        present();
-    }
-}
 
 /// Where the running app is installed: the executable, or in a Flatpak the
 /// app's folder on the host.

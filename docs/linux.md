@@ -269,11 +269,25 @@ folder with a space in its path (the menu entry goes into
 its path is refused. CI runs it on a tarball made from a stand-in binary and
 stand-in plugins, the release on the real one.
 
-## The welcome guide
+## What opens by itself
 
-At the first launch while the core's `welcome_seen` is off, the app opens its
-welcome guide over the window (docs/ui.md, "Welcome Guide"): the executable's
-path, or in the Flatpak the app's folder on the host (`/.flatpak-info`'s
-`app-path`), what is free, Jellyfesh Pro, privacy in short and the legal
-links. `logic::welcome` decides what it says; Settings › About › Welcome
-Guide… opens it again.
+`src/ui/byitself.rs` opens one sheet at a time over the window, in the order of
+`logic::byitself`, never over a dialog that is open:
+
+1. **The welcome guide** (`src/ui/welcome.rs`), at the first launch while the
+   core's `welcome_seen` is off (docs/ui.md, "Welcome Guide"): the executable's
+   path, or in the Flatpak the app's folder on the host (`/.flatpak-info`'s
+   `app-path`), what is free, Jellyfesh Pro, privacy in short and the legal
+   links. `logic::welcome` decides what it says; Settings › About › Welcome
+   Guide… opens it again.
+2. **The plugin guide** (`src/ui/pluginguide.rs`, ADR-0048), while
+   `plugin_guide_seen` is off. Its lists are the ones of Settings
+   (`sources_ui::{preset_row, unofficial_switch}`), so they do and say the same.
+   Plugin Guide… in Settings › Sources, Extensions and About opens it again.
+3. **Sign In This Device** (`src/ui/prosignin.rs`, ADR-0054;
+   [`sign-in-this-device.md`](sign-in-this-device.md)), while the core says that
+   the person has not seen the offer. Settings › Extensions and the Pro sheet
+   open it again.
+
+A test run that wants none of them sets `welcome_seen` and `plugin_guide_seen` in
+its data folder's settings.

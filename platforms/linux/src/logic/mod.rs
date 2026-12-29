@@ -14,6 +14,7 @@ pub mod aisorting;
 pub mod appearance;
 pub mod browse;
 pub mod build;
+pub mod byitself;
 // WCAG checks of the Luminous field and glass, run by the tests.
 pub mod comments;
 #[cfg(test)]
@@ -43,6 +44,8 @@ pub mod nav;
 pub mod nowplaying;
 pub mod paging;
 pub mod playback;
+pub mod pluginguide;
+pub mod plugins;
 pub mod pro;
 pub mod quality;
 pub mod queue;

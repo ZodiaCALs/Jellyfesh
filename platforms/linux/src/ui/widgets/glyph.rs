@@ -97,6 +97,19 @@ fn data(name: &str) -> Option<(Mode, &'static str)> {
         ),
         "search" => (Stroke, "M11 4a7 7 0 1 1 0 14a7 7 0 1 1 0-14z M20 20l-4-4"),
         "sources" => (Stroke, "M5 6.5h14v4H5z M5 13.5h14v4H5z M8 8.5h.01 M8 15.5h.01"),
+        "plugin" => (
+            Stroke,
+            "M10 6.5V5.4a2 2 0 0 1 4 0V6.5H17.5a1 1 0 0 1 1 1V11H19.6a2 2 0 0 1 0 4H18.5V18.5a1 1 0 0 1-1 1h-11\
+             a1 1 0 0 1-1-1V15H6.4a2 2 0 0 0 0-4H5.5V7.5a1 1 0 0 1 1-1z",
+        ),
+        "shield" => (
+            Stroke,
+            "M12 3.5l7 2.6v5.3c0 4.4-2.9 7.6-7 9.1-4.1-1.5-7-4.7-7-9.1V6.1z M12 8.4v4.4 M12 15.8h.01",
+        ),
+        "switch" => (
+            Stroke,
+            "M8.5 7h7a5 5 0 0 1 0 10h-7a5 5 0 0 1 0-10z M15.5 9.7a2.3 2.3 0 1 1 0 4.6 2.3 2.3 0 0 1 0-4.6z",
+        ),
         "settings" => (
             Stroke,
             "M5 7h9M18 7h1M5 17h3M12 17h7M14 5v4M8 15v4M5 12h5M14 12h5M10 10v4",
@@ -105,6 +118,11 @@ fn data(name: &str) -> Option<(Mode, &'static str)> {
             Stroke,
             "M6.5 3.5h7.5l4 4V20a.5.5 0 0 1-.5.5h-11A.5.5 0 0 1 6 20V4a.5.5 0 0 1 .5-.5z M14 3.5V8h4 \
              M9.5 13.5v3.5 M9.5 17a1.5 1.5 0 1 1-1.5-1.5h1.5 M9.5 13.5l4-1",
+        ),
+        "file-add" => (
+            Stroke,
+            "M6.5 3.5h7.5l4 4V20a.5.5 0 0 1-.5.5h-11A.5.5 0 0 1 6 20V4a.5.5 0 0 1 .5-.5z M14 3.5V8h4 \
+             M12 11.2v5.6 M9.2 14h5.6",
         ),
         "library" => (Stroke, "M5 4.5v15M9.5 4.5v15M14 5.5l4.5 13.5"),
         "download" => (Stroke, "M12 4v11 M7.5 10.5L12 15l4.5-4.5 M5 19.5h14"),
@@ -408,6 +426,10 @@ mod tests {
             "library",
             "download",
             "mini-player",
+            "plugin",
+            "shield",
+            "switch",
+            "file-add",
             "alert",
         ] {
             assert!(data(name).is_some(), "{name}");

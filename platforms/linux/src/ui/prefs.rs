@@ -45,6 +45,33 @@ pub(crate) fn group(title: &str, description: Option<&str>) -> adw::PreferencesG
     g
 }
 
+/// A group whose heading has buttons: at the end of its line, or under it
+/// where the line is too narrow for both (`widgets::wrap`). The group's own
+/// heading would cut the title there.
+pub(crate) fn group_with_buttons(title: &str, buttons: &impl IsA<gtk::Widget>) -> adw::PreferencesGroup {
+    let label = gtk::Label::builder()
+        .label(title)
+        .xalign(0.0)
+        .wrap(true)
+        .accessible_role(gtk::AccessibleRole::Heading)
+        .build();
+    label.add_css_class("heading");
+    let head = Wrap::head(&label, buttons);
+    head.set_hexpand(true);
+    let group = adw::PreferencesGroup::builder().header_suffix(&head).build();
+    group.update_property(&[gtk::accessible::Property::Label(title)]);
+    // The place of the group's own title and description takes half the line,
+    // empty as it is.
+    let labels = head
+        .ancestor(gtk::Box::static_type())
+        .and_then(|line| line.first_child())
+        .filter(|labels| !head.is_ancestor(labels));
+    if let Some(labels) = labels {
+        labels.set_visible(false);
+    }
+    group
+}
+
 /// A combo row over fixed choices, its drop-down under its title when the
 /// row is narrow ([`wrap_row`]).
 pub(crate) fn combo(title: &str, subtitle: Option<&str>, choices: &[String]) -> adw::ComboRow {

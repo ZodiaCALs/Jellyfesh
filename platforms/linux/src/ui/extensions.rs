@@ -25,6 +25,7 @@ use jf_core::{
 };
 
 use crate::logic::format;
+use crate::logic::plugins::extension_order;
 use crate::logic::pro as pro_words;
 use crate::logic::trial;
 use crate::ui::fields;
@@ -32,20 +33,7 @@ use crate::ui::i18n::{tr, trf};
 use crate::ui::pro;
 use crate::ui::sources_ui;
 use crate::ui::state::{Change, app, spawn};
-use crate::ui::widgets::buttons::small_pill;
 use crate::ui::widgets::glyph;
-
-/// AI Lyrics first, then Customize, then the others by name.
-fn order(p: &PluginSummary) -> (u8, String) {
-    let rank = if p.capabilities.iter().any(|c| c == "make_lyrics") {
-        0
-    } else if p.capabilities.iter().any(|c| c == "appearance") {
-        1
-    } else {
-        2
-    };
-    (rank, p.name.to_lowercase())
-}
 
 /// What the extension rows are built from: they are built again only when
 /// this changes, so a slider being dragged or a row left open stays.
@@ -103,12 +91,7 @@ pub fn page() -> gtk::Box {
     };
     fill_pro();
 
-    let group = adw::PreferencesGroup::builder().title(tr("Extensions")).build();
-    if app().sources.borrow().can_install_plugins {
-        let install = small_pill(&tr("Install from File…"));
-        install.connect_clicked(|_| sources_ui::install_from_file());
-        group.set_header_suffix(Some(&install));
-    }
+    let group = crate::ui::prefs::group_with_buttons(&tr("Extensions"), &sources_ui::plugin_buttons());
     p.append(&group);
     let rows: Rc<RefCell<Vec<adw::ExpanderRow>>> = Rc::new(RefCell::new(Vec::new()));
     let shown = Rc::downgrade(&rows);
@@ -134,7 +117,7 @@ pub fn page() -> gtk::Box {
                 .filter(|p| p.kind == PluginKind::Extension)
                 .cloned()
                 .collect();
-            plugins.sort_by_key(order);
+            plugins.sort_by_key(extension_order);
             let now = shape(&plugins);
             if !force.replace(false) && *built.borrow() == now {
                 update_models(&models.borrow());

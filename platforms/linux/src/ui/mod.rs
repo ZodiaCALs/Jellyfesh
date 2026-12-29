@@ -4,6 +4,7 @@ mod about;
 mod actions;
 mod ailyrics;
 mod bridge;
+mod byitself;
 mod clock;
 mod convert;
 mod desktoplyrics;
@@ -32,6 +33,7 @@ mod nowplaying;
 mod outputs;
 mod pages;
 mod playerbar;
+mod pluginguide;
 mod prefs;
 mod pro;
 mod prosignin;
@@ -238,8 +240,9 @@ fn startup(application: &adw::Application) {
     desktoplyrics::follow();
     window::build(application, &state);
     window::listen();
-    // The welcome guide, once, over the window activate presents (ADR-0042).
-    glib::idle_add_local_once(welcome::present_if_due);
+    // The guides, once, over the window activate presents, and the offer to
+    // sign this device in (ADR-0042, ADR-0048, ADR-0054).
+    byitself::follow();
     // A Shuffle that gathers a source's whole list says how far it got (ADR-0044).
     gathering::follow();
     mpris::start();

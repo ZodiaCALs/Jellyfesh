@@ -2001,6 +2001,64 @@ button.desktop-lyrics-control:active {
   color: {{ink.ink-70}};
 }
 
+/* The plugin guide (ADR-0048): each page's icon in a tinted circle, its title
+ * and text in the middle, then the lists of Settings; under them the dots
+ * between Skip and Back and Continue. */
+.guide-page {
+  padding: {{space.s3}} {{space.s6}} {{space.s5}};
+}
+
+.guide-icon {
+  min-width: 56px;
+  min-height: 56px;
+  border-radius: 28px;
+  background-color: {{accent.accent-soft}};
+  color: {{accent.accent-text}};
+}
+
+.guide-title {
+  {{type-roles.section}};
+  margin-top: {{space.s3}};
+}
+
+.guide-text {
+  margin: {{space.s2}} 0 {{space.s5}};
+  color: {{ink.ink-70}};
+}
+
+.guide-page list + list {
+  margin-top: {{space.s3}};
+}
+
+.guide-glyph {
+  color: {{accent.accent-text}};
+}
+
+.guide-note {
+  {{type-roles.list-secondary}};
+  margin: {{space.s3}} {{space.s1}} 0;
+  color: {{ink.ink-70}};
+}
+
+.guide-foot {
+  padding: {{space.s4}} {{space.s6}} {{space.s5}};
+}
+
+.guide-foot.narrow {
+  padding: {{space.s3}} {{space.s4}} {{space.s4}};
+}
+
+.guide-dot {
+  min-width: 7px;
+  min-height: 7px;
+  border-radius: 4px;
+  background-color: {{ink.ink-30}};
+}
+
+.guide-dot.on {
+  background-color: {{accent.accent}};
+}
+
 /* The Pro badge, as the Mac's: 10 px bold accent text on accent-soft. */
 .badge.pro {
   padding: 1px 6px;
