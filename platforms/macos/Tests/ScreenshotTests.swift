@@ -150,7 +150,7 @@ final class ScreenshotTests: XCTestCase {
             try? await Task.sleep(for: .milliseconds(200))
             scene.setUp(model, sample, stage.props)
             await shoot(scene.name, window: stage, size: scene.size, dark: scene.dark, scrolled: scene.scrolled,
-                        then: scene.then, folder: folder, probe: false)
+                        then: scene.then, looksAt: scene.looksAt, folder: folder, probe: false)
         }
 
         await shootMiniPlayers(sample: sample, folder: folder)
@@ -325,7 +325,8 @@ final class ScreenshotTests: XCTestCase {
     // MARK: Shots
 
     private func shoot(_ name: String, window: ShotWindow, size: CGSize, dark: Bool, scrolled: CGFloat = 0,
-                       then: (@MainActor (SceneProps) -> Void)? = nil, folder: URL, probe: Bool) async {
+                       then: (@MainActor (SceneProps) -> Void)? = nil, looksAt: CGPoint? = nil, folder: URL,
+                       probe: Bool) async {
         guard !grown else { return }
         window.window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         window.resize(to: size)
@@ -354,6 +355,7 @@ final class ScreenshotTests: XCTestCase {
         let shown = window.window.attachedSheet ?? window.window
         await drawAgain(shown)
         let picture = save(shown, as: folder.appendingPathComponent(file))
+        if let looksAt { noteLayers(at: looksAt, of: shown) }
         // Now Playing and the pages under it take the window's size; wider pages are noted.
         for name in ["now playing", "shell"] {
             if let frame = window.frames.now[name] {
@@ -464,6 +466,7 @@ final class ScreenshotTests: XCTestCase {
                 let shown = window.attachedSheet ?? window
                 await drawAgain(shown)
                 save(shown, as: folder.appendingPathComponent("\(scene.name)-sample-data.png"))
+                if let place = scene.looksAt { noteLayers(at: place, of: shown) }
             }
             putBack(real, sample: sample, props: nil, sources: sources, pro: pro)
             NSApplication.shared.appearance = nil
@@ -508,6 +511,12 @@ final class ScreenshotTests: XCTestCase {
         if !missing.isEmpty {
             note("drawn only the second time: \(missing.pixels) pixels within \(missing.box)")
         }
+    }
+
+    /// What the app has at a place of the window, beside what the picture shows there.
+    private func noteLayers(at place: CGPoint, of window: NSWindow) {
+        note("the app's layers at \(place), from the back to the front:")
+        for line in WindowLayers.at(place, of: window) { note("  " + line) }
     }
 
     @discardableResult

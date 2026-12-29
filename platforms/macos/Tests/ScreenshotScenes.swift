@@ -28,6 +28,8 @@ struct ScreenshotScene {
     var scrolled: CGFloat = 0
     /// Also on macOS 26, in the app's own window, whose library is empty.
     var inOwnWindow = false
+    /// A place, from the window's top left, at which diagnostics.txt lists the app's layers (WindowLayers.swift).
+    var looksAt: CGPoint?
     var setUp: @MainActor (_ model: AppModel, _ sample: SampleLibrary, _ props: SceneProps) -> Void
     /// What happens once that has settled, as a pointer comes to a line that is there.
     var then: (@MainActor (_ props: SceneProps) -> Void)?
@@ -86,8 +88,9 @@ struct ScreenshotScene {
 
     private static func section(_ name: String, _ tab: SettingsTab, scrolled: CGFloat = 0, dark: Bool = false,
                                 size: CGSize = CGSize(width: 1180, height: 760), own: Bool = false,
-                                pro: ProState? = nil) -> ScreenshotScene {
-        ScreenshotScene(name: name, size: size, dark: dark, scrolled: scrolled, inOwnWindow: own) { model, _, _ in
+                                pro: ProState? = nil, looksAt: CGPoint? = nil) -> ScreenshotScene {
+        ScreenshotScene(name: name, size: size, dark: dark, scrolled: scrolled, inOwnWindow: own,
+                        looksAt: looksAt) { model, _, _ in
             if let pro { model.handle([.pro(pro)]) }
             if tab == .sources || tab == .extensions { model.handle([.sources(PluginGuideSample.sources)]) }
             model.settingsTab = tab
@@ -96,8 +99,11 @@ struct ScreenshotScene {
     }
 
     static let buttons: [ScreenshotScene] = [
-        section("settings-appearance-2-light", .appearance, scrolled: 620, own: true),
-        section("settings-appearance-3-light", .appearance, scrolled: 1_240, own: true),
+        // The thumbs of Home's layout and of Lyrics Alignment, whose round ends are not always in the picture.
+        section("settings-appearance-2-light", .appearance, scrolled: 620, own: true,
+                looksAt: CGPoint(x: 790, y: 547)),
+        section("settings-appearance-3-light", .appearance, scrolled: 1_240, own: true,
+                looksAt: CGPoint(x: 828, y: 398)),
         section("settings-mini-player-light", .appearance, scrolled: 1_740),
         section("settings-mini-player-2-dark", .appearance, scrolled: 2_110, dark: true, own: true),
         section("settings-appearance-narrow-light", .appearance, scrolled: 620, size: CGSize(width: 600, height: 760)),
@@ -105,7 +111,8 @@ struct ScreenshotScene {
         section("settings-library-light", .library),
         section("settings-downloads-light", .downloads),
         section("settings-sources-dark", .sources, dark: true, own: true),
-        section("settings-sources-2-light", .sources, scrolled: 400),
+        // Between the card's edge and its words: its fill is not always in the picture either.
+        section("settings-sources-2-light", .sources, scrolled: 400, looksAt: CGPoint(x: 290, y: 420)),
         section("settings-extensions-light", .extensions),
         customize("settings-customize-light", scrolled: 330),
         customize("settings-customize-2-dark", scrolled: 1_250, dark: true, own: true),
