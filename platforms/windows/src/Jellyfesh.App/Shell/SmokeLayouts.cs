@@ -27,7 +27,11 @@ internal sealed class SmokeLayouts(MainWindow window, SmokeScreenshots shots, Sm
         if (!shots.ForWords)
         {
             await UseBarAsync(bar);
-            await OpenAlbumAsync();
+            if (SmokeDesktop.IsThere && shots.HasSampleMusic)
+            {
+                await OpenAlbumAsync();
+                await SmokeTest.StepAsync("covers and rows the pointer has left", RestAsync);
+            }
         }
 
         window.ResizeForSmokeTest(1100, 760);
@@ -95,6 +99,11 @@ internal sealed class SmokeLayouts(MainWindow window, SmokeScreenshots shots, Sm
         window.ResizeForSmokeTest(ShellLayout.LeastWidth, 760);
         list.Apply(new CollectionLoadingUpdate(ulong.MaxValue, 340, 1_200, 10_000, true, false, new ListNotice.Failed("NetEase", "you need to log in")));
         await shots.CaptureAsync(window, "list-rest-phone");
+        if (SmokeDesktop.IsThere)
+        {
+            await SmokeTest.StepAsync("a notice closed with the mouse", DismissAsync);
+        }
+
         list.CloseCommand.Execute(null);
         window.ResizeForSmokeTest(1280, 860);
     }
@@ -111,6 +120,18 @@ internal sealed class SmokeLayouts(MainWindow window, SmokeScreenshots shots, Sm
         await SmokeTest.FramesAsync(2);
         await shots.CaptureAsync(window, name);
         home.TakeFocus();
+    }
+
+    /// <summary>Under the pointer the notice stays, a click on Dismiss closes it, and the next one is not held by a pointer that is gone.</summary>
+    private async Task DismissAsync()
+    {
+        var notice = Visuals.All<Views.NoticePanel>(window.ContentRoot).First(panel => panel.IsShown);
+        await SmokeDesktop.PointAtAsync(window, (FrameworkElement)notice.FindName("DismissButton"));
+        Require(notice.IsHeld, "the pointer on a notice does not hold it");
+        await SmokeDesktop.ClickAsync();
+        await SmokeTest.UntilAsync(() => !notice.IsShown, "Dismiss closes it");
+        SmokeDesktop.Park();
+        await SmokeTest.UntilAsync(() => !notice.IsHeld, "nothing holds it once it is closed");
     }
 
     /// <summary>Every entry a section of Compact Home holds shows: none stands below its section or beside it.</summary>
@@ -178,11 +199,6 @@ internal sealed class SmokeLayouts(MainWindow window, SmokeScreenshots shots, Sm
     /// </summary>
     private async Task OpenAlbumAsync()
     {
-        if (!SmokeDesktop.IsThere || !shots.HasSampleMusic)
-        {
-            return;
-        }
-
         window.ShowSection("albums");
         await SmokeTest.FramesAsync(3);
         var album = Visuals.All<GridViewItem>(window.ShownPage!).First(card => card is { ActualWidth: > 0, Content: AlbumItem { IsLoaded: true } });
@@ -199,6 +215,37 @@ internal sealed class SmokeLayouts(MainWindow window, SmokeScreenshots shots, Sm
             await SmokeTest.UntilAsync(() => player.IsPlaying == plays, $"Space {(plays ? "plays" : "pauses")} on the page of an album");
             Require(window.ShownPage is Views.AlbumPage, "Space left the album's page");
         }
+    }
+
+    /// <summary>
+    /// What shows under the pointer goes with it: on the album whose click has left the page, on covers it only
+    /// crossed, and on a row whose menu was closed elsewhere.
+    /// </summary>
+    private async Task RestAsync()
+    {
+        window.ShowSection("albums");
+        await SmokeTest.FramesAsync(3);
+        var tiles = Visuals.All<AlbumTile>(window.ShownPage!).Where(tile => tile.ActualWidth > 0).ToList();
+        await SmokeTest.UntilAsync(() => tiles.TrueForAll(tile => !tile.IsActiveForSmokeTest), "the album that was clicked is at rest when its page is back");
+        await SmokeDesktop.CrossAsync(window, tiles);
+        SmokeDesktop.Park();
+        await SmokeTest.UntilAsync(() => tiles.TrueForAll(tile => !tile.IsActiveForSmokeTest), "a cover the pointer only crossed is at rest");
+
+        window.ShowSection("songs");
+        await SmokeTest.FramesAsync(3);
+        var more = Visuals.All<RowMoreButton>(window.ShownPage!).First(button => button.ActualWidth > 0);
+        await SmokeDesktop.PointAtAsync(window, Lists.RowOf(more)!, across: 0.3);
+        await SmokeTest.UntilAsync(() => more.IsShownForSmokeTest, "a row under the pointer shows More");
+        await SmokeDesktop.PointAtAsync(window, more);
+        Require(more.IsShownForSmokeTest, "a row's More goes when the pointer comes to it");
+        await SmokeDesktop.ClickAsync();
+        bool MenuIsOpen() => Microsoft.UI.Xaml.Media.VisualTreeHelper.GetOpenPopupsForXamlRoot(window.ContentRoot.XamlRoot).Any(popup => popup.Child is MenuFlyoutPresenter);
+        await SmokeTest.UntilAsync(MenuIsOpen, "a click on More opens the row's menu");
+        await SmokeDesktop.PointAtAsync(window, window.ShownPage!, 0.5, 0.05);
+        await SmokeDesktop.ClickAsync();
+        await SmokeTest.UntilAsync(() => !MenuIsOpen(), "a click elsewhere closes it");
+        SmokeDesktop.Park();
+        await SmokeTest.UntilAsync(() => !more.IsShownForSmokeTest, "More goes from the row that the pointer has left");
     }
 
     /// <summary>Changes the settings, and waits until the core has them.</summary>

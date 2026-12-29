@@ -149,12 +149,18 @@ internal static partial class SmokeDesktop
     /// <summary>The same for an element of another of the app's windows.</summary>
     public static async Task PointAtAsync(nint window, FrameworkElement element, double across = 0.5, double down = 0.5)
     {
-        var at = element.TransformToVisual(null).TransformPoint(new Point(element.ActualWidth * across, element.ActualHeight * down));
-        var scale = element.XamlRoot.RasterizationScale;
-        var origin = new Position();
-        ClientToScreen(window, ref origin);
-        MoveTo(origin.X + (int)Math.Round(at.X * scale), origin.Y + (int)Math.Round(at.Y * scale));
+        MoveTo(window, element, across, down);
         await Task.Delay(250);
+    }
+
+    /// <summary>The pointer over each of these in turn, as quickly as a hand that only crosses them.</summary>
+    public static async Task CrossAsync(MainWindow window, IEnumerable<FrameworkElement> elements)
+    {
+        foreach (var element in elements)
+        {
+            MoveTo(window.Handle, element, 0.5, 0.5);
+            await Task.Delay(5);
+        }
     }
 
     public static async Task ClickAsync(bool right = false)
@@ -200,6 +206,15 @@ internal static partial class SmokeDesktop
         }
 
         return said;
+    }
+
+    private static void MoveTo(nint window, FrameworkElement element, double across, double down)
+    {
+        var at = element.TransformToVisual(null).TransformPoint(new Point(element.ActualWidth * across, element.ActualHeight * down));
+        var scale = element.XamlRoot.RasterizationScale;
+        var origin = new Position();
+        ClientToScreen(window, ref origin);
+        MoveTo(origin.X + (int)Math.Round(at.X * scale), origin.Y + (int)Math.Round(at.Y * scale));
     }
 
     /// <summary>The mouse moved to a place of the screen: it is told in 65536ths of the desktop.</summary>

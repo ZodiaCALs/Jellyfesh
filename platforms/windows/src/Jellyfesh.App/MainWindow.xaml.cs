@@ -933,7 +933,12 @@ public sealed partial class MainWindow : Window, IShortcutWindow
     internal void ResizeForSmokeTest(double width, double height)
     {
         var scale = Math.Max(1.0, Win32.GetDpiForWindow(_hwnd) / 96.0);
-        AppWindow.Resize(new Windows.Graphics.SizeInt32((int)(width * scale), (int)(height * scale)));
+        var (w, h) = ((int)(width * scale), (int)(height * scale));
+
+        // At the top of the screen, clear of the taskbar, which would cover its lower edge in the pictures.
+        var area = Displays.Of(AppWindow.Id).Work;
+        var x = Math.Clamp(AppWindow.Position.X, area.X, Math.Max(area.X, area.X + area.Width - w));
+        AppWindow.MoveAndResize(new Windows.Graphics.RectInt32(x, area.Y, w, h));
     }
 
     /// <summary>The smoke test's change of size: a little narrower and back, each laid out and drawn.</summary>
