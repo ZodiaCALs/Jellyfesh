@@ -22,6 +22,11 @@
 //!   sealed. Builds of v0.1.0 read only format 1 and refuse this one as a
 //!   list they cannot verify, which tells their users to update.
 //!
+//! A format 2 payload may also name the Jellyfesh Pro server (ADR-0054), with
+//! the keys that sign its answers: `"server": {"url": "https://…", "keys":
+//! "1:64 hex digits"}`. The list's signature covers it. Builds of v0.1.1 leave
+//! it alone and go on checking codes against the list.
+//!
 //! Licence keys sign [`crate::CONTEXT`] and a 16-byte payload; the list
 //! prefixes differ from it at their 11th byte and from each other at their
 //! 22nd, so no message is valid in two of them.
@@ -37,6 +42,7 @@ use serde::Deserialize;
 
 use crate::PublicKey;
 use crate::codes::{CodeHash, CodeLock};
+use crate::server::Server;
 
 /// The signed-message prefix of a format 1 list.
 pub const LIST_CONTEXT: &[u8] = b"jellyfesh pro codes v1\0";
@@ -74,6 +80,8 @@ pub struct List {
     pub updated_ms: i64,
     /// The controller's switch: check codes at every launch.
     pub check_at_launch: bool,
+    /// The Pro server the list names, if it names one an app can use.
+    pub server: Option<Server>,
     entries: BTreeMap<CodeHash, Listed>,
 }
 
@@ -175,6 +183,10 @@ struct PayloadJson {
     version: u64,
     updated_ms: i64,
     check_at_launch: bool,
+    /// Read apart ([`named_server`]), so a server this build can't use never
+    /// makes the list unreadable.
+    #[serde(default)]
+    server: Option<serde_json::Value>,
     codes: Vec<EntryJson>,
 }
 
@@ -205,6 +217,23 @@ struct EntryJson {
 
 /// Checks a list file (format 1 or 2) against `keys` and reads it.
 pub fn verify(file: &[u8], keys: &[PublicKey]) -> Result<List, ListError> {
+    read(file, keys, false)
+}
+
+/// [`verify`] for a list read at `url`: one served on this computer, as the
+/// tests do, may name a server there, which has no `https://`.
+pub fn verify_from(url: &str, file: &[u8], keys: &[PublicKey]) -> Result<List, ListError> {
+    read(file, keys, crate::server::is_local(url))
+}
+
+/// The server a payload names, or `None` when it names none this build can
+/// use.
+fn named_server(server: Option<&serde_json::Value>, local: bool) -> Option<Server> {
+    let server = server?;
+    Server::named(server.get("url")?.as_str()?, server.get("keys")?.as_str()?, local)
+}
+
+fn read(file: &[u8], keys: &[PublicKey], local: bool) -> Result<List, ListError> {
     if file.len() > MAX_LIST_BYTES {
         return Err(ListError::Malformed("it is larger than 4 MiB"));
     }
@@ -260,12 +289,19 @@ pub fn verify(file: &[u8], keys: &[PublicKey]) -> Result<List, ListError> {
             return Err(ListError::Malformed("a hash is listed twice"));
         }
     }
+    // Format 1 had no server: v0.1.0's apps never asked one.
+    let server = if file.format == LIST_FORMAT {
+        None
+    } else {
+        named_server(payload.server.as_ref(), local)
+    };
     Ok(List {
         key_id,
         format: file.format,
         version: payload.version,
         updated_ms: payload.updated_ms,
         check_at_launch: payload.check_at_launch,
+        server,
         entries,
     })
 }
@@ -406,12 +442,23 @@ pub struct EntryV2 {
     pub code: Option<String>,
 }
 
+/// The Pro server as a payload names it: its address, and its keys as
+/// `JF_PRO_SERVER_KEYS` takes them (`id:hex,id:hex`).
+#[cfg(feature = "issue")]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct ServerEntry {
+    pub url: String,
+    pub keys: String,
+}
+
 #[cfg(feature = "issue")]
 #[derive(serde::Serialize)]
 struct PayloadV2Out<'a> {
     version: u64,
     updated_ms: i64,
     check_at_launch: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    server: Option<&'a ServerEntry>,
     codes: &'a [EntryV2],
 }
 
@@ -419,10 +466,23 @@ struct PayloadV2Out<'a> {
 /// `JSON.stringify`.
 #[cfg(feature = "issue")]
 pub fn payload_v2(version: u64, updated_ms: i64, check_at_launch: bool, codes: &[EntryV2]) -> String {
+    payload_v2_with(version, updated_ms, check_at_launch, None, codes)
+}
+
+/// [`payload_v2`], naming the Pro server (ADR-0054).
+#[cfg(feature = "issue")]
+pub fn payload_v2_with(
+    version: u64,
+    updated_ms: i64,
+    check_at_launch: bool,
+    server: Option<&ServerEntry>,
+    codes: &[EntryV2],
+) -> String {
     serde_json::to_string(&PayloadV2Out {
         version,
         updated_ms,
         check_at_launch,
+        server,
         codes,
     })
     .expect("a payload serialises")

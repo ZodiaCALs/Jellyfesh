@@ -76,7 +76,7 @@ export function stubGitHub() {
 /** A fresh start: no cached list, empty tables, GitHub serving `entries`. */
 export async function fresh(entries: TestEntry[] = [], options = {}) {
   forgetCaches();
-  await env.DB.batch(['devices', 'events', 'nonces', 'meta'].map((table) => env.DB.prepare(`DELETE FROM ${table}`)));
+  await env.DB.batch(['devices', 'events', 'daily', 'nonces', 'meta'].map((table) => env.DB.prepare(`DELETE FROM ${table}`)));
   stubGitHub();
   github.text = await listFile(entries, options);
 }

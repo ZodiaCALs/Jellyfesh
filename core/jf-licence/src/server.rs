@@ -4,10 +4,12 @@
 //! The server is a Cloudflare Worker on the owner's account
 //! (`server/pro/`). It signs devices in with a code, enforces the code's
 //! device limit, and remembers each device until the owner signs it out.
-//! Its address is built into each app (`JF_PRO_SERVER_URL`), with the public
-//! keys of its answers (`JF_PRO_SERVER_KEYS`, written like
-//! `JF_LICENCE_PUBLIC_KEYS`). A build without both reads only the list
-//! ([`crate::list`]) and sends nothing.
+//! The owner's signed list says where it is and which keys sign its answers
+//! ([`Server`], [`crate::list::List::server`]; ADR-0054), so the owner can set
+//! it up, move it or stop it without a new release. An address built into the
+//! app (`JF_PRO_SERVER_URL`, with `JF_PRO_SERVER_KEYS` written like
+//! `JF_LICENCE_PUBLIC_KEYS`) holds while no list names one. Without either,
+//! an app reads only the list and sends nothing.
 //!
 //! * **Requests** are `POST {server}/v1/activate` (Enter Code),
 //!   `/v1/check` (the launch check) and `/v1/leave` (Remove Code), with
@@ -45,6 +47,68 @@ pub const NONCE_BYTES: usize = 16;
 pub const DEVICE_ID_BYTES: usize = 16;
 /// The longest system or model text a request carries.
 pub const MAX_TEXT: usize = 64;
+
+/// A Pro server: where it is, and the keys that sign its answers.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Server {
+    /// Its address, without a slash at the end: `https://….workers.dev`.
+    pub url: String,
+    pub keys: Vec<PublicKey>,
+}
+
+impl Server {
+    /// The server a signed list names with `url` and `keys` (written like
+    /// `JF_PRO_SERVER_KEYS`), or `None` when it is not one an app uses. Only
+    /// a host with `https://` counts, with a port if it has one and nothing
+    /// after it; with `local`, so does `http://` to this computer (a list the
+    /// tests serve from there).
+    pub fn named(url: &str, keys: &str, local: bool) -> Option<Server> {
+        let url = url.strip_suffix('/').unwrap_or(url);
+        let host = match url.strip_prefix("https://") {
+            Some(host) => host,
+            None => url
+                .strip_prefix("http://")
+                .filter(|host| local && is_this_computer(host))?,
+        };
+        let (name, port) = match host.split_once(':') {
+            Some((name, port)) => (name, Some(port)),
+            None => (host, None),
+        };
+        let named = !name.is_empty()
+            && name.len() <= 253
+            && name
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'.'));
+        let ported = port.is_none_or(|port| {
+            port.bytes().all(|b| b.is_ascii_digit()) && port.parse::<u16>().is_ok_and(|port| port > 0)
+        });
+        let keys = crate::parse_public_keys(keys)
+            .ok()
+            .filter(|keys| !keys.is_empty())?;
+        (named && ported).then(|| Server {
+            url: url.to_owned(),
+            keys,
+        })
+    }
+
+    /// Whether `key` (as [`crate::public_key_text`] writes it) signs this
+    /// server's answers.
+    pub fn has_key(&self, key: &str) -> bool {
+        self.keys.iter().any(|k| crate::public_key_text(k) == key)
+    }
+}
+
+/// Whether `host` (what follows `http://`) is this computer.
+fn is_this_computer(host: &str) -> bool {
+    let name = host.split(['/', ':']).next().unwrap_or_default();
+    matches!(name, "127.0.0.1" | "localhost")
+}
+
+/// Whether `url` is an `http://` address on this computer, where only tests
+/// serve anything.
+pub(crate) fn is_local(url: &str) -> bool {
+    url.strip_prefix("http://").is_some_and(is_this_computer)
+}
 
 /// What a request asks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -214,7 +278,7 @@ pub enum Verdict {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Answer {
     /// The server key that signed it.
-    pub key_id: u8,
+    pub key: PublicKey,
     pub verdict: Verdict,
     /// The devices the code is signed in on now.
     pub devices: u32,
@@ -331,7 +395,7 @@ pub fn verify_answer(
         return Err(AnswerError::NotOurs);
     }
     Ok(Answer {
-        key_id,
+        key: *key,
         verdict: payload.verdict,
         devices: payload.devices,
         limit: payload.limit,
@@ -383,6 +447,16 @@ pub fn release_url() -> Option<String> {
 /// The public keys of the server's answers built into this build.
 pub fn release_keys() -> Vec<PublicKey> {
     RELEASE_SERVER_KEYS.0[..RELEASE_SERVER_KEYS.1].to_vec()
+}
+
+/// The server with `url` and `keys` as a build gives them: none unless it
+/// has both.
+pub fn built_in(url: Option<&str>, keys: &[PublicKey]) -> Option<Server> {
+    let url = url_for(url)?;
+    (!keys.is_empty()).then(|| Server {
+        url,
+        keys: keys.to_vec(),
+    })
 }
 
 // ---- answers and admin requests (the server's and the controller's side, for tests) ----------
@@ -497,6 +571,82 @@ mod tests {
         if option_env!("JF_PRO_SERVER_KEYS").is_none_or(str::is_empty) {
             assert!(release_keys().is_empty());
         }
+    }
+
+    #[test]
+    fn a_list_names_a_server_by_its_host_and_keys() {
+        let key = format!("1:{}", "ab".repeat(32));
+        let other = format!("2:{}", "cd".repeat(32));
+        let server = Server::named(
+            "https://pro.example.workers.dev/",
+            &format!("{key},{other}"),
+            false,
+        );
+        let server = server.expect("a server");
+        assert_eq!(server.url, "https://pro.example.workers.dev");
+        assert_eq!(server.keys.len(), 2);
+        assert!(server.has_key(&key) && server.has_key(&other));
+        assert!(!server.has_key(&format!("1:{}", "cd".repeat(32))));
+        assert!(Server::named("https://pro.example.com:8443", &key, false).is_some());
+        for refused in [
+            "",
+            "pro.example.com",
+            "http://pro.example.com",
+            "HTTPS://pro.example.com",
+            "https://",
+            "https:///",
+            "https://pro.example.com/v1",
+            "https://pro.example.com//",
+            "https://pro.example.com?x",
+            "https://pro.example.com#x",
+            "https://pro.example.com:",
+            "https://pro.example.com:0",
+            "https://pro.example.com:99999",
+            "https://me@pro.example.com",
+            "https://pro.example.com:80:80",
+            "https://pro example.com",
+            " https://pro.example.com",
+            "https://pro.example.com\n",
+            "https://пример.рф",
+        ] {
+            assert_eq!(Server::named(refused, &key, true), None, "{refused:?}");
+        }
+        for keys in ["", " ", "1:abc", "abc", &format!("{key},{key}")] {
+            assert_eq!(
+                Server::named("https://pro.example.com", keys, false),
+                None,
+                "{keys:?}"
+            );
+        }
+        // Only a list on this computer (a test's) may name a server there, and only by its real name.
+        for local in ["http://127.0.0.1:4651", "http://localhost:4651/"] {
+            assert_eq!(Server::named(local, &key, false), None);
+            assert!(Server::named(local, &key, true).is_some(), "{local}");
+        }
+        for pretends in [
+            "http://127.0.0.1.example.com",
+            "http://localhost.example.com:80",
+            "http://127.0.0.1@example.com",
+        ] {
+            assert_eq!(Server::named(pretends, &key, true), None, "{pretends}");
+        }
+        assert!(is_local("http://127.0.0.1:4650/pro-codes.json"));
+        assert!(
+            !is_local("https://raw.githubusercontent.com/a/b") && !is_local("http://127.0.0.1.example.com/")
+        );
+    }
+
+    #[test]
+    fn a_build_has_a_server_only_with_its_address_and_a_key() {
+        let key = crate::parse_public_keys(&format!("1:{}", "ab".repeat(32))).unwrap();
+        let url = Some("https://pro.example.workers.dev/");
+        assert_eq!(
+            built_in(url, &key).unwrap().url,
+            "https://pro.example.workers.dev"
+        );
+        assert_eq!(built_in(url, &[]), None);
+        assert_eq!(built_in(None, &key), None);
+        assert_eq!(built_in(Some("http://pro.example.com"), &key), None);
     }
 
     #[test]

@@ -82,6 +82,12 @@ public class V007MappingTests
         Assert.Contains(pro, p => p.SignsIn && p.Code is { State: M.CodeState.On, SignedIn: true, ExpiresMs: 1_799_280_000_000 });
         Assert.Contains(pro, p => p.Code?.State == M.CodeState.SignedOut && p.CodeError == M.CodeError.Limit && p.DevicesInUse == 3);
         Assert.Contains(pro, p => p.Code?.State == M.CodeState.Expired && p.CodeError == M.CodeError.Expired);
+        // The offer to sign this PC in (ADR-0054): shown the first time, refused at the limit while Pro
+        // waits for it, and running.
+        Assert.Contains(pro, p => p.Active && p.SignIn == new M.ProSignIn(1_800_057_600_000, false, true, false, null, null, false));
+        Assert.Contains(pro, p => p.Code?.State == M.CodeState.Paused && p.SignIn == new M.ProSignIn(1_800_057_600_000, true, false, false, M.CodeError.Limit, 3, false));
+        Assert.Contains(pro, p => p.SignIn is { SigningIn: true, CodeNeeded: true });
+        Assert.Null(grace.SignIn);
         Assert.True(M.ProState.Initial.Codes);
     }
 
@@ -161,6 +167,8 @@ public class V007MappingTests
         Assert.Equal("""{"type":"EnterCode","code":"ABCDE-FGHJK-MNPQR-STVWX"}""", Json(new M.CoreCommand.EnterCode("ABCDE-FGHJK-MNPQR-STVWX")));
         Assert.Equal("""{"type":"RemoveCode"}""", Json(new M.CoreCommand.RemoveCode()));
         Assert.Equal("""{"type":"CheckCode"}""", Json(new M.CoreCommand.CheckCode()));
+        Assert.Equal("""{"type":"SignInDevice"}""", Json(new M.CoreCommand.SignInDevice()));
+        Assert.Equal("""{"type":"PutOffSignIn"}""", Json(new M.CoreCommand.PutOffSignIn()));
         Assert.Equal("""{"type":"Discover","source":"library"}""", Json(new M.CoreCommand.Discover("library")));
         Assert.Equal(
             """{"type":"Details","item":{"type":"Source","plugin":"org.x","item_kind":"Artist","id":"ar:1"}}""",

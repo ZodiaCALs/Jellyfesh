@@ -263,10 +263,10 @@ in base64 (`base64 < FILE | gh secret set NAME`, or paste the output of
 | `JF_PRO_PREVIEW` | variable | Pro Preview in the Jellyfesh Web the website serves (`web.yml`): `1` on, anything else (`0`) off, whatever the releases are | Pro Preview there is off once there is a full release, and on before ([Full release or pre-release](#full-release-or-pre-release)) |
 | `CLOUDFLARE_API_TOKEN` | secret | a Cloudflare API token with Account → Workers Scripts: Edit and Account → D1: Edit, for your account only ([The Pro server on Cloudflare](#the-pro-server-on-cloudflare)) | The Pro server workflow tests the server but doesn't deploy it, and says so in a notice |
 | `CLOUDFLARE_ACCOUNT_ID` | secret | your Cloudflare account's ID | The same |
-| `JF_PRO_SERVER_URL` | variable | the Pro server's address, `https://jellyfesh-pro.SUBDOMAIN.workers.dev`, from the summary of a Pro server run (ADR-0043) | Builds don't sign devices in: they check codes against the list as v0.1.0 does, expiry dates apply and device limits don't. Set with `JF_PRO_SERVER_KEYS` or not at all: a release with one of the two stops at its first job |
-| `JF_PRO_SERVER_KEYS` | variable | the Pro server's public key from the same summary, `1:` and 64 hex digits (`1:…,2:…` while changing keys) | The same |
+| `JF_PRO_SERVER_URL` | variable | not needed since v0.1.2: the apps learn the server from the signed list. An `https://` address without a path, for builds that should know a server even while the list names none, or for a server that isn't at `workers.dev` (the control panel may then reach it) | Builds know the server the list names, or none. Set with `JF_PRO_SERVER_KEYS` or not at all: a release with one of the two stops at its first job |
+| `JF_PRO_SERVER_KEYS` | variable | that server's public key, `1:` and 64 hex digits (`1:…,2:…` while changing keys) | The same |
 | `JF_PRO_SERVER_SIGNING_KEY` | secret | only to choose the Pro server's signing key yourself: a key id, `:` and the 64 hex digits of a key file from `jf-licence keygen` | The first deploy makes a key and keeps it in the Worker only; later deploys keep it |
-| `JF_PRO_ADMIN_ORIGIN` | variable | the controller's origin, `https://HOST`, when the website isn't at `https://OWNER.github.io` | `https://OWNER.github.io` (owner in lower case) |
+| `JF_PRO_ADMIN_ORIGIN` | variable | the control panel's origin, `https://HOST`, when the website isn't at `https://OWNER.github.io` | `https://OWNER.github.io` (owner in lower case) |
 
 The signing key (`jf-licence keygen`, below) never goes into the repository
 or a workflow: no workflow signs anything with it. Keep it in a password
@@ -276,17 +276,19 @@ in Cloudflare, as the Worker's secret.
 ## Jellyfesh Pro codes: the owner's steps
 
 Codes unlock Jellyfesh Pro in the direct downloads and Jellyfesh Web
-(ADR-0032). You manage them on the website's controller page,
+(ADR-0032). You manage them in the website's control panel,
 `https://OWNER.github.io/NAME/admin/`, which publishes a signed list of the
 codes' hashes on the branch `pro-codes`. Apps read that list when someone
-enters a code and, while the controller's switch is on, at every launch.
-Nothing else is needed for codes, expiry dates included. Device limits and
-seeing which devices use a code need the Pro server, on a free Cloudflare
-account ([The Pro server on Cloudflare](#the-pro-server-on-cloudflare);
-ADR-0043).
+enters a code and, while the panel's switch is on, at every launch. That is
+all codes need, expiry dates included. Device limits, and seeing where each
+code is used, need the Pro server on your free Cloudflare account
+([The Pro server on Cloudflare](#the-pro-server-on-cloudflare)): the
+panel's **Server** page sets it up with you.
 
-1. **Make the signing key pair** once, on your own computer, outside any
-   git folder (the tool refuses to write the key inside one):
+Once:
+
+1. **Make the signing key pair** on your own computer, outside any git
+   folder (the tool refuses to write the key inside one):
 
    ```bash
    cargo run -p jf-licence-tool -- keygen --key-id 1 --out ~/keys/jellyfesh-pro.key
@@ -298,65 +300,69 @@ ADR-0043).
 2. **Give the builds the public key**: Settings → Secrets and variables →
    Actions → Variables → New repository variable `JF_LICENCE_PUBLIC_KEYS`
    with that line (or `gh variable set JF_LICENCE_PUBLIC_KEYS --body
-   "1:…"`). Releases built after this, and the website's Jellyfesh Web at
-   its next deploy, accept lists signed by the key.
-3. **Make a GitHub token for the controller**: your avatar → Settings →
-   Developer settings → Personal access tokens → Fine-grained tokens →
-   Generate new token. Resource owner: the account that owns the
-   repository; an expiry date; Repository access: **Only select
-   repositories** and this repository; Permissions → Repository permissions
-   → **Contents: Read and write** (GitHub adds Metadata: Read-only by
-   itself). Nothing else. Copy the token; GitHub shows it once. Contents
-   write reaches every branch of the repository, `main` included, so treat
-   the token like a password and give it a short expiry.
-4. **Open the controller**, `https://OWNER.github.io/NAME/admin/`. No page
-   links to it and search engines are asked to leave it out, so bookmark it.
-   Paste the token and the key (or choose the key file), then **Open**. The
-   key id is found among the public keys the site was built with. The key
-   and the token stay in that tab's memory only, so the next visit asks for
-   both, unless you tick **Remember the token on this device**. Then the
-   token is stored in the browser encrypted with a key made from your
-   signing key: other pages at the site's address (on GitHub Pages,
-   `https://OWNER.github.io` for all your project sites, Jellyfesh Web at
-   `/app/` included) can't read it. The next visit says a token is
-   remembered and opens it when you enter the signing key. If it doesn't
-   open (another key, or changed) or GitHub refuses it, the page forgets it
-   and asks for the token. **Forget Token** removes it; **Sign Out** leaves
-   it encrypted for the next visit.
-5. **Add Code** makes a code and publishes the list; the first one makes the
-   `pro-codes` branch (with nothing else on it, so it starts no workflow).
-   Before you add it, choose its **Device Limit** (3 unless you change it;
-   empty for none) and, if it should end, the day it **Expires** (it works
-   through that day, UTC). The code is shown at once with **Copy**: give it
-   to its holder. The note you type (who has it) and the code itself are
-   kept in the list encrypted with your key: only the controller can read
-   them. **Check a Code** says whether a code is listed. Changes reach the
-   apps within about 5 minutes (GitHub's cache).
-6. **Details** opens a code: its status, when it was added, its expiry,
-   limit and note; **Show Code** to see it again; forms to change the
-   expiry (extend it, shorten it or remove it), the limit and the note;
-   with the Pro server, the devices signed in with it (system and model,
-   platform, Jellyfesh version, IP address and place, first sign-in, last
-   check), each with **Sign Out**, and its history (sign-ins, refusals,
-   sign-outs and your changes). **Remove Code** takes it off for apps but
-   keeps it in the list, so **Restore Code** can bring it back; **Delete for
-   Good** then deletes it, and the Pro server forgets its devices and
-   history.
-7. **The switch**, "Check codes at every launch": on, every launch checks
-   the code (with the Pro server, whether the device is still signed in), a
-   removed code or a signed-out device turns Pro off, and a device that
-   can't check keeps Pro for 14 days from its last successful check, never
-   past the code's expiry. Off, apps stop checking and keep their last
-   answer until the expiry (they read the list at most once a day to see
-   the switch and the expiry, and send the Pro server nothing).
+   "1:…"`). Releases built after this, and the website at its next deploy,
+   accept lists signed by the key.
+3. **Make a GitHub token**: open the panel and choose **Make One on
+   GitHub**. GitHub's form opens filled in; under **Repository access**
+   choose **Only select repositories** and this repository, then **Generate
+   token**, and copy it: GitHub shows it once. It asks for three permissions:
 
-The first change you make with the v0.1.1 controller publishes the list in
-format 2, with expiry dates and limits. Apps of v0.1.0 can't read format 2:
-while the switch is on they keep Pro for 14 days, then pause it and ask the
-person to update. To spare them, turn the switch off before that change
-and on again once most people have v0.1.1. Codes added before v0.1.1 can't
-be shown again and can't take a device limit (the list has no lock for
-them, ADR-0043 §5): to limit one, give its holder a new code.
+   | Permission | For |
+   | --- | --- |
+   | Contents: Read and write | publishing the list; the only one you need |
+   | Actions: Read and write | starting the Pro server's deploy from the panel |
+   | Secrets: Read-only | seeing whether the two Cloudflare secrets are there (names only) |
+
+   Without the last two, the Server page links you to GitHub for those
+   steps. Contents write reaches every branch, `main` included, so treat the
+   token like a password and give it an expiry date.
+
+Each time:
+
+4. **Sign in**: paste the token and the key (or choose the key file), then
+   **Open**. No page links to the panel and search engines are asked to leave
+   it out, so bookmark it. The key and the token stay in that tab's memory. With
+   **Remember the Token on This Device** the token is kept in the browser,
+   encrypted with a key made from your signing key: other pages at the site's
+   address can't read it, and the next visit needs only the signing key.
+   **Settings** has **Forget Token** and **Sign Out**.
+5. **Codes** lists them, with a search (a note, or a whole code) and a filter.
+   **New Code** asks who it is for (the note, which only you can read), its
+   **Device Limit** (3 unless you change it; empty for none) and, if it should
+   end, the last day it works (UTC). Then it shows the code: copy it and give it to
+   its holder. The first code makes the `pro-codes` branch. **Check a Code**
+   says what the list says about one that someone holds. Changes reach the apps
+   within about 5 minutes (GitHub's cache).
+6. **A code's page** (choose it in the list) shows the code again (**Show
+   Code**), and changes its note, expiry and device limit. With the Pro server
+   it lists the code's **sessions**: each device's model, system, Jellyfesh
+   version, place, IP address, first sign-in and last use, with **Sign Out**
+   for one or all of them; then its uses per day and its history. **Remove
+   Code** takes it off for apps but keeps it in the list, so **Restore Code**
+   can bring it back; **Delete for Good** then deletes it, and the server
+   forgets its devices and history.
+7. **Sessions** lists the devices of all codes, with a search and filters (code,
+   system, place, state, last use), and **Activity** how much the codes are used,
+   day by day, and everything that happened.
+8. **Settings › Check Codes at Every Launch**: on, every launch checks the code
+   (for a signed-in device, whether it still is), a removed code or a
+   signed-out device turns Pro off, and a device that can't check keeps Pro
+   for 14 days from its last successful check, never past the code's expiry.
+   Off, apps keep their last answer until the expiry; they read the list at most
+   once a day to see the switch, and send the Pro server nothing.
+
+**Codes made before v0.1.1** have no lock: they work, but no device limit can
+apply, since the server can't tell their holder from someone who only read the
+public list. You don't have to send new ones: open the code's page and choose
+**Add the Lock…**, and paste the code once. If you don't have it any more but know
+the devices signed in with it, **Lock to These Devices…**; else **Make a
+Replacement…**.
+
+The first change to a list of v0.1.0 publishes it in format 2, with expiry
+dates and limits. Apps of v0.1.0 can't read format 2: while the switch is on
+they keep Pro for 14 days, then pause it and ask the person to update. To
+spare them, turn the switch off before that change and on again once most
+people have a newer version.
 
 The list is public: anyone can count the codes and see the days they were
 added, never the codes or the notes. Keep the branch: without the list,
@@ -369,7 +375,9 @@ To replace the key: while you still have the old one, turn the switch off
 (apps then keep their answer however long the change takes); make a new
 pair with another key id; add its line to `JF_LICENCE_PUBLIC_KEYS`
 (`1:…,2:…`) and release; once most people have that release, sign in to the
-controller with the new key and turn the switch on again. Apps of older
+panel with the new key and turn the switch on again. With the Pro server,
+deploy it again too: it checks the list and your requests with the same
+variable. Apps of older
 releases can't verify the new lists: with the switch on they keep Pro for
 14 days, then pause it until they update. If the old key is lost, the list
 can't change at all until a release knows the new key.
@@ -382,111 +390,84 @@ service needs its own signing step ([`docs/store-release.md`](store-release.md))
 
 ## The Pro server on Cloudflare
 
-The Pro server (`server/pro`, ADR-0043) signs devices in with a code, keeps
-each code within its device limit, refuses expired and removed codes, and
-shows you in the controller which devices use each code, with **Sign Out**.
-It is optional: without it, apps check codes against the list as v0.1.0
-does; expiry dates still apply and device limits don't. It runs on your own
-Cloudflare account, and the free plan is enough. You do these steps once;
-afterwards the workflow updates the server whenever `server/pro` changes on
-`main`.
+The Pro server (`server/pro`, ADR-0043, ADR-0054) signs devices in with a
+code, keeps each code within its device limit, and shows you where each code is
+used. It is optional: without it codes and expiry dates work, and device limits
+don't. It runs on your own Cloudflare account, and the free plan is enough: no
+domain, no payment details.
 
-1. **Make a Cloudflare account** at `https://dash.cloudflare.com/sign-up`
-   with your email address and a password, and confirm the email Cloudflare
-   sends. The Free plan is enough: you need no domain and no payment
-   details.
-2. **Open Workers & Pages once.** In the Cloudflare dashboard, open
-   **Workers & Pages** (in the sidebar, under Compute; or press Ctrl+K, ⌘K
-   on a Mac, and type it). The first visit gives your account its
-   `workers.dev` subdomain, shown as **Your subdomain**: the server's
-   address will be `https://jellyfesh-pro.SUBDOMAIN.workers.dev`. To choose
-   another name, select **Change** next to it now; changing it later moves
-   the server and needs new builds. On the same page, under **Account
-   Details**, copy the **Account ID** (or search the dashboard for "Copy
-   account ID").
-3. **Make an API token for the workflow.** Your profile icon → **My
-   Profile** → **API Tokens** → **Create Token** (in the newer Settings
-   view: profile icon → **Settings** → **User settings** → **API
-   credentials** → **API tokens**). Choose **Create Custom Token** (or
-   "Start from scratch"), name it `Jellyfesh Pro server`, and give it
-   exactly these two permissions, nothing else:
-   * **Account** · **Workers Scripts** · **Edit**
-   * **Account** · **D1** · **Edit**
+You do this once, on the panel's **Server** page. Each step there says where it
+stands, and has the links.
 
-   Under **Account Resources** choose **Include** and your account, not
-   "All accounts". No zone is needed. You may set an expiry under **Token
-   expiration** (TTL in older dashboards); then make a new token before it
-   ends, since a deploy with an expired token fails. **Continue to
-   summary** → **Create Token**, then copy the token: Cloudflare shows it
-   once. Treat it like a password.
-4. **Give both to GitHub.** The repository's Settings → Secrets and
-   variables → Actions → **Secrets** → **New repository secret**:
-   `CLOUDFLARE_API_TOKEN` with the token, and `CLOUDFLARE_ACCOUNT_ID` with
-   the account ID (or `gh secret set CLOUDFLARE_API_TOKEN` and `gh secret
-   set CLOUDFLARE_ACCOUNT_ID`, which ask for each value). The variable
-   `JF_LICENCE_PUBLIC_KEYS` must already be set (codes, step 2): the server
-   checks the list and the controller's requests with it.
-5. **Run the workflow**: Actions → **Pro server** → **Run workflow**, with
-   the branch `main` (GitHub offers Run workflow only once
-   `.github/workflows/pro-server.yml` is on `main`). It tests the server, makes the database
-   `jellyfesh-pro` on your account (the first time), sets up its tables,
-   makes the server's signing key (the first time; it stays in Cloudflare
-   and is never shown), and deploys. When the run is green, its
-   **Summary** shows the server's **Address** and **Public key**.
-6. **Tell the builds where it is.** Settings → Secrets and variables →
-   Actions → **Variables** → **New repository variable**:
-   `JF_PRO_SERVER_URL` with the address and `JF_PRO_SERVER_KEYS` with the
-   public key (`1:` and 64 hex digits), exactly as the summary shows them.
-   Set both: a release with only one stops at its first job.
-7. **Release, and deploy the website.** Builds made after this sign
-   devices in with the server: the next release, and Jellyfesh Web and the
-   controller when the website deploys (`web.yml` runs on pushes to `main`,
-   or Actions → Web → Run workflow). Apps from earlier releases keep
-   checking the list only.
+1. **Make a Cloudflare token.** **Open the Token Form** opens Cloudflare's own
+   page with the name and the two permissions filled in (Account → Workers
+   Scripts: Edit, Account → D1: Edit). Sign in, or sign up and confirm your email
+   address. **Continue to summary** → **Create token**, and copy the token:
+   Cloudflare shows it once. Then **Open Workers & Pages** and copy the
+   **Account ID** under Account Details.
+2. **Add two secrets on GitHub.** **New Secret** opens GitHub's form. Make
+   `CLOUDFLARE_API_TOKEN` with the token, and `CLOUDFLARE_ACCOUNT_ID` with the
+   account ID. Then **Check Again**. The token goes from Cloudflare to GitHub: never
+   paste it into the panel or anywhere else.
+3. **Deploy the server**: **Start the Deploy**, and wait until it says Done. The
+   first deploy makes the database `jellyfesh-pro`, a workers.dev name if your
+   account has none, and the server's own signing key, which stays in
+   Cloudflare. (By hand: Actions → **Pro server** → **Run workflow**, on `main`.)
+4. **Use this server**: choose **Use This Server**. The panel checks the address and
+   the public key with the server itself, then publishes both in your signed
+   list.
+5. **Test the connection**: it runs by itself. Five ticks, and you are done.
 
-To check it: `https://jellyfesh-pro.SUBDOMAIN.workers.dev/v1/status` in a
-browser shows `"server":"jellyfesh-pro"`, the public key and the list it
-reads (`null` until the list is published), and the controller's Codes page
-says "Pro server:" with the address.
+Afterwards the workflow deploys the server again by itself whenever `server/pro`
+changes on `main`.
+
+**What the apps do then.** Jellyfesh v0.1.2 and later learn the server from the list at
+their next launch; no new release is needed. A code entered from then on signs its
+device in. Someone whose code was entered before is asked once, **Sign In This
+Device**, with what is kept, and has 14 days; then Pro waits until they do. Their
+music is never affected. v0.1.1 and earlier don't know the server: they go on
+checking the list and don't show in Sessions.
 
 **What it keeps** (legal/PRIVACY.md): for each device signed in with a
 code, its random install ID, platform, system and model, Jellyfesh version,
 first sign-in and last check, until 90 days after its last check (signed-out
 devices 90 days after the sign-out); the IP address and the country and
-city Cloudflare gives for it for 30 days; each code's history for 90 days.
-It deletes what is past its time once a day by itself, and Delete for Good
-deletes a code's records at once. To remove a device when a buyer asks,
-open the code's Details and **Sign Out** the device, or delete the code for
-good; records then age out as above. The free plan allows 100,000 requests
-and 100,000 database rows written a day: each launch check uses one request
-and a few rows. The dashboard's Workers & Pages and D1 SQL database pages
-show the use.
+city Cloudflare gives for it for 30 days; each code's history, and how often it
+was used on each day, for 90 days. It deletes what is past its time once a day
+by itself, and Delete for Good deletes a code's records at once. When a buyer
+asks to have a device removed, **Sign Out** the device on the code's page. The free
+plan allows 100,000 requests and 100,000 database rows written a day: each launch
+uses one request and a few rows.
 
-If the run fails:
-* **"Pro server not deployed"** (a notice, not a failure): the two secrets
-  aren't set (step 4).
-* **"No workers.dev subdomain"**: do step 2, then run it again.
-* **Authentication or permission errors**: the token lacks one of the two
-  permissions, is for another account, or expired (step 3).
-* **"JF_LICENCE_PUBLIC_KEYS"**: set that variable first.
-* **A warning that `JF_PRO_SERVER_URL` or `JF_PRO_SERVER_KEYS` differs
-  from the server**: correct the variable from the summary and release
-  again.
+**If something fails**, the Server page says what the deploy said:
 
-**A new server key.** The server keeps its key across deploys. To replace
-it (if it leaked), make a pair with `cargo run -p jf-licence-tool --
-keygen --key-id 2 --out ~/keys/jellyfesh-pro-server-2.key`, add the line it
-prints to `JF_PRO_SERVER_KEYS` (`1:…,2:…`) and release; once most people
-have that release, set the secret `JF_PRO_SERVER_SIGNING_KEY` to `2:`
-followed by the key file's 64 hex digits and run the workflow. Apps of
-older releases can't verify the new key's answers: while the switch is on
-they keep Pro for 14 days, then pause it until they update.
+| It says | Do this |
+| --- | --- |
+| Not set at the last run | make the secret that is named (step 2), then deploy again |
+| `CLOUDFLARE_API_TOKEN` | the token is mistyped, has ended, or lacks a permission: make a new one (step 1), replace the secret, deploy again |
+| `CLOUDFLARE_ACCOUNT_ID` | the ID isn't the account's, or the token is for another account: copy it again |
+| `No workers.dev name` | open Workers & Pages in the Cloudflare dashboard once and choose a name, then deploy again |
+| `JF_LICENCE_PUBLIC_KEYS` | set that variable (codes, step 2) |
+| `The server did not answer` | a new address can take a few minutes: deploy again |
+| Not Answering | choose **Test Again**; if it stays, look at the Worker in the Cloudflare dashboard, or deploy again |
 
-**Stopping the server.** Turn the switch off first (apps then ask it
-nothing), delete the variables `JF_PRO_SERVER_URL` and `JF_PRO_SERVER_KEYS`
-and release, then delete the Worker `jellyfesh-pro` (Workers & Pages → the
-Worker → Settings) and the database (the **D1 SQL database** page → the
-database → Settings) in the dashboard.
+**A new server key.** The server keeps its key across deploys. To replace it (if
+it leaked), make a pair with `cargo run -p jf-licence-tool -- keygen --key-id 2
+--out ~/keys/jellyfesh-pro-server-2.key`. On the Server page, step 4, **Enter Them by
+Hand…**: the same address, and both public keys, `1:…,2:…`. Then set the secret
+`JF_PRO_SERVER_SIGNING_KEY` to `2:` followed by the key file's 64 hex digits, and
+deploy again. Devices that check in between go on without a word; once most have,
+name the new key alone.
+
+**Another address.** If only your workers.dev name changed, deploy again and
+choose **Use This Server**: signed-in devices follow by themselves. On another
+Cloudflare account the server starts with an empty database and a new key: every
+device is asked once more to sign in.
+
+**Stopping the server**: **Stop Using This Server…** on the Server page, then delete
+the Worker `jellyfesh-pro` (Workers & Pages → the Worker → Settings) and the
+database (D1 SQL database → the database → Settings) in the Cloudflare dashboard.
+Apps go back to checking the list.
 
 ## Build settings: edition, distribution and Pro
 
@@ -499,9 +480,9 @@ Preview and accepting no Pro codes.
 | `JF_EDITION` | `community` (the default), `commercial` | `release.yml` for every job; `web.yml`'s deploy | the apps; it no longer changes which plugins a build bundles (ADR-0033 §1) |
 | `JF_DISTRIBUTION` | `source` (the default), `direct`, `app-store`, `microsoft-store`, `google-play`, `web` | `release.yml` for each app; the store builds set their own | the apps, which give it to the core (`CoreConfig.distribution`); the store distributions' builds bundle no `community.unofficial.*` package (`tools/release/check_bundled_plugins.py` checks every package) |
 | `JF_PRO_PREVIEW` | `1` turns Pro Preview on; anything else, or nothing, leaves it off | `release.yml` from the tag: `0` for a full release, `1` for a pushed pre-release tag, else the **Pro Preview** box; `web.yml` from the variable `JF_PRO_PREVIEW`, else `0` once there is a full release and `1` before | every Rust build (the core), with `option_env!` |
-| `JF_LICENCE_PUBLIC_KEYS` | `id:hex,id:hex` | the variable of the same name | every Rust build (`core/jf-licence`), and the website's controller (`admin/config.json`) |
-| `JF_PRO_CODES_URL` | an `https://` address | `release.yml` and `web.yml`'s deploy, from the variable of the same name, else this repository's `pro-codes` branch | every Rust build (`core/jf-licence`; outside GitHub Actions, the default is `ZodiaCALs/Jellyfesh`'s list), the Flatpak manifest, and the controller |
-| `JF_PRO_SERVER_URL` | an `https://` origin (`http://` only for 127.0.0.1 and localhost, in tests) | `release.yml` and `web.yml`'s deploy, from the variable of the same name; nothing without it | every Rust build (`core/jf-licence`), the Flatpak manifest, the controller (`admin/config.json`, and its `connect-src`), and the installers' guides (`release.yml` runs `tools/release/install_guide.py --pro-server` when it is set, so they say a code signs the device in with the server) |
+| `JF_LICENCE_PUBLIC_KEYS` | `id:hex,id:hex` | the variable of the same name | every Rust build (`core/jf-licence`), and the website's control panel (`admin/config.json`) |
+| `JF_PRO_CODES_URL` | an `https://` address | `release.yml` and `web.yml`'s deploy, from the variable of the same name, else this repository's `pro-codes` branch | every Rust build (`core/jf-licence`; outside GitHub Actions, the default is `ZodiaCALs/Jellyfesh`'s list), the Flatpak manifest, and the control panel |
+| `JF_PRO_SERVER_URL` | an `https://` origin (`http://` only for 127.0.0.1 and localhost, in tests) | `release.yml` and `web.yml`'s deploy, from the variable of the same name; nothing without it, and the server the signed list names wins over it (ADR-0054) | every Rust build (`core/jf-licence`), the Flatpak manifest, the control panel (`admin/config.json`, and its `connect-src` when the server isn't at `workers.dev`), and the installers' guides (`release.yml` runs `tools/release/install_guide.py --pro-server` when it is set, so they say a code signs the device in with the server) |
 | `JF_PRO_SERVER_KEYS` | `id:hex,id:hex` | the same | every Rust build (`core/jf-licence`) and the Flatpak manifest; with `JF_PRO_SERVER_URL`, both or neither |
 | `PLAY_LICENSE_KEY` | Play's base64 public key | the secret or variable of the same name | the Android build (`BuildConfig.PLAY_LICENSE_KEY`) |
 | `GGML_NATIVE` | `OFF` | `release.yml`, the build scripts, the Flatpak manifest | whisper.cpp's build: code for every CPU of the architecture, never the build machine's alone |

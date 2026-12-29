@@ -10,6 +10,7 @@
   },
   "scripts": {
     "test": "vitest run",
+    "test:deploy": "node --test deploy/account.test.mjs",
     "check": "tsc --noEmit -p tsconfig.json",
     "types": "wrangler types src/worker-configuration.d.ts",
     "dev": "wrangler dev --local"

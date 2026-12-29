@@ -1,7 +1,9 @@
-// The controller's GitHub side (ADR-0032 §4): the code list is one file on its own branch, read and
-// written with GitHub's REST API (the contents endpoints; the git data endpoints make the branch,
-// with nothing else on it, the first time). Only the owner's fine-grained token, with Contents read
-// and write on this one repository, is sent, and only to api.github.com.
+// The control panel's GitHub side (ADR-0032 §4, ADR-0054 §4): the code list is one file on its own
+// branch, read and written with GitHub's REST API (the contents endpoints; the git data endpoints
+// make the branch, with nothing else on it, the first time); and the workflow that deploys the Pro
+// server, which it starts and reads. Only the owner's fine-grained token is sent, and only to
+// api.github.com. Contents: Read and write on this one repository is all the codes need; what more
+// the token may do makes the Server page do more by itself (deploy.js).
 
 import { base64, unbase64 } from './codes.js';
 
@@ -34,14 +36,15 @@ export class Repository {
     this.api = api;
   }
 
-  async request(method, path, body) {
+  /** One request; `anonymous`: without the token, as anyone may read a public repository. */
+  async request(method, path, body, { anonymous = false } = {}) {
     let response;
     try {
       response = await this.fetch(`${this.api}${path}`, {
         method,
         headers: {
           Accept: 'application/vnd.github+json',
-          Authorization: `Bearer ${this.token}`,
+          ...(anonymous ? {} : { Authorization: `Bearer ${this.token}` }),
           'X-GitHub-Api-Version': API_VERSION,
           ...(body ? { 'Content-Type': 'application/json' } : {}),
         },
@@ -81,10 +84,11 @@ export class Repository {
     return new GitHubError('other', `GitHub answered ${status} while trying to ${doing} ${this.repository}${said}.`, status);
   }
 
-  /** Checks the token can see the repository. */
+  /** Checks the token can see the repository, and learns its default branch. */
   async check() {
     const answer = await this.request('GET', `/repos/${this.repository}`);
     if (answer.status !== 200) throw this.failure(answer, 'read');
+    this.defaultBranch = answer.json?.default_branch ?? 'main';
     return { name: answer.json?.full_name ?? this.repository };
   }
 
@@ -142,5 +146,66 @@ export class Repository {
     }
     if (ref.status !== 201) throw this.failure(ref, 'write to');
     return blob.json.sha;
+  }
+
+  // ---- the workflow that deploys the Pro server ----
+
+  /**
+   * What anyone may read of a public repository: with the token, and once more without it when the
+   * token wasn't given that permission. (GitHub counts requests without a token by address, 60 an
+   * hour.)
+   */
+  async publicly(path) {
+    const answer = await this.request('GET', path);
+    if (answer.status !== 403 && answer.status !== 404) return answer;
+    const again = await this.request('GET', path, undefined, { anonymous: true });
+    return again.status === 200 ? again : answer;
+  }
+
+  /** The Actions secrets of the repository, `[{name, updated_at}]` (GitHub never says their values),
+   * or null when the token may not list them (Secrets: Read-only). */
+  async secrets() {
+    const answer = await this.request('GET', `/repos/${this.repository}/actions/secrets?per_page=100`);
+    if (answer.status === 403 || answer.status === 404) return null;
+    if (answer.status !== 200) throw this.failure(answer, 'read');
+    return (answer.json?.secrets ?? []).map(({ name, updated_at }) => ({ name, updated_at }));
+  }
+
+  /** The newest runs of `workflow` (its file's name) on the default branch, newest first, or null
+   * when they can't be read. */
+  async runs(workflow) {
+    const branch = encodeURIComponent(this.defaultBranch ?? 'main');
+    const answer = await this.publicly(`/repos/${this.repository}/actions/workflows/${workflow}/runs?branch=${branch}&per_page=20`);
+    if (answer.status === 403 || answer.status === 404) return null;
+    if (answer.status !== 200) throw this.failure(answer, 'read');
+    return answer.json?.workflow_runs ?? [];
+  }
+
+  /** The jobs of a run, with their steps. */
+  async jobs(run) {
+    const answer = await this.publicly(`/repos/${this.repository}/actions/runs/${run}/jobs?per_page=50`);
+    if (answer.status !== 200) throw this.failure(answer, 'read');
+    return answer.json?.jobs ?? [];
+  }
+
+  /** The notices and errors a job left, or null when they can't be read. GitHub gives them to no
+   * fine-grained token, but to anyone who may read the repository: asked without the token. */
+  async annotations(job) {
+    const answer = await this.request('GET', `/repos/${this.repository}/check-runs/${job}/annotations?per_page=50`, undefined, { anonymous: true });
+    return answer.status === 200 && Array.isArray(answer.json) ? answer.json : null;
+  }
+
+  /** Starts `workflow` on the default branch; returns the new run's id, or null when GitHub doesn't
+   * say it. */
+  async start(workflow) {
+    const answer = await this.request('POST', `/repos/${this.repository}/actions/workflows/${workflow}/dispatches`, {
+      ref: this.defaultBranch ?? 'main',
+      return_run_details: true,
+    });
+    if (answer.status === 200 || answer.status === 204) return answer.json?.workflow_run_id ?? null;
+    if (answer.status === 403 || answer.status === 404) {
+      throw new GitHubError('access', 'This GitHub token may not start workflows: it needs Actions: Read and write on this repository.', answer.status);
+    }
+    throw this.failure(answer, 'start the workflow of');
   }
 }

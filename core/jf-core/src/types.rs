@@ -121,9 +121,10 @@ pub struct ProConfig {
     pub keys: Vec<jf_licence::PublicKey>,
     /// Where the code list is read (ADR-0032 §2).
     pub codes_url: String,
-    /// The Jellyfesh Pro server that signs devices in with a code (ADR-0043):
-    /// its address. Without it, or without `server_keys`, codes are checked
-    /// against the list alone and nothing is sent.
+    /// The Jellyfesh Pro server built in (ADR-0043): its address, for as long
+    /// as the code list names no other (ADR-0054). Without it, or without
+    /// `server_keys`, codes are checked against the list alone until the list
+    /// names one.
     pub server_url: Option<String>,
     /// The public keys the server's answers are checked against.
     pub server_keys: Vec<jf_licence::PublicKey>,
@@ -147,8 +148,8 @@ impl ProConfig {
         }
     }
 
-    /// Whether this build signs devices in with a Pro server: it knows where
-    /// one is and how to check its answers.
+    /// Whether a Pro server is built in: this build knows where one is and
+    /// how to check its answers without a list that names it.
     pub fn has_server(&self) -> bool {
         self.server_url.is_some() && !self.server_keys.is_empty()
     }
@@ -686,6 +687,15 @@ pub enum Command {
     /// Check Again: checks the code now (while the controller's switch is
     /// off, only reads the switch).
     CheckCode,
+    /// Sign In This Device (ADR-0054): signs this device in with the
+    /// Jellyfesh Pro server, with the code kept on it. The app has shown what
+    /// that keeps (`ProSnapshot::sign_in`). A refusal leaves
+    /// `ProSignIn::error` set and fails the command; the code goes on as it
+    /// was.
+    SignInDevice,
+    /// Not Now: the person saw the offer to sign this device in. It is not
+    /// shown by itself again, and stays in Settings.
+    PutOffSignIn,
     /// Checks for a newer release now (direct downloads only).
     CheckForUpdates,
 
@@ -3235,6 +3245,9 @@ pub enum CodeState {
     /// {date}." (`until_ms`).
     Unchecked,
     /// Checks have failed for 14 days: Pro is paused, saying why (`problem`).
+    /// Or this device must sign in with the Pro server first
+    /// (`ProSignIn::needed`): "Pro is paused: sign in this device to use your
+    /// code."
     Paused,
     /// No longer listed: "This code was removed, so Pro is off."
     Removed,
@@ -3311,6 +3324,31 @@ pub enum CodeError {
     Expired,
 }
 
+/// The offer to sign this device in with the Jellyfesh Pro server
+/// (ADR-0054): there is one, and this device isn't signed in with it. Nothing
+/// was sent to it, and nothing is before `Command::SignInDevice`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProSignIn {
+    /// When Pro pauses unless this device signs in, in ms since the Unix
+    /// epoch: "Pro stays on until {date}." Music never stops.
+    pub until_ms: i64,
+    /// Pro is paused until this device signs in: that day has come, or the
+    /// code was entered when there was a server already.
+    pub needed: bool,
+    /// The person hasn't seen the offer: show it now, by itself, until Sign
+    /// In This Device or Not Now.
+    pub prompt: bool,
+    /// The sign-in is running: Sign In This Device reads "Signing In…".
+    pub signing_in: bool,
+    /// Why the last try didn't sign this device in, worded as Enter Code's.
+    pub error: Option<CodeError>,
+    /// With `error` `Limit`: how many devices the code is signed in on.
+    pub devices_in_use: Option<u32>,
+    /// The code isn't in the keystore any more: open Enter Code, which signs
+    /// this device in with the code typed there.
+    pub code_needed: bool,
+}
+
 /// The `Pro` slice.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ProSnapshot {
@@ -3338,8 +3376,13 @@ pub struct ProSnapshot {
     /// With `code_error` `Limit`: how many devices the code is signed in on.
     pub devices_in_use: Option<u32>,
     /// Entering a code signs this device in with the Jellyfesh Pro server
-    /// (ADR-0043): Settings says what that sends.
+    /// (ADR-0043): Settings and Enter Code say what that sends. While it is
+    /// false, no server is known; if the list read for Enter Code names one,
+    /// the code waits for `sign_in`.
     pub signs_in: bool,
+    /// The offer to sign this device in with the Jellyfesh Pro server
+    /// (ADR-0054), while there is one.
+    pub sign_in: Option<ProSignIn>,
 }
 
 // ---- updates (ADR-0021 §5) -------------------------------------------------------------------------

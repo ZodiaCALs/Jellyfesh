@@ -1,9 +1,9 @@
-// Jellyfesh Pro codes and the signed code list (ADR-0032, ADR-0043), for the owner's controller: the
-// same rules as core/jf-licence (codes.rs, list.rs, server.rs), checked against the same golden
-// vectors (tests/contract/pro-codes.json, pro-server.json). Plain WebCrypto, no library: Ed25519
-// signatures (lists and the Pro server's admin requests), SHA-256 hashes, and HKDF-SHA256 with
-// AES-256-GCM for the owner's notes, the codes kept in the list, and the GitHub token the page
-// remembers. Runs in the browser and in Node 22.
+// Jellyfesh Pro codes and the signed code list (ADR-0032, ADR-0043, ADR-0054), for the owner's
+// control panel: the same rules as core/jf-licence (codes.rs, list.rs, server.rs), checked against
+// the same golden vectors (tests/contract/pro-codes.json, pro-server.json). Plain WebCrypto, no
+// library: Ed25519 signatures (lists and the Pro server's admin requests), SHA-256 hashes, and
+// HKDF-SHA256 with AES-256-GCM for the owner's notes, the codes kept in the list, and the GitHub
+// token the page remembers. Runs in the browser and in Node 22.
 
 /** Crockford base32, without I, L, O and U. */
 export const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -188,12 +188,16 @@ export function payloadText({ version, updated_ms, check_at_launch, codes }) {
  * leaving out what is not set. */
 const ENTRY_FIELDS = ['hash', 'lock', 'added', 'expires_ms', 'devices', 'removed', 'note', 'code'];
 
-/** A format 2 payload's text (ADR-0043). */
-export function payloadTextV2({ version, updated_ms, check_at_launch, codes }) {
+/**
+ * A format 2 payload's text (ADR-0043), with the Pro server it names when there is one (ADR-0054).
+ * @param {{version: number, updated_ms: number, check_at_launch: boolean, server?: {url: string, keys: string} | null, codes: any[]}} payload
+ */
+export function payloadTextV2({ version, updated_ms, check_at_launch, server = null, codes }) {
   return JSON.stringify({
     version,
     updated_ms,
     check_at_launch,
+    ...(server ? { server: { url: server.url, keys: server.keys } } : {}),
     codes: codes.map((c) => Object.fromEntries(ENTRY_FIELDS.filter((f) => c[f] != null).map((f) => [f, c[f]]))),
   });
 }
@@ -214,6 +218,22 @@ export function signListV2(payload, key) {
 }
 
 const optional = (value, check) => value === undefined || value === null || check(value);
+
+/** What a server's address may be: https, a host, a port when it has one, and nothing after it. */
+const SERVER_URL = /^https:\/\/[A-Za-z0-9.-]{1,253}(:\d{1,5})?$/;
+
+/**
+ * A Pro server as the list names it, `{url, keys}`, or null when it is not one the apps would use
+ * (jf_licence::server::Server::named): the address as SERVER_URL has it, and at least one public key
+ * written as JF_PRO_SERVER_KEYS (`id:hex,id:hex`).
+ */
+export function namedServer(url, keys) {
+  if (typeof url !== 'string' || typeof keys !== 'string') return null;
+  const address = url.replace(/\/$/, '');
+  const port = /:(\d{1,5})$/.exec(address)?.[1];
+  if (!SERVER_URL.test(address) || (port !== undefined && (Number(port) < 1 || Number(port) > 65535))) return null;
+  return parsePublicKeys(keys)?.length ? { url: address, keys } : null;
+}
 
 /** Whether a format 2 entry is one the apps read (as jf_licence::list::verify checks it). */
 function entryV2Valid(entry) {
@@ -255,7 +275,7 @@ export async function verifyList(text, publicKeys) {
   } catch {
     return { error: 'malformed' };
   }
-  const { version, updated_ms, check_at_launch, codes } = payload ?? {};
+  const { version, updated_ms, check_at_launch, server, codes } = payload ?? {};
   if (!Number.isInteger(version) || !Number.isInteger(updated_ms) || typeof check_at_launch !== 'boolean' || !Array.isArray(codes)) {
     return { error: 'malformed' };
   }
@@ -267,7 +287,9 @@ export async function verifyList(text, publicKeys) {
       seen.add(entry.hash.toLowerCase());
     }
   }
-  return { list: { format: file.format, key_id: file.key_id, version, updated_ms, check_at_launch, codes, payload: file.payload } };
+  // Only a format 2 list names a server, and one the apps can't use counts as none, as they read it.
+  const named = file.format === LIST_FORMAT_V2 ? namedServer(server?.url, server?.keys) : null;
+  return { list: { format: file.format, key_id: file.key_id, version, updated_ms, check_at_launch, server: named, codes, payload: file.payload } };
 }
 
 /** What the list says about an entry at `now`: 'removed', 'expired' or 'active'. */
@@ -341,13 +363,20 @@ export function utcDay(ms) {
  * The next list: `previous` (verified, or null for the first) with `codes` and the switch, one
  * version on, published now but never before the list it replaces (apps ignore older lists). Always
  * format 2 (signListV2): a format 1 list becomes format 2 at its next change, its entries as they
- * were (no lock, no code kept).
+ * were (no lock, no code kept). The Pro server it names stays named unless `server` says another
+ * ({url, keys}) or none (null).
+ * @param {any} previous
+ * @param {any[]} codes
+ * @param {boolean} checkAtLaunch
+ * @param {number} [now]
+ * @param {{url: string, keys: string} | null} [server]
  */
-export function nextPayload(previous, codes, checkAtLaunch, now = Date.now()) {
+export function nextPayload(previous, codes, checkAtLaunch, now = Date.now(), server = previous?.server ?? null) {
   return payloadTextV2({
     version: (previous?.version ?? 0) + 1,
     updated_ms: Math.max(now, (previous?.updated_ms ?? 0) + 1),
     check_at_launch: checkAtLaunch,
+    server,
     codes,
   });
 }
