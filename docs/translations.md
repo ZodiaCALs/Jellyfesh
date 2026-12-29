@@ -586,3 +586,4 @@ Busy, of a service, is 混み合っています / 繁忙 / 忙碌.
 | {loaded} songs are in the queue. (1: “{loaded} song is in the queue.”) | {loaded} 曲がキューにあります。 | {loaded} 首歌曲已加入播放队列。 | {loaded} 首歌曲已加入播放佇列。 |
 | The rest will load when the next song starts. | 残りは、次の曲が始まるときに読み込みます。 | 下一首开始播放时会加载其余歌曲。 | 下一首開始播放時會載入其餘歌曲。 |
 | Load the Rest | 残りを読み込む | 加载其余歌曲 | 載入其餘歌曲 |
+| {service} is busy. Try again in a minute. | {service} が混み合っています。1 分後にもう一度お試しください。 | {service} 当前繁忙，请过一分钟再试。 | {service} 目前忙碌，請過一分鐘再試。 |

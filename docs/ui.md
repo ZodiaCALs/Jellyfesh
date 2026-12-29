@@ -1190,7 +1190,7 @@ settings is tried on the whole app as it is chosen, sliders while they move;
 nothing is saved yet. A bar shows: macOS under the section tabs, Windows
 under the section pills, Linux under Settings' header bar, Android
 floating above the player and the tab bar, Jellyfesh Web at the top of
-Settings and of the Customize sheet:
+Settings and at the foot of the Customize sheet:
 
 * **"Trying a new look."**, then "Keep it, or Undo to go back.", or
   "Keeping it needs Jellyfesh Pro." while it tries a Pro look (a glass style
