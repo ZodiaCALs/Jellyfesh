@@ -108,6 +108,13 @@ public sealed partial class PluginGuideDialog : ContentDialog
     /// <summary>As high on every page, so the buttons stay where they are, and inside the window (the dialog keeps 16 around it).</summary>
     internal void FitWindow(XamlRoot root)
     {
+        // WinUI makes a dialog as large as the window, with the sheet in its middle, and follows the window's size
+        // only while it is shown the first time: after a question had its place, the guide was left beside the window.
+        if (!double.IsNaN(Width))
+        {
+            (Width, Height) = (root.Size.Width, root.Size.Height);
+        }
+
         Body.Width = Math.Clamp(root.Size.Width - 82, 270, PageWidth);
         Body.Height = Math.Clamp(root.Size.Height - 76, 300, PageHeight);
         Grid.SetRow(Dots, Body.Width < Narrow ? 0 : 1);
