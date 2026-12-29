@@ -266,12 +266,31 @@ public class DrawingTests
         var lyrics = new LyricsPresenter(Time);
         lyrics.Load(WordTimedLyrics(uid: 3), currentUid: 4);
         Assert.False(lyrics.HasLyrics);
+        Assert.False(lyrics.HasNone); // not known yet
         lyrics.Load(WordTimedLyrics(uid: 4), currentUid: 4);
+        Assert.True(lyrics is { HasLyrics: true, IsWaiting: false });
+        lyrics.Load(WordTimedLyrics(uid: 3), currentUid: 4); // a late answer about the song before
+        Assert.True(lyrics.HasLyrics);
         lyrics.ShowTranslation = false;
         Assert.All(lyrics.Lines, l => Assert.False(l.TranslationVisible));
         lyrics.ShowTranslation = true;
         Assert.True(lyrics.Lines[0].TranslationVisible);
         Assert.False(lyrics.Lines[1].TranslationVisible); // it has none
+    }
+
+    [Fact]
+    public void The_last_songs_lines_go_when_the_next_begins_and_none_is_said_only_once_it_is_known()
+    {
+        // From a busy service a song's lyrics come up to a minute after it has begun (ADR-0053).
+        var lyrics = new LyricsPresenter(Time);
+        lyrics.Load(WordTimedLyrics(uid: 4), currentUid: 4);
+        lyrics.Load(WordTimedLyrics(uid: 4), currentUid: 5);
+        Assert.True(lyrics is { HasLyrics: false, IsWaiting: true, HasNone: false, ActiveIndex: -1 });
+        Assert.Empty(lyrics.Lines);
+        lyrics.Load(WordTimedLyrics(uid: 5) with { Doc = null, Timeline = null }, currentUid: 5);
+        Assert.True(lyrics is { HasLyrics: false, IsWaiting: false, HasNone: true });
+        lyrics.Load(null, currentUid: null); // nothing plays
+        Assert.True(lyrics.HasNone);
     }
 
     internal static LyricsState WordTimedLyrics(ulong uid)

@@ -94,7 +94,7 @@
             HorizontalAlignment="Center"
             VerticalAlignment="Center"
             Spacing="8"
-            Visibility="{x:Bind shell:Bind.VisibleIfNeither(Presenter.HasLyrics, Player.IsRemote), Mode=OneWay}">
+            Visibility="{x:Bind shell:Bind.VisibleIfButNot(Presenter.HasNone, Player.IsRemote), Mode=OneWay}">
             <TextBlock x:Uid="Lyrics_None" HorizontalAlignment="Center" AutomationProperties.HeadingLevel="Level2" Style="{StaticResource JfSectionText}" Text="No Lyrics" />
             <TextBlock x:Uid="Lyrics_NoneBody" HorizontalAlignment="Center" Style="{StaticResource JfSecondaryBodyText}" Text="Jellyfesh shows lyrics from a .lrc, .ttml or .vtt file next to the song, or from its tags." TextAlignment="Center" />
             <ContentControl Margin="0,8,0,0" HorizontalAlignment="Center" Content="{x:Bind AiLyrics, Mode=OneWay}" ContentTemplate="{StaticResource AiLyricsActions}" />

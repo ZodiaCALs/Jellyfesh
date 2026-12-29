@@ -110,7 +110,7 @@ public class LyricsBarTests
         bar.Render(At(1_250));
         bar.Load(Lyrics(uid: 8), 7); // not the song playing: ignored
         Assert.NotNull(bar.Line);
-        bar.Load(null, 7);
+        bar.Load(Lyrics(), 8); // the next song has begun, its lyrics are on their way
         Assert.Null(bar.Line);
         Assert.False(bar.IsActive);
         bar.Render(At(1_250));

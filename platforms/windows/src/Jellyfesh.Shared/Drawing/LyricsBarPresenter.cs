@@ -71,13 +71,27 @@ public sealed partial class LyricsBarPresenter : ObservableObject, ITimedView
         }
     }
 
-    /// <summary>Takes a new Lyrics slice (the same as Now Playing's); others than <paramref name="currentUid"/>'s are ignored.</summary>
+    /// <summary>
+    /// Takes a new Lyrics slice (the same as Now Playing's); others than <paramref name="currentUid"/>'s are
+    /// ignored, and the last song's line is gone until this one's lyrics are there.
+    /// </summary>
     public void Load(LyricsState? state, ulong? currentUid)
     {
-        if (state is not null && currentUid is not null && state.Uid != currentUid)
+        if (currentUid is { } current && state?.Uid != current)
         {
+            if (_uid != current)
+            {
+                Take(null);
+            }
+
             return;
         }
+
+        Take(state);
+    }
+
+    private void Take(LyricsState? state)
+    {
 
         if (state is not null && state.Uid == _uid && ReferenceEquals(state.Doc, _doc))
         {

@@ -169,7 +169,13 @@ public sealed partial class LyricsPresenter : ObservableObject, ITimedView
     private int _scrollIndex = -1;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNone))]
     private bool _hasLyrics;
+
+    /// <summary>The song's lyrics are on their way: from a busy service up to a minute after it has begun (ADR-0053).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNone))]
+    private bool _isWaiting;
 
     [ObservableProperty]
     private bool _isSynced;
@@ -192,6 +198,9 @@ public sealed partial class LyricsPresenter : ObservableObject, ITimedView
 
     /// <summary>The lines on show, in order: every line but those that only say when the one before them ends.</summary>
     public ObservableCollection<LyricLineViewModel> Lines { get; } = [];
+
+    /// <summary>The song has no lyrics: known only once the core has looked.</summary>
+    public bool HasNone => !HasLyrics && !IsWaiting;
 
     /// <summary>Raised when <see cref="Lines"/> are another song's: the view starts again at their line.</summary>
     public event Action? LinesReplaced;
@@ -236,13 +245,29 @@ public sealed partial class LyricsPresenter : ObservableObject, ITimedView
         }
     }
 
-    /// <summary>Takes a new Lyrics slice. Lyrics for another track than <paramref name="currentUid"/> are ignored.</summary>
+    /// <summary>
+    /// Takes a new Lyrics slice. Lyrics for another track than <paramref name="currentUid"/> are ignored; until
+    /// the slice has this one's, the last song's lines are gone and nothing says that it has none.
+    /// </summary>
     public void Load(LyricsState? state, ulong? currentUid)
     {
-        if (state is not null && currentUid is not null && state.Uid != currentUid)
+        if (currentUid is { } current && state?.Uid != current)
         {
+            if (Uid != current)
+            {
+                IsWaiting = true;
+                Take(null);
+            }
+
             return;
         }
+
+        IsWaiting = false;
+        Take(state);
+    }
+
+    private void Take(LyricsState? state)
+    {
 
         if (state is not null && state.Uid == Uid && ReferenceEquals(state.Doc, _doc))
         {
