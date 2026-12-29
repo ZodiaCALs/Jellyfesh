@@ -143,7 +143,6 @@ pub fn present() {
     }
 
     let done = gtk::Button::with_label(&tr("Continue"));
-    done.add_css_class("pill");
     done.add_css_class("suggested-action");
     done.set_halign(gtk::Align::Center);
     let weak = dialog.downgrade();
@@ -158,6 +157,7 @@ pub fn present() {
     let scroller = gtk::ScrolledWindow::builder()
         .hscrollbar_policy(gtk::PolicyType::Never)
         .propagate_natural_height(true)
+        .focusable(true)
         .child(&body)
         .build();
     let view = adw::ToolbarView::new();
@@ -166,6 +166,9 @@ pub fn present() {
     view.add_top_bar(&header);
     view.set_content(Some(&scroller));
     dialog.set_child(Some(&view));
+    // Opened, the guide has the keys itself: they scroll it, and Return is Continue. The first
+    // control would take them otherwise, which is the path, all of it selected.
+    dialog.set_focus(Some(&scroller));
     // Closed by Continue, the close button or Escape: the guide has been seen
     // (the core keeps it so; About opens it again).
     dialog.connect_closed(|_| {
