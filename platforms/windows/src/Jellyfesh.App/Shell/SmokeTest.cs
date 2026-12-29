@@ -101,6 +101,10 @@ internal static class SmokeTest
                 await shots.AlbumAsync(window, "album-dark");
                 await shots.NowPlayingAsync(window, "dark-", shapes);
                 await shots.SetAppearanceAsync(AppearancePreference.Light);
+                if (shots.HasSampleMusic)
+                {
+                    await new SmokeLyrics(window, shots).RunAsync(shapes);
+                }
             }
             else if (Timed)
             {

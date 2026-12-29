@@ -14,7 +14,8 @@ namespace Jellyfesh.App.Shell;
 /// invented library with tools/screenshots/sample-music.mjs), that folder joins the library and its
 /// first album plays first, and every picture's name ends in "-sample-data". The pictures are the
 /// window's XAML as RenderTargetBitmap draws it: Mica and the system's acrylic behind the window are
-/// not in them, nor are flyouts and tooltips.
+/// not in them, nor are flyouts and tooltips. Those whose name has "-screen" in it are read from the
+/// screen, with everything the compositor draws (<see cref="SmokeDesktop"/>).
 /// </summary>
 internal sealed class SmokeScreenshots
 {
@@ -189,24 +190,49 @@ internal sealed class SmokeScreenshots
             var root = window.ContentRoot;
             var bitmap = new RenderTargetBitmap();
             await bitmap.RenderAsync(root);
-            var pixels = (await bitmap.GetPixelsAsync()).ToArray();
-            var file = Path.Combine(_folder, $"{++_count:00}-{name}{(HasSampleMusic ? "-sample-data" : string.Empty)}.png");
-            var dpi = 96 * (root.XamlRoot?.RasterizationScale ?? 1);
-            using (var stream = File.Create(file))
-            {
-                var encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, stream.AsRandomAccessStream());
-                encoder.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied, (uint)bitmap.PixelWidth,
-                    (uint)bitmap.PixelHeight, dpi, dpi, pixels);
-                await encoder.FlushAsync();
-            }
-
-            AppLog.Write($"smoke test: screenshot {Path.GetFileName(file)} ({bitmap.PixelWidth}x{bitmap.PixelHeight} px)");
+            await SaveAsync(name, (await bitmap.GetPixelsAsync()).ToArray(), bitmap.PixelWidth, bitmap.PixelHeight, root.XamlRoot?.RasterizationScale ?? 1);
         }
         catch (Exception e)
         {
             // A picture that cannot be taken does not fail the smoke test.
             AppLog.Write($"smoke test: no screenshot of {name}", e);
         }
+    }
+
+    /// <summary>Saves a picture of a window as the screen shows it, "{name}-screen".</summary>
+    public async Task ScreenAsync(nint window, string name)
+    {
+        try
+        {
+            Platform.Win32.SetForegroundWindow(window);
+            await SmokeTest.FramesAsync(2);
+            await Task.Delay(100); // the compositor has shown the last frame
+            if (SmokeDesktop.Picture(window) is var (pixels, width, height))
+            {
+                await SaveAsync(name + "-screen", pixels, width, height, 1);
+            }
+            else
+            {
+                AppLog.Write($"smoke test: the screen could not be read for {name}");
+            }
+        }
+        catch (Exception e)
+        {
+            AppLog.Write($"smoke test: no picture of the screen for {name}", e);
+        }
+    }
+
+    private async Task SaveAsync(string name, byte[] pixels, int width, int height, double scale)
+    {
+        var file = Path.Combine(_folder, $"{++_count:00}-{name}{(HasSampleMusic ? "-sample-data" : string.Empty)}.png");
+        using (var stream = File.Create(file))
+        {
+            var encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, stream.AsRandomAccessStream());
+            encoder.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied, (uint)width, (uint)height, 96 * scale, 96 * scale, pixels);
+            await encoder.FlushAsync();
+        }
+
+        AppLog.Write($"smoke test: screenshot {Path.GetFileName(file)} ({width}x{height} px)");
     }
 
     private static int AlbumCount()

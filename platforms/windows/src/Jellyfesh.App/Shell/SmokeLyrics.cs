@@ -1,0 +1,261 @@
+using System.Globalization;
+using Jellyfesh.App.Controls;
+using Jellyfesh.App.Views;
+using Jellyfesh.Core;
+using Jellyfesh.Drawing;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using VirtualKey = Windows.System.VirtualKey;
+
+namespace Jellyfesh.App.Shell;
+
+/// <summary>
+/// The smoke test's look at the lyrics (docs/ui.md, "Lyrics that stay still"), in the sample song that
+/// has everything lyrics can have (tools/screenshots/sample-music.mjs, "The Long Way Round"): a picture
+/// of each state, and what no picture shows. No line's height or letters may move when it becomes the
+/// one that is sung; a click, a drag, the wheel and the keyboard do what they should.
+/// </summary>
+internal sealed class SmokeLyrics(MainWindow window, SmokeScreenshots shots)
+{
+    private const string Album = "Word for Word";
+
+    /// <summary>How each line was laid out the first time it was seen: its height, and where its letters stand.</summary>
+    private readonly Dictionary<int, (double Height, string Letters)> _layouts = [];
+
+    private static Drawing.LyricsPresenter Presenter => AppHost.App.Lyrics;
+
+    private static double PositionMs => AppHost.Services.Ticker.PositionUsNow() / 1000.0;
+
+    /// <summary>Plays the song, then shows and checks its lyrics in Now Playing, in both appearances, and in the bars.</summary>
+    public async Task RunAsync(SmokeShapes shapes)
+    {
+        Startup.EnterStage("smoke test: the lyrics");
+        if (!await PlayAsync())
+        {
+            AppLog.Write("smoke test: the sample song with lyrics is not there, so the lyrics are not pictured");
+            return;
+        }
+
+        SmokeShapes.Collect();
+        window.OpenNowPlaying(NowPlayingPanel.Lyrics);
+        await Task.Delay(1500);
+        AppHost.Services.Send(new CoreCommand.Pause());
+        await UntilAsync(() => !AppHost.App.Player.IsPlaying, "the song pauses");
+        await shapes.CheckAsync(window, "the lyrics");
+
+        // In the middle of a word in a line's first row, then in its second; between two lines; the dots;
+        // right-to-left text; words that join, with their romanization; a long pause.
+        await AtAsync(3300, "word", screen: true);
+        await AtAsync(5250, "wrapped", screen: true);
+        await AtAsync(10_800, "pause");
+        await AtAsync(18_000, "dots");
+        await AtAsync(27_600, "right-to-left", screen: true);
+        await AtAsync(33_300, "joined", screen: true);
+        await AtAsync(45_000, "long-pause");
+        await PointAndPressAsync();
+
+        await shots.SetAppearanceAsync(AppearancePreference.Dark);
+        await AtAsync(33_300, "dark", screen: true);
+        await shots.SetAppearanceAsync(AppearancePreference.Light);
+        window.CloseNowPlaying();
+        await Task.Delay(600);
+        await BarsAsync();
+        AppLog.Write($"smoke test: {_layouts.Count} lyric lines kept their layout while they were sung");
+    }
+
+    private static async Task<bool> PlayAsync()
+    {
+        var album = AppHost.Services.Core.Albums(0, 50).FirstOrDefault(a => a.Title == Album);
+        if (album is null)
+        {
+            return false;
+        }
+
+        AppHost.Services.Send(new CoreCommand.PlayCollection(new Collection.Album(album.Id), 0, false));
+        for (var i = 0; i < 150 && !(Presenter.IsSynced && Presenter.HasWordTiming); i++)
+        {
+            await Task.Delay(100);
+        }
+
+        return Presenter.IsSynced;
+    }
+
+    /// <summary>The paused song at <paramref name="ms"/>: every line laid out as before, and a picture when it has a name for one.</summary>
+    private async Task AtAsync(int ms, string? name = null, bool screen = false)
+    {
+        AppHost.App.Player.SeekToUs(ms * 1000L);
+        await UntilAsync(() => Math.Abs(PositionMs - ms) < 40, $"the song goes to {ms} ms");
+        await Task.Delay(900); // the scroll and the change of colours end
+        CheckLayouts($"at {ms} ms");
+        if (name is null)
+        {
+            return;
+        }
+
+        await shots.CaptureAsync(window, "lyrics-" + name, settle: 0);
+        if (screen)
+        {
+            await shots.ScreenAsync(window.Handle, "lyrics-" + name);
+        }
+    }
+
+    /// <summary>No line may be laid out in another way than the first time it was seen, whatever is sung.</summary>
+    private void CheckLayouts(string where)
+    {
+        foreach (var line in Views())
+        {
+            if (line.Line is not { } shown || line.LayoutForSmokeTest() is not { } letters)
+            {
+                continue;
+            }
+
+            if (!_layouts.TryGetValue(shown.Index, out var first))
+            {
+                _layouts[shown.Index] = (line.ActualHeight, letters);
+            }
+            else if (Math.Abs(first.Height - line.ActualHeight) > 0.01 || first.Letters != letters)
+            {
+                throw new InvalidOperationException(string.Create(CultureInfo.InvariantCulture,
+                    $"the lyric line \"{shown.Text}\" moved while it was sung ({where}): {first.Height:0.##} epx high before, {line.ActualHeight:0.##} now"));
+            }
+        }
+    }
+
+    /// <summary>The mouse and the keyboard on the lines, as a person uses them.</summary>
+    private async Task PointAndPressAsync()
+    {
+        if (!SmokeDesktop.IsThere)
+        {
+            AppLog.Write("smoke test: no desktop to point and click on, so the lyrics are not clicked");
+            return;
+        }
+
+        // Pointed at, a line brightens over its fill.
+        await AtAsync(13_000);
+        var pointed = Row(1) ?? throw new InvalidOperationException("the lyrics do not show their second line");
+        await SmokeDesktop.PointAtAsync(window, pointed);
+        await Task.Delay(400);
+        await shots.CaptureAsync(window, "lyrics-hover", settle: 0);
+        await shots.ScreenAsync(window.Handle, "lyrics-hover");
+
+        // A press that moves plays nothing.
+        await SmokeDesktop.DragAsync(40);
+        await Task.Delay(500);
+        Require(!AppHost.App.Player.IsPlaying && Math.Abs(PositionMs - 13_000) < 60, "a drag on a lyric line played from it");
+
+        // Scrolled away, a click plays from the line and the lyrics come back to the music.
+        await SmokeDesktop.PointAtAsync(window, pointed);
+        await SmokeDesktop.WheelAsync(-6);
+        await Task.Delay(700);
+        var clicked = Views().Where(v => v.Line!.Index > 4 && IsClear(v)).MinBy(v => v.Line!.Index)
+            ?? throw new InvalidOperationException("the wheel did not scroll the lyrics");
+        var index = clicked.Line!.Index;
+        var start = clicked.Line.StartMs!.Value;
+        await SmokeDesktop.PointAtAsync(window, clicked, across: 0.9);
+        await SmokeDesktop.ClickAsync();
+        await UntilAsync(() => AppHost.App.Player.IsPlaying && Presenter.ScrollIndex == index, $"a click on line {index} plays from it");
+        Require(PositionMs >= start && PositionMs < start + 3000, "a click on a lyric line played from somewhere else");
+        await Task.Delay(700);
+        Require(Row(index) is { } current && IsAtAnchor(current), "after a click the lyrics did not come back to the line that is sung");
+        await shots.ScreenAsync(window.Handle, "lyrics-playing");
+        AppHost.Services.Send(new CoreCommand.Pause());
+        await UntilAsync(() => !AppHost.App.Player.IsPlaying, "the song pauses");
+
+        // The keyboard: to the line that is sung, one down, and Enter plays from it.
+        await AtAsync(13_000);
+        Require(Row(2)?.Focus(FocusState.Keyboard) == true, "a lyric line takes no keyboard focus");
+        await Task.Delay(300);
+        await SmokeDesktop.KeyAsync(VirtualKey.Down);
+        await Task.Delay(600);
+        await shots.ScreenAsync(window.Handle, "lyrics-focus");
+        await SmokeDesktop.KeyAsync(VirtualKey.Enter);
+        await UntilAsync(() => AppHost.App.Player.IsPlaying && Presenter.ScrollIndex == 3, "Enter on a lyric line plays from it");
+        AppHost.Services.Send(new CoreCommand.Pause());
+        await UntilAsync(() => !AppHost.App.Player.IsPlaying, "the song pauses");
+    }
+
+    /// <summary>The same line in the player bar, and Desktop Lyrics' window.</summary>
+    private async Task BarsAsync()
+    {
+        window.ShowSection("albums");
+        await AtAsync(5250, "bar");
+        AppHost.Services.Send(new CoreCommand.SetSettings(AppHost.App.Settings with { DesktopLyrics = true }));
+        await UntilAsync(() => window.DesktopLyrics is not null, "Desktop Lyrics opens");
+        await Task.Delay(1200);
+        if (window.DesktopLyrics is { } desktop)
+        {
+            await shots.ScreenAsync(WinRT.Interop.WindowNative.GetWindowHandle(desktop), "lyrics-desktop");
+        }
+
+        AppHost.Services.Send(new CoreCommand.SetSettings(AppHost.App.Settings with { DesktopLyrics = false }));
+        await UntilAsync(() => window.DesktopLyrics is null, "Desktop Lyrics closes");
+    }
+
+    private LyricLineView? Row(int index) => Views().FirstOrDefault(v => v.Line?.Index == index);
+
+    /// <summary>The lines that are made, in Now Playing.</summary>
+    private List<LyricLineView> Views()
+    {
+        var found = new List<LyricLineView>();
+        Find(window.NowPlayingElement, found);
+        return found;
+    }
+
+    private static void Find(DependencyObject element, List<LyricLineView> found)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(element); i++)
+        {
+            var child = VisualTreeHelper.GetChild(element, i);
+            if (child is LyricLineView { Line: not null, ActualHeight: > 0 } line)
+            {
+                found.Add(line);
+            }
+            else
+            {
+                Find(child, found);
+            }
+        }
+    }
+
+    /// <summary>A line's middle, as a share of the pane's height.</summary>
+    private static double Place(FrameworkElement line)
+    {
+        DependencyObject? pane = line;
+        while (pane is not null and not ScrollView)
+        {
+            pane = VisualTreeHelper.GetParent(pane);
+        }
+
+        return pane is ScrollView view
+            ? line.TransformToVisual(view).TransformPoint(new Windows.Foundation.Point(0, line.ActualHeight / 2)).Y / view.ActualHeight
+            : double.NaN;
+    }
+
+    private static bool IsClear(FrameworkElement line) => Place(line) is > 0.2 and < 0.85;
+
+    private static bool IsAtAnchor(FrameworkElement line) => Place(line) is > 0.25 and < 0.5;
+
+    private static void Require(bool holds, string otherwise)
+    {
+        if (!holds)
+        {
+            throw new InvalidOperationException(otherwise);
+        }
+    }
+
+    private static async Task UntilAsync(Func<bool> done, string what)
+    {
+        for (var i = 0; i < 100; i++)
+        {
+            if (done())
+            {
+                return;
+            }
+
+            await Task.Delay(50);
+        }
+
+        throw new InvalidOperationException($"within 5 s it did not happen that {what}");
+    }
+}

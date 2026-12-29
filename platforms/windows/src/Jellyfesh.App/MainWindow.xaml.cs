@@ -739,6 +739,8 @@ public sealed partial class MainWindow : Window
     /// <summary>The places the smoke test opens again in the phone layout (the tabs and the Library switcher).</summary>
     internal static IReadOnlyList<string> SmokePhoneSections { get; } = ["home", "albums", "search", "settings"];
 
+    internal nint Handle => _hwnd;
+
     /// <summary>The window's content, whose first frames the smoke test waits for.</summary>
     internal FrameworkElement ContentRoot => Root;
 
