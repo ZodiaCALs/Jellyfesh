@@ -11,6 +11,7 @@
   // Transparency, Desktop Lyrics, the mini player's rows and the language apply at once.
   import { MediaQuery } from 'svelte/reactivity';
   import Icon from '../components/Icon.svelte';
+  import KeyCaps from '../components/KeyCaps.svelte';
   import LayoutPicture from '../components/LayoutPicture.svelte';
   import LineSlider from '../components/LineSlider.svelte';
   import NamePicker from '../components/NamePicker.svelte';
@@ -21,6 +22,7 @@
   import SourcesSettings from './SourcesSettings.svelte';
   import TrialBar from '../components/TrialBar.svelte';
   import { useApp } from '../lib/app';
+  import { commandName } from '../lib/commands';
   import type {
     EqSettings,
     HomeLayout,
@@ -195,24 +197,8 @@
         : t('Jellyfesh asks again for permission to save in “{folder}” when you download.', { folder: downloads.name }),
   );
 
-  const SHORTCUTS: [string, string][] = [
-    ['Space', 'Play or Pause'],
-    ['Ctrl + →', 'Next Song'],
-    ['Ctrl + ←', 'Previous Song'],
-    ['Shift + →', 'Skip Forward 5 Seconds'],
-    ['Shift + ←', 'Skip Back 5 Seconds'],
-    ['Ctrl + ↑', 'Volume Up'],
-    ['Ctrl + ↓', 'Volume Down'],
-    ['Ctrl + M', 'Mute'],
-    ['Ctrl + S', 'Shuffle'],
-    ['Ctrl + R', 'Repeat'],
-    ['Ctrl + P', 'Now Playing'],
-    ['Ctrl + L', 'Lyrics'],
-    ['Ctrl + U', 'Queue'],
-    ['T', 'Show Translations'],
-    ['Ctrl + F', 'Search'],
-    ['Esc', 'Back'],
-  ];
+  /** The commands that have a key, each with the one to show (ADR-0052): a recorded key shows here at once. */
+  const shortcuts = $derived(app.look.value.shortcuts.filter((shortcut) => shortcut.chords.length > 0));
 </script>
 
 {#snippet toggle(label: string, help: string | null, on: boolean, change: (on: boolean) => void, disabled: boolean = false)}
@@ -900,9 +886,9 @@
     <h2 id="g-keys" class="section">{t('Keyboard Shortcuts')}</h2>
     <div class="card padded">
       <dl class="keys">
-        {#each SHORTCUTS as [keys, action] (keys)}
-          <dt><kbd>{keys}</kbd></dt>
-          <dd>{t(action)}</dd>
+        {#each shortcuts as { command, chords } (command)}
+          <dt><KeyCaps chord={chords[0]} /></dt>
+          <dd>{commandName(command)}</dd>
         {/each}
       </dl>
     </div>
@@ -1483,14 +1469,6 @@
   .keys dd {
     margin: 0;
     color: var(--jf-ink-70);
-  }
-  kbd {
-    padding: 2px 8px;
-    border-radius: var(--jf-radius-r-sm);
-    background: var(--jf-fill);
-    box-shadow: inset 0 0 0 1px var(--jf-line);
-    font-family: var(--jf-font-mono);
-    font-size: calc(12px * var(--jf-text-scale, 1));
   }
   .about p {
     margin: 0 0 var(--jf-space-s2);

@@ -5,15 +5,17 @@
   // `maximum`, `multipleOf` the step), ordered checklists (an array of known items: the value lists
   // the shown items in order) and group headings (`x-jf-group`). Profile 1.6 adds fonts
   // (`format: font`, a searchable font picker: the choices, common font stacks and the fonts on
-  // this device; ADR-0039). The core checks the values (validate_settings). With `ontry` (an
+  // this device; ADR-0039), and profile 1.7 shortcut keys (`format: shortcut`, ShortcutFields.svelte;
+  // ADR-0052). The core checks the values (validate_settings). With `ontry` (an
   // appearance plugin's settings, ADR-0046) every change is tried on the whole page as it is made,
   // a slider's values while it moves, and there is no Save: the trial bar keeps them.
-  import type { SettingSpec, SettingsSchema } from '../lib/core/types';
+  import type { SettingSpec, SettingsSchema, ShortcutChange } from '../lib/core/types';
   import { t } from '../lib/i18n/index.svelte';
   import FontPicker from './FontPicker.svelte';
   import Icon from './Icon.svelte';
   import LineSlider from './LineSlider.svelte';
   import Select from './Select.svelte';
+  import ShortcutFields from './ShortcutFields.svelte';
 
   let {
     schema,
@@ -38,7 +40,10 @@
   } = $props();
   let form: HTMLFormElement | undefined = $state();
 
-  const properties = $derived(Object.entries(schema.properties ?? {}));
+  const all = $derived(Object.entries(schema.properties ?? {}));
+  /** Shortcut settings are one list of rows, in the first one's place. */
+  const keys = $derived(all.filter(([, spec]) => spec.format === 'shortcut').map(([name]) => name));
+  const properties = $derived(all.filter(([name, spec]) => spec.format !== 'shortcut' || name === keys[0]));
   const required = $derived(new Set(schema.required ?? []));
   const grouped = $derived(properties.some(([, spec]) => spec['x-jf-group']));
   // With groups (profile 1.2), every setting shows under its heading; else the optional ones wait
@@ -60,6 +65,17 @@
     }
     lists = next;
   });
+
+  /** The shortcut settings' values as they are being edited ('': the page's own key). */
+  let shortcuts = $state<Record<string, string>>({});
+  $effect.pre(() => {
+    shortcuts = Object.fromEntries(keys.map((name) => [name, String(values[name] ?? schema.properties?.[name]?.default ?? '')]));
+  });
+
+  function changeKeys(changes: ShortcutChange[]) {
+    for (const { setting, value } of changes) shortcuts[setting] = value;
+    changed();
+  }
 
   function choicesOf(spec: { enum?: string[]; oneOf?: { const: string | number; title?: string }[] }): [string | number, string][] {
     if (spec.oneOf) return spec.oneOf.map((c) => [c.const, c.title ?? String(c.const)]);
@@ -120,7 +136,11 @@
   function collect(element: HTMLFormElement): Record<string, unknown> {
     const form = new FormData(element);
     const out: Record<string, unknown> = {};
-    for (const [name, spec] of properties) {
+    for (const [name, spec] of all) {
+      if (spec.format === 'shortcut') {
+        out[name] = shortcuts[name] ?? '';
+        continue;
+      }
       if (spec.type === 'boolean') {
         out[name] = form.get(name) === 'on';
         continue;
@@ -236,13 +256,21 @@
     {#if spec['x-jf-group'] && spec['x-jf-group'] !== main[index - 1]?.[1]['x-jf-group']}
       <h3 class="group">{spec['x-jf-group']}</h3>
     {/if}
-    {@render field(name, spec)}
+    {#if spec.format === 'shortcut'}
+      <ShortcutFields {schema} values={shortcuts} onchange={changeKeys} />
+    {:else}
+      {@render field(name, spec)}
+    {/if}
   {/each}
   {#if extra.length}
     <details>
       <summary class="chip"><Icon name="forward" />{t('More Settings')}</summary>
       {#each extra as [name, spec] (name)}
-        {@render field(name, spec)}
+        {#if spec.format === 'shortcut'}
+          <ShortcutFields {schema} values={shortcuts} onchange={changeKeys} />
+        {:else}
+          {@render field(name, spec)}
+        {/if}
       {/each}
     </details>
   {/if}
