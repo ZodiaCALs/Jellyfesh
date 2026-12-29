@@ -759,6 +759,7 @@
   "Pro is paused: sign in this device to use your code.": "Pro は一時停止中です。コードを使うには、このデバイスでサインインしてください。",
   "Sign in this device by {date} to keep Pro on.": "Pro をオンのままにするには、{date} までにこのデバイスでサインインしてください。",
   "{service} is busy. The rest will load by itself.": "{service} が混み合っています。続きは自動で読み込みます。",
+  "{service} is busy. Try again in a minute.": "{service} が混み合っています。1 分後にもう一度お試しください。",
   "{service} can’t be reached. The rest will load by itself.": "{service} に接続できません。続きは自動で読み込みます。",
   "{loaded} of {total} songs are in the queue.": "{total} 曲中 {loaded} 曲がキューにあります。",
   "{n} song is in the queue.": "{n} 曲がキューにあります。"

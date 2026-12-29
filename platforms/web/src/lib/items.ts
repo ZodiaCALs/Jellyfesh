@@ -305,7 +305,8 @@ export async function playContainer(
     );
     return;
   }
-  const list = entries ? entries() : await tracksOf(app, plugin, item);
+  const list = entries ? entries() : await orSayWhy(toast, tracksOf(app, plugin, item));
+  if (!list) return;
   if (list.length === 0) toast(t('Nothing here yet.'));
   else if (shuffle) app.player.shuffleEntries(list);
   else app.player.playEntries(list, 0);
@@ -535,7 +536,8 @@ export function toggleDesktopLyrics(app: App): boolean {
   return true;
 }
 
-/** Every song in a container (first pages), for Play, Shuffle, Add to Playlist… and the queue commands. */
+/** Every song in a container (first pages), for Play, Shuffle, Add to Playlist… and the queue commands.
+ *  Throws why its source gives none, in words for the person. */
 export async function songsOf(app: App, plugin: string, container: Item, limit = 500): Promise<Item[]> {
   if (plugin === LIBRARY) return app.library.browse(container).items.filter((i) => i.kind === 'Track');
   const source = app.sources.get(plugin);
@@ -543,7 +545,9 @@ export async function songsOf(app: App, plugin: string, container: Item, limit =
   const songs: Item[] = [];
   let cursor: string | null = null;
   do {
-    const page = await source.browse(container, cursor, 100);
+    const page: ItemPage = await source.browse(container, cursor, 100).catch(async (error: unknown) => {
+      throw new Error(await explain(error, source));
+    });
     for (const item of page.items) if (item.kind === 'Track') songs.push(item);
     cursor = page.next;
   } while (cursor && songs.length < limit);
@@ -555,8 +559,19 @@ export async function tracksOf(app: App, plugin: string, container: Item, limit 
   return (await songsOf(app, plugin, container, limit)).filter((i) => i.playable).map((i) => entryOf(plugin, i));
 }
 
+/** What `songs` comes to, or nothing once the message said why there are none. */
+async function orSayWhy<T>(toast: (text: string) => void, songs: Promise<T>): Promise<T | null> {
+  try {
+    return await songs;
+  } catch (error) {
+    toast(error instanceof Error ? error.message : String(error));
+    return null;
+  }
+}
+
 async function queueContainer(app: App, plugin: string, item: Item, next: boolean, toast: (text: string) => void) {
-  const entries = await tracksOf(app, plugin, item);
+  const entries = await orSayWhy(toast, tracksOf(app, plugin, item));
+  if (!entries) return;
   app.player.enqueue(entries, next);
   toast(next ? t('Plays next') : t('Added to the queue'));
 }

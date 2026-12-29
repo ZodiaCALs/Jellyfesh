@@ -90,6 +90,9 @@ secret).
   joins the queue as it comes, shuffled in with Shuffle on. A list that ends early
   all the same says how many of its songs are in the queue and why, and goes after
   ten seconds. There is no Load the Rest: Shuffle asks for the whole list again.
+  Play, Play Next, Play Last, Add to Playlist… and Save as Playlist… do not wait:
+  they say at once that the service is busy, or why else there are no songs, and
+  take no part of a list.
 * **Quality**: the player bar and Now Playing show the playing quality; its
   menu has the format line and the levels the source offers (or why there
   are none), the same setting as Settings › Playback › Streaming Quality

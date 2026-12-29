@@ -1,8 +1,11 @@
-// The songs and minutes footer of an album or playlist page, and a card's second line.
+// The songs and minutes footer of an album or playlist page, a card's second line, and what a card's
+// commands say when its source gives no songs.
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import type { App } from '../../src/lib/app';
 import type { Item } from '../../src/lib/core/types';
-import { minutesText, secondary, summary } from '../../src/lib/items';
+import { cardMenu, minutesText, playContainer, secondary, songsOf, summary } from '../../src/lib/items';
+import { CallError } from '../../src/lib/plugins/host';
 
 function item(kind: Item['kind'], fields: Partial<Item> = {}): Item {
   return {
@@ -55,5 +58,44 @@ describe('a card’s second line', () => {
 
   it('still counts an empty playlist’s songs', () => {
     expect(secondary(item('Playlist', { child_count: 0 }))).toBe('0 songs');
+  });
+});
+
+describe('a source that gives no songs', () => {
+  /** An app with one source, whose second page of a playlist fails. */
+  function appWith(error: CallError) {
+    const player = { playEntries: vi.fn(), enqueue: vi.fn() };
+    const browse = vi.fn(async (_list: Item, cursor: string | null) => {
+      if (cursor) throw error;
+      return { items: [item('Track')], next: '100', total: 200 };
+    });
+    const source = { name: 'Invented Music', settings: {}, networkError: null, browse, link: () => null };
+    const app = { sources: { get: () => source, allowsDownload: () => false }, player } as unknown as App;
+    return { app, player };
+  }
+  const busy = new CallError('plugin', 'the service is busy; try again in a minute', 'RateLimited');
+  const list = item('Playlist');
+
+  it('says why Play plays nothing', async () => {
+    const { app, player } = appWith(busy);
+    const said: string[] = [];
+    await playContainer(app, 'x', list, (text) => said.push(text));
+    expect(said).toEqual(['Invented Music is busy. Try again in a minute.']);
+    expect(player.playEntries).not.toHaveBeenCalled();
+  });
+
+  it('says why Play Next and Play Last add nothing: no part of a list', async () => {
+    const { app, player } = appWith(new CallError('timeout', 'the plugin ran too long'));
+    const said: string[] = [];
+    const menu = cardMenu(app, 'x', list, (text) => said.push(text));
+    for (const label of ['Play Next', 'Play Last']) menu.find((entry) => entry.label === label)!.action();
+    await vi.waitFor(() => expect(said).toHaveLength(2));
+    expect(said).toEqual(Array(2).fill('Invented Music did not answer in time.'));
+    expect(player.enqueue).not.toHaveBeenCalled();
+  });
+
+  it('tells Add to Playlist… and Save as Playlist… the same', async () => {
+    const { app } = appWith(busy);
+    await expect(songsOf(app, 'x', list)).rejects.toThrow('Invented Music is busy. Try again in a minute.');
   });
 });

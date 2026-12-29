@@ -29,13 +29,14 @@ const queued = async () => (await snapshot(page)).queueLength;
 const problem = () => page.evaluate(() => (globalThis as any).jellyfesh.player.problem as string | null);
 const change = (part: object) => page.evaluate((part) => (globalThis as any).jellyfesh.settings.update((d: any) => Object.assign(d, part)), part);
 
-/** Shuffles the playlist from its card's menu. */
-async function shuffle() {
+/** Does something with the playlist from its card's menu. */
+async function choose(command: string) {
   asked = [];
   await nav(page, 'Playlists').click();
   await page.getByRole('button', { name: 'More for Evening Walk' }).click();
-  await page.getByRole('menuitem', { name: 'Shuffle' }).click();
+  await page.getByRole('menuitem', { name: command, exact: true }).click();
 }
+const shuffle = () => choose('Shuffle');
 
 async function shoot(name: string) {
   if (!SHOTS) return;
@@ -155,6 +156,18 @@ test('a source that cannot be reached is waited for the same way', async () => {
   await expect.poll(queued, { timeout: 15_000 }).toBe(450);
   await expect(notice()).toHaveCount(0);
   await page.context().unroute(/\/Playlists\/.*startIndex=200/);
+});
+
+test('what does not gather the whole list says that the source is busy, and changes nothing', async () => {
+  const before = await queued();
+  await mock({ songs: 450, from: 100, busy: 99 });
+  for (const command of ['Play', 'Play Next', 'Play Last']) {
+    await choose(command);
+    const message = page.locator('.toasts > .toast', { hasText: 'Jellyfin is busy. Try again in a minute.' });
+    await expect(message.last(), command).toBeVisible();
+    expect(await queued(), command).toBe(before);
+    await expect(message, command).toHaveCount(0, { timeout: 10_000 });
+  }
 });
 
 test('on a phone and in every language the notice fits, with a long name', async () => {

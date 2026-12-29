@@ -49,10 +49,13 @@
       submit: (name) => {
         const id = app.collections.createPlaylist(name);
         const named = app.collections.playlist(id)?.name ?? name;
-        void pick.songs().then((list) => {
-          app.collections.addToPlaylist(id, list);
-          toast(t('Added to “{name}”', { name: named }));
-        });
+        void pick
+          .songs()
+          .then((list) => {
+            app.collections.addToPlaylist(id, list);
+            toast(t('Added to “{name}”', { name: named }));
+          })
+          .catch((error: unknown) => toast(error instanceof Error ? error.message : String(error)));
       },
     };
   }
