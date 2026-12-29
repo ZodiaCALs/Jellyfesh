@@ -42,6 +42,9 @@ final class ScreenshotTests: XCTestCase {
         for screen in NSScreen.screens {
             note("screen \(screen.frame) visible \(screen.visibleFrame) scale \(screen.backingScaleFactor)")
         }
+        let system = NSWorkspace.shared
+        note("the system asks for less motion: \(system.accessibilityDisplayShouldReduceMotion), less transparency: "
+            + "\(system.accessibilityDisplayShouldReduceTransparency)")
 
         // The test host's own window first, as the app's Window scene made it: anything that goes
         // wrong with the test's window below can then be told apart from the app's.
@@ -62,6 +65,8 @@ final class ScreenshotTests: XCTestCase {
 
         let client = sample.client(backdrop: .artwork)
         let model = AppModel(client: client)
+        // The words of a lyric fill, as they do for most people; every change is at its end.
+        model.system.picture = PictureMode()
         model.start()
         await model.library.refresh(force: true)
         measureParts(model: model)
@@ -170,7 +175,7 @@ final class ScreenshotTests: XCTestCase {
         guard !grown else { return }
         window.window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         window.resize(to: size)
-        await settle()
+        await settle(window.window)
         await scroll(window.window, to: scrolled)
         let file = "\(name)-sample-data.png"
         note("")
@@ -235,8 +240,10 @@ final class ScreenshotTests: XCTestCase {
             return
         }
         let width = window.frame.width
+        real.system.picture = PictureMode()
+        defer { real.system.picture = nil }
         window.orderFrontRegardless()
-        await settle()
+        await settle(window)
         note("")
         note("== real-window.png: the test host's main window as the core left it (no sample data)")
         note(Self.describe(window))
@@ -248,12 +255,12 @@ final class ScreenshotTests: XCTestCase {
         real.handle(sample.events(backdrop: real.settings.current.nowPlayingBackground))
         note("")
         note("== real-window-playing-sample-data.png: the same window with the sample song playing")
-        await settle()
+        await settle(window)
         note(Self.describe(window))
         save(window, as: folder.appendingPathComponent("real-window-playing-sample-data.png"))
         XCTAssertLessThan(window.frame.width, width + 1, "The player bar widened the app's window: \(window.frame)")
         real.router.showNowPlaying(true, panel: .lyrics, reduceMotion: true)
-        await settle()
+        await settle(window)
         note("")
         note("== real-window-now-playing-sample-data.png: the same window with the sample song on Now Playing")
         note(Self.describe(window))
@@ -268,10 +275,15 @@ final class ScreenshotTests: XCTestCase {
             let props = SceneProps()
             for scene in ScreenshotScene.all where scene.inOwnWindow {
                 putBack(real, sample: sample, props: nil)
-                scene.setUp(real, sample, props)
-                window.appearance = NSAppearance(named: scene.dark ? .darkAqua : .aqua)
+                // By the app's appearance, as Settings changes it: the scene's window kept the first
+                // appearance it was given itself.
+                NSApplication.shared.appearance = NSAppearance(named: scene.dark ? .darkAqua : .aqua)
                 window.setContentSize(scene.size)
-                await settle()
+                scene.setUp(real, sample, props)
+                await settle(window)
+                // What the app's own core said meanwhile (nothing plays there) is not the scene's.
+                scene.setUp(real, sample, props)
+                await settle(window, seconds: 0.8)
                 await scroll(window, to: scene.scrolled)
                 note("")
                 note("== \(scene.name)-sample-data.png: the app's own window (its library is empty)")
@@ -279,16 +291,30 @@ final class ScreenshotTests: XCTestCase {
                 save(window, as: folder.appendingPathComponent("\(scene.name)-sample-data.png"))
             }
             putBack(real, sample: sample, props: nil)
-            window.appearance = nil
+            NSApplication.shared.appearance = nil
             window.setFrame(frame, display: true)
             real.handle([.settings(settings), .look(look)])
         }
         real.handle([.nowPlaying(nil), .queue(.empty), .playback(CoreState.offline.playback)])
     }
 
-    /// Lets SwiftUI lay out, load the pictures and finish its transitions.
-    private func settle() async {
-        try? await Task.sleep(nanoseconds: 2_200_000_000)
+    /// Lets SwiftUI lay out, load the pictures and finish its transitions. A layout asked for here may
+    /// bring changes of its own (a width measured, which chooses another layout), so there are two.
+    private func settle(_ window: NSWindow, seconds: Double = 1.9) async {
+        let frames = FrameCounter()
+        let link = window.displayLink(target: frames, selector: #selector(FrameCounter.frame(_:)))
+        link.add(to: .main, forMode: .common)
+        defer { link.invalidate() }
+        try? await Task.sleep(for: .seconds(seconds))
+        for _ in 0..<2 {
+            window.contentView?.layoutSubtreeIfNeeded()
+            window.displayIfNeeded()
+            try? await Task.sleep(for: .milliseconds(150))
+        }
+        if frames.count < 10 || !window.occlusionState.contains(.visible) {
+            note("the window server drew \(frames.count) frames, window visible: "
+                + "\(window.occlusionState.contains(.visible))")
+        }
     }
 
     @discardableResult
@@ -445,6 +471,15 @@ final class ScreenshotTests: XCTestCase {
 @MainActor
 private final class ReportedFrames {
     var now: [String: CGRect] = [:]
+}
+
+/// Counts the frames a display link gives.
+private final class FrameCounter: NSObject {
+    private(set) var count = 0
+
+    @objc func frame(_ link: CADisplayLink) {
+        count += 1
+    }
 }
 
 /// The main window's view, with what a scene asks for besides.

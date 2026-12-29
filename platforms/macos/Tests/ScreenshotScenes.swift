@@ -97,7 +97,7 @@ struct ScreenshotScene {
         section("settings-extensions-light", .extensions),
         section("settings-about-light", .about),
         place("playlist-light", .playlists, route: .playlist(1)),
-        place("sidebar-low-light", .home, size: CGSize(width: 1180, height: 600)),
+        place("sidebar-low-light", .home, size: CGSize(width: 1180, height: 628)),
         ScreenshotScene(name: "search-light") { model, sample, _ in
             model.router.select(.search)
             search("harbour", model, sample)
@@ -149,7 +149,7 @@ struct ScreenshotScene {
         },
         place("rail-light", .home, own: true, settings: rail),
         place("rail-dark", .albums, dark: true, own: true, settings: rail),
-        place("rail-low-light", .songs, size: CGSize(width: 1000, height: 600), settings: rail),
+        place("rail-low-light", .songs, size: CGSize(width: 1000, height: 628), settings: rail),
         place("home-compact-light", .home, settings: compact),
         place("home-compact-dark", .home, dark: true, settings: { compact(&$0); rail(&$0) }),
         place("home-compact-phone-light", .home, size: CGSize(width: 700, height: 760), settings: compact),

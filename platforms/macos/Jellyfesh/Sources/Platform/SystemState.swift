@@ -12,6 +12,8 @@ final class SystemState {
     private(set) var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
     /// The main window is on screen and not hidden behind others or minimised.
     var windowVisible = true
+    /// The windows are drawn for pictures of them (ScreenshotTests), whatever the machine is set to.
+    var picture: PictureMode?
     /// The main window (the library and Now Playing), as opposed to Settings, sheets and panels.
     @ObservationIgnored weak var mainWindow: NSWindow?
 
@@ -23,6 +25,12 @@ final class SystemState {
             self?.lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
         }
     }
+}
+
+/// How a picture of the app is drawn: every change is at its end at once, and Reduce Motion is as the
+/// picture shows it. The machines that take the pictures have it on, where no word of a lyric fills.
+struct PictureMode: Equatable {
+    var reduceMotion = false
 }
 
 /// Calls back when Low Power Mode turns on or off.

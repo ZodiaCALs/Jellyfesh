@@ -97,6 +97,7 @@ struct RootView: View {
         .proSheet(in: .main)
         .getInfoSheet()
         .welcomeSheet()
+        .stillForPictures(system.picture)
         .environment(\.palette, palette)
         .environment(\.effects, effects)
         .environment(\.look, style)
@@ -139,13 +140,25 @@ struct RootView: View {
         let solid = reduceTransparency || contrast == .increased || system.lowPower || reduceEffects
             || transparency <= 0.001
         return Effects(
-            reduceMotion: reduceMotion,
+            reduceMotion: system.picture?.reduceMotion ?? reduceMotion,
             solidGlass: solid,
             reduceEffects: reduceEffects,
             windowVisible: system.windowVisible,
             transparency: transparency,
-            panelMaterial: PanelMaterial.shown(chosen: settings.current.panelMaterial, solidGlass: solid)
+            panelMaterial: PanelMaterial.shown(chosen: settings.current.panelMaterial, solidGlass: solid),
+            still: system.picture != nil
         )
+    }
+}
+
+extension View {
+    /// Every change shows at once while pictures are taken; without them, as it is.
+    func stillForPictures(_ picture: PictureMode?) -> some View {
+        transaction { transaction in
+            guard picture != nil else { return }
+            transaction.animation = nil
+            transaction.disablesAnimations = true
+        }
     }
 }
 
@@ -188,6 +201,9 @@ struct AppShell: View {
         .onChange(of: layout.searchInBar(for: look), initial: true) { _, inBar in
             router.searchInBar = inBar
         }
+        // The window's size, whatever the page asks for: measured with a page that is wider than a
+        // narrow window, the layout would change back and forth between the tabs and the panel.
+        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topLeading)
         .nowPlayingFrame("shell")
         .background {
             MistyField()
@@ -201,9 +217,6 @@ struct AppShell: View {
         }
     }
 }
-        // The window's size, whatever the page asks for: measured with a page that is wider than a
-        // narrow window, the layout would change back and forth between the tabs and the panel.
-        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topLeading)
 
 /// The place shown and the pages pushed on it, with the player floating over them as a Veil
 /// capsule: the player bar in windows 900 pt and wider, the capsule in narrower ones (a customized
