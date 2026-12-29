@@ -211,6 +211,18 @@ pub fn load() {
     });
     if let Some(settings) = gtk::Settings::default() {
         settings.connect_gtk_enable_animations_notify(|_| apply_glass());
+        know_text_size(&settings);
+    }
+}
+
+/// On Wayland GTK takes the text size from the desktop's settings, and does
+/// not know it on a desktop without them (a plain compositor, without GNOME's
+/// schemas or a portal that has them). libadwaita counts columns and
+/// breakpoints in it, so every column had no width there: it gets what the
+/// text is drawn with then, 96 dots per inch.
+fn know_text_size(settings: &gtk::Settings) {
+    if settings.gtk_xft_dpi() <= 0 {
+        settings.set_gtk_xft_dpi(96 * 1024);
     }
 }
 

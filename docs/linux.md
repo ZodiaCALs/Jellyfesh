@@ -26,6 +26,15 @@ and backdrops in `$XDG_CACHE_HOME/jellyfesh` (`~/.cache/jellyfesh`);
 `JF_DATA_DIR` and `JF_CACHE_DIR` move them. The Flatpak keeps both under
 `~/.var/app/org.jellyfesh.Jellyfesh/`.
 
+Look at a change on X11 and on Wayland (`GDK_BACKEND=x11` or `wayland`): only X11
+places windows. Without a desktop, `weston --backend=x11 --renderer=pixman` is a
+Wayland desktop in a window under Xvfb.
+
+* **The text size** (`gtk-xft-dpi`) comes from the desktop's settings on Wayland,
+  through the portal or GNOME's schemas, and a plain compositor may have neither.
+  libadwaita counts columns and breakpoints in it, so `style::know_text_size`
+  sets GTK's usual one where none is known.
+
 ## Buttons
 
 One shape and one size for each kind, as [`ui.md`](ui.md), "Buttons (v0.1.2)",
