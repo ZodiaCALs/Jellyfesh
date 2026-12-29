@@ -80,6 +80,11 @@
             <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
 
+        <!-- A group of a plugin's settings: its title, 8 over the group's first field (fields are 12 apart). -->
+        <Style x:Key="FieldGroupTitle" TargetType="TextBlock" BasedOn="{StaticResource RowTitle}">
+            <Setter Property="Margin" Value="0,8,0,4" />
+        </Style>
+
         <!-- A source's sign-in button, one per method it offers ("Sign In with QR Code"). -->
         <DataTemplate x:Key="SignInActionTemplate" x:DataType="vm:SignInAction">
             <Button Command="{x:Bind Command}" Content="{x:Bind Title}" Style="{StaticResource JfPillStyle}" />
@@ -87,27 +92,27 @@
 
         <DataTemplate x:Key="FieldText" x:DataType="settings:SettingField">
             <StackPanel Spacing="4">
-                <TextBlock Margin="0,8,0,0" Style="{StaticResource RowTitle}" Text="{x:Bind Group}" Visibility="{x:Bind shell:Bind.Visible(StartsGroup)}" />
+                <TextBlock Style="{StaticResource FieldGroupTitle}" Text="{x:Bind Group}" Visibility="{x:Bind shell:Bind.Visible(StartsGroup)}" />
                 <TextBox Description="{x:Bind Description}" Header="{x:Bind Label}" PlaceholderText="{x:Bind Placeholder}" Text="{x:Bind Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                 <TextBlock FontSize="12" Foreground="{ThemeResource JfDanger}" Text="{x:Bind shell:Bind.Text(Error), Mode=OneWay}" Visibility="{x:Bind shell:Bind.VisibleIf(Error), Mode=OneWay}" />
             </StackPanel>
         </DataTemplate>
         <DataTemplate x:Key="FieldSecret" x:DataType="settings:SettingField">
             <StackPanel Spacing="4">
-                <TextBlock Margin="0,8,0,0" Style="{StaticResource RowTitle}" Text="{x:Bind Group}" Visibility="{x:Bind shell:Bind.Visible(StartsGroup)}" />
+                <TextBlock Style="{StaticResource FieldGroupTitle}" Text="{x:Bind Group}" Visibility="{x:Bind shell:Bind.Visible(StartsGroup)}" />
                 <PasswordBox Description="{x:Bind Description}" Header="{x:Bind Label}" Password="{x:Bind Text, Mode=TwoWay}" PlaceholderText="{x:Bind Placeholder}" />
                 <TextBlock FontSize="12" Foreground="{ThemeResource JfDanger}" Text="{x:Bind shell:Bind.Text(Error), Mode=OneWay}" Visibility="{x:Bind shell:Bind.VisibleIf(Error), Mode=OneWay}" />
             </StackPanel>
         </DataTemplate>
         <DataTemplate x:Key="FieldToggle" x:DataType="settings:SettingField">
             <StackPanel Spacing="4">
-                <TextBlock Margin="0,8,0,0" Style="{StaticResource RowTitle}" Text="{x:Bind Group}" Visibility="{x:Bind shell:Bind.Visible(StartsGroup)}" />
+                <TextBlock Style="{StaticResource FieldGroupTitle}" Text="{x:Bind Group}" Visibility="{x:Bind shell:Bind.Visible(StartsGroup)}" />
                 <controls:SwitchRow Label="{x:Bind Label}" Hint="{x:Bind Description}" IsOn="{x:Bind IsOn, Mode=TwoWay}" />
             </StackPanel>
         </DataTemplate>
         <DataTemplate x:Key="FieldChoice" x:DataType="settings:SettingField">
             <StackPanel Spacing="4">
-                <TextBlock Margin="0,8,0,0" Style="{StaticResource RowTitle}" Text="{x:Bind Group}" Visibility="{x:Bind shell:Bind.Visible(StartsGroup)}" />
+                <TextBlock Style="{StaticResource FieldGroupTitle}" Text="{x:Bind Group}" Visibility="{x:Bind shell:Bind.Visible(StartsGroup)}" />
                 <ComboBox Header="{x:Bind Label}" ItemsSource="{x:Bind Options}" SelectedItem="{x:Bind SelectedOption, Mode=OneWay}" SelectionChanged="OnFieldChoiceChanged" />
                 <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind Description}" TextWrapping="Wrap" Visibility="{x:Bind shell:Bind.VisibleIf(Description)}" />
             </StackPanel>
@@ -115,7 +120,7 @@
         <!-- Profile 1.2: a number between two bounds is a slider, multipleOf its step. -->
         <DataTemplate x:Key="FieldSlider" x:DataType="settings:SettingField">
             <StackPanel Spacing="4">
-                <TextBlock Margin="0,8,0,0" Style="{StaticResource RowTitle}" Text="{x:Bind Group}" Visibility="{x:Bind shell:Bind.Visible(StartsGroup)}" />
+                <TextBlock Style="{StaticResource FieldGroupTitle}" Text="{x:Bind Group}" Visibility="{x:Bind shell:Bind.Visible(StartsGroup)}" />
                 <Grid ColumnSpacing="12">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
@@ -138,7 +143,7 @@
         <!-- Profile 1.2: "format": "color", a colour well that opens a colour picker. -->
         <DataTemplate x:Key="FieldColor" x:DataType="settings:SettingField">
             <StackPanel Spacing="4">
-                <TextBlock Margin="0,8,0,0" Style="{StaticResource RowTitle}" Text="{x:Bind Group}" Visibility="{x:Bind shell:Bind.Visible(StartsGroup)}" />
+                <TextBlock Style="{StaticResource FieldGroupTitle}" Text="{x:Bind Group}" Visibility="{x:Bind shell:Bind.Visible(StartsGroup)}" />
                 <TextBlock Style="{StaticResource JfBodyText}" Text="{x:Bind Label}" />
                 <Button AutomationProperties.Name="{x:Bind Label}" Style="{StaticResource JfPillStyle}">
                     <StackPanel Orientation="Horizontal" Spacing="8">
@@ -158,7 +163,7 @@
         <!-- Profile 1.2: an ordered checklist; what is ticked is shown, in this order. -->
         <DataTemplate x:Key="FieldChecklist" x:DataType="settings:SettingField">
             <StackPanel Spacing="4">
-                <TextBlock Margin="0,8,0,0" Style="{StaticResource RowTitle}" Text="{x:Bind Group}" Visibility="{x:Bind shell:Bind.Visible(StartsGroup)}" />
+                <TextBlock Style="{StaticResource FieldGroupTitle}" Text="{x:Bind Group}" Visibility="{x:Bind shell:Bind.Visible(StartsGroup)}" />
                 <TextBlock Style="{StaticResource JfBodyText}" Text="{x:Bind Label}" />
                 <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind Description}" TextWrapping="Wrap" Visibility="{x:Bind shell:Bind.VisibleIf(Description)}" />
                 <ItemsRepeater ItemsSource="{x:Bind Items}">
@@ -189,7 +194,7 @@
         <!-- Profile 1.6 (ADR-0039): "format": "font", a searchable list of the presets, then this PC's font families. -->
         <DataTemplate x:Key="FieldFont" x:DataType="settings:SettingField">
             <StackPanel Spacing="4">
-                <TextBlock Margin="0,8,0,0" Style="{StaticResource RowTitle}" Text="{x:Bind Group}" Visibility="{x:Bind shell:Bind.Visible(StartsGroup)}" />
+                <TextBlock Style="{StaticResource FieldGroupTitle}" Text="{x:Bind Group}" Visibility="{x:Bind shell:Bind.Visible(StartsGroup)}" />
                 <AutoSuggestBox
                     x:Uid="Settings_FontSearch"
                     MinWidth="260"
@@ -216,7 +221,7 @@
         -->
         <DataTemplate x:Key="FieldShortcut" x:DataType="settings:SettingField">
             <StackPanel Spacing="4" Visibility="{x:Bind shell:Bind.Visible(Shortcut.IsShown), Mode=OneWay}">
-                <TextBlock Margin="0,8,0,0" Style="{StaticResource RowTitle}" Text="{x:Bind Group}" Visibility="{x:Bind shell:Bind.Visible(StartsGroup)}" />
+                <TextBlock Style="{StaticResource FieldGroupTitle}" Text="{x:Bind Group}" Visibility="{x:Bind shell:Bind.Visible(StartsGroup)}" />
                 <Grid ColumnSpacing="8">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
