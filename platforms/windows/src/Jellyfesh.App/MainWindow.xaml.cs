@@ -94,6 +94,7 @@ public sealed partial class MainWindow : Window, IShortcutWindow
     private bool _nowPlayingOpen;
     private long _nowPlayingMoved = long.MinValue / 2; // when it last opened or closed
     private readonly DispatcherQueueTimer _due; // what opens by itself
+    private OpeningCover? _opening; // the opening animation while it plays
     private ShellLayout _layout = ShellLayout.Initial;
     private bool _layoutApplied;
 
@@ -346,6 +347,14 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         };
         Root.LayoutUpdated += OnFirstLayout;
         CompositionTarget.Rendering += OnFirstFrame;
+
+        // A cold start: the icon draws itself while the pages come in under it (a smoke test plays it as a
+        // step). The core's settings are here already, so no copy of them is kept for this.
+        if (!Startup.SmokeTest && _vm.Settings.OpeningAnimation)
+        {
+            PlayOpening();
+        }
+
         Startup.Step("the main window is built");
     }
 
@@ -557,9 +566,9 @@ public sealed partial class MainWindow : Window, IShortcutWindow
 
     private void OnDue(DispatcherQueueTimer sender, object args)
     {
-        if (Environment.TickCount64 - _nowPlayingMoved < 1000)
+        if (_opening is not null || Environment.TickCount64 - _nowPlayingMoved < 1000)
         {
-            return; // Now Playing is on its way: again in a moment
+            return; // the opening animation plays, or Now Playing is on its way: again in a moment
         }
 
         _due.Stop();
@@ -567,6 +576,33 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         {
             _vm.ByItself.Open();
         }
+    }
+
+    /// <summary>
+    /// Puts the opening animation over everything (ADR-0047), with the chosen App Icon: at a cold start, and
+    /// when Settings turned it on. The app loads and answers under it.
+    /// </summary>
+    internal void PlayOpening() => PlayOpening(_vm.Settings.AppIcon, still: _vm.ReduceMotion);
+
+    internal void PlayOpening(string icon, bool still)
+    {
+        if (_opening is not null || _compact)
+        {
+            return;
+        }
+
+        Optional("the opening animation", () =>
+        {
+            var cover = new OpeningCover(icon, still);
+            Canvas.SetZIndex(cover, 10);
+            cover.Ended += () =>
+            {
+                Root.Children.Remove(cover);
+                _opening = null;
+            };
+            _opening = cover;
+            Root.Children.Add(cover);
+        });
     }
 
     /// <summary>Settings (Ctrl+,): the page in the main window (ADR-0023).</summary>
@@ -877,6 +913,8 @@ public sealed partial class MainWindow : Window, IShortcutWindow
     internal string? Section => _section;
 
     internal MiniPlayerWindow? MiniPlayerShown => _mini;
+
+    internal bool OpeningPlays => _opening is not null;
 
     internal bool IsShownForSmokeTest => _visible;
 
@@ -1684,6 +1722,7 @@ public sealed partial class MainWindow : Window, IShortcutWindow
     /// </summary>
     internal void OnKey(KeyRoutedEventArgs e, XamlRoot? root, bool first)
     {
+        _opening?.Skip(); // any key ends it, and does what it does
         if (e.Handled || root is null || Keys.Read(e) is not { } press)
         {
             return;

@@ -485,6 +485,15 @@
   <data name="Appearance_NavigationTopBar.Label" xml:space="preserve">
     <value>トップバー</value>
   </data>
+  <data name="Appearance_Opening.Text" xml:space="preserve">
+    <value>オープニングアニメーション</value>
+  </data>
+  <data name="Appearance_OpeningHint.Text" xml:space="preserve">
+    <value>アプリを開くと、Jellyfesh のアイコンが描かれます。</value>
+  </data>
+  <data name="Appearance_OpeningSwitch.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>オープニングアニメーション</value>
+  </data>
   <data name="Appearance_PanelMaterial.Text" xml:space="preserve">
     <value>パネルの素材</value>
   </data>

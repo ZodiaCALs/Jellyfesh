@@ -149,6 +149,21 @@ internal static class TokenValues
         ("JfInfo", Tokens.Semantic.Info.Name),
     ];
 
+    /// <summary>The opening animation's colours of an App Icon, by its id (Appearance/AppIcons); Drawing/OpeningPalette reads them.</summary>
+    public static string OpeningIcon(string id) => id switch
+    {
+        "steel" => Tokens.Opening.IconSteel,
+        "original" => Tokens.Opening.IconOriginal,
+        "navy-tide" => Tokens.Opening.IconNavyTide,
+        "royal" => Tokens.Opening.IconRoyal,
+        "teal-deep" => Tokens.Opening.IconTealDeep,
+        "sea-glass" => Tokens.Opening.IconSeaGlass,
+        "electric" => Tokens.Opening.IconElectric,
+        "abyss" => Tokens.Opening.IconAbyss,
+        "lagoon" => Tokens.Opening.IconLagoon,
+        _ => Tokens.Opening.IconIce,
+    };
+
     public static double Number(string key) =>
         Numbers.TryGetValue(key, out var value) ? value : throw new KeyNotFoundException($"no design token '{key}'");
 

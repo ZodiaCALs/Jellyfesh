@@ -485,6 +485,15 @@
   <data name="Appearance_NavigationTopBar.Label" xml:space="preserve">
     <value>顶栏</value>
   </data>
+  <data name="Appearance_Opening.Text" xml:space="preserve">
+    <value>开场动画</value>
+  </data>
+  <data name="Appearance_OpeningHint.Text" xml:space="preserve">
+    <value>打开应用时，Jellyfesh 的图标会自己画出来。</value>
+  </data>
+  <data name="Appearance_OpeningSwitch.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>开场动画</value>
+  </data>
   <data name="Appearance_PanelMaterial.Text" xml:space="preserve">
     <value>面板材质</value>
   </data>

@@ -485,6 +485,15 @@
   <data name="Appearance_NavigationTopBar.Label" xml:space="preserve">
     <value>Top Bar</value>
   </data>
+  <data name="Appearance_Opening.Text" xml:space="preserve">
+    <value>Opening Animation</value>
+  </data>
+  <data name="Appearance_OpeningHint.Text" xml:space="preserve">
+    <value>The Jellyfesh icon draws itself when the app opens.</value>
+  </data>
+  <data name="Appearance_OpeningSwitch.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Opening Animation</value>
+  </data>
   <data name="Appearance_PanelMaterial.Text" xml:space="preserve">
     <value>Panel Material</value>
   </data>

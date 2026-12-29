@@ -170,6 +170,9 @@ public sealed partial class SettingsViewModel : PageViewModel
     [NotifyPropertyChangedFor(nameof(PanelMaterialSolidOnly))]
     private bool _reduceEffects;
 
+    [ObservableProperty]
+    private bool _openingAnimation = true;
+
     /// <summary>Settings › Appearance › Transparency › Panel Material (v0.0.10): Solid (the default) or Frosted.</summary>
     [ObservableProperty]
     private PanelMaterial _panelMaterial;
@@ -406,6 +409,9 @@ public sealed partial class SettingsViewModel : PageViewModel
     /// <summary>Fluid Motion shows while Fluid is drawn: with Pro, or while it is tried (ADR-0046).</summary>
     public bool ShowFluidMotion => S.Hub.State.Look.Backdrop == NowPlayingBackground.Fluid;
 
+    /// <summary>Raised when Opening Animation was turned on: the window plays it once.</summary>
+    public event Action? OpeningRequested;
+
     /// <summary>Raised by Customize… to show Settings › Extensions.</summary>
     public event Action? ExtensionsRequested;
 
@@ -617,6 +623,16 @@ public sealed partial class SettingsViewModel : PageViewModel
     }
 
     partial void OnReduceEffectsChanged(bool value) => Change(s => s with { ReduceEffects = value });
+
+    /// <summary>Opening Animation (ADR-0047): applied at once; turned on, it plays, so the person sees what they turned on.</summary>
+    partial void OnOpeningAnimationChanged(bool value)
+    {
+        Change(s => s with { OpeningAnimation = value });
+        if (value && !_syncing)
+        {
+            OpeningRequested?.Invoke();
+        }
+    }
 
     partial void OnPanelMaterialChanged(PanelMaterial value) => TryLooks(s => s with { PanelMaterial = value });
 
@@ -1049,6 +1065,7 @@ public sealed partial class SettingsViewModel : PageViewModel
             }
 
             ReduceEffects = s.ReduceEffects;
+            OpeningAnimation = s.OpeningAnimation;
             LyricsSizeIndex = s.LyricsSize switch
             {
                 LyricsSize.Small => 0,

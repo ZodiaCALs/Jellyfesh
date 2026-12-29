@@ -750,6 +750,21 @@
                         </StackPanel>
                     </Border>
 
+                    <!-- Opening Animation (v0.1.2, ADR-0047): turning it on plays it once. -->
+                    <Border x:Name="OpeningGroup" Style="{StaticResource SettingsGroup}">
+                        <Grid ColumnSpacing="16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center" Spacing="2">
+                                <TextBlock x:Uid="Appearance_Opening" Style="{StaticResource CardHeading}" Text="Opening Animation" />
+                                <TextBlock x:Uid="Appearance_OpeningHint" Style="{StaticResource JfSecondaryBodyText}" Text="The Jellyfesh icon draws itself when the app opens." TextWrapping="Wrap" />
+                            </StackPanel>
+                            <ToggleSwitch x:Uid="Appearance_OpeningSwitch" Grid.Column="1" VerticalAlignment="Center" AutomationProperties.Name="Opening Animation" IsOn="{x:Bind ViewModel.OpeningAnimation, Mode=TwoWay}" />
+                        </Grid>
+                    </Border>
+
                     <!-- Customize…: a card that opens Settings › Extensions, where Customize's settings are (a Pro badge while Pro is inactive). -->
                     <Button
                         Command="{x:Bind ViewModel.OpenCustomizeCommand}"

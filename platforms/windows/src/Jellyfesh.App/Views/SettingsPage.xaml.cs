@@ -63,6 +63,7 @@ public sealed partial class SettingsPage : JfPage
         ViewModel.Player.PropertyChanged += OnPlayerChanged;
         ViewModel.SignInRequested += OnSignInRequested;
         ViewModel.ExtensionsRequested += () => ShowSection(SettingsSection.Extensions); // Customize…
+        ViewModel.OpeningRequested += AppHost.Window.PlayOpening;
         BuildSections();
         ShowSection(SettingsSection.Appearance);
         Loaded += (_, _) =>

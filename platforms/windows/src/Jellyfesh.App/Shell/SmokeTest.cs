@@ -125,6 +125,8 @@ internal static class SmokeTest
             // The welcome guide (ADR-0042) opens over the window and closes again; with pictures, the other dialogs too.
             await new SmokeDialogs(window, shots, shapes).RunAsync();
 
+            await new SmokeOpening(window, shots).RunAsync();
+
             // The mini player opens and closes (empty unless the screenshots' sample music plays).
             await new SmokeMini(window, shots, shapes).RunAsync();
 
