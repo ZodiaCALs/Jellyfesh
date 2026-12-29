@@ -90,7 +90,7 @@ mod imp {
         }
 
         /// Takes the focus into what follows the lines.
-        fn into_the_rest(&self, direction: gtk::DirectionType) -> bool {
+        fn focus_the_rest(&self, direction: gtk::DirectionType) -> bool {
             let lines = self.choosable.borrow().len();
             let rest: Vec<gtk::Widget> = self.children.borrow().iter().skip(lines).cloned().collect();
             rest.iter().any(|w| w.child_focus(direction))
@@ -112,8 +112,8 @@ mod imp {
             let enter = || self.step(self.entry.get(), KeyStep::Enter);
             let lines = self.choosable.borrow().len();
             match (within, direction) {
-                (None, TabBackward) => self.into_the_rest(direction) || enter(),
-                (None, _) => enter() || self.into_the_rest(direction),
+                (None, TabBackward) => self.focus_the_rest(direction) || enter(),
+                (None, _) => enter() || self.focus_the_rest(direction),
                 // On a line: Up and Down go no further than the ends, and
                 // Tab leaves.
                 (Some((line, _)), Up) if line < lines => {
@@ -122,12 +122,12 @@ mod imp {
                 }
                 (Some((line, _)), Down) if line < lines => {
                     if !self.step(Some(line), KeyStep::Down) {
-                        self.into_the_rest(direction);
+                        self.focus_the_rest(direction);
                     }
                     true
                 }
                 (Some((line, _)), _) if line < lines => {
-                    direction == TabForward && self.into_the_rest(direction)
+                    direction == TabForward && self.focus_the_rest(direction)
                 }
                 // After the lines.
                 (Some((_, child)), _) => {

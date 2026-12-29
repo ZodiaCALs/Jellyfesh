@@ -98,9 +98,8 @@ mod tests {
     fn frames_only_while_a_word_is_sung() {
         let bar = |words: Vec<f32>| LyricsBar {
             line: Some(0),
-            next: None,
             words,
-            line_progress: 0.0,
+            ..LyricsBar::default()
         };
         assert!(sweeping(&bar(vec![1.0, 0.5, 0.0])));
         assert!(!sweeping(&bar(vec![1.0, 0.0])));
