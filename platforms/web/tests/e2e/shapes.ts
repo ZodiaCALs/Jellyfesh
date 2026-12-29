@@ -18,6 +18,8 @@ interface Kind {
   icon?: number;
   /** Under a finger, when it is not the mouse's. */
   touchIcon?: number;
+  /** Its words are semibold only while it is the one chosen. */
+  light?: boolean;
 }
 
 /** The kinds, by the classes of src/controls.css. The first that matches is a button's kind. */
@@ -26,6 +28,8 @@ const KINDS: [selector: string, kind: Kind][] = [
   ['.pill.on-stage', { height: 40, side: [18, 18], wide: 96, words: 13, icon: 18 }],
   ['.pill', { height: 36, side: [18, 18], wide: 96, words: 13, icon: 18 }],
   ['.chip', { height: 36, side: [14, 14], words: 13, icon: 18 }],
+  // A place in the top bar.
+  ['.place-button', { height: 36, side: [12, 12], words: 13, icon: 18, light: true }],
   ['.select > button', { height: 36, side: [14, 34], words: 13 }],
   ['.back-button.on-stage', { height: 40, side: [8, 14], words: 13, icon: 20 }],
   ['.back-button', { height: 40, side: [6, 12], words: 15, icon: 20 }],
@@ -43,9 +47,11 @@ const KINDS: [selector: string, kind: Kind][] = [
 
 /**
  * What is a button to the browser but a row, a tile or a link to the eye: its corners are its
- * surface's own (0: text without a surface).
+ * surface's own (0: text without a surface, or corners that follow the card around them).
  */
 const ROWS: [selector: string, radius: number][] = [
+  // Home's compact rows, and Play over a row's cover.
+  ['.compact .main, .compact .cover-play', 0],
   ['.nav-item, nav.tabs > button', 12],
   ['.row .main, .entry .main', 8],
   ['.card > .open', 16],
@@ -172,7 +178,8 @@ export async function audit(page: Page, { corners = 1 }: { corners?: number } = 
             continue;
           }
           if (kind.words && !near(px(style.fontSize), kind.words, 0.1)) wrong(button, `its words ${kind.words} px, not ${style.fontSize}`);
-          if (kind.words && style.fontWeight !== '600' && !button.closest('.chips')) wrong(button, `its words semibold, not ${style.fontWeight}`);
+          const light = kind.light && !button.hasAttribute('aria-current');
+          if (kind.words && style.fontWeight !== '600' && !light && !button.closest('.chips')) wrong(button, `its words semibold, not ${style.fontWeight}`);
           if (kind.side && !(near(px(style.paddingLeft), kind.side[0]) && near(px(style.paddingRight), kind.side[1])))
             wrong(button, `${kind.side.join(' and ')} px at its sides, not ${style.paddingLeft} and ${style.paddingRight}`);
           if (kind.wide && width < kind.wide - 0.75) wrong(button, `at least ${kind.wide} px wide, not ${width.toFixed(1)}`);

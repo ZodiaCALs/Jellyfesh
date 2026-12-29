@@ -182,6 +182,23 @@ for (const [form, options] of Object.entries(FORMS)) {
       await go('home');
       await expect(page.getByRole('region', { name: 'Recently Added' }).first()).toBeVisible();
       await look('home');
+      // The other layouts (ADR-0050): the top bar and the icon rail of wide windows, a compact Home.
+      const layout = (part: object) =>
+        page.evaluate((part) => (globalThis as any).jellyfesh.settings.update((d: any) => Object.assign(d, part)), part);
+      await layout({ home_layout: 'compact' });
+      await expect(page.getByRole('list', { name: 'Recently Added' })).toBeVisible();
+      await look('home-compact');
+      if (form === 'computer') {
+        for (const navigation of ['top_bar', 'rail']) {
+          await layout({ navigation });
+          await look(navigation.replace('_', '-'));
+        }
+        await layout({ navigation: 'top_bar' });
+        await page.setViewportSize({ width: 900, height: 900 });
+        await look('top-bar-narrow');
+        await page.setViewportSize(options.viewport!);
+      }
+      await layout({ navigation: 'sidebar', home_layout: 'shelves' });
       await go('foryou');
       await expect(page.getByRole('button', { name: 'Start Radio' })).toBeVisible();
       await look('foryou');
