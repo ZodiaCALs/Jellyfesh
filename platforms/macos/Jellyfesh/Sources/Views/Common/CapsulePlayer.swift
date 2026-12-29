@@ -149,9 +149,9 @@ enum RemoteText {
 /// a plain glyph button (never accent-filled); on Now Playing and the player bar the accent circle.
 struct PlayPauseButton: View {
     enum Look {
-        /// The accent circle, this wide: Now Playing's dock 54 pt, the player bar 44 pt, the mini
-        /// player 34 pt, each larger than the buttons beside it.
-        case accent(CGFloat)
+        /// The accent circle, this wide: Now Playing's dock 54 pt, the player bar 44 pt, each larger
+        /// than the buttons beside it; the mini player's, with its glyph's size, is the core's.
+        case accent(CGFloat, glyph: CGFloat? = nil)
         /// A glyph like the buttons beside it.
         case glyph(CircleSize)
     }
@@ -174,8 +174,8 @@ struct PlayPauseButton: View {
         }
         Group {
             switch look {
-            case .accent(let size):
-                button.buttonStyle(PlayButtonStyle(size: size))
+            case .accent(let size, let glyph):
+                button.buttonStyle(PlayButtonStyle(size: size, glyph: glyph))
             case .glyph(let size):
                 button.buttonStyle(IconButtonStyle(size, prominent: true))
             }

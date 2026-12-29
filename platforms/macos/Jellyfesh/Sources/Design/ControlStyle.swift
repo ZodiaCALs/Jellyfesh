@@ -24,7 +24,9 @@ enum ButtonBacking {
 /// An icon button: a glyph in a circle, in one of the sizes the app has (CircleSize). Rest, hover
 /// (a soft fill), pressed (92 %), disabled (40 %).
 struct IconButtonStyle: ButtonStyle {
-    var size: CircleSize
+    /// The circle's diameter and its glyph's size.
+    var side: CGFloat
+    var glyph: CGFloat
     /// Full ink at rest, for what a bar is there for (previous and next); else the pointer brings it.
     var prominent: Bool
     var backing: ButtonBacking
@@ -32,15 +34,21 @@ struct IconButtonStyle: ButtonStyle {
     var busy: Bool
 
     init(_ size: CircleSize = .large, prominent: Bool = false, backing: ButtonBacking = .none, busy: Bool = false) {
-        self.size = size
+        self.init(side: size.side, glyph: size.glyph, prominent: prominent, backing: backing, busy: busy)
+    }
+
+    /// The mini player's, whose sizes are the core's (ADR-0049).
+    init(side: CGFloat, glyph: CGFloat, prominent: Bool = false, backing: ButtonBacking = .none, busy: Bool = false) {
+        self.side = side
+        self.glyph = glyph
         self.prominent = prominent
         self.backing = backing
         self.busy = busy
     }
 
     func makeBody(configuration: Configuration) -> some View {
-        IconButtonBody(configuration: configuration, size: size, prominent: prominent, backing: backing, isOn: nil,
-                       busy: busy)
+        IconButtonBody(configuration: configuration, side: side, glyph: glyph, prominent: prominent, backing: backing,
+                       isOn: nil, busy: busy)
     }
 }
 
@@ -51,14 +59,15 @@ struct ToggleButtonStyle: ButtonStyle {
     var backing = ButtonBacking.none
 
     func makeBody(configuration: Configuration) -> some View {
-        IconButtonBody(configuration: configuration, size: size, prominent: false, backing: backing, isOn: isOn,
-                       busy: false)
+        IconButtonBody(configuration: configuration, side: size.side, glyph: size.glyph, prominent: false,
+                       backing: backing, isOn: isOn, busy: false)
     }
 }
 
 private struct IconButtonBody: View {
     let configuration: ButtonStyleConfiguration
-    let size: CircleSize
+    let side: CGFloat
+    let glyph: CGFloat
     let prominent: Bool
     let backing: ButtonBacking
     let isOn: Bool?
@@ -70,7 +79,7 @@ private struct IconButtonBody: View {
     var body: some View {
         configuration.label
             .labelStyle(.iconOnly)
-            .modifier(IconFace(size: size, prominent: prominent, backing: backing, isOn: isOn,
+            .modifier(IconFace(side: side, glyph: glyph, prominent: prominent, backing: backing, isOn: isOn,
                                hovering: hovering && isEnabled, pressed: configuration.isPressed))
             .scaleEffect(configuration.isPressed ? 0.92 : 1)
             .animation(Motion.unless(effects.reduceMotion, Motion.press), value: configuration.isPressed)
@@ -82,7 +91,8 @@ private struct IconButtonBody: View {
 
 /// The circle around a glyph, a button's or a menu's, in each state.
 private struct IconFace: ViewModifier {
-    var size: CircleSize
+    var side: CGFloat
+    var glyph: CGFloat
     var prominent: Bool
     var backing: ButtonBacking
     var isOn: Bool?
@@ -92,24 +102,24 @@ private struct IconFace: ViewModifier {
 
     func body(content: Content) -> some View {
         let shape = Circle()
-        let glyph = content
+        let face = content
             // A small glyph's strokes are a little heavier, so they read as the large ones do.
-            .font(.system(size: size.glyph, weight: size.glyph < 16 ? .medium : .regular))
+            .font(.system(size: glyph, weight: glyph < 16 ? .medium : .regular))
             .foregroundStyle(ink)
-            .frame(width: size.side, height: size.side)
+            .frame(width: side, height: side)
             .background(shape.fill(fill))
         return Group {
             switch backing {
             case .none:
-                glyph
+                face
             case .pill:
-                glyph.modifier(ButtonBase(shape: shape, filled: isOn != true))
+                face.modifier(ButtonBase(shape: shape, filled: isOn != true))
             case .surface:
-                glyph.modifier(ButtonBase(shape: shape, on: .page))
+                face.modifier(ButtonBase(shape: shape, on: .page))
             case .veil:
-                glyph.modifier(ButtonBase(shape: shape, on: .stage))
+                face.modifier(ButtonBase(shape: shape, on: .stage))
             case .plate:
-                glyph.background(shape.fill(Color.white.opacity(0.18)))
+                face.background(shape.fill(Color.white.opacity(0.18)))
             }
         }
         .contentShape(shape)
@@ -153,8 +163,8 @@ struct IconMenu<Items: View>: View {
             items
         } label: {
             Image(systemName: symbol)
-                .modifier(IconFace(size: size, prominent: prominent, backing: backing, isOn: nil,
-                                   hovering: hovering && isEnabled, pressed: false))
+                .modifier(IconFace(side: size.side, glyph: size.glyph, prominent: prominent, backing: backing,
+                                   isOn: nil, hovering: hovering && isEnabled, pressed: false))
         }
         .menuStyle(.button)
         .buttonStyle(.plain)
@@ -171,15 +181,18 @@ struct IconMenu<Items: View>: View {
 /// darkens and scales to 92 %.
 struct PlayButtonStyle: ButtonStyle {
     var size: CGFloat = 60
+    /// Its glyph's size; nil, two fifths of the circle.
+    var glyph: CGFloat? = nil
 
     func makeBody(configuration: Configuration) -> some View {
-        PlayButtonBody(configuration: configuration, size: size)
+        PlayButtonBody(configuration: configuration, size: size, glyph: glyph ?? size * 0.4)
     }
 }
 
 private struct PlayButtonBody: View {
     let configuration: ButtonStyleConfiguration
     let size: CGFloat
+    let glyph: CGFloat
     @State private var hovering = false
     @Environment(\.palette) private var palette
     @Environment(\.effects) private var effects
@@ -187,7 +200,7 @@ private struct PlayButtonBody: View {
     var body: some View {
         configuration.label
             .labelStyle(.iconOnly)
-            .font(.system(size: size * 0.4, weight: .semibold))
+            .font(.system(size: glyph, weight: .semibold))
             .foregroundStyle(palette[Tokens.Accent.onAccent])
             .frame(width: size, height: size)
             .background(
