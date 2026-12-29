@@ -34,6 +34,9 @@
         <Grid x:Name="Outline">
             <SystemBackdropElement x:Name="Material" />
             <Border Background="{ThemeResource JfVeilSurface}" />
+            <Grid x:Name="NoPicture" AutomationProperties.AccessibilityView="Raw" Background="{ThemeResource JfFill}" Visibility="Collapsed">
+                <controls:StrokeIcon HorizontalAlignment="Center" VerticalAlignment="Center" Data="{StaticResource IconNote}" Foreground="{ThemeResource JfInk30}" Size="48" />
+            </Grid>
             <Image x:Name="Picture" controls:Artwork.DecodeSize="640" controls:Artwork.Uri="{x:Bind Player.ArtworkUri, Mode=OneWay}" AutomationProperties.AccessibilityView="Raw" Stretch="UniformToFill" Visibility="Collapsed" />
             <Canvas x:Name="Parts">
                 <Button x:Name="CoverButton" x:Uid="Mini_OpenApp" AutomationProperties.Name="Open Jellyfesh" Click="OnOpenClick" Style="{StaticResource JfBareButtonStyle}" ToolTipService.ToolTip="Open Jellyfesh">

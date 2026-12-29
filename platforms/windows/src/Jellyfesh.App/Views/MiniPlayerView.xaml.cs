@@ -143,7 +143,7 @@ public sealed partial class MiniPlayerView : UserControl
         Outline.CornerRadius = Edge.CornerRadius = Material.CornerRadius = corner;
         Edge.Visibility = Bind.Visible(w.Progress != MiniWindowProgress.Ring);
 
-        Picture.Visibility = Veil.Visibility = Bind.Visible(cover);
+        Picture.Visibility = NoPicture.Visibility = Veil.Visibility = Bind.Visible(cover); // under the picture, which a song may not have
         CoverButton.Visibility = Bind.Visible(!cover);
         CoverButton.CornerRadius = new CornerRadius(w.CoverCorner);
         Put(CoverButton, places.Cover);
