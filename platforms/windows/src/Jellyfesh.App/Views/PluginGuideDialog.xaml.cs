@@ -108,16 +108,26 @@ public sealed partial class PluginGuideDialog : ContentDialog
     /// <summary>As high on every page, so the buttons stay where they are, and inside the window (the dialog keeps 16 around it).</summary>
     internal void FitWindow(XamlRoot root)
     {
-        // WinUI makes a dialog as large as the window, with the sheet in its middle, and follows the window's size
-        // only while it is shown the first time: after a question had its place, the guide was left beside the window.
-        if (!double.IsNaN(Width))
-        {
-            (Width, Height) = (root.Size.Width, root.Size.Height);
-        }
-
+        FillWindow(root.Size);
         Body.Width = Math.Clamp(root.Size.Width - 82, 270, PageWidth);
         Body.Height = Math.Clamp(root.Size.Height - 76, 300, PageHeight);
         Grid.SetRow(Dots, Body.Width < Narrow ? 0 : 1);
+    }
+
+    /// <summary>
+    /// WinUI makes the dialog, or the root of its template, as large as the window, with the sheet in its middle, and
+    /// follows the window's size only while the dialog is shown the first time: once a question had taken its place,
+    /// the guide was left beside a window that got smaller.
+    /// </summary>
+    private void FillWindow(Windows.Foundation.Size window)
+    {
+        for (DependencyObject? around = Body; around is not null; around = VisualTreeHelper.GetParent(around))
+        {
+            if (around is FrameworkElement part && (part.Name == "LayoutRoot" || ReferenceEquals(part, this)) && !double.IsNaN(part.Width))
+            {
+                (part.Width, part.Height) = (window.Width, window.Height);
+            }
+        }
     }
 
     private void OnGuideChanged(object? sender, PropertyChangedEventArgs e)
