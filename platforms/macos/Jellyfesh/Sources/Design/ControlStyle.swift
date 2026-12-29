@@ -310,7 +310,7 @@ struct SegmentThumb: View {
     var body: some View {
         Capsule()
             .fill(palette[Tokens.Glass.cloud])
-            .solidElevation(Tokens.Elevation.shadow1)
+            .elevation(Tokens.Elevation.shadow1)
     }
 }
 

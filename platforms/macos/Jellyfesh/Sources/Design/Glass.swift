@@ -122,13 +122,6 @@ extension View {
     func elevation(_ shadow: Shadow) -> some View {
         modifier(Elevation(shadow: shadow))
     }
-
-    /// The same for a solid shape, never for glass, whose blur would see only its own group: the fill and its
-    /// shadows are drawn as one. Apart, macOS 15 sometimes left out the fill of a card, a circle or a segment's
-    /// thumb, or a capsule's round ends, over a whole shadow.
-    func solidElevation(_ shadow: Shadow) -> some View {
-        elevation(shadow).compositingGroup()
-    }
 }
 
 /// The floating mini player and player bar: Veil with rounded corners (`player.mini-radius`,
@@ -249,7 +242,7 @@ private struct SurfaceBackground<S: InsettableShape>: ViewModifier {
                     .fill(effects.solidGlass
                         ? palette[Tokens.Glass.cloud]
                         : GlassLevel.mist.tintColor(palette, transparency: effects.transparency, recipe: look.glassRecipe))
-                    .solidElevation(Tokens.Elevation.shadow1)
+                    .elevation(Tokens.Elevation.shadow1)
             }
             .overlay {
                 shape.strokeBorder(palette[effects.solidGlass ? Tokens.Line.lineSoft : Tokens.Glass.glassEdge],
