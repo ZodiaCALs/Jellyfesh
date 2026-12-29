@@ -203,12 +203,13 @@ struct WindowButtonsRoom: NSViewRepresentable {
         }
 
         /// Gives the buttons back to the system's places, also those that an earlier room of the window left in the
-        /// bar. Nothing changes when they are there already.
+        /// bar. Nothing changes when they are there already, nor in full screen, where they are the system's.
         func release() {
             let kept = system
             system = nil
-            guard let window, let places = kept ?? Self.known.object(forKey: window)?.places,
-                  let title = TitleBarButtons(window) else { return }
+            guard let window, let title = TitleBarButtons(window) else { return }
+            let full = leaving || window.styleMask.contains(.fullScreen)
+            guard let places = kept ?? (full ? nil : Self.known.object(forKey: window)?.places) else { return }
             releasing = true
             title.restore(places)
             releasing = false
