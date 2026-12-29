@@ -274,9 +274,13 @@ struct BrowseView: View {
                         .padding(.vertical, Tokens.Space.s4)
                         .trackListRow()
                 } else if let error = model.error, items.isEmpty {
-                    EmptyState(title: "This Source Did Not Answer", symbol: "exclamationmark.triangle", error: error)
-                        .frame(minHeight: 240)
-                        .trackListRow()
+                    VStack(spacing: Tokens.Space.s3) {
+                        EmptyState(title: "This Source Did Not Answer", symbol: "exclamationmark.triangle", error: error)
+                        Button("Try Again") { model.start(sources) }
+                            .buttonStyle(.pill)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 240)
+                    .trackListRow()
                 } else if model.isLoading && items.isEmpty {
                     HStack {
                         Spacer()
@@ -296,13 +300,18 @@ struct BrowseView: View {
                     .trackListRow()
             }
             if let model, model.nextPage != nil {
-                HStack {
-                    Spacer()
+                VStack(spacing: Tokens.Space.s2) {
+                    if let error = model.error {
+                        Text(error)
+                            .typography(Tokens.TypeRoles.listSecondary)
+                            .foregroundStyle(palette[Tokens.Ink.ink70])
+                            .multilineTextAlignment(.center)
+                    }
                     Button("Load More") { model.loadMore(sources) }
                         .buttonStyle(.pillSmall)
                         .disabled(model.isLoading)
-                    Spacer()
                 }
+                .frame(maxWidth: .infinity)
                 .trackListRow()
             }
             if let model, model.isComplete, !songs.isEmpty {
