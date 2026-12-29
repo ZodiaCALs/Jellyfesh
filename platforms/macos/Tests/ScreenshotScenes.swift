@@ -110,6 +110,8 @@ struct ScreenshotScene {
         customize("settings-customize-light", scrolled: 330),
         customize("settings-customize-2-dark", scrolled: 1_250, dark: true, own: true),
         section("settings-about-light", .about),
+        // The last of the tabs, in a window too narrow for all of them.
+        section("settings-about-narrow-light", .about, size: CGSize(width: 600, height: 760)),
         section("sign-in-this-device-settings-light", .extensions, pro: SignInSample.state()),
         section("sign-in-this-device-settings-dark", .extensions, dark: true, own: true,
                 pro: SignInSample.state(needed: true)),

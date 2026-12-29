@@ -25,7 +25,13 @@ kind, never a number. Buttons with words are capsules (`Design/PillStyle.swift`:
 `.pillProminent`, `.pillSmall`, and `PillMenu` and `ChoiceMenu` for what opens a menu), icons circles
 (`Design/ControlStyle.swift`), choices side by side a capsule in a capsule (`SegmentedControl`). What a
 button stands on (`Design/ButtonGround.swift`) comes from its place: a page, a card or sheet, Now
-Playing's stage. On a page its fill, edge and shadow are drawn as one.
+Playing's stage.
+
+A solid shape with a shadow, such as a card or a segment's thumb, draws both as one (`solidElevation`):
+apart, macOS 15 sometimes left out the fill in the pictures and kept the shadow. On a sheet a card has the
+quiet fill and soft edge that the buttons have there, and no shadow. Pill tabs that do not fit
+(`Views/Common/PillTabs.swift`) scroll sideways, fade at an end with more of them, and bring the chosen one
+into sight.
 
 ### Layouts (ADR-0050)
 

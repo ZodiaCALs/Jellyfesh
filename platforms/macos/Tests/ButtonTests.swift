@@ -61,5 +61,9 @@ final class ButtonTests: XCTestCase {
         let atEnd = ListOverflow(rows: CGRect(x: 0, y: -42, width: 212, height: 512), height: 470)
         XCTAssertTrue(atEnd.above)
         XCTAssertFalse(atEnd.below)
+        // The pill tabs in a narrow window, from side to side.
+        let lastTab = ListOverflow(from: -96, to: 536, length: 536)
+        XCTAssertTrue(lastTab.above)
+        XCTAssertFalse(lastTab.below)
     }
 }

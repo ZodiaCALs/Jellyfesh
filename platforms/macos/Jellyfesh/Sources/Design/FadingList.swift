@@ -43,17 +43,22 @@ struct FadingList<Content: View>: View {
     }
 }
 
-/// The ends of a list beyond which there is more of it.
+/// The ends of a list beyond which there is more of it; of a row that scrolls sideways, before it and after it.
 struct ListOverflow: Equatable {
     var above = false
     var below = false
 
     init() {}
 
+    /// Where all of it lies, measured from the start of what shows, and how long that is. Half a point is no
+    /// more of a list: it is how a row's height was rounded.
+    init(from start: CGFloat, to end: CGFloat, length: CGFloat) {
+        above = start < -0.5
+        below = end > length + 0.5
+    }
+
     /// `rows` is where all the rows lie, measured from the list's top; `height`, the list's own.
-    /// Half a point is no more of a list: it is how a row's height was rounded.
     init(rows: CGRect, height: CGFloat) {
-        above = rows.minY < -0.5
-        below = rows.maxY > height + 0.5
+        self.init(from: rows.minY, to: rows.maxY, length: height)
     }
 }

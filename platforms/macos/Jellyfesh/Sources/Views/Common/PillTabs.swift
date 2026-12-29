@@ -30,13 +30,69 @@ struct PillTabs<Value: Hashable>: View {
     var body: some View {
         ViewThatFits(in: .horizontal) {
             PillTabsRow(selection: $selection, options: options, stretch: true)
-            ScrollView(.horizontal) {
-                PillTabsRow(selection: $selection, options: options, stretch: false)
-            }
-            .scrollIndicators(.never)
+            ScrollingPillTabs(selection: $selection, options: options)
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(label))
+    }
+}
+
+/// Past the scrolling row's bounds, for the shadow of the chosen tab.
+private let shadowRoom: CGFloat = Tokens.Space.s6
+/// How far the row fades out at an end with more tabs.
+private let tabsFade: CGFloat = Tokens.Space.s7
+
+/// The tabs at their own widths in a row that scrolls sideways: the chosen one is brought into sight, and an end
+/// with more of them past it fades out, as the app's lists do (FadingList).
+private struct ScrollingPillTabs<Value: Hashable>: View {
+    @Binding var selection: Value
+    var options: [PillTabs<Value>.Option]
+
+    @Environment(\.effects) private var effects
+    @State private var more = ListOverflow()
+
+    var body: some View {
+        ScrollViewReader { scroll in
+            ScrollView(.horizontal) {
+                PillTabsRow(selection: $selection, options: options, stretch: false)
+                    .background {
+                        GeometryReader { tabs in
+                            let row = tabs.frame(in: .scrollView(axis: .horizontal))
+                            let shown = tabs.bounds(of: .scrollView(axis: .horizontal)) ?? row
+                            let overflow = ListOverflow(from: row.minX, to: row.maxX, length: shown.width)
+                            Color.clear
+                                .onChange(of: overflow, initial: true) { _, value in more = value }
+                        }
+                    }
+            }
+            .scrollIndicators(.never)
+            // Cut off at the row's bounds, the chosen tab's shadow would square the track's round end.
+            .scrollClipDisabled()
+            .mask {
+                HStack(spacing: 0) {
+                    edge(faded: more.above, from: .trailing, to: .leading)
+                    Color.black
+                    edge(faded: more.below, from: .leading, to: .trailing)
+                }
+                .padding(-shadowRoom)
+                .animation(Motion.unless(!effects.animates, Motion.hover), value: more)
+            }
+            .onChange(of: selection, initial: true) { _, chosen in
+                withAnimation(Motion.unless(!effects.animates, Motion.move)) {
+                    scroll.scrollTo(chosen, anchor: .center)
+                }
+            }
+        }
+    }
+
+    /// Nothing shows past the row's bounds at an end that fades.
+    private func edge(faded: Bool, from start: UnitPoint, to end: UnitPoint) -> some View {
+        let past = Color.black.opacity(faded ? 0 : 1)
+        return LinearGradient(stops: [Gradient.Stop(color: .black, location: 0),
+                                      Gradient.Stop(color: past, location: tabsFade / (tabsFade + shadowRoom)),
+                                      Gradient.Stop(color: past, location: 1)],
+                              startPoint: start, endPoint: end)
+            .frame(width: tabsFade + shadowRoom)
     }
 }
 
