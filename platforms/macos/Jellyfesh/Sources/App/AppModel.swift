@@ -84,7 +84,9 @@ final class AppModel {
 
     private let nowPlayingCenter: NowPlayingCenter
     private let dockIcon: DockIcon
-    private let keys: SharedKeyMonitor
+    private let keys: KeyMonitor
+    /// A shortcut key being recorded in Customize's settings (ADR-0052).
+    let recorder: KeyRecorder
     /// The network, for the core's Auto quality and downloads (ADR-0026 §1, ADR-0025 §3).
     private let network = NetworkMonitor()
     @ObservationIgnored private var deviceWatcher: DeviceWatcher?
@@ -150,7 +152,8 @@ final class AppModel {
         self.distribution = distribution
         nowPlayingCenter = NowPlayingCenter(playback: playback, artwork: artwork)
         dockIcon = DockIcon()
-        keys = SharedKeyMonitor()
+        keys = KeyMonitor()
+        recorder = KeyRecorder(client: client, sources: sources)
         // Dragged to a size of its own, the mini player keeps it.
         miniPlayer.keepSize = { [settings] size in
             settings.update {
@@ -252,13 +255,11 @@ final class AppModel {
         }
         watcher.start()
         deviceWatcher = watcher
-        keys.start(playPause: { [weak self] in
-            self?.playback.togglePlayPause()
-        }, skip: { [weak self] forward in
-            self?.skip(forward: forward) ?? false
-        }, back: { [weak self] window in
-            self?.goBack(in: window) ?? false
-        })
+        keys.start(KeyMonitor.Answers(command: { [client] press, typing in
+            client.command(for: press, typing: typing)
+        }, perform: { [weak self] command, window in
+            self?.perform(command, in: window) ?? false
+        }, recorder: recorder))
     }
 
     /// Saves the session and stops the core (the app is quitting).
@@ -481,16 +482,4 @@ final class AppModel {
         miniPlayer.mainWindowClosed(playing: playback.isPlaying)
     }
 
-    /// Shift-Right and Shift-Left: 5 seconds forward or back, while something plays.
-    private func skip(forward: Bool) -> Bool {
-        guard playback.hasTrack else { return false }
-        playback.seek(byUs: forward ? 5_000_000 : -5_000_000)
-        return true
-    }
-
-    /// Esc in the main window goes back a page; Now Playing closes on its own Esc.
-    private func goBack(in window: NSWindow) -> Bool {
-        guard window === system.mainWindow, !router.nowPlayingShown else { return false }
-        return router.back()
-    }
 }

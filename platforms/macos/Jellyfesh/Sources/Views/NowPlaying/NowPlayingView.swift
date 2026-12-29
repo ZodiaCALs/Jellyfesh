@@ -196,7 +196,6 @@ struct NowPlayingBar: View {
                 Label("Library", systemImage: "chevron.left")
             }
             .buttonStyle(PillButtonStyle(size: .bar))
-            .keyboardShortcut(.escape, modifiers: [])
             .accessibilityLabel(Text("Back to Library"))
             .help(Text("Back to Library"))
             .nowPlayingFrame("Library")

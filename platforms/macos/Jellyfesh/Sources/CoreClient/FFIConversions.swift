@@ -1641,7 +1641,151 @@ extension LookState {
                   customized: l.customized, plugin: l.plugin, fontFamily: l.fontFamily,
                   glassStyle: GlassStyleOption(l.glassStyle), glassRecipe: GlassStyleRecipe(l.glassRecipe),
                   backdrop: BackdropOption(l.backdrop), fluid: l.fluid.map(FluidBackdropSpec.init),
-                  vinyl: l.vinyl, miniWindow: MiniWindowSpec(l.miniWindow))
+                  vinyl: l.vinyl, miniWindow: MiniWindowSpec(l.miniWindow),
+                  shortcuts: l.shortcuts.map(CommandKeys.init))
+    }
+}
+
+// MARK: - Shortcut keys (ADR-0052)
+
+extension KeyCommand {
+    init(_ c: ShortcutCommand) {
+        switch c {
+        case .playPause: self = .playPause
+        case .stop: self = .stop
+        case .next: self = .next
+        case .previous: self = .previous
+        case .skipForward: self = .skipForward
+        case .skipBack: self = .skipBack
+        case .volumeUp: self = .volumeUp
+        case .volumeDown: self = .volumeDown
+        case .mute: self = .mute
+        case .shuffle: self = .shuffle
+        case .repeat: self = .repeat
+        case .like: self = .like
+        case .nowPlaying: self = .nowPlaying
+        case .lyrics: self = .lyrics
+        case .queue: self = .queue
+        case .translations: self = .translations
+        case .desktopLyrics: self = .desktopLyrics
+        case .miniPlayer: self = .miniPlayer
+        case .refresh: self = .refresh
+        case .home: self = .home
+        case .forYou: self = .forYou
+        case .albums: self = .albums
+        case .artists: self = .artists
+        case .songs: self = .songs
+        case .playlists: self = .playlists
+        case .favourites: self = .favourites
+        case .downloads: self = .downloads
+        case .search: self = .search
+        case .sources: self = .sources
+        case .settings: self = .settings
+        case .back: self = .back
+        }
+    }
+
+    var ffi: ShortcutCommand {
+        switch self {
+        case .playPause: return .playPause
+        case .stop: return .stop
+        case .next: return .next
+        case .previous: return .previous
+        case .skipForward: return .skipForward
+        case .skipBack: return .skipBack
+        case .volumeUp: return .volumeUp
+        case .volumeDown: return .volumeDown
+        case .mute: return .mute
+        case .shuffle: return .shuffle
+        case .repeat: return .repeat
+        case .like: return .like
+        case .nowPlaying: return .nowPlaying
+        case .lyrics: return .lyrics
+        case .queue: return .queue
+        case .translations: return .translations
+        case .desktopLyrics: return .desktopLyrics
+        case .miniPlayer: return .miniPlayer
+        case .refresh: return .refresh
+        case .home: return .home
+        case .forYou: return .forYou
+        case .albums: return .albums
+        case .artists: return .artists
+        case .songs: return .songs
+        case .playlists: return .playlists
+        case .favourites: return .favourites
+        case .downloads: return .downloads
+        case .search: return .search
+        case .sources: return .sources
+        case .settings: return .settings
+        case .back: return .back
+        }
+    }
+}
+
+extension KeyChord {
+    init(_ c: ShortcutChord) {
+        self.init(caps: c.caps, text: c.text, ctrl: c.ctrl, cmd: c.cmd, alt: c.alt, shift: c.shift, key: c.key,
+                  whileTyping: c.whileTyping)
+    }
+}
+
+extension CommandKeys {
+    init(_ s: Shortcut) {
+        self.init(command: KeyCommand(s.command), chords: s.chords.map(KeyChord.init), changed: s.changed)
+    }
+}
+
+extension ReportedKey {
+    var ffi: PressedKey {
+        PressedKey(ctrl: ctrl, cmd: cmd, alt: alt, shift: shift, key: key, shifted: shifted, latin: latin)
+    }
+}
+
+extension KeySetting {
+    init(_ r: ShortcutRow) {
+        self.init(setting: r.setting, keys: CommandKeys(r.shortcut))
+    }
+}
+
+extension KeyChoice {
+    var ffi: ShortcutChoice {
+        switch self {
+        case .press(let key): return .press(key: key.ffi)
+        case .noKey: return .noKey
+        case .reset: return .reset
+        }
+    }
+}
+
+extension KeyChange {
+    init(_ c: ShortcutChange) {
+        self.init(setting: c.setting, value: c.value)
+    }
+}
+
+extension KeyRefusal {
+    init(_ r: ShortcutRefusal) {
+        switch r {
+        case .unknownKey: self = .unknownKey
+        case .textEditing: self = .textEditing
+        case .navigation: self = .navigation
+        case .system: self = .system
+        case .browser: self = .browser
+        case .app: self = .app
+        }
+    }
+}
+
+extension KeyAnswer {
+    init(_ a: ShortcutAnswer) {
+        switch a {
+        case .waiting: self = .waiting
+        case .cancelled: self = .cancelled
+        case .done(let changes): self = .done(changes.map(KeyChange.init))
+        case .inUse(let chord, let by, let changes):
+            self = .inUse(KeyChord(chord), by: KeyCommand(by), changes.map(KeyChange.init))
+        case .refused(let chord, let reason): self = .refused(chord.map(KeyChord.init), KeyRefusal(reason))
+        }
     }
 }
 

@@ -288,8 +288,26 @@ final class SourcesStore {
 
     /// Sets one of a plugin's settings at once (switches, choices, numbers), with anything typed.
     func setSetting(_ id: String, key: String, value: JSONValue) {
-        editSetting(id, key: key, value: value)
+        setSettings(id, [(key, value)])
+    }
+
+    /// Sets several of them at once (a shortcut key that goes from one command to another).
+    func setSettings(_ id: String, _ values: [(key: String, value: JSONValue)]) {
+        for (key, value) in values {
+            editSetting(id, key: key, value: value)
+        }
         commitSettings(id)
+    }
+
+    /// The shortcut settings of a plugin's form (ADR-0052), with the settings it shows.
+    func keySettings(of id: String) -> [KeySetting] {
+        guard let plugin = plugin(id) else { return [] }
+        return client.keySettings(plugin: id, settingsJSON: shownSettingsJSON(of: plugin))
+    }
+
+    /// A plugin's settings as its form has them now, what was sent last included.
+    func formSettingsJSON(of id: String) -> String {
+        sentSettings[id] ?? plugin(id).map(shownSettingsJSON(of:)) ?? "{}"
     }
 
     /// Sends what was typed into a plugin's settings, when it changes anything.

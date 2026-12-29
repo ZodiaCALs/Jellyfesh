@@ -1,7 +1,8 @@
 // A plugin's settings, rendered natively from its JSON Schema (SchemaForm) in the app's language
 // (the core's localised schema, API 1.2): text fields, switches, steppers, choices, and from
 // profile 1.2 sliders, colour wells and ordered checklists, under their `x-jf-group` headings; from
-// profile 1.6 fonts (ADR-0039), in a searchable list of the presets and this Mac's families.
+// profile 1.6 fonts (ADR-0039), in a searchable list of the presets and this Mac's families; from
+// profile 1.7 shortcut keys (ADR-0052), recorded in their row (ShortcutKeyRow.swift).
 // Text is sent on Return, when its field loses focus and before a sign-in starts; sliders when they
 // are let go; colours once the colour panel rests; everything else at once. Secrets never show the
 // stored value. An appearance plugin's settings (Customize) are tried on the whole app before they
@@ -17,7 +18,11 @@ struct PluginSettingsForm: View {
     var body: some View {
         Group {
             switch Result(catching: { try SchemaForm.fields(schemaJSON: sources.settingsSchema(of: plugin)) }) {
-            case .success(let fields):
+            case .success(let all):
+                // Asked again with every change of the form: a key taken from one command changes
+                // another's row.
+                let keys = all.contains { $0.kind == .shortcut } ? sources.keySettings(of: plugin.id) : []
+                let fields = SchemaForm.shown(all, keys: keys)
                 ForEach(SchemaForm.groups(fields)) { group in
                     if let title = group.title {
                         Text(title)
@@ -27,7 +32,14 @@ struct PluginSettingsForm: View {
                             .accessibilityAddTraits(.isHeader)
                     }
                     ForEach(group.fields) { field in
-                        SchemaFieldRow(plugin: plugin, field: field)
+                        if field.kind == .shortcut {
+                            if let row = keys.first(where: { $0.setting == field.key }) {
+                                ShortcutKeyRow(plugin: plugin.id, field: field, keys: row.keys,
+                                               titles: Self.titles(of: keys, in: fields))
+                            }
+                        } else {
+                            SchemaFieldRow(plugin: plugin, field: field)
+                        }
                     }
                 }
             case .failure(let error):
@@ -39,6 +51,15 @@ struct PluginSettingsForm: View {
             await sources.loadSettingsSchema(of: plugin,
                                              language: SourcesStore.schemaLanguage(preferred: Bundle.main.preferredLocalizations))
         }
+    }
+
+    /// What the plugin calls each command: the title of the command's own setting.
+    private static func titles(of keys: [KeySetting], in fields: [SchemaField]) -> [KeyCommand: String] {
+        var titles: [KeyCommand: String] = [:]
+        for key in keys {
+            titles[key.keys.command] = fields.first { $0.key == key.setting }?.title
+        }
+        return titles
     }
 }
 
@@ -116,6 +137,9 @@ private struct SchemaFieldRow: View {
                 SchemaFontPicker(title: field.title, presets: presets, value: current?.stringValue ?? "") { value in
                     save(.string(value))
                 }
+            case .shortcut:
+                // A row of its own (ShortcutKeyRow).
+                EmptyView()
             }
         }
         .modifier(OptionalHelp(text: field.description))

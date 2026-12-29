@@ -89,6 +89,72 @@
         }
       }
     },
+    "%@ is for editing text.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ は文字の編集に使うキーです。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 用于编辑文字。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 用於編輯文字。"
+          }
+        }
+      }
+    },
+    "%@ is for moving around in Jellyfesh.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ は Jellyfesh の操作に使うキーです。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 用于在 Jellyfesh 中导航。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 用於在 Jellyfesh 中瀏覽。"
+          }
+        }
+      }
+    },
+    "%@ is used for %@.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ は「%2$@」に使われています。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 已用于“%2$@”。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 已用於「%2$@」。"
+          }
+        }
+      }
+    },
     "%@ isn’t on this device, so Jellyfesh uses the system font.": {
       "localizations": {
         "ja": {
@@ -2993,6 +3059,28 @@
         }
       }
     },
+    "Changes the shortcut key.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ショートカットキーを変更します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更改快捷键。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更改快捷鍵。"
+          }
+        }
+      }
+    },
     "Change…": {
       "localizations": {
         "ja": {
@@ -3714,7 +3802,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "圓角、玻璃、字體、歌詞樣式、版面配置和快速鍵。"
+            "value": "圓角、玻璃、字體、歌詞樣式、版面配置和快捷鍵。"
           }
         }
       }
@@ -5167,6 +5255,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "等化器"
+          }
+        }
+      }
+    },
+    "Esc cancels, %@ removes the key.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esc でキャンセル、%@ でキーをなしにします。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按 Esc 取消，按 %@ 移除按键。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按 Esc 取消，按 %@ 移除按鍵。"
           }
         }
       }
@@ -6975,6 +7085,28 @@
         }
       }
     },
+    "Jellyfesh can’t use this key.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このキーは使えません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法使用此按键。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法使用此按鍵。"
+          }
+        }
+      }
+    },
     "Jellyfesh checks a code by downloading the public list of valid codes; it sends nothing about you or the code.": {
       "localizations": {
         "ja": {
@@ -7081,6 +7213,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Jellyfesh 會顯示歌曲旁的 .lrc、.ttml 或 .vtt 檔案中的歌詞，或檔案標籤中的歌詞。"
+          }
+        }
+      }
+    },
+    "Jellyfesh uses %@ for something else.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ は Jellyfesh のほかの操作に使われています。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jellyfesh 已将 %@ 用于其他操作。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jellyfesh 已將 %@ 用於其他操作。"
           }
         }
       }
@@ -8889,6 +9043,28 @@
         }
       }
     },
+    "No Key": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "キーなし"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无按键"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無按鍵"
+          }
+        }
+      }
+    },
     "No Lyrics": {
       "localizations": {
         "ja": {
@@ -10561,6 +10737,28 @@
         }
       }
     },
+    "Press the keys…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "キーを押してください…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请按下按键…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請按下按鍵…"
+          }
+        }
+      }
+    },
     "Preview: %@": {
       "localizations": {
         "ja": {
@@ -11793,6 +11991,28 @@
         }
       }
     },
+    "Replace": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "置き換える"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "替换"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取代"
+          }
+        }
+      }
+    },
     "ReplayGain": {
       "localizations": {
         "ja": {
@@ -12607,6 +12827,34 @@
         }
       }
     },
+    "Shortcut.Like": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add to Favourites"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "お気に入りに追加"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收藏歌曲"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加入最愛"
+          }
+        }
+      }
+    },
     "Show Lyrics Bar": {
       "localizations": {
         "ja": {
@@ -13154,7 +13402,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "5 秒進む"
+            "value": "5 秒先へ"
           }
         },
         "zh-Hans": {
@@ -16669,6 +16917,28 @@
         }
       }
     },
+    "Your browser uses %@.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ はブラウザが使うキーです。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 已被浏览器使用。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 已被瀏覽器使用。"
+          }
+        }
+      }
+    },
     "Your followed artists": {
       "localizations": {
         "ja": {
@@ -16797,6 +17067,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "你的播放清單"
+          }
+        }
+      }
+    },
+    "Your system uses %@.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ はシステムが使うキーです。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 已被系统使用。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 已被系統使用。"
           }
         }
       }

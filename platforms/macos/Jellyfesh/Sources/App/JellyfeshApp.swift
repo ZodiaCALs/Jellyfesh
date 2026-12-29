@@ -58,6 +58,7 @@ extension View {
             .environment(model.welcome)
             .environment(model.refresh)
             .environment(model.gathering)
+            .environment(model.recorder)
             .environment(\.artworkLoader, model.artwork)
     }
 }

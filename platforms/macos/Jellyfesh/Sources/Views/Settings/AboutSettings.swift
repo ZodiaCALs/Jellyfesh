@@ -1,5 +1,5 @@
 // Settings › About (docs/ui.md, "About"; the app menu's About Jellyfesh opens it): Keyboard
-// Shortcuts, the keys every Jellyfesh shares with ⌘ for Ctrl; then the icon and name, the version
+// Shortcuts, the commands with the keys they have now (ADR-0052); then the icon and name, the version
 // from the build, what Jellyfesh is, Welcome Guide… (ADR-0042), the website, the third-party
 // licences, the Licence Agreement and the Privacy Policy where the build knows where they are
 // published (AboutInfo); the update check for direct downloads (ADR-0021 §5); and the design credits.
@@ -10,6 +10,7 @@ import SwiftUI
 struct AboutSettings: View {
     @Environment(UpdatesStore.self) private var updates
     @Environment(WelcomeStore.self) private var welcome
+    @Environment(LookStore.self) private var look
     @Environment(\.palette) private var palette
 
     private let links = AboutInfo.links(website: AboutInfo.buildWebsite())
@@ -17,21 +18,24 @@ struct AboutSettings: View {
 
     var body: some View {
         SettingsCardsColumn {
-            SettingsCard(title: "Keyboard Shortcuts") {
-                ForEach(Array(AboutInfo.shortcuts.enumerated()), id: \.element.id) { index, shortcut in
-                    if index > 0 {
-                        SettingsDivider()
+            let shortcuts = AboutInfo.shortcuts(look.state.shortcuts)
+            if !shortcuts.isEmpty {
+                SettingsCard(title: "Keyboard Shortcuts") {
+                    ForEach(Array(shortcuts.enumerated()), id: \.element.id) { index, shortcut in
+                        if index > 0 {
+                            SettingsDivider()
+                        }
+                        HStack(spacing: Tokens.Space.s4) {
+                            KeyCaps(chord: shortcut.chord)
+                                .frame(minWidth: 88, alignment: .leading)
+                            Text(verbatim: shortcut.command.title)
+                                .lookFont(size: 14)
+                                .foregroundStyle(palette[Tokens.Ink.ink90])
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.vertical, 10)
+                        .accessibilityElement(children: .combine)
                     }
-                    HStack(spacing: Tokens.Space.s4) {
-                        KeyCaps(keys: shortcut.keys)
-                            .frame(minWidth: 72, alignment: .leading)
-                        Text(LocalizedStringKey(shortcut.action))
-                            .lookFont(size: 14)
-                            .foregroundStyle(palette[Tokens.Ink.ink90])
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.vertical, 10)
-                    .accessibilityElement(children: .combine)
                 }
             }
 
@@ -93,23 +97,6 @@ struct AboutSettings: View {
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, Tokens.Space.s6)
         }
-    }
-}
-
-/// Keys as on a keyboard's caps (`⌘ →`).
-private struct KeyCaps: View {
-    var keys: String
-    @Environment(\.palette) private var palette
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Tokens.Radius.rSm, style: .continuous)
-        Text(verbatim: keys)
-            .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(palette[Tokens.Ink.ink90])
-            .padding(.horizontal, Tokens.Space.s2)
-            .frame(minHeight: 24)
-            .background(shape.fill(palette[Tokens.Line.fill]))
-            .overlay(shape.strokeBorder(palette[Tokens.Line.lineSoft], lineWidth: 1))
     }
 }
 

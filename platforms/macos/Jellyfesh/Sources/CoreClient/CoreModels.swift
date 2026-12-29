@@ -1786,6 +1786,9 @@ struct LookState: Hashable, Sendable {
     var vinyl: Bool = false
     /// The mini player's window (ADR-0049): the settings, the look's corners and text size.
     var miniWindow: MiniWindowSpec = .standard
+    /// The app's shortcut keys (ADR-0052): every command, in the order to list them, with the keys it has
+    /// now. None before the core has answered.
+    var shortcuts: [CommandKeys] = []
 
     /// The Luminous look (`LookSnapshot::defaults`).
     static let luminous = LookState(
