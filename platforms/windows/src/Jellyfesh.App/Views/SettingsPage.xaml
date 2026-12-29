@@ -29,7 +29,9 @@
             <Setter Property="Height" Value="44" />
             <Setter Property="MinWidth" Value="0" />
             <Setter Property="Padding" Value="0" />
+            <Setter Property="CornerRadius" Value="22" />
             <Setter Property="UseSystemFocusVisuals" Value="True" />
+            <Setter Property="FocusVisualMargin" Value="3" />
             <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource JfAccentText}" />
             <Setter Property="Template">
                 <Setter.Value>

@@ -165,6 +165,19 @@ public class ButtonStylesTests
     }
 
     [Fact]
+    public void The_focus_ring_of_a_choice_has_its_shape()
+    {
+        // WinUI's radio buttons keep the ring 7 away at the sides and 3 above and below: an oval around a circle.
+        var choices = AppXaml.Elements()
+            .Where(e => e.Element.Name.LocalName == "Style" && (string?)e.Element.Attribute("TargetType") is "RadioButton" or "controls:SidebarItem" && AppXaml.Setter(e.Element, "UseSystemFocusVisuals") == "True")
+            .ToList();
+        Assert.True(choices.Count >= 8, $"found {choices.Count} styles");
+        Assert.All(choices, c => Assert.True(
+            AppXaml.Setter(c.Element, "FocusVisualMargin") is { } margin && !margin.Contains(',', StringComparison.Ordinal),
+            $"{c.File}: {AppXaml.Describe(c.Element)} leaves the ring WinUI's sides"));
+    }
+
+    [Fact]
     public void Every_style_and_icon_the_app_names_exists()
     {
         // A key that is not there fails only when the page opens. The brushes are made by Theming.

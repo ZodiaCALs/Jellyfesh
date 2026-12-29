@@ -766,6 +766,7 @@
         <Setter Property="CornerRadius" Value="{th:Token Key=Radius.Full, Kind=Corner}" />
         <Setter Property="th:Corners.Fit" Value="True" />
         <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="FocusVisualMargin" Value="-3" />
         <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource JfAccentText}" />
         <Setter Property="FocusVisualSecondaryBrush" Value="{ThemeResource JfSky}" />
         <Setter Property="Template">
@@ -835,6 +836,7 @@
         <Setter Property="CornerRadius" Value="{th:Token Key=Radius.Full, Kind=Corner}" />
         <Setter Property="th:Corners.Fit" Value="True" />
         <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="FocusVisualMargin" Value="-3" />
         <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource JfAccentText}" />
         <Setter Property="FocusVisualSecondaryBrush" Value="{ThemeResource JfSky}" />
         <Setter Property="Template">

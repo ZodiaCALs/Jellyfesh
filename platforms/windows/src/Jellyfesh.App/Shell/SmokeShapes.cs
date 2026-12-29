@@ -15,7 +15,9 @@ namespace Jellyfesh.App.Shell;
 /// the radii, and in v0.1.1 lost what it knew about an element once .NET had collected the element's
 /// managed wrapper. So this collects before each page, section and pane is laid out for the first
 /// time, resizes the window, and then walks everything that is drawn. Every shape that is not round
-/// is logged with where it is, and the test fails at its end, with all of them known.
+/// is logged with where it is, and the test fails at its end, with all of them known. A focus ring is a
+/// shape too: WinUI's radio buttons keep theirs 7 epx away at the sides and 3 above and below, which made
+/// an oval around a round place.
 /// </summary>
 internal sealed class SmokeShapes
 {
@@ -83,11 +85,25 @@ internal sealed class SmokeShapes
             }
         }
 
+        if (element is Control { ActualWidth: > 0, ActualHeight: > 0 } control && RingIsUneven(control))
+        {
+            _wrong.TryAdd("the focus ring of " + Describe(control), $"{control.FocusVisualMargin} around a round control (first seen: {where})");
+        }
+
         var children = VisualTreeHelper.GetChildrenCount(element);
         for (var i = 0; i < children; i++)
         {
             Look(VisualTreeHelper.GetChild(element, i), where);
         }
+    }
+
+    /// <summary>Whether the system's focus ring around a circle or a capsule is not one itself: its corners are the control's, moved out by each side's margin.</summary>
+    private static bool RingIsUneven(Control control)
+    {
+        var margin = control.FocusVisualMargin;
+        return control is { UseSystemFocusVisuals: true, IsTabStop: true }
+            && control.CornerRadius.TopLeft >= (Math.Min(control.ActualWidth, control.ActualHeight) / 2) - 0.5
+            && (margin.Left != margin.Top || margin.Left != margin.Right || margin.Left != margin.Bottom);
     }
 
     /// <summary>
