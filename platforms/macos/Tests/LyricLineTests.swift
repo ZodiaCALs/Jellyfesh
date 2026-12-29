@@ -320,8 +320,12 @@ final class LyricAppearanceTests: XCTestCase {
                                     bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
             context?.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
         }
-        return (0..<(width * height)).map { pixel in
-            UInt8((Int(bytes[pixel * 4]) + Int(bytes[pixel * 4 + 1]) + Int(bytes[pixel * 4 + 2])) / 3)
+        var means: [UInt8] = []
+        means.reserveCapacity(width * height)
+        for red in stride(from: 0, to: bytes.count, by: 4) {
+            let sum = Int(bytes[red]) + Int(bytes[red + 1]) + Int(bytes[red + 2])
+            means.append(UInt8(sum / 3))
         }
+        return means
     }
 }
