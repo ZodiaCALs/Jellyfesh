@@ -3,23 +3,58 @@
 //! everything it leaves out; and from v0.1.1 (ADR-0039) the font family its
 //! font setting names, and the glass style and Now Playing backdrop the
 //! settings choose, which need Jellyfesh Pro; and the vinyl record (ADR-0038
-//! §4), which needs Pro but no plugin. Lyrics have no glow (ADR-0038 §1).
+//! §4), which needs Pro but no plugin; and the mini player's window (ADR-0049),
+//! with the look's corners and text size. Lyrics have no glow (ADR-0038 §1).
 //! While looks are tried (ADR-0046), the tried glass style and backdrop show
 //! without Pro, and the plugin's look is the one for the tried settings.
+//!
+//! The slice also has the app's shortcut keys (ADR-0052): the platform's own,
+//! and with a plugin's look the ones its settings choose.
 
 use jf_plugin_host as host;
+use jf_plugin_host::schema::{Profile, SettingsSchema};
+use jf_plugin_host::shortcuts::{self, ChosenShortcuts, Platform};
 
 use crate::types::{
     Density, GlassStyle, HomeSection, LookSnapshot, LyricsHighlight, LyricsWeight, MiniPlayerStyle,
-    NowPlayingBackground, NowPlayingLayout, Place, Settings, Typeface,
+    NowPlayingBackground, NowPlayingLayout, Place, Settings, Shortcut, Typeface,
 };
+
+/// What the host reads from the appearance plugin's settings itself, beside
+/// the look the plugin gives with them.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub(crate) struct PluginChoices {
+    /// The family its font setting names (plugin API 1.6, ADR-0039).
+    pub font_family: Option<String>,
+    /// The keys its shortcut settings choose (plugin API 1.7, ADR-0052).
+    pub shortcuts: ChosenShortcuts,
+}
+
+impl PluginChoices {
+    /// Those of `settings`, whose schema is `schema` (as the package has it).
+    pub(crate) fn read(schema: &str, settings: &serde_json::Value) -> PluginChoices {
+        SettingsSchema::parse_with(schema, Profile::LATEST)
+            .map(|schema| PluginChoices {
+                font_family: schema.font_family(settings),
+                shortcuts: schema.shortcuts(settings),
+            })
+            .unwrap_or_default()
+    }
+}
+
+/// The keys this platform's app has with `chosen`; none on phones.
+pub(crate) fn app_shortcuts(chosen: &ChosenShortcuts) -> Vec<Shortcut> {
+    Platform::current()
+        .map(|platform| shortcuts::resolve(platform, chosen))
+        .unwrap_or_default()
+}
 
 /// What the slice is made from besides the plugin's look.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Extras<'a> {
-    /// The family the plugin's font setting names (its settings, read by the
-    /// host: `SettingsSchema::font_family`).
-    pub font_family: Option<&'a str>,
+    /// What the host read from the plugin's settings itself; it counts with
+    /// the plugin's look only.
+    pub choices: Option<&'a PluginChoices>,
     pub settings: &'a Settings,
     /// Jellyfesh Pro is active.
     pub pro: bool,
@@ -29,7 +64,7 @@ pub(crate) struct Extras<'a> {
 
 /// The slice for `look` from `plugin` (already checked by the host), or the
 /// defaults when there is none, with the settings' glass style, backdrop and
-/// vinyl record (Pro) and the plugin's font family.
+/// vinyl record (Pro) and the plugin's font family and shortcut keys.
 pub(crate) fn resolve(
     look: Option<&host::Look>,
     plugin: Option<&str>,
@@ -55,18 +90,21 @@ pub(crate) fn resolve(
         fluid: (backdrop == NowPlayingBackground::Fluid)
             .then(|| jf_palette::fluid_spec(settings.fluid_motion)),
         vinyl: settings.vinyl && extras.pro,
+        mini_window: settings.mini_player.window(1.0, 1.0, extras.pro),
         ..LookSnapshot::defaults(version)
     };
     let (Some(look), Some(plugin)) = (look, plugin) else {
         return defaults;
     };
+    let corner_scale = look.corner_scale.unwrap_or(defaults.corner_scale);
+    let text_scale = look.text_scale.unwrap_or(defaults.text_scale);
     LookSnapshot {
         version,
-        corner_scale: look.corner_scale.unwrap_or(defaults.corner_scale),
+        corner_scale,
         glass: look.glass.unwrap_or(defaults.glass),
         aurora: look.aurora.unwrap_or(defaults.aurora),
         typeface: look.typeface.map_or(defaults.typeface, typeface),
-        text_scale: look.text_scale.unwrap_or(defaults.text_scale),
+        text_scale,
         density: look.density.map_or(defaults.density, density),
         lyrics_weight: look.lyrics_weight.map_or(defaults.lyrics_weight, weight),
         lyrics_highlight: look.lyrics_highlight.map_or(defaults.lyrics_highlight, highlight),
@@ -81,9 +119,14 @@ pub(crate) fn resolve(
         customized: true,
         plugin: Some(plugin.to_owned()),
         font_family: extras
-            .font_family
+            .choices
+            .and_then(|choices| choices.font_family.as_deref())
             .and_then(jf_plugin_host::schema::font_name)
             .map(str::to_owned),
+        mini_window: settings.mini_player.window(corner_scale, text_scale, extras.pro),
+        shortcuts: extras
+            .choices
+            .map_or(defaults.shortcuts, |choices| app_shortcuts(&choices.shortcuts)),
         ..defaults
     }
 }
@@ -169,7 +212,7 @@ mod tests {
 
     fn extras(settings: &Settings, pro: bool) -> Extras<'_> {
         Extras {
-            font_family: None,
+            choices: None,
             settings,
             pro,
             unlocks: crate::trial::Unlocks::default(),
@@ -205,40 +248,112 @@ mod tests {
         assert!(!none.customized);
     }
 
+    /// The mini player's window follows the settings and the look's corners and
+    /// text; hiding at the screen's edge needs Pro (ADR-0049).
+    #[test]
+    fn the_mini_players_window_follows_the_settings_and_the_look() {
+        use crate::types::{MiniPlayerLayout, MiniPlayerSettings, MiniPlayerShape, MiniPlayerSize};
+        let settings = Settings {
+            mini_player: MiniPlayerSettings {
+                layout: MiniPlayerLayout::Bar,
+                size: MiniPlayerSize::Large,
+                ..MiniPlayerSettings::default()
+            },
+            ..Settings::default()
+        };
+        let free = resolve(None, None, extras(&settings, false), 1).mini_window;
+        assert_eq!((free.width, free.height), (520.0, 64.0));
+        assert!(
+            !free.hide_at_edge,
+            "the switch is on, and does nothing without Pro"
+        );
+        let pro = resolve(None, None, extras(&settings, true), 1).mini_window;
+        assert!(pro.hide_at_edge);
+        let look = host::Look {
+            corner_scale: Some(0.0),
+            text_scale: Some(1.3),
+            ..host::Look::default()
+        };
+        let looked = resolve(Some(&look), Some("org.x"), extras(&settings, true), 1).mini_window;
+        assert_eq!((looked.corner, looked.text_scale), (0.0, 1.3));
+        let capsule = Settings {
+            mini_player: MiniPlayerSettings {
+                shape: MiniPlayerShape::Capsule,
+                ..settings.mini_player
+            },
+            ..settings
+        };
+        let round = resolve(Some(&look), Some("org.x"), extras(&capsule, true), 1).mini_window;
+        assert_eq!(round.corner, 32.0, "a capsule stays one");
+    }
+
     /// The font family comes with the plugin's look: without one (Pro off, or
     /// no appearance plugin) the app's own font stays (ADR-0039).
     #[test]
     fn the_font_family_needs_the_plugins_look() {
         let settings = Settings::default();
-        fn with<'a>(font: Option<&'a str>, settings: &'a Settings) -> Extras<'a> {
-            Extras {
-                font_family: font,
-                settings,
-                pro: true,
-                unlocks: crate::trial::Unlocks::default(),
-            }
-        }
         let look = host::Look::default();
-        let resolved = resolve(
-            Some(&look),
-            Some("org.x"),
-            with(Some("  Avenir Next "), &settings),
-            1,
-        );
+        let with = |look: Option<&host::Look>, font: &str| {
+            let choices = PluginChoices {
+                font_family: Some(font.to_owned()),
+                ..PluginChoices::default()
+            };
+            let extras = Extras {
+                choices: Some(&choices),
+                ..extras(&settings, true)
+            };
+            resolve(look, look.map(|_| "org.x"), extras, 1)
+        };
+        let resolved = with(Some(&look), "  Avenir Next ");
         assert_eq!(resolved.font_family.as_deref(), Some("Avenir Next"));
         assert_eq!(resolved.typeface, Typeface::System);
+        assert_eq!(with(Some(&look), "   ").font_family, None);
+        assert_eq!(with(Some(&look), &"x".repeat(200)).font_family, None);
+        assert_eq!(with(None, "Avenir Next").font_family, None);
+    }
+
+    /// The shortcut keys are always there: the platform's own, and with the
+    /// plugin's look the ones its settings choose (ADR-0052).
+    #[test]
+    fn the_shortcut_keys_follow_the_plugins_settings() {
+        use crate::types::ShortcutCommand;
+        const SCHEMA: &str = r#"{ "type": "object", "properties": {
+            "like_key": { "type": "string", "format": "shortcut", "x-jf-command": "like", "default": "" },
+            "stop_key": { "type": "string", "format": "shortcut", "x-jf-command": "stop", "default": "F4" }
+        } }"#;
+        let settings = Settings::default();
+        let look = host::Look::default();
+        let key = |look: &LookSnapshot, command| {
+            let shortcut = look.shortcuts.iter().find(|s| s.command == command).unwrap();
+            let chords: Vec<String> = shortcut.chords.iter().map(|c| c.text.clone()).collect();
+            (chords.join(" "), shortcut.changed)
+        };
+        let choices = PluginChoices::read(SCHEMA, &serde_json::json!({ "like_key": "k" }));
+        let chosen = Extras {
+            choices: Some(&choices),
+            ..extras(&settings, true)
+        };
+        let with = resolve(Some(&look), Some("org.x"), chosen, 1);
+        assert_eq!(key(&with, ShortcutCommand::Like), ("K".to_owned(), true));
         assert_eq!(
-            resolve(Some(&look), Some("org.x"), with(Some("   "), &settings), 1).font_family,
-            None
+            key(&with, ShortcutCommand::Stop),
+            ("F4".to_owned(), true),
+            "the schema's default counts too"
         );
-        let long = "x".repeat(200);
         assert_eq!(
-            resolve(Some(&look), Some("org.x"), with(Some(&long), &settings), 1).font_family,
-            None
+            key(&with, ShortcutCommand::PlayPause),
+            ("Space".to_owned(), false)
         );
+        // Without the plugin's look (Pro off, or none) they are the platform's own.
+        let without = resolve(None, None, chosen, 1);
+        assert_eq!(without.shortcuts, LookSnapshot::defaults(1).shortcuts);
+        assert_eq!(key(&without, ShortcutCommand::Like), (String::new(), false));
+        let none = resolve(Some(&look), Some("org.x"), extras(&settings, true), 1);
+        assert_eq!(none.shortcuts, without.shortcuts);
+        // A schema that cannot be read chooses nothing.
         assert_eq!(
-            resolve(None, None, with(Some("Avenir Next"), &settings), 1).font_family,
-            None
+            PluginChoices::read("{", &serde_json::json!({})),
+            PluginChoices::default()
         );
     }
 
@@ -341,6 +456,8 @@ mod tests {
             without,
             LookSnapshot {
                 vinyl: true,
+                // Pro's too: Hide at the Screen's Edge (on by default).
+                mini_window: settings.mini_player.window(1.0, 1.0, true),
                 ..LookSnapshot::defaults(5)
             },
             "everything else stays Luminous"

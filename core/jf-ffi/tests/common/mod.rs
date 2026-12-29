@@ -220,6 +220,12 @@ pub fn settings() -> jf::Settings {
             open_when_window_closed: true,
             show_lyrics_line: false,
             android_pip: true,
+            layout: jf::MiniPlayerLayout::Cover,
+            shape: jf::MiniPlayerShape::Capsule,
+            size: jf::MiniPlayerSize::Custom,
+            width: 260,
+            height: 260,
+            hide_at_edge: false,
         },
         now_playing_background: jf::NowPlayingBackground::BlurredCover,
         panel_material: jf::PanelMaterial::Frosted,
@@ -228,6 +234,11 @@ pub fn settings() -> jf::Settings {
         fluid_motion: jf::FluidMotion::Lively,
         vinyl: true,
         welcome_seen: true,
+        plugin_guide_seen: true,
+        opening_animation: false,
+        navigation: jf::Navigation::TopBar,
+        home_layout: jf::HomeLayout::Compact,
+        lyrics_gradual: false,
     }
 }
 
@@ -1089,7 +1100,134 @@ pub fn look() -> jf::LookSnapshot {
         backdrop: jf::NowPlayingBackground::Fluid,
         fluid: Some(jf::fluid_spec(jf::FluidMotion::Lively)),
         vinyl: true,
+        mini_window: mini_window(),
+        shortcuts: shortcuts(),
     }
+}
+
+/// A command with a recorded key, one with its platform's two, and one with none. The same on
+/// every system, where `LookSnapshot::defaults` has the system's own.
+pub fn shortcuts() -> Vec<jf::Shortcut> {
+    let back = |text: &str, caps: &[&str], alt: bool, key: &str| jf::ShortcutChord {
+        text: text.into(),
+        caps: caps.iter().map(|cap| (*cap).to_owned()).collect(),
+        ctrl: false,
+        cmd: false,
+        alt,
+        shift: false,
+        key: key.into(),
+        while_typing: false,
+    };
+    vec![
+        jf::Shortcut {
+            command: jf::ShortcutCommand::Like,
+            group: jf::ShortcutGroup::Playback,
+            chords: vec![shortcut_chord()],
+            changed: true,
+        },
+        jf::Shortcut {
+            command: jf::ShortcutCommand::Back,
+            group: jf::ShortcutGroup::Go,
+            chords: vec![
+                back("Esc", &["Esc"], false, "Esc"),
+                back("Alt+Left", &["Alt", "←"], true, "Left"),
+            ],
+            changed: false,
+        },
+        jf::Shortcut {
+            command: jf::ShortcutCommand::Queue,
+            group: jf::ShortcutGroup::View,
+            chords: vec![],
+            changed: false,
+        },
+    ]
+}
+
+/// Their rows in Customize's settings form.
+pub fn shortcut_rows() -> Vec<jf::ShortcutRow> {
+    shortcuts()
+        .into_iter()
+        .map(|shortcut| jf::ShortcutRow {
+            setting: format!("shortcut_{}", shortcut.command.id()),
+            shortcut,
+        })
+        .collect()
+}
+
+/// ⌃⇧⌘K, which works while a text field has the focus.
+pub fn shortcut_chord() -> jf::ShortcutChord {
+    jf::ShortcutChord {
+        text: "Ctrl+Cmd+Shift+K".into(),
+        caps: ["⌃", "⇧", "⌘", "K"].map(str::to_owned).to_vec(),
+        ctrl: true,
+        cmd: true,
+        alt: false,
+        shift: true,
+        key: "K".into(),
+        while_typing: true,
+    }
+}
+
+/// Ctrl+Alt+Л on a Russian keyboard.
+pub fn pressed_key() -> jf::PressedKey {
+    jf::PressedKey {
+        ctrl: true,
+        cmd: false,
+        alt: true,
+        shift: false,
+        key: "л".into(),
+        shifted: "Л".into(),
+        latin: "k".into(),
+    }
+}
+
+pub fn shortcut_choices() -> Vec<jf::ShortcutChoice> {
+    vec![
+        jf::ShortcutChoice::Press { key: pressed_key() },
+        jf::ShortcutChoice::NoKey,
+        jf::ShortcutChoice::Reset,
+    ]
+}
+
+pub fn shortcut_answers() -> Vec<jf::ShortcutAnswer> {
+    let changes = vec![jf::ShortcutChange {
+        setting: "shortcut_like".into(),
+        value: "Ctrl+Cmd+Shift+K".into(),
+    }];
+    vec![
+        jf::ShortcutAnswer::Waiting,
+        jf::ShortcutAnswer::Cancelled,
+        jf::ShortcutAnswer::Done {
+            changes: changes.clone(),
+        },
+        jf::ShortcutAnswer::InUse {
+            chord: shortcut_chord(),
+            by: jf::ShortcutCommand::Repeat,
+            changes,
+        },
+        jf::ShortcutAnswer::Refused {
+            chord: Some(shortcut_chord()),
+            reason: jf::ShortcutRefusal::System,
+        },
+        jf::ShortcutAnswer::Refused {
+            chord: None,
+            reason: jf::ShortcutRefusal::UnknownKey,
+        },
+    ]
+}
+
+/// A thin capsule dragged long, in a look with rounder corners and larger text.
+pub fn mini_window() -> jf::MiniWindow {
+    jf::MiniWindow {
+        layout: jf::MiniPlayerLayout::Bar,
+        shape: jf::MiniPlayerShape::Capsule,
+        lyrics_line: false,
+        hide_at_edge: true,
+        corner_scale: 1.5,
+        text_scale: 1.15,
+        ..jf::LookSnapshot::defaults(0).mini_window
+    }
+    .sized(560.0, 72.0)
 }
 
 /// A code checked on 2026-12-08 whose last check failed: Pro stays on until 2026-12-22.
@@ -1933,6 +2071,9 @@ pub fn events() -> Vec<jf::Event> {
                 jf::TrialChange::Translation,
                 jf::TrialChange::Romanization,
                 jf::TrialChange::LyricsBar,
+                jf::TrialChange::LyricsGradual,
+                jf::TrialChange::Navigation,
+                jf::TrialChange::HomeLayout,
             ]
             .to_vec(),
             active: true,
@@ -2059,7 +2200,10 @@ pub fn events() -> Vec<jf::Event> {
             ..ai_sorting()
         })),
         Look(Arc::new(look())),
-        Look(Arc::new(jf::LookSnapshot::defaults(1))),
+        Look(Arc::new(jf::LookSnapshot {
+            shortcuts: vec![],
+            ..jf::LookSnapshot::defaults(1)
+        })),
         Pro(Arc::new(pro())),
         Pro(Arc::new(jf::ProSnapshot {
             source: jf::ProSource::Store {

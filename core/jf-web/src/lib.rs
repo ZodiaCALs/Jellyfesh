@@ -25,6 +25,8 @@
 //! * [`lyrics`]: lyric documents and timelines (`jf-lyrics`) from plugins,
 //!   tags and lyrics files;
 //! * [`relay`]: which services refuse browsers, and the relay's address;
+//! * [`shortcuts`]: which key a `keydown` event is, for the shortcut keys every app shares
+//!   (`jf-plugin-model`, ADR-0052);
 //! * [`settings`], [`qr`], and the themes of a fixed hue (`jf-palette`).
 //!
 //! Two modules sit beside it: `jf-web-media` (artwork themes and backdrops,
@@ -60,12 +62,14 @@ pub mod rules;
 pub mod search;
 pub mod session;
 pub mod settings;
+pub mod shortcuts;
 pub mod source_library;
 pub mod sources;
 pub mod trial;
 
 use jf_plugin_model::links::Links;
 use jf_plugin_model::manifest::AllowRule;
+use jf_plugin_model::shortcuts::{PressedKey, Shortcut, ShortcutChoice, ShortcutCommand, command_for};
 use jf_plugin_model::{
     AuthKind, ContentPolicy, FieldValue, FlowStep, ImageRef, Item, ItemKind, ItemPage, LyricPayload,
     PlaybackMode, Quality, StreamInfo,
@@ -1265,7 +1269,8 @@ impl AiSorting {
 /// The look to apply (`look::LookSnapshot` plus `density_scale`): an appearance plugin's answer
 /// (`jf_plugin_model::Look`) checked and with the Luminous defaults filled in, or the defaults
 /// when there is none (no plugin, or Pro off); with `inputs` (`look::LookInputs`: the plugin's
-/// font family, the settings' glass style, backdrop, Fluid motion and Vinyl, and Pro).
+/// font family and shortcut keys, whether the page is on a Mac, the settings' glass style,
+/// backdrop, Fluid motion, Vinyl and mini player, and Pro).
 #[wasm_bindgen]
 pub fn resolve_look(
     look: Option<String>,
@@ -1286,6 +1291,15 @@ pub fn resolve_look(
     Ok(json(&value))
 }
 
+/// The mini player's window (`look::LookSnapshot`'s `mini_window`) in a picture-in-picture window
+/// the person sized to `width` × `height` (ADR-0049): the nearest size its layout can have, with
+/// every part of it.
+#[wasm_bindgen]
+pub fn mini_window_sized(window: &str, width: f32, height: f32) -> Result<String, JsError> {
+    let window: jf_window::MiniWindow = parse(window, "window")?;
+    Ok(json(&window.sized(width, height)))
+}
+
 /// The family an appearance plugin's font setting names (`format: font`, ADR-0039), from its
 /// schema as the package wrote it and its settings JSON; `undefined` when it names a preset or
 /// it has none.
@@ -1293,6 +1307,60 @@ pub fn resolve_look(
 pub fn look_font_family(schema: &str, settings: &str) -> Option<String> {
     let settings: serde_json::Value = serde_json::from_str(settings).ok()?;
     look::font_family(schema, &settings)
+}
+
+// ---- shortcut keys (ADR-0052) ------------------------------------------------------------------
+
+/// The keys an appearance plugin's shortcut settings choose (`format: shortcut`), from its schema
+/// as the package wrote it and its settings JSON: for `resolve_look`'s inputs, as `shortcuts`
+/// (`{}` when it chooses none).
+#[wasm_bindgen]
+pub fn look_shortcuts(schema: &str, settings: &str) -> String {
+    let settings = serde_json::from_str(settings).unwrap_or_default();
+    json(&shortcuts::chosen(schema, &settings))
+}
+
+/// The key a `keydown` event is (`shortcuts::KeyEvent`: `key`, `code`, `ctrl`, `meta`, `alt`,
+/// `shift`, `alt_graph` and `layout`), as `shortcut_for` and `choose_shortcut` take it.
+#[wasm_bindgen]
+pub fn pressed_key(event: &str, mac: bool) -> Result<String, JsError> {
+    let event: shortcuts::KeyEvent = parse(event, "event")?;
+    Ok(json(&shortcuts::pressed(&event, mac)))
+}
+
+/// The command (`play_pause`) a key press is for with the keys in force (`resolve_look`'s
+/// `shortcuts`), or `undefined` when it is for none and stays the browser's (the core's
+/// `shortcut_for`). `typing`: a text field has the focus.
+#[wasm_bindgen]
+pub fn shortcut_for(shortcuts: &str, press: &str, typing: bool) -> Result<Option<String>, JsError> {
+    let shortcuts: Vec<Shortcut> = parse(shortcuts, "shortcuts")?;
+    let press: PressedKey = parse(press, "press")?;
+    Ok(command_for(&shortcuts, &press, typing).map(|command| command.id().to_owned()))
+}
+
+/// The rows of a plugin's shortcut settings in its form, with the settings as the form has them
+/// (the core's `plugin_shortcuts`): `ShortcutRow` list. A setting without one shows none.
+#[wasm_bindgen]
+pub fn plugin_shortcuts(schema: &str, settings: &str, mac: bool) -> String {
+    let settings = serde_json::from_str(settings).unwrap_or_default();
+    json(&shortcuts::rows(schema, &settings, mac))
+}
+
+/// What comes of `choice` (`ShortcutChoice`: `{"type": "press", "key": pressed_key's}`,
+/// `{"type": "no_key"}` or `{"type": "reset"}`) for `command` in that form (the core's
+/// `choose_shortcut`): a `ShortcutAnswer`, whose changes the form makes in its settings and tries.
+#[wasm_bindgen]
+pub fn choose_shortcut(
+    schema: &str,
+    settings: &str,
+    mac: bool,
+    command: &str,
+    choice: &str,
+) -> Result<String, JsError> {
+    let settings = serde_json::from_str(settings).unwrap_or_default();
+    let command = ShortcutCommand::from_id(command).ok_or_else(|| error("no such command"))?;
+    let choice: ShortcutChoice = parse(choice, "choice")?;
+    Ok(json(&shortcuts::choose(schema, &settings, mac, command, &choice)))
 }
 
 // ---- trying looks (ADR-0046) -------------------------------------------------------------------
@@ -2583,6 +2651,14 @@ pub fn lyrics_from_file(bytes: &[u8], name: &str) -> Result<String, JsError> {
 #[wasm_bindgen]
 pub fn lyrics_from_tags(text: &str) -> Result<String, JsError> {
     Ok(json(&lyrics::from_tags(text).map_err(error)?))
+}
+
+/// The timeline of lyrics' `doc` in a song that ends at `end_ms` (none: not
+/// known), which the pause after the last line needs.
+#[wasm_bindgen]
+pub fn lyric_timeline(doc: &str, end_ms: Option<u32>) -> Result<String, JsError> {
+    let doc: jf_lyrics::LyricDoc = parse(doc, "doc")?;
+    Ok(json(&lyrics::timeline_until(&doc, end_ms)))
 }
 
 /// `audio`, `lyrics` or `other`.

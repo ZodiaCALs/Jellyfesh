@@ -3,17 +3,19 @@
 //! with the Luminous defaults for everything it leaves out; the defaults alone without one, or
 //! while Pro is off. From v0.1.1 (ADR-0039) also the font family the plugin's font setting
 //! names, and the glass style and Now Playing backdrop the settings choose, which need Pro; and
-//! the vinyl record (ADR-0038 §4), which needs Pro but no plugin. Lyrics have no glow (ADR-0038
-//! §1). While looks are tried (ADR-0046), the tried glass style and backdrop show without Pro.
-//! The page applies the resolved values.
+//! the vinyl record (ADR-0038 §4), which needs Pro but no plugin; and the mini player's window
+//! (ADR-0049); and the page's shortcut keys (ADR-0052), its own or the ones the plugin's settings
+//! choose. Lyrics have no glow (ADR-0038 §1). While looks are tried (ADR-0046), the tried
+//! glass style and backdrop show without Pro. The page applies the resolved values.
 
 use jf_palette::{FluidMotion, FluidSpec, GlassRecipe, GlassStyle};
+use jf_plugin_model::shortcuts::{self, ChosenShortcuts, Platform, Shortcut};
 use jf_plugin_model::{
     Density, Highlight, HomeSection, Look, LyricsWeight, MiniPlayerStyle, NowPlayingLayout, Place, Typeface,
 };
 use serde::{Deserialize, Serialize};
 
-use crate::settings::BackdropStyle;
+use crate::settings::{BackdropStyle, MiniPlayerSettings};
 
 /// What the look is made from besides the plugin's answer: the page's settings and Pro.
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -21,6 +23,10 @@ use crate::settings::BackdropStyle;
 pub struct LookInputs {
     /// The family the plugin's font setting names ([`font_family`]).
     pub font_family: Option<String>,
+    /// The keys its shortcut settings choose ([`crate::shortcuts::chosen`]).
+    pub shortcuts: ChosenShortcuts,
+    /// The page runs on a Mac, whose keys are its own.
+    pub mac: bool,
     /// Settings › Appearance › Transparency › Glass Style.
     pub glass_style: GlassStyle,
     /// Settings › Appearance › Now Playing Backdrop.
@@ -29,6 +35,8 @@ pub struct LookInputs {
     pub fluid_motion: FluidMotion,
     /// Vinyl (Now Playing's button, ADR-0038 §4): the turning record, shown while Pro is active.
     pub vinyl: bool,
+    /// Settings › Appearance › Mini Player.
+    pub mini_player: MiniPlayerSettings,
     /// Jellyfesh Pro is active.
     pub pro: bool,
     /// What a trial shows without Pro because it tries it (ADR-0046).
@@ -73,10 +81,17 @@ pub struct LookSnapshot {
     pub fluid: Option<FluidSpec>,
     /// Now Playing's artwork as a turning record: the Vinyl setting while Pro is active.
     pub vinyl: bool,
+    /// The mini player's window (ADR-0049): the settings' layout, shape and size with this look's
+    /// corners and text size.
+    pub mini_window: jf_window::MiniWindow,
+    /// The page's shortcut keys (ADR-0052): every command it has, in the order to list them, with
+    /// the keys it has now.
+    pub shortcuts: Vec<Shortcut>,
 }
 
 impl LookSnapshot {
-    /// The Luminous defaults (the core's `LookSnapshot::defaults`).
+    /// The Luminous defaults (the core's `LookSnapshot::defaults`), with the keys of a page that
+    /// is not on a Mac.
     pub fn defaults() -> LookSnapshot {
         LookSnapshot {
             corner_scale: 1.0,
@@ -99,6 +114,8 @@ impl LookSnapshot {
             backdrop: BackdropStyle::Artwork,
             fluid: None,
             vinyl: false,
+            mini_window: MiniPlayerSettings::default().window(1.0, 1.0, false),
+            shortcuts: shortcuts::resolve(Platform::Web, &ChosenShortcuts::default()),
         }
     }
 }
@@ -113,7 +130,8 @@ pub fn font_family(schema: &str, settings: &serde_json::Value) -> Option<String>
 }
 
 /// The look from `plugin` (checked here as the host checks it), or the defaults without one,
-/// with the settings' glass style, backdrop and vinyl record (Pro) and the plugin's font family.
+/// with the settings' glass style, backdrop and vinyl record (Pro) and the plugin's font family and
+/// shortcut keys.
 pub fn resolve(look: Option<Look>, plugin: Option<&str>, inputs: &LookInputs) -> LookSnapshot {
     let glass_style = if inputs.pro || inputs.unlocks.glass_style {
         inputs.glass_style
@@ -130,18 +148,22 @@ pub fn resolve(look: Option<Look>, plugin: Option<&str>, inputs: &LookInputs) ->
         backdrop,
         fluid: (backdrop == BackdropStyle::Fluid).then(|| jf_palette::fluid_spec(inputs.fluid_motion)),
         vinyl: inputs.vinyl && inputs.pro,
+        mini_window: inputs.mini_player.window(1.0, 1.0, inputs.pro),
+        shortcuts: shortcuts::resolve(Platform::web(inputs.mac), &ChosenShortcuts::default()),
         ..LookSnapshot::defaults()
     };
     let (Some(look), Some(plugin)) = (look, plugin) else {
         return defaults;
     };
     let look = jf_plugin_model::sanitize::look(look);
+    let corner_scale = look.corner_scale.unwrap_or(defaults.corner_scale);
+    let text_scale = look.text_scale.unwrap_or(defaults.text_scale);
     LookSnapshot {
-        corner_scale: look.corner_scale.unwrap_or(defaults.corner_scale),
+        corner_scale,
         glass: look.glass.unwrap_or(defaults.glass),
         aurora: look.aurora.unwrap_or(defaults.aurora),
         typeface: look.typeface.unwrap_or(defaults.typeface),
-        text_scale: look.text_scale.unwrap_or(defaults.text_scale),
+        text_scale,
         density: look.density.unwrap_or(defaults.density),
         lyrics_weight: look.lyrics_weight.unwrap_or(defaults.lyrics_weight),
         lyrics_highlight: look.lyrics_highlight.unwrap_or(defaults.lyrics_highlight),
@@ -156,6 +178,8 @@ pub fn resolve(look: Option<Look>, plugin: Option<&str>, inputs: &LookInputs) ->
             .as_deref()
             .and_then(jf_plugin_model::schema::font_name)
             .map(str::to_owned),
+        mini_window: inputs.mini_player.window(corner_scale, text_scale, inputs.pro),
+        shortcuts: shortcuts::resolve(Platform::web(inputs.mac), &inputs.shortcuts),
         ..defaults
     }
 }
@@ -225,6 +249,69 @@ mod tests {
         assert!(!resolve(Some(Look::default()), Some("org.x"), &off).vinyl);
     }
 
+    /// As jf-core's look test (ADR-0049).
+    #[test]
+    fn the_mini_players_window_follows_the_settings_and_the_look() {
+        let inputs = LookInputs {
+            mini_player: MiniPlayerSettings {
+                layout: jf_window::Layout::Bar,
+                size: jf_window::Size::Large,
+                ..MiniPlayerSettings::default()
+            },
+            ..LookInputs::default()
+        };
+        let free = resolve(None, None, &inputs).mini_window;
+        assert_eq!((free.width, free.height, free.hide_at_edge), (520.0, 64.0, false));
+        let look = Look {
+            corner_scale: Some(0.0),
+            text_scale: Some(1.3),
+            ..Look::default()
+        };
+        let looked = resolve(Some(look), Some("org.x"), &inputs).mini_window;
+        assert_eq!((looked.corner, looked.text_scale), (0.0, 1.3));
+    }
+
+    /// As jf-core's look test (ADR-0052): the page's own keys, for a Mac or not, and with the
+    /// plugin's look the ones its settings choose.
+    #[test]
+    fn the_shortcut_keys_follow_the_plugins_settings() {
+        use jf_plugin_model::shortcuts::ShortcutCommand;
+        let key = |look: &LookSnapshot, command| {
+            let shortcut = look.shortcuts.iter().find(|s| s.command == command).unwrap();
+            let chords: Vec<String> = shortcut.chords.iter().map(|c| c.caps.join("")).collect();
+            (chords.join(" "), shortcut.changed)
+        };
+        let page = LookInputs::default();
+        let on_a_mac = LookInputs {
+            mac: true,
+            ..page.clone()
+        };
+        let own = resolve(None, None, &page);
+        assert_eq!(
+            key(&own, ShortcutCommand::MiniPlayer),
+            ("CtrlM".to_owned(), false)
+        );
+        let own = resolve(None, None, &on_a_mac);
+        assert_eq!(
+            key(&own, ShortcutCommand::MiniPlayer),
+            ("⌥⌘M ⌃⌥M".to_owned(), false)
+        );
+
+        // The page passes them on as JSON, from the plugin's settings.
+        const SCHEMA: &str = r#"{ "type": "object", "properties": { "like_key": {
+            "type": "string", "format": "shortcut", "x-jf-command": "like", "default": "" } } }"#;
+        let chosen = crate::shortcuts::chosen(SCHEMA, &serde_json::json!({ "like_key": "Shift+Cmd+K" }));
+        let inputs = serde_json::json!({ "mac": true, "shortcuts": chosen }).to_string();
+        let inputs: LookInputs = serde_json::from_str(&inputs).unwrap();
+        let looked = resolve(Some(Look::default()), Some("org.x"), &inputs);
+        assert_eq!(key(&looked, ShortcutCommand::Like), ("⇧⌘K".to_owned(), true));
+        assert_eq!(
+            key(&resolve(None, None, &inputs), ShortcutCommand::Like),
+            (String::new(), false),
+            "no plugin's look (Pro off), no keys of its own"
+        );
+    }
+
     #[test]
     fn the_plugins_values_are_checked() {
         let look = Look {
@@ -247,9 +334,8 @@ mod tests {
             glass_style: GlassStyle::Deep,
             backdrop: BackdropStyle::Fluid,
             fluid_motion: FluidMotion::Calm,
-            vinyl: false,
             pro: true,
-            unlocks: crate::trial::Unlocks::default(),
+            ..LookInputs::default()
         };
         let on = resolve(Some(Look::default()), Some("org.x"), &inputs);
         assert_eq!(on.font_family.as_deref(), Some("Avenir Next"));

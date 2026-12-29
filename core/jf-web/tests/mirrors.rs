@@ -118,6 +118,11 @@ fn settings_share_the_cores_names_and_defaults() {
         "fluid_motion",
         "vinyl",
         "welcome_seen",
+        "plugin_guide_seen",
+        "opening_animation",
+        "navigation",
+        "home_layout",
+        "lyrics_gradual",
     ];
     for key in shared {
         assert_eq!(ours[key], core[key], "{key}");
@@ -156,10 +161,32 @@ fn settings_share_the_cores_names_and_defaults() {
             ..Default::default()
         },
         radio_explore: jf_core::RadioExplore::Familiar,
+        navigation: jf_core::Navigation::TopBar,
+        home_layout: jf_core::HomeLayout::Compact,
+        mini_player: jf_core::MiniPlayerSettings {
+            layout: jf_core::MiniPlayerLayout::Cover,
+            shape: jf_core::MiniPlayerShape::Capsule,
+            size: jf_core::MiniPlayerSize::Custom,
+            width: 260,
+            height: 260,
+            ..Default::default()
+        },
         ..Default::default()
     };
     let loaded: WebSettings = serde_json::from_value(as_json(&core_settings)).unwrap();
     assert_eq!(loaded.radio_explore, jf_radio::Explore::Familiar);
+    assert_eq!(
+        (loaded.navigation, loaded.home_layout),
+        (
+            jf_web::settings::Navigation::TopBar,
+            jf_web::settings::HomeLayout::Compact
+        )
+    );
+    assert_eq!(as_json(&loaded.mini_player), as_json(&core_settings.mini_player));
+    for navigation in [jf_core::Navigation::Rail, jf_core::Navigation::Sidebar] {
+        let ours: jf_web::settings::Navigation = serde_json::from_value(as_json(&navigation)).unwrap();
+        assert_eq!(as_json(&ours), as_json(&navigation));
+    }
     // The streaming levels are the core's, with the same JSON.
     for (ours, core) in [
         (
@@ -190,6 +217,31 @@ fn settings_share_the_cores_names_and_defaults() {
     assert_eq!(as_json(&loaded)["lyrics_align"], "center");
     assert!((loaded.transparency - 0.2).abs() < 1e-6);
     assert!(loaded.crossfade.enabled);
+}
+
+/// The page lists the shortcut commands the core lists (ADR-0052), in its order, but for Downloads,
+/// which is no place of the page.
+#[test]
+fn shortcut_keys_are_the_cores_commands() {
+    use jf_core::{Shortcut, ShortcutCommand};
+    use jf_web::look::{LookInputs, resolve};
+    let commands = |list: &[Shortcut]| list.iter().map(|s| (s.command, s.group)).collect::<Vec<_>>();
+    let mut core = commands(&jf_core::LookSnapshot::defaults(0).shortcuts);
+    core.retain(|(command, _)| *command != ShortcutCommand::Downloads);
+    let page = |mac| {
+        let inputs = LookInputs {
+            mac,
+            ..LookInputs::default()
+        };
+        resolve(None, None, &inputs).shortcuts
+    };
+    assert_eq!(commands(&page(false)), core);
+    assert_eq!(commands(&page(true)), core);
+    // Its JSON has the names a plugin's schema uses.
+    let play = as_json(&page(true)[0]);
+    assert_eq!(play["command"], ShortcutCommand::PlayPause.id());
+    assert_eq!(play["group"], "playback");
+    assert_eq!(play["chords"][0]["caps"], serde_json::json!(["Space"]));
 }
 
 #[test]

@@ -2555,6 +2555,7 @@ dependencies = [
  "jf-speech",
  "jf-text",
  "jf-tokens",
+ "jf-window",
  "keyring",
  "lofty",
  "rustls",
@@ -2581,7 +2582,7 @@ dependencies = [
 
 [[package]]
 name = "jf-customize"
-version = "0.0.8"
+version = "0.0.9"
 dependencies = [
  "jf-plugin-host",
  "jf-plugin-sdk",
@@ -2818,6 +2819,7 @@ dependencies = [
  "getrandom 0.4.3",
  "hmac",
  "md-5 0.11.0",
+ "proptest",
  "rsa",
  "semver",
  "serde",
@@ -3155,6 +3157,7 @@ dependencies = [
  "jf-sorting",
  "jf-tokens",
  "jf-web-media",
+ "jf-window",
  "lofty",
  "qrcode",
  "semver",
@@ -3196,6 +3199,15 @@ dependencies = [
  "sha2 0.11.1",
  "url",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "jf-window"
+version = "0.1.1"
+dependencies = [
+ "proptest",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

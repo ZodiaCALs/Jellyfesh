@@ -126,6 +126,41 @@ a default (nothing tried) in JSON and in the C# mirror (`TrialSnapshot? Trial
 strings); the apps' mirrors give `trial` a default too, so stand-ins that
 build a snapshot need no change. `tests/contract/ffi-types.json` follows.
 
+From v0.1.2, where the lyrics stay (ADR-0051; `lyrics-model.md`, "The current
+line"): `LyricTimeline` gains `line_kinds` (`LyricLineKind`: `Words`, `Dots`,
+`End`), `place_starts`, `place_lines` and `place_current`, which the ports
+below read as `place`; `LyricsBar` gains `current` and `dots`.
+
+From v0.1.2, layouts and the mini player (ADR-0047 to 0050; `core-api.md`,
+"The mini player's window"): `Settings` gains `plugin_guide_seen`,
+`opening_animation` (on), `navigation` (`Navigation`: `Sidebar`, `TopBar`,
+`Rail`), `home_layout` (`HomeLayout`: `Shelves`, `Compact`) and
+`lyrics_gradual` (on); `MiniPlayerSettings` gains `layout`
+(`MiniPlayerLayout`), `shape` (`MiniPlayerShape`), `size` (`MiniPlayerSize`),
+`width`, `height` and `hide_at_edge` (on); `LookSnapshot` gains `mini_window`
+(`MiniWindow`); `TrialChange` gains `LyricsGradual`, `Navigation` and
+`HomeLayout`. New functions, pure as `lyrics_bar` is: `mini_window_sized`,
+`mini_window_dock`, `mini_window_first_place` and `mini_window_resized`
+(Swift and Kotlin `miniWindowSized(window:width:height:)` and so on; C#
+`JellyfeshMethods.MiniWindowSized`, `MiniWindowDock`, `MiniWindowFirstPlace`,
+`MiniWindowResized`; C ABI `jf_mini_window_*` with JSON in and out). Every new
+field reads with its default from JSON written before it. UniFFI gives the
+bools and numbers their defaults; the enums and `mini_window` have none, so
+Swift and Kotlin stand-ins that build `Settings`, `MiniPlayerSettings` or
+`LookSnapshot` name them. The C# mirror's new parameters are optional
+(`LookSnapshot.MiniWindow` null in a stand-in). `tests/contract/ffi-types.json`
+follows.
+
+From v0.1.2, shortcut keys (ADR-0052; `core-api.md`, "Shortcut keys"):
+`LookSnapshot.shortcuts`, and the calls `shortcut_for`, `plugin_shortcuts` and
+`choose_shortcut`: in Swift and Kotlin `shortcutFor(press:typing:)`,
+`pluginShortcuts(plugin:settingsJson:)` and
+`chooseShortcut(plugin:settingsJson:command:choice:)`, in C# `ShortcutFor`,
+`PluginShortcuts` and `ChooseShortcut`, over the C ABI `jf_core_shortcut_for`
+`{press, typing}`, `jf_core_plugin_shortcuts` `{plugin, settings_json}` and
+`jf_core_choose_shortcut` `{plugin, settings_json, command, choice}`. Examples in
+each language are in [`shortcut-keys.md`](shortcut-keys.md).
+
 ## Names
 
 The shells code against these names; they follow the Rust ones.
@@ -296,15 +331,16 @@ keeps the Rust names. In the C# tokens,
 ## Drawing-time ports
 
 Reference ports of `LyricTimeline::cursor`, `LyricTimeline::next_change`,
+`LyricTimeline::place` (v0.1.2: where the lyrics stay, pauses included),
 `DisplayClock` (same behaviour as `core/jf-core/src/timing.rs`, including
 `PlaybackAnchor::position_at`), `next_second_us` and `next_step_us`, on the
 generated types:
 
 | Language | Files | API |
 | --- | --- | --- |
-| Swift | `platforms/shared/swift/Sources/` | `timeline.cursor(t)`, `timeline.nextChange(t)`, `LyricCursor`, `DisplayClock` (struct), `anchor.positionAt(now)`, `nextSecond(_:)`, `nextStep(_:step:)`, `glassAlpha(_:transparency:)` |
-| Kotlin | `platforms/shared/kotlin/src/main/kotlin/org/jellyfesh/shared/` | `timeline.cursor(t)`, `timeline.nextChange(t)`, `LyricCursor`, `DisplayClock`, `anchor.positionAt(now)`, `nextSecond`, `nextStep`, `glassAlpha` |
-| C# | `platforms/shared/csharp/Jellyfesh.Shared/` (namespace `Jellyfesh.Shared`) | `timeline.Cursor(t)`, `timeline.NextChange(t)`, `LyricCursor`, `DisplayClock`, `anchor.PositionAt(now)`, `DrawingTime.NextSecond`, `DrawingTime.NextStep`, `Glass.Alpha` |
+| Swift | `platforms/shared/swift/Sources/` | `timeline.cursor(t)`, `timeline.nextChange(t)`, `timeline.place(t)`, `LyricCursor`, `LyricPlace`, `DisplayClock` (struct), `anchor.positionAt(now)`, `nextSecond(_:)`, `nextStep(_:step:)`, `glassAlpha(_:transparency:)` |
+| Kotlin | `platforms/shared/kotlin/src/main/kotlin/org/jellyfesh/shared/` | `timeline.cursor(t)`, `timeline.nextChange(t)`, `timeline.place(t)`, `LyricCursor`, `LyricPlace`, `DisplayClock`, `anchor.positionAt(now)`, `nextSecond`, `nextStep`, `glassAlpha` |
+| C# | `platforms/shared/csharp/Jellyfesh.Shared/` (namespace `Jellyfesh.Shared`) | `timeline.Cursor(t)`, `timeline.NextChange(t)`, `timeline.Place(t)`, `LyricCursor`, `LyricPlace`, `DisplayClock`, `anchor.PositionAt(now)`, `DrawingTime.NextSecond`, `DrawingTime.NextStep`, `Glass.Alpha` |
 
 `waitUntil` returns a `Duration` (Kotlin; Swift on macOS 13, plus
 `waitUntilUs` in microseconds) or a `TimeSpan` (C#). Each port replays

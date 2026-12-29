@@ -114,6 +114,43 @@ impl JellyfeshCore {
         self.query(|core| Ok(core.localized_settings_schema(&plugin, &language)))
     }
 
+    /// The command a key press is for with the shortcut keys in force (`LookSnapshot.shortcuts`,
+    /// ADR-0052), or `None` when it is for none and stays the app's. `typing`: a text field has
+    /// the focus, where only the keys that work there too count. Cheap: ask for every key press.
+    pub fn shortcut_for(
+        &self,
+        press: PressedKey,
+        typing: bool,
+    ) -> Result<Option<ShortcutCommand>, CoreFfiError> {
+        self.query(|core| Ok(core.shortcut_for(&press.into(), typing)))
+    }
+
+    /// The shortcut settings (`"format": "shortcut"`) of a plugin's settings form, with
+    /// `settings_json` as the form has them: each with its command and the keys it has, in the
+    /// commands' order. The form shows a shortcut setting only when it is here (none on phones).
+    pub fn plugin_shortcuts(
+        &self,
+        plugin: String,
+        settings_json: String,
+    ) -> Result<Vec<ShortcutRow>, CoreFfiError> {
+        self.query(|core| Ok(core.plugin_shortcuts(&plugin, &settings_json)))
+    }
+
+    /// What comes of `choice` for `command` in that form: a key pressed while its recorder
+    /// listens, no key, or the platform's own again. Nothing is stored: the form makes the
+    /// answer's changes in its settings and tries them as any other change
+    /// (`Command.TryPluginSettings`).
+    pub fn choose_shortcut(
+        &self,
+        plugin: String,
+        settings_json: String,
+        command: ShortcutCommand,
+        choice: ShortcutChoice,
+    ) -> Result<ShortcutAnswer, CoreFfiError> {
+        let choice = choice.into();
+        self.query(|core| Ok(core.choose_shortcut(&plugin, &settings_json, command.into(), &choice)))
+    }
+
     /// A source picture (an `ArtworkRef.Url` of a source item, Now Playing, a shelf, details or
     /// comments) as a cached file fitted to about `size_px`: the path at once when it is cached,
     /// otherwise `None` while the core fetches it, and an `Event.Artwork` follows.
@@ -499,6 +536,45 @@ pub fn download_template(template: String) -> DownloadTemplate {
 #[uniffi::export]
 pub fn edit_download_template(template: String, edit: TemplateEdit) -> String {
     jf::edit_download_template(&template, &edit.into())
+}
+
+/// The mini player's window while the person drags its edge (ADR-0049): `window` at `width` ×
+/// `height`, or the nearest size its layout can have, with every part of it. When they let go,
+/// save its size as `MiniPlayerSize::Custom`.
+#[uniffi::export]
+pub fn mini_window_sized(window: MiniWindow, width: f32, height: f32) -> MiniWindow {
+    jf::MiniWindow::from(window).sized(width, height).into()
+}
+
+/// Hide at the Screen's Edge (ADR-0049): where a mini player dropped at `window` shows, hides and
+/// leaves its tab, or none when it is clear of every edge it can hide at: the left, right or top
+/// one of its display, where the desktop has nothing of its own and no other display continues.
+/// Pass every display, in one space of logical pixels with y downwards. Ask again when the
+/// window was moved, was resized or the displays changed.
+#[uniffi::export]
+pub fn mini_window_dock(window: WindowRect, screens: Vec<WindowScreen>) -> Option<WindowDock> {
+    let screens: Vec<jf::WindowScreen> = screens.conv();
+    jf::dock_window(window.into(), &screens).conv()
+}
+
+/// Where a mini player of this size opens the first time: the top corner at the end of the
+/// screen, clear of its edges.
+#[uniffi::export]
+pub fn mini_window_first_place(width: f32, height: f32, screen: WindowScreen) -> WindowRect {
+    jf::first_window_place(width, height, &screen.into()).into()
+}
+
+/// The mini player at `window` with a new size (another layout or size): the sides nearest to
+/// the screen's stay where they are, so it grows into the screen, and all of it is on the screen.
+#[uniffi::export]
+pub fn mini_window_resized(
+    window: WindowRect,
+    width: f32,
+    height: f32,
+    screens: Vec<WindowScreen>,
+) -> WindowRect {
+    let screens: Vec<jf::WindowScreen> = screens.conv();
+    jf::resized_window(window.into(), width, height, &screens).into()
 }
 
 /// The version of this library (`jf-ffi`, released with the core).

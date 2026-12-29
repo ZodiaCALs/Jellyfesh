@@ -21,7 +21,8 @@
 //! * Top level: `$schema`, `$id`, `title`, `description`, `type` (must be
 //!   `"object"`), `properties`, `required`, `additionalProperties` (must be
 //!   `false`; it is implied).
-//! * Properties (names: lowercase letters, digits and `_`, at most 32 of them):
+//! * Properties (names: lowercase letters, digits and `_`, at most 32 of them,
+//!   64 from profile 1.7):
 //!   `type` (`string`, `integer`, `number`, `boolean`), `title`,
 //!   `description`, `default`, `enum` (strings), `format` (`uri`: an absolute
 //!   http or https URL; `email`), `minLength`, `maxLength`, `minimum`,
@@ -59,15 +60,31 @@
 //! device. Its value is one of the choices or a font's family name (1–128
 //! characters). An appearance plugin's font setting is read by the host itself
 //! ([`SettingsSchema::font_family`]): a family name becomes the look's font.
+//!
+//! # Profile 1.7
+//!
+//! Packages with `api_version = "1.7"` or later ([`Profile::V1_7`], ADR-0052)
+//! may also use `"format": "shortcut"` on a string: the shortcut key of one of
+//! the app's commands, shown as key caps the person records a key in.
+//! `"x-jf-command": "play_pause"` beside it says which
+//! ([`crate::shortcuts::ShortcutCommand::id`]); a schema has each command at
+//! most once. The value is empty for the platform's own key, `none` for no key,
+//! or a key such as `Ctrl+Shift+K`, and is stored in that spelling. An
+//! appearance plugin's shortcut settings are read by the host itself
+//! ([`SettingsSchema::shortcuts`]). A schema may have 64 properties.
 
 use serde_json::{Map, Value};
+
+use crate::shortcuts::{Chosen, ChosenShortcuts, ShortcutCommand};
 
 /// Longest string value unless `maxLength` says less.
 const MAX_STRING: u64 = 2048;
 /// Longest font family name a `format: font` setting takes.
 pub const MAX_FONT_NAME: usize = 128;
-/// Most properties in a schema.
+/// Most properties in a schema, before profile 1.7 and from it on (Customize has a setting for
+/// every command with a shortcut key).
 const MAX_PROPERTIES: usize = 32;
+const MAX_PROPERTIES_1_7: usize = 64;
 /// Largest settings object, serialised.
 const MAX_SETTINGS_BYTES: usize = 64 * 1024;
 
@@ -81,12 +98,20 @@ pub enum Profile {
     V1_2,
     /// API 1.6: also `"format": "font"` (ADR-0039).
     V1_6,
+    /// API 1.7: also `"format": "shortcut"` with `x-jf-command`, and more properties (ADR-0052).
+    V1_7,
 }
 
 impl Profile {
+    /// Everything the host knows: for reading the schema of an installed plugin again, which was
+    /// checked against its own `api_version` when it was installed.
+    pub const LATEST: Profile = Profile::V1_7;
+
     /// The profile of a package's `api_version`.
     pub fn for_api(api: crate::manifest::ApiVersion) -> Profile {
-        if api.major > 1 || api.minor >= 6 {
+        if api.major > 1 || api.minor >= 7 {
+            Profile::V1_7
+        } else if api.minor >= 6 {
             Profile::V1_6
         } else if api.minor >= 2 {
             Profile::V1_2
@@ -134,6 +159,8 @@ pub struct Property {
     pub group: Option<String>,
     /// A slider's step (`multipleOf`, profile 1.2).
     pub step: Option<f64>,
+    /// The command whose key it is (`x-jf-command`, profile 1.7), for `"format": "shortcut"`.
+    pub command: Option<ShortcutCommand>,
     min_length: Option<u64>,
     max_length: Option<u64>,
     minimum: Option<f64>,
@@ -166,6 +193,8 @@ pub enum Format {
     Color,
     /// The interface font: one of the choices, or a font's family name (profile 1.6).
     Font,
+    /// A command's shortcut key: empty, `none` or a key (profile 1.7).
+    Shortcut,
 }
 
 impl SettingsSchema {
@@ -222,11 +251,26 @@ impl SettingsSchema {
         let mut properties = Vec::new();
         if let Some(props) = top.get("properties") {
             let props = props.as_object().ok_or("properties must be an object")?;
-            if props.len() > MAX_PROPERTIES {
-                return Err(format!("at most {MAX_PROPERTIES} properties"));
+            let most = if profile >= Profile::V1_7 {
+                MAX_PROPERTIES_1_7
+            } else {
+                MAX_PROPERTIES
+            };
+            if props.len() > most {
+                return Err(format!("at most {most} properties"));
             }
             for (name, schema) in props {
-                properties.push(parse_property(name, schema, profile)?);
+                let property = parse_property(name, schema, profile)?;
+                if let Some(command) = property.command
+                    && let Some(first) = properties.iter().find(|p: &&Property| p.command == Some(command))
+                {
+                    return Err(format!(
+                        "{name} and {} set the same command {:?}",
+                        first.name,
+                        command.id()
+                    ));
+                }
+                properties.push(property);
             }
         }
 
@@ -304,6 +348,30 @@ impl SettingsSchema {
         font_name(value).map(str::to_owned)
     }
 
+    /// The settings with `"format": "shortcut"` and the commands they set.
+    pub fn shortcut_settings(&self) -> impl Iterator<Item = (&str, ShortcutCommand)> {
+        self.properties
+            .iter()
+            .filter_map(|p| Some((p.name.as_str(), p.command?)))
+    }
+
+    /// The shortcut keys chosen in `settings`: what each `"format": "shortcut"` setting holds, or
+    /// its default. A value that is no key counts as none chosen.
+    pub fn shortcuts(&self, settings: &Value) -> ChosenShortcuts {
+        let mut chosen = ChosenShortcuts::default();
+        for property in &self.properties {
+            let (Some(command), Some(value)) = (
+                property.command,
+                settings.get(&property.name).or(property.default.as_ref()),
+            ) else {
+                continue;
+            };
+            let choice = value.as_str().and_then(|text| text.parse().ok());
+            chosen.set(command, choice.unwrap_or_default());
+        }
+        chosen
+    }
+
     /// Stored settings made to fit this schema (after a plugin update):
     /// values that still validate are kept, others fall back to their
     /// defaults, unknown keys are dropped; `required` is not enforced.
@@ -312,7 +380,7 @@ impl SettingsSchema {
         for p in &self.properties {
             match stored.get(&p.name) {
                 Some(value) if p.check(value).is_ok() => {
-                    out.insert(p.name.clone(), value.clone());
+                    out.insert(p.name.clone(), p.stored(value));
                 }
                 _ => {
                     if let Some(default) = &p.default {
@@ -342,7 +410,7 @@ impl SettingsSchema {
             match object.get(&p.name) {
                 Some(value) => {
                     p.check(value)?;
-                    out.insert(p.name.clone(), value.clone());
+                    out.insert(p.name.clone(), p.stored(value));
                 }
                 None => {
                     if self.required.contains(&p.name) {
@@ -359,6 +427,14 @@ impl SettingsSchema {
 }
 
 impl Property {
+    /// `value`, already checked, as it is stored: a shortcut key in the one spelling it has.
+    fn stored(&self, value: &Value) -> Value {
+        match (self.format, value.as_str().map(str::parse::<Chosen>)) {
+            (Some(Format::Shortcut), Some(Ok(chosen))) => Value::String(chosen.to_string()),
+            _ => value.clone(),
+        }
+    }
+
     fn check(&self, value: &Value) -> Result<(), String> {
         let name = &self.name;
         match self.kind {
@@ -426,6 +502,11 @@ impl Property {
                     }
                     Some(Format::Color) if !is_color(s) => {
                         return Err(format!("{name} must be a colour like #RRGGBB"));
+                    }
+                    Some(Format::Shortcut) => {
+                        s.parse::<Chosen>().map_err(|e| {
+                            format!("{name} must be a key like Ctrl+Shift+K, none or nothing: {e}")
+                        })?;
                     }
                     _ => {}
                 }
@@ -512,6 +593,7 @@ fn parse_property(name: &str, schema: &Value, profile: Profile) -> Result<Proper
         .as_object()
         .ok_or(format!("property {name:?} must be an object"))?;
     let v12 = profile >= Profile::V1_2;
+    let v17 = profile >= Profile::V1_7;
     for key in object.keys() {
         let known = matches!(
             key.as_str(),
@@ -529,16 +611,21 @@ fn parse_property(name: &str, schema: &Value, profile: Profile) -> Result<Proper
             && matches!(
                 key.as_str(),
                 "multipleOf" | "items" | "uniqueItems" | "oneOf" | "x-jf-group"
-            ));
+            ))
+            || (v17 && key == "x-jf-command");
         if !known {
-            let later = matches!(
-                key.as_str(),
-                "multipleOf" | "items" | "uniqueItems" | "oneOf" | "x-jf-group"
-            );
-            return Err(if later {
-                format!("{key:?} in property {name:?} needs api_version 1.2 (settings schema profile 1.2)")
-            } else {
-                format!("unsupported keyword {key:?} in property {name:?}")
+            let later = match key.as_str() {
+                "multipleOf" | "items" | "uniqueItems" | "oneOf" | "x-jf-group" => Some("1.2"),
+                "x-jf-command" => Some("1.7"),
+                _ => None,
+            };
+            return Err(match later {
+                Some(api) => {
+                    format!(
+                        "{key:?} in property {name:?} needs api_version {api} (settings schema profile {api})"
+                    )
+                }
+                None => format!("unsupported keyword {key:?} in property {name:?}"),
             });
         }
     }
@@ -613,7 +700,35 @@ fn parse_property(name: &str, schema: &Value, profile: Profile) -> Result<Proper
                 "{name}.format font needs api_version 1.6 (settings schema profile 1.6)"
             ));
         }
+        Some(Value::String(f)) if f == "shortcut" && v17 => Some(Format::Shortcut),
+        Some(Value::String(f)) if f == "shortcut" => {
+            return Err(format!(
+                "{name}.format shortcut needs api_version 1.7 (settings schema profile 1.7)"
+            ));
+        }
         Some(other) => return Err(format!("{name}.format {other} is not supported (uri, email)")),
+    };
+    let command = match (format == Some(Format::Shortcut), object.get("x-jf-command")) {
+        (false, None) => None,
+        (false, Some(_)) => {
+            return Err(format!(
+                "{name}.x-jf-command only applies to \"format\": \"shortcut\""
+            ));
+        }
+        (true, id) => {
+            if let Some(key) = ["enum", "oneOf", "minLength", "maxLength"]
+                .into_iter()
+                .find(|key| object.contains_key(*key))
+            {
+                return Err(format!("{name}: {key} does not apply to a shortcut"));
+            }
+            let id = id.and_then(Value::as_str).ok_or(format!(
+                "{name}: a shortcut needs x-jf-command, the command it sets"
+            ))?;
+            Some(ShortcutCommand::from_id(id).ok_or(format!(
+                "{name}.x-jf-command {id:?} is not a command with a shortcut key"
+            ))?)
+        }
     };
     let (choices, choice_titles) = match kind {
         PropertyKind::Array => {
@@ -666,6 +781,7 @@ fn parse_property(name: &str, schema: &Value, profile: Profile) -> Result<Proper
         default: object.get("default").cloned(),
         group,
         step,
+        command,
         min_length: uint("minLength")?,
         max_length: uint("maxLength")?,
         minimum: bound("minimum")?,
@@ -842,6 +958,188 @@ mod tests {
         assert!(SettingsSchema::parse_with(&groups, Profile::V1_6).is_ok());
         assert!(font_name(&"字".repeat(128)).is_some());
         assert!(font_name(&"字".repeat(129)).is_none());
+    }
+
+    /// Two shortcut keys, as Customize has one for every command (profile 1.7, ADR-0052).
+    const SHORTCUTS: &str = r#"{
+        "type": "object",
+        "properties": {
+            "corners": { "type": "integer", "default": 1 },
+            "shuffle_key": {
+                "type": "string",
+                "format": "shortcut",
+                "x-jf-command": "shuffle",
+                "title": "Shuffle",
+                "default": "",
+                "x-jf-group": "Shortcut Keys"
+            },
+            "back_key": { "type": "string", "format": "shortcut", "x-jf-command": "back", "default": "alt+left" }
+        }
+    }"#;
+
+    #[test]
+    fn a_shortcut_setting_takes_a_key_none_or_nothing() {
+        let schema = SettingsSchema::parse_with(SHORTCUTS, Profile::V1_7).unwrap();
+        let shuffle = schema.property("shuffle_key").unwrap();
+        assert_eq!(shuffle.format, Some(Format::Shortcut));
+        assert_eq!(shuffle.command, Some(ShortcutCommand::Shuffle));
+        assert_eq!(schema.property("corners").unwrap().command, None);
+        let settings: Vec<_> = schema.shortcut_settings().collect();
+        assert_eq!(
+            settings,
+            [
+                ("back_key", ShortcutCommand::Back),
+                ("shuffle_key", ShortcutCommand::Shuffle)
+            ]
+        );
+        // Whatever way it is written, one spelling is stored.
+        for (value, stored) in [
+            ("", ""),
+            ("  ", ""),
+            ("None", "none"),
+            ("shift+ctrl+k", "Ctrl+Shift+K"),
+            ("⌘+option+m", "Cmd+Alt+M"),
+            ("Ctrl+W", "Ctrl+W"),
+        ] {
+            let values = json!({ "shuffle_key": value });
+            assert_eq!(
+                schema.validate(&values).unwrap()["shuffle_key"],
+                stored,
+                "{value}"
+            );
+            assert_eq!(schema.fit(&values)["shuffle_key"], stored, "{value}");
+        }
+        for value in [
+            json!("Ctrl"),
+            json!("Ctrl+Ctrl+K"),
+            json!("Hold K"),
+            json!("x".repeat(65)),
+            json!(3),
+            json!(null),
+        ] {
+            let err = schema.validate(&json!({ "shuffle_key": value })).unwrap_err();
+            assert!(err.starts_with("shuffle_key must be"), "{err}");
+            // A broken one falls back to the default after an update.
+            assert_eq!(schema.fit(&json!({ "shuffle_key": value }))["shuffle_key"], "");
+        }
+    }
+
+    #[test]
+    fn the_host_reads_the_chosen_shortcuts() {
+        let schema = SettingsSchema::parse_with(SHORTCUTS, Profile::V1_7).unwrap();
+        let read = |settings: Value| {
+            let chosen = schema.shortcuts(&settings);
+            [
+                ShortcutCommand::Shuffle,
+                ShortcutCommand::Back,
+                ShortcutCommand::Next,
+            ]
+            .map(|command| chosen.get(command).to_string())
+        };
+        // The schema's default counts while nothing is stored.
+        assert_eq!(read(json!({})), ["", "Alt+Left", ""]);
+        assert_eq!(
+            read(json!({ "shuffle_key": "ctrl+k", "back_key": "" })),
+            ["Ctrl+K", "", ""]
+        );
+        assert_eq!(
+            read(json!({ "shuffle_key": "none", "back_key": "broken+" })),
+            ["none", "", ""]
+        );
+        assert_eq!(read(json!({ "shuffle_key": 7 })), ["", "Alt+Left", ""]);
+        assert!(schema.shortcuts(&json!({ "back_key": "" })).is_empty());
+        // Without shortcut settings there are none.
+        let plain = SettingsSchema::parse(SCHEMA).unwrap();
+        assert!(plain.shortcuts(&json!({ "quality": "Ctrl+K" })).is_empty());
+        assert_eq!(plain.shortcut_settings().count(), 0);
+    }
+
+    #[test]
+    fn the_shortcut_format_needs_api_1_7() {
+        let err = SettingsSchema::parse_with(SHORTCUTS, Profile::V1_6).unwrap_err();
+        assert!(err.contains("needs api_version 1.7"), "{err}");
+        let err = SettingsSchema::parse_with(
+            r#"{"type": "object", "properties": {"a": {"type": "string", "format": "shortcut"}}}"#,
+            Profile::V1_6,
+        )
+        .unwrap_err();
+        assert!(err.contains("format shortcut needs api_version 1.7"), "{err}");
+        let api = |minor| crate::manifest::ApiVersion { major: 1, minor };
+        assert_eq!(Profile::for_api(api(6)), Profile::V1_6);
+        assert_eq!(Profile::for_api(api(7)), Profile::V1_7);
+        assert_eq!(
+            Profile::for_api(api(crate::API_MINOR)),
+            Profile::LATEST,
+            "a new profile is the host's too"
+        );
+        // Everything profile 1.6 allows is still allowed.
+        assert!(SettingsSchema::parse_with(FONT, Profile::V1_7).is_ok());
+    }
+
+    #[test]
+    fn a_shortcut_setting_names_one_command_of_its_own() {
+        for (property, reason) in [
+            (
+                r#"{"type": "string", "format": "shortcut"}"#,
+                "needs x-jf-command",
+            ),
+            (
+                r#"{"type": "string", "format": "shortcut", "x-jf-command": 3}"#,
+                "needs x-jf-command",
+            ),
+            (
+                r#"{"type": "string", "format": "shortcut", "x-jf-command": "quit"}"#,
+                "is not a command",
+            ),
+            (r#"{"type": "string", "x-jf-command": "stop"}"#, "only applies to"),
+            (
+                r#"{"type": "boolean", "format": "shortcut", "x-jf-command": "stop"}"#,
+                "only applies to strings",
+            ),
+            (
+                r#"{"type": "string", "format": "shortcut", "x-jf-command": "stop", "enum": ["Space"]}"#,
+                "enum does not apply",
+            ),
+            (
+                r#"{"type": "string", "format": "shortcut", "x-jf-command": "stop", "maxLength": 9}"#,
+                "maxLength does not apply",
+            ),
+            (
+                r#"{"type": "string", "format": "shortcut", "x-jf-command": "stop", "default": "S+S"}"#,
+                "default of a",
+            ),
+            (
+                r#"{"type": "string", "format": "shortcut", "x-jf-command": "next"}"#,
+                "same command \"next\"",
+            ),
+        ] {
+            let text = format!(
+                r#"{{"type": "object", "properties": {{
+                    "first": {{"type": "string", "format": "shortcut", "x-jf-command": "next"}},
+                    "a": {property}}}}}"#
+            );
+            let err = SettingsSchema::parse_with(&text, Profile::V1_7).unwrap_err();
+            assert!(err.contains(reason), "{property}: {err}");
+        }
+    }
+
+    #[test]
+    fn a_schema_has_room_for_every_command_from_1_7() {
+        let schema = |count: usize| {
+            let properties: Vec<String> = (0..count)
+                .map(|i| format!(r#""p{i}": {{"type": "boolean"}}"#))
+                .collect();
+            format!(
+                r#"{{"type": "object", "properties": {{{}}}}}"#,
+                properties.join(", ")
+            )
+        };
+        assert!(SettingsSchema::parse_with(&schema(32), Profile::V1_6).is_ok());
+        let err = SettingsSchema::parse_with(&schema(33), Profile::V1_6).unwrap_err();
+        assert_eq!(err, "at most 32 properties");
+        assert!(SettingsSchema::parse_with(&schema(64), Profile::V1_7).is_ok());
+        let err = SettingsSchema::parse_with(&schema(65), Profile::V1_7).unwrap_err();
+        assert_eq!(err, "at most 64 properties");
     }
 
     #[test]

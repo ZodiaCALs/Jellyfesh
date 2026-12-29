@@ -10,8 +10,8 @@ use std::time::Duration;
 use common::*;
 use jf_core::{
     CodeError, CodeProblem, CodeState, Command, Config, Distribution, Event, FluidMotion, GlassStyle,
-    NowPlayingBackground, ProClock, ProCodeStatus, ProConfig, ProSignIn, ProSource, SecretStore, Settings,
-    Status, Store, StoreEntitlement, Typeface,
+    NowPlayingBackground, PressedKey, ProClock, ProCodeStatus, ProConfig, ProSignIn, ProSource, SecretStore,
+    Settings, ShortcutAnswer, ShortcutChoice, ShortcutCommand, Status, Store, StoreEntitlement, Typeface,
 };
 use jf_licence::check::{DAY_MS, GRACE_MS};
 use jf_licence::codes::Code;
@@ -1102,6 +1102,167 @@ fn the_glass_style_the_fluid_backdrop_and_the_font_follow_pro() {
     assert_eq!(
         (look.backdrop, look.fluid.clone()),
         (NowPlayingBackground::Artwork, None)
+    );
+}
+
+/// The mini player's window (ADR-0049) follows its settings in the look, also when nothing else
+/// changes; hiding at the screen's edge is on and waits for Pro.
+#[test]
+fn the_mini_players_window_follows_its_settings_and_hides_with_pro() {
+    use jf_core::{MiniPlayerLayout, MiniPlayerSettings, MiniPlayerSize};
+    let list = CodeList::start(&[&code()], true);
+    let env = Env::with(list.direct(T0));
+    let settings = (*env.core.snapshot().settings).clone();
+    assert!(settings.mini_player.hide_at_edge, "it is on by default");
+    let first = env.core.snapshot().look.mini_window;
+    assert_eq!((first.width, first.height), (340.0, 122.0));
+    assert!(!first.hide_at_edge, "and does nothing without Pro");
+
+    let with = |mini_player: MiniPlayerSettings| Command::SetSettings {
+        settings: Settings {
+            mini_player,
+            ..settings.clone()
+        },
+    };
+    let bar = MiniPlayerSettings {
+        layout: MiniPlayerLayout::Bar,
+        size: MiniPlayerSize::Large,
+        ..settings.mini_player
+    };
+    env.run(
+        with(bar),
+        |e| matches!(e, Event::Look(l) if (l.mini_window.width, l.mini_window.height) == (520.0, 64.0)),
+    );
+    env.run(
+        with(MiniPlayerSettings {
+            show_lyrics_line: false,
+            ..bar
+        }),
+        |e| matches!(e, Event::Look(l) if !l.mini_window.lyrics_line),
+    );
+
+    env.run(
+        Command::EnterCode { code: CODE.into() },
+        |e| matches!(e, Event::Look(l) if l.mini_window.hide_at_edge),
+    );
+    env.run(
+        with(MiniPlayerSettings {
+            hide_at_edge: false,
+            ..bar
+        }),
+        |e| matches!(e, Event::Look(l) if !l.mini_window.hide_at_edge),
+    );
+}
+
+/// A look plugin of API 1.7 with shortcut keys (ADR-0052), as Customize has them.
+const KEYS_SCHEMA: &str = r#"{
+    "type": "object",
+    "properties": {
+        "look": { "type": "string", "maxLength": 4096, "default": "{}" },
+        "nan_glass": { "type": "boolean", "default": false },
+        "like_key": { "type": "string", "format": "shortcut", "x-jf-command": "like", "default": "" },
+        "play_key": { "type": "string", "format": "shortcut", "x-jf-command": "play_pause", "default": "" }
+    }
+}"#;
+
+/// Recorded keys (ADR-0052) count while Pro is active, as the plugin's other settings do; without
+/// it the app has its own. The settings form asks the core about the key pressed in it.
+#[test]
+fn recorded_shortcut_keys_follow_pro() {
+    let list = CodeList::start(&[&code()], true);
+    let env = Env::with(list.direct(T0));
+    let manifest = look_manifest().replace("api_version = \"1.2\"", "api_version = \"1.7\"");
+    env.install_with_schema("appearance", &manifest, LOOK, KEYS_SCHEMA);
+    env.settings(LOOK, json!({ "like_key": "Ctrl+Shift+K" }));
+    let own = jf_core::LookSnapshot::defaults(0).shortcuts;
+    let space = PressedKey {
+        key: " ".into(),
+        ..PressedKey::default()
+    };
+    let recorded = PressedKey {
+        ctrl: true,
+        shift: true,
+        key: "k".into(),
+        ..PressedKey::default()
+    };
+    assert_eq!(
+        env.core.snapshot().look.shortcuts,
+        own,
+        "the app's own without Pro"
+    );
+    assert_eq!(env.core.shortcut_for(&recorded, false), None);
+    assert_eq!(
+        env.core.shortcut_for(&space, false),
+        Some(ShortcutCommand::PlayPause)
+    );
+    assert_eq!(
+        env.core.shortcut_for(&space, true),
+        None,
+        "a text field has the key"
+    );
+
+    env.run(
+        Command::EnterCode { code: CODE.into() },
+        |e| matches!(e, Event::Look(l) if l.customized),
+    );
+    assert_eq!(
+        env.core.shortcut_for(&recorded, false),
+        Some(ShortcutCommand::Like)
+    );
+    let look = env.core.snapshot().look;
+    let changed: Vec<_> = look.shortcuts.iter().filter(|s| s.changed).collect();
+    assert_eq!(changed.len(), 1);
+    assert_eq!(
+        (changed[0].command, changed[0].chords[0].text.as_str()),
+        (ShortcutCommand::Like, "Ctrl+Shift+K")
+    );
+
+    // The form's rows, with the settings as the form has them.
+    let rows = env.core.plugin_shortcuts(LOOK, r#"{ "play_key": "none" }"#);
+    let settings: Vec<_> = rows.iter().map(|r| r.setting.as_str()).collect();
+    assert_eq!(settings, ["play_key", "like_key"], "in the commands' order");
+    assert!(rows[0].shortcut.chords.is_empty() && rows[0].shortcut.changed);
+    assert!(rows[1].shortcut.chords.is_empty() && !rows[1].shortcut.changed);
+    assert!(env.core.plugin_shortcuts("org.example.missing", "{}").is_empty());
+    // A key pressed in it: Play or Pause has the space bar, and Replace takes it.
+    let pressed = ShortcutChoice::Press { key: space.clone() };
+    let answer = env
+        .core
+        .choose_shortcut(LOOK, "{}", ShortcutCommand::Like, &pressed);
+    let ShortcutAnswer::InUse { by, changes, .. } = answer else {
+        panic!("{answer:?}");
+    };
+    assert_eq!(by, ShortcutCommand::PlayPause);
+    assert_eq!(changes.len(), 1);
+    assert_eq!(
+        (changes[0].setting.as_str(), changes[0].value.as_str()),
+        ("like_key", "Space")
+    );
+    assert_eq!(
+        env.core
+            .choose_shortcut("org.example.missing", "{}", ShortcutCommand::Like, &pressed),
+        ShortcutAnswer::Cancelled
+    );
+
+    // Saved, it is Like's everywhere, and Play or Pause goes without.
+    let id = env.core.send(Command::SetPluginSettings {
+        id: LOOK.into(),
+        settings_json: json!({ "like_key": "Space" }).to_string(),
+    });
+    wait_for(&env.events, Duration::from_secs(20), |e| {
+        assert!(!matches!(e, Event::CommandFailed { id: failed, .. } if *failed == id));
+        matches!(e, Event::Look(l) if l.shortcuts[0].chords.is_empty())
+    });
+    assert_eq!(env.core.shortcut_for(&space, false), Some(ShortcutCommand::Like));
+    // Without Pro, the app's own again.
+    env.run(
+        Command::RemoveCode,
+        |e| matches!(e, Event::Look(l) if !l.customized),
+    );
+    assert_eq!(env.core.snapshot().look.shortcuts, own);
+    assert_eq!(
+        env.core.shortcut_for(&space, false),
+        Some(ShortcutCommand::PlayPause)
     );
 }
 

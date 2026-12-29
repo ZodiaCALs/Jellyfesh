@@ -268,6 +268,26 @@ public sealed class JellyfeshCore : IDisposable
     public string? SourceArtwork(string url, uint sizePx) =>
         Query(Native.jf_core_source_artwork, Args(new ArtworkArgs(url, sizePx), InteropJsonContext.Default.ArtworkArgs), JellyfeshJsonContext.Default.String);
 
+    /// <summary>The command a key press is for with the shortcut keys in force
+    /// (LookSnapshot.Shortcuts, ADR-0052), or null when it is for none and stays the app's. Typing: a
+    /// text field has the focus, where only the keys that work there too count. Cheap: ask for every
+    /// key press.</summary>
+    public ShortcutCommand? ShortcutFor(PressedKey press, bool typing) =>
+        Query(Native.jf_core_shortcut_for, Args(new ShortcutArgs(press, typing), InteropJsonContext.Default.ShortcutArgs), JellyfeshJsonContext.Default.NullableShortcutCommand);
+
+    /// <summary>The shortcut settings ("format": "shortcut") of a plugin's settings form, with
+    /// settingsJson as the form has them: each with its command and the keys it has, in the commands'
+    /// order. The form shows a shortcut setting only when it is here.</summary>
+    public IReadOnlyList<ShortcutRow> PluginShortcuts(string plugin, string settingsJson) =>
+        Query(Native.jf_core_plugin_shortcuts, Args(new PluginShortcutsArgs(plugin, settingsJson), InteropJsonContext.Default.PluginShortcutsArgs), JellyfeshJsonContext.Default.IReadOnlyListShortcutRow)!;
+
+    /// <summary>What comes of a choice for a command in that form: a key pressed while its recorder
+    /// listens, no key, or the platform's own again. Nothing is stored: the form makes the answer's
+    /// changes in its settings and tries them as any other change
+    /// (Command.TryPluginSettings).</summary>
+    public ShortcutAnswer ChooseShortcut(string plugin, string settingsJson, ShortcutCommand command, ShortcutChoice choice) =>
+        Query(Native.jf_core_choose_shortcut, Args(new ChooseShortcutArgs(plugin, settingsJson, command, choice), InteropJsonContext.Default.ChooseShortcutArgs), JellyfeshJsonContext.Default.ShortcutAnswer)!;
+
     /// <summary>Saves the session, stops playback and the listener. Further calls do nothing.</summary>
     public void Shutdown()
     {
@@ -434,6 +454,38 @@ public static class JellyfeshMethods
         Results.Unwrap(
             Native.TakeString(Native.jf_edit_download_template(JsonSerializer.Serialize(new EditTemplateArgs(template, edit), InteropJsonContext.Default.EditTemplateArgs))),
             JellyfeshJsonContext.Default.String) ?? template;
+
+    /// <summary>The mini player's window while the person drags its edge (ADR-0049): window at
+    /// width × height, or the nearest size its layout can have, with every part of it. When they
+    /// let go, save its size as MiniPlayerSize.Custom.</summary>
+    public static MiniWindow MiniWindowSized(MiniWindow window, float width, float height) =>
+        Results.Unwrap(
+            Native.TakeString(Native.jf_mini_window_sized(JsonSerializer.Serialize(new MiniWindowSizedArgs(window, width, height), InteropJsonContext.Default.MiniWindowSizedArgs))),
+            JellyfeshJsonContext.Default.MiniWindow)!;
+
+    /// <summary>Hide at the Screen's Edge (ADR-0049): where a mini player dropped at window
+    /// shows, hides and leaves its tab, or null when it is clear of every edge it can hide at.
+    /// Pass every display, in one space of logical pixels with y downwards. Ask again when the
+    /// window was moved, was resized or the displays changed.</summary>
+    public static WindowDock? MiniWindowDock(WindowRect window, IReadOnlyList<WindowScreen> screens) =>
+        Results.Unwrap(
+            Native.TakeString(Native.jf_mini_window_dock(JsonSerializer.Serialize(new MiniWindowDockArgs(window, screens), InteropJsonContext.Default.MiniWindowDockArgs))),
+            JellyfeshJsonContext.Default.WindowDock);
+
+    /// <summary>Where a mini player of this size opens the first time: the top corner at the end
+    /// of the screen, clear of its edges.</summary>
+    public static WindowRect MiniWindowFirstPlace(float width, float height, WindowScreen screen) =>
+        Results.Unwrap(
+            Native.TakeString(Native.jf_mini_window_first_place(JsonSerializer.Serialize(new MiniWindowFirstPlaceArgs(width, height, screen), InteropJsonContext.Default.MiniWindowFirstPlaceArgs))),
+            JellyfeshJsonContext.Default.WindowRect)!;
+
+    /// <summary>The mini player at window with a new size (another layout or size): the sides
+    /// nearest to the screen's stay where they are, so it grows into the screen, and all of it is
+    /// on the screen.</summary>
+    public static WindowRect MiniWindowResized(WindowRect window, float width, float height, IReadOnlyList<WindowScreen> screens) =>
+        Results.Unwrap(
+            Native.TakeString(Native.jf_mini_window_resized(JsonSerializer.Serialize(new MiniWindowResizedArgs(window, width, height, screens), InteropJsonContext.Default.MiniWindowResizedArgs))),
+            JellyfeshJsonContext.Default.WindowRect)!;
 }
 
 /// <summary>Reads {"ok": value} or {"error": {kind, message}}.</summary>

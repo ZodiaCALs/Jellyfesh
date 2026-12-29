@@ -23,6 +23,7 @@ jf-plugin-host.workspace = true
 jf-sorting.workspace = true
 # Radio's station (ADR-0035), shared with Jellyfesh Web.
 jf-radio.workspace = true
+jf-window.workspace = true
 jf-text.workspace = true
 jf-models.workspace = true
 # On-device recognition for AI Lyrics (ADR-0019 §5): the model catalogue and downloads; the

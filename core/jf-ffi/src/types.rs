@@ -913,6 +913,52 @@ pub struct Settings {
     #[uniffi(default = false)]
     #[serde(default)]
     pub welcome_seen: bool,
+    /// The plugin guide has been seen (ADR-0048): show it at launch, after the welcome guide,
+    /// while this is off, and send it on when the person closes it; Plugin Guide… opens it again
+    /// without changing this. Off by default; once on, the core keeps it on.
+    #[uniffi(default = false)]
+    #[serde(default)]
+    pub plugin_guide_seen: bool,
+    /// Opening Animation (Settings › Appearance; ADR-0047): the app icon draws itself over the
+    /// window at a cold start (`Tokens.Opening`). On by default. The window is up before the
+    /// core: keep a copy of this and of `app_icon`, and read that at the next start.
+    #[uniffi(default = true)]
+    #[serde(default = "yes")]
+    pub opening_animation: bool,
+    /// Navigation (Settings › Appearance › Layout; ADR-0050): where the places are in a wide
+    /// window. `Sidebar` by default.
+    #[serde(default)]
+    pub navigation: Navigation,
+    /// Home (Settings › Appearance › Layout; ADR-0050): shelves of covers (by default), or
+    /// columns of small rows.
+    #[serde(default)]
+    pub home_layout: HomeLayout,
+    /// Gradual Change (Settings › Appearance › Lyrics; ADR-0051): lines brighten and dim
+    /// gradually, a word fills with a soft edge, lines fade further at the pane's top and bottom
+    /// (`Tokens.Lyrics`). On by default.
+    #[uniffi(default = true)]
+    #[serde(default = "yes")]
+    pub lyrics_gradual: bool,
+}
+
+/// Where the places are in a wide window (ADR-0050): the panel at the side, a bar at the top with
+/// the places and the search field, or a narrow strip of icons at the side. Phones and narrow
+/// windows keep their tabs; `LookSnapshot.sidebar` has the places and their order for all three.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize, uniffi::Enum)]
+pub enum Navigation {
+    #[default]
+    Sidebar,
+    TopBar,
+    Rail,
+}
+
+/// How Home is laid out (ADR-0050): shelves of covers, or every section as columns of small rows.
+/// `LookSnapshot.home` has the sections and their order for both.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize, uniffi::Enum)]
+pub enum HomeLayout {
+    #[default]
+    Shelves,
+    Compact,
 }
 
 /// How far Radio reaches from the liked songs (ADR-0040), from Familiar to Adventurous.
@@ -1254,7 +1300,8 @@ pub struct DownloadTemplate {
     pub preview: String,
 }
 
-/// Settings › Appearance › Mini Player (ADR-0026 §4).
+/// Settings › Appearance › Mini Player (ADR-0026 §4, ADR-0049). Draw the window as
+/// `LookSnapshot.mini_window` says.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, uniffi::Record)]
 #[serde(default)]
 pub struct MiniPlayerSettings {
@@ -1266,12 +1313,188 @@ pub struct MiniPlayerSettings {
     pub show_lyrics_line: bool,
     /// Android: Mini Player in Picture-in-Picture (off by default).
     pub android_pip: bool,
+    /// Layout: Card (by default), Cover or Bar.
+    pub layout: MiniPlayerLayout,
+    /// Shape: Rounded (by default), Square or Capsule.
+    pub shape: MiniPlayerShape,
+    /// Size: Small, Medium (by default), Large, or Custom once the person dragged the window's
+    /// edge.
+    pub size: MiniPlayerSize,
+    /// The dragged size in logical pixels, read with `Custom` (340 × 122 by default).
+    #[uniffi(default = 340)]
+    pub width: u32,
+    #[uniffi(default = 122)]
+    pub height: u32,
+    /// Hide at the Screen's Edge (Jellyfesh Pro; on by default): follow
+    /// `LookSnapshot.mini_window.hide_at_edge`, which is off without Pro.
+    #[uniffi(default = true)]
+    pub hide_at_edge: bool,
 }
 
 impl Default for MiniPlayerSettings {
     fn default() -> Self {
         jf_core::MiniPlayerSettings::default().into()
     }
+}
+
+/// What the mini player shows (ADR-0049).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize, uniffi::Enum)]
+pub enum MiniPlayerLayout {
+    /// The cover, with the lines and the buttons beside it.
+    #[default]
+    Card,
+    /// The cover alone; the lines and the buttons show over it while the pointer is on the window
+    /// or it has the keyboard's focus.
+    Cover,
+    /// One thin row: a small cover, the lines, the buttons.
+    Bar,
+}
+
+/// The mini player's outline (ADR-0049).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize, uniffi::Enum)]
+pub enum MiniPlayerShape {
+    /// Corners as the app's panels have them.
+    #[default]
+    Rounded,
+    /// Straight corners.
+    Square,
+    /// Round ends; the Cover layout is a circle.
+    Capsule,
+}
+
+/// How large the mini player is (ADR-0049).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize, uniffi::Enum)]
+pub enum MiniPlayerSize {
+    Small,
+    #[default]
+    Medium,
+    Large,
+    /// As the person dragged it (`MiniPlayerSettings.width` and `height`).
+    Custom,
+}
+
+/// How small and large a layout's window can be dragged.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, uniffi::Record)]
+pub struct MiniWindowLimits {
+    pub min_width: f32,
+    pub min_height: f32,
+    pub max_width: f32,
+    pub max_height: f32,
+    /// Its width and height stay equal (the Cover layout).
+    pub square: bool,
+}
+
+/// How many lines of text have room beside the cover.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, uniffi::Enum)]
+pub enum MiniWindowLines {
+    /// "Title · Artist" on one line.
+    One,
+    /// The title over the artist; the line being sung takes the artist's place while there is
+    /// one.
+    Two,
+    /// The title, the artist, and the line being sung on its own.
+    Three,
+}
+
+/// Where Close Mini Player is: the top corner at the end, the end of the row in the middle of the
+/// height, or the top in the middle of the width (a circle has no corner).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, uniffi::Enum)]
+pub enum MiniWindowClose {
+    Corner,
+    End,
+    Top,
+}
+
+/// How the song's progress is drawn: a straight line along the bottom edge, or a ring along the
+/// circle's edge, from the top, clockwise.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, uniffi::Enum)]
+pub enum MiniWindowProgress {
+    Line,
+    Ring,
+}
+
+/// The mini player's window, every length resolved (ADR-0049). Lengths are logical pixels; text
+/// sizes come before the look's text scale, which the apps apply to all their text.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, uniffi::Record)]
+pub struct MiniWindow {
+    pub layout: MiniPlayerLayout,
+    pub shape: MiniPlayerShape,
+    pub width: f32,
+    pub height: f32,
+    pub limits: MiniWindowLimits,
+    /// The window's corner radius; half its height for a capsule or a circle.
+    pub corner: f32,
+    /// From the window's edges to the cover (0 in the Cover layout).
+    pub padding: f32,
+    /// From the end edge to the lines and the buttons: Close has its room there.
+    pub end_padding: f32,
+    /// The Cover layout: from the edges to the lines and the buttons over the cover.
+    pub inset: f32,
+    /// The cover's side and corner radius.
+    pub cover: f32,
+    pub cover_corner: f32,
+    /// Between the cover and the lines, and the lines and the buttons.
+    pub gap: f32,
+    pub lines: MiniWindowLines,
+    /// Show the line being sung: Show Lyrics Line is on (`lyrics_line`) and the layout has room
+    /// for it.
+    pub lyrics: bool,
+    pub lyrics_line: bool,
+    pub title: f32,
+    pub second: f32,
+    pub lyric: f32,
+    /// Diameters of play, of previous and next, and of Close; `glyph` is the size of the drawing
+    /// in the first three.
+    pub play: f32,
+    pub skip: f32,
+    pub glyph: f32,
+    pub close: f32,
+    pub close_at: MiniWindowClose,
+    pub progress: MiniWindowProgress,
+    /// The line's thickness, or the ring's.
+    pub progress_width: f32,
+    /// From the window's sides to the line's ends.
+    pub progress_inset: f32,
+    /// It hides at the screen's edge (`mini_window_dock`): the setting is on and Pro is active.
+    pub hide_at_edge: bool,
+    /// What it was made with, for `mini_window_sized`.
+    pub corner_scale: f32,
+    pub text_scale: f32,
+}
+
+/// A rectangle on the desktop, y downwards (the Mac app turns its screens over first).
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize, uniffi::Record)]
+pub struct WindowRect {
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+}
+
+/// A display: all of it, and the part windows may use (without the menu bar, the Dock or the
+/// taskbar).
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize, uniffi::Record)]
+pub struct WindowScreen {
+    pub bounds: WindowRect,
+    pub work: WindowRect,
+}
+
+/// An edge the mini player can hide at.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, uniffi::Enum)]
+pub enum WindowEdge {
+    Left,
+    Right,
+    Top,
+}
+
+/// Where the mini player is while it is kept at an edge (`mini_window_dock`): where it shows,
+/// where it is hidden (wholly past the edge), and the tab that brings it back.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, uniffi::Record)]
+pub struct WindowDock {
+    pub edge: WindowEdge,
+    pub shown: WindowRect,
+    pub hidden: WindowRect,
+    pub tab: WindowRect,
 }
 
 /// Which ReplayGain value to apply.
@@ -2271,9 +2494,25 @@ pub enum Format {
     Plain,
 }
 
-/// Flat lookup arrays for the per-frame lyric cursor (ported to every shell as
-/// `LyricTimeline.cursor` and `nextChange`). `segment_lines` and `line_ends` use
-/// `u32::MAX` (4294967295) for "no line" and "no end".
+/// What a line of synced lyrics is to the views.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, uniffi::Enum)]
+pub enum LyricLineKind {
+    /// A line with words, or with background vocals alone.
+    Words,
+    /// An instrumental the lyrics mark, shown as dots ("• • •").
+    Dots,
+    /// Only the end of the line before it: not shown.
+    End,
+}
+
+/// Flat lookup arrays for the per-frame lyric cursor and the current line (ported to every shell
+/// as `LyricTimeline.cursor`, `nextChange` and `place`). `segment_lines`, `place_lines` and
+/// `line_ends` use `u32::MAX` (4294967295) for "no line" and "no end".
+///
+/// The cursor says what is being sung. The place says where the lyrics stay and which line is
+/// bright, in the pauses too: the line just sung stays the current one until the next begins; in
+/// a pause of 8 s or more it dims; an instrumental the lyrics mark shows as dots. It changes only
+/// at the cursor's own breakpoints, so a view needs no timer for it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, uniffi::Record)]
 pub struct LyricTimeline {
     /// Start of each line, ascending.
@@ -2290,6 +2529,22 @@ pub struct LyricTimeline {
     pub word_starts: Vec<u32>,
     /// Word ends, never before the word's start.
     pub word_ends: Vec<u32>,
+    /// What each line is to the views, by its index.
+    #[serde(default)]
+    #[uniffi(default = [])]
+    pub line_kinds: Vec<LyricLineKind>,
+    /// Breakpoints of the places, strictly ascending.
+    #[serde(default)]
+    #[uniffi(default = [])]
+    pub place_starts: Vec<u32>,
+    /// The line the lyrics stay at from the matching breakpoint, or `u32::MAX` before the first.
+    #[serde(default)]
+    #[uniffi(default = [])]
+    pub place_lines: Vec<u32>,
+    /// Whether that line is the current one, the bright one; false once it has dimmed.
+    #[serde(default)]
+    #[uniffi(default = [])]
+    pub place_current: Vec<bool>,
 }
 
 /// Where lyrics came from.
@@ -2647,6 +2902,12 @@ pub enum TrialChange {
     Romanization,
     /// `Settings.show_lyrics_bar`.
     LyricsBar,
+    /// `Settings.lyrics_gradual`.
+    LyricsGradual,
+    /// `Settings.navigation`.
+    Navigation,
+    /// `Settings.home_layout`.
+    HomeLayout,
     /// The appearance plugin's settings (Customize: Pro).
     Plugin,
 }
@@ -3319,10 +3580,209 @@ pub struct LookSnapshot {
     #[uniffi(default = false)]
     #[serde(default)]
     pub vinyl: bool,
+    /// The mini player's window (ADR-0049): `Settings.mini_player`'s layout, shape and size with
+    /// this look's corners and text size. Needs no appearance plugin; it hides at the screen's
+    /// edge only while Pro is active.
+    #[serde(default = "default_mini_window")]
+    pub mini_window: MiniWindow,
+    /// The app's shortcut keys on this platform (ADR-0052): every command it has, in the order to
+    /// list them, with the keys it has now. Always filled (Customize's Shortcut Keys change them
+    /// while Pro is active), and empty on phones.
+    #[uniffi(default = [])]
+    #[serde(default)]
+    pub shortcuts: Vec<Shortcut>,
 }
 
 fn standard_recipe() -> GlassRecipe {
     jf_core::glass_recipe(jf_core::GlassStyle::Standard).into()
+}
+
+fn default_mini_window() -> MiniWindow {
+    jf_core::LookSnapshot::defaults(0).mini_window.into()
+}
+
+// ---- v0.1.2: shortcut keys (ADR-0052) -------------------------------------------------------------
+
+/// Something a key can do, in the order lists and settings show them. The app does it and names it
+/// in its own words.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, uniffi::Enum)]
+pub enum ShortcutCommand {
+    PlayPause,
+    Stop,
+    Next,
+    Previous,
+    /// 5 seconds on.
+    SkipForward,
+    /// 5 seconds back.
+    SkipBack,
+    VolumeUp,
+    VolumeDown,
+    Mute,
+    Shuffle,
+    /// The next repeat mode.
+    Repeat,
+    /// The heart of the song playing: add it to Favourites, or take it out.
+    Like,
+    /// Show Now Playing, or hide it.
+    NowPlaying,
+    /// Now Playing's lyrics.
+    Lyrics,
+    /// Now Playing's queue (Up Next).
+    Queue,
+    /// Show Translations.
+    Translations,
+    DesktopLyrics,
+    MiniPlayer,
+    /// Refresh the page shown.
+    Refresh,
+    Home,
+    ForYou,
+    Albums,
+    Artists,
+    Songs,
+    Playlists,
+    Favourites,
+    Downloads,
+    Search,
+    Sources,
+    Settings,
+    Back,
+}
+
+/// Where a command belongs in a list of them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, uniffi::Enum)]
+pub enum ShortcutGroup {
+    Playback,
+    View,
+    Go,
+}
+
+/// A key, with the modifiers held, as the app shows it and makes its own accelerators of it.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, uniffi::Record)]
+pub struct ShortcutChord {
+    /// The text that is stored (`Ctrl+Shift+K`), the same on every platform.
+    pub text: String,
+    /// The key caps to show, in order (`⇧` `⌘` `K`, or `Ctrl` `Shift` `K`). Only `Space` is a word
+    /// to translate.
+    pub caps: Vec<String>,
+    pub ctrl: bool,
+    /// ⌘ on a Mac.
+    pub cmd: bool,
+    /// ⌥ on a Mac.
+    pub alt: bool,
+    pub shift: bool,
+    /// The key without its modifiers: the character it types (a capital letter, `,`), or its name
+    /// (`Space`, `Left`, `F5`).
+    pub key: String,
+    /// The app acts on it while a text field has the focus too.
+    pub while_typing: bool,
+}
+
+/// A command and the keys it has now.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, uniffi::Record)]
+pub struct Shortcut {
+    pub command: ShortcutCommand,
+    pub group: ShortcutGroup,
+    /// The keys, the one to show first; empty when it has none. No key is in two commands.
+    pub chords: Vec<ShortcutChord>,
+    /// They are not the platform's own.
+    pub changed: bool,
+}
+
+/// A key press as the app reports it (`shortcut_for`, `ShortcutChoice.Press`): what the key is, not
+/// what it means. `docs/shortcut-keys.md` says how to read one in each toolkit.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize, uniffi::Record)]
+#[serde(default)]
+pub struct PressedKey {
+    #[uniffi(default = false)]
+    pub ctrl: bool,
+    /// ⌘, or the Windows or Super key.
+    #[uniffi(default = false)]
+    pub cmd: bool,
+    /// ⌥ on a Mac.
+    #[uniffi(default = false)]
+    pub alt: bool,
+    #[uniffi(default = false)]
+    pub shift: bool,
+    /// The key: the character it types on the person's layout without any modifier (`k`, `ö`,
+    /// `,`), or its name (`Space`, `Left`, `F5`, `Escape`; also a modifier's, `Shift`).
+    #[uniffi(default = "")]
+    pub key: String,
+    /// The character it types with Shift, or empty when the app cannot tell.
+    #[uniffi(default = "")]
+    pub shifted: String,
+    /// The character it types on a layout with Latin letters, or empty.
+    #[uniffi(default = "")]
+    pub latin: String,
+}
+
+/// A shortcut setting's row in a plugin's settings form (`plugin_shortcuts`).
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, uniffi::Record)]
+pub struct ShortcutRow {
+    /// The setting's name in the plugin's schema.
+    pub setting: String,
+    /// Its command, with the keys it has with the form's settings.
+    pub shortcut: Shortcut,
+}
+
+/// What the person does with a command's key in that form (`choose_shortcut`).
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, uniffi::Enum)]
+#[serde(tag = "type")]
+pub enum ShortcutChoice {
+    /// They pressed a key while its recorder listens. Every press goes to the core, Esc and
+    /// Backspace too.
+    Press { key: PressedKey },
+    /// No key.
+    NoKey,
+    /// The platform's keys again.
+    Reset,
+}
+
+/// A setting to change: its name in the plugin's schema and its new value.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, uniffi::Record)]
+pub struct ShortcutChange {
+    pub setting: String,
+    pub value: String,
+}
+
+/// What comes of a `ShortcutChoice`.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, uniffi::Enum)]
+#[serde(tag = "type")]
+pub enum ShortcutAnswer {
+    /// Only modifier keys are down: go on listening.
+    Waiting,
+    /// Esc: stop listening and change nothing.
+    Cancelled,
+    /// Fine: stop listening and make these changes (none when it was so already).
+    Done { changes: Vec<ShortcutChange> },
+    /// Another command has the key: stop listening and offer Replace, which makes these changes.
+    InUse {
+        chord: ShortcutChord,
+        by: ShortcutCommand,
+        changes: Vec<ShortcutChange>,
+    },
+    /// The command cannot have the key: say why and go on listening. No chord for an unknown key.
+    Refused {
+        chord: Option<ShortcutChord>,
+        reason: ShortcutRefusal,
+    },
+}
+
+/// Why a command cannot have a key.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, uniffi::Enum)]
+pub enum ShortcutRefusal {
+    /// Not a key that can be told from others.
+    UnknownKey,
+    /// Text fields copy, paste, select, undo or delete with it.
+    TextEditing,
+    /// It moves around in the app: Tab, Enter, Esc, the arrows and the page keys alone.
+    Navigation,
+    /// The system uses it: ⌘Q, Alt+F4, screenshots.
+    System,
+    /// The browser uses it (Jellyfesh Web only).
+    Browser,
+    /// The app has it for something that keeps its key.
+    App,
 }
 
 // ---- Jellyfesh Pro (ADR-0021, ADR-0032) -------------------------------------------------------
@@ -3641,10 +4101,19 @@ pub struct ArtworkReady {
 /// What the lyrics bar shows at a time (`lyrics_bar`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
 pub struct LyricsBar {
+    /// Where the lyrics stay: the line being sung, and in a pause the one sung last.
     pub line: Option<u32>,
+    /// The next line with words.
     pub next: Option<u32>,
     pub words: Vec<f32>,
+    /// For lines without word timing; 1 once the line is over.
     pub line_progress: f32,
+    /// Whether `line` is the current one: false once it has dimmed in a long pause.
+    #[serde(default)]
+    pub current: bool,
+    /// Whether `line` is an instrumental the lyrics mark, shown as dots.
+    #[serde(default)]
+    pub dots: bool,
 }
 
 /// JSON for the map fields: keys sorted, so the same value always gives the same text, and

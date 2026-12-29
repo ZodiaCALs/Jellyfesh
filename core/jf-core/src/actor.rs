@@ -136,6 +136,8 @@ enum MediaJob {
         audio: PathBuf,
         library_id: Option<i64>,
         artwork: Option<PathBuf>,
+        /// Where the song ends, for its lyrics' last pause.
+        end_ms: Option<u32>,
     },
     /// A source track: lyrics and artwork through its plugin.
     Source {
@@ -146,6 +148,7 @@ enum MediaJob {
         listed: Option<ImageRef>,
         /// Now Playing's picture URL, which the fetched picture is kept under.
         artwork_url: Option<String>,
+        end_ms: Option<u32>,
     },
 }
 
@@ -321,8 +324,9 @@ struct LookState {
     /// The plugin's last look and its id, published with the settings' glass
     /// style and backdrop again when those change.
     last: Option<(jf_plugin_host::Look, String)>,
-    /// The family the plugin's font setting names (ADR-0039).
-    font_family: Option<String>,
+    /// What the host read from the plugin's settings itself: the font
+    /// (ADR-0039) and the shortcut keys (ADR-0052).
+    choices: crate::look::PluginChoices,
 }
 
 impl Shared {
@@ -1925,6 +1929,9 @@ impl Actor {
         // The welcome guide, once seen, stays seen (ADR-0042): a copy of the
         // settings an app made before the guide was closed leaves it on.
         settings.welcome_seen |= self.settings.welcome_seen;
+        // So does the plugin guide (ADR-0048).
+        settings.plugin_guide_seen |= self.settings.plugin_guide_seen;
+        settings.mini_player = settings.mini_player.normalized();
         let downloads_changed = settings.downloads != self.settings.downloads;
         if let Some(engine) = &self.engine {
             if settings.eq != self.settings.eq {
@@ -1960,28 +1967,16 @@ impl Actor {
         self.save_setting("settings", &self.settings);
         let shown = self.shown_settings().into_owned();
         let hue_changed = shown.hue_source != shown_before.hue_source;
-        // The Look slice says which glass style and backdrop to draw (ADR-0039)
-        // and whether Now Playing shows the vinyl record (ADR-0038 §4).
-        let look_changed = (
-            shown.glass_style,
-            shown.now_playing_background,
-            shown.fluid_motion,
-            shown.vinyl,
-        ) != (
-            shown_before.glass_style,
-            shown_before.now_playing_background,
-            shown_before.fluid_motion,
-            shown_before.vinyl,
-        );
         let snapshot = Arc::new(shown);
         self.shared.update(|s| s.settings = snapshot.clone());
         self.shared.emit(Event::Settings(snapshot));
         if quality_changed {
             self.update_streaming_level(true);
         }
-        if look_changed {
-            self.republish_look();
-        }
+        // The Look slice says which glass style and backdrop to draw (ADR-0039),
+        // whether Now Playing shows the vinyl record (ADR-0038 §4), and the
+        // mini player's window (ADR-0049).
+        self.refresh_shown_look();
         if hue_changed {
             self.publish_theme(true);
         }
@@ -2579,6 +2574,7 @@ impl Actor {
 
     /// The lyrics, artwork and theme to find for a queue entry.
     fn media_job(&self, item: &QueueItem, now: &NowPlaying) -> Option<MediaJob> {
+        let end_ms = now.duration_ms.and_then(|ms| u32::try_from(ms).ok());
         match &item.track {
             TrackRef::Source(track) => self.sources.ctx().map(|ctx| {
                 let item_record = ctx.track_item(track);
@@ -2589,6 +2585,7 @@ impl Actor {
                     item: Box::new(item_record),
                     listed,
                     artwork_url: track.artwork_url.clone(),
+                    end_ms,
                 }
             }),
             TrackRef::Library(_) | TrackRef::File(_) => now.path.clone().map(|audio| MediaJob::Local {
@@ -2602,6 +2599,7 @@ impl Actor {
                     Some(ArtworkRef::File(path)) => Some(path.clone()),
                     _ => None,
                 },
+                end_ms,
             }),
         }
     }
@@ -4494,15 +4492,12 @@ impl Actor {
             self.publish_look(None, None);
             return;
         };
-        // Its font setting is read here, from its settings (plugin API 1.6).
-        self.look.font_family = host.plugin(&plugin).and_then(|info| {
-            jf_plugin_host::schema::SettingsSchema::parse_with(
-                &info.settings_schema_text,
-                jf_plugin_host::schema::Profile::V1_6,
-            )
-            .ok()?
-            .font_family(&info.settings)
-        });
+        // Its font and its shortcut keys are read here, from its settings
+        // (plugin API 1.6 and 1.7).
+        self.look.choices = host
+            .plugin(&plugin)
+            .map(|info| crate::look::PluginChoices::read(&info.settings_schema_text, &info.settings))
+            .unwrap_or_default();
         let (generation, tx) = (self.look.generation, self.tx.clone());
         let spawned = thread::Builder::new().name("jf-look".into()).spawn(move || {
             let result = match host.appearance_look(&plugin).recv_timeout(LOOK_WAIT) {
@@ -5253,6 +5248,7 @@ fn spawn_media_worker(
                     audio,
                     library_id,
                     artwork,
+                    end_ms,
                 } => {
                     // Files outside the library: their own tags, with the cover.
                     let file_tags = if library_id.is_none() {
@@ -5280,7 +5276,7 @@ fn spawn_media_worker(
                             engine: meta.engine,
                         });
                     }
-                    let timeline = doc.as_ref().map(|d| d.timeline());
+                    let timeline = doc.as_ref().map(|d| d.timeline_until(end_ms));
                     let lyrics = LyricsSnapshot {
                         uid,
                         doc,
@@ -5298,6 +5294,7 @@ fn spawn_media_worker(
                     item,
                     listed,
                     artwork_url,
+                    end_ms,
                 } => {
                     let found = sources.as_ref().and_then(|ctx| ctx.lyrics(&plugin, &item));
                     // Made lyrics show synced only where the source's content policy allows it.
@@ -5314,7 +5311,7 @@ fn spawn_media_worker(
                     let lyrics = match (found, made_lyrics) {
                         (_, Some((doc, meta))) => LyricsSnapshot {
                             uid,
-                            timeline: Some(doc.timeline()),
+                            timeline: Some(doc.timeline_until(end_ms)),
                             doc: Some(doc),
                             source: Some(LyricsSource::Made {
                                 plugin: meta.plugin,
@@ -5324,7 +5321,7 @@ fn spawn_media_worker(
                         (Some((doc, synced)), None) => LyricsSnapshot {
                             uid,
                             // Unsynced (content policy): no timeline to follow.
-                            timeline: synced.then(|| doc.timeline()),
+                            timeline: synced.then(|| doc.timeline_until(end_ms)),
                             doc: Some(doc),
                             source: Some(LyricsSource::Plugin(plugin.clone())),
                         },
