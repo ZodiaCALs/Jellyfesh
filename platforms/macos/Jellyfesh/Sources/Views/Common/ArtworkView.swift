@@ -24,6 +24,8 @@ struct ArtworkView: View {
     var cornerRadius: CGFloat = Tokens.Artwork.radiusList
     /// A glyph for the placeholder.
     var placeholder: String = "music.note"
+    /// The shadow under the picture, once there is one.
+    var elevation: Shadow? = nil
 
     @Environment(\.artworkLoader) private var loader
     @Environment(\.displayScale) private var displayScale
@@ -39,6 +41,7 @@ struct ArtworkView: View {
 
     var body: some View {
         let image = currentImage
+        let shape = RoundedRectangle(cornerRadius: look.radius(cornerRadius), style: .continuous)
         // The rectangle takes the size; the image fills it and is clipped to the corners.
         Rectangle()
             .fill(palette[Tokens.Ink.ink06])
@@ -56,7 +59,10 @@ struct ArtworkView: View {
             }
             .frame(width: size, height: size)
             .aspectRatio(1, contentMode: .fit)
-            .clipShape(RoundedRectangle(cornerRadius: look.radius(cornerRadius), style: .continuous))
+            .clipShape(shape)
+            .background {
+                if let elevation, image != nil { ShapeShadow(shape: shape, shadow: elevation) }
+            }
             .accessibilityHidden(true)
             .task(id: TaskKey(source: source, pixels: pixels, generation: loader?.generation ?? 0)) {
                 await load()

@@ -126,6 +126,27 @@ private struct Elevation: ViewModifier {
     }
 }
 
+/// An elevation shadow under something opaque (a cover), cast by its shape behind it: each layer by itself, not one
+/// around the other and both around the picture, which the window server would draw aside twice for every cover.
+struct ShapeShadow<S: InsettableShape>: View {
+    var shape: S
+    var shadow: Shadow
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        ZStack {
+            // The wide layer lies under the narrow one.
+            ForEach(Array(palette.layers(shadow).enumerated().reversed()), id: \.offset) { _, layer in
+                // A point smaller than what covers it: nothing of it shows at the edge.
+                shape.inset(by: 1)
+                    .fill(palette[Tokens.Glass.cloud])
+                    .modifier(ElevationLayer(layer: layer))
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
 extension View {
     /// A glass surface of `grade` in `shape`, with Misty's one edge.
     func glass<S: InsettableShape>(_ grade: GlassLevel, in shape: S, edge: Bool = true) -> some View {

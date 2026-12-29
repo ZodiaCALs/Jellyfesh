@@ -38,8 +38,8 @@ struct CoverCard<Items: View>: View {
         VStack(alignment: .leading, spacing: Tokens.Space.s2) {
             Button(action: action) {
                 ArtworkView(source: artwork, size: size, cornerRadius: Tokens.Artwork.radiusGrid,
-                            placeholder: placeholder)
-                    .elevation(lifted ? Tokens.Elevation.shadow3 : Tokens.Elevation.shadow2)
+                            placeholder: placeholder,
+                            elevation: lifted ? Tokens.Elevation.shadow3 : Tokens.Elevation.shadow2)
             }
             .buttonStyle(PressScaleStyle(scale: 0.97))
             .focused($focus, equals: .cover)
@@ -266,11 +266,10 @@ struct CollectionHeader<Actions: View>: View {
             ArtworkView(source: artwork, size: Self.artworkSide, cornerRadius: Self.artworkSide / 2,
                         placeholder: placeholder)
                 .clipShape(Circle())
-                .elevation(Tokens.Elevation.shadow2)
+                .wideElevation(Tokens.Elevation.shadow2)
         } else {
             ArtworkView(source: artwork, size: Self.artworkSide, cornerRadius: Tokens.Artwork.radiusGrid,
-                        placeholder: placeholder)
-                .elevation(Tokens.Elevation.shadow2)
+                        placeholder: placeholder, elevation: Tokens.Elevation.shadow2)
         }
     }
 }
