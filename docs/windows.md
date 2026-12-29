@@ -773,7 +773,9 @@ its edge and hides it at the screen's, and records a shortcut key. The pictures 
 read from the screen, since RenderTargetBitmap has none of what only the compositor
 draws. `-SampleMusic` gives it songs, `-Customize` a package of the Customize plugin
 for the shortcut keys: CI packs it from this repository without the release key, so the
-app takes it as an unofficial plugin.
+app takes it as an unofficial plugin (only in a run started by hand: it takes minutes).
+The second run is then in Japanese (`JF_SMOKE_LANGUAGE`), on CI with Windows' text at
+130 %, and its pictures (`ja-…`) are the ones to look at for words that do not fit.
 
 ```powershell
 pwsh platforms/windows/scripts/build.ps1 -Architectures x64
