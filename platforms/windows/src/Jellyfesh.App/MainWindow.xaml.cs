@@ -524,7 +524,7 @@ public sealed partial class MainWindow : Window
         NowPlaying.Open(animate: true, panel);
         UpdateActivity();
         ShowRefresh();
-        AppTitleBar.IsBackButtonEnabled = true; // Back closes Now Playing
+        ShowBack();
     }
 
     /// <summary>
@@ -547,6 +547,8 @@ public sealed partial class MainWindow : Window
         {
             _nowPlayingOpen = false;
             NowPlaying.Close(animate: false);
+            ShowRefresh();
+            ShowBack();
         }
 
         AppTitleBar.Visibility = Visibility.Collapsed;
@@ -641,7 +643,7 @@ public sealed partial class MainWindow : Window
         NowPlaying.Close(animate: true);
         UpdateActivity();
         ShowRefresh();
-        AppTitleBar.IsBackButtonEnabled = ContentFrame.CanGoBack;
+        ShowBack();
         if (ShowsBar)
         {
             Bar.Focus(FocusState.Programmatic);
@@ -1212,7 +1214,7 @@ public sealed partial class MainWindow : Window
             Motion.Enter(page, new System.Numerics.Vector3(0, (float)rise, 0), duration, TokenValues.Fluid);
         }
 
-        AppTitleBar.IsBackButtonEnabled = ContentFrame.CanGoBack;
+        ShowBack();
         MarkPlace(SectionOf(e.SourcePageType));
         FollowRefresh(e.Content as JfPage);
     }
@@ -1299,6 +1301,17 @@ public sealed partial class MainWindow : Window
         {
             GatheringNotice.Hide();
         }
+    }
+
+    /// <summary>
+    /// The title bar's back button goes back through the pages. Now Playing has a button of its own
+    /// that closes it (Library), so the title bar's hides over it; Esc, Alt+Left, the keyboard's and
+    /// the mouse's Back still close it.
+    /// </summary>
+    private void ShowBack()
+    {
+        AppTitleBar.IsBackButtonVisible = !_nowPlayingOpen;
+        AppTitleBar.IsBackButtonEnabled = ContentFrame.CanGoBack;
     }
 
     private void GoBack()
