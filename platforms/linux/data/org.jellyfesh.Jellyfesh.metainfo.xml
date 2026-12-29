@@ -53,6 +53,22 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.1.2" date="2026-12-30">
+      <description>
+        <p>An opening animation draws the app icon while Jellyfesh loads, and
+        a short guide shows how plugins work. The places can stand in a
+        sidebar, a top bar with the search field or a rail of icons, and Home
+        can be compact. The mini player is a card, a cover or a bar, in three
+        shapes and any size, and on X11 it can hide at the screen's edge
+        (Jellyfesh Pro). A click on a line of the lyrics plays from it, lines
+        brighten and dim gradually, and each keeps its layout while it is
+        sung. Customize sets your own shortcut keys (Jellyfesh Pro). Every
+        kind of button has one shape. Long lists from a busy service go on
+        loading behind the music. Previous and Next work in the mini player
+        again, long lines fit in Desktop Lyrics, and Space plays or pauses
+        after a click.</p>
+      </description>
+    </release>
     <release version="0.1.1" date="2026-12-19">
       <description>
         <p>Lyrics are crisp, with no blur or glow, and Now Playing gains a
