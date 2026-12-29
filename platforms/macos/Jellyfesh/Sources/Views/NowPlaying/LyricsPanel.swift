@@ -389,12 +389,13 @@ private struct LyricLineView: View, Equatable {
                     .foregroundStyle(auxInk)
                     .multilineTextAlignment(textAlignment)
             }
-            ForEach(aux, id: \.self) { extra in
-                let role = extra.kind == .translation ? Tokens.Lyrics.translation : Tokens.Lyrics.romanization
-                Text(extra.text)
-                    .typography(role, size: look.size(role))
-                    .foregroundStyle(auxInk)
-                    .multilineTextAlignment(textAlignment)
+            // At most two, each a view with its ink of its own. In a ForEach whose texts stay the same
+            // they kept the ink of the light appearance when the window turned dark.
+            if let first = aux.first {
+                LyricAuxLine(extra: first, ink: auxInk, look: look, alignment: textAlignment)
+            }
+            if aux.count > 1 {
+                LyricAuxLine(extra: aux[1], ink: auxInk, look: look, alignment: textAlignment)
             }
         }
         .frame(maxWidth: .infinity, alignment: Alignment(horizontal: alignment, vertical: .center))
@@ -427,6 +428,22 @@ private struct LyricLineView: View, Equatable {
             .font(style.face(size: fontSize, weight: style.lyricsWeight(token: Tokens.Lyrics.line.weight)))
             .lineSpacing(max(0, fontSize * CGFloat(lineHeight - 1.2)))
             .environment(\.layoutDirection, line.direction == .rightToLeft ? .rightToLeft : .leftToRight)
+    }
+}
+
+/// A line's romanization or translation, under it.
+private struct LyricAuxLine: View {
+    var extra: LyricsLayout.AuxLine
+    var ink: Color
+    var look: LyricsLook
+    var alignment: TextAlignment
+
+    var body: some View {
+        let role = extra.kind == .translation ? Tokens.Lyrics.translation : Tokens.Lyrics.romanization
+        Text(extra.text)
+            .typography(role, size: look.size(role))
+            .foregroundStyle(ink)
+            .multilineTextAlignment(alignment)
     }
 }
 

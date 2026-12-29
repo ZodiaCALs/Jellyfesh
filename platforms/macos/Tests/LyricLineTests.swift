@@ -226,3 +226,90 @@ final class LyricClickInPaneTests: XCTestCase {
         XCTAssertEqual(seeks(client), [])
     }
 }
+
+/// The appearance the lyrics are drawn in, to change under them.
+@MainActor
+@Observable
+private final class DrawnAppearance {
+    var palette = Palette.fallbackLight
+}
+
+private struct AppearanceStage: View {
+    var appearance: DrawnAppearance
+
+    var body: some View {
+        LyricsPanel()
+            .environment(\.palette, appearance.palette)
+    }
+}
+
+@MainActor
+final class LyricAppearanceTests: XCTestCase {
+    /// The window turns dark while the lyrics are open: every line takes the new inks, and so does
+    /// each translation, whose words stay the same.
+    func testEveryLineTakesTheInksOfTheNewAppearance() async throws {
+        let client = FakeCoreClient()
+        let texts = ["One", "Two", "Three", "Four", "Five"]
+        let song = TimedLyrics(texts.enumerated().map { index, text in
+            Fixture.line(text, UInt32(index + 1) * 2_000, UInt32(index + 2) * 2_000, id: UInt32(index))
+        }, tracks: [LyricsAuxTrack(kind: .translation, language: "de",
+                                   lines: [0: "Eins", 1: "Zwei", 2: "Drei", 3: "Vier", 4: "Fünf"])])
+        var state = CoreState.offline
+        state.nowPlaying = NowPlayingInfo(uid: 1, track: .library(id: 1), path: nil, title: "Song", artist: nil,
+                                          album: nil, durationMs: 200_000, artwork: nil, format: nil)
+        state.playback = Fixture.playback(status: .paused, positionUs: 6_500_000, monoNs: client.nowNs, rate: 0)
+        state.lyrics = LyricsState(uid: 1, document: song.document, timeline: song.timeline, origin: .embedded)
+        state.settings.showTranslation = true
+        client.state = state
+        let model = AppModel(client: client)
+        model.start()
+        defer { model.shutdown() }
+
+        let appearance = DrawnAppearance()
+        let size = CGSize(width: 480, height: 480)
+        let host = NSHostingView(rootView: AppearanceStage(appearance: appearance).stores(model)
+            .frame(width: size.width, height: size.height))
+        host.sizingOptions = []
+        let window = NSWindow(contentRect: CGRect(origin: CGPoint(x: 80, y: 80), size: size), styleMask: [.borderless],
+                              backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.backgroundColor = NSColor(srgbRed: 0.5, green: 0.5, blue: 0.5, alpha: 1)
+        window.contentView = host
+        window.orderFrontRegardless()
+        defer { window.close() }
+
+        try await Task.sleep(for: .milliseconds(900))
+        let light = try inks(of: window)
+        XCTAssertGreaterThan(light.dark, 200, "dark ink in the light appearance")
+        XCTAssertEqual(light.bright, 0)
+
+        appearance.palette = .fallbackDark
+        try await Task.sleep(for: .milliseconds(900))
+        let dark = try inks(of: window)
+        XCTAssertGreaterThan(dark.bright, 200, "bright ink in the dark one")
+        XCTAssertEqual(dark.dark, 0, "nothing keeps the ink of the light one")
+    }
+
+    /// How many pixels are much darker, and much brighter, than the window's grey.
+    private func inks(of window: NSWindow) throws -> (dark: Int, bright: Int) {
+        window.contentView?.layoutSubtreeIfNeeded()
+        window.displayIfNeeded()
+        let (image, _) = try XCTUnwrap(WindowPicture.capture(window), "no picture of the window")
+        let (width, height) = (image.width, image.height)
+        var bytes = [UInt8](repeating: 0, count: width * height * 4)
+        bytes.withUnsafeMutableBytes { buffer in
+            let context = CGContext(data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8,
+                                    bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+            context?.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        }
+        var dark = 0
+        var bright = 0
+        for pixel in 0..<(width * height) where bytes[pixel * 4 + 3] > 250 {
+            let value = (Int(bytes[pixel * 4]) + Int(bytes[pixel * 4 + 1]) + Int(bytes[pixel * 4 + 2])) / 3
+            if value < 88 { dark += 1 }
+            if value > 168 { bright += 1 }
+        }
+        return (dark, bright)
+    }
+}
