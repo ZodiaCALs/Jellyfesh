@@ -758,6 +758,21 @@ window.jf-window .settings-section list.boxed-list > row:not(:last-child) {
   opacity: 1;
 }
 
+/* A closed row within an open one (Customize's Sidebar and Home) keeps its
+ * closed arrow: libadwaita's rule for an open row turns every arrow in it. */
+row.expander:checked row.expander:not(:checked) image.expander-row-arrow {
+  color: inherit;
+  opacity: 0.55;
+}
+
+row.expander:checked row.expander:not(:checked) image.expander-row-arrow:dir(ltr) {
+  -gtk-icon-transform: rotate(0.5turn);
+}
+
+row.expander:checked row.expander:not(:checked) image.expander-row-arrow:dir(rtl) {
+  -gtk-icon-transform: rotate(-0.5turn);
+}
+
 .settings-section .block-help {
   font-size: 13px;
   color: {{ink.ink-70}};
