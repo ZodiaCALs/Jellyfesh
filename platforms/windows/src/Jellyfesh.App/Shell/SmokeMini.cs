@@ -133,12 +133,21 @@ internal sealed class SmokeMini(MainWindow window, SmokeScreenshots? shots, Smok
             var area = Displays.Of(mini.AppWindow.Id).Work;
             await SmokeDesktop.PointAtAsync(mini.Handle, mini.View, 0.75, 0.85);
             await SmokeDesktop.DragAsync(area.X + area.Width - mini.AppWindow.Position.X - mini.AppWindow.Size.Width, 0);
-            SmokeDesktop.Park();
-            await SmokeTest.UntilAsync(() => mini.IsHidden && mini.Tab is not null, "it goes once the pointer has left it");
-            await shots!.CaptureScreenAsync("mini-tab", settle: 600);
-            await SmokeDesktop.PointAtAsync(mini.Tab!.Handle, (FrameworkElement)mini.Tab.Content);
-            await SmokeTest.UntilAsync(() => !mini.IsHidden, $"its tab brings it back; {SmokeDesktop.UnderPointer()}");
-            await shots.CaptureScreenAsync("mini-back", settle: 600);
+            foreach (var time in new[] { "the first time", "again" })
+            {
+                SmokeDesktop.Park();
+                await SmokeTest.UntilAsync(() => mini.IsHidden && mini.Tab is { AppWindow.IsVisible: true }, $"it goes once the pointer has left it, {time}");
+                if (time == "the first time")
+                {
+                    await shots!.CaptureScreenAsync("mini-tab", settle: 200);
+                }
+
+                await SmokeDesktop.PointAtAsync(mini.Tab!.Handle, (FrameworkElement)mini.Tab.Content);
+                await SmokeTest.UntilAsync(() => !mini.IsHidden, $"its tab brings it back, {time}; {SmokeDesktop.UnderPointer()}");
+                await Task.Delay(600); // it slides in
+            }
+
+            await shots!.CaptureScreenAsync("mini-back", settle: 0);
         });
         mini.HidesForSmokeTest = false;
         mini.ComeBack(withKeyboard: false); // if its tab did not bring it

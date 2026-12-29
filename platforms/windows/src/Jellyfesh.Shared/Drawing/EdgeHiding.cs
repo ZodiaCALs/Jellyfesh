@@ -81,5 +81,4 @@ public sealed class EdgeHiding(int hideDelayMs, int showDelayMs)
         Hidden = step == EdgeStep.Hide;
         Pointed = false; // the pointer was on the other of the two, the window or its tab
     }
-
 }
