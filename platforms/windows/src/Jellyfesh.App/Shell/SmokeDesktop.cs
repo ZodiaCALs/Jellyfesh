@@ -165,6 +165,39 @@ internal static partial class SmokeDesktop
         await Task.Delay(60);
     }
 
+    /// <summary>What is under the pointer, for the log when a window does not answer it: the window there and those it stands in.</summary>
+    public static string UnderPointer()
+    {
+        GetCursorPos(out var at);
+        var said = $"the pointer at {at.X},{at.Y}";
+        for (var window = WindowFromPoint(at); window != 0 && window != GetDesktopWindow(); window = GetAncestor(window, 1))
+        {
+            said += $"; {Describe(window)}";
+        }
+
+        return said;
+    }
+
+    /// <summary>A window and what stands in it, from the top.</summary>
+    public static string Inside(nint window)
+    {
+        var said = Describe(window);
+        for (var child = GetWindow(window, 5); child != 0; child = GetWindow(child, 2))
+        {
+            said += $" [{Inside(child)}]";
+        }
+
+        return said;
+    }
+
+    private static unsafe string Describe(nint window)
+    {
+        var name = stackalloc char[80];
+        var length = GetClassName(window, name, 80);
+        GetWindowRect(window, out var at);
+        return $"{window:X} {new string(name, 0, length)} {at.Left},{at.Top} to {at.Right},{at.Bottom}, style {Win32.GetWindowLongPtr(window, -16):X} and {Win32.GetWindowLongPtr(window, Win32.GWL_EXSTYLE):X}";
+    }
+
     /// <summary>Turns the wheel by <paramref name="notches"/>, down when negative.</summary>
     public static async Task WheelAsync(int notches)
     {
@@ -256,6 +289,21 @@ internal static partial class SmokeDesktop
 
     [LibraryImport("user32.dll")]
     private static partial int GetSystemMetrics(int index);
+
+    [LibraryImport("user32.dll")]
+    private static partial nint WindowFromPoint(Position at);
+
+    [LibraryImport("user32.dll")]
+    private static partial nint GetAncestor(nint window, uint kind);
+
+    [LibraryImport("user32.dll")]
+    private static partial nint GetDesktopWindow();
+
+    [LibraryImport("user32.dll")]
+    private static partial nint GetWindow(nint window, uint which);
+
+    [LibraryImport("user32.dll", EntryPoint = "GetClassNameW")]
+    private static unsafe partial int GetClassName(nint window, char* name, int room);
 
     [DllImport("user32.dll", EntryPoint = "EnumDisplaySettingsW", CharSet = CharSet.Unicode)]
     [return: MarshalAs(UnmanagedType.Bool)]
