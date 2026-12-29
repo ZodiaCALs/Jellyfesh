@@ -34,6 +34,7 @@ mod pages;
 mod playerbar;
 mod prefs;
 mod pro;
+mod prosignin;
 mod quality;
 mod radio;
 mod rows;

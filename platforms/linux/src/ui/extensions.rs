@@ -240,6 +240,13 @@ fn pro_rows_now() -> Vec<gtk::Widget> {
         .title(glib::markup_escape_text(&pro::status_text(&status)).as_str())
         .title_lines(0)
         .build();
+    if pro_words::offer(&state).is_some() {
+        let sign_in = gtk::Button::with_label(&tr("Sign In This Device…"));
+        sign_in.set_valign(gtk::Align::Center);
+        sign_in.add_css_class("suggested-action");
+        sign_in.connect_clicked(|_| crate::ui::prosignin::present());
+        row.add_suffix(&sign_in);
+    }
     if actions.check_again {
         let label = if actions.checking {
             tr("Checking…")
@@ -261,6 +268,7 @@ fn pro_rows_now() -> Vec<gtk::Widget> {
     out.push(row.upcast());
     // The code's expiry, and what entering a code sends (ADR-0043).
     for line in [
+        pro_words::sign_in_by(&state).map(pro::sign_in_text),
         pro_words::expiry(&state).map(pro::expiry_text),
         pro_words::sent(&state).map(pro::sent_text),
     ]

@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: jellyfesh\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-29 11:48+0000\n"
+"POT-Creation-Date: 2026-12-29 11:50+0000\n"
 "PO-Revision-Date: 2026-11-08 12:00+0000\n"
 "Last-Translator: the Jellyfesh authors\n"
 "Language-Team: Chinese (traditional)\n"
@@ -35,7 +35,7 @@ msgstr "結束"
 msgid "Jellyfesh icon"
 msgstr "Jellyfesh 圖示"
 
-#: src/ui/about.rs:165 src/ui/extensions.rs:640 src/ui/sources_ui.rs:262
+#: src/ui/about.rs:165 src/ui/extensions.rs:648 src/ui/sources_ui.rs:262
 #, no-c-format
 msgid "Version {version}"
 msgstr "版本 {version}"
@@ -65,12 +65,12 @@ msgstr "網站"
 msgid "Third-Party Licences"
 msgstr "第三方授權"
 
-#: src/ui/about.rs:252 src/ui/pro.rs:144
+#: src/ui/about.rs:252 src/ui/pro.rs:153
 #, no-c-format
 msgid "Licence Agreement"
 msgstr "授權合約"
 
-#: src/ui/about.rs:253 src/ui/pro.rs:145
+#: src/ui/about.rs:253 src/ui/pro.rs:154
 #, no-c-format
 msgid "Privacy Policy"
 msgstr "隱私權政策"
@@ -113,7 +113,7 @@ msgstr "檢視版本"
 msgid "Check for Updates Automatically"
 msgstr "自動檢查更新"
 
-#: src/ui/about.rs:340 src/ui/extensions.rs:245 src/ui/pro.rs:301
+#: src/ui/about.rs:340 src/ui/extensions.rs:252 src/ui/pro.rs:349
 #, no-c-format
 msgid "Checking…"
 msgstr "正在檢查…"
@@ -141,11 +141,11 @@ msgstr "儲存為播放清單"
 #: src/ui/actions.rs:164 src/ui/actions.rs:867 src/ui/actions.rs:954
 #: src/ui/actions.rs:985 src/ui/ailyrics.rs:31 src/ui/ailyrics.rs:55
 #: src/ui/downloads_prefs.rs:205 src/ui/downloadsheet.rs:180
-#: src/ui/extensions.rs:425 src/ui/extensions.rs:454 src/ui/gathering.rs:75
+#: src/ui/extensions.rs:433 src/ui/extensions.rs:462 src/ui/gathering.rs:75
 #: src/ui/importsheet.rs:70 src/ui/nowplaying/making.rs:69
 #: src/ui/nowplaying/queue.rs:261 src/ui/pages/downloads.rs:221
 #: src/ui/pages/downloads.rs:299 src/ui/pages/playlists.rs:168
-#: src/ui/prefs.rs:1867 src/ui/pro.rs:262 src/ui/pro.rs:364
+#: src/ui/prefs.rs:1867 src/ui/pro.rs:310 src/ui/pro.rs:420
 #: src/ui/shortcuts.rs:231 src/ui/sortsheet.rs:450 src/ui/sources_ui.rs:501
 #: src/ui/sources_ui.rs:847
 #, no-c-format
@@ -224,7 +224,7 @@ msgstr "前往藝人"
 msgid "Create Synced Lyrics"
 msgstr "製作同步歌詞"
 
-#: src/ui/actions.rs:361 src/ui/downloadsheet.rs:181 src/ui/extensions.rs:424
+#: src/ui/actions.rs:361 src/ui/downloadsheet.rs:181 src/ui/extensions.rs:432
 #: src/ui/nowplaying/making.rs:144 src/ui/pages/sources.rs:128
 #: src/ui/sortsheet.rs:449
 #, no-c-format
@@ -373,7 +373,7 @@ msgstr "要刪除這些歌詞嗎？"
 msgid "You can make them again."
 msgstr "你可以重新製作。"
 
-#: src/ui/ailyrics.rs:56 src/ui/extensions.rs:455
+#: src/ui/ailyrics.rs:56 src/ui/extensions.rs:463
 #, no-c-format
 msgid "Delete"
 msgstr "刪除"
@@ -1005,113 +1005,118 @@ msgstr "未安裝延伸功能"
 msgid "Install an extension from a .jfpkg file."
 msgstr "從 .jfpkg 檔案安裝延伸功能。"
 
-#: src/ui/extensions.rs:247
+#: src/ui/extensions.rs:244 src/ui/pro.rs:206
+#, no-c-format
+msgid "Sign In This Device…"
+msgstr "在此裝置上登入…"
+
+#: src/ui/extensions.rs:254
 #, no-c-format
 msgid "Check Again"
 msgstr "重新檢查"
 
-#: src/ui/extensions.rs:256
+#: src/ui/extensions.rs:263
 #, no-c-format
 msgid "Remove Code…"
 msgstr "移除啟用碼…"
 
-#: src/ui/extensions.rs:289 src/ui/pro.rs:189
+#: src/ui/extensions.rs:297 src/ui/pro.rs:218
 #, no-c-format
 msgid "Enter Code…"
 msgstr "輸入啟用碼…"
 
-#: src/ui/extensions.rs:365
+#: src/ui/extensions.rs:373
 #, no-c-format
 msgid "Downloading… {percent}%"
 msgstr "正在下載… {percent}%"
 
-#: src/ui/extensions.rs:372
+#: src/ui/extensions.rs:380
 #, no-c-format
 msgid "Ready"
 msgstr "已就緒"
 
-#: src/ui/extensions.rs:426
+#: src/ui/extensions.rs:434
 #, no-c-format
 msgid "Delete…"
 msgstr "刪除…"
 
-#: src/ui/extensions.rs:451
+#: src/ui/extensions.rs:459
 #, no-c-format
 msgid "Delete the {model} Model?"
 msgstr "要刪除 {model} 模型嗎？"
 
-#: src/ui/extensions.rs:452
+#: src/ui/extensions.rs:460
 #, no-c-format
 msgid "You can download it again."
 msgstr "你可以重新下載。"
 
-#: src/ui/extensions.rs:517 src/ui/sources_ui.rs:175
+#: src/ui/extensions.rs:525 src/ui/sources_ui.rs:175
 #, no-c-format
 msgid "Enabled"
 msgstr "已啟用"
 
-#: src/ui/extensions.rs:534 src/ui/sortsheet.rs:401
+#: src/ui/extensions.rs:542 src/ui/sortsheet.rs:401
 #, no-c-format
 msgid "Part of Jellyfesh Pro."
 msgstr "Jellyfesh Pro 的一部分。"
 
-#: src/ui/extensions.rs:536
+#: src/ui/extensions.rs:544
 #, no-c-format
 msgid "Learn More…"
 msgstr "瞭解更多…"
 
-#: src/ui/extensions.rs:584 src/ui/extensions.rs:596
+#: src/ui/extensions.rs:592 src/ui/extensions.rs:604
 #, no-c-format
 msgid "On-Device Models"
 msgstr "裝置上的模型"
 
-#: src/ui/extensions.rs:604
+#: src/ui/extensions.rs:612
 #, no-c-format
 msgid "Clear Sorting Results"
 msgstr "清除分類結果"
 
-#: src/ui/extensions.rs:610
+#: src/ui/extensions.rs:618
 #, no-c-format
 msgid "Sorting Results Cleared"
 msgstr "已清除分類結果"
 
-#: src/ui/extensions.rs:622
+#: src/ui/extensions.rs:630
 #, no-c-format
 msgid "Sending Audio"
 msgstr "傳送音訊"
 
-#: src/ui/extensions.rs:627
+#: src/ui/extensions.rs:635
 #, no-c-format
 msgid "Stop Allowing"
 msgstr "停止允許"
 
-#: src/ui/extensions.rs:647
+#: src/ui/extensions.rs:655
 #, no-c-format
 msgid "Reset to Defaults"
 msgstr "回復預設值"
 
-#: src/ui/extensions.rs:668 src/ui/extensions.rs:669 src/ui/sources_ui.rs:269
+#: src/ui/extensions.rs:676 src/ui/extensions.rs:677 src/ui/sources_ui.rs:269
 #: src/ui/sources_ui.rs:270
 #, no-c-format
 msgid "Uninstall…"
 msgstr "解除安裝…"
 
-#: src/ui/extensions.rs:690 src/ui/sources_ui.rs:201
+#: src/ui/extensions.rs:698 src/ui/sources_ui.rs:201
 #, no-c-format
 msgid "Account"
 msgstr "帳號"
 
-#: src/ui/extensions.rs:693
+#: src/ui/extensions.rs:701
 #, no-c-format
 msgid "API Key Added"
 msgstr "已加入 API 金鑰"
 
-#: src/ui/extensions.rs:695 src/ui/pages/sources.rs:42 src/ui/sources_ui.rs:523
+#: src/ui/extensions.rs:703 src/ui/pages/sources.rs:42 src/ui/sources_ui.rs:523
 #, no-c-format
 msgid "Signed in as {account}"
 msgstr "已登入為 {account}"
 
-#: src/ui/extensions.rs:698 src/ui/sources_ui.rs:210 src/ui/sources_ui.rs:322
+#: src/ui/extensions.rs:706 src/ui/sources_ui.rs:210 src/ui/sources_ui.rs:322
 #: src/ui/sources_ui.rs:431
 #, no-c-format
 msgid "Sign Out"
@@ -3020,7 +3025,12 @@ msgstr "此啟用碼已過期。"
 msgid "This code works until {date}."
 msgstr "此啟用碼可使用至 {date}。"
 
-#: src/ui/pro.rs:49
+#: src/ui/pro.rs:48
+#, no-c-format
+msgid "Sign in this device by {date} to keep Pro on."
+msgstr "請在 {date} 前在此裝置上登入，以保持 Pro 開啟。"
+
+#: src/ui/pro.rs:57
 #, no-c-format
 msgid ""
 "Entering a code signs this device in with the Jellyfesh Pro server: "
@@ -3034,106 +3044,112 @@ msgstr ""
 "Jellyfesh 版本，伺服器也會看到你的 IP 位址和大概位置。啟動時的檢查會再次詢問"
 "伺服器。「移除啟用碼」會讓此裝置登出。"
 
-#: src/ui/pro.rs:52
+#: src/ui/pro.rs:60
 #, no-c-format
 msgid ""
 "Jellyfesh checks a code by downloading the public list of valid codes; it "
-"sends nothing about you or the code."
+"sends nothing about you or the code. If the code signs devices in, Jellyfesh "
+"asks you first."
 msgstr ""
 "Jellyfesh 透過下載公開的有效啟用碼清單來檢查啟用碼，不會傳送任何關於你或啟用"
-"碼的資訊。"
+"碼的資訊。如果啟用碼需要在裝置上登入，Jellyfesh 會先詢問你。"
 
-#: src/ui/pro.rs:76 src/ui/welcome.rs:54
+#: src/ui/pro.rs:84 src/ui/welcome.rs:54
 #, no-c-format
 msgid "Pro features are free in this preview build."
 msgstr "在此預覽版中，Pro 功能免費。"
 
-#: src/ui/pro.rs:77
+#: src/ui/pro.rs:85
 #, no-c-format
 msgid "Jellyfesh Pro · Purchased"
 msgstr "Jellyfesh Pro · 已購買"
 
-#: src/ui/pro.rs:83
+#: src/ui/pro.rs:91
 #, no-c-format
 msgid "Pro is on · code …-{suffix} · checked today"
 msgstr "Pro 已開啟 · 啟用碼 …-{suffix} · 今天已檢查"
 
-#: src/ui/pro.rs:91
+#: src/ui/pro.rs:99
 #, no-c-format
 msgid "Pro is on · code …-{suffix} · checked {date}"
 msgstr "Pro 已開啟 · 啟用碼 …-{suffix} · {date} 已檢查"
 
-#: src/ui/pro.rs:99
+#: src/ui/pro.rs:107
 #, no-c-format
 msgid "Pro is on · code …-{suffix} · signed in on this device · checked today"
 msgstr "Pro 已開啟 · 啟用碼 …-{suffix} · 已在此裝置上登入 · 今天已檢查"
 
-#: src/ui/pro.rs:107
+#: src/ui/pro.rs:115
 #, no-c-format
 msgid "Pro is on · code …-{suffix} · signed in on this device · checked {date}"
 msgstr "Pro 已開啟 · 啟用碼 …-{suffix} · 已在此裝置上登入 · {date} 已檢查"
 
-#: src/ui/pro.rs:110
+#: src/ui/pro.rs:118
 #, no-c-format
 msgid "Checking your code…"
 msgstr "正在檢查你的啟用碼…"
 
-#: src/ui/pro.rs:112
+#: src/ui/pro.rs:120
 #, no-c-format
 msgid "Couldn’t check your code; Pro stays on until {date}."
 msgstr "無法檢查你的啟用碼；Pro 將保持開啟至 {date}。"
 
-#: src/ui/pro.rs:116
+#: src/ui/pro.rs:124
 #, no-c-format
 msgid ""
 "Pro is paused: connect to the internet so Jellyfesh can check your code."
 msgstr "Pro 已暫停：請連上網際網路，以便 Jellyfesh 檢查你的啟用碼。"
 
-#: src/ui/pro.rs:119
+#: src/ui/pro.rs:127
 #, no-c-format
 msgid "Pro is paused: Jellyfesh couldn’t get the code list. Try again later."
 msgstr "Pro 已暫停：Jellyfesh 無法取得啟用碼清單。請稍後再試。"
 
-#: src/ui/pro.rs:122
+#: src/ui/pro.rs:130
 #, no-c-format
 msgid ""
 "Pro is paused: the code list couldn’t be verified. Update Jellyfesh, then "
 "try again."
 msgstr "Pro 已暫停：無法驗證啟用碼清單。請更新 Jellyfesh，然後再試一次。"
 
-#: src/ui/pro.rs:124
+#: src/ui/pro.rs:132
+#, no-c-format
+msgid "Pro is paused: sign in this device to use your code."
+msgstr "Pro 已暫停：請在此裝置上登入，以使用你的啟用碼。"
+
+#: src/ui/pro.rs:133
 #, no-c-format
 msgid "This code was removed, so Pro is off."
 msgstr "此啟用碼已被移除，因此 Pro 已關閉。"
 
-#: src/ui/pro.rs:126
+#: src/ui/pro.rs:135
 #, no-c-format
 msgid "This code expired on {date}, so Pro is off."
 msgstr "此啟用碼已於 {date} 過期，因此 Pro 已關閉。"
 
-#: src/ui/pro.rs:130
+#: src/ui/pro.rs:139
 #, no-c-format
 msgid ""
 "This device was signed out of this code, so Pro is off. Enter the code again "
 "to sign it back in."
 msgstr "此裝置已從此啟用碼登出，因此 Pro 已關閉。再次輸入啟用碼即可重新登入。"
 
-#: src/ui/pro.rs:132
+#: src/ui/pro.rs:141
 #, no-c-format
 msgid "AI Lyrics, AI Sorting and Customize are part of Jellyfesh Pro."
 msgstr "AI 歌詞、AI 分類和自訂是 Jellyfesh Pro 的一部分。"
 
-#: src/ui/pro.rs:148
+#: src/ui/pro.rs:157
 #, no-c-format
 msgid "Terms of Sale"
 msgstr "銷售條款"
 
-#: src/ui/pro.rs:166 src/ui/pro.rs:172 src/ui/welcome.rs:121
+#: src/ui/pro.rs:175 src/ui/pro.rs:181 src/ui/welcome.rs:121
 #, no-c-format
 msgid "Jellyfesh Pro"
 msgstr "Jellyfesh Pro"
 
-#: src/ui/pro.rs:179 src/ui/welcome.rs:123
+#: src/ui/pro.rs:188 src/ui/welcome.rs:123
 #, no-c-format
 msgid ""
 "AI Lyrics makes synced lyrics for any song. AI Sorting groups a playlist by "
@@ -3143,45 +3159,93 @@ msgstr ""
 "AI 歌詞可為任何歌曲製作同步歌詞。AI 分類可按語言、歌手、風格和情緒為播放清單"
 "分組。自訂讓 Jellyfesh 成為你的風格：圓角、玻璃、字體、歌詞和佈局。"
 
-#: src/ui/pro.rs:200
+#: src/ui/pro.rs:231 src/ui/prosignin.rs:62
 #, no-c-format
 msgid "Not Now"
 msgstr "以後再說"
 
-#: src/ui/pro.rs:237
+#: src/ui/pro.rs:269
 #, no-c-format
 msgid "Enter Code"
 msgstr "輸入啟用碼"
 
-#: src/ui/pro.rs:242
+#: src/ui/pro.rs:274
 #, no-c-format
 msgid "Code"
 msgstr "啟用碼"
 
-#: src/ui/pro.rs:263 src/ui/pro.rs:337
+#: src/ui/pro.rs:311 src/ui/pro.rs:393
 #, no-c-format
 msgid "Activate"
 msgstr "啟用"
 
-#: src/ui/pro.rs:325
+#: src/ui/pro.rs:374
 #, no-c-format
 msgid "Jellyfesh Pro is on."
 msgstr "Jellyfesh Pro 已開啟。"
 
-#: src/ui/pro.rs:359
+#: src/ui/pro.rs:415
 #, no-c-format
 msgid "Remove the Code?"
 msgstr "移除啟用碼？"
 
-#: src/ui/pro.rs:361
+#: src/ui/pro.rs:417
 #, no-c-format
 msgid "Pro features stop until you enter a code or buy Jellyfesh Pro."
 msgstr "在你輸入啟用碼或購買 Jellyfesh Pro 之前，Pro 功能將停止。"
 
-#: src/ui/pro.rs:365
+#: src/ui/pro.rs:421
 #, no-c-format
 msgid "Remove Code"
 msgstr "移除啟用碼"
+
+#: src/ui/prosignin.rs:40 src/ui/prosignin.rs:63 src/ui/prosignin.rs:143
+#, no-c-format
+msgid "Sign In This Device"
+msgstr "在此裝置上登入"
+
+#: src/ui/prosignin.rs:46
+#, no-c-format
+msgid ""
+"Your Jellyfesh Pro code now signs in the devices it is used on, so that the "
+"seller can see and limit where it is used."
+msgstr ""
+"你的 Jellyfesh Pro 啟用碼現在需要在使用它的裝置上登入，以便賣家查看並限制它的"
+"使用範圍。"
+
+#: src/ui/prosignin.rs:49
+#, no-c-format
+msgid ""
+"If you sign in, the Jellyfesh Pro server keeps this device’s system and "
+"model, the Jellyfesh version, the IP address and the place it suggests, and "
+"the times of the first sign-in and the last check, and it counts how often "
+"the code is used each day. It never gets the code itself or anything about "
+"your music."
+msgstr ""
+"登入後，Jellyfesh Pro 伺服器會保存此裝置的系統和型號、Jellyfesh 版本、IP 位址"
+"及其對應的大概位置，以及首次登入和最後一次檢查的時間，並統計啟用碼每天的使用"
+"次數。它絕不會收到啟用碼本身，也不會收到任何關於你的音樂的資訊。"
+
+#: src/ui/prosignin.rs:123
+#, no-c-format
+msgid ""
+"Jellyfesh Pro stays on until {date} without it, then pauses until you sign "
+"in. Your music and everything else go on as before."
+msgstr ""
+"不登入的話，Jellyfesh Pro 將保持開啟至 {date}，之後會暫停，直到你登入。你的音"
+"樂和其他功能都照常使用。"
+
+#: src/ui/prosignin.rs:127
+#, no-c-format
+msgid ""
+"Jellyfesh Pro is paused until you sign in. Your music and everything else go "
+"on as before."
+msgstr "在你登入之前，Jellyfesh Pro 會暫停。你的音樂和其他功能都照常使用。"
+
+#: src/ui/prosignin.rs:141
+#, no-c-format
+msgid "Signing In…"
+msgstr "正在登入…"
 
 #: src/ui/quality.rs:29
 #, no-c-format
@@ -3947,10 +4011,12 @@ msgstr ""
 #, no-c-format
 msgid ""
 "A Pro code is checked against a public list on GitHub. The check sends no "
-"code and nothing that identifies you; without a code, nothing is downloaded."
+"code and nothing that identifies you; without a code, nothing is downloaded. "
+"If the code signs devices in, Jellyfesh asks you first."
 msgstr ""
 "Pro 啟用碼會與 GitHub 上的公開清單核對。檢查時不會傳送啟用碼，也不會傳送任何"
-"能識別你的資訊；沒有啟用碼時，不會下載任何內容。"
+"能識別你的資訊；沒有啟用碼時，不會下載任何內容。如果啟用碼需要在裝置上登入，"
+"Jellyfesh 會先詢問你。"
 
 #: src/ui/welcome.rs:138
 #, no-c-format

@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: jellyfesh\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-29 11:48+0000\n"
+"POT-Creation-Date: 2026-12-29 11:50+0000\n"
 "PO-Revision-Date: 2026-11-08 12:00+0000\n"
 "Last-Translator: the Jellyfesh authors\n"
 "Language-Team: Japanese\n"
@@ -35,7 +35,7 @@ msgstr "終了"
 msgid "Jellyfesh icon"
 msgstr "Jellyfesh のアイコン"
 
-#: src/ui/about.rs:165 src/ui/extensions.rs:640 src/ui/sources_ui.rs:262
+#: src/ui/about.rs:165 src/ui/extensions.rs:648 src/ui/sources_ui.rs:262
 #, no-c-format
 msgid "Version {version}"
 msgstr "バージョン {version}"
@@ -65,12 +65,12 @@ msgstr "ウェブサイト"
 msgid "Third-Party Licences"
 msgstr "サードパーティのライセンス"
 
-#: src/ui/about.rs:252 src/ui/pro.rs:144
+#: src/ui/about.rs:252 src/ui/pro.rs:153
 #, no-c-format
 msgid "Licence Agreement"
 msgstr "使用許諾契約"
 
-#: src/ui/about.rs:253 src/ui/pro.rs:145
+#: src/ui/about.rs:253 src/ui/pro.rs:154
 #, no-c-format
 msgid "Privacy Policy"
 msgstr "プライバシーポリシー"
@@ -114,7 +114,7 @@ msgstr "リリースを表示"
 msgid "Check for Updates Automatically"
 msgstr "アップデートを自動的に確認"
 
-#: src/ui/about.rs:340 src/ui/extensions.rs:245 src/ui/pro.rs:301
+#: src/ui/about.rs:340 src/ui/extensions.rs:252 src/ui/pro.rs:349
 #, no-c-format
 msgid "Checking…"
 msgstr "確認しています…"
@@ -142,11 +142,11 @@ msgstr "プレイリストとして保存"
 #: src/ui/actions.rs:164 src/ui/actions.rs:867 src/ui/actions.rs:954
 #: src/ui/actions.rs:985 src/ui/ailyrics.rs:31 src/ui/ailyrics.rs:55
 #: src/ui/downloads_prefs.rs:205 src/ui/downloadsheet.rs:180
-#: src/ui/extensions.rs:425 src/ui/extensions.rs:454 src/ui/gathering.rs:75
+#: src/ui/extensions.rs:433 src/ui/extensions.rs:462 src/ui/gathering.rs:75
 #: src/ui/importsheet.rs:70 src/ui/nowplaying/making.rs:69
 #: src/ui/nowplaying/queue.rs:261 src/ui/pages/downloads.rs:221
 #: src/ui/pages/downloads.rs:299 src/ui/pages/playlists.rs:168
-#: src/ui/prefs.rs:1867 src/ui/pro.rs:262 src/ui/pro.rs:364
+#: src/ui/prefs.rs:1867 src/ui/pro.rs:310 src/ui/pro.rs:420
 #: src/ui/shortcuts.rs:231 src/ui/sortsheet.rs:450 src/ui/sources_ui.rs:501
 #: src/ui/sources_ui.rs:847
 #, no-c-format
@@ -225,7 +225,7 @@ msgstr "アーティストへ移動"
 msgid "Create Synced Lyrics"
 msgstr "同期歌詞を作成"
 
-#: src/ui/actions.rs:361 src/ui/downloadsheet.rs:181 src/ui/extensions.rs:424
+#: src/ui/actions.rs:361 src/ui/downloadsheet.rs:181 src/ui/extensions.rs:432
 #: src/ui/nowplaying/making.rs:144 src/ui/pages/sources.rs:128
 #: src/ui/sortsheet.rs:449
 #, no-c-format
@@ -375,7 +375,7 @@ msgstr "この歌詞を削除しますか？"
 msgid "You can make them again."
 msgstr "もう一度作成できます。"
 
-#: src/ui/ailyrics.rs:56 src/ui/extensions.rs:455
+#: src/ui/ailyrics.rs:56 src/ui/extensions.rs:463
 #, no-c-format
 msgid "Delete"
 msgstr "削除"
@@ -1011,113 +1011,118 @@ msgstr "拡張機能がインストールされていません"
 msgid "Install an extension from a .jfpkg file."
 msgstr ".jfpkg ファイルから拡張機能をインストールします。"
 
-#: src/ui/extensions.rs:247
+#: src/ui/extensions.rs:244 src/ui/pro.rs:206
+#, no-c-format
+msgid "Sign In This Device…"
+msgstr "このデバイスでサインイン…"
+
+#: src/ui/extensions.rs:254
 #, no-c-format
 msgid "Check Again"
 msgstr "もう一度確認"
 
-#: src/ui/extensions.rs:256
+#: src/ui/extensions.rs:263
 #, no-c-format
 msgid "Remove Code…"
 msgstr "コードを削除…"
 
-#: src/ui/extensions.rs:289 src/ui/pro.rs:189
+#: src/ui/extensions.rs:297 src/ui/pro.rs:218
 #, no-c-format
 msgid "Enter Code…"
 msgstr "コードを入力…"
 
-#: src/ui/extensions.rs:365
+#: src/ui/extensions.rs:373
 #, no-c-format
 msgid "Downloading… {percent}%"
 msgstr "ダウンロード中… {percent}%"
 
-#: src/ui/extensions.rs:372
+#: src/ui/extensions.rs:380
 #, no-c-format
 msgid "Ready"
 msgstr "準備完了"
 
-#: src/ui/extensions.rs:426
+#: src/ui/extensions.rs:434
 #, no-c-format
 msgid "Delete…"
 msgstr "削除…"
 
-#: src/ui/extensions.rs:451
+#: src/ui/extensions.rs:459
 #, no-c-format
 msgid "Delete the {model} Model?"
 msgstr "{model} モデルを削除しますか？"
 
-#: src/ui/extensions.rs:452
+#: src/ui/extensions.rs:460
 #, no-c-format
 msgid "You can download it again."
 msgstr "もう一度ダウンロードできます。"
 
-#: src/ui/extensions.rs:517 src/ui/sources_ui.rs:175
+#: src/ui/extensions.rs:525 src/ui/sources_ui.rs:175
 #, no-c-format
 msgid "Enabled"
 msgstr "有効"
 
-#: src/ui/extensions.rs:534 src/ui/sortsheet.rs:401
+#: src/ui/extensions.rs:542 src/ui/sortsheet.rs:401
 #, no-c-format
 msgid "Part of Jellyfesh Pro."
 msgstr "Jellyfesh Pro に含まれます。"
 
-#: src/ui/extensions.rs:536
+#: src/ui/extensions.rs:544
 #, no-c-format
 msgid "Learn More…"
 msgstr "詳しく見る…"
 
-#: src/ui/extensions.rs:584 src/ui/extensions.rs:596
+#: src/ui/extensions.rs:592 src/ui/extensions.rs:604
 #, no-c-format
 msgid "On-Device Models"
 msgstr "デバイス上のモデル"
 
-#: src/ui/extensions.rs:604
+#: src/ui/extensions.rs:612
 #, no-c-format
 msgid "Clear Sorting Results"
 msgstr "分類結果を消去"
 
-#: src/ui/extensions.rs:610
+#: src/ui/extensions.rs:618
 #, no-c-format
 msgid "Sorting Results Cleared"
 msgstr "分類結果を消去しました"
 
-#: src/ui/extensions.rs:622
+#: src/ui/extensions.rs:630
 #, no-c-format
 msgid "Sending Audio"
 msgstr "音声の送信"
 
-#: src/ui/extensions.rs:627
+#: src/ui/extensions.rs:635
 #, no-c-format
 msgid "Stop Allowing"
 msgstr "許可を取り消す"
 
-#: src/ui/extensions.rs:647
+#: src/ui/extensions.rs:655
 #, no-c-format
 msgid "Reset to Defaults"
 msgstr "デフォルトに戻す"
 
-#: src/ui/extensions.rs:668 src/ui/extensions.rs:669 src/ui/sources_ui.rs:269
+#: src/ui/extensions.rs:676 src/ui/extensions.rs:677 src/ui/sources_ui.rs:269
 #: src/ui/sources_ui.rs:270
 #, no-c-format
 msgid "Uninstall…"
 msgstr "アンインストール…"
 
-#: src/ui/extensions.rs:690 src/ui/sources_ui.rs:201
+#: src/ui/extensions.rs:698 src/ui/sources_ui.rs:201
 #, no-c-format
 msgid "Account"
 msgstr "アカウント"
 
-#: src/ui/extensions.rs:693
+#: src/ui/extensions.rs:701
 #, no-c-format
 msgid "API Key Added"
 msgstr "API キーを追加済み"
 
-#: src/ui/extensions.rs:695 src/ui/pages/sources.rs:42 src/ui/sources_ui.rs:523
+#: src/ui/extensions.rs:703 src/ui/pages/sources.rs:42 src/ui/sources_ui.rs:523
 #, no-c-format
 msgid "Signed in as {account}"
 msgstr "{account} としてサインイン中"
 
-#: src/ui/extensions.rs:698 src/ui/sources_ui.rs:210 src/ui/sources_ui.rs:322
+#: src/ui/extensions.rs:706 src/ui/sources_ui.rs:210 src/ui/sources_ui.rs:322
 #: src/ui/sources_ui.rs:431
 #, no-c-format
 msgid "Sign Out"
@@ -3058,7 +3063,14 @@ msgstr "このコードは期限切れです。"
 msgid "This code works until {date}."
 msgstr "このコードは {date} まで使えます。"
 
-#: src/ui/pro.rs:49
+#: src/ui/pro.rs:48
+#, no-c-format
+msgid "Sign in this device by {date} to keep Pro on."
+msgstr ""
+"Pro をオンのままにするには、{date} までにこのデバイスでサインインしてくださ"
+"い。"
+
+#: src/ui/pro.rs:57
 #, no-c-format
 msgid ""
 "Entering a code signs this device in with the Jellyfesh Pro server: "
@@ -3073,59 +3085,61 @@ msgstr ""
 "送信し、サーバーには IP アドレスとおおよその場所がわかります。起動時の確認で"
 "も再度問い合わせます。「コードを削除」でこのデバイスはサインアウトします。"
 
-#: src/ui/pro.rs:52
+#: src/ui/pro.rs:60
 #, no-c-format
 msgid ""
 "Jellyfesh checks a code by downloading the public list of valid codes; it "
-"sends nothing about you or the code."
+"sends nothing about you or the code. If the code signs devices in, Jellyfesh "
+"asks you first."
 msgstr ""
 "Jellyfesh は、有効なコードの公開一覧をダウンロードしてコードを確認します。あ"
-"なたやコードに関する情報は何も送信しません。"
+"なたやコードに関する情報は何も送信しません。コードがデバイスでのサインインを"
+"必要とする場合は、先に確認します。"
 
-#: src/ui/pro.rs:76 src/ui/welcome.rs:54
+#: src/ui/pro.rs:84 src/ui/welcome.rs:54
 #, no-c-format
 msgid "Pro features are free in this preview build."
 msgstr "このプレビュー版では、Pro の機能は無料です。"
 
-#: src/ui/pro.rs:77
+#: src/ui/pro.rs:85
 #, no-c-format
 msgid "Jellyfesh Pro · Purchased"
 msgstr "Jellyfesh Pro · 購入済み"
 
-#: src/ui/pro.rs:83
+#: src/ui/pro.rs:91
 #, no-c-format
 msgid "Pro is on · code …-{suffix} · checked today"
 msgstr "Pro はオン · コード …-{suffix} · 今日確認済み"
 
-#: src/ui/pro.rs:91
+#: src/ui/pro.rs:99
 #, no-c-format
 msgid "Pro is on · code …-{suffix} · checked {date}"
 msgstr "Pro はオン · コード …-{suffix} · {date} に確認済み"
 
-#: src/ui/pro.rs:99
+#: src/ui/pro.rs:107
 #, no-c-format
 msgid "Pro is on · code …-{suffix} · signed in on this device · checked today"
 msgstr ""
 "Pro はオン · コード …-{suffix} · このデバイスでサインイン中 · 今日確認済み"
 
-#: src/ui/pro.rs:107
+#: src/ui/pro.rs:115
 #, no-c-format
 msgid "Pro is on · code …-{suffix} · signed in on this device · checked {date}"
 msgstr ""
 "Pro はオン · コード …-{suffix} · このデバイスでサインイン中 · {date} に確認済"
 "み"
 
-#: src/ui/pro.rs:110
+#: src/ui/pro.rs:118
 #, no-c-format
 msgid "Checking your code…"
 msgstr "コードを確認しています…"
 
-#: src/ui/pro.rs:112
+#: src/ui/pro.rs:120
 #, no-c-format
 msgid "Couldn’t check your code; Pro stays on until {date}."
 msgstr "コードを確認できませんでした。Pro は {date} までオンのままです。"
 
-#: src/ui/pro.rs:116
+#: src/ui/pro.rs:124
 #, no-c-format
 msgid ""
 "Pro is paused: connect to the internet so Jellyfesh can check your code."
@@ -3133,14 +3147,14 @@ msgstr ""
 "Pro は一時停止中です。Jellyfesh がコードを確認できるよう、インターネットに接"
 "続してください。"
 
-#: src/ui/pro.rs:119
+#: src/ui/pro.rs:127
 #, no-c-format
 msgid "Pro is paused: Jellyfesh couldn’t get the code list. Try again later."
 msgstr ""
 "Pro は一時停止中です。Jellyfesh はコードの一覧を取得できませんでした。後でも"
 "う一度お試しください。"
 
-#: src/ui/pro.rs:122
+#: src/ui/pro.rs:130
 #, no-c-format
 msgid ""
 "Pro is paused: the code list couldn’t be verified. Update Jellyfesh, then "
@@ -3149,17 +3163,24 @@ msgstr ""
 "Pro は一時停止中です。コードの一覧を検証できませんでした。Jellyfesh をアップ"
 "デートしてから、もう一度お試しください。"
 
-#: src/ui/pro.rs:124
+#: src/ui/pro.rs:132
+#, no-c-format
+msgid "Pro is paused: sign in this device to use your code."
+msgstr ""
+"Pro は一時停止中です。コードを使うには、このデバイスでサインインしてくださ"
+"い。"
+
+#: src/ui/pro.rs:133
 #, no-c-format
 msgid "This code was removed, so Pro is off."
 msgstr "このコードは削除されたため、Pro はオフです。"
 
-#: src/ui/pro.rs:126
+#: src/ui/pro.rs:135
 #, no-c-format
 msgid "This code expired on {date}, so Pro is off."
 msgstr "このコードは {date} に期限が切れたため、Pro はオフです。"
 
-#: src/ui/pro.rs:130
+#: src/ui/pro.rs:139
 #, no-c-format
 msgid ""
 "This device was signed out of this code, so Pro is off. Enter the code again "
@@ -3168,22 +3189,22 @@ msgstr ""
 "このデバイスはこのコードからサインアウトされたため、Pro はオフです。もう一度"
 "サインインするには、コードを入力し直してください。"
 
-#: src/ui/pro.rs:132
+#: src/ui/pro.rs:141
 #, no-c-format
 msgid "AI Lyrics, AI Sorting and Customize are part of Jellyfesh Pro."
 msgstr "AI 歌詞、AI 分類、カスタマイズは Jellyfesh Pro の機能です。"
 
-#: src/ui/pro.rs:148
+#: src/ui/pro.rs:157
 #, no-c-format
 msgid "Terms of Sale"
 msgstr "販売条件"
 
-#: src/ui/pro.rs:166 src/ui/pro.rs:172 src/ui/welcome.rs:121
+#: src/ui/pro.rs:175 src/ui/pro.rs:181 src/ui/welcome.rs:121
 #, no-c-format
 msgid "Jellyfesh Pro"
 msgstr "Jellyfesh Pro"
 
-#: src/ui/pro.rs:179 src/ui/welcome.rs:123
+#: src/ui/pro.rs:188 src/ui/welcome.rs:123
 #, no-c-format
 msgid ""
 "AI Lyrics makes synced lyrics for any song. AI Sorting groups a playlist by "
@@ -3194,47 +3215,100 @@ msgstr ""
 "手、スタイル、ムードでグループ分けします。カスタマイズでは、角、ガラス、書"
 "体、歌詞、レイアウトを自分好みにできます。"
 
-#: src/ui/pro.rs:200
+#: src/ui/pro.rs:231 src/ui/prosignin.rs:62
 #, no-c-format
 msgid "Not Now"
 msgstr "後で"
 
-#: src/ui/pro.rs:237
+#: src/ui/pro.rs:269
 #, no-c-format
 msgid "Enter Code"
 msgstr "コードを入力"
 
-#: src/ui/pro.rs:242
+#: src/ui/pro.rs:274
 #, no-c-format
 msgid "Code"
 msgstr "コード"
 
-#: src/ui/pro.rs:263 src/ui/pro.rs:337
+#: src/ui/pro.rs:311 src/ui/pro.rs:393
 #, no-c-format
 msgid "Activate"
 msgstr "有効にする"
 
-#: src/ui/pro.rs:325
+#: src/ui/pro.rs:374
 #, no-c-format
 msgid "Jellyfesh Pro is on."
 msgstr "Jellyfesh Pro がオンになりました。"
 
-#: src/ui/pro.rs:359
+#: src/ui/pro.rs:415
 #, no-c-format
 msgid "Remove the Code?"
 msgstr "コードを削除しますか？"
 
-#: src/ui/pro.rs:361
+#: src/ui/pro.rs:417
 #, no-c-format
 msgid "Pro features stop until you enter a code or buy Jellyfesh Pro."
 msgstr ""
 "コードを入力するか Jellyfesh Pro を購入するまで、Pro の機能は使えなくなりま"
 "す。"
 
-#: src/ui/pro.rs:365
+#: src/ui/pro.rs:421
 #, no-c-format
 msgid "Remove Code"
 msgstr "コードを削除"
+
+#: src/ui/prosignin.rs:40 src/ui/prosignin.rs:63 src/ui/prosignin.rs:143
+#, no-c-format
+msgid "Sign In This Device"
+msgstr "このデバイスでサインイン"
+
+#: src/ui/prosignin.rs:46
+#, no-c-format
+msgid ""
+"Your Jellyfesh Pro code now signs in the devices it is used on, so that the "
+"seller can see and limit where it is used."
+msgstr ""
+"お使いの Jellyfesh Pro のコードは、使うデバイスでサインインするようになりまし"
+"た。販売者が、コードがどこで使われているかを確認し、デバイスの数を制限できる"
+"ようにするためです。"
+
+#: src/ui/prosignin.rs:49
+#, no-c-format
+msgid ""
+"If you sign in, the Jellyfesh Pro server keeps this device’s system and "
+"model, the Jellyfesh version, the IP address and the place it suggests, and "
+"the times of the first sign-in and the last check, and it counts how often "
+"the code is used each day. It never gets the code itself or anything about "
+"your music."
+msgstr ""
+"サインインすると、Jellyfesh Pro サーバーは、このデバイスのシステムとモデル、"
+"Jellyfesh のバージョン、IP アドレスとそこから推定される場所、最初のサインイン"
+"と最後の確認の日時を保存し、コードが 1 日に何回使われたかを数えます。コードそ"
+"のものや音楽に関する情報は送られません。"
+
+#: src/ui/prosignin.rs:123
+#, no-c-format
+msgid ""
+"Jellyfesh Pro stays on until {date} without it, then pauses until you sign "
+"in. Your music and everything else go on as before."
+msgstr ""
+"サインインしなくても、Jellyfesh Pro は {date} までオンのままです。その後は、"
+"サインインするまで一時停止します。音楽もほかの機能も、これまでどおり使えま"
+"す。"
+
+#: src/ui/prosignin.rs:127
+#, no-c-format
+msgid ""
+"Jellyfesh Pro is paused until you sign in. Your music and everything else go "
+"on as before."
+msgstr ""
+"サインインするまで、Jellyfesh Pro は一時停止しています。音楽もほかの機能も、"
+"これまでどおり使えます。"
+
+#: src/ui/prosignin.rs:141
+#, no-c-format
+msgid "Signing In…"
+msgstr "サインイン中…"
 
 #: src/ui/quality.rs:29
 #, no-c-format
@@ -4014,10 +4088,12 @@ msgstr ""
 #, no-c-format
 msgid ""
 "A Pro code is checked against a public list on GitHub. The check sends no "
-"code and nothing that identifies you; without a code, nothing is downloaded."
+"code and nothing that identifies you; without a code, nothing is downloaded. "
+"If the code signs devices in, Jellyfesh asks you first."
 msgstr ""
 "Pro のコードは GitHub 上の公開一覧と照合されます。確認ではコードも、あなたを"
 "識別する情報も送信しません。コードがなければ、何もダウンロードされません。"
+"コードがデバイスでのサインインを必要とする場合は、先に確認します。"
 
 #: src/ui/welcome.rs:138
 #, no-c-format
