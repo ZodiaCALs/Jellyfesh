@@ -42,7 +42,15 @@ tested on any OS.
   progress take the accent (`ThemeBrushes`), dialogs are the app's sheet with its buttons
   (`Styles/Dialogs.xaml`: WinUI's own template fills the button Enter presses, a Cancel too, with an
   accent rectangle no resource changes), the title bar's Back is the app's round button (WinUI looks
-  its style up as `TitleBarBackButtonStyle`) and shows while there is a page to go back to.
+  its style up as `TitleBarBackButtonStyle`) and shows while there is a page to go back to. A dialog opens in a
+  popup, which has Windows' appearance and accent: `ShellPlatform.ShowAsync` gives it the window's theme and
+  the same colours (`ThemeBrushes.ApplyToControls`).
+* **What an `x:Bind` function is given is never null.** The code the XAML compiler makes does not call the
+  function again when its argument becomes null, so a note that went left its line behind, empty. A view model
+  says an empty string there, or has a bool beside it; `BindingsTests` looks at every use.
+* **Windows' own text size** makes every font larger, small ones more than large ones, and leaves a line's height as
+  it was set. Where one is set (the lyrics, the mini player's lines) it is for the font as it shows
+  (`Theming/TextScale`, `Drawing/TextSizes`).
 * **Notices** (`Views/NoticePanel`) stand on the app's glass in the middle of the title bar's row,
   clear of titles and buttons (under the top bar, and under the title bar when there is less than 240 epx
   between its buttons), whatever they say, in place of the coloured InfoBars. A source's list on its way uses
@@ -109,13 +117,18 @@ tested on any OS.
   the taskbar; clicking that button brings it back and closes the mini player. Closed by the person with
   Open When the Window Is Closed on, closing the mini player quits.
 * **Clean edges.** The window draws nothing of its own (`Platform/ClearWindow`): a `SystemBackdrop` that
-  draws nothing, an erased background with no opacity, and blur behind an empty region. What shows is
-  XAML: acrylic in the shape (`SystemBackdropElement`), Rounded, Square, Capsule or a circle, anti-aliased.
-  The clear corners still take a click, and there is no shadow.
+  draws nothing, no frame (`WM_NCCALCSIZE`: a tool window keeps 3 px of one otherwise), an erased background with
+  no opacity, and blur behind an empty region. What shows is XAML: acrylic in the shape
+  (`SystemBackdropElement`), Rounded, Square, Capsule or a circle, anti-aliased. The clear corners still take a
+  click, and there is no shadow. A backdrop of one's own overrides `OnDefaultSystemBackdropConfigurationChanged`:
+  WinUI's fails without a target when the theme or the active window changes, and that ends the app.
 * **Its lengths** are the core's (`Core/MiniWindow`, checked against the contract); `Drawing/MiniPlaces`
   says where its parts stand, `MiniEdge` what a drag at its edge does, `MiniDesktop` where it opens on
   which display and at which scale, `EdgeHiding` when it slides past the screen's edge and comes back at
-  its tab. It keeps its place in the device's preferences.
+  its tab: at an edge it came to by itself (it opened there, or its display went) it shows until the person
+  has been at it. It keeps its place in the device's preferences.
+* **Its lines** are 1.2 em high, as the core's rooms are made for them; with Windows' larger text the line being
+  sung takes the artist's place, and larger still the title is alone (`MiniPlaces.LinesIn`).
 * **One menu** (`Shell/MiniPlayerMenu`) with Settings' choices (`MiniWindowViewModel`).
 
 ### The shortcut keys (ADR-0052)
@@ -776,6 +789,10 @@ for the shortcut keys: CI packs it from this repository without the release key,
 app takes it as an unofficial plugin (only in a run started by hand: it takes minutes).
 The second run is then in Japanese (`JF_SMOKE_LANGUAGE`), on CI with Windows' text at
 130 %, and its pictures (`ja-…`) are the ones to look at for words that do not fit.
+This build has no plugins of its own, so the rows that Settings › Sources and the plugin guide
+have for a release's are pictured with stand-ins (`Shell/SmokeDialogs`). Beside the shapes a run
+fails for a picture that does not load, a dialog that is not in the window, and a switch in
+another colour than the theme's.
 
 ```powershell
 pwsh platforms/windows/scripts/build.ps1 -Architectures x64
@@ -800,6 +817,9 @@ pwsh platforms/windows/scripts/smoke-test.ps1
   animation over its remaining time, so no app code runs per frame even then.
   The window's monotonic clock is `Stopwatch` with an offset measured once
   against `MonotonicNowNs()` (both count QueryPerformanceCounter ticks).
+* **Pictures** are loaded by file URIs from `FileUris`, never from `Uri.AbsoluteUri`: WinUI reads each escaped
+  byte as a character of its own, so a cover in a folder with a Chinese name or an é (the person's Windows
+  name, for one) would not be found.
 * **Lists.** Albums and playlists are `GridView`s with fixed tile sizes,
   artists, songs and favourites `ListView`s; every row is a placeholder until its
   page of the core's query arrives, and thumbnails are requested at the drawn
