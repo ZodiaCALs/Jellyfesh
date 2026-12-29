@@ -232,14 +232,18 @@ public class ButtonStylesTests
     [Fact]
     public void Every_design_token_the_app_names_is_in_its_table()
     {
-        // One that is not there fails only when its view is made: v0.1.2's first mini player did not open.
+        // One that is not there fails only when it is asked for, and ends the app: v0.1.2's first mini player did not
+        // open, and a later one could not slide past the screen's edge. So every text that begins like a token counts,
+        // also one chosen by a condition.
         var table = File.ReadAllText(Path.Combine(AppXaml.Folder, "Theming", "TokenValues.cs"));
         var known = Regex.Matches(table, "\\[\"([A-Z][\\w.]*)\"\\] = ").Select(m => m.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
-        var code = new Regex("TokenValues\\.Number\\(\"([\\w.]+)\"", RegexOptions.CultureInvariant);
+        var groups = string.Join('|', known.Select(key => key.Split('.')[0]).Distinct().Order(StringComparer.Ordinal));
+        var code = new Regex($"(?<!\\$)\"((?:{groups})\\.[A-Z0-9]\\w*)\"", RegexOptions.CultureInvariant);
         var xaml = new Regex(@"\{th:Token Key=([\w.]+)", RegexOptions.CultureInvariant);
-        var used = AppXaml.Files("*.cs").SelectMany(p => code.Matches(File.ReadAllText(p)).Select(m => (Path: p, Key: m.Groups[1].Value)))
+        var used = AppXaml.Files("*.cs").Where(p => Path.GetFileName(p) != "TokenValues.cs").SelectMany(p => code.Matches(File.ReadAllText(p)).Select(m => (Path: p, Key: m.Groups[1].Value)))
             .Concat(AppXaml.Files("*.xaml").SelectMany(p => xaml.Matches(File.ReadAllText(p)).Select(m => (Path: p, Key: m.Groups[1].Value))))
             .ToList();
+        Assert.Contains(used, u => u.Key == "MiniWindow.SlideOutMs");
         Assert.True(used.Count > 60, $"found {used.Count} names");
         Assert.All(used, u => Assert.True(known.Contains(u.Key), $"{Path.GetRelativePath(AppXaml.Folder, u.Path)} names the token {u.Key}, which TokenValues does not have"));
     }

@@ -58,6 +58,8 @@ internal static class TokenValues
         ["MiniWindow.Scrim"] = Tokens.MiniWindow.Scrim,
         ["MiniWindow.HideDelayMs"] = Tokens.MiniWindow.HideDelayMs,
         ["MiniWindow.ShowDelayMs"] = Tokens.MiniWindow.ShowDelayMs,
+        ["MiniWindow.SlideInMs"] = Tokens.MiniWindow.SlideInMs,
+        ["MiniWindow.SlideOutMs"] = Tokens.MiniWindow.SlideOutMs,
         ["Lyrics.LineSize"] = Tokens.Lyrics.Line.Size,
         ["Lyrics.LineHeight"] = Tokens.Lyrics.Line.LineHeight,
         ["Lyrics.CjkLineHeight"] = Tokens.Lyrics.LineCjkLineHeight,
