@@ -62,6 +62,12 @@ could read, and may differ.
   daily quotas apply: when heartbeat mode fails, Radio plays your liked
   songs and asks again later.
 
+* **Asks for little** (from 0.0.14, ADR-0053): what NetEase answered stays in
+  the plugin's memory for a while (`src/kept.rs`): songs of a list, an album
+  or an artist ten minutes, the account's lists two, the daily songs half an
+  hour, lyrics an hour. Refresh in Jellyfesh asks again; signing in or out
+  forgets it all, and nothing of it is written to disk.
+
 Not yet: comments, whose path was not found, and details of albums and
 artists. There is no Open in NetEase Cloud
 Music either: a song has an encrypted id for the API and a numeric one for

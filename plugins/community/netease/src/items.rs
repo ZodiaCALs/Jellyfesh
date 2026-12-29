@@ -81,12 +81,23 @@ pub fn folder(id: &str, title: &str) -> Item {
 }
 
 fn art(item: &mut Item, pic_url: Option<&str>) {
-    api::remember_cover(&item.id, pic_url);
     item.artwork = pic_url.and_then(|url| api::image(url, ITEM_ART));
 }
 
 /// Why the account cannot play a song, if it cannot, from its privilege.
 pub fn unplayable(song: &Song, privilege: Option<&Privilege>) -> Option<Unplayable> {
+    // Whether NetEase has the rights is known from the privilege: `noCopyrightRcmd` also comes with
+    // songs that play (the account's own upload of one, for example).
+    if privilege.is_some_and(|p| p.st.is_none_or(|st| st >= 0) && p.pl.is_some_and(|pl| pl > 0)) {
+        return None;
+    }
+    // "Because of rights, not available in your region for now."
+    if privilege.is_some_and(|p| p.toast) {
+        return Some(Unplayable {
+            reason: UnplayableReason::Region,
+            message: Some("NetEase Cloud Music does not offer this track in your region".into()),
+        });
+    }
     if song.no_copyright.as_ref().is_some_and(|v| !v.is_null()) {
         return Some(Unplayable {
             reason: UnplayableReason::Unavailable,
@@ -150,18 +161,6 @@ pub fn track(song: &Song, privilege: Option<&Privilege>) -> Option<Item> {
         item.unplayable = Some(reason);
     }
     Some(item)
-}
-
-/// Songs as track items, with privileges from a separate list where the
-/// answer has one.
-pub fn tracks(songs: &[Song], privileges: &[Privilege]) -> Vec<Item> {
-    songs
-        .iter()
-        .filter_map(|song| {
-            let privilege = privileges.iter().find(|p| p.id == song.id);
-            track(song, privilege)
-        })
-        .collect()
 }
 
 /// An album item.
@@ -248,6 +247,7 @@ mod tests {
             st: Some(0),
             pl: Some(128_000),
             maxbr: Some(999_000),
+            toast: false,
         };
         assert!(unplayable(&free, Some(&ok)).is_none());
         assert!(unplayable(&free, None).is_none(), "unknown: the stream decides");
@@ -290,11 +290,25 @@ mod tests {
             UnplayableReason::Unavailable
         );
 
-        let no_rights = song(json!({ "id": 1, "noCopyrightRcmd": { "type": 1 } }));
+        let region = Privilege {
+            pl: Some(0),
+            toast: true,
+            ..ok.clone()
+        };
         assert_eq!(
-            unplayable(&no_rights, Some(&ok)).unwrap().reason,
-            UnplayableReason::Unavailable
+            unplayable(&free, Some(&region)).unwrap().reason,
+            UnplayableReason::Region
         );
+
+        // The hint that NetEase has no rights counts where the privilege does not say it plays.
+        let no_rights = song(json!({ "id": 1, "noCopyrightRcmd": { "type": 1 } }));
+        assert!(unplayable(&no_rights, Some(&ok)).is_none());
+        for privilege in [None, Some(&gone), Some(&blocked)] {
+            assert_eq!(
+                unplayable(&no_rights, privilege).unwrap().message.as_deref(),
+                Some("NetEase Cloud Music has no rights to this track")
+            );
+        }
     }
 
     #[test]

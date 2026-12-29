@@ -1,6 +1,6 @@
 id = "community.unofficial.netease"
 name = "NetEase Cloud Music (Unofficial)"
-version = "0.1.6"
+version = "0.1.7"
 api_version = "1.4"
 author = "ZodiaCALs"
 description = "Unofficial community plugin, not made or endorsed by NetEase or Jellyfesh. Plays only what your account may play. Not yet tested against the live service."
@@ -13,8 +13,9 @@ auth = ["qr"]
 # The web player's API (music.163.com) and the hosts of its streams and
 # pictures (m701.music.126.net, p1.music.126.net, …). Nothing else.
 allow = ["music.163.com", "*.music.126.net"]
-# Browsing a page takes one or two requests; stay well below the host's cap.
-max_rps = 5
+# Three at once, then three a second: a page takes one or two requests, and
+# NetEase answers "too frequent" (405) to more than it likes (ADR-0053).
+max_rps = 3
 
 [settings]
 schema = "settings.schema.json"

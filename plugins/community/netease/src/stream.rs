@@ -24,12 +24,12 @@
 
 use jf_plugin_sdk::prelude::*;
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::json;
 
 use crate::api;
 use crate::catalog;
 use crate::items::Id;
-use crate::model::UrlInfo;
+use crate::model::{Entries, UrlInfo};
 
 /// Keep a margin before the URL's own expiry.
 const EXPIRY_MARGIN_MS: u64 = 60_000;
@@ -65,7 +65,7 @@ pub fn level_of(quality: Quality) -> StreamLevel {
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
 struct UrlAnswer {
-    data: Vec<Value>,
+    data: Entries<UrlInfo>,
 }
 
 /// Asks for the stream of song `id`: the current endpoint first, the older
@@ -73,18 +73,20 @@ struct UrlAnswer {
 fn url_info(id: u64, wanted: StreamLevel) -> Result<UrlInfo> {
     let (level, bit_rate) = level(wanted);
     let ids = format!("[{id}]");
-    let first = api::call_as::<UrlAnswer>(
+    let first = api::call::<UrlAnswer>(
         "/song/enhance/player/url/v1",
         json!({ "ids": ids, "level": level, "encodeType": "flac" }),
     );
     let answer = match first {
-        Ok(answer) if !answer.data.is_empty() => answer,
+        Ok(answer) if answer.data.given > 0 => answer,
         Err(error @ (PluginError::AuthRequired | PluginError::RateLimited | PluginError::Network(_))) => {
             return Err(error);
         }
-        _ => api::call_as::<UrlAnswer>("/song/enhance/player/url", json!({ "ids": ids, "br": bit_rate }))?,
+        _ => api::call::<UrlAnswer>("/song/enhance/player/url", json!({ "ids": ids, "br": bit_rate }))?,
     };
-    catalog::list_of::<UrlInfo>(Value::Array(answer.data))
+    answer
+        .data
+        .list
         .into_iter()
         .find(|info| info.id == id || info.id == 0)
         .ok_or(PluginError::NotFound)
@@ -180,7 +182,7 @@ pub fn grant_for(item: &Item, level: StreamLevel, purpose: Purpose) -> Result<Gr
     };
     let mut song_ms = item.duration_ms.map(u64::from);
     if song_ms.is_none() && info.time.is_some() {
-        song_ms = catalog::song(id)?.dt.and_then(|d| u64::try_from(d).ok());
+        song_ms = catalog::song(id)?.item.duration_ms.map(u64::from);
     }
     if is_preview(&info, song_ms) {
         return Err(PluginError::service(match purpose {
@@ -280,7 +282,7 @@ pub fn download(item: &Item, quality: DownloadQuality) -> Result<DownloadInfo> {
 mod tests {
     use super::*;
 
-    fn info(value: Value) -> UrlInfo {
+    fn info(value: serde_json::Value) -> UrlInfo {
         serde_json::from_value(value).unwrap()
     }
 

@@ -39,8 +39,12 @@ const RESOLVE_TIMEOUT: Duration = Duration::from_secs(10);
 /// What one plugin call may still spend on HTTP.
 #[derive(Debug, Clone)]
 pub(crate) struct NetBudget {
-    /// The call's wall-clock deadline.
+    /// The call's wall-clock deadline. Waiting for the request rate moves it.
     pub deadline: Instant,
+    /// How long the call waited for the request rate (`max_rps`).
+    pub paced: Duration,
+    /// How long it may.
+    pub pacing: Duration,
     /// Response bytes received so far in this call.
     pub received: u64,
     /// After a `maker.make` call read the song's audio: the only origins its
@@ -67,6 +71,8 @@ pub(crate) struct HttpClient {
     agent: ureq::Agent,
     allowlist: Arc<RwLock<Allowlist>>,
     limiter: Mutex<TokenBucket>,
+    /// Until when the service asked to be left alone (`Retry-After`).
+    busy_until: Mutex<Option<Instant>>,
 }
 
 impl HttpClient {
@@ -100,7 +106,16 @@ impl HttpClient {
             agent: ureq::Agent::with_parts(config, DefaultConnector::new(), resolver),
             allowlist,
             limiter: Mutex::new(TokenBucket::new(max_rps)),
+            busy_until: Mutex::new(None),
         }
+    }
+
+    /// How much longer the service asked to be left alone, if it did.
+    pub(crate) fn retry_after(&self) -> Option<Duration> {
+        let until = (*self.busy_until.lock())?;
+        until
+            .checked_duration_since(Instant::now())
+            .filter(|left| !left.is_zero())
     }
 
     /// Whether `url` is covered by the allowlist (used for URLs the plugin
@@ -121,7 +136,7 @@ impl HttpClient {
         let timeout = request.timeout_ms.map_or(MAX_TIMEOUT, |ms| {
             Duration::from_millis(u64::from(ms)).min(MAX_TIMEOUT)
         });
-        let deadline = budget.deadline.min(started + timeout);
+        let mut deadline = budget.deadline.min(started + timeout);
 
         if request.body.len() > MAX_REQUEST_BODY {
             return Err(HttpError::InvalidRequest(
@@ -164,7 +179,7 @@ impl HttpClient {
                 }
             }
             self.allowlist.read().check(&url).map_err(HttpError::NotAllowed)?;
-            self.wait_for_token(deadline)?;
+            deadline += self.wait_for_token(budget)?;
             let remaining = deadline.saturating_duration_since(Instant::now());
             if remaining.is_zero() {
                 return Err(HttpError::Timeout);
@@ -246,6 +261,15 @@ impl HttpClient {
                 continue;
             }
 
+            if matches!(status, 429 | 503)
+                && let Some(wait) = response
+                    .headers()
+                    .get(http::header::RETRY_AFTER)
+                    .and_then(|v| jf_plugin_model::http::retry_after(v.to_str().ok()?))
+            {
+                *self.busy_until.lock() = Instant::now().checked_add(wait);
+            }
+
             let left = MAX_PER_CALL.saturating_sub(budget.received);
             let limit = MAX_RESPONSE.min(left);
             if response
@@ -277,18 +301,25 @@ impl HttpClient {
         Err(HttpError::TooManyRedirects)
     }
 
-    fn wait_for_token(&self, deadline: Instant) -> Result<(), HttpError> {
+    /// Waits until the plugin's request rate lets it send, and says how long that took. The wait
+    /// is the host's doing, so it counts neither as the call's time nor as the request's. A call
+    /// may wait only so long in all: one that needs more has run out of time. It is never told
+    /// that the service is busy, because the service was not asked.
+    fn wait_for_token(&self, budget: &mut NetBudget) -> Result<Duration, HttpError> {
+        let mut waited = Duration::ZERO;
         loop {
-            let wait = self.limiter.lock().take(Instant::now());
-            match wait {
-                None => return Ok(()),
-                Some(wait) => {
-                    if Instant::now() + wait > deadline {
-                        return Err(HttpError::RateLimited);
-                    }
-                    std::thread::sleep(wait);
-                }
+            let Some(wait) = self.limiter.lock().take(Instant::now()) else {
+                return Ok(waited);
+            };
+            if budget.paced + wait > budget.pacing {
+                return Err(HttpError::Timeout);
             }
+            let started = Instant::now();
+            std::thread::sleep(wait);
+            let slept = started.elapsed();
+            budget.paced += slept;
+            budget.deadline += slept;
+            waited += slept;
         }
     }
 }

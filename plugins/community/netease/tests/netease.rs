@@ -6,7 +6,9 @@
 //! they show the plugin speaks the protocol as its author understands it,
 //! not that NetEase answers that way today (see the README).
 
+mod busy;
 mod mock;
+mod requests;
 
 use std::path::Path;
 
@@ -178,7 +180,7 @@ fn the_published_allowlist_is_two_hosts() {
             .any(|r| r.matches_fixed("interface.music.163.com", 443))
     );
     assert!(manifest.referenced_settings().is_empty());
-    assert_eq!(manifest.max_rps, 5);
+    assert_eq!(manifest.max_rps, 3);
     assert!(!manifest.official_claim);
     assert!(!manifest.id.starts_with("org.jellyfesh."));
 }
@@ -633,13 +635,41 @@ fn the_library_needs_a_sign_in() {
     let expected: Vec<String> = (1001..=1007).map(|id| format!("ncm:tr:{id}")).collect();
     assert_eq!(seen, expected, "in the playlist's order");
     assert_eq!(mock.calls("/v6/playlist/detail"), 1);
-    assert_eq!(mock.calls("/v3/song/detail"), 3);
+    assert_eq!(
+        mock.calls("/v3/song/detail"),
+        1,
+        "the first page asked for the songs of the others too"
+    );
+    assert!(mock.violations().is_empty(), "{:?}", mock.violations());
+}
+
+/// An account whose playlists do not have the liked songs among them: their ids, which NetEase
+/// gives in no order.
+#[test]
+fn liked_songs_without_their_playlist() {
+    let mock = quick_mock();
+    mock.change(|library| library["playlists"][0]["specialType"] = json!(0));
+    let env = env_for(&mock);
+    sign_in(&env);
+    let liked = recv(env.host.library_likes(ID, ItemKind::Track, page(2))).unwrap();
+    assert_eq!(ids(&liked), ["ncm:tr:1001", "ncm:tr:1002"]);
+    let rest = recv(
+        env.host
+            .library_likes(ID, ItemKind::Track, next_page(liked.next, 2)),
+    )
+    .unwrap();
+    assert_eq!(ids(&rest), ["ncm:tr:1007"]);
+    assert_eq!(mock.calls("/song/like/get"), 1);
+    assert_eq!(mock.calls("/v3/song/detail"), 1);
     assert!(mock.violations().is_empty(), "{:?}", mock.violations());
 }
 
 #[test]
 fn albums_and_artists() {
-    let mock = quick_mock();
+    let mock = Mock::with(|state| {
+        state.qr_script = vec![803];
+        state.bare_songs = true;
+    });
     let env = env_for(&mock);
     sign_in(&env);
     let album = recv(env.host.browse(
@@ -914,9 +944,9 @@ fn levels_map_to_netease_levels() {
     );
 }
 
-/// The library (ADR-0024): the liked songs for Favourites, newest first (a
-/// first page asks NetEase again, later pages slice the ids it fetched), and
-/// the account's own playlists, then the saved ones as followed.
+/// The library (ADR-0024): the liked songs for Favourites, the one liked last
+/// first, and the account's own playlists, then the saved ones as followed.
+/// All of it is asked for once (ADR-0053).
 #[test]
 fn likes_and_playlists_for_the_library() {
     let mock = quick_mock();
@@ -927,12 +957,6 @@ fn likes_and_playlists_for_the_library() {
     );
     sign_in(&env);
     mock.clear();
-    let liked_asked = || {
-        mock.decoded()
-            .iter()
-            .filter(|d| d.endpoint == "/song/like/get")
-            .count()
-    };
     let first = recv(env.host.library_likes(ID, ItemKind::Track, page(2))).unwrap();
     assert_eq!(ids(&first), ["ncm:tr:1002", "ncm:tr:1001"]);
     assert_eq!((first.next.as_deref(), first.total), (Some("2"), Some(3)));
@@ -943,9 +967,15 @@ fn likes_and_playlists_for_the_library() {
     .unwrap();
     assert_eq!(ids(&rest), ["ncm:tr:1007"]);
     assert_eq!(rest.next, None);
-    assert_eq!(liked_asked(), 1, "a later page slices the ids already fetched");
     recv(env.host.library_likes(ID, ItemKind::Track, page(2))).unwrap();
-    assert_eq!(liked_asked(), 2, "a first page (a refresh) asks again");
+    assert_eq!(
+        mock.calls("/user/playlist"),
+        1,
+        "the account's playlists say which are the liked songs"
+    );
+    assert_eq!(mock.calls("/v6/playlist/detail"), 1);
+    assert_eq!(mock.calls("/v3/song/detail"), 1);
+    assert_eq!(mock.calls("/song/like/get"), 0, "it gives them in no order");
     // Saved albums and followed artists, paged by the service.
     let albums = recv(env.host.library_likes(ID, ItemKind::Album, page(1))).unwrap();
     assert_eq!(ids(&albums), ["ncm:al:702"]);
@@ -987,6 +1017,9 @@ fn likes_and_playlists_for_the_library() {
     assert_eq!(lists.total, Some(2));
     let one = recv(env.host.library_playlists(ID, page(1))).unwrap();
     assert_eq!((one.entries.len(), one.next.as_deref()), (1, Some("1")));
+    for once in ["/user/playlist", "/album/sublist", "/artist/sublist"] {
+        assert_eq!(mock.calls(once), 1, "{once}");
+    }
     assert!(mock.violations().is_empty(), "{:?}", mock.violations());
 }
 
@@ -1077,27 +1110,34 @@ fn credits_without_a_time_start_the_song() {
     );
 }
 
+/// Word by word, with the translation and the romanisation in tracks of their own.
 #[test]
-fn word_timed_lyrics_come_as_enhanced_lrc() {
+fn word_timed_lyrics() {
     let mock = quick_mock();
     let env = env_for(&mock);
     let words = recv(env.host.lyrics(ID, track(1003))).unwrap().expect("lyrics");
-    assert_eq!(words.format, LyricFormat::Elrc);
-    assert_eq!(words.text, include_str!("golden/1003.elrc"));
+    assert_eq!(words.format, LyricFormat::Ttml);
+    assert_eq!(words.text, include_str!("golden/1003-words.ttml"));
     let asked = mock
         .decoded()
         .into_iter()
         .rfind(|d| d.endpoint == "/song/lyric/v1")
         .unwrap();
-    assert_eq!(
-        (asked.params["yv"].clone(), asked.params["ytv"].clone()),
-        (json!(-1), json!(-1))
-    );
-    // Without translations: the words alone.
+    for flag in ["yv", "ytv", "yrv"] {
+        assert_eq!(asked.params[flag], -1, "{flag}");
+    }
+    let japanese = recv(env.host.lyrics(ID, track(1011))).unwrap().expect("lyrics");
+    assert_eq!(japanese.format, LyricFormat::Ttml);
+    assert_eq!(japanese.text, include_str!("golden/1011-words.ttml"));
+    // Without translations: the words alone, as enhanced LRC.
     let (env, info) = with_mock(dir(), PACKAGE, &mock.server, json!({ "translations": false }));
     let alone = recv(env.host.lyrics(&info.id, track(1003))).unwrap().unwrap();
-    assert!(!alone.text.contains("灯笼"), "{}", alone.text);
-    assert_eq!(alone.text.lines().count(), 3);
+    assert_eq!(alone.format, LyricFormat::Elrc);
+    assert_eq!(alone.text, include_str!("golden/1003.elrc"));
+    // The romanisation stays.
+    let japanese = recv(env.host.lyrics(&info.id, track(1011))).unwrap().unwrap();
+    assert_eq!(japanese.format, LyricFormat::Ttml);
+    assert!(japanese.text.contains("yozora") && !japanese.text.contains("夜空中的星"));
 }
 
 #[test]
@@ -1246,10 +1286,11 @@ fn an_expired_session_asks_to_sign_in_again() {
     )
     .unwrap();
     mock.expire_sessions();
+    // The first thing NetEase is asked for (the playlists were, with the liked songs).
     assert_eq!(
         plugin_error(recv(env.host.browse(
             ID,
-            Some(item(ItemKind::Folder, "ncm:f:playlists", "x")),
+            Some(item(ItemKind::Folder, "ncm:f:albums", "x")),
             page(10)
         ))),
         PluginError::AuthRequired
@@ -1291,7 +1332,10 @@ fn assert_covers(items: &[Item], what: &str) {
 
 #[test]
 fn discover_signed_out_then_in() {
-    let mock = quick_mock();
+    let mock = Mock::with(|state| {
+        state.qr_script = vec![803];
+        state.bare_songs = true;
+    });
     let env = env_for(&mock);
     let titles = |shelves: &[jf_plugin_host::Shelf]| -> Vec<String> {
         shelves.iter().map(|s| s.title.clone()).collect()
@@ -1322,6 +1366,12 @@ fn discover_signed_out_then_in() {
         3,
         "privileges for the daily songs that came without, and the new songs (signed out, then in)"
     );
+    // The daily picks had one of the two new songs already: only the other was asked for.
+    let asked = mock
+        .decoded()
+        .into_iter()
+        .rfind(|d| d.endpoint == "/v3/song/detail");
+    assert_eq!(asked.unwrap().params["c"], "[{\"id\":1004}]");
     assert_eq!(daily.more.as_deref(), Some("ncm:f:daily"));
     let recommended = &shelves[1];
     assert_eq!(recommended.items[0].id, "ncm:pl:5001");

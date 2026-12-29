@@ -133,7 +133,7 @@ pub fn plugin_error_text(error: &PluginError) -> String {
         PluginError::AuthRequired => "you need to log in".into(),
         PluginError::NotFound => "not found".into(),
         PluginError::InvalidInput(text) => text.clone(),
-        PluginError::RateLimited => "the service asked to slow down".into(),
+        PluginError::RateLimited => "the service is busy; try again in a minute".into(),
         PluginError::Network(text) => format!("network error: {text}"),
         PluginError::Service(text) => text.clone(),
         PluginError::Internal(text) => format!("plugin error: {text}"),

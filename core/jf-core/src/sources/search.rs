@@ -35,14 +35,17 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use crossbeam_channel::{Receiver, RecvError, RecvTimeoutError, Select, Sender, TryRecvError};
+use jf_plugin_host::patience::Hold;
 use jf_plugin_host::{Cancel, ItemPage, PageRequest, Reply, SearchFilters};
 
 use super::Ctx;
 use super::convert::{self, Answer};
 use crate::types::{CommandId, ItemKind, SearchGroup, SearchUpdate, SourceItem};
 
-/// How long a search waits for a newer one before asking the sources.
-const SETTLE: Duration = Duration::from_millis(100);
+/// How long a search waits for a newer one before asking the sources: about
+/// as long as from one key to the next. Services count requests, and each
+/// search is one per kind (ADR-0053); the library's answer does not wait.
+const SETTLE: Duration = Duration::from_millis(300);
 /// The kinds each source is asked for, each on its own, in its tab's order.
 const KINDS: [ItemKind; 4] = [
     ItemKind::Track,
@@ -120,6 +123,8 @@ fn run(ctx: &Ctx, jobs: &Receiver<SearchJob>) {
 /// What a source answered so far, kind by kind.
 struct Asked {
     plugin: String,
+    /// Drops what the source has not begun to answer.
+    cancel: Cancel,
     /// Its terms let its results merge with others'.
     merged: bool,
     /// Kinds that have not answered yet.
@@ -147,24 +152,17 @@ struct Merged {
     sent_groups: Vec<Vec<SearchGroup>>,
 }
 
-/// Runs one search; returns a newer job if one arrived meanwhile.
-fn search(ctx: &Ctx, job: &SearchJob, jobs: &Receiver<SearchJob>, recent: &mut Recent) -> Option<SearchJob> {
-    let cancel = Cancel::new();
-    let newer = ask(ctx, job, jobs, recent, &cancel);
-    // Whatever this search asked that has not started is of no use now: a
-    // newer search's calls would wait behind it (a plugin runs one call at
-    // a time).
-    cancel.cancel();
-    newer
+impl Drop for Asked {
+    /// Whatever a search asked that has not started is of no use once it is
+    /// over: a newer search's calls would wait behind it (a plugin runs one
+    /// call at a time).
+    fn drop(&mut self) {
+        self.cancel.cancel();
+    }
 }
 
-fn ask(
-    ctx: &Ctx,
-    job: &SearchJob,
-    jobs: &Receiver<SearchJob>,
-    recent: &mut Recent,
-    cancel: &Cancel,
-) -> Option<SearchJob> {
+/// Runs one search; returns a newer job if one arrived meanwhile.
+fn search(ctx: &Ctx, job: &SearchJob, jobs: &Receiver<SearchJob>, recent: &mut Recent) -> Option<SearchJob> {
     let answers: Vec<Answer> = job.library.iter().cloned().collect();
     let mut merged = Merged {
         sent: answers.iter().map(|a| a.rows.clone()).collect(),
@@ -176,6 +174,7 @@ fn ask(
         .iter()
         .map(|(plugin, merged)| Asked {
             plugin: plugin.clone(),
+            cancel: Cancel::new(),
             merged: *merged,
             left: KINDS.len(),
             pages: Vec::new(),
@@ -198,7 +197,7 @@ fn ask(
                     cursor: None,
                     limit: PER_KIND,
                 },
-                Some(cancel.clone()),
+                Some(asked[source].cancel.clone()),
             );
             pending.push((source, kind, reply));
         }
@@ -273,7 +272,13 @@ fn ask(
             }
             Ok(Err(error)) => {
                 ctx.note(&error);
-                entry.error.get_or_insert_with(|| error.to_string());
+                entry
+                    .error
+                    .get_or_insert_with(|| ctx.failure(&entry.plugin, &error));
+                if Hold::of(&error).is_some() {
+                    // It would say the same for the other kinds.
+                    entry.cancel.cancel();
+                }
                 kept
             }
             Err(_) => {

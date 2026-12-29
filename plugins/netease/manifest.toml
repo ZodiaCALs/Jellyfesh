@@ -1,6 +1,6 @@
 id = "org.jellyfesh.netease"
 name = "NetEase Cloud Music"
-version = "0.0.13"
+version = "0.0.14"
 api_version = "1.5"
 author = "Jellyfesh"
 description = "Your NetEase Cloud Music playlists, with your own open-platform developer credentials"
@@ -25,7 +25,10 @@ auth = ["qr"]
 # The open platform's API, and NetEase's audio servers (*.music.126.net is
 # not confirmed by the documentation; stream URLs elsewhere are refused).
 allow = ["openncm.music.163.com", "*.music.126.net"]
-max_rps = 5
+# Three at once, then three a second: a page is one or two requests, and
+# NetEase answers "too fast" (-447) to more than it likes. A long list is a
+# request for each hundred songs, read behind the music (ADR-0053).
+max_rps = 3
 
 [settings]
 schema = "settings.schema.json"

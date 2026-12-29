@@ -333,6 +333,14 @@ impl Session {
         }
     }
 
+    /// Adds the rest of a list whose first songs play already (its later pages, ADR-0053): at the
+    /// end, or, with shuffle on, shuffled together with the entries still to play. Returns the new
+    /// entries' uids.
+    pub fn extend_arriving(&mut self, entries: Vec<NewEntry>) -> Vec<u64> {
+        let tracks: Vec<TrackRef> = entries.into_iter().filter_map(|e| self.track_ref(e)).collect();
+        self.queue.extend_arriving(tracks)
+    }
+
     /// Removes an entry; true when it was the current one.
     pub fn remove(&mut self, uid: u64) -> Result<bool, QueueError> {
         Ok(self.queue.remove(uid)?.was_current)
@@ -725,6 +733,28 @@ mod tests {
         assert_eq!(s.next(Advance::Auto), None);
         assert_eq!(s.current().unwrap().id, "a");
         assert_eq!(titles(&s.snapshot().up_next), ["b", "c"]);
+    }
+
+    #[test]
+    fn the_rest_of_a_list_joins_the_queue_it_plays_in() {
+        let ids = |s: &Session| titles(&s.snapshot().up_next);
+        let mut s = Session::new(7);
+        s.play(vec![source("a", "X"), source("b", "X")], 0, false)
+            .unwrap();
+        assert_eq!(
+            s.extend_arriving(vec![source("c", "X"), source("d", "X")]).len(),
+            2
+        );
+        assert_eq!(ids(&s), ["b", "c", "d"], "at the end");
+        // Shuffled: among the songs still to play, never before the current one.
+        let mut s = Session::new(7);
+        s.play_shuffled(vec![source("a", "X"), source("b", "X")]).unwrap();
+        let playing = s.current().unwrap().id;
+        s.extend_arriving((0..20).map(|n| source(&n.to_string(), "X")).collect());
+        assert_eq!(s.current().unwrap().id, playing);
+        let next = ids(&s);
+        assert!(next.iter().any(|id| id.parse::<u32>().is_ok()), "{next:?}");
+        assert_eq!(s.snapshot().length, 22);
     }
 
     #[test]
