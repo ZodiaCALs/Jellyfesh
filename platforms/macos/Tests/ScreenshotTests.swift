@@ -63,6 +63,7 @@ final class ScreenshotTests: XCTestCase {
             await shootMiniPlayers(sample: sample, folder: folder)
             await shootShortcutKeys(folder: folder)
             await shootPluginGuide(folder: folder)
+            await shootSignInDevice(folder: folder)
             try finish(folder: folder, media: media)
             return
         }
@@ -151,6 +152,7 @@ final class ScreenshotTests: XCTestCase {
         await shootMiniPlayers(sample: sample, folder: folder)
         await shootShortcutKeys(folder: folder)
         await shootPluginGuide(folder: folder)
+        await shootSignInDevice(folder: folder)
         try finish(folder: folder, media: media)
     }
 
@@ -183,9 +185,23 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
-    /// A view by itself, in a window of its size.
-    private func shoot(_ content: some View, as name: String, size: CGSize, dark: Bool, folder: URL) async {
+    /// Sign In This Device, the Pro sheet and Enter Code (SignInDevicePictures.swift).
+    private func shootSignInDevice(folder: URL) async {
+        for shot in SignInDeviceShot.all {
+            let client = FakeCoreClient()
+            client.state.pro = shot.state
+            let model = AppModel(client: client)
+            model.start()
+            await shoot(SignInDeviceShotView(shot: shot).stores(model), as: shot.name, size: nil, dark: shot.dark,
+                        folder: folder)
+            model.shutdown()
+        }
+    }
+
+    /// A view by itself, in a window of its size (nil: the size it takes).
+    private func shoot(_ content: some View, as name: String, size: CGSize?, dark: Bool, folder: URL) async {
         let view = NSHostingView(rootView: content)
+        let size = size ?? view.fittingSize
         view.sizingOptions = []
         let window = NSWindow(contentRect: CGRect(origin: CGPoint(x: 20, y: 80), size: size), styleMask: [.borderless],
                               backing: .buffered, defer: false)
@@ -248,7 +264,8 @@ final class ScreenshotTests: XCTestCase {
     }
 
     /// The library's Home with the sample song playing, everything as the app starts.
-    private func putBack(_ model: AppModel, sample: SampleLibrary, props: SceneProps?, sources: SourcesState = .empty) {
+    private func putBack(_ model: AppModel, sample: SampleLibrary, props: SceneProps?, sources: SourcesState = .empty,
+                         pro: ProState = .inactive) {
         props?.pointedLyric = nil
         props?.locale = Locale(identifier: "en")
         if model.pluginGuide.shown { model.pluginGuide.close(settings: model.settings) }
@@ -258,7 +275,7 @@ final class ScreenshotTests: XCTestCase {
         model.settingsTab = .appearance
         model.router.path = []
         model.router.select(.home)
-        model.handle([sample.settings { _ in }, sample.look { _ in }, .sources(sources)]
+        model.handle([sample.settings { _ in }, sample.look { _ in }, .sources(sources), .pro(pro)]
                      + sample.events(backdrop: .artwork))
     }
 
@@ -374,11 +391,11 @@ final class ScreenshotTests: XCTestCase {
         if scenes {
             let settings = real.settings.current
             let look = real.look.state
-            let sources = real.sources.sources
+            let (sources, pro) = (real.sources.sources, real.pro.state)
             let frame = window.frame
             let props = SceneProps()
             for scene in ScreenshotScene.all where scene.inOwnWindow {
-                putBack(real, sample: sample, props: nil, sources: sources)
+                putBack(real, sample: sample, props: nil, sources: sources, pro: pro)
                 // By the app's appearance, as Settings changes it: the scene's window kept the first
                 // appearance it was given itself.
                 NSApplication.shared.appearance = NSAppearance(named: scene.dark ? .darkAqua : .aqua)
@@ -394,7 +411,7 @@ final class ScreenshotTests: XCTestCase {
                 note(Self.describe(window))
                 save(window.attachedSheet ?? window, as: folder.appendingPathComponent("\(scene.name)-sample-data.png"))
             }
-            putBack(real, sample: sample, props: nil, sources: sources)
+            putBack(real, sample: sample, props: nil, sources: sources, pro: pro)
             NSApplication.shared.appearance = nil
             window.setFrame(frame, display: true)
             real.handle([.settings(settings), .look(look)])

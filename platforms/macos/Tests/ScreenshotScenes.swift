@@ -79,8 +79,10 @@ struct ScreenshotScene {
     }
 
     private static func section(_ name: String, _ tab: SettingsTab, scrolled: CGFloat = 0, dark: Bool = false,
-                                size: CGSize = CGSize(width: 1180, height: 760), own: Bool = false) -> ScreenshotScene {
+                                size: CGSize = CGSize(width: 1180, height: 760), own: Bool = false,
+                                pro: ProState? = nil) -> ScreenshotScene {
         ScreenshotScene(name: name, size: size, dark: dark, scrolled: scrolled, inOwnWindow: own) { model, _, _ in
+            if let pro { model.handle([.pro(pro)]) }
             if tab == .sources || tab == .extensions { model.handle([.sources(PluginGuideSample.sources)]) }
             model.settingsTab = tab
             model.router.select(.settings)
@@ -100,6 +102,9 @@ struct ScreenshotScene {
         section("settings-sources-2-light", .sources, scrolled: 400),
         section("settings-extensions-light", .extensions),
         section("settings-about-light", .about),
+        section("sign-in-this-device-settings-light", .extensions, pro: SignInSample.state()),
+        section("sign-in-this-device-settings-dark", .extensions, dark: true, own: true,
+                pro: SignInSample.state(needed: true)),
         place("playlist-light", .playlists, route: .playlist(1)),
         place("sidebar-low-light", .home, size: CGSize(width: 1180, height: 628)),
         ScreenshotScene(name: "search-light") { model, sample, _ in

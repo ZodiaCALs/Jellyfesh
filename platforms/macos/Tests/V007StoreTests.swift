@@ -143,7 +143,7 @@ final class ProStoreTests: XCTestCase {
         XCTAssertEqual(ProText.problem(.expired), String(localized: "This code has expired."))
         // Settings says what entering a code sends, in builds that take codes.
         XCTAssertEqual(ProText.sent(state),
-                       String(localized: "Jellyfesh checks a code by downloading the public list of valid codes; it sends nothing about you or the code."))
+                       String(localized: "Jellyfesh checks a code by downloading the public list of valid codes; it sends nothing about you or the code. If the code signs devices in, Jellyfesh asks you first."))
         state.signsIn = true
         XCTAssertEqual(ProText.sent(state),
                        String(localized: "Entering a code signs this device in with the Jellyfesh Pro server: Jellyfesh sends it a fingerprint of the code (never the code), a random ID for this installation, the device’s system and model, and the Jellyfesh version, and the server sees your IP address and approximate location. Checks at launch ask it again. Remove Code signs this device out."))
