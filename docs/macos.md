@@ -83,8 +83,10 @@ has y downwards and the app's own functions for it turn AppKit's coordinates ove
 core said last about a long list (`GatheringStore`) and words it (`GatheringText`); `GatheringNotice` in
 `Views/Common/RefreshViews.swift` draws it at the window's top. The notice of a list that ended early goes
 after 10 seconds, not while the pointer, the keyboard's focus or VoiceOver is on it. VoiceOver hears each
-change of the words once. The Lyrics pane says "No Lyrics" only once the core has said so for that song
-(`LyricsStore.isKnown`): from a busy source they may come a minute later.
+change of the words once. It may stay for minutes, so it stands over the middle of the pages, and over Now
+Playing under its buttons (`ShellLayout.messages`), as messages do. The Lyrics pane says "No Lyrics" only
+once the core has said so for that song (`LyricsStore.isKnown`): from a busy source they may come a minute
+later.
 
 ### Settings
 
@@ -125,6 +127,11 @@ once, and Reduce Motion is as most people have it. GitHub's machines have Reduce
 Transparency on, which `scripts/build.sh --test` turns off there. Each picture is drawn twice, because
 their virtual displays sometimes leave a layer undrawn; `diagnostics.txt` says what was missing the first
 time.
+
+On their macOS 15 machines the window server leaves out more, at random and in both drawings: the fill of a
+card, a capsule's round ends, or a whole page with only the opaque middles of its buttons left. It is the
+picture: the app's layers are whole there. A scene can ask about a place (`looksAt`), and `diagnostics.txt`
+lists the layers the app has at it (`Tests/WindowLayers.swift`).
 
 ## v0.0.8: Jellyfesh Web's layout
 
