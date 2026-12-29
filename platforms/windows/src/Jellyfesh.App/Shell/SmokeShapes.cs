@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
+using Windows.Foundation;
 
 namespace Jellyfesh.App.Shell;
 
@@ -22,6 +23,7 @@ namespace Jellyfesh.App.Shell;
 internal sealed class SmokeShapes
 {
     private readonly SortedDictionary<string, string> _wrong = new(StringComparer.Ordinal);
+    private readonly SortedDictionary<string, string> _cut = new(StringComparer.Ordinal);
     private int _seen;
 
     /// <summary>
@@ -66,6 +68,12 @@ internal sealed class SmokeShapes
             AppLog.Write($"smoke test: not round: {what}: {how}");
         }
 
+        AppLog.Write($"smoke test: {_cut.Count} focus rings are cut");
+        foreach (var (what, how) in _cut)
+        {
+            AppLog.Write($"smoke test: a cut ring: {what}: {how}");
+        }
+
         if (_wrong.Count > 0)
         {
             throw new InvalidOperationException(
@@ -98,6 +106,11 @@ internal sealed class SmokeShapes
             _wrong.TryAdd("the focus ring of " + Describe(control), $"{control.FocusVisualMargin} around a round control (first seen: {where})");
         }
 
+        if (element is Control { ActualWidth: > 0, ActualHeight: > 0 } ringed && CutsRing(ringed) is { } cut)
+        {
+            _cut.TryAdd("the focus ring of " + Describe(ringed), $"{cut} (first seen: {where})");
+        }
+
         var children = VisualTreeHelper.GetChildrenCount(element);
         for (var i = 0; i < children; i++)
         {
@@ -112,6 +125,59 @@ internal sealed class SmokeShapes
         return control is { UseSystemFocusVisuals: true, IsTabStop: true }
             && control.CornerRadius.TopLeft >= (Math.Min(control.ActualWidth, control.ActualHeight) / 2) - 0.5
             && (margin.Left != margin.Top || margin.Left != margin.Right || margin.Left != margin.Bottom);
+    }
+
+    /// <summary>
+    /// What cuts the ring around a control that shows whole itself: the edge of what scrolls, at the end of its
+    /// scrolling (elsewhere a person scrolls on), or a card, whose corners clip what is in it.
+    /// </summary>
+    private static string? CutsRing(Control control)
+    {
+        var margin = control.FocusVisualMargin;
+        if (control is not { UseSystemFocusVisuals: true, IsTabStop: true } || margin is { Left: >= 0, Top: >= 0, Right: >= 0, Bottom: >= 0 })
+        {
+            return null;
+        }
+
+        for (var parent = VisualTreeHelper.GetParent(control); parent is not null; parent = VisualTreeHelper.GetParent(parent))
+        {
+            double width, height;
+            var (left, top, right, bottom) = (true, true, true, true);
+            if (parent is ScrollViewer scroller && !scroller.CanContentRenderOutsideBounds)
+            {
+                (width, height) = (scroller.ViewportWidth, scroller.ViewportHeight);
+                (left, right) = (scroller.HorizontalOffset < 1, scroller.HorizontalOffset > scroller.ScrollableWidth - 1);
+                (top, bottom) = (scroller.VerticalOffset < 1, scroller.VerticalOffset > scroller.ScrollableHeight - 1);
+            }
+            else if (parent is FrameworkElement card && Radii(card).Length > 0)
+            {
+                (width, height) = (card.ActualWidth, card.ActualHeight);
+            }
+            else
+            {
+                continue;
+            }
+
+            var own = control.TransformToVisual((UIElement)parent).TransformBounds(new Rect(0, 0, control.ActualWidth, control.ActualHeight));
+            if (own.Left < -0.5 || own.Top < -0.5 || own.Right > width + 0.5 || own.Bottom > height + 0.5)
+            {
+                return null; // part of it is out of sight too
+            }
+
+            string[] cut =
+            [
+                left && own.Left + margin.Left < -0.5 ? "left" : string.Empty,
+                top && own.Top + margin.Top < -0.5 ? "top" : string.Empty,
+                right && own.Right - margin.Right > width + 0.5 ? "right" : string.Empty,
+                bottom && own.Bottom - margin.Bottom > height + 0.5 ? "bottom" : string.Empty,
+            ];
+            if (cut.Any(side => side.Length > 0))
+            {
+                return $"cut by {Called((FrameworkElement)parent)} at its {string.Join(", ", cut.Where(side => side.Length > 0))}";
+            }
+        }
+
+        return null;
     }
 
     /// <summary>
