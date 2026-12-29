@@ -14,14 +14,14 @@
   <a href="https://github.com/ZodiaCALs/Jellyfesh/actions/workflows/web.yml"><img src="https://github.com/ZodiaCALs/Jellyfesh/actions/workflows/web.yml/badge.svg?branch=main" alt="Jellyfesh Web status"></a>
 </p>
 
-> **v0.1.1 "Refrain".** Crisp lyrics, a Show Translations button, artist
-> and album links and a turning record in Now Playing; any font on your
-> device, glass styles and the Fluid backdrop in Customize (Jellyfesh Pro);
-> Radio that reaches further, with Explore; a Download sheet at each
-> download; installers that let you choose where, and a welcome guide;
-> expiry dates for Pro codes; Refresh on every page; and faster switching.
-> Read the [release notes](docs/releases/v0.1.1.md) for what is new, what
-> has been tested and what is known not to work yet.
+> **v0.1.2 "Prelude".** An opening animation of the app icon; a guide to
+> managing plugins; a top bar with search, an icon rail and a compact Home; a
+> mini player in the layout, shape and size you like, which can hide at the
+> screen's edge (Jellyfesh Pro); lyrics that stay still, play from the line
+> you click and change softly; shortcut keys of your own (Jellyfesh Pro);
+> one shape for every button; and lists that wait for a busy service instead
+> of ending. Read the [release notes](docs/releases/v0.1.2.md) for what is
+> new, what has been tested and what is known not to work yet.
 
 <p align="center">
   <a href="https://zodiacals.github.io/Jellyfesh/#film"><img src="website/assets/video/jellyfesh-v0.1.1-refrain-play.jpg" width="720" alt="Play the Jellyfesh film, v0.1.1 Refrain, on the website"></a><br>
@@ -43,8 +43,8 @@
 - **Lyrics that follow every word.** Word-timed lyrics from LRC, enhanced
   LRC, TTML and WebVTT, with translations (shown or hidden from Now Playing)
   and romanization, synchronised to within about 10 ms of what you hear, in
-  crisp lines in Now Playing, a lyrics bar and a floating Desktop Lyrics
-  window.
+  crisp lines that stay still in Now Playing, a lyrics bar and a floating
+  Desktop Lyrics window. Click a line to play from there.
 - **AI Lyrics** (Pro). Synced lyrics for songs that have none, and timing
   for plain lyrics: on your device with an open Whisper model, or online
   with your own OpenAI, Groq or self-hosted key, only after you agree.
@@ -52,7 +52,8 @@
   mood on your device, then sort it or make a playlist for each group.
 - **Customize** (Pro). Corners, glass and its styles, aurora, any font on
   your device, text size, density, lyrics style and layout, the Fluid
-  backdrop and a turning vinyl record, applied live in every app.
+  backdrop and a turning vinyl record, applied live in every app, and
+  shortcut keys of your own on computers.
 - **Servers and services in one place.** Jellyfin, Navidrome and other
   Subsonic servers; QQ Music, Spotify and NetEase Cloud Music through
   official plugins; Apple Music on macOS. Sign in to Jellyfin from your
@@ -70,8 +71,12 @@
   tags you choose at each download or once in Settings, file names put
   together part by part, and the cover and lyrics saved beside each song.
   Pick the streaming quality from the player bar, up to Master and Hi-Res
-  where a source offers them, and keep a mini player above your other
-  windows.
+  where a source offers them.
+- **Your layout, your mini player.** The places in a sidebar, along the top
+  with the search field or in a narrow rail; Home in rows of covers or
+  compact. A mini player above your other windows as a card, a cover or a
+  bar, rounded, square or round, at any size; with Pro it hides at the
+  screen's edge until you point at it.
 - **Luminous design.** The colour of the cover fills the room: an aurora at
   the artwork's hue, glass where it helps, a Now Playing stage with large
   lyrics, artist and album names that open their pages and every control
@@ -82,8 +87,8 @@
   continuous, ReplayGain, a ten-band equalizer with presets, and output
   device switching while playing.
 - **Private and contained.** No account, no analytics and no tracking, and
-  nothing about you is sent anywhere unless you enter a Jellyfesh Pro code
-  in a build that uses the Jellyfesh Pro server. Every online source is a
+  nothing about you is sent anywhere unless you sign this device in with a
+  Jellyfesh Pro code. Every online source is a
   sandboxed WebAssembly plugin that can reach only the servers its manifest
   names, within strict CPU, memory and time limits; sign-ins are kept in
   your system's keychain.
@@ -94,7 +99,7 @@
 
 ## Platforms
 
-| App | Requirements | Status in v0.1.1 |
+| App | Requirements | Status in v0.1.2 |
 | --- | --- | --- |
 | **macOS** (SwiftUI) | macOS 14.2 or later, Apple silicon or Intel | Released. A disk image, or an installer package for you or for all users; built and tested by CI; signed and notarized when the release has the Apple signing secrets (the installer package also needs its Developer ID Installer secrets). |
 | **Windows** (WinUI 3, .NET 10) | Windows 10 version 1809 or later, x64 or Arm64 | Released. One installer, for you or for all users, in the folder you choose; built, tested and started by CI on every change; signed when the release has the Windows signing secrets. |
@@ -107,12 +112,15 @@ integration on every change (the Windows app is also started there), but
 this release's builds have not been run on physical devices; see the
 release notes' known limitations. Jellyfesh is free, Radio, downloads and
 QR sign-in included; **Jellyfesh Pro** adds AI Lyrics, AI Sorting and
-Customize, unlocked with a code in Settings › Extensions › Jellyfesh Pro.
-A code can have an expiry date and, in builds made with the Jellyfesh Pro
-server, a device limit
+Customize, and lets the mini player hide at the screen's edge. It is
+unlocked with a code in Settings › Extensions › Jellyfesh Pro. A code can
+have an expiry date and, when the seller uses the Jellyfesh Pro server, a
+device limit; Jellyfesh asks before it signs a device in with a code entered
+earlier
 ([ADR-0021](docs/adr/0021-jellyfesh-pro.md),
 [ADR-0032](docs/adr/0032-pro-codes.md),
-[ADR-0043](docs/adr/0043-pro-devices-limits-expiry-review.md)).
+[ADR-0043](docs/adr/0043-pro-devices-limits-expiry-review.md),
+[ADR-0054](docs/adr/0054-pro-sessions-and-the-control-panel.md)).
 
 ## Sources
 
