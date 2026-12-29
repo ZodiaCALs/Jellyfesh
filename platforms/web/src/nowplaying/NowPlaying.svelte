@@ -16,7 +16,7 @@
   // From v0.1.1 the Fluid backdrop too (ADR-0039, Pro: the look says which backdrop to draw).
   // ADR-0038: the artist names and the album under the title open their pages (the library's, or
   // the song's source's when it gave their ids; plain text otherwise), closing Now Playing; at the
-  // top right, Show Translations (while the lyrics have a translation; T on the keyboard) and Vinyl,
+  // top right, Show Translations (while the lyrics have a translation; it has a key) and Vinyl,
   // which turns the artwork into a record turning while music plays (Pro: the Pro sheet without
   // it; Vinyl.svelte).
   import { MediaQuery } from 'svelte/reactivity';

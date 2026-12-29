@@ -439,7 +439,7 @@ export function playingHeart(app: App, row: Row, toast: (text: string) => void):
 /**
  * Open Mini Player or Close Mini Player for the player bar's More (where the browser has
  * picture-in-picture windows): the bar's own button steps out of narrow bars (docs/ui.md, "Room
- * for the title"), and Ctrl+M does the same.
+ * for the title"), and its shortcut key does the same.
  */
 export function miniPlayerEntries(app: App): MenuEntry[] {
   const window = app.miniPlayer;

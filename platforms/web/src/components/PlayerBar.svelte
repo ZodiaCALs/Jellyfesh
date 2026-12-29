@@ -360,7 +360,7 @@
   /* Room for the title (v0.0.10): the title keeps at least its v0.0.9 room with the heart beside it
      (about 14 characters in a 1,000 px window). The tools fold in this order: below 1,100 px of
      bar the volume into its button (Ctrl+↑/↓ and the wheel over the button still change it); below
-     900 px the mini player button (More has Open Mini Player, and Ctrl+M); below 760 px, as in
+     900 px the mini player button (More has Open Mini Player, and it has a key); below 760 px, as in
      v0.0.9, Lyrics and Queue (Now Playing has both, and Ctrl+L and Ctrl+U); below 640 px the
      volume button. A 1,440 px window's bar (1,128 px beside the sidebar) has everything. */
   @container bar (max-width: 1099px) {

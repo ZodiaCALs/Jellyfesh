@@ -2,8 +2,8 @@
   // A page's Refresh (ADR-0044; docs/ui.md, "Refresh"): reads the page again from the library and
   // its sources (`onrefresh`, which ends once every part has answered), past what the page keeps:
   // a spinner turns meanwhile, and a part that failed says why, while the page keeps what it
-  // showed. Shift+R presses the Refresh of the page on screen (Ctrl+R is Repeat in Jellyfesh Web,
-  // and the browser keeps its own reload).
+  // showed. Its shortcut key, Shift+R unless the person chose another, presses the Refresh of the page
+  // on screen (Ctrl+R is Repeat in Jellyfesh Web, and the browser keeps its own reload).
   import { useApp } from '../lib/app';
   import { t } from '../lib/i18n/index.svelte';
   import { toast } from '../lib/state/toast.svelte';

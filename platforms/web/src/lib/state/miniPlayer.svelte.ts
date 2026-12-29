@@ -2,7 +2,7 @@
 // above other windows with the cover, the title and the artist, previous, play and next, a progress
 // line and the line being sung, in the layout and the size Settings › Appearance › Mini Player says. It is
 // a Document Picture-in-Picture window, which browsers offer on desktops only (Chrome and Edge 116+,
-// Firefox 151+); elsewhere (Safari, phones) its button is hidden and Ctrl+M does nothing. A page has
+// Firefox 151+); elsewhere (Safari, phones) its button is hidden and its key does nothing. A page has
 // one such window, so opening the mini player closes Desktop Lyrics and the other way round
 // (docs/ui.md, Allowed differences). It opens from a click or a key (the browser's rule) and closes from
 // its own button. A size the person drags it to becomes the setting's Custom (../miniSize.ts).
