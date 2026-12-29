@@ -425,6 +425,39 @@ final class MiniPlayerWindowTests: XCTestCase {
         XCTAssertTrue(panel.isVisible)
     }
 
+    /// The tab hears of the pointer that moves on it, each time it shows: it came under the pointer, or the
+    /// last one was hidden under it.
+    func testPointingAtTheTabBringsItBackEachTime() async throws {
+        let (host, _, model) = open(hiding())
+        defer { close(host, model) }
+        let panel = try XCTUnwrap(host.panel)
+        move(host, from: CGPoint(x: 600, y: 600), to: CGPoint(x: 66, y: 400))
+        let dock = try XCTUnwrap(host.dock)
+        for _ in 1...2 {
+            pointer = CGPoint(x: 700, y: 60)
+            await eventually { host.hiding.hidden && !panel.isVisible }
+            let tab = try XCTUnwrap(host.tab)
+            XCTAssertTrue(tab.isVisible)
+            await eventually { hoverView(in: tab.contentView) != nil }
+            let hover = try XCTUnwrap(hoverView(in: tab.contentView))
+            pointer = CGPoint(x: dock.tab.midX, y: dock.tab.midY)
+            hover.mouseMoved(with: try XCTUnwrap(NSEvent.mouseEvent(
+                with: .mouseMoved, location: NSPoint(x: dock.tab.width / 2, y: dock.tab.height / 2), modifierFlags: [],
+                timestamp: 0, windowNumber: tab.windowNumber, context: nil, eventNumber: 0, clickCount: 0, pressure: 0)))
+            await eventually { !host.hiding.hidden && panel.frame == dock.shown }
+            XCTAssertFalse(tab.isVisible)
+        }
+    }
+
+    /// What hears the pointer in a panel's content.
+    private func hoverView(in view: NSView?) -> PointerHoverReader.HoverView? {
+        if let found = view as? PointerHoverReader.HoverView { return found }
+        for part in view?.subviews ?? [] {
+            if let found = hoverView(in: part) { return found }
+        }
+        return nil
+    }
+
     func testWithoutProItNeverHides() async throws {
         let (host, _, model) = open()
         defer { close(host, model) }

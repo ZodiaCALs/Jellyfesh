@@ -60,8 +60,7 @@ final class MiniPlayerWindow: NSObject, MiniPlayerHost {
         var began = false
     }
 
-    /// `content` and `tab` make the window's view and its tab's the first time each shows; `menu` makes its
-    /// menu each time it opens.
+    /// `content` makes the window's view the first time it shows, `tab` its tab's and `menu` its menu each time.
     init(player: MiniPlayerStore, content: @escaping () -> AnyView, tab: @escaping () -> AnyView,
          menu: @escaping () -> NSMenu, still: @escaping () -> Bool,
          placeName: String? = MiniPlayerWindow.frameName) {
@@ -395,11 +394,9 @@ final class MiniPlayerWindow: NSObject, MiniPlayerHost {
 
     private func showTab() {
         guard hiding.hidden, player.shown, let dock else { return }
-        let tab = self.tab ?? {
-            let made = MiniPanel(host: self, content: tabContent())
-            made.title = String(localized: "Show Mini Player")
-            return made
-        }()
+        // A new one each time: the last one was hidden under the pointer, and may still think it is there.
+        let tab = MiniPanel(host: self, content: tabContent())
+        tab.title = String(localized: "Show Mini Player")
         self.tab = tab
         applyLevel()
         tab.setFrame(dock.tab, display: true)

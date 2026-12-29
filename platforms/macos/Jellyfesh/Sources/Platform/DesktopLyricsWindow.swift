@@ -69,7 +69,8 @@ final class DesktopLyricsWindow: DesktopLyricsHost {
 }
 
 /// Tells when the pointer enters and leaves a view, with a tracking area that stays active while
-/// Jellyfesh is not the active app (Desktop Lyrics floats over other apps).
+/// Jellyfesh is not the active app (Desktop Lyrics floats over other apps). It tells that the pointer is there
+/// each time it moves: a window that came under it, or was hidden under it before, may not hear of it entering.
 struct PointerHoverReader: NSViewRepresentable {
     var onChange: (Bool) -> Void
 
@@ -90,11 +91,16 @@ struct PointerHoverReader: NSViewRepresentable {
             super.viewDidMoveToWindow()
             guard window != nil, trackingAreas.isEmpty else { return }
             // In the visible rect, so it follows the view's size by itself.
-            addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+            addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .mouseMoved, .activeAlways,
+                                                                  .inVisibleRect],
                                            owner: self, userInfo: nil))
         }
 
         override func mouseEntered(with event: NSEvent) {
+            onChange?(true)
+        }
+
+        override func mouseMoved(with event: NSEvent) {
             onChange?(true)
         }
 
