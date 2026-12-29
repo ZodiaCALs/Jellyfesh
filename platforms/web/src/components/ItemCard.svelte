@@ -73,7 +73,7 @@
     onclick={() => onactivate(cover ?? null)}
     aria-label={t('Open {title}', { title: item.title })}
   >
-    <span class="cover" bind:this={cover}>
+    <span class="cover" class:round={(art?.item?.kind ?? item.kind) === 'Artist'} bind:this={cover}>
       {#if art === undefined}
         <Art {plugin} {item} size={168} radius="grid" />
       {:else}
@@ -151,6 +151,9 @@
     margin-bottom: 8px;
     border-radius: var(--jf-artwork-radius-grid);
     box-shadow: var(--jf-elevation-shadow-2);
+  }
+  .cover.round {
+    border-radius: var(--jf-radius-r-full);
   }
   .cover :global(.art) {
     width: 100%;
