@@ -214,10 +214,10 @@ test('a code’s page: its sessions and history from the Pro server, Sign Out, e
   await signIn(page);
   await expect(page.getByRole('link', { name: 'Pro server: answering' })).toBeVisible();
   // A code with a limit of 2 and an expiry.
-  const shown = await newCode(page, { note: 'Ana', limit: '2', expires: '2027-03-31' });
+  const shown = await newCode(page, { note: 'Ana', limit: '2', expires: '2099-03-31' });
   let made = (await published(fake)).codes[0] as any;
   expect(made.devices).toBe(2);
-  expect(made.expires_ms).toBe(Date.UTC(2027, 3, 1));
+  expect(made.expires_ms).toBe(Date.UTC(2099, 3, 1));
   expect(server.ops.find((o) => o.op === 'log')).toMatchObject({ hash: made.hash, kind: 'added' });
   // Two devices signed in, and one refused, as the server recorded them.
   device(server, made.hash, { device: '0123456789abcdef0123456789abcdef', model: 'Mac14,2', os: 'macOS 15.2', app: '0.1.1', ip: '203.0.113.7', country: 'NZ', city: 'Wellington', ago: 3 * 60_000 });
@@ -232,7 +232,7 @@ test('a code’s page: its sessions and history from the Pro server, Sign Out, e
   await expect(row(page, 'Ana')).toContainText('3 minutes ago');
   await page.getByRole('link', { name: 'Ana', exact: true }).click();
   await expect(heading(page, 'Code for Ana')).toBeVisible();
-  await expect(page.locator('#details')).toContainText('After 31 Mar 2027 (UTC)');
+  await expect(page.locator('#details')).toContainText('After 31 Mar 2099 (UTC)');
   await expect(page.locator('#details')).toContainText('2 of 2');
   // Every device with all it said, and when it was last used.
   const mac = row(page, 'Mac14,2');
@@ -255,12 +255,12 @@ test('a code’s page: its sessions and history from the Pro server, Sign Out, e
   await expect(history).toContainText('Signed out by you');
   // Extend the expiry, then remove it; raise the limit; change the note.
   await page.getByRole('button', { name: 'Edit Expiry' }).click();
-  await page.locator('#expiry-day').fill('2027-12-31');
+  await page.locator('#expiry-day').fill('2099-12-31');
   await dialog(page).getByRole('button', { name: 'Save Expiry' }).click();
-  await expect(message(page)).toContainText('Published: the code works through 31 Dec 2027.');
+  await expect(message(page)).toContainText('Published: the code works through 31 Dec 2099.');
   made = (await published(fake)).codes[0];
-  expect(made.expires_ms).toBe(Date.UTC(2028, 0, 1));
-  expect(server.ops.filter((o) => o.op === 'log').at(-1)).toMatchObject({ kind: 'expiry', from: Date.UTC(2027, 3, 1), to: Date.UTC(2028, 0, 1) });
+  expect(made.expires_ms).toBe(Date.UTC(2100, 0, 1));
+  expect(server.ops.filter((o) => o.op === 'log').at(-1)).toMatchObject({ kind: 'expiry', from: Date.UTC(2099, 3, 1), to: Date.UTC(2100, 0, 1) });
   // The focus is back where it was.
   await expect(page.getByRole('button', { name: 'Edit Expiry' })).toBeFocused();
   await page.getByRole('button', { name: 'Edit Expiry' }).click();
