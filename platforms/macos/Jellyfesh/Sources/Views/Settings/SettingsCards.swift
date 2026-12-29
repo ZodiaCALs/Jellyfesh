@@ -1,7 +1,9 @@
 // Settings drawn as Jellyfesh Web draws them (ADR-0023, docs/ui.md "Settings"; Luminous): each
 // group a card of the Mist tint with `r-2xl` corners and `shadow-1` (`surfaceCard`), its heading
 // inside; rows of a label with a line of help and the control at the end, at least 60 pt high,
-// hairlines between them. A section's cards scroll under the page's title and tabs.
+// hairlines between them. A section's cards scroll under the page's title and tabs. A plugin is a row
+// that opens (SettingsDisclosureStyle), with its settings as rows under it. The plugin guide's sheet
+// has the same cards.
 
 import SwiftUI
 
@@ -14,13 +16,13 @@ struct SettingsCardsColumn<Content: View>: View {
             VStack(alignment: .leading, spacing: Tokens.Space.s5) {
                 content
             }
-            // The page insets grouped forms by their own margin; cards take it here, so their edges
-            // line up with the title.
-            .padding(.horizontal, SettingsPage.formInset)
+            // Their edges line up with the title, and their shadows are not cut.
+            .padding(.horizontal, SettingsPage.cardMargin)
             .padding(.top, Tokens.Space.s5)
             .padding(.bottom, Tokens.Space.s7)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .clearScrollTrack()
     }
 }
 
@@ -56,7 +58,8 @@ struct SettingsCard<Content: View, Accessory: View>: View {
                 content
             }
         }
-        .padding(.top, Tokens.Space.s5)
+        // Rows alone stand in the card's middle.
+        .padding(.top, title == nil && note == nil ? Tokens.Space.s2 : Tokens.Space.s5)
         .padding(.horizontal, Tokens.Space.s6)
         .padding(.bottom, Tokens.Space.s2)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -135,12 +138,16 @@ extension SettingsRow {
 /// A switch row: the label and its help, and the switch at the end, after the Pro badge of a switch that
 /// needs Jellyfesh Pro while Pro is inactive.
 struct SettingsToggleRow: View {
-    var title: LocalizedStringKey
-    var help: LocalizedStringKey?
+    var title: Text
+    var help: Text?
     var badged: Bool
     @Binding var isOn: Bool
 
     init(_ title: LocalizedStringKey, help: LocalizedStringKey? = nil, badged: Bool = false, isOn: Binding<Bool>) {
+        self.init(title: Text(title), help: help.map { Text($0) }, badged: badged, isOn: isOn)
+    }
+
+    init(title: Text, help: Text?, badged: Bool = false, isOn: Binding<Bool>) {
         self.title = title
         self.help = help
         self.badged = badged
@@ -148,13 +155,13 @@ struct SettingsToggleRow: View {
     }
 
     var body: some View {
-        SettingsRow(title, help: help) {
+        SettingsRow(title: title, help: help) {
             HStack(spacing: Tokens.Space.s2) {
                 if badged {
                     ProBadge()
                 }
                 Toggle(isOn: $isOn) {
-                    Text(title)
+                    title
                 }
                 .toggleStyle(.switch)
                 .labelsHidden()
@@ -172,6 +179,151 @@ struct SettingsDivider: View {
         Rectangle()
             .fill(palette[Tokens.Line.lineSoft])
             .frame(height: 1)
+            .accessibilityHidden(true)
+    }
+}
+
+/// Rows of the same kind, one under another with hairlines between them.
+struct SettingsRows<Item: Identifiable, Row: View>: View {
+    var items: [Item]
+    @ViewBuilder var row: (Item) -> Row
+
+    init(_ items: [Item], @ViewBuilder row: @escaping (Item) -> Row) {
+        self.items = items
+        self.row = row
+    }
+
+    var body: some View {
+        ForEach(items) { item in
+            if item.id != items.first?.id {
+                SettingsDivider()
+            }
+            row(item)
+        }
+    }
+}
+
+/// Words among the rows of a card, as wide as it is.
+struct SettingsNote: View {
+    var text: Text
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        text
+            .lookFont(size: 13)
+            .foregroundStyle(palette[Tokens.Ink.ink70])
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, Tokens.Space.s2)
+    }
+}
+
+/// A heading among the rows of a card (the groups of a plugin's settings).
+struct SettingsHeading: View {
+    var title: Text
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        title
+            .lookFont(size: 13, weight: .semibold)
+            .foregroundStyle(palette[Tokens.Ink.ink70])
+            .padding(.top, Tokens.Space.s5)
+            .padding(.bottom, Tokens.Space.s1)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// A plugin or a service at the start of a row: its picture, its name and a line about it.
+struct SettingsItemLabel: View {
+    var plugin: SourcePlugin?
+    var name: String
+    var detail: String?
+    @Environment(\.palette) private var palette
+
+    static let iconSide: CGFloat = 28
+
+    var body: some View {
+        HStack(spacing: Tokens.Space.s3) {
+            PluginIcon(plugin: plugin, size: Self.iconSide)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(name)
+                    .lookFont(size: 15, weight: .semibold)
+                    .foregroundStyle(palette[Tokens.Ink.ink90])
+                if let detail, !detail.isEmpty {
+                    Text(detail)
+                        .lookFont(size: 13)
+                        .foregroundStyle(palette[Tokens.Ink.ink70])
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+}
+
+/// A row that opens: a click anywhere on it, and what it has comes under it, in line with its words.
+struct SettingsDisclosureStyle: DisclosureGroupStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        SettingsDisclosureBody(configuration: configuration)
+    }
+}
+
+extension DisclosureGroupStyle where Self == SettingsDisclosureStyle {
+    static var settings: SettingsDisclosureStyle { SettingsDisclosureStyle() }
+}
+
+private struct SettingsDisclosureBody: View {
+    let configuration: DisclosureGroupStyleConfiguration
+    @Environment(\.palette) private var palette
+    @Environment(\.effects) private var effects
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button {
+                withAnimation(Motion.unless(!effects.animates, Motion.move)) {
+                    configuration.isExpanded.toggle()
+                }
+            } label: {
+                HStack(spacing: Tokens.Space.s3) {
+                    configuration.label
+                    Spacer(minLength: 0)
+                    SettingsChevron()
+                        .rotationEffect(.degrees(configuration.isExpanded ? 90 : 0))
+                }
+                .padding(.vertical, Tokens.Space.s2)
+                .frame(minHeight: 60)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            // The system's own, for VoiceOver: a disclosure that is open or closed.
+            .accessibilityRepresentation {
+                DisclosureGroup(isExpanded: configuration.$isExpanded) {
+                    EmptyView()
+                } label: {
+                    configuration.label
+                }
+                .disclosureGroupStyle(.automatic)
+            }
+            if configuration.isExpanded {
+                VStack(alignment: .leading, spacing: 0) {
+                    configuration.content
+                }
+                .padding(.leading, SettingsItemLabel.iconSide + Tokens.Space.s3)
+                .padding(.bottom, Tokens.Space.s2)
+                .transition(.opacity)
+            }
+        }
+    }
+}
+
+/// The chevron at the end of a row that opens something.
+struct SettingsChevron: View {
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        Image(systemName: "chevron.right")
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(palette[Tokens.Ink.ink50])
             .accessibilityHidden(true)
     }
 }

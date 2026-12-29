@@ -50,6 +50,8 @@ struct PluginGuideSheet: View {
                 .lookFont(size: 13, weight: .semibold)
                 .foregroundStyle(palette[Tokens.Ink.ink70])
                 .padding(.top, Tokens.Space.s5)
+                // The last page of a build that installs nothing has it for its title.
+                .opacity(pages[index] == .install && !sources.canInstallPlugins ? 0 : 1)
             PluginGuidePageView(page: pages[index], before: before, connecting: $connecting)
                 .id(pages[index])
                 .transition(.opacity)
@@ -160,17 +162,30 @@ private struct PluginGuidePageView: View {
             .multilineTextAlignment(.center)
             .padding(.horizontal, Tokens.Space.s6)
             if page != .install || sources.canInstallPlugins {
-                Form {
-                    controls
+                ScrollView {
+                    // In line with the buttons under them.
+                    VStack(alignment: .leading, spacing: Tokens.Space.s2) {
+                        controls
+                    }
+                    .padding(.horizontal, Tokens.Space.s6)
+                    .padding(.top, Tokens.Space.s3)
+                    .padding(.bottom, Self.fade)
                 }
-                .formStyle(.grouped)
-                .scrollContentBackground(.hidden)
-                // The groups line up with the buttons under them.
-                .padding(.horizontal, Tokens.Space.s6 - SettingsPage.formInset)
+                .clearScrollTrack()
+                .mask(alignment: .bottom) {
+                    // More rows go under the buttons softly instead of being cut.
+                    VStack(spacing: 0) {
+                        Rectangle()
+                        LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+                            .frame(height: Self.fade)
+                    }
+                }
             }
         }
         .task { onTitle = true }
     }
+
+    private static let fade: CGFloat = 20
 
     private var symbol: String {
         switch page {
@@ -178,7 +193,7 @@ private struct PluginGuidePageView: View {
         case .addSource: return "antenna.radiowaves.left.and.right"
         case .unofficial: return "exclamationmark.shield"
         case .manage: return "switch.2"
-        case .install: return "doc.badge.plus"
+        case .install: return sources.canInstallPlugins ? "doc.badge.plus" : "gearshape"
         }
     }
 
@@ -215,19 +230,19 @@ private struct PluginGuidePageView: View {
     @ViewBuilder private var controls: some View {
         switch page {
         case .whatPluginsAre:
-            Section {
+            SettingsCard {
                 line("antenna.radiowaves.left.and.right", "**Sources** play music from your own server or a service.")
+                SettingsDivider()
                 line("puzzlepiece.extension", "**Extensions** add features, such as AI Lyrics and Customize.")
-            } footer: {
-                note("A plugin can reach only the addresses it lists, and never your files.")
             }
+            SettingsNote(text: Text("A plugin can reach only the addresses it lists, and never your files."))
         case .addSource:
-            Section {
-                if sources.unavailable {
-                    SourcesUnavailableNotice()
-                }
-                ForEach(sources.presets) { preset in
-                    PresetRow(preset: preset, plugin: sources.plugin(preset.plugin)) {
+            if sources.unavailable {
+                SourcesUnavailableNotice()
+            }
+            SettingsCard {
+                SettingsRows(sources.presets) { preset in
+                    PresetRow(preset: preset, plugin: sources.plugin(preset.plugin), inCard: true) {
                         connecting = preset
                     }
                 }
@@ -236,38 +251,35 @@ private struct PluginGuidePageView: View {
                 }
             }
         case .unofficial:
-            Section {
+            SettingsCard {
                 UnofficialPluginsSwitch()
             }
         case .manage:
-            Section {
-                let plugins = sources.plugins + sources.extensions
-                ForEach(plugins) { plugin in
+            let plugins = sources.plugins + sources.extensions
+            SettingsCard {
+                SettingsRows(plugins) { plugin in
                     PluginGuideRow(plugin: plugin)
                 }
                 if plugins.isEmpty {
                     NoSourcesRow()
                 }
-            } footer: {
-                note("To remove one, choose Uninstall… under it in Settings.")
             }
+            SettingsNote(text: Text("To remove one, choose Uninstall… under it in Settings."))
         case .install:
-            Section {
-                LabeledContent {
+            SettingsCard {
+                SettingsRow(title: Text(verbatim: ".jfpkg")) {
                     Button("Install from File…") {
                         FilePanels.choosePlugin { url in sources.install(path: url.path) }
                     }
                     .buttonStyle(.pillSmall)
-                } label: {
-                    Text(verbatim: ".jfpkg")
                 }
                 // What came while the guide was open is there at once.
                 ForEach(PluginGuideStore.installed(since: before, in: sources.plugins + sources.extensions)) { plugin in
+                    SettingsDivider()
                     PluginGuideRow(plugin: plugin)
                 }
-            } footer: {
-                note(Self.whereItIs)
             }
+            SettingsNote(text: Text(Self.whereItIs))
         }
     }
 
@@ -276,18 +288,14 @@ private struct PluginGuidePageView: View {
             Image(systemName: symbol)
                 .font(.system(size: 16))
                 .foregroundStyle(palette[Tokens.Accent.accentText])
-                .frame(width: 28, height: 28)
+                .frame(width: SettingsItemLabel.iconSide, height: SettingsItemLabel.iconSide)
                 .accessibilityHidden(true)
             Text(text)
+                .lookFont(size: 14)
+                .foregroundStyle(palette[Tokens.Ink.ink90])
                 .fixedSize(horizontal: false, vertical: true)
         }
-    }
-
-    private func note(_ text: LocalizedStringKey) -> some View {
-        Text(text)
-            .foregroundStyle(palette[Tokens.Ink.ink70])
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(minHeight: 56)
     }
 }
 
@@ -299,31 +307,27 @@ private struct PluginGuideRow: View {
     @Environment(SettingsStore.self) private var settings
 
     var body: some View {
-        Toggle(isOn: Binding(get: { plugin.enabled }, set: { sources.setEnabled(plugin.id, $0) })) {
-            HStack(spacing: Tokens.Space.s3) {
-                PluginIcon(plugin: plugin, size: 28)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(plugin.name)
-                    Text(SourceText.badge(plugin))
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
+        HStack(spacing: Tokens.Space.s3) {
+            SettingsItemLabel(plugin: plugin, name: plugin.name, detail: SourceText.badge(plugin))
+            Spacer(minLength: 0)
+            Toggle(isOn: Binding(get: { plugin.enabled }, set: { sources.setEnabled(plugin.id, $0) })) {
+                Text("Enabled")
             }
+            .toggleStyle(.switch)
+            .labelsHidden()
+            // As in Settings › Sources, an unofficial one follows Allow Unofficial Plugins.
+            .disabled(plugin.badge == .community && !settings.current.allowCommunityPlugins)
         }
-        // As in Settings › Sources, an unofficial one follows Allow Unofficial Plugins.
-        .disabled(plugin.badge == .community && !settings.current.allowCommunityPlugins)
-        .help("Enabled")
+        .padding(.vertical, Tokens.Space.s2)
+        .accessibilityElement(children: .combine)
     }
 }
 
 /// "No Sources Installed", in Settings › Sources and the plugin guide.
 struct NoSourcesRow: View {
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text("No Sources Installed")
-            Text("Install a source plugin from a .jfpkg file.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+        SettingsRow("No Sources Installed", help: "Install a source plugin from a .jfpkg file.") {
+            EmptyView()
         }
     }
 }
@@ -337,33 +341,18 @@ struct UnofficialPluginsSwitch: View {
     @State private var warning = false
 
     var body: some View {
-        Toggle(isOn: Binding(
-            get: { settings.current.allowCommunityPlugins },
-            set: { allow in
+        SettingsToggleRow(
+            "Allow Unofficial Plugins",
+            help: "Official sources are signed by Jellyfesh. Unofficial plugins use services without their permission and are off unless you allow them.",
+            isOn: Binding(get: { settings.current.allowCommunityPlugins }, set: { allow in
                 if !allow {
                     settings.setAllowCommunityPlugins(false)
                 } else if sources.turnOnUnofficialPlugins() == .warn {
                     warning = true
                 }
-            }
-        )) {
-            Text("Allow Unofficial Plugins")
-            Text("Official sources are signed by Jellyfesh. Unofficial plugins use services without their permission and are off unless you allow them.")
-        }
+            }))
         .unofficialPluginsWarning(isPresented: $warning) {
             sources.allowUnofficialPlugins()
         }
-    }
-}
-
-/// Plugin Guide…, in the headings of Settings › Sources and Settings › Extensions.
-struct PluginGuideButton: View {
-    @Environment(PluginGuideStore.self) private var guide
-
-    var body: some View {
-        Button("Plugin Guide…") {
-            guide.show()
-        }
-        .buttonStyle(.pillSmall)
     }
 }

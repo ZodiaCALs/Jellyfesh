@@ -1,9 +1,10 @@
-// Sources, in the order of docs/ui.md: the services to add, each connected from a sheet with its
-// server's address and a sign-in method; every installed plugin with its badge, enabling, account
-// and sign-in flows, settings from its JSON Schema and uninstalling, with installing a `.jfpkg`
-// file in the heading; and Allow Unofficial Plugins with its one warning (ADR-0033). Builds that
-// may not install plugins (the App Store's) show neither Install from File… nor the switch. Plugin
-// Guide… in the heading explains all of it with the same rows (PluginGuideSheet.swift).
+// Sources, in the order of docs/ui.md, as cards like the other sections (SettingsCards): the services
+// to add, each connected from a sheet with its server's address and a sign-in method; every installed
+// plugin, a row that opens to its enabling, account and sign-in flows, settings from its JSON Schema
+// and uninstalling, with installing a `.jfpkg` file in the heading; and Allow Unofficial Plugins with
+// its one warning (ADR-0033). Builds that may not install plugins (the App Store's) show neither
+// Install from File… nor the switch. Plugin Guide… in the heading explains all of it with the same
+// rows (PluginGuideSheet.swift).
 
 import SwiftUI
 
@@ -14,56 +15,60 @@ struct SourcesSettings: View {
     @State private var connecting: SourcePreset?
 
     var body: some View {
-        Form {
+        SettingsCardsColumn {
             if sources.unavailable {
-                Section {
-                    SourcesUnavailableNotice()
-                }
+                SourcesUnavailableNotice()
             }
 
             if !sources.presets.isEmpty {
-                Section {
-                    ForEach(sources.presets) { preset in
-                        PresetRow(preset: preset, plugin: sources.plugin(preset.plugin)) {
+                SettingsCard(title: "Add a Source") {
+                    SettingsRows(sources.presets) { preset in
+                        PresetRow(preset: preset, plugin: sources.plugin(preset.plugin), inCard: true) {
                             connecting = preset
                         }
                     }
-                } header: {
-                    Text("Add a Source")
                 }
             }
 
-            Section {
+            SettingsCard(title: "Installed", note: nil) {
+                PluginButtons()
+            } content: {
                 if sources.plugins.isEmpty {
                     NoSourcesRow()
                 }
-                ForEach(sources.plugins) { plugin in
+                SettingsRows(sources.plugins) { plugin in
                     PluginSettingsRow(plugin: plugin, allowCommunity: settings.current.allowCommunityPlugins)
-                }
-            } header: {
-                HStack {
-                    Text("Installed")
-                    Spacer()
-                    PluginGuideButton()
-                    if sources.canInstallPlugins {
-                        Button("Install from File…") {
-                            FilePanels.choosePlugin { url in sources.install(path: url.path) }
-                        }
-                        .buttonStyle(.pillSmall)
-                    }
                 }
             }
 
             if sources.canInstallPlugins {
-                Section {
+                SettingsCard(title: "Unofficial Plugins") {
                     UnofficialPluginsSwitch()
-                } header: {
-                    Text("Unofficial Plugins")
                 }
             }
         }
-        .formStyle(.grouped)
         .connectSourceFlow($connecting, in: .settings)
+    }
+}
+
+/// What the headings of the installed plugins have, in Settings › Sources and Settings › Extensions: Plugin
+/// Guide…, and Install from File… where the build may install plugins.
+struct PluginButtons: View {
+    @Environment(SourcesStore.self) private var sources
+    @Environment(PluginGuideStore.self) private var guide
+
+    var body: some View {
+        HStack(spacing: Tokens.Space.s2) {
+            Button("Plugin Guide…") {
+                guide.show()
+            }
+            if sources.canInstallPlugins {
+                Button("Install from File…") {
+                    FilePanels.choosePlugin { url in sources.install(path: url.path) }
+                }
+            }
+        }
+        .buttonStyle(.pillSmall)
     }
 }
 
@@ -116,36 +121,53 @@ private struct ConnectChoice {
     var method: SignInMethod
 }
 
-/// A service in Add a Source (Settings and the Sources page): its plugin's icon, its name, and what
-/// it is or its account.
+/// A service in Add a Source (Settings, the plugin guide and the Sources page): its plugin's icon, its
+/// name, and what it is or its account.
 struct PresetRow: View {
     var preset: SourcePreset
     var plugin: SourcePlugin?
     var iconSize: CGFloat = 28
+    /// A row of a card (SettingsCards), not of the Sources page's list.
+    var inCard = false
     var action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: Tokens.Space.s3) {
-                PluginIcon(plugin: plugin, size: iconSize)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(preset.name)
-                    if let detail = SourceText.detail(preset) {
-                        Text(detail)
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    }
+            if inCard {
+                HStack(spacing: Tokens.Space.s3) {
+                    SettingsItemLabel(plugin: plugin, name: preset.name, detail: SourceText.detail(preset))
+                    Spacer(minLength: 0)
+                    SettingsChevron()
                 }
-                Spacer()
-                Image(systemName: "chevron.right")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.tertiary)
-                    .accessibilityHidden(true)
+                .padding(.vertical, Tokens.Space.s2)
+                .frame(minHeight: 60)
+                .contentShape(Rectangle())
+            } else {
+                listed
             }
-            // The whole row answers a click, the space between included.
-            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+
+    private var listed: some View {
+        HStack(spacing: Tokens.Space.s3) {
+            PluginIcon(plugin: plugin, size: iconSize)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(preset.name)
+                if let detail = SourceText.detail(preset) {
+                    Text(detail)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            Spacer()
+            Image(systemName: "chevron.right")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.tertiary)
+                .accessibilityHidden(true)
+        }
+        // The whole row answers a click, the space between included.
+        .contentShape(Rectangle())
     }
 }
 
@@ -229,42 +251,37 @@ private struct PluginSettingsRow: View {
         DisclosureGroup(isExpanded: $expanded) {
             // A community plugin with a newer version in this release (ADR-0029).
             PluginUpdateNotice(plugin: plugin)
+                .padding(.bottom, Tokens.Space.s2)
             // An unofficial plugin's switch works while Allow Unofficial Plugins is on, and asks
             // nothing (ADR-0033).
-            Toggle("Enabled", isOn: Binding(get: { plugin.enabled }, set: { on in
+            SettingsDivider()
+            SettingsToggleRow("Enabled", isOn: Binding(get: { plugin.enabled }, set: { on in
                 sources.setEnabled(plugin.id, on)
             }))
             .disabled(plugin.badge == .community && !allowCommunity)
 
-            LabeledContent("Account") {
+            SettingsDivider()
+            SettingsRow("Account") {
                 account
             }
 
             PluginSettingsForm(plugin: plugin)
 
-            HStack {
-                Text(CountText.joined([String(localized: "Version \(plugin.version)"), plugin.author]))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                Spacer()
+            SettingsDivider()
+            PluginVersionRow(plugin: plugin) {
                 Button("Uninstall…", role: .destructive) {
                     confirmUninstall = true
                 }
-                .buttonStyle(.pillSmall)
             }
         } label: {
             HStack(spacing: Tokens.Space.s3) {
-                PluginIcon(plugin: plugin, size: 28)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(plugin.name)
-                    Text(CountText.joined([SourceText.badge(plugin), SourceText.account(plugin)]))
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-                Spacer()
+                SettingsItemLabel(plugin: plugin, name: plugin.name,
+                                  detail: CountText.joined([SourceText.badge(plugin), SourceText.account(plugin)]))
+                Spacer(minLength: 0)
                 BadgeLabel(badge: plugin.badge)
             }
         }
+        .disclosureGroupStyle(.settings)
         .confirmationDialog(Text("Uninstall \(plugin.name)?"), isPresented: $confirmUninstall,
                             titleVisibility: .visible) {
             Button("Uninstall", role: .destructive) {
@@ -278,16 +295,14 @@ private struct PluginSettingsRow: View {
     @ViewBuilder private var account: some View {
         if let name = plugin.account {
             // Its accounts, with the same actions as on its page (ADR-0029 §1).
-            HStack {
-                Text("Signed in as \(name)")
-                    .foregroundStyle(.secondary)
+            HStack(spacing: Tokens.Space.s2) {
+                PluginStateText(text: Text("Signed in as \(name)"))
                 SourceAccountsMenu(plugin: plugin, window: .settings)
             }
         } else if plugin.signInMethods.isEmpty {
-            Text("No sign-in needed")
-                .foregroundStyle(.secondary)
+            PluginStateText(text: Text("No sign-in needed"))
         } else {
-            HStack {
+            HStack(spacing: Tokens.Space.s2) {
                 ForEach(plugin.signInMethods, id: \.self) { method in
                     Button(Self.title(of: method)) {
                         sources.beginSignIn(plugin, method: method)
@@ -302,6 +317,34 @@ private struct PluginSettingsRow: View {
     /// A sign-in method's button, here and in the Connect sheet.
     static func title(of method: SignInMethod) -> LocalizedStringKey {
         method.buttonTitle
+    }
+}
+
+/// Words at the end of a plugin's row: what is signed in, or that a model is there.
+struct PluginStateText: View {
+    var text: Text
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        text
+            .lookFont(size: 13)
+            .monospacedDigit()
+            .foregroundStyle(palette[Tokens.Ink.ink70])
+    }
+}
+
+/// The last row of an opened plugin: its version and who made it, with what can be done to all of it.
+struct PluginVersionRow<Action: View>: View {
+    var plugin: SourcePlugin
+    @ViewBuilder var action: Action
+
+    var body: some View {
+        HStack(spacing: Tokens.Space.s3) {
+            SettingsNote(text: Text(CountText.joined([String(localized: "Version \(plugin.version)"), plugin.author])))
+            action
+                .buttonStyle(.pillSmall)
+        }
+        .padding(.vertical, Tokens.Space.s1)
     }
 }
 

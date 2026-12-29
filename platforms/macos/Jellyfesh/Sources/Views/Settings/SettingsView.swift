@@ -15,8 +15,8 @@ struct SettingsPage: View {
 
     /// Settings' column, as wide as the web's (`layout.reading`).
     static let readingWidth: CGFloat = Tokens.Layout.reading
-    /// How far a grouped form insets its groups: the groups line up with the title.
-    static let formInset: CGFloat = 20
+    /// Room beside the cards for their shadows, inside the list that scrolls: the cards line up with the title.
+    static let cardMargin: CGFloat = 20
 
     var body: some View {
         @Bindable var model = model
@@ -36,25 +36,12 @@ struct SettingsPage: View {
             .padding(.top, look.spacing(Tokens.Space.s6))
 
             section(model.settingsTab)
-                .scrollContentBackground(.hidden)
-                .frame(maxWidth: Self.columnWidth(for: model.settingsTab), maxHeight: .infinity, alignment: .top)
-                .padding(.horizontal, max(0, margin - Self.formInset))
+                .frame(maxWidth: Self.readingWidth + 2 * Self.cardMargin, maxHeight: .infinity, alignment: .top)
+                .padding(.horizontal, max(0, margin - Self.cardMargin))
                 .id(model.settingsTab)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .navigationTitle(Text("Settings"))
-    }
-
-    /// The widest a section gets, with the margins its groups or cards have in it. macOS 14 and 15 make a
-    /// grouped form's groups 600 pt wide at most, in the middle of the form: in a column of that width
-    /// they line up with the title, as the cards do.
-    private static func columnWidth(for tab: SettingsTab) -> CGFloat {
-        let widest = readingWidth + 2 * formInset
-        if #available(macOS 26.0, *) { return widest }
-        switch tab {
-        case .sources, .extensions: return min(widest, 600 + 2 * formInset)
-        case .appearance, .playback, .library, .downloads, .about: return widest
-        }
     }
 
     @ViewBuilder private func section(_ tab: SettingsTab) -> some View {

@@ -21,8 +21,8 @@ struct ShortcutKeyRow: View {
     var body: some View {
         let listening = recorder.isListening(row)
         let line = recorder.line(of: row)
-        VStack(alignment: .leading, spacing: Tokens.Space.s1) {
-            LabeledContent {
+        VStack(alignment: .leading, spacing: 0) {
+            SettingsRow(title: Text(verbatim: field.title), help: help) {
                 HStack(spacing: Tokens.Space.s2) {
                     if keys.changed {
                         Button("Use Default") {
@@ -40,14 +40,10 @@ struct ShortcutKeyRow: View {
                     .accessibilityValue(value(listening: listening))
                     .accessibilityHint(Text("Changes the shortcut key."))
                 }
-            } label: {
-                Text(field.title)
-                if let description = field.description, !description.isEmpty {
-                    Text(description)
-                }
             }
             if let line {
                 under(line)
+                    .padding(.bottom, Tokens.Space.s3)
             }
         }
         // Said as it changes, for VoiceOver.
@@ -60,6 +56,12 @@ struct ShortcutKeyRow: View {
         }
     }
 
+    /// What the command does.
+    private var help: Text? {
+        guard let description = field.description, !description.isEmpty else { return nil }
+        return Text(verbatim: description)
+    }
+
     private func value(listening: Bool) -> Text {
         if listening { return Text("Press the keys…") }
         guard !keys.chords.isEmpty else { return Text("No Key") }
@@ -70,7 +72,7 @@ struct ShortcutKeyRow: View {
     private func under(_ line: KeyRecorder.Line) -> some View {
         HStack(spacing: Tokens.Space.s2) {
             Text(verbatim: words(line))
-                .font(.callout)
+                .lookFont(size: 13)
                 .foregroundStyle(isRefusal(line) ? palette[Tokens.Semantic.danger] : palette[Tokens.Ink.ink70])
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
