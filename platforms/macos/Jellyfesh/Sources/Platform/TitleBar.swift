@@ -116,6 +116,8 @@ struct WindowButtonsRoom: NSViewRepresentable {
         }
         /// The system's places, while the buttons are not there.
         private var system: TitleBarButtons.Places?
+        /// The strip whose changes this view hears.
+        private weak var watched: NSView?
         /// They are being given back: AppKit says that the strip changed, and it stays as it is.
         private var releasing = false
         /// The window is on its way to full screen, where the buttons are the system's.
@@ -131,6 +133,7 @@ struct WindowButtonsRoom: NSViewRepresentable {
             if newWindow !== window {
                 release()
                 NotificationCenter.default.removeObserver(self)
+                watched = nil
             }
         }
 
@@ -145,15 +148,29 @@ struct WindowButtonsRoom: NSViewRepresentable {
                          NSWindow.didChangeBackingPropertiesNotification] {
                 center.addObserver(self, selector: #selector(windowChanged(_:)), name: name, object: window)
             }
-            // AppKit lays the strip out again when it likes (a resize, a new title): each time, once.
-            if let title = TitleBarButtons(window) {
-                for view in [title.strip, title.buttons[0]] {
-                    view.postsFrameChangedNotifications = true
-                    center.addObserver(self, selector: #selector(stripChanged(_:)),
-                                       name: NSView.frameDidChangeNotification, object: view)
-                }
-            }
+            // AppKit lays the strip out again when it likes, and may make a new one (macOS 26 did as the
+            // window's title changed): looked at again after every event, which costs nothing while the
+            // buttons are where they belong.
+            center.addObserver(self, selector: #selector(stripChanged(_:)), name: NSWindow.didUpdateNotification,
+                               object: window)
             windowChanged(nil)
+        }
+
+        /// Hears when AppKit moves this strip or its first button.
+        private func watch(_ title: TitleBarButtons) {
+            guard title.strip !== watched else { return }
+            let center = NotificationCenter.default
+            if watched != nil {
+                center.removeObserver(self, name: NSView.frameDidChangeNotification, object: nil)
+            }
+            watched = title.strip
+            // The new strip has places of its own.
+            system = nil
+            for view in [title.strip, title.buttons[0]] {
+                view.postsFrameChangedNotifications = true
+                center.addObserver(self, selector: #selector(stripChanged(_:)), name: NSView.frameDidChangeNotification,
+                                   object: view)
+            }
         }
 
         override func layout() {
@@ -165,6 +182,7 @@ struct WindowButtonsRoom: NSViewRepresentable {
         func place() {
             guard holds, !releasing, !leaving, let window, !window.styleMask.contains(.fullScreen), bounds.width > 0,
                   let title = TitleBarButtons(window), let top = title.strip.superview?.bounds.maxY else { return }
+            watch(title)
             if system == nil { system = title.places }
             let room = convert(bounds, to: nil)
             title.place(at: CGPoint(x: room.minX, y: top - room.midY), depth: depth)
