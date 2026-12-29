@@ -37,6 +37,12 @@ public sealed partial class CompactShelf : GridView
         set => SetValue(SourceProperty, value);
     }
 
+    /// <summary>Whether every row is inside the section (Shell/SmokeLayouts).</summary>
+    internal bool AllShowForSmokeTest => Enumerable.Range(0, Items.Count).All(i =>
+        ContainerFromIndex(i) is FrameworkElement row
+        && row.TransformToVisual(this).TransformBounds(new(0, 0, row.ActualWidth, row.ActualHeight)) is var at
+        && at.Left > -1 && at.Top > -1 && at.Right < ActualWidth + 1 && at.Bottom < ActualHeight + 1);
+
     private void OnSourceChanged(object? old, object? now)
     {
         if (old is INotifyCollectionChanged before)

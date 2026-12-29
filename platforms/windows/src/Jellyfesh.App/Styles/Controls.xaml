@@ -89,15 +89,16 @@
     <CornerRadius x:Key="ControlCornerRadius">8</CornerRadius>
     <x:Double x:Key="TextControlThemeMinHeight">36</x:Double>
     <Thickness x:Key="TextControlThemePadding">12,7,8,8</Thickness>
-    <Style TargetType="CheckBox">
+    <Style TargetType="CheckBox" BasedOn="{StaticResource DefaultCheckBoxStyle}">
         <Setter Property="CornerRadius" Value="{th:Token Key=Radius.Xs, Kind=Corner}" />
     </Style>
 
     <!-- A switch at a row's end (Controls/SwitchRow): it says On or Off by itself, and Narrator reads it, so WinUI's words
          beside it go, with the room it keeps for them (154 wide, 12 after the switch), and every switch ends where its row does.
-         52 is the 40 of the switch and the 12 after it (a 0 here leaves WinUI's 154). -->
-    <Style TargetType="ToggleSwitch">
-        <Setter Property="MinWidth" Value="52" />
+         BasedOn, as in every style of a WinUI control without a template of its own: without it the control falls back to the
+         look before WinUI 2.6, whose switch keeps the 154 in its template (tests: ButtonStylesTests). -->
+    <Style TargetType="ToggleSwitch" BasedOn="{StaticResource DefaultToggleSwitchStyle}">
+        <Setter Property="MinWidth" Value="0" />
         <Setter Property="Margin" Value="0,0,-12,0" />
         <Setter Property="OnContent" Value="" />
         <Setter Property="OffContent" Value="" />
@@ -941,7 +942,7 @@
         Home's Compact layout (ADR-0050; Controls/CompactShelf): small rows in columns, filled column by
         column, with the song rows' fill under the pointer in the corners of the card they are on.
     -->
-    <Style x:Key="JfCompactRowStyle" TargetType="GridViewItem">
+    <Style x:Key="JfCompactRowStyle" TargetType="GridViewItem" BasedOn="{StaticResource DefaultGridViewItemStyle}">
         <Setter Property="Margin" Value="0" />
         <Setter Property="Padding" Value="0" />
         <Setter Property="MinWidth" Value="0" />
@@ -950,8 +951,10 @@
         <Setter Property="VerticalContentAlignment" Value="Stretch" />
     </Style>
 
+    <!-- Padding 0: WinUI's grids keep 10 below, which is a row less here. -->
     <Style x:Key="JfCompactShelfStyle" TargetType="GridView">
         <Setter Property="Margin" Value="0,0,-12,0" />
+        <Setter Property="Padding" Value="0" />
         <Setter Property="SelectionMode" Value="None" />
         <Setter Property="IsItemClickEnabled" Value="True" />
         <Setter Property="ItemContainerStyle" Value="{StaticResource JfCompactRowStyle}" />

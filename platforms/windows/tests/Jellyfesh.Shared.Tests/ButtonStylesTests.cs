@@ -164,6 +164,30 @@ public class ButtonStylesTests
         }
     }
 
+    /// <summary>The controls WinUI restyled since its first release: their newer look is in the styles Default…Style, not in the controls' own.</summary>
+    private static readonly string[] Restyled =
+    [
+        "AutoSuggestBox", "Button", "CheckBox", "ComboBox", "ComboBoxItem", "DropDownButton", "GridViewItem", "HyperlinkButton", "ListViewItem", "PasswordBox",
+        "RadioButton", "RepeatButton", "Slider", "SplitButton", "TextBox", "ToggleButton", "ToggleSwitch",
+    ];
+
+    [Fact]
+    public void A_style_of_WinUIs_controls_has_a_template_or_builds_on_WinUIs()
+    {
+        // A style with neither falls back to the control's look before WinUI 2.6: a switch 154 wide with a thick edge.
+        var keyed = AppXaml.Styles();
+        foreach (var (file, style) in AppXaml.Elements().Where(e => e.Element.Name.LocalName == "Style" && Restyled.Contains((string?)e.Element.Attribute("TargetType"))))
+        {
+            var from = style;
+            while (from is not null && !from.Elements().Any(e => (string?)e.Attribute("Property") == "Template"))
+            {
+                var name = AppXaml.BasedOn(from);
+                Assert.True(name is not null, $"{file}: {AppXaml.Describe(style)} has no template and is not based on WinUI's style");
+                from = name!.StartsWith("Default", StringComparison.Ordinal) ? null : keyed[name];
+            }
+        }
+    }
+
     [Fact]
     public void The_focus_ring_of_a_choice_has_its_shape()
     {

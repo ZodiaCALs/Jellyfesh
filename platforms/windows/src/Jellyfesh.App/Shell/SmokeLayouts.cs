@@ -1,3 +1,4 @@
+using Jellyfesh.App.Controls;
 using Jellyfesh.Core;
 using Jellyfesh.Drawing;
 using Jellyfesh.ViewModels;
@@ -47,9 +48,11 @@ internal sealed class SmokeLayouts(MainWindow window, SmokeScreenshots shots, Sm
         window.ShowSection("home");
         await Task.Delay(1500);
         await shapes.CheckAsync(window, "Compact Home");
+        CheckCompactHome();
         await shots.CaptureAsync(window, "home-compact");
         window.ResizeForSmokeTest(600, 860);
-        await Task.Delay(600);
+        await Task.Delay(1500);
+        CheckCompactHome();
         await shots.CaptureAsync(window, "home-compact-phone");
         window.ResizeForSmokeTest(1280, 860);
         await SetAsync(s => s with { HomeLayout = HomeLayout.Shelves });
@@ -61,6 +64,17 @@ internal sealed class SmokeLayouts(MainWindow window, SmokeScreenshots shots, Sm
             await SmokeTest.FramesAsync(3);
             settings.ScrollToForSmokeTest("LayoutGroup");
             await shots.CaptureAsync(window, "settings-layout");
+        }
+    }
+
+    /// <summary>Every entry a section of Compact Home holds shows: none stands below its section or beside it.</summary>
+    private void CheckCompactHome()
+    {
+        var shelves = SmokeTest.All<CompactShelf>(window.ContentRoot).Where(s => s is { ActualWidth: > 0, ActualHeight: > 0 }).ToList();
+        Require(shelves.Count > 0, "Compact Home shows no section of small rows");
+        foreach (var shelf in shelves)
+        {
+            Require(shelf.AllShowForSmokeTest, $"a section of Compact Home hides some of its {shelf.Items.Count} rows ({shelf.ActualWidth:0} x {shelf.ActualHeight:0} epx)");
         }
     }
 

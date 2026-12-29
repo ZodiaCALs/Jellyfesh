@@ -196,28 +196,8 @@ internal sealed class SmokeLyrics(MainWindow window, SmokeScreenshots shots)
     private LyricLineView? Row(int index) => Views().FirstOrDefault(v => v.Line?.Index == index);
 
     /// <summary>The lines that are made, in Now Playing.</summary>
-    private List<LyricLineView> Views()
-    {
-        var found = new List<LyricLineView>();
-        Find(window.NowPlayingElement, found);
-        return found;
-    }
-
-    private static void Find(DependencyObject element, List<LyricLineView> found)
-    {
-        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(element); i++)
-        {
-            var child = VisualTreeHelper.GetChild(element, i);
-            if (child is LyricLineView { Line: not null, ActualHeight: > 0 } line)
-            {
-                found.Add(line);
-            }
-            else
-            {
-                Find(child, found);
-            }
-        }
-    }
+    private List<LyricLineView> Views() =>
+        SmokeTest.All<LyricLineView>(window.NowPlayingElement).Where(l => l is { Line: not null, ActualHeight: > 0 }).ToList();
 
     /// <summary>A line's middle, as a share of the pane's height.</summary>
     private static double Place(FrameworkElement line)
