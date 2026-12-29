@@ -25,6 +25,7 @@ import org.jellyfesh.logic.core.ItemRef
 import org.jellyfesh.logic.core.LibraryStats
 import org.jellyfesh.logic.core.LyricsSnapshot
 import org.jellyfesh.logic.core.LyricsSource
+import org.jellyfesh.logic.core.MiniPlayerLayout
 import org.jellyfesh.logic.core.MiniWindow
 import org.jellyfesh.logic.core.NameEdit
 import org.jellyfesh.logic.core.NowPlaying
@@ -198,7 +199,15 @@ internal class SampleLibrary(media: File, private val now: () -> Long) : CoreCli
     override fun outputDevices(): List<DeviceInfo> = emptyList()
     override fun eqPresets(): List<EqPreset> = emptyList()
     override fun libraryVersion(): String = "sample"
-    override fun miniWindowSized(window: MiniWindow, width: Float, height: Float): MiniWindow = window.copy(width = width, height = height)
+    /** Nearly the core's answer: the Card's lengths grow with its height, and the Cover is its picture. */
+    override fun miniWindowSized(window: MiniWindow, width: Float, height: Float): MiniWindow {
+        if (window.layout == MiniPlayerLayout.Cover) return window.copy(width = height, height = height, padding = 0f, cover = height, lyrics = false)
+        val by = height / window.height
+        return window.copy(
+            width = width, height = height, padding = window.padding * by, endPadding = window.endPadding * by, cover = window.cover * by,
+            coverCorner = window.coverCorner * by, gap = window.gap * by, title = window.title * by, second = window.second * by, lyric = window.lyric * by,
+        )
+    }
     override fun addressIsLocal(address: String): Boolean = false
     override fun downloadPreview(template: String): String = template
     // The screenshots never open the name picker: no parts and nothing to save.

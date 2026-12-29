@@ -53,6 +53,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -112,6 +113,7 @@ import org.jellyfesh.logic.core.Command
 import org.jellyfesh.logic.core.HueSource
 import org.jellyfesh.logic.core.LyricsAlign
 import org.jellyfesh.logic.core.LyricsSize
+import org.jellyfesh.logic.core.MiniPlayerLayout
 import org.jellyfesh.logic.core.ReplayGainMode
 import org.jellyfesh.logic.core.ScanStatus
 import android.text.format.Formatter
@@ -139,6 +141,7 @@ import org.jellyfesh.logic.core.HomeLayout
 import org.jellyfesh.logic.core.Navigation
 import org.jellyfesh.logic.nav.Layout
 import org.jellyfesh.logic.nav.SettingsSection
+import org.jellyfesh.logic.player.MiniPlayerPip
 import org.jellyfesh.logic.player.PlayerModel
 import org.jellyfesh.logic.settings.AboutInfo
 import org.jellyfesh.logic.settings.EqChoice
@@ -678,10 +681,10 @@ private fun BakePreview(path: String?) {
     }
 }
 
-/** Appearance › Lyrics: the only place the lyrics settings live (docs/ui.md). */
 /**
  * Settings › Appearance › Mini Player (ADR-0026 §4): on Android, Mini Player in Picture-in-Picture,
- * off by default. A device without picture-in-picture (low-RAM devices) says so.
+ * off by default, and the layout of its window (ADR-0049), at once and not a look to try: the page
+ * does not show it. A device without picture-in-picture (low-RAM devices) says so, and has no Layout.
  */
 private fun LazyListScope.miniPlayer(settings: Settings) {
     item(key = "mini-player") {
@@ -698,6 +701,49 @@ private fun LazyListScope.miniPlayer(settings: Settings) {
                     enabled = supported,
                 )
             }
+            if (supported) {
+                val chosen = MiniPlayerPip.layout(settings.miniPlayer)
+                Divider()
+                SettingColumn(stringResource(R.string.layout_title), null) {
+                    Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        MiniPlayerPip.LAYOUTS.forEach { layout ->
+                            PreviewChoice(stringResource(if (layout == MiniPlayerLayout.Cover) R.string.mini_player_cover else R.string.mini_player_card), chosen == layout, {
+                                if (layout != chosen) edit { copy(miniPlayer = miniPlayer.copy(layout = layout)) }
+                            }) { MiniPlayerPreview(layout) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The mini player over the field, drawn small: the cover with two lines and the progress line, or the cover alone. */
+@Composable
+private fun MiniPlayerPreview(layout: MiniPlayerLayout) {
+    val colors = Jf.colors
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    Canvas(Modifier.fillMaxSize().background(colors.sky).graphicsLayer { scaleX = if (rtl) -1f else 1f }) {
+        fun Float.px() = dp.toPx()
+        val (width, height) = if (layout == MiniPlayerLayout.Cover) 32f to 32f else 54f to 22.6f
+        val at = Offset((size.width - width.px()) / 2, (size.height - height.px()) / 2)
+        fun box(x: Float, y: Float, w: Float, h: Float, corner: Float, brush: Brush) =
+            drawRoundRect(brush, at + Offset(x.px(), y.px()), Size(w.px(), h.px()), CornerRadius(corner.px()))
+        fun cover(x: Float, y: Float, side: Float, corner: Float) = box(
+            x, y, side, side, corner,
+            Brush.linearGradient(listOf(colors.accent, colors[Tokens.Field.aurora2]), at + Offset(x.px(), y.px()), at + Offset((x + side).px(), (y + side).px())),
+        )
+        // A soft edge under the window, as the system gives it.
+        box(0f, 1f, width, height, 5f, SolidColor(Color.Black.copy(alpha = 0.12f)))
+        if (layout == MiniPlayerLayout.Cover) {
+            cover(0f, 0f, 32f, 5f)
+        } else {
+            box(0f, 0f, width, height, 5f, SolidColor(colors.cloud))
+            cover(3f, 3f, 14f, 3f)
+            box(21f, 6f, 24f, 2.5f, 1.25f, SolidColor(colors.ink70))
+            box(21f, 11.5f, 16f, 2.5f, 1.25f, SolidColor(colors.ink30))
+            box(4f, 19.4f, 46f, 1.2f, 0.6f, SolidColor(colors.ink10))
+            box(4f, 19.4f, 18f, 1.2f, 0.6f, SolidColor(colors.accent))
         }
     }
 }
@@ -722,6 +768,7 @@ private fun LazyListScope.openingAnimation(settings: Settings) {
     }
 }
 
+/** Appearance › Lyrics: the only place the lyrics settings live (docs/ui.md). */
 private fun LazyListScope.lyrics(settings: Settings) {
     item(key = "lyrics") {
         val edit = rememberTry(settings)

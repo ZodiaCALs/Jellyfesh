@@ -672,6 +672,8 @@
     <string name="mini_player_pip">以画中画显示迷你播放器</string>
     <string name="mini_player_pip_desc">播放音乐时离开 Jellyfesh，显示迷你播放器。</string>
     <string name="mini_player_pip_unsupported">此设备不支持画中画。</string>
+    <string name="mini_player_card">卡片</string>
+    <string name="mini_player_cover">封面</string>
     <string name="mini_player_open">打开迷你播放器</string>
 
     <!-- v0.0.8: search by source (ADR-0024 §4) -->

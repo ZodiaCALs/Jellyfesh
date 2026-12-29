@@ -5,11 +5,12 @@ Kotlin and Jetpack Compose over the Rust core through the UniFFI Kotlin bindings
 Everything lives in `platforms/android/`. The shell holds no business logic (ADR-0001): it
 draws the core's slices and sends commands.
 
-**Status.** The Android SDK cannot be downloaded in the environment this was written in, so the
-APK has never been built and the app has never run. The parts that need no Android are built
-and tested here (`:logic`), the FFI adapter is compiled and run against the real core on the
-JVM (`:ffi-check`), and the whole app except the Media3 session is compiled on the JVM against
-stand-ins (`:ui-check`). The first CI build is the first real compile; see "Risks" below.
+**Status.** The Android SDK cannot be downloaded in the environment this is written in, so CI is the
+app's compiler: its job *Android app* tests `:logic`, builds the APK and draws the screenshots
+(docs/testing.md). Here the parts that need no Android are built and tested (`:logic`), the FFI
+adapter is compiled and run against the real core on the JVM (`:ffi-check`), and the whole app
+except the Media3 session and `MainActivity` is compiled on the JVM against stand-ins
+(`:ui-check`). None of it says how the app behaves on a device; see "Risks" below.
 
 ## v0.1.2
 
@@ -113,6 +114,18 @@ says of each moment; `opening/Opening.kt` says when it plays. The numbers are th
 * **Time** follows the frames, but a frame that comes late (the pages' first composition is on the main thread)
   holds it up instead of making it jump, by 300 ms at most in all (`OpeningClock`).
 
+### Mini player (ADR-0049)
+
+Picture-in-picture as before, with a **Layout** beside its switch in Settings: **Card** and **Cover**. A layout
+is the window's proportions (`MiniPlayerPip.aspect`): a square for the Cover, 2.39 to 1 for the Card, the widest
+Android allows, so there is no Bar; the outline, the size and hiding at the screen's edge are the system's and
+have no rows. `PipPlayer` draws it with the core's lengths for the size the window has
+(`CoreClient.miniWindowSized`) and has none of its own: the Card is the cover with the title, the artist and the
+line being sung, and the progress along the bottom; the Cover is the cover alone. Android draws the session's
+buttons over the window when it is tapped, and lets nothing point at it, so what the other apps' Cover shows
+under the pointer never shows here, and the Card's lines have the buttons' room: three wherever they fit, else the
+line being sung takes the artist's place. A window smaller than the layout can be is drawn smaller as a whole.
+
 ## v0.0.8: Jellyfesh Web's layout (ADR-0023)
 
 The app draws Jellyfesh Web's structure with Compose, at the web's breakpoints; the rules are in
@@ -146,7 +159,7 @@ The app draws Jellyfesh Web's structure with Compose, at the web's breakpoints; 
   offers with Streaming Quality checked, or "Files play as they are." or "Quality is set in
   {Service}." (also while a remote session runs). Choosing a level is the same SetSettings as
   Settings › Playback › Streaming (`player/QualityMenu.kt`).
-* **The mini player** is picture-in-picture (ADR-0026 §4): with Settings › Appearance › Mini
+* **The mini player** is picture-in-picture (ADR-0026 §4; its layouts are under v0.1.2): with Settings › Appearance › Mini
   Player in Picture-in-Picture on, leaving Jellyfesh while music plays opens it, and the full
   bar's mini player button opens it at once. Devices without picture-in-picture (low-RAM ones)
   show the switch off and say so.
@@ -427,9 +440,9 @@ Misty's tokens). The numbers are in `:logic` and tested (`seek/SeekGeometry.kt`,
 * **Now Playing:** the artwork rests at 88 % while paused and springs back
   (dur-3 Spring); play and pause morph; it opens with a slide and fade (no
   shared-element artwork). Lyrics take the Lyrics size and alignment
-  settings; sung lines are ink-30, inactive lines 96 % from their start edge
-  (their centre when centred), and the lines below the active one settle
-  30 ms apart (keyframes over the scroll). Tapping a line seeks to it.
+  settings; sung lines are ink-30, every line keeps its size (ADR-0038), and
+  the lines below the current one settle 40 ms apart (keyframes over the
+  scroll). For the rest of them see "Lyrics" under v0.1.2.
 * **Library:** titles at `text-h2`; album cards lift with a 36 dp glass play
   button when a mouse hovers them and press to 97 %; the album page has
   full-width artwork on phones and 240 dp on wide screens, the artist in
@@ -701,7 +714,7 @@ name under the opening's icon, from the design's tokens and the brand's artwork.
 ## Names assumed from the generated bindings
 
 These were checked against bindings generated from the core of this release (`:ffi-check`
-compiles and runs them), except where marked:
+compiles and runs them):
 
 * package `org.jellyfesh.ffi`; `JellyfeshCore(config: CoreConfig)` with `send`, `snapshot`,
   `setListener(CoreListener?)`, the queries of docs/ffi.md and `shutdown`; top-level
@@ -710,29 +723,25 @@ compiles and runs them), except where marked:
   tests use a fake; `CoreFfiException.Core/NotAvailable/ShutDown/InvalidArgument`;
   `AndroidContext.initialize(Any)`;
 * `CoreConfig(dataDir, cacheDir, output = OutputKind.Device(name), watchFolders, ...)`;
-* **not yet in the bindings:** `CoreConfig.bundledPlugins: List<String>` (paths), named only in
-  `app/src/ffi-config/.../CoreConfigs.kt` (while the bindings lack it, the builds compile
-  `app/src/ffi-config-compat`, which starts the core without its bundled plugins);
+* `CoreConfig.bundledPlugins: List<String>` (paths), named only in `app/src/ffi-config/.../CoreConfigs.kt`
+  (bindings of an older core lack it; the builds then compile `app/src/ffi-config-compat`, which starts
+  the core without its bundled plugins);
 * `ThemeColor(name, rgba: UInt)` with `rgba` = `0xRRGGBBAA`; `LyricTimeline` arrays read by the
   shared ports (`cursor`, `nextChange`); unsigned values as `UInt`/`ULong`;
 * the tokens object `org.jellyfesh.tokens.Tokens` with `ThemeColorKey` names such as
   `ink.ink-90` (from `cargo xtask tokens --target kotlin`).
 
-## Risks in code that has never been compiled for Android
+## Risks in code that has not run on a device here
 
-* **AGP 9 build scripts.** Built-in Kotlin (no `org.jetbrains.kotlin.android` plugin), the
-  Kotlin and Compose compiler Gradle plugins on the root classpath next to AGP, and the variant
-  API calls (`sources.kotlin`, `sources.assets`, `sources.jniLibs`) were written without an Android
-  build; versions of AGP, the Compose BOM, Media3, activity, lifecycle and browser could not be
-  resolved here (Google's Maven is unreachable). The JVM modules configure and build with Gradle
-  8.14.3 and the 9.8.2 wrapper.
 * **Compose 1.12 versus the check.** `:ui-check` compiles against Compose Multiplatform 1.8.2
   and hand-written stubs (activity-compose, core-ktx, browser, lifecycle, Compose's Android
   resources, Cloudy's backdrop API); an API that differs in 1.12 or a stub that drifted from the
   real library shows up only in CI.
-* **Media3.** `CorePlayer`, `PlaybackService` and `MainActivity` were never compiled (no
+* **Media3.** `CorePlayer`, `PlaybackService` and `MainActivity` are compiled in CI alone (no
   stand-in for Media3 1.11's `SimpleBasePlayer`); notification behaviour, foreground-service
   rules on Android 14+ and lock-screen artwork (a `file://` URI) are untested.
+* **The splash screen and picture-in-picture** (v0.1.2) are the system's: that the tile stays where it is
+  as the opening takes over from it, and that Android accepts 2.39 to 1, only a device shows.
 * **Cloudy at run time.** The backdrop blur's cost, its re-capture after artwork loads and
   progressive edges on real devices are unmeasured (spike S9); `GlassSurface` falls back to solid
   Cloud when in doubt.

@@ -33,12 +33,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import org.jellyfesh.android.R
 import org.jellyfesh.android.ui.theme.GlassGrade
@@ -54,6 +56,7 @@ import org.jellyfesh.logic.lyrics.LyricRow
 import org.jellyfesh.logic.lyrics.LyricsBars
 import org.jellyfesh.logic.lyrics.LyricsLayout
 import org.jellyfesh.logic.lyrics.Sweep
+import org.jellyfesh.logic.player.MiniPlayerPip
 import org.jellyfesh.logic.player.PlayerModel
 import org.jellyfesh.logic.state.CoreState
 import org.jellyfesh.logic.time.TimeDemand
@@ -230,35 +233,43 @@ fun LyricsBarStrip(state: CoreState, onOpen: () -> Unit, modifier: Modifier = Mo
 @Composable
 fun BarLyricsLine(state: CoreState, modifier: Modifier = Modifier) {
     val shown = rememberShownLine(state, lyricsBarTranslates(state)) ?: return
-    val colors = Jf.colors
-    val row = shown.row
     Column(modifier, verticalArrangement = Arrangement.spacedBy(1.dp)) {
-        if (row == null) {
-            BasicText(LYRIC_DOTS, style = JfType.listSecondary.copy(color = colors.ink50), maxLines = 1)
-        } else {
-            val look = Jf.look
-            val style = JfType.listSecondary.copy(
-                fontSize = 13.sp,
-                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                fontFamily = look.fontFamily(),
-            )
-            val lit = if (look.sungInk == org.jellyfesh.logic.theme.SungInk.Token) colors.accentText else sungInk()
-            LyricText(
-                row,
-                style,
-                ink = { if (shown.dim) colors.ink50 else colors.ink70 },
-                lit = { lit },
-                sweep = shown.sweep,
-                softEdge = state.settings.lyricsGradual,
-                fadesOut = true,
-                rtl = shown.rtl,
-            )
-            row.translation?.let {
-                val ink = if (shown.dim) colors.ink50 else colors.ink70
-                BasicText(it, style = JfType.caption.copy(fontSize = 11.sp, color = ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
+        SmallLyricsLine(state, shown, JfType.listSecondary.copy(fontSize = 13.sp))
+        shown.row?.translation?.let {
+            val ink = if (shown.dim) Jf.colors.ink50 else Jf.colors.ink70
+            BasicText(it, style = JfType.caption.copy(fontSize = 11.sp, color = ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
+}
+
+/** The line being sung in the mini player, [size] sp, without a translation: the window has room for one line (ADR-0049). */
+@Composable
+internal fun MiniLyricsLine(state: CoreState, size: Float) {
+    val shown = rememberShownLine(state, translates = false) ?: return
+    SmallLyricsLine(state, shown, JfType.listSecondary.copy(fontSize = size.sp, lineHeight = MiniPlayerPip.SUNG_LINE_HEIGHT.em))
+}
+
+/** One line of the song being sung in [style], or an instrumental's dots. */
+@Composable
+private fun SmallLyricsLine(state: CoreState, shown: ShownLine, style: TextStyle) {
+    val colors = Jf.colors
+    val row = shown.row
+    if (row == null) {
+        BasicText(LYRIC_DOTS, style = style.copy(color = colors.ink50), maxLines = 1)
+        return
+    }
+    val look = Jf.look
+    val lit = if (look.sungInk == org.jellyfesh.logic.theme.SungInk.Token) colors.accentText else sungInk()
+    LyricText(
+        row,
+        style.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, fontFamily = look.fontFamily()),
+        ink = { if (shown.dim) colors.ink50 else colors.ink70 },
+        lit = { lit },
+        sweep = shown.sweep,
+        softEdge = state.settings.lyricsGradual,
+        fadesOut = true,
+        rtl = shown.rtl,
+    )
 }
 
 /**

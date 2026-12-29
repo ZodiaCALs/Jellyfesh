@@ -22,6 +22,8 @@ import org.jellyfesh.android.ui.theme.JfTheme
 import org.jellyfesh.logic.core.CodeError
 import org.jellyfesh.logic.core.CodeState
 import org.jellyfesh.logic.core.HomeLayout
+import org.jellyfesh.logic.core.MiniPlayerLayout
+import org.jellyfesh.logic.core.MiniPlayerSettings
 import org.jellyfesh.logic.core.Navigation
 import org.jellyfesh.logic.core.ProCodeStatus
 import org.jellyfesh.logic.core.ProSignIn
@@ -66,6 +68,8 @@ class ScreenshotTest {
         val state: SampleState = SampleState(),
         /** The opening animation over the window, this long after it started; else it is not there. */
         val openingMs: Int? = null,
+        /** The window is the mini player's, in picture-in-picture. */
+        val mini: Boolean = false,
     )
 
     @Test
@@ -134,6 +138,10 @@ class ScreenshotTest {
             Shot("opening-phone-dark", "$PHONE-night-xhdpi", NavState(), openingMs = 1_100),
             Shot("opening-wide-light", "$WIDE-notnight-hdpi", NavState(), openingMs = 1_100),
             Shot("opening-leaving-phone-light", "$PHONE-notnight-xhdpi", NavState(), openingMs = 1_380),
+            // The mini player (ADR-0049) at the sizes a phone gives its layouts: the Card beside its lines, and the Cover.
+            Shot("mini-card-light", "$CARD-notnight-xxhdpi", NavState(), inMini(MiniPlayerLayout.Card), mini = true),
+            Shot("mini-card-dark", "$CARD-night-xxhdpi", NavState(), inMini(MiniPlayerLayout.Card), mini = true),
+            Shot("mini-cover-light", "$COVER-notnight-xxhdpi", NavState(), inMini(MiniPlayerLayout.Cover), mini = true),
             Shot("settings-pro-sign-in-phone-dark", "$PHONE-night-xhdpi", stacked(Tab.Settings, Screen.Settings(SettingsSection.Extensions)), offered { copy(prompt = false, needed = true) }),
         ) + SettingsSection.entries.drop(1).flatMap { section ->
             val name = "settings-${section.name.lowercase()}"
@@ -148,6 +156,7 @@ class ScreenshotTest {
             try {
                 RuntimeEnvironment.setQualifiers(shot.qualifiers)
                 graph.nav.value = shot.nav
+                graph.pictureInPicture.value = shot.mini
                 sample.state = shot.state
                 graph.showSampleWithoutCore(sample)
                 val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
@@ -203,11 +212,18 @@ class ScreenshotTest {
     private fun sungTo(positionMs: Long, change: Settings.() -> Settings = { this }) =
         SampleState(SampleLyrics.byWord, positionMs, playing = false).let { it.copy(settings = it.settings.change()) }
 
+    /** The mini player while the song is sung word by word. */
+    private fun inMini(layout: MiniPlayerLayout) = sungTo(3_130) { copy(showLyricsBar = true, miniPlayer = MiniPlayerSettings(androidPip = true, layout = layout)) }
+
     companion object {
         const val FOLDER_PROPERTY = "jellyfesh.screenshots"
         private const val PHONE = "w411dp-h891dp-port"
         private const val WIDE = "w1280dp-h800dp-land"
         private const val TABLET = "w800dp-h1280dp-port"
+
+        // Android's own windows on a phone: 108 dp high at 2.39 to 1, and a square.
+        private const val CARD = "w258dp-h108dp-land"
+        private const val COVER = "w156dp-h156dp-port"
         private const val README = "# Android screenshots (sample data)\n\n" +
             "Made by app/src/test/kotlin/org/jellyfesh/android/ScreenshotTest.kt in CI: the app drawn by Robolectric's " +
             "native graphics on the JVM, with an invented library (made-up names and lyrics, generated gradient covers, " +
