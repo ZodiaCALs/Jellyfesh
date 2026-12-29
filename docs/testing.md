@@ -48,7 +48,7 @@ jf-licence-tool` checks codes, the signed list and the check's rules on
 explicit times, licence keys and the owner's tool with key pairs the tests
 make, and the golden vectors in `tests/contract/pro-codes.json` (made with
 the fixed **test** seed `[7; 32]`; `UPDATE_GOLDEN=1` rewrites them), which
-the controller's tests in `platforms/web` read too; no release key is in the
+the control panel's tests in `platforms/web` read too; no release key is in the
 repository. `cargo test -p jf-web --test pro` runs the same launches through
 the core and through jf-web and compares them step by step. `cargo test -p jf-speech
 --features whisper` needs CMake and libclang, as does building `jf-ffi`,
