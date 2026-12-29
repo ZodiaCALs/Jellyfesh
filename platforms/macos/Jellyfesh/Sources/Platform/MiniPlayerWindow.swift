@@ -83,7 +83,7 @@ final class MiniPlayerWindow: NSObject, MiniPlayerHost {
         panel.setFrame(placed(panel.frame), display: true)
         panel.alphaValue = 1
         panel.orderFrontRegardless()
-        dockAgain()
+        dockAgain(.opened)
     }
 
     func hide() {
@@ -112,7 +112,7 @@ final class MiniPlayerWindow: NSObject, MiniPlayerHost {
             panel.setFrame(resized, display: true)
         }
         // A closed one only has its place for the next time.
-        if player.shown { dockAgain(from: resized) }
+        if player.shown { dockAgain(.changed, from: resized) }
         keepPlace()
         followOutline()
     }
@@ -123,6 +123,8 @@ final class MiniPlayerWindow: NSObject, MiniPlayerHost {
 
     func comeBack() {
         guard hiding.hidden else { return }
+        // It stays until the pointer or the keyboard has been in it: VoiceOver can press the tab too.
+        hiding.put(docked: hiding.docked, anew: true)
         take(.show)
     }
 
@@ -184,7 +186,7 @@ final class MiniPlayerWindow: NSObject, MiniPlayerHost {
         guard let panel, player.shown, let frame = shownFrame else { return }
         let place = placed(frame)
         if !hiding.hidden, panel.frame != place { panel.setFrame(place, display: true) }
-        dockAgain(from: place)
+        dockAgain(.displays, from: place)
     }
 
     /// The system draws the window's shadow around what it shows, and is told when the outline changes.
@@ -234,7 +236,7 @@ final class MiniPlayerWindow: NSObject, MiniPlayerHost {
         guard drag.began else { return }
         player.endDrag()
         hiding.dragged = false
-        dockAgain()
+        dockAgain(.moved)
         keepPlace()
     }
 
@@ -274,11 +276,30 @@ final class MiniPlayerWindow: NSObject, MiniPlayerHost {
 
     // MARK: Hiding at the screen's edge
 
-    /// Whether the window hides at an edge where it is now (or at `frame`): asked when a drag ends, the
-    /// window changes or the displays do.
-    private func dockAgain(from frame: CGRect? = nil) {
+    /// Why its place is looked at again.
+    private enum Occasion {
+        /// It opens.
+        case opened
+        /// The person let go of it.
+        case moved
+        /// It has another layout or size, or hides at an edge from now on.
+        case changed
+        /// A display came, went or changed.
+        case displays
+    }
+
+    /// Whether the window hides at an edge where it is now (or at `frame`).
+    private func dockAgain(_ occasion: Occasion, from frame: CGRect? = nil) {
         guard let panel, let place = frame ?? shownFrame else { return }
         let next = player.window.hideAtEdge ? MiniWindowGeometry.dock(place, displays: displays()) : nil
+        // At an edge where the person did not put it, it is seen first.
+        let anew: Bool
+        switch occasion {
+        case .opened: anew = true
+        case .moved: anew = false
+        case .changed: anew = !hiding.hidden && next?.edge != dock?.edge
+        case .displays: anew = next?.shown != dock?.shown
+        }
         dock = next
         if let next {
             if hiding.hidden {
@@ -291,7 +312,7 @@ final class MiniPlayerWindow: NSObject, MiniPlayerHost {
             // It comes back where it was.
             panel.setFrame(place, display: false)
         }
-        hiding.docked = next != nil
+        hiding.put(docked: next != nil, anew: anew)
     }
 
     /// Takes the next step once everything has stayed as it is for long enough.
