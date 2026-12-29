@@ -21,10 +21,11 @@ public sealed partial class TopBar : UserControl
     private const double BackRoom = TopBarFit.Circle + 6;
 
     private readonly Dictionary<string, SidebarItem> _places = [];
-    private readonly Dictionary<string, double> _names = [];
+    private readonly Dictionary<string, double> _widths = [];
     private Func<string, string, SidebarItem>? _make;
     private IReadOnlyList<string> _tags = [];
     private SidebarItem? _settings;
+    private readonly string _placeholder;
     private TopBarForm? _form;
     private string? _place;
 
@@ -32,6 +33,7 @@ public sealed partial class TopBar : UserControl
     {
         Search = AppHost.App.Search;
         InitializeComponent();
+        _placeholder = Box.PlaceholderText;
     }
 
     /// <summary>Search's words: the bar's field is Search's own while the bar shows.</summary>
@@ -185,28 +187,32 @@ public sealed partial class TopBar : UserControl
             Show(_place);
         }
 
+        // A field too narrow for its placeholder says "Search", never a part of it.
         Field.Width = Math.Max(0, fit.Field);
+        Box.PlaceholderText = WordsWidth(_placeholder, FontWeights.Normal) + Box.Padding.Left + Box.Padding.Right + 2 <= fit.Field ? _placeholder : AppHost.L.Get(MainWindow.PlaceName("search"));
         PartsMoved?.Invoke();
     }
 
     /// <summary>How wide a place's name is while its place is shown (semibold, in the look's face).</summary>
-    private double NameWidth(string tag)
+    private double NameWidth(string tag) => WordsWidth(AppHost.L.Get(MainWindow.PlaceName(tag)), FontWeights.SemiBold);
+
+    private double WordsWidth(string words, Windows.UI.Text.FontWeight weight)
     {
-        if (!_names.TryGetValue(tag, out var width))
+        if (!_widths.TryGetValue(words, out var width))
         {
-            var words = new TextBlock { Text = AppHost.L.Get(MainWindow.PlaceName(tag)), FontSize = 13, FontWeight = FontWeights.SemiBold, FontFamily = FontFamily };
-            words.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            width = _names[tag] = Math.Ceiling(words.DesiredSize.Width);
+            var block = new TextBlock { Text = words, FontSize = 13, FontWeight = weight, FontFamily = FontFamily };
+            block.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            width = _widths[words] = Math.Ceiling(block.DesiredSize.Width);
         }
 
         return width;
     }
 
-    /// <summary>Another face, or another text size: the names are measured again.</summary>
+    /// <summary>Another face, or another text size: the words are measured again.</summary>
     internal void NamesChanged(FontFamily face)
     {
         FontFamily = face;
-        _names.Clear();
+        _widths.Clear();
         _form = null;
         LayOut();
     }
