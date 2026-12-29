@@ -37,6 +37,12 @@ internal sealed partial class DesktopLyricsWindow : Window
         set => _current.Highlight = value;
     }
 
+    /// <summary>The app's appearance: its lines have the app's colours, so its glass has to be as light or dark, whatever Windows is.</summary>
+    public ElementTheme Theme
+    {
+        set => ((FrameworkElement)Content).RequestedTheme = value;
+    }
+
     public DesktopLyricsWindow(LyricsBarPresenter bar, ILocalizer l, Action close)
     {
         _bar = bar;

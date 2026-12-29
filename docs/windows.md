@@ -84,7 +84,9 @@ tested on any OS.
   lines fade out over 24 % of the pane at its top and bottom instead of 12 %. The lyrics bar, the mini player
   and Desktop Lyrics follow it for the word's edge. `LyricsLook` has the three rules.
 * **Desktop Lyrics' window** can be sized and has no title bar: Windows would keep the upper edge of its frame in
-  sight, a strip without glass (`Platform/TopFrame` gives it to the content).
+  sight, a strip without glass (`Platform/TopFrame` gives it to the content). Its content has the app's
+  `RequestedTheme`, as every window beside the app's needs one: the lines have the app's colours, and the glass
+  is Windows' light or dark otherwise.
 * **The next song's lyrics** may come up to a minute after it has begun (ADR-0053). Until the slice has
   the song's `uid` the pane is empty (`LyricsPresenter.IsWaiting`): the last song's lines are gone, and
   "No Lyrics" shows only once it is known.

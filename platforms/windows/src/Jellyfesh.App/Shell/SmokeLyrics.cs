@@ -247,6 +247,11 @@ internal sealed class SmokeLyrics(MainWindow window, SmokeScreenshots shots)
         await SmokeDesktop.DragAsync(-40);
         await SmokeTest.UntilAsync(() => desktop.AppWindow.Position.Y < before.Y, "a drag on its glass moves Desktop Lyrics");
 
+        // As dark as the app, on a Windows that is light.
+        await shots.SetAppearanceAsync(AppearancePreference.Dark);
+        await shots.CaptureAsync(handle, glass, "lyrics-desktop-dark", settle: 300);
+        await shots.SetAppearanceAsync(AppearancePreference.Light);
+
         // Locked it shows as before, and the pointer goes through it.
         desktop.Lock(true);
         await shots.CaptureAsync(handle, glass, "lyrics-desktop-locked", settle: 300);

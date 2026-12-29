@@ -164,6 +164,11 @@ internal sealed partial class MiniPlayerWindow : Window
         var family = new FontFamily(LookRules.FontFamily(_app.Look));
         _view.FontFamily = family;
         _view.RequestedTheme = _app.Appearance == Core.Appearance.Dark ? ElementTheme.Dark : ElementTheme.Light;
+        if (_tab?.Content is FrameworkElement tab)
+        {
+            tab.RequestedTheme = _view.RequestedTheme; // its glass is the app's, not Windows'
+        }
+
         foreach (var window in new[] { AppWindow, _tab?.AppWindow })
         {
             if (window?.Presenter is OverlappedPresenter presenter)

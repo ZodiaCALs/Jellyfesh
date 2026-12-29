@@ -1099,6 +1099,7 @@ public sealed partial class MainWindow : Window, IShortcutWindow
                     _vm.Services.Send(new CoreCommand.SetSettings(_vm.Services.Hub.State.Settings with { DesktopLyrics = false })));
                 window.Closed += (_, _) => _desktopLyrics = null;
                 window.Highlight = LyricsLook.BarHighlight(_vm.Look);
+                window.Theme = Root.RequestedTheme;
                 window.Activate();
                 return window;
             });
@@ -1135,6 +1136,11 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         Startup.Step("the theme");
         var dark = _vm.Appearance == Core.Appearance.Dark;
         Root.RequestedTheme = dark ? ElementTheme.Dark : ElementTheme.Light;
+        if (_desktopLyrics is { } lyrics)
+        {
+            lyrics.Theme = Root.RequestedTheme;
+        }
+
         if (_accessibility.HighContrast)
         {
             ThemeBrushes.ApplyHighContrast(_ui);
