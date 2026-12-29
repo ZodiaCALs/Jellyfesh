@@ -10,12 +10,23 @@ pub struct Focus {
     pub by_keyboard: bool,
     /// It is in a menu or a dialog, which have keys of their own.
     pub in_menu: bool,
+    /// It is on a row of a long list, where GTK takes Space to select the row,
+    /// and nothing is selected.
+    pub on_a_list_row: bool,
+}
+
+impl Focus {
+    /// Whether what has the focus does something with Space that the person
+    /// asked for: GTK gives the focus to what is clicked too, and after a
+    /// click on Shuffle Space is to play and pause.
+    fn keeps_space(self) -> bool {
+        self.in_menu || (self.by_keyboard && !self.on_a_list_row)
+    }
 }
 
 /// Whether the app sees a key before the focused control does: with Ctrl, Alt
-/// or Super, an F key, an arrow with Shift. GTK gives the focus to what is
-/// clicked too, so Space is the control's only when the keyboard moved the
-/// focus there: after a click on Shuffle it plays and pauses.
+/// or Super, an F key, an arrow with Shift, and Space where the control does
+/// not keep it.
 pub fn before_the_control(press: &PressedKey, focus: Focus) -> bool {
     let f_key = press
         .key
@@ -26,7 +37,7 @@ pub fn before_the_control(press: &PressedKey, focus: Focus) -> bool {
         || press.cmd
         || f_key
         || (press.shift && arrow(press))
-        || (!press.shift && is_space(press) && !focus.by_keyboard && !focus.in_menu)
+        || (!press.shift && is_space(press) && !focus.keeps_space())
 }
 
 /// Whether a key moves the focus from one control to the next.
@@ -78,10 +89,11 @@ mod tests {
     const CLICKED: Focus = Focus {
         by_keyboard: false,
         in_menu: false,
+        on_a_list_row: false,
     };
     const TABBED: Focus = Focus {
         by_keyboard: true,
-        in_menu: false,
+        ..CLICKED
     };
 
     #[test]
@@ -125,6 +137,13 @@ mod tests {
                 ..CLICKED
             };
             assert!(!before_the_control(&space, menu));
+            // The arrows went to a row of the songs: Enter plays it.
+            let row = Focus {
+                on_a_list_row: true,
+                ..TABBED
+            };
+            assert!(before_the_control(&space, row));
+            assert!(!before_the_control(&key("Enter"), row));
         }
     }
 

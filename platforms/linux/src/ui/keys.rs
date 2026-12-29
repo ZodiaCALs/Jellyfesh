@@ -6,8 +6,9 @@
 //! Keys with Ctrl, Alt or Super, F keys and the arrows with Shift are the
 //! app's before the focused control's; the others (Escape, a letter) only
 //! when the control left them. Space is the control's when the keyboard moved
-//! the focus there, not when a click did (`logic::keys`). While a row of
-//! Customize listens for a key, every press is its alone.
+//! the focus there, not when a click did, and not on a row of a long list
+//! (`logic::keys`). While a row of Customize listens for a key, every press is
+//! its alone.
 //!
 //! The application's accelerators are what nobody records: Keyboard
 //! Shortcuts, Close Window, Quit and the media keys (`ui::mod`).
@@ -41,9 +42,17 @@ thread_local! {
     static REPEATS: Cell<bool> = const { Cell::new(false) };
     /// The app sees that press before the focused control does.
     static AHEAD: Cell<bool> = const { Cell::new(false) };
-    /// The keyboard moved the focus last, not a click.
-    static BY_KEYBOARD: Cell<bool> = const { Cell::new(false) };
     static RECORDER: RefCell<Option<Recorder>> = const { RefCell::new(None) };
+}
+
+/// Where the keyboard moved a window's focus. Each window has its own: one
+/// that opens has the focus on a control nobody chose.
+#[derive(Debug, Default)]
+struct Moves {
+    /// Tab or an arrow is down.
+    moving: Cell<bool>,
+    /// The control the focus went to with it, until a click.
+    to: glib::WeakRef<gtk::Widget>,
 }
 
 /// Which commands a window's keys do.
@@ -57,29 +66,41 @@ pub enum Reach {
 
 /// Lets the window's keys do the app's commands.
 pub fn attach(window: &(impl IsA<gtk::Window> + IsA<gtk::Widget>), reach: Reach) {
+    let moves = Rc::new(Moves::default());
     for phase in [gtk::PropagationPhase::Capture, gtk::PropagationPhase::Bubble] {
         let keys = gtk::EventControllerKey::new();
         keys.set_propagation_phase(phase);
         let weak = window.upcast_ref::<gtk::Window>().downgrade();
+        let moved = moves.clone();
         keys.connect_key_pressed(move |keys, _, _, _| {
             let event = keys
                 .current_event()
                 .and_then(|e| e.downcast::<gdk::KeyEvent>().ok());
             match (event, weak.upgrade()) {
-                (Some(event), Some(window)) => press(&event, phase, &window, reach),
+                (Some(event), Some(window)) => press(&event, phase, &window, &moved, reach),
                 _ => glib::Propagation::Proceed,
             }
         });
-        keys.connect_key_released(|_, _, code, _| {
+        let moved = moves.clone();
+        keys.connect_key_released(move |_, _, code, _| {
             HELD.with(|h| h.borrow_mut().remove(&code));
+            moved.moving.set(false);
         });
         window.add_controller(keys);
     }
+    let moved = moves.clone();
+    window.connect_focus_widget_notify(move |w| {
+        if moved.moving.get() {
+            moved.to.set(gtk::prelude::GtkWindowExt::focus(w).as_ref());
+        }
+    });
     // A key let go of in another window is not heard; and what listens for one
     // stops with the focus.
-    window.connect_is_active_notify(|w| {
+    let moved = moves.clone();
+    window.connect_is_active_notify(move |w| {
         if !w.is_active() {
             HELD.with(|h| h.borrow_mut().clear());
+            moved.moving.set(false);
             stop_recording();
         }
     });
@@ -90,7 +111,7 @@ pub fn attach(window: &(impl IsA<gtk::Window> + IsA<gtk::Widget>), reach: Reach)
         .build();
     let weak = window.upcast_ref::<gtk::Widget>().downgrade();
     click.connect_pressed(move |_, _, x, y| {
-        BY_KEYBOARD.set(false);
+        moves.to.set(None);
         let button = RECORDER.with(|r| r.borrow().as_ref().and_then(|r| r.button.upgrade()));
         let (Some(button), Some(window)) = (button, weak.upgrade()) else {
             return;
@@ -132,6 +153,7 @@ fn press(
     event: &gdk::KeyEvent,
     phase: gtk::PropagationPhase,
     window: &gtk::Window,
+    moves: &Moves,
     reach: Reach,
 ) -> glib::Propagation {
     let ahead = phase == gtk::PropagationPhase::Capture;
@@ -157,10 +179,8 @@ fn press(
         return glib::Propagation::Stop;
     }
     if ahead {
-        AHEAD.set(before_the_control(&press, focus(window)));
-        if moves_the_focus(&press) {
-            BY_KEYBOARD.set(true);
-        }
+        AHEAD.set(before_the_control(&press, focus(window, moves)));
+        moves.moving.set(moves_the_focus(&press));
     }
     if AHEAD.get() != ahead {
         return glib::Propagation::Proceed;
@@ -188,15 +208,20 @@ fn press(
 }
 
 /// What has the window's focus, for `before_the_control`.
-fn focus(window: &gtk::Window) -> Focus {
-    let in_popover = gtk::prelude::GtkWindowExt::focus(window)
+fn focus(window: &gtk::Window, moves: &Moves) -> Focus {
+    let focused = gtk::prelude::GtkWindowExt::focus(window);
+    let in_popover = focused
+        .as_ref()
         .is_some_and(|f| f.ancestor(gtk::Popover::static_type()).is_some());
     let in_dialog = window
         .downcast_ref::<adw::ApplicationWindow>()
         .is_some_and(|w| w.visible_dialog().is_some());
     Focus {
-        by_keyboard: BY_KEYBOARD.get(),
+        by_keyboard: focused.is_some() && moves.to.upgrade() == focused,
         in_menu: in_popover || in_dialog,
+        on_a_list_row: focused
+            .and_then(|f| f.parent())
+            .is_some_and(|p| p.is::<gtk::ListView>() || p.is::<gtk::GridView>()),
     }
 }
 
