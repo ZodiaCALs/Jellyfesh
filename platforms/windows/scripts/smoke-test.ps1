@@ -183,6 +183,8 @@ if ($Screenshots) {
     if ($Customize -and (Test-Path $Customize)) {
         $firstRun.JF_SMOKE_CUSTOMIZE = (Resolve-Path $Customize).Path
     }
+    # The icons of the plugins a release has: this build comes without them, so their rows are pictured with stand-ins.
+    $firstRun.JF_SMOKE_PLUGINS = (Resolve-Path (Join-Path $Windows '..\..\plugins')).Path
     $firstTimeout = [Math]::Max($TimeoutSeconds, 720)
 }
 
@@ -231,6 +233,7 @@ if (-not $InPlaceOnly) {
     if ($Screenshots) {
         $second.JF_SMOKE_SCREENSHOTS = $firstRun.JF_SMOKE_SCREENSHOTS
         $second.JF_SMOKE_LANGUAGE = 'ja'
+        $second.JF_SMOKE_PLUGINS = $firstRun.JF_SMOKE_PLUGINS
         if ($SampleMusic) {
             $second.JF_SMOKE_MUSIC = $firstRun.JF_SMOKE_MUSIC
             $second.JELLYFESH_NULL_OUTPUT = '1'

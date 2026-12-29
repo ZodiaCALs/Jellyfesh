@@ -1294,8 +1294,9 @@ public sealed partial class PluginViewModel(ShellServices s, SettingsViewModel o
     /// <summary>Its settings are saved with Save: every plugin but an appearance one.</summary>
     public bool SavesSettings => !TriesSettings;
 
-    internal void Update(PluginInfo info, TrialState? trial = null)
+    public void Update(PluginInfo info, TrialState? trial = null)
     {
+        ArgumentNullException.ThrowIfNull(info);
         _syncing = true;
         Info = info;
         IsEnabled = info.Enabled;

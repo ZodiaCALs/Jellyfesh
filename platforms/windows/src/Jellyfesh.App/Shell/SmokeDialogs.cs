@@ -1,20 +1,26 @@
 using Jellyfesh.App.Views;
 using Jellyfesh.Core;
 using Jellyfesh.ViewModels;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Shapes;
 
 namespace Jellyfesh.App.Shell;
 
 /// <summary>
 /// The smoke test's look at the app's dialogs: the welcome guide opens and closes, as the person's Continue
 /// would close it, the plugin guide turns its pages (ADR-0048), and with pictures Enter Code and Sign In
-/// This Device show in each of their states. A test's app has no code, so the offer in these pictures is a
-/// stand-in: nothing is sent for it.
+/// This Device show in each of their states. A test's app has no code and CI's build no plugins, so the offer
+/// and the plugins in these pictures are stand-ins: nothing is sent for them.
 /// </summary>
 internal sealed class SmokeDialogs(MainWindow window, SmokeScreenshots? shots, SmokeShapes shapes)
 {
     /// <summary>A day far enough away for a picture that is made again next year.</summary>
     private static readonly long Until = new DateTimeOffset(2027, 1, 15, 12, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds();
+
+    /// <summary>Names the folder of the repository's plugins, whose icons the stand-ins have.</summary>
+    private const string PluginsVariable = "JF_SMOKE_PLUGINS";
 
     public async Task RunAsync()
     {
@@ -40,6 +46,11 @@ internal sealed class SmokeDialogs(MainWindow window, SmokeScreenshots? shots, S
         guide.Show();
         foreach (var page in guide.Pages)
         {
+            if (shots is not null && page is PluginGuidePage.AddSource or PluginGuidePage.Manage or PluginGuidePage.Install)
+            {
+                StandIn(guide.Plugins!, installed: page == PluginGuidePage.Install ? 1 : int.MaxValue);
+            }
+
             await LookAsync(() => PluginGuideDialog.Current, $"plugin-guide-{(int)page + 1}");
             if (page == PluginGuidePage.Unofficial && guide.Plugins is { AllowCommunity: false } plugins)
             {
@@ -58,6 +69,7 @@ internal sealed class SmokeDialogs(MainWindow window, SmokeScreenshots? shots, S
         {
             await shots.SetAppearanceAsync(AppearancePreference.Dark);
             guide.Turn(-1);
+            StandIn(guide.Plugins!);
             await LookAsync(() => PluginGuideDialog.Current, "plugin-guide-dark");
             await shots.SetAppearanceAsync(AppearancePreference.Light);
             window.ResizeForSmokeTest(ShellLayout.LeastWidth, ShellLayout.LeastHeight);
@@ -91,9 +103,17 @@ internal sealed class SmokeDialogs(MainWindow window, SmokeScreenshots? shots, S
         await pictures.SetAppearanceAsync(AppearancePreference.Light);
         await CloseAsync(() => ProDialogs.Current);
 
-        var real = pro.State;
         window.ShowSection("settings");
         var settings = (SettingsPage)window.ShownPage!;
+        settings.ShowSection(SettingsSection.Sources);
+        await SmokeTest.FramesAsync(3);
+        StandIn(settings.ViewModel);
+        await shapes.CheckAsync(window, "Settings with plugins");
+        await pictures.CaptureAsync(window, "settings-sources-plugins");
+        settings.ViewModel.SourcePresets.Clear();
+        settings.ViewModel.Plugins.Clear();
+
+        var real = pro.State;
         settings.ShowSection(SettingsSection.Extensions);
         var code = new ProCodeStatus("7K2Q", CodeState.On, DateTimeOffset.Now.ToUnixTimeMilliseconds(), null, null, false);
         pro.Update(real with { Active = true, Source = new ProSource.Code("7K2Q"), Code = code, SignIn = first with { Prompt = false } });
@@ -115,9 +135,62 @@ internal sealed class SmokeDialogs(MainWindow window, SmokeScreenshots? shots, S
         SmokeShapes.Collect();
         await SmokeTest.FramesAsync(3);
         await shapes.CheckAsync(window, name);
+        CheckAccent(dialog()!, name);
         if (shots is not null)
         {
             await shots.CaptureAsync(window, name);
+        }
+    }
+
+    /// <summary>A switch that is on has the theme's accent in a dialog too, not Windows' (ShellPlatform.ShowAsync).</summary>
+    private static void CheckAccent(ContentDialog dialog, string name)
+    {
+        var accent = ((SolidColorBrush)Application.Current.Resources["JfAccent"]).Color;
+        foreach (var track in SmokeTest.All<ToggleSwitch>(dialog).Where(s => s is { IsOn: true, IsEnabled: true, ActualWidth: > 0 }).SelectMany(SmokeTest.All<Rectangle>).Where(r => r.Name == "SwitchKnobBounds"))
+        {
+            Require(track.Fill is SolidColorBrush fill && fill.Color == accent, $"a switch in {name} has another colour than the theme's accent");
+        }
+    }
+
+    /// <summary>
+    /// The services of Add a Source and the first <paramref name="installed"/> of the plugins a release comes with,
+    /// one of them unofficial, in place of what this build has. The core's next change puts that back.
+    /// </summary>
+    private static void StandIn(SettingsViewModel settings, int installed = int.MaxValue)
+    {
+        var folder = Environment.GetEnvironmentVariable(PluginsVariable) ?? string.Empty;
+        PluginInfo Plugin(string id, string name, PluginBadge badge = PluginBadge.Official, PluginKind kind = PluginKind.Source)
+        {
+            var icon = System.IO.Path.Combine(folder, id, "icon.png");
+            return new("org.jellyfesh." + id, name, "0.1.2", "Jellyfesh", badge, false, [], [AuthMethod.PasswordExchange], badge == PluginBadge.Official, null, "{}", "{}", File.Exists(icon) ? icon : null, Kind: kind);
+        }
+
+        PluginInfo[] plugins =
+        [
+            Plugin("jellyfin", "Jellyfin"),
+            Plugin("subsonic", "Subsonic"),
+            Plugin("qqmusic", "QQ Music"),
+            Plugin("spotify", "Spotify"),
+            Plugin("netease", "NetEase Cloud Music", PluginBadge.Community),
+            Plugin("ai-lyrics", "AI Lyrics", kind: PluginKind.Extension),
+            Plugin("customize", "Customize", kind: PluginKind.Extension),
+        ];
+        settings.SourcePresets.Clear();
+        foreach (var (id, name, plugin, account) in new[]
+        {
+            ("jellyfin", "Jellyfin", 0, "sample"), ("navidrome", "Navidrome", 1, null), ("subsonic", "Subsonic", 1, null),
+            ("qqmusic", "QQ Music", 2, null), ("spotify", "Spotify", 3, null), ("netease", "NetEase Cloud Music", 4, null),
+        })
+        {
+            settings.SourcePresets.Add(new SourcePresetViewModel(new SourcePreset(id, name, plugins[plugin].Id, [AuthMethod.PasswordExchange], false, null, null, account), plugins[plugin], AppHost.L));
+        }
+
+        settings.Plugins.Clear();
+        foreach (var info in plugins.Take(installed))
+        {
+            var row = new PluginViewModel(AppHost.Services, settings);
+            row.Update(info);
+            settings.Plugins.Add(row);
         }
     }
 
