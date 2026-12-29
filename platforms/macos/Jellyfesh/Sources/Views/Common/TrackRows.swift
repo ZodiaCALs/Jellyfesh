@@ -1001,28 +1001,47 @@ struct PageHeader<Actions: View>: View {
                 LibrarySwitcher()
                     .padding(.bottom, Tokens.Space.s1)
             }
-            HStack(alignment: .lastTextBaseline, spacing: Tokens.Space.s4) {
-                VStack(alignment: .leading, spacing: Tokens.Space.s1) {
-                    // A large title (Luminous: `type.text-h1`, 48 pt bold) that scrolls with the page.
-                    Text(title)
-                        .lookFont(size: Tokens.TypeScale.textH1.rounded(), weight: .bold)
-                        .lineLimit(2)
-                        .foregroundStyle(palette[Tokens.Ink.ink90])
-                        .accessibilityAddTraits(.isHeader)
-                    if let subtitle, !subtitle.isEmpty {
-                        Text(subtitle)
-                            .typography(Tokens.TypeRoles.listSecondary)
-                            .foregroundStyle(palette[Tokens.Ink.ink70])
-                    }
+            // The actions beside the title, or under it where the page is too narrow for both: a
+            // button's words are never cut.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .lastTextBaseline, spacing: Tokens.Space.s4) {
+                    titles
+                    Spacer(minLength: 0)
+                    buttons
                 }
-                Spacer(minLength: 0)
-                // Centred on each other, whatever their baselines: capsules and circles of one height.
-                HStack(alignment: .center, spacing: Tokens.Space.s2) {
-                    actions
-                    RefreshButton()
+                VStack(alignment: .leading, spacing: Tokens.Space.s3) {
+                    titles
+                    buttons
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+    }
+
+    private var titles: some View {
+        VStack(alignment: .leading, spacing: Tokens.Space.s1) {
+            // A large title (Luminous: `type.text-h1`, 48 pt bold) that scrolls with the page.
+            Text(title)
+                .lookFont(size: Tokens.TypeScale.textH1.rounded(), weight: .bold)
+                .lineLimit(2)
+                .foregroundStyle(palette[Tokens.Ink.ink90])
+                .accessibilityAddTraits(.isHeader)
+            if let subtitle, !subtitle.isEmpty {
+                Text(subtitle)
+                    .typography(Tokens.TypeRoles.listSecondary)
+                    .foregroundStyle(palette[Tokens.Ink.ink70])
+            }
+        }
+    }
+
+    private var buttons: some View {
+        // Centred on each other, whatever their baselines: capsules and circles of one height.
+        HStack(alignment: .center, spacing: Tokens.Space.s2) {
+            actions
+            RefreshButton()
+        }
+        // As wide as their words, before the title takes its room.
+        .layoutPriority(1)
     }
 }
 
