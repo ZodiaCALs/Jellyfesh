@@ -99,6 +99,8 @@
     margin: 0;
     font-size: calc(var(--jf-type-roles-section-size) * var(--jf-text-scale, 1));
     line-height: var(--jf-type-roles-section-line-height);
+    text-wrap: balance;
+    word-break: auto-phrase;
   }
   /* What is placed out of the flow in it (words for screen readers) scrolls with it, not with the sheet. */
   .body {
