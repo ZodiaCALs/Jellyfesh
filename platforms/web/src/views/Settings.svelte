@@ -12,6 +12,8 @@
   import Icon from '../components/Icon.svelte';
   import LineSlider from '../components/LineSlider.svelte';
   import NamePicker from '../components/NamePicker.svelte';
+  import Segmented from '../components/Segmented.svelte';
+  import Select from '../components/Select.svelte';
   import LibrarySettings from './LibrarySettings.svelte';
   import ExtensionsSettings from './ExtensionsSettings.svelte';
   import SourcesSettings from './SourcesSettings.svelte';
@@ -22,6 +24,7 @@
   import { levelName, streamingLevels } from '../lib/details';
   import { TAGS } from '../lib/downloads/names';
   import { cssColour, type Rgba } from '../lib/state/glass';
+  import { chosenInView } from '../lib/tracks';
   import { BACKDROPS, FLUID_MOTIONS, GLASS_STYLES, type Backdrop, type PanelMaterial } from '../lib/state/surfaces.svelte';
   import type { FluidMotion, GlassStyle } from '../lib/core/types';
   import type { SettingsSection } from '../lib/state/nav.svelte';
@@ -194,31 +197,21 @@
       <span class="label">{label}</span>
       {#if help}<span class="help">{help}</span>{/if}
     </span>
-    <span class="switch">
-      <input type="checkbox" role="switch" checked={on} {disabled} onchange={(event) => change(checked(event))} />
-      <span aria-hidden="true"></span>
-    </span>
+    <input class="switch" type="checkbox" role="switch" checked={on} {disabled} onchange={(event) => change(checked(event))} />
   </label>
 {/snippet}
 
 {#snippet segmented(name: string, label: string, options: [string, string][], current: string, change: (value: string) => void)}
   <div class="row">
     <span class="text"><span class="label" id="seg-{name}">{label}</span></span>
-    <div class="segmented" role="radiogroup" aria-labelledby="seg-{name}">
-      {#each options as [id, text] (id)}
-        <label class:on={current === id}>
-          <input type="radio" name="seg-{name}" value={id} checked={current === id} onchange={() => change(id)} />
-          <span>{text}</span>
-        </label>
-      {/each}
-    </div>
+    <Segmented name="seg-{name}" labelledby="seg-{name}" {options} value={current} onchange={change} />
   </div>
 {/snippet}
 
 <section class="page prefs" aria-labelledby="prefs-title">
   <h1 id="prefs-title" class="page-title">{t('Settings')}</h1>
 
-  <div class="sections" role="tablist" aria-label={t('Settings')}>
+  <div class="pill-tabs sections" role="tablist" aria-label={t('Settings')} use:chosenInView={section}>
     {#each SECTION_LABELS as [id, label] (id)}
       <button
         role="tab"
@@ -392,21 +385,14 @@
               : t('Menus and popovers open on a solid surface. Frosted lets the page show faintly through them.')}
           </span>
         </span>
-        <div class="segmented" role="radiogroup" aria-labelledby="seg-panel">
-          {#each PANEL_MATERIALS as [id, text] (id)}
-            <label class:on={app.surfaces.panelMaterial === id}>
-              <input
-                type="radio"
-                name="seg-panel"
-                value={id}
-                checked={app.surfaces.panelMaterial === id}
-                disabled={app.surfaces.solidOnly}
-                onchange={() => app.surfaces.setPanelMaterial(id)}
-              />
-              <span>{text}</span>
-            </label>
-          {/each}
-        </div>
+        <Segmented
+          name="seg-panel"
+          labelledby="seg-panel"
+          options={PANEL_MATERIALS}
+          value={app.surfaces.panelMaterial}
+          disabled={app.surfaces.solidOnly}
+          onchange={(id) => app.surfaces.setPanelMaterial(id)}
+        />
       </div>
       {@render toggle(t('Reduce Motion and Transparency'), t('Solid surfaces instead of glass, and shorter motion.'), s.reduce_effects, (on) =>
         set((d) => (d.reduce_effects = on)),
@@ -451,20 +437,13 @@
       {#if fluidDrawn}
         <div class="row">
           <span class="text"><span class="label" id="seg-fluid">{t('Fluid Motion')}</span></span>
-          <div class="segmented" role="radiogroup" aria-labelledby="seg-fluid">
-            {#each FLUID_MOTIONS as id (id)}
-              <label class:on={app.surfaces.fluidMotion === id}>
-                <input
-                  type="radio"
-                  name="seg-fluid"
-                  value={id}
-                  checked={app.surfaces.fluidMotion === id}
-                  onchange={() => app.surfaces.setFluidMotion(id)}
-                />
-                <span>{FLUID_MOTION_NAMES[id]}</span>
-              </label>
-            {/each}
-          </div>
+          <Segmented
+            name="seg-fluid"
+            labelledby="seg-fluid"
+            options={FLUID_MOTIONS.map((id) => [id, FLUID_MOTION_NAMES[id]] as const)}
+            value={app.surfaces.fluidMotion}
+            onchange={(id) => app.surfaces.setFluidMotion(id)}
+          />
         </div>
       {/if}
     </div>
@@ -543,12 +522,12 @@
     <div class="card">
       <div class="row">
         <label class="text" for="language"><span class="help">{t('The language Jellyfesh Web is shown in.')}</span></label>
-        <select id="language" value={s.language ?? ''} onchange={(event) => set((d) => (d.language = value(event) || null))}>
+        <Select id="language" value={s.language ?? ''} onchange={(event) => set((d) => (d.language = value(event) || null))}>
           <option value="">{t('System')}</option>
           {#each LANGUAGES as language (language.id)}
             <option value={language.id} lang={language.id}>{language.name}</option>
           {/each}
-        </select>
+        </Select>
       </div>
     </div>
   </section>
@@ -623,7 +602,7 @@
       {@render toggle(t('Equalizer'), null, s.eq.enabled, (on) => set((d) => (d.eq.enabled = on)))}
       <div class="row">
         <label class="text" for="preset"><span class="label">{t('Preset')}</span></label>
-        <select
+        <Select
           id="preset"
           value={preset}
           onchange={(event) => {
@@ -635,7 +614,7 @@
             <option value={name}>{t(PRESET_LABELS[name] ?? name)}</option>
           {/each}
           {#if preset === 'custom'}<option value="custom">{t('Custom')}</option>{/if}
-        </select>
+        </Select>
       </div>
       <div class="row">
         <label class="text" for="eq-preamp"><span class="label">{t('Preamp')}</span></label>
@@ -654,27 +633,30 @@
           <output for="eq-preamp">{s.eq.preamp_db > 0 ? '+' : ''}{s.eq.preamp_db.toFixed(1)} dB</output>
         </span>
       </div>
-      <div class="bands" class:off={!s.eq.enabled}>
+      <div class="bands">
         {#each s.eq.bands as band, index (index)}
           <label class="band">
-            <input
-              type="range"
-              min="-12"
-              max="12"
-              step="0.5"
-              value={band.gain_db}
-              aria-label={t('{freq} Hz', { freq: band.freq_hz >= 1000 ? `${band.freq_hz / 1000}k` : band.freq_hz })}
-              aria-valuetext="{band.gain_db.toFixed(1)} dB"
-              disabled={!s.eq.enabled}
-              onchange={(event) => set((d) => (d.eq.bands[index].gain_db = Number(value(event))))}
-            />
+            <span class="fader">
+              <LineSlider
+                value={band.gain_db}
+                min={-12}
+                max={12}
+                step={0.5}
+                plain
+                vertical
+                label={t('{freq} Hz', { freq: band.freq_hz >= 1000 ? `${band.freq_hz / 1000}k` : band.freq_hz })}
+                valuetext="{band.gain_db.toFixed(1)} dB"
+                disabled={!s.eq.enabled}
+                onchange={(db) => set((d) => (d.eq.bands[index].gain_db = db))}
+              />
+            </span>
             <span>{band.freq_hz >= 1000 ? `${band.freq_hz / 1000}k` : band.freq_hz}</span>
           </label>
         {/each}
       </div>
       <div class="row end">
         <button
-          class="button"
+          class="pill quiet"
           disabled={!s.eq.enabled}
           onclick={() => {
             const flat = presets.find(([name]) => name === 'flat');
@@ -694,7 +676,7 @@
             >{t('Auto asks for lossless, or High on mobile data or with Data Saver on. Jellyfesh steps down when this browser cannot play a format.')}</span
           >
         </label>
-        <select
+        <Select
           id="quality"
           value={s.streaming_quality}
           onchange={(event) => set((d) => (d.streaming_quality = value(event) as StreamingQuality))}
@@ -702,7 +684,7 @@
           {#each streamingLevels(app.sources.list.filter((source) => source.enabled).map((source) => source.qualities), s.streaming_quality) as level (level)}
             <option value={level}>{levelName(level)}</option>
           {/each}
-        </select>
+        </Select>
       </div>
     </div>
   </section>
@@ -714,20 +696,13 @@
           <span class="label" id="seg-explore">{t('Explore')}</span>
           <span class="help">{t('How far Radio reaches beyond your liked songs.')}</span>
         </span>
-        <div class="segmented" role="radiogroup" aria-labelledby="seg-explore">
-          {#each EXPLORE_STEPS as [id, text] (id)}
-            <label class:on={s.radio_explore === id}>
-              <input
-                type="radio"
-                name="seg-explore"
-                value={id}
-                checked={s.radio_explore === id}
-                onchange={() => set((d) => (d.radio_explore = id))}
-              />
-              <span>{text}</span>
-            </label>
-          {/each}
-        </div>
+        <Segmented
+          name="seg-explore"
+          labelledby="seg-explore"
+          options={EXPLORE_STEPS}
+          value={s.radio_explore}
+          onchange={(id) => set((d) => (d.radio_explore = id))}
+        />
       </div>
     </div>
   </section>
@@ -758,9 +733,9 @@
             <span class="help">{folderHelp}</span>
           </span>
           <span class="buttons">
-            <button class="button" onclick={chooseFolder}>{downloads.name === null ? t('Choose Folder…') : t('Change…')}</button>
+            <button class="pill quiet" onclick={chooseFolder}>{downloads.name === null ? t('Choose Folder…') : t('Change…')}</button>
             {#if downloads.name !== null}
-              <button class="button quiet" onclick={() => void downloads.forget()}>{t('Use Browser Downloads')}</button>
+              <button class="pill quiet" onclick={() => void downloads.forget()}>{t('Use Browser Downloads')}</button>
             {/if}
           </span>
         </div>
@@ -802,6 +777,7 @@
           {#each TAGS as [key, name] (key)}
             <label class="check">
               <input
+                class="checkbox"
                 type="checkbox"
                 checked={s.downloads.tags[key]}
                 disabled={!s.downloads.add_missing_tags}
@@ -852,7 +828,7 @@
     <div class="card padded">
       <p>{t('Version {version}', { version })} · {t('An elegant, lightweight music player.')}</p>
       <p>{t('Designed with the Misty design language.')}</p>
-      <p><button class="button" onclick={() => welcome.show()}>{t('Welcome Guide…')}</button></p>
+      <p><button class="pill quiet" onclick={() => welcome.show()}>{t('Welcome Guide…')}</button></p>
       <p><a href="THIRD_PARTY_NOTICES.txt" target="_blank" rel="noopener">{t('Third-party notices')}</a></p>
       {#if site}
         <p class="links">
@@ -867,7 +843,7 @@
             <span class="label">{t('Install Jellyfesh Web')}</span>
             <span class="help">{t('Open it from your apps, in its own window.')}</span>
           </span>
-          <button class="button" onclick={oninstall}><Icon name="install" size={18} />{t('Install')}</button>
+          <button class="pill quiet" onclick={oninstall}><Icon name="install" />{t('Install')}</button>
         </div>
       {/if}
     </div>
@@ -881,55 +857,7 @@
     max-width: var(--jf-layout-reading);
   }
   .sections {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
     margin-bottom: var(--jf-space-s6);
-    padding: 4px;
-    border-radius: var(--jf-radius-r-full);
-    background: var(--jf-fill);
-  }
-  .sections button {
-    flex: 1 1 auto;
-    min-height: 36px;
-    padding: 0 var(--jf-space-s3);
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    background: transparent;
-    color: var(--jf-ink-70);
-    font: inherit;
-    font-size: calc(14px * var(--jf-text-scale, 1));
-    font-weight: 600;
-    cursor: pointer;
-    transition: color var(--jf-motion-dur-1) var(--jf-motion-ease-fluid);
-  }
-  .sections button:hover {
-    color: var(--jf-ink-90);
-  }
-  .sections button.on {
-    background: var(--jf-cloud);
-    color: var(--jf-ink-90);
-    box-shadow: var(--jf-elevation-shadow-1);
-  }
-  /* Phones: one row that scrolls sideways, rather than two rows of unequal pills. */
-  @media (max-width: 760px) {
-    .sections {
-      flex-wrap: nowrap;
-      overflow-x: auto;
-      scrollbar-width: none;
-      scroll-padding-inline: 4px;
-    }
-    .sections::-webkit-scrollbar {
-      display: none;
-    }
-    .sections button {
-      flex: none;
-      padding: 0 var(--jf-space-s4);
-    }
-  }
-  .sections button:focus-visible {
-    outline: none;
-    box-shadow: var(--jf-elevation-focus);
   }
   .row.end {
     justify-content: flex-end;
@@ -991,10 +919,10 @@
     color: var(--jf-ink-70);
   }
   .note {
-    margin: calc(-1 * var(--jf-space-s2)) 0 var(--jf-space-s3);
+    margin: 0 0 var(--jf-space-s2);
   }
-  /* Radio groups: native radios (arrow keys move), drawn as a segmented control, tiles or swatches;
-     each invisible radio covers its whole option, so a click anywhere on it lands on the radio. */
+  /* Radio groups drawn as tiles or swatches: native radios (arrow keys move), each invisible over its
+     whole option, so a click anywhere on it lands on the radio (as in Segmented.svelte). */
   input[type='radio'] {
     position: absolute;
     inset: 0;
@@ -1005,35 +933,6 @@
     opacity: 0;
     cursor: pointer;
   }
-  .segmented {
-    display: inline-flex;
-    flex-wrap: wrap;
-    padding: 3px;
-    border-radius: var(--jf-radius-r-full);
-    background: var(--jf-fill);
-    box-shadow: inset 0 0 0 1px var(--jf-line-soft);
-  }
-  .segmented label {
-    position: relative;
-    display: grid;
-    place-items: center;
-    min-height: 36px;
-    padding: 0 var(--jf-space-s4);
-    border-radius: var(--jf-radius-r-full);
-    color: var(--jf-ink-70);
-    font-size: calc(14px * var(--jf-text-scale, 1));
-    font-weight: 600;
-    cursor: pointer;
-    transition:
-      background-color var(--jf-motion-dur-1) var(--jf-motion-ease-fluid),
-      color var(--jf-motion-dur-1) var(--jf-motion-ease-fluid);
-  }
-  .segmented label.on {
-    background: var(--jf-cloud);
-    color: var(--jf-ink-90);
-    box-shadow: var(--jf-elevation-shadow-1);
-  }
-  .segmented label:has(input:focus-visible),
   .tile:has(input:focus-visible)::before {
     box-shadow: var(--jf-elevation-focus);
   }
@@ -1402,10 +1301,14 @@
     backdrop-filter: blur(6px) saturate(var(--jf-glass-sat));
     box-shadow: inset 0 0 0 1px var(--jf-glass-edge);
   }
-  /* Phones: the tab bar and the mini-player take the two live blur layers there. */
+  /* Phones: the tab bar and the mini-player take the two live blur layers there; the slider has
+     a line of its own under the picture. */
   @media (max-width: 760px) {
     .pane {
       backdrop-filter: none;
+    }
+    .transparency {
+      grid-template-columns: minmax(0, 1fr);
     }
   }
   .pane .pv-line {
@@ -1427,22 +1330,6 @@
     font-weight: 600;
     color: var(--jf-ink-70);
   }
-  button:focus-visible,
-  select:focus-visible,
-  input:focus-visible {
-    outline: none;
-    box-shadow: var(--jf-elevation-focus);
-  }
-  select {
-    min-height: 40px;
-    padding: 0 var(--jf-space-s3);
-    border: 0;
-    border-radius: var(--jf-radius-r-md);
-    background: var(--jf-fill);
-    color: var(--jf-ink-90);
-    font: inherit;
-    box-shadow: inset 0 0 0 1px var(--jf-line);
-  }
   output {
     flex: none;
     min-width: 56px;
@@ -1456,11 +1343,10 @@
     gap: var(--jf-space-s1);
     padding: var(--jf-space-s4) 0;
   }
-  .bands input {
-    accent-color: var(--jf-accent);
-  }
-  .bands.off {
-    opacity: 0.5;
+  .fader {
+    display: flex;
+    flex-direction: column;
+    height: 120px;
   }
   .band {
     display: flex;
@@ -1470,81 +1356,9 @@
     font-size: calc(11px * var(--jf-text-scale, 1));
     color: var(--jf-ink-70);
   }
-  .band input {
-    writing-mode: vertical-lr;
-    direction: rtl;
-    width: 28px;
-    height: 120px;
-  }
-  .switch {
-    position: relative;
-    display: inline-block;
-    flex: none;
-    width: 52px;
-    height: 32px;
-  }
-  .switch input {
-    position: absolute;
-    inset: 0;
-    margin: 0;
-    opacity: 0;
-    cursor: pointer;
-  }
-  .switch span {
-    position: absolute;
-    inset: 0;
-    border-radius: var(--jf-radius-r-full);
-    background: var(--jf-fill-press);
-    box-shadow: inset 0 0 0 1px var(--jf-line);
-    pointer-events: none;
-    transition: background-color var(--jf-motion-dur-1) var(--jf-motion-ease-fluid);
-  }
-  .switch span::after {
-    content: '';
-    position: absolute;
-    top: 4px;
-    left: 4px;
-    width: 24px;
-    height: 24px;
-    border-radius: var(--jf-radius-r-full);
-    background: var(--jf-cloud);
-    box-shadow: var(--jf-elevation-shadow-1);
-    transition: translate var(--jf-motion-dur-1) var(--jf-motion-ease-fluid);
-  }
-  .switch input:checked + span {
-    background: var(--jf-accent);
-  }
-  .switch input:checked + span::after {
-    translate: 20px 0;
-  }
-  .switch input:focus-visible + span {
-    box-shadow: var(--jf-elevation-focus);
-  }
-  /* A switch the browser cannot honour (Desktop Lyrics without Picture-in-Picture). */
-  .row.off .label,
-  .switch input:disabled + span {
+  /* A choice the browser or another setting turns off (Desktop Lyrics without Picture-in-Picture). */
+  .row.off .label {
     opacity: 0.45;
-  }
-  .switch input:disabled {
-    cursor: default;
-  }
-  .button {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 40px;
-    padding: 0 var(--jf-space-s4);
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    background: var(--jf-accent-soft);
-    color: var(--jf-accent-text);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .button.quiet {
-    background: var(--jf-fill);
-    color: var(--jf-ink-90);
   }
   .buttons {
     display: flex;
@@ -1571,12 +1385,6 @@
     gap: var(--jf-space-s2);
     min-height: 32px;
     cursor: pointer;
-  }
-  .check input {
-    width: 18px;
-    height: 18px;
-    margin: 0;
-    accent-color: var(--jf-accent);
   }
   .tags.off .check {
     opacity: 0.45;

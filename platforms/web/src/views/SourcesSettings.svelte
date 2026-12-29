@@ -188,7 +188,7 @@
   <section class="group" aria-labelledby="installed-title">
     <header class="group-head">
       <h2 id="installed-title" class="section">{extensions ? t('Extensions') : t('Installed')}</h2>
-      <button class="secondary small" disabled={installing} onclick={() => packageInput?.click()}>
+      <button class="pill small" disabled={installing} onclick={() => packageInput?.click()}>
         <Icon name="install" size={16} />{installing ? t('Installing…') : t('Install from File…')}
       </button>
     </header>
@@ -210,17 +210,15 @@
             <h2>{source.name}</h2>
             <span class="badge" class:official={source.official}>{source.official ? t('Official') : t('Community · unofficial')}</span>
           </div>
-          <label class="switch">
-            <input
-              type="checkbox"
-              role="switch"
-              checked={source.enabled && !source.communityOff}
-              disabled={source.communityOff}
-              aria-label={t('Enabled')}
-              onchange={(event) => setEnabled(source, (event.currentTarget as HTMLInputElement).checked)}
-            />
-            <span aria-hidden="true"></span>
-          </label>
+          <input
+            class="switch"
+            type="checkbox"
+            role="switch"
+            checked={source.enabled && !source.communityOff}
+            disabled={source.communityOff}
+            aria-label={t('Enabled')}
+            onchange={(event) => setEnabled(source, event.currentTarget.checked)}
+          />
         </div>
         {#if source.description}<p class="description">{source.description}</p>{/if}
         <p class="facts">
@@ -269,23 +267,23 @@
             <!-- No sign-in. -->
           {:else if source.account}
             <button
-              class="secondary"
+              class="pill quiet"
               onclick={() => {
                 addingAccount = true;
                 signingIn = app.sources.get(source.id)!;
               }}>{t('Add Account…')}</button
             >
-            <button class="secondary" onclick={() => app.sources.signOut(app.sources.get(source.id)!)}>
-              <Icon name="signout" size={18} />{t('Sign Out')}
+            <button class="pill quiet" onclick={() => app.sources.signOut(app.sources.get(source.id)!)}>
+              <Icon name="signout" size={16} />{t('Sign Out')}
             </button>
           {:else}
-            <button class="primary" onclick={() => signIn(source)}>{t('Sign In')}</button>
+            <button class="pill quiet" onclick={() => signIn(source)}>{t('Sign In')}</button>
           {/if}
-          <button class="secondary" onclick={() => openSettings(source)}><Icon name="settings" size={18} />{t('Settings')}</button>
+          <button class="pill quiet" onclick={() => openSettings(source)}><Icon name="settings" size={16} />{t('Settings')}</button>
           {#if extensions && source.id === sorter}
-            <button class="secondary" onclick={clearSortingResults}>{t('Clear Sorting Results')}</button>
+            <button class="pill quiet" onclick={clearSortingResults}>{t('Clear Sorting Results')}</button>
           {/if}
-          <button class="secondary danger" onclick={() => (uninstalling = source)}>{t('Uninstall…')}</button>
+          <button class="pill quiet danger" onclick={() => (uninstalling = source)}>{t('Uninstall…')}</button>
         </div>
       </li>
     {/each}
@@ -300,15 +298,13 @@
       </p>
       <label class="row-switch">
         <span>{t('Allow Unofficial Plugins')}</span>
-        <span class="switch">
-          <input
-            type="checkbox"
-            role="switch"
-            checked={app.sources.allowCommunity}
-            onchange={(event) => void setAllowUnofficial(event.currentTarget as HTMLInputElement)}
-          />
-          <span aria-hidden="true"></span>
-        </span>
+        <input
+          class="switch"
+          type="checkbox"
+          role="switch"
+          checked={app.sources.allowCommunity}
+          onchange={(event) => void setAllowUnofficial(event.currentTarget)}
+        />
       </label>
     </section>
 
@@ -322,6 +318,7 @@
           <label for="relay-address">{t('Relay Address')}</label>
           <input
             id="relay-address"
+            class="text-field"
             name="address"
             type="url"
             inputmode="url"
@@ -336,6 +333,7 @@
           <label for="relay-token">{t('Relay Token')}</label>
           <input
             id="relay-token"
+            class="text-field"
             name="token"
             type="password"
             autocomplete="off"
@@ -355,9 +353,9 @@
           <p class="problem" role="alert"><Icon name="alert" size={16} />{app.sources.relayStatus.message}</p>
         {/if}
         <div class="actions">
-          <button class="primary" type="submit" disabled={savingRelay}>{t('Save')}</button>
+          <button class="pill primary" type="submit" disabled={savingRelay}>{t('Save')}</button>
           {#if app.sources.relay}
-            <button class="secondary" type="button" onclick={removeRelay}>{t('Remove')}</button>
+            <button class="pill quiet" type="button" onclick={removeRelay}>{t('Remove')}</button>
           {/if}
         </div>
       </form>
@@ -432,10 +430,10 @@
       <li>{t('Downloading from them breaks the service’s terms. Download only songs your account can already play, and keep them for yourself.')}</li>
       <li>{t('Plugins you install from files are not made or checked by Jellyfesh.')}</li>
     </ul>
-    <div class="disclosure-actions">
-      <button class="secondary" onclick={() => (warning = false)}>{t('Cancel')}</button>
+    <div class="sheet-actions">
+      <button class="pill quiet" onclick={() => (warning = false)}>{t('Cancel')}</button>
       <button
-        class="primary"
+        class="pill primary"
         onclick={async () => {
           await app.sources.host.setCommunitySwitch('accept');
           warning = false;
@@ -448,16 +446,14 @@
 <style>
   .group-head {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: var(--jf-space-s3);
+    gap: var(--jf-space-s2) var(--jf-space-s3);
+    margin-bottom: var(--jf-space-s3);
   }
-  .small {
-    min-height: 36px;
-    font-size: calc(14px * var(--jf-text-scale, 1));
-  }
-  .secondary.danger {
-    color: var(--jf-danger);
+  .group-head .section {
+    margin: 0;
   }
   .facts {
     margin: 0;
@@ -552,7 +548,7 @@
     display: flex;
     align-items: center;
     gap: var(--jf-space-s2);
-    min-height: 36px;
+    min-height: var(--control);
     padding: 0 var(--jf-space-s2);
     border: 0;
     border-radius: var(--jf-radius-r-md);
@@ -595,42 +591,11 @@
     flex: none;
     margin-top: 2px;
   }
-  .actions,
-  .disclosure-actions {
+  .actions {
     display: flex;
     flex-wrap: wrap;
     gap: var(--jf-space-s2);
     margin-top: var(--jf-space-s2);
-  }
-  .disclosure-actions {
-    justify-content: flex-end;
-  }
-  button {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 44px;
-    padding: 0 var(--jf-space-s5);
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  button:focus-visible {
-    outline: none;
-    box-shadow: var(--jf-elevation-focus);
-  }
-  .primary {
-    background: var(--jf-accent);
-    color: var(--jf-on-accent);
-  }
-  .secondary {
-    background: var(--jf-fill);
-    color: var(--jf-ink-90);
-  }
-  .secondary:hover {
-    background: var(--jf-fill-hover);
   }
   /* Groups are cards of Mist glass with their heading inside, as in the other sections. */
   .community,
@@ -663,20 +628,6 @@
     font-weight: 600;
     font-size: calc(14px * var(--jf-text-scale, 1));
   }
-  .field input {
-    min-height: 44px;
-    padding: 0 var(--jf-space-s3);
-    border: 0;
-    border-radius: var(--jf-radius-r-md);
-    background: var(--jf-fill);
-    color: var(--jf-ink-90);
-    font: inherit;
-    box-shadow: inset 0 0 0 1px var(--jf-line);
-  }
-  .field input:focus-visible {
-    outline: none;
-    box-shadow: var(--jf-elevation-focus);
-  }
   .help {
     margin: 0;
     font-size: calc(13px * var(--jf-text-scale, 1));
@@ -699,50 +650,6 @@
     gap: var(--jf-space-s3);
     margin-top: var(--jf-space-s4);
     font-weight: 600;
-  }
-  .switch {
-    position: relative;
-    display: inline-block;
-    flex: none;
-    width: 52px;
-    height: 32px;
-  }
-  .switch input {
-    position: absolute;
-    inset: 0;
-    margin: 0;
-    opacity: 0;
-    cursor: pointer;
-  }
-  .switch span {
-    position: absolute;
-    inset: 0;
-    border-radius: var(--jf-radius-r-full);
-    background: var(--jf-fill-press);
-    box-shadow: inset 0 0 0 1px var(--jf-line);
-    pointer-events: none;
-    transition: background-color var(--jf-motion-dur-1) var(--jf-motion-ease-fluid);
-  }
-  .switch span::after {
-    content: '';
-    position: absolute;
-    top: 4px;
-    left: 4px;
-    width: 24px;
-    height: 24px;
-    border-radius: var(--jf-radius-r-full);
-    background: var(--jf-cloud);
-    box-shadow: var(--jf-elevation-shadow-1);
-    transition: transform var(--jf-motion-dur-1) var(--jf-motion-ease-fluid);
-  }
-  .switch input:checked + span {
-    background: var(--jf-accent);
-  }
-  .switch input:checked + span::after {
-    transform: translateX(20px);
-  }
-  .switch input:focus-visible + span {
-    box-shadow: var(--jf-elevation-focus);
   }
   .disclosure-lead {
     margin: 0 0 var(--jf-space-s3);

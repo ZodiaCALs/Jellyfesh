@@ -12,6 +12,8 @@
   import { t } from '../lib/i18n/index.svelte';
   import FontPicker from './FontPicker.svelte';
   import Icon from './Icon.svelte';
+  import LineSlider from './LineSlider.svelte';
+  import Select from './Select.svelte';
 
   let {
     schema,
@@ -88,6 +90,13 @@
     changed();
   }
 
+  /** Sliders' values as they are being moved, before the owner has taken them. */
+  let sliders = $state<Record<string, number>>({});
+  $effect.pre(() => {
+    void values;
+    sliders = {};
+  });
+
   /** A change to try: once per frame, after the page has shown it (a font picked, a list moved). */
   let pending = 0;
   function changed() {
@@ -136,7 +145,7 @@
   {@const value = values[name] ?? spec.default}
   <div class="field" class:check={spec.type === 'boolean'}>
     {#if spec.type === 'boolean'}
-      <input {id} {name} type="checkbox" checked={value === true} />
+      <input {id} {name} class="checkbox" type="checkbox" checked={value === true} />
       <label for={id}>{spec.title ?? name}</label>
     {:else if spec.type === 'array'}
       <span class="label" id="{id}-label">{spec.title ?? name}</span>
@@ -145,15 +154,15 @@
           {@const title = choicesOf(spec.items ?? {}).find(([v]) => String(v) === item)?.[1] ?? item}
           <li>
             <label class="item">
-              <input type="checkbox" checked={lists[name]?.on.has(item)} onchange={(e) => toggle(name, item, (e.currentTarget as HTMLInputElement).checked)} />
+              <input class="checkbox" type="checkbox" checked={lists[name]?.on.has(item)} onchange={(e) => toggle(name, item, (e.currentTarget as HTMLInputElement).checked)} />
               {title}
             </label>
-            <button type="button" class="step" aria-label={t('Move {item} Up', { item: title })} disabled={index === 0} onclick={() => move(name, index, -1)}>
+            <button type="button" class="icon-button in-row up" aria-label={t('Move {item} Up', { item: title })} disabled={index === 0} onclick={() => move(name, index, -1)}>
               <Icon name="back" size={14} />
             </button>
             <button
               type="button"
-              class="step down"
+              class="icon-button in-row down"
               aria-label={t('Move {item} Down', { item: title })}
               disabled={index === (lists[name]?.order.length ?? 0) - 1}
               onclick={() => move(name, index, 1)}
@@ -176,34 +185,32 @@
     {:else}
       <label for={id}>{spec.title ?? name}</label>
       {#if spec.enum || spec.oneOf}
-        <select {id} {name} value={String(value ?? '')}>
+        <Select {id} {name} value={String(value ?? '')}>
           {#each choicesOf(spec) as [option, title] (option)}
             <option value={String(option)}>{title}</option>
           {/each}
-        </select>
+        </Select>
       {:else if spec.format === 'color'}
         <input {id} {name} type="color" class="colour" value={typeof value === 'string' ? value : '#000000'} />
       {:else if slider(spec)}
         <div class="slider">
-          <input
+          <LineSlider
             {id}
             {name}
-            type="range"
             min={spec.minimum}
             max={spec.maximum}
             step={spec.multipleOf ?? (spec.type === 'integer' ? 1 : 0.01)}
-            value={Number(value ?? spec.minimum)}
-            oninput={(e) => {
-              const output = (e.currentTarget as HTMLInputElement).nextElementSibling;
-              if (output) output.textContent = (e.currentTarget as HTMLInputElement).value;
-            }}
+            value={sliders[name] ?? Number(value ?? spec.minimum)}
+            plain
+            oninput={(at) => (sliders[name] = at)}
           />
-          <output for={id}>{String(value ?? spec.minimum)}</output>
+          <output for={id}>{String(sliders[name] ?? value ?? spec.minimum)}</output>
         </div>
       {:else}
         <input
           {id}
           {name}
+          class="text-field"
           type={spec.format === 'uri' ? 'url' : spec.type === 'string' ? 'text' : 'number'}
           inputmode={spec.format === 'uri' ? 'url' : undefined}
           value={value === undefined || value === null ? '' : String(value)}
@@ -233,7 +240,7 @@
   {/each}
   {#if extra.length}
     <details>
-      <summary>{t('More Settings')}</summary>
+      <summary class="chip"><Icon name="forward" />{t('More Settings')}</summary>
       {#each extra as [name, spec] (name)}
         {@render field(name, spec)}
       {/each}
@@ -241,7 +248,7 @@
   {/if}
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   {#if !ontry}
-    <button type="submit" class="primary" disabled={busy}>{busy ? t('Checking…') : submitLabel}</button>
+    <button type="submit" class="pill primary" disabled={busy}>{busy ? t('Checking…') : submitLabel}</button>
   {/if}
 </form>
 
@@ -274,33 +281,37 @@
     font-weight: 600;
     font-size: calc(14px * var(--jf-text-scale, 1));
   }
-  input:not([type='checkbox']):not([type='range']):not([type='color']),
-  select {
-    min-height: 44px;
-    padding: 0 var(--jf-space-s3);
-    border: 0;
-    border-radius: var(--jf-radius-r-md);
-    background: var(--jf-fill);
-    color: var(--jf-ink-90);
-    font: inherit;
-    box-shadow: inset 0 0 0 1px var(--jf-line);
-  }
+  /* A colour: a capsule of it, which opens the browser's colour picker. */
   .colour {
     width: 64px;
-    height: 36px;
+    height: var(--control);
     padding: 0;
+    appearance: none;
+    overflow: hidden;
     border: 0;
-    border-radius: var(--jf-radius-r-md);
+    border-radius: var(--jf-radius-r-full);
     background: none;
+    cursor: pointer;
+  }
+  .colour::-webkit-color-swatch-wrapper {
+    padding: 0;
+  }
+  .colour::-webkit-color-swatch {
+    border: 1px solid var(--jf-line);
+    border-radius: var(--jf-radius-r-full);
+  }
+  .colour::-moz-color-swatch {
+    border: 1px solid var(--jf-line);
+    border-radius: var(--jf-radius-r-full);
+  }
+  .colour:focus-visible {
+    outline: none;
+    box-shadow: var(--jf-elevation-focus);
   }
   .slider {
     display: flex;
     align-items: center;
     gap: var(--jf-space-s3);
-  }
-  .slider input {
-    flex: 1;
-    accent-color: var(--jf-accent);
   }
   .slider output {
     min-width: 3em;
@@ -327,33 +338,11 @@
     gap: var(--jf-space-s2);
     font-weight: 500;
   }
-  .step {
-    display: grid;
-    place-items: center;
-    width: 28px;
-    height: 28px;
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    background: var(--jf-fill);
-    color: var(--jf-ink-70);
-    cursor: pointer;
-  }
-  .step :global(svg) {
+  .up :global(svg) {
     rotate: 90deg;
   }
-  .step.down :global(svg) {
+  .down :global(svg) {
     rotate: -90deg;
-  }
-  .step:disabled {
-    opacity: 0.35;
-    cursor: default;
-  }
-  input:focus-visible,
-  select:focus-visible,
-  button:focus-visible,
-  summary:focus-visible {
-    outline: none;
-    box-shadow: var(--jf-elevation-focus);
   }
   .help {
     flex-basis: 100%;
@@ -370,11 +359,19 @@
   details[open] summary {
     margin-bottom: var(--jf-space-s4);
   }
+  /* As wide as its words; the chevron turns down while the settings under it show. */
   summary {
-    cursor: pointer;
-    font-weight: 600;
-    color: var(--jf-accent-text);
-    border-radius: var(--jf-radius-r-sm);
+    width: fit-content;
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  summary > :global(svg) {
+    transition: rotate var(--jf-motion-dur-1) var(--jf-motion-ease-fluid);
+  }
+  details[open] summary > :global(svg) {
+    rotate: 90deg;
   }
   .error {
     margin: 0;
@@ -384,20 +381,7 @@
     color: var(--jf-danger);
     line-height: 1.45;
   }
-  .primary {
+  .pill {
     align-self: flex-end;
-    min-height: 44px;
-    padding: 0 var(--jf-space-s6);
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    background: var(--jf-accent);
-    color: var(--jf-on-accent);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .primary:disabled {
-    opacity: 0.6;
-    cursor: default;
   }
 </style>

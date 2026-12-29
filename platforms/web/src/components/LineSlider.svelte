@@ -3,7 +3,8 @@
   // value and ink-30 after it (line-strong on plain surfaces), a 14 px ringed thumb while hovered,
   // focused or dragged (none on touch screens, where the line is thicker). A native range input
   // carries the value, the keyboard and what screen readers hear; it lies invisibly over the line.
-  // `gradient` draws the whole track in a gradient (the hue slider) and always shows the thumb.
+  // `gradient` draws the whole track in a gradient (the hue slider) and always shows the thumb;
+  // `vertical` stands it up, more at the top (the equalizer's bands).
   let {
     value,
     min = 0,
@@ -16,8 +17,10 @@
     plain = false,
     gradient = null,
     thumb = null,
+    vertical = false,
     disabled = false,
     id,
+    name,
   }: {
     value: number;
     min?: number;
@@ -32,8 +35,11 @@
     gradient?: string | null;
     /** The thumb's colour (the gradient slider's current colour). */
     thumb?: string | null;
+    vertical?: boolean;
     disabled?: boolean;
     id?: string;
+    /** Its name in a form. */
+    name?: string;
   } = $props();
 
   /** The input's own value while it is being changed, before the owner has taken it. */
@@ -50,6 +56,7 @@
   class="slider"
   class:plain
   class:gradient={gradient !== null}
+  class:vertical
   class:disabled
   style:--fraction={fraction}
   style:--track={gradient}
@@ -60,6 +67,7 @@
   <input
     type="range"
     {id}
+    {name}
     {min}
     {max}
     {step}
@@ -158,6 +166,28 @@
   .disabled {
     opacity: 0.5;
   }
+  .vertical {
+    flex-direction: column;
+    width: 24px;
+    height: auto;
+  }
+  .vertical .line {
+    width: var(--line);
+    height: auto;
+    transition: width var(--jf-motion-dur-1) var(--jf-motion-ease-fluid);
+  }
+  .vertical .played {
+    translate: 0 calc((1 - var(--fraction)) * 100%);
+  }
+  .vertical .thumb {
+    top: calc((1 - var(--fraction)) * 100%);
+    left: 50%;
+  }
+  .vertical input {
+    writing-mode: vertical-lr;
+    direction: rtl;
+    touch-action: pan-x;
+  }
   input {
     position: absolute;
     inset: 0;
@@ -175,6 +205,14 @@
     cursor: default;
   }
   /* A hairline native thumb, so a press anywhere maps to the value the line shows there. */
+  .vertical input::-webkit-slider-thumb {
+    width: 24px;
+    height: 1px;
+  }
+  .vertical input::-moz-range-thumb {
+    width: 24px;
+    height: 1px;
+  }
   input::-webkit-slider-thumb {
     -webkit-appearance: none;
     width: 1px;

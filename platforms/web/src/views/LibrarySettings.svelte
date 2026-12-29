@@ -13,6 +13,8 @@
   const library = app.library;
   let removing = $state<FolderView | null>(null);
   let busy = $state(false);
+  /** The first folder to pick again: its button is the page's one accent fill (else Add Folder…'s). */
+  const picking = $derived(library.folders.find((folder) => folder.access === 'pick') ?? null);
 
   async function run(job: () => Promise<unknown>) {
     busy = true;
@@ -55,13 +57,17 @@
           <span class="help">{lastScan(folder)}</span>
         </span>
         {#if folder.access === 'pick'}
-          <button class="button" disabled={busy} onclick={() => run(() => library.pickAgain(folder.id))}>{t('Pick Folder…')}</button>
+          <button class="pill {folder === picking ? 'primary' : 'quiet'}" disabled={busy} onclick={() => run(() => library.pickAgain(folder.id))}
+            >{t('Pick Folder…')}</button
+          >
         {/if}
-        <button class="button quiet" disabled={busy} onclick={() => (removing = folder)}>{t('Remove Folder…')}</button>
+        <button class="pill quiet" disabled={busy} onclick={() => (removing = folder)}>{t('Remove Folder…')}</button>
       </div>
     {/each}
     <div class="row end">
-      <button class="button" disabled={busy} onclick={() => run(() => library.addFolder())}><Icon name="folder-plus" size={18} />{t('Add Folder…')}</button>
+      <button class="pill {picking ? 'quiet' : 'primary'}" disabled={busy} onclick={() => run(() => library.addFolder())}
+        ><Icon name="folder-plus" size={16} />{t('Add Folder…')}</button
+      >
     </div>
   </div>
 </section>
@@ -84,7 +90,7 @@
           {/if}
         </span>
       </span>
-      <button class="button" disabled={busy || library.folders.length === 0} onclick={() => run(() => library.rescan())}>{t('Rescan Library')}</button>
+      <button class="pill quiet" disabled={busy || library.folders.length === 0} onclick={() => run(() => library.rescan())}>{t('Rescan Library')}</button>
     </div>
     <div class="row">
       <span class="text">
@@ -170,32 +176,6 @@
   }
   .note {
     margin: calc(-1 * var(--jf-space-s2)) 0 var(--jf-space-s3);
-  }
-  .button {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--jf-space-s2);
-    min-height: 36px;
-    padding: 0 var(--jf-space-s4);
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    background: var(--jf-accent);
-    color: var(--jf-on-accent);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .button.quiet {
-    background: var(--jf-fill);
-    color: var(--jf-ink-90);
-  }
-  .button:disabled {
-    opacity: 0.5;
-    cursor: default;
-  }
-  .button:focus-visible {
-    outline: none;
-    box-shadow: var(--jf-elevation-focus);
   }
   .problem {
     color: var(--jf-ink-70);

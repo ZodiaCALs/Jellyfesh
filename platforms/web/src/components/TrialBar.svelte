@@ -29,8 +29,8 @@
       <span class="note">{note === 'needs-pro' ? t('Keeping it needs Jellyfesh Pro.') : t('Keep it, or Undo to go back.')}</span>
     </p>
     <div class="actions">
-      <button type="button" class="secondary" onclick={undo}>{t('Undo')}</button>
-      <button type="button" class="primary" onclick={() => void keep()}>{t('Keep')}</button>
+      <button type="button" class="pill quiet" onclick={undo}>{t('Undo')}</button>
+      <button type="button" class="pill primary" onclick={() => void keep()}>{t('Keep')}</button>
     </div>
   </div>
 {/if}
@@ -74,28 +74,5 @@
     display: flex;
     gap: var(--jf-space-s2);
     margin-left: auto;
-  }
-  .primary,
-  .secondary {
-    min-height: 40px;
-    padding: 0 var(--jf-space-s4);
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .primary {
-    background: var(--jf-accent);
-    color: var(--jf-on-accent);
-  }
-  .secondary {
-    background: var(--jf-fill);
-    color: var(--jf-ink-90);
-  }
-  .primary:focus-visible,
-  .secondary:focus-visible {
-    outline: none;
-    box-shadow: var(--jf-elevation-focus);
   }
 </style>

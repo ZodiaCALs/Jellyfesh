@@ -30,13 +30,13 @@
     {#if !pro.snapshot.active || checkAgain || pro.snapshot.code}
       <div class="actions">
         {#if !pro.snapshot.active}
-          <button class="primary" onclick={() => (pro.codeSheet = true)}>{t('Enter Code…')}</button>
+          <button class="pill primary" onclick={() => (pro.codeSheet = true)}>{t('Enter Code…')}</button>
         {/if}
         {#if checkAgain}
-          <button class="secondary" disabled={checking} onclick={() => void pro.checkAgain()}>{checking ? t('Checking…') : t('Check Again')}</button>
+          <button class="pill quiet" disabled={checking} onclick={() => void pro.checkAgain()}>{checking ? t('Checking…') : t('Check Again')}</button>
         {/if}
         {#if pro.snapshot.code}
-          <button class="secondary danger" onclick={() => (removing = true)}>{t('Remove Code…')}</button>
+          <button class="pill quiet danger" onclick={() => (removing = true)}>{t('Remove Code…')}</button>
         {/if}
       </div>
     {/if}
@@ -60,7 +60,7 @@
       {#each app.aiLyrics.consents as consent (consent.plugin + consent.origin)}
         <li>
           <span>{consent.origin}</span>
-          <button class="secondary" onclick={() => app.aiLyrics.revoke(consent)}>{t('Stop Allowing')}</button>
+          <button class="pill quiet" onclick={() => app.aiLyrics.revoke(consent)}>{t('Stop Allowing')}</button>
         </li>
       {/each}
     </ul>
@@ -110,36 +110,6 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--jf-space-s2);
-  }
-  .primary,
-  .secondary {
-    min-height: 40px;
-    padding: 0 var(--jf-space-s4);
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .primary {
-    background: var(--jf-accent);
-    color: var(--jf-on-accent);
-  }
-  .secondary {
-    background: var(--jf-fill);
-    color: var(--jf-ink-90);
-  }
-  .secondary:disabled {
-    opacity: 0.5;
-    cursor: default;
-  }
-  .secondary.danger {
-    color: var(--jf-danger, var(--jf-ink-90));
-  }
-  .primary:focus-visible,
-  .secondary:focus-visible {
-    outline: none;
-    box-shadow: var(--jf-elevation-focus);
   }
   .links {
     display: flex;
