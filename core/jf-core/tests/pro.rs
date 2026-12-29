@@ -10,8 +10,8 @@ use std::time::Duration;
 use common::*;
 use jf_core::{
     CodeError, CodeProblem, CodeState, Command, Config, Distribution, Event, FluidMotion, GlassStyle,
-    NowPlayingBackground, PressedKey, ProClock, ProCodeStatus, ProConfig, ProSource, SecretStore, Settings,
-    ShortcutAnswer, ShortcutChoice, ShortcutCommand, Status, Store, StoreEntitlement, Typeface,
+    NowPlayingBackground, PressedKey, ProClock, ProCodeStatus, ProConfig, ProSignIn, ProSource, SecretStore,
+    Settings, ShortcutAnswer, ShortcutChoice, ShortcutCommand, Status, Store, StoreEntitlement, Typeface,
 };
 use jf_licence::check::{DAY_MS, GRACE_MS};
 use jf_licence::codes::Code;
@@ -76,6 +76,14 @@ fn settled(env: &Env, state: CodeState) -> bool {
 /// Waits for a check at `at` to have answered.
 fn checked(env: &Env, at: i64) -> ProCodeStatus {
     code_until(env, |c| c.checked_at_ms == at && c.state != CodeState::Checking)
+}
+
+/// Waits for a check to have failed with `problem`, and to be over: a server that didn't answer is
+/// looked up in the list first.
+fn failed(env: &Env, problem: CodeProblem) -> ProCodeStatus {
+    code_until(env, |c| {
+        c.problem == Some(problem) && c.state != CodeState::Checking
+    })
 }
 
 /// What the core keeps about the code, as saved.
@@ -231,7 +239,7 @@ fn failed_checks_keep_pro_for_fourteen_days_then_pause_it() {
     assert_eq!(status.until_ms, Some(T0 + 16 * DAY_MS + GRACE_MS));
     list.answer(ListMode::Status(404));
     let env = env.restart_with(list.direct(T0 + 31 * DAY_MS));
-    let status = code_until(&env, |c| c.problem == Some(CodeProblem::Unavailable));
+    let status = failed(&env, CodeProblem::Unavailable);
     assert_eq!(status.state, CodeState::Paused);
     assert!(!env.core.snapshot().pro.active);
     // Check Again, once the list is back.
@@ -547,7 +555,7 @@ fn an_answer_that_does_not_verify_or_does_not_come_keeps_the_grace_period() {
     // The server down: unavailable, and past 14 days paused.
     server.answer(ListMode::Status(503));
     let env = env.restart_with(server.direct(&list, T0 + 15 * DAY_MS));
-    let status = code_until(&env, |c| c.problem == Some(CodeProblem::Unavailable));
+    let status = failed(&env, CodeProblem::Unavailable);
     assert_eq!(status.state, CodeState::Paused);
     // Back: Check Again turns Pro on.
     server.answer(ListMode::Serve);
@@ -588,11 +596,266 @@ fn store_builds_and_builds_without_a_server_send_it_nothing() {
     assert!(status.state == CodeState::On && !status.signed_in);
     std::thread::sleep(Duration::from_millis(200));
     assert!(server.server.requests().is_empty(), "the server heard nothing");
-    // A code entered without the server is entered again once the build has one.
+    // Once the build has one, the code goes on working and the app offers to sign this device in
+    // (ADR-0054); until the person does, the server still hears nothing.
     let env = env.restart_with(server.direct(&list, T0 + DAY_MS));
-    assert!(!settled(&env, CodeState::SignedOut));
+    let status = checked(&env, T0 + DAY_MS);
+    assert!(status.state == CodeState::On && !status.signed_in);
+    assert!(offer(&env).is_some_and(|offer| offer.prompt));
     std::thread::sleep(Duration::from_millis(200));
     assert!(server.server.requests().is_empty());
+}
+
+// ---- the server the list names (ADR-0054) ---------------------------------------------------------
+
+/// `list.direct` with this device described, as the apps describe it.
+fn described(list: &CodeList, at: i64) -> impl FnOnce(&mut Config) + use<> {
+    let direct = list.direct(at);
+    move |c: &mut Config| {
+        direct(c);
+        c.device = jf_core::DeviceDetails {
+            platform: "linux".into(),
+            os: "Example Linux 24.04".into(),
+            model: "Example Laptop".into(),
+        };
+    }
+}
+
+/// The offer to sign this device in, as the snapshot has it.
+fn offer(env: &Env) -> Option<ProSignIn> {
+    env.core.snapshot().pro.sign_in.clone()
+}
+
+/// Signs this device in with Sign In This Device. (The snapshot says when: an event from before the
+/// launch check may still say this device is signed in with another server.)
+fn sign_in(env: &Env) {
+    assert!(offer(env).is_some(), "there is an offer to take up");
+    env.core.send(Command::SignInDevice);
+    code_until(env, |c| c.signed_in);
+    assert_eq!(offer(env), None);
+}
+
+#[test]
+fn a_code_entered_before_the_list_named_a_server_works_on_and_is_offered_a_sign_in() {
+    let list = CodeList::start(&[&code()], true);
+    let server = ProServer::start(&[(&code(), Some(1), None)], true);
+    let env = Env::with(described(&list, T0));
+    let pro = env.core.snapshot().pro;
+    assert!(
+        !pro.signs_in && pro.sign_in.is_none(),
+        "nobody knows a server yet"
+    );
+    enter(&env, CODE);
+    assert_eq!(offer(&env), None);
+    assert!(env.fails(Command::SignInDevice).contains("no Pro server"));
+
+    // The owner sets one up: the next launch reads the list, and offers. Nothing is sent to it.
+    list.name_server(Some(&server));
+    let env = env.restart_with(described(&list, T0 + DAY_MS));
+    assert_eq!(checked(&env, T0 + DAY_MS).state, CodeState::On);
+    let pro = env.core.snapshot().pro;
+    assert!(pro.active && pro.signs_in);
+    assert_eq!(
+        pro.sign_in,
+        Some(ProSignIn {
+            until_ms: T0 + DAY_MS + GRACE_MS,
+            needed: false,
+            prompt: true,
+            signing_in: false,
+            error: None,
+            devices_in_use: None,
+            code_needed: false,
+        })
+    );
+    // Not Now: not shown by itself again, at the next launch either.
+    env.run(
+        Command::PutOffSignIn,
+        |e| matches!(e, Event::Pro(p) if p.sign_in.as_ref().is_some_and(|offer| !offer.prompt)),
+    );
+    let env = env.restart_with(described(&list, T0 + 2 * DAY_MS));
+    checked(&env, T0 + 2 * DAY_MS);
+    let later = offer(&env).unwrap();
+    assert_eq!((later.until_ms, later.prompt), (T0 + DAY_MS + GRACE_MS, false));
+    assert!(server.server.requests().is_empty(), "nothing was sent unasked");
+
+    // The person signs in, but another device has the code's one place: refused, saying how many,
+    // and the code works on.
+    server.sign_in_elsewhere(&code(), "ffffffffffffffffffffffffffffffff");
+    let error = env.fails(Command::SignInDevice);
+    assert!(error.contains("as many devices"), "{error}");
+    let refused = offer(&env).unwrap();
+    assert_eq!(
+        (refused.error, refused.devices_in_use, refused.signing_in),
+        (Some(CodeError::Limit), Some(1), false)
+    );
+    let pro = env.core.snapshot().pro;
+    assert!(pro.active && pro.code_error.is_none() && !pro.entering);
+    // Its place is free: this device is signed in, as the app described it, without the code.
+    server.sign_out(&code(), "ffffffffffffffffffffffffffffffff");
+    sign_in(&env);
+    let status = env.core.snapshot().pro.code.clone().unwrap();
+    assert!(status.signed_in && status.state == CodeState::On);
+    let request = server.server.with_path("/v1/activate").pop().unwrap();
+    let body: serde_json::Value = serde_json::from_slice(&request.body).unwrap();
+    assert_eq!(body["proof"], code().proof().to_hex());
+    assert_eq!(
+        (&body["platform"], &body["os"], &body["model"]),
+        (
+            &json!("linux"),
+            &json!("Example Linux 24.04"),
+            &json!("Example Laptop")
+        )
+    );
+    assert!(!String::from_utf8_lossy(&request.body).contains("0CBND"));
+    // From now on each launch asks the server, long past the 14 days.
+    let reads_before = list.reads();
+    let env = env.restart_with(described(&list, T0 + 40 * DAY_MS));
+    let status = checked(&env, T0 + 40 * DAY_MS);
+    assert!(status.signed_in && status.state == CodeState::On);
+    assert_eq!(server.count("/v1/check"), 1);
+    assert_eq!(list.reads(), reads_before);
+}
+
+#[test]
+fn after_fourteen_days_pro_pauses_until_this_device_signs_in() {
+    let list = CodeList::start(&[&code()], true);
+    let server = ProServer::start(&[(&code(), None, None)], true);
+    let env = Env::with(described(&list, T0));
+    enter(&env, CODE);
+    list.name_server(Some(&server));
+    let env = env.restart_with(described(&list, T0));
+    code_until(&env, |_| env.core.snapshot().pro.sign_in.is_some());
+    let env = env.restart_with(described(&list, T0 + GRACE_MS));
+    assert!(!settled(&env, CodeState::Paused));
+    let paused = offer(&env).unwrap();
+    assert!(paused.needed && paused.prompt, "it was never seen");
+    assert_eq!(env.core.snapshot().pro.source, ProSource::None);
+    assert!(server.server.requests().is_empty());
+    // The server is down: refused, saying why, and the list was looked at for another one.
+    server.answer(ListMode::Status(503));
+    let before = list.reads();
+    let error = env.fails(Command::SignInDevice);
+    assert!(error.contains("not available"), "{error}");
+    assert_eq!(offer(&env).unwrap().error, Some(CodeError::Unavailable));
+    assert_eq!(list.reads(), before + 1);
+    server.answer(ListMode::Serve);
+    sign_in(&env);
+    assert!(env.core.snapshot().pro.active);
+}
+
+#[test]
+fn a_code_missing_from_the_keystore_is_asked_for_again() {
+    let list = CodeList::start(&[&code()], true);
+    let server = ProServer::start(&[(&code(), None, None)], true);
+    let env = Env::with(described(&list, T0));
+    enter(&env, CODE);
+    assert!(until(Duration::from_secs(10), || {
+        env.secrets.get("jellyfesh/~pro-code").unwrap().is_some()
+    }));
+    env.secrets.delete("jellyfesh/~pro-code").unwrap();
+    list.name_server(Some(&server));
+    let env = env.restart_with(described(&list, T0 + DAY_MS));
+    code_until(&env, |_| env.core.snapshot().pro.sign_in.is_some());
+    let error = env.fails(Command::SignInDevice);
+    assert!(error.contains("enter it again"), "{error}");
+    assert!(offer(&env).unwrap().code_needed);
+    assert!(server.server.requests().is_empty());
+    // Enter Code signs it in, as it does whenever a server is known.
+    enter(&env, CODE);
+    let pro = env.core.snapshot().pro;
+    assert!(pro.code.clone().unwrap().signed_in && pro.sign_in.is_none());
+    assert_eq!(server.count("/v1/activate"), 1);
+}
+
+#[test]
+fn a_new_code_waits_for_the_sign_in_when_only_the_list_knew_the_server() {
+    let list = CodeList::start(&[&code()], true);
+    let server = ProServer::start(&[(&code(), None, None)], true);
+    list.name_server(Some(&server));
+    let env = Env::with(described(&list, T0));
+    assert!(!env.core.snapshot().pro.signs_in, "the list was never read");
+    // Nobody was told what a sign-in sends: the code is kept, Pro stays off and nothing is sent.
+    env.run(
+        Command::EnterCode { code: CODE.into() },
+        |e| matches!(e, Event::Pro(p) if !p.entering && p.sign_in.is_some()),
+    );
+    let pro = env.core.snapshot().pro;
+    assert!(!pro.active && pro.signs_in && pro.code_error.is_none());
+    assert_eq!(pro.code.clone().unwrap().state, CodeState::Paused);
+    let waits = pro.sign_in.clone().unwrap();
+    assert!(waits.needed && waits.prompt && waits.until_ms == T0);
+    assert!(server.server.requests().is_empty());
+    // It waits over a restart.
+    let env = env.restart_with(described(&list, T0 + DAY_MS));
+    assert!(!settled(&env, CodeState::Paused));
+    sign_in(&env);
+    assert!(env.core.snapshot().pro.active);
+    // Remove Code signs this device out, and the next code signs in at once: the server is known.
+    env.run(
+        Command::RemoveCode,
+        |e| matches!(e, Event::Pro(p) if p.code.is_none()),
+    );
+    assert!(until(Duration::from_secs(10), || server.count("/v1/leave") == 1));
+    assert!(env.core.snapshot().pro.signs_in);
+    enter(&env, CODE);
+    assert!(env.core.snapshot().pro.code.clone().unwrap().signed_in);
+}
+
+#[test]
+fn a_server_that_is_gone_is_looked_up_in_the_list_and_another_one_is_offered_again() {
+    let list = CodeList::start(&[&code()], true);
+    let server = ProServer::start(&[(&code(), None, None)], true);
+    list.name_server(Some(&server));
+    let env = Env::with(described(&list, T0));
+    env.run(
+        Command::EnterCode { code: CODE.into() },
+        |e| matches!(e, Event::Pro(p) if p.sign_in.is_some()),
+    );
+    sign_in(&env);
+    // Down for a day: the grace period as before, and the list says it is still the server.
+    server.answer(ListMode::Status(503));
+    let before = list.reads();
+    let env = env.restart_with(described(&list, T0 + DAY_MS));
+    let status = failed(&env, CodeProblem::Unavailable);
+    assert_eq!(status.state, CodeState::Unchecked);
+    reads(&list, before + 1);
+    // The owner starts another one, with its own key: nobody is locked out or signed in unasked.
+    let other = ProServer::start(&[(&code(), None, None)], true);
+    list.name_server(Some(&other));
+    let env = env.restart_with(described(&list, T0 + 2 * DAY_MS));
+    let status = checked(&env, T0 + 2 * DAY_MS);
+    assert!(status.state == CodeState::On && !status.signed_in);
+    let again = offer(&env).unwrap();
+    assert_eq!((again.until_ms, again.prompt), (T0 + 2 * DAY_MS + GRACE_MS, true));
+    assert!(other.server.requests().is_empty());
+    sign_in(&env);
+    assert_eq!(other.count("/v1/activate"), 1);
+    // The owner stops using one: the list decides alone again.
+    other.answer(ListMode::Status(404));
+    list.name_server(None);
+    let env = env.restart_with(described(&list, T0 + 3 * DAY_MS));
+    let status = checked(&env, T0 + 3 * DAY_MS);
+    assert!(status.state == CodeState::On && !status.signed_in);
+    let pro = env.core.snapshot().pro;
+    assert!(pro.sign_in.is_none() && !pro.signs_in);
+}
+
+#[test]
+fn pro_from_elsewhere_needs_no_sign_in() {
+    let list = CodeList::start(&[&code()], true);
+    let server = ProServer::start(&[(&code(), None, None)], true);
+    let env = Env::with(described(&list, T0));
+    enter(&env, CODE);
+    list.name_server(Some(&server));
+    let env = env.restart_with(described(&list, T0 + DAY_MS));
+    code_until(&env, |_| env.core.snapshot().pro.sign_in.is_some());
+    // A Pro Preview build has Pro for everyone.
+    let env = env.restart_with(|c| {
+        described(&list, T0 + DAY_MS)(c);
+        c.pro.preview = true;
+    });
+    checked(&env, T0 + DAY_MS);
+    assert_eq!(offer(&env), None);
 }
 
 #[test]

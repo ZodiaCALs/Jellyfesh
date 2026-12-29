@@ -8,18 +8,24 @@
 //   signs it out all the same);
 // * IP addresses and the country and city Cloudflare guesses from them: 30 days from when they
 //   were seen, in device records and in the history;
-// * the history: 90 days;
+// * the history, and how often each code was used on each day: 90 days;
 // * admin request nonces: 10 minutes (only to refuse a request seen before).
 //
-// Deleting a code in the controller deletes its devices and history at once (the `forget` admin
-// operation).
+// Deleting a code in the control panel deletes its devices, its history and its counts at once (the
+// `forget` admin operation).
 
 export const DAY_MS = 86_400_000;
 export const KEEP_DEVICES_MS = 90 * DAY_MS;
 export const KEEP_SIGNED_OUT_MS = 90 * DAY_MS;
 export const KEEP_ADDRESSES_MS = 30 * DAY_MS;
 export const KEEP_EVENTS_MS = 90 * DAY_MS;
+export const KEEP_DAILY_MS = 90 * DAY_MS;
 export const KEEP_NONCES_MS = 10 * 60 * 1000;
+
+/** The day in UTC, YYYY-MM-DD: the days uses are counted by. */
+export function utcDay(ms: number): string {
+  return new Date(ms).toISOString().slice(0, 10);
+}
 
 /** Deletes what is past its time, at `now`. */
 export async function sweep(db: D1Database, now: number): Promise<void> {
@@ -30,6 +36,7 @@ export async function sweep(db: D1Database, now: number): Promise<void> {
     db.prepare('UPDATE devices SET ip = NULL, country = NULL, city = NULL WHERE ip IS NOT NULL AND last_ms < ?1').bind(now - KEEP_ADDRESSES_MS),
     db.prepare('UPDATE events SET ip = NULL, country = NULL, city = NULL WHERE ip IS NOT NULL AND at_ms < ?1').bind(now - KEEP_ADDRESSES_MS),
     db.prepare('DELETE FROM events WHERE at_ms < ?1').bind(now - KEEP_EVENTS_MS),
+    db.prepare('DELETE FROM daily WHERE day <= ?1').bind(utcDay(now - KEEP_DAILY_MS)),
     db.prepare("DELETE FROM devices WHERE state = 'signed_out' AND signed_out_ms < ?1").bind(now - KEEP_SIGNED_OUT_MS),
   ];
   // Devices stop checking while the switch is off, so they age out only once it has been on for

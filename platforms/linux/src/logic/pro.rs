@@ -246,6 +246,7 @@ mod tests {
             code_error: None,
             devices_in_use: None,
             signs_in: false,
+            sign_in: None,
         }
     }
 
