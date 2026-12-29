@@ -746,6 +746,16 @@ public sealed partial class PlayerViewModel : ObservableObject
     /// <summary>Jumps by <paramref name="seconds"/> from the drawn position (arrow keys).</summary>
     public void SeekBy(double seconds) => SeekToUs(_s.Ticker.PositionUsNow() + (long)(seconds * 1_000_000));
 
+    /// <summary>Plays from there, also when paused: a click on a lyric line (ADR-0051 §3).</summary>
+    public void PlayFromUs(long positionUs)
+    {
+        SeekToUs(positionUs);
+        if (!IsPlaying)
+        {
+            Play();
+        }
+    }
+
     public void SeekToUs(long positionUs)
     {
         var duration = Progress.DurationUs;

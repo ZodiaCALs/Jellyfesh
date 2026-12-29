@@ -6,8 +6,10 @@
     of the viewport by a 380 ms Fluid scroll in which each following line starts 40 ms after the
     one above (a cascade), the sung word swept linearly while it is sung, translation and
     romanization under each line, sized and aligned by the Lyrics settings. Scrolling by hand
-    pauses the follow for four seconds; reduced motion jumps and lights whole lines. Selecting a
-    line seeks to it. In a remote session: "Lyrics aren't shown while {Service} plays."
+    pauses the follow for four seconds; reduced motion jumps and lights whole lines. A line of
+    synced lyrics is a button that plays from it and brings the list back to the music (ADR-0051 §3);
+    Tab comes to the line being sung, the arrows go from line to line. In a remote session: "Lyrics
+    aren't shown while {Service} plays."
 -->
 <UserControl
     x:Class="Jellyfesh.App.Views.LyricsView"
@@ -44,9 +46,12 @@
     </UserControl.Resources>
 
     <Grid>
+        <!-- 8 wider on both sides than its place: the room around a line (JfLyricLineStyle), whose text keeps to the pane's edge.
+             The gap between two lines is lyrics.line-gap (20), less that room above and below them. -->
         <ScrollView
             x:Name="Scroller"
             x:Uid="Lyrics_List"
+            Margin="-8,0"
             AutomationProperties.Name="Lyrics"
             ContentOrientation="Vertical"
             HorizontalScrollMode="Disabled"
@@ -58,11 +63,16 @@
             <StackPanel Spacing="20">
                 <ItemsRepeater
                     x:Name="Lines"
+                    BringIntoViewRequested="OnLineBringIntoViewRequested"
                     ElementClearing="OnElementClearing"
                     ElementPrepared="OnElementPrepared"
-                    ItemsSource="{x:Bind Presenter.Lines}">
+                    GettingFocus="OnLineGettingFocus"
+                    GotFocus="OnLineGotFocus"
+                    ItemsSource="{x:Bind Presenter.Lines}"
+                    TabFocusNavigation="Once"
+                    XYFocusKeyboardNavigation="Enabled">
                     <ItemsRepeater.Layout>
-                        <StackLayout Spacing="20" />
+                        <StackLayout Spacing="12" />
                     </ItemsRepeater.Layout>
                     <ItemsRepeater.ItemTemplate>
                         <DataTemplate x:DataType="drawing:LyricLineViewModel">
@@ -71,7 +81,7 @@
                     </ItemsRepeater.ItemTemplate>
                 </ItemsRepeater>
                 <!-- Under the last line: who made these lyrics (AI Lyrics), and for plain lyrics Time These Lyrics or the job. -->
-                <StackPanel Margin="0,8,0,24" Spacing="10">
+                <StackPanel Margin="8,8,8,24" Spacing="10">
                     <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind AiLyrics.MadeBy, Mode=OneWay}" TextWrapping="Wrap" Visibility="{x:Bind shell:Bind.Visible(AiLyrics.HasMadeLyrics), Mode=OneWay}" />
                     <ContentControl Content="{x:Bind AiLyrics, Mode=OneWay}" ContentTemplate="{StaticResource AiLyricsActions}" HorizontalContentAlignment="Left" />
                 </StackPanel>

@@ -1540,6 +1540,9 @@
   <data name="Lyrics_NoneBody.Text" xml:space="preserve">
     <value>Jellyfesh は、曲と同じ場所にある .lrc・.ttml・.vtt ファイルや、曲のタグから歌詞を表示します。</value>
   </data>
+  <data name="Lyrics_PlayFromLine" xml:space="preserve">
+    <value>この行から再生</value>
+  </data>
   <data name="Menu_AddAccount" xml:space="preserve">
     <value>アカウントを追加…</value>
   </data>

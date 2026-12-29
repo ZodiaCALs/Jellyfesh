@@ -70,6 +70,21 @@ public class ViewModelTests
     }
 
     [Fact]
+    public void A_lyric_line_plays_from_there_also_when_paused()
+    {
+        using var h = new AppHarness().Started();
+        h.Emit(new CoreEvent.Playback(Samples.Playing(0, h.Clock.Now)));
+        h.Core.Sent.Clear();
+        h.App.Player.PlayFromUs(12_345_678);
+        Assert.Equal([new CoreCommand.Seek(12_345)], h.Core.Sent);
+
+        h.Emit(new CoreEvent.Playback(Samples.Paused(10_000_000, h.Clock.Now, version: 3)));
+        h.Core.Sent.Clear();
+        h.App.Player.PlayFromUs(12_345_678);
+        Assert.Equal([new CoreCommand.Seek(12_345), new CoreCommand.Play()], h.Core.Sent);
+    }
+
+    [Fact]
     public void Devices_offer_the_system_default_first_and_select_by_id()
     {
         using var h = new AppHarness().Started();

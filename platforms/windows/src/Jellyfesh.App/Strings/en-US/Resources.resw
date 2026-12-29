@@ -1540,6 +1540,9 @@
   <data name="Lyrics_NoneBody.Text" xml:space="preserve">
     <value>Jellyfesh shows lyrics from a .lrc, .ttml or .vtt file next to the song, or from its tags.</value>
   </data>
+  <data name="Lyrics_PlayFromLine" xml:space="preserve">
+    <value>Play from this line</value>
+  </data>
   <data name="Menu_AddAccount" xml:space="preserve">
     <value>Add Account…</value>
   </data>

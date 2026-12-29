@@ -1540,6 +1540,9 @@
   <data name="Lyrics_NoneBody.Text" xml:space="preserve">
     <value>Jellyfesh 會顯示歌曲旁的 .lrc、.ttml 或 .vtt 檔案中的歌詞，或檔案標籤中的歌詞。</value>
   </data>
+  <data name="Lyrics_PlayFromLine" xml:space="preserve">
+    <value>從這句歌詞開始播放</value>
+  </data>
   <data name="Menu_AddAccount" xml:space="preserve">
     <value>新增帳號…</value>
   </data>

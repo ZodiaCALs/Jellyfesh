@@ -3,7 +3,6 @@ using System.Numerics;
 using Jellyfesh.App.Controls;
 using Jellyfesh.App.Shell;
 using Jellyfesh.App.Theming;
-using Jellyfesh.Core;
 using Jellyfesh.Drawing;
 using Jellyfesh.ViewModels;
 using Microsoft.UI.Composition;
@@ -11,6 +10,7 @@ using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using VirtualKey = Windows.System.VirtualKey;
 
 namespace Jellyfesh.App.Views;
 
@@ -22,6 +22,9 @@ public sealed partial class LyricsView : UserControl
     private readonly AppViewModel _app;
     private readonly DispatcherQueueTimer _resume;
     private DateTime _pausedUntil;
+
+    /// <summary>The lyrics have come to their line once: from then on they scroll there; until then they jump.</summary>
+    private bool _settled;
     private double _lineSize = 30;
     private double _widthSize = 30;
     private LyricsLook _look;
@@ -35,8 +38,10 @@ public sealed partial class LyricsView : UserControl
         _look = LyricsLook.From(_app.Look);
         InitializeComponent();
         Presenter.PropertyChanged += OnPresenterChanged;
+        Presenter.LinesReplaced += OnLinesReplaced;
         Presenter.SweepChanged += OnSweepChanged;
         _app.PropertyChanged += OnAppChanged;
+        _app.ThemeChanged += OnThemeChanged;
         _resume = DispatcherQueue.GetForCurrentThread().CreateTimer();
         _resume.IsRepeating = false;
         _resume.Tick += (_, _) =>
@@ -45,6 +50,8 @@ public sealed partial class LyricsView : UserControl
             Follow(animate: !_app.ReduceMotion);
         };
         Scroller.AddHandler(PointerWheelChangedEvent, new PointerEventHandler((_, _) => PauseFollow()), handledEventsToo: true);
+        Scroller.AddHandler(KeyDownEvent, new KeyEventHandler(OnScrollerKey), handledEventsToo: true);
+        Scroller.IsTabStop = !Presenter.IsSynced;
     }
 
     public LyricsPresenter Presenter { get; }
@@ -59,28 +66,39 @@ public sealed partial class LyricsView : UserControl
     public void Refresh()
     {
         _pausedUntil = default;
+        _settled = false;
         DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => Follow(animate: false));
     }
 
     private void OnPresenterChanged(object? sender, PropertyChangedEventArgs e)
     {
-        switch (e.PropertyName)
+        if (e.PropertyName == nameof(LyricsPresenter.ScrollIndex))
         {
-            case nameof(LyricsPresenter.ScrollIndex):
-                Follow(animate: !_app.ReduceMotion);
-                break;
-            case nameof(LyricsPresenter.HasLyrics):
-                _pausedUntil = default;
-                Scroller.ScrollTo(0, 0, new ScrollingScrollOptions(ScrollingAnimationMode.Disabled));
-                break;
+            Follow(animate: !_app.ReduceMotion);
         }
+    }
+
+    /// <summary>
+    /// Another song's lyrics: from their start, or with a jump to the line being sung. Lyrics without
+    /// times have no line to focus, so the pane itself takes the keys that scroll.
+    /// </summary>
+    private void OnLinesReplaced()
+    {
+        _pausedUntil = default;
+        _settled = false;
+        Scroller.IsTabStop = !Presenter.IsSynced;
+        Scroller.ScrollTo(0, 0, new ScrollingScrollOptions(ScrollingAnimationMode.Disabled));
     }
 
     private void OnAppChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(AppViewModel.ReduceMotion))
         {
-            ForEachLine(view => view.ReduceMotion = _app.ReduceMotion);
+            ForEachLine(view =>
+            {
+                view.ReduceMotion = _app.ReduceMotion;
+                view.ApplyInk(TimeSpan.Zero);
+            });
         }
         else if (e.PropertyName == nameof(AppViewModel.Settings))
         {
@@ -90,7 +108,22 @@ public sealed partial class LyricsView : UserControl
         {
             // The look's weight and highlight, live (ADR-0020).
             _look = LyricsLook.From(_app.Look);
-            ForEachLine(view => view.Look = _look);
+            ForEachLine(view => view.SetLook(_look));
+        }
+    }
+
+    /// <summary>The theme's inks cross over in dur-4 by themselves; how strong each is to the others may differ once they have.</summary>
+    private async void OnThemeChanged()
+    {
+        try
+        {
+            await Task.Delay(TokenValues.Duration(4) + TimeSpan.FromMilliseconds(50));
+            ForEachLine(view => view.ApplyInk(TimeSpan.Zero));
+        }
+        catch (Exception e)
+        {
+            // async void: an exception would end the app.
+            AppLog.Write("the lyrics could not take the theme's inks", e);
         }
     }
 
@@ -119,8 +152,9 @@ public sealed partial class LyricsView : UserControl
                 element.StartBringIntoView(new BringIntoViewOptions
                 {
                     VerticalAlignmentRatio = TokenValues.Number("Lyrics.AnchorPosition"),
-                    AnimationDesired = animate,
+                    AnimationDesired = animate && _settled,
                 });
+                _settled = true;
             }
         }
         catch (Exception e) when (e is System.Runtime.InteropServices.COMException or ArgumentException or InvalidOperationException)
@@ -129,10 +163,7 @@ public sealed partial class LyricsView : UserControl
         }
     }
 
-    private void PauseFollow()
-    {
-        _pausedUntil = DateTime.UtcNow + FollowPause;
-    }
+    private void PauseFollow() => _pausedUntil = DateTime.UtcNow + FollowPause;
 
     private void OnScrollStateChanged(ScrollView sender, object args)
     {
@@ -141,6 +172,53 @@ public sealed partial class LyricsView : UserControl
             PauseFollow();
         }
     }
+
+    private void OnScrollerKey(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key is VirtualKey.PageUp or VirtualKey.PageDown or VirtualKey.Home or VirtualKey.End)
+        {
+            PauseFollow();
+        }
+    }
+
+    // ---- the keyboard, from line to line ----
+
+    /// <summary>Tab comes to the line being sung rather than to the first line of the song.</summary>
+    private void OnLineGettingFocus(UIElement sender, GettingFocusEventArgs args)
+    {
+        var fromLine = args.OldFocusedElement is LyricLineView old && Lines.GetElementIndex(old) >= 0;
+        if (args.InputDevice == FocusInputDeviceKind.Keyboard && !fromLine
+            && Presenter.ScrollIndex >= 0 && Lines.TryGetElement(Presenter.ScrollIndex) is LyricLineView { IsTabStop: true } current
+            && !ReferenceEquals(args.NewFocusedElement, current))
+        {
+            args.TrySetNewFocusedElement(current);
+        }
+    }
+
+    private void OnLineGotFocus(object sender, RoutedEventArgs e)
+    {
+        if (e.OriginalSource is LyricLineView { FocusState: FocusState.Keyboard })
+        {
+            PauseFollow();
+        }
+    }
+
+    /// <summary>A line the keyboard goes to comes to where the line being sung is, clear of the pane's edges.</summary>
+    private void OnLineBringIntoViewRequested(UIElement sender, BringIntoViewRequestedEventArgs args)
+    {
+        if (double.IsNaN(args.VerticalAlignmentRatio) && args.TargetElement is { } line)
+        {
+            // The focus asks only for the nearest place that shows it, which may be where the lines fade.
+            args.Handled = true;
+            line.StartBringIntoView(new BringIntoViewOptions
+            {
+                VerticalAlignmentRatio = TokenValues.Number("Lyrics.AnchorPosition"),
+                AnimationDesired = !_app.ReduceMotion,
+            });
+        }
+    }
+
+    // ---- scrolling ----
 
     /// <summary>The line advance runs 380 ms on the Fluid curve (lyrics tokens), not the system's default.</summary>
     private void OnScrollAnimationStarting(ScrollView sender, ScrollingScrollAnimationStartingEventArgs args)
@@ -185,6 +263,8 @@ public sealed partial class LyricsView : UserControl
         }
     }
 
+    // ---- the lines ----
+
     private void OnScrollerSizeChanged(object sender, SizeChangedEventArgs e)
     {
         // Room above and below so the first and last lines can reach the anchor.
@@ -193,20 +273,18 @@ public sealed partial class LyricsView : UserControl
 
         // The line size follows the pane's width (Luminous: lyrics.line, 40, from a 640 epx pane, down
         // to the fluid minimum, 28), times the Lyrics size setting (lyrics.scale-small, 1, -large).
-        _widthSize = NowPlayingMotion.LyricLineSize(e.NewSize.Width, TokenValues.Number("Lyrics.LineMin"), TokenValues.Number("Lyrics.LineMax"));
+        _widthSize = NowPlayingMotion.LyricLineSize(ActualWidth, TokenValues.Number("Lyrics.LineMin"), TokenValues.Number("Lyrics.LineMax"));
         ApplyLyricsSettings();
     }
 
-    /// <summary>The Lyrics size and alignment settings, applied live.</summary>
+    /// <summary>The Lyrics size and alignment settings, applied live; the line being sung goes back to its place at once.</summary>
     private void ApplyLyricsSettings()
     {
-        _lineSize = Math.Round(_widthSize * NowPlayingMotion.LyricsScale(_app.Settings.LyricsSize));
+        var size = Math.Round(_widthSize * NowPlayingMotion.LyricsScale(_app.Settings.LyricsSize));
         var align = _app.Settings.LyricsAlign;
-        ForEachLine(view =>
-        {
-            view.LineFontSize = _lineSize;
-            view.Align = align;
-        });
+        _lineSize = size;
+        ForEachLine(view => view.SetLayout(size, align));
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => Follow(animate: false)); // once the lines have their new heights
     }
 
     private void OnElementPrepared(ItemsRepeater sender, ItemsRepeaterElementPreparedEventArgs args)
@@ -216,22 +294,18 @@ public sealed partial class LyricsView : UserControl
             return;
         }
 
-        view.LineFontSize = _lineSize;
         view.ReduceMotion = _app.ReduceMotion;
-        view.Align = _app.Settings.LyricsAlign;
-        view.Look = _look;
-        view.SeekRequested += OnLineSeekRequested;
-        if (args.Index == Presenter.ActiveIndex && Presenter.Sweep is { } sweep)
-        {
-            view.ApplySweep(sweep);
-        }
+        view.SetLayout(_lineSize, _app.Settings.LyricsAlign);
+        view.SetLook(_look);
+        view.PlayRequested += OnPlayRequested;
+        view.ApplySweep(args.Index == Presenter.ActiveIndex ? Presenter.Sweep : null);
     }
 
     private void OnElementClearing(ItemsRepeater sender, ItemsRepeaterElementClearingEventArgs args)
     {
         if (args.Element is LyricLineView view)
         {
-            view.SeekRequested -= OnLineSeekRequested;
+            view.PlayRequested -= OnPlayRequested;
             view.ApplySweep(null);
         }
     }
@@ -245,7 +319,20 @@ public sealed partial class LyricsView : UserControl
         }
     }
 
-    private void OnLineSeekRequested(object? sender, uint startMs) => _app.Player.SeekToUs(startMs * 1_000L);
+    /// <summary>
+    /// A line was chosen: the song plays from it, also when it was paused, and the lyrics come back to the
+    /// music after a scroll. They follow when the line changes; the line they are at already is followed here.
+    /// </summary>
+    private void OnPlayRequested(object? sender, uint startMs)
+    {
+        _pausedUntil = default;
+        _resume.Stop();
+        Player.PlayFromUs(startMs * 1_000L);
+        if (sender is LyricLineView { Line.Index: var index } && index == Presenter.ScrollIndex)
+        {
+            Follow(animate: !_app.ReduceMotion);
+        }
+    }
 
     private void ForEachLine(Action<LyricLineView> action)
     {
