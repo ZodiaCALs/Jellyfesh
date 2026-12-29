@@ -121,22 +121,27 @@ struct LibrarySettings: View {
                 EmptyView()
             }
             if !report.errors.isEmpty {
+                SettingsDivider()
                 DisclosureGroup {
                     ForEach(Array(report.errors.prefix(50).enumerated()), id: \.offset) { _, issue in
                         VStack(alignment: .leading, spacing: 2) {
                             Text((issue.path as NSString).lastPathComponent)
-                                .font(.system(size: 12, weight: .semibold))
+                                .lookFont(size: 13, weight: .semibold)
+                                .foregroundStyle(palette[Tokens.Ink.ink90])
                             Text(issue.message)
-                                .font(.system(size: 11))
-                                .foregroundStyle(.secondary)
+                                .lookFont(size: 12)
+                                .foregroundStyle(palette[Tokens.Ink.ink70])
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.bottom, Tokens.Space.s2)
                         .help(issue.path)
                     }
                 } label: {
                     Text("Files that could not be read: \(report.errors.count)")
+                        .lookFont(size: 15, weight: .semibold)
+                        .foregroundStyle(palette[Tokens.Ink.ink90])
                 }
-                .padding(.bottom, Tokens.Space.s3)
+                .disclosureGroupStyle(SettingsDisclosureStyle(indent: 0))
             }
         case .failed(let message)?:
             SettingsDivider()

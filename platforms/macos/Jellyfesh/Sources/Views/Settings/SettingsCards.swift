@@ -266,8 +266,11 @@ struct SettingsItemLabel: View {
 
 /// A row that opens: a click anywhere on it, and what it has comes under it, in line with its words.
 struct SettingsDisclosureStyle: DisclosureGroupStyle {
+    /// Where the row's words start: after a plugin's picture.
+    var indent = SettingsItemLabel.iconSide + Tokens.Space.s3
+
     func makeBody(configuration: Configuration) -> some View {
-        SettingsDisclosureBody(configuration: configuration)
+        SettingsDisclosureBody(configuration: configuration, indent: indent)
     }
 }
 
@@ -277,6 +280,7 @@ extension DisclosureGroupStyle where Self == SettingsDisclosureStyle {
 
 private struct SettingsDisclosureBody: View {
     let configuration: DisclosureGroupStyleConfiguration
+    let indent: CGFloat
     @Environment(\.palette) private var palette
     @Environment(\.effects) private var effects
 
@@ -311,7 +315,7 @@ private struct SettingsDisclosureBody: View {
                 VStack(alignment: .leading, spacing: 0) {
                     configuration.content
                 }
-                .padding(.leading, SettingsItemLabel.iconSide + Tokens.Space.s3)
+                .padding(.leading, indent)
                 .padding(.bottom, Tokens.Space.s2)
                 .transition(.opacity)
             }
