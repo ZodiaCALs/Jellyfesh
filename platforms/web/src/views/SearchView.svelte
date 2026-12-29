@@ -6,6 +6,7 @@
   // * Library: the library's results only.
   // * A source's tab: its songs, albums, artists and playlists as it listed them, each with Show
   //   More while it has more, and its attribution.
+  // With the top bar (ADR-0050) the field is in the bar, and this page has none: `field` is off.
   import RefreshButton from '../components/RefreshButton.svelte';
   import Icon from '../components/Icon.svelte';
   import ItemList from '../components/ItemList.svelte';
@@ -17,6 +18,7 @@
   import type { SearchTabId } from '../lib/state/search.svelte';
   import { chosenInView } from '../lib/tracks';
 
+  let { field = true }: { field?: boolean } = $props();
   const app = useApp();
   const search = app.search;
   let input: HTMLInputElement | undefined = $state();
@@ -121,16 +123,18 @@
     <!-- Refresh (ADR-0044): the same words, every source asked again. -->
     <RefreshButton onrefresh={() => search.refresh()} />
   </div>
-  <form class="field" role="search" onsubmit={(event) => (event.preventDefault(), void search.run())}>
-    <SearchField
-      large
-      bind:input
-      value={search.query}
-      label={t('Search')}
-      placeholder={t('Songs, albums and artists')}
-      oninput={(text) => search.input(text)}
-    />
-  </form>
+  {#if field}
+    <form class="field" role="search" onsubmit={(event) => (event.preventDefault(), void search.run())}>
+      <SearchField
+        large
+        bind:input
+        value={search.query}
+        label={t('Search')}
+        placeholder={t('Songs, albums and artists')}
+        oninput={(text) => search.input(text)}
+      />
+    </form>
+  {/if}
 
   {#if !searched}
     <div class="hint">

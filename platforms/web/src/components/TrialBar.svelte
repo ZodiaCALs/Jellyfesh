@@ -38,7 +38,8 @@
 <style>
   .trial-bar {
     position: sticky;
-    top: var(--jf-space-s2);
+    /* Clear of the top bar, where the places are in it. */
+    top: calc(var(--roof, 0px) + var(--jf-space-s2));
     z-index: 5;
     display: flex;
     flex-wrap: wrap;
