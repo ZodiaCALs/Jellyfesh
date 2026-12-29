@@ -42,7 +42,9 @@ A line of the lyrics is laid out once and drawn from that one layout, dim, sung 
 (`ui/player/LyricText.kt`), so it never changes its breaks, height or place when its turn comes. Which line
 is the current one, also in a pause, is the core's rule (`LyricTimelineLookup.place`): the line just sung
 stays it until the next begins, except in a pause the lyrics mark or one of about eight seconds. A tap on a
-line plays from it, and TalkBack says so; under a mouse a line brightens a step.
+line plays from it, and TalkBack says so; under a mouse a line brightens a step. The current line is centred at
+38 % of the pane, but a line of many rows begins under the pane's fading top (`LyricsLayout.lineTopPx`), so that
+what is being sung is never the part that fades.
 
 **Gradual Change** (Settings › Appearance › Lyrics) is three things in one switch: a line's colours turn from
 those it shows to its new ones over 600 ms (`InkTurn` in `ui/player/Lyrics.kt`; 240 ms without it), the word

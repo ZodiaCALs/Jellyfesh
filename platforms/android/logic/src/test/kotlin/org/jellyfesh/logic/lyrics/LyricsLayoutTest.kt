@@ -192,9 +192,16 @@ class LyricsLayoutTest {
     }
 
     @Test
-    fun anchorOffsetCentresTheLine() {
-        assertEquals(354, LyricsLayout.anchorOffsetPx(1_000, 52, 0.38f))
-        assertEquals(0, LyricsLayout.anchorOffsetPx(100, 400, 0.38f))
+    fun theCurrentLineIsCentredAtItsAnchorAndClearOfTheFades() {
+        fun top(line: Float, fade: Float = 0.24f) = LyricsLayout.lineTopPx(1_000f, line, anchor = 0.38f, fade = fade)
+        assertEquals(354f, top(52f), 1e-3f)
+        assertEquals(240f, top(280f), 1e-3f)
+        // Higher, its first row would fade: it begins under the fade instead, as far as it has room there.
+        assertEquals(240f, top(400f), 1e-3f)
+        assertEquals(240f, top(520f), 1e-3f)
+        assertEquals(200f, top(600f), 1e-3f)
+        // Without Gradual Change less of the pane fades, and the same line stays at its anchor.
+        assertEquals(180f, top(400f, fade = 0.12f), 1e-3f)
     }
 
     @Test

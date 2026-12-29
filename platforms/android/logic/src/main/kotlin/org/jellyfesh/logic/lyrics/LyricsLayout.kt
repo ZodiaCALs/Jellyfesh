@@ -210,11 +210,13 @@ object LyricsLayout {
     }
 
     /**
-     * The scroll offset that puts an item of [itemPx] with its centre at [anchor] of a viewport
-     * of [viewportPx] (tokens: lyrics.anchor-position, 38 %).
+     * Where the top of the current line goes, [linePx] high in a pane of [panePx]: its centre at [anchor] of
+     * the pane (tokens: lyrics.anchor-position, 38 %). A line so high that it would begin where the pane's top
+     * fades ([fade] of its height) begins under that, and one with no room between the two fades stands in
+     * their middle: what is being sung is never the part that fades.
      */
-    fun anchorOffsetPx(viewportPx: Int, itemPx: Int, anchor: Float): Int =
-        (viewportPx * anchor - itemPx / 2f).toInt().coerceAtLeast(0)
+    fun lineTopPx(panePx: Float, linePx: Float, anchor: Float, fade: Float): Float =
+        maxOf(panePx * anchor - linePx / 2, minOf(panePx * fade, (panePx - linePx) / 2))
 }
 
 /**

@@ -1,10 +1,11 @@
 package org.jellyfesh.android.ui.player
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
@@ -107,9 +108,10 @@ import org.jellyfesh.tokens.Tokens
  * v0.0.6): bold lines up to 40 sp (lyrics.line, scaled for phones as its fluid range allows), the
  * current line in ink-90, lines still to come in lyrics.ink-inactive (ink-50) and sung ones in
  * ink-30, every line at the same size and crisp (no glow, no blur: ADR-0038), the karaoke sweep
- * filling words linearly as they are sung. The current line sits at 38 % of the view and moves
- * there in 380 ms (Fluid), each following line starting 40 ms after the one above so they settle
- * in a cascade; the lines fade towards the pane's top and bottom. The Lyrics size and alignment
+ * filling words linearly as they are sung. The current line sits at 38 % of the view, a tall one
+ * clear of its fading top ([LyricsLayout.lineTopPx]), and moves there in 380 ms (Fluid), each
+ * following line starting 40 ms after the one above so they settle in a cascade; the lines fade
+ * towards the pane's top and bottom. The Lyrics size and alignment
  * settings apply live. Under reduced motion there is no sweep, no cascade and no scrolling
  * animation: the current line lights whole and the view jumps.
  *
@@ -180,8 +182,9 @@ fun LyricsView(
         val anchor = viewport * Tokens.Lyrics.anchorPosition
         val scale = NowPlayingMotion.lyricsScale(size)
         val fontSize = lyricSize(maxWidth.value) * scale
+        val fade = if (gradual) Tokens.Lyrics.fadeGradual else Tokens.Lyrics.fade
         // What the lines are set with: another one moves them all, and the current one goes back at once.
-        val setting = remember(shown, maxWidth, maxHeight, fontSize, align, LocalDensity.current, Jf.look) { Any() }
+        val setting = remember(shown, maxWidth, maxHeight, fontSize, align, fade, LocalDensity.current, Jf.look) { Any() }
         LaunchedEffect(target, setting, follow, follow.scrolls, follow.returns, held) {
             if (timeline == null || held) return@LaunchedEffect
             follow.awaitFollowing()
@@ -192,8 +195,15 @@ fun LyricsView(
             // Before the first line the lyrics are at their start.
             val at = target?.let { line -> shown.indexOfFirst { it.index == line } }?.coerceAtLeast(0) ?: 0
             val row = shown.getOrNull(at) ?: return@LaunchedEffect
-            scrollToAnchor(listState, row.index, at, anchor, animate = settled && !effects.reduceMotion) { distance ->
-                if (distance > 0f) cascade = Cascade((cascade?.serial ?: 0) + 1, distance, at)
+            val top = { height: Int -> LyricsLayout.lineTopPx(viewport, height.toFloat(), Tokens.Lyrics.anchorPosition, fade) }
+            // To a line just chosen it goes whatever else moves the list, but for the person's own hand.
+            val priority = if (follow.goes) MutatePriority.UserInput else MutatePriority.Default
+            try {
+                scrollToLine(listState, row.index, at, top, animate = settled && !effects.reduceMotion, priority) { distance ->
+                    if (distance > 0f) cascade = Cascade((cascade?.serial ?: 0) + 1, distance, at)
+                }
+            } finally {
+                follow.goes = false
             }
         }
         val haptics = LocalHapticFeedback.current
@@ -207,7 +217,7 @@ fun LyricsView(
             state = listState,
             modifier = Modifier
                 .fillMaxSize()
-                .fadeEdges(if (gradual) Tokens.Lyrics.fadeGradual else Tokens.Lyrics.fade)
+                .fadeEdges(fade)
                 .nestedScroll(follow.byHand)
                 .semantics { contentDescription = listLabel },
             contentPadding = PaddingValues(
@@ -288,13 +298,19 @@ private class FollowState {
     /** The line just chosen, until the song is there. */
     var chosen by mutableStateOf<Int?>(null)
 
+    /**
+     * The list is on its way to the line just chosen. A click gives that line the keyboard's focus, which
+     * brings all of it into view: no scroll by hand, though it is heard as one.
+     */
+    var goes = false
+
     /** The setting the lines were last put in place with. */
     var placedIn: Any? = null
 
     /** Hears every scroll by hand (a finger, a wheel, a fling, the keyboard's focus), and none of the list's own. */
     val byHand = object : NestedScrollConnection {
         override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-            if (consumed.y != 0f) {
+            if (consumed.y != 0f && !goes) {
                 val now = System.currentTimeMillis()
                 if (follow.isFollowing(now)) scrolls++
                 follow.userScrolled(now)
@@ -307,6 +323,7 @@ private class FollowState {
     fun choose(line: Int) {
         follow.reset()
         chosen = line
+        goes = true
         returns++
     }
 
@@ -330,15 +347,15 @@ private fun lyricSize(widthDp: Float): androidx.compose.ui.unit.TextUnit {
 private data class Cascade(val serial: Int, val distance: Float, val active: Int)
 
 /**
- * Puts line [line], the list's item [at], with its centre at [anchorPx] of the view, in 380 ms
+ * Puts line [line], the list's item [at], with its top where [top] says for its height, in 380 ms
  * (Fluid) or at once; [onAnimate] hears the distance of an animated scroll just before it starts.
  */
-private suspend fun scrollToAnchor(state: LazyListState, line: Int, at: Int, anchorPx: Float, animate: Boolean, onAnimate: (Float) -> Unit) {
+private suspend fun scrollToLine(state: LazyListState, line: Int, at: Int, top: (Int) -> Float, animate: Boolean, priority: MutatePriority, onAnimate: (Float) -> Unit) {
     // Item offsets count from the end of the top content padding; viewportStartOffset is minus
-    // that padding, so this is the item's centre in the view's own coordinates.
+    // that padding, so this is the item's top in the view's own coordinates.
     fun delta(): Float? {
         val info = state.layoutInfo
-        return info.visibleItemsInfo.firstOrNull { it.key == line }?.let { it.offset - info.viewportStartOffset + it.size / 2f - anchorPx }
+        return info.visibleItemsInfo.firstOrNull { it.key == line }?.let { it.offset - info.viewportStartOffset - top(it.size) }
     }
     var d = delta()
     if (d == null) {
@@ -347,10 +364,14 @@ private suspend fun scrollToAnchor(state: LazyListState, line: Int, at: Int, anc
         state.scrollBy(d)
         return
     }
-    if (kotlin.math.abs(d) < 1f) return
+    // A chosen line holds the list there too, against a scroll that has begun.
+    if (kotlin.math.abs(d) < 1f && priority == MutatePriority.Default) return
     if (animate) {
         onAnimate(d)
-        state.animateScrollBy(d, tween(Tokens.Motion.dur3Ms, easing = JfMotion.Fluid))
+        state.scroll(priority) {
+            var gone = 0f
+            animate(0f, d, animationSpec = tween(Tokens.Motion.dur3Ms, easing = JfMotion.Fluid)) { value, _ -> gone += scrollBy(value - gone) }
+        }
     } else {
         state.scrollBy(d)
     }
