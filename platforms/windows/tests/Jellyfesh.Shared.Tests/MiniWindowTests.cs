@@ -206,7 +206,10 @@ public class MiniWindowTests
     {
         var hiding = Hiding();
         Assert.Null(hiding.Due); // clear of the edges
+        hiding.Dragged = true;
         hiding.Docked = true;
+        Assert.Null(hiding.Due);
+        hiding.Dragged = false; // dropped there
         Assert.Equal(new EdgeDue(EdgeStep.Hide, 600), hiding.Due);
         hiding.Pointed = true;
         Assert.Null(hiding.Due);
@@ -222,12 +225,40 @@ public class MiniWindowTests
     }
 
     [Fact]
+    public void At_an_edge_it_came_to_by_itself_it_shows_until_the_person_has_been_at_it()
+    {
+        // Opened where it was the last time, at an edge: it shows, and hides once the pointer has been on it and left.
+        var opened = Hiding();
+        opened.Docked = true;
+        Assert.Null(opened.Due);
+        opened.Pointed = true;
+        opened.Pointed = false;
+        Assert.Equal(new EdgeDue(EdgeStep.Hide, 600), opened.Due);
+
+        // Its display went, and its new place is at an edge as well: it shows there first, also when it was hidden.
+        opened.Moved();
+        Assert.Null(opened.Due);
+        opened.Focused = true;
+        opened.Focused = false;
+        Assert.Equal(new EdgeDue(EdgeStep.Hide, 600), opened.Due);
+        opened.Take(EdgeStep.Hide);
+        Assert.Null(opened.Due);
+        opened.Moved();
+        Assert.Equal(new EdgeDue(EdgeStep.Show, 0), opened.Due);
+        opened.Take(EdgeStep.Show);
+        Assert.Null(opened.Due);
+    }
+
+    [Fact]
     public void It_stays_while_its_menu_is_open_the_keyboard_is_in_it_or_it_is_dragged()
     {
         foreach (var hold in new Action<EdgeHiding>[] { h => h.MenuOpen = true, h => h.Focused = true, h => h.Dragged = true })
         {
             var hiding = Hiding();
             hiding.Docked = true;
+            hiding.Pointed = true;
+            hiding.Pointed = false;
+            Assert.NotNull(hiding.Due);
             hold(hiding);
             Assert.Null(hiding.Due);
         }

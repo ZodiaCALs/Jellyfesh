@@ -19,20 +19,42 @@ public readonly record struct EdgeDue(EdgeStep Step, int AfterMs);
 /// <param name="showDelayMs">mini-window.show-delay.</param>
 public sealed class EdgeHiding(int hideDelayMs, int showDelayMs)
 {
+    private bool _pointed;
+    private bool _focused;
+    private bool _dragged;
+
+    /// <summary>
+    /// The person has had to do with the window where it is: they dropped it there, or the pointer or the
+    /// keyboard has been in it. One that came there by itself shows until then.
+    /// </summary>
+    private bool _met;
+
     /// <summary>The window is kept at an edge it can hide at.</summary>
     public bool Docked { get; set; }
 
     /// <summary>The pointer is on the window; on its tab while the window is hidden.</summary>
-    public bool Pointed { get; set; }
+    public bool Pointed
+    {
+        get => _pointed;
+        set => _met |= _pointed = value;
+    }
 
     /// <summary>The window's menu is open.</summary>
     public bool MenuOpen { get; set; }
 
     /// <summary>The window has the keyboard's focus.</summary>
-    public bool Focused { get; set; }
+    public bool Focused
+    {
+        get => _focused;
+        set => _met |= _focused = value;
+    }
 
     /// <summary>The person moves the window, or drags its edge.</summary>
-    public bool Dragged { get; set; }
+    public bool Dragged
+    {
+        get => _dragged;
+        set => _met |= _dragged = value;
+    }
 
     public bool Hidden { get; private set; }
 
@@ -43,13 +65,16 @@ public sealed class EdgeHiding(int hideDelayMs, int showDelayMs)
         {
             if (Hidden)
             {
-                // With its edge gone (a display, or Pro) or the keyboard in it, it shows at once.
-                return !Docked || Focused ? new(EdgeStep.Show, 0) : Pointed ? new(EdgeStep.Show, showDelayMs) : null;
+                // With its edge gone (a display, or Pro), moved by itself or with the keyboard in it, it shows at once.
+                return !Docked || Focused || !_met ? new(EdgeStep.Show, 0) : Pointed ? new(EdgeStep.Show, showDelayMs) : null;
             }
 
-            return Docked && !Pointed && !MenuOpen && !Focused && !Dragged ? new(EdgeStep.Hide, hideDelayMs) : null;
+            return Docked && _met && !Pointed && !MenuOpen && !Focused && !Dragged ? new(EdgeStep.Hide, hideDelayMs) : null;
         }
     }
+
+    /// <summary>The window came where it is by itself: its display is gone, or another took its place.</summary>
+    public void Moved() => _met = _pointed || _focused || _dragged;
 
     public void Take(EdgeStep step)
     {
@@ -57,9 +82,4 @@ public sealed class EdgeHiding(int hideDelayMs, int showDelayMs)
         Pointed = false; // the pointer was on the other of the two, the window or its tab
     }
 
-    /// <summary>The window was closed: the next time it opens it shows.</summary>
-    public void Reset()
-    {
-        Docked = Pointed = MenuOpen = Focused = Dragged = Hidden = false;
-    }
 }

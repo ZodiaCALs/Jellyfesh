@@ -207,8 +207,13 @@ internal sealed partial class MiniPlayerWindow : Window
         }
 
         var desktop = Desktop();
-        var place = _dock?.Shown ?? _place;
-        place = desktop.Shows(place) ? desktop.Resized(place, _app.MiniWindow.Window) : desktop.FirstPlace(_app.MiniWindow.Window, Displays.All()[0]);
+        var was = _dock?.Shown ?? _place;
+        var place = desktop.Shows(was) ? desktop.Resized(was, _app.MiniWindow.Window) : desktop.FirstPlace(_app.MiniWindow.Window, Displays.All()[0]);
+        if (place != was)
+        {
+            _hiding.Moved(); // it shows there first, at an edge too
+        }
+
         if (!_hiding.Hidden && place != _place)
         {
             Move(place);
