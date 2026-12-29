@@ -270,6 +270,8 @@ final class SampleLibrary {
     private func settings(backdrop: BackdropOption) -> AppSettings {
         var settings = AppSettings.defaults
         settings.nowPlayingBackground = backdrop
+        settings.welcomeSeen = true
+        settings.pluginGuideSeen = true
         return settings
     }
 

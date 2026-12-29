@@ -62,6 +62,7 @@ final class ScreenshotTests: XCTestCase {
             note("macOS 26: the test's own window is left out; the pictures are the app's own window")
             await shootMiniPlayers(sample: sample, folder: folder)
             await shootShortcutKeys(folder: folder)
+            await shootPluginGuide(folder: folder)
             try finish(folder: folder, media: media)
             return
         }
@@ -149,6 +150,7 @@ final class ScreenshotTests: XCTestCase {
 
         await shootMiniPlayers(sample: sample, folder: folder)
         await shootShortcutKeys(folder: folder)
+        await shootPluginGuide(folder: folder)
         try finish(folder: folder, media: media)
     }
 
@@ -162,6 +164,21 @@ final class ScreenshotTests: XCTestCase {
             sheet.setUp(model.recorder, client)
             await shoot(ShortcutKeySheetView(dark: sheet.dark).stores(model), as: sheet.name,
                         size: CGSize(width: 680, height: 560), dark: sheet.dark, folder: folder)
+            model.shutdown()
+        }
+    }
+
+    /// The plugin guide's pages (PluginGuidePictures.swift).
+    private func shootPluginGuide(folder: URL) async {
+        for shot in PluginGuideShot.all {
+            let client = FakeCoreClient()
+            client.state.sources = shot.sources
+            let model = AppModel(client: client)
+            model.start()
+            model.pluginGuide.show()
+            model.pluginGuide.turn(by: shot.page, of: PluginGuidePage.pages(installs: !shot.store).count)
+            await shoot(PluginGuideShotView(shot: shot).stores(model), as: shot.name, size: PluginGuideSheet.size,
+                        dark: shot.dark, folder: folder)
             model.shutdown()
         }
     }
@@ -231,16 +248,18 @@ final class ScreenshotTests: XCTestCase {
     }
 
     /// The library's Home with the sample song playing, everything as the app starts.
-    private func putBack(_ model: AppModel, sample: SampleLibrary, props: SceneProps?) {
+    private func putBack(_ model: AppModel, sample: SampleLibrary, props: SceneProps?, sources: SourcesState = .empty) {
         props?.pointedLyric = nil
         props?.locale = Locale(identifier: "en")
+        if model.pluginGuide.shown { model.pluginGuide.close(settings: model.settings) }
         model.router.showNowPlaying(false, reduceMotion: true)
         model.search.text = ""
         model.search.clear()
         model.settingsTab = .appearance
         model.router.path = []
         model.router.select(.home)
-        model.handle([sample.settings { _ in }, sample.look { _ in }] + sample.events(backdrop: .artwork))
+        model.handle([sample.settings { _ in }, sample.look { _ in }, .sources(sources)]
+                     + sample.events(backdrop: .artwork))
     }
 
     /// Writes diagnostics.txt and the README, and removes the sample media.
@@ -275,7 +294,8 @@ final class ScreenshotTests: XCTestCase {
         if probe {
             note(Self.describe(window.window))
         }
-        let picture = save(window.window, as: folder.appendingPathComponent(file))
+        // A sheet is a window of its own: a scene that opens one is a picture of it.
+        let picture = save(window.window.attachedSheet ?? window.window, as: folder.appendingPathComponent(file))
         // Now Playing and the pages under it take the window's size; wider pages are noted.
         for name in ["now playing", "shell"] {
             if let frame = window.frames.now[name] {
@@ -354,10 +374,11 @@ final class ScreenshotTests: XCTestCase {
         if scenes {
             let settings = real.settings.current
             let look = real.look.state
+            let sources = real.sources.sources
             let frame = window.frame
             let props = SceneProps()
             for scene in ScreenshotScene.all where scene.inOwnWindow {
-                putBack(real, sample: sample, props: nil)
+                putBack(real, sample: sample, props: nil, sources: sources)
                 // By the app's appearance, as Settings changes it: the scene's window kept the first
                 // appearance it was given itself.
                 NSApplication.shared.appearance = NSAppearance(named: scene.dark ? .darkAqua : .aqua)
@@ -371,9 +392,9 @@ final class ScreenshotTests: XCTestCase {
                 note("")
                 note("== \(scene.name)-sample-data.png: the app's own window (its library is empty)")
                 note(Self.describe(window))
-                save(window, as: folder.appendingPathComponent("\(scene.name)-sample-data.png"))
+                save(window.attachedSheet ?? window, as: folder.appendingPathComponent("\(scene.name)-sample-data.png"))
             }
-            putBack(real, sample: sample, props: nil)
+            putBack(real, sample: sample, props: nil, sources: sources)
             NSApplication.shared.appearance = nil
             window.setFrame(frame, display: true)
             real.handle([.settings(settings), .look(look)])

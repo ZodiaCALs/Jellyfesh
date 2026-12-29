@@ -1,7 +1,8 @@
 // The states the screenshots show beside the first list of ScreenshotTests.swift: the lyrics as they
 // are sung (v0.1.2: a line in the middle of a word, a pause, the line under the pointer), the
-// buttons of every settings section and page header, and where the places are (ADR-0050). Each
-// says how the app gets there from the library's Home; the test puts everything back after it.
+// buttons of every settings section and page header, where the places are (ADR-0050), and the sheets
+// of v0.1.2 as the system shows them. Each says how the app gets there from the library's Home; the
+// test puts everything back after it.
 
 import AppKit
 import SwiftUI
@@ -29,7 +30,7 @@ struct ScreenshotScene {
     var inOwnWindow = false
     var setUp: @MainActor (_ model: AppModel, _ sample: SampleLibrary, _ props: SceneProps) -> Void
 
-    static let all: [ScreenshotScene] = lyrics + buttons + layouts
+    static let all: [ScreenshotScene] = lyrics + buttons + layouts + sheets
 
     // MARK: Lyrics
 
@@ -80,6 +81,7 @@ struct ScreenshotScene {
     private static func section(_ name: String, _ tab: SettingsTab, scrolled: CGFloat = 0, dark: Bool = false,
                                 size: CGSize = CGSize(width: 1180, height: 760), own: Bool = false) -> ScreenshotScene {
         ScreenshotScene(name: name, size: size, dark: dark, scrolled: scrolled, inOwnWindow: own) { model, _, _ in
+            if tab == .sources || tab == .extensions { model.handle([.sources(PluginGuideSample.sources)]) }
             model.settingsTab = tab
             model.router.select(.settings)
         }
@@ -95,6 +97,7 @@ struct ScreenshotScene {
         section("settings-library-light", .library),
         section("settings-downloads-light", .downloads),
         section("settings-sources-dark", .sources, dark: true, own: true),
+        section("settings-sources-2-light", .sources, scrolled: 400),
         section("settings-extensions-light", .extensions),
         section("settings-about-light", .about),
         place("playlist-light", .playlists, route: .playlist(1)),
@@ -156,5 +159,14 @@ struct ScreenshotScene {
         place("home-compact-phone-light", .home, size: CGSize(width: 700, height: 760), settings: compact),
         place("home-compact-large-type-light", .home, size: CGSize(width: 1180, height: 760), settings: compact,
               look: largeType),
+    ]
+
+    // MARK: Sheets (the picture is the sheet's own window)
+
+    static let sheets: [ScreenshotScene] = [
+        ScreenshotScene(name: "plugin-guide-sheet-light", inOwnWindow: true) { model, _, _ in
+            model.handle([.sources(PluginGuideSample.sources)])
+            model.pluginGuide.show()
+        },
     ]
 }
