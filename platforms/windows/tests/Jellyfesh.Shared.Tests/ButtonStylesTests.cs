@@ -229,6 +229,21 @@ public class ButtonStylesTests
         Assert.All(used, u => Assert.True(defined.Contains(u.Value), $"{Path.GetRelativePath(AppXaml.Folder, u.path)} names {u.Value}, which is not there"));
     }
 
+    [Fact]
+    public void Every_design_token_the_app_names_is_in_its_table()
+    {
+        // One that is not there fails only when its view is made: v0.1.2's first mini player did not open.
+        var table = File.ReadAllText(Path.Combine(AppXaml.Folder, "Theming", "TokenValues.cs"));
+        var known = Regex.Matches(table, "\\[\"([A-Z][\\w.]*)\"\\] = ").Select(m => m.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
+        var code = new Regex("TokenValues\\.Number\\(\"([\\w.]+)\"", RegexOptions.CultureInvariant);
+        var xaml = new Regex(@"\{th:Token Key=([\w.]+)", RegexOptions.CultureInvariant);
+        var used = AppXaml.Files("*.cs").SelectMany(p => code.Matches(File.ReadAllText(p)).Select(m => (Path: p, Key: m.Groups[1].Value)))
+            .Concat(AppXaml.Files("*.xaml").SelectMany(p => xaml.Matches(File.ReadAllText(p)).Select(m => (Path: p, Key: m.Groups[1].Value))))
+            .ToList();
+        Assert.True(used.Count > 60, $"found {used.Count} names");
+        Assert.All(used, u => Assert.True(known.Contains(u.Key), $"{Path.GetRelativePath(AppXaml.Folder, u.Path)} names the token {u.Key}, which TokenValues does not have"));
+    }
+
     private static void Capsule(IReadOnlyDictionary<string, XElement> styles, string kind)
     {
         var radius = AppXaml.Value(styles, kind, "CornerRadius") ?? string.Empty;
