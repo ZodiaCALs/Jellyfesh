@@ -106,7 +106,8 @@
                 The sidebar: a floating panel of Mist glass (Misty 1.2: it carries text; in-app acrylic,
                 solid Cloud without transparency) with the full glass edge and shadow-1, r-2xl, 12 epx
                 from the window's edges: the wordmark, the places, the scan's progress while the library
-                is scanned, Open Files… and Settings at its foot.
+                is scanned, Open Files… and Settings at its foot. How high its rows are and how far apart
+                comes from the room there is (Drawing.SidebarRows).
             -->
             <Grid x:Name="Sidebar" Margin="12,4,0,12">
                 <controls:GlassShadow Level="1" Radius="{th:Token Key=Radius.2xl}" />
@@ -115,8 +116,6 @@
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
                     <StackPanel Padding="10,0,10,24" Orientation="Horizontal" Spacing="11" AutomationProperties.AccessibilityView="Raw">
                         <Border Width="32" Height="32" CornerRadius="9">
@@ -124,25 +123,32 @@
                         </Border>
                         <TextBlock VerticalAlignment="Center" CharacterSpacing="-10" FontSize="16" FontWeight="Bold" Foreground="{ThemeResource JfInk90}" Text="Jellyfesh" />
                     </StackPanel>
-                    <ScrollViewer Grid.Row="1" HorizontalScrollMode="Disabled" VerticalScrollBarVisibility="Auto">
-                        <StackPanel x:Name="Places" x:Uid="Sidebar_Places" AutomationProperties.Name="Library Sections" Spacing="3" />
-                    </ScrollViewer>
-                    <StackPanel x:Name="ScanPanel" Grid.Row="2" Margin="12,8,12,4" Spacing="6" Visibility="Collapsed">
-                        <ProgressBar IsIndeterminate="True" />
-                        <TextBlock x:Name="ScanText" AutomationProperties.LiveSetting="Polite" Style="{StaticResource JfCaptionText}" TextWrapping="Wrap" />
-                    </StackPanel>
-                    <StackPanel x:Name="Foot" Grid.Row="3" Margin="0,8,0,0" Spacing="2">
-                        <Button x:Name="OpenFilesButton" Click="OnOpenFilesClick" Style="{StaticResource JfSidebarActionStyle}">
-                            <Grid ColumnSpacing="12">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="20" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <controls:StrokeIcon VerticalAlignment="Center" Data="{StaticResource IconFile}" Size="20" />
-                                <TextBlock x:Uid="Sidebar_OpenFiles" Grid.Column="1" VerticalAlignment="Center" Text="Open Files…" TextTrimming="CharacterEllipsis" />
-                            </Grid>
-                        </Button>
-                    </StackPanel>
+                    <Grid x:Name="SidebarBody" Grid.Row="1" SizeChanged="OnSidebarSizeChanged">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <ScrollViewer x:Name="PlacesView" VerticalAlignment="Top" HorizontalScrollMode="Disabled" VerticalScrollBarVisibility="Auto">
+                            <StackPanel x:Name="Places" x:Uid="Sidebar_Places" AutomationProperties.Name="Library Sections" />
+                        </ScrollViewer>
+                        <StackPanel x:Name="ScanPanel" Grid.Row="1" Padding="12,8,12,4" SizeChanged="OnSidebarSizeChanged" Spacing="6" Visibility="Collapsed">
+                            <ProgressBar IsIndeterminate="True" />
+                            <TextBlock x:Name="ScanText" AutomationProperties.LiveSetting="Polite" Style="{StaticResource JfCaptionText}" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <StackPanel x:Name="Foot" Grid.Row="2">
+                            <Button x:Name="OpenFilesButton" Click="OnOpenFilesClick" Style="{StaticResource JfSidebarActionStyle}">
+                                <Grid ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="20" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <controls:StrokeIcon VerticalAlignment="Center" Data="{StaticResource IconFile}" Size="20" />
+                                    <TextBlock x:Uid="Sidebar_OpenFiles" Grid.Column="1" VerticalAlignment="Center" Text="Open Files…" TextTrimming="CharacterEllipsis" />
+                                </Grid>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
                 </Grid>
             </Grid>
 

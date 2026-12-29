@@ -297,6 +297,7 @@ public sealed partial class MainWindow : Window
         }
 
         Root.Loaded += (_, _) => Startup.Step("the window's content is loaded");
+        Root.Loaded += (_, _) => Root.XamlRoot.Changed += (_, _) => LayOutPlaces(); // another display, another scale
         Root.LayoutUpdated += OnFirstLayout;
         CompositionTarget.Rendering += OnFirstFrame;
         Startup.Step("the main window is built");
@@ -836,6 +837,7 @@ public sealed partial class MainWindow : Window
         {
             ScanPanel.Visibility = _vm.IsScanning ? Visibility.Visible : Visibility.Collapsed;
             ScanText.Text = _vm.ScanText;
+            LayOutPlaces();
         }
         else if (e.PropertyName == nameof(AppViewModel.Settings))
         {
@@ -1022,13 +1024,8 @@ public sealed partial class MainWindow : Window
 
             if (library && !LookRules.IsLibraryTag(tag) && Places.Children.Count > 0)
             {
-                // The web's separator: a hairline 8 epx above and below, 12 in from the sides.
-                Places.Children.Add(new Border
-                {
-                    Height = 1,
-                    Margin = new Thickness(12, 8, 12, 8),
-                    Background = (Brush)Application.Current.Resources["JfLineSoft"],
-                });
+                // The web's separator: a hairline 12 in from the sides (LayOutPlaces: how far from the rows).
+                Places.Children.Add(new Border { Height = 1, Background = (Brush)Application.Current.Resources["JfLineSoft"] });
             }
 
             library = LookRules.IsLibraryTag(tag);
@@ -1059,6 +1056,35 @@ public sealed partial class MainWindow : Window
         }
 
         MarkPlace(_section);
+        LayOutPlaces();
+    }
+
+    private void OnSidebarSizeChanged(object sender, SizeChangedEventArgs e) => LayOutPlaces();
+
+    /// <summary>
+    /// The sidebar's rows for the room there is (Drawing.SidebarRows): the places, the separator, and
+    /// Open Files… and Settings at the foot, one distance apart, lower in a low window.
+    /// </summary>
+    private void LayOutPlaces()
+    {
+        var room = SidebarBody.ActualHeight - (_vm.IsScanning ? ScanPanel.ActualHeight : 0);
+        var places = Places.Children.OfType<SidebarItem>().ToList();
+        var library = places.Count(p => LookRules.IsLibraryTag(p.Place));
+        var rows = SidebarRows.For(room > 0 ? room : double.PositiveInfinity, library, places.Count - library, Foot.Children.Count, Root.XamlRoot?.RasterizationScale ?? 1);
+        foreach (var row in places.Cast<Control>().Concat(Foot.Children.OfType<Control>()))
+        {
+            row.MinHeight = rows.Height;
+        }
+
+        foreach (var separator in Places.Children.OfType<Border>())
+        {
+            separator.Margin = new Thickness(12, rows.SeparatorMargin, 12, rows.SeparatorMargin);
+        }
+
+        Places.Spacing = rows.Gap;
+        PlacesView.Height = rows.ListHeight;
+        Foot.Spacing = rows.Gap;
+        Foot.Margin = new Thickness(0, rows.Gap, 0, 0);
     }
 
     /// <summary>A place in one of the three looks; choosing it opens its page.</summary>
