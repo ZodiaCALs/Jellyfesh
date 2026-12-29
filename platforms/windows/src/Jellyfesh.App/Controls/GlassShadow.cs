@@ -67,16 +67,17 @@ public sealed partial class GlassShadow : Panel
 
     protected override Size MeasureOverride(Size availableSize)
     {
-        var grow = 2 * _extent;
-        _image.Measure(new Size(
-            double.IsFinite(availableSize.Width) ? availableSize.Width + grow : double.PositiveInfinity,
-            double.IsFinite(availableSize.Height) ? availableSize.Height + grow : double.PositiveInfinity));
+        _image.Measure(new Size(0, 0));
         return new Size(0, 0);
     }
 
     protected override Size ArrangeOverride(Size finalSize)
     {
-        _image.Arrange(new Rect(-_extent, -_extent, finalSize.Width + (2 * _extent), finalSize.Height + (2 * _extent)));
+        // Measured for the surface as it is. For the room it might have taken (a notice in the middle of the
+        // window) the picture would come out larger than its place and be cut there, its far corners missing.
+        var size = new Size(finalSize.Width + (2 * _extent), finalSize.Height + (2 * _extent));
+        _image.Measure(size);
+        _image.Arrange(new Rect(new Point(-_extent, -_extent), size));
         return finalSize;
     }
 
