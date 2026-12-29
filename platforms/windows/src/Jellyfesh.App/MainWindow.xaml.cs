@@ -1304,15 +1304,11 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// The title bar's back button goes back through the pages. Now Playing has a button of its own
-    /// that closes it (Library), so the title bar's hides over it; Esc, Alt+Left, the keyboard's and
-    /// the mouse's Back still close it.
+    /// The title bar's back button goes back through the pages, and is there while there is one to go
+    /// back to. Now Playing has a button of its own that closes it (Library), so the title bar's hides
+    /// over it; Esc, Alt+Left, the keyboard's and the mouse's Back still close it.
     /// </summary>
-    private void ShowBack()
-    {
-        AppTitleBar.IsBackButtonVisible = !_nowPlayingOpen;
-        AppTitleBar.IsBackButtonEnabled = ContentFrame.CanGoBack;
-    }
+    private void ShowBack() => AppTitleBar.IsBackButtonVisible = ContentFrame.CanGoBack && !_nowPlayingOpen;
 
     private void GoBack()
     {

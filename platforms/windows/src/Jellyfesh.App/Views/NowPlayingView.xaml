@@ -227,10 +227,10 @@
                                     HorizontalAlignment="Left"
                                     Command="{x:Bind Player.OpenLinkCommand}"
                                     Content="{x:Bind Player.OpenLinkLabel, Mode=OneWay}"
-                                    Style="{StaticResource JfPillStyle}"
+                                    Style="{StaticResource JfStagePillStyle}"
                                     Visibility="{x:Bind shell:Bind.Visible(Player.HasLink), Mode=OneWay}" />
                                 <!-- Get Info: the song's details from the core (Version, Genre, Composer, …, ReplayGain). -->
-                                <Button x:Uid="NowPlaying_GetInfo" Click="OnGetInfoClick" Content="Get Info" Style="{StaticResource JfPillStyle}" Visibility="{x:Bind shell:Bind.Visible(Player.HasTrack), Mode=OneWay}" />
+                                <Button x:Uid="NowPlaying_GetInfo" Click="OnGetInfoClick" Content="Get Info" Style="{StaticResource JfStagePillStyle}" Visibility="{x:Bind shell:Bind.Visible(Player.HasTrack), Mode=OneWay}" />
                             </StackPanel>
                             <StackPanel Spacing="2">
                                 <TextBlock x:Uid="NowPlaying_InfoTitle" Style="{StaticResource JfCaptionText}" Text="Title" />

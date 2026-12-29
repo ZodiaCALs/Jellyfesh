@@ -71,7 +71,7 @@
             Title="Jellyfesh"
             Canvas.ZIndex="1"
             BackRequested="OnBackRequested"
-            IsBackButtonVisible="True"
+            IsBackButtonVisible="False"
             IsPaneToggleButtonVisible="False"
             SizeChanged="OnTitleBarSizeChanged">
             <TitleBar.IconSource>
