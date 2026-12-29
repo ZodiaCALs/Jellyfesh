@@ -44,7 +44,7 @@ internal object SampleLyrics {
      */
     val byWord: SampleSong = song(
         // The line before the long gap dims in it, and the last one until the song ends.
-        dims = mapOf(34_000L to 8, 49_000L to 9),
+        mapOf(34_000L to 8, 49_000L to 9),
         Sung(1_000, 5_000, "Every lantern on the harbour wall remembers how the evening tide came softly over the stones", "港口墙上的每一盏灯笼都记得傍晚的潮水如何轻轻漫过石头"),
         Sung(5_000, 9_000, "夕暮れの|港に|灯りが|ともり、|波の音|だけが|静かに|響いて|いる", "黄昏的港口亮起灯火，只有海浪的声音静静回响", "yūgure no minato ni akari ga tomori, nami no oto dake ga shizuka ni hibiite iru"),
         Sung(9_000, 13_000, "清晨把|港湾|折进|光里，|每根|绳索|都还|记得夜", roman = "qīngchén bǎ gǎngwān zhé jìn guāng lǐ, měi gēn shéngsuǒ dōu hái jìde yè"),
@@ -77,7 +77,7 @@ internal object SampleLyrics {
         return parts.mapIndexed { i, (part, joins) -> LyricWord(from + i * step, from + (i + 1) * step, part, joins) }
     }
 
-    private fun song(vararg sung: Sung, dims: Map<Long, Int>): SampleSong {
+    private fun song(dims: Map<Long, Int>, vararg sung: Sung): SampleSong {
         val lines = sung.mapIndexed { i, line ->
             LyricLine(
                 i, line.from, line.to, null, line.text.replace("|", ""), words(line.text, line.from, line.to),
