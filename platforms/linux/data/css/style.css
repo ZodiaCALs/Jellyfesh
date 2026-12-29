@@ -569,6 +569,21 @@ toast {
   font-weight: 500;
 }
 
+/* The notice of a list being gathered: how far it got, and why it waits. In
+ * a narrow window it has several lines, and rounded corners for them. */
+toast.notice {
+  border-radius: 27px;
+}
+
+.notice-words {
+  margin: 4px 0;
+}
+
+.notice-line {
+  font-weight: 400;
+  color: {{ink.ink-70}};
+}
+
 /* The phone tabs (up to 760 px): a floating Veil capsule (the full glass
  * edge and shadow-2, Misty 1.2) 68 px high, 24 px
  * above the bottom; the chosen tab's glyph sits in an accent-soft pill. */

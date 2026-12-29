@@ -691,14 +691,14 @@ impl NowPlaying {
                 }
                 Change::Queue => transport::update_toggles(&inner.shuffle, &inner.repeat),
                 Change::Lyrics => {
-                    inner.lyrics.set_lyrics(app().lyrics.borrow().clone());
+                    inner.lyrics.set_lyrics(app().song_lyrics());
                     inner.lyrics.update_making();
                     update_translation(&inner);
                     update_more(&inner);
                     if !app().is_remote() {
                         inner
                             .info
-                            .update(app().now.borrow().as_ref(), app().lyrics.borrow().as_ref());
+                            .update(app().now.borrow().as_ref(), app().song_lyrics().as_ref());
                     }
                 }
                 Change::Details(page) => inner.info.details_arrived(page),
@@ -740,7 +740,7 @@ impl NowPlaying {
         update_vinyl(&self.0);
         transport::update_toggles(&inner.shuffle, &inner.repeat);
         update_backdrop(&self.0);
-        inner.lyrics.set_lyrics(a.lyrics.borrow().clone());
+        inner.lyrics.set_lyrics(a.song_lyrics());
         lay_out_dock(&self.0, false);
         self.select(Some(Tab::Lyrics));
     }
@@ -1054,7 +1054,8 @@ fn update_track(inner: &Inner) {
         }
     }
     update_translation(inner);
-    inner.info.update(now.as_ref(), a.lyrics.borrow().as_ref());
+    inner.lyrics.set_lyrics(a.song_lyrics());
+    inner.info.update(now.as_ref(), a.song_lyrics().as_ref());
     inner.comments.update(now.as_ref());
     update_comments_tab(inner);
     inner.lyrics.update_making();
@@ -1150,7 +1151,7 @@ fn open_name(inner: &Inner, key: &str) {
 /// Whether the song playing has a translation to show (ADR-0038 §2).
 fn translatable() -> bool {
     let a = app();
-    !a.is_remote() && names::has_translation(a.lyrics.borrow().as_ref().and_then(|l| l.doc.as_ref()))
+    !a.is_remote() && names::has_translation(a.song_lyrics().as_ref().and_then(|l| l.doc.as_ref()))
 }
 
 /// Show Translations: shown while the lyrics have a translation, pressed

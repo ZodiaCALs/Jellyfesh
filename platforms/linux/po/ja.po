@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: jellyfesh\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-29 12:02+0000\n"
+"POT-Creation-Date: 2026-12-29 12:03+0000\n"
 "PO-Revision-Date: 2026-11-08 12:00+0000\n"
 "Last-Translator: the Jellyfesh authors\n"
 "Language-Team: Japanese\n"
@@ -147,7 +147,7 @@ msgstr "プレイリストとして保存"
 #: src/ui/actions.rs:164 src/ui/actions.rs:867 src/ui/actions.rs:954
 #: src/ui/actions.rs:985 src/ui/ailyrics.rs:31 src/ui/ailyrics.rs:55
 #: src/ui/downloads_prefs.rs:205 src/ui/downloadsheet.rs:180
-#: src/ui/extensions.rs:416 src/ui/extensions.rs:445 src/ui/gathering.rs:75
+#: src/ui/extensions.rs:416 src/ui/extensions.rs:445 src/ui/gathering.rs:175
 #: src/ui/importsheet.rs:70 src/ui/nowplaying/making.rs:69
 #: src/ui/nowplaying/queue.rs:261 src/ui/pages/downloads.rs:221
 #: src/ui/pages/downloads.rs:299 src/ui/pages/playlists.rs:168
@@ -203,13 +203,13 @@ msgstr "最後に再生"
 msgid "Add to Playlist…"
 msgstr "プレイリストに追加…"
 
-#: src/ui/actions.rs:322 src/ui/nowplaying/mod.rs:1355 src/ui/rows.rs:753
+#: src/ui/actions.rs:322 src/ui/nowplaying/mod.rs:1356 src/ui/rows.rs:753
 #, no-c-format
 msgid "Remove from Favourites"
 msgstr "お気に入りから外す"
 
 #: src/ui/actions.rs:324 src/ui/nowplaying/mod.rs:303
-#: src/ui/nowplaying/mod.rs:1357 src/ui/rows.rs:376 src/ui/rows.rs:758
+#: src/ui/nowplaying/mod.rs:1358 src/ui/rows.rs:376 src/ui/rows.rs:758
 #: src/ui/shortcuts.rs:41 src/ui/songheart.rs:35
 #, no-c-format
 msgid "Add to Favourites"
@@ -1171,20 +1171,50 @@ msgstr "設定"
 msgid "This plugin's settings could not be read: {error}"
 msgstr "このプラグインの設定を読み込めません：{error}"
 
-#: src/ui/gathering.rs:32
-#, no-c-format
-msgid "Loading Songs… {loaded}"
-msgstr "曲を読み込んでいます… {loaded}"
-
-#: src/ui/gathering.rs:34
+#: src/ui/gathering.rs:54
 #, no-c-format
 msgid "Loading Songs… {loaded} of {total}"
 msgstr "曲を読み込んでいます… {loaded}/{total}"
 
-#: src/ui/gathering.rs:50
+#: src/ui/gathering.rs:57
+#, no-c-format
+msgid "Loading Songs… {loaded}"
+msgstr "曲を読み込んでいます… {loaded}"
+
+#: src/ui/gathering.rs:65
+#, no-c-format
+msgid "{loaded} of {total} songs are in the queue."
+msgstr "{total} 曲中 {loaded} 曲がキューにあります。"
+
+#: src/ui/gathering.rs:72
+msgid "{n} song is in the queue."
+msgid_plural "{n} songs are in the queue."
+msgstr[0] "{n} 曲がキューにあります。"
+
+#: src/ui/gathering.rs:82
+#, no-c-format
+msgid "{service} is busy. The rest will load by itself."
+msgstr "{service} が混み合っています。続きは自動で読み込みます。"
+
+#: src/ui/gathering.rs:86
+#, no-c-format
+msgid "{service} can’t be reached. The rest will load by itself."
+msgstr "{service} に接続できません。続きは自動で読み込みます。"
+
+#: src/ui/gathering.rs:94
+#, no-c-format
+msgid "The rest will load when the next song starts."
+msgstr "残りは、次の曲が始まるときに読み込みます。"
+
+#: src/ui/gathering.rs:113
 msgid "Shuffling the first {n} song."
 msgid_plural "Shuffling the first {n} songs."
 msgstr[0] "最初の {n} 曲をシャッフルします。"
+
+#: src/ui/gathering.rs:175
+#, no-c-format
+msgid "Load the Rest"
+msgstr "残りを読み込む"
 
 #: src/ui/importsheet.rs:40
 #, no-c-format
@@ -1619,13 +1649,13 @@ msgstr "情報"
 msgid "Comments"
 msgstr "コメント"
 
-#: src/ui/nowplaying/mod.rs:228 src/ui/nowplaying/mod.rs:1162
+#: src/ui/nowplaying/mod.rs:228 src/ui/nowplaying/mod.rs:1163
 #: src/ui/prefs.rs:706 src/ui/shortcuts.rs:45
 #, no-c-format
 msgid "Show Translations"
 msgstr "翻訳を表示"
 
-#: src/ui/nowplaying/mod.rs:229 src/ui/nowplaying/mod.rs:1195
+#: src/ui/nowplaying/mod.rs:229 src/ui/nowplaying/mod.rs:1196
 #, no-c-format
 msgid "Vinyl"
 msgstr "レコード"
@@ -1640,7 +1670,7 @@ msgstr "再生位置"
 msgid "Player"
 msgstr "プレーヤー"
 
-#: src/ui/nowplaying/mod.rs:1039 src/ui/nowplaying/mod.rs:1091
+#: src/ui/nowplaying/mod.rs:1039 src/ui/nowplaying/mod.rs:1092
 #, no-c-format
 msgid "Artwork of {title}"
 msgstr "「{title}」のアートワーク"

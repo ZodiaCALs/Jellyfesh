@@ -156,7 +156,7 @@ impl LyricsBarView {
             Mode::Mini => a.settings.borrow().mini_player.show_lyrics_line,
             Mode::WithNext | Mode::Cover => true,
         };
-        let lyrics = a.lyrics.borrow().clone()?;
+        let lyrics = a.song_lyrics()?;
         let synced = lyrics.timeline.is_some() && lyrics.doc.as_ref().is_some_and(|d| d.is_synced());
         lyricsbar::shown(setting, a.is_remote(), synced).then_some(lyrics)
     }

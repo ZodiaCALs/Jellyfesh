@@ -563,6 +563,14 @@ impl App {
         }
     }
 
+    /// The lyrics of the song playing. The slice keeps the last song's until
+    /// the core has looked for this one's, which takes up to a minute while a
+    /// service is busy: until then there are none to show, and nothing says so.
+    pub fn song_lyrics(&self) -> Option<Arc<LyricsSnapshot>> {
+        let uid = self.now.borrow().as_ref()?.uid;
+        self.lyrics.borrow().clone().filter(|l| l.uid == uid)
+    }
+
     /// Shows a toast the caller made (and keeps, to change or dismiss it).
     pub fn show_toast(&self, toast: &adw::Toast) {
         if let Some(overlay) = self.toasts.borrow().upgrade() {
