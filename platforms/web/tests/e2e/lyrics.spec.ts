@@ -425,7 +425,7 @@ test.describe('one line at a time', () => {
     await dropSong(page, 'Every Kind of Line', SONG, { extension: 'ttml', text: TTML });
     // Two of the four parts of "Wonderful night" are over.
     await pauseAtFromBar(page, 22_050);
-    /** How much of each word the sung layer covers: 0 none, 1 all of it. */
+    /** How much of each word and of the soft edge after it (0.8 em) the sung layer covers: 0 none, 1 all. */
     const sung = (words: Locator) =>
       words.evaluateAll((all) =>
         all.map((word) => {
@@ -437,7 +437,8 @@ test.describe('one line at a time', () => {
           holder.style.cssText = `position:absolute;width:${word.getBoundingClientRect().width}px`;
           holder.append(probe);
           document.body.append(holder);
-          const covered = probe.getBoundingClientRect().width / holder.getBoundingClientRect().width;
+          const edge = Number.parseFloat(getComputedStyle(word).fontSize) * 0.8;
+          const covered = probe.getBoundingClientRect().width / (holder.getBoundingClientRect().width + edge);
           holder.remove();
           return Number(Math.min(1, covered).toFixed(1));
         }),
