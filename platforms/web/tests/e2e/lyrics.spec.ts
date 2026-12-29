@@ -491,7 +491,8 @@ test.describe('a click on a line plays from it', () => {
     // Space plays and pauses afterwards, as everywhere: the line does not keep the focus.
     await page.keyboard.press('Space');
     await expect.poll(async () => (await snapshot(page)).playing).toBe(false);
-    expect(await position(page)).toBeGreaterThan(15_000);
+    // Where it was, which may still be the line's first moment.
+    expect(await position(page)).toBeGreaterThanOrEqual(15_000);
   });
 
   test('not when the text was dragged over, and a second click selects a word', async ({ page }) => {
