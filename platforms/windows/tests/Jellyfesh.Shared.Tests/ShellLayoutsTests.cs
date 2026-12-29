@@ -148,4 +148,18 @@ public class ShellLayoutsTests
         Assert.Equal((240.0, 162.0), (lowest.Column, lowest.Artwork));
         Assert.Equal(NowPlayingStage.Least, NowPlayingStage.For(761, 100, cover: false).Artwork);
     }
+
+    [Fact]
+    public void The_narrow_dock_has_room_for_all_its_buttons()
+    {
+        Assert.Equal(8, NowPlayingStage.TransportGap(600));
+        for (var width = 380.0; width < NowPlayingStage.CompactWidth; width++)
+        {
+            // Shuffle, Previous, Play, Next, Repeat, then the device button and More; 386 is the least window's inside.
+            var gap = NowPlayingStage.TransportGap(width);
+            var buttons = 40 + 44 + 54 + 44 + 40 + (4 * gap) + (2 * (NowPlayingStage.DockSpacing + 40));
+            Assert.InRange(gap, 0, 8);
+            Assert.True(buttons <= width - (2 * (NowPlayingStage.DockMargin + NowPlayingStage.DockPadding)), $"at {width} the buttons need {buttons}");
+        }
+    }
 }

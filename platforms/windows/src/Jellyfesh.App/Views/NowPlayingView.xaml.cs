@@ -463,11 +463,13 @@ public sealed partial class NowPlayingView : UserControl
         Grid.SetRow(MoreButton, narrow ? 1 : 0);
         VolumeGroup.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
         VolumeSlider.Width = medium ? 100 : 140;
-        DockGrid.ColumnSpacing = narrow ? 8 : medium ? 14 : 20;
+        DockGrid.ColumnSpacing = narrow ? NowPlayingStage.DockSpacing : medium ? 14 : 20;
+        Transport.Spacing = narrow ? NowPlayingStage.TransportGap(_width) : 8;
         // Narrow: a card with Jellyfesh Web's, Android's and Linux's 32 px corners (off the radius
         // scale, as there); wide: the capsule.
         Dock.CornerRadius = new CornerRadius(narrow ? 32 : TokenValues.Number("Radius.Full"));
-        Dock.Margin = narrow ? new Thickness(12, 0, 12, 12) : medium ? new Thickness(32, 0, 32, 20) : new Thickness(64, 0, 64, 24);
+        Dock.Margin = narrow ? new Thickness(NowPlayingStage.DockMargin, 0, NowPlayingStage.DockMargin, 12) : medium ? new Thickness(32, 0, 32, 20) : new Thickness(64, 0, 64, 24);
+        Dock.Padding = narrow ? new Thickness(NowPlayingStage.DockPadding, 8, NowPlayingStage.DockPadding, 8) : new Thickness(20, 8, 24, 8);
     }
 
     /// <summary>

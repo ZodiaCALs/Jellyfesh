@@ -43,6 +43,22 @@ public readonly record struct NowPlayingStage(double Column, double Artwork)
     /// <summary>The Artwork layout's sung line with its translation.</summary>
     public const double SungLine = 56;
 
+    /// <summary>The narrow dock's distance from the window's edges, and its padding.</summary>
+    public const double DockMargin = 12;
+
+    /// <inheritdoc cref="DockMargin"/>
+    public const double DockPadding = 16;
+
+    /// <summary>Between the transport, the device button and More.</summary>
+    public const double DockSpacing = 8;
+
+    /// <summary>The seven buttons of the narrow dock: Shuffle and Repeat, Previous and Next, Play, the device button and More.</summary>
+    private const double DockButtons = (2 * 40) + (2 * 44) + 54 + (2 * 40);
+
+    /// <summary>Between the five of the transport in the narrow dock: 8, and less where all seven would not fit.</summary>
+    public static double TransportGap(double width) =>
+        Math.Clamp(Math.Floor((width - (2 * (DockMargin + DockPadding)) - DockButtons - (2 * DockSpacing)) / 4), 0, 8);
+
     /// <summary>The sizes for a window <paramref name="width"/> epx wide.</summary>
     /// <param name="width">The window's width.</param>
     /// <param name="room">The height for the column, between the top bar and the dock; infinite before it is laid out.</param>
