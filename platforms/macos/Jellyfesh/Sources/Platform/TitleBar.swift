@@ -105,7 +105,7 @@ struct WindowButtonsRoom: NSViewRepresentable {
     }
 
     static func dismantleNSView(_ view: RoomView, coordinator: ()) {
-        view.release()
+        view.holds = false
     }
 
     final class RoomView: NSView {
@@ -116,6 +116,10 @@ struct WindowButtonsRoom: NSViewRepresentable {
         }
         /// The system's places, while the buttons are not there.
         private var system: TitleBarButtons.Places?
+        /// They are being given back: AppKit says that the strip changed, and it stays as it is.
+        private var releasing = false
+        /// The window is on its way to full screen, where the buttons are the system's.
+        private var leaving = false
         private var reported: Bool?
 
         var buttonsWidth: CGFloat {
@@ -159,7 +163,7 @@ struct WindowButtonsRoom: NSViewRepresentable {
 
         /// Moves the buttons into the room, if they are to be there and are not.
         func place() {
-            guard holds, let window, !window.styleMask.contains(.fullScreen), bounds.width > 0,
+            guard holds, !releasing, !leaving, let window, !window.styleMask.contains(.fullScreen), bounds.width > 0,
                   let title = TitleBarButtons(window), let top = title.strip.superview?.bounds.maxY else { return }
             if system == nil { system = title.places }
             let room = convert(bounds, to: nil)
@@ -171,17 +175,22 @@ struct WindowButtonsRoom: NSViewRepresentable {
             guard let system else { return }
             self.system = nil
             guard let window, let title = TitleBarButtons(window) else { return }
+            releasing = true
             title.restore(system)
+            releasing = false
         }
 
         @objc private func leavesWindow(_ notification: Notification) {
+            leaving = true
             release()
         }
 
         @objc private func windowChanged(_ notification: Notification?) {
-            place()
             guard let window else { return }
             let full = window.styleMask.contains(.fullScreen)
+            // Back from full screen, or never there: a window that could not enter it stays as it was.
+            if !full, notification?.name != NSWindow.didResizeNotification { leaving = false }
+            place()
             guard full != reported else { return }
             reported = full
             let report = onFullScreen
