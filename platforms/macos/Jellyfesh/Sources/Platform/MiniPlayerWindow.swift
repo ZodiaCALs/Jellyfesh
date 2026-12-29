@@ -17,7 +17,7 @@ import SwiftUI
 @MainActor
 final class MiniPlayerWindow: NSObject, MiniPlayerHost {
     /// The name its frame is kept under in the defaults.
-    static let frameName = "Mini Player"
+    nonisolated static let frameName = "Mini Player"
     /// How far the pointer moves before a press on the window's background is a drag.
     private static let slop: CGFloat = 3
 
