@@ -669,6 +669,9 @@ export type TrialChange =
   | 'Translation'
   | 'Romanization'
   | 'LyricsBar'
+  | 'LyricsGradual'
+  | 'Navigation'
+  | 'HomeLayout'
   | 'Plugin';
 
 /** Looks being tried (ADR-0046; jf-web's trial::TrialSnapshot, the core's Trial slice). */
@@ -723,7 +726,7 @@ export interface WebSettings {
   show_lyrics_bar: boolean;
   /** Desktop Lyrics: a Document Picture-in-Picture window, where the browser offers one; off by default. */
   desktop_lyrics: boolean;
-  /** Settings › Appearance › Mini Player (the core's; the web shows Show Lyrics Line only). */
+  /** Settings › Appearance › Mini Player (the core's; the web shows Layout, Size and Show Lyrics Line). */
   mini_player: MiniPlayerSettings;
   /** Settings › Downloads (ADR-0034 §4): the core's names and defaults. */
   downloads: WebDownloadSettings;
@@ -733,7 +736,22 @@ export interface WebSettings {
   vinyl: boolean;
   /** The welcome guide has been seen (ADR-0042); off by default, as in the core. */
   welcome_seen: boolean;
+  /** The plugin guide has been seen (ADR-0048); off by default, as in the core. */
+  plugin_guide_seen: boolean;
+  /** Opening Animation (ADR-0047); on by default. */
+  opening_animation: boolean;
+  /** Settings › Appearance › Layout › Navigation: where the places are in a wide window. */
+  navigation: Navigation;
+  /** Settings › Appearance › Layout › Home. */
+  home_layout: HomeLayout;
+  /** Settings › Appearance › Lyrics › Gradual Change (ADR-0051); on by default. */
+  lyrics_gradual: boolean;
 }
+
+/** Where the places are in a window 761 px or wider (ADR-0050). */
+export type Navigation = 'sidebar' | 'top_bar' | 'rail';
+/** How Home is laid out (ADR-0050). */
+export type HomeLayout = 'shelves' | 'compact';
 
 /** How far Radio reaches from the liked songs (ADR-0040), from Familiar to Adventurous. */
 export type RadioExplore = 'familiar' | 'balanced' | 'adventurous';
@@ -771,6 +789,63 @@ export interface MiniPlayerSettings {
   /** The lyrics bar's current line in the mini player; on by default. */
   show_lyrics_line: boolean;
   android_pip: boolean;
+  layout: MiniPlayerLayout;
+  /** The apps' own windows only: the web's is the browser's. */
+  shape: 'rounded' | 'square' | 'capsule';
+  size: MiniPlayerSize;
+  /** The size the person dragged, read with `custom`. */
+  width: number;
+  height: number;
+  /** The apps' own windows only (Jellyfesh Pro). */
+  hide_at_edge: boolean;
+}
+
+export type MiniPlayerLayout = 'card' | 'cover' | 'bar';
+export type MiniPlayerSize = 'small' | 'medium' | 'large' | 'custom';
+
+/** The mini player's window, every length resolved (jf-window's MiniWindow, ADR-0049). Text sizes are
+ *  before the look's text scale; what the web cannot do (the shape's corners, the screen's edge) it
+ *  leaves out. */
+export interface MiniWindow {
+  layout: MiniPlayerLayout;
+  shape: 'rounded' | 'square' | 'capsule';
+  width: number;
+  height: number;
+  limits: { min_width: number; min_height: number; max_width: number; max_height: number; square: boolean };
+  corner: number;
+  /** From the window's edges to the cover; 0 in the Cover layout. */
+  padding: number;
+  /** From the end edge to the lines and the buttons. */
+  end_padding: number;
+  /** How far what lies over the cover keeps from its edges (Cover layout). */
+  inset: number;
+  cover: number;
+  cover_corner: number;
+  /** Between the cover and the lines. */
+  gap: number;
+  /** One: "Title · Artist"; two: the title over the artist, whose place the line being sung takes;
+   *  three: the line being sung has its own. */
+  lines: 'one' | 'two' | 'three';
+  /** The line being sung has a place. */
+  lyrics: boolean;
+  /** Show Lyrics Line. */
+  lyrics_line: boolean;
+  title: number;
+  second: number;
+  lyric: number;
+  /** Diameters: play, previous and next, and Close; `glyph` is the drawing in play. */
+  play: number;
+  skip: number;
+  glyph: number;
+  close: number;
+  close_at: 'corner' | 'end' | 'top';
+  progress: 'line' | 'ring';
+  progress_width: number;
+  /** From the window's sides to the line's ends. */
+  progress_inset: number;
+  hide_at_edge: boolean;
+  corner_scale: number;
+  text_scale: number;
 }
 
 // ---- downloads (jf_web::download, jf_plugin_model::filenames::template; ADR-0034) --------------

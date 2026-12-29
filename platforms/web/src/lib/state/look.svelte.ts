@@ -7,13 +7,14 @@
 // plugin's Typeface names (a family, after the common stacks, ending with the system's font), the
 // glass style's blur and saturation (its tints are the theme's: theme.svelte.ts) and the Now
 // Playing backdrop to draw (Fluid needs Pro, like the glass styles), and the vinyl record while the
-// Vinyl setting is on and Pro is active (ADR-0038 §4): settings of the page, resolved again when
-// they change. While looks are tried (ADR-0046) the tried glass style and backdrop show without Pro,
+// Vinyl setting is on and Pro is active (ADR-0038 §4); from v0.1.2 the mini player's window, every
+// length of it, with this look's corners and text size (ADR-0049): settings of the page, resolved
+// again when they change. While looks are tried (ADR-0046) the tried glass style and backdrop show without Pro,
 // and the appearance plugin's look is the one it gives for its tried settings (asked with
 // `lookFor`, one call at a time while a slider moves), Pro or not.
 
 import tokens from '../../../generated/tokens.css?raw';
-import type { BackdropStyle, FluidSpec, GlassRecipe, GlassStyle, TrialUnlocks, WebSettings } from '../core/types';
+import type { BackdropStyle, FluidSpec, GlassRecipe, GlassStyle, MiniWindow, TrialUnlocks, WebSettings } from '../core/types';
 import type { Jf } from '../core/wasm';
 import { stackFor } from '../fonts';
 import type { HomeSection, MiniPlayerStyle, NowPlayingLayout, Place } from '../look';
@@ -48,6 +49,8 @@ export interface LookValue {
   fluid: FluidSpec | null;
   /** Now Playing's artwork as a turning record: the Vinyl setting while Pro is active. */
   vinyl: boolean;
+  /** The mini player's window (ADR-0049): Settings › Appearance › Mini Player with this look. */
+  mini_window: MiniWindow;
 }
 
 /** The tokens a look scales, with their base values (px), from the generated tokens' text. The
@@ -113,6 +116,7 @@ export function lookInputs(
     backdrop: settings.style,
     fluid_motion: settings.fluid_motion,
     vinyl: settings.vinyl === true,
+    mini_player: settings.mini_player,
     pro,
     unlocks,
   });
