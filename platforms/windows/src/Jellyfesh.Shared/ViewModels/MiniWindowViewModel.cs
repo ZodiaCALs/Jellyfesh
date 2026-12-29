@@ -16,6 +16,7 @@ public sealed partial class MiniWindowViewModel : ObservableObject
     private readonly ProViewModel _pro;
     private readonly PlayerViewModel _player;
     private MiniWindow? _dragged;
+    private bool _dragging;
 
     internal MiniWindowViewModel(ShellServices services, ProViewModel pro, PlayerViewModel player)
     {
@@ -68,6 +69,11 @@ public sealed partial class MiniWindowViewModel : ObservableObject
             return;
         }
 
+        if (!_dragging && (changes & SliceChange.Look) != 0)
+        {
+            _dragged = null; // the core's window has the size that was dragged
+        }
+
         OnPropertyChanged(nameof(Window));
         OnPropertyChanged(nameof(Layout));
         OnPropertyChanged(nameof(Shape));
@@ -91,23 +97,25 @@ public sealed partial class MiniWindowViewModel : ObservableObject
     /// <summary>The window's edge is dragged: it shows at the nearest size its layout can have, with every part of it.</summary>
     public MiniWindow Drag(double width, double height)
     {
+        _dragging = true;
         _dragged = _s.Core.MiniWindowSized(Window, (float)width, (float)height);
         OnPropertyChanged(nameof(Window));
         LinesChanged();
         return _dragged;
     }
 
-    /// <summary>The person let go: the size is kept as Custom. The window keeps what it shows until the core's comes.</summary>
+    /// <summary>
+    /// The person let go: the size is kept as Custom. The window keeps what it shows until the core's comes, or it
+    /// would have its old size again for a moment.
+    /// </summary>
     public void EndDrag()
     {
-        if (_dragged is not { } window)
+        _dragging = false;
+        if (_dragged is { } window && !Change(m => m with { Size = MiniPlayerSize.Custom, Width = (uint)Math.Round(window.Width), Height = (uint)Math.Round(window.Height) }))
         {
-            return;
+            _dragged = null; // back at the size it had: nothing comes
+            OnPropertyChanged(nameof(Window));
         }
-
-        Change(m => m with { Size = MiniPlayerSize.Custom, Width = (uint)Math.Round(window.Width), Height = (uint)Math.Round(window.Height) });
-        _dragged = null;
-        OnPropertyChanged(nameof(Window));
     }
 
     // ---- its menu, and Settings › Appearance › Mini Player ----
@@ -140,13 +148,17 @@ public sealed partial class MiniWindowViewModel : ObservableObject
         }
     }
 
-    private void Change(Func<MiniPlayerSettings, MiniPlayerSettings> edit)
+    /// <summary>Changes the settings; false when they are so already.</summary>
+    private bool Change(Func<MiniPlayerSettings, MiniPlayerSettings> edit)
     {
         var settings = _s.Hub.State.Settings;
         var wanted = edit(settings.MiniPlayer ?? MiniPlayerSettings.Default);
-        if (wanted != settings.MiniPlayer)
+        if (wanted == settings.MiniPlayer)
         {
-            _s.Send(new CoreCommand.SetSettings(settings with { MiniPlayer = wanted }));
+            return false;
         }
+
+        _s.Send(new CoreCommand.SetSettings(settings with { MiniPlayer = wanted }));
+        return true;
     }
 }

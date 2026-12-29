@@ -293,7 +293,54 @@ public class MiniWindowTests
         mini.EndDrag();
         var kept = Assert.IsType<CoreCommand.SetSettings>(h.Core.Sent[^1]).Settings.MiniPlayer!;
         Assert.Equal((MiniPlayerSize.Custom, 500u, 92u), (kept.Size, kept.Width, kept.Height));
-        Assert.Equal(Bar, mini.Window); // the core's window again
+    }
+
+    [Fact]
+    public void Let_go_it_keeps_the_size_it_was_dragged_to_until_the_core_s_window_comes()
+    {
+        using var h = new AppHarness().Started();
+        var mini = h.App.MiniWindow;
+        h.Emit(new CoreEvent.Look(LookState.Default with { Version = 9, MiniWindow = Card }));
+        var shown = new List<(float, float)>();
+        mini.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(MiniWindowViewModel.Window))
+            {
+                shown.Add((mini.Window.Width, mini.Window.Height));
+            }
+        };
+
+        // A look that comes meanwhile, the next song's colours, does not take the window out of the person's hand.
+        mini.Drag(400, 142);
+        h.Emit(new CoreEvent.Look(LookState.Default with { Version = 10, MiniWindow = Card }));
+        Assert.Equal((400f, 142f), (mini.Window.Width, mini.Window.Height));
+
+        mini.EndDrag();
+        Assert.Equal((400f, 142f), (mini.Window.Width, mini.Window.Height));
+        h.Emit(new CoreEvent.Look(LookState.Default with { Version = 11, MiniWindow = Card with { Width = 400, Height = 142 } }));
+        Assert.Equal((400f, 142f), (mini.Window.Width, mini.Window.Height));
+        Assert.All(shown, size => Assert.Equal((400f, 142f), size)); // never the old size in between
+
+        // From then on it is the core's again.
+        h.Emit(new CoreEvent.Look(LookState.Default with { Version = 12, MiniWindow = Bar }));
+        Assert.Equal(Bar, mini.Window);
+    }
+
+    [Fact]
+    public void Dragged_back_to_the_size_it_was_dragged_to_before_it_asks_for_nothing()
+    {
+        using var h = new AppHarness().Started();
+        var mini = h.App.MiniWindow;
+        var kept = MiniPlayerSettings.Default with { Size = MiniPlayerSize.Custom, Width = 400, Height = 142 };
+        var window = Card with { Width = 400, Height = 142 };
+        h.Emit(new CoreEvent.Settings(AppSettings.Default with { MiniPlayer = kept }));
+        h.Emit(new CoreEvent.Look(LookState.Default with { Version = 9, MiniWindow = window }));
+        var sent = h.Core.Sent.Count;
+        mini.Drag(500, 160);
+        mini.Drag(400, 142);
+        mini.EndDrag();
+        Assert.Equal(sent, h.Core.Sent.Count);
+        Assert.Equal(window, mini.Window); // nothing comes that would end what the drag showed
     }
 
     [Fact]
