@@ -527,7 +527,7 @@ private struct HueSlider: View {
                                 .padding(-4)
                         }
                     }
-                    .elevation(Tokens.Elevation.shadow1)
+                    .solidElevation(Tokens.Elevation.shadow1)
                     .frame(width: 20, height: 20)
                     .position(x: x, y: geometry.size.height / 2)
             }

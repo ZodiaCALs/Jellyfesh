@@ -303,17 +303,14 @@ private struct Segment: View {
     }
 }
 
-/// The raised capsule under the chosen one of a segmented control's words, or of the pill tabs. Its fill and its
-/// shadow are drawn as one, as a page's buttons are (ButtonBase): apart, the fill was drawn in part or not at
-/// all in a page that scrolls, on macOS 15, over a whole shadow.
+/// The raised capsule under the chosen one of a segmented control's words, or of the pill tabs.
 struct SegmentThumb: View {
     @Environment(\.palette) private var palette
 
     var body: some View {
         Capsule()
             .fill(palette[Tokens.Glass.cloud])
-            .elevation(Tokens.Elevation.shadow1)
-            .compositingGroup()
+            .solidElevation(Tokens.Elevation.shadow1)
     }
 }
 
