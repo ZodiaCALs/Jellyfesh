@@ -38,6 +38,9 @@ pub const QR_POLL: &str = "/openapi/music/basic/oauth2/device/login/qrcode/get";
 pub const PROFILE: &str = "/openapi/music/basic/user/profile/get/v2";
 const REFRESH: &str = "/openapi/music/basic/user/oauth2/token/refresh/v2";
 
+/// The codes that say "too fast".
+pub const TOO_FAST: [i64; 3] = [-444, -446, -447];
+
 /// Shown for the daily play limit when NetEase gives no text.
 const DAILY_LIMIT: &str = "NetEase Cloud Music's daily play limit is reached; try again tomorrow.";
 
@@ -175,7 +178,7 @@ pub enum Answer {
 pub fn answer(status: u16, body: &[u8]) -> Result<Answer> {
     match status {
         200..=299 => {}
-        429 => return Err(PluginError::RateLimited),
+        429 | 503 => return Err(PluginError::RateLimited),
         status => {
             return Err(PluginError::service(format!(
                 "NetEase Cloud Music answered HTTP {status}"
@@ -201,7 +204,7 @@ pub fn answer(status: u16, body: &[u8]) -> Result<Answer> {
 pub fn code_error(code: i64, message: &str) -> PluginError {
     match code {
         -461 => PluginError::service(if message.is_empty() { DAILY_LIMIT } else { message }),
-        -444 | -446 | -447 => PluginError::RateLimited,
+        code if TOO_FAST.contains(&code) => PluginError::RateLimited,
         // The official client reads 404 as "no such playlist".
         404 => PluginError::NotFound,
         _ if message.is_empty() => PluginError::service(format!("NetEase Cloud Music answered code {code}")),

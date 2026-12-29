@@ -117,6 +117,12 @@ pub fn timeout(requested_ms: Option<u32>) -> Duration {
     })
 }
 
+/// How long a service that is busy (HTTP 429 or 503) asks to be left alone: `Retry-After` in
+/// seconds. As a date it is not read: services that limit requests send seconds.
+pub fn retry_after(value: &str) -> Option<Duration> {
+    value.trim().parse().ok().map(Duration::from_secs)
+}
+
 /// A token bucket for `max_rps`: bursts of `rate`, then `rate` a second.
 /// Times are milliseconds from any fixed start, so hosts with and without
 /// `Instant` can use it.
@@ -211,6 +217,15 @@ mod tests {
             assert!(error.starts_with("only http and https URLs"), "{error}");
         }
         assert!(check_request("http://music.example.com/", &[], 0, false).is_ok());
+    }
+
+    #[test]
+    fn reads_how_long_to_wait() {
+        assert_eq!(retry_after("120"), Some(Duration::from_secs(120)));
+        assert_eq!(retry_after(" 0 "), Some(Duration::ZERO));
+        for unread in ["", "soon", "-1", "1.5", "Mon, 28 Dec 2026 07:28:00 GMT"] {
+            assert_eq!(retry_after(unread), None, "{unread:?}");
+        }
     }
 
     #[test]

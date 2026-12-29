@@ -1,0 +1,8 @@
+<tt xmlns="http://www.w3.org/ns/ttml" xmlns:ttm="http://www.w3.org/ns/ttml#metadata" xmlns:itunes="http://music.apple.com/lyric-ttml-internal" itunes:timing="Word">
+<body>
+<div>
+<p begin="00:00:50.000" end="00:00:53.000"><span begin="00:00:50.000" end="00:00:50.400">ひ</span><span begin="00:00:50.400" end="00:00:50.800">か</span><span begin="00:00:50.800" end="00:00:51.400">り</span><span begin="00:00:51.400" end="00:00:51.900">の</span><span begin="00:00:51.900" end="00:00:53.000">みち</span><span ttm:role="x-translation">光之路</span><span ttm:role="x-roman">hikari no michi</span></p>
+<p begin="00:00:53.500" end="00:00:55.500"><span begin="00:00:53.500" end="00:00:54.000">ま</span><span begin="00:00:54.000" end="00:00:54.500">た</span><span begin="00:00:54.500" end="00:00:55.500">ね</span><span ttm:role="x-translation">再见</span><span ttm:role="x-roman">mata ne</span></p>
+</div>
+</body>
+</tt>

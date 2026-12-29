@@ -4,10 +4,12 @@
 //! a service's do); For You's shelf comes from the spin test plugin. Every
 //! song, page and answer is invented here.
 
+mod busy;
 mod common;
 
-use std::sync::Arc;
+use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use common::*;
@@ -33,6 +35,12 @@ fn song(n: usize) -> serde_json::Value {
     json!({ "id": format!("s{n}"), "kind": "track", "title": format!("Song {n}"), "artist": "Invented Band", "duration_ms": 5000 })
 }
 
+/// The moment an address stops working, in ms since 1970.
+fn in_an_hour() -> u64 {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+    now.unwrap().as_millis() as u64 + 3_600_000
+}
+
 /// A page of `len` songs from the request's `cursor`, `limit` of them.
 fn songs_page(request: &Request, len: usize) -> Response {
     let start: usize = request.query("cursor").and_then(|c| c.parse().ok()).unwrap_or(0);
@@ -41,6 +49,30 @@ fn songs_page(request: &Request, len: usize) -> Response {
     let items: Vec<_> = (start.min(end)..end).map(song).collect();
     let next = (end < len).then(|| end.to_string());
     Response::json(json!({ "items": items, "next": next, "total": len }))
+}
+
+/// An answer of the service that is none.
+#[derive(Debug, Clone, Copy)]
+enum Trouble {
+    /// HTTP 429, with `Retry-After` in seconds.
+    Busy(Option<u32>),
+    /// Another status.
+    Status(u16),
+    /// The connection ends without an answer.
+    HangUp,
+}
+
+impl Trouble {
+    fn response(self) -> Response {
+        match self {
+            Trouble::Busy(None) => Response::new(429, "too many requests"),
+            Trouble::Busy(Some(seconds)) => {
+                Response::new(429, "too many requests").header("retry-after", &seconds.to_string())
+            }
+            Trouble::Status(status) => Response::new(status, "no"),
+            Trouble::HangUp => Response::hang_up(),
+        }
+    }
 }
 
 /// The service's state the tests change.
@@ -54,8 +86,31 @@ struct Knobs {
     hold_later: AtomicBool,
     /// The liked songs fail (HTTP 500).
     likes_fail: AtomicBool,
+    /// The next answers to `/browse`: to any page, and to pages after the first.
+    trouble: Mutex<VecDeque<Trouble>>,
+    later_trouble: Mutex<VecDeque<Trouble>>,
+    /// The next answers to other requests, by path and, for a song's, its id.
+    other_trouble: Mutex<Vec<(&'static str, &'static str, Trouble)>>,
     /// The number the search hit and the Picks album carry.
     n: AtomicU64,
+}
+
+impl Knobs {
+    /// The next pages asked for get these answers instead.
+    fn answer_all(&self, trouble: impl IntoIterator<Item = Trouble>) {
+        self.trouble.lock().unwrap().extend(trouble);
+    }
+
+    /// The next requests to `path` (for the song `id`, or "") get this answer `times` times.
+    fn answer_other(&self, path: &'static str, id: &'static str, trouble: Trouble, times: usize) {
+        let mut troubles = self.other_trouble.lock().unwrap();
+        troubles.extend(std::iter::repeat_n((path, id, trouble), times));
+    }
+
+    /// The next pages asked for after a first one do.
+    fn answer_later(&self, trouble: impl IntoIterator<Item = Trouble>) {
+        self.later_trouble.lock().unwrap().extend(trouble);
+    }
 }
 
 /// A paged service: the playlist `pl` and the liked songs (`songs` of each),
@@ -70,6 +125,24 @@ fn paged_server(knobs: Arc<Knobs>) -> TestServer {
         let later = request.query("cursor").is_some_and(|c| !c.is_empty());
         while later && knobs.hold_later.load(Ordering::SeqCst) {
             std::thread::sleep(Duration::from_millis(5));
+        }
+        if request.path() == "/browse" {
+            let any = knobs.trouble.lock().unwrap().pop_front();
+            let trouble = any.or_else(|| {
+                let mut troubles = knobs.later_trouble.lock().unwrap();
+                later.then(|| troubles.pop_front()).flatten()
+            });
+            if let Some(trouble) = trouble {
+                return trouble.response();
+            }
+        }
+        {
+            let id = request.query("id").unwrap_or_default();
+            let mut troubles = knobs.other_trouble.lock().unwrap();
+            let this = |(path, song, _): &(&str, &str, Trouble)| *path == request.path() && *song == id;
+            if let Some(at) = troubles.iter().position(this) {
+                return troubles.remove(at).2.response();
+            }
         }
         let len = knobs.songs.load(Ordering::SeqCst) as usize;
         let n = knobs.n.load(Ordering::SeqCst);
@@ -93,8 +166,12 @@ fn paged_server(knobs: Arc<Knobs>) -> TestServer {
             "/resolve" => Response::json(json!({
                 "url": format!("http://{}/stream/song.flac", request.header("host").unwrap_or("127.0.0.1")),
                 "headers": [],
+                "expires_at_ms": in_an_hour(),
             })),
             "/stream/song.flac" => Response::ranged(request, &audio, "audio/flac"),
+            "/lyrics" if request.query("id").as_deref() == Some("s0") => {
+                Response::json(json!({ "format": "lrc", "text": "[00:01.00]An invented line\n" }))
+            }
             _ => Response::new(404, "not found"),
         }
     })

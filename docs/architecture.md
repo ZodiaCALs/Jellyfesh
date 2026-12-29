@@ -344,7 +344,7 @@ browse pages, sign-in steps).
   check; if it fails, secrets stay in memory for the run and the slice
   says `SessionOnly`.
 * **Search.** The actor answers with the library at once and hands the
-  plugins to `jf-search`, which waits 100 ms for a newer search (typing),
+  plugins to `jf-search`, which waits 300 ms for a newer search (typing),
   asks every source in parallel, and on each answer merges everything so far
   (`jf_plugin_host::merge`) and publishes that source's section, plus any
   earlier section the answer changed. A newer search ends the current one,

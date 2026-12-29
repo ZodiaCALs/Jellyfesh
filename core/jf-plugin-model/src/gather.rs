@@ -30,9 +30,11 @@ pub const PAGE: u32 = crate::sanitize::MAX_PAGE;
 pub const PAGES: usize = 250;
 
 /// A list being gathered page by page.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct Gather {
     items: Vec<Item>,
+    /// The songs it takes at most.
+    most: usize,
     songs: usize,
     pages: usize,
     total: Option<u32>,
@@ -41,9 +43,29 @@ pub struct Gather {
     asked: Option<String>,
 }
 
+impl Default for Gather {
+    fn default() -> Gather {
+        Gather::new()
+    }
+}
+
 impl Gather {
+    /// For a Shuffle: at most [`SONGS`] songs.
     pub fn new() -> Gather {
-        Gather::default()
+        Gather::up_to(SONGS)
+    }
+
+    /// For at most `most` songs.
+    pub fn up_to(most: usize) -> Gather {
+        Gather {
+            items: Vec::new(),
+            most,
+            songs: 0,
+            pages: 0,
+            total: None,
+            capped: false,
+            asked: None,
+        }
     }
 
     /// The cursor to ask the current list's next page with; call before
@@ -63,7 +85,7 @@ impl Gather {
         }
         for item in page.items {
             if item.kind == ItemKind::Track {
-                if self.songs == SONGS {
+                if self.songs == self.most {
                     self.capped = true;
                     break;
                 }
@@ -82,10 +104,10 @@ impl Gather {
         next
     }
 
-    /// The gathering holds [`SONGS`] songs or asked [`PAGES`] pages: ask for
-    /// nothing more.
+    /// The gathering has all the songs it takes, or asked [`PAGES`] pages:
+    /// ask for nothing more.
     pub fn full(&self) -> bool {
-        self.songs >= SONGS || self.pages >= PAGES
+        self.songs >= self.most || self.pages >= PAGES
     }
 
     /// A list of the gathering was left out (an artist's albums past the
@@ -97,6 +119,11 @@ impl Gather {
     /// Another list follows (an artist's next album): its pages start again.
     pub fn next_list(&mut self) {
         self.asked = None;
+    }
+
+    /// The songs it takes at most.
+    pub fn most(&self) -> usize {
+        self.most
     }
 
     /// The songs gathered so far.
@@ -115,9 +142,15 @@ impl Gather {
         self.capped
     }
 
-    /// The items gathered, in the list's order.
+    /// The items gathered and not taken yet, in the list's order.
     pub fn items(&self) -> &[Item] {
         &self.items
+    }
+
+    /// Takes the items gathered since the last time; the count of songs goes
+    /// on. For a list whose first songs play while the rest comes.
+    pub fn take_items(&mut self) -> Vec<Item> {
+        std::mem::take(&mut self.items)
     }
 
     pub fn into_items(self) -> Vec<Item> {
@@ -227,6 +260,17 @@ mod tests {
         let (gather, asked) = gather(SONGS + 1, 20);
         assert_eq!((gather.songs(), asked), (SONGS, PAGES));
         assert!(gather.capped());
+    }
+
+    #[test]
+    fn items_can_be_taken_while_it_goes_on() {
+        let mut gather = Gather::up_to(5);
+        assert_eq!(gather.add(page(0, 3, 9, true)), Some("3".into()));
+        assert_eq!(gather.take_items().len(), 3);
+        assert_eq!(gather.add(page(3, 3, 9, true)), None, "it takes five");
+        let ids: Vec<String> = gather.take_items().into_iter().map(|i| i.id).collect();
+        assert_eq!(ids, ["s3", "s4"]);
+        assert_eq!((gather.songs(), gather.capped()), (5, true));
     }
 
     #[test]

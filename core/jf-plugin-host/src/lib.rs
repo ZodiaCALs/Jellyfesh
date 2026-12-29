@@ -55,7 +55,11 @@
 //!   account, settings schema and values, content policy), and
 //!   [`PluginHost::icon`];
 //! * [`PluginHost::set_enabled`], [`PluginHost::set_allow_community`],
-//!   [`PluginHost::set_settings`]`(id, json)`.
+//!   [`PluginHost::set_settings`]`(id, json)`;
+//! * [`PluginHost::refresh`]`(id)` (what the plugin keeps in its memory is
+//!   gone: for Refresh), [`PluginHost::retry_after`]`(id)` (how long a busy
+//!   service asked to be left alone) and [`PluginHost::in_background`], the
+//!   same host for calls nobody is waiting for (ADR-0053).
 //!
 //! Calls (asynchronous: each returns a [`Reply`], a channel that receives
 //! exactly one `Result<T, CallError>`; [`wait`] blocks on one):
@@ -106,12 +110,12 @@
 //!
 //! | Limit | Default | How |
 //! | --- | --- | --- |
-//! | CPU per call | 200 ms (2 s for `auth.begin` and start-up) | epoch interruption every 5 ms; guest time = wall time minus time in host imports |
-//! | Wall clock per call | 10 s (30 s for login steps) | the same epoch callback; HTTP waits are bounded by it |
+//! | CPU per call | 200 ms (2 s for `auth.begin` and start-up), and 100 ms for every MiB received | epoch interruption every 5 ms; guest time = wall time minus time in host imports |
+//! | Wall clock per call | 10 s (30 s for login steps), and up to 10 s of waiting for `max_rps` | the same epoch callback; HTTP waits are bounded by it |
 //! | Memory | 64 MiB linear memory, 10 000 table elements | `StoreLimits`, growth past them traps |
 //! | Network | manifest allowlist, re-checked on every redirect hop; fixed hosts https only | `http` import |
 //! | Addresses | private, loopback, link-local, ULA, CGNAT… only for the person's own server; one lookup per hop, connection to the checked address | resolver inside the HTTP client |
-//! | HTTP | `max_rps` (≤ 20) per plugin, 16 MiB per response, 64 MiB per call, 30 s per request | token bucket, body limits |
+//! | HTTP | `max_rps` (≤ 20) per plugin, 16 MiB per response, 64 MiB per call, 30 s per request | token bucket (a request waits for its turn), body limits |
 //! | Storage | kv 1 MiB per plugin; secrets only in `jellyfesh/<id>/…`; cookie jar per plugin, AES-256-GCM on disk | `kv` import, [`SecretStore`] |
 //! | Strikes | 3 violations in a row turn a plugin off with a reason | host |
 //! | `maker.make` (1.2) | 30 min wall, 10 s CPU (imports excluded), 128 MiB, own instance and thread; cancellable | `make_lyrics` |
@@ -129,10 +133,11 @@
 //!
 //! # Threads
 //!
-//! Two worker threads ([`WORKERS`]) run plugin calls. A plugin's calls run
+//! Eight worker threads ([`WORKERS`]) run plugin calls. A plugin's calls run
 //! one at a time, in order, on one worker at a time, and each plugin goes to
 //! the back of the queue after a call, so a stuck plugin can hold at most one
-//! worker and only until its deadline; the caller never waits. One extra
+//! worker and only until its deadline; the caller never waits. Background
+//! calls ([`PluginHost::in_background`]) run after the others. One extra
 //! thread ticks the epoch while plugin code runs and parks otherwise, so an
 //! idle host uses no CPU; each login flow runs on its own thread.
 //!
@@ -175,8 +180,8 @@ pub(crate) use jf_plugin_model::allow;
 /// The checks on what plugins return, for hosts of other answers (the core's external players).
 pub use jf_plugin_model::sanitize;
 pub use jf_plugin_model::{
-    community, filenames, gather, install, l10n, links, manifest, merge, package, presets, schema, shortcuts,
-    trust,
+    community, filenames, gather, install, l10n, links, manifest, merge, package, patience, presets, schema,
+    shortcuts, trust,
 };
 
 /// The host API's errors (defined in `jf-plugin-model`).

@@ -13,7 +13,8 @@
 //!
 //! The sign-in never waits without end: any other status, or a code instead
 //! of an answer, ends it with NetEase's code and message; a poll that gets no
-//! answer keeps the step on screen, and three in a row end it with the error;
+//! answer, or the answer that NetEase is busy, keeps the step on screen, and
+//! three in a row end it with the error;
 //! a secret the keystore will not keep ends it saying so. Each poll's status
 //! goes to the log at debug level (never a key or a token).
 
@@ -205,7 +206,7 @@ pub fn begin(flow: Flow) -> Result<FlowStep> {
 fn plain(error: PluginError) -> String {
     match error {
         PluginError::Service(message) => message,
-        PluginError::RateLimited => "NetEase Cloud Music asks to slow down. Try again in a minute.".into(),
+        PluginError::RateLimited => "NetEase Cloud Music is busy. Try again in a minute.".into(),
         PluginError::Network(detail) => format!("Cannot reach NetEase Cloud Music: {detail}"),
         PluginError::Internal(text) if text.starts_with("storage") => format!(
             "Jellyfesh could not use your system's keystore ({}), so the sign-in stopped. Start again; if it \
@@ -219,9 +220,7 @@ fn plain(error: PluginError) -> String {
 /// Why the sign-in ends after [`MAX_MISSES`] polls in a row without an answer.
 fn gave_up(error: PluginError) -> String {
     match error {
-        PluginError::RateLimited => {
-            "NetEase Cloud Music kept asking Jellyfesh to slow down. Start again in a minute.".into()
-        }
+        PluginError::RateLimited => "NetEase Cloud Music is busy. Start again in a minute.".into(),
         other => format!("{}. Check the connection and start again.", plain(other)),
     }
 }
@@ -290,7 +289,12 @@ pub fn poll(flow: Flow) -> Result<FlowStep> {
         Ok(None) => return Ok(FlowStep::failed("The sign-in lost your App ID. Start again.")),
         Err(error) => return Ok(FlowStep::failed(plain(error))),
     };
-    let data = match api::get(api::QR_POLL, &json!({ "key": key, "clientId": app_id }), None) {
+    let answer = match api::get(api::QR_POLL, &json!({ "key": key, "clientId": app_id }), None) {
+        // "Too fast" says nothing about the sign-in: as a poll without an answer.
+        Ok(Answer::Code(code, _)) if api::TOO_FAST.contains(&code) => Err(PluginError::RateLimited),
+        answer => answer,
+    };
+    let data = match answer {
         Ok(Answer::Ok(data)) => data,
         Ok(Answer::Expired) => {
             jf_plugin_sdk::debug!("QR sign-in poll: NetEase answered code 1406");
@@ -337,6 +341,7 @@ pub fn poll(flow: Flow) -> Result<FlowStep> {
                     "NetEase Cloud Music signed in without a token. Start again.",
                 ));
             };
+            crate::kept::forget();
             if let Err(error) = session.store() {
                 jf_plugin_sdk::warn!("the keystore did not keep the sign-in's tokens");
                 return Ok(FlowStep::failed(not_kept("the sign-in", &error)));
@@ -437,7 +442,7 @@ mod tests {
         );
         assert_eq!(
             gave_up(PluginError::RateLimited),
-            "NetEase Cloud Music kept asking Jellyfesh to slow down. Start again in a minute."
+            "NetEase Cloud Music is busy. Start again in a minute."
         );
     }
 

@@ -80,9 +80,14 @@ interface http {
         /// The request itself is invalid: a malformed URL, a forbidden header,
         /// a body over the size limit.
         invalid-request(string),
-        /// The per-plugin request rate left no room before the call's deadline.
+        /// The per-plugin request rate left no room before the call's deadline
+        /// (Jellyfesh up to v0.1.1). Later hosts let a call wait for its
+        /// request rate in addition to its own time, and answer `timeout`
+        /// when it needs even more: the service was not asked, so it is not
+        /// busy.
         rate-limited,
-        /// The request did not finish in time.
+        /// The request did not finish in time, or the call used up the time it
+        /// may wait for its request rate.
         timeout,
         /// The response body exceeds the per-response or per-call limit.
         too-large,

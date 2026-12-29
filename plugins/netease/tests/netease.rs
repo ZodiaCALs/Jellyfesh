@@ -5,6 +5,7 @@
 //! live service.
 
 mod mock;
+mod requests;
 
 use std::path::Path;
 
@@ -501,8 +502,10 @@ fn an_expired_token_is_renewed_once_then_sign_in_is_needed() {
         json!({ "clientId": mock::APP_ID, "clientSecret": "", "refreshToken": "rt-1" })
     );
     assert!(secret(&env, "session").unwrap().contains("rt-2"));
-    // A refused refresh: sign in again; the credentials stay.
+    // A refused refresh: sign in again; the credentials stay. (The list just read is not asked
+    // for again, unless the person presses Refresh.)
     session("at-expired", "rt-gone");
+    env.host.refresh(ID);
     assert!(matches!(
         recv(
             env.host
@@ -928,6 +931,7 @@ fn unreadable_liked_songs_are_an_error_not_an_empty_list() {
         json!({ "name": "Liked", "trackCount": 6 }),
     ] {
         mock.state.lock().unwrap().star = Some(star.clone());
+        env.host.refresh(ID);
         assert_eq!(likes(), unnamed, "{star}");
         assert_eq!(folder(), unnamed, "{star}");
     }
@@ -951,12 +955,14 @@ fn unreadable_liked_songs_are_an_error_not_an_empty_list() {
         json!({ "result": { "songs": [] } }),
     ] {
         mock.state.lock().unwrap().liked_songs = Some(songs.clone());
+        env.host.refresh(ID);
         assert_eq!(likes(), unread, "{songs}");
         assert_eq!(folder(), unread, "{songs}");
     }
     // No liked songs at all is an empty list.
     mock.state.lock().unwrap().star = Some(json!({ "id": "pl-liked", "trackCount": 0 }));
     mock.state.lock().unwrap().liked_songs = Some(json!({ "records": [], "recordCount": 0 }));
+    env.host.refresh(ID);
     let none = likes().unwrap();
     assert_eq!((none.items.len(), none.next), (0, None));
 }

@@ -58,7 +58,8 @@ asks nothing.
   of a playlist or album, an artist's albums. From version 0.1.3 (Jellyfesh
   v0.0.8) Favourites shows the liked songs and Playlists shows your
   playlists, then the saved ones; from 0.1.4 Favourites also shows your
-  saved albums and followed artists.
+  saved albums and followed artists. From 0.1.7 Liked Songs are in the order
+  you liked them, the latest first.
 * **Plays** whole tracks at the streaming quality chosen in Jellyfesh, as
   far as your account allows; from version 0.1.4 (Jellyfesh v0.0.10) also
   at Hi-Res and Master (NetEase's Hi-Res and 超清母带), where your account
@@ -73,10 +74,11 @@ asks nothing.
   romanisation (for example romaji) come as tracks of their own, which
   **Show Translations** and **Show Romanization** in Settings › Appearance
   show or hide. **Word by word** (version 0.1.2, with
-  Jellyfesh v0.0.7) when NetEase's answer has its word timing (YRC): the
-  plugin turns it into enhanced LRC, so the lyrics bar and Desktop Lyrics
-  follow each word. Whether the web interface sends word timing is not
-  confirmed; without it you get synced lines as before.
+  Jellyfesh v0.0.7) when NetEase's answer has its word timing (YRC), so the
+  lyrics bar and Desktop Lyrics follow each word; from version 0.1.7 these
+  too have their translation and romanisation as tracks of their own. Whether
+  the web interface sends word timing is not confirmed; without it you get
+  synced lines as before.
 * **For You** (version 0.1.4): your Daily Picks.
 * **Discover** (0.1.2): your Daily Picks when signed in, Recommended
   Playlists (yours when signed in, everyone's otherwise), from 0.1.4 New
@@ -93,6 +95,20 @@ asks nothing.
 * **Radio** (Jellyfesh v0.1.0) mixes in your Liked Songs from it, but asks
   it for no songs like a song: the web endpoints it uses have daily
   recommendations and recommended playlists, nothing for one song.
+
+## Long lists, and when NetEase is busy
+
+NetEase counts requests, and answers "too frequent" after too many. From
+version 0.1.7 (Jellyfesh v0.1.2) the plugin asks for far less than before,
+and Jellyfesh waits for NetEase instead of giving up:
+
+* A long list starts to play with its first songs, and goes on loading behind
+  the music. While NetEase is busy, the notice about the loading says so.
+* A song waits instead of being skipped.
+* Lists you opened are kept for a few minutes. Something you changed in
+  NetEase's own app shows after two minutes (your playlists, saved albums and
+  followed artists) or ten (the songs of a list), or at once with
+  **Refresh**.
 
 ## Settings
 
@@ -126,10 +142,11 @@ song.
 | Free, or yours to play | plays |
 | Needs VIP or an album purchase | not playable, "needs a purchase", with NetEase's reason |
 | NetEase offers only a preview | not played: Jellyfesh does not play previews |
+| Not offered in your region | not playable, "not in your region" (from 0.1.7, where NetEase says so) |
+| No rights | unavailable |
 
 Downloads follow the same table: a song that does not play is not
 downloaded, and Jellyfesh says why.
-| No rights, or possibly limited to some regions | unavailable |
 
 ## What is not verified
 
@@ -158,12 +175,14 @@ downloaded, and Jellyfesh says why.
 | NetEase Cloud Music stopped the sign-in: … (code …). | NetEase refused the sign-in with this code and these words. Start again; send the log if it repeats. |
 | Signed in, but NetEase Cloud Music did not say which account: … | NetEase accepted the code but would not name the account. Start again; send the log if it repeats. |
 | Jellyfesh could not keep the sign-in in your system's keystore: … | Make sure the keystore is unlocked (Credential Manager, the Keychain, the Secret Service) and start again. |
+| NetEase Cloud Music is busy. Start again in a minute. | NetEase said three times in a row that it is asked too often. Wait a little, then start again. |
+| NetEase Cloud Music (Unofficial) is busy. Try again in a minute. | The same on a page. Jellyfesh asked again by itself for a few seconds; **Refresh** or **Try Again** asks once more. |
 | The QR code expired. Start again for a new one. | Scan within the code's time, then confirm on your phone. |
 
 **The sign-in's log.** From version 0.1.5 each check on the sign-in writes
 NetEase's code to the log at debug level, as `QR sign-in poll: NetEase
-answered code 801` (802, 803, 8821, …) or `QR sign-in poll: no answer (1 of
-3 in a row): …`, with the key request's and the account request's codes;
+answered code 801` (802, 803, 8821, …) or `QR sign-in: no answer (1 of 3 in a
+row): …`, with the key request's and the account request's codes;
 never the key, a cookie or a value. On Windows, set the environment
 variable `JF_LOG` to `info,jf_plugin=debug` before Jellyfesh starts, and the
 core writes `core.log` beside the app's `app.log` (Settings › About › Open
