@@ -12,21 +12,23 @@
  * COL-04: play/pause is the only accent-filled control on Now Playing and
  * in the player bar; the mini-player's play button is never accent-filled. */
 
-/* Top bar: Misty's segmented control and the output device chip. A capsule
- * with capsule segments 3 px inside it, as on the web: the corners nest and
- * stay on the radius scale (Misty SHP-01, SHP-03). */
+/* Choices side by side (Misty's segmented control, docs/ui.md, "Buttons
+ * (v0.1.2)"): a capsule track as high as the pills beside it, 36 px, with a
+ * capsule thumb 3 px inside it all round, so the corners nest (Misty
+ * SHP-01, SHP-03). Settings' sections, Search's tabs and the phone layout's
+ * Library switcher are the same control. */
 .segmented {
   padding: 3px;
   border-radius: {{radius.r-full}};
-  background-color: alpha({{ink.ink-90}}, 0.06);
-  box-shadow: inset 0 0 0 1px alpha({{ink.ink-90}}, 0.07);
+  background-color: {{ink.ink-06}};
+  box-shadow: inset 0 0 0 1px {{line.line-soft}};
 }
 
 .segmented > button.segment {
-  min-height: 32px;
+  min-width: 0;
+  min-height: 30px;
   padding: 0 {{space.s4}};
-  border-radius: {{radius.r-full}};
-  background: transparent;
+  background-color: transparent;
   box-shadow: none;
   color: {{ink.ink-70}};
   font-weight: 600;
@@ -35,7 +37,12 @@
 }
 
 .segmented > button.segment:hover {
+  background-color: transparent;
   color: {{ink.ink-90}};
+}
+
+.segmented > button.segment:active {
+  transform: none;
 }
 
 .segmented > button.segment:checked {
@@ -44,61 +51,36 @@
   box-shadow: 0 1px 2px alpha(black, 0.25), inset 0 0 0 1px {{glass.glass-edge}};
 }
 
-/* On the Now Playing stage the switcher sits on a glass capsule, as the
- * Mac's: the Veil capsule, the quiet track 3 px inside it (its fill and
- * edge clipped to the padding box inside a transparent 3 px border), and
- * the chosen panel raised on Cloud with shadow-1. */
-.segmented.np-capsule {
-  padding: 3px;
-  border: 3px solid transparent;
+/* Tabs scroll inside their track where they do not all fit, so its ends
+ * stay round (`pages::tabs_track`): the track is the scroller's. */
+scrolledwindow.tabs-track {
   border-radius: {{radius.r-full}};
+  background-color: {{ink.ink-06}};
+  box-shadow: inset 0 0 0 1px {{line.line-soft}};
+}
+
+scrolledwindow.tabs-track .segmented {
+  background: none;
+  box-shadow: none;
+}
+
+/* In the phone layout a finger chooses: 44 px high. */
+window.phone .segmented > button.segment {
+  min-height: 38px;
+}
+
+/* On the Now Playing stage: on the Veil, 40 px high as the buttons at the
+ * top bar's ends. */
+scrolledwindow.tabs-track.np-capsule {
   background-color: @jf_tint_veil;
-  background-image: linear-gradient(alpha({{ink.ink-90}}, 0.06), alpha({{ink.ink-90}}, 0.06));
-  background-clip: padding-box, border-box;
-  box-shadow: inset 0 0 0 1px alpha({{ink.ink-90}}, 0.07), {{elevation.shadow-1}};
-  outline: 1px solid {{glass.glass-edge}};
-  outline-offset: -1px;
+  box-shadow: inset 0 0 0 1px {{glass.glass-edge}}, {{elevation.shadow-1}};
 }
 
-.segmented.np-capsule > button.segment {
-  min-height: 30px;
-  padding: 0 {{space.s4}};
-  border-radius: {{radius.r-full}};
+window .tabs-track.np-capsule button.segment {
+  min-height: 34px;
 }
 
-.segmented.np-capsule > button.segment:checked {
-  background-color: {{glass.cloud}};
-  color: {{ink.ink-90}};
-  box-shadow: {{elevation.shadow-1}};
-}
-
-/* The device button and More (the dock's end, the player bar): quiet
- * glyphs; during a remote session the device glyph takes the accent. */
-menubutton.np-dock-button > button,
-menubutton.bar-icon > button {
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0;
-  border-radius: {{radius.r-full}};
-  background: transparent;
-  color: {{ink.ink-70}};
-}
-
-/* In the bar, the web's 40 px menu buttons (More; the device button), so
- * its tools are as wide as the web's and leave the title its room. */
-menubutton.bar-icon > button {
-  min-width: 40px;
-  min-height: 40px;
-}
-
-menubutton.np-dock-button > button:hover,
-menubutton.bar-icon > button:hover,
-menubutton.np-dock-button > button:checked,
-menubutton.bar-icon > button:checked {
-  background-color: {{line.fill-hover}};
-  color: {{ink.ink-90}};
-}
-
+/* During a remote session the device button takes the accent. */
 menubutton.device-button.remote > button {
   color: {{accent.accent-text}};
 }
@@ -116,10 +98,9 @@ glyph.device-kind {
  * quality's label, in the player bar and Now Playing. Its menu has the
  * format line, then the levels or why there are none. */
 menubutton.quality-badge > button {
-  min-height: 28px;
   min-width: 0;
-  padding: 0 10px;
-  border-radius: {{radius.r-full}};
+  min-height: 28px;
+  padding: 0 12px;
   background-color: {{line.fill}};
   box-shadow: none;
   color: {{ink.ink-90}};
@@ -153,11 +134,6 @@ menubutton.quality-badge > button:checked {
   font-size: 13px;
   color: {{ink.ink-70}};
   padding: 4px 10px 8px;
-}
-
-.quality-levels > button {
-  min-height: 36px;
-  border-radius: {{radius.r-md}};
 }
 
 /* The line sliders: the played part in the CSS colour (ink-90), the rest,
@@ -211,24 +187,9 @@ volumebar:focus-visible {
   margin-left: 0;
 }
 
-button.np-skip {
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0;
-  border-radius: {{radius.r-full}};
-  background: transparent;
-  color: {{ink.ink-90}};
-}
-
-button.np-skip:hover {
-  background-color: {{line.fill-hover}};
-}
-
-button.np-skip:active {
-  background-color: {{line.fill-press}};
-  transform: scale(0.92);
-}
-
+/* Play and pause, larger than the 44 px previous and next beside it and the
+ * one accent fill of the stage. The other buttons are the circles of
+ * style.css ("Buttons"). */
 button.np-play {
   min-width: 54px;
   min-height: 54px;
@@ -252,49 +213,10 @@ button.np-play:active {
   transform: scale(0.92);
 }
 
-/* Toggles: accent glyph on accent-soft when on. */
-button.np-toggle,
-button.bar-toggle {
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0;
-  border-radius: {{radius.r-full}};
-  background: transparent;
-  color: {{ink.ink-70}};
-}
-
-button.np-toggle:hover,
-button.bar-toggle:hover {
-  background-color: {{line.fill-hover}};
-  color: {{ink.ink-90}};
-}
-
-button.np-toggle.on,
-button.bar-toggle.on {
-  background-color: {{accent.accent-soft}};
-  color: {{accent.accent-text}};
-}
-
-button.np-icon-button,
-button.np-volume-glyph,
+/* The speaker at the volume line's end, and in the mute button's place
+ * during a remote session: as quiet as the mute button. */
 glyph.np-volume-glyph {
-  color: {{ink.ink-50}};
-}
-
-/* 44 px targets (Misty ACC-12), the glyph quiet inside. */
-button.np-icon-button,
-button.np-volume-glyph {
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0;
-  border-radius: {{radius.r-full}};
-  background: transparent;
-}
-
-button.np-icon-button:hover,
-button.np-volume-glyph:hover {
-  background-color: {{line.fill-hover}};
-  color: {{ink.ink-90}};
+  color: {{ink.ink-70}};
 }
 
 /* Mini-player (under 900 px): a floating glass capsule with one control,
@@ -345,24 +267,6 @@ button.mini-open:hover {
   color: {{ink.ink-70}};
 }
 
-button.mini-play {
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0;
-  border-radius: {{radius.r-full}};
-  background: transparent;
-  color: {{ink.ink-90}};
-  transition: transform {{motion.dur-0}} {{motion.ease-spring}};
-}
-
-button.mini-play:hover {
-  background-color: {{line.fill-hover}};
-}
-
-button.mini-play:active {
-  transform: scale(0.92);
-}
-
 /* The player bar (900 px and wider): a floating Veil capsule, 80 px high,
  * r-2xl corners (Luminous); art and titles, the transport capsule above
  * the seek bar, then Lyrics, Queue, Devices (remote sessions) and the
@@ -402,44 +306,14 @@ button.bar-open:hover {
 }
 
 /* The transport capsule in the bar: a quiet fill on the bar's glass (two
- * glass layers at most, MAT-06). Its five 44 px targets (ACC-12), 2 px
- * apart (`playerbar.rs`) inside 2 px of padding, make 232 px: the
+ * glass layers at most, MAT-06). Four 40 px circles and the 44 px play,
+ * 6 px apart (`playerbar.rs`) inside 2 px of padding, make 232 px: the
  * transport's least width (docs/ui.md, the player bar, v0.0.9). */
 .bar-transport {
   padding: 2px;
   border-radius: {{radius.r-full}};
   background-color: {{line.fill}};
   box-shadow: inset 0 0 0 1px {{glass.glass-edge-soft}};
-}
-
-button.bar-skip,
-button.bar-icon {
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0;
-  border-radius: {{radius.r-full}};
-  background: transparent;
-  color: {{ink.ink-90}};
-}
-
-button.bar-icon {
-  color: {{ink.ink-70}};
-}
-
-button.bar-skip:hover,
-button.bar-icon:hover {
-  background-color: {{line.fill-hover}};
-  color: {{ink.ink-90}};
-}
-
-button.bar-skip:active {
-  background-color: {{line.fill-press}};
-  transform: scale(0.92);
-}
-
-button.bar-toggle {
-  min-width: 44px;
-  min-height: 44px;
 }
 
 /* The only accent fill in the bar (COL-04). */

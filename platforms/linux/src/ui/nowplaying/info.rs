@@ -20,6 +20,7 @@ use crate::logic::format;
 use crate::ui::details::{InfoArgs, fill_rows, item_of_track, rows_list, worded};
 use crate::ui::i18n::{tr, trf};
 use crate::ui::state::app;
+use crate::ui::widgets::buttons::{page_pill, pill};
 
 /// The core's details asked for a queue entry, and the answer.
 #[derive(Default)]
@@ -76,19 +77,10 @@ impl Info {
         audio.add_css_class("np-info");
         let audio_heading = heading(&tr("Audio"));
         audio_heading.set_visible(false);
-        let get_info = gtk::Button::with_label(&tr("Get Info"));
-        get_info.add_css_class("pill");
-        get_info.add_css_class("action-pill");
-        get_info.add_css_class("glass-pill");
+        let get_info = page_pill(&tr("Get Info"));
         get_info.set_visible(false);
-        let open_link = gtk::Button::builder().visible(false).build();
-        let link_face = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-        link_face.append(&crate::ui::widgets::glyph::Glyph::new("link", 18));
-        link_face.append(&gtk::Label::new(None));
-        open_link.set_child(Some(&link_face));
-        open_link.add_css_class("pill");
-        open_link.add_css_class("action-pill");
-        open_link.add_css_class("glass-pill");
+        let open_link = pill("", "link", false);
+        open_link.set_visible(false);
         let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
         buttons.set_halign(gtk::Align::Start);
         buttons.add_css_class("np-info-buttons");

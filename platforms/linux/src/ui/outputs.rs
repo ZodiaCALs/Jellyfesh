@@ -18,6 +18,7 @@ use crate::logic::remote::{self, DeviceRow};
 use crate::ui::i18n::{tr, trf};
 use crate::ui::state::{Change, app};
 use crate::ui::style;
+use crate::ui::widgets::buttons::{self, Circle};
 use crate::ui::widgets::glyph::Glyph;
 
 /// What a row of the popover does when chosen.
@@ -33,7 +34,6 @@ enum Choice {
 pub struct DeviceButton {
     pub button: gtk::MenuButton,
     glyph: Glyph,
-    label: Option<gtk::Label>,
     title: gtk::Label,
     list: gtk::ListBox,
     popover: gtk::Popover,
@@ -46,22 +46,10 @@ impl std::fmt::Debug for DeviceButton {
 }
 
 impl DeviceButton {
-    /// A device button; `with_label` adds the device's name beside its
-    /// glyph.
-    pub fn new(with_label: bool) -> Rc<DeviceButton> {
-        let glyph = Glyph::new("device-speaker", 18);
-        let face = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-        // In the middle of the button, which is wider than the glyph alone.
-        face.set_halign(gtk::Align::Center);
-        face.append(&glyph);
-        let label = with_label.then(|| {
-            let l = gtk::Label::new(None);
-            l.set_ellipsize(gtk::pango::EllipsizeMode::End);
-            l.set_max_width_chars(18);
-            face.append(&l);
-            l
-        });
-        let button = gtk::MenuButton::builder().child(&face).build();
+    /// The device button of the player bar and of the dock.
+    pub fn new() -> Rc<DeviceButton> {
+        let glyph = Glyph::new("device-speaker", Circle::Bar.glyph());
+        let button = buttons::icon_menu_with(Circle::Bar, &glyph, &tr("Output Device"));
         button.add_css_class("device-button");
         let popover = gtk::Popover::new();
         popover.add_css_class("menu");
@@ -94,7 +82,6 @@ impl DeviceButton {
         let this = Rc::new(DeviceButton {
             button,
             glyph,
-            label,
             title,
             list,
             popover,
@@ -121,7 +108,7 @@ impl DeviceButton {
                     .set_name_glyph(view.device_kind.map_or("devices", remote::device_glyph));
                 self.button.add_css_class("remote");
                 let name = view.device.clone().unwrap_or_else(|| view.service.clone());
-                self.face(&trf("Playing on {device}", &[("device", &name)]), &name);
+                self.name(&trf("Playing on {device}", &[("device", &name)]));
                 remote::device_rows(&a.remote.borrow())
                     .into_iter()
                     .map(
@@ -141,7 +128,7 @@ impl DeviceButton {
                 let devices = a.devices.borrow().clone();
                 let selected = devices.selected.clone();
                 let shown = selected.clone().unwrap_or_else(|| tr("System Default"));
-                self.face(&trf("Output Device: {device}", &[("device", &shown)]), &shown);
+                self.name(&trf("Output Device: {device}", &[("device", &shown)]));
                 std::iter::once((
                     Choice::Output(None),
                     tr("System Default"),
@@ -168,12 +155,8 @@ impl DeviceButton {
         }
     }
 
-    /// The button's tooltip and accessible name, and (with a label) its
-    /// text.
-    fn face(&self, name: &str, device: &str) {
-        if let Some(l) = &self.label {
-            l.set_label(device);
-        }
+    /// The button's tooltip and accessible name.
+    fn name(&self, name: &str) {
         self.button.set_tooltip_text(Some(name));
         self.button
             .update_property(&[gtk::accessible::Property::Label(name)]);
@@ -194,8 +177,7 @@ impl DeviceButton {
         l.set_ellipsize(gtk::pango::EllipsizeMode::End);
         l.set_max_width_chars(32);
         row.append(&l);
-        let button = gtk::Button::builder().child(&row).build();
-        button.add_css_class("flat");
+        let button = buttons::menu_row(&row);
         button.update_property(&[gtk::accessible::Property::Label(name)]);
         if checked {
             button.update_state(&[gtk::accessible::State::Checked(gtk::AccessibleTristate::True)]);

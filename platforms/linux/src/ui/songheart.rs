@@ -11,11 +11,10 @@ use gtk::glib;
 use gtk::prelude::*;
 use jf_core::{Command, TrackRef};
 
-use crate::logic::rows::HEART_WIDTH;
 use crate::ui::i18n::tr;
 use crate::ui::rows::show_heart;
 use crate::ui::state::{Change, app, spawn, try_app};
-use crate::ui::widgets::glyph;
+use crate::ui::widgets::buttons::{self, Circle};
 
 /// The song the hearts show, and whether it is a favourite.
 #[derive(Debug, Clone, PartialEq)]
@@ -31,14 +30,12 @@ thread_local! {
     static LISTENING: Cell<bool> = const { Cell::new(false) };
 }
 
-/// A heart for the song playing, 32 px wide.
+/// A heart for the song playing, as large as the rows'.
 pub fn button() -> gtk::Button {
-    let heart = glyph::button("heart", 18, &tr("Add to Favourites"));
+    let heart = buttons::icon(Circle::Heart, "heart", &tr("Add to Favourites"));
     heart.add_css_class("row-button");
     heart.add_css_class("song-heart");
-    heart.set_valign(gtk::Align::Center);
     heart.set_focus_on_click(false);
-    heart.set_size_request(HEART_WIDTH, HEART_WIDTH);
     heart.connect_clicked(|_| toggle());
     HEARTS.with(|h| h.borrow_mut().push(heart.downgrade()));
     if !LISTENING.with(|l| l.replace(true)) {

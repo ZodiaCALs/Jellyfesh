@@ -20,6 +20,8 @@ use crate::logic::schema::{self, Field, FieldKind};
 use crate::logic::trial;
 use crate::ui::i18n::tr;
 use crate::ui::state::{Change, app};
+use crate::ui::widgets::buttons::{self, Circle};
+use crate::ui::widgets::glyph::{self, Glyph};
 
 /// How long a slider waits after it stops before its value is sent.
 const SLIDER_SETTLE: Duration = Duration::from_millis(150);
@@ -181,7 +183,7 @@ pub fn field_row(plugin: &str, settings_json: &str, field: &Field) -> gtk::Widge
                 .title(&title)
                 .model(&gtk::StringList::new(&labels))
                 .build();
-            crate::ui::prefs::wrap_row(&row);
+            crate::ui::prefs::choice(&row);
             if let Some(v) = &current
                 && let Some(i) = options.iter().position(|(o, _)| o == v)
             {
@@ -233,7 +235,7 @@ fn font_row(
             .as_str(),
         );
     }
-    row.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));
+    row.add_suffix(&glyph::forward());
     let (id, key, presets, title) = (
         plugin.to_owned(),
         key.to_owned(),
@@ -331,7 +333,7 @@ fn font_dialog(
                 let row = adw::ActionRow::builder().activatable(true).build();
                 row.add_prefix(&label);
                 if choice.value == current {
-                    row.add_suffix(&gtk::Image::from_icon_name("object-select-symbolic"));
+                    row.add_suffix(&Glyph::new("check", 16));
                 }
                 let (value, choose, dialog) = (choice.value.clone(), choose.clone(), dialog.clone());
                 row.connect_activated(move |_| {
@@ -529,15 +531,11 @@ impl Checklist {
             });
             item.add_prefix(&check);
             item.set_activatable_widget(Some(&check));
-            for (icon, name, to) in [
-                ("go-up-symbolic", tr("Move Up"), i.checked_sub(1)),
-                ("go-down-symbolic", tr("Move Down"), (i < last).then_some(i + 1)),
+            for (glyph, name, to) in [
+                ("up", tr("Move Up"), i.checked_sub(1)),
+                ("down", tr("Move Down"), (i < last).then_some(i + 1)),
             ] {
-                let b = gtk::Button::from_icon_name(icon);
-                b.add_css_class("flat");
-                b.set_valign(gtk::Align::Center);
-                b.set_tooltip_text(Some(&name));
-                b.update_property(&[gtk::accessible::Property::Label(&name)]);
+                let b = buttons::icon(Circle::Small, glyph, &name);
                 b.set_sensitive(to.is_some());
                 let weak = Rc::downgrade(self);
                 b.connect_clicked(move |_| {

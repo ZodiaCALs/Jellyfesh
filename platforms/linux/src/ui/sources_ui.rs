@@ -20,6 +20,8 @@ use crate::logic::unofficial::{self, Step};
 use crate::ui::i18n::{tr, trf};
 use crate::ui::pages::sources::{account_text, badge_text};
 use crate::ui::state::{Change, app, spawn};
+use crate::ui::widgets::buttons::{self, Circle, small_pill};
+use crate::ui::widgets::glyph::{self, Glyph};
 use crate::ui::widgets::qr::Qr;
 
 pub fn page() -> gtk::Box {
@@ -33,8 +35,7 @@ pub fn page() -> gtk::Box {
     let preset_rows: Rc<RefCell<Vec<gtk::Widget>>> = Rc::new(RefCell::new(Vec::new()));
 
     let installed = adw::PreferencesGroup::builder().title(tr("Installed")).build();
-    let install = gtk::Button::with_label(&tr("Install from File…"));
-    install.add_css_class("flat");
+    let install = small_pill(&tr("Install from File…"));
     install.connect_clicked(|_| install_from_file());
     installed.set_header_suffix(Some(&install));
     p.append(&installed);
@@ -304,7 +305,7 @@ fn account_row(plugin: &PluginSummary, account: &jf_core::SourceAccount) -> adw:
         .title(glib::markup_escape_text(&account.name).as_str())
         .activatable(!account.active)
         .build();
-    let check = crate::ui::widgets::glyph::Glyph::new("check", 16);
+    let check = Glyph::new("check", 16);
     check.set_opacity(if account.active { 1.0 } else { 0.0 });
     check.add_css_class("account-check");
     row.add_prefix(&check);
@@ -344,14 +345,8 @@ pub fn accounts_button(plugin: &PluginSummary) -> Option<gtk::MenuButton> {
     if plugin.auth_methods.is_empty() && plugin.accounts.is_empty() {
         return None;
     }
-    let button = gtk::MenuButton::builder()
-        .child(&crate::ui::widgets::glyph::Glyph::new("artist", 20))
-        .tooltip_text(tr("Accounts"))
-        .valign(gtk::Align::Center)
-        .build();
-    button.add_css_class("circular");
-    button.add_css_class("flat");
-    button.update_property(&[gtk::accessible::Property::Label(&tr("Accounts"))]);
+    let button = buttons::icon_menu(Circle::Page, "artist", &tr("Accounts"));
+    button.add_css_class("raised");
     let popover = gtk::Popover::new();
     popover.add_css_class("accounts-popover");
     crate::ui::style::animate_popup(&popover);
@@ -364,15 +359,10 @@ pub fn accounts_button(plugin: &PluginSummary) -> Option<gtk::MenuButton> {
 pub fn fill_accounts(popover: &gtk::Popover, plugin: &PluginSummary) {
     let list = gtk::Box::new(gtk::Orientation::Vertical, 2);
     list.add_css_class("accounts-list");
-    let item = |child: &gtk::Widget| {
-        let b = gtk::Button::builder().child(child).build();
-        b.add_css_class("flat");
-        b.add_css_class("accounts-item");
-        b
-    };
+    let item = |child: &gtk::Widget| buttons::menu_row(child);
     for account in &plugin.accounts {
         let line = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-        let check = crate::ui::widgets::glyph::Glyph::new("check", 16);
+        let check = Glyph::new("check", 16);
         check.set_opacity(if account.active { 1.0 } else { 0.0 });
         line.append(&check);
         let name = gtk::Label::builder()
@@ -556,13 +546,16 @@ pub fn preset_row(preset: &SourcePreset, plugins: &[PluginSummary]) -> adw::Acti
         .subtitle(glib::markup_escape_text(&preset_description(preset)).as_str())
         .activatable(true)
         .build();
-    let picture = match icon {
-        Some(path) => gtk::Image::from_file(path),
-        None => gtk::Image::from_icon_name("network-server-symbolic"),
+    let picture: gtk::Widget = match icon {
+        Some(path) => {
+            let image = gtk::Image::from_file(path);
+            image.set_pixel_size(32);
+            image.upcast()
+        }
+        None => Glyph::new("sources", 24).upcast(),
     };
-    picture.set_pixel_size(32);
     row.add_prefix(&picture);
-    row.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));
+    row.add_suffix(&glyph::forward());
     let preset = preset.clone();
     row.connect_activated(move |row| connect_dialog(row, &preset));
     row
@@ -605,7 +598,6 @@ fn connect_dialog(from: &adw::ActionRow, preset: &SourcePreset) {
     let mut all = Vec::new();
     for method in &preset.auth_methods {
         let b = gtk::Button::with_label(&method_label(*method));
-        b.add_css_class("pill");
         if *method == AuthMethod::PasswordExchange {
             b.add_css_class("suggested-action");
         }
@@ -1053,7 +1045,6 @@ fn render_step(flow: &Rc<Flow>, step: &AuthStep, id: u64) {
                 "Continue in your browser. Come back here when you are done.",
             )));
             let again = gtk::Button::with_label(&tr("Open Browser Again"));
-            again.add_css_class("pill");
             again.set_halign(gtk::Align::Center);
             again.connect_clicked(move |_| launch());
             body.append(&again);
@@ -1070,7 +1061,6 @@ fn render_step(flow: &Rc<Flow>, step: &AuthStep, id: u64) {
                 &[("account", account)],
             )));
             let close = gtk::Button::with_label(&tr("Done"));
-            close.add_css_class("pill");
             close.add_css_class("suggested-action");
             close.set_halign(gtk::Align::Center);
             let dialog = flow.dialog.clone();
@@ -1114,7 +1104,6 @@ fn ask_fields(flow: &Rc<Flow>, body: &gtk::Box, fields: &[AuthField], id: u64) {
     }
     body.append(&form);
     let submit = gtk::Button::with_label(&tr("Sign In"));
-    submit.add_css_class("pill");
     submit.add_css_class("suggested-action");
     submit.set_halign(gtk::Align::Center);
     body.append(&submit);

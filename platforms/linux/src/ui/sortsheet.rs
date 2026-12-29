@@ -169,7 +169,6 @@ impl SortSheet {
             .build();
         line.add_css_class("sort-step");
         let action = gtk::Button::new();
-        action.add_css_class("pill");
         action.set_valign(gtk::Align::Center);
         action.set_visible(false);
         step.append(&line);
@@ -195,14 +194,11 @@ impl SortSheet {
         let buttons_line = gtk::Box::new(gtk::Orientation::Horizontal, 8);
         buttons_line.set_halign(gtk::Align::End);
         let make = gtk::Button::with_label(&tr("Make a Playlist for Each Group"));
-        make.add_css_class("pill");
         make.set_visible(false);
         let sort = gtk::Button::with_label(&tr("Sort Playlist"));
-        sort.add_css_class("pill");
         sort.add_css_class("suggested-action");
         sort.set_visible(false);
         let done = gtk::Button::with_label(&tr("Done"));
-        done.add_css_class("pill");
         buttons_line.append(&make);
         buttons_line.append(&sort);
         buttons_line.append(&done);

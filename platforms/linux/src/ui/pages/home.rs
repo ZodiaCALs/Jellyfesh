@@ -202,11 +202,9 @@ fn welcome() -> gtk::Box {
     d.set_xalign(0.0);
     d.add_css_class("welcome-text");
     let add = gtk::Button::with_label(&tr("Add Music Folder…"));
-    add.add_css_class("pill");
     add.add_css_class("suggested-action");
     add.connect_clicked(|_| window::choose_folder());
     let source = gtk::Button::with_label(&tr("Add a Source"));
-    source.add_css_class("pill");
     source.connect_clicked(|_| window::show_section(Section::Sources));
     let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     buttons.set_halign(gtk::Align::Start);

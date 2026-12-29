@@ -26,6 +26,35 @@ and backdrops in `$XDG_CACHE_HOME/jellyfesh` (`~/.cache/jellyfesh`);
 `JF_DATA_DIR` and `JF_CACHE_DIR` move them. The Flatpak keeps both under
 `~/.var/app/org.jellyfesh.Jellyfesh/`.
 
+## Buttons
+
+One shape and one size for each kind, as [`ui.md`](ui.md), "Buttons (v0.1.2)",
+gives them. A view takes a kind from `src/ui/widgets/buttons.rs` and never sets
+a size; `data/css/style.css`, "Buttons", draws them all.
+
+| Kind | Made with |
+| --- | --- |
+| Button on a card, a sheet, a settings row | `gtk::Button::with_label`: GTK's own class `text-button` is enough |
+| … on a page itself (Mist, with its edge) | `page_pill`, or `pill` with a glyph before the words |
+| … in a row, a notice, a heading | `small_pill` |
+| Icon button | `icon`, `icon_menu`, `icon_toggle` with a `Circle`: `Stage` 44, `Bar` 40, `Page` 36, `Heart` 32, `Small` 28 |
+| Choices side by side | the classes `segmented` and `segment`; `pages::pill_tabs` for a page's tabs, `pages::tabs_track` where they may have to scroll |
+| A choice from a list, in a settings row | `prefs::choice` makes a combo row's value the capsule with its chevron |
+| A choice in a popover of the app's own | `menu_row` |
+
+* The app's rules go by GTK's own classes, so what libadwaita draws in the
+  window has them too: its questions' answers, a spin row's − and +, a toast's
+  Cancel. Menus are the toolkit's.
+* **A glyph's box is a third larger than the icon it shows**: the glyphs fill 18
+  of their 24 units, so an 18 px icon is a `Glyph` of 24. `Circle::glyph` has
+  the boxes.
+* **What a finger hits is 44 px** in the phone layout, while the shape keeps its
+  size: a clear border that the fill leaves out and a negative margin takes back
+  from the layout. The border must be as wide on every side: GTK 4.14 takes a
+  border's top width from the corner's width and its side width from the corner's
+  height.
+* The tests in `buttons.rs` hold the sheet to the design's numbers.
+
 ## The Flatpak's permissions
 
 `platforms/linux/packaging/org.jellyfesh.Jellyfesh.json` asks for:

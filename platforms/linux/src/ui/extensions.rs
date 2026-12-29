@@ -32,6 +32,8 @@ use crate::ui::i18n::{tr, trf};
 use crate::ui::pro;
 use crate::ui::sources_ui;
 use crate::ui::state::{Change, app, spawn};
+use crate::ui::widgets::buttons::small_pill;
+use crate::ui::widgets::glyph;
 
 /// AI Lyrics first, then Customize, then the others by name.
 fn order(p: &PluginSummary) -> (u8, String) {
@@ -103,14 +105,15 @@ pub fn page() -> gtk::Box {
 
     let group = adw::PreferencesGroup::builder().title(tr("Extensions")).build();
     if app().sources.borrow().can_install_plugins {
-        let install = gtk::Button::with_label(&tr("Install from File…"));
-        install.add_css_class("flat");
+        let install = small_pill(&tr("Install from File…"));
         install.connect_clicked(|_| sources_ui::install_from_file());
         group.set_header_suffix(Some(&install));
     }
     p.append(&group);
     let rows: Rc<RefCell<Vec<adw::ExpanderRow>>> = Rc::new(RefCell::new(Vec::new()));
     let shown = Rc::downgrade(&rows);
+    // The row that says there are none.
+    let nothing: RefCell<Option<adw::ActionRow>> = RefCell::new(None);
     let open: Rc<RefCell<HashSet<String>>> = Rc::new(RefCell::new(HashSet::new()));
     let models: Rc<RefCell<Vec<ModelRow>>> = Rc::new(RefCell::new(Vec::new()));
     let built = Rc::new(RefCell::new(String::new()));
@@ -146,15 +149,17 @@ pub fn page() -> gtk::Box {
                 }
                 group.remove(&r);
             }
+            if let Some(row) = nothing.take() {
+                group.remove(&row);
+            }
             models.borrow_mut().clear();
             if plugins.is_empty() {
-                let row = adw::ExpanderRow::builder()
+                let row = adw::ActionRow::builder()
                     .title(tr("No Extensions Installed"))
                     .subtitle(tr("Install an extension from a .jfpkg file."))
-                    .enable_expansion(false)
                     .build();
                 group.add(&row);
-                rows.borrow_mut().push(row);
+                nothing.replace(Some(row));
                 return;
             }
             if let Some(id) = REVEAL.with(|r| r.borrow_mut().take()) {
@@ -284,7 +289,7 @@ fn pro_rows_now() -> Vec<gtk::Widget> {
             .title(tr("Enter Code…"))
             .activatable(true)
             .build();
-        enter.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));
+        enter.add_suffix(&glyph::forward());
         enter.connect_activated(|_| pro::enter_code());
         out.push(enter.upcast());
     }

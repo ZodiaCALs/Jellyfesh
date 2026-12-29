@@ -187,7 +187,6 @@ pub fn present_sheet() {
     buttons.set_halign(gtk::Align::Center);
     if a.pro.borrow().codes {
         let enter = gtk::Button::with_label(&tr("Enter Code…"));
-        enter.add_css_class("pill");
         enter.add_css_class("suggested-action");
         let weak = dialog.downgrade();
         enter.connect_clicked(move |_| {
@@ -199,7 +198,6 @@ pub fn present_sheet() {
         buttons.append(&enter);
     }
     let not_now = gtk::Button::with_label(&tr("Not Now"));
-    not_now.add_css_class("pill");
     let weak = dialog.downgrade();
     not_now.connect_clicked(move |_| {
         if let Some(d) = weak.upgrade() {
@@ -262,9 +260,7 @@ pub fn enter_code() {
     let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     buttons.set_halign(gtk::Align::End);
     let cancel = gtk::Button::with_label(&tr("Cancel"));
-    cancel.add_css_class("pill");
     let activate = gtk::Button::with_label(&tr("Activate"));
-    activate.add_css_class("pill");
     activate.add_css_class("suggested-action");
     activate.set_sensitive(false);
     buttons.append(&cancel);

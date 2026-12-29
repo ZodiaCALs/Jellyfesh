@@ -25,6 +25,7 @@ use crate::ui::convert;
 use crate::ui::i18n::tr;
 use crate::ui::lyricsbar::{LyricsBarView, Mode};
 use crate::ui::state::{Change, app, try_app};
+use crate::ui::widgets::buttons::{self, Circle};
 
 struct Desktop {
     window: gtk::Window,
@@ -111,12 +112,9 @@ fn apply_lock(d: &Desktop) {
     }
 }
 
-fn control(icon: &str, label: &str) -> gtk::Button {
-    let b = gtk::Button::from_icon_name(icon);
-    b.add_css_class("circular");
+fn control(glyph: &str, label: &str) -> gtk::Button {
+    let b = buttons::icon(Circle::Small, glyph, label);
     b.add_css_class("desktop-lyrics-control");
-    b.set_tooltip_text(Some(label));
-    b.update_property(&[gtk::accessible::Property::Label(label)]);
     b
 }
 
@@ -159,8 +157,8 @@ fn open() {
     // The body moves the window, as a title bar would.
     let handle = gtk::WindowHandle::new();
     handle.set_child(Some(&body));
-    let lock = control("changes-prevent-symbolic", &tr("Lock Desktop Lyrics"));
-    let close_button = control("window-close-symbolic", &tr("Close Desktop Lyrics"));
+    let lock = control("lock", &tr("Lock Desktop Lyrics"));
+    let close_button = control("close", &tr("Close Desktop Lyrics"));
     let controls = gtk::Box::new(gtk::Orientation::Horizontal, 6);
     controls.set_halign(gtk::Align::End);
     controls.set_valign(gtk::Align::Start);

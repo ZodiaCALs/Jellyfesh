@@ -21,6 +21,7 @@ use crate::logic::{eq, format, layout, playback, quality, radio};
 use crate::ui::actions;
 use crate::ui::i18n::{tr, trc, trf, trn};
 use crate::ui::state::{Change, app, spawn};
+use crate::ui::widgets::buttons::{self, Circle};
 use crate::ui::widgets::evencolumns::EvenColumns;
 use crate::ui::widgets::glyph;
 use crate::ui::widgets::preview::{ColorDot, HueSlider, Picture, Preview};
@@ -55,8 +56,45 @@ pub(crate) fn combo(title: &str, subtitle: Option<&str>, choices: &[String]) -> 
     if let Some(s) = subtitle {
         row.set_subtitle(s);
     }
-    wrap_row(&row);
+    choice(&row);
     row
+}
+
+/// Shows a combo row's chosen value and an arrow as a capsule (docs/ui.md,
+/// "Buttons (v0.1.2)"; `box.choice`), under the title when the row is
+/// narrow ([`wrap_row`]). The two are libadwaita's own, at the row's end: a
+/// one-line list with the value, and its triangle, which gives way to the
+/// app's chevron. A version that builds the row some other way keeps its
+/// own drawing.
+pub(crate) fn choice(row: &adw::ComboRow) {
+    fn find(widget: &gtk::Widget, is: &dyn Fn(&gtk::Widget) -> bool) -> Option<gtk::Widget> {
+        if is(widget) {
+            return Some(widget.clone());
+        }
+        let mut child = widget.first_child();
+        while let Some(c) = child {
+            if let Some(found) = find(&c, is) {
+                return Some(found);
+            }
+            child = c.next_sibling();
+        }
+        None
+    }
+    let value = find(row.upcast_ref(), &|w| {
+        w.is::<gtk::ListView>() && w.has_css_class("inline")
+    });
+    if let Some(capsule) = value.and_then(|v| v.parent()) {
+        capsule.add_css_class("choice");
+        capsule.set_valign(gtk::Align::Center);
+        let triangle = find(&capsule, &|w| w.has_css_class("dropdown-arrow"));
+        if let Some(triangle) = triangle
+            && let Some(place) = triangle.parent().and_downcast::<gtk::Box>()
+        {
+            triangle.set_visible(false);
+            place.append(&glyph::Glyph::new("down", 16));
+        }
+    }
+    wrap_row(row);
 }
 
 /// Lays an action row out as a [`WrapRow`]: its suffixes (a combo row's
@@ -692,7 +730,7 @@ pub fn appearance_page() -> gtk::Box {
     badge.update_property(&[gtk::accessible::Property::Label("Jellyfesh Pro")]);
     badge.set_visible(!app().pro.borrow().active);
     customize.add_suffix(&badge);
-    customize.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));
+    customize.add_suffix(&glyph::forward());
     customize.connect_activated(|_| {
         crate::ui::extensions::reveal("appearance");
         crate::ui::pages::settings::show(Some("extensions"));
@@ -1049,7 +1087,7 @@ pub fn playback_page() -> gtk::Box {
         .title(tr("Output Device"))
         .subtitle(tr("Where the sound goes."))
         .build();
-    wrap_row(&device);
+    choice(&device);
     out_group.add(&device);
     p.append(&out_group);
 
@@ -1108,6 +1146,9 @@ pub fn playback_page() -> gtk::Box {
         let scale = gtk::Scale::with_range(gtk::Orientation::Vertical, -range, range, 0.5);
         scale.set_inverted(true);
         scale.set_height_request(140);
+        // It catches at 0 dB. A mark on each side: with one alone the band
+        // sits beside its label.
+        scale.add_mark(0.0, gtk::PositionType::Left, None);
         scale.add_mark(0.0, gtk::PositionType::Right, None);
         scale.update_property(&[gtk::accessible::Property::Label(&trf(
             "{freq} Hz",
@@ -1645,16 +1686,11 @@ fn folder_row(root: std::path::PathBuf) -> adw::ActionRow {
         .subtitle(glib::markup_escape_text(&root.display().to_string()).as_str())
         .build();
     row.add_prefix(&glyph::Glyph::new("folder", 20));
-    let show = gtk::Button::from_icon_name("folder-open-symbolic");
-    show.add_css_class("flat");
-    show.set_valign(gtk::Align::Center);
-    show.set_tooltip_text(Some(&tr("Show in Files")));
-    show.update_property(&[gtk::accessible::Property::Label(&tr("Show in Files"))]);
+    let show = buttons::icon(Circle::Small, "folder-open", &tr("Show in Files"));
     let path = root.clone();
     show.connect_clicked(move |_| actions::show_in_files(&path));
     row.add_suffix(&show);
-    let remove = glyph::button("trash", 18, &tr("Remove Folder…"));
-    remove.set_valign(gtk::Align::Center);
+    let remove = buttons::icon(Circle::Small, "trash", &tr("Remove Folder…"));
     remove.connect_clicked(move |b| {
         let (b, root, name) = (b.clone(), root.clone(), name.clone());
         spawn(async move {

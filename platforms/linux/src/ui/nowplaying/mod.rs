@@ -58,6 +58,7 @@ use crate::ui::style::{self, FLUID};
 use crate::ui::thumbs::ArtKey;
 use crate::ui::transport::{self, Volume, set_on};
 use crate::ui::widgets::art::Art;
+use crate::ui::widgets::buttons::{self, Circle};
 use crate::ui::widgets::fade::FadeBin;
 use crate::ui::widgets::fold::Fold;
 use crate::ui::widgets::glyph::{self, Glyph};
@@ -196,12 +197,12 @@ impl NowPlaying {
         back.set_child(Some(&back_box));
         back.add_css_class("np-back");
         back.add_css_class("np-capsule");
+        back.set_valign(gtk::Align::Center);
         back.set_tooltip_text(Some(&tr("Back to Library")));
         back.update_property(&[gtk::accessible::Property::Label(&tr("Back to Library"))]);
         back.connect_clicked(|_| window::close_now_playing());
         let segmented = gtk::Box::new(gtk::Orientation::Horizontal, 0);
         segmented.add_css_class("segmented");
-        segmented.add_css_class("np-capsule");
         segmented.update_property(&[gtk::accessible::Property::Label(&tr("Now Playing views"))]);
         let mut tabs = Vec::new();
         for (tab, label) in [
@@ -216,15 +217,21 @@ impl NowPlaying {
             segmented.append(&b);
             tabs.push((tab, b));
         }
+        // Narrow windows leave it less room than its words need: it scrolls, 8 px from the
+        // buttons beside it.
+        let switcher = crate::ui::pages::tabs_track(&segmented, &tabs, false);
+        switcher.add_css_class("np-capsule");
+        switcher.set_valign(gtk::Align::Center);
+        switcher.set_margin_start(8);
+        switcher.set_margin_end(8);
         // The end: Show Translations and Vinyl (ADR-0038).
-        let translation = glyph::button("translate", 20, &tr("Show Translations"));
-        let vinyl_button = glyph::button("vinyl", 20, &tr("Vinyl"));
+        let translation = buttons::icon(Circle::Bar, "translate", &tr("Show Translations"));
+        let vinyl_button = buttons::icon(Circle::Bar, "vinyl", &tr("Vinyl"));
         let tools = gtk::Box::new(gtk::Orientation::Horizontal, 8);
         tools.add_css_class("np-tools");
         for b in [&translation, &vinyl_button] {
             b.add_css_class("np-capsule");
-            b.add_css_class("np-tool");
-            b.set_valign(gtk::Align::Center);
+            b.add_css_class("prominent");
             tools.append(b);
         }
         translation.set_visible(false);
@@ -233,7 +240,7 @@ impl NowPlaying {
         let topbar = gtk::CenterBox::new();
         topbar.add_css_class("np-topbar");
         topbar.set_start_widget(Some(&back));
-        topbar.set_center_widget(Some(&segmented));
+        topbar.set_center_widget(Some(&switcher));
         topbar.set_end_widget(Some(&tools));
 
         // The player column: the artwork, then the titles.
@@ -291,8 +298,7 @@ impl NowPlaying {
         titles.append(&subtitle);
         titles.append(&device_line);
         titles.append(&error_line);
-        let heart = glyph::button("heart", 22, &tr("Add to Favourites"));
-        heart.add_css_class("np-toggle");
+        let heart = buttons::icon(Circle::Stage, "heart", &tr("Add to Favourites"));
         heart.set_valign(gtk::Align::Start);
         let title_row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
         title_row.add_css_class("np-titles");
@@ -315,20 +321,15 @@ impl NowPlaying {
         player_clamp.set_hexpand(false);
 
         // The dock: every control in one floating Veil capsule (Luminous).
-        let shuffle = transport::shuffle_button(20);
-        shuffle.add_css_class("np-toggle");
-        let previous = transport::skip_button(false, 24);
-        previous.add_css_class("np-skip");
+        let shuffle = transport::shuffle_button();
+        let previous = transport::skip_button(false, Circle::Stage);
         let (play, play_glyph) = transport::play_button(26);
         play.add_css_class("np-play");
-        let next = transport::skip_button(true, 24);
-        next.add_css_class("np-skip");
-        let repeat = transport::repeat_button(20);
-        repeat.add_css_class("np-toggle");
+        let next = transport::skip_button(true, Circle::Stage);
+        let repeat = transport::repeat_button();
         let dock_transport = gtk::Box::new(gtk::Orientation::Horizontal, 8);
         dock_transport.add_css_class("np-dock-transport");
         for b in [&shuffle, &previous, &play, &next, &repeat] {
-            b.set_valign(gtk::Align::Center);
             dock_transport.append(b);
         }
         let seek = SeekBar::new(Times::Beside);
@@ -338,25 +339,19 @@ impl NowPlaying {
         seek.connect_seek(|ms| {
             app().send(Command::Seek { position_ms: ms });
         });
-        let volume = Volume::new(18, true);
+        let volume = Volume::new(true);
         volume.row.add_css_class("np-volume");
         volume.row.set_valign(gtk::Align::Center);
         volume.bar.set_natural_width(VOLUME_WIDTH);
         volume.bar.set_hexpand(false);
-        let devices = DeviceButton::new(false);
-        devices.button.add_css_class("np-dock-button");
-        devices.button.set_valign(gtk::Align::Center);
+        let devices = DeviceButton::new();
         // The quality badge (ADR-0026 §3), as in the player bar.
         let quality = QualityButton::new();
         quality.button.add_css_class("np-badge");
         quality.button.set_direction(gtk::ArrowType::Up);
-        let more = gtk::MenuButton::builder()
-            .child(&Glyph::new("more", 20))
-            .tooltip_text(tr("More"))
-            .valign(gtk::Align::Center)
-            .build();
-        more.add_css_class("np-dock-button");
-        more.update_property(&[gtk::accessible::Property::Label(&tr("More"))]);
+        let more = buttons::icon_menu(Circle::Bar, "more", &tr("More"));
+        // The dock is at the view's foot: its menus open upwards.
+        more.set_direction(gtk::ArrowType::Up);
         let dock_extras = gtk::Box::new(gtk::Orientation::Horizontal, EXTRAS_GAP);
         dock_extras.add_css_class("np-dock-extras");
         dock_extras.append(&quality.button);

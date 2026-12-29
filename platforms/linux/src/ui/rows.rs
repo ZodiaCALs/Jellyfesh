@@ -45,6 +45,7 @@ use crate::ui::i18n::{tr, trf};
 use crate::ui::models::{Item, ItemData, Kind, SongNames};
 use crate::ui::state::{Change, app, try_app};
 use crate::ui::widgets::art::Art;
+use crate::ui::widgets::buttons::{self, Circle};
 use crate::ui::widgets::glyph::{self, Glyph};
 use crate::ui::widgets::level::Level;
 use crate::ui::widgets::rowtext::RowText;
@@ -288,7 +289,7 @@ impl ListRow {
                 n.add_css_class("numeric");
                 // Hovered or focused, the number gives way to the play
                 // button.
-                play.set_child(Some(&Glyph::new("play", 14)));
+                play.set_child(Some(&Glyph::new("play", Circle::Small.glyph())));
                 play.set_halign(gtk::Align::End);
                 play.set_valign(gtk::Align::Center);
                 level.set_halign(gtk::Align::End);
@@ -355,10 +356,9 @@ impl ListRow {
         let trailing = gtk::Box::new(gtk::Orientation::Horizontal, TRAILING_GAP);
         trailing.set_valign(gtk::Align::Center);
         if style.heart {
-            let heart = glyph::button("heart", 18, &tr("Add to Favourites"));
+            let heart = buttons::icon(Circle::Heart, "heart", &tr("Add to Favourites"));
             heart.add_css_class("row-button");
             heart.add_css_class("row-heart");
-            heart.set_valign(gtk::Align::Center);
             heart.set_focus_on_click(false);
             heart.connect_clicked(glib::clone!(
                 #[weak]
@@ -389,10 +389,9 @@ impl ListRow {
         if style.more {
             // More at the row's end, shown on hover or keyboard focus (CSS):
             // the same menu as a right click.
-            let more = glyph::button("more", 18, &tr("More"));
+            let more = buttons::icon(Circle::Small, "more", &tr("More"));
             more.add_css_class("row-button");
             more.add_css_class("row-more");
-            more.set_valign(gtk::Align::Center);
             more.set_focus_on_click(false);
             more.connect_clicked(glib::clone!(
                 #[weak]
@@ -413,9 +412,8 @@ impl ListRow {
             Removal::Playlist => Some(tr("Remove from Playlist")),
         };
         if let Some(label) = remove_label {
-            let remove = glyph::button("close", 16, &label);
+            let remove = buttons::icon(Circle::Small, "close", &label);
             remove.add_css_class("row-button");
-            remove.set_valign(gtk::Align::Center);
             remove.set_focus_on_click(false);
             remove.connect_clicked(glib::clone!(
                 #[weak]
@@ -869,12 +867,11 @@ impl Card {
         // Hovering or focusing lifts the cover and shows a glass play button
         // in its bottom start corner that plays the album or playlist, and
         // More in its top end corner.
-        let play = gtk::Button::builder()
-            .child(&Glyph::new("play", 18))
-            .halign(gtk::Align::Start)
-            .valign(gtk::Align::End)
-            .focus_on_click(false)
-            .build();
+        let play = buttons::icon(Circle::Bar, "play", &tr("Play"));
+        play.set_halign(gtk::Align::Start);
+        play.set_valign(gtk::Align::End);
+        play.set_focus_on_click(false);
+        play.add_css_class("prominent");
         play.add_css_class("card-play");
         play.add_css_class("veil");
         play.connect_clicked(glib::clone!(
@@ -886,13 +883,11 @@ impl Card {
                 }
             }
         ));
-        let more = gtk::Button::builder()
-            .child(&Glyph::new("more", 18))
-            .halign(gtk::Align::End)
-            .valign(gtk::Align::Start)
-            .focus_on_click(false)
-            .tooltip_text(tr("More"))
-            .build();
+        let more = buttons::icon(Circle::Small, "more", &tr("More"));
+        more.set_halign(gtk::Align::End);
+        more.set_valign(gtk::Align::Start);
+        more.set_focus_on_click(false);
+        more.add_css_class("prominent");
         more.add_css_class("card-more");
         more.add_css_class("veil");
         more.connect_clicked(glib::clone!(

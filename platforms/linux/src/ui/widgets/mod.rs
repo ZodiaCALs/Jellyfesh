@@ -1,14 +1,17 @@
-//! Custom widgets: glyphs, artwork, the line sliders, the mini-player's
-//! progress line, the play/pause morph, the level glyph, lyric lines and
-//! their column, the motion bin, the fade bin, large titles over lists,
-//! Appearance's swatches and previews, QR codes, and layouts: a child kept
-//! whole, a row that lets a part go, a row that wraps its control under its
-//! text, and equal columns that can go narrower than their children.
+//! Custom widgets: glyphs, the buttons by their kinds, artwork, the line
+//! sliders, the mini-player's progress line, the play/pause morph, the level
+//! glyph, lyric lines and their column, the motion bin, the fade bin, large
+//! titles over lists, Appearance's swatches and previews, QR codes, and
+//! layouts: a child kept whole, a row that lets a part go, a row that wraps
+//! its control under its text, chips that wrap as words do, and equal
+//! columns that can go narrower than their children.
 
 pub mod art;
 pub mod barcolumns;
+pub mod buttons;
 pub mod evencolumns;
 pub mod fade;
+pub mod flow;
 pub mod fold;
 pub mod glyph;
 pub mod level;

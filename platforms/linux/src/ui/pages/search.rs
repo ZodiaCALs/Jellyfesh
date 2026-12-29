@@ -26,6 +26,8 @@ use crate::ui::pages::detail::{fill_track_box, track_box};
 use crate::ui::pages::{frame, heading, keep_alive, pill_tabs, scroller, status};
 use crate::ui::rows::{Card, RowStyle};
 use crate::ui::state::{Change, app};
+use crate::ui::widgets::buttons::page_pill;
+use crate::ui::widgets::glyph;
 
 thread_local! {
     static ENTRY: RefCell<Option<gtk::glib::WeakRef<gtk::SearchEntry>>> = const { RefCell::new(None) };
@@ -276,7 +278,7 @@ fn render_tabs(search: &Rc<Search>, state: &SearchState) {
             search.tabs_holder.remove(&c);
         }
         let items: Vec<(usize, String)> = tabs.iter().enumerate().map(|(i, t)| (i, tab_title(t))).collect();
-        let (row, buttons) = pill_tabs(&items, &tr("Search"));
+        let (row, buttons) = pill_tabs(&items, &tr("Search"), false);
         search.tabs_holder.append(&row);
         let weak = Rc::downgrade(search);
         let mut toggles = Vec::new();
@@ -387,7 +389,7 @@ fn render_all(search: &Rc<Search>, state: &SearchState, library_extra: Option<&E
             ))
             .activatable(true)
             .build();
-        row.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));
+        row.add_suffix(&glyph::forward());
         let tab = Tab::Source(section.source.clone());
         let weak = Rc::downgrade(search);
         row.connect_activated(move |_| {
@@ -429,8 +431,7 @@ fn render_source_tab(search: &Rc<Search>, state: &SearchState, source: &str) {
             spinner.add_css_class("show-more-spinner");
             search.results.append(&spinner);
         } else if let Some(cursor) = state.more_cursor(source, kind) {
-            let more = gtk::Button::with_label(&tr("Show More"));
-            more.add_css_class("pill");
+            let more = page_pill(&tr("Show More"));
             more.add_css_class("show-more");
             more.set_halign(gtk::Align::Start);
             let (source, weak) = (source.to_owned(), Rc::downgrade(search));

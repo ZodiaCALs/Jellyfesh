@@ -18,7 +18,8 @@ use crate::ui::pages::{
     follow_title, frame, heading, keep_alive, large_title, play_and_shuffle, scroller, small_title, status,
 };
 use crate::ui::state::{Change, app, spawn};
-use crate::ui::widgets::glyph::{self, Glyph};
+use crate::ui::widgets::buttons::{self, Circle, small_pill};
+use crate::ui::widgets::glyph::Glyph;
 use crate::ui::widgets::maxwidth::MaxWidth;
 
 /// Why a download failed, in the app's words.
@@ -193,11 +194,7 @@ fn progress_row(item: &DownloadItem) -> adw::ActionRow {
         ),
         Progress::Downloading(None) => (tr("Downloading…"), None),
         Progress::Failed(error) => {
-            let again = gtk::Button::builder()
-                .label(tr("Try Again"))
-                .valign(gtk::Align::Center)
-                .build();
-            again.add_css_class("pill");
+            let again = small_pill(&tr("Try Again"));
             again.connect_clicked(move |_| {
                 app().send(Command::RetryDownload { id });
             });
@@ -221,11 +218,7 @@ fn progress_row(item: &DownloadItem) -> adw::ActionRow {
         bar.update_property(&[gtk::accessible::Property::Label(&line)]);
         row.add_suffix(&bar);
     }
-    let cancel = gtk::Button::builder()
-        .label(tr("Cancel"))
-        .valign(gtk::Align::Center)
-        .build();
-    cancel.add_css_class("flat");
+    let cancel = small_pill(&tr("Cancel"));
     cancel.connect_clicked(move |_| {
         app().send(Command::CancelDownload { id });
     });
@@ -291,9 +284,7 @@ fn album_block(album: &Album<'_>, first: usize) -> gtk::Box {
 /// Remove Download…: asks first, then removes the downloads `ids` (a song,
 /// or an album's songs).
 fn remove_button(name: &str, ids: Vec<u64>) -> gtk::Button {
-    let b = glyph::button("trash", 16, &tr("Remove Download…"));
-    b.add_css_class("flat");
-    b.set_valign(gtk::Align::Center);
+    let b = buttons::icon(Circle::Small, "trash", &tr("Remove Download…"));
     let name = name.to_owned();
     b.connect_clicked(move |_| {
         let (name, ids) = (name.clone(), ids.clone());

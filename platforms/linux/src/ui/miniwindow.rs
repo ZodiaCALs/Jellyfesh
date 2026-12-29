@@ -29,7 +29,7 @@ use crate::ui::i18n::tr;
 use crate::ui::lyricsbar::{LyricsBarView, Mode};
 use crate::ui::state::{Change, app, try_app};
 use crate::ui::widgets::art::Art;
-use crate::ui::widgets::glyph;
+use crate::ui::widgets::buttons::{self, Circle};
 use crate::ui::widgets::playpause::PlayPause;
 use crate::ui::widgets::progressline::ProgressLine;
 use crate::ui::window;
@@ -117,28 +117,25 @@ pub fn open() {
     top.add_controller(back);
 
     // Previous, play and next, between Keep on Top… and Close.
-    let previous = glyph::button("previous", 20, &tr("Previous"));
+    let previous = buttons::icon(Circle::Heart, "previous", &tr("Previous"));
     previous.set_action_name(Some("app.previous"));
-    previous.add_css_class("mini-window-button");
+    previous.add_css_class("prominent");
     let play_glyph = PlayPause::new(24);
     let play = gtk::Button::builder().child(&play_glyph).build();
     play.add_css_class("mini-window-play");
     play.connect_clicked(|_| {
         app().send(Command::TogglePlayPause);
     });
-    let next = glyph::button("next", 20, &tr("Next"));
+    let next = buttons::icon(Circle::Heart, "next", &tr("Next"));
     next.set_action_name(Some("app.next"));
-    next.add_css_class("mini-window-button");
+    next.add_css_class("prominent");
     let transport = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     transport.set_halign(gtk::Align::Center);
     transport.set_hexpand(true);
     transport.append(&previous);
     transport.append(&play);
     transport.append(&next);
-    let on_top = gtk::Button::from_icon_name("view-pin-symbolic");
-    on_top.add_css_class("mini-window-button");
-    on_top.set_tooltip_text(Some(&tr("Keep on Top…")));
-    on_top.update_property(&[gtk::accessible::Property::Label(&tr("Keep on Top…"))]);
+    let on_top = buttons::icon(Circle::Small, "pin", &tr("Keep on Top…"));
     on_top.set_visible(false);
     // The desktop's window menu needs the press that asks for it.
     let menu = gtk::GestureClick::new();
@@ -153,10 +150,7 @@ pub fn open() {
         }
     });
     on_top.add_controller(menu);
-    let close_button = gtk::Button::from_icon_name("window-close-symbolic");
-    close_button.add_css_class("mini-window-button");
-    close_button.set_tooltip_text(Some(&tr("Close Mini Player")));
-    close_button.update_property(&[gtk::accessible::Property::Label(&tr("Close Mini Player"))]);
+    let close_button = buttons::icon(Circle::Small, "close", &tr("Close Mini Player"));
     close_button.connect_clicked(|_| close());
     let controls = gtk::Box::new(gtk::Orientation::Horizontal, 4);
     controls.append(&on_top);
