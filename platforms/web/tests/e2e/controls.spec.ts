@@ -105,11 +105,17 @@ for (const [form, options] of Object.entries(FORMS)) {
       await page.getByRole('menuitem', { name: entry }).click();
     }
 
-    await test.step('the welcome guide and the pages before anything is set up', async () => {
-      await page.goto('./?e2e&welcome');
+    await test.step('the guides and the pages before anything is set up', async () => {
+      await page.goto('./?e2e&welcome&plugins');
       await expect(sheet('Welcome to Jellyfesh')).toBeVisible();
       await look('welcome');
       await sheet('Welcome to Jellyfesh').getByRole('button', { name: 'Continue' }).click();
+      const plugins = sheet('Managing Plugins');
+      for (let at = 1; at <= 5; at += 1) {
+        await expect(plugins.getByRole('img', { name: `Page ${at} of 5` })).toBeVisible();
+        await look(`plugin-guide-${at}`);
+        await plugins.getByRole('button', { name: at < 5 ? 'Continue' : 'Done' }).click();
+      }
       await openApp(page);
       await look('home-empty');
       for (const place of ['foryou', 'albums', 'songs', 'playlists', 'favourites', 'search', 'sources']) {
@@ -399,8 +405,14 @@ for (const [form, options] of Object.entries(FORMS)) {
         await page.getByRole('region', { name: 'Now Playing' }).getByRole('button', { name: 'Open Mini Player' }).click();
         const mini = await opened;
         await expect(mini.getByRole('button', { name: 'Next' })).toBeVisible();
-        await look('with-mini-player');
-        if (SHOTS) await mini.screenshot({ path: join(SHOTS, 'mini-player-light.png') });
+        for (const layout of ['cover', 'bar', 'card']) {
+          await page.evaluate((layout) => (globalThis as any).jellyfesh.settings.update((d: any) => (d.mini_player.layout = layout)), layout);
+          await look(`with-mini-player-${layout}`);
+        }
+        await mini.locator('.title').click({ button: 'right' });
+        await expect(mini.getByRole('menu')).toBeVisible();
+        await look('with-mini-player-menu');
+        await mini.keyboard.press('Escape');
         await mini.getByRole('button', { name: 'Close Mini Player' }).click();
         await openSettings('Appearance');
         const lyrics = page.context().waitForEvent('page');
