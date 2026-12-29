@@ -104,25 +104,10 @@ internal sealed class RowHover
     private void OnPointerEntered(object sender, PointerRoutedEventArgs e) => SetPointer(true);
 
     /// <summary>
-    /// The pointer left the item, or left something in it: the item itself only once the pointer is
-    /// outside it (pointer exits of what it holds reach it too).
+    /// The pointer left the item: WinUI tells an element so only of itself, never of what it holds. Where the
+    /// pointer is does not matter: it is still over the item when a menu or a dialog has opened over that.
     /// </summary>
-    private void OnPointerExited(object sender, PointerRoutedEventArgs e)
-    {
-        if (_item is not { } item)
-        {
-            return;
-        }
-
-        if (ReferenceEquals(e.OriginalSource, item))
-        {
-            SetPointer(false);
-            return;
-        }
-
-        var at = e.GetCurrentPoint(item).Position;
-        SetPointer(at.X >= 0 && at.Y >= 0 && at.X < item.ActualWidth && at.Y < item.ActualHeight);
-    }
+    private void OnPointerExited(object sender, PointerRoutedEventArgs e) => SetPointer(false);
 
     private void OnPointerCanceled(object sender, PointerRoutedEventArgs e) => SetPointer(false);
 
