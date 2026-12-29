@@ -11,8 +11,8 @@
 //! unique strings from an `enum` or `oneOf`: the value lists the shown
 //! items in order) and `x-jf-group` headings; profile 1.6 (ADR-0039)
 //! `"format": "font"`, a font picker of the `oneOf` presets and the
-//! computer's font families. Unknown property types are
-//! skipped. Properties keep the schema's order.
+//! computer's font families; v0.1.2 (ADR-0052) `"format": "shortcut"`, the key
+//! of one of the app's commands. Unknown property types are skipped. Properties keep the schema's order.
 
 use std::fmt;
 
@@ -60,6 +60,9 @@ pub enum FieldKind {
     Font {
         presets: Vec<(String, String)>,
     },
+    /// The keys of one of the app's commands (`x-jf-command`): recorded, not
+    /// typed.
+    Shortcut,
 }
 
 /// One setting.
@@ -159,6 +162,10 @@ fn kind_of(prop: &Value) -> Option<FieldKind> {
             let format = prop.get("format").and_then(Value::as_str).unwrap_or_default();
             if format == "color" {
                 return Some(FieldKind::Color);
+            }
+            if format == "shortcut" {
+                // Without its command the setting is nobody's key.
+                return prop.get("x-jf-command").and(Some(FieldKind::Shortcut));
             }
             let write_only = prop.get("writeOnly").and_then(Value::as_bool).unwrap_or(false);
             Some(FieldKind::Text {
@@ -385,6 +392,19 @@ mod tests {
             "nested": { "type": "object" }
         }
     }"#;
+
+    #[test]
+    fn a_shortcut_setting_is_no_text_field() {
+        let schema = r#"{ "properties": {
+            "shortcut_like": { "type": "string", "format": "shortcut", "x-jf-command": "like",
+                               "title": "Add to Favourites", "x-jf-group": "Shortcut Keys" },
+            "shortcut_none": { "type": "string", "format": "shortcut" }
+        } }"#;
+        let fields = fields(schema).unwrap();
+        assert_eq!(fields.len(), 1);
+        assert_eq!(fields[0].kind, FieldKind::Shortcut);
+        assert_eq!(fields[0].group.as_deref(), Some("Shortcut Keys"));
+    }
 
     #[test]
     fn reads_fields_in_order() {

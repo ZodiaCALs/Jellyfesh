@@ -19,6 +19,7 @@ use crate::ui::pages::{
 use crate::ui::rows::RowStyle;
 use crate::ui::sources_ui::preset_row;
 use crate::ui::state::{Change, app};
+use crate::ui::widgets::buttons::{page_pill, small_pill};
 use crate::ui::widgets::glyph;
 use crate::ui::widgets::maxwidth::MaxWidth;
 use crate::ui::{actions, window};
@@ -124,9 +125,7 @@ pub fn update_notice(p: &PluginSummary) -> Option<gtk::Box> {
     notice.append(&text);
     let url = app().sources.borrow().community_plugins_url.clone();
     if let Some(url) = url {
-        let download = gtk::Button::with_label(&tr("Download"));
-        download.set_valign(gtk::Align::Center);
-        download.add_css_class("pill");
+        let download = small_pill(&tr("Download"));
         download.connect_clicked(move |b| {
             if let Err(e) = b.activate_action("win.open-link", Some(&url.to_variant())) {
                 tracing::warn!("cannot open Community Plugins: {e}");
@@ -166,8 +165,7 @@ pub fn page() -> adw::NavigationPage {
     list.set_selection_mode(gtk::SelectionMode::None);
     list.update_property(&[gtk::accessible::Property::Label(&tr("Your Sources"))]);
     yours.add(&list);
-    let settings = gtk::Button::with_label(&tr("Sources Settings…"));
-    settings.add_css_class("pill");
+    let settings = page_pill(&tr("Sources Settings…"));
     settings.set_halign(gtk::Align::Start);
     settings.connect_clicked(|_| window::show_settings(Some("sources")));
     let column = gtk::Box::new(gtk::Orientation::Vertical, 24);
@@ -249,7 +247,7 @@ fn source_row(p: &PluginSummary) -> adw::ActionRow {
         None => row.add_prefix(&glyph::Glyph::new("sources", 22)),
     }
     if p.enabled {
-        row.add_suffix(&glyph::Glyph::new("forward", 18));
+        row.add_suffix(&glyph::forward());
         let (id, name) = (p.id.clone(), p.name.clone());
         let _ = name;
         row.connect_activated(move |_| window::show_discover(&id));
@@ -322,8 +320,7 @@ pub fn browse_page(plugin: &str, item: Option<SourceItem>, title: &str) -> adw::
         let items = opened.borrow().clone();
         actions::activate_in_list(&items, i);
     });
-    let more = gtk::Button::with_label(&tr("Load More"));
-    more.add_css_class("pill");
+    let more = page_pill(&tr("Load More"));
     more.set_halign(gtk::Align::Center);
     more.set_visible(false);
     let footer = gtk::Label::builder().xalign(0.0).visible(false).build();

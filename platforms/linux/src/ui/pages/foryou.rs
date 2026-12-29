@@ -30,6 +30,7 @@ use crate::ui::pages::{
     follow_title, frame, heading, keep_alive, large_title, refresh_button, scroller, small_title,
 };
 use crate::ui::state::{Change, app};
+use crate::ui::widgets::buttons::page_pill;
 use crate::ui::widgets::glyph::Glyph;
 use crate::ui::widgets::maxwidth::MaxWidth;
 use crate::ui::window::Section;
@@ -208,8 +209,7 @@ impl Shelves {
                     .build();
                 text.add_css_class("for-you-problem");
                 b.append(&text);
-                let again = gtk::Button::with_label(&tr("Try Again"));
-                again.add_css_class("pill");
+                let again = page_pill(&tr("Try Again"));
                 again.set_halign(gtk::Align::Start);
                 let plugin = source.plugin.clone();
                 again.connect_clicked(move |_| {

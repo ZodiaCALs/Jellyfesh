@@ -107,6 +107,28 @@ pub fn theme_css(colors: &Colors) -> String {
     css
 }
 
+/// Whether GTK draws a tinted shadow as a glow: the renderers for graphics
+/// cards of GTK 4.14.0 to 4.14.5 (Ubuntu 24.04 has 4.14.5) take a blurred
+/// shadow's red, green and blue as they are, without its transparency. Black
+/// ones come out right.
+pub fn shadows_glow(gtk: (u32, u32, u32), renderer: &str) -> bool {
+    matches!(gtk, (4, 14, 0..=5)) && matches!(renderer, "GskNglRenderer" | "GskVulkanRenderer")
+}
+
+/// The theme's colours for such a renderer: the shadows black, and as dark on
+/// the field as the tinted ones.
+pub fn black_shadows(mut colors: Colors) -> Colors {
+    let luma = |[r, g, b, _]: [u8; 4]| 0.2126 * f64::from(r) + 0.7152 * f64::from(g) + 0.0722 * f64::from(b);
+    let field = colors.get("field.sky").map_or(255.0, |c| luma(*c)).max(1.0);
+    for (name, color) in &mut colors {
+        if name.starts_with("elevation.shadow-") {
+            let darkens = (1.0 - luma(*color) / field).clamp(0.0, 1.0);
+            *color = [0, 0, 0, (f64::from(color[3]) * darkens).round() as u8];
+        }
+    }
+    colors
+}
+
 /// How glass surfaces are drawn.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Glass {
@@ -129,6 +151,33 @@ pub fn glass(gtk_minor: u32, high_contrast: bool, reduce_effects: bool, animatio
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shadows_are_black_where_gtk_would_make_them_glow() {
+        assert!(shadows_glow((4, 14, 5), "GskNglRenderer"));
+        assert!(shadows_glow((4, 14, 0), "GskVulkanRenderer"));
+        // Its older renderer, without a graphics card, and the later versions.
+        assert!(!shadows_glow((4, 14, 5), "GskGLRenderer"));
+        assert!(!shadows_glow((4, 14, 5), "GskCairoRenderer"));
+        assert!(!shadows_glow((4, 14, 6), "GskNglRenderer"));
+        assert!(!shadows_glow((4, 16, 0), "GskNglRenderer"));
+
+        let mut c = colors();
+        c.insert("elevation.shadow-1.1".into(), [20, 47, 75, 56]);
+        c.insert("elevation.scrim".into(), [11, 23, 35, 76]);
+        let black = black_shadows(c.clone());
+        let [r, g, b, a] = black["elevation.shadow-1.1"];
+        assert_eq!([r, g, b], [0, 0, 0]);
+        // What each takes from the field's light, which is what one sees.
+        let darker = |[r, g, b, a]: [u8; 4]| {
+            let of = |x: u8, y: u8| f64::from(a) / 255.0 * (f64::from(y) - f64::from(x));
+            0.2126 * of(r, 238) + 0.7152 * of(g, 243) + 0.0722 * of(b, 249)
+        };
+        assert!((darker([r, g, b, a]) - darker(c["elevation.shadow-1.1"])).abs() < 0.6);
+        // Nothing else changes; the scrim is no shadow.
+        assert_eq!(black["elevation.scrim"], c["elevation.scrim"]);
+        assert_eq!(black["ink.ink-90"], c["ink.ink-90"]);
+    }
 
     fn colors() -> Colors {
         let mut c = Colors::new();

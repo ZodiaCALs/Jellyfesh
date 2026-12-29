@@ -37,13 +37,14 @@ use crate::ui::lyricsbar::{LyricsBarView, Mode};
 use crate::ui::models::{ItemData, Kind};
 use crate::ui::outputs::DeviceButton;
 use crate::ui::quality::QualityButton;
-use crate::ui::rows::connect_name_links;
+use crate::ui::rows::{connect_name_links, from_the_start, links_first, without_tab_stop};
 use crate::ui::songheart;
 use crate::ui::state::{Change, app, spawn};
 use crate::ui::transport::{self, Volume};
 use crate::ui::widgets::art::Art;
 use crate::ui::widgets::barcolumns::BarColumns;
-use crate::ui::widgets::glyph::{self, Glyph};
+use crate::ui::widgets::buttons::{self, Circle};
+use crate::ui::widgets::glyph::Glyph;
 use crate::ui::widgets::seekbar::SeekBar;
 use crate::ui::window;
 
@@ -54,10 +55,10 @@ const COLUMN_GAP_NARROW: i32 = 8;
 /// The volume line's natural width in the bar: with the mute button and
 /// the row's 8 px, the web's 132 px volume.
 const VOLUME_WIDTH: i32 = 80;
-/// Between the transport's buttons: five 44 px targets 2 px apart in the
-/// capsule's 2 px of padding make the transport's least width, 232 px
-/// (docs/ui.md, v0.0.9; controls-d.css).
-const TRANSPORT_SPACING: i32 = 2;
+/// Between the transport's buttons: four 40 px circles and play's 44, 6 px
+/// apart in the capsule's 2 px of padding, make the transport's least width,
+/// 232 px (docs/ui.md, v0.0.9; controls-d.css).
+const TRANSPORT_SPACING: i32 = 6;
 
 /// The bar's volume: the slider's row, and the slider its folded button
 /// opens.
@@ -112,8 +113,7 @@ fn show_names(line: &gtk::Label, np: &jf_core::NowPlaying, data: &ItemData) {
     });
     let names: Vec<Name<'_>> = std::iter::once(artist).chain(album).collect();
     line.set_markup(&names_markup(&names, None));
-    // Links take no Tab stop: More has Go to Album and Go to Artist.
-    line.set_focusable(false);
+    without_tab_stop(line);
 }
 
 /// Now Playing's More with Open Mini Player after it, while the mini player
@@ -126,7 +126,10 @@ fn with_mini_player(menu: Option<&gtk::gio::MenuModel>) -> gtk::gio::Menu {
         }
     }
     let mini = gtk::gio::Menu::new();
-    mini.append(Some(&tr("Open Mini Player")), Some("app.mini-player"));
+    let item = gtk::gio::MenuItem::new(Some(&tr("Open Mini Player")), Some("app.mini-player"));
+    let key = crate::ui::shortcuts::accelerator(jf_core::ShortcutCommand::MiniPlayer);
+    item.set_attribute_value("accel", key.map(|k| k.to_variant()).as_ref());
+    mini.append_item(&item);
     out.append_section(None, &mini);
     out
 }
@@ -161,6 +164,8 @@ pub fn build() -> PlayerBar {
         .single_line_mode(true)
         .build();
     artist.add_css_class("bar-artist");
+    from_the_start(&title);
+    from_the_start(&artist);
     artist.add_css_class("row-names");
     // The song playing as a row's item, for its names' pages.
     let song: Rc<RefCell<Option<ItemData>>> = Rc::new(RefCell::new(None));
@@ -209,20 +214,18 @@ pub fn build() -> PlayerBar {
     open.set_valign(gtk::Align::Center);
     open.set_tooltip_text(Some(&tr("Open Now Playing")));
     open.connect_clicked(|_| window::open_now_playing(None));
-    // The heart follows the lines, in 32 px of its own.
+    // The heart follows the lines, in 32 px of its own, at the column's end
+    // whatever their length: it stays where it is from one line of the
+    // lyrics to the next.
     let heart = songheart::button();
 
     // Middle: the transport capsule above the seek bar.
-    let shuffle = transport::shuffle_button(18);
-    shuffle.add_css_class("bar-toggle");
-    let previous = transport::skip_button(false, 20);
-    previous.add_css_class("bar-skip");
+    let shuffle = transport::shuffle_button();
+    let previous = transport::skip_button(false, Circle::Bar);
     let (play, glyph) = transport::play_button(22);
     play.add_css_class("bar-play");
-    let next = transport::skip_button(true, 20);
-    next.add_css_class("bar-skip");
-    let repeat = transport::repeat_button(18);
-    repeat.add_css_class("bar-toggle");
+    let next = transport::skip_button(true, Circle::Bar);
+    let repeat = transport::repeat_button();
     let capsule = gtk::Box::new(gtk::Orientation::Horizontal, TRANSPORT_SPACING);
     capsule.add_css_class("bar-transport");
     capsule.set_halign(gtk::Align::Center);
@@ -247,37 +250,27 @@ pub fn build() -> PlayerBar {
     quality.button.add_css_class("bar-badge");
     // The bar is at the bottom: its menus open upwards.
     quality.button.set_direction(gtk::ArrowType::Up);
-    let lyrics = glyph::button("lyrics", 18, &tr("Lyrics"));
-    lyrics.add_css_class("bar-icon");
-    lyrics.set_valign(gtk::Align::Center);
+    let lyrics = buttons::icon(Circle::Bar, "lyrics", &tr("Lyrics"));
     lyrics.set_action_name(Some("app.lyrics"));
-    let queue = glyph::button("queue", 18, &tr("Queue"));
-    queue.add_css_class("bar-icon");
-    queue.set_valign(gtk::Align::Center);
+    let queue = buttons::icon(Circle::Bar, "queue", &tr("Queue"));
     queue.set_action_name(Some("app.queue"));
-    let volume = Volume::new(16, false);
+    let volume = Volume::new(false);
     volume.row.set_valign(gtk::Align::Center);
     volume.bar.set_natural_width(VOLUME_WIDTH);
     volume.bar.set_hexpand(false);
     // Under 1,100 px the slider folds into its button, which opens it in a
     // popover (on the Panel Material); scrolling over the button changes
     // the volume, as the volume keys do.
-    let popped = Volume::new(16, true);
+    let popped = Volume::new(true);
     popped.bar.set_natural_width(160);
     let volume_popover = gtk::Popover::builder().child(&popped.row).build();
     volume_popover.add_css_class("volume-popover");
     crate::ui::style::animate_popup(&volume_popover);
-    let volume_glyph = Glyph::new("volume-low", 18);
-    let volume_button = gtk::MenuButton::builder()
-        .child(&volume_glyph)
-        .popover(&volume_popover)
-        .direction(gtk::ArrowType::Up)
-        .tooltip_text(tr("Volume"))
-        .valign(gtk::Align::Center)
-        .visible(false)
-        .build();
-    volume_button.add_css_class("bar-icon");
-    volume_button.update_property(&[gtk::accessible::Property::Label(&tr("Volume"))]);
+    let volume_glyph = Glyph::new("volume-low", Circle::Bar.glyph());
+    let volume_button = buttons::icon_menu_with(Circle::Bar, &volume_glyph, &tr("Volume"));
+    volume_button.set_popover(Some(&volume_popover));
+    volume_button.set_direction(gtk::ArrowType::Up);
+    volume_button.set_visible(false);
     let scroll = gtk::EventControllerScroll::new(
         gtk::EventControllerScrollFlags::VERTICAL | gtk::EventControllerScrollFlags::DISCRETE,
     );
@@ -297,22 +290,14 @@ pub fn build() -> PlayerBar {
     });
     volume_button.add_controller(scroll);
     // Devices, while a remote session runs.
-    let devices = DeviceButton::new(false);
-    devices.button.add_css_class("bar-icon");
-    devices.button.set_valign(gtk::Align::Center);
+    let devices = DeviceButton::new();
     devices.button.set_visible(false);
     let end = gtk::Box::new(gtk::Orientation::Horizontal, 2);
     end.add_css_class("bar-end");
     end.set_halign(gtk::Align::End);
     // More: Now Playing's menu for what plays, as it stands when it opens.
-    let more = gtk::MenuButton::builder()
-        .child(&Glyph::new("more", 18))
-        .tooltip_text(tr("More"))
-        .valign(gtk::Align::Center)
-        .build();
-    more.add_css_class("bar-icon");
+    let more = buttons::icon_menu(Circle::Bar, "more", &tr("More"));
     more.set_direction(gtk::ArrowType::Up);
-    more.update_property(&[gtk::accessible::Property::Label(&tr("More"))]);
     // Folded, the mini player button is in More, as Open Mini Player.
     let mini_folded = Rc::new(Cell::new(false));
     let folded = mini_folded.clone();
@@ -338,22 +323,14 @@ pub fn build() -> PlayerBar {
     // While Radio plays (ADR-0035): its glyph, "Playing from Radio",
     // opening the queue.
     let radio = crate::ui::radio::bar_button();
-    radio.add_css_class("bar-icon");
-    radio.set_valign(gtk::Align::Center);
     end.append(&radio);
     end.append(&quality.button);
     end.append(&lyrics);
     end.append(&queue);
     end.append(&devices.button);
     // The mini player button (ADR-0026 §4), pressed while it is open.
-    let mini = gtk::ToggleButton::builder()
-        .child(&Glyph::new("mini-player", 18))
-        .action_name("app.mini-player")
-        .tooltip_text(tr("Open Mini Player"))
-        .valign(gtk::Align::Center)
-        .build();
-    mini.add_css_class("bar-icon");
-    mini.update_property(&[gtk::accessible::Property::Label(&tr("Open Mini Player"))]);
+    let mini = buttons::icon_toggle(Circle::Bar, "mini-player", &tr("Open Mini Player"));
+    mini.set_action_name(Some("app.mini-player"));
     end.append(&volume_holder);
     end.append(&mini);
     end.append(&more);
@@ -364,10 +341,11 @@ pub fn build() -> PlayerBar {
     // to 340, and the lines take the rest (`layout::bar_columns`). Each
     // keeps to its own; the title, the artist and the translation end with
     // "…", the sung line fades.
-    open.set_halign(gtk::Align::Start);
+    open.set_hexpand(true);
     let start = gtk::Box::new(gtk::Orientation::Horizontal, TRAILING_GAP);
     start.append(&open);
     start.append(&heart);
+    links_first(&start, &artist);
     let row = BarColumns::new(&start, &middle, &end, COLUMN_GAP);
     row.add_css_class("bar-row");
     let bar = gtk::Box::new(gtk::Orientation::Vertical, 0);

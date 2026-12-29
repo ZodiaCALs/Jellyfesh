@@ -136,7 +136,10 @@ mod imp {
                 (width, 0)
             };
             let rtl = obj.direction() == gtk::TextDirection::Rtl;
+            // As wide as its words at most: in a wider label, words written from right to left
+            // stand at the far end, away from the artwork.
             let place = |child: &gtk::Label, x: i32, y: i32, w: i32, h: i32| {
+                let w = child.measure(gtk::Orientation::Horizontal, -1).1.min(w);
                 let x = if rtl { width - x - w } else { x };
                 child.size_allocate(&gtk::Allocation::new(x, y, w, h), -1);
             };
@@ -200,9 +203,7 @@ impl RowText {
             (&imp.album, album.unwrap_or_default()),
         ] {
             label.set_markup(markup);
-            // A label with links takes the keyboard focus; the song menu
-            // has Go to Album and Go to Artist instead.
-            label.set_focusable(false);
+            crate::ui::rows::without_tab_stop(label);
         }
         self.set_lines(!narrow.is_empty(), album.is_some_and(|a| !a.is_empty()));
     }

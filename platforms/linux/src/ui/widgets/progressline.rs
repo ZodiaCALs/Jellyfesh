@@ -3,20 +3,39 @@
 //! edge, inset by its corner radius, instead of v0.0.3's ring. It covers
 //! the capsule (laid over it, never taking clicks) and redraws only when
 //! its fill moves by a device pixel.
+//!
+//! The mini player's window has it where the core says (ADR-0049): a strip of
+//! its own, or a ring along a round window's edge.
 
 use std::cell::Cell;
 
 use gtk::subclass::prelude::*;
-use gtk::{glib, graphene, gsk, prelude::*};
+use gtk::{gdk, glib, graphene, gsk, prelude::*};
 
 use crate::logic::{layout, schedule, seek};
 use crate::ui::style;
+
+/// Where the progress runs.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub enum Track {
+    /// Along the bottom of the capsule the widget covers.
+    #[default]
+    Edge,
+    /// All of the widget, which is as high as the line is thick.
+    Strip,
+    /// Along the edge of the circle the widget covers, this wide: from the
+    /// top, clockwise.
+    Ring(f32),
+}
 
 mod imp {
     use super::*;
 
     #[derive(Debug, Default)]
     pub struct ProgressLine {
+        pub track: Cell<Track>,
+        /// White, over a cover of any colour.
+        pub over_cover: Cell<bool>,
         pub fraction: Cell<f64>,
         pub duration_us: Cell<Option<i64>>,
         pub step_index: Cell<i64>,
@@ -69,6 +88,28 @@ impl ProgressLine {
         line
     }
 
+    /// Where it runs, and whether over a cover.
+    pub fn set_track(&self, track: Track, over_cover: bool) {
+        let imp = self.imp();
+        let moved = imp.track.replace(track) != track;
+        if imp.over_cover.replace(over_cover) != over_cover || moved {
+            imp.step_index.set(-1);
+            self.queue_draw();
+        }
+    }
+
+    /// How long the whole of it is.
+    fn length(&self) -> f64 {
+        match self.imp().track.get() {
+            Track::Edge => self.line().length(),
+            Track::Strip => f64::from(self.width()),
+            Track::Ring(width) => {
+                std::f64::consts::PI
+                    * (f64::from(self.width().min(self.height())) - f64::from(width)).max(0.0)
+            }
+        }
+    }
+
     fn line(&self) -> seek::Line {
         layout::mini_line(
             f64::from(self.width()),
@@ -79,7 +120,7 @@ impl ProgressLine {
 
     /// The time one device pixel of the line stands for.
     fn step_us(&self, duration_us: Option<i64>) -> Option<i64> {
-        schedule::bar_step_device_us(duration_us, self.line().length(), f64::from(self.scale_factor()))
+        schedule::bar_step_device_us(duration_us, self.length(), f64::from(self.scale_factor()))
     }
 
     /// Shows a position; redraws only when the fill moved by a device pixel.
@@ -105,21 +146,44 @@ impl ProgressLine {
         self.imp().fraction.get()
     }
 
+    /// The played part's colour, and the rest's.
+    fn colors(&self) -> (gdk::RGBA, gdk::RGBA) {
+        if self.imp().over_cover.get() {
+            return (
+                gdk::RGBA::WHITE.with_alpha(0.92),
+                gdk::RGBA::WHITE.with_alpha(0.28),
+            );
+        }
+        // Quiet: the played part in its CSS colour (ink-70) over ink-10.
+        (self.color(), style::style().rgba("ink.ink-10"))
+    }
+
     fn draw(&self, snapshot: &gtk::Snapshot) {
-        let line = self.line();
-        if line.length() <= 0.0 {
+        if self.length() <= 0.0 {
             return;
         }
-        let thickness = f64::from(jf_tokens::player::MINI_PROGRESS) as f32;
-        // Quiet on the capsule: the played part in its CSS colour (ink-70)
-        // over ink-10.
-        let (played, rest) = (self.color(), style::style().rgba("ink.ink-10"));
-        let (x0, x1, y) = (line.x0 as f32, line.x1 as f32, line.y as f32);
+        let (played, rest) = self.colors();
+        let (x0, x1, y, thickness) = match self.imp().track.get() {
+            Track::Ring(width) => return self.draw_ring(snapshot, width),
+            Track::Strip => {
+                let height = self.height() as f32;
+                (0.0, self.width() as f32, height / 2.0, height)
+            }
+            Track::Edge => {
+                let line = self.line();
+                (
+                    line.x0 as f32,
+                    line.x1 as f32,
+                    line.y as f32,
+                    jf_tokens::player::MINI_PROGRESS,
+                )
+            }
+        };
         let r = graphene::Size::new(thickness / 2.0, thickness / 2.0);
         let track = graphene::Rect::new(x0, y - thickness / 2.0, x1 - x0, thickness);
         snapshot.push_rounded_clip(&gsk::RoundedRect::new(track, r, r, r, r));
         snapshot.append_color(&rest, &track);
-        let xp = line.x_at(self.imp().fraction.get()) as f32;
+        let xp = x0 + (x1 - x0) * self.imp().fraction.get().clamp(0.0, 1.0) as f32;
         if xp > x0 {
             let fill = graphene::Rect::new(x0, y - thickness / 2.0, xp - x0, thickness);
             // Its corners never overlap while it is shorter than it is thick.
@@ -130,5 +194,38 @@ impl ProgressLine {
             snapshot.pop();
         }
         snapshot.pop();
+    }
+
+    /// White on a dark line, so it is seen on any cover.
+    fn draw_ring(&self, snapshot: &gtk::Snapshot, width: f32) {
+        let (w, h) = (self.width() as f32, self.height() as f32);
+        let (cx, cy) = (w / 2.0, h / 2.0);
+        let radius = (w.min(h) - width) / 2.0;
+        // From the top to `turn` of the way round, in two arcs at most: one
+        // cannot go all the way.
+        let arc = |turn: f32| {
+            let path = gsk::PathBuilder::new();
+            path.move_to(cx, cy - radius);
+            for part in [turn.min(0.5), turn] {
+                let angle = part * std::f32::consts::TAU;
+                path.svg_arc_to(
+                    radius,
+                    radius,
+                    0.0,
+                    false,
+                    true,
+                    cx + radius * angle.sin(),
+                    cy - radius * angle.cos(),
+                );
+            }
+            path.to_path()
+        };
+        let stroke = gsk::Stroke::new(width);
+        snapshot.append_stroke(&arc(1.0), &stroke, &gdk::RGBA::BLACK.with_alpha(0.4));
+        let turn = self.imp().fraction.get().clamp(0.0, 1.0) as f32;
+        if turn > 0.0 {
+            stroke.set_line_cap(gsk::LineCap::Round);
+            snapshot.append_stroke(&arc(turn), &stroke, &gdk::RGBA::WHITE.with_alpha(0.92));
+        }
     }
 }

@@ -2,8 +2,8 @@
 //! Jellyfesh is installed, what is free, what Jellyfesh Pro adds and how
 //! this build unlocks it, privacy in short, and the Licence Agreement,
 //! Privacy Policy and Terms of Sale as links to the website. It opens once
-//! at launch while the core's `welcome_seen` is off, and closing it turns
-//! that on; Settings › About › Welcome Guide… opens it again
+//! at launch while the core's `welcome_seen` is off (`ui::byitself`), and
+//! closing it turns that on; Settings › About › Welcome Guide… opens it again
 //! (`logic::welcome` decides what it says).
 
 use adw::prelude::*;
@@ -11,14 +11,6 @@ use adw::prelude::*;
 use crate::logic::welcome::{self, CodeCheck, Location, ProLine};
 use crate::ui::i18n::tr;
 use crate::ui::state::app;
-
-/// Opens the guide when the core's settings say it has not been seen.
-pub fn present_if_due() {
-    let due = welcome::due(&app().settings.borrow());
-    if due {
-        present();
-    }
-}
 
 /// Where the running app is installed: the executable, or in a Flatpak the
 /// app's folder on the host.
@@ -132,7 +124,7 @@ pub fn present() {
     )));
     body.append(&text(&match welcome::code_check(&a.pro.borrow()) {
         CodeCheck::List => tr(
-            "A Pro code is checked against a public list on GitHub. The check sends no code and nothing that identifies you; without a code, nothing is downloaded.",
+            "A Pro code is checked against a public list on GitHub. The check sends no code and nothing that identifies you; without a code, nothing is downloaded. If the code signs devices in, Jellyfesh asks you first.",
         ),
         CodeCheck::Server => tr(
             "If you enter a Jellyfesh Pro code, this device signs in with the Jellyfesh Pro server, which keeps its details and your IP address to enforce the code’s device limit. Without a code, nothing is downloaded.",
@@ -143,7 +135,6 @@ pub fn present() {
     }
 
     let done = gtk::Button::with_label(&tr("Continue"));
-    done.add_css_class("pill");
     done.add_css_class("suggested-action");
     done.set_halign(gtk::Align::Center);
     let weak = dialog.downgrade();
@@ -158,6 +149,7 @@ pub fn present() {
     let scroller = gtk::ScrolledWindow::builder()
         .hscrollbar_policy(gtk::PolicyType::Never)
         .propagate_natural_height(true)
+        .focusable(true)
         .child(&body)
         .build();
     let view = adw::ToolbarView::new();
@@ -166,6 +158,19 @@ pub fn present() {
     view.add_top_bar(&header);
     view.set_content(Some(&scroller));
     dialog.set_child(Some(&view));
+    // Opened, the guide has the keys itself: they scroll it, and Return is Continue. The first
+    // control would take them otherwise, which is the path, all of it selected.
+    dialog.set_focus(Some(&scroller));
+    let keys = gtk::EventControllerKey::new();
+    keys.connect_key_pressed(|keys, key, _, _| {
+        let goes_on = matches!(key, gtk::gdk::Key::Return | gtk::gdk::Key::KP_Enter);
+        if goes_on && let Some(guide) = keys.widget() {
+            guide.activate_default();
+            return gtk::glib::Propagation::Stop;
+        }
+        gtk::glib::Propagation::Proceed
+    });
+    scroller.add_controller(keys);
     // Closed by Continue, the close button or Escape: the guide has been seen
     // (the core keeps it so; About opens it again).
     dialog.connect_closed(|_| {

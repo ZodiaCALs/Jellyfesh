@@ -78,6 +78,23 @@ pub fn reveal(value: f64, page: f64, upper: f64, start: f64, size: f64, padding:
     wanted.clamp(0.0, (upper - page).max(0.0))
 }
 
+/// Where children `widths` px wide and `gap` px apart begin a new line in a
+/// row `width` px wide, as words do: the index of each line's first one. One
+/// wider than the row has a line of its own.
+pub fn flow_lines(widths: &[i32], width: i32, gap: i32) -> Vec<usize> {
+    let mut lines = Vec::new();
+    let mut end = 0;
+    for (i, &w) in widths.iter().enumerate() {
+        if lines.is_empty() || end + gap + w > width {
+            lines.push(i);
+            end = w;
+        } else {
+            end += gap + w;
+        }
+    }
+    lines
+}
+
 /// An equaliser band's least column: its frequency label at 11 px ("16k").
 /// The web's bands are `repeat(10, minmax(0, 1fr))`, its sliders
 /// overflowing their cells; here the slider overflows its column alike.
@@ -222,6 +239,18 @@ pub fn page_end(room: i32, phone: bool) -> i32 {
     floor + edge_blur::BOTTOM_HEIGHT as i32 + gap - room
 }
 
+/// How far a short message stays above the window's bottom edge: `space.s3`
+/// above the floating player or the phone tabs, whose room [`bottom_room`]
+/// gives, so that it never covers what plays; libadwaita's own 24 px without
+/// either.
+pub fn message_bottom(room: i32) -> i32 {
+    if room > 0 {
+        room - space::S4 as i32 + space::S3 as i32
+    } else {
+        24
+    }
+}
+
 /// The content's side gutters (the web's `layout.gutter-fluid`, at most
 /// 32 px from 800 px wide, and `space.s4` on phones). Between 761 and 800 px
 /// the web's is a pixel or two less; the app keeps 32.
@@ -363,9 +392,94 @@ pub fn art_within(side: i32, height: i32, chrome: i32, least: i32) -> i32 {
     side.min(height - chrome).max(least)
 }
 
+/// Home's Compact sections (ADR-0050): columns at least this wide, this far
+/// apart, with at most this many rows.
+pub const COMPACT_COLUMN_MIN: i32 = 260;
+pub const COMPACT_GAP: i32 = 12;
+pub const COMPACT_ROWS: usize = 4;
+/// The most items a section can show: three columns on the widest page, whose
+/// content is 1,036 px wide.
+pub const COMPACT_ITEMS: usize = 12;
+
+/// How a Compact section lays `count` items out in `width` px.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CompactGrid {
+    pub columns: usize,
+    pub rows: usize,
+    /// How many of the items show; the rest have no room.
+    pub shown: usize,
+    pub column_width: i32,
+}
+
+impl CompactGrid {
+    /// As many columns as fit, filled one after the other, in as few rows as
+    /// that takes.
+    pub fn new(width: i32, count: usize) -> CompactGrid {
+        let columns = ((width + COMPACT_GAP) / (COMPACT_COLUMN_MIN + COMPACT_GAP)).max(1);
+        let column_width = ((width - (columns - 1) * COMPACT_GAP) / columns).max(0);
+        let columns = columns as usize;
+        let shown = count.min(columns * COMPACT_ROWS);
+        CompactGrid {
+            columns,
+            rows: shown.div_ceil(columns),
+            shown,
+            column_width,
+        }
+    }
+
+    /// The column and row of item `index`.
+    pub fn cell(&self, index: usize) -> (usize, usize) {
+        let rows = self.rows.max(1);
+        (index / rows, index % rows)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_message_stays_clear_of_the_player() {
+        assert_eq!(message_bottom(bottom_room(None, false)), 24);
+        for (chrome, phone) in [
+            (Some(Chrome::Bar), false),
+            (Some(Chrome::Mini), false),
+            (Some(Chrome::Mini), true),
+        ] {
+            let top = dock_bottom(phone) + chrome.unwrap().height().round() as i32;
+            assert_eq!(message_bottom(bottom_room(chrome, phone)), top + 12);
+        }
+        let tabs = TABS_HEIGHT + TABS_BOTTOM;
+        assert_eq!(message_bottom(bottom_room(None, true)), tabs + 12);
+    }
+
+    #[test]
+    fn a_compact_section_fills_its_columns_one_after_the_other() {
+        // The widest page: three columns of four.
+        let wide = CompactGrid::new(1_036, 20);
+        assert_eq!((wide.columns, wide.rows, wide.shown), (3, 4, 12));
+        assert_eq!(wide.shown, COMPACT_ITEMS);
+        assert!(wide.column_width >= COMPACT_COLUMN_MIN);
+        assert_eq!(
+            [wide.cell(0), wide.cell(3), wide.cell(4)],
+            [(0, 0), (0, 3), (1, 0)]
+        );
+        // As many columns as fit, each at least 260 px.
+        assert_eq!(CompactGrid::new(803, 20).columns, 2);
+        assert_eq!(CompactGrid::new(804, 20).columns, 3);
+        assert_eq!(CompactGrid::new(804, 20).column_width, 260);
+        // Few items take as few rows as they need, in every column.
+        let few = CompactGrid::new(804, 5);
+        assert_eq!((few.rows, few.shown), (2, 5));
+        assert_eq!(few.cell(4), (2, 0));
+        // A phone: one column, four rows.
+        let phone = CompactGrid::new(328, 10);
+        assert_eq!((phone.columns, phone.rows, phone.shown), (1, 4, 4));
+        assert_eq!(phone.column_width, 328);
+        // Nothing to show, and no room yet.
+        assert_eq!(CompactGrid::new(804, 0).rows, 0);
+        assert_eq!(CompactGrid::new(0, 3).column_width, 0);
+    }
 
     #[test]
     fn the_bars_lines_grow_to_280_before_the_transport_grows() {
@@ -390,14 +504,15 @@ mod tests {
     }
 
     /// The tools' width in a bar `width` px wide playing Hi-Res Lossless
-    /// (controls-d.css, `playerbar.rs`, as the web's): the badge (117 px),
-    /// Lyrics, Queue, the volume button and the mini player button (44 px
-    /// each), the volume slider's row (132 px, with its button) and More
-    /// (40 px), 2 px apart; and the gap between the columns, 16 px, or 8
-    /// once Lyrics and Queue have folded. v0.0.9 folded the slider under
-    /// 900 px, Lyrics and Queue under 760 and the volume button under 640,
-    /// and had no heart.
+    /// (`widgets::buttons`, `playerbar.rs`): the badge (121 px), Lyrics,
+    /// Queue, the volume button, the mini player button and More (40 px
+    /// each) and the volume slider's row (128 px, with its button), 2 px
+    /// apart; and the gap between the columns, 16 px, or 8 once Lyrics and
+    /// Queue have folded. Until v0.1.2 all but More were 44 px and the badge
+    /// 117. v0.0.9 folded the slider under 900 px, Lyrics and Queue under
+    /// 760 and the volume button under 640, and had no heart.
     fn tools(width: i32, v009: bool) -> (i32, i32) {
+        let (badge, button) = if v009 { (117, 44) } else { (121, 40) };
         let folds = if v009 {
             BarFolds {
                 slider: width < 900,
@@ -408,15 +523,15 @@ mod tests {
         } else {
             bar_folds(width)
         };
-        let mut shown = vec![117, 40];
+        let mut shown = vec![badge, 40];
         if !folds.panes {
-            shown.extend([44, 44]);
+            shown.extend([button, button]);
         }
         if !folds.volume {
-            shown.push(if folds.slider { 44 } else { 132 });
+            shown.push(if folds.slider { button } else { button + 88 });
         }
         if !folds.mini {
-            shown.push(44);
+            shown.push(button);
         }
         let spacing = 2 * (shown.len() as i32 - 1);
         let gap = if folds.panes { 8 } else { 16 };
@@ -433,9 +548,10 @@ mod tests {
 
     #[test]
     fn the_title_keeps_its_v009_room_with_the_heart() {
-        // The transport's controls (controls-d.css, `playerbar.rs`): five
-        // 44 px targets 2 px apart inside 2 px of padding, its least width.
-        assert_eq!(2 + 5 * 44 + 4 * 2 + 2, BAR_TRANSPORT_MIN);
+        // The transport's controls (controls-d.css, `playerbar.rs`): four
+        // 40 px circles and play's 44, 6 px apart inside 2 px of padding,
+        // its least width.
+        assert_eq!(2 + 4 * 40 + 44 + 4 * 6 + 2, BAR_TRANSPORT_MIN);
         // A 1,000 px window with the sidebar (236 px, 12 px from the edge)
         // and the bar 32 px from the content's sides: a 688 px bar. The
         // slider and the mini player button have folded, then Lyrics and
@@ -613,6 +729,16 @@ mod tests {
     }
 
     #[test]
+    fn chips_wrap_as_words_do() {
+        let chips = [60, 100, 40, 100];
+        assert_eq!(flow_lines(&chips, 320, 6), [0], "300 and three gaps: 318 px");
+        assert_eq!(flow_lines(&chips, 317, 6), [0, 3]);
+        assert_eq!(flow_lines(&chips, 160, 6), [0, 1, 3]);
+        assert_eq!(flow_lines(&chips, 50, 6), [0, 1, 2, 3], "each on its own");
+        assert!(flow_lines(&[], 320, 6).is_empty());
+    }
+
+    #[test]
     fn equaliser_bands_share_the_row_as_a_box_and_overflow_as_the_webs_do() {
         // Wide: what a homogeneous box gives ten columns 4 px apart, the
         // odd pixels to the first.
@@ -649,7 +775,7 @@ mod tests {
         // Its least width with everything folded: 24 px of padding, the
         // artwork and the space around it, the heart, the transport's
         // controls, the badge and More 2 px apart, the columns 8 px apart.
-        let least = 24 + 48 + 26 + BAR_HEART + BAR_TRANSPORT_MIN + (117 + 2 + 40) + 2 * 8;
+        let least = 24 + 48 + 26 + BAR_HEART + BAR_TRANSPORT_MIN + (121 + 2 + 40) + 2 * 8;
         assert!(least < BAR_HIDES_UNDER, "{least}");
     }
 

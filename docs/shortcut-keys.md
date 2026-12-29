@@ -306,7 +306,8 @@ by the event alone. Leave an event alone while `isComposing` is true.
    web the exceptions `App.svelte` has (Space on a button, a link, a slider or a
    switch, Shift with an arrow on a slider). The Mac's monitor sees every key first
    and keeps its exceptions: Space with Full Keyboard Access on, and sheets and
-   panels.
+   panels. On Linux Space is the app's after a click, and on the rows of long
+   lists: GTK would press the button that was clicked last once more.
 2. **`typing`** is true while a text field has the focus: `firstResponder is NSText`
    on the Mac, `IsTextInput` of the focused element on Windows, a `gtk::Text` or
    `gtk::TextView` on Linux, `typing(event.target)` on the web. The core answers

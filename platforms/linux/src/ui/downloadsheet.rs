@@ -96,7 +96,7 @@ fn present(sheet: Sheet) {
     let tags = gtk::FlowBox::builder()
         .selection_mode(gtk::SelectionMode::None)
         .max_children_per_line(5)
-        .min_children_per_line(2)
+        .min_children_per_line(1)
         .column_spacing(12)
         .row_spacing(4)
         .homogeneous(true)
@@ -173,14 +173,12 @@ fn present(sheet: Sheet) {
     // Cancel and Download.
     let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     buttons.set_halign(gtk::Align::End);
-    buttons.set_margin_top(6);
-    buttons.set_margin_bottom(18);
+    buttons.set_margin_top(12);
+    buttons.set_margin_bottom(12);
     buttons.set_margin_start(18);
     buttons.set_margin_end(18);
     let cancel = gtk::Button::with_label(&tr("Cancel"));
-    cancel.add_css_class("pill");
     let download = gtk::Button::with_label(&tr("Download"));
-    download.add_css_class("pill");
     download.add_css_class("suggested-action");
     buttons.append(&cancel);
     buttons.append(&download);

@@ -159,6 +159,20 @@ fn typography(v: &Value) -> Option<String> {
     ))
 }
 
+/// Shadow layers that GTK's GL renderers (4.14) draw wrongly, and what is drawn
+/// for them: the drop, the blur, the spread and the share of the colour.
+///
+/// They cut a blurred shadow into slices when its box is at least twice the
+/// blur high and wide, and for a box not much larger than that the slices in
+/// the middle come out too dark: blocks beside a card with one row and the Icon
+/// Rail, a band under a cover of 160 to 190 px. With these numbers a shadow is
+/// as dark as the design's at the box's edges, and comes out right at every
+/// size its boxes have (measured against the shadow computed exactly).
+const DRAWN: [(&str, usize, [f64; 4]); 2] = [
+    ("elevation.shadow-1", 1, [5.0, 10.0, -4.0, 0.5]),
+    ("elevation.shadow-3", 1, [26.0, 36.0, -6.0, 0.5]),
+];
+
 fn shadow(path: &str, v: &Value) -> Option<String> {
     let layers = v.as_array()?;
     let mut parts = Vec::with_capacity(layers.len());
@@ -172,6 +186,18 @@ fn shadow(path: &str, v: &Value) -> Option<String> {
             // A themed colour of its own: elevation.shadow-1.0, -1.1, …
             _ => format!("@{}", color_name(&format!("{path}.{i}"))),
         };
+        if let Some((_, _, [drop, blur, spread, share])) =
+            DRAWN.iter().find(|(name, n, _)| *name == path && *n == i)
+        {
+            parts.push(format!(
+                "0px {}px {}px {}px alpha({color}, {})",
+                num(*drop),
+                num(*blur),
+                num(*spread),
+                num(*share),
+            ));
+            continue;
+        }
         parts.push(format!(
             "{} {} {} {} {color}",
             dimension(layer.get("offsetX")?)?,
@@ -219,6 +245,19 @@ mod tests {
     }
 
     #[test]
+    fn what_stands_for_a_layer_was_made_for_the_designs() {
+        // Another design needs other numbers: measure them anew.
+        let tokens: Value = serde_json::from_str(include_str!("../../../../design/tokens.json")).unwrap();
+        let of = |path: &str, layer: usize| {
+            let shadow = lookup(&tokens, path).unwrap();
+            let layer = &shadow["$value"][layer];
+            ["offsetX", "offsetY", "blur", "spread"].map(|part| px(&layer[part]).unwrap())
+        };
+        assert_eq!(of("elevation.shadow-1", 1), [0.0, 10.0, 28.0, -18.0]);
+        assert_eq!(of("elevation.shadow-3", 1), [0.0, 40.0, 80.0, -30.0]);
+    }
+
+    #[test]
     fn scales_number_tokens() {
         let t = tokens();
         assert_eq!(expand("{{glass.glass-sat * 2}}", &t).unwrap(), "3.5");
@@ -246,7 +285,7 @@ mod tests {
             ".a { border-radius: 12px; min-height: 64px; \
              transition: opacity 380ms cubic-bezier(0.22, 1, 0.36, 1); color: @jf_ink_90; \
              font-size: 14px; line-height: 1.3; font-weight: 500; \
-             box-shadow: 0px 1px 2px 0px @jf_shadow_1_0, 0px 10px 28px -18px @jf_shadow_1_1; }"
+             box-shadow: 0px 1px 2px 0px @jf_shadow_1_0, 0px 5px 10px -4px alpha(@jf_shadow_1_1, 0.5); }"
         );
         assert_eq!(token_css("glass.glass-sat", &t).unwrap(), "1.75");
         assert_eq!(

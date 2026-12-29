@@ -4,6 +4,9 @@
 //! entering a code sends), which buttons it offers, and which message a
 //! refused code shows. The core decides whether Pro is active and checks the
 //! codes (with the Pro server, in builds that have one); this picks the words.
+//!
+//! From v0.1.2 (ADR-0054; docs/sign-in-this-device.md) a code entered earlier
+//! may ask for this device to be signed in: what the offer says.
 
 use jf_core::{CodeError, CodeProblem, CodeState, ProSnapshot, ProSource};
 
@@ -36,6 +39,8 @@ pub enum Status {
     Unchecked { until_ms: i64 },
     /// "Pro is paused: …", saying why.
     Paused(CodeProblem),
+    /// "Pro is paused: sign in this device to use your code."
+    SignIn,
     /// "This code was removed, so Pro is off."
     Removed,
     /// "This code expired on {date}, so Pro is off." (the last moment it
@@ -79,6 +84,8 @@ pub fn status(pro: &ProSnapshot, now_ms: i64, utc_offset_s: i64) -> Status {
         CodeState::Unchecked => Status::Unchecked {
             until_ms: code.until_ms.unwrap_or(code.checked_at_ms),
         },
+        // Whatever else is wrong, signing in is what turns it on again.
+        CodeState::Paused if pro.sign_in.as_ref().is_some_and(|s| s.needed) => Status::SignIn,
         CodeState::Paused => Status::Paused(code.problem.unwrap_or(CodeProblem::Offline)),
         CodeState::Removed => Status::Removed,
         CodeState::Expired => Status::Expired {
@@ -86,6 +93,45 @@ pub fn status(pro: &ProSnapshot, now_ms: i64, utc_offset_s: i64) -> Status {
         },
         CodeState::SignedOut => Status::SignedOut,
     }
+}
+
+/// The line under the status while this device should be signed in and Pro
+/// still works: "Sign in this device by {date} to keep Pro on." (ms since the
+/// epoch).
+pub fn sign_in_by(pro: &ProSnapshot) -> Option<i64> {
+    pro.sign_in.as_ref().filter(|s| !s.needed).map(|s| s.until_ms)
+}
+
+/// What the Sign In This Device dialog shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Offer {
+    /// "Jellyfesh Pro stays on until {date} without it, …"; `None`: "Jellyfesh
+    /// Pro is paused until you sign in."
+    pub until_ms: Option<i64>,
+    /// The button reads "Signing In…".
+    pub signing_in: bool,
+    /// Why the last try failed.
+    pub error: Option<CodeProblemWords>,
+    /// The code is no longer in the keystore: Enter Code opens instead, and
+    /// signs this device in.
+    pub code_needed: bool,
+}
+
+pub fn offer(pro: &ProSnapshot) -> Option<Offer> {
+    pro.sign_in.as_ref().map(|s| Offer {
+        until_ms: (!s.needed).then_some(s.until_ms),
+        signing_in: s.signing_in,
+        error: s
+            .error
+            .filter(|_| !s.signing_in)
+            .map(|e| code_problem(e, s.devices_in_use)),
+        code_needed: s.code_needed,
+    })
+}
+
+/// Whether the dialog opens by itself: the person has not seen the offer.
+pub fn offers_itself(pro: &ProSnapshot) -> bool {
+    pro.sign_in.as_ref().is_some_and(|s| s.prompt)
 }
 
 /// The line under the status while a code with an expiry works: "This code
@@ -189,6 +235,9 @@ pub enum Entry {
     Waiting,
     /// Pro comes from the code now.
     Accepted,
+    /// The code is kept, and Pro waits for this device to be signed in: the
+    /// dialog that offers it follows.
+    SignIn,
     /// Refused, and why.
     Refused(CodeError),
 }
@@ -199,7 +248,8 @@ pub fn entry(pro: &ProSnapshot, sent_at: u64) -> Entry {
     }
     match pro.code_error {
         Some(error) => Entry::Refused(error),
-        None if pro.code.is_some() => Entry::Accepted,
+        None if pro.active => Entry::Accepted,
+        None if pro.sign_in.is_some() => Entry::SignIn,
         None => Entry::Waiting,
     }
 }
@@ -384,6 +434,59 @@ mod tests {
             ..with_code(CodeState::On)
         };
         assert_eq!(entry(&accepted, 1), Entry::Accepted);
+    }
+
+    #[test]
+    fn a_code_entered_earlier_may_ask_for_this_device_to_be_signed_in() {
+        let until = T0 + 14 * DAY;
+        let sign_in = jf_core::ProSignIn {
+            until_ms: until,
+            needed: false,
+            prompt: true,
+            signing_in: false,
+            error: None,
+            devices_in_use: None,
+            code_needed: false,
+        };
+        // Pro is still on: the usual line, and until when.
+        let on = ProSnapshot {
+            sign_in: Some(sign_in.clone()),
+            ..with_code(CodeState::On)
+        };
+        assert!(matches!(status(&on, T0, 0), Status::On { .. }));
+        assert_eq!(sign_in_by(&on), Some(until));
+        assert!(offers_itself(&on));
+        assert_eq!(offer(&on).unwrap().until_ms, Some(until));
+        // That day has come: paused, whatever the last check said.
+        let needed = ProSnapshot {
+            sign_in: Some(jf_core::ProSignIn {
+                needed: true,
+                prompt: false,
+                error: Some(CodeError::Limit),
+                devices_in_use: Some(3),
+                ..sign_in.clone()
+            }),
+            ..with_code(CodeState::Paused)
+        };
+        assert_eq!(status(&needed, T0, 0), Status::SignIn);
+        assert_eq!(sign_in_by(&needed), None);
+        assert!(!offers_itself(&needed));
+        let shown = offer(&needed).unwrap();
+        assert_eq!(shown.until_ms, None);
+        assert_eq!(shown.error, Some(CodeProblemWords::Limit { devices: Some(3) }));
+        // While it runs the last try's error is gone.
+        let running = ProSnapshot {
+            sign_in: Some(jf_core::ProSignIn {
+                signing_in: true,
+                ..needed.sign_in.clone().unwrap()
+            }),
+            ..needed.clone()
+        };
+        assert_eq!(offer(&running).unwrap().error, None);
+        // A code just entered: kept, and Pro is not on yet.
+        assert_eq!(entry(&ProSnapshot { version: 3, ..needed }, 1), Entry::SignIn);
+        // Nothing to offer.
+        assert_eq!(offer(&with_code(CodeState::On)), None);
     }
 
     #[test]

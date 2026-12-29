@@ -26,6 +26,7 @@ use crate::ui::pages::{
 };
 use crate::ui::rows::RowStyle;
 use crate::ui::state::{Change, app, spawn};
+use crate::ui::widgets::buttons::pill;
 use crate::ui::widgets::maxwidth::MaxWidth;
 
 /// Favourites come in pages of this size until a short page ends the list
@@ -55,8 +56,7 @@ pub fn page() -> adw::NavigationPage {
     let (actions_row, play, shuffle) = play_and_shuffle();
     play.connect_clicked(|_| actions::play(Collection::Favorites, 0, false));
     shuffle.connect_clicked(|_| actions::play(Collection::Favorites, 0, true));
-    let radio_button = crate::ui::pages::pill(&tr("Radio"), "radio", false);
-    radio_button.add_css_class("glass-pill");
+    let radio_button = pill(&tr("Radio"), "radio", false);
     radio_button.connect_clicked(|_| crate::ui::radio::start());
     actions_row.append(&radio_button);
     let list = track_box(RowStyle::TRACK, |i| {

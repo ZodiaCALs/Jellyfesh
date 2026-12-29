@@ -6,12 +6,13 @@
  * tint never animate (MAT-10).
  *
  * Misty 1.2 (docs/ui.md, v0.0.10): the sidebar is Mist glass, as it
- * carries text; the player bar, the mini-player and Now Playing's dock and
- * top capsules are Veil; grouped surfaces keep the Mist tint without blur
- * (style.css). At most three live blur layers show at once: the sidebar,
- * the player bar and a hovered cover's play button in the library; the
- * capsules and the dock on Now Playing, which hides the library. An open
- * frosted menu is the one extra layer the glass budget allows. */
+ * carries text, and so is the Top Bar in its place; the player bar, the
+ * mini-player and Now Playing's dock and top capsules are Veil; grouped
+ * surfaces keep the Mist tint without blur (style.css). At most three live
+ * blur layers show at once: the sidebar, the player bar and a hovered
+ * cover's play button in the library; the capsules and the dock on Now
+ * Playing, which hides the library. An open frosted menu is the one extra
+ * layer the glass budget allows. */
 
 .veil,
 .phone-tabs,
@@ -26,7 +27,8 @@
   backdrop-filter: blur({{glass.glass-blur-clear}}) saturate({{glass.glass-sat}});
 }
 
-window.jf-window .sidebar-panel {
+window.jf-window .sidebar-panel,
+window.jf-window .nav-bar {
   background-color: @jf_tint_mist;
   backdrop-filter: blur({{glass.glass-blur}}) saturate({{glass.glass-sat}});
 }

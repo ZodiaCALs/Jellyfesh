@@ -12,6 +12,114 @@ Design steps before the first code release are tagged `step-0.x`
 
 ## [Unreleased]
 
+The third full release, "Prelude": an opening animation, a plugin guide,
+page layouts, a mini player of any shape and size, lyrics that stay still,
+shortcut keys of your own, one shape for every button, lists that wait for a
+busy service, and sessions for Jellyfesh Pro codes with a new control panel
+([release notes](docs/releases/v0.1.2.md); ADR-0047 to ADR-0054).
+
+### Added
+
+- **The opening animation** (ADR-0047), in all five apps: at a cold start the
+  app icon draws itself over the window in 1.5 s, in the colours of the chosen
+  App Icon, while Jellyfesh loads underneath. A click, a tap or a key ends it;
+  with Reduce Motion the finished icon fades in and out. Settings › Appearance
+  › Opening Animation, on.
+- **The plugin guide, Managing Plugins** (ADR-0048), in all five apps and four
+  languages: five short pages with the real controls (what plugins are, adding
+  a source, unofficial plugins, turning on, updating and uninstalling,
+  installing from a file), once after the welcome guide and again from Plugin
+  Guide… in Settings.
+- **Page layouts** (ADR-0050): Settings › Appearance › Layout has Navigation
+  (Sidebar, Top Bar with the search field in it, Icon Rail) for wide windows,
+  and Home (Shelves, Compact). Both are looks to try, with Keep and Undo.
+- **The mini player's layouts, shapes and sizes** (ADR-0049): Card, Cover and
+  Bar; Rounded, Square and Capsule; Small, Medium, Large or any size dragged;
+  and a menu of its own. **Hide at the Screen's Edge** (Jellyfesh Pro) lets it
+  slide out of sight at the left, right or top edge, behind a small tab. The
+  core works out every length and place (`jf-window`). Jellyfesh Web has the
+  layouts and sizes, Android Card and Cover.
+- **Click a lyric to play from it** (ADR-0051), in every app: also when paused,
+  with a hover state, and with the keyboard and screen readers as "Play from
+  this line".
+- **Gradual Change** (ADR-0051), Settings › Appearance › Lyrics, on: lines
+  brighten and dim over 0.6 s, the sung part of a word has a soft edge, and
+  lines fade out over a wider part of the pane.
+- **Shortcut keys of your own** (ADR-0052, Jellyfesh Pro): Customize 0.0.9
+  records a key for any of 31 commands on macOS, Windows, Linux and the web,
+  says when a key is taken or can't be used, and tries it before you keep it.
+  Menus and Settings › About show the keys in force. Plugin API 1.7
+  (`"format": "shortcut"`).
+- **Sessions of every Pro code** (ADR-0054): the owner's control panel is a
+  small app of its own (Overview, Codes, Sessions, Activity, Server, Settings)
+  that shows each device's system, place, IP address and last use, with Sign
+  Out, filters and activity, and sets the Pro server up in five steps. The
+  signed list can name the server, so apps learn it without an update. Codes
+  made before v0.1.1 can get their lock there.
+- **Sign In This Device** (ADR-0054): when the owner starts using a Pro server,
+  the apps ask once before they sign in a device whose code was entered
+  earlier, and say what is kept. Pro stays on for 14 days without it.
+
+### Changed
+
+- **Long lists from a busy service go on loading behind the music** (ADR-0053)
+  instead of ending with "Playback Problem", and songs, pages, lyrics and
+  downloads wait and ask again instead of failing at once. A notice says what
+  a list waits for; when it ends early it has Load the Rest.
+- **NetEase Cloud Music (Unofficial) 0.1.7 and NetEase Cloud Music 0.0.14 ask
+  for far less**: opening, scrolling and playing a playlist of 1,000 songs takes
+  1 request instead of 17 (Unofficial), 11 instead of 21 (official). Answers
+  stay in the plugin's memory for a while; Refresh asks again. Both send at
+  most three requests a second (they were five).
+- **NetEase (Unofficial): Liked Songs come in the order they were liked**, and
+  word-timed lyrics keep the translation and the romanization apart from the
+  words (TTML).
+- **One shape and one size for each kind of button**, in every app
+  (docs/ui.md, "Buttons"): words in capsules, icons in circles, a few choices
+  in a capsule with a capsule thumb.
+- **A line of lyrics keeps one layout** while it is sung, in every lyrics view,
+  and the line just sung stays the current one until the next begins; it dims
+  in a pause of 8 s or more, and an instrumental that the lyrics mark shows as
+  three dots. The core says which line is current (`LyricTimeline::place`).
+- **Windows: the mini player is a window of its own** instead of the main
+  window's compact overlay, and notices are the app's glass.
+- **macOS: Settings › Sources and Extensions are cards** like the rest of
+  Settings.
+- Customize's Mini-Player setting is called **Player Bar**: it is the bar
+  inside the window.
+- A search waits 300 ms for the next key instead of 100 before it asks the
+  sources (ADR-0053).
+- A plugin's own pace (`max_rps`) no longer counts as the service being busy,
+  and a call's CPU limit grows with the size of the answers it reads
+  (ADR-0053).
+
+### Fixed
+
+- **Windows: ovals instead of capsules** (Welcome Guide…, Open Log Folder, the
+  tracks of segmented controls). The radius of an element was forgotten when
+  .NET collected its managed wrapper, so the next change of its size drew an
+  ellipse. The smoke test now fails on any shape that is not round.
+- **Windows: lyrics changed their layout while they were sung**: spaces
+  vanished, lines broke in other places, and the last word could cover the
+  translation.
+- **Between two lines of lyrics** every line turned bright, sung ones too.
+- **Linux:** Previous and Next were greyed out in the mini player; the player
+  bar's heart moved with every line sung; long lines were cut off in Desktop
+  Lyrics; tinted shadows glowed on GTK 4.14 (Ubuntu 24.04) with a graphics
+  card; Now Playing's panes had almost no width on Wayland desktops without
+  GNOME's settings; Space pressed the button clicked last again instead of
+  playing or pausing; and Customize's Text Size reached only part of the
+  text.
+- **Android:** a long line in the lyrics bar ran over the controls, words
+  without a time of their own were missing from word-timed lines, "No Lyrics"
+  flashed between songs, and the keyboard's focus reached covered pages.
+- **NetEase (Unofficial):** songs that the account can play were greyed out by
+  a hint that also comes with them.
+- **NetEase, both plugins:** a busy service no longer ends a sign-in; the QR
+  code stays on screen.
+- **Jellyfesh Web:** Settings › About said that Ctrl+M mutes; it opens the
+  mini player.
+
 ## [0.1.1] - 2026-12-19
 
 The second full release: Now Playing with crisp lyrics, a Show Translations

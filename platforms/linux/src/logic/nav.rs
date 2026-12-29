@@ -8,6 +8,10 @@
 //! module only says which section each tab and row stands for. For You
 //! (v0.0.10), which the look does not place, follows Home in the sidebar;
 //! on phones it is a section of Home.
+//!
+//! From v0.1.2 (ADR-0050) the wide layout has the same places in one of
+//! three views: the sidebar panel, a bar along the top with the search
+//! field, or a rail of icons.
 
 use jf_core::Place;
 
@@ -153,6 +157,54 @@ pub fn sidebar(places: &[Place]) -> Vec<(Section, bool)> {
     rows
 }
 
+/// The places in the Top Bar, in order: the sidebar's, but for Search, for
+/// which the bar has its field.
+pub fn top_bar(places: &[Place]) -> Vec<Section> {
+    sidebar(places)
+        .into_iter()
+        .map(|(section, _)| section)
+        .filter(|s| *s != Section::Search)
+        .collect()
+}
+
+/// Whether the Top Bar has the search field: while the look keeps Search.
+pub fn has_search_field(places: &[Place]) -> bool {
+    places.contains(&Place::Search)
+}
+
+/// The Top Bar's search field at its widest, and how much of that it gives
+/// up before the places' names fold away.
+pub const SEARCH_FIELD_MAX: i32 = 320;
+pub const SEARCH_FIELD_MIN: i32 = 200;
+/// The least field, in the narrowest windows that have the bar, where even
+/// the icons leave less than that.
+pub const SEARCH_FIELD_LEAST: i32 = 96;
+
+/// How the Top Bar shares the room its other parts leave.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TopBarFit {
+    /// The places show their names, all of them or none.
+    pub names: bool,
+    /// The search field's width (0 without one).
+    pub search: i32,
+}
+
+/// The places and the field in `room` px: `named` and `folded` are the
+/// places' widths with their names and as icons alone.
+pub fn top_bar_fit(room: i32, named: i32, folded: i32, search: bool) -> TopBarFit {
+    let least = if search { SEARCH_FIELD_MIN } else { 0 };
+    let names = room - named >= least;
+    let left = room - if names { named } else { folded };
+    TopBarFit {
+        names,
+        search: if search {
+            left.clamp(SEARCH_FIELD_LEAST, SEARCH_FIELD_MAX)
+        } else {
+            0
+        },
+    }
+}
+
 /// A phone tab.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Tab {
@@ -258,6 +310,93 @@ mod tests {
         Place::Search,
         Place::Sources,
     ];
+
+    #[test]
+    fn the_top_bar_has_the_sidebars_places_and_a_field_for_search() {
+        let sections: Vec<Section> = sidebar(&LUMINOUS).into_iter().map(|(s, _)| s).collect();
+        let bar = top_bar(&LUMINOUS);
+        assert_eq!(bar.len(), sections.len() - 1);
+        assert!(!bar.contains(&Section::Search));
+        assert!(has_search_field(&LUMINOUS));
+        // Without Search in the look there is no field either.
+        assert!(!has_search_field(&[Place::Home, Place::Songs]));
+        assert_eq!(
+            top_bar(&[Place::Songs, Place::Search]),
+            [Section::ForYou, Section::Songs, Section::Downloads]
+        );
+    }
+
+    #[test]
+    fn the_field_gives_up_width_before_the_names_fold() {
+        let fit = |room| top_bar_fit(room, 900, 360, true);
+        // Room to spare: the field at its widest.
+        assert_eq!(
+            fit(1_400),
+            TopBarFit {
+                names: true,
+                search: 320
+            }
+        );
+        assert_eq!(
+            fit(1_150),
+            TopBarFit {
+                names: true,
+                search: 250
+            }
+        );
+        assert_eq!(
+            fit(1_100),
+            TopBarFit {
+                names: true,
+                search: 200
+            }
+        );
+        // Then the names, all at once, and the field has its room again.
+        assert_eq!(
+            fit(1_099),
+            TopBarFit {
+                names: false,
+                search: 320
+            }
+        );
+        assert_eq!(
+            fit(600),
+            TopBarFit {
+                names: false,
+                search: 240
+            }
+        );
+        // The narrowest windows leave the field less, never nothing.
+        assert_eq!(
+            fit(480),
+            TopBarFit {
+                names: false,
+                search: 120
+            }
+        );
+        assert_eq!(
+            fit(300),
+            TopBarFit {
+                names: false,
+                search: 96
+            }
+        );
+        // Without a field the names only need their own room.
+        assert_eq!(
+            top_bar_fit(900, 900, 360, false),
+            TopBarFit {
+                names: true,
+                search: 0
+            }
+        );
+        assert_eq!(
+            top_bar_fit(899, 900, 360, false),
+            TopBarFit {
+                names: false,
+                search: 0
+            }
+        );
+    }
 
     #[test]
     fn the_phone_layout_ends_at_760_px() {

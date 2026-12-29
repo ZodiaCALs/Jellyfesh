@@ -5,8 +5,8 @@
 //! controls to settings and back.
 
 use jf_core::{
-    AppearancePref, FluidMotion, GlassStyle, HueSource, LyricsAlign, LyricsSize, NowPlayingBackground,
-    PanelMaterial,
+    AppearancePref, FluidMotion, GlassStyle, HomeLayout, HueSource, LyricsAlign, LyricsSize, Navigation,
+    NowPlayingBackground, PanelMaterial,
 };
 
 /// The accent swatches' hues in the order shown: blue, sky, teal, green,
@@ -109,6 +109,12 @@ pub fn appearance_at(index: u32) -> AppearancePref {
         _ => AppearancePref::System,
     }
 }
+
+/// Layout › Navigation (v0.1.2, ADR-0050), in the order of its pictures.
+pub const NAVIGATIONS: [Navigation; 3] = [Navigation::Sidebar, Navigation::TopBar, Navigation::Rail];
+
+/// Layout › Home, in the segmented control's order.
+pub const HOME_LAYOUTS: [HomeLayout; 2] = [HomeLayout::Shelves, HomeLayout::Compact];
 
 /// Now Playing Backdrop (v0.0.10): Artwork · Blurred Cover · Misty, and
 /// from v0.1.1 Fluid (ADR-0039, Jellyfesh Pro).

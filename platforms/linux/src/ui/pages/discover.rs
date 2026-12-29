@@ -22,9 +22,10 @@ use crate::ui::i18n::tr;
 use crate::ui::models::{Item, ItemData};
 use crate::ui::pages::detail::{fill_track_box, track_box};
 use crate::ui::pages::sources::{account_text, attribution_text, badge_text};
-use crate::ui::pages::{follow_title, frame, heading, keep_alive, large_title, pill, scroller, small_title};
+use crate::ui::pages::{follow_title, frame, heading, keep_alive, large_title, scroller, small_title};
 use crate::ui::rows::{Card, RowStyle};
 use crate::ui::state::{Change, app};
+use crate::ui::widgets::buttons::{page_pill, pill, small_pill};
 use crate::ui::widgets::maxwidth::MaxWidth;
 use crate::ui::widgets::wrap::Wrap;
 use crate::ui::{actions, window};
@@ -286,8 +287,7 @@ fn problem_block() -> (gtk::Box, gtk::Label, gtk::Button) {
     line.add_css_class("discover-problem");
     line.append(&glyph);
     line.append(&problem);
-    let again = gtk::Button::with_label(&tr("Try Again"));
-    again.add_css_class("pill");
+    let again = page_pill(&tr("Try Again"));
     again.set_halign(gtk::Align::Start);
     let block = gtk::Box::builder()
         .orientation(gtk::Orientation::Vertical)
@@ -320,9 +320,7 @@ fn shelf_view(plugin: &str, shelf: &Shelf) -> gtk::Box {
     h.set_hexpand(true);
     top.append(&h);
     if let Some(folder) = discover::see_all(plugin, shelf) {
-        let all = gtk::Button::with_label(&tr("See All"));
-        all.add_css_class("flat");
-        all.set_valign(gtk::Align::Center);
+        let all = small_pill(&tr("See All"));
         let (id, title) = (plugin.to_owned(), title.clone());
         all.connect_clicked(move |_| window::show_source(&id, Some(folder.clone()), &title));
         top.append(&all);

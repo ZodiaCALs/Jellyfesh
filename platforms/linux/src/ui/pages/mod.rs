@@ -24,6 +24,7 @@ use crate::logic::nav::LIBRARY_SWITCHER;
 use crate::ui::i18n::tr;
 use crate::ui::state::{Change, app};
 use crate::ui::style;
+use crate::ui::widgets::buttons::{self, Circle, pill};
 use crate::ui::widgets::glyph::Glyph;
 use crate::ui::widgets::motion::MotionBin;
 use crate::ui::widgets::titledscroll::TitledScroll;
@@ -95,6 +96,13 @@ pub fn frame_with_bar(
         .child(&bin)
         .build();
     page.add_css_class("jf-page");
+    let fit = fit_header(&header, &view);
+    let again = fit.clone();
+    app().listen_for(&page, move |change| {
+        if let Change::Layout = change {
+            again();
+        }
+    });
     let back = back.downgrade();
     page.connect_showing(move |page| {
         LAST_SHOWING.with(|t| t.set(glib::monotonic_time()));
@@ -105,8 +113,41 @@ pub fn frame_with_bar(
         if let Some(back) = back.upgrade() {
             back.set_visible(under.is_some());
         }
+        fit();
     });
     (page, header)
+}
+
+/// Under the Top Bar, which has the window's buttons (ADR-0050), a page's
+/// header bar has only the page's own, and goes when it has none (Settings).
+fn fit_header(header: &adw::HeaderBar, view: &adw::ToolbarView) -> std::rc::Rc<dyn Fn()> {
+    let (header, view) = (header.downgrade(), view.downgrade());
+    std::rc::Rc::new(move || {
+        let (Some(header), Some(view)) = (header.upgrade(), view.upgrade()) else {
+            return;
+        };
+        let under_bar = window::top_bar_shown();
+        header.set_show_start_title_buttons(!under_bar);
+        header.set_show_end_title_buttons(!under_bar);
+        let shown = !under_bar || has_controls(header.upcast_ref());
+        header.set_visible(shown);
+        if let Some(content) = view.content() {
+            content.set_margin_top(if shown { 0 } else { jf_tokens::space::S5 as i32 });
+        }
+    })
+}
+
+/// Whether a button or a field shows in `widget`, but for the window's own.
+fn has_controls(widget: &gtk::Widget) -> bool {
+    let mut child = widget.first_child();
+    while let Some(c) = child {
+        let control = c.is::<gtk::Button>() || c.is::<gtk::MenuButton>() || c.is::<gtk::SearchEntry>();
+        if c.is_visible() && !c.is::<gtk::WindowControls>() && (control || has_controls(&c)) {
+            return true;
+        }
+        child = c.next_sibling();
+    }
+    false
 }
 
 /// Jellyfesh Web's "‹ Back": back to the page underneath.
@@ -124,19 +165,19 @@ fn back_button() -> gtk::Button {
     b
 }
 
-/// Jellyfesh Web's pill tabs (Settings' sections, the Library switcher,
-/// Search's tabs): toggle buttons in a rounded track, one chosen at a time;
-/// a row too wide for the window scrolls sideways.
+/// A page's tabs (Settings' sections, the Library switcher, Search's tabs):
+/// the segmented control, one chosen at a time, across the page's column
+/// when `fill`, else as wide as its words.
 pub fn pill_tabs<K: Copy + 'static>(
     items: &[(K, String)],
     label: &str,
+    fill: bool,
 ) -> (gtk::ScrolledWindow, Vec<(K, gtk::ToggleButton)>) {
     let row = gtk::Box::builder()
         .orientation(gtk::Orientation::Horizontal)
-        .spacing(4)
         .accessible_role(gtk::AccessibleRole::TabList)
         .build();
-    row.add_css_class("pill-tabs");
+    row.add_css_class("segmented");
     row.update_property(&[gtk::accessible::Property::Label(label)]);
     let mut buttons: Vec<(K, gtk::ToggleButton)> = Vec::new();
     for (key, text) in items {
@@ -145,7 +186,7 @@ pub fn pill_tabs<K: Copy + 'static>(
             .hexpand(true)
             .accessible_role(gtk::AccessibleRole::Tab)
             .build();
-        b.add_css_class("pill-tab");
+        b.add_css_class("segment");
         if let Some((_, first)) = buttons.first() {
             b.set_group(Some(first));
         }
@@ -155,18 +196,27 @@ pub fn pill_tabs<K: Copy + 'static>(
         row.append(&b);
         buttons.push((*key, b));
     }
-    let scroll = gtk::ScrolledWindow::builder()
-        .child(&row)
-        .hscrollbar_policy(gtk::PolicyType::External)
-        .vscrollbar_policy(gtk::PolicyType::Never)
-        .propagate_natural_height(true)
-        .build();
-    scroll.add_css_class("pill-tabs-scroll");
-    keep_chosen_tab_in_view(&scroll, &row, &buttons);
-    (scroll, buttons)
+    (tabs_track(&row, &buttons, fill), buttons)
 }
 
-/// Scrolls a row of pill tabs too wide for its window (a phone's) so the
+/// The track that a row of segments stands in, and scrolls in where the
+/// window is too narrow for all of them; the chosen one stays in view.
+pub fn tabs_track<K>(row: &gtk::Box, buttons: &[(K, gtk::ToggleButton)], fill: bool) -> gtk::ScrolledWindow {
+    let scroll = gtk::ScrolledWindow::builder()
+        .child(row)
+        .hscrollbar_policy(gtk::PolicyType::External)
+        .vscrollbar_policy(gtk::PolicyType::Never)
+        .propagate_natural_width(true)
+        .propagate_natural_height(true)
+        .halign(if fill { gtk::Align::Fill } else { gtk::Align::Start })
+        .overflow(gtk::Overflow::Hidden)
+        .build();
+    scroll.add_css_class("tabs-track");
+    keep_chosen_tab_in_view(&scroll, row, buttons);
+    scroll
+}
+
+/// Scrolls a row of tabs too wide for its window (a phone's) so the
 /// chosen tab shows whole: when a tab is chosen, by a click or by the page
 /// (Settings opened on Sources), and when the row's width changes.
 fn keep_chosen_tab_in_view<K>(
@@ -222,7 +272,7 @@ fn keep_chosen_tab_in_view<K>(
 /// place chosen; hidden from 761 px, where the sidebar lists them.
 fn library_switcher(current: Section) -> gtk::Widget {
     let items: Vec<(Section, String)> = LIBRARY_SWITCHER.iter().map(|s| (*s, window::title(*s))).collect();
-    let (scroll, buttons) = pill_tabs(&items, &crate::ui::i18n::trc("sidebar", "Library"));
+    let (scroll, buttons) = pill_tabs(&items, &crate::ui::i18n::trc("sidebar", "Library"), true);
     scroll.add_css_class("library-switcher");
     // Each page's switcher shows its own place whenever the page shows.
     let quiet = std::rc::Rc::new(Cell::new(false));
@@ -465,25 +515,9 @@ pub fn play_and_shuffle() -> (gtk::Box, gtk::Button, gtk::Button) {
     row.add_css_class("page-actions");
     let play = pill(&crate::ui::i18n::tr("Play"), "play", true);
     let shuffle = pill(&crate::ui::i18n::tr("Shuffle"), "shuffle", false);
-    shuffle.add_css_class("glass-pill");
     row.append(&play);
     row.append(&shuffle);
     (row, play, shuffle)
-}
-
-/// A pill button (Play, Shuffle).
-pub fn pill(label: &str, glyph: &str, suggested: bool) -> gtk::Button {
-    let content = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-    content.append(&crate::ui::widgets::glyph::Glyph::new(glyph, 18));
-    content.append(&gtk::Label::new(Some(label)));
-    let b = gtk::Button::builder().child(&content).build();
-    b.add_css_class("pill");
-    b.add_css_class("action-pill");
-    if suggested {
-        b.add_css_class("suggested-action");
-    }
-    b.update_property(&[gtk::accessible::Property::Label(label)]);
-    b
 }
 
 // ---- Refresh (ADR-0044) ---------------------------------------------------------------
@@ -511,12 +545,10 @@ pub fn refresh_button(
     let label = crate::ui::i18n::tr("Refresh");
     let spinner = gtk::Spinner::new();
     let glyphs = gtk::Stack::new();
-    glyphs.add_named(&Glyph::new("refresh", 18), Some("idle"));
+    glyphs.add_named(&Glyph::new("refresh", Circle::Page.glyph()), Some("idle"));
     glyphs.add_named(&spinner, Some("busy"));
-    let button = gtk::Button::builder().child(&glyphs).tooltip_text(&label).build();
-    button.add_css_class("flat");
+    let button = buttons::icon_with(Circle::Page, &glyphs, &label);
     button.add_css_class("refresh-button");
-    button.update_property(&[gtk::accessible::Property::Label(&label)]);
     let pending: std::rc::Rc<Cell<Option<jf_core::CommandId>>> = std::rc::Rc::default();
     let busy = {
         let (glyphs, spinner, button) = (glyphs.downgrade(), spinner.downgrade(), button.downgrade());

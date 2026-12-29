@@ -14,10 +14,11 @@ use crate::ui::importsheet::ImportSheet;
 use crate::ui::models::{Item, ItemData, Kind};
 use crate::ui::pages::detail::{Header, footer, totals_text};
 use crate::ui::pages::library::{LIST_WIDTH, clamped, paged};
-use crate::ui::pages::{follow_title, frame, keep_alive, large_title, pill, scroller, small_title, status};
+use crate::ui::pages::{follow_title, frame, keep_alive, large_title, scroller, small_title, status};
 use crate::ui::rows::{ListRow, RowStyle};
 use crate::ui::state::{Change, app, spawn};
 use crate::ui::thumbs::ArtKey;
+use crate::ui::widgets::buttons::pill;
 use crate::ui::widgets::maxwidth::MaxWidth;
 use crate::ui::widgets::titledscroll::TitledScroll;
 use crate::ui::widgets::wrap::Wrap;
@@ -37,10 +38,8 @@ pub fn page() -> adw::NavigationPage {
     // New Playlist… and Import Playlist… under the title, as in every app;
     // the second goes under the first in a narrow window, as on the web.
     let add = pill(&tr("New Playlist…"), "plus", false);
-    add.add_css_class("glass-pill");
     add.connect_clicked(|_| new_playlist());
     let import = pill(&tr("Import Playlist…"), "folder", false);
-    import.add_css_class("glass-pill");
     import.connect_clicked(|_| import_playlist());
     let buttons = Wrap::actions(&add, &import);
     buttons.add_css_class("page-actions");
@@ -64,7 +63,6 @@ pub fn page() -> adw::NavigationPage {
         &tr("Make a playlist to keep songs together."),
     );
     let new_button = gtk::Button::with_label(&tr("New Playlist…"));
-    new_button.add_css_class("pill");
     new_button.add_css_class("suggested-action");
     new_button.set_halign(gtk::Align::Center);
     new_button.connect_clicked(|_| new_playlist());
