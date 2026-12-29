@@ -30,9 +30,8 @@ enum SeekGeometry {
     static let trackHover: CGFloat = 6
     static let trackDrag: CGFloat = 8
     static let thumb: CGFloat = 14
-    /// `player.mini-progress` and `player.mini-radius` (the mini player window's corners).
+    /// `player.mini-progress`.
     static let miniProgress: CGFloat = 2
-    static let miniRadius: CGFloat = 16
     /// The capsule's round ends (`r-full` on its `player.mini-height`), as on the web and in the
     /// other apps.
     static let capsuleRadius: CGFloat = Tokens.Player.miniHeight / 2
