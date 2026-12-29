@@ -28,32 +28,11 @@
   $effect(() => app.nav.setRefresh(() => void refresh()));
 </script>
 
-<button class="refresh" type="button" onclick={refresh} aria-label={t('Refresh')} title={t('Refresh')} aria-busy={busy}>
-  {#if busy}<span class="spin" aria-hidden="true"></span>{:else}<Icon name="refresh" size={18} />{/if}
+<button class="icon-button in-page" type="button" onclick={refresh} aria-label={t('Refresh')} title={t('Refresh')} aria-busy={busy}>
+  {#if busy}<span class="spin" aria-hidden="true"></span>{:else}<Icon name="refresh" />{/if}
 </button>
 
 <style>
-  .refresh {
-    display: inline-grid;
-    flex: none;
-    place-items: center;
-    width: 36px;
-    height: 36px;
-    padding: 0;
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    background: transparent;
-    color: var(--jf-ink-70);
-    cursor: pointer;
-  }
-  .refresh:hover {
-    background: var(--jf-line-fill-hover);
-    color: var(--jf-ink-90);
-  }
-  .refresh:focus-visible {
-    outline: 2px solid var(--jf-accent-text);
-    outline-offset: 2px;
-  }
   .spin {
     width: 16px;
     height: 16px;

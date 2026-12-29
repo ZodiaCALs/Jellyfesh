@@ -163,8 +163,8 @@
       </span>
       {#if album}<span class="album">{@render name(album, toAlbum)}</span>{/if}
       {#if heart}
-        <button class="heart" class:on={heart.on} aria-label={heart.label} title={heart.hint} onclick={heart.toggle}>
-          <Icon name={heart.on ? 'heart-filled' : 'heart'} size={18} />
+        <button class="icon-button in-row heart" class:on={heart.on} aria-label={heart.label} title={heart.hint} onclick={heart.toggle}>
+          <Icon name={heart.on ? 'heart-filled' : 'heart'} />
         </button>
       {/if}
     {/if}
@@ -349,27 +349,7 @@
     grid-row: 1 / -1;
     align-self: center;
     justify-self: center;
-    display: grid;
-    place-items: center;
-    width: var(--heart);
-    height: 32px;
     margin-inline-start: var(--jf-space-s1);
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    background: transparent;
-    color: var(--jf-ink-50);
-    cursor: pointer;
-  }
-  .heart:hover {
-    background: var(--jf-fill-hover);
-    color: var(--jf-ink-90);
-  }
-  .heart.on {
-    color: var(--jf-accent-text);
-  }
-  .heart:focus-visible {
-    outline: none;
-    box-shadow: var(--jf-elevation-focus);
   }
   .more {
     grid-column: more;
@@ -410,12 +390,13 @@
     border-radius: var(--jf-artwork-radius-list);
     background: var(--jf-scrim);
   }
+  /* White over the scrim, which is dark in every theme. */
+  .art-play,
   .art-level :global(.level) {
-    color: var(--jf-on-accent);
+    color: #fff;
   }
   /* The play button over the artwork, on hover or keyboard focus. */
   .art-play {
-    color: var(--jf-on-accent);
     opacity: 0;
     transition: opacity var(--jf-motion-dur-1) var(--jf-motion-ease-fluid);
   }
@@ -451,11 +432,10 @@
       -webkit-user-select: none;
       user-select: none;
     }
+  }
+  @media (pointer: coarse) {
     .cells {
       --heart: 44px;
-    }
-    .heart {
-      height: 44px;
     }
   }
   /* Phones: the artwork, the two lines, the heart and More; More holds the rest. */

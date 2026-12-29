@@ -107,10 +107,10 @@
     {#if view?.account || canBrowse || page}
       <div class="actions">
         {#if view?.account}
-          <Menu items={() => accountEntries(app.sources, app.sources.get(plugin)!, () => (adding = true))} label={t('Accounts')} icon="artist" />
+          <Menu items={() => accountEntries(app.sources, app.sources.get(plugin)!, () => (adding = true))} label={t('Accounts')} icon="artist" place="in-page" />
         {/if}
         {#if canBrowse}
-          <button class="browse" onclick={() => app.nav.open({ view: 'root', plugin })}>
+          <button class="pill" onclick={() => app.nav.open({ view: 'root', plugin })}>
             <Icon name="folder" size={18} />{t('Browse')}
           </button>
         {/if}
@@ -129,7 +129,7 @@
   {:else if page && page.shelves.length === 0}
     <div class="problem" role="alert">
       <p><Icon name="alert" size={18} />{page.error ?? t('Nothing here yet.')}</p>
-      <button class="secondary" onclick={() => (attempt += 1)} disabled={loading}>{t('Try Again')}</button>
+      <button class="pill" onclick={() => (attempt += 1)} disabled={loading}>{t('Try Again')}</button>
     </div>
   {:else if page}
     <div class="shelves">
@@ -138,7 +138,7 @@
           <div class="shelf-head">
             <h2 id="shelf-{shelf.id}" class="section">{title(shelf)}</h2>
             {#if shelf.more && page.see_all[shelf.id]}
-              <button class="see-all" onclick={() => seeAll(shelf)} aria-label={t('See All {title}', { title: title(shelf) })}>
+              <button class="pill small" onclick={() => seeAll(shelf)} aria-label={t('See All {title}', { title: title(shelf) })}>
                 {t('See All')}<Icon name="forward" size={16} />
               </button>
             {/if}
@@ -210,31 +210,6 @@
     margin: 4px 0 0;
     color: var(--jf-ink-70);
   }
-  .browse,
-  .secondary {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--jf-space-s2);
-    min-height: 40px;
-    padding: 0 var(--jf-space-s4);
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    background: var(--jf-fill);
-    color: var(--jf-ink-90);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .browse:hover,
-  .secondary:hover {
-    background: var(--jf-fill-hover);
-  }
-  .browse:focus-visible,
-  .secondary:focus-visible,
-  .see-all:focus-visible {
-    outline: none;
-    box-shadow: var(--jf-elevation-focus);
-  }
   .shelves {
     display: flex;
     flex-direction: column;
@@ -242,30 +217,13 @@
   }
   .shelf-head {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
     gap: var(--jf-space-s3);
     margin-bottom: var(--jf-space-s3);
   }
   .shelf-head .section {
     margin: 0;
-  }
-  .see-all {
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-    padding: 4px 8px;
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    background: transparent;
-    color: var(--jf-accent-text);
-    font: inherit;
-    font-size: calc(14px * var(--jf-text-scale, 1));
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .see-all:hover {
-    background: var(--jf-fill-hover);
   }
   .problem {
     display: flex;

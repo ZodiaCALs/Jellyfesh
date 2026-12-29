@@ -138,9 +138,9 @@
       <h2>{t('Welcome to Jellyfesh')}</h2>
       <p>{t('Add your music folders, or connect a server in Sources.')}</p>
       <div class="actions">
-        <button class="primary" onclick={addFolder}><Icon name="folder-plus" size={18} />{t('Add Music Folder…')}</button>
-        <button class="secondary" onclick={() => app.nav.switchTab('sources')}><Icon name="sources" size={18} />{t('Add a Source')}</button>
-        <button class="secondary" onclick={onopenfiles}><Icon name="file" size={18} />{t('Open Files…')}</button>
+        <button class="pill primary" onclick={addFolder}><Icon name="folder-plus" size={18} />{t('Add Music Folder…')}</button>
+        <button class="pill quiet" onclick={() => app.nav.switchTab('sources')}><Icon name="sources" size={18} />{t('Add a Source')}</button>
+        <button class="pill quiet" onclick={onopenfiles}><Icon name="file" size={18} />{t('Open Files…')}</button>
       </div>
       <p class="hint">{t('Files you open or drop on this page play without being added.')}</p>
     </div>
@@ -178,10 +178,9 @@
     margin: calc(-1 * var(--jf-space-s3)) 0 var(--jf-space-s6);
     color: var(--jf-ink-70);
   }
-  .hint {
-    margin: var(--jf-space-s4) 0 0;
+  .welcome .hint {
+    margin-top: var(--jf-space-s4);
     font-size: calc(13px * var(--jf-text-scale, 1));
-    color: var(--jf-ink-70);
   }
   .welcome {
     max-width: var(--jf-layout-reading);
@@ -206,30 +205,6 @@
     flex-wrap: wrap;
     gap: var(--jf-space-s2);
     margin-top: var(--jf-space-s5);
-  }
-  .actions button {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 44px;
-    padding: 0 var(--jf-space-s5);
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .actions button:focus-visible {
-    outline: none;
-    box-shadow: var(--jf-elevation-focus);
-  }
-  .primary {
-    background: var(--jf-accent);
-    color: var(--jf-on-accent);
-  }
-  .secondary {
-    background: var(--jf-accent-soft);
-    color: var(--jf-accent-text);
   }
   .shelf + .shelf {
     margin-top: var(--jf-space-s8);

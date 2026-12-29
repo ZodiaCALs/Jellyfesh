@@ -62,7 +62,7 @@
     {/if}
   </section>
 
-  <button class="settings" onclick={() => app.nav.openSettings('sources')}><Icon name="settings" size={18} />{t('Sources Settings…')}</button>
+  <button class="pill" onclick={() => app.nav.openSettings('sources')}><Icon name="settings" size={16} />{t('Sources Settings…')}</button>
 </section>
 
 {#if signingIn}
@@ -119,22 +119,7 @@
   .muted {
     color: var(--jf-ink-70);
   }
-  .settings {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--jf-space-s2);
-    min-height: 44px;
-    padding: 0 var(--jf-space-s5);
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    background: var(--jf-fill);
-    color: var(--jf-ink-90);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .row:focus-visible,
-  .settings:focus-visible {
+  .row:focus-visible {
     outline: none;
     box-shadow: var(--jf-elevation-focus);
   }

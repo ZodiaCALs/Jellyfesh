@@ -34,6 +34,7 @@
   import { toast, toasts } from './lib/state/toast.svelte';
   import { welcome } from './lib/state/welcome.svelte';
   import { gathering } from './lib/state/gathering.svelte';
+  import { chosenInView } from './lib/tracks';
   import NowPlaying from './nowplaying/NowPlaying.svelte';
   import Albums from './views/Albums.svelte';
   import Artists from './views/Artists.svelte';
@@ -323,7 +324,7 @@
 
   <main class="content" id="main" tabindex="-1" bind:this={content}>
     {#if nav.stack.length > 1}
-      <button class="back" onclick={() => nav.back()}><Icon name="back" size={18} />{t('Back')}</button>
+      <button class="back-button" onclick={() => nav.back()}><Icon name="back" size={18} />{t('Back')}</button>
     {/if}
     {#key nav.route}
       {@const route = nav.route}
@@ -337,7 +338,7 @@
         {:else if route.view === 'playlist'}
           <PlaylistPage id={route.id} />
         {:else if LIBRARY_PLACES.includes(route.view as Tab)}
-          <nav class="library-tabs" aria-label={t('Library')}>
+          <nav class="pill-tabs library-tabs" aria-label={t('Library')} use:chosenInView={route.view}>
             {#each LIBRARY_SWITCH as id (id)}
               <button class:on={route.view === id} aria-current={route.view === id ? 'page' : undefined} onclick={() => nav.switchTab(id)}
                 >{t(LIBRARY_LABELS[id])}</button
@@ -375,7 +376,7 @@
     {#if player.problem && !nav.nowPlaying}
       <p class="banner" role="alert">
         <Icon name="alert" size={18} /><span>{player.problem}</span>
-        <button aria-label={t('Close')} onclick={() => (player.problem = null)}><Icon name="close" size={16} /></button>
+        <button class="icon-button in-row" aria-label={t('Close')} onclick={() => (player.problem = null)}><Icon name="close" /></button>
       </p>
     {/if}
     <!-- Covered by Now Playing: not drawn at all, so its clock does not run. -->
@@ -493,7 +494,7 @@
 <div class="toasts" aria-live="polite" aria-atomic="false">
   <!-- A Shuffle gathering a source's whole list (ADR-0044), with Cancel. -->
   {#if gathering.text}
-    <p class="toast glass-veil gathering">{gathering.text}<button type="button" onclick={() => gathering.stop()}>{t('Cancel')}</button></p>
+    <p class="toast glass-veil gathering">{gathering.text}<button type="button" class="pill small quiet" onclick={() => gathering.stop()}>{t('Cancel')}</button></p>
   {/if}
   {#each toasts.items as item (item.id)}
     <p class="toast glass-veil">{item.text}</p>
@@ -622,23 +623,8 @@
   .with-player .content {
     mask-image: linear-gradient(to top, transparent var(--floor), black calc(var(--floor) + var(--fade)));
   }
-  .back {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    min-height: 40px;
+  .back-button {
     margin: 0 0 var(--jf-space-s3) -8px;
-    padding: 0 12px 0 6px;
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    background: transparent;
-    color: var(--jf-accent-text);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .back:hover {
-    background: var(--jf-fill-hover);
   }
   /* Pages fade in and rise 8 px (switching.page-in, Fluid; ADR-0045); going back fades
      (switching.page-back); reduced motion fades for at most dur-1. */
@@ -685,23 +671,12 @@
       var(--jf-elevation-shadow-2);
     pointer-events: auto;
   }
-  .banner :global(svg) {
+  .banner > :global(svg) {
     flex: none;
     color: var(--jf-warning);
   }
   .banner span {
     flex: 1;
-  }
-  .banner button {
-    display: grid;
-    place-items: center;
-    width: 36px;
-    height: 36px;
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    background: transparent;
-    color: var(--jf-ink-70);
-    cursor: pointer;
   }
   .tabs {
     display: none;
@@ -761,16 +736,6 @@
     align-items: center;
     gap: var(--jf-space-s3);
     pointer-events: auto;
-  }
-  .toast.gathering button {
-    padding: 2px 10px;
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    background: transparent;
-    color: var(--jf-accent-text);
-    font: inherit;
-    text-decoration: underline;
-    cursor: pointer;
   }
   .file-input {
     display: none;
@@ -850,36 +815,9 @@
     .tabs button.on .tab-pill {
       background: var(--jf-accent-soft);
     }
-    /* Five places: each as wide as its word, the row scrolling sideways when they do not fit. */
     .library-tabs {
       display: flex;
-      gap: 4px;
       margin-bottom: var(--jf-space-s4);
-      padding: 4px;
-      overflow-x: auto;
-      scrollbar-width: none;
-      border-radius: var(--jf-radius-r-full);
-      background: var(--jf-fill);
-    }
-    .library-tabs::-webkit-scrollbar {
-      display: none;
-    }
-    .library-tabs button {
-      flex: 1 0 auto;
-      min-height: 36px;
-      padding: 0 12px;
-      border: 0;
-      border-radius: var(--jf-radius-r-full);
-      background: transparent;
-      color: var(--jf-ink-70);
-      font: inherit;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .library-tabs button.on {
-      background: var(--jf-cloud);
-      color: var(--jf-ink-90);
-      box-shadow: var(--jf-elevation-shadow-1);
     }
   }
   @media (max-width: 760px) and (hover: hover) {

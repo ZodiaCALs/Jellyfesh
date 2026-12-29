@@ -85,8 +85,14 @@
   </button>
   {#if playable}
     <span class="overlay">
-      <button class="play" aria-label={t('Play {title}', { title: item.title })} title={t('Play')} disabled={starting} onclick={play}>
-        <Icon name="play" size={18} />
+      <button
+        class="icon-button in-bar on-cover play"
+        aria-label={t('Play {title}', { title: item.title })}
+        title={t('Play')}
+        disabled={starting}
+        onclick={play}
+      >
+        <Icon name="play" />
       </button>
     </span>
   {/if}
@@ -95,6 +101,7 @@
       bind:this={moreMenu}
       items={() => cardMenu(app, plugin, item, toast, { entries, more: menu })}
       label={t('More for {title}', { title: item.title })}
+      place="in-row on-cover"
     />
   </div>
 </div>
@@ -195,20 +202,7 @@
     position: absolute;
     inset-inline-start: 12px;
     bottom: 12px;
-    display: grid;
-    place-items: center;
-    width: 40px;
-    height: 40px;
-    padding: 0;
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    background: var(--jf-tint-veil);
     backdrop-filter: blur(var(--jf-glass-veil-blur)) saturate(var(--jf-glass-sat));
-    color: var(--jf-ink-90);
-    box-shadow:
-      inset 0 0 0 1px var(--jf-glass-edge),
-      var(--jf-elevation-shadow-1);
-    cursor: pointer;
     pointer-events: auto;
     opacity: 0;
     transition:
@@ -216,22 +210,12 @@
       scale var(--jf-motion-dur-0) var(--jf-motion-ease-spring);
   }
   :global([data-effects='reduced']) .play {
-    background: var(--jf-cloud);
     backdrop-filter: none;
   }
   .card:hover .play,
   .card:has(.open:focus-visible) .play,
   .play:focus-visible {
     opacity: 1;
-  }
-  .play:active:not(:disabled) {
-    scale: 0.92;
-  }
-  .play:focus-visible {
-    outline: none;
-    box-shadow:
-      inset 0 0 0 1px var(--jf-glass-edge),
-      var(--jf-elevation-focus);
   }
   .play:disabled {
     cursor: progress;
@@ -276,8 +260,6 @@
     top: 12px;
     right: 12px;
     opacity: 0;
-    border-radius: var(--jf-radius-r-full);
-    background: var(--jf-tint-veil);
     transition: opacity var(--jf-motion-dur-1) var(--jf-motion-ease-fluid);
   }
   .card:hover .more,
