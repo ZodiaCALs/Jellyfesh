@@ -101,13 +101,14 @@ PRO_CODES_FILE = "pro-codes.json"
 # servers' invented library: the captions say sample music), as (file stem, caption).
 WEB_SHOTS = [
     ("home-light-desktop", "Home"),
-    ("favourites-light-desktop", "Favourites, with your server's likes"),
-    ("search-source-dark-desktop", "Search by source, dark"),
-    ("quality-menu-dark-desktop", "Sound quality in the player bar"),
+    # v0.1.2: the page layouts, the plugin guide and the shortcut keys.
+    ("home-top-bar-compact-dark-desktop", "The top bar over a compact Home, dark"),
+    ("home-icon-rail-light-desktop", "The places as an icon rail"),
+    ("plugin-guide-light-desktop", "Managing Plugins, the guide at the first visit"),
+    ("shortcut-keys-dark-desktop", "Shortcut keys in Customize, dark"),
     ("now-playing-misty-light-desktop", "Now Playing with the Misty backdrop"),
     ("now-playing-lyrics-artwork-dark-phone", "Lyrics on a phone"),
-    # v0.1.1: the welcome guide, the Download sheet and Vinyl.
-    ("welcome-light-desktop", "The welcome guide at the first visit"),
+    # v0.1.1: the Download sheet and Vinyl.
     ("download-sheet-dark-desktop", "The Download sheet, dark"),
     ("now-playing-vinyl-dark-desktop", "Now Playing with Vinyl, dark"),
 ]
