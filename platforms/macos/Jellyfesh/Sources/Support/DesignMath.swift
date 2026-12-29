@@ -271,6 +271,9 @@ enum LuminousGeometry {
     /// Now Playing's dock: one floating Veil capsule with every control.
     static let dockHeight: CGFloat = 80
     static let dockRadius: CGFloat = 40
+    /// Now Playing's bar: its buttons in the middle of it, and how far down they end.
+    static let stageBarHeight: CGFloat = 78
+    static let stageBarClearance: CGFloat = (stageBarHeight + SegmentSize.bar.track) / 2
     /// Now Playing's artwork, the stage's hero.
     static let stageArtwork: CGFloat = 380
     /// Grid covers lift this much on hover or focus.

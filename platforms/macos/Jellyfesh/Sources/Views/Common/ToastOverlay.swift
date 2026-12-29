@@ -15,6 +15,8 @@ struct ToastOverlay: View {
     @Environment(\.effects) private var effects
 
     var body: some View {
+        let place = onSheet ? ShellLayout.MessagePlace()
+            : ShellLayout.messages(over: router.places, nowPlaying: router.nowPlayingShown)
         VStack(spacing: 0) {
             if let progress = gathering.progress, !onSheet {
                 GatheringNotice(progress: progress)
@@ -23,8 +25,9 @@ struct ToastOverlay: View {
             }
             toast
         }
-        // Under the top bar, not over the places in it; Now Playing has no bar.
-        .padding(.top, router.places == .topBar && !router.nowPlayingShown && !onSheet ? ShellLayout.topBarClearance : 0)
+        .padding(.horizontal, Tokens.Space.s3)
+        .padding(.leading, place.leading)
+        .padding(.top, place.top)
         .animation(Motion.unless(effects.reduceMotion, Motion.move), value: gathering.progress?.request)
         // The notice grows and shrinks with its words.
         .animation(Motion.unless(effects.reduceMotion, Motion.move),

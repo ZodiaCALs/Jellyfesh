@@ -220,7 +220,7 @@ struct NowPlayingBar: View {
             }
         }
         .padding(.horizontal, 28)
-        .frame(height: 78)
+        .frame(height: LuminousGeometry.stageBarHeight)
     }
 
     /// Lyrics, Queue and Info, and Comments where the song's source shows them.

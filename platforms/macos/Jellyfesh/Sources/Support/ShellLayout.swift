@@ -61,9 +61,26 @@ struct ShellLayout: Equatable {
     /// short fade.
     static let topBarHeight: CGFloat = 56
     static let topBarFade: CGFloat = 16
-    /// How far down what floats at the window's top (a message, a notice) starts to clear the bar,
-    /// measured from under the title bar's 28 pt, where it starts otherwise.
-    static let topBarClearance: CGFloat = margin + topBarHeight - 28
+
+    /// Where what floats at the window's top has its room: how far it stands from the window's start, and how far
+    /// down it starts, measured from under the title bar's 28 pt.
+    struct MessagePlace: Equatable {
+        var leading: CGFloat = 0
+        var top: CGFloat = 0
+    }
+
+    /// A message, or the notice of a long list, which may stay for minutes while a source is busy: over the middle
+    /// of the pages, clear of the panel and of the top bar; over Now Playing, under its buttons.
+    static func messages(over places: Places, nowPlaying: Bool) -> MessagePlace {
+        if nowPlaying { return MessagePlace(top: LuminousGeometry.stageBarClearance) }
+        switch places {
+        case .sidebar: return MessagePlace(leading: margin + sidebarWidth)
+        case .rail: return MessagePlace(leading: margin + railWidth)
+        case .topBar: return MessagePlace(top: margin + topBarHeight - 28)
+        case .tabs: return MessagePlace()
+        }
+    }
+
     /// The bar's search field, which gives up width before the places give up their names.
     static let searchFieldMin: CGFloat = 200
     static let searchFieldMax: CGFloat = 320

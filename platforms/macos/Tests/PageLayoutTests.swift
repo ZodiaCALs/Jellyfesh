@@ -62,8 +62,20 @@ final class PlacesLayoutTests: XCTestCase {
         XCTAssertEqual(circle(600), .page, "from here the list scrolls")
     }
 
-    func testMessagesStartUnderTheBar() {
-        XCTAssertEqual(28 + ShellLayout.topBarClearance, ShellLayout.margin + ShellLayout.topBarHeight)
+    func testMessagesStandInTheMiddleOfThePagesAndUnderABar() {
+        func place(_ places: ShellLayout.Places, nowPlaying: Bool = false) -> ShellLayout.MessagePlace {
+            ShellLayout.messages(over: places, nowPlaying: nowPlaying)
+        }
+        XCTAssertEqual(place(.sidebar), ShellLayout.MessagePlace(leading: 248))
+        XCTAssertEqual(place(.rail), ShellLayout.MessagePlace(leading: 80))
+        XCTAssertEqual(place(.tabs), ShellLayout.MessagePlace())
+        let bar = place(.topBar)
+        XCTAssertEqual(28 + bar.top, ShellLayout.margin + ShellLayout.topBarHeight)
+        XCTAssertEqual(bar.leading, 0)
+        // Now Playing covers the panel and the bar: under its own buttons, which stand 47 to 87 pt from the top.
+        for places in [ShellLayout.Places.sidebar, .rail, .topBar, .tabs] {
+            XCTAssertEqual(place(places, nowPlaying: true), ShellLayout.MessagePlace(top: 59))
+        }
     }
 }
 
