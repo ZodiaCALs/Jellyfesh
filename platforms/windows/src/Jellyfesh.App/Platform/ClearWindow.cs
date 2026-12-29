@@ -21,6 +21,9 @@ internal static unsafe partial class ClearWindow
     private const uint SettingChange = 0x001A;
     private const uint DisplayChange = 0x007E;
     private const uint CompositionChanged = 0x031E;
+    private const uint FrameSize = 0x0083;
+    private const uint FramePaint = 0x0085;
+    private const uint FrameActivate = 0x0086;
     private const int BlackBrush = 4;
     private const uint NoFrameRendering = 2;
     private const uint CornerPreference = 33;
@@ -38,10 +41,16 @@ internal static unsafe partial class ClearWindow
         Win32.SetWindowSubclass(hwnd, &OnMessage, 2, 0);
         window.Closed += (_, _) => Win32.RemoveWindowSubclass(hwnd, &OnMessage, 2);
         Compose(hwnd);
+        SetWindowPos(hwnd, 0, 0, 0, 0, 0, FrameChanged | NoMove | NoSize | NoOrder | NoActivation);
         InvalidateRect(hwnd, 0, true);
     }
 
     private const nint NoActivate = 0x08000000;
+    private const uint NoSize = 0x0001;
+    private const uint NoMove = 0x0002;
+    private const uint NoOrder = 0x0004;
+    private const uint NoActivation = 0x0010;
+    private const uint FrameChanged = 0x0020;
 
     private static void Compose(nint hwnd)
     {
@@ -63,6 +72,10 @@ internal static unsafe partial class ClearWindow
             case EraseBackground when GetClientRect(hwnd, out var all):
                 FillRect(wParam, ref all, GetStockObject(BlackBrush));
                 return 1;
+            case FrameSize or FramePaint:
+                return 0; // no frame: the content reaches the window's edges (a tool window keeps 3 px of one otherwise)
+            case FrameActivate:
+                return Win32.DefSubclassProc(hwnd, message, wParam, -1); // nor one drawn as the window becomes the active one
             case MinMaxInfo:
                 // As small as its content: the least size Windows gives windows is for ones with a title.
                 var result = Win32.DefSubclassProc(hwnd, message, wParam, lParam);
@@ -155,6 +168,10 @@ internal static unsafe partial class ClearWindow
 
     [LibraryImport("user32.dll")]
     private static partial int FillRect(nint context, ref Bounds bounds, nint brush);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SetWindowPos(nint window, nint after, int x, int y, int width, int height, uint flags);
 
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
