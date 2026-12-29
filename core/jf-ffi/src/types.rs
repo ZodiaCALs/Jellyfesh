@@ -3684,7 +3684,7 @@ pub struct Shortcut {
 }
 
 /// A key press as the app reports it (`shortcut_for`, `ShortcutChoice.Press`): what the key is, not
-/// what it means. `docs/ffi.md` says where each toolkit has these.
+/// what it means. `docs/shortcut-keys.md` says how to read one in each toolkit.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize, uniffi::Record)]
 #[serde(default)]
 pub struct PressedKey {

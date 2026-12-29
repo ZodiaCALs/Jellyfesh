@@ -8,7 +8,8 @@ own. It comes with every Jellyfesh app from v0.0.7 and updates with it;
 the same plugin is also published as a separate download
 (`org.jellyfesh.customize`, signed with the Jellyfesh release key).
 Customize is part of **Jellyfesh Pro**. How it works inside:
-`plugins/customize/README.md` and ADR-0020.
+`plugins/customize/README.md` and ADR-0020; how the apps read, show and
+record its shortcut keys: [`docs/shortcut-keys.md`](../shortcut-keys.md).
 
 ## What it is
 
@@ -73,7 +74,7 @@ the key it has now:
 
 Click the key and press the new one, alone or with Ctrl, Alt and Shift (⌃, ⌥, ⇧
 and ⌘ on a Mac). **Esc** leaves it as it was, **Backspace** takes the key away,
-and **Reset** brings back the app's own. The new key works at once, while you try
+and **Use Default** brings back the app's own. The new key works at once, while you try
 it; **Keep** keeps it, as with a look.
 
 * **A key another command has:** Jellyfesh says which, and **Replace** gives the
