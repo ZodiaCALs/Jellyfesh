@@ -56,6 +56,23 @@ fn until_said(
     (events, said)
 }
 
+/// Plays a list whose service fails after the first page, and lets no song start (each one that does
+/// asks for the rest). The list's request, the events until it ends early, and what it said there.
+fn end_early(env: &Env, knobs: &Knobs) -> (CommandId, Vec<Event>, Arc<CollectionLoadingUpdate>) {
+    knobs.hold_audio.store(true, Ordering::SeqCst);
+    let id = env.core.send(play(playlist()));
+    let (events, said) = until_said(env, id, |l| l.done);
+    assert!(until(Duration::from_secs(10), || queue_len(env) == 200));
+    (id, events, said)
+}
+
+/// What Load the Rest sends.
+fn load_the_rest(env: &Env) -> CommandId {
+    env.core.send(Command::Refresh {
+        page: RefreshPage::Songs,
+    })
+}
+
 /// Nothing is an error while a list waits: no alert, no failed command.
 fn assert_calm(events: &[Event]) {
     let loud = |e: &&Event| matches!(e, Event::Error { .. } | Event::CommandFailed { .. });
@@ -231,8 +248,7 @@ fn the_rest_of_a_list_can_be_asked_for() {
     let knobs = knobs(300);
     let (env, server, waits) = waiting_env(&knobs);
     knobs.answer_later([Trouble::Status(500), Trouble::Busy(None)]);
-    let id = env.core.send(play(playlist()));
-    let (events, said) = until_said(&env, id, |l| l.done);
+    let (id, events, said) = end_early(&env, &knobs);
     assert_calm(&events);
     assert_eq!(
         said.notice,
@@ -242,13 +258,7 @@ fn the_rest_of_a_list_can_be_asked_for() {
         }),
         "waiting does not mend this"
     );
-    assert!(until(Duration::from_secs(10), || queue_len(&env) == 200));
-    let load_the_rest = || {
-        env.core.send(Command::Refresh {
-            page: RefreshPage::Songs,
-        })
-    };
-    load_the_rest();
+    load_the_rest(&env);
     let (_, said) = until_said(&env, id, |_| true);
     assert_eq!((said.loaded, said.total, said.done), (200, Some(300), false));
     assert_eq!(said.notice, None, "at once");
@@ -260,7 +270,7 @@ fn the_rest_of_a_list_can_be_asked_for() {
     assert!(until(Duration::from_secs(10), || queue_len(&env) == 300));
     // Nothing is left: a Refresh asks for nothing more of it.
     let asked = server.count("/browse");
-    let check = load_the_rest();
+    let check = load_the_rest(&env);
     let events = wait_for(
         &env.events,
         Duration::from_secs(10),
@@ -268,6 +278,45 @@ fn the_rest_of_a_list_can_be_asked_for() {
     );
     assert!(loading(&events, id).is_empty());
     assert_eq!(server.count("/browse"), asked);
+    knobs.hold_audio.store(false, Ordering::SeqCst);
+}
+
+/// Load the Rest while the core asks by itself, quietly, because a song starts: when that does not
+/// help, the list goes on for the person at once.
+#[test]
+fn the_rest_can_be_asked_for_while_the_core_asks() {
+    let knobs = knobs(300);
+    let (env, server, waits) = waiting_env(&knobs);
+    knobs.answer_later([Trouble::Status(500), Trouble::Status(500)]);
+    let (id, ..) = end_early(&env, &knobs);
+    let asked = server.count("/browse");
+    knobs.hold_later.store(true, Ordering::SeqCst);
+    knobs.hold_audio.store(false, Ordering::SeqCst);
+    while !until(Duration::from_secs(2), || server.count("/browse") > asked) {
+        env.core.send(Command::Next);
+    }
+    let refresh = load_the_rest(&env);
+    let events = wait_for(
+        &env.events,
+        Duration::from_secs(10),
+        |e| matches!(e, Event::Refreshed { request, .. } if *request == refresh),
+    );
+    assert!(loading(&events, id).is_empty(), "the service has not answered");
+    knobs.hold_later.store(false, Ordering::SeqCst);
+    let (events, said) = until_said(&env, id, |_| true);
+    assert_calm(&events);
+    assert_eq!(
+        (said.loaded, said.total, said.done, said.notice.clone()),
+        (200, Some(300), false, None)
+    );
+    until_said(&env, id, |l| l.done && l.notice.is_none());
+    assert!(until(Duration::from_secs(10), || queue_len(&env) == 300));
+    assert_eq!(
+        server.count("/browse"),
+        asked + 2,
+        "once quietly, once for the person"
+    );
+    assert!(waits.waiting().is_empty());
 }
 
 /// A service that named its time is left alone until then, also when the person asks.
@@ -282,9 +331,7 @@ fn the_rest_waits_for_the_services_time() {
     assert_eq!(said.notice, Some(busy()));
     let asked = server.count("/browse");
     env.run(Command::Next, |e| plays(e, "Song 1"));
-    env.core.send(Command::Refresh {
-        page: RefreshPage::Songs,
-    });
+    load_the_rest(&env);
     let (events, said) = until_said(&env, id, |l| l.done);
     assert_calm(&events);
     assert_eq!((said.loaded, said.notice.clone()), (200, Some(busy())));

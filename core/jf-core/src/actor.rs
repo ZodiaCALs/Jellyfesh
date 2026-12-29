@@ -312,6 +312,9 @@ struct Growing {
     /// What is left, while its source does not answer (ADR-0053): it is asked
     /// for with the next song, or when the person says so.
     left: Option<Left>,
+    /// The person said so before `left` was known: while the list was asked
+    /// for quietly, or as it was given up.
+    asked: bool,
 }
 
 /// A page's Refresh waiting for parts the actor hears about (ADR-0044):
@@ -2939,6 +2942,7 @@ impl Actor {
                             uids,
                             loading,
                             left: None,
+                            asked: false,
                         });
                     }
                     // It is in, or nothing of it plays: nothing more of it is wanted.
@@ -3423,28 +3427,40 @@ impl Actor {
                 .uids
                 .extend(self.shared.write_queue().extend_arriving(tracks));
         }
+        let asked = std::mem::take(&mut growing.asked);
+        let mut go_on = false;
         match rest {
             None => {}
             Some(Rest::Coming) => self.growing = Some(growing),
             Some(Rest::Left(left)) => {
                 growing.left = Some(left);
                 self.growing = Some(growing);
+                go_on = asked;
             }
         }
         if added {
             self.queue_changed();
             self.rearm();
         }
+        if go_on {
+            self.go_on_loading(true);
+        }
     }
 
     /// Goes on with the list that plays, if its source did not answer the
     /// last time (ADR-0053): by itself with the next song and when the network
     /// is back, or because the person `asked` for it (Load the Rest, any
-    /// Refresh).
+    /// Refresh). Asked while the list is read and nobody sees it, it goes on
+    /// for the person once it turns out that something is left.
     fn go_on_loading(&mut self, asked: bool) {
-        if let Some(growing) = &mut self.growing
-            && let Some(left) = &growing.left
-            && (asked || left.by_itself)
+        let Some(growing) = &mut self.growing else {
+            return;
+        };
+        let Some(left) = &growing.left else {
+            growing.asked |= asked && !growing.loading.is_shown();
+            return;
+        };
+        if (asked || left.by_itself)
             && self
                 .sources
                 .go_on(growing.request, &left.reading, &growing.loading, asked)

@@ -60,8 +60,9 @@ politely, once per change of its words, not at every count.
   be loading. So "hide on `done`" is for updates without a `notice` only.
 * **Load the Rest** sends `Refresh { page: Songs }`. Any Refresh goes on with a list
   that was left; this one asks for nothing else. The core answers at once with state 1
-  for the same `request`, then goes on through this table. Its `Refreshed` event needs
-  no handling.
+  for the same `request`, then goes on through this table. When a song has just started
+  and the core is asking by itself, state 1 comes only if that did not help; if it did,
+  the songs simply join the queue. Its `Refreshed` event needs no handling.
 * **Cancel** works as before, for every list: the songs that came stay.
 * An update for another `request` replaces the one shown. A `done` for a request that
   is not shown changes nothing, unless it has a `notice`.

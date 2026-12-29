@@ -84,6 +84,8 @@ struct Knobs {
     hold: AtomicBool,
     /// A page after the first waits while this is set.
     hold_later: AtomicBool,
+    /// The songs' audio waits while this is set: nothing starts to play.
+    hold_audio: AtomicBool,
     /// The liked songs fail (HTTP 500).
     likes_fail: AtomicBool,
     /// The next answers to `/browse`: to any page, and to pages after the first.
@@ -168,7 +170,12 @@ fn paged_server(knobs: Arc<Knobs>) -> TestServer {
                 "headers": [],
                 "expires_at_ms": in_an_hour(),
             })),
-            "/stream/song.flac" => Response::ranged(request, &audio, "audio/flac"),
+            "/stream/song.flac" => {
+                while knobs.hold_audio.load(Ordering::SeqCst) {
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+                Response::ranged(request, &audio, "audio/flac")
+            }
             "/lyrics" if request.query("id").as_deref() == Some("s0") => {
                 Response::json(json!({ "format": "lrc", "text": "[00:01.00]An invented line\n" }))
             }
