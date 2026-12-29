@@ -72,8 +72,8 @@ golden test):
 | `Settings` | Settings | ⌘, | Ctrl+, | Ctrl+, | Ctrl+, |
 | `Back` (closes Now Playing first) | Back | Esc | Esc, Alt+← | Esc | Esc |
 
-In a browser on a Mac each Ctrl key is ⌘, with Ctrl as its second key; Open Mini
-Player is ⌥⌘M there, as ⌘M minimises.
+In a browser on a Mac, ⌘ takes the place of Ctrl in the last column, and the same key
+with Ctrl works as well; Open Mini Player is ⌥⌘M there, as ⌘M minimises.
 
 Every app carries out **every command of its list**, also the ones that had no
 key: a person can give them one.
@@ -154,13 +154,14 @@ const answer = JSON.parse(
 );                                                                 // or { type: 'no_key' }, { type: 'reset' }
 ```
 
-The names are in snake case there: commands `play_pause`, `mini_player`; answers `waiting`,
-`cancelled`, `done`, `in_use`, `refused`; reasons `unknown_key`, `text_editing`,
-`navigation`, `system`, `browser`, `app`. The page resolves its own look, so
+The names are in snake case there: commands `play_pause`, `mini_player`; answers
+`waiting`, `cancelled`, `done`, `in_use`, `refused`; reasons `unknown_key`,
+`text_editing`, `navigation`, `system`, `browser`, `app`. The page resolves its own look, so
 `lookInputs` (`lib/state/look.svelte.ts`) has two more inputs, `mac` and
 `shortcuts`: `JSON.parse(jf.look_shortcuts(schema, settings))`, kept with the
 plugin's look exactly as its `font` is, for the look that shows and for the one
-being tried. `LookValue` gets `shortcuts`.
+being tried. `LookValue` gets `shortcuts`. `schema` is always
+`JSON.stringify(plugin.info.settings_schema)`, as `look_font_family` takes it.
 
 ## Reading a key press
 
@@ -190,9 +191,9 @@ From `NSEvent` in a local monitor of `.keyDown`:
   `Backspace`; 117 `Delete`; 123 `Left`; 124 `Right`; 125 `Down`; 126 `Up`; 115
   `Home`; 119 `End`; 116 `PageUp`; 121 `PageDown`; F1 to F20: 122, 120, 99, 118,
   96, 97, 98, 100, 101, 109, 103, 111, 105, 107, 113, 106, 64, 79, 80, 90.
-* Every other key, with `held` as `.command` while ⌘ is down and nothing else:
-  `key` is `characters(byApplyingModifiers: held)`, `shifted` the same with
-  `.shift` too, and `latin` is `characters(byApplyingModifiers: .command)`. A
+* Every other key by its characters: `key` is `characters(byApplyingModifiers: [])`,
+  or with `[.command]` while ⌘ is down, whatever else is held; `shifted` is the same
+  with `.shift` added; `latin` is `characters(byApplyingModifiers: [.command])`. A
   layout may have other characters while ⌘ is held (a Russian one its Latin
   letters, "Dvorak – QWERTY ⌘" the QWERTY ones), and the menus go by those.
 * `modifierFlags`: only `.control`, `.command`, `.option` and `.shift` count, not
@@ -204,9 +205,9 @@ From `KeyRoutedEventArgs` in `PreviewKeyDown` and `KeyDown`:
 
 * `VirtualKey.Back` is `Backspace`. `Space`, `Enter`, `Tab`, `Escape`, `Delete`,
   `Insert`, the arrows, `Home`, `End`, `PageUp`, `PageDown` and `F1` to `F24` are
-  their own names (`e.Key.ToString()`). `Shift`, `Control` and
-  `Menu` with their left and right ones, `LeftWindows`, `RightWindows`,
-  `CapitalLock` and `NumberKeyLock` are `Shift`.
+  their own names (`e.Key.ToString()`). `Shift`, `Control` and `Menu` with their
+  left and right ones, `LeftWindows`, `RightWindows`, `CapitalLock` and
+  `NumberKeyLock` are `Shift`.
 * Every other key: `MapVirtualKeyW((uint)e.Key, 2)` (`MAPVK_VK_TO_CHAR`), whose
   low word is the character; 0 is none, and the top bit marks a dead key: `key`
   is empty for both. Windows names letters and digits by what they are on the
@@ -217,7 +218,8 @@ From `KeyRoutedEventArgs` in `PreviewKeyDown` and `KeyDown`:
 
 ### Linux (GTK 4)
 
-From the `gdk::KeyEvent` of an `EventControllerKey` (`current_event()`):
+From the `gdk::KeyEvent` of an `EventControllerKey`
+(`keys.current_event().and_then(|e| e.downcast::<gdk::KeyEvent>().ok())`):
 
 ```rust
 fn pressed(event: &gdk::KeyEvent) -> PressedKey {
@@ -321,9 +323,9 @@ by the event alone. Leave an event alone while `isComposing` is true.
    `Look` event.
 
 **What stays the app's own**, outside the list, and nobody can record: on the Mac
-⌘O, ⇧⌘O, ⌘N and ⌘J and the system's own; on Windows Alt+↑, Alt+↓ and Delete in the queue
-and in playlists, and the keyboard's Back key; on Linux Ctrl+?, Ctrl+Q and Ctrl+W;
-the media keys. Esc still closes sheets, menus and dialogs whatever Back's key is.
+⌘O, ⇧⌘O, ⌘N and ⌘J and the system's own; on Windows Alt+↑, Alt+↓ and Delete in the
+queue and in playlists, and the keyboard's Back key; on Linux Ctrl+?, Ctrl+Q and
+Ctrl+W; the media keys. Esc still closes sheets, menus and dialogs whatever Back's key is.
 Now Playing closes with Back's key, so its own handlers of Esc go.
 
 **The Mac's menus.** A key with ⌘ is the menu item's: each item gets the first of
@@ -374,10 +376,10 @@ The settings form gets a new kind of property: `"type": "string"`, `"format":
 for each of the 31, so **every app needs this before v0.1.2 ships**.
 
 A property of this kind is shown **only when `plugin_shortcuts` has a row for its
-name** (`ShortcutRow.setting`): on Android there are none, so the group's heading
-goes too, and Jellyfesh Web has none for Downloads. The heading, the title and the
-description come from the localised schema, as for every setting, in the schema's
-order.
+name** (`ShortcutRow.setting`). Jellyfesh Web has none for Downloads. Android has
+none at all: let its `SettingsSchema.field()` give no field for the format, and the
+group's heading goes with them. The heading, the title and the description come from
+the localised schema, as for every setting, in the schema's order.
 
 At rest a row has:
 
@@ -463,7 +465,8 @@ in every language.
   bindings are generated, and Kotlin's compiled; nothing calls these there yet.
 * **Linux:** the reading above, with real key presses in a GTK 4.14 window on a
   virtual X display: US, German, French (AZERTY) and Russian layouts, the keypad with
-  Num Lock on and off, AltGr, a dead key, Shift+Tab. Not on Wayland.
+  Num Lock on and off, AltGr, a dead key, Shift+Tab. That ran as a Python script with
+  the same steps; the Rust above is type-checked with gtk4-rs 0.11. Not on Wayland.
 * **The web:** `pressed_key` with real key presses in Chromium on Linux, on the same
   four layouts, with and without its layout map; the Mac's ⌥ characters, Firefox
   and Safari only from what they document, in unit tests.
