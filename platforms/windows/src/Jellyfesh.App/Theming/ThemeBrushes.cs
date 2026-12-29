@@ -95,8 +95,29 @@ internal static class ThemeBrushes
         resources["MenuFlyoutPresenterBorderBrush"] = Solid["JfLineSoft"];
         resources["FlyoutBorderThemeBrush"] = Solid["JfLineSoft"];
 
-        // WinUI's own controls (switches, round marks, check boxes, sliders, progress) in the theme's
-        // accent, never the system's blue (docs/ui.md, "The accent").
+        ApplyToControls(resources);
+
+        // Their edge's thickness and radius r-lg are in Styles/Controls.xaml: values XAML types itself.
+        ApplyPanel();
+
+        // The Luminous field: four large glows at the theme hue over the sky, as strong as
+        // field.aurora-strength (Jellyfesh.Drawing.AuroraField, shared with the tests).
+        var strength = TokenValues.Number("Field.AuroraStrength");
+        for (var i = 0; i < AuroraField.Glows.Count; i++)
+        {
+            resources[$"JfAuroraGlow{i + 1}"] = Aurora(AuroraField.Glows[i], strength);
+        }
+
+        ApplySurfaces();
+    }
+
+    /// <summary>
+    /// WinUI's own controls in the theme's colours, never the system's blue (docs/ui.md, "The accent"): put into
+    /// the application's resources, and into a dialog's own, whose controls would find WinUI's first.
+    /// </summary>
+    public static void ApplyToControls(ResourceDictionary resources)
+    {
+        // Switches, round marks, check boxes, sliders and progress in the accent.
         foreach (var (state, fill) in new[] { ("", "JfAccent"), ("PointerOver", "JfAccentHover"), ("Pressed", "JfAccentPress") })
         {
             foreach (var key in AccentFills)
@@ -140,21 +161,8 @@ internal static class ThemeBrushes
         resources["FocusStrokeColorInnerBrush"] = Solid["JfSky"];
         resources["SystemControlFocusVisualPrimaryBrush"] = Solid["JfAccentText"];
         resources["SystemControlFocusVisualSecondaryBrush"] = Solid["JfSky"];
-        // Their edge's thickness and radius r-lg are in Styles/Controls.xaml: values XAML types itself.
-        ApplyPanel();
-
-        // The Luminous field: four large glows at the theme hue over the sky, as strong as
-        // field.aurora-strength (Jellyfesh.Drawing.AuroraField, shared with the tests).
-        var strength = TokenValues.Number("Field.AuroraStrength");
-        for (var i = 0; i < AuroraField.Glows.Count; i++)
-        {
-            resources[$"JfAuroraGlow{i + 1}"] = Aurora(AuroraField.Glows[i], strength);
-        }
-
-        ApplySurfaces();
     }
 
-    /// <summary>Shows <paramref name="palette"/>; crossfades unless <paramref name="instant"/>.</summary>
     /// <summary>
     /// Restyles every brush for <paramref name="palette"/>: at once, over dur-4, or over dur-1 when
     /// <paramref name="quick"/> (reduced motion).

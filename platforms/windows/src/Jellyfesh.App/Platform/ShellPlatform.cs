@@ -199,6 +199,12 @@ internal sealed class ShellPlatform(Window window, ILocalizer l) : IShellPlatfor
             dialog.PrimaryButtonStyle = (Style)resources["JfAccentPillStyle"];
         }
 
+        // In the app's own theme: a popup has Windows', and WinUI's controls in it (a field, a switch) its accent.
+        Theming.ThemeBrushes.ApplyToControls(dialog.Resources);
+        var page = (FrameworkElement)window.Content;
+        void Follow(FrameworkElement sender, object args) => dialog.RequestedTheme = sender.ActualTheme;
+        Follow(page, page);
+        page.ActualThemeChanged += Follow;
         _open = dialog;
         try
         {
@@ -206,6 +212,7 @@ internal sealed class ShellPlatform(Window window, ILocalizer l) : IShellPlatfor
         }
         finally
         {
+            page.ActualThemeChanged -= Follow;
             _open = null;
         }
     }
