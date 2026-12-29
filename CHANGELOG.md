@@ -105,7 +105,11 @@ busy service, and sessions for Jellyfesh Pro codes with a new control panel
 - **Between two lines of lyrics** every line turned bright, sung ones too.
 - **Linux:** Previous and Next were greyed out in the mini player; the player
   bar's heart moved with every line sung; long lines were cut off in Desktop
-  Lyrics.
+  Lyrics; tinted shadows glowed on GTK 4.14 (Ubuntu 24.04) with a graphics
+  card; Now Playing's panes had almost no width on Wayland desktops without
+  GNOME's settings; Space pressed the button clicked last again instead of
+  playing or pausing; and Customize's Text Size reached only part of the
+  text.
 - **Android:** a long line in the lyrics bar ran over the controls, words
   without a time of their own were missing from word-timed lines, "No Lyrics"
   flashed between songs, and the keyboard's focus reached covered pages.

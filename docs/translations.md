@@ -583,6 +583,6 @@ Busy, of a service, is 混み合っています / 繁忙 / 忙碌.
 | {service} is busy. The rest will load by itself. | {service} が混み合っています。続きは自動で読み込みます。 | {service} 当前繁忙，Jellyfesh 会自动继续加载。 | {service} 目前忙碌，Jellyfesh 會自動繼續載入。 |
 | {service} can’t be reached. The rest will load by itself. | {service} に接続できません。続きは自動で読み込みます。 | 无法连接到 {service}，Jellyfesh 会自动继续加载。 | 無法連線到 {service}，Jellyfesh 會自動繼續載入。 |
 | {loaded} of {total} songs are in the queue. | {total} 曲中 {loaded} 曲がキューにあります。 | {total} 首歌曲中的 {loaded} 首已加入播放队列。 | {total} 首歌曲中的 {loaded} 首已加入播放佇列。 |
-| {loaded} songs are in the queue. (1: “1 song is in the queue.”) | {loaded} 曲がキューにあります。 | {loaded} 首歌曲已加入播放队列。 | {loaded} 首歌曲已加入播放佇列。 |
+| {loaded} songs are in the queue. (1: “{loaded} song is in the queue.”) | {loaded} 曲がキューにあります。 | {loaded} 首歌曲已加入播放队列。 | {loaded} 首歌曲已加入播放佇列。 |
 | The rest will load when the next song starts. | 残りは、次の曲が始まるときに読み込みます。 | 下一首开始播放时会加载其余歌曲。 | 下一首開始播放時會載入其餘歌曲。 |
 | Load the Rest | 残りを読み込む | 加载其余歌曲 | 載入其餘歌曲 |
