@@ -2192,7 +2192,7 @@ impl Actor {
             let Some(item) = self.shared.read_queue().current() else {
                 break;
             };
-            match self.resolve(&item) {
+            match self.resolve(&item, false) {
                 Ok(Resolution::Ready(play)) => {
                     if self.buffering_uid != Some(item.uid) {
                         self.set_buffering(None);
@@ -2360,8 +2360,14 @@ impl Actor {
     /// source track is resolved ahead (so gapless joins and crossfades work
     /// across source tracks) and armed once its URL is there.
     fn lookahead(&mut self) -> Option<PlayItem> {
-        let item = self.shared.read_queue().peek_next(Advance::Auto)?;
-        match self.resolve(&item) {
+        let (current, item) = {
+            let q = self.shared.read_queue();
+            (q.current_uid(), q.peek_next(Advance::Auto))
+        };
+        // Streams of entries that were next, or were passed over, are not wanted any more.
+        self.sources
+            .only_resolve(&[current, item.as_ref().map(|i| i.uid)]);
+        match self.resolve(&item?, true) {
             Ok(Resolution::Ready(play)) => Some(play),
             Ok(Resolution::Pending) | Err(_) => None,
         }
@@ -2400,6 +2406,7 @@ impl Actor {
         self.pending_start = None;
         self.set_buffering(None);
         self.armed_next = None;
+        self.sources.only_resolve(&[]);
         self.anchor = stopped_anchor(self.anchor.track_generation);
         self.publish_playback();
         self.set_now_playing(None);
@@ -2622,7 +2629,7 @@ impl Actor {
     /// Resolves a queue entry to the engine's play item and display data. A
     /// source track is `Pending` until its plugin has given its stream URL
     /// (asking for it the first time).
-    fn resolve(&mut self, item: &QueueItem) -> Result<Resolution, CoreError> {
+    fn resolve(&mut self, item: &QueueItem, later: bool) -> Result<Resolution, CoreError> {
         match &item.track {
             TrackRef::Source(track) => {
                 if let Some(path) = self.shared.finished.file(&track.plugin, &track.id) {
@@ -2633,7 +2640,7 @@ impl Actor {
                     };
                     return Ok(Resolution::Ready(self.resolve_local(&file)?.0));
                 }
-                match self.sources.stream(item.uid, track)? {
+                match self.sources.stream(item.uid, track, later)? {
                     Some(source) => Ok(Resolution::Ready(source_play_item(item.uid, track, source))),
                     None => Ok(Resolution::Pending),
                 }
@@ -2969,7 +2976,7 @@ impl Actor {
         &mut self,
         uid: u64,
         asked: StreamingQuality,
-        result: Result<(HttpSource, crate::sources::StreamFacts), String>,
+        result: Result<(HttpSource, crate::sources::StreamFacts), crate::sources::NoStream>,
     ) {
         let current = self.shared.read_queue().current_uid();
         if asked != self.sources.level() {
@@ -2993,6 +3000,15 @@ impl Actor {
             self.radio_entry_failed(uid);
         }
         if self.pending_start == Some(uid) && current == Some(uid) {
+            if let Err(error) = &result
+                && error.busy
+            {
+                // Paused meanwhile: Play asks again.
+                if self.status == Status::Playing {
+                    self.source_stayed_busy(&error.text);
+                }
+                return;
+            }
             if let Err(error) = result {
                 // Like a file that cannot be opened: say why, move on.
                 self.pending_start = None;
@@ -3003,7 +3019,7 @@ impl Actor {
                     .map(|i| describe(&i.track))
                     .unwrap_or_default();
                 self.shared.emit(Event::Error {
-                    message: format!("skipping {what}: {error}"),
+                    message: format!("skipping {what}: {}", error.text),
                 });
                 self.failures += 1;
                 if self.failures > self.shared.read_queue().len() {
@@ -3034,6 +3050,50 @@ impl Actor {
         } else if result.is_err() {
             // Radio's songs that would not start went: it refills.
             self.radio_check();
+        }
+    }
+
+    /// The current entry's service was busy for a minute (ADR-0053). Its other
+    /// songs would fare no better, so none of them is tried in its place: the
+    /// next entry that needs another service, or none, plays. Without one the
+    /// music stops here, and Play asks again.
+    fn source_stayed_busy(&mut self, why: &str) {
+        self.pending_start = None;
+        let (what, other) = {
+            let q = self.shared.read_queue();
+            let Some(current) = q.current() else {
+                return;
+            };
+            let TrackRef::Source(busy) = &current.track else {
+                return;
+            };
+            let other = q.up_next(q.len()).into_iter().find(|entry| match &entry.track {
+                TrackRef::Source(track) => {
+                    track.plugin != busy.plugin
+                        || self.shared.finished.file(&track.plugin, &track.id).is_some()
+                }
+                TrackRef::Library(_) | TrackRef::File(_) => true,
+            });
+            (describe(&current.track), other)
+        };
+        let message = match other {
+            Some(_) => format!("skipping {what}: {why}"),
+            None => format!("{what} did not start. {why}"),
+        };
+        self.shared.emit(Event::Error { message });
+        let Some(other) = other else {
+            self.stop_playback(Status::Stopped);
+            return;
+        };
+        let _ = self.shared.write_queue().jump_to(other.uid);
+        self.queue_changed();
+        if self.status == Status::Playing
+            && let Err(e) = self.start_current()
+        {
+            self.shared.emit(Event::Error {
+                message: e.to_string(),
+            });
+            self.stop_playback(Status::Stopped);
         }
     }
 

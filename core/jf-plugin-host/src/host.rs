@@ -787,7 +787,20 @@ impl PluginHost {
 
     /// `playback.resolve-stream`. The URL must be on the plugin's allowlist.
     pub fn resolve_stream(&self, id: &str, item: Item, quality: Quality) -> Reply<StreamInfo> {
-        self.call(id, Some(Capability::ResolveStream), move |ctx| {
+        self.resolve_stream_unless(id, item, quality, None)
+    }
+
+    /// `playback.resolve-stream`, dropped before it starts once `cancel` is
+    /// set: someone who presses Next five times wants the stream of the last
+    /// song, not five of them (as [`PluginHost::search_unless`]).
+    pub fn resolve_stream_unless(
+        &self,
+        id: &str,
+        item: Item,
+        quality: Quality,
+        cancel: Option<Cancel>,
+    ) -> Reply<StreamInfo> {
+        self.call_unless(id, Some(Capability::ResolveStream), cancel, move |ctx| {
             let budget = Budget::call(&ctx.runtime.limits);
             let item = wit::Item::from(item);
             // API 1.4 plugins that list levels above lossless are asked

@@ -386,3 +386,161 @@ fn lists_for_something_else_wait_too() {
     assert!(until(Duration::from_secs(10), || waits.waiting().is_empty()));
     assert_eq!(queue_len(&env), 300);
 }
+
+fn source_song(n: usize) -> TrackRef {
+    TrackRef::Source(jf_core::SourceTrack {
+        plugin: CATALOG.into(),
+        id: format!("s{n}"),
+        title: format!("Song {n}"),
+        artist: Some("Invented Band".into()),
+        album: None,
+        duration_ms: Some(5_000),
+        artwork_url: None,
+        isrc: None,
+        artist_id: None,
+        album_id: None,
+    })
+}
+
+fn play_songs(tracks: Vec<TrackRef>) -> Command {
+    Command::PlayTracks { tracks, start: 0 }
+}
+
+fn plays(event: &Event, title: &str) -> bool {
+    matches!(event, Event::NowPlaying(Some(now)) if now.title == title)
+}
+
+/// The songs whose streams were asked for, in order.
+fn asked_for(server: &TestServer) -> Vec<String> {
+    let requests = server.with_path("/resolve");
+    requests.iter().map(|r| r.query("id").unwrap()).collect()
+}
+
+/// A song whose service is busy starts when it answers; it is not skipped, and nothing is said:
+/// the player shows that it is loading.
+#[test]
+fn a_song_waits_for_its_busy_source() {
+    let knobs = knobs(0);
+    let (env, server, waits) = waiting_env(&knobs);
+    knobs
+        .stream_trouble
+        .lock()
+        .unwrap()
+        .extend([("s0", Trouble::Busy(None)), ("s0", Trouble::Busy(Some(3)))]);
+    env.core.send(play_songs(vec![source_song(0), source_song(1)]));
+    let mut events = wait_for(&env.events, Duration::from_secs(30), |e| {
+        matches!(e, Event::Buffering { buffering: true, .. })
+    });
+    pass(&waits, 2);
+    pass(&waits, 5);
+    events.extend(wait_for(&env.events, Duration::from_secs(30), |e| {
+        plays(e, "Song 0")
+    }));
+    assert_calm(&events);
+    assert_eq!(env.core.snapshot().playback.status, Status::Playing);
+    let asked = asked_for(&server);
+    assert_eq!(asked.iter().filter(|id| *id == "s0").count(), 3);
+    assert!(until(Duration::from_secs(10), || {
+        asked_for(&server).iter().filter(|id| *id == "s1").count() == 1
+    }));
+}
+
+/// The service stays busy: its other songs are left alone, and a file plays instead. With nothing
+/// else to play the music stops, says why, and Play asks again.
+#[test]
+fn a_service_that_stays_busy_does_not_cost_the_whole_queue() {
+    let knobs = knobs(0);
+    let (env, server, waits) = waiting_env(&knobs);
+    let file = env.dir.path().join("Tone.wav");
+    sine_wav(&file, 440.0, 5.0);
+    let stays_busy = || {
+        let troubles = [("s0", Trouble::Busy(None)); 5];
+        knobs.stream_trouble.lock().unwrap().extend(troubles);
+    };
+    let give_up = || {
+        for wait in [2, 5, 15, 30] {
+            pass(&waits, wait);
+        }
+        let events = wait_for(&env.events, Duration::from_secs(30), |e| {
+            matches!(e, Event::Error { .. })
+        });
+        match events.last() {
+            Some(Event::Error { message }) => message.clone(),
+            _ => unreachable!(),
+        }
+    };
+    stays_busy();
+    env.core.send(play_songs(vec![
+        source_song(0),
+        source_song(1),
+        source_song(2),
+        TrackRef::File(file),
+    ]));
+    let message = give_up();
+    assert!(
+        message.starts_with("skipping") && message.ends_with("Paged Service is busy. Try again in a minute."),
+        "{message}"
+    );
+    wait_for(&env.events, Duration::from_secs(30), |e| plays(e, "Tone"));
+    assert!(
+        !asked_for(&server).contains(&"s2".to_owned()),
+        "the busy service is left alone"
+    );
+
+    stays_busy();
+    env.core.send(play_songs(vec![source_song(0), source_song(1)]));
+    let message = give_up();
+    assert!(
+        message.contains("did not start. Paged Service is busy."),
+        "{message}"
+    );
+    assert!(until(Duration::from_secs(10), || {
+        env.core.snapshot().playback.status == Status::Stopped
+    }));
+    let current = env.core.snapshot().queue.current.clone().unwrap();
+    assert!(
+        matches!(&current.track, TrackRef::Source(t) if t.id == "s0"),
+        "{current:?}"
+    );
+    env.run(Command::Play, |e| plays(e, "Song 0"));
+}
+
+/// Next, Next, Next: only the song they end at, and the one after it, are asked for.
+#[test]
+fn songs_passed_over_are_not_asked_for() {
+    let knobs = knobs(0);
+    let (env, server, _waits) = waiting_env(&knobs);
+    knobs.hold.store(true, Ordering::SeqCst);
+    env.core.send(play_songs((0..10).map(source_song).collect()));
+    assert!(until(Duration::from_secs(10), || server.count("/resolve") == 1));
+    for _ in 0..5 {
+        env.core.send(Command::Next);
+    }
+    // All of them came through before the service answers.
+    let check = env.core.send(Command::Refresh {
+        page: RefreshPage::Songs,
+    });
+    wait_for(
+        &env.events,
+        Duration::from_secs(10),
+        |e| matches!(e, Event::Refreshed { request, .. } if *request == check),
+    );
+    knobs.hold.store(false, Ordering::SeqCst);
+    wait_for(&env.events, Duration::from_secs(30), |e| plays(e, "Song 5"));
+    assert!(until(Duration::from_secs(10), || server.count("/resolve") == 3));
+    assert_eq!(asked_for(&server), ["s0", "s5", "s6"]);
+}
+
+/// The same song again, in another list or twice in one, plays from the address it has.
+#[test]
+fn a_song_that_plays_again_keeps_its_address() {
+    let knobs = knobs(0);
+    let (env, server, _waits) = waiting_env(&knobs);
+    for _ in 0..2 {
+        env.run(play_songs(vec![source_song(0), source_song(0)]), |e| {
+            plays(e, "Song 0")
+        });
+    }
+    std::thread::sleep(Duration::from_millis(200));
+    assert_eq!(asked_for(&server), ["s0"]);
+}

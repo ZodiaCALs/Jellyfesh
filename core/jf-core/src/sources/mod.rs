@@ -30,7 +30,7 @@ mod fetch;
 mod reading;
 mod search;
 
-use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
+use std::collections::{BTreeSet, HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -39,7 +39,7 @@ use std::time::Duration;
 use crossbeam_channel::{Sender, unbounded};
 use jf_engine::{HttpSource, StreamResolver};
 use jf_lyrics::LyricDoc;
-use jf_plugin_host::patience::Hold;
+use jf_plugin_host::patience::{Hold, Patience};
 use jf_plugin_host::presets;
 use jf_plugin_host::trust::TrustList;
 use jf_plugin_host::{
@@ -126,7 +126,7 @@ pub(crate) enum SourcesMsg {
         /// The app's level when it was asked for: a result for a level
         /// changed meanwhile is asked for again.
         asked: crate::types::StreamingQuality,
-        result: Result<(HttpSource, StreamFacts), String>,
+        result: Result<(HttpSource, StreamFacts), NoStream>,
     },
     /// The items of a collection to queue: all of them, or (to play) the
     /// first pages, with the rest following as `CollectionMore`.
@@ -201,6 +201,34 @@ pub(crate) struct StreamFacts {
     pub codec: Option<String>,
     /// Nominal bitrate, for the format line.
     pub bitrate_kbps: Option<u32>,
+}
+
+/// Why a source gave no stream.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct NoStream {
+    /// For people.
+    pub text: String,
+    /// The service is busy, and stayed busy for a minute (ADR-0053): the song
+    /// is not at fault, and the next one would fare no better.
+    pub busy: bool,
+}
+
+/// A stream being asked for.
+#[derive(Debug)]
+struct Resolving {
+    /// Set when nobody wants it any more.
+    cancel: jf_plugin_host::Cancel,
+    /// The plugin and its song.
+    song: (String, String),
+}
+
+/// A stream a plugin gave for a queue entry.
+#[derive(Debug, Clone)]
+struct Stream {
+    source: HttpSource,
+    facts: StreamFacts,
+    /// The plugin and its song.
+    song: (String, String),
 }
 
 /// What to do with a fetched collection.
@@ -314,6 +342,40 @@ impl Ctx {
             .get(&track.plugin, &track.id, &[HostKind::Track])
             .filter(|i| i.kind == HostKind::Track)
             .unwrap_or_else(|| convert::track_item(track))
+    }
+
+    /// Asks a plugin for a stream, and again while its service is busy, as
+    /// long as someone waits for a song (ADR-0053). A service that cannot be
+    /// reached is not waited for: another song may play from the device.
+    fn stream_of(
+        &self,
+        host: &PluginHost,
+        plugin: &str,
+        item: &Item,
+        level: crate::types::StreamingQuality,
+        cancel: &jf_plugin_host::Cancel,
+    ) -> Result<jf_plugin_host::StreamInfo, CallError> {
+        let mut patience = Patience::brief();
+        loop {
+            let level = crate::quality::host_quality(level);
+            let reply = host.resolve_stream_unless(plugin, item.clone(), level, Some(cancel.clone()));
+            let error = match wait(&reply, RESOLVE_WAIT) {
+                Ok(info) => return Ok(info),
+                Err(error) => error,
+            };
+            self.note(&error);
+            if Hold::of(&error) != Some(Hold::Busy) {
+                return Err(error);
+            }
+            let Some(wait) = patience.next(self.host.retry_after(plugin), self.waits.chance()) else {
+                return Err(error);
+            };
+            tracing::info!(%plugin, ?wait, "a song waits for its busy source");
+            let stop = || cancel.is_cancelled() || self.closing.is_cancelled();
+            if !self.waits.wait(wait, stop) {
+                return Err(CallError::Cancelled);
+            }
+        }
     }
 
     /// A plugin's links (ADR-0018); none when it declares none.
@@ -624,13 +686,13 @@ pub(crate) struct Sources {
     refresher: Option<Arc<Refresher>>,
     /// Resolved stream URLs by queue uid, oldest first in `stream_order`,
     /// with what their plugin said about them.
-    streams: HashMap<u64, (HttpSource, StreamFacts)>,
+    streams: HashMap<u64, Stream>,
     stream_order: VecDeque<u64>,
     /// The level streams are asked for (ADR-0026 §1): the app's, Auto
     /// resolved for the network.
     level: crate::types::StreamingQuality,
-    /// Queue uids whose stream is being resolved.
-    resolving: HashSet<u64>,
+    /// The streams being resolved, by queue uid.
+    resolving: HashMap<u64, Resolving>,
     version: u64,
     published: Option<Arc<SourcesSnapshot>>,
     /// The core's finished downloads, for rows made without a plugin host.
@@ -700,7 +762,7 @@ impl Sources {
             streams: HashMap::new(),
             stream_order: VecDeque::new(),
             level: crate::types::StreamingQuality::Lossless,
-            resolving: HashSet::new(),
+            resolving: HashMap::new(),
             version: 0,
             published: None,
             finished: shared.finished.clone(),
@@ -1804,13 +1866,21 @@ impl Sources {
 
     /// The stream URL of a source track in the queue when it is resolved;
     /// otherwise starts resolving it (once) and returns `None`. Fails when
-    /// its plugin cannot stream at all.
-    pub(crate) fn stream(&mut self, uid: u64, track: &SourceTrack) -> Result<Option<HttpSource>, CoreError> {
+    /// its plugin cannot stream at all. `later`: the entry after the current
+    /// one, which waits behind what the person waits for.
+    pub(crate) fn stream(
+        &mut self,
+        uid: u64,
+        track: &SourceTrack,
+        later: bool,
+    ) -> Result<Option<HttpSource>, CoreError> {
         let ctx = self.require()?.clone();
-        if let Some((source, facts)) = self.streams.get(&uid)
-            && !expiring(source)
-        {
-            let (source, level) = (source.clone(), facts.level);
+        let song = (track.plugin.clone(), track.id.clone());
+        let known = self.streams.get(&uid).filter(|s| !expiring(&s.source)).cloned();
+        if let Some(stream) = known.or_else(|| self.stream_of_song(&song)) {
+            let level = stream.facts.level;
+            let source = stream.source.clone();
+            self.keep_stream(uid, stream);
             self.register(&ctx, uid, track, level);
             return Ok(Some(source));
         }
@@ -1825,59 +1895,98 @@ impl Sources {
                 info.name
             )));
         }
-        if !self.resolving.insert(uid) {
+        // The same song twice in a row: the second has the first one's address once that is here.
+        let same = later && self.resolving.values().any(|r| r.song == song);
+        if same || self.resolving.contains_key(&uid) {
             return Ok(None);
         }
         let item = ctx.track_item(track);
         let plugin = track.plugin.clone();
         let asked = self.level;
         let level = self.level_for(&track.plugin);
-        let spawned = std::thread::Builder::new().name("jf-resolve".into()).spawn({
-            let ctx = ctx.clone();
+        let cancel = jf_plugin_host::Cancel::new();
+        std::thread::Builder::new().name("jf-resolve".into()).spawn({
+            let (ctx, cancel) = (ctx.clone(), cancel.clone());
             move || {
-                let result = wait(
-                    &ctx.host
-                        .resolve_stream(&plugin, item, crate::quality::host_quality(level)),
-                    RESOLVE_WAIT,
-                )
-                .map(|info| {
-                    // The codec and bitrate hints are kept for the format line.
-                    let facts = StreamFacts {
-                        level,
-                        codec: info.codec.clone(),
-                        bitrate_kbps: info.bitrate_kbps,
-                    };
-                    (convert::http_source(info), facts)
-                })
-                .map_err(|e| {
-                    ctx.note(&e);
-                    e.to_string()
-                });
+                let host = if later {
+                    ctx.host.in_background()
+                } else {
+                    ctx.host.clone()
+                };
+                let result = ctx.stream_of(&host, &plugin, &item, level, &cancel);
+                if cancel.is_cancelled() {
+                    return; // nobody waits for it
+                }
+                let result = result
+                    .map(|info| {
+                        // The codec and bitrate hints are kept for the format line.
+                        let facts = StreamFacts {
+                            level,
+                            codec: info.codec.clone(),
+                            bitrate_kbps: info.bitrate_kbps,
+                        };
+                        (convert::http_source(info), facts)
+                    })
+                    .map_err(|e| {
+                        let busy = Hold::of(&e) == Some(Hold::Busy);
+                        NoStream {
+                            text: match busy {
+                                true => ctx.failure(&plugin, &e),
+                                false => e.to_string(),
+                            },
+                            busy,
+                        }
+                    });
                 ctx.send(SourcesMsg::Resolved { uid, asked, result });
             }
-        });
-        if let Err(e) = spawned {
-            self.resolving.remove(&uid);
-            return Err(e.into());
-        }
+        })?;
+        self.resolving.insert(uid, Resolving { cancel, song });
         Ok(None)
     }
 
-    /// Keeps a resolved stream for its queue entry.
-    pub(crate) fn resolved(
-        &mut self,
-        uid: u64,
-        result: Result<(HttpSource, StreamFacts), String>,
-    ) -> Result<(), String> {
-        self.resolving.remove(&uid);
-        let resolved = result?;
-        if self.streams.insert(uid, resolved).is_none() {
+    /// A stream another queue entry of the same song has, while its URL is
+    /// good: the song on repeat, or again in another list, asks for nothing.
+    /// A URL without a last moment may be older than anyone knows.
+    fn stream_of_song(&self, song: &(String, String)) -> Option<Stream> {
+        self.streams
+            .values()
+            .find(|s| s.song == *song && s.source.expires_at_ms.is_some() && !expiring(&s.source))
+            .cloned()
+    }
+
+    /// Stops asking for the streams of entries other than these: the person
+    /// went on, or the queue changed.
+    pub(crate) fn only_resolve(&mut self, wanted: &[Option<u64>]) {
+        self.resolving.retain(|uid, resolving| {
+            let keep = wanted.contains(&Some(*uid));
+            if !keep {
+                resolving.cancel.cancel();
+            }
+            keep
+        });
+    }
+
+    fn keep_stream(&mut self, uid: u64, stream: Stream) {
+        if self.streams.insert(uid, stream).is_none() {
             self.stream_order.push_back(uid);
         }
         while self.stream_order.len() > STREAM_CACHE {
             if let Some(old) = self.stream_order.pop_front() {
                 self.streams.remove(&old);
             }
+        }
+    }
+
+    /// Keeps a resolved stream for its queue entry.
+    pub(crate) fn resolved(
+        &mut self,
+        uid: u64,
+        result: Result<(HttpSource, StreamFacts), NoStream>,
+    ) -> Result<(), NoStream> {
+        let resolving = self.resolving.remove(&uid);
+        let (source, facts) = result?;
+        if let Some(Resolving { song, .. }) = resolving {
+            self.keep_stream(uid, Stream { source, facts, song });
         }
         Ok(())
     }
@@ -1890,7 +1999,7 @@ impl Sources {
 
     /// What the plugin said about the stream of a queue entry.
     pub(crate) fn facts(&self, uid: u64) -> Option<&StreamFacts> {
-        self.streams.get(&uid).map(|(_, facts)| facts)
+        self.streams.get(&uid).map(|s| &s.facts)
     }
 
     /// The app's level streams are asked for (Auto resolved).
@@ -1961,19 +2070,13 @@ impl StreamResolver for Refresher {
             .map(|(_, plugin, item, level)| (plugin.clone(), item.clone(), *level))
             .ok_or_else(|| "this stream is not from an online source".to_owned())?;
         tracing::debug!(%plugin, uid = id, "resolving a stream again");
-        // At the level it plays at: the engine goes on where it is in the same file.
-        wait(
-            &self
-                .ctx
-                .host
-                .resolve_stream(&plugin, item, crate::quality::host_quality(level)),
-            RESOLVE_WAIT,
-        )
-        .map(convert::http_source)
-        .map_err(|e| {
-            self.ctx.note(&e);
-            e.to_string()
-        })
+        // At the level it plays at: the engine goes on where it is in the same file. What it has
+        // of the song plays on while a busy service keeps this waiting.
+        let cancel = jf_plugin_host::Cancel::new();
+        self.ctx
+            .stream_of(&self.ctx.host, &plugin, &item, level, &cancel)
+            .map(convert::http_source)
+            .map_err(|e| e.to_string())
     }
 }
 
