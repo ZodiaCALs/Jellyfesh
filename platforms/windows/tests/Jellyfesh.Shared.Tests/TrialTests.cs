@@ -66,6 +66,9 @@ public class TrialTests
         Assert.Equal(AppearancePreference.Dark, h.Core.LastSent<CoreCommand.TrySettings>().Settings.Appearance);
         page.ShowRomanization = !page.ShowRomanization;
         Assert.IsType<CoreCommand.TrySettings>(h.Core.Sent[^1]);
+        Assert.True(page.LyricsGradual); // Gradual Change (ADR-0051), on by default
+        page.LyricsGradual = false;
+        Assert.False(h.Core.LastSent<CoreCommand.TrySettings>().Settings.LyricsGradual);
         Assert.DoesNotContain(h.Core.Sent, c => c is CoreCommand.SetSettings);
 
         h.Emit(new CoreEvent.Trial(Tried(1)));

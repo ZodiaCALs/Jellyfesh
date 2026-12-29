@@ -407,6 +407,12 @@
   <data name="Appearance_LyricsCentre.Content" xml:space="preserve">
     <value>置中</value>
   </data>
+  <data name="Appearance_LyricsGradual.Hint" xml:space="preserve">
+    <value>歌詞行逐漸變亮和變暗，逐字填色的邊緣柔和，上下兩端的歌詞逐漸淡出。</value>
+  </data>
+  <data name="Appearance_LyricsGradual.Label" xml:space="preserve">
+    <value>漸變</value>
+  </data>
   <data name="Appearance_LyricsHint.Text" xml:space="preserve">
     <value>歌詞來自歌曲的標籤，以及歌曲旁邊的 .lrc、.ttml 和 .vtt 檔案。歌詞附有翻譯和羅馬拼音時才會顯示。</value>
   </data>

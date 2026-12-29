@@ -601,8 +601,8 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- Lyrics: Lyrics Size, Lyrics Alignment, Show Translations, Show Romanization (they live only here). -->
-                    <Border Style="{StaticResource SettingsGroup}">
+                    <!-- Lyrics: Lyrics Size, Lyrics Alignment, Show Translations, Show Romanization, Gradual Change (ADR-0051), the bar and the desktop's (they live only here). -->
+                    <Border x:Name="LyricsGroup" Style="{StaticResource SettingsGroup}">
                         <StackPanel Spacing="12">
                             <TextBlock x:Uid="Appearance_Lyrics" Style="{StaticResource CardHeading}" Text="Lyrics" />
                             <controls:SettingRow>
@@ -626,6 +626,7 @@
                             </controls:SettingRow>
                             <controls:SwitchRow x:Uid="Appearance_Translation" Label="Show Translations" IsOn="{x:Bind ViewModel.ShowTranslation, Mode=TwoWay}" />
                             <controls:SwitchRow x:Uid="Appearance_Romanization" Label="Show Romanization" IsOn="{x:Bind ViewModel.ShowRomanization, Mode=TwoWay}" />
+                            <controls:SwitchRow x:Uid="Appearance_LyricsGradual" Label="Gradual Change" Hint="Lines brighten and dim gradually, words fill with a soft edge, and lines fade at the top and bottom." IsOn="{x:Bind ViewModel.LyricsGradual, Mode=TwoWay}" />
                             <controls:SwitchRow x:Uid="Appearance_LyricsBar" Label="Show Lyrics Bar" Hint="The line being sung, under the song's title in the player bar." IsOn="{x:Bind ViewModel.ShowLyricsBar, Mode=TwoWay}" />
                             <controls:SwitchRow x:Uid="Appearance_DesktopLyrics" Label="Desktop Lyrics" Hint="The line being sung and the next one, in a window that stays above other apps." IsOn="{x:Bind ViewModel.DesktopLyrics, Mode=TwoWay}" />
                             <TextBlock x:Uid="Appearance_LyricsHint" Style="{StaticResource JfSecondaryBodyText}" Text="Lyrics come from the song's tags and from .lrc, .ttml and .vtt files next to it. Translations and romanizations appear when the lyrics include them." />

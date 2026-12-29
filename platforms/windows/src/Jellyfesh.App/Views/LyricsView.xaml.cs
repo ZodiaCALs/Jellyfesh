@@ -52,7 +52,7 @@ public sealed partial class LyricsView : UserControl
         };
         Scroller.AddHandler(PointerWheelChangedEvent, new PointerEventHandler((_, _) => PauseFollow()), handledEventsToo: true);
         Scroller.AddHandler(KeyDownEvent, new KeyEventHandler(OnScrollerKey), handledEventsToo: true);
-        LayoutUpdated += (_, _) => _edges?.Update(TokenValues.Number("Lyrics.Fade"));
+        LayoutUpdated += (_, _) => FadeEdges();
         Scroller.IsTabStop = !Presenter.IsSynced;
     }
 
@@ -285,15 +285,24 @@ public sealed partial class LyricsView : UserControl
         ApplyLyricsSettings();
     }
 
-    /// <summary>The Lyrics size and alignment settings, applied live; the line being sung goes back to its place at once.</summary>
+    /// <summary>The Lyrics size and alignment settings and Gradual Change, applied live; the line being sung goes back to its place at once.</summary>
     private void ApplyLyricsSettings()
     {
         var size = Math.Round(_widthSize * NowPlayingMotion.LyricsScale(_app.Settings.LyricsSize));
         var align = _app.Settings.LyricsAlign;
         _lineSize = size;
-        ForEachLine(view => view.SetLayout(size, align));
+        var gradual = _app.Settings.LyricsGradual;
+        ForEachLine(view =>
+        {
+            view.SetLayout(size, align);
+            view.Gradual = gradual;
+        });
+        FadeEdges();
         DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => Follow(animate: false)); // once the lines have their new heights
     }
+
+    /// <summary>The lines fade out over the pane's top and bottom, over twice as much of it with Gradual Change (ADR-0051).</summary>
+    private void FadeEdges() => _edges?.Update(LyricsLook.Fade(_app.Settings.LyricsGradual));
 
     private void OnElementPrepared(ItemsRepeater sender, ItemsRepeaterElementPreparedEventArgs args)
     {
@@ -303,6 +312,7 @@ public sealed partial class LyricsView : UserControl
         }
 
         view.ReduceMotion = _app.ReduceMotion;
+        view.Gradual = _app.Settings.LyricsGradual;
         view.SetLayout(_lineSize, _app.Settings.LyricsAlign);
         view.SetLook(_look);
         view.PlayRequested += OnPlayRequested;

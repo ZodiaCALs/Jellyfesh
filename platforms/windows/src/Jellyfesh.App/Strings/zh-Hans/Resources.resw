@@ -407,6 +407,12 @@
   <data name="Appearance_LyricsCentre.Content" xml:space="preserve">
     <value>居中</value>
   </data>
+  <data name="Appearance_LyricsGradual.Hint" xml:space="preserve">
+    <value>歌词行逐渐变亮和变暗，逐字填充的边缘柔和，上下两端的歌词逐渐淡出。</value>
+  </data>
+  <data name="Appearance_LyricsGradual.Label" xml:space="preserve">
+    <value>渐变</value>
+  </data>
   <data name="Appearance_LyricsHint.Text" xml:space="preserve">
     <value>歌词来自歌曲的标签，以及歌曲旁边的 .lrc、.ttml 和 .vtt 文件。歌词附有翻译和罗马字时才会显示。</value>
   </data>

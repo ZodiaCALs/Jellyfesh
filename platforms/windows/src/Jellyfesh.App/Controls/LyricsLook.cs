@@ -1,3 +1,4 @@
+using Jellyfesh.App.Theming;
 using Jellyfesh.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
@@ -33,6 +34,16 @@ internal sealed record LyricsLook(FontWeight Weight, Brush Highlight)
     public static Brush BarHighlight(LookState look) => LookRules.Highlight(look) is (HighlightInk.Custom, var rgb)
         ? new SolidColorBrush(Rgb(rgb))
         : (Brush)Application.Current.Resources["JfAccentText"];
+
+    /// <summary>Gradual Change (ADR-0051): how long a line's colours take when it becomes the current one or stops being it; dur-1 with reduced motion.</summary>
+    public static TimeSpan Change(bool gradual, bool reduceMotion) =>
+        reduceMotion ? TokenValues.Duration(1) : gradual ? TimeSpan.FromMilliseconds(TokenValues.Number("Lyrics.ChangeGradualMs")) : TokenValues.Duration(2);
+
+    /// <summary>How soft the edge of the sung part of a word is, in ems: sharp without Gradual Change.</summary>
+    public static double Edge(bool gradual) => gradual ? TokenValues.Number("Lyrics.SweepEdge") : 0;
+
+    /// <summary>The share of the pane's height over which the lines fade out at its top and at its bottom.</summary>
+    public static double Fade(bool gradual) => TokenValues.Number(gradual ? "Lyrics.FadeGradual" : "Lyrics.Fade");
 
     private static Color Rgb(uint rgb) => Color.FromArgb(255, (byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
 }

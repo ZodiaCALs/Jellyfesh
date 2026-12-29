@@ -45,6 +45,7 @@ public sealed partial class LyricLineView : Button
 
     private SweepState? _sweep;
     private LyricsLook? _look;
+    private bool _gradual;
     private LyricsAlign _align;
     private double _size = 30;
     private bool _pointedAt;
@@ -82,11 +83,22 @@ public sealed partial class LyricLineView : Button
     /// <summary>Reduced motion: the current line lights as a whole, and colours change over dur-1.</summary>
     public bool ReduceMotion { get; set; }
 
+    /// <summary>Gradual Change (ADR-0051): colours change slowly, and a word fills with a soft edge.</summary>
+    public bool Gradual
+    {
+        get => _gradual;
+        set
+        {
+            _gradual = value;
+            _text.Edge = LyricsLook.Edge(value);
+        }
+    }
+
     /// <summary>It can be played from: a line of synced lyrics.</summary>
     private bool IsTimed => Line?.StartMs is not null;
 
-    /// <summary>How long a line's colours take to change when it becomes the current one or stops being it (dur-2).</summary>
-    private TimeSpan Change => TokenValues.Duration(ReduceMotion ? 1 : 2);
+    /// <summary>How long a line's colours take to change when it becomes the current one or stops being it.</summary>
+    private TimeSpan Change => LyricsLook.Change(Gradual, ReduceMotion);
 
     /// <summary>The size of the text and where it starts: the Lyrics settings and the pane's width.</summary>
     public void SetLayout(double size, LyricsAlign align)

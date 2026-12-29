@@ -219,6 +219,10 @@ public sealed partial class SettingsViewModel : PageViewModel
     [ObservableProperty]
     private bool _showRomanization;
 
+    /// <summary>Gradual Change (ADR-0051): lines brighten and dim slowly, words fill with a soft edge, lines fade out over more of the pane.</summary>
+    [ObservableProperty]
+    private bool _lyricsGradual = true;
+
     /// <summary>Show Lyrics Bar: the line being sung in the player bar.</summary>
     [ObservableProperty]
     private bool _showLyricsBar = true;
@@ -656,6 +660,8 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     partial void OnShowRomanizationChanged(bool value) => TryLooks(s => s with { ShowRomanization = value });
 
+    partial void OnLyricsGradualChanged(bool value) => TryLooks(s => s with { LyricsGradual = value });
+
     partial void OnShowLyricsBarChanged(bool value) => TryLooks(s => s with { ShowLyricsBar = value });
 
     partial void OnDesktopLyricsChanged(bool value) => Change(s => s with { DesktopLyrics = value });
@@ -1076,6 +1082,7 @@ public sealed partial class SettingsViewModel : PageViewModel
             SelectedIcon = Icons.FirstOrDefault(i => i.Id == s.AppIcon) ?? Icons[0];
             ShowTranslation = s.ShowTranslation;
             ShowRomanization = s.ShowRomanization;
+            LyricsGradual = s.LyricsGradual;
             ShowLyricsBar = s.ShowLyricsBar;
             DesktopLyrics = s.DesktopLyrics;
             CanInstallPlugins = state.Sources.CanInstallPlugins;

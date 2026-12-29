@@ -407,6 +407,12 @@
   <data name="Appearance_LyricsCentre.Content" xml:space="preserve">
     <value>Centre</value>
   </data>
+  <data name="Appearance_LyricsGradual.Hint" xml:space="preserve">
+    <value>Lines brighten and dim gradually, words fill with a soft edge, and lines fade at the top and bottom.</value>
+  </data>
+  <data name="Appearance_LyricsGradual.Label" xml:space="preserve">
+    <value>Gradual Change</value>
+  </data>
   <data name="Appearance_LyricsHint.Text" xml:space="preserve">
     <value>Lyrics come from the song's tags and from .lrc, .ttml and .vtt files next to it. Translations and romanizations appear when the lyrics include them.</value>
   </data>

@@ -2,6 +2,7 @@ using System.ComponentModel;
 using Jellyfesh.App.Shell;
 using Jellyfesh.App.Theming;
 using Jellyfesh.Drawing;
+using Jellyfesh.ViewModels;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -43,6 +44,12 @@ public sealed partial class LyricsBarLine : StackPanel
         Children.Add(_text);
         Children.Add(_translation);
         ApplyType();
+        Loaded += (_, _) =>
+        {
+            AppHost.App.PropertyChanged += OnAppChanged;
+            _text.Edge = LyricsLook.Edge(AppHost.App.Settings.LyricsGradual);
+        };
+        Unloaded += (_, _) => AppHost.App.PropertyChanged -= OnAppChanged;
     }
 
     /// <summary>The bar's line (LyricsBarPresenter.Line or Next), or null for none.</summary>
@@ -95,6 +102,15 @@ public sealed partial class LyricsBarLine : StackPanel
     {
         _sweep = sweep;
         ApplyInk(TimeSpan.Zero);
+    }
+
+    /// <summary>Gradual Change (ADR-0051): one line has no more of it than the soft edge of a word.</summary>
+    private void OnAppChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(AppViewModel.Settings))
+        {
+            _text.Edge = LyricsLook.Edge(AppHost.App.Settings.LyricsGradual);
+        }
     }
 
     private void OnLineChanged(LyricLineViewModel? old)

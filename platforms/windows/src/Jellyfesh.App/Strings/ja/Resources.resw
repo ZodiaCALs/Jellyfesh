@@ -407,6 +407,12 @@
   <data name="Appearance_LyricsCentre.Content" xml:space="preserve">
     <value>中央揃え</value>
   </data>
+  <data name="Appearance_LyricsGradual.Hint" xml:space="preserve">
+    <value>行がゆっくり明るくなって暗くなり、単語はやわらかな境目で塗られ、上下の端で行が薄れます。</value>
+  </data>
+  <data name="Appearance_LyricsGradual.Label" xml:space="preserve">
+    <value>なめらかに変化</value>
+  </data>
   <data name="Appearance_LyricsHint.Text" xml:space="preserve">
     <value>歌詞は曲のタグと、曲と同じ場所にある .lrc・.ttml・.vtt ファイルから読み込みます。翻訳とローマ字は歌詞に含まれている場合に表示されます。</value>
   </data>

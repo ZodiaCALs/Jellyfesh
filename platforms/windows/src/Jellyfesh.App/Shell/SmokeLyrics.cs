@@ -61,6 +61,11 @@ internal sealed class SmokeLyrics(MainWindow window, SmokeScreenshots shots)
         await AtAsync(33_300, "dark");
         await shots.SetAppearanceAsync(AppearancePreference.Light);
 
+        // Gradual Change off (ADR-0051): a sharp edge, and lines that fade out over half as much of the pane.
+        await GradualAsync(false);
+        await AtAsync(5250, "gradual-off");
+        await GradualAsync(true);
+
         // Reduce Motion: the whole line is lit at once.
         AppHost.App.SetSystemPreferences(isDark: false, reducesMotion: true);
         await AtAsync(5250, "still");
@@ -69,6 +74,12 @@ internal sealed class SmokeLyrics(MainWindow window, SmokeScreenshots shots)
         await Task.Delay(600);
         await BarsAsync();
         AppLog.Write($"smoke test: {_layouts.Count} lyric lines kept their layout while they were sung");
+    }
+
+    private static async Task GradualAsync(bool on)
+    {
+        AppHost.Services.Send(new CoreCommand.SetSettings(AppHost.App.Settings with { LyricsGradual = on }));
+        await SmokeTest.UntilAsync(() => AppHost.App.Settings.LyricsGradual == on, "Gradual Change changes");
     }
 
     private static async Task<bool> PlayAsync()
