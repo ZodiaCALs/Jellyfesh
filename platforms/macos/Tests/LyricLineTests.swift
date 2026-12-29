@@ -25,13 +25,13 @@ final class LyricLineDrawingTests: XCTestCase {
     }
 
     /// The line at a time, drawn in these inks; nil: before it begins, all of it in one ink.
-    private func line(_ setting: Setting, at ms: UInt32?, sung: Color, unsung: Color) -> some View {
+    private func line(_ setting: Setting, at ms: UInt32?, sung: Color, unsung: Color, edge: CGFloat = 0) -> some View {
         let words = Fixture.words(setting.words, from: 1_000, each: 500, joined: setting.joined)
         let song = TimedLyrics([Fixture.line(setting.text, 1_000, 60_000, words: words)])
         let line = song.document.lines[0]
         let sweep = ms.flatMap { LyricSweep(line: line, index: 0, timeline: song.timeline, atMs: $0, moving: false) }
-        return LyricLineText(pieces: LyricPiece.pieces(of: line), ink: sung, unsung: unsung, sweep: sweep,
-                             rows: setting.rows)
+        return LyricLineText(pieces: LyricPiece.pieces(of: line), inks: LyricInks(ink: sung, unsung: unsung),
+                             sweep: sweep, rows: setting.rows, edge: edge)
             .font(.system(size: setting.size, weight: setting.weight))
             .frame(width: setting.rows == nil ? nil : setting.width)
             .environment(store)
@@ -75,14 +75,24 @@ final class LyricLineDrawingTests: XCTestCase {
 
     /// The line is drawn in one ink before it begins, in the middle of its words and once it is sung: its
     /// letters are in the same places each time. Only along the edge of the part sung, where the two
-    /// copies meet, may a column of pixels a row differ.
+    /// copies meet, may a column of pixels a row differ. Along a soft edge they add up to the one ink.
     func testALineKeepsItsBreaksAndItsSizeWhileItIsSung() throws {
+        try keepsItsLetters(edge: 0)
+    }
+
+    func testALineWithASoftEdgeIsAsStrongThereAsElsewhere() throws {
+        try keepsItsLetters(edge: Tokens.Lyrics.sweepEdge)
+    }
+
+    /// `edge`: in letters' sizes.
+    private func keepsItsLetters(edge: Double) throws {
         for setting in Self.settings {
             let still = try picture(of: line(setting, at: nil, sung: .black, unsung: .black))
             XCTAssertGreaterThan(still.bytes.filter { $0 > 128 }.count, 50, "\(setting.name): nothing drawn")
             let end = 1_000 + UInt32(setting.words.count) * 500
             for ms in [1_000, 1_250, 1_500, 1_730, 2_000, end - 100, end + 500] {
-                let sung = try picture(of: line(setting, at: ms, sung: .black, unsung: .black))
+                let sung = try picture(of: line(setting, at: ms, sung: .black, unsung: .black,
+                                                edge: setting.size * CGFloat(edge)))
                 XCTAssertEqual(sung.width, still.width, "\(setting.name) at \(ms)")
                 XCTAssertEqual(sung.height, still.height, "\(setting.name) at \(ms)")
                 guard sung.width == still.width, sung.height == still.height else { continue }
@@ -116,6 +126,26 @@ final class LyricLineDrawingTests: XCTestCase {
         let word = CGFloat(try XCTUnwrap(columns.sung.max()) - XCTUnwrap(columns.sung.min()))
         let edge = CGFloat(try XCTUnwrap(half.sung.max()) - XCTUnwrap(half.sung.min()))
         XCTAssertEqual(edge / word, 0.5, accuracy: 0.1)
+    }
+
+    /// Half way through a word the red turns into the blue over 0.8 of the letters' size.
+    func testASoftEdgeTurnsOneInkIntoTheOther() throws {
+        let wide = Setting(words: ["mmmmmm", "mmmm"], width: 700)
+        let (red, blue) = (Color(.sRGB, red: 1, green: 0, blue: 0), Color(.sRGB, red: 0, green: 0, blue: 1))
+        func mixed(_ edge: CGFloat) throws -> Set<Int> {
+            let drawn = try picture(of: line(wide, at: 1_250, sung: red, unsung: blue, edge: edge))
+            var columns = Set<Int>()
+            for y in 0..<drawn.height {
+                for x in 0..<drawn.width where drawn.value(x, y, 3) > 200 {
+                    if drawn.value(x, y, 0) > 40, drawn.value(x, y, 2) > 40 { columns.insert(x) }
+                }
+            }
+            return columns
+        }
+        XCTAssertLessThanOrEqual(try mixed(0).count, 2, "a sharp edge")
+        let soft = try mixed(32)
+        XCTAssertGreaterThan(soft.count, 12)
+        XCTAssertLessThanOrEqual(try XCTUnwrap(soft.max()) - XCTUnwrap(soft.min()), 32)
     }
 
     /// Where the picture is red (sung) and blue: the pixels' columns or rows.
