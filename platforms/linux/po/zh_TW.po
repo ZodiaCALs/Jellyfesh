@@ -3328,7 +3328,7 @@ msgstr ""
 #: src/ui/pro.rs:231 src/ui/prosignin.rs:62
 #, no-c-format
 msgid "Not Now"
-msgstr "以後再說"
+msgstr "稍後再說"
 
 #: src/ui/pro.rs:269
 #, no-c-format

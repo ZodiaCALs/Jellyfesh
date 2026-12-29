@@ -3392,7 +3392,7 @@ msgstr ""
 #: src/ui/pro.rs:231 src/ui/prosignin.rs:62
 #, no-c-format
 msgid "Not Now"
-msgstr "後で"
+msgstr "今はしない"
 
 #: src/ui/pro.rs:269
 #, no-c-format
