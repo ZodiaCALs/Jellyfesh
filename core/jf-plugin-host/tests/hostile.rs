@@ -523,17 +523,19 @@ fn the_rate_limit_holds() {
 /// longer than a call may, and the call goes on.
 #[test]
 fn waiting_for_the_rate_limit_is_not_the_calls_own_time() {
+    // The 50 requests themselves have all of this, which is much for a slow machine too.
+    let wall = Duration::from_secs(4);
     let env = Env::with_limits(Limits {
-        wall: Duration::from_millis(1500),
+        wall,
         pacing: Duration::from_secs(30),
         ..test_limits()
     });
     let server = TestServer::start(|_| Response::new(200, "pong"));
-    env.install("net-attacker", &net_manifest(20), NET, Some(&server.url()));
+    env.install("net-attacker", &net_manifest(8), NET, Some(&server.url()));
     let (page, elapsed) = timed(|| recv(env.host.browse(NET, None, page(1))));
     assert_eq!(page.unwrap().items[0].title, "sent 50 refused 0 busy 0");
-    // The first 20 at once, then 20 a second.
-    assert!(elapsed >= Duration::from_millis(1400), "took {elapsed:?}");
+    // The first 8 at once, then 8 a second: more than 5 seconds of waiting.
+    assert!(elapsed > wall, "took {elapsed:?}");
 }
 
 /// How long the service asks to be left alone reaches the caller beside the
