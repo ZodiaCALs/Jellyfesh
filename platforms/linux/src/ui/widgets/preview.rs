@@ -388,6 +388,10 @@ pub enum Picture {
     Sidebar,
     TopBar,
     Rail,
+    /// The mini player's window in its layouts (ADR-0049).
+    MiniCard,
+    MiniCover,
+    MiniBar,
 }
 
 mod pv {
@@ -531,6 +535,9 @@ impl Preview {
             Picture::Sidebar | Picture::TopBar | Picture::Rail => {
                 self.navigation(snapshot, &colors(dark_now(), None), dw, dh);
             }
+            Picture::MiniCard | Picture::MiniCover | Picture::MiniBar => {
+                self.mini_player(snapshot, &colors(dark_now(), None), dw, dh);
+            }
             Picture::Glass => {}
         }
         snapshot.restore();
@@ -632,6 +639,64 @@ impl Preview {
                 bar(left + i as f32 * (side + gap), y, side, side, 4.0, &cover);
             }
             y += side + gap;
+        }
+    }
+
+    /// The mini player over a desktop: its cover, and its lines and buttons
+    /// where the layout has them.
+    fn mini_player(&self, snapshot: &gtk::Snapshot, c: &Colors, w: f32, h: f32) {
+        snapshot.append_color(&pick(c, "field.sky"), &graphene::Rect::new(0.0, 0.0, w, h));
+        let (surface, ink) = (pick(c, "glass.cloud"), pick(c, "ink.ink-30"));
+        let accent = pick(c, "accent.accent");
+        let part = |x: f32, y: f32, width: f32, height: f32, radius: f32, color: &gdk::RGBA| {
+            fill(snapshot, graphene::Rect::new(x, y, width, height), radius, color);
+        };
+        let cover = |x: f32, y: f32, side: f32, radius: f32| {
+            let at = graphene::Rect::new(x, y, side, side);
+            let stops = [
+                gsk::ColorStop::new(0.0, pick(c, "accent.accent-hover")),
+                gsk::ColorStop::new(1.0, accent),
+            ];
+            snapshot.push_rounded_clip(&rounded(at, radius));
+            snapshot.append_linear_gradient(
+                &at,
+                &graphene::Point::new(x, y),
+                &graphene::Point::new(x + side, y + side),
+                &stops,
+            );
+            snapshot.pop();
+        };
+        // Previous, play and next around `x`.
+        let buttons = |x: f32, y: f32, side: &gdk::RGBA, play: &gdk::RGBA| {
+            part(x - 13.0, y - 2.0, 4.0, 4.0, 2.0, side);
+            part(x - 4.0, y - 4.0, 8.0, 8.0, 4.0, play);
+            part(x + 9.0, y - 2.0, 4.0, 4.0, 2.0, side);
+        };
+        match self.imp().picture.get() {
+            Picture::MiniCover => {
+                let side = 50.0;
+                let (x, y) = ((w - side) / 2.0, (h - side) / 2.0);
+                cover(x, y, side, 7.0);
+                let white = gdk::RGBA::WHITE.with_alpha(0.9);
+                part(x + 12.0, y + 30.0, side - 24.0, 3.0, 1.5, &white);
+                buttons(w / 2.0, y + 41.0, &white, &white);
+            }
+            Picture::MiniBar => {
+                let (x, y) = (7.0, (h - 18.0) / 2.0);
+                part(x, y, w - 14.0, 18.0, 5.0, &surface);
+                cover(x + 3.0, y + 3.0, 12.0, 3.0);
+                part(x + 20.0, y + 5.0, 26.0, 3.0, 1.5, &ink);
+                part(x + 20.0, y + 10.0, 18.0, 3.0, 1.5, &ink);
+                buttons(w - 26.0, h / 2.0, &ink, &accent);
+            }
+            _ => {
+                let (x, y) = (12.0, (h - 34.0) / 2.0);
+                part(x, y, w - 24.0, 34.0, 6.0, &surface);
+                cover(x + 5.0, y + 5.0, 24.0, 4.0);
+                part(x + 35.0, y + 7.0, 34.0, 3.0, 1.5, &ink);
+                part(x + 35.0, y + 13.0, 24.0, 3.0, 1.5, &ink);
+                buttons(x + 49.0, y + 25.0, &ink, &accent);
+            }
         }
     }
 

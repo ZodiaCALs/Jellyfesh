@@ -79,6 +79,32 @@ wider (`Settings::navigation`), and how Home is laid out
 * To try one from a script: `gapplication action org.jellyfesh.Jellyfesh command
   "'navigation:top-bar'"` (`sidebar`, `rail`), `"'home-layout:compact'"`.
 
+## The mini player (v0.1.2, ADR-0049)
+
+A window of its own (`src/ui/miniwindow.rs`), drawn at the lengths the core has
+for it (`LookSnapshot::mini_window`) by `widgets/miniview.rs`, whose parts
+`logic/miniwindow.rs` places. Its shape is drawn: the window itself is clear.
+
+* **On X11** the app places its windows (`src/ui/x11.rs`, with x11rb beside
+  GTK): the mini player opens where it was (`mini-player-place` in the data
+  folder), every edge can be dragged, and it hides at the screen's edge
+  (`src/ui/miniedge.rs`). Moving it is the window manager's, which keeps the
+  pointer meanwhile and says nothing when it lets go: the app looks every 60 ms
+  whether the button is up.
+  * Hidden, the window is as good as clear and takes no clicks: some window
+    managers keep a strip of every window on the screen.
+  * It counts as used by the keyboard, and does not hide, while its focus ring
+    shows; a click alone, which also makes it the active window, does not keep
+    it.
+  * Without a compositor the window is cut to its outline (the SHAPE
+    extension), without smooth edges.
+* **On Wayland** no app can place its windows: the desktop chooses where it
+  opens, only the right and bottom edges can be dragged, Keep on Top… stands
+  beside Close and opens the desktop's window menu, and Hide at the Screen's
+  Edge is not offered.
+* To picture one from a script: `"'mini-player-look:cover capsule large'"` with
+  the action `command`.
+
 ## The Flatpak's permissions
 
 `platforms/linux/packaging/org.jellyfesh.Jellyfesh.json` asks for:

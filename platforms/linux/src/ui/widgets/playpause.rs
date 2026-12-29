@@ -124,6 +124,13 @@ impl PlayPause {
         g
     }
 
+    /// The size of the glyph's box, in px.
+    pub fn set_pixel_size(&self, size: i32) {
+        if self.imp().size.replace(size) != size {
+            self.queue_resize();
+        }
+    }
+
     pub fn is_playing(&self) -> bool {
         self.imp().playing.get()
     }

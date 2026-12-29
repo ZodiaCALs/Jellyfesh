@@ -14,7 +14,7 @@ use std::time::Duration;
 
 use adw::prelude::*;
 use gtk::glib;
-use jf_core::{Command, EqSettings, ReplayGainMode, ScanStatus, Settings};
+use jf_core::{Command, EqSettings, MiniPlayerSize, ReplayGainMode, ScanStatus, Settings};
 
 use crate::logic::appearance::{self as look, ACCENT_HUES};
 use crate::logic::{eq, format, layout, playback, quality, radio};
@@ -703,54 +703,7 @@ pub fn appearance_page() -> gtk::Box {
     lyrics_group.add(&desktop_lyrics);
     p.append(&lyrics_group);
 
-    // Mini Player (ADR-0026 §4).
-    let mini_group = group(&tr("Mini Player"), None);
-    let keep_on_top = adw::SwitchRow::builder().title(tr("Keep on Top")).build();
-    let open_when_closed = adw::SwitchRow::builder()
-        .title(tr("Open When the Window Is Closed"))
-        .subtitle(tr(
-            "Keep the mini player when you close the window while music plays.",
-        ))
-        .build();
-    let lyrics_line = adw::SwitchRow::builder().title(tr("Show Lyrics Line")).build();
-    mini_group.add(&keep_on_top);
-    mini_group.add(&open_when_closed);
-    mini_group.add(&lyrics_line);
-    p.append(&mini_group);
-    let g = guard.clone();
-    keep_on_top.connect_active_notify(move |r| {
-        if !g.get() {
-            let on = r.is_active();
-            app().update_settings(|s| s.mini_player.keep_on_top = on);
-        }
-    });
-    let g = guard.clone();
-    open_when_closed.connect_active_notify(move |r| {
-        if !g.get() {
-            let on = r.is_active();
-            app().update_settings(|s| s.mini_player.open_when_window_closed = on);
-        }
-    });
-    let g = guard.clone();
-    lyrics_line.connect_active_notify(move |r| {
-        if !g.get() {
-            let on = r.is_active();
-            app().update_settings(|s| s.mini_player.show_lyrics_line = on);
-        }
-    });
-    let rows = (
-        keep_on_top.downgrade(),
-        open_when_closed.downgrade(),
-        lyrics_line.downgrade(),
-    );
-    follow_settings(&mini_group, guard.clone(), move |s| {
-        if let (Some(top), Some(closed), Some(line)) = (rows.0.upgrade(), rows.1.upgrade(), rows.2.upgrade())
-        {
-            top.set_active(s.mini_player.keep_on_top);
-            closed.set_active(s.mini_player.open_when_window_closed);
-            line.set_active(s.mini_player.show_lyrics_line);
-        }
-    });
+    p.append(&mini_player_group(&guard));
 
     let icon = group(
         &tr("App Icon"),
@@ -1117,6 +1070,147 @@ pub fn appearance_page() -> gtk::Box {
     // Looks tried here and not kept go when the page is left (ADR-0046).
     crate::ui::trialbar::undo_when_left(&p);
     p
+}
+
+/// Mini Player (docs/ui.md, "Settings"; ADR-0026 §4, ADR-0049): its layout,
+/// shape and size, as in the window's own menu, and what it does. They apply
+/// at once: the window is not on the page that shows the bar of tried looks.
+fn mini_player_group(guard: &Rc<Cell<bool>>) -> adw::PreferencesGroup {
+    use crate::ui::miniwindow::{choose_layout, layouts, shapes, sizes};
+    let g = group(&tr("Mini Player"), None);
+    let (layout_box, layout_buttons, previews) = picture_choices(
+        &[Picture::MiniCard, Picture::MiniCover, Picture::MiniBar]
+            .into_iter()
+            .zip(layouts())
+            .map(|(picture, (_, _, name))| (picture, name))
+            .collect::<Vec<_>>(),
+        &tr("Layout"),
+    );
+    g.add(&block_row(&tr("Layout"), true, &layout_box));
+    for ((layout, ..), b) in layouts().into_iter().zip(&layout_buttons) {
+        let quiet = guard.clone();
+        b.connect_toggled(move |b| {
+            if !quiet.get() && b.is_active() {
+                app().update_settings(|s| choose_layout(&mut s.mini_player, layout));
+            }
+        });
+    }
+    let (shape_row, shape_buttons) = segmented_row(&tr("Shape"), &shapes().map(|(_, _, name)| name));
+    g.add(&shape_row.row);
+    for ((shape, ..), b) in shapes().into_iter().zip(&shape_buttons) {
+        let quiet = guard.clone();
+        b.connect_toggled(move |b| {
+            if !quiet.get() && b.is_active() {
+                app().update_settings(|s| s.mini_player.shape = shape);
+            }
+        });
+    }
+    let (size_row, size_buttons) =
+        segmented_row(&trc("mini player", "Size"), &sizes().map(|(_, _, name)| name));
+    size_row.set_subtitle(&tr("Drag the mini player’s edge for any other size."));
+    g.add(&size_row.row);
+    for ((size, ..), b) in sizes().into_iter().zip(&size_buttons) {
+        let quiet = guard.clone();
+        b.connect_toggled(move |b| {
+            if !quiet.get() && b.is_active() {
+                app().update_settings(|s| s.mini_player.size = size);
+            }
+        });
+    }
+
+    let keep_on_top = adw::SwitchRow::builder().title(tr("Keep on Top")).build();
+    let open_when_closed = adw::SwitchRow::builder()
+        .title(tr("Open When the Window Is Closed"))
+        .subtitle(tr(
+            "Keep the mini player when you close the window while music plays.",
+        ))
+        .build();
+    let lyrics_line = adw::SwitchRow::builder().title(tr("Show Lyrics Line")).build();
+    // Jellyfesh Pro, and only where an app can place its windows (X11).
+    let hide = adw::SwitchRow::builder()
+        .title(tr("Hide at the Screen’s Edge"))
+        .subtitle(tr(
+            "Dragged to an edge, the mini player slides out of sight until you point at its tab.",
+        ))
+        .visible(crate::ui::x11::places_windows(&g))
+        .build();
+    hide.add_suffix(&pro_badge());
+    for row in [&keep_on_top, &open_when_closed, &lyrics_line, &hide] {
+        g.add(row);
+    }
+    let switch = |row: &adw::SwitchRow, change: fn(&mut jf_core::MiniPlayerSettings, bool)| {
+        let quiet = guard.clone();
+        row.connect_active_notify(move |r| {
+            if !quiet.get() {
+                let on = r.is_active();
+                app().update_settings(|s| change(&mut s.mini_player, on));
+            }
+        });
+    };
+    switch(&keep_on_top, |mini, on| mini.keep_on_top = on);
+    switch(&open_when_closed, |mini, on| mini.open_when_window_closed = on);
+    switch(&lyrics_line, |mini, on| mini.show_lyrics_line = on);
+    let quiet = guard.clone();
+    hide.connect_active_notify(move |r| {
+        if quiet.get() {
+            return;
+        }
+        if app().pro.borrow().active {
+            let on = r.is_active();
+            app().update_settings(|s| s.mini_player.hide_at_edge = on);
+        } else if r.is_active() {
+            // Without Pro it does nothing: the row says what turns it on.
+            r.set_active(false);
+            crate::ui::pro::present_sheet();
+        }
+    });
+    let show = {
+        let rows = (
+            keep_on_top.downgrade(),
+            open_when_closed.downgrade(),
+            lyrics_line.downgrade(),
+            hide.downgrade(),
+        );
+        move |s: &Settings| {
+            let mini = &s.mini_player;
+            for ((layout, ..), b) in layouts().iter().zip(&layout_buttons) {
+                b.set_active(*layout == mini.layout);
+            }
+            for ((shape, ..), b) in shapes().iter().zip(&shape_buttons) {
+                b.set_active(*shape == mini.shape);
+            }
+            for ((size, ..), b) in sizes().iter().zip(&size_buttons) {
+                // Custom is there while the window has a size of its own.
+                b.set_visible(*size != MiniPlayerSize::Custom || *size == mini.size);
+                b.set_active(*size == mini.size);
+            }
+            if let (Some(top), Some(closed), Some(line), Some(hide)) = (
+                rows.0.upgrade(),
+                rows.1.upgrade(),
+                rows.2.upgrade(),
+                rows.3.upgrade(),
+            ) {
+                top.set_active(mini.keep_on_top);
+                closed.set_active(mini.open_when_window_closed);
+                line.set_active(mini.show_lyrics_line);
+                hide.set_active(mini.hide_at_edge && app().pro.borrow().active);
+            }
+        }
+    };
+    let show = Rc::new(show);
+    let again = show.clone();
+    follow_settings(&g, guard.clone(), move |s| show(s));
+    let quiet = guard.clone();
+    app().listen_for(&g, move |c| match c {
+        Change::Pro => {
+            quiet.set(true);
+            again(&app().settings.borrow().clone());
+            quiet.set(false);
+        }
+        Change::Theme => previews.iter().for_each(|p| p.queue_draw()),
+        _ => {}
+    });
+    g
 }
 
 /// The name of one of the core's equalizer presets (`jf_core::eq_presets()`).

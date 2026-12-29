@@ -1735,44 +1735,103 @@ label.np-subtitle link:hover {
   color: {{ink.ink-90}};
 }
 
-/* Desktop Lyrics (ADR-0022 §6): the line being sung and the next one in
- * light ink with a soft shadow over the desktop (their colours come from the
- * dark appearance, desktoplyrics.rs); pointing at the window shows a dark
- * backdrop with Lock and Close; locked, only the words show. */
-/* The mini player (ADR-0026 §4): a small window of its own, opaque so it
- * reads the same with and without a compositor; play is its one accent
- * fill, as in Jellyfesh Web's. */
-window.mini-window {
-  background-color: @window_bg_color;
+/* The mini player (ADR-0049): a small window of its own, whose outline,
+ * surface and edge its view draws (widgets/miniview.rs), at the core's
+ * lengths; the text's and the cover's corners' sizes come with them
+ * (miniwindow.rs). Play is its one accent fill. */
+window.mini-window,
+window.mini-tab {
+  background-color: transparent;
 }
 
-.mini-window-body {
-  padding: {{space.s3}} {{space.s3}} {{space.s4}};
+button.mini-cover {
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  background-color: transparent;
+  box-shadow: none;
+  transition: transform {{motion.dur-0}} {{motion.ease-spring}};
+}
+
+button.mini-cover:active {
+  transform: scale(0.97);
 }
 
 .mini-window-title {
-  font-size: 15px;
   font-weight: 600;
 }
 
-.mini-window-artist {
-  font-size: 13px;
+.mini-window-artist,
+.mini-window-title.quiet {
   color: {{ink.ink-70}};
 }
 
+button.mini-button {
+  min-width: 0;
+  min-height: 0;
+}
+
 button.mini-window-play {
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0;
-  border-radius: {{radius.r-full}};
   background-color: {{accent.accent}};
   color: {{accent.on-accent}};
 }
 
 button.mini-window-play:hover {
   background-color: {{accent.accent-hover}};
+  color: {{accent.on-accent}};
 }
 
+button.mini-window-play:active {
+  background-color: {{accent.accent-press}};
+}
+
+miniview progressline {
+  color: {{ink.ink-70}};
+}
+
+/* Over a cover, white on the dark that the view draws under it. */
+miniview.over-cover .mini-window-title,
+miniview.over-cover .mini-window-artist {
+  color: white;
+}
+
+miniview.over-cover button.mini-button:not(.mini-window-play) {
+  color: white;
+}
+
+miniview.over-cover button.mini-button:not(.mini-window-play):hover {
+  background-color: alpha(white, 0.18);
+}
+
+miniview.over-cover button.mini-button.circle-small,
+miniview.over-cover button.mini-button.circle-small:hover {
+  background-color: alpha(black, {{mini-window.scrim}});
+}
+
+/* The tab that stays at the screen's edge while the mini player is hidden
+ * there: a pill of its surface with a grip along it. */
+button.mini-tab-face {
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  background-color: {{glass.cloud}};
+  box-shadow: inset 0 0 0 1px {{line.line-soft}};
+}
+
+.mini-tab-grip {
+  border-radius: {{radius.r-full}};
+  background-color: {{ink.ink-30}};
+  transition: background-color {{motion.dur-1}} {{motion.ease-fluid}};
+}
+
+button.mini-tab-face:hover .mini-tab-grip {
+  background-color: {{ink.ink-70}};
+}
+
+/* Desktop Lyrics (ADR-0022 §6): the line being sung and the next one in
+ * light ink with a soft shadow over the desktop (their colours come from the
+ * dark appearance, desktoplyrics.rs); pointing at the window shows a dark
+ * backdrop with Lock and Close; locked, only the words show. */
 window.desktop-lyrics {
   background-color: transparent;
 }

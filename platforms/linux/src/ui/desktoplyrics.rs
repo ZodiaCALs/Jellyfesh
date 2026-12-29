@@ -214,7 +214,7 @@ fn open() {
         }
         let w = w.clone();
         glib::idle_add_local_once(move || {
-            set_keep_above(&w, true);
+            crate::ui::x11::keep_above(&w, true);
             if let Some(d) = desktop() {
                 apply_lock(&d);
             }
@@ -300,41 +300,4 @@ fn close() {
     if let Some(app) = gtk::gio::Application::default() {
         app.change_action_state("lock-desktop-lyrics", &false.to_variant());
     }
-}
-
-/// Asks an X11 window manager to keep `window` above other windows, or to
-/// stop (`_NET_WM_STATE_ABOVE`, EWMH). False where no window can place
-/// itself so (Wayland), so the mini player can offer the desktop's menu.
-pub fn set_keep_above(window: &gtk::Window, above: bool) -> bool {
-    use gdk4_x11::X11Surface;
-    use x11rb::connection::Connection;
-    use x11rb::protocol::xproto::{ClientMessageEvent, ConnectionExt, EventMask};
-
-    let Some(surface) = window.surface().and_downcast::<X11Surface>() else {
-        return false;
-    };
-    let xid = surface.xid();
-    let display = WidgetExt::display(window).name();
-    let ask = || -> Result<(), Box<dyn std::error::Error>> {
-        let (conn, screen) = x11rb::connect(Some(display.as_str()))?;
-        let root = conn.setup().roots[screen].root;
-        let state = conn.intern_atom(false, b"_NET_WM_STATE")?.reply()?.atom;
-        let property = conn.intern_atom(false, b"_NET_WM_STATE_ABOVE")?.reply()?.atom;
-        // _NET_WM_STATE_ADD or _REMOVE, the property, none, a normal
-        // application.
-        let action = u32::from(above);
-        let message = ClientMessageEvent::new(32, xid as u32, state, [action, property, 0, 1, 0]);
-        conn.send_event(
-            false,
-            root,
-            EventMask::SUBSTRUCTURE_REDIRECT | EventMask::SUBSTRUCTURE_NOTIFY,
-            message,
-        )?;
-        conn.flush()?;
-        Ok(())
-    };
-    if let Err(e) = ask() {
-        tracing::warn!("a window cannot stay above other windows: {e}");
-    }
-    true
 }

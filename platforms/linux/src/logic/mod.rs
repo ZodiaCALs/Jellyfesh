@@ -36,6 +36,7 @@ pub mod look;
 pub mod lru;
 pub mod lyrics;
 pub mod lyricsbar;
+pub mod miniwindow;
 pub mod motion;
 pub mod names;
 pub mod nav;

@@ -21,6 +21,7 @@ mod importsheet;
 mod keys;
 mod languages;
 mod lyricsbar;
+mod miniedge;
 mod miniplayer;
 mod miniwindow;
 mod models;
@@ -48,6 +49,7 @@ mod trialbar;
 mod welcome;
 mod widgets;
 mod window;
+mod x11;
 
 use std::path::PathBuf;
 
@@ -472,7 +474,9 @@ fn show_view(spec: &str) {
 /// `hue:artwork|<degrees>`, `transparency:<0 to 1>`, `reduce-effects:on|off`,
 /// `panel-material:solid|frosted`, `background:artwork|blurred-cover|misty`,
 /// `lyrics-size:small|medium|large`, `lyrics-align:start|center`,
-/// `navigation:sidebar|top-bar|rail`, `home-layout:shelves|compact`.
+/// `navigation:sidebar|top-bar|rail`, `home-layout:shelves|compact`,
+/// `mini-player-look:<layout> <shape> <size>` (by the names their menu has:
+/// `cover capsule large`).
 fn run_command(spec: &str) {
     let (kind, arg) = spec.split_once(':').unwrap_or((spec, ""));
     let a = app();
@@ -555,6 +559,11 @@ fn run_command(spec: &str) {
                 jf_core::HomeLayout::Compact
             } else {
                 jf_core::HomeLayout::Shelves
+            }
+        }),
+        "mini-player-look" => a.update_settings(|s| {
+            for word in arg.split_whitespace() {
+                miniwindow::choose(&mut s.mini_player, word);
             }
         }),
         "lyrics-size" => a.update_settings(|s| {

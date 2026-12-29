@@ -41,8 +41,8 @@ pub enum Mode {
     /// The line and its translation, centred under the cover (Now
     /// Playing's Artwork layout), whatever Show Lyrics Bar says.
     Cover,
-    /// The line and its translation in the mini player, while its Show
-    /// Lyrics Line is on.
+    /// The line alone in the mini player, while its Show Lyrics Line is on:
+    /// its window has one row for it (ADR-0049).
     Mini,
 }
 
@@ -197,7 +197,8 @@ impl LyricsBarView {
             // The row for the translation (or the next line) is there for the
             // whole song when any line of it has one.
             self.second.set_visible(match self.mode {
-                Mode::Line | Mode::Cover | Mode::Mini => doc
+                Mode::Mini => false,
+                Mode::Line | Mode::Cover => doc
                     .lines
                     .iter()
                     .any(|l| !aux_lines(doc, l, translations, false).is_empty()),

@@ -19,6 +19,7 @@ src/ui/importsheet.rs
 src/ui/keys.rs
 src/ui/languages.rs
 src/ui/lyricsbar.rs
+src/ui/miniedge.rs
 src/ui/miniplayer.rs
 src/ui/miniwindow.rs
 src/ui/mod.rs
@@ -76,6 +77,7 @@ src/ui/widgets/level.rs
 src/ui/widgets/lyricline.rs
 src/ui/widgets/lyricscolumn.rs
 src/ui/widgets/maxwidth.rs
+src/ui/widgets/miniview.rs
 src/ui/widgets/mod.rs
 src/ui/widgets/motion.rs
 src/ui/widgets/playpause.rs
@@ -88,3 +90,4 @@ src/ui/widgets/titledscroll.rs
 src/ui/widgets/whole.rs
 src/ui/widgets/wrap.rs
 src/ui/window.rs
+src/ui/x11.rs

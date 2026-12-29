@@ -707,12 +707,11 @@ pub fn page_end() -> i32 {
     shell().map_or_else(|| layout::page_end(0, false), |s| s.page_end.get())
 }
 
-/// Brings back the main window on Now Playing (the mini player's cover and
-/// titles), shown again if Open When the Window Is Closed hid it.
-pub fn present_now_playing() {
+/// Brings back the main window (the mini player's cover, and its menu's Open
+/// Jellyfesh), shown again if Open When the Window Is Closed hid it.
+pub fn present() {
     if let Some(s) = shell() {
         s.window.present();
-        open_now_playing(None);
     }
 }
 
