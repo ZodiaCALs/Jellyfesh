@@ -2215,6 +2215,12 @@ seekbar {
   padding: 0 {{space.s3}} {{space.s2}};
 }
 
+/* "Playing from Radio" starts under Up Next, and Stop Radio ends under Clear
+ * Queue and the rows' last buttons. */
+.radio-banner {
+  padding: 0 {{space.s3}};
+}
+
 .queue-panel,
 .info-panel {
   padding-top: {{space.s3}};
