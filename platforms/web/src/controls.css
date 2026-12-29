@@ -387,7 +387,7 @@
 }
 
 /* How far something is. */
-.progress {
+progress.progress {
   display: block;
   width: 100%;
   height: 4px;
@@ -397,14 +397,14 @@
   border-radius: var(--jf-radius-r-full);
   background: var(--jf-fill-press);
 }
-.progress::-webkit-progress-bar {
+progress.progress::-webkit-progress-bar {
   background: transparent;
 }
-.progress::-webkit-progress-value {
+progress.progress::-webkit-progress-value {
   border-radius: var(--jf-radius-r-full);
   background: var(--jf-accent);
 }
-.progress::-moz-progress-bar {
+progress.progress::-moz-progress-bar {
   border-radius: var(--jf-radius-r-full);
   background: var(--jf-accent);
 }
@@ -653,7 +653,7 @@
 @media (forced-colors: active) {
   .switch,
   .checkbox,
-  .progress,
+  progress.progress,
   .select > select {
     appearance: auto;
   }
