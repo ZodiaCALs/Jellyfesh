@@ -236,21 +236,20 @@ test('the lyrics bar and the small windows have the same edge, and every line sa
   const line = pane(page).getByRole('button', { name: LINES[1] });
   await expect(line).toHaveAccessibleDescription('Play from this line');
   await page.getByRole('button', { name: 'Back to Library' }).click();
+  /** Whether the line ends in the soft edge, at its own size: it is drawn, and has its size, a moment after its place is there. */
   const soft = (where: Page) =>
     where.evaluate(() => {
       const word = document.querySelector('.bar-line .word')!;
       const style = getComputedStyle(word);
-      return { image: style.backgroundImage, edge: `calc(100% - ${Number((Number.parseFloat(style.fontSize) * 0.8).toFixed(4))}px)` };
+      return style.backgroundImage.includes(`calc(100% - ${Number((Number.parseFloat(style.fontSize) * 0.8).toFixed(4))}px)`);
     });
-  const bar = await soft(page);
-  expect(bar.image).toContain(bar.edge);
+  await expect.poll(() => soft(page)).toBe(true);
   const opened = context.waitForEvent('page');
   await page.getByRole('region', { name: 'Now Playing' }).getByRole('button', { name: 'Open Mini Player' }).click();
   const mini = await opened;
   await expect(mini.locator('.bar-line .word').first()).toBeVisible();
-  const small = await soft(mini);
-  expect(small.image).toContain(small.edge);
+  await expect.poll(() => soft(mini)).toBe(true);
   await change(page, { lyrics_gradual: false });
-  await expect.poll(async () => (await soft(mini)).image).not.toContain(small.edge);
-  await expect.poll(async () => (await soft(page)).image).not.toContain(bar.edge);
+  await expect.poll(() => soft(mini)).toBe(false);
+  await expect.poll(() => soft(page)).toBe(false);
 });
