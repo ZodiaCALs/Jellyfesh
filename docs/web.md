@@ -81,6 +81,15 @@ secret).
   terms allow merging, each result where its first playable copy is), then
   a link to the tab of each source that keeps its results apart. A source's
   tab lists its songs, albums, artists and playlists, each with Show More.
+* **A source's long list**: Shuffle of a source's playlist, album or artist, and
+  Play or Shuffle of its liked songs, ask for all of the songs first ("Loading
+  Songs… 200 of 450", with Cancel). From v0.1.2 (ADR-0053;
+  [busy-sources.md](busy-sources.md)) a service that is asked too often, or that
+  can't be reached, is asked again by itself after a while, and the message says
+  so. What came plays once that takes longer than a few seconds, and the rest
+  joins the queue as it comes, shuffled in with Shuffle on. A list that ends early
+  all the same says how many of its songs are in the queue and why, and goes after
+  ten seconds. There is no Load the Rest: Shuffle asks for the whole list again.
 * **Quality**: the player bar and Now Playing show the playing quality; its
   menu has the format line and the levels the source offers (or why there
   are none), the same setting as Settings › Playback › Streaming Quality
@@ -564,6 +573,7 @@ URL in it is relative. Notes:
 | Downloads | A queue into a folder, played offline from the library; Settings › Downloads with Quality, Network and Space Used | Download saves one song's original file into a folder you chose (Chrome and Edge on a computer) or through the browser, after the Download sheet (no quality); Settings › Downloads has Ask Each Time, Folder, File Names, Tags and Lyrics and Cover Files; no queue, Downloads page or offline library |
 | Mini player | A window above the others, with a shape, hiding at the screen's edge, Keep on Top and Open When the Window Is Closed | A Document Picture-in-Picture window where the browser offers one (always on top, closed with the page), with Layout, Size and Show Lyrics Line |
 | App icon | Ten to choose from | The manifest's; the opening animation has Automatic's two |
+| A source that is busy | A list that ended early goes on with the next song, or with Load the Rest | A list goes on while the page gathers it (`gather.ts`, with the core's waits), not later |
 | Audio | `jf-engine` on a thread of its own, cpal output | The browser's decoders and Web Audio (below) |
 | Gapless | Sample-accurate | Near-gapless: the next song starts by the element clock (below) |
 | Output device | Choosable | The browser's |
@@ -747,7 +757,9 @@ allows them:
 
 * **http**: the request rules and the allowlist are `jf-plugin-model`'s
   (only the server you entered; the plugin cannot reach anything else), the
-  same token bucket for the manifest's `max_rps`, responses up to 16 MiB and
+  same token bucket for the manifest's `max_rps` (a request that would have to
+  wait past its call's end fails with `timeout`, not `rate-limited`: the service
+  was not asked, so it is not busy), responses up to 16 MiB and
   64 MiB per call, the redirect target checked again. Differences: the
   browser sends the request (a synchronous `XMLHttpRequest` in the worker,
   since jco's imports are synchronous), follows redirects itself, keeps no
@@ -922,7 +934,9 @@ Tests:
   as opacities, the cascade's order, the motion curves read from the tokens
   and the songs-and-minutes footer; item links and the remote-source refusal
   through the core's real exports; the age line of the sources' kept
-  lists and the API 1.3 answers' conversion; and AI Sorting
+  lists and the API 1.3 answers' conversion; a source's long list
+  (`gather.test.ts`: its pages, the waits for a busy source on a fake clock, the
+  songs that come late, and the notice's states and words); and AI Sorting
   (`sorting.test.ts`): the API 1.4 answers' conversion, and groupings run
   step by step through the real core with fake plugins (Mood unavailable,
   the groups, the remembered verdicts reused, Sort Playlist, Make a Playlist
@@ -976,7 +990,10 @@ Tests:
   (`opening.spec.ts`) and the offer to sign this device in
   (`sign-in-device.spec.ts`), each of which a `?e2e` page has only when its
   address also asks for it (`&welcome`, `&plugins`, `&opening`) or the mock code
-  list names a server; and API 1.1 (`links.spec.ts`): a plugin
+  list names a server; a busy source (`busy.spec.ts`: the mock Jellyfin server
+  answers 429 for a while, fails or can't be reached in the middle of a long
+  playlist; what plays meanwhile, Cancel, and the notice in every language on two
+  sizes of phone); and API 1.1 (`links.spec.ts`): a plugin
   made from the Subsonic package with `[links]` offers Open in {Service} in
   search results and on its album page, and one with
   `playback_mode = "remote"` is refused at install; motion (`motion.spec.ts`:
@@ -986,7 +1003,7 @@ Tests:
   switching (`switching.spec.ts`, ADR-0045): each place arrives within 1.5 s
   and Now Playing opens and closes within 2 s, measured in the page and
   printed, with the entrance's length and the cascade's end checked
-  exactly; and services that refuse
+  exactly, and a page grown out of its cover comes in once; and services that refuse
   browsers (`relay.spec.ts`): the unofficial QQ Music plugin, built with its
   `mock-service` feature, says before sign-in that QQ Music refuses browsers,
   then signs in with WeChat's QR flow through `jf-relay` (built and started
