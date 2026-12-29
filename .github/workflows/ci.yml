@@ -510,8 +510,10 @@ jobs:
       - name: Sample music for the screenshots (invented, tools/screenshots/sample-music.mjs)
         shell: pwsh
         run: node tools/screenshots/sample-music.mjs "$env:RUNNER_TEMP\sample-music"
-      # Without the release key, so the app takes it as an unofficial plugin.
+      # Without the release key, so the app takes it as an unofficial plugin. Only in runs by hand: it
+      # takes about six minutes, and the smoke test goes on without it.
       - name: Customize's package, for the pictures of its shortcut keys
+        if: github.event_name == 'workflow_dispatch'
         run: cargo run --locked --release --package jf-plugin -- pack --release --path plugins/customize --out "${{ runner.temp }}/customize.jfpkg"
       - name: Start it (platforms/windows/scripts/smoke-test.ps1)
         shell: pwsh

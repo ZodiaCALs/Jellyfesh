@@ -54,7 +54,7 @@ pictures show the player and Now Playing; their names end in -sample-data.
 .PARAMETER Customize
 With -Screenshots, a package of the Customize plugin (cargo run -p jf-plugin -- pack --release --path
 plugins/customize) that run 1 installs as an unofficial plugin, for its shortcut keys
-(JF_SMOKE_CUSTOMIZE).
+(JF_SMOKE_CUSTOMIZE). Without the file they are not looked at.
 #>
 [CmdletBinding()]
 param(
@@ -180,7 +180,7 @@ if ($Screenshots) {
         $firstRun.JF_SMOKE_MUSIC = (Resolve-Path $SampleMusic).Path
         $firstRun.JELLYFESH_NULL_OUTPUT = '1'
     }
-    if ($Customize) {
+    if ($Customize -and (Test-Path $Customize)) {
         $firstRun.JF_SMOKE_CUSTOMIZE = (Resolve-Path $Customize).Path
     }
     $firstTimeout = [Math]::Max($TimeoutSeconds, 720)
