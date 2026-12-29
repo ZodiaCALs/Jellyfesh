@@ -1523,7 +1523,7 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         bar.SearchLeft += () =>
         {
             // Out of the field, and back to the page under Search's results.
-            (ContentFrame.Content as Control)?.Focus(FocusState.Programmatic);
+            (ContentFrame.Content as JfPage)?.TakeFocus();
             if (_section == "search")
             {
                 GoBack();
