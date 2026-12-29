@@ -1112,7 +1112,7 @@ struct MiniWindowSpec: Hashable, Sendable {
         layout: .card, shape: .rounded, width: 340, height: 122,
         limits: Limits(minWidth: 260, minHeight: 92, maxWidth: 720, maxHeight: 220, square: false),
         corner: 16, padding: 14, endPadding: 14, inset: 0, cover: 84, coverCorner: 12, gap: 12, lines: .three,
-        lyrics: true, lyricsLine: true, title: 14, second: 12, lyric: 13, play: 34, skip: 32, glyph: 13, close: 22,
+        lyrics: true, lyricsLine: true, title: 14, second: 12, lyric: 13, play: 31, skip: 29, glyph: 12, close: 22,
         closeAt: .corner, progress: .line, progressWidth: 2, progressInset: 16, hideAtEdge: false, cornerScale: 1,
         textScale: 1
     )

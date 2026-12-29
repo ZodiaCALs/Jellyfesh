@@ -942,7 +942,7 @@ not called); `Snapshot.aiLyrics`/`look`/`pro`/`update` and their events, `Event.
 * v0.0.8: the title and section tabs of Settings stay put while the cards scroll; album and playlist
   songs are rows over the field rather than inside a card; the panel uses the app's Clear glass
   (SwiftUI materials) rather than AppKit's sidebar material; the mini player has no Liquid Glass
-  on macOS 26 (its menu's Open Jellyfesh opens the main window). The Downloads page lists a
+  on macOS 26. The Downloads page lists a
   download's song with the source's cover, which needs the network; an album's Remove Download…
   sends one command per song. The M1 core answers Download, Show More on the sources' lists and
   Save as Playlist… with "not available in this build yet", which the app shows as a notice. None
