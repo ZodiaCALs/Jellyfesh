@@ -6,7 +6,9 @@
 // text as SwiftUI laid it out (`Text.LayoutKey`), never from a second layout.
 //
 // Only the two cuts change while a word fills, every frame and in step with its time; the text is not
-// laid out again. The Lyrics pane and every one-line lyrics view draw their line with this.
+// laid out again. With Gradual Change (ADR-0051) the edge of the part sung is soft: there the copies
+// share each point and add up to one ink between the two. The Lyrics pane and every one-line lyrics view
+// draw their line with this.
 
 import SwiftUI
 
@@ -43,26 +45,68 @@ struct LyricSweep: Equatable {
     }
 }
 
-struct LyricLineText: View {
+/// A line's inks as numbers, red, green, blue and alpha of each, so that they can be on their way from one to
+/// another when a line becomes the current one and when it stops being it.
+struct LyricInks: VectorArithmetic {
+    private var values: SIMD8<Double>
+
+    /// `ink` is the whole line's, and that of its sung part while it is swept; `unsung` that of the words still
+    /// to come.
+    init(ink: Color, unsung: Color) {
+        func parts(_ color: Color) -> SIMD4<Double> {
+            let shown = color.resolve(in: EnvironmentValues())
+            return SIMD4(Double(shown.red), Double(shown.green), Double(shown.blue), Double(shown.opacity))
+        }
+        values = SIMD8(lowHalf: parts(ink), highHalf: parts(unsung))
+    }
+
+    private init(values: SIMD8<Double>) {
+        self.values = values
+    }
+
+    var ink: Color { Self.color(values.lowHalf) }
+    var unsung: Color { Self.color(values.highHalf) }
+
+    private static func color(_ parts: SIMD4<Double>) -> Color {
+        Color(.sRGB, red: parts.x, green: parts.y, blue: parts.z, opacity: parts.w)
+    }
+
+    static let zero = LyricInks(values: .zero)
+    static func + (first: LyricInks, second: LyricInks) -> LyricInks { LyricInks(values: first.values + second.values) }
+    static func - (first: LyricInks, second: LyricInks) -> LyricInks { LyricInks(values: first.values - second.values) }
+    mutating func scale(by factor: Double) { values *= factor }
+    var magnitudeSquared: Double { (values * values).sum() }
+}
+
+struct LyricLineText: View, Animatable {
     var pieces: [LyricPiece]
-    /// The whole line's ink, and the ink of its sung part while it is swept.
-    var ink: Color
-    /// The ink of the words still to come while it is swept.
-    var unsung: Color
+    var inks: LyricInks
     var sweep: LyricSweep?
     /// Rows aligned like this in the width offered; nil keeps the line in one row at its own width.
     var rows: HorizontalAlignment?
+    /// How wide the edge of the part sung is, in points; 0 for a sharp one.
+    var edge: CGFloat = 0
+
+    /// Inks on their way pass through here, frame by frame, to both copies alike.
+    var animatableData: LyricInks {
+        get { inks }
+        set { inks = newValue }
+    }
 
     var body: some View {
         let text = Self.text(pieces)
         LyricCopy(text: text, rows: rows)
-            .foregroundStyle(sweep == nil ? ink : Color.clear)
+            .foregroundStyle(sweep == nil ? inks.ink : Color.clear)
             .overlay {
                 if let sweep {
-                    SweptLyric(copy: LyricCopy(text: text, rows: rows), sweep: sweep, sung: ink, unsung: unsung)
+                    SweptLyric(copy: LyricCopy(text: text, rows: rows), sweep: sweep, sung: inks.ink,
+                               unsung: inks.unsung, edge: edge)
                         .accessibilityHidden(true)
+                        .transition(.identity)
                 }
             }
+            // The copies change places at once; only the inks take their time.
+            .transaction { $0.animation = nil }
     }
 
     /// The pieces as one text, each marked with what it is.
@@ -105,6 +149,7 @@ private struct SweptLyric: View {
     var sweep: LyricSweep
     var sung: Color
     var unsung: Color
+    var edge: CGFloat
 
     var body: some View {
         copy
@@ -112,13 +157,30 @@ private struct SweptLyric: View {
             .overlayPreferenceValue(Text.LayoutKey.self) { layouts in
                 GeometryReader { proxy in
                     if let geometry = Self.geometry(of: layouts.first, in: proxy) {
-                        ZStack {
-                            copy
-                                .foregroundStyle(unsung)
-                                .mask { LyricCut(geometry: geometry, sweep: sweep, sung: false) }
-                            copy
-                                .foregroundStyle(sung)
-                                .mask { LyricCut(geometry: geometry, sweep: sweep, sung: true) }
+                        let cut = LyricCut(geometry: geometry, sweep: sweep, sung: false, edge: edge,
+                                           width: proxy.size.width)
+                        if edge > 0 {
+                            // Along the soft edge a point is partly in either: one over the other they would be
+                            // paler than both inks, added up they are the ink between them.
+                            ZStack {
+                                copy
+                                    .foregroundStyle(unsung)
+                                    .mask { cut }
+                                copy
+                                    .foregroundStyle(sung)
+                                    .mask { cut.ofTheSung }
+                                    .blendMode(.plusLighter)
+                            }
+                            .compositingGroup()
+                        } else {
+                            ZStack {
+                                copy
+                                    .foregroundStyle(unsung)
+                                    .mask { cut }
+                                copy
+                                    .foregroundStyle(sung)
+                                    .mask { cut.ofTheSung }
+                            }
                         }
                     } else {
                         // No layout to read: the line lights whole, as one without word timing.
@@ -156,16 +218,38 @@ private struct LyricCut: View {
     var geometry: LyricSweepGeometry
     var sweep: LyricSweep
     var sung: Bool
+    var edge: CGFloat
+    /// The copy's, in which the soft edges are placed.
+    var width: CGFloat
 
     @Environment(PlaybackStore.self) private var playback
 
+    var ofTheSung: LyricCut {
+        var cut = self
+        cut.sung = true
+        return cut
+    }
+
     var body: some View {
         TimelineView(.animation(minimumInterval: nil, paused: !sweep.live)) { _ in
-            let parts = geometry.sung(sweep.fills(atMs: lyricMilliseconds(playback.positionUs())))
-            // The rest is the whole line with the sung parts cut out of it (the even-odd rule).
-            LyricParts(parts: sung ? parts : [geometry.bounds] + parts)
-                .fill(Color.black, style: FillStyle(eoFill: true))
+            let cut = geometry.cut(sweep.fills(atMs: lyricMilliseconds(playback.positionUs())), edge: edge)
+            ZStack {
+                // The rest is the whole line with the other parts cut out of it (the even-odd rule).
+                LyricParts(parts: sung ? cut.sung : [geometry.bounds] + cut.sung + cut.filling.map(\.rect))
+                    .fill(Color.black, style: FillStyle(eoFill: true))
+                ForEach(cut.filling.indices, id: \.self) { index in
+                    LyricParts(parts: [cut.filling[index].rect])
+                        .fill(shade(of: cut.filling[index]))
+                }
+            }
         }
+    }
+
+    /// From sung to still to come over a word's soft edge.
+    private func shade(of word: LyricSweepGeometry.Filling) -> LinearGradient {
+        LinearGradient(colors: sung ? [.black, .clear] : [.clear, .black],
+                       startPoint: UnitPoint(x: word.from / max(width, 1), y: 0.5),
+                       endPoint: UnitPoint(x: word.to / max(width, 1), y: 0.5))
     }
 }
 

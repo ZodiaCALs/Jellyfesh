@@ -101,6 +101,7 @@ struct LyricsBarLine: View {
     var centred = false
 
     @Environment(PlaybackStore.self) private var playback
+    @Environment(SettingsStore.self) private var settings
     @Environment(\.effects) private var effects
     @Environment(\.palette) private var palette
     @Environment(\.look) private var look
@@ -109,9 +110,11 @@ struct LyricsBarLine: View {
         let dots = timeline.kind(of: index) == .dots
         let current = timeline.place(atMs: tMs).current
         fitted(LyricLineText(pieces: dots ? LyricPiece.dots : LyricPiece.pieces(of: line),
-                             ink: current ? look.sungInk(palette) : palette[Tokens.Ink.ink30],
-                             unsung: palette.ink(Tokens.Lyrics.inkUnsung),
-                             sweep: sweep)
+                             inks: LyricInks(ink: current ? look.sungInk(palette) : palette[Tokens.Ink.ink30],
+                                             unsung: palette.ink(Tokens.Lyrics.inkUnsung)),
+                             sweep: sweep,
+                             // Gradual Change here is the word's edge alone.
+                             edge: settings.current.lyricsGradual ? fontSize * CGFloat(Tokens.Lyrics.sweepEdge) : 0)
             .accessibilityLabel(dots ? Text("Instrumental") : Text(verbatim: line.text)))
             .font(look.font(size: fontSize, weight: weight))
     }

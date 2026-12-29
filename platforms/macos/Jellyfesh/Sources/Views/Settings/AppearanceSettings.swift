@@ -3,8 +3,8 @@
 // on a hue track); transparency from Solid to Clear with a live preview, and from v0.1.1 the glass
 // style (ADR-0039, Jellyfesh Pro); Reduce motion and transparency; where the places are and how Home
 // shows its music (ADR-0050); the Now Playing background with previews, Fluid (Pro) and its motion
-// among them; the lyrics' size, alignment, translation and romanization, the lyrics bar and Desktop
-// Lyrics (ADR-0022 §6); the mini player (ADR-0026 §4, ADR-0049); the app icon (ADR-0017) and the
+// among them; the lyrics' size, alignment, translation, romanization and gradual change (ADR-0051), the
+// lyrics bar and Desktop Lyrics (ADR-0022 §6); the mini player (ADR-0026 §4, ADR-0049); the app icon (ADR-0017) and the
 // opening animation (ADR-0047); and Customize…, which opens Settings › Extensions › Customize
 // (ADR-0020). Every look is tried on the whole app first (TrySettings, ADR-0046), sliders while they
 // move, and Settings' trial bar keeps or undoes it; leaving the section undoes what was not kept.
@@ -268,6 +268,11 @@ struct AppearanceSettings: View {
             SettingsToggleRow("Show Romanization", help: "How each line reads in Latin letters, when the lyrics have it.",
                               isOn: Binding(get: { current.showRomanization },
                                             set: { value in settings.tryLooks { $0.showRomanization = value } }))
+            SettingsDivider()
+            SettingsToggleRow("Gradual Change",
+                              help: "Lines brighten and dim gradually, words fill with a soft edge, and lines fade at the top and bottom.",
+                              isOn: Binding(get: { current.lyricsGradual },
+                                            set: { value in settings.tryLooks { $0.lyricsGradual = value } }))
             SettingsDivider()
             SettingsToggleRow("Show Lyrics Bar", help: "The line being sung, under the song's title in the player bar.",
                               isOn: Binding(get: { current.showLyricsBar },

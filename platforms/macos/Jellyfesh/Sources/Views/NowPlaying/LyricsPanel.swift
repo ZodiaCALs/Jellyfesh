@@ -30,7 +30,7 @@ struct LyricsPanel: View {
         let uid = playback.nowPlaying?.uid
         let shown = settings.current
         let look = LyricsLook(scale: NowPlayingMotion.lyricsScale(shown.lyricsSize),
-                              centred: shown.lyricsAlign == .center)
+                              centred: shown.lyricsAlign == .center, gradual: shown.lyricsGradual)
         if playback.isRemote {
             // The service plays its own track: no lyrics are drawn against it (ADR-0010, ADR-0018).
             ContentUnavailableView {
@@ -71,8 +71,13 @@ private struct LyricsLook: Equatable {
     var scale: CGFloat
     /// Lines centred instead of at the start edge.
     var centred: Bool
+    /// Gradual Change (ADR-0051 §4).
+    var gradual: Bool
 
     func size(_ role: Typography) -> CGFloat { (role.size * scale).rounded() }
+
+    /// How much of the pane the lines fade over at its top and at its bottom, a share of its height.
+    var fade: Double { gradual ? Tokens.Lyrics.fadeGradual : Tokens.Lyrics.fade }
 }
 
 /// Timed lyrics that follow playback.
@@ -191,8 +196,8 @@ private struct LyricsScroller: View {
                 // Lines fade towards the panel's edges instead of being cut.
                 LinearGradient(stops: [
                     .init(color: .clear, location: 0),
-                    .init(color: .black, location: 0.12),
-                    .init(color: .black, location: 0.88),
+                    .init(color: .black, location: look.fade),
+                    .init(color: .black, location: 1 - look.fade),
                     .init(color: .clear, location: 1),
                 ], startPoint: .top, endPoint: .bottom)
             }
@@ -374,9 +379,18 @@ private struct LyricLineView: View, Equatable {
         }
     }
 
-    /// Translation, romanization and background vocals: ink-70 under the current line.
+    /// Of the current line's words still to come, and of translation, romanization and background vocals:
+    /// ink-70 while the line is the current one. In any other line they have its ink, so the words brighten
+    /// from there.
     private var auxInk: Color {
         role == .active ? palette.ink(Tokens.Lyrics.inkUnsung) : lineInk
+    }
+
+    /// A line's inks change when it becomes the current one and when it stops being it: over 600 ms with
+    /// Gradual Change, else dur-2; under reduced motion dur-1.
+    private var inkChange: Animation {
+        guard effects.animates else { return Motion.shortFade }
+        return Motion.fluid(look.gradual ? Tokens.Lyrics.changeGradualMs : Tokens.Motion.dur2Ms)
     }
 
     var body: some View {
@@ -398,6 +412,7 @@ private struct LyricLineView: View, Equatable {
                 LyricAuxLine(extra: aux[1], ink: auxInk, look: look, alignment: textAlignment)
             }
         }
+        .animation(inkChange, value: role)
         .frame(maxWidth: .infinity, alignment: Alignment(horizontal: alignment, vertical: .center))
         .padding(.horizontal, Self.outset.width)
         .padding(.vertical, Self.outset.height)
@@ -422,8 +437,9 @@ private struct LyricLineView: View, Equatable {
         let lineHeight = LyricsLayout.lineHeight(for: line.text, language: language)
         // The start edge is the right one in a right-to-left line, whose text reads from there.
         let rows: HorizontalAlignment = look.centred ? .center : .leading
-        return LyricLineText(pieces: dots ? LyricPiece.dots : LyricPiece.pieces(of: line), ink: lineInk,
-                             unsung: palette.ink(Tokens.Lyrics.inkUnsung), sweep: sweep, rows: rows)
+        return LyricLineText(pieces: dots ? LyricPiece.dots : LyricPiece.pieces(of: line),
+                             inks: LyricInks(ink: lineInk, unsung: auxInk), sweep: sweep, rows: rows,
+                             edge: look.gradual ? fontSize * CGFloat(Tokens.Lyrics.sweepEdge) : 0)
             .accessibilityLabel(dots ? Text("Instrumental") : Text(verbatim: line.text))
             .font(style.face(size: fontSize, weight: style.lyricsWeight(token: Tokens.Lyrics.line.weight)))
             .lineSpacing(max(0, fontSize * CGFloat(lineHeight - 1.2)))
