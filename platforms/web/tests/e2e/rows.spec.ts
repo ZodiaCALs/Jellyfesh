@@ -27,6 +27,12 @@ function openMenu(): Locator {
 }
 
 /** The labels of the open menu's items. */
+/** Opens the album, and waits until its page has risen to its place: its rows stay where they are then. */
+async function openSlowTide() {
+  await openAlbum(page, 'Subsonic', 'Slow Tide');
+  await page.locator('.route').evaluate((route) => Promise.all(route.getAnimations().map((animation) => animation.finished)));
+}
+
 async function labels(): Promise<string[]> {
   return openMenu().getByRole('menuitem').allTextContents();
 }
@@ -42,7 +48,7 @@ async function moreLabels(more: Locator): Promise<string[]> {
 }
 
 test('right-click on a song row opens its More menu at the pointer; the keyboard moves through it and Esc closes it', async () => {
-  await openAlbum(page, 'Subsonic', 'Slow Tide');
+  await openSlowTide();
   const row = page.getByRole('button', { name: 'Play Lanterns' });
   const more = await moreLabels(page.getByRole('button', { name: 'More for Lanterns' }));
   expect(more).toEqual(expect.arrayContaining(['Play Next', 'Play Last', 'Add to Playlist…', 'Go to Album', 'Go to Artist']));
@@ -84,7 +90,7 @@ test('right-click on a song row opens its More menu at the pointer; the keyboard
 });
 
 test('the keyboard’s menu key opens a row’s menu under it', async () => {
-  await openAlbum(page, 'Subsonic', 'Slow Tide');
+  await openSlowTide();
   const row = page.getByRole('button', { name: 'Play Still Water' });
   await row.focus();
   await page.keyboard.press('Shift+F10');
@@ -99,7 +105,7 @@ test('the keyboard’s menu key opens a row’s menu under it', async () => {
 });
 
 test('a long press on a touch screen opens a row’s menu by the finger, and the press plays nothing', async () => {
-  await openAlbum(page, 'Subsonic', 'Slow Tide');
+  await openSlowTide();
   const row = page.getByRole('button', { name: 'Play Still Water' });
   const box = (await row.boundingBox())!;
   const x = Math.round(box.x + 160);
@@ -214,7 +220,7 @@ test('a song row shows a play button over its artwork and More on hover or keybo
 });
 
 test('Up Next offers a source’s song its album and artist; right-click opens its menu', async () => {
-  await openAlbum(page, 'Subsonic', 'Slow Tide');
+  await openSlowTide();
   await page.getByRole('button', { name: 'Play Morning Harbour' }).click();
   await waitPlaying(page, 'Morning Harbour');
   await page.getByRole('region', { name: 'Now Playing' }).getByRole('button', { name: 'Queue' }).click();

@@ -333,12 +333,14 @@ test('a compact Home is columns of small rows, at most four high, filled column 
   expect(places[1].x).toBe(places[0].x);
   expect(places[1].y).toBeGreaterThan(places[0].y);
   expect(places[3].x).toBeGreaterThan(places[0].x);
+  // To a tenth: the page may still be rising to its place.
   for (const place of places) {
     expect(place.width).toBeGreaterThanOrEqual(260);
-    expect(place.height).toBe(56);
+    expect(place.height).toBeCloseTo(56, 1);
   }
   const cover = await box(rows.first().locator('.art'));
-  expect([cover.width, cover.height]).toEqual([44, 44]);
+  expect(cover.width).toBeCloseTo(44, 1);
+  expect(cover.height).toBeCloseTo(44, 1);
   // The sources' start pages are columns too.
   await expect(page.getByRole('list', { name: 'Subsonic' }).getByRole('button', { name: 'Open Albums' })).toBeVisible();
   expect((await audit(page)).problems).toEqual([]);
