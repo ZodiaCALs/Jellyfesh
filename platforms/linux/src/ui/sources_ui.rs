@@ -230,9 +230,11 @@ fn plugin_row(plugin: &PluginSummary, allow_community: bool) -> adw::ExpanderRow
         });
         account.add_suffix(&out);
     } else {
+        // One under the other where a phone's line is too narrow for them.
+        let methods = crate::ui::widgets::flow::Flow::new(6);
+        methods.set_valign(gtk::Align::Center);
         for method in &plugin.auth_methods {
             let b = gtk::Button::with_label(&method_label(*method));
-            b.set_valign(gtk::Align::Center);
             let (id, name, method) = (plugin.id.clone(), plugin.name.clone(), *method);
             b.connect_clicked(move |b| {
                 let start = Command::BeginLogin {
@@ -241,8 +243,10 @@ fn plugin_row(plugin: &PluginSummary, allow_community: bool) -> adw::ExpanderRow
                 };
                 sign_in(b, &id, &name, start);
             });
-            account.add_suffix(&b);
+            methods.append(&b);
         }
+        methods.set_visible(!plugin.auth_methods.is_empty());
+        account.add_suffix(&methods);
     }
     // Its buttons go under "Not signed in" when the row is narrow.
     crate::ui::prefs::wrap_row(&account);

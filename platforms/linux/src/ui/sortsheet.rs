@@ -153,12 +153,10 @@ impl SortSheet {
         // Group By: Language · Singer · Style · Mood.
         let labels: Vec<String> = aisorting::FACETS.iter().map(|by| facet_word(*by)).collect();
         let (control, buttons) = crate::ui::prefs::segmented(&labels, &tr("Group By"));
-        let by_line = gtk::Box::new(gtk::Orientation::Horizontal, 12);
         let by_label = gtk::Label::new(Some(&tr("Group By")));
         by_label.add_css_class("dim-label");
-        by_line.append(&by_label);
-        by_line.append(&control);
-        body.append(&by_line);
+        // The words go under it where a phone's line is too narrow.
+        body.append(&crate::ui::widgets::wrap::Wrap::actions(&by_label, &control));
         // The step: what it needs or how it goes, and its button.
         let step = gtk::Box::new(gtk::Orientation::Horizontal, 12);
         let line = gtk::Label::builder()

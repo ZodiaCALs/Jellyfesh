@@ -54,6 +54,8 @@ const CROSSFADE_STEPS: f64 = 12.0;
 pub struct Style {
     /// style.css and controls-d.css: the build's, or expanded with the look.
     sheets: Vec<(gtk::CssProvider, &'static str, &'static str)>,
+    /// The text they give no size, at the look's (`logic::look::text_css`).
+    texts: gtk::CssProvider,
     /// The look the sheets were last made for.
     look_key: RefCell<String>,
     tokens: RefCell<Option<serde_json::Value>>,
@@ -164,6 +166,8 @@ pub fn load() {
         return;
     };
     let priority = gtk::STYLE_PROVIDER_PRIORITY_APPLICATION;
+    let texts = gtk::CssProvider::new();
+    gtk::style_context_add_provider_for_display(&display, &texts, priority - 1);
     let mut sheets = Vec::new();
     for (name, css, template) in [
         ("style.css", STYLE_CSS, STYLE_TEMPLATE),
@@ -188,6 +192,7 @@ pub fn load() {
     gtk::style_context_add_provider_for_display(&display, &messages, priority);
     let s = Rc::new(Style {
         sheets,
+        texts,
         look_key: RefCell::new(String::new()),
         tokens: RefCell::new(None),
         theme: theme_provider,
@@ -432,6 +437,7 @@ pub fn apply_look() {
         return;
     }
     *s.look_key.borrow_mut() = key;
+    s.texts.load_from_string(&crate::logic::look::text_css(&look));
     for (provider, built, template) in &s.sheets {
         provider.load_from_string(&s.sheet_for(built, template));
     }

@@ -131,7 +131,7 @@ pub fn page() -> gtk::Box {
     let checks = gtk::FlowBox::builder()
         .selection_mode(gtk::SelectionMode::None)
         .max_children_per_line(5)
-        .min_children_per_line(2)
+        .min_children_per_line(1)
         .column_spacing(12)
         .row_spacing(4)
         .homogeneous(true)

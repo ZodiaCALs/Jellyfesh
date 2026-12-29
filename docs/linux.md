@@ -41,6 +41,10 @@ Wayland desktop in a window under Xvfb.
     `style::meet_renderer` makes the shadows black there.
   * `gl` cuts wide shadows into blocks (`logic::tokens_css`, `DRAWN`), and drew a
     cover's picture square when a part of it was drawn again (`widgets::art`).
+* **Customize's Text Size** (`src/logic/look.rs`) reaches every text: the tokens'
+  sizes, the sheets' own in px (written `font-size: 13px`), and what has none,
+  which is the desktop's or libadwaita's, in a sheet of its own below the app's.
+  Look at a new page at 130 % in a window 360 px wide.
 * **Names start where their line does** in every script: `rows::from_the_start`. In
   a label wider than its words GTK sets words written from right to left at the
   far end.

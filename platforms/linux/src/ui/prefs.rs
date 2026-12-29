@@ -461,6 +461,10 @@ fn pro_badge() -> gtk::Label {
 
 fn segmented_row(title: &str, labels: &[String]) -> (WrapRow, Vec<gtk::ToggleButton>) {
     let (control, buttons) = segmented(labels, title);
+    for b in &buttons {
+        // A word gets shorter rather than the page wider than a phone.
+        b.set_can_shrink(true);
+    }
     (WrapRow::new(title, &control), buttons)
 }
 
