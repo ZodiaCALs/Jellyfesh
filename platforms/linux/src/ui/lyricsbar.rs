@@ -221,6 +221,7 @@ impl LyricsBarView {
                 // A line without word timing shows whole, in the sung colour.
                 widget.add_css_class("sung");
             }
+            let reads_left = widget.is_rtl();
             if let Some(old) = self.line.borrow_mut().take() {
                 self.slot.remove(&old);
             }
@@ -237,6 +238,13 @@ impl LyricsBarView {
                     .map(|l| shown_text(l, LineKind::Words).text),
             };
             self.second.set_label(second.as_deref().unwrap_or_default());
+            // At the line's own edge, as in the Lyrics pane; a label wider than
+            // its words would set them by their script.
+            self.second.set_halign(match self.mode {
+                Mode::Line | Mode::Mini if reads_left => gtk::Align::End,
+                Mode::Line | Mode::Mini => gtk::Align::Start,
+                Mode::WithNext | Mode::Cover => gtk::Align::Center,
+            });
             *self.shown.borrow_mut() = Some(Shown {
                 lyrics: lyrics.clone(),
                 line: index,

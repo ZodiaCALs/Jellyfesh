@@ -37,7 +37,7 @@ use crate::ui::lyricsbar::{LyricsBarView, Mode};
 use crate::ui::models::{ItemData, Kind};
 use crate::ui::outputs::DeviceButton;
 use crate::ui::quality::QualityButton;
-use crate::ui::rows::{connect_name_links, links_first, without_tab_stop};
+use crate::ui::rows::{connect_name_links, from_the_start, links_first, without_tab_stop};
 use crate::ui::songheart;
 use crate::ui::state::{Change, app, spawn};
 use crate::ui::transport::{self, Volume};
@@ -164,6 +164,8 @@ pub fn build() -> PlayerBar {
         .single_line_mode(true)
         .build();
     artist.add_css_class("bar-artist");
+    from_the_start(&title);
+    from_the_start(&artist);
     artist.add_css_class("row-names");
     // The song playing as a row's item, for its names' pages.
     let song: Rc<RefCell<Option<ItemData>>> = Rc::new(RefCell::new(None));

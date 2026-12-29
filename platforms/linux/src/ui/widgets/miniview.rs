@@ -143,13 +143,30 @@ mod imp {
                 let y = row.y + (row.height - high) / 2.0;
                 put(text, WindowRect::new(row.x, y, row.width, high));
             };
+            // The names are as wide as their words at most, or GTK would set those
+            // written from right to left at the far end: they start where the
+            // others do, and stand in the middle over the cover.
+            let over_cover = w.layout == MiniPlayerLayout::Cover;
+            let name = |label: &gtk::Label, row: WindowRect| {
+                let words = label.measure(gtk::Orientation::Horizontal, -1).1 as f32;
+                let width = words.min(row.width);
+                let before = if over_cover {
+                    (row.width - width) / 2.0
+                } else {
+                    0.0
+                };
+                write(
+                    label.upcast_ref(),
+                    WindowRect::new(row.x + before, row.y, width, row.height),
+                );
+            };
             put(p.cover.upcast_ref(), places.cover);
-            write(p.title.upcast_ref(), places.title);
+            name(&p.title, places.title);
             // One row for the artist and the line being sung, where the core
             // has room for two rows.
             let shared = w.lyrics && w.lines == MiniWindowLines::Two;
             let sung = if shared { places.second } else { places.sung };
-            write(p.second.upcast_ref(), places.second);
+            name(&p.second, places.second);
             write(&p.sung, sung);
             if shared {
                 p.second.set_child_visible(!self.singing.get());

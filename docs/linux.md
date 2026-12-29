@@ -34,6 +34,9 @@ Wayland desktop in a window under Xvfb.
   through the portal or GNOME's schemas, and a plain compositor may have neither.
   libadwaita counts columns and breakpoints in it, so `style::know_text_size`
   sets GTK's usual one where none is known.
+* **Names start where their line does** in every script: `rows::from_the_start`. In
+  a label wider than its words GTK sets words written from right to left at the
+  far end.
 
 ## Buttons
 

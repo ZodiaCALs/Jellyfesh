@@ -800,6 +800,13 @@ pub fn underline_hovered(label: &gtk::Label) {
     label.add_controller(motion);
 }
 
+/// Has a name start where its line does, whatever script it is in: in a label
+/// wider than its words GTK sets words written from right to left at the far
+/// end, so the label gets no wider than its words.
+pub fn from_the_start(label: &gtk::Label) {
+    label.set_halign(gtk::Align::Start);
+}
+
 /// Leaves a label with links out of the keyboard's stops: the song menu has Go
 /// to Album and Go to Artist instead. `focusable` alone will not do: GTK then
 /// asks the label all the same, and takes its links' "the focus moved" for an
@@ -989,6 +996,7 @@ impl Card {
             label.set_ellipsize(gtk::pango::EllipsizeMode::End);
             label.set_single_line_mode(true);
             label.add_css_class(class);
+            from_the_start(label);
             card.append(label);
         }
         add_menu_click(&card, Card::data);

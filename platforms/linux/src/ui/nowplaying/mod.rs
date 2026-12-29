@@ -273,6 +273,8 @@ impl NowPlaying {
             .use_markup(true)
             .build();
         subtitle.add_css_class("np-subtitle");
+        crate::ui::rows::from_the_start(&title);
+        crate::ui::rows::from_the_start(&subtitle);
         // The names are links, reached with Tab too (ADR-0038 §3).
         subtitle.set_focusable(true);
         crate::ui::rows::underline_hovered(&subtitle);
@@ -429,6 +431,8 @@ impl NowPlaying {
             .use_markup(true)
             .build();
         corner_artist.add_css_class("np-corner-artist");
+        crate::ui::rows::from_the_start(&corner_title);
+        crate::ui::rows::from_the_start(&corner_artist);
         corner_artist.set_focusable(true);
         crate::ui::rows::underline_hovered(&corner_artist);
         let corner = gtk::Box::new(gtk::Orientation::Vertical, 8);

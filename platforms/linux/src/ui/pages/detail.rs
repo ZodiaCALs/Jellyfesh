@@ -18,7 +18,7 @@ use crate::ui::convert;
 use crate::ui::i18n::{tr, trf, trn};
 use crate::ui::models::{Item, ItemData, Kind};
 use crate::ui::pages::{frame, heading, scroller};
-use crate::ui::rows::{Card, ListRow, RowStyle};
+use crate::ui::rows::{Card, ListRow, RowStyle, from_the_start};
 use crate::ui::state::{Change, app, spawn};
 use crate::ui::thumbs::ArtKey;
 use crate::ui::widgets::art::Art;
@@ -73,6 +73,7 @@ impl Header {
             .accessible_role(gtk::AccessibleRole::Heading)
             .build();
         title.add_css_class("detail-title");
+        from_the_start(&title);
         let subtitle = gtk::Button::builder().halign(gtk::Align::Start).build();
         subtitle.add_css_class("detail-subtitle");
         let meta = gtk::Label::new(None);
