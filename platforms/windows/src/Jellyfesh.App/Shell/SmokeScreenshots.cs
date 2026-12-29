@@ -214,6 +214,16 @@ internal sealed class SmokeScreenshots
         }
     }
 
+    /// <summary>Saves a picture of the whole screen: a menu, or a window beside the screen's edge.</summary>
+    public async Task CaptureScreenAsync(string name, int settle)
+    {
+        await Task.Delay(settle);
+        if (SmokeDesktop.IsThere && SmokeDesktop.Picture(0) is var (pixels, width, height))
+        {
+            await SaveAsync(name, pixels, width, height, 1);
+        }
+    }
+
     private async Task SaveAsync(string name, byte[] pixels, int width, int height, double scale)
     {
         var file = Path.Combine(_folder, $"{++_count:00}-{name}{(HasSampleMusic ? "-sample-data" : string.Empty)}.png");

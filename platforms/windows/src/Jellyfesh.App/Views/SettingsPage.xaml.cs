@@ -58,6 +58,7 @@ public sealed partial class SettingsPage : JfPage
         PageModel = ViewModel;
         InitializeComponent();
         ViewModel.PropertyChanged += OnViewModelChanged;
+        Mini.PropertyChanged += OnMiniChanged;
         ViewModel.Trial.PropertyChanged += OnTrialChanged;
         ViewModel.Player.PropertyChanged += OnPlayerChanged;
         ViewModel.SignInRequested += OnSignInRequested;
@@ -256,6 +257,18 @@ public sealed partial class SettingsPage : JfPage
             NavigationRail.IsChecked = ViewModel.Navigation == Core.Navigation.Rail;
             HomeShelves.IsChecked = ViewModel.HomeLayout == Core.HomeLayout.Shelves;
             HomeCompact.IsChecked = ViewModel.HomeLayout == Core.HomeLayout.Compact;
+            MiniCard.IsChecked = Mini.Layout == Core.MiniPlayerLayout.Card;
+            MiniCover.IsChecked = Mini.Layout == Core.MiniPlayerLayout.Cover;
+            MiniBar.IsChecked = Mini.Layout == Core.MiniPlayerLayout.Bar;
+            MiniRounded.IsChecked = Mini.Shape == Core.MiniPlayerShape.Rounded;
+            MiniSquare.IsChecked = Mini.Shape == Core.MiniPlayerShape.Square;
+            MiniCapsule.IsChecked = Mini.Shape == Core.MiniPlayerShape.Capsule;
+            MiniSmall.IsChecked = Mini.Size == Core.MiniPlayerSize.Small;
+            MiniMedium.IsChecked = Mini.Size == Core.MiniPlayerSize.Medium;
+            MiniLarge.IsChecked = Mini.Size == Core.MiniPlayerSize.Large;
+            MiniCustom.IsChecked = Mini.Size == Core.MiniPlayerSize.Custom;
+            MiniCustom.Visibility = Bind.Visible(Mini.Size == Core.MiniPlayerSize.Custom);
+            MiniHideAtEdge.IsOn = Mini.HideAtEdge;
             PanelSolid.IsChecked = ViewModel.PanelMaterial == PanelMaterial.Solid;
             PanelFrosted.IsChecked = ViewModel.PanelMaterial == PanelMaterial.Frosted;
             ExploreFamiliar.IsChecked = ViewModel.RadioExplore == global::Jellyfesh.Core.RadioExplore.Familiar;
@@ -337,6 +350,51 @@ public sealed partial class SettingsPage : JfPage
         if (!_syncing)
         {
             ViewModel.PanelMaterial = ReferenceEquals(sender, PanelFrosted) ? PanelMaterial.Frosted : PanelMaterial.Solid;
+        }
+    }
+
+    // ---- the mini player (ADR-0049): the same choices as its own menu ----
+
+    private static MiniWindowViewModel Mini => AppHost.App.MiniWindow;
+
+    private void OnMiniChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(MiniWindowViewModel.Layout) or nameof(MiniWindowViewModel.Shape) or nameof(MiniWindowViewModel.Size) or nameof(MiniWindowViewModel.HideAtEdge))
+        {
+            SyncChoices();
+        }
+    }
+
+    private void OnMiniLayoutChecked(object sender, RoutedEventArgs e)
+    {
+        if (!_syncing)
+        {
+            Mini.ChooseLayoutCommand.Execute(ReferenceEquals(sender, MiniCover) ? Core.MiniPlayerLayout.Cover : ReferenceEquals(sender, MiniBar) ? Core.MiniPlayerLayout.Bar : Core.MiniPlayerLayout.Card);
+        }
+    }
+
+    private void OnMiniShapeChecked(object sender, RoutedEventArgs e)
+    {
+        if (!_syncing)
+        {
+            Mini.ChooseShapeCommand.Execute(ReferenceEquals(sender, MiniSquare) ? Core.MiniPlayerShape.Square : ReferenceEquals(sender, MiniCapsule) ? Core.MiniPlayerShape.Capsule : Core.MiniPlayerShape.Rounded);
+        }
+    }
+
+    private void OnMiniSizeChecked(object sender, RoutedEventArgs e)
+    {
+        if (!_syncing)
+        {
+            Mini.ChooseSizeCommand.Execute(ReferenceEquals(sender, MiniSmall) ? Core.MiniPlayerSize.Small : ReferenceEquals(sender, MiniLarge) ? Core.MiniPlayerSize.Large : Core.MiniPlayerSize.Medium);
+        }
+    }
+
+    private void OnMiniHideToggled(object sender, RoutedEventArgs e)
+    {
+        if (!_syncing && MiniHideAtEdge.IsOn != Mini.HideAtEdge)
+        {
+            Mini.SetHideAtEdge(MiniHideAtEdge.IsOn);
+            DispatcherQueue.TryEnqueue(SyncChoices); // without Pro it stays off, and the Pro sheet opens
         }
     }
 

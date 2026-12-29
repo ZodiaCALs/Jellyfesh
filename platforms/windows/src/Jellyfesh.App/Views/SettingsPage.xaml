@@ -583,10 +583,45 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- Mini Player (ADR-0026 §4): Keep on Top, Open When the Window Is Closed, Show Lyrics Line. -->
-                    <Border Style="{StaticResource SettingsGroup}">
-                        <StackPanel Spacing="12">
+                    <!-- Mini Player (ADR-0026 §4, ADR-0049): Layout, Shape and Size, Keep on Top, Open When the Window Is Closed, Show Lyrics Line, Hide at the Screen's Edge (Pro). -->
+                    <Border x:Name="MiniPlayerGroup" Style="{StaticResource SettingsGroup}">
+                        <StackPanel Spacing="16">
                             <TextBlock x:Uid="Appearance_MiniPlayer" Style="{StaticResource CardHeading}" Text="Mini Player" />
+                            <controls:SettingRow>
+                                <TextBlock x:Uid="Mini_Layout" VerticalAlignment="Center" Style="{StaticResource RowTitle}" Text="Layout" />
+                                <Border VerticalAlignment="Center" Style="{StaticResource JfChoiceGroupStyle}">
+                                    <controls:WrapPanel x:Uid="Mini_LayoutChoice" AutomationProperties.Name="Layout" LineSpacing="12">
+                                        <controls:PictureTile x:Name="MiniCard" x:Uid="Mini_Card" Checked="OnMiniLayoutChecked" GroupName="MiniLayout" Label="Card" Picture="MiniCard" />
+                                        <controls:PictureTile x:Name="MiniCover" x:Uid="Mini_Cover" Checked="OnMiniLayoutChecked" GroupName="MiniLayout" Label="Cover" Picture="MiniCover" />
+                                        <controls:PictureTile x:Name="MiniBar" x:Uid="Mini_Bar" Checked="OnMiniLayoutChecked" GroupName="MiniLayout" Label="Bar" Picture="MiniBar" />
+                                    </controls:WrapPanel>
+                                </Border>
+                            </controls:SettingRow>
+                            <controls:SettingRow>
+                                <TextBlock x:Uid="Mini_Shape" VerticalAlignment="Center" Style="{StaticResource RowTitle}" Text="Shape" />
+                                <Border VerticalAlignment="Center" Style="{StaticResource JfSegmentTrackStyle}">
+                                    <StackPanel x:Uid="Mini_ShapeChoice" AutomationProperties.Name="Shape" Orientation="Horizontal">
+                                        <RadioButton x:Name="MiniRounded" x:Uid="Mini_Rounded" Checked="OnMiniShapeChecked" Content="Rounded" GroupName="MiniShape" Style="{StaticResource JfSegmentStyle}" />
+                                        <RadioButton x:Name="MiniSquare" x:Uid="Mini_Square" Checked="OnMiniShapeChecked" Content="Square" GroupName="MiniShape" Style="{StaticResource JfSegmentStyle}" />
+                                        <RadioButton x:Name="MiniCapsule" x:Uid="Mini_Capsule" Checked="OnMiniShapeChecked" Content="Capsule" GroupName="MiniShape" Style="{StaticResource JfSegmentStyle}" />
+                                    </StackPanel>
+                                </Border>
+                            </controls:SettingRow>
+                            <controls:SettingRow>
+                                <StackPanel VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock x:Uid="Mini_Size" Style="{StaticResource RowTitle}" Text="Size" />
+                                    <TextBlock x:Uid="Mini_SizeHint" Style="{StaticResource JfSecondaryBodyText}" Text="Drag the mini player’s edge for any other size." TextWrapping="Wrap" />
+                                </StackPanel>
+                                <Border VerticalAlignment="Center" Style="{StaticResource JfSegmentTrackStyle}">
+                                    <StackPanel x:Uid="Mini_SizeChoice" AutomationProperties.Name="Size" Orientation="Horizontal">
+                                        <RadioButton x:Name="MiniSmall" x:Uid="Mini_Small" Checked="OnMiniSizeChecked" Content="Small" GroupName="MiniSize" Style="{StaticResource JfSegmentStyle}" />
+                                        <RadioButton x:Name="MiniMedium" x:Uid="Mini_Medium" Checked="OnMiniSizeChecked" Content="Medium" GroupName="MiniSize" Style="{StaticResource JfSegmentStyle}" />
+                                        <RadioButton x:Name="MiniLarge" x:Uid="Mini_Large" Checked="OnMiniSizeChecked" Content="Large" GroupName="MiniSize" Style="{StaticResource JfSegmentStyle}" />
+                                        <!-- Once the window was dragged to a size of its own. -->
+                                        <RadioButton x:Name="MiniCustom" x:Uid="Mini_Custom" Content="Custom" GroupName="MiniSize" Style="{StaticResource JfSegmentStyle}" Visibility="Collapsed" />
+                                    </StackPanel>
+                                </Border>
+                            </controls:SettingRow>
                             <Grid ColumnSpacing="16">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
@@ -619,6 +654,22 @@
                                     <TextBlock x:Uid="Appearance_MiniLyricsHint" Style="{StaticResource JfSecondaryBodyText}" Text="The line being sung, under the song in the mini player." TextWrapping="Wrap" />
                                 </StackPanel>
                                 <ToggleSwitch x:Uid="Appearance_MiniLyrics" Grid.Column="1" VerticalAlignment="Center" AutomationProperties.Name="Show Lyrics Line" IsOn="{x:Bind ViewModel.MiniShowLyricsLine, Mode=TwoWay}" />
+                            </Grid>
+                            <!-- Hide at the Screen's Edge (Jellyfesh Pro): off with the badge without Pro, when it opens the Pro sheet. -->
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock x:Uid="Mini_HideAtEdge" Style="{StaticResource RowTitle}" Text="Hide at the Screen’s Edge" />
+                                    <TextBlock x:Uid="Mini_HideAtEdgeHint" Style="{StaticResource JfSecondaryBodyText}" Text="Dragged to an edge, the mini player slides out of sight until you point at its tab." TextWrapping="Wrap" />
+                                </StackPanel>
+                                <Border Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource JfProBadgeStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.LooksNeedPro), Mode=OneWay}">
+                                    <TextBlock x:Uid="Pro_Badge" Style="{StaticResource JfProBadgeText}" Text="Pro" />
+                                </Border>
+                                <ToggleSwitch x:Name="MiniHideAtEdge" x:Uid="Mini_HideAtEdgeSwitch" Grid.Column="2" VerticalAlignment="Center" AutomationProperties.Name="Hide at the Screen’s Edge" Toggled="OnMiniHideToggled" />
                             </Grid>
                         </StackPanel>
                     </Border>

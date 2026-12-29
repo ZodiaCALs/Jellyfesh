@@ -230,8 +230,6 @@
             </Grid>
         </Grid>
 
-        <views:CompactPlayer x:Name="Compact" Canvas.ZIndex="2" Visibility="Collapsed" />
-
         <!--
             Notices, in the middle at the window's top as on the Mac and the web, over Now Playing too: in the
             title bar, clear of the page's title and of the buttons at both ends, or under the top bar

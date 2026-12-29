@@ -104,9 +104,12 @@ public sealed partial class MainWindow : Window
     /// <summary>The pages' fades at their top and bottom.</summary>
     private readonly EdgeFade? _pageEdges;
 
+    /// <summary>The mini player's window while it stands in for this one, which is minimised meanwhile (ADR-0049 §4).</summary>
+    private MiniPlayerWindow? _mini;
     private bool _compact;
-    private bool? _miniOnTop; // the mini player's presenter: the compact overlay (Keep on Top) or not
-    private Windows.Graphics.SizeInt32? _fullSize;
+
+    /// <summary>The person closed this window and the mini player stayed (Open When the Window Is Closed): closing it quits.</summary>
+    private bool _closedToMini;
     private bool _themeApplied;
     private Notification? _shownNotice;
     private readonly HashSet<string> _failedParts = [];
@@ -254,7 +257,6 @@ public sealed partial class MainWindow : Window
         _vm.Gathering.PropertyChanged += (_, _) => ShowGathering();
         NowPlaying.CloseRequested += (_, _) => CloseNowPlaying();
         NowPlaying.CompactRequested += (_, _) => EnterCompact();
-        Compact.ExpandRequested += (_, _) => ExitCompact();
         NowPlaying.ViewsChanged += (_, _) => UpdateActivity();
         Mini.OpenRequested += (_, _) => OpenNowPlaying();
         Bar.OpenRequested += (_, panel) => OpenNowPlaying(panel);
@@ -343,6 +345,7 @@ public sealed partial class MainWindow : Window
     /// <summary>Shows the window after another start was redirected here (single instance).</summary>
     public void BringToFront()
     {
+        ExitCompact();
         if (Win32.IsIconic(_hwnd))
         {
             Win32.ShowWindow(_hwnd, Win32.SW_RESTORE);
@@ -556,21 +559,40 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// The mini player (ADR-0026 §4): the window becomes a small player, above other windows while
-    /// Keep on Top is on (Windows' compact overlay), until the person asks for the full window again
-    /// (Ctrl+M or its button). Open When the Window Is Closed brings it here when the window is
-    /// closed while music plays (<see cref="OnClosing"/>).
+    /// The mini player (ADR-0026 §4, ADR-0049): a small window of its own (Shell/MiniPlayerWindow) in this
+    /// one's place, which goes to the taskbar until the person asks for it again (Open Jellyfesh, the
+    /// cover, Close Mini Player, Ctrl+M, or this window's button in the taskbar). Open When the Window Is
+    /// Closed brings it here when the window is closed while music plays (<see cref="OnClosing"/>).
     /// </summary>
     /// <param name="evenWithoutTrack">The smoke test opens it with nothing playing.</param>
-    public void EnterCompact(bool evenWithoutTrack = false)
+    /// <param name="withKeyboard">It was opened with a key: the keyboard goes on in it.</param>
+    public void EnterCompact(bool evenWithoutTrack = false, bool withKeyboard = false)
     {
         if (_compact || (!_vm.Player.HasTrack && !evenWithoutTrack))
         {
             return;
         }
 
+        _mini = Optional("the mini player", () =>
+        {
+            var mini = new MiniPlayerWindow(_vm, _vm.Services.Device);
+            mini.OpenRequested += ExitCompact;
+            mini.CloseRequested += CloseMini;
+            mini.Closed += (_, _) =>
+            {
+                if (ReferenceEquals(_mini, mini))
+                {
+                    ExitCompact(); // closed by Windows (Alt+F4)
+                }
+            };
+            return mini;
+        });
+        if (_mini is null)
+        {
+            return;
+        }
+
         _compact = true;
-        _fullSize = AppWindow.Size;
         if (_nowPlayingOpen)
         {
             _nowPlayingOpen = false;
@@ -579,18 +601,13 @@ public sealed partial class MainWindow : Window
             ShowBack();
         }
 
-        AppTitleBar.Visibility = Visibility.Collapsed;
-        ShellGrid.Visibility = Visibility.Collapsed;
         DismissNotice();
-        Compact.Visibility = Visibility.Visible;
-        Compact.SetShown(true);
-        SetTitleBar(Compact.DragRegion);
-        ApplyMiniPresenter();
-        var side = (int)(340 * Math.Max(1.0, Win32.GetDpiForWindow(_hwnd) / 96.0));
-        AppWindow.Resize(new Windows.Graphics.SizeInt32(side, side));
         UpdateActivity();
+        _mini.Open(withKeyboard);
+        (AppWindow.Presenter as OverlappedPresenter)?.Minimize();
     }
 
+    /// <summary>The app's window again, as it was; the mini player closes.</summary>
     public void ExitCompact()
     {
         if (!_compact)
@@ -599,50 +616,28 @@ public sealed partial class MainWindow : Window
         }
 
         _compact = false;
-        _miniOnTop = null;
-        Compact.SetShown(false);
-        AppWindow.SetPresenter(AppWindowPresenterKind.Default);
-        if (_fullSize is { } size)
+        _closedToMini = false;
+        var mini = _mini;
+        _mini = null;
+        if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } presenter)
         {
-            AppWindow.Resize(size);
+            presenter.Restore(activateWindow: true);
         }
 
-        Compact.Visibility = Visibility.Collapsed;
-        AppTitleBar.Visibility = Visibility.Visible;
-        ShellGrid.Visibility = Visibility.Visible;
-        SetTitleBar(AppTitleBar);
+        Optional("closing the mini player", () => mini?.Close());
         UpdateActivity();
     }
 
-    /// <summary>
-    /// Keep on Top, live: the compact overlay stays above other windows; without it the mini player
-    /// is a small ordinary window (it keeps its size either way).
-    /// </summary>
-    private void ApplyMiniPresenter()
+    /// <summary>Close Mini Player: the app's window again, or, where the person had closed that, the end.</summary>
+    private void CloseMini()
     {
-        var onTop = _vm.MiniPlayer.KeepOnTop;
-        if (_miniOnTop == onTop)
+        if (_closedToMini)
         {
-            return;
-        }
-
-        var size = AppWindow.Size;
-        var resize = _miniOnTop is not null;
-        _miniOnTop = onTop;
-        if (onTop)
-        {
-            AppWindow.SetPresenter(AppWindowPresenterKind.CompactOverlay);
+            Close();
         }
         else
         {
-            var presenter = OverlappedPresenter.Create();
-            presenter.IsMaximizable = false;
-            AppWindow.SetPresenter(presenter);
-        }
-
-        if (resize)
-        {
-            AppWindow.Resize(size);
+            ExitCompact();
         }
     }
 
@@ -657,6 +652,7 @@ public sealed partial class MainWindow : Window
         {
             args.Cancel = true;
             EnterCompact();
+            _closedToMini = _compact;
         }
     }
 
@@ -826,6 +822,10 @@ public sealed partial class MainWindow : Window
 
     internal string? Section => _section;
 
+    internal MiniPlayerWindow? MiniPlayerShown => _mini;
+
+    internal bool IsShownForSmokeTest => _visible;
+
     /// <summary>Whether the window shows the phone layout (the smoke test checks it got there).</summary>
     internal bool UsesPhoneLayout => _layout.Phone;
 
@@ -849,15 +849,12 @@ public sealed partial class MainWindow : Window
         Bar.Visibility = bar ? Visibility.Visible : Visibility.Collapsed;
         player.Progress.IsActive = _visible && _nowPlayingOpen && !_compact;
         player.BarProgress.IsActive = _visible && bar;
-        player.MiniProgress.IsActive = _visible && (mini || _compact);
-        if (_compact)
+        player.MiniProgress.IsActive = _compact || (_visible && mini);
+        if (!_compact)
         {
-            Compact.UpdateSteps();
+            Mini.UpdateSteps(); // the mini player's window has its own
         }
-        else
-        {
-            Mini.UpdateSteps();
-        }
+
         _vm.Lyrics.IsActive = _visible && _nowPlayingOpen && !_compact && NowPlaying.ShowsLyrics;
         NowPlaying.FluidActive = _visible && _nowPlayingOpen && !_compact;
         _vm.Services.Ticker.Invalidate();
@@ -865,6 +862,11 @@ public sealed partial class MainWindow : Window
 
     private void OnVisibilityChanged(object sender, WindowVisibilityChangedEventArgs args)
     {
+        if (args.Visible && !_visible && _compact)
+        {
+            ExitCompact(); // its button in the taskbar
+        }
+
         _visible = args.Visible;
         UpdateActivity();
     }
@@ -898,10 +900,6 @@ public sealed partial class MainWindow : Window
                 UpdateActivity(); // Settings › Appearance › Layout › Navigation
             }
 
-            if (_compact)
-            {
-                Optional("the mini player's Keep on Top", ApplyMiniPresenter);
-            }
         }
         else if (e.PropertyName == nameof(AppViewModel.Look))
         {
@@ -1344,8 +1342,8 @@ public sealed partial class MainWindow : Window
 
     // ---- the title bar, and the top bar in its place (ADR-0050) ----
 
-    /// <summary>The top bar stands in the title bar's place, unless Now Playing or the mini player covers it.</summary>
-    private bool BarShows => _layout.Places == ShellPlaces.TopBar && !_nowPlayingOpen && !_compact;
+    /// <summary>The top bar stands in the title bar's place, unless Now Playing covers it.</summary>
+    private bool BarShows => _layout.Places == ShellPlaces.TopBar && !_nowPlayingOpen;
 
     /// <summary>
     /// The title bar, or the top bar in its place: how high the strip is that moves the window, how much
@@ -1359,7 +1357,7 @@ public sealed partial class MainWindow : Window
         }
 
         var bar = BarShows && _bar is not null;
-        BarHost.Visibility = Bind.Visible(_layout.Places == ShellPlaces.TopBar && !_compact);
+        BarHost.Visibility = Bind.Visible(_layout.Places == ShellPlaces.TopBar);
         TitleBarRow.Visibility = Bind.Visible(!bar);
         AppTitleBar.Height = bar ? _layout.Strip : ShellLayout.TitleBar;
         var caption = CaptionRoom();
@@ -1776,6 +1774,9 @@ public sealed partial class MainWindow : Window
             Startup.ArmWatchdog(TimeSpan.FromMinutes(2), ExitCodes.ShutdownHung, "shutting down");
         }
 
+        var mini = _mini;
+        _mini = null;
+        Optional("closing the mini player", () => mini?.Close());
         Optional("closing Desktop Lyrics", () => _desktopLyrics?.Close());
         Optional("closing the media controls", () => _media?.Dispose());
         Optional("closing the device notifications", () => _devices?.Dispose());

@@ -138,18 +138,7 @@ internal static class SmokeTest
             await FramesAsync(Frames);
 
             // The mini player opens and closes (empty unless the screenshots' sample music plays).
-            Startup.EnterStage("smoke test: opening and closing the mini player");
-            SmokeShapes.Collect();
-            window.EnterCompact(evenWithoutTrack: true);
-            await FramesAsync(Frames);
-            await shapes.CheckAsync(window, "the mini player");
-            if (shots is not null)
-            {
-                await shots.CaptureAsync(window, "mini-player");
-            }
-
-            window.ExitCompact();
-            await FramesAsync(Frames);
+            await new SmokeMini(window, shots, shapes).RunAsync();
 
             // The phone layout (ADR-0023): narrowed below 761 epx, the window shows the tab bar and,
             // on the library's pages, the Library switcher; their styles first load here.

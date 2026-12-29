@@ -34,6 +34,7 @@ public sealed partial class LyricsBarLine : StackPanel
     private readonly SungText _text = new() { OneRow = true };
     private readonly TextBlock _translation = new() { TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis, Visibility = Visibility.Collapsed };
     private Brush? _highlight;
+    private Brush? _onCover;
     private SweepState? _sweep;
 
     public LyricsBarLine()
@@ -75,6 +76,17 @@ public sealed partial class LyricsBarLine : StackPanel
                 _highlight = value;
                 ApplyInk(TimeSpan.Zero);
             }
+        }
+    }
+
+    /// <summary>Over a cover: the line's ink there (white), whatever the theme's is; null on the theme's own surfaces.</summary>
+    public Brush? OnCover
+    {
+        get => _onCover;
+        set
+        {
+            _onCover = value;
+            ApplyInk(TimeSpan.Zero);
         }
     }
 
@@ -124,13 +136,16 @@ public sealed partial class LyricsBarLine : StackPanel
         }
     }
 
+    /// <summary>Only the line's own words, without its translation: the mini player has one row for them.</summary>
+    public bool OnlyWords { get; set; }
+
     private void OnDimChanged()
     {
         ShowTranslation();
         ApplyInk(TimeSpan.Zero);
     }
 
-    private void ShowTranslation() => _translation.Visibility = Bind.Visible(!Dim && Line is { TranslationVisible: true });
+    private void ShowTranslation() => _translation.Visibility = Bind.Visible(!Dim && !OnlyWords && Line is { TranslationVisible: true });
 
     private void ApplyType()
     {
@@ -151,6 +166,21 @@ public sealed partial class LyricsBarLine : StackPanel
         }
 
         var res = Application.Current.Resources;
+        if (_onCover is { } white)
+        {
+            var sung = line.HasWords && _sweep is { } over && over.Line == line.Index ? _sweep : null;
+            if (sung is { } words)
+            {
+                _text.Show(words, white, new SolidColorBrush(Windows.UI.Color.FromArgb(158, 255, 255, 255)), change); // ink-70 in the dark
+            }
+            else
+            {
+                _text.Show(white, change);
+            }
+
+            return;
+        }
+
         var quiet = Dim ? "JfInk50" : line.IsActive ? null : "JfInk30";
         _translation.Foreground = (Brush)res[quiet ?? "JfInk70"];
         if (quiet is not null)

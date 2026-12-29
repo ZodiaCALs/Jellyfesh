@@ -101,6 +101,69 @@
   <data name="Action_Uninstall" xml:space="preserve">
     <value>Uninstall</value>
   </data>
+  <data name="Key_Space" xml:space="preserve">
+    <value>Space</value>
+  </data>
+  <data name="MiniPlayer_Bar" xml:space="preserve">
+    <value>Bar</value>
+  </data>
+  <data name="MiniPlayer_Capsule" xml:space="preserve">
+    <value>Capsule</value>
+  </data>
+  <data name="MiniPlayer_Card" xml:space="preserve">
+    <value>Card</value>
+  </data>
+  <data name="MiniPlayer_Close" xml:space="preserve">
+    <value>Close Mini Player</value>
+  </data>
+  <data name="MiniPlayer_Cover" xml:space="preserve">
+    <value>Cover</value>
+  </data>
+  <data name="MiniPlayer_Custom" xml:space="preserve">
+    <value>Custom</value>
+  </data>
+  <data name="MiniPlayer_HideAtEdge" xml:space="preserve">
+    <value>Hide at the Screen’s Edge</value>
+  </data>
+  <data name="MiniPlayer_KeepOnTop" xml:space="preserve">
+    <value>Keep on Top</value>
+  </data>
+  <data name="MiniPlayer_Large" xml:space="preserve">
+    <value>Large</value>
+  </data>
+  <data name="MiniPlayer_Layout" xml:space="preserve">
+    <value>Layout</value>
+  </data>
+  <data name="MiniPlayer_LyricsLine" xml:space="preserve">
+    <value>Show Lyrics Line</value>
+  </data>
+  <data name="MiniPlayer_Medium" xml:space="preserve">
+    <value>Medium</value>
+  </data>
+  <data name="MiniPlayer_Open" xml:space="preserve">
+    <value>Open Jellyfesh</value>
+  </data>
+  <data name="MiniPlayer_Rounded" xml:space="preserve">
+    <value>Rounded</value>
+  </data>
+  <data name="MiniPlayer_Shape" xml:space="preserve">
+    <value>Shape</value>
+  </data>
+  <data name="MiniPlayer_Show" xml:space="preserve">
+    <value>Show Mini Player</value>
+  </data>
+  <data name="MiniPlayer_Size" xml:space="preserve">
+    <value>Size</value>
+  </data>
+  <data name="MiniPlayer_Small" xml:space="preserve">
+    <value>Small</value>
+  </data>
+  <data name="MiniPlayer_Square" xml:space="preserve">
+    <value>Square</value>
+  </data>
+  <data name="MiniPlayer_Title" xml:space="preserve">
+    <value>Mini Player</value>
+  </data>
   <data name="Notice_Dismiss" xml:space="preserve">
     <value>Dismiss</value>
   </data>
@@ -651,12 +714,6 @@
   </data>
   <data name="Community_Title" xml:space="preserve">
     <value>Allow Unofficial Plugins?</value>
-  </data>
-  <data name="Compact_Expand.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>Back to the Full Window</value>
-  </data>
-  <data name="Compact_Expand.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
-    <value>Back to the Full Window</value>
   </data>
   <data name="Connect_Address.Header" xml:space="preserve">
     <value>Server Address</value>
@@ -1419,6 +1476,99 @@
   </data>
   <data name="About_WelcomeGuide.Content" xml:space="preserve">
     <value>Welcome Guide…</value>
+  </data>
+  <data name="Mini_Bar.Label" xml:space="preserve">
+    <value>Bar</value>
+  </data>
+  <data name="Mini_Capsule.Content" xml:space="preserve">
+    <value>Capsule</value>
+  </data>
+  <data name="Mini_Card.Label" xml:space="preserve">
+    <value>Card</value>
+  </data>
+  <data name="Mini_Close.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Close Mini Player</value>
+  </data>
+  <data name="Mini_Close.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Close Mini Player</value>
+  </data>
+  <data name="Mini_Cover.Label" xml:space="preserve">
+    <value>Cover</value>
+  </data>
+  <data name="Mini_Custom.Content" xml:space="preserve">
+    <value>Custom</value>
+  </data>
+  <data name="Mini_HideAtEdge.Text" xml:space="preserve">
+    <value>Hide at the Screen’s Edge</value>
+  </data>
+  <data name="Mini_HideAtEdgeHint.Text" xml:space="preserve">
+    <value>Dragged to an edge, the mini player slides out of sight until you point at its tab.</value>
+  </data>
+  <data name="Mini_HideAtEdgeSwitch.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Hide at the Screen’s Edge</value>
+  </data>
+  <data name="Mini_Large.Content" xml:space="preserve">
+    <value>Large</value>
+  </data>
+  <data name="Mini_Layout.Text" xml:space="preserve">
+    <value>Layout</value>
+  </data>
+  <data name="Mini_LayoutChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Layout</value>
+  </data>
+  <data name="Mini_Medium.Content" xml:space="preserve">
+    <value>Medium</value>
+  </data>
+  <data name="Mini_OpenApp.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Open Jellyfesh</value>
+  </data>
+  <data name="Mini_OpenApp.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Open Jellyfesh</value>
+  </data>
+  <data name="Mini_Rounded.Content" xml:space="preserve">
+    <value>Rounded</value>
+  </data>
+  <data name="Mini_Shape.Text" xml:space="preserve">
+    <value>Shape</value>
+  </data>
+  <data name="Mini_ShapeChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Shape</value>
+  </data>
+  <data name="Mini_Size.Text" xml:space="preserve">
+    <value>Size</value>
+  </data>
+  <data name="Mini_SizeChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Size</value>
+  </data>
+  <data name="Mini_SizeHint.Text" xml:space="preserve">
+    <value>Drag the mini player’s edge for any other size.</value>
+  </data>
+  <data name="Mini_Small.Content" xml:space="preserve">
+    <value>Small</value>
+  </data>
+  <data name="Mini_Square.Content" xml:space="preserve">
+    <value>Square</value>
+  </data>
+  <data name="Mini_Window.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Mini Player</value>
+  </data>
+  <data name="Shortcut_Cancel.Content" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Shortcut_Default.Content" xml:space="preserve">
+    <value>Use Default</value>
+  </data>
+  <data name="Shortcut_Key.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.HelpText" xml:space="preserve">
+    <value>Changes the shortcut key.</value>
+  </data>
+  <data name="Shortcut_None.Text" xml:space="preserve">
+    <value>No Key</value>
+  </data>
+  <data name="Shortcut_Pressing.Text" xml:space="preserve">
+    <value>Press the keys…</value>
+  </data>
+  <data name="Shortcut_ReplaceKey.Content" xml:space="preserve">
+    <value>Replace</value>
   </data>
   <data name="Sidebar_Bar.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Library Sections</value>

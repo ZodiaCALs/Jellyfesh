@@ -16,6 +16,8 @@ internal static partial class SmokeDesktop
 {
     private const uint LeftDown = 0x0002;
     private const uint LeftUp = 0x0004;
+    private const uint RightDown = 0x0008;
+    private const uint RightUp = 0x0010;
     private const uint Wheel = 0x0800;
     private const uint KeyUp = 0x0002;
     private const uint CopyWithLayers = 0x00CC0020 | 0x40000000;
@@ -65,10 +67,15 @@ internal static partial class SmokeDesktop
     /// <summary>The pointer to where it points at nothing, so no picture shows it over something.</summary>
     public static void Park() => SetCursorPos(0, GetSystemMetrics(1) / 2);
 
-    /// <summary>The window as the screen shows it, in BGRA rows from the top; null when it cannot be read.</summary>
+    /// <summary>The window as the screen shows it (0: the whole screen), in BGRA rows from the top; null when it cannot be read.</summary>
     public static unsafe (byte[] Pixels, int Width, int Height)? Picture(nint window)
     {
-        if (DwmGetWindowAttribute(window, 9, out var bounds, sizeof(Rectangle)) != 0 && !GetWindowRect(window, out bounds))
+        Rectangle bounds;
+        if (window == 0)
+        {
+            bounds = new Rectangle { Right = GetSystemMetrics(0), Bottom = GetSystemMetrics(1) }; // the whole screen
+        }
+        else if (DwmGetWindowAttribute(window, 9, out bounds, sizeof(Rectangle)) != 0 && !GetWindowRect(window, out bounds))
         {
             return null;
         }
@@ -131,22 +138,26 @@ internal static partial class SmokeDesktop
         await Task.Delay(250);
     }
 
-    public static async Task ClickAsync()
+    public static async Task ClickAsync(bool right = false)
     {
-        mouse_event(LeftDown, 0, 0, 0, 0);
+        mouse_event(right ? RightDown : LeftDown, 0, 0, 0, 0);
         await Task.Delay(60);
-        mouse_event(LeftUp, 0, 0, 0, 0);
+        mouse_event(right ? RightUp : LeftUp, 0, 0, 0, 0);
         await Task.Delay(60);
     }
 
     /// <summary>Presses, moves the pointer <paramref name="down"/> pixels down and lets go there.</summary>
-    public static async Task DragAsync(int down)
+    public static Task DragAsync(int down) => DragAsync(0, down);
+
+    /// <summary>Presses, moves the pointer in ten steps and lets go where it is then.</summary>
+    public static async Task DragAsync(int across, int down)
     {
+        GetCursorPos(out var from);
         mouse_event(LeftDown, 0, 0, 0, 0);
-        for (var i = 1; i <= 10 && GetCursorPos(out var at); i++)
+        for (var i = 1; i <= 10; i++)
         {
             await Task.Delay(20);
-            SetCursorPos(at.X, at.Y + (down / 10));
+            SetCursorPos(from.X + (across * i / 10), from.Y + (down * i / 10));
         }
 
         await Task.Delay(60);

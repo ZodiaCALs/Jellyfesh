@@ -101,6 +101,69 @@
   <data name="Action_Uninstall" xml:space="preserve">
     <value>アンインストール</value>
   </data>
+  <data name="Key_Space" xml:space="preserve">
+    <value>スペース</value>
+  </data>
+  <data name="MiniPlayer_Bar" xml:space="preserve">
+    <value>バー</value>
+  </data>
+  <data name="MiniPlayer_Capsule" xml:space="preserve">
+    <value>カプセル</value>
+  </data>
+  <data name="MiniPlayer_Card" xml:space="preserve">
+    <value>カード</value>
+  </data>
+  <data name="MiniPlayer_Close" xml:space="preserve">
+    <value>ミニプレーヤーを閉じる</value>
+  </data>
+  <data name="MiniPlayer_Cover" xml:space="preserve">
+    <value>ジャケット</value>
+  </data>
+  <data name="MiniPlayer_Custom" xml:space="preserve">
+    <value>カスタム</value>
+  </data>
+  <data name="MiniPlayer_HideAtEdge" xml:space="preserve">
+    <value>画面の端に隠す</value>
+  </data>
+  <data name="MiniPlayer_KeepOnTop" xml:space="preserve">
+    <value>常に手前に表示</value>
+  </data>
+  <data name="MiniPlayer_Large" xml:space="preserve">
+    <value>大</value>
+  </data>
+  <data name="MiniPlayer_Layout" xml:space="preserve">
+    <value>レイアウト</value>
+  </data>
+  <data name="MiniPlayer_LyricsLine" xml:space="preserve">
+    <value>歌詞の行を表示</value>
+  </data>
+  <data name="MiniPlayer_Medium" xml:space="preserve">
+    <value>中</value>
+  </data>
+  <data name="MiniPlayer_Open" xml:space="preserve">
+    <value>Jellyfesh を開く</value>
+  </data>
+  <data name="MiniPlayer_Rounded" xml:space="preserve">
+    <value>角丸</value>
+  </data>
+  <data name="MiniPlayer_Shape" xml:space="preserve">
+    <value>形</value>
+  </data>
+  <data name="MiniPlayer_Show" xml:space="preserve">
+    <value>ミニプレーヤーを表示</value>
+  </data>
+  <data name="MiniPlayer_Size" xml:space="preserve">
+    <value>サイズ</value>
+  </data>
+  <data name="MiniPlayer_Small" xml:space="preserve">
+    <value>小</value>
+  </data>
+  <data name="MiniPlayer_Square" xml:space="preserve">
+    <value>四角</value>
+  </data>
+  <data name="MiniPlayer_Title" xml:space="preserve">
+    <value>ミニプレーヤー</value>
+  </data>
   <data name="Notice_Dismiss" xml:space="preserve">
     <value>閉じる</value>
   </data>
@@ -651,12 +714,6 @@
   </data>
   <data name="Community_Title" xml:space="preserve">
     <value>非公式プラグインを許可しますか？</value>
-  </data>
-  <data name="Compact_Expand.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>通常のウインドウに戻る</value>
-  </data>
-  <data name="Compact_Expand.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
-    <value>通常のウインドウに戻る</value>
   </data>
   <data name="Connect_Address.Header" xml:space="preserve">
     <value>サーバーのアドレス</value>
@@ -1419,6 +1476,99 @@
   </data>
   <data name="About_WelcomeGuide.Content" xml:space="preserve">
     <value>ウェルカムガイド…</value>
+  </data>
+  <data name="Mini_Bar.Label" xml:space="preserve">
+    <value>バー</value>
+  </data>
+  <data name="Mini_Capsule.Content" xml:space="preserve">
+    <value>カプセル</value>
+  </data>
+  <data name="Mini_Card.Label" xml:space="preserve">
+    <value>カード</value>
+  </data>
+  <data name="Mini_Close.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>ミニプレーヤーを閉じる</value>
+  </data>
+  <data name="Mini_Close.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>ミニプレーヤーを閉じる</value>
+  </data>
+  <data name="Mini_Cover.Label" xml:space="preserve">
+    <value>ジャケット</value>
+  </data>
+  <data name="Mini_Custom.Content" xml:space="preserve">
+    <value>カスタム</value>
+  </data>
+  <data name="Mini_HideAtEdge.Text" xml:space="preserve">
+    <value>画面の端に隠す</value>
+  </data>
+  <data name="Mini_HideAtEdgeHint.Text" xml:space="preserve">
+    <value>画面の端までドラッグすると、ミニプレーヤーは隠れます。端に残るつまみにポインタを合わせると戻ります。</value>
+  </data>
+  <data name="Mini_HideAtEdgeSwitch.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>画面の端に隠す</value>
+  </data>
+  <data name="Mini_Large.Content" xml:space="preserve">
+    <value>大</value>
+  </data>
+  <data name="Mini_Layout.Text" xml:space="preserve">
+    <value>レイアウト</value>
+  </data>
+  <data name="Mini_LayoutChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>レイアウト</value>
+  </data>
+  <data name="Mini_Medium.Content" xml:space="preserve">
+    <value>中</value>
+  </data>
+  <data name="Mini_OpenApp.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Jellyfesh を開く</value>
+  </data>
+  <data name="Mini_OpenApp.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Jellyfesh を開く</value>
+  </data>
+  <data name="Mini_Rounded.Content" xml:space="preserve">
+    <value>角丸</value>
+  </data>
+  <data name="Mini_Shape.Text" xml:space="preserve">
+    <value>形</value>
+  </data>
+  <data name="Mini_ShapeChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>形</value>
+  </data>
+  <data name="Mini_Size.Text" xml:space="preserve">
+    <value>サイズ</value>
+  </data>
+  <data name="Mini_SizeChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>サイズ</value>
+  </data>
+  <data name="Mini_SizeHint.Text" xml:space="preserve">
+    <value>ミニプレーヤーの端をドラッグすると、好きな大きさにできます。</value>
+  </data>
+  <data name="Mini_Small.Content" xml:space="preserve">
+    <value>小</value>
+  </data>
+  <data name="Mini_Square.Content" xml:space="preserve">
+    <value>四角</value>
+  </data>
+  <data name="Mini_Window.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>ミニプレーヤー</value>
+  </data>
+  <data name="Shortcut_Cancel.Content" xml:space="preserve">
+    <value>キャンセル</value>
+  </data>
+  <data name="Shortcut_Default.Content" xml:space="preserve">
+    <value>デフォルトに戻す</value>
+  </data>
+  <data name="Shortcut_Key.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.HelpText" xml:space="preserve">
+    <value>ショートカットキーを変更します。</value>
+  </data>
+  <data name="Shortcut_None.Text" xml:space="preserve">
+    <value>キーなし</value>
+  </data>
+  <data name="Shortcut_Pressing.Text" xml:space="preserve">
+    <value>キーを押してください…</value>
+  </data>
+  <data name="Shortcut_ReplaceKey.Content" xml:space="preserve">
+    <value>置き換える</value>
   </data>
   <data name="Sidebar_Bar.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>ライブラリの項目</value>

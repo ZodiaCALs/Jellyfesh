@@ -94,6 +94,7 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
         LyricsBar = new LyricsBarPresenter(time);
         Pro = new ProViewModel(Services, store, links);
         AiLyrics = new AiLyricsViewModel(Services, Pro);
+        MiniWindow = new MiniWindowViewModel(Services, Pro, Player);
         Comments = new CommentsViewModel(Services);
         Welcome = new WelcomeViewModel(Services, Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory), links);
         Links = links;
@@ -106,6 +107,9 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
     public PlayerViewModel Player { get; }
 
     public QueueViewModel Queue { get; }
+
+    /// <summary>The mini player's window (ADR-0049): its size and shape, its lines and its menu.</summary>
+    public MiniWindowViewModel MiniWindow { get; }
 
     /// <summary>Radio (v0.1.0, ADR-0035): For You's card, the player bar, More and the queue.</summary>
     public RadioViewModel Radio { get; }
@@ -326,6 +330,8 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
         {
             Services.Thumbnails.Clear();
         }
+
+        MiniWindow.Follow(changes);
 
         // The look says whether Fluid is drawn (Jellyfesh Pro, ADR-0039).
         if (changes.HasFlag(SliceChange.Theme) || changes.HasFlag(SliceChange.Settings) || changes.HasFlag(SliceChange.Look))

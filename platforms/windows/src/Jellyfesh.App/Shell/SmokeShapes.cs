@@ -49,6 +49,14 @@ internal sealed class SmokeShapes
         }
     }
 
+    /// <summary>Looks at all another window shows, after a collection.</summary>
+    public void Check(FrameworkElement root, string where)
+    {
+        Collect();
+        root.UpdateLayout();
+        Look(root, where);
+    }
+
     /// <summary>Logs what was found, and fails the smoke test when a shape is not round.</summary>
     public void Finish()
     {
