@@ -39,6 +39,9 @@ internal static class SmokeTest
     /// <summary>How long a page's content or its covers are waited for before the time says so.</summary>
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(8);
 
+    /// <summary>What went wrong in the steps that do not end the test (<see cref="StepAsync"/>).</summary>
+    private static readonly List<string> Failed = [];
+
     public static async void Run(MainWindow window)
     {
         try
@@ -180,6 +183,11 @@ internal static class SmokeTest
                 throw new InvalidOperationException($"{Artwork.Failed} pictures did not load; the log names them");
             }
 
+            if (Failed.Count > 0)
+            {
+                throw new InvalidOperationException($"{Failed.Count} steps failed: {string.Join("; ", Failed)}");
+            }
+
             Startup.EnterStage("smoke test: closing");
             AppLog.Write("smoke test: every page opened and was drawn");
             Startup.ExitCode = ExitCodes.Ok;
@@ -188,6 +196,26 @@ internal static class SmokeTest
         catch (Exception e)
         {
             Startup.Fail(e, xamlWorks: true);
+        }
+    }
+
+    /// <summary>
+    /// One of several steps that do not need each other: when it fails the test goes on with the next, and fails
+    /// at its end with all of them. False when it failed.
+    /// </summary>
+    internal static async Task<bool> StepAsync(string what, Func<Task> step)
+    {
+        Startup.EnterStage("smoke test: " + what);
+        try
+        {
+            await step();
+            return true;
+        }
+        catch (InvalidOperationException e)
+        {
+            Failed.Add($"{what}: {e.Message}");
+            AppLog.Write($"smoke test: a step failed: {what}: {e.Message}");
+            return false;
         }
     }
 

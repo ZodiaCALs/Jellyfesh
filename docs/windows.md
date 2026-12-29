@@ -788,11 +788,12 @@ the first (the release workflow uses it for the app Setup installed).
 With `-Screenshots` the first run also pictures every step and uses the app as a
 person does, with the desktop's own mouse and keyboard (`Shell/SmokeDesktop`, through
 `SendInput`: a cursor that `SetCursorPos` puts somewhere reaches no window): it opens a
-place from the top bar and moves the window by it, clicks a lyric, plays and pauses in
-the mini player, moves it, drags its edge, opens its menu, hides it at the screen's edge
-and opens Jellyfesh from its cover, and records a shortcut key. The pictures are
-read from the screen, since RenderTargetBitmap has none of what only the compositor
-draws. `-SampleMusic` gives it songs, `-Customize` a package of the Customize plugin
+place from the top bar and moves the window by it, clicks a lyric, moves, locks and closes
+Desktop Lyrics, plays and pauses in the mini player, moves it, drags its edge and its corner,
+chooses from its menu, hides it at the screen's edge and opens Jellyfesh from its cover, and
+records a shortcut key. A step of Desktop Lyrics or the mini player that fails lets the others go
+on; the run fails at its end and names them all. The pictures are read from the screen, since
+RenderTargetBitmap has none of what only the compositor draws. `-SampleMusic` gives it songs, `-Customize` a package of the Customize plugin
 for the shortcut keys: CI packs it from this repository without the release key, so the
 app takes it as an unofficial plugin (only in a run started by hand: it takes minutes).
 The second run is then in Japanese (`JF_SMOKE_LANGUAGE`), on CI with Windows' text at

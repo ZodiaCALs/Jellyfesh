@@ -77,62 +77,106 @@ internal sealed class SmokeMini(MainWindow window, SmokeScreenshots? shots, Smok
         }
     }
 
+    /// <summary>What a person does with it, each step from the window's place and size at the start.</summary>
     private async Task UseAsync(MiniPlayerWindow mini)
     {
-        // The middle of Play belongs to this window, and a click there plays; another pauses again.
-        await SetAsync(MiniPlayerSettings.Default);
-        await SmokeDesktop.PointAtAsync(mini.Handle, mini.View.PartForSmokeTest("PlayButton"));
-        Require(SmokeDesktop.IsOver(mini.Handle), $"the mini player's Play is not under the pointer: {SmokeDesktop.UnderPointer()}");
-        var player = AppHost.App.Player;
-        var played = player.IsPlaying;
-        foreach (var plays in new[] { !played, played })
+        await StepAsync(mini, "a click on the mini player's Play", async () =>
         {
+            await SmokeDesktop.PointAtAsync(mini.Handle, mini.View.PartForSmokeTest("PlayButton"));
+            Require(SmokeDesktop.IsOver(mini.Handle), $"Play is not under the pointer: {SmokeDesktop.UnderPointer()}");
+            var player = AppHost.App.Player;
+            var played = player.IsPlaying;
+            foreach (var plays in new[] { !played, played })
+            {
+                await SmokeDesktop.ClickAsync();
+                await SmokeTest.UntilAsync(() => player.IsPlaying == plays, $"it {(plays ? "plays" : "pauses")}");
+            }
+        });
+
+        // By what is no button.
+        await StepAsync(mini, "the mini player is moved", async () =>
+        {
+            var before = mini.AppWindow.Position;
+            await SmokeDesktop.PointAtAsync(mini.Handle, mini.View, 0.75, 0.85);
+            await SmokeDesktop.DragAsync(60);
+            await SmokeTest.UntilAsync(() => mini.AppWindow.Position is { } now && now.X == before.X && Math.Abs(now.Y - before.Y - 60) <= 1, "it is 60 further down");
+        });
+
+        // Down as far as the core lets a card of this width be high; and by a corner, which is wider then too.
+        await StepAsync(mini, "the mini player's lower edge is dragged", () => ResizeAsync(mini, 0.5, 1 - (1.5 / 122), 0, 40, 340, 142));
+        await StepAsync(mini, "the mini player's corner is dragged", async () =>
+        {
+            var right = mini.AppWindow.Position.X + mini.AppWindow.Size.Width;
+            await ResizeAsync(mini, 6.0 / 340, 1 - (6.0 / 122), -60, 20, 400, 142);
+            Require(Math.Abs(mini.AppWindow.Position.X + mini.AppWindow.Size.Width - right) <= 1, "its other side did not stay where it was");
+            await shots!.CaptureAsync(mini.Handle, mini.View, "mini-card-custom", settle: 300);
+        });
+
+        await StepAsync(mini, "the mini player's menu", async () =>
+        {
+            await SmokeDesktop.PointAtAsync(mini.Handle, mini.View, 0.4, 0.5);
+            await SmokeDesktop.ClickAsync(right: true);
+            await SmokeTest.UntilAsync(() => mini.LastMenu is { IsOpen: true }, "a click of the other button opens it");
+            await shots!.CaptureScreenAsync("mini-menu", settle: 400);
+            var kept = AppHost.App.MiniPlayer.KeepOnTop;
+            await SmokeDesktop.PointAtAsync(mini.Handle, mini.LastMenu!.Items.OfType<Microsoft.UI.Xaml.Controls.ToggleMenuFlyoutItem>().First());
             await SmokeDesktop.ClickAsync();
-            await SmokeTest.UntilAsync(() => player.IsPlaying == plays, $"a click on the mini player's Play {(plays ? "plays" : "pauses")}");
-        }
-
-        // Moved by what is no button.
-        var before = mini.AppWindow.Position;
-        await SmokeDesktop.PointAtAsync(mini.Handle, mini.View, 0.75, 0.85);
-        await SmokeDesktop.DragAsync(60);
-        await SmokeTest.UntilAsync(() => mini.AppWindow.Position is { } now && now.X == before.X && Math.Abs(now.Y - before.Y - 60) <= 1, "a drag moves the mini player");
-
-        // Its lower edge dragged: a size of its own, kept as Custom.
-        await SmokeDesktop.PointAtAsync(mini.Handle, mini.View, 0.5, 0.985);
-        await SmokeDesktop.DragAsync(40);
-        await SmokeTest.UntilAsync(() => AppHost.App.MiniPlayer is { Size: MiniPlayerSize.Custom, Height: >= 161 and <= 163 }, "a drag of its edge gives it a size of its own");
-        await shots!.CaptureAsync(mini.Handle, mini.View, "mini-card-custom", settle: 300);
-
-        // Its menu, at a click of the other button.
-        await SmokeDesktop.PointAtAsync(mini.Handle, mini.View, 0.4, 0.5);
-        await SmokeDesktop.ClickAsync(right: true);
-        await SmokeTest.UntilAsync(() => mini.LastMenu is { IsOpen: true }, "a click of the other button opens the mini player's menu");
-        await shots.CaptureScreenAsync("mini-menu", settle: 400);
-        mini.LastMenu!.Hide();
-        await SetAsync(MiniPlayerSettings.Default);
-        SmokeDesktop.Park();
+            await SmokeTest.UntilAsync(() => AppHost.App.MiniPlayer.KeepOnTop != kept, $"a click on Keep on Top changes it; {SmokeDesktop.UnderPointer()}");
+            await SmokeTest.UntilAsync(() => !mini.LastMenu.IsOpen, "the choice closes it");
+        });
+        mini.LastMenu?.Hide();
 
         // Dropped at the right edge of the screen, it slides away; its tab brings it back.
         mini.HidesForSmokeTest = true;
-        var area = Displays.Of(mini.AppWindow.Id).Work;
-        var place = mini.AppWindow.Position;
-        await SmokeDesktop.PointAtAsync(mini.Handle, mini.View, 0.75, 0.85);
-        await SmokeDesktop.DragAsync(area.Width - place.X - mini.AppWindow.Size.Width, 0);
-        SmokeDesktop.Park();
-        await SmokeTest.UntilAsync(() => mini.IsHidden && mini.Tab is not null, "at the screen's edge the mini player hides");
-        await Task.Delay(400);
-        await shots.CaptureScreenAsync("mini-tab", settle: 0);
-        await SmokeDesktop.PointAtAsync(mini.Tab!.Handle, (FrameworkElement)mini.Tab.Content);
-        await SmokeTest.UntilAsync(() => !mini.IsHidden, "its tab brings the mini player back");
-        await Task.Delay(400);
-        await shots.CaptureScreenAsync("mini-back", settle: 0);
-        SmokeDesktop.Park();
+        await StepAsync(mini, "the mini player hides at the screen's edge", async () =>
+        {
+            var area = Displays.Of(mini.AppWindow.Id).Work;
+            await SmokeDesktop.PointAtAsync(mini.Handle, mini.View, 0.75, 0.85);
+            await SmokeDesktop.DragAsync(area.X + area.Width - mini.AppWindow.Position.X - mini.AppWindow.Size.Width, 0);
+            SmokeDesktop.Park();
+            await SmokeTest.UntilAsync(() => mini.IsHidden && mini.Tab is not null, "it goes once the pointer has left it");
+            await shots!.CaptureScreenAsync("mini-tab", settle: 600);
+            await SmokeDesktop.PointAtAsync(mini.Tab!.Handle, (FrameworkElement)mini.Tab.Content);
+            await SmokeTest.UntilAsync(() => !mini.IsHidden, $"its tab brings it back; {SmokeDesktop.UnderPointer()}");
+            await shots.CaptureScreenAsync("mini-back", settle: 600);
+        });
         mini.HidesForSmokeTest = false;
+        mini.ComeBack(withKeyboard: false); // if its tab did not bring it
 
-        // A click on the cover: the app's window again.
-        await SmokeDesktop.PointAtAsync(mini.Handle, mini.View.PartForSmokeTest("CoverButton"));
-        await SmokeDesktop.ClickAsync();
-        await SmokeTest.UntilAsync(() => window.MiniPlayerShown is null, "a click on the mini player's cover opens Jellyfesh");
+        await StepAsync(mini, "a click on the mini player's cover", async () =>
+        {
+            await SmokeDesktop.PointAtAsync(mini.Handle, mini.View.PartForSmokeTest("CoverButton"));
+            await SmokeDesktop.ClickAsync();
+            await SmokeTest.UntilAsync(() => window.MiniPlayerShown is null, "it opens Jellyfesh");
+        });
+    }
+
+    /// <summary>Drags what is at a point of the window and looks at the size this gives it, which is kept as Custom.</summary>
+    private static async Task ResizeAsync(MiniPlayerWindow mini, double across, double down, int byX, int byY, int width, int height)
+    {
+        await SmokeDesktop.PointAtAsync(mini.Handle, mini.View, across, down);
+        await SmokeDesktop.DragAsync(byX, byY);
+        await SmokeTest.UntilAsync(() => AppHost.App.MiniPlayer.Size == MiniPlayerSize.Custom, "it has a size of its own");
+        await SmokeTest.FramesAsync(3);
+        var (kept, shown, scale) = (AppHost.App.MiniPlayer, mini.AppWindow.Size, mini.View.XamlRoot.RasterizationScale);
+        Require(
+            Math.Abs(kept.Width - (double)width) <= 1 && Math.Abs(kept.Height - (double)height) <= 1,
+            $"it was dragged to {width} x {height}, and {kept.Width} x {kept.Height} is kept");
+        Require(
+            Math.Abs(shown.Width - (kept.Width * scale)) <= 1 && Math.Abs(shown.Height - (kept.Height * scale)) <= 1,
+            $"it is kept at {kept.Width} x {kept.Height}, and shows at {shown.Width} x {shown.Height} pixels");
+    }
+
+    private async Task StepAsync(MiniPlayerWindow mini, string what, Func<Task> step)
+    {
+        await SetAsync(MiniPlayerSettings.Default);
+        if (!await SmokeTest.StepAsync(what, step))
+        {
+            await shots!.CaptureScreenAsync("mini-failed", settle: 0);
+        }
+
+        SmokeDesktop.Park();
+        await Task.Delay(200);
     }
 
     private static void Require(bool holds, string otherwise)

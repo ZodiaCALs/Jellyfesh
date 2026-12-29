@@ -228,8 +228,8 @@ internal sealed class SmokeLyrics(MainWindow window, SmokeScreenshots shots)
             await shots.CaptureAsync(WinRT.Interop.WindowNative.GetWindowHandle(desktop), (FrameworkElement)desktop.Content, "lyrics-desktop", settle: 0);
             if (SmokeDesktop.IsThere)
             {
-                await UseDesktopLyricsAsync(desktop);
-                return;
+                await SmokeTest.StepAsync("Desktop Lyrics, with the mouse", () => UseDesktopLyricsAsync(desktop));
+                SmokeDesktop.Park();
             }
         }
 
@@ -263,7 +263,6 @@ internal sealed class SmokeLyrics(MainWindow window, SmokeScreenshots shots)
         await SmokeDesktop.PointAtAsync(handle, desktop.CloseForSmokeTest);
         await SmokeDesktop.ClickAsync();
         await SmokeTest.UntilAsync(() => window.DesktopLyrics is null && !AppHost.App.Settings.DesktopLyrics, "its Close button turns Desktop Lyrics off");
-        SmokeDesktop.Park();
     }
 
     private LyricLineView? Row(int index) => Views().FirstOrDefault(v => v.Line?.Index == index);
