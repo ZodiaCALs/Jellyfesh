@@ -53,21 +53,21 @@ struct ScreenshotScene {
     }
 
     static let lyrics: [ScreenshotScene] = [
-        // "remembers", in the second row of a wrapped line.
-        sing("lyrics-word-light", SampleLibrary.sungLyrics, atMs: 7_050, own: true),
-        sing("lyrics-word-dark", SampleLibrary.sungLyrics, atMs: 7_050, dark: true, own: true),
+        // Half way through "remembers", in the second row of a wrapped line.
+        sing("lyrics-word-light", SampleLibrary.sungLyrics, atMs: 6_930, own: true),
+        sing("lyrics-word-dark", SampleLibrary.sungLyrics, atMs: 6_930, dark: true, own: true),
         // Between two lines: the line just sung stays, those before it stay dim.
         sing("lyrics-gap-light", SampleLibrary.sungLyrics, atMs: 9_500),
         // In a marked pause: the dots.
         sing("lyrics-dots-dark", SampleLibrary.sungLyrics, atMs: 15_000, dark: true),
-        sing("lyrics-pointed-light", SampleLibrary.sungLyrics, atMs: 7_050, pointed: 2),
-        sing("lyrics-pointed-dark", SampleLibrary.sungLyrics, atMs: 7_050, dark: true, pointed: 2),
+        sing("lyrics-pointed-light", SampleLibrary.sungLyrics, atMs: 6_930, pointed: 2),
+        sing("lyrics-pointed-dark", SampleLibrary.sungLyrics, atMs: 6_930, dark: true, pointed: 2),
         sing("lyrics-japanese-dark", SampleLibrary.sungInJapanese, atMs: 7_100, dark: true, own: true),
-        sing("lyrics-centred-light", SampleLibrary.sungLyrics, atMs: 7_050) { $0.lyricsAlign = .center },
-        sing("lyrics-large-light", SampleLibrary.sungLyrics, atMs: 7_050) { $0.lyricsSize = .large },
+        sing("lyrics-centred-light", SampleLibrary.sungLyrics, atMs: 6_930) { $0.lyricsAlign = .center },
+        sing("lyrics-large-light", SampleLibrary.sungLyrics, atMs: 6_930) { $0.lyricsSize = .large },
         // Without Gradual Change: a sharp edge, and a shorter fade at the pane's ends.
-        sing("lyrics-sharp-light", SampleLibrary.sungLyrics, atMs: 7_050) { $0.lyricsGradual = false },
-        sing("lyrics-sharp-dark", SampleLibrary.sungLyrics, atMs: 7_050, dark: true) { $0.lyricsGradual = false },
+        sing("lyrics-sharp-light", SampleLibrary.sungLyrics, atMs: 6_930) { $0.lyricsGradual = false },
+        sing("lyrics-sharp-dark", SampleLibrary.sungLyrics, atMs: 6_930, dark: true) { $0.lyricsGradual = false },
     ]
 
     // MARK: Buttons

@@ -145,6 +145,8 @@ final class ScreenshotTests: XCTestCase {
         // The rest, each from the library's Home and back (ScreenshotScenes.swift).
         for scene in ScreenshotScene.all {
             putBack(model, sample: sample, props: stage.props)
+            // The page of the scene before goes, with how far it was scrolled and what was open in it.
+            try? await Task.sleep(for: .milliseconds(200))
             scene.setUp(model, sample, stage.props)
             await shoot(scene.name, window: stage, size: scene.size, dark: scene.dark, scrolled: scene.scrolled,
                         then: scene.then, folder: folder, probe: false)
@@ -422,6 +424,7 @@ final class ScreenshotTests: XCTestCase {
             let props = SceneProps()
             for scene in ScreenshotScene.all where scene.inOwnWindow {
                 putBack(real, sample: sample, props: nil, sources: sources, pro: pro)
+                try? await Task.sleep(for: .milliseconds(200))
                 // By the app's appearance, as Settings changes it: the scene's window kept the first
                 // appearance it was given itself.
                 NSApplication.shared.appearance = NSAppearance(named: scene.dark ? .darkAqua : .aqua)
