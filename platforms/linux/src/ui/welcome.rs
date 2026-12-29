@@ -169,6 +169,16 @@ pub fn present() {
     // Opened, the guide has the keys itself: they scroll it, and Return is Continue. The first
     // control would take them otherwise, which is the path, all of it selected.
     dialog.set_focus(Some(&scroller));
+    let keys = gtk::EventControllerKey::new();
+    keys.connect_key_pressed(|keys, key, _, _| {
+        let goes_on = matches!(key, gtk::gdk::Key::Return | gtk::gdk::Key::KP_Enter);
+        if goes_on && let Some(guide) = keys.widget() {
+            guide.activate_default();
+            return gtk::glib::Propagation::Stop;
+        }
+        gtk::glib::Propagation::Proceed
+    });
+    scroller.add_controller(keys);
     // Closed by Continue, the close button or Escape: the guide has been seen
     // (the core keeps it so; About opens it again).
     dialog.connect_closed(|_| {
