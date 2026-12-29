@@ -9,7 +9,7 @@
   "App Store and Google Play copies of Jellyfesh sell Pro in their store and take no code.": "App Store 和 Google Play 版的 Jellyfesh 在各自的商店中出售 Pro，不接受激活码。",
   "Privacy": "隐私",
   "No account, no analytics, no tracking: your library, settings and sign-ins stay on this device.": "无需账号，没有统计分析，也没有追踪：你的资料库、设置和登录信息都保存在此设备上。",
-  "A Pro code is checked against a public list on GitHub. The check sends no code and nothing that identifies you; without a code, nothing is downloaded.": "Pro 激活码会与 GitHub 上的公开列表核对。检查时不会发送激活码，也不会发送任何能识别你的信息；没有激活码时，不会下载任何内容。",
+  "A Pro code is checked against a public list on GitHub. The check sends no code and nothing that identifies you; without a code, nothing is downloaded. If the code signs devices in, Jellyfesh asks you first.": "Pro 激活码会与 GitHub 上的公开列表核对。检查时不会发送激活码，也不会发送任何能识别你的信息；没有激活码时，不会下载任何内容。如果激活码需要在设备上登录，Jellyfesh 会先询问你。",
   "If you enter a Jellyfesh Pro code, this device signs in with the Jellyfesh Pro server, which keeps its details and your IP address to enforce the code’s device limit. Without a code, nothing is downloaded.": "如果你输入 Jellyfesh Pro 激活码，此设备会登录 Jellyfesh Pro 服务器，服务器会保存设备信息和你的 IP 地址，以执行激活码的设备上限。没有激活码时，不会下载任何内容。",
   "Welcome Guide…": "欢迎指南…",
   "About This Song": "关于这首歌",
@@ -413,7 +413,7 @@
   "This code has reached its device limit ({count}). Remove it from one of its devices, or ask the seller to sign one out.": "此激活码已达到设备上限（{count}）。请在其中一台设备上移除它，或请卖家将一台设备退出登录。",
   "This code has expired.": "此激活码已过期。",
   "Entering a code signs this device in with the Jellyfesh Pro server: Jellyfesh sends it a fingerprint of the code (never the code), a random ID for this installation, the device’s system and model, and the Jellyfesh version, and the server sees your IP address and approximate location. Checks at launch ask it again. Remove Code signs this device out.": "输入激活码后，此设备会登录 Jellyfesh Pro 服务器：Jellyfesh 会向它发送激活码的指纹（绝不发送激活码本身）、此次安装的随机 ID、设备的系统和型号以及 Jellyfesh 版本，服务器也会看到你的 IP 地址和大致位置。启动时的检查会再次询问服务器。“移除激活码”会让此设备退出登录。",
-  "Jellyfesh checks a code by downloading the public list of valid codes; it sends nothing about you or the code.": "Jellyfesh 通过下载公开的有效激活码列表来检查激活码，不会发送任何关于你或激活码的信息。",
+  "Jellyfesh checks a code by downloading the public list of valid codes; it sends nothing about you or the code. If the code signs devices in, Jellyfesh asks you first.": "Jellyfesh 通过下载公开的有效激活码列表来检查激活码，不会发送任何关于你或激活码的信息。如果激活码需要在设备上登录，Jellyfesh 会先询问你。",
   "That doesn’t look like a Jellyfesh code.": "这看起来不像 Jellyfesh 激活码。",
   "This code isn’t valid. If you just got it, try again in a few minutes.": "此激活码无效。如果你刚刚拿到它，请过几分钟再试。",
   "Couldn’t check the code: connect to the internet and try again.": "无法检查激活码：请连接互联网后再试。",
@@ -743,5 +743,14 @@
   "To remove one, choose Uninstall… under it in Settings.": "要移除插件，请在“设置”中该插件下方选择“卸载…”。",
   "Install from a File": "从文件安装",
   "A plugin is one .jfpkg file. Install only plugins whose maker you trust: Jellyfesh doesn’t check unofficial ones.": "一个插件就是一个 .jfpkg 文件。请只安装你信任其作者的插件：Jellyfesh 不会检查非官方插件。",
-  "You find all of this in Settings › Sources and Settings › Extensions.": "这些都在“设置 › 来源”和“设置 › 扩展”中。"
+  "You find all of this in Settings › Sources and Settings › Extensions.": "这些都在“设置 › 来源”和“设置 › 扩展”中。",
+  "Sign In This Device": "在此设备上登录",
+  "Your Jellyfesh Pro code now signs in the devices it is used on, so that the seller can see and limit where it is used.": "你的 Jellyfesh Pro 激活码现在需要在使用它的设备上登录，以便卖家查看并限制它的使用范围。",
+  "If you sign in, the Jellyfesh Pro server keeps this device’s system and model, the Jellyfesh version, the IP address and the place it suggests, and the times of the first sign-in and the last check, and it counts how often the code is used each day. It never gets the code itself or anything about your music.": "登录后，Jellyfesh Pro 服务器会保存此设备的系统和型号、Jellyfesh 版本、IP 地址及其对应的大致位置，以及首次登录和最后一次检查的时间，并统计激活码每天的使用次数。它绝不会收到激活码本身，也不会收到任何关于你的音乐的信息。",
+  "Jellyfesh Pro stays on until {date} without it, then pauses until you sign in. Your music and everything else go on as before.": "不登录的话，Jellyfesh Pro 将保持开启至 {date}，之后会暂停，直到你登录。你的音乐和其他功能都照常使用。",
+  "Jellyfesh Pro is paused until you sign in. Your music and everything else go on as before.": "在你登录之前，Jellyfesh Pro 会暂停。你的音乐和其他功能都照常使用。",
+  "Signing In…": "正在登录…",
+  "Sign In This Device…": "在此设备上登录…",
+  "Pro is paused: sign in this device to use your code.": "Pro 已暂停：请在此设备上登录，以使用你的激活码。",
+  "Sign in this device by {date} to keep Pro on.": "请在 {date} 前在此设备上登录，以保持 Pro 开启。"
 }

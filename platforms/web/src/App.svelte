@@ -21,6 +21,7 @@
   import PlaylistPicker from './components/PlaylistPicker.svelte';
   import PluginGuide from './components/PluginGuide.svelte';
   import ProSheet from './components/ProSheet.svelte';
+  import SignInDeviceSheet from './components/SignInDeviceSheet.svelte';
   import SortSheet from './components/SortSheet.svelte';
   import WelcomeSheet from './components/WelcomeSheet.svelte';
   import Icon from './components/Icon.svelte';
@@ -66,11 +67,15 @@
   // The welcome guide, once, when the page first opens (ADR-0042).
   // svelte-ignore state_referenced_locally
   welcome.start(app.settings, location.search);
-  // The plugin guide after it, also once (ADR-0048): when no other sheet is open.
+  // The plugin guide after it, also once (ADR-0048), then the offer to sign this device in, once when there
+  // is one (ADR-0054): each as soon as nothing else is open, Now Playing included.
   // svelte-ignore state_referenced_locally
   pluginGuide.start(app.settings, location.search);
+  const alone = $derived(openSheets.count === 0 && !welcome.open && !pluginGuide.open && !nav.nowPlaying);
   $effect(() => {
-    if (pluginGuide.due && !welcome.open && openSheets.count === 0) pluginGuide.show();
+    if (!alone) return;
+    if (pluginGuide.due) pluginGuide.show();
+    else if (app.pro.snapshot.sign_in?.prompt) app.pro.openSignIn();
   });
 
   const wide = new MediaQuery('min-width: 900px');
@@ -322,6 +327,10 @@
 {#if app.pro.sheet}
   <ProSheet onclose={() => (app.pro.sheet = false)} />
 {/if}
+{#if app.pro.signInSheet && app.pro.snapshot.sign_in}
+  <SignInDeviceSheet offer={app.pro.snapshot.sign_in} onclose={() => app.pro.closeSignIn()} />
+{/if}
+
 {#if app.pro.codeSheet}
   <CodeSheet onclose={() => (app.pro.codeSheet = false)} />
 {/if}

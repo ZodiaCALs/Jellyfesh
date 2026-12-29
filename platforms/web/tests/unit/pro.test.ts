@@ -13,7 +13,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import * as jf from '../../generated/wasm/jf_web.js';
 import * as codes from '../../../../website/admin/codes.js';
 import type { Jf } from '../../src/lib/core/wasm';
-import { canCheckAgain, codeErrorText, expiryText, type ListAnswer, Pro, type ProRequest, type ProSignIn, type ProSnapshot, sentText, statusText } from '../../src/lib/state/pro.svelte';
+import { canCheckAgain, codeErrorText, expiryText, type ListAnswer, Pro, type ProRequest, type ProSignIn, type ProSnapshot, sentText, signInText, statusText } from '../../src/lib/state/pro.svelte';
 import { describeDevice, describeUserAgent } from '../../src/lib/state/proDevice';
 
 const DAY = 86_400_000;
@@ -171,9 +171,35 @@ describe('Pro codes in the page', () => {
     expect(codeErrorText('Limit', t, 3)).toBe('This code has reached its device limit (3). Remove it from one of its devices, or ask the seller to sign one out.');
     expect(codeErrorText('Expired', t)).toBe('This code has expired.');
     expect(sentText({ ...base, signs_in: true }, t)).toMatch(/^Entering a code signs this device in with the Jellyfesh Pro server/);
-    expect(sentText(base, t)).toBe('Jellyfesh checks a code by downloading the public list of valid codes; it sends nothing about you or the code.');
+    expect(sentText(base, t)).toBe(
+      'Jellyfesh checks a code by downloading the public list of valid codes; it sends nothing about you or the code. If the code signs devices in, Jellyfesh asks you first.',
+    );
     expect(sentText({ ...base, preview: true }, t)).toBeNull();
     expect(sentText({ ...base, codes: false }, t)).toBeNull();
+    // The offer to sign in (ADR-0054): until its day beside the usual line, then in its place.
+    const offer: ProSignIn = { until_ms: T0 + 14 * DAY, needed: false, prompt: false, signing_in: false, error: null, devices_in_use: null, code_needed: false };
+    const offered: ProSnapshot = { ...base, active: true, code: { ...code, state: 'On' }, sign_in: offer };
+    expect(statusText(offered, t, date, T0 + 1000)).toBe('Pro is on · code …-ABCDE · checked today');
+    expect(signInText(offered, t, date)).toBe('Sign in this device by 2026-12-22 to keep Pro on.');
+    const needed: ProSnapshot = { ...base, code: { ...code, active: false, state: 'Paused', problem: 'Offline' }, sign_in: { ...offer, needed: true } };
+    expect(statusText(needed, t, date, T0)).toBe('Pro is paused: sign in this device to use your code.');
+    expect(signInText(needed, t, date)).toBeNull();
+    expect(signInText(base, t, date)).toBeNull();
+  });
+
+  it('opens the offer while there is one, and Enter Code where the code must be entered again', () => {
+    const { pro } = visit(() => T0, async () => ({ status: 0, body: null }));
+    const offer: ProSignIn = { until_ms: T0, needed: true, prompt: true, signing_in: false, error: null, devices_in_use: null, code_needed: false };
+    pro.openSignIn();
+    expect([pro.signInSheet, pro.codeSheet]).toEqual([false, false]);
+    pro.snapshot = { ...pro.snapshot, sign_in: offer };
+    pro.openSignIn();
+    expect([pro.signInSheet, pro.codeSheet]).toEqual([true, false]);
+    pro.closeSignIn();
+    expect(pro.signInSheet).toBe(false);
+    pro.snapshot = { ...pro.snapshot, sign_in: { ...offer, code_needed: true } };
+    pro.openSignIn();
+    expect([pro.signInSheet, pro.codeSheet]).toEqual([false, true]);
   });
 });
 

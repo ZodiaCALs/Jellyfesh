@@ -3,11 +3,12 @@
   // Pro, then the extensions installed (AI Lyrics, AI Sorting, Customize and others), each as the
   // sources are, with Install from File… in the heading. Jellyfesh Web is sold in no store: Pro
   // comes from a code checked against the owner's list, or signed in with the Pro server when the
-  // build has one (ADR-0043), or from a Pro Preview build. The group says what entering a code sends.
+  // owner's list or the build names one (ADR-0043, ADR-0054; Sign In This Device… while this browser is
+  // not), or from a Pro Preview build. The group says what entering a code sends.
   import ConfirmSheet from '../components/ConfirmSheet.svelte';
   import { useApp } from '../lib/app';
   import { language, t } from '../lib/i18n/index.svelte';
-  import { canCheckAgain, expiryText, sentText, statusText } from '../lib/state/pro.svelte';
+  import { canCheckAgain, expiryText, sentText, signInText, statusText } from '../lib/state/pro.svelte';
   import SourcesSettings from './SourcesSettings.svelte';
 
   const app = useApp();
@@ -17,6 +18,7 @@
   const medium = (ms: number) => new Intl.DateTimeFormat(language(), { dateStyle: 'medium' }).format(new Date(ms));
   const status = $derived(statusText(pro.snapshot, t, medium));
   const expiry = $derived(expiryText(pro.snapshot, t, medium));
+  const signIn = $derived(signInText(pro.snapshot, t, medium));
   const sent = $derived(sentText(pro.snapshot, t));
   const checkAgain = $derived(canCheckAgain(pro.snapshot));
   const checking = $derived(pro.snapshot.code?.state === 'Checking');
@@ -26,11 +28,15 @@
   <h2 id="g-pro" class="section">{t('Jellyfesh Pro')}</h2>
   <div class="card">
     <p class="status" aria-live="polite">{status}</p>
+    {#if signIn}<p class="expiry">{signIn}</p>{/if}
     {#if expiry}<p class="expiry">{expiry}</p>{/if}
     {#if !pro.snapshot.active || checkAgain || pro.snapshot.code}
       <div class="actions">
+        {#if pro.snapshot.sign_in}
+          <button class="pill primary" onclick={() => pro.openSignIn()}>{t('Sign In This Device…')}</button>
+        {/if}
         {#if !pro.snapshot.active}
-          <button class="pill primary" onclick={() => (pro.codeSheet = true)}>{t('Enter Code…')}</button>
+          <button class="pill" class:primary={!pro.snapshot.sign_in} class:quiet={pro.snapshot.sign_in} onclick={() => (pro.codeSheet = true)}>{t('Enter Code…')}</button>
         {/if}
         {#if checkAgain}
           <button class="pill quiet" disabled={checking} onclick={() => void pro.checkAgain()}>{checking ? t('Checking…') : t('Check Again')}</button>
