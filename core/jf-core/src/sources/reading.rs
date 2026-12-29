@@ -13,7 +13,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use jf_plugin_host::gather::{Gather, PAGE, SONGS};
-use jf_plugin_host::patience::{EASE, Hold, Patience};
+use jf_plugin_host::patience::{EASE, Hold, Patience, SHUFFLE_WAITS};
 use jf_plugin_host::{CallError, Cancel, Item, ItemKind as HostKind, ItemPage, PageRequest, PluginHost};
 
 use super::{CALL_WAIT, Ctx, SourcesMsg, Then, wait};
@@ -26,8 +26,6 @@ const PLAYED: usize = 10_000;
 pub(super) const ALBUMS: usize = 50;
 /// Longest a page of the rest may take: it waits behind the calls someone waits for.
 const LATER_WAIT: Duration = Duration::from_secs(90);
-/// A Shuffle plays the songs it has rather than wait longer than this for the others.
-const SHUFFLE_WAITS: Duration = Duration::from_secs(3);
 
 /// What a collection's pages come from: a container's `browse`, or the source's liked songs
 /// (`library.likes` of songs).

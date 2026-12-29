@@ -29,6 +29,8 @@ const BRIEF: usize = 4;
 
 /// The pause between the pages of a list once its source was busy.
 pub const EASE: Duration = Duration::from_secs(1);
+/// A Shuffle plays the songs it has rather than wait longer than this for the others.
+pub const SHUFFLE_WAITS: Duration = Duration::from_secs(3);
 
 /// Why a source cannot answer just now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

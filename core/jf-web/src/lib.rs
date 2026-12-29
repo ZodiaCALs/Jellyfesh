@@ -24,6 +24,7 @@
 //!   Each Group;
 //! * [`lyrics`]: lyric documents and timelines (`jf-lyrics`) from plugins,
 //!   tags and lyrics files;
+//! * [`patience`]: how long to wait for a busy source before asking again (ADR-0053);
 //! * [`relay`]: which services refuse browsers, and the relay's address;
 //! * [`settings`], [`qr`], and the themes of a fixed hue (`jf-palette`).
 //!
@@ -50,6 +51,7 @@ pub mod library;
 pub mod look;
 pub mod lyrics;
 pub mod m3u;
+pub mod patience;
 pub mod playlist_csv;
 pub mod pro;
 pub mod qr;
@@ -249,6 +251,13 @@ impl Core {
     pub fn append(&mut self, entries: &str) -> Result<String, JsError> {
         let entries: Vec<NewEntry> = parse(entries, "entries")?;
         Ok(json(&self.session.enqueue(entries, false)))
+    }
+
+    /// Adds `entries` (`NewEntry` list), the rest of a list whose first songs play already: at the
+    /// end, or shuffled in with shuffle on; returns the new entries' uids (`[uid]`).
+    pub fn extend_arriving(&mut self, entries: &str) -> Result<String, JsError> {
+        let entries: Vec<NewEntry> = parse(entries, "entries")?;
+        Ok(json(&self.session.extend_arriving(entries)))
     }
 
     /// Entry `uid` as one of Radio's songs (`jf_radio::Song`), or `null`.
