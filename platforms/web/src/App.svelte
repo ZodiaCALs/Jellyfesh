@@ -252,7 +252,7 @@
     {/if}
     {#key nav.route}
       {@const route = nav.route}
-      <div class="route" class:fade={nav.motion === 'back'}>
+      <div class="route" class:fade={nav.motion === 'back'} class:grown={nav.motion === 'grown'}>
         {#if route.view === 'browse'}
           <Browse plugin={route.plugin} item={route.item} songsListed={route.songsListed ?? true} />
         {:else if route.view === 'source'}
@@ -525,12 +525,16 @@
     margin: 0 0 var(--jf-space-s3) -8px;
   }
   /* Pages fade in and rise 8 px (switching.page-in, Fluid; ADR-0045); going back fades
-     (switching.page-back); reduced motion fades for at most dur-1. */
+     (switching.page-back); a page grown out of its cover (app.css, open-item) does neither, also not
+     once it has grown; reduced motion fades for at most dur-1. */
   .route {
     animation: jf-page-in var(--jf-switching-page-in) var(--jf-motion-ease-fluid);
   }
   .route.fade {
     animation: jf-fade-in var(--jf-switching-page-back) var(--jf-motion-ease-fluid);
+  }
+  .route.grown {
+    animation: none;
   }
   :global(:root[data-motion='reduced']) .route {
     animation: jf-fade-in var(--jf-motion-dur-1) linear;

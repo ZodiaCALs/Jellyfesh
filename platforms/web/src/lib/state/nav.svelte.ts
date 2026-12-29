@@ -5,7 +5,7 @@
 
 import { tick } from 'svelte';
 import type { Item } from '../core/types';
-import { picturesReady, viewTransition } from '../motion';
+import { picturesReady, runningViewTransition, viewTransition } from '../motion';
 
 export type Tab = 'home' | 'foryou' | 'albums' | 'artists' | 'songs' | 'playlists' | 'favourites' | 'search' | 'sources' | 'settings';
 /** The places the phones' Library tab switches between, in order. */
@@ -25,8 +25,9 @@ export type Route =
   /** A Jellyfesh playlist (kept in this browser). */
   | { view: 'playlist'; id: number };
 export type Pane = 'lyrics' | 'queue' | 'info' | 'comments';
-/** How the last page change happened, for its motion: deeper and tabs rise, back fades. */
-export type Motion = 'forward' | 'back';
+/** How the last page change happened, for its motion: deeper and tabs rise, back fades, and a page grown
+ *  out of its cover is in its place at once. */
+export type Motion = 'forward' | 'back' | 'grown';
 
 const TABS: Tab[] = ['home', 'foryou', 'albums', 'artists', 'songs', 'playlists', 'favourites', 'search', 'sources', 'settings'];
 
@@ -164,21 +165,22 @@ export class Nav {
    */
   open(route: Route, origin: HTMLElement | null = null) {
     this.remember(route);
-    const go = () => {
-      this.motion = 'forward';
+    const go = (motion: Motion) => {
+      this.motion = motion;
       this.stack = [...this.stack, route];
       this.nowPlaying = false;
       history.pushState({ jf: true, depth: this.stack.length - 1, nowPlaying: false } satisfies HistoryState, '');
     };
     if (!origin) {
-      go();
+      go('forward');
       return;
     }
     let target: HTMLElement | null = null;
     origin.style.viewTransitionName = 'item-art';
     void viewTransition('open-item', async () => {
       origin.style.viewTransitionName = '';
-      go();
+      // Without a transition (an older browser, Reduce Motion) it comes in as any other page.
+      go(runningViewTransition() === 'open-item' ? 'grown' : 'forward');
       await tick();
       target = document.querySelector<HTMLElement>('.route .hero-art');
       if (target) target.style.viewTransitionName = 'item-art';

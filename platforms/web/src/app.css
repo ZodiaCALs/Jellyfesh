@@ -250,16 +250,12 @@ select {
 }
 
 /* An album, artist or playlist opened from its cover: the cover grows into the page's artwork
- * (item-art, src/lib/state/nav.svelte.ts) while the page crossfades, switching.morph Fluid; the
- * page's own rise waits for another time. */
+ * (item-art, src/lib/state/nav.svelte.ts) while the page crossfades, switching.morph Fluid. */
 :root[data-view-transition='open-item']::view-transition-group(*),
 :root[data-view-transition='open-item']::view-transition-old(*),
 :root[data-view-transition='open-item']::view-transition-new(*) {
   animation-duration: var(--jf-switching-morph);
   animation-timing-function: var(--jf-motion-ease-fluid);
-}
-:root[data-view-transition='open-item'] .route {
-  animation: none;
 }
 
 @media (min-width: 900px) {
