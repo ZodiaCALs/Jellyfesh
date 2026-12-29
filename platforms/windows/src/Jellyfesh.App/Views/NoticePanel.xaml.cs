@@ -94,6 +94,7 @@ public sealed partial class NoticePanel : UserControl
 
         IsShown = false;
         IsHitTestVisible = false;
+        _pointed = false; // what takes no pointer does not hear that the one on Dismiss left it either
         var turn = ++_turn;
         try
         {
