@@ -4,6 +4,7 @@
 // pauses itself is the core's, with its own tests. The views are drawn and clicked in
 // LyricLineTests.swift.
 
+import SwiftUI
 import XCTest
 @testable import Jellyfesh
 
