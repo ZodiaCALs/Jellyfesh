@@ -203,9 +203,7 @@ impl RowText {
             (&imp.album, album.unwrap_or_default()),
         ] {
             label.set_markup(markup);
-            // A label with links takes the keyboard focus; the song menu
-            // has Go to Album and Go to Artist instead.
-            label.set_focusable(false);
+            crate::ui::rows::without_tab_stop(label);
         }
         self.set_lines(!narrow.is_empty(), album.is_some_and(|a| !a.is_empty()));
     }

@@ -37,7 +37,7 @@ use crate::ui::lyricsbar::{LyricsBarView, Mode};
 use crate::ui::models::{ItemData, Kind};
 use crate::ui::outputs::DeviceButton;
 use crate::ui::quality::QualityButton;
-use crate::ui::rows::connect_name_links;
+use crate::ui::rows::{connect_name_links, links_first, without_tab_stop};
 use crate::ui::songheart;
 use crate::ui::state::{Change, app, spawn};
 use crate::ui::transport::{self, Volume};
@@ -113,8 +113,7 @@ fn show_names(line: &gtk::Label, np: &jf_core::NowPlaying, data: &ItemData) {
     });
     let names: Vec<Name<'_>> = std::iter::once(artist).chain(album).collect();
     line.set_markup(&names_markup(&names, None));
-    // Links take no Tab stop: More has Go to Album and Go to Artist.
-    line.set_focusable(false);
+    without_tab_stop(line);
 }
 
 /// Now Playing's More with Open Mini Player after it, while the mini player
@@ -341,6 +340,7 @@ pub fn build() -> PlayerBar {
     let start = gtk::Box::new(gtk::Orientation::Horizontal, TRAILING_GAP);
     start.append(&open);
     start.append(&heart);
+    links_first(&start, &artist);
     let row = BarColumns::new(&start, &middle, &end, COLUMN_GAP);
     row.add_css_class("bar-row");
     let bar = gtk::Box::new(gtk::Orientation::Vertical, 0);

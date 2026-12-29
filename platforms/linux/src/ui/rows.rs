@@ -768,6 +768,15 @@ pub fn underline_hovered(label: &gtk::Label) {
     label.add_controller(motion);
 }
 
+/// Leaves a label with links out of the keyboard's stops: the song menu has Go
+/// to Album and Go to Artist instead. `focusable` alone will not do: GTK then
+/// asks the label all the same, and takes its links' "the focus moved" for an
+/// answer, so Tab went no further than such a label.
+pub fn without_tab_stop(label: &gtk::Label) {
+    label.set_focusable(false);
+    label.set_can_focus(false);
+}
+
 /// Makes the links in `label` (a song's artist and album) open their pages
 /// through `open`, given the key in the link's `href`. A click on a link is
 /// the link's alone: the row or button around it doesn't take it too. A
@@ -795,6 +804,41 @@ pub fn connect_name_links(label: &gtk::Label, open: impl Fn(&str) + 'static) {
         }
         glib::Propagation::Stop
     });
+}
+
+/// Lets the links of a `label` inside a button have their clicks: a button
+/// takes a press ahead of what is in it, so `around`, which holds the button,
+/// takes the one on a link first.
+pub fn links_first(around: &impl IsA<gtk::Widget>, label: &gtk::Label) {
+    let link = |label: &glib::WeakRef<gtk::Label>| {
+        let label = label.upgrade().filter(|l| l.is_mapped())?;
+        Some((label.current_uri()?, label))
+    };
+    let click = gtk::GestureClick::builder()
+        .button(gtk::gdk::BUTTON_PRIMARY)
+        .propagation_phase(gtk::PropagationPhase::Capture)
+        .build();
+    let (weak, pressed) = (label.downgrade(), Rc::new(RefCell::new(None)));
+    let taken = pressed.clone();
+    click.connect_pressed(move |g, _, _, _| {
+        // A finger's tap is the button's.
+        let touch = g
+            .current_event_device()
+            .is_some_and(|d| d.source() == gtk::gdk::InputSource::Touchscreen);
+        let uri = link(&weak).filter(|_| !touch).map(|(uri, _)| uri);
+        if uri.is_some() {
+            g.set_state(gtk::EventSequenceState::Claimed);
+        }
+        *taken.borrow_mut() = uri;
+    });
+    let weak = label.downgrade();
+    click.connect_released(move |_, _, _, _| {
+        let pressed = pressed.borrow_mut().take();
+        if let Some((uri, label)) = link(&weak).filter(|(uri, _)| Some(uri) == pressed.as_ref()) {
+            label.emit_by_name::<bool>("activate-link", &[&uri]);
+        }
+    });
+    around.add_controller(click);
 }
 
 /// What an item is, as the core names kinds: a source's item says itself.
