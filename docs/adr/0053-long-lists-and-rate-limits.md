@@ -155,8 +155,12 @@ After a busy spell the pages of a list come a second apart.
   it waiting for more than three seconds, the songs that came play, shuffled,
   and the others are shuffled in as they come.
 * What is left when the patience ends is kept with the queue: the place in the
-  list, not only the fact that it ended. The next song asks for it once and
-  quietly; when that works, the list goes on to its end.
+  list, not only the fact that it ended. The next song, or the network coming
+  back, asks for it once and quietly; when that works, the list goes on to its
+  end. **Load the Rest** in the notice (any Refresh does the same) asks at once,
+  says how it goes, and waits a minute.
+* A list whose page broke the plugin's limits goes on only when the person says
+  so.
 * Cancel, and anything that replaces the queue, stops it at once. A list whose
   first page comes after something else plays no longer replaces that.
 
@@ -173,8 +177,9 @@ While it loads: "Loading Songs… {loaded} of {total}" as before, and under it
 "{service} is busy. Jellyfesh goes on by itself." or "{service} can't be
 reached. Jellyfesh goes on by itself." When it ended early: "{loaded} of {total}
 songs are in the queue." and "Jellyfesh asks {service} for the rest with the
-next song." No words name a code; docs/translations.md has them in four
-languages. The last one goes away by itself.
+next song.", with **Load the Rest**. That one goes away by itself. No words name a
+code. [`../busy-sources.md`](../busy-sources.md) has them in four languages, with
+what each app shows and the calls.
 
 ### 6. Jellyfesh Web
 
