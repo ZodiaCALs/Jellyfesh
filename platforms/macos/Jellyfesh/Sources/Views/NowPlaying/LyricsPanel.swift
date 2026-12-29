@@ -56,11 +56,34 @@ struct LyricsPanel: View {
                 UnsyncedLyrics(document: document, translation: shown.showTranslation,
                                romanization: shown.showRomanization, look: look)
             }
-        } else {
+        } else if uid == nil || lyrics.isKnown(for: uid) {
             EmptyState(title: "No Lyrics", symbol: "quote.bubble",
                        message: "Jellyfesh shows lyrics from a .lrc, .ttml or .vtt file next to the song, or from its tags.") {
                 LyricsMakingActions()
             }
+        } else {
+            LyricsOnTheirWay()
+                .id(uid)
+        }
+    }
+}
+
+/// Before the core has said what lyrics a song has: nothing, as they mostly come at once, and a quiet spinner once
+/// they take longer (a busy source).
+private struct LyricsOnTheirWay: View {
+    @State private var takesLong = false
+
+    var body: some View {
+        ZStack {
+            if takesLong {
+                ProgressView()
+                    .controlSize(.small)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .task {
+            try? await Task.sleep(for: .seconds(1))
+            takesLong = !Task.isCancelled
         }
     }
 }

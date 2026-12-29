@@ -13,6 +13,12 @@ final class LyricsStore {
         state = value
     }
 
+    /// The core has said what lyrics the queue entry `uid` has, or that it has none. From a busy source they may
+    /// come a minute after the song has started (ADR-0053); until then nobody says that there are none.
+    func isKnown(for uid: UInt64?) -> Bool {
+        uid != nil && state?.uid == uid
+    }
+
     /// The lyrics for the queue entry `uid`, or nil while the core has none for it yet.
     func document(for uid: UInt64?) -> LyricsDocument? {
         guard let state, let uid, state.uid == uid else { return nil }

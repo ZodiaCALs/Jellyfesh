@@ -300,8 +300,7 @@ private struct LocalInfoPanel: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Tokens.Space.s4) {
                     InfoSection(title: String(localized: "About This Song"),
-                                lines: DetailsRows.song(details, known: facts)
-                                    + [InfoLine(key: .lyrics, value: lyricsText(now))])
+                                lines: DetailsRows.song(details, known: facts) + lyricsLine(now))
                     InfoSection(title: String(localized: "Audio"),
                                 lines: DetailsRows.audio(details, known: facts,
                                                          decoded: now.quality ?? now.format.map(AudioQuality.init(stream:))))
@@ -356,6 +355,12 @@ private struct LocalInfoPanel: View {
         return KnownDetails(title: now.title, artist: now.artist, album: now.album, year: (song?.year).map { String($0) },
                             durationMs: playback.durationUs.map { UInt64(clamping: max($0, 0) / 1_000) } ?? now.durationMs,
                             path: now.path, source: source)
+    }
+
+    /// The row about the lyrics, once the core has said what there is.
+    private func lyricsLine(_ now: NowPlayingInfo) -> [InfoLine] {
+        guard lyrics.isKnown(for: now.uid) else { return [] }
+        return [InfoLine(key: .lyrics, value: lyricsText(now))]
     }
 
     /// "LRC · Line by line · en": where the lyrics are and how they are timed, and who made them
