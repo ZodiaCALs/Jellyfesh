@@ -56,7 +56,7 @@ internal sealed class SmokeOpening(MainWindow window, SmokeScreenshots? shots)
     {
         window.ShowSection("home");
         await SmokeTest.FramesAsync(3);
-        var albums = SmokeTest.All<SidebarItem>(window.ContentRoot).First(p => p is { Tag: "albums", ActualWidth: > 0 });
+        var albums = SmokeTest.All<SidebarItem>(window.ContentRoot).First(p => p is { Place: "albums", ActualWidth: > 0 });
         window.PlayOpening(AppIcons.Automatic, still: false);
         await SmokeDesktop.PointAtAsync(window, albums);
         await SmokeDesktop.ClickAsync();
