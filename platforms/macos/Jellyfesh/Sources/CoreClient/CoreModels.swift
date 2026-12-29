@@ -2065,7 +2065,7 @@ enum CoreEvent: Equatable, Sendable {
     /// A page's Refresh ended (v0.1.1, ADR-0044): `request` is its command; `error` says why a
     /// part of the page could not be reloaded (the page keeps what it showed).
     case refreshed(request: CommandID, error: String?)
-    /// How a Shuffle gathering a source's whole list goes (v0.1.1, ADR-0044).
+    /// How a long list of a source's songs comes in (v0.1.1, ADR-0044; what it waits for, v0.1.2, ADR-0053).
     case collectionLoading(CollectionLoadingProgress)
     /// The `Trial` slice changed: looks being tried (ADR-0046).
     case trial(TrialState)
@@ -2132,20 +2132,32 @@ enum RefreshTarget: Hashable, Sendable {
     case source(plugin: String, node: String?, kind: ResultKind?)
 }
 
-/// How a Shuffle of a source's list gathering every page goes (`CollectionLoadingUpdate`): sent
-/// while more pages are to come, and once more when the list is in or gathering stopped (`done`).
+/// How a long list of a source's songs comes in (`CollectionLoadingUpdate`): sent while more pages are to
+/// come, and once more when the list is in or loading it stopped (`done`).
 struct CollectionLoadingProgress: Hashable, Sendable {
-    /// The `playCollection` command.
+    /// The command that loads the list.
     var request: CommandID
-    /// Songs gathered so far.
+    /// Songs loaded so far.
     var loaded: UInt32
     /// How many items the list has, when the source says.
     var total: UInt32?
-    /// The most songs a Shuffle gathers (5,000).
+    /// The most songs it takes: 5,000 for a Shuffle, 10,000 for the others.
     var limit: UInt32
     var done: Bool
     /// The list has more than `limit` songs: its first `limit` are shuffled.
     var capped: Bool
+    /// Why the list is not whole yet (ADR-0053); mostly nil.
+    var notice: LoadingNotice? = nil
+}
+
+/// Why a source's list is not whole yet (`ListNotice`), with the source's name as the person knows it.
+enum LoadingNotice: Hashable, Sendable {
+    /// The service says that it is asked too often.
+    case busy(service: String)
+    /// The service cannot be reached.
+    case unreachable(service: String)
+    /// Something that waiting does not mend, in the source's own words.
+    case failed(service: String, error: String)
 }
 
 // MARK: - Radio (v0.1.0, ADR-0035)

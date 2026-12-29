@@ -15,14 +15,7 @@ struct TrialBar: View {
         if let note = trial.note {
             bar(note)
                 .transition(.opacity)
-                .onAppear {
-                    NSAccessibility.post(
-                        element: NSApplication.shared,
-                        notification: .announcementRequested,
-                        userInfo: [.announcement: String(localized: "Trying a new look."),
-                                   .priority: NSAccessibilityPriorityLevel.medium.rawValue]
-                    )
-                }
+                .onAppear { VoiceOver.say(String(localized: "Trying a new look."), politely: true) }
         }
     }
 

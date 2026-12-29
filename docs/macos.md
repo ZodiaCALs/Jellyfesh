@@ -79,6 +79,15 @@ has y downwards and the app's own functions for it turn AppKit's coordinates ove
   its two copies change together, over 600 ms; off, over dur-2; under reduced motion, dur-1. Along the
   soft edge the copies add up to one ink (`.plusLighter`): one over the other they would be paler.
 
+### Busy sources (ADR-0053)
+
+[`busy-sources.md`](busy-sources.md) is the guide for every app. `Stores/RefreshStore.swift` keeps what the
+core said last about a long list (`GatheringStore`) and words it (`GatheringText`); `GatheringNotice` in
+`Views/Common/RefreshViews.swift` draws it at the window's top. The notice of a list that ended early goes
+after 10 seconds, not while the pointer, the keyboard's focus or VoiceOver is on it. VoiceOver hears each
+change of the words once. The Lyrics pane says "No Lyrics" only once the core has said so for that song
+(`LyricsStore.isKnown`): from a busy source they may come a minute later.
+
 ### Settings
 
 All seven sections are the app's cards (`Views/Settings/SettingsCards.swift`), Sources and Extensions too:

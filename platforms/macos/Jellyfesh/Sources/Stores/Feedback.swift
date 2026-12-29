@@ -41,6 +41,19 @@ final class CommandTracker {
     }
 }
 
+/// What VoiceOver says without being on it: at once, or `politely`, when it has said the rest.
+enum VoiceOver {
+    @MainActor
+    static func say(_ text: String, politely: Bool = false) {
+        let priority: NSAccessibilityPriorityLevel = politely ? .medium : .high
+        NSAccessibility.post(
+            element: NSApplication.shared,
+            notification: .announcementRequested,
+            userInfo: [.announcement: text, .priority: priority.rawValue]
+        )
+    }
+}
+
 /// One short message at a time, shown at the top of the window and read out by VoiceOver.
 @MainActor
 @Observable
@@ -53,11 +66,7 @@ final class ToastCenter {
     func show(_ text: String, good: Bool = false) {
         message = text
         self.good = good
-        NSAccessibility.post(
-            element: NSApplication.shared,
-            notification: .announcementRequested,
-            userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.high.rawValue]
-        )
+        VoiceOver.say(text)
         hideTask?.cancel()
         hideTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(5))

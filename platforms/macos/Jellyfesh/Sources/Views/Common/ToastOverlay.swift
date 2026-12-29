@@ -1,5 +1,5 @@
 // One short message at the top of the window (ToastCenter announces it to VoiceOver), under the
-// notice of a Shuffle gathering a source's whole list (ADR-0044), and the page the window shows
+// notice of a source's long list on its way (ADR-0044, ADR-0053), and the page the window shows
 // when the core could not start.
 
 import SwiftUI
@@ -26,6 +26,9 @@ struct ToastOverlay: View {
         // Under the top bar, not over the places in it; Now Playing has no bar.
         .padding(.top, router.places == .topBar && !router.nowPlayingShown && !onSheet ? ShellLayout.topBarClearance : 0)
         .animation(Motion.unless(effects.reduceMotion, Motion.move), value: gathering.progress?.request)
+        // The notice grows and shrinks with its words.
+        .animation(Motion.unless(effects.reduceMotion, Motion.move),
+                   value: gathering.progress.flatMap(GatheringText.reason))
     }
 
     private var toast: some View {

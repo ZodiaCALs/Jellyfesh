@@ -74,7 +74,7 @@ final class AppModel {
     let welcome: WelcomeStore
     /// The plugin guide (ADR-0048).
     let pluginGuide: PluginGuideStore
-    /// Each page's Refresh, and a Shuffle gathering a source's whole list (v0.1.1, ADR-0044).
+    /// Each page's Refresh, and a source's long list on its way (ADR-0044, ADR-0053).
     let refresh: RefreshStore
     let gathering: GatheringStore
     /// Discover, details and comments answers, to whoever asked.

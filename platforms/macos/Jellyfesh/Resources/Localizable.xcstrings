@@ -45,6 +45,28 @@
         }
       }
     },
+    "%@ can’t be reached. The rest will load by itself.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ に接続できません。続きは自動で読み込みます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法连接到 %@，Jellyfesh 会自动继续加载。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法連線到 %@，Jellyfesh 會自動繼續載入。"
+          }
+        }
+      }
+    },
     "%@ doesn't allow its songs to be used with AI.": {
       "localizations": {
         "ja": {
@@ -85,6 +107,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ 不提供下載。"
+          }
+        }
+      }
+    },
+    "%@ is busy. The rest will load by itself.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ が混み合っています。続きは自動で読み込みます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 当前繁忙，Jellyfesh 会自动继续加载。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 目前忙碌，Jellyfesh 會自動繼續載入。"
           }
         }
       }
@@ -731,6 +775,28 @@
         }
       }
     },
+    "%lld of %lld songs are in the queue.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$lld 曲中 %1$lld 曲がキューにあります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$lld 首歌曲中的 %1$lld 首已加入播放队列。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$lld 首歌曲中的 %1$lld 首已加入播放佇列。"
+          }
+        }
+      }
+    },
     "%lld of %lld songs found": {
       "localizations": {
         "ja": {
@@ -884,6 +950,64 @@
                 "stringUnit": {
                   "state": "translated",
                   "value": "%lld 首歌曲"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld songs are in the queue.": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld song is in the queue."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld songs are in the queue."
+                }
+              }
+            }
+          }
+        },
+        "ja": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld 曲がキューにあります。"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld 首歌曲已加入播放队列。"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hant": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld 首歌曲已加入播放佇列。"
                 }
               }
             }
@@ -8093,6 +8217,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "載入更多"
+          }
+        }
+      }
+    },
+    "Load the Rest": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "残りを読み込む"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加载其余歌曲"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "載入其餘歌曲"
           }
         }
       }
@@ -15351,6 +15497,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "播放器已停止運作。"
+          }
+        }
+      }
+    },
+    "The rest will load when the next song starts.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "残りは、次の曲が始まるときに読み込みます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下一首开始播放时会加载其余歌曲。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下一首開始播放時會載入其餘歌曲。"
           }
         }
       }

@@ -75,7 +75,17 @@ extension RefreshTarget {
 extension CollectionLoadingProgress {
     init(_ u: CollectionLoadingUpdate) {
         self.init(request: u.request, loaded: u.loaded, total: u.total, limit: u.limit, done: u.done,
-                  capped: u.capped)
+                  capped: u.capped, notice: u.notice.map { LoadingNotice($0) })
+    }
+}
+
+extension LoadingNotice {
+    init(_ notice: ListNotice) {
+        switch notice {
+        case .busy(let service): self = .busy(service: service)
+        case .unreachable(let service): self = .unreachable(service: service)
+        case .failed(let service, let error): self = .failed(service: service, error: error)
+        }
     }
 }
 
