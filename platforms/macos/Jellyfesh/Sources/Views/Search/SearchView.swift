@@ -67,6 +67,7 @@ struct SearchView: View {
             .pagePadding()
             .frame(maxWidth: 1100, alignment: .leading)
         }
+        .clearScrollTrack()
         .navigationTitle(Text("Search"))
         // Refresh (ADR-0044): the same words, every source asked afresh.
         .pageRefresh(search.query.isEmpty ? nil : .search(query: search.query, area: .all), onSent: { id in

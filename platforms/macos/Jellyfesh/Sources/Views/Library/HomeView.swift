@@ -71,6 +71,7 @@ struct HomeView: View {
             .pagePadding()
             .frame(maxWidth: Self.widest, alignment: .leading)
         }
+        .clearScrollTrack()
         .navigationTitle(Text("Home"))
         // Refresh (ADR-0044): the sections read again; in the phone layout For You's shelves too.
         .pageRefresh(.home(forYou: phoneLayout), reload: {

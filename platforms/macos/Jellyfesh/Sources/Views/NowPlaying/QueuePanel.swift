@@ -249,6 +249,7 @@ private struct RemoteInfoPanel: View {
                 .padding(.vertical, Tokens.Space.s4)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .clearScrollTrack()
             .scrollIndicators(.automatic)
         } else {
             EmptyState(title: "Nothing Playing", symbol: "info.circle", message: "Pick a song, an album or a playlist.")
@@ -330,6 +331,7 @@ private struct LocalInfoPanel: View {
                 .padding(.vertical, Tokens.Space.s4)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .clearScrollTrack()
             .scrollIndicators(.automatic)
             .task(id: now.uid) {
                 song = nil

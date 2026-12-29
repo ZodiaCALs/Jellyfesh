@@ -67,6 +67,7 @@ struct DiscoverView: View {
             }
             .pagePadding()
         }
+        .clearScrollTrack()
         .navigationTitle(Text(title))
         // Refresh (ADR-0044): the page fetched afresh; the shelves shown stay until it comes.
         .pageRefresh(.discover(source: plugin), onSent: { id in

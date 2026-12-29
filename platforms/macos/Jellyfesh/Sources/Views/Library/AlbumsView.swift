@@ -44,6 +44,7 @@ struct AlbumsView: View {
             }
             .pagePadding()
         }
+        .clearScrollTrack()
         .overlay {
             if empty && liked.isEmpty {
                 emptyState(error: list.error)

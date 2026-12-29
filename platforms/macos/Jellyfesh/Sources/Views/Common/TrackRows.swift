@@ -1153,5 +1153,6 @@ extension View {
     func fieldList() -> some View {
         listStyle(.plain)
             .scrollContentBackground(.hidden)
+            .clearScrollTrack()
     }
 }

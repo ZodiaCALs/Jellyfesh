@@ -151,6 +151,7 @@ struct AppleMusicView: View {
             .pagePadding()
             .frame(maxWidth: 1100, alignment: .leading)
         }
+        .clearScrollTrack()
         .navigationTitle(Text(verbatim: AppleMusicStore.name))
         .task(id: text) {
             // Searches after a short pause in typing.

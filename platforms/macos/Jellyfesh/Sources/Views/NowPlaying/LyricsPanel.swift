@@ -525,6 +525,7 @@ private struct UnsyncedLyrics: View {
             .padding(.vertical, Tokens.Space.s6)
             .textSelection(.enabled)
         }
+        .clearScrollTrack()
         .scrollIndicators(.automatic)
         .accessibilityLabel(Text("Lyrics"))
     }

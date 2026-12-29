@@ -60,6 +60,7 @@ struct DownloadsView: View {
             .pagePadding()
             .frame(maxWidth: 1100, alignment: .leading)
         }
+        .clearScrollTrack()
         .overlay {
             if state.items.isEmpty {
                 EmptyState(title: "No Downloads Yet", symbol: "arrow.down.circle",

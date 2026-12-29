@@ -159,6 +159,7 @@ struct ArtistDetailView: View {
             }
             .pagePadding()
         }
+        .clearScrollTrack()
         .navigationTitle(Text(artist.name))
         // Refresh (ADR-0044): the artist's albums and songs read again.
         .pageRefresh(.artist(id: artist.id), reload: { reloads += 1 })

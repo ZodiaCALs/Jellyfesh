@@ -90,6 +90,7 @@ struct CommentsPanel: View {
             }
             .padding(.vertical, Tokens.Space.s4)
         }
+        .clearScrollTrack()
         .scrollIndicators(.automatic)
         .accessibilityLabel(Text("Comments"))
     }
