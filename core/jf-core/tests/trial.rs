@@ -7,8 +7,8 @@ mod common;
 
 use common::*;
 use jf_core::{
-    AppearancePref, Command, Event, GlassStyle, HueSource, NowPlayingBackground, Settings, TrialChange,
-    TrialSnapshot,
+    AppearancePref, Command, Event, GlassStyle, HueSource, NowPlayingBackground, PressedKey, Settings,
+    ShortcutCommand, TrialChange, TrialSnapshot,
 };
 use jf_licence::codes::Code;
 use serde_json::json;
@@ -374,6 +374,51 @@ fn an_appearance_plugins_settings_are_tried_without_being_stored() {
     env.run(Command::KeepTrial, |e| matches!(e, Event::Trial(t) if !t.active));
     assert_eq!(stored_look(&env), tried["look"]);
     assert_eq!(env.core.snapshot().look.corner_scale, 1.5);
+}
+
+/// A key recorded on Customize's page (ADR-0052) works at once while it is tried, without Pro too;
+/// Undo gives it back, and Keep (with Pro) saves it.
+#[test]
+fn a_recorded_shortcut_key_is_tried_like_a_look() {
+    let (_list, env) = env_with_codes();
+    let manifest = look_manifest().replace("api_version = \"1.2\"", "api_version = \"1.7\"");
+    let schema = LOOK_SCHEMA.replace(
+        r#""nan_glass": { "type": "boolean", "default": false }"#,
+        r#""nan_glass": { "type": "boolean", "default": false },
+        "like_key": { "type": "string", "format": "shortcut", "x-jf-command": "like", "default": "" }"#,
+    );
+    env.install_with_schema("appearance", &manifest, LOOK, &schema);
+    let space = || {
+        let press = PressedKey {
+            key: "Space".into(),
+            ..PressedKey::default()
+        };
+        env.core.shortcut_for(&press, false)
+    };
+    assert_eq!(space(), Some(ShortcutCommand::PlayPause));
+
+    let tried = Command::TryPluginSettings {
+        id: LOOK.into(),
+        settings_json: json!({ "like_key": "Space" }).to_string(),
+    };
+    env.run(tried.clone(), |e| matches!(e, Event::Look(l) if l.customized));
+    assert!(trial(&env).needs_pro);
+    assert_eq!(space(), Some(ShortcutCommand::Like), "it works while it is tried");
+    undo(&env);
+    assert_eq!(space(), Some(ShortcutCommand::PlayPause));
+
+    env.run(
+        Command::EnterCode { code: CODE.into() },
+        |e| matches!(e, Event::Pro(p) if p.active && !p.entering),
+    );
+    env.run(
+        tried,
+        |e| matches!(e, Event::Look(l) if l.shortcuts[0].chords.is_empty()),
+    );
+    env.run(Command::KeepTrial, |e| matches!(e, Event::Trial(t) if !t.active));
+    assert_eq!(space(), Some(ShortcutCommand::Like));
+    let stored: serde_json::Value = serde_json::from_str(&env.summary(LOOK).settings_json).unwrap();
+    assert_eq!(stored["like_key"], "Space");
 }
 
 #[test]

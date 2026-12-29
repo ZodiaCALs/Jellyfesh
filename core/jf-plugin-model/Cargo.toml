@@ -45,3 +45,4 @@ crypto = ["dep:sha1", "dep:md-5", "dep:hmac", "dep:aes", "dep:aes-gcm", "dep:cbc
 [dev-dependencies]
 # The crypto tests make RSA key pairs (rand_core 0.10's system RNG).
 getrandom = { workspace = true, features = ["sys_rng"] }
+proptest.workspace = true

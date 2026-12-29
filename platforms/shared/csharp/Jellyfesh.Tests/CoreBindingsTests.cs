@@ -237,6 +237,30 @@ public sealed class CoreBindingsTests : IDisposable
         Assert.Throws<ObjectDisposedException>(() => core.Stats());
     }
 
+    /// <summary>The shortcut keys (ADR-0052): the Look slice lists them, a key press gives its
+    /// command, and a settings form gets its rows and answers.</summary>
+    [Fact]
+    public void ShortcutKeys()
+    {
+        using var core = new JellyfeshCore(new CoreConfig(
+            Path.Combine(_dir, "data"), Path.Combine(_dir, "cache"), new OutputKind.Null(false),
+            RestoreSession: false, PersistSession: false, WatchFolders: false));
+        IReadOnlyList<Shortcut> shortcuts = core.Snapshot().Look!.Shortcuts!;
+        Assert.Equal(Enum.GetValues<ShortcutCommand>(), shortcuts.Select(s => s.Command));
+        Assert.All(shortcuts, s => Assert.False(s.Changed));
+        Assert.Equal(["Space"], shortcuts[0].Chords[0].Caps);
+
+        var space = new PressedKey(" ");
+        Assert.Equal(ShortcutCommand.PlayPause, core.ShortcutFor(space, typing: false));
+        Assert.Null(core.ShortcutFor(space, typing: true));
+        Assert.Null(core.ShortcutFor(new PressedKey("q"), typing: false));
+
+        // A plugin that is not installed has no form.
+        Assert.Empty(core.PluginShortcuts("org.example.missing", "{}"));
+        Assert.Equal(new ShortcutAnswer.Cancelled(), core.ChooseShortcut(
+            "org.example.missing", "{}", ShortcutCommand.Like, new ShortcutChoice.Press(space)));
+    }
+
     /// <summary>The app's secret store: records each key asked for; every call throws when locked.</summary>
     private sealed class Keychain(bool locked) : SecretStore
     {

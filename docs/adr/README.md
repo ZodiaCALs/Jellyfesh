@@ -59,6 +59,7 @@ holds the pinned versions.
 | [0049](0049-mini-player-window.md) | The mini player's layouts (Card, Cover, Bar), shapes and sizes, resolved by the core, and Hide at the Screen's Edge (Pro) | Your v0.1.2 "adjust the shape and size of the small preview window", "more layout options for the small window" and "hide the small window to the side of the screen for pro users" requests: Cover and Bar | Accepted |
 | [0050](0050-page-layouts.md) | Page layouts: the top bar with the search field, the icon rail, and a compact Home | Your v0.1.2 "more main page layout options" request: the top bar, the icon rail and the compact Home | Accepted |
 | [0051](0051-lyrics-stay-still.md) | Lyrics that stay still: one layout for each line, one rule for pauses, a click to jump, and Gradual Change | Your v0.1.2 lyrics requests: the layout fix, jumping on a click, and "everything softly" as one switch | Accepted |
+| [0052](0052-shortcut-keys.md) | Shortcut keys: the person's own, recorded in Customize | Your v0.1.2 "allow customize Shortcut key in the plugin" request | Accepted |
 
 The service-by-service findings behind 0010–0012 are in
 [`../sources-report.md`](../sources-report.md).
