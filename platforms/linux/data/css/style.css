@@ -1152,6 +1152,18 @@ window.jf-window.phone .search-results {
   padding: {{space.s1}} 2px {{space.s3}};
 }
 
+/* A card keeps 8 px of its own around its cover (.card-tile). In a shelf and
+ * among a page's albums that room reaches past the column, so the first
+ * cover starts where the heading above it does. */
+.shelf-scroll {
+  margin: 0 -10px;
+}
+
+.album-flow,
+.shelf-grid {
+  margin: 0 -8px;
+}
+
 /* The grid's rows fill its height: the title holds the space above them
  * and the page's end the space below (`TitledScroll`). */
 .album-grid {
