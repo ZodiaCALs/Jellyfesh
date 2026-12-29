@@ -60,6 +60,7 @@ struct DownloadsView: View {
             .pagePadding()
             .frame(maxWidth: 1100, alignment: .leading)
         }
+        .clearScrollTrack()
         .overlay {
             if state.items.isEmpty {
                 EmptyState(title: "No Downloads Yet", symbol: "arrow.down.circle",
@@ -121,7 +122,7 @@ private struct DownloadedAlbumSection: View {
                     }
                 }
                 Spacer(minLength: 0)
-                DownloadMoreMenu {
+                MoreMenuButton(title: name) {
                     Button("Play") { play(nil) }
                     Divider()
                     Button("Remove Download…", role: .destructive) {
@@ -178,6 +179,7 @@ private struct DownloadProgressRow: View {
                 downloads.cancel(entry.id)
             }
         }
+        .buttonStyle(.pillSmall)
         .padding(.horizontal, Tokens.Space.s4)
         .padding(.vertical, Tokens.Space.s2)
         .frame(minHeight: Tokens.Player.rowHeight)
@@ -250,29 +252,5 @@ private struct DownloadedRow: View {
         Button("Play", action: play)
         Divider()
         Button("Remove Download…", role: .destructive, action: remove)
-    }
-}
-
-/// An album's More menu (an ellipsis); its songs' rows have the song row's More.
-private struct DownloadMoreMenu<Content: View>: View {
-    @ViewBuilder var content: Content
-
-    @Environment(\.palette) private var palette
-
-    var body: some View {
-        Menu {
-            content
-        } label: {
-            Image(systemName: "ellipsis")
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(palette[Tokens.Ink.ink70])
-                .frame(width: 28, height: 28)
-                .contentShape(Rectangle())
-        }
-        .menuStyle(.button)
-        .buttonStyle(.plain)
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .accessibilityLabel(Text("More Actions"))
     }
 }

@@ -1,7 +1,9 @@
-// A plugin's settings, rendered natively from its JSON Schema (SchemaForm) in the app's language
-// (the core's localised schema, API 1.2): text fields, switches, steppers, choices, and from
+// A plugin's settings as rows of its card (SettingsCards), rendered natively from its JSON Schema
+// (SchemaForm) in the app's language (the core's localised schema, API 1.2), each with what the plugin
+// says about it under its name: text fields, switches, steppers, choices, and from
 // profile 1.2 sliders, colour wells and ordered checklists, under their `x-jf-group` headings; from
-// profile 1.6 fonts (ADR-0039), in a searchable list of the presets and this Mac's families.
+// profile 1.6 fonts (ADR-0039), in a searchable list of the presets and this Mac's families; from
+// profile 1.7 shortcut keys (ADR-0052), recorded in their row (ShortcutKeyRow.swift).
 // Text is sent on Return, when its field loses focus and before a sign-in starts; sliders when they
 // are let go; colours once the colour panel rests; everything else at once. Secrets never show the
 // stored value. An appearance plugin's settings (Customize) are tried on the whole app before they
@@ -17,28 +19,47 @@ struct PluginSettingsForm: View {
     var body: some View {
         Group {
             switch Result(catching: { try SchemaForm.fields(schemaJSON: sources.settingsSchema(of: plugin)) }) {
-            case .success(let fields):
+            case .success(let all):
+                // Asked again with every change of the form: a key taken from one command changes
+                // another's row.
+                let keys = all.contains { $0.kind == .shortcut } ? sources.keySettings(of: plugin.id) : []
+                let fields = SchemaForm.shown(all, keys: keys)
                 ForEach(SchemaForm.groups(fields)) { group in
                     if let title = group.title {
-                        Text(title)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .padding(.top, Tokens.Space.s1)
-                            .accessibilityAddTraits(.isHeader)
+                        SettingsHeading(title: Text(verbatim: title))
                     }
                     ForEach(group.fields) { field in
-                        SchemaFieldRow(plugin: plugin, field: field)
+                        if group.title == nil || field.id != group.fields.first?.id {
+                            SettingsDivider()
+                        }
+                        if field.kind == .shortcut {
+                            if let row = keys.first(where: { $0.setting == field.key }) {
+                                ShortcutKeyRow(plugin: plugin.id, field: field, keys: row.keys,
+                                               titles: Self.titles(of: keys, in: fields))
+                            }
+                        } else {
+                            SchemaFieldRow(plugin: plugin, field: field)
+                        }
                     }
                 }
             case .failure(let error):
-                Text("This plugin's settings could not be read: \(String(describing: error))")
-                    .foregroundStyle(.secondary)
+                SettingsDivider()
+                SettingsNote(text: Text("This plugin's settings could not be read: \(String(describing: error))"))
             }
         }
         .task(id: plugin.version) {
             await sources.loadSettingsSchema(of: plugin,
                                              language: SourcesStore.schemaLanguage(preferred: Bundle.main.preferredLocalizations))
         }
+    }
+
+    /// What the plugin calls each command: the title of the command's own setting.
+    private static func titles(of keys: [KeySetting], in fields: [SchemaField]) -> [KeyCommand: String] {
+        var titles: [KeyCommand: String] = [:]
+        for key in keys {
+            titles[key.keys.command] = fields.first { $0.key == key.setting }?.title
+        }
+        return titles
     }
 }
 
@@ -58,61 +79,85 @@ private struct SchemaFieldRow: View {
         Group {
             switch field.kind {
             case .text(let secret, _):
-                textField(secret: secret)
+                row {
+                    textField(secret: secret)
+                        .frame(width: 260)
+                }
             case .toggle:
-                Toggle(field.title, isOn: Binding(get: { current?.boolValue ?? false }, set: { save(.bool($0)) }))
+                SettingsToggleRow(title: Text(verbatim: field.title), help: field.help,
+                                  isOn: Binding(get: { current?.boolValue ?? false }, set: { save(.bool($0)) }))
             case .integer(let low, let high, let step):
                 let value = current?.doubleValue ?? low
-                Stepper(value: Binding(get: { value }, set: { save(.number($0.rounded())) }),
-                        in: low...Swift.max(low, high), step: step) {
-                    LabeledContent(field.title) {
-                        Text(verbatim: "\(Int(value))")
-                            .monospacedDigit()
+                row {
+                    HStack(spacing: Tokens.Space.s2) {
+                        SchemaValue(text: Text(verbatim: "\(Int(value))"))
+                        Stepper(value: Binding(get: { value }, set: { save(.number($0.rounded())) }),
+                                in: low...Swift.max(low, high), step: step) {
+                            Text(field.title)
+                        }
+                        .labelsHidden()
                     }
                 }
             case .number(let low, let high, _):
-                LabeledContent(field.title) {
-                    TextField("", value: $number, format: .number)
+                row {
+                    TextField(field.title, value: $number, format: .number)
+                        .textFieldStyle(.roundedBorder)
+                        .labelsHidden()
                         .multilineTextAlignment(.trailing)
-                        .frame(maxWidth: 120)
+                        .frame(width: 120)
                         .onSubmit {
                             save(.number(Swift.min(Swift.max(number, low), Swift.max(low, high))))
                         }
                 }
             case .slider(let low, let high, let step, let integer):
-                SchemaSlider(title: field.title, value: current?.doubleValue ?? low, range: low...high, step: step,
-                             integer: integer, live: sources.triesSettings(plugin.id)) { value in
-                    save(.number(value))
+                row {
+                    SchemaSlider(title: field.title, value: current?.doubleValue ?? low, range: low...high, step: step,
+                                 integer: integer, live: sources.triesSettings(plugin.id)) { value in
+                        save(.number(value))
+                    }
                 }
             case .choice(let options):
-                Picker(field.title, selection: Binding<Int>(
-                    get: { options.firstIndex { $0.value == current } ?? -1 },
-                    set: { index in
-                        if options.indices.contains(index) { save(options[index].value) }
-                    }
-                )) {
-                    if current == nil {
-                        Text("Choose…").tag(-1)
-                    }
-                    ForEach(Array(options.enumerated()), id: \.offset) { index, option in
-                        Text(option.label).tag(index)
+                let index = options.firstIndex { $0.value == current }
+                row {
+                    ChoiceMenu(label: Text(field.title),
+                               selection: Binding<Int>(
+                                   get: { index ?? -1 },
+                                   set: { chosen in
+                                       if options.indices.contains(chosen) { save(options[chosen].value) }
+                                   }
+                               ),
+                               chosen: index.map { Text(options[$0].label) } ?? Text("Choose…"),
+                               size: .small) {
+                        if index == nil {
+                            Text("Choose…").tag(-1)
+                        }
+                        ForEach(Array(options.enumerated()), id: \.offset) { index, option in
+                            Text(option.label).tag(index)
+                        }
                     }
                 }
             case .color:
-                SchemaColorWell(title: field.title, rgb: current?.stringValue.flatMap(SchemaForm.rgb(hex:))) { rgb in
-                    save(.string(SchemaForm.hex(rgb: rgb)))
+                row {
+                    SchemaColorWell(title: field.title,
+                                    rgb: current?.stringValue.flatMap(SchemaForm.rgb(hex:))) { rgb in
+                        save(.string(SchemaForm.hex(rgb: rgb)))
+                    }
                 }
             case .checklist(let options):
-                SchemaChecklist(field: field, options: options, value: current) { value in
-                    save(value)
+                row(stacked: true) {
+                    SchemaChecklist(options: options, value: current) { value in
+                        save(value)
+                    }
                 }
             case .font(let presets):
-                SchemaFontPicker(title: field.title, presets: presets, value: current?.stringValue ?? "") { value in
+                SchemaFontPicker(field: field, presets: presets, value: current?.stringValue ?? "") { value in
                     save(.string(value))
                 }
+            case .shortcut:
+                // A row of its own (ShortcutKeyRow).
+                EmptyView()
             }
         }
-        .modifier(OptionalHelp(text: field.description))
         .onAppear {
             guard !loaded else { return }
             loaded = true
@@ -135,8 +180,13 @@ private struct SchemaFieldRow: View {
         .onDisappear { sources.commitSettings(plugin.id) }
     }
 
-    /// A text setting in a bordered field, so an empty one still shows where to type, with the
-    /// plugin's description under its name (where it gives an example address, for one).
+    /// The setting's name, with what the plugin says about it (where it gives an example address, for one),
+    /// and its control at the end, or under them.
+    private func row<Control: View>(stacked: Bool = false, @ViewBuilder _ control: () -> Control) -> some View {
+        SettingsRow(title: Text(verbatim: field.title), help: field.help, stacked: stacked, control: control)
+    }
+
+    /// A text setting in a bordered field, so an empty one still shows where to type.
     @ViewBuilder private func textField(secret: Bool) -> some View {
         let binding = Binding(get: { text }, set: { value in
             text = value
@@ -144,21 +194,15 @@ private struct SchemaFieldRow: View {
         })
         Group {
             if secret {
-                SecureField(text: binding, prompt: nil) { fieldLabel }
+                SecureField(text: binding, prompt: nil) { Text(field.title) }
             } else {
-                TextField(text: binding, prompt: nil) { fieldLabel }
+                TextField(text: binding, prompt: nil) { Text(field.title) }
             }
         }
         .textFieldStyle(.roundedBorder)
+        .labelsHidden()
         .focused($focused)
         .onSubmit { sources.commitSettings(plugin.id) }
-    }
-
-    @ViewBuilder private var fieldLabel: some View {
-        Text(field.title)
-        if let description = field.description, !description.isEmpty {
-            Text(description)
-        }
     }
 
     private func save(_ value: JSONValue) {
@@ -166,11 +210,33 @@ private struct SchemaFieldRow: View {
     }
 }
 
+private extension SchemaField {
+    /// What the plugin says about it.
+    var help: Text? {
+        guard let description, !description.isEmpty else { return nil }
+        return Text(verbatim: description)
+    }
+}
+
+/// A number beside its slider or stepper.
+private struct SchemaValue: View {
+    var text: Text
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        text
+            .lookFont(size: 13)
+            .monospacedDigit()
+            .foregroundStyle(palette[Tokens.Ink.ink70])
+            .frame(minWidth: 36, alignment: .trailing)
+    }
+}
+
 /// A font (`"format": "font"`, ADR-0039): the font in use, shown in itself, opens a searchable list
 /// of the presets and the families installed on this Mac (Jellyfesh adds none). A family the Mac
 /// lacks says the system's font stands in for it.
 private struct SchemaFontPicker: View {
-    var title: String
+    var field: SchemaField
     var presets: [SchemaField.Choice]
     var value: String
     var choose: (String) -> Void
@@ -181,31 +247,28 @@ private struct SchemaFontPicker: View {
 
     var body: some View {
         let shown = FontChoices.title(of: value, presets: presets)
-        VStack(alignment: .leading, spacing: Tokens.Space.s1) {
-            LabeledContent(title) {
+        VStack(alignment: .leading, spacing: 0) {
+            SettingsRow(title: Text(verbatim: field.title), help: field.help) {
                 Button {
                     open = true
                 } label: {
-                    HStack(spacing: Tokens.Space.s1) {
+                    HStack(spacing: PillSize.small.gap) {
                         Text(shown)
                             .font(sample(value))
-                            .lineLimit(1)
                         Image(systemName: "chevron.up.chevron.down")
-                            .font(.system(size: 10, weight: .semibold))
+                            .font(.system(size: PillSize.small.chevron, weight: .semibold))
                             .accessibilityHidden(true)
                     }
                 }
-                .accessibilityLabel(Text(title))
+                .buttonStyle(.pillSmall)
+                .accessibilityLabel(Text(field.title))
                 .accessibilityValue(Text(shown))
                 .popover(isPresented: $open, arrowEdge: .bottom) {
                     list
                 }
             }
             if !installed.isEmpty && FontChoices.isMissing(value, presets: presets, installed: installed) {
-                Text("\(shown) isn’t on this device, so Jellyfesh uses the system font.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                SettingsNote(text: Text("\(shown) isn’t on this device, so Jellyfesh uses the system font."))
             }
         }
         .task {
@@ -304,17 +367,12 @@ private struct SchemaSlider: View {
 
     var body: some View {
         let shown = draft ?? sent ?? value
-        LabeledContent {
-            HStack(spacing: Tokens.Space.s3) {
-                slider
-                    .frame(minWidth: 160)
-                Text(shown, format: .number.precision(.fractionLength(SchemaForm.fractionDigits(step: step,
-                                                                                               integer: integer))))
-                    .monospacedDigit()
-                    .frame(minWidth: 40, alignment: .trailing)
-            }
-        } label: {
-            Text(title)
+        HStack(spacing: Tokens.Space.s2) {
+            slider
+                .labelsHidden()
+                .frame(width: 180)
+            SchemaValue(text: Text(shown, format: .number.precision(
+                .fractionLength(SchemaForm.fractionDigits(step: step, integer: integer)))))
         }
         .onChange(of: value) { _, _ in
             sent = nil
@@ -375,6 +433,7 @@ private struct SchemaColorWell: View {
                     supportsOpacity: false) {
             Text(title)
         }
+        .labelsHidden()
         .task(id: draft) {
             guard let chosen = draft, chosen != rgb else { return }
             try? await Task.sleep(nanoseconds: 300_000_000)
@@ -404,7 +463,6 @@ private struct SchemaColorWell: View {
 /// An ordered checklist: every choice with a checkbox, the shown ones first in their order, each
 /// moved up or down with its buttons.
 private struct SchemaChecklist: View {
-    var field: SchemaField
     var options: [SchemaField.Choice]
     var value: JSONValue?
     var onChange: (JSONValue) -> Void
@@ -413,12 +471,6 @@ private struct SchemaChecklist: View {
         let rows = SchemaForm.checklistRows(options: options, value: value)
         let shown = rows.filter { $0.shown }.count
         VStack(alignment: .leading, spacing: Tokens.Space.s1) {
-            Text(field.title)
-            if let description = field.description, !description.isEmpty {
-                Text(description)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
             ForEach(Array(rows.enumerated()), id: \.element.choice) { index, row in
                 HStack(spacing: Tokens.Space.s2) {
                     Toggle(row.choice.label, isOn: Binding(get: { row.shown }, set: { on in
@@ -445,21 +497,8 @@ private struct SchemaChecklist: View {
         } label: {
             Image(systemName: symbol)
         }
-        .buttonStyle(.borderless)
+        .buttonStyle(IconButtonStyle(.small))
         .accessibilityLabel(Text(label))
         .help(Text(label))
-    }
-}
-
-/// A tooltip only when there is text for it.
-private struct OptionalHelp: ViewModifier {
-    var text: String?
-
-    func body(content: Content) -> some View {
-        if let text, !text.isEmpty {
-            content.help(text)
-        } else {
-            content
-        }
     }
 }

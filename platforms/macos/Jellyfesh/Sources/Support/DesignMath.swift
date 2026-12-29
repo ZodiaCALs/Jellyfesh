@@ -30,9 +30,8 @@ enum SeekGeometry {
     static let trackHover: CGFloat = 6
     static let trackDrag: CGFloat = 8
     static let thumb: CGFloat = 14
-    /// `player.mini-progress` and `player.mini-radius` (the mini player window's corners).
+    /// `player.mini-progress`.
     static let miniProgress: CGFloat = 2
-    static let miniRadius: CGFloat = 16
     /// The capsule's round ends (`r-full` on its `player.mini-height`), as on the web and in the
     /// other apps.
     static let capsuleRadius: CGFloat = Tokens.Player.miniHeight / 2
@@ -271,6 +270,9 @@ enum LuminousGeometry {
     /// Now Playing's dock: one floating Veil capsule with every control.
     static let dockHeight: CGFloat = 80
     static let dockRadius: CGFloat = 40
+    /// Now Playing's bar: its buttons in the middle of it, and how far down they end.
+    static let stageBarHeight: CGFloat = 78
+    static let stageBarClearance: CGFloat = (stageBarHeight + SegmentSize.bar.track) / 2
     /// Now Playing's artwork, the stage's hero.
     static let stageArtwork: CGFloat = 380
     /// Grid covers lift this much on hover or focus.
@@ -334,6 +336,17 @@ enum LuminousGeometry {
     static func playerZone(hasPlayer: Bool, wide: Bool) -> CGFloat {
         guard hasPlayer else { return 0 }
         return (wide ? SeekGeometry.barHeight : Tokens.Player.miniHeight) + playerMargin
+    }
+
+    /// Where the middle part of a bar begins, between a part at each end: in the bar's middle while
+    /// it fits there, else as near to it as leaves `spacing` to both ends. Where it does not fit at
+    /// all, it runs as far over the one end as over the other.
+    static func barMiddle(width: CGFloat, leading: CGFloat, middle: CGFloat, trailing: CGFloat,
+                          spacing: CGFloat) -> CGFloat {
+        let first = leading + spacing
+        let last = width - trailing - spacing - middle
+        guard first <= last else { return (first + last) / 2 }
+        return min(max((width - middle) / 2, first), last)
     }
 
     /// The artwork on the stage: 380 pt, smaller when the window leaves less room (the top bar, the

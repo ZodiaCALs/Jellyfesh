@@ -18,12 +18,15 @@ extension View {
 private struct WelcomeSheetPresenter: ViewModifier {
     @Environment(WelcomeStore.self) private var welcome
     @Environment(SettingsStore.self) private var settings
+    @Environment(OpeningStore.self) private var opening
 
     func body(content: Content) -> some View {
         content
-            .sheet(isPresented: Binding(get: { welcome.shown },
+            // Once the opening animation has let the window through.
+            .sheet(isPresented: Binding(get: { welcome.shown && opening.run == nil },
                                         set: { if !$0 { welcome.close(settings: settings) } })) {
                 WelcomeSheet()
+                    .sheetGround()
             }
     }
 }
@@ -82,19 +85,19 @@ struct WelcomeSheet: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            HStack(spacing: Tokens.Space.s4) {
+            HStack(spacing: Tokens.Space.s2) {
                 if let links {
-                    Link("Licence Agreement", destination: links.licenceAgreement)
-                    Link("Privacy Policy", destination: links.privacyPolicy)
-                    Link("Terms of Sale", destination: links.termsOfSale)
+                    PillLink("Licence Agreement", destination: links.licenceAgreement)
+                    PillLink("Privacy Policy", destination: links.privacyPolicy)
+                    PillLink("Terms of Sale", destination: links.termsOfSale)
                 }
                 Spacer(minLength: 0)
                 Button("Continue") {
                     welcome.close(settings: settings)
                 }
+                .buttonStyle(.pillProminent)
                 .keyboardShortcut(.defaultAction)
             }
-            .font(.callout)
         }
         .padding(Tokens.Space.s6)
         .frame(width: 520, height: 600)
@@ -110,7 +113,7 @@ struct WelcomeSheet: View {
     @ViewBuilder
     private func codeCheck(_ check: WelcomeInfo.CodeCheck) -> some View {
         switch check {
-        case .list: Text("A Pro code is checked against a public list on GitHub. The check sends no code and nothing that identifies you; without a code, nothing is downloaded.")
+        case .list: Text("A Pro code is checked against a public list on GitHub. The check sends no code and nothing that identifies you; without a code, nothing is downloaded. If the code signs devices in, Jellyfesh asks you first.")
         case .server: Text("If you enter a Jellyfesh Pro code, this device signs in with the Jellyfesh Pro server, which keeps its details and your IP address to enforce the code’s device limit. Without a code, nothing is downloaded.")
         }
     }

@@ -50,13 +50,16 @@ import org.jellyfesh.android.ui.nav.LocalNav
 import org.jellyfesh.android.ui.theme.Jf
 import org.jellyfesh.android.ui.theme.statusBarFade
 import org.jellyfesh.android.ui.data.LocalGraph
+import org.jellyfesh.logic.core.Album
 import org.jellyfesh.logic.core.AlbumSort
 import org.jellyfesh.logic.core.CollectionRef
 import org.jellyfesh.logic.core.Command
+import org.jellyfesh.logic.core.HomeLayout
 import org.jellyfesh.logic.core.TrackRef
 import org.jellyfesh.logic.core.TrackRow as CoreTrackRow
 import org.jellyfesh.logic.format.Labels
 import org.jellyfesh.logic.images.ArtworkSizes
+import org.jellyfesh.logic.library.CompactGrid
 import org.jellyfesh.logic.library.HomeModel
 import org.jellyfesh.logic.nav.Tab
 import org.jellyfesh.logic.state.CoreState
@@ -68,7 +71,8 @@ private const val RECENT_ROWS = 10
  * Home (docs/ui.md): the library's size ("1,204 songs · 96 albums · 41 artists"), then Recently
  * Added (albums), Recently Played and Most Played; with nothing in the library and no source
  * signed in, a welcome with Add Music Folder… and Add a Source instead (and Allow Access to Music
- * while Jellyfesh may not read the music on this phone).
+ * while Jellyfesh may not read the music on this phone). In the Compact layout every section is
+ * columns of small rows ([CompactSection]).
  */
 @Composable
 fun HomeScreen(state: CoreState) {
@@ -76,21 +80,26 @@ fun HomeScreen(state: CoreState) {
     val nav = LocalNav.current
     val actions = rememberTrackActions()
     val revision = state.libraryRevision
+    // Home's layout (ADR-0050): shelves and lists, or columns of small rows, which a wide window has room
+    // for more of.
+    val compact = state.settings.homeLayout == HomeLayout.Compact
+    val shelf = if (compact) CompactGrid.ENTRIES_MAX else SHELF_ALBUMS
+    val list = if (compact) CompactGrid.ENTRIES_MAX else RECENT_ROWS
     val stats by rememberQuery(revision) { it.stats() }
-    val added by rememberQuery(revision) { it.albumsSorted(AlbumSort.Added, true, 0, SHELF_ALBUMS) }
-    val played by rememberQuery(revision) { it.recentlyPlayed(RECENT_ROWS) }
-    val most by rememberQuery(revision) { it.mostPlayed(RECENT_ROWS) }
+    val added by rememberQuery(revision, shelf) { it.albumsSorted(AlbumSort.Added, true, 0, shelf) }
+    val played by rememberQuery(revision, list) { it.recentlyPlayed(list) }
+    val most by rememberQuery(revision, list) { it.mostPlayed(list) }
     // Home's sections in the look's order (ADR-0020); Luminous's while not customized.
     val look = Jf.look
     val sections = look.home
     val summaryUnderTitle = LookPlaces.summaryUnderTitle(look)
-    val favourites by rememberQuery(revision, HomeSection.Favourites in sections) {
-        if (HomeSection.Favourites in sections) it.favorites(0, RECENT_ROWS) else emptyList()
+    val favourites by rememberQuery(revision, HomeSection.Favourites in sections, list) {
+        if (HomeSection.Favourites in sections) it.favorites(0, list) else emptyList()
     }
     val listState = rememberLazyListState()
     val cardPx = with(LocalDensity.current) { 148.dp.roundToPx() }
     // Phones: For You is a section of Home, after the library's size (v0.0.10); wider windows have its place.
-    val forYouHere = !org.jellyfesh.logic.nav.Layout.usesSidebar(org.jellyfesh.android.ui.LocalWindowWidthDp.current)
+    val forYouHere = !org.jellyfesh.logic.nav.Layout.isWide(org.jellyfesh.android.ui.LocalWindowWidthDp.current)
     if (forYouHere) RefreshForYouOnShow()
     val playingUid = state.nowPlaying?.track
     val chrome = LocalChromePadding.current
@@ -142,28 +151,49 @@ fun HomeScreen(state: CoreState) {
                         val albums = (added as? QueryResult.Ok)?.value.orEmpty()
                         if (albums.isNotEmpty()) {
                             item(key = "added-h") { SectionHeader(stringResource(R.string.home_recently_added)) }
-                            item(key = "added") {
-                                LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    items(albums, key = { it.id }) { album ->
-                                        AlbumCard(
+                            item(key = if (compact) "added-compact" else "added") {
+                                val open = { album: Album -> nav.openAlbum(album.id, album.title) }
+                                val menu = { album: Album -> actions.showForAlbum(album.id, album.title, album.albumArtist) }
+                                val play = { album: Album ->
+                                    graph.send(Command.PlayCollection(CollectionRef.Album(album.id), 0, false))
+                                    Unit
+                                }
+                                if (compact) {
+                                    CompactSection(albums.size) { i ->
+                                        val album = albums[i]
+                                        CompactRow(
                                             title = album.title,
                                             subtitle = album.albumArtist,
                                             art = ArtKey.ofHash(album.artworkHash),
-                                            sizePx = ArtworkSizes.bucket(cardPx),
-                                            onClick = { nav.openAlbum(album.id, album.title) },
+                                            onClick = { open(album) },
+                                            onMenu = { menu(album) },
+                                            onPlay = { play(album) },
                                             returnKey = ReturnFocus.album(album.id),
-                                            modifier = Modifier.width(148.dp),
-                                            onMenu = { actions.showForAlbum(album.id, album.title, album.albumArtist) },
-                                            onPlay = { graph.send(Command.PlayCollection(CollectionRef.Album(album.id), 0, false)) },
                                         )
+                                    }
+                                } else {
+                                    LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        items(albums, key = { it.id }) { album ->
+                                            AlbumCard(
+                                                title = album.title,
+                                                subtitle = album.albumArtist,
+                                                art = ArtKey.ofHash(album.artworkHash),
+                                                sizePx = ArtworkSizes.bucket(cardPx),
+                                                onClick = { open(album) },
+                                                returnKey = ReturnFocus.album(album.id),
+                                                modifier = Modifier.width(148.dp),
+                                                onMenu = { menu(album) },
+                                                onPlay = { play(album) },
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
                     }
-                    HomeSection.RecentlyPlayed -> trackSection("played", played, R.string.home_recently_played, playingUid, graph::send, actions)
-                    HomeSection.MostPlayed -> trackSection("most", most, R.string.home_most_played, playingUid, graph::send, actions)
-                    HomeSection.Favourites -> trackSection("favourites", favourites, R.string.section_favourites, playingUid, graph::send, actions)
+                    HomeSection.RecentlyPlayed -> trackSection("played", played, R.string.home_recently_played, compact, playingUid, graph::send, actions)
+                    HomeSection.MostPlayed -> trackSection("most", most, R.string.home_most_played, compact, playingUid, graph::send, actions)
+                    HomeSection.Favourites -> trackSection("favourites", favourites, R.string.section_favourites, compact, playingUid, graph::send, actions)
                 }
             }
         }
@@ -182,12 +212,14 @@ private fun librarySummary(stats: org.jellyfesh.logic.core.LibraryStats?): Strin
 
 /**
  * A titled list of rows on one grouped surface (Luminous: the Mist tint, edge and shadow-1; at
- * most [RECENT_ROWS] rows, so they are laid out at once); tapping one plays the list from there.
+ * most [RECENT_ROWS] rows, so they are laid out at once), or [compact] rows in columns; tapping one
+ * plays the list from there.
  */
 private fun androidx.compose.foundation.lazy.LazyListScope.trackSection(
     key: String,
     result: QueryResult<List<CoreTrackRow>>,
     title: Int,
+    compact: Boolean,
     playing: TrackRef?,
     send: (Command) -> Long,
     actions: TrackActions,
@@ -196,6 +228,25 @@ private fun androidx.compose.foundation.lazy.LazyListScope.trackSection(
     if (rows.isEmpty()) return
     item(key = "$key-h") { SectionHeader(stringResource(title)) }
     val refs = rows.map { it.track }
+    if (compact) {
+        item(key = "$key-compact") {
+            CompactSection(rows.size) { i ->
+                val row = rows[i]
+                CompactRow(
+                    title = row.title,
+                    subtitle = row.artist,
+                    art = ArtKey.ofHash(row.artworkHash) ?: ArtKey.of(row.artwork),
+                    onClick = { send(Command.PlayCollection(CollectionRef.Tracks(refs), i, false)) },
+                    onMenu = { actions.showFor(TrackTarget.ofRow(row, Labels.artistAlbum(row.artist, row.album))) },
+                    durationMs = row.durationMs,
+                    playing = row.track == playing,
+                    missing = row.missing,
+                    returnKey = ReturnFocus.song(row.track),
+                )
+            }
+        }
+        return
+    }
     item(key = key) {
         Panel {
             rows.forEachIndexed { index, row ->

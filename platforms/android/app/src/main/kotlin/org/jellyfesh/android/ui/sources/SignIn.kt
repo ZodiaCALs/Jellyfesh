@@ -196,7 +196,7 @@ private fun SignInContent(name: String, start: Pair<AuthSession, Command>, dismi
                 // The plugin's message alone, as every app shows it.
                 JfText(step.message, style = JfType.small, color = Jf.colors.danger)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-                    JfButton(stringResource(R.string.action_close), dismiss, style = ButtonStyle.Quiet)
+                    JfButton(stringResource(R.string.action_close), dismiss)
                     JfButton(stringResource(R.string.action_retry), {
                         commandId = graph.send(begin)
                         session = AuthFlow.started(started, commandId)

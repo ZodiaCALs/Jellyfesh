@@ -5,6 +5,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import org.jellyfesh.logic.player.NowPlayingPanel
 
 class NavigatorTest {
     @Test
@@ -42,6 +43,36 @@ class NavigatorTest {
         assertEquals(Tab.Home, nav.tab)
         assertFalse(nav.canGoBack)
         assertNull(Navigator.back(nav), "at Home's root back leaves the app")
+    }
+
+    @Test
+    fun typingInTheTopBarOpensSearchAndBackReturnsToThePageBefore() {
+        val album = Navigator.push(Navigator.openLibrary(NavState(), LibrarySection.Songs), Screen.Album(3, "Sample Album"))
+        var nav = Navigator.openSearch(album)
+        assertEquals(Screen.Search, nav.screen)
+        // The next letters change nothing.
+        assertEquals(nav, Navigator.openSearch(nav))
+        // A result's page, and typing again from there: the results.
+        nav = Navigator.push(nav, Screen.Artist(2, "B"))
+        nav = Navigator.openSearch(nav)
+        assertEquals(listOf<Screen>(Screen.Search), nav.stack)
+        nav = Navigator.back(nav)!!
+        assertEquals(Screen.Album(3, "Sample Album"), nav.screen)
+        assertNull(nav.beforeSearch)
+        // Search chosen as a place goes back to Home, as every place does.
+        assertEquals(Tab.Home, Navigator.back(Navigator.select(album, Tab.Search))!!.tab)
+        // Another place chosen meanwhile is where the person is now.
+        val sources = Navigator.select(Navigator.openSearch(album), Tab.Sources)
+        assertNull(sources.beforeSearch)
+        assertEquals(Tab.Home, Navigator.back(sources)!!.tab)
+    }
+
+    @Test
+    fun nowPlayingOpensWithThePanelAskedFor() {
+        val lyrics = Navigator.openNowPlaying(NavState(), NowPlayingPanel.Lyrics)
+        assertEquals(NowPlayingPanel.Lyrics, lyrics.nowPlayingPanel)
+        // The capsule asks for none: the layout's own, whatever was open the last time.
+        assertNull(Navigator.openNowPlaying(Navigator.closeNowPlaying(lyrics)).nowPlayingPanel)
     }
 
     @Test

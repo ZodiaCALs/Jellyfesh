@@ -88,9 +88,9 @@ The Linux app and Jellyfesh Web run here: the web's own screenshots are
 Linux app runs under Xvfb.
 
 Where artifacts cannot be downloaded, a run by hand can print small copies
-of chosen pictures of the Mac and Windows apps into the job's log, which the
-GitHub API serves as text (`tools/ci/pictures.py`), and can build only the
-jobs it names:
+of chosen pictures of the Mac, Windows and Android apps into the job's log,
+which the GitHub API serves as text (`tools/ci/pictures.py`), and can build
+only the jobs it names:
 
 ```bash
 gh workflow run ci.yml --ref <branch> -f jobs=windows-smoke -f pictures='home*,now-playing*'

@@ -1,8 +1,15 @@
 package org.jellyfesh.logic
 
+import org.jellyfesh.logic.core.LyricLine
+import org.jellyfesh.logic.core.LyricWord
 import org.jellyfesh.logic.core.PlaybackAnchor
+import org.jellyfesh.logic.core.TextDir
+import org.jellyfesh.logic.lyrics.LyricsBars
+import org.jellyfesh.logic.lyrics.TimelineArrays
 import org.jellyfesh.logic.time.DrawClock
 import org.jellyfesh.logic.time.LyricCursor
+import org.jellyfesh.logic.time.LyricLineKind
+import org.jellyfesh.logic.time.LyricPlace
 import org.jellyfesh.logic.time.LyricTimelineLookup
 
 /** A plain extrapolating clock (no slew): enough to test scheduling around the real port. */
@@ -51,26 +58,60 @@ class SpanTimeline(private val words: List<Span>) : LyricTimelineLookup {
         return points.minOrNull()
     }
 
-    /** The bar the real port gives for these spans: lines in order, words back to back. */
-    override fun bar(tMs: Long): org.jellyfesh.logic.lyrics.LyricsBar {
-        val lines = words.map { it.line }.distinct().sorted()
-        val starts = lines.map { l -> words.filter { it.line == l }.minOf { it.startMs } }
-        val ends = lines.map { l -> words.filter { it.line == l }.maxOf { it.endMs } }
-        val spans = lines.flatMap { l -> words.filter { it.line == l }.sortedBy { it.word } }
-        val offsets = lines.runningFold(0L) { acc, l -> acc + words.count { it.line == l } }
-        val segments = lines.indices.flatMap { i -> listOf(starts[i] to i.toLong(), ends[i] to org.jellyfesh.logic.lyrics.TimelineArrays.NONE) }
-            .sortedBy { it.first }
-        val arrays = org.jellyfesh.logic.lyrics.TimelineArrays(
-            lineStarts = starts.toLongArray(),
-            lineEnds = ends.toLongArray(),
-            segmentStarts = segments.map { it.first }.toLongArray(),
-            segmentLines = segments.map { it.second }.toLongArray(),
-            wordOffsets = offsets.toLongArray(),
-            wordStarts = spans.map { it.startMs }.toLongArray(),
-            wordEnds = spans.map { it.endMs }.toLongArray(),
+    override fun place(tMs: Long): LyricPlace = LyricsBars.place(arrays, tMs)
+
+    /** The arrays the core sends for these spans: lines in order, words back to back. */
+    override val arrays: TimelineArrays by lazy {
+        timelineOf(
+            words.groupBy { it.line }.toSortedMap().values.map { line ->
+                LyricLine(
+                    id = line.first().line,
+                    startMs = line.minOf { it.startMs },
+                    endMs = line.maxOf { it.endMs },
+                    agent = null,
+                    text = "",
+                    words = line.sortedBy { it.word }.map { LyricWord(it.startMs, it.endMs, "", joinsNext = false) },
+                    background = emptyList(),
+                    direction = TextDir.Auto,
+                )
+            },
         )
-        return org.jellyfesh.logic.lyrics.LyricsBars.bar(arrays, tMs)
     }
+}
+
+/** From [startMs] on the lyrics stay at [line], the current one or a dimmed one. */
+data class Stay(val startMs: Long, val line: Int?, val current: Boolean = true)
+
+/**
+ * The timeline arrays the core builds for [lines] (jf-lyrics' `LyricDoc::timeline`): from each
+ * start and end on, the active line is the last one that started and is not over. Where the lyrics
+ * stay is the core's rule for pauses, so a test with a pause says it: by default each line is the
+ * current one until the next, and every line has words.
+ */
+fun timelineOf(
+    lines: List<LyricLine>,
+    stays: List<Stay> = lines.mapIndexedNotNull { i, line -> line.startMs?.let { Stay(it, i) } },
+    kinds: List<LyricLineKind> = lines.map { LyricLineKind.Words },
+): TimelineArrays {
+    val starts = lines.map { it.startMs ?: TimelineArrays.NONE }
+    val ends = lines.map { it.endMs ?: TimelineArrays.NONE }
+    val segments = (starts + ends).filter { it != TimelineArrays.NONE }.distinct().sorted()
+        .map { t -> t to (lines.indices.filter { starts[it] <= t && t < ends[it] }.maxWithOrNull(compareBy({ starts[it] }, { it }))?.toLong() ?: TimelineArrays.NONE) }
+        .fold(emptyList<Pair<Long, Long>>()) { kept, next -> if (kept.lastOrNull()?.second == next.second) kept else kept + next }
+    val words = lines.flatMap { it.words }
+    return TimelineArrays(
+        lineStarts = starts.toLongArray(),
+        lineEnds = ends.toLongArray(),
+        segmentStarts = segments.map { it.first }.toLongArray(),
+        segmentLines = segments.map { it.second }.toLongArray(),
+        wordOffsets = lines.runningFold(0L) { count, line -> count + line.words.size }.toLongArray(),
+        wordStarts = words.map { it.startMs }.toLongArray(),
+        wordEnds = words.map { it.endMs }.toLongArray(),
+        lineKinds = kinds,
+        placeStarts = stays.map { it.startMs }.toLongArray(),
+        placeLines = stays.map { it.line?.toLong() ?: TimelineArrays.NONE }.toLongArray(),
+        placeCurrent = stays.map { it.current },
+    )
 }
 
 fun anchor(positionMs: Long, atMs: Long, rate: Float = 1f, generation: Long = 1, durationMs: Long? = 240_000) =

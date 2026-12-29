@@ -68,9 +68,13 @@ final class AppModel {
     let radio: RadioStore
     /// Looks being tried (ADR-0046).
     let trial: TrialStore
+    /// The opening animation over the main window (ADR-0047).
+    let opening: OpeningStore
     /// The welcome guide (ADR-0042).
     let welcome: WelcomeStore
-    /// Each page's Refresh, and a Shuffle gathering a source's whole list (v0.1.1, ADR-0044).
+    /// The plugin guide (ADR-0048).
+    let pluginGuide: PluginGuideStore
+    /// Each page's Refresh, and a source's long list on its way (ADR-0044, ADR-0053).
     let refresh: RefreshStore
     let gathering: GatheringStore
     /// Discover, details and comments answers, to whoever asked.
@@ -84,11 +88,15 @@ final class AppModel {
 
     private let nowPlayingCenter: NowPlayingCenter
     private let dockIcon: DockIcon
-    private let keys: SharedKeyMonitor
+    private let keys: KeyMonitor
+    /// A shortcut key being recorded in Customize's settings (ADR-0052).
+    let recorder: KeyRecorder
     /// The network, for the core's Auto quality and downloads (ADR-0026 §1, ADR-0025 §3).
     private let network = NetworkMonitor()
     @ObservationIgnored private var deviceWatcher: DeviceWatcher?
     @ObservationIgnored private var started = false
+    /// Opens the main window again after it was closed: its scene's, which only its views can ask for.
+    @ObservationIgnored var openMainWindow: (() -> Void)?
     /// The app is quitting: its windows closing is not the person closing the main window.
     @ObservationIgnored private var quitting = false
     /// Music folders that moved since the last launch (sandboxed builds), passed to the core once
@@ -141,20 +149,39 @@ final class AppModel {
         sources.trialState = { [trial] in trial.state }
         trial.onChange = { [sources] before, after in sources.trialChanged(before: before, after: after) }
         self.trial = trial
+        opening = OpeningStore()
         welcome = WelcomeStore()
+        pluginGuide = PluginGuideStore()
         refresh = RefreshStore(client: client, tracker: tracker, toasts: toasts)
         gathering = GatheringStore(client: client, toasts: toasts)
         answers = CoreAnswers(client: client, tracker: tracker)
         self.distribution = distribution
         nowPlayingCenter = NowPlayingCenter(playback: playback, artwork: artwork)
         dockIcon = DockIcon()
-        keys = SharedKeyMonitor()
+        keys = KeyMonitor()
+        recorder = KeyRecorder(client: client, sources: sources)
+        // Dragged to a size of its own, the mini player keeps it.
+        miniPlayer.keepSize = { [settings] size in
+            settings.update {
+                $0.miniPlayer.size = .custom
+                $0.miniPlayer.width = UInt32(size.width.rounded())
+                $0.miniPlayer.height = UInt32(size.height.rounded())
+            }
+        }
+        miniPlayer.openApp = { [weak self] in self?.showMainWindow() }
     }
 
     /// Starts the core in the default folders with the plugins bundled in the app and this
     /// build's distribution. When it cannot start, the app runs on an offline client and the
-    /// window says why.
+    /// window says why. Its first window opens under the opening animation (ADR-0047).
     static func launch() -> AppModel {
+        let model = make()
+        model.opening.start(OpeningCopy(kept: .standard),
+                            reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+        return model
+    }
+
+    private static func make() -> AppModel {
         let folders = FFICoreClient.defaultDirectories()
         let distribution = AppDistribution.current()
         // The sandboxed build reaches its music folders through bookmarks, opened before the
@@ -180,9 +207,15 @@ final class AppModel {
             model.desktopLyrics.attach(DesktopLyricsWindow { [unowned model] in
                 AnyView(DesktopLyricsView().stores(model))
             })
-            model.miniPlayer.attach(MiniPlayerWindow { [unowned model] in
+            model.miniPlayer.attach(MiniPlayerWindow(player: model.miniPlayer, content: { [unowned model] in
                 AnyView(MiniPlayerView().stores(model))
-            })
+            }, tab: { [unowned model] in
+                AnyView(MiniPlayerTab().stores(model))
+            }, menu: { [unowned model] in
+                MiniPlayerMenu.make(for: model)
+            }, still: { [unowned model] in
+                NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || model.settings.current.reduceEffects
+            }))
             return model
         } catch {
             let reason = CoreClientError.describe(error)
@@ -206,6 +239,8 @@ final class AppModel {
         guard startupError == nil else { return }
         // The welcome guide, once, with the core's settings in hand (ADR-0042).
         welcome.start(seen: settings.current.welcomeSeen)
+        // Then the plugin guide, once too (ADR-0048).
+        pluginGuide.start(seen: settings.current.pluginGuideSeen)
         movePanelMaterialToCore()
         for move in movedFolders {
             library.addFolder(move.to)
@@ -235,13 +270,13 @@ final class AppModel {
         }
         watcher.start()
         deviceWatcher = watcher
-        keys.start(playPause: { [weak self] in
-            self?.playback.togglePlayPause()
-        }, skip: { [weak self] forward in
-            self?.skip(forward: forward) ?? false
-        }, back: { [weak self] window in
-            self?.goBack(in: window) ?? false
-        })
+        keys.start(KeyMonitor.Answers(pressed: { [opening] in
+            opening.skip()
+        }, command: { [client] press, typing in
+            client.command(for: press, typing: typing)
+        }, perform: { [weak self] command, window in
+            self?.perform(command, in: window) ?? false
+        }, recorder: recorder))
     }
 
     /// Saves the session and stops the core (the app is quitting).
@@ -287,7 +322,7 @@ final class AppModel {
         library.apply(scanning: state.scanning)
         library.apply(revision: state.libraryRevision)
         aiLyrics.apply(state.aiLyrics)
-        look.apply(state.look)
+        apply(look: state.look)
         pro.apply(state.pro)
         updates.apply(state.update)
         sourceLibrary.apply(state.sourceLibrary)
@@ -295,6 +330,12 @@ final class AppModel {
         aiSorting.apply(state.aiSorting)
         radio.apply(state.radio)
         trial.apply(state.trial)
+    }
+
+    /// The look, and in it the mini player's window as its settings and the look make it.
+    private func apply(look state: LookState) {
+        look.apply(state)
+        miniPlayer.follow(state.miniWindow)
     }
 
     func handle(_ events: [CoreEvent]) {
@@ -358,9 +399,11 @@ final class AppModel {
             case .aiLyrics(let state):
                 aiLyrics.apply(state)
             case .look(let state):
-                look.apply(state)
+                apply(look: state)
             case .pro(let state):
-                pro.apply(state)
+                if pro.apply(state) {
+                    toasts.show(String(localized: "Jellyfesh Pro is on."), good: true)
+                }
             case .update(let state):
                 updates.apply(state)
             case .discover(let answer):
@@ -424,10 +467,10 @@ final class AppModel {
             }
         }
         dockIcon.apply(value.appIcon)
+        OpeningCopy(value).keep()
         desktopLyrics.apply(enabled: value.desktopLyrics)
         miniPlayer.apply(keepOnTop: value.miniPlayer.keepOnTop,
-                         opensWhenWindowCloses: value.miniPlayer.openWhenWindowClosed,
-                         showsLyricsLine: value.miniPlayer.showLyricsLine)
+                         opensWhenWindowCloses: value.miniPlayer.openWhenWindowClosed)
     }
 
     // MARK: Navigation helpers
@@ -440,6 +483,18 @@ final class AppModel {
         router.select(.settings)
     }
 
+    /// Brings Jellyfesh's window up (the mini player's Open Jellyfesh): from behind other windows, out of
+    /// the Dock, or opened again after it was closed.
+    func showMainWindow() {
+        if let window = system.mainWindow, window.isVisible || window.isMiniaturized {
+            if window.isMiniaturized { window.deminiaturize(nil) }
+            window.makeKeyAndOrderFront(nil)
+        } else {
+            openMainWindow?()
+        }
+        NSApplication.shared.activate()
+    }
+
     /// The main window closed: Open When the Window Is Closed opens the mini player while music
     /// plays.
     func mainWindowClosed() {
@@ -447,16 +502,4 @@ final class AppModel {
         miniPlayer.mainWindowClosed(playing: playback.isPlaying)
     }
 
-    /// Shift-Right and Shift-Left: 5 seconds forward or back, while something plays.
-    private func skip(forward: Bool) -> Bool {
-        guard playback.hasTrack else { return false }
-        playback.seek(byUs: forward ? 5_000_000 : -5_000_000)
-        return true
-    }
-
-    /// Esc in the main window goes back a page; Now Playing closes on its own Esc.
-    private func goBack(in window: NSWindow) -> Bool {
-        guard window === system.mainWindow, !router.nowPlayingShown else { return false }
-        return router.back()
-    }
 }

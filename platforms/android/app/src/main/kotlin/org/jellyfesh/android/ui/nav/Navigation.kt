@@ -15,6 +15,9 @@ import org.jellyfesh.android.ui.actions.rememberTrackActions
 import org.jellyfesh.android.ui.components.HeartButton
 import org.jellyfesh.android.ui.components.SongNamesLine
 import org.jellyfesh.android.ui.player.playerTarget
+import org.jellyfesh.android.ui.theme.IconKind
+import org.jellyfesh.android.ui.theme.PlayKind
+import org.jellyfesh.android.ui.theme.focusRing
 import org.jellyfesh.android.ui.theme.panelSurface
 import org.jellyfesh.logic.player.VolumeScroll
 import androidx.compose.ui.unit.IntOffset
@@ -46,7 +49,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
@@ -84,8 +86,6 @@ import org.jellyfesh.android.ui.theme.JfIconButton
 import org.jellyfesh.android.ui.theme.JfToggleIconButton
 import org.jellyfesh.android.ui.theme.MiniProgressLine
 import org.jellyfesh.android.ui.theme.PlayPauseButton
-import org.jellyfesh.android.ui.theme.PlayPauseGlyph
-import org.jellyfesh.android.ui.theme.TouchTarget
 import org.jellyfesh.android.ui.player.DeviceButton
 import org.jellyfesh.android.ui.player.MoreButton
 import org.jellyfesh.android.ui.player.DockVolume
@@ -146,7 +146,7 @@ class NavController(private val state: MutableStateFlow<NavState>, private val r
         ReturnFocus.returnedTo(before, after)?.let { (page, _) -> returns?.returnedTo(pageKey(after.tab, page)) }
     }
 
-    fun openNowPlaying() = state.update(Navigator::openNowPlaying)
+    fun openNowPlaying(panel: NowPlayingPanel? = null) = state.update { Navigator.openNowPlaying(it, panel) }
 
     fun closeNowPlaying() = state.update(Navigator::closeNowPlaying)
 
@@ -168,8 +168,11 @@ class NavController(private val state: MutableStateFlow<NavState>, private val r
     /** A library section from the switcher or the sidebar. */
     fun openLibrary(section: LibrarySection) = state.update { Navigator.openLibrary(it, section) }
 
-    /** A place of the sidebar panel (761 dp and wider). */
+    /** A place of a wide window: its sidebar, icon rail or top bar (761 dp and wider). */
     fun select(place: SidebarPlace) = state.update { Sidebar.select(it, place) }
+
+    /** Typing in the top bar's search field: Search's results, over the page on screen. */
+    fun openSearch() = state.update(Navigator::openSearch)
 }
 
 val LocalNav = staticCompositionLocalOf<NavController> { error("NavController is missing") }
@@ -285,10 +288,11 @@ private fun TabBar(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = 
             PhoneTabs.tabs(Jf.look).forEach { tab ->
                 val isSelected = tab == selected
                 val label = stringResource(tabLabel(tab))
+                val interaction = remember { MutableInteractionSource() }
                 Column(
                     Modifier
                         .weight(1f)
-                        .selectable(isSelected, remember { MutableInteractionSource() }, indication = null, role = Role.Tab) { onSelect(tab) }
+                        .selectable(isSelected, interaction, indication = null, role = Role.Tab) { onSelect(tab) }
                         .padding(vertical = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(3.dp),
@@ -298,6 +302,7 @@ private fun TabBar(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = 
                     Box(
                         Modifier
                             .size(width = 54.dp, height = 30.dp)
+                            .focusRing(interaction)
                             .background(if (isSelected) colors.accentSoft else Color.Transparent, CircleShape),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -376,6 +381,7 @@ fun MiniPlayer(state: CoreState, onOpen: () -> Unit, modifier: Modifier = Modifi
     )
     val height = if (floating) FloatingPlayerHeight else MiniPlayerHeight
     val shape = rounded(height / 2)
+    val interaction = remember { MutableInteractionSource() }
     GlassSurface(
         modifier
             .fillMaxWidth()
@@ -392,7 +398,8 @@ fun MiniPlayer(state: CoreState, onOpen: () -> Unit, modifier: Modifier = Modifi
             Modifier
                 .fillMaxWidth()
                 .height(height)
-                .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onOpen)
+                .clickable(interaction, indication = null, role = Role.Button, onClick = onOpen)
+                .focusRing(interaction, shape)
                 .semantics(mergeDescendants = false) {
                     contentDescription = openLabel
                     onClick(openLabel) {
@@ -412,27 +419,10 @@ fun MiniPlayer(state: CoreState, onOpen: () -> Unit, modifier: Modifier = Modifi
             }
             // The rows' heart, between the title and play (v0.0.10).
             track.local?.let { HeartButton(rememberHeart(it.track), track.title) }
-            MiniPlayButton(playing, buttonLabel) { graph.send(PlayerModel.playPause(status)) }
-            JfIconButton(R.drawable.ic_next, stringResource(R.string.a11y_next), { graph.send(Command.Next) }, tint = colors.ink90, size = 44.dp, iconSize = 20.dp)
+            PlayPauseButton(playing, buttonLabel, { graph.send(PlayerModel.playPause(status)) }, PlayKind.Capsule)
+            JfIconButton(R.drawable.ic_next, stringResource(R.string.a11y_next), { graph.send(Command.Next) }, kind = IconKind.Stage, tint = colors.ink90)
         }
         MiniProgressLine(fraction, Modifier.align(Alignment.BottomCenter).padding(bottom = 1.dp), inset = height / 2 + 2.dp)
-    }
-}
-
-/** The mini-player's one control: play or pause, morphing, on a quiet round fill (never the accent, COL-04). */
-@Composable
-private fun MiniPlayButton(playing: Boolean, description: String, onClick: () -> Unit) {
-    val colors = Jf.colors
-    Box(
-        Modifier
-            .size(TouchTarget)
-            .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = description },
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(Modifier.size(44.dp).background(colors[Tokens.Line.fillHover], CircleShape), contentAlignment = Alignment.Center) {
-            PlayPauseGlyph(playing, colors.ink90, 20.dp)
-        }
     }
 }
 
@@ -477,11 +467,13 @@ fun PlayerBar(state: CoreState, onOpen: (NowPlayingPanel?) -> Unit, modifier: Mo
                 gap = Tokens.Space.s4.dp,
                 start = {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        val interaction = remember { MutableInteractionSource() }
                         Row(
                             Modifier
                                 .weight(1f)
                                 .height(68.dp)
-                                .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button) { onOpen(null) }
+                                .clickable(interaction, indication = null, role = Role.Button) { onOpen(null) }
+                                .focusRing(interaction, rounded(Tokens.Radius.rLg.dp + 6.dp))
                                 .semantics(mergeDescendants = true) { contentDescription = openLabel }
                                 .padding(start = 6.dp, end = Tokens.Space.s2.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -510,7 +502,8 @@ fun PlayerBar(state: CoreState, onOpen: (NowPlayingPanel?) -> Unit, modifier: Mo
                     }
                 },
                 middle = {
-                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    // The buttons' circles are as far from the bar's top as the times are from its foot.
+                    Column(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                             JfToggleIconButton(
                                 R.drawable.ic_shuffle,
@@ -518,11 +511,11 @@ fun PlayerBar(state: CoreState, onOpen: (NowPlayingPanel?) -> Unit, modifier: Mo
                                 stringResource(if (shuffle) R.string.state_on else R.string.state_off),
                                 shuffle,
                                 { graph.send(Command.SetShuffle(it)) },
-                                size = 36.dp,
+                                kind = IconKind.Bar,
                             )
-                            JfIconButton(R.drawable.ic_previous, stringResource(R.string.a11y_previous), { graph.send(Command.Previous) }, tint = colors.ink90, size = 36.dp, iconSize = 20.dp)
-                            PlayPauseButton(playing, stringResource(if (playing) R.string.a11y_pause else R.string.a11y_play), { graph.send(PlayerModel.playPause(status)) }, size = 40.dp)
-                            JfIconButton(R.drawable.ic_next, stringResource(R.string.a11y_next), { graph.send(Command.Next) }, tint = colors.ink90, size = 36.dp, iconSize = 20.dp)
+                            JfIconButton(R.drawable.ic_previous, stringResource(R.string.a11y_previous), { graph.send(Command.Previous) }, kind = IconKind.Bar, tint = colors.ink90)
+                            PlayPauseButton(playing, stringResource(if (playing) R.string.a11y_pause else R.string.a11y_play), { graph.send(PlayerModel.playPause(status)) }, PlayKind.Bar)
+                            JfIconButton(R.drawable.ic_next, stringResource(R.string.a11y_next), { graph.send(Command.Next) }, kind = IconKind.Bar, tint = colors.ink90)
                             JfToggleIconButton(
                                 if (repeat == RepeatMode.One) R.drawable.ic_repeat_one else R.drawable.ic_repeat,
                                 stringResource(R.string.a11y_repeat),
@@ -535,7 +528,7 @@ fun PlayerBar(state: CoreState, onOpen: (NowPlayingPanel?) -> Unit, modifier: Mo
                                 ),
                                 repeat != RepeatMode.Off,
                                 { graph.send(Command.SetRepeat(PlayerModel.nextRepeat(repeat))) },
-                                size = 36.dp,
+                                kind = IconKind.Bar,
                             )
                         }
                         SeekWithTimes(state, Modifier.height(28.dp))
@@ -545,25 +538,25 @@ fun PlayerBar(state: CoreState, onOpen: (NowPlayingPanel?) -> Unit, modifier: Mo
                     Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
                         // While Radio plays (ADR-0035): its glyph, "Playing from Radio", opening the queue.
                         if (RadioModel.playing(state.radio)) {
-                            JfIconButton(R.drawable.ic_radio, stringResource(R.string.radio_playing), { onOpen(NowPlayingPanel.Queue) }, size = 40.dp, iconSize = 20.dp)
+                            JfIconButton(R.drawable.ic_radio, stringResource(R.string.radio_playing), { onOpen(NowPlayingPanel.Queue) }, kind = IconKind.Bar)
                         }
                         QualityBadge(state, Modifier.padding(end = Tokens.Space.s1.dp))
                         if (tools.paneButtons) {
-                            JfIconButton(R.drawable.ic_lyrics, stringResource(R.string.np_lyrics), { onOpen(NowPlayingPanel.Lyrics) }, size = 40.dp, iconSize = 20.dp)
-                            JfIconButton(R.drawable.ic_queue, stringResource(R.string.np_queue), { onOpen(NowPlayingPanel.Queue) }, size = 40.dp, iconSize = 20.dp)
+                            JfIconButton(R.drawable.ic_lyrics, stringResource(R.string.np_lyrics), { onOpen(NowPlayingPanel.Lyrics) }, kind = IconKind.Bar)
+                            JfIconButton(R.drawable.ic_queue, stringResource(R.string.np_queue), { onOpen(NowPlayingPanel.Queue) }, kind = IconKind.Bar)
                         }
                         // The device button while a remote source plays (its devices; Stop Controlling is in More).
-                        if (remote != null) DeviceButton(state, size = 40.dp)
+                        if (remote != null) DeviceButton(state, kind = IconKind.Bar)
                         if (tools.volume) {
                             // Under 1,100 dp the slider folds into its button, which opens it in a popover.
                             if (tools.volumeLine) DockVolume(state, Modifier.width(PlayerBarLayout.VOLUME_DP.dp)) else FoldedVolume(state)
                         }
                         val miniPlayer = MiniPlayerPip.showsButton(state, state.settings.miniPlayer.androidPip, graph.pictureInPictureSupported)
                         if (miniPlayer && tools.miniPlayerButton) {
-                            JfIconButton(R.drawable.ic_mini_player, stringResource(R.string.mini_player_open), graph::openMiniPlayer, size = 40.dp, iconSize = 20.dp)
+                            JfIconButton(R.drawable.ic_mini_player, stringResource(R.string.mini_player_open), graph::openMiniPlayer, kind = IconKind.Bar)
                         }
                         // Short of room, More has Open Mini Player.
-                        MoreButton(state, track, size = 40.dp, openMiniPlayer = graph::openMiniPlayer.takeIf { miniPlayer && !tools.miniPlayerButton })
+                        MoreButton(state, track, IconKind.Bar, openMiniPlayer = graph::openMiniPlayer.takeIf { miniPlayer && !tools.miniPlayerButton })
                     }
                 },
             )
@@ -606,9 +599,7 @@ private fun FoldedVolume(state: CoreState) {
                     }
                 }
             },
-            tint = Jf.colors.ink70,
-            size = 40.dp,
-            iconSize = 18.dp,
+            kind = IconKind.Bar,
         )
         if (open) {
             Popup(

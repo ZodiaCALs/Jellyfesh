@@ -25,25 +25,34 @@ import org.jellyfesh.logic.core.DownloadSettings
 import org.jellyfesh.logic.core.DownloadTags
 import org.jellyfesh.logic.core.DownloadTarget
 import org.jellyfesh.logic.core.DownloadsPaused
+import org.jellyfesh.logic.core.HomeLayout
 import org.jellyfesh.logic.core.ItemKind
+import org.jellyfesh.logic.core.MiniPlayerLayout
 import org.jellyfesh.logic.core.MiniPlayerSettings
+import org.jellyfesh.logic.core.MiniWindow
 import org.jellyfesh.logic.core.NameEdit
 import org.jellyfesh.logic.core.NameField
 import org.jellyfesh.logic.core.NameIssue
 import org.jellyfesh.logic.core.NamePart
 import org.jellyfesh.logic.core.NameSeparator
+import org.jellyfesh.logic.core.Navigation
 import org.jellyfesh.logic.core.QualityNote
 import org.jellyfesh.logic.core.RemoteAction
 import org.jellyfesh.logic.core.RemoteDeviceKind
 import org.jellyfesh.logic.core.ScanStatus
+import org.jellyfesh.logic.core.Settings
 import org.jellyfesh.logic.core.SourceLibraryPart
 import org.jellyfesh.logic.core.Status
 import org.jellyfesh.logic.core.StreamingQuality
 import org.jellyfesh.logic.core.TrackQuery
 import org.jellyfesh.logic.core.TrackRef
 import org.jellyfesh.logic.core.TrackSort
+import org.jellyfesh.logic.core.TrialChange
+import org.jellyfesh.logic.settings.TrialModel
 import org.jellyfesh.logic.state.CoreStore
 import org.jellyfesh.logic.theme.FallbackTheme
+import org.jellyfesh.logic.time.LyricLineKind
+import org.jellyfesh.logic.time.LyricPlace
 import org.junit.jupiter.api.Assumptions.assumeTrue
 
 /**
@@ -474,6 +483,27 @@ class UniffiCoreClientTest {
         assertEquals(1_400L, timeline.nextChange(1_200))
         assertEquals(org.jellyfesh.logic.time.LyricCursor.None, timeline.cursor(2_500))
         assertNull(timeline.nextChange(2_500))
+
+        // Where the lyrics stay (v0.1.2): the line stays the current one in a pause, and dims in a long one.
+        val places = PortLyricTimeline(
+            org.jellyfesh.ffi.LyricTimeline(
+                lineStarts = listOf(1_000u, 3_000u),
+                lineEnds = listOf(2_000u, 20_000u),
+                segmentStarts = listOf(1_000u, 2_000u, 3_000u, 20_000u),
+                segmentLines = listOf(0u, UInt.MAX_VALUE, 1u, UInt.MAX_VALUE),
+                wordOffsets = listOf(0u, 0u, 0u),
+                wordStarts = emptyList(),
+                wordEnds = emptyList(),
+                lineKinds = listOf(org.jellyfesh.ffi.LyricLineKind.WORDS, org.jellyfesh.ffi.LyricLineKind.DOTS),
+                placeStarts = listOf(1_000u, 3_000u, 20_000u),
+                placeLines = listOf(0u, 1u, 1u),
+                placeCurrent = listOf(true, true, false),
+            ),
+        )
+        assertEquals(LyricPlace.None, places.place(500))
+        assertEquals(LyricPlace(0, current = true), places.place(2_500))
+        assertEquals(LyricPlace(1, current = false), places.place(21_000))
+        assertEquals(listOf(LyricLineKind.Words, LyricLineKind.Dots), places.arrays.lineKinds)
     }
 
     /**
@@ -578,8 +608,9 @@ class UniffiCoreClientTest {
             assertEquals(false, trying.settings.reduceEffects, "a try changes looks only")
             // A glass style without Pro: shown, and keeping it needs Pro.
             client.send(org.jellyfesh.logic.settings.TrialModel.tryLooks(trying.settings) { copy(glassStyle = org.jellyfesh.logic.core.GlassStyle.Smoked) })
-            waitFor(events) { it is CoreEvent.Trial && it.snapshot.needsPro }
-            waitFor(events) { it is CoreEvent.Look && it.snapshot.glassStyle == org.jellyfesh.logic.core.GlassStyle.Smoked }
+            // The look and the trial come in events of their own, the look first.
+            settle("the trial needs Pro") { store.state.value.trial.needsPro }
+            settle("the tried glass style shows") { store.state.value.look.glassStyle == org.jellyfesh.logic.core.GlassStyle.Smoked }
             client.send(Command.KeepTrial)
             waitFor(events) { it is CoreEvent.Trial && it.snapshot.keeping }
             client.send(Command.UndoTrial)
@@ -593,6 +624,52 @@ class UniffiCoreClientTest {
                 org.jellyfesh.ffi.Command.TryPluginSettings(id = "org.jellyfesh.customize", settingsJson = "{}"),
                 FfiMapping.ffi(Command.TryPluginSettings("org.jellyfesh.customize", "{}")),
             )
+            client.shutdown()
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    /** v0.1.2: the new settings' defaults, a tried page layout, the mini player's window at a size, and saving them. */
+    @Test
+    fun theV012SettingsAndLooksThroughTheShellsStore() {
+        library()
+        val dir = Files.createTempDirectory("jf-android-ffi-v012").toFile()
+        try {
+            val client = start(dir)
+            val store = CoreStore()
+            store.attach(client)
+            client.setListener(store::onEvent)
+            val first = store.state.value.settings
+            val shell = Settings()
+            assertEquals(shell.navigation, first.navigation)
+            assertEquals(shell.homeLayout, first.homeLayout)
+            assertEquals(shell.lyricsGradual, first.lyricsGradual)
+            assertEquals(shell.openingAnimation, first.openingAnimation)
+            assertEquals(shell.pluginGuideSeen, first.pluginGuideSeen)
+            assertEquals(MiniWindow.Default, store.state.value.look.miniWindow)
+
+            client.send(TrialModel.tryLooks(first) { copy(navigation = Navigation.Rail, homeLayout = HomeLayout.Compact, lyricsGradual = false) })
+            settle("the page layouts are tried") { store.state.value.trial.active && store.state.value.settings.navigation == Navigation.Rail }
+            assertEquals(listOf(TrialChange.LyricsGradual, TrialChange.Navigation, TrialChange.HomeLayout), store.state.value.trial.changes)
+            assertEquals(false, store.state.value.trial.needsPro)
+            client.send(Command.KeepTrial)
+            settle("the page layouts are kept") { !store.state.value.trial.active && store.state.value.settings.homeLayout == HomeLayout.Compact }
+
+            // The picture-in-picture window's layouts: every length at a size is the core's.
+            for ((navigation, layout) in Navigation.entries.zip(MiniPlayerLayout.entries)) {
+                val chosen = store.state.value.settings.let {
+                    it.copy(navigation = navigation, pluginGuideSeen = true, openingAnimation = false, miniPlayer = it.miniPlayer.copy(layout = layout, androidPip = true))
+                }
+                client.send(Command.SetSettings(chosen))
+                settle("the settings come back with $layout") { store.state.value.settings == chosen }
+                settle("the look has the window of $layout") { store.state.value.look.miniWindow.layout == layout }
+                val window = store.state.value.look.miniWindow
+                val large = client.miniWindowSized(window, 4_000f, 4_000f)
+                assertEquals(window.limits.maxWidth, large.width, "$layout")
+                assertEquals(layout == MiniPlayerLayout.Cover, large.width == large.height, "$layout")
+                assertEquals(layout, large.layout)
+            }
             client.shutdown()
         } finally {
             dir.deleteRecursively()
@@ -685,6 +762,15 @@ class UniffiCoreClientTest {
             val left = end - System.nanoTime()
             val event = events.poll(left.coerceAtLeast(0), TimeUnit.NANOSECONDS) ?: throw AssertionError("timed out")
             if (done(event)) return event
+        }
+    }
+
+    /** Waits until the store shows what the core sent, in whatever order its slices come. */
+    private fun settle(what: String, done: () -> Boolean) {
+        val end = System.nanoTime() + 30_000_000_000L
+        while (!done()) {
+            if (System.nanoTime() > end) throw AssertionError("timed out: $what")
+            Thread.sleep(5)
         }
     }
 

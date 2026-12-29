@@ -78,6 +78,7 @@ struct LyricsMakingActions: View {
                 }
             }
         }
+        .buttonStyle(.pill)
         .multilineTextAlignment(.center)
     }
 

@@ -47,13 +47,8 @@ struct CoverCard<Items: View>: View {
                 if lifted, let play {
                     Button(action: play) {
                         Image(systemName: "play.fill")
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(palette[Tokens.Ink.ink90])
-                            .frame(width: 40, height: 40)
-                            .surface(in: Circle())
-                            .contentShape(Circle())
                     }
-                    .buttonStyle(PressScaleStyle(scale: 0.92))
+                    .buttonStyle(IconButtonStyle(.bar, backing: .surface))
                     .focused($focus, equals: .play)
                     .padding(Tokens.Space.s2)
                     .accessibilityLabel(Text("Play \(title)"))
@@ -112,7 +107,7 @@ enum CardControl: Hashable {
 
 /// "Play {title}" among VoiceOver's actions on a card that plays, which shows its play button only
 /// on hover or focus; VoiceOver's Show Menu opens the card's menu.
-private struct CardPlayAction: ViewModifier {
+struct CardPlayAction: ViewModifier {
     var title: String
     var play: (() -> Void)?
 
@@ -395,18 +390,14 @@ struct AddMusicFolderButton: View {
     @Environment(LibraryStore.self) private var library
 
     var body: some View {
-        let button = Button {
+        Button {
             FilePanels.chooseMusicFolders { urls in
                 for url in urls { library.addFolder(url) }
             }
         } label: {
             Label("Add Music Folder…", systemImage: "folder.badge.plus")
         }
-        if prominent {
-            button.buttonStyle(.borderedProminent)
-        } else {
-            button
-        }
+        .buttonStyle(PillButtonStyle(prominent: prominent))
     }
 }
 

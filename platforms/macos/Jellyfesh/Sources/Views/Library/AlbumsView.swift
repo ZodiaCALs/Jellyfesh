@@ -44,6 +44,7 @@ struct AlbumsView: View {
             }
             .pagePadding()
         }
+        .clearScrollTrack()
         .overlay {
             if empty && liked.isEmpty {
                 emptyState(error: list.error)
@@ -71,7 +72,7 @@ struct AlbumsView: View {
 
     /// Sort, at the end of the title as on the web: the orders and Descending.
     private var sortMenu: some View {
-        Menu {
+        PillMenu {
             Picker("Sort By", selection: Binding(
                 get: { albums.order },
                 set: { order in Task { @MainActor in await albums.choose(order, revision: library.revision) } }
@@ -86,10 +87,9 @@ struct AlbumsView: View {
                 get: { albums.descending },
                 set: { value in Task { @MainActor in await albums.setOrder(albums.order, descending: value, revision: library.revision) } }
             ))
-        } label: {
+        } words: {
             Label("Sort", systemImage: "arrow.up.arrow.down")
         }
-        .fixedSize()
         .help(Text("Sort Albums"))
     }
 

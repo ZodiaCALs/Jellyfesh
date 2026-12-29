@@ -29,12 +29,12 @@ import org.jellyfesh.android.ui.components.LoadingRow
 import org.jellyfesh.android.ui.components.Notice
 import org.jellyfesh.android.ui.components.SectionHeader
 import org.jellyfesh.android.ui.data.LocalGraph
+import org.jellyfesh.android.ui.theme.ButtonKind
 import org.jellyfesh.logic.nav.Screen
 import org.jellyfesh.android.ui.search.SourceItemRow
 import org.jellyfesh.android.ui.search.runItemAction
 import org.jellyfesh.android.ui.search.sourceItemMenu
 import org.jellyfesh.android.ui.signals.describeFailure
-import org.jellyfesh.android.ui.theme.ButtonStyle
 import org.jellyfesh.android.ui.theme.Jf
 import org.jellyfesh.android.ui.theme.JfButton
 import org.jellyfesh.android.ui.theme.JfType
@@ -185,7 +185,7 @@ private fun sourceLibraryItems(
                         JfButton(
                             stringResource(R.string.search_show_more),
                             { onShowMore(source.plugin, list) },
-                            style = ButtonStyle.Quiet,
+                            kind = ButtonKind.Small,
                             enabled = !SourceLibraryModel.loadingMore(pages, source.plugin, list.part),
                         )
                     }

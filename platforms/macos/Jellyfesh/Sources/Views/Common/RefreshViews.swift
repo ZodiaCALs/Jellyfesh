@@ -1,6 +1,6 @@
 // A page's Refresh (v0.1.1, ADR-0044): `pageRefresh` gives a page its Refresh, which its header
 // shows as a button (a spinner while the core reloads the page) and View › Refresh (⌘R) runs
-// while the page is shown; and the notice of a Shuffle gathering a source's whole list.
+// while the page is shown; and the notice of a source's long list on its way (ADR-0053).
 
 import SwiftUI
 
@@ -68,18 +68,14 @@ struct RefreshButton: View {
             Button {
                 action.perform()
             } label: {
-                Group {
-                    if running {
-                        ProgressView()
-                            .controlSize(.small)
-                    } else {
-                        Image(systemName: "arrow.clockwise")
-                    }
+                if running {
+                    ProgressView()
+                        .controlSize(.small)
+                } else {
+                    Image(systemName: "arrow.clockwise")
                 }
-                .frame(width: 16, height: 16)
             }
-            .buttonStyle(.bordered)
-            .controlSize(.large)
+            .buttonStyle(IconButtonStyle(.page, backing: .pill, busy: running))
             .disabled(running)
             .help(Text("Refresh"))
             .accessibilityLabel(Text("Refresh"))
@@ -87,34 +83,102 @@ struct RefreshButton: View {
     }
 }
 
-/// A Shuffle gathering a source's whole list: "Loading Songs… {loaded}" with Cancel, over the page
-/// under the window's top, until the list is in.
+/// A source's long list on its way, over the page under the window's top: "Loading Songs… {loaded}" with Cancel,
+/// and under it what the list waits for while its service is busy. Of a list that ended early it says how much is
+/// in the queue, with Load the Rest, and goes by itself (GatheringStore; docs/busy-sources.md). It takes no focus.
 struct GatheringNotice: View {
+    /// What it says; it keeps its last words while it leaves.
+    var progress: CollectionLoadingProgress
+
     @Environment(GatheringStore.self) private var gathering
-    @Environment(\.palette) private var palette
+    @State private var pointed = false
+    @FocusState private var focused: Part?
+    /// Where VoiceOver is.
+    @AccessibilityFocusState private var heard: Part?
+
+    private enum Part: Hashable {
+        case words, rest, close
+    }
 
     var body: some View {
-        if let progress = gathering.progress {
-            HStack(spacing: Tokens.Space.s3) {
+        let count = GatheringText.count(progress)
+        let reason = GatheringText.reason(progress)
+        HStack(spacing: Tokens.Space.s3) {
+            if !progress.done {
                 ProgressView()
                     .controlSize(.small)
-                Text(GatheringText.loading(progress))
-                    .lookFont(size: 13, weight: .medium)
-                    .foregroundStyle(palette[Tokens.Ink.ink90])
-                    .monospacedDigit()
+            }
+            GatheringWords(count: count, reason: reason)
+                .accessibilityFocused($heard, equals: .words)
+            if progress.done {
+                endedEarly
+            } else {
                 Button("Cancel") {
                     gathering.cancel()
                 }
-                .buttonStyle(.plain)
-                .lookFont(size: 13, weight: .semibold)
-                .foregroundStyle(palette[Tokens.Accent.accentText])
+                .buttonStyle(.pillSmall)
             }
-            .padding(.horizontal, Tokens.Space.s4)
-            .padding(.vertical, Tokens.Space.s2)
-            .glass(.veil, in: Capsule())
-            .elevation(Tokens.Elevation.shadow2)
-            .frame(maxWidth: 520)
-            .accessibilityElement(children: .contain)
         }
+        // The words stand clear of the round end; the spinner may come closer to it.
+        .padding(.leading, progress.done ? Tokens.Space.s5 : Tokens.Space.s4)
+        // The button's round end sits as far from the notice's end as from its top and bottom.
+        .padding(.trailing, count == nil || reason == nil ? Tokens.Space.s2 : 10)
+        .padding(.vertical, Tokens.Space.s2)
+        .glass(.veil, in: Capsule())
+        .elevation(Tokens.Elevation.shadow2)
+        .onHover { pointed = $0 }
+        .frame(maxWidth: 520)
+        .accessibilityElement(children: .contain)
+        .onChange(of: pointed || focused != nil || heard != nil) { _, holds in
+            gathering.hold(holds)
+        }
+        .onDisappear { gathering.hold(false) }
+    }
+
+    private var endedEarly: some View {
+        HStack(spacing: Tokens.Space.s2) {
+            Button("Load the Rest") {
+                gathering.loadRest()
+            }
+            .buttonStyle(.pillSmall)
+            .disabled(gathering.asked)
+            .focused($focused, equals: .rest)
+            .accessibilityFocused($heard, equals: .rest)
+            Button {
+                gathering.close()
+            } label: {
+                Image(systemName: "xmark")
+            }
+            .buttonStyle(IconButtonStyle(.small))
+            .accessibilityLabel(Text("Dismiss"))
+            .focused($focused, equals: .close)
+            .accessibilityFocused($heard, equals: .close)
+        }
+    }
+}
+
+/// The count with its reason under it, or the reason alone.
+private struct GatheringWords: View {
+    var count: String?
+    var reason: String?
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(count ?? reason ?? "")
+                .lookFont(size: 13, weight: .medium)
+                .foregroundStyle(palette[Tokens.Ink.ink90])
+                .monospacedDigit()
+                .lineLimit(3)
+            if let reason, count != nil {
+                Text(reason)
+                    .lookFont(size: 12)
+                    .foregroundStyle(palette[Tokens.Ink.ink70])
+                    .lineLimit(3)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .combine)
     }
 }

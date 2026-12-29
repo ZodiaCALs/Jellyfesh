@@ -1,8 +1,9 @@
-// A page's Refresh and a Shuffle's whole list (v0.1.1, ADR-0044). Refresh asks the core to load a
-// page again from the library and the sources, past its caches; the core answers with the page's
-// usual events and then says the Refresh ended (`.refreshed`). A Shuffle of a source's list
-// gathers every page first: while it does, "Loading Songs… {loaded}" with Cancel; when the list
-// had more songs than a Shuffle takes, "Shuffling the first {n} songs.".
+// A page's Refresh and a source's long list (v0.1.1, ADR-0044; v0.1.2, ADR-0053). Refresh asks the core to
+// load a page again from the library and the sources, past its caches; the core answers with the page's
+// usual events and then says the Refresh ended (`.refreshed`). A Shuffle of a source's list gathers every
+// page first, and any list may wait for a busy service: while it does, "Loading Songs… {loaded}" with
+// Cancel and what it waits for; one that ended early says how much of it is in the queue. When the list had
+// more songs than a Shuffle takes, "Shuffling the first {n} songs.".
 
 import Foundation
 import Observation
@@ -109,51 +110,172 @@ final class RefreshStore {
     }
 }
 
-/// A Shuffle gathering a source's whole list: how far it got while more pages are to come, with
-/// Cancel; then, when the list had more songs than a Shuffle takes, how many play.
+/// A source's long list on its way: how far it got while more pages are to come, with Cancel, and what it waits
+/// for while its service is busy; or, when it ended early, how much of it is in the queue, with Load the Rest.
+/// The core counts, waits and asks again; this keeps what it said last (docs/busy-sources.md).
 @MainActor
 @Observable
 final class GatheringStore {
     private let client: CoreClient
     private let toasts: ToastCenter
 
-    /// The gathering under way, while the core says more pages are to come.
+    /// What the notice is about: a list on its way, or one that ended early (`done`, with why).
     private(set) var progress: CollectionLoadingProgress?
+    /// Load the Rest was pressed: the core says next that the list is on its way again.
+    private(set) var asked = false
 
-    init(client: CoreClient, toasts: ToastCenter) {
-        self.client = client
-        self.toasts = toasts
+    /// How long the notice of a list that ended early stays, in seconds.
+    @ObservationIgnored private let stay: Double
+    /// Tells VoiceOver.
+    @ObservationIgnored private let announce: @MainActor (String) -> Void
+    /// The pointer or the focus is on the notice.
+    @ObservationIgnored private var held = false
+    @ObservationIgnored private var closing: Task<Void, Never>?
+    @ObservationIgnored private var said: Said?
+
+    /// What VoiceOver heard last.
+    private struct Said {
+        var request: CommandID
+        var done: Bool
+        var reason: String?
     }
 
+    init(client: CoreClient, toasts: ToastCenter, stay: Double = 10,
+         announce: @escaping @MainActor (String) -> Void = { VoiceOver.say($0, politely: true) }) {
+        self.client = client
+        self.toasts = toasts
+        self.stay = stay
+        self.announce = announce
+    }
+
+    /// The list ended early, and the notice says so.
+    var endedEarly: Bool { progress?.done == true }
+
     func apply(_ update: CollectionLoadingProgress) {
-        guard update.done else {
-            progress = update
+        guard update.done, update.notice == nil else {
+            show(update)
             return
         }
         if progress?.request == update.request {
-            progress = nil
+            show(nil)
         }
         if update.capped {
             toasts.show(GatheringText.capped(update.limit))
         }
     }
 
-    /// Cancel: the queue stays as it was.
+    /// Cancel: the songs that came stay.
     func cancel() {
-        guard let request = progress?.request else { return }
-        client.send(.cancelCollectionLoading(request: request))
-        progress = nil
+        guard let progress, !progress.done else { return }
+        client.send(.cancelCollectionLoading(request: progress.request))
+        show(nil)
+    }
+
+    /// Load the Rest: any Refresh goes on with a list that was left, and the one of Songs asks for nothing else.
+    /// The core answers at once with the same list on its way.
+    func loadRest() {
+        guard endedEarly, !asked else { return }
+        asked = true
+        client.send(.refresh(.songs))
+    }
+
+    /// The notice of a list that ended early is closed. The core asks for the rest all the same.
+    func close() {
+        if endedEarly { show(nil) }
+    }
+
+    /// The pointer or the focus came to the notice, or left it: it does not go by itself while either is there.
+    func hold(_ holds: Bool) {
+        guard holds != held else { return }
+        held = holds
+        closeLater()
+    }
+
+    private func show(_ update: CollectionLoadingProgress?) {
+        progress = update
+        asked = false
+        say(update)
+        closeLater()
+    }
+
+    private func closeLater() {
+        closing?.cancel()
+        closing = nil
+        guard endedEarly, !held else { return }
+        closing = Task { [weak self, stay] in
+            try? await Task.sleep(for: .seconds(stay))
+            guard !Task.isCancelled else { return }
+            self?.close()
+        }
+    }
+
+    /// VoiceOver hears the notice once for each change of its words, not at every count, and nothing when a list
+    /// that waited goes on.
+    private func say(_ update: CollectionLoadingProgress?) {
+        guard let update else {
+            said = nil
+            return
+        }
+        let reason = GatheringText.reason(update)
+        if let said, said.request == update.request, said.done == update.done, reason == nil || reason == said.reason {
+            return
+        }
+        said = Said(request: update.request, done: update.done, reason: reason)
+        // The count was heard when the list set out.
+        let count = update.done || reason == nil ? GatheringText.count(update) : nil
+        announce([count, reason].compactMap { $0 }.joined(separator: " "))
     }
 }
 
-/// What the gathering's notice says.
+/// What the notice of a long list says.
 enum GatheringText {
+    /// Its first line; nil before the first songs while the line under it says what the list waits for.
+    static func count(_ progress: CollectionLoadingProgress) -> String? {
+        if progress.loaded == 0, progress.notice != nil { return nil }
+        return progress.done ? inQueue(progress) : loading(progress)
+    }
+
     /// "Loading Songs… 400", or "Loading Songs… 400 of 1200" when the source says how many.
     static func loading(_ progress: CollectionLoadingProgress) -> String {
-        if let total = progress.total, total >= progress.loaded {
-            return String(localized: "Loading Songs… \(Int(progress.loaded)) of \(Int(min(total, progress.limit)))")
+        if let all = whole(progress) {
+            return String(localized: "Loading Songs… \(Int(progress.loaded)) of \(all)")
         }
         return String(localized: "Loading Songs… \(Int(progress.loaded))")
+    }
+
+    /// "340 of 1200 songs are in the queue.", of a list that ended early.
+    static func inQueue(_ progress: CollectionLoadingProgress) -> String {
+        if let all = whole(progress) {
+            return String(localized: "\(Int(progress.loaded)) of \(all) songs are in the queue.")
+        }
+        return String(localized: "\(Int(progress.loaded)) songs are in the queue.")
+    }
+
+    /// How many songs the whole list has, as far as it takes them; nil when the source doesn't say, or says fewer
+    /// than came.
+    private static func whole(_ progress: CollectionLoadingProgress) -> Int? {
+        guard let total = progress.total, total >= progress.loaded else { return nil }
+        return Int(min(total, progress.limit))
+    }
+
+    /// The line under the count: what the list waits for or, when it ended early, how the rest comes.
+    static func reason(_ progress: CollectionLoadingProgress) -> String? {
+        switch progress.notice {
+        case nil:
+            return nil
+        case .busy(let service)?:
+            return progress.done ? withTheNextSong
+                : String(localized: "\(service) is busy. The rest will load by itself.")
+        case .unreachable(let service)?:
+            return progress.done ? withTheNextSong
+                : String(localized: "\(service) can’t be reached. The rest will load by itself.")
+        case .failed(let service, let error)?:
+            return "\(service): \(error)"
+        }
+    }
+
+    private static var withTheNextSong: String {
+        String(localized: "The rest will load when the next song starts.")
     }
 
     /// The list had more songs than a Shuffle takes.

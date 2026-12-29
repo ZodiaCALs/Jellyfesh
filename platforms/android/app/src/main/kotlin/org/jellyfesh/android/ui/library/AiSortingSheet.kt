@@ -165,7 +165,7 @@ private fun Progress(text: String, fraction: Float, onCancel: () -> Unit) {
         Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).height(4.dp).background(colors.accent))
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-        JfButton(stringResource(R.string.action_cancel), onCancel, style = ButtonStyle.Quiet)
+        JfButton(stringResource(R.string.action_cancel), onCancel)
     }
 }
 

@@ -52,7 +52,7 @@ import org.jellyfesh.android.ui.data.LocalGraph
 import org.jellyfesh.android.ui.data.rememberPagedSource
 import org.jellyfesh.android.ui.data.rememberQuery
 import org.jellyfesh.android.ui.library.keepPresses
-import org.jellyfesh.android.ui.theme.ButtonStyle
+import org.jellyfesh.android.ui.theme.ButtonKind
 import org.jellyfesh.android.ui.theme.Jf
 import org.jellyfesh.android.ui.theme.JfButton
 import org.jellyfesh.android.ui.theme.JfIconButton
@@ -79,13 +79,13 @@ private val ROW_HEIGHT = 64.dp
 private fun RadioLine(onStop: () -> Unit) {
     val colors = Jf.colors
     Row(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         JfIcon(R.drawable.ic_radio, colors.ink70, size = 20.dp)
         JfText(stringResource(R.string.radio_playing), style = JfType.small, color = colors.ink70, maxLines = 1, modifier = Modifier.weight(1f))
-        JfButton(stringResource(R.string.radio_stop), onStop, style = ButtonStyle.Quiet)
+        JfButton(stringResource(R.string.radio_stop), onStop, kind = ButtonKind.Small)
     }
 }
 
@@ -130,7 +130,7 @@ fun QueueView(queue: QueueSnapshot, modifier: Modifier = Modifier, radio: RadioS
                 if (queue.len > 0) {
                     JfButton(clearLabel, {
                         overlays.confirm(clearTitle, clearBody, clearLabel, destructive = true) { graph.send(Command.ClearQueue) }
-                    }, style = ButtonStyle.Quiet)
+                    }, kind = ButtonKind.Small)
                 }
             }
         }
@@ -232,7 +232,7 @@ private fun QueueRow(
             JfText(title, style = JfType.listTitle, maxLines = 1)
             if (subtitle != null) JfText(subtitle, style = JfType.listSecondary, color = colors.ink70, maxLines = 1)
         }
-        JfIconButton(R.drawable.ic_more, stringResource(R.string.action_more), menu, size = 40.dp, iconSize = 20.dp)
+        JfIconButton(R.drawable.ic_more, stringResource(R.string.action_more), menu)
         Box(
             Modifier
                 .size(48.dp)

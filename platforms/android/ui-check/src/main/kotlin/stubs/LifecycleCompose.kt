@@ -30,3 +30,6 @@ fun <T> Flow<T>.collectAsStateWithLifecycle(
     minActiveState: Lifecycle.State = Lifecycle.State.STARTED,
     context: CoroutineContext = EmptyCoroutineContext,
 ): State<T> = TODO()
+
+@Composable
+fun Lifecycle.currentStateAsState(): State<Lifecycle.State> = TODO()

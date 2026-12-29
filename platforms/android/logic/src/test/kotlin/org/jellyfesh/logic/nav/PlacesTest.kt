@@ -5,6 +5,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import org.jellyfesh.logic.core.LookSnapshot
+import org.jellyfesh.logic.core.Navigation
 import org.jellyfesh.logic.core.Place
 import org.jellyfesh.logic.theme.LookStyle
 
@@ -13,10 +14,45 @@ class PlacesTest {
 
     @Test
     fun phonesKeepTheTabBarUpTo760DpAndWiderWindowsGetTheSidebar() {
-        assertFalse(Layout.usesSidebar(360f))
-        assertFalse(Layout.usesSidebar(760f))
-        assertTrue(Layout.usesSidebar(761f))
-        assertTrue(Layout.usesSidebar(1280f))
+        assertFalse(Layout.isWide(360f))
+        assertFalse(Layout.isWide(760f))
+        assertTrue(Layout.isWide(761f))
+        assertTrue(Layout.isWide(1280f))
+    }
+
+    @Test
+    fun aWideWindowHasThePlacesWhereThePersonChoseAPhoneInItsTabs() {
+        assertEquals(PlacesAt.Sidebar, Layout.places(761f, Navigation.Sidebar))
+        assertEquals(PlacesAt.TopBar, Layout.places(761f, Navigation.TopBar))
+        assertEquals(PlacesAt.Rail, Layout.places(1280f, Navigation.Rail))
+        for (navigation in Navigation.entries) assertEquals(PlacesAt.Tabs, Layout.places(760f, navigation))
+    }
+
+    @Test
+    fun theTopBarsFieldStandsForSearch() {
+        val all = Sidebar.groups(LookStyle.Luminous).flatten()
+        assertEquals(all - SidebarPlace.Search, TopBar.places(LookStyle.Luminous))
+        assertTrue(TopBar.hasSearch(LookStyle.Luminous))
+        // Without Search among the look's places there is no field either.
+        val without = custom(Place.Songs, Place.Home)
+        assertEquals(listOf(SidebarPlace.Songs, SidebarPlace.Home, SidebarPlace.ForYou, SidebarPlace.Downloads), TopBar.places(without))
+        assertFalse(TopBar.hasSearch(without))
+    }
+
+    @Test
+    fun theFieldGivesUpWidthFirstThenTheNamesFoldAway() {
+        fun fit(room: Float) = TopBar.fit(room, named = 900f, icons = 380f, search = true)
+        assertEquals(TopBar.Fit(names = true, field = 320f), fit(1_400f))
+        assertEquals(TopBar.Fit(names = true, field = 260f), fit(1_160f))
+        assertEquals(TopBar.Fit(names = true, field = 200f), fit(1_100f))
+        // All at once, and the field has its room again.
+        assertEquals(TopBar.Fit(names = false, field = 320f), fit(1_099f))
+        // The narrowest window with a bar: the places as icons, the field with what they leave.
+        assertEquals(TopBar.Fit(names = false, field = 195f), fit(575f))
+        assertEquals(TopBar.Fit(names = false, field = 0f), fit(300f))
+        // Without a field the names have all the room.
+        assertEquals(TopBar.Fit(names = true, field = 0f), TopBar.fit(900f, 900f, 380f, search = false))
+        assertEquals(TopBar.Fit(names = false, field = 0f), TopBar.fit(899f, 900f, 380f, search = false))
     }
 
     @Test

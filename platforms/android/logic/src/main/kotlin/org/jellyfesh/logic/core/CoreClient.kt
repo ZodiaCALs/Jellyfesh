@@ -74,6 +74,12 @@ interface CoreClient {
     fun libraryVersion(): String
 
     /**
+     * The mini player's [window] at [width] × [height] dp, or at the nearest size its layout can
+     * have, with every length of it (the free function `mini_window_sized`, ADR-0049).
+     */
+    fun miniWindowSized(window: MiniWindow, width: Float, height: Float): MiniWindow
+
+    /**
      * Whether [address], typed in Add a Source before it is saved, is on the local network by the
      * core's rule (the free function `address_is_local`; [PluginSummary.localNetwork] says it for
      * saved sources). The app never decides it.

@@ -1,10 +1,16 @@
 package org.jellyfesh.android.ui
 
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.SharedFlow
+import org.jellyfesh.logic.nav.PlacesAt
 
 /** OAuth redirects (`jellyfesh://auth?...`) for the sign-in sheet that waits for one. */
 val LocalAuthRedirects = staticCompositionLocalOf<SharedFlow<String>?> { null }
@@ -23,6 +29,17 @@ val LocalPointerCanHover = compositionLocalOf { false }
 
 /** The window's width in dp, for sizes that follow it (Luminous page titles, Now Playing). */
 val LocalWindowWidthDp = staticCompositionLocalOf { 400f }
+
+/** Where the window has its places (ADR-0050): the tab bar, or a wide window's sidebar, icon rail or top bar. */
+val LocalPlacesAt = staticCompositionLocalOf { PlacesAt.Tabs }
+
+/**
+ * How much of a page's top the status bar covers: nothing under the top bar, which stands below it. For
+ * what draws by it; what lays out by it takes the insets, which the top bar has used up.
+ */
+@Composable
+fun statusBarInset(): Dp =
+    if (LocalPlacesAt.current == PlacesAt.TopBar) 0.dp else WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
 /**
  * The core's library revision (catalogue, playlists, favourites, play counts): what a row reads

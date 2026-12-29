@@ -37,6 +37,8 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import org.jellyfesh.android.ui.components.PullToRefresh
 import org.jellyfesh.android.ui.components.rememberPageRefresh
+import org.jellyfesh.android.ui.theme.ButtonKind
+import org.jellyfesh.android.ui.theme.IconKind
 import org.jellyfesh.logic.core.RefreshPage
 import org.jellyfesh.android.R
 import org.jellyfesh.android.images.ArtKey
@@ -55,12 +57,11 @@ import org.jellyfesh.android.ui.search.SourceItemRow
 import org.jellyfesh.android.ui.search.runItemAction
 import org.jellyfesh.android.ui.search.sourceItemMenu
 import org.jellyfesh.android.ui.signals.describeFailure
-import org.jellyfesh.android.ui.theme.ButtonStyle
 import org.jellyfesh.android.ui.theme.Jf
 import org.jellyfesh.android.ui.theme.JfButton
 import org.jellyfesh.android.ui.theme.JfIconButton
 import org.jellyfesh.android.ui.theme.rounded
-import org.jellyfesh.android.ui.theme.topEdgeFade
+import org.jellyfesh.android.ui.theme.fadeUnderTop
 import org.jellyfesh.logic.nav.ReturnFocus
 import org.jellyfesh.logic.core.Command
 import org.jellyfesh.logic.core.CoreEvent
@@ -115,7 +116,7 @@ fun DiscoverScreen(pluginId: String, state: CoreState) {
     val error = discover.error
     Box(Modifier.fillMaxSize()) {
         PullToRefresh(refresh.refreshing, onRefresh = refresh::refresh) {
-            LazyColumn(Modifier.fillMaxSize().topEdgeFade(Jf.colors.sky, barFade()), contentPadding = listPadding()) {
+            LazyColumn(Modifier.fillMaxSize().fadeUnderTop(barFade()), contentPadding = listPadding()) {
                 item(key = "bar-space") { Box(Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = 56.dp)) }
                 item(key = "title") {
                     ScreenTitle(plugin?.name ?: pluginId, subtitle = listOfNotNull(plugin?.let { pluginStatus(it) }, credit).joinToString("\n").ifEmpty { null }) {
@@ -123,7 +124,7 @@ fun DiscoverScreen(pluginId: String, state: CoreState) {
                             // Its accounts (ADR-0029 §1), beside "Signed in as …" in the line under its name.
                             AccountsButton(plugin)
                             YourSources.browse(plugin)?.let { browse ->
-                                JfButton(stringResource(R.string.source_browse), { nav.push(browse) }, style = ButtonStyle.Tonal, icon = R.drawable.ic_folder)
+                                JfButton(stringResource(R.string.source_browse), { nav.push(browse) }, icon = R.drawable.ic_folder)
                             }
                         }
                     }
@@ -147,7 +148,7 @@ fun DiscoverScreen(pluginId: String, state: CoreState) {
                         val title = shelf.titleText(plugin)
                         SectionHeader(title) {
                             shelf.more?.let { node ->
-                                JfButton(stringResource(R.string.discover_see_all), { nav.push(Screen.SourceBrowse(pluginId, node, title)) }, style = ButtonStyle.Quiet)
+                                JfButton(stringResource(R.string.discover_see_all), { nav.push(Screen.SourceBrowse(pluginId, node, title)) }, kind = ButtonKind.Small)
                             }
                         }
                     }
@@ -161,7 +162,7 @@ fun DiscoverScreen(pluginId: String, state: CoreState) {
             }
         }
         BackBar(onBack = nav::back, modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars)) {
-            JfIconButton(R.drawable.ic_settings, stringResource(R.string.action_settings), { nav.openSettings(SettingsSection.Sources) }, tint = Jf.colors.ink90)
+            JfIconButton(R.drawable.ic_settings, stringResource(R.string.action_settings), { nav.openSettings(SettingsSection.Sources) }, kind = IconKind.Page)
         }
     }
 }

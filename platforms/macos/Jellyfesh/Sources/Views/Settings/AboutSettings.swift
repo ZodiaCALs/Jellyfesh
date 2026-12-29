@@ -1,8 +1,9 @@
 // Settings › About (docs/ui.md, "About"; the app menu's About Jellyfesh opens it): Keyboard
-// Shortcuts, the keys every Jellyfesh shares with ⌘ for Ctrl; then the icon and name, the version
-// from the build, what Jellyfesh is, Welcome Guide… (ADR-0042), the website, the third-party
-// licences, the Licence Agreement and the Privacy Policy where the build knows where they are
-// published (AboutInfo); the update check for direct downloads (ADR-0021 §5); and the design credits.
+// Shortcuts, the commands with the keys they have now (ADR-0052); then the icon and name, the version
+// from the build, what Jellyfesh is, Welcome Guide… (ADR-0042), Plugin Guide… (ADR-0048), the
+// website, the third-party licences, the Licence Agreement and the Privacy Policy where the build
+// knows where they are published (AboutInfo); the update check for direct downloads (ADR-0021 §5);
+// and the design credits.
 
 import AppKit
 import SwiftUI
@@ -10,6 +11,8 @@ import SwiftUI
 struct AboutSettings: View {
     @Environment(UpdatesStore.self) private var updates
     @Environment(WelcomeStore.self) private var welcome
+    @Environment(PluginGuideStore.self) private var pluginGuide
+    @Environment(LookStore.self) private var look
     @Environment(\.palette) private var palette
 
     private let links = AboutInfo.links(website: AboutInfo.buildWebsite())
@@ -17,21 +20,24 @@ struct AboutSettings: View {
 
     var body: some View {
         SettingsCardsColumn {
-            SettingsCard(title: "Keyboard Shortcuts") {
-                ForEach(Array(AboutInfo.shortcuts.enumerated()), id: \.element.id) { index, shortcut in
-                    if index > 0 {
-                        SettingsDivider()
+            let shortcuts = AboutInfo.shortcuts(look.state.shortcuts)
+            if !shortcuts.isEmpty {
+                SettingsCard(title: "Keyboard Shortcuts") {
+                    ForEach(Array(shortcuts.enumerated()), id: \.element.id) { index, shortcut in
+                        if index > 0 {
+                            SettingsDivider()
+                        }
+                        HStack(spacing: Tokens.Space.s4) {
+                            KeyCaps(chord: shortcut.chord)
+                                .frame(minWidth: 88, alignment: .leading)
+                            Text(verbatim: shortcut.command.title)
+                                .lookFont(size: 14)
+                                .foregroundStyle(palette[Tokens.Ink.ink90])
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.vertical, 10)
+                        .accessibilityElement(children: .combine)
                     }
-                    HStack(spacing: Tokens.Space.s4) {
-                        KeyCaps(keys: shortcut.keys)
-                            .frame(minWidth: 72, alignment: .leading)
-                        Text(LocalizedStringKey(shortcut.action))
-                            .lookFont(size: 14)
-                            .foregroundStyle(palette[Tokens.Ink.ink90])
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.vertical, 10)
-                    .accessibilityElement(children: .combine)
                 }
             }
 
@@ -61,18 +67,27 @@ struct AboutSettings: View {
                     Button("Welcome Guide…") {
                         welcome.show()
                     }
+                    .buttonStyle(.pill)
+                    Spacer(minLength: 0)
+                }
+                .padding(.vertical, Tokens.Space.s3)
+                SettingsDivider()
+                HStack {
+                    Button("Plugin Guide…") {
+                        pluginGuide.show()
+                    }
+                    .buttonStyle(.pill)
                     Spacer(minLength: 0)
                 }
                 .padding(.vertical, Tokens.Space.s3)
                 if let links {
                     SettingsDivider()
-                    HStack(spacing: Tokens.Space.s4) {
-                        Link("Website", destination: links.website)
-                        Link("Third-Party Licences", destination: links.licences)
-                        Link("Licence Agreement", destination: links.licenceAgreement)
-                        Link("Privacy Policy", destination: links.privacyPolicy)
+                    PillRow {
+                        PillLink("Website", destination: links.website)
+                        PillLink("Third-Party Licences", destination: links.licences)
+                        PillLink("Licence Agreement", destination: links.licenceAgreement)
+                        PillLink("Privacy Policy", destination: links.privacyPolicy)
                     }
-                    .lookFont(size: 13)
                     .padding(.vertical, Tokens.Space.s3)
                 }
                 if updates.state.supported {
@@ -96,38 +111,18 @@ struct AboutSettings: View {
     }
 }
 
-/// Keys as on a keyboard's caps (`⌘ →`).
-private struct KeyCaps: View {
-    var keys: String
-    @Environment(\.palette) private var palette
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Tokens.Radius.rSm, style: .continuous)
-        Text(verbatim: keys)
-            .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(palette[Tokens.Ink.ink90])
-            .padding(.horizontal, Tokens.Space.s2)
-            .frame(minHeight: 24)
-            .background(shape.fill(palette[Tokens.Line.fill]))
-            .overlay(shape.strokeBorder(palette[Tokens.Line.lineSoft], lineWidth: 1))
-    }
-}
-
 /// Check for Updates (direct downloads): a newer release with View Release, the check, and whether
 /// it runs by itself once a day.
 private struct UpdateCheck: View {
     @Environment(UpdatesStore.self) private var updates
     @Environment(SettingsStore.self) private var settings
-    @Environment(\.openURL) private var openURL
 
     var body: some View {
         let state = updates.state
         if let release = state.available {
             SettingsRow(title: Text(verbatim: UpdatesStore.availableTitle(release))) {
                 if let url = UpdatesStore.releaseURL(release) {
-                    Button("View Release") {
-                        openURL(url)
-                    }
+                    PillLink("View Release", destination: url, size: .regular)
                 }
             }
             SettingsDivider()
@@ -141,6 +136,7 @@ private struct UpdateCheck: View {
                 Button("Check for Updates") {
                     updates.check()
                 }
+                .buttonStyle(.pill)
                 .disabled(state.checking)
             }
         }

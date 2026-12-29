@@ -1,14 +1,15 @@
 // Settings › Appearance (docs/design-controls.md, "v0.0.4"), as the web's cards (SettingsCards): the
 // theme with small previews; the accent colour (follow the artwork, ten swatches or a custom hue
 // on a hue track); transparency from Solid to Clear with a live preview, and from v0.1.1 the glass
-// style (ADR-0039, Jellyfesh Pro); Reduce motion and transparency; the Now Playing background with
-// previews, Fluid (Pro) and its motion among them; the lyrics' size, alignment,
-// translation and romanization, the lyrics bar and Desktop Lyrics (ADR-0022 §6); the mini player
-// (ADR-0026 §4: Keep on Top, Open When the Window Is Closed, Show Lyrics Line); the app icon
-// (ADR-0017); and Customize…, which opens Settings › Extensions › Customize (ADR-0020). Every look
-// is tried on the whole app first (TrySettings, ADR-0046), sliders while they move, and Settings'
-// trial bar keeps or undoes it; leaving the section undoes what was not kept. Reduce Motion and
-// Transparency, Desktop Lyrics, the mini player and the app icon apply at once (SetSettings).
+// style (ADR-0039, Jellyfesh Pro); Reduce motion and transparency; where the places are and how Home
+// shows its music (ADR-0050); the Now Playing background with previews, Fluid (Pro) and its motion
+// among them; the lyrics' size, alignment, translation, romanization and gradual change (ADR-0051), the
+// lyrics bar and Desktop Lyrics (ADR-0022 §6); the mini player (ADR-0026 §4, ADR-0049); the app icon (ADR-0017) and the
+// opening animation (ADR-0047); and Customize…, which opens Settings › Extensions › Customize
+// (ADR-0020). Every look is tried on the whole app first (TrySettings, ADR-0046), sliders while they
+// move, and Settings' trial bar keeps or undoes it; leaving the section undoes what was not kept.
+// Reduce Motion and Transparency, Desktop Lyrics, the mini player, the app icon and the opening
+// animation apply at once (SetSettings).
 
 import SwiftUI
 
@@ -19,6 +20,7 @@ struct AppearanceSettings: View {
     @Environment(ThemeStore.self) private var theme
     @Environment(LookStore.self) private var look
     @Environment(TrialStore.self) private var trial
+    @Environment(OpeningStore.self) private var opening
     @Environment(\.palette) private var palette
     @Environment(\.effects) private var effects
     @State private var hueDraft: Double?
@@ -31,10 +33,12 @@ struct AppearanceSettings: View {
             themeCard
             accentCard
             transparencyCard
+            layoutCard
             backdropCard
             lyricsCard
             miniPlayerCard
             appIconCard
+            openingCard
             customizeCard
         }
         // Another section, another page or the window closing: looks tried here and not kept go.
@@ -146,15 +150,15 @@ struct AppearanceSettings: View {
                 if !pro.isActive {
                     ProBadge()
                 }
-                Picker("Glass Style", selection: Binding(get: { settings.current.glassStyle }, set: { style in
-                    settings.tryLooks { $0.glassStyle = style }
-                })) {
+                ChoiceMenu(label: Text("Glass Style"),
+                           selection: Binding(get: { settings.current.glassStyle }, set: { style in
+                               settings.tryLooks { $0.glassStyle = style }
+                           }),
+                           chosen: Text(settings.current.glassStyle.title)) {
                     ForEach(GlassStyleOption.allCases, id: \.self) { style in
                         Text(style.title).tag(style)
                     }
                 }
-                .labelsHidden()
-                .fixedSize()
                 .disabled(effects.solidGlass)
             }
         }
@@ -168,16 +172,34 @@ struct AppearanceSettings: View {
             ? "Menus and popovers stay solid while transparency is reduced."
             : "Menus and popovers open on a solid surface. Frosted lets the page show faintly through them."
         return SettingsRow("Panel Material", help: help) {
-            Picker("Panel Material", selection: Binding(get: { settings.current.panelMaterial },
-                                                         set: { value in settings.tryLooks { $0.panelMaterial = value } })) {
-                ForEach(PanelMaterial.allCases, id: \.self) { material in
-                    Text(material.title).tag(material)
+            SegmentedControl<PanelMaterial>(
+                selection: Binding(get: { settings.current.panelMaterial },
+                                   set: { value in settings.tryLooks { $0.panelMaterial = value } }),
+                options: PanelMaterial.allCases.map { .init(value: $0, verbatim: $0.title) },
+                label: "Panel Material"
+            )
+            .disabled(effects.solidGlass)
+        }
+    }
+
+    /// Where the places are in a wide window, and how Home shows its music (ADR-0050).
+    private var layoutCard: some View {
+        let current = settings.current
+        return SettingsCard(title: "Layout") {
+            SettingsRow("Navigation", help: "Where the places are in a wide window.") {
+                NavigationChoices(selection: current.navigation) { value in
+                    settings.tryLooks { $0.navigation = value }
                 }
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .fixedSize()
-            .disabled(effects.solidGlass)
+            SettingsDivider()
+            SettingsRow("Home", help: "Compact shows more of your music at once.") {
+                SegmentedControl<HomeLayoutOption>(
+                    selection: Binding(get: { current.homeLayout },
+                                       set: { value in settings.tryLooks { $0.homeLayout = value } }),
+                    options: HomeLayoutOption.allCases.map { .init(value: $0, title: $0.title) },
+                    label: "Home"
+                )
+            }
         }
     }
 
@@ -199,15 +221,12 @@ struct AppearanceSettings: View {
             if look.state.backdrop == .fluid {
                 SettingsDivider()
                 SettingsRow("Fluid Motion") {
-                    Picker("Fluid Motion", selection: Binding(get: { settings.current.fluidMotion },
-                                                               set: { value in settings.tryLooks { $0.fluidMotion = value } })) {
-                        ForEach(FluidMotionOption.allCases, id: \.self) { motion in
-                            Text(motion.title).tag(motion)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .fixedSize()
+                    SegmentedControl<FluidMotionOption>(
+                        selection: Binding(get: { settings.current.fluidMotion },
+                                           set: { value in settings.tryLooks { $0.fluidMotion = value } }),
+                        options: FluidMotionOption.allCases.map { .init(value: $0, title: $0.title) },
+                        label: "Fluid Motion"
+                    )
                 }
             }
         }
@@ -217,26 +236,28 @@ struct AppearanceSettings: View {
         let current = settings.current
         return SettingsCard(title: "Lyrics", note: Text("Lyrics come from the song's tags or from an .lrc, .ttml or .vtt file with the same name beside it. Jellyfesh never transliterates: romanization shows only when the lyrics carry it.")) {
             SettingsRow("Lyrics Size") {
-                Picker("Lyrics Size", selection: Binding(get: { current.lyricsSize },
-                                                         set: { value in settings.tryLooks { $0.lyricsSize = value } })) {
-                    Text("Small").tag(LyricsSizeOption.small)
-                    Text("Medium").tag(LyricsSizeOption.medium)
-                    Text("Large").tag(LyricsSizeOption.large)
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
+                SegmentedControl<LyricsSizeOption>(
+                    selection: Binding(get: { current.lyricsSize },
+                                       set: { value in settings.tryLooks { $0.lyricsSize = value } }),
+                    options: [
+                        .init(value: .small, title: "Small"),
+                        .init(value: .medium, title: "Medium"),
+                        .init(value: .large, title: "Large"),
+                    ],
+                    label: "Lyrics Size"
+                )
             }
             SettingsDivider()
             SettingsRow("Lyrics Alignment") {
-                Picker("Lyrics Alignment", selection: Binding(get: { current.lyricsAlign },
-                                                              set: { value in settings.tryLooks { $0.lyricsAlign = value } })) {
-                    Text("Start").tag(LyricsAlignOption.start)
-                    Text("Centre").tag(LyricsAlignOption.center)
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
+                SegmentedControl<LyricsAlignOption>(
+                    selection: Binding(get: { current.lyricsAlign },
+                                       set: { value in settings.tryLooks { $0.lyricsAlign = value } }),
+                    options: [
+                        .init(value: .start, title: "Start"),
+                        .init(value: .center, title: "Centre"),
+                    ],
+                    label: "Lyrics Alignment"
+                )
             }
             SettingsDivider()
             SettingsToggleRow("Show Translations",
@@ -247,6 +268,11 @@ struct AppearanceSettings: View {
             SettingsToggleRow("Show Romanization", help: "How each line reads in Latin letters, when the lyrics have it.",
                               isOn: Binding(get: { current.showRomanization },
                                             set: { value in settings.tryLooks { $0.showRomanization = value } }))
+            SettingsDivider()
+            SettingsToggleRow("Gradual Change",
+                              help: "Lines brighten and dim gradually, words fill with a soft edge, and lines fade at the top and bottom.",
+                              isOn: Binding(get: { current.lyricsGradual },
+                                            set: { value in settings.tryLooks { $0.lyricsGradual = value } }))
             SettingsDivider()
             SettingsToggleRow("Show Lyrics Bar", help: "The line being sung, under the song's title in the player bar.",
                               isOn: Binding(get: { current.showLyricsBar },
@@ -260,7 +286,35 @@ struct AppearanceSettings: View {
 
     private var miniPlayerCard: some View {
         let current = settings.current
+        let mini = current.miniPlayer
         return SettingsCard(title: "Mini Player") {
+            // Not tried first (ADR-0046): the mini player is a window of its own, which shows them at once.
+            SettingsRow("Layout") {
+                PictureChoices(label: "Layout", options: MiniPlayerLayoutOption.allCases, selection: mini.layout,
+                               title: { Text(verbatim: $0.title) },
+                               choose: { layout in settings.update { $0.miniPlayer.layout = layout } }) { layout in
+                    MiniPlayerSketch(layout: layout, shape: mini.shape)
+                }
+            }
+            SettingsDivider()
+            SettingsRow("Shape") {
+                SegmentedControl<MiniPlayerShapeOption>(
+                    selection: Binding(get: { mini.shape },
+                                       set: { shape in settings.update { $0.miniPlayer.shape = shape } }),
+                    options: MiniPlayerShapeOption.allCases.map { .init(value: $0, verbatim: $0.title) },
+                    label: "Shape"
+                )
+            }
+            SettingsDivider()
+            SettingsRow("Size", help: "Drag the mini player’s edge for any other size.") {
+                SegmentedControl<MiniPlayerSizeOption>(
+                    selection: Binding(get: { mini.size },
+                                       set: { size in settings.update { $0.miniPlayer.size = size } }),
+                    options: MiniPlayerSizeOption.offered(with: mini.size).map { .init(value: $0, verbatim: $0.title) },
+                    label: "Size"
+                )
+            }
+            SettingsDivider()
             SettingsToggleRow("Keep on Top", isOn: Binding(
                 get: { current.miniPlayer.keepOnTop },
                 set: { value in settings.update { $0.miniPlayer.keepOnTop = value } }
@@ -277,12 +331,33 @@ struct AppearanceSettings: View {
                 get: { current.miniPlayer.showLyricsLine },
                 set: { value in settings.update { $0.miniPlayer.showLyricsLine = value } }
             ))
+            SettingsDivider()
+            // Jellyfesh Pro: off without it, whatever the setting says, and turning it on opens the Pro
+            // sheet.
+            SettingsToggleRow("Hide at the Screen’s Edge",
+                              help: "Dragged to an edge, the mini player slides out of sight until you point at its tab.",
+                              badged: !pro.isActive,
+                              isOn: Binding(get: { pro.isActive && mini.hideAtEdge }, set: { value in
+                                  guard pro.require() else { return }
+                                  settings.update { $0.miniPlayer.hideAtEdge = value }
+                              }))
         }
     }
 
     private var appIconCard: some View {
         SettingsCard(title: "App Icon", note: Text("Automatic uses Ice in light appearance and Steel in dark appearance. Other choices change the Dock icon while Jellyfesh is open; Finder keeps Ice.")) {
             AppIconPicker()
+        }
+    }
+
+    /// At once, not a tried look; turning it on plays it over the window as it is (ADR-0047).
+    private var openingCard: some View {
+        SettingsCard {
+            SettingsToggleRow("Opening Animation", help: "The Jellyfesh icon draws itself when the app opens.",
+                              isOn: Binding(get: { settings.current.openingAnimation }, set: { on in
+                                  settings.update { $0.openingAnimation = on }
+                                  if on { opening.play(icon: settings.current.appIcon, still: !effects.animates) }
+                              }))
         }
     }
 
@@ -306,7 +381,7 @@ struct AppearanceSettings: View {
                         Text("Customize…")
                             .lookFont(size: 15, weight: .semibold)
                             .foregroundStyle(palette[Tokens.Ink.ink90])
-                        Text("Corners, glass, type, lyrics style and layout.")
+                        Text("Corners, glass, type, lyrics style, layout and shortcut keys.")
                             .lookFont(size: 13)
                             .foregroundStyle(palette[Tokens.Ink.ink70])
                     }
@@ -325,55 +400,29 @@ struct AppearanceSettings: View {
     }
 }
 
-/// System, Light and Dark as small pictures of the window; the chosen one has an accent ring.
+/// System, Light and Dark as small pictures of the window.
 private struct ThemeChoices: View {
     var selection: AppearanceOption
     var choose: (AppearanceOption) -> Void
 
     @Environment(ThemeStore.self) private var theme
-    @Environment(\.palette) private var palette
 
     var body: some View {
-        HStack(spacing: Tokens.Space.s3) {
-            ForEach(AppearanceOption.allCases, id: \.self) { option in
-                Button {
-                    choose(option)
-                } label: {
-                    VStack(spacing: Tokens.Space.s1) {
-                        ZStack {
-                            switch option {
-                            case .light:
-                                MiniWindow(palette: theme.palette(dark: false))
-                            case .dark:
-                                MiniWindow(palette: theme.palette(dark: true))
-                            case .system:
-                                MiniWindow(palette: theme.palette(dark: false))
-                                MiniWindow(palette: theme.palette(dark: true))
-                                    .mask { DiagonalHalf() }
-                            }
-                        }
-                        .frame(width: 72, height: 48)
-                        // The preview's corners nest 4 pt inside the ring's, on the radius scale.
-                        .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.rMd, style: .continuous))
-                        .padding(4)
-                        .overlay {
-                            RoundedRectangle(cornerRadius: Tokens.Radius.rLg, style: .continuous)
-                                .strokeBorder(selection == option ? palette[Tokens.Accent.accent] : palette[Tokens.Line.lineSoft],
-                                              lineWidth: selection == option ? 2 : 1)
-                        }
-                        Text(Self.title(option))
-                            .font(.system(size: 11, weight: selection == option ? .semibold : .regular))
-                            .foregroundStyle(selection == option ? palette[Tokens.Accent.accentText] : palette[Tokens.Ink.ink70])
-                    }
-                    .contentShape(Rectangle())
+        PictureChoices(label: "Theme", options: AppearanceOption.allCases, selection: selection,
+                       title: { Text(Self.title($0)) }, choose: choose) { option in
+            ZStack {
+                switch option {
+                case .light:
+                    WindowSketch(palette: theme.palette(dark: false))
+                case .dark:
+                    WindowSketch(palette: theme.palette(dark: true))
+                case .system:
+                    WindowSketch(palette: theme.palette(dark: false))
+                    WindowSketch(palette: theme.palette(dark: true))
+                        .mask { DiagonalHalf() }
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text(Self.title(option)))
-                .accessibilityAddTraits(selection == option ? [.isButton, .isSelected] : .isButton)
             }
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text("Theme"))
     }
 
     static func title(_ option: AppearanceOption) -> LocalizedStringKey {
@@ -385,30 +434,18 @@ private struct ThemeChoices: View {
     }
 }
 
-/// A window in one appearance, drawn small: the field, a sidebar, lines of text and the accent.
-private struct MiniWindow: View {
-    var palette: Palette
+/// Sidebar, Top Bar and Icon Rail as small pictures of the window (ADR-0050).
+private struct NavigationChoices: View {
+    var selection: NavigationOption
+    var choose: (NavigationOption) -> Void
+
+    @Environment(\.palette) private var palette
 
     var body: some View {
-        HStack(spacing: 0) {
-            Rectangle()
-                .fill(palette[Tokens.Glass.cloud])
-                .frame(width: 18)
-            VStack(alignment: .leading, spacing: 4) {
-                Capsule().fill(palette[Tokens.Ink.ink70]).frame(width: 26, height: 4)
-                Capsule().fill(palette[Tokens.Ink.ink30]).frame(width: 34, height: 3)
-                Capsule().fill(palette[Tokens.Ink.ink30]).frame(width: 30, height: 3)
-                Spacer(minLength: 0)
-                HStack {
-                    Spacer(minLength: 0)
-                    Circle().fill(palette[Tokens.Accent.accent]).frame(width: 9, height: 9)
-                }
-            }
-            .padding(6)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(palette[Tokens.Field.sky])
+        PictureChoices(label: "Navigation", options: NavigationOption.allCases, selection: selection,
+                       title: { Text($0.title) }, choose: choose) { option in
+            WindowSketch(palette: palette, navigation: option)
         }
-        .accessibilityHidden(true)
     }
 }
 
@@ -490,7 +527,7 @@ private struct HueSlider: View {
                                 .padding(-4)
                         }
                     }
-                    .elevation(Tokens.Elevation.shadow1)
+                    .wideElevation(Tokens.Elevation.shadow1)
                     .frame(width: 20, height: 20)
                     .position(x: x, y: geometry.size.height / 2)
             }
@@ -591,8 +628,8 @@ private struct TransparencyPreview: View {
     }
 }
 
-/// Artwork, Blurred Cover, Misty and Fluid as small pictures of Now Playing; the chosen one has an
-/// accent ring. Fluid carries the Pro badge while Pro is off.
+/// Artwork, Blurred Cover, Misty and Fluid as small pictures of Now Playing. Fluid carries the Pro
+/// badge while Pro is off.
 private struct BackdropChoices: View {
     var selection: BackdropOption
     var proActive: Bool
@@ -602,37 +639,10 @@ private struct BackdropChoices: View {
     @Environment(ThemeStore.self) private var theme
 
     var body: some View {
-        HStack(spacing: Tokens.Space.s3) {
-            ForEach(BackdropOption.allCases, id: \.self) { option in
-                Button {
-                    choose(option)
-                } label: {
-                    VStack(spacing: Tokens.Space.s1) {
-                        preview(option)
-                            .frame(width: 72, height: 48)
-                            .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.rMd, style: .continuous))
-                            .padding(4)
-                            .overlay {
-                                RoundedRectangle(cornerRadius: Tokens.Radius.rLg, style: .continuous)
-                                    .strokeBorder(selection == option ? palette[Tokens.Accent.accent] : palette[Tokens.Line.lineSoft],
-                                                  lineWidth: selection == option ? 2 : 1)
-                            }
-                            .overlay(alignment: .topTrailing) {
-                                if SettingsStore.needsPro(option) && !proActive {
-                                    ProBadge()
-                                        .offset(x: 4, y: -4)
-                                }
-                            }
-                        Text(option.title)
-                            .font(.system(size: 11, weight: selection == option ? .semibold : .regular))
-                            .foregroundStyle(selection == option ? palette[Tokens.Accent.accentText] : palette[Tokens.Ink.ink70])
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text(option.title))
-                .accessibilityAddTraits(selection == option ? [.isButton, .isSelected] : .isButton)
-            }
+        PictureChoices(label: "Now Playing Backdrop", options: BackdropOption.allCases, selection: selection,
+                       title: { Text($0.title) }, badged: { SettingsStore.needsPro($0) && !proActive },
+                       choose: choose) { option in
+            preview(option)
         }
     }
 
@@ -677,6 +687,25 @@ private struct BackdropChoices: View {
                 RadialGradient(colors: [colors[3], colors[3].opacity(0)], center: UnitPoint(x: 0.3, y: 0.9),
                                startRadius: 0, endRadius: 34)
             }
+        }
+    }
+}
+
+private extension NavigationOption {
+    var title: LocalizedStringKey {
+        switch self {
+        case .sidebar: return "Sidebar"
+        case .topBar: return "Top Bar"
+        case .rail: return "Icon Rail"
+        }
+    }
+}
+
+private extension HomeLayoutOption {
+    var title: LocalizedStringKey {
+        switch self {
+        case .shelves: return "Shelves"
+        case .compact: return "Compact"
         }
     }
 }

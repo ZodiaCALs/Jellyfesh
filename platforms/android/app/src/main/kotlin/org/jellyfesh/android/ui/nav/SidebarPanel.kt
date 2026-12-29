@@ -5,6 +5,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -31,9 +34,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
@@ -48,6 +50,7 @@ import org.jellyfesh.android.ui.theme.GlassGrade
 import org.jellyfesh.android.ui.theme.GlassSurface
 import org.jellyfesh.android.ui.theme.Jf
 import org.jellyfesh.android.ui.theme.JfType
+import org.jellyfesh.android.ui.theme.focusRing
 import org.jellyfesh.android.ui.theme.rounded
 import org.jellyfesh.logic.library.OpenedFiles
 import org.jellyfesh.logic.nav.Sidebar
@@ -58,12 +61,12 @@ import org.jellyfesh.tokens.Tokens
 /** The sidebar column's width, its 12 dp margin included (Jellyfesh Web's 248 px). */
 val SidebarWidth = 248.dp
 
-/** Between the panel and the window's edges. */
-private val PanelMargin = Tokens.Space.s3.dp
+/** Between the window's edges and its panel: the sidebar, the icon rail or the top bar. */
+internal val PanelMargin = Tokens.Space.s3.dp
 
 /**
- * The sidebar panel of windows 761 dp and wider (docs/ui.md, "Navigation"; Jellyfesh Web's): a
- * floating panel of Mist glass with its live blur (Misty 1.2: it carries text, so no longer Clear,
+ * The sidebar panel of windows 761 dp and wider (docs/ui.md, "Navigation"; Jellyfesh Web's), where the
+ * places are unless the person chose the top bar or the icon rail (ADR-0050): a floating panel of Mist glass with its live blur (Misty 1.2: it carries text, so no longer Clear,
  * v0.0.10), the full glass edge and shadow-1, with the wordmark, the library's places, a separator, Search
  * and Sources, and Open Files… and Settings at its foot. The places follow the look's order
  * ([Sidebar.groups]); the chosen one takes the accent's soft tint.
@@ -84,7 +87,7 @@ fun SidebarPanel(selected: SidebarPlace, appIcon: String, onSelect: (SidebarPlac
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 Sidebar.groups(Jf.look).forEachIndexed { index, group ->
-                    if (index > 0) Separator()
+                    if (index > 0) PanelSeparator()
                     group.forEach { place -> PlaceItem(place, place == selected) { onSelect(place) } }
                 }
             }
@@ -96,18 +99,24 @@ fun SidebarPanel(selected: SidebarPlace, appIcon: String, onSelect: (SidebarPlac
     }
 }
 
-/** The app's icon (the one the person chose) and its name. */
+/** The app's mark: the icon the person chose, [side] wide. */
+@Composable
+internal fun AppMark(appIcon: String, side: Dp, modifier: Modifier = Modifier) {
+    val image = rememberLauncherIcon(iconMipmap(AppIcons.launcherIcon(appIcon)), side.value.toInt())
+    Box(modifier.size(side).clip(RoundedCornerShape(side * 0.28f)).background(Jf.colors.cloudSoft)) {
+        if (image != null) Image(image, contentDescription = null, modifier = Modifier.size(side))
+    }
+}
+
+/** The mark and the app's name. */
 @Composable
 private fun Wordmark(appIcon: String) {
-    val image = rememberLauncherIcon(iconMipmap(AppIcons.launcherIcon(appIcon)), 32)
     Row(
         Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, bottom = Tokens.Space.s6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(11.dp),
     ) {
-        Box(Modifier.size(32.dp).clip(RoundedCornerShape(9.dp)).background(Jf.colors.cloudSoft)) {
-            if (image != null) Image(image, contentDescription = null, modifier = Modifier.size(32.dp))
-        }
+        AppMark(appIcon, 32.dp)
         JfText(
             stringResource(R.string.app_name),
             style = JfType.body.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.16).sp),
@@ -116,55 +125,64 @@ private fun Wordmark(appIcon: String) {
     }
 }
 
+/** The line between the library's places and the others. */
 @Composable
-private fun Separator() {
+internal fun PanelSeparator() {
     Box(Modifier.fillMaxWidth().padding(horizontal = Tokens.Space.s3.dp, vertical = Tokens.Space.s2.dp).height(1.dp).background(Jf.colors.lineSoft))
 }
 
-/** A place: 42 dp high, its glyph and name; the chosen one on the accent's soft tint, in accent text. */
+/** A place: the chosen one on the accent's soft tint, in accent text. */
 @Composable
 private fun PlaceItem(place: SidebarPlace, chosen: Boolean, onClick: () -> Unit) {
-    val colors = Jf.colors
-    val shape = rounded(Tokens.Radius.rLg.dp)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 42.dp)
-            .clip(shape)
-            .background(if (chosen) colors.accentSoft else Color.Transparent, shape)
-            .selectable(chosen, remember { MutableInteractionSource() }, indication = null, role = Role.Tab, onClick = onClick)
-            .padding(horizontal = Tokens.Space.s3.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Tokens.Space.s3.dp),
-    ) {
-        val tint = if (chosen) colors.accentText else colors.ink70
-        JfIcon(placeIcon(place), tint, size = 20.dp)
-        JfText(
-            stringResource(placeLabel(place)),
-            style = JfType.body.copy(fontSize = 14.5.sp, fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Medium),
-            color = tint,
-            maxLines = 1,
-        )
-    }
+    val interaction = remember { MutableInteractionSource() }
+    PanelRow(
+        placeIcon(place),
+        stringResource(placeLabel(place)),
+        chosen,
+        interaction,
+        Modifier.selectable(chosen, interaction, indication = null, role = Role.Tab, onClick = onClick),
+    )
 }
 
 /** A foot action that is not a place (Open Files…). */
 @Composable
 private fun ActionItem(icon: Int, label: String, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    PanelRow(icon, label, chosen = false, interaction, Modifier.clickable(interaction, indication = null, role = Role.Button, onClick = onClick))
+}
+
+/** A row of the panel: 42 dp high, a glyph and a name; [act] says what it does. */
+@Composable
+private fun PanelRow(icon: Int, label: String, chosen: Boolean, interaction: MutableInteractionSource, act: Modifier) {
     val colors = Jf.colors
+    val shape = rounded(Tokens.Radius.rLg.dp)
+    val pressed by interaction.collectIsPressedAsState()
+    val hovered by interaction.collectIsHoveredAsState()
+    val fill = when {
+        chosen -> colors.accentSoft
+        pressed -> colors.fillPress
+        hovered -> colors[Tokens.Line.fillHover]
+        else -> Color.Transparent
+    }
     Row(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 42.dp)
-            .clip(rounded(Tokens.Radius.rLg.dp))
-            .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = label }
+            .focusRing(interaction, shape)
+            .background(fill, shape)
+            .then(act)
             .padding(horizontal = Tokens.Space.s3.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Tokens.Space.s3.dp),
     ) {
-        JfIcon(icon, colors.ink70, size = 20.dp)
-        JfText(label, style = JfType.body.copy(fontSize = 14.5.sp, fontWeight = FontWeight.Medium), color = colors.ink70, maxLines = 1)
+        val tint = if (chosen) colors.accentText else colors.ink70
+        JfIcon(icon, tint, size = 20.dp)
+        JfText(
+            label,
+            style = JfType.body.copy(fontSize = 14.5.sp, fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Medium),
+            color = tint,
+            maxLines = 1,
+        )
     }
 }
 

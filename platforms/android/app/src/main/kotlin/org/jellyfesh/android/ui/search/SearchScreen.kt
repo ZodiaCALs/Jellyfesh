@@ -1,5 +1,7 @@
 package org.jellyfesh.android.ui.search
 
+import org.jellyfesh.android.ui.components.passedByWhileCovered
+import org.jellyfesh.android.ui.theme.ButtonKind
 import org.jellyfesh.logic.nav.ReturnFocus
 import org.jellyfesh.logic.library.DetailsModel
 import org.jellyfesh.android.ui.player.KnownInfo
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -28,22 +31,20 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -57,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import org.jellyfesh.android.QueryResult
 import org.jellyfesh.android.R
+import org.jellyfesh.android.ui.LocalPlacesAt
 import org.jellyfesh.android.images.ArtKey
 import org.jellyfesh.android.ui.actions.TrackActions
 import org.jellyfesh.android.ui.actions.TrackTarget
@@ -83,12 +85,13 @@ import org.jellyfesh.android.ui.nav.LocalNav
 import org.jellyfesh.android.ui.theme.Jf
 import org.jellyfesh.android.ui.theme.JfIconButton
 import org.jellyfesh.android.ui.theme.JfType
+import org.jellyfesh.android.ui.theme.fontFamily
 import org.jellyfesh.android.ui.theme.statusBarFade
 import org.jellyfesh.logic.core.CollectionRef
 import androidx.compose.ui.platform.LocalContext
+import org.jellyfesh.android.ui.settings.readingWidth
 import org.jellyfesh.android.ui.signals.describeFailure
 import org.jellyfesh.android.ui.sources.PluginIcon
-import org.jellyfesh.android.ui.theme.ButtonStyle
 import org.jellyfesh.android.ui.theme.JfButton
 import org.jellyfesh.logic.search.SearchGroupKey
 import org.jellyfesh.logic.core.Command
@@ -99,7 +102,9 @@ import org.jellyfesh.logic.core.SourceItem
 import org.jellyfesh.logic.core.TrackRef
 import org.jellyfesh.logic.format.Labels
 import org.jellyfesh.logic.images.ArtworkSizes
+import org.jellyfesh.logic.nav.PlacesAt
 import org.jellyfesh.logic.nav.Screen
+import org.jellyfesh.logic.nav.TopBar
 import org.jellyfesh.logic.search.SearchModel
 import org.jellyfesh.logic.search.SearchState
 import org.jellyfesh.logic.sources.ItemAction
@@ -120,10 +125,11 @@ fun SearchScreen(state: CoreState) {
     val graph = LocalGraph.current
     val nav = LocalNav.current
     val actions = rememberTrackActions()
-    var query by rememberSaveable { mutableStateOf("") }
+    var query by LocalSearchQuery.current
+    // The top bar's field stands for this page's own: there is one search field (ADR-0050).
+    val fieldInBar = LocalPlacesAt.current == PlacesAt.TopBar && TopBar.hasSearch(Jf.look)
     var search by remember { mutableStateOf(SearchState()) }
     val keyboard = LocalSoftwareKeyboardController.current
-    val focus = remember { FocusRequester() }
     val context = LocalContext.current
 
     // Typing: debounce, then the library's fast query (again whenever the library changes) and,
@@ -167,13 +173,15 @@ fun SearchScreen(state: CoreState) {
     PullToRefresh(refresh.refreshing, onRefresh = refresh::refresh, enabled = !search.isBlank) {
         LazyColumn(Modifier.fillMaxSize().statusBarFade(), contentPadding = listPadding()) {
             item(key = "title") { ScreenTitle(stringResource(R.string.tab_search), Modifier.windowInsetsPadding(WindowInsets.statusBars)) }
-            item(key = "field") {
-                SearchField(
-                    query = query,
-                    onQuery = { query = it },
-                    onSubmit = { keyboard?.hide() },
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).focusRequester(focus),
-                )
+            if (!fieldInBar) {
+                item(key = "field") {
+                    SearchField(
+                        query = query,
+                        onQuery = { query = it },
+                        onSubmit = { keyboard?.hide() },
+                        modifier = Modifier.readingWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    )
+                }
             }
             if (search.isBlank) {
                 item(key = "hint") {
@@ -190,7 +198,7 @@ fun SearchScreen(state: CoreState) {
                     label = { searchTabLabel(it, state) },
                     onSelect = { search = SearchModel.selectTab(search, it) },
                     description = stringResource(R.string.tab_search),
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    modifier = Modifier.readingWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                 )
             }
             val library = search.library
@@ -417,7 +425,7 @@ private fun LazyListScope.sourceTabGroups(
                     JfButton(
                         stringResource(R.string.search_show_more),
                         { onShowMore(kind) },
-                        style = ButtonStyle.Quiet,
+                        kind = ButtonKind.Small,
                         enabled = !SearchModel.loadingMore(search, section.source, kind),
                     )
                 }
@@ -570,37 +578,56 @@ fun kindIcon(kind: ItemKind): Int = when (kind) {
     ItemKind.Folder -> R.drawable.ic_folder
 }
 
+/**
+ * What the person searches for: the page's field, or the top bar's, and the results. Kept beside the
+ * pages, so it stays while another place is shown.
+ */
+val LocalSearchQuery = staticCompositionLocalOf<MutableState<String>> { error("the search query is missing") }
+
+/**
+ * The search field: a capsule of 48 dp on its page, and of 36 dp [inBar], in a target as high as the
+ * bar's buttons. [shown] gives its glyph the accent, as the place the bar shows.
+ */
 @Composable
-private fun SearchField(query: String, onQuery: (String) -> Unit, onSubmit: () -> Unit, modifier: Modifier = Modifier) {
+internal fun SearchField(
+    query: String,
+    onQuery: (String) -> Unit,
+    onSubmit: () -> Unit,
+    modifier: Modifier = Modifier,
+    inBar: Boolean = false,
+    shown: Boolean = false,
+) {
     val colors = Jf.colors
-    val shape = rounded(Tokens.Radius.rLg.dp)
     val hint = stringResource(R.string.search_hint)
+    val words = if (inBar) JfType.small else JfType.body
+    val clear = stringResource(R.string.a11y_clear_search)
     Row(
         modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .background(colors.fill, shape)
-            .border(1.dp, colors.line, shape)
-            .padding(start = 14.dp, end = 4.dp),
+            .heightIn(min = if (inBar) 36.dp else 48.dp)
+            .background(colors.fill, CircleShape)
+            .border(1.dp, colors.line, CircleShape)
+            .padding(start = if (inBar) 12.dp else 16.dp, end = if (inBar) 4.dp else 2.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (inBar) 8.dp else 10.dp),
     ) {
-        JfIcon(R.drawable.ic_search, colors.ink50, size = 20.dp)
-        Box(Modifier.weight(1f)) {
-            if (query.isEmpty()) JfText(hint, style = JfType.body, color = colors.ink50, maxLines = 1)
+        JfIcon(R.drawable.ic_search, if (shown) colors.accentText else colors.ink50, size = if (inBar) 18.dp else 20.dp)
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            if (query.isEmpty()) JfText(hint, style = words, color = colors.ink50, maxLines = 1)
             BasicTextField(
                 value = query,
                 onValueChange = onQuery,
                 singleLine = true,
-                textStyle = JfType.body.copy(color = colors.ink90),
+                textStyle = words.copy(color = colors.ink90, fontFamily = words.fontFamily ?: Jf.look.fontFamily()),
                 cursorBrush = SolidColor(colors.accentText),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { onSubmit() }),
-                modifier = Modifier.fillMaxWidth().semantics { contentDescription = hint },
+                modifier = Modifier.fillMaxWidth().passedByWhileCovered().semantics { contentDescription = hint },
             )
         }
         if (query.isNotEmpty()) {
-            JfIconButton(R.drawable.ic_close, stringResource(R.string.a11y_clear_search), { onQuery("") }, size = 40.dp, iconSize = 18.dp)
+            // In the bar its circle alone takes room: the field is no higher for it.
+            JfIconButton(R.drawable.ic_close, clear, { onQuery("") }, if (inBar) Modifier.requiredSize(28.dp) else Modifier)
         }
     }
 }

@@ -145,13 +145,24 @@ data class ShownTemplate(val parts: List<NamePart>, val issues: List<NameIssue>,
     }
 }
 
-/** Settings › Appearance › Mini Player (ADR-0026 §4). Android uses [androidPip] only. */
+/**
+ * Settings › Appearance › Mini Player (ADR-0026 §4, ADR-0049). Android uses [androidPip] and
+ * [layout]; the rest is kept, so a changed copy sends it back as it was.
+ */
 data class MiniPlayerSettings(
     val keepOnTop: Boolean = true,
     val openWhenWindowClosed: Boolean = false,
     val showLyricsLine: Boolean = true,
     /** Mini Player in Picture-in-Picture, off by default. */
     val androidPip: Boolean = false,
+    val layout: MiniPlayerLayout = MiniPlayerLayout.Card,
+    val shape: MiniPlayerShape = MiniPlayerShape.Rounded,
+    val size: MiniPlayerSize = MiniPlayerSize.Medium,
+    /** The size with [MiniPlayerSize.Custom]. */
+    val width: Int = 340,
+    val height: Int = 122,
+    /** Hide at the Screen's Edge, which Android's window does by itself. */
+    val hideAtEdge: Boolean = true,
 )
 
 /** Why the quality menu offers no levels; the app words it. */

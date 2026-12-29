@@ -17,7 +17,7 @@ struct RadioButton: View {
         } label: {
             Label("Radio", systemImage: radioSymbol)
         }
-        .buttonStyle(PillButtonStyle(prominent: false))
+        .buttonStyle(.pill)
     }
 }
 
@@ -44,14 +44,14 @@ struct RadioCard: View {
                 Button("Stop Radio") {
                     radio.stop()
                 }
-                .buttonStyle(PillButtonStyle(prominent: false))
+                .buttonStyle(.pill)
             } else if radio.offersStart {
                 Button {
                     radio.start()
                 } label: {
                     Label("Start Radio", systemImage: radioSymbol)
                 }
-                .buttonStyle(PillButtonStyle(prominent: true))
+                .buttonStyle(.pillProminent)
             }
         }
     }
@@ -74,7 +74,7 @@ struct RadioQueueLine: View {
             Button("Stop Radio") {
                 radio.stop()
             }
-            .buttonStyle(PillButtonStyle(prominent: false))
+            .buttonStyle(.pillSmall)
         }
         .padding(.vertical, Tokens.Space.s2)
     }

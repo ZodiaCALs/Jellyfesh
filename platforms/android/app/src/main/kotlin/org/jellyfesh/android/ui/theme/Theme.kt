@@ -7,8 +7,11 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.IndicationNodeFactory
 import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.FocusInteraction
+import androidx.compose.foundation.interaction.HoverInteraction
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -21,11 +24,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.invalidateDraw
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import org.jellyfesh.android.system.GlassTier
 import org.jellyfesh.logic.core.ThemeSnapshot
@@ -204,9 +210,10 @@ fun JfTheme(
 }
 
 /**
- * The press feedback of rows, cards and other plain clickables: the theme's press fill over the
- * content while a finger is down (controls draw their own, Controls.kt). The colour is read at
- * draw time, so a hue crossfade redraws pressed rows without recomposing them.
+ * The feedback of rows, cards and other plain clickables: the theme's press fill over the content while
+ * a finger is down, and the focus ring while keys have moved the focus there (controls draw their own,
+ * Buttons.kt and Controls.kt). The colours are read at draw time, so a hue crossfade redraws pressed
+ * rows without recomposing them.
  */
 private class PressFill(private val colors: JfColors) : IndicationNodeFactory {
     override fun create(interactionSource: InteractionSource): DelegatableNode = PressFillNode(interactionSource, colors)
@@ -216,22 +223,25 @@ private class PressFill(private val colors: JfColors) : IndicationNodeFactory {
     override fun hashCode(): Int = System.identityHashCode(colors)
 }
 
+private val RowFocusShape = RoundedCornerShape(Tokens.Radius.rMd.dp)
+
 private class PressFillNode(private val source: InteractionSource, private val colors: JfColors) : Modifier.Node(), DrawModifierNode {
     private var pressed = false
+    private var focused = false
 
     override fun onAttach() {
         coroutineScope.launch {
             var presses = 0
             source.interactions.collect { interaction ->
+                val before = pressed to focused
                 when (interaction) {
                     is PressInteraction.Press -> presses++
                     is PressInteraction.Release, is PressInteraction.Cancel -> presses = (presses - 1).coerceAtLeast(0)
+                    is FocusInteraction.Focus -> focused = true
+                    is FocusInteraction.Unfocus -> focused = false
                 }
-                val now = presses > 0
-                if (now != pressed) {
-                    pressed = now
-                    invalidateDraw()
-                }
+                pressed = presses > 0
+                if (before != (pressed to focused)) invalidateDraw()
             }
         }
     }
@@ -239,6 +249,62 @@ private class PressFillNode(private val source: InteractionSource, private val c
     override fun ContentDrawScope.draw() {
         drawContent()
         if (pressed) drawRect(colors.fillPress)
+        if (focused) drawFocusRing(RowFocusShape, colors)
+    }
+}
+
+/**
+ * The press feedback of something that is neither a control nor a whole row (a lyric line): a soft
+ * fill in [shape] behind it while a finger is down, a lighter one under a mouse. It fades away, so
+ * a quick tap shows too.
+ */
+@Composable
+fun rememberSoftFill(shape: Shape): IndicationNodeFactory {
+    val colors = Jf.colors
+    return remember(shape, colors) { SoftFill(shape, colors) }
+}
+
+private class SoftFill(private val shape: Shape, private val colors: JfColors) : IndicationNodeFactory {
+    override fun create(interactionSource: InteractionSource): DelegatableNode = SoftFillNode(interactionSource, shape, colors)
+
+    override fun equals(other: Any?): Boolean = other is SoftFill && other.shape == shape && other.colors === colors
+
+    override fun hashCode(): Int = 31 * shape.hashCode() + System.identityHashCode(colors)
+}
+
+private class SoftFillNode(private val source: InteractionSource, private val shape: Shape, private val colors: JfColors) : Modifier.Node(), DrawModifierNode {
+    private var press = Animatable(0f)
+    private var hover = Animatable(0f)
+
+    override fun onAttach() {
+        press = Animatable(0f)
+        hover = Animatable(0f)
+        coroutineScope.launch {
+            source.interactions.collect { interaction ->
+                when (interaction) {
+                    is PressInteraction.Press -> launch { press.animateTo(1f, tween(Tokens.Motion.dur0Ms, easing = JfMotion.Fluid)) }
+                    // A quick tap is over before it was drawn: it shows whole, then fades.
+                    is PressInteraction.Release -> launch {
+                        press.snapTo(1f)
+                        press.animateTo(0f, tween(Tokens.Motion.dur2Ms, easing = JfMotion.Fluid))
+                    }
+                    is PressInteraction.Cancel -> launch { press.animateTo(0f, tween(Tokens.Motion.dur1Ms, easing = JfMotion.Fluid)) }
+                    is HoverInteraction.Enter -> launch { hover.animateTo(1f, tween(Tokens.Motion.dur1Ms, easing = JfMotion.Fluid)) }
+                    is HoverInteraction.Exit -> launch { hover.animateTo(0f, tween(Tokens.Motion.dur1Ms, easing = JfMotion.Fluid)) }
+                }
+            }
+        }
+    }
+
+    override fun ContentDrawScope.draw() {
+        val pressed = press.value
+        val hovered = hover.value * (1f - pressed)
+        if (pressed > 0f || hovered > 0f) {
+            val outline = shape.createOutline(size, layoutDirection, this)
+            if (hovered > 0f) drawOutline(outline, colors.fill, alpha = hovered)
+            if (pressed > 0f) drawOutline(outline, colors.fillPress, alpha = pressed)
+        }
+        drawContent()
     }
 }
 

@@ -41,57 +41,45 @@ private struct LocalQueuePanel: View {
                     .trackListRow()
                     .selectionDisabled()
             }
+            // The headings are rows of the list and scroll with it: a section's own stays at the top, on an
+            // opaque strip across the backdrop.
             if let current = queue.current {
-                Section {
-                    QueueRowView(row: current, isCurrent: true, isPlaying: playback.isPlaying)
-                        .trackListRow()
-                        .selectionDisabled()
-                } header: {
-                    Text("Now Playing")
-                        .lookFont(size: 12, weight: .semibold)
-                        .foregroundStyle(palette[Tokens.Ink.ink70])
-                }
-            }
-            Section {
-                ForEach(rows) { row in
-                    QueueRowView(row: row, isCurrent: false, isPlaying: false, isSelected: selection.contains(row.id))
-                        .trackListRow()
-                        .tag(row.id)
-                }
-                .onMove { from, to in
-                    guard let first = from.first, from.count == 1 else { return }
-                    playback.moveUpNext(from: first, to: to, in: queue.upNext)
-                }
-                if queue.hasMore {
-                    HStack {
-                        Spacer()
-                        ProgressView().controlSize(.small)
-                        Spacer()
-                    }
+                heading("Now Playing") {}
+                QueueRowView(row: current, isCurrent: true, isPlaying: playback.isPlaying)
                     .trackListRow()
                     .selectionDisabled()
-                    .task(id: queue.upNext.count) { await queue.loadMore() }
-                } else if rows.isEmpty && queue.current != nil {
-                    NothingUpNext()
-                        .padding(.vertical, Tokens.Space.s4)
-                        .trackListRow()
-                        .selectionDisabled()
-                }
-            } header: {
-                HStack {
-                    Text("Up Next")
-                        .lookFont(size: 12, weight: .semibold)
-                        .foregroundStyle(palette[Tokens.Ink.ink70])
-                    Spacer()
-                    if queue.current != nil || !rows.isEmpty {
-                        Button("Clear Queue") {
-                            confirmClear = true
-                        }
-                        .buttonStyle(.plain)
-                        .lookFont(size: 12, weight: .semibold)
-                        .foregroundStyle(palette[Tokens.Accent.accentText])
+            }
+            if queue.current != nil || !rows.isEmpty {
+                heading("Up Next") {
+                    Button("Clear Queue") {
+                        confirmClear = true
                     }
+                    .buttonStyle(.pillSmall)
                 }
+            }
+            ForEach(rows) { row in
+                QueueRowView(row: row, isCurrent: false, isPlaying: false, isSelected: selection.contains(row.id))
+                    .trackListRow()
+                    .tag(row.id)
+            }
+            .onMove { from, to in
+                guard let first = from.first, from.count == 1 else { return }
+                playback.moveUpNext(from: first, to: to, in: queue.upNext)
+            }
+            if queue.hasMore {
+                HStack {
+                    Spacer()
+                    ProgressView().controlSize(.small)
+                    Spacer()
+                }
+                .trackListRow()
+                .selectionDisabled()
+                .task(id: queue.upNext.count) { await queue.loadMore() }
+            } else if rows.isEmpty && queue.current != nil {
+                NothingUpNext()
+                    .padding(.vertical, Tokens.Space.s4)
+                    .trackListRow()
+                    .selectionDisabled()
             }
         }
         .fieldList()
@@ -125,6 +113,21 @@ private struct LocalQueuePanel: View {
             Text("Playback stops and every song is removed from the queue.")
         }
         .accessibilityLabel(Text("Queue"))
+    }
+
+    private func heading<Accessory: View>(_ title: LocalizedStringKey,
+                                          @ViewBuilder _ accessory: () -> Accessory) -> some View {
+        HStack {
+            Text(title)
+                .lookFont(size: 12, weight: .semibold)
+                .foregroundStyle(palette[Tokens.Ink.ink70])
+                .accessibilityAddTraits(.isHeader)
+            Spacer()
+            accessory()
+        }
+        .frame(minHeight: Tokens.Space.s7)
+        .trackListRow()
+        .selectionDisabled()
     }
 }
 
@@ -240,13 +243,13 @@ private struct RemoteInfoPanel: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .surfaceCard()
                     OpenInServiceButton(link: item.link, source: remote.source)
-                        .buttonStyle(.link)
-                        .lookFont(size: 13)
-                        .padding(.top, Tokens.Space.s1)
+                        .buttonStyle(.pill)
+                        .padding(.top, Tokens.Space.s2)
                 }
                 .padding(.vertical, Tokens.Space.s4)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .clearScrollTrack()
             .scrollIndicators(.automatic)
         } else {
             EmptyState(title: "Nothing Playing", symbol: "info.circle", message: "Pick a song, an album or a playlist.")
@@ -297,8 +300,7 @@ private struct LocalInfoPanel: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Tokens.Space.s4) {
                     InfoSection(title: String(localized: "About This Song"),
-                                lines: DetailsRows.song(details, known: facts)
-                                    + [InfoLine(key: .lyrics, value: lyricsText(now))])
+                                lines: DetailsRows.song(details, known: facts) + lyricsLine(now))
                     InfoSection(title: String(localized: "Audio"),
                                 lines: DetailsRows.audio(details, known: facts,
                                                          decoded: now.quality ?? now.format.map(AudioQuality.init(stream:))))
@@ -309,28 +311,26 @@ private struct LocalInfoPanel: View {
                     }
                     // Get Info, as docs/ui.md ("Details") has the Info pane offer it, and as
                     // Windows and Linux do (More has it too).
-                    Button("Get Info") {
-                        let item = TrackItem(nowPlaying: now)
-                        router.infoRequest = InfoRequest.song(item, sourceName: item.source.map { sources.name(of: $0) })
-                    }
-                    .buttonStyle(.link)
-                    .lookFont(size: 13)
-                    if let path = now.path {
-                        Button("Show in Finder") {
-                            NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
+                    HStack(spacing: Tokens.Space.s2) {
+                        Button("Get Info") {
+                            let item = TrackItem(nowPlaying: now)
+                            router.infoRequest = InfoRequest.song(item, sourceName: item.source.map { sources.name(of: $0) })
                         }
-                        .buttonStyle(.link)
-                        .lookFont(size: 13)
+                        if let path = now.path {
+                            Button("Show in Finder") {
+                                NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
+                            }
+                        }
+                        if case .source(let song) = now.track {
+                            OpenInServiceButton(link: now.link, source: song.plugin)
+                        }
                     }
-                    if case .source(let song) = now.track {
-                        OpenInServiceButton(link: now.link, source: song.plugin)
-                            .buttonStyle(.link)
-                            .lookFont(size: 13)
-                    }
+                    .buttonStyle(.pill)
                 }
                 .padding(.vertical, Tokens.Space.s4)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .clearScrollTrack()
             .scrollIndicators(.automatic)
             .task(id: now.uid) {
                 song = nil
@@ -357,6 +357,12 @@ private struct LocalInfoPanel: View {
                             path: now.path, source: source)
     }
 
+    /// The row about the lyrics, once the core has said what there is.
+    private func lyricsLine(_ now: NowPlayingInfo) -> [InfoLine] {
+        guard lyrics.isKnown(for: now.uid) else { return [] }
+        return [InfoLine(key: .lyrics, value: lyricsText(now))]
+    }
+
     /// "LRC · Line by line · en": where the lyrics are and how they are timed, and who made them
     /// when AI Lyrics did; "No Lyrics" without.
     private func lyricsText(_ now: NowPlayingInfo) -> String {
@@ -380,10 +386,9 @@ private struct LocalInfoPanel: View {
 /// (`SetOutputDevice`; none follows the system default).
 struct OutputDeviceMenu: View {
     @Environment(PlaybackStore.self) private var playback
-    @Environment(\.palette) private var palette
 
     var body: some View {
-        Menu {
+        IconMenu(symbol: "hifispeaker", size: .bar, label: Text("Output Device"), tip: Text(currentName)) {
             Picker("Output", selection: Binding<String?>(
                 get: { playback.devices.selected },
                 set: { playback.selectOutput($0) }
@@ -398,20 +403,8 @@ struct OutputDeviceMenu: View {
             Button("Refresh Devices") {
                 playback.refreshDevices()
             }
-        } label: {
-            Image(systemName: "hifispeaker")
-                .font(.system(size: 17))
-                .foregroundStyle(palette[Tokens.Ink.ink90])
-                .frame(width: 40, height: 40)
-                .contentShape(Circle())
         }
-        .menuStyle(.button)
-        .buttonStyle(.plain)
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .accessibilityLabel(Text("Output Device"))
         .accessibilityValue(Text(currentName))
-        .help(Text(currentName))
     }
 
     private var currentName: String {

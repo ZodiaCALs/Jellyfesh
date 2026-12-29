@@ -36,6 +36,15 @@ final class FakeCoreClient: CoreClient, @unchecked Sendable {
     var cachedSourceArtwork: [String: String] = [:]
     /// Plugins' settings schemas by plugin id and language.
     var localizedSchemas: [String: String] = [:]
+    /// What each key press is for (others: nothing), by the press.
+    var commands: [ReportedKey: KeyCommand] = [:]
+    /// The key presses asked about, and whether a text field had the focus.
+    private(set) var keysAsked: [(press: ReportedKey, typing: Bool)] = []
+    /// The rows of a plugin's shortcut settings, whatever its settings are.
+    var keySettingsResult: [KeySetting] = []
+    /// What comes of a choice in such a row (others: cancelled), and what was asked.
+    var keyAnswers: [KeyChoice: KeyAnswer] = [:]
+    private(set) var keyChoices: [(settings: String, command: KeyCommand, choice: KeyChoice)] = []
     /// Entitlements reported with `setStoreEntitlement`, in order.
     private(set) var storeEntitlements: [ProEntitlement] = []
     private(set) var sourceArtworkRequests: [(url: String, sizePx: Int)] = []
@@ -80,6 +89,19 @@ final class FakeCoreClient: CoreClient, @unchecked Sendable {
         templateEdits.append(edit)
         return template + "+"
     }
+
+    func command(for press: ReportedKey, typing: Bool) -> KeyCommand? {
+        keysAsked.append((press, typing))
+        return commands[press]
+    }
+
+    func keySettings(plugin: String, settingsJSON: String) -> [KeySetting] { keySettingsResult }
+
+    func chooseKey(plugin: String, settingsJSON: String, command: KeyCommand, choice: KeyChoice) -> KeyAnswer {
+        keyChoices.append((settingsJSON, command, choice))
+        return keyAnswers[choice] ?? .cancelled
+    }
+
     func shutdown() {}
 
     func registerExternalPlayer(id: String, name: String, player: AppPlayer) throws {
@@ -193,6 +215,86 @@ final class FakeCoreClient: CoreClient, @unchecked Sendable {
     }
 }
 
+/// Lyrics as the core hands them over: a document and the timeline the core makes of it (the rules
+/// of jf-lyrics' `LyricDoc::timeline_until`: a line is active from its start to its end, of several
+/// the one that started last; and where the lyrics stay in the pauses). LyricsTests.swift holds it
+/// against the core's own contract.
+struct TimedLyrics {
+    var document: LyricsDocument
+    var timeline: LyricsTimeline
+
+    /// `endMs`: when the song ends, if that is known.
+    init(_ lines: [LyricsLine], language: String? = "en", tracks: [LyricsAuxTrack] = [], endMs: UInt32? = nil) {
+        let synced = lines.contains { $0.startMs != nil }
+        let worded = lines.contains { !$0.words.isEmpty }
+        document = LyricsDocument(language: language, timing: !synced ? .unsynced : worded ? .word : .line, lines: lines,
+                                  tracks: tracks, format: "lrc", origin: nil)
+        guard synced else {
+            timeline = LyricsTimeline(lineStarts: [], lineEnds: [], segmentStarts: [], segmentLines: [], wordOffsets: [],
+                                      wordStarts: [], wordEnds: [])
+            return
+        }
+        let none = UInt32.max
+        let starts = lines.map { $0.startMs ?? none }
+        let ends = lines.map { $0.endMs ?? none }
+        let live = lines.indices.filter { starts[$0] < ends[$0] }
+        var segmentStarts: [UInt32] = []
+        var segmentLines: [UInt32] = []
+        for point in Set(live.flatMap { [starts[$0], ends[$0]] }).subtracting([none]).sorted() {
+            let active = live.last { starts[$0] <= point && point < ends[$0] }
+            let line = active.map { UInt32($0) } ?? none
+            if segmentLines.last != line {
+                segmentStarts.append(point)
+                segmentLines.append(line)
+            }
+        }
+        var offsets: [UInt32] = [0]
+        for line in lines { offsets.append((offsets.last ?? 0) + UInt32(line.words.count)) }
+
+        // Where the lyrics stay (docs/lyrics-model.md, "The current line").
+        let blank = lines.map { $0.text.isEmpty && $0.words.isEmpty && $0.background.isEmpty }
+        var kinds: [LyricsLineKind] = blank.map { $0 ? .end : .words }
+        var places: [(start: UInt32, line: UInt32, current: Bool)] = []
+        func put(_ start: UInt32, _ line: UInt32, _ current: Bool) {
+            if let last = places.last, last.line == line, last.current == current { return }
+            places.append((start, line, current))
+        }
+        func isSung(_ k: Int) -> Bool { segmentLines[k] != none && !blank[Int(segmentLines[k])] }
+        let count = segmentStarts.count
+        var held = none
+        var k = 0
+        while k < count {
+            let start = segmentStarts[k]
+            if isSung(k) {
+                held = segmentLines[k]
+                put(start, held, true)
+                k += 1
+                continue
+            }
+            let next = (k..<count).first(where: isSung)
+            let mark = (k..<(next ?? count)).first {
+                segmentLines[$0] != none && starts[Int(segmentLines[$0])] == segmentStarts[$0]
+            }
+            let end = next.map { segmentStarts[$0] }
+            if let mark, let end, end - segmentStarts[mark] >= 4_000 {
+                if mark > k { put(start, held, held != none) }
+                put(segmentStarts[mark], segmentLines[mark], true)
+                kinds[Int(segmentLines[mark])] = .dots
+            } else {
+                let isLong = (end ?? endMs).map { $0 > start && $0 - start >= 8_000 } ?? true
+                put(start, held, held != none && !isLong)
+            }
+            k = next ?? count
+        }
+        timeline = LyricsTimeline(lineStarts: starts, lineEnds: ends, segmentStarts: segmentStarts,
+                                  segmentLines: segmentLines, wordOffsets: offsets,
+                                  wordStarts: lines.flatMap { $0.words.map(\.startMs) },
+                                  wordEnds: lines.flatMap { $0.words.map(\.endMs) }, lineKinds: kinds,
+                                  placeStarts: places.map(\.start), placeLines: places.map(\.line),
+                                  placeCurrent: places.map(\.current))
+    }
+}
+
 /// Waits (at most about two seconds) for work started on the main actor to finish.
 @MainActor
 func eventually(_ condition: () -> Bool, file: StaticString = #filePath, line: UInt = #line) async {
@@ -204,6 +306,23 @@ func eventually(_ condition: () -> Bool, file: StaticString = #filePath, line: U
 }
 
 enum Fixture {
+    /// A lyric line sung from `start` to `end` in milliseconds (no end: until the song's).
+    static func line(_ text: String, _ start: UInt32?, _ end: UInt32? = nil, words: [LyricsWord] = [],
+                     background: [LyricsWord] = [], direction: TextDirection = .leftToRight,
+                     id: UInt32 = 0) -> LyricsLine {
+        LyricsLine(id: id, startMs: start, endMs: end, agent: nil, text: text, words: words, background: background,
+                   direction: direction)
+    }
+
+    /// Words sung one after another from `start`, each for `each` milliseconds; `joined` ones have no
+    /// space between them.
+    static func words(_ texts: [String], from start: UInt32, each: UInt32, joined: Bool = false) -> [LyricsWord] {
+        texts.enumerated().map { index, text in
+            LyricsWord(startMs: start + UInt32(index) * each, endMs: start + UInt32(index + 1) * each, text: text,
+                       joinsNext: joined && index + 1 < texts.count)
+        }
+    }
+
     static func song(_ id: Int64, title: String? = nil, album: Int64? = nil, artwork: String? = nil) -> Song {
         Song(id: id, path: "/Music/\(id).flac", title: title ?? "Song \(id)", artist: "Artist", album: "Album",
              albumID: album, durationMs: 180_000, artworkHash: artwork)

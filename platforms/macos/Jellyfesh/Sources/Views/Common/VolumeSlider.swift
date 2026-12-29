@@ -15,6 +15,8 @@ struct VolumeSlider: View {
     @State private var hovering = false
 
     private static let step: Float = 0.05
+    /// The place of a speaker's glyph at each end of the line.
+    private static let glyphWidth: CGFloat = 18
 
     var body: some View {
         let mutes = playback.canMute
@@ -27,16 +29,17 @@ struct VolumeSlider: View {
                     playback.toggleMute()
                 } label: {
                     Image(systemName: playback.muted ? "speaker.slash.fill" : "speaker.fill")
-                        .frame(width: 18)
                 }
-                .buttonStyle(.plain)
-                .foregroundStyle(palette[Tokens.Ink.ink50])
+                .buttonStyle(IconButtonStyle(.small))
+                // The circle reaches past the glyph's place, so the line keeps its length and the
+                // two speakers stay as far from it.
+                .padding(.horizontal, (Self.glyphWidth - CircleSize.small.side) / 2)
                 .accessibilityLabel(playback.muted ? Text("Unmute") : Text("Mute"))
                 .help(playback.muted ? Text("Unmute") : Text("Mute"))
             } else {
                 Image(systemName: "speaker.fill")
-                    .frame(width: 18)
-                    .foregroundStyle(palette[Tokens.Ink.ink50])
+                    .frame(width: Self.glyphWidth)
+                    .foregroundStyle(palette[Tokens.Ink.ink70])
                     .accessibilityHidden(true)
             }
 
@@ -101,19 +104,17 @@ struct VolumeSlider: View {
             }
 
             Image(systemName: "speaker.wave.2.fill")
-                .frame(width: 18)
-                .foregroundStyle(palette[Tokens.Ink.ink50])
+                .frame(width: Self.glyphWidth)
+                .foregroundStyle(palette[Tokens.Ink.ink70])
                 .accessibilityHidden(true)
         }
-        .font(.system(size: 13))
+        .font(.system(size: CircleSize.small.glyph, weight: .medium))
     }
 }
 
 /// The volume's mute button alone, where there is no room for the line (a narrow player bar or
 /// dock); ⌘↑ and ⌘↓ still change the volume.
 struct VolumeMuteButton: View {
-    var size: CGFloat = 40
-
     @Environment(PlaybackStore.self) private var playback
 
     var body: some View {
@@ -122,7 +123,7 @@ struct VolumeMuteButton: View {
         } label: {
             Image(systemName: playback.muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
         }
-        .buttonStyle(IconButtonStyle(size: size, glyph: 14))
+        .buttonStyle(IconButtonStyle(.bar))
         .accessibilityLabel(playback.muted ? Text("Unmute") : Text("Mute"))
         .help(playback.muted ? Text("Unmute") : Text("Mute"))
     }
@@ -132,8 +133,6 @@ struct VolumeMuteButton: View {
 /// "Room for the title"): it opens the slider in a popover on the Panel Material. Scrolling over it
 /// changes the volume, as ⌘↑ and ⌘↓ do, and VoiceOver adjusts it as it does the slider.
 struct VolumeButton: View {
-    var size: CGFloat = 40
-
     @Environment(PlaybackStore.self) private var playback
     @State private var open = false
 
@@ -147,7 +146,7 @@ struct VolumeButton: View {
         } label: {
             Image(systemName: Self.symbol(volume: volume))
         }
-        .buttonStyle(IconButtonStyle(size: size, glyph: 14))
+        .buttonStyle(IconButtonStyle(.bar))
         .modifier(ScrollChangesVolume())
         .accessibilityLabel(Text("Volume"))
         .accessibilityValue(Text(volume, format: .percent.precision(.fractionLength(0))))

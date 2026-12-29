@@ -90,6 +90,12 @@ class PlayerModelTest {
     }
 
     @Test
+    fun choosingALyricLinePlaysFromIt() {
+        assertEquals(listOf<Command>(Command.Seek(61_250)), PlayerModel.playFrom(61_250, playing = true))
+        assertEquals(listOf(Command.Seek(61_250), Command.Play), PlayerModel.playFrom(61_250, playing = false))
+    }
+
+    @Test
     fun deviceNames() {
         val devices = DevicesSnapshot(1, listOf(DeviceInfo("aaudio:3", "USB DAC", false, listOf(48_000))), "aaudio:3")
         assertEquals("USB DAC", PlayerModel.deviceName(devices))

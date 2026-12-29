@@ -1,10 +1,12 @@
 package org.jellyfesh.logic.time
 
 import org.jellyfesh.logic.core.PlaybackAnchor
+import org.jellyfesh.logic.lyrics.TimelineArrays
 
 // The drawing-time helpers the shell uses, as interfaces. The implementations are the shared
-// Kotlin ports in platforms/shared/kotlin (DisplayClock, LyricTimeline.cursor and nextChange),
-// wrapped by the app's FFI adapter; tests use small fakes. Views never ask the core per frame.
+// Kotlin ports in platforms/shared/kotlin (DisplayClock, LyricTimeline.cursor, nextChange and
+// place), wrapped by the app's FFI adapter; tests use small fakes. Views never ask the core per
+// frame.
 
 /** Position of the playhead in the lyrics (the port's `LyricCursor`). */
 data class LyricCursor(val line: Int?, val word: Int?, val wordProgress: Float) {
@@ -13,7 +15,32 @@ data class LyricCursor(val line: Int?, val word: Int?, val wordProgress: Float) 
     }
 }
 
-/** The ported `LyricTimeline.cursor` and `nextChange` over one track's timeline. */
+/** What a timed line is to the lyrics views (the core's `LyricLineKind`). */
+enum class LyricLineKind {
+    /** A line with words, or with background vocals alone. */
+    Words,
+
+    /** An instrumental the lyrics mark: shown as dots. */
+    Dots,
+
+    /** Only the end of the line before it: not shown. */
+    End,
+}
+
+/**
+ * Where the lyrics stay (the port's `LyricPlace`; docs/lyrics-model.md, "The current line").
+ *
+ * @property line the line being sung, and in a pause the one sung last; null before the first line.
+ * @property current whether it is the current line, the bright one; false once it has dimmed in a
+ *   long pause.
+ */
+data class LyricPlace(val line: Int?, val current: Boolean) {
+    companion object {
+        val None = LyricPlace(null, false)
+    }
+}
+
+/** The ported `LyricTimeline.cursor`, `nextChange` and `place` over one track's timeline. */
 interface LyricTimelineLookup {
     /** True when the timeline has no timed lines (unsynced lyrics). */
     val isEmpty: Boolean
@@ -27,11 +54,11 @@ interface LyricTimelineLookup {
      */
     fun nextChange(tMs: Long): Long?
 
-    /**
-     * What the one-line lyrics bar shows at [tMs]: the core's `lyrics_bar`, ported
-     * ([org.jellyfesh.logic.lyrics.LyricsBars]) so it can run every frame.
-     */
-    fun bar(tMs: Long): org.jellyfesh.logic.lyrics.LyricsBar
+    /** Where the lyrics stay at [tMs], in the pauses too: a binary search. */
+    fun place(tMs: Long): LyricPlace
+
+    /** The timeline's arrays: what each line is, and what a one-line view needs ([org.jellyfesh.logic.lyrics.LyricsBars]). */
+    val arrays: TimelineArrays
 }
 
 /**

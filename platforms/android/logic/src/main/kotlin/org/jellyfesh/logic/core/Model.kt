@@ -200,6 +200,16 @@ data class Settings(
     val vinyl: Boolean = false,
     /** The welcome guide has been seen (ADR-0042); the core keeps it on once it is. */
     val welcomeSeen: Boolean = false,
+    /** The plugin guide has been seen (ADR-0048); the core keeps it on once it is. */
+    val pluginGuideSeen: Boolean = false,
+    /** Settings › Appearance › Opening Animation (ADR-0047). */
+    val openingAnimation: Boolean = true,
+    /** Settings › Appearance › Layout › Navigation (ADR-0050): in wide windows. */
+    val navigation: Navigation = Navigation.Sidebar,
+    /** Settings › Appearance › Layout › Home (ADR-0050). */
+    val homeLayout: HomeLayout = HomeLayout.Shelves,
+    /** Settings › Appearance › Lyrics › Gradual Change (ADR-0051). */
+    val lyricsGradual: Boolean = true,
 ) {
     companion object {
         /** The core's default transparency: the glass tokens' own alphas. */

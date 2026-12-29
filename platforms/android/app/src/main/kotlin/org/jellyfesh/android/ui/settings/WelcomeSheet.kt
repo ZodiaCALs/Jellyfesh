@@ -9,7 +9,6 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -23,7 +22,9 @@ import org.jellyfesh.android.R
 import org.jellyfesh.android.ui.components.JfText
 import org.jellyfesh.android.ui.components.LocalOverlays
 import org.jellyfesh.android.ui.components.Overlays
+import org.jellyfesh.android.ui.components.WrapRow
 import org.jellyfesh.android.ui.data.LocalGraph
+import org.jellyfesh.android.ui.theme.ButtonKind
 import org.jellyfesh.android.ui.theme.ButtonStyle
 import org.jellyfesh.android.ui.theme.Jf
 import org.jellyfesh.android.ui.theme.JfButton
@@ -109,11 +110,10 @@ private fun WelcomeContent(dismiss: () -> Unit) {
             ),
         )
         if (links != null) {
-            // One under another: the three never fit side by side on a phone in every language.
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
-                JfButton(stringResource(R.string.about_licence_agreement), { openLink(context, links.licenceAgreement) }, style = ButtonStyle.Quiet)
-                JfButton(stringResource(R.string.about_privacy_policy), { openLink(context, links.privacyPolicy) }, style = ButtonStyle.Quiet)
-                JfButton(stringResource(R.string.about_terms_of_sale), { openLink(context, links.termsOfSale) }, style = ButtonStyle.Quiet)
+            WrapRow(Modifier.fillMaxWidth()) {
+                JfButton(stringResource(R.string.about_licence_agreement), { openLink(context, links.licenceAgreement) }, kind = ButtonKind.Small)
+                JfButton(stringResource(R.string.about_privacy_policy), { openLink(context, links.privacyPolicy) }, kind = ButtonKind.Small)
+                JfButton(stringResource(R.string.about_terms_of_sale), { openLink(context, links.termsOfSale) }, kind = ButtonKind.Small)
             }
         }
         JfButton(stringResource(R.string.welcome_continue), dismiss, Modifier.fillMaxWidth(), style = ButtonStyle.Accent)

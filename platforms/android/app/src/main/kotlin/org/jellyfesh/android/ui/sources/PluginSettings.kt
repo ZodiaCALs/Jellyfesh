@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -40,7 +41,6 @@ import kotlinx.serialization.json.contentOrNull
 import org.jellyfesh.android.R
 import org.jellyfesh.android.ui.components.Divider
 import org.jellyfesh.android.ui.components.ChoiceRow
-import org.jellyfesh.android.ui.components.JfIcon
 import org.jellyfesh.android.ui.components.JfText
 import org.jellyfesh.android.ui.components.LocalOverlays
 import org.jellyfesh.android.ui.components.Notice
@@ -52,6 +52,7 @@ import org.jellyfesh.android.ui.data.LocalGraph
 import org.jellyfesh.android.ui.data.rememberQuery
 import org.jellyfesh.android.ui.library.DragHandle
 import org.jellyfesh.android.ui.theme.ButtonStyle
+import org.jellyfesh.android.ui.theme.CheckMark
 import org.jellyfesh.android.ui.theme.Jf
 import org.jellyfesh.android.ui.theme.JfButton
 import org.jellyfesh.android.ui.theme.JfSlider
@@ -136,7 +137,7 @@ fun PluginSettingsPanel(plugin: PluginSummary, resetToDefaults: Boolean = false,
                 JfButton(stringResource(R.string.action_reset_defaults), {
                     if (tries) values = SettingsSchema.values(fields, "{}")
                     graph.send(TrialModel.resetToDefaults(plugin))
-                }, style = ButtonStyle.Quiet)
+                })
             }
             if (!tries) {
                 JfButton(stringResource(R.string.action_save), {
@@ -214,26 +215,8 @@ private fun FontField(field: SchemaField.Font, value: String, error: String?, on
     val missing = fonts.loaded && org.jellyfesh.logic.settings.Fonts.isFamily(value, field.presets) && !fonts.installed(value)
     val missingText = androidx.compose.ui.res.stringResource(R.string.font_missing, value)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .bleed(16.dp)
-                .heightIn(min = 52.dp)
-                .clickable(role = Role.Button) {
-                    overlays.showSheet(field.title) { dismiss -> FontList(field, value) { chosen -> onChange(chosen); dismiss() } }
-                }
-                .padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            JfText(field.title, style = JfType.listTitle.copy(fontSize = JfType.body.fontSize), modifier = Modifier.weight(1f))
-            JfText(
-                org.jellyfesh.logic.settings.Fonts.title(value, field.presets),
-                style = JfType.small.copy(fontFamily = fonts.family(value)),
-                color = Jf.colors.ink70,
-                maxLines = 1,
-            )
-            JfIcon(R.drawable.ic_chevron_right, Jf.colors.ink50, size = 18.dp)
+        ListField(field.title, org.jellyfesh.logic.settings.Fonts.title(value, field.presets), fonts.family(value)) {
+            overlays.showSheet(field.title) { dismiss -> FontList(field, value) { chosen -> onChange(chosen); dismiss() } }
         }
         FieldNotes(if (missing) missingText else field.description, error)
     }
@@ -308,33 +291,33 @@ private fun ChoiceListField(field: SchemaField.Choice, value: String, error: Str
     val overlays = LocalOverlays.current
     val chosen = field.options.firstOrNull { it.value.contentOrNull == value }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .bleed(16.dp)
-                .heightIn(min = 52.dp)
-                .clickable(role = Role.Button) {
-                    overlays.showSheet(field.title) { dismiss ->
-                        Column(Modifier.padding(top = 4.dp)) {
-                            field.options.forEach { option ->
-                                val v = option.value.contentOrNull ?: ""
-                                ChoiceRow(option.label, v == value, {
-                                    onChange(v)
-                                    dismiss()
-                                })
-                            }
-                        }
+        ListField(field.title, chosen?.label ?: value) {
+            overlays.showSheet(field.title) { dismiss ->
+                Column(Modifier.padding(top = 4.dp)) {
+                    field.options.forEach { option ->
+                        val v = option.value.contentOrNull ?: ""
+                        ChoiceRow(option.label, v == value, {
+                            onChange(v)
+                            dismiss()
+                        })
                     }
                 }
-                .padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            JfText(field.title, style = JfType.listTitle.copy(fontSize = JfType.body.fontSize), modifier = Modifier.weight(1f))
-            JfText(chosen?.label ?: value, style = JfType.small, color = Jf.colors.ink70, maxLines = 1)
-            JfIcon(R.drawable.ic_chevron_right, Jf.colors.ink50, size = 18.dp)
+            }
         }
         FieldNotes(field.description, error)
+    }
+}
+
+/** A field whose value is picked from a list: its name, and the capsule with the chosen one's words (in [face], a font in itself). */
+@Composable
+private fun ListField(title: String, chosen: String, face: FontFamily? = null, open: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 52.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        JfText(title, style = JfType.listTitle.copy(fontSize = JfType.body.fontSize), modifier = Modifier.weight(1f))
+        JfButton(chosen, open, menu = true, description = "$title, $chosen", face = face)
     }
 }
 
@@ -438,7 +421,7 @@ private fun ColourPicker(initial: Int, dismiss: () -> Unit, onDone: (Int) -> Uni
             track = Brush.horizontalGradient(listOf(colour(hsv.hue, hsv.saturation, 0f), colour(hsv.hue, hsv.saturation, 1f))),
         )
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-            JfButton(stringResource(R.string.action_cancel), dismiss, style = ButtonStyle.Quiet)
+            JfButton(stringResource(R.string.action_cancel), dismiss)
             JfButton(stringResource(R.string.action_done), {
                 onDone(rgb)
                 dismiss()
@@ -529,22 +512,6 @@ private fun ChecklistField(field: SchemaField.Checklist, value: String, error: S
             }
         }
         FieldNotes(field.description, error)
-    }
-}
-
-/** A round check: filled with a tick when the item is shown. */
-@Composable
-private fun CheckMark(on: Boolean) {
-    val colors = Jf.colors
-    Box(
-        Modifier
-            .size(24.dp)
-            .clip(CircleShape)
-            .background(if (on) colors.accent else Color.Transparent)
-            .border(if (on) 0.dp else 1.5.dp, colors.lineStrong, CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (on) JfIcon(R.drawable.ic_check, colors.onAccent, size = 16.dp)
     }
 }
 
