@@ -31,7 +31,7 @@
                     <ProgressRing x:Name="Ring" Width="16" Height="16" IsActive="False" Visibility="Collapsed" />
                 </Grid>
                 <StackPanel x:Name="Words" Grid.Column="1" Margin="0,5" VerticalAlignment="Center" Spacing="2">
-                    <TextBlock x:Name="TitleText" FontSize="13" FontWeight="SemiBold" Foreground="{ThemeResource JfInk90}" MaxLines="2" TextTrimming="CharacterEllipsis" TextWrapping="Wrap" />
+                    <TextBlock x:Name="TitleText" FontSize="13" FontWeight="SemiBold" Foreground="{ThemeResource JfInk90}" MaxLines="3" TextTrimming="CharacterEllipsis" TextWrapping="Wrap" />
                     <TextBlock x:Name="MessageText" FontSize="13" Foreground="{ThemeResource JfInk70}" MaxLines="4" TextTrimming="CharacterEllipsis" TextWrapping="Wrap" />
                 </StackPanel>
                 <Button x:Name="RestButton" x:Uid="Gather_LoadRest" Grid.Column="2" VerticalAlignment="Top" Click="OnRestClick" Content="Load the Rest" Style="{StaticResource JfSmallPillStyle}" Visibility="Collapsed" />
