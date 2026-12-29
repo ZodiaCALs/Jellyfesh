@@ -36,6 +36,8 @@ tested on any OS.
 * **A style of a WinUI control has a template or a `BasedOn`.** One with neither falls back to the look
   the control had before WinUI 2.6: a switch 154 epx wide with a thick edge, a grid with 10 epx below its
   rows. `ButtonStylesTests` holds every style to it, and looks for every design token the app names.
+* **A shelf** of covers is a `JfShelfStyle`: it begins 4 epx before and above them, or its edge would cut the
+  focus ring, which WinUI draws 3 epx around a tile.
 * **A setting whose control is wide** is a `SettingRow` (`Controls/Primitives.cs`): the control at the
   row's end, or under the words where that would leave them less than 200 epx.
 * **What WinUI draws itself** follows the theme: switches, round marks, check boxes, sliders and
@@ -81,6 +83,8 @@ tested on any OS.
   a few more copies of the block, each in one step of the colour, whose clips slide together), and the
   lines fade out over 24 % of the pane at its top and bottom instead of 12 %. The lyrics bar, the mini player
   and Desktop Lyrics follow it for the word's edge. `LyricsLook` has the three rules.
+* **Desktop Lyrics' window** can be sized and has no title bar: Windows would keep the upper edge of its frame in
+  sight, a strip without glass (`Platform/TopFrame` gives it to the content).
 * **The next song's lyrics** may come up to a minute after it has begun (ADR-0053). Until the slice has
   the song's `uid` the pane is empty (`LyricsPresenter.IsWaiting`): the last song's lines are gone, and
   "No Lyrics" shows only once it is known.
