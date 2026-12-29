@@ -142,7 +142,8 @@ internal sealed class SmokeMini(MainWindow window, SmokeScreenshots? shots, Smok
                     await shots!.CaptureScreenAsync("mini-tab", settle: 200);
                 }
 
-                await SmokeDesktop.PointAtAsync(mini.Tab!.Handle, (FrameworkElement)mini.Tab.Content);
+                Require(mini.Tab!.Face is { ActualWidth: >= 11 and <= 13, ActualHeight: >= 71 and <= 73 }, $"the tab is {mini.Tab.Face.ActualWidth} x {mini.Tab.Face.ActualHeight}, not 12 x 72");
+                await SmokeDesktop.PointAtAsync(mini.Tab.Handle, mini.Tab.Face);
                 await SmokeTest.UntilAsync(() => !mini.IsHidden, $"its tab brings it back, {time}; {SmokeDesktop.UnderPointer()}");
                 await Task.Delay(600); // it slides in
             }

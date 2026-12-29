@@ -308,7 +308,7 @@ internal sealed partial class MiniPlayerWindow : Window
         else if (next is not null && _hiding.Hidden)
         {
             Move(next.Hidden);
-            _tab?.Place(next.Tab);
+            _tab?.Place(next, Desktop().ScaleAt(next.Shown));
         }
 
         Change(() => _hiding.Docked = next is not null);
@@ -467,7 +467,7 @@ internal sealed partial class MiniPlayerWindow : Window
             Follow();
         }
 
-        _tab.Place(dock.Tab);
+        _tab.Place(dock, Desktop().ScaleAt(dock.Shown));
         _tab.AppWindow.Show(activateWindow: false);
     }
 
@@ -507,13 +507,14 @@ internal sealed partial class MiniPlayerTab : Window
         var face = new Grid();
         face.Children.Add(_material);
         face.Children.Add(_pill);
-        _button = new Button { Content = face, Style = (Style)resources["JfBareButtonStyle"], HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
+        _button = new Button { Content = face, Style = (Style)resources["JfBareButtonStyle"], MinWidth = 0, MinHeight = 0 };
         AutomationProperties.SetName(_button, name);
         ToolTipService.SetToolTip(_button, name);
         _button.Click += (_, _) => Pressed?.Invoke(_button.FocusState == FocusState.Keyboard);
         _button.PointerEntered += (_, _) => Point(true);
+        _button.PointerMoved += (_, _) => Point(true); // it is hidden under the pointer, which then comes a second time without entering
         _button.PointerExited += (_, _) => Point(false);
-        Content = _button;
+        Content = new Grid { Children = { _button } };
         ClearWindow.Make(this);
         AppWindow.SetPresenter(MiniPlayerWindow.Frameless());
         AppWindow.IsShownInSwitchers = false;
@@ -522,25 +523,43 @@ internal sealed partial class MiniPlayerTab : Window
 
     internal nint Handle => WindowNative.GetWindowHandle(this);
 
+    /// <summary>What shows of it, for the smoke test to point at.</summary>
+    internal FrameworkElement Face => _button;
+
     /// <summary>The pointer came on the tab or left it.</summary>
     public event Action<bool>? Pointed;
 
     /// <summary>It was clicked, or pressed with a key (true).</summary>
     public event Action<bool>? Pressed;
 
-    /// <summary>Upright at a side of the screen, lying at its top.</summary>
-    public void Place(PixelRect at)
+    /// <summary>
+    /// Upright at a side of the screen, lying at its top, on a display of this scale. Windows gives the window a least
+    /// size (38 px across, and the tab is 12): what is too much of it stands past the edge, where no display is.
+    /// </summary>
+    public void Place(MiniDock dock, double scale)
     {
-        var upright = at.Height > at.Width;
-        (_grip.Width, _grip.Height) = upright ? (3.0, 28.0) : (28.0, 3.0);
-        var scale = Math.Max(1.0, Win32.GetDpiForWindow(WindowNative.GetWindowHandle(this)) / 96.0);
+        var (at, edge) = (dock.Tab, dock.Edge);
+        (_grip.Width, _grip.Height) = edge == WindowEdge.Top ? (28.0, 3.0) : (3.0, 28.0);
+        (_button.Width, _button.Height) = (at.Width / scale, at.Height / scale);
+        _button.HorizontalAlignment = edge == WindowEdge.Left ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+        _button.VerticalAlignment = edge == WindowEdge.Top ? VerticalAlignment.Bottom : VerticalAlignment.Top;
         _material.CornerRadius = _pill.CornerRadius = _button.CornerRadius = new CornerRadius(Math.Min(at.Width, at.Height) / scale / 2);
-        AppWindow.MoveAndResize(new RectInt32(at.X, at.Y, at.Width, at.Height));
+        Colour(false);
+
+        // On its display first: one of another scale changes the window's size.
+        AppWindow.Move(new PointInt32(at.X, at.Y));
+        AppWindow.Resize(new SizeInt32(at.Width, at.Height));
+        var size = AppWindow.Size;
+        AppWindow.Move(new PointInt32(
+            edge == WindowEdge.Left ? at.X + at.Width - size.Width : at.X,
+            edge == WindowEdge.Top ? at.Y + at.Height - size.Height : at.Y));
     }
 
     private void Point(bool on)
     {
-        _grip.Background = (Brush)Application.Current.Resources[on ? "JfInk70" : "JfInk30"];
+        Colour(on);
         Pointed?.Invoke(on);
     }
+
+    private void Colour(bool pointed) => _grip.Background = (Brush)Application.Current.Resources[pointed ? "JfInk70" : "JfInk30"];
 }
