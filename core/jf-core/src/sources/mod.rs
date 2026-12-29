@@ -63,7 +63,7 @@ pub(crate) fn item_kind(kind: HostKind) -> crate::types::ItemKind {
 pub(crate) fn bare_item(id: &str, kind: HostKind) -> Item {
     convert::bare(id, kind, id)
 }
-pub(crate) use reading::{Loading, Reading, Rest};
+pub(crate) use reading::{Left, Loading, Reading, Rest};
 pub(crate) use search::{SearchJob, groups as search_groups};
 
 use self::reading::Pages;
@@ -1877,12 +1877,12 @@ impl Sources {
     }
 
     /// Asks for the rest of a list whose source did not answer the last
-    /// time, unless the service still wants to be left alone. `false`: not
-    /// now.
-    pub(crate) fn go_on(&self, id: CommandId, reading: &Reading, loading: &Loading) -> bool {
+    /// time: because the person `asked`, or by itself, which waits until the
+    /// service no longer wants to be left alone. `false`: not now.
+    pub(crate) fn go_on(&self, id: CommandId, reading: &Reading, loading: &Loading, asked: bool) -> bool {
         self.ctx.as_ref().is_some_and(|ctx| {
-            ctx.host.retry_after(reading.plugin()).is_none()
-                && reading::go_on(ctx.clone(), id, reading.clone(), loading.clone()).is_ok()
+            (asked || ctx.host.retry_after(reading.plugin()).is_none())
+                && reading::go_on(ctx.clone(), id, reading.clone(), loading.clone(), asked).is_ok()
         })
     }
 

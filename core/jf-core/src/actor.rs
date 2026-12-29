@@ -28,7 +28,7 @@ use jf_session::{Advance, PlaybackState, Queue, QueueItem, SessionStore, SourceT
 use crate::CoreError;
 use crate::remote::{self, Op};
 use crate::sources::{
-    self, Answer, Bundled, Ctx, Done, Loading, Reading, Rest, SearchJob, Sources, SourcesMsg, Then,
+    self, Answer, Bundled, Ctx, Done, Left, Loading, Rest, SearchJob, Sources, SourcesMsg, Then,
 };
 use crate::types::{
     ArtworkRef, Collection, Command, CommandId, Config, DevicesSnapshot, DownloadsPaused, DownloadsSnapshot,
@@ -310,8 +310,8 @@ struct Growing {
     uids: Vec<u64>,
     loading: Loading,
     /// What is left, while its source does not answer (ADR-0053): it is asked
-    /// for with the next song.
-    left: Option<Box<Reading>>,
+    /// for with the next song, or when the person says so.
+    left: Option<Left>,
 }
 
 /// A page's Refresh waiting for parts the actor hears about (ADR-0044):
@@ -1543,7 +1543,7 @@ impl Actor {
                 if back {
                     let read = self.pro.network_back();
                     self.pro_settled(read);
-                    self.go_on_loading();
+                    self.go_on_loading(false);
                 }
                 // Downloads wait while the network is off (or metered, with Wi-Fi Only).
                 self.downloads_follow_network();
@@ -2535,7 +2535,7 @@ impl Actor {
         self.failures = 0;
         self.status = Status::Playing;
         // A list whose source did not answer: its rest is asked for again (ADR-0053).
-        self.go_on_loading();
+        self.go_on_loading(false);
         // Reopened at a new streaming level: the same listen goes on.
         let reopened = self.reopening.take() == Some(id);
 
@@ -3426,8 +3426,8 @@ impl Actor {
         match rest {
             None => {}
             Some(Rest::Coming) => self.growing = Some(growing),
-            Some(Rest::Left(reading)) => {
-                growing.left = Some(reading);
+            Some(Rest::Left(left)) => {
+                growing.left = Some(left);
                 self.growing = Some(growing);
             }
         }
@@ -3438,11 +3438,16 @@ impl Actor {
     }
 
     /// Goes on with the list that plays, if its source did not answer the
-    /// last time (ADR-0053): with the next song, a Refresh, the network back.
-    fn go_on_loading(&mut self) {
+    /// last time (ADR-0053): by itself with the next song and when the network
+    /// is back, or because the person `asked` for it (Load the Rest, any
+    /// Refresh).
+    fn go_on_loading(&mut self, asked: bool) {
         if let Some(growing) = &mut self.growing
-            && let Some(reading) = &growing.left
-            && self.sources.go_on(growing.request, reading, &growing.loading)
+            && let Some(left) = &growing.left
+            && (asked || left.by_itself)
+            && self
+                .sources
+                .go_on(growing.request, &left.reading, &growing.loading, asked)
         {
             growing.left = None;
         }
@@ -4199,7 +4204,7 @@ impl Actor {
     /// it; `Event::Refreshed` follows once every part has answered.
     fn refresh(&mut self, id: CommandId, page: crate::types::RefreshPage) -> Result<(), CoreError> {
         use crate::types::RefreshPage;
-        self.go_on_loading();
+        self.go_on_loading(true);
         match page {
             // The library's own lists: the apps read them again.
             RefreshPage::Songs | RefreshPage::Home { for_you: false } => self.refreshed(id, None),

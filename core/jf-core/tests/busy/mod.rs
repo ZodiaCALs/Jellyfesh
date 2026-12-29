@@ -224,12 +224,13 @@ fn what_is_left_of_a_list_is_asked_for_with_the_next_song() {
     assert_eq!(server.count("/browse"), asked);
 }
 
-/// Refresh asks for the rest too.
+/// Load the Rest in the notice (a Refresh of any page): the person sees at once that the list loads,
+/// and what it waits for if its source is still busy.
 #[test]
-fn a_refresh_goes_on_with_a_list_that_was_left() {
+fn the_rest_of_a_list_can_be_asked_for() {
     let knobs = knobs(300);
-    let (env, _server, _waits) = waiting_env(&knobs);
-    knobs.answer_later([Trouble::Status(500)]);
+    let (env, server, waits) = waiting_env(&knobs);
+    knobs.answer_later([Trouble::Status(500), Trouble::Busy(None)]);
     let id = env.core.send(play(playlist()));
     let (events, said) = until_said(&env, id, |l| l.done);
     assert_calm(&events);
@@ -242,12 +243,53 @@ fn a_refresh_goes_on_with_a_list_that_was_left() {
         "waiting does not mend this"
     );
     assert!(until(Duration::from_secs(10), || queue_len(&env) == 200));
-    env.run(
-        Command::Refresh {
+    let load_the_rest = || {
+        env.core.send(Command::Refresh {
             page: RefreshPage::Songs,
-        },
-        |e| matches!(e, Event::Queue(q) if q.len == 300),
+        })
+    };
+    load_the_rest();
+    let (_, said) = until_said(&env, id, |_| true);
+    assert_eq!((said.loaded, said.total, said.done), (200, Some(300), false));
+    assert_eq!(said.notice, None, "at once");
+    let (_, said) = until_said(&env, id, |l| l.notice.is_some());
+    assert_eq!((said.done, said.notice.clone()), (false, Some(busy())));
+    pass(&waits, 2);
+    let (events, _) = until_said(&env, id, |l| l.done && l.notice.is_none());
+    assert_calm(&events);
+    assert!(until(Duration::from_secs(10), || queue_len(&env) == 300));
+    // Nothing is left: a Refresh asks for nothing more of it.
+    let asked = server.count("/browse");
+    let check = load_the_rest();
+    let events = wait_for(
+        &env.events,
+        Duration::from_secs(10),
+        |e| matches!(e, Event::Refreshed { request, .. } if *request == check),
     );
+    assert!(loading(&events, id).is_empty());
+    assert_eq!(server.count("/browse"), asked);
+}
+
+/// A service that named its time is left alone until then, also when the person asks.
+#[test]
+fn the_rest_waits_for_the_services_time() {
+    let knobs = knobs(300);
+    let (env, server, waits) = waiting_env(&knobs);
+    // Longer than any patience: the list ends early at once.
+    knobs.answer_later([Trouble::Busy(Some(3_600))]);
+    let id = env.core.send(play(playlist()));
+    let (_, said) = until_said(&env, id, |l| l.done);
+    assert_eq!(said.notice, Some(busy()));
+    let asked = server.count("/browse");
+    env.run(Command::Next, |e| plays(e, "Song 1"));
+    env.core.send(Command::Refresh {
+        page: RefreshPage::Songs,
+    });
+    let (events, said) = until_said(&env, id, |l| l.done);
+    assert_calm(&events);
+    assert_eq!((said.loaded, said.notice.clone()), (200, Some(busy())));
+    assert!(waits.waiting().is_empty());
+    assert_eq!(server.count("/browse"), asked, "not asked before its time");
 }
 
 /// A service that cannot be reached is waited for like a busy one.

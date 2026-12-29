@@ -2724,8 +2724,9 @@ pub struct CollectionLoadingUpdate {
     /// (`done` is false): what it waits for; Jellyfesh asks again by itself.
     /// With `done`: why it ended early; the songs loaded are in the queue, and
     /// after `Busy` and `Unreachable` Jellyfesh asks for the rest with the
-    /// next song. Shown where the loading is shown, never as an alert: it is
-    /// not a playback error.
+    /// next song. The person can ask for it too (Load the Rest): any
+    /// [`Command::Refresh`] goes on with the list. Shown where the loading is
+    /// shown, never as an alert: it is not a playback error.
     pub notice: Option<ListNotice>,
 }
 

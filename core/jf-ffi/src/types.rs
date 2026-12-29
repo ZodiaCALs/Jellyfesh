@@ -2958,7 +2958,8 @@ pub struct CollectionLoadingUpdate {
     /// Why the list is not whole yet (v0.1.2, ADR-0053). While `done` is false: what it waits
     /// for; Jellyfesh asks again by itself. With `done`: why it ended early; the songs loaded are
     /// in the queue, and after `Busy` and `Unreachable` Jellyfesh asks for the rest with the next
-    /// song. Show it where the loading is shown, never as an alert.
+    /// song. Load the Rest is a `Refresh` (of any page). Show it where the loading is shown, never
+    /// as an alert (docs/busy-sources.md).
     #[uniffi(default = None)]
     #[serde(default)]
     pub notice: Option<ListNotice>,

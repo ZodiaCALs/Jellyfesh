@@ -206,13 +206,15 @@ pub(super) fn play(
     })
 }
 
-/// Goes on with a list whose first songs play already, asking once: if that does not help either,
-/// the actor keeps it a while longer.
+/// Goes on with a list whose first songs play already. By itself it asks once and quietly: if that
+/// does not help either, the actor keeps it a while longer. When the person asked for the rest
+/// (`asked`), it says how it goes, and waits for a busy source.
 pub(super) fn go_on(
     ctx: Arc<Ctx>,
     id: CommandId,
     reading: Reading,
     loading: Loading,
+    asked: bool,
 ) -> Result<(), CoreError> {
     start(Reader {
         ctx,
@@ -220,7 +222,7 @@ pub(super) fn go_on(
         reading,
         then: None,
         loading,
-        quiet: true,
+        quiet: !asked,
     })
 }
 
@@ -282,6 +284,22 @@ impl Reader {
             Patience::brief()
         };
         let mut was_busy = false;
+        if self.then.is_none() && !self.quiet {
+            // The person asked for the rest: they see at once that it loads.
+            self.say(false, None);
+            if self.ctx.host.retry_after(&self.reading.plugin).is_some() {
+                // The service still wants to be left alone.
+                let busy = CallError::Plugin(jf_plugin_host::PluginError::RateLimited);
+                let Some((hold, wait)) = self.held(&busy, &mut patience) else {
+                    self.give_up(&busy);
+                    return;
+                };
+                self.say(false, Some(self.notice(hold)));
+                if !self.pause(wait) {
+                    return;
+                }
+            }
+        }
         loop {
             let read = match self.then {
                 Some(_) => self.reading.read(&self.ctx, &self.ctx.host, CALL_WAIT),
@@ -460,14 +478,16 @@ impl Reader {
             };
             self.say(true, Some(notice));
         }
-        // A call that broke the plugin's limits is not made again by itself: three in a row turn
-        // the plugin off.
-        let rest = (!error.is_violation()).then(|| Rest::Left(Box::new(self.reading.clone())));
         self.ctx.send(SourcesMsg::CollectionMore {
             id: self.id,
             plugin: self.reading.plugin.clone(),
             items: self.reading.take(),
-            rest,
+            rest: Some(Rest::Left(Left {
+                reading: Box::new(self.reading.clone()),
+                // A call that broke the plugin's limits is not made again by itself: three in a
+                // row turn the plugin off.
+                by_itself: !error.is_violation(),
+            })),
         });
     }
 
@@ -517,5 +537,13 @@ pub(crate) enum Rest {
     /// It is on its way.
     Coming,
     /// Its source did not answer any more: to go on with later.
-    Left(Box<Reading>),
+    Left(Left),
+}
+
+/// What is left of a list whose source did not answer any more.
+#[derive(Debug)]
+pub(crate) struct Left {
+    pub(crate) reading: Box<Reading>,
+    /// The next song asks for it, not only the person.
+    pub(crate) by_itself: bool,
 }

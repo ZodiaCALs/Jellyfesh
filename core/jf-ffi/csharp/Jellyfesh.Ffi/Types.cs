@@ -2208,8 +2208,8 @@ public abstract record Event
 /// <param name="Capped">The list has more than Limit songs: its first Limit are shuffled.</param>
 /// <param name="Notice">Why the list is not whole yet (v0.1.2, ADR-0053). While Done is false: what it
 /// waits for; Jellyfesh asks again by itself. With Done: why it ended early; the songs loaded are in the
-/// queue, and after Busy and Unreachable Jellyfesh asks for the rest with the next song. Show it where the
-/// loading is shown, never as an alert.</param>
+/// queue, and after Busy and Unreachable Jellyfesh asks for the rest with the next song. Load the Rest is a
+/// Refresh (of any page). Show it where the loading is shown, never as an alert (docs/busy-sources.md).</param>
 public sealed record CollectionLoadingUpdate(
     ulong Request,
     uint Loaded,
