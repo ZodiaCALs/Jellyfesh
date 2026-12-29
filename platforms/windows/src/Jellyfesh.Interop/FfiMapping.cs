@@ -717,7 +717,56 @@ public static class FfiMapping
         ToModel(l.Backdrop),
         l.Fluid is null ? null : ToModel(l.Fluid),
         l.Vinyl,
-        l.MiniWindow is null ? M.MiniWindow.Default : ToModel(l.MiniWindow));
+        l.MiniWindow is null ? M.MiniWindow.Default : ToModel(l.MiniWindow),
+        List(l.Shortcuts, ToModel));
+
+    // ---- shortcut keys (ADR-0052): the commands, groups and reasons have the same names in both ----
+
+    public static M.ShortcutCommand ToModel(F.ShortcutCommand c) => Enum.Parse<M.ShortcutCommand>(c.ToString());
+
+    public static F.ShortcutCommand ToFfi(M.ShortcutCommand c) => Enum.Parse<F.ShortcutCommand>(c.ToString());
+
+    public static M.Shortcut ToModel(F.Shortcut s) => new(
+        ToModel(s.Command),
+        s.Group switch
+        {
+            F.ShortcutGroup.View => M.ShortcutGroup.View,
+            F.ShortcutGroup.Go => M.ShortcutGroup.Go,
+            _ => M.ShortcutGroup.Playback,
+        },
+        List(s.Chords, ToModel),
+        s.Changed);
+
+    public static M.ShortcutChord ToModel(F.ShortcutChord c) => new(c.Text, c.Caps, c.WhileTyping);
+
+    public static F.PressedKey ToFfi(M.PressedKey k) => new(k.Key, k.Ctrl, k.Cmd, k.Alt, k.Shift, k.Shifted, k.Latin);
+
+    public static M.ShortcutRow ToModel(F.ShortcutRow r) => new(r.Setting, ToModel(r.Shortcut));
+
+    public static F.ShortcutChoice ToFfi(M.ShortcutChoice c) => c switch
+    {
+        M.ShortcutChoice.Press p => new F.ShortcutChoice.Press(ToFfi(p.Key)),
+        M.ShortcutChoice.NoKey => new F.ShortcutChoice.NoKey(),
+        _ => new F.ShortcutChoice.Reset(),
+    };
+
+    public static M.ShortcutAnswer ToModel(F.ShortcutAnswer a) => a switch
+    {
+        F.ShortcutAnswer.Waiting => new M.ShortcutAnswer.Waiting(),
+        F.ShortcutAnswer.Done d => new M.ShortcutAnswer.Done(List(d.Changes, ToModel)),
+        F.ShortcutAnswer.InUse u => new M.ShortcutAnswer.InUse(ToModel(u.Chord), ToModel(u.By), List(u.Changes, ToModel)),
+        F.ShortcutAnswer.Refused r => new M.ShortcutAnswer.Refused(r.Chord is null ? null : ToModel(r.Chord), r.Reason switch
+        {
+            F.ShortcutRefusal.TextEditing => M.ShortcutRefusal.TextEditing,
+            F.ShortcutRefusal.Navigation => M.ShortcutRefusal.Navigation,
+            F.ShortcutRefusal.System or F.ShortcutRefusal.Browser => M.ShortcutRefusal.System, // no app but the web has a browser's
+            F.ShortcutRefusal.App => M.ShortcutRefusal.App,
+            _ => M.ShortcutRefusal.UnknownKey,
+        }),
+        _ => new M.ShortcutAnswer.Cancelled(),
+    };
+
+    public static M.ShortcutChange ToModel(F.ShortcutChange c) => new(c.Setting, c.Value);
 
     public static M.ProState ToModel(F.ProSnapshot p) => new(
         p.Version,

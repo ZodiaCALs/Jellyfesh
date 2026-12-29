@@ -258,6 +258,15 @@ public sealed class FfiCoreClient : ICoreClient
         Query(() => FfiMapping.ToModel(F.JellyfeshMethods.MiniWindowResized(
             FfiMapping.ToFfi(window), width, height, screens.Select(FfiMapping.ToFfi).ToArray())));
 
+    public ShortcutCommand? ShortcutFor(PressedKey press, bool typing) => Query(() =>
+        _core.ShortcutFor(FfiMapping.ToFfi(press), typing) is { } command ? FfiMapping.ToModel(command) : (ShortcutCommand?)null);
+
+    public IReadOnlyList<ShortcutRow> PluginShortcuts(string plugin, string settingsJson) =>
+        Query(() => _core.PluginShortcuts(plugin, settingsJson).Select(FfiMapping.ToModel).ToArray());
+
+    public ShortcutAnswer ChooseShortcut(string plugin, string settingsJson, ShortcutCommand command, ShortcutChoice choice) =>
+        Query(() => FfiMapping.ToModel(_core.ChooseShortcut(plugin, settingsJson, FfiMapping.ToFfi(command), FfiMapping.ToFfi(choice))));
+
     public void SetStoreEntitlement(StoreEntitlement entitlement) => Query(() =>
     {
         _core.SetStoreEntitlement(FfiMapping.ToFfi(entitlement));

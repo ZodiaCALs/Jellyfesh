@@ -196,8 +196,8 @@ public enum MiniPlayerStyle
 
 /// <summary>
 /// The <c>Look</c> slice: every value resolved by the core (ADR-0020 §2). With
-/// <see cref="Customized"/> false every value but <see cref="Vinyl"/> and <see cref="MiniWindow"/> is the
-/// Luminous default.
+/// <see cref="Customized"/> false every value but <see cref="Vinyl"/>, <see cref="MiniWindow"/> and
+/// <see cref="Shortcuts"/> is the Luminous default.
 /// Lyrics have no glow (ADR-0038 §1).
 /// </summary>
 /// <param name="CornerScale">Radii ×, 0–2.</param>
@@ -216,6 +216,8 @@ public enum MiniPlayerStyle
 /// while Pro is active, with or without an appearance plugin.</param>
 /// <param name="MiniWindow">The mini player's window (ADR-0049): the settings' layout, shape and size with
 /// this look's corners and text size; null reads as <see cref="Core.MiniWindow.Default"/>.</param>
+/// <param name="Shortcuts">The app's shortcut keys (ADR-0052): every command in the order to list them, with
+/// the keys it has now. Customize's Shortcut Keys change them while Pro is active.</param>
 public sealed record LookState(
     ulong Version,
     float CornerScale,
@@ -238,7 +240,8 @@ public sealed record LookState(
     NowPlayingBackground Backdrop = NowPlayingBackground.Artwork,
     FluidSpec? Fluid = null,
     bool Vinyl = false,
-    MiniWindow? MiniWindow = null)
+    MiniWindow? MiniWindow = null,
+    IReadOnlyList<Shortcut>? Shortcuts = null)
 {
     /// <summary>The token field.aurora-strength, the default aurora.</summary>
     public const float DefaultAurora = 0.75f;

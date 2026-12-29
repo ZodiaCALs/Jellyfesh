@@ -127,6 +127,21 @@ public interface ICoreClient : IDisposable
     /// <summary>The mini player at <paramref name="window"/> with a new size: the sides nearest to the screen's stay, and all of it is on the screen.</summary>
     WindowRect MiniWindowResized(WindowRect window, float width, float height, IReadOnlyList<WindowScreen> screens);
 
+    /// <summary>
+    /// The command a key press is for with the keys in force (<see cref="LookState.Shortcuts"/>, ADR-0052), or
+    /// null when it is for none. <paramref name="typing"/>: a text field has the focus. Cheap: meant for every press.
+    /// </summary>
+    ShortcutCommand? ShortcutFor(PressedKey press, bool typing);
+
+    /// <summary>
+    /// The shortcut settings ("format": "shortcut") of a plugin's settings form with the keys its settings
+    /// give, as the form has them now, in the schema's order. The form shows one only when it is here.
+    /// </summary>
+    IReadOnlyList<ShortcutRow> PluginShortcuts(string plugin, string settingsJson);
+
+    /// <summary>What comes of a key pressed in such a row, or of Use Default. It stores nothing.</summary>
+    ShortcutAnswer ChooseShortcut(string plugin, string settingsJson, ShortcutCommand command, ShortcutChoice choice);
+
     /// <summary>Reports what the store says about Jellyfesh Pro (store builds, at start and on every change).</summary>
     void SetStoreEntitlement(StoreEntitlement entitlement);
 

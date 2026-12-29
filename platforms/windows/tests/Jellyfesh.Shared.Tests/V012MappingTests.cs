@@ -125,4 +125,42 @@ public class V012MappingTests
 
     private static M.TrialChange Trial(F.TrialChange change) =>
         FfiMapping.ToModel(new F.TrialSnapshot(1, true, [change], null, null, false, false)).Changes.Single();
+
+    [Fact]
+    public void The_look_lists_the_shortcut_keys()
+    {
+        // Each key as the core shows it here; what is held and the key by itself are for the Mac's menus.
+        var look = Events<M.CoreEvent.Look>("Look")[0].State;
+        Assert.Equal(
+            [
+                new M.Shortcut(M.ShortcutCommand.Like, M.ShortcutGroup.Playback, [new M.ShortcutChord("Ctrl+Cmd+Shift+K", ["\u2303", "\u21e7", "\u2318", "K"], WhileTyping: true)], Changed: true),
+                new M.Shortcut(M.ShortcutCommand.Back, M.ShortcutGroup.Go, [new M.ShortcutChord("Esc", ["Esc"], WhileTyping: false), new M.ShortcutChord("Alt+Left", ["Alt", "\u2190"], WhileTyping: false)], Changed: false),
+                new M.Shortcut(M.ShortcutCommand.Queue, M.ShortcutGroup.View, [], Changed: false),
+            ],
+            look.Shortcuts!);
+        Assert.Empty(FfiMapping.ToModel(FfiLook() with { Shortcuts = null }).Shortcuts!);
+    }
+
+    [Fact]
+    public void Every_shortcut_command_and_reason_has_the_cores_name()
+    {
+        Assert.Equal(Enum.GetNames<F.ShortcutCommand>(), Enum.GetNames<M.ShortcutCommand>()); // in the same order: the one to show them in
+        Assert.Equal(Enum.GetNames<F.ShortcutGroup>(), Enum.GetNames<M.ShortcutGroup>());
+        Assert.All(Enum.GetValues<F.ShortcutCommand>(), c => Assert.Equal(c, FfiMapping.ToFfi(FfiMapping.ToModel(c))));
+        foreach (var reason in Enum.GetValues<F.ShortcutRefusal>())
+        {
+            var answer = Assert.IsType<M.ShortcutAnswer.Refused>(FfiMapping.ToModel(new F.ShortcutAnswer.Refused(null, reason)));
+            Assert.Equal(reason == F.ShortcutRefusal.Browser ? "System" : reason.ToString(), answer.Reason.ToString());
+        }
+    }
+
+    private static F.LookSnapshot FfiLook()
+    {
+        using var contract = Contract.Read("ffi-types.json");
+        var look = contract.RootElement.GetProperty("samples").EnumerateArray()
+            .Where(s => s.GetProperty("name").GetString() == "Event")
+            .Select(s => s.GetProperty("json"))
+            .First(j => j.GetProperty("type").GetString() == "Look");
+        return Assert.IsType<F.Event.Look>(look.Deserialize(F.JellyfeshJsonContext.Default.Event)).Snapshot;
+    }
 }

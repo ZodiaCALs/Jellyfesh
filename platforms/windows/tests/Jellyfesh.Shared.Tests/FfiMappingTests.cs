@@ -53,6 +53,9 @@ public class FfiMappingTests
                 "TemplateEdit" => FfiMapping.ToFfi(EditOf(json.Deserialize(F.JellyfeshJsonContext.Default.TemplateEdit)!)),
                 "TrackQuery" => FfiMapping.ToFfi(new M.TrackQuery()),
                 "CoreConfig" => json.Deserialize(F.JellyfeshJsonContext.Default.CoreConfig)!,
+                "ShortcutRow" => FfiMapping.ToModel(json.Deserialize(F.JellyfeshJsonContext.Default.ShortcutRow)!),
+                "ShortcutChoice" => RoundTripChoice(json),
+                "ShortcutAnswer" => FfiMapping.ToModel(json.Deserialize(F.JellyfeshJsonContext.Default.ShortcutAnswer)!),
                 _ => throw new Xunit.Sdk.XunitException($"unmapped sample {name}"),
             };
             Assert.NotNull(model);
@@ -389,6 +392,20 @@ public class FfiMappingTests
         var again = JsonSerializer.Serialize(FfiMapping.ToFfi(model), F.JellyfeshJsonContext.Default.Command);
         using var a = JsonDocument.Parse(again);
         Assert.True(JsonEquivalent(json, a.RootElement), $"{json.GetRawText()}\n{again}");
+        return model;
+    }
+
+    private static M.ShortcutChoice RoundTripChoice(JsonElement json)
+    {
+        M.ShortcutChoice model = json.Deserialize(F.JellyfeshJsonContext.Default.ShortcutChoice) switch
+        {
+            F.ShortcutChoice.Press { Key: var k } => new M.ShortcutChoice.Press(new M.PressedKey(k.Key, k.Ctrl, k.Cmd, k.Alt, k.Shift, k.Shifted, k.Latin)),
+            F.ShortcutChoice.NoKey => new M.ShortcutChoice.NoKey(),
+            F.ShortcutChoice.Reset => new M.ShortcutChoice.Reset(),
+            var other => throw new Xunit.Sdk.XunitException($"unknown choice {other}"),
+        };
+        using var again = JsonDocument.Parse(JsonSerializer.Serialize(FfiMapping.ToFfi(model), F.JellyfeshJsonContext.Default.ShortcutChoice));
+        Assert.True(JsonEquivalent(json, again.RootElement), $"{json.GetRawText()}\n{again.RootElement.GetRawText()}");
         return model;
     }
 
