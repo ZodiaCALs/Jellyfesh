@@ -1092,6 +1092,13 @@ ADR-0044. *(core)*
   shuffles its first 5,000 songs: "Shuffling the first 5,000 songs.". Play,
   and a song chosen, start at once as before. The library's lists already
   shuffle whole.
+* **A busy source makes a list wait, not end** (v0.1.2, ADR-0053). The songs that
+  came play, and the same notice says under its count "{service} is busy. The rest
+  will load by itself." (or that it can't be reached). When a list ends early all the
+  same, the notice says how many songs are in the queue, has **Load the Rest** and goes
+  by itself after 10 seconds. Never an alert: "Playback Problem" is only for what stops
+  the music. States and words in four languages:
+  [`busy-sources.md`](busy-sources.md). *(core)*
 * **Rows round with their card.** A row whose hover or playing fill reaches
   its card's edge takes the card's corner (the card clips it, or the first
   and last rows take the card's radius less their inset): never a second,

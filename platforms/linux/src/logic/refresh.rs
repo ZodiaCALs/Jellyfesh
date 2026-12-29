@@ -75,6 +75,7 @@ mod tests {
             limit: 5_000,
             done,
             capped,
+            notice: None,
         }
     }
 

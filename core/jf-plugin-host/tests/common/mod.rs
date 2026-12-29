@@ -237,6 +237,7 @@ pub fn test_limits() -> Limits {
     Limits {
         wall: Duration::from_secs(3),
         wall_login: Duration::from_secs(5),
+        pacing: Duration::from_secs(2),
         ..Limits::default()
     }
 }

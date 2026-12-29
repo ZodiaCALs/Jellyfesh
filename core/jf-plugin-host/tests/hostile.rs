@@ -5,7 +5,7 @@ mod common;
 use std::time::Duration;
 
 use common::*;
-use jf_plugin_host::{CallError, HostError, Limits, SecretStore};
+use jf_plugin_host::{CallError, HostError, Limits, PluginHost, SecretStore};
 use serde_json::json;
 
 const SPIN: &str = "org.jellyfesh.test.spin";
@@ -497,7 +497,9 @@ fn secrets_cannot_cross_plugin_namespaces() {
 }
 
 /// The per-plugin request rate (`max_rps`) holds: requests beyond it wait
-/// for a token and are refused when none comes before the deadline.
+/// for a token, and are refused once a call has waited as long as it may.
+/// They have run out of time then: the service was not asked, so nothing
+/// says that it is busy.
 #[test]
 fn the_rate_limit_holds() {
     let env = Env::new();
@@ -506,15 +508,89 @@ fn the_rate_limit_holds() {
     let page = recv(env.host.browse(NET, None, page(1))).unwrap();
     let text = &page.items[0].title;
     let numbers: Vec<u32> = text.split(' ').filter_map(|w| w.parse().ok()).collect();
-    let (sent, refused) = (numbers[0], numbers[1]);
-    let wall = test_limits().wall.as_secs() as u32;
-    assert!(sent <= 2 + 2 * wall, "{text}");
-    assert_eq!(sent + refused, 50, "{text}");
+    let (sent, refused, busy) = (numbers[0], numbers[1], numbers[2]);
+    let pacing = test_limits().pacing.as_secs() as u32;
+    assert!(sent >= 2 && sent <= 3 + 2 * pacing, "{text}");
+    assert_eq!((sent + refused, busy), (50, 0), "{text}");
     assert_eq!(
         server.count("/ping") as u32,
         sent,
         "the server saw only the admitted requests"
     );
+}
+
+/// Waiting for the request rate is not the call's own time: here it takes
+/// longer than a call may, and the call goes on.
+#[test]
+fn waiting_for_the_rate_limit_is_not_the_calls_own_time() {
+    let env = Env::with_limits(Limits {
+        wall: Duration::from_millis(1500),
+        pacing: Duration::from_secs(30),
+        ..test_limits()
+    });
+    let server = TestServer::start(|_| Response::new(200, "pong"));
+    env.install("net-attacker", &net_manifest(20), NET, Some(&server.url()));
+    let (page, elapsed) = timed(|| recv(env.host.browse(NET, None, page(1))));
+    assert_eq!(page.unwrap().items[0].title, "sent 50 refused 0 busy 0");
+    // The first 20 at once, then 20 a second.
+    assert!(elapsed >= Duration::from_millis(1400), "took {elapsed:?}");
+}
+
+/// How long the service asks to be left alone reaches the caller beside the
+/// plugin's answer, which has no room for it.
+#[test]
+fn a_busy_service_says_how_long_to_wait() {
+    let env = Env::new();
+    let server = TestServer::start(|request| match request.path() {
+        "/seconds" => Response::new(429, "").header("retry-after", "7"),
+        "/date" => Response::new(503, "").header("retry-after", "Mon, 28 Dec 2026 07:28:00 GMT"),
+        _ => Response::new(200, "pong").header("retry-after", "99"),
+    });
+    env.install("net-attacker", &net_manifest(20), NET, Some(&server.url()));
+    for (path, answer) in [("/date", "ok 503 0"), ("/ping", "ok 200 4")] {
+        assert_eq!(attack(&env, &format!("{{server}}{path}")), answer);
+        assert_eq!(env.host.retry_after(NET), None, "{path}");
+    }
+    assert_eq!(attack(&env, "{server}/seconds"), "ok 429 0");
+    let left = env.host.retry_after(NET).expect("the service named a time");
+    assert!(
+        left > Duration::from_secs(5) && left <= Duration::from_secs(7),
+        "{left:?}"
+    );
+    assert_eq!(env.host.retry_after("example.nobody"), None);
+}
+
+/// Calls made for the background run after the ones the person waits for,
+/// whichever came first, and in their own order.
+#[test]
+fn background_calls_let_the_others_go_first() {
+    let env = Env::new();
+    let server = TestServer::start(|request| {
+        let mut response = Response::new(200, "pong");
+        if request.path() == "/running" {
+            response.delay = Duration::from_millis(400);
+        }
+        response
+    });
+    env.install("net-attacker", &net_manifest(20), NET, Some(&server.url()));
+    let ask = |host: &PluginHost, path: &str| host.search(NET, &format!("{{server}}{path}"), any(), page(1));
+    let later = env.host.in_background();
+    let running = ask(&later, "/running");
+    while server.count("/running") == 0 {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let replies = [
+        running,
+        ask(&later, "/later-1"),
+        ask(&later, "/later-2"),
+        ask(&env.host, "/now-1"),
+        ask(&env.host, "/now-2"),
+    ];
+    for reply in replies {
+        assert!(recv(reply).is_ok());
+    }
+    let order: Vec<String> = server.requests().iter().map(|r| r.path().to_owned()).collect();
+    assert_eq!(order, ["/running", "/now-1", "/now-2", "/later-1", "/later-2"]);
 }
 
 /// Bytes that are not a component, a core module, a truncated component

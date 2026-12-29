@@ -48,6 +48,7 @@ pub mod timing;
 mod trial;
 mod types;
 mod update;
+mod waits;
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -78,6 +79,7 @@ pub use jf_session::{HistoryEntry, RepeatMode, SourceTrack, TrackRef};
 pub use network::address_is_local;
 pub use timing::{DisplayClock, LyricsBar, lyrics_bar};
 pub use types::*;
+pub use waits::Waits;
 
 use actor::{Actor, Msg, Shared};
 use jf_library::Library;

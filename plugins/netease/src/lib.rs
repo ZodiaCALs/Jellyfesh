@@ -27,9 +27,13 @@
 //! official client gets them from a server-side list of commands).
 //! Tested only against a mock server written from the research, not yet
 //! against the live service.
+//!
+//! What was read is kept for a while ([`kept`], 0.0.14, ADR-0053): playing a
+//! list, opening it again and the page beside it ask for nothing twice.
 
 mod api;
 mod items;
+mod kept;
 mod login;
 
 use jf_plugin_sdk::prelude::*;
@@ -94,7 +98,7 @@ const HEARTBEAT: &str = "/openapi/music/basic/song/play/intelligence/get";
 /// What Jellyfesh shows as the lyrics' source.
 const LYRICS_FROM: &str = "Lyrics from NetEase Cloud Music";
 /// Items on a Discover shelf.
-const SHELF: u32 = 20;
+const SHELF: usize = 20;
 
 /// How a search record reads as an item.
 type Reader = fn(&Value) -> Option<Item>;
@@ -360,8 +364,7 @@ fn library_playlists(page: &PageRequest) -> Result<PlaylistPage> {
     loop {
         let (id, title, path) = LISTS[list];
         let want = limit - entries.len() as u32;
-        let data = api::call(path, &json!({ "limit": want, "offset": offset }))?;
-        let found = page_of(&data, offset, want, &yours(title), items::playlist)?;
+        let found = playlists(title, path, offset, want)?;
         let owned = id == "created";
         entries.extend(found.items.into_iter().map(|item| PlaylistEntry {
             item,
@@ -382,32 +385,57 @@ fn library_playlists(page: &PageRequest) -> Result<PlaylistPage> {
     }
 }
 
+/// A page of one of the account's lists of playlists.
+fn playlists(title: &str, path: &str, offset: u32, limit: u32) -> Result<ItemPage> {
+    kept::page(&format!("{path} {offset} {limit}"), kept::ACCOUNT_MS, || {
+        let data = api::call(path, &json!({ "limit": limit, "offset": offset }))?;
+        page_of(&data, offset, limit, &yours(title), items::playlist)
+    })
+}
+
+/// The first playlists of one of these lists, for Discover: as the app's
+/// Playlists page read them a moment ago, whatever it asked for, else as it
+/// will read them.
+fn first_playlists(title: &str, path: &str) -> Result<ItemPage> {
+    let enough = |page: &ItemPage| page.items.len() >= SHELF || page.next.is_none();
+    match kept::page_starting(&format!("{path} 0 "), kept::ACCOUNT_MS).filter(enough) {
+        Some(page) => Ok(page),
+        None => playlists(title, path, 0, PAGE_MAX),
+    }
+}
+
 /// The liked songs' playlist (NetEase's red-heart playlist, which every
 /// account has): its id, and how many songs NetEase says it holds. An error
 /// in plain words when the answer names no playlist.
 fn liked_playlist() -> Result<(String, Option<u64>)> {
-    let data = api::call(STAR, &json!({}))?;
-    items::liked(&data).ok_or_else(|| {
-        jf_plugin_sdk::warn!(
-            "NetEase's liked-songs answer names no playlist: {}",
-            items::shape(&data)
-        );
-        PluginError::service("NetEase Cloud Music didn't say which playlist holds your liked songs.")
+    kept::liked(|| {
+        let data = api::call(STAR, &json!({}))?;
+        items::liked(&data).ok_or_else(|| {
+            jf_plugin_sdk::warn!(
+                "NetEase's liked-songs answer names no playlist: {}",
+                items::shape(&data)
+            );
+            PluginError::service("NetEase Cloud Music didn't say which playlist holds your liked songs.")
+        })
     })
 }
 
 /// A page of a playlist's songs; an error, not an empty page, when NetEase
 /// said the playlist holds songs from `offset` on (`said`) but sent none.
 fn songs(playlist: &str, offset: u32, limit: u32, what: &str, said: Option<u64>) -> Result<ItemPage> {
-    let data = api::call(
-        SONGS,
-        &json!({ "playlistId": playlist, "limit": limit, "offset": offset }),
-    )?;
-    let page = page_of(&data, offset, limit, what, items::song)?;
-    if page.items.is_empty() && said.is_some_and(|n| n > u64::from(offset)) {
-        return Err(unreadable(what, &data));
-    }
-    Ok(page)
+    // With another number of songs than before, it is another list.
+    let name = format!("{playlist} {said:?} {offset} {limit}");
+    kept::page(&name, kept::LIST_MS, || {
+        let data = api::call(
+            SONGS,
+            &json!({ "playlistId": playlist, "limit": limit, "offset": offset }),
+        )?;
+        let page = page_of(&data, offset, limit, what, items::song)?;
+        if page.items.is_empty() && said.is_some_and(|n| n > u64::from(offset)) {
+            return Err(unreadable(what, &data));
+        }
+        Ok(page)
+    })
 }
 
 /// A page of the liked songs (newest like first, as NetEase keeps them).
@@ -437,7 +465,8 @@ fn discover_shelves() -> Result<Vec<Shelf>> {
     let mut shelves = Vec::new();
     // Liked songs that cannot be read leave their shelf out (the error is
     // logged, and shown where they are listed: Favourites, the folder).
-    let liked = optional(liked_songs(0, SHELF).map(|page| page.items), LIKED.1)?;
+    let shelf = |page: ItemPage| page.items.into_iter().take(SHELF).collect::<Vec<_>>();
+    let liked = optional(liked_songs(0, PAGE_MAX).map(shelf), LIKED.1)?;
     if !liked.is_empty() {
         shelves.push(Shelf {
             id: "liked".into(),
@@ -448,10 +477,7 @@ fn discover_shelves() -> Result<Vec<Shelf>> {
         });
     }
     for (id, title, path) in LISTS {
-        let listed = api::call(path, &json!({ "limit": SHELF, "offset": 0 }))
-            .and_then(|data| page_of(&data, 0, SHELF, &yours(title), items::playlist))
-            .map(|page| page.items);
-        let listed = optional(listed, title)?;
+        let listed = optional(first_playlists(title, path).map(shelf), title)?;
         if !listed.is_empty() {
             shelves.push(Shelf {
                 id: id.into(),
@@ -551,6 +577,7 @@ impl Plugin for NetEase {
     fn logout() -> Result<()> {
         // No revocation is documented; the host deletes the tokens, the App ID
         // and the private key from the keystore.
+        kept::forget();
         Ok(())
     }
 
@@ -574,25 +601,29 @@ impl Plugin for NetEase {
                     .iter()
                     .find(|(id, _, _)| *id == node.id)
                     .ok_or(PluginError::NotFound)?;
-                let data = api::call(path, &json!({ "limit": limit, "offset": offset }))?;
-                page_of(&data, offset, limit, &yours(title), items::playlist)
+                playlists(title, path, offset, limit)
             }
             ItemKind::Playlist => songs(&node.id, offset, limit, "this playlist's songs", None),
             ItemKind::Album => {
                 let album = node.id.strip_prefix(items::ALBUM).unwrap_or(&node.id);
-                let data = api::call(
-                    ALBUM_SONGS,
-                    &json!({ "albumId": album, "limit": limit, "offset": offset }),
-                )?;
-                page_of(&data, offset, limit, "this album's songs", items::song)
+                let name = format!("album {album} {offset} {limit}");
+                kept::page(&name, kept::LIST_MS, || {
+                    let data = api::call(
+                        ALBUM_SONGS,
+                        &json!({ "albumId": album, "limit": limit, "offset": offset }),
+                    )?;
+                    page_of(&data, offset, limit, "this album's songs", items::song)
+                })
             }
             // The popular songs are one list: whether NetEase pages it is
             // not known.
             ItemKind::Artist if offset == 0 => {
                 let artist = node.id.strip_prefix(items::ARTIST).unwrap_or(&node.id);
-                let data = api::call(ARTIST_SONGS, &json!({ "artistId": artist }))?;
-                let page = page_of(&data, 0, limit, "this artist's popular songs", items::song)?;
-                Ok(ItemPage { next: None, ..page })
+                kept::page(&format!("artist {artist}"), kept::LIST_MS, || {
+                    let data = api::call(ARTIST_SONGS, &json!({ "artistId": artist }))?;
+                    let page = page_of(&data, 0, limit, "this artist's popular songs", items::song)?;
+                    Ok(ItemPage { next: None, ..page })
+                })
             }
             ItemKind::Artist => Ok(ItemPage::new(Vec::new())),
             _ => Err(PluginError::NotFound),
@@ -623,13 +654,15 @@ impl Plugin for NetEase {
             return Ok(ItemPage::new(Vec::new()));
         }
         let limit = page.limit.clamp(1, FOR_YOU);
-        let data = api::call(DAILY, &json!({ "limit": limit, "qualityFlag": false }))?;
-        let Some(list) = items::listing(&data) else {
-            return Err(unreadable("your daily recommendations", &data));
-        };
-        Ok(ItemPage::new(
-            list.iter().filter_map(items::song).take(limit as usize).collect(),
-        ))
+        kept::page(&format!("daily {limit}"), kept::DAILY_MS, || {
+            let data = api::call(DAILY, &json!({ "limit": limit, "qualityFlag": false }))?;
+            let Some(list) = items::listing(&data) else {
+                return Err(unreadable("your daily recommendations", &data));
+            };
+            Ok(ItemPage::new(
+                list.iter().filter_map(items::song).take(limit as usize).collect(),
+            ))
+        })
     }
 
     /// Radio (API 1.5): songs like one of the account's songs, from
@@ -663,8 +696,10 @@ impl Plugin for NetEase {
         if item.kind != ItemKind::Track || item.id.is_empty() {
             return Ok(None);
         }
-        let data = api::call(LYRIC, &json!({ "songId": item.id }))?;
-        Ok(lyric_payload(&data))
+        kept::lyrics(&item.id, || {
+            let data = api::call(LYRIC, &json!({ "songId": item.id }))?;
+            Ok(lyric_payload(&data))
+        })
     }
 
     fn details(item: Item) -> Result<ItemDetails> {

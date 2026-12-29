@@ -2,7 +2,7 @@
 name = "jf-community-netease"
 description = "NetEase Cloud Music (Unofficial): a community source plugin for Jellyfesh, on the web player's weapi endpoints. Not made or endorsed by NetEase."
 # The plugin's own version: keep it equal to `version` in manifest.toml.
-version = "0.1.6"
+version = "0.1.7"
 edition.workspace = true
 rust-version.workspace = true
 authors.workspace = true
@@ -25,7 +25,8 @@ mock-service = []
 jf-plugin-sdk.workspace = true
 jf-community-common.workspace = true
 serde.workspace = true
-serde_json.workspace = true
+# `raw_value`: a long list is read song by song from the answer's own text, not as one big tree of values.
+serde_json = { workspace = true, features = ["raw_value"] }
 
 [dev-dependencies]
 jf-plugin-host.workspace = true

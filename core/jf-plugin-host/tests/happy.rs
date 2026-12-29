@@ -278,6 +278,27 @@ fn host_imports_work() {
     assert_eq!(posted.header("user-agent"), Some("Jellyfesh"));
 }
 
+/// What a plugin keeps in its memory (answers it read a while ago) is gone
+/// after a refresh; what it stored stays, and so do its settings.
+#[test]
+fn a_refresh_clears_a_plugins_memory_and_nothing_else() {
+    let (env, _server) = echo_env();
+    let ask = |command: &str| {
+        titles(&env.host, ECHO, &format!("do:{command}"))
+            .pop()
+            .unwrap_or_default()
+    };
+    assert_eq!(ask("memo:an old answer"), "kept");
+    assert_eq!(ask("kv-put:kept on disk"), "stored");
+    assert_eq!(ask("memo"), "an old answer");
+    env.host.refresh(ECHO);
+    assert_eq!(ask("memo"), "");
+    assert_eq!(ask("kv-read"), "kept on disk");
+    recv(env.host.search(ECHO, "x", any(), page(5))).expect("it still knows its server");
+    // Nothing to do for a plugin that is not there.
+    env.host.refresh("example.nobody");
+}
+
 #[test]
 fn settings_are_validated_stored_and_delivered() {
     let env = Env::new();

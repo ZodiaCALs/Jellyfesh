@@ -566,14 +566,34 @@ fn refresh_and_whole_lists_cross_the_ffi() {
         limit: 5_000,
         done: true,
         capped: true,
+        notice: None,
     };
     check::<jf::CollectionLoadingUpdate, CollectionLoadingUpdate>(loading.clone());
     assert_eq!(
         json(&Event::from(jf::Event::CollectionLoading(std::sync::Arc::new(
-            loading
+            loading.clone()
         )))),
-        r#"{"type":"CollectionLoading","update":{"request":8,"loaded":5000,"total":5200,"limit":5000,"done":true,"capped":true}}"#
+        r#"{"type":"CollectionLoading","update":{"request":8,"loaded":5000,"total":5200,"limit":5000,"done":true,"capped":true,"notice":null}}"#
     );
+    // What a list waits for (v0.1.2, ADR-0053); an update without it still reads.
+    let waiting = jf::CollectionLoadingUpdate {
+        done: false,
+        capped: false,
+        notice: Some(jf::ListNotice::Busy {
+            service: "Example Source".into(),
+        }),
+        ..loading
+    };
+    check::<jf::CollectionLoadingUpdate, CollectionLoadingUpdate>(waiting.clone());
+    assert_eq!(
+        json(&CollectionLoadingUpdate::from(waiting)),
+        r#"{"request":8,"loaded":5000,"total":5200,"limit":5000,"done":false,"capped":false,"notice":{"type":"Busy","service":"Example Source"}}"#
+    );
+    let before: CollectionLoadingUpdate = serde_json::from_str(
+        r#"{"request":1,"loaded":2,"total":null,"limit":3,"done":false,"capped":false}"#,
+    )
+    .unwrap();
+    assert_eq!(before.notice, None);
 }
 
 fn name_picker_templates() -> [&'static str; 4] {

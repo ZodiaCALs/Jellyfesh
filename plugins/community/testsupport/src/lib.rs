@@ -54,6 +54,9 @@ pub fn component(dir: &Path, package: &str, features: &[&str]) -> Vec<u8> {
         .arg("--target-dir")
         .arg(build_dir())
         .env("CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS", flags.trim())
+        // Optimised a little: the host limits a call's own time, and unoptimised code reads a list
+        // of a thousand songs too slowly on a busy machine.
+        .env("CARGO_PROFILE_DEV_OPT_LEVEL", "1")
         .stdout(Stdio::piped())
         .stderr(Stdio::inherit());
     if !features.is_empty() {

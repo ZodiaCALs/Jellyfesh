@@ -21,12 +21,15 @@ use jf_engine::{
     PlaybackAnchor, ReplayGainInfo, ReplayGainMode, TrackInfo, monotonic_now_ns,
 };
 use jf_library::{Library, LibraryWatcher, ScanProgress, ScanReport};
+use jf_plugin_host::patience::Patience;
 use jf_plugin_host::{ImageRef, Item};
 use jf_session::{Advance, PlaybackState, Queue, QueueItem, SessionStore, SourceTrack, TrackRef};
 
 use crate::CoreError;
 use crate::remote::{self, Op};
-use crate::sources::{self, Answer, Bundled, Ctx, Done, SearchJob, Sources, SourcesMsg, Then};
+use crate::sources::{
+    self, Answer, Bundled, Ctx, Done, Left, Loading, Rest, SearchJob, Sources, SourcesMsg, Then,
+};
 use crate::types::{
     ArtworkRef, Collection, Command, CommandId, Config, DevicesSnapshot, DownloadsPaused, DownloadsSnapshot,
     Event, ExternalPlayer, HueSource, LyricsSnapshot, LyricsSource, NowPlaying, PlaybackSnapshot,
@@ -275,10 +278,8 @@ pub(crate) struct Actor {
     /// the Download sheet chose) that were made library roots in this run.
     downloads_roots: Vec<PathBuf>,
     downloads_version: u64,
-    /// A source collection whose first pages play while the rest arrives:
-    /// its request and its queue entries so far. It stops growing once none
-    /// of them is queued (the queue was replaced).
-    growing: Option<(CommandId, Vec<u64>)>,
+    /// A source collection whose first pages play while the rest arrives.
+    growing: Option<Growing>,
     /// The playing source song reopened at a new streaming level: its start
     /// is the same listen going on.
     reopening: Option<u64>,
@@ -286,14 +287,31 @@ pub(crate) struct Actor {
     radio: crate::radio::Radio,
     /// Refreshes waiting for parts the actor hears about (ADR-0044).
     refreshes: Vec<PendingRefresh>,
-    /// A Shuffle gathering a source's whole list (ADR-0044): its request,
-    /// and what stops it.
-    gathering: Option<(CommandId, jf_plugin_host::Cancel)>,
+    /// A source's list on its way to replace the queue (a Shuffle's whole
+    /// list, ADR-0044; the first page of another): its request, and what
+    /// stops it.
+    gathering: Option<(CommandId, Loading)>,
+    /// Lists on their way for something else (Play Last, a download, a
+    /// playlist, AI Sorting), by request.
+    collecting: HashMap<CommandId, Loading>,
     /// Looks being tried (ADR-0046), never saved.
     trial: Option<crate::trial::Trial>,
     trial_version: u64,
     /// The appearance plugin's look for tried settings, while it is asked.
     trial_look: trial::TrialLook,
+}
+
+/// A source's list whose first songs play while the rest of it comes.
+#[derive(Debug)]
+struct Growing {
+    request: CommandId,
+    /// Its queue entries so far. It stops growing once none of them is
+    /// queued (the queue was replaced).
+    uids: Vec<u64>,
+    loading: Loading,
+    /// What is left, while its source does not answer (ADR-0053): it is asked
+    /// for with the next song, or when the person says so.
+    left: Option<Left>,
 }
 
 /// A page's Refresh waiting for parts the actor hears about (ADR-0044):
@@ -764,6 +782,7 @@ impl Actor {
             radio,
             refreshes: Vec::new(),
             gathering: None,
+            collecting: HashMap::new(),
             trial: None,
             trial_version: 0,
             trial_look: trial::TrialLook::default(),
@@ -905,6 +924,9 @@ impl Actor {
 
     fn on_command(&mut self, id: CommandId, cmd: Command) {
         if let Err(e) = self.apply(id, cmd) {
+            // A list it asked for is not on its way.
+            self.gathering.take_if(|(request, _)| *request == id);
+            self.collecting.remove(&id);
             self.shared.emit(Event::CommandFailed {
                 id,
                 error: e.to_string(),
@@ -1116,14 +1138,14 @@ impl Actor {
                     };
                     return self.start_remote(&plugin, op);
                 }
-                let cancel = self.start_gathering(id, start, shuffle);
+                let loading = self.start_gathering(id);
                 self.sources.fetch_collection(
                     id,
                     plugin,
                     node,
                     item_kind,
                     Then::Play { start, shuffle },
-                    cancel,
+                    loading,
                 )?;
             }
             Command::PlayCollection {
@@ -1134,9 +1156,9 @@ impl Actor {
                 if self.is_remote(&plugin) {
                     return Err(self.remote_queue_refusal(&plugin));
                 }
-                let cancel = self.start_gathering(id, start, shuffle);
+                let loading = self.start_gathering(id);
                 self.sources
-                    .fetch_liked_songs(id, plugin, Then::Play { start, shuffle }, cancel)?;
+                    .fetch_liked_songs(id, plugin, Then::Play { start, shuffle }, loading)?;
             }
             Command::EnqueueCollection {
                 collection:
@@ -1150,13 +1172,14 @@ impl Actor {
                 if self.is_remote(&plugin) {
                     return Err(self.remote_queue_refusal(&plugin));
                 }
+                let loading = self.start_collecting(id);
                 self.sources.fetch_collection(
                     id,
                     plugin,
                     node,
                     item_kind,
                     Then::Enqueue { play_next },
-                    None,
+                    loading,
                 )?;
             }
             Command::EnqueueCollection {
@@ -1166,8 +1189,9 @@ impl Actor {
                 if self.is_remote(&plugin) {
                     return Err(self.remote_queue_refusal(&plugin));
                 }
+                let loading = self.start_collecting(id);
                 self.sources
-                    .fetch_liked_songs(id, plugin, Then::Enqueue { play_next }, None)?;
+                    .fetch_liked_songs(id, plugin, Then::Enqueue { play_next }, loading)?;
             }
             Command::PlayCollection {
                 collection,
@@ -1288,13 +1312,14 @@ impl Actor {
                     return Err(self.remote_playlist_refusal(&plugin));
                 }
                 self.require_playlist(playlist)?;
+                let loading = self.start_collecting(id);
                 self.sources.fetch_collection(
                     id,
                     plugin,
                     node,
                     item_kind,
                     Then::AddToPlaylist { playlist },
-                    None,
+                    loading,
                 )?;
             }
             Command::AddCollectionToPlaylist {
@@ -1305,8 +1330,9 @@ impl Actor {
                     return Err(self.remote_playlist_refusal(&plugin));
                 }
                 self.require_playlist(playlist)?;
+                let loading = self.start_collecting(id);
                 self.sources
-                    .fetch_liked_songs(id, plugin, Then::AddToPlaylist { playlist }, None)?;
+                    .fetch_liked_songs(id, plugin, Then::AddToPlaylist { playlist }, loading)?;
             }
             Command::AddCollectionToPlaylist {
                 id: playlist,
@@ -1498,11 +1524,7 @@ impl Actor {
             Command::StartRadio => self.start_radio()?,
             Command::StopRadio => self.stop_radio(),
             Command::Refresh { page } => self.refresh(id, page)?,
-            Command::CancelCollectionLoading { request } => {
-                if self.gathering.as_ref().is_some_and(|(r, _)| *r == request) {
-                    self.stop_gathering();
-                }
-            }
+            Command::CancelCollectionLoading { request } => self.cancel_loading(request),
             Command::TrySettings { settings } => self.try_settings(&settings),
             Command::TryPluginSettings {
                 id: plugin,
@@ -1521,6 +1543,7 @@ impl Actor {
                 if back {
                     let read = self.pro.network_back();
                     self.pro_settled(read);
+                    self.go_on_loading(false);
                 }
                 // Downloads wait while the network is off (or metered, with Wi-Fi Only).
                 self.downloads_follow_network();
@@ -1544,7 +1567,8 @@ impl Actor {
                 if name.trim().is_empty() {
                     return Err(CoreError::Library(jf_library::LibraryError::EmptyPlaylistName));
                 }
-                self.sources.copy_playlist(id, plugin, playlist, name)?;
+                let loading = self.start_collecting(id);
+                self.sources.copy_playlist(id, plugin, playlist, name, loading)?;
             }
             Command::Download { target, choices } => self.download(id, target, choices.map(|c| *c))?,
             Command::CancelDownload { id: download } => {
@@ -2179,7 +2203,7 @@ impl Actor {
             let Some(item) = self.shared.read_queue().current() else {
                 break;
             };
-            match self.resolve(&item) {
+            match self.resolve(&item, false) {
                 Ok(Resolution::Ready(play)) => {
                     if self.buffering_uid != Some(item.uid) {
                         self.set_buffering(None);
@@ -2347,8 +2371,14 @@ impl Actor {
     /// source track is resolved ahead (so gapless joins and crossfades work
     /// across source tracks) and armed once its URL is there.
     fn lookahead(&mut self) -> Option<PlayItem> {
-        let item = self.shared.read_queue().peek_next(Advance::Auto)?;
-        match self.resolve(&item) {
+        let (current, item) = {
+            let q = self.shared.read_queue();
+            (q.current_uid(), q.peek_next(Advance::Auto))
+        };
+        // Streams of entries that were next, or were passed over, are not wanted any more.
+        self.sources
+            .only_resolve(&[current, item.as_ref().map(|i| i.uid)]);
+        match self.resolve(&item?, true) {
             Ok(Resolution::Ready(play)) => Some(play),
             Ok(Resolution::Pending) | Err(_) => None,
         }
@@ -2387,6 +2417,7 @@ impl Actor {
         self.pending_start = None;
         self.set_buffering(None);
         self.armed_next = None;
+        self.sources.only_resolve(&[]);
         self.anchor = stopped_anchor(self.anchor.track_generation);
         self.publish_playback();
         self.set_now_playing(None);
@@ -2503,6 +2534,8 @@ impl Actor {
         }
         self.failures = 0;
         self.status = Status::Playing;
+        // A list whose source did not answer: its rest is asked for again (ADR-0053).
+        self.go_on_loading(false);
         // Reopened at a new streaming level: the same listen goes on.
         let reopened = self.reopening.take() == Some(id);
 
@@ -2607,7 +2640,7 @@ impl Actor {
     /// Resolves a queue entry to the engine's play item and display data. A
     /// source track is `Pending` until its plugin has given its stream URL
     /// (asking for it the first time).
-    fn resolve(&mut self, item: &QueueItem) -> Result<Resolution, CoreError> {
+    fn resolve(&mut self, item: &QueueItem, later: bool) -> Result<Resolution, CoreError> {
         match &item.track {
             TrackRef::Source(track) => {
                 if let Some(path) = self.shared.finished.file(&track.plugin, &track.id) {
@@ -2618,7 +2651,7 @@ impl Actor {
                     };
                     return Ok(Resolution::Ready(self.resolve_local(&file)?.0));
                 }
-                match self.sources.stream(item.uid, track)? {
+                match self.sources.stream(item.uid, track, later)? {
                     Some(source) => Ok(Resolution::Ready(source_play_item(item.uid, track, source))),
                     None => Ok(Resolution::Pending),
                 }
@@ -2870,17 +2903,13 @@ impl Actor {
                 self.publish_sources(false);
             }
             SourcesMsg::Resolved { uid, asked, result } => self.on_resolved(uid, asked, result),
-            SourcesMsg::Collection { id, then, .. }
-                if matches!(
-                    then,
-                    Then::Play {
-                        start: 0,
-                        shuffle: true
-                    }
-                ) && !self.gathering.as_ref().is_some_and(|(r, _)| *r == id) =>
-            {
-                // A Shuffle's list, gathered after something else replaced the
-                // queue or it was cancelled: not wanted any more (ADR-0044).
+            SourcesMsg::Collection {
+                id,
+                then: Then::Play { .. },
+                ..
+            } if !self.gathering.as_ref().is_some_and(|(r, _)| *r == id) => {
+                // A list that came after something else replaced the queue,
+                // or after it was cancelled: not wanted any more (ADR-0044).
             }
             SourcesMsg::Collection {
                 id,
@@ -2889,35 +2918,40 @@ impl Actor {
                 result,
                 more,
             } => {
-                if matches!(
-                    then,
-                    Then::Play {
-                        start: 0,
-                        shuffle: true
+                let loading = match then {
+                    Then::Play { .. } => self.gathering.take().map(|(_, loading)| loading),
+                    _ => self.collecting.remove(&id),
+                };
+                let uids = match self.queue_collection(&plugin, then, result) {
+                    Ok(uids) => uids.filter(|_| more),
+                    Err(e) => {
+                        self.shared.emit(Event::CommandFailed {
+                            id,
+                            error: e.to_string(),
+                        });
+                        None
                     }
-                ) {
-                    // The Shuffle's whole list is in: nothing gathers now.
-                    self.gathering = None;
-                }
-                match self.queue_collection(&plugin, then, result) {
-                    Ok(uids) => {
-                        if more && let Some(uids) = uids {
-                            self.growing = Some((id, uids));
-                        }
+                };
+                match (uids, loading) {
+                    (Some(uids), Some(loading)) => {
+                        self.growing = Some(Growing {
+                            request: id,
+                            uids,
+                            loading,
+                            left: None,
+                        });
                     }
-                    Err(e) => self.shared.emit(Event::CommandFailed {
-                        id,
-                        error: e.to_string(),
-                    }),
+                    // It is in, or nothing of it plays: nothing more of it is wanted.
+                    (_, Some(loading)) => self.stop_loading(id, &loading),
+                    (_, None) => {}
                 }
             }
             SourcesMsg::CollectionMore {
                 id,
                 plugin,
                 items,
-                done,
-                error,
-            } => self.collection_more(id, &plugin, &items, done, error),
+                rest,
+            } => self.collection_more(id, &plugin, &items, rest),
             SourcesMsg::LibraryList {
                 plugin,
                 account,
@@ -2937,6 +2971,7 @@ impl Actor {
                 name,
                 result,
             } => {
+                self.collecting.remove(&request);
                 if let Err(e) = self.save_playlist_copy(request, &plugin, &name, result) {
                     self.shared.emit(Event::CommandFailed {
                         id: request,
@@ -2952,7 +2987,7 @@ impl Actor {
         &mut self,
         uid: u64,
         asked: StreamingQuality,
-        result: Result<(HttpSource, crate::sources::StreamFacts), String>,
+        result: Result<(HttpSource, crate::sources::StreamFacts), crate::sources::NoStream>,
     ) {
         let current = self.shared.read_queue().current_uid();
         if asked != self.sources.level() {
@@ -2976,6 +3011,15 @@ impl Actor {
             self.radio_entry_failed(uid);
         }
         if self.pending_start == Some(uid) && current == Some(uid) {
+            if let Err(error) = &result
+                && error.busy
+            {
+                // Paused meanwhile: Play asks again.
+                if self.status == Status::Playing {
+                    self.source_stayed_busy(&error.text);
+                }
+                return;
+            }
             if let Err(error) = result {
                 // Like a file that cannot be opened: say why, move on.
                 self.pending_start = None;
@@ -2986,7 +3030,7 @@ impl Actor {
                     .map(|i| describe(&i.track))
                     .unwrap_or_default();
                 self.shared.emit(Event::Error {
-                    message: format!("skipping {what}: {error}"),
+                    message: format!("skipping {what}: {}", error.text),
                 });
                 self.failures += 1;
                 if self.failures > self.shared.read_queue().len() {
@@ -3020,6 +3064,50 @@ impl Actor {
         }
     }
 
+    /// The current entry's service was busy for a minute (ADR-0053). Its other
+    /// songs would fare no better, so none of them is tried in its place: the
+    /// next entry that needs another service, or none, plays. Without one the
+    /// music stops here, and Play asks again.
+    fn source_stayed_busy(&mut self, why: &str) {
+        self.pending_start = None;
+        let (what, other) = {
+            let q = self.shared.read_queue();
+            let Some(current) = q.current() else {
+                return;
+            };
+            let TrackRef::Source(busy) = &current.track else {
+                return;
+            };
+            let other = q.up_next(q.len()).into_iter().find(|entry| match &entry.track {
+                TrackRef::Source(track) => {
+                    track.plugin != busy.plugin
+                        || self.shared.finished.file(&track.plugin, &track.id).is_some()
+                }
+                TrackRef::Library(_) | TrackRef::File(_) => true,
+            });
+            (describe(&current.track), other)
+        };
+        let message = match other {
+            Some(_) => format!("skipping {what}: {why}"),
+            None => format!("{what} did not start. {why}"),
+        };
+        self.shared.emit(Event::Error { message });
+        let Some(other) = other else {
+            self.stop_playback(Status::Stopped);
+            return;
+        };
+        let _ = self.shared.write_queue().jump_to(other.uid);
+        self.queue_changed();
+        if self.status == Status::Playing
+            && let Err(e) = self.start_current()
+        {
+            self.shared.emit(Event::Error {
+                message: e.to_string(),
+            });
+            self.stop_playback(Status::Stopped);
+        }
+    }
+
     // ---- AI Sorting (ADR-0030) --------------------------------------------
 
     /// GroupSongs: a library collection is resolved here, a source's is
@@ -3037,21 +3125,23 @@ impl Actor {
             item_kind,
         } = &collection
         {
+            let loading = self.start_collecting(id);
             self.sources.fetch_collection(
                 id,
                 plugin.clone(),
                 node.clone(),
                 *item_kind,
                 Then::Group { by },
-                None,
+                loading,
             )?;
-            self.sorting.set_pending(collection.clone());
+            self.sorting.set_pending(id, collection.clone());
             return Ok(());
         }
         if let Collection::LikedSongs { plugin } = &collection {
+            let loading = self.start_collecting(id);
             self.sources
-                .fetch_liked_songs(id, plugin.clone(), Then::Group { by }, None)?;
-            self.sorting.set_pending(collection.clone());
+                .fetch_liked_songs(id, plugin.clone(), Then::Group { by }, loading)?;
+            self.sorting.set_pending(id, collection.clone());
             return Ok(());
         }
         let playlist = matches!(collection, Collection::Playlist { .. });
@@ -3321,47 +3411,96 @@ impl Actor {
     /// More of a source collection that started playing joins its queue,
     /// unless the queue was replaced meanwhile. A failed page ends it; what
     /// came stays queued.
-    fn collection_more(
-        &mut self,
-        id: CommandId,
-        plugin: &str,
-        items: &[Item],
-        done: bool,
-        error: Option<String>,
-    ) {
-        let Some((request, mut uids)) = self.growing.take() else {
+    fn collection_more(&mut self, id: CommandId, plugin: &str, items: &[Item], rest: Option<Rest>) {
+        // An earlier collection's page: the one growing now goes on.
+        let Some(mut growing) = self.growing.take_if(|g| g.request == id) else {
             return;
         };
-        if request != id {
-            // An earlier collection's page: the one growing now goes on.
-            self.growing = Some((request, uids));
-            return;
-        }
-        let queued = {
-            let q = self.shared.read_queue();
-            uids.iter().any(|uid| q.get(*uid).is_some())
-        };
-        if !queued {
-            return; // the queue was replaced: the rest is not wanted
-        }
         let tracks = sources::collection_more(plugin, items);
-        if !tracks.is_empty() {
-            let added = self.shared.write_queue().extend_arriving(tracks);
-            uids.extend(added);
+        let added = !tracks.is_empty();
+        if added {
+            growing
+                .uids
+                .extend(self.shared.write_queue().extend_arriving(tracks));
+        }
+        match rest {
+            None => {}
+            Some(Rest::Coming) => self.growing = Some(growing),
+            Some(Rest::Left(left)) => {
+                growing.left = Some(left);
+                self.growing = Some(growing);
+            }
+        }
+        if added {
             self.queue_changed();
             self.rearm();
         }
-        if let Some(error) = error {
-            self.shared.emit(Event::Error {
-                message: format!(
-                    "Only part of the list could be loaded from {}: {error}",
-                    self.sources.display_name(plugin)
-                ),
-            });
+    }
+
+    /// Goes on with the list that plays, if its source did not answer the
+    /// last time (ADR-0053): by itself with the next song and when the network
+    /// is back, or because the person `asked` for it (Load the Rest, any
+    /// Refresh).
+    fn go_on_loading(&mut self, asked: bool) {
+        if let Some(growing) = &mut self.growing
+            && let Some(left) = &growing.left
+            && (asked || left.by_itself)
+            && self
+                .sources
+                .go_on(growing.request, &left.reading, &growing.loading, asked)
+        {
+            growing.left = None;
         }
-        if !done {
-            self.growing = Some((request, uids));
+    }
+
+    /// Stops the list that grows once none of its songs is queued.
+    fn check_growing(&mut self) {
+        let replaced = self.growing.as_ref().is_some_and(|growing| {
+            let q = self.shared.read_queue();
+            !growing.uids.iter().any(|uid| q.get(*uid).is_some())
+        });
+        if replaced && let Some(growing) = self.growing.take() {
+            self.stop_loading(growing.request, &growing.loading);
         }
+    }
+
+    /// `CancelCollectionLoading`: stops the list that `request` loads,
+    /// whatever it is for. What is queued stays.
+    fn cancel_loading(&mut self, request: CommandId) {
+        if self.gathering.as_ref().is_some_and(|(r, _)| *r == request) {
+            self.stop_gathering();
+        } else if let Some(growing) = self.growing.take_if(|g| g.request == request) {
+            self.stop_loading(request, &growing.loading);
+        } else if let Some(loading) = self.collecting.remove(&request) {
+            self.stop_loading(request, &loading);
+            self.sorting.drop_pending(request);
+        }
+    }
+
+    /// Stops a list being read. The apps hear that it is over, if they show
+    /// that it loads.
+    fn stop_loading(&self, request: CommandId, loading: &Loading) {
+        loading.cancel.cancel();
+        if loading.is_shown() {
+            self.shared.emit(Event::CollectionLoading(Arc::new(
+                crate::types::CollectionLoadingUpdate {
+                    request,
+                    loaded: 0,
+                    total: None,
+                    limit: jf_plugin_host::gather::SONGS,
+                    done: true,
+                    capped: false,
+                    notice: None,
+                },
+            )));
+        }
+    }
+
+    /// What stops a list that is read for something else than playing it.
+    fn start_collecting(&mut self, id: CommandId) -> Loading {
+        let loading = Loading::default();
+        self.collecting.insert(id, loading.clone());
+        loading
     }
 
     // ---- publishing and persistence ----------------------------------
@@ -3438,6 +3577,7 @@ impl Actor {
     }
 
     fn queue_changed(&mut self) {
+        self.check_growing();
         self.publish_queue();
         if self.config.persist_session && self.save_due.is_none() {
             self.save_due = Some(Instant::now() + SAVE_DEBOUNCE);
@@ -3701,13 +3841,14 @@ impl Actor {
             } => {
                 self.sources.check_download(&plugin)?;
                 self.keep_download_choices(choices.as_ref());
+                let loading = self.start_collecting(request);
                 self.sources.fetch_collection(
                     request,
                     plugin,
                     id,
                     item_kind,
                     Then::Download { choices },
-                    None,
+                    loading,
                 )
             }
         }
@@ -4063,6 +4204,7 @@ impl Actor {
     /// it; `Event::Refreshed` follows once every part has answered.
     fn refresh(&mut self, id: CommandId, page: crate::types::RefreshPage) -> Result<(), CoreError> {
         use crate::types::RefreshPage;
+        self.go_on_loading(true);
         match page {
             // The library's own lists: the apps read them again.
             RefreshPage::Songs | RefreshPage::Home { for_you: false } => self.refreshed(id, None),
@@ -4084,6 +4226,9 @@ impl Actor {
             }
             RefreshPage::ForYou | RefreshPage::Home { for_you: true } => {
                 let covered = self.for_you_covered();
+                for source in &covered {
+                    self.refresh_plugin(&source.plugin);
+                }
                 let start = self.for_you.refresh_everything(&covered, unix_ms());
                 self.start_for_you(start);
                 self.refreshes.push(PendingRefresh {
@@ -4098,6 +4243,7 @@ impl Actor {
             RefreshPage::Albums | RefreshPage::Artists | RefreshPage::Playlists | RefreshPage::Favourites => {
                 let mut lists = Vec::new();
                 for (plugin, ..) in self.sources.library_sources() {
+                    self.refresh_plugin(&plugin);
                     match self.sources.fetch_library(&plugin) {
                         Ok(()) => {
                             self.source_lists.loading(&plugin);
@@ -4113,8 +4259,16 @@ impl Actor {
                 });
                 self.publish_source_library();
             }
-            RefreshPage::Search { query, scope } => self.search(id, query, &scope, true)?,
-            RefreshPage::Discover { source } => self.discover(id, source, true)?,
+            RefreshPage::Search { query, scope } => {
+                for (plugin, _) in self.sources.search_plugins() {
+                    self.refresh_plugin(&plugin);
+                }
+                self.search(id, query, &scope, true)?;
+            }
+            RefreshPage::Discover { source } => {
+                self.refresh_plugin(&source);
+                self.discover(id, source, true)?;
+            }
             RefreshPage::Source {
                 plugin,
                 node,
@@ -4122,6 +4276,14 @@ impl Actor {
             } => self.sources.refresh_browse(id, plugin, node, item_kind)?,
         }
         Ok(())
+    }
+
+    /// A Refresh asks the service: nothing that its plugin keeps in memory
+    /// answers it (ADR-0053).
+    fn refresh_plugin(&self, plugin: &str) {
+        if let Some(host) = self.shared.host() {
+            host.refresh(plugin);
+        }
     }
 
     fn refreshed(&self, request: CommandId, error: Option<String>) {
@@ -4158,37 +4320,19 @@ impl Actor {
         }
     }
 
-    /// A Shuffle with no song chosen (`start` 0) gathers its source's whole
-    /// list first: what stops it, and it is the gathering now.
-    fn start_gathering(
-        &mut self,
-        id: CommandId,
-        start: usize,
-        shuffle: bool,
-    ) -> Option<jf_plugin_host::Cancel> {
-        if !(shuffle && start == 0) {
-            return None;
-        }
-        let cancel = jf_plugin_host::Cancel::new();
-        self.gathering = Some((id, cancel.clone()));
-        Some(cancel)
+    /// A source's list is to replace the queue: what stops it, and it is the
+    /// one gathering now.
+    fn start_gathering(&mut self, id: CommandId) -> Loading {
+        let loading = Loading::default();
+        self.gathering = Some((id, loading.clone()));
+        loading
     }
 
-    /// Stops the Shuffle gathering its list, if one is: the queue stays as it
-    /// is, and the apps hear it is done.
+    /// Stops the list on its way to the queue, if there is one: the queue
+    /// stays as it is.
     fn stop_gathering(&mut self) {
-        if let Some((request, cancel)) = self.gathering.take() {
-            cancel.cancel();
-            self.shared.emit(Event::CollectionLoading(Arc::new(
-                crate::types::CollectionLoadingUpdate {
-                    request,
-                    loaded: 0,
-                    total: None,
-                    limit: jf_plugin_host::gather::SONGS,
-                    done: true,
-                    capped: false,
-                },
-            )));
+        if let Some((request, loading)) = self.gathering.take() {
+            self.stop_loading(request, &loading);
         }
     }
 
@@ -5242,6 +5386,7 @@ fn spawn_media_worker(
                 job = newer;
             }
             let uid = job.uid();
+            let mut lyrics_later = None;
             let bytes = match job {
                 MediaJob::Local {
                     uid,
@@ -5296,43 +5441,24 @@ fn spawn_media_worker(
                     artwork_url,
                     end_ms,
                 } => {
-                    let found = sources.as_ref().and_then(|ctx| ctx.lyrics(&plugin, &item));
-                    // Made lyrics show synced only where the source's content policy allows it.
-                    let sync_allowed = sources
-                        .as_ref()
-                        .and_then(|ctx| ctx.host.plugin(&plugin))
-                        .is_none_or(|info| info.content_policy.lyrics_sync);
-                    let own_synced = found
-                        .as_ref()
-                        .is_some_and(|(doc, synced)| *synced && doc.timing != jf_lyrics::Timing::Unsynced);
-                    let made_lyrics = (sync_allowed && !own_synced)
-                        .then(|| made.get(&crate::made::source_identity(&plugin, &item.id)))
-                        .flatten();
-                    let lyrics = match (found, made_lyrics) {
-                        (_, Some((doc, meta))) => LyricsSnapshot {
-                            uid,
-                            timeline: Some(doc.timeline_until(end_ms)),
-                            doc: Some(doc),
-                            source: Some(LyricsSource::Made {
-                                plugin: meta.plugin,
-                                engine: meta.engine,
-                            }),
-                        },
-                        (Some((doc, synced)), None) => LyricsSnapshot {
-                            uid,
-                            // Unsynced (content policy): no timeline to follow.
-                            timeline: synced.then(|| doc.timeline_until(end_ms)),
-                            doc: Some(doc),
-                            source: Some(LyricsSource::Plugin(plugin.clone())),
-                        },
-                        (None, None) => LyricsSnapshot {
-                            uid,
-                            doc: None,
-                            timeline: None,
-                            source: None,
-                        },
+                    let song = SourceSong {
+                        uid,
+                        plugin: plugin.clone(),
+                        item: item.clone(),
+                        end_ms,
                     };
-                    let _ = tx.send(Msg::Media(MediaMsg::Lyrics(Box::new(lyrics))));
+                    let found = sources
+                        .as_ref()
+                        .map(|ctx| ctx.lyrics(&plugin, &item, &mut Patience::none(), || false));
+                    match found {
+                        // A busy source: its lyrics may still come, after the picture.
+                        Some(Err(_)) => lyrics_later = Some(song),
+                        found => {
+                            let found = found.and_then(|f| f.ok().flatten());
+                            let lyrics = song.lyrics(sources.as_deref(), &made, found);
+                            let _ = tx.send(Msg::Media(MediaMsg::Lyrics(Box::new(lyrics))));
+                        }
+                    }
                     if !rx.is_empty() {
                         continue; // another track already: its artwork matters
                     }
@@ -5393,9 +5519,78 @@ fn spawn_media_worker(
                 fluid: t.fluid,
             };
             let _ = tx.send(Msg::Media(MediaMsg::Theme(Box::new(snapshot))));
+            if let (Some(song), Some(ctx)) = (lyrics_later, &sources) {
+                // Until another song plays.
+                let found = ctx.lyrics_later(&song.plugin, &song.item, || !rx.is_empty());
+                if rx.is_empty() {
+                    let lyrics = song.lyrics(Some(ctx.as_ref()), &made, found);
+                    let _ = tx.send(Msg::Media(MediaMsg::Lyrics(Box::new(lyrics))));
+                }
+            }
         }
     })?;
     Ok(jobs)
+}
+
+/// A source's song whose lyrics are wanted.
+struct SourceSong {
+    uid: u64,
+    plugin: String,
+    item: Box<Item>,
+    /// Where the song ends, for the last line.
+    end_ms: Option<u32>,
+}
+
+impl SourceSong {
+    /// Its lyrics: the plugin's (`found`, and whether they may be synced), or the ones AI Lyrics
+    /// made where those are better.
+    fn lyrics(
+        self,
+        sources: Option<&Ctx>,
+        made: &crate::made::MadeLyrics,
+        found: Option<(jf_lyrics::LyricDoc, bool)>,
+    ) -> LyricsSnapshot {
+        let SourceSong {
+            uid,
+            plugin,
+            item,
+            end_ms,
+        } = self;
+        // Made lyrics show synced only where the source's content policy allows it.
+        let sync_allowed = sources
+            .and_then(|ctx| ctx.host.plugin(&plugin))
+            .is_none_or(|info| info.content_policy.lyrics_sync);
+        let own_synced = found
+            .as_ref()
+            .is_some_and(|(doc, synced)| *synced && doc.timing != jf_lyrics::Timing::Unsynced);
+        let made_lyrics = (sync_allowed && !own_synced)
+            .then(|| made.get(&crate::made::source_identity(&plugin, &item.id)))
+            .flatten();
+        match (found, made_lyrics) {
+            (_, Some((doc, meta))) => LyricsSnapshot {
+                uid,
+                timeline: Some(doc.timeline_until(end_ms)),
+                doc: Some(doc),
+                source: Some(LyricsSource::Made {
+                    plugin: meta.plugin,
+                    engine: meta.engine,
+                }),
+            },
+            (Some((doc, synced)), None) => LyricsSnapshot {
+                uid,
+                // Unsynced (content policy): no timeline to follow.
+                timeline: synced.then(|| doc.timeline_until(end_ms)),
+                doc: Some(doc),
+                source: Some(LyricsSource::Plugin(plugin)),
+            },
+            (None, None) => LyricsSnapshot {
+                uid,
+                doc: None,
+                timeline: None,
+                source: None,
+            },
+        }
+    }
 }
 
 /// Used by tests and the CLI: true when `path` looks like audio the engine
