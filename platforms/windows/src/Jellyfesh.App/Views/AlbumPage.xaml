@@ -11,10 +11,12 @@
     xmlns:shell="using:Jellyfesh.App.Shell"
     xmlns:th="using:Jellyfesh.App.Theming">
 
+    <!-- Top: stretched over its page, a list of a few rows would show its footer at the page's foot. -->
     <ListView
         x:Name="TrackList"
         x:Uid="Album_Tracks"
         Padding="{x:Bind Layout.ScrollPadding, Mode=OneWay}"
+        VerticalAlignment="Top"
         AutomationProperties.Name="Tracks"
         IsItemClickEnabled="True"
         ItemClick="OnTrackClick"

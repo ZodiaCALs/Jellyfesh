@@ -12,11 +12,13 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
+        <!-- Top: stretched over its page, a list of a few rows would show its footer at the page's foot. -->
         <ListView
             x:Name="FavoriteList"
             x:Uid="Favorites_List"
             Grid.RowSpan="2"
             Padding="{x:Bind Layout.ListPadding, Mode=OneWay}"
+            VerticalAlignment="Top"
             AutomationProperties.Name="Favourites"
             IsItemClickEnabled="True"
             ItemClick="OnTrackClick"

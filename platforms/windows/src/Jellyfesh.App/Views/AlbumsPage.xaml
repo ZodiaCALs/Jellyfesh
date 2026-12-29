@@ -18,11 +18,13 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
+        <!-- Top: stretched over its page, a list of a few rows would show its footer at the page's foot. -->
         <GridView
             x:Name="AlbumGrid"
             x:Uid="Albums_Grid"
             Grid.RowSpan="2"
             Padding="{x:Bind Layout.ListPadding, Mode=OneWay}"
+            VerticalAlignment="Top"
             AutomationProperties.Name="Albums"
             IsItemClickEnabled="True"
             ItemClick="OnAlbumClick"
