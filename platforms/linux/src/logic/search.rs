@@ -167,8 +167,9 @@ impl SearchState {
         &self.query
     }
 
-    /// The search command whose answers are shown.
-    pub fn request(&self) -> Option<CommandId> {
+    /// The search command whose answers are shown (for the tests).
+    #[cfg(test)]
+    fn request(&self) -> Option<CommandId> {
         self.request
     }
 

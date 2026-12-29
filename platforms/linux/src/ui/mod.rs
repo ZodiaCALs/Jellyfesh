@@ -40,6 +40,7 @@ mod pro;
 mod prosignin;
 mod quality;
 mod radio;
+mod rowhearts;
 mod rows;
 mod shortcuts;
 mod songheart;

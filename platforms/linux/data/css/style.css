@@ -758,6 +758,21 @@ window.jf-window .settings-section list.boxed-list > row:not(:last-child) {
   opacity: 1;
 }
 
+/* A closed row within an open one (Customize's Sidebar and Home) keeps its
+ * closed arrow: libadwaita's rule for an open row turns every arrow in it. */
+row.expander:checked row.expander:not(:checked) image.expander-row-arrow {
+  color: inherit;
+  opacity: 0.55;
+}
+
+row.expander:checked row.expander:not(:checked) image.expander-row-arrow:dir(ltr) {
+  -gtk-icon-transform: rotate(0.5turn);
+}
+
+row.expander:checked row.expander:not(:checked) image.expander-row-arrow:dir(rtl) {
+  -gtk-icon-transform: rotate(-0.5turn);
+}
+
 .settings-section .block-help {
   font-size: 13px;
   color: {{ink.ink-70}};
@@ -1152,6 +1167,18 @@ window.jf-window.phone .search-results {
   padding: {{space.s1}} 2px {{space.s3}};
 }
 
+/* A card keeps 8 px of its own around its cover (.card-tile). In a shelf and
+ * among a page's albums that room reaches past the column, so the first
+ * cover starts where the heading above it does. */
+.shelf-scroll {
+  margin: 0 -10px;
+}
+
+.album-flow,
+.shelf-grid {
+  margin: 0 -8px;
+}
+
 /* The grid's rows fill its height: the title holds the space above them
  * and the page's end the space below (`TitledScroll`). */
 .album-grid {
@@ -1537,6 +1564,10 @@ art {
   background-color: {{glass.cloud-soft}};
   color: {{ink.ink-30}};
   border-radius: {{artwork.radius-list}};
+}
+
+art.round {
+  border-radius: 9999px;
 }
 
 /* A cover's shadow-2 with less blur: under covers of a phone's size GTK would
@@ -2213,6 +2244,12 @@ seekbar {
 
 .panel-head {
   padding: 0 {{space.s3}} {{space.s2}};
+}
+
+/* "Playing from Radio" starts under Up Next, and Stop Radio ends under Clear
+ * Queue and the rows' last buttons. */
+.radio-banner {
+  padding: 0 {{space.s3}};
 }
 
 .queue-panel,

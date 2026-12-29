@@ -517,16 +517,19 @@ impl Preview {
         match picture {
             Picture::SystemTheme => {
                 // Light, and dark below the diagonal from the top end
-                // corner, as the Mac's System picture.
-                self.app_window(snapshot, &colors(false, None), dw, dh);
-                let half = gsk::PathBuilder::new();
-                half.move_to(dw, 0.0);
-                half.line_to(dw, dh);
-                half.line_to(0.0, dh);
-                half.close();
-                snapshot.push_fill(&half.to_path(), gsk::FillRule::Winding);
-                self.app_window(snapshot, &colors(true, None), dw, dh);
-                snapshot.pop();
+                // corner, as the Mac's System picture. Each half draws only
+                // its own side: light under the dark one would show around
+                // its rounded corners.
+                for (dark, corner) in [(false, (0.0, 0.0)), (true, (dw, dh))] {
+                    let half = gsk::PathBuilder::new();
+                    half.move_to(dw, 0.0);
+                    half.line_to(corner.0, corner.1);
+                    half.line_to(0.0, dh);
+                    half.close();
+                    snapshot.push_fill(&half.to_path(), gsk::FillRule::Winding);
+                    self.app_window(snapshot, &colors(dark, None), dw, dh);
+                    snapshot.pop();
+                }
             }
             Picture::Theme(dark) => self.app_window(snapshot, &colors(dark, None), dw, dh),
             Picture::Artwork | Picture::BlurredCover | Picture::Misty | Picture::Fluid => {

@@ -132,7 +132,7 @@ pub fn fill(into: &gtk::Box, sections: &[Section<'_>]) {
                         next: None,
                         total: list.total,
                     };
-                    crate::ui::pages::search::render_group(into, &group, None);
+                    crate::ui::pages::search::render_group(into, &group);
                     if list.entries.is_empty() && list.loading && list.error.is_none() && !waiting {
                         waiting = true;
                         into.append(&loading());

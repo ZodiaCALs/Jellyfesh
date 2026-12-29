@@ -275,6 +275,12 @@ impl Art {
     /// A circle instead of a rounded square (mini-player, artists).
     pub fn set_round(&self, round: bool) {
         self.imp().round.set(round);
+        // The ground under the cover is round with it.
+        if round {
+            self.add_css_class("round");
+        } else {
+            self.remove_css_class("round");
+        }
         self.queue_draw();
     }
 
