@@ -23,7 +23,7 @@
   import { miniPlayerEntries, nowPlayingMenu, playingHeart, playingNames } from '../lib/items';
   import { crossfade } from '../lib/motion';
   import { t } from '../lib/i18n/index.svelte';
-  import { LyricsBarClock, showsLyricsBar } from '../lib/state/lyricsBar.svelte';
+  import { LyricsBarClock, timedLyrics } from '../lib/state/lyricsBar.svelte';
   import { toast } from '../lib/state/toast.svelte';
   import DeviceButton from './DeviceButton.svelte';
   import Icon from './Icon.svelte';
@@ -48,19 +48,18 @@
   /** The rows' heart for the song playing (none for a dropped file). */
   const heart = $derived(row ? (void app.collections.revision, playingHeart(app, row, toast)) : null);
 
-  const lyrics = $derived(player.lyrics.status === 'ready' ? player.lyrics.lyrics : null);
-  const showsBar = $derived(showsLyricsBar(settings.value.show_lyrics_bar, lyrics));
+  const lyrics = $derived(
+    settings.value.show_lyrics_bar && player.lyrics.status === 'ready' ? timedLyrics(player.lyrics.lyrics) : null,
+  );
   const clock = new LyricsBarClock();
   $effect(() => {
-    const timeline = showsBar && lyrics ? lyrics.timeline : null;
+    const followed = lyrics;
     const anchor = player.anchor;
-    untrack(() => clock.set(timeline, anchor));
+    untrack(() => clock.set(followed, anchor));
   });
   $effect(() => clock.setActive(active));
   $effect(() => () => clock.destroy());
-  const barLine = $derived(
-    showsBar && lyrics && !player.waitingForPlay && clock.bar.line !== null ? (lyrics.doc.lines[clock.bar.line] ?? null) : null,
-  );
+  const barLine = $derived(player.waitingForPlay ? null : clock.line);
   /** The artist and the album as links, unless the line being sung or "Press play" replaces them. */
   const names = $derived(row && !barLine && !player.waitingForPlay ? (void app.sources.revision, playingNames(app, row)) : null);
   const translation = $derived.by(() => {
@@ -80,10 +79,8 @@
             {/each}
           </span>
           <span class="title">{row.title}</span>
-          {#if barLine && lyrics}
-            <span class="lyric-line" lang={lyrics.doc.language ?? undefined}>
-              <LyricsBarLine line={barLine} {clock} wordTimed={lyrics.doc.timing === 'word'} reduced={theme.reducedMotion} />
-            </span>
+          {#if barLine}
+            <span class="lyric-line"><LyricsBarLine {clock} reduced={theme.reducedMotion} /></span>
             {#if translation}<span class="translation">{translation}</span>{/if}
           {:else if !names}
             <span class="second">{second}</span>
@@ -96,8 +93,8 @@
         {/if}
         <span class="heart-slot">
           {#if heart}
-            <button class="heart" class:on={heart.on} aria-label={heart.label} title={heart.hint} onclick={heart.toggle}>
-              <Icon name={heart.on ? 'heart-filled' : 'heart'} size={18} />
+            <button class="icon-button in-row heart" class:on={heart.on} aria-label={heart.label} title={heart.hint} onclick={heart.toggle}>
+              <Icon name={heart.on ? 'heart-filled' : 'heart'} />
             </button>
           {/if}
         </span>
@@ -108,20 +105,20 @@
       </div>
       <div class="end">
         {#if app.radio.on}
-          <button class="tool" aria-label={t('Playing from Radio')} title={t('Playing from Radio')} onclick={() => nav.openNowPlaying('queue')}>
+          <button class="icon-button in-bar" aria-label={t('Playing from Radio')} title={t('Playing from Radio')} onclick={() => nav.openNowPlaying('queue')}>
             <Icon name="radio" />
           </button>
         {/if}
         <QualityMenu />
         {#if desktopLyrics.waiting}
-          <button class="tool" aria-label={t('Show Desktop Lyrics')} title={t('Show Desktop Lyrics')} onclick={() => void desktopLyrics.show()}>
+          <button class="icon-button in-bar" aria-label={t('Show Desktop Lyrics')} title={t('Show Desktop Lyrics')} onclick={() => void desktopLyrics.show()}>
             <Icon name="external" />
           </button>
         {/if}
-        <button class="tool pane" aria-label={t('Lyrics')} title={t('Lyrics')} onclick={() => nav.openNowPlaying('lyrics')}>
+        <button class="icon-button in-bar pane" aria-label={t('Lyrics')} title={t('Lyrics')} onclick={() => nav.openNowPlaying('lyrics')}>
           <Icon name="lyrics" />
         </button>
-        <button class="tool pane" aria-label={t('Queue')} title={t('Queue')} onclick={() => nav.openNowPlaying('queue')}>
+        <button class="icon-button in-bar pane" aria-label={t('Queue')} title={t('Queue')} onclick={() => nav.openNowPlaying('queue')}>
           <Icon name="queue" />
         </button>
         {#if player.remote}<DeviceButton remote={player.remote} onchoose={() => {}} />{/if}
@@ -129,7 +126,7 @@
         <span class="volume-button"><VolumeButton /></span>
         {#if miniPlayer.supported}
           <button
-            class="tool mini-player"
+            class="icon-button in-bar mini-player"
             aria-label={miniPlayer.shown ? t('Close Mini Player') : t('Open Mini Player')}
             aria-pressed={miniPlayer.shown}
             title={miniPlayer.shown ? t('Close Mini Player') : t('Open Mini Player')}
@@ -138,7 +135,7 @@
             <Icon name="mini-player" />
           </button>
         {/if}
-        <Menu items={() => [...nowPlayingMenu(app, row, toast), ...miniPlayerEntries(app)]} label={t('More')} />
+        <Menu items={() => [...nowPlayingMenu(app, row, toast), ...miniPlayerEntries(app)]} label={t('More')} place="in-bar" />
       </div>
     </div>
   </div>
@@ -160,7 +157,8 @@
      gives way down to its 232 px before they shrink; the title's own weight stays 1, as a sum of
      weights under 1 would leave part of the shortfall unshrunk), then the transport to 340 px,
      then the title takes the rest. A grid gave the transport its 340 px first, leaving the title
-     112 px. The heart's 36 px (4 px apart, then 32 px) come on top of the lines' 112–280 px. */
+     112 px. The heart (4 px apart, then its 32 px, 44 under a finger) comes on top of the lines'
+     112–280 px. */
   .inner {
     display: flex;
     align-items: center;
@@ -172,10 +170,11 @@
   /* The first column: the artwork and lines (the button that opens Now Playing, a subgrid), the
      artist and album over its second line, and the heart. */
   .first {
+    --heart: 32px;
     flex: 1 1 316px;
     min-width: 148px;
     display: grid;
-    grid-template-columns: [art] auto [lines] minmax(0, 1fr) [heart] 36px;
+    grid-template-columns: [art] auto [lines] minmax(0, 1fr) [heart] calc(var(--jf-space-s1) + var(--heart));
     /* The lines in the middle rows, centred by the outer ones. Those start at 0, not auto, so the
        artwork spanning them doesn't grow them before the lines have their height. */
     grid-template-rows: minmax(0, 1fr) auto auto auto minmax(0, 1fr);
@@ -288,25 +287,12 @@
     align-self: center;
     justify-self: end;
     display: grid;
-    width: 32px;
+    width: var(--heart);
   }
-  .heart {
-    display: grid;
-    place-items: center;
-    width: 32px;
-    height: 32px;
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    background: transparent;
-    color: var(--jf-ink-50);
-    cursor: pointer;
-  }
-  .heart:hover {
-    background: var(--jf-fill-hover);
-    color: var(--jf-ink-90);
-  }
-  .heart.on {
-    color: var(--jf-accent-text);
+  @media (pointer: coarse) {
+    .first {
+      --heart: 44px;
+    }
   }
   .title {
     font-size: calc(14px * var(--jf-text-scale, 1));
@@ -358,22 +344,6 @@
     justify-content: flex-end;
     gap: 2px;
   }
-  .tool {
-    flex: none;
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    background: transparent;
-    color: var(--jf-ink-70);
-    cursor: pointer;
-  }
-  .tool:hover {
-    background: var(--jf-fill-hover);
-    color: var(--jf-ink-90);
-  }
   button:focus-visible {
     outline: none;
     box-shadow: var(--jf-elevation-focus);
@@ -383,10 +353,6 @@
     width: 132px;
     min-width: 44px;
   }
-  .tool[aria-pressed='true'] {
-    background: var(--jf-accent-soft);
-    color: var(--jf-accent-text);
-  }
   .volume-button {
     display: none;
     flex: none;
@@ -394,7 +360,7 @@
   /* Room for the title (v0.0.10): the title keeps at least its v0.0.9 room with the heart beside it
      (about 14 characters in a 1,000 px window). The tools fold in this order: below 1,100 px of
      bar the volume into its button (Ctrl+↑/↓ and the wheel over the button still change it); below
-     900 px the mini player button (More has Open Mini Player, and Ctrl+M); below 760 px, as in
+     900 px the mini player button (More has Open Mini Player, and it has a key); below 760 px, as in
      v0.0.9, Lyrics and Queue (Now Playing has both, and Ctrl+L and Ctrl+U); below 640 px the
      volume button. A 1,440 px window's bar (1,128 px beside the sidebar) has everything. */
   @container bar (max-width: 1099px) {

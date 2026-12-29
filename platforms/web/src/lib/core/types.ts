@@ -512,8 +512,9 @@ export interface SettingSpec {
   description?: string;
   default?: unknown;
   enum?: string[];
-  /** Profile 1.2: `color` is `#RRGGBB` (a colour well); profile 1.6: `font`, a font picker (ADR-0039). */
-  format?: 'uri' | 'email' | 'color' | 'font';
+  /** Profile 1.2: `color` is `#RRGGBB` (a colour well); profile 1.6: `font`, a font picker (ADR-0039);
+   *  profile 1.7: `shortcut`, the key of the command `x-jf-command` names (ADR-0052). */
+  format?: 'uri' | 'email' | 'color' | 'font' | 'shortcut';
   minLength?: number;
   maxLength?: number;
   minimum?: number;
@@ -527,7 +528,88 @@ export interface SettingSpec {
   uniqueItems?: boolean;
   /** Profile 1.2: consecutive settings with the same group share a heading. */
   'x-jf-group'?: string;
+  /** Profile 1.7, with `format: shortcut`: the command whose key it is. */
+  'x-jf-command'?: string;
 }
+
+// ---- shortcut keys (jf_plugin_model::shortcuts; ADR-0052) ---------------------------------------
+
+/** What a key can do (`ShortcutCommand`; the web has no Downloads). */
+export type ShortcutCommand =
+  | 'play_pause'
+  | 'stop'
+  | 'next'
+  | 'previous'
+  | 'skip_forward'
+  | 'skip_back'
+  | 'volume_up'
+  | 'volume_down'
+  | 'mute'
+  | 'shuffle'
+  | 'repeat'
+  | 'like'
+  | 'now_playing'
+  | 'lyrics'
+  | 'queue'
+  | 'translations'
+  | 'desktop_lyrics'
+  | 'mini_player'
+  | 'refresh'
+  | 'home'
+  | 'for_you'
+  | 'albums'
+  | 'artists'
+  | 'songs'
+  | 'playlists'
+  | 'favourites'
+  | 'search'
+  | 'sources'
+  | 'settings'
+  | 'back';
+
+export interface ShortcutChord {
+  /** The text that is stored (`Ctrl+Shift+K`); never shown. */
+  text: string;
+  /** The key caps to show, in order; only `Space` is a word to translate. */
+  caps: string[];
+  ctrl: boolean;
+  cmd: boolean;
+  alt: boolean;
+  shift: boolean;
+  key: string;
+  while_typing: boolean;
+}
+
+/** A command and the keys it has now: the one to show first; none when it has none. */
+export interface Shortcut {
+  command: ShortcutCommand;
+  group: 'playback' | 'view' | 'go';
+  chords: ShortcutChord[];
+  /** They are not the page's own. */
+  changed: boolean;
+}
+
+/** A shortcut setting's row in its plugin's form. */
+export interface ShortcutRow {
+  setting: string;
+  shortcut: Shortcut;
+}
+
+/** A setting to change, and its new value. */
+export interface ShortcutChange {
+  setting: string;
+  value: string;
+}
+
+export type ShortcutRefusal = 'unknown_key' | 'text_editing' | 'navigation' | 'system' | 'browser' | 'app';
+
+/** What comes of a key pressed in a row, or of Use Default. */
+export type ShortcutAnswer =
+  | { type: 'waiting' }
+  | { type: 'cancelled' }
+  | { type: 'done'; changes: ShortcutChange[] }
+  | { type: 'in_use'; chord: ShortcutChord; by: ShortcutCommand; changes: ShortcutChange[] }
+  | { type: 'refused'; chord: ShortcutChord | null; reason: ShortcutRefusal };
 
 export interface SettingsSchema {
   title?: string;
@@ -669,6 +751,9 @@ export type TrialChange =
   | 'Translation'
   | 'Romanization'
   | 'LyricsBar'
+  | 'LyricsGradual'
+  | 'Navigation'
+  | 'HomeLayout'
   | 'Plugin';
 
 /** Looks being tried (ADR-0046; jf-web's trial::TrialSnapshot, the core's Trial slice). */
@@ -723,7 +808,7 @@ export interface WebSettings {
   show_lyrics_bar: boolean;
   /** Desktop Lyrics: a Document Picture-in-Picture window, where the browser offers one; off by default. */
   desktop_lyrics: boolean;
-  /** Settings › Appearance › Mini Player (the core's; the web shows Show Lyrics Line only). */
+  /** Settings › Appearance › Mini Player (the core's; the web shows Layout, Size and Show Lyrics Line). */
   mini_player: MiniPlayerSettings;
   /** Settings › Downloads (ADR-0034 §4): the core's names and defaults. */
   downloads: WebDownloadSettings;
@@ -733,7 +818,22 @@ export interface WebSettings {
   vinyl: boolean;
   /** The welcome guide has been seen (ADR-0042); off by default, as in the core. */
   welcome_seen: boolean;
+  /** The plugin guide has been seen (ADR-0048); off by default, as in the core. */
+  plugin_guide_seen: boolean;
+  /** Opening Animation (ADR-0047); on by default. */
+  opening_animation: boolean;
+  /** Settings › Appearance › Layout › Navigation: where the places are in a wide window. */
+  navigation: Navigation;
+  /** Settings › Appearance › Layout › Home. */
+  home_layout: HomeLayout;
+  /** Settings › Appearance › Lyrics › Gradual Change (ADR-0051); on by default. */
+  lyrics_gradual: boolean;
 }
+
+/** Where the places are in a window 761 px or wider (ADR-0050). */
+export type Navigation = 'sidebar' | 'top_bar' | 'rail';
+/** How Home is laid out (ADR-0050). */
+export type HomeLayout = 'shelves' | 'compact';
 
 /** How far Radio reaches from the liked songs (ADR-0040), from Familiar to Adventurous. */
 export type RadioExplore = 'familiar' | 'balanced' | 'adventurous';
@@ -771,6 +871,63 @@ export interface MiniPlayerSettings {
   /** The lyrics bar's current line in the mini player; on by default. */
   show_lyrics_line: boolean;
   android_pip: boolean;
+  layout: MiniPlayerLayout;
+  /** The apps' own windows only: the web's is the browser's. */
+  shape: 'rounded' | 'square' | 'capsule';
+  size: MiniPlayerSize;
+  /** The size the person dragged, read with `custom`. */
+  width: number;
+  height: number;
+  /** The apps' own windows only (Jellyfesh Pro). */
+  hide_at_edge: boolean;
+}
+
+export type MiniPlayerLayout = 'card' | 'cover' | 'bar';
+export type MiniPlayerSize = 'small' | 'medium' | 'large' | 'custom';
+
+/** The mini player's window, every length resolved (jf-window's MiniWindow, ADR-0049). Text sizes are
+ *  before the look's text scale; what the web cannot do (the shape's corners, the screen's edge) it
+ *  leaves out. */
+export interface MiniWindow {
+  layout: MiniPlayerLayout;
+  shape: 'rounded' | 'square' | 'capsule';
+  width: number;
+  height: number;
+  limits: { min_width: number; min_height: number; max_width: number; max_height: number; square: boolean };
+  corner: number;
+  /** From the window's edges to the cover; 0 in the Cover layout. */
+  padding: number;
+  /** From the end edge to the lines and the buttons. */
+  end_padding: number;
+  /** How far what lies over the cover keeps from its edges (Cover layout). */
+  inset: number;
+  cover: number;
+  cover_corner: number;
+  /** Between the cover and the lines. */
+  gap: number;
+  /** One: "Title · Artist"; two: the title over the artist, whose place the line being sung takes;
+   *  three: the line being sung has its own. */
+  lines: 'one' | 'two' | 'three';
+  /** The line being sung has a place. */
+  lyrics: boolean;
+  /** Show Lyrics Line. */
+  lyrics_line: boolean;
+  title: number;
+  second: number;
+  lyric: number;
+  /** Diameters: play, previous and next, and Close; `glyph` is the drawing in play. */
+  play: number;
+  skip: number;
+  glyph: number;
+  close: number;
+  close_at: 'corner' | 'end' | 'top';
+  progress: 'line' | 'ring';
+  progress_width: number;
+  /** From the window's sides to the line's ends. */
+  progress_inset: number;
+  hide_at_edge: boolean;
+  corner_scale: number;
+  text_scale: number;
 }
 
 // ---- downloads (jf_web::download, jf_plugin_model::filenames::template; ADR-0034) --------------

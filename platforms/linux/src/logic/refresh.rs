@@ -1,9 +1,10 @@
 //! Refresh and whole lists (ADR-0044): what each place's Refresh asks the
-//! core to reload, and what the notice of a Shuffle that gathers a source's
-//! whole list says. The core does the reloading and the gathering; this only
-//! decides what to ask for and what to show.
+//! core to reload, and what the notice of a source's whole list being gathered
+//! says, also when its service is busy (ADR-0053). The core does the reloading,
+//! the gathering and the waiting; this only decides what to ask for and what to
+//! show.
 
-use jf_core::{CollectionLoadingUpdate, RefreshPage};
+use jf_core::{CollectionLoadingUpdate, ListNotice, RefreshPage};
 
 use crate::logic::nav::Section;
 
@@ -34,13 +35,44 @@ pub fn search(query: &str, scope: jf_core::SearchScope) -> Option<RefreshPage> {
     })
 }
 
-/// What the gathering notice says.
+/// How many songs of a list came, and of how many when the source says.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Count {
+    pub loaded: usize,
+    pub of: Option<usize>,
+}
+
+/// What a list that still loads waits for: its service, by its name.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Waits {
+    /// "{service} is busy. The rest will load by itself."
+    Busy(String),
+    /// "{service} can’t be reached. The rest will load by itself."
+    Unreachable(String),
+}
+
+/// Why a list ended before its last song.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Ended {
+    /// The service kept it waiting: "The rest will load when the next song
+    /// starts."
+    Waiting,
+    /// "{service}: {error}", in the source's words.
+    Failed { service: String, error: String },
+}
+
+/// What the gathering notice says (docs/busy-sources.md).
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Gathering {
-    /// "Loading Songs… {loaded}", with Cancel.
-    Loading(usize),
-    /// "Loading Songs… {loaded} of {total}", with Cancel.
-    LoadingOf(usize, usize),
+    /// "Loading Songs… {loaded} of {total}", with Cancel, and what the list
+    /// waits for under it; that alone while nothing came yet.
+    Loading {
+        count: Option<Count>,
+        waits: Option<Waits>,
+    },
+    /// "{loaded} of {total} songs are in the queue.", why under it, and Load
+    /// the Rest. It goes by itself.
+    Left { count: Count, why: Ended },
     /// Gathering ended: the notice goes; with `capped`, "Shuffling the first
     /// {n} songs." says how many play.
     Done { capped: Option<usize> },
@@ -48,17 +80,40 @@ pub enum Gathering {
 
 /// The notice for what the core said about a gathering.
 pub fn gathering(loading: &CollectionLoadingUpdate) -> Gathering {
-    if loading.done {
-        return Gathering::Done {
-            capped: loading.capped.then_some(loading.limit),
-        };
-    }
-    match loading.total {
+    let count = Count {
+        loaded: loading.loaded,
         // A total under what came is the source's mistake: the count alone.
-        Some(total) if total >= loading.loaded => {
-            Gathering::LoadingOf(loading.loaded, total.min(loading.limit))
+        of: loading
+            .total
+            .filter(|total| *total >= loading.loaded)
+            .map(|total| total.min(loading.limit)),
+    };
+    let waits = match &loading.notice {
+        Some(ListNotice::Failed { service, error }) => {
+            return Gathering::Left {
+                count,
+                why: Ended::Failed {
+                    service: service.clone(),
+                    error: error.clone(),
+                },
+            };
         }
-        _ => Gathering::Loading(loading.loaded),
+        Some(ListNotice::Busy { service }) => Some(Waits::Busy(service.clone())),
+        Some(ListNotice::Unreachable { service }) => Some(Waits::Unreachable(service.clone())),
+        None => None,
+    };
+    match (loading.done, waits) {
+        (true, Some(_)) => Gathering::Left {
+            count,
+            why: Ended::Waiting,
+        },
+        (true, None) => Gathering::Done {
+            capped: loading.capped.then_some(loading.limit),
+        },
+        (false, waits) => Gathering::Loading {
+            count: Some(count).filter(|c| c.loaded > 0 || waits.is_none()),
+            waits,
+        },
     }
 }
 
@@ -76,6 +131,20 @@ mod tests {
             done,
             capped,
             notice: None,
+        }
+    }
+
+    fn with(notice: ListNotice, loaded: usize, total: Option<usize>, done: bool) -> Gathering {
+        gathering(&CollectionLoadingUpdate {
+            notice: Some(notice),
+            ..loading(loaded, total, done, false)
+        })
+    }
+
+    fn counts(loaded: usize, of: Option<usize>) -> Gathering {
+        Gathering::Loading {
+            count: Some(Count { loaded, of }),
+            waits: None,
         }
     }
 
@@ -115,22 +184,20 @@ mod tests {
 
     #[test]
     fn the_notice_counts_up_then_goes() {
-        assert_eq!(
-            gathering(&loading(200, None, false, false)),
-            Gathering::Loading(200)
-        );
+        assert_eq!(gathering(&loading(200, None, false, false)), counts(200, None));
         assert_eq!(
             gathering(&loading(200, Some(450), false, false)),
-            Gathering::LoadingOf(200, 450)
+            counts(200, Some(450))
         );
+        assert_eq!(gathering(&loading(0, None, false, false)), counts(0, None));
         // A list longer than the limit counts to the limit.
         assert_eq!(
             gathering(&loading(1_000, Some(9_000), false, false)),
-            Gathering::LoadingOf(1_000, 5_000)
+            counts(1_000, Some(5_000))
         );
         assert_eq!(
             gathering(&loading(600, Some(500), false, false)),
-            Gathering::Loading(600)
+            counts(600, None)
         );
         assert_eq!(
             gathering(&loading(450, Some(450), true, false)),
@@ -140,5 +207,69 @@ mod tests {
             gathering(&loading(5_000, Some(9_000), true, true)),
             Gathering::Done { capped: Some(5_000) }
         );
+    }
+
+    #[test]
+    fn a_list_that_waits_says_for_what_and_keeps_its_count() {
+        let busy = || ListNotice::Busy {
+            service: "NetEase Cloud Music".into(),
+        };
+        assert_eq!(
+            with(busy(), 340, Some(1_200), false),
+            Gathering::Loading {
+                count: Some(Count {
+                    loaded: 340,
+                    of: Some(1_200)
+                }),
+                waits: Some(Waits::Busy("NetEase Cloud Music".into())),
+            }
+        );
+        // Nothing came yet: only what it waits for.
+        let unreachable = ListNotice::Unreachable {
+            service: "Navidrome".into(),
+        };
+        assert_eq!(
+            with(unreachable, 0, Some(1_200), false),
+            Gathering::Loading {
+                count: None,
+                waits: Some(Waits::Unreachable("Navidrome".into())),
+            }
+        );
+    }
+
+    #[test]
+    fn a_list_that_ended_early_says_how_much_of_it_plays() {
+        let count = Count {
+            loaded: 340,
+            of: Some(1_200),
+        };
+        let busy = ListNotice::Busy {
+            service: "NetEase Cloud Music".into(),
+        };
+        assert_eq!(
+            with(busy, 340, Some(1_200), true),
+            Gathering::Left {
+                count,
+                why: Ended::Waiting
+            }
+        );
+        let failed = |done| {
+            let notice = ListNotice::Failed {
+                service: "QQ Music".into(),
+                error: "you need to log in".into(),
+            };
+            with(notice, 340, Some(1_200), done)
+        };
+        assert_eq!(
+            failed(true),
+            Gathering::Left {
+                count,
+                why: Ended::Failed {
+                    service: "QQ Music".into(),
+                    error: "you need to log in".into()
+                }
+            }
+        );
+        assert_eq!(failed(false), failed(true), "waiting does not mend it");
     }
 }

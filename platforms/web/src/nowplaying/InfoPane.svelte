@@ -80,7 +80,7 @@
     </dl>
     {#if link}
       {@const target = link}
-      <button class="open-in" onclick={() => openLink(target.url)}>
+      <button class="pill on-stage open-in" onclick={() => openLink(target.url)}>
         <Icon name="external" size={18} />{t('Open in {service}', { service: target.service })}
       </button>
     {/if}
@@ -99,13 +99,20 @@
 {/snippet}
 
 <style>
+  /* The lists share their two columns, so every value starts on one line. */
   .info {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    column-gap: var(--jf-space-s5);
     padding: 0 var(--jf-space-s2);
+  }
+  .info > * {
+    grid-column: 1 / -1;
   }
   dl {
     display: grid;
-    grid-template-columns: max-content 1fr;
-    gap: var(--jf-space-s3) var(--jf-space-s5);
+    grid-template-columns: subgrid;
+    row-gap: var(--jf-space-s3);
     margin: 0;
   }
   dt {
@@ -135,28 +142,7 @@
     margin-top: var(--jf-space-s3);
   }
   .open-in {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 44px;
+    justify-self: start;
     margin-top: var(--jf-space-s6);
-    padding: 0 var(--jf-space-s5);
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    background: var(--jf-tint-veil);
-    color: var(--jf-ink-90);
-    font: inherit;
-    font-weight: 600;
-    box-shadow:
-      inset 0 0 0 1px var(--jf-glass-edge),
-      var(--jf-elevation-shadow-1);
-    cursor: pointer;
-  }
-  .open-in:hover {
-    background: var(--jf-cloud);
-  }
-  .open-in:focus-visible {
-    outline: none;
-    box-shadow: var(--jf-elevation-focus);
   }
 </style>

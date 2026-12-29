@@ -20,6 +20,8 @@ use crate::ui::actions;
 use crate::ui::i18n::{tr, trf};
 use crate::ui::prefs::{WrapRow, block_row, combo, follow_settings, group, section};
 use crate::ui::state::{Change, app, spawn};
+use crate::ui::widgets::buttons::{self, small_pill};
+use crate::ui::widgets::flow::Flow;
 
 /// The qualities in the menu's order.
 pub(crate) const QUALITIES: [DownloadQuality; 4] = [
@@ -65,7 +67,6 @@ pub fn page() -> gtk::Box {
         .label(tr("Show in Files"))
         .valign(gtk::Align::Center)
         .build();
-    show.add_css_class("flat");
     show.connect_clicked(|_| {
         let path = app().downloads.borrow().folder.clone();
         actions::show_in_files(&path);
@@ -130,7 +131,7 @@ pub fn page() -> gtk::Box {
     let checks = gtk::FlowBox::builder()
         .selection_mode(gtk::SelectionMode::None)
         .max_children_per_line(5)
-        .min_children_per_line(2)
+        .min_children_per_line(1)
         .column_spacing(12)
         .row_spacing(4)
         .homogeneous(true)
@@ -326,7 +327,7 @@ pub fn page() -> gtk::Box {
 /// Default. The draft and what is saved are `logic::names`'s.
 struct Picker {
     draft: RefCell<Draft>,
-    chips: gtk::FlowBox,
+    chips: Flow,
     preview: gtk::Label,
     issue: gtk::Label,
     text: adw::EntryRow,
@@ -336,18 +337,8 @@ struct Picker {
 impl Picker {
     fn new(group: &adw::PreferencesGroup) -> Rc<Picker> {
         let saved = app().settings.borrow().downloads.name_template.clone();
-        let flow = || {
-            gtk::FlowBox::builder()
-                .selection_mode(gtk::SelectionMode::None)
-                .max_children_per_line(30)
-                .column_spacing(6)
-                .row_spacing(6)
-                .build()
-        };
-        let chips = flow();
-        chips.add_css_class("name-chips");
-        let add = flow();
-        add.add_css_class("name-parts");
+        let chips = Flow::new(6);
+        let add = Flow::new(6);
         let preview = gtk::Label::builder()
             .xalign(0.0)
             .wrap(true)
@@ -363,7 +354,8 @@ impl Picker {
         details.append(&preview);
         details.append(&issue);
         let as_text = gtk::ToggleButton::with_label(&tr("Edit as Text"));
-        let use_default = gtk::Button::with_label(&tr("Use Default"));
+        as_text.add_css_class("small-pill");
+        let use_default = small_pill(&tr("Use Default"));
         let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 6);
         buttons.append(&as_text);
         buttons.append(&use_default);
@@ -393,7 +385,7 @@ impl Picker {
                     (part, format!("{symbol}  {}", word(name)), Some(word(name)))
                 }));
         for (part, label, name) in parts {
-            let button = gtk::Button::with_label(&label);
+            let button = small_pill(&label);
             if let Some(name) = name {
                 button.update_property(&[gtk::accessible::Property::Label(&name)]);
             }
@@ -403,12 +395,7 @@ impl Picker {
                     p.edit(TemplateEdit::Add { part: part.clone() });
                 }
             });
-            add.append(
-                &gtk::FlowBoxChild::builder()
-                    .child(&button)
-                    .focusable(false)
-                    .build(),
-            );
+            add.append(&button);
         }
         let row = picker.text.clone();
         as_text.connect_toggled(move |b| row.set_visible(b.is_active()));
@@ -468,9 +455,7 @@ impl Picker {
         self.chips.remove_all();
         let count = shown.parts.len();
         for (index, part) in shown.parts.iter().enumerate() {
-            let chip = self.chip(index, count, part);
-            self.chips
-                .append(&gtk::FlowBoxChild::builder().child(&chip).focusable(false).build());
+            self.chips.append(&self.chip(index, count, part));
         }
         self.preview.set_label(&if shown.preview.is_empty() {
             String::new()
@@ -531,8 +516,8 @@ impl Picker {
             (tr("Remove"), true, Some(TemplateEdit::Remove { index })),
         ];
         for (title, enabled, edit) in actions {
-            let item = gtk::Button::with_label(&title);
-            item.add_css_class("flat");
+            let item = buttons::menu_row(&gtk::Label::builder().label(&title).xalign(0.0).build());
+            item.update_property(&[gtk::accessible::Property::Label(&title)]);
             item.set_sensitive(enabled);
             let (p, pop) = (Rc::downgrade(self), popover.downgrade());
             item.connect_clicked(move |_| {

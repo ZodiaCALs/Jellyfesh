@@ -168,8 +168,8 @@ private struct PlayerBarNowPlaying: View {
         let shape = RoundedRectangle(cornerRadius: look.radius(Tokens.Radius.rXl), style: .continuous)
         HStack(spacing: Tokens.Space.s1) {
             HStack(spacing: Tokens.Space.s3) {
-                ArtworkView(source: item.artwork, size: 56, cornerRadius: Tokens.Radius.rLg)
-                    .elevation(Tokens.Elevation.shadow1)
+                ArtworkView(source: item.artwork, size: 56, cornerRadius: Tokens.Radius.rLg,
+                            elevation: Tokens.Elevation.shadow1)
                 PlayerBarLines(item: item, links: true)
                     .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
             }

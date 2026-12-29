@@ -157,8 +157,8 @@
       {#if playable}
         <div class="actions">
           <button class="pill primary" onclick={() => play(false)}><Icon name="play" size={18} />{t('Play')}</button>
-          <button class="pill secondary" onclick={() => play(true)}><Icon name="shuffle" size={18} />{t('Shuffle')}</button>
-          <Menu items={menu} label={t('More for {title}', { title: item.title })} />
+          <button class="pill" onclick={() => play(true)}><Icon name="shuffle" size={18} />{t('Shuffle')}</button>
+          <Menu items={menu} label={t('More for {title}', { title: item.title })} place="in-page" />
           <RefreshButton onrefresh={refresh} />
         </div>
       {:else if opensLink && link}
@@ -166,12 +166,12 @@
           <button class="pill primary" onclick={() => openLink(link.url)}>
             <Icon name="external" size={18} />{t('Open in {service}', { service: link.service })}
           </button>
-          <Menu items={menu} label={t('More for {title}', { title: item.title })} />
+          <Menu items={menu} label={t('More for {title}', { title: item.title })} place="in-page" />
           <RefreshButton onrefresh={refresh} />
         </div>
       {:else if link}
         <div class="actions">
-          <Menu items={menu} label={t('More for {title}', { title: item.title })} />
+          <Menu items={menu} label={t('More for {title}', { title: item.title })} place="in-page" />
           <RefreshButton onrefresh={refresh} />
         </div>
       {:else}
@@ -284,8 +284,7 @@
     gap: var(--jf-space-s2);
     margin-top: var(--jf-space-s4);
   }
-  /* Play, Shuffle and Open in {Service} are the shared page actions (app.css .pill, the Mac's). */
-  button:focus-visible {
+  button.artist:focus-visible {
     outline: none;
     box-shadow: var(--jf-elevation-focus);
   }

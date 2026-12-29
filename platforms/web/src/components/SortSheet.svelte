@@ -14,6 +14,7 @@
   import type { GroupBy } from '../lib/core/types';
   import { t, tn } from '../lib/i18n/index.svelte';
   import { FACETS, facetName, groupName, type SortTarget } from '../lib/state/aiSorting.svelte';
+  import Segmented from './Segmented.svelte';
   import Sheet from './Sheet.svelte';
 
   let { target }: { target: SortTarget } = $props();
@@ -89,35 +90,28 @@
 <Sheet title={t('Sort “{playlist}”', { playlist: name })} onclose={closed} wide>
   <div class="by">
     <span class="label" id="sort-by">{t('Group By')}</span>
-    <div class="segmented" role="radiogroup" aria-labelledby="sort-by">
-      {#each FACETS as facet (facet)}
-        <label class:on={by === facet}>
-          <input
-            type="radio"
-            name="sort-by"
-            value={facet}
-            checked={by === facet}
-            onchange={() => choose(facet)}
-            onclick={() => by === facet && choose(facet)}
-          />
-          <span>{facetName(facet)}</span>
-        </label>
-      {/each}
-    </div>
+    <Segmented
+      name="sort-by"
+      labelledby="sort-by"
+      options={FACETS.map((facet) => [facet, facetName(facet)] as const)}
+      value={by}
+      onchange={choose}
+      onagain={choose}
+    />
   </div>
 
   {#if line}
     <div class="step">
       <p class="line" aria-live="polite">{line}</p>
       {#if step.type === 'Running'}
-        <button class="secondary" onclick={() => sorting.cancel()}>{t('Cancel')}</button>
+        <button class="pill quiet" onclick={() => sorting.cancel()}>{t('Cancel')}</button>
       {:else if step.type === 'Failed' && by}
-        <button class="secondary" onclick={() => by && choose(by)}>{t('Try Again')}</button>
+        <button class="pill quiet" onclick={() => by && choose(by)}>{t('Try Again')}</button>
       {/if}
     </div>
   {/if}
   {#if step.type === 'Running'}
-    <progress max="100" value={step.percent}></progress>
+    <progress class="progress" max="100" value={step.percent}></progress>
   {/if}
 
   {#if step.type === 'Done' && step.groups.length > 0}
@@ -140,9 +134,9 @@
        then the actions; or, when they don't fit beside Done, the actions' row, then Done under it. -->
   <div class="footer" class:phone={phone.current} class:wrapped bind:this={footer} bind:clientWidth={footerWidth}>
     {#if phone.current}
-      {#if actions.sort}<button class="primary" onclick={sortPlaylist}>{t('Sort Playlist')}</button>{/if}
-      {#if actions.make}<button class="secondary" onclick={makePlaylists}>{t('Make a Playlist for Each Group')}</button>{/if}
-      <button class="secondary" onclick={() => sorting.close()}>{t('Done')}</button>
+      {#if actions.sort}<button class="pill primary" onclick={sortPlaylist}>{t('Sort Playlist')}</button>{/if}
+      {#if actions.make}<button class="pill quiet" onclick={makePlaylists}>{t('Make a Playlist for Each Group')}</button>{/if}
+      <button class="pill quiet" onclick={() => sorting.close()}>{t('Done')}</button>
     {:else if wrapped}
       {@render grouping()}
       {@render done()}
@@ -154,16 +148,16 @@
 </Sheet>
 
 {#snippet done()}
-  <button class="secondary" bind:offsetWidth={doneWidth} onclick={() => sorting.close()}>{t('Done')}</button>
+  <button class="pill quiet" bind:offsetWidth={doneWidth} onclick={() => sorting.close()}>{t('Done')}</button>
 {/snippet}
 
 {#snippet grouping()}
   <div class="grouping">
     {#if actions.make}
-      <button class="secondary" bind:offsetWidth={makeWidth} onclick={makePlaylists}>{t('Make a Playlist for Each Group')}</button>
+      <button class="pill quiet" bind:offsetWidth={makeWidth} onclick={makePlaylists}>{t('Make a Playlist for Each Group')}</button>
     {/if}
     {#if actions.sort}
-      <button class="primary" bind:offsetWidth={sortWidth} onclick={sortPlaylist}>{t('Sort Playlist')}</button>
+      <button class="pill primary" bind:offsetWidth={sortWidth} onclick={sortPlaylist}>{t('Sort Playlist')}</button>
     {/if}
   </div>
 {/snippet}
@@ -179,48 +173,6 @@
   .label {
     color: var(--jf-ink-70);
   }
-  .segmented {
-    display: inline-flex;
-    flex-wrap: wrap;
-    padding: 3px;
-    border-radius: var(--jf-radius-r-full);
-    background: var(--jf-fill);
-    box-shadow: inset 0 0 0 1px var(--jf-line-soft);
-  }
-  .segmented label {
-    position: relative;
-    display: grid;
-    place-items: center;
-    min-height: 36px;
-    padding: 0 var(--jf-space-s4);
-    border-radius: var(--jf-radius-r-full);
-    color: var(--jf-ink-70);
-    font-size: calc(14px * var(--jf-text-scale, 1));
-    font-weight: 600;
-    cursor: pointer;
-    transition:
-      background-color var(--jf-motion-dur-1) var(--jf-motion-ease-fluid),
-      color var(--jf-motion-dur-1) var(--jf-motion-ease-fluid);
-  }
-  .segmented label.on {
-    background: var(--jf-cloud);
-    color: var(--jf-ink-90);
-    box-shadow: var(--jf-elevation-shadow-1);
-  }
-  /* Native radios (arrow keys move), each invisible over its whole option. */
-  .segmented input {
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    width: 100%;
-    height: 100%;
-    margin: 0;
-    opacity: 0;
-    cursor: pointer;
-  }
-  .segmented label:has(input:focus-visible) {
-    box-shadow: var(--jf-elevation-focus);
-  }
   .step {
     display: flex;
     align-items: center;
@@ -234,10 +186,7 @@
     overflow-wrap: anywhere;
   }
   progress {
-    width: 100%;
-    height: 4px;
     margin-bottom: var(--jf-space-s4);
-    accent-color: var(--jf-accent);
   }
   .groups {
     max-height: 280px;
@@ -293,40 +242,5 @@
   .footer.phone {
     flex-direction: column;
     align-items: stretch;
-  }
-  /* A phone: Group By's four choices share the width. */
-  @media (max-width: 760px) {
-    .segmented {
-      display: flex;
-      flex-wrap: nowrap;
-      width: 100%;
-    }
-    .segmented label {
-      flex: 1 1 0;
-      min-width: 0;
-      padding: 0 var(--jf-space-s1);
-      text-align: center;
-    }
-  }
-  button {
-    min-height: 44px;
-    padding: 0 var(--jf-space-s5);
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  button:focus-visible {
-    outline: none;
-    box-shadow: var(--jf-elevation-focus);
-  }
-  .secondary {
-    background: var(--jf-fill);
-    color: var(--jf-ink-90);
-  }
-  .primary {
-    background: var(--jf-accent);
-    color: var(--jf-on-accent);
   }
 </style>

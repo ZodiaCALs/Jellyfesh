@@ -59,12 +59,12 @@
   {#if playlists.length === 0 && sources.length === 0}
     <EmptyState title={t('No Playlists Yet')} text={t('Make a playlist to keep songs together.')}>
       <button class="pill primary" onclick={create}><Icon name="plus" size={18} />{t('New Playlist…')}</button>
-      <button class="pill secondary" onclick={() => picker?.click()}>{t('Import Playlist…')}</button>
+      <button class="pill" onclick={() => picker?.click()}>{t('Import Playlist…')}</button>
     </EmptyState>
   {:else}
     <div class="page-actions">
-      <button class="pill secondary" onclick={create}><Icon name="plus" size={18} />{t('New Playlist…')}</button>
-      <button class="pill secondary" onclick={() => picker?.click()}>{t('Import Playlist…')}</button>
+      <button class="pill" onclick={create}><Icon name="plus" size={18} />{t('New Playlist…')}</button>
+      <button class="pill" onclick={() => picker?.click()}>{t('Import Playlist…')}</button>
     </div>
     <div class="grid">
       {#each playlists as playlist, index (playlist.id)}

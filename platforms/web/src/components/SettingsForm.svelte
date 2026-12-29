@@ -5,13 +5,17 @@
   // `maximum`, `multipleOf` the step), ordered checklists (an array of known items: the value lists
   // the shown items in order) and group headings (`x-jf-group`). Profile 1.6 adds fonts
   // (`format: font`, a searchable font picker: the choices, common font stacks and the fonts on
-  // this device; ADR-0039). The core checks the values (validate_settings). With `ontry` (an
+  // this device; ADR-0039), and profile 1.7 shortcut keys (`format: shortcut`, ShortcutFields.svelte;
+  // ADR-0052). The core checks the values (validate_settings). With `ontry` (an
   // appearance plugin's settings, ADR-0046) every change is tried on the whole page as it is made,
   // a slider's values while it moves, and there is no Save: the trial bar keeps them.
-  import type { SettingSpec, SettingsSchema } from '../lib/core/types';
+  import type { SettingSpec, SettingsSchema, ShortcutChange } from '../lib/core/types';
   import { t } from '../lib/i18n/index.svelte';
   import FontPicker from './FontPicker.svelte';
   import Icon from './Icon.svelte';
+  import LineSlider from './LineSlider.svelte';
+  import Select from './Select.svelte';
+  import ShortcutFields from './ShortcutFields.svelte';
 
   let {
     schema,
@@ -36,7 +40,10 @@
   } = $props();
   let form: HTMLFormElement | undefined = $state();
 
-  const properties = $derived(Object.entries(schema.properties ?? {}));
+  const all = $derived(Object.entries(schema.properties ?? {}));
+  /** Shortcut settings are one list of rows, in the first one's place. */
+  const keys = $derived(all.filter(([, spec]) => spec.format === 'shortcut').map(([name]) => name));
+  const properties = $derived(all.filter(([name, spec]) => spec.format !== 'shortcut' || name === keys[0]));
   const required = $derived(new Set(schema.required ?? []));
   const grouped = $derived(properties.some(([, spec]) => spec['x-jf-group']));
   // With groups (profile 1.2), every setting shows under its heading; else the optional ones wait
@@ -58,6 +65,17 @@
     }
     lists = next;
   });
+
+  /** The shortcut settings' values as they are being edited ('': the page's own key). */
+  let shortcuts = $state<Record<string, string>>({});
+  $effect.pre(() => {
+    shortcuts = Object.fromEntries(keys.map((name) => [name, String(values[name] ?? schema.properties?.[name]?.default ?? '')]));
+  });
+
+  function changeKeys(changes: ShortcutChange[]) {
+    for (const { setting, value } of changes) shortcuts[setting] = value;
+    changed();
+  }
 
   function choicesOf(spec: { enum?: string[]; oneOf?: { const: string | number; title?: string }[] }): [string | number, string][] {
     if (spec.oneOf) return spec.oneOf.map((c) => [c.const, c.title ?? String(c.const)]);
@@ -88,6 +106,13 @@
     changed();
   }
 
+  /** Sliders' values as they are being moved, before the owner has taken them. */
+  let sliders = $state<Record<string, number>>({});
+  $effect.pre(() => {
+    void values;
+    sliders = {};
+  });
+
   /** A change to try: once per frame, after the page has shown it (a font picked, a list moved). */
   let pending = 0;
   function changed() {
@@ -111,7 +136,11 @@
   function collect(element: HTMLFormElement): Record<string, unknown> {
     const form = new FormData(element);
     const out: Record<string, unknown> = {};
-    for (const [name, spec] of properties) {
+    for (const [name, spec] of all) {
+      if (spec.format === 'shortcut') {
+        out[name] = shortcuts[name] ?? '';
+        continue;
+      }
       if (spec.type === 'boolean') {
         out[name] = form.get(name) === 'on';
         continue;
@@ -124,6 +153,12 @@
       const raw = form.get(name);
       if (raw === null || raw === '') continue;
       const text = String(raw).trim();
+      if (spec.format === 'color') {
+        // The browser's field writes a colour in small letters: the same colour is no change.
+        const before = String(values[name] ?? spec.default ?? '');
+        out[name] = before.toLowerCase() === text.toLowerCase() ? before : text.toUpperCase();
+        continue;
+      }
       const numeric = spec.type === 'integer' ? Number.parseInt(text, 10) : spec.type === 'number' ? Number(text) : null;
       out[name] = numeric ?? (spec.oneOf && typeof spec.oneOf[0]?.const === 'number' ? Number(text) : text);
     }
@@ -136,7 +171,7 @@
   {@const value = values[name] ?? spec.default}
   <div class="field" class:check={spec.type === 'boolean'}>
     {#if spec.type === 'boolean'}
-      <input {id} {name} type="checkbox" checked={value === true} />
+      <input {id} {name} class="checkbox" type="checkbox" checked={value === true} />
       <label for={id}>{spec.title ?? name}</label>
     {:else if spec.type === 'array'}
       <span class="label" id="{id}-label">{spec.title ?? name}</span>
@@ -145,15 +180,15 @@
           {@const title = choicesOf(spec.items ?? {}).find(([v]) => String(v) === item)?.[1] ?? item}
           <li>
             <label class="item">
-              <input type="checkbox" checked={lists[name]?.on.has(item)} onchange={(e) => toggle(name, item, (e.currentTarget as HTMLInputElement).checked)} />
+              <input class="checkbox" type="checkbox" checked={lists[name]?.on.has(item)} onchange={(e) => toggle(name, item, (e.currentTarget as HTMLInputElement).checked)} />
               {title}
             </label>
-            <button type="button" class="step" aria-label={t('Move {item} Up', { item: title })} disabled={index === 0} onclick={() => move(name, index, -1)}>
+            <button type="button" class="icon-button in-row up" aria-label={t('Move {item} Up', { item: title })} disabled={index === 0} onclick={() => move(name, index, -1)}>
               <Icon name="back" size={14} />
             </button>
             <button
               type="button"
-              class="step down"
+              class="icon-button in-row down"
               aria-label={t('Move {item} Down', { item: title })}
               disabled={index === (lists[name]?.order.length ?? 0) - 1}
               onclick={() => move(name, index, 1)}
@@ -176,34 +211,32 @@
     {:else}
       <label for={id}>{spec.title ?? name}</label>
       {#if spec.enum || spec.oneOf}
-        <select {id} {name} value={String(value ?? '')}>
+        <Select {id} {name} value={String(value ?? '')}>
           {#each choicesOf(spec) as [option, title] (option)}
             <option value={String(option)}>{title}</option>
           {/each}
-        </select>
+        </Select>
       {:else if spec.format === 'color'}
         <input {id} {name} type="color" class="colour" value={typeof value === 'string' ? value : '#000000'} />
       {:else if slider(spec)}
         <div class="slider">
-          <input
+          <LineSlider
             {id}
             {name}
-            type="range"
             min={spec.minimum}
             max={spec.maximum}
             step={spec.multipleOf ?? (spec.type === 'integer' ? 1 : 0.01)}
-            value={Number(value ?? spec.minimum)}
-            oninput={(e) => {
-              const output = (e.currentTarget as HTMLInputElement).nextElementSibling;
-              if (output) output.textContent = (e.currentTarget as HTMLInputElement).value;
-            }}
+            value={sliders[name] ?? Number(value ?? spec.minimum)}
+            plain
+            oninput={(at) => (sliders[name] = at)}
           />
-          <output for={id}>{String(value ?? spec.minimum)}</output>
+          <output for={id}>{String(sliders[name] ?? value ?? spec.minimum)}</output>
         </div>
       {:else}
         <input
           {id}
           {name}
+          class="text-field"
           type={spec.format === 'uri' ? 'url' : spec.type === 'string' ? 'text' : 'number'}
           inputmode={spec.format === 'uri' ? 'url' : undefined}
           value={value === undefined || value === null ? '' : String(value)}
@@ -229,19 +262,27 @@
     {#if spec['x-jf-group'] && spec['x-jf-group'] !== main[index - 1]?.[1]['x-jf-group']}
       <h3 class="group">{spec['x-jf-group']}</h3>
     {/if}
-    {@render field(name, spec)}
+    {#if spec.format === 'shortcut'}
+      <ShortcutFields {schema} values={shortcuts} onchange={changeKeys} />
+    {:else}
+      {@render field(name, spec)}
+    {/if}
   {/each}
   {#if extra.length}
     <details>
-      <summary>{t('More Settings')}</summary>
+      <summary class="chip"><Icon name="forward" />{t('More Settings')}</summary>
       {#each extra as [name, spec] (name)}
-        {@render field(name, spec)}
+        {#if spec.format === 'shortcut'}
+          <ShortcutFields {schema} values={shortcuts} onchange={changeKeys} />
+        {:else}
+          {@render field(name, spec)}
+        {/if}
       {/each}
     </details>
   {/if}
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   {#if !ontry}
-    <button type="submit" class="primary" disabled={busy}>{busy ? t('Checking…') : submitLabel}</button>
+    <button type="submit" class="pill primary" disabled={busy}>{busy ? t('Checking…') : submitLabel}</button>
   {/if}
 </form>
 
@@ -274,33 +315,37 @@
     font-weight: 600;
     font-size: calc(14px * var(--jf-text-scale, 1));
   }
-  input:not([type='checkbox']):not([type='range']):not([type='color']),
-  select {
-    min-height: 44px;
-    padding: 0 var(--jf-space-s3);
-    border: 0;
-    border-radius: var(--jf-radius-r-md);
-    background: var(--jf-fill);
-    color: var(--jf-ink-90);
-    font: inherit;
-    box-shadow: inset 0 0 0 1px var(--jf-line);
-  }
+  /* A colour: a capsule of it, which opens the browser's colour picker. */
   .colour {
     width: 64px;
-    height: 36px;
+    height: var(--control);
     padding: 0;
+    appearance: none;
+    overflow: hidden;
     border: 0;
-    border-radius: var(--jf-radius-r-md);
+    border-radius: var(--jf-radius-r-full);
     background: none;
+    cursor: pointer;
+  }
+  .colour::-webkit-color-swatch-wrapper {
+    padding: 0;
+  }
+  .colour::-webkit-color-swatch {
+    border: 1px solid var(--jf-line);
+    border-radius: var(--jf-radius-r-full);
+  }
+  .colour::-moz-color-swatch {
+    border: 1px solid var(--jf-line);
+    border-radius: var(--jf-radius-r-full);
+  }
+  .colour:focus-visible {
+    outline: none;
+    box-shadow: var(--jf-elevation-focus);
   }
   .slider {
     display: flex;
     align-items: center;
     gap: var(--jf-space-s3);
-  }
-  .slider input {
-    flex: 1;
-    accent-color: var(--jf-accent);
   }
   .slider output {
     min-width: 3em;
@@ -327,33 +372,11 @@
     gap: var(--jf-space-s2);
     font-weight: 500;
   }
-  .step {
-    display: grid;
-    place-items: center;
-    width: 28px;
-    height: 28px;
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    background: var(--jf-fill);
-    color: var(--jf-ink-70);
-    cursor: pointer;
-  }
-  .step :global(svg) {
+  .up :global(svg) {
     rotate: 90deg;
   }
-  .step.down :global(svg) {
+  .down :global(svg) {
     rotate: -90deg;
-  }
-  .step:disabled {
-    opacity: 0.35;
-    cursor: default;
-  }
-  input:focus-visible,
-  select:focus-visible,
-  button:focus-visible,
-  summary:focus-visible {
-    outline: none;
-    box-shadow: var(--jf-elevation-focus);
   }
   .help {
     flex-basis: 100%;
@@ -370,11 +393,19 @@
   details[open] summary {
     margin-bottom: var(--jf-space-s4);
   }
+  /* As wide as its words; the chevron turns down while the settings under it show. */
   summary {
-    cursor: pointer;
-    font-weight: 600;
-    color: var(--jf-accent-text);
-    border-radius: var(--jf-radius-r-sm);
+    width: fit-content;
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  summary > :global(svg) {
+    transition: rotate var(--jf-motion-dur-1) var(--jf-motion-ease-fluid);
+  }
+  details[open] summary > :global(svg) {
+    rotate: 90deg;
   }
   .error {
     margin: 0;
@@ -384,20 +415,7 @@
     color: var(--jf-danger);
     line-height: 1.45;
   }
-  .primary {
+  .pill {
     align-self: flex-end;
-    min-height: 44px;
-    padding: 0 var(--jf-space-s6);
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    background: var(--jf-accent);
-    color: var(--jf-on-accent);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .primary:disabled {
-    opacity: 0.6;
-    cursor: default;
   }
 </style>

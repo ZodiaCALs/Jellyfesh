@@ -49,10 +49,13 @@
       submit: (name) => {
         const id = app.collections.createPlaylist(name);
         const named = app.collections.playlist(id)?.name ?? name;
-        void pick.songs().then((list) => {
-          app.collections.addToPlaylist(id, list);
-          toast(t('Added to “{name}”', { name: named }));
-        });
+        void pick
+          .songs()
+          .then((list) => {
+            app.collections.addToPlaylist(id, list);
+            toast(t('Added to “{name}”', { name: named }));
+          })
+          .catch((error: unknown) => toast(error instanceof Error ? error.message : String(error)));
       },
     };
   }
@@ -92,7 +95,7 @@
     min-height: 48px;
     padding: 0 var(--jf-space-s3);
     border: 0;
-    border-radius: var(--jf-radius-r-lg);
+    border-radius: var(--jf-radius-r-md);
     background: transparent;
     color: var(--jf-ink-90);
     font: inherit;

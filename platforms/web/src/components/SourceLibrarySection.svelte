@@ -15,7 +15,14 @@
   import Icon from './Icon.svelte';
   import ItemList from './ItemList.svelte';
 
-  let { source }: { source: ShownSourceLibrary } = $props();
+  let {
+    source,
+    main = false,
+  }: {
+    source: ShownSourceLibrary;
+    /** Its Play is the page's main action (nothing above it plays). */
+    main?: boolean;
+  } = $props();
   const app = useApp();
 
   // The age line ticks with the minute, while the page shows.
@@ -68,8 +75,8 @@
         {#if source.lists.length > 1}<h3>{title(list.part)}</h3>{/if}
         {#if list.part === 'liked_songs' && list.entries.length > 0}
           <div class="whole">
-            <button class="pill primary" onclick={() => playLiked(false)}><Icon name="play" size={18} />{t('Play')}</button>
-            <button class="pill secondary" onclick={() => playLiked(true)}><Icon name="shuffle" size={18} />{t('Shuffle')}</button>
+            <button class="pill" class:primary={main} onclick={() => playLiked(false)}><Icon name="play" size={18} />{t('Play')}</button>
+            <button class="pill" onclick={() => playLiked(true)}><Icon name="shuffle" size={18} />{t('Shuffle')}</button>
           </div>
         {/if}
         {#if list.error}
@@ -81,7 +88,7 @@
         <ItemList plugin={source.plugin} items={list.entries.map((e) => e.item)} listed={(item: Item) => listed.get(item) ?? true} />
         {#if list.next}
           <div class="show-more">
-            <button class="pill secondary" disabled={loadingMore} onclick={() => app.sourceLibraries.more(source.plugin, list.part)}
+            <button class="pill" disabled={loadingMore} onclick={() => app.sourceLibraries.more(source.plugin, list.part)}
               >{loadingMore ? t('Loading…') : t('Show More')}</button
             >
           </div>

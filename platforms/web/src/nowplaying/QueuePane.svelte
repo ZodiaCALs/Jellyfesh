@@ -44,14 +44,14 @@
   <header>
     <h2 class="section pane-title">{t('Up Next')}</h2>
     {#if player.queue.length > 0}
-      <button class="clear" onclick={() => (confirming = true)}>{t('Clear Queue')}</button>
+      <button class="pill small on-stage" onclick={() => (confirming = true)}>{t('Clear Queue')}</button>
     {/if}
   </header>
   {#if app.radio.on}
     <div class="radio" role="status">
       <Icon name="radio" size={18} />
       <span>{t('Playing from Radio')}</span>
-      <button class="clear" onclick={() => app.radio.stop()}>{t('Stop Radio')}</button>
+      <button class="pill small on-stage" onclick={() => app.radio.stop()}>{t('Stop Radio')}</button>
     </div>
   {/if}
   {#if count === 0}
@@ -96,10 +96,10 @@
 {#if confirming}
   <Sheet title={t('Clear the Queue?')} onclose={() => (confirming = false)}>
     <p class="confirm">{t('Playback stops and every song is removed from the queue.')}</p>
-    <div class="actions">
-      <button class="secondary" onclick={() => (confirming = false)}>{t('Cancel')}</button>
+    <div class="sheet-actions">
+      <button class="pill quiet" onclick={() => (confirming = false)}>{t('Cancel')}</button>
       <button
-        class="danger"
+        class="pill quiet danger"
         onclick={() => {
           confirming = false;
           player.clear();
@@ -123,28 +123,13 @@
     gap: var(--jf-space-s3);
     padding: 0 var(--jf-space-s2);
   }
-  /* Up Next and Clear Queue as the Mac's queue header: 12 px semibold, in ink-70 and accent text. */
+  /* Up Next as the Mac's queue header: 12 px semibold in ink-70. */
   .pane-title {
     margin: 0;
     font-size: calc(12px * var(--jf-text-scale, 1));
     line-height: 1.3;
     font-weight: 600;
     color: var(--jf-ink-70);
-  }
-  .clear {
-    min-height: 36px;
-    padding: 0 var(--jf-space-s3);
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    background: transparent;
-    color: var(--jf-accent-text);
-    font: inherit;
-    font-size: calc(12px * var(--jf-text-scale, 1));
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .clear:hover {
-    background: var(--jf-fill-hover);
   }
   .radio {
     display: flex;
@@ -187,8 +172,7 @@
     text-align: start;
     cursor: pointer;
   }
-  .main:focus-visible,
-  button:focus-visible {
+  .main:focus-visible {
     outline: none;
     box-shadow: var(--jf-elevation-focus);
   }
@@ -231,29 +215,7 @@
     margin: 0 0 var(--jf-space-s1);
   }
   .confirm {
-    margin: 0 0 var(--jf-space-s5);
+    margin: 0;
     color: var(--jf-ink-70);
-  }
-  .actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: var(--jf-space-s2);
-  }
-  .actions button {
-    min-height: 44px;
-    padding: 0 var(--jf-space-s5);
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .secondary {
-    background: var(--jf-fill);
-    color: var(--jf-ink-90);
-  }
-  .danger {
-    background: var(--jf-danger);
-    color: var(--jf-on-accent);
   }
 </style>

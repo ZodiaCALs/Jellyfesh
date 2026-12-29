@@ -1,6 +1,7 @@
 // The look's layout rules for the page (ADR-0020), as the apps arrange themselves: which bottom
 // player shows for the mini-player style, how Now Playing arranges itself for its layout and the
-// chosen pane, and the sidebar's places in the look's order. Pure, so they are unit tested.
+// chosen pane, the sidebar's places in the look's order, and the columns of a compact Home. Pure, so
+// they are unit tested.
 
 export type Place = 'Home' | 'Albums' | 'Artists' | 'Songs' | 'Playlists' | 'Favourites' | 'Downloads' | 'Search' | 'Sources';
 export type HomeSection = 'Summary' | 'RecentlyAdded' | 'RecentlyPlayed' | 'MostPlayed' | 'Favourites';
@@ -51,4 +52,19 @@ export function placesInOrder<T>(order: Place[], have: Map<Place, T>): T[] {
 export function homeSections(order: HomeSection[]): HomeSection[] {
   const known: HomeSection[] = ['Summary', 'RecentlyAdded', 'RecentlyPlayed', 'MostPlayed', 'Favourites'];
   return order.filter((s, i) => known.includes(s) && order.indexOf(s) === i);
+}
+
+/** Home's Compact layout (ADR-0050 §2), px: the narrowest a column of small rows gets, the room between
+ *  two, and the most rows a section has, so it is one glance high. */
+export const COMPACT = { column: 260, gap: 12, rows: 4 };
+
+/**
+ * How a section of `count` entries stands in `width`: as many columns as fit, filled one after the
+ * other, and how many of the entries show. A few entries stand side by side rather than under each
+ * other in the first column.
+ */
+export function compactGrid(width: number, count: number): { columns: number; rows: number; shown: number } {
+  const columns = Math.max(1, Math.floor((width + COMPACT.gap) / (COMPACT.column + COMPACT.gap)));
+  const rows = Math.min(COMPACT.rows, Math.ceil(count / columns));
+  return { columns, rows, shown: Math.min(count, columns * rows) };
 }

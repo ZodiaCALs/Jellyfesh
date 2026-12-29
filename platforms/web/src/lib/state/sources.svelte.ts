@@ -179,6 +179,8 @@ export async function explain(error: unknown, plugin?: Plugin): Promise<string> 
         return error.message;
       case 'plugin':
         if (error.plugin === 'AuthRequired') return t('Sign in again to {name}.', { name: plugin?.name ?? '' });
+        // As the core says it (ADR-0053).
+        if (error.plugin === 'RateLimited' && plugin) return t('{service} is busy. Try again in a minute.', { service: plugin.name });
         return error.message;
       default:
         return error.message;

@@ -71,69 +71,16 @@ body::before {
   }
 }
 
-/* Press feedback: pill buttons sink to 97 % while pressed (dur-0); reduced motion: none. */
-:where(button.primary, button.secondary, .nav-item, .tabs button, .back):active:not(:disabled) {
+/* The controls' own styles are in controls.css. Press feedback for the places in the sidebar and
+ * the phone's tabs, as a pill's; reduced motion: none. */
+:where(.nav-item, .tabs button):active:not(:disabled) {
   scale: 0.97;
 }
-:where(button.primary, button.secondary, .nav-item, .tabs button, .back) {
+:where(.nav-item, .tabs button) {
   transition: scale var(--jf-motion-dur-0) var(--jf-motion-ease-fluid);
 }
-:root[data-motion='reduced'] :where(button.primary, button.secondary, .nav-item, .tabs button, .back):active {
+:root[data-motion='reduced'] :where(.nav-item, .tabs button):active {
   scale: none;
-}
-
-/* Page actions (Play, Shuffle, New Playlist…), as the Mac's pills: 36 px high (44 px under a
- * finger), at least 96 px wide, 18 px at the sides, 13 px semibold. Play is the page's one accent
- * fill, the others Mist with ink-90 text (no live blur over the plain page), a shade darker under
- * the pointer. */
-.pill {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-width: 96px;
-  min-height: 36px;
-  padding: 0 18px;
-  border: 0;
-  border-radius: var(--jf-radius-r-full);
-  background: var(--jf-tint-mist);
-  color: var(--jf-ink-90);
-  font: inherit;
-  font-size: calc(13px * var(--jf-text-scale, 1));
-  font-weight: 600;
-  cursor: pointer;
-  box-shadow:
-    inset 0 0 0 1px var(--jf-glass-edge),
-    var(--jf-elevation-shadow-1);
-}
-@media (pointer: coarse) {
-  .pill {
-    min-height: 44px;
-  }
-}
-.pill:not(.primary):hover:not(:disabled) {
-  background:
-    linear-gradient(var(--jf-ink-06), var(--jf-ink-06)),
-    var(--jf-tint-mist);
-}
-.pill.primary {
-  background: var(--jf-accent);
-  color: var(--jf-on-accent);
-  box-shadow: none;
-}
-.pill.primary:hover {
-  background: var(--jf-accent-hover);
-}
-.pill:focus-visible {
-  outline: none;
-  box-shadow: var(--jf-elevation-focus);
-}
-.page-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--jf-space-s2);
-  margin: 0 0 var(--jf-space-s6);
 }
 
 #app {
@@ -161,9 +108,11 @@ select {
   letter-spacing: -0.024em;
 }
 
-/* A page's title with its Refresh at the end (ADR-0044). */
+/* A page's title with its Refresh at the end (ADR-0044), and between them the page's tools (Play,
+ * Sort), which take a line of their own where there is no room beside the title. */
 .title-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--jf-space-s3);
   margin: 0 0 var(--jf-space-s6);
@@ -173,6 +122,17 @@ select {
   flex: 1;
   min-width: 0;
   margin: 0;
+}
+
+.title-row:has(> .tools) .page-title {
+  flex-basis: auto;
+}
+
+.title-row .tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--jf-space-s2);
 }
 
 .section {
@@ -214,19 +174,46 @@ select {
   }
 }
 
-/* A lyric word being sung: its sung layer (a background clipped to the text) grows from where the
- * word is (--from) to the whole word, in the time the word has left (--ms, linear). Two names, so
- * a redraw restarts the sweep from the new place: the Lyrics pane and the lyrics bar alternate
- * them by redraw. Global, because the name is set inline. */
+/* Gradual Change (Settings › Appearance › Lyrics; ADR-0051; Theme sets data-lyrics): how long a line's
+ * colours take to change as it becomes the current one or stops being it, how wide the soft end of a
+ * word's sung part is, and how much of the pane its lines fade over at the top and at the bottom. */
+:root {
+  --lyrics-change: var(--jf-motion-dur-2);
+  --lyrics-edge: 0em;
+  --lyrics-fade: var(--jf-lyrics-fade);
+}
+:root[data-lyrics='gradual'] {
+  --lyrics-change: var(--jf-lyrics-change-gradual);
+  --lyrics-edge: calc(var(--jf-lyrics-sweep-edge) * 1em);
+  --lyrics-fade: var(--jf-lyrics-fade-gradual);
+}
+
+/* The colours of a line's sung and unsung words, which change so. */
+@property --lyrics-lit {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --lyrics-unsung {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+
+/* The word being sung, in the lyrics pane and the one-line views: its sung layer grows from how much
+ * of it is sung now (--from, 0 to 1) to all of it, in the time the word has left (--ms, linear). The
+ * layer ends in the soft edge (--lyrics-edge), so it grows from nothing to the word and that edge: the
+ * edge's middle is half of it before the word as the word begins, and half after it as it ends, and a
+ * word still to come shows none of it. Two names, so a redraw at the same word starts a new animation. */
 @keyframes jf-sweep-0 {
   from {
     background-size:
-      calc(var(--from) + 0.3em) 100%,
+      calc((100% + var(--lyrics-edge)) * var(--from)) 100%,
       100% 100%;
   }
   to {
     background-size:
-      calc(100% + 0.3em) 100%,
+      calc(100% + var(--lyrics-edge)) 100%,
       100% 100%;
   }
 }
@@ -234,12 +221,12 @@ select {
 @keyframes jf-sweep-1 {
   from {
     background-size:
-      calc(var(--from) + 0.3em) 100%,
+      calc((100% + var(--lyrics-edge)) * var(--from)) 100%,
       100% 100%;
   }
   to {
     background-size:
-      calc(100% + 0.3em) 100%,
+      calc(100% + var(--lyrics-edge)) 100%,
       100% 100%;
   }
 }
@@ -263,16 +250,12 @@ select {
 }
 
 /* An album, artist or playlist opened from its cover: the cover grows into the page's artwork
- * (item-art, src/lib/state/nav.svelte.ts) while the page crossfades, switching.morph Fluid; the
- * page's own rise waits for another time. */
+ * (item-art, src/lib/state/nav.svelte.ts) while the page crossfades, switching.morph Fluid. */
 :root[data-view-transition='open-item']::view-transition-group(*),
 :root[data-view-transition='open-item']::view-transition-old(*),
 :root[data-view-transition='open-item']::view-transition-new(*) {
   animation-duration: var(--jf-switching-morph);
   animation-timing-function: var(--jf-motion-ease-fluid);
-}
-:root[data-view-transition='open-item'] .route {
-  animation: none;
 }
 
 @media (min-width: 900px) {
@@ -287,6 +270,10 @@ select {
   }
   .title-row {
     margin-bottom: var(--jf-space-s4);
+  }
+  .title-row .tools {
+    order: 1;
+    flex: 1 0 100%;
   }
 }
 

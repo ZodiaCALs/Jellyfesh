@@ -252,6 +252,8 @@ export class Theme {
     root.dataset.appearance = this.appearance;
     root.dataset.effects = this.settings.reduce_effects ? 'reduced' : 'full';
     root.dataset.motion = this.reducedMotion ? 'reduced' : 'full';
+    // Gradual Change (ADR-0051), for every lyrics view and the small windows, which copy the root's marks.
+    root.dataset.lyrics = this.settings.lyrics_gradual ? 'gradual' : 'plain';
     root.style.colorScheme = this.appearance;
     const current = this.currentKey ? this.cache.get(this.currentKey) : undefined;
     this.backdrop = current?.backdrops.get(this.appearance) ?? null;

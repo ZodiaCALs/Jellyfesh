@@ -10,9 +10,10 @@ use jf_core::{Command, CommandId};
 
 use crate::logic::radio::{self, CardAction, CardText};
 use crate::ui::i18n::tr;
-use crate::ui::pages::{heading, pill};
+use crate::ui::pages::heading;
 use crate::ui::state::{Change, app};
-use crate::ui::widgets::glyph::{self, Glyph};
+use crate::ui::widgets::buttons::{self, Circle, pill, small_pill};
+use crate::ui::widgets::glyph::Glyph;
 
 thread_local! {
     /// The latest Start Radio commands, whose refusals are worded here.
@@ -127,8 +128,7 @@ pub fn banner() -> gtk::Box {
         .ellipsize(gtk::pango::EllipsizeMode::End)
         .build();
     label.add_css_class("dim-label");
-    let stop_button = gtk::Button::with_label(&tr("Stop Radio"));
-    stop_button.add_css_class("flat");
+    let stop_button = small_pill(&tr("Stop Radio"));
     stop_button.connect_clicked(|_| stop());
     root.append(&Glyph::new("radio", 18));
     root.append(&label);
@@ -153,7 +153,7 @@ pub fn banner() -> gtk::Box {
 /// The player bar's Radio glyph while Radio plays: "Playing from Radio",
 /// opening the queue.
 pub fn bar_button() -> gtk::Button {
-    let b = glyph::button("radio", 18, &tr("Playing from Radio"));
+    let b = buttons::icon(Circle::Bar, "radio", &tr("Playing from Radio"));
     b.set_action_name(Some("app.queue"));
     let show = {
         let b = b.downgrade();

@@ -20,8 +20,7 @@
   import { contextMenu } from '../lib/contextMenu';
   import type { Item } from '../lib/core/types';
   import { formatTime, t } from '../lib/i18n/index.svelte';
-  import { goToAlbum, goToArtist, heartOf, itemMenu, linkOf, type MenuEntry, openLink, secondary } from '../lib/items';
-  import { LIBRARY, LIBRARY_ID } from '../lib/state/library.svelte';
+  import { goToAlbum, goToArtist, heartOf, isCurrent, itemMenu, linkOf, mainLabel, type MenuEntry, openLink, secondary } from '../lib/items';
   import { itemKey } from '../lib/state/nav.svelte';
   import { toast } from '../lib/state/toast.svelte';
   import Art from './Art.svelte';
@@ -55,25 +54,14 @@
   } = $props();
 
   const app = useApp();
-  const playing = $derived(
-    item.kind === 'Track' &&
-      (plugin === LIBRARY
-        ? app.player.current?.kind === 'file' && app.player.current.id === `${LIBRARY_ID}${item.id}`
-        : app.player.current?.kind === 'source' && app.player.current.plugin === plugin && app.player.current.id === item.id),
-  );
+  const playing = $derived(isCurrent(app, plugin, item));
   const unplayable = $derived(item.kind === 'Track' && !item.playable);
   // Known once the source's package has been read (it has, for anything it listed).
   const link = $derived((void app.sources.revision, linkOf(app, plugin, item)));
   /** The row's main action opens the item in its service. */
   const opensLink = $derived(unplayable && link !== null);
   const second = $derived(secondary(item));
-  const label = $derived(
-    opensLink && link
-      ? t('Open {title} in {service}', { title: item.title, service: link.service })
-      : item.kind === 'Track'
-        ? t('Play {title}', { title: item.title })
-        : t('Open {title}', { title: item.title }),
-  );
+  const label = $derived(mainLabel(item, opensLink ? link : null));
 
   const song = $derived(item.kind === 'Track');
   /** The heart every song row shows (and its More menu's Add to or Remove from Favourites). */
@@ -163,8 +151,8 @@
       </span>
       {#if album}<span class="album">{@render name(album, toAlbum)}</span>{/if}
       {#if heart}
-        <button class="heart" class:on={heart.on} aria-label={heart.label} title={heart.hint} onclick={heart.toggle}>
-          <Icon name={heart.on ? 'heart-filled' : 'heart'} size={18} />
+        <button class="icon-button in-row heart" class:on={heart.on} aria-label={heart.label} title={heart.hint} onclick={heart.toggle}>
+          <Icon name={heart.on ? 'heart-filled' : 'heart'} />
         </button>
       {/if}
     {/if}
@@ -349,27 +337,7 @@
     grid-row: 1 / -1;
     align-self: center;
     justify-self: center;
-    display: grid;
-    place-items: center;
-    width: var(--heart);
-    height: 32px;
     margin-inline-start: var(--jf-space-s1);
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    background: transparent;
-    color: var(--jf-ink-50);
-    cursor: pointer;
-  }
-  .heart:hover {
-    background: var(--jf-fill-hover);
-    color: var(--jf-ink-90);
-  }
-  .heart.on {
-    color: var(--jf-accent-text);
-  }
-  .heart:focus-visible {
-    outline: none;
-    box-shadow: var(--jf-elevation-focus);
   }
   .more {
     grid-column: more;
@@ -410,12 +378,13 @@
     border-radius: var(--jf-artwork-radius-list);
     background: var(--jf-scrim);
   }
+  /* White over the scrim, which is dark in every theme. */
+  .art-play,
   .art-level :global(.level) {
-    color: var(--jf-on-accent);
+    color: #fff;
   }
   /* The play button over the artwork, on hover or keyboard focus. */
   .art-play {
-    color: var(--jf-on-accent);
     opacity: 0;
     transition: opacity var(--jf-motion-dur-1) var(--jf-motion-ease-fluid);
   }
@@ -451,11 +420,10 @@
       -webkit-user-select: none;
       user-select: none;
     }
+  }
+  @media (pointer: coarse) {
     .cells {
       --heart: 44px;
-    }
-    .heart {
-      height: 44px;
     }
   }
   /* Phones: the artwork, the two lines, the heart and More; More holds the rest. */

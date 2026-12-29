@@ -63,7 +63,7 @@ pub fn page() -> adw::NavigationPage {
         stack.add_titled(&build_section(name), Some(name), &section_title(name));
     }
     let labels: Vec<(&'static str, String)> = SECTIONS.iter().map(|n| (*n, section_title(n))).collect();
-    let (tabs_row, tabs) = pill_tabs(&labels, &tr("Settings"));
+    let (tabs_row, tabs) = pill_tabs(&labels, &tr("Settings"), true);
     let column = gtk::Box::new(gtk::Orientation::Vertical, 0);
     column.add_css_class("settings-page");
     column.append(&title);

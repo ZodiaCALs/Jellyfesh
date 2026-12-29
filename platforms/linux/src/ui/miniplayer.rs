@@ -17,7 +17,7 @@ use crate::ui::convert;
 use crate::ui::i18n::{tr, trf};
 use crate::ui::state::{Change, app};
 use crate::ui::widgets::art::Art;
-use crate::ui::widgets::glyph::Glyph;
+use crate::ui::widgets::buttons::{self, Circle};
 use crate::ui::widgets::playpause::PlayPause;
 use crate::ui::widgets::progressline::ProgressLine;
 use crate::ui::window;
@@ -64,24 +64,15 @@ pub fn build() -> gtk::Widget {
     open.connect_clicked(|_| window::open_now_playing(None));
 
     let glyph = PlayPause::new(24);
-    let play = gtk::Button::builder()
-        .child(&glyph)
-        .valign(gtk::Align::Center)
-        .build();
-    play.add_css_class("mini-play");
+    let play = buttons::icon_with(Circle::Stage, &glyph, &tr("Play"));
+    play.add_css_class("prominent");
     play.connect_clicked(|_| {
         app().send(Command::TogglePlayPause);
     });
 
-    let next = gtk::Button::builder()
-        .child(&Glyph::new("next", 20))
-        .valign(gtk::Align::Center)
-        .tooltip_text(tr("Next"))
-        .action_name("app.next")
-        .build();
-    next.add_css_class("mini-play");
-    next.add_css_class("mini-next");
-    next.update_property(&[gtk::accessible::Property::Label(&tr("Next"))]);
+    let next = buttons::icon(Circle::Stage, "next", &tr("Next"));
+    next.set_action_name(Some("app.next"));
+    next.add_css_class("prominent");
 
     let capsule = gtk::Box::new(gtk::Orientation::Horizontal, 4);
     capsule.add_css_class("mini-player");

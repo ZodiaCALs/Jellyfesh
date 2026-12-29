@@ -16,7 +16,7 @@
   // From v0.1.1 the Fluid backdrop too (ADR-0039, Pro: the look says which backdrop to draw).
   // ADR-0038: the artist names and the album under the title open their pages (the library's, or
   // the song's source's when it gave their ids; plain text otherwise), closing Now Playing; at the
-  // top right, Show Translations (while the lyrics have a translation; T on the keyboard) and Vinyl,
+  // top right, Show Translations (while the lyrics have a translation; it has a key) and Vinyl,
   // which turns the artwork into a record turning while music plays (Pro: the Pro sheet without
   // it; Vinyl.svelte).
   import { MediaQuery } from 'svelte/reactivity';
@@ -151,10 +151,10 @@
   </div>
 
   <header class="top">
-    <button class="back glass-veil-flat" onclick={() => nav.closeNowPlaying()} aria-label={t('Back to Library')}>
+    <button class="back-button on-stage" onclick={() => nav.closeNowPlaying()} aria-label={t('Back to Library')}>
       <Icon name="back" size={18} /><span class="back-label">{t('Library')}</span>
     </button>
-    <div class="segmented glass-veil-flat" role="toolbar" aria-label={t('Now Playing views')}>
+    <div class="segmented on-stage" role="toolbar" aria-label={t('Now Playing views')}>
       {#each PANES as [id, label, icon] (id)}
         <button
           aria-pressed={nav.pane === id}
@@ -171,7 +171,7 @@
     <div class="tools">
       {#if translatable}
         <button
-          class="tool glass-veil-flat"
+          class="icon-button in-bar on-stage"
           aria-pressed={app.settings.value.show_translation}
           aria-label={t('Show Translations')}
           title={t('Show Translations')}
@@ -181,7 +181,7 @@
         </button>
       {/if}
       <button
-        class="tool glass-veil-flat"
+        class="icon-button in-bar on-stage"
         aria-pressed={vinyl}
         aria-label={t('Vinyl')}
         title={t('Vinyl')}
@@ -212,18 +212,17 @@
         {/if}
       </div>
       <div class="titles">
-        <div class="title-row">
+        <div class="title-line">
           <h1 class="title">{row?.title ?? t('Nothing Playing')}</h1>
           {#if saved}
             <button
-              class="heart"
-              class:on={favourite}
+              class="icon-button heart"
               aria-pressed={favourite}
               aria-label={favourite ? t('Remove from Favourites') : t('Add to Favourites')}
               title={favourite ? t('Remove from Favourites') : t('Add to Favourites')}
               onclick={heart}
             >
-              <Icon name={favourite ? 'heart-filled' : 'heart'} size={24} />
+              <Icon name={favourite ? 'heart-filled' : 'heart'} />
             </button>
           {/if}
         </div>
@@ -277,7 +276,7 @@
     </div>
     <div class="vol"><Volume /></div>
     {#if more.length > 0}
-      <div class="more"><QualityMenu /><Menu items={more} label={t('More')} /></div>
+      <div class="more"><QualityMenu /><Menu items={more} label={t('More')} place="in-bar" /></div>
     {/if}
   </div>
 </div>
@@ -350,67 +349,10 @@
     height: var(--top);
     padding: env(safe-area-inset-top) max(28px, env(safe-area-inset-right)) 0 max(28px, env(safe-area-inset-left));
   }
-  /* The way back, as the Mac's: a left chevron and Library on a Veil capsule 40 px high. */
-  .back {
-    justify-self: start;
-    display: flex;
-    align-items: center;
-    gap: var(--jf-space-s1);
-    height: 40px;
-    padding: 0 14px 0 10px;
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    color: var(--jf-ink-90);
-    font: inherit;
-    font-size: calc(13px * var(--jf-text-scale, 1));
-    font-weight: 600;
-    cursor: pointer;
-  }
   /* The Mac's segmented control on its Veil capsule: a quiet track (ink-06, a line-soft edge) 3 px
      inside it, the chosen view raised on Cloud with shadow-1. */
-  .segmented {
-    position: relative;
-    display: flex;
-    padding: 6px;
-    border-radius: var(--jf-radius-r-full);
-  }
-  .segmented::before {
-    content: '';
-    position: absolute;
-    inset: 3px;
-    border-radius: inherit;
-    background: var(--jf-ink-06);
-    box-shadow: inset 0 0 0 1px var(--jf-line-soft);
-    pointer-events: none;
-  }
-  .segmented button {
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    min-width: 44px;
-    height: 30px;
-    padding: 0 16px;
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    background: transparent;
-    color: var(--jf-ink-70);
-    font: inherit;
-    font-size: calc(13px * var(--jf-text-scale, 1));
-    font-weight: 600;
-    cursor: pointer;
-    transition:
-      background-color var(--jf-motion-dur-1) var(--jf-motion-ease-fluid),
-      color var(--jf-motion-dur-1) var(--jf-motion-ease-fluid);
-  }
-  .segmented button:hover:not(.on) {
-    color: var(--jf-ink-90);
-  }
-  .segmented button.on {
-    background: var(--jf-cloud);
-    color: var(--jf-ink-90);
-    box-shadow: var(--jf-elevation-shadow-1);
+  .back-button {
+    justify-self: start;
   }
   .seg-icon {
     display: none;
@@ -421,28 +363,6 @@
     justify-self: end;
     display: flex;
     gap: var(--jf-space-s2);
-  }
-  .tool {
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    padding: 0;
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    color: var(--jf-ink-90);
-    cursor: pointer;
-  }
-  .tool:hover {
-    background: var(--jf-fill-hover);
-  }
-  .tool[aria-pressed='true'] {
-    background: var(--jf-accent-soft);
-    color: var(--jf-accent-text);
-  }
-  button:focus-visible {
-    outline: none;
-    box-shadow: var(--jf-elevation-focus);
   }
 
   /* The stage: the artwork and titles, and the pane, between the top controls and the dock. */
@@ -520,38 +440,17 @@
     gap: 6px;
     min-width: 0;
   }
-  .title-row {
+  .title-line {
     display: flex;
     align-items: flex-start;
     gap: var(--jf-space-s2);
   }
-  .title-row .title {
+  .title-line .title {
     flex: 1;
     min-width: 0;
   }
   .heart {
-    flex: none;
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
     margin-top: -4px;
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    background: transparent;
-    color: var(--jf-ink-70);
-    cursor: pointer;
-  }
-  .heart:hover {
-    background: var(--jf-fill-hover);
-    color: var(--jf-ink-90);
-  }
-  .heart.on {
-    color: var(--jf-accent-text);
-  }
-  .heart:focus-visible {
-    outline: none;
-    box-shadow: var(--jf-elevation-focus);
   }
   .title {
     margin: 0;
@@ -723,8 +622,8 @@
       grid-template-columns: auto minmax(0, 1fr) auto;
       padding-inline: max(18px, env(safe-area-inset-left)) max(18px, env(safe-area-inset-right));
     }
-    .back {
-      width: 44px;
+    .back-button {
+      width: var(--control-stage);
       padding: 0;
       justify-content: center;
     }
@@ -741,8 +640,8 @@
       margin-inline-end: var(--jf-space-s2);
     }
     .segmented button {
+      flex: none;
       width: 44px;
-      height: 36px;
       padding: 0;
     }
     .seg-icon {

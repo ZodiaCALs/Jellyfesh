@@ -8,19 +8,18 @@
   import LyricsBarLine from '../components/LyricsBarLine.svelte';
   import Icon from '../components/Icon.svelte';
   import { t } from '../lib/i18n/index.svelte';
-  import { LyricsBarClock } from '../lib/state/lyricsBar.svelte';
+  import { LyricsBarClock, timedLyrics } from '../lib/state/lyricsBar.svelte';
   import { untrack } from 'svelte';
 
   let { app, win, onclose }: { app: App; win: Window; onclose: () => void } = $props();
 
   const clock = new LyricsBarClock(() => win.document.visibilityState === 'hidden');
   const row = $derived(app.player.current);
-  const lyrics = $derived(app.player.lyrics.status === 'ready' ? app.player.lyrics.lyrics : null);
-  const timed = $derived(lyrics !== null && lyrics.synced && lyrics.doc.timing !== 'unsynced');
+  const lyrics = $derived(app.player.lyrics.status === 'ready' ? timedLyrics(app.player.lyrics.lyrics) : null);
   $effect(() => {
-    const timeline = timed && lyrics ? lyrics.timeline : null;
+    const followed = lyrics;
     const anchor = app.player.anchor;
-    untrack(() => clock.set(timeline, anchor));
+    untrack(() => clock.set(followed, anchor));
   });
   $effect(() => {
     const wake = () => clock.wake();
@@ -30,8 +29,6 @@
       clock.destroy();
     };
   });
-  const line = $derived(timed && lyrics && clock.bar.line !== null ? (lyrics.doc.lines[clock.bar.line] ?? null) : null);
-  const next = $derived(timed && lyrics && clock.bar.next !== null ? (lyrics.doc.lines[clock.bar.next] ?? null) : null);
   const fallback = $derived(row ? [row.title, row.artist].filter(Boolean).join(' · ') : t('Nothing Playing'));
   $effect(() => {
     win.document.title = t('Desktop Lyrics');
@@ -39,20 +36,16 @@
 </script>
 
 <div class="desktop" class:center={app.settings.value.lyrics_align === 'center'}>
-  {#if line && lyrics}
-    <p class="line-now" lang={lyrics.doc.language ?? undefined}>
-      <LyricsBarLine {line} {clock} wordTimed={lyrics.doc.timing === 'word'} reduced={app.theme.reducedMotion} />
-    </p>
-    {#if next}
-      <p class="line-next" lang={lyrics.doc.language ?? undefined}>
-        <LyricsBarLine line={next} {clock} wordTimed={false} reduced={app.theme.reducedMotion} sung={false} />
-      </p>
+  {#if clock.line}
+    <p class="line-now"><LyricsBarLine {clock} reduced={app.theme.reducedMotion} /></p>
+    {#if clock.next}
+      <p class="line-next"><LyricsBarLine {clock} next reduced={app.theme.reducedMotion} /></p>
     {/if}
   {:else}
     <p class="fallback">{fallback}</p>
   {/if}
-  <button class="close" aria-label={t('Close Desktop Lyrics')} title={t('Close Desktop Lyrics')} onclick={onclose}>
-    <Icon name="close" size={16} />
+  <button class="icon-button in-row close" aria-label={t('Close Desktop Lyrics')} title={t('Close Desktop Lyrics')} onclick={onclose}>
+    <Icon name="close" />
   </button>
 </div>
 
@@ -97,24 +90,11 @@
     position: absolute;
     top: 8px;
     inset-inline-end: 8px;
-    display: grid;
-    place-items: center;
-    width: 28px;
-    height: 28px;
-    border: 0;
-    border-radius: var(--jf-radius-r-full, 50%);
-    background: var(--jf-fill, transparent);
-    color: var(--jf-ink-70);
-    cursor: pointer;
     opacity: 0;
     transition: opacity var(--jf-motion-dur-1, 120ms) linear;
   }
   .desktop:hover .close,
   .close:focus-visible {
     opacity: 1;
-  }
-  .close:focus-visible {
-    outline: none;
-    box-shadow: var(--jf-elevation-focus);
   }
 </style>

@@ -94,7 +94,7 @@ describe('the interface font', () => {
   });
 
   it('applies the family Typeface names, after the plugin’s look, and only with it', () => {
-    const inputs = JSON.parse(lookInputs(settings(), true, 'Inter'));
+    const inputs = JSON.parse(lookInputs(settings(), true, { font: 'Inter', shortcuts: {} }));
     const look = resolve(inputs, { typeface: 'Serif' });
     expect(look.font_family).toBe('Inter');
     expect(lookCss(look, TOKENS, SYSTEM)).toContain(`--jf-font-sans:"Inter", ${SYSTEM};`);

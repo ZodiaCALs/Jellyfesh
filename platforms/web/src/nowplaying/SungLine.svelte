@@ -4,26 +4,22 @@
   import { untrack } from 'svelte';
   import LyricsBarLine from '../components/LyricsBarLine.svelte';
   import { useApp } from '../lib/app';
-  import { LyricsBarClock, showsLyricsBar } from '../lib/state/lyricsBar.svelte';
+  import { LyricsBarClock, timedLyrics } from '../lib/state/lyricsBar.svelte';
 
   const app = useApp();
   const player = app.player;
-  const lyrics = $derived(player.lyrics.status === 'ready' ? player.lyrics.lyrics : null);
-  const timed = $derived(showsLyricsBar(true, lyrics));
+  const lyrics = $derived(player.lyrics.status === 'ready' ? timedLyrics(player.lyrics.lyrics) : null);
   const clock = new LyricsBarClock();
   $effect(() => {
-    const timeline = timed && lyrics ? lyrics.timeline : null;
+    const followed = lyrics;
     const anchor = player.anchor;
-    untrack(() => clock.set(timeline, anchor));
+    untrack(() => clock.set(followed, anchor));
   });
   $effect(() => () => clock.destroy());
-  const line = $derived(timed && lyrics && clock.bar.line !== null ? (lyrics.doc.lines[clock.bar.line] ?? null) : null);
 </script>
 
-{#if line && lyrics}
-  <p class="sung" lang={lyrics.doc.language ?? undefined}>
-    <LyricsBarLine {line} {clock} wordTimed={lyrics.doc.timing === 'word'} reduced={app.theme.reducedMotion} />
-  </p>
+{#if clock.line}
+  <p class="sung"><LyricsBarLine {clock} reduced={app.theme.reducedMotion} /></p>
 {/if}
 
 <style>

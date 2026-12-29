@@ -7,7 +7,9 @@ import { canDownload, startDownload } from './download';
 import type { Item, ItemPage, NewEntry, Row, Saved } from './core/types';
 import { gatherAll } from './gather';
 import { t, tn } from './i18n/index.svelte';
+import { CallError } from './plugins/host';
 import { refusalText } from './state/collections.svelte';
+import type { Listed } from './state/gathering.svelte';
 import { LIBRARY, LIBRARY_ID } from './state/library.svelte';
 import { sheets } from './state/sheets.svelte';
 import { explain } from './state/sources.svelte';
@@ -122,6 +124,29 @@ export function secondary(item: Item): string {
     default:
       return item.child_count !== null ? tn('{n} item', '{n} items', item.child_count) : '';
   }
+}
+
+/** The one line under a title in Home's compact rows (ADR-0050): who a song or an album is by, else
+ *  what `secondary` counts. */
+export function byLine(item: Item): string {
+  return item.kind === 'Track' || item.kind === 'Album' ? (item.artist ?? t('Unknown Artist')) : secondary(item);
+}
+
+/** Whether a source's or the library's song is the one the player has. */
+export function isCurrent(app: App, plugin: string, item: Item): boolean {
+  const current = app.player.current;
+  if (item.kind !== 'Track' || !current) return false;
+  return plugin === LIBRARY
+    ? current.kind === 'file' && current.id === `${LIBRARY_ID}${item.id}`
+    : current.kind === 'source' && current.plugin === plugin && current.id === item.id;
+}
+
+/** What a row's main action is called: Play for a song, Open for the rest; a song that cannot play here
+ *  but has a `link` opens in its service. */
+export function mainLabel(item: Item, link: ItemLink | null): string {
+  const title = item.title;
+  if (link) return t('Open {title} in {service}', { title, service: link.service });
+  return item.kind === 'Track' ? t('Play {title}', { title }) : t('Open {title}', { title });
 }
 
 /** A length in whole minutes (at least one), with hours from an hour on: "48 minutes", "1 hour 5 minutes". */
@@ -280,7 +305,8 @@ export async function playContainer(
     );
     return;
   }
-  const list = entries ? entries() : await tracksOf(app, plugin, item);
+  const list = entries ? entries() : await orSayWhy(toast, tracksOf(app, plugin, item));
+  if (!list) return;
   if (list.length === 0) toast(t('Nothing here yet.'));
   else if (shuffle) app.player.shuffleEntries(list);
   else app.player.playEntries(list, 0);
@@ -289,8 +315,9 @@ export async function playContainer(
 /**
  * Plays a source's whole list (ADR-0044): every page gathered first (`pages`; an artist's albums'
  * songs through `albumPages`), with the gathering's notice, then shuffled or from the first song.
- * A page that failed after others came says why; nothing plays when Cancel or another play
- * stopped it.
+ * While the source is busy or out of reach, what came plays and the rest follows (ADR-0053). A list that
+ * ends early says so in the notice; one of which nothing came says why. Nothing plays when Cancel or
+ * another play stopped it.
  */
 export async function playWhole(
   app: App,
@@ -301,19 +328,33 @@ export async function playWhole(
   albumPages?: (album: Item) => (cursor: string | null, limit: number) => Promise<ItemPage>,
 ) {
   const source = app.sources.get(plugin);
+  let playing = false;
+  /** The first songs that can play start the music, the others join them. */
+  const add = (items: Item[]) => {
+    const { entries } = tracksFrom(plugin, items);
+    if (entries.length === 0) return;
+    if (playing) app.player.arrive(entries);
+    else app.player.playGathered(entries, shuffle);
+    playing = true;
+  };
+  const listed: Listed = {
+    service: source?.name ?? '',
+    why: async (error) => {
+      const said = await explain(error, source);
+      // A plugin's own words do not say whose they are.
+      return error instanceof CallError && error.kind === 'plugin' && said === error.message && source ? `${source.name}: ${said}` : said;
+    },
+  };
   let gathered;
   try {
-    gathered = await gatherAll(app.jf, pages, albumPages, shuffle);
+    gathered = await gatherAll(app.jf, pages, albumPages, shuffle, add, listed);
   } catch (error) {
     toast(await explain(error, source));
     return;
   }
   if (!gathered) return;
-  if (gathered.error !== null) toast(await explain(gathered.error, source));
-  const { entries } = tracksFrom(plugin, gathered.items);
-  if (entries.length === 0) toast(t('Nothing here yet.'));
-  else if (shuffle) app.player.shuffleEntries(entries);
-  else app.player.playEntries(entries, 0);
+  add(gathered.items);
+  if (!playing && !gathered.more) toast(t('Nothing here yet.'));
 }
 
 /**
@@ -416,7 +457,7 @@ export function playingHeart(app: App, row: Row, toast: (text: string) => void):
 /**
  * Open Mini Player or Close Mini Player for the player bar's More (where the browser has
  * picture-in-picture windows): the bar's own button steps out of narrow bars (docs/ui.md, "Room
- * for the title"), and Ctrl+M does the same.
+ * for the title"), and its shortcut key does the same.
  */
 export function miniPlayerEntries(app: App): MenuEntry[] {
   const window = app.miniPlayer;
@@ -476,20 +517,27 @@ export function nowPlayingMenu(app: App, row: Row | null, toast: (text: string) 
   }
   // At the end, as in the apps: the setting as a check item.
   if (row && app.desktopLyrics.supported) {
-    const on = app.settings.value.desktop_lyrics;
     menu.push({
       label: t('Desktop Lyrics'),
-      checked: on && app.desktopLyrics.shown,
-      action: () => {
-        if (on && !app.desktopLyrics.shown) void app.desktopLyrics.show();
-        else app.settings.update((d) => (d.desktop_lyrics = !on));
-      },
+      checked: app.settings.value.desktop_lyrics && app.desktopLyrics.shown,
+      action: () => void toggleDesktopLyrics(app),
     });
   }
   return menu;
 }
 
-/** Every song in a container (first pages), for Play, Shuffle, Add to Playlist… and the queue commands. */
+/** Desktop Lyrics on or off, from a click or a key (the browser's rule for its window); shows the window
+ *  when the setting is on without it. False where the browser has no such windows. */
+export function toggleDesktopLyrics(app: App): boolean {
+  if (!app.desktopLyrics.supported) return false;
+  const on = app.settings.value.desktop_lyrics;
+  if (on && !app.desktopLyrics.shown) void app.desktopLyrics.show();
+  else app.settings.update((d) => (d.desktop_lyrics = !on));
+  return true;
+}
+
+/** Every song in a container (first pages), for Play, Shuffle, Add to Playlist… and the queue commands.
+ *  Throws why its source gives none, in words for the person. */
 export async function songsOf(app: App, plugin: string, container: Item, limit = 500): Promise<Item[]> {
   if (plugin === LIBRARY) return app.library.browse(container).items.filter((i) => i.kind === 'Track');
   const source = app.sources.get(plugin);
@@ -497,7 +545,9 @@ export async function songsOf(app: App, plugin: string, container: Item, limit =
   const songs: Item[] = [];
   let cursor: string | null = null;
   do {
-    const page = await source.browse(container, cursor, 100);
+    const page: ItemPage = await source.browse(container, cursor, 100).catch(async (error: unknown) => {
+      throw new Error(await explain(error, source));
+    });
     for (const item of page.items) if (item.kind === 'Track') songs.push(item);
     cursor = page.next;
   } while (cursor && songs.length < limit);
@@ -509,8 +559,19 @@ export async function tracksOf(app: App, plugin: string, container: Item, limit 
   return (await songsOf(app, plugin, container, limit)).filter((i) => i.playable).map((i) => entryOf(plugin, i));
 }
 
+/** What `songs` comes to, or nothing once the message said why there are none. */
+async function orSayWhy<T>(toast: (text: string) => void, songs: Promise<T>): Promise<T | null> {
+  try {
+    return await songs;
+  } catch (error) {
+    toast(error instanceof Error ? error.message : String(error));
+    return null;
+  }
+}
+
 async function queueContainer(app: App, plugin: string, item: Item, next: boolean, toast: (text: string) => void) {
-  const entries = await tracksOf(app, plugin, item);
+  const entries = await orSayWhy(toast, tracksOf(app, plugin, item));
+  if (!entries) return;
   app.player.enqueue(entries, next);
   toast(next ? t('Plays next') : t('Added to the queue'));
 }

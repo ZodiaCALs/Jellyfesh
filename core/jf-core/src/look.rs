@@ -340,13 +340,16 @@ mod tests {
             ("F4".to_owned(), true),
             "the schema's default counts too"
         );
+        // The others keep the platform's own (Play or Pause has two on Windows).
+        let own = LookSnapshot::defaults(1);
         assert_eq!(
             key(&with, ShortcutCommand::PlayPause),
-            ("Space".to_owned(), false)
+            key(&own, ShortcutCommand::PlayPause)
         );
+        assert!(!key(&with, ShortcutCommand::PlayPause).1);
         // Without the plugin's look (Pro off, or none) they are the platform's own.
         let without = resolve(None, None, chosen, 1);
-        assert_eq!(without.shortcuts, LookSnapshot::defaults(1).shortcuts);
+        assert_eq!(without.shortcuts, own.shortcuts);
         assert_eq!(key(&without, ShortcutCommand::Like), (String::new(), false));
         let none = resolve(Some(&look), Some("org.x"), extras(&settings, true), 1);
         assert_eq!(none.shortcuts, without.shortcuts);

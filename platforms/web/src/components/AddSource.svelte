@@ -1,7 +1,8 @@
 <script lang="ts">
   // Add a Source (docs/ui.md): the services the apps share (`source_presets`), offered while their
   // official plugin is here. Choosing one turns its plugin on and opens the sign-in sheet, which
-  // asks for the server's address first. On the Sources page and in Settings › Sources.
+  // asks for the server's address first. On the Sources page, in Settings › Sources and, without its
+  // heading (`bare`), in the plugin guide.
   import { useApp } from '../lib/app';
   import { t } from '../lib/i18n/index.svelte';
   import type { Plugin } from '../lib/plugins/host';
@@ -9,6 +10,7 @@
   import Icon from './Icon.svelte';
   import SignInSheet from './SignInSheet.svelte';
 
+  let { bare = false }: { bare?: boolean } = $props();
   const app = useApp();
   let signingIn = $state<{ plugin: Plugin; preset: PresetView } | null>(null);
 
@@ -41,8 +43,8 @@
 </script>
 
 {#if app.sources.presets.length > 0}
-  <section class="add" aria-labelledby="add-title">
-    <h2 id="add-title" class="section">{t('Add a Source')}</h2>
+  <section class="add" class:bare aria-label={t('Add a Source')}>
+    {#if !bare}<h2 class="section">{t('Add a Source')}</h2>{/if}
     <ul class="presets">
       {#each app.sources.presets as preset (preset.id)}
         <li>
@@ -69,6 +71,13 @@
     margin: 0 0 var(--jf-space-s6);
     max-width: var(--jf-layout-reading);
   }
+  .add.bare {
+    margin: 0;
+  }
+  .bare .preset {
+    background: var(--jf-fill);
+    box-shadow: none;
+  }
   .presets {
     display: grid;
     gap: var(--jf-space-s2);
@@ -82,9 +91,10 @@
     align-items: center;
     width: 100%;
     padding: var(--jf-space-s3) var(--jf-space-s4);
-    border: 1px solid var(--jf-line);
-    border-radius: var(--jf-radius-r-md);
-    background: var(--jf-fill);
+    border: 0;
+    border-radius: var(--jf-radius-r-lg);
+    background: var(--jf-tint-mist);
+    box-shadow: inset 0 0 0 1px var(--jf-glass-edge);
     color: inherit;
     font: inherit;
     text-align: start;

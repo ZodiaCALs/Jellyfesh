@@ -12,6 +12,7 @@ use crate::logic::trial::{self, Keep, Note};
 use crate::ui::i18n::tr;
 use crate::ui::pro;
 use crate::ui::state::{Change, app};
+use crate::ui::widgets::buttons::small_pill;
 
 /// The bar, hidden while nothing is tried.
 pub fn bar() -> gtk::Revealer {
@@ -28,13 +29,9 @@ pub fn bar() -> gtk::Revealer {
     words.set_valign(gtk::Align::Center);
     words.append(&title);
     words.append(&note);
-    let undo = gtk::Button::with_label(&tr("Undo"));
-    undo.add_css_class("pill");
-    undo.set_valign(gtk::Align::Center);
-    let keep = gtk::Button::with_label(&tr("Keep"));
-    keep.add_css_class("pill");
+    let undo = small_pill(&tr("Undo"));
+    let keep = small_pill(&tr("Keep"));
     keep.add_css_class("suggested-action");
-    keep.set_valign(gtk::Align::Center);
     let row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
     row.add_css_class("trial-bar");
     row.append(&words);

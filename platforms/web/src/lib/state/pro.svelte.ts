@@ -138,6 +138,8 @@ export class Pro {
   sheet = $state(false);
   /** Enter Code is open. */
   codeSheet = $state(false);
+  /** Sign In This Device is open; it goes with the offer. */
+  signInSheet = $state(false);
   private readonly inner: InstanceType<Jf['Pro']>;
   private listeners = new Set<(active: boolean) => void>();
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -240,6 +242,18 @@ export class Pro {
     if (starts) await this.finishEntry();
   }
 
+  /** Sign In This Device…: the offer, or Enter Code where the code must be entered again. */
+  openSignIn() {
+    if (this.snapshot.sign_in?.code_needed) this.codeSheet = true;
+    else if (this.snapshot.sign_in) this.signInSheet = true;
+  }
+
+  /** The offer was closed, in any way. */
+  closeSignIn() {
+    this.signInSheet = false;
+    if (this.snapshot.sign_in) this.putOffSignIn();
+  }
+
   /** Not Now: the offer was seen, so it isn't shown by itself again; Settings keeps it. */
   putOffSignIn() {
     this.inner.put_off_sign_in();
@@ -308,6 +322,7 @@ export class Pro {
   private refresh() {
     const was = this.snapshot.active;
     this.snapshot = JSON.parse(this.inner.snapshot(this.now()));
+    if (!this.snapshot.sign_in) this.signInSheet = false;
     if (was !== this.snapshot.active) for (const listener of this.listeners) listener(this.snapshot.active);
   }
 }
@@ -345,6 +360,7 @@ export function statusText(
     case 'Unchecked':
       return t('Couldn’t check your code; Pro stays on until {date}.', { date: date(code.until_ms ?? code.checked_ms) });
     case 'Paused':
+      if (pro.sign_in?.needed) return t('Pro is paused: sign in this device to use your code.');
       switch (code.problem ?? 'Offline') {
         case 'Unavailable':
           return t('Pro is paused: Jellyfesh couldn’t get the code list. Try again later.');
@@ -374,14 +390,23 @@ export function expiryText(pro: ProSnapshot, t: (text: string, args?: Record<str
   return t('This code works until {date}.', { date: date(lastDay(code.expires_ms)) });
 }
 
-/** What entering a code sends, in Settings (ADR-0043 §7). */
+/** The line under the status while Pro is on without this browser's sign-in (ADR-0054 §2), or null. */
+export function signInText(pro: ProSnapshot, t: (text: string, args?: Record<string, string>) => string, date: (ms: number) => string): string | null {
+  if (!pro.sign_in || pro.sign_in.needed) return null;
+  return t('Sign in this device by {date} to keep Pro on.', { date: date(pro.sign_in.until_ms) });
+}
+
+/** What entering a code sends, in Settings and in Enter Code (ADR-0043 §7): the owner's list can name a
+ * server while the page is open. */
 export function sentText(pro: ProSnapshot, t: (text: string) => string): string | null {
   if (pro.preview || !pro.codes) return null;
   return pro.signs_in
     ? t(
         'Entering a code signs this device in with the Jellyfesh Pro server: Jellyfesh sends it a fingerprint of the code (never the code), a random ID for this installation, the device’s system and model, and the Jellyfesh version, and the server sees your IP address and approximate location. Checks at launch ask it again. Remove Code signs this device out.',
       )
-    : t('Jellyfesh checks a code by downloading the public list of valid codes; it sends nothing about you or the code.');
+    : t(
+        'Jellyfesh checks a code by downloading the public list of valid codes; it sends nothing about you or the code. If the code signs devices in, Jellyfesh asks you first.',
+      );
 }
 
 /** Check Again: the line is about a code whose last check failed, or that expired (an extension

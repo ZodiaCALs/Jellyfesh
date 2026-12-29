@@ -702,9 +702,11 @@ the others.
 | Icon button: previous, next and the heart on the stage | 44 | | | 18 |
 | … in the player bar, Now Playing's top bar, on a cover | 40 | | | 16 |
 | … beside a page's buttons (Refresh, More) | 36 | | | 15 |
-| … the heart in rows, the mini player's previous and next | 32 | | | 13 |
-| … in rows, cards, notices; what closes a small window | 28 | | | 13 |
+| … the heart in rows and in the player bar | 32 | | | 13 |
+| … in rows, cards and notices | 28 | | | 13 |
+| … in the mini player | the core's (`mini_window`) | | | the core's |
 | Choices side by side | as the buttons beside them: 36, or 40 on the stage | 16 a segment | 13 semibold | |
+| Settings' sections and the library's parts (pill tabs) | 44, with a tab of 36, 4 inside | 16 a tab | 14 semibold | |
 
 * **What they stand on**: on a page the Mist surface with its edge; on a card, a
   sheet or a row a quiet fill (`ink-06`) with a soft edge; in a bar nothing until
@@ -1594,8 +1596,10 @@ draws the rows, with the words: [`shortcut-keys.md`](shortcut-keys.md). *(core)*
     so.
   * On Wayland, Desktop Lyrics and the mini player are normal windows,
     because Wayland lets no app keep its window above the others. The mini
-    player's **Keep on Top…** opens the desktop's window menu, where Always
-    on Top may be offered. On X11 both stay above other windows. Hide at the
+    player's **Keep on Top…**, first in its menu, opens the desktop's window
+    menu, where Always on Top may be offered; Settings has no Keep on Top there,
+    and a desktop without such a menu has neither. On X11 both stay above other
+    windows. Hide at the
     Screen’s Edge is on X11 only: on Wayland an app cannot place its windows.
   * Customize's Rounded typeface is the system's sans: GNOME has no rounded
     face.

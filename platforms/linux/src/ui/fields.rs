@@ -8,6 +8,7 @@
 //! and its sliders try each value while they move.
 
 use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -20,6 +21,8 @@ use crate::logic::schema::{self, Field, FieldKind};
 use crate::logic::trial;
 use crate::ui::i18n::tr;
 use crate::ui::state::{Change, app};
+use crate::ui::widgets::buttons::{self, Circle};
+use crate::ui::widgets::glyph::{self, Glyph};
 
 /// How long a slider waits after it stops before its value is sent.
 const SLIDER_SETTLE: Duration = Duration::from_millis(150);
@@ -82,7 +85,22 @@ fn tried(plugin: &str) -> bool {
 /// Sends `key` = `value` for the plugin, on top of its settings as the form
 /// shows them: saved at once, or tried for an appearance plugin.
 fn send(plugin: &str, key: &str, value: Value) {
-    let settings_json = schema::with_value(&settings_now(plugin), key, value);
+    send_settings(plugin, schema::with_value(&settings_now(plugin), key, value));
+}
+
+/// Sends several settings at once, as [`send`] does one (a shortcut key taken
+/// from another command changes both).
+pub fn send_all(plugin: &str, changes: &[jf_core::ShortcutChange]) {
+    if changes.is_empty() {
+        return;
+    }
+    let settings = changes.iter().fold(settings_now(plugin), |json, change| {
+        schema::with_value(&json, &change.setting, Value::String(change.value.clone()))
+    });
+    send_settings(plugin, settings);
+}
+
+fn send_settings(plugin: &str, settings_json: String) {
     let id = plugin.to_owned();
     let command = if tried(plugin) {
         LAST_TRIED.with(|t| t.set(glib::monotonic_time()));
@@ -125,8 +143,13 @@ pub fn heading_row(text: &str) -> gtk::Widget {
     row.upcast()
 }
 
-/// The row for one setting.
-pub fn field_row(plugin: &str, settings_json: &str, field: &Field) -> gtk::Widget {
+/// The row for one setting; `titles` has every setting's, by its name.
+fn field_row(
+    plugin: &str,
+    settings_json: &str,
+    field: &Field,
+    titles: &Rc<HashMap<String, String>>,
+) -> gtk::Widget {
     let current = schema::current(settings_json, field);
     let (id, key) = (plugin.to_owned(), field.key.clone());
     let title = field.title.clone();
@@ -181,7 +204,7 @@ pub fn field_row(plugin: &str, settings_json: &str, field: &Field) -> gtk::Widge
                 .title(&title)
                 .model(&gtk::StringList::new(&labels))
                 .build();
-            crate::ui::prefs::wrap_row(&row);
+            crate::ui::prefs::choice(&row);
             if let Some(v) = &current
                 && let Some(i) = options.iter().position(|(o, _)| o == v)
             {
@@ -197,6 +220,8 @@ pub fn field_row(plugin: &str, settings_json: &str, field: &Field) -> gtk::Widge
         }
         FieldKind::Checklist { options } => checklist_row(&id, field, options, current.as_ref()),
         FieldKind::Font { presets } => font_row(&id, &key, &title, presets, current.as_ref()),
+        // It shows its description itself.
+        FieldKind::Shortcut => return crate::ui::shortcuts::row(&id, field, titles),
     };
     if let Some(d) = &field.description {
         widget.set_tooltip_text(Some(d));
@@ -233,7 +258,7 @@ fn font_row(
             .as_str(),
         );
     }
-    row.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));
+    row.add_suffix(&glyph::forward());
     let (id, key, presets, title) = (
         plugin.to_owned(),
         key.to_owned(),
@@ -331,7 +356,7 @@ fn font_dialog(
                 let row = adw::ActionRow::builder().activatable(true).build();
                 row.add_prefix(&label);
                 if choice.value == current {
-                    row.add_suffix(&gtk::Image::from_icon_name("object-select-symbolic"));
+                    row.add_suffix(&Glyph::new("check", 16));
                 }
                 let (value, choose, dialog) = (choice.value.clone(), choose.clone(), dialog.clone());
                 row.connect_activated(move |_| {
@@ -403,7 +428,7 @@ fn slider_row(
     current: Option<&Value>,
 ) -> gtk::Widget {
     let row = adw::ActionRow::builder().title(title).build();
-    let scale = gtk::Scale::with_range(gtk::Orientation::Horizontal, min, max, step);
+    let scale = crate::ui::prefs::slider(gtk::Orientation::Horizontal, (min, max, step));
     scale.set_width_request(200);
     scale.set_valign(gtk::Align::Center);
     scale.set_draw_value(true);
@@ -529,15 +554,11 @@ impl Checklist {
             });
             item.add_prefix(&check);
             item.set_activatable_widget(Some(&check));
-            for (icon, name, to) in [
-                ("go-up-symbolic", tr("Move Up"), i.checked_sub(1)),
-                ("go-down-symbolic", tr("Move Down"), (i < last).then_some(i + 1)),
+            for (glyph, name, to) in [
+                ("up", tr("Move Up"), i.checked_sub(1)),
+                ("down", tr("Move Down"), (i < last).then_some(i + 1)),
             ] {
-                let b = gtk::Button::from_icon_name(icon);
-                b.add_css_class("flat");
-                b.set_valign(gtk::Align::Center);
-                b.set_tooltip_text(Some(&name));
-                b.update_property(&[gtk::accessible::Property::Label(&name)]);
+                let b = buttons::icon(Circle::Small, glyph, &name);
                 b.set_sensitive(to.is_some());
                 let weak = Rc::downgrade(self);
                 b.connect_clicked(move |_| {
@@ -568,14 +589,25 @@ impl Checklist {
 /// language). A schema that cannot be read says so.
 pub fn grouped_rows(plugin: &PluginSummary, schema_json: &str) -> Vec<(Option<String>, Vec<gtk::Widget>)> {
     match schema::fields(schema_json) {
-        Ok(fields) => schema::grouped(fields)
-            .into_iter()
-            .map(|(group, fields)| {
-                let shown = settings_now(&plugin.id);
-                let rows = fields.iter().map(|f| field_row(&plugin.id, &shown, f)).collect();
-                (group, rows)
-            })
-            .collect(),
+        Ok(mut fields) => {
+            // A command this platform does not have has no row.
+            fields.retain(|f| {
+                f.kind != FieldKind::Shortcut || crate::ui::shortcuts::has_row(&plugin.id, &f.key)
+            });
+            let titles: Rc<HashMap<String, String>> =
+                Rc::new(fields.iter().map(|f| (f.key.clone(), f.title.clone())).collect());
+            schema::grouped(fields)
+                .into_iter()
+                .map(|(group, fields)| {
+                    let shown = settings_now(&plugin.id);
+                    let rows = fields
+                        .iter()
+                        .map(|f| field_row(&plugin.id, &shown, f, &titles))
+                        .collect();
+                    (group, rows)
+                })
+                .collect()
+        }
         Err(e) => {
             let row = adw::ActionRow::builder()
                 .title(tr("Settings"))

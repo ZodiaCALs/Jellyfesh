@@ -32,7 +32,7 @@
     {/if}
   </div>
   {#if app.radio.on}
-    <button class="pill secondary" onclick={() => app.radio.stop()}>{t('Stop Radio')}</button>
+    <button class="pill quiet" onclick={() => app.radio.stop()}>{t('Stop Radio')}</button>
   {:else if seeds > 0}
     <button class="pill primary" onclick={() => void app.radio.start()}>{t('Start Radio')}</button>
   {/if}

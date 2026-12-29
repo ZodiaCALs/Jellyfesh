@@ -1,10 +1,10 @@
-//! Settings › About (docs/ui.md, "Settings"): Keyboard Shortcuts (the
-//! shared keys, with Ctrl), then About Jellyfesh: the app icon and the
+//! Settings › About (docs/ui.md, "Settings"): Keyboard Shortcuts (the keys
+//! the commands have now, ADR-0052), then About Jellyfesh: the app icon and the
 //! formal spaced-capitals wordmark (ink on light, white on dark;
 //! design/brand), the version from the build, the website, the third-party
 //! licences, the Licence Agreement and the Privacy Policy where the build
-//! knows them (`logic::about`), Welcome Guide… (ADR-0042), Check for Updates
-//! in direct downloads (the core's `Update` slice), and the design credits.
+//! knows them (`logic::about`), Welcome Guide… (ADR-0042), Plugin Guide…
+//! (ADR-0048), Check for Updates in direct downloads (the core's `Update` slice), and the design credits.
 
 use std::path::PathBuf;
 
@@ -15,6 +15,7 @@ use jf_core::Command;
 use crate::logic::about;
 use crate::ui::APP_ID;
 use crate::ui::i18n::{tr, trf};
+use crate::ui::shortcuts;
 use crate::ui::state::{Change, app};
 use crate::ui::widgets::glyph::Glyph;
 
@@ -71,54 +72,54 @@ fn link_row(title: &str, subtitle: Option<&str>, open: impl Fn() + 'static) -> a
     row
 }
 
-/// The keyboard shortcuts About lists: the keys every desktop app shares
-/// (docs/ui.md, "Keyboard"), then the app's own.
-fn shortcuts() -> Vec<(&'static str, String)> {
-    vec![
-        ("space", tr("Play or Pause")),
-        ("<Primary>Right", tr("Next Song")),
-        ("<Primary>Left", tr("Previous Song")),
-        ("<Shift>Right", tr("Skip Forward 5 Seconds")),
-        ("<Shift>Left", tr("Skip Back 5 Seconds")),
-        ("<Primary>Up", tr("Volume Up")),
-        ("<Primary>Down", tr("Volume Down")),
-        ("<Primary>m", tr("Open Mini Player")),
-        ("<Primary>s", tr("Shuffle")),
-        ("<Primary>r", tr("Repeat")),
-        ("<Primary>p", tr("Now Playing")),
-        ("<Primary>l", tr("Lyrics")),
-        ("<Primary>u", tr("Queue")),
-        ("<Primary>t", tr("Show Translations")),
-        ("<Primary>f", tr("Search")),
-        ("F5", tr("Refresh")),
-        ("<Primary>comma", tr("Settings")),
-        ("Escape", tr("Back")),
-        ("<Primary>w", tr("Close Window")),
-        ("<Primary>q", tr("Quit")),
-    ]
-}
-
-/// Keyboard Shortcuts: each key, drawn as key caps, beside what it does.
+/// Keyboard Shortcuts: each command with a key, its first key as key caps
+/// beside what it does, as the look has them (a recorded key shows at once);
+/// then the app's own keys, which nobody records.
 fn shortcuts_group() -> adw::PreferencesGroup {
     let group = adw::PreferencesGroup::builder()
         .title(tr("Keyboard Shortcuts"))
         .build();
     let grid = gtk::Grid::builder().column_spacing(20).row_spacing(8).build();
     grid.add_css_class("shortcuts-list");
-    for (i, (accel, action)) in shortcuts().into_iter().enumerate() {
-        let keys = gtk::ShortcutLabel::new(accel);
-        keys.set_halign(gtk::Align::Start);
-        let what = gtk::Label::builder()
-            .label(&action)
-            .xalign(0.0)
-            .wrap(true)
-            .build();
-        what.add_css_class("shortcut-action");
-        what.set_hexpand(true);
-        let row = i32::try_from(i).unwrap_or(0);
-        grid.attach(&keys, 0, row, 1, 1);
-        grid.attach(&what, 1, row, 1, 1);
-    }
+    let fill = |grid: &gtk::Grid| {
+        while let Some(child) = grid.first_child() {
+            grid.remove(&child);
+        }
+        let own = |keys: [&str; 2], what: String| (keys.map(str::to_owned).to_vec(), what);
+        let commands = shortcuts::with_keys()
+            .into_iter()
+            .map(|(command, chord)| (chord.caps, shortcuts::name(command)))
+            .chain([
+                own(["Ctrl", "W"], tr("Close Window")),
+                own(["Ctrl", "Q"], tr("Quit")),
+            ]);
+        for (row, (caps, action)) in commands.enumerate() {
+            let keys = shortcuts::caps(&caps);
+            keys.set_halign(gtk::Align::Start);
+            let what = gtk::Label::builder()
+                .label(&action)
+                .xalign(0.0)
+                .wrap(true)
+                .build();
+            what.add_css_class("shortcut-action");
+            what.set_hexpand(true);
+            let row = i32::try_from(row).unwrap_or(0);
+            grid.attach(&keys, 0, row, 1, 1);
+            grid.attach(&what, 1, row, 1, 1);
+        }
+    };
+    fill(&grid);
+    let shown = std::cell::RefCell::new(shortcuts::with_keys());
+    let weak = grid.downgrade();
+    app().listen_for(&grid, move |change| {
+        if let (Change::Look, Some(grid)) = (change, weak.upgrade()) {
+            let now = shortcuts::with_keys();
+            if *shown.borrow() != now {
+                *shown.borrow_mut() = now;
+                fill(&grid);
+            }
+        }
+    });
     group.add(&grid);
     group
 }
@@ -220,13 +221,14 @@ pub fn section() -> gtk::Box {
     let places = gtk::ListBox::new();
     places.add_css_class("boxed-list");
     places.set_selection_mode(gtk::SelectionMode::None);
-    // The welcome guide again (ADR-0042).
-    let guide = adw::ActionRow::builder()
-        .title(tr("Welcome Guide…"))
-        .activatable(true)
-        .build();
-    guide.connect_activated(|_| crate::ui::welcome::present());
-    places.append(&guide);
+    // The guides again (ADR-0042, ADR-0048).
+    let guide = |title: &str, open: fn()| {
+        let row = adw::ActionRow::builder().title(title).activatable(true).build();
+        row.connect_activated(move |_| open());
+        row
+    };
+    places.append(&guide(&tr("Welcome Guide…"), crate::ui::welcome::present));
+    places.append(&guide(&tr("Plugin Guide…"), crate::ui::pluginguide::present));
     if let Some(l) = &links {
         let site = l.website.clone();
         places.append(&link_row(&tr("Website"), Some(&l.website), move || {

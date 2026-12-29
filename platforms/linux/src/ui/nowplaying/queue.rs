@@ -20,6 +20,7 @@ use crate::ui::i18n::{tr, trf, trn};
 use crate::ui::models::{ItemData, PagedModel};
 use crate::ui::rows::{Handler, RowStyle, row_factory};
 use crate::ui::state::{Change, app, spawn};
+use crate::ui::widgets::buttons::small_pill;
 
 pub struct Queue {
     pub root: gtk::Box,
@@ -153,9 +154,7 @@ impl Queue {
         let count = gtk::Label::new(None);
         count.add_css_class("panel-count");
         count.set_visible(false);
-        let clear = gtk::Button::with_label(&tr("Clear Queue"));
-        clear.add_css_class("flat");
-        clear.add_css_class("panel-action");
+        let clear = small_pill(&tr("Clear Queue"));
         clear.connect_clicked(|_| confirm_clear());
         let head = gtk::Box::new(gtk::Orientation::Horizontal, 8);
         head.add_css_class("panel-head");

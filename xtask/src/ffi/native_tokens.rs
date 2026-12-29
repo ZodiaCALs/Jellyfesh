@@ -1323,7 +1323,10 @@ mod tests {
         assert!(stylesheet.contains("  --jf-lyrics-line-size: 40px;\n"));
         assert!(stylesheet.contains("var(--jf-shadow-1-0)"));
         assert!(stylesheet.contains(":root[data-appearance=\"dark\"] {"));
-        assert!(!stylesheet.contains('#'), "no baked colour");
+        // No colour of the theme is written out: only the app icons' own are (ADR-0047).
+        for line in stylesheet.lines().filter(|line| line.contains('#')) {
+            assert!(line.starts_with("  --jf-opening-icon-"), "a baked colour: {line}");
+        }
         assert_eq!(css_color("elevation.shadow-1.0"), "--jf-shadow-1-0");
         assert_eq!(css_name("glass", "glass-blur"), "--jf-glass-blur");
         assert_eq!(css_name("line", "line"), "--jf-line");

@@ -14,6 +14,7 @@ use crate::logic::ailyrics::Offer;
 use crate::logic::format;
 use crate::ui::i18n::{tr, trf};
 use crate::ui::state::app;
+use crate::ui::widgets::buttons::page_pill;
 
 pub struct Making {
     pub root: gtk::Box,
@@ -63,12 +64,9 @@ impl Making {
         let bar = gtk::ProgressBar::new();
         bar.set_width_request(220);
         bar.set_halign(gtk::Align::Center);
-        let primary = gtk::Button::new();
-        primary.add_css_class("pill");
-        primary.add_css_class("glass-pill");
-        let cancel = gtk::Button::with_label(&tr("Cancel"));
-        cancel.add_css_class("pill");
-        cancel.add_css_class("flat");
+        // Its words come with the offer.
+        let primary = page_pill("");
+        let cancel = page_pill(&tr("Cancel"));
         let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
         buttons.set_halign(gtk::Align::Center);
         buttons.append(&primary);

@@ -8,9 +8,9 @@
 //! corner scale, spacing × the density, every type size × the text scale,
 //! the aurora's strength, glass blur × the glass, and the lyrics' weight;
 //! [`extra_css`] adds the typeface. Glass alpha is the Transparency
-//! setting × the glass ([`transparency`]); the highlight is drawn in code
-//! (lyrics have no glow, ADR-0038); the sidebar, Home and the layouts are
-//! widgets. The vinyl record ([`vinyl`]) needs Pro but no appearance plugin.
+//! setting × the glass ([`transparency`]); the highlight of a word being
+//! sung is drawn in code (lyrics have no glow, ADR-0038); the sidebar, Home
+//! and the layouts are widgets. The vinyl record ([`vinyl`]) needs Pro but no appearance plugin.
 //!
 //! From v0.1.1 (ADR-0039) the slice also says the glass style, the font
 //! family and the backdrop, which follow Pro rather than `customized`: the
@@ -347,39 +347,72 @@ pub fn tokens(base: &Value, look: &LookSnapshot) -> Value {
     t
 }
 
-/// The fluid lyric line sizes the stylesheet has classes for
-/// (`.lyrics-<px>`, the Lyrics pane).
-const LYRIC_SIZES: std::ops::RangeInclusive<u32> = 19..=48;
+/// The stylesheet's own sizes of text, at the text scale; those of the tokens
+/// are scaled there.
+fn text_sizes(template: &str, scale: f64) -> String {
+    const SIZE: &str = "font-size: ";
+    let mut css = String::with_capacity(template.len());
+    let mut rest = template;
+    while let Some(at) = rest.find(SIZE) {
+        let (before, after) = rest.split_at(at + SIZE.len());
+        css.push_str(before);
+        rest = after;
+        if let Some((px, tail)) = after.split_once("px")
+            && let Ok(px) = px.parse::<f64>()
+        {
+            css.push_str(&crate::logic::tokens_css::num(px * scale));
+            css.push_str("px");
+            rest = tail;
+        }
+    }
+    css.push_str(rest);
+    css
+}
 
-/// What the tokens cannot say: the typeface or font for every window (a
-/// family only while it is `installed`), the Lyrics pane's fluid sizes at
-/// the text scale, and the lyrics' weight where the stylesheet gives one of
-/// its own (the lyrics bar and Desktop Lyrics). Empty while not customized.
-pub fn extra_css(look: &LookSnapshot, installed: &[String]) -> String {
+/// libadwaita's text classes and their sizes, in points.
+const ADWAITA_SIZES: [(&str, f64); 7] = [
+    (".large-title", 24.0),
+    (".title-1", 20.0),
+    (".title-2, .title-3", 15.0),
+    (".title-4", 13.0),
+    (".heading, .body", 11.0),
+    (".caption, .caption-heading", 9.0),
+    ("statuspage.compact .title", 18.0),
+];
+
+/// The text that the stylesheets give no size, at the text scale: the desktop's
+/// size (in rem, so that a menu in a window does not take it twice) and
+/// libadwaita's. A sheet of its own under theirs, whose sizes win.
+pub fn text_css(look: &LookSnapshot) -> String {
     use crate::logic::tokens_css::num;
-    let mut css = String::new();
     let k = text_scale(look);
-    if (k - 1.0).abs() > 1e-6 {
-        for px in LYRIC_SIZES {
-            css.push_str(&format!(
-                ".lyrics-{px} .lyric-text {{ font-size: {}px; }}\n",
-                num(f64::from(px) * k)
-            ));
-        }
-        for size in [
-            jf_core::LyricsSize::Small,
-            jf_core::LyricsSize::Medium,
-            jf_core::LyricsSize::Large,
-        ] {
-            let (translation, romanization) = crate::logic::lyrics::aux_sizes(size);
-            css.push_str(&format!(
-                ".lyrics-aux-{t} .lyric-translation {{ font-size: {}px; }}\n\
-                 .lyrics-aux-{t} .lyric-romanization {{ font-size: {}px; }}\n",
-                num(translation * k),
-                num(romanization * k),
-                t = translation as i32
-            ));
-        }
+    if (k - 1.0).abs() < 1e-6 {
+        return String::new();
+    }
+    let mut css = format!("window, popover, tooltip {{ font-size: {}rem; }}\n", num(k));
+    for (classes, points) in ADWAITA_SIZES {
+        css.push_str(&format!("{classes} {{ font-size: {}pt; }}\n", num(points * k)));
+    }
+    css
+}
+
+/// What the tokens cannot say: the typeface or font for every window (a family
+/// only while it is `installed`), the lyrics' weight where the stylesheet gives
+/// one of its own (the lyrics bar and Desktop Lyrics), the highlight for lines
+/// sung whole, and what a phone has no room for in larger text. Empty while not
+/// customized.
+pub fn extra_css(look: &LookSnapshot, installed: &[String]) -> String {
+    use crate::logic::tokens_css::color_name;
+    let mut css = String::new();
+    if text_scale(look) > 1.1 {
+        // Side by side in a phone's width: three words; the names of the five
+        // tabs, which grow a little; and the equalizer's ten frequencies, which
+        // keep their size.
+        css.push_str(
+            "window.phone .pref-segmented > button.segment { padding: 0 8px; }\n\
+             window.jf-window.phone button.phone-tab label { font-size: 12px; }\n\
+             window.phone .eq-label { font-size: 11px; }\n",
+        );
     }
     if look.customized
         && let Some(family) = font_css(look, installed)
@@ -393,6 +426,18 @@ pub fn extra_css(look: &LookSnapshot, installed: &[String]) -> String {
             ".lyrics-bar-text, .desktop-lyrics .lyrics-bar-text, .desktop-lyrics-title {{ font-weight: {weight}; }}\n"
         ));
     }
+    // Words fill with the highlight in code; a line without word timing
+    // takes it whole.
+    let highlight = match sung(look) {
+        Sung::Ink => None,
+        Sung::Accent => Some(format!("@{}", color_name("accent.accent-text"))),
+        Sung::Rgb(rgb) => Some(format!("#{rgb:06x}")),
+    };
+    if let Some(color) = highlight {
+        css.push_str(&format!(
+            ".lyric.active .lyric-text, .lyrics-bar-text.sung {{ color: {color}; }}\n"
+        ));
+    }
     css
 }
 
@@ -404,7 +449,8 @@ pub fn stylesheet(
     look: &LookSnapshot,
     installed: &[String],
 ) -> Result<String, String> {
-    let mut css = crate::logic::tokens_css::expand(template, &tokens(base, look))?;
+    let sized = text_sizes(template, text_scale(look));
+    let mut css = crate::logic::tokens_css::expand(&sized, &tokens(base, look))?;
     css.push_str(&extra_css(look, installed));
     Ok(css)
 }
@@ -452,7 +498,8 @@ mod tests {
          .pill { border-radius: {{radius.r-full}}; } h1 { font-size: {{type.text-h1}}; max-width: {{type.measure}}; } \
          .row { {{type-roles.list-title}}; } .lyric-text { {{lyrics.line}}; } \
          .glass { filter: blur({{glass.glass-blur}}); } .field { opacity: {{field.aurora-strength * 1.07}}; } \
-         .hero { border-radius: {{artwork.radius-hero}}; min-width: {{artwork.size-mini}}; }";
+         .hero { border-radius: {{artwork.radius-hero}}; min-width: {{artwork.size-mini}}; } \
+         .note { font-size: 13px; } .glyph { font-size: 80%; }";
 
     #[test]
     fn not_customized_is_luminous() {
@@ -490,10 +537,15 @@ mod tests {
     fn the_highlight() {
         let mut look = custom();
         assert_eq!(sung(&look), Sung::Ink);
+        assert!(!extra_css(&look, &[]).contains("color:"));
         look.lyrics_highlight = LyricsHighlight::Accent;
         assert_eq!(sung(&look), Sung::Accent);
+        // A line without word timing is sung whole, in the same colour.
+        let whole = ".lyric.active .lyric-text, .lyrics-bar-text.sung";
+        assert!(extra_css(&look, &[]).contains(&format!("{whole} {{ color: @jf_accent_text; }}")));
         look.lyrics_highlight = LyricsHighlight::Custom { rgb: 0xFF12_3456 };
         assert_eq!(sung(&look), Sung::Rgb(0x12_3456));
+        assert!(extra_css(&look, &[]).contains(&format!("{whole} {{ color: #123456; }}")));
     }
 
     #[test]
@@ -539,15 +591,29 @@ mod tests {
         assert!(css.contains(
             ".lyrics-bar-text, .desktop-lyrics .lyrics-bar-text, .desktop-lyrics-title { font-weight: 500; }"
         ));
-        // The Lyrics pane's fluid sizes, at the text scale.
+        // The sizes the sheet gives itself, and the text without one.
         assert!(
-            css.contains(".lyrics-40 .lyric-text { font-size: 48px; }"),
+            css.contains(".note { font-size: 15.6px; } .glyph { font-size: 80%; }"),
             "{css}"
         );
+        assert!(css.contains("window.phone .eq-label { font-size: 11px; }"));
+        let sheet = include_str!("../../data/css/style.css");
+        let sized = text_sizes(sheet, 1.2);
+        assert!(sized.contains(".lyrics-40 .lyric-text { font-size: 48px; }"));
+        assert!(sized.contains(".lyrics-aux-18 .lyric-translation { font-size: 21.6px; }"));
+        let texts = text_css(&look);
         assert!(
-            css.contains(".lyrics-aux-18 .lyric-translation { font-size: 21.6px; }"),
-            "{css}"
+            texts.contains("window, popover, tooltip { font-size: 1.2rem; }"),
+            "{texts}"
         );
+        assert!(
+            texts.contains(".heading, .body { font-size: 13.2pt; }"),
+            "{texts}"
+        );
+        // At 1 nothing changes.
+        assert_eq!(text_sizes(sheet, 1.0), sheet);
+        assert_eq!(text_css(&custom()), "");
+        assert!(!extra_css(&custom(), &[]).contains("font-size"));
     }
 
     #[test]

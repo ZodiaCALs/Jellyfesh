@@ -152,7 +152,7 @@
     >
       {#if reorder}
         <button
-          class="handle"
+          class="icon-button in-row handle"
           aria-label={t('Move {title}', { title: row.item.title })}
           title={t('Drag to move, or press ↑ or ↓')}
           onpointerdown={(event) => grab(event, index)}
@@ -212,25 +212,11 @@
     min-width: 0;
   }
   .handle {
-    flex: none;
-    display: grid;
-    place-items: center;
-    width: 28px;
-    height: 40px;
-    border: 0;
-    border-radius: var(--jf-radius-r-md);
-    background: transparent;
+    /* Under a finger it is larger, but takes no more of the row. */
+    margin-inline: calc((28px - var(--size)) / 2);
     color: var(--jf-ink-30);
     cursor: grab;
     touch-action: none;
-  }
-  .handle:hover {
-    color: var(--jf-ink-70);
-  }
-  .handle:focus-visible {
-    outline: none;
-    color: var(--jf-ink-90);
-    box-shadow: var(--jf-elevation-focus);
   }
   .reordering .handle {
     cursor: grabbing;

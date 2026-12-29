@@ -24,6 +24,7 @@ use crate::ui::i18n::{tr, trf, trn};
 use crate::ui::models::{ItemData, Kind};
 use crate::ui::state::{Change, app, spawn};
 use crate::ui::widgets::art::Art;
+use crate::ui::widgets::buttons::small_pill;
 
 /// What Get Info is for: the item, and what the view knows of it.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -290,8 +291,7 @@ pub fn description(text: &str) -> gtk::Box {
         .selectable(true)
         .build();
     l.add_css_class("details-description");
-    let more = gtk::Button::with_label(&tr("More"));
-    more.add_css_class("flat");
+    let more = small_pill(&tr("More"));
     more.set_halign(gtk::Align::Start);
     let weak = l.downgrade();
     more.connect_clicked(move |b| {

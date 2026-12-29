@@ -242,6 +242,11 @@ impl App {
         app
     }
 
+    /// The core itself, for the few questions that are answered at once.
+    pub fn core(&self) -> Option<std::sync::Arc<jf_core::Core>> {
+        self.bridge.borrow().as_ref().map(|b| b.core().clone())
+    }
+
     /// Removes the app state and returns the bridge for shutdown.
     pub fn uninstall() -> Option<Bridge> {
         let app = APP.with(|a| a.borrow_mut().take())?;
@@ -556,6 +561,14 @@ impl App {
                 dirty.muted = true;
             }
         }
+    }
+
+    /// The lyrics of the song playing. The slice keeps the last song's until
+    /// the core has looked for this one's, which takes up to a minute while a
+    /// service is busy: until then there are none to show, and nothing says so.
+    pub fn song_lyrics(&self) -> Option<Arc<LyricsSnapshot>> {
+        let uid = self.now.borrow().as_ref()?.uid;
+        self.lyrics.borrow().clone().filter(|l| l.uid == uid)
     }
 
     /// Shows a toast the caller made (and keeps, to change or dismiss it).

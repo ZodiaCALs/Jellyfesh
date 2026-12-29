@@ -14,13 +14,14 @@ use std::time::Duration;
 
 use adw::prelude::*;
 use gtk::glib;
-use jf_core::{Command, EqSettings, ReplayGainMode, ScanStatus, Settings};
+use jf_core::{Command, EqSettings, MiniPlayerSize, ReplayGainMode, ScanStatus, Settings};
 
 use crate::logic::appearance::{self as look, ACCENT_HUES};
 use crate::logic::{eq, format, layout, playback, quality, radio};
 use crate::ui::actions;
 use crate::ui::i18n::{tr, trc, trf, trn};
 use crate::ui::state::{Change, app, spawn};
+use crate::ui::widgets::buttons::{self, Circle};
 use crate::ui::widgets::evencolumns::EvenColumns;
 use crate::ui::widgets::glyph;
 use crate::ui::widgets::preview::{ColorDot, HueSlider, Picture, Preview};
@@ -44,6 +45,48 @@ pub(crate) fn group(title: &str, description: Option<&str>) -> adw::PreferencesG
     g
 }
 
+/// A group whose heading has buttons: at the end of its line, or under it
+/// where the line is too narrow for both (`widgets::wrap`). The group's own
+/// heading would cut the title there.
+pub(crate) fn group_with_buttons(title: &str, buttons: &impl IsA<gtk::Widget>) -> adw::PreferencesGroup {
+    let label = gtk::Label::builder()
+        .label(title)
+        .xalign(0.0)
+        .wrap(true)
+        .accessible_role(gtk::AccessibleRole::Heading)
+        .build();
+    label.add_css_class("heading");
+    let head = Wrap::head(&label, buttons);
+    head.set_hexpand(true);
+    let group = adw::PreferencesGroup::builder().header_suffix(&head).build();
+    group.update_property(&[gtk::accessible::Property::Label(title)]);
+    // The place of the group's own title and description takes half the line,
+    // empty as it is.
+    let labels = head
+        .ancestor(gtk::Box::static_type())
+        .and_then(|line| line.first_child())
+        .filter(|labels| !head.is_ancestor(labels));
+    if let Some(labels) = labels {
+        labels.set_visible(false);
+    }
+    group
+}
+
+/// A settings page's slider, which leaves the wheel to the page: the pointer
+/// comes to rest on one while the person scrolls by, and must not move it. It
+/// is dragged, or set with the arrow keys.
+pub(crate) fn slider(orientation: gtk::Orientation, (min, max, step): (f64, f64, f64)) -> gtk::Scale {
+    let scale = gtk::Scale::with_range(orientation, min, max, step);
+    let controllers = scale.observe_controllers();
+    let wheels: Vec<gtk::EventControllerScroll> = (0..controllers.n_items())
+        .filter_map(|i| controllers.item(i).and_downcast())
+        .collect();
+    for wheel in &wheels {
+        scale.remove_controller(wheel);
+    }
+    scale
+}
+
 /// A combo row over fixed choices, its drop-down under its title when the
 /// row is narrow ([`wrap_row`]).
 pub(crate) fn combo(title: &str, subtitle: Option<&str>, choices: &[String]) -> adw::ComboRow {
@@ -55,8 +98,45 @@ pub(crate) fn combo(title: &str, subtitle: Option<&str>, choices: &[String]) -> 
     if let Some(s) = subtitle {
         row.set_subtitle(s);
     }
-    wrap_row(&row);
+    choice(&row);
     row
+}
+
+/// Shows a combo row's chosen value and an arrow as a capsule (docs/ui.md,
+/// "Buttons (v0.1.2)"; `box.choice`), under the title when the row is
+/// narrow ([`wrap_row`]). The two are libadwaita's own, at the row's end: a
+/// one-line list with the value, and its triangle, which gives way to the
+/// app's chevron. A version that builds the row some other way keeps its
+/// own drawing.
+pub(crate) fn choice(row: &adw::ComboRow) {
+    fn find(widget: &gtk::Widget, is: &dyn Fn(&gtk::Widget) -> bool) -> Option<gtk::Widget> {
+        if is(widget) {
+            return Some(widget.clone());
+        }
+        let mut child = widget.first_child();
+        while let Some(c) = child {
+            if let Some(found) = find(&c, is) {
+                return Some(found);
+            }
+            child = c.next_sibling();
+        }
+        None
+    }
+    let value = find(row.upcast_ref(), &|w| {
+        w.is::<gtk::ListView>() && w.has_css_class("inline")
+    });
+    if let Some(capsule) = value.and_then(|v| v.parent()) {
+        capsule.add_css_class("choice");
+        capsule.set_valign(gtk::Align::Center);
+        let triangle = find(&capsule, &|w| w.has_css_class("dropdown-arrow"));
+        if let Some(triangle) = triangle
+            && let Some(place) = triangle.parent().and_downcast::<gtk::Box>()
+        {
+            triangle.set_visible(false);
+            place.append(&glyph::Glyph::new("down", 16));
+        }
+    }
+    wrap_row(row);
 }
 
 /// Lays an action row out as a [`WrapRow`]: its suffixes (a combo row's
@@ -282,6 +362,27 @@ pub(crate) fn block_row(title: &str, heading: bool, child: &impl IsA<gtk::Widget
         .build()
 }
 
+/// A [`block_row`] with help under its title.
+fn block_row_with_help(title: &str, help: &str, child: &impl IsA<gtk::Widget>) -> adw::PreferencesRow {
+    let row = block_row(title, true, child);
+    let label = gtk::Label::builder().label(help).xalign(0.0).wrap(true).build();
+    label.add_css_class("block-help");
+    if let Some(content) = row.child().and_downcast::<gtk::Box>() {
+        let heading = content.first_child();
+        let texts = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        content.prepend(&texts);
+        if let Some(heading) = heading {
+            content.remove(&heading);
+            texts.append(&heading);
+        }
+        texts.append(&label);
+    }
+    child
+        .as_ref()
+        .update_relation(&[gtk::accessible::Relation::DescribedBy(&[label.upcast_ref()])]);
+    row
+}
+
 /// A row with its title (and a subtitle, once set) and a control: beside
 /// the title as an action row's suffix, or under it when the row is too
 /// narrow for both, as Jellyfesh Web's rows wrap (`widgets::wrap`).
@@ -360,6 +461,10 @@ fn pro_badge() -> gtk::Label {
 
 fn segmented_row(title: &str, labels: &[String]) -> (WrapRow, Vec<gtk::ToggleButton>) {
     let (control, buttons) = segmented(labels, title);
+    for b in &buttons {
+        // A word gets shorter rather than the page wider than a phone.
+        b.set_can_shrink(true);
+    }
     (WrapRow::new(title, &control), buttons)
 }
 
@@ -380,10 +485,11 @@ fn swatch_names() -> [String; 10] {
 }
 
 /// Appearance (docs/ui.md, "Settings"): Theme, Accent Colour,
-/// Transparency, Now Playing Backdrop, Lyrics, and the note on the app icon.
+/// Transparency, Layout, Now Playing Backdrop, Lyrics, the mini player, the
+/// note on the app icon and Opening Animation.
 /// The looks are tried on the whole app before they are kept (ADR-0046):
 /// Settings' bar offers Undo and Keep. Reduce Motion and Transparency,
-/// Desktop Lyrics and the mini player apply at once.
+/// Desktop Lyrics, the mini player and Opening Animation apply at once.
 pub fn appearance_page() -> gtk::Box {
     let p = section("appearance");
     let guard = Rc::new(Cell::new(false));
@@ -454,7 +560,7 @@ pub fn appearance_page() -> gtk::Box {
         &tr("Transparency"),
         Some(&tr("How much of the background shows through the glass.")),
     );
-    let transparency = gtk::Scale::with_range(gtk::Orientation::Horizontal, 0.0, 100.0, 1.0);
+    let transparency = slider(gtk::Orientation::Horizontal, (0.0, 100.0, 1.0));
     transparency.set_hexpand(true);
     transparency.set_draw_value(false);
     transparency.set_round_digits(0);
@@ -535,6 +641,29 @@ pub fn appearance_page() -> gtk::Box {
     glass_group.add(&reduce);
     p.append(&glass_group);
 
+    // Layout (ADR-0050): where the places are, with previews, and Home.
+    let layout_group = group(&tr("Layout"), None);
+    let (navigation_row, navigations, navigation_previews) = picture_choices(
+        &[
+            (Picture::Sidebar, tr("Sidebar")),
+            (Picture::TopBar, tr("Top Bar")),
+            (Picture::Rail, tr("Icon Rail")),
+        ],
+        &tr("Navigation"),
+    );
+    layout_group.add(&block_row_with_help(
+        &tr("Navigation"),
+        &tr("Where the places are in a wide window."),
+        &navigation_row,
+    ));
+    let (home_row, homes) = segmented_row(
+        &trc("sidebar", "Home"),
+        &[trc("home layout", "Shelves"), trc("home layout", "Compact")],
+    );
+    home_row.set_subtitle(&tr("Compact shows more of your music at once."));
+    layout_group.add(&home_row.row);
+    p.append(&layout_group);
+
     // Now Playing Backdrop: Artwork or Misty, with previews.
     let backdrop_group = group(
         &tr("Now Playing Backdrop"),
@@ -604,6 +733,12 @@ pub fn appearance_page() -> gtk::Box {
             "How each line reads in Latin letters, when the lyrics have it.",
         ))
         .build();
+    let gradual = adw::SwitchRow::builder()
+        .title(tr("Gradual Change"))
+        .subtitle(tr(
+            "Lines brighten and dim gradually, words fill with a soft edge, and lines fade at the top and bottom.",
+        ))
+        .build();
     let lyrics_bar = adw::SwitchRow::builder()
         .title(tr("Show Lyrics Bar"))
         .subtitle(tr("The line being sung, under the title in the player bar."))
@@ -616,58 +751,12 @@ pub fn appearance_page() -> gtk::Box {
     lyrics_group.add(&align_row.row);
     lyrics_group.add(&translation);
     lyrics_group.add(&romanization);
+    lyrics_group.add(&gradual);
     lyrics_group.add(&lyrics_bar);
     lyrics_group.add(&desktop_lyrics);
     p.append(&lyrics_group);
 
-    // Mini Player (ADR-0026 §4).
-    let mini_group = group(&tr("Mini Player"), None);
-    let keep_on_top = adw::SwitchRow::builder().title(tr("Keep on Top")).build();
-    let open_when_closed = adw::SwitchRow::builder()
-        .title(tr("Open When the Window Is Closed"))
-        .subtitle(tr(
-            "Keep the mini player when you close the window while music plays.",
-        ))
-        .build();
-    let lyrics_line = adw::SwitchRow::builder().title(tr("Show Lyrics Line")).build();
-    mini_group.add(&keep_on_top);
-    mini_group.add(&open_when_closed);
-    mini_group.add(&lyrics_line);
-    p.append(&mini_group);
-    let g = guard.clone();
-    keep_on_top.connect_active_notify(move |r| {
-        if !g.get() {
-            let on = r.is_active();
-            app().update_settings(|s| s.mini_player.keep_on_top = on);
-        }
-    });
-    let g = guard.clone();
-    open_when_closed.connect_active_notify(move |r| {
-        if !g.get() {
-            let on = r.is_active();
-            app().update_settings(|s| s.mini_player.open_when_window_closed = on);
-        }
-    });
-    let g = guard.clone();
-    lyrics_line.connect_active_notify(move |r| {
-        if !g.get() {
-            let on = r.is_active();
-            app().update_settings(|s| s.mini_player.show_lyrics_line = on);
-        }
-    });
-    let rows = (
-        keep_on_top.downgrade(),
-        open_when_closed.downgrade(),
-        lyrics_line.downgrade(),
-    );
-    follow_settings(&mini_group, guard.clone(), move |s| {
-        if let (Some(top), Some(closed), Some(line)) = (rows.0.upgrade(), rows.1.upgrade(), rows.2.upgrade())
-        {
-            top.set_active(s.mini_player.keep_on_top);
-            closed.set_active(s.mini_player.open_when_window_closed);
-            line.set_active(s.mini_player.show_lyrics_line);
-        }
-    });
+    p.append(&mini_player_group(&guard));
 
     let icon = group(
         &tr("App Icon"),
@@ -677,12 +766,24 @@ pub fn appearance_page() -> gtk::Box {
     );
     p.append(&icon);
 
+    // Opening Animation (ADR-0047): at once, and turning it on plays it over
+    // the window as it is.
+    let opening_group = adw::PreferencesGroup::new();
+    let opening = adw::SwitchRow::builder()
+        .title(tr("Opening Animation"))
+        .subtitle(tr("The Jellyfesh icon draws itself when the app opens."))
+        .build();
+    opening_group.add(&opening);
+    p.append(&opening_group);
+
     // Customize…: Settings › Extensions with Customize open; the Pro badge
     // while Pro is inactive.
     let customize_group = adw::PreferencesGroup::new();
     let customize = adw::ActionRow::builder()
         .title(tr("Customize…"))
-        .subtitle(tr("Corners, glass, type, lyrics style and layout."))
+        .subtitle(tr(
+            "Corners, glass, type, lyrics style, layout and shortcut keys.",
+        ))
         .activatable(true)
         .build();
     let badge = gtk::Label::new(Some("Pro"));
@@ -692,7 +793,7 @@ pub fn appearance_page() -> gtk::Box {
     badge.update_property(&[gtk::accessible::Property::Label("Jellyfesh Pro")]);
     badge.set_visible(!app().pro.borrow().active);
     customize.add_suffix(&badge);
-    customize.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));
+    customize.add_suffix(&glyph::forward());
     customize.connect_activated(|_| {
         crate::ui::extensions::reveal("appearance");
         crate::ui::pages::settings::show(Some("extensions"));
@@ -783,6 +884,17 @@ pub fn appearance_page() -> gtk::Box {
         let on = r.is_active();
         app().update_settings(|s| s.reduce_effects = on);
     });
+    let g = guard.clone();
+    opening.connect_active_notify(move |r| {
+        if g.get() {
+            return;
+        }
+        let on = r.is_active();
+        app().update_settings(|s| s.opening_animation = on);
+        if on {
+            crate::ui::opening::play();
+        }
+    });
     // Fluid and the glass styles are Jellyfesh Pro (ADR-0039): without Pro
     // they are tried all the same, and keeping them opens the Pro sheet
     // (ADR-0046).
@@ -804,6 +916,22 @@ pub fn appearance_page() -> gtk::Box {
         let style = look::glass_style_at(row.selected());
         app().try_settings(|s| s.glass_style = style);
     });
+    for (navigation, b) in look::NAVIGATIONS.into_iter().zip(&navigations) {
+        let g = guard.clone();
+        b.connect_toggled(move |b| {
+            if !g.get() && b.is_active() {
+                app().try_settings(|s| s.navigation = navigation);
+            }
+        });
+    }
+    for (layout, b) in look::HOME_LAYOUTS.into_iter().zip(&homes) {
+        let g = guard.clone();
+        b.connect_toggled(move |b| {
+            if !g.get() && b.is_active() {
+                app().try_settings(|s| s.home_layout = layout);
+            }
+        });
+    }
     for (i, b) in motions.iter().enumerate() {
         let g = guard.clone();
         b.connect_toggled(move |b| {
@@ -851,6 +979,14 @@ pub fn appearance_page() -> gtk::Box {
         app().try_settings(|s| s.show_romanization = on);
     });
     let g = guard.clone();
+    gradual.connect_active_notify(move |r| {
+        if g.get() {
+            return;
+        }
+        let on = r.is_active();
+        app().try_settings(|s| s.lyrics_gradual = on);
+    });
+    let g = guard.clone();
     lyrics_bar.connect_active_notify(move |r| {
         if g.get() {
             return;
@@ -870,6 +1006,7 @@ pub fn appearance_page() -> gtk::Box {
     // The controls show the settings; the previews follow theme changes.
     let previews: Vec<Preview> = theme_previews
         .into_iter()
+        .chain(navigation_previews)
         .chain(style_previews)
         .chain(std::iter::once(glass_preview.clone()))
         .collect();
@@ -929,6 +1066,7 @@ pub fn appearance_page() -> gtk::Box {
             row.set_visible(app().look.borrow().backdrop == jf_core::NowPlayingBackground::Fluid);
         }
     });
+    let (opening, gradual) = (opening.downgrade(), gradual.downgrade());
     follow_settings(&p, guard, move |s| {
         let (
             Some(follow),
@@ -985,9 +1123,18 @@ pub fn appearance_page() -> gtk::Box {
             glass_preview.set_transparency(s.transparency);
         }
         reduce.set_active(s.reduce_effects);
+        if let Some(row) = opening.upgrade() {
+            row.set_active(s.opening_animation);
+        }
         show_panels();
         if let Some(b) = styles.get(look::background_index(s.now_playing_background) as usize) {
             b.set_active(true);
+        }
+        for (navigation, b) in look::NAVIGATIONS.into_iter().zip(&navigations) {
+            b.set_active(navigation == s.navigation);
+        }
+        for (layout, b) in look::HOME_LAYOUTS.into_iter().zip(&homes) {
+            b.set_active(layout == s.home_layout);
         }
         glass_styles.set_selected(look::glass_style_index(s.glass_style));
         glass_styles.set_sensitive(!s.reduce_effects);
@@ -1005,12 +1152,161 @@ pub fn appearance_page() -> gtk::Box {
         }
         translation.set_active(s.show_translation);
         romanization.set_active(s.show_romanization);
+        if let Some(row) = gradual.upgrade() {
+            row.set_active(s.lyrics_gradual);
+        }
         lyrics_bar.set_active(s.show_lyrics_bar);
         desktop_lyrics.set_active(s.desktop_lyrics);
     });
     // Looks tried here and not kept go when the page is left (ADR-0046).
     crate::ui::trialbar::undo_when_left(&p);
     p
+}
+
+/// Mini Player (docs/ui.md, "Settings"; ADR-0026 §4, ADR-0049): its layout,
+/// shape and size, as in the window's own menu, and what it does. They apply
+/// at once: the window is not on the page that shows the bar of tried looks.
+fn mini_player_group(guard: &Rc<Cell<bool>>) -> adw::PreferencesGroup {
+    use crate::ui::miniwindow::{choose_layout, layouts, shapes, sizes};
+    let g = group(&tr("Mini Player"), None);
+    let (layout_box, layout_buttons, previews) = picture_choices(
+        &[Picture::MiniCard, Picture::MiniCover, Picture::MiniBar]
+            .into_iter()
+            .zip(layouts())
+            .map(|(picture, (_, _, name))| (picture, name))
+            .collect::<Vec<_>>(),
+        &tr("Layout"),
+    );
+    g.add(&block_row(&tr("Layout"), true, &layout_box));
+    for ((layout, ..), b) in layouts().into_iter().zip(&layout_buttons) {
+        let quiet = guard.clone();
+        b.connect_toggled(move |b| {
+            if !quiet.get() && b.is_active() {
+                app().update_settings(|s| choose_layout(&mut s.mini_player, layout));
+            }
+        });
+    }
+    let (shape_row, shape_buttons) = segmented_row(&tr("Shape"), &shapes().map(|(_, _, name)| name));
+    g.add(&shape_row.row);
+    for ((shape, ..), b) in shapes().into_iter().zip(&shape_buttons) {
+        let quiet = guard.clone();
+        b.connect_toggled(move |b| {
+            if !quiet.get() && b.is_active() {
+                app().update_settings(|s| s.mini_player.shape = shape);
+            }
+        });
+    }
+    let (size_row, size_buttons) =
+        segmented_row(&trc("mini player", "Size"), &sizes().map(|(_, _, name)| name));
+    size_row.set_subtitle(&tr("Drag the mini player’s edge for any other size."));
+    g.add(&size_row.row);
+    for ((size, ..), b) in sizes().into_iter().zip(&size_buttons) {
+        let quiet = guard.clone();
+        b.connect_toggled(move |b| {
+            if !quiet.get() && b.is_active() {
+                app().update_settings(|s| s.mini_player.size = size);
+            }
+        });
+    }
+
+    // The app's to keep only on X11; on Wayland the mini player itself has Keep
+    // on Top…, which asks the desktop and cannot from another window.
+    let keep_on_top = adw::SwitchRow::builder()
+        .title(tr("Keep on Top"))
+        .visible(crate::ui::x11::places_windows(&g))
+        .build();
+    let open_when_closed = adw::SwitchRow::builder()
+        .title(tr("Open When the Window Is Closed"))
+        .subtitle(tr(
+            "Keep the mini player when you close the window while music plays.",
+        ))
+        .build();
+    let lyrics_line = adw::SwitchRow::builder().title(tr("Show Lyrics Line")).build();
+    // Jellyfesh Pro, and only where an app can place its windows (X11).
+    let hide = adw::SwitchRow::builder()
+        .title(tr("Hide at the Screen’s Edge"))
+        .subtitle(tr(
+            "Dragged to an edge, the mini player slides out of sight until you point at its tab.",
+        ))
+        .visible(crate::ui::x11::places_windows(&g))
+        .build();
+    hide.add_suffix(&pro_badge());
+    for row in [&keep_on_top, &open_when_closed, &lyrics_line, &hide] {
+        g.add(row);
+    }
+    let switch = |row: &adw::SwitchRow, change: fn(&mut jf_core::MiniPlayerSettings, bool)| {
+        let quiet = guard.clone();
+        row.connect_active_notify(move |r| {
+            if !quiet.get() {
+                let on = r.is_active();
+                app().update_settings(|s| change(&mut s.mini_player, on));
+            }
+        });
+    };
+    switch(&keep_on_top, |mini, on| mini.keep_on_top = on);
+    switch(&open_when_closed, |mini, on| mini.open_when_window_closed = on);
+    switch(&lyrics_line, |mini, on| mini.show_lyrics_line = on);
+    let quiet = guard.clone();
+    hide.connect_active_notify(move |r| {
+        if quiet.get() {
+            return;
+        }
+        if app().pro.borrow().active {
+            let on = r.is_active();
+            app().update_settings(|s| s.mini_player.hide_at_edge = on);
+        } else if r.is_active() {
+            // Without Pro it does nothing: the row says what turns it on.
+            r.set_active(false);
+            crate::ui::pro::present_sheet();
+        }
+    });
+    let show = {
+        let rows = (
+            keep_on_top.downgrade(),
+            open_when_closed.downgrade(),
+            lyrics_line.downgrade(),
+            hide.downgrade(),
+        );
+        move |s: &Settings| {
+            let mini = &s.mini_player;
+            for ((layout, ..), b) in layouts().iter().zip(&layout_buttons) {
+                b.set_active(*layout == mini.layout);
+            }
+            for ((shape, ..), b) in shapes().iter().zip(&shape_buttons) {
+                b.set_active(*shape == mini.shape);
+            }
+            for ((size, ..), b) in sizes().iter().zip(&size_buttons) {
+                // Custom is there while the window has a size of its own.
+                b.set_visible(*size != MiniPlayerSize::Custom || *size == mini.size);
+                b.set_active(*size == mini.size);
+            }
+            if let (Some(top), Some(closed), Some(line), Some(hide)) = (
+                rows.0.upgrade(),
+                rows.1.upgrade(),
+                rows.2.upgrade(),
+                rows.3.upgrade(),
+            ) {
+                top.set_active(mini.keep_on_top);
+                closed.set_active(mini.open_when_window_closed);
+                line.set_active(mini.show_lyrics_line);
+                hide.set_active(mini.hide_at_edge && app().pro.borrow().active);
+            }
+        }
+    };
+    let show = Rc::new(show);
+    let again = show.clone();
+    follow_settings(&g, guard.clone(), move |s| show(s));
+    let quiet = guard.clone();
+    app().listen_for(&g, move |c| match c {
+        Change::Pro => {
+            quiet.set(true);
+            again(&app().settings.borrow().clone());
+            quiet.set(false);
+        }
+        Change::Theme => previews.iter().for_each(|p| p.queue_draw()),
+        _ => {}
+    });
+    g
 }
 
 /// The name of one of the core's equalizer presets (`jf_core::eq_presets()`).
@@ -1049,7 +1345,7 @@ pub fn playback_page() -> gtk::Box {
         .title(tr("Output Device"))
         .subtitle(tr("Where the sound goes."))
         .build();
-    wrap_row(&device);
+    choice(&device);
     out_group.add(&device);
     p.append(&out_group);
 
@@ -1105,9 +1401,12 @@ pub fn playback_page() -> gtk::Box {
     let mut sliders = Vec::new();
     for band in &EqSettings::flat().bands {
         let freq = band.freq_hz;
-        let scale = gtk::Scale::with_range(gtk::Orientation::Vertical, -range, range, 0.5);
+        let scale = slider(gtk::Orientation::Vertical, (-range, range, 0.5));
         scale.set_inverted(true);
         scale.set_height_request(140);
+        // It catches at 0 dB. A mark on each side: with one alone the band
+        // sits beside its label.
+        scale.add_mark(0.0, gtk::PositionType::Left, None);
         scale.add_mark(0.0, gtk::PositionType::Right, None);
         scale.update_property(&[gtk::accessible::Property::Label(&trf(
             "{freq} Hz",
@@ -1645,16 +1944,11 @@ fn folder_row(root: std::path::PathBuf) -> adw::ActionRow {
         .subtitle(glib::markup_escape_text(&root.display().to_string()).as_str())
         .build();
     row.add_prefix(&glyph::Glyph::new("folder", 20));
-    let show = gtk::Button::from_icon_name("folder-open-symbolic");
-    show.add_css_class("flat");
-    show.set_valign(gtk::Align::Center);
-    show.set_tooltip_text(Some(&tr("Show in Files")));
-    show.update_property(&[gtk::accessible::Property::Label(&tr("Show in Files"))]);
+    let show = buttons::icon(Circle::Small, "folder-open", &tr("Show in Files"));
     let path = root.clone();
     show.connect_clicked(move |_| actions::show_in_files(&path));
     row.add_suffix(&show);
-    let remove = glyph::button("trash", 18, &tr("Remove Folder…"));
-    remove.set_valign(gtk::Align::Center);
+    let remove = buttons::icon(Circle::Small, "trash", &tr("Remove Folder…"));
     remove.connect_clicked(move |b| {
         let (b, root, name) = (b.clone(), root.clone(), name.clone());
         spawn(async move {

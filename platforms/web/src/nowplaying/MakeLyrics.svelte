@@ -23,11 +23,11 @@
       {job.state.stage === 'reading' ? t('Reading Audio…') : t('Sending to {origin}…', { origin: job.state.origin })}
     </p>
     <div class="bar" aria-hidden="true"><span></span></div>
-    <button class="secondary" onclick={() => ai.cancel()}>{t('Cancel')}</button>
+    <button class="pill on-stage" onclick={() => ai.cancel()}>{t('Cancel')}</button>
   {:else if job && job.state.stage === 'failed'}
     <p class="problem" role="alert">{t('Couldn’t make lyrics: {message}', { message: job.state.message })}</p>
     <button
-      class="secondary"
+      class="pill on-stage"
       onclick={() => {
         ai.clearFailed();
         void ai.make(row, text);
@@ -35,9 +35,9 @@
     >
   {:else if need === 'SignIn' && ai.plugin()}
     <p>{t('Add your API key to make lyrics online.')}</p>
-    <button class="secondary" onclick={() => app.nav.openSettings('extensions')}>{t('Open AI Lyrics Settings')}</button>
+    <button class="pill on-stage" onclick={() => app.nav.openSettings('extensions')}>{t('Open AI Lyrics Settings')}</button>
   {:else if offered}
-    <button class="primary" onclick={() => void ai.make(row, text)}>{label}</button>
+    <button class="pill on-stage primary" onclick={() => void ai.make(row, text)}>{label}</button>
   {/if}
 </div>
 
@@ -88,28 +88,5 @@
     to {
       translate: 250% 0;
     }
-  }
-  .primary,
-  .secondary {
-    min-height: 40px;
-    padding: 0 var(--jf-space-s4);
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .primary {
-    background: var(--jf-accent);
-    color: var(--jf-on-accent);
-  }
-  .secondary {
-    background: var(--jf-fill);
-    color: var(--jf-ink-90);
-  }
-  .primary:focus-visible,
-  .secondary:focus-visible {
-    outline: none;
-    box-shadow: var(--jf-elevation-focus);
   }
 </style>

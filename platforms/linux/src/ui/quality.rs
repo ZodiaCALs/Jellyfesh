@@ -200,7 +200,7 @@ impl QualityButton {
             .child(&row)
             .accessible_role(gtk::AccessibleRole::MenuItemRadio)
             .build();
-        button.add_css_class("flat");
+        button.add_css_class("menu-row");
         button.update_property(&[gtk::accessible::Property::Label(&name)]);
         button.update_state(&[gtk::accessible::State::Checked(if checked {
             gtk::AccessibleTristate::True

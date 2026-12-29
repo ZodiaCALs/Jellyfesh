@@ -64,7 +64,7 @@ pub use jf_library::{
     Album, AlbumSort, Artist, LibraryStats, ScanProgress, ScanReport, SearchResults, Track, TrackQuery,
     TrackSort,
 };
-pub use jf_lyrics::{AuxKind, AuxTrack, Cursor, Line, LyricDoc, LyricTimeline, Word};
+pub use jf_lyrics::{AuxKind, AuxTrack, Cursor, Line, LineKind, LyricDoc, LyricTimeline, Word};
 pub use jf_palette::{
     Appearance, FLUID_COLORS, FLUID_STOPS, Theme, fluid_offset, fluid_palette_for_hue, fluid_spec,
     glass_recipe,

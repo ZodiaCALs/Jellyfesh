@@ -17,6 +17,7 @@ use crate::ui::pages::{
 };
 use crate::ui::rows::{RowStyle, card_factory, row_factory};
 use crate::ui::state::{Change, app, spawn};
+use crate::ui::widgets::buttons::{self, Circle};
 use crate::ui::window;
 
 /// A paged model whose pages come from `fetch(offset, limit)` on the query
@@ -153,7 +154,6 @@ fn source_sections(
 fn empty_library(title: &str, description: &str) -> adw::StatusPage {
     let s = status("folder-music-symbolic", title, description);
     let add = gtk::Button::with_label(&tr("Add Music Folder…"));
-    add.add_css_class("pill");
     add.add_css_class("suggested-action");
     add.set_halign(gtk::Align::Center);
     add.connect_clicked(|_| window::choose_folder());
@@ -234,12 +234,8 @@ fn sort_menu(
     let group = gtk::gio::SimpleActionGroup::new();
     group.add_action(&sort);
     group.add_action(&flip);
-    let button = gtk::MenuButton::builder()
-        .icon_name("view-sort-descending-symbolic")
-        .menu_model(&menu)
-        .tooltip_text(tooltip)
-        .build();
-    button.update_property(&[gtk::accessible::Property::Label(tooltip)]);
+    let button = buttons::icon_menu(Circle::Page, "sort", tooltip);
+    button.set_menu_model(Some(&menu));
     button.insert_action_group(prefix, Some(&group));
     if let Some(p) = button.popover() {
         crate::ui::style::animate_popup(&p);

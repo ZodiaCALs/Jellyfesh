@@ -20,6 +20,8 @@ use crate::logic::unofficial::{self, Step};
 use crate::ui::i18n::{tr, trf};
 use crate::ui::pages::sources::{account_text, badge_text};
 use crate::ui::state::{Change, app, spawn};
+use crate::ui::widgets::buttons::{self, Circle, small_pill};
+use crate::ui::widgets::glyph::{self, Glyph};
 use crate::ui::widgets::qr::Qr;
 
 pub fn page() -> gtk::Box {
@@ -32,11 +34,7 @@ pub fn page() -> gtk::Box {
     p.append(&add);
     let preset_rows: Rc<RefCell<Vec<gtk::Widget>>> = Rc::new(RefCell::new(Vec::new()));
 
-    let installed = adw::PreferencesGroup::builder().title(tr("Installed")).build();
-    let install = gtk::Button::with_label(&tr("Install from File…"));
-    install.add_css_class("flat");
-    install.connect_clicked(|_| install_from_file());
-    installed.set_header_suffix(Some(&install));
+    let installed = crate::ui::prefs::group_with_buttons(&tr("Installed"), &plugin_buttons());
     p.append(&installed);
     let rows: Rc<RefCell<Vec<gtk::Widget>>> = Rc::new(RefCell::new(Vec::new()));
 
@@ -46,12 +44,77 @@ pub fn page() -> gtk::Box {
             "Official sources are signed by Jellyfesh. Unofficial plugins use services without their permission and are off unless you allow them.",
         ))
         .build();
-    let allow = adw::SwitchRow::builder()
-        .title(tr("Allow Unofficial Plugins"))
-        .build();
-    community.add(&allow);
+    community.add(&unofficial_switch());
     p.append(&community);
 
+    let rebuild = {
+        let installed = installed.downgrade();
+        let add = add.downgrade();
+        move || {
+            let (Some(installed), Some(add)) = (installed.upgrade(), add.upgrade()) else {
+                return;
+            };
+            for w in rows.borrow_mut().drain(..) {
+                installed.remove(&w);
+            }
+            let sources = app().sources.borrow().clone();
+            for w in preset_rows.borrow_mut().drain(..) {
+                add.remove(&w);
+            }
+            add.set_visible(!sources.presets.is_empty());
+            for preset in &sources.presets {
+                let row = preset_row(preset, &sources.plugins);
+                add.add(&row);
+                preset_rows.borrow_mut().push(row.upcast());
+            }
+            let installed_sources: Vec<&PluginSummary> = sources
+                .plugins
+                .iter()
+                .filter(|p| p.kind == PluginKind::Source)
+                .collect();
+            if installed_sources.is_empty() {
+                let row = no_sources_row();
+                installed.add(&row);
+                rows.borrow_mut().push(row.upcast());
+            }
+            for plugin in installed_sources {
+                let row = plugin_row(plugin, sources.allow_community);
+                installed.add(&row);
+                rows.borrow_mut().push(row.upcast());
+            }
+        }
+    };
+    rebuild();
+    app().listen_for(&p, move |c| {
+        if matches!(c, Change::Sources | Change::Settings) {
+            rebuild();
+        }
+    });
+    p
+}
+
+/// What the headings of the installed plugins have, here and in Settings ›
+/// Extensions: Plugin Guide…, and Install from File… where the build may
+/// install plugins. They go under each other where the line is too narrow.
+pub fn plugin_buttons() -> gtk::Widget {
+    let buttons = crate::ui::widgets::flow::Flow::new(8);
+    buttons.set_valign(gtk::Align::Center);
+    buttons.append(&crate::ui::pluginguide::button());
+    if app().sources.borrow().can_install_plugins {
+        let install = small_pill(&tr("Install from File…"));
+        install.connect_clicked(|_| install_from_file());
+        buttons.append(&install);
+    }
+    buttons.upcast()
+}
+
+/// Allow Unofficial Plugins, here and in the plugin guide: on shows its one
+/// warning first while the core says that it is due.
+pub fn unofficial_switch() -> adw::SwitchRow {
+    let allow = adw::SwitchRow::builder()
+        .title(tr("Allow Unofficial Plugins"))
+        .active(app().settings.borrow().allow_community_plugins)
+        .build();
     let guard = Rc::new(Cell::new(false));
     let g = guard.clone();
     allow.connect_active_notify(move |row| {
@@ -77,62 +140,15 @@ pub fn page() -> gtk::Box {
             }
         }
     });
-
-    let rebuild = {
-        let installed = installed.downgrade();
-        let add = add.downgrade();
-        let allow = allow.downgrade();
-        let guard = guard.clone();
-        move || {
-            let (Some(installed), Some(add), Some(allow)) =
-                (installed.upgrade(), add.upgrade(), allow.upgrade())
-            else {
-                return;
-            };
-            let a = app();
+    let shown = allow.downgrade();
+    app().listen_for(&allow, move |change| {
+        if let (Change::Settings, Some(allow)) = (change, shown.upgrade()) {
             guard.set(true);
-            allow.set_active(a.settings.borrow().allow_community_plugins);
+            allow.set_active(app().settings.borrow().allow_community_plugins);
             guard.set(false);
-            for w in rows.borrow_mut().drain(..) {
-                installed.remove(&w);
-            }
-            let sources = a.sources.borrow().clone();
-            for w in preset_rows.borrow_mut().drain(..) {
-                add.remove(&w);
-            }
-            add.set_visible(!sources.presets.is_empty());
-            for preset in &sources.presets {
-                let row = preset_row(preset, &sources.plugins);
-                add.add(&row);
-                preset_rows.borrow_mut().push(row.upcast());
-            }
-            let installed_sources: Vec<&PluginSummary> = sources
-                .plugins
-                .iter()
-                .filter(|p| p.kind == PluginKind::Source)
-                .collect();
-            if installed_sources.is_empty() {
-                let row = adw::ActionRow::builder()
-                    .title(tr("No Sources Installed"))
-                    .subtitle(tr("Install a source plugin from a .jfpkg file."))
-                    .build();
-                installed.add(&row);
-                rows.borrow_mut().push(row.upcast());
-            }
-            for plugin in installed_sources {
-                let row = plugin_row(plugin, sources.allow_community);
-                installed.add(&row);
-                rows.borrow_mut().push(row.upcast());
-            }
-        }
-    };
-    rebuild();
-    app().listen_for(&p, move |c| {
-        if matches!(c, Change::Sources | Change::Settings) {
-            rebuild();
         }
     });
-    p
+    allow
 }
 
 /// An installed source: its name, badge and sign-in; open, Enabled, the
@@ -214,9 +230,11 @@ fn plugin_row(plugin: &PluginSummary, allow_community: bool) -> adw::ExpanderRow
         });
         account.add_suffix(&out);
     } else {
+        // One under the other where a phone's line is too narrow for them.
+        let methods = crate::ui::widgets::flow::Flow::new(6);
+        methods.set_valign(gtk::Align::Center);
         for method in &plugin.auth_methods {
             let b = gtk::Button::with_label(&method_label(*method));
-            b.set_valign(gtk::Align::Center);
             let (id, name, method) = (plugin.id.clone(), plugin.name.clone(), *method);
             b.connect_clicked(move |b| {
                 let start = Command::BeginLogin {
@@ -225,8 +243,10 @@ fn plugin_row(plugin: &PluginSummary, allow_community: bool) -> adw::ExpanderRow
                 };
                 sign_in(b, &id, &name, start);
             });
-            account.add_suffix(&b);
+            methods.append(&b);
         }
+        methods.set_visible(!plugin.auth_methods.is_empty());
+        account.add_suffix(&methods);
     }
     // Its buttons go under "Not signed in" when the row is narrow.
     crate::ui::prefs::wrap_row(&account);
@@ -304,7 +324,7 @@ fn account_row(plugin: &PluginSummary, account: &jf_core::SourceAccount) -> adw:
         .title(glib::markup_escape_text(&account.name).as_str())
         .activatable(!account.active)
         .build();
-    let check = crate::ui::widgets::glyph::Glyph::new("check", 16);
+    let check = Glyph::new("check", 16);
     check.set_opacity(if account.active { 1.0 } else { 0.0 });
     check.add_css_class("account-check");
     row.add_prefix(&check);
@@ -344,14 +364,8 @@ pub fn accounts_button(plugin: &PluginSummary) -> Option<gtk::MenuButton> {
     if plugin.auth_methods.is_empty() && plugin.accounts.is_empty() {
         return None;
     }
-    let button = gtk::MenuButton::builder()
-        .child(&crate::ui::widgets::glyph::Glyph::new("artist", 20))
-        .tooltip_text(tr("Accounts"))
-        .valign(gtk::Align::Center)
-        .build();
-    button.add_css_class("circular");
-    button.add_css_class("flat");
-    button.update_property(&[gtk::accessible::Property::Label(&tr("Accounts"))]);
+    let button = buttons::icon_menu(Circle::Page, "artist", &tr("Accounts"));
+    button.add_css_class("raised");
     let popover = gtk::Popover::new();
     popover.add_css_class("accounts-popover");
     crate::ui::style::animate_popup(&popover);
@@ -364,15 +378,10 @@ pub fn accounts_button(plugin: &PluginSummary) -> Option<gtk::MenuButton> {
 pub fn fill_accounts(popover: &gtk::Popover, plugin: &PluginSummary) {
     let list = gtk::Box::new(gtk::Orientation::Vertical, 2);
     list.add_css_class("accounts-list");
-    let item = |child: &gtk::Widget| {
-        let b = gtk::Button::builder().child(child).build();
-        b.add_css_class("flat");
-        b.add_css_class("accounts-item");
-        b
-    };
+    let item = |child: &gtk::Widget| buttons::menu_row(child);
     for account in &plugin.accounts {
         let line = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-        let check = crate::ui::widgets::glyph::Glyph::new("check", 16);
+        let check = Glyph::new("check", 16);
         check.set_opacity(if account.active { 1.0 } else { 0.0 });
         line.append(&check);
         let name = gtk::Label::builder()
@@ -543,8 +552,39 @@ fn preset_description(preset: &SourcePreset) -> String {
     }
 }
 
-/// A service in Add a Source (Settings › Sources and the Sources page);
-/// activating it asks for the server's address and how to sign in. Its
+/// A plugin's icon beside its name; without one a glyph, as wide.
+pub fn plugin_picture(icon: Option<&std::path::Path>, kind: PluginKind) -> gtk::Widget {
+    match icon {
+        Some(path) => {
+            let image = gtk::Image::from_file(path);
+            image.set_pixel_size(32);
+            image.upcast()
+        }
+        None => {
+            let glyph = Glyph::new(
+                match kind {
+                    PluginKind::Source => "sources",
+                    PluginKind::Extension => "plugin",
+                },
+                24,
+            );
+            glyph.set_margin_start(4);
+            glyph.set_margin_end(4);
+            glyph.upcast()
+        }
+    }
+}
+
+/// "No Sources Installed", where the installed sources are listed.
+pub fn no_sources_row() -> adw::ActionRow {
+    adw::ActionRow::builder()
+        .title(tr("No Sources Installed"))
+        .subtitle(tr("Install a source plugin from a .jfpkg file."))
+        .build()
+}
+
+/// A service in Add a Source (Settings › Sources, the Sources page and the
+/// plugin guide); activating it asks for the server's address and how to sign in. Its
 /// picture is the icon of the plugin that connects to it, from `plugins`.
 pub fn preset_row(preset: &SourcePreset, plugins: &[PluginSummary]) -> adw::ActionRow {
     let icon = plugins
@@ -556,13 +596,8 @@ pub fn preset_row(preset: &SourcePreset, plugins: &[PluginSummary]) -> adw::Acti
         .subtitle(glib::markup_escape_text(&preset_description(preset)).as_str())
         .activatable(true)
         .build();
-    let picture = match icon {
-        Some(path) => gtk::Image::from_file(path),
-        None => gtk::Image::from_icon_name("network-server-symbolic"),
-    };
-    picture.set_pixel_size(32);
-    row.add_prefix(&picture);
-    row.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));
+    row.add_prefix(&plugin_picture(icon, PluginKind::Source));
+    row.add_suffix(&glyph::forward());
     let preset = preset.clone();
     row.connect_activated(move |row| connect_dialog(row, &preset));
     row
@@ -605,7 +640,6 @@ fn connect_dialog(from: &adw::ActionRow, preset: &SourcePreset) {
     let mut all = Vec::new();
     for method in &preset.auth_methods {
         let b = gtk::Button::with_label(&method_label(*method));
-        b.add_css_class("pill");
         if *method == AuthMethod::PasswordExchange {
             b.add_css_class("suggested-action");
         }
@@ -624,7 +658,12 @@ fn connect_dialog(from: &adw::ActionRow, preset: &SourcePreset) {
             if let Some(dialog) = dialog_weak.upgrade() {
                 dialog.close();
             }
-            let Some(from) = from.upgrade() else { return };
+            // A change of the sources makes the list anew, and this row is gone:
+            // the sign-in opens over the window all the same.
+            let from = from.upgrade().filter(|row| row.root().is_some());
+            let from = from.map(|row| row.upcast::<gtk::Widget>());
+            let window = || app().window.borrow().upgrade().map(|w| w.upcast());
+            let Some(from) = from.or_else(window) else { return };
             let start = Command::ConnectSource {
                 preset: preset.id.clone(),
                 address: preset.needs_address.then_some(typed),
@@ -1053,7 +1092,6 @@ fn render_step(flow: &Rc<Flow>, step: &AuthStep, id: u64) {
                 "Continue in your browser. Come back here when you are done.",
             )));
             let again = gtk::Button::with_label(&tr("Open Browser Again"));
-            again.add_css_class("pill");
             again.set_halign(gtk::Align::Center);
             again.connect_clicked(move |_| launch());
             body.append(&again);
@@ -1070,7 +1108,6 @@ fn render_step(flow: &Rc<Flow>, step: &AuthStep, id: u64) {
                 &[("account", account)],
             )));
             let close = gtk::Button::with_label(&tr("Done"));
-            close.add_css_class("pill");
             close.add_css_class("suggested-action");
             close.set_halign(gtk::Align::Center);
             let dialog = flow.dialog.clone();
@@ -1114,7 +1151,6 @@ fn ask_fields(flow: &Rc<Flow>, body: &gtk::Box, fields: &[AuthField], id: u64) {
     }
     body.append(&form);
     let submit = gtk::Button::with_label(&tr("Sign In"));
-    submit.add_css_class("pill");
     submit.add_css_class("suggested-action");
     submit.set_halign(gtk::Align::Center);
     body.append(&submit);

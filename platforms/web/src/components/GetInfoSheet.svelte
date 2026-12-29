@@ -64,7 +64,7 @@
       </div>
       {#if details?.description}
         <p class="notes" class:clamped={!expanded}>{details.description}</p>
-        <button class="more" onclick={() => (expanded = !expanded)} aria-expanded={expanded}>
+        <button class="pill small quiet more" onclick={() => (expanded = !expanded)} aria-expanded={expanded}>
           {expanded ? t('Less') : t('More')}
         </button>
       {/if}
@@ -139,12 +139,5 @@
   }
   .more {
     align-self: flex-start;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--jf-accent-text);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
   }
 </style>

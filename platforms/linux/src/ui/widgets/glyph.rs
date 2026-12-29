@@ -97,6 +97,19 @@ fn data(name: &str) -> Option<(Mode, &'static str)> {
         ),
         "search" => (Stroke, "M11 4a7 7 0 1 1 0 14a7 7 0 1 1 0-14z M20 20l-4-4"),
         "sources" => (Stroke, "M5 6.5h14v4H5z M5 13.5h14v4H5z M8 8.5h.01 M8 15.5h.01"),
+        "plugin" => (
+            Stroke,
+            "M10 6.5V5.4a2 2 0 0 1 4 0V6.5H17.5a1 1 0 0 1 1 1V11H19.6a2 2 0 0 1 0 4H18.5V18.5a1 1 0 0 1-1 1h-11\
+             a1 1 0 0 1-1-1V15H6.4a2 2 0 0 0 0-4H5.5V7.5a1 1 0 0 1 1-1z",
+        ),
+        "shield" => (
+            Stroke,
+            "M12 3.5l7 2.6v5.3c0 4.4-2.9 7.6-7 9.1-4.1-1.5-7-4.7-7-9.1V6.1z M12 8.4v4.4 M12 15.8h.01",
+        ),
+        "switch" => (
+            Stroke,
+            "M8.5 7h7a5 5 0 0 1 0 10h-7a5 5 0 0 1 0-10z M15.5 9.7a2.3 2.3 0 1 1 0 4.6 2.3 2.3 0 0 1 0-4.6z",
+        ),
         "settings" => (
             Stroke,
             "M5 7h9M18 7h1M5 17h3M12 17h7M14 5v4M8 15v4M5 12h5M14 12h5M10 10v4",
@@ -105,6 +118,11 @@ fn data(name: &str) -> Option<(Mode, &'static str)> {
             Stroke,
             "M6.5 3.5h7.5l4 4V20a.5.5 0 0 1-.5.5h-11A.5.5 0 0 1 6 20V4a.5.5 0 0 1 .5-.5z M14 3.5V8h4 \
              M9.5 13.5v3.5 M9.5 17a1.5 1.5 0 1 1-1.5-1.5h1.5 M9.5 13.5l4-1",
+        ),
+        "file-add" => (
+            Stroke,
+            "M6.5 3.5h7.5l4 4V20a.5.5 0 0 1-.5.5h-11A.5.5 0 0 1 6 20V4a.5.5 0 0 1 .5-.5z M14 3.5V8h4 \
+             M12 11.2v5.6 M9.2 14h5.6",
         ),
         "library" => (Stroke, "M5 4.5v15M9.5 4.5v15M14 5.5l4.5 13.5"),
         "download" => (Stroke, "M12 4v11 M7.5 10.5L12 15l4.5-4.5 M5 19.5h14"),
@@ -128,6 +146,26 @@ fn data(name: &str) -> Option<(Mode, &'static str)> {
             Stroke,
             "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
         ),
+        // Show in Files: the folder with its front let down.
+        "folder-open" => (
+            Stroke,
+            "M4 18.5V7a2 2 0 0 1 2-2h3.5l2 2H17a2 2 0 0 1 2 2v1.5 \
+             M4 18.5l2.3-6.6a2 2 0 0 1 1.9-1.4h11.4a1.3 1.3 0 0 1 1.23 1.73l-1.8 5a2 2 0 0 1-1.88 1.27z",
+        ),
+        // Sort: three lines, shorter downwards, beside an arrow down.
+        "sort" => (
+            Stroke,
+            "M7 5v14M3.5 15.5L7 19l3.5-3.5 M13 6h7.5M13 12h5.5M13 18h3.5",
+        ),
+        "up" => (Stroke, "M5 15l7-7 7 7"),
+        "down" => (Stroke, "M5 9l7 7 7-7"),
+        // Desktop Lyrics' Lock and the mini player's Keep on Top….
+        "lock" => (
+            Stroke,
+            "M7.5 11h9a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 18.5v-6A1.5 1.5 0 0 1 7.5 11z \
+             M8.5 11V8a3.5 3.5 0 0 1 7 0v3",
+        ),
+        "pin" => (Stroke, "M8 4.5h8 M9.5 4.5v6L6.5 14.5h11l-3-4v-6 M12 14.5V20"),
         "trash" => (Stroke, "M5 7h14 M10 7V5h4v2 M7 7l1 12h8l1-12"),
         "info" => (Stroke, "M12 4a8 8 0 1 1 0 16a8 8 0 1 1 0-16z M12 11v5 M12 8v.01"),
         // The web's: a source that has nothing to show (Discover).
@@ -315,18 +353,15 @@ impl Glyph {
     }
 }
 
-/// A flat button showing a glyph, with a tooltip and accessible name.
-pub fn button(name: &str, size: i32, label: &str) -> gtk::Button {
-    let b = gtk::Button::builder()
-        .child(&Glyph::new(name, size))
-        .tooltip_text(label)
-        .build();
-    b.add_css_class("flat");
-    b.update_property(&[gtk::accessible::Property::Label(label)]);
-    b
+/// The arrow at the end of a row that opens something.
+pub fn forward() -> Glyph {
+    let g = Glyph::new("forward", 18);
+    g.add_css_class("row-forward");
+    g.set_valign(gtk::Align::Center);
+    g
 }
 
-/// The glyph inside a button made by [`button`].
+/// The glyph inside an icon button (`buttons::icon`).
 pub fn of(button: &impl IsA<gtk::Widget>) -> Option<Glyph> {
     let child = button.as_ref().first_child()?;
     child.downcast::<Glyph>().ok()
@@ -367,6 +402,12 @@ mod tests {
             "close",
             "check",
             "folder",
+            "folder-open",
+            "sort",
+            "up",
+            "down",
+            "lock",
+            "pin",
             "trash",
             "info",
             "play-next",
@@ -385,6 +426,10 @@ mod tests {
             "library",
             "download",
             "mini-player",
+            "plugin",
+            "shield",
+            "switch",
+            "file-add",
             "alert",
         ] {
             assert!(data(name).is_some(), "{name}");
@@ -411,6 +456,12 @@ mod tests {
             "download",
             "mini-player",
             "alert",
+            "folder-open",
+            "sort",
+            "up",
+            "down",
+            "lock",
+            "pin",
         ] {
             let (_, d) = data(name).unwrap_or_else(|| panic!("{name}"));
             assert!(gsk::Path::parse(d).is_ok(), "{name}");

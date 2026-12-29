@@ -25,6 +25,7 @@ use jf_core::{
 };
 
 use crate::logic::format;
+use crate::logic::plugins::extension_order;
 use crate::logic::pro as pro_words;
 use crate::logic::trial;
 use crate::ui::fields;
@@ -32,18 +33,7 @@ use crate::ui::i18n::{tr, trf};
 use crate::ui::pro;
 use crate::ui::sources_ui;
 use crate::ui::state::{Change, app, spawn};
-
-/// AI Lyrics first, then Customize, then the others by name.
-fn order(p: &PluginSummary) -> (u8, String) {
-    let rank = if p.capabilities.iter().any(|c| c == "make_lyrics") {
-        0
-    } else if p.capabilities.iter().any(|c| c == "appearance") {
-        1
-    } else {
-        2
-    };
-    (rank, p.name.to_lowercase())
-}
+use crate::ui::widgets::glyph;
 
 /// What the extension rows are built from: they are built again only when
 /// this changes, so a slider being dragged or a row left open stays.
@@ -101,16 +91,12 @@ pub fn page() -> gtk::Box {
     };
     fill_pro();
 
-    let group = adw::PreferencesGroup::builder().title(tr("Extensions")).build();
-    if app().sources.borrow().can_install_plugins {
-        let install = gtk::Button::with_label(&tr("Install from File…"));
-        install.add_css_class("flat");
-        install.connect_clicked(|_| sources_ui::install_from_file());
-        group.set_header_suffix(Some(&install));
-    }
+    let group = crate::ui::prefs::group_with_buttons(&tr("Extensions"), &sources_ui::plugin_buttons());
     p.append(&group);
     let rows: Rc<RefCell<Vec<adw::ExpanderRow>>> = Rc::new(RefCell::new(Vec::new()));
     let shown = Rc::downgrade(&rows);
+    // The row that says there are none.
+    let nothing: RefCell<Option<adw::ActionRow>> = RefCell::new(None);
     let open: Rc<RefCell<HashSet<String>>> = Rc::new(RefCell::new(HashSet::new()));
     let models: Rc<RefCell<Vec<ModelRow>>> = Rc::new(RefCell::new(Vec::new()));
     let built = Rc::new(RefCell::new(String::new()));
@@ -131,7 +117,7 @@ pub fn page() -> gtk::Box {
                 .filter(|p| p.kind == PluginKind::Extension)
                 .cloned()
                 .collect();
-            plugins.sort_by_key(order);
+            plugins.sort_by_key(extension_order);
             let now = shape(&plugins);
             if !force.replace(false) && *built.borrow() == now {
                 update_models(&models.borrow());
@@ -146,15 +132,17 @@ pub fn page() -> gtk::Box {
                 }
                 group.remove(&r);
             }
+            if let Some(row) = nothing.take() {
+                group.remove(&row);
+            }
             models.borrow_mut().clear();
             if plugins.is_empty() {
-                let row = adw::ExpanderRow::builder()
+                let row = adw::ActionRow::builder()
                     .title(tr("No Extensions Installed"))
                     .subtitle(tr("Install an extension from a .jfpkg file."))
-                    .enable_expansion(false)
                     .build();
                 group.add(&row);
-                rows.borrow_mut().push(row);
+                nothing.replace(Some(row));
                 return;
             }
             if let Some(id) = REVEAL.with(|r| r.borrow_mut().take()) {
@@ -235,6 +223,13 @@ fn pro_rows_now() -> Vec<gtk::Widget> {
         .title(glib::markup_escape_text(&pro::status_text(&status)).as_str())
         .title_lines(0)
         .build();
+    if pro_words::offer(&state).is_some() {
+        let sign_in = gtk::Button::with_label(&tr("Sign In This Device…"));
+        sign_in.set_valign(gtk::Align::Center);
+        sign_in.add_css_class("suggested-action");
+        sign_in.connect_clicked(|_| crate::ui::prosignin::present());
+        row.add_suffix(&sign_in);
+    }
     if actions.check_again {
         let label = if actions.checking {
             tr("Checking…")
@@ -256,6 +251,7 @@ fn pro_rows_now() -> Vec<gtk::Widget> {
     out.push(row.upcast());
     // The code's expiry, and what entering a code sends (ADR-0043).
     for line in [
+        pro_words::sign_in_by(&state).map(pro::sign_in_text),
         pro_words::expiry(&state).map(pro::expiry_text),
         pro_words::sent(&state).map(pro::sent_text),
     ]
@@ -284,7 +280,7 @@ fn pro_rows_now() -> Vec<gtk::Widget> {
             .title(tr("Enter Code…"))
             .activatable(true)
             .build();
-        enter.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));
+        enter.add_suffix(&glyph::forward());
         enter.connect_activated(|_| pro::enter_code());
         out.push(enter.upcast());
     }

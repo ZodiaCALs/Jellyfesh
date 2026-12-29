@@ -25,6 +25,368 @@ window.jf-window.background {
   color: {{ink.ink-90}};
 }
 
+/* ---- Buttons (docs/ui.md, "Buttons (v0.1.2)") -------------------------- */
+
+/* One shape and one size for each kind, on every page, sheet, popover and
+ * settings row, all of them here: words in a capsule, an icon in a circle
+ * (`widgets::buttons`). The rules go by GTK's own class too (`text-button`
+ * is any button made from a label), so no button of the app's, nor of the
+ * questions libadwaita draws in its window, keeps the rounded rectangle.
+ * What GTK makes as a button and looks otherwise (a tab, a row, a cover, a
+ * line of the lyrics) is styled where it belongs, further down. */
+button {
+  border-radius: {{radius.r-full}};
+}
+
+button:disabled {
+  filter: opacity(0.4);
+}
+
+/* The pill: 36 px high, 96 wide at least, 18 at the sides, 13 px semibold.
+ * On a card, a sheet or a settings row it is a quiet fill with a soft edge;
+ * under the pointer one step more, and a press sinks it to 96 %. */
+button.text-button,
+button.action-pill {
+  min-width: 60px;
+  min-height: 36px;
+  padding: 0 18px;
+  background-color: {{ink.ink-06}};
+  color: {{ink.ink-90}};
+  box-shadow: inset 0 0 0 1px {{line.line-soft}};
+  font-size: 13px;
+  font-weight: 600;
+  transition: background-color {{motion.dur-1}} {{motion.ease-fluid}}, transform {{motion.dur-0}} {{motion.ease-spring}};
+}
+
+button.text-button:hover,
+button.action-pill:hover {
+  background-color: alpha({{ink.ink-90}}, 0.12);
+}
+
+button.text-button:active,
+button.action-pill:active {
+  transform: scale(0.96);
+}
+
+/* On a page itself: the Mist surface with its edge, as the cards'. */
+button.on-page {
+  background-color: @jf_tint_mist;
+  box-shadow: inset 0 0 0 1px {{glass.glass-edge}}, {{elevation.shadow-1}};
+}
+
+button.on-page:hover {
+  background-color: mix(@jf_tint_mist, {{ink.ink-90}}, 0.06);
+}
+
+/* One that switches something, while it is on (Edit as Text). */
+button.text-button:checked {
+  background-color: {{accent.accent-soft}};
+  color: {{accent.accent-text}};
+}
+
+/* A view's one main action (COL-04). */
+button.text-button.suggested-action,
+button.action-pill.suggested-action {
+  background-color: {{accent.accent}};
+  background-image: none;
+  color: {{accent.on-accent}};
+  box-shadow: none;
+}
+
+button.text-button.suggested-action:hover,
+button.action-pill.suggested-action:hover {
+  background-color: {{accent.accent-hover}};
+}
+
+button.text-button.suggested-action:active,
+button.action-pill.suggested-action:active {
+  background-color: {{accent.accent-press}};
+}
+
+/* One that deletes says so in the danger colour. */
+button.text-button.destructive-action {
+  background-image: none;
+  color: {{semantic.danger}};
+}
+
+/* The small pill, in a list's row, a heading or a notice: 28 px high. */
+button.small-pill {
+  min-width: 0;
+  min-height: 28px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+
+/* An icon button: the glyph alone until it is pointed at or its menu is
+ * open; a press sinks it to 92 %. Raised, beside a page's pills, it stands
+ * on their surface. */
+button.icon-button,
+menubutton.icon-button > button {
+  padding: 0;
+  background-color: transparent;
+  box-shadow: none;
+  color: {{ink.ink-70}};
+  transition: background-color {{motion.dur-1}} {{motion.ease-fluid}}, color {{motion.dur-1}} {{motion.ease-fluid}},
+    transform {{motion.dur-0}} {{motion.ease-spring}};
+}
+
+button.icon-button:hover,
+menubutton.icon-button > button:hover,
+menubutton.icon-button > button:checked {
+  background-color: {{line.fill-hover}};
+  color: {{ink.ink-90}};
+}
+
+button.icon-button:active,
+menubutton.icon-button > button:active {
+  background-color: {{line.fill-press}};
+  transform: scale(0.92);
+}
+
+/* The transport's, and those over a picture: as strong as the title. */
+button.icon-button.prominent,
+menubutton.icon-button.prominent > button {
+  color: {{ink.ink-90}};
+}
+
+/* On: the accent's words on its soft fill. */
+button.icon-button.on,
+button.icon-button:checked {
+  background-color: {{accent.accent-soft}};
+  color: {{accent.accent-text}};
+}
+
+button.icon-button.on:hover,
+button.icon-button:checked:hover {
+  background-image: image({{ink.ink-06}});
+}
+
+menubutton.icon-button.raised > button {
+  background-color: @jf_tint_mist;
+  box-shadow: inset 0 0 0 1px {{glass.glass-edge}}, {{elevation.shadow-1}};
+  color: {{ink.ink-90}};
+}
+
+menubutton.icon-button.raised > button:hover,
+menubutton.icon-button.raised > button:checked {
+  background-color: mix(@jf_tint_mist, {{ink.ink-90}}, 0.06);
+}
+
+/* The circles' sizes (`buttons::Circle`). */
+button.circle-stage,
+menubutton.circle-stage > button {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+button.circle-bar,
+menubutton.circle-bar > button {
+  min-width: 40px;
+  min-height: 40px;
+}
+
+button.circle-page,
+menubutton.circle-page > button {
+  min-width: 36px;
+  min-height: 36px;
+}
+
+button.circle-heart,
+menubutton.circle-heart > button {
+  min-width: 32px;
+  min-height: 32px;
+}
+
+button.circle-small,
+menubutton.circle-small > button {
+  min-width: 28px;
+  min-height: 28px;
+}
+
+/* What a finger hits, in the phone layout: 44 px, while the shape keeps its
+ * size: a clear border that the fill leaves out and the margin takes back,
+ * as wide on every side, or GTK would not leave the corners round. The
+ * focus ring is drawn inside the shape, and there is no shadow, which would
+ * go round the border. */
+window.phone button.circle-small.icon-button,
+window.phone button.small-pill.text-button:not(.segment):not(.detail-subtitle) {
+  border: 8px solid transparent;
+  margin: -8px;
+  background-clip: padding-box;
+}
+
+window.phone button.circle-heart.icon-button {
+  border: 6px solid transparent;
+  margin: -6px;
+  background-clip: padding-box;
+}
+
+window.phone button.circle-page.icon-button,
+window.phone menubutton.circle-page > button,
+window.phone button.action-pill,
+window.phone button.text-button:not(.segment):not(.detail-subtitle) {
+  border: 4px solid transparent;
+  margin: -4px;
+  background-clip: padding-box;
+}
+
+/* A row's More is 8 px from its heart, of which it takes nothing. */
+window.phone button.row-more.circle-small.icon-button {
+  margin-left: -4px;
+}
+
+window.phone button.on-page,
+window.phone menubutton.icon-button.raised > button,
+window.phone .np-panel button.on-page,
+window.phone .np-panel button.small-pill {
+  box-shadow: inset 0 0 0 1px {{glass.glass-edge}};
+}
+
+window.phone button.icon-button:focus-visible,
+window.phone menubutton.circle-page > button:focus-visible,
+window.phone button.action-pill:focus-visible,
+window.phone button.text-button:not(.segment):not(.detail-subtitle):focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px {{accent.accent-text}};
+}
+
+/* A choice from a list, in a settings row: a capsule with the chosen one's
+ * words and the chevron (`prefs::choice`). */
+box.choice {
+  min-height: 36px;
+  padding: 0 12px 0 18px;
+  border-radius: {{radius.r-full}};
+  background-color: {{ink.ink-06}};
+  box-shadow: inset 0 0 0 1px {{line.line-soft}};
+  font-size: 13px;
+  font-weight: 600;
+  transition: background-color {{motion.dur-1}} {{motion.ease-fluid}};
+}
+
+row:hover box.choice {
+  background-color: alpha({{ink.ink-90}}, 0.12);
+}
+
+/* A choice in a popover of the app's own (accounts, quality levels,
+ * devices, a file name's part): a row across it, as a menu's. */
+button.menu-row {
+  min-width: 0;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: {{radius.r-md}};
+  background-color: transparent;
+  box-shadow: none;
+  color: {{ink.ink-90}};
+  font-weight: normal;
+}
+
+button.menu-row:hover {
+  background-color: {{line.fill-hover}};
+}
+
+button.menu-row:active {
+  background-color: {{line.fill-press}};
+  transform: none;
+}
+
+/* A search field beside them, the web's: a capsule as high as the pills. */
+entry.search {
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: {{radius.r-full}};
+  background-color: {{ink.ink-06}};
+  box-shadow: inset 0 0 0 1px {{line.line-soft}};
+}
+
+/* Header bars keep libadwaita's 47 px around 36 px buttons, and where
+ * there are none; with another bar under one (Settings' while new looks are
+ * tried) libadwaita has 3 px of its own around the two. */
+headerbar > windowhandle > box {
+  min-height: 36px;
+  padding: 5px 7px 6px;
+}
+
+toolbarview > .top-bar .collapse-spacing headerbar > windowhandle > box {
+  padding: 2px 7px;
+}
+
+/* What libadwaita draws of its own in a row or a notice, in the sizes of
+ * the app's: a spin row's - and +, an entry row's Apply and Show Text, a
+ * toast's Cancel and close. */
+row.spin spinbutton > button,
+row.entry button.image-button,
+toast button.image-button {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+}
+
+row.spin spinbutton > button {
+  background-color: {{ink.ink-06}};
+  color: {{ink.ink-90}};
+  box-shadow: inset 0 0 0 1px {{line.line-soft}};
+}
+
+row.spin spinbutton > button:hover {
+  background-color: alpha({{ink.ink-90}}, 0.12);
+}
+
+/* The row, or its number field, is dimmed as a whole already. */
+row:disabled button:disabled,
+spinbutton:disabled > button:disabled {
+  filter: none;
+}
+
+toast button.text-button {
+  min-width: 0;
+  min-height: 28px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+
+/* libadwaita's questions (Remove Folder…, Clear Queue) open in the app's
+ * window: their answers are pills side by side, 12 px apart, and one above
+ * the other where they are too long for that, instead of the flush halves
+ * of libadwaita 1.5 under a line, whose separators make the gaps here;
+ * newer versions have the spacing. */
+dialog.alert .message-area {
+  padding-bottom: 12px;
+}
+
+dialog.alert box > separator.horizontal {
+  background: none;
+}
+
+dialog.alert .response-area {
+  padding: 12px {{space.s5}} {{space.s5}};
+  border-spacing: 12px;
+}
+
+dialog.alert .response-area > button {
+  margin: 0;
+  border-radius: {{radius.r-full}};
+}
+
+dialog.alert .response-area > separator {
+  min-width: 12px;
+  min-height: 12px;
+  background: none;
+}
+
+dialog.alert .response-area > button.suggested {
+  background-color: {{accent.accent}};
+  color: {{accent.on-accent}};
+  box-shadow: none;
+}
+
+dialog.alert .response-area > button.suggested:hover {
+  background-color: {{accent.accent-hover}};
+}
+
+dialog.alert .response-area > button.destructive {
+  color: {{semantic.danger}};
+}
+
 /* The sidebar (Jellyfesh Web's floating panel, ADR-0023): a Mist glass
  * panel (Misty 1.2: it carries text) 236 px wide, 12 px from the window's
  * edges, with the wordmark, the places and, at its foot, Open Files… and
@@ -102,6 +464,65 @@ window.jf-window .sidebar-panel list.nav-foot > row.nav-item:last-child {
   margin-bottom: 0;
 }
 
+/* The Icon Rail (ADR-0050): the same panel, 68 px wide, its rows targets of
+ * 44 px with the icon alone. */
+window.jf-window .sidebar-panel.rail .brand {
+  padding: 0 0 {{space.s6}};
+}
+
+window.jf-window .sidebar-panel.rail list.navigation-sidebar > row.nav-item {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+
+window.jf-window .sidebar-panel.rail separator.nav-gap {
+  margin: {{space.s2}} {{space.s2}} 11px;
+}
+
+/* The Top Bar (ADR-0050; ui/topbar.rs): the sidebar's glass and corners along
+ * the window's top, 56 px high and 12 px from its edges. */
+window.jf-window .nav-bar {
+  min-height: 56px;
+  margin: {{space.s3}} {{space.s3}} 0;
+  padding: 0 {{space.s3}};
+  border-radius: {{radius.r-2xl}};
+  background-color: {{glass.cloud}};
+  box-shadow: inset 0 0 0 1px {{glass.glass-edge}}, {{elevation.shadow-1}};
+}
+
+window.jf-window .nav-bar .brand-icon {
+  border-radius: 9px;
+}
+
+/* A place: a capsule with its icon and name, or with the icon alone a
+ * circle; filled while it is the one shown. */
+button.nav-capsule {
+  min-width: 20px;
+  min-height: 36px;
+  padding: 0 {{space.s2}};
+  background-color: transparent;
+  box-shadow: none;
+  color: {{ink.ink-70}};
+  font-size: 13.5px;
+  font-weight: 500;
+  transition: background-color {{motion.dur-1}} {{motion.ease-fluid}}, color {{motion.dur-1}} {{motion.ease-fluid}};
+}
+
+button.nav-capsule:hover {
+  background-color: {{line.fill-hover}};
+  color: {{ink.ink-90}};
+}
+
+button.nav-capsule:active {
+  background-color: {{line.fill-press}};
+}
+
+button.nav-capsule.current {
+  background-color: {{accent.accent-soft}};
+  color: {{accent.accent-text}};
+}
+
 /* ---- Menus and popovers: the Panel Material (v0.0.10) ---------------- */
 
 /* Menus, popovers, the quality menu and Devices open on the Panel Material
@@ -110,11 +531,13 @@ window.jf-window .sidebar-panel list.nav-foot > row.nav-item:last-child {
  * never shows through. With Panel Material › Frosted the window carries
  * .frosted-panels and they take a 90 % Cloud fill (over Veil's blur where
  * GTK has live glass, glass-live.css); Reduce Motion and Transparency,
- * high contrast and displays without compositing keep them solid. */
+ * high contrast and displays without compositing keep them solid. Their
+ * shadow has shadow-3's colours and less blur: a menu may be so low that GTK
+ * would draw the token's in blocks (`logic::tokens_css`, DRAWN). */
 popover.background > contents {
   background-color: {{glass.cloud}};
   border-radius: {{radius.r-lg}};
-  box-shadow: inset 0 0 0 1px {{line.line-soft}}, {{elevation.shadow-3}};
+  box-shadow: inset 0 0 0 1px {{line.line-soft}}, 0 5px 12px @jf_shadow_3_0, 0 16px 24px -2px alpha(@jf_shadow_3_1, 0.4);
 }
 
 popover.background > arrow {
@@ -136,6 +559,22 @@ toast {
   box-shadow: inset 0 0 0 1px {{glass.glass-edge}}, {{elevation.shadow-2}};
   font-size: 13px;
   font-weight: 500;
+}
+
+/* The notice of a list being gathered: how far it got, and why it waits. In
+ * a narrow window it has several lines, and rounded corners for them. */
+toast.notice {
+  border-radius: 27px;
+  box-shadow: inset 0 0 0 1px {{glass.glass-edge}}, 0 2px 6px @jf_shadow_2_0, 0 8px 16px -6px alpha(@jf_shadow_2_1, 0.7);
+}
+
+.notice-words {
+  margin: 4px 0;
+}
+
+.notice-line {
+  font-weight: 400;
+  color: {{ink.ink-70}};
 }
 
 /* The phone tabs (up to 760 px): a floating Veil capsule (the full glass
@@ -181,46 +620,16 @@ window.jf-window button.phone-tab:hover:not(.on) .tab-pill {
   background-color: {{line.fill-hover}};
 }
 
-/* Jellyfesh Web's pill tabs: Settings' sections, the Library switcher and
- * Search's tabs. */
-.pill-tabs {
-  padding: 4px;
-  border-radius: {{radius.r-full}};
-  background-color: {{line.fill}};
-}
-
-button.pill-tab {
-  min-height: 36px;
-  padding: 0 {{space.s3}};
-  border-radius: {{radius.r-full}};
-  background: transparent;
-  box-shadow: none;
-  color: {{ink.ink-70}};
-  font-size: 14px;
-  font-weight: 600;
-  transition: background-color {{motion.dur-1}} {{motion.ease-fluid}}, color {{motion.dur-1}} {{motion.ease-fluid}};
-}
-
-button.pill-tab:hover {
-  color: {{ink.ink-90}};
-}
-
-button.pill-tab:checked {
-  background-color: {{glass.cloud}};
-  color: {{ink.ink-90}};
-  box-shadow: {{elevation.shadow-1}};
-}
-
 /* The phone layout's Library switcher, under a library page's header. */
 scrolledwindow.library-switcher {
   margin: 0 {{space.s4}} {{space.s3}};
 }
 
-/* Back (the web's "‹ Back"): accent text, a pill on hover. */
+/* Back (the web's "‹ Back"): accent text, a pill on hover, as high as
+ * Refresh at the header bar's other end. */
 window.jf-window button.back-button {
-  min-height: 40px;
+  min-height: 36px;
   padding: 0 12px 0 6px;
-  border-radius: {{radius.r-full}};
   background: transparent;
   box-shadow: none;
   color: {{accent.accent-text}};
@@ -229,6 +638,10 @@ window.jf-window button.back-button {
 
 window.jf-window button.back-button:hover {
   background-color: {{line.fill-hover}};
+}
+
+window.jf-window button.back-button:active {
+  background-color: {{line.fill-press}};
 }
 
 /* A page's column (Settings, Downloads): the web's gutters, 32 px from
@@ -268,7 +681,7 @@ window.jf-window list.boxed-list > row:last-child {
 /* Settings (a page since v0.0.8): the sections' tabs, then each group a
  * card of Mist glass with its heading inside, without a blur layer of its
  * own (the web's .group). */
-.settings-page > scrolledwindow.pill-tabs-scroll {
+.settings-page > scrolledwindow.tabs-track {
   margin-bottom: {{space.s6}};
 }
 
@@ -313,8 +726,17 @@ window.jf-window .settings-section list.boxed-list > row {
   border-radius: {{radius.r-lg}};
 }
 
+/* A straight line between two rows: a border would turn up at its ends
+ * with the row's corners. */
+window.jf-window .settings-section list.boxed-list > row {
+  border: none;
+}
+
 window.jf-window .settings-section list.boxed-list > row:not(:last-child) {
-  border-bottom: 1px solid {{line.line-soft}};
+  background-image: image({{line.line-soft}});
+  background-size: 100% 1px;
+  background-position: bottom;
+  background-repeat: no-repeat;
 }
 
 /* A setting's name over its help, as the Mac's rows: at least 60 px high,
@@ -336,13 +758,18 @@ window.jf-window .settings-section list.boxed-list > row:not(:last-child) {
   opacity: 1;
 }
 
+.settings-section .block-help {
+  font-size: 13px;
+  color: {{ink.ink-70}};
+}
+
 /* Search's tabs, in the page's gutters. */
 .search-tabs-column {
-  padding: 0 32px {{space.s3}};
+  padding: {{space.s2}} 32px {{space.s3}};
 }
 
 window.jf-window.phone .search-tabs-column {
-  padding: 0 {{space.s4}} {{space.s3}};
+  padding: {{space.s2}} {{space.s4}} {{space.s3}};
 }
 
 /* Downloads (ADR-0025): why downloads wait, In Progress, and each album's
@@ -361,6 +788,63 @@ glyph.downloaded-mark {
 
 row.failed .subtitle {
   color: {{semantic.danger}};
+}
+
+/* A key cap (Settings › About, Customize's Shortcut Keys). */
+.key-cap {
+  min-width: 14px;
+  min-height: 22px;
+  padding: 0 6px;
+  border-radius: {{radius.r-sm}};
+  background-color: {{ink.ink-06}};
+  box-shadow: inset 0 0 0 1px {{line.line}}, inset 0 -2px {{line.line-soft}};
+  color: {{ink.ink-90}};
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* A command's key in Customize, a button that records another: as high as
+ * the pills, the caps on its quiet fill; its edge is the accent's while it
+ * listens. */
+button.key-button {
+  min-width: 60px;
+  min-height: 36px;
+  padding: 0 {{space.s3}};
+  background-color: {{ink.ink-06}};
+  box-shadow: inset 0 0 0 1px {{line.line-soft}};
+}
+
+button.key-button:hover {
+  background-color: alpha({{ink.ink-90}}, 0.12);
+}
+
+button.key-button .key-cap {
+  background-color: {{glass.cloud}};
+}
+
+button.key-button.listens {
+  background-color: {{accent.accent-soft}};
+  box-shadow: inset 0 0 0 2px {{accent.accent}};
+  color: {{accent.accent-text}};
+}
+
+.key-words {
+  padding: 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.key-words.none {
+  color: {{ink.ink-50}};
+  font-weight: 500;
+}
+
+/* What such a row says under its description: how to go on, why a key cannot
+ * be used, or whose it is. */
+.key-line {
+  margin: {{space.s1}} 0;
+  font-size: 13px;
+  color: {{accent.accent-text}};
 }
 
 /* Settings › About: the keyboard shortcuts as key caps beside what they
@@ -727,11 +1211,7 @@ window.jf-window.phone .search-results {
 
 button.card-play,
 button.card-more {
-  min-width: 40px;
-  min-height: 40px;
   margin: {{space.s2}};
-  padding: 0;
-  border-radius: {{radius.r-full}};
   background-color: @jf_tint_veil;
   color: {{ink.ink-90}};
   box-shadow: inset 0 0 0 1px {{glass.glass-edge}}, {{elevation.shadow-1}};
@@ -739,11 +1219,20 @@ button.card-more {
   transition: opacity {{motion.dur-1}} {{motion.ease-fluid}}, transform {{motion.dur-0}} {{motion.ease-spring}};
 }
 
-/* More: a smaller glass disc in the cover's top end corner (the Mac's
- * 28 px). */
-button.card-more {
-  min-width: 28px;
-  min-height: 28px;
+/* A finger hits its margin too. */
+window.phone button.card-more.icon-button {
+  margin: 0;
+  box-shadow: inset 0 0 0 1px {{glass.glass-edge}};
+}
+
+button.card-play:hover,
+button.card-more:hover {
+  background-color: mix(@jf_tint_veil, {{ink.ink-90}}, 0.06);
+}
+
+button.card-play:active,
+button.card-more:active {
+  background-color: mix(@jf_tint_veil, {{ink.ink-90}}, 0.12);
 }
 
 /* Both show while the card is hovered or has keyboard focus, and always in
@@ -765,11 +1254,6 @@ button.card-play:focus-visible,
 button.card-more:focus-visible,
 window.phone button.card-more {
   opacity: 1;
-}
-
-button.card-play:active,
-button.card-more:active {
-  transform: scale(0.92);
 }
 
 .album-flow > flowboxchild {
@@ -873,10 +1357,9 @@ glyph.row-link {
  * at its end. The phone layout, which has no hover, shows More on every
  * row. */
 button.row-play-button {
-  min-width: 24px;
-  min-height: 24px;
+  min-width: 28px;
+  min-height: 28px;
   padding: 0;
-  border-radius: {{radius.r-full}};
   background: transparent;
   box-shadow: none;
   color: {{ink.ink-90}};
@@ -884,6 +1367,8 @@ button.row-play-button {
   transition: opacity {{motion.dur-1}} {{motion.ease-fluid}}, transform {{motion.dur-0}} {{motion.ease-spring}};
 }
 
+/* Over artwork it is the whole picture's scrim, with the picture's
+ * corners. */
 button.row-play-button.over-art {
   min-width: 40px;
   min-height: 40px;
@@ -942,26 +1427,54 @@ level.row-level.over-art {
   border-radius: {{artwork.radius-list}};
 }
 
-.row-button {
-  min-width: 32px;
-  min-height: 32px;
-  padding: 0;
-  border-radius: {{radius.r-full}};
-  background: transparent;
+/* The heart, More and Remove at a song row's end, quieter than its words. */
+button.row-button {
   color: {{ink.ink-50}};
 }
 
-.row-button:hover {
-  background-color: {{line.fill-hover}};
-  color: {{ink.ink-90}};
+/* A favourite's heart is filled, which says it is on without a disc. */
+button.row-button.on {
+  background-color: transparent;
+  color: {{accent.accent-text}};
 }
 
-.row-button.on {
-  color: {{accent.accent-text}};
+button.row-button.on:hover {
+  background-color: {{line.fill-hover}};
+  background-image: none;
 }
 
 .drag-handle {
   color: {{ink.ink-30}};
+}
+
+/* A row of Home's Compact layout (ADR-0050): a button around the cover, the
+ * title over the artist, and a song's length. */
+button.compact-row {
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border-radius: {{radius.r-md}};
+  background-color: transparent;
+  box-shadow: none;
+  font-weight: normal;
+  transition: background-color {{motion.dur-1}} {{motion.ease-fluid}};
+}
+
+button.compact-row:hover {
+  background-color: {{line.fill}};
+}
+
+button.compact-row .list-row {
+  padding: 0 {{space.s2}};
+}
+
+button.compact-row button.row-play-button.over-art {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+button.compact-row:focus-visible button.row-play-button {
+  opacity: 1;
 }
 
 listview.track-list,
@@ -1026,9 +1539,11 @@ art {
   border-radius: {{artwork.radius-list}};
 }
 
+/* A cover's shadow-2 with less blur: under covers of a phone's size GTK would
+ * draw the token's in blocks (`logic::tokens_css`, DRAWN). */
 art.grid-art {
   border-radius: {{artwork.radius-grid}};
-  box-shadow: {{elevation.shadow-2}};
+  box-shadow: 0 2px 6px @jf_shadow_2_0, 0 16px 30px -10px alpha(@jf_shadow_2_1, 0.6);
   transition: box-shadow {{motion.dur-1}} {{motion.ease-fluid}};
 }
 
@@ -1076,42 +1591,30 @@ art.hero-art {
   margin: {{space.s1}} {{space.s3}} 0;
 }
 
+/* The artist under a title: a link in the title's type rather than a pill,
+ * its words in line with the title's. */
 button.detail-subtitle {
   {{type-roles.now-playing-artist}};
-  color: {{accent.accent-text}};
-  padding: 2px 6px;
-  margin-left: -6px;
+  min-width: 0;
   min-height: 0;
+  margin-left: -10px;
+  padding: 2px 10px;
+  background-color: transparent;
+  box-shadow: none;
+  color: {{accent.accent-text}};
+}
+
+button.detail-subtitle:hover {
+  background-color: {{line.fill-hover}};
+}
+
+button.detail-subtitle:active {
+  background-color: {{line.fill-press}};
+  transform: none;
 }
 
 .detail-buttons {
   margin-top: {{space.s3}};
-}
-
-/* Page actions, as the Mac's pills: 36 px high, at least 96 px wide, 18 px
- * at the sides, 13 px semibold; a press sinks them to 96 %. */
-button.action-pill {
-  min-height: 36px;
-  min-width: 96px;
-  padding: 0 18px;
-  font-size: 13px;
-  font-weight: 600;
-  transition: transform {{motion.dur-0}} {{motion.ease-spring}};
-}
-
-button.action-pill:active {
-  transform: scale(0.96);
-}
-
-/* Shuffle beside Play: glass, so Play stays the one accent fill. */
-button.action-pill.glass-pill {
-  background-color: {{glass.cloud}};
-  color: {{ink.ink-90}};
-  box-shadow: inset 0 0 0 1px {{glass.glass-edge}}, {{elevation.shadow-1}};
-}
-
-button.action-pill.glass-pill:hover {
-  background-color: {{glass.cloud-soft}};
 }
 
 .badge {
@@ -1147,53 +1650,63 @@ button.action-pill.glass-pill:hover {
     radial-gradient(ellipse 38% 40% at 92% 4%, alpha({{field.aurora-1}}, 0.55), alpha({{field.aurora-1}}, 0) 70%);
 }
 
-/* The stage's top: back and the panel switcher, each a glass capsule
- * floating on the backdrop (the Veil tint without blur before GTK 4.22). */
+/* The stage's top: back, the panel switcher and the tools, each floating
+ * on the backdrop on the Veil (its tint without blur before GTK 4.22), all
+ * 40 px high (docs/ui.md, "Buttons (v0.1.2)"). */
 .np-topbar {
   min-height: 56px;
   padding: {{space.s4}} {{space.s6}} 0;
 }
 
-.np-capsule {
+.np-capsule,
+button.np-capsule {
   border-radius: {{radius.r-full}};
   background-color: @jf_tint_veil;
   box-shadow: inset 0 0 0 1px {{glass.glass-edge}}, {{elevation.shadow-1}};
 }
 
-/* The word keeps 16 px after it; without it (phone widths) the glyph sits
- * in a 44 px circle, as on the web. */
+button.np-capsule:hover {
+  background-color: mix(@jf_tint_veil, {{ink.ink-90}}, 0.06);
+}
+
+button.np-capsule:active {
+  background-color: mix(@jf_tint_veil, {{ink.ink-90}}, 0.12);
+}
+
+/* The panes' pills stand on the stage: on the Veil too, 40 px high, and the
+ * small one in the queue's heading. */
+.np-panel button.on-page {
+  min-height: 40px;
+}
+
+.np-panel button.on-page,
+.np-panel button.small-pill {
+  background-color: @jf_tint_veil;
+  box-shadow: inset 0 0 0 1px {{glass.glass-edge}}, {{elevation.shadow-1}};
+}
+
+.np-panel button.on-page:hover,
+.np-panel button.small-pill:hover {
+  background-color: mix(@jf_tint_veil, {{ink.ink-90}}, 0.06);
+}
+
+/* The word keeps 18 px after it, as in every pill; without it (phone
+ * widths) the glyph sits in a circle. */
 button.np-back {
-  min-height: 44px;
-  min-width: 24px;
-  padding: 0 10px;
+  min-width: 22px;
+  min-height: 40px;
+  padding: 0 9px;
   color: {{ink.ink-90}};
-  font-weight: 600;
   font-size: 13px;
+  font-weight: 600;
 }
 
 button.np-back label {
-  margin-right: 6px;
+  margin-right: 9px;
 }
 
-button.np-back:hover {
-  background-color: mix(@jf_tint_veil, {{ink.ink-90}}, 0.08);
-}
-
-/* Show Translations and Vinyl (ADR-0038), round, at the top bar's end. */
-button.np-tool {
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0;
-  color: {{ink.ink-90}};
-}
-
-button.np-tool:hover {
-  background-color: mix(@jf_tint_veil, {{ink.ink-90}}, 0.08);
-}
-
-button.np-tool.on {
-  background-color: {{accent.accent-soft}};
-  color: {{accent.accent-text}};
+button.np-back:active {
+  transform: scale(0.96);
 }
 
 .np-main {
@@ -1292,57 +1805,103 @@ label.np-subtitle link:hover {
   color: {{ink.ink-90}};
 }
 
-/* Desktop Lyrics (ADR-0022 §6): the line being sung and the next one in
- * light ink with a soft shadow over the desktop (their colours come from the
- * dark appearance, desktoplyrics.rs); pointing at the window shows a dark
- * backdrop with Lock and Close; locked, only the words show. */
-/* The mini player (ADR-0026 §4): a small window of its own, opaque so it
- * reads the same with and without a compositor; play is its one accent
- * fill, as in Jellyfesh Web's. */
-window.mini-window {
-  background-color: @window_bg_color;
+/* The mini player (ADR-0049): a small window of its own, whose outline,
+ * surface and edge its view draws (widgets/miniview.rs), at the core's
+ * lengths; the text's and the cover's corners' sizes come with them
+ * (miniwindow.rs). Play is its one accent fill. */
+window.mini-window,
+window.mini-tab {
+  background-color: transparent;
 }
 
-.mini-window-body {
-  padding: {{space.s3}} {{space.s3}} {{space.s4}};
+button.mini-cover {
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  background-color: transparent;
+  box-shadow: none;
+  transition: transform {{motion.dur-0}} {{motion.ease-spring}};
+}
+
+button.mini-cover:active {
+  transform: scale(0.97);
 }
 
 .mini-window-title {
-  font-size: 15px;
   font-weight: 600;
 }
 
-.mini-window-artist {
-  font-size: 13px;
+.mini-window-artist,
+.mini-window-title.quiet {
   color: {{ink.ink-70}};
 }
 
-button.mini-window-button {
-  min-width: 36px;
-  min-height: 36px;
-  padding: 0;
-  border-radius: {{radius.r-full}};
-  background: transparent;
-  box-shadow: none;
-}
-
-button.mini-window-button:hover {
-  background-color: {{line.fill-hover}};
+button.mini-button {
+  min-width: 0;
+  min-height: 0;
 }
 
 button.mini-window-play {
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0;
-  border-radius: {{radius.r-full}};
   background-color: {{accent.accent}};
   color: {{accent.on-accent}};
 }
 
 button.mini-window-play:hover {
   background-color: {{accent.accent-hover}};
+  color: {{accent.on-accent}};
 }
 
+button.mini-window-play:active {
+  background-color: {{accent.accent-press}};
+}
+
+miniview progressline {
+  color: {{ink.ink-70}};
+}
+
+/* Over a cover, white on the dark that the view draws under it. */
+miniview.over-cover .mini-window-title,
+miniview.over-cover .mini-window-artist {
+  color: white;
+}
+
+miniview.over-cover button.mini-button:not(.mini-window-play) {
+  color: white;
+}
+
+miniview.over-cover button.mini-button:not(.mini-window-play):hover {
+  background-color: alpha(white, 0.18);
+}
+
+miniview.over-cover button.mini-button.circle-small,
+miniview.over-cover button.mini-button.circle-small:hover {
+  background-color: alpha(black, {{mini-window.scrim}});
+}
+
+/* The tab that stays at the screen's edge while the mini player is hidden
+ * there: a pill of its surface with a grip along it. */
+button.mini-tab-face {
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  background-color: {{glass.cloud}};
+  box-shadow: inset 0 0 0 1px {{line.line-soft}};
+}
+
+.mini-tab-grip {
+  border-radius: {{radius.r-full}};
+  background-color: {{ink.ink-30}};
+  transition: background-color {{motion.dur-1}} {{motion.ease-fluid}};
+}
+
+button.mini-tab-face:hover .mini-tab-grip {
+  background-color: {{ink.ink-70}};
+}
+
+/* Desktop Lyrics (ADR-0022 §6): the line being sung and the next one in
+ * light ink with a soft shadow over the desktop (their colours come from the
+ * dark appearance, desktoplyrics.rs); pointing at the window shows a dark
+ * backdrop with Lock and Close; locked, only the words show. */
 window.desktop-lyrics {
   background-color: transparent;
 }
@@ -1381,14 +1940,23 @@ button.desktop-lyrics-control {
   background-color: alpha(white, 0.18);
 }
 
-button.desktop-lyrics-control:hover {
+button.desktop-lyrics-control:hover,
+button.desktop-lyrics-control:active {
   background-color: alpha(white, 0.28);
+  color: white;
 }
 
 .lyrics-bar-translation {
   {{type-roles.list-secondary}};
   font-size: 11px;
   color: {{ink.ink-70}};
+}
+
+/* In a long pause the line sung last stays, dimmed to lyrics.ink-inactive
+ * (the core's place). */
+.lyrics-bar .resting .lyrics-bar-text,
+.lyrics-bar .resting .lyrics-bar-translation {
+  color: {{ink.ink-50}};
 }
 
 /* Get Info and Open in {Service}, under the Info pane's rows. */
@@ -1415,8 +1983,25 @@ button.desktop-lyrics-control:hover {
   margin: {{space.s1}} 0;
 }
 
-.legal-links button {
+/* Links rather than actions: accent words, a capsule under the pointer. */
+.legal-links button.link {
   {{type-roles.list-secondary}};
+  min-width: 0;
+  min-height: 28px;
+  padding: 0 10px;
+  background-color: transparent;
+  box-shadow: none;
+  color: {{accent.accent-text}};
+}
+
+.legal-links button.link:hover {
+  background-color: {{line.fill-hover}};
+}
+
+/* The opening animation (ADR-0047) lies over the window on the field's
+ * colour. */
+opening {
+  background-color: {{field.sky}};
 }
 
 /* The welcome guide (ADR-0042): headings over each part, the app's path. */
@@ -1430,6 +2015,64 @@ button.desktop-lyrics-control:hover {
 
 .welcome-path {
   color: {{ink.ink-70}};
+}
+
+/* The plugin guide (ADR-0048): each page's icon in a tinted circle, its title
+ * and text in the middle, then the lists of Settings; under them the dots
+ * between Skip and Back and Continue. */
+.guide-page {
+  padding: {{space.s3}} {{space.s6}} {{space.s5}};
+}
+
+.guide-icon {
+  min-width: 56px;
+  min-height: 56px;
+  border-radius: 28px;
+  background-color: {{accent.accent-soft}};
+  color: {{accent.accent-text}};
+}
+
+.guide-title {
+  {{type-roles.section}};
+  margin-top: {{space.s3}};
+}
+
+.guide-text {
+  margin: {{space.s2}} 0 {{space.s5}};
+  color: {{ink.ink-70}};
+}
+
+.guide-page list + list {
+  margin-top: {{space.s3}};
+}
+
+.guide-glyph {
+  color: {{accent.accent-text}};
+}
+
+.guide-note {
+  {{type-roles.list-secondary}};
+  margin: {{space.s3}} {{space.s1}} 0;
+  color: {{ink.ink-70}};
+}
+
+.guide-foot {
+  padding: {{space.s4}} {{space.s6}} {{space.s5}};
+}
+
+.guide-foot.narrow {
+  padding: {{space.s3}} {{space.s4}} {{space.s4}};
+}
+
+.guide-dot {
+  min-width: 7px;
+  min-height: 7px;
+  border-radius: 4px;
+  background-color: {{ink.ink-30}};
+}
+
+.guide-dot.on {
+  background-color: {{accent.accent}};
 }
 
 /* The Pro badge, as the Mac's: 10 px bold accent text on accent-soft. */
@@ -1449,6 +2092,13 @@ button.desktop-lyrics-control:hover {
   border-bottom: 1px solid {{line.line-soft}};
 }
 
+/* Under the Top Bar it floats as that does. */
+window.with-top-bar .trial-bar {
+  margin: {{space.s3}} {{space.s3}} 0;
+  border: none;
+  border-radius: {{radius.r-xl}};
+}
+
 .trial-bar .trial-note {
   {{type-roles.list-secondary}};
   color: {{ink.ink-70}};
@@ -1456,7 +2106,7 @@ button.desktop-lyrics-control:hover {
 
 /* Making lyrics in the Lyrics pane (AI Lyrics). */
 .lyrics-making.after-lines {
-  margin-top: {{space.s6}};
+  margin: {{space.s6}} {{space.s2}} 0;
 }
 
 .lyrics-making-text {
@@ -1545,7 +2195,7 @@ seekbar {
 }
 
 /* Now Playing's panes title their parts as the Mac's do: 12 px semibold in
- * ink-70 (Up Next), ink-50 in the Info pane; Clear Queue in accent text. */
+ * ink-70 (Up Next), ink-50 in the Info pane. */
 .panel-title {
   font-size: 12px;
   font-weight: 600;
@@ -1554,15 +2204,6 @@ seekbar {
 
 .info-panel .panel-title {
   color: {{ink.ink-50}};
-}
-
-button.panel-action {
-  min-height: 28px;
-  padding: 0 {{space.s2}};
-  border-radius: {{radius.r-full}};
-  color: {{accent.accent-text}};
-  font-size: 12px;
-  font-weight: 600;
 }
 
 .panel-count {
@@ -1601,26 +2242,73 @@ scrolledwindow.lyrics-scroll.following > scrollbar.overlay-indicator:not(.hoveri
   opacity: 0;
 }
 
-.lyrics-column {
-  padding: 0 {{space.s2}};
-}
-
 .lyric {
-  border-radius: {{radius.r-md}};
   transition: opacity {{motion.dur-3}} {{motion.ease-fluid}};
 }
 
-.lyric:focus-visible {
+/* A line's words and what is written under them. A timed line is a button
+ * (lyrics.rs): under the moving pointer it takes the web's soft rounded fill
+ * and brightens one step, and a click sings from there. The room for the
+ * fill is always there, so nothing moves. */
+.lyric-words,
+button.lyric-jump {
+  min-width: 0;
+  min-height: 0;
+  padding: 4px {{space.s2}};
+  border-radius: {{radius.r-md}};
+}
+
+button.lyric-jump {
+  background: none;
+  box-shadow: none;
+  transition: background-color {{motion.dur-1}} {{motion.ease-fluid}};
+}
+
+.pointing button.lyric-jump:hover {
+  background-color: {{line.fill}};
+}
+
+.pointing button.lyric-jump:active {
+  background-color: {{line.fill-hover}};
+}
+
+button.lyric-jump:focus-visible {
   outline: 2px solid {{accent.accent-text}};
-  outline-offset: 4px;
+  outline-offset: -2px;
 }
 
 /* Inactive lines in lyrics.ink-inactive (ink-50), sung ones in ink-30; the
- * active one in ink-90. Their scale (0.96) is the column's. */
+ * current one in ink-90. Colour alone changes: every line keeps its size,
+ * its breaks and its place (ADR-0038). It changes over dur-2, longer with
+ * Gradual Change and shorter with reduced motion (ADR-0051), and at once under
+ * the pointer. */
 .lyric-text {
   {{lyrics.line}};
   color: {{ink.ink-50}};
-  transition: color {{motion.dur-3}} {{motion.ease-fluid}};
+}
+
+.lyric-text,
+.lyric-translation,
+.lyric-romanization {
+  transition: color {{motion.dur-2}} {{motion.ease-fluid}};
+}
+
+.gradual .lyric-text,
+.gradual .lyric-translation,
+.gradual .lyric-romanization {
+  transition-duration: {{lyrics.change-gradual}};
+}
+
+.still .lyric-text,
+.still .lyric-translation,
+.still .lyric-romanization {
+  transition-duration: {{motion.dur-1}};
+}
+
+.pointing button.lyric-jump:hover .lyric-text,
+.pointing button.lyric-jump:hover .lyric-translation,
+.pointing button.lyric-jump:hover .lyric-romanization {
+  transition-duration: {{motion.dur-1}};
 }
 
 .lyric.past .lyric-text {
@@ -1650,6 +2338,11 @@ scrolledwindow.lyrics-scroll.following > scrollbar.overlay-indicator:not(.hoveri
   color: {{ink.ink-50}};
 }
 
+/* The voices behind a line, in the translation's size. */
+.lyric-background {
+  font-weight: 600;
+}
+
 .lyric.past .lyric-translation,
 .lyric.past .lyric-romanization {
   color: {{ink.ink-30}};
@@ -1657,6 +2350,20 @@ scrolledwindow.lyrics-scroll.following > scrollbar.overlay-indicator:not(.hoveri
 
 .lyric.active .lyric-translation,
 .lyric.active .lyric-romanization {
+  color: {{ink.ink-70}};
+}
+
+/* Under the pointer: sung lines as those to come, those to come as the
+ * current one's unsung words. */
+.pointing .lyric.past button.lyric-jump:hover .lyric-text,
+.pointing .lyric.past button.lyric-jump:hover .lyric-translation,
+.pointing .lyric.past button.lyric-jump:hover .lyric-romanization {
+  color: {{ink.ink-50}};
+}
+
+.pointing .lyric.future button.lyric-jump:hover .lyric-text,
+.pointing .lyric.future button.lyric-jump:hover .lyric-translation,
+.pointing .lyric.future button.lyric-jump:hover .lyric-romanization {
   color: {{ink.ink-70}};
 }
 
@@ -1704,10 +2411,6 @@ scrolledwindow.lyrics-scroll.following > scrollbar.overlay-indicator:not(.hoveri
 
 .block-row {
   padding: {{space.s3}} {{space.s3}} {{space.s4}};
-}
-
-.block-title {
-  margin: 0 {{space.s1}};
 }
 
 /* Theme and Now Playing background, as the Mac draws them: each picture
@@ -1797,12 +2500,13 @@ button.swatch:checked colordot {
   color: {{ink.ink-70}};
 }
 
-.pref-segmented > button.segment {
-  padding: 0 {{space.s3}};
-}
-
 .eq-bands {
   padding: {{space.s4}} {{space.s3}} {{space.s3}};
+}
+
+/* Round thumbs: libadwaita points them at a scale's marks. */
+.eq-bands scale > trough > slider {
+  border-radius: {{radius.r-full}};
 }
 
 .eq-reset {
@@ -1870,36 +2574,37 @@ qrcode {
   min-width: 220px;
 }
 
-button.accounts-item {
-  padding: 6px 10px;
-  border-radius: {{radius.r-md}};
-}
-
 /* The sources' liked albums and followed artists under the library's own
  * on Albums and Artists (v0.0.10). */
 .library-sources {
   padding: {{space.s4}} {{space.s5}} {{space.s6}};
 }
 
-/* File Names' name picker (ADR-0034 §1): the template's parts as chips and
- * the buttons that add parts, in flow boxes that wrap; and the tags'
- * checkboxes in columns. */
-.name-chips > flowboxchild,
-.name-parts > flowboxchild,
+/* The tags' checkboxes, in columns. */
 .tag-checks > flowboxchild {
   padding: 0;
 }
 
+/* File Names' name picker (ADR-0034 §1): the template's parts as chips in
+ * the small pill's size, a tag's in the accent's soft fill, the marks and
+ * words between them in the quiet one. */
 menubutton.name-chip > button {
   min-height: 28px;
-  padding: 0 {{space.s3}};
-  border-radius: 9999px;
+  padding: 0 12px;
+  background-color: {{ink.ink-06}};
+  box-shadow: inset 0 0 0 1px {{line.line-soft}};
+  font-size: 12px;
   font-weight: 600;
 }
 
 menubutton.name-chip.field > button {
   background-color: {{accent.accent-soft}};
   color: {{accent.accent-text}};
+}
+
+menubutton.name-chip > button:hover,
+menubutton.name-chip > button:checked {
+  background-image: image({{ink.ink-06}});
 }
 
 menubutton.name-chip.mark > button {

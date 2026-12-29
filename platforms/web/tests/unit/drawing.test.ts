@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { DisplayClock, nextSecond, nextStep, type PlaybackAnchor } from '../../src/lib/drawing/displayClock';
-import { cursor, type LyricTimeline, nextChange } from '../../src/lib/drawing/lyricCursor';
+import { cursor, type LyricTimeline, nextChange, place } from '../../src/lib/drawing/lyricCursor';
 import { lyricsBar } from '../../src/lib/drawing/lyricsBar';
 
 const contracts = fileURLToPath(new URL('../../../../tests/contract/', import.meta.url));
@@ -85,8 +85,8 @@ describe('DisplayClock port (tests/contract/display-clock.json)', () => {
 describe('lyric cursor port (tests/contract/lyrics-cursor.json)', () => {
   const contract = read('lyrics-cursor.json');
 
-  it('is version 1', () => {
-    expect(contract.version).toBe(1);
+  it('is version 2', () => {
+    expect(contract.version).toBe(2);
   });
 
   it('replays every query', () => {
@@ -100,6 +100,7 @@ describe('lyric cursor port (tests/contract/lyrics-cursor.json)', () => {
         expect(got.word, `${at}: word`).toBe(q.word);
         expect(Math.abs(got.wordProgress - q.word_progress), `${at}: progress`).toBeLessThanOrEqual(1e-6);
         expect(nextChange(timeline, q.t), `${at}: next change`).toBe(q.next_change);
+        expect(place(timeline, q.t), `${at}: place`).toEqual({ line: q.place, current: q.current });
         checked++;
       }
     }
@@ -110,8 +111,8 @@ describe('lyric cursor port (tests/contract/lyrics-cursor.json)', () => {
 describe('lyrics bar port (tests/contract/lyrics-bar.json)', () => {
   const contract = read('lyrics-bar.json');
 
-  it('is version 1', () => {
-    expect(contract.version).toBe(1);
+  it('is version 2', () => {
+    expect(contract.version).toBe(2);
     expect(contract.cases.length).toBeGreaterThan(0);
   });
 
@@ -125,6 +126,8 @@ describe('lyrics bar port (tests/contract/lyrics-bar.json)', () => {
         expect(bar.words.length, where).toBe(q.words.length);
         bar.words.forEach((w, i) => expect(Math.abs(w - q.words[i]), `${where} word ${i}`).toBeLessThan(1.5e-6));
         expect(Math.abs(bar.lineProgress - q.line_progress), where).toBeLessThan(1.5e-6);
+        expect(bar.current, where).toBe(q.current);
+        expect(bar.dots, where).toBe(q.dots);
       }
     });
   }

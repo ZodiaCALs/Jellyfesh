@@ -132,8 +132,7 @@ mod tests {
             segment_starts: vec![1_000, 3_000],
             segment_lines: vec![0, u32::MAX], // u32::MAX: no line (NO_LINE)
             word_offsets: vec![0, 0],
-            word_starts: vec![],
-            word_ends: vec![],
+            ..LyricTimeline::default()
         };
         assert_eq!(lyrics_plan(&tl, 0, false), Plan::At(1_000_000));
         assert_eq!(lyrics_plan(&tl, 1_500, false), Plan::At(3_000_000));

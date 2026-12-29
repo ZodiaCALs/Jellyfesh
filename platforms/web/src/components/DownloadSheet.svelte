@@ -94,9 +94,9 @@
           {/if}
         </span>
         <span class="buttons">
-          <button class="button" onclick={change}>{shown === null ? t('Choose Folder…') : t('Change…')}</button>
+          <button class="pill quiet" onclick={change}>{shown === null ? t('Choose Folder…') : t('Change…')}</button>
           {#if shown !== null}
-            <button class="button quiet" onclick={() => (folder = { kind: 'browser' })}>{t('Use Browser Downloads')}</button>
+            <button class="pill quiet" onclick={() => (folder = { kind: 'browser' })}>{t('Use Browser Downloads')}</button>
           {/if}
         </span>
       </div>
@@ -114,10 +114,7 @@
         <span class="label">{t('Add Missing Tags')}</span>
         <span class="help">{t('Original files are kept as they are unless this is on.')}</span>
       </span>
-      <span class="switch">
-        <input type="checkbox" role="switch" checked={choices.add_missing_tags} onchange={(event) => (rest.add_missing_tags = checked(event))} />
-        <span aria-hidden="true"></span>
-      </span>
+      <input class="switch" type="checkbox" role="switch" checked={choices.add_missing_tags} onchange={(event) => (rest.add_missing_tags = checked(event))} />
     </label>
     <div class="tags" class:off={!tagsApply(choices)}>
       <p class="help" id="dl-tags-help">
@@ -127,6 +124,7 @@
         {#each TAGS as [key, name] (key)}
           <label class="check">
             <input
+              class="checkbox"
               type="checkbox"
               checked={choices.tags[key]}
               disabled={!tagsApply(choices)}
@@ -142,20 +140,14 @@
         <span class="label">{t('Save .lrc Files')}</span>
         <span class="help">{t('Synced lyrics in an .lrc file beside each song.')}</span>
       </span>
-      <span class="switch">
-        <input type="checkbox" role="switch" checked={choices.save_lrc_files} onchange={(event) => (rest.save_lrc_files = checked(event))} />
-        <span aria-hidden="true"></span>
-      </span>
+      <input class="switch" type="checkbox" role="switch" checked={choices.save_lrc_files} onchange={(event) => (rest.save_lrc_files = checked(event))} />
     </label>
     <label class="row">
       <span class="text">
         <span class="label">{t('Save Cover Image')}</span>
         <span class="help">{t('A cover image in each album’s folder, or one named after the song when albums share a folder.')}</span>
       </span>
-      <span class="switch">
-        <input type="checkbox" role="switch" checked={choices.save_cover_image} onchange={(event) => (rest.save_cover_image = checked(event))} />
-        <span aria-hidden="true"></span>
-      </span>
+      <input class="switch" type="checkbox" role="switch" checked={choices.save_cover_image} onchange={(event) => (rest.save_cover_image = checked(event))} />
     </label>
   </section>
 
@@ -172,6 +164,7 @@
   <div class="keep">
     <label class="check">
       <input
+        class="checkbox"
         type="checkbox"
         checked={next.ticked}
         disabled={!next.free}
@@ -180,7 +173,7 @@
       <span>{t('Use These Settings Next Time')}</span>
     </label>
     <label class="check">
-      <input type="checkbox" checked={choices.dont_ask_again} onchange={(event) => (rest.dont_ask_again = checked(event))} />
+      <input class="checkbox" type="checkbox" checked={choices.dont_ask_again} onchange={(event) => (rest.dont_ask_again = checked(event))} />
       <span>{t('Don’t Ask Again')}</span>
     </label>
     {#if choices.dont_ask_again}
@@ -188,9 +181,9 @@
     {/if}
   </div>
 
-  <div class="actions">
-    <button class="cancel" onclick={onclose}>{t('Cancel')}</button>
-    <button class="confirm" onclick={download}>{t('Download')}</button>
+  <div class="sheet-actions">
+    <button class="pill quiet" onclick={onclose}>{t('Cancel')}</button>
+    <button class="pill primary" onclick={download}>{t('Download')}</button>
   </div>
 </Sheet>
 
@@ -245,67 +238,6 @@
     flex-wrap: wrap;
     gap: var(--jf-space-s2);
   }
-  .button {
-    display: inline-flex;
-    align-items: center;
-    min-height: 40px;
-    padding: 0 var(--jf-space-s4);
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    background: var(--jf-accent-soft);
-    color: var(--jf-accent-text);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .button.quiet {
-    background: var(--jf-fill);
-    color: var(--jf-ink-90);
-  }
-  .switch {
-    position: relative;
-    display: inline-block;
-    flex: none;
-    width: 52px;
-    height: 32px;
-  }
-  .switch input {
-    position: absolute;
-    inset: 0;
-    margin: 0;
-    opacity: 0;
-    cursor: pointer;
-  }
-  .switch span {
-    position: absolute;
-    inset: 0;
-    border-radius: var(--jf-radius-r-full);
-    background: var(--jf-fill-press);
-    box-shadow: inset 0 0 0 1px var(--jf-line);
-    pointer-events: none;
-    transition: background-color var(--jf-motion-dur-1) var(--jf-motion-ease-fluid);
-  }
-  .switch span::after {
-    content: '';
-    position: absolute;
-    top: 4px;
-    left: 4px;
-    width: 24px;
-    height: 24px;
-    border-radius: var(--jf-radius-r-full);
-    background: var(--jf-cloud);
-    box-shadow: var(--jf-elevation-shadow-1);
-    transition: translate var(--jf-motion-dur-1) var(--jf-motion-ease-fluid);
-  }
-  .switch input:checked + span {
-    background: var(--jf-accent);
-  }
-  .switch input:checked + span::after {
-    translate: 20px 0;
-  }
-  .switch input:focus-visible + span {
-    box-shadow: var(--jf-elevation-focus);
-  }
   .tags {
     padding: var(--jf-space-s2) 0 var(--jf-space-s3);
   }
@@ -324,49 +256,15 @@
     min-height: 32px;
     cursor: pointer;
   }
-  .check input {
-    width: 18px;
-    height: 18px;
-    margin: 0;
-    accent-color: var(--jf-accent);
-  }
-  .tags.off .check,
   .check:has(input:disabled) {
-    opacity: 0.45;
+    color: var(--jf-ink-50);
     cursor: default;
   }
   .keep {
     display: flex;
     flex-direction: column;
     gap: var(--jf-space-s1);
-    margin: 0 0 var(--jf-space-s5);
     padding-top: var(--jf-space-s3);
     border-top: 1px solid var(--jf-line-soft);
-  }
-  .actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: var(--jf-space-s2);
-  }
-  .actions button {
-    min-height: 44px;
-    padding: 0 var(--jf-space-s5);
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  button:focus-visible {
-    outline: none;
-    box-shadow: var(--jf-elevation-focus);
-  }
-  .cancel {
-    background: var(--jf-fill);
-    color: var(--jf-ink-90);
-  }
-  .confirm {
-    background: var(--jf-accent);
-    color: var(--jf-on-accent);
   }
 </style>

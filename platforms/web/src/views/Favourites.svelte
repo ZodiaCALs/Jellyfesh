@@ -50,15 +50,15 @@
     <div class="page-actions">
       {#if rows.length > 0}
         <button class="pill primary" onclick={() => play()}><Icon name="play" size={18} />{t('Play')}</button>
-        <button class="pill secondary" onclick={shuffle}><Icon name="shuffle" size={18} />{t('Shuffle')}</button>
+        <button class="pill" onclick={shuffle}><Icon name="shuffle" size={18} />{t('Shuffle')}</button>
       {/if}
-      <button class="pill secondary" onclick={() => void app.radio.start()}><Icon name="radio" size={18} />{t('Radio')}</button>
+      <button class="pill" onclick={() => void app.radio.start()}><Icon name="radio" size={18} />{t('Radio')}</button>
       {#if rows.length > 0}<span class="count">{tn('{n} song', '{n} songs', rows.length)}</span>{/if}
     </div>
     {#if rows.length > 0}<SongList {rows} label={t('Favourites')} onplay={play} />{/if}
   {/if}
-  {#each sources as source (source.plugin)}
-    <SourceLibrarySection {source} />
+  {#each sources as source, index (source.plugin)}
+    <SourceLibrarySection {source} main={rows.length === 0 && index === 0} />
   {/each}
 </section>
 

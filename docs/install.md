@@ -187,16 +187,19 @@ Lyrics, AI Sorting and Customize (ADR-0021, ADR-0032):
 A code is checked against the project's public, signed list on GitHub when
 you enter it and, while the project's launch check is on, each time the app
 opens. The check sends no code and nothing that identifies you; without a
-code, nothing is downloaded. A device that can't check keeps Pro for 14 days
-from its last successful check.
+code, nothing is downloaded. If the code signs devices in, Jellyfesh asks you
+first. A device that can't check keeps Pro for 14 days from its last
+successful check.
 
-From v0.1.1, versions built for the Jellyfesh Pro server sign your device in
-with it instead, so that each code stays within its device limit: they send a
-fingerprint of the code (never the code), a random ID for the installation,
-the device's system and model and the Jellyfesh version, and the server sees
-your IP address and approximate location (ADR-0043). Settings › Extensions ›
-Jellyfesh Pro says which your version does. In every version, a code can have
-an expiry date.
+From v0.1.2, once the seller has set up the Jellyfesh Pro server, a code
+signs your device in with it, so that each code stays within its device
+limit: Jellyfesh sends a fingerprint of the code (never the code), a random ID
+for the installation, the device's system and model and the Jellyfesh version,
+and the server sees your IP address and approximate location (ADR-0043,
+ADR-0054). If you entered your code earlier, Jellyfesh asks you first and
+sends nothing until you agree; Pro stays on for 14 days without it, then
+pauses until you sign in (Settings › Extensions › Jellyfesh Pro › Sign In
+This Device…). In every version, a code can have an expiry date.
 
 ## Privacy
 

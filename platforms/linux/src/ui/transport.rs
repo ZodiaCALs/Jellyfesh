@@ -16,6 +16,7 @@ use jf_core::{Command, RemoteAction, RepeatMode};
 use crate::logic::remote::next_repeat;
 use crate::ui::i18n::tr;
 use crate::ui::state::app;
+use crate::ui::widgets::buttons::{self, Circle};
 use crate::ui::widgets::glyph::{self, Glyph};
 use crate::ui::widgets::playpause::PlayPause;
 use crate::ui::widgets::seekbar::VolumeBar;
@@ -23,11 +24,15 @@ use crate::ui::widgets::seekbar::VolumeBar;
 /// Volume changes are sent at most this often while dragging.
 const VOLUME_THROTTLE: Duration = Duration::from_millis(60);
 
-/// A play button with the morphing glyph.
+/// A play button with the morphing glyph, `size` px in its box: the accent's
+/// circle, larger than the buttons beside it (`np-play`, `bar-play`).
 pub fn play_button(size: i32) -> (gtk::Button, PlayPause) {
     let glyph = PlayPause::new(size);
-    let button = gtk::Button::builder().child(&glyph).build();
-    button.add_css_class("flat");
+    let button = gtk::Button::builder()
+        .child(&glyph)
+        .halign(gtk::Align::Center)
+        .valign(gtk::Align::Center)
+        .build();
     button.update_property(&[gtk::accessible::Property::Label(&tr("Play"))]);
     button.set_tooltip_text(Some(&tr("Play")));
     button.connect_clicked(|_| {
@@ -47,8 +52,8 @@ pub fn update_play(button: &gtk::Button, glyph: &PlayPause) {
 
 /// The shuffle toggle: it sends the opposite of the state shown (the
 /// queue's, or the remote session's while one runs).
-pub fn shuffle_button(size: i32) -> gtk::Button {
-    let b = glyph::button("shuffle", size, &tr("Shuffle"));
+pub fn shuffle_button() -> gtk::Button {
+    let b = buttons::icon(Circle::Bar, "shuffle", &tr("Shuffle"));
     b.connect_clicked(|_| {
         let a = app();
         let on = a.shown_shuffle();
@@ -58,8 +63,8 @@ pub fn shuffle_button(size: i32) -> gtk::Button {
 }
 
 /// The repeat toggle: off, all, one, from the mode shown.
-pub fn repeat_button(size: i32) -> gtk::Button {
-    let b = glyph::button("repeat", size, &tr("Repeat"));
+pub fn repeat_button() -> gtk::Button {
+    let b = buttons::icon(Circle::Bar, "repeat", &tr("Repeat"));
     b.connect_clicked(|_| {
         let a = app();
         let mode = next_repeat(a.shown_repeat());
@@ -68,13 +73,15 @@ pub fn repeat_button(size: i32) -> gtk::Button {
     b
 }
 
-pub fn skip_button(next: bool, size: i32) -> gtk::Button {
+/// Next or previous, in the size of where it stands.
+pub fn skip_button(next: bool, kind: Circle) -> gtk::Button {
     let (name, label) = if next {
         ("next", tr("Next"))
     } else {
         ("previous", tr("Previous"))
     };
-    let b = glyph::button(name, size, &label);
+    let b = buttons::icon(kind, name, &label);
+    b.add_css_class("prominent");
     b.connect_clicked(move |_| {
         app().send(if next { Command::Next } else { Command::Previous });
     });
@@ -141,15 +148,15 @@ impl std::fmt::Debug for Volume {
 
 impl Volume {
     /// `loud_glyph` adds the louder speaker after the line.
-    pub fn new(glyph_size: i32, loud_glyph: bool) -> Volume {
-        let mute = glyph::button("volume-low", glyph_size, &tr("Mute"));
+    pub fn new(loud_glyph: bool) -> Volume {
+        let mute = buttons::icon(Circle::Bar, "volume-low", &tr("Mute"));
         mute.add_css_class("np-volume-glyph");
         mute.connect_clicked(|_| {
             let a = app();
             let muted = a.muted.get();
             a.send(Command::SetMuted { muted: !muted });
         });
-        let quiet = Glyph::new("volume-low", glyph_size);
+        let quiet = Glyph::new("volume-low", Circle::Bar.glyph());
         quiet.add_css_class("np-volume-glyph");
         quiet.add_css_class("quiet-glyph");
         quiet.set_visible(false);
@@ -160,7 +167,7 @@ impl Volume {
         line.set_margin_start(8);
         line.append(&bar);
         if loud_glyph {
-            let loud = Glyph::new("volume-high", glyph_size);
+            let loud = Glyph::new("volume-high", Circle::Bar.glyph());
             loud.add_css_class("np-volume-glyph");
             line.append(&loud);
         }

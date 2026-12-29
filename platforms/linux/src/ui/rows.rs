@@ -45,6 +45,7 @@ use crate::ui::i18n::{tr, trf};
 use crate::ui::models::{Item, ItemData, Kind, SongNames};
 use crate::ui::state::{Change, app, try_app};
 use crate::ui::widgets::art::Art;
+use crate::ui::widgets::buttons::{self, Circle};
 use crate::ui::widgets::glyph::{self, Glyph};
 use crate::ui::widgets::level::Level;
 use crate::ui::widgets::rowtext::RowText;
@@ -79,6 +80,9 @@ pub struct RowStyle {
     pub more: bool,
     pub remove: Removal,
     pub drag: bool,
+    /// A row of Home's Compact layout (ADR-0050): a larger cover, the artist
+    /// alone under the title, and Play on an album's cover too.
+    pub compact: bool,
 }
 
 impl RowStyle {
@@ -89,6 +93,7 @@ impl RowStyle {
         more: true,
         remove: Removal::None,
         drag: false,
+        compact: false,
     };
     /// An album's own page: numbered, without the album.
     pub const ALBUM_TRACK: RowStyle = RowStyle {
@@ -98,6 +103,7 @@ impl RowStyle {
         more: true,
         remove: Removal::None,
         drag: false,
+        compact: false,
     };
     /// A numbered list of songs from many albums (a chart).
     pub const CHART: RowStyle = RowStyle {
@@ -111,6 +117,7 @@ impl RowStyle {
         more: true,
         remove: Removal::None,
         drag: false,
+        compact: false,
     };
     pub const PLAYLIST: RowStyle = RowStyle {
         leading: Leading::Art,
@@ -119,6 +126,7 @@ impl RowStyle {
         more: true,
         remove: Removal::None,
         drag: false,
+        compact: false,
     };
     pub const QUEUE: RowStyle = RowStyle {
         leading: Leading::Art,
@@ -127,6 +135,12 @@ impl RowStyle {
         more: true,
         remove: Removal::Queue,
         drag: true,
+        compact: false,
+    };
+    pub const COMPACT: RowStyle = RowStyle {
+        more: false,
+        compact: true,
+        ..RowStyle::PLAYLIST
     };
     pub const PLAYLIST_ENTRY: RowStyle = RowStyle {
         leading: Leading::Art,
@@ -135,6 +149,7 @@ impl RowStyle {
         more: true,
         remove: Removal::Playlist,
         drag: true,
+        compact: false,
     };
 }
 
@@ -176,6 +191,8 @@ mod imp {
         pub remove: RefCell<Option<gtk::Button>>,
         pub item: RefCell<Option<(Item, glib::SignalHandlerId)>>,
         pub on_remove: RefCell<Option<Handler>>,
+        /// What the play button does outside a list (a compact row).
+        pub on_play: RefCell<Option<Handler>>,
         /// In a list view: the list item it shows, whose position the play
         /// button activates.
         pub list_item: RefCell<Option<glib::WeakRef<gtk::ListItem>>>,
@@ -265,8 +282,9 @@ impl ListRow {
         ));
         match style.leading {
             Leading::Art => {
-                let art = Art::new(40, jf_tokens::artwork::RADIUS_LIST);
-                art.set_size_request(40, 40);
+                let side = if style.compact { 44 } else { 40 };
+                let art = Art::new(side, jf_tokens::artwork::RADIUS_LIST);
+                art.set_size_request(side, side);
                 art.set_valign(gtk::Align::Center);
                 art.set_hexpand(false);
                 // The playing row's level glyph and the play button sit on a
@@ -288,7 +306,7 @@ impl ListRow {
                 n.add_css_class("numeric");
                 // Hovered or focused, the number gives way to the play
                 // button.
-                play.set_child(Some(&Glyph::new("play", 14)));
+                play.set_child(Some(&Glyph::new("play", Circle::Small.glyph())));
                 play.set_halign(gtk::Align::End);
                 play.set_valign(gtk::Align::Center);
                 level.set_halign(gtk::Align::End);
@@ -355,10 +373,9 @@ impl ListRow {
         let trailing = gtk::Box::new(gtk::Orientation::Horizontal, TRAILING_GAP);
         trailing.set_valign(gtk::Align::Center);
         if style.heart {
-            let heart = glyph::button("heart", 18, &tr("Add to Favourites"));
+            let heart = buttons::icon(Circle::Heart, "heart", &tr("Add to Favourites"));
             heart.add_css_class("row-button");
             heart.add_css_class("row-heart");
-            heart.set_valign(gtk::Align::Center);
             heart.set_focus_on_click(false);
             heart.connect_clicked(glib::clone!(
                 #[weak]
@@ -389,10 +406,9 @@ impl ListRow {
         if style.more {
             // More at the row's end, shown on hover or keyboard focus (CSS):
             // the same menu as a right click.
-            let more = glyph::button("more", 18, &tr("More"));
+            let more = buttons::icon(Circle::Small, "more", &tr("More"));
             more.add_css_class("row-button");
             more.add_css_class("row-more");
-            more.set_valign(gtk::Align::Center);
             more.set_focus_on_click(false);
             more.connect_clicked(glib::clone!(
                 #[weak]
@@ -413,9 +429,8 @@ impl ListRow {
             Removal::Playlist => Some(tr("Remove from Playlist")),
         };
         if let Some(label) = remove_label {
-            let remove = glyph::button("close", 16, &label);
+            let remove = buttons::icon(Circle::Small, "close", &label);
             remove.add_css_class("row-button");
-            remove.set_valign(gtk::Align::Center);
             remove.set_focus_on_click(false);
             remove.connect_clicked(glib::clone!(
                 #[weak]
@@ -454,6 +469,11 @@ impl ListRow {
         *self.imp().on_remove.borrow_mut() = Some(handler);
     }
 
+    /// What the play button does in a row outside a list.
+    pub fn set_on_play(&self, handler: Handler) {
+        *self.imp().on_play.borrow_mut() = Some(handler);
+    }
+
     /// The list item a list view shows the row in (its play button then
     /// activates that position).
     pub fn set_list_item(&self, item: &gtk::ListItem) {
@@ -464,6 +484,11 @@ impl ListRow {
     /// plays from it, opens it, or jumps to it in the queue. Its list
     /// decides, as for any activation.
     fn activate_row(&self) {
+        let play = self.imp().on_play.borrow().clone();
+        if let (Some(play), Some(data)) = (play, self.data()) {
+            play(&data);
+            return;
+        }
         if let Some(row) = self.parent().and_downcast::<gtk::ListBoxRow>() {
             row.activate();
             return;
@@ -513,6 +538,7 @@ impl ListRow {
         imp.text.set_title(d.map_or("", |d| d.title.as_str()));
         match d.and_then(|d| Some((d, d.names.as_ref()?))) {
             Some((d, names)) if style.heart => self.show_names(d, names, style.album),
+            Some((_, names)) if style.compact => imp.text.set_plain_line(&names.artist),
             _ => imp.text.set_plain_line(d.map_or("", |d| d.subtitle.as_str())),
         }
         let detail = d.map_or("", |d| d.detail.as_str());
@@ -572,8 +598,12 @@ impl ListRow {
         if let Some(m) = imp.downloaded.borrow().as_ref() {
             m.set_visible(d.is_some_and(|d| d.downloaded));
         }
-        imp.plays
-            .set(d.is_some_and(|d| row_plays(d.track.is_some(), d.playable, d.source.as_deref())));
+        imp.plays.set(d.is_some_and(|d| {
+            row_plays(d.track.is_some(), d.playable, d.source.as_deref())
+                || (style.compact
+                    && card_plays(item_kind(d), d.playable)
+                    && actions::collection_of(d).is_some())
+        }));
         let title = d.map_or("", |d| d.title.as_str());
         if let Some(play) = imp.play.borrow().as_ref() {
             let label = trf("Play {title}", &[("title", title)]);
@@ -770,6 +800,22 @@ pub fn underline_hovered(label: &gtk::Label) {
     label.add_controller(motion);
 }
 
+/// Has a name start where its line does, whatever script it is in: in a label
+/// wider than its words GTK sets words written from right to left at the far
+/// end, so the label gets no wider than its words.
+pub fn from_the_start(label: &gtk::Label) {
+    label.set_halign(gtk::Align::Start);
+}
+
+/// Leaves a label with links out of the keyboard's stops: the song menu has Go
+/// to Album and Go to Artist instead. `focusable` alone will not do: GTK then
+/// asks the label all the same, and takes its links' "the focus moved" for an
+/// answer, so Tab went no further than such a label.
+pub fn without_tab_stop(label: &gtk::Label) {
+    label.set_focusable(false);
+    label.set_can_focus(false);
+}
+
 /// Makes the links in `label` (a song's artist and album) open their pages
 /// through `open`, given the key in the link's `href`. A click on a link is
 /// the link's alone: the row or button around it doesn't take it too. A
@@ -797,6 +843,41 @@ pub fn connect_name_links(label: &gtk::Label, open: impl Fn(&str) + 'static) {
         }
         glib::Propagation::Stop
     });
+}
+
+/// Lets the links of a `label` inside a button have their clicks: a button
+/// takes a press ahead of what is in it, so `around`, which holds the button,
+/// takes the one on a link first.
+pub fn links_first(around: &impl IsA<gtk::Widget>, label: &gtk::Label) {
+    let link = |label: &glib::WeakRef<gtk::Label>| {
+        let label = label.upgrade().filter(|l| l.is_mapped())?;
+        Some((label.current_uri()?, label))
+    };
+    let click = gtk::GestureClick::builder()
+        .button(gtk::gdk::BUTTON_PRIMARY)
+        .propagation_phase(gtk::PropagationPhase::Capture)
+        .build();
+    let (weak, pressed) = (label.downgrade(), Rc::new(RefCell::new(None)));
+    let taken = pressed.clone();
+    click.connect_pressed(move |g, _, _, _| {
+        // A finger's tap is the button's.
+        let touch = g
+            .current_event_device()
+            .is_some_and(|d| d.source() == gtk::gdk::InputSource::Touchscreen);
+        let uri = link(&weak).filter(|_| !touch).map(|(uri, _)| uri);
+        if uri.is_some() {
+            g.set_state(gtk::EventSequenceState::Claimed);
+        }
+        *taken.borrow_mut() = uri;
+    });
+    let weak = label.downgrade();
+    click.connect_released(move |_, _, _, _| {
+        let pressed = pressed.borrow_mut().take();
+        if let Some((uri, label)) = link(&weak).filter(|(uri, _)| Some(uri) == pressed.as_ref()) {
+            label.emit_by_name::<bool>("activate-link", &[&uri]);
+        }
+    });
+    around.add_controller(click);
 }
 
 /// What an item is, as the core names kinds: a source's item says itself.
@@ -869,12 +950,11 @@ impl Card {
         // Hovering or focusing lifts the cover and shows a glass play button
         // in its bottom start corner that plays the album or playlist, and
         // More in its top end corner.
-        let play = gtk::Button::builder()
-            .child(&Glyph::new("play", 18))
-            .halign(gtk::Align::Start)
-            .valign(gtk::Align::End)
-            .focus_on_click(false)
-            .build();
+        let play = buttons::icon(Circle::Bar, "play", &tr("Play"));
+        play.set_halign(gtk::Align::Start);
+        play.set_valign(gtk::Align::End);
+        play.set_focus_on_click(false);
+        play.add_css_class("prominent");
         play.add_css_class("card-play");
         play.add_css_class("veil");
         play.connect_clicked(glib::clone!(
@@ -886,13 +966,11 @@ impl Card {
                 }
             }
         ));
-        let more = gtk::Button::builder()
-            .child(&Glyph::new("more", 18))
-            .halign(gtk::Align::End)
-            .valign(gtk::Align::Start)
-            .focus_on_click(false)
-            .tooltip_text(tr("More"))
-            .build();
+        let more = buttons::icon(Circle::Small, "more", &tr("More"));
+        more.set_halign(gtk::Align::End);
+        more.set_valign(gtk::Align::Start);
+        more.set_focus_on_click(false);
+        more.add_css_class("prominent");
         more.add_css_class("card-more");
         more.add_css_class("veil");
         more.connect_clicked(glib::clone!(
@@ -918,6 +996,7 @@ impl Card {
             label.set_ellipsize(gtk::pango::EllipsizeMode::End);
             label.set_single_line_mode(true);
             label.add_css_class(class);
+            from_the_start(label);
             card.append(label);
         }
         add_menu_click(&card, Card::data);

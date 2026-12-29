@@ -58,6 +58,21 @@ pub fn edge_fade(text_width: f64, width: f64, rtl: bool) -> EdgeFade {
     EdgeFade { x, band }
 }
 
+/// The smallest a one-row line gets to fit its column, as a share of its
+/// size.
+pub const LEAST_FIT: f64 = 0.6;
+
+/// The size a line `text_width` wide takes to fit a column `width` wide, as
+/// a share of its own (Desktop Lyrics and the line under the cover, whose
+/// words must be seen as they are sung): down to [`LEAST_FIT`], where a line
+/// longer still ends with "…".
+pub fn fit(text_width: f64, width: f64) -> f64 {
+    if text_width <= width || width <= 0.0 {
+        return 1.0;
+    }
+    (width / text_width).max(LEAST_FIT)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -83,9 +98,8 @@ mod tests {
     fn frames_only_while_a_word_is_sung() {
         let bar = |words: Vec<f32>| LyricsBar {
             line: Some(0),
-            next: None,
             words,
-            line_progress: 0.0,
+            ..LyricsBar::default()
         };
         assert!(sweeping(&bar(vec![1.0, 0.5, 0.0])));
         assert!(!sweeping(&bar(vec![1.0, 0.0])));
@@ -117,5 +131,14 @@ mod tests {
         assert_eq!(edge_fade(500.0, 40.0, false).band, Some((20.0, 40.0)));
         // Nothing to draw in: no fade.
         assert_eq!(edge_fade(500.0, 0.0, false).band, None);
+    }
+
+    #[test]
+    fn a_line_too_long_for_its_column_shrinks_to_fit() {
+        assert_eq!(fit(680.0, 680.0), 1.0);
+        assert_eq!(fit(850.0, 680.0), 0.8);
+        // No smaller than 60 %.
+        assert_eq!(fit(2_000.0, 680.0), LEAST_FIT);
+        assert_eq!(fit(500.0, 0.0), 1.0);
     }
 }

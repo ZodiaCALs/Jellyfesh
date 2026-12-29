@@ -84,10 +84,10 @@
   <div class="add" role="group" aria-labelledby="add-parts">
     <span class="add-label" id="add-parts">{t('Add')}</span>
     {#each FIELDS as [field, name] (field)}
-      <button class="add-part" onclick={() => edit({ kind: 'add', part: { kind: 'field', field } })}>{t(name)}</button>
+      <button class="chip" onclick={() => edit({ kind: 'add', part: { kind: 'field', field } })}>{t(name)}</button>
     {/each}
     {#each MARKS as mark (mark.name)}
-      <button class="add-part mark" onclick={() => edit({ kind: 'add', part: mark.part })}
+      <button class="chip" onclick={() => edit({ kind: 'add', part: mark.part })}
         ><span class="symbol" aria-hidden="true">{mark.symbol}</span>{t(mark.name)}</button
       >
     {/each}
@@ -98,15 +98,16 @@
     <p class="issue" class:error={issue.error}>{t(issue.text, issue.values)}</p>
   {/if}
   <div class="actions">
-    <button class="button quiet" aria-expanded={asText} onclick={() => (asText = !asText)}>{t('Edit as Text')}</button>
+    <button class="pill quiet" aria-expanded={asText} onclick={() => (asText = !asText)}>{t('Edit as Text')}</button>
     {#if draft !== DEFAULT}
-      <button class="button quiet" onclick={() => change(DEFAULT)}>{t('Use Default')}</button>
+      <button class="pill quiet" onclick={() => change(DEFAULT)}>{t('Use Default')}</button>
     {/if}
   </div>
   {#if asText}
     <label class="field">
       <span class="sr-only">{t('File Names')}</span>
       <input
+        class="text-field"
         type="text"
         value={draft}
         placeholder={DEFAULT}
@@ -141,35 +142,24 @@
   .chips li {
     display: contents;
   }
-  .chip,
-  .add-part {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 32px;
-    padding: 0 var(--jf-space-s3);
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    font: inherit;
-    font-size: calc(14px * var(--jf-text-scale, 1));
-    cursor: pointer;
-  }
-  .chip {
+  /* The parts lie on the field: raised on Cloud, the ones that stand for a tag in the accent. */
+  .chips .chip {
     background: var(--jf-cloud);
-    color: var(--jf-ink-90);
-    font-weight: 600;
     box-shadow: var(--jf-elevation-shadow-1);
   }
-  .chip.field {
+  .chips .chip.field {
     background: var(--jf-accent-soft);
     color: var(--jf-accent-text);
+    box-shadow: none;
   }
-  .chip.mark {
-    min-width: 32px;
-    justify-content: center;
-    font-family: var(--jf-font-mono, ui-monospace, monospace);
+  .chips .chip:focus-visible {
+    box-shadow: var(--jf-elevation-focus);
   }
-  .chip.text {
+  .chips .mark {
+    min-width: var(--control);
+    font-family: var(--jf-font-mono);
+  }
+  .chips .text {
     font-weight: 400;
   }
   .add {
@@ -184,24 +174,9 @@
     font-weight: 600;
     color: var(--jf-ink-70);
   }
-  .add-part {
-    background: var(--jf-fill);
-    color: var(--jf-ink-90);
-    box-shadow: inset 0 0 0 1px var(--jf-line-soft);
-  }
-  .add-part:hover,
-  .chip:hover {
-    filter: brightness(0.97);
-  }
   .symbol {
-    font-family: var(--jf-font-mono, ui-monospace, monospace);
+    font-family: var(--jf-font-mono);
     color: var(--jf-ink-70);
-  }
-  .chip:focus-visible,
-  .add-part:focus-visible,
-  .field input:focus-visible {
-    outline: none;
-    box-shadow: var(--jf-elevation-focus);
   }
   .preview {
     margin: 0;
@@ -224,41 +199,8 @@
     flex-wrap: wrap;
     gap: var(--jf-space-s2);
   }
-  .button {
-    display: inline-flex;
-    align-items: center;
-    min-height: 36px;
-    padding: 0 var(--jf-space-s4);
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    background: var(--jf-fill);
-    color: var(--jf-ink-90);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .button:focus-visible {
-    outline: none;
-    box-shadow: var(--jf-elevation-focus);
-  }
   .field input {
     width: 100%;
-    min-height: 40px;
-    padding: 0 var(--jf-space-s3);
-    border: 0;
-    border-radius: var(--jf-radius-r-md);
-    background: var(--jf-fill);
-    color: var(--jf-ink-90);
-    font: inherit;
-    font-family: var(--jf-font-mono, ui-monospace, monospace);
-    box-shadow: inset 0 0 0 1px var(--jf-line);
-  }
-  .sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
+    font-family: var(--jf-font-mono);
   }
 </style>

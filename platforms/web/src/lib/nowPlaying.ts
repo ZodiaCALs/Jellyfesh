@@ -1,8 +1,17 @@
 // Now Playing's rules for the page (ADR-0038): when the translation button shows, and what it and
-// its key do. Pure apart from the settings it changes, so they are unit tested.
+// its key do; and the lyrics' timeline in a song whose length is known. Pure apart from the settings
+// it changes, so they are unit tested.
 
 import type { App } from './app';
 import type { Lyrics } from './core/types';
+import type { Jf } from './core/wasm';
+
+/** `lyrics` in a song that ends at `endMs` (null: not known), which only the pause after the last
+ *  line needs. */
+export function untilEnd(jf: Pick<Jf, 'lyric_timeline'>, lyrics: Lyrics, endMs: number | null): Lyrics {
+  const end = endMs === null ? undefined : Math.max(0, Math.round(endMs));
+  return { ...lyrics, timeline: JSON.parse(jf.lyric_timeline(JSON.stringify(lyrics.doc), end)) };
+}
 
 /** The translation button shows while the song's lyrics have a translation track with a line. */
 export function hasTranslation(lyrics: Lyrics | null): boolean {

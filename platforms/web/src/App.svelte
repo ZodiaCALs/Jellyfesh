@@ -1,16 +1,17 @@
 <script lang="ts">
-  // The shell, the reference layout of every app (ADR-0023): navigation (the floating sidebar
-  // panel from 761 px, the phone tabs Home, Library, Search, Sources and Settings below it, the
-  // Library tab switching Albums, Artists, Songs, Playlists and Favourites), the current page, the
-  // player floating over every page, Settings included (the capsule under 900 px, the player bar
-  // from 900 px on; only the one shown exists, so only its clock runs), Now Playing over
-  // everything, the sheets the library's menus open, files dropped anywhere, and the shared
-  // keyboard shortcuts. Luminous (v0.0.6) with Misty 1.2's grades (v0.0.10): the sidebar is a
-  // floating panel of Mist glass, the player and the phone tabs are Veil capsules floating over
-  // the content, which fades out just above them.
+  // The shell, the reference layout of every app (ADR-0023): navigation (from 761 px the floating
+  // sidebar panel, or the top bar or the icon rail in its place, ADR-0050; the phone tabs Home,
+  // Library, Search, Sources and Settings below it, the Library tab switching Albums, Artists, Songs,
+  // Playlists and Favourites), the current page, the player floating over every page, Settings
+  // included (the capsule under 900 px, the player bar from 900 px on; only the one shown exists, so
+  // only its clock runs), Now Playing over everything, the sheets the library's menus open, files
+  // dropped anywhere, and the shared keyboard shortcuts. Luminous (v0.0.6) with Misty 1.2's grades
+  // (v0.0.10): the panel and the top bar are floating Mist glass, the player and the phone tabs are
+  // Veil capsules floating over the content, which fades out just above them.
   import { MediaQuery } from 'svelte/reactivity';
   import ConfirmSheet from './components/ConfirmSheet.svelte';
   import DownloadSheet from './components/DownloadSheet.svelte';
+  import GatheringNotice from './components/GatheringNotice.svelte';
   import ForYouView from './views/ForYou.svelte';
   import CsvImportSheet from './components/CsvImportSheet.svelte';
   import { csvImports } from './lib/csv.svelte';
@@ -19,21 +20,31 @@
   import CodeSheet from './components/CodeSheet.svelte';
   import NameSheet from './components/NameSheet.svelte';
   import PlaylistPicker from './components/PlaylistPicker.svelte';
+  import PluginGuide from './components/PluginGuide.svelte';
   import ProSheet from './components/ProSheet.svelte';
+  import SignInDeviceSheet from './components/SignInDeviceSheet.svelte';
   import SortSheet from './components/SortSheet.svelte';
   import WelcomeSheet from './components/WelcomeSheet.svelte';
   import Icon from './components/Icon.svelte';
   import Capsule from './components/Capsule.svelte';
   import PlayerBar from './components/PlayerBar.svelte';
+  import Sidebar from './components/Sidebar.svelte';
+  import TopBar from './components/TopBar.svelte';
   import { type App as AppState, provideApp } from './lib/app';
   import { t } from './lib/i18n/index.svelte';
-  import { bottomPlayer, type Place, placesInOrder } from './lib/look';
-  import { toggleTranslations } from './lib/nowPlaying';
+  import { repeats, runCommand } from './lib/commands';
+  import type { ShortcutCommand } from './lib/core/types';
+  import { followLayout, MAC, pressedKey } from './lib/keys';
+  import { bottomPlayer } from './lib/look';
+  import { hasSearch, libraryPlaces, phoneTabs, placesAt } from './lib/places';
   import { LIBRARY_PLACES, type Tab } from './lib/state/nav.svelte';
+  import { opening } from './lib/state/opening.svelte';
+  import { openSheets } from './lib/state/openSheets.svelte';
+  import { pluginGuide } from './lib/state/pluginGuide.svelte';
   import { sheets } from './lib/state/sheets.svelte';
   import { toast, toasts } from './lib/state/toast.svelte';
   import { welcome } from './lib/state/welcome.svelte';
-  import { gathering } from './lib/state/gathering.svelte';
+  import { chosenInView } from './lib/tracks';
   import NowPlaying from './nowplaying/NowPlaying.svelte';
   import Albums from './views/Albums.svelte';
   import Artists from './views/Artists.svelte';
@@ -54,11 +65,28 @@
   provideApp(app);
   // svelte-ignore state_referenced_locally
   const { nav, player, files } = app;
-  // The welcome guide, once, when the page first opens (ADR-0042).
+  // The welcome guide, once, when the page first opens (ADR-0042), the plugin guide after it, also once
+  // (ADR-0048), then the offer to sign this device in, once when there is one (ADR-0054): each as soon as
+  // nothing else is open, Now Playing and the opening animation's cover included.
   // svelte-ignore state_referenced_locally
   welcome.start(app.settings, location.search);
+  // svelte-ignore state_referenced_locally
+  pluginGuide.start(app.settings, location.search);
+  const alone = $derived(openSheets.count === 0 && !welcome.open && !pluginGuide.open && !nav.nowPlaying && !opening.playing);
+  $effect(() => {
+    if (!alone) return;
+    if (welcome.due) welcome.show();
+    else if (pluginGuide.due) pluginGuide.show();
+    else if (app.pro.snapshot.sign_in?.prompt) app.pro.openSignIn();
+  });
 
   const wide = new MediaQuery('min-width: 900px');
+  /** Where the places are: a window from 761 px has them as Settings › Appearance › Layout says. */
+  const beside = new MediaQuery('min-width: 761px');
+  const places = $derived(placesAt(beside.current, app.settings.value.navigation));
+  /** The top bar's search field stands for Search: its page has none of its own then. */
+  const searchInBar = $derived(places === 'top_bar' && hasSearch(app.look.value));
+  let topBar: ReturnType<typeof TopBar> | undefined = $state();
   let fileInput: HTMLInputElement | undefined = $state();
   let content: HTMLElement | undefined = $state();
 
@@ -88,70 +116,14 @@
   let dragDepth = 0;
   let installEvent = $state<(Event & { prompt(): Promise<void> }) | null>(null);
 
-  // The places in the order every app lists them (docs/ui.md); a null starts a new group. A
-  // customized look (ADR-0020) lists the places it shows, in its order, without groups. The web has
-  // no Downloads place (ADR-0025 §5).
-  const DEFAULT_PLACES: ([Tab, string, string] | null)[] = [
-    ['home', 'Home', 'home'],
-    ['foryou', 'For You', 'spark'],
-    ['albums', 'Albums', 'album'],
-    ['artists', 'Artists', 'artist'],
-    ['songs', 'Songs', 'note'],
-    ['playlists', 'Playlists', 'playlist'],
-    ['favourites', 'Favourites', 'heart'],
-    null,
-    ['search', 'Search', 'search'],
-    ['sources', 'Sources', 'sources'],
-  ];
-  const BY_PLACE = new Map<Place, [Tab, string, string]>([
-    ['Home', ['home', 'Home', 'home']],
-    ['Albums', ['albums', 'Albums', 'album']],
-    ['Artists', ['artists', 'Artists', 'artist']],
-    ['Songs', ['songs', 'Songs', 'note']],
-    ['Playlists', ['playlists', 'Playlists', 'playlist']],
-    ['Favourites', ['favourites', 'Favourites', 'heart']],
-    ['Search', ['search', 'Search', 'search']],
-    ['Sources', ['sources', 'Sources', 'sources']],
-  ]);
-  const PLACES = $derived(app.look.value.customized ? placesInOrder(app.look.value.sidebar, BY_PLACE) : DEFAULT_PLACES);
   const bottom = $derived(bottomPlayer(app.look.value.mini_player, wide.current));
-  // Phones: the library is one tab, as on Android; it opens the library place last shown there. A
-  // customized look orders the tabs (Settings last) and the Library tab's switcher.
-  const LIBRARY_TAB: [Tab, string, string] = ['albums', 'Library', 'library'];
-  const LIBRARY_LABELS: Record<string, string> = {
-    albums: 'Albums',
-    artists: 'Artists',
-    songs: 'Songs',
-    playlists: 'Playlists',
-    favourites: 'Favourites',
-  };
-  const LIBRARY_SWITCH = $derived(
-    app.look.value.customized
-      ? placesInOrder(app.look.value.sidebar, BY_PLACE)
-          .map(([id]) => id)
-          .filter((id) => LIBRARY_PLACES.includes(id))
-      : LIBRARY_PLACES,
-  );
-  const PHONE_TABS = $derived.by((): [Tab, string, string][] => {
-    const byPlace = new Map<Place, [Tab, string, string]>([
-      ['Home', ['home', 'Home', 'home']],
-      ['Albums', LIBRARY_TAB],
-      ['Artists', LIBRARY_TAB],
-      ['Songs', LIBRARY_TAB],
-      ['Playlists', LIBRARY_TAB],
-      ['Favourites', LIBRARY_TAB],
-      ['Search', ['search', 'Search', 'search']],
-      ['Sources', ['sources', 'Sources', 'sources']],
-    ]);
-    return [...placesInOrder(app.look.value.sidebar, byPlace), ['settings', 'Settings', 'settings']];
-  });
   /** The library place the phones' Library tab opens: the one last shown. */
   let lastLibrary = $state<Tab>('albums');
   $effect(() => {
-    if (LIBRARY_PLACES.includes(nav.tab)) lastLibrary = nav.tab;
+    if (LIBRARY_PLACES.includes(nav.place)) lastLibrary = nav.place;
   });
   function onTab(id: Tab): boolean {
-    return id === 'albums' ? LIBRARY_PLACES.includes(nav.tab) : nav.tab === id;
+    return id === 'albums' ? LIBRARY_PLACES.includes(nav.place) : nav.place === id;
   }
   function goTab(id: Tab) {
     nav.switchTab(id === 'albums' && LIBRARY_PLACES.includes(lastLibrary) ? lastLibrary : id);
@@ -177,8 +149,19 @@
     return element.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(element.tagName);
   }
 
-  /** macOS keeps ⌘M for minimising, so the mini player is ⌥⌘M there (docs/ui.md, Keyboard). */
-  const MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+  /** The Search key, once Now Playing has gone (what it covers cannot take the focus): the top bar's
+   *  field, or Search's page, whose own field takes the focus. */
+  let searching = $state(false);
+  $effect(() => {
+    if (!searching) return;
+    if (nav.nowPlaying) {
+      nav.closeNowPlaying();
+      return;
+    }
+    searching = false;
+    if (searchInBar) void topBar?.focusSearch();
+    else nav.switchTab('search');
+  });
 
   /** A menu or other popover that is open: Esc closes it and nothing else. */
   function popoverOpen(): boolean {
@@ -189,77 +172,33 @@
     }
   }
 
+  // The shortcut keys (docs/shortcut-keys.md, ADR-0052): the look has them, the core says which command a
+  // press is for, and the page carries it out.
+  followLayout();
+  const shortcuts = $derived(JSON.stringify(app.look.value.shortcuts));
+
+  /** Whether the control with the focus takes this key: Space presses it, an arrow with Shift moves a
+   *  slider, a character is for a list that searches as one types. Keys with Ctrl, Alt or ⌘ are the page's. */
+  function controlTakes(event: KeyboardEvent): boolean {
+    if (event.ctrlKey || event.metaKey || event.altKey) return false;
+    const element = event.target as HTMLElement;
+    if (event.key === ' ') return element.closest('button, a, [role="slider"], [role="switch"], summary') !== null;
+    if (event.shiftKey && event.key.startsWith('Arrow')) return element.closest('[role="slider"], input') !== null;
+    // Esc: a menu took it (and closed), or an open one is about to close with it.
+    if (event.key === 'Escape') return event.defaultPrevented || popoverOpen();
+    return event.defaultPrevented;
+  }
+
   function key(event: KeyboardEvent) {
-    const mod = event.ctrlKey || event.metaKey;
-    if (event.key === 'Escape') {
-      // A menu took it (and closed), or a popover is about to close with it.
-      if (event.defaultPrevented || popoverOpen()) return;
-      if (nav.nowPlaying) {
-        nav.closeNowPlaying();
-        event.preventDefault();
-      } else if (nav.stack.length > 1 && !document.querySelector('dialog[open]')) {
-        nav.back();
-        event.preventDefault();
-      }
-      return;
-    }
-    if (typing(event.target)) return;
-    if (event.key === ' ' && !mod && !event.shiftKey) {
-      const element = event.target as HTMLElement;
-      if (element.closest('button, a, [role="slider"], [role="switch"], summary')) return;
-      player.toggle();
-      event.preventDefault();
-      return;
-    }
-    // Show Translations: T, while the song playing has a translation (ADR-0038 §2; browsers keep
-    // Ctrl+T and Ctrl+Shift+T for their tabs).
-    if (event.code === 'KeyT' && !mod && !event.altKey && !event.shiftKey) {
-      if (toggleTranslations(app)) event.preventDefault();
-      return;
-    }
-    // Refresh (ADR-0044): Shift+R presses the page's Refresh. Ctrl+R is Repeat here, and the
-    // browser keeps its own reload (F5, Ctrl+Shift+R).
-    if (event.shiftKey && !mod && !event.altKey && event.code === 'KeyR') {
-      nav.refreshPage();
-      event.preventDefault();
-      return;
-    }
-    if (event.shiftKey && !mod && (event.key === 'ArrowRight' || event.key === 'ArrowLeft')) {
-      if ((event.target as HTMLElement).closest('[role="slider"], input')) return;
-      player.seek(player.positionMs + (event.key === 'ArrowRight' ? 5000 : -5000));
-      event.preventDefault();
-      return;
-    }
-    // Open Mini Player: Ctrl+M (⌥⌘M on macOS), where the browser has picture-in-picture windows.
-    if (mod && event.code === 'KeyM' && !event.shiftKey && event.altKey === MAC) {
-      if (app.miniPlayer.supported) void app.miniPlayer.toggle();
-      event.preventDefault();
-      return;
-    }
-    if (!mod || event.altKey) return;
-    const actions: Record<string, () => void> = {
-      ArrowRight: () => player.next(),
-      ArrowLeft: () => player.previous(),
-      ArrowUp: () => player.stepVolume(1),
-      ArrowDown: () => player.stepVolume(-1),
-      s: () => player.setShuffle(!player.queue.shuffle),
-      r: () => player.cycleRepeat(),
-      p: () => (nav.nowPlaying ? nav.closeNowPlaying() : nav.openNowPlaying()),
-      l: () => nav.openNowPlaying('lyrics'),
-      u: () => nav.openNowPlaying('queue'),
-      f: () => {
-        nav.closeNowPlaying();
-        nav.switchTab('search');
-      },
-      ',': () => {
-        nav.closeNowPlaying();
-        nav.switchTab('settings');
-      },
-    };
-    const action = actions[event.key.length === 1 ? event.key.toLowerCase() : event.key];
-    if (!action) return;
-    action();
-    event.preventDefault();
+    if (event.isComposing || controlTakes(event)) return;
+    const press = pressedKey(app.jf, event, MAC);
+    const command = app.jf.shortcut_for(shortcuts, press, typing(event.target)) as ShortcutCommand | undefined;
+    if (!command) return;
+    // Held down, most commands act once; the page takes the key all the same.
+    const done =
+      (event.repeat && !repeats(command)) ||
+      runCommand(app, command, { search: () => (searching = true), covered: document.querySelector('dialog[open]') !== null });
+    if (done) event.preventDefault();
   }
 </script>
 
@@ -294,40 +233,26 @@
 
 <a class="skip" href="#main">{t('Skip to content')}</a>
 
-<div class="shell" class:with-player={player.current !== null} inert={nav.nowPlaying}>
-  <nav class="sidebar glass-mist" aria-label={t('Library sections')}>
-    <div class="brand">
-      <img src="./icons/icon.svg" alt="" width="32" height="32" />
-      <span>Jellyfesh</span>
-    </div>
-    {#each PLACES as place, index (place?.[0] ?? `gap-${index}`)}
-      {#if place}
-        {@const [id, label, icon] = place}
-        <button class="nav-item" class:on={nav.tab === id} aria-current={nav.tab === id ? 'page' : undefined} onclick={() => nav.switchTab(id)}>
-          <Icon name={icon} />{t(label)}
-        </button>
-      {:else}
-        <hr class="nav-gap" />
-      {/if}
-    {/each}
-    <div class="nav-end">
-      <button class="nav-item" onclick={() => fileInput?.click()}><Icon name="file" />{t('Open Files…')}</button>
-      <button
-        class="nav-item"
-        class:on={nav.tab === 'settings'}
-        aria-current={nav.tab === 'settings' ? 'page' : undefined}
-        onclick={() => nav.switchTab('settings')}><Icon name="settings" />{t('Settings')}</button
-      >
-    </div>
-  </nav>
+<div
+  class="shell"
+  class:with-player={player.current !== null}
+  class:with-rail={places === 'rail'}
+  class:with-bar={places === 'top_bar'}
+  inert={nav.nowPlaying}
+>
+  {#if places === 'top_bar'}
+    <TopBar bind:this={topBar} onopenfiles={() => fileInput?.click()} />
+  {:else}
+    <Sidebar rail={places === 'rail'} onopenfiles={() => fileInput?.click()} />
+  {/if}
 
   <main class="content" id="main" tabindex="-1" bind:this={content}>
     {#if nav.stack.length > 1}
-      <button class="back" onclick={() => nav.back()}><Icon name="back" size={18} />{t('Back')}</button>
+      <button class="back-button" onclick={() => nav.back()}><Icon name="back" size={18} />{t('Back')}</button>
     {/if}
     {#key nav.route}
       {@const route = nav.route}
-      <div class="route" class:fade={nav.motion === 'back'}>
+      <div class="route" class:fade={nav.motion === 'back'} class:grown={nav.motion === 'grown'}>
         {#if route.view === 'browse'}
           <Browse plugin={route.plugin} item={route.item} songsListed={route.songsListed ?? true} />
         {:else if route.view === 'source'}
@@ -337,10 +262,10 @@
         {:else if route.view === 'playlist'}
           <PlaylistPage id={route.id} />
         {:else if LIBRARY_PLACES.includes(route.view as Tab)}
-          <nav class="library-tabs" aria-label={t('Library')}>
-            {#each LIBRARY_SWITCH as id (id)}
+          <nav class="pill-tabs library-tabs" aria-label={t('Library')} use:chosenInView={route.view}>
+            {#each libraryPlaces(app.look.value) as { id, label } (id)}
               <button class:on={route.view === id} aria-current={route.view === id ? 'page' : undefined} onclick={() => nav.switchTab(id)}
-                >{t(LIBRARY_LABELS[id])}</button
+                >{t(label)}</button
               >
             {/each}
           </nav>
@@ -349,7 +274,7 @@
         {:else if route.view === 'foryou'}
           <ForYouView />
         {:else if route.view === 'search'}
-          <SearchView />
+          <SearchView field={!searchInBar} />
         {:else if route.view === 'sources'}
           <SourcesView />
         {:else if route.view === 'settings'}
@@ -375,7 +300,7 @@
     {#if player.problem && !nav.nowPlaying}
       <p class="banner" role="alert">
         <Icon name="alert" size={18} /><span>{player.problem}</span>
-        <button aria-label={t('Close')} onclick={() => (player.problem = null)}><Icon name="close" size={16} /></button>
+        <button class="icon-button in-row" aria-label={t('Close')} onclick={() => (player.problem = null)}><Icon name="close" /></button>
       </p>
     {/if}
     <!-- Covered by Now Playing: not drawn at all, so its clock does not run. -->
@@ -385,7 +310,7 @@
   </div>
 
   <nav class="tabs glass-veil" aria-label={t('Library sections')}>
-    {#each PHONE_TABS as [id, label, icon] (id)}
+    {#each phoneTabs(app.look.value) as { id, label, icon } (id)}
       <button class:on={onTab(id)} aria-current={onTab(id) ? 'page' : undefined} onclick={() => goTab(id)}>
         <span class="tab-pill"><Icon name={icon} /></span><span>{t(label)}</span>
       </button>
@@ -397,9 +322,17 @@
   <WelcomeSheet onclose={() => welcome.close(app.settings)} />
 {/if}
 
+{#if pluginGuide.open}
+  <PluginGuide onclose={() => pluginGuide.close(app.settings)} />
+{/if}
+
 {#if app.pro.sheet}
   <ProSheet onclose={() => (app.pro.sheet = false)} />
 {/if}
+{#if app.pro.signInSheet && app.pro.snapshot.sign_in}
+  <SignInDeviceSheet offer={app.pro.snapshot.sign_in} onclose={() => app.pro.closeSignIn()} />
+{/if}
+
 {#if app.pro.codeSheet}
   <CodeSheet onclose={() => (app.pro.codeSheet = false)} />
 {/if}
@@ -490,11 +423,8 @@
   </div>
 {/if}
 
-<div class="toasts" aria-live="polite" aria-atomic="false">
-  <!-- A Shuffle gathering a source's whole list (ADR-0044), with Cancel. -->
-  {#if gathering.text}
-    <p class="toast glass-veil gathering">{gathering.text}<button type="button" onclick={() => gathering.stop()}>{t('Cancel')}</button></p>
-  {/if}
+<div class="toasts" class:under-bar={places === 'top_bar' && !nav.nowPlaying} aria-live="polite" aria-atomic="false">
+  <GatheringNotice />
   {#each toasts.items as item (item.id)}
     <p class="toast glass-veil">{item.text}</p>
   {/each}
@@ -534,73 +464,27 @@
        out just above them (edge-blur.bottom-height), and its last row can scroll clear of them. */
     --floor: 0px;
     --fade: var(--jf-edge-blur-bottom-height);
+    /* The panel beside the pages and its margin: 236 px of glass, 12 px from the window's edge. */
+    --side: 248px;
+    /* The top bar and its margin over them. */
+    --roof: 0px;
     display: grid;
-    grid-template-columns: 248px minmax(0, 1fr);
+    grid-template-columns: var(--side) minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
     height: 100dvh;
+  }
+  .shell.with-rail {
+    --side: 80px;
+  }
+  .shell.with-bar {
+    --side: 0px;
+    --top-bar: 56px;
+    --roof: calc(max(var(--jf-space-s3), env(safe-area-inset-top)) + var(--top-bar));
+    grid-template-columns: minmax(0, 1fr);
   }
   .shell.with-player {
     /* The player bar, 16 px above the bottom. */
     --floor: calc(var(--jf-player-bar-height) + var(--jf-space-s4) + max(0px, env(safe-area-inset-bottom)));
-  }
-  /* A floating panel of Mist glass (Misty 1.2: it carries text), r-2xl, 12 px from the window's edges. */
-  .sidebar {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    min-height: 0;
-    margin: max(var(--jf-space-s3), env(safe-area-inset-top)) 0 var(--jf-space-s3) max(var(--jf-space-s3), env(safe-area-inset-left));
-    padding: var(--jf-space-s5) var(--jf-space-s3);
-    overflow-y: auto;
-    border-radius: var(--jf-radius-r-2xl);
-  }
-  .brand {
-    display: flex;
-    align-items: center;
-    gap: 11px;
-    padding: 0 10px var(--jf-space-s6);
-    font-weight: 700;
-    font-size: calc(16px * var(--jf-text-scale, 1));
-    letter-spacing: -0.01em;
-  }
-  .brand img {
-    border-radius: 9px;
-  }
-  .nav-item {
-    display: flex;
-    align-items: center;
-    gap: var(--jf-space-s3);
-    min-height: 42px;
-    padding: 0 var(--jf-space-s3);
-    border: 0;
-    border-radius: var(--jf-radius-r-lg);
-    background: transparent;
-    color: var(--jf-ink-70);
-    font: inherit;
-    font-size: calc(14.5px * var(--jf-text-scale, 1));
-    font-weight: 500;
-    text-align: start;
-    cursor: pointer;
-  }
-  .nav-item:hover {
-    background: var(--jf-fill-hover);
-    color: var(--jf-ink-90);
-  }
-  .nav-item.on {
-    background: var(--jf-accent-soft);
-    color: var(--jf-accent-text);
-    font-weight: 600;
-  }
-  .nav-gap {
-    margin: var(--jf-space-s2) var(--jf-space-s3);
-    border: 0;
-    border-top: 1px solid var(--jf-line-soft);
-  }
-  .nav-end {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    margin-top: auto;
   }
   /* Albums, Artists and Songs as one Library tab on phones. */
   .library-tabs {
@@ -622,31 +506,32 @@
   .with-player .content {
     mask-image: linear-gradient(to top, transparent var(--floor), black calc(var(--floor) + var(--fade)));
   }
-  .back {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    min-height: 40px;
-    margin: 0 0 var(--jf-space-s3) -8px;
-    padding: 0 12px 0 6px;
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    background: transparent;
-    color: var(--jf-accent-text);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
+  /* Under the top bar the pages start below it, and fade out in 16 px as they scroll up to it, for the
+     same reason. */
+  .with-bar .content {
+    --under-bar: linear-gradient(to bottom, transparent var(--roof), black calc(var(--roof) + var(--jf-space-s4)));
+    padding-top: calc(var(--roof) + var(--jf-space-s6));
+    scroll-padding-top: calc(var(--roof) + var(--jf-space-s4));
+    mask-image: var(--under-bar);
   }
-  .back:hover {
-    background: var(--jf-fill-hover);
+  .with-bar.with-player .content {
+    mask-image: var(--under-bar), linear-gradient(to top, transparent var(--floor), black calc(var(--floor) + var(--fade)));
+    mask-composite: intersect;
+  }
+  .back-button {
+    margin: 0 0 var(--jf-space-s3) -8px;
   }
   /* Pages fade in and rise 8 px (switching.page-in, Fluid; ADR-0045); going back fades
-     (switching.page-back); reduced motion fades for at most dur-1. */
+     (switching.page-back); a page grown out of its cover (app.css, open-item) does neither, also not
+     once it has grown; reduced motion fades for at most dur-1. */
   .route {
     animation: jf-page-in var(--jf-switching-page-in) var(--jf-motion-ease-fluid);
   }
   .route.fade {
     animation: jf-fade-in var(--jf-switching-page-back) var(--jf-motion-ease-fluid);
+  }
+  .route.grown {
+    animation: none;
   }
   :global(:root[data-motion='reduced']) .route {
     animation: jf-fade-in var(--jf-motion-dur-1) linear;
@@ -657,7 +542,7 @@
   /* The player bar floats over the content column, its ends on the content's own gutters. */
   .dock {
     position: fixed;
-    left: 248px;
+    left: var(--side);
     right: 0;
     bottom: max(var(--jf-space-s4), env(safe-area-inset-bottom));
     z-index: 10;
@@ -685,23 +570,12 @@
       var(--jf-elevation-shadow-2);
     pointer-events: auto;
   }
-  .banner :global(svg) {
+  .banner > :global(svg) {
     flex: none;
     color: var(--jf-warning);
   }
   .banner span {
     flex: 1;
-  }
-  .banner button {
-    display: grid;
-    place-items: center;
-    width: 36px;
-    height: 36px;
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    background: transparent;
-    color: var(--jf-ink-70);
-    cursor: pointer;
   }
   .tabs {
     display: none;
@@ -737,40 +611,29 @@
   .toasts {
     position: fixed;
     top: max(var(--jf-space-s4), env(safe-area-inset-top));
-    left: 50%;
+    /* From side to side, so that a message has the whole window to be long in, not half of it. */
+    inset-inline: var(--jf-space-s4);
     z-index: 45;
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: var(--jf-space-s2);
-    transform: translateX(-50%);
     pointer-events: none;
   }
-  /* As the Mac's: a Veil capsule (glass-veil, with shadow-2) with 13 px medium ink-90 text. */
-  .toast {
-    max-width: min(520px, calc(100vw - 2 * var(--jf-space-s4)));
+  .toasts.under-bar {
+    top: calc(max(var(--jf-space-s3), env(safe-area-inset-top)) + 56px + var(--jf-space-s3));
+  }
+  /* As the Mac's: a Veil capsule (glass-veil, with shadow-2) with 13 px medium ink-90 text. Its corners
+     are those of the highest message of one line, a finger's button with the space around it: higher ones
+     keep them, for a capsule's ends would cut into their words. */
+  .toasts :global(.toast) {
+    max-width: min(520px, 100%);
     margin: 0;
     padding: var(--jf-space-s2) var(--jf-space-s4);
-    border-radius: var(--jf-radius-r-full);
+    border-radius: calc(44px / 2 + var(--jf-space-s2));
     color: var(--jf-ink-90);
     font-size: calc(13px * var(--jf-text-scale, 1));
     font-weight: 500;
-  }
-  .toast.gathering {
-    display: flex;
-    align-items: center;
-    gap: var(--jf-space-s3);
-    pointer-events: auto;
-  }
-  .toast.gathering button {
-    padding: 2px 10px;
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    background: transparent;
-    color: var(--jf-accent-text);
-    font: inherit;
-    text-decoration: underline;
-    cursor: pointer;
   }
   .file-input {
     display: none;
@@ -782,13 +645,11 @@
       /* The tab bar: 68 px, 24 px above the bottom. */
       --tabs-top: calc(68px + max(var(--jf-space-s6), env(safe-area-inset-bottom)));
       --floor: var(--tabs-top);
+      --side: 0px;
       grid-template-columns: minmax(0, 1fr);
     }
     .shell.with-player {
       --floor: calc(var(--tabs-top) + var(--jf-space-s3) + var(--jf-player-mini-height));
-    }
-    .sidebar {
-      display: none;
     }
     .content {
       padding: max(var(--jf-space-s5), env(safe-area-inset-top)) var(--jf-space-s4)
@@ -799,7 +660,6 @@
       mask-image: linear-gradient(to top, transparent var(--floor), black calc(var(--floor) + var(--fade)));
     }
     .dock {
-      left: 0;
       bottom: calc(var(--tabs-top) + var(--jf-space-s3));
       padding: 0 14px;
     }
@@ -850,36 +710,9 @@
     .tabs button.on .tab-pill {
       background: var(--jf-accent-soft);
     }
-    /* Five places: each as wide as its word, the row scrolling sideways when they do not fit. */
     .library-tabs {
       display: flex;
-      gap: 4px;
       margin-bottom: var(--jf-space-s4);
-      padding: 4px;
-      overflow-x: auto;
-      scrollbar-width: none;
-      border-radius: var(--jf-radius-r-full);
-      background: var(--jf-fill);
-    }
-    .library-tabs::-webkit-scrollbar {
-      display: none;
-    }
-    .library-tabs button {
-      flex: 1 0 auto;
-      min-height: 36px;
-      padding: 0 12px;
-      border: 0;
-      border-radius: var(--jf-radius-r-full);
-      background: transparent;
-      color: var(--jf-ink-70);
-      font: inherit;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .library-tabs button.on {
-      background: var(--jf-cloud);
-      color: var(--jf-ink-90);
-      box-shadow: var(--jf-elevation-shadow-1);
     }
   }
   @media (max-width: 760px) and (hover: hover) {

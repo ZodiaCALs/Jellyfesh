@@ -5,7 +5,7 @@
 
 import { tick } from 'svelte';
 import type { Item } from '../core/types';
-import { picturesReady, viewTransition } from '../motion';
+import { picturesReady, runningViewTransition, viewTransition } from '../motion';
 
 export type Tab = 'home' | 'foryou' | 'albums' | 'artists' | 'songs' | 'playlists' | 'favourites' | 'search' | 'sources' | 'settings';
 /** The places the phones' Library tab switches between, in order. */
@@ -25,8 +25,9 @@ export type Route =
   /** A Jellyfesh playlist (kept in this browser). */
   | { view: 'playlist'; id: number };
 export type Pane = 'lyrics' | 'queue' | 'info' | 'comments';
-/** How the last page change happened, for its motion: deeper and tabs rise, back fades. */
-export type Motion = 'forward' | 'back';
+/** How the last page change happened, for its motion: deeper and tabs rise, back fades, and a page grown
+ *  out of its cover is in its place at once. */
+export type Motion = 'forward' | 'back' | 'grown';
 
 const TABS: Tab[] = ['home', 'foryou', 'albums', 'artists', 'songs', 'playlists', 'favourites', 'search', 'sources', 'settings'];
 
@@ -75,8 +76,10 @@ export class Nav {
   info = $state.raw<{ plugin: string; item: Item } | null>(null);
   /** For each page, the card that opened the page above it, and the one after that card. */
   private returns = new WeakMap<Route, { key: string; nth: number; next: string | null }>();
-  /** The Refresh of the page on screen (ADR-0044), which Shift+R presses; its button sets it. */
+  /** The Refresh of the page on screen (ADR-0044), which its shortcut key presses; its button sets it. */
   private refresher: (() => void) | null = null;
+  /** The browser is going back to the results (openSearch). */
+  private returning = false;
 
   /** The page on screen's Refresh; returns what takes it away again when the page goes. */
   setRefresh(refresh: () => void): () => void {
@@ -86,9 +89,10 @@ export class Nav {
     };
   }
 
-  /** Shift+R: presses the Refresh of the page on screen, if it has one. */
-  refreshPage() {
+  /** Refresh's key: presses the Refresh of the page on screen; false where it has none. */
+  refreshPage(): boolean {
     this.refresher?.();
+    return this.refresher !== null;
   }
 
   constructor() {
@@ -96,6 +100,9 @@ export class Nav {
     this.settingsSection = sectionFromHash();
     history.replaceState({ jf: true, depth: 0, nowPlaying: false } satisfies HistoryState, '');
     addEventListener('popstate', (event) => {
+      /** The person is typing in the top bar's field, which keeps the focus. */
+      const typing = this.returning;
+      this.returning = false;
       const state = event.state as HistoryState | null;
       if (!state?.jf) {
         this.stack = [{ view: tabFromHash() }];
@@ -105,7 +112,7 @@ export class Nav {
       if (state.depth < this.stack.length - 1) {
         this.motion = 'back';
         this.stack = this.stack.slice(0, state.depth + 1);
-        void this.refocus(this.returns.get(this.route));
+        if (!typing) void this.refocus(this.returns.get(this.route));
       }
       this.nowPlaying = state.nowPlaying;
     });
@@ -117,6 +124,16 @@ export class Nav {
 
   get tab(): Tab {
     return this.stack[0].view as Tab;
+  }
+
+  /** The place the page on screen belongs to: the last one opened, as the top bar opens Search over the
+   *  page it was typed on. */
+  get place(): Tab {
+    for (let at = this.stack.length - 1; at > 0; at -= 1) {
+      const { view } = this.stack[at];
+      if ((TABS as string[]).includes(view)) return view as Tab;
+    }
+    return this.tab;
   }
 
   /** Switches tabs (back to its root when it is the current one). */
@@ -148,21 +165,22 @@ export class Nav {
    */
   open(route: Route, origin: HTMLElement | null = null) {
     this.remember(route);
-    const go = () => {
-      this.motion = 'forward';
+    const go = (motion: Motion) => {
+      this.motion = motion;
       this.stack = [...this.stack, route];
       this.nowPlaying = false;
       history.pushState({ jf: true, depth: this.stack.length - 1, nowPlaying: false } satisfies HistoryState, '');
     };
     if (!origin) {
-      go();
+      go('forward');
       return;
     }
     let target: HTMLElement | null = null;
     origin.style.viewTransitionName = 'item-art';
     void viewTransition('open-item', async () => {
       origin.style.viewTransitionName = '';
-      go();
+      // Without a transition (an older browser, Reduce Motion) it comes in as any other page.
+      go(runningViewTransition() === 'open-item' ? 'grown' : 'forward');
       await tick();
       target = document.querySelector<HTMLElement>('.route .hero-art');
       if (target) target.style.viewTransitionName = 'item-art';
@@ -175,6 +193,36 @@ export class Nav {
 
   back() {
     if (this.nowPlaying || this.stack.length > 1) history.back();
+  }
+
+  /**
+   * Shows Search with its results over the page on screen, as typing in the top bar's field does
+   * (ADR-0050): Back and Esc then return to that page. From a page opened out of the results, the
+   * results again.
+   */
+  openSearch() {
+    let at = this.stack.length - 1;
+    while (at >= 0 && this.stack[at].view !== 'search') at -= 1;
+    if (at < 0) {
+      this.open({ view: 'search' });
+      return;
+    }
+    const over = this.stack.length - 1 - at;
+    // The browser goes back a moment later; until then the next key typed asks for nothing more.
+    if (over === 0 || this.returning) return;
+    this.returning = true;
+    history.go(-over);
+  }
+
+  /**
+   * Leaves Search for the page it was opened over (Home, where it was opened by itself), as Esc in the
+   * top bar's empty field does. False when Search is not on screen.
+   */
+  leaveSearch(): boolean {
+    if (this.route.view !== 'search') return false;
+    if (this.stack.length > 1) this.back();
+    else this.switchTab('home');
+    return true;
   }
 
   /**

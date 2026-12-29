@@ -42,6 +42,14 @@ pub fn expiry_text(last_ms: i64) -> String {
     trf("This code works until {date}.", &[("date", &date(last_ms))])
 }
 
+/// The line under the status while this device should be signed in.
+pub fn sign_in_text(until_ms: i64) -> String {
+    trf(
+        "Sign in this device by {date} to keep Pro on.",
+        &[("date", &date(until_ms))],
+    )
+}
+
 /// What entering a code sends (ADR-0043 §7).
 pub fn sent_text(sent: Sent) -> String {
     match sent {
@@ -49,13 +57,13 @@ pub fn sent_text(sent: Sent) -> String {
             "Entering a code signs this device in with the Jellyfesh Pro server: Jellyfesh sends it a fingerprint of the code (never the code), a random ID for this installation, the device’s system and model, and the Jellyfesh version, and the server sees your IP address and approximate location. Checks at launch ask it again. Remove Code signs this device out.",
         ),
         Sent::List => tr(
-            "Jellyfesh checks a code by downloading the public list of valid codes; it sends nothing about you or the code.",
+            "Jellyfesh checks a code by downloading the public list of valid codes; it sends nothing about you or the code. If the code signs devices in, Jellyfesh asks you first.",
         ),
     }
 }
 
 /// A date as the device's locale writes it.
-fn date(ms: i64) -> String {
+pub fn date(ms: i64) -> String {
     gtk::glib::DateTime::from_unix_local(ms.div_euclid(1_000))
         .ok()
         .and_then(|d| d.format("%x").ok())
@@ -121,6 +129,7 @@ pub fn status_text(status: &Status) -> String {
         Status::Paused(CodeProblem::Invalid) => {
             tr("Pro is paused: the code list couldn’t be verified. Update Jellyfesh, then try again.")
         }
+        Status::SignIn => tr("Pro is paused: sign in this device to use your code."),
         Status::Removed => tr("This code was removed, so Pro is off."),
         Status::Expired { last_ms } => trf(
             "This code expired on {date}, so Pro is off.",
@@ -185,10 +194,31 @@ pub fn present_sheet() {
     body.append(&pitch);
     let buttons = gtk::Box::new(gtk::Orientation::Vertical, 8);
     buttons.set_halign(gtk::Align::Center);
+    // A code that waits for this device to be signed in comes first.
+    let needed = pro::offer(&a.pro.borrow()).is_some_and(|o| o.until_ms.is_none());
+    if needed {
+        let paused = gtk::Label::builder()
+            .label(status_text(&Status::SignIn))
+            .wrap(true)
+            .justify(gtk::Justification::Center)
+            .build();
+        body.append(&paused);
+        let sign_in = gtk::Button::with_label(&tr("Sign In This Device…"));
+        sign_in.add_css_class("suggested-action");
+        let weak = dialog.downgrade();
+        sign_in.connect_clicked(move |_| {
+            if let Some(d) = weak.upgrade() {
+                d.close();
+            }
+            crate::ui::prosignin::present();
+        });
+        buttons.append(&sign_in);
+    }
     if a.pro.borrow().codes {
         let enter = gtk::Button::with_label(&tr("Enter Code…"));
-        enter.add_css_class("pill");
-        enter.add_css_class("suggested-action");
+        if !needed {
+            enter.add_css_class("suggested-action");
+        }
         let weak = dialog.downgrade();
         enter.connect_clicked(move |_| {
             if let Some(d) = weak.upgrade() {
@@ -199,7 +229,6 @@ pub fn present_sheet() {
         buttons.append(&enter);
     }
     let not_now = gtk::Button::with_label(&tr("Not Now"));
-    not_now.add_css_class("pill");
     let weak = dialog.downgrade();
     not_now.connect_clicked(move |_| {
         if let Some(d) = weak.upgrade() {
@@ -230,9 +259,10 @@ pub fn present_sheet() {
     dialog.present(parent.as_ref());
 }
 
-/// Enter Code: the code, Cancel and Activate. Activate reads "Checking…"
-/// while the core reads the list; a refused code says why and stays open; an
-/// accepted one closes it with "Jellyfesh Pro is on."
+/// Enter Code: the code, what it sends, Cancel and Activate. Activate reads
+/// "Checking…" while the core reads the list; a refused code says why and
+/// stays open; an accepted one closes it with "Jellyfesh Pro is on.", or, when
+/// this device has to be signed in for it, for the dialog that offers that.
 pub fn enter_code() {
     let a = app();
     let dialog = adw::Dialog::builder()
@@ -259,12 +289,26 @@ pub fn enter_code() {
     body.append(&label);
     body.append(&entry);
     body.append(&problem);
+    // Read before the code is entered: what checking it sends. The list may
+    // name a server while this is open.
+    let note = gtk::Label::builder().xalign(0.0).wrap(true).build();
+    note.add_css_class("dim-label");
+    let show_note = {
+        let note = note.downgrade();
+        move || {
+            let text = pro::sent(&app().pro.borrow()).map(sent_text);
+            if let Some(note) = note.upgrade() {
+                note.set_visible(text.is_some());
+                note.set_label(&text.unwrap_or_default());
+            }
+        }
+    };
+    show_note();
+    body.append(&note);
     let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     buttons.set_halign(gtk::Align::End);
     let cancel = gtk::Button::with_label(&tr("Cancel"));
-    cancel.add_css_class("pill");
     let activate = gtk::Button::with_label(&tr("Activate"));
-    activate.add_css_class("pill");
     activate.add_css_class("suggested-action");
     activate.set_sensitive(false);
     buttons.append(&cancel);
@@ -320,6 +364,7 @@ pub fn enter_code() {
         if !matches!(change, Change::Pro) {
             return;
         }
+        show_note();
         let Some(at) = sent.get() else { return };
         let state = app().pro.borrow().clone();
         match pro::entry(&state, at) {
@@ -330,6 +375,13 @@ pub fn enter_code() {
                 if let Some(d) = weak.upgrade() {
                     d.close();
                 }
+            }
+            Entry::SignIn => {
+                sent.set(None);
+                if let Some(d) = weak.upgrade() {
+                    d.close();
+                }
+                crate::ui::prosignin::present();
             }
             Entry::Refused(error) => {
                 sent.set(None);

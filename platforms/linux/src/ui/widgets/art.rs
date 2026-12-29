@@ -98,7 +98,6 @@ mod imp {
             let corner = graphene::Size::new(radius, radius);
             let rounded = gsk::RoundedRect::new(bounds, corner, corner, corner, corner);
             if let Some(texture) = self.texture.borrow().as_ref() {
-                snapshot.push_rounded_clip(&rounded);
                 // Cover: fill the square, crop the longer side.
                 let (tw, th) = (texture.width() as f32, texture.height() as f32);
                 let scale = (side / tw).max(side / th);
@@ -109,8 +108,7 @@ mod imp {
                     dw,
                     dh,
                 );
-                snapshot.append_scaled_texture(texture, gsk::ScalingFilter::Trilinear, &rect);
-                snapshot.pop();
+                super::append_clipped(snapshot, &rounded, texture, &rect);
             } else {
                 // A placeholder note in the CSS colour, at a third of the side.
                 let glyph = side / 3.0;
@@ -154,18 +152,21 @@ mod imp {
             let label = side * super::LABEL;
             let at = (side - label) / 2.0;
             let label_rect = graphene::Rect::new(at, at, label, label);
-            snapshot.push_rounded_clip(&super::circle(&label_rect));
+            let label_clip = super::circle(&label_rect);
             match self.texture.borrow().as_ref() {
                 Some(texture) => {
                     let (tw, th) = (texture.width() as f32, texture.height() as f32);
                     let scale = (label / tw).max(label / th);
                     let (dw, dh) = (tw * scale, th * scale);
                     let rect = graphene::Rect::new(at + (label - dw) / 2.0, at + (label - dh) / 2.0, dw, dh);
-                    snapshot.append_scaled_texture(texture, gsk::ScalingFilter::Trilinear, &rect);
+                    super::append_clipped(snapshot, &label_clip, texture, &rect);
                 }
-                None => snapshot.append_color(&super::LABEL_EMPTY, &label_rect),
+                None => {
+                    snapshot.push_rounded_clip(&label_clip);
+                    snapshot.append_color(&super::LABEL_EMPTY, &label_rect);
+                    snapshot.pop();
+                }
             }
-            snapshot.pop();
             // The spindle hole.
             let hole = side * super::HOLE;
             let hole_rect = graphene::Rect::new((side - hole) / 2.0, (side - hole) / 2.0, hole, hole);
@@ -198,6 +199,23 @@ const GROOVE_ALPHA: f32 = jf_tokens::vinyl::GROOVE_ALPHA;
 const DISC: gdk::RGBA = gdk::RGBA::new(0x14 as f32 / 255.0, 0x14 as f32 / 255.0, 0x16 as f32 / 255.0, 1.0);
 /// The label before the cover arrives.
 const LABEL_EMPTY: gdk::RGBA = gdk::RGBA::new(0.24, 0.24, 0.26, 1.0);
+
+/// The picture at `rect`, inside `clip`.
+fn append_clipped(
+    snapshot: &gtk::Snapshot,
+    clip: &gsk::RoundedRect,
+    texture: &gdk::Texture,
+    rect: &graphene::Rect,
+) {
+    snapshot.push_rounded_clip(clip);
+    snapshot.append_scaled_texture(texture, gsk::ScalingFilter::Trilinear, rect);
+    // GTK 4.14's older GL renderer, the one without a graphics card, keeps the
+    // scaled picture under the key of what a clip holds, and took it, square,
+    // for the clipped one when only a part of a cover was drawn again. With a
+    // second node the clip holds a container, whose key is its own.
+    snapshot.append_color(&gdk::RGBA::TRANSPARENT, rect);
+    snapshot.pop();
+}
 
 /// A circle filling `rect` (a square), as a rounded clip.
 fn circle(rect: &graphene::Rect) -> gsk::RoundedRect {

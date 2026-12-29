@@ -137,7 +137,8 @@ struct VinylRecordView: View {
                 .rotationEffect(.degrees(spin.angle(at: context.date)))
         }
         .frame(width: size, height: size)
-        .elevation(Tokens.Elevation.shadow3)
+        // Behind the record, not around it: it turns, and its shadow stays as it is.
+        .background { ShapeShadow(shape: Circle(), shadow: Tokens.Elevation.shadow3) }
         .onChange(of: turning, initial: true) { _, now in
             spin.setTurning(now, at: Date())
         }

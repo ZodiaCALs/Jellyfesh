@@ -17,12 +17,12 @@ use crate::logic::library;
 use crate::ui::convert;
 use crate::ui::i18n::{tr, trf, trn};
 use crate::ui::models::{Item, ItemData, Kind};
-use crate::ui::pages::{frame, heading, pill, scroller};
-use crate::ui::rows::{Card, ListRow, RowStyle};
+use crate::ui::pages::{frame, heading, scroller};
+use crate::ui::rows::{Card, ListRow, RowStyle, from_the_start};
 use crate::ui::state::{Change, app, spawn};
 use crate::ui::thumbs::ArtKey;
 use crate::ui::widgets::art::Art;
-use crate::ui::widgets::glyph;
+use crate::ui::widgets::buttons::{self, Circle, pill};
 use crate::ui::widgets::maxwidth::MaxWidth;
 use crate::ui::{actions, window};
 
@@ -73,8 +73,8 @@ impl Header {
             .accessible_role(gtk::AccessibleRole::Heading)
             .build();
         title.add_css_class("detail-title");
+        from_the_start(&title);
         let subtitle = gtk::Button::builder().halign(gtk::Align::Start).build();
-        subtitle.add_css_class("flat");
         subtitle.add_css_class("detail-subtitle");
         let meta = gtk::Label::new(None);
         meta.set_xalign(0.0);
@@ -83,14 +83,8 @@ impl Header {
         buttons.add_css_class("detail-buttons");
         let play = pill(&tr("Play"), "play", true);
         let shuffle = pill(&tr("Shuffle"), "shuffle", false);
-        shuffle.add_css_class("glass-pill");
-        let more = gtk::MenuButton::builder()
-            .child(&glyph::Glyph::new("more", 20))
-            .tooltip_text(tr("More"))
-            .build();
-        more.add_css_class("circular");
-        more.add_css_class("flat");
-        more.update_property(&[gtk::accessible::Property::Label(&tr("More"))]);
+        let more = buttons::icon_menu(Circle::Page, "more", &tr("More"));
+        more.add_css_class("raised");
         buttons.append(&play);
         buttons.append(&shuffle);
         buttons.append(&more);

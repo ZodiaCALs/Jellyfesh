@@ -2,7 +2,8 @@
   // The bar a page shows while new looks are tried (ADR-0046): "Trying a new look." with Undo and
   // Keep. Keep saves the trial, or opens the Pro sheet when it tries a Pro look while Pro is off (the
   // trial is kept once a code turns Pro on). Settings › Appearance keeps it at the top of the page
-  // while it scrolls; Customize's sheet shows it at its foot, in place of Save.
+  // while it scrolls; Customize's sheet at its foot, in place of Save, so that the setting being changed
+  // stays under the pointer as the bar comes.
   import { useApp } from '../lib/app';
   import { t } from '../lib/i18n/index.svelte';
   import { barNote } from '../lib/state/trial.svelte';
@@ -29,8 +30,8 @@
       <span class="note">{note === 'needs-pro' ? t('Keeping it needs Jellyfesh Pro.') : t('Keep it, or Undo to go back.')}</span>
     </p>
     <div class="actions">
-      <button type="button" class="secondary" onclick={undo}>{t('Undo')}</button>
-      <button type="button" class="primary" onclick={() => void keep()}>{t('Keep')}</button>
+      <button type="button" class="pill quiet" onclick={undo}>{t('Undo')}</button>
+      <button type="button" class="pill primary" onclick={() => void keep()}>{t('Keep')}</button>
     </div>
   </div>
 {/if}
@@ -38,7 +39,8 @@
 <style>
   .trial-bar {
     position: sticky;
-    top: var(--jf-space-s2);
+    /* Clear of the top bar, where the places are in it. */
+    top: calc(var(--roof, 0px) + var(--jf-space-s2));
     z-index: 5;
     display: flex;
     flex-wrap: wrap;
@@ -55,9 +57,17 @@
       var(--jf-elevation-shadow-1);
   }
   .trial-bar.in-sheet {
-    position: static;
+    top: auto;
+    bottom: 0;
     margin: var(--jf-space-s4) 0 0;
-    box-shadow: inset 0 0 0 1px var(--jf-glass-edge);
+    background: linear-gradient(var(--jf-accent-soft), var(--jf-accent-soft)) var(--jf-cloud);
+  }
+  /* Nothing scrolls by between it and the sheet's edge. */
+  .trial-bar.in-sheet::after {
+    content: '';
+    position: absolute;
+    inset: 100% 0 calc(-1 * var(--jf-space-s6));
+    background: var(--jf-cloud);
   }
   .words {
     display: flex;
@@ -74,28 +84,5 @@
     display: flex;
     gap: var(--jf-space-s2);
     margin-left: auto;
-  }
-  .primary,
-  .secondary {
-    min-height: 40px;
-    padding: 0 var(--jf-space-s4);
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .primary {
-    background: var(--jf-accent);
-    color: var(--jf-on-accent);
-  }
-  .secondary {
-    background: var(--jf-fill);
-    color: var(--jf-ink-90);
-  }
-  .primary:focus-visible,
-  .secondary:focus-visible {
-    outline: none;
-    box-shadow: var(--jf-elevation-focus);
   }
 </style>

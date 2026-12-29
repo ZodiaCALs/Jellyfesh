@@ -68,9 +68,7 @@ impl ImportSheet {
         let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
         buttons.set_halign(gtk::Align::End);
         let cancel = gtk::Button::with_label(&tr("Cancel"));
-        cancel.add_css_class("pill");
         let done = gtk::Button::with_label(&tr("Done"));
-        done.add_css_class("pill");
         done.add_css_class("suggested-action");
         done.set_visible(false);
         buttons.append(&cancel);

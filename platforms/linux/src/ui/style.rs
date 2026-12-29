@@ -54,12 +54,19 @@ const CROSSFADE_STEPS: f64 = 12.0;
 pub struct Style {
     /// style.css and controls-d.css: the build's, or expanded with the look.
     sheets: Vec<(gtk::CssProvider, &'static str, &'static str)>,
+    /// The text they give no size, at the look's (`logic::look::text_css`).
+    texts: gtk::CssProvider,
     /// The look the sheets were last made for.
     look_key: RefCell<String>,
     tokens: RefCell<Option<serde_json::Value>>,
     theme: gtk::CssProvider,
     glass: gtk::CssProvider,
     glass_on: Cell<bool>,
+    /// Where short messages stand, which the player on screen says.
+    messages: gtk::CssProvider,
+    messages_bottom: Cell<i32>,
+    /// The renderer in use would draw tinted shadows as glows.
+    black_shadows: Cell<bool>,
     shown: RefCell<Colors>,
     from: RefCell<Colors>,
     target: RefCell<Colors>,
@@ -159,6 +166,8 @@ pub fn load() {
         return;
     };
     let priority = gtk::STYLE_PROVIDER_PRIORITY_APPLICATION;
+    let texts = gtk::CssProvider::new();
+    gtk::style_context_add_provider_for_display(&display, &texts, priority - 1);
     let mut sheets = Vec::new();
     for (name, css, template) in [
         ("style.css", STYLE_CSS, STYLE_TEMPLATE),
@@ -179,13 +188,19 @@ pub fn load() {
     glass.connect_parsing_error(|_, section, error| {
         tracing::warn!("glass-live.css: {} at {}", error, section.to_str());
     });
+    let messages = gtk::CssProvider::new();
+    gtk::style_context_add_provider_for_display(&display, &messages, priority);
     let s = Rc::new(Style {
         sheets,
+        texts,
         look_key: RefCell::new(String::new()),
         tokens: RefCell::new(None),
         theme: theme_provider,
         glass,
         glass_on: Cell::new(false),
+        messages,
+        messages_bottom: Cell::new(0),
+        black_shadows: Cell::new(false),
         shown: RefCell::new(Colors::new()),
         from: RefCell::new(Colors::new()),
         target: RefCell::new(Colors::new()),
@@ -204,6 +219,28 @@ pub fn load() {
     });
     if let Some(settings) = gtk::Settings::default() {
         settings.connect_gtk_enable_animations_notify(|_| apply_glass());
+        know_text_size(&settings);
+    }
+}
+
+/// On Wayland GTK takes the text size from the desktop's settings, and does
+/// not know it on a desktop without them (a plain compositor, without GNOME's
+/// schemas or a portal that has them). libadwaita counts columns and
+/// breakpoints in it, so every column had no width there: it gets what the
+/// text is drawn with then, 96 dots per inch.
+fn know_text_size(settings: &gtk::Settings) {
+    if settings.gtk_xft_dpi() <= 0 {
+        settings.set_gtk_xft_dpi(96 * 1024);
+    }
+}
+
+/// Has short messages (`layout::message_bottom`) stand this far above the
+/// window's bottom edge.
+pub fn place_messages(bottom: i32) {
+    let s = style();
+    if s.messages_bottom.replace(bottom) != bottom {
+        s.messages
+            .load_from_string(&format!("toast {{ margin-bottom: {bottom}px; }}"));
     }
 }
 
@@ -282,9 +319,25 @@ pub fn theme_for(app: &App, dark: bool) -> jf_core::Theme {
 /// for the Transparency setting (also for previews of the other appearance
 /// in Settings).
 pub fn colors_for(app: &App, dark: bool) -> Colors {
-    crate::logic::look::styled_theme(&theme_for(app, dark), &app.look.borrow())
+    let colors = crate::logic::look::styled_theme(&theme_for(app, dark), &app.look.borrow())
         .with_transparency(transparency(app))
-        .colors
+        .colors;
+    if style().black_shadows.get() {
+        theme::black_shadows(colors)
+    } else {
+        colors
+    }
+}
+
+/// Goes by the renderer GTK chose for `window`, which has one now, for the
+/// shadows' colours (`theme::shadows_glow`).
+pub fn meet_renderer(window: &impl IsA<gtk::Native>) {
+    let renderer = window.renderer().map(|r| r.type_().name()).unwrap_or_default();
+    let gtk = (gtk::major_version(), gtk::minor_version(), gtk::micro_version());
+    let black = theme::shadows_glow(gtk, renderer);
+    if style().black_shadows.replace(black) != black {
+        apply_theme(false);
+    }
 }
 
 /// The font families Pango knows on this computer (fontconfig's), read once:
@@ -358,8 +411,8 @@ pub fn apply_glass() {
     s.glass_on.set(on);
 }
 
-/// Applies the look's shapes, glass, aurora, type, density and lyrics
-/// weight (ADR-0020): the stylesheets are expanded again from their
+/// Applies the look's shapes, glass, aurora, type, density and the lyrics'
+/// weight and highlight (ADR-0020): the stylesheets are expanded again from their
 /// templates and the design tokens with the look, or are the build's own
 /// while it is not customized. The glass's alpha follows in the theme.
 pub fn apply_look() {
@@ -367,7 +420,7 @@ pub fn apply_look() {
     let look = app.look.borrow().clone();
     let s = style();
     let key = format!(
-        "{} {} {} {} {:?} {} {:?} {:?} {:?} {:?}",
+        "{} {} {} {} {:?} {} {:?} {:?} {:?} {:?} {:?}",
         look.customized,
         look.corner_scale,
         look.glass,
@@ -376,6 +429,7 @@ pub fn apply_look() {
         look.text_scale,
         look.density,
         look.lyrics_weight,
+        look.lyrics_highlight,
         look.font_family,
         look.glass_style
     );
@@ -383,6 +437,7 @@ pub fn apply_look() {
         return;
     }
     *s.look_key.borrow_mut() = key;
+    s.texts.load_from_string(&crate::logic::look::text_css(&look));
     for (provider, built, template) in &s.sheets {
         provider.load_from_string(&s.sheet_for(built, template));
     }
