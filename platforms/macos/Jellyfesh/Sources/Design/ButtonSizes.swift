@@ -38,7 +38,7 @@ enum PillSize: CaseIterable {
     var chevron: CGFloat { 10 }
 }
 
-/// An icon button: a circle, and the glyph in it.
+/// An icon button: a circle, and the glyph in it. The mini player's are the core's (`MiniWindowSpec`).
 enum CircleSize: CaseIterable {
     /// Previous, next and the heart on Now Playing's stage, and the capsule's play and next.
     case large
@@ -46,9 +46,9 @@ enum CircleSize: CaseIterable {
     case bar
     /// Beside a page's pills, as high as they are: Refresh and More.
     case page
-    /// The heart in rows and in the player bar, and the mini player's previous and next.
+    /// The heart in rows and in the player bar.
     case medium
-    /// In rows, on cards, in notices and headings, and what closes a small window.
+    /// In rows, on cards, in notices and headings.
     case small
 
     var side: CGFloat {
