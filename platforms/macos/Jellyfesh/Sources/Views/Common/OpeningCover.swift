@@ -139,6 +139,10 @@ final class OpeningCoverView: NSView {
 
     // MARK: Layout
 
+    /// The top left is the origin, as on the icon's canvas. AppKit turns the layers over by this: what they are
+    /// told themselves does not last.
+    override var isFlipped: Bool { true }
+
     override func layout() {
         super.layout()
         arrange()
@@ -177,8 +181,6 @@ final class OpeningCoverView: NSView {
     private func arrange() {
         guard bounds.width > 0, bounds.height > 0 else { return }
         Self.quietly {
-            // As the icon's canvas has it.
-            root.turnDown()
             cover.frame = bounds
             group.position = CGPoint(x: bounds.midX, y: bounds.midY)
         }
@@ -425,14 +427,6 @@ final class OpeningCoverView: NSView {
     private static func color(_ rgba: UInt32, times share: CGFloat = 1) -> CGColor {
         CGColor(srgbRed: CGFloat((rgba >> 24) & 0xFF) / 255, green: CGFloat((rgba >> 16) & 0xFF) / 255,
                 blue: CGFloat((rgba >> 8) & 0xFF) / 255, alpha: CGFloat(rgba & 0xFF) / 255 * share)
-    }
-}
-
-extension CALayer {
-    /// Has its y go down from the top left corner, in whatever views it is: a flipped one above it (SwiftUI's
-    /// are) has turned it over already. For a layer that is in a window.
-    func turnDown() {
-        if !contentsAreFlipped() { isGeometryFlipped.toggle() }
     }
 }
 

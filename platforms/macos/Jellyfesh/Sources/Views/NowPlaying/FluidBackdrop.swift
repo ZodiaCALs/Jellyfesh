@@ -62,24 +62,13 @@ final class FluidLayerView: NSView {
     /// Clicks go to what is drawn over the backdrop.
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-    override func viewDidMoveToWindow() {
-        super.viewDidMoveToWindow()
-        turnDown()
-    }
+    /// The top left is the origin, as of the core's shares. AppKit turns the layers over by this: what they are
+    /// told themselves does not last.
+    override var isFlipped: Bool { true }
 
     override func layout() {
         super.layout()
-        turnDown()
         if bounds.size != laidOut { build() }
-    }
-
-    /// Top-left origin, as the core's shares are.
-    private func turnDown() {
-        guard window != nil else { return }
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        root.turnDown()
-        CATransaction.commit()
     }
 
     override func setFrameSize(_ newSize: NSSize) {
