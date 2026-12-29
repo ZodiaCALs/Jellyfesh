@@ -80,6 +80,10 @@
 
             <!-- At the top, floating: the way back, the segments and the mini player. -->
             <Grid x:Name="TopBar" Padding="24,14,24,0" ColumnSpacing="12">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
@@ -98,7 +102,7 @@
                         <TextBlock x:Uid="NowPlaying_Library" VerticalAlignment="Center" Text="Library" />
                     </StackPanel>
                 </Button>
-                <Border Grid.Column="1" Style="{StaticResource JfStageSegmentTrackStyle}">
+                <Border x:Name="SegmentTrack" Grid.Column="1" HorizontalAlignment="Center" Style="{StaticResource JfStageSegmentTrackStyle}">
                     <StackPanel x:Name="Segments" x:Uid="NowPlaying_Views" AutomationProperties.Name="Now Playing Views" Orientation="Horizontal">
                         <RadioButton x:Name="PlayerTab" x:Uid="NowPlaying_PlayerTab" Checked="OnViewChecked" Content="Player" GroupName="NowPlayingViews" Style="{StaticResource JfSegmentStyle}" Visibility="Collapsed" />
                         <RadioButton x:Name="LyricsTab" x:Uid="NowPlaying_LyricsTab" Checked="OnViewChecked" Content="Lyrics" GroupName="NowPlayingViews" IsChecked="True" Style="{StaticResource JfSegmentStyle}" />
@@ -143,7 +147,7 @@
             </Grid>
 
             <!-- The artwork and the lyrics, queue or info beside it (one at a time when narrow). -->
-            <Grid x:Name="Body" Grid.Row="1" Padding="64,24,48,24" ColumnSpacing="56">
+            <Grid x:Name="Body" Grid.Row="1" Padding="64,24,48,24" ColumnSpacing="56" SizeChanged="OnBodySizeChanged">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition x:Name="PlayerColumn" Width="Auto" />
                     <ColumnDefinition x:Name="SideColumn" Width="*" />
