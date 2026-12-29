@@ -707,5 +707,10 @@
   "Shelves": "シェルフ",
   "Compact": "コンパクト",
   "Where the places are in a wide window.": "広いウインドウで、各画面への入口を置く場所です。",
-  "Compact shows more of your music at once.": "「コンパクト」にすると、一度により多くの音楽を表示します。"
+  "Compact shows more of your music at once.": "「コンパクト」にすると、一度により多くの音楽を表示します。",
+  "Card": "カード",
+  "Bar": "バー",
+  "mini|Size": "サイズ",
+  "Drag the mini player’s edge for any other size.": "ミニプレーヤーの端をドラッグすると、好きな大きさにできます。",
+  "Open Jellyfesh": "Jellyfesh を開く"
 }

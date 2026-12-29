@@ -1,10 +1,18 @@
 <script lang="ts">
-  // The mini player's window (ADR-0026 §4; drawn into a Document Picture-in-Picture window by
-  // MiniPlayerWindow): the cover, the title and the artist, previous, play and next, the line being
-  // sung (word by word, with timed lyrics; Settings › Appearance › Mini Player › Show Lyrics Line),
-  // and the progress as a straight line along the bottom.
-  // Nothing runs per frame: the line moves by device pixels and the lyric line at the next word,
-  // and both sleep while the window is hidden. Its own button closes it.
+  // The mini player's window (ADR-0026 §4, ADR-0049; docs/ui.md, "The mini player"), drawn into a
+  // Document Picture-in-Picture window by MiniPlayerWindow, in one of three layouts: Card, the cover with
+  // the lines and the buttons beside it; Cover, the cover alone, whose lines and buttons show over a dark
+  // veil at its foot while the pointer is on the window or the keyboard's focus in it; Bar, one thin row.
+  // Every length is the core's (`mini_window`), for the size the window has: nothing here has a number of
+  // its own for them. The window's corners are the browser's.
+  //
+  // The line being sung (word by word, with timed lyrics; Show Lyrics Line) has a row of its own where
+  // there is room for three, and else the artist's. A click on the cover opens Jellyfesh, in the Cover
+  // layout a double click. Close always shows. A secondary click, a long press or the menu key opens the
+  // window's menu (MiniMenu.svelte).
+  //
+  // Nothing runs per frame: the progress line moves by device pixels and the lyric line at the next word,
+  // and both sleep while the window is hidden.
   import { untrack } from 'svelte';
   import Icon from '../components/Icon.svelte';
   import LyricsBarLine from '../components/LyricsBarLine.svelte';
@@ -13,14 +21,19 @@
   import { nextDrawUs } from '../lib/drawing/steps';
   import { Ticker } from '../lib/drawing/ticker';
   import { t } from '../lib/i18n/index.svelte';
+  import { focusPage } from '../lib/pip';
   import { LyricsBarClock, timedLyrics } from '../lib/state/lyricsBar.svelte';
+  import MiniMenu from './MiniMenu.svelte';
 
   let { app, win, onclose }: { app: App; win: Window; onclose: () => void } = $props();
   // The window is made for one app and closed with it.
   // svelte-ignore state_referenced_locally
-  const { player, theme, settings } = app;
+  const { player, theme, miniPlayer } = app;
   const hidden = () => win.document.visibilityState === 'hidden';
   const row = $derived(player.current);
+  const w = $derived(miniPlayer.drawn ?? app.look.value.mini_window);
+  const title = $derived(row?.title ?? t('Nothing Playing'));
+  const artist = $derived(row ? (row.artist ?? t('Unknown Artist')) : t('Pick a song, an album or a playlist.'));
 
   // The progress line.
   let fraction = $state(0);
@@ -55,11 +68,9 @@
     return () => observer.disconnect();
   });
 
-  // The line being sung, with timed lyrics, unless Show Lyrics Line is off.
+  // The line being sung, with timed lyrics, where the window has a place for it.
   const clock = new LyricsBarClock(hidden);
-  const lyrics = $derived(
-    settings.value.mini_player.show_lyrics_line && player.lyrics.status === 'ready' ? timedLyrics(player.lyrics.lyrics) : null,
-  );
+  const lyrics = $derived(w.lyrics && player.lyrics.status === 'ready' ? timedLyrics(player.lyrics.lyrics) : null);
   $effect(() => {
     const followed = lyrics;
     const anchor = player.anchor;
@@ -81,77 +92,181 @@
   $effect(() => {
     win.document.title = row ? row.title : t('Mini Player');
   });
+
+  let menu = $state(false);
+  /** Where the focus was when the menu opened. */
+  let before: HTMLElement | null = null;
+  function openMenu(event: Event) {
+    event.preventDefault();
+    if (menu) return;
+    before = win.document.activeElement as HTMLElement | null;
+    menu = true;
+  }
+  function closeMenu() {
+    menu = false;
+    const to = before;
+    // Once the window under the menu can take the focus again.
+    requestAnimationFrame(() => to?.focus());
+  }
+
+  /** The drawings fill three quarters of their boxes (controls.css). */
+  const box = (drawn: number) => Math.round((drawn * 4) / 3);
 </script>
 
-<div class="mini" role="region" aria-label={t('Mini Player')}>
-  <span class="cover">
-    {#if theme.artwork}
-      <img src={theme.artwork} alt="" referrerpolicy="no-referrer" />
+{#snippet picture()}
+  {#if theme.artwork}
+    <img src={theme.artwork} alt="" referrerpolicy="no-referrer" draggable="false" />
+  {:else}
+    <span class="placeholder" aria-hidden="true"><Icon name="note" size={Math.round(w.cover * 0.36)} /></span>
+  {/if}
+{/snippet}
+
+{#snippet lines()}
+  <div class="lines">
+    {#if w.lines === 'one'}
+      <p class="title">{title}<span class="by">{` · ${artist}`}</span></p>
     {:else}
-      <span class="placeholder" aria-hidden="true"><Icon name="note" size={36} /></span>
-    {/if}
-  </span>
-  <div class="side">
-    <div class="titles">
-      <p class="title">{row?.title ?? t('Nothing Playing')}</p>
-      <p class="artist">{row ? (row.artist ?? t('Unknown Artist')) : t('Pick a song, an album or a playlist.')}</p>
-    </div>
-    <div class="controls">
-      <button class="icon-button in-mini" aria-label={t('Previous')} title={t('Previous')} disabled={!row} onclick={() => player.previous()}>
-        <Icon name="previous" />
-      </button>
-      <button
-        class="play-button"
-        aria-label={player.playing ? t('Pause') : t('Play')}
-        title={t('Play or pause')}
-        disabled={!row}
-        onclick={() => player.toggle()}
-      >
-        <PlayGlyph playing={player.playing} size={22} />
-      </button>
-      <button class="icon-button in-mini" aria-label={t('Next')} title={t('Next')} disabled={!row} onclick={() => player.next()}>
-        <Icon name="next" />
-      </button>
-    </div>
-    <!-- Its row is there from the start of a song with timed lyrics, so nothing moves when the
-         first line begins. -->
-    {#if lyrics}
-      <p class="lyric"><LyricsBarLine {clock} reduced={theme.reducedMotion} /></p>
+      <p class="title">{title}</p>
+      {#if lyrics && w.lines === 'two' && clock.line}
+        <p class="lyric second"><LyricsBarLine {clock} reduced={theme.reducedMotion} /></p>
+      {:else}
+        <p class="artist second">{artist}</p>
+      {/if}
+      <!-- Its row is there from the start of a song with timed lyrics, so nothing moves when the first
+           line begins. -->
+      {#if lyrics && w.lines === 'three'}
+        <p class="lyric"><LyricsBarLine {clock} reduced={theme.reducedMotion} /></p>
+      {/if}
     {/if}
   </div>
-  <button class="icon-button in-row close" aria-label={t('Close Mini Player')} title={t('Close Mini Player')} onclick={onclose}>
-    <Icon name="close" />
+{/snippet}
+
+{#snippet buttons()}
+  <div class="controls">
+    {@render skip('previous', t('Previous'), () => player.previous())}
+    <button
+      class="play-button"
+      style:--size="{w.play}px"
+      aria-label={player.playing ? t('Pause') : t('Play')}
+      title={t('Play or pause')}
+      disabled={!row}
+      onclick={() => player.toggle()}
+    >
+      <PlayGlyph playing={player.playing} size={box(w.glyph)} />
+    </button>
+    {@render skip('next', t('Next'), () => player.next())}
+  </div>
+{/snippet}
+
+{#snippet skip(icon: string, name: string, act: () => void)}
+  <button
+    class="icon-button in-mini"
+    style:--size="{w.skip}px"
+    style:--glyph="{box(w.glyph)}px"
+    aria-label={name}
+    title={name}
+    disabled={!row}
+    onclick={act}
+  >
+    <Icon name={icon} />
   </button>
-  <span class="progress" bind:this={line} aria-hidden="true">
-    <span class="played" style:translate="{(fraction - 1) * 100}% 0"></span>
-  </span>
+{/snippet}
+
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<div
+  class="window"
+  role="region"
+  aria-label={t('Mini Player')}
+  oncontextmenu={openMenu}
+  style:--width="{w.width}px"
+  style:--height="{w.height}px"
+  style:--padding="{w.padding}px"
+  style:--end-padding="{w.end_padding}px"
+  style:--inset="{w.inset}px"
+  style:--cover="{w.cover}px"
+  style:--cover-corner="{w.cover_corner}px"
+  style:--gap="{w.gap}px"
+  style:--title="{w.title}px"
+  style:--second="{w.second}px"
+  style:--lyric="{w.lyric}px"
+  style:--close="{w.close}px"
+  style:--line="{w.progress_width}px"
+  style:--line-inset="{w.progress_inset}px"
+>
+  <div class="mini {w.layout}-layout" inert={menu}>
+    {#if w.layout === 'cover'}
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <div class="cover" ondblclick={focusPage}>{@render picture()}</div>
+      <div class="over">{@render lines()}{@render buttons()}</div>
+    {:else}
+      <button class="cover" aria-label={t('Open Jellyfesh')} title={t('Open Jellyfesh')} onclick={focusPage}>{@render picture()}</button>
+      {#if w.layout === 'card'}
+        <div class="side">{@render lines()}{@render buttons()}</div>
+      {:else}
+        {@render lines()}{@render buttons()}
+      {/if}
+    {/if}
+    <span class="progress" bind:this={line} aria-hidden="true">
+      <span class="played" style:translate="{(fraction - 1) * 100}% 0"></span>
+    </span>
+    <button
+      class="icon-button in-mini close"
+      class:on-cover={w.layout === 'cover'}
+      style:--size="{w.close}px"
+      style:--glyph="14px"
+      aria-label={t('Close Mini Player')}
+      title={t('Close Mini Player')}
+      onclick={onclose}
+    >
+      <Icon name="close" />
+    </button>
+  </div>
+  {#if menu}<MiniMenu {app} onopen={focusPage} onquit={onclose} onclose={closeMenu} />{/if}
 </div>
 
 <style>
+  /* What the browser's window has beyond the size the layout can have stays empty around it. */
+  .window {
+    position: relative;
+    display: grid;
+    place-items: center;
+    height: 100%;
+    overflow: hidden;
+    background: var(--jf-cloud);
+  }
   .mini {
     position: relative;
     box-sizing: border-box;
     display: flex;
+    gap: var(--gap);
+    width: var(--width);
+    height: var(--height);
+    padding: var(--padding) var(--end-padding) 0 var(--padding);
+  }
+  .bar-layout {
     align-items: center;
-    gap: 14px;
-    height: 100%;
-    padding: 12px 14px 14px 12px;
-    overflow: hidden;
-    background: var(--jf-cloud);
+    padding-block: 0;
   }
   .cover {
     position: relative;
     flex: none;
-    width: 104px;
-    height: 104px;
-    max-height: 100%;
-    aspect-ratio: 1;
+    width: var(--cover);
+    height: var(--cover);
+    padding: 0;
     overflow: hidden;
-    border-radius: var(--jf-radius-r-lg, 12px);
+    border: 0;
+    border-radius: var(--cover-corner);
     background: linear-gradient(135deg, var(--jf-aurora-1), var(--jf-aurora-2));
+  }
+  button.cover {
+    cursor: pointer;
     box-shadow:
       inset 0 0 0 1px var(--jf-line-soft),
       var(--jf-elevation-shadow-1);
+  }
+  button.cover:focus-visible {
+    outline: none;
+    box-shadow: var(--jf-elevation-focus);
   }
   .cover img {
     position: absolute;
@@ -167,16 +282,20 @@
     place-items: center;
     color: var(--jf-ink-30);
   }
+  /* Beside the cover, as high as it: the lines at its top, the buttons at its foot. */
   .side {
-    flex: 1;
-    min-width: 0;
     display: flex;
+    flex: 1;
     flex-direction: column;
-    gap: 6px;
-  }
-  .titles {
+    justify-content: space-between;
     min-width: 0;
-    padding-inline-end: 28px;
+    height: var(--cover);
+  }
+  .lines {
+    min-width: 0;
+  }
+  .bar-layout .lines {
+    flex: 1;
   }
   p {
     margin: 0;
@@ -186,38 +305,58 @@
     white-space: nowrap;
   }
   .title {
-    font-size: calc(15px * var(--jf-text-scale, 1));
-    font-weight: 700;
+    font-size: calc(var(--title) * var(--jf-text-scale, 1));
+    line-height: 1.2;
+    font-weight: 600;
     color: var(--jf-ink-90);
   }
-  .artist {
-    font-size: calc(13px * var(--jf-text-scale, 1));
+  /* The title keeps clear of Close in the corner. */
+  .card-layout .title {
+    padding-inline-end: max(0px, calc(var(--jf-space-s3) + var(--close) - var(--end-padding)));
+  }
+  .artist,
+  .by {
+    font-size: calc(var(--second) * var(--jf-text-scale, 1));
+    font-weight: 400;
     color: var(--jf-ink-70);
+  }
+  .second {
+    line-height: 1.2;
+  }
+  .lyric {
+    font-size: calc(var(--lyric) * var(--jf-text-scale, 1));
+    font-weight: 600;
+  }
+  .lyric:not(.second) {
+    min-height: 1.35em;
+    line-height: 1.35;
   }
   .controls {
     display: flex;
+    flex: none;
     align-items: center;
-    gap: 4px;
+    gap: var(--jf-space-s1);
   }
-  .lyric {
-    font-size: calc(14px * var(--jf-text-scale, 1));
-    font-weight: 600;
-    line-height: 1.4;
-    min-height: 1.4em;
+  .controls .icon-button {
+    color: var(--jf-ink-90);
   }
   .close {
     position: absolute;
-    top: 8px;
-    inset-inline-end: 8px;
+    top: var(--jf-space-s2);
+    inset-inline-end: var(--jf-space-s2);
   }
-  /* The progress: a straight 2 px line along the bottom edge, inset from its corners. */
+  .bar-layout .close {
+    top: calc(50% - var(--close) / 2);
+    inset-inline-end: calc(var(--end-padding) - var(--close) - 4px);
+  }
+  /* The progress: a straight line along the bottom edge, inset from its corners. */
   .progress {
     position: absolute;
-    bottom: 5px;
-    inset-inline: 12px;
-    height: 2px;
+    bottom: 2px;
+    inset-inline: var(--line-inset);
+    height: var(--line);
     overflow: hidden;
-    border-radius: 1px;
+    border-radius: var(--jf-radius-r-full);
     background: var(--jf-ink-10);
   }
   .played {
@@ -225,5 +364,53 @@
     inset: 0;
     border-radius: inherit;
     background: var(--jf-ink-70);
+  }
+
+  /* Cover: the window is the cover, to its corners, which are the browser's. What lies over it is white on
+     a dark veil in every theme. */
+  .cover-layout {
+    padding: 0;
+  }
+  .cover-layout .cover {
+    border-radius: 0;
+  }
+  .over {
+    position: absolute;
+    inset: auto 0 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: calc(var(--inset) / 2);
+    padding: calc(var(--inset) * 3) var(--inset) var(--inset);
+    background: linear-gradient(
+      to top,
+      rgb(0 0 0 / var(--jf-mini-window-scrim)) calc(100% - var(--inset) * 3),
+      transparent
+    );
+    text-align: center;
+    opacity: 0;
+    transition: opacity var(--jf-mini-window-controls) var(--jf-motion-ease-fluid);
+  }
+  .over .lines {
+    max-width: 100%;
+  }
+  .over :is(.title, .artist, .icon-button) {
+    color: #fff;
+  }
+  .over .artist {
+    opacity: 0.8;
+  }
+  .cover-layout:is(:hover, :has(:focus-visible)) .over {
+    opacity: 1;
+  }
+  .cover-layout .close {
+    top: var(--inset);
+    inset-inline-end: var(--inset);
+  }
+  .cover-layout .progress {
+    background: rgb(255 255 255 / 0.3);
+  }
+  .cover-layout .played {
+    background: #fff;
   }
 </style>

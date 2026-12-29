@@ -707,5 +707,10 @@
   "Shelves": "橫排封面",
   "Compact": "精簡",
   "Where the places are in a wide window.": "寬視窗中各頁面入口的位置。",
-  "Compact shows more of your music at once.": "「精簡」一次顯示更多音樂。"
+  "Compact shows more of your music at once.": "「精簡」一次顯示更多音樂。",
+  "Card": "卡片",
+  "Bar": "橫條",
+  "mini|Size": "大小",
+  "Drag the mini player’s edge for any other size.": "拖曳迷你播放器的邊緣即可調成其他大小。",
+  "Open Jellyfesh": "開啟 Jellyfesh"
 }

@@ -5,7 +5,12 @@
 // root attributes (theme, motion) are copied in and kept in step.
 
 interface DocumentPictureInPictureApi extends EventTarget {
-  requestWindow(options?: { width?: number; height?: number; disallowReturnToOpener?: boolean }): Promise<Window>;
+  requestWindow(options?: {
+    width?: number;
+    height?: number;
+    disallowReturnToOpener?: boolean;
+    preferInitialWindowPlacement?: boolean;
+  }): Promise<Window>;
   readonly window: Window | null;
 }
 
@@ -23,6 +28,11 @@ export function pipSupported(): boolean {
 export function activationActive(): boolean {
   const activation = (navigator as unknown as { userActivation?: { isActive: boolean } }).userActivation;
   return activation?.isActive ?? false;
+}
+
+/** Brings the page's own window to the front: from a click in a window opened by it, which browsers allow. */
+export function focusPage() {
+  window.focus();
 }
 
 /** Copies the page's style sheets (links and style elements) into `to`, replacing earlier copies. */
@@ -55,14 +65,15 @@ function copyRoot(from: Document, to: Document) {
 /**
  * Opens a Picture-in-Picture window `width`×`height` CSS px with the page's styles, or null where
  * the browser has none or refuses (no click or key just before, for one). `onclose` runs when the
- * window closes, however it closes.
+ * window closes, however it closes. Browsers open it where the last one was, and as large; `fresh`
+ * asks for this size instead.
  */
-export async function openPip(width: number, height: number, onclose: (win: Window) => void): Promise<Window | null> {
+export async function openPip(width: number, height: number, onclose: (win: Window) => void, fresh = false): Promise<Window | null> {
   const pip = api();
   if (!pip) return null;
   let win: Window;
   try {
-    win = await pip.requestWindow({ width, height });
+    win = await pip.requestWindow(fresh ? { width, height, preferInitialWindowPlacement: true } : { width, height });
   } catch {
     return null;
   }

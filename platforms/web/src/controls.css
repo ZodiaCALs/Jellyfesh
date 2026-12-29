@@ -85,13 +85,19 @@
 }
 
 /* A smaller choice inside a card or a field (a part of a file's name, Descending), as the Mac's chips:
- * a quiet fill with a soft edge, as wide as its words. One that is on is accent-soft. */
+ * a quiet fill with a soft edge, as wide as its words. One that is on is accent-soft. `small`, in the
+ * mini player's menu, is 28 px high. */
 .chip {
   padding: 0 14px;
   background: var(--jf-ink-06);
   box-shadow: inset 0 0 0 1px var(--jf-line-soft);
 }
-.chip[aria-pressed='true'] {
+.chip.small {
+  min-height: var(--control-small);
+  padding: 0 12px;
+  font-size: calc(12px * var(--jf-text-scale, 1));
+}
+.chip:is([aria-pressed='true'], [aria-checked='true']) {
   background: var(--jf-accent-soft);
   color: var(--jf-accent-text);
   box-shadow: none;
@@ -105,7 +111,7 @@
   width: 18px;
   height: 18px;
 }
-.pill.small > svg {
+:is(.pill, .chip).small > svg {
   width: 16px;
   height: 16px;
 }
@@ -188,8 +194,8 @@
  * a cover), one size for each place: 44 px with an icon of 18 for the stage's previous, next and heart;
  * `in-bar` 40 with 16, in the player bar, Now Playing's top bar and dock, and on a cover; `in-page` 36
  * with 15, beside a page's buttons (Refresh, More); `in-row` 28 with 13, in rows, cards and notices and
- * to close a small window; a row's heart, and the mini player's previous and next (`in-mini`), 32 with
- * 13. Under a finger all are 44 px. One that is on (Shuffle), or whose page shows (a place in the icon
+ * to close a small window; a row's heart 32 with 13. Under a finger all are 44 px. The mini player's
+ * (`in-mini`) are as large as its window gives them (`--size`, `--glyph`: the core's mini_window). One that is on (Shuffle), or whose page shows (a place in the icon
  * rail), has its icon in the accent on accent-soft. */
 .icon-button {
   --size: 44px;
@@ -209,7 +215,7 @@
 .icon-button.in-bar {
   --glyph: 22px;
 }
-.icon-button:is(.in-page, .in-row, .in-mini) {
+.icon-button:is(.in-page, .in-row) {
   --glyph: 20px;
 }
 @media not all and (pointer: coarse) {
@@ -223,7 +229,7 @@
     --size: 28px;
     --glyph: 18px;
   }
-  .icon-button:is(.in-mini, .in-row.heart) {
+  .icon-button.in-row.heart {
     --size: 32px;
     --glyph: 18px;
   }
@@ -257,7 +263,8 @@
 }
 
 /* Play and pause in the players: the accent circle, a view's one accent fill, as large as its place
- * gives it (`--size`: 44 px in the player bar and the mini player, 54 in Now Playing's dock). */
+ * gives it (`--size`: 44 px in the player bar, 54 in Now Playing's dock, the mini player's from its
+ * window). */
 .play-button {
   --size: 44px;
   flex: none;
@@ -619,7 +626,7 @@ progress.progress::-moz-progress-bar {
       var(--veil);
   }
   .pill.quiet:hover:not(:disabled),
-  .chip:hover:not(:disabled, [aria-pressed='true']),
+  .chip:hover:not(:disabled, [aria-pressed='true'], [aria-checked='true']),
   .select > :is(select, button):hover:not(:disabled) {
     background: var(--jf-ink-10);
   }
