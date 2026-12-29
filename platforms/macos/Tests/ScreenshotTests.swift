@@ -64,6 +64,7 @@ final class ScreenshotTests: XCTestCase {
             await shootShortcutKeys(folder: folder)
             await shootPluginGuide(folder: folder)
             await shootSignInDevice(folder: folder)
+            await shootOpening(folder: folder)
             try finish(folder: folder, media: media)
             return
         }
@@ -153,6 +154,7 @@ final class ScreenshotTests: XCTestCase {
         await shootShortcutKeys(folder: folder)
         await shootPluginGuide(folder: folder)
         await shootSignInDevice(folder: folder)
+        await shootOpening(folder: folder)
         try finish(folder: folder, media: media)
     }
 
@@ -195,6 +197,13 @@ final class ScreenshotTests: XCTestCase {
             await shoot(SignInDeviceShotView(shot: shot).stores(model), as: shot.name, size: nil, dark: shot.dark,
                         folder: folder)
             model.shutdown()
+        }
+    }
+
+    /// The opening animation (OpeningPictures.swift).
+    private func shootOpening(folder: URL) async {
+        for shot in OpeningShot.all {
+            await shoot(OpeningShotView(shot: shot), as: shot.name, size: shot.size, dark: shot.dark, folder: folder)
         }
     }
 
@@ -368,6 +377,16 @@ final class ScreenshotTests: XCTestCase {
         note("== real-window.png: the test host's main window as the core left it (no sample data)")
         note(Self.describe(window))
         save(window, as: folder.appendingPathComponent("real-window.png"))
+
+        // The opening animation over it, in time, then as a click leaves it.
+        real.opening.play(icon: real.settings.current.appIcon, still: false)
+        try? await Task.sleep(for: .milliseconds(900))
+        note("")
+        note("== opening-real-window.png: the opening animation over it, about 900 ms after it was asked for")
+        save(window, as: folder.appendingPathComponent("opening-real-window.png"))
+        real.opening.skip()
+        try? await Task.sleep(for: .milliseconds(800))
+        XCTAssertNil(real.opening.run, "a click ends it")
 
         // The sample song playing in the real window, under the player bar, then on its Now
         // Playing, then the window as it was.
