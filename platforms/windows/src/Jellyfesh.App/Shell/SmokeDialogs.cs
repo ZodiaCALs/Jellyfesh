@@ -3,6 +3,7 @@ using Jellyfesh.Core;
 using Jellyfesh.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 using Windows.Foundation;
@@ -28,6 +29,7 @@ internal sealed class SmokeDialogs(MainWindow window, SmokeScreenshots? shots, S
         Startup.EnterStage("smoke test: opening and closing the welcome guide");
         window.ShowWelcomeGuide();
         await LookAsync(() => WelcomeDialog.Current, "welcome-guide");
+        Require(FocusManager.GetFocusedElement(window.ContentRoot.XamlRoot) is Button { Name: "CloseButton" }, "Enter does not go on from the welcome guide: the focus is not on Continue");
         await CloseAsync(() => WelcomeDialog.Current);
         await PluginGuideAsync();
         if (shots is not null)

@@ -152,6 +152,9 @@ one when it is free: 400 ms after it has loaded, a dialog or a file picker has g
 new, and not under the opening animation, in the mini player, or while Now Playing is on its way. None opens
 in a smoke test, which opens each as a step.
 
+* **Enter goes on from both guides** (`DialogParts.BeginAt`): WinUI gives a dialog's first focus to the first thing
+  in it that takes it, a link or Skip, as the dialog's parts load. That is before `Opened` or after it, so the
+  focus is led to Continue on its way instead of moved in `Opened`.
 * **The plugin guide** (`Views/PluginGuideDialog`): its controls are bound to a `SettingsViewModel` of its
   own, so they are Settings'. WinUI has one `ContentDialog` at a time, so the guide steps aside for a
   sign-in or the question about unofficial plugins and comes back as it was (`ShellPlatform.ShowGuideAsync`).

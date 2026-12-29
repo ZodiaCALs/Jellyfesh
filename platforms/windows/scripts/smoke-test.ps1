@@ -185,6 +185,11 @@ function Save-Screen {
     $picture.Dispose()
 }
 
+# How many processes of the browsers on CI's machine run.
+function Get-Browsers {
+    return @(Get-Process -Name msedge, chrome, firefox -ErrorAction SilentlyContinue).Count
+}
+
 # A person's first start: no --smoke-test, new folders, nothing else on the desktop.
 function Invoke-FirstStart {
     param(
@@ -203,20 +208,23 @@ function Invoke-FirstStart {
     $info.Environment['JF_DATA_DIR'] = Join-Path $Folders 'data'
     $info.Environment['JF_CACHE_DIR'] = Join-Path $Folders 'cache'
     $info.Environment['JF_LOG_DIR'] = Join-Path $Folders 'logs'
+    $browsers = Get-Browsers
     $process = [Diagnostics.Process]::Start($info)
     $since = [Diagnostics.Stopwatch]::StartNew()
 
-    # The opening animation, then the guide that opens by itself; Enter goes on from it, and the next one opens.
-    foreach ($at in 1000, 1400, 1800, 2200, 2800, 6000, 9000) {
+    # The opening animation, then the guide that opens by itself; Enter goes on from it, and the next one opens,
+    # where Enter goes on to its second page. It must never press a link in them, which opens a browser.
+    foreach ($at in 1000, 1400, 1800, 2200, 2800, 6000, 9000, 11000) {
         Start-Sleep -Milliseconds ([Math]::Max(0, $at - $since.ElapsedMilliseconds))
         if ($process.HasExited) { break }
         Save-Screen ('{0:0000}' -f $at)
-        if ($at -eq 6000) {
+        if ($at -in 6000, 9000) {
             try { [Windows.Forms.SendKeys]::SendWait('{ENTER}') }
             catch { Write-Host "   no key could be pressed: $($_.Exception.Message)" }
         }
     }
 
+    $opened = (Get-Browsers) - $browsers
     $ok = -not $process.HasExited
     if ($ok) {
         $asked = $process.CloseMainWindow()
@@ -228,6 +236,11 @@ function Invoke-FirstStart {
     }
     else {
         Write-Host "   it ended by itself after $([int]$since.Elapsed.TotalSeconds) s"
+    }
+
+    if ($opened -gt 0) {
+        Write-Host '   a browser opened: Enter pressed a link in a guide, not Continue'
+        $ok = $false
     }
 
     if ($process.HasExited -and $process.ExitCode -ne 0) {

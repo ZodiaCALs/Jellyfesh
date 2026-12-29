@@ -26,6 +26,31 @@ internal static class DialogParts
         return link;
     }
 
+    /// <summary>
+    /// A dialog begins with the focus on <paramref name="first"/>, so that Enter presses it. WinUI gives the focus to the
+    /// first thing in a dialog that takes it, a link or Skip, and does so as the dialog's parts load: before Opened or after
+    /// it, which differs from one start to the next. So it is led there on its way, each time the dialog is shown.
+    /// </summary>
+    public static void BeginAt(ContentDialog dialog, Func<Control?> first)
+    {
+        var begins = true;
+        dialog.GettingFocus += (_, e) =>
+        {
+            if (!begins || first() is not { } wanted || ReferenceEquals(e.NewFocusedElement, wanted))
+            {
+                return;
+            }
+
+            begins = false;
+            if (e.FocusState == FocusState.Programmatic && !e.TrySetNewFocusedElement(wanted))
+            {
+                e.TryCancel(); // WinUI tries the dialog's default button next
+            }
+        };
+        dialog.Opened += (_, _) => first()?.Focus(FocusState.Programmatic);
+        dialog.Closed += (_, _) => begins = true;
+    }
+
     /// <summary>Buttons or links beside each other, 8 apart.</summary>
     public static WrapPanel Row(params UIElement[] parts)
     {

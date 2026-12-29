@@ -51,6 +51,7 @@ public sealed partial class PluginGuideDialog : ContentDialog
         guide.Finished += Hide;
         Plugins.SignInRequested += SourceDialogs.ShowSignIn;
         Opened += OnOpened;
+        DialogParts.BeginAt(this, () => NextButton);
         ShowPage();
     }
 
@@ -99,7 +100,6 @@ public sealed partial class PluginGuideDialog : ContentDialog
     {
         XamlRoot.Changed -= OnRootChanged;
         XamlRoot.Changed += OnRootChanged;
-        NextButton.Focus(FocusState.Programmatic);
         Announce();
     }
 
