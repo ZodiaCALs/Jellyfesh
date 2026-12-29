@@ -27,9 +27,10 @@
 
 mod convert;
 mod fetch;
+mod reading;
 mod search;
 
-use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
+use std::collections::{BTreeSet, HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -38,6 +39,7 @@ use std::time::Duration;
 use crossbeam_channel::{Sender, unbounded};
 use jf_engine::{HttpSource, StreamResolver};
 use jf_lyrics::LyricDoc;
+use jf_plugin_host::patience::{Hold, Patience};
 use jf_plugin_host::presets;
 use jf_plugin_host::trust::TrustList;
 use jf_plugin_host::{
@@ -61,8 +63,10 @@ pub(crate) fn item_kind(kind: HostKind) -> crate::types::ItemKind {
 pub(crate) fn bare_item(id: &str, kind: HostKind) -> Item {
     convert::bare(id, kind, id)
 }
+pub(crate) use reading::{Left, Loading, Reading, Rest};
 pub(crate) use search::{SearchJob, groups as search_groups};
 
+use self::reading::Pages;
 use crate::CoreError;
 use crate::actor::{Msg, Shared};
 use crate::secrets::{Check, Selection};
@@ -83,12 +87,6 @@ const BROWSE_PAGE: u32 = 100;
 const SEARCH_MORE_PAGE: u32 = 20;
 /// Pages fetched to reach a page whose cursor is not known yet.
 const MAX_CATCH_UP: usize = 20;
-/// Items per page, pages and items when fetching a whole collection, and
-/// albums of an artist.
-const COLLECTION_PAGE: u32 = 200;
-const COLLECTION_PAGES: usize = 50;
-const COLLECTION_ITEMS: usize = 10_000;
-const COLLECTION_ALBUMS: usize = 50;
 /// Items remembered per generation (two generations are kept).
 const ITEM_CACHE: usize = 10_000;
 /// Resolved streams kept, and source items the URL refresher knows.
@@ -128,7 +126,7 @@ pub(crate) enum SourcesMsg {
         /// The app's level when it was asked for: a result for a level
         /// changed meanwhile is asked for again.
         asked: crate::types::StreamingQuality,
-        result: Result<(HttpSource, StreamFacts), String>,
+        result: Result<(HttpSource, StreamFacts), NoStream>,
     },
     /// The items of a collection to queue: all of them, or (to play) the
     /// first pages, with the rest following as `CollectionMore`.
@@ -161,10 +159,8 @@ pub(crate) enum SourcesMsg {
         id: CommandId,
         plugin: String,
         items: Vec<Item>,
-        /// The last of it.
-        done: bool,
-        /// Why the rest could not be had (what came stays queued).
-        error: Option<String>,
+        /// What is left of it; nothing when this is the last of it.
+        rest: Option<Rest>,
     },
     /// The keystore check finished.
     SecretsChecked,
@@ -205,6 +201,34 @@ pub(crate) struct StreamFacts {
     pub codec: Option<String>,
     /// Nominal bitrate, for the format line.
     pub bitrate_kbps: Option<u32>,
+}
+
+/// Why a source gave no stream.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct NoStream {
+    /// For people.
+    pub text: String,
+    /// The service is busy, and stayed busy for a minute (ADR-0053): the song
+    /// is not at fault, and the next one would fare no better.
+    pub busy: bool,
+}
+
+/// A stream being asked for.
+#[derive(Debug)]
+struct Resolving {
+    /// Set when nobody wants it any more.
+    cancel: jf_plugin_host::Cancel,
+    /// The plugin and its song.
+    song: (String, String),
+}
+
+/// A stream a plugin gave for a queue entry.
+#[derive(Debug, Clone)]
+struct Stream {
+    source: HttpSource,
+    facts: StreamFacts,
+    /// The plugin and its song.
+    song: (String, String),
 }
 
 /// What to do with a fetched collection.
@@ -275,6 +299,10 @@ pub(crate) struct Ctx {
     search_timeout: Duration,
     /// The sources' last Discover pages (ADR-0037).
     pub(crate) kept_pages: crate::discover::KeptPages,
+    /// The clock that waits for busy sources go by (ADR-0053).
+    waits: crate::waits::Waits,
+    /// Set when the core stops: nobody wants what comes after a wait.
+    closing: jf_plugin_host::Cancel,
 }
 
 impl std::fmt::Debug for Ctx {
@@ -316,6 +344,59 @@ impl Ctx {
             .unwrap_or_else(|| convert::track_item(track))
     }
 
+    /// Asks a plugin, and again while its service is busy or out of reach
+    /// (ADR-0053): until `patience` ends, or `stop` says that nobody wants
+    /// the answer any more.
+    pub(crate) fn patiently<T>(
+        &self,
+        plugin: &str,
+        patience: &mut Patience,
+        stop: impl Fn() -> bool,
+        ask: impl Fn() -> Result<T, CallError>,
+    ) -> Result<T, CallError> {
+        loop {
+            let error = match ask() {
+                Ok(answer) => {
+                    patience.answered();
+                    return Ok(answer);
+                }
+                Err(error) => error,
+            };
+            self.note(&error);
+            let hold = Hold::of(&error);
+            let wait = hold.and_then(|_| patience.next(self.host.retry_after(plugin), self.waits.chance()));
+            match wait {
+                Some(wait) if self.waits.wait(wait, || stop() || self.closing.is_cancelled()) => {
+                    tracing::info!(%plugin, ?hold, ?wait, "asking a source again");
+                }
+                _ => return Err(error),
+            }
+        }
+    }
+
+    /// The answer to `ask` for a stream, and again while its service is
+    /// busy, as long as someone waits for a song. `first` was asked already.
+    /// A service that cannot be reached is not waited for: another song may
+    /// play from the device.
+    fn stream_of(
+        &self,
+        plugin: &str,
+        cancel: &jf_plugin_host::Cancel,
+        first: Reply<jf_plugin_host::StreamInfo>,
+        ask: impl Fn() -> Reply<jf_plugin_host::StreamInfo>,
+    ) -> Result<jf_plugin_host::StreamInfo, CallError> {
+        let stop = || cancel.is_cancelled();
+        let first = std::cell::Cell::new(Some(first));
+        self.patiently(plugin, &mut Patience::brief(), stop, || {
+            let reply = first.take().unwrap_or_else(&ask);
+            match wait(&reply, RESOLVE_WAIT) {
+                // An answer of its own: it ends the asking.
+                Err(error) if Hold::of(&error) == Some(Hold::Unreachable) => Ok(Err(error)),
+                answer => answer.map(Ok),
+            }
+        })?
+    }
+
     /// A plugin's links (ADR-0018); none when it declares none.
     pub(crate) fn links(&self, plugin: &str) -> jf_plugin_host::links::Links {
         self.host
@@ -329,6 +410,19 @@ impl Ctx {
         self.host
             .plugin(plugin)
             .map_or_else(|| plugin.to_owned(), |info| info.name)
+    }
+
+    /// Why a call failed, for people: a source that is busy or out of reach
+    /// by its name.
+    pub(crate) fn failure(&self, plugin: &str, error: &CallError) -> String {
+        match Hold::of(error) {
+            Some(Hold::Busy) => format!("{} is busy. Try again in a minute.", self.name(plugin)),
+            Some(Hold::Unreachable) => format!(
+                "{} can't be reached. Check your connection and try again.",
+                self.name(plugin)
+            ),
+            None => error.to_string(),
+        }
     }
 
     fn emit(&self, event: Event) {
@@ -357,17 +451,49 @@ impl Ctx {
     }
 
     /// Lyrics for a source track from its plugin, and whether they may be
-    /// shown synced (the plugin's content policy).
-    pub(crate) fn lyrics(&self, plugin: &str, item: &Item) -> Option<(LyricDoc, bool)> {
-        let payload = match wait(&self.host.lyrics(plugin, item.clone()), CALL_WAIT) {
-            Ok(Some(payload)) => payload,
-            Ok(None) | Err(CallError::NotDeclared(_)) => return None,
+    /// shown synced (the plugin's content policy). While the source cannot
+    /// answer, it is asked again as long as `patience` lasts and nobody says
+    /// `stop`; `Err`: it may still have them.
+    pub(crate) fn lyrics(
+        &self,
+        plugin: &str,
+        item: &Item,
+        patience: &mut Patience,
+        stop: impl Fn() -> bool,
+    ) -> Result<Option<(LyricDoc, bool)>, Hold> {
+        let ask = || wait(&self.host.lyrics(plugin, item.clone()), CALL_WAIT);
+        let payload = match self.patiently(plugin, patience, stop, ask) {
+            Ok(payload) => payload,
+            Err(CallError::NotDeclared(_)) => None,
             Err(error) => {
-                self.note(&error);
                 tracing::warn!(%plugin, %error, "no lyrics from the plugin");
-                return None;
+                match Hold::of(&error) {
+                    Some(hold) => return Err(hold),
+                    None => None,
+                }
             }
         };
+        Ok(payload.and_then(|payload| self.read_lyrics(plugin, payload)))
+    }
+
+    /// The lyrics of a source that could not answer a moment ago: after a
+    /// wait, and as often as someone waits for them.
+    pub(crate) fn lyrics_later(
+        &self,
+        plugin: &str,
+        item: &Item,
+        stop: impl Fn() -> bool,
+    ) -> Option<(LyricDoc, bool)> {
+        let mut patience = Patience::brief();
+        let wait = patience.next(self.host.retry_after(plugin), self.waits.chance())?;
+        if !self.waits.wait(wait, || stop() || self.closing.is_cancelled()) {
+            return None;
+        }
+        self.lyrics(plugin, item, &mut patience, stop).ok().flatten()
+    }
+
+    /// A plugin's lyrics, read; none when they cannot be.
+    fn read_lyrics(&self, plugin: &str, payload: jf_plugin_host::LyricPayload) -> Option<(LyricDoc, bool)> {
         let Some(format) = convert::lyrics_format(payload.format) else {
             tracing::info!(%plugin, "the plugin's lyrics are in a format the core does not read");
             return None;
@@ -611,13 +737,13 @@ pub(crate) struct Sources {
     refresher: Option<Arc<Refresher>>,
     /// Resolved stream URLs by queue uid, oldest first in `stream_order`,
     /// with what their plugin said about them.
-    streams: HashMap<u64, (HttpSource, StreamFacts)>,
+    streams: HashMap<u64, Stream>,
     stream_order: VecDeque<u64>,
     /// The level streams are asked for (ADR-0026 §1): the app's, Auto
     /// resolved for the network.
     level: crate::types::StreamingQuality,
-    /// Queue uids whose stream is being resolved.
-    resolving: HashSet<u64>,
+    /// The streams being resolved, by queue uid.
+    resolving: HashMap<u64, Resolving>,
     version: u64,
     published: Option<Arc<SourcesSnapshot>>,
     /// The core's finished downloads, for rows made without a plugin host.
@@ -651,6 +777,14 @@ impl std::fmt::Debug for Sources {
     }
 }
 
+impl Drop for Sources {
+    fn drop(&mut self) {
+        if let Some(ctx) = &self.ctx {
+            ctx.closing.cancel();
+        }
+    }
+}
+
 impl Sources {
     /// Opens the plugin host (loading installed plugins; they compile on
     /// first use) and starts the helper threads. Never fails: without a host
@@ -679,7 +813,7 @@ impl Sources {
             streams: HashMap::new(),
             stream_order: VecDeque::new(),
             level: crate::types::StreamingQuality::Lossless,
-            resolving: HashSet::new(),
+            resolving: HashMap::new(),
             version: 0,
             published: None,
             finished: shared.finished.clone(),
@@ -725,6 +859,8 @@ impl Sources {
             latest_query: Mutex::new(String::new()),
             search_timeout: config.sources.search_timeout,
             kept_pages: crate::discover::KeptPages::new(&config.cache_dir),
+            waits: config.sources.waits.clone(),
+            closing: jf_plugin_host::Cancel::new(),
         });
         match search::spawn(ctx.clone()) {
             Ok(searches) => sources.searches = Some(searches),
@@ -1472,8 +1608,11 @@ impl Sources {
         std::thread::Builder::new()
             .name("jf-source-library".into())
             .spawn(move || {
+                // One patience for all of them: a source that stays busy is not asked for every
+                // list again and again.
+                let mut patience = Patience::short();
                 for part in crate::source_library::PARTS {
-                    let result = library_page(&ctx, &plugin, part, None);
+                    let result = library_page(&ctx, &plugin, part, None, &mut patience);
                     ctx.send(SourcesMsg::LibraryList {
                         plugin: plugin.clone(),
                         account: account.clone(),
@@ -1499,7 +1638,8 @@ impl Sources {
         std::thread::Builder::new()
             .name("jf-source-library".into())
             .spawn(move || {
-                let (entries, next, error) = match library_page(&ctx, &plugin, part, Some(cursor)) {
+                let page = library_page(&ctx, &plugin, part, Some(cursor), &mut Patience::short());
+                let (entries, next, error) = match page {
                     Ok(page) => {
                         let links = ctx.links(&plugin);
                         let entries = page
@@ -1542,23 +1682,20 @@ impl Sources {
         plugin: String,
         playlist: String,
         name: String,
+        loading: Loading,
     ) -> Result<(), CoreError> {
         self.usable(&plugin, Capability::Browse)?;
         let ctx = self.require()?.clone();
         let node = ctx.node(&plugin, &playlist, &[HostKind::Playlist], HostKind::Playlist);
-        std::thread::Builder::new()
-            .name("jf-playlist-copy".into())
-            .spawn(move || {
-                let result = all_pages(&ctx, &plugin, &Pages::Browse(Box::new(node)))
-                    .map(|items| items.into_iter().filter(|i| i.kind == HostKind::Track).collect());
-                ctx.send(SourcesMsg::PlaylistCopy {
-                    request,
-                    plugin,
-                    name,
-                    result,
-                });
-            })?;
-        Ok(())
+        let pages = Pages::Browse(Box::new(node));
+        reading::collect(ctx, request, plugin.clone(), pages, loading, move |result| {
+            SourcesMsg::PlaylistCopy {
+                request,
+                plugin,
+                name,
+                result: result.map(|items| items.into_iter().filter(|i| i.kind == HostKind::Track).collect()),
+            }
+        })
     }
 
     /// Checks that a source offers downloads (the `download` capability,
@@ -1708,7 +1845,7 @@ impl Sources {
     /// which; the listed item, when the core still has it, is passed back
     /// whole), then tells the actor. A Shuffle with no song chosen
     /// (`Then::Play { start: 0, shuffle: true }`) gathers the whole list
-    /// first (ADR-0044) and stops when `cancel` says so.
+    /// first (ADR-0044). `loading` stops it.
     pub(crate) fn fetch_collection(
         &self,
         id: CommandId,
@@ -1716,13 +1853,13 @@ impl Sources {
         node: String,
         kind: crate::types::ItemKind,
         then: Then,
-        cancel: Option<jf_plugin_host::Cancel>,
+        loading: Loading,
     ) -> Result<(), CoreError> {
         self.usable(&plugin, Capability::Browse)?;
         let ctx = self.require()?.clone();
         let kind = crate::remote::host_kind(kind);
         let item = ctx.node(&plugin, &node, &[kind], kind);
-        spawn_collection(ctx, id, plugin, Pages::Browse(Box::new(item)), then, cancel)
+        spawn_collection(ctx, id, plugin, Pages::Browse(Box::new(item)), then, loading)
     }
 
     /// The same for a source's liked songs (`Collection::LikedSongs`,
@@ -1732,11 +1869,21 @@ impl Sources {
         id: CommandId,
         plugin: String,
         then: Then,
-        cancel: Option<jf_plugin_host::Cancel>,
+        loading: Loading,
     ) -> Result<(), CoreError> {
         self.usable(&plugin, Capability::Library)?;
         let ctx = self.require()?.clone();
-        spawn_collection(ctx, id, plugin, Pages::LikedSongs, then, cancel)
+        spawn_collection(ctx, id, plugin, Pages::LikedSongs, then, loading)
+    }
+
+    /// Asks for the rest of a list whose source did not answer the last
+    /// time: because the person `asked`, or by itself, which waits until the
+    /// service no longer wants to be left alone. `false`: not now.
+    pub(crate) fn go_on(&self, id: CommandId, reading: &Reading, loading: &Loading, asked: bool) -> bool {
+        self.ctx.as_ref().is_some_and(|ctx| {
+            (asked || ctx.host.retry_after(reading.plugin()).is_none())
+                && reading::go_on(ctx.clone(), id, reading.clone(), loading.clone(), asked).is_ok()
+        })
     }
 
     /// A source page's Refresh (ADR-0044): its first page afresh, as
@@ -1751,6 +1898,7 @@ impl Sources {
     ) -> Result<(), CoreError> {
         self.usable(&plugin, Capability::Browse)?;
         let ctx = self.require()?.clone();
+        ctx.host.refresh(&plugin);
         lock(&ctx.cursors).remove(&(plugin.clone(), node.clone()));
         let item = node.as_deref().map(|id| match kind {
             Some(kind) => {
@@ -1774,13 +1922,21 @@ impl Sources {
 
     /// The stream URL of a source track in the queue when it is resolved;
     /// otherwise starts resolving it (once) and returns `None`. Fails when
-    /// its plugin cannot stream at all.
-    pub(crate) fn stream(&mut self, uid: u64, track: &SourceTrack) -> Result<Option<HttpSource>, CoreError> {
+    /// its plugin cannot stream at all. `later`: the entry after the current
+    /// one, which waits behind what the person waits for.
+    pub(crate) fn stream(
+        &mut self,
+        uid: u64,
+        track: &SourceTrack,
+        later: bool,
+    ) -> Result<Option<HttpSource>, CoreError> {
         let ctx = self.require()?.clone();
-        if let Some((source, facts)) = self.streams.get(&uid)
-            && !expiring(source)
-        {
-            let (source, level) = (source.clone(), facts.level);
+        let song = (track.plugin.clone(), track.id.clone());
+        let known = self.streams.get(&uid).filter(|s| !expiring(&s.source)).cloned();
+        if let Some(stream) = known.or_else(|| self.stream_of_song(&song)) {
+            let level = stream.facts.level;
+            let source = stream.source.clone();
+            self.keep_stream(uid, stream);
             self.register(&ctx, uid, track, level);
             return Ok(Some(source));
         }
@@ -1795,59 +1951,109 @@ impl Sources {
                 info.name
             )));
         }
-        if !self.resolving.insert(uid) {
+        // The same song twice in a row: the second has the first one's address once that is here.
+        let same = later && self.resolving.values().any(|r| r.song == song);
+        if same || self.resolving.contains_key(&uid) {
             return Ok(None);
         }
         let item = ctx.track_item(track);
         let plugin = track.plugin.clone();
         let asked = self.level;
         let level = self.level_for(&track.plugin);
-        let spawned = std::thread::Builder::new().name("jf-resolve".into()).spawn({
-            let ctx = ctx.clone();
+        let cancel = jf_plugin_host::Cancel::new();
+        let host = if later {
+            ctx.host.in_background()
+        } else {
+            ctx.host.clone()
+        };
+        let ask = {
+            let (plugin, cancel, level) = (
+                plugin.clone(),
+                cancel.clone(),
+                crate::quality::host_quality(level),
+            );
+            move || host.resolve_stream_unless(&plugin, item.clone(), level, Some(cancel.clone()))
+        };
+        // Asked for here, not on the thread that waits: the song that is to play comes before the
+        // one after it.
+        let first = ask();
+        std::thread::Builder::new().name("jf-resolve".into()).spawn({
+            let (ctx, cancel) = (ctx.clone(), cancel.clone());
             move || {
-                let result = wait(
-                    &ctx.host
-                        .resolve_stream(&plugin, item, crate::quality::host_quality(level)),
-                    RESOLVE_WAIT,
-                )
-                .map(|info| {
-                    // The codec and bitrate hints are kept for the format line.
-                    let facts = StreamFacts {
-                        level,
-                        codec: info.codec.clone(),
-                        bitrate_kbps: info.bitrate_kbps,
-                    };
-                    (convert::http_source(info), facts)
-                })
-                .map_err(|e| {
-                    ctx.note(&e);
-                    e.to_string()
-                });
+                let result = ctx.stream_of(&plugin, &cancel, first, ask);
+                if cancel.is_cancelled() {
+                    return; // nobody waits for it
+                }
+                let result = result
+                    .map(|info| {
+                        // The codec and bitrate hints are kept for the format line.
+                        let facts = StreamFacts {
+                            level,
+                            codec: info.codec.clone(),
+                            bitrate_kbps: info.bitrate_kbps,
+                        };
+                        (convert::http_source(info), facts)
+                    })
+                    .map_err(|e| {
+                        let busy = Hold::of(&e) == Some(Hold::Busy);
+                        NoStream {
+                            text: match busy {
+                                true => ctx.failure(&plugin, &e),
+                                false => e.to_string(),
+                            },
+                            busy,
+                        }
+                    });
                 ctx.send(SourcesMsg::Resolved { uid, asked, result });
             }
-        });
-        if let Err(e) = spawned {
-            self.resolving.remove(&uid);
-            return Err(e.into());
-        }
+        })?;
+        self.resolving.insert(uid, Resolving { cancel, song });
         Ok(None)
     }
 
-    /// Keeps a resolved stream for its queue entry.
-    pub(crate) fn resolved(
-        &mut self,
-        uid: u64,
-        result: Result<(HttpSource, StreamFacts), String>,
-    ) -> Result<(), String> {
-        self.resolving.remove(&uid);
-        let resolved = result?;
-        if self.streams.insert(uid, resolved).is_none() {
+    /// A stream another queue entry of the same song has, while its URL is
+    /// good: the song on repeat, or again in another list, asks for nothing.
+    /// A URL without a last moment may be older than anyone knows.
+    fn stream_of_song(&self, song: &(String, String)) -> Option<Stream> {
+        self.streams
+            .values()
+            .find(|s| s.song == *song && s.source.expires_at_ms.is_some() && !expiring(&s.source))
+            .cloned()
+    }
+
+    /// Stops asking for the streams of entries other than these: the person
+    /// went on, or the queue changed.
+    pub(crate) fn only_resolve(&mut self, wanted: &[Option<u64>]) {
+        self.resolving.retain(|uid, resolving| {
+            let keep = wanted.contains(&Some(*uid));
+            if !keep {
+                resolving.cancel.cancel();
+            }
+            keep
+        });
+    }
+
+    fn keep_stream(&mut self, uid: u64, stream: Stream) {
+        if self.streams.insert(uid, stream).is_none() {
             self.stream_order.push_back(uid);
         }
         while self.stream_order.len() > STREAM_CACHE {
             if let Some(old) = self.stream_order.pop_front() {
                 self.streams.remove(&old);
             }
+        }
+    }
+
+    /// Keeps a resolved stream for its queue entry.
+    pub(crate) fn resolved(
+        &mut self,
+        uid: u64,
+        result: Result<(HttpSource, StreamFacts), NoStream>,
+    ) -> Result<(), NoStream> {
+        let resolving = self.resolving.remove(&uid);
+        let (source, facts) = result?;
+        if let Some(Resolving { song, .. }) = resolving {
+            self.keep_stream(uid, Stream { source, facts, song });
         }
         Ok(())
     }
@@ -1860,7 +2066,7 @@ impl Sources {
 
     /// What the plugin said about the stream of a queue entry.
     pub(crate) fn facts(&self, uid: u64) -> Option<&StreamFacts> {
-        self.streams.get(&uid).map(|(_, facts)| facts)
+        self.streams.get(&uid).map(|s| &s.facts)
     }
 
     /// The app's level streams are asked for (Auto resolved).
@@ -1931,19 +2137,14 @@ impl StreamResolver for Refresher {
             .map(|(_, plugin, item, level)| (plugin.clone(), item.clone(), *level))
             .ok_or_else(|| "this stream is not from an online source".to_owned())?;
         tracing::debug!(%plugin, uid = id, "resolving a stream again");
-        // At the level it plays at: the engine goes on where it is in the same file.
-        wait(
-            &self
-                .ctx
-                .host
-                .resolve_stream(&plugin, item, crate::quality::host_quality(level)),
-            RESOLVE_WAIT,
-        )
-        .map(convert::http_source)
-        .map_err(|e| {
-            self.ctx.note(&e);
-            e.to_string()
-        })
+        // At the level it plays at: the engine goes on where it is in the same file. What it has
+        // of the song plays on while a busy service keeps this waiting.
+        let level = crate::quality::host_quality(level);
+        let ask = || self.ctx.host.resolve_stream(&plugin, item.clone(), level);
+        self.ctx
+            .stream_of(&plugin, &jf_plugin_host::Cancel::new(), ask(), ask)
+            .map(convert::http_source)
+            .map_err(|e| e.to_string())
     }
 }
 
@@ -2099,20 +2300,21 @@ fn browse_page(
     let mut at = wanted.min(cursors.len() - 1);
     let first = at;
     loop {
-        let reply = ctx.host.browse(
+        let answer = ctx.patiently(
             &plugin,
-            item.clone(),
-            PageRequest {
-                cursor: cursors[at].clone(),
-                limit: BROWSE_PAGE,
+            &mut Patience::short(),
+            || false,
+            || {
+                let request = PageRequest {
+                    cursor: cursors[at].clone(),
+                    limit: BROWSE_PAGE,
+                };
+                wait(&ctx.host.browse(&plugin, item.clone(), request), CALL_WAIT)
             },
         );
-        let answer = match wait(&reply, CALL_WAIT) {
+        let answer = match answer {
             Ok(answer) => answer,
-            Err(error) => {
-                ctx.note(&error);
-                return failed(error.to_string());
-            }
+            Err(error) => return failed(ctx.failure(&plugin, &error)),
         };
         ctx.remember(&plugin, &answer.items);
         cursors.truncate(at + 1);
@@ -2151,345 +2353,28 @@ fn browse_page(
     }
 }
 
-/// What a collection's pages come from: a container's `browse`, or the
-/// source's liked songs (`library.likes` of songs).
-#[derive(Debug, Clone)]
-enum Pages {
-    Browse(Box<Item>),
-    LikedSongs,
-}
-
-impl Pages {
-    /// One page, its items remembered; of liked songs, the songs only.
-    fn page(
-        &self,
-        ctx: &Ctx,
-        plugin: &str,
-        cursor: Option<String>,
-        limit: u32,
-    ) -> Result<jf_plugin_host::ItemPage, CallError> {
-        let request = PageRequest { cursor, limit };
-        let reply = match self {
-            Pages::Browse(node) => ctx.host.browse(plugin, Some((**node).clone()), request),
-            Pages::LikedSongs => ctx.host.library_likes(plugin, HostKind::Track, request),
-        };
-        let mut page = wait(&reply, CALL_WAIT).inspect_err(|e| ctx.note(e))?;
-        if matches!(self, Pages::LikedSongs) {
-            page.items.retain(|i| i.kind == HostKind::Track);
-        }
-        ctx.remember(plugin, &page.items);
-        Ok(page)
-    }
-}
-
-/// Fetches a collection on a thread of its own, for what `then` does.
+/// Reads a list on a thread of its own, for what `then` does: to play it from
+/// its first pages, else whole.
 fn spawn_collection(
     ctx: Arc<Ctx>,
     id: CommandId,
     plugin: String,
     pages: Pages,
     then: Then,
-    cancel: Option<jf_plugin_host::Cancel>,
+    loading: Loading,
 ) -> Result<(), CoreError> {
-    std::thread::Builder::new()
-        .name("jf-collection".into())
-        .spawn(move || match then {
-            // Shuffle with no song chosen: the whole list first (ADR-0044).
-            Then::Play {
-                start: 0,
-                shuffle: true,
-            } => {
-                let cancel = cancel.unwrap_or_default();
-                gather_collection(&ctx, id, &plugin, &pages, &cancel, then);
-            }
-            // Playing starts with the first page (the one with `start`); the rest follows.
-            Then::Play { start, .. } => stream_collection(&ctx, id, &plugin, &pages, start, then),
-            Then::Enqueue { .. }
-            | Then::Download { .. }
-            | Then::AddToPlaylist { .. }
-            | Then::Group { .. } => {
-                let result = collection_items(&ctx, &plugin, &pages);
-                ctx.send(SourcesMsg::Collection {
-                    id,
-                    plugin,
-                    then,
-                    result,
-                    more: false,
-                });
-            }
-        })?;
-    Ok(())
-}
-
-/// Every child of a collection, in order. An artist (or anything that holds
-/// albums and no tracks) gives its albums' tracks.
-fn collection_items(ctx: &Ctx, plugin: &str, pages: &Pages) -> Result<Vec<Item>, String> {
-    let children = all_pages(ctx, plugin, pages)?;
-    if children.iter().any(|i| i.kind == HostKind::Track) {
-        return Ok(children);
+    if matches!(then, Then::Play { .. }) {
+        return reading::play(ctx, id, plugin, pages, then, loading);
     }
-    let mut tracks = Vec::new();
-    for album in children
-        .iter()
-        .filter(|i| i.kind == HostKind::Album)
-        .take(COLLECTION_ALBUMS)
-    {
-        tracks.extend(
-            all_pages(ctx, plugin, &Pages::Browse(Box::new(album.clone())))?
-                .into_iter()
-                .filter(|i| i.kind == HostKind::Track),
-        );
-        if tracks.len() >= COLLECTION_ITEMS {
-            break;
+    reading::collect(ctx, id, plugin.clone(), pages, loading, move |result| {
+        SourcesMsg::Collection {
+            id,
+            plugin,
+            then,
+            result,
+            more: false,
         }
-    }
-    Ok(tracks)
-}
-
-/// Gathers a whole list for a Shuffle (ADR-0044), by the rules of
-/// [`jf_plugin_host::gather`]: page after page (an artist's albums album by
-/// album), at most `gather::SONGS` songs, saying how far it got
-/// (`Event::CollectionLoading`) whenever a page came and more are to come,
-/// and once it is done (a list of one page says only that). Then the actor
-/// gets the list, shuffles all of it and plays. A page that fails ends the list: what
-/// came plays, and an `Error` says the rest could not be had. Stopped by
-/// `cancel` (a newer play, or `CancelCollectionLoading`) it sends nothing
-/// more: the actor has said it is done.
-fn gather_collection(
-    ctx: &Ctx,
-    id: CommandId,
-    plugin: &str,
-    pages: &Pages,
-    cancel: &jf_plugin_host::Cancel,
-    then: Then,
-) {
-    use jf_plugin_host::gather::{Gather, PAGE, SONGS};
-    let progress = |gather: &Gather, done: bool| {
-        ctx.emit(Event::CollectionLoading(Arc::new(
-            crate::types::CollectionLoadingUpdate {
-                request: id,
-                loaded: gather.songs(),
-                total: gather.total().map(|t| t as usize),
-                limit: SONGS,
-                done,
-                capped: gather.capped(),
-            },
-        )));
-    };
-    // One list into `gather`, page by page; false when gathering was stopped.
-    let read = |gather: &mut Gather, pages: &Pages, error: &mut Option<String>| -> bool {
-        gather.next_list();
-        let mut cursor: Option<String> = None;
-        loop {
-            if cancel.is_cancelled() {
-                return false;
-            }
-            gather.asking(cursor.as_deref());
-            match pages.page(ctx, plugin, cursor.take(), PAGE) {
-                Ok(_) | Err(_) if cancel.is_cancelled() => return false,
-                Ok(page) => {
-                    cursor = gather.add(page);
-                    if cursor.is_none() {
-                        return true;
-                    }
-                    progress(gather, false);
-                }
-                Err(e) => {
-                    *error = Some(e.to_string());
-                    return true;
-                }
-            }
-        }
-    };
-    let mut error = None;
-    let mut gather = Gather::new();
-    if !read(&mut gather, pages, &mut error) {
-        return;
-    }
-    // Albums and no songs (an artist): each album's songs, album by album.
-    if error.is_none() && matches!(pages, Pages::Browse(_)) && gather.songs() == 0 {
-        let albums: Vec<Item> = gather
-            .items()
-            .iter()
-            .filter(|i| i.kind == HostKind::Album)
-            .cloned()
-            .collect();
-        let mut songs = Gather::new();
-        if albums.len() > COLLECTION_ALBUMS {
-            songs.more_left();
-        }
-        let count = albums.len().min(COLLECTION_ALBUMS);
-        for (n, album) in albums.iter().take(COLLECTION_ALBUMS).enumerate() {
-            if songs.full() {
-                songs.more_left();
-                break;
-            }
-            if !read(&mut songs, &Pages::Browse(Box::new(album.clone())), &mut error) {
-                return;
-            }
-            if error.is_some() {
-                break;
-            }
-            if n + 1 < count {
-                progress(&songs, false);
-            }
-        }
-        gather = songs;
-    }
-    if cancel.is_cancelled() {
-        return;
-    }
-    progress(&gather, true);
-    let items = gather.into_items();
-    let nothing = !items.iter().any(|i| i.kind == HostKind::Track);
-    let result = match error {
-        // Nothing came: the command fails with the reason.
-        Some(error) if nothing => Err(error),
-        Some(error) => {
-            ctx.emit(Event::Error {
-                message: format!(
-                    "Only part of the list could be loaded from {}: {error}",
-                    ctx.name(plugin)
-                ),
-            });
-            Ok(items)
-        }
-        None => Ok(items),
-    };
-    ctx.send(SourcesMsg::Collection {
-        id,
-        plugin: plugin.to_owned(),
-        then,
-        result,
-        more: false,
-    });
-}
-
-/// Fetches a collection to play page by page: the pages up to the one that
-/// holds the listing's entry `start` go to the actor at once (playback starts
-/// with them), every later page (an artist: every later album) follows as
-/// `CollectionMore`. A page that fails ends the collection; what came stays.
-fn stream_collection(ctx: &Ctx, id: CommandId, plugin: &str, pages: &Pages, start: usize, then: Then) {
-    let mut first: Option<Vec<Item>> = Some(Vec::new());
-    // Hands a batch on: into the first one until that holds a playable track
-    // at the listing's entry `start` or after it (where play starts), as
-    // more afterwards. The first batch holds the listing from its start, so
-    // its positions are the listing's.
-    let mut deliver = |items: Vec<Item>, last: bool, error: Option<String>| {
-        match first.as_mut() {
-            Some(batch) => {
-                batch.extend(items);
-                let ready = batch
-                    .iter()
-                    .skip(start)
-                    .any(|i| i.kind == HostKind::Track && i.playable);
-                if ready || last {
-                    let batch = first.take().unwrap_or_default();
-                    if batch.is_empty()
-                        && let Some(error) = error
-                    {
-                        // Nothing came: the command fails with the reason.
-                        ctx.send(SourcesMsg::Collection {
-                            id,
-                            plugin: plugin.to_owned(),
-                            then: then.clone(),
-                            result: Err(error),
-                            more: false,
-                        });
-                        return;
-                    }
-                    // What came plays; a failure after it is reported as for later pages.
-                    let failed = error.is_some();
-                    ctx.send(SourcesMsg::Collection {
-                        id,
-                        plugin: plugin.to_owned(),
-                        then: then.clone(),
-                        result: Ok(batch),
-                        more: !last || failed,
-                    });
-                    if failed {
-                        ctx.send(SourcesMsg::CollectionMore {
-                            id,
-                            plugin: plugin.to_owned(),
-                            items: Vec::new(),
-                            done: true,
-                            error,
-                        });
-                    }
-                }
-            }
-            None => ctx.send(SourcesMsg::CollectionMore {
-                id,
-                plugin: plugin.to_owned(),
-                items,
-                done: last,
-                error,
-            }),
-        }
-    };
-    // The node's own children, page by page; pages before the first track
-    // wait, so the listing's positions (`start`) stay as they are.
-    let mut cursor = None;
-    let mut albums = Vec::new();
-    let mut waiting: Vec<Item> = Vec::new();
-    let mut has_tracks = false;
-    let mut total = 0usize;
-    for page_number in 0..COLLECTION_PAGES {
-        let page = match pages.page(ctx, plugin, cursor.take(), COLLECTION_PAGE) {
-            Ok(page) => page,
-            Err(e) => {
-                deliver(Vec::new(), true, Some(e.to_string()));
-                return;
-            }
-        };
-        total += page.items.len();
-        has_tracks |= page.items.iter().any(|i| i.kind == HostKind::Track);
-        albums.extend(page.items.iter().filter(|i| i.kind == HostKind::Album).cloned());
-        let next = page
-            .next
-            .filter(|_| total < COLLECTION_ITEMS && page_number + 1 < COLLECTION_PAGES);
-        if has_tracks {
-            let last = next.is_none();
-            let mut items = std::mem::take(&mut waiting);
-            items.extend(page.items);
-            deliver(items, last, None);
-            if last {
-                return;
-            }
-        } else {
-            waiting.extend(page.items);
-        }
-        match next {
-            Some(next) => cursor = Some(next),
-            None => break,
-        }
-    }
-    // Albums and no tracks (an artist): each album's tracks, album by album.
-    let albums: Vec<Item> = albums.into_iter().take(COLLECTION_ALBUMS).collect();
-    if albums.is_empty() {
-        deliver(Vec::new(), true, None);
-        return;
-    }
-    let count = albums.len();
-    let mut tracks_so_far = 0usize;
-    for (n, album) in albums.iter().enumerate() {
-        let last = n + 1 == count;
-        match all_pages(ctx, plugin, &Pages::Browse(Box::new(album.clone()))) {
-            Ok(items) => {
-                let tracks: Vec<Item> = items.into_iter().filter(|i| i.kind == HostKind::Track).collect();
-                tracks_so_far += tracks.len();
-                let last = last || tracks_so_far >= COLLECTION_ITEMS;
-                deliver(tracks, last, None);
-                if last {
-                    return;
-                }
-            }
-            Err(error) => {
-                deliver(Vec::new(), true, Some(error));
-                return;
-            }
-        }
-    }
+    })
 }
 
 /// A page of one of a source's lists: liked songs, albums or artists
@@ -2499,6 +2384,7 @@ fn library_page(
     plugin: &str,
     part: crate::types::SourceLibraryPart,
     cursor: Option<String>,
+    patience: &mut Patience,
 ) -> Result<crate::source_library::Page, crate::source_library::Failure> {
     use crate::source_library::{Entry, FIRST_PAGE, Failure, Page};
     use crate::types::SourceLibraryPart;
@@ -2506,19 +2392,17 @@ fn library_page(
         cursor,
         limit: FIRST_PAGE,
     };
-    let failure = |error: CallError| {
-        ctx.note(&error);
-        match error {
-            CallError::Plugin(jf_plugin_host::PluginError::Unsupported) => Failure::Unsupported,
-            error => Failure::Error(error.to_string()),
-        }
+    let failure = |error: CallError| match error {
+        CallError::Plugin(jf_plugin_host::PluginError::Unsupported) => Failure::Unsupported,
+        error => Failure::Error(ctx.failure(plugin, &error)),
     };
     let kind = match part {
         SourceLibraryPart::LikedSongs => HostKind::Track,
         SourceLibraryPart::LikedAlbums => HostKind::Album,
         SourceLibraryPart::LikedArtists => HostKind::Artist,
         SourceLibraryPart::Playlists => {
-            let page = wait(&ctx.host.library_playlists(plugin, request), CALL_WAIT).map_err(failure)?;
+            let ask = || wait(&ctx.host.library_playlists(plugin, request.clone()), CALL_WAIT);
+            let page = ctx.patiently(plugin, patience, || false, ask).map_err(failure)?;
             let items: Vec<Item> = page.entries.iter().map(|e| e.item.clone()).collect();
             ctx.remember(plugin, &items);
             return Ok(Page {
@@ -2536,7 +2420,8 @@ fn library_page(
             });
         }
     };
-    let page = wait(&ctx.host.library_likes(plugin, kind, request), CALL_WAIT).map_err(failure)?;
+    let ask = || wait(&ctx.host.library_likes(plugin, kind, request.clone()), CALL_WAIT);
+    let page = ctx.patiently(plugin, patience, || false, ask).map_err(failure)?;
     ctx.remember(plugin, &page.items);
     Ok(Page {
         entries: page
@@ -2552,23 +2437,6 @@ fn library_page(
         next: page.next,
         total: page.total,
     })
-}
-
-fn all_pages(ctx: &Ctx, plugin: &str, pages: &Pages) -> Result<Vec<Item>, String> {
-    let mut items = Vec::new();
-    let mut cursor = None;
-    for _ in 0..COLLECTION_PAGES {
-        let page = pages
-            .page(ctx, plugin, cursor, COLLECTION_PAGE)
-            .map_err(|e| e.to_string())?;
-        items.extend(page.items);
-        match page.next {
-            Some(next) if items.len() < COLLECTION_ITEMS => cursor = Some(next),
-            _ => break,
-        }
-    }
-    items.truncate(COLLECTION_ITEMS);
-    Ok(items)
 }
 
 /// Waits at most `timeout` for a plugin's answer.

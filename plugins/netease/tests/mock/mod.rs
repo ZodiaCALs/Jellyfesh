@@ -29,6 +29,8 @@ use serde_json::{Value, json};
 pub const APP_ID: &str = "mock-app-1001";
 /// An App ID whose creator is someone else: the profile answers 301.
 pub const OTHER_APP_ID: &str = "mock-app-2002";
+/// A playlist of many songs ([`State::long`]).
+pub const LONG: &str = "pl-long";
 
 /// Songs of the mock (encrypted ids are 32 hex digits).
 pub const FULL: &str = "0123456789abcdef0123456789abc001";
@@ -52,7 +54,8 @@ pub struct State {
     pub polls: BTreeMap<String, usize>,
     /// Statuses to answer, in order, for every QR key. `0` answers nothing
     /// (the connection drops); 1000 and over answer that code instead of
-    /// data (a refusal; the codes and words are the mock's).
+    /// data (a refusal; the codes and words are the mock's), and so do
+    /// negative ones (-447: "too fast").
     pub statuses: Vec<i64>,
     /// Tokens this many characters long (NetEase's length is not known).
     pub token_len: Option<usize>,
@@ -67,6 +70,8 @@ pub struct State {
     pub liked_songs: Option<Value>,
     /// The data heartbeat mode answers with, instead of songs like the seed.
     pub heartbeat: Option<Value>,
+    /// Songs of the playlist [`LONG`] and of the liked songs, in place of the usual few; 0 for those.
+    pub long: usize,
 }
 
 pub struct Mock {
@@ -151,6 +156,20 @@ pub fn playlist_songs() -> Vec<Value> {
         song(HIDDEN, "Elsewhere", json!({ "visible": false })),
         song(ALBUM_ONLY, "Boxed Set", json!({ "songFee": 4 })),
     ]
+}
+
+/// Songs `offset..offset + limit` of a list of `count` invented ones.
+fn long_songs(count: usize, offset: usize, limit: usize) -> Vec<Value> {
+    (offset..count.min(offset + limit))
+        .map(|i| {
+            let id = format!("10e6{i:028}");
+            song(
+                &id,
+                &format!("Long Song {i}"),
+                json!({ "playFlag": true, "originalId": 5_000_000 + i }),
+            )
+        })
+        .collect()
 }
 
 /// A song a search finds, with the fields public clients read from search
@@ -297,6 +316,7 @@ fn answer(state: &Mutex<State>, public: &rsa::PublicKey, request: &Request) -> R
             let status = s.statuses.get(n - 1).copied().unwrap_or(800);
             match status {
                 0 => return Response::hang_up(),
+                ..0 => return code(status, "操作太频繁 (mock)"),
                 1000.. => return code(status, "mock: the sign-in is refused"),
                 800..=802 => return data(json!({ "status": status })),
                 803 => {}
@@ -358,6 +378,10 @@ fn answer(state: &Mutex<State>, public: &rsa::PublicKey, request: &Request) -> R
             "coverImgUrl": "http://p1.music.126.net/mock/liked.jpg", "creatorNickName": "Mock Listener",
             "playCount": 0, "subscribedCount": 0, "trackCount": 6, "tags": [], "createTime": 1_600_000_000_000_i64, "subed": false
         })),
+        "/playlist/detail/get/v2" if biz["playlistId"] == LONG && s.long > 0 => data(json!({
+            "id": LONG, "name": "Long List", "describe": "Invented songs, many of them.", "trackCount": s.long,
+            "coverImgUrl": "http://p1.music.126.net/mock/cover.jpg", "creatorNickName": "Mock Listener"
+        })),
         "/playlist/detail/get/v2" => {
             if biz["playlistId"] != "pl-created-0" {
                 return code(404, "no such playlist (mock)");
@@ -368,6 +392,14 @@ fn answer(state: &Mutex<State>, public: &rsa::PublicKey, request: &Request) -> R
                 "playCount": 1234, "subscribedCount": 5, "trackCount": 6, "tags": ["Chill", "华语"],
                 "createTime": 1_700_000_000_000_i64, "subed": false
             }))
+        }
+        "/playlist/song/list/get/v3"
+            if s.long > 0 && (biz["playlistId"] == LONG || biz["playlistId"] == "pl-liked") =>
+        {
+            let whole = |k: &str| biz[k].as_u64().unwrap_or(0) as usize;
+            data(
+                json!({ "records": long_songs(s.long, whole("offset"), whole("limit")), "recordCount": s.long }),
+            )
         }
         "/playlist/song/list/get/v3" => {
             if biz["playlistId"] != "pl-created-0" && biz["playlistId"] != "pl-liked" {

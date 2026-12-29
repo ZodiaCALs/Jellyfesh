@@ -2,7 +2,9 @@
 //!
 //! A plugin's calls run one at a time, in order, on whichever worker picks the
 //! plugin up, and a plugin occupies at most one worker at a time: its
-//! pending calls wait in its own queue, not in the pool's. So a plugin that
+//! pending calls wait in its own queue, not in the pool's. Calls nobody is
+//! waiting for (`PluginHost::in_background`) have a queue of their own and
+//! run when the first is empty. So a plugin that
 //! spins or waits on the network holds one worker at most, until its CPU
 //! budget or deadline stops it, and every other plugin keeps the remaining
 //! workers. After each call the plugin goes to the back of the ready queue,
@@ -68,15 +70,20 @@ impl Scheduler {
         Ok((Scheduler { shared }, threads))
     }
 
-    /// Queues a job for `plugin`. Returns false (dropping the job, which
+    /// Queues a job for `plugin`, behind the ones the person waits for if it
+    /// is `later` work. Returns false (dropping the job, which
     /// disconnects its reply channel) if the plugin is uninstalled or the
     /// pool is shutting down.
-    pub(crate) fn submit(&self, plugin: &Arc<Plugin>, job: Job) -> bool {
+    pub(crate) fn submit(&self, plugin: &Arc<Plugin>, job: Job, later: bool) -> bool {
         let mut slot = plugin.slot.lock();
         if slot.closed || self.shared.ready.lock().shutdown {
             return false;
         }
-        slot.queue.push_back(job);
+        if later {
+            slot.later.push_back(job);
+        } else {
+            slot.queue.push_back(job);
+        }
         if !slot.scheduled {
             slot.scheduled = true;
             drop(slot);
@@ -98,7 +105,7 @@ impl Scheduler {
         drop(ready);
         for plugin in plugins {
             let mut slot = plugin.slot.lock();
-            slot.queue.clear();
+            slot.clear();
             slot.scheduled = false;
         }
         self.shared.wake.notify_all();
@@ -124,7 +131,7 @@ fn work(shared: &Arc<Shared>) {
         };
         let (job, mut instance) = {
             let mut slot = plugin.slot.lock();
-            (slot.queue.pop_front(), slot.instance.take())
+            (slot.next(), slot.instance.take())
         };
         if let Some(job) = job {
             let mut context = JobContext {
@@ -141,13 +148,13 @@ fn work(shared: &Arc<Shared>) {
         }
         let mut slot = plugin.slot.lock();
         if slot.closed {
-            slot.queue.clear();
+            slot.clear();
             slot.scheduled = false;
             drop(instance);
             continue;
         }
         slot.instance = instance;
-        if slot.queue.is_empty() {
+        if slot.is_idle() {
             slot.scheduled = false;
         } else {
             drop(slot);

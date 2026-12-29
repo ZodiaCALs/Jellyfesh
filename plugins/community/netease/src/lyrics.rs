@@ -10,9 +10,13 @@
 //! instrumental line) has no lyrics. Synced lyrics with a translation (when the setting
 //! wants it) or a romanisation come as TTML, each in a track of its own
 //! ([`crate::ttml`]); without either, as LRC. When the answer also has
-//! word-timed lyrics (`yrc`, with its own translation `ytlrc`), they win:
-//! [`crate::yrc`] turns them into enhanced LRC, which the apps show word by
-//! word (without the romanisation, which enhanced LRC cannot carry).
+//! word-timed lyrics (`yrc`, with its own translation `ytlrc` and romanisation
+//! `yromalrc`), they win, and the apps show them word by word: as TTML too
+//! with a translation or a romanisation, else as enhanced LRC
+//! ([`crate::yrc`]).
+//!
+//! A song's lyrics are asked for once and kept for an hour ([`crate::kept`]):
+//! a song on repeat asks for nothing.
 
 use std::collections::BTreeSet;
 
@@ -21,6 +25,7 @@ use jf_plugin_sdk::prelude::*;
 
 use crate::api;
 use crate::credits::{self, Credit};
+use crate::kept;
 use crate::model::{LyricText, Lyrics};
 use crate::yrc;
 
@@ -85,14 +90,29 @@ fn extra(text: &str) -> lrc::Lrc {
     lrc::parse(&split_credits(text).0)
 }
 
+/// The lyrics of song `id`, with NetEase's translation where `translations`
+/// wants it; `None` when it has none.
+pub fn of_song(id: u64, translations: bool) -> Result<Option<LyricPayload>> {
+    let now = clock::monotonic_ms();
+    let key = (id, translations);
+    if let Some(found) = kept::with(|store| store.lyrics.get(&key, now, kept::SONG_MS)) {
+        return Ok(found);
+    }
+    let found = payload(&fetch(id)?, translations);
+    kept::with(|store| store.lyrics.put(key, now, found.clone()));
+    Ok(found)
+}
+
 /// The lyric answer for song `id`: `song/lyric/v1`, which can add the
-/// word-timed lyrics (`yv`, `ytv`), else the older `song/lyric` when that
-/// fails (the web interface's support for the newer endpoint is not
+/// word-timed lyrics (`yv`, `ytv`, `yrv`), else the older `song/lyric` when
+/// that fails (the web interface's support for the newer endpoint is not
 /// confirmed). The sign-in, the rate limit and the network are not retried.
-pub fn fetch(id: u64) -> Result<Lyrics> {
-    let newer = api::call_as::<Lyrics>(
+fn fetch(id: u64) -> Result<Lyrics> {
+    let newer = api::call::<Lyrics>(
         "/song/lyric/v1",
-        serde_json::json!({ "id": id, "cp": false, "lv": -1, "tv": -1, "rv": -1, "yv": -1, "ytv": -1 }),
+        serde_json::json!({
+            "id": id, "cp": false, "lv": -1, "tv": -1, "rv": -1, "yv": -1, "ytv": -1, "yrv": -1
+        }),
     );
     match newer {
         Ok(answer) => Ok(answer),
@@ -101,7 +121,7 @@ pub fn fetch(id: u64) -> Result<Lyrics> {
         }
         Err(error) => {
             jf_plugin_sdk::info!("song/lyric/v1 did not answer ({error:?}); asking song/lyric");
-            api::call_as(
+            api::call(
                 "/song/lyric",
                 serde_json::json!({ "id": id, "lv": -1, "tv": -1, "rv": -1 }),
             )
@@ -126,15 +146,32 @@ fn text(lyric: Option<&LyricText>) -> Option<&str> {
         .filter(|t| !t.trim().is_empty())
 }
 
-/// Word-timed lyrics as enhanced LRC, when the answer has some.
-fn word_timed(answer: &Lyrics, translations: bool) -> Option<LyricPayload> {
-    let words = text(answer.yrc.as_ref())?;
-    let translation = translations
-        .then(|| text(answer.ytlrc.as_ref()).or_else(|| text(answer.tlyric.as_ref())))
-        .flatten();
-    let mut payload = LyricPayload::new(LyricFormat::Elrc, yrc::to_elrc(words, translation)?);
+/// A payload of NetEase's.
+fn made(format: LyricFormat, text: String) -> LyricPayload {
+    let mut payload = LyricPayload::new(format, text);
     payload.attribution = Some(ATTRIBUTION.into());
-    Some(payload)
+    payload
+}
+
+/// Word-timed lyrics, when the answer has some: with the translation and the
+/// romanisation timed for them, else the ones timed for the LRC.
+fn word_timed(answer: &Lyrics, translations: bool) -> Option<LyricPayload> {
+    let lines = yrc::parse(text(answer.yrc.as_ref())?)?;
+    let beside = |own: &Option<LyricText>, other: &Option<LyricText>| {
+        let found = text(own.as_ref()).or_else(|| text(other.as_ref())).map(extra);
+        found.filter(lrc::Lrc::is_synced)
+    };
+    let translation = translations
+        .then(|| beside(&answer.ytlrc, &answer.tlyric))
+        .flatten();
+    let roman = beside(&answer.yromalrc, &answer.romalrc);
+    Some(match (translation, roman) {
+        (None, None) => made(LyricFormat::Elrc, yrc::to_elrc(&lines)),
+        (translation, roman) => made(
+            LyricFormat::Ttml,
+            crate::ttml::from_yrc(&lines, translation.as_ref(), roman.as_ref()),
+        ),
+    })
 }
 
 /// The payload for an answer, or `None` when there are no lyrics.
@@ -159,19 +196,14 @@ pub fn payload(answer: &Lyrics, translations: bool) -> Option<LyricPayload> {
         && (translation.is_some() || roman.is_some())
         && let Some(document) = crate::ttml::from_lrc(&parsed, translation.as_ref(), roman.as_ref())
     {
-        let mut payload = LyricPayload::new(LyricFormat::Ttml, document);
-        payload.attribution = Some(ATTRIBUTION.into());
-        return Some(payload);
+        return Some(made(LyricFormat::Ttml, document));
     }
     let format = if parsed.is_synced() {
         LyricFormat::Lrc
     } else {
         LyricFormat::Plain
     };
-    let mut payload = LyricPayload::new(format, lrc::render(&parsed));
-    payload.attribution = Some(ATTRIBUTION.into());
-    payload.language = None;
-    Some(payload)
+    Some(made(format, lrc::render(&parsed)))
 }
 
 #[cfg(test)]
@@ -322,16 +354,21 @@ mod tests {
             "ytlrc": { "lyric": "[00:01.00]灯笼的光\n" }
         });
         let got = payload(&answer(both.clone()), true).unwrap();
-        assert_eq!(got.format, LyricFormat::Elrc);
-        assert_eq!(
-            got.text,
-            "[00:01.00]<00:01.00>Lantern <00:01.50>light<00:02.00>\n[00:01.00]灯笼的光\n"
+        assert_eq!(got.format, LyricFormat::Ttml);
+        assert!(
+            got.text
+                .contains("light</span><span ttm:role=\"x-translation\">灯笼的光</span></p>\n</div>"),
+            "{}",
+            got.text
         );
         assert_eq!(got.attribution.as_deref(), Some(ATTRIBUTION));
         let without = payload(&answer(both), false).unwrap();
         assert_eq!(
-            without.text,
-            "[00:01.00]<00:01.00>Lantern <00:01.50>light<00:02.00>\n"
+            (without.format, without.text.as_str()),
+            (
+                LyricFormat::Elrc,
+                "[00:01.00]<00:01.00>Lantern <00:01.50>light<00:02.00>\n"
+            )
         );
         // Without its own translation, the LRC's is used.
         let lrc_translation = json!({
@@ -342,12 +379,49 @@ mod tests {
             payload(&answer(lrc_translation), true)
                 .unwrap()
                 .text
-                .ends_with("[00:01.00]灯笼的光\n")
+                .contains("<span ttm:role=\"x-translation\">灯笼的光</span>")
         );
         // YRC that times nothing leaves the LRC.
         let empty =
             json!({ "lrc": { "lyric": "[00:01.00]Line\n" }, "yrc": { "lyric": "{\"t\":0,\"c\":[]}\n" } });
         assert_eq!(payload(&answer(empty), true).unwrap().format, LyricFormat::Lrc);
+    }
+
+    /// A Japanese song with a Chinese translation and romaji: each is a track of its own, beside
+    /// words that keep their times. (As two lines with one stamp, the translation was a second
+    /// line of the song: both are CJK.)
+    #[test]
+    fn word_timed_lyrics_keep_the_translation_and_the_romanisation_apart() {
+        let song = json!({
+            "yrc": { "lyric": "[1000,1000](1000,500,0)夜(1500,500,0)空\n[3000,900](3000,900,0)星\n" },
+            "ytlrc": { "lyric": "[00:01.00]夜空\u{e9}\n[00:03.00]星星\n" },
+            "romalrc": { "lyric": "[00:01.00]yozora\n[00:03.00]hoshi\n" }
+        });
+        let read = |translations| {
+            let got = payload(&answer(song.clone()), translations).unwrap();
+            assert_eq!(got.format, LyricFormat::Ttml);
+            jf_lyrics::parse(&got.text, Some(jf_lyrics::Format::Ttml)).unwrap()
+        };
+        let doc = read(true);
+        assert_eq!(doc.timing, jf_lyrics::Timing::Word);
+        let lines: Vec<(&str, usize)> = doc
+            .lines
+            .iter()
+            .map(|l| (l.text.as_str(), l.words.len()))
+            .collect();
+        assert_eq!(lines, [("夜空", 2), ("星", 1)]);
+        let kinds: Vec<(jf_lyrics::AuxKind, usize)> =
+            doc.tracks.iter().map(|t| (t.kind, t.lines.len())).collect();
+        assert_eq!(
+            kinds,
+            [
+                (jf_lyrics::AuxKind::Translation, 2),
+                (jf_lyrics::AuxKind::Romanization, 2)
+            ]
+        );
+        // The setting leaves out the translation only.
+        let kinds: Vec<jf_lyrics::AuxKind> = read(false).tracks.iter().map(|t| t.kind).collect();
+        assert_eq!(kinds, [jf_lyrics::AuxKind::Romanization]);
     }
 
     #[test]

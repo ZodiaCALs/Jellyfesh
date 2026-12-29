@@ -3,7 +3,8 @@
 //! server named by `server_url` and need the header `x-art-key: test-key`,
 //! as some services' covers do. With `hostile` on, every answer breaks the
 //! host's limits (too many shelves, items, facts and comments, overlong
-//! texts) so the tests can see them cut.
+//! texts) so the tests can see them cut. With a `server_url` that ends in
+//! `/busy`, its Discover page is not to be had: the service is busy.
 
 use std::cell::RefCell;
 
@@ -102,6 +103,9 @@ impl Plugin for Discover {
     }
 
     fn discover() -> Result<Vec<Shelf>> {
+        if server().ends_with("/busy") {
+            return Err(PluginError::RateLimited);
+        }
         if hostile() {
             let mut shelves = vec![shelf("nameless", " ", ShelfStyle::Row, vec![song(1)], None)];
             shelves.extend((0..20).map(|i| {

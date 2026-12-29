@@ -167,6 +167,10 @@ Pro"): `Command::SignInDevice` and `PutOffSignIn`, and `ProSnapshot.sign_in`
 code_needed }`), none by default in every language and in JSON, so stand-ins need
 no change.
 
+From v0.1.2, busy sources (ADR-0053; `core-api.md`, "Whole lists"): one field,
+`CollectionLoadingUpdate.notice` (`ListNotice`: `Busy { service }`,
+`Unreachable { service }`, `Failed { service, error }`), none by default.
+
 ## Names
 
 The shells code against these names; they follow the Rust ones.

@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::time::Duration;
 
 use parking_lot::RwLock;
 
@@ -123,6 +124,8 @@ impl Default for HostOptions {
 #[derive(Debug, Clone)]
 pub struct PluginHost {
     pub(crate) inner: Arc<Inner>,
+    /// Its calls wait behind the ones the person waits for.
+    background: bool,
 }
 
 #[derive(Debug)]
@@ -159,6 +162,7 @@ impl PluginHost {
         let runtime = Arc::new(Runtime::new(options.limits.clone())?);
         let (scheduler, _workers) = Scheduler::start(runtime.clone(), options.workers)?;
         let host = PluginHost {
+            background: false,
             inner: Arc::new(Inner {
                 allow_community: AtomicBool::new(config.allow_community),
                 config,
@@ -171,6 +175,17 @@ impl PluginHost {
         };
         host.load_installed();
         Ok(host)
+    }
+
+    /// The same host for work nobody is waiting for, such as the rest of a
+    /// long list that already plays: a plugin runs one call at a time, and
+    /// the calls made through this one run only when no other is pending, so
+    /// they do not hold up a search or the next song (ADR-0053).
+    pub fn in_background(&self) -> PluginHost {
+        PluginHost {
+            inner: self.inner.clone(),
+            background: true,
+        }
     }
 
     fn package_path(&self, id: &str) -> PathBuf {
@@ -579,8 +594,25 @@ impl PluginHost {
                 Err(error) => tracing::warn!(plugin = %ctx.plugin.id(), %error, "settings update failed"),
             }
         });
-        self.inner.scheduler.submit(&plugin, job);
+        self.inner.scheduler.submit(&plugin, job, false);
         Ok(())
+    }
+
+    /// Starts the plugin anew before its next call, so that nothing it read
+    /// earlier and keeps in its memory answers it: Refresh asks to see what
+    /// changed. Its settings, accounts, cookies and stored values stay.
+    pub fn refresh(&self, id: &str) {
+        if let Ok(plugin) = self.get(id) {
+            let job: Job = Box::new(|ctx: &mut JobContext<'_>| ctx.restart());
+            self.inner.scheduler.submit(&plugin, job, self.background);
+        }
+    }
+
+    /// How much longer the plugin's service asked to be left alone
+    /// (`Retry-After` with HTTP 429 or 503), if it did. The plugin's own
+    /// answer has no room for it: it says only that the service is busy.
+    pub fn retry_after(&self, id: &str) -> Option<Duration> {
+        self.get(id).ok()?.services.http.retry_after()
     }
 
     /// Checks `json` against the plugin's settings schema without storing it: the settings as
@@ -663,7 +695,7 @@ impl PluginHost {
                     let result = check_enabled(ctx.plugin).and_then(|()| f(ctx));
                     let _ = tx.send(result);
                 });
-                if !self.inner.scheduler.submit(&plugin, job) {
+                if !self.inner.scheduler.submit(&plugin, job, self.background) {
                     let (tx, rx) = crossbeam_channel::bounded(1);
                     let _ = tx.send(Err(CallError::Shutdown));
                     return rx;
@@ -755,7 +787,20 @@ impl PluginHost {
 
     /// `playback.resolve-stream`. The URL must be on the plugin's allowlist.
     pub fn resolve_stream(&self, id: &str, item: Item, quality: Quality) -> Reply<StreamInfo> {
-        self.call(id, Some(Capability::ResolveStream), move |ctx| {
+        self.resolve_stream_unless(id, item, quality, None)
+    }
+
+    /// `playback.resolve-stream`, dropped before it starts once `cancel` is
+    /// set: someone who presses Next five times wants the stream of the last
+    /// song, not five of them (as [`PluginHost::search_unless`]).
+    pub fn resolve_stream_unless(
+        &self,
+        id: &str,
+        item: Item,
+        quality: Quality,
+        cancel: Option<Cancel>,
+    ) -> Reply<StreamInfo> {
+        self.call_unless(id, Some(Capability::ResolveStream), cancel, move |ctx| {
             let budget = Budget::call(&ctx.runtime.limits);
             let item = wit::Item::from(item);
             // API 1.4 plugins that list levels above lossless are asked
@@ -1585,7 +1630,7 @@ fn check_enabled(plugin: &Plugin) -> Result<(), CallError> {
 fn close(plugin: &Plugin) {
     let mut slot = plugin.slot.lock();
     slot.closed = true;
-    slot.queue.clear();
+    slot.clear();
     slot.instance = None;
 }
 

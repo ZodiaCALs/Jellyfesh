@@ -5,10 +5,13 @@
 //!   (`weapi/v3/discovery/recommend/songs`), recommended playlists
 //!   (`weapi/v1/discovery/recommend/resource` signed in,
 //!   `weapi/personalized/playlist` otherwise), new songs
-//!   (`weapi/personalized/newsong`, whose song ids are then read with their
-//!   privileges through `weapi/v3/song/detail`) and the charts
-//!   (`weapi/toplist`, which are playlists). Each has See All
-//!   (`ncm:f:daily`, `ncm:f:recommended`, `ncm:f:new_songs`, `ncm:f:charts`).
+//!   (`weapi/personalized/newsong`; the songs without their privileges are
+//!   read through `weapi/v3/song/detail`) and the charts (`weapi/toplist`,
+//!   which are playlists). Each has See All (`ncm:f:daily`,
+//!   `ncm:f:recommended`, `ncm:f:new_songs`, `ncm:f:charts`). For You is the
+//!   daily picks. The lists are kept for half an hour ([`crate::kept`]), so
+//!   Discover, For You and See All ask for each once, and a page that NetEase
+//!   was too busy to give whole asks only for the rest when tried again.
 //! * Details: a song's release date and album picture
 //!   (`weapi/v3/song/detail`), an album's notes, release date, label and kind
 //!   (`weapi/v1/album/<id>`), an artist's short biography, other names and
@@ -18,15 +21,18 @@
 //!   (`weapi/v1/resource/comments/<thread>`): the hot ones on the first page,
 //!   then the latest, read-only. Artists have no comments.
 
+use std::rc::Rc;
+
 use jf_community_common::{date_from_epoch_ms, join_artists, non_empty, paging};
 use jf_plugin_sdk::prelude::*;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::api;
-use crate::catalog::{self, list_of};
+use crate::catalog;
 use crate::items::{self, Id};
-use crate::model::{self, Playlist, Song};
+use crate::kept;
+use crate::model::{self, Entries, OlderSong, Playlist, Song};
 
 /// Items on a Discover shelf.
 const SHELF: usize = 30;
@@ -36,8 +42,22 @@ const LARGE: u32 = 1200;
 const AVATAR: u32 = 100;
 /// NetEase dates in China time.
 const UTC_OFFSET_HOURS: i64 = 8;
+/// The hour in China when the daily picks change.
+const NEW_DAY_HOUR: u64 = 6;
 /// Most comments NetEase lists from one offset.
 const COMMENTS_MAX: usize = 50;
+
+/// A list of Discover: from what is kept, else asked for.
+fn list(name: &str, read: impl FnOnce() -> Result<Vec<Item>>) -> Result<Rc<Vec<Item>>> {
+    let now = clock::monotonic_ms();
+    let name = name.to_string();
+    if let Some(found) = kept::with(|store| store.lists.get(&name, now, kept::DISCOVER_MS)) {
+        return Ok(found);
+    }
+    let found = Rc::new(read()?);
+    kept::with(|store| store.lists.put(name, now, found.clone()));
+    Ok(found)
+}
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
@@ -49,87 +69,107 @@ struct Daily {
 #[serde(default)]
 struct DailyData {
     #[serde(rename = "dailySongs")]
-    daily_songs: Vec<Value>,
+    daily_songs: Entries<Song>,
 }
 
-/// The daily picks of the signed-in account, as tracks. Songs that come
-/// without their privileges get them in one more request, so nothing that
-/// cannot play looks playable.
-fn daily() -> Result<Vec<Item>> {
+/// NetEase's day: new daily picks come at 6:00 in China.
+fn netease_day(now_utc_ms: u64) -> u64 {
+    const HOUR_MS: u64 = 60 * 60 * 1000;
+    (now_utc_ms + (UTC_OFFSET_HOURS as u64 - NEW_DAY_HOUR) * HOUR_MS) / (24 * HOUR_MS)
+}
+
+/// The daily picks of the signed-in account, as tracks.
+fn daily() -> Result<Rc<Vec<Item>>> {
     api::require_session()?;
-    let answer: Daily = api::call_as("/v3/discovery/recommend/songs", json!({}))?;
-    let songs = list_of::<Song>(Value::Array(answer.data.daily_songs));
-    let missing: Vec<u64> = songs
-        .iter()
-        .filter(|s| s.privilege.is_none())
-        .map(|s| s.id)
-        .collect();
-    let privileges = if missing.is_empty() {
-        Vec::new()
-    } else {
-        catalog::songs(&missing)?.1
-    };
-    Ok(items::tracks(&songs, &privileges))
+    list(&format!("daily {}", netease_day(clock::now_utc_ms())), || {
+        let answer: Daily = api::call("/v3/discovery/recommend/songs", json!({}))?;
+        catalog::tracks(&answer.data.daily_songs.list)
+    })
 }
 
 /// `recommendations.for-user` (For You): the account's daily picks, in
 /// NetEase's order, page by page.
 pub fn for_user(page: &PageRequest) -> Result<ItemPage> {
-    paging::slice(daily()?, page)
+    paging::slice(daily()?.to_vec(), page)
+}
+
+/// Playlists of an answer, under one of these names.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+struct Playlists {
+    /// The account's recommended ones.
+    recommend: Entries<Playlist>,
+    /// Everyone's recommended ones.
+    result: Entries<Playlist>,
+    /// The charts.
+    list: Entries<Playlist>,
+}
+
+impl Playlists {
+    fn items(self) -> Vec<Item> {
+        [self.recommend, self.result, self.list]
+            .iter()
+            .flat_map(|lists| lists.list.iter().filter_map(items::playlist))
+            .collect()
+    }
 }
 
 /// Recommended playlists: the account's when signed in, else everyone's.
-fn recommended() -> Result<Vec<Item>> {
-    let lists = if api::session()?.is_some() {
-        let body = api::call("/v1/discovery/recommend/resource", json!({}))?;
-        body.get("recommend").cloned()
-    } else {
-        let body = api::call(
-            "/personalized/playlist",
-            json!({ "limit": SHELF, "total": true, "n": 1000 }),
-        )?;
-        body.get("result").cloned()
-    };
-    Ok(list_of::<Playlist>(lists.unwrap_or(Value::Null))
-        .iter()
-        .filter_map(items::playlist)
-        .collect())
+fn recommended() -> Result<Rc<Vec<Item>>> {
+    let signed_in = api::session()?.is_some();
+    list("recommended", || {
+        let answer: Playlists = if signed_in {
+            api::call("/v1/discovery/recommend/resource", json!({}))?
+        } else {
+            api::call(
+                "/personalized/playlist",
+                json!({ "limit": SHELF, "total": true, "n": 1000 }),
+            )?
+        };
+        Ok(answer.items())
+    })
 }
 
-/// Recommended new songs, as tracks with what this account may play: the
-/// answer's entries carry the songs in an older shape, so only their ids
-/// are read, and the songs come from `v3/song/detail`.
-fn new_songs() -> Result<Vec<Item>> {
-    let body = api::call(
-        "/personalized/newsong",
-        json!({ "type": "recommend", "limit": SHELF, "areaId": 0 }),
-    )?;
-    let ids: Vec<u64> = body
-        .get("result")
-        .and_then(Value::as_array)
-        .map(Vec::as_slice)
-        .unwrap_or_default()
-        .iter()
-        .filter_map(|entry| {
-            let id = entry.get("id").or_else(|| entry.get("song")?.get("id"))?;
-            id.as_u64().or_else(|| id.as_str()?.parse().ok())
-        })
-        .filter(|id| *id > 0)
-        .take(SHELF)
-        .collect();
-    let (songs, privileges) = catalog::songs(&ids)?;
-    Ok(items::tracks(&songs, &privileges))
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+struct NewSongs {
+    result: Entries<NewSong>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+struct NewSong {
+    #[serde(deserialize_with = "model::lenient_u64")]
+    id: u64,
+    song: Option<OlderSong>,
+}
+
+/// Recommended new songs, as tracks with what this account may play. The
+/// answer has them in an older shape; one without its privileges is asked for.
+fn new_songs() -> Result<Rc<Vec<Item>>> {
+    list("new_songs", || {
+        let answer: NewSongs = api::call(
+            "/personalized/newsong",
+            json!({ "type": "recommend", "limit": SHELF, "areaId": 0 }),
+        )?;
+        let mut ids = Vec::new();
+        let mut songs = Vec::new();
+        for entry in answer.result.list {
+            let song = Song::from(entry.song.unwrap_or_default());
+            ids.extend([entry.id, song.id].into_iter().find(|id| *id > 0));
+            songs.push(song);
+        }
+        ids.truncate(SHELF);
+        catalog::keep_songs(&songs, Entries::default());
+        catalog::songs(&ids, ids.len())
+    })
 }
 
 /// The charts, as playlists.
-fn charts() -> Result<Vec<Item>> {
-    let body = api::call("/toplist", json!({}))?;
-    Ok(
-        list_of::<Playlist>(body.get("list").cloned().unwrap_or(Value::Null))
-            .iter()
-            .filter_map(items::playlist)
-            .collect(),
-    )
+fn charts() -> Result<Rc<Vec<Item>>> {
+    list("charts", || {
+        Ok(api::call::<Playlists>("/toplist", json!({}))?.items())
+    })
 }
 
 /// A See All folder of Discover, listed in full; `None` for other folders.
@@ -141,13 +181,13 @@ pub fn browse_folder(name: &str, page: &PageRequest) -> Option<Result<ItemPage>>
         "charts" => charts(),
         _ => return None,
     };
-    Some(items.and_then(|items| paging::slice(items, page)))
+    Some(items.and_then(|items| paging::slice(items.to_vec(), page)))
 }
 
 /// The Discover page. A shelf whose list fails is left out; the sign-in,
 /// the rate limit and the network fail the page.
 pub fn discover() -> Result<Vec<Shelf>> {
-    type Fetch = fn() -> Result<Vec<Item>>;
+    type Fetch = fn() -> Result<Rc<Vec<Item>>>;
     let signed_in = api::session()?.is_some();
     let lists: [(&str, &str, ShelfStyle, Fetch, bool); 4] = [
         ("daily", "Daily Picks", ShelfStyle::Row, daily, signed_in),
@@ -167,13 +207,12 @@ pub fn discover() -> Result<Vec<Shelf>> {
             continue;
         }
         match fetch() {
-            Ok(mut found) if !found.is_empty() => {
-                found.truncate(SHELF);
+            Ok(found) if !found.is_empty() => {
                 shelves.push(Shelf {
                     id: name.into(),
                     title: title.into(),
                     style,
-                    items: found,
+                    items: found.iter().take(SHELF).cloned().collect(),
                     more: Some(items::folder(name, title).id),
                 });
             }
@@ -219,19 +258,17 @@ fn large(url: Option<&str>) -> Option<ImageRef> {
 
 fn song_details(id: u64) -> Result<ItemDetails> {
     let song = catalog::song(id)?;
-    let picture = song.al.as_ref().and_then(|a| a.pic_url.as_deref());
     Ok(ItemDetails {
         description: None,
-        image: large(picture),
-        facts: fact(FactKey::Released, date(song.publish_time))
-            .into_iter()
-            .collect(),
+        image: large(song.picture.as_deref()),
+        facts: fact(FactKey::Released, date(song.released)).into_iter().collect(),
         comment_count: None,
     })
 }
 
 fn album_details(id: u64) -> Result<ItemDetails> {
-    let (album, _) = catalog::album(id)?;
+    let album = catalog::album(id)?;
+    let album = &album.facts;
     Ok(ItemDetails {
         description: non_empty(album.description.as_deref()),
         image: large(album.pic_url.as_deref()),
@@ -265,6 +302,7 @@ fn artist_details(id: u64) -> Result<ItemDetails> {
 
 fn playlist_details(id: u64) -> Result<ItemDetails> {
     let playlist = catalog::playlist(id)?;
+    let playlist = &playlist.facts;
     let tags = playlist
         .tags
         .iter()
@@ -344,7 +382,7 @@ pub fn comments(item: &Item, page: &PageRequest) -> Result<CommentPage> {
     let thread = thread(item)?;
     let offset = paging::offset(page)?;
     let limit = paging::limit(page).min(COMMENTS_MAX);
-    let answer: model::Comments = api::call_as(
+    let answer: model::Comments = api::call(
         &format!("/v1/resource/comments/{thread}"),
         json!({ "rid": thread, "offset": offset, "limit": limit, "total": true }),
     )?;
@@ -394,6 +432,14 @@ mod tests {
             comment(json!({ "commentId": 2, "content": "x" })).unwrap().author,
             "NetEase Cloud Music user"
         );
+    }
+
+    #[test]
+    fn the_daily_picks_change_at_six_in_china() {
+        // 2025-12-06, 05:59:59 and 06:00:00 in China (UTC+8).
+        let six = 1_764_972_000_000;
+        assert_eq!(netease_day(six - 1) + 1, netease_day(six));
+        assert_eq!(netease_day(six + 24 * 60 * 60 * 1000 - 1), netease_day(six));
     }
 
     #[test]

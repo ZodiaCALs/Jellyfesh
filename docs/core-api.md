@@ -1154,7 +1154,9 @@ and `dots`; ADR-0051); the settings `opening_animation` (ADR-0047),
 edge (`LookSnapshot::mini_window` and its functions; ADR-0049); and the
 shortcut keys (`LookSnapshot::shortcuts`, `shortcut_for`, `plugin_shortcuts`,
 `choose_shortcut`, plugin API 1.7; ADR-0052); and the Pro server the list names
-(`ProSnapshot::sign_in`, `SignInDevice`, `PutOffSignIn`; ADR-0054).
+(`ProSnapshot::sign_in`, `SignInDevice`, `PutOffSignIn`; ADR-0054); and waits
+instead of errors when a source is busy (`CollectionLoadingUpdate::notice`;
+ADR-0053).
 
 v0.1.1: the types and commands of the sections above are the contract, and
 all of them are implemented. New in v0.1.1: Now Playing's names
@@ -1325,9 +1327,13 @@ grow as before.
 * `Command::CancelCollectionLoading { request }` stops it; the queue stays.
   Any other command that replaces the queue (`PlayTracks`, `PlayCollection`,
   `ClearQueue`, `StartRadio`) stops it too (`done` comes at once).
-* A page that fails part way: the songs gathered play, and `Event::Error`
-  says "Only part of the list could be loaded from {Service}: {error}". A
-  failure before any song came fails the command.
+* A source that is busy or out of reach is asked again (v0.1.2, ADR-0053).
+  `CollectionLoadingUpdate::notice` (`ListNotice`: `Busy`, `Unreachable`,
+  `Failed`) says what a list waits for, or with `done` why it ended early; no
+  `Event::Error` is sent. The rest is asked for with the next song, or at once by
+  any `Refresh`. Every list a command loads sends these updates once it is kept
+  waiting, and `CancelCollectionLoading` stops any of them. What the apps show and
+  the words: [`busy-sources.md`](busy-sources.md).
 
 ## Radio (ADR-0035, ADR-0040)
 

@@ -18,7 +18,8 @@ to turn it on: [`docs/plugins/community-netease.md`](../../../docs/plugins/commu
 * **Sign in** with the web player's QR code: scan it with the NetEase Cloud
   Music app (the scan button on its home screen) and confirm on your phone.
 * **Search** songs, albums, artists and playlists.
-* **Library**: Liked Songs, My Playlists, Saved Playlists, Saved Albums
+* **Library**: Liked Songs (from 0.1.7 in the order you liked them), My
+  Playlists, Saved Playlists, Saved Albums
   (`/album/sublist`) and Followed Artists (`/artist/sublist`, both paged by
   NetEase, from 0.1.4); a playlist's and an album's tracks, an artist's
   albums. With plugin API 1.3 the same lists fill Jellyfesh's Favourites
@@ -48,17 +49,20 @@ to turn it on: [`docs/plugins/community-netease.md`](../../../docs/plugins/commu
   Translations, Show Romanization), whatever the scripts; a Japanese song
   with a Chinese translation was two same-time lines in bilingual LRC.
   Without either, plain LRC. **Word-timed lyrics**
-  (NetEase's YRC, asked for with `yv`/`ytv` on `/song/lyric/v1`; the older
-  `/song/lyric` when that fails) become enhanced LRC in `src/yrc.rs`, with
-  the YRC translation (`ytlrc`) under each line (no romanisation: enhanced
-  LRC cannot carry it); golden tests in `tests/golden/yrc/`.
+  (NetEase's YRC, asked for with `yv`/`ytv`/`yrv` on `/song/lyric/v1`; the
+  older `/song/lyric` when that fails) are read in `src/yrc.rs`. With a
+  translation (`ytlrc`) or a romanisation (`yromalrc`, else `romalrc`) they
+  come as TTML too, a span with its times for every word (from 0.1.7; the
+  translation was a second line with the same time before, and the
+  romanisation was left out); without either as enhanced LRC. Golden tests in
+  `tests/golden/yrc/`.
 * **For You** (from 0.1.4, `recommendations.for-user`): your Daily Picks
   (`/v3/discovery/recommend/songs`), in NetEase's order, with what your
   account may play.
 * **Discover** (plugin API 1.2): Daily Picks (`/v3/discovery/recommend/songs`,
   signed in), Recommended Playlists (`/v1/discovery/recommend/resource`
   signed in, `/personalized/playlist` otherwise), from 0.1.4 New Songs
-  (`/personalized/newsong`, whose song ids are read with their privileges
+  (`/personalized/newsong`; songs that come without their privileges are read
   through `/v3/song/detail`), and Charts (`/toplist`), with See All
   (`ncm:f:daily`, `ncm:f:recommended`, `ncm:f:new_songs`, `ncm:f:charts`).
 * **Details** of songs, albums, artists and playlists (the detail answers the
@@ -69,6 +73,16 @@ to turn it on: [`docs/plugins/community-netease.md`](../../../docs/plugins/commu
 * **Artwork** at the size the screen needs, for its own items and, matched by
   title, artist and length, for tracks and albums from other sources (the
   same matching finds lyrics for them).
+
+* **Ask for little** (from 0.1.7, ADR-0053). NetEase counts requests and
+  answers "too frequent" (405, 406, HTTP 429) after too many. A playlist comes
+  with its first thousand songs and the rest a thousand at a time; what
+  NetEase answered stays in the plugin's memory for a while (`src/kept.rs`: a
+  playlist until your playlists say that its songs changed, ten minutes at
+  most; your own lists two minutes; Discover half an hour; songs and lyrics
+  an hour). `tests/requests/` counts what everyday use asks for. Refresh in
+  Jellyfesh asks NetEase again; signing in or out forgets it all, and nothing
+  of it is written to disk.
 
 ### What it never does
 
@@ -112,12 +126,12 @@ browser's `User-Agent`.
 | QR sign-in | `/login/qrcode/unikey` (`type` 1), `/login/qrcode/client/login` (801 waiting, 802 scanned, 803 signed in, 800 expired), then `/nuser/account/get` |
 | Sign out | `/logout` |
 | Search | `/cloudsearch/get/web` (`type` 1 songs, 10 albums, 100 artists, 1000 playlists) |
-| Liked songs | `/song/like/get` (ids), then `/v3/song/detail` |
-| Own and saved playlists | `/user/playlist` |
-| A playlist | `/v6/playlist/detail` (its `trackIds`), then `/v3/song/detail` per page |
+| Liked songs | the playlist with `specialType` 5 in `/user/playlist`; for an account without one `/song/like/get` (ids, in no order) |
+| Own and saved playlists | `/user/playlist` (`trackUpdateTime` says when a playlist's songs changed) |
+| A playlist | `/v6/playlist/detail` (`n` 1000: all its `trackIds`, its first songs in `tracks` with their `privileges`), then `/v3/song/detail` for the others, at most 1,000 at a time |
 | An album, an artist | `/v1/album/<id>`, `/artist/albums/<id>`, `/v1/artist/<id>` |
 | Stream | `/song/enhance/player/url/v1` (`level`), else `/song/enhance/player/url` (`br`) |
-| Lyrics | `/song/lyric` (`lv`, `tv`) |
+| Lyrics | `/song/lyric/v1` (`lv`, `tv`, `rv`, `yv`, `ytv`, `yrv`), else `/song/lyric` (`lv`, `tv`, `rv`) |
 | Pictures | the picture's URL with `?param=<size>y<size>` |
 
 ### What is stored where
@@ -194,19 +208,21 @@ if possible, a VIP one), before anyone relies on the plugin:
 4. **What a free account gets for a VIP song**: a URL with `freeTrialInfo`
    (refused as a preview), or `url: null` (refused with the reason). And how
    `privilege` looks for it (`pl: 0`, `fee: 1`): listings rely on that. How a
-   region-locked song looks: it shows as unavailable today; if NetEase says
-   so explicitly, map it to `region` in `src/items.rs` and `src/stream.rs`.
+   region-locked song looks: with `privilege.toast` it says "not in your
+   region" (from 0.1.7, from public documentation), without it "unavailable".
 5. **Search** with all four `type`s and their result keys; from outside
    mainland China NetEase may send scrambled results (`abroad: true`), which
    the plugin reports as an error rather than decoding.
-6. **The library calls**: `/v3/song/detail` with the `c` parameter,
-   `/user/playlist` (`specialType` 5 for the liked songs), `/song/like/get`,
-   `/v6/playlist/detail` (`trackIds`), `/v1/album/<id>` (whether its songs
+6. **The library calls**: `/v3/song/detail` with the `c` parameter (whether it
+   gives 1,000 songs at once; if not, the plugin asks for a page's own),
+   `/user/playlist` (`specialType` 5 for the liked songs, `trackUpdateTime`,
+   `limit` 1000), `/song/like/get`, `/v6/playlist/detail` (`trackIds`, and how
+   many `tracks` and `privileges` come with them), `/v1/album/<id>` (whether its songs
    carry `privilege`; if not, the plugin asks `/v3/song/detail`),
    `/artist/albums/<id>`, `/v1/artist/<id>`, `/album/sublist` and
    `/artist/sublist` (`data`, `count`, `hasMore`).
-7. **Lyrics**: `/song/lyric/v1` with `lv`/`tv`/`rv`/`yv`/`ytv` (whether weapi
-   answers it, and with `yrc` and `ytlrc`; the plugin falls back to
+7. **Lyrics**: `/song/lyric/v1` with `lv`/`tv`/`rv`/`yv`/`ytv`/`yrv` (whether
+   weapi answers it, and with `yrc`, `ytlrc` and `yromalrc`; the plugin falls back to
    `/song/lyric`), the YRC line and word stamps (absolute milliseconds; the
    converter reads stamps more than a second before their line as
    relative), the JSON credit lines, the instrumental marker
@@ -221,13 +237,13 @@ if possible, a VIP one), before anyone relies on the plugin:
    `updateFrequency`) and `/v1/resource/comments/<thread>` (`rid`, `offset`,
    `limit`; `hotComments`, `comments`, `total`, `more`, `commentId`,
    `user.nickname`, `user.avatarUrl`, `likedCount`, `time`).
-9. **Rate**: whether 5 requests a second is accepted (code 405 means "too
-   many").
+9. **Rate**: whether 3 requests a second are accepted, and which codes say
+   "too many" (the plugin takes 405, 406 and -447, HTTP 429 and 503).
 
 ## Tests
 
-`cargo test -p jf-community-netease`: 38 unit tests (among them the YRC golden
-cases in `tests/golden/yrc/`) and 24 integration tests
+`cargo test -p jf-community-netease`: 58 unit tests (among them the YRC golden
+cases in `tests/golden/yrc/`) and 54 integration tests
 that run the plugin's component in a real Jellyfesh plugin host, installed
 unsigned as a community plugin, against the mock in `tests/mock` (it opens
 every request, so a wrongly encoded one fails). The mock and its data are

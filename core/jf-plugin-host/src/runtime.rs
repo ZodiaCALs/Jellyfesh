@@ -13,8 +13,9 @@
 //!   code runs (it parks otherwise, so an idle host wakes nobody); the store's
 //!   deadline callback runs on every tick while guest code executes and
 //!   compares the call's guest time (wall time minus time spent in host
-//!   imports) with the budget. The same callback enforces the wall-clock
-//!   deadline; host imports bound their own waits by it.
+//!   imports) with the budget, which grows with what the call received. The
+//!   same callback enforces the wall-clock deadline; host imports bound their
+//!   own waits by it. Time a call waits for its request rate comes on top.
 //! * Memory: `StoreLimits` (64 MiB, one table of at most 10 000 elements)
 //!   wrapped so a refused growth traps with a recognisable error.
 //! * `maker.make` (API 1.2) runs in an instance of its own with its own
@@ -62,8 +63,13 @@ pub struct Limits {
     pub cpu: Duration,
     /// CPU for `auth.begin` (and for instantiation).
     pub cpu_long: Duration,
+    /// CPU on top of that for every MiB a call receives: a list of a thousand songs is 2 to 3 MB
+    /// of JSON, and reading it takes a slow phone longer than the rest of a call.
+    pub cpu_per_mib: Duration,
     /// Wall-clock time per call.
     pub wall: Duration,
+    /// How long a call may wait, on top of that, for its request rate (`max_rps`).
+    pub pacing: Duration,
     /// Wall-clock time per login step.
     pub wall_login: Duration,
     /// Linear memory per instance, in bytes.
@@ -91,7 +97,9 @@ impl Default for Limits {
         Limits {
             cpu: Duration::from_millis(200),
             cpu_long: Duration::from_secs(2),
+            cpu_per_mib: Duration::from_millis(100),
             wall: Duration::from_secs(10),
+            pacing: Duration::from_secs(10),
             wall_login: Duration::from_secs(30),
             memory: 64 * 1024 * 1024,
             table_elements: 10_000,
@@ -110,44 +118,53 @@ impl Default for Limits {
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Budget {
     pub cpu: Duration,
+    /// More CPU for every MiB received.
+    pub cpu_per_mib: Duration,
     pub wall: Duration,
+    /// More wall-clock time while the call waits for its request rate, up to this.
+    pub pacing: Duration,
 }
 
 impl Budget {
     pub(crate) fn call(limits: &Limits) -> Budget {
         Budget {
             cpu: limits.cpu,
+            cpu_per_mib: limits.cpu_per_mib,
             wall: limits.wall,
+            pacing: limits.pacing,
         }
     }
     pub(crate) fn start(limits: &Limits) -> Budget {
         Budget {
             cpu: limits.cpu_long,
-            wall: limits.wall,
+            ..Budget::call(limits)
         }
     }
     pub(crate) fn auth_begin(limits: &Limits) -> Budget {
         Budget {
             cpu: limits.cpu_long,
             wall: limits.wall_login,
+            ..Budget::call(limits)
         }
     }
     pub(crate) fn auth_step(limits: &Limits) -> Budget {
         Budget {
-            cpu: limits.cpu,
             wall: limits.wall_login,
+            ..Budget::call(limits)
         }
     }
     pub(crate) fn make(limits: &Limits) -> Budget {
         Budget {
             cpu: limits.make_cpu,
             wall: limits.make_wall,
+            ..Budget::call(limits)
         }
     }
     pub(crate) fn sort(limits: &Limits) -> Budget {
         Budget {
             cpu: limits.sort_cpu,
             wall: limits.sort_wall,
+            ..Budget::call(limits)
         }
     }
 }
@@ -251,6 +268,8 @@ impl CallState {
             host_time: Duration::ZERO,
             net: NetBudget {
                 deadline: started + budget.wall,
+                paced: Duration::ZERO,
+                pacing: budget.pacing,
                 received: 0,
                 only: None,
             },
@@ -272,11 +291,13 @@ impl CallState {
 
     fn check(&self, now: Instant) -> Option<Violation> {
         let elapsed = now.saturating_duration_since(self.started);
+        let received_mib = self.net.received as f64 / (1024.0 * 1024.0);
+        let cpu = self.budget.cpu + self.budget.cpu_per_mib.mul_f64(received_mib);
         if self.cancelled() {
             Some(Violation::Cancelled)
-        } else if elapsed > self.budget.wall {
+        } else if elapsed > self.budget.wall + self.net.paced {
             Some(Violation::Wall)
-        } else if elapsed.saturating_sub(self.host_time) > self.budget.cpu {
+        } else if elapsed.saturating_sub(self.host_time) > cpu {
             Some(Violation::Cpu)
         } else {
             None
@@ -857,6 +878,33 @@ impl Drop for EpochTicker {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Reading a long list takes CPU in step with its size, and waiting for the request rate is
+    /// not the call's own time: both widen a call's budget, and nothing else does.
+    #[test]
+    fn a_calls_budget_grows_with_what_it_received_and_with_its_pacing() {
+        let limits = Limits::default();
+        let mut call = CallState::new(Budget::call(&limits));
+        let at = |ms: u64| call.started + Duration::from_millis(ms);
+        let (fine, late, much_later) = (at(200), at(201), at(10_001));
+        assert_eq!(call.check(fine), None);
+        assert_eq!(call.check(late), Some(Violation::Cpu));
+        call.net.received = 3 * 1024 * 1024;
+        assert_eq!(call.check(call.started + Duration::from_millis(500)), None);
+        assert_eq!(
+            call.check(call.started + Duration::from_millis(501)),
+            Some(Violation::Cpu)
+        );
+        // Ten seconds, whatever was received; more only for the wait.
+        call.host_time = Duration::from_secs(12);
+        assert_eq!(call.check(much_later), Some(Violation::Wall));
+        call.net.paced = Duration::from_secs(1);
+        assert_eq!(call.check(much_later), None);
+        assert_eq!(
+            call.check(call.started + Duration::from_millis(11_001)),
+            Some(Violation::Wall)
+        );
+    }
 
     #[test]
     fn the_epoch_ticker_parks_while_no_guest_code_runs() {
