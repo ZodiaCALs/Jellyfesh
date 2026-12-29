@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
+using Windows.Foundation;
 
 namespace Jellyfesh.App.Shell;
 
@@ -135,11 +136,13 @@ internal sealed class SmokeDialogs(MainWindow window, SmokeScreenshots? shots, S
         SmokeShapes.Collect();
         await SmokeTest.FramesAsync(3);
         await shapes.CheckAsync(window, name);
-        CheckAccent(dialog()!, name);
         if (shots is not null)
         {
             await shots.CaptureAsync(window, name);
         }
+
+        CheckAccent(dialog()!, name);
+        CheckPlace(dialog()!, name);
     }
 
     /// <summary>A switch that is on has the theme's accent in a dialog too, not Windows' (ShellPlatform.ShowAsync).</summary>
@@ -150,6 +153,16 @@ internal sealed class SmokeDialogs(MainWindow window, SmokeScreenshots? shots, S
         {
             Require(track.Fill is SolidColorBrush fill && fill.Color == accent, $"a switch in {name} has another colour than the theme's accent");
         }
+    }
+
+    /// <summary>All of a dialog's sheet is in the window.</summary>
+    private static void CheckPlace(ContentDialog dialog, string name)
+    {
+        var sheet = Visuals.All<Grid>(dialog).SelectMany(Visuals.All<Border>).FirstOrDefault(b => b.Name == "BackgroundElement");
+        Require(sheet is { ActualWidth: > 0, ActualHeight: > 0 }, $"{name} has no sheet");
+        var at = sheet!.TransformToVisual(null).TransformBounds(new Rect(0, 0, sheet.ActualWidth, sheet.ActualHeight));
+        var room = dialog.XamlRoot.Size;
+        Require(at.Left >= -1 && at.Top >= -1 && at.Right <= room.Width + 1 && at.Bottom <= room.Height + 1, $"{name} is not in the window: {at} in {room}");
     }
 
     /// <summary>
