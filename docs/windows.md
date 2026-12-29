@@ -933,6 +933,11 @@ does not take them, and the rest after it (`KeyDown`), so a focused button or li
 keys that work there too count, which the core knows. The mini player's window gives its keys to
 the same place.
 
+**The focus goes with the page.** When a page opens, or comes back with no card to go back to, it takes the
+focus that the page before it had (`JfPage.TakeFocus`), without a ring: Space goes on playing and pausing, Tab
+goes to the page's first control, and a screen reader says its title. Windows would give the focus to the
+window's first button, Back, for Space to press.
+
 These stay the app's own:
 
 | Key | Action |

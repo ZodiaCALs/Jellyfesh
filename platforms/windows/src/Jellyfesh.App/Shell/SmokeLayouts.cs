@@ -2,6 +2,7 @@ using Jellyfesh.App.Controls;
 using Jellyfesh.Core;
 using Jellyfesh.Drawing;
 using Jellyfesh.ViewModels;
+using Microsoft.UI.Xaml.Controls;
 using VirtualKey = Windows.System.VirtualKey;
 
 namespace Jellyfesh.App.Shell;
@@ -9,8 +10,8 @@ namespace Jellyfesh.App.Shell;
 /// <summary>
 /// The smoke test's look at Settings › Appearance › Layout (ADR-0050): the top bar in each of its forms
 /// and the icon rail, in both appearances, Compact Home, and what a person does with the bar: a place is
-/// chosen by the mouse, words are typed into its field, Esc clears them and goes back, and what is between
-/// its controls moves the window.
+/// chosen by the mouse, words are typed into its field, Esc clears them and goes back, what is between
+/// its controls moves the window, and Space plays on a page that a click has opened.
 /// </summary>
 internal sealed class SmokeLayouts(MainWindow window, SmokeScreenshots shots, SmokeShapes shapes)
 {
@@ -25,6 +26,7 @@ internal sealed class SmokeLayouts(MainWindow window, SmokeScreenshots shots, Sm
         if (!shots.ForWords)
         {
             await UseBarAsync(bar);
+            await OpenAlbumAsync();
         }
 
         window.ResizeForSmokeTest(1100, 760);
@@ -151,6 +153,35 @@ internal sealed class SmokeLayouts(MainWindow window, SmokeScreenshots shots, Sm
         Require(bar.Search.Query.Length == 0 && window.Section == "search", "Esc did not clear the top bar's field");
         await SmokeDesktop.KeyAsync(VirtualKey.Escape);
         await SmokeTest.UntilAsync(() => window.Section == "songs", "Esc in the empty field goes back");
+    }
+
+    /// <summary>
+    /// A click on an album opens its page, which takes the focus the album had: Space plays and pauses there, and
+    /// does not press Back.
+    /// </summary>
+    private async Task OpenAlbumAsync()
+    {
+        if (!SmokeDesktop.IsThere || !shots.HasSampleMusic)
+        {
+            return;
+        }
+
+        window.ShowSection("albums");
+        await SmokeTest.FramesAsync(3);
+        var album = SmokeTest.All<GridViewItem>(window.ShownPage!).First(card => card is { ActualWidth: > 0, Content: AlbumItem { IsLoaded: true } });
+        await SmokeDesktop.PointAtAsync(window, album, 0.3, 0.2);
+        await SmokeDesktop.ClickAsync();
+        await SmokeTest.UntilAsync(() => window.ShownPage is Views.AlbumPage { IsLoaded: true }, "a click on an album opens it");
+        SmokeDesktop.Park();
+        await SmokeTest.FramesAsync(3);
+        var player = AppHost.App.Player;
+        var played = player.IsPlaying;
+        foreach (var plays in new[] { !played, played })
+        {
+            await SmokeDesktop.KeyAsync(VirtualKey.Space);
+            await SmokeTest.UntilAsync(() => player.IsPlaying == plays, $"Space {(plays ? "plays" : "pauses")} on the page of an album");
+            Require(window.ShownPage is Views.AlbumPage, "Space left the album's page");
+        }
     }
 
     /// <summary>Changes the settings, and waits until the core has them.</summary>

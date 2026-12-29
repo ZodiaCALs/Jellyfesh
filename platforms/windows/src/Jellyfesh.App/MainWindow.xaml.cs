@@ -409,6 +409,7 @@ public sealed partial class MainWindow : Window, IShortcutWindow
     /// <summary>Opens a page in the content frame (detail pages pass what to show).</summary>
     public void Navigate(Type page, object? parameter = null)
     {
+        var focused = _nowPlayingOpen || FocusGoesWithPage();
         if (_nowPlayingOpen)
         {
             CloseNowPlaying();
@@ -426,6 +427,11 @@ public sealed partial class MainWindow : Window, IShortcutWindow
 
         // Pages fade in and rise 8 px (OnNavigated, Misty's motion tokens), not the system's transitions.
         ContentFrame.Navigate(page, parameter, new SuppressNavigationTransitionInfo());
+        if (focused)
+        {
+            FocusShownPage();
+        }
+
         if (ContentFrame.BackStack.Count == depth + 1)
         {
             _returns.RemoveRange(Math.Min(depth, _returns.Count), _returns.Count - Math.Min(depth, _returns.Count));
@@ -435,6 +441,39 @@ public sealed partial class MainWindow : Window, IShortcutWindow
             }
 
             _returns.Add(opener);
+        }
+    }
+
+    // ---- the focus goes with the page ----
+
+    /// <summary>
+    /// Whether the focus goes with the page shown: it is on it, on a menu that closes, or nowhere yet. Windows
+    /// would then give it to the window's first button, Back, which Space presses. A place in the sidebar, a
+    /// dialog and the top bar's field keep theirs.
+    /// </summary>
+    private bool FocusGoesWithPage() =>
+        Root.XamlRoot is not { } root
+        || FocusManager.GetFocusedElement(root) is not DependencyObject focused
+        || focused is MenuFlyoutItemBase
+        || ContentFrame.Content is JfPage page && page.Holds(focused);
+
+    /// <summary>The page that opened takes the focus once it is there, unless a control on it has: Search's field, or the card gone back to.</summary>
+    private void FocusShownPage()
+    {
+        if (ContentFrame.Content is not JfPage page)
+        {
+            return;
+        }
+
+        page.Loaded += OnLoaded;
+
+        void OnLoaded(object sender, RoutedEventArgs e)
+        {
+            page.Loaded -= OnLoaded;
+            if (ReferenceEquals(ContentFrame.Content, page) && !page.Holds(FocusManager.GetFocusedElement(page.XamlRoot) as DependencyObject))
+            {
+                page.TakeFocus();
+            }
         }
     }
 
@@ -1677,7 +1716,13 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         {
             var depth = ContentFrame.BackStack.Count - 1;
             var target = depth < _returns.Count ? _returns[depth] : null;
+            var focused = FocusGoesWithPage();
             ContentFrame.GoBack();
+            if (focused)
+            {
+                FocusShownPage();
+            }
+
             if (_returns.Count > depth)
             {
                 _returns.RemoveRange(depth, _returns.Count - depth);
