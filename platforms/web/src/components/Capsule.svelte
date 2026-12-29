@@ -86,20 +86,20 @@
       </span>
     </button>
     {#if heart}
-      <button class="heart" class:on={heart.on} aria-label={heart.label} title={heart.hint} onclick={heart.toggle}>
-        <Icon name={heart.on ? 'heart-filled' : 'heart'} size={20} />
+      <button class="icon-button in-row heart" class:on={heart.on} aria-label={heart.label} title={heart.hint} onclick={heart.toggle}>
+        <Icon name={heart.on ? 'heart-filled' : 'heart'} />
       </button>
     {/if}
     <button
-      class="play"
+      class="icon-button in-bar play"
       aria-label={player.playing ? t('Pause') : t('Play')}
       title={t('Play or pause')}
       onclick={() => player.toggle()}
     >
-      <PlayGlyph playing={player.playing} size={22} />
+      <PlayGlyph playing={player.playing} />
     </button>
-    <button class="next" aria-label={t('Next')} title={t('Next')} onclick={() => player.next()}>
-      <Icon name="next" size={20} />
+    <button class="icon-button in-bar next" aria-label={t('Next')} title={t('Next')} onclick={() => player.next()}>
+      <Icon name="next" />
     </button>
     <span class="progress" bind:this={line} aria-hidden="true">
       <span class="played" style:translate="{(fraction - 1) * 100}% 0"></span>
@@ -117,10 +117,10 @@
     position: relative;
     display: flex;
     align-items: center;
-    gap: var(--jf-space-s2);
+    gap: 2px;
     height: var(--jf-player-mini-height);
     width: min(560px, 100%);
-    padding: 0 var(--jf-space-s2) 0 var(--jf-space-s2);
+    padding: 0 10px 0 var(--jf-space-s2);
     overflow: hidden;
     border-radius: var(--jf-radius-r-full);
     pointer-events: auto;
@@ -184,63 +184,11 @@
     font-size: calc(12px * var(--jf-text-scale, 1));
     color: var(--jf-ink-70);
   }
-  .play {
-    flex: none;
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    background: var(--jf-fill-hover);
-    color: var(--jf-ink-90);
-    cursor: pointer;
-    transition: scale var(--jf-motion-dur-0) var(--jf-motion-ease-spring);
-  }
-  .play:active {
-    scale: 0.92;
-  }
-  :global(:root[data-motion='reduced']) .play:active {
-    scale: none;
-  }
-  .play:hover {
-    background: var(--jf-fill-press);
-  }
+  .play,
   .next {
-    flex: none;
-    display: grid;
-    place-items: center;
-    width: 40px;
-    height: 44px;
-    margin-inline-end: 2px;
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    background: transparent;
-    color: var(--jf-ink-90);
-    cursor: pointer;
-  }
-  .heart {
-    flex: none;
-    display: grid;
-    place-items: center;
-    width: 40px;
-    height: 44px;
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    background: transparent;
-    color: var(--jf-ink-50);
-    cursor: pointer;
-  }
-  .heart.on {
-    color: var(--jf-accent-text);
-  }
-  .heart:hover {
     color: var(--jf-ink-90);
   }
-  .next:hover {
-    background: var(--jf-fill-hover);
-  }
-  button:focus-visible {
+  .open:focus-visible {
     outline: none;
     box-shadow: var(--jf-elevation-focus);
   }

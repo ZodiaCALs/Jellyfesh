@@ -393,7 +393,7 @@ test.describe('one line at a time', () => {
     const mini = await opened;
     const places = () =>
       mini.evaluate(() =>
-        ['.title', '.artist', '.play', '.lyric'].map((part) => {
+        ['.title', '.artist', '.play-button', '.lyric'].map((part) => {
           const box = document.querySelector(part)!.getBoundingClientRect();
           return [box.top, box.height];
         }),

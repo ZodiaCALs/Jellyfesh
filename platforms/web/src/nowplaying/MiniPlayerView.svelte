@@ -97,11 +97,11 @@
       <p class="artist">{row ? (row.artist ?? t('Unknown Artist')) : t('Pick a song, an album or a playlist.')}</p>
     </div>
     <div class="controls">
-      <button class="skip" aria-label={t('Previous')} title={t('Previous')} disabled={!row} onclick={() => player.previous()}>
-        <Icon name="previous" size={20} />
+      <button class="icon-button in-mini" aria-label={t('Previous')} title={t('Previous')} disabled={!row} onclick={() => player.previous()}>
+        <Icon name="previous" />
       </button>
       <button
-        class="play"
+        class="play-button"
         aria-label={player.playing ? t('Pause') : t('Play')}
         title={t('Play or pause')}
         disabled={!row}
@@ -109,8 +109,8 @@
       >
         <PlayGlyph playing={player.playing} size={22} />
       </button>
-      <button class="skip" aria-label={t('Next')} title={t('Next')} disabled={!row} onclick={() => player.next()}>
-        <Icon name="next" size={20} />
+      <button class="icon-button in-mini" aria-label={t('Next')} title={t('Next')} disabled={!row} onclick={() => player.next()}>
+        <Icon name="next" />
       </button>
     </div>
     <!-- Its row is there from the start of a song with timed lyrics, so nothing moves when the
@@ -119,8 +119,8 @@
       <p class="lyric"><LyricsBarLine {clock} reduced={theme.reducedMotion} /></p>
     {/if}
   </div>
-  <button class="close" aria-label={t('Close Mini Player')} title={t('Close Mini Player')} onclick={onclose}>
-    <Icon name="close" size={16} />
+  <button class="icon-button in-row close" aria-label={t('Close Mini Player')} title={t('Close Mini Player')} onclick={onclose}>
+    <Icon name="close" />
   </button>
   <span class="progress" bind:this={line} aria-hidden="true">
     <span class="played" style:translate="{(fraction - 1) * 100}% 0"></span>
@@ -199,37 +199,6 @@
     align-items: center;
     gap: 4px;
   }
-  button {
-    display: grid;
-    place-items: center;
-    border: 0;
-    border-radius: var(--jf-radius-r-full, 999px);
-    background: transparent;
-    color: var(--jf-ink-90);
-    cursor: pointer;
-  }
-  button:disabled {
-    color: var(--jf-ink-30);
-    cursor: default;
-  }
-  button:focus-visible {
-    outline: none;
-    box-shadow: var(--jf-elevation-focus);
-  }
-  .skip {
-    width: 40px;
-    height: 40px;
-  }
-  .skip:hover:not(:disabled) {
-    background: var(--jf-fill-hover);
-  }
-  /* Play is the window's one accent fill, as in the bar. */
-  .play {
-    width: 44px;
-    height: 44px;
-    background: var(--jf-accent);
-    color: var(--jf-on-accent);
-  }
   .lyric {
     font-size: calc(14px * var(--jf-text-scale, 1));
     font-weight: 600;
@@ -240,13 +209,6 @@
     position: absolute;
     top: 8px;
     inset-inline-end: 8px;
-    width: 28px;
-    height: 28px;
-    color: var(--jf-ink-70);
-    background: var(--jf-fill, transparent);
-  }
-  .close:hover {
-    color: var(--jf-ink-90);
   }
   /* The progress: a straight 2 px line along the bottom edge, inset from its corners. */
   .progress {

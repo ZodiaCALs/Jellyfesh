@@ -12,6 +12,7 @@
 
 <Menu
   icon="devices"
+  place="in-bar"
   label={t('Devices')}
   items={() => remote.devices.map((device) => ({ label: device.name, checked: device.active, action: () => onchoose(device.id) }))}
 />

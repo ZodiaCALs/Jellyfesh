@@ -44,8 +44,8 @@
   {:else}
     <p class="fallback">{fallback}</p>
   {/if}
-  <button class="close" aria-label={t('Close Desktop Lyrics')} title={t('Close Desktop Lyrics')} onclick={onclose}>
-    <Icon name="close" size={16} />
+  <button class="icon-button in-row close" aria-label={t('Close Desktop Lyrics')} title={t('Close Desktop Lyrics')} onclick={onclose}>
+    <Icon name="close" />
   </button>
 </div>
 
@@ -90,24 +90,11 @@
     position: absolute;
     top: 8px;
     inset-inline-end: 8px;
-    display: grid;
-    place-items: center;
-    width: 28px;
-    height: 28px;
-    border: 0;
-    border-radius: var(--jf-radius-r-full, 50%);
-    background: var(--jf-fill, transparent);
-    color: var(--jf-ink-70);
-    cursor: pointer;
     opacity: 0;
     transition: opacity var(--jf-motion-dur-1, 120ms) linear;
   }
   .desktop:hover .close,
   .close:focus-visible {
     opacity: 1;
-  }
-  .close:focus-visible {
-    outline: none;
-    box-shadow: var(--jf-elevation-focus);
   }
 </style>

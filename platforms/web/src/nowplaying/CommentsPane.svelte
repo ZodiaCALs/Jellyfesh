@@ -75,7 +75,7 @@
   {#if error && hot.length === 0 && latest.length === 0}
     <div class="problem" role="alert">
       <p><Icon name="alert" size={18} />{error}</p>
-      <button class="again" onclick={() => (attempt += 1)}>{t('Try Again')}</button>
+      <button class="pill on-stage" onclick={() => (attempt += 1)}>{t('Try Again')}</button>
     </div>
   {:else if loading && hot.length === 0 && latest.length === 0}
     <p class="muted" role="status">{t('Loading…')}</p>
@@ -195,17 +195,6 @@
     display: flex;
     align-items: center;
     gap: var(--jf-space-s2);
-  }
-  .again {
-    min-height: 36px;
-    padding: 0 var(--jf-space-s4);
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    background: var(--jf-fill);
-    color: var(--jf-ink-90);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
   }
   .sentinel {
     min-height: 24px;

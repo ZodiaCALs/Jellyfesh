@@ -93,8 +93,8 @@
         {/if}
         <span class="heart-slot">
           {#if heart}
-            <button class="heart" class:on={heart.on} aria-label={heart.label} title={heart.hint} onclick={heart.toggle}>
-              <Icon name={heart.on ? 'heart-filled' : 'heart'} size={18} />
+            <button class="icon-button in-row heart" class:on={heart.on} aria-label={heart.label} title={heart.hint} onclick={heart.toggle}>
+              <Icon name={heart.on ? 'heart-filled' : 'heart'} />
             </button>
           {/if}
         </span>
@@ -105,20 +105,20 @@
       </div>
       <div class="end">
         {#if app.radio.on}
-          <button class="tool" aria-label={t('Playing from Radio')} title={t('Playing from Radio')} onclick={() => nav.openNowPlaying('queue')}>
+          <button class="icon-button in-bar" aria-label={t('Playing from Radio')} title={t('Playing from Radio')} onclick={() => nav.openNowPlaying('queue')}>
             <Icon name="radio" />
           </button>
         {/if}
         <QualityMenu />
         {#if desktopLyrics.waiting}
-          <button class="tool" aria-label={t('Show Desktop Lyrics')} title={t('Show Desktop Lyrics')} onclick={() => void desktopLyrics.show()}>
+          <button class="icon-button in-bar" aria-label={t('Show Desktop Lyrics')} title={t('Show Desktop Lyrics')} onclick={() => void desktopLyrics.show()}>
             <Icon name="external" />
           </button>
         {/if}
-        <button class="tool pane" aria-label={t('Lyrics')} title={t('Lyrics')} onclick={() => nav.openNowPlaying('lyrics')}>
+        <button class="icon-button in-bar pane" aria-label={t('Lyrics')} title={t('Lyrics')} onclick={() => nav.openNowPlaying('lyrics')}>
           <Icon name="lyrics" />
         </button>
-        <button class="tool pane" aria-label={t('Queue')} title={t('Queue')} onclick={() => nav.openNowPlaying('queue')}>
+        <button class="icon-button in-bar pane" aria-label={t('Queue')} title={t('Queue')} onclick={() => nav.openNowPlaying('queue')}>
           <Icon name="queue" />
         </button>
         {#if player.remote}<DeviceButton remote={player.remote} onchoose={() => {}} />{/if}
@@ -126,7 +126,7 @@
         <span class="volume-button"><VolumeButton /></span>
         {#if miniPlayer.supported}
           <button
-            class="tool mini-player"
+            class="icon-button in-bar mini-player"
             aria-label={miniPlayer.shown ? t('Close Mini Player') : t('Open Mini Player')}
             aria-pressed={miniPlayer.shown}
             title={miniPlayer.shown ? t('Close Mini Player') : t('Open Mini Player')}
@@ -135,7 +135,7 @@
             <Icon name="mini-player" />
           </button>
         {/if}
-        <Menu items={() => [...nowPlayingMenu(app, row, toast), ...miniPlayerEntries(app)]} label={t('More')} />
+        <Menu items={() => [...nowPlayingMenu(app, row, toast), ...miniPlayerEntries(app)]} label={t('More')} place="in-bar" />
       </div>
     </div>
   </div>
@@ -157,7 +157,8 @@
      gives way down to its 232 px before they shrink; the title's own weight stays 1, as a sum of
      weights under 1 would leave part of the shortfall unshrunk), then the transport to 340 px,
      then the title takes the rest. A grid gave the transport its 340 px first, leaving the title
-     112 px. The heart's 36 px (4 px apart, then 32 px) come on top of the lines' 112–280 px. */
+     112 px. The heart (4 px apart, then its 32 px, 44 under a finger) comes on top of the lines'
+     112–280 px. */
   .inner {
     display: flex;
     align-items: center;
@@ -169,10 +170,11 @@
   /* The first column: the artwork and lines (the button that opens Now Playing, a subgrid), the
      artist and album over its second line, and the heart. */
   .first {
+    --heart: 32px;
     flex: 1 1 316px;
     min-width: 148px;
     display: grid;
-    grid-template-columns: [art] auto [lines] minmax(0, 1fr) [heart] 36px;
+    grid-template-columns: [art] auto [lines] minmax(0, 1fr) [heart] calc(var(--jf-space-s1) + var(--heart));
     /* The lines in the middle rows, centred by the outer ones. Those start at 0, not auto, so the
        artwork spanning them doesn't grow them before the lines have their height. */
     grid-template-rows: minmax(0, 1fr) auto auto auto minmax(0, 1fr);
@@ -285,25 +287,12 @@
     align-self: center;
     justify-self: end;
     display: grid;
-    width: 32px;
+    width: var(--heart);
   }
-  .heart {
-    display: grid;
-    place-items: center;
-    width: 32px;
-    height: 32px;
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    background: transparent;
-    color: var(--jf-ink-50);
-    cursor: pointer;
-  }
-  .heart:hover {
-    background: var(--jf-fill-hover);
-    color: var(--jf-ink-90);
-  }
-  .heart.on {
-    color: var(--jf-accent-text);
+  @media (pointer: coarse) {
+    .first {
+      --heart: 44px;
+    }
   }
   .title {
     font-size: calc(14px * var(--jf-text-scale, 1));
@@ -355,22 +344,6 @@
     justify-content: flex-end;
     gap: 2px;
   }
-  .tool {
-    flex: none;
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    background: transparent;
-    color: var(--jf-ink-70);
-    cursor: pointer;
-  }
-  .tool:hover {
-    background: var(--jf-fill-hover);
-    color: var(--jf-ink-90);
-  }
   button:focus-visible {
     outline: none;
     box-shadow: var(--jf-elevation-focus);
@@ -379,10 +352,6 @@
     flex: none;
     width: 132px;
     min-width: 44px;
-  }
-  .tool[aria-pressed='true'] {
-    background: var(--jf-accent-soft);
-    color: var(--jf-accent-text);
   }
   .volume-button {
     display: none;
