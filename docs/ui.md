@@ -1594,8 +1594,10 @@ draws the rows, with the words: [`shortcut-keys.md`](shortcut-keys.md). *(core)*
     so.
   * On Wayland, Desktop Lyrics and the mini player are normal windows,
     because Wayland lets no app keep its window above the others. The mini
-    player's **Keep on Top…** opens the desktop's window menu, where Always
-    on Top may be offered. On X11 both stay above other windows. Hide at the
+    player's **Keep on Top…**, first in its menu, opens the desktop's window
+    menu, where Always on Top may be offered; Settings has no Keep on Top there,
+    and a desktop without such a menu has neither. On X11 both stay above other
+    windows. Hide at the
     Screen’s Edge is on X11 only: on Wayland an app cannot place its windows.
   * Customize's Rounded typeface is the system's sans: GNOME has no rounded
     face.

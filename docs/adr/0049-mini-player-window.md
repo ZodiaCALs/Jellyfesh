@@ -79,7 +79,9 @@ A secondary click on the window (and a long press) opens: **Layout**,
 **Shape**, **Size** (each with its choices, the one in use checked), then
 **Keep on Top**, **Show Lyrics Line**, **Hide at the Screen's Edge**, then
 **Open Jellyfesh** and **Close Mini Player**. The same settings as Settings ›
-Appearance › Mini Player.
+Appearance › Mini Player. On Wayland, where only the desktop can keep a window on
+top, **Keep on Top…** comes first and opens the desktop's own window menu, and
+Settings has no such row.
 
 ### 4. The platforms
 
