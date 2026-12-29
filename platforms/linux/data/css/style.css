@@ -1539,9 +1539,11 @@ art {
   border-radius: {{artwork.radius-list}};
 }
 
+/* A cover's shadow-2 with less blur: under covers of a phone's size GTK would
+ * draw the token's in blocks (`logic::tokens_css`, DRAWN). */
 art.grid-art {
   border-radius: {{artwork.radius-grid}};
-  box-shadow: {{elevation.shadow-2}};
+  box-shadow: 0 2px 6px @jf_shadow_2_0, 0 16px 30px -10px alpha(@jf_shadow_2_1, 0.6);
   transition: box-shadow {{motion.dur-1}} {{motion.ease-fluid}};
 }
 
