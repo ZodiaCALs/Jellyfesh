@@ -214,7 +214,7 @@ internal sealed class SmokeLyrics(MainWindow window, SmokeScreenshots shots)
         await SmokeTest.UntilAsync(() => !AppHost.App.Player.IsPlaying, "the song pauses");
     }
 
-    /// <summary>The same line in the player bar, and Desktop Lyrics' window.</summary>
+    /// <summary>The same line in the player bar, and Desktop Lyrics' window: moved, locked and closed with the mouse.</summary>
     private async Task BarsAsync()
     {
         window.ShowSection("albums");
@@ -224,11 +224,41 @@ internal sealed class SmokeLyrics(MainWindow window, SmokeScreenshots shots)
         await Task.Delay(1200);
         if (window.DesktopLyrics is { } desktop)
         {
+            SmokeDesktop.Park();
             await shots.CaptureAsync(WinRT.Interop.WindowNative.GetWindowHandle(desktop), (FrameworkElement)desktop.Content, "lyrics-desktop", settle: 0);
+            if (SmokeDesktop.IsThere)
+            {
+                await UseDesktopLyricsAsync(desktop);
+                return;
+            }
         }
 
         AppHost.Services.Send(new CoreCommand.SetSettings(AppHost.App.Settings with { DesktopLyrics = false }));
         await SmokeTest.UntilAsync(() => window.DesktopLyrics is null, "Desktop Lyrics closes");
+    }
+
+    private async Task UseDesktopLyricsAsync(DesktopLyricsWindow desktop)
+    {
+        var handle = WinRT.Interop.WindowNative.GetWindowHandle(desktop);
+        var glass = (FrameworkElement)desktop.Content;
+        await SmokeDesktop.PointAtAsync(handle, glass, 0.6, 0.12);
+        await shots.CaptureAsync(handle, glass, "lyrics-desktop-pointed", settle: 200);
+        var before = desktop.AppWindow.Position;
+        await SmokeDesktop.DragAsync(-40);
+        await SmokeTest.UntilAsync(() => desktop.AppWindow.Position.Y < before.Y, "a drag on its glass moves Desktop Lyrics");
+
+        // Locked it shows as before, and the pointer goes through it.
+        desktop.Lock(true);
+        await shots.CaptureAsync(handle, glass, "lyrics-desktop-locked", settle: 300);
+        Require(!SmokeDesktop.IsOver(handle), $"Desktop Lyrics is locked and takes the pointer: {SmokeDesktop.UnderPointer()}");
+        desktop.Lock(false);
+        await Task.Delay(100);
+        Require(SmokeDesktop.IsOver(handle), $"Desktop Lyrics is unlocked and does not take the pointer: {SmokeDesktop.UnderPointer()}");
+
+        await SmokeDesktop.PointAtAsync(handle, desktop.CloseForSmokeTest);
+        await SmokeDesktop.ClickAsync();
+        await SmokeTest.UntilAsync(() => window.DesktopLyrics is null && !AppHost.App.Settings.DesktopLyrics, "its Close button turns Desktop Lyrics off");
+        SmokeDesktop.Park();
     }
 
     private LyricLineView? Row(int index) => Views().FirstOrDefault(v => v.Line?.Index == index);

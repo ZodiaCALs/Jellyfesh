@@ -50,6 +50,7 @@ internal sealed partial class DesktopLyricsWindow : Window
         var closeButton = Tool("IconClose", l.Get("DesktopLyrics_Close"), close);
         _tools.Children.Add(lockButton);
         _tools.Children.Add(closeButton);
+        CloseForSmokeTest = closeButton;
         var root = new Grid { Background = new SolidColorBrush(Colors.Transparent) };
         root.Children.Add(lines);
         root.Children.Add(_tools);
@@ -69,6 +70,7 @@ internal sealed partial class DesktopLyricsWindow : Window
         presenter.SetBorderAndTitleBar(false, false);
         AppWindow.SetPresenter(presenter);
         AppWindow.IsShownInSwitchers = false;
+        TopFrame.GiveUp(this);
         Place();
 
         _bar.PropertyChanged += OnBarChanged;
@@ -85,6 +87,9 @@ internal sealed partial class DesktopLyricsWindow : Window
 
     /// <summary>Clicks pass through to the apps beneath while locked.</summary>
     public bool IsLocked { get; private set; }
+
+    /// <summary>Its close button, for the smoke test to click.</summary>
+    internal FrameworkElement CloseForSmokeTest { get; }
 
     /// <summary>Raised when locked or unlocked (the More menu offers Unlock while locked).</summary>
     public event Action? LockChanged;
