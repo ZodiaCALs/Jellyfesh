@@ -76,11 +76,11 @@ name: Release
 #   variable JF_PRO_CODES_URL    where the apps read that list; unset, this repository's pro-codes
 #                                branch on raw.githubusercontent.com (ADR-0032)
 #   variables JF_PRO_SERVER_URL, JF_PRO_SERVER_KEYS
-#                                the Pro server the apps sign devices in with and its public key, as
-#                                pro-server.yml's summary gives them (ADR-0043); both or neither:
-#                                unset, codes are checked against the list alone (no device limits).
-#                                Set, the installers' guides say a code signs the device in with it
-#                                (tools/release/install_guide.py --pro-server, ADR-0043 §8)
+#                                optional, both or neither: a Pro server and its public key that these
+#                                builds know even while the signed list names none (ADR-0054 §1; unset,
+#                                they learn it from the list). Set, the installers' guides say a code
+#                                signs the device in with it (tools/release/install_guide.py
+#                                --pro-server, ADR-0043 §8)
 
 on:
   push:
@@ -223,9 +223,10 @@ jobs:
             echo "::error title=JF_PRO_CODES_URL::The variable must be an https address of the list, such as https://raw.githubusercontent.com/OWNER/NAME/pro-codes/pro-codes.json"
             exit 1
           fi
-          # The Pro server (ADR-0043): both variables or neither.
+          # The Pro server (ADR-0043): both variables or neither. Without them the apps use the one
+          # the signed list names, if it names one (ADR-0054).
           if [ -z "$JF_PRO_SERVER_URL" ] && [ -z "$JF_PRO_SERVER_KEYS" ]; then
-            echo "::warning title=No Pro server::The variables JF_PRO_SERVER_URL and JF_PRO_SERVER_KEYS are not set, so these builds check codes against the list alone: expiry dates work, device limits and sign-outs don't (docs/github.md, \"The Pro server on Cloudflare\")"
+            echo "No Pro server is built in: the apps use the one the signed list names."
           elif [ -z "$JF_PRO_SERVER_URL" ] || [ -z "$JF_PRO_SERVER_KEYS" ]; then
             echo "::error title=Pro server::Set both JF_PRO_SERVER_URL and JF_PRO_SERVER_KEYS (the Pro server workflow's summary gives them), or neither"
             exit 1
