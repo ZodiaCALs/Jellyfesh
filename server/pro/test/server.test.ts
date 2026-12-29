@@ -2,8 +2,9 @@
 // sign-ins within each code's limit, expiry, removals, proofs that don't open a code's lock,
 // sign-outs by the owner and by Remove Code, what is recorded about each device, the signed answers
 // the apps check, the owner's signed admin requests (and replays, stale times, other keys and other
-// origins), input checks, rate limits, the list's fallbacks and the retention sweep. Codes,
-// devices and addresses are invented; the keys are the golden vectors' TEST keys.
+// origins), input checks, rate limits, the list's fallbacks and the retention sweep. What the
+// control panel's pages ask (ADR-0054): panel.test.ts. Codes, devices and addresses are invented;
+// the keys are the golden vectors' TEST keys.
 
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -46,6 +47,10 @@ describe('the protocol agrees with the Rust side and the controller', () => {
     for (const answer of golden.answers) expect(await signAnswer(answer.answer as any, key)).toBe(answer.file);
     const admin = await verifyAdmin(golden.admin, keys);
     expect('payload' in admin && admin.payload.op).toBe('devices');
+    // A list that names this server for the apps (ADR-0054) reads as the same list without it.
+    const named = await verifyList(golden.list_with_server, keys);
+    if (!('list' in named)) throw new Error(named.error);
+    expect(named.list.entries).toEqual(checked.list.entries);
   });
 
   it('refuses lists that are not the owner’s', async () => {

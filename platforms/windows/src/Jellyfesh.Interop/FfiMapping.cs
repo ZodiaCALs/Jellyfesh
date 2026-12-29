@@ -720,19 +720,31 @@ public static class FfiMapping
         p.Codes,
         p.Code is { } code ? ToModel(code) : null,
         p.Entering,
-        p.CodeError switch
-        {
-            null => null,
-            F.CodeError.Malformed => M.CodeError.Malformed,
-            F.CodeError.NotListed => M.CodeError.NotListed,
-            F.CodeError.Offline => M.CodeError.Offline,
-            F.CodeError.Unavailable => M.CodeError.Unavailable,
-            F.CodeError.Limit => M.CodeError.Limit,
-            F.CodeError.Expired => M.CodeError.Expired,
-            _ => M.CodeError.Invalid,
-        },
+        ToModel(p.CodeError),
         p.DevicesInUse,
-        p.SignsIn);
+        p.SignsIn,
+        p.SignIn is { } signIn ? ToModel(signIn) : null);
+
+    private static M.CodeError? ToModel(F.CodeError? e) => e switch
+    {
+        null => null,
+        F.CodeError.Malformed => M.CodeError.Malformed,
+        F.CodeError.NotListed => M.CodeError.NotListed,
+        F.CodeError.Offline => M.CodeError.Offline,
+        F.CodeError.Unavailable => M.CodeError.Unavailable,
+        F.CodeError.Limit => M.CodeError.Limit,
+        F.CodeError.Expired => M.CodeError.Expired,
+        _ => M.CodeError.Invalid,
+    };
+
+    public static M.ProSignIn ToModel(F.ProSignIn s) => new(
+        s.UntilMs,
+        s.Needed,
+        s.Prompt,
+        s.SigningIn,
+        ToModel(s.Error),
+        s.DevicesInUse,
+        s.CodeNeeded);
 
     public static M.ProCodeStatus ToModel(F.ProCodeStatus c) => new(
         c.Suffix,
@@ -1144,6 +1156,8 @@ public static class FfiMapping
         M.CoreCommand.EnterCode e => new F.Command.EnterCode(e.Code),
         M.CoreCommand.RemoveCode => new F.Command.RemoveCode(),
         M.CoreCommand.CheckCode => new F.Command.CheckCode(),
+        M.CoreCommand.SignInDevice => new F.Command.SignInDevice(),
+        M.CoreCommand.PutOffSignIn => new F.Command.PutOffSignIn(),
         M.CoreCommand.CheckForUpdates => new F.Command.CheckForUpdates(),
         M.CoreCommand.Discover d => new F.Command.Discover(d.Source),
         M.CoreCommand.Details d => new F.Command.Details(ToFfi(d.Item)),

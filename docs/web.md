@@ -857,11 +857,12 @@ Tests:
   the groups, the remembered verdicts reused, Sort Playlist, Make a Playlist
   for Each Group, a source playlist, Clear Sorting Results, the Pro sheet);
   Pro codes (`pro.test.ts`: the status lines and Check Again through the
-  real rules on a fake clock); and the owner's controller
+  real rules on a fake clock); and the owner's control panel
   (`proAdmin.test.ts`: `website/admin`'s codes, signatures and notes against
   the Rust golden vectors, the remembered token's seal and open (another
   key, a changed byte, Node's own HKDF and AES-GCM), and its GitHub client
-  against a fake GitHub).
+  against a fake GitHub; `proPanel.test.ts`: what it makes of the Pro
+  server's answers, the steps of the server's set-up, its links and words).
 * **End to end** (`tests/e2e`): the built app in Chromium against
   `tests/mock`, a mock OpenSubsonic server and a mock Jellyfin server
   serving an invented library, generated sine tones and gradient covers:
@@ -912,12 +913,16 @@ Tests:
   (`pro.spec.ts`, against the mock code list): a code refused and one
   accepted, every visit's check (removed, listed again, a list that can't be
   read, Check Again), the switch off and Remove Code; and the owner's
-  controller (`admin.spec.ts`, `website/` served as Pages serves it, against
-  a mocked GitHub API): the first code making the branch, adding, checking
-  and removing codes, the switch, a conflict, a list signed by another key,
-  a bad token, the token kept in memory only, and a remembered token kept
-  sealed, opened with the signing key and forgotten when it doesn't open,
-  GitHub refuses it or Forget Token drops it. `JF_APP_URL`
+  control panel (`admin.spec.ts`, `website/` served as Pages serves it,
+  against stand-ins for GitHub's API and the Pro server, `admin-fakes.ts`):
+  the first code making the branch, adding, checking and removing codes,
+  the switch, a conflict, a list signed by another key, a bad token, the
+  token kept in memory only, and a remembered token kept sealed, opened with
+  the signing key and forgotten when it doesn't open, GitHub refuses it or
+  Forget Token drops it; every session with its filters and Sign Out, what
+  the Overview and Activity count, codes without a lock, setting the server
+  up from the first step to the last, what the page may reach, a phone and
+  the keyboard. `JF_APP_URL`
   points them at a copy served elsewhere (for example the website build at
   `/app/`).
 * **Screenshots**: `JF_SCREENSHOTS=1 npx playwright test screenshots

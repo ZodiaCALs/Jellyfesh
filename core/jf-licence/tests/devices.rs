@@ -495,7 +495,7 @@ fn with_the_switch_off_a_code_still_expires_and_the_daily_read_learns_its_expiry
 
 fn answer(verdict: Verdict, list_ms: i64, check_at_launch: bool) -> Answer {
     Answer {
-        key_id: SERVER_KEY_ID,
+        key: jf_licence::public_key(&SERVER_SEED, SERVER_KEY_ID),
         verdict,
         devices: 3,
         limit: Some(3),
@@ -817,6 +817,13 @@ fn golden() -> String {
     ];
     let payload = list::payload_v2(9, T0, true, &entries);
     let list_file = list::sign_v2(&payload, &TEST_SEED, TEST_KEY_ID);
+    // The same list, naming the Pro server (ADR-0054).
+    let named = list::ServerEntry {
+        url: "https://jellyfesh-pro.example.workers.dev".into(),
+        keys: jf_licence::public_key_text(&jf_licence::public_key(&SERVER_SEED, SERVER_KEY_ID)),
+    };
+    let payload_with_server = list::payload_v2_with(10, T0 + 60_000, true, Some(&named), &entries);
+    let list_with_server = list::sign_v2(&payload_with_server, &TEST_SEED, TEST_KEY_ID);
     let sealed: Vec<serde_json::Value> = [(&a, 4u8), (&b, 5), (&c, 6)]
         .iter()
         .map(|(code, nonce)| {
@@ -868,7 +875,7 @@ fn golden() -> String {
     );
     let admin = server::sign_admin(&admin_payload, &TEST_SEED, TEST_KEY_ID);
     let golden = serde_json::json!({
-        "about": "Golden vectors of the Jellyfesh Pro server and format 2 code lists (ADR-0043), for the \
+        "about": "Golden vectors of the Jellyfesh Pro server and format 2 code lists (ADR-0043, ADR-0054), for the \
                   Rust side (core/jf-licence/tests/devices.rs, which writes this file with UPDATE_GOLDEN=1), \
                   the controller's (website/admin, platforms/web/tests/unit/proAdmin.test.ts) and the \
                   Worker's (server/pro/test). The keys are fixed TEST SEEDS, never release keys: the \
@@ -891,6 +898,9 @@ fn golden() -> String {
         "now_ms": T0,
         "payload": payload,
         "list": list_file,
+        "server": named,
+        "payload_with_server": payload_with_server,
+        "list_with_server": list_with_server,
         "device": DEVICE,
         "nonce": NONCE,
         "request": request,
@@ -921,6 +931,13 @@ fn golden_vectors_are_current_and_verify() {
     let keys = jf_licence::parse_public_keys(golden["public_key"].as_str().unwrap()).unwrap();
     let list = list::verify(golden["list"].as_str().unwrap().as_bytes(), &keys).unwrap();
     assert_eq!((list.format, list.version, list.len()), (2, 9, 2));
+    assert_eq!(list.server, None);
+    let with_server = golden["list_with_server"].as_str().unwrap().as_bytes();
+    let with_server = list::verify(with_server, &keys).unwrap();
+    assert_eq!((with_server.version, with_server.len()), (10, 2));
+    let server = with_server.server.unwrap();
+    assert_eq!(Some(server.url.as_str()), golden["server"]["url"].as_str());
+    assert!(server.has_key(golden["server_key"].as_str().unwrap()));
     for entry in golden["codes"].as_array().unwrap() {
         let code = code(entry["code"].as_str().unwrap());
         assert_eq!(code.proof().to_hex(), entry["proof"].as_str().unwrap());

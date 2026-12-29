@@ -193,6 +193,7 @@ built with [`tools/jf-plugin`](tools/jf-plugin/) and the SDK in
 | Installing, where each app goes and how to uninstall | [`docs/install.md`](docs/install.md) |
 | One UI in every app (places, words, settings, keys, Luminous) | [`docs/ui.md`](docs/ui.md) |
 | Shortcut keys: the commands, each platform's keys, and how an app reads and records one | [`docs/shortcut-keys.md`](docs/shortcut-keys.md) |
+| Signing a device in with a Jellyfesh Pro code: when the apps ask, and the words | [`docs/sign-in-this-device.md`](docs/sign-in-this-device.md) |
 | The core API and the FFI | [`docs/core-api.md`](docs/core-api.md), [`docs/ffi.md`](docs/ffi.md) |
 | Plugins: SDK, authoring, official plugins | [`docs/plugins/`](docs/plugins/) |
 | Architecture and decision records | [`docs/architecture.md`](docs/architecture.md), [`docs/adr/`](docs/adr/) |

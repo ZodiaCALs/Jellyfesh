@@ -16,8 +16,9 @@
   shows the newest, and links to a film (films.html#v0.1.0, from the README
   and the release notes too) lead to one;
 * the owner's Pro codes controller (admin/, ADR-0032 §4) is linked from no
-  page, asks search engines to leave it out, talks only to GitHub's API, and
-  build_site.py gives it the list the apps of the build read;
+  page, asks search engines to leave it out, talks only to GitHub's API and
+  the Pro server, and build_site.py gives it the list the apps of the build
+  read;
 * no page and no string calls Jellyfesh a public beta, in any language: v0.1.0
   is a full release (the legal drafts, which legal_pages.py turns into
   website/legal/, are checked with legal/).
@@ -32,7 +33,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 WEBSITE = os.path.join(ROOT, "website")
 LANGS = ["en", "zh-Hans", "zh-Hant", "ja"]
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from build_site import PAGE_SHOTS, admin_page, pro_codes_config  # noqa: E402
+from build_site import ADMIN_CONNECT, PAGE_SHOTS, admin_page, pro_codes_config  # noqa: E402
 
 
 def strings():
@@ -186,10 +187,11 @@ def test_controller_stays_out_of_sight(problems):
     if '<meta name="robots" content="noindex, nofollow">' not in source:
         problems.append("admin/index.html: search engines aren't asked to leave it out (robots noindex, nofollow)")
     policy = re.search(r'http-equiv="Content-Security-Policy" content="([^"]+)"', source)
-    if not policy or "connect-src 'self' https://api.github.com;" not in policy.group(1):
-        problems.append("admin/index.html: its Content-Security-Policy must let it reach only GitHub's API")
+    if not policy or ADMIN_CONNECT not in policy.group(1) or "'unsafe" in policy.group(1):
+        problems.append("admin/index.html: its Content-Security-Policy must let it reach only GitHub's API and "
+                        "servers at workers.dev, and run only the site's own scripts and styles")
     for link in admin.links:
-        if not os.path.exists(os.path.normpath(os.path.join(WEBSITE, "admin", link))):
+        if not link.startswith("https://") and not os.path.exists(os.path.normpath(os.path.join(WEBSITE, "admin", link))):
             problems.append(f"admin/index.html: {link} does not exist")
     keys = "3:" + "ab" * 32
     want = [
@@ -211,11 +213,13 @@ def test_controller_stays_out_of_sight(problems):
                             ({"JF_PRO_SERVER_URL": "http://insecure.example"}, ""), ({}, "")]:
         if pro_codes_config(environ)["server_url"] != origin:
             problems.append(f"build_site.pro_codes_config({environ}) gave server_url {pro_codes_config(environ)['server_url']!r}")
-    rewritten = admin_page(source, server)
-    if f"connect-src 'self' https://api.github.com {server};" not in rewritten or rewritten.count(server) != 1:
-        problems.append("build_site.admin_page doesn't let the controller reach the Pro server")
-    if admin_page(source, "") != source:
-        problems.append("build_site.admin_page changes the page without a Pro server")
+    own = "https://pro.example.org"
+    rewritten = admin_page(source, own)
+    if f"https://*.workers.dev {own};" not in rewritten or rewritten.count(own) != 1:
+        problems.append("build_site.admin_page doesn't let the controller reach a Pro server at another address")
+    for known in ("", server):
+        if admin_page(source, known) != source:
+            problems.append(f"build_site.admin_page changes the page for {known or 'no Pro server'!r}")
 
 
 def test_no_public_beta(problems):

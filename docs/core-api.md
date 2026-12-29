@@ -814,7 +814,7 @@ Option<ItemRef>` is the album's page.
 Apps draw the pieces and open each page with their own navigation, closing
 Now Playing.
 
-## Jellyfesh Pro (ADR-0021, ADR-0032, ADR-0043)
+## Jellyfesh Pro (ADR-0021, ADR-0032, ADR-0043, ADR-0054)
 
 The `Pro` slice: `active`, `source` (`None`; `Preview`: "Pro features are
 free in this preview build."; `Store { store }`: "Jellyfesh Pro ·
@@ -828,9 +828,11 @@ App Store and Google Play builds sell Pro only through their store, and
 `NotListed`, `Offline`, `Unavailable`, `Invalid`, and from v0.1.1 `Limit`
 (the Pro server has the code signed in on as many devices as it allows;
 `devices_in_use` says how many) and `Expired`; the apps word them, ui.md)
-and `signs_in` (v0.1.1: this build signs devices in with a Pro server, so
-Settings says what entering a code sends). Sources, strongest first: a
-Preview build, an active store entitlement, a code that is on.
+and `signs_in` (v0.1.1: a code signs this device in with a Pro server, so
+Settings says what entering a code sends; from v0.1.2 it follows the owner's
+list and may change while the app runs) and `sign_in` (v0.1.2, ADR-0054: the
+offer to sign this device in, below). Sources, strongest first: a Preview build,
+an active store entitlement, a code that is on.
 
 **Store builds** (`Distribution::AppStore`, `MicrosoftStore`, `GooglePlay`;
 ADR-0021 §4): `SourcesSnapshot::can_install_plugins` is false, so hide
@@ -885,6 +887,19 @@ install and update; bundled community ones never install). They have no update c
   the switch is off the core reads only the list, once a day, and sends
   the server nothing. Builds without the two variables read the list as in
   v0.1.0 and send nothing about the device.
+* **The list names the server** (v0.1.2, ADR-0054): a format 2 list may hold
+  `server { url, keys }`, covered by its signature. The newest list's server wins
+  over the one built in, which is the fallback while no list names one, so the
+  owner sets a server up, moves it or stops it without a release. Only a
+  signed-in device asks it, every other one asks the list. A server that does not
+  answer is looked up in the list first.
+* **`sign_in: Option<ProSignIn { until_ms, needed, prompt, signing_in, error,
+  devices_in_use, code_needed }>`** (v0.1.2): a code entered before there was a
+  server works on, and the core offers to sign the device in; it never does it by
+  itself. `prompt`: show the offer once, now. `SignInDevice` signs in,
+  `PutOffSignIn` is Not Now. Pro pauses at `until_ms`, 14 days after this device
+  first read a list that names a server; from then on `needed`. What an app shows,
+  when, and the words: [`sign-in-this-device.md`](sign-in-this-device.md).
 * `Config::pro` (Rust) holds Preview, the public keys, the list's address,
   the Pro server's address and keys (`server_url`, `server_keys`) and the
   clock the check reads (tests set their own);
@@ -1138,7 +1153,8 @@ and `dots`; ADR-0051); the settings `opening_animation` (ADR-0047),
 `lyrics_gradual` (ADR-0051); the mini player's layout, shape, size and
 edge (`LookSnapshot::mini_window` and its functions; ADR-0049); and the
 shortcut keys (`LookSnapshot::shortcuts`, `shortcut_for`, `plugin_shortcuts`,
-`choose_shortcut`, plugin API 1.7; ADR-0052).
+`choose_shortcut`, plugin API 1.7; ADR-0052); and the Pro server the list names
+(`ProSnapshot::sign_in`, `SignInDevice`, `PutOffSignIn`; ADR-0054).
 
 v0.1.1: the types and commands of the sections above are the contract, and
 all of them are implemented. New in v0.1.1: Now Playing's names
