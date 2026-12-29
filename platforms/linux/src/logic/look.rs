@@ -405,10 +405,12 @@ pub fn extra_css(look: &LookSnapshot, installed: &[String]) -> String {
     use crate::logic::tokens_css::color_name;
     let mut css = String::new();
     if text_scale(look) > 1.1 {
-        // Side by side in a phone's width: three words, and the equalizer's ten
-        // frequencies, which keep their size.
+        // Side by side in a phone's width: three words; the names of the five
+        // tabs, which grow a little; and the equalizer's ten frequencies, which
+        // keep their size.
         css.push_str(
             "window.phone .pref-segmented > button.segment { padding: 0 8px; }\n\
+             window.jf-window.phone button.phone-tab label { font-size: 12px; }\n\
              window.phone .eq-label { font-size: 11px; }\n",
         );
     }

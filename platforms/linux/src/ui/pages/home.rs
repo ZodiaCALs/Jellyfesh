@@ -165,6 +165,7 @@ pub fn page() -> adw::NavigationPage {
     let title = large_title(&tr("Home"));
     let stats = gtk::Label::new(None);
     stats.set_xalign(0.0);
+    stats.set_wrap(true);
     stats.add_css_class("page-subtitle");
     body.append(&title);
 
@@ -268,10 +269,7 @@ fn welcome() -> gtk::Box {
     add.connect_clicked(|_| window::choose_folder());
     let source = gtk::Button::with_label(&tr("Add a Source"));
     source.connect_clicked(|_| window::show_section(Section::Sources));
-    let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-    buttons.set_halign(gtk::Align::Start);
-    buttons.append(&add);
-    buttons.append(&source);
+    let buttons = crate::ui::widgets::wrap::Wrap::actions(&add, &source);
     b.append(&t);
     b.append(&d);
     b.append(&buttons);

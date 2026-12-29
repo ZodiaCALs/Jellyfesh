@@ -9,6 +9,7 @@
 use std::cell::RefCell;
 
 use adw::prelude::*;
+use gtk::glib;
 use jf_core::{Command, CommandId, RefreshPage};
 
 use crate::logic::format::count as number;
@@ -27,6 +28,7 @@ struct Shown {
     /// It offers Load the Rest, not Cancel.
     left: bool,
     toast: adw::Toast,
+    words: gtk::Box,
     /// How far it got, and why it waits or ended under that.
     count: gtk::Label,
     line: gtk::Label,
@@ -36,12 +38,34 @@ struct Shown {
 }
 
 impl Shown {
-    /// The words at the width the window has for them now.
+    /// The words at the width the window leaves them now. A toast is as high as
+    /// its words are at the width they ask for, so in a narrow window they must
+    /// ask for no more.
     fn fit(&self) {
+        let window = app().window.borrow().upgrade().map_or(0, |w| w.width());
+        let natural = |w: &gtk::Widget| w.measure(gtk::Orientation::Horizontal, -1).1;
+        // What stands beside them, once the toast is there to say it.
+        let beside = toast_of(&self.words).map_or(190, |t| natural(&t) - natural(self.words.upcast_ref()));
+        let room = (window - beside).clamp(120, 500);
         for label in [&self.count, &self.line] {
-            label.set_max_width_chars(widest(label, self.left));
+            // As a label counts it.
+            let font = label.pango_context().metrics(None, None);
+            let character = font.approximate_char_width().max(font.approximate_digit_width());
+            label.set_max_width_chars(room * gtk::pango::SCALE / character.max(1));
         }
     }
+}
+
+/// The toast's own widget, which is libadwaita's, around its words.
+fn toast_of(words: &gtk::Box) -> Option<gtk::Widget> {
+    let mut around = words.parent();
+    while let Some(widget) = around {
+        if widget.css_name() == "toast" {
+            return Some(widget);
+        }
+        around = widget.parent();
+    }
+    None
 }
 
 thread_local! {
@@ -168,15 +192,8 @@ fn show(request: CommandId, gathering: &Gathering) {
     }
 }
 
-/// How wide the words may be, as a label counts it. A toast is as high as its
-/// words are at the width they ask for, so in a narrow window they must ask for
-/// no more than the buttons leave them.
-fn widest(label: &gtk::Label, left: bool) -> i32 {
-    let window = app().window.borrow().upgrade().map_or(0, |w| w.width());
-    let room = (window - if left { 190 } else { 168 }).clamp(120, 500);
-    let font = label.pango_context().metrics(None, None);
-    let character = font.approximate_char_width().max(font.approximate_digit_width());
-    room * gtk::pango::SCALE / character.max(1)
+fn fit_shown() {
+    SHOWN.with(|s| s.borrow().iter().for_each(Shown::fit));
 }
 
 /// A toast for the gathering, without its words.
@@ -189,17 +206,20 @@ fn notice(request: CommandId, left: bool) -> Shown {
     let (count, line) = (label("notice-title"), label("notice-line"));
     let words = gtk::Box::new(gtk::Orientation::Vertical, 0);
     words.add_css_class("notice-words");
-    // The toast's own widget is libadwaita's: a capsule, whose ends would cut
-    // into more than two lines.
+    // A toast is a capsule, whose ends would cut into more than two lines.
     words.connect_map(|words| {
-        let mut around = words.parent();
-        while let Some(widget) = around {
-            if widget.css_name() == "toast" {
-                widget.add_css_class("notice");
-                return;
+        if let Some(toast) = toast_of(words) {
+            toast.add_css_class("notice");
+            // The words get higher, not the button's shorter.
+            let mut child = toast.first_child();
+            while let Some(part) = child {
+                if let Some(button) = part.downcast_ref::<gtk::Button>() {
+                    button.set_can_shrink(false);
+                }
+                child = part.next_sibling();
             }
-            around = widget.parent();
         }
+        glib::idle_add_local_once(fit_shown);
     });
     words.append(&count);
     words.append(&line);
@@ -229,10 +249,11 @@ fn notice(request: CommandId, left: bool) -> Shown {
         request,
         left,
         toast,
+        words,
         count,
         line,
         said: String::new(),
-        _size: size_changes(|| SHOWN.with(|s| s.borrow().iter().for_each(Shown::fit))),
+        _size: size_changes(fit_shown),
     };
     shown.fit();
     shown

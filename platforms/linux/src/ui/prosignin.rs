@@ -57,7 +57,8 @@ pub fn present() {
         .build();
     problem.add_css_class("error");
     body.append(&problem);
-    let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    // One under the other where a phone's line is too narrow for both.
+    let buttons = crate::ui::widgets::flow::Flow::new(8);
     buttons.set_halign(gtk::Align::End);
     let not_now = gtk::Button::with_label(&tr("Not Now"));
     let sign_in = gtk::Button::with_label(&tr("Sign In This Device"));

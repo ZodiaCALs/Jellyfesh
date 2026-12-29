@@ -363,12 +363,15 @@ fn page_view(page: Page, title: &str, installs: bool, before: &Rc<HashSet<String
                 let list = list();
                 let row = adw::ActionRow::builder()
                     .title(".jfpkg")
+                    .title_lines(1)
                     .activatable(false)
                     .build();
                 let glyph = Glyph::new("plugin", 22);
                 glyph.add_css_class("guide-glyph");
                 row.add_prefix(&glyph);
                 let install = small_pill(&tr("Install from File…"));
+                // Its words get shorter before the file's ending does.
+                install.set_can_shrink(true);
                 install.connect_clicked(|_| install_from_file());
                 row.add_suffix(&install);
                 list.append(&row);
