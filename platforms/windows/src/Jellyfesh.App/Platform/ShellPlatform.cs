@@ -15,12 +15,24 @@ namespace Jellyfesh.App.Platform;
 /// </summary>
 internal sealed class ShellPlatform(Window window, ILocalizer l) : IShellPlatform
 {
-    private bool _dialogOpen;
+    private ContentDialog? _open;
+    private ContentDialog? _guide;
+    private bool _steppedAside;
+    private int _over;
+
+    /// <summary>The dialog that is open.</summary>
+    public ContentDialog? Open => _open;
+
+    /// <summary>A dialog or a file picker is over the window.</summary>
+    public bool IsBusy => _over > 0;
+
+    /// <summary>Raised when none is any longer.</summary>
+    public event Action? Freed;
 
     public async Task<string?> PickFolderAsync()
     {
         var picker = new FolderPicker(window.AppWindow.Id) { SuggestedStartLocation = PickerLocationId.MusicLibrary };
-        var result = await picker.PickSingleFolderAsync();
+        var result = await OverAsync(picker.PickSingleFolderAsync().AsTask);
         return result?.Path;
     }
 
@@ -32,7 +44,7 @@ internal sealed class ShellPlatform(Window window, ILocalizer l) : IShellPlatfor
             picker.FileTypeFilter.Add(ext);
         }
 
-        var result = await picker.PickSingleFileAsync();
+        var result = await OverAsync(picker.PickSingleFileAsync().AsTask);
         return result?.Path;
     }
 
@@ -49,7 +61,7 @@ internal sealed class ShellPlatform(Window window, ILocalizer l) : IShellPlatfor
             picker.FileTypeFilter.Add("*");
         }
 
-        var results = await picker.PickMultipleFilesAsync();
+        var results = await OverAsync(picker.PickMultipleFilesAsync().AsTask);
         return results is null ? [] : results.Select(r => r.Path).Where(p => !string.IsNullOrEmpty(p)).ToList();
     }
 
@@ -67,7 +79,7 @@ internal sealed class ShellPlatform(Window window, ILocalizer l) : IShellPlatfor
             picker.FileTypeChoices.Add(l.Get(extension == ".csv" ? "Picker_PlaylistCsv" : "Picker_Playlist"), new List<string> { extension });
         }
 
-        var result = await picker.PickSaveFileAsync();
+        var result = await OverAsync(picker.PickSaveFileAsync().AsTask);
         return result?.Path;
     }
 
@@ -120,15 +132,16 @@ internal sealed class ShellPlatform(Window window, ILocalizer l) : IShellPlatfor
         Clipboard.SetContent(package);
     }
 
-    public async Task<bool> ConfirmAsync(string title, string body, string primary, string secondary)
+    public async Task<bool> ConfirmAsync(string title, string body, string primary, string secondary, bool deletes = true)
     {
         var dialog = new ContentDialog
         {
             Title = title,
             Content = new TextBlock { Text = body, TextWrapping = TextWrapping.Wrap },
             PrimaryButtonText = primary,
+            PrimaryButtonStyle = (Style)Application.Current.Resources[deletes ? "JfDangerPillStyle" : "JfAccentPillStyle"],
             CloseButtonText = secondary,
-            DefaultButton = ContentDialogButton.Close,
+            DefaultButton = ContentDialogButton.Close, // Enter never deletes or allows by itself
         };
         return await ShowAsync(dialog) == ContentDialogResult.Primary;
     }
@@ -150,28 +163,106 @@ internal sealed class ShellPlatform(Window window, ILocalizer l) : IShellPlatfor
         return await ShowAsync(dialog) == ContentDialogResult.Primary ? box.Text : null;
     }
 
-    /// <summary>Shows a dialog over the window; only one ContentDialog may be open at a time.</summary>
+    /// <summary>
+    /// Shows a dialog over the window in the app's own look (Styles/Dialogs.xaml); only one
+    /// ContentDialog may be open at a time. Its action is the one accent fill when Enter presses it;
+    /// a dialog that says otherwise (a question that deletes, the welcome guide) has set its styles.
+    /// </summary>
     public async Task<ContentDialogResult> ShowAsync(ContentDialog dialog)
     {
-        if (_dialogOpen || window.Content?.XamlRoot is null)
+        if (window.Content?.XamlRoot is not { } root)
         {
             return ContentDialogResult.None;
         }
 
-        dialog.XamlRoot = window.Content.XamlRoot;
-        if (Application.Current.Resources.TryGetValue("DefaultContentDialogStyle", out var style) && style is Style s)
+        if (_open is not null)
         {
-            dialog.Style = s;
+            if (_guide is null || _open != _guide)
+            {
+                return ContentDialogResult.None;
+            }
+
+            // The guide gives its place to what was opened from it (ShowGuideAsync).
+            _steppedAside = true;
+            _guide.Hide();
+            for (var i = 0; i < 50 && _open is not null; i++)
+            {
+                await Task.Delay(20);
+            }
         }
 
-        _dialogOpen = true;
+        var resources = Application.Current.Resources;
+        dialog.XamlRoot = root;
+        dialog.Style = (Style)resources["JfDialogStyle"];
+        if (dialog.DefaultButton == ContentDialogButton.Primary && dialog.ReadLocalValue(ContentDialog.PrimaryButtonStyleProperty) == DependencyProperty.UnsetValue)
+        {
+            dialog.PrimaryButtonStyle = (Style)resources["JfAccentPillStyle"];
+        }
+
+        // In the app's own theme: a popup has Windows', and WinUI's controls in it (a field, a switch) its accent.
+        Theming.ThemeBrushes.ApplyToControls(dialog.Resources);
+        var page = (FrameworkElement)window.Content;
+        void Follow(FrameworkElement sender, object args) => dialog.RequestedTheme = sender.ActualTheme;
+        Follow(page, page);
+        page.ActualThemeChanged += Follow;
+        _open = dialog;
         try
         {
-            return await dialog.ShowAsync();
+            return await OverAsync(dialog.ShowAsync().AsTask);
         }
         finally
         {
-            _dialogOpen = false;
+            page.ActualThemeChanged -= Follow;
+            _open = null;
+        }
+    }
+
+    /// <summary>
+    /// Shows a dialog that others are opened from (the plugin guide: a sign-in, a warning). It steps aside
+    /// while one of them shows, as WinUI has one dialog at a time, and comes back as it was; it is over once
+    /// the person closes it.
+    /// </summary>
+    public Task ShowGuideAsync(ContentDialog guide) => OverAsync(async () =>
+    {
+        _guide = guide;
+        try
+        {
+            do
+            {
+                _steppedAside = false;
+                await ShowAsync(guide);
+                while (_steppedAside)
+                {
+                    await Task.Delay(150); // one may follow another: how to sign in, then the sign-in
+                    if (_open is null)
+                    {
+                        break;
+                    }
+                }
+            }
+            while (_steppedAside);
+        }
+        finally
+        {
+            _guide = null;
+        }
+
+        return true;
+    });
+
+    private async Task<T> OverAsync<T>(Func<Task<T>> show)
+    {
+        _over++;
+        try
+        {
+            return await show();
+        }
+        finally
+        {
+            if (--_over == 0)
+            {
+                Freed?.Invoke();
+            }
         }
     }
 }

@@ -1,4 +1,8 @@
+using System.ComponentModel;
+using Jellyfesh.App.Shell;
+using Jellyfesh.App.Theming;
 using Jellyfesh.Drawing;
+using Jellyfesh.ViewModels;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -9,13 +13,13 @@ using Microsoft.UI.Xaml.Media;
 namespace Jellyfesh.App.Controls;
 
 /// <summary>
-/// One line of the lyrics bar (the player bar, Desktop Lyrics): on one row, cut at the edge, with
-/// its translation under it when Show Translations is on. A word-timed line fills word by word in
-/// the highlight colour (<see cref="ApplySweep"/>, the same sweep as Now Playing's); a line-timed
-/// one shows whole. Unlike Now Playing's lines it never dims: the bar shows the line until the next
-/// one starts. It keeps to its column (docs/ui.md, v0.0.9): a whole line and the translation end
-/// with "…"; a word-filled line too long for the row fades out at its end, word by word over the
-/// last <see cref="FadeWidth"/>, and is cut at the edge.
+/// One line of the lyrics bar (the player bar, the mini player, the line under Now Playing's cover,
+/// Desktop Lyrics): on one row, with its translation under it when Show Translations is on. Its text is a
+/// <see cref="SungText"/>, as in Now Playing, so it stays still while it is sung: a word-timed line fills
+/// word by word in the highlight colour (<see cref="ApplySweep"/>), any other shows whole. It stays until
+/// the next one begins, and dims in a long pause as Now Playing's does. It keeps to its column
+/// (docs/ui.md, v0.0.9): a line that is lit as a whole and the translation end with "…", a word-filled
+/// one that is too long fades out at its end.
 /// </summary>
 public sealed partial class LyricsBarLine : StackPanel
 {
@@ -23,35 +27,30 @@ public sealed partial class LyricsBarLine : StackPanel
         DependencyProperty.Register(nameof(Line), typeof(LyricLineViewModel), typeof(LyricsBarLine), new PropertyMetadata(null, (d, e) => ((LyricsBarLine)d).OnLineChanged((LyricLineViewModel?)e.OldValue)));
 
     public static readonly DependencyProperty LineFontSizeProperty =
-        DependencyProperty.Register(nameof(LineFontSize), typeof(double), typeof(LyricsBarLine), new PropertyMetadata(13.0, (d, _) => ((LyricsBarLine)d).Rebuild()));
+        DependencyProperty.Register(nameof(LineFontSize), typeof(double), typeof(LyricsBarLine), new PropertyMetadata(13.0, (d, _) => ((LyricsBarLine)d).ApplyType()));
 
     public static readonly DependencyProperty DimProperty =
-        DependencyProperty.Register(nameof(Dim), typeof(bool), typeof(LyricsBarLine), new PropertyMetadata(false, (d, _) => ((LyricsBarLine)d).Rebuild()));
+        DependencyProperty.Register(nameof(Dim), typeof(bool), typeof(LyricsBarLine), new PropertyMetadata(false, (d, _) => ((LyricsBarLine)d).OnDimChanged()));
 
-    /// <summary>The width over which a word-filled line too long for its row fades out at the row's end.</summary>
-    private const double FadeWidth = 32;
-
-    private readonly Grid _row = new();
-    private readonly TextBlock _plain = new() { TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis, FontWeight = FontWeights.SemiBold };
-    private readonly StackPanel _words = new() { Orientation = Orientation.Horizontal, Visibility = Visibility.Collapsed };
-    private readonly TextBlock _translation = new() { TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis };
-    private readonly List<SweptWord> _parts = [];
+    private readonly SungText _text = new() { OneRow = true };
+    private readonly TextBlock _translation = new() { TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis, Visibility = Visibility.Collapsed };
     private Brush? _highlight;
-    private Microsoft.UI.Xaml.Media.Animation.Storyboard? _sweep;
+    private Brush? _onCover;
+    private SweepState? _sweep;
+    private double _lineHeight;
 
     public LyricsBarLine()
     {
-        Spacing = 0;
-        _row.Children.Add(_plain);
-        _row.Children.Add(_words);
-        Children.Add(_row);
+        AutomationProperties.SetAccessibilityView(_translation, AccessibilityView.Raw);
+        Children.Add(_text);
         Children.Add(_translation);
-        AutomationProperties.SetAccessibilityView(_words, AccessibilityView.Raw);
-        SizeChanged += (_, e) =>
+        ApplyType();
+        Loaded += (_, _) =>
         {
-            _row.Clip = new RectangleGeometry { Rect = new Windows.Foundation.Rect(0, 0, e.NewSize.Width, Math.Max(e.NewSize.Height, 1)) };
-            FadeEdge();
+            AppHost.App.PropertyChanged += OnAppChanged;
+            _text.Edge = LyricsLook.Edge(AppHost.App.Settings.LyricsGradual);
         };
+        Unloaded += (_, _) => AppHost.App.PropertyChanged -= OnAppChanged;
     }
 
     /// <summary>The bar's line (LyricsBarPresenter.Line or Next), or null for none.</summary>
@@ -67,7 +66,18 @@ public sealed partial class LyricsBarLine : StackPanel
         set => SetValue(LineFontSizeProperty, value);
     }
 
-    /// <summary>Desktop Lyrics' next line: quieter, and not swept.</summary>
+    /// <summary>The line's height in ems, where its room is measured by it (the mini player); 0 is the type's own.</summary>
+    public double LineHeight
+    {
+        get => _lineHeight;
+        set
+        {
+            _lineHeight = value;
+            ApplyType();
+        }
+    }
+
+    /// <summary>Desktop Lyrics' next line: quieter, not swept, and only its own words, so that the window has room for both lines.</summary>
     public bool Dim
     {
         get => (bool)GetValue(DimProperty);
@@ -83,12 +93,35 @@ public sealed partial class LyricsBarLine : StackPanel
             if (!ReferenceEquals(_highlight, value))
             {
                 _highlight = value;
-                var sung = value ?? (Brush)Application.Current.Resources["JfAccentText"];
-                foreach (var part in _parts)
-                {
-                    part.SetSung(sung);
-                }
+                ApplyInk(TimeSpan.Zero);
             }
+        }
+    }
+
+    /// <summary>Over a cover: the line's ink there (white), whatever the theme's is; null on the theme's own surfaces.</summary>
+    public Brush? OnCover
+    {
+        get => _onCover;
+        set
+        {
+            _onCover = value;
+            ApplyInk(TimeSpan.Zero);
+        }
+    }
+
+    /// <summary>Shows how much of the line is sung (LyricsBarPresenter.Sweep); null lights it as a whole.</summary>
+    public void ApplySweep(SweepState? sweep)
+    {
+        _sweep = sweep;
+        ApplyInk(TimeSpan.Zero);
+    }
+
+    /// <summary>Gradual Change (ADR-0051): one line has no more of it than the soft edge of a word.</summary>
+    private void OnAppChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(AppViewModel.Settings))
+        {
+            _text.Edge = LyricsLook.Edge(AppHost.App.Settings.LyricsGradual);
         }
     }
 
@@ -99,113 +132,96 @@ public sealed partial class LyricsBarLine : StackPanel
             old.PropertyChanged -= OnLinePropertyChanged;
         }
 
-        if (Line is { } line)
-        {
-            line.PropertyChanged += OnLinePropertyChanged;
-        }
-
-        Rebuild();
-    }
-
-    /// <summary>Show Translations changed while the line shows.</summary>
-    private void OnLinePropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName == nameof(LyricLineViewModel.TranslationVisible))
-        {
-            _translation.Visibility = Line is { TranslationVisible: true } ? Visibility.Visible : Visibility.Collapsed;
-        }
-    }
-
-    /// <summary>Shows the sweep (LyricsBarPresenter.Sweep) when it is this line's.</summary>
-    public void ApplySweep(SweepState? sweep)
-    {
-        _sweep?.Stop();
+        // The sweep the bar last told of was the line before's.
         _sweep = null;
-        if (Line is not { } line || _parts.Count == 0 || sweep is not { } s || s.Line != line.Index)
+        if (Line is not { } line)
         {
-            return;
-        }
-
-        for (var i = 0; i < _parts.Count; i++)
-        {
-            _parts[i].Show(i < s.Word ? 1 : i > s.Word ? 0 : s.Progress);
-        }
-
-        if (s.Running && s.Word < _parts.Count && s.Remaining > TimeSpan.Zero)
-        {
-            _sweep = _parts[s.Word].Animate(s.Remaining);
-            _sweep?.Begin();
-        }
-    }
-
-    private void Rebuild()
-    {
-        _sweep?.Stop();
-        _sweep = null;
-        _parts.Clear();
-        _words.Children.Clear();
-        var line = Line;
-        var res = Application.Current.Resources;
-        var ink = (Brush)res[Dim ? "JfInk50" : "JfInk90"];
-        _plain.FontSize = LineFontSize;
-        _plain.Foreground = ink;
-        _translation.FontSize = Math.Max(10, Math.Round(LineFontSize * 0.8));
-        _translation.Foreground = (Brush)res["JfInk70"];
-        if (line is null)
-        {
-            _plain.Text = string.Empty;
+            _text.Shown = LyricText.Of(string.Empty, []);
             _translation.Visibility = Visibility.Collapsed;
             AutomationProperties.SetName(this, string.Empty);
             return;
         }
 
-        _plain.Text = line.IsInstrumental ? "• • •" : line.Text;
+        line.PropertyChanged += OnLinePropertyChanged;
+        _text.Shown = line.Shown;
         _translation.Text = line.Translation ?? string.Empty;
-        _translation.Visibility = line.TranslationVisible ? Visibility.Visible : Visibility.Collapsed;
         FlowDirection = line.Direction == Core.TextDirection.Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
-        AutomationProperties.SetName(this, line.Text);
-        var swept = line.HasWords && !Dim;
-        if (swept)
-        {
-            // The sung part in the highlight colour, the rest quieter.
-            var unsung = (Brush)res["JfInk70"];
-            var sung = _highlight ?? (Brush)res["JfAccentText"];
-            for (var i = 0; i < line.Words.Count; i++)
-            {
-                var w = line.Words[i];
-                var text = w.JoinsNext || i == line.Words.Count - 1 ? w.Text : w.Text + " ";
-                var part = new SweptWord(text, unsung, sung, line.Direction == Core.TextDirection.Rtl);
-                part.Apply(LineFontSize, 1.3);
-                part.Root.SizeChanged += (_, _) => FadeEdge();
-                _parts.Add(part);
-                _words.Children.Add(part.Root);
-            }
-        }
+        AutomationProperties.SetName(this, line.IsInstrumental ? AppHost.L.Get("Sorting_Instrumental") : line.Text);
+        ShowTranslation();
+        ApplyInk(TimeSpan.Zero);
+    }
 
-        _plain.Visibility = swept ? Visibility.Collapsed : Visibility.Visible;
-        _words.Visibility = swept ? Visibility.Visible : Visibility.Collapsed;
+    private void OnLinePropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        switch (e.PropertyName)
+        {
+            case nameof(LyricLineViewModel.TranslationVisible):
+                ShowTranslation();
+                break;
+            case nameof(LyricLineViewModel.IsActive):
+                ApplyInk(TokenValues.Duration(AppHost.App.ReduceMotion ? 1 : 2)); // it dims in a long pause
+                break;
+        }
+    }
+
+    /// <summary>Only the line's own words, without its translation: the mini player has one row for them.</summary>
+    public bool OnlyWords { get; set; }
+
+    private void OnDimChanged()
+    {
+        ShowTranslation();
+        ApplyInk(TimeSpan.Zero);
+    }
+
+    private void ShowTranslation() => _translation.Visibility = Bind.Visible(!Dim && !OnlyWords && Line is { TranslationVisible: true });
+
+    private void ApplyType()
+    {
+        _text.SetType(LineFontSize, FontWeights.SemiBold, LineHeight, TextAlignment.Start);
+        _translation.FontSize = Math.Max(10, Math.Round(LineFontSize * 0.8));
+        ApplyInk(TimeSpan.Zero);
     }
 
     /// <summary>
-    /// A word-filled line wider than its row fades out at the row's end: each word that reaches into
-    /// the last <see cref="FadeWidth"/> dims with how far it reaches, and the clip cuts what is past
-    /// the edge. A line that fits shows whole. Words run in the line's direction, so the end is the
-    /// left edge of a right-to-left line.
+    /// The line being sung in the highlight colour over ink-70, or in ink-90 when it is lit as a whole; ink-30
+    /// once it is over in a long pause, as in Now Playing; Desktop Lyrics' next line in ink-50.
     /// </summary>
-    private void FadeEdge()
+    private void ApplyInk(TimeSpan change)
     {
-        var width = ActualWidth;
-        var total = 0.0;
-        foreach (var part in _parts)
+        if (Line is not { } line)
         {
-            total += part.Root.ActualWidth;
+            return;
         }
 
-        var x = 0.0;
-        foreach (var part in _parts)
+        var res = Application.Current.Resources;
+        if (_onCover is { } white)
         {
-            x += part.Root.ActualWidth;
-            part.Root.Opacity = width <= 0 || total <= width ? 1 : Math.Clamp(0.3 + (0.7 * (width - x) / FadeWidth), 0.3, 1);
+            var sung = line.HasWords && _sweep is { } over && over.Line == line.Index ? _sweep : null;
+            if (sung is { } words)
+            {
+                _text.Show(words, white, new SolidColorBrush(Windows.UI.Color.FromArgb(158, 255, 255, 255)), change); // ink-70 in the dark
+            }
+            else
+            {
+                _text.Show(white, change);
+            }
+
+            return;
+        }
+
+        var quiet = Dim ? "JfInk50" : line.IsActive ? null : "JfInk30";
+        _translation.Foreground = (Brush)res[quiet ?? "JfInk70"];
+        if (quiet is not null)
+        {
+            _text.Show((Brush)res[quiet], change);
+        }
+        else if (line.HasWords && _sweep is { } sweep && sweep.Line == line.Index)
+        {
+            _text.Show(sweep, _highlight ?? (Brush)res["JfAccentText"], (Brush)res["JfInk70"], change);
+        }
+        else
+        {
+            _text.Show((Brush)res["JfInk90"], change);
         }
     }
 }

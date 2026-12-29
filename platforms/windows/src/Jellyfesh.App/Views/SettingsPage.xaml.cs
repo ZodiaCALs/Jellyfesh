@@ -58,10 +58,12 @@ public sealed partial class SettingsPage : JfPage
         PageModel = ViewModel;
         InitializeComponent();
         ViewModel.PropertyChanged += OnViewModelChanged;
+        Mini.PropertyChanged += OnMiniChanged;
         ViewModel.Trial.PropertyChanged += OnTrialChanged;
         ViewModel.Player.PropertyChanged += OnPlayerChanged;
         ViewModel.SignInRequested += OnSignInRequested;
         ViewModel.ExtensionsRequested += () => ShowSection(SettingsSection.Extensions); // Customize…
+        ViewModel.OpeningRequested += AppHost.Window.PlayOpening;
         BuildSections();
         ShowSection(SettingsSection.Appearance);
         Loaded += (_, _) =>
@@ -97,10 +99,9 @@ public sealed partial class SettingsPage : JfPage
         base.OnNavigatedTo(e);
     }
 
-    /// <summary>Another page: looks tried here and not kept go (ADR-0046).</summary>
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
-        ViewModel.Trial.Leave();
+        ViewModel.Leave();
         base.OnNavigatedFrom(e);
     }
 
@@ -138,10 +139,10 @@ public sealed partial class SettingsPage : JfPage
         return AboutInfo.Version(app, core, AppHost.L);
     }
 
-    /// <summary>The section pills (Controls/SidebarItem in JfLibraryTabStyle), sharing the track's width.</summary>
+    /// <summary>The section pills (Controls/SidebarItem in JfTabStyle), sharing the track's width.</summary>
     private void BuildSections()
     {
-        var style = (Style)Application.Current.Resources["JfLibraryTabStyle"];
+        var style = (Style)Application.Current.Resources["JfTabStyle"];
         foreach (var (section, label) in SectionLabels)
         {
             var item = new SidebarItem
@@ -201,8 +202,7 @@ public sealed partial class SettingsPage : JfPage
     {
         if (section != _shown)
         {
-            // Looks tried in the section left and not kept go (ADR-0046).
-            ViewModel.Trial.Leave();
+            ViewModel.Leave();
             _shown = section;
         }
 
@@ -219,6 +219,17 @@ public sealed partial class SettingsPage : JfPage
         ExtensionsPanel.Visibility = Bind.Visible(section == SettingsSection.Extensions);
         AboutPanel.Visibility = Bind.Visible(section == SettingsSection.About);
         Scroller.ChangeView(null, 0, null, disableAnimation: true);
+    }
+
+    /// <summary>A group of the section shown at the top, for the smoke test's pictures.</summary>
+    internal void ScrollToForSmokeTest(string group) =>
+        (FindName(group) as FrameworkElement)?.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0, AnimationDesired = false });
+
+    /// <summary>The section shown from this far down; false when it is not that long.</summary>
+    internal bool ScrollToForSmokeTest(double offset)
+    {
+        Scroller.ChangeView(null, offset, null, disableAnimation: true);
+        return offset <= Scroller.ScrollableHeight;
     }
 
     /// <summary>The pills fill the track as wide as the reading measure, and scroll sideways when they do not fit.</summary>
@@ -247,11 +258,31 @@ public sealed partial class SettingsPage : JfPage
             LyricsLarge.IsChecked = ViewModel.LyricsSizeIndex == 2;
             LyricsStart.IsChecked = ViewModel.LyricsAlignIndex == 0;
             LyricsCentre.IsChecked = ViewModel.LyricsAlignIndex == 1;
+            NavigationSidebar.IsChecked = ViewModel.Navigation == Core.Navigation.Sidebar;
+            NavigationTopBar.IsChecked = ViewModel.Navigation == Core.Navigation.TopBar;
+            NavigationRail.IsChecked = ViewModel.Navigation == Core.Navigation.Rail;
+            HomeShelves.IsChecked = ViewModel.HomeLayout == Core.HomeLayout.Shelves;
+            HomeCompact.IsChecked = ViewModel.HomeLayout == Core.HomeLayout.Compact;
+            MiniCard.IsChecked = Mini.Layout == Core.MiniPlayerLayout.Card;
+            MiniCover.IsChecked = Mini.Layout == Core.MiniPlayerLayout.Cover;
+            MiniBar.IsChecked = Mini.Layout == Core.MiniPlayerLayout.Bar;
+            MiniRounded.IsChecked = Mini.Shape == Core.MiniPlayerShape.Rounded;
+            MiniSquare.IsChecked = Mini.Shape == Core.MiniPlayerShape.Square;
+            MiniCapsule.IsChecked = Mini.Shape == Core.MiniPlayerShape.Capsule;
+            MiniSmall.IsChecked = Mini.Size == Core.MiniPlayerSize.Small;
+            MiniMedium.IsChecked = Mini.Size == Core.MiniPlayerSize.Medium;
+            MiniLarge.IsChecked = Mini.Size == Core.MiniPlayerSize.Large;
+            MiniCustom.IsChecked = Mini.Size == Core.MiniPlayerSize.Custom;
+            MiniCustom.Visibility = Bind.Visible(Mini.Size == Core.MiniPlayerSize.Custom);
+            MiniHideAtEdge.IsOn = Mini.HideAtEdge;
             PanelSolid.IsChecked = ViewModel.PanelMaterial == PanelMaterial.Solid;
             PanelFrosted.IsChecked = ViewModel.PanelMaterial == PanelMaterial.Frosted;
             ExploreFamiliar.IsChecked = ViewModel.RadioExplore == global::Jellyfesh.Core.RadioExplore.Familiar;
             ExploreBalanced.IsChecked = ViewModel.RadioExplore == global::Jellyfesh.Core.RadioExplore.Balanced;
             ExploreAdventurous.IsChecked = ViewModel.RadioExplore == global::Jellyfesh.Core.RadioExplore.Adventurous;
+            GainOff.IsChecked = ViewModel.ReplayGainIndex == 0;
+            GainTrack.IsChecked = ViewModel.ReplayGainIndex == 1;
+            GainAlbum.IsChecked = ViewModel.ReplayGainIndex == 2;
             foreach (var child in SwatchPanel.Children)
             {
                 if (child is RadioButton { Tag: AccentSwatch swatch } button)
@@ -275,8 +306,9 @@ public sealed partial class SettingsPage : JfPage
             or nameof(SettingsViewModel.AppearanceIndex) or nameof(SettingsViewModel.SwatchIndex)
             or nameof(SettingsViewModel.LyricsSizeIndex) or nameof(SettingsViewModel.LyricsAlignIndex)
             or nameof(SettingsViewModel.SelectedPreset) or nameof(SettingsViewModel.PanelMaterial)
-            or nameof(SettingsViewModel.RadioExplore)
-            or nameof(SettingsViewModel.FluidMotionIndex) or nameof(SettingsViewModel.GlassStyleIndex))
+            or nameof(SettingsViewModel.RadioExplore) or nameof(SettingsViewModel.ReplayGainIndex)
+            or nameof(SettingsViewModel.FluidMotionIndex) or nameof(SettingsViewModel.GlassStyleIndex)
+            or nameof(SettingsViewModel.Navigation) or nameof(SettingsViewModel.HomeLayout))
         {
             SyncChoices();
         }
@@ -324,6 +356,67 @@ public sealed partial class SettingsPage : JfPage
         if (!_syncing)
         {
             ViewModel.PanelMaterial = ReferenceEquals(sender, PanelFrosted) ? PanelMaterial.Frosted : PanelMaterial.Solid;
+        }
+    }
+
+    // ---- the mini player (ADR-0049): the same choices as its own menu ----
+
+    private static MiniWindowViewModel Mini => AppHost.App.MiniWindow;
+
+    private void OnMiniChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(MiniWindowViewModel.Layout) or nameof(MiniWindowViewModel.Shape) or nameof(MiniWindowViewModel.Size) or nameof(MiniWindowViewModel.HideAtEdge))
+        {
+            SyncChoices();
+        }
+    }
+
+    private void OnMiniLayoutChecked(object sender, RoutedEventArgs e)
+    {
+        if (!_syncing)
+        {
+            Mini.ChooseLayoutCommand.Execute(ReferenceEquals(sender, MiniCover) ? Core.MiniPlayerLayout.Cover : ReferenceEquals(sender, MiniBar) ? Core.MiniPlayerLayout.Bar : Core.MiniPlayerLayout.Card);
+        }
+    }
+
+    private void OnMiniShapeChecked(object sender, RoutedEventArgs e)
+    {
+        if (!_syncing)
+        {
+            Mini.ChooseShapeCommand.Execute(ReferenceEquals(sender, MiniSquare) ? Core.MiniPlayerShape.Square : ReferenceEquals(sender, MiniCapsule) ? Core.MiniPlayerShape.Capsule : Core.MiniPlayerShape.Rounded);
+        }
+    }
+
+    private void OnMiniSizeChecked(object sender, RoutedEventArgs e)
+    {
+        if (!_syncing)
+        {
+            Mini.ChooseSizeCommand.Execute(ReferenceEquals(sender, MiniSmall) ? Core.MiniPlayerSize.Small : ReferenceEquals(sender, MiniLarge) ? Core.MiniPlayerSize.Large : Core.MiniPlayerSize.Medium);
+        }
+    }
+
+    private void OnMiniHideToggled(object sender, RoutedEventArgs e)
+    {
+        if (!_syncing && MiniHideAtEdge.IsOn != Mini.HideAtEdge)
+        {
+            Mini.SetHideAtEdge(MiniHideAtEdge.IsOn);
+            DispatcherQueue.TryEnqueue(SyncChoices); // without Pro it stays off, and the Pro sheet opens
+        }
+    }
+
+    private void OnNavigationChecked(object sender, RoutedEventArgs e)
+    {
+        if (!_syncing)
+        {
+            ViewModel.Navigation = ReferenceEquals(sender, NavigationTopBar) ? Core.Navigation.TopBar : ReferenceEquals(sender, NavigationRail) ? Core.Navigation.Rail : Core.Navigation.Sidebar;
+        }
+    }
+
+    private void OnHomeLayoutChecked(object sender, RoutedEventArgs e)
+    {
+        if (!_syncing)
+        {
+            ViewModel.HomeLayout = ReferenceEquals(sender, HomeCompact) ? Core.HomeLayout.Compact : Core.HomeLayout.Shelves;
         }
     }
 
@@ -376,6 +469,14 @@ public sealed partial class SettingsPage : JfPage
             ViewModel.RadioExplore = ReferenceEquals(sender, ExploreFamiliar) ? global::Jellyfesh.Core.RadioExplore.Familiar
                 : ReferenceEquals(sender, ExploreAdventurous) ? global::Jellyfesh.Core.RadioExplore.Adventurous
                 : global::Jellyfesh.Core.RadioExplore.Balanced;
+        }
+    }
+
+    private void OnReplayGainChecked(object sender, RoutedEventArgs e)
+    {
+        if (!_syncing)
+        {
+            ViewModel.ReplayGainIndex = ReferenceEquals(sender, GainTrack) ? 1 : ReferenceEquals(sender, GainAlbum) ? 2 : 0;
         }
     }
 
@@ -449,11 +550,11 @@ public sealed partial class SettingsPage : JfPage
         ShowHuePreview();
         var backdrop = AppHost.App.BackdropPath;
         // The pictures are 72 by 48 epx: decoded for twice that, never at the backdrop's full size.
-        ArtworkStylePreview.Source = backdrop is null ? null : new BitmapImage(new Uri(backdrop)) { DecodePixelWidth = 144 };
+        ArtworkStylePreview.Source = backdrop is null ? null : new BitmapImage(new Uri(Core.FileUris.From(backdrop)!)) { DecodePixelWidth = 144 };
 
         // The Blurred Cover as the core baked it for this appearance; the Misty field without a cover.
         var blurred = AppHost.App.BlurredCoverPath;
-        BlurredCoverStylePreview.Source = blurred is null ? null : new BitmapImage(new Uri(blurred)) { DecodePixelWidth = 144 };
+        BlurredCoverStylePreview.Source = blurred is null ? null : new BitmapImage(new Uri(Core.FileUris.From(blurred)!)) { DecodePixelWidth = 144 };
         ShowFluidPreview();
     }
 
@@ -595,7 +696,7 @@ public sealed partial class SettingsPage : JfPage
     private static void ShowFontNote(SettingField field, IReadOnlyList<string> installed) =>
         field.Note = installed.Count > 0 && FontChoices.IsMissing(field.Text, field.Options, installed)
             ? AppHost.L.Format("Settings_FontMissing", field.FontTitle)
-            : null;
+            : string.Empty;
 
     /// <summary>A colour well opens on the field's colour.</summary>
     private void OnColorFlyoutOpening(object sender, object e)
@@ -647,6 +748,9 @@ public sealed partial class SettingsPage : JfPage
     }
 
     private void OnWelcomeGuideClick(object sender, RoutedEventArgs e) => AppHost.App.Welcome.Show();
+
+    /// <summary>Plugin Guide…, in the headings of Sources and Extensions and in About (ADR-0048).</summary>
+    private void OnPluginGuideClick(object sender, RoutedEventArgs e) => AppHost.App.PluginGuide.Show();
 
     private void OnOpenLogsClick(object sender, RoutedEventArgs e)
     {

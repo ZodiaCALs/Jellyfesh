@@ -13,7 +13,9 @@ namespace Jellyfesh.App.Controls;
 /// A Misty glyph (ICO-01: 1.75-unit strokes on a 24-unit grid, outline at rest, filled only for
 /// active states such as pause). Takes its colour from its own Foreground when it has one, else
 /// from the Foreground its button gives its content, so button states recolour it like a FontIcon.
-/// Path data lives in Styles/Controls.xaml as Icon* strings.
+/// Path data lives in Styles/Controls.xaml as Icon* strings. In a button it is as large as the
+/// button's kind says (<see cref="DrawingProperty"/>, set by Styles/Buttons.xaml), so a view names an
+/// icon and never its size; elsewhere <see cref="Size"/> says it.
 /// </summary>
 /// <remarks>
 /// WinUI hands an inherited Foreground down without telling the elements below (text properties
@@ -34,6 +36,21 @@ public sealed partial class StrokeIcon : ContentControl
     public static readonly DependencyProperty SizeProperty =
         DependencyProperty.Register(nameof(Size), typeof(double), typeof(StrokeIcon), new PropertyMetadata(20.0, (d, _) => ((StrokeIcon)d).UpdateSize()));
 
+    public static readonly DependencyProperty TightProperty =
+        DependencyProperty.Register(nameof(Tight), typeof(bool), typeof(StrokeIcon), new PropertyMetadata(false, (d, _) => ((StrokeIcon)d).UpdateSize()));
+
+    /// <summary>
+    /// On a button's style: how large its icons are drawn (docs/ui.md, "Buttons (v0.1.2)", the Icon
+    /// column). It is the size of the drawing, which fills 18 of the grid's 24 units, so the icon's
+    /// box is a third larger.
+    /// </summary>
+    public static readonly DependencyProperty DrawingProperty =
+        DependencyProperty.RegisterAttached("Drawing", typeof(double), typeof(StrokeIcon), new PropertyMetadata(0.0));
+
+    /// <summary>The grid's units, and how many of them a glyph's drawing fills.</summary>
+    private const double Grid = 24;
+    private const double Drawn = 18;
+
     private readonly Path _path = new()
     {
         StrokeThickness = 1.75,
@@ -44,21 +61,30 @@ public sealed partial class StrokeIcon : ContentControl
 
     private readonly Viewbox _box = new() { Stretch = Stretch.Uniform };
 
+    private readonly Canvas _canvas = new() { Width = Grid, Height = Grid };
+
     /// <summary>The ancestor whose Foreground the glyph takes while it has none of its own, and the callback on it.</summary>
     private (DependencyObject Element, DependencyProperty Property, long Token)? _source;
+
+    /// <summary>What the button's kind says about the size (<see cref="DrawingProperty"/>); 0 outside a button.</summary>
+    private double _drawing;
 
     public StrokeIcon()
     {
         IsTabStop = false;
         HorizontalContentAlignment = HorizontalAlignment.Stretch;
         VerticalContentAlignment = VerticalAlignment.Stretch;
-        var canvas = new Canvas { Width = 24, Height = 24 };
-        canvas.Children.Add(_path);
-        _box.Child = canvas;
+        _canvas.Children.Add(_path);
+        _box.Child = _canvas;
         Content = _box;
         AutomationProperties.SetAccessibilityView(this, AccessibilityView.Raw);
         RegisterPropertyChangedCallback(ForegroundProperty, (_, _) => UpdateBrush());
-        Loaded += (_, _) => FollowSource();
+        Loaded += (_, _) =>
+        {
+            FollowSource();
+            _drawing = DrawingIn(this);
+            UpdateSize();
+        };
         Unloaded += (_, _) => StopFollowing();
         UpdateSize();
     }
@@ -77,17 +103,50 @@ public sealed partial class StrokeIcon : ContentControl
         set => SetValue(FilledProperty, value);
     }
 
+    /// <summary>The side of the icon's box (epx); in a button the button's kind says it.</summary>
     public double Size
     {
         get => (double)GetValue(SizeProperty);
         set => SetValue(SizeProperty, value);
     }
 
+    /// <summary>Beside words: the icon takes only the width it draws, so the gap to the words is the gap one sees.</summary>
+    public bool Tight
+    {
+        get => (bool)GetValue(TightProperty);
+        set => SetValue(TightProperty, value);
+    }
+
+    public static double GetDrawing(DependencyObject element) => (double)element.GetValue(DrawingProperty);
+
+    public static void SetDrawing(DependencyObject element, double value) => element.SetValue(DrawingProperty, value);
+
+    /// <summary>The size the kind of the button around <paramref name="element"/> gives its icons; 0 when there is none.</summary>
+    internal static double DrawingIn(DependencyObject element)
+    {
+        for (var node = VisualTreeHelper.GetParent(element); node is not null; node = VisualTreeHelper.GetParent(node))
+        {
+            if (node is Control control && GetDrawing(control) is > 0 and var drawing)
+            {
+                return drawing;
+            }
+        }
+
+        return 0;
+    }
+
+    /// <summary>The side of the box of an icon drawn <paramref name="drawing"/> epx large.</summary>
+    internal static double BoxFor(double drawing) => drawing * Grid / Drawn;
+
     private void UpdateGeometry()
     {
         _path.Data = string.IsNullOrWhiteSpace(Data)
             ? null
             : (Geometry)XamlBindingHelper.ConvertValue(typeof(Geometry), Data);
+        if (Tight)
+        {
+            UpdateSize();
+        }
     }
 
     /// <summary>The colour to draw in: its own Foreground, else the one its source gives.</summary>
@@ -137,7 +196,24 @@ public sealed partial class StrokeIcon : ContentControl
 
     private void UpdateSize()
     {
-        _box.Width = Size;
-        _box.Height = Size;
+        var bySize = _drawing <= 0 || ReadLocalValue(SizeProperty) != DependencyProperty.UnsetValue;
+        var box = bySize ? Size : BoxFor(_drawing);
+        // A small icon's strokes are a little heavier, so they read as the large ones do.
+        _path.StrokeThickness = bySize || _drawing >= 16 ? 1.75 : 2;
+        var (left, width) = (0.0, Grid);
+        if (Tight && _path.Data is { } data)
+        {
+            var stroke = Filled ? 0 : _path.StrokeThickness;
+            var bounds = data.Bounds;
+            if (bounds.Width > 0)
+            {
+                (left, width) = (bounds.X - (stroke / 2), bounds.Width + stroke);
+            }
+        }
+
+        Canvas.SetLeft(_path, -left);
+        _canvas.Width = width;
+        _box.Width = box * width / Grid;
+        _box.Height = box;
     }
 }

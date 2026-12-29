@@ -87,7 +87,7 @@ public class RefreshTests
 
         // Downloads, and Search with no words, have nothing to reload.
         Assert.False(h.App.CreateDownloads().CanRefresh);
-        Assert.False(h.App.CreateSearch().CanRefresh);
+        Assert.False(h.App.Search.CanRefresh);
     }
 
     [Fact]
@@ -119,7 +119,7 @@ public class RefreshTests
     public async Task Search_keeps_its_results_until_each_source_answers_the_refresh()
     {
         using var h = Harness(Plugin("org.a"), Plugin("org.b"));
-        var page = h.App.CreateSearch();
+        var page = h.App.Search;
         page.Activate();
         page.Query = "tide";
         await page.SubmitCommand.ExecuteAsync(null);
@@ -157,6 +157,62 @@ public class RefreshTests
         gathering.CancelCommand.Execute(null);
         Assert.Equal(new CoreCommand.CancelCollectionLoading(7), h.Core.Sent[^1]);
         Assert.False(gathering.IsShown);
+    }
+
+    [Fact]
+    public void A_list_whose_service_is_busy_says_so_under_the_count_and_goes_on()
+    {
+        using var h = Harness();
+        var list = h.App.Gathering;
+        h.Emit(new CoreEvent.CollectionLoading(new CollectionLoadingUpdate(36, 340, 1_200, 10_000, false, false, new ListNotice.Busy("NetEase"))));
+        Assert.True(list is { IsShown: true, IsLoading: true });
+        Assert.Equal(("Loading Songs… 340 of 1,200", "NetEase is busy. The rest will load by itself."), (list.Text, list.Detail));
+        Assert.Equal(list.Detail, list.Spoken);
+
+        // The next count is no news to a screen reader; that it goes on is.
+        h.Emit(new CoreEvent.CollectionLoading(new CollectionLoadingUpdate(36, 400, 1_200, 10_000, false, false, new ListNotice.Busy("NetEase"))));
+        Assert.Equal("NetEase is busy. The rest will load by itself.", list.Spoken);
+        h.Emit(new CoreEvent.CollectionLoading(new CollectionLoadingUpdate(36, 600, 1_200, 10_000, false, false)));
+        Assert.Equal((string.Empty, "Loading Songs…"), (list.Detail, list.Spoken));
+
+        // Another list replaces it, with nothing yet: only what it waits for. The first one's end changes nothing.
+        h.Emit(
+            new CoreEvent.CollectionLoading(new CollectionLoadingUpdate(37, 0, null, 10_000, false, false, new ListNotice.Unreachable("Home Server"))),
+            new CoreEvent.CollectionLoading(new CollectionLoadingUpdate(36, 1_200, 1_200, 10_000, true, false)));
+        Assert.Equal(("Home Server can’t be reached. The rest will load by itself.", string.Empty), (list.Text, list.Detail));
+        list.CancelCommand.Execute(null);
+        Assert.Equal(new CoreCommand.CancelCollectionLoading(37), h.Core.Sent[^1]);
+        Assert.False(list.IsShown);
+        Assert.Empty(h.App.Notifications.Items);
+    }
+
+    [Fact]
+    public void A_list_that_ended_early_offers_the_rest_although_it_was_never_shown_to_load()
+    {
+        using var h = Harness();
+        var list = h.App.Gathering;
+        h.Emit(new CoreEvent.CollectionLoading(new CollectionLoadingUpdate(38, 100, 420, 10_000, true, false, new ListNotice.Failed("NetEase", "you need to log in"))));
+        Assert.True(list is { IsShown: true, IsLoading: false });
+        Assert.Equal(("100 of 420 songs are in the queue.", "NetEase: you need to log in"), (list.Text, list.Detail));
+        Assert.Equal("100 of 420 songs are in the queue. NetEase: you need to log in", list.Spoken);
+
+        // Load the Rest asks once; the core answers for the same request.
+        list.LoadRestCommand.Execute(null);
+        list.LoadRestCommand.Execute(null);
+        Assert.Equal([new CoreCommand.Refresh(new RefreshPage.Songs())], h.Core.Sent);
+        Assert.True(list is { IsShown: true, IsLoading: true, Detail: "" });
+        h.Emit(new CoreEvent.CollectionLoading(new CollectionLoadingUpdate(38, 100, 420, 10_000, false, false)));
+        Assert.Equal("Loading Songs… 100 of 420", list.Text);
+        h.Emit(new CoreEvent.CollectionLoading(new CollectionLoadingUpdate(38, 420, 420, 10_000, true, false)));
+        Assert.False(list.IsShown);
+
+        // Busy to the end: the rest comes with the next song, and closing the notice changes nothing.
+        h.Emit(new CoreEvent.CollectionLoading(new CollectionLoadingUpdate(39, 1, null, 10_000, true, false, new ListNotice.Busy("NetEase"))));
+        Assert.Equal(("1 song is in the queue.", "The rest will load when the next song starts."), (list.Text, list.Detail));
+        list.CloseCommand.Execute(null);
+        Assert.False(list.IsShown);
+        Assert.Single(h.Core.Sent);
+        Assert.Empty(h.App.Notifications.Items); // never a message titled Playback Problem
     }
 
     [Fact]

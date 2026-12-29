@@ -90,6 +90,32 @@ public enum LyricsAlign
     Center,
 }
 
+/// <summary>
+/// Where the places are in a wide window (Settings › Appearance › Layout; ADR-0050). Narrow windows keep
+/// their tabs; the look has the places and their order for all three.
+/// </summary>
+public enum Navigation
+{
+    /// <summary>The panel at the side.</summary>
+    Sidebar,
+
+    /// <summary>A bar at the top with the places and the search field.</summary>
+    TopBar,
+
+    /// <summary>A narrow strip of icons at the side (Icon Rail).</summary>
+    Rail,
+}
+
+/// <summary>How Home is laid out (ADR-0050); the look has the sections and their order for both.</summary>
+public enum HomeLayout
+{
+    /// <summary>Shelves of covers.</summary>
+    Shelves,
+
+    /// <summary>Every section as columns of small rows.</summary>
+    Compact,
+}
+
 /// <summary>Crossfade between tracks; with album continuity, tracks of one album join gaplessly.</summary>
 public sealed record CrossfadeSettings(bool Enabled, uint DurationMs, bool AlbumContinuity)
 {
@@ -117,6 +143,11 @@ public sealed record CrossfadeSettings(bool Enabled, uint DurationMs, bool Album
 /// <param name="FluidMotion">Settings › Appearance › Fluid Motion, with the Fluid backdrop (ADR-0039).</param>
 /// <param name="Vinyl">Vinyl (Now Playing's vinyl button, ADR-0038 §4): shown only while the look says so (Pro).</param>
 /// <param name="WelcomeSeen">The welcome guide has been seen (ADR-0042): shown at launch while false, set when it closes; the core keeps it on.</param>
+/// <param name="PluginGuideSeen">The plugin guide has been seen (ADR-0048): it opens by itself once, after the welcome guide.</param>
+/// <param name="OpeningAnimation">Settings › Appearance › Opening Animation (ADR-0047).</param>
+/// <param name="Navigation">Settings › Appearance › Layout › Navigation (ADR-0050).</param>
+/// <param name="HomeLayout">Settings › Appearance › Layout › Home (ADR-0050).</param>
+/// <param name="LyricsGradual">Settings › Appearance › Lyrics › Gradual Change (ADR-0051).</param>
 public sealed record AppSettings(
     AppearancePreference Appearance,
     BackdropStyle Style,
@@ -148,7 +179,12 @@ public sealed record AppSettings(
     GlassStyle GlassStyle = GlassStyle.Standard,
     FluidMotion FluidMotion = FluidMotion.Flowing,
     bool Vinyl = false,
-    bool WelcomeSeen = false)
+    bool WelcomeSeen = false,
+    bool PluginGuideSeen = false,
+    bool OpeningAnimation = true,
+    Navigation Navigation = Navigation.Sidebar,
+    HomeLayout HomeLayout = HomeLayout.Shelves,
+    bool LyricsGradual = true)
 {
     /// <summary>How see-through glass is by default: the tokens' own alphas (0 solid … 1 clearest).</summary>
     public const float DefaultTransparency = 0.5f;

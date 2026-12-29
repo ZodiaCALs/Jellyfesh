@@ -19,6 +19,8 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
     private bool _lyricsHidden;
     private bool _disposed;
 
+    private SearchViewModel? _search;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(MiniPlayer))]
     private AppSettings _settings = AppSettings.Default;
@@ -79,7 +81,8 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
         IOneShotTimer timer,
         IProStore? store = null,
         AboutInfo.Links? links = null,
-        DevicePreferences? device = null)
+        DevicePreferences? device = null,
+        bool automated = false)
     {
         var hub = new CoreHub(core, ui);
         var ticker = new PlaybackTicker(time.CreateClock(), clock, timer);
@@ -92,8 +95,12 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
         LyricsBar = new LyricsBarPresenter(time);
         Pro = new ProViewModel(Services, store, links);
         AiLyrics = new AiLyricsViewModel(Services, Pro);
+        MiniWindow = new MiniWindowViewModel(Services, Pro, Player);
         Comments = new CommentsViewModel(Services);
         Welcome = new WelcomeViewModel(Services, Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory), links);
+        PluginGuide = new PluginGuideViewModel(Services, () => CreateSettings(_ => null));
+        ByItself = new ByItself(Services, automated);
+        ByItself.Requested += OpenByItself;
         Links = links;
         ticker.Attach(Lyrics);
         ticker.Attach(LyricsBar);
@@ -104,6 +111,9 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
     public PlayerViewModel Player { get; }
 
     public QueueViewModel Queue { get; }
+
+    /// <summary>The mini player's window (ADR-0049): its size and shape, its lines and its menu.</summary>
+    public MiniWindowViewModel MiniWindow { get; }
 
     /// <summary>Radio (v0.1.0, ADR-0035): For You's card, the player bar, More and the queue.</summary>
     public RadioViewModel Radio { get; }
@@ -127,6 +137,12 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
 
     /// <summary>The welcome guide (ADR-0042): once at launch, and from Settings › About.</summary>
     public WelcomeViewModel Welcome { get; }
+
+    /// <summary>The plugin guide (ADR-0048): once after the welcome guide, and from Settings.</summary>
+    public PluginGuideViewModel PluginGuide { get; }
+
+    /// <summary>What opens over the window without being asked for, one after the other; never in a test's run.</summary>
+    public ByItself ByItself { get; }
 
     /// <summary>The website's pages (About, the legal links), when the build knows the website.</summary>
     public AboutInfo.Links? Links { get; }
@@ -205,7 +221,8 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
 
     public DownloadsViewModel CreateDownloads() => new(Services);
 
-    public SearchViewModel CreateSearch() => new(Services);
+    /// <summary>Search, one for the app: its page shows it, and while the top bar shows the bar's field has its words.</summary>
+    public SearchViewModel Search => _search ??= new SearchViewModel(Services);
 
     public SourcesViewModel CreateSources() => new(Services);
 
@@ -257,6 +274,22 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
         var settings = Services.Hub.State.Settings;
         Services.Send(new CoreCommand.SetSettings(settings with { Vinyl = !settings.Vinyl }));
     });
+
+    private void OpenByItself(OwnDialog dialog)
+    {
+        switch (dialog)
+        {
+            case OwnDialog.WelcomeGuide:
+                Welcome.Show();
+                break;
+            case OwnDialog.PluginGuide:
+                PluginGuide.Show();
+                break;
+            case OwnDialog.SignInDevice:
+                Pro.OfferSignIn(byItself: true);
+                break;
+        }
+    }
 
     private void OnChanged(SliceChange changes)
     {
@@ -323,6 +356,9 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
         {
             Services.Thumbnails.Clear();
         }
+
+        MiniWindow.Follow(changes);
+        ByItself.Follow(changes);
 
         // The look says whether Fluid is drawn (Jellyfesh Pro, ADR-0039).
         if (changes.HasFlag(SliceChange.Theme) || changes.HasFlag(SliceChange.Settings) || changes.HasFlag(SliceChange.Look))

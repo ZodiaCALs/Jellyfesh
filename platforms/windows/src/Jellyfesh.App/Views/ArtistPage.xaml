@@ -32,10 +32,10 @@
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="12">
                         <TextBlock AutomationProperties.HeadingLevel="Level1" Style="{StaticResource JfHeaderTitleText}" Text="{x:Bind ViewModel.Name}" />
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Button x:Uid="Action_PlayButton" Command="{x:Bind ViewModel.PlayCommand}" Content="Play" Style="{StaticResource JfAccentPillStyle}" />
-                            <Button x:Uid="Action_ShuffleButton" Command="{x:Bind ViewModel.ShuffleCommand}" Content="Shuffle" Style="{StaticResource JfChipButtonStyle}" />
-                            <Button x:Uid="More_Button" Width="36" Height="36" AutomationProperties.Name="More" Style="{StaticResource JfIconButtonStyle}" ToolTipService.ToolTip="More">
-                                <controls:StrokeIcon Data="{StaticResource IconMore}" Size="18" />
+                            <Button x:Uid="Action_PlayButton" Command="{x:Bind ViewModel.PlayCommand}" Content="Play" ContentTemplate="{StaticResource JfPlayWords}" Style="{StaticResource JfAccentPillStyle}" />
+                            <Button x:Uid="Action_ShuffleButton" Command="{x:Bind ViewModel.ShuffleCommand}" Content="Shuffle" ContentTemplate="{StaticResource JfShuffleWords}" Style="{StaticResource JfPagePillStyle}" />
+                            <Button x:Uid="More_Button" AutomationProperties.Name="More" Style="{StaticResource JfPageCircleStyle}" ToolTipService.ToolTip="More">
+                                <controls:StrokeIcon Data="{StaticResource IconMore}" />
                                 <Button.Flyout>
                                     <MenuFlyout Opening="OnMoreOpening" Placement="BottomEdgeAlignedLeft">
                                         <MenuFlyoutItem x:Uid="More_PlayNext" Command="{x:Bind ViewModel.PlayNextCommand}" Text="Play Next" />
@@ -53,24 +53,12 @@
                     <GridView
                         x:Name="AlbumShelf"
                         x:Uid="Artist_AlbumList"
-                        Height="252"
+                        Height="256"
                         AutomationProperties.Name="Albums"
-                        IsItemClickEnabled="True"
                         ItemClick="OnAlbumClick"
-                        ItemContainerStyle="{StaticResource JfGridTileStyle}"
                         ItemTemplate="{StaticResource AlbumTileTemplate}"
                         ItemsSource="{x:Bind ViewModel.Albums}"
-                        ScrollViewer.HorizontalScrollBarVisibility="Auto"
-                        ScrollViewer.HorizontalScrollMode="Enabled"
-                        ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                        ScrollViewer.VerticalScrollMode="Disabled"
-                        SelectionMode="None">
-                        <GridView.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <ItemsStackPanel Orientation="Horizontal" />
-                            </ItemsPanelTemplate>
-                        </GridView.ItemsPanel>
-                    </GridView>
+                        Style="{StaticResource JfShelfStyle}" />
                 </StackPanel>
                 <TextBlock x:Uid="Artist_SongsHeading" AutomationProperties.HeadingLevel="Level2" Style="{StaticResource JfSectionText}" Text="Songs" />
             </StackPanel>

@@ -10,8 +10,8 @@
     lyrics (40 epx, crisp, a 40 ms cascade), queue or info beside it; and every
     control in one floating Veil dock: shuffle, previous, play, next, repeat, the scrubber with its
     times, the volume, the device button and More. The scrubber, times and lyrics draw from the
-    display clock at visible changes only. Two live blur layers (the segments and the dock); the
-    round buttons are the Mist tint without blur. After Apple Music (v0.0.4): the artwork rests at
+    display clock at visible changes only. The dock is the one live blur layer (ADR-0039); what
+    floats at the top is the Veil tint without one. After Apple Music (v0.0.4): the artwork rests at
     88 % while paused and springs back when playing, play and pause morph.
 -->
 <UserControl
@@ -22,8 +22,7 @@
     xmlns:shell="using:Jellyfesh.App.Shell"
     xmlns:th="using:Jellyfesh.App.Theming"
     xmlns:views="using:Jellyfesh.App.Views"
-    xmlns:vm="using:Jellyfesh.ViewModels"
-    KeyboardAcceleratorPlacementMode="Hidden">
+    xmlns:vm="using:Jellyfesh.ViewModels">
 
     <UserControl.Resources>
         <!-- A comment: the author's picture and name, when, the likes, the text. -->
@@ -46,27 +45,26 @@
         </DataTemplate>
     </UserControl.Resources>
 
-    <UserControl.KeyboardAccelerators>
-        <KeyboardAccelerator Key="Escape" Invoked="OnEscape" />
-    </UserControl.KeyboardAccelerators>
-
     <Grid x:Name="Surface" SizeChanged="OnSizeChanged">
         <Grid.RenderTransform>
             <TranslateTransform x:Name="Slide" />
         </Grid.RenderTransform>
 
-        <!-- Misty style: the field at the artwork hue (and the backdrop of both styles before the bake arrives). -->
-        <Grid x:Name="MistyBackdrop" Background="{ThemeResource JfSky}" IsHitTestVisible="False">
-            <Rectangle Fill="{ThemeResource JfAuroraGlow1}" />
-            <Rectangle Fill="{ThemeResource JfAuroraGlow2}" />
-            <Rectangle Fill="{ThemeResource JfAuroraGlow3}" />
-            <Rectangle Fill="{ThemeResource JfAuroraGlow4}" />
+        <!-- The backdrop, one element of its own: the lyrics fade into it at their edges (Controls/EdgeFade). -->
+        <Grid x:Name="Backdrop" IsHitTestVisible="False">
+            <!-- Misty style: the field at the artwork hue (and the backdrop of both styles before the bake arrives). -->
+            <Grid x:Name="MistyBackdrop" Background="{ThemeResource JfSky}">
+                <Rectangle Fill="{ThemeResource JfAuroraGlow1}" />
+                <Rectangle Fill="{ThemeResource JfAuroraGlow2}" />
+                <Rectangle Fill="{ThemeResource JfAuroraGlow3}" />
+                <Rectangle Fill="{ThemeResource JfAuroraGlow4}" />
+            </Grid>
+            <!-- Fluid (ADR-0039, Jellyfesh Pro): the cover's colours in glows the compositor moves, over the field. -->
+            <controls:FluidBackdrop x:Name="Fluid" Visibility="Collapsed" AutomationProperties.AccessibilityView="Raw" />
+            <!-- Artwork style: the baked backdrop, two images so a new one can crossfade in. -->
+            <Image x:Name="BackdropA" Opacity="0" Stretch="UniformToFill" AutomationProperties.AccessibilityView="Raw" />
+            <Image x:Name="BackdropB" Opacity="0" Stretch="UniformToFill" AutomationProperties.AccessibilityView="Raw" />
         </Grid>
-        <!-- Fluid (ADR-0039, Jellyfesh Pro): the cover's colours in glows the compositor moves, over the field. -->
-        <controls:FluidBackdrop x:Name="Fluid" Visibility="Collapsed" AutomationProperties.AccessibilityView="Raw" />
-        <!-- Artwork style: the baked backdrop, two images so a new one can crossfade in. -->
-        <Image x:Name="BackdropA" IsHitTestVisible="False" Opacity="0" Stretch="UniformToFill" AutomationProperties.AccessibilityView="Raw" />
-        <Image x:Name="BackdropB" IsHitTestVisible="False" Opacity="0" Stretch="UniformToFill" AutomationProperties.AccessibilityView="Raw" />
 
         <Grid x:Name="Stage">
             <Grid.RowDefinitions>
@@ -77,6 +75,10 @@
 
             <!-- At the top, floating: the way back, the segments and the mini player. -->
             <Grid x:Name="TopBar" Padding="24,14,24,0" ColumnSpacing="12">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
@@ -85,20 +87,17 @@
                 <Button
                     x:Name="BackButton"
                     x:Uid="NowPlaying_Back"
-                    MinHeight="44"
-                    Padding="10,0,16,0"
                     HorizontalAlignment="Left"
+                    VerticalAlignment="Center"
                     AutomationProperties.Name="Back to the Library"
-                    Background="{ThemeResource JfMistSurface}"
-                    BorderBrush="{ThemeResource JfGlassEdgeSoft}"
                     Click="OnBackClick"
-                    Style="{StaticResource JfChipButtonStyle}">
-                    <StackPanel VerticalAlignment="Center" Orientation="Horizontal" Spacing="6">
-                        <controls:StrokeIcon Data="{StaticResource IconBack}" Foreground="{ThemeResource JfInk90}" Size="20" />
-                        <TextBlock x:Uid="NowPlaying_Library" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold" Foreground="{ThemeResource JfInk90}" Text="Library" />
+                    Style="{StaticResource JfStagePillStyle}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <controls:StrokeIcon VerticalAlignment="Center" Data="{StaticResource IconBack}" Tight="True" />
+                        <TextBlock x:Uid="NowPlaying_Library" VerticalAlignment="Center" Text="Library" />
                     </StackPanel>
                 </Button>
-                <Border Grid.Column="1" VerticalAlignment="Center" Background="{ThemeResource JfGlassVeil}" BorderBrush="{ThemeResource JfGlassEdgeSoft}" Style="{StaticResource JfSegmentGroupStyle}">
+                <Border x:Name="SegmentTrack" Grid.Column="1" HorizontalAlignment="Center" Style="{StaticResource JfStageSegmentTrackStyle}">
                     <StackPanel x:Name="Segments" x:Uid="NowPlaying_Views" AutomationProperties.Name="Now Playing Views" Orientation="Horizontal">
                         <RadioButton x:Name="PlayerTab" x:Uid="NowPlaying_PlayerTab" Checked="OnViewChecked" Content="Player" GroupName="NowPlayingViews" Style="{StaticResource JfSegmentStyle}" Visibility="Collapsed" />
                         <RadioButton x:Name="LyricsTab" x:Uid="NowPlaying_LyricsTab" Checked="OnViewChecked" Content="Lyrics" GroupName="NowPlayingViews" IsChecked="True" Style="{StaticResource JfSegmentStyle}" />
@@ -116,10 +115,10 @@
                         AutomationProperties.Name="Show Translations"
                         Command="{x:Bind Shell.ToggleTranslationsCommand}"
                         IsChecked="{x:Bind Shell.Settings.ShowTranslation, Mode=OneWay}"
-                        Style="{StaticResource JfStageToggleButtonStyle}"
+                        Style="{StaticResource JfStageToggleCircleStyle}"
                         ToolTipService.ToolTip="Show Translations"
                         Visibility="{x:Bind shell:Bind.Visible(Shell.HasTranslation), Mode=OneWay}">
-                        <controls:StrokeIcon Data="{StaticResource IconTranslate}" Size="18" />
+                        <controls:StrokeIcon Data="{StaticResource IconTranslate}" />
                     </ToggleButton>
                     <ToggleButton
                         x:Name="VinylToggle"
@@ -127,23 +126,23 @@
                         AutomationProperties.Name="Vinyl"
                         Click="OnVinylClick"
                         IsChecked="{x:Bind Shell.Look.Vinyl, Mode=OneWay}"
-                        Style="{StaticResource JfStageToggleButtonStyle}"
+                        Style="{StaticResource JfStageToggleCircleStyle}"
                         ToolTipService.ToolTip="Vinyl">
-                        <controls:StrokeIcon Data="{StaticResource IconVinyl}" Size="18" />
+                        <controls:StrokeIcon Data="{StaticResource IconVinyl}" />
                     </ToggleButton>
                     <Button
                         x:Uid="NowPlaying_Compact"
                         AutomationProperties.Name="Mini Player"
                         Click="OnCompactClick"
-                        Style="{StaticResource JfStageButtonStyle}"
+                        Style="{StaticResource JfStageCircleStyle}"
                         ToolTipService.ToolTip="Mini Player">
-                        <controls:StrokeIcon Data="{StaticResource IconMiniPlayer}" Size="18" />
+                        <controls:StrokeIcon Data="{StaticResource IconMiniPlayer}" />
                     </Button>
                 </StackPanel>
             </Grid>
 
             <!-- The artwork and the lyrics, queue or info beside it (one at a time when narrow). -->
-            <Grid x:Name="Body" Grid.Row="1" Padding="64,24,48,24" ColumnSpacing="56">
+            <Grid x:Name="Body" Grid.Row="1" Padding="64,24,48,24" ColumnSpacing="56" SizeChanged="OnBodySizeChanged">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition x:Name="PlayerColumn" Width="Auto" />
                     <ColumnDefinition x:Name="SideColumn" Width="*" />
@@ -158,9 +157,9 @@
                     <StackPanel x:Name="PlayerPanel" Width="380" VerticalAlignment="Center" Spacing="20">
                         <!-- Artwork: the hero on shadow-3 (Artwork style) or on a Clear frame (Misty style). -->
                         <Border x:Name="ArtFrame" Padding="12" Background="{ThemeResource JfGlassClear}" BorderBrush="{ThemeResource JfGlassEdgeSoft}" BorderThickness="1" CornerRadius="36" SizeChanged="OnArtSizeChanged">
-                            <Border x:Name="ArtBorder" CornerRadius="{th:Token Key=Artwork.RadiusHero, Kind=Corner}" Background="{ThemeResource JfFill}">
+                            <Border x:Name="ArtBorder" th:Corners.Fit="True" CornerRadius="{th:Token Key=Artwork.RadiusHero, Kind=Corner}" Background="{ThemeResource JfFill}">
                                 <Grid>
-                                    <controls:StrokeIcon x:Name="ArtPlaceholder" Data="{StaticResource IconLyrics}" Size="64" Foreground="{ThemeResource JfInk30}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    <controls:StrokeIcon x:Name="ArtPlaceholder" Data="{StaticResource IconNote}" Size="64" Foreground="{ThemeResource JfInk30}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     <Image x:Name="Art" controls:Artwork.DecodeSize="800" controls:Artwork.Uri="{x:Bind Player.ArtworkUri, Mode=OneWay}" Stretch="UniformToFill" AutomationProperties.Name="{x:Bind Player.Album, Mode=OneWay}" />
                                     <!-- Vinyl (ADR-0038 §4): the record in the artwork's place, its label turning while music plays. -->
                                     <controls:VinylRecord x:Name="Record" ArtworkUri="{x:Bind Player.ArtworkUri, Mode=OneWay}" AutomationProperties.Name="{x:Bind Player.Album, Mode=OneWay}" Visibility="Collapsed" />
@@ -187,9 +186,9 @@
                                 Command="{x:Bind Player.ToggleFavoriteCommand}"
                                 IsChecked="{x:Bind Player.IsFavorite, Mode=OneWay}"
                                 IsEnabled="{x:Bind Player.CanFavorite, Mode=OneWay}"
-                                Style="{StaticResource JfToggleIconButtonStyle}"
+                                Style="{StaticResource JfLargeToggleCircleStyle}"
                                 ToolTipService.ToolTip="{x:Bind Player.FavoriteLabel, Mode=OneWay}">
-                                <controls:StrokeIcon Data="{StaticResource IconHeart}" Filled="{x:Bind Player.IsFavorite, Mode=OneWay}" Size="22" />
+                                <controls:StrokeIcon Data="{StaticResource IconHeart}" Filled="{x:Bind Player.IsFavorite, Mode=OneWay}" />
                             </ToggleButton>
                         </Grid>
                         <!-- The look's Artwork layout: the line being sung, under the cover. -->
@@ -230,10 +229,10 @@
                                     HorizontalAlignment="Left"
                                     Command="{x:Bind Player.OpenLinkCommand}"
                                     Content="{x:Bind Player.OpenLinkLabel, Mode=OneWay}"
-                                    Style="{StaticResource JfChipButtonStyle}"
+                                    Style="{StaticResource JfStagePillStyle}"
                                     Visibility="{x:Bind shell:Bind.Visible(Player.HasLink), Mode=OneWay}" />
                                 <!-- Get Info: the song's details from the core (Version, Genre, Composer, …, ReplayGain). -->
-                                <Button x:Uid="NowPlaying_GetInfo" Click="OnGetInfoClick" Content="Get Info" Style="{StaticResource JfChipButtonStyle}" Visibility="{x:Bind shell:Bind.Visible(Player.HasTrack), Mode=OneWay}" />
+                                <Button x:Uid="NowPlaying_GetInfo" Click="OnGetInfoClick" Content="Get Info" Style="{StaticResource JfStagePillStyle}" Visibility="{x:Bind shell:Bind.Visible(Player.HasTrack), Mode=OneWay}" />
                             </StackPanel>
                             <StackPanel Spacing="2">
                                 <TextBlock x:Uid="NowPlaying_InfoTitle" Style="{StaticResource JfCaptionText}" Text="Title" />
@@ -298,38 +297,34 @@
                     <!-- Transport: shuffle, previous, play (the one accent fill), next, repeat. -->
                     <StackPanel x:Name="Transport" VerticalAlignment="Center" Orientation="Horizontal" Spacing="8">
                         <ToggleButton
-                            VerticalAlignment="Center"
                             AutomationProperties.Name="{x:Bind Player.ShuffleLabel, Mode=OneWay}"
                             Command="{x:Bind Player.ToggleShuffleCommand}"
                             IsChecked="{x:Bind Player.Shuffle, Mode=OneWay}"
-                            Style="{StaticResource JfToggleIconButtonStyle}"
+                            Style="{StaticResource JfBarToggleCircleStyle}"
                             ToolTipService.ToolTip="{x:Bind Player.ShuffleLabel, Mode=OneWay}">
-                            <controls:StrokeIcon Data="{StaticResource IconShuffle}" Size="20" />
+                            <controls:StrokeIcon Data="{StaticResource IconShuffle}" />
                         </ToggleButton>
-                        <Button x:Uid="Player_PreviousButton" AutomationProperties.Name="Previous" Command="{x:Bind Player.PreviousCommand}" IsEnabled="{x:Bind Player.CanGoPrevious, Mode=OneWay}" Style="{StaticResource JfIconButtonStyle}" ToolTipService.ToolTip="Previous">
-                            <controls:StrokeIcon Data="{StaticResource IconPrevious}" Foreground="{ThemeResource JfInk90}" Size="24" />
+                        <Button x:Uid="Player_PreviousButton" AutomationProperties.Name="Previous" Command="{x:Bind Player.PreviousCommand}" IsEnabled="{x:Bind Player.CanGoPrevious, Mode=OneWay}" Style="{StaticResource JfLargeCircleStyle}" ToolTipService.ToolTip="Previous">
+                            <controls:StrokeIcon Data="{StaticResource IconPrevious}" />
                         </Button>
                         <Button
                             x:Name="PlayButton"
-                            Width="54"
-                            Height="54"
                             AutomationProperties.Name="{x:Bind Player.PlayPauseLabel, Mode=OneWay}"
                             Command="{x:Bind Player.PlayPauseCommand}"
-                            Style="{StaticResource JfPlayButtonStyle}"
+                            Style="{StaticResource JfPlayCircleStyle}"
                             ToolTipService.ToolTip="{x:Bind Player.PlayPauseLabel, Mode=OneWay}">
-                            <controls:PlayPauseGlyph IsPlaying="{x:Bind Player.IsPlaying, Mode=OneWay}" ReduceMotion="{x:Bind Shell.ReduceMotion, Mode=OneWay}" Size="24" />
+                            <controls:PlayPauseGlyph IsPlaying="{x:Bind Player.IsPlaying, Mode=OneWay}" ReduceMotion="{x:Bind Shell.ReduceMotion, Mode=OneWay}" />
                         </Button>
-                        <Button x:Uid="Player_NextButton" AutomationProperties.Name="Next" Command="{x:Bind Player.NextCommand}" IsEnabled="{x:Bind Player.CanGoNext, Mode=OneWay}" Style="{StaticResource JfIconButtonStyle}" ToolTipService.ToolTip="Next">
-                            <controls:StrokeIcon Data="{StaticResource IconNext}" Foreground="{ThemeResource JfInk90}" Size="24" />
+                        <Button x:Uid="Player_NextButton" AutomationProperties.Name="Next" Command="{x:Bind Player.NextCommand}" IsEnabled="{x:Bind Player.CanGoNext, Mode=OneWay}" Style="{StaticResource JfLargeCircleStyle}" ToolTipService.ToolTip="Next">
+                            <controls:StrokeIcon Data="{StaticResource IconNext}" />
                         </Button>
                         <ToggleButton
-                            VerticalAlignment="Center"
                             AutomationProperties.Name="{x:Bind Player.RepeatLabel, Mode=OneWay}"
                             Command="{x:Bind Player.CycleRepeatCommand}"
                             IsChecked="{x:Bind shell:Bind.RepeatOn(Player.Repeat), Mode=OneWay}"
-                            Style="{StaticResource JfToggleIconButtonStyle}"
+                            Style="{StaticResource JfBarToggleCircleStyle}"
                             ToolTipService.ToolTip="{x:Bind Player.RepeatLabel, Mode=OneWay}">
-                            <controls:StrokeIcon Data="{x:Bind shell:Bind.RepeatGlyph(Player.Repeat), Mode=OneWay}" Size="20" />
+                            <controls:StrokeIcon Data="{x:Bind shell:Bind.RepeatGlyph(Player.Repeat), Mode=OneWay}" />
                         </ToggleButton>
                     </StackPanel>
 
@@ -369,10 +364,10 @@
                         <Button
                             AutomationProperties.Name="{x:Bind Player.MuteLabel, Mode=OneWay}"
                             Command="{x:Bind Player.ToggleMuteCommand}"
-                            Style="{StaticResource JfIconButtonStyle}"
+                            Style="{StaticResource JfBarCircleStyle}"
                             ToolTipService.ToolTip="{x:Bind Player.MuteLabel, Mode=OneWay}"
                             Visibility="{x:Bind shell:Bind.Visible(Player.CanMute), Mode=OneWay}">
-                            <controls:StrokeIcon Data="{x:Bind shell:Bind.VolumeGlyph(Player.Volume, Player.IsMuted), Mode=OneWay}" Size="18" />
+                            <controls:StrokeIcon Data="{x:Bind shell:Bind.VolumeGlyph(Player.Volume, Player.IsMuted), Mode=OneWay}" />
                         </Button>
                         <controls:StrokeIcon
                             Margin="12,0,4,0"
@@ -399,9 +394,9 @@
                         Grid.Column="3"
                         AutomationProperties.Name="{x:Bind Player.OutputLabel, Mode=OneWay}"
                         Click="OnDeviceClick"
-                        Style="{StaticResource JfIconButtonStyle}"
+                        Style="{StaticResource JfBarCircleStyle}"
                         ToolTipService.ToolTip="{x:Bind Player.OutputName, Mode=OneWay}">
-                        <controls:StrokeIcon Data="{x:Bind shell:Bind.Glyph(Player.OutputGlyph), Mode=OneWay}" Size="20" />
+                        <controls:StrokeIcon Data="{x:Bind shell:Bind.Glyph(Player.OutputGlyph), Mode=OneWay}" />
                     </Button>
 
                     <!-- More: Open in {Service}, Stop Controlling. -->
@@ -412,9 +407,9 @@
                         AutomationProperties.Name="More"
                         Click="OnMoreClick"
                         IsEnabled="{x:Bind Player.HasMore, Mode=OneWay}"
-                        Style="{StaticResource JfIconButtonStyle}"
+                        Style="{StaticResource JfBarCircleStyle}"
                         ToolTipService.ToolTip="More">
-                        <controls:StrokeIcon Data="{StaticResource IconMore}" Size="20" />
+                        <controls:StrokeIcon Data="{StaticResource IconMore}" />
                     </Button>
                 </Grid>
             </Border>

@@ -35,7 +35,7 @@
             </StackPanel>
             <StackPanel Grid.Column="2" VerticalAlignment="Center" Orientation="Horizontal">
                 <Button Click="OnStartRadioClick" Content="{x:Bind Radio.StartLabel}" Style="{StaticResource JfAccentPillStyle}" Visibility="{x:Bind shell:Bind.Visible(Radio.OffersStart), Mode=OneWay}" />
-                <Button Click="OnStopRadioClick" Content="{x:Bind Radio.StopLabel}" Style="{StaticResource JfChipButtonStyle}" Visibility="{x:Bind shell:Bind.Visible(Radio.IsPlaying), Mode=OneWay}" />
+                <Button Click="OnStopRadioClick" Content="{x:Bind Radio.StopLabel}" Style="{StaticResource JfPillStyle}" Visibility="{x:Bind shell:Bind.Visible(Radio.IsPlaying), Mode=OneWay}" />
             </StackPanel>
         </Grid>
         <ItemsRepeater x:Name="Repeater">
@@ -67,30 +67,18 @@
                         <!-- A source that failed: its reason and Try Again. -->
                         <StackPanel Spacing="8" Visibility="{x:Bind shell:Bind.Visible(HasError)}">
                             <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind Error}" TextWrapping="Wrap" />
-                            <Button x:Uid="ForYou_TryAgain" HorizontalAlignment="Left" Click="OnTryAgainClick" Content="Try Again" Style="{StaticResource JfChipButtonStyle}" Tag="{x:Bind}" />
+                            <Button x:Uid="ForYou_TryAgain" HorizontalAlignment="Left" Click="OnTryAgainClick" Content="Try Again" Style="{StaticResource JfSmallPillStyle}" Tag="{x:Bind}" />
                         </StackPanel>
                         <!-- Its items: one line of covers that scrolls sideways, as on Discover. -->
                         <GridView
-                            Height="232"
                             AutomationProperties.Name="{x:Bind Title}"
-                            IsItemClickEnabled="True"
                             ItemClick="OnItemClick"
                             ItemTemplateSelector="{StaticResource Tiles}"
                             ItemsSource="{x:Bind Shelf.Items}"
                             Loaded="OnListLoaded"
-                            ScrollViewer.HorizontalScrollBarVisibility="Auto"
-                            ScrollViewer.HorizontalScrollMode="Enabled"
-                            ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                            ScrollViewer.VerticalScrollMode="Disabled"
-                            SelectionMode="None"
+                            Style="{StaticResource JfShelfStyle}"
                             Tag="{x:Bind}"
-                            Visibility="{x:Bind shell:Bind.Visible(HasItems)}">
-                            <GridView.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <ItemsStackPanel Orientation="Horizontal" />
-                                </ItemsPanelTemplate>
-                            </GridView.ItemsPanel>
-                        </GridView>
+                            Visibility="{x:Bind shell:Bind.Visible(HasItems)}" />
                     </StackPanel>
                 </DataTemplate>
             </ItemsRepeater.ItemTemplate>

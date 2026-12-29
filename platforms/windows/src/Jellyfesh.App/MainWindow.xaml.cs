@@ -14,7 +14,9 @@ using Microsoft.UI;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
@@ -31,11 +33,8 @@ namespace Jellyfesh.App;
 /// icon, device notifications, backdrop) and keeps the drawing-time views active only while they
 /// can be seen, so a minimised or covered-by-Now-Playing view draws nothing (Still mode).
 /// </summary>
-public sealed partial class MainWindow : Window
+public sealed partial class MainWindow : Window, IShortcutWindow
 {
-    /// <summary>Shift+Right and Shift+Left skip this far (docs/ui.md, "Keyboard").</summary>
-    private const double SkipSeconds = 5;
-
     /// <summary>The page of each place: the sidebar's, the phone tabs' (Library opens the library place last shown) and Settings.</summary>
     private static readonly Dictionary<string, Type> TopPages = new()
     {
@@ -85,6 +84,7 @@ public sealed partial class MainWindow : Window
     private readonly UISettings _ui = new();
     private readonly AccessibilitySettings _accessibility = new();
     private readonly DispatcherQueueTimer _noticeTimer;
+    private readonly DispatcherQueueTimer _listTimer; // the notice of a list that ended early goes by itself
     private readonly nint _hwnd;
     private WindowShell? _shell;
     private MediaTransport? _media;
@@ -92,12 +92,25 @@ public sealed partial class MainWindow : Window
     private NetworkStateReporter? _network;
     private bool _visible = true;
     private bool _nowPlayingOpen;
+    private long _nowPlayingMoved = long.MinValue / 2; // when it last opened or closed
+    private readonly DispatcherQueueTimer _due; // what opens by itself
+    private OpeningCover? _opening; // the opening animation while it plays
     private ShellLayout _layout = ShellLayout.Initial;
     private bool _layoutApplied;
 
+    /// <summary>The top bar once Settings has asked for it (ADR-0050), and what in the title bar takes the pointer.</summary>
+    private TopBar? _bar;
+    private TitleRegions? _regions;
+
+    /// <summary>The pages' fades at their top and bottom.</summary>
+    private readonly EdgeFade? _pageEdges;
+
+    /// <summary>The mini player's window while it stands in for this one, which is minimised meanwhile (ADR-0049 §4).</summary>
+    private MiniPlayerWindow? _mini;
     private bool _compact;
-    private bool? _miniOnTop; // the mini player's presenter: the compact overlay (Keep on Top) or not
-    private Windows.Graphics.SizeInt32? _fullSize;
+
+    /// <summary>The person closed this window and the mini player stayed (Open When the Window Is Closed): closing it quits.</summary>
+    private bool _closedToMini;
     private bool _themeApplied;
     private Notification? _shownNotice;
     private readonly HashSet<string> _failedParts = [];
@@ -152,7 +165,8 @@ public sealed partial class MainWindow : Window
             new DispatcherOneShotTimer(queue),
             store,
             AppHost.Website,
-            new DevicePreferences(DevicePreferencesFile()));
+            new DevicePreferences(DevicePreferencesFile()),
+            automated: Startup.SmokeTest);
         AppHost.Set(_vm, _platform, this);
 
         // The core's first snapshot is read on the thread pool while the window is built (it took
@@ -175,24 +189,29 @@ public sealed partial class MainWindow : Window
             Navigate(typeof(SettingsPage), SettingsSection.Extensions);
         };
 
-        // The Pro sheet and Enter Code, from any Pro action (docs/ui.md).
+        // The Pro sheet, Enter Code and Sign In This Device, from any Pro action (docs/ui.md).
         _vm.Pro.SheetRequested += () => _ = ProDialogs.ShowSheetAsync(_platform, _vm.Pro, l);
         _vm.Pro.CodeEntryRequested += entry => _ = ProDialogs.ShowCodeEntryAsync(_platform, entry, l);
-        // The welcome guide (ADR-0042): once the window has loaded, until it has been seen (a smoke
-        // test opens it as one of its steps instead), and from Settings › About.
+        _vm.Pro.SignInRequested += offer => _ = ProDialogs.ShowSignInAsync(_platform, _vm.Pro, offer, l);
+        // The welcome guide (ADR-0042): once at launch, until it has been seen, and from Settings › About.
         _vm.Welcome.Requested += () => _ = WelcomeDialog.ShowAsync(_platform, _vm.Welcome, l);
-        Root.Loaded += (_, _) => _vm.Welcome.StartIfDue(automated: Startup.SmokeTest);
+        // The plugin guide (ADR-0048): once after it, and from Settings › Sources, Extensions and About.
+        _vm.PluginGuide.Requested += () => _ = PluginGuideDialog.ShowAsync(_platform, _vm.PluginGuide);
+
+        // What opens by itself, one after the other: asked when the window has loaded, when what was over
+        // it has gone, and when the core has something new to offer.
+        _due = queue.CreateTimer();
+        _due.Interval = TimeSpan.FromMilliseconds(400);
+        _due.Tick += OnDue;
+        Root.Loaded += (_, _) => OpenWhatIsDue();
+        _platform.Freed += OpenWhatIsDue;
+        _vm.Pro.PropertyChanged += (_, _) => OpenWhatIsDue();
 
         // The keyboard's Back key. In code because WinUI's XAML parser has no name for it: its table
         // of VirtualKey values (EnumValueTable) stops at the original keys, so Key="GoBack" fails to load.
         var backKey = new KeyboardAccelerator { Key = VirtualKey.GoBack };
         backKey.Invoked += OnBackKey;
         Root.KeyboardAccelerators.Add(backKey);
-
-        // Ctrl+, opens Settings (docs/ui.md, "Keyboard"); VirtualKey has no name for the comma key (VK_OEM_COMMA).
-        var settingsKey = new KeyboardAccelerator { Key = (VirtualKey)0xBC, Modifiers = Windows.System.VirtualKeyModifiers.Control };
-        settingsKey.Invoked += OnSettingsKey;
-        Root.KeyboardAccelerators.Add(settingsKey);
 
         // The places: the sidebar's and the phone tabs' from the look, Settings always at the sidebar's foot.
         _settingsItem = MakePlace("settings", "JfSidebarItemStyle", "Places");
@@ -214,7 +233,13 @@ public sealed partial class MainWindow : Window
         {
             ExtendsContentIntoTitleBar = true;
             SetTitleBar(AppTitleBar);
+            AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall; // its buttons as high as ours beside them
+            _regions = new TitleRegions(this, Root, TitleParts);
         });
+        NowPlaying.TopInset = ShellLayout.TitleBar;
+        _pageEdges = EdgeFade.TryCreate(PageEdges, Field);
+        PageEdges.Loaded += (_, _) => FadePages();
+        PageEdges.SizeChanged += (_, _) => FadePages();
         _hwnd = WindowNative.GetWindowHandle(this);
         Optional("placing the window", PlaceWindow);
         ContentFrame.NavigationFailed += OnNavigationFailed;
@@ -227,7 +252,19 @@ public sealed partial class MainWindow : Window
         _noticeTimer.Tick += (_, _) =>
         {
             _noticeTimer.Stop();
-            Notice.IsOpen = false;
+            DismissNotice();
+        };
+        Notice.ButtonPressed += (_, _) => DismissNotice();
+        GatheringNotice.ButtonPressed += (_, _) => (_vm.Gathering.IsLoading ? _vm.Gathering.CancelCommand : _vm.Gathering.CloseCommand).Execute(null);
+        GatheringNotice.RestPressed += (_, _) => _vm.Gathering.LoadRestCommand.Execute(null);
+        _listTimer = queue.CreateTimer();
+        _listTimer.Interval = TimeSpan.FromSeconds(10);
+        _listTimer.Tick += (_, _) =>
+        {
+            if (!GatheringNotice.IsHeld)
+            {
+                _vm.Gathering.CloseCommand.Execute(null);
+            }
         };
 
         _vm.ThemeChanged += ApplyTheme;
@@ -237,7 +274,6 @@ public sealed partial class MainWindow : Window
         _vm.Gathering.PropertyChanged += (_, _) => ShowGathering();
         NowPlaying.CloseRequested += (_, _) => CloseNowPlaying();
         NowPlaying.CompactRequested += (_, _) => EnterCompact();
-        Compact.ExpandRequested += (_, _) => ExitCompact();
         NowPlaying.ViewsChanged += (_, _) => UpdateActivity();
         Mini.OpenRequested += (_, _) => OpenNowPlaying();
         Bar.OpenRequested += (_, panel) => OpenNowPlaying(panel);
@@ -250,6 +286,13 @@ public sealed partial class MainWindow : Window
         // (Element not found), an exception at every start.
         TryHook("live changes of the animation setting", () => _ui.AnimationsEnabledChanged += (_, _) => queue.TryEnqueue(ReadSystemPreferences));
         VisibilityChanged += OnVisibilityChanged;
+        Activated += (_, args) =>
+        {
+            if (args.WindowActivationState == WindowActivationState.Deactivated)
+            {
+                _vm.Services.Recorder.Stop(); // a row that listened for a key
+            }
+        };
         AppWindow.Closing += OnClosing;
         Closed += OnClosed;
         Root.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(OnRootPointerPressed), handledEventsToo: true);
@@ -295,8 +338,23 @@ public sealed partial class MainWindow : Window
         }
 
         Root.Loaded += (_, _) => Startup.Step("the window's content is loaded");
+        Root.Loaded += (_, _) => Root.XamlRoot.Changed += (_, _) =>
+        {
+            // Another display, another scale.
+            LimitSize();
+            LayOutPlaces();
+            ApplyTitleBar();
+        };
         Root.LayoutUpdated += OnFirstLayout;
         CompositionTarget.Rendering += OnFirstFrame;
+
+        // A cold start: the icon draws itself while the pages come in under it (a smoke test plays it as a
+        // step). The core's settings are here already, so no copy of them is kept for this.
+        if (!Startup.SmokeTest && _vm.Settings.OpeningAnimation)
+        {
+            PlayOpening();
+        }
+
         Startup.Step("the main window is built");
     }
 
@@ -319,6 +377,7 @@ public sealed partial class MainWindow : Window
     /// <summary>Shows the window after another start was redirected here (single instance).</summary>
     public void BringToFront()
     {
+        ExitCompact();
         if (Win32.IsIconic(_hwnd))
         {
             Win32.ShowWindow(_hwnd, Win32.SW_RESTORE);
@@ -350,6 +409,7 @@ public sealed partial class MainWindow : Window
     /// <summary>Opens a page in the content frame (detail pages pass what to show).</summary>
     public void Navigate(Type page, object? parameter = null)
     {
+        var focused = _nowPlayingOpen || FocusGoesWithPage();
         if (_nowPlayingOpen)
         {
             CloseNowPlaying();
@@ -367,6 +427,11 @@ public sealed partial class MainWindow : Window
 
         // Pages fade in and rise 8 px (OnNavigated, Misty's motion tokens), not the system's transitions.
         ContentFrame.Navigate(page, parameter, new SuppressNavigationTransitionInfo());
+        if (focused)
+        {
+            FocusShownPage();
+        }
+
         if (ContentFrame.BackStack.Count == depth + 1)
         {
             _returns.RemoveRange(Math.Min(depth, _returns.Count), _returns.Count - Math.Min(depth, _returns.Count));
@@ -376,6 +441,39 @@ public sealed partial class MainWindow : Window
             }
 
             _returns.Add(opener);
+        }
+    }
+
+    // ---- the focus goes with the page ----
+
+    /// <summary>
+    /// Whether the focus goes with the page shown: it is on it, on a menu that closes, or nowhere yet. Windows
+    /// would then give it to the window's first button, Back, which Space presses. A place in the sidebar, a
+    /// dialog and the top bar's field keep theirs.
+    /// </summary>
+    private bool FocusGoesWithPage() =>
+        Root.XamlRoot is not { } root
+        || FocusManager.GetFocusedElement(root) is not DependencyObject focused
+        || focused is MenuFlyoutItemBase
+        || ContentFrame.Content is JfPage page && page.Holds(focused);
+
+    /// <summary>The page that opened takes the focus once it is there, unless a control on it has: Search's field, or the card gone back to.</summary>
+    private void FocusShownPage()
+    {
+        if (ContentFrame.Content is not JfPage page)
+        {
+            return;
+        }
+
+        page.Loaded += OnLoaded;
+
+        void OnLoaded(object sender, RoutedEventArgs e)
+        {
+            page.Loaded -= OnLoaded;
+            if (ReferenceEquals(ContentFrame.Content, page) && !page.Holds(FocusManager.GetFocusedElement(page.XamlRoot) as DependencyObject))
+            {
+                page.TakeFocus();
+            }
         }
     }
 
@@ -478,15 +576,72 @@ public sealed partial class MainWindow : Window
         return cards;
     }
 
-    /// <summary>Opens the search page with its box focused (Ctrl+E).</summary>
+    /// <summary>The Search key: the top bar's field while it has one, else the search page with its box focused.</summary>
     public void ShowSearch()
     {
         ExitCompact();
+        if (_bar is { HasField: true } bar && _layout.Places == ShellPlaces.TopBar)
+        {
+            CloseNowPlaying();
+            bar.FocusField();
+            return;
+        }
+
         SelectSection("search");
         if (ContentFrame.Content is SearchPage search)
         {
             search.FocusBox();
         }
+    }
+
+    /// <summary>Opens what is due by itself (ViewModels/ByItself), a moment later: the window has shown itself then, and the dialog before has faded away.</summary>
+    private void OpenWhatIsDue()
+    {
+        if (_vm.ByItself.Next != OwnDialog.None)
+        {
+            _due.Start();
+        }
+    }
+
+    private void OnDue(DispatcherQueueTimer sender, object args)
+    {
+        if (_opening is not null || Environment.TickCount64 - _nowPlayingMoved < 1000)
+        {
+            return; // the opening animation plays, or Now Playing is on its way: again in a moment
+        }
+
+        _due.Stop();
+        if (_visible && !_compact && !_platform.IsBusy)
+        {
+            _vm.ByItself.Open();
+        }
+    }
+
+    /// <summary>
+    /// Puts the opening animation over everything (ADR-0047), with the chosen App Icon: at a cold start, and
+    /// when Settings turned it on. The app loads and answers under it.
+    /// </summary>
+    internal void PlayOpening() => PlayOpening(_vm.Settings.AppIcon, still: _vm.ReduceMotion);
+
+    internal void PlayOpening(string icon, bool still)
+    {
+        if (_opening is not null || _compact)
+        {
+            return;
+        }
+
+        Optional("the opening animation", () =>
+        {
+            var cover = new OpeningCover(icon, still);
+            Canvas.SetZIndex(cover, 10);
+            cover.Ended += () =>
+            {
+                Root.Children.Remove(cover);
+                _opening = null;
+            };
+            _opening = cover;
+            Root.Children.Add(cover);
+        });
     }
 
     /// <summary>Settings (Ctrl+,): the page in the main window (ADR-0023).</summary>
@@ -511,6 +666,7 @@ public sealed partial class MainWindow : Window
         }
 
         _nowPlayingOpen = true;
+        _nowPlayingMoved = Environment.TickCount64;
         if (!_vm.ReduceMotion)
         {
             // The artwork grows from the mini player's or the bar's (a connected animation).
@@ -521,43 +677,59 @@ public sealed partial class MainWindow : Window
         NowPlaying.Open(animate: true, panel);
         UpdateActivity();
         ShowRefresh();
-        AppTitleBar.IsBackButtonEnabled = true; // Back closes Now Playing
+        ShowBack();
     }
 
     /// <summary>
-    /// The mini player (ADR-0026 §4): the window becomes a small player, above other windows while
-    /// Keep on Top is on (Windows' compact overlay), until the person asks for the full window again
-    /// (Ctrl+M or its button). Open When the Window Is Closed brings it here when the window is
-    /// closed while music plays (<see cref="OnClosing"/>).
+    /// The mini player (ADR-0026 §4, ADR-0049): a small window of its own (Shell/MiniPlayerWindow) in this
+    /// one's place, which goes to the taskbar until the person asks for it again (Open Jellyfesh, the
+    /// cover, Close Mini Player, Ctrl+M, or this window's button in the taskbar). Open When the Window Is
+    /// Closed brings it here when the window is closed while music plays (<see cref="OnClosing"/>).
     /// </summary>
     /// <param name="evenWithoutTrack">The smoke test opens it with nothing playing.</param>
-    public void EnterCompact(bool evenWithoutTrack = false)
+    /// <param name="withKeyboard">It was opened with a key: the keyboard goes on in it.</param>
+    public void EnterCompact(bool evenWithoutTrack = false, bool withKeyboard = false)
     {
         if (_compact || (!_vm.Player.HasTrack && !evenWithoutTrack))
         {
             return;
         }
 
+        _mini = Optional("the mini player", () =>
+        {
+            var mini = new MiniPlayerWindow(_vm, _vm.Services.Device);
+            mini.OpenRequested += ExitCompact;
+            mini.CloseRequested += CloseMini;
+            mini.Closed += (_, _) =>
+            {
+                if (ReferenceEquals(_mini, mini))
+                {
+                    ExitCompact(); // closed by Windows (Alt+F4)
+                }
+            };
+            return mini;
+        });
+        if (_mini is null)
+        {
+            return;
+        }
+
         _compact = true;
-        _fullSize = AppWindow.Size;
         if (_nowPlayingOpen)
         {
             _nowPlayingOpen = false;
             NowPlaying.Close(animate: false);
+            ShowRefresh();
+            ShowBack();
         }
 
-        AppTitleBar.Visibility = Visibility.Collapsed;
-        ShellGrid.Visibility = Visibility.Collapsed;
-        Notice.IsOpen = false;
-        Compact.Visibility = Visibility.Visible;
-        Compact.SetShown(true);
-        SetTitleBar(Compact.DragRegion);
-        ApplyMiniPresenter();
-        var side = (int)(340 * Math.Max(1.0, Win32.GetDpiForWindow(_hwnd) / 96.0));
-        AppWindow.Resize(new Windows.Graphics.SizeInt32(side, side));
+        DismissNotice();
         UpdateActivity();
+        _mini.Open(withKeyboard);
+        (AppWindow.Presenter as OverlappedPresenter)?.Minimize();
     }
 
+    /// <summary>The app's window again, as it was; the mini player closes.</summary>
     public void ExitCompact()
     {
         if (!_compact)
@@ -566,50 +738,28 @@ public sealed partial class MainWindow : Window
         }
 
         _compact = false;
-        _miniOnTop = null;
-        Compact.SetShown(false);
-        AppWindow.SetPresenter(AppWindowPresenterKind.Default);
-        if (_fullSize is { } size)
+        _closedToMini = false;
+        var mini = _mini;
+        _mini = null;
+        if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } presenter)
         {
-            AppWindow.Resize(size);
+            presenter.Restore(activateWindow: true);
         }
 
-        Compact.Visibility = Visibility.Collapsed;
-        AppTitleBar.Visibility = Visibility.Visible;
-        ShellGrid.Visibility = Visibility.Visible;
-        SetTitleBar(AppTitleBar);
+        Optional("closing the mini player", () => mini?.Close());
         UpdateActivity();
     }
 
-    /// <summary>
-    /// Keep on Top, live: the compact overlay stays above other windows; without it the mini player
-    /// is a small ordinary window (it keeps its size either way).
-    /// </summary>
-    private void ApplyMiniPresenter()
+    /// <summary>Close Mini Player: the app's window again, or, where the person had closed that, the end.</summary>
+    private void CloseMini()
     {
-        var onTop = _vm.MiniPlayer.KeepOnTop;
-        if (_miniOnTop == onTop)
+        if (_closedToMini)
         {
-            return;
-        }
-
-        var size = AppWindow.Size;
-        var resize = _miniOnTop is not null;
-        _miniOnTop = onTop;
-        if (onTop)
-        {
-            AppWindow.SetPresenter(AppWindowPresenterKind.CompactOverlay);
+            Close();
         }
         else
         {
-            var presenter = OverlappedPresenter.Create();
-            presenter.IsMaximizable = false;
-            AppWindow.SetPresenter(presenter);
-        }
-
-        if (resize)
-        {
-            AppWindow.Resize(size);
+            ExitCompact();
         }
     }
 
@@ -620,10 +770,17 @@ public sealed partial class MainWindow : Window
     /// </summary>
     private void OnClosing(AppWindow sender, AppWindowClosingEventArgs args)
     {
+        if (_vm.Services.Recorder.IsListening && Keys.IsDown(VirtualKey.Menu))
+        {
+            args.Cancel = true; // Alt+F4 pressed for a row that listens: the row says that Windows uses it
+            return;
+        }
+
         if (!_compact && _vm.Player.IsPlaying && _vm.MiniPlayer.OpenWhenWindowClosed)
         {
             args.Cancel = true;
             EnterCompact();
+            _closedToMini = _compact;
         }
     }
 
@@ -635,10 +792,11 @@ public sealed partial class MainWindow : Window
         }
 
         _nowPlayingOpen = false;
+        _nowPlayingMoved = Environment.TickCount64;
         NowPlaying.Close(animate: true);
         UpdateActivity();
         ShowRefresh();
-        AppTitleBar.IsBackButtonEnabled = ContentFrame.CanGoBack;
+        ShowBack();
         if (ShowsBar)
         {
             Bar.Focus(FocusState.Programmatic);
@@ -652,9 +810,13 @@ public sealed partial class MainWindow : Window
     /// <summary>The window's width picks the layout: the sidebar or the phone tabs, the player bar or the capsule.</summary>
     private void OnRootSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        if (ShellLayout.For(e.NewSize.Width, _vm.Player.HasTrack, _vm.Look.MiniPlayer) != _layout)
+        if (LayoutFor(e.NewSize.Width) != _layout)
         {
             UpdateActivity();
+        }
+        else
+        {
+            ApplyTitleBar(); // the room between its ends
         }
     }
 
@@ -667,6 +829,18 @@ public sealed partial class MainWindow : Window
         var height = (int)Math.Min(860 * scale, area.Height * 0.92);
         AppWindow.MoveAndResize(new Windows.Graphics.RectInt32(
             area.X + ((area.Width - width) / 2), area.Y + ((area.Height - height) / 2), width, height));
+        LimitSize();
+    }
+
+    /// <summary>No smaller than the phone layout and Now Playing need (ShellLayout), in the display's pixels.</summary>
+    private void LimitSize()
+    {
+        if (AppWindow.Presenter is OverlappedPresenter presenter)
+        {
+            var scale = Math.Max(1.0, Win32.GetDpiForWindow(_hwnd) / 96.0);
+            presenter.PreferredMinimumWidth = (int)(ShellLayout.LeastWidth * scale);
+            presenter.PreferredMinimumHeight = (int)(ShellLayout.LeastHeight * scale);
+        }
     }
 
     /// <summary>
@@ -734,6 +908,8 @@ public sealed partial class MainWindow : Window
     /// <summary>The places the smoke test opens again in the phone layout (the tabs and the Library switcher).</summary>
     internal static IReadOnlyList<string> SmokePhoneSections { get; } = ["home", "albums", "search", "settings"];
 
+    internal nint Handle => _hwnd;
+
     /// <summary>The window's content, whose first frames the smoke test waits for.</summary>
     internal FrameworkElement ContentRoot => Root;
 
@@ -757,11 +933,37 @@ public sealed partial class MainWindow : Window
     internal void ResizeForSmokeTest(double width, double height)
     {
         var scale = Math.Max(1.0, Win32.GetDpiForWindow(_hwnd) / 96.0);
-        AppWindow.Resize(new Windows.Graphics.SizeInt32((int)(width * scale), (int)(height * scale)));
+        var (w, h) = ((int)(width * scale), (int)(height * scale));
+
+        // At the top of the screen, clear of the taskbar, which would cover its lower edge in the pictures.
+        var area = Displays.Of(AppWindow.Id).Work;
+        var x = Math.Clamp(AppWindow.Position.X, area.X, Math.Max(area.X, area.X + area.Width - w));
+        AppWindow.MoveAndResize(new Windows.Graphics.RectInt32(x, area.Y, w, h));
     }
 
+    /// <summary>The smoke test's change of size: a little narrower and back, each laid out and drawn.</summary>
+    internal async Task NudgeForSmokeTestAsync()
+    {
+        var size = AppWindow.Size;
+        AppWindow.Resize(new Windows.Graphics.SizeInt32(size.Width - 32, size.Height - 16));
+        await SmokeTest.FramesAsync(2);
+        AppWindow.Resize(size);
+        await SmokeTest.FramesAsync(2);
+    }
+
+    /// <summary>The top bar while it stands in the title bar's place, and the place shown, for the smoke test.</summary>
+    internal TopBar? ShownTopBar => BarShows ? _bar : null;
+
+    internal string? Section => _section;
+
+    internal MiniPlayerWindow? MiniPlayerShown => _mini;
+
+    internal bool OpeningPlays => _opening is not null;
+
+    internal bool IsShownForSmokeTest => _visible;
+
     /// <summary>Whether the window shows the phone layout (the smoke test checks it got there).</summary>
-    internal bool UsesPhoneLayout => !_layout.Sidebar;
+    internal bool UsesPhoneLayout => _layout.Phone;
 
     // ---- what draws while it can be seen (Still mode) ----
 
@@ -781,18 +983,14 @@ public sealed partial class MainWindow : Window
         var bar = floating && ShowsBar;
         Mini.Visibility = mini ? Visibility.Visible : Visibility.Collapsed;
         Bar.Visibility = bar ? Visibility.Visible : Visibility.Collapsed;
-        ContentFade.Visibility = _layout.FadeHeight > 0 ? Visibility.Visible : Visibility.Collapsed;
         player.Progress.IsActive = _visible && _nowPlayingOpen && !_compact;
         player.BarProgress.IsActive = _visible && bar;
-        player.MiniProgress.IsActive = _visible && (mini || _compact);
-        if (_compact)
+        player.MiniProgress.IsActive = _compact || (_visible && mini);
+        if (!_compact)
         {
-            Compact.UpdateSteps();
+            Mini.UpdateSteps(); // the mini player's window has its own
         }
-        else
-        {
-            Mini.UpdateSteps();
-        }
+
         _vm.Lyrics.IsActive = _visible && _nowPlayingOpen && !_compact && NowPlaying.ShowsLyrics;
         NowPlaying.FluidActive = _visible && _nowPlayingOpen && !_compact;
         _vm.Services.Ticker.Invalidate();
@@ -800,8 +998,17 @@ public sealed partial class MainWindow : Window
 
     private void OnVisibilityChanged(object sender, WindowVisibilityChangedEventArgs args)
     {
+        if (args.Visible && !_visible && _compact)
+        {
+            ExitCompact(); // its button in the taskbar
+        }
+
         _visible = args.Visible;
         UpdateActivity();
+        if (_visible)
+        {
+            OpenWhatIsDue();
+        }
     }
 
     private void OnPlayerPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -822,16 +1029,17 @@ public sealed partial class MainWindow : Window
     {
         if (e.PropertyName is nameof(AppViewModel.IsScanning) or nameof(AppViewModel.ScanText))
         {
-            ScanPanel.Visibility = _vm.IsScanning ? Visibility.Visible : Visibility.Collapsed;
-            ScanText.Text = _vm.ScanText;
+            ShowScan();
+            LayOutPlaces();
         }
         else if (e.PropertyName == nameof(AppViewModel.Settings))
         {
             SyncDesktopLyrics();
-            if (_compact)
+            if (LayoutFor(Root.ActualWidth) != _layout)
             {
-                Optional("the mini player's Keep on Top", ApplyMiniPresenter);
+                UpdateActivity(); // Settings › Appearance › Layout › Navigation
             }
+
         }
         else if (e.PropertyName == nameof(AppViewModel.Look))
         {
@@ -868,12 +1076,13 @@ public sealed partial class MainWindow : Window
                 item.FontFamily = face;
             }
 
+            _bar?.NamesChanged(face);
             NowPlaying.FontFamily = face;
             Bar.FontFamily = face;
             Mini.FontFamily = face;
         }
 
-        Field.Opacity = LookRules.AuroraOpacity(look);
+        Glows.Opacity = LookRules.AuroraOpacity(look);
         UpdateActivity(); // the mini-player style: the bar, a compact bar or the floating capsule
         ThemeBrushes.SetTransparency(LookRules.GlassTransparency(look, _vm.Settings.Transparency));
         ThemeBrushes.SetGlassStyle(look.Recipe);
@@ -895,6 +1104,7 @@ public sealed partial class MainWindow : Window
                     _vm.Services.Send(new CoreCommand.SetSettings(_vm.Services.Hub.State.Settings with { DesktopLyrics = false })));
                 window.Closed += (_, _) => _desktopLyrics = null;
                 window.Highlight = LyricsLook.BarHighlight(_vm.Look);
+                window.Theme = Root.RequestedTheme;
                 window.Activate();
                 return window;
             });
@@ -931,6 +1141,11 @@ public sealed partial class MainWindow : Window
         Startup.Step("the theme");
         var dark = _vm.Appearance == Core.Appearance.Dark;
         Root.RequestedTheme = dark ? ElementTheme.Dark : ElementTheme.Light;
+        if (_desktopLyrics is { } lyrics)
+        {
+            lyrics.Theme = Root.RequestedTheme;
+        }
+
         if (_accessibility.HighContrast)
         {
             ThemeBrushes.ApplyHighContrast(_ui);
@@ -949,8 +1164,12 @@ public sealed partial class MainWindow : Window
         {
             // The theme changes with every song's cover; the icons only when another is chosen.
             _appliedIcon = _vm.AppIcon;
-            Optional("the title bar's icon", () => TitleIcon.ImageSource = new BitmapImage(AppAssets.IconPng(_vm.AppIcon, 32)));
+            Optional("the title bar's icon", () => TitleIcon.Source = new BitmapImage(AppAssets.IconPng(_vm.AppIcon, 32)));
             Optional("the sidebar's icon", () => BrandIcon.Source = new BitmapImage(AppAssets.IconPng(_vm.AppIcon, 64)));
+            if (_bar is { } bar)
+            {
+                Optional("the top bar's icon", () => bar.MarkIcon = AppAssets.IconPng(_vm.AppIcon, 64));
+            }
         }
 
         Optional("the caption buttons' colours", () => ApplyCaptionButtons(dark));
@@ -1010,13 +1229,8 @@ public sealed partial class MainWindow : Window
 
             if (library && !LookRules.IsLibraryTag(tag) && Places.Children.Count > 0)
             {
-                // The web's separator: a hairline 8 epx above and below, 12 in from the sides.
-                Places.Children.Add(new Border
-                {
-                    Height = 1,
-                    Margin = new Thickness(12, 8, 12, 8),
-                    Background = (Brush)Application.Current.Resources["JfLineSoft"],
-                });
+                // The web's separator: a hairline 12 in from the sides (LayOutPlaces: how far from the rows).
+                Places.Children.Add(new Border { Height = 1, Background = (Brush)Application.Current.Resources["JfLineSoft"] });
             }
 
             library = LookRules.IsLibraryTag(tag);
@@ -1041,15 +1255,112 @@ public sealed partial class MainWindow : Window
         _libraryTabs.Clear();
         foreach (var tag in LookRules.LibraryTags(look))
         {
-            var item = MakePlace(tag, "JfLibraryTabStyle", "LibraryTabs");
+            var item = MakePlace(tag, "JfTabStyle", "LibraryTabs");
             LibraryTabs.Children.Add(item);
             _libraryTabs[tag] = item;
         }
 
+        _bar?.Build(look, MakeBarPlace);
         MarkPlace(_section);
+        ShapePanel();
     }
 
-    /// <summary>A place in one of the three looks; choosing it opens its page.</summary>
+    private void OnSidebarSizeChanged(object sender, SizeChangedEventArgs e) => LayOutPlaces();
+
+    /// <summary>
+    /// The panel as the sidebar or as the icon rail (ADR-0050): the same places in the same order, as rows
+    /// with their names or as circles that say them in a tooltip and to screen readers.
+    /// </summary>
+    private void ShapePanel()
+    {
+        var rail = _layout.Places == ShellPlaces.Rail;
+        WordmarkName.Visibility = Bind.Visible(!rail);
+        Wordmark.Padding = rail ? new Thickness(6, 0, 6, 14) : new Thickness(10, 0, 10, 24);
+        PanelBody.Padding = rail ? new Thickness(12, 16, 12, 12) : new Thickness(12, 20, 12, 12);
+        OpenFilesButton.Visibility = Bind.Visible(!rail);
+        RailOpenFilesButton.Visibility = Bind.Visible(rail);
+        ScanPanel.Padding = rail ? new Thickness(0, 10, 0, 6) : new Thickness(12, 8, 12, 4);
+        ShowScan();
+        var style = (Style)Application.Current.Resources[rail ? "JfPlaceCircleStyle" : "JfSidebarItemStyle"];
+        foreach (var item in Places.Children.Concat(Foot.Children).OfType<SidebarItem>())
+        {
+            if (ReferenceEquals(item.Style, style))
+            {
+                continue;
+            }
+
+            item.ClearValue(FrameworkElement.WidthProperty);
+            item.ClearValue(FrameworkElement.HeightProperty);
+            item.ClearValue(FrameworkElement.MinHeightProperty);
+            item.Style = style;
+            ToolTipService.SetToolTip(item, rail ? new ToolTip { Content = item.Label, Placement = PlacementMode.Right } : null);
+        }
+
+        LayOutPlaces();
+    }
+
+    /// <summary>While the library is scanned: a bar with how far it is, and in the icon rail and the top bar a ring that says it.</summary>
+    private void ShowScan()
+    {
+        var rail = _layout.Places == ShellPlaces.Rail;
+        ScanPanel.Visibility = Bind.Visible(_vm.IsScanning);
+        ScanText.Text = _vm.ScanText;
+        ScanText.Visibility = ScanBar.Visibility = Bind.Visible(!rail);
+        ScanRing.Visibility = Bind.Visible(rail);
+        ScanRing.IsActive = rail && _vm.IsScanning;
+        ToolTipService.SetToolTip(ScanRing, _vm.ScanText);
+        AutomationProperties.SetName(ScanRing, _vm.ScanText);
+        _bar?.ShowScan(_vm.IsScanning, _vm.ScanText);
+    }
+
+    /// <summary>
+    /// The panel's rows for the room there is (Drawing.SidebarRows): the places, the separator, and
+    /// Open Files… and Settings at the foot, one distance apart, lower in a low window.
+    /// </summary>
+    private void LayOutPlaces()
+    {
+        var rail = _layout.Places == ShellPlaces.Rail;
+        var room = SidebarBody.ActualHeight - (_vm.IsScanning ? ScanPanel.ActualHeight : 0);
+        var places = Places.Children.OfType<SidebarItem>().ToList();
+        var foot = Foot.Children.OfType<Control>().Where(row => row.Visibility == Visibility.Visible).ToList();
+        var library = places.Count(p => LookRules.IsLibraryTag(p.Place));
+        var rows = SidebarRows.For(
+            room > 0 ? room : double.PositiveInfinity,
+            library,
+            places.Count - library,
+            foot.Count,
+            Root.XamlRoot?.RasterizationScale ?? 1,
+            rail ? SidebarRows.RailHeight : SidebarRows.FullHeight);
+        foreach (var row in places.Cast<Control>().Concat(foot))
+        {
+            if (rail)
+            {
+                row.Width = row.Height = rows.Height;
+            }
+            else
+            {
+                row.MinHeight = rows.Height;
+            }
+        }
+
+        foreach (var separator in Places.Children.OfType<Border>())
+        {
+            var side = rail ? 8 : 12;
+            separator.Margin = new Thickness(side, rows.SeparatorMargin, side, rows.SeparatorMargin);
+        }
+
+        Places.Spacing = rows.Gap;
+        PlacesView.Height = rows.ListHeight + Places.Margin.Top + Places.Margin.Bottom;
+        Foot.Spacing = rows.Gap;
+        Foot.Margin = new Thickness(0, rows.Gap, 0, 0);
+    }
+
+    /// <summary>The string key of a place's name.</summary>
+    internal static string PlaceName(string tag) => PlaceLooks[tag].Label;
+
+    private SidebarItem MakeBarPlace(string tag, string style) => MakePlace(tag, style, "Bar");
+
+    /// <summary>A place in one of its looks; choosing it opens its page.</summary>
     private SidebarItem MakePlace(string tag, string style, string group)
     {
         var (label, glyph) = PlaceLooks[tag];
@@ -1112,6 +1423,7 @@ public sealed partial class MainWindow : Window
         }
 
         _settingsItem.IsChecked = tag == "settings";
+        _bar?.Show(tag);
         var tab = tag is null ? null : LookRules.PhoneTab(tag);
         foreach (var (place, item) in _tabs)
         {
@@ -1128,41 +1440,147 @@ public sealed partial class MainWindow : Window
 
     /// <summary>The Library tab's switcher shows above the library's pages in the phone layout.</summary>
     private void UpdateLibrarySwitcher() =>
-        LibrarySwitcher.Visibility = !_layout.Sidebar && _section is { } tag && _libraryTabs.ContainsKey(tag)
+        LibrarySwitcher.Visibility = _layout.Phone && _section is { } tag && _libraryTabs.ContainsKey(tag)
             ? Visibility.Visible
             : Visibility.Collapsed;
 
+    /// <summary>The window's layout as its width, the look and Settings › Appearance › Layout have it.</summary>
+    private ShellLayout LayoutFor(double width) =>
+        ShellLayout.For(width > 0 ? width : 1280, _vm.Player.HasTrack, _vm.Look.MiniPlayer, _vm.Settings.Navigation);
+
     /// <summary>
-    /// The layout for the window's width (ShellLayout, Jellyfesh Web's measures): the sidebar or the
-    /// phone tabs, where the bottom player floats, the fade above it, and the pages' measures. The
-    /// title bar names Jellyfesh only in the phone layout; the sidebar's wordmark does otherwise.
+    /// The layout for the window's width (ShellLayout, Jellyfesh Web's measures): where the places are,
+    /// where the bottom player floats, the fades above it and at the pages' top, and the pages' measures.
+    /// The title bar names Jellyfesh only in the phone layout; the panel's mark does otherwise.
     /// </summary>
     private void ApplyLayout()
     {
-        var width = Root.ActualWidth > 0 ? Root.ActualWidth : 1280;
-        var layout = ShellLayout.For(width, _vm.Player.HasTrack, _vm.Look.MiniPlayer);
-        var sidebarChanged = layout.Sidebar != _layout.Sidebar || !_layoutApplied;
+        var width = Root.ActualWidth;
+        var layout = LayoutFor(width);
+        var placesChanged = layout.Places != _layout.Places || !_layoutApplied;
         _layout = layout;
         _layoutApplied = true;
-        if (sidebarChanged)
+        if (placesChanged)
         {
-            SidebarColumn.Width = new GridLength(layout.Sidebar ? ShellLayout.SidebarColumn : 0);
-            Sidebar.Visibility = layout.Sidebar ? Visibility.Visible : Visibility.Collapsed;
-            Tabs.Visibility = layout.Sidebar ? Visibility.Collapsed : Visibility.Visible;
-            Optional("the title bar's name", () =>
+            SidebarColumn.Width = new GridLength(layout.Column);
+            Sidebar.Visibility = Bind.Visible(layout.Column > 0);
+            Tabs.Visibility = Bind.Visible(layout.Phone);
+            TitleName.Visibility = Bind.Visible(layout.Phone);
+            ShellGrid.Margin = new Thickness(0, layout.Strip, 0, 0);
+            if (layout.Column > 0)
             {
-                AppTitleBar.Title = layout.Sidebar ? string.Empty : "Jellyfesh";
-                AppTitleBar.IconSource = layout.Sidebar ? null : TitleIcon;
-            });
+                ShapePanel();
+            }
         }
 
+        ApplyTitleBar();
         Dock.Margin = new Thickness(layout.DockSide, 0, layout.DockSide, layout.DockBottom);
-        Mini.Place(_vm.Look.MiniPlayer, width - (layout.Sidebar ? ShellLayout.SidebarColumn : 0) - (2 * layout.DockSide));
-        ContentFade.Height = Math.Max(1, layout.FadeHeight);
+        Mini.Place(_vm.Look.MiniPlayer, (width > 0 ? width : 1280) - layout.Column - (2 * layout.DockSide));
+        FadePages();
         Bar.ShowsVolumeLine = layout.VolumeLine;
         UpdateLibrarySwitcher();
-        AppHost.Metrics.Set(layout);
+        AppHost.Metrics.Set(layout, searchInBar: layout.Places == ShellPlaces.TopBar && _bar is { HasField: true });
     }
+
+    /// <summary>The pages come out from under what is above them, and are gone behind the player and the tabs.</summary>
+    private void FadePages() =>
+        _pageEdges?.Update(new EdgeBand(0, ShellLayout.TopFade), _layout.Floor > 0 ? new EdgeBand(_layout.Floor, ShellLayout.Fade) : default);
+
+    // ---- the title bar, and the top bar in its place (ADR-0050) ----
+
+    /// <summary>The top bar stands in the title bar's place, unless Now Playing covers it.</summary>
+    private bool BarShows => _layout.Places == ShellPlaces.TopBar && !_nowPlayingOpen;
+
+    /// <summary>
+    /// The title bar, or the top bar in its place: how high the strip is that moves the window, how much
+    /// room Windows' caption buttons take at its end, and where the notices stand.
+    /// </summary>
+    private void ApplyTitleBar()
+    {
+        if (_layout.Places == ShellPlaces.TopBar && _bar is null)
+        {
+            _bar = Optional("the top bar", MakeBar);
+        }
+
+        var bar = BarShows && _bar is not null;
+        BarHost.Visibility = Bind.Visible(_layout.Places == ShellPlaces.TopBar);
+        TitleBarRow.Visibility = Bind.Visible(!bar);
+        AppTitleBar.Height = bar ? _layout.Strip : ShellLayout.TitleBar;
+        var caption = CaptionRoom();
+        CaptionColumn.Width = new GridLength(caption);
+        BarHost.Margin = new Thickness(ShellLayout.S3, ShellLayout.S3, caption + 8, 0);
+        PlaceNotices(bar, caption);
+        _regions?.Changed();
+    }
+
+    private TopBar MakeBar()
+    {
+        var bar = new TopBar();
+        bar.NamesChanged(new FontFamily(LookRules.FontFamily(_vm.Look)));
+        bar.Build(_vm.Look, MakeBarPlace);
+        bar.MarkIcon = AppAssets.IconPng(_vm.AppIcon, 64);
+        bar.Show(_section);
+        bar.ShowScan(_vm.IsScanning, _vm.ScanText);
+        bar.BackRequested += () => GoBack();
+        bar.RefreshRequested += RefreshShownPage;
+        bar.OpenFilesRequested += () => _vm.OpenFilesCommand.Execute(null);
+        bar.SearchRequested += () =>
+        {
+            if (_section != "search")
+            {
+                SelectSection("search");
+            }
+        };
+        bar.SearchLeft += () =>
+        {
+            // Out of the field, and back to the page under Search's results.
+            (ContentFrame.Content as JfPage)?.TakeFocus();
+            if (_section == "search")
+            {
+                GoBack();
+            }
+        };
+        bar.PartsMoved += () => _regions?.Changed();
+        BarHost.Content = bar;
+        ShowBack();
+        ShowRefresh();
+        return bar;
+    }
+
+    /// <summary>What Windows' caption buttons take at the title bar's end, in epx.</summary>
+    private double CaptionRoom()
+    {
+        var room = 138.0;
+        Optional("the caption buttons' room", () =>
+        {
+            var scale = Root.XamlRoot?.RasterizationScale ?? Math.Max(1.0, Win32.GetDpiForWindow(_hwnd) / 96.0);
+            if (AppWindow.TitleBar.RightInset is > 0 and var inset)
+            {
+                room = Math.Ceiling(inset / scale);
+            }
+        });
+        return room;
+    }
+
+    /// <summary>What in the title bar takes the pointer itself.</summary>
+    private IEnumerable<FrameworkElement> TitleParts() =>
+        [.. BarShows && _bar is { } bar ? bar.Parts : [BackButton, RefreshButton], Notice, GatheringNotice];
+
+    /// <summary>
+    /// The notices in the middle of the title bar, between the buttons at its ends, so that they cover no
+    /// title and no button; under the top bar, and in a window with no room between those buttons under them.
+    /// </summary>
+    private void PlaceNotices(bool bar, double caption)
+    {
+        var width = Root.ActualWidth;
+        var start = _layout.Phone ? 150 : 56;
+        var end = caption + 60;
+        var (left, right) = _layout.Phone ? (start, end) : (Math.Max(start, end), Math.Max(start, end));
+        var below = bar || width - left - right < 240;
+        Notices.Margin = below ? new Thickness(16, (bar ? _layout.Strip : ShellLayout.TitleBar) + ShellLayout.S3, 16, 0) : new Thickness(left, 5, right, 0);
+    }
+
+    private void OnNoticesSizeChanged(object sender, SizeChangedEventArgs e) => _regions?.Changed();
 
     private void OnNavigated(object sender, NavigationEventArgs e)
     {
@@ -1174,7 +1592,7 @@ public sealed partial class MainWindow : Window
             Motion.Enter(page, new System.Numerics.Vector3(0, (float)rise, 0), duration, TokenValues.Fluid);
         }
 
-        AppTitleBar.IsBackButtonEnabled = ContentFrame.CanGoBack;
+        ShowBack();
         MarkPlace(SectionOf(e.SourcePageType));
         FollowRefresh(e.Content as JfPage);
     }
@@ -1221,15 +1639,21 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    /// <summary>
+    /// Refresh stays enabled while the page reloads: disabled it would lose the keyboard's focus and
+    /// dim its ring. The page takes no second refresh meanwhile (PageViewModel.Refresh).
+    /// </summary>
     private void ShowRefresh()
     {
         var model = _refreshModel;
         var busy = model is { IsRefreshing: true };
-        RefreshButton.Visibility = model is { CanRefresh: true } && !_nowPlayingOpen ? Visibility.Visible : Visibility.Collapsed;
-        RefreshButton.IsEnabled = !busy;
-        RefreshIcon.Visibility = busy ? Visibility.Collapsed : Visibility.Visible;
-        RefreshRing.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+        var there = model is { CanRefresh: true };
+        RefreshButton.Visibility = Bind.Visible(there && !_nowPlayingOpen);
+        RefreshIcon.Visibility = Bind.Visible(!busy);
+        RefreshRing.Visibility = Bind.Visible(busy);
         RefreshRing.IsActive = busy;
+        _bar?.ShowRefresh(there, busy);
+        _regions?.Changed();
     }
 
     /// <summary>The page under Now Playing and the mini player is not the one in view: it is left as it is.</summary>
@@ -1243,20 +1667,49 @@ public sealed partial class MainWindow : Window
 
     private void OnRefreshClick(object sender, RoutedEventArgs e) => RefreshShownPage();
 
-    /// <summary>Ctrl+R and F5 refresh the page shown.</summary>
-    private void OnRefreshKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args) => Run(args, _ => RefreshShownPage());
-
     // ---- a Shuffle's whole list (ADR-0044) ----
 
     private void ShowGathering()
     {
-        GatheringNotice.Message = _vm.Gathering.Text;
-        GatheringNotice.IsOpen = _vm.Gathering.IsShown;
+        var list = _vm.Gathering;
+        if (list.IsShown)
+        {
+            GatheringNotice.ShowList(list.Text, list.Detail, list.IsLoading, list.Spoken);
+        }
+        else
+        {
+            GatheringNotice.Hide();
+        }
+
+        if (list is { IsShown: true, IsLoading: false })
+        {
+            _listTimer.Start();
+        }
+        else
+        {
+            _listTimer.Stop();
+        }
     }
 
-    private void OnGatheringCancel(object sender, RoutedEventArgs e) => _vm.Gathering.CancelCommand.Execute(null);
+    /// <summary>
+    /// The title bar's back button goes back through the pages, and is there while there is one to go
+    /// back to (the top bar's is dimmed until then). Now Playing has a button of its own that closes it
+    /// (Library), so the title bar's hides over it; Esc, Alt+Left, the keyboard's and the mouse's Back
+    /// still close it.
+    /// </summary>
+    private void ShowBack()
+    {
+        BackButton.Visibility = Bind.Visible(ContentFrame.CanGoBack && !_nowPlayingOpen);
+        if (_bar is { } bar)
+        {
+            bar.CanGoBack = ContentFrame.CanGoBack;
+        }
 
-    private void GoBack()
+        _regions?.Changed();
+    }
+
+    /// <summary>Closes the mini player, then Now Playing, else goes back a page; false when there is nothing to go back to.</summary>
+    private bool GoBack()
     {
         if (_compact)
         {
@@ -1266,11 +1719,21 @@ public sealed partial class MainWindow : Window
         {
             CloseNowPlaying();
         }
-        else if (ContentFrame.CanGoBack)
+        else if (!ContentFrame.CanGoBack)
+        {
+            return false;
+        }
+        else
         {
             var depth = ContentFrame.BackStack.Count - 1;
             var target = depth < _returns.Count ? _returns[depth] : null;
+            var focused = FocusGoesWithPage();
             ContentFrame.GoBack();
+            if (focused)
+            {
+                FocusShownPage();
+            }
+
             if (_returns.Count > depth)
             {
                 _returns.RemoveRange(depth, _returns.Count - depth);
@@ -1281,15 +1744,15 @@ public sealed partial class MainWindow : Window
                 Refocus(target);
             }
         }
+
+        return true;
     }
 
-    private void OnBackRequested(TitleBar sender, object args) => GoBack();
-
-    /// <summary>Now Playing reaches under the title bar: its stage starts below it.</summary>
-    private void OnTitleBarSizeChanged(object sender, SizeChangedEventArgs e) => NowPlaying.TopInset = e.NewSize.Height;
+    private void OnBackClick(object sender, RoutedEventArgs e) => GoBack();
 
     private void OnRootPointerPressed(object sender, PointerRoutedEventArgs e)
     {
+        _vm.Services.Recorder.Stop(); // a click elsewhere (on the row's own button, its click starts or stops it)
         // The mouse's back button.
         if (e.GetCurrentPoint(Root).Properties.IsXButton1Pressed)
         {
@@ -1298,131 +1761,108 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    // ---- keys (also listed in docs/windows.md) ----
+    // ---- keys (docs/shortcut-keys.md; docs/windows.md, "Keys") ----
 
     /// <summary>Text boxes keep their keys: Space types, Esc and the arrows edit (docs/ui.md, "Keyboard").</summary>
     private static bool IsTextInput(object? element) => element is TextBox or PasswordBox or RichEditBox or AutoSuggestBox;
 
-    /// <summary>Whether a text box has focus, in the window or in a dialog over it.</summary>
-    private bool IsTyping() => Root.XamlRoot is { } root && IsTextInput(FocusManager.GetFocusedElement(root));
+    private void OnRootPreviewKeyDown(object sender, KeyRoutedEventArgs e) => OnKey(e, Root.XamlRoot, first: true);
 
-    private static bool IsDown(VirtualKey key) =>
-        Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(key).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
+    private void OnRootKeyDown(object sender, KeyRoutedEventArgs e) => OnKey(e, Root.XamlRoot, first: false);
 
     /// <summary>
-    /// Ctrl+Right and Ctrl+Left (next and previous song), Ctrl+Up and Ctrl+Down (volume), Shift+Right
-    /// and Shift+Left (skip 5 seconds). They are read before the focused control sees them, so a
-    /// list or slider with focus does not take them, except a text box, which keeps its own.
+    /// A key pressed in one of the app's windows. The core says which command it is for (ADR-0052): there is
+    /// no table of keys here. It is asked before the focused control sees the key for keys with Ctrl or Alt,
+    /// the F keys and the arrows with Shift, and after it for the rest (KeyPresses.IsSeenFirst). While a row
+    /// of Customize's Shortcut Keys listens, every key is that row's and nothing else's.
     /// </summary>
-    private void OnRootPreviewKeyDown(object sender, KeyRoutedEventArgs e)
+    internal void OnKey(KeyRoutedEventArgs e, XamlRoot? root, bool first)
     {
-        if (e.Handled || e.Key is not (VirtualKey.Left or VirtualKey.Right or VirtualKey.Up or VirtualKey.Down) || IsTextInput(e.OriginalSource))
+        _opening?.Skip(); // any key ends it, and does what it does
+        if (e.Handled || root is null || Keys.Read(e) is not { } press)
         {
             return;
         }
 
-        var ctrl = IsDown(VirtualKey.Control);
-        var shift = IsDown(VirtualKey.Shift);
-        if (ctrl == shift || IsDown(VirtualKey.Menu))
+        if (_vm.Services.Recorder.IsListening)
         {
-            return; // exactly one of Ctrl and Shift
-        }
+            if (first && !e.KeyStatus.WasKeyDown)
+            {
+                _vm.Services.Recorder.Press(press);
+            }
 
-        var player = _vm.Player;
-        Action? action = (e.Key, ctrl) switch
-        {
-            (VirtualKey.Right, true) when player.HasTrack => () => player.NextCommand.Execute(null),
-            (VirtualKey.Left, true) when player.HasTrack => () => player.PreviousCommand.Execute(null),
-            (VirtualKey.Up, true) => () => player.VolumeUpCommand.Execute(null),
-            (VirtualKey.Down, true) => () => player.VolumeDownCommand.Execute(null),
-            (VirtualKey.Right, false) when player.HasTrack => () => player.SeekBy(SkipSeconds),
-            (VirtualKey.Left, false) when player.HasTrack => () => player.SeekBy(-SkipSeconds),
-            _ => null,
-        };
-        if (action is not null)
-        {
-            action();
             e.Handled = true;
+            return;
         }
-    }
 
-    /// <summary>Space plays or pauses, unless a text box has focus (a focused button or list takes Space first).</summary>
-    private void OnSpaceKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
-    {
-        if (!IsTyping())
+        if (KeyPresses.IsHeldAlone(press) || KeyPresses.IsSeenFirst(press) != first
+            || _vm.Services.Core.ShortcutFor(press, typing: IsTextInput(FocusManager.GetFocusedElement(root))) is not { } command)
         {
-            Run(args, _vm.Player.PlayPauseCommand.Execute);
+            return;
         }
+
+        // Held down, only skipping and the volume go on; the other repeats do nothing.
+        e.Handled = (e.KeyStatus.WasKeyDown && !ShortcutActions.GoesOn(command)) || ShortcutActions.Do(command, _vm, this);
     }
 
-    /// <summary>Esc goes back (closing Now Playing first), unless a text box has focus.</summary>
-    private void OnEscapeKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
-    {
-        if (!IsTyping())
-        {
-            Run(args, _ => GoBack());
-        }
-    }
+    /// <summary>The keyboard's Back key, the mouse's and the media keys stay the app's own (docs/shortcut-keys.md).</summary>
+    private void OnBackKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args) => args.Handled = GoBack();
 
-    private void OnPlayPauseKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args) => Run(args, _vm.Player.PlayPauseCommand.Execute);
-
-    private void OnPreviousKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args) => Run(args, _vm.Player.PreviousCommand.Execute);
-
-    private void OnShuffleKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args) => Run(args, _vm.Player.ToggleShuffleCommand.Execute);
-
-    private void OnRepeatKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args) => Run(args, _vm.Player.CycleRepeatCommand.Execute);
-
-    /// <summary>Ctrl+Shift+T: Show Translations (ADR-0038 §2; Ctrl+T is Repeat), while the song has a translation.</summary>
-    private void OnTranslationsKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args) => Run(args, _vm.ToggleTranslationsCommand.Execute);
-
-    private void OnMuteKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args) => Run(args, _vm.Player.ToggleMuteCommand.Execute);
-
-    private void OnVolumeDownKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args) => Run(args, _vm.Player.VolumeDownCommand.Execute);
-
-    private void OnVolumeUpKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args) => Run(args, _vm.Player.VolumeUpCommand.Execute);
-
-    private void OnSearchKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args) => Run(args, _ => ShowSearch());
-
-    /// <summary>Ctrl+, opens Settings, unless a text box has focus.</summary>
-    private void OnSettingsKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
-    {
-        if (!IsTyping())
-        {
-            Run(args, _ => ShowSettings());
-        }
-    }
-
-    private void OnBackKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args) => Run(args, _ => GoBack());
-
-    private void OnNowPlayingKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args) => Run(args, _ =>
+    bool IShortcutWindow.ToggleNowPlaying()
     {
         if (_nowPlayingOpen)
         {
             CloseNowPlaying();
+            return true;
         }
-        else
-        {
-            OpenNowPlaying();
-        }
-    });
 
-    private void OnCompactKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args) => Run(args, _ =>
+        OpenNowPlaying();
+        return _nowPlayingOpen;
+    }
+
+    bool IShortcutWindow.ShowNowPlaying(bool queue)
     {
-        if (_compact)
+        OpenNowPlaying(queue ? NowPlayingPanel.Queue : NowPlayingPanel.Lyrics);
+        return _nowPlayingOpen;
+    }
+
+    bool IShortcutWindow.ToggleMiniPlayer()
+    {
+        var open = _compact;
+        if (open)
         {
             ExitCompact();
         }
         else
         {
-            EnterCompact();
+            EnterCompact(withKeyboard: true);
         }
-    });
 
-    private static void Run(KeyboardAcceleratorInvokedEventArgs args, Action<object?> action)
-    {
-        action(null);
-        args.Handled = true;
+        return _compact != open;
     }
+
+    bool IShortcutWindow.RefreshPage()
+    {
+        var can = !_nowPlayingOpen && !_compact && _refreshModel is { CanRefresh: true };
+        RefreshShownPage();
+        return can;
+    }
+
+    bool IShortcutWindow.OpenPlace(string place)
+    {
+        ExitCompact();
+        CloseNowPlaying();
+        SelectSection(place);
+        return true;
+    }
+
+    bool IShortcutWindow.OpenSearch()
+    {
+        ShowSearch();
+        return true;
+    }
+
+    bool IShortcutWindow.GoBack() => GoBack();
 
     // ---- notices ----
 
@@ -1431,7 +1871,7 @@ public sealed partial class MainWindow : Window
         var items = _vm.Notifications.Items;
         if (items.Count == 0)
         {
-            Notice.IsOpen = false;
+            Notice.Hide();
             _shownNotice = null;
             return;
         }
@@ -1443,16 +1883,7 @@ public sealed partial class MainWindow : Window
         }
 
         _shownNotice = latest;
-        Notice.Title = latest.Title;
-        Notice.Message = latest.Message;
-        Notice.Severity = latest.Severity switch
-        {
-            NotificationSeverity.Success => InfoBarSeverity.Success,
-            NotificationSeverity.Warning => InfoBarSeverity.Warning,
-            NotificationSeverity.Error => InfoBarSeverity.Error,
-            _ => InfoBarSeverity.Informational,
-        };
-        Notice.IsOpen = true;
+        Notice.Show(latest);
 
         // Good news fades on its own; problems stay until dismissed.
         _noticeTimer.Stop();
@@ -1463,7 +1894,8 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private void OnNoticeClosed(InfoBar sender, InfoBarClosedEventArgs args)
+    /// <summary>The notice shown goes, and the one before it comes back if it was not dismissed (OnNotificationsChanged).</summary>
+    private void DismissNotice()
     {
         if (_shownNotice is { } shown)
         {
@@ -1486,6 +1918,9 @@ public sealed partial class MainWindow : Window
             Startup.ArmWatchdog(TimeSpan.FromMinutes(2), ExitCodes.ShutdownHung, "shutting down");
         }
 
+        var mini = _mini;
+        _mini = null;
+        Optional("closing the mini player", () => mini?.Close());
         Optional("closing Desktop Lyrics", () => _desktopLyrics?.Close());
         Optional("closing the media controls", () => _media?.Dispose());
         Optional("closing the device notifications", () => _devices?.Dispose());

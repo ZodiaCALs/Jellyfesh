@@ -1,3 +1,4 @@
+using Jellyfesh.Drawing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Windows.Foundation;
@@ -5,25 +6,36 @@ using Windows.Foundation;
 namespace Jellyfesh.App.Controls;
 
 /// <summary>
-/// One line of parts side by side, each given what the ones before it left: the line under a song's
-/// title ("Artist · Album") and the bar's second line. The first name ends with "…" when it alone is
-/// too long; the next ones get what remains, so nothing spills out of the column.
+/// One line of names side by side: the line under a song's title ("Artist · Album") and the bar's
+/// second line. The names are links (NameLink) and the text between them their separators; what each may
+/// take is <see cref="InlineParts"/>', so nothing spills out of the column and no name shows as one letter.
 /// </summary>
 public sealed partial class InlineRow : Panel
 {
     protected override Size MeasureOverride(Size availableSize)
     {
-        double used = 0;
-        double height = 0;
+        var parts = new List<(double Width, bool Separator)>(Children.Count);
         foreach (var child in Children)
         {
-            var left = double.IsInfinity(availableSize.Width) ? double.PositiveInfinity : Math.Max(0, availableSize.Width - used);
-            child.Measure(new Size(left, availableSize.Height));
-            used += child.DesiredSize.Width;
-            height = Math.Max(height, child.DesiredSize.Height);
+            child.Measure(new Size(double.PositiveInfinity, availableSize.Height));
+            parts.Add((child.DesiredSize.Width, child is TextBlock));
         }
 
-        return new Size(double.IsInfinity(availableSize.Width) ? used : Math.Min(used, availableSize.Width), height);
+        var rooms = InlineParts.Fit(availableSize.Width, parts);
+        double used = 0;
+        double height = 0;
+        for (var i = 0; i < Children.Count; i++)
+        {
+            if (rooms[i] < parts[i].Width)
+            {
+                Children[i].Measure(new Size(rooms[i], availableSize.Height));
+            }
+
+            used += rooms[i];
+            height = Math.Max(height, Children[i].DesiredSize.Height);
+        }
+
+        return new Size(used, height);
     }
 
     protected override Size ArrangeOverride(Size finalSize)

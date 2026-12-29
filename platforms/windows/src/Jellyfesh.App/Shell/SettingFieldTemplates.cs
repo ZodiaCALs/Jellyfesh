@@ -27,6 +27,9 @@ public sealed partial class SettingFieldTemplates : DataTemplateSelector
     /// <summary>Profile 1.6 (ADR-0039): a font, in a searchable list of the presets and this PC's families.</summary>
     public DataTemplate? Font { get; set; }
 
+    /// <summary>Profile 1.7 (ADR-0052): a command's key, recorded in its row.</summary>
+    public DataTemplate? Shortcut { get; set; }
+
     protected override DataTemplate? SelectTemplateCore(object item) => Pick(item);
 
     protected override DataTemplate? SelectTemplateCore(object item, DependencyObject container) => Pick(item);
@@ -41,6 +44,7 @@ public sealed partial class SettingFieldTemplates : DataTemplateSelector
             SettingFieldKind.Color => Color,
             SettingFieldKind.Checklist => Checklist,
             SettingFieldKind.Font => Font,
+            SettingFieldKind.Shortcut => Shortcut,
             _ => Text, // text, URL and numbers: a text box the form validates
         }
         : Text;

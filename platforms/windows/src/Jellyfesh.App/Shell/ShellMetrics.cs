@@ -19,11 +19,17 @@ public sealed partial class ShellMetrics : INotifyPropertyChanged
     /// <summary>The layout these measures come from.</summary>
     public ShellLayout Layout => _layout;
 
-    /// <summary>A page's padding: the gutters and the top; its list or scroller pads its own end.</summary>
+    /// <summary>The padding of a page whose title stays: the gutters and the top; what scrolls below it pads its own end.</summary>
     public Thickness PagePadding => new(_layout.Gutter, _layout.Top, _layout.Gutter, 0);
 
-    /// <summary>The end of a page's list or scrolled content: room for the floating capsules and the fade above them.</summary>
+    /// <summary>The end of what scrolls below such a title: room for the floating capsules and the fade above them.</summary>
     public Thickness EndPadding => new(0, 0, 0, _layout.BottomPadding);
+
+    /// <summary>The padding of a page that is one list, its title scrolling with it: the gutters.</summary>
+    public Thickness ListPagePadding => new(_layout.Gutter, 0, _layout.Gutter, 0);
+
+    /// <summary>That list's own: the top, so that it scrolls out under what is above the page, and its end.</summary>
+    public Thickness ListPadding => new(0, _layout.Top, 0, _layout.BottomPadding);
 
     /// <summary>A scrolled page's padding all round: the gutters, the top and the room at its end.</summary>
     public Thickness ScrollPadding => new(_layout.Gutter, _layout.Top, _layout.Gutter, _layout.BottomPadding);
@@ -31,14 +37,18 @@ public sealed partial class ShellMetrics : INotifyPropertyChanged
     /// <summary>Page titles: 48 epx from 900 epx wide, 30.4 below (type.text-h1, text-h2).</summary>
     public double TitleSize => _layout.TitleSize;
 
-    internal void Set(ShellLayout layout)
+    /// <summary>Search has its own field on its page, unless the top bar's stands for it (ADR-0050): there is one.</summary>
+    public bool OwnSearchField { get; private set; } = true;
+
+    internal void Set(ShellLayout layout, bool searchInBar)
     {
-        if (layout == _layout)
+        if (layout == _layout && OwnSearchField == !searchInBar)
         {
             return;
         }
 
         _layout = layout;
+        OwnSearchField = !searchInBar;
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty)); // every measure
     }
 }

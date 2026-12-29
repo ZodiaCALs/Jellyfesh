@@ -9,47 +9,126 @@ using Path = Microsoft.UI.Xaml.Shapes.Path;
 
 namespace Jellyfesh.App.Controls;
 
-/// <summary>Lays out children left to right, wrapping to new lines (karaoke words; mirrored for RTL by XAML).</summary>
+/// <summary>
+/// Lays its children out along a line and goes on in the next one when they no longer fit: the parts of
+/// a file's name, and the buttons under a heading, which a narrow window or a longer language would cut.
+/// </summary>
 public sealed partial class WrapPanel : Panel
 {
+    public static readonly DependencyProperty SpacingProperty =
+        DependencyProperty.Register(nameof(Spacing), typeof(double), typeof(WrapPanel), new PropertyMetadata(0.0, (d, _) => ((WrapPanel)d).InvalidateMeasure()));
+
+    public static readonly DependencyProperty LineSpacingProperty =
+        DependencyProperty.Register(nameof(LineSpacing), typeof(double), typeof(WrapPanel), new PropertyMetadata(double.NaN, (d, _) => ((WrapPanel)d).InvalidateMeasure()));
+
+    /// <summary>Between two children, across and down (epx).</summary>
+    public double Spacing
+    {
+        get => (double)GetValue(SpacingProperty);
+        set => SetValue(SpacingProperty, value);
+    }
+
+    /// <summary>Between two lines, where that is not <see cref="Spacing"/> (epx).</summary>
+    public double LineSpacing
+    {
+        get => (double)GetValue(LineSpacingProperty);
+        set => SetValue(LineSpacingProperty, value);
+    }
+
     protected override Size MeasureOverride(Size availableSize)
     {
-        double x = 0, y = 0, line = 0, width = 0;
         foreach (var child in Children)
         {
             child.Measure(new Size(availableSize.Width, double.PositiveInfinity));
-            var s = child.DesiredSize;
-            if (x > 0 && x + s.Width > availableSize.Width)
-            {
-                y += line;
-                x = 0;
-                line = 0;
-            }
-
-            x += s.Width;
-            line = Math.Max(line, s.Height);
-            width = Math.Max(width, x);
         }
 
-        return new Size(double.IsInfinity(availableSize.Width) ? width : Math.Min(width, availableSize.Width), y + line);
+        return Place(availableSize.Width, null);
     }
 
     protected override Size ArrangeOverride(Size finalSize)
     {
-        double x = 0, y = 0, line = 0;
+        Place(finalSize.Width, (child, at) => child.Arrange(at));
+        return finalSize;
+    }
+
+    /// <summary>Goes through the children's places in <paramref name="width"/>; what is collapsed takes neither room nor a gap.</summary>
+    private Size Place(double width, Action<UIElement, Rect>? arrange)
+    {
+        double x = 0, y = 0, line = 0, used = 0;
         foreach (var child in Children)
         {
-            var s = child.DesiredSize;
-            if (x > 0 && x + s.Width > finalSize.Width)
+            var size = child.DesiredSize;
+            if (child.Visibility == Visibility.Collapsed)
             {
-                y += line;
+                arrange?.Invoke(child, new Rect(x, y, 0, 0));
+                continue;
+            }
+
+            if (x > 0 && x + size.Width > width + 0.5)
+            {
+                y += line + (double.IsNaN(LineSpacing) ? Spacing : LineSpacing);
                 x = 0;
                 line = 0;
             }
 
-            child.Arrange(new Rect(x, y, s.Width, s.Height));
-            x += s.Width;
-            line = Math.Max(line, s.Height);
+            arrange?.Invoke(child, new Rect(x, y, size.Width, size.Height));
+            used = Math.Max(used, x + size.Width);
+            x += size.Width + Spacing;
+            line = Math.Max(line, size.Height);
+        }
+
+        return new Size(double.IsInfinity(width) ? used : Math.Min(used, width), y + line);
+    }
+}
+
+/// <summary>
+/// A setting whose control is wide: the words first, then the control at the row's end. Where that would
+/// leave the words too little room (a narrow window, a longer language), the control stands under them, at
+/// the start.
+/// </summary>
+public sealed partial class SettingRow : Panel
+{
+    /// <summary>Between the words and a control beside them, and above a control under them (epx).</summary>
+    private const double Beside = 16;
+    private const double Under = 10;
+
+    /// <summary>The least the words keep beside a control; shorter words need only their own width.</summary>
+    private const double LeastWords = 200;
+
+    private bool _under;
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        if (Children is not [var words, var control])
+        {
+            throw new InvalidOperationException("A SettingRow has its words and its control.");
+        }
+
+        var width = availableSize.Width;
+        control.Measure(new Size(width, double.PositiveInfinity));
+        words.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        var room = width - control.DesiredSize.Width - Beside;
+        _under = room < Math.Min(words.DesiredSize.Width, LeastWords);
+        words.Measure(new Size(_under ? width : room, double.PositiveInfinity));
+        var (first, second) = (words.DesiredSize, control.DesiredSize);
+        return _under
+            ? new Size(Math.Max(first.Width, second.Width), first.Height + Under + second.Height)
+            : new Size(double.IsInfinity(width) ? first.Width + Beside + second.Width : width, Math.Max(first.Height, second.Height));
+    }
+
+    protected override Size ArrangeOverride(Size finalSize)
+    {
+        var (words, control) = (Children[0], Children[1]);
+        if (_under)
+        {
+            words.Arrange(new Rect(0, 0, finalSize.Width, words.DesiredSize.Height));
+            control.Arrange(new Rect(new Point(0, words.DesiredSize.Height + Under), control.DesiredSize));
+        }
+        else
+        {
+            var at = Math.Max(0, finalSize.Width - control.DesiredSize.Width);
+            words.Arrange(new Rect(0, 0, Math.Max(0, at - Beside), finalSize.Height));
+            control.Arrange(new Rect(at, 0, control.DesiredSize.Width, finalSize.Height));
         }
 
         return finalSize;
@@ -139,6 +218,9 @@ public static class Artwork
     /// <summary>Pictures asked for since the process started (smoke tests only).</summary>
     internal static int Requested { get; private set; }
 
+    /// <summary>Pictures that did not load (smoke tests only).</summary>
+    internal static int Failed { get; private set; }
+
     /// <summary>Whether every picture asked for after the <paramref name="mark"/>th has been decoded, failed, or been replaced.</summary>
     internal static bool SettledSince(int mark) => !Pending.Values.Any(n => n > mark);
 
@@ -178,7 +260,12 @@ public static class Artwork
         {
             Pending[bitmap] = ++Requested;
             bitmap.ImageOpened += (_, _) => Settle(bitmap);
-            bitmap.ImageFailed += (_, _) => Settle(bitmap);
+            bitmap.ImageFailed += (_, failed) =>
+            {
+                Settle(bitmap);
+                Failed++;
+                Shell.AppLog.Write($"a picture did not load: {uri}: {failed.ErrorMessage}");
+            };
         }
 
         image.Source = bitmap;

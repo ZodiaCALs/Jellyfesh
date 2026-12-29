@@ -20,4 +20,19 @@ public static class CornerFit
     public static (double TopLeft, double TopRight, double BottomRight, double BottomLeft) Fit(
         double width, double height, double topLeft, double topRight, double bottomRight, double bottomLeft) =>
         (Fit(width, height, topLeft), Fit(width, height, topRight), Fit(width, height, bottomRight), Fit(width, height, bottomLeft));
+
+    /// <summary>
+    /// Whether WinUI draws this radius as part of a circle: kept within half the width across and half
+    /// the height down, it is the same both ways. A square with a radius that is too large still gets a
+    /// circle; a wide row with one gets the flat ellipse of v0.1.1 (the smoke test looks for those).
+    /// </summary>
+    public static bool IsRound(double width, double height, double radius)
+    {
+        var across = Math.Clamp(radius, 0, Math.Max(0, width / 2));
+        var down = Math.Clamp(radius, 0, Math.Max(0, height / 2));
+        return Math.Abs(across - down) < Tolerance;
+    }
+
+    /// <summary>A difference nobody sees: sizes are rounded to the screen's pixels, radii are not.</summary>
+    private const double Tolerance = 0.75;
 }

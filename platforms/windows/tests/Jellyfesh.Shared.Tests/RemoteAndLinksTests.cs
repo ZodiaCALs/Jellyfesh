@@ -171,7 +171,7 @@ public class RemoteAndLinksTests
         using var h = new AppHarness();
         h.Core.State = CoreSnapshot.Initial with { Sources = new SourcesState(1, [Plugin("org.qq", "QQ Music", remote: false)], [], false) };
         h.Started();
-        var search = h.App.CreateSearch();
+        var search = h.App.Search;
         var track = new TrackRef.Source(new SourceTrack("org.qq", "s1", "Song", null, null, null, null, null));
 
         var locked = Row(new SourceItem("org.qq", ItemKind.Track, "s1", "Song", "Singer", null, null, null, false, "VIP only", null, [], "https://y.example/song/s1"));
@@ -184,7 +184,7 @@ public class RemoteAndLinksTests
 
         var playable = Row(new SourceItem("org.qq", ItemKind.Track, "s1", "Song", "Singer", null, null, null, true, null, track, [], "https://y.example/song/s1"));
         Assert.False(playable.OpensLink);
-        Assert.Null(playable.UnplayableNote);
+        Assert.Empty(playable.UnplayableNote);
         search.PlayTrackCommand.Execute(playable);
         Assert.Equal([track], Assert.IsType<CoreCommand.PlayTracks>(h.Core.Sent[^1]).Tracks);
 

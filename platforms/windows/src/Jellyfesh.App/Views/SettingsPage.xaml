@@ -29,7 +29,9 @@
             <Setter Property="Height" Value="44" />
             <Setter Property="MinWidth" Value="0" />
             <Setter Property="Padding" Value="0" />
+            <Setter Property="CornerRadius" Value="22" />
             <Setter Property="UseSystemFocusVisuals" Value="True" />
+            <Setter Property="FocusVisualMargin" Value="3" />
             <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource JfAccentText}" />
             <Setter Property="Template">
                 <Setter.Value>
@@ -78,43 +80,47 @@
             <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
 
+        <!-- A group of a plugin's settings: its title, 8 over the group's first field (fields are 12 apart). -->
+        <Style x:Key="FieldGroupTitle" TargetType="TextBlock" BasedOn="{StaticResource RowTitle}">
+            <Setter Property="Margin" Value="0,8,0,4" />
+        </Style>
+
         <!-- A source's sign-in button, one per method it offers ("Sign In with QR Code"). -->
         <DataTemplate x:Key="SignInActionTemplate" x:DataType="vm:SignInAction">
-            <Button Command="{x:Bind Command}" Content="{x:Bind Title}" Style="{StaticResource JfChipButtonStyle}" />
+            <Button Command="{x:Bind Command}" Content="{x:Bind Title}" Style="{StaticResource JfPillStyle}" />
         </DataTemplate>
 
         <DataTemplate x:Key="FieldText" x:DataType="settings:SettingField">
             <StackPanel Spacing="4">
-                <TextBlock Margin="0,8,0,0" Style="{StaticResource RowTitle}" Text="{x:Bind Group}" Visibility="{x:Bind shell:Bind.Visible(StartsGroup)}" />
+                <TextBlock Style="{StaticResource FieldGroupTitle}" Text="{x:Bind Group}" Visibility="{x:Bind shell:Bind.Visible(StartsGroup)}" />
                 <TextBox Description="{x:Bind Description}" Header="{x:Bind Label}" PlaceholderText="{x:Bind Placeholder}" Text="{x:Bind Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                <TextBlock FontSize="12" Foreground="{ThemeResource JfDanger}" Text="{x:Bind shell:Bind.Text(Error), Mode=OneWay}" Visibility="{x:Bind shell:Bind.VisibleIf(Error), Mode=OneWay}" />
+                <TextBlock FontSize="12" Foreground="{ThemeResource JfDanger}" Text="{x:Bind shell:Bind.Text(ErrorKey), Mode=OneWay}" Visibility="{x:Bind shell:Bind.VisibleIf(ErrorKey), Mode=OneWay}" />
             </StackPanel>
         </DataTemplate>
         <DataTemplate x:Key="FieldSecret" x:DataType="settings:SettingField">
             <StackPanel Spacing="4">
-                <TextBlock Margin="0,8,0,0" Style="{StaticResource RowTitle}" Text="{x:Bind Group}" Visibility="{x:Bind shell:Bind.Visible(StartsGroup)}" />
+                <TextBlock Style="{StaticResource FieldGroupTitle}" Text="{x:Bind Group}" Visibility="{x:Bind shell:Bind.Visible(StartsGroup)}" />
                 <PasswordBox Description="{x:Bind Description}" Header="{x:Bind Label}" Password="{x:Bind Text, Mode=TwoWay}" PlaceholderText="{x:Bind Placeholder}" />
-                <TextBlock FontSize="12" Foreground="{ThemeResource JfDanger}" Text="{x:Bind shell:Bind.Text(Error), Mode=OneWay}" Visibility="{x:Bind shell:Bind.VisibleIf(Error), Mode=OneWay}" />
+                <TextBlock FontSize="12" Foreground="{ThemeResource JfDanger}" Text="{x:Bind shell:Bind.Text(ErrorKey), Mode=OneWay}" Visibility="{x:Bind shell:Bind.VisibleIf(ErrorKey), Mode=OneWay}" />
             </StackPanel>
         </DataTemplate>
         <DataTemplate x:Key="FieldToggle" x:DataType="settings:SettingField">
             <StackPanel Spacing="4">
-                <TextBlock Margin="0,8,0,0" Style="{StaticResource RowTitle}" Text="{x:Bind Group}" Visibility="{x:Bind shell:Bind.Visible(StartsGroup)}" />
-                <ToggleSwitch Header="{x:Bind Label}" IsOn="{x:Bind IsOn, Mode=TwoWay}" />
-                <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind Description}" TextWrapping="Wrap" Visibility="{x:Bind shell:Bind.VisibleIf(Description)}" />
+                <TextBlock Style="{StaticResource FieldGroupTitle}" Text="{x:Bind Group}" Visibility="{x:Bind shell:Bind.Visible(StartsGroup)}" />
+                <controls:SwitchRow Label="{x:Bind Label}" Hint="{x:Bind Description}" IsOn="{x:Bind IsOn, Mode=TwoWay}" />
             </StackPanel>
         </DataTemplate>
         <DataTemplate x:Key="FieldChoice" x:DataType="settings:SettingField">
             <StackPanel Spacing="4">
-                <TextBlock Margin="0,8,0,0" Style="{StaticResource RowTitle}" Text="{x:Bind Group}" Visibility="{x:Bind shell:Bind.Visible(StartsGroup)}" />
-                <ComboBox MinWidth="200" Header="{x:Bind Label}" ItemsSource="{x:Bind Options}" SelectedItem="{x:Bind SelectedOption, Mode=OneWay}" SelectionChanged="OnFieldChoiceChanged" />
+                <TextBlock Style="{StaticResource FieldGroupTitle}" Text="{x:Bind Group}" Visibility="{x:Bind shell:Bind.Visible(StartsGroup)}" />
+                <ComboBox Header="{x:Bind Label}" ItemsSource="{x:Bind Options}" SelectedItem="{x:Bind SelectedOption, Mode=OneWay}" SelectionChanged="OnFieldChoiceChanged" />
                 <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind Description}" TextWrapping="Wrap" Visibility="{x:Bind shell:Bind.VisibleIf(Description)}" />
             </StackPanel>
         </DataTemplate>
         <!-- Profile 1.2: a number between two bounds is a slider, multipleOf its step. -->
         <DataTemplate x:Key="FieldSlider" x:DataType="settings:SettingField">
             <StackPanel Spacing="4">
-                <TextBlock Margin="0,8,0,0" Style="{StaticResource RowTitle}" Text="{x:Bind Group}" Visibility="{x:Bind shell:Bind.Visible(StartsGroup)}" />
+                <TextBlock Style="{StaticResource FieldGroupTitle}" Text="{x:Bind Group}" Visibility="{x:Bind shell:Bind.Visible(StartsGroup)}" />
                 <Grid ColumnSpacing="12">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
@@ -137,11 +143,11 @@
         <!-- Profile 1.2: "format": "color", a colour well that opens a colour picker. -->
         <DataTemplate x:Key="FieldColor" x:DataType="settings:SettingField">
             <StackPanel Spacing="4">
-                <TextBlock Margin="0,8,0,0" Style="{StaticResource RowTitle}" Text="{x:Bind Group}" Visibility="{x:Bind shell:Bind.Visible(StartsGroup)}" />
+                <TextBlock Style="{StaticResource FieldGroupTitle}" Text="{x:Bind Group}" Visibility="{x:Bind shell:Bind.Visible(StartsGroup)}" />
                 <TextBlock Style="{StaticResource JfBodyText}" Text="{x:Bind Label}" />
-                <Button Padding="4" AutomationProperties.Name="{x:Bind Label}" Style="{StaticResource JfChipButtonStyle}">
+                <Button AutomationProperties.Name="{x:Bind Label}" Style="{StaticResource JfPillStyle}">
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Border Width="28" Height="20" Background="{x:Bind shell:Bind.ColorBrush(Text), Mode=OneWay}" BorderBrush="{ThemeResource JfLineSoft}" BorderThickness="1" CornerRadius="4" />
+                        <Ellipse Width="18" Height="18" Fill="{x:Bind shell:Bind.ColorBrush(Text), Mode=OneWay}" Stroke="{ThemeResource JfLineSoft}" StrokeThickness="1" />
                         <TextBlock VerticalAlignment="Center" Text="{x:Bind Text, Mode=OneWay}" />
                     </StackPanel>
                     <Button.Flyout>
@@ -151,13 +157,13 @@
                     </Button.Flyout>
                 </Button>
                 <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind Description}" TextWrapping="Wrap" Visibility="{x:Bind shell:Bind.VisibleIf(Description)}" />
-                <TextBlock FontSize="12" Foreground="{ThemeResource JfDanger}" Text="{x:Bind shell:Bind.Text(Error), Mode=OneWay}" Visibility="{x:Bind shell:Bind.VisibleIf(Error), Mode=OneWay}" />
+                <TextBlock FontSize="12" Foreground="{ThemeResource JfDanger}" Text="{x:Bind shell:Bind.Text(ErrorKey), Mode=OneWay}" Visibility="{x:Bind shell:Bind.VisibleIf(ErrorKey), Mode=OneWay}" />
             </StackPanel>
         </DataTemplate>
         <!-- Profile 1.2: an ordered checklist; what is ticked is shown, in this order. -->
         <DataTemplate x:Key="FieldChecklist" x:DataType="settings:SettingField">
             <StackPanel Spacing="4">
-                <TextBlock Margin="0,8,0,0" Style="{StaticResource RowTitle}" Text="{x:Bind Group}" Visibility="{x:Bind shell:Bind.Visible(StartsGroup)}" />
+                <TextBlock Style="{StaticResource FieldGroupTitle}" Text="{x:Bind Group}" Visibility="{x:Bind shell:Bind.Visible(StartsGroup)}" />
                 <TextBlock Style="{StaticResource JfBodyText}" Text="{x:Bind Label}" />
                 <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind Description}" TextWrapping="Wrap" Visibility="{x:Bind shell:Bind.VisibleIf(Description)}" />
                 <ItemsRepeater ItemsSource="{x:Bind Items}">
@@ -173,11 +179,11 @@
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <CheckBox Click="OnChecklistItemClick" Content="{x:Bind Title}" IsChecked="{x:Bind IsChecked, Mode=OneWay}" />
-                                <Button x:Uid="Settings_MoveUp" Grid.Column="1" AutomationProperties.Name="Move Up" Command="{x:Bind MoveUpCommand}" Style="{StaticResource JfIconButtonStyle}" ToolTipService.ToolTip="Move Up">
-                                    <FontIcon FontSize="12" Glyph="&#xE70E;" />
+                                <Button x:Uid="Settings_MoveUp" Grid.Column="1" AutomationProperties.Name="Move Up" Command="{x:Bind MoveUpCommand}" Style="{StaticResource JfSmallCircleStyle}" ToolTipService.ToolTip="Move Up">
+                                    <controls:StrokeIcon Data="{StaticResource IconChevronUp}" />
                                 </Button>
-                                <Button x:Uid="Settings_MoveDown" Grid.Column="2" AutomationProperties.Name="Move Down" Command="{x:Bind MoveDownCommand}" Style="{StaticResource JfIconButtonStyle}" ToolTipService.ToolTip="Move Down">
-                                    <FontIcon FontSize="12" Glyph="&#xE70D;" />
+                                <Button x:Uid="Settings_MoveDown" Grid.Column="2" AutomationProperties.Name="Move Down" Command="{x:Bind MoveDownCommand}" Style="{StaticResource JfSmallCircleStyle}" ToolTipService.ToolTip="Move Down">
+                                    <controls:StrokeIcon Data="{StaticResource IconChevronDown}" />
                                 </Button>
                             </Grid>
                         </DataTemplate>
@@ -188,7 +194,7 @@
         <!-- Profile 1.6 (ADR-0039): "format": "font", a searchable list of the presets, then this PC's font families. -->
         <DataTemplate x:Key="FieldFont" x:DataType="settings:SettingField">
             <StackPanel Spacing="4">
-                <TextBlock Margin="0,8,0,0" Style="{StaticResource RowTitle}" Text="{x:Bind Group}" Visibility="{x:Bind shell:Bind.Visible(StartsGroup)}" />
+                <TextBlock Style="{StaticResource FieldGroupTitle}" Text="{x:Bind Group}" Visibility="{x:Bind shell:Bind.Visible(StartsGroup)}" />
                 <AutoSuggestBox
                     x:Uid="Settings_FontSearch"
                     MinWidth="260"
@@ -207,6 +213,54 @@
                 <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind Description}" TextWrapping="Wrap" Visibility="{x:Bind shell:Bind.VisibleIf(Description)}" />
             </StackPanel>
         </DataTemplate>
+        <!--
+            Profile 1.7 (ADR-0052): "format": "shortcut", a command's key. Its button shows the keys as key
+            caps, or No Key, and listens for another when it is chosen (the window gives the row every key
+            press then); under it what the row says: how to cancel, who has the key (Replace, Cancel), or
+            why the key cannot be used.
+        -->
+        <DataTemplate x:Key="FieldShortcut" x:DataType="settings:SettingField">
+            <StackPanel Spacing="4" Visibility="{x:Bind shell:Bind.Visible(Shortcut.IsShown), Mode=OneWay}">
+                <TextBlock Style="{StaticResource FieldGroupTitle}" Text="{x:Bind Group}" Visibility="{x:Bind shell:Bind.Visible(StartsGroup)}" />
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Margin="0,0,8,0" VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Style="{StaticResource JfBodyText}" Text="{x:Bind Label}" />
+                        <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind Description}" TextWrapping="Wrap" Visibility="{x:Bind shell:Bind.VisibleIf(Description)}" />
+                    </StackPanel>
+                    <Button x:Uid="Shortcut_Default" Grid.Column="1" VerticalAlignment="Center" Command="{x:Bind Shortcut.ResetCommand}" Content="Use Default" Style="{StaticResource JfSmallPillStyle}" Visibility="{x:Bind shell:Bind.Visible(Shortcut.CanReset), Mode=OneWay}" />
+                    <Button
+                        x:Uid="Shortcut_Key"
+                        Grid.Column="2"
+                        VerticalAlignment="Center"
+                        AutomationProperties.HelpText="Changes the shortcut key."
+                        AutomationProperties.ItemStatus="{x:Bind Shortcut.KeysText, Mode=OneWay}"
+                        AutomationProperties.Name="{x:Bind Label}"
+                        Command="{x:Bind Shortcut.ListenCommand}"
+                        Style="{StaticResource JfPillStyle}">
+                        <Grid>
+                            <controls:KeyCapsRow Chords="{x:Bind Shortcut.Chords, Mode=OneWay}" Visibility="{x:Bind shell:Bind.Visible(Shortcut.ShowsKeys), Mode=OneWay}" />
+                            <TextBlock x:Uid="Shortcut_None" Foreground="{ThemeResource JfInk50}" Text="No Key" Visibility="{x:Bind shell:Bind.Visible(Shortcut.ShowsNoKey), Mode=OneWay}" />
+                            <TextBlock x:Uid="Shortcut_Pressing" Foreground="{ThemeResource JfAccentText}" Text="Press the keys…" Visibility="{x:Bind shell:Bind.Visible(Shortcut.IsListening), Mode=OneWay}" />
+                        </Grid>
+                    </Button>
+                </Grid>
+                <Grid Visibility="{x:Bind shell:Bind.VisibleIf(Shortcut.Note), Mode=OneWay}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind Shortcut.Note, Mode=OneWay}" TextAlignment="End" TextWrapping="Wrap" />
+                    <Button x:Uid="Shortcut_Cancel" Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center" Command="{x:Bind Shortcut.CancelCommand}" Content="Cancel" Style="{StaticResource JfSmallPillStyle}" Visibility="{x:Bind shell:Bind.Visible(Shortcut.OffersReplace), Mode=OneWay}" />
+                    <Button x:Uid="Shortcut_ReplaceKey" Grid.Column="2" Margin="8,0,0,0" VerticalAlignment="Center" Command="{x:Bind Shortcut.ReplaceCommand}" Content="Replace" Style="{StaticResource JfSmallAccentPillStyle}" Visibility="{x:Bind shell:Bind.Visible(Shortcut.OffersReplace), Mode=OneWay}" />
+                </Grid>
+            </StackPanel>
+        </DataTemplate>
         <shell:SettingFieldTemplates
             x:Key="FieldTemplates"
             Checklist="{StaticResource FieldChecklist}"
@@ -214,6 +268,7 @@
             Color="{StaticResource FieldColor}"
             Font="{StaticResource FieldFont}"
             Secret="{StaticResource FieldSecret}"
+            Shortcut="{StaticResource FieldShortcut}"
             Slider="{StaticResource FieldSlider}"
             Text="{StaticResource FieldText}"
             Toggle="{StaticResource FieldToggle}" />
@@ -248,7 +303,7 @@
                 SizeChanged="OnSectionScrollerSizeChanged"
                 VerticalScrollBarVisibility="Disabled"
                 VerticalScrollMode="Disabled">
-                <Border x:Name="SectionTrack" Padding="4" Background="{ThemeResource JfFill}" th:Corners.Fit="True" CornerRadius="{StaticResource JfFullRadius}">
+                <Border x:Name="SectionTrack" Style="{StaticResource JfTabTrackStyle}">
                     <Grid x:Name="Sections" x:Uid="Settings_Sections" AutomationProperties.Name="Settings" ColumnSpacing="4" />
                 </Border>
             </ScrollViewer>
@@ -271,34 +326,34 @@
                         <TextBlock AutomationProperties.LiveSetting="Polite" Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind ViewModel.Trial.Note, Mode=OneWay}" TextWrapping="Wrap" />
                     </StackPanel>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Orientation="Horizontal" Spacing="8">
-                        <Button x:Uid="Trial_Undo" Command="{x:Bind ViewModel.Trial.UndoCommand}" Content="Undo" Style="{StaticResource JfChipButtonStyle}" />
-                        <Button x:Uid="Trial_Keep" Command="{x:Bind ViewModel.Trial.KeepCommand}" Content="Keep" Style="{StaticResource JfAccentPillStyle}" />
+                        <Button x:Uid="Trial_Undo" Command="{x:Bind ViewModel.Trial.UndoCommand}" Content="Undo" Style="{StaticResource JfSmallPillStyle}" />
+                        <Button x:Uid="Trial_Keep" Command="{x:Bind ViewModel.Trial.KeepCommand}" Content="Keep" Style="{StaticResource JfSmallAccentPillStyle}" />
                     </StackPanel>
                 </Grid>
             </Border>
         </Grid>
 
         <ScrollViewer x:Name="Scroller" Grid.Row="2">
-            <Grid MaxWidth="704" Padding="{x:Bind Layout.EndPadding, Mode=OneWay}" HorizontalAlignment="Left">
+            <Grid Padding="{x:Bind Layout.EndPadding, Mode=OneWay}">
+                <!-- As wide as the sections' track above, however short a section's words are. -->
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" MaxWidth="704" />
+                </Grid.ColumnDefinitions>
 
-                <!-- ===== Appearance: Theme, Accent Colour, Transparency, Now Playing Backdrop, Lyrics, App Icon =====
+                <!-- ===== Appearance: Theme, Accent Colour, Transparency, Layout, Now Playing Backdrop, Lyrics, App Icon =====
                      Grouped cards after Windows Settings; every look is tried on the whole app at once and kept with
                      the bar's Keep (ADR-0046); Reduce Motion and Transparency, Desktop Lyrics, the mini player and
                      the app icon apply at once and the core keeps them. -->
                 <StackPanel x:Name="AppearancePanel" Spacing="16">
                     <!-- Theme: a segmented control with small previews. -->
                     <Border Style="{StaticResource SettingsGroup}">
-                        <Grid ColumnSpacing="16" RowSpacing="12">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
+                        <controls:SettingRow>
                             <StackPanel VerticalAlignment="Center" Spacing="2">
                                 <TextBlock x:Uid="Appearance_Mode" Style="{StaticResource CardHeading}" Text="Theme" />
                                 <TextBlock x:Uid="Appearance_ModeHint" Style="{StaticResource JfSecondaryBodyText}" Text="Light, dark, or the same as Windows." />
                             </StackPanel>
-                            <Border Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource JfChoiceGroupStyle}">
-                                <StackPanel x:Uid="Appearance_ModeChoice" AutomationProperties.Name="Theme" Orientation="Horizontal">
+                            <Border VerticalAlignment="Center" Style="{StaticResource JfChoiceGroupStyle}">
+                                <controls:WrapPanel x:Uid="Appearance_ModeChoice" AutomationProperties.Name="Theme" LineSpacing="12">
                                     <RadioButton x:Name="SystemMode" x:Uid="Appearance_System" AutomationProperties.Name="System" Checked="OnModeChecked" GroupName="AppearanceMode" Style="{StaticResource JfChoiceTileStyle}">
                                         <StackPanel Spacing="4">
                                             <controls:ChoiceRing><controls:ThemePreview Kind="System" /></controls:ChoiceRing>
@@ -317,9 +372,9 @@
                                             <TextBlock x:Uid="Appearance_DarkLabel" MaxWidth="80" HorizontalAlignment="Center" Text="Dark" TextAlignment="Center" TextWrapping="Wrap" />
                                         </StackPanel>
                                     </RadioButton>
-                                </StackPanel>
+                                </controls:WrapPanel>
                             </Border>
-                        </Grid>
+                        </controls:SettingRow>
                     </Border>
 
                     <!-- Accent Colour: Follow the Artwork, or one of ten swatches, or a custom hue. -->
@@ -334,7 +389,7 @@
                                     <TextBlock x:Uid="Appearance_Colour" Style="{StaticResource CardHeading}" Text="Accent Colour" />
                                     <TextBlock x:Uid="Appearance_ColourHint" Style="{StaticResource JfSecondaryBodyText}" Text="The colour of buttons, selections and the Misty field." />
                                 </StackPanel>
-                                <ToggleSwitch x:Uid="Appearance_HueFromArtwork" Grid.Column="1" VerticalAlignment="Center" AutomationProperties.Name="Follow the Artwork" IsOn="{x:Bind ViewModel.HueFromArtwork, Mode=TwoWay}" OffContent="Follow the Artwork" OnContent="Follow the Artwork" />
+                                <ToggleSwitch x:Uid="Appearance_HueFromArtwork" Grid.Column="1" Margin="0" VerticalAlignment="Center" AutomationProperties.Name="Follow the Artwork" IsOn="{x:Bind ViewModel.HueFromArtwork, Mode=TwoWay}" OffContent="Follow the Artwork" OnContent="Follow the Artwork" />
                             </Grid>
                             <StackPanel Spacing="12" Visibility="{x:Bind shell:Bind.Collapsed(ViewModel.HueFromArtwork), Mode=OneWay}">
                                 <StackPanel x:Name="SwatchPanel" x:Uid="Appearance_Swatches" AutomationProperties.Name="Accent Colour" Orientation="Horizontal" Spacing="4" />
@@ -421,7 +476,6 @@
                                     x:Name="GlassStyleBox"
                                     x:Uid="Appearance_GlassStyleChoice"
                                     Grid.Column="2"
-                                    MinWidth="160"
                                     VerticalAlignment="Center"
                                     AutomationProperties.Name="Glass Style"
                                     IsEnabled="{x:Bind shell:Bind.Not(ViewModel.ReduceEffects), Mode=OneWay}"
@@ -429,162 +483,200 @@
                                     SelectionChanged="OnGlassStyleChanged" />
                             </Grid>
                             <!-- Panel Material: what menus and popovers open on, Solid (the default) or Frosted; solid anyway while glass is. -->
-                            <Grid ColumnSpacing="16">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
+                            <controls:SettingRow>
                                 <StackPanel VerticalAlignment="Center" Spacing="2">
                                     <TextBlock x:Uid="Appearance_PanelMaterial" Style="{StaticResource JfBodyText}" Text="Panel Material" />
                                     <TextBlock x:Uid="Appearance_PanelMaterialHint" Style="{StaticResource JfSecondaryBodyText}" Text="Menus and popovers open on a solid surface. Frosted lets the page show faintly through them." TextWrapping="Wrap" />
                                 </StackPanel>
-                                <Border Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource JfSegmentGroupStyle}">
+                                <Border Style="{StaticResource JfSegmentTrackStyle}">
                                     <StackPanel x:Uid="Appearance_PanelMaterialChoice" AutomationProperties.Name="Panel Material" Orientation="Horizontal">
                                         <RadioButton x:Name="PanelSolid" x:Uid="Appearance_PanelMaterialSolid" Checked="OnPanelMaterialChecked" Content="Solid" GroupName="PanelMaterial" Style="{StaticResource JfSegmentStyle}" />
                                         <RadioButton x:Name="PanelFrosted" x:Uid="Appearance_PanelMaterialFrosted" Checked="OnPanelMaterialChecked" Content="Frosted" GroupName="PanelMaterial" Style="{StaticResource JfSegmentStyle}" />
                                     </StackPanel>
                                 </Border>
-                            </Grid>
+                            </controls:SettingRow>
                             <TextBlock x:Uid="Appearance_PanelMaterialSolidOnly" Style="{StaticResource JfSecondaryBodyText}" Text="Menus and popovers stay solid while transparency is reduced." TextWrapping="Wrap" Visibility="{x:Bind shell:Bind.Visible(ViewModel.PanelMaterialSolidOnly), Mode=OneWay}" />
-                            <ToggleSwitch x:Uid="Appearance_ReduceEffects" Header="Reduce Motion and Transparency" IsOn="{x:Bind ViewModel.ReduceEffects, Mode=TwoWay}" />
-                            <TextBlock x:Uid="Appearance_ReduceEffectsHint" Style="{StaticResource JfSecondaryBodyText}" Text="Solid surfaces instead of glass, and short fades instead of movement." />
+                            <controls:SwitchRow x:Uid="Appearance_ReduceEffects" Label="Reduce Motion and Transparency" Hint="Solid surfaces instead of glass, and short fades instead of movement." IsOn="{x:Bind ViewModel.ReduceEffects, Mode=TwoWay}" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Layout (v0.1.2, ADR-0050): where the places are in a wide window, and Home as shelves or as columns of small rows. -->
+                    <Border x:Name="LayoutGroup" Style="{StaticResource SettingsGroup}">
+                        <StackPanel Spacing="16">
+                            <TextBlock x:Uid="Appearance_Layout" Style="{StaticResource CardHeading}" Text="Layout" />
+                            <controls:SettingRow>
+                                <StackPanel VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock x:Uid="Appearance_Navigation" Style="{StaticResource RowTitle}" Text="Navigation" />
+                                    <TextBlock x:Uid="Appearance_NavigationHint" Style="{StaticResource JfSecondaryBodyText}" Text="Where the places are in a wide window." TextWrapping="Wrap" />
+                                </StackPanel>
+                                <Border VerticalAlignment="Center" Style="{StaticResource JfChoiceGroupStyle}">
+                                    <controls:WrapPanel x:Uid="Appearance_NavigationChoice" AutomationProperties.Name="Navigation" LineSpacing="12">
+                                        <controls:PictureTile x:Name="NavigationSidebar" x:Uid="Appearance_NavigationSidebar" Checked="OnNavigationChecked" GroupName="Navigation" Label="Sidebar" Picture="Sidebar" />
+                                        <controls:PictureTile x:Name="NavigationTopBar" x:Uid="Appearance_NavigationTopBar" Checked="OnNavigationChecked" GroupName="Navigation" Label="Top Bar" Picture="TopBar" />
+                                        <controls:PictureTile x:Name="NavigationRail" x:Uid="Appearance_NavigationRail" Checked="OnNavigationChecked" GroupName="Navigation" Label="Icon Rail" Picture="Rail" />
+                                    </controls:WrapPanel>
+                                </Border>
+                            </controls:SettingRow>
+                            <controls:SettingRow>
+                                <StackPanel VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock x:Uid="Appearance_HomeLayout" Style="{StaticResource RowTitle}" Text="Home" />
+                                    <TextBlock x:Uid="Appearance_HomeLayoutHint" Style="{StaticResource JfSecondaryBodyText}" Text="Compact shows more of your music at once." TextWrapping="Wrap" />
+                                </StackPanel>
+                                <Border VerticalAlignment="Center" Style="{StaticResource JfSegmentTrackStyle}">
+                                    <StackPanel x:Uid="Appearance_HomeLayoutChoice" AutomationProperties.Name="Home" Orientation="Horizontal">
+                                        <RadioButton x:Name="HomeShelves" x:Uid="Appearance_HomeShelves" Checked="OnHomeLayoutChecked" Content="Shelves" GroupName="HomeLayout" Style="{StaticResource JfSegmentStyle}" />
+                                        <RadioButton x:Name="HomeCompact" x:Uid="Appearance_HomeCompact" Checked="OnHomeLayoutChecked" Content="Compact" GroupName="HomeLayout" Style="{StaticResource JfSegmentStyle}" />
+                                    </StackPanel>
+                                </Border>
+                            </controls:SettingRow>
                         </StackPanel>
                     </Border>
 
                     <!-- Now Playing Backdrop: Artwork, Blurred Cover (v0.0.10), Misty or Fluid (v0.1.1, Pro), with previews; Fluid Motion. -->
                     <Border Style="{StaticResource SettingsGroup}">
-                        <Grid ColumnSpacing="16" RowSpacing="12">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-                            <StackPanel VerticalAlignment="Center" Spacing="2">
-                                <TextBlock x:Uid="Appearance_Style" Style="{StaticResource CardHeading}" Text="Now Playing Backdrop" />
-                                <TextBlock x:Uid="Appearance_StyleHint" Style="{StaticResource JfSecondaryBodyText}" Text="Artwork tones the cover’s colours behind Now Playing; Blurred Cover shows the cover itself, blurred; Misty uses the Misty field in its colour." TextWrapping="Wrap" />
-                            </StackPanel>
-                            <Border Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource JfChoiceGroupStyle}">
-                                <StackPanel x:Uid="Appearance_StyleChoice" AutomationProperties.Name="Now Playing Backdrop" Orientation="Horizontal">
-                                    <RadioButton x:Name="ArtworkStyle" x:Uid="Appearance_StyleArtwork" AutomationProperties.Name="Artwork" Checked="OnStyleChecked" GroupName="BackdropStyle" Style="{StaticResource JfChoiceTileStyle}">
-                                        <StackPanel Spacing="4">
-                                            <controls:ChoiceRing>
-                                                <Grid Width="72" Height="48" Background="{ThemeResource JfFill}" CornerRadius="{th:Token Key=Radius.Md, Kind=Corner}">
-                                                    <Image x:Name="ArtworkStylePreview" Stretch="UniformToFill" />
-                                                </Grid>
-                                            </controls:ChoiceRing>
-                                            <TextBlock x:Uid="Appearance_StyleArtworkLabel" MaxWidth="80" HorizontalAlignment="Center" Text="Artwork" TextAlignment="Center" TextWrapping="Wrap" />
-                                        </StackPanel>
-                                    </RadioButton>
-                                    <RadioButton x:Name="BlurredCoverStyle" x:Uid="Appearance_StyleBlurredCover" AutomationProperties.Name="Blurred Cover" Checked="OnStyleChecked" GroupName="BackdropStyle" Style="{StaticResource JfChoiceTileStyle}">
-                                        <StackPanel Spacing="4">
-                                            <controls:ChoiceRing>
-                                                <Grid Width="72" Height="48" Background="{ThemeResource JfSky}" CornerRadius="{th:Token Key=Radius.Md, Kind=Corner}">
-                                                    <Rectangle Fill="{ThemeResource JfAuroraGlow1}" />
-                                                    <Image x:Name="BlurredCoverStylePreview" Stretch="UniformToFill" />
-                                                </Grid>
-                                            </controls:ChoiceRing>
-                                            <TextBlock x:Uid="Appearance_StyleBlurredCoverLabel" MaxWidth="80" HorizontalAlignment="Center" Text="Blurred Cover" TextAlignment="Center" TextWrapping="Wrap" />
-                                        </StackPanel>
-                                    </RadioButton>
-                                    <RadioButton x:Name="MistyStyle" x:Uid="Appearance_StyleMisty" AutomationProperties.Name="Misty" Checked="OnStyleChecked" GroupName="BackdropStyle" Style="{StaticResource JfChoiceTileStyle}">
-                                        <StackPanel Spacing="4">
-                                            <controls:ChoiceRing>
-                                                <Grid Width="72" Height="48" Background="{ThemeResource JfSky}" CornerRadius="{th:Token Key=Radius.Md, Kind=Corner}">
-                                                    <Rectangle Fill="{ThemeResource JfAuroraGlow1}" />
-                                                    <Rectangle Fill="{ThemeResource JfAuroraGlow2}" />
-                                                    <Rectangle Fill="{ThemeResource JfAuroraGlow3}" />
-                                                </Grid>
-                                            </controls:ChoiceRing>
-                                            <TextBlock x:Uid="Appearance_StyleMistyLabel" MaxWidth="80" HorizontalAlignment="Center" Text="Misty" TextAlignment="Center" TextWrapping="Wrap" />
-                                        </StackPanel>
-                                    </RadioButton>
-                                    <!-- Fluid (ADR-0039, Jellyfesh Pro): a still picture of the cover's colours in glows. -->
-                                    <RadioButton x:Name="FluidStyle" x:Uid="Appearance_StyleFluid" AutomationProperties.Name="Fluid" Checked="OnStyleChecked" GroupName="BackdropStyle" Style="{StaticResource JfChoiceTileStyle}">
-                                        <StackPanel Spacing="4">
-                                            <controls:ChoiceRing>
-                                                <Grid x:Name="FluidPreview" Width="72" Height="48" Background="{ThemeResource JfSky}" CornerRadius="{th:Token Key=Radius.Md, Kind=Corner}" />
-                                                <!-- The Pro badge on the ring's corner, as on macOS. -->
-                                                <Border Margin="0,-8,-8,0" HorizontalAlignment="Right" VerticalAlignment="Top" Style="{StaticResource JfProBadgeStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.LooksNeedPro), Mode=OneWay}">
-                                                    <TextBlock x:Uid="Pro_Badge" Style="{StaticResource JfProBadgeText}" Text="Pro" />
-                                                </Border>
-                                            </controls:ChoiceRing>
-                                            <TextBlock x:Uid="Appearance_StyleFluidLabel" MaxWidth="80" HorizontalAlignment="Center" Text="Fluid" TextAlignment="Center" TextWrapping="Wrap" />
-                                        </StackPanel>
-                                    </RadioButton>
+                        <StackPanel Spacing="12">
+                            <controls:SettingRow>
+                                <StackPanel VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock x:Uid="Appearance_Style" Style="{StaticResource CardHeading}" Text="Now Playing Backdrop" />
+                                    <TextBlock x:Uid="Appearance_StyleHint" Style="{StaticResource JfSecondaryBodyText}" Text="Artwork tones the cover’s colours behind Now Playing; Blurred Cover shows the cover itself, blurred; Misty uses the Misty field in its colour." TextWrapping="Wrap" />
                                 </StackPanel>
-                            </Border>
-                            <TextBlock x:Uid="Appearance_StyleFluidHint" Grid.Row="1" Grid.ColumnSpan="2" Style="{StaticResource JfSecondaryBodyText}" Text="Fluid moves the cover’s colours slowly behind Now Playing. It stays still while motion is reduced." TextWrapping="Wrap" />
+                                <Border VerticalAlignment="Center" Style="{StaticResource JfChoiceGroupStyle}">
+                                    <controls:WrapPanel x:Uid="Appearance_StyleChoice" AutomationProperties.Name="Now Playing Backdrop" LineSpacing="12">
+                                        <RadioButton x:Name="ArtworkStyle" x:Uid="Appearance_StyleArtwork" AutomationProperties.Name="Artwork" Checked="OnStyleChecked" GroupName="BackdropStyle" Style="{StaticResource JfChoiceTileStyle}">
+                                            <StackPanel Spacing="4">
+                                                <controls:ChoiceRing>
+                                                    <Grid Width="72" Height="48" Background="{ThemeResource JfFill}" CornerRadius="{th:Token Key=Radius.Md, Kind=Corner}">
+                                                        <Image x:Name="ArtworkStylePreview" Stretch="UniformToFill" />
+                                                    </Grid>
+                                                </controls:ChoiceRing>
+                                                <TextBlock x:Uid="Appearance_StyleArtworkLabel" MaxWidth="80" HorizontalAlignment="Center" Text="Artwork" TextAlignment="Center" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </RadioButton>
+                                        <RadioButton x:Name="BlurredCoverStyle" x:Uid="Appearance_StyleBlurredCover" AutomationProperties.Name="Blurred Cover" Checked="OnStyleChecked" GroupName="BackdropStyle" Style="{StaticResource JfChoiceTileStyle}">
+                                            <StackPanel Spacing="4">
+                                                <controls:ChoiceRing>
+                                                    <Grid Width="72" Height="48" Background="{ThemeResource JfSky}" CornerRadius="{th:Token Key=Radius.Md, Kind=Corner}">
+                                                        <Rectangle Fill="{ThemeResource JfAuroraGlow1}" />
+                                                        <Image x:Name="BlurredCoverStylePreview" Stretch="UniformToFill" />
+                                                    </Grid>
+                                                </controls:ChoiceRing>
+                                                <TextBlock x:Uid="Appearance_StyleBlurredCoverLabel" MaxWidth="80" HorizontalAlignment="Center" Text="Blurred Cover" TextAlignment="Center" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </RadioButton>
+                                        <RadioButton x:Name="MistyStyle" x:Uid="Appearance_StyleMisty" AutomationProperties.Name="Misty" Checked="OnStyleChecked" GroupName="BackdropStyle" Style="{StaticResource JfChoiceTileStyle}">
+                                            <StackPanel Spacing="4">
+                                                <controls:ChoiceRing>
+                                                    <Grid Width="72" Height="48" Background="{ThemeResource JfSky}" CornerRadius="{th:Token Key=Radius.Md, Kind=Corner}">
+                                                        <Rectangle Fill="{ThemeResource JfAuroraGlow1}" />
+                                                        <Rectangle Fill="{ThemeResource JfAuroraGlow2}" />
+                                                        <Rectangle Fill="{ThemeResource JfAuroraGlow3}" />
+                                                    </Grid>
+                                                </controls:ChoiceRing>
+                                                <TextBlock x:Uid="Appearance_StyleMistyLabel" MaxWidth="80" HorizontalAlignment="Center" Text="Misty" TextAlignment="Center" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </RadioButton>
+                                        <!-- Fluid (ADR-0039, Jellyfesh Pro): a still picture of the cover's colours in glows. -->
+                                        <RadioButton x:Name="FluidStyle" x:Uid="Appearance_StyleFluid" AutomationProperties.Name="Fluid" Checked="OnStyleChecked" GroupName="BackdropStyle" Style="{StaticResource JfChoiceTileStyle}">
+                                            <StackPanel Spacing="4">
+                                                <controls:ChoiceRing>
+                                                    <Grid x:Name="FluidPreview" Width="72" Height="48" Background="{ThemeResource JfSky}" CornerRadius="{th:Token Key=Radius.Md, Kind=Corner}" />
+                                                    <!-- The Pro badge on the ring's corner, as on macOS. -->
+                                                    <Border Margin="0,-8,-8,0" HorizontalAlignment="Right" VerticalAlignment="Top" Style="{StaticResource JfProBadgeStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.LooksNeedPro), Mode=OneWay}">
+                                                        <TextBlock x:Uid="Pro_Badge" Style="{StaticResource JfProBadgeText}" Text="Pro" />
+                                                    </Border>
+                                                </controls:ChoiceRing>
+                                                <TextBlock x:Uid="Appearance_StyleFluidLabel" MaxWidth="80" HorizontalAlignment="Center" Text="Fluid" TextAlignment="Center" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </RadioButton>
+                                    </controls:WrapPanel>
+                                </Border>
+                            </controls:SettingRow>
+                            <TextBlock x:Uid="Appearance_StyleFluidHint" Style="{StaticResource JfSecondaryBodyText}" Text="Fluid moves the cover’s colours slowly behind Now Playing. It stays still while motion is reduced." TextWrapping="Wrap" />
                             <!-- Fluid Motion: how the Fluid backdrop moves, while it is chosen. -->
-                            <Grid Grid.Row="2" Grid.ColumnSpan="2" ColumnSpacing="16" Visibility="{x:Bind shell:Bind.Visible(ViewModel.ShowFluidMotion), Mode=OneWay}">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
+                            <controls:SettingRow Visibility="{x:Bind shell:Bind.Visible(ViewModel.ShowFluidMotion), Mode=OneWay}">
                                 <TextBlock x:Uid="Appearance_FluidMotion" VerticalAlignment="Center" Style="{StaticResource JfBodyText}" Text="Fluid Motion" />
-                                <Border Grid.Column="1" Style="{StaticResource JfSegmentGroupStyle}">
+                                <Border Style="{StaticResource JfSegmentTrackStyle}">
                                     <StackPanel x:Uid="Appearance_FluidMotionChoice" AutomationProperties.Name="Fluid Motion" Orientation="Horizontal">
                                         <RadioButton x:Name="FluidCalm" x:Uid="Appearance_FluidCalm" Checked="OnFluidMotionChecked" Content="Calm" GroupName="FluidMotion" Style="{StaticResource JfSegmentStyle}" />
                                         <RadioButton x:Name="FluidFlowing" x:Uid="Appearance_FluidFlowing" Checked="OnFluidMotionChecked" Content="Flowing" GroupName="FluidMotion" Style="{StaticResource JfSegmentStyle}" />
                                         <RadioButton x:Name="FluidLively" x:Uid="Appearance_FluidLively" Checked="OnFluidMotionChecked" Content="Lively" GroupName="FluidMotion" Style="{StaticResource JfSegmentStyle}" />
                                     </StackPanel>
                                 </Border>
-                            </Grid>
-                        </Grid>
+                            </controls:SettingRow>
+                        </StackPanel>
                     </Border>
 
-                    <!-- Lyrics: Lyrics Size, Lyrics Alignment, Show Translations, Show Romanization (they live only here). -->
-                    <Border Style="{StaticResource SettingsGroup}">
+                    <!-- Lyrics: Lyrics Size, Lyrics Alignment, Show Translations, Show Romanization, Gradual Change (ADR-0051), the bar and the desktop's (they live only here). -->
+                    <Border x:Name="LyricsGroup" Style="{StaticResource SettingsGroup}">
                         <StackPanel Spacing="12">
                             <TextBlock x:Uid="Appearance_Lyrics" Style="{StaticResource CardHeading}" Text="Lyrics" />
-                            <Grid ColumnSpacing="16">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
+                            <controls:SettingRow>
                                 <TextBlock x:Uid="Appearance_LyricsSize" VerticalAlignment="Center" Style="{StaticResource JfBodyText}" Text="Lyrics Size" />
-                                <Border Grid.Column="1" Style="{StaticResource JfSegmentGroupStyle}">
+                                <Border Style="{StaticResource JfSegmentTrackStyle}">
                                     <StackPanel x:Uid="Appearance_LyricsSizeChoice" AutomationProperties.Name="Lyrics Size" Orientation="Horizontal">
                                         <RadioButton x:Name="LyricsSmall" x:Uid="Appearance_LyricsSmall" Checked="OnLyricsSizeChecked" Content="Small" GroupName="LyricsSize" Style="{StaticResource JfSegmentStyle}" />
                                         <RadioButton x:Name="LyricsMedium" x:Uid="Appearance_LyricsMedium" Checked="OnLyricsSizeChecked" Content="Medium" GroupName="LyricsSize" Style="{StaticResource JfSegmentStyle}" />
                                         <RadioButton x:Name="LyricsLarge" x:Uid="Appearance_LyricsLarge" Checked="OnLyricsSizeChecked" Content="Large" GroupName="LyricsSize" Style="{StaticResource JfSegmentStyle}" />
                                     </StackPanel>
                                 </Border>
-                            </Grid>
-                            <Grid ColumnSpacing="16">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
+                            </controls:SettingRow>
+                            <controls:SettingRow>
                                 <TextBlock x:Uid="Appearance_LyricsAlign" VerticalAlignment="Center" Style="{StaticResource JfBodyText}" Text="Lyrics Alignment" />
-                                <Border Grid.Column="1" Style="{StaticResource JfSegmentGroupStyle}">
+                                <Border Style="{StaticResource JfSegmentTrackStyle}">
                                     <StackPanel x:Uid="Appearance_LyricsAlignChoice" AutomationProperties.Name="Lyrics Alignment" Orientation="Horizontal">
                                         <RadioButton x:Name="LyricsStart" x:Uid="Appearance_LyricsStart" Checked="OnLyricsAlignChecked" Content="Start" GroupName="LyricsAlign" Style="{StaticResource JfSegmentStyle}" />
                                         <RadioButton x:Name="LyricsCentre" x:Uid="Appearance_LyricsCentre" Checked="OnLyricsAlignChecked" Content="Centre" GroupName="LyricsAlign" Style="{StaticResource JfSegmentStyle}" />
                                     </StackPanel>
                                 </Border>
-                            </Grid>
-                            <ToggleSwitch x:Uid="Appearance_Translation" Header="Show Translations" IsOn="{x:Bind ViewModel.ShowTranslation, Mode=TwoWay}" />
-                            <ToggleSwitch x:Uid="Appearance_Romanization" Header="Show Romanization" IsOn="{x:Bind ViewModel.ShowRomanization, Mode=TwoWay}" />
-                            <StackPanel Spacing="2">
-                                <ToggleSwitch x:Uid="Appearance_LyricsBar" Header="Show Lyrics Bar" IsOn="{x:Bind ViewModel.ShowLyricsBar, Mode=TwoWay}" />
-                                <TextBlock x:Uid="Appearance_LyricsBarHint" Style="{StaticResource JfSecondaryBodyText}" Text="The line being sung, under the song's title in the player bar." TextWrapping="Wrap" />
-                            </StackPanel>
-                            <StackPanel Spacing="2">
-                                <ToggleSwitch x:Uid="Appearance_DesktopLyrics" Header="Desktop Lyrics" IsOn="{x:Bind ViewModel.DesktopLyrics, Mode=TwoWay}" />
-                                <TextBlock x:Uid="Appearance_DesktopLyricsHint" Style="{StaticResource JfSecondaryBodyText}" Text="The line being sung and the next one, in a window that stays above other apps." TextWrapping="Wrap" />
-                            </StackPanel>
+                            </controls:SettingRow>
+                            <controls:SwitchRow x:Uid="Appearance_Translation" Label="Show Translations" IsOn="{x:Bind ViewModel.ShowTranslation, Mode=TwoWay}" />
+                            <controls:SwitchRow x:Uid="Appearance_Romanization" Label="Show Romanization" IsOn="{x:Bind ViewModel.ShowRomanization, Mode=TwoWay}" />
+                            <controls:SwitchRow x:Uid="Appearance_LyricsGradual" Label="Gradual Change" Hint="Lines brighten and dim gradually, words fill with a soft edge, and lines fade at the top and bottom." IsOn="{x:Bind ViewModel.LyricsGradual, Mode=TwoWay}" />
+                            <controls:SwitchRow x:Uid="Appearance_LyricsBar" Label="Show Lyrics Bar" Hint="The line being sung, under the song's title in the player bar." IsOn="{x:Bind ViewModel.ShowLyricsBar, Mode=TwoWay}" />
+                            <controls:SwitchRow x:Uid="Appearance_DesktopLyrics" Label="Desktop Lyrics" Hint="The line being sung and the next one, in a window that stays above other apps." IsOn="{x:Bind ViewModel.DesktopLyrics, Mode=TwoWay}" />
                             <TextBlock x:Uid="Appearance_LyricsHint" Style="{StaticResource JfSecondaryBodyText}" Text="Lyrics come from the song's tags and from .lrc, .ttml and .vtt files next to it. Translations and romanizations appear when the lyrics include them." />
                         </StackPanel>
                     </Border>
 
-                    <!-- Mini Player (ADR-0026 §4): Keep on Top, Open When the Window Is Closed, Show Lyrics Line. -->
-                    <Border Style="{StaticResource SettingsGroup}">
-                        <StackPanel Spacing="12">
+                    <!-- Mini Player (ADR-0026 §4, ADR-0049): Layout, Shape and Size, Keep on Top, Open When the Window Is Closed, Show Lyrics Line, Hide at the Screen's Edge (Pro). -->
+                    <Border x:Name="MiniPlayerGroup" Style="{StaticResource SettingsGroup}">
+                        <StackPanel Spacing="16">
                             <TextBlock x:Uid="Appearance_MiniPlayer" Style="{StaticResource CardHeading}" Text="Mini Player" />
+                            <controls:SettingRow>
+                                <TextBlock x:Uid="Mini_Layout" VerticalAlignment="Center" Style="{StaticResource RowTitle}" Text="Layout" />
+                                <Border VerticalAlignment="Center" Style="{StaticResource JfChoiceGroupStyle}">
+                                    <controls:WrapPanel x:Uid="Mini_LayoutChoice" AutomationProperties.Name="Layout" LineSpacing="12">
+                                        <controls:PictureTile x:Name="MiniCard" x:Uid="Mini_Card" Checked="OnMiniLayoutChecked" GroupName="MiniLayout" Label="Card" Picture="MiniCard" />
+                                        <controls:PictureTile x:Name="MiniCover" x:Uid="Mini_Cover" Checked="OnMiniLayoutChecked" GroupName="MiniLayout" Label="Cover" Picture="MiniCover" />
+                                        <controls:PictureTile x:Name="MiniBar" x:Uid="Mini_Bar" Checked="OnMiniLayoutChecked" GroupName="MiniLayout" Label="Bar" Picture="MiniBar" />
+                                    </controls:WrapPanel>
+                                </Border>
+                            </controls:SettingRow>
+                            <controls:SettingRow>
+                                <TextBlock x:Uid="Mini_Shape" VerticalAlignment="Center" Style="{StaticResource RowTitle}" Text="Shape" />
+                                <Border VerticalAlignment="Center" Style="{StaticResource JfSegmentTrackStyle}">
+                                    <StackPanel x:Uid="Mini_ShapeChoice" AutomationProperties.Name="Shape" Orientation="Horizontal">
+                                        <RadioButton x:Name="MiniRounded" x:Uid="Mini_Rounded" Checked="OnMiniShapeChecked" Content="Rounded" GroupName="MiniShape" Style="{StaticResource JfSegmentStyle}" />
+                                        <RadioButton x:Name="MiniSquare" x:Uid="Mini_Square" Checked="OnMiniShapeChecked" Content="Square" GroupName="MiniShape" Style="{StaticResource JfSegmentStyle}" />
+                                        <RadioButton x:Name="MiniCapsule" x:Uid="Mini_Capsule" Checked="OnMiniShapeChecked" Content="Capsule" GroupName="MiniShape" Style="{StaticResource JfSegmentStyle}" />
+                                    </StackPanel>
+                                </Border>
+                            </controls:SettingRow>
+                            <controls:SettingRow>
+                                <StackPanel VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock x:Uid="Mini_Size" Style="{StaticResource RowTitle}" Text="Size" />
+                                    <TextBlock x:Uid="Mini_SizeHint" Style="{StaticResource JfSecondaryBodyText}" Text="Drag the mini player’s edge for any other size." TextWrapping="Wrap" />
+                                </StackPanel>
+                                <Border VerticalAlignment="Center" Style="{StaticResource JfSegmentTrackStyle}">
+                                    <StackPanel x:Uid="Mini_SizeChoice" AutomationProperties.Name="Size" Orientation="Horizontal">
+                                        <RadioButton x:Name="MiniSmall" x:Uid="Mini_Small" Checked="OnMiniSizeChecked" Content="Small" GroupName="MiniSize" Style="{StaticResource JfSegmentStyle}" />
+                                        <RadioButton x:Name="MiniMedium" x:Uid="Mini_Medium" Checked="OnMiniSizeChecked" Content="Medium" GroupName="MiniSize" Style="{StaticResource JfSegmentStyle}" />
+                                        <RadioButton x:Name="MiniLarge" x:Uid="Mini_Large" Checked="OnMiniSizeChecked" Content="Large" GroupName="MiniSize" Style="{StaticResource JfSegmentStyle}" />
+                                        <!-- Once the window was dragged to a size of its own. -->
+                                        <RadioButton x:Name="MiniCustom" x:Uid="Mini_Custom" Content="Custom" GroupName="MiniSize" Style="{StaticResource JfSegmentStyle}" Visibility="Collapsed" />
+                                    </StackPanel>
+                                </Border>
+                            </controls:SettingRow>
                             <Grid ColumnSpacing="16">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
@@ -618,6 +710,22 @@
                                 </StackPanel>
                                 <ToggleSwitch x:Uid="Appearance_MiniLyrics" Grid.Column="1" VerticalAlignment="Center" AutomationProperties.Name="Show Lyrics Line" IsOn="{x:Bind ViewModel.MiniShowLyricsLine, Mode=TwoWay}" />
                             </Grid>
+                            <!-- Hide at the Screen's Edge (Jellyfesh Pro): off with the badge without Pro, when it opens the Pro sheet. -->
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock x:Uid="Mini_HideAtEdge" Style="{StaticResource RowTitle}" Text="Hide at the Screen’s Edge" />
+                                    <TextBlock x:Uid="Mini_HideAtEdgeHint" Style="{StaticResource JfSecondaryBodyText}" Text="Dragged to an edge, the mini player slides out of sight until you point at its tab." TextWrapping="Wrap" />
+                                </StackPanel>
+                                <Border Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource JfProBadgeStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.LooksNeedPro), Mode=OneWay}">
+                                    <TextBlock x:Uid="Pro_Badge" Style="{StaticResource JfProBadgeText}" Text="Pro" />
+                                </Border>
+                                <ToggleSwitch x:Name="MiniHideAtEdge" x:Uid="Mini_HideAtEdgeSwitch" Grid.Column="2" VerticalAlignment="Center" AutomationProperties.Name="Hide at the Screen’s Edge" Toggled="OnMiniHideToggled" />
+                            </Grid>
                         </StackPanel>
                     </Border>
 
@@ -631,6 +739,8 @@
                             <GridView
                                 x:Name="IconGrid"
                                 x:Uid="Appearance_IconChoice"
+                                Margin="-4,-4,0,0"
+                                Padding="4,4,0,10"
                                 AutomationProperties.Name="App Icon"
                                 ItemsSource="{x:Bind ViewModel.Icons}"
                                 SelectionChanged="OnIconChanged"
@@ -646,6 +756,21 @@
                             </GridView>
                             <TextBlock x:Uid="Appearance_IconLimits" Style="{StaticResource JfSecondaryBodyText}" Text="Automatic uses Ice in light appearance and Steel in dark. A taskbar pin may keep the old icon until Explorer refreshes." />
                         </StackPanel>
+                    </Border>
+
+                    <!-- Opening Animation (v0.1.2, ADR-0047): turning it on plays it once. -->
+                    <Border x:Name="OpeningGroup" Style="{StaticResource SettingsGroup}">
+                        <Grid ColumnSpacing="16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center" Spacing="2">
+                                <TextBlock x:Uid="Appearance_Opening" Style="{StaticResource CardHeading}" Text="Opening Animation" />
+                                <TextBlock x:Uid="Appearance_OpeningHint" Style="{StaticResource JfSecondaryBodyText}" Text="The Jellyfesh icon draws itself when the app opens." TextWrapping="Wrap" />
+                            </StackPanel>
+                            <ToggleSwitch x:Uid="Appearance_OpeningSwitch" Grid.Column="1" VerticalAlignment="Center" AutomationProperties.Name="Opening Animation" IsOn="{x:Bind ViewModel.OpeningAnimation, Mode=TwoWay}" />
+                        </Grid>
                     </Border>
 
                     <!-- Customize…: a card that opens Settings › Extensions, where Customize's settings are (a Pro badge while Pro is inactive). -->
@@ -665,7 +790,7 @@
                             <Border Grid.Column="1" Style="{StaticResource JfProBadgeStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.CustomizeNeedsPro), Mode=OneWay}">
                                 <TextBlock x:Uid="Pro_Badge" Style="{StaticResource JfProBadgeText}" Text="Pro" />
                             </Border>
-                            <FontIcon Grid.Column="2" FontSize="12" Foreground="{ThemeResource JfInk50}" Glyph="&#xE76C;" />
+                            <controls:StrokeIcon Grid.Column="2" VerticalAlignment="Center" Data="{StaticResource IconChevronRight}" Foreground="{ThemeResource JfInk50}" Size="16" />
                         </Grid>
                     </Button>
                 </StackPanel>
@@ -676,7 +801,7 @@
                     <Border Style="{StaticResource SettingsGroup}">
                         <StackPanel Spacing="12">
                             <TextBlock x:Uid="Playback_Output" Style="{StaticResource CardHeading}" Text="Output" />
-                            <ComboBox x:Name="DeviceBox" x:Uid="Playback_OutputChoice" MinWidth="280" AutomationProperties.Name="Output Device" Header="Output Device" ItemsSource="{x:Bind ViewModel.Player.Devices}" SelectionChanged="OnDeviceChanged" />
+                            <ComboBox x:Name="DeviceBox" x:Uid="Playback_OutputChoice" AutomationProperties.Name="Output Device" Header="Output Device" ItemsSource="{x:Bind ViewModel.Player.Devices}" SelectionChanged="OnDeviceChanged" />
                             <TextBlock x:Uid="Playback_OutputHint" Style="{StaticResource JfSecondaryBodyText}" Text="Where the sound goes." />
                         </StackPanel>
                     </Border>
@@ -702,7 +827,6 @@
                                 </Grid.ColumnDefinitions>
                                 <Slider
                                     x:Uid="Playback_CrossfadeLength"
-                                    MaxWidth="420"
                                     HorizontalAlignment="Stretch"
                                     Header="Length"
                                     IsEnabled="{x:Bind ViewModel.CrossfadeEnabled, Mode=OneWay}"
@@ -735,17 +859,22 @@
                                 <TextBlock x:Uid="Playback_ReplayGain" Style="{StaticResource CardHeading}" Text="Volume Levelling" />
                                 <TextBlock x:Uid="Playback_ReplayGainHint" Style="{StaticResource JfSecondaryBodyText}" Text="Evens out loudness using the ReplayGain tags in your files." />
                             </StackPanel>
-                            <RadioButtons x:Uid="Playback_ReplayGainChoice" AutomationProperties.Name="ReplayGain" Header="ReplayGain" MaxColumns="3" SelectedIndex="{x:Bind ViewModel.ReplayGainIndex, Mode=TwoWay}">
-                                <RadioButton x:Uid="Playback_ReplayGainOff" Content="Off" />
-                                <RadioButton x:Uid="Playback_ReplayGainTrack" Content="Track" />
-                                <RadioButton x:Uid="Playback_ReplayGainAlbum" Content="Album" />
-                            </RadioButtons>
+                            <controls:SettingRow>
+                                <TextBlock x:Uid="Playback_ReplayGainLabel" VerticalAlignment="Center" Style="{StaticResource RowTitle}" Text="ReplayGain" />
+                                <Border Style="{StaticResource JfSegmentTrackStyle}">
+                                    <StackPanel x:Uid="Playback_ReplayGainChoice" AutomationProperties.Name="ReplayGain" Orientation="Horizontal">
+                                        <RadioButton x:Name="GainOff" x:Uid="Playback_ReplayGainOff" Checked="OnReplayGainChecked" Content="Off" GroupName="ReplayGain" Style="{StaticResource JfSegmentStyle}" />
+                                        <RadioButton x:Name="GainTrack" x:Uid="Playback_ReplayGainTrack" Checked="OnReplayGainChecked" Content="Track" GroupName="ReplayGain" Style="{StaticResource JfSegmentStyle}" />
+                                        <RadioButton x:Name="GainAlbum" x:Uid="Playback_ReplayGainAlbum" Checked="OnReplayGainChecked" Content="Album" GroupName="ReplayGain" Style="{StaticResource JfSegmentStyle}" />
+                                    </StackPanel>
+                                </Border>
+                            </controls:SettingRow>
                             <Grid ColumnSpacing="12">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <Slider x:Uid="Playback_Preamp" MaxWidth="420" HorizontalAlignment="Stretch" Header="Preamp" Maximum="15" Minimum="-15" StepFrequency="0.5" Value="{x:Bind ViewModel.ReplayGainPreampDb, Mode=TwoWay}" />
+                                <Slider x:Uid="Playback_Preamp" HorizontalAlignment="Stretch" Header="Preamp" Maximum="15" Minimum="-15" StepFrequency="0.5" Value="{x:Bind ViewModel.ReplayGainPreampDb, Mode=TwoWay}" />
                                 <TextBlock Grid.Column="1" MinWidth="64" VerticalAlignment="Bottom" Margin="0,0,0,8" Style="{StaticResource JfTimeText}" Text="{x:Bind ViewModel.ReplayGainPreampText, Mode=OneWay}" TextAlignment="Right" />
                             </Grid>
                         </StackPanel>
@@ -765,7 +894,7 @@
                             <!-- Everything below is greyed while the equalizer is off (a disabled parent disables its controls). -->
                             <ContentControl HorizontalContentAlignment="Stretch" IsEnabled="{x:Bind ViewModel.EqEnabled, Mode=OneWay}" IsTabStop="False">
                                 <StackPanel Spacing="12">
-                                    <ComboBox x:Name="PresetBox" x:Uid="Playback_EqPreset" MinWidth="200" AutomationProperties.Name="Preset" Header="Preset" ItemsSource="{x:Bind ViewModel.Presets}" SelectionChanged="OnPresetChanged" />
+                                    <ComboBox x:Name="PresetBox" x:Uid="Playback_EqPreset" AutomationProperties.Name="Preset" Header="Preset" ItemsSource="{x:Bind ViewModel.Presets}" SelectionChanged="OnPresetChanged" />
                                     <Grid ColumnSpacing="12">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />
@@ -789,7 +918,7 @@
                                             </ItemsRepeater.ItemTemplate>
                                         </ItemsRepeater>
                                     </ScrollViewer>
-                                    <Button x:Uid="Playback_EqReset" Command="{x:Bind ViewModel.ResetToFlatCommand}" Content="Reset to Flat" Style="{StaticResource JfChipButtonStyle}" />
+                                    <Button x:Uid="Playback_EqReset" Command="{x:Bind ViewModel.ResetToFlatCommand}" Content="Reset to Flat" Style="{StaticResource JfPillStyle}" />
                                 </StackPanel>
                             </ContentControl>
                         </StackPanel>
@@ -811,23 +940,19 @@
                     <Border Style="{StaticResource SettingsGroup}">
                         <StackPanel Spacing="12">
                             <TextBlock x:Uid="Playback_Radio" Style="{StaticResource CardHeading}" Text="Radio" />
-                            <Grid ColumnSpacing="16">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
+                            <controls:SettingRow>
                                 <StackPanel VerticalAlignment="Center" Spacing="2">
                                     <TextBlock x:Uid="Playback_RadioExplore" Style="{StaticResource RowTitle}" Text="Explore" />
                                     <TextBlock x:Uid="Playback_RadioExploreHint" Style="{StaticResource JfSecondaryBodyText}" Text="How far Radio reaches beyond your liked songs." TextWrapping="Wrap" />
                                 </StackPanel>
-                                <Border Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource JfSegmentGroupStyle}">
+                                <Border Style="{StaticResource JfSegmentTrackStyle}">
                                     <StackPanel x:Uid="Playback_RadioExploreChoice" AutomationProperties.Name="Explore" Orientation="Horizontal">
                                         <RadioButton x:Name="ExploreFamiliar" x:Uid="Playback_RadioFamiliar" Checked="OnExploreChecked" Content="Familiar" GroupName="RadioExplore" Style="{StaticResource JfSegmentStyle}" />
                                         <RadioButton x:Name="ExploreBalanced" x:Uid="Playback_RadioBalanced" Checked="OnExploreChecked" Content="Balanced" GroupName="RadioExplore" Style="{StaticResource JfSegmentStyle}" />
                                         <RadioButton x:Name="ExploreAdventurous" x:Uid="Playback_RadioAdventurous" Checked="OnExploreChecked" Content="Adventurous" GroupName="RadioExplore" Style="{StaticResource JfSegmentStyle}" />
                                     </StackPanel>
                                 </Border>
-                            </Grid>
+                            </controls:SettingRow>
                         </StackPanel>
                     </Border>
 
@@ -865,7 +990,7 @@
                                 </ItemsRepeater.Layout>
                                 <ItemsRepeater.ItemTemplate>
                                     <DataTemplate x:DataType="vm:FolderItem">
-                                        <Grid Padding="12,6" Background="{ThemeResource JfFill}" ColumnSpacing="8" CornerRadius="8">
+                                        <Grid Padding="12,6" Background="{ThemeResource JfFill}" ColumnSpacing="8" CornerRadius="{th:Token Key=Radius.Md, Kind=Corner}">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
                                                 <ColumnDefinition Width="Auto" />
@@ -875,8 +1000,8 @@
                                                 <TextBlock Style="{StaticResource RowTitle}" Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
                                                 <TextBlock Style="{StaticResource JfCaptionText}" Text="{x:Bind Path}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
                                             </StackPanel>
-                                            <Button x:Uid="Library_ShowFolder" Grid.Column="1" Click="OnShowFolderClick" Content="Show in Explorer" Style="{StaticResource JfChipButtonStyle}" Tag="{x:Bind}" />
-                                            <Button x:Uid="Library_RemoveFolder" Grid.Column="2" Click="OnRemoveFolderClick" Content="Remove Folder…" Style="{StaticResource JfChipButtonStyle}" Tag="{x:Bind}" />
+                                            <Button x:Uid="Library_ShowFolder" Grid.Column="1" Click="OnShowFolderClick" Content="Show in Explorer" Style="{StaticResource JfSmallPillStyle}" Tag="{x:Bind}" />
+                                            <Button x:Uid="Library_RemoveFolder" Grid.Column="2" Click="OnRemoveFolderClick" Content="Remove Folder…" Style="{StaticResource JfSmallDangerPillStyle}" Tag="{x:Bind}" />
                                         </Grid>
                                     </DataTemplate>
                                 </ItemsRepeater.ItemTemplate>
@@ -913,7 +1038,7 @@
                                     <TextBlock x:Uid="Library_RescanTitle" Style="{StaticResource CardHeading}" Text="Rescan Library" />
                                     <TextBlock x:Uid="Library_RescanHint" Style="{StaticResource JfSecondaryBodyText}" Text="Look for new, changed and removed files." />
                                 </StackPanel>
-                                <Button x:Uid="Library_Rescan" Grid.Column="1" VerticalAlignment="Center" Command="{x:Bind ViewModel.RescanCommand}" Content="Rescan Library" IsEnabled="{x:Bind shell:Bind.Not(ViewModel.IsScanning), Mode=OneWay}" Style="{StaticResource JfChipButtonStyle}" />
+                                <Button x:Uid="Library_Rescan" Grid.Column="1" VerticalAlignment="Center" Command="{x:Bind ViewModel.RescanCommand}" Content="Rescan Library" IsEnabled="{x:Bind shell:Bind.Not(ViewModel.IsScanning), Mode=OneWay}" Style="{StaticResource JfPillStyle}" />
                             </Grid>
                             <StackPanel Spacing="6" Visibility="{x:Bind shell:Bind.Visible(ViewModel.IsScanning), Mode=OneWay}">
                                 <ProgressBar IsIndeterminate="True" />
@@ -946,8 +1071,8 @@
                             </Grid>
                             <TextBlock IsTextSelectionEnabled="True" Style="{StaticResource JfBodyText}" Text="{x:Bind ViewModel.Downloads.Folder, Mode=OneWay}" TextWrapping="Wrap" />
                             <StackPanel Orientation="Horizontal" Spacing="8">
-                                <Button x:Uid="Downloads_ChangeFolder" Command="{x:Bind ViewModel.Downloads.ChangeFolderCommand}" Content="Change…" Style="{StaticResource JfChipButtonStyle}" />
-                                <Button x:Uid="Downloads_ShowFolder" Command="{x:Bind ViewModel.Downloads.ShowFolderCommand}" Content="Show in Explorer" Style="{StaticResource JfChipButtonStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.Downloads.HasFolder), Mode=OneWay}" />
+                                <Button x:Uid="Downloads_ChangeFolder" Command="{x:Bind ViewModel.Downloads.ChangeFolderCommand}" Content="Change…" Style="{StaticResource JfPillStyle}" />
+                                <Button x:Uid="Downloads_ShowFolder" Command="{x:Bind ViewModel.Downloads.ShowFolderCommand}" Content="Show in Explorer" Style="{StaticResource JfPillStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.Downloads.HasFolder), Mode=OneWay}" />
                             </StackPanel>
                         </StackPanel>
                     </Border>
@@ -958,10 +1083,11 @@
                             <TextBlock x:Uid="Downloads_Quality" Style="{StaticResource CardHeading}" Text="Quality" />
                             <RadioButtons x:Uid="Downloads_QualityChoice" AutomationProperties.Name="Quality" SelectedIndex="{x:Bind ViewModel.Downloads.QualityIndex, Mode=TwoWay}">
                                 <RadioButton x:Uid="Downloads_OriginalChoice" AutomationProperties.Name="Original">
-                                    <StackPanel Spacing="2">
+                                    <!-- Beside the name where it fits: WinUI makes every choice as high as the highest. -->
+                                    <controls:WrapPanel LineSpacing="2" Spacing="8">
                                         <TextBlock x:Uid="Downloads_Original" Style="{StaticResource JfBodyText}" Text="Original" />
-                                        <TextBlock x:Uid="Downloads_OriginalHint" Style="{StaticResource JfSecondaryBodyText}" Text="The file exactly as your server keeps it." TextWrapping="Wrap" />
-                                    </StackPanel>
+                                        <TextBlock x:Uid="Downloads_OriginalHint" Margin="0,1,0,0" Style="{StaticResource JfSecondaryBodyText}" Text="The file exactly as your server keeps it." TextWrapping="Wrap" />
+                                    </controls:WrapPanel>
                                 </RadioButton>
                                 <RadioButton x:Uid="Downloads_High" Content="High" />
                                 <RadioButton x:Uid="Downloads_Normal" Content="Normal" />
@@ -979,16 +1105,16 @@
                                 <TextBlock x:Uid="Downloads_FileNames" Style="{StaticResource CardHeading}" Text="File Names" />
                                 <TextBlock x:Uid="Downloads_FileNamesHint" Style="{StaticResource JfSecondaryBodyText}" Text="The parts of each file’s name, in order. A / starts a folder." TextWrapping="Wrap" />
                             </StackPanel>
-                            <Border Padding="8,8,2,2" Background="{ThemeResource JfFill}" CornerRadius="8">
+                            <Border Padding="8" Background="{ThemeResource JfFill}" CornerRadius="{th:Token Key=Radius.Md, Kind=Corner}">
                                 <ItemsControl x:Uid="Downloads_NameParts" AutomationProperties.Name="Name Parts" IsTabStop="False" ItemsSource="{x:Bind ViewModel.Downloads.NameParts}">
                                     <ItemsControl.ItemsPanel>
                                         <ItemsPanelTemplate>
-                                            <controls:WrapPanel />
+                                            <controls:WrapPanel Spacing="6" />
                                         </ItemsPanelTemplate>
                                     </ItemsControl.ItemsPanel>
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate x:DataType="vm:NameChip">
-                                            <Button Margin="0,0,6,6" AutomationProperties.Name="{x:Bind Name}" Content="{x:Bind Label}" Style="{StaticResource JfChipButtonStyle}" ToolTipService.ToolTip="{x:Bind Name}">
+                                            <Button AutomationProperties.Name="{x:Bind Name}" Content="{x:Bind Label}" Style="{StaticResource JfSmallPillStyle}" ToolTipService.ToolTip="{x:Bind Name}">
                                                 <Button.Flyout>
                                                     <MenuFlyout>
                                                         <MenuFlyoutItem x:Uid="Downloads_MoveLeft" Command="{x:Bind MoveLeftCommand}" Text="Move Left" />
@@ -1006,12 +1132,12 @@
                                 <ItemsControl x:Uid="Downloads_AddPartList" AutomationProperties.Name="Add" IsTabStop="False" ItemsSource="{x:Bind ViewModel.Downloads.NameChoices}">
                                     <ItemsControl.ItemsPanel>
                                         <ItemsPanelTemplate>
-                                            <controls:WrapPanel />
+                                            <controls:WrapPanel Spacing="6" />
                                         </ItemsPanelTemplate>
                                     </ItemsControl.ItemsPanel>
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate x:DataType="vm:NameChoice">
-                                            <Button Margin="0,0,6,6" AutomationProperties.Name="{x:Bind Name}" Click="OnAddNamePartClick" Content="{x:Bind Label}" Style="{StaticResource JfChipButtonStyle}" Tag="{x:Bind}" />
+                                            <Button AutomationProperties.Name="{x:Bind Name}" Click="OnAddNamePartClick" Content="{x:Bind Label}" Style="{StaticResource JfSmallPillStyle}" Tag="{x:Bind}" />
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
@@ -1020,8 +1146,8 @@
                             <TextBlock FontSize="13" Foreground="{ThemeResource JfDanger}" Text="{x:Bind ViewModel.Downloads.NameError, Mode=OneWay}" TextWrapping="Wrap" Visibility="{x:Bind shell:Bind.VisibleIf(ViewModel.Downloads.NameError), Mode=OneWay}" />
                             <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind ViewModel.Downloads.NameWarning, Mode=OneWay}" TextWrapping="Wrap" Visibility="{x:Bind shell:Bind.VisibleIf(ViewModel.Downloads.NameWarning), Mode=OneWay}" />
                             <StackPanel Orientation="Horizontal" Spacing="8">
-                                <ToggleButton x:Uid="Downloads_EditAsText" Click="OnEditNameAsTextClick" Content="Edit as Text" IsChecked="{x:Bind ViewModel.Downloads.EditNameAsText, Mode=OneWay}" />
-                                <Button x:Uid="Downloads_UseDefault" Command="{x:Bind ViewModel.Downloads.UseDefaultNameCommand}" Content="Use Default" Style="{StaticResource JfChipButtonStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.Downloads.CanUseDefault), Mode=OneWay}" />
+                                <ToggleButton x:Uid="Downloads_EditAsText" Click="OnEditNameAsTextClick" Content="Edit as Text" IsChecked="{x:Bind ViewModel.Downloads.EditNameAsText, Mode=OneWay}" Style="{StaticResource JfSmallPillToggleStyle}" />
+                                <Button x:Uid="Downloads_UseDefault" Command="{x:Bind ViewModel.Downloads.UseDefaultNameCommand}" Content="Use Default" Style="{StaticResource JfSmallPillStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.Downloads.CanUseDefault), Mode=OneWay}" />
                             </StackPanel>
                             <TextBox
                                 x:Uid="Downloads_Template"
@@ -1133,7 +1259,7 @@
                         <StackPanel Spacing="12">
                             <TextBlock x:Uid="Downloads_Space" Style="{StaticResource CardHeading}" Text="Space Used" />
                             <TextBlock Style="{StaticResource JfBodyText}" Text="{x:Bind ViewModel.Downloads.SpaceUsed, Mode=OneWay}" />
-                            <Button x:Uid="Downloads_RemoveAll" Command="{x:Bind ViewModel.Downloads.RemoveAllCommand}" Content="Remove All Downloads…" Style="{StaticResource JfChipButtonStyle}" />
+                            <Button x:Uid="Downloads_RemoveAll" Command="{x:Bind ViewModel.Downloads.RemoveAllCommand}" Content="Remove All Downloads…" Style="{StaticResource JfDangerPillStyle}" />
                         </StackPanel>
                     </Border>
                 </StackPanel>
@@ -1158,23 +1284,11 @@
                                             AutomationProperties.Name="{x:Bind Name}"
                                             Background="{ThemeResource JfCloudSoft}"
                                             Click="OnSourcePresetClick"
+                                            Content="{x:Bind}"
+                                            ContentTemplate="{StaticResource SourcePresetContent}"
                                             CornerRadius="{th:Token Key=Radius.Md, Kind=Corner}"
                                             Style="{StaticResource JfBareButtonStyle}"
-                                            Tag="{x:Bind}">
-                                            <Grid ColumnSpacing="12">
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="32" />
-                                                    <ColumnDefinition Width="*" />
-                                                </Grid.ColumnDefinitions>
-                                                <!-- The plugin's icon; the Sources glyph when it has none. -->
-                                                <FontIcon VerticalAlignment="Center" FontSize="24" Foreground="{ThemeResource JfInk70}" Glyph="&#xE753;" Visibility="{x:Bind shell:Bind.Collapsed(HasIcon)}" />
-                                                <Image Width="32" Height="32" VerticalAlignment="Center" controls:Artwork.DecodeSize="64" controls:Artwork.Uri="{x:Bind IconUri}" AutomationProperties.AccessibilityView="Raw" Visibility="{x:Bind shell:Bind.Visible(HasIcon)}" />
-                                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                                                    <TextBlock FontSize="15" FontWeight="SemiBold" Foreground="{ThemeResource JfInk90}" Text="{x:Bind Name}" />
-                                                    <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind Subtitle}" Visibility="{x:Bind shell:Bind.VisibleIf(Subtitle)}" />
-                                                </StackPanel>
-                                            </Grid>
-                                        </Button>
+                                            Tag="{x:Bind}" />
                                     </DataTemplate>
                                 </ItemsRepeater.ItemTemplate>
                             </ItemsRepeater>
@@ -1186,14 +1300,13 @@
                          its own settings, "Version · Author" and Uninstall… (it asks first). -->
                     <Border Style="{StaticResource SettingsGroup}">
                         <StackPanel Spacing="12">
-                            <Grid ColumnSpacing="12">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
+                            <controls:SettingRow>
                                 <TextBlock x:Uid="Sources_Installed" VerticalAlignment="Center" Style="{StaticResource CardHeading}" Text="Installed" />
-                                <Button x:Uid="Sources_Install" Grid.Column="1" Command="{x:Bind ViewModel.InstallPluginCommand}" Content="Install from File…" Style="{StaticResource JfChipButtonStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.CanInstallPlugins), Mode=OneWay}" />
-                            </Grid>
+                                <StackPanel VerticalAlignment="Center" Orientation="Horizontal" Spacing="8">
+                                    <Button x:Uid="PluginGuide_Open" Click="OnPluginGuideClick" Content="Plugin Guide…" Style="{StaticResource JfSmallPillStyle}" />
+                                    <Button x:Uid="Sources_Install" Command="{x:Bind ViewModel.InstallPluginCommand}" Content="Install from File…" Style="{StaticResource JfSmallPillStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.CanInstallPlugins), Mode=OneWay}" />
+                                </StackPanel>
+                            </controls:SettingRow>
                             <ItemsRepeater ItemsSource="{x:Bind ViewModel.Plugins}">
                                 <ItemsRepeater.Layout>
                                     <StackLayout Spacing="12" />
@@ -1218,16 +1331,16 @@
                                                         <ColumnDefinition Width="Auto" />
                                                     </Grid.ColumnDefinitions>
                                                     <TextBlock VerticalAlignment="Center" Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind UpdateNotice, Mode=OneWay}" TextWrapping="Wrap" />
-                                                    <Button x:Uid="Source_DownloadUpdate" Grid.Column="1" VerticalAlignment="Center" Command="{x:Bind DownloadUpdateCommand}" Content="Download" Style="{StaticResource JfChipButtonStyle}" Visibility="{x:Bind shell:Bind.Visible(CanDownloadUpdate), Mode=OneWay}" />
+                                                    <Button x:Uid="Source_DownloadUpdate" Grid.Column="1" VerticalAlignment="Center" Command="{x:Bind DownloadUpdateCommand}" Content="Download" Style="{StaticResource JfSmallPillStyle}" Visibility="{x:Bind shell:Bind.Visible(CanDownloadUpdate), Mode=OneWay}" />
                                                 </Grid>
-                                                <ToggleSwitch x:Uid="Source_Enabled" Header="Enabled" IsOn="{x:Bind IsEnabled, Mode=TwoWay}" />
+                                                <controls:SwitchRow x:Uid="Source_Enabled" Label="Enabled" IsOn="{x:Bind IsEnabled, Mode=TwoWay}" />
                                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                                     <ItemsRepeater ItemTemplate="{StaticResource SignInActionTemplate}" ItemsSource="{x:Bind SignInActions, Mode=OneWay}" Visibility="{x:Bind shell:Bind.Visible(CanSignIn), Mode=OneWay}">
                                                         <ItemsRepeater.Layout>
                                                             <StackLayout Orientation="Horizontal" Spacing="8" />
                                                         </ItemsRepeater.Layout>
                                                     </ItemsRepeater>
-                                                    <Button x:Uid="Source_SignOut" Command="{x:Bind SignOutCommand}" Content="Sign Out" Style="{StaticResource JfChipButtonStyle}" Visibility="{x:Bind shell:Bind.Visible(ShowsSignOut), Mode=OneWay}" />
+                                                    <Button x:Uid="Source_SignOut" Command="{x:Bind SignOutCommand}" Content="Sign Out" Style="{StaticResource JfPillStyle}" Visibility="{x:Bind shell:Bind.Visible(ShowsSignOut), Mode=OneWay}" />
                                                 </StackPanel>
                                                 <StackPanel Spacing="6" Visibility="{x:Bind shell:Bind.Visible(HasAccounts), Mode=OneWay}">
                                                     <TextBlock x:Uid="Source_Accounts" Style="{StaticResource JfBodyText}" FontWeight="SemiBold" Text="Accounts" />
@@ -1243,12 +1356,12 @@
                                                                         <ColumnDefinition Width="Auto" />
                                                                     </Grid.ColumnDefinitions>
                                                                     <RadioButton Command="{x:Bind SwitchCommand}" Content="{x:Bind Name}" GroupName="{x:Bind GroupName}" IsChecked="{x:Bind IsActive}" />
-                                                                    <Button x:Uid="Source_SignOut" Grid.Column="1" VerticalAlignment="Center" AutomationProperties.Name="{x:Bind SignOutLabel}" Command="{x:Bind SignOutCommand}" Content="Sign Out" Style="{StaticResource JfChipButtonStyle}" />
+                                                                    <Button x:Uid="Source_SignOut" Grid.Column="1" VerticalAlignment="Center" AutomationProperties.Name="{x:Bind SignOutLabel}" Command="{x:Bind SignOutCommand}" Content="Sign Out" Style="{StaticResource JfSmallPillStyle}" />
                                                                 </Grid>
                                                             </DataTemplate>
                                                         </ItemsRepeater.ItemTemplate>
                                                     </ItemsRepeater>
-                                                    <Button x:Uid="Source_AddAccount" Click="OnAddAccountClick" Content="Add Account…" Style="{StaticResource JfChipButtonStyle}" Tag="{x:Bind}" Visibility="{x:Bind shell:Bind.Visible(CanAddAccount), Mode=OneWay}" />
+                                                    <Button x:Uid="Source_AddAccount" Click="OnAddAccountClick" Content="Add Account…" Style="{StaticResource JfPillStyle}" Tag="{x:Bind}" Visibility="{x:Bind shell:Bind.Visible(CanAddAccount), Mode=OneWay}" />
                                                 </StackPanel>
                                                 <Expander x:Uid="Source_SettingsExpander" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Header="Settings" Visibility="{x:Bind shell:Bind.Visible(HasSettings), Mode=OneWay}">
                                                     <StackPanel Spacing="12">
@@ -1266,7 +1379,7 @@
                                                         <ColumnDefinition Width="Auto" />
                                                     </Grid.ColumnDefinitions>
                                                     <TextBlock VerticalAlignment="Center" Style="{StaticResource JfCaptionText}" Text="{x:Bind Details, Mode=OneWay}" />
-                                                    <Button x:Uid="Source_Uninstall" Grid.Column="1" Command="{x:Bind UninstallCommand}" Content="Uninstall…" Style="{StaticResource JfChipButtonStyle}" />
+                                                    <Button x:Uid="Source_Uninstall" Grid.Column="1" Command="{x:Bind UninstallCommand}" Content="Uninstall…" Style="{StaticResource JfSmallDangerPillStyle}" />
                                                 </Grid>
                                             </StackPanel>
                                         </Border>
@@ -1287,7 +1400,7 @@
                                 <TextBlock x:Uid="Sources_Community" Style="{StaticResource CardHeading}" Text="Unofficial Plugins" />
                                 <TextBlock x:Uid="Sources_CommunityHint" Style="{StaticResource JfSecondaryBodyText}" Text="Official sources are signed by Jellyfesh. Unofficial plugins use services without their permission and are off unless you allow them." />
                             </StackPanel>
-                            <ToggleSwitch x:Uid="Sources_AllowCommunity" Header="Allow Unofficial Plugins" IsOn="{x:Bind ViewModel.AllowCommunity, Mode=TwoWay}" />
+                            <controls:SwitchRow x:Uid="Sources_AllowCommunity" Label="Allow Unofficial Plugins" IsOn="{x:Bind ViewModel.AllowCommunity, Mode=TwoWay}" />
                         </StackPanel>
                     </Border>
                 </StackPanel>
@@ -1298,39 +1411,41 @@
                 <StackPanel x:Name="ExtensionsPanel" Spacing="16" Visibility="Collapsed">
                     <!-- Jellyfesh Pro: where Pro comes from or what the code's checks said; Check Again and Remove
                          Code… (asks first) for a code; Buy and Restore Purchases where this build's store sells it;
-                         Enter Code… where codes are taken; the legal pages (ADR-0032). -->
-                    <Border Style="{StaticResource SettingsGroup}">
+                         Enter Code… where codes are taken; Sign In This Device… while there is a Pro server this
+                         PC isn't signed in with (ADR-0054); the legal pages (ADR-0032). -->
+                    <Border x:Name="ProGroup" Style="{StaticResource SettingsGroup}">
                         <StackPanel Spacing="12">
                             <StackPanel Spacing="2">
                                 <TextBlock x:Uid="Pro_Heading" Style="{StaticResource CardHeading}" Text="Jellyfesh Pro" />
                                 <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind ViewModel.Pro.Status, Mode=OneWay}" TextWrapping="Wrap" />
+                                <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind ViewModel.Pro.SignInByText, Mode=OneWay}" TextWrapping="Wrap" Visibility="{x:Bind shell:Bind.Visible(ViewModel.Pro.HasSignInBy), Mode=OneWay}" />
                                 <!-- The code's expiry, and what entering a code sends (ADR-0043). -->
                                 <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind ViewModel.Pro.ExpiryText, Mode=OneWay}" TextWrapping="Wrap" Visibility="{x:Bind shell:Bind.Visible(ViewModel.Pro.HasExpiry), Mode=OneWay}" />
                                 <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind ViewModel.Pro.SentText, Mode=OneWay}" TextWrapping="Wrap" Visibility="{x:Bind shell:Bind.Visible(ViewModel.Pro.HasSentText), Mode=OneWay}" />
                             </StackPanel>
-                            <StackPanel Orientation="Horizontal" Spacing="8">
+                            <controls:WrapPanel Spacing="8">
                                 <Button Command="{x:Bind ViewModel.Pro.BuyCommand}" Content="{x:Bind ViewModel.Pro.BuyLabel, Mode=OneWay}" Style="{StaticResource JfAccentPillStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.Pro.CanBuy), Mode=OneWay}" />
-                                <Button x:Uid="Pro_Restore" Command="{x:Bind ViewModel.Pro.RestoreCommand}" Content="Restore Purchases" Style="{StaticResource JfChipButtonStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.Pro.CanBuy), Mode=OneWay}" />
-                                <Button x:Uid="Pro_EnterCode" Command="{x:Bind ViewModel.Pro.EnterCodeCommand}" Content="Enter Code…" Style="{StaticResource JfChipButtonStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.Pro.CanEnterCode), Mode=OneWay}" />
-                                <Button Command="{x:Bind ViewModel.Pro.CheckAgainCommand}" Content="{x:Bind ViewModel.Pro.CheckAgainLabel, Mode=OneWay}" IsEnabled="{x:Bind shell:Bind.Not(ViewModel.Pro.IsChecking), Mode=OneWay}" Style="{StaticResource JfChipButtonStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.Pro.CanCheckAgain), Mode=OneWay}" />
-                                <Button x:Uid="Pro_RemoveCode" Command="{x:Bind ViewModel.Pro.RemoveCodeCommand}" Content="Remove Code…" Style="{StaticResource JfChipButtonStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.Pro.CanRemoveCode), Mode=OneWay}" />
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Spacing="4" Visibility="{x:Bind shell:Bind.Visible(ViewModel.Pro.HasLinks)}">
-                                <HyperlinkButton x:Uid="Legal_LicenceAgreement" Command="{x:Bind ViewModel.Pro.OpenLicenceAgreementCommand}" Content="Licence Agreement" />
-                                <HyperlinkButton x:Uid="Legal_PrivacyPolicy" Command="{x:Bind ViewModel.Pro.OpenPrivacyPolicyCommand}" Content="Privacy Policy" />
-                                <HyperlinkButton x:Uid="Legal_TermsOfSale" Command="{x:Bind ViewModel.Pro.OpenTermsOfSaleCommand}" Content="Terms of Sale" />
-                            </StackPanel>
+                                <Button x:Uid="Pro_Restore" Command="{x:Bind ViewModel.Pro.RestoreCommand}" Content="Restore Purchases" Style="{StaticResource JfPillStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.Pro.CanBuy), Mode=OneWay}" />
+                                <Button x:Uid="Pro_SignInDevice" Command="{x:Bind ViewModel.Pro.ShowSignInCommand}" Content="Sign In This Device…" Style="{StaticResource JfAccentPillStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.Pro.OffersSignIn), Mode=OneWay}" />
+                                <Button x:Uid="Pro_EnterCode" Command="{x:Bind ViewModel.Pro.EnterCodeCommand}" Content="Enter Code…" Style="{StaticResource JfPillStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.Pro.CanEnterCode), Mode=OneWay}" />
+                                <Button Command="{x:Bind ViewModel.Pro.CheckAgainCommand}" Content="{x:Bind ViewModel.Pro.CheckAgainLabel, Mode=OneWay}" IsEnabled="{x:Bind shell:Bind.Not(ViewModel.Pro.IsChecking), Mode=OneWay}" Style="{StaticResource JfPillStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.Pro.CanCheckAgain), Mode=OneWay}" />
+                                <Button x:Uid="Pro_RemoveCode" Command="{x:Bind ViewModel.Pro.RemoveCodeCommand}" Content="Remove Code…" Style="{StaticResource JfPillStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.Pro.CanRemoveCode), Mode=OneWay}" />
+                            </controls:WrapPanel>
+                            <controls:WrapPanel Spacing="8" Visibility="{x:Bind shell:Bind.Visible(ViewModel.Pro.HasLinks)}">
+                                <HyperlinkButton x:Uid="Legal_LicenceAgreement" Command="{x:Bind ViewModel.Pro.OpenLicenceAgreementCommand}" Content="Licence Agreement" Style="{StaticResource JfSmallPillLinkStyle}" />
+                                <HyperlinkButton x:Uid="Legal_PrivacyPolicy" Command="{x:Bind ViewModel.Pro.OpenPrivacyPolicyCommand}" Content="Privacy Policy" Style="{StaticResource JfSmallPillLinkStyle}" />
+                                <HyperlinkButton x:Uid="Legal_TermsOfSale" Command="{x:Bind ViewModel.Pro.OpenTermsOfSaleCommand}" Content="Terms of Sale" Style="{StaticResource JfSmallPillLinkStyle}" />
+                            </controls:WrapPanel>
                         </StackPanel>
                     </Border>
 
-                    <Grid ColumnSpacing="12">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
+                    <controls:SettingRow>
                         <TextBlock x:Uid="Extensions_Installed" VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level2" Style="{StaticResource CardHeading}" Text="Installed" />
-                        <Button x:Uid="Extensions_Install" Grid.Column="1" Command="{x:Bind ViewModel.InstallPluginCommand}" Content="Install from File…" Style="{StaticResource JfChipButtonStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.CanInstallPlugins), Mode=OneWay}" />
-                    </Grid>
+                        <StackPanel VerticalAlignment="Center" Orientation="Horizontal" Spacing="8">
+                            <Button x:Uid="PluginGuide_Open" Click="OnPluginGuideClick" Content="Plugin Guide…" Style="{StaticResource JfSmallPillStyle}" />
+                            <Button x:Uid="Extensions_Install" Command="{x:Bind ViewModel.InstallPluginCommand}" Content="Install from File…" Style="{StaticResource JfSmallPillStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.CanInstallPlugins), Mode=OneWay}" />
+                        </StackPanel>
+                    </controls:SettingRow>
 
                     <ItemsRepeater ItemsSource="{x:Bind ViewModel.Extensions}">
                         <ItemsRepeater.Layout>
@@ -1349,7 +1464,7 @@
                                             </StackPanel>
                                             <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind Info.Description, Mode=OneWay}" TextWrapping="Wrap" />
                                         </StackPanel>
-                                        <ToggleSwitch x:Uid="Source_Enabled" Header="Enabled" IsOn="{x:Bind Plugin.IsEnabled, Mode=TwoWay}" />
+                                        <controls:SwitchRow x:Uid="Source_Enabled" Label="Enabled" IsOn="{x:Bind Plugin.IsEnabled, Mode=TwoWay}" />
 
                                         <!-- AI Lyrics: the online mode's API key. -->
                                         <StackPanel Orientation="Horizontal" Spacing="8" Visibility="{x:Bind shell:Bind.Visible(Plugin.HasAuthMethods), Mode=OneWay}">
@@ -1359,7 +1474,7 @@
                                                     <StackLayout Orientation="Horizontal" Spacing="8" />
                                                 </ItemsRepeater.Layout>
                                             </ItemsRepeater>
-                                            <Button x:Uid="Source_SignOut" Command="{x:Bind Plugin.SignOutCommand}" Content="Sign Out" Style="{StaticResource JfChipButtonStyle}" Visibility="{x:Bind shell:Bind.Visible(Plugin.IsSignedIn), Mode=OneWay}" />
+                                            <Button x:Uid="Source_SignOut" Command="{x:Bind Plugin.SignOutCommand}" Content="Sign Out" Style="{StaticResource JfPillStyle}" Visibility="{x:Bind shell:Bind.Visible(Plugin.IsSignedIn), Mode=OneWay}" />
                                         </StackPanel>
 
                                         <!-- Its settings in the app's language, by group, applied with Save; an appearance
@@ -1372,7 +1487,7 @@
                                             </ItemsRepeater>
                                             <StackPanel Orientation="Horizontal" Spacing="8">
                                                 <Button x:Uid="Source_SaveSettings" Command="{x:Bind Plugin.SaveSettingsCommand}" Content="Save" Style="{StaticResource JfAccentPillStyle}" Visibility="{x:Bind shell:Bind.Visible(Plugin.SavesSettings), Mode=OneWay}" />
-                                                <Button x:Uid="Extensions_Reset" Command="{x:Bind ResetToDefaultsCommand}" Content="Reset to Defaults" Style="{StaticResource JfChipButtonStyle}" Visibility="{x:Bind shell:Bind.Visible(IsCustomize), Mode=OneWay}" />
+                                                <Button x:Uid="Extensions_Reset" Command="{x:Bind ResetToDefaultsCommand}" Content="Reset to Defaults" Style="{StaticResource JfPillStyle}" Visibility="{x:Bind shell:Bind.Visible(IsCustomize), Mode=OneWay}" />
                                             </StackPanel>
                                         </StackPanel>
 
@@ -1396,9 +1511,9 @@
                                                                 <ProgressBar MaxWidth="240" HorizontalAlignment="Left" Maximum="100" Value="{x:Bind Progress, Mode=OneWay}" Visibility="{x:Bind shell:Bind.Visible(IsDownloading), Mode=OneWay}" />
                                                             </StackPanel>
                                                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Orientation="Horizontal" Spacing="8">
-                                                                <Button x:Uid="Models_Download" Command="{x:Bind DownloadCommand}" Content="Download" Style="{StaticResource JfChipButtonStyle}" Visibility="{x:Bind shell:Bind.Visible(CanDownload), Mode=OneWay}" />
-                                                                <Button x:Uid="Action_CancelButton" Command="{x:Bind CancelCommand}" Content="Cancel" Style="{StaticResource JfChipButtonStyle}" Visibility="{x:Bind shell:Bind.Visible(IsDownloading), Mode=OneWay}" />
-                                                                <Button x:Uid="Models_Delete" Command="{x:Bind DeleteCommand}" Content="Delete…" Style="{StaticResource JfChipButtonStyle}" Visibility="{x:Bind shell:Bind.Visible(CanDelete), Mode=OneWay}" />
+                                                                <Button x:Uid="Models_Download" Command="{x:Bind DownloadCommand}" Content="Download" Style="{StaticResource JfSmallPillStyle}" Visibility="{x:Bind shell:Bind.Visible(CanDownload), Mode=OneWay}" />
+                                                                <Button x:Uid="Action_CancelButton" Command="{x:Bind CancelCommand}" Content="Cancel" Style="{StaticResource JfSmallPillStyle}" Visibility="{x:Bind shell:Bind.Visible(IsDownloading), Mode=OneWay}" />
+                                                                <Button x:Uid="Models_Delete" Command="{x:Bind DeleteCommand}" Content="Delete…" Style="{StaticResource JfSmallDangerPillStyle}" Visibility="{x:Bind shell:Bind.Visible(CanDelete), Mode=OneWay}" />
                                                             </StackPanel>
                                                         </Grid>
                                                     </DataTemplate>
@@ -1407,7 +1522,7 @@
                                         </StackPanel>
 
                                         <!-- AI Sorting (v0.0.10): its text model is listed above as AI Lyrics lists its models; then Clear Sorting Results. -->
-                                        <Button x:Uid="Extensions_ClearSorting" Command="{x:Bind ClearSortingResultsCommand}" Content="Clear Sorting Results" Style="{StaticResource JfChipButtonStyle}" Visibility="{x:Bind shell:Bind.Visible(IsAiSorting), Mode=OneWay}" />
+                                        <Button x:Uid="Extensions_ClearSorting" Command="{x:Bind ClearSortingResultsCommand}" Content="Clear Sorting Results" Style="{StaticResource JfPillStyle}" Visibility="{x:Bind shell:Bind.Visible(IsAiSorting), Mode=OneWay}" />
 
                                         <!-- AI Lyrics: Sending Audio, each allowed origin with Stop Allowing. -->
                                         <StackPanel Spacing="8" Visibility="{x:Bind shell:Bind.Visible(HasConsents), Mode=OneWay}">
@@ -1424,7 +1539,7 @@
                                                                 <ColumnDefinition Width="Auto" />
                                                             </Grid.ColumnDefinitions>
                                                             <TextBlock VerticalAlignment="Center" Style="{StaticResource JfBodyText}" Text="{x:Bind Origin}" TextTrimming="CharacterEllipsis" />
-                                                            <Button x:Uid="Consents_StopAllowing" Grid.Column="1" Command="{x:Bind StopAllowingCommand}" Content="Stop Allowing" Style="{StaticResource JfChipButtonStyle}" />
+                                                            <Button x:Uid="Consents_StopAllowing" Grid.Column="1" Command="{x:Bind StopAllowingCommand}" Content="Stop Allowing" Style="{StaticResource JfSmallPillStyle}" />
                                                         </Grid>
                                                     </DataTemplate>
                                                 </ItemsRepeater.ItemTemplate>
@@ -1437,7 +1552,7 @@
                                                 <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
                                             <TextBlock VerticalAlignment="Center" Style="{StaticResource JfCaptionText}" Text="{x:Bind Plugin.Details, Mode=OneWay}" />
-                                            <Button x:Uid="Source_Uninstall" Grid.Column="1" Command="{x:Bind Plugin.UninstallCommand}" Content="Uninstall…" Style="{StaticResource JfChipButtonStyle}" />
+                                            <Button x:Uid="Source_Uninstall" Grid.Column="1" Command="{x:Bind Plugin.UninstallCommand}" Content="Uninstall…" Style="{StaticResource JfSmallDangerPillStyle}" />
                                         </Grid>
                                     </StackPanel>
                                 </Border>
@@ -1452,11 +1567,11 @@
 
                 <!-- ===== About: the version (from the build), the website and the licences where the build knows them, the log folder ===== -->
                 <StackPanel x:Name="AboutPanel" Spacing="16" Visibility="Collapsed">
-                    <!-- Keyboard Shortcuts: the keys every desktop app shares (docs/ui.md, "Keyboard"). -->
+                    <!-- Keyboard Shortcuts: the keys there are now, as the look lists them (ADR-0052): a key recorded in Customize shows here at once. -->
                     <Border Style="{StaticResource SettingsGroup}">
                         <StackPanel Spacing="12">
                             <TextBlock x:Uid="About_Shortcuts" AutomationProperties.HeadingLevel="Level2" Style="{StaticResource CardHeading}" Text="Keyboard Shortcuts" />
-                            <ItemsRepeater ItemsSource="{x:Bind ViewModel.Shortcuts}">
+                            <ItemsRepeater ItemsSource="{x:Bind ViewModel.Shortcuts, Mode=OneWay}">
                                 <ItemsRepeater.Layout>
                                     <StackLayout Spacing="8" />
                                 </ItemsRepeater.Layout>
@@ -1464,12 +1579,10 @@
                                     <DataTemplate x:DataType="vm:KeyboardShortcut">
                                         <Grid ColumnSpacing="20">
                                             <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="112" />
+                                                <ColumnDefinition Width="132" />
                                                 <ColumnDefinition Width="*" />
                                             </Grid.ColumnDefinitions>
-                                            <Border Padding="8,2" HorizontalAlignment="Left" VerticalAlignment="Center" Background="{ThemeResource JfFill}" BorderBrush="{ThemeResource JfLine}" BorderThickness="1" CornerRadius="{th:Token Key=Radius.Sm, Kind=Corner}">
-                                                <TextBlock FontFamily="Cascadia Mono, Consolas" FontSize="12" Foreground="{ThemeResource JfInk90}" Text="{x:Bind Keys}" />
-                                            </Border>
+                                            <controls:KeyCapsRow AutomationProperties.AccessibilityView="Content" AutomationProperties.Name="{x:Bind Keys}" Caps="{x:Bind Caps}" />
                                             <TextBlock Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind Action}" />
                                         </Grid>
                                     </DataTemplate>
@@ -1489,17 +1602,18 @@
                             <TextBlock x:Uid="About_Tagline" Style="{StaticResource JfBodyText}" Text="An elegant, lightweight music player." />
                             <TextBlock x:Uid="About_Misty" Style="{StaticResource JfSecondaryBodyText}" Text="Designed with the Misty design language. Design tokens derived from the Misty Design Language 1.1 tokens, © 2026 ZodiaCALs, Apache License 2.0." />
                             <TextBlock x:Uid="About_Rights" Style="{StaticResource JfSecondaryBodyText}" Text="All rights reserved. Third-party licences are listed in the notices file next to the app." />
-                            <StackPanel Orientation="Horizontal" Spacing="8">
+                            <controls:WrapPanel Spacing="8">
                                 <!-- The welcome guide again (ADR-0042). -->
-                                <Button x:Uid="About_WelcomeGuide" Click="OnWelcomeGuideClick" Content="Welcome Guide…" Style="{StaticResource JfChipButtonStyle}" />
-                                <Button x:Name="WebsiteButton" x:Uid="About_Website" Click="OnWebsiteClick" Content="Website" Style="{StaticResource JfChipButtonStyle}" Visibility="Collapsed" />
-                                <Button x:Name="LicencesButton" x:Uid="About_Licences" Click="OnLicencesClick" Content="Third-Party Licences" Style="{StaticResource JfChipButtonStyle}" />
-                                <Button x:Uid="About_Logs" Click="OnOpenLogsClick" Content="Open Log Folder" Style="{StaticResource JfChipButtonStyle}" />
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Spacing="4" Visibility="{x:Bind shell:Bind.Visible(ViewModel.Pro.HasLinks)}">
-                                <HyperlinkButton x:Uid="Legal_LicenceAgreementAbout" Command="{x:Bind ViewModel.Pro.OpenLicenceAgreementCommand}" Content="Licence Agreement" />
-                                <HyperlinkButton x:Uid="Legal_PrivacyPolicyAbout" Command="{x:Bind ViewModel.Pro.OpenPrivacyPolicyCommand}" Content="Privacy Policy" />
-                            </StackPanel>
+                                <Button x:Uid="About_WelcomeGuide" Click="OnWelcomeGuideClick" Content="Welcome Guide…" Style="{StaticResource JfPillStyle}" />
+                                <Button x:Uid="PluginGuide_Open" Click="OnPluginGuideClick" Content="Plugin Guide…" Style="{StaticResource JfPillStyle}" />
+                                <Button x:Name="WebsiteButton" x:Uid="About_Website" Click="OnWebsiteClick" Content="Website" Style="{StaticResource JfPillStyle}" Visibility="Collapsed" />
+                                <Button x:Name="LicencesButton" x:Uid="About_Licences" Click="OnLicencesClick" Content="Third-Party Licences" Style="{StaticResource JfPillStyle}" />
+                                <Button x:Uid="About_Logs" Click="OnOpenLogsClick" Content="Open Log Folder" Style="{StaticResource JfPillStyle}" />
+                            </controls:WrapPanel>
+                            <controls:WrapPanel Spacing="8" Visibility="{x:Bind shell:Bind.Visible(ViewModel.Pro.HasLinks)}">
+                                <HyperlinkButton x:Uid="Legal_LicenceAgreementAbout" Command="{x:Bind ViewModel.Pro.OpenLicenceAgreementCommand}" Content="Licence Agreement" Style="{StaticResource JfSmallPillLinkStyle}" />
+                                <HyperlinkButton x:Uid="Legal_PrivacyPolicyAbout" Command="{x:Bind ViewModel.Pro.OpenPrivacyPolicyCommand}" Content="Privacy Policy" Style="{StaticResource JfSmallPillLinkStyle}" />
+                            </controls:WrapPanel>
                         </StackPanel>
                     </Border>
 
@@ -1519,10 +1633,10 @@
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Orientation="Horizontal" Spacing="8">
                                     <ProgressRing Width="20" Height="20" IsActive="{x:Bind ViewModel.Updates.IsChecking, Mode=OneWay}" />
                                     <Button x:Uid="Update_ViewRelease" Command="{x:Bind ViewModel.Updates.ViewReleaseCommand}" Content="View Release" Style="{StaticResource JfAccentPillStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.Updates.HasUpdate), Mode=OneWay}" />
-                                    <Button x:Uid="Update_Check" Command="{x:Bind ViewModel.Updates.CheckCommand}" Content="Check for Updates" IsEnabled="{x:Bind shell:Bind.Not(ViewModel.Updates.IsChecking), Mode=OneWay}" Style="{StaticResource JfChipButtonStyle}" />
+                                    <Button x:Uid="Update_Check" Command="{x:Bind ViewModel.Updates.CheckCommand}" Content="Check for Updates" IsEnabled="{x:Bind shell:Bind.Not(ViewModel.Updates.IsChecking), Mode=OneWay}" Style="{StaticResource JfPillStyle}" />
                                 </StackPanel>
                             </Grid>
-                            <ToggleSwitch x:Uid="Update_Auto" Header="Check for Updates Automatically" IsOn="{x:Bind ViewModel.Updates.CheckAutomatically, Mode=TwoWay}" />
+                            <controls:SwitchRow x:Uid="Update_Auto" Label="Check for Updates Automatically" IsOn="{x:Bind ViewModel.Updates.CheckAutomatically, Mode=TwoWay}" />
                         </StackPanel>
                     </Border>
                 </StackPanel>

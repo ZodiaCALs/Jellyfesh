@@ -101,6 +101,90 @@
   <data name="Action_Uninstall" xml:space="preserve">
     <value>Uninstall</value>
   </data>
+  <data name="Gather_Busy" xml:space="preserve">
+    <value>{0} is busy. The rest will load by itself.</value>
+  </data>
+  <data name="Gather_InQueue" xml:space="preserve">
+    <value>{0} songs are in the queue.</value>
+  </data>
+  <data name="Gather_InQueueOf" xml:space="preserve">
+    <value>{0} of {1} songs are in the queue.</value>
+  </data>
+  <data name="Gather_InQueueOne" xml:space="preserve">
+    <value>1 song is in the queue.</value>
+  </data>
+  <data name="Gather_RestLater" xml:space="preserve">
+    <value>The rest will load when the next song starts.</value>
+  </data>
+  <data name="Gather_Unreachable" xml:space="preserve">
+    <value>{0} can’t be reached. The rest will load by itself.</value>
+  </data>
+  <data name="Key_Space" xml:space="preserve">
+    <value>Space</value>
+  </data>
+  <data name="MiniPlayer_Bar" xml:space="preserve">
+    <value>Bar</value>
+  </data>
+  <data name="MiniPlayer_Capsule" xml:space="preserve">
+    <value>Capsule</value>
+  </data>
+  <data name="MiniPlayer_Card" xml:space="preserve">
+    <value>Card</value>
+  </data>
+  <data name="MiniPlayer_Close" xml:space="preserve">
+    <value>Close Mini Player</value>
+  </data>
+  <data name="MiniPlayer_Cover" xml:space="preserve">
+    <value>Cover</value>
+  </data>
+  <data name="MiniPlayer_Custom" xml:space="preserve">
+    <value>Custom</value>
+  </data>
+  <data name="MiniPlayer_HideAtEdge" xml:space="preserve">
+    <value>Hide at the Screen’s Edge</value>
+  </data>
+  <data name="MiniPlayer_KeepOnTop" xml:space="preserve">
+    <value>Keep on Top</value>
+  </data>
+  <data name="MiniPlayer_Large" xml:space="preserve">
+    <value>Large</value>
+  </data>
+  <data name="MiniPlayer_Layout" xml:space="preserve">
+    <value>Layout</value>
+  </data>
+  <data name="MiniPlayer_LyricsLine" xml:space="preserve">
+    <value>Show Lyrics Line</value>
+  </data>
+  <data name="MiniPlayer_Medium" xml:space="preserve">
+    <value>Medium</value>
+  </data>
+  <data name="MiniPlayer_Open" xml:space="preserve">
+    <value>Open Jellyfesh</value>
+  </data>
+  <data name="MiniPlayer_Rounded" xml:space="preserve">
+    <value>Rounded</value>
+  </data>
+  <data name="MiniPlayer_Shape" xml:space="preserve">
+    <value>Shape</value>
+  </data>
+  <data name="MiniPlayer_Show" xml:space="preserve">
+    <value>Show Mini Player</value>
+  </data>
+  <data name="MiniPlayer_Size" xml:space="preserve">
+    <value>Size</value>
+  </data>
+  <data name="MiniPlayer_Small" xml:space="preserve">
+    <value>Small</value>
+  </data>
+  <data name="MiniPlayer_Square" xml:space="preserve">
+    <value>Square</value>
+  </data>
+  <data name="MiniPlayer_Title" xml:space="preserve">
+    <value>Mini Player</value>
+  </data>
+  <data name="Notice_Dismiss" xml:space="preserve">
+    <value>Dismiss</value>
+  </data>
   <data name="AiLyrics_Allow" xml:space="preserve">
     <value>Allow</value>
   </data>
@@ -227,10 +311,10 @@
   <data name="Appearance_DarkLabel.Text" xml:space="preserve">
     <value>Dark</value>
   </data>
-  <data name="Appearance_DesktopLyrics.Header" xml:space="preserve">
+  <data name="Appearance_DesktopLyrics.Label" xml:space="preserve">
     <value>Desktop Lyrics</value>
   </data>
-  <data name="Appearance_DesktopLyricsHint.Text" xml:space="preserve">
+  <data name="Appearance_DesktopLyrics.Hint" xml:space="preserve">
     <value>The line being sung and the next one, in a window that stays above other apps.</value>
   </data>
   <data name="Appearance_FluidCalm.Content" xml:space="preserve">
@@ -257,6 +341,21 @@
   <data name="Appearance_GlassStyleHint.Text" xml:space="preserve">
     <value>How glass looks everywhere: Standard is Misty’s; the others change its blur, tint and colour.</value>
   </data>
+  <data name="Appearance_HomeCompact.Content" xml:space="preserve">
+    <value>Compact</value>
+  </data>
+  <data name="Appearance_HomeLayout.Text" xml:space="preserve">
+    <value>Home</value>
+  </data>
+  <data name="Appearance_HomeLayoutChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Home</value>
+  </data>
+  <data name="Appearance_HomeLayoutHint.Text" xml:space="preserve">
+    <value>Compact shows more of your music at once.</value>
+  </data>
+  <data name="Appearance_HomeShelves.Content" xml:space="preserve">
+    <value>Shelves</value>
+  </data>
   <data name="Appearance_Hue.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Hue</value>
   </data>
@@ -281,6 +380,9 @@
   <data name="Appearance_IconLimits.Text" xml:space="preserve">
     <value>Automatic uses Ice in light appearance and Steel in dark. A taskbar pin may keep the old icon until Explorer refreshes.</value>
   </data>
+  <data name="Appearance_Layout.Text" xml:space="preserve">
+    <value>Layout</value>
+  </data>
   <data name="Appearance_Light.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Light</value>
   </data>
@@ -296,14 +398,20 @@
   <data name="Appearance_LyricsAlignChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Lyrics Alignment</value>
   </data>
-  <data name="Appearance_LyricsBar.Header" xml:space="preserve">
+  <data name="Appearance_LyricsBar.Label" xml:space="preserve">
     <value>Show Lyrics Bar</value>
   </data>
-  <data name="Appearance_LyricsBarHint.Text" xml:space="preserve">
+  <data name="Appearance_LyricsBar.Hint" xml:space="preserve">
     <value>The line being sung, under the song's title in the player bar.</value>
   </data>
   <data name="Appearance_LyricsCentre.Content" xml:space="preserve">
     <value>Centre</value>
+  </data>
+  <data name="Appearance_LyricsGradual.Hint" xml:space="preserve">
+    <value>Lines brighten and dim gradually, words fill with a soft edge, and lines fade at the top and bottom.</value>
+  </data>
+  <data name="Appearance_LyricsGradual.Label" xml:space="preserve">
+    <value>Gradual Change</value>
   </data>
   <data name="Appearance_LyricsHint.Text" xml:space="preserve">
     <value>Lyrics come from the song's tags and from .lrc, .ttml and .vtt files next to it. Translations and romanizations appear when the lyrics include them.</value>
@@ -365,6 +473,33 @@
   <data name="Appearance_ModeHint.Text" xml:space="preserve">
     <value>Light, dark, or the same as Windows.</value>
   </data>
+  <data name="Appearance_Navigation.Text" xml:space="preserve">
+    <value>Navigation</value>
+  </data>
+  <data name="Appearance_NavigationChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Navigation</value>
+  </data>
+  <data name="Appearance_NavigationHint.Text" xml:space="preserve">
+    <value>Where the places are in a wide window.</value>
+  </data>
+  <data name="Appearance_NavigationRail.Label" xml:space="preserve">
+    <value>Icon Rail</value>
+  </data>
+  <data name="Appearance_NavigationSidebar.Label" xml:space="preserve">
+    <value>Sidebar</value>
+  </data>
+  <data name="Appearance_NavigationTopBar.Label" xml:space="preserve">
+    <value>Top Bar</value>
+  </data>
+  <data name="Appearance_Opening.Text" xml:space="preserve">
+    <value>Opening Animation</value>
+  </data>
+  <data name="Appearance_OpeningHint.Text" xml:space="preserve">
+    <value>The Jellyfesh icon draws itself when the app opens.</value>
+  </data>
+  <data name="Appearance_OpeningSwitch.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Opening Animation</value>
+  </data>
   <data name="Appearance_PanelMaterial.Text" xml:space="preserve">
     <value>Panel Material</value>
   </data>
@@ -383,13 +518,13 @@
   <data name="Appearance_PanelMaterialSolidOnly.Text" xml:space="preserve">
     <value>Menus and popovers stay solid while transparency is reduced.</value>
   </data>
-  <data name="Appearance_ReduceEffects.Header" xml:space="preserve">
+  <data name="Appearance_ReduceEffects.Label" xml:space="preserve">
     <value>Reduce Motion and Transparency</value>
   </data>
-  <data name="Appearance_ReduceEffectsHint.Text" xml:space="preserve">
+  <data name="Appearance_ReduceEffects.Hint" xml:space="preserve">
     <value>Solid surfaces instead of glass, and short fades instead of movement.</value>
   </data>
-  <data name="Appearance_Romanization.Header" xml:space="preserve">
+  <data name="Appearance_Romanization.Label" xml:space="preserve">
     <value>Show Romanization</value>
   </data>
   <data name="Appearance_Style.Text" xml:space="preserve">
@@ -440,7 +575,7 @@
   <data name="Appearance_SystemLabel.Text" xml:space="preserve">
     <value>System</value>
   </data>
-  <data name="Appearance_Translation.Header" xml:space="preserve">
+  <data name="Appearance_Translation.Label" xml:space="preserve">
     <value>Show Translations</value>
   </data>
   <data name="Appearance_Transparency.Text" xml:space="preserve">
@@ -612,12 +747,6 @@
   </data>
   <data name="Community_Title" xml:space="preserve">
     <value>Allow Unofficial Plugins?</value>
-  </data>
-  <data name="Compact_Expand.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>Back to the Full Window</value>
-  </data>
-  <data name="Compact_Expand.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
-    <value>Back to the Full Window</value>
   </data>
   <data name="Connect_Address.Header" xml:space="preserve">
     <value>Server Address</value>
@@ -1198,6 +1327,9 @@
   <data name="Glass_Standard" xml:space="preserve">
     <value>Standard</value>
   </data>
+  <data name="Gather_LoadRest.Content" xml:space="preserve">
+    <value>Load the Rest</value>
+  </data>
   <data name="Home_AddSource.Content" xml:space="preserve">
     <value>Add a Source</value>
   </data>
@@ -1381,8 +1513,302 @@
   <data name="About_WelcomeGuide.Content" xml:space="preserve">
     <value>Welcome Guide…</value>
   </data>
+  <data name="Mini_Bar.Label" xml:space="preserve">
+    <value>Bar</value>
+  </data>
+  <data name="Mini_Capsule.Content" xml:space="preserve">
+    <value>Capsule</value>
+  </data>
+  <data name="Mini_Card.Label" xml:space="preserve">
+    <value>Card</value>
+  </data>
+  <data name="Mini_Close.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Close Mini Player</value>
+  </data>
+  <data name="Mini_Close.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Close Mini Player</value>
+  </data>
+  <data name="Mini_Cover.Label" xml:space="preserve">
+    <value>Cover</value>
+  </data>
+  <data name="Mini_Custom.Content" xml:space="preserve">
+    <value>Custom</value>
+  </data>
+  <data name="Mini_HideAtEdge.Text" xml:space="preserve">
+    <value>Hide at the Screen’s Edge</value>
+  </data>
+  <data name="Mini_HideAtEdgeHint.Text" xml:space="preserve">
+    <value>Dragged to an edge, the mini player slides out of sight until you point at its tab.</value>
+  </data>
+  <data name="Mini_HideAtEdgeSwitch.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Hide at the Screen’s Edge</value>
+  </data>
+  <data name="Mini_Large.Content" xml:space="preserve">
+    <value>Large</value>
+  </data>
+  <data name="Mini_Layout.Text" xml:space="preserve">
+    <value>Layout</value>
+  </data>
+  <data name="Mini_LayoutChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Layout</value>
+  </data>
+  <data name="Mini_Medium.Content" xml:space="preserve">
+    <value>Medium</value>
+  </data>
+  <data name="Mini_OpenApp.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Open Jellyfesh</value>
+  </data>
+  <data name="Mini_OpenApp.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Open Jellyfesh</value>
+  </data>
+  <data name="Mini_Rounded.Content" xml:space="preserve">
+    <value>Rounded</value>
+  </data>
+  <data name="Mini_Shape.Text" xml:space="preserve">
+    <value>Shape</value>
+  </data>
+  <data name="Mini_ShapeChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Shape</value>
+  </data>
+  <data name="Mini_Size.Text" xml:space="preserve">
+    <value>Size</value>
+  </data>
+  <data name="Mini_SizeChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Size</value>
+  </data>
+  <data name="Mini_SizeHint.Text" xml:space="preserve">
+    <value>Drag the mini player’s edge for any other size.</value>
+  </data>
+  <data name="Mini_Small.Content" xml:space="preserve">
+    <value>Small</value>
+  </data>
+  <data name="Mini_Square.Content" xml:space="preserve">
+    <value>Square</value>
+  </data>
+  <data name="Mini_Window.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Mini Player</value>
+  </data>
+  <data name="PluginGuide_Open.Content" xml:space="preserve">
+    <value>Plugin Guide…</value>
+  </data>
+  <data name="PluginGuide_Reach.Text" xml:space="preserve">
+    <value>A plugin can reach only the addresses it lists, and never your files.</value>
+  </data>
+  <data name="PluginGuide_RemoveHint.Text" xml:space="preserve">
+    <value>To remove one, choose Uninstall… under it in Settings.</value>
+  </data>
+  <data name="PluginGuide_WhereHint.Text" xml:space="preserve">
+    <value>You find all of this in Settings › Sources and Settings › Extensions.</value>
+  </data>
+  <data name="Pro_SignInDevice.Content" xml:space="preserve">
+    <value>Sign In This Device…</value>
+  </data>
+  <data name="Shortcut_Cancel.Content" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Shortcut_Default.Content" xml:space="preserve">
+    <value>Use Default</value>
+  </data>
+  <data name="Shortcut_Key.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.HelpText" xml:space="preserve">
+    <value>Changes the shortcut key.</value>
+  </data>
+  <data name="Shortcut_None.Text" xml:space="preserve">
+    <value>No Key</value>
+  </data>
+  <data name="Shortcut_Pressing.Text" xml:space="preserve">
+    <value>Press the keys…</value>
+  </data>
+  <data name="Shortcut_ReplaceKey.Content" xml:space="preserve">
+    <value>Replace</value>
+  </data>
+  <data name="Sidebar_Bar.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Library Sections</value>
+  </data>
+  <data name="TitleBar_Back.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Back</value>
+  </data>
+  <data name="TitleBar_Back.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Back</value>
+  </data>
+  <data name="TopBar_OpenFiles.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Open Files…</value>
+  </data>
+  <data name="TopBar_OpenFiles.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Open Files…</value>
+  </data>
   <data name="Trial_Keep.Content" xml:space="preserve">
     <value>Keep</value>
+  </data>
+  <data name="PluginGuide_Add" xml:space="preserve">
+    <value>Choose a service, then sign in. You can add more later in Sources.</value>
+  </data>
+  <data name="PluginGuide_AddTitle" xml:space="preserve">
+    <value>Add a Source</value>
+  </data>
+  <data name="PluginGuide_Install" xml:space="preserve">
+    <value>A plugin is one .jfpkg file. Install only plugins whose maker you trust: Jellyfesh doesn’t check unofficial ones.</value>
+  </data>
+  <data name="PluginGuide_InstallTitle" xml:space="preserve">
+    <value>Install from a File</value>
+  </data>
+  <data name="PluginGuide_Manage" xml:space="preserve">
+    <value>Turn a plugin off and its sign-in and settings stay. The plugins that come with Jellyfesh update with it.</value>
+  </data>
+  <data name="PluginGuide_ManageTitle" xml:space="preserve">
+    <value>Turn On, Update and Uninstall</value>
+  </data>
+  <data name="PluginGuide_Page" xml:space="preserve">
+    <value>Page {0} of {1}</value>
+  </data>
+  <data name="PluginGuide_Skip" xml:space="preserve">
+    <value>Skip</value>
+  </data>
+  <data name="PluginGuide_Title" xml:space="preserve">
+    <value>Managing Plugins</value>
+  </data>
+  <data name="PluginGuide_Unofficial" xml:space="preserve">
+    <value>Some services have no official way in. Unofficial plugins connect without their permission, so they are off until you allow them.</value>
+  </data>
+  <data name="PluginGuide_UnofficialTitle" xml:space="preserve">
+    <value>Unofficial Plugins</value>
+  </data>
+  <data name="PluginGuide_What" xml:space="preserve">
+    <value>Jellyfesh plays the music in your folders. Plugins add the rest.</value>
+  </data>
+  <data name="PluginGuide_WhatExtensions" xml:space="preserve">
+    <value>**Extensions** add features, such as AI Lyrics and Customize.</value>
+  </data>
+  <data name="PluginGuide_WhatSources" xml:space="preserve">
+    <value>**Sources** play music from your own server or a service.</value>
+  </data>
+  <data name="PluginGuide_WhatTitle" xml:space="preserve">
+    <value>What Plugins Are</value>
+  </data>
+  <data name="PluginGuide_Where" xml:space="preserve">
+    <value>You find all of this in Settings › Sources and Settings › Extensions.</value>
+  </data>
+  <data name="Pro_IsOn" xml:space="preserve">
+    <value>Jellyfesh Pro is on.</value>
+  </data>
+  <data name="Pro_PausedSignIn" xml:space="preserve">
+    <value>Pro is paused: sign in this device to use your code.</value>
+  </data>
+  <data name="Pro_SignInBy" xml:space="preserve">
+    <value>Sign in this device by {0} to keep Pro on.</value>
+  </data>
+  <data name="Pro_SignInDeviceLabel" xml:space="preserve">
+    <value>Sign In This Device…</value>
+  </data>
+  <data name="Shortcut_Albums" xml:space="preserve">
+    <value>Albums</value>
+  </data>
+  <data name="Shortcut_App" xml:space="preserve">
+    <value>Jellyfesh uses {0} for something else.</value>
+  </data>
+  <data name="Shortcut_Artists" xml:space="preserve">
+    <value>Artists</value>
+  </data>
+  <data name="Shortcut_DesktopLyrics" xml:space="preserve">
+    <value>Desktop Lyrics</value>
+  </data>
+  <data name="Shortcut_Downloads" xml:space="preserve">
+    <value>Downloads</value>
+  </data>
+  <data name="Shortcut_Favourites" xml:space="preserve">
+    <value>Favourites</value>
+  </data>
+  <data name="Shortcut_ForYou" xml:space="preserve">
+    <value>For You</value>
+  </data>
+  <data name="Shortcut_Home" xml:space="preserve">
+    <value>Home</value>
+  </data>
+  <data name="Shortcut_InUse" xml:space="preserve">
+    <value>{0} is used for {1}.</value>
+  </data>
+  <data name="Shortcut_Like" xml:space="preserve">
+    <value>Add to Favourites</value>
+  </data>
+  <data name="Shortcut_Lyrics" xml:space="preserve">
+    <value>Lyrics</value>
+  </data>
+  <data name="Shortcut_Mute" xml:space="preserve">
+    <value>Mute</value>
+  </data>
+  <data name="Shortcut_Navigation" xml:space="preserve">
+    <value>{0} is for moving around in Jellyfesh.</value>
+  </data>
+  <data name="Shortcut_Next" xml:space="preserve">
+    <value>Next Song</value>
+  </data>
+  <data name="Shortcut_NoKey" xml:space="preserve">
+    <value>No Key</value>
+  </data>
+  <data name="Shortcut_NowPlaying" xml:space="preserve">
+    <value>Now Playing</value>
+  </data>
+  <data name="Shortcut_Playlists" xml:space="preserve">
+    <value>Playlists</value>
+  </data>
+  <data name="Shortcut_Press" xml:space="preserve">
+    <value>Press the keys…</value>
+  </data>
+  <data name="Shortcut_PressHint" xml:space="preserve">
+    <value>Esc cancels, {0} removes the key.</value>
+  </data>
+  <data name="Shortcut_Previous" xml:space="preserve">
+    <value>Previous Song</value>
+  </data>
+  <data name="Shortcut_Queue" xml:space="preserve">
+    <value>Queue</value>
+  </data>
+  <data name="Shortcut_Refresh" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="Shortcut_Repeat" xml:space="preserve">
+    <value>Repeat</value>
+  </data>
+  <data name="Shortcut_Shuffle" xml:space="preserve">
+    <value>Shuffle</value>
+  </data>
+  <data name="Shortcut_Songs" xml:space="preserve">
+    <value>Songs</value>
+  </data>
+  <data name="Shortcut_Sources" xml:space="preserve">
+    <value>Sources</value>
+  </data>
+  <data name="Shortcut_Stop" xml:space="preserve">
+    <value>Stop</value>
+  </data>
+  <data name="Shortcut_System" xml:space="preserve">
+    <value>Your system uses {0}.</value>
+  </data>
+  <data name="Shortcut_TextEditing" xml:space="preserve">
+    <value>{0} is for editing text.</value>
+  </data>
+  <data name="Shortcut_Translations" xml:space="preserve">
+    <value>Show Translations</value>
+  </data>
+  <data name="Shortcut_Unknown" xml:space="preserve">
+    <value>Jellyfesh can’t use this key.</value>
+  </data>
+  <data name="SignInDevice_Kept" xml:space="preserve">
+    <value>If you sign in, the Jellyfesh Pro server keeps this device’s system and model, the Jellyfesh version, the IP address and the place it suggests, and the times of the first sign-in and the last check, and it counts how often the code is used each day. It never gets the code itself or anything about your music.</value>
+  </data>
+  <data name="SignInDevice_Needed" xml:space="preserve">
+    <value>Jellyfesh Pro is paused until you sign in. Your music and everything else go on as before.</value>
+  </data>
+  <data name="SignInDevice_SigningIn" xml:space="preserve">
+    <value>Signing In…</value>
+  </data>
+  <data name="SignInDevice_Title" xml:space="preserve">
+    <value>Sign In This Device</value>
+  </data>
+  <data name="SignInDevice_Until" xml:space="preserve">
+    <value>Jellyfesh Pro stays on until {0} without it, then pauses until you sign in. Your music and everything else go on as before.</value>
+  </data>
+  <data name="SignInDevice_Why" xml:space="preserve">
+    <value>Your Jellyfesh Pro code now signs in the devices it is used on, so that the seller can see and limit where it is used.</value>
   </data>
   <data name="Trial_KeepOrUndo" xml:space="preserve">
     <value>Keep it, or Undo to go back.</value>
@@ -1433,7 +1859,7 @@
     <value>No account, no analytics, no tracking: your library, settings and sign-ins stay on this device.</value>
   </data>
   <data name="Welcome_PrivacyCode" xml:space="preserve">
-    <value>A Pro code is checked against a public list on GitHub. The check sends no code and nothing that identifies you; without a code, nothing is downloaded.</value>
+    <value>A Pro code is checked against a public list on GitHub. The check sends no code and nothing that identifies you; without a code, nothing is downloaded. If the code signs devices in, Jellyfesh asks you first.</value>
   </data>
   <data name="Welcome_PrivacyServer" xml:space="preserve">
     <value>If you enter a Jellyfesh Pro code, this device signs in with the Jellyfesh Pro server, which keeps its details and your IP address to enforce the code’s device limit. Without a code, nothing is downloaded.</value>
@@ -1536,6 +1962,9 @@
   </data>
   <data name="Lyrics_NoneBody.Text" xml:space="preserve">
     <value>Jellyfesh shows lyrics from a .lrc, .ttml or .vtt file next to the song, or from its tags.</value>
+  </data>
+  <data name="Lyrics_PlayFromLine" xml:space="preserve">
+    <value>Play from this line</value>
   </data>
   <data name="Menu_AddAccount" xml:space="preserve">
     <value>Add Account…</value>
@@ -1906,7 +2335,7 @@
   <data name="Playback_ReplayGainAlbum.Content" xml:space="preserve">
     <value>Album</value>
   </data>
-  <data name="Playback_ReplayGainChoice.Header" xml:space="preserve">
+  <data name="Playback_ReplayGainLabel.Text" xml:space="preserve">
     <value>ReplayGain</value>
   </data>
   <data name="Playback_ReplayGainChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
@@ -2144,7 +2573,7 @@
     <value>Entering a code signs this device in with the Jellyfesh Pro server: Jellyfesh sends it a fingerprint of the code (never the code), a random ID for this installation, the device's system and model, and the Jellyfesh version, and the server sees your IP address and approximate location. Checks at launch ask it again. Remove Code signs this device out.</value>
   </data>
   <data name="Pro_SentList" xml:space="preserve">
-    <value>Jellyfesh checks a code by downloading the public list of valid codes; it sends nothing about you or the code.</value>
+    <value>Jellyfesh checks a code by downloading the public list of valid codes; it sends nothing about you or the code. If the code signs devices in, Jellyfesh asks you first.</value>
   </data>
   <data name="Code_Limit" xml:space="preserve">
     <value>This code has reached its device limit ({0}). Remove it from one of its devices, or ask the seller to sign one out.</value>
@@ -2485,14 +2914,8 @@
   <data name="Shortcut_MiniPlayer" xml:space="preserve">
     <value>Open Mini Player</value>
   </data>
-  <data name="Shortcut_NextSong" xml:space="preserve">
-    <value>Next Song</value>
-  </data>
   <data name="Shortcut_PlayPause" xml:space="preserve">
     <value>Play or Pause</value>
-  </data>
-  <data name="Shortcut_PreviousSong" xml:space="preserve">
-    <value>Previous Song</value>
   </data>
   <data name="Shortcut_Search" xml:space="preserve">
     <value>Search</value>
@@ -2779,7 +3202,7 @@
   <data name="Source_Details" xml:space="preserve">
     <value>Version {0} · {1}</value>
   </data>
-  <data name="Source_Enabled.Header" xml:space="preserve">
+  <data name="Source_Enabled.Label" xml:space="preserve">
     <value>Enabled</value>
   </data>
   <data name="Source_NotSignedIn" xml:space="preserve">
@@ -2818,7 +3241,7 @@
   <data name="Sources_AddHeading.Text" xml:space="preserve">
     <value>Add a Source</value>
   </data>
-  <data name="Sources_AllowCommunity.Header" xml:space="preserve">
+  <data name="Sources_AllowCommunity.Label" xml:space="preserve">
     <value>Allow Unofficial Plugins</value>
   </data>
   <data name="Sources_Community.Text" xml:space="preserve">
@@ -2968,7 +3391,7 @@
   <data name="Track_Unplayable" xml:space="preserve">
     <value>Not available here</value>
   </data>
-  <data name="Update_Auto.Header" xml:space="preserve">
+  <data name="Update_Auto.Label" xml:space="preserve">
     <value>Check for Updates Automatically</value>
   </data>
   <data name="Update_Available" xml:space="preserve">

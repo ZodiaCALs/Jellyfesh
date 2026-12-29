@@ -29,6 +29,9 @@ public enum SettingFieldKind
     /// or the family name of an installed font, in a searchable picker.
     /// </summary>
     Font,
+
+    /// <summary>"format": "shortcut" (profile 1.7, ADR-0052): a command's key, recorded in its row (<see cref="SettingField.Shortcut"/>).</summary>
+    Shortcut,
 }
 
 /// <summary>A choice of a settings field: the value saved and the title shown (oneOf, or enum values as they are).</summary>
@@ -69,17 +72,21 @@ public sealed partial class SettingField : ObservableObject
     private string? _choice;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ErrorKey))]
     private string? _error;
 
     /// <summary>A font field's note: the chosen family is not on this PC, so the system's font stands in.</summary>
     [ObservableProperty]
-    private string? _note;
+    private string _note = string.Empty;
+
+    /// <summary>What the line under the field says is wrong (a string's key); empty hides it.</summary>
+    public string ErrorKey => Error ?? string.Empty;
 
     public required string Name { get; init; }
 
     public required string Label { get; init; }
 
-    public string? Description { get; init; }
+    public string Description { get; init; } = string.Empty;
 
     public SettingFieldKind Kind { get; init; }
 
@@ -102,6 +109,9 @@ public sealed partial class SettingField : ObservableObject
     public bool Integral { get; init; }
 
     public string? Placeholder { get; init; }
+
+    /// <summary>A shortcut field's row: its keys, and recording one.</summary>
+    public ShortcutField? Shortcut { get; internal set; }
 
     /// <summary>The heading (x-jf-group) the field is shown under.</summary>
     public string? Group { get; init; }
@@ -298,7 +308,7 @@ public sealed class PluginSettingsForm
 
                         w.WriteEndArray();
                         break;
-                    case SettingFieldKind.Text or SettingFieldKind.Secret or SettingFieldKind.Url when f.Text.Length > 0 || f.Required:
+                    case SettingFieldKind.Text or SettingFieldKind.Secret or SettingFieldKind.Url or SettingFieldKind.Shortcut when f.Text.Length > 0 || f.Required:
                         w.WriteString(f.Name, f.Text);
                         break;
                 }
@@ -326,6 +336,7 @@ public sealed class PluginSettingsForm
             ("integer", _) => SettingFieldKind.Integer,
             ("number", _) => SettingFieldKind.Number,
             ("string", "font") => SettingFieldKind.Font, // profile 1.6: its oneOf are the presets
+            ("string", "shortcut") => SettingFieldKind.Shortcut, // profile 1.7: x-jf-command, which the core reads
             ("string", _) when choices.Count > 0 => SettingFieldKind.Choice,
             ("string", "color") => SettingFieldKind.Color,
             ("string", "password") => SettingFieldKind.Secret,
@@ -349,7 +360,7 @@ public sealed class PluginSettingsForm
         {
             Name = name,
             Label = Str(p, "title") ?? name,
-            Description = Str(p, "description"),
+            Description = Str(p, "description") ?? string.Empty,
             Kind = kind.Value,
             Required = required,
             Options = kind == SettingFieldKind.Checklist ? items : choices,

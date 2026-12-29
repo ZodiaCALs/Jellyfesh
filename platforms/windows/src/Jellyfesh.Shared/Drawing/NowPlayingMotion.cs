@@ -70,6 +70,26 @@ public static class NowPlayingMotion
         : activeIndex >= 0 && index < activeIndex ? LyricLineRole.Sung
         : LyricLineRole.Upcoming;
 
+    /// <summary>
+    /// The role of line <paramref name="index"/> while the lyrics stay at <paramref name="place"/>, in a
+    /// pause too: what was sung stays dim, whether another line is sung now or not.
+    /// <paramref name="started"/> is how many lines have begun: it tells a line after the place's that is
+    /// over already (the shorter of two voices at once) from those still to come.
+    /// </summary>
+    public static LyricLineRole Role(int index, LyricPlace place, int started)
+    {
+        if (place.Line is not { } line)
+        {
+            return LyricLineRole.Upcoming;
+        }
+
+        if (index == line)
+        {
+            return place.Current ? LyricLineRole.Active : LyricLineRole.Sung;
+        }
+
+        return index < line || index < started ? LyricLineRole.Sung : LyricLineRole.Upcoming;
+    }
 
     /// <summary>
     /// How much later than the scroll line <paramref name="index"/> starts moving: nothing for the

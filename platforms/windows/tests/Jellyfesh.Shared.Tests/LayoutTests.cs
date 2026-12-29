@@ -17,9 +17,9 @@ public class LayoutTests
     [Fact]
     public void The_sidebar_shows_from_761_epx_and_the_phone_tabs_below()
     {
-        Assert.False(ShellLayout.For(760, hasTrack: false, MiniPlayerStyle.Bar).Sidebar);
-        Assert.True(ShellLayout.For(761, hasTrack: false, MiniPlayerStyle.Bar).Sidebar);
-        Assert.True(ShellLayout.Initial.Sidebar);
+        Assert.Equal(ShellPlaces.Tabs, ShellLayout.For(760, hasTrack: false, MiniPlayerStyle.Bar).Places);
+        Assert.Equal(ShellPlaces.Sidebar, ShellLayout.For(761, hasTrack: false, MiniPlayerStyle.Bar).Places);
+        Assert.Equal(ShellPlaces.Sidebar, ShellLayout.Initial.Places);
         Assert.Equal(0, ShellLayout.Initial.Floor); // nothing plays yet, so nothing floats
     }
 
@@ -138,7 +138,6 @@ public class LayoutTests
         Assert.Equal(96 + 48 + 32, wide.BottomPadding);
         Assert.Equal(16, wide.DockBottom);
         Assert.Equal(0, ShellLayout.For(1280, hasTrack: false, MiniPlayerStyle.Bar).Floor);
-        Assert.Equal(0, ShellLayout.For(1280, hasTrack: false, MiniPlayerStyle.Bar).FadeHeight);
 
         // Phones: the tab bar (68) 24 above the bottom, and the capsule (64) 12 above it.
         var phone = ShellLayout.For(400, hasTrack: true, MiniPlayerStyle.Bar);
@@ -218,17 +217,6 @@ public class LayoutTests
         Assert.Equal("library", LookRules.PhoneTab("favorites"));
         Assert.Equal("library", LookRules.PhoneTab("downloads"));
         Assert.Equal("settings", LookRules.PhoneTab("settings"));
-    }
-
-    [Fact]
-    public void Settings_lists_the_shared_keyboard_shortcuts_in_uimd_order()
-    {
-        var keys = KeyboardShortcuts.Shared.Select(s => s.Keys).ToArray();
-        Assert.Equal(["Space", "Ctrl + →", "Ctrl + ←", "Shift + →", "Shift + ←", "Ctrl + ↑", "Ctrl + ↓", "Ctrl + F", "Ctrl + M", "Ctrl + ,", "Esc"], keys);
-        var shown = KeyboardShortcuts.All(KeyLocalizer.Instance);
-        Assert.Equal("Shortcut_MiniPlayer", shown[8].Action); // the localizer's words for each key
-        using var h = new AppHarness().Started();
-        Assert.Equal(11, h.App.CreateSettings(_ => null).Shortcuts.Count);
     }
 
     [Fact]

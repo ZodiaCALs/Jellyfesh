@@ -31,7 +31,7 @@ public sealed class WelcomeTests
         Assert.Equal("Welcome_PrivacyServer", WelcomeViewModel.CodeCheckKey(ProState.Initial with { SignsIn = true }));
 
         using var h = new AppHarness(English.Instance).Started();
-        Assert.Equal("A Pro code is checked against a public list on GitHub. The check sends no code and nothing that identifies you; without a code, nothing is downloaded.", h.App.Welcome.CodeCheck);
+        Assert.Equal("A Pro code is checked against a public list on GitHub. The check sends no code and nothing that identifies you; without a code, nothing is downloaded. If the code signs devices in, Jellyfesh asks you first.", h.App.Welcome.CodeCheck);
         h.Emit(new CoreEvent.Pro(ProState.Initial with { Version = 1, SignsIn = true }));
         Assert.Equal("If you enter a Jellyfesh Pro code, this device signs in with the Jellyfesh Pro server, which keeps its details and your IP address to enforce the code’s device limit. Without a code, nothing is downloaded.", h.App.Welcome.CodeCheck);
     }
@@ -39,21 +39,16 @@ public sealed class WelcomeTests
     [Fact]
     public void The_guide_opens_at_launch_until_it_is_seen_and_not_in_a_smoke_test()
     {
-        Assert.True(WelcomeViewModel.OpensAtLaunch(seen: false, automated: false));
-        Assert.False(WelcomeViewModel.OpensAtLaunch(seen: true, automated: false));
-        Assert.False(WelcomeViewModel.OpensAtLaunch(seen: false, automated: true));
-
         using var h = new AppHarness(English.Instance).Started();
+        Assert.Equal(OwnDialog.None, new ByItself(h.S, automated: true).Next);
         var opened = 0;
         h.App.Welcome.Requested += () => opened++;
-        h.App.Welcome.StartIfDue(automated: true);
-        Assert.Equal(0, opened);
-        h.App.Welcome.StartIfDue(automated: false);
+        Assert.Equal(OwnDialog.WelcomeGuide, h.App.ByItself.Next);
+        h.App.ByItself.Open();
         Assert.Equal(1, opened);
 
         h.Emit(new CoreEvent.Settings(AppSettings.Default with { WelcomeSeen = true }));
-        h.App.Welcome.StartIfDue(automated: false);
-        Assert.Equal(1, opened);
+        Assert.NotEqual(OwnDialog.WelcomeGuide, new ByItself(h.S, automated: false).Next);
         h.App.Welcome.Show(); // Settings › About › Welcome Guide…
         Assert.Equal(2, opened);
     }

@@ -5,6 +5,177 @@ the hand-written `Jellyfesh.Ffi` binding ([`ffi.md`](ffi.md)). Windows 10 1809
 or later; Mica on Windows 11. Everything except XAML and WinUI builds and is
 tested on any OS.
 
+## v0.1.2: one shape for every button, lyrics that stay still, and new parts
+
+### One shape for every button
+
+[`ui.md`](ui.md), "Buttons (v0.1.2)", has the design: one shape and one size for each kind.
+
+* **`Styles/Buttons.xaml` is the one place.** Its head comment lists every kind: capsules for
+  words, circles for icons, a capsule track with a capsule thumb for choices, and an implicit style
+  that makes every `ComboBox` a capsule. A view names a kind and gives no height, width, padding,
+  radius, type or icon size. An icon (`Controls/StrokeIcon`) takes its size from its button's kind
+  (`StrokeIcon.Drawing`, set by the style). `ButtonStylesTests` reads the XAML: the sizes against the
+  design's table, every button of the views and of the code by its kind, and that every `Jf*` and
+  `Icon*` key the app names exists, which otherwise shows only when the page opens.
+* **Touch.** `Controls/TouchReach` in the templates gives a finger 44 epx where the shape is
+  smaller. WinUI's own help for touches beside a control works only in a CoreWindow, not in a
+  desktop app. It is there only on PCs with a touch screen, and outside the rounded element, which
+  clips its children.
+* **Why there were ovals.** `Theming/Corners` kept what it knew about an element in a table keyed by
+  the element's managed wrapper. .NET collects the wrapper of an element nothing in the app refers
+  to (no `x:Name`, no `x:Bind`); after that the next change of size drew the 999 it was given, which
+  WinUI turns into an ellipse. Named and bound buttons kept their wrapper and their capsule. Now the
+  element's own handlers hold it. Do not key state by a wrapper: put it in an attached property or
+  in a handler the element holds.
+* **The guard.** The smoke test (`Shell/SmokeShapes`) collects garbage before each page is laid out,
+  resizes the window, walks everything that is drawn and fails when a corner reaches further across
+  than down (`Drawing/CornerFit.IsRound`), naming the element. A square with too large a radius is a
+  circle and passes. It looks at the focus rings too: WinUI's radio buttons keep theirs 7 epx away at the
+  sides and 3 above and below, an oval around a circle, so every style of one sets `FocusVisualMargin`.
+* **A style of a WinUI control has a template or a `BasedOn`.** One with neither falls back to the look
+  the control had before WinUI 2.6: a switch 154 epx wide with a thick edge, a grid with 10 epx below its
+  rows. `ButtonStylesTests` holds every style to it, and looks for every design token the app names.
+* **A shelf** of covers is a `JfShelfStyle`: it begins 4 epx before and above them, or its edge would cut the
+  focus ring, which WinUI draws 3 epx around a tile.
+* **A setting whose control is wide** is a `SettingRow` (`Controls/Primitives.cs`): the control at the
+  row's end, or under the words where that would leave them less than 200 epx.
+* **What WinUI draws itself** follows the theme: switches, round marks, check boxes, sliders and
+  progress take the accent (`ThemeBrushes`), dialogs are the app's sheet with its buttons
+  (`Styles/Dialogs.xaml`: WinUI's own template fills the button Enter presses, a Cancel too, with an
+  accent rectangle no resource changes), the title bar's Back is the app's round button (WinUI looks
+  its style up as `TitleBarBackButtonStyle`) and shows while there is a page to go back to. A dialog opens in a
+  popup, which has Windows' appearance and accent: `ShellPlatform.ShowAsync` gives it the window's theme and
+  the same colours (`ThemeBrushes.ApplyToControls`).
+* **What an `x:Bind` function is given is never null.** The code the XAML compiler makes does not call the
+  function again when its argument becomes null, so a note that went left its line behind, empty. A view model
+  says an empty string there, or has a bool beside it; `BindingsTests` looks at every use.
+* **Windows' own text size** makes every font larger, small ones more than large ones, and leaves a line's height as
+  it was set. Where one is set (the lyrics, the mini player's lines) it is for the font as it shows
+  (`Theming/TextScale`, `Drawing/TextSizes`).
+* **Notices** (`Views/NoticePanel`) stand on the app's glass in the middle of the title bar's row,
+  clear of titles and buttons (under the top bar, and under the title bar when there is less than 240 epx
+  between its buttons), whatever they say, in place of the coloured InfoBars. A source's list on its way uses
+  the same panel (below). **Switches** are rows (`Controls/SwitchRow`): what it does on the left, the switch at the end.
+* **The sidebar's rows** (`Drawing/SidebarRows`) are one distance apart, Open Files… and Settings
+  too, and get lower together in a low window so that every place stays in sight; lower still what
+  shows of the places ends with a whole row.
+
+### Lyrics that stay still
+
+* **One layout.** `Controls/SungText` is the text of a line wherever one shows. One `TextBlock` lays
+  it out, sung or not; being sung is colour only. What is sung and what is to come are
+  `TextHighlighter`s in that block, which change nothing of its layout. The word being sung is left
+  out of it (a transparent highlighter) and drawn by copies of the same block, clipped to their side of the edge;
+  a compositor animation slides the clips. Where the word stands comes from
+  `TextPointer.GetCharacterRect` (`Drawing/LyricText`: which characters are a word's, its part in each row,
+  which way it fills). v0.1.1 swapped the line for one block per word, whose trailing spaces a text
+  block's measure leaves out: words ran together, the line broke elsewhere and covered its translation.
+* **Changes of colour** cross over in dur-2: the text in its old colours fades out while it fades in
+  in the new ones, one opacity animation each.
+* **What is current**, in the pauses too, is the core's rule (`ILyricsCursor.Place`).
+* **The edges** fade into the backdrop (`Controls/EdgeFade`): the backdrop is drawn once more over
+  the pane's top and bottom (`CompositionVisualSurface`), through a gradient mask. The text
+  itself never goes through a picture, so it stays crisp at every scale and scrolls as before. The pages
+  go away behind the player bar the same way (`MainWindow`, `PageEdges`).
+* **Gradual Change** (ADR-0051; Settings › Appearance › Lyrics, a tried look, on by default): a line's
+  colours change over 600 ms instead of dur-2, a word fills with an edge of 0.8 em (`SungText.Edge`:
+  a few more copies of the block, each in one step of the colour, whose clips slide together), and the
+  lines fade out over 24 % of the pane at its top and bottom instead of 12 %. The lyrics bar, the mini player
+  and Desktop Lyrics follow it for the word's edge. `LyricsLook` has the three rules.
+* **Desktop Lyrics' window** can be sized and has no title bar: Windows would keep the upper edge of its frame in
+  sight, a strip without glass (`Platform/TopFrame` gives it to the content). Its content has the app's
+  `RequestedTheme`, as every window beside the app's needs one: the lines have the app's colours, and the glass
+  is Windows' light or dark otherwise.
+* **The next song's lyrics** may come up to a minute after it has begun (ADR-0053). Until the slice has
+  the song's `uid` the pane is empty (`LyricsPresenter.IsWaiting`): the last song's lines are gone, and
+  "No Lyrics" shows only once it is known.
+* **A line is a button** (`Controls/LyricLineView`): it plays from there, also when paused, and
+  brings the lyrics back to the music. A press that moves more than 6 epx is no click. Tab comes to
+  the line being sung, the arrows go from line to line, Enter plays from it, and a click takes no
+  focus, so Space goes on playing and pausing.
+* **The smoke test** (`Shell/SmokeLyrics`) plays a song with everything lyrics can have, takes a
+  picture of each state, and fails when a line's height or letters move while it is sung, when a drag
+  plays, or when a click or Enter does not play from its line. It points, clicks and types with the
+  desktop's own mouse and keyboard (`Shell/SmokeDesktop`).
+
+### The places in a top bar or an icon rail, and Compact Home (ADR-0050)
+
+* **`ViewModels/ShellLayout`** says where the places are: the phone's tabs under 761 epx, else what
+  Settings › Appearance › Layout › Navigation says, tried like every look. `MainWindow.ApplyLayout` follows.
+* **The title bar is the app's own element** (`SetTitleBar`): WinUI makes it the window's caption, so
+  what takes the pointer in it is told to `InputNonClientPointerSource` as passthrough regions
+  (`Shell/TitleRegions`), again after every layout that moves one, and no longer once the window closes.
+* **The top bar** (`Views/TopBar`) stands in the title bar's row, short of Windows' caption buttons. What
+  fits is `Drawing/TopBarFit`'s: the field gives up width first, then the names fold away, all at once,
+  then the icons and their targets get smaller. With the caption buttons beside it the names need a window
+  of about 1,450 epx in English. Back (dimmed when there is no page to go back to) and Refresh are in it.
+* **The icon rail** is the sidebar's panel, 68 epx wide, with the places as circles.
+* **Compact Home** (`Controls/CompactShelf`): a `GridView` of small rows filled column by column;
+  `Drawing/CompactGrid` says how many columns and rows. The smoke test counts that each row shows.
+* **Now Playing in a low window**: the artwork gives way until two lines of title, the artist and the
+  heart have their room (`Drawing/NowPlayingStage`).
+
+### The mini player's window (ADR-0049)
+
+* **A window of its own** (`Shell/MiniPlayerWindow`, `Views/MiniPlayerView`) in place of v0.0.8's compact
+  overlay. The app's window is minimised meanwhile, so that its button and its thumbnail buttons stay in
+  the taskbar; clicking that button brings it back and closes the mini player. Closed by the person with
+  Open When the Window Is Closed on, closing the mini player quits.
+* **Clean edges.** The window draws nothing of its own (`Platform/ClearWindow`): a `SystemBackdrop` that
+  draws nothing, no frame (`WM_NCCALCSIZE`: a tool window keeps 3 px of one otherwise), an erased background with
+  no opacity, and blur behind an empty region. What shows is XAML: acrylic in the shape
+  (`SystemBackdropElement`), Rounded, Square, Capsule or a circle, anti-aliased. The clear corners still take a
+  click, and there is no shadow. A backdrop of one's own overrides `OnDefaultSystemBackdropConfigurationChanged`:
+  WinUI's fails without a target when the theme or the active window changes, and that ends the app.
+* **Its lengths** are the core's (`Core/MiniWindow`, checked against the contract); `Drawing/MiniPlaces`
+  says where its parts stand, `MiniEdge` what a drag at its edge does, `MiniDesktop` where it opens on
+  which display and at which scale, `EdgeHiding` when it slides past the screen's edge and comes back at
+  its tab: at an edge it came to by itself (it opened there, or its display went) it shows until the person
+  has been at it. It keeps its place in the device's preferences.
+* **Its lines** are 1.2 em high, as the core's rooms are made for them; with Windows' larger text the line being
+  sung takes the artist's place, and larger still the title is alone (`MiniPlaces.LinesIn`).
+* **One menu** (`Shell/MiniPlayerMenu`) with Settings' choices (`MiniWindowViewModel`).
+
+### The shortcut keys (ADR-0052)
+
+See "Keys". Customize's rows are fields of the kind `Shortcut` in its settings form
+(`Settings/ShortcutField`): one listens at a time (`ShortcutRecorder`), the window gives it every key
+press, and the core says what comes of each. A click elsewhere, the window losing the focus and leaving the
+page or its section stop it.
+
+### What opens by itself
+
+`ViewModels/ByItself` has the order: the welcome guide until it has been seen, the plugin guide once
+after it (ADR-0048), Sign In This Device while the core prompts for it (ADR-0054). `MainWindow` opens the next
+one when it is free: 400 ms after it has loaded, a dialog or a file picker has gone, or the core has something
+new, and not under the opening animation, in the mini player, or while Now Playing is on its way. None opens
+in a smoke test, which opens each as a step.
+
+* **Enter goes on from both guides** (`DialogParts.BeginAt`): WinUI gives a dialog's first focus to the first thing
+  in it that takes it, a link or Skip, as the dialog's parts load. That is before `Opened` or after it, so the
+  focus is led to Continue on its way instead of moved in `Opened`.
+* **The plugin guide** (`Views/PluginGuideDialog`): its controls are bound to a `SettingsViewModel` of its
+  own, so they are Settings'. WinUI has one `ContentDialog` at a time, so the guide steps aside for a
+  sign-in or the question about unofficial plugins and comes back as it was (`ShellPlatform.ShowGuideAsync`).
+* **Sign In This Device** (`ProDialogs.ShowSignInAsync`, `SignInDeviceViewModel`): closing it in any way is
+  Not Now. When it opened by itself it takes no Enter in its first second.
+
+### The opening animation (ADR-0047)
+
+`Controls/OpeningCover` over the whole window: composition visuals in the icon's own canvas (ellipse and
+line geometries whose ends are trimmed), every part started at once with its own delay, so that loading does
+not make it stutter. `Drawing/Opening.cs` has what is worked out of the `opening` tokens and the name's
+outlines, which a test holds to `design/brand/wordmark` (WinUI's SVG images do not draw its mask). The
+core's settings are read before the window shows, so no copy of them is kept for the start. Not in smoke
+tests but as a step of their own.
+
+### Long lists from busy sources (ADR-0053)
+
+`GatheringViewModel` words the notice of a source's list ([`busy-sources.md`](busy-sources.md)): the count
+with Cancel, under it what the list waits for, and when it ended early how many songs are in the queue, with
+Load the Rest. That one goes by itself after 10 s, unless the pointer or the focus is on it.
+
 ## v0.1.1 hotfix: icons, corners, Home and a quicker start
 
 From the owner's screenshots of v0.1.1 on Windows, and macOS's code, the visual reference:
@@ -24,8 +195,9 @@ From the owner's screenshots of v0.1.1 on Windows, and macOS's code, the visual 
   but a square was a flat ellipse whose clip cut what was inside (the Theme and Backdrop tiles,
   the Customize… row's highlight, the quality badge, the seek line). `th:Corners.Fit="True"` keeps
   the radius an element is given and draws at most half its shorter side, as SwiftUI does: the
-  styles with large radii set it, as do the templates' full-radius parts and the pages' pills
-  and badges. A portable test checks that every full radius in the XAML is fitted.
+  styles with large radii set it, as do the templates' full-radius parts and the pages'
+  badges. A portable test checks that every full radius in the XAML is fitted. (How it could still
+  draw ovals: v0.1.2, above.)
 * **Settings › Appearance as on macOS** (the details the Linux and web apps settled too): Theme
   and Now Playing Backdrop are pictures (72 by 48, r-md) in rings (`Controls/ChoiceRing`, r-lg,
   line-soft, the accent and 2 epx when chosen; nothing changes under the pointer) with their
@@ -118,7 +290,7 @@ the strings it has; Home's sections are read at once.
   the device button opens **Devices** (`Remote { Refresh }` as it opens, each device with its
   kind's icon, the playing one checked, choosing one sends `Transfer`); More holds Open in {Service}
   and **Stop Controlling** (`End`). Lyrics say "Lyrics aren't shown while {Service} plays.", Queue
-  "Up Next is in {Service}."; a session that ends with an error says so once in the notice bar. A
+  "Up Next is in {Service}."; a session that ends with an error says so once in a notice. A
   remote source's songs have no Play Next, Play Last or Add to Playlist….
 * **Luminous** (the owner's direction C): the field with four larger glows at
   `field.aurora-strength` (`Drawing/AuroraField.cs`) behind every page and the navigation pane,
@@ -168,12 +340,7 @@ the app only draws them.
   Playing), shuffle, previous, play, next and repeat above the seek bar, and
   the quality badge (its menu: the format line and Streaming Quality's
   levels, ADR-0026 §3), Lyrics, Queue and the volume. The mini player
-  (Ctrl+M, `Views/CompactPlayer.xaml`, ADR-0026 §4) turns the window into a
-  small player, Windows' compact overlay while Keep on Top is on, with the
-  lyrics bar's line when Show Lyrics Line is on and the same straight line
-  along the top of its glass; with Open When the Window Is Closed, closing the
-  window while music plays leaves the mini player. The smoke test opens and
-  closes it.
+  (ADR-0026 §4) has a window of its own since v0.1.2 (above).
 * **Now Playing:** the artwork scales to 0.88 while paused and springs back
   (dur-3 Spring); play and pause morph; the artwork grows from the mini
   player's or the bar's through a connected animation where the toolkit
@@ -407,7 +574,7 @@ key a definition. The XAML compiler itself first runs on Windows in CI.
 
 Inside the app: `App.xaml.cs` and `Program.cs` (single instance, start-up),
 `MainWindow` (title bar, navigation, the Misty field, the mini player capsule
-or the player bar, Now Playing, the compact mini player, notices, keys),
+or the player bar, Now Playing, notices, keys, what opens by itself),
 `Views/` (pages, the player bar, Now Playing, lyrics, queue, settings,
 sign-in), `Controls/` (seek bar, lyric line, play/pause and level glyphs,
 album tile, track number cell, theme previews, composition motion helpers,
@@ -600,7 +767,8 @@ later start through the single-instance redirect. Other safety nets:
 **`Jellyfesh.exe --smoke-test`** starts the core and the main window, waits for
 its first frames, opens every section (Home, Albums, Artists, Songs, Playlists,
 Favourites, Downloads, Search, Sources, Settings), each loaded and drawn, opens
-and closes the mini player, closes the
+and closes the welcome guide, the plugin guide's pages, the opening animation and
+the mini player, closes the
 window (which shuts the core down) and exits. It registers its own
 single-instance key, so a running Jellyfesh never takes it, and shows nothing:
 
@@ -618,7 +786,26 @@ a copy in a folder whose path has spaces and non-ASCII characters, with its
 folders on such paths too, as for a Windows user name that is not ASCII. It
 prints the log after each run and the event log's entries about Jellyfesh after
 a failed one, and keeps the logs in `<WorkDir>\logs`; `-InPlaceOnly` runs only
-the first (the release workflow uses it for the app Setup installed):
+the first (the release workflow uses it for the app Setup installed).
+
+With `-Screenshots` the first run also pictures every step and uses the app as a person does, with
+the desktop's own mouse and keyboard (`Shell/SmokeDesktop`, through `SendInput`: a cursor that
+`SetCursorPos` puts somewhere reaches no window): it opens a place from the top bar and moves the
+window by it, clicks a lyric, moves, locks and closes Desktop Lyrics, plays and pauses in the mini
+player, moves it, drags its edge and its corner, chooses from its menu, hides it at the screen's
+edge and opens Jellyfesh from its cover, and records a shortcut key. A step of Desktop Lyrics or
+the mini player that fails lets the others go on; the run fails at its end and names them all. The
+pictures are read from the screen, since RenderTargetBitmap has none of what only the compositor
+draws. `-SampleMusic` gives it songs, `-Customize` a package of the Customize plugin for the
+shortcut keys: CI packs it from this repository without the release key, so the app takes it as an
+unofficial plugin (only in a run started by hand: it takes minutes). The second run is then in
+Japanese (`JF_SMOKE_LANGUAGE`), on CI with Windows' text at 130 %, and its pictures (`ja-…`) are
+the ones to look at for words that do not fit. A last start is a person's first one, without
+`--smoke-test`: the opening animation and the guides that open by themselves (`start-…`); it has
+to stay, and to end when its window is closed. This build has no plugins of its own, so the rows
+that Settings › Sources and the plugin guide have for a release's are pictured with stand-ins
+(`Shell/SmokeDialogs`). Beside the shapes a run fails for a picture that does not load, a dialog
+that is not in the window, and a switch in another colour than the theme's.
 
 ```powershell
 pwsh platforms/windows/scripts/build.ps1 -Architectures x64
@@ -643,6 +830,9 @@ pwsh platforms/windows/scripts/smoke-test.ps1
   animation over its remaining time, so no app code runs per frame even then.
   The window's monotonic clock is `Stopwatch` with an offset measured once
   against `MonotonicNowNs()` (both count QueryPerformanceCounter ticks).
+* **Pictures** are loaded by file URIs from `FileUris`, never from `Uri.AbsoluteUri`: WinUI reads each escaped
+  byte as a character of its own, so a cover in a folder with a Chinese name or an é (the person's Windows
+  name, for one) would not be found.
 * **Lists.** Albums and playlists are `GridView`s with fixed tile sizes,
   artists, songs and favourites `ListView`s; every row is a placeholder until its
   page of the core's query arrives, and thumbnails are requested at the drawn
@@ -650,11 +840,12 @@ pwsh platforms/windows/scripts/smoke-test.ps1
 * **The lyrics bar** (Show Lyrics Bar, on by default): in the player bar the
   line being sung takes the artist's place under the title, with its
   translation when Show Translations is on. `LyricsBarPresenter` follows the
-  core's `lyrics_bar` rule through the ported `LyricsBars.At` (the active
-  line, or in a gap the last one that started; the next line for Desktop
-  Lyrics): a word-timed line fills word by word in the accent (the artwork's
-  highlight) with the same compositor sweep as Now Playing (`SweptWord`), told
-  again only when the word, the line or the anchor changes.
+  core's `lyrics_bar` rule through the ported `LyricsBars.At` (the line being
+  sung, and in a pause the one sung last, which dims in a long one; the next
+  line for Desktop Lyrics): a word-timed line fills word by word in the accent
+  (the artwork's highlight), drawn as in Now Playing (`SungText`), told again
+  only when the word, the line or the anchor changes. Too long for its row, it
+  fades out at the end; a line that is lit as a whole ends with "…".
 * **Desktop Lyrics** (Settings › Appearance › Lyrics, or the player's More
   menu): a window of its own on acrylic at the bottom of the screen, always on
   top and out of Alt+Tab (`OverlappedPresenter.CreateForToolWindow`,
@@ -695,10 +886,7 @@ pwsh platforms/windows/scripts/smoke-test.ps1
   Heavy 800; Bold by default); the current line and its sung words light up in
   the highlight (ink-90 for Artwork, as before; the accent text colour; or the
   plugin's colour), and the lyrics bar and Desktop Lyrics, which light words in
-  the accent, take a colour of the look's own; in a customized look the
-  current line glows in that colour (`TextGlow`: a composition drop shadow
-  shaped by the text's alpha mask, behind the text; for word-timed lines it
-  sits inside each word's sweep clip, so it follows the sweep). Now Playing on
+  the accent, take a colour of the look's own. Now Playing on
   windows of 760 epx and more: Stage is the v0.0.6 layout; Artwork shows a
   large cover (520 epx, 440 on medium windows) with the line being sung under
   it in place of the Lyrics pane (Queue, Info and Comments keep the stage);
@@ -766,36 +954,31 @@ pwsh platforms/windows/scripts/smoke-test.ps1
 
 ## Keys
 
-The keys every Jellyfesh app shares ([`ui.md`](ui.md), "Keyboard"):
+The app has no table of keys: the core has them, with the ones recorded in Customize
+(ADR-0052; [`shortcut-keys.md`](shortcut-keys.md)). Settings › About › Keyboard Shortcuts
+and the menus show what the look lists.
+
+A press goes to the core as it wants it (`Platform/Keys`, `ViewModels/KeyPresses`: the key without
+what the keyboard's layout makes of it with Shift or AltGr), once: keys with Ctrl or Alt, the F keys
+and the arrows with Shift before the focused control sees them (`PreviewKeyDown`), so a list or a slider
+does not take them, and the rest after it (`KeyDown`), so a focused button or list keeps its own Space.
+`ViewModels/ShortcutActions` carries the command out. While a text field has the focus only the
+keys that work there too count, which the core knows. The mini player's window gives its keys to
+the same place.
+
+**The focus goes with the page.** When a page opens, or comes back with no card to go back to, it takes the
+focus that the page before it had (`JfPage.TakeFocus`), without a ring: Space goes on playing and pausing, Tab
+goes to the page's first control, and a screen reader says its title. Windows would give the focus to the
+window's first button, Back, for Space to press.
+
+These stay the app's own:
 
 | Key | Action |
 | --- | --- |
-| Space | Play or pause |
-| Ctrl+Right / Ctrl+Left | Next / previous song |
-| Shift+Right / Shift+Left | Skip 5 seconds forward / back |
-| Ctrl+Up / Ctrl+Down | Volume up / down |
-| Ctrl+F | Search |
-| Esc | Back (closes Now Playing first) |
-
-None of them acts while a text box has focus, in the window or in a dialog.
-The arrow keys are read before the focused control (`PreviewKeyDown` on the
-window's root), so a list or slider with focus does not take them; Space
-leaves a focused button or list its own Space. The Groove and Windows Media
-Player keys that reuse none of these stay:
-
-| Key | Action |
-| --- | --- |
-| Ctrl+P | Play or pause |
-| Ctrl+B | Previous |
-| Ctrl+E | Search |
-| Ctrl+H / Ctrl+T | Shuffle / repeat |
-| F8 / F9 / F10 | Mute / volume down / volume up |
-| Ctrl+L | Open or close Now Playing |
-| Ctrl+M | The mini player (above other windows while Keep on Top is on) and back |
-| Alt+Left, mouse back | Back |
-| Ctrl+R, F5 | Refresh the page shown (the title bar's Refresh button; ADR-0044) |
+| The keyboard's and the mouse's Back | Back |
 | Alt+Up / Alt+Down, Delete | Move or remove the selected queue or playlist row |
 | Left / Right on the seek bar | Seek 5 s (Page Up / Page Down: 30 s; Home / End: start / end) |
+| Up / Down in the lyrics, Enter | From line to line; play from the line |
 
 Media keys reach the app through the media transport controls.
 

@@ -170,9 +170,20 @@ public sealed partial class SettingsViewModel : PageViewModel
     [NotifyPropertyChangedFor(nameof(PanelMaterialSolidOnly))]
     private bool _reduceEffects;
 
+    [ObservableProperty]
+    private bool _openingAnimation = true;
+
     /// <summary>Settings › Appearance › Transparency › Panel Material (v0.0.10): Solid (the default) or Frosted.</summary>
     [ObservableProperty]
     private PanelMaterial _panelMaterial;
+
+    /// <summary>Settings › Appearance › Layout › Navigation (ADR-0050): where the places are in a wide window.</summary>
+    [ObservableProperty]
+    private Navigation _navigation;
+
+    /// <summary>Settings › Appearance › Layout › Home (ADR-0050).</summary>
+    [ObservableProperty]
+    private HomeLayout _homeLayout;
 
     /// <summary>Settings › Appearance › Transparency › Glass Style (ADR-0039, Jellyfesh Pro): its index in <see cref="GlassStyles.All"/>.</summary>
     [ObservableProperty]
@@ -207,6 +218,10 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     [ObservableProperty]
     private bool _showRomanization;
+
+    /// <summary>Gradual Change (ADR-0051): lines brighten and dim slowly, words fill with a soft edge, lines fade out over more of the pane.</summary>
+    [ObservableProperty]
+    private bool _lyricsGradual = true;
 
     /// <summary>Show Lyrics Bar: the line being sung in the player bar.</summary>
     [ObservableProperty]
@@ -327,10 +342,9 @@ public sealed partial class SettingsViewModel : PageViewModel
     /// <summary>Output devices live on the player (the same list as Now Playing's picker).</summary>
     public PlayerViewModel Player { get; }
 
-    /// <summary>About › Keyboard Shortcuts: the keys every desktop app shares (docs/ui.md, "Keyboard").</summary>
-    public IReadOnlyList<KeyboardShortcut> Shortcuts => _shortcuts ??= KeyboardShortcuts.All(S.L);
+    /// <summary>About › Keyboard Shortcuts: the keys there are now (ADR-0052), a recorded one too.</summary>
+    public IReadOnlyList<KeyboardShortcut> Shortcuts => KeyboardShortcuts.All(S.Hub.State.Look, S.L);
 
-    private IReadOnlyList<KeyboardShortcut>? _shortcuts;
 
     public ObservableCollection<AppIconChoice> Icons { get; } = [];
 
@@ -372,6 +386,13 @@ public sealed partial class SettingsViewModel : PageViewModel
     /// <summary>Looks being tried from Appearance or Customize (ADR-0046): the bar with Undo and Keep.</summary>
     public TrialViewModel Trial { get; }
 
+    /// <summary>Another section or another page: looks tried here and not kept go (ADR-0046), and a row that listened for a key stops (ADR-0052).</summary>
+    public void Leave()
+    {
+        S.Recorder.Stop();
+        Trial.Leave();
+    }
+
     /// <summary>Check for Updates (About, direct downloads).</summary>
     public UpdatesViewModel Updates { get; }
 
@@ -391,6 +412,9 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     /// <summary>Fluid Motion shows while Fluid is drawn: with Pro, or while it is tried (ADR-0046).</summary>
     public bool ShowFluidMotion => S.Hub.State.Look.Backdrop == NowPlayingBackground.Fluid;
+
+    /// <summary>Raised when Opening Animation was turned on: the window plays it once.</summary>
+    public event Action? OpeningRequested;
 
     /// <summary>Raised by Customize… to show Settings › Extensions.</summary>
     public event Action? ExtensionsRequested;
@@ -491,6 +515,7 @@ public sealed partial class SettingsViewModel : PageViewModel
 
         if (changes.HasFlag(SliceChange.Look))
         {
+            OnPropertyChanged(nameof(Shortcuts)); // a key recorded in Customize
             OnPropertyChanged(nameof(ShowFluidMotion));
         }
 
@@ -603,7 +628,21 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     partial void OnReduceEffectsChanged(bool value) => Change(s => s with { ReduceEffects = value });
 
+    /// <summary>Opening Animation (ADR-0047): applied at once; turned on, it plays, so the person sees what they turned on.</summary>
+    partial void OnOpeningAnimationChanged(bool value)
+    {
+        Change(s => s with { OpeningAnimation = value });
+        if (value && !_syncing)
+        {
+            OpeningRequested?.Invoke();
+        }
+    }
+
     partial void OnPanelMaterialChanged(PanelMaterial value) => TryLooks(s => s with { PanelMaterial = value });
+
+    partial void OnNavigationChanged(Navigation value) => TryLooks(s => s with { Navigation = value });
+
+    partial void OnHomeLayoutChanged(HomeLayout value) => TryLooks(s => s with { HomeLayout = value });
 
     partial void OnLyricsSizeIndexChanged(int value) => TryLooks(s => s with
     {
@@ -620,6 +659,8 @@ public sealed partial class SettingsViewModel : PageViewModel
     partial void OnShowTranslationChanged(bool value) => TryLooks(s => s with { ShowTranslation = value });
 
     partial void OnShowRomanizationChanged(bool value) => TryLooks(s => s with { ShowRomanization = value });
+
+    partial void OnLyricsGradualChanged(bool value) => TryLooks(s => s with { LyricsGradual = value });
 
     partial void OnShowLyricsBarChanged(bool value) => TryLooks(s => s with { ShowLyricsBar = value });
 
@@ -787,7 +828,7 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     private async Task ConfirmUnofficialAsync()
     {
-        if (await S.Platform.ConfirmAsync(S.L.Get("Community_Title"), S.L.Get("Community_Disclosure"), S.L.Get("Community_Accept"), S.L.Get("Action_Cancel")))
+        if (await S.Platform.ConfirmAsync(S.L.Get("Community_Title"), S.L.Get("Community_Disclosure"), S.L.Get("Community_Accept"), S.L.Get("Action_Cancel"), deletes: false))
         {
             S.Send(new CoreCommand.AllowCommunityPlugins());
         }
@@ -1014,6 +1055,8 @@ public sealed partial class SettingsViewModel : PageViewModel
             GlassStyleIndex = Math.Max(0, GlassStyles.All.ToList().IndexOf(s.GlassStyle));
             FluidMotionIndex = Math.Max(0, FluidMotions.All.ToList().IndexOf(s.FluidMotion));
             PanelMaterial = s.PanelMaterial;
+            Navigation = s.Navigation;
+            HomeLayout = s.HomeLayout;
             HueFromArtwork = s.HueSource is HueSource.Artwork;
             var lookEchoes = Environment.TickCount64 - _lastLookEditMs <= EchoGuard.TotalMilliseconds;
             if (s.HueSource is HueSource.Fixed f && !lookEchoes)
@@ -1028,6 +1071,7 @@ public sealed partial class SettingsViewModel : PageViewModel
             }
 
             ReduceEffects = s.ReduceEffects;
+            OpeningAnimation = s.OpeningAnimation;
             LyricsSizeIndex = s.LyricsSize switch
             {
                 LyricsSize.Small => 0,
@@ -1038,6 +1082,7 @@ public sealed partial class SettingsViewModel : PageViewModel
             SelectedIcon = Icons.FirstOrDefault(i => i.Id == s.AppIcon) ?? Icons[0];
             ShowTranslation = s.ShowTranslation;
             ShowRomanization = s.ShowRomanization;
+            LyricsGradual = s.LyricsGradual;
             ShowLyricsBar = s.ShowLyricsBar;
             DesktopLyrics = s.DesktopLyrics;
             CanInstallPlugins = state.Sources.CanInstallPlugins;
@@ -1184,6 +1229,14 @@ public sealed partial class PluginViewModel(ShellServices s, SettingsViewModel o
 
     public bool IsOfficial => Info?.Badge == PluginBadge.Official;
 
+    /// <summary>Its icon as a URI an image loads; without one it has the glyph of its kind.</summary>
+    public string? IconUri => Info?.Icon is { } icon ? FileUris.From(icon) : null;
+
+    public bool HasIcon => IconUri is not null;
+
+    /// <summary>Enabled can be switched: an unofficial one follows Allow Unofficial Plugins (ADR-0033).</summary>
+    public bool CanSwitch => IsOfficial || s.Hub.State.Settings.AllowCommunityPlugins;
+
     /// <summary>"Official" or "Community · unofficial".</summary>
     public string BadgeLabel => s.L.Get(IsOfficial ? "Source_Official" : "Source_Community");
 
@@ -1210,10 +1263,10 @@ public sealed partial class PluginViewModel(ShellServices s, SettingsViewModel o
     public bool CanAddAccount => HasAccounts && AddAccountActions.Count > 0;
 
     /// <summary>"A newer version ({update}) is in Jellyfesh's Community Plugins.", on its card (v0.0.10).</summary>
-    public string? UpdateNotice => Info is { } info ? SourceOffers.UpdateNotice(info, s.L) : null;
+    public string UpdateNotice => Info is { } info ? SourceOffers.UpdateNotice(info, s.L) : string.Empty;
 
     /// <summary>Download, which opens the Community Plugins; no button without their address.</summary>
-    public bool CanDownloadUpdate => UpdateNotice is not null && SourceOffers.CommunityPluginsUrl(s.Hub.State.Sources) is not null;
+    public bool CanDownloadUpdate => UpdateNotice.Length > 0 && SourceOffers.CommunityPluginsUrl(s.Hub.State.Sources) is not null;
 
     [RelayCommand]
     private void DownloadUpdate() => ItemLinks.Open(s, SourceOffers.CommunityPluginsUrl(s.Hub.State.Sources));
@@ -1241,8 +1294,9 @@ public sealed partial class PluginViewModel(ShellServices s, SettingsViewModel o
     /// <summary>Its settings are saved with Save: every plugin but an appearance one.</summary>
     public bool SavesSettings => !TriesSettings;
 
-    internal void Update(PluginInfo info, TrialState? trial = null)
+    public void Update(PluginInfo info, TrialState? trial = null)
     {
+        ArgumentNullException.ThrowIfNull(info);
         _syncing = true;
         Info = info;
         IsEnabled = info.Enabled;
@@ -1297,7 +1351,9 @@ public sealed partial class PluginViewModel(ShellServices s, SettingsViewModel o
             Watch(old, false);
         }
 
+        s.Recorder.Stop();
         Form = form;
+        MakeShortcuts(form);
         _triedJson = null;
         if (Info is { } info && TrialRules.TriesSettings(info))
         {
@@ -1364,6 +1420,65 @@ public sealed partial class PluginViewModel(ShellServices s, SettingsViewModel o
         _triedJson = json;
         _lastEditMs = Environment.TickCount64;
         s.Send(new CoreCommand.TryPluginSettings(info.Id, json));
+        ShowShortcuts(form);
+    }
+
+    // ---- shortcut keys (ADR-0052) ----
+
+    /// <summary>The rows of the form's shortcut settings: what the core says of the keys pressed in them goes into the form, and is tried.</summary>
+    private void MakeShortcuts(PluginSettingsForm form)
+    {
+        if (Info is not { } info || !form.Fields.Any(f => f.Kind == SettingFieldKind.Shortcut))
+        {
+            return;
+        }
+
+        foreach (var field in form.Fields.Where(f => f.Kind == SettingFieldKind.Shortcut))
+        {
+            field.Shortcut = new ShortcutField(
+                field.Label,
+                s.L,
+                s.Recorder,
+                (command, choice) => s.Core.ChooseShortcut(info.Id, form.ToJson(), command, choice),
+                changes => ChangeShortcuts(form, changes),
+                command => form.Fields.FirstOrDefault(f => f.Shortcut?.Shortcut?.Command == command)?.Label ?? KeyboardShortcuts.Name(command, s.L));
+        }
+
+        ShowShortcuts(form);
+    }
+
+    /// <summary>Every row's keys with the form's settings: a key taken from one command changes another's row too.</summary>
+    private void ShowShortcuts(PluginSettingsForm form)
+    {
+        if (Info is not { } info || !form.Fields.Any(f => f.Shortcut is not null))
+        {
+            return;
+        }
+
+        var rows = s.Core.PluginShortcuts(info.Id, form.ToJson()).ToDictionary(r => r.Setting, r => r.Shortcut, StringComparer.Ordinal);
+        foreach (var field in form.Fields)
+        {
+            if (field.Shortcut is { } row)
+            {
+                row.Shortcut = rows.GetValueOrDefault(field.Name);
+            }
+        }
+    }
+
+    /// <summary>The changes a key makes, all at once: one of them may take the key from another command.</summary>
+    private void ChangeShortcuts(PluginSettingsForm form, IReadOnlyList<ShortcutChange> changes)
+    {
+        _syncing = true;
+        foreach (var change in changes)
+        {
+            if (form.Fields.FirstOrDefault(f => f.Name == change.Setting) is { } field)
+            {
+                field.Text = change.Value;
+            }
+        }
+
+        _syncing = false;
+        TrySettings();
     }
 
     /// <summary>

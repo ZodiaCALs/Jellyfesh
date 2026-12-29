@@ -218,6 +218,45 @@ internal sealed class FakeCore : ICoreClient
         return EditTemplate(template, edit);
     }
 
+    /// <summary>What MiniWindowDock answers: nothing unless a test says otherwise (the core's own tests hold the geometry).</summary>
+    public Func<WindowRect, IReadOnlyList<WindowScreen>, WindowDock?> Dock { get; set; } = (_, _) => null;
+
+    public MiniWindow MiniWindowSized(MiniWindow window, float width, float height) => window with
+    {
+        Width = Math.Clamp(width, window.Limits.MinWidth, window.Limits.MaxWidth),
+        Height = Math.Clamp(height, window.Limits.MinHeight, window.Limits.MaxHeight),
+    };
+
+    public WindowDock? MiniWindowDock(WindowRect window, IReadOnlyList<WindowScreen> screens) => Dock(window, screens);
+
+    public WindowRect MiniWindowFirstPlace(float width, float height, WindowScreen screen) =>
+        new(screen.Work.X + screen.Work.Width - width - 24, screen.Work.Y + 24, width, height);
+
+    public WindowRect MiniWindowResized(WindowRect window, float width, float height, IReadOnlyList<WindowScreen> screens) =>
+        window with { Width = width, Height = height };
+
+    /// <summary>What ShortcutFor answers: no command unless a test gives its keys.</summary>
+    public Func<PressedKey, bool, ShortcutCommand?> Shortcuts { get; set; } = (_, _) => null;
+
+    public ShortcutCommand? ShortcutFor(PressedKey press, bool typing) => Shortcuts(press, typing);
+
+    /// <summary>What PluginShortcuts answers for the settings the form has: no row unless a test gives some.</summary>
+    public Func<string, string, IReadOnlyList<ShortcutRow>> ShortcutRows { get; set; } = (_, _) => [];
+
+    public IReadOnlyList<ShortcutRow> PluginShortcuts(string plugin, string settingsJson) => ShortcutRows(plugin, settingsJson);
+
+    /// <summary>What ChooseShortcut answers.</summary>
+    public Func<string, ShortcutCommand, ShortcutChoice, ShortcutAnswer> ShortcutAnswers { get; set; } = (_, _, _) => new ShortcutAnswer.Cancelled();
+
+    /// <summary>Every ChooseShortcut call, in order.</summary>
+    public List<(string Settings, ShortcutCommand Command, ShortcutChoice Choice)> ShortcutChoices { get; } = [];
+
+    public ShortcutAnswer ChooseShortcut(string plugin, string settingsJson, ShortcutCommand command, ShortcutChoice choice)
+    {
+        ShortcutChoices.Add((settingsJson, command, choice));
+        return ShortcutAnswers(settingsJson, command, choice);
+    }
+
     public IReadOnlyList<EqPreset> EqPresets()
     {
         Count();

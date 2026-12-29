@@ -58,6 +58,9 @@ public static class FfiMapping
             F.TrialChange.Translation => M.TrialChange.Translation,
             F.TrialChange.Romanization => M.TrialChange.Romanization,
             F.TrialChange.LyricsBar => M.TrialChange.LyricsBar,
+            F.TrialChange.LyricsGradual => M.TrialChange.LyricsGradual,
+            F.TrialChange.Navigation => M.TrialChange.Navigation,
+            F.TrialChange.HomeLayout => M.TrialChange.HomeLayout,
             _ => M.TrialChange.Plugin,
         }),
         t.Plugin,
@@ -176,7 +179,13 @@ public static class FfiMapping
         F.Event.Trial trial => new M.CoreEvent.Trial(ToModel(trial.Snapshot)),
         F.Event.Refreshed rf => new M.CoreEvent.Refreshed(rf.Request, rf.Message),
         F.Event.CollectionLoading cl => new M.CoreEvent.CollectionLoading(new M.CollectionLoadingUpdate(
-            cl.Update.Request, cl.Update.Loaded, cl.Update.Total, cl.Update.Limit, cl.Update.Done, cl.Update.Capped)),
+            cl.Update.Request, cl.Update.Loaded, cl.Update.Total, cl.Update.Limit, cl.Update.Done, cl.Update.Capped, cl.Update.Notice switch
+            {
+                F.ListNotice.Busy n => new M.ListNotice.Busy(n.Service),
+                F.ListNotice.Unreachable n => new M.ListNotice.Unreachable(n.Service),
+                F.ListNotice.Failed n => new M.ListNotice.Failed(n.Service, n.Error),
+                _ => null,
+            })),
         F.Event.ForYou fy => new M.CoreEvent.ForYou(new M.ForYouSnapshot(
             fy.Snapshot.Version,
             List(fy.Snapshot.Sources, s => new M.ForYouSource(s.Plugin, s.Name, s.Attribution, List(s.Items, ToModel), s.RefreshedAtMs, s.Loading, s.Error)),
@@ -389,7 +398,17 @@ public static class FfiMapping
         ToModel(s.GlassStyle),
         ToModel(s.FluidMotion),
         s.Vinyl,
-        s.WelcomeSeen);
+        s.WelcomeSeen,
+        s.PluginGuideSeen,
+        s.OpeningAnimation,
+        s.Navigation switch
+        {
+            F.Navigation.TopBar => M.Navigation.TopBar,
+            F.Navigation.Rail => M.Navigation.Rail,
+            _ => M.Navigation.Sidebar,
+        },
+        s.HomeLayout == F.HomeLayout.Compact ? M.HomeLayout.Compact : M.HomeLayout.Shelves,
+        s.LyricsGradual);
 
     public static M.NowPlayingBackground ToModel(F.NowPlayingBackground b) => b switch
     {
@@ -703,7 +722,57 @@ public static class FfiMapping
         l.GlassRecipe is null ? null : ToModel(l.GlassRecipe),
         ToModel(l.Backdrop),
         l.Fluid is null ? null : ToModel(l.Fluid),
-        l.Vinyl);
+        l.Vinyl,
+        l.MiniWindow is null ? M.MiniWindow.Default : ToModel(l.MiniWindow),
+        List(l.Shortcuts, ToModel));
+
+    // ---- shortcut keys (ADR-0052): the commands, groups and reasons have the same names in both ----
+
+    public static M.ShortcutCommand ToModel(F.ShortcutCommand c) => Enum.Parse<M.ShortcutCommand>(c.ToString());
+
+    public static F.ShortcutCommand ToFfi(M.ShortcutCommand c) => Enum.Parse<F.ShortcutCommand>(c.ToString());
+
+    public static M.Shortcut ToModel(F.Shortcut s) => new(
+        ToModel(s.Command),
+        s.Group switch
+        {
+            F.ShortcutGroup.View => M.ShortcutGroup.View,
+            F.ShortcutGroup.Go => M.ShortcutGroup.Go,
+            _ => M.ShortcutGroup.Playback,
+        },
+        List(s.Chords, ToModel),
+        s.Changed);
+
+    public static M.ShortcutChord ToModel(F.ShortcutChord c) => new(c.Text, c.Caps, c.WhileTyping);
+
+    public static F.PressedKey ToFfi(M.PressedKey k) => new(k.Key, k.Ctrl, k.Cmd, k.Alt, k.Shift, k.Shifted, k.Latin);
+
+    public static M.ShortcutRow ToModel(F.ShortcutRow r) => new(r.Setting, ToModel(r.Shortcut));
+
+    public static F.ShortcutChoice ToFfi(M.ShortcutChoice c) => c switch
+    {
+        M.ShortcutChoice.Press p => new F.ShortcutChoice.Press(ToFfi(p.Key)),
+        M.ShortcutChoice.NoKey => new F.ShortcutChoice.NoKey(),
+        _ => new F.ShortcutChoice.Reset(),
+    };
+
+    public static M.ShortcutAnswer ToModel(F.ShortcutAnswer a) => a switch
+    {
+        F.ShortcutAnswer.Waiting => new M.ShortcutAnswer.Waiting(),
+        F.ShortcutAnswer.Done d => new M.ShortcutAnswer.Done(List(d.Changes, ToModel)),
+        F.ShortcutAnswer.InUse u => new M.ShortcutAnswer.InUse(ToModel(u.Chord), ToModel(u.By), List(u.Changes, ToModel)),
+        F.ShortcutAnswer.Refused r => new M.ShortcutAnswer.Refused(r.Chord is null ? null : ToModel(r.Chord), r.Reason switch
+        {
+            F.ShortcutRefusal.TextEditing => M.ShortcutRefusal.TextEditing,
+            F.ShortcutRefusal.Navigation => M.ShortcutRefusal.Navigation,
+            F.ShortcutRefusal.System or F.ShortcutRefusal.Browser => M.ShortcutRefusal.System, // no app but the web has a browser's
+            F.ShortcutRefusal.App => M.ShortcutRefusal.App,
+            _ => M.ShortcutRefusal.UnknownKey,
+        }),
+        _ => new M.ShortcutAnswer.Cancelled(),
+    };
+
+    public static M.ShortcutChange ToModel(F.ShortcutChange c) => new(c.Setting, c.Value);
 
     public static M.ProState ToModel(F.ProSnapshot p) => new(
         p.Version,
@@ -890,8 +959,85 @@ public static class FfiMapping
         c.Folder, ToModel(c.Quality), c.AddMissingTags, ToModel(c.Tags ?? new F.DownloadTags()), c.SaveLrcFiles, c.SaveCoverImage,
         c.UseNextTime, c.DontAskAgain);
 
-    public static M.MiniPlayerSettings ToModel(F.MiniPlayerSettings m) =>
-        new(m.KeepOnTop, m.OpenWhenWindowClosed, m.ShowLyricsLine, m.AndroidPip);
+    public static M.MiniPlayerSettings ToModel(F.MiniPlayerSettings m) => new(
+        m.KeepOnTop, m.OpenWhenWindowClosed, m.ShowLyricsLine, m.AndroidPip,
+        ToModel(m.Layout),
+        ToModel(m.Shape),
+        m.Size switch
+        {
+            F.MiniPlayerSize.Small => M.MiniPlayerSize.Small,
+            F.MiniPlayerSize.Large => M.MiniPlayerSize.Large,
+            F.MiniPlayerSize.Custom => M.MiniPlayerSize.Custom,
+            _ => M.MiniPlayerSize.Medium,
+        },
+        m.Width, m.Height, m.HideAtEdge);
+
+    private static M.MiniPlayerLayout ToModel(F.MiniPlayerLayout l) => l switch
+    {
+        F.MiniPlayerLayout.Cover => M.MiniPlayerLayout.Cover,
+        F.MiniPlayerLayout.Bar => M.MiniPlayerLayout.Bar,
+        _ => M.MiniPlayerLayout.Card,
+    };
+
+    private static M.MiniPlayerShape ToModel(F.MiniPlayerShape s) => s switch
+    {
+        F.MiniPlayerShape.Square => M.MiniPlayerShape.Square,
+        F.MiniPlayerShape.Capsule => M.MiniPlayerShape.Capsule,
+        _ => M.MiniPlayerShape.Rounded,
+    };
+
+    /// <summary>The mini player's window (ADR-0049), every length as the core has it.</summary>
+    public static M.MiniWindow ToModel(F.MiniWindow w) => new(
+        ToModel(w.Layout),
+        ToModel(w.Shape),
+        w.Width,
+        w.Height,
+        new M.MiniWindowLimits(w.Limits.MinWidth, w.Limits.MinHeight, w.Limits.MaxWidth, w.Limits.MaxHeight, w.Limits.Square),
+        w.Corner,
+        w.Padding,
+        w.EndPadding,
+        w.Inset,
+        w.Cover,
+        w.CoverCorner,
+        w.Gap,
+        w.Lines switch
+        {
+            F.MiniWindowLines.One => M.MiniWindowLines.One,
+            F.MiniWindowLines.Three => M.MiniWindowLines.Three,
+            _ => M.MiniWindowLines.Two,
+        },
+        w.Lyrics,
+        w.LyricsLine,
+        w.Title,
+        w.Second,
+        w.Lyric,
+        w.Play,
+        w.Skip,
+        w.Glyph,
+        w.Close,
+        w.CloseAt switch
+        {
+            F.MiniWindowClose.End => M.MiniWindowClose.End,
+            F.MiniWindowClose.Top => M.MiniWindowClose.Top,
+            _ => M.MiniWindowClose.Corner,
+        },
+        w.Progress == F.MiniWindowProgress.Ring ? M.MiniWindowProgress.Ring : M.MiniWindowProgress.Line,
+        w.ProgressWidth,
+        w.ProgressInset,
+        w.HideAtEdge,
+        w.CornerScale,
+        w.TextScale);
+
+    public static M.WindowRect ToModel(F.WindowRect r) => new(r.X, r.Y, r.Width, r.Height);
+
+    public static M.WindowDock ToModel(F.WindowDock d) => new(
+        d.Edge switch
+        {
+            F.WindowEdge.Right => M.WindowEdge.Right,
+            F.WindowEdge.Top => M.WindowEdge.Top,
+            _ => M.WindowEdge.Left,
+        },
+        ToModel(d.Shown), ToModel(d.Hidden), ToModel(d.Tab));
 
     public static M.NameField ToModel(F.TemplateField f) => f switch
     {
@@ -1020,8 +1166,78 @@ public static class FfiMapping
     public static F.DownloadChoices ToFfi(M.DownloadChoices c) => new(
         c.Folder, ToFfi(c.Quality), c.AddMissingTags, ToFfi(c.Tags), c.SaveLrcFiles, c.SaveCoverImage, c.UseNextTime, c.DontAskAgain);
 
-    public static F.MiniPlayerSettings ToFfi(M.MiniPlayerSettings m) =>
-        new(m.KeepOnTop, m.OpenWhenWindowClosed, m.ShowLyricsLine, m.AndroidPip);
+    public static F.MiniPlayerSettings ToFfi(M.MiniPlayerSettings m) => new(
+        m.KeepOnTop, m.OpenWhenWindowClosed, m.ShowLyricsLine, m.AndroidPip,
+        ToFfi(m.Layout),
+        ToFfi(m.Shape),
+        m.Size switch
+        {
+            M.MiniPlayerSize.Small => F.MiniPlayerSize.Small,
+            M.MiniPlayerSize.Large => F.MiniPlayerSize.Large,
+            M.MiniPlayerSize.Custom => F.MiniPlayerSize.Custom,
+            _ => F.MiniPlayerSize.Medium,
+        },
+        m.Width, m.Height, m.HideAtEdge);
+
+    private static F.MiniPlayerLayout ToFfi(M.MiniPlayerLayout l) => l switch
+    {
+        M.MiniPlayerLayout.Cover => F.MiniPlayerLayout.Cover,
+        M.MiniPlayerLayout.Bar => F.MiniPlayerLayout.Bar,
+        _ => F.MiniPlayerLayout.Card,
+    };
+
+    private static F.MiniPlayerShape ToFfi(M.MiniPlayerShape s) => s switch
+    {
+        M.MiniPlayerShape.Square => F.MiniPlayerShape.Square,
+        M.MiniPlayerShape.Capsule => F.MiniPlayerShape.Capsule,
+        _ => F.MiniPlayerShape.Rounded,
+    };
+
+    /// <summary>The window as the core has it, to be made again at another size.</summary>
+    public static F.MiniWindow ToFfi(M.MiniWindow w) => new(
+        ToFfi(w.Layout),
+        ToFfi(w.Shape),
+        w.Width,
+        w.Height,
+        new F.MiniWindowLimits(w.Limits.MinWidth, w.Limits.MinHeight, w.Limits.MaxWidth, w.Limits.MaxHeight, w.Limits.Square),
+        w.Corner,
+        w.Padding,
+        w.EndPadding,
+        w.Inset,
+        w.Cover,
+        w.CoverCorner,
+        w.Gap,
+        w.Lines switch
+        {
+            M.MiniWindowLines.One => F.MiniWindowLines.One,
+            M.MiniWindowLines.Three => F.MiniWindowLines.Three,
+            _ => F.MiniWindowLines.Two,
+        },
+        w.Lyrics,
+        w.LyricsLine,
+        w.Title,
+        w.Second,
+        w.Lyric,
+        w.Play,
+        w.Skip,
+        w.Glyph,
+        w.Close,
+        w.CloseAt switch
+        {
+            M.MiniWindowClose.End => F.MiniWindowClose.End,
+            M.MiniWindowClose.Top => F.MiniWindowClose.Top,
+            _ => F.MiniWindowClose.Corner,
+        },
+        w.Progress == M.MiniWindowProgress.Ring ? F.MiniWindowProgress.Ring : F.MiniWindowProgress.Line,
+        w.ProgressWidth,
+        w.ProgressInset,
+        w.HideAtEdge,
+        w.CornerScale,
+        w.TextScale);
+
+    public static F.WindowRect ToFfi(M.WindowRect r) => new(r.X, r.Y, r.Width, r.Height);
+
+    public static F.WindowScreen ToFfi(M.WindowScreen s) => new(ToFfi(s.Bounds), ToFfi(s.Work));
 
     public static F.TemplateField ToFfi(M.NameField f) => f switch
     {
@@ -1374,7 +1590,17 @@ public static class FfiMapping
             _ => F.FluidMotion.Flowing,
         },
         Vinyl: s.Vinyl,
-        WelcomeSeen: s.WelcomeSeen);
+        WelcomeSeen: s.WelcomeSeen,
+        PluginGuideSeen: s.PluginGuideSeen,
+        OpeningAnimation: s.OpeningAnimation,
+        Navigation: s.Navigation switch
+        {
+            M.Navigation.TopBar => F.Navigation.TopBar,
+            M.Navigation.Rail => F.Navigation.Rail,
+            _ => F.Navigation.Sidebar,
+        },
+        HomeLayout: s.HomeLayout == M.HomeLayout.Compact ? F.HomeLayout.Compact : F.HomeLayout.Shelves,
+        LyricsGradual: s.LyricsGradual);
 
     public static F.TrackQuery ToFfi(M.TrackQuery q) => new(q.Offset, q.Limit, ToFfi(q.Sort), q.Descending, q.AlbumId, q.ArtistId);
 

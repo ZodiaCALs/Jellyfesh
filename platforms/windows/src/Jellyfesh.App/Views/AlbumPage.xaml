@@ -11,10 +11,12 @@
     xmlns:shell="using:Jellyfesh.App.Shell"
     xmlns:th="using:Jellyfesh.App.Theming">
 
+    <!-- Top: stretched over its page, a list of a few rows would show its footer at the page's foot. -->
     <ListView
         x:Name="TrackList"
         x:Uid="Album_Tracks"
         Padding="{x:Bind Layout.ScrollPadding, Mode=OneWay}"
+        VerticalAlignment="Top"
         AutomationProperties.Name="Tracks"
         IsItemClickEnabled="True"
         ItemClick="OnTrackClick"
@@ -36,21 +38,16 @@
                 <StackPanel Grid.Column="1" VerticalAlignment="Bottom" Spacing="4">
                     <TextBlock AutomationProperties.HeadingLevel="Level1" MaxLines="2" Style="{StaticResource JfHeaderTitleText}" Text="{x:Bind ViewModel.Header.Title}" TextWrapping="WrapWholeWords" />
                     <HyperlinkButton
-                        Padding="0"
-                        AutomationProperties.Name="{x:Bind ViewModel.ArtistName}"
                         Command="{x:Bind ViewModel.OpenArtistCommand}"
-                        FontSize="{th:Token Key=Type.NowPlayingArtist}"
-                        FontWeight="SemiBold"
-                        Foreground="{ThemeResource JfAccentText}"
-                        Visibility="{x:Bind shell:Bind.VisibleIf(ViewModel.ArtistName)}">
-                        <TextBlock Text="{x:Bind ViewModel.ArtistName}" TextTrimming="CharacterEllipsis" />
-                    </HyperlinkButton>
+                        Content="{x:Bind ViewModel.ArtistName}"
+                        Style="{StaticResource JfTitleLinkStyle}"
+                        Visibility="{x:Bind shell:Bind.VisibleIf(ViewModel.ArtistName)}" />
                     <TextBlock Style="{StaticResource JfCaptionText}" Text="{x:Bind ViewModel.Details, Mode=OneWay}" />
                     <StackPanel Margin="0,12,0,0" Orientation="Horizontal" Spacing="8">
-                        <Button x:Uid="Action_PlayButton" Command="{x:Bind ViewModel.PlayCommand}" Content="Play" Style="{StaticResource JfAccentPillStyle}" />
-                        <Button x:Uid="Action_ShuffleButton" Background="{ThemeResource JfGlassMist}" BorderBrush="{ThemeResource JfGlassEdge}" Command="{x:Bind ViewModel.ShuffleCommand}" Content="Shuffle" Style="{StaticResource JfChipButtonStyle}" />
-                        <Button x:Uid="More_Button" Width="36" Height="36" AutomationProperties.Name="More" Style="{StaticResource JfIconButtonStyle}" ToolTipService.ToolTip="More">
-                            <controls:StrokeIcon Data="{StaticResource IconMore}" Size="18" />
+                        <Button x:Uid="Action_PlayButton" Command="{x:Bind ViewModel.PlayCommand}" Content="Play" ContentTemplate="{StaticResource JfPlayWords}" Style="{StaticResource JfAccentPillStyle}" />
+                        <Button x:Uid="Action_ShuffleButton" Command="{x:Bind ViewModel.ShuffleCommand}" Content="Shuffle" ContentTemplate="{StaticResource JfShuffleWords}" Style="{StaticResource JfPagePillStyle}" />
+                        <Button x:Uid="More_Button" AutomationProperties.Name="More" Style="{StaticResource JfPageCircleStyle}" ToolTipService.ToolTip="More">
+                            <controls:StrokeIcon Data="{StaticResource IconMore}" />
                             <Button.Flyout>
                                 <MenuFlyout Opening="OnMoreOpening" Placement="BottomEdgeAlignedLeft">
                                     <MenuFlyoutItem x:Uid="More_PlayNext" Command="{x:Bind ViewModel.PlayNextCommand}" Text="Play Next" />

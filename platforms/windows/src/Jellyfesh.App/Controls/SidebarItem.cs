@@ -7,9 +7,9 @@ namespace Jellyfesh.App.Controls;
 /// <summary>
 /// A place in the sidebar panel, the phone tab bar or the Library tab's switcher (ADR-0023, after
 /// Jellyfesh Web's nav items and tabs): a glyph and a label, chosen like a radio button, so one place
-/// of a group is current. Its look is one of the JfSidebarItemStyle, JfPhoneTabStyle and
-/// JfLibraryTabStyle styles (Styles/Controls.xaml), which draw the rest and current states as
-/// separate layers, so hovering never fights the current place's colours.
+/// of a group is current. Its look is one of the JfSidebarItemStyle, JfPhoneTabStyle
+/// (Styles/Controls.xaml) and JfTabStyle (Styles/Buttons.xaml) styles, which draw the rest and
+/// current states as separate layers, so hovering never fights the current place's colours.
 /// </summary>
 public sealed partial class SidebarItem : RadioButton
 {

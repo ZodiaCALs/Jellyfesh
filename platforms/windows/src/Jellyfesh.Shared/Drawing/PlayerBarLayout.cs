@@ -46,8 +46,9 @@ public sealed record PlayerBarLayout(bool VolumeLine, bool Panes, bool Mute, boo
     public const double Heart = 36;
 
     /// <summary>
-    /// The transport's least (232 px): shuffle and repeat (44 epx each) 2 beside previous, play and
-    /// next (44 each, 4 apart). Never narrower: its controls would reach into the next column.
+    /// The transport's least (232 px): shuffle and repeat (40 epx each) 2 beside previous, play and
+    /// next (40, 44 and 40, 4 apart), 216 together, with 8 on each side. Never narrower: its controls
+    /// would come too near the next column.
     /// </summary>
     public const double MiddleMin = 232;
 

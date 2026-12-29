@@ -9,21 +9,22 @@
     x:Class="Jellyfesh.App.Views.AlbumsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:controls="using:Jellyfesh.App.Controls"
     xmlns:shell="using:Jellyfesh.App.Shell"
     xmlns:views="using:Jellyfesh.App.Views"
     NavigationCacheMode="Enabled">
 
-    <Grid Padding="{x:Bind Layout.PagePadding, Mode=OneWay}" RowSpacing="16">
+    <Grid Padding="{x:Bind Layout.ListPagePadding, Mode=OneWay}" RowSpacing="16">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
+        <!-- Top: stretched over its page, a list of a few rows would show its footer at the page's foot. -->
         <GridView
             x:Name="AlbumGrid"
             x:Uid="Albums_Grid"
             Grid.RowSpan="2"
-            Padding="{x:Bind Layout.EndPadding, Mode=OneWay}"
+            Padding="{x:Bind Layout.ListPadding, Mode=OneWay}"
+            VerticalAlignment="Top"
             AutomationProperties.Name="Albums"
             IsItemClickEnabled="True"
             ItemClick="OnAlbumClick"
@@ -39,12 +40,7 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <TextBlock x:Uid="Albums_Title" AutomationProperties.HeadingLevel="Level1" FontSize="{x:Bind Layout.TitleSize, Mode=OneWay}" Style="{StaticResource JfLargeTitleText}" Text="Albums" />
-                    <Button x:Name="SortButton" x:Uid="Albums_Sort" Grid.Column="1" VerticalAlignment="Center" AutomationProperties.Name="Sort Albums" Style="{StaticResource JfChipButtonStyle}" ToolTipService.ToolTip="Sort Albums">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <TextBlock x:Name="SortText" />
-                            <controls:StrokeIcon VerticalAlignment="Center" Data="{StaticResource IconChevronDown}" Size="14" />
-                        </StackPanel>
-                    </Button>
+                    <Button x:Name="SortButton" x:Uid="Albums_Sort" Grid.Column="1" VerticalAlignment="Center" AutomationProperties.Name="Sort Albums" ContentTemplate="{StaticResource JfMenuWords}" Style="{StaticResource JfPagePillStyle}" ToolTipService.ToolTip="Sort Albums" />
                 </Grid>
             </GridView.Header>
             <!-- Then each signed-in source's liked albums, read-only. -->

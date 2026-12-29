@@ -31,7 +31,7 @@
                 <TextBlock AutomationProperties.HeadingLevel="Level1" FontSize="{x:Bind Layout.TitleSize, Mode=OneWay}" Style="{StaticResource JfLargeTitleText}" Text="{x:Bind ViewModel.Title}" TextTrimming="CharacterEllipsis" />
                 <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind ViewModel.Status, Mode=OneWay}" Visibility="{x:Bind shell:Bind.VisibleIf(ViewModel.Status), Mode=OneWay}" />
             </StackPanel>
-            <Button x:Uid="Discover_Browse" Grid.Column="1" VerticalAlignment="Center" Command="{x:Bind ViewModel.BrowseCommand}" Content="Browse" Style="{StaticResource JfChipButtonStyle}" />
+            <Button x:Uid="Discover_Browse" Grid.Column="1" VerticalAlignment="Center" Command="{x:Bind ViewModel.BrowseCommand}" Content="Browse" Style="{StaticResource JfPagePillStyle}" />
         </Grid>
 
         <ScrollViewer Grid.Row="1">
@@ -56,7 +56,7 @@
                 <!-- On failure: the core's words and Try Again. -->
                 <StackPanel Spacing="8" Visibility="{x:Bind shell:Bind.Visible(ViewModel.HasError), Mode=OneWay}">
                     <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind ViewModel.Error, Mode=OneWay}" TextWrapping="Wrap" />
-                    <Button x:Uid="Discover_TryAgain" HorizontalAlignment="Left" Command="{x:Bind ViewModel.TryAgainCommand}" Content="Try Again" Style="{StaticResource JfChipButtonStyle}" />
+                    <Button x:Uid="Discover_TryAgain" HorizontalAlignment="Left" Command="{x:Bind ViewModel.TryAgainCommand}" Content="Try Again" Style="{StaticResource JfPagePillStyle}" />
                 </StackPanel>
 
                 <ItemsRepeater ItemsSource="{x:Bind ViewModel.Shelves}">
@@ -72,35 +72,26 @@
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <TextBlock VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level2" Style="{StaticResource JfSectionText}" Text="{x:Bind Title}" />
-                                    <Button x:Uid="Discover_SeeAll" Grid.Column="1" Click="OnSeeAllClick" Content="See All" Style="{StaticResource JfChipButtonStyle}" Tag="{x:Bind}" Visibility="{x:Bind shell:Bind.Visible(HasMore)}" />
+                                    <Button x:Uid="Discover_SeeAll" Grid.Column="1" Click="OnSeeAllClick" Content="See All" Style="{StaticResource JfSmallPillStyle}" Tag="{x:Bind}" Visibility="{x:Bind shell:Bind.Visible(HasMore)}" />
                                 </Grid>
                                 <!-- A row: one line of covers that scrolls sideways. -->
                                 <GridView
-                                    Height="232"
                                     AutomationProperties.Name="{x:Bind Title}"
-                                    IsItemClickEnabled="True"
                                     ItemClick="OnShelfItemClick"
                                     ItemTemplateSelector="{StaticResource Tiles}"
                                     ItemsSource="{x:Bind Items}"
                                     Loaded="OnShelfListLoaded"
-                                    ScrollViewer.HorizontalScrollBarVisibility="Auto"
-                                    ScrollViewer.HorizontalScrollMode="Enabled"
-                                    ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                                    ScrollViewer.VerticalScrollMode="Disabled"
-                                    SelectionMode="None"
+                                    Style="{StaticResource JfShelfStyle}"
                                     Tag="{x:Bind}"
-                                    Visibility="{x:Bind shell:Bind.Visible(IsRow)}">
-                                    <GridView.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <ItemsStackPanel Orientation="Horizontal" />
-                                        </ItemsPanelTemplate>
-                                    </GridView.ItemsPanel>
-                                </GridView>
-                                <!-- A grid: covers that wrap. -->
+                                    Visibility="{x:Bind shell:Bind.Visible(IsRow)}" />
+                                <!-- A grid: covers that wrap, with a shelf's room for the ring around one. -->
                                 <GridView
+                                    Margin="-4,-4,0,0"
+                                    Padding="4,4,0,10"
                                     AutomationProperties.Name="{x:Bind Title}"
                                     IsItemClickEnabled="True"
                                     ItemClick="OnShelfItemClick"
+                                    ItemContainerStyle="{StaticResource JfGridTileStyle}"
                                     ItemTemplateSelector="{StaticResource Tiles}"
                                     ItemsSource="{x:Bind Items}"
                                     Loaded="OnShelfListLoaded"

@@ -1,6 +1,9 @@
+using System.Globalization;
 using System.Runtime.InteropServices.WindowsRuntime;
 using Jellyfesh.App.Views;
 using Jellyfesh.Core;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Graphics.Imaging;
 
@@ -12,9 +15,9 @@ namespace Jellyfesh.App.Shell;
 /// place, the player bar, an album, Now Playing's panes in both appearances, the mini player and the
 /// phone layout. With <see cref="MusicVariable"/> set to a folder of sample music (CI writes an
 /// invented library with tools/screenshots/sample-music.mjs), that folder joins the library and its
-/// first album plays first, and every picture's name ends in "-sample-data". The pictures are the
-/// window's XAML as RenderTargetBitmap draws it: Mica and the system's acrylic behind the window are
-/// not in them, nor are flyouts and tooltips.
+/// first album plays first, and every picture's name ends in "-sample-data". The pictures are read from
+/// the screen, with everything the compositor draws (<see cref="SmokeDesktop"/>): glass, shadows, faded
+/// edges. Without a desktop they are the window's XAML as RenderTargetBitmap draws it, without those.
 /// </summary>
 internal sealed class SmokeScreenshots
 {
@@ -23,6 +26,9 @@ internal sealed class SmokeScreenshots
 
     /// <summary>A folder of sample music for the library (invented, never a person's).</summary>
     public const string MusicVariable = "JF_SMOKE_MUSIC";
+
+    /// <summary>Another of the app's languages for this run ("ja"), whatever Windows' is.</summary>
+    public const string LanguageVariable = "JF_SMOKE_LANGUAGE";
 
     /// <summary>How long a smoke test with screenshots may take, start to exit.</summary>
     public static readonly TimeSpan Budget = TimeSpan.FromMinutes(10);
@@ -57,6 +63,22 @@ internal sealed class SmokeScreenshots
 
     /// <summary>Whether the pictures show the sample library.</summary>
     public bool HasSampleMusic => _music is not null;
+
+    /// <summary>A run for the words of another language: the pages, Settings, the layouts and the dialogs, whose rows and buttons its words must fit.</summary>
+    public bool ForWords => Language is not null;
+
+    private static string? Language => Startup.SmokeTest && Environment.GetEnvironmentVariable(LanguageVariable) is { Length: > 0 } language ? language : null;
+
+    /// <summary>Before XAML starts: the app's strings and .NET's dates and numbers in the language the run asks for.</summary>
+    public static void UseLanguage()
+    {
+        if (Language is { } language)
+        {
+            Microsoft.Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride = language;
+            CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(language);
+            CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(language);
+        }
+    }
 
     /// <summary>Adds the sample music to the library and waits until the scan has found it.</summary>
     public async Task LoadSampleMusicAsync()
@@ -128,7 +150,7 @@ internal sealed class SmokeScreenshots
     }
 
     /// <summary>Now Playing's Lyrics, Queue and Info panes, then Now Playing closed again.</summary>
-    public async Task NowPlayingAsync(MainWindow window, string prefix, bool allPanes = true)
+    public async Task NowPlayingAsync(MainWindow window, string prefix, SmokeShapes shapes, bool allPanes = true)
     {
         if (!AppHost.App.Player.HasTrack)
         {
@@ -136,16 +158,22 @@ internal sealed class SmokeScreenshots
             return;
         }
 
+        SmokeShapes.Collect();
         var started = System.Diagnostics.Stopwatch.GetTimestamp();
         window.OpenNowPlaying(NowPlayingPanel.Lyrics);
         await SmokeTest.FramesAsync(3);
         Timing.Took($"opening Now Playing ({prefix}lyrics): drawn", started);
+        await shapes.CheckAsync(window, prefix + "Now Playing");
         await CaptureAsync(window, prefix + "now-playing-lyrics", settle: 1500);
         if (allPanes)
         {
+            SmokeShapes.Collect();
             window.OpenNowPlaying(NowPlayingPanel.Queue);
+            await shapes.CheckAsync(window, prefix + "Now Playing's queue");
             await CaptureAsync(window, prefix + "now-playing-queue");
+            SmokeShapes.Collect();
             window.OpenNowPlaying(NowPlayingPanel.Info);
+            await shapes.CheckAsync(window, prefix + "Now Playing's info");
             await CaptureAsync(window, prefix + "now-playing-info");
             window.OpenNowPlaying(NowPlayingPanel.Lyrics);
         }
@@ -173,34 +201,60 @@ internal sealed class SmokeScreenshots
         await Task.Delay(1000);
     }
 
-    /// <summary>Saves a picture of the window's content as it is now drawn.</summary>
-    public async Task CaptureAsync(MainWindow window, string name, int settle = 800)
+    /// <summary>Saves a picture of the main window as it now shows.</summary>
+    public Task CaptureAsync(MainWindow window, string name, int settle = 800) => CaptureAsync(window.Handle, window.ContentRoot, name, settle);
+
+    /// <summary>Saves a picture of one of the app's windows as the screen shows it, or, where there is none, of its content as XAML draws it.</summary>
+    public async Task CaptureAsync(nint window, FrameworkElement root, string name, int settle = 800)
     {
         try
         {
             // Pictures decode and transitions end.
             await Task.Delay(settle);
-            var root = window.ContentRoot;
-            var bitmap = new RenderTargetBitmap();
-            await bitmap.RenderAsync(root);
-            var pixels = (await bitmap.GetPixelsAsync()).ToArray();
-            var file = Path.Combine(_folder, $"{++_count:00}-{name}{(HasSampleMusic ? "-sample-data" : string.Empty)}.png");
-            var dpi = 96 * (root.XamlRoot?.RasterizationScale ?? 1);
-            using (var stream = File.Create(file))
+            SmokeDesktop.Raise(window);
+            await SmokeTest.FramesAsync(2);
+            await Task.Delay(100); // the compositor has shown the last frame
+            if (SmokeDesktop.IsThere && SmokeDesktop.Picture(window) is var (pixels, width, height))
             {
-                var encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, stream.AsRandomAccessStream());
-                encoder.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied, (uint)bitmap.PixelWidth,
-                    (uint)bitmap.PixelHeight, dpi, dpi, pixels);
-                await encoder.FlushAsync();
+                await SaveAsync(name, pixels, width, height, 1);
+                return;
             }
 
-            AppLog.Write($"smoke test: screenshot {Path.GetFileName(file)} ({bitmap.PixelWidth}x{bitmap.PixelHeight} px)");
+            // What stands at the window's edges has a shadow that goes on outside it: the picture ends where the window does.
+            root.Clip = new RectangleGeometry { Rect = new Windows.Foundation.Rect(0, 0, root.ActualWidth, root.ActualHeight) };
+            var bitmap = new RenderTargetBitmap();
+            await bitmap.RenderAsync(root);
+            root.Clip = null;
+            await SaveAsync(name, (await bitmap.GetPixelsAsync()).ToArray(), bitmap.PixelWidth, bitmap.PixelHeight, root.XamlRoot?.RasterizationScale ?? 1);
         }
         catch (Exception e)
         {
             // A picture that cannot be taken does not fail the smoke test.
             AppLog.Write($"smoke test: no screenshot of {name}", e);
         }
+    }
+
+    /// <summary>Saves a picture of the whole screen: a menu, or a window beside the screen's edge.</summary>
+    public async Task CaptureScreenAsync(string name, int settle)
+    {
+        await Task.Delay(settle);
+        if (SmokeDesktop.IsThere && SmokeDesktop.Picture(0) is var (pixels, width, height))
+        {
+            await SaveAsync(name, pixels, width, height, 1);
+        }
+    }
+
+    private async Task SaveAsync(string name, byte[] pixels, int width, int height, double scale)
+    {
+        var file = Path.Combine(_folder, $"{(Language is { } language ? language + "-" : string.Empty)}{++_count:00}-{name}{(HasSampleMusic ? "-sample-data" : string.Empty)}.png");
+        using (var stream = File.Create(file))
+        {
+            var encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, stream.AsRandomAccessStream());
+            encoder.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied, (uint)width, (uint)height, 96 * scale, 96 * scale, pixels);
+            await encoder.FlushAsync();
+        }
+
+        AppLog.Write($"smoke test: screenshot {Path.GetFileName(file)} ({width}x{height} px)");
     }
 
     private static int AlbumCount()

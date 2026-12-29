@@ -275,7 +275,7 @@ public sealed partial class TrackItem : ArtworkItem, IPagedItem<Track>, IPagedIt
     private bool _isPlayable = true;
 
     [ObservableProperty]
-    private string? _origin;
+    private string _origin = string.Empty;
 
     public TrackItem(int index) => Index = index;
 
@@ -290,7 +290,7 @@ public sealed partial class TrackItem : ArtworkItem, IPagedItem<Track>, IPagedIt
     public string? UnplayableReason { get; private set; }
 
     /// <summary>The reason shown on the row, beside its other facts: only while it cannot play.</summary>
-    public string? UnplayableNote => IsPlayable ? null : UnplayableReason;
+    public string UnplayableNote => IsPlayable ? string.Empty : UnplayableReason ?? string.Empty;
 
     /// <summary>The source the row comes from (its plugin id), for Open in {Service}; null for library rows.</summary>
     public string? SourceId { get; private set; }
@@ -425,7 +425,7 @@ public sealed partial class TrackItem : ArtworkItem, IPagedItem<Track>, IPagedIt
     /// <summary>A source song's artist on its source (Go to Artist).</summary>
     public string? SourceArtistId { get; private set; }
 
-    partial void OnOriginChanged(string? value) => OnPropertyChanged(nameof(AccessibleName));
+    partial void OnOriginChanged(string value) => OnPropertyChanged(nameof(AccessibleName));
 
     /// <summary>
     /// Asks the core, once, whether the song is a favourite, for a row whose list does not say (the
@@ -528,7 +528,7 @@ public sealed class SourceEntryItem : ArtworkItem
     public string KindLabel { get; }
 
     /// <summary>The sources that have this entry, for search results ("Jellyfin · Subsonic").</summary>
-    public string? Origin { get; init; }
+    public string Origin { get; init; } = string.Empty;
 
     /// <summary>A source playlist whose songs the service lists only in its own app is false (SourceLibraryEntry.songs_listed).</summary>
     public bool SongsListed { get; init; } = true;

@@ -70,6 +70,21 @@ public class ViewModelTests
     }
 
     [Fact]
+    public void A_lyric_line_plays_from_there_also_when_paused()
+    {
+        using var h = new AppHarness().Started();
+        h.Emit(new CoreEvent.Playback(Samples.Playing(0, h.Clock.Now)));
+        h.Core.Sent.Clear();
+        h.App.Player.PlayFromUs(12_345_678);
+        Assert.Equal([new CoreCommand.Seek(12_345)], h.Core.Sent);
+
+        h.Emit(new CoreEvent.Playback(Samples.Paused(10_000_000, h.Clock.Now, version: 3)));
+        h.Core.Sent.Clear();
+        h.App.Player.PlayFromUs(12_345_678);
+        Assert.Equal([new CoreCommand.Seek(12_345), new CoreCommand.Play()], h.Core.Sent);
+    }
+
+    [Fact]
     public void Devices_offer_the_system_default_first_and_select_by_id()
     {
         using var h = new AppHarness().Started();
@@ -576,7 +591,7 @@ public class ViewModelTests
         var jelly = Plugin("org.jelly", PluginBadge.Official) with { Name = "Jelly", Enabled = true, Searchable = true };
         h.Core.State = CoreSnapshot.Initial with { Sources = new SourcesState(1, [sub, jelly], [], false) };
         h.Started();
-        var search = h.App.CreateSearch();
+        var search = h.App.Search;
         search.Activate();
         search.Query = "harbour";
         await search.SubmitCommand.ExecuteAsync(null);
@@ -601,7 +616,7 @@ public class ViewModelTests
         var live = Live("org.sub", []);
         h.Emit(new CoreEvent.SearchResults(new SearchUpdate(id, "harbour", "org.sub", [live], null, false)));
         var first = Assert.Single(search.OnlineGroups[0].Tracks);
-        Assert.Null(first.Origin); // its group names its source; no other has it
+        Assert.Empty(first.Origin); // its group names its source; no other has it
         Assert.False(search.OnlineGroups[0].IsSearching);
         Assert.True(search.OnlineGroups[1].IsSearching);
 

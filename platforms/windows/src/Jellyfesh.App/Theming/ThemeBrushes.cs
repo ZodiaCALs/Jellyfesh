@@ -32,9 +32,9 @@ internal static class ThemeBrushes
     private static readonly Dictionary<string, AcrylicBrush> Glass = [];
     private static readonly List<(RadialGradientBrush Brush, string Color, double Alpha)> Auroras = [];
     private static readonly SolidColorBrush MistSurface = new();
+    private static readonly SolidColorBrush VeilSurface = new();
     private static readonly AcrylicBrush Panel = new();
     private static PanelMaterial _panelMaterial = PanelMaterial.Solid;
-    private static readonly LinearGradientBrush ContentFade = new() { StartPoint = new Windows.Foundation.Point(0, 0), EndPoint = new Windows.Foundation.Point(0, 1) };
     private static ThemePalette _current = FallbackTheme.Value.Light;
     private static ThemePalette? _from;
     private static ThemePalette? _to;
@@ -44,6 +44,22 @@ internal static class ThemeBrushes
     private static bool _solidGlass;
     private static float _transparency = global::Jellyfesh.Shared.Glass.DefaultTransparency;
     private static GlassRecipe _recipe = GlassRecipe.Standard;
+
+    /// <summary>WinUI's resources that are filled with the accent, each with its PointerOver and Pressed.</summary>
+    private static readonly string[] AccentFills =
+    [
+        "ToggleSwitchFillOn", "ToggleSwitchStrokeOn",
+        "RadioButtonOuterEllipseCheckedFill", "RadioButtonOuterEllipseCheckedStroke",
+        "CheckBoxCheckBackgroundFillChecked", "CheckBoxCheckBackgroundStrokeChecked",
+        "CheckBoxCheckBackgroundFillIndeterminate", "CheckBoxCheckBackgroundStrokeIndeterminate",
+        "SliderTrackValueFill", "SliderThumbBackground",
+    ];
+
+    /// <summary>What stands on those fills: the switch's knob, the dot and the tick.</summary>
+    private static readonly string[] AccentMarks =
+    [
+        "ToggleSwitchKnobFillOn", "RadioButtonCheckGlyphFill", "CheckBoxCheckGlyphForegroundChecked", "CheckBoxCheckGlyphForegroundIndeterminate",
+    ];
 
     /// <summary>Adds the brushes to the application's resources (before any XAML that uses them loads).</summary>
     public static void Install(ResourceDictionary resources)
@@ -67,6 +83,10 @@ internal static class ThemeBrushes
         // screen stays within the glass budget.
         resources["JfMistSurface"] = MistSurface;
 
+        // What stands on Now Playing's stage beside the dock: the Veil tint without a live blur, over a
+        // backdrop that is a blurred picture already (ADR-0039: the dock is the one live blur there).
+        resources["JfVeilSurface"] = VeilSurface;
+
         // Menus and popovers (the song menu, More, the quality menu, Devices, the volume) on the
         // Panel Material, more opaque than the Veil bar they open over.
         resources["JfPanelMaterial"] = Panel;
@@ -75,21 +95,10 @@ internal static class ThemeBrushes
         resources["MenuFlyoutPresenterBorderBrush"] = Solid["JfLineSoft"];
         resources["FlyoutBorderThemeBrush"] = Solid["JfLineSoft"];
 
-        // List rows as macOS's (TrackRows): the theme's fill under the pointer, the press fill, and a
-        // chosen row (the queue's, a playlist's) in the fill too, without the system's accent pill.
-        resources["ListViewItemBackgroundPointerOver"] = Solid["JfFill"];
-        resources["ListViewItemBackgroundPressed"] = Solid["JfFillPress"];
-        resources["ListViewItemBackgroundSelected"] = Solid["JfFill"];
-        resources["ListViewItemBackgroundSelectedPointerOver"] = Solid["JfFillHover"];
-        resources["ListViewItemBackgroundSelectedPressed"] = Solid["JfFillPress"];
-        resources["ListViewItemSelectionIndicatorVisualEnabled"] = false;
+        ApplyToControls(resources);
+
         // Their edge's thickness and radius r-lg are in Styles/Controls.xaml: values XAML types itself.
         ApplyPanel();
-
-        // Content fades out just above the floating player bar and mini player (Luminous).
-        ContentFade.GradientStops.Add(new GradientStop { Offset = 0 });
-        ContentFade.GradientStops.Add(new GradientStop { Offset = 1 });
-        resources["JfContentFade"] = ContentFade;
 
         // The Luminous field: four large glows at the theme hue over the sky, as strong as
         // field.aurora-strength (Jellyfesh.Drawing.AuroraField, shared with the tests).
@@ -102,7 +111,58 @@ internal static class ThemeBrushes
         ApplySurfaces();
     }
 
-    /// <summary>Shows <paramref name="palette"/>; crossfades unless <paramref name="instant"/>.</summary>
+    /// <summary>
+    /// WinUI's own controls in the theme's colours, never the system's blue (docs/ui.md, "The accent"): put into
+    /// the application's resources, and into a dialog's own, whose controls would find WinUI's first.
+    /// </summary>
+    public static void ApplyToControls(ResourceDictionary resources)
+    {
+        // Switches, round marks, check boxes, sliders and progress in the accent.
+        foreach (var (state, fill) in new[] { ("", "JfAccent"), ("PointerOver", "JfAccentHover"), ("Pressed", "JfAccentPress") })
+        {
+            foreach (var key in AccentFills)
+            {
+                resources[key + state] = Solid[fill];
+            }
+
+            foreach (var key in AccentMarks)
+            {
+                resources[key + state] = Solid["JfOnAccent"];
+            }
+        }
+
+        resources["ProgressBarForeground"] = Solid["JfAccent"];
+        resources["ProgressRingForegroundThemeBrush"] = Solid["JfAccent"];
+        resources["TextControlBorderBrushFocused"] = Solid["JfAccent"];
+
+        // List rows as macOS's (TrackRows): the theme's fill under the pointer, the press fill, and a
+        // chosen row (the queue's, a playlist's) in the fill too, without the system's accent pill.
+        resources["ListViewItemBackgroundPointerOver"] = Solid["JfFill"];
+        resources["ListViewItemBackgroundPressed"] = Solid["JfFillPress"];
+        resources["ListViewItemBackgroundSelected"] = Solid["JfFill"];
+        resources["ListViewItemBackgroundSelectedPointerOver"] = Solid["JfFillHover"];
+        resources["ListViewItemBackgroundSelectedPressed"] = Solid["JfFillPress"];
+        resources["ListViewItemSelectionIndicatorVisualEnabled"] = false;
+
+        // A card says that it is pointed at by itself (it lifts, and shows Play and More): no box around it.
+        foreach (var key in new[] { "GridViewItemBackgroundPointerOver", "GridViewItemBackgroundPressed", "GridViewItemPointerOverBorderBrush" })
+        {
+            resources[key] = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        }
+
+        // The keyboard's focus in the accent, as on every button, around rows and cards too.
+        foreach (var kind in new[] { "ListViewItem", "GridViewItem" })
+        {
+            resources[kind + "FocusVisualPrimaryBrush"] = Solid["JfAccentText"];
+            resources[kind + "FocusVisualSecondaryBrush"] = Solid["JfSky"];
+        }
+
+        resources["FocusStrokeColorOuterBrush"] = Solid["JfAccentText"];
+        resources["FocusStrokeColorInnerBrush"] = Solid["JfSky"];
+        resources["SystemControlFocusVisualPrimaryBrush"] = Solid["JfAccentText"];
+        resources["SystemControlFocusVisualSecondaryBrush"] = Solid["JfSky"];
+    }
+
     /// <summary>
     /// Restyles every brush for <paramref name="palette"/>: at once, over dur-4, or over dur-1 when
     /// <paramref name="quick"/> (reduced motion).
@@ -259,23 +319,27 @@ internal static class ThemeBrushes
 
     /// <summary>
     /// The brushes that follow the glass setting without being glass: grouped surfaces in the Mist
-    /// tint at its glass alpha (solid Cloud when glass is off), and the fade above the player.
+    /// tint and the stage's buttons in the Veil tint, each at its glass alpha (solid Cloud when glass
+    /// is off), and the fade above the player.
     /// </summary>
     private static void ApplySurfaces()
     {
-        if (!Solid.TryGetValue("JfTintMist", out var mist) || !Solid.TryGetValue("JfCloud", out var cloud) || !Solid.TryGetValue("JfSky", out var sky))
+        if (!Solid.TryGetValue("JfTintMist", out var mist) || !Solid.TryGetValue("JfTintVeil", out var veil)
+            || !Solid.TryGetValue("JfCloud", out var cloud))
         {
             return; // during Install
         }
 
-        var tint = StyleTint() ?? mist.Color;
-        var alpha = global::Jellyfesh.Shared.Glass.Alpha(GlassStyles.StyledAlpha(mist.Color.A / 255f, _recipe), _transparency);
-        MistSurface.Color = _solidGlass || alpha >= 0.999f
-            ? cloud.Color
-            : Color.FromArgb((byte)Math.Round(alpha * 255), tint.R, tint.G, tint.B);
-        var c = sky.Color;
-        ContentFade.GradientStops[0].Color = Color.FromArgb(0, c.R, c.G, c.B);
-        ContentFade.GradientStops[1].Color = Color.FromArgb(178, c.R, c.G, c.B);
+        MistSurface.Color = Surface(mist.Color, cloud.Color);
+        VeilSurface.Color = Surface(veil.Color, cloud.Color);
+    }
+
+    /// <summary>A grade's tint at its glass alpha, for a surface without a live blur; solid Cloud when glass is off or opaque.</summary>
+    private static Color Surface(Color grade, Color cloud)
+    {
+        var tint = StyleTint() ?? grade;
+        var alpha = global::Jellyfesh.Shared.Glass.Alpha(GlassStyles.StyledAlpha(grade.A / 255f, _recipe), _transparency);
+        return _solidGlass || alpha >= 0.999f ? cloud : Color.FromArgb((byte)Math.Round(alpha * 255), tint.R, tint.G, tint.B);
     }
 
     /// <summary>The Panel Material in use: Frosted only while chosen and glass may be translucent, else solid Cloud.</summary>

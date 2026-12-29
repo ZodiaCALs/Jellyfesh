@@ -12,7 +12,7 @@ public sealed partial class SongsPage : JfPage
         ViewModel = AppHost.App.CreateSongs();
         PageModel = ViewModel;
         InitializeComponent();
-        _ = new SortMenu<TrackSort>(SortButton, SortText, ViewModel.Sorts, () => ViewModel.Sort, s => ViewModel.Sort = s, () => ViewModel.Descending, d => ViewModel.Descending = d);
+        _ = new SortMenu<TrackSort>(SortButton, ViewModel.Sorts, () => ViewModel.Sort, s => ViewModel.Sort = s, () => ViewModel.Descending, d => ViewModel.Descending = d);
         Lists.Attach(SongList, 40, i => ViewModel.Songs?.Realize(i), new TrackMenu(AppHost.Services).Flyout);
     }
 

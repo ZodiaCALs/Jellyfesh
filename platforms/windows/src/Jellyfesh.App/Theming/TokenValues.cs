@@ -50,13 +50,25 @@ internal static class TokenValues
         ["EdgeBlur.BottomHeight"] = Tokens.EdgeBlur.BottomHeight,
         ["Lyrics.LineGap"] = Tokens.Lyrics.LineGap,
         ["Lyrics.AnchorPosition"] = Tokens.Lyrics.AnchorPosition,
+        ["Lyrics.Fade"] = Tokens.Lyrics.Fade,
+        ["Lyrics.FadeGradual"] = Tokens.Lyrics.FadeGradual,
+        ["Lyrics.ChangeGradualMs"] = Tokens.Lyrics.ChangeGradualMs,
+        ["Lyrics.SweepEdge"] = Tokens.Lyrics.SweepEdge,
+        ["MiniWindow.ControlsMs"] = Tokens.MiniWindow.ControlsMs,
+        ["MiniWindow.Scrim"] = Tokens.MiniWindow.Scrim,
+        ["MiniWindow.HideDelayMs"] = Tokens.MiniWindow.HideDelayMs,
+        ["MiniWindow.ShowDelayMs"] = Tokens.MiniWindow.ShowDelayMs,
+        ["MiniWindow.SlideInMs"] = Tokens.MiniWindow.SlideInMs,
+        ["MiniWindow.SlideOutMs"] = Tokens.MiniWindow.SlideOutMs,
         ["Lyrics.LineSize"] = Tokens.Lyrics.Line.Size,
         ["Lyrics.LineHeight"] = Tokens.Lyrics.Line.LineHeight,
         ["Lyrics.CjkLineHeight"] = Tokens.Lyrics.LineCjkLineHeight,
         ["Lyrics.LineMin"] = Tokens.Lyrics.LineFluid.Min,
         ["Lyrics.LineMax"] = Tokens.Lyrics.LineFluid.Max,
         ["Lyrics.TranslationSize"] = Tokens.Lyrics.Translation.Size,
+        ["Lyrics.TranslationLineHeight"] = Tokens.Lyrics.Translation.LineHeight,
         ["Lyrics.RomanizationSize"] = Tokens.Lyrics.Romanization.Size,
+        ["Lyrics.RomanizationLineHeight"] = Tokens.Lyrics.Romanization.LineHeight,
         ["Type.NowPlayingTitle"] = Tokens.TypeRoles.NowPlayingTitle.Size,
         ["Type.NowPlayingArtist"] = Tokens.TypeRoles.NowPlayingArtist.Size,
         ["Type.ListTitle"] = Tokens.TypeRoles.ListTitle.Size,
@@ -138,6 +150,21 @@ internal static class TokenValues
         ("JfWarning", Tokens.Semantic.Warning.Name),
         ("JfInfo", Tokens.Semantic.Info.Name),
     ];
+
+    /// <summary>The opening animation's colours of an App Icon, by its id (Appearance/AppIcons); Drawing/OpeningPalette reads them.</summary>
+    public static string OpeningIcon(string id) => id switch
+    {
+        "steel" => Tokens.Opening.IconSteel,
+        "original" => Tokens.Opening.IconOriginal,
+        "navy-tide" => Tokens.Opening.IconNavyTide,
+        "royal" => Tokens.Opening.IconRoyal,
+        "teal-deep" => Tokens.Opening.IconTealDeep,
+        "sea-glass" => Tokens.Opening.IconSeaGlass,
+        "electric" => Tokens.Opening.IconElectric,
+        "abyss" => Tokens.Opening.IconAbyss,
+        "lagoon" => Tokens.Opening.IconLagoon,
+        _ => Tokens.Opening.IconIce,
+    };
 
     public static double Number(string key) =>
         Numbers.TryGetValue(key, out var value) ? value : throw new KeyNotFoundException($"no design token '{key}'");

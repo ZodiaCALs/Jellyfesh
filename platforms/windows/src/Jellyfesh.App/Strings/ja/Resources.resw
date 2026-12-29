@@ -101,6 +101,90 @@
   <data name="Action_Uninstall" xml:space="preserve">
     <value>アンインストール</value>
   </data>
+  <data name="Gather_Busy" xml:space="preserve">
+    <value>{0} が混み合っています。続きは自動で読み込みます。</value>
+  </data>
+  <data name="Gather_InQueue" xml:space="preserve">
+    <value>{0} 曲がキューにあります。</value>
+  </data>
+  <data name="Gather_InQueueOf" xml:space="preserve">
+    <value>{1} 曲中 {0} 曲がキューにあります。</value>
+  </data>
+  <data name="Gather_InQueueOne" xml:space="preserve">
+    <value>1 曲がキューにあります。</value>
+  </data>
+  <data name="Gather_RestLater" xml:space="preserve">
+    <value>残りは、次の曲が始まるときに読み込みます。</value>
+  </data>
+  <data name="Gather_Unreachable" xml:space="preserve">
+    <value>{0} に接続できません。続きは自動で読み込みます。</value>
+  </data>
+  <data name="Key_Space" xml:space="preserve">
+    <value>スペース</value>
+  </data>
+  <data name="MiniPlayer_Bar" xml:space="preserve">
+    <value>バー</value>
+  </data>
+  <data name="MiniPlayer_Capsule" xml:space="preserve">
+    <value>カプセル</value>
+  </data>
+  <data name="MiniPlayer_Card" xml:space="preserve">
+    <value>カード</value>
+  </data>
+  <data name="MiniPlayer_Close" xml:space="preserve">
+    <value>ミニプレーヤーを閉じる</value>
+  </data>
+  <data name="MiniPlayer_Cover" xml:space="preserve">
+    <value>ジャケット</value>
+  </data>
+  <data name="MiniPlayer_Custom" xml:space="preserve">
+    <value>カスタム</value>
+  </data>
+  <data name="MiniPlayer_HideAtEdge" xml:space="preserve">
+    <value>画面の端に隠す</value>
+  </data>
+  <data name="MiniPlayer_KeepOnTop" xml:space="preserve">
+    <value>常に手前に表示</value>
+  </data>
+  <data name="MiniPlayer_Large" xml:space="preserve">
+    <value>大</value>
+  </data>
+  <data name="MiniPlayer_Layout" xml:space="preserve">
+    <value>レイアウト</value>
+  </data>
+  <data name="MiniPlayer_LyricsLine" xml:space="preserve">
+    <value>歌詞の行を表示</value>
+  </data>
+  <data name="MiniPlayer_Medium" xml:space="preserve">
+    <value>中</value>
+  </data>
+  <data name="MiniPlayer_Open" xml:space="preserve">
+    <value>Jellyfesh を開く</value>
+  </data>
+  <data name="MiniPlayer_Rounded" xml:space="preserve">
+    <value>角丸</value>
+  </data>
+  <data name="MiniPlayer_Shape" xml:space="preserve">
+    <value>形</value>
+  </data>
+  <data name="MiniPlayer_Show" xml:space="preserve">
+    <value>ミニプレーヤーを表示</value>
+  </data>
+  <data name="MiniPlayer_Size" xml:space="preserve">
+    <value>サイズ</value>
+  </data>
+  <data name="MiniPlayer_Small" xml:space="preserve">
+    <value>小</value>
+  </data>
+  <data name="MiniPlayer_Square" xml:space="preserve">
+    <value>四角</value>
+  </data>
+  <data name="MiniPlayer_Title" xml:space="preserve">
+    <value>ミニプレーヤー</value>
+  </data>
+  <data name="Notice_Dismiss" xml:space="preserve">
+    <value>閉じる</value>
+  </data>
   <data name="AiLyrics_Allow" xml:space="preserve">
     <value>許可</value>
   </data>
@@ -227,10 +311,10 @@
   <data name="Appearance_DarkLabel.Text" xml:space="preserve">
     <value>ダーク</value>
   </data>
-  <data name="Appearance_DesktopLyrics.Header" xml:space="preserve">
+  <data name="Appearance_DesktopLyrics.Label" xml:space="preserve">
     <value>デスクトップ歌詞</value>
   </data>
-  <data name="Appearance_DesktopLyricsHint.Text" xml:space="preserve">
+  <data name="Appearance_DesktopLyrics.Hint" xml:space="preserve">
     <value>歌われている行と次の行を、ほかのアプリより手前に表示されるウインドウに表示します。</value>
   </data>
   <data name="Appearance_FluidCalm.Content" xml:space="preserve">
@@ -257,6 +341,21 @@
   <data name="Appearance_GlassStyleHint.Text" xml:space="preserve">
     <value>アプリ全体のガラスの見た目です。標準は Misty のガラスで、ほかのスタイルはぼかし、色合い、彩度を変えます。</value>
   </data>
+  <data name="Appearance_HomeCompact.Content" xml:space="preserve">
+    <value>コンパクト</value>
+  </data>
+  <data name="Appearance_HomeLayout.Text" xml:space="preserve">
+    <value>ホーム</value>
+  </data>
+  <data name="Appearance_HomeLayoutChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>ホーム</value>
+  </data>
+  <data name="Appearance_HomeLayoutHint.Text" xml:space="preserve">
+    <value>「コンパクト」にすると、一度により多くの音楽を表示します。</value>
+  </data>
+  <data name="Appearance_HomeShelves.Content" xml:space="preserve">
+    <value>シェルフ</value>
+  </data>
   <data name="Appearance_Hue.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>色相</value>
   </data>
@@ -281,6 +380,9 @@
   <data name="Appearance_IconLimits.Text" xml:space="preserve">
     <value>「自動」はライトの外観で「アイス」、ダークで「スチール」を使います。タスクバーにピン留めしたアイコンは、エクスプローラーが更新されるまで古いままのことがあります。</value>
   </data>
+  <data name="Appearance_Layout.Text" xml:space="preserve">
+    <value>レイアウト</value>
+  </data>
   <data name="Appearance_Light.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>ライト</value>
   </data>
@@ -296,14 +398,20 @@
   <data name="Appearance_LyricsAlignChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>歌詞の配置</value>
   </data>
-  <data name="Appearance_LyricsBar.Header" xml:space="preserve">
+  <data name="Appearance_LyricsBar.Label" xml:space="preserve">
     <value>歌詞バーを表示</value>
   </data>
-  <data name="Appearance_LyricsBarHint.Text" xml:space="preserve">
+  <data name="Appearance_LyricsBar.Hint" xml:space="preserve">
     <value>プレーヤーバーの曲名の下に、歌われている行を表示します。</value>
   </data>
   <data name="Appearance_LyricsCentre.Content" xml:space="preserve">
     <value>中央揃え</value>
+  </data>
+  <data name="Appearance_LyricsGradual.Hint" xml:space="preserve">
+    <value>行がゆっくり明るくなって暗くなり、単語はやわらかな境目で塗られ、上下の端で行が薄れます。</value>
+  </data>
+  <data name="Appearance_LyricsGradual.Label" xml:space="preserve">
+    <value>なめらかに変化</value>
   </data>
   <data name="Appearance_LyricsHint.Text" xml:space="preserve">
     <value>歌詞は曲のタグと、曲と同じ場所にある .lrc・.ttml・.vtt ファイルから読み込みます。翻訳とローマ字は歌詞に含まれている場合に表示されます。</value>
@@ -365,6 +473,33 @@
   <data name="Appearance_ModeHint.Text" xml:space="preserve">
     <value>ライト、ダーク、または Windows と同じ。</value>
   </data>
+  <data name="Appearance_Navigation.Text" xml:space="preserve">
+    <value>ナビゲーション</value>
+  </data>
+  <data name="Appearance_NavigationChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>ナビゲーション</value>
+  </data>
+  <data name="Appearance_NavigationHint.Text" xml:space="preserve">
+    <value>広いウインドウで、各画面への入口を置く場所です。</value>
+  </data>
+  <data name="Appearance_NavigationRail.Label" xml:space="preserve">
+    <value>アイコンレール</value>
+  </data>
+  <data name="Appearance_NavigationSidebar.Label" xml:space="preserve">
+    <value>サイドバー</value>
+  </data>
+  <data name="Appearance_NavigationTopBar.Label" xml:space="preserve">
+    <value>トップバー</value>
+  </data>
+  <data name="Appearance_Opening.Text" xml:space="preserve">
+    <value>オープニングアニメーション</value>
+  </data>
+  <data name="Appearance_OpeningHint.Text" xml:space="preserve">
+    <value>アプリを開くと、Jellyfesh のアイコンが描かれます。</value>
+  </data>
+  <data name="Appearance_OpeningSwitch.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>オープニングアニメーション</value>
+  </data>
   <data name="Appearance_PanelMaterial.Text" xml:space="preserve">
     <value>パネルの素材</value>
   </data>
@@ -383,13 +518,13 @@
   <data name="Appearance_PanelMaterialSolidOnly.Text" xml:space="preserve">
     <value>透明度を減らしているあいだ、メニューとポップオーバーは不透明のままです。</value>
   </data>
-  <data name="Appearance_ReduceEffects.Header" xml:space="preserve">
+  <data name="Appearance_ReduceEffects.Label" xml:space="preserve">
     <value>動きと透明度を減らす</value>
   </data>
-  <data name="Appearance_ReduceEffectsHint.Text" xml:space="preserve">
+  <data name="Appearance_ReduceEffects.Hint" xml:space="preserve">
     <value>ガラスの代わりに不透明な面を使い、動きの代わりに短いフェードにします。</value>
   </data>
-  <data name="Appearance_Romanization.Header" xml:space="preserve">
+  <data name="Appearance_Romanization.Label" xml:space="preserve">
     <value>ローマ字を表示</value>
   </data>
   <data name="Appearance_Style.Text" xml:space="preserve">
@@ -440,7 +575,7 @@
   <data name="Appearance_SystemLabel.Text" xml:space="preserve">
     <value>システム</value>
   </data>
-  <data name="Appearance_Translation.Header" xml:space="preserve">
+  <data name="Appearance_Translation.Label" xml:space="preserve">
     <value>翻訳を表示</value>
   </data>
   <data name="Appearance_Transparency.Text" xml:space="preserve">
@@ -612,12 +747,6 @@
   </data>
   <data name="Community_Title" xml:space="preserve">
     <value>非公式プラグインを許可しますか？</value>
-  </data>
-  <data name="Compact_Expand.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>通常のウインドウに戻る</value>
-  </data>
-  <data name="Compact_Expand.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
-    <value>通常のウインドウに戻る</value>
   </data>
   <data name="Connect_Address.Header" xml:space="preserve">
     <value>サーバーのアドレス</value>
@@ -1198,6 +1327,9 @@
   <data name="Glass_Standard" xml:space="preserve">
     <value>標準</value>
   </data>
+  <data name="Gather_LoadRest.Content" xml:space="preserve">
+    <value>残りを読み込む</value>
+  </data>
   <data name="Home_AddSource.Content" xml:space="preserve">
     <value>ソースを追加</value>
   </data>
@@ -1381,8 +1513,302 @@
   <data name="About_WelcomeGuide.Content" xml:space="preserve">
     <value>ウェルカムガイド…</value>
   </data>
+  <data name="Mini_Bar.Label" xml:space="preserve">
+    <value>バー</value>
+  </data>
+  <data name="Mini_Capsule.Content" xml:space="preserve">
+    <value>カプセル</value>
+  </data>
+  <data name="Mini_Card.Label" xml:space="preserve">
+    <value>カード</value>
+  </data>
+  <data name="Mini_Close.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>ミニプレーヤーを閉じる</value>
+  </data>
+  <data name="Mini_Close.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>ミニプレーヤーを閉じる</value>
+  </data>
+  <data name="Mini_Cover.Label" xml:space="preserve">
+    <value>ジャケット</value>
+  </data>
+  <data name="Mini_Custom.Content" xml:space="preserve">
+    <value>カスタム</value>
+  </data>
+  <data name="Mini_HideAtEdge.Text" xml:space="preserve">
+    <value>画面の端に隠す</value>
+  </data>
+  <data name="Mini_HideAtEdgeHint.Text" xml:space="preserve">
+    <value>画面の端までドラッグすると、ミニプレーヤーは隠れます。端に残るつまみにポインタを合わせると戻ります。</value>
+  </data>
+  <data name="Mini_HideAtEdgeSwitch.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>画面の端に隠す</value>
+  </data>
+  <data name="Mini_Large.Content" xml:space="preserve">
+    <value>大</value>
+  </data>
+  <data name="Mini_Layout.Text" xml:space="preserve">
+    <value>レイアウト</value>
+  </data>
+  <data name="Mini_LayoutChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>レイアウト</value>
+  </data>
+  <data name="Mini_Medium.Content" xml:space="preserve">
+    <value>中</value>
+  </data>
+  <data name="Mini_OpenApp.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Jellyfesh を開く</value>
+  </data>
+  <data name="Mini_OpenApp.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Jellyfesh を開く</value>
+  </data>
+  <data name="Mini_Rounded.Content" xml:space="preserve">
+    <value>角丸</value>
+  </data>
+  <data name="Mini_Shape.Text" xml:space="preserve">
+    <value>形</value>
+  </data>
+  <data name="Mini_ShapeChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>形</value>
+  </data>
+  <data name="Mini_Size.Text" xml:space="preserve">
+    <value>サイズ</value>
+  </data>
+  <data name="Mini_SizeChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>サイズ</value>
+  </data>
+  <data name="Mini_SizeHint.Text" xml:space="preserve">
+    <value>ミニプレーヤーの端をドラッグすると、好きな大きさにできます。</value>
+  </data>
+  <data name="Mini_Small.Content" xml:space="preserve">
+    <value>小</value>
+  </data>
+  <data name="Mini_Square.Content" xml:space="preserve">
+    <value>四角</value>
+  </data>
+  <data name="Mini_Window.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>ミニプレーヤー</value>
+  </data>
+  <data name="PluginGuide_Open.Content" xml:space="preserve">
+    <value>プラグインガイド…</value>
+  </data>
+  <data name="PluginGuide_Reach.Text" xml:space="preserve">
+    <value>プラグインが接続できるのは、自身が示しているアドレスだけです。あなたのファイルには触れません。</value>
+  </data>
+  <data name="PluginGuide_RemoveHint.Text" xml:space="preserve">
+    <value>削除するには、「設定」でそのプラグインの下にある「アンインストール…」を選びます。</value>
+  </data>
+  <data name="PluginGuide_WhereHint.Text" xml:space="preserve">
+    <value>これらはすべて「設定 › ソース」と「設定 › 拡張機能」にあります。</value>
+  </data>
+  <data name="Pro_SignInDevice.Content" xml:space="preserve">
+    <value>このデバイスでサインイン…</value>
+  </data>
+  <data name="Shortcut_Cancel.Content" xml:space="preserve">
+    <value>キャンセル</value>
+  </data>
+  <data name="Shortcut_Default.Content" xml:space="preserve">
+    <value>デフォルトに戻す</value>
+  </data>
+  <data name="Shortcut_Key.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.HelpText" xml:space="preserve">
+    <value>ショートカットキーを変更します。</value>
+  </data>
+  <data name="Shortcut_None.Text" xml:space="preserve">
+    <value>キーなし</value>
+  </data>
+  <data name="Shortcut_Pressing.Text" xml:space="preserve">
+    <value>キーを押してください…</value>
+  </data>
+  <data name="Shortcut_ReplaceKey.Content" xml:space="preserve">
+    <value>置き換える</value>
+  </data>
+  <data name="Sidebar_Bar.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>ライブラリの項目</value>
+  </data>
+  <data name="TitleBar_Back.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>戻る</value>
+  </data>
+  <data name="TitleBar_Back.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>戻る</value>
+  </data>
+  <data name="TopBar_OpenFiles.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>ファイルを開く…</value>
+  </data>
+  <data name="TopBar_OpenFiles.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>ファイルを開く…</value>
+  </data>
   <data name="Trial_Keep.Content" xml:space="preserve">
     <value>このままにする</value>
+  </data>
+  <data name="PluginGuide_Add" xml:space="preserve">
+    <value>サービスを選んでサインインします。後から「ソース」でさらに追加できます。</value>
+  </data>
+  <data name="PluginGuide_AddTitle" xml:space="preserve">
+    <value>ソースを追加</value>
+  </data>
+  <data name="PluginGuide_Install" xml:space="preserve">
+    <value>プラグインは 1 つの .jfpkg ファイルです。作者を信頼できるプラグインだけをインストールしてください。Jellyfesh は非公式のものを確認しません。</value>
+  </data>
+  <data name="PluginGuide_InstallTitle" xml:space="preserve">
+    <value>ファイルからインストール</value>
+  </data>
+  <data name="PluginGuide_Manage" xml:space="preserve">
+    <value>プラグインをオフにしても、サインインと設定は残ります。Jellyfesh に付属するプラグインは、Jellyfesh と一緒にアップデートされます。</value>
+  </data>
+  <data name="PluginGuide_ManageTitle" xml:space="preserve">
+    <value>オン、アップデート、アンインストール</value>
+  </data>
+  <data name="PluginGuide_Page" xml:space="preserve">
+    <value>{1} ページ中 {0} ページ目</value>
+  </data>
+  <data name="PluginGuide_Skip" xml:space="preserve">
+    <value>スキップ</value>
+  </data>
+  <data name="PluginGuide_Title" xml:space="preserve">
+    <value>プラグインの管理</value>
+  </data>
+  <data name="PluginGuide_Unofficial" xml:space="preserve">
+    <value>公式の接続方法がないサービスもあります。非公式プラグインはサービスの許可なく接続するため、許可するまでオフのままです。</value>
+  </data>
+  <data name="PluginGuide_UnofficialTitle" xml:space="preserve">
+    <value>非公式プラグイン</value>
+  </data>
+  <data name="PluginGuide_What" xml:space="preserve">
+    <value>Jellyfesh はフォルダにある音楽を再生します。それ以外はプラグインが加えます。</value>
+  </data>
+  <data name="PluginGuide_WhatExtensions" xml:space="preserve">
+    <value>**拡張機能**は、AI 歌詞やカスタマイズなどの機能を加えます。</value>
+  </data>
+  <data name="PluginGuide_WhatSources" xml:space="preserve">
+    <value>**ソース**は、自分のサーバーやサービスの音楽を再生します。</value>
+  </data>
+  <data name="PluginGuide_WhatTitle" xml:space="preserve">
+    <value>プラグインとは</value>
+  </data>
+  <data name="PluginGuide_Where" xml:space="preserve">
+    <value>これらはすべて「設定 › ソース」と「設定 › 拡張機能」にあります。</value>
+  </data>
+  <data name="Pro_IsOn" xml:space="preserve">
+    <value>Jellyfesh Pro がオンになりました。</value>
+  </data>
+  <data name="Pro_PausedSignIn" xml:space="preserve">
+    <value>Pro は一時停止中です。コードを使うには、このデバイスでサインインしてください。</value>
+  </data>
+  <data name="Pro_SignInBy" xml:space="preserve">
+    <value>Pro をオンのままにするには、{0} までにこのデバイスでサインインしてください。</value>
+  </data>
+  <data name="Pro_SignInDeviceLabel" xml:space="preserve">
+    <value>このデバイスでサインイン…</value>
+  </data>
+  <data name="Shortcut_Albums" xml:space="preserve">
+    <value>アルバム</value>
+  </data>
+  <data name="Shortcut_App" xml:space="preserve">
+    <value>{0} は Jellyfesh のほかの操作に使われています。</value>
+  </data>
+  <data name="Shortcut_Artists" xml:space="preserve">
+    <value>アーティスト</value>
+  </data>
+  <data name="Shortcut_DesktopLyrics" xml:space="preserve">
+    <value>デスクトップ歌詞</value>
+  </data>
+  <data name="Shortcut_Downloads" xml:space="preserve">
+    <value>ダウンロード</value>
+  </data>
+  <data name="Shortcut_Favourites" xml:space="preserve">
+    <value>お気に入り</value>
+  </data>
+  <data name="Shortcut_ForYou" xml:space="preserve">
+    <value>あなたへのおすすめ</value>
+  </data>
+  <data name="Shortcut_Home" xml:space="preserve">
+    <value>ホーム</value>
+  </data>
+  <data name="Shortcut_InUse" xml:space="preserve">
+    <value>{0} は「{1}」に使われています。</value>
+  </data>
+  <data name="Shortcut_Like" xml:space="preserve">
+    <value>お気に入りに追加</value>
+  </data>
+  <data name="Shortcut_Lyrics" xml:space="preserve">
+    <value>歌詞</value>
+  </data>
+  <data name="Shortcut_Mute" xml:space="preserve">
+    <value>ミュート</value>
+  </data>
+  <data name="Shortcut_Navigation" xml:space="preserve">
+    <value>{0} は Jellyfesh の操作に使うキーです。</value>
+  </data>
+  <data name="Shortcut_Next" xml:space="preserve">
+    <value>次の曲</value>
+  </data>
+  <data name="Shortcut_NoKey" xml:space="preserve">
+    <value>キーなし</value>
+  </data>
+  <data name="Shortcut_NowPlaying" xml:space="preserve">
+    <value>再生中</value>
+  </data>
+  <data name="Shortcut_Playlists" xml:space="preserve">
+    <value>プレイリスト</value>
+  </data>
+  <data name="Shortcut_Press" xml:space="preserve">
+    <value>キーを押してください…</value>
+  </data>
+  <data name="Shortcut_PressHint" xml:space="preserve">
+    <value>Esc でキャンセル、{0} でキーをなしにします。</value>
+  </data>
+  <data name="Shortcut_Previous" xml:space="preserve">
+    <value>前の曲</value>
+  </data>
+  <data name="Shortcut_Queue" xml:space="preserve">
+    <value>キュー</value>
+  </data>
+  <data name="Shortcut_Refresh" xml:space="preserve">
+    <value>更新</value>
+  </data>
+  <data name="Shortcut_Repeat" xml:space="preserve">
+    <value>リピート</value>
+  </data>
+  <data name="Shortcut_Shuffle" xml:space="preserve">
+    <value>シャッフル</value>
+  </data>
+  <data name="Shortcut_Songs" xml:space="preserve">
+    <value>曲</value>
+  </data>
+  <data name="Shortcut_Sources" xml:space="preserve">
+    <value>ソース</value>
+  </data>
+  <data name="Shortcut_Stop" xml:space="preserve">
+    <value>停止</value>
+  </data>
+  <data name="Shortcut_System" xml:space="preserve">
+    <value>{0} はシステムが使うキーです。</value>
+  </data>
+  <data name="Shortcut_TextEditing" xml:space="preserve">
+    <value>{0} は文字の編集に使うキーです。</value>
+  </data>
+  <data name="Shortcut_Translations" xml:space="preserve">
+    <value>翻訳を表示</value>
+  </data>
+  <data name="Shortcut_Unknown" xml:space="preserve">
+    <value>このキーは使えません。</value>
+  </data>
+  <data name="SignInDevice_Kept" xml:space="preserve">
+    <value>サインインすると、Jellyfesh Pro サーバーは、このデバイスのシステムとモデル、Jellyfesh のバージョン、IP アドレスとそこから推定される場所、最初のサインインと最後の確認の日時を保存し、コードが 1 日に何回使われたかを数えます。コードそのものや音楽に関する情報は送られません。</value>
+  </data>
+  <data name="SignInDevice_Needed" xml:space="preserve">
+    <value>サインインするまで、Jellyfesh Pro は一時停止しています。音楽もほかの機能も、これまでどおり使えます。</value>
+  </data>
+  <data name="SignInDevice_SigningIn" xml:space="preserve">
+    <value>サインイン中…</value>
+  </data>
+  <data name="SignInDevice_Title" xml:space="preserve">
+    <value>このデバイスでサインイン</value>
+  </data>
+  <data name="SignInDevice_Until" xml:space="preserve">
+    <value>サインインしなくても、Jellyfesh Pro は {0} までオンのままです。その後は、サインインするまで一時停止します。音楽もほかの機能も、これまでどおり使えます。</value>
+  </data>
+  <data name="SignInDevice_Why" xml:space="preserve">
+    <value>お使いの Jellyfesh Pro のコードは、使うデバイスでサインインするようになりました。販売者が、コードがどこで使われているかを確認し、デバイスの数を制限できるようにするためです。</value>
   </data>
   <data name="Trial_KeepOrUndo" xml:space="preserve">
     <value>このままにするか、元に戻すかを選べます。</value>
@@ -1433,7 +1859,7 @@
     <value>アカウントも、解析も、トラッキングもありません。ライブラリ、設定、サインイン情報はこのデバイスに保存されます。</value>
   </data>
   <data name="Welcome_PrivacyCode" xml:space="preserve">
-    <value>Pro のコードは GitHub 上の公開一覧と照合されます。確認ではコードも、あなたを識別する情報も送信しません。コードがなければ、何もダウンロードされません。</value>
+    <value>Pro のコードは GitHub 上の公開一覧と照合されます。確認ではコードも、あなたを識別する情報も送信しません。コードがなければ、何もダウンロードされません。コードがデバイスでのサインインを必要とする場合は、先に確認します。</value>
   </data>
   <data name="Welcome_PrivacyServer" xml:space="preserve">
     <value>Jellyfesh Pro のコードを入力すると、このデバイスは Jellyfesh Pro サーバーにサインインし、サーバーはコードのデバイス上限を守るため、デバイスの情報と IP アドレスを保存します。コードがなければ、何もダウンロードされません。</value>
@@ -1536,6 +1962,9 @@
   </data>
   <data name="Lyrics_NoneBody.Text" xml:space="preserve">
     <value>Jellyfesh は、曲と同じ場所にある .lrc・.ttml・.vtt ファイルや、曲のタグから歌詞を表示します。</value>
+  </data>
+  <data name="Lyrics_PlayFromLine" xml:space="preserve">
+    <value>この行から再生</value>
   </data>
   <data name="Menu_AddAccount" xml:space="preserve">
     <value>アカウントを追加…</value>
@@ -1906,7 +2335,7 @@
   <data name="Playback_ReplayGainAlbum.Content" xml:space="preserve">
     <value>アルバム</value>
   </data>
-  <data name="Playback_ReplayGainChoice.Header" xml:space="preserve">
+  <data name="Playback_ReplayGainLabel.Text" xml:space="preserve">
     <value>ReplayGain</value>
   </data>
   <data name="Playback_ReplayGainChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
@@ -2144,7 +2573,7 @@
     <value>コードを入力すると、このデバイスは Jellyfesh Pro サーバーにサインインします。Jellyfesh はサーバーに、コードの指紋（コードそのものは送りません）、このインストールのランダムな ID、デバイスのシステムとモデル、Jellyfesh のバージョンを送信し、サーバーには IP アドレスとおおよその場所がわかります。起動時の確認でも再度問い合わせます。「コードを削除」でこのデバイスはサインアウトします。</value>
   </data>
   <data name="Pro_SentList" xml:space="preserve">
-    <value>Jellyfesh は、有効なコードの公開一覧をダウンロードしてコードを確認します。あなたやコードに関する情報は何も送信しません。</value>
+    <value>Jellyfesh は、有効なコードの公開一覧をダウンロードしてコードを確認します。あなたやコードに関する情報は何も送信しません。コードがデバイスでのサインインを必要とする場合は、先に確認します。</value>
   </data>
   <data name="Code_Limit" xml:space="preserve">
     <value>このコードはデバイスの上限（{0}）に達しています。いずれかのデバイスからコードを削除するか、販売者にデバイスのサインアウトを依頼してください。</value>
@@ -2485,14 +2914,8 @@
   <data name="Shortcut_MiniPlayer" xml:space="preserve">
     <value>ミニプレーヤーを開く</value>
   </data>
-  <data name="Shortcut_NextSong" xml:space="preserve">
-    <value>次の曲</value>
-  </data>
   <data name="Shortcut_PlayPause" xml:space="preserve">
     <value>再生または一時停止</value>
-  </data>
-  <data name="Shortcut_PreviousSong" xml:space="preserve">
-    <value>前の曲</value>
   </data>
   <data name="Shortcut_Search" xml:space="preserve">
     <value>検索</value>
@@ -2779,7 +3202,7 @@
   <data name="Source_Details" xml:space="preserve">
     <value>バージョン {0} · {1}</value>
   </data>
-  <data name="Source_Enabled.Header" xml:space="preserve">
+  <data name="Source_Enabled.Label" xml:space="preserve">
     <value>有効</value>
   </data>
   <data name="Source_NotSignedIn" xml:space="preserve">
@@ -2818,7 +3241,7 @@
   <data name="Sources_AddHeading.Text" xml:space="preserve">
     <value>ソースを追加</value>
   </data>
-  <data name="Sources_AllowCommunity.Header" xml:space="preserve">
+  <data name="Sources_AllowCommunity.Label" xml:space="preserve">
     <value>非公式プラグインを許可</value>
   </data>
   <data name="Sources_Community.Text" xml:space="preserve">
@@ -2968,7 +3391,7 @@
   <data name="Track_Unplayable" xml:space="preserve">
     <value>ここでは再生できません</value>
   </data>
-  <data name="Update_Auto.Header" xml:space="preserve">
+  <data name="Update_Auto.Label" xml:space="preserve">
     <value>アップデートを自動的に確認</value>
   </data>
   <data name="Update_Available" xml:space="preserve">

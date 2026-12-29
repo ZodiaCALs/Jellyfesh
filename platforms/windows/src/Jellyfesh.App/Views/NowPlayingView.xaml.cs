@@ -19,16 +19,6 @@ namespace Jellyfesh.App.Views;
 
 public sealed partial class NowPlayingView : UserControl
 {
-    private const double CompactWidth = 760;
-    private const double MediumWidth = 1100;
-
-    /// <summary>Now Playing's artwork on wide windows (Luminous).</summary>
-    private const double ArtworkSize = 380;
-
-    /// <summary>The look's Artwork layout: the large cover on wide and medium windows.</summary>
-    private const double CoverSize = 520;
-    private const double MediumCoverSize = 440;
-
     /// <summary>The look's Lyrics layout: the small cover beside the titles, above the pane.</summary>
     private const double SmallCoverSize = 72;
 
@@ -37,7 +27,6 @@ public sealed partial class NowPlayingView : UserControl
     private string? _backdropPath = string.Empty;
     private bool _open;
     private bool _compact;
-    private bool _medium;
     private double _width = 1200;
     private bool _widePane;
     private bool _sungShown;
@@ -67,6 +56,7 @@ public sealed partial class NowPlayingView : UserControl
         InitializeComponent();
         _front = BackdropA;
         _back = BackdropB;
+        LyricsPanel.Backdrop = Backdrop;
         Player.Progress.PropertyChanged += OnProgressChanged;
         Player.PropertyChanged += OnPlayerChanged;
 
@@ -161,6 +151,9 @@ public sealed partial class NowPlayingView : UserControl
                 break;
         }
     }
+
+    /// <summary>The artwork and the song, a view of its own on a phone's width.</summary>
+    internal void ShowPlayerForSmokeTest() => PlayerTab.IsChecked = true;
 
     /// <summary>
     /// The artwork will grow from <paramref name="source"/> when Now Playing opens, where the toolkit
@@ -289,7 +282,7 @@ public sealed partial class NowPlayingView : UserControl
         // A fade still running (a quick skip) ends where it is; its completion must not clear the new image.
         _backdropFade?.Stop();
         (_front, _back) = (_back, _front);
-        _front.Source = path is null ? null : new BitmapImage(new Uri(path));
+        _front.Source = path is null ? null : new BitmapImage(new Uri(FileUris.From(path)!));
         var storyboard = new Storyboard();
         storyboard.Children.Add(Fade(_front, path is null ? 0 : 1, animate ? TokenValues.Duration(4) : TimeSpan.Zero, TokenValues.Fluid));
         storyboard.Children.Add(Fade(_back, 0, animate ? TokenValues.Duration(4) : TimeSpan.Zero, TokenValues.Fluid));
@@ -436,12 +429,16 @@ public sealed partial class NowPlayingView : UserControl
     {
         var width = e.NewSize.Width;
         _width = width;
-        _compact = width < CompactWidth;
-        var medium = width < MediumWidth;
-        _medium = medium;
+        _compact = width < NowPlayingStage.CompactWidth;
+        var medium = width < NowPlayingStage.MediumWidth;
         Body.Padding = _compact ? new Thickness(24, 12, 24, 12) : medium ? new Thickness(32, 20, 32, 20) : new Thickness(64, 24, 48, 24);
         Body.ColumnSpacing = _compact ? 0 : medium ? 32 : 56;
         ArrangeDock(_compact, medium);
+        // Narrow, the four views take a row of their own: beside the way back and the round buttons they would not fit.
+        Grid.SetRow(SegmentTrack, _compact ? 1 : 0);
+        Grid.SetColumn(SegmentTrack, _compact ? 0 : 1);
+        Grid.SetColumnSpan(SegmentTrack, _compact ? 3 : 1);
+        TopBar.RowSpacing = _compact ? 10 : 0;
         PlayerTab.Visibility = _compact ? Visibility.Visible : Visibility.Collapsed;
         if (!_compact && PlayerTab.IsChecked == true)
         {
@@ -466,11 +463,13 @@ public sealed partial class NowPlayingView : UserControl
         Grid.SetRow(MoreButton, narrow ? 1 : 0);
         VolumeGroup.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
         VolumeSlider.Width = medium ? 100 : 140;
-        DockGrid.ColumnSpacing = narrow ? 8 : medium ? 14 : 20;
+        DockGrid.ColumnSpacing = narrow ? NowPlayingStage.DockSpacing : medium ? 14 : 20;
+        Transport.Spacing = narrow ? NowPlayingStage.TransportGap(_width) : 8;
         // Narrow: a card with Jellyfesh Web's, Android's and Linux's 32 px corners (off the radius
         // scale, as there); wide: the capsule.
         Dock.CornerRadius = new CornerRadius(narrow ? 32 : TokenValues.Number("Radius.Full"));
-        Dock.Margin = narrow ? new Thickness(12, 0, 12, 12) : medium ? new Thickness(32, 0, 32, 20) : new Thickness(64, 0, 64, 24);
+        Dock.Margin = narrow ? new Thickness(NowPlayingStage.DockMargin, 0, NowPlayingStage.DockMargin, 12) : medium ? new Thickness(32, 0, 32, 20) : new Thickness(64, 0, 64, 24);
+        Dock.Padding = narrow ? new Thickness(NowPlayingStage.DockPadding, 8, NowPlayingStage.DockPadding, 8) : new Thickness(20, 8, 24, 8);
     }
 
     /// <summary>
@@ -492,8 +491,9 @@ public sealed partial class NowPlayingView : UserControl
         var showSide = (!_compact || PlayerTab.IsChecked != true) && !cover;
         PlayerScroller.Visibility = showPlayer ? Visibility.Visible : Visibility.Collapsed;
         SidePanel.Visibility = showSide ? Visibility.Visible : Visibility.Collapsed;
-        PlayerColumn.Width = _compact ? new GridLength(showPlayer ? 1 : 0, GridUnitType.Star) : cover ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
-        SideColumn.Width = (_compact && showPlayer) || cover ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
+        // Narrow, and with the large cover, one thing shows at a time, in the first column across the window.
+        PlayerColumn.Width = _compact || cover ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
+        SideColumn.Width = _compact || cover ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
         Grid.SetColumn(SidePanel, _compact || widePane ? 0 : 1);
         ArrangePlayer(cover, widePane);
 
@@ -523,13 +523,10 @@ public sealed partial class NowPlayingView : UserControl
         Grid.SetColumnSpan(SidePanel, widePane ? 2 : 1);
         Body.RowSpacing = widePane ? 16 : 0;
 
-        // The artwork is 380 epx on wide windows (Luminous), smaller as the window narrows; the
-        // Artwork layout's cover is larger, the Lyrics layout's a small one beside the titles.
+        // The artwork is 380 epx on wide windows (Luminous), smaller as the window narrows or gets
+        // lower (NowPlayingStage); the Artwork layout's cover is larger, the Lyrics layout's a small
+        // one beside the titles.
         PlayerPanel.Orientation = widePane ? Orientation.Horizontal : Orientation.Vertical;
-        PlayerPanel.Width = widePane ? double.NaN
-            : cover ? Math.Min(_medium ? MediumCoverSize : CoverSize, Math.Max(240, _width - 96))
-            : _compact ? Math.Min(ArtworkSize, Math.Max(240, _width - 48)) : _medium ? 320 : ArtworkSize;
-        ArtFrame.Width = ArtFrame.Height = widePane ? SmallCoverSize : double.NaN;
         TitleRow.VerticalAlignment = widePane ? VerticalAlignment.Center : VerticalAlignment.Stretch;
         if (widePane != _widePane)
         {
@@ -543,6 +540,28 @@ public sealed partial class NowPlayingView : UserControl
             _sungShown = cover;
             Shell.LyricsBar.Show(cover);
         }
+
+        SizeArtwork();
+    }
+
+    private void OnBodySizeChanged(object sender, SizeChangedEventArgs e) => SizeArtwork();
+
+    /// <summary>The artwork and its column for the room there is (the Lyrics layout's row takes what it needs).</summary>
+    private void SizeArtwork()
+    {
+        if (_widePane)
+        {
+            PlayerPanel.Width = double.NaN;
+            ArtFrame.Width = ArtFrame.Height = SmallCoverSize;
+            return;
+        }
+
+        var room = Body.ActualHeight - Body.Padding.Top - Body.Padding.Bottom;
+        var larger = NowPlayingStage.Larger(TextScale.Shown, TokenValues.Number("Type.NowPlayingTitle"), TokenValues.Number("Type.NowPlayingArtist"));
+        var stage = NowPlayingStage.For(_width, room > 0 ? room : double.PositiveInfinity, _sungShown, larger);
+        PlayerPanel.Width = stage.Column;
+        ArtFrame.Width = ArtFrame.Height = stage.Artwork;
+        ArtFrame.HorizontalAlignment = _compact || _sungShown ? HorizontalAlignment.Center : HorizontalAlignment.Left;
     }
 
     /// <summary>
@@ -681,15 +700,6 @@ public sealed partial class NowPlayingView : UserControl
     private void OnBackClick(object sender, RoutedEventArgs e) => CloseRequested?.Invoke(this, EventArgs.Empty);
 
     private void OnCompactClick(object sender, RoutedEventArgs e) => CompactRequested?.Invoke(this, EventArgs.Empty);
-
-    private void OnEscape(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
-    {
-        if (_open)
-        {
-            CloseRequested?.Invoke(this, EventArgs.Empty);
-            args.Handled = true;
-        }
-    }
 
     /// <summary>Get Info for what plays: the core's details, with what the player knows meanwhile.</summary>
     private void OnGetInfoClick(object sender, RoutedEventArgs e)

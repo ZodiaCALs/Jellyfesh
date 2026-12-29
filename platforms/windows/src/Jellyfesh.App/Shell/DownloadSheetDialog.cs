@@ -1,3 +1,4 @@
+using Jellyfesh.App.Controls;
 using Jellyfesh.Core;
 using Jellyfesh.ViewModels;
 using Microsoft.UI.Xaml;
@@ -38,8 +39,7 @@ internal static class DownloadSheetDialog
 
         // Folder, with Change….
         var folder = new TextBlock { Style = (Style)resources["JfBodyText"], TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
-        var change = new Button { Content = l.Get("DownloadSheet_Change"), Style = (Style)resources["JfChipButtonStyle"] };
-        change.Click += (_, _) => sheet.ChangeFolderCommand.Execute(null);
+        var change = DialogParts.Button(l.Get("DownloadSheet_Change"), () => sheet.ChangeFolderCommand.Execute(null), "JfSmallPillStyle");
         var folderRow = new Grid { ColumnSpacing = 12 };
         folderRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         folderRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -48,7 +48,7 @@ internal static class DownloadSheetDialog
         folderRow.Children.Add(change);
 
         // Quality.
-        var quality = new ComboBox { MinWidth = 180 };
+        var quality = new ComboBox();
         foreach (var q in DownloadSettingsViewModel.Qualities)
         {
             quality.Items.Add(QualityName(q, l));
@@ -60,8 +60,7 @@ internal static class DownloadSheetDialog
         var originalNote = Note(l.Get("DownloadSheet_OriginalHint"));
 
         // What to Include.
-        var addMissing = new ToggleSwitch { Header = l.Get("DownloadSheet_AddMissing"), IsOn = sheet.AddMissingTags };
-        addMissing.Toggled += (_, _) => sheet.AddMissingTags = addMissing.IsOn;
+        var addMissing = Switch(l.Get("DownloadSheet_AddMissing"), l.Get("DownloadSheet_AddMissingHint"), sheet.AddMissingTags, on => sheet.AddMissingTags = on);
         var tags = new VariableSizedWrapGrid { Orientation = Orientation.Horizontal, ItemWidth = 160 };
         AutomationProperties.SetName(tags, l.Get("DownloadSheet_Tags"));
         var boxes = new List<CheckBox>();
@@ -74,10 +73,8 @@ internal static class DownloadSheetDialog
             boxes.Add(box);
         }
 
-        var lrc = new ToggleSwitch { Header = l.Get("DownloadSheet_Lrc"), IsOn = sheet.SaveLrcFiles };
-        lrc.Toggled += (_, _) => sheet.SaveLrcFiles = lrc.IsOn;
-        var cover = new ToggleSwitch { Header = l.Get("DownloadSheet_Cover"), IsOn = sheet.SaveCoverImage };
-        cover.Toggled += (_, _) => sheet.SaveCoverImage = cover.IsOn;
+        var lrc = Switch(l.Get("DownloadSheet_Lrc"), l.Get("DownloadSheet_LrcHint"), sheet.SaveLrcFiles, on => sheet.SaveLrcFiles = on);
+        var cover = Switch(l.Get("DownloadSheet_Cover"), l.Get("DownloadSheet_CoverHint"), sheet.SaveCoverImage, on => sheet.SaveCoverImage = on);
 
         // Use These Settings Next Time and Don't Ask Again.
         var nextTime = new CheckBox { Content = l.Get("DownloadSheet_UseNextTime"), IsChecked = sheet.UseNextTime };
@@ -97,12 +94,9 @@ internal static class DownloadSheetDialog
         panel.Children.Add(Heading(l.Get("DownloadSheet_WhatToInclude")));
         panel.Children.Add(Note(l.Get("DownloadSheet_TagsHint")));
         panel.Children.Add(addMissing);
-        panel.Children.Add(Note(l.Get("DownloadSheet_AddMissingHint")));
         panel.Children.Add(tags);
         panel.Children.Add(lrc);
-        panel.Children.Add(Note(l.Get("DownloadSheet_LrcHint")));
         panel.Children.Add(cover);
-        panel.Children.Add(Note(l.Get("DownloadSheet_CoverHint")));
         if (sheet.HasNamePreview)
         {
             panel.Children.Add(Heading(l.Get("DownloadSheet_FileNames")));
@@ -135,6 +129,13 @@ internal static class DownloadSheetDialog
         sheet.PropertyChanged += (_, _) => Follow();
         Follow();
         return await show(dialog) == ContentDialogResult.Primary;
+    }
+
+    private static SwitchRow Switch(string label, string hint, bool isOn, Action<bool> set)
+    {
+        var row = new SwitchRow { Label = label, Hint = hint, IsOn = isOn };
+        row.RegisterPropertyChangedCallback(SwitchRow.IsOnProperty, (sender, _) => set(((SwitchRow)sender).IsOn));
+        return row;
     }
 
     private static string QualityName(DownloadQuality quality, Formatting.ILocalizer l) => l.Get(quality switch

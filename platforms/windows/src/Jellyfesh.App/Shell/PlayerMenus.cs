@@ -174,7 +174,7 @@ internal static class PlayerMenus
 
         if (openMiniPlayer is not null)
         {
-            var mini = new MenuFlyoutItem { Text = s.L.Get("Shortcut_MiniPlayer"), KeyboardAcceleratorTextOverride = "Ctrl+M" };
+            var mini = new MenuFlyoutItem { Text = s.L.Get("Shortcut_MiniPlayer"), KeyboardAcceleratorTextOverride = KeyboardShortcuts.MenuText(s.Hub.State.Look, ShortcutCommand.MiniPlayer, s.L) };
             mini.Click += (_, _) => openMiniPlayer();
             menu.Items.Add(mini);
         }
@@ -219,10 +219,10 @@ internal static class PlayerMenus
                 player.SetVolumeFromUser(e.NewValue);
             }
         };
-        var glyph = new StrokeIcon { Data = Bind.VolumeGlyph(player.Volume, player.IsMuted), Size = 20 };
+        var glyph = new StrokeIcon { Data = Bind.VolumeGlyph(player.Volume, player.IsMuted) };
         var mute = new Button
         {
-            Style = (Style)Application.Current.Resources["JfIconButtonStyle"],
+            Style = (Style)Application.Current.Resources["JfBarCircleStyle"],
             Content = glyph,
             Visibility = player.CanMute ? Visibility.Visible : Visibility.Collapsed,
         };

@@ -101,6 +101,90 @@
   <data name="Action_Uninstall" xml:space="preserve">
     <value>解除安裝</value>
   </data>
+  <data name="Gather_Busy" xml:space="preserve">
+    <value>{0} 目前忙碌，Jellyfesh 會自動繼續載入。</value>
+  </data>
+  <data name="Gather_InQueue" xml:space="preserve">
+    <value>{0} 首歌曲已加入播放佇列。</value>
+  </data>
+  <data name="Gather_InQueueOf" xml:space="preserve">
+    <value>{1} 首歌曲中的 {0} 首已加入播放佇列。</value>
+  </data>
+  <data name="Gather_InQueueOne" xml:space="preserve">
+    <value>1 首歌曲已加入播放佇列。</value>
+  </data>
+  <data name="Gather_RestLater" xml:space="preserve">
+    <value>下一首開始播放時會載入其餘歌曲。</value>
+  </data>
+  <data name="Gather_Unreachable" xml:space="preserve">
+    <value>無法連線到 {0}，Jellyfesh 會自動繼續載入。</value>
+  </data>
+  <data name="Key_Space" xml:space="preserve">
+    <value>空格</value>
+  </data>
+  <data name="MiniPlayer_Bar" xml:space="preserve">
+    <value>橫條</value>
+  </data>
+  <data name="MiniPlayer_Capsule" xml:space="preserve">
+    <value>膠囊</value>
+  </data>
+  <data name="MiniPlayer_Card" xml:space="preserve">
+    <value>卡片</value>
+  </data>
+  <data name="MiniPlayer_Close" xml:space="preserve">
+    <value>關閉迷你播放器</value>
+  </data>
+  <data name="MiniPlayer_Cover" xml:space="preserve">
+    <value>封面</value>
+  </data>
+  <data name="MiniPlayer_Custom" xml:space="preserve">
+    <value>自訂</value>
+  </data>
+  <data name="MiniPlayer_HideAtEdge" xml:space="preserve">
+    <value>在螢幕邊緣隱藏</value>
+  </data>
+  <data name="MiniPlayer_KeepOnTop" xml:space="preserve">
+    <value>保持在最上層</value>
+  </data>
+  <data name="MiniPlayer_Large" xml:space="preserve">
+    <value>大</value>
+  </data>
+  <data name="MiniPlayer_Layout" xml:space="preserve">
+    <value>版面配置</value>
+  </data>
+  <data name="MiniPlayer_LyricsLine" xml:space="preserve">
+    <value>顯示歌詞行</value>
+  </data>
+  <data name="MiniPlayer_Medium" xml:space="preserve">
+    <value>中</value>
+  </data>
+  <data name="MiniPlayer_Open" xml:space="preserve">
+    <value>開啟 Jellyfesh</value>
+  </data>
+  <data name="MiniPlayer_Rounded" xml:space="preserve">
+    <value>圓角</value>
+  </data>
+  <data name="MiniPlayer_Shape" xml:space="preserve">
+    <value>形狀</value>
+  </data>
+  <data name="MiniPlayer_Show" xml:space="preserve">
+    <value>顯示迷你播放器</value>
+  </data>
+  <data name="MiniPlayer_Size" xml:space="preserve">
+    <value>大小</value>
+  </data>
+  <data name="MiniPlayer_Small" xml:space="preserve">
+    <value>小</value>
+  </data>
+  <data name="MiniPlayer_Square" xml:space="preserve">
+    <value>方角</value>
+  </data>
+  <data name="MiniPlayer_Title" xml:space="preserve">
+    <value>迷你播放器</value>
+  </data>
+  <data name="Notice_Dismiss" xml:space="preserve">
+    <value>關閉</value>
+  </data>
   <data name="AiLyrics_Allow" xml:space="preserve">
     <value>允許</value>
   </data>
@@ -227,10 +311,10 @@
   <data name="Appearance_DarkLabel.Text" xml:space="preserve">
     <value>深色</value>
   </data>
-  <data name="Appearance_DesktopLyrics.Header" xml:space="preserve">
+  <data name="Appearance_DesktopLyrics.Label" xml:space="preserve">
     <value>桌面歌詞</value>
   </data>
-  <data name="Appearance_DesktopLyricsHint.Text" xml:space="preserve">
+  <data name="Appearance_DesktopLyrics.Hint" xml:space="preserve">
     <value>在一個始終位於其他 App 上方的視窗中，顯示正在唱的一行和下一行。</value>
   </data>
   <data name="Appearance_FluidCalm.Content" xml:space="preserve">
@@ -257,6 +341,21 @@
   <data name="Appearance_GlassStyleHint.Text" xml:space="preserve">
     <value>整個 App 中玻璃的外觀：標準是 Misty 的玻璃，其他樣式會改變模糊、色調和色彩。</value>
   </data>
+  <data name="Appearance_HomeCompact.Content" xml:space="preserve">
+    <value>精簡</value>
+  </data>
+  <data name="Appearance_HomeLayout.Text" xml:space="preserve">
+    <value>首頁</value>
+  </data>
+  <data name="Appearance_HomeLayoutChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>首頁</value>
+  </data>
+  <data name="Appearance_HomeLayoutHint.Text" xml:space="preserve">
+    <value>「精簡」一次顯示更多音樂。</value>
+  </data>
+  <data name="Appearance_HomeShelves.Content" xml:space="preserve">
+    <value>橫排封面</value>
+  </data>
   <data name="Appearance_Hue.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>色相</value>
   </data>
@@ -281,6 +380,9 @@
   <data name="Appearance_IconLimits.Text" xml:space="preserve">
     <value>「自動」在淺色外觀使用「冰」，在深色外觀使用「鋼」。釘選到工作列的圖示可能要等檔案總管重新整理後才會更新。</value>
   </data>
+  <data name="Appearance_Layout.Text" xml:space="preserve">
+    <value>版面配置</value>
+  </data>
   <data name="Appearance_Light.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>淺色</value>
   </data>
@@ -296,14 +398,20 @@
   <data name="Appearance_LyricsAlignChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>歌詞對齊</value>
   </data>
-  <data name="Appearance_LyricsBar.Header" xml:space="preserve">
+  <data name="Appearance_LyricsBar.Label" xml:space="preserve">
     <value>顯示歌詞列</value>
   </data>
-  <data name="Appearance_LyricsBarHint.Text" xml:space="preserve">
+  <data name="Appearance_LyricsBar.Hint" xml:space="preserve">
     <value>在播放列的歌曲標題下方顯示正在唱的那一行。</value>
   </data>
   <data name="Appearance_LyricsCentre.Content" xml:space="preserve">
     <value>置中</value>
+  </data>
+  <data name="Appearance_LyricsGradual.Hint" xml:space="preserve">
+    <value>歌詞行逐漸變亮和變暗，逐字填色的邊緣柔和，上下兩端的歌詞逐漸淡出。</value>
+  </data>
+  <data name="Appearance_LyricsGradual.Label" xml:space="preserve">
+    <value>漸變</value>
   </data>
   <data name="Appearance_LyricsHint.Text" xml:space="preserve">
     <value>歌詞來自歌曲的標籤，以及歌曲旁邊的 .lrc、.ttml 和 .vtt 檔案。歌詞附有翻譯和羅馬拼音時才會顯示。</value>
@@ -365,6 +473,33 @@
   <data name="Appearance_ModeHint.Text" xml:space="preserve">
     <value>淺色、深色，或與 Windows 相同。</value>
   </data>
+  <data name="Appearance_Navigation.Text" xml:space="preserve">
+    <value>導覽</value>
+  </data>
+  <data name="Appearance_NavigationChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>導覽</value>
+  </data>
+  <data name="Appearance_NavigationHint.Text" xml:space="preserve">
+    <value>寬視窗中各頁面入口的位置。</value>
+  </data>
+  <data name="Appearance_NavigationRail.Label" xml:space="preserve">
+    <value>圖示列</value>
+  </data>
+  <data name="Appearance_NavigationSidebar.Label" xml:space="preserve">
+    <value>側邊欄</value>
+  </data>
+  <data name="Appearance_NavigationTopBar.Label" xml:space="preserve">
+    <value>頂端列</value>
+  </data>
+  <data name="Appearance_Opening.Text" xml:space="preserve">
+    <value>開場動畫</value>
+  </data>
+  <data name="Appearance_OpeningHint.Text" xml:space="preserve">
+    <value>開啟應用程式時，Jellyfesh 的圖示會自己畫出來。</value>
+  </data>
+  <data name="Appearance_OpeningSwitch.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>開場動畫</value>
+  </data>
   <data name="Appearance_PanelMaterial.Text" xml:space="preserve">
     <value>面板材質</value>
   </data>
@@ -383,13 +518,13 @@
   <data name="Appearance_PanelMaterialSolidOnly.Text" xml:space="preserve">
     <value>減少透明度時，選單和彈出面板保持不透明。</value>
   </data>
-  <data name="Appearance_ReduceEffects.Header" xml:space="preserve">
+  <data name="Appearance_ReduceEffects.Label" xml:space="preserve">
     <value>減少動態效果和透明度</value>
   </data>
-  <data name="Appearance_ReduceEffectsHint.Text" xml:space="preserve">
+  <data name="Appearance_ReduceEffects.Hint" xml:space="preserve">
     <value>以純色表面取代玻璃效果，以短暫的淡入淡出取代移動。</value>
   </data>
-  <data name="Appearance_Romanization.Header" xml:space="preserve">
+  <data name="Appearance_Romanization.Label" xml:space="preserve">
     <value>顯示羅馬拼音</value>
   </data>
   <data name="Appearance_Style.Text" xml:space="preserve">
@@ -440,7 +575,7 @@
   <data name="Appearance_SystemLabel.Text" xml:space="preserve">
     <value>系統</value>
   </data>
-  <data name="Appearance_Translation.Header" xml:space="preserve">
+  <data name="Appearance_Translation.Label" xml:space="preserve">
     <value>顯示翻譯</value>
   </data>
   <data name="Appearance_Transparency.Text" xml:space="preserve">
@@ -612,12 +747,6 @@
   </data>
   <data name="Community_Title" xml:space="preserve">
     <value>允許非官方外掛？</value>
-  </data>
-  <data name="Compact_Expand.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>返回完整視窗</value>
-  </data>
-  <data name="Compact_Expand.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
-    <value>返回完整視窗</value>
   </data>
   <data name="Connect_Address.Header" xml:space="preserve">
     <value>伺服器位址</value>
@@ -1198,6 +1327,9 @@
   <data name="Glass_Standard" xml:space="preserve">
     <value>標準</value>
   </data>
+  <data name="Gather_LoadRest.Content" xml:space="preserve">
+    <value>載入其餘歌曲</value>
+  </data>
   <data name="Home_AddSource.Content" xml:space="preserve">
     <value>新增來源</value>
   </data>
@@ -1381,8 +1513,302 @@
   <data name="About_WelcomeGuide.Content" xml:space="preserve">
     <value>歡迎指南…</value>
   </data>
+  <data name="Mini_Bar.Label" xml:space="preserve">
+    <value>橫條</value>
+  </data>
+  <data name="Mini_Capsule.Content" xml:space="preserve">
+    <value>膠囊</value>
+  </data>
+  <data name="Mini_Card.Label" xml:space="preserve">
+    <value>卡片</value>
+  </data>
+  <data name="Mini_Close.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>關閉迷你播放器</value>
+  </data>
+  <data name="Mini_Close.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>關閉迷你播放器</value>
+  </data>
+  <data name="Mini_Cover.Label" xml:space="preserve">
+    <value>封面</value>
+  </data>
+  <data name="Mini_Custom.Content" xml:space="preserve">
+    <value>自訂</value>
+  </data>
+  <data name="Mini_HideAtEdge.Text" xml:space="preserve">
+    <value>在螢幕邊緣隱藏</value>
+  </data>
+  <data name="Mini_HideAtEdgeHint.Text" xml:space="preserve">
+    <value>將迷你播放器拖到螢幕邊緣後，它會滑出視線；指向邊緣的小標籤即可讓它回來。</value>
+  </data>
+  <data name="Mini_HideAtEdgeSwitch.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>在螢幕邊緣隱藏</value>
+  </data>
+  <data name="Mini_Large.Content" xml:space="preserve">
+    <value>大</value>
+  </data>
+  <data name="Mini_Layout.Text" xml:space="preserve">
+    <value>版面配置</value>
+  </data>
+  <data name="Mini_LayoutChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>版面配置</value>
+  </data>
+  <data name="Mini_Medium.Content" xml:space="preserve">
+    <value>中</value>
+  </data>
+  <data name="Mini_OpenApp.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>開啟 Jellyfesh</value>
+  </data>
+  <data name="Mini_OpenApp.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>開啟 Jellyfesh</value>
+  </data>
+  <data name="Mini_Rounded.Content" xml:space="preserve">
+    <value>圓角</value>
+  </data>
+  <data name="Mini_Shape.Text" xml:space="preserve">
+    <value>形狀</value>
+  </data>
+  <data name="Mini_ShapeChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>形狀</value>
+  </data>
+  <data name="Mini_Size.Text" xml:space="preserve">
+    <value>大小</value>
+  </data>
+  <data name="Mini_SizeChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>大小</value>
+  </data>
+  <data name="Mini_SizeHint.Text" xml:space="preserve">
+    <value>拖曳迷你播放器的邊緣即可調成其他大小。</value>
+  </data>
+  <data name="Mini_Small.Content" xml:space="preserve">
+    <value>小</value>
+  </data>
+  <data name="Mini_Square.Content" xml:space="preserve">
+    <value>方角</value>
+  </data>
+  <data name="Mini_Window.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>迷你播放器</value>
+  </data>
+  <data name="PluginGuide_Open.Content" xml:space="preserve">
+    <value>外掛指南…</value>
+  </data>
+  <data name="PluginGuide_Reach.Text" xml:space="preserve">
+    <value>外掛只能連線到它列出的位址，絕不會接觸你的檔案。</value>
+  </data>
+  <data name="PluginGuide_RemoveHint.Text" xml:space="preserve">
+    <value>要移除外掛，請在「設定」中該外掛下方選擇「解除安裝…」。</value>
+  </data>
+  <data name="PluginGuide_WhereHint.Text" xml:space="preserve">
+    <value>這些都在「設定 › 來源」和「設定 › 延伸功能」中。</value>
+  </data>
+  <data name="Pro_SignInDevice.Content" xml:space="preserve">
+    <value>在此裝置上登入…</value>
+  </data>
+  <data name="Shortcut_Cancel.Content" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="Shortcut_Default.Content" xml:space="preserve">
+    <value>恢復預設</value>
+  </data>
+  <data name="Shortcut_Key.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.HelpText" xml:space="preserve">
+    <value>更改快捷鍵。</value>
+  </data>
+  <data name="Shortcut_None.Text" xml:space="preserve">
+    <value>無按鍵</value>
+  </data>
+  <data name="Shortcut_Pressing.Text" xml:space="preserve">
+    <value>請按下按鍵…</value>
+  </data>
+  <data name="Shortcut_ReplaceKey.Content" xml:space="preserve">
+    <value>取代</value>
+  </data>
+  <data name="Sidebar_Bar.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>資料庫分區</value>
+  </data>
+  <data name="TitleBar_Back.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>返回</value>
+  </data>
+  <data name="TitleBar_Back.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>返回</value>
+  </data>
+  <data name="TopBar_OpenFiles.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>開啟檔案…</value>
+  </data>
+  <data name="TopBar_OpenFiles.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>開啟檔案…</value>
+  </data>
   <data name="Trial_Keep.Content" xml:space="preserve">
     <value>保留</value>
+  </data>
+  <data name="PluginGuide_Add" xml:space="preserve">
+    <value>選擇一項服務，然後登入。之後可以在「來源」中新增更多。</value>
+  </data>
+  <data name="PluginGuide_AddTitle" xml:space="preserve">
+    <value>新增來源</value>
+  </data>
+  <data name="PluginGuide_Install" xml:space="preserve">
+    <value>一個外掛就是一個 .jfpkg 檔案。請只安裝你信任其作者的外掛：Jellyfesh 不會檢查非官方外掛。</value>
+  </data>
+  <data name="PluginGuide_InstallTitle" xml:space="preserve">
+    <value>從檔案安裝</value>
+  </data>
+  <data name="PluginGuide_Manage" xml:space="preserve">
+    <value>關閉外掛後，它的登入和設定仍會保留。Jellyfesh 內建的外掛會隨 Jellyfesh 一起更新。</value>
+  </data>
+  <data name="PluginGuide_ManageTitle" xml:space="preserve">
+    <value>開啟、更新和解除安裝</value>
+  </data>
+  <data name="PluginGuide_Page" xml:space="preserve">
+    <value>第 {0} 頁，共 {1} 頁</value>
+  </data>
+  <data name="PluginGuide_Skip" xml:space="preserve">
+    <value>略過</value>
+  </data>
+  <data name="PluginGuide_Title" xml:space="preserve">
+    <value>管理外掛</value>
+  </data>
+  <data name="PluginGuide_Unofficial" xml:space="preserve">
+    <value>有些服務沒有官方的連線方式。非官方外掛未經這些服務許可就會連線，因此在你允許之前保持關閉。</value>
+  </data>
+  <data name="PluginGuide_UnofficialTitle" xml:space="preserve">
+    <value>非官方外掛</value>
+  </data>
+  <data name="PluginGuide_What" xml:space="preserve">
+    <value>Jellyfesh 播放你資料夾中的音樂，其餘的由外掛加入。</value>
+  </data>
+  <data name="PluginGuide_WhatExtensions" xml:space="preserve">
+    <value>**延伸功能**加入功能，例如 AI 歌詞和自訂。</value>
+  </data>
+  <data name="PluginGuide_WhatSources" xml:space="preserve">
+    <value>**來源**播放你自己的伺服器或某項服務中的音樂。</value>
+  </data>
+  <data name="PluginGuide_WhatTitle" xml:space="preserve">
+    <value>什麼是外掛</value>
+  </data>
+  <data name="PluginGuide_Where" xml:space="preserve">
+    <value>這些都在「設定 › 來源」和「設定 › 延伸功能」中。</value>
+  </data>
+  <data name="Pro_IsOn" xml:space="preserve">
+    <value>Jellyfesh Pro 已開啟。</value>
+  </data>
+  <data name="Pro_PausedSignIn" xml:space="preserve">
+    <value>Pro 已暫停：請在此裝置上登入，以使用你的啟用碼。</value>
+  </data>
+  <data name="Pro_SignInBy" xml:space="preserve">
+    <value>請在 {0} 前在此裝置上登入，以保持 Pro 開啟。</value>
+  </data>
+  <data name="Pro_SignInDeviceLabel" xml:space="preserve">
+    <value>在此裝置上登入…</value>
+  </data>
+  <data name="Shortcut_Albums" xml:space="preserve">
+    <value>專輯</value>
+  </data>
+  <data name="Shortcut_App" xml:space="preserve">
+    <value>Jellyfesh 已將 {0} 用於其他操作。</value>
+  </data>
+  <data name="Shortcut_Artists" xml:space="preserve">
+    <value>藝人</value>
+  </data>
+  <data name="Shortcut_DesktopLyrics" xml:space="preserve">
+    <value>桌面歌詞</value>
+  </data>
+  <data name="Shortcut_Downloads" xml:space="preserve">
+    <value>下載</value>
+  </data>
+  <data name="Shortcut_Favourites" xml:space="preserve">
+    <value>最愛</value>
+  </data>
+  <data name="Shortcut_ForYou" xml:space="preserve">
+    <value>為你推薦</value>
+  </data>
+  <data name="Shortcut_Home" xml:space="preserve">
+    <value>首頁</value>
+  </data>
+  <data name="Shortcut_InUse" xml:space="preserve">
+    <value>{0} 已用於「{1}」。</value>
+  </data>
+  <data name="Shortcut_Like" xml:space="preserve">
+    <value>加入最愛</value>
+  </data>
+  <data name="Shortcut_Lyrics" xml:space="preserve">
+    <value>歌詞</value>
+  </data>
+  <data name="Shortcut_Mute" xml:space="preserve">
+    <value>靜音</value>
+  </data>
+  <data name="Shortcut_Navigation" xml:space="preserve">
+    <value>{0} 用於在 Jellyfesh 中瀏覽。</value>
+  </data>
+  <data name="Shortcut_Next" xml:space="preserve">
+    <value>下一首</value>
+  </data>
+  <data name="Shortcut_NoKey" xml:space="preserve">
+    <value>無按鍵</value>
+  </data>
+  <data name="Shortcut_NowPlaying" xml:space="preserve">
+    <value>正在播放</value>
+  </data>
+  <data name="Shortcut_Playlists" xml:space="preserve">
+    <value>播放清單</value>
+  </data>
+  <data name="Shortcut_Press" xml:space="preserve">
+    <value>請按下按鍵…</value>
+  </data>
+  <data name="Shortcut_PressHint" xml:space="preserve">
+    <value>按 Esc 取消，按 {0} 移除按鍵。</value>
+  </data>
+  <data name="Shortcut_Previous" xml:space="preserve">
+    <value>上一首</value>
+  </data>
+  <data name="Shortcut_Queue" xml:space="preserve">
+    <value>播放佇列</value>
+  </data>
+  <data name="Shortcut_Refresh" xml:space="preserve">
+    <value>重新整理</value>
+  </data>
+  <data name="Shortcut_Repeat" xml:space="preserve">
+    <value>重複播放</value>
+  </data>
+  <data name="Shortcut_Shuffle" xml:space="preserve">
+    <value>隨機播放</value>
+  </data>
+  <data name="Shortcut_Songs" xml:space="preserve">
+    <value>歌曲</value>
+  </data>
+  <data name="Shortcut_Sources" xml:space="preserve">
+    <value>來源</value>
+  </data>
+  <data name="Shortcut_Stop" xml:space="preserve">
+    <value>停止</value>
+  </data>
+  <data name="Shortcut_System" xml:space="preserve">
+    <value>{0} 已被系統使用。</value>
+  </data>
+  <data name="Shortcut_TextEditing" xml:space="preserve">
+    <value>{0} 用於編輯文字。</value>
+  </data>
+  <data name="Shortcut_Translations" xml:space="preserve">
+    <value>顯示翻譯</value>
+  </data>
+  <data name="Shortcut_Unknown" xml:space="preserve">
+    <value>無法使用此按鍵。</value>
+  </data>
+  <data name="SignInDevice_Kept" xml:space="preserve">
+    <value>登入後，Jellyfesh Pro 伺服器會保存此裝置的系統和型號、Jellyfesh 版本、IP 位址及其對應的大概位置，以及首次登入和最後一次檢查的時間，並統計啟用碼每天的使用次數。它絕不會收到啟用碼本身，也不會收到任何關於你的音樂的資訊。</value>
+  </data>
+  <data name="SignInDevice_Needed" xml:space="preserve">
+    <value>在你登入之前，Jellyfesh Pro 會暫停。你的音樂和其他功能都照常使用。</value>
+  </data>
+  <data name="SignInDevice_SigningIn" xml:space="preserve">
+    <value>正在登入…</value>
+  </data>
+  <data name="SignInDevice_Title" xml:space="preserve">
+    <value>在此裝置上登入</value>
+  </data>
+  <data name="SignInDevice_Until" xml:space="preserve">
+    <value>不登入的話，Jellyfesh Pro 將保持開啟至 {0}，之後會暫停，直到你登入。你的音樂和其他功能都照常使用。</value>
+  </data>
+  <data name="SignInDevice_Why" xml:space="preserve">
+    <value>你的 Jellyfesh Pro 啟用碼現在需要在使用它的裝置上登入，以便賣家查看並限制它的使用範圍。</value>
   </data>
   <data name="Trial_KeepOrUndo" xml:space="preserve">
     <value>可以保留，或復原以回到原樣。</value>
@@ -1433,7 +1859,7 @@
     <value>無需帳號，沒有統計分析，也沒有追蹤：你的資料庫、設定和登入資訊都儲存在此裝置上。</value>
   </data>
   <data name="Welcome_PrivacyCode" xml:space="preserve">
-    <value>Pro 啟用碼會與 GitHub 上的公開清單核對。檢查時不會傳送啟用碼，也不會傳送任何能識別你的資訊；沒有啟用碼時，不會下載任何內容。</value>
+    <value>Pro 啟用碼會與 GitHub 上的公開清單核對。檢查時不會傳送啟用碼，也不會傳送任何能識別你的資訊；沒有啟用碼時，不會下載任何內容。如果啟用碼需要在裝置上登入，Jellyfesh 會先詢問你。</value>
   </data>
   <data name="Welcome_PrivacyServer" xml:space="preserve">
     <value>如果你輸入 Jellyfesh Pro 啟用碼，此裝置會登入 Jellyfesh Pro 伺服器，伺服器會儲存裝置資訊和你的 IP 位址，以執行啟用碼的裝置上限。沒有啟用碼時，不會下載任何內容。</value>
@@ -1536,6 +1962,9 @@
   </data>
   <data name="Lyrics_NoneBody.Text" xml:space="preserve">
     <value>Jellyfesh 會顯示歌曲旁的 .lrc、.ttml 或 .vtt 檔案中的歌詞，或檔案標籤中的歌詞。</value>
+  </data>
+  <data name="Lyrics_PlayFromLine" xml:space="preserve">
+    <value>從這句歌詞開始播放</value>
   </data>
   <data name="Menu_AddAccount" xml:space="preserve">
     <value>新增帳號…</value>
@@ -1906,7 +2335,7 @@
   <data name="Playback_ReplayGainAlbum.Content" xml:space="preserve">
     <value>專輯</value>
   </data>
-  <data name="Playback_ReplayGainChoice.Header" xml:space="preserve">
+  <data name="Playback_ReplayGainLabel.Text" xml:space="preserve">
     <value>ReplayGain</value>
   </data>
   <data name="Playback_ReplayGainChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
@@ -2144,7 +2573,7 @@
     <value>輸入啟用碼後，此裝置會登入 Jellyfesh Pro 伺服器：Jellyfesh 會向它傳送啟用碼的指紋（絕不傳送啟用碼本身）、這次安裝的隨機 ID、裝置的系統和型號以及 Jellyfesh 版本，伺服器也會看到你的 IP 位址和大概位置。啟動時的檢查會再次詢問伺服器。「移除啟用碼」會讓此裝置登出。</value>
   </data>
   <data name="Pro_SentList" xml:space="preserve">
-    <value>Jellyfesh 透過下載公開的有效啟用碼清單來檢查啟用碼，不會傳送任何關於你或啟用碼的資訊。</value>
+    <value>Jellyfesh 透過下載公開的有效啟用碼清單來檢查啟用碼，不會傳送任何關於你或啟用碼的資訊。如果啟用碼需要在裝置上登入，Jellyfesh 會先詢問你。</value>
   </data>
   <data name="Code_Limit" xml:space="preserve">
     <value>此啟用碼已達裝置上限（{0}）。請在其中一台裝置上移除它，或請賣家將一台裝置登出。</value>
@@ -2485,14 +2914,8 @@
   <data name="Shortcut_MiniPlayer" xml:space="preserve">
     <value>開啟迷你播放器</value>
   </data>
-  <data name="Shortcut_NextSong" xml:space="preserve">
-    <value>下一首</value>
-  </data>
   <data name="Shortcut_PlayPause" xml:space="preserve">
     <value>播放或暫停</value>
-  </data>
-  <data name="Shortcut_PreviousSong" xml:space="preserve">
-    <value>上一首</value>
   </data>
   <data name="Shortcut_Search" xml:space="preserve">
     <value>搜尋</value>
@@ -2779,7 +3202,7 @@
   <data name="Source_Details" xml:space="preserve">
     <value>版本 {0} · {1}</value>
   </data>
-  <data name="Source_Enabled.Header" xml:space="preserve">
+  <data name="Source_Enabled.Label" xml:space="preserve">
     <value>已啟用</value>
   </data>
   <data name="Source_NotSignedIn" xml:space="preserve">
@@ -2818,7 +3241,7 @@
   <data name="Sources_AddHeading.Text" xml:space="preserve">
     <value>新增來源</value>
   </data>
-  <data name="Sources_AllowCommunity.Header" xml:space="preserve">
+  <data name="Sources_AllowCommunity.Label" xml:space="preserve">
     <value>允許非官方外掛</value>
   </data>
   <data name="Sources_Community.Text" xml:space="preserve">
@@ -2968,7 +3391,7 @@
   <data name="Track_Unplayable" xml:space="preserve">
     <value>在此無法播放</value>
   </data>
-  <data name="Update_Auto.Header" xml:space="preserve">
+  <data name="Update_Auto.Label" xml:space="preserve">
     <value>自動檢查更新</value>
   </data>
   <data name="Update_Available" xml:space="preserve">

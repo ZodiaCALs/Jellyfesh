@@ -16,7 +16,12 @@ Two runs, three with -SampleMusic:
      sample music (JF_SMOKE_TIMING): a start with a library, which also plays the first album and
      opens Now Playing, for the times (docs/windows.md, "How quickly it starts");
   2. from a copy of the app in a folder whose path has spaces and non-ASCII characters, with the data,
-     cache and log folders on such paths too, as for a person whose Windows user name is not ASCII.
+     cache and log folders on such paths too, as for a person whose Windows user name is not ASCII;
+     with -Screenshots in Japanese (JF_SMOKE_LANGUAGE), with pictures of what its words must fit.
+
+With -Screenshots a last start is a person's first one, without --smoke-test: the opening animation plays
+over the window and the welcome guide opens by itself, which the smoke test plays and opens as steps of its
+own. The app must still be there some seconds later, and end with 0 when its window is closed.
 
 Every run logs "timing: ..." lines (Shell/Timing.cs); they are printed again after each log.
 
@@ -49,6 +54,11 @@ picture of its window after each step. Run 1 then may take up to 12 minutes.
 With -Screenshots, a folder of invented sample music (tools/screenshots/sample-music.mjs) that run 1
 adds to its library and plays to a null output (JF_SMOKE_MUSIC, JELLYFESH_NULL_OUTPUT), so the
 pictures show the player and Now Playing; their names end in -sample-data.
+
+.PARAMETER Customize
+With -Screenshots, a package of the Customize plugin (cargo run -p jf-plugin -- pack --release --path
+plugins/customize) that run 1 installs as an unofficial plugin, for its shortcut keys
+(JF_SMOKE_CUSTOMIZE). Without the file they are not looked at.
 #>
 [CmdletBinding()]
 param(
@@ -64,7 +74,9 @@ param(
 
     [string] $Screenshots,
 
-    [string] $SampleMusic
+    [string] $SampleMusic,
+
+    [string] $Customize
 )
 
 Set-StrictMode -Version Latest
@@ -160,6 +172,96 @@ function Invoke-SmokeRun {
     return $ok
 }
 
+# The whole screen, as start-<Name>.png beside the app's own pictures.
+function Save-Screen {
+    param([Parameter(Mandatory)] [string] $Name)
+
+    $bounds = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+    $picture = [Drawing.Bitmap]::new($bounds.Width, $bounds.Height)
+    $graphics = [Drawing.Graphics]::FromImage($picture)
+    $graphics.CopyFromScreen($bounds.Location, [Drawing.Point]::Empty, $bounds.Size)
+    $picture.Save((Join-Path (Resolve-Path $Screenshots).Path "start-$Name.png"))
+    $graphics.Dispose()
+    $picture.Dispose()
+}
+
+# How many processes of the browsers on CI's machine run.
+function Get-Browsers {
+    return @(Get-Process -Name msedge, chrome, firefox -ErrorAction SilentlyContinue).Count
+}
+
+# A person's first start: no --smoke-test, new folders, nothing else on the desktop.
+function Invoke-FirstStart {
+    param(
+        [Parameter(Mandatory)] [string] $Folder,
+        [Parameter(Mandatory)] [string] $Folders
+    )
+
+    Write-Host '== a first start, as a person has it' -ForegroundColor Cyan
+    Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+    $null = (New-Object -ComObject Shell.Application).MinimizeAll()
+    Start-Sleep -Seconds 1
+    $log = Join-Path $Folders 'logs\app.log'
+    $info = [Diagnostics.ProcessStartInfo]::new((Join-Path $Folder 'Jellyfesh.exe'))
+    $info.UseShellExecute = $false
+    $info.WorkingDirectory = $Folder
+    $info.Environment['JF_DATA_DIR'] = Join-Path $Folders 'data'
+    $info.Environment['JF_CACHE_DIR'] = Join-Path $Folders 'cache'
+    $info.Environment['JF_LOG_DIR'] = Join-Path $Folders 'logs'
+    $browsers = Get-Browsers
+    $process = [Diagnostics.Process]::Start($info)
+    $since = [Diagnostics.Stopwatch]::StartNew()
+
+    # The opening animation, then the guide that opens by itself; Enter goes on from it, and the next one opens,
+    # where Enter goes on to its second page. It must never press a link in them, which opens a browser.
+    foreach ($at in 1000, 1400, 1800, 2200, 2800, 6000, 9000, 11000) {
+        Start-Sleep -Milliseconds ([Math]::Max(0, $at - $since.ElapsedMilliseconds))
+        if ($process.HasExited) { break }
+        Save-Screen ('{0:0000}' -f $at)
+        if ($at -in 6000, 9000) {
+            try { [Windows.Forms.SendKeys]::SendWait('{ENTER}') }
+            catch { Write-Host "   no key could be pressed: $($_.Exception.Message)" }
+        }
+    }
+
+    $opened = (Get-Browsers) - $browsers
+    $ok = -not $process.HasExited
+    if ($ok) {
+        $asked = $process.CloseMainWindow()
+        $ok = $process.WaitForExit(60000)
+        if (-not $ok) {
+            Write-Host "   still running a minute after its window was closed (it was told: $asked): ending it"
+            $process.Kill($true)
+        }
+    }
+    else {
+        Write-Host "   it ended by itself after $([int]$since.Elapsed.TotalSeconds) s"
+    }
+
+    if ($opened -gt 0) {
+        Write-Host '   a browser opened: Enter pressed a link in a guide, not Continue'
+        $ok = $false
+    }
+
+    if ($process.HasExited -and $process.ExitCode -ne 0) {
+        Write-Host "   exit code $($process.ExitCode)"
+        $ok = $false
+    }
+
+    if (Test-Path $log) {
+        Get-Content -LiteralPath $log -Encoding utf8 | ForEach-Object { Write-Host "   $_" }
+        Copy-Item -LiteralPath $log (Join-Path $WorkDir 'logs\first-start.log')
+    }
+    else {
+        Write-Host '   (no log was written)'
+        $ok = $false
+    }
+
+    Write-Host "   $(if ($ok) { 'it started, stayed and ended as it should' } else { 'FAILED' })"
+    if (-not $ok) { Write-Host '::error title=Windows smoke test::a first start failed; see the log above' }
+    return $ok
+}
+
 $results = @()
 
 # Run 1's screenshots, with the sample music playing to a null output when there is some.
@@ -172,6 +274,11 @@ if ($Screenshots) {
         $firstRun.JF_SMOKE_MUSIC = (Resolve-Path $SampleMusic).Path
         $firstRun.JELLYFESH_NULL_OUTPUT = '1'
     }
+    if ($Customize -and (Test-Path $Customize)) {
+        $firstRun.JF_SMOKE_CUSTOMIZE = (Resolve-Path $Customize).Path
+    }
+    # The icons of the plugins a release has: this build comes without them, so their rows are pictured with stand-ins.
+    $firstRun.JF_SMOKE_PLUGINS = (Resolve-Path (Join-Path $Windows '..\..\plugins')).Path
     $firstTimeout = [Math]::Max($TimeoutSeconds, 720)
 }
 
@@ -205,16 +312,40 @@ if ($SampleMusic -and $Screenshots) {
     }
 }
 
-# 2. From a path with spaces and non-ASCII characters, with its folders on such paths too.
+# 2. From a path with spaces and non-ASCII characters, with its folders on such paths too; with
+# -Screenshots in Japanese, on CI with Windows' text at 130 %: the pages, Settings and the dialogs must
+# have room for that.
 if (-not $InPlaceOnly) {
     $copy = Join-Path $WorkDir $unicodeApp
     Copy-Item -LiteralPath $App -Destination $copy -Recurse
     $folders = Join-Path $WorkDir $unicodeData
-    $results += Invoke-SmokeRun -Name 'non-ASCII path' -Folder $copy -Log (Join-Path $folders 'logs\app.log') -Environment @{
+    $second = @{
         JF_DATA_DIR  = Join-Path $folders 'data'
         JF_CACHE_DIR = Join-Path $folders 'cache'
         JF_LOG_DIR   = Join-Path $folders 'logs'
     }
+    if ($Screenshots) {
+        $second.JF_SMOKE_SCREENSHOTS = $firstRun.JF_SMOKE_SCREENSHOTS
+        $second.JF_SMOKE_LANGUAGE = 'ja'
+        $second.JF_SMOKE_PLUGINS = $firstRun.JF_SMOKE_PLUGINS
+        if ($SampleMusic) {
+            $second.JF_SMOKE_MUSIC = $firstRun.JF_SMOKE_MUSIC
+            $second.JELLYFESH_NULL_OUTPUT = '1'
+        }
+    }
+    $larger = $Screenshots -and $env:CI -eq 'true'
+    $accessibility = 'HKCU:\Software\Microsoft\Accessibility'
+    if ($larger) {
+        if (-not (Test-Path $accessibility)) { New-Item -Path $accessibility -Force | Out-Null }
+        Set-ItemProperty -Path $accessibility -Name TextScaleFactor -Value 130 -Type DWord
+    }
+    $results += Invoke-SmokeRun -Name 'non-ASCII path' -Folder $copy -Log (Join-Path $folders 'logs\app.log') -Environment $second -Timeout $firstTimeout
+    if ($larger) { Remove-ItemProperty -Path $accessibility -Name TextScaleFactor }
+}
+
+# 3. A person's first start.
+if ($Screenshots) {
+    $results += Invoke-FirstStart -Folder $App -Folders (Join-Path $WorkDir 'first start')
 }
 
 $failed = @($results | Where-Object { -not $_ }).Count

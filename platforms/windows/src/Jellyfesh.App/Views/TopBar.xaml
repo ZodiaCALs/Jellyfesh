@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The top bar (ADR-0050; Settings › Appearance › Layout › Navigation), in windows 761 epx and wider: the
+    places in a floating bar along the window's top, with the sidebar's glass and corners, 56 epx high and
+    12 from the window's edges, in the title bar's place. From its start: Back, the app's mark, the places
+    as capsules with icon and name, the library's scan while one runs, the search field, then the page's
+    Refresh, Open Files… and Settings. Windows' caption buttons stand after its end, and the rest of it
+    moves the window (Shell/TitleRegions). As the window narrows the field gives up width first, then the
+    names fold away, all at once, and at last the mark (Drawing/TopBarFit).
+    Back and Refresh always have their place here, so that nothing beside them moves when they come.
+-->
+<UserControl
+    x:Class="Jellyfesh.App.Views.TopBar"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:Jellyfesh.App.Controls"
+    xmlns:th="using:Jellyfesh.App.Theming"
+    Height="56"
+    VerticalAlignment="Top"
+    IsTabStop="False"
+    SizeChanged="OnSizeChanged">
+    <Grid>
+        <controls:GlassShadow Level="1" Radius="{th:Token Key=Radius.2xl}" />
+        <Border Background="{ThemeResource JfGlassMist}" BorderBrush="{ThemeResource JfGlassEdge}" BorderThickness="1" CornerRadius="{th:Token Key=Radius.2xl, Kind=Corner}" />
+        <Grid x:Uid="Sidebar_Bar" Padding="10,0" AutomationProperties.Name="Library Sections">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Button x:Name="BackButton" x:Uid="TitleBar_Back" AutomationProperties.Name="Back" Click="OnBackClick" IsEnabled="False" Style="{StaticResource JfPlaceActionStyle}" ToolTipService.ToolTip="Back">
+                <controls:StrokeIcon Data="{StaticResource IconBack}" />
+            </Button>
+            <Border x:Name="MarkFrame" Grid.Column="1" Width="28" Height="28" Margin="6,0,10,0" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" CornerRadius="8" IsHitTestVisible="False">
+                <Image x:Name="MarkImage" Width="28" Height="28" Stretch="UniformToFill" />
+            </Border>
+            <StackPanel x:Name="Places" Grid.Column="2" Orientation="Horizontal" Spacing="2" />
+            <ProgressRing x:Name="Scan" Grid.Column="4" Width="16" Height="16" Margin="8,0,0,0" IsActive="False" Visibility="Collapsed" />
+            <Grid x:Name="Field" Grid.Column="5" Margin="8,0,0,0" VerticalAlignment="Center">
+                <TextBox
+                    x:Name="Box"
+                    x:Uid="Search_Box"
+                    MinHeight="36"
+                    Padding="36,8,12,8"
+                    AutomationProperties.Name="Search"
+                    th:Corners.Fit="True"
+                    CornerRadius="{th:Token Key=Radius.Full, Kind=Corner}"
+                    FontSize="13"
+                    KeyDown="OnBoxKeyDown"
+                    PlaceholderText="Songs, albums and artists"
+                    Text="{x:Bind Search.Query, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                    TextChanged="OnBoxTextChanged" />
+                <controls:StrokeIcon x:Name="Glass" Margin="11,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" Data="{StaticResource IconSearch}" Foreground="{ThemeResource JfInk70}" IsHitTestVisible="False" Size="18" />
+            </Grid>
+            <StackPanel x:Name="Tools" Grid.Column="6" Margin="8,0,0,0" Orientation="Horizontal" Spacing="2">
+                <Button x:Name="RefreshButton" x:Uid="Refresh_Button" AutomationProperties.Name="Refresh" Click="OnRefreshClick" Style="{StaticResource JfPlaceActionStyle}" ToolTipService.ToolTip="Refresh">
+                    <Grid>
+                        <controls:StrokeIcon x:Name="RefreshIcon" Data="{StaticResource IconRefresh}" />
+                        <ProgressRing x:Name="RefreshRing" Width="16" Height="16" IsActive="False" Visibility="Collapsed" />
+                    </Grid>
+                </Button>
+                <Button x:Name="OpenFilesButton" x:Uid="TopBar_OpenFiles" AutomationProperties.Name="Open Files…" Click="OnOpenFilesClick" Style="{StaticResource JfPlaceActionStyle}" ToolTipService.ToolTip="Open Files…">
+                    <controls:StrokeIcon Data="{StaticResource IconFile}" />
+                </Button>
+            </StackPanel>
+        </Grid>
+    </Grid>
+</UserControl>

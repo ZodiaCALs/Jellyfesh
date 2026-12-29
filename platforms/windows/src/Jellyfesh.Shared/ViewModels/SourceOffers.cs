@@ -41,9 +41,9 @@ public static class SourceOffers
         qualities is null ? null
             : QualityMenu.AllLevels.Where(level => level != StreamingQuality.Auto && qualities.Contains(level)).Select(level => (StreamingQuality?)level).FirstOrDefault();
 
-    /// <summary>"A newer version (1.2.0) is in Jellyfesh's Community Plugins.", while the installed copy is older.</summary>
-    public static string? UpdateNotice(PluginInfo plugin, ILocalizer l) =>
-        plugin.Update is { Length: > 0 } update ? l.Format("Source_UpdateNotice", update) : null;
+    /// <summary>"A newer version (1.2.0) is in Jellyfesh's Community Plugins.", while the installed copy is older; else empty.</summary>
+    public static string UpdateNotice(PluginInfo plugin, ILocalizer l) =>
+        plugin.Update is { Length: > 0 } update ? l.Format("Source_UpdateNotice", update) : string.Empty;
 
     /// <summary>Where Download opens the Community Plugins (an https address from the core); null: no button.</summary>
     public static string? CommunityPluginsUrl(SourcesState sources) => ItemLinks.Usable(sources.CommunityPluginsUrl);

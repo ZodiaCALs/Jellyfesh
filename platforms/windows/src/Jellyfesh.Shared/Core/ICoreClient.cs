@@ -107,6 +107,41 @@ public interface ICoreClient : IDisposable
     /// <summary><paramref name="template"/> with one part added at the end, removed or moved (edit_download_template).</summary>
     string EditDownloadTemplate(string template, NameEdit edit);
 
+    /// <summary>
+    /// The mini player's window while the person drags its edge (ADR-0049): <paramref name="window"/> at this
+    /// size, or the nearest its layout can have, with every part of it. When they let go, its size is saved
+    /// as <see cref="MiniPlayerSize.Custom"/>.
+    /// </summary>
+    MiniWindow MiniWindowSized(MiniWindow window, float width, float height);
+
+    /// <summary>
+    /// Hide at the Screen's Edge: where a mini player dropped at <paramref name="window"/> shows, hides and
+    /// leaves its tab, or null when it is clear of every edge it can hide at. Every display counts, in one
+    /// space of effective pixels.
+    /// </summary>
+    WindowDock? MiniWindowDock(WindowRect window, IReadOnlyList<WindowScreen> screens);
+
+    /// <summary>Where a mini player of this size opens the first time: the top corner at the end of the screen.</summary>
+    WindowRect MiniWindowFirstPlace(float width, float height, WindowScreen screen);
+
+    /// <summary>The mini player at <paramref name="window"/> with a new size: the sides nearest to the screen's stay, and all of it is on the screen.</summary>
+    WindowRect MiniWindowResized(WindowRect window, float width, float height, IReadOnlyList<WindowScreen> screens);
+
+    /// <summary>
+    /// The command a key press is for with the keys in force (<see cref="LookState.Shortcuts"/>, ADR-0052), or
+    /// null when it is for none. <paramref name="typing"/>: a text field has the focus. Cheap: meant for every press.
+    /// </summary>
+    ShortcutCommand? ShortcutFor(PressedKey press, bool typing);
+
+    /// <summary>
+    /// The shortcut settings ("format": "shortcut") of a plugin's settings form with the keys its settings
+    /// give, as the form has them now, in the schema's order. The form shows one only when it is here.
+    /// </summary>
+    IReadOnlyList<ShortcutRow> PluginShortcuts(string plugin, string settingsJson);
+
+    /// <summary>What comes of a key pressed in such a row, or of Use Default. It stores nothing.</summary>
+    ShortcutAnswer ChooseShortcut(string plugin, string settingsJson, ShortcutCommand command, ShortcutChoice choice);
+
     /// <summary>Reports what the store says about Jellyfesh Pro (store builds, at start and on every change).</summary>
     void SetStoreEntitlement(StoreEntitlement entitlement);
 

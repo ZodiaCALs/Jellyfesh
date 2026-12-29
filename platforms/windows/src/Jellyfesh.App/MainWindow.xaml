@@ -1,14 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    The shell: one layout, Jellyfesh Web's (ADR-0023, docs/ui.md "Navigation"). The title bar stays
-    native, on the window material (Mica Alt on Windows 11, the solid field otherwise, ADR-0007).
-    Below it the Luminous field with four glows at the artwork's hue behind everything; from 761 epx
-    wide the floating sidebar panel of Clear glass (the wordmark, the library's places, a separator,
-    Search and Sources; Open Files… and Settings at its foot), up to 760 epx the phone layout's tab
-    bar (Home, Library, Search, Sources, Settings) with the Library tab's switcher above the page. The
-    pages; the player floating over every page, Settings included (the capsule, or the player bar from
-    900 epx) with the content fading out just above it; Now Playing over everything below the title
-    bar; one notice at a time. The places, tabs and switcher are made in code from the look's order.
+    The shell: one layout, Jellyfesh Web's (ADR-0023, docs/ui.md "Navigation"). The Luminous field with
+    four glows at the artwork's hue behind everything, under the title bar too, whose caption buttons are
+    Windows' own. From 761 epx wide the places are where Settings › Appearance › Layout has them
+    (ADR-0050): the floating sidebar panel (the wordmark, the library's places, a separator, Search and
+    Sources; Open Files… and Settings at its foot), the same panel narrowed to icons (Icon Rail), or a
+    floating bar in the title bar's place (Views/TopBar); up to 760 epx the phone layout's tab bar (Home,
+    Library, Search, Sources, Settings) with the Library tab's switcher above the page. The pages, which
+    fade out under what is above them and behind the player; the player floating over every page, Settings
+    included (the capsule, or the player bar from 900 epx); Now Playing over everything; one notice at a
+    time. The places, tabs and switcher are made in code from the look's order.
 -->
 <Window
     x:Class="Jellyfesh.App.MainWindow"
@@ -18,87 +19,27 @@
     xmlns:th="using:Jellyfesh.App.Theming"
     xmlns:views="using:Jellyfesh.App.Views">
 
-    <Grid x:Name="Root" KeyboardAcceleratorPlacementMode="Hidden" PreviewKeyDown="OnRootPreviewKeyDown" SizeChanged="OnRootSizeChanged">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
-
-        <!--
-            The keys every Jellyfesh app shares (docs/ui.md, "Keyboard"): Space plays or pauses, Ctrl+F
-            searches, Ctrl+M opens the mini player and Esc goes back (closing Now Playing first);
-            Ctrl+Right and Ctrl+Left, Ctrl+Up and Ctrl+Down, Shift+Right and Shift+Left are handled in
-            OnRootPreviewKeyDown, ahead of lists and sliders. None of them acts while a text box has
-            focus. Ctrl+, (Settings) and the keyboard's Back key are added in code. The Groove and
-            Windows Media Player keys below reuse none of them.
-        -->
-        <Grid.KeyboardAccelerators>
-            <KeyboardAccelerator Key="Space" Invoked="OnSpaceKey" />
-            <KeyboardAccelerator Key="F" Modifiers="Control" Invoked="OnSearchKey" />
-            <KeyboardAccelerator Key="Escape" Invoked="OnEscapeKey" />
-            <KeyboardAccelerator Key="P" Modifiers="Control" Invoked="OnPlayPauseKey" />
-            <KeyboardAccelerator Key="B" Modifiers="Control" Invoked="OnPreviousKey" />
-            <KeyboardAccelerator Key="E" Modifiers="Control" Invoked="OnSearchKey" />
-            <KeyboardAccelerator Key="L" Modifiers="Control" Invoked="OnNowPlayingKey" />
-            <KeyboardAccelerator Key="M" Modifiers="Control" Invoked="OnCompactKey" />
-            <KeyboardAccelerator Key="H" Modifiers="Control" Invoked="OnShuffleKey" />
-            <KeyboardAccelerator Key="T" Modifiers="Control" Invoked="OnRepeatKey" />
-            <KeyboardAccelerator Key="T" Modifiers="Control,Shift" Invoked="OnTranslationsKey" />
-            <KeyboardAccelerator Key="F8" Invoked="OnMuteKey" />
-            <KeyboardAccelerator Key="F9" Invoked="OnVolumeDownKey" />
-            <KeyboardAccelerator Key="F10" Invoked="OnVolumeUpKey" />
-            <KeyboardAccelerator Key="Left" Modifiers="Menu" Invoked="OnBackKey" />
-            <!-- Refresh the page shown (ADR-0044): Ctrl+R and F5, as in a browser; neither is a shared key. -->
-            <KeyboardAccelerator Key="R" Modifiers="Control" Invoked="OnRefreshKey" />
-            <KeyboardAccelerator Key="F5" Invoked="OnRefreshKey" />
-        </Grid.KeyboardAccelerators>
-
+    <Grid x:Name="Root" KeyboardAcceleratorPlacementMode="Hidden" KeyDown="OnRootKeyDown" PreviewKeyDown="OnRootPreviewKeyDown" SizeChanged="OnRootSizeChanged">
         <!--
             The Luminous field at the theme hue: the sky and four large glows (no photograph, MAT-02),
             behind the sidebar and the title bar too, as macOS's field reaches under its title bar
-            (v0.1.1 left the title bar's row to the window material: a black strip in dark mode).
+            (v0.1.1 left the title bar's row to the window material: a black strip in dark mode). It is
+            opaque, so that the pages can fade into a copy of it (PageEdges); the look's aurora is the glows'.
         -->
-        <Grid x:Name="Field" Grid.RowSpan="2" Background="{ThemeResource JfSky}" IsHitTestVisible="False">
-            <Rectangle Fill="{ThemeResource JfAuroraGlow1}" />
-            <Rectangle Fill="{ThemeResource JfAuroraGlow2}" />
-            <Rectangle Fill="{ThemeResource JfAuroraGlow3}" />
-            <Rectangle Fill="{ThemeResource JfAuroraGlow4}" />
+        <Grid x:Name="Field" Background="{ThemeResource JfSky}" IsHitTestVisible="False">
+            <Grid x:Name="Glows">
+                <Rectangle Fill="{ThemeResource JfAuroraGlow1}" />
+                <Rectangle Fill="{ThemeResource JfAuroraGlow2}" />
+                <Rectangle Fill="{ThemeResource JfAuroraGlow3}" />
+                <Rectangle Fill="{ThemeResource JfAuroraGlow4}" />
+            </Grid>
         </Grid>
 
-        <!-- Over Now Playing too, whose backdrop reaches under it (Canvas.ZIndex). -->
-        <TitleBar
-            x:Name="AppTitleBar"
-            Title="Jellyfesh"
-            Canvas.ZIndex="1"
-            BackRequested="OnBackRequested"
-            IsBackButtonVisible="True"
-            IsPaneToggleButtonVisible="False"
-            SizeChanged="OnTitleBarSizeChanged">
-            <TitleBar.IconSource>
-                <ImageIconSource x:Name="TitleIcon" />
-            </TitleBar.IconSource>
-            <!-- The page's Refresh (ADR-0044; Ctrl+R and F5): on pages that have one, a ring while the core reloads the page. -->
-            <TitleBar.RightHeader>
-                <Button
-                    x:Name="RefreshButton"
-                    x:Uid="Refresh_Button"
-                    Width="40"
-                    Height="32"
-                    Margin="0,0,4,0"
-                    AutomationProperties.Name="Refresh"
-                    Click="OnRefreshClick"
-                    Style="{StaticResource JfIconButtonStyle}"
-                    ToolTipService.ToolTip="Refresh"
-                    Visibility="Collapsed">
-                    <Grid>
-                        <controls:StrokeIcon x:Name="RefreshIcon" Data="{StaticResource IconRefresh}" Size="16" />
-                        <ProgressRing x:Name="RefreshRing" Width="16" Height="16" IsActive="False" Visibility="Collapsed" />
-                    </Grid>
-                </Button>
-            </TitleBar.RightHeader>
-        </TitleBar>
+        <!-- The places in a floating bar in the title bar's place, with its buttons (Views/TopBar, made when Settings asks for it): before the pages for the keyboard, over them for its shadow. -->
+        <ContentPresenter x:Name="BarHost" VerticalAlignment="Top" Canvas.ZIndex="1" Visibility="Collapsed" />
 
-        <Grid x:Name="ShellGrid" Grid.Row="1">
+        <!-- Below the title bar, or below the top bar in its place (ShellLayout.Strip). -->
+        <Grid x:Name="ShellGrid" Margin="0,48,0,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition x:Name="SidebarColumn" Width="248" />
                 <ColumnDefinition Width="*" />
@@ -108,43 +49,56 @@
                 The sidebar: a floating panel of Mist glass (Misty 1.2: it carries text; in-app acrylic,
                 solid Cloud without transparency) with the full glass edge and shadow-1, r-2xl, 12 epx
                 from the window's edges: the wordmark, the places, the scan's progress while the library
-                is scanned, Open Files… and Settings at its foot.
+                is scanned, Open Files… and Settings at its foot. How high its rows are and how far apart
+                comes from the room there is (Drawing.SidebarRows). Its shadow falls on the pages' faded
+                edges too, so it is over them. As the icon rail the same panel is 68
+                wide: the mark alone, and circles with the names in their tooltips (MainWindow.ShapePanel).
             -->
-            <Grid x:Name="Sidebar" Margin="12,4,0,12">
+            <Grid x:Name="Sidebar" Margin="12,4,0,12" Canvas.ZIndex="1">
                 <controls:GlassShadow Level="1" Radius="{th:Token Key=Radius.2xl}" />
                 <Border x:Name="SidebarSurface" Background="{ThemeResource JfGlassMist}" BorderBrush="{ThemeResource JfGlassEdge}" BorderThickness="1" CornerRadius="{th:Token Key=Radius.2xl, Kind=Corner}" />
-                <Grid Padding="12,20,12,12">
+                <Grid x:Name="PanelBody" Padding="12,20,12,12">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
-                    <StackPanel Padding="10,0,10,24" Orientation="Horizontal" Spacing="11" AutomationProperties.AccessibilityView="Raw">
+                    <StackPanel x:Name="Wordmark" Padding="10,0,10,24" Orientation="Horizontal" Spacing="11" AutomationProperties.AccessibilityView="Raw">
                         <Border Width="32" Height="32" CornerRadius="9">
                             <Image x:Name="BrandIcon" Width="32" Height="32" Stretch="UniformToFill" />
                         </Border>
-                        <TextBlock VerticalAlignment="Center" CharacterSpacing="-10" FontSize="16" FontWeight="Bold" Foreground="{ThemeResource JfInk90}" Text="Jellyfesh" />
+                        <TextBlock x:Name="WordmarkName" VerticalAlignment="Center" CharacterSpacing="-10" FontSize="16" FontWeight="Bold" Foreground="{ThemeResource JfInk90}" Text="Jellyfesh" />
                     </StackPanel>
-                    <ScrollViewer Grid.Row="1" HorizontalScrollMode="Disabled" VerticalScrollBarVisibility="Auto">
-                        <StackPanel x:Name="Places" x:Uid="Sidebar_Places" AutomationProperties.Name="Library Sections" Spacing="3" />
-                    </ScrollViewer>
-                    <StackPanel x:Name="ScanPanel" Grid.Row="2" Margin="12,8,12,4" Spacing="6" Visibility="Collapsed">
-                        <ProgressBar IsIndeterminate="True" />
-                        <TextBlock x:Name="ScanText" AutomationProperties.LiveSetting="Polite" Style="{StaticResource JfCaptionText}" TextWrapping="Wrap" />
-                    </StackPanel>
-                    <StackPanel x:Name="Foot" Grid.Row="3" Margin="0,8,0,0" Spacing="2">
-                        <Button x:Name="OpenFilesButton" Click="OnOpenFilesClick" Style="{StaticResource JfSidebarActionStyle}">
-                            <Grid ColumnSpacing="12">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="20" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <controls:StrokeIcon VerticalAlignment="Center" Data="{StaticResource IconFile}" Size="20" />
-                                <TextBlock x:Uid="Sidebar_OpenFiles" Grid.Column="1" VerticalAlignment="Center" Text="Open Files…" TextTrimming="CharacterEllipsis" />
-                            </Grid>
-                        </Button>
-                    </StackPanel>
+                    <Grid x:Name="SidebarBody" Grid.Row="1" SizeChanged="OnSidebarSizeChanged">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <!-- 3 larger all round than the places: the ring around one, which goes that far, shows whole. -->
+                        <ScrollViewer x:Name="PlacesView" Margin="-3" VerticalAlignment="Top" HorizontalScrollMode="Disabled" VerticalScrollBarVisibility="Auto">
+                            <StackPanel x:Name="Places" x:Uid="Sidebar_Places" Margin="3" AutomationProperties.Name="Library Sections" />
+                        </ScrollViewer>
+                        <StackPanel x:Name="ScanPanel" Grid.Row="1" Padding="12,8,12,4" SizeChanged="OnSidebarSizeChanged" Spacing="6" Visibility="Collapsed">
+                            <ProgressBar x:Name="ScanBar" IsIndeterminate="True" />
+                            <TextBlock x:Name="ScanText" AutomationProperties.LiveSetting="Polite" Style="{StaticResource JfCaptionText}" TextWrapping="Wrap" />
+                            <ProgressRing x:Name="ScanRing" Width="20" Height="20" IsActive="False" Visibility="Collapsed" />
+                        </StackPanel>
+                        <StackPanel x:Name="Foot" Grid.Row="2">
+                            <Button x:Name="OpenFilesButton" Click="OnOpenFilesClick" Style="{StaticResource JfSidebarActionStyle}">
+                                <Grid ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="20" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <controls:StrokeIcon VerticalAlignment="Center" Data="{StaticResource IconFile}" Size="20" />
+                                    <TextBlock x:Uid="Sidebar_OpenFiles" Grid.Column="1" VerticalAlignment="Center" Text="Open Files…" TextTrimming="CharacterEllipsis" />
+                                </Grid>
+                            </Button>
+                            <Button x:Name="RailOpenFilesButton" x:Uid="TopBar_OpenFiles" AutomationProperties.Name="Open Files…" Click="OnOpenFilesClick" Style="{StaticResource JfPlaceActionStyle}" ToolTipService.ToolTip="Open Files…" Visibility="Collapsed">
+                                <controls:StrokeIcon Data="{StaticResource IconFile}" />
+                            </Button>
+                        </StackPanel>
+                    </Grid>
                 </Grid>
             </Grid>
 
@@ -163,22 +117,15 @@
                     VerticalScrollBarVisibility="Disabled"
                     VerticalScrollMode="Disabled"
                     Visibility="Collapsed">
-                    <Border Padding="4" HorizontalAlignment="Left" Background="{ThemeResource JfFill}" th:Corners.Fit="True" CornerRadius="{StaticResource JfFullRadius}">
+                    <Border HorizontalAlignment="Left" Style="{StaticResource JfTabTrackStyle}">
                         <StackPanel x:Name="LibraryTabs" x:Uid="Sidebar_LibraryTabs" AutomationProperties.Name="Library" Orientation="Horizontal" Spacing="4" />
                     </Border>
                 </ScrollViewer>
 
                 <Frame x:Name="ContentFrame" Grid.Row="1" Navigated="OnNavigated" />
 
-                <!-- The content fades out just above the floating player and tabs (Luminous). -->
-                <Rectangle
-                    x:Name="ContentFade"
-                    Grid.Row="1"
-                    Height="152"
-                    VerticalAlignment="Bottom"
-                    Fill="{ThemeResource JfContentFade}"
-                    IsHitTestVisible="False"
-                    Visibility="Collapsed" />
+                <!-- The pages fade out under what is above them, and are gone behind the floating player and the tabs (Controls/EdgeFade). -->
+                <Grid x:Name="PageEdges" Grid.Row="1" IsHitTestVisible="False" />
 
                 <!-- The player floats over every page: the capsule, or the player bar from 900 epx. -->
                 <Grid x:Name="Dock" Grid.Row="1" Margin="32,0,32,16" VerticalAlignment="Bottom">
@@ -205,39 +152,65 @@
         </Grid>
 
         <!-- Now Playing's backdrop fills the window under the title bar, as on macOS; its stage starts below it (TopInset). -->
-        <views:NowPlayingView x:Name="NowPlaying" Grid.RowSpan="2" Visibility="Collapsed" />
+        <views:NowPlayingView x:Name="NowPlaying" Canvas.ZIndex="2" Visibility="Collapsed" />
 
-        <views:CompactPlayer x:Name="Compact" Grid.RowSpan="2" Visibility="Collapsed" />
+        <!--
+            The title bar: the way back, Jellyfesh's name in the phone layout (the sidebar's wordmark says
+            it otherwise), and the page's Refresh (ADR-0044; a ring while the core reloads the page) before
+            Windows' caption buttons. The rest of it moves the window (Window.SetTitleBar, TitleRegions). It
+            has no fill, so what is under it shows and takes the pointer where the top bar has its place.
+        -->
+        <Grid x:Name="AppTitleBar" Height="48" VerticalAlignment="Top" Canvas.ZIndex="2">
+            <Grid x:Name="TitleBarRow" Height="48" VerticalAlignment="Top">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition x:Name="CaptionColumn" Width="138" />
+                </Grid.ColumnDefinitions>
+                <Button
+                    x:Name="BackButton"
+                    x:Uid="TitleBar_Back"
+                    Margin="8,0,0,0"
+                    AutomationProperties.Name="Back"
+                    Click="OnBackClick"
+                    Style="{StaticResource JfPageCircleStyle}"
+                    ToolTipService.ToolTip="Back"
+                    Visibility="Collapsed">
+                    <controls:StrokeIcon Data="{StaticResource IconBack}" />
+                </Button>
+                <StackPanel x:Name="TitleName" Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" Orientation="Horizontal" Spacing="10">
+                    <Image x:Name="TitleIcon" Width="16" Height="16" />
+                    <TextBlock FontSize="12" Foreground="{ThemeResource JfInk90}" Text="Jellyfesh" />
+                </StackPanel>
+                <Button
+                    x:Name="RefreshButton"
+                    x:Uid="Refresh_Button"
+                    Grid.Column="3"
+                    Margin="0,0,12,0"
+                    AutomationProperties.Name="Refresh"
+                    Click="OnRefreshClick"
+                    Style="{StaticResource JfPageCircleStyle}"
+                    ToolTipService.ToolTip="Refresh"
+                    Visibility="Collapsed">
+                    <Grid>
+                        <controls:StrokeIcon x:Name="RefreshIcon" Data="{StaticResource IconRefresh}" />
+                        <ProgressRing x:Name="RefreshRing" Width="16" Height="16" IsActive="False" Visibility="Collapsed" />
+                    </Grid>
+                </Button>
+            </Grid>
+        </Grid>
 
-        <InfoBar
-            x:Name="Notice"
-            Grid.Row="1"
-            MaxWidth="440"
-            Margin="16"
-            HorizontalAlignment="Right"
-            VerticalAlignment="Top"
-            Closed="OnNoticeClosed"
-            IsClosable="True"
-            IsOpen="False" />
-
-        <!-- A Shuffle gathering a source's whole list (ADR-0044): how far it got, with Cancel, until the list is in. -->
-        <InfoBar
-            x:Name="GatheringNotice"
-            Grid.Row="1"
-            MaxWidth="440"
-            Margin="16"
-            HorizontalAlignment="Center"
-            VerticalAlignment="Top"
-            AutomationProperties.LiveSetting="Polite"
-            IsClosable="False"
-            IsOpen="False"
-            Severity="Informational">
-            <InfoBar.ActionButton>
-                <Button x:Uid="Action_CancelButton" Click="OnGatheringCancel" Content="Cancel" />
-            </InfoBar.ActionButton>
-            <InfoBar.Content>
-                <ProgressBar Margin="0,0,0,12" IsIndeterminate="True" />
-            </InfoBar.Content>
-        </InfoBar>
+        <!--
+            Notices, in the middle at the window's top as on the Mac and the web, over Now Playing too: in the
+            title bar, clear of the page's title and of the buttons at both ends, or under the top bar
+            (PlaceNotices). A Shuffle gathering a source's whole list (ADR-0044; how far it got, with
+            Cancel, until the list is in) and one message at a time.
+        -->
+        <StackPanel x:Name="Notices" MaxWidth="520" Canvas.ZIndex="2" HorizontalAlignment="Center" VerticalAlignment="Top" SizeChanged="OnNoticesSizeChanged" Spacing="8">
+            <views:NoticePanel x:Name="GatheringNotice" />
+            <views:NoticePanel x:Name="Notice" />
+        </StackPanel>
     </Grid>
 </Window>

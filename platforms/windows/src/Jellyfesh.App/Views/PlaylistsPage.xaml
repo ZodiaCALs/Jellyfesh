@@ -12,16 +12,18 @@
     xmlns:views="using:Jellyfesh.App.Views"
     NavigationCacheMode="Enabled">
 
-    <Grid Padding="{x:Bind Layout.PagePadding, Mode=OneWay}" RowSpacing="16">
+    <Grid Padding="{x:Bind Layout.ListPagePadding, Mode=OneWay}" RowSpacing="16">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
+        <!-- Top: stretched over its page, a list of a few rows would show its footer at the page's foot. -->
         <ListView
             x:Name="PlaylistGrid"
             x:Uid="Playlists_Grid"
             Grid.RowSpan="2"
-            Padding="{x:Bind Layout.EndPadding, Mode=OneWay}"
+            Padding="{x:Bind Layout.ListPadding, Mode=OneWay}"
+            VerticalAlignment="Top"
             AutomationProperties.Name="Playlists"
             IsItemClickEnabled="True"
             ItemClick="OnPlaylistClick"
@@ -38,7 +40,7 @@
                     </Grid.ColumnDefinitions>
                     <TextBlock x:Uid="Playlists_Title" AutomationProperties.HeadingLevel="Level1" FontSize="{x:Bind Layout.TitleSize, Mode=OneWay}" Style="{StaticResource JfLargeTitleText}" Text="Playlists" />
                     <Button x:Uid="Playlists_New" Grid.Column="1" VerticalAlignment="Center" Command="{x:Bind ViewModel.CreateCommand}" Content="New Playlist…" Style="{StaticResource JfAccentPillStyle}" />
-                    <Button x:Uid="Playlists_Import" Grid.Column="2" VerticalAlignment="Center" Command="{x:Bind ViewModel.ImportCommand}" Content="Import Playlist…" Style="{StaticResource JfChipButtonStyle}" />
+                    <Button x:Uid="Playlists_Import" Grid.Column="2" VerticalAlignment="Center" Command="{x:Bind ViewModel.ImportCommand}" Content="Import Playlist…" Style="{StaticResource JfPagePillStyle}" />
                 </Grid>
             </ListView.Header>
             <ListView.Footer>

@@ -41,22 +41,11 @@
                                     AutomationProperties.Name="{x:Bind Name}"
                                     Background="{ThemeResource JfCloudSoft}"
                                     Click="OnPresetClick"
+                                    Content="{x:Bind}"
+                                    ContentTemplate="{StaticResource SourcePresetContent}"
                                     CornerRadius="{th:Token Key=Radius.Md, Kind=Corner}"
                                     Style="{StaticResource JfBareButtonStyle}"
-                                    Tag="{x:Bind}">
-                                    <Grid ColumnSpacing="12">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="32" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-                                        <FontIcon VerticalAlignment="Center" FontSize="24" Foreground="{ThemeResource JfInk70}" Glyph="&#xE753;" Visibility="{x:Bind shell:Bind.Collapsed(HasIcon)}" />
-                                        <Image Width="32" Height="32" VerticalAlignment="Center" controls:Artwork.DecodeSize="64" controls:Artwork.Uri="{x:Bind IconUri}" AutomationProperties.AccessibilityView="Raw" Visibility="{x:Bind shell:Bind.Visible(HasIcon)}" />
-                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                                            <TextBlock FontSize="15" FontWeight="SemiBold" Foreground="{ThemeResource JfInk90}" Text="{x:Bind Name}" />
-                                            <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind Subtitle}" Visibility="{x:Bind shell:Bind.VisibleIf(Subtitle)}" />
-                                        </StackPanel>
-                                    </Grid>
-                                </Button>
+                                    Tag="{x:Bind}" />
                             </DataTemplate>
                         </ItemsRepeater.ItemTemplate>
                     </ItemsRepeater>
@@ -85,7 +74,7 @@
                                             <ColumnDefinition Width="32" />
                                             <ColumnDefinition Width="*" />
                                         </Grid.ColumnDefinitions>
-                                        <FontIcon VerticalAlignment="Center" FontSize="24" Foreground="{ThemeResource JfInk70}" Glyph="&#xE753;" Visibility="{x:Bind shell:Bind.Collapsed(HasIcon)}" />
+                                        <controls:StrokeIcon VerticalAlignment="Center" Data="{StaticResource IconSources}" Foreground="{ThemeResource JfInk70}" Size="24" Visibility="{x:Bind shell:Bind.Collapsed(HasIcon)}" />
                                         <Image Width="32" Height="32" VerticalAlignment="Center" controls:Artwork.DecodeSize="64" controls:Artwork.Uri="{x:Bind IconUri}" AutomationProperties.AccessibilityView="Raw" Visibility="{x:Bind shell:Bind.Visible(HasIcon)}" />
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                                             <StackPanel Orientation="Horizontal" Spacing="8">
@@ -107,7 +96,7 @@
                     </StackPanel>
                 </StackPanel>
 
-                <Button x:Uid="Sources_Manage" Click="OnManageClick" Content="Sources Settings…" Style="{StaticResource JfChipButtonStyle}" />
+                <Button x:Uid="Sources_Manage" Click="OnManageClick" Content="Sources Settings…" Style="{StaticResource JfPagePillStyle}" />
             </StackPanel>
         </ScrollViewer>
 

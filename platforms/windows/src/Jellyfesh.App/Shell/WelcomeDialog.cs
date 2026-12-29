@@ -46,10 +46,11 @@ internal static class WelcomeDialog
         panel.Children.Add(Paragraph(welcome.CodeCheck));
         if (welcome.Links is { } links)
         {
-            var legal = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
-            legal.Children.Add(Link(l.Get("Legal_LicenceAgreementLabel"), () => platform.OpenUrl(links.LicenceAgreement.ToString())));
-            legal.Children.Add(Link(l.Get("Legal_PrivacyPolicyLabel"), () => platform.OpenUrl(links.PrivacyPolicy.ToString())));
-            legal.Children.Add(Link(l.Get("Legal_TermsOfSaleLabel"), () => platform.OpenUrl(links.TermsOfSale.ToString())));
+            var legal = DialogParts.Row(
+                DialogParts.Link(l.Get("Legal_LicenceAgreementLabel"), () => platform.OpenUrl(links.LicenceAgreement.ToString())),
+                DialogParts.Link(l.Get("Legal_PrivacyPolicyLabel"), () => platform.OpenUrl(links.PrivacyPolicy.ToString())),
+                DialogParts.Link(l.Get("Legal_TermsOfSaleLabel"), () => platform.OpenUrl(links.TermsOfSale.ToString())));
+            legal.Margin = new Thickness(0, 6, 0, 0);
             panel.Children.Add(legal);
         }
 
@@ -58,12 +59,14 @@ internal static class WelcomeDialog
             Title = l.Get("Welcome_Title"),
             Content = panel,
             CloseButtonText = l.Get("Welcome_Continue"),
+            CloseButtonStyle = (Style)Application.Current.Resources["JfAccentPillStyle"],
             DefaultButton = ContentDialogButton.Close,
         };
         // Only a guide that was shown counts as seen (another dialog may be open: ShellPlatform shows
         // one at a time and skips the rest).
         var opened = false;
         dialog.Opened += (_, _) => opened = true;
+        DialogParts.BeginAt(dialog, () => Visuals.All<Button>(dialog).FirstOrDefault(b => b.Name == "CloseButton"));
         Current = dialog;
         try
         {
@@ -100,12 +103,5 @@ internal static class WelcomeDialog
         }
 
         return paragraph;
-    }
-
-    private static HyperlinkButton Link(string text, Action open)
-    {
-        var link = new HyperlinkButton { Content = text };
-        link.Click += (_, _) => open();
-        return link;
     }
 }

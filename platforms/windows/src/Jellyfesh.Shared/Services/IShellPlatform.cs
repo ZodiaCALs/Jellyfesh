@@ -26,8 +26,12 @@ public interface IShellPlatform
 
     void CopyText(string text);
 
-    /// <summary>Asks a yes/no question with a localised title and body; true for the primary answer.</summary>
-    Task<bool> ConfirmAsync(string title, string body, string primary, string secondary);
+    /// <summary>
+    /// Asks a yes/no question with a localised title and body; true for the primary answer. One that
+    /// <paramref name="deletes"/> or removes something says so in the danger colour; any other is the
+    /// question's main action.
+    /// </summary>
+    Task<bool> ConfirmAsync(string title, string body, string primary, string secondary, bool deletes = true);
 
     /// <summary>Asks for one line of text (a playlist name), or null when cancelled.</summary>
     Task<string?> PromptTextAsync(string title, string initial, string primary);

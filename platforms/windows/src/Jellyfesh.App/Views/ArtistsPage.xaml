@@ -8,16 +8,18 @@
     xmlns:views="using:Jellyfesh.App.Views"
     NavigationCacheMode="Enabled">
 
-    <Grid Padding="{x:Bind Layout.PagePadding, Mode=OneWay}" RowSpacing="16">
+    <Grid Padding="{x:Bind Layout.ListPagePadding, Mode=OneWay}" RowSpacing="16">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
+        <!-- Top: stretched over its page, a list of a few rows would show its footer at the page's foot. -->
         <ListView
             x:Name="ArtistList"
             x:Uid="Artists_Grid"
             Grid.RowSpan="2"
-            Padding="{x:Bind Layout.EndPadding, Mode=OneWay}"
+            Padding="{x:Bind Layout.ListPadding, Mode=OneWay}"
+            VerticalAlignment="Top"
             AutomationProperties.Name="Artists"
             IsItemClickEnabled="True"
             ItemClick="OnArtistClick"

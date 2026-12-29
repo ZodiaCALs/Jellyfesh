@@ -64,7 +64,7 @@ public class SourceOffersTests
     public void An_older_community_plugin_points_to_the_newer_one()
     {
         Assert.Equal("A newer version (1.2.0) is in Jellyfesh's Community Plugins.", SourceOffers.UpdateNotice(Plugin(update: "1.2.0"), English.Instance));
-        Assert.Null(SourceOffers.UpdateNotice(Plugin(), English.Instance));
+        Assert.Empty(SourceOffers.UpdateNotice(Plugin(), English.Instance));
 
         using var h = new AppHarness(English.Instance).Started();
         var settings = h.App.CreateSettings(_ => null);

@@ -48,7 +48,11 @@ public sealed partial class GlassShadow : Panel
             Draw();
         };
         Unloaded += (_, _) => AppHost.App.ThemeChanged -= Draw;
-        SizeChanged += (_, _) => Draw();
+        SizeChanged += (_, _) =>
+        {
+            Fit();
+            Draw();
+        };
     }
 
     /// <summary>1 for shadow-1 (the sidebar), 2 for shadow-2 (the Veil bars).</summary>
@@ -67,17 +71,25 @@ public sealed partial class GlassShadow : Panel
 
     protected override Size MeasureOverride(Size availableSize)
     {
-        var grow = 2 * _extent;
-        _image.Measure(new Size(
-            double.IsFinite(availableSize.Width) ? availableSize.Width + grow : double.PositiveInfinity,
-            double.IsFinite(availableSize.Height) ? availableSize.Height + grow : double.PositiveInfinity));
+        _image.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)); // Fit gives it its size
         return new Size(0, 0);
     }
 
     protected override Size ArrangeOverride(Size finalSize)
     {
-        _image.Arrange(new Rect(-_extent, -_extent, finalSize.Width + (2 * _extent), finalSize.Height + (2 * _extent)));
+        _image.Arrange(new Rect(new Point(-_extent, -_extent), _image.DesiredSize));
         return finalSize;
+    }
+
+    /// <summary>
+    /// The picture as large as the surface turned out, and the shadow's reach more on every side. Measured for the
+    /// room a surface might have taken (a notice in the middle of the window) it came out larger than its place
+    /// and was cut there, its far corners missing.
+    /// </summary>
+    private void Fit()
+    {
+        _image.Width = ActualWidth + (2 * _extent);
+        _image.Height = ActualHeight + (2 * _extent);
     }
 
     private void Draw()
@@ -131,7 +143,7 @@ public sealed partial class GlassShadow : Panel
             _image.Source = drawn.Bitmap;
             _image.NineGrid = new Thickness(drawn.Inset);
             _extent = drawn.Extent;
-            InvalidateMeasure();
+            Fit();
             InvalidateArrange();
         }
         catch (Exception e)

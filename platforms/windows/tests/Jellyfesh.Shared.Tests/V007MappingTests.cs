@@ -60,7 +60,7 @@ public class V007MappingTests
 
         // The core's defaults are this app's defaults.
         var defaults = looks.Single(l => !l.Customized);
-        Assert.Equal(M.LookState.Default with { Version = defaults.Version, Sidebar = defaults.Sidebar, Home = defaults.Home }, defaults);
+        Assert.Equal(M.LookState.Default with { Version = defaults.Version, Sidebar = defaults.Sidebar, Home = defaults.Home, Shortcuts = defaults.Shortcuts }, defaults);
         Assert.Equal(M.LookState.Default.Sidebar, defaults.Sidebar);
         Assert.Equal(M.LookState.Default.Home, defaults.Home);
     }

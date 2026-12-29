@@ -499,7 +499,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@1.97.0
         with:
-          targets: x86_64-pc-windows-msvc
+          targets: x86_64-pc-windows-msvc, wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@v2
       - uses: actions/setup-dotnet@v6
         with:
@@ -510,12 +510,18 @@ jobs:
       - name: Sample music for the screenshots (invented, tools/screenshots/sample-music.mjs)
         shell: pwsh
         run: node tools/screenshots/sample-music.mjs "$env:RUNNER_TEMP\sample-music"
+      # Without the release key, so the app takes it as an unofficial plugin. Only in runs by hand: it
+      # takes about six minutes, and the smoke test goes on without it.
+      - name: Customize's package, for the pictures of its shortcut keys
+        if: github.event_name == 'workflow_dispatch'
+        run: cargo run --locked --release --package jf-plugin -- pack --release --path plugins/customize --out "${{ runner.temp }}/customize.jfpkg"
       - name: Start it (platforms/windows/scripts/smoke-test.ps1)
         shell: pwsh
         timeout-minutes: 25
         run: >-
           platforms/windows/scripts/smoke-test.ps1 -DefaultFolders -WorkDir "$env:RUNNER_TEMP\jellyfesh-smoke"
           -Screenshots "$env:RUNNER_TEMP\windows-screenshots" -SampleMusic "$env:RUNNER_TEMP\sample-music"
+          -Customize "$env:RUNNER_TEMP\customize.jfpkg"
       - name: Keep the logs
         if: always()
         uses: actions/upload-artifact@v7

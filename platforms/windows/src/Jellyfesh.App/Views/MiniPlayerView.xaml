@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The mini player (ADR-0026 §4, ADR-0049; docs/ui.md, "The player bar and the mini player"), in a window
+    of its own (Shell/MiniPlayerWindow) whose outline this draws: the Card, the cover with the lines and
+    the buttons beside it; the Cover, whose lines and buttons show over a dark veil while it is pointed at;
+    the Bar, one thin row. Every length is the core's (MiniWindow), and where each part stands
+    Drawing/MiniPlaces': the parts are placed in code. On the glass of the desktop behind it (acrylic with
+    the Veil tint, solid Cloud without transparency). A click on the cover opens Jellyfesh (over a Cover a
+    double click); the rest of the window moves it, its edge changes its size, and the other button, a long
+    press or the menu key opens its menu.
+-->
+<UserControl
+    x:Class="Jellyfesh.App.Views.MiniPlayerView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:Jellyfesh.App.Controls"
+    xmlns:shell="using:Jellyfesh.App.Shell"
+    xmlns:th="using:Jellyfesh.App.Theming"
+    IsTabStop="False">
+
+    <Grid
+        x:Name="Ground"
+        x:Uid="Mini_Window"
+        AutomationProperties.Name="Mini Player"
+        Background="Transparent"
+        ContextRequested="OnContextRequested"
+        DoubleTapped="OnDoubleTapped"
+        PointerCaptureLost="OnPointerCaptureLost"
+        PointerEntered="OnPointerEntered"
+        PointerExited="OnPointerExited"
+        PointerMoved="OnPointerMoved"
+        PointerPressed="OnPointerPressed"
+        PointerReleased="OnPointerReleased">
+        <Grid x:Name="Outline">
+            <SystemBackdropElement x:Name="Material" />
+            <Border Background="{ThemeResource JfVeilSurface}" />
+            <Grid x:Name="NoPicture" AutomationProperties.AccessibilityView="Raw" Background="{ThemeResource JfFill}" Visibility="Collapsed">
+                <controls:StrokeIcon HorizontalAlignment="Center" VerticalAlignment="Center" Data="{StaticResource IconNote}" Foreground="{ThemeResource JfInk30}" Size="48" />
+            </Grid>
+            <Image x:Name="Picture" controls:Artwork.DecodeSize="640" controls:Artwork.Uri="{x:Bind Player.ArtworkUri, Mode=OneWay}" AutomationProperties.AccessibilityView="Raw" Stretch="UniformToFill" Visibility="Collapsed" />
+            <Canvas x:Name="Parts">
+                <Button x:Name="CoverButton" x:Uid="Mini_OpenApp" AutomationProperties.Name="Open Jellyfesh" Click="OnOpenClick" Style="{StaticResource JfBareButtonStyle}" ToolTipService.ToolTip="Open Jellyfesh">
+                    <Grid Background="{ThemeResource JfFill}">
+                        <controls:StrokeIcon HorizontalAlignment="Center" VerticalAlignment="Center" Data="{StaticResource IconNote}" Foreground="{ThemeResource JfInk30}" Size="24" />
+                        <Image controls:Artwork.DecodeSize="440" controls:Artwork.Uri="{x:Bind Player.ArtworkUri, Mode=OneWay}" AutomationProperties.AccessibilityView="Raw" Stretch="UniformToFill" />
+                    </Grid>
+                </Button>
+                <!-- Over a cover: its dark, at its full strength under the lines, which are read on it, and fading above them. -->
+                <Grid x:Name="Veil" IsHitTestVisible="False">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="40" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Rectangle x:Name="VeilFade" />
+                    <Rectangle x:Name="VeilDark" Grid.Row="1" />
+                </Grid>
+                <Grid x:Name="LinesRoom" IsHitTestVisible="False">
+                    <StackPanel x:Name="Lines">
+                        <TextBlock x:Name="FirstLine" FontWeight="SemiBold" LineStackingStrategy="BlockLineHeight" Text="{x:Bind Mini.FirstLine, Mode=OneWay}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                        <TextBlock x:Name="SecondLine" LineStackingStrategy="BlockLineHeight" Text="{x:Bind Mini.SecondLine, Mode=OneWay}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                        <controls:LyricsBarLine x:Name="SungLine" OnlyWords="True" />
+                    </StackPanel>
+                </Grid>
+                <Grid x:Name="Line" AutomationProperties.AccessibilityView="Raw" IsHitTestVisible="False" SizeChanged="OnLineSizeChanged">
+                    <Border x:Name="LineRest" />
+                    <Border x:Name="LineDone" Width="0" HorizontalAlignment="Left" />
+                </Grid>
+                <StackPanel x:Name="Buttons" Orientation="Horizontal" Spacing="4">
+                    <Button x:Name="PreviousButton" x:Uid="Player_PreviousButton" AutomationProperties.Name="Previous" Command="{x:Bind Player.PreviousCommand}" IsEnabled="{x:Bind Player.CanGoPrevious, Mode=OneWay}" Style="{StaticResource JfSmallTransportStyle}" ToolTipService.ToolTip="Previous">
+                        <controls:StrokeIcon x:Name="PreviousIcon" Data="{StaticResource IconPrevious}" />
+                    </Button>
+                    <Button x:Name="PlayButton" AutomationProperties.Name="{x:Bind Player.PlayPauseLabel, Mode=OneWay}" Command="{x:Bind Player.PlayPauseCommand}" Style="{StaticResource JfBarPlayCircleStyle}" ToolTipService.ToolTip="{x:Bind Player.PlayPauseLabel, Mode=OneWay}">
+                        <controls:PlayPauseGlyph x:Name="PlayGlyph" IsPlaying="{x:Bind Player.IsPlaying, Mode=OneWay}" ReduceMotion="{x:Bind Shell.ReduceMotion, Mode=OneWay}" />
+                    </Button>
+                    <Button x:Name="NextButton" x:Uid="Player_NextButton" AutomationProperties.Name="Next" Command="{x:Bind Player.NextCommand}" IsEnabled="{x:Bind Player.CanGoNext, Mode=OneWay}" Style="{StaticResource JfSmallTransportStyle}" ToolTipService.ToolTip="Next">
+                        <controls:StrokeIcon x:Name="NextIcon" Data="{StaticResource IconNext}" />
+                    </Button>
+                </StackPanel>
+                <Button x:Name="CloseButton" x:Uid="Mini_Close" AutomationProperties.Name="Close Mini Player" Click="OnCloseClick" Opacity="0" Style="{StaticResource JfSmallCircleStyle}" ToolTipService.ToolTip="Close Mini Player">
+                    <controls:StrokeIcon x:Name="CloseIcon" Data="{StaticResource IconClose}" />
+                </Button>
+            </Canvas>
+        </Grid>
+        <!-- The glass's one edge; a circle's is its progress, white on a dark line, so that it is seen on any cover. -->
+        <Border x:Name="Edge" BorderBrush="{ThemeResource JfGlassEdge}" BorderThickness="1" IsHitTestVisible="False" />
+        <Grid x:Name="Ring" AutomationProperties.AccessibilityView="Raw" IsHitTestVisible="False" Visibility="Collapsed">
+            <Ellipse x:Name="RingRest" />
+            <Path x:Name="RingDone" StrokeEndLineCap="Round" StrokeStartLineCap="Round" />
+        </Grid>
+    </Grid>
+</UserControl>

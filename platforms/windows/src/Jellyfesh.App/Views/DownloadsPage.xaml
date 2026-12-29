@@ -16,8 +16,8 @@
     xmlns:vm="using:Jellyfesh.ViewModels"
     NavigationCacheMode="Enabled">
 
-    <ScrollViewer Padding="{x:Bind Layout.PagePadding, Mode=OneWay}">
-        <StackPanel Padding="{x:Bind Layout.EndPadding, Mode=OneWay}" Spacing="24">
+    <ScrollViewer>
+        <StackPanel Padding="{x:Bind Layout.ScrollPadding, Mode=OneWay}" Spacing="24">
             <StackPanel Spacing="4">
                 <Grid ColumnSpacing="8">
                     <Grid.ColumnDefinitions>
@@ -26,8 +26,8 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <TextBlock x:Uid="Downloads_Title" AutomationProperties.HeadingLevel="Level1" FontSize="{x:Bind Layout.TitleSize, Mode=OneWay}" Style="{StaticResource JfLargeTitleText}" Text="Downloads" />
-                    <Button x:Uid="Action_PlayButton" Grid.Column="1" VerticalAlignment="Center" Command="{x:Bind ViewModel.PlayCommand}" Content="Play" IsEnabled="{x:Bind ViewModel.HasDownloaded, Mode=OneWay}" Style="{StaticResource JfAccentPillStyle}" />
-                    <Button x:Uid="Action_ShuffleButton" Grid.Column="2" VerticalAlignment="Center" Command="{x:Bind ViewModel.ShuffleCommand}" Content="Shuffle" IsEnabled="{x:Bind ViewModel.HasDownloaded, Mode=OneWay}" Style="{StaticResource JfChipButtonStyle}" />
+                    <Button x:Uid="Action_PlayButton" Grid.Column="1" VerticalAlignment="Center" Command="{x:Bind ViewModel.PlayCommand}" Content="Play" ContentTemplate="{StaticResource JfPlayWords}" IsEnabled="{x:Bind ViewModel.HasDownloaded, Mode=OneWay}" Style="{StaticResource JfAccentPillStyle}" />
+                    <Button x:Uid="Action_ShuffleButton" Grid.Column="2" VerticalAlignment="Center" Command="{x:Bind ViewModel.ShuffleCommand}" Content="Shuffle" ContentTemplate="{StaticResource JfShuffleWords}" IsEnabled="{x:Bind ViewModel.HasDownloaded, Mode=OneWay}" Style="{StaticResource JfPagePillStyle}" />
                 </Grid>
                 <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind ViewModel.Summary, Mode=OneWay}" Visibility="{x:Bind shell:Bind.VisibleIf(ViewModel.Summary), Mode=OneWay}" />
             </StackPanel>
@@ -51,11 +51,11 @@
                                 <StackPanel VerticalAlignment="Center" Spacing="2">
                                     <TextBlock Style="{StaticResource JfBodyText}" Text="{x:Bind Title}" TextTrimming="CharacterEllipsis" />
                                     <TextBlock Style="{StaticResource JfListSecondaryText}" Text="{x:Bind Byline}" TextTrimming="CharacterEllipsis" />
-                                    <ProgressBar Margin="0,4,0,0" Maximum="100" Value="{x:Bind shell:Bind.Or0(Percent), Mode=OneWay}" Visibility="{x:Bind shell:Bind.Visible(HasProgress), Mode=OneWay}" />
+                                    <ProgressBar Margin="0,4,0,0" Maximum="100" Value="{x:Bind Done, Mode=OneWay}" Visibility="{x:Bind shell:Bind.Visible(HasProgress), Mode=OneWay}" />
                                     <TextBlock Style="{StaticResource JfCaptionText}" Text="{x:Bind Status, Mode=OneWay}" TextWrapping="Wrap" />
                                 </StackPanel>
-                                <Button x:Uid="Downloads_TryAgain" Grid.Column="1" VerticalAlignment="Center" Click="OnRetryClick" Content="Try Again" Style="{StaticResource JfChipButtonStyle}" Visibility="{x:Bind shell:Bind.Visible(IsFailed), Mode=OneWay}" />
-                                <Button x:Uid="Downloads_Cancel" Grid.Column="2" VerticalAlignment="Center" Click="OnCancelClick" Content="Cancel" Style="{StaticResource JfChipButtonStyle}" />
+                                <Button x:Uid="Downloads_TryAgain" Grid.Column="1" VerticalAlignment="Center" Click="OnRetryClick" Content="Try Again" Style="{StaticResource JfSmallPillStyle}" Visibility="{x:Bind shell:Bind.Visible(IsFailed), Mode=OneWay}" />
+                                <Button x:Uid="Downloads_Cancel" Grid.Column="2" VerticalAlignment="Center" Click="OnCancelClick" Content="Cancel" Style="{StaticResource JfSmallPillStyle}" />
                             </Grid>
                         </DataTemplate>
                     </ItemsRepeater.ItemTemplate>
@@ -79,7 +79,7 @@
                                     <TextBlock AutomationProperties.HeadingLevel="Level2" Style="{StaticResource JfSectionText}" Text="{x:Bind Title}" TextTrimming="CharacterEllipsis" />
                                     <TextBlock Style="{StaticResource JfListSecondaryText}" Text="{x:Bind Artist}" Visibility="{x:Bind shell:Bind.Visible(HasArtist)}" />
                                 </StackPanel>
-                                <Button x:Uid="Downloads_RemoveAlbum" Grid.Column="1" VerticalAlignment="Center" Click="OnRemoveAlbumClick" Content="Remove Download…" Style="{StaticResource JfChipButtonStyle}" />
+                                <Button x:Uid="Downloads_RemoveAlbum" Grid.Column="1" VerticalAlignment="Center" Click="OnRemoveAlbumClick" Content="Remove Download…" Style="{StaticResource JfSmallDangerPillStyle}" />
                             </Grid>
                             <ListView
                                 AutomationProperties.Name="{x:Bind Title}"
@@ -105,8 +105,8 @@
                                                 <TextBlock Style="{StaticResource JfListSecondaryText}" Text="{x:Bind Byline}" TextTrimming="CharacterEllipsis" />
                                             </StackPanel>
                                             <TextBlock Grid.Column="1" VerticalAlignment="Center" Foreground="{ThemeResource JfInk70}" Style="{StaticResource JfTimeText}" Text="{x:Bind DurationText}" />
-                                            <Button x:Uid="Downloads_RemoveSong" Grid.Column="2" VerticalAlignment="Center" AutomationProperties.Name="Remove Download…" Click="OnRemoveSongClick" Style="{StaticResource JfIconButtonStyle}" ToolTipService.ToolTip="Remove Download…">
-                                                <controls:StrokeIcon Data="{StaticResource IconClose}" Size="16" />
+                                            <Button x:Uid="Downloads_RemoveSong" Grid.Column="2" VerticalAlignment="Center" AutomationProperties.Name="Remove Download…" Click="OnRemoveSongClick" Style="{StaticResource JfSmallCircleStyle}" ToolTipService.ToolTip="Remove Download…">
+                                                <controls:StrokeIcon Data="{StaticResource IconClose}" />
                                             </Button>
                                             <controls:RowMoreButton Grid.Column="3" />
                                         </Grid>

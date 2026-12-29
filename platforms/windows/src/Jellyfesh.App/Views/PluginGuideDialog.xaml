@@ -1,0 +1,174 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The plugin guide (ADR-0048; docs/ui.md, "Plugin Guide"), Managing Plugins: five short pages, each with
+    an icon in a tinted circle, its title, its text and then the thing itself, which is the control of
+    Settings › Sources and Settings › Extensions and does the same. At the foot Skip, a dot for each page,
+    Back and Continue (Done on the last page), always at the same place: what a page has more scrolls.
+    PluginGuideViewModel says what each page says; a sign-in or a question opened here takes the guide's
+    place and gives it back (ShellPlatform).
+-->
+<ContentDialog
+    x:Class="Jellyfesh.App.Views.PluginGuideDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:Jellyfesh.App.Controls"
+    xmlns:shell="using:Jellyfesh.App.Shell"
+    xmlns:th="using:Jellyfesh.App.Theming"
+    xmlns:vm="using:Jellyfesh.ViewModels">
+
+    <ContentDialog.Resources>
+        <!-- An installed plugin: its icon, its name, its badge and Enabled. -->
+        <DataTemplate x:Key="InstalledPlugin" x:DataType="vm:PluginViewModel">
+            <Grid MinHeight="52" ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="32" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <controls:StrokeIcon VerticalAlignment="Center" Data="{StaticResource IconPlugin}" Foreground="{ThemeResource JfInk70}" Size="24" Visibility="{x:Bind shell:Bind.Collapsed(HasIcon), Mode=OneWay}" />
+                <Image Width="32" Height="32" VerticalAlignment="Center" controls:Artwork.DecodeSize="64" controls:Artwork.Uri="{x:Bind IconUri, Mode=OneWay}" AutomationProperties.AccessibilityView="Raw" Visibility="{x:Bind shell:Bind.Visible(HasIcon), Mode=OneWay}" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                    <TextBlock FontSize="15" FontWeight="SemiBold" Style="{StaticResource JfBodyText}" Text="{x:Bind Name, Mode=OneWay}" />
+                    <TextBlock FontSize="13" Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind BadgeLabel, Mode=OneWay}" />
+                </StackPanel>
+                <ToggleSwitch Grid.Column="2" VerticalAlignment="Center" AutomationProperties.Name="{x:Bind Name, Mode=OneWay}" IsEnabled="{x:Bind CanSwitch, Mode=OneWay}" IsOn="{x:Bind IsEnabled, Mode=TwoWay}" />
+            </Grid>
+        </DataTemplate>
+
+        <!-- The page's controls stand on the card the settings' groups are on. -->
+        <Style x:Key="GuideCard" TargetType="Border">
+            <Setter Property="Padding" Value="16,8" />
+            <Setter Property="Background" Value="{ThemeResource JfFill}" />
+            <Setter Property="CornerRadius" Value="{th:Token Key=Radius.Lg, Kind=Corner}" />
+        </Style>
+    </ContentDialog.Resources>
+
+    <Grid x:Name="Body" Width="512" PreviewKeyDown="OnPreviewKeyDown">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <TextBlock HorizontalAlignment="Center" FontSize="13" FontWeight="SemiBold" Foreground="{ThemeResource JfInk70}" Text="{x:Bind Guide.Title}" />
+
+        <ScrollViewer x:Name="Scroller" Grid.Row="1" HorizontalScrollMode="Disabled" IsTabStop="False" VerticalScrollBarVisibility="Auto">
+            <StackPanel x:Name="PagePanel" Padding="0,16,0,16" Spacing="8">
+                <Border Width="56" Height="56" HorizontalAlignment="Center" Background="{ThemeResource JfAccentSoft}" CornerRadius="28">
+                    <controls:StrokeIcon x:Name="PageIcon" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{ThemeResource JfAccentText}" Size="26" />
+                </Border>
+                <TextBlock
+                    x:Name="PageTitle"
+                    HorizontalAlignment="Center"
+                    AutomationProperties.HeadingLevel="Level1"
+                    FontSize="22"
+                    FontWeight="Bold"
+                    Foreground="{ThemeResource JfInk90}"
+                    Text="{x:Bind Guide.PageTitle, Mode=OneWay}"
+                    TextAlignment="Center"
+                    TextWrapping="Wrap" />
+                <TextBlock HorizontalAlignment="Center" Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind Guide.PageText, Mode=OneWay}" TextAlignment="Center" TextWrapping="Wrap" />
+
+                <!-- 1. What Plugins Are: the two kinds. -->
+                <StackPanel Margin="0,12,0,0" Spacing="12" Visibility="{x:Bind On(Guide.Page, 'WhatPluginsAre'), Mode=OneWay}">
+                    <Border Style="{StaticResource GuideCard}">
+                        <StackPanel>
+                            <Grid MinHeight="56" ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="24" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <controls:StrokeIcon VerticalAlignment="Center" Data="{StaticResource IconSources}" Foreground="{ThemeResource JfAccentText}" Size="22" />
+                                <TextBlock x:Name="SourcesLine" Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource JfBodyText}" TextWrapping="Wrap" />
+                            </Grid>
+                            <Rectangle Height="1" Fill="{ThemeResource JfLineSoft}" />
+                            <Grid MinHeight="56" ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="24" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <controls:StrokeIcon VerticalAlignment="Center" Data="{StaticResource IconPlugin}" Foreground="{ThemeResource JfAccentText}" Size="22" />
+                                <TextBlock x:Name="ExtensionsLine" Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource JfBodyText}" TextWrapping="Wrap" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                    <TextBlock x:Uid="PluginGuide_Reach" Style="{StaticResource JfSecondaryBodyText}" Text="A plugin can reach only the addresses it lists, and never your files." TextWrapping="Wrap" />
+                </StackPanel>
+
+                <!-- 2. Add a Source: the services, as in Settings › Sources. -->
+                <StackPanel Margin="0,12,0,0" Visibility="{x:Bind On(Guide.Page, 'AddSource'), Mode=OneWay}">
+                    <ItemsRepeater ItemsSource="{x:Bind Plugins.SourcePresets}">
+                        <ItemsRepeater.Layout>
+                            <StackLayout Spacing="8" />
+                        </ItemsRepeater.Layout>
+                        <ItemsRepeater.ItemTemplate>
+                            <DataTemplate x:DataType="vm:SourcePresetViewModel">
+                                <Button
+                                    Padding="12"
+                                    HorizontalAlignment="Stretch"
+                                    AutomationProperties.HelpText="{x:Bind Subtitle}"
+                                    AutomationProperties.Name="{x:Bind Name}"
+                                    Background="{ThemeResource JfFill}"
+                                    Click="OnPresetClick"
+                                    Content="{x:Bind}"
+                                    ContentTemplate="{StaticResource SourcePresetContent}"
+                                    CornerRadius="{th:Token Key=Radius.Md, Kind=Corner}"
+                                    Style="{StaticResource JfBareButtonStyle}"
+                                    Tag="{x:Bind}" />
+                            </DataTemplate>
+                        </ItemsRepeater.ItemTemplate>
+                    </ItemsRepeater>
+                    <Border Style="{StaticResource GuideCard}" Visibility="{x:Bind shell:Bind.VisibleIfNone(Plugins.SourcePresets.Count), Mode=OneWay}">
+                        <StackPanel Padding="0,6" Spacing="2">
+                            <TextBlock x:Uid="Sources_EmptyTitle" FontWeight="SemiBold" Style="{StaticResource JfBodyText}" Text="No Sources Installed" />
+                            <TextBlock x:Uid="Sources_EmptyBody" Style="{StaticResource JfSecondaryBodyText}" Text="Install a source plugin from a .jfpkg file." TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- 3. Unofficial Plugins: the switch, with its warning the first time. -->
+                <Border Margin="0,12,0,0" Style="{StaticResource GuideCard}" Visibility="{x:Bind On(Guide.Page, 'Unofficial'), Mode=OneWay}">
+                    <controls:SwitchRow x:Uid="Sources_AllowCommunity" VerticalAlignment="Center" Label="Allow Unofficial Plugins" IsOn="{x:Bind Plugins.AllowCommunity, Mode=TwoWay}" />
+                </Border>
+
+                <!-- 4. Turn On, Update and Uninstall: what is installed, sources first. -->
+                <StackPanel Margin="0,12,0,0" Spacing="12" Visibility="{x:Bind On(Guide.Page, 'Manage'), Mode=OneWay}">
+                    <Border Style="{StaticResource GuideCard}">
+                        <StackPanel>
+                            <ItemsRepeater ItemTemplate="{StaticResource InstalledPlugin}" ItemsSource="{x:Bind Guide.Installed, Mode=OneWay}" />
+                            <StackPanel Padding="0,6" Spacing="2" Visibility="{x:Bind shell:Bind.Collapsed(Guide.HasInstalled), Mode=OneWay}">
+                                <TextBlock x:Uid="Sources_EmptyTitle" FontWeight="SemiBold" Style="{StaticResource JfBodyText}" Text="No Sources Installed" />
+                                <TextBlock x:Uid="Sources_EmptyBody" Style="{StaticResource JfSecondaryBodyText}" Text="Install a source plugin from a .jfpkg file." TextWrapping="Wrap" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                    <TextBlock x:Uid="PluginGuide_RemoveHint" Style="{StaticResource JfSecondaryBodyText}" Text="To remove one, choose Uninstall… under it in Settings." TextWrapping="Wrap" />
+                </StackPanel>
+
+                <!-- 5. Install from a File, and what was installed while the guide is open. -->
+                <StackPanel Margin="0,12,0,0" Spacing="12" Visibility="{x:Bind On(Guide.Page, 'Install'), Mode=OneWay}">
+                    <StackPanel Spacing="12" Visibility="{x:Bind shell:Bind.Visible(Guide.CanInstall), Mode=OneWay}">
+                        <Button x:Uid="Sources_Install" HorizontalAlignment="Center" Command="{x:Bind Plugins.InstallPluginCommand}" Content="Install from File…" Style="{StaticResource JfPillStyle}" />
+                        <Border Style="{StaticResource GuideCard}" Visibility="{x:Bind shell:Bind.VisibleIfAny(Guide.Added.Count), Mode=OneWay}">
+                            <ItemsRepeater ItemTemplate="{StaticResource InstalledPlugin}" ItemsSource="{x:Bind Guide.Added, Mode=OneWay}" />
+                        </Border>
+                        <TextBlock x:Uid="PluginGuide_WhereHint" HorizontalAlignment="Center" Style="{StaticResource JfSecondaryBodyText}" Text="You find all of this in Settings › Sources and Settings › Extensions." TextAlignment="Center" TextWrapping="Wrap" />
+                    </StackPanel>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- The foot: on a phone's width the dots stand over the buttons. -->
+        <Grid x:Name="Foot" Grid.Row="2" Margin="0,8,0,20" ColumnSpacing="8" RowSpacing="12">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <StackPanel x:Name="Dots" Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" Orientation="Horizontal" Spacing="8" />
+            <Button x:Name="SkipButton" Grid.Row="1" HorizontalAlignment="Left" Command="{x:Bind Guide.SkipCommand}" Style="{StaticResource JfPillStyle}" Visibility="{x:Bind shell:Bind.Visible(Guide.CanSkip), Mode=OneWay}" />
+            <StackPanel Grid.Row="1" HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8">
+                <Button x:Name="BackButton" Command="{x:Bind Guide.BackCommand}" Style="{StaticResource JfPillStyle}" Visibility="{x:Bind shell:Bind.Visible(Guide.CanGoBack), Mode=OneWay}" />
+                <Button x:Name="NextButton" AutomationProperties.HelpText="{x:Bind Guide.PlaceText, Mode=OneWay}" Command="{x:Bind Guide.NextCommand}" Content="{x:Bind Guide.NextLabel, Mode=OneWay}" Style="{StaticResource JfAccentPillStyle}" />
+            </StackPanel>
+        </Grid>
+    </Grid>
+</ContentDialog>

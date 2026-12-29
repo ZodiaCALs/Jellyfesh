@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The places in the top bar and in the icon rail (ADR-0050; docs/ui.md, "Navigation layouts"). As the
+    sidebar's rows (Styles/Controls.xaml, JfSidebarItemStyle): ink-70 at rest, the hover fill and ink-90
+    under the pointer, and the place shown on accent-soft in the accent's text, semibold. A capsule has
+    icon and name, 36 high; a circle has the icon alone, its name in the tooltip: 36 in the bar (32 in the
+    narrowest windows) and 44 in the rail (lower in a low window), sizes the bar and the rail set.
+      JfPlacePillStyle      a place with its name
+      JfPlaceCircleStyle    a place as an icon (also Settings)
+    The buttons beside them that open no place (Open Files…, Back, Refresh) are JfPlaceActionStyle, in
+    Styles/Buttons.xaml.
+-->
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:Jellyfesh.App.Controls"
+    xmlns:th="using:Jellyfesh.App.Theming">
+
+    <Style x:Key="JfPlacePillStyle" TargetType="controls:SidebarItem">
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Height" Value="36" />
+        <Setter Property="Padding" Value="12,0" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="CornerRadius" Value="{th:Token Key=Radius.Full, Kind=Corner}" />
+        <Setter Property="th:Corners.Fit" Value="True" />
+        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="FocusVisualMargin" Value="-3" />
+        <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource JfAccentText}" />
+        <Setter Property="FocusVisualSecondaryBrush" Value="{ThemeResource JfSky}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="controls:SidebarItem">
+                    <Grid x:Name="Root" Background="Transparent" CornerRadius="{TemplateBinding CornerRadius}" RenderTransformOrigin="0.5,0.5">
+                        <Grid.RenderTransform>
+                            <ScaleTransform x:Name="Scale" />
+                        </Grid.RenderTransform>
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="Hover.Opacity" Value="1" />
+                                        <Setter Target="RestIcon.Foreground" Value="{ThemeResource JfInk90}" />
+                                        <Setter Target="RestText.Foreground" Value="{ThemeResource JfInk90}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="Press.Opacity" Value="1" />
+                                        <Setter Target="RestIcon.Foreground" Value="{ThemeResource JfInk90}" />
+                                        <Setter Target="RestText.Foreground" Value="{ThemeResource JfInk90}" />
+                                        <Setter Target="Scale.ScaleX" Value="0.96" />
+                                        <Setter Target="Scale.ScaleY" Value="0.96" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Disabled">
+                                    <VisualState.Setters>
+                                        <Setter Target="Root.Opacity" Value="0.4" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                            <VisualStateGroup x:Name="CheckStates">
+                                <VisualState x:Name="Checked">
+                                    <VisualState.Setters>
+                                        <Setter Target="Fills.Visibility" Value="Collapsed" />
+                                        <Setter Target="Current.Opacity" Value="1" />
+                                        <Setter Target="RestContent.Opacity" Value="0" />
+                                        <Setter Target="CurrentContent.Opacity" Value="1" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Unchecked" />
+                                <VisualState x:Name="Indeterminate" />
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <Grid x:Name="Fills">
+                            <Border x:Name="Hover" Background="{ThemeResource JfFillHover}" Opacity="0" />
+                            <Border x:Name="Press" Background="{ThemeResource JfFillPress}" Opacity="0" />
+                        </Grid>
+                        <Border x:Name="Current" Background="{ThemeResource JfAccentSoft}" Opacity="0" />
+                        <!-- Both are laid out, so the capsule keeps the room of the heavier name and choosing a place moves nothing beside it. -->
+                        <StackPanel x:Name="RestContent" Padding="{TemplateBinding Padding}" Orientation="Horizontal" Spacing="6">
+                            <controls:StrokeIcon x:Name="RestIcon" VerticalAlignment="Center" Data="{TemplateBinding Glyph}" Foreground="{ThemeResource JfInk70}" Size="16" />
+                            <TextBlock x:Name="RestText" VerticalAlignment="Center" FontSize="{TemplateBinding FontSize}" FontWeight="Medium" Foreground="{ThemeResource JfInk70}" Text="{TemplateBinding Label}" />
+                        </StackPanel>
+                        <StackPanel x:Name="CurrentContent" Padding="{TemplateBinding Padding}" Opacity="0" Orientation="Horizontal" Spacing="6">
+                            <controls:StrokeIcon VerticalAlignment="Center" Data="{TemplateBinding Glyph}" Foreground="{ThemeResource JfAccentText}" Size="16" />
+                            <TextBlock VerticalAlignment="Center" FontSize="{TemplateBinding FontSize}" FontWeight="SemiBold" Foreground="{ThemeResource JfAccentText}" Text="{TemplateBinding Label}" />
+                        </StackPanel>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="JfPlaceCircleStyle" TargetType="controls:SidebarItem">
+        <Setter Property="Width" Value="36" />
+        <Setter Property="Height" Value="36" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="CornerRadius" Value="{th:Token Key=Radius.Full, Kind=Corner}" />
+        <Setter Property="th:Corners.Fit" Value="True" />
+        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="FocusVisualMargin" Value="-3" />
+        <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource JfAccentText}" />
+        <Setter Property="FocusVisualSecondaryBrush" Value="{ThemeResource JfSky}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="controls:SidebarItem">
+                    <Grid x:Name="Root" Background="Transparent" CornerRadius="{TemplateBinding CornerRadius}" RenderTransformOrigin="0.5,0.5">
+                        <Grid.RenderTransform>
+                            <ScaleTransform x:Name="Scale" />
+                        </Grid.RenderTransform>
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="Hover.Opacity" Value="1" />
+                                        <Setter Target="RestIcon.Foreground" Value="{ThemeResource JfInk90}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="Press.Opacity" Value="1" />
+                                        <Setter Target="RestIcon.Foreground" Value="{ThemeResource JfInk90}" />
+                                        <Setter Target="Scale.ScaleX" Value="0.92" />
+                                        <Setter Target="Scale.ScaleY" Value="0.92" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Disabled">
+                                    <VisualState.Setters>
+                                        <Setter Target="Root.Opacity" Value="0.4" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                            <VisualStateGroup x:Name="CheckStates">
+                                <VisualState x:Name="Checked">
+                                    <VisualState.Setters>
+                                        <Setter Target="Fills.Visibility" Value="Collapsed" />
+                                        <Setter Target="Current.Opacity" Value="1" />
+                                        <Setter Target="RestIcon.Opacity" Value="0" />
+                                        <Setter Target="CurrentIcon.Opacity" Value="1" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Unchecked" />
+                                <VisualState x:Name="Indeterminate" />
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <Grid x:Name="Fills">
+                            <Border x:Name="Hover" Background="{ThemeResource JfFillHover}" Opacity="0" />
+                            <Border x:Name="Press" Background="{ThemeResource JfFillPress}" Opacity="0" />
+                        </Grid>
+                        <Border x:Name="Current" Background="{ThemeResource JfAccentSoft}" Opacity="0" />
+                        <controls:StrokeIcon x:Name="RestIcon" HorizontalAlignment="Center" VerticalAlignment="Center" Data="{TemplateBinding Glyph}" Foreground="{ThemeResource JfInk70}" Size="20" />
+                        <controls:StrokeIcon x:Name="CurrentIcon" HorizontalAlignment="Center" VerticalAlignment="Center" Data="{TemplateBinding Glyph}" Foreground="{ThemeResource JfAccentText}" Opacity="0" Size="20" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+</ResourceDictionary>

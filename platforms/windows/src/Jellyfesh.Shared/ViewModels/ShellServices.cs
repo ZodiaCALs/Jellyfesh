@@ -4,6 +4,7 @@ using Jellyfesh.Core;
 using Jellyfesh.Drawing;
 using Jellyfesh.Formatting;
 using Jellyfesh.Services;
+using Jellyfesh.Settings;
 
 namespace Jellyfesh.ViewModels;
 
@@ -55,6 +56,9 @@ public sealed class ShellServices
 
     /// <summary>Choices kept on this device beside the core's settings (the Panel Material, v0.0.10); in memory unless the app gives a file.</summary>
     public DevicePreferences Device { get; init; } = new(null);
+
+    /// <summary>The row of Customize's Shortcut Keys that listens for a key, if one does (ADR-0052).</summary>
+    public ShortcutRecorder Recorder { get; } = new();
 
     private const int MaxFailureHandlers = 64;
     private readonly HashSet<ulong> _handled = [];
@@ -148,7 +152,7 @@ public enum NotificationSeverity
 
 public sealed record Notification(NotificationSeverity Severity, string Title, string Message);
 
-/// <summary>Short messages shown in an InfoBar: command failures, scan results, errors.</summary>
+/// <summary>Short messages shown at the top of the window, one at a time: command failures, scan results, errors.</summary>
 public sealed partial class NotificationsViewModel(ILocalizer l) : ObservableObject
 {
     private const int MaxShown = 3;
