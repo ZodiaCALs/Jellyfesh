@@ -144,27 +144,37 @@ fn key_of(name: &str) -> Option<gdk::Key> {
     })
 }
 
+/// The core's last answer for a plugin's form.
+struct Asked {
+    plugin: String,
+    settings: String,
+    rows: Rc<Vec<ShortcutRow>>,
+}
+
 /// The rows of a plugin's shortcut settings, with the keys its form gives
 /// them now. Every row asks after every change, so the last answer is kept.
 fn rows_of(plugin: &str) -> Rc<Vec<ShortcutRow>> {
     thread_local! {
-        static LAST: RefCell<Option<(String, String, Rc<Vec<ShortcutRow>>)>> = const { RefCell::new(None) };
+        static LAST: RefCell<Option<Asked>> = const { RefCell::new(None) };
     }
     let settings = fields::settings_now(plugin);
     LAST.with(|last| {
-        if let Some((p, s, rows)) = &*last.borrow()
-            && p == plugin
-            && *s == settings
+        if let Some(asked) = &*last.borrow()
+            && asked.plugin == plugin
+            && asked.settings == settings
         {
-            return rows.clone();
+            return asked.rows.clone();
         }
-        let rows = Rc::new(
-            app()
-                .core()
-                .map(|core| core.plugin_shortcuts(plugin, &settings))
-                .unwrap_or_default(),
-        );
-        *last.borrow_mut() = Some((plugin.to_owned(), settings, rows.clone()));
+        let rows = app()
+            .core()
+            .map(|core| core.plugin_shortcuts(plugin, &settings))
+            .unwrap_or_default();
+        let rows = Rc::new(rows);
+        *last.borrow_mut() = Some(Asked {
+            plugin: plugin.to_owned(),
+            settings,
+            rows: rows.clone(),
+        });
         rows
     })
 }
