@@ -133,9 +133,9 @@ line being sung takes the artist's place. A window smaller than the layout can b
 The notice "Loading Songs…" (`ui/components/Gathering.kt`, its rules in `library/Refresh.kt`: `GatherNotice`,
 `Gathering`) also says that a list's service is busy or can't be reached, and, once a list ended early, how
 many of its songs are in the queue, with **Load the Rest** (docs/busy-sources.md has the states and the words).
-It is one of the app's notices (`Overlays.showNotice`): one that can wait has a close button, whose buttons go
-under the words where the window is narrow, and it goes by itself after ten seconds, or longer where the person
-set more time for reading in Android's accessibility settings. TalkBack hears its words when they change, not its
+It is one of the app's notices (`Overlays.showNotice`): one that can wait has a close button too, and its buttons
+under the words where the window is narrow; it goes by itself after ten seconds, or later where the person set
+more time for reading in Android's accessibility settings. TalkBack hears its words when they change, not its
 count. A busy source can also take a minute to answer for a song's lyrics: until then neither the Lyrics pane nor
 Info says that the song has none (`CoreState.lyricsPending`).
 
@@ -587,8 +587,8 @@ gradle :ffi-check:test          # runs the adapter against target/debug/libjf_ff
 gradle :ui-check:compileKotlin  # compiles the app against the stand-ins
 ```
 
-Results for v0.0.4: `:logic` 114 tests pass; `:ffi-check` 3 tests pass against the core;
-`:ui-check` compiles with no errors or warnings (v0.0.3: 103, 3 and the same).
+Results for v0.1.2: `:logic` 463 tests pass; `:ffi-check` 12 tests pass against the core;
+`:ui-check` compiles.
 
 ### The APK
 
