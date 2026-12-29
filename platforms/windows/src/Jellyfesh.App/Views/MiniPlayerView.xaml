@@ -62,8 +62,8 @@
                     </StackPanel>
                 </Grid>
                 <Grid x:Name="Line" AutomationProperties.AccessibilityView="Raw" IsHitTestVisible="False" SizeChanged="OnLineSizeChanged">
-                    <Border Background="{ThemeResource JfInk10}" />
-                    <Border x:Name="LineDone" Width="0" HorizontalAlignment="Left" Background="{ThemeResource JfInk90}" />
+                    <Border x:Name="LineRest" />
+                    <Border x:Name="LineDone" Width="0" HorizontalAlignment="Left" />
                 </Grid>
                 <StackPanel x:Name="Buttons" Orientation="Horizontal" Spacing="4">
                     <Button x:Name="PreviousButton" x:Uid="Player_PreviousButton" AutomationProperties.Name="Previous" Command="{x:Bind Player.PreviousCommand}" IsEnabled="{x:Bind Player.CanGoPrevious, Mode=OneWay}" Style="{StaticResource JfSmallTransportStyle}" ToolTipService.ToolTip="Previous">

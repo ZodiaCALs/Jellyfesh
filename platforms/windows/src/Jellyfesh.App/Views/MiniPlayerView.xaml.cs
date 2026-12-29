@@ -23,6 +23,7 @@ public sealed partial class MiniPlayerView : UserControl
     private const double Slop = 3;
 
     private readonly Brush _white = new SolidColorBrush(Microsoft.UI.Colors.White);
+    private readonly Brush _faintWhite = new SolidColorBrush(Color.FromArgb(26, 255, 255, 255));
     private MiniWindow _window = MiniWindow.Default;
     private bool _pointed;
     private bool _focused;
@@ -185,6 +186,8 @@ public sealed partial class MiniPlayerView : UserControl
 
         Line.Visibility = Bind.Visible(w.Progress == MiniWindowProgress.Line);
         Put(Line, places.Progress);
+        LineRest.Background = cover ? _faintWhite : Ink("JfInk10"); // white like all that lies over a cover
+        LineDone.Background = cover ? _white : Ink("JfInk90");
         Ring.Visibility = Bind.Visible(w.Progress == MiniWindowProgress.Ring);
         RingRest.StrokeThickness = RingDone.StrokeThickness = w.ProgressWidth;
         UpdateSteps();
