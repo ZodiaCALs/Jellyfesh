@@ -814,7 +814,7 @@ test.describe('setting the server up', () => {
     fake.may = { secrets: false, actions: false };
     await page.goto(`${ADMIN}#/server`);
     await signIn(page);
-    await expect(state(page, 'secrets')).toHaveText('Can’t be seen from here');
+    await expect(state(page, 'secrets')).toHaveText('Unknown');
     await expect(step(page, 'secrets')).toContainText('it lacks Secrets: Read-only');
     await expect(page.locator('#permissions')).toContainText('Not Allowed');
     // It may not start the deploy: the step says where the owner does it.

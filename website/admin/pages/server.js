@@ -219,7 +219,7 @@ function testStep(state) {
 }
 
 const TITLES = { token: 'Make a Cloudflare Token', secrets: 'Add Two Secrets on GitHub', deploy: 'Deploy the Server', use: 'Use This Server', test: 'Test the Connection' };
-const SAID = { done: 'Done', todo: 'To do', running: 'Running', failed: 'Failed', unknown: 'Can’t be seen from here', later: 'Later' };
+const SAID = { done: 'Done', todo: 'To do', running: 'Running', failed: 'Failed', unknown: 'Unknown', later: 'Later' };
 
 function steps(states) {
   const to = links(app.repo.repository);
