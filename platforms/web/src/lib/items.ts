@@ -124,6 +124,29 @@ export function secondary(item: Item): string {
   }
 }
 
+/** The one line under a title in Home's compact rows (ADR-0050): who a song or an album is by, else
+ *  what `secondary` counts. */
+export function byLine(item: Item): string {
+  return item.kind === 'Track' || item.kind === 'Album' ? (item.artist ?? t('Unknown Artist')) : secondary(item);
+}
+
+/** Whether a source's or the library's song is the one the player has. */
+export function isCurrent(app: App, plugin: string, item: Item): boolean {
+  const current = app.player.current;
+  if (item.kind !== 'Track' || !current) return false;
+  return plugin === LIBRARY
+    ? current.kind === 'file' && current.id === `${LIBRARY_ID}${item.id}`
+    : current.kind === 'source' && current.plugin === plugin && current.id === item.id;
+}
+
+/** What a row's main action is called: Play for a song, Open for the rest; a song that cannot play here
+ *  but has a `link` opens in its service. */
+export function mainLabel(item: Item, link: ItemLink | null): string {
+  const title = item.title;
+  if (link) return t('Open {title} in {service}', { title, service: link.service });
+  return item.kind === 'Track' ? t('Play {title}', { title }) : t('Open {title}', { title });
+}
+
 /** A length in whole minutes (at least one), with hours from an hour on: "48 minutes", "1 hour 5 minutes". */
 export function minutesText(ms: number): string {
   const minutes = Math.max(1, Math.round(ms / 60_000));

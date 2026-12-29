@@ -7,7 +7,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import * as jf from '../../generated/wasm/jf_web.js';
 import type { MiniPlayerSettings, WebSettings } from '../../src/lib/core/types';
 import type { Jf } from '../../src/lib/core/wasm';
-import { arrangement, bottomPlayer, homeSections, placesInOrder } from '../../src/lib/look';
+import { arrangement, bottomPlayer, COMPACT, compactGrid, homeSections, placesInOrder } from '../../src/lib/look';
 import { Look, lookCss, type LookValue, scaledTokens } from '../../src/lib/state/look.svelte';
 import { Settings } from '../../src/lib/state/settings.svelte';
 
@@ -45,6 +45,26 @@ describe('look layout', () => {
     expect(homeSections(['MostPlayed', 'RecentlyAdded', 'Summary'])).toEqual(['MostPlayed', 'RecentlyAdded', 'Summary']);
     expect(homeSections(['Favourites', 'Summary', 'Favourites'])).toEqual(['Favourites', 'Summary']);
     expect(placesInOrder(['Downloads', 'Playlists', 'Favourites'], new Map([['Playlists', 'p'], ['Favourites', 'f']]) as never)).toEqual(['p', 'f']);
+  });
+});
+
+describe('Home’s Compact layout (ADR-0050)', () => {
+  it('has as many columns as fit, each at least 260 px wide', () => {
+    expect(COMPACT).toEqual({ column: 260, gap: 12, rows: 4 });
+    expect(compactGrid(343, 40).columns).toBe(1);
+    expect(compactGrid(531, 40).columns).toBe(1);
+    expect(compactGrid(532, 40).columns).toBe(2);
+    expect(compactGrid(1112, 40)).toEqual({ columns: 4, rows: 4, shown: 16 });
+    // Before the page is measured there is one column.
+    expect(compactGrid(0, 40)).toEqual({ columns: 1, rows: 4, shown: 4 });
+  });
+
+  it('is at most four rows high, and a few entries stand side by side', () => {
+    expect(compactGrid(1112, 3)).toEqual({ columns: 4, rows: 1, shown: 3 });
+    expect(compactGrid(1112, 9)).toEqual({ columns: 4, rows: 3, shown: 9 });
+    expect(compactGrid(343, 3)).toEqual({ columns: 1, rows: 3, shown: 3 });
+    expect(compactGrid(343, 9)).toEqual({ columns: 1, rows: 4, shown: 4 });
+    expect(compactGrid(343, 0)).toEqual({ columns: 1, rows: 0, shown: 0 });
   });
 });
 

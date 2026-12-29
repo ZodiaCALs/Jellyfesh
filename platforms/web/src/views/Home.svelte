@@ -2,9 +2,11 @@
   // Home (docs/ui.md): the library's size, then Recently Added (albums), Recently Played and Most
   // Played (songs from anywhere, kept in this browser) and, in a customized look, Favourites, in
   // the look's order; then each signed-in source's own start page (what its `browse` lists at the
-  // top). With nothing at all, the welcome: add music folders or connect a server (or drop files,
-  // which play without being kept).
+  // top). Settings › Appearance › Layout › Home lays every section out as shelves of covers and
+  // lists of songs, or as columns of small rows (Compact, ADR-0050). With nothing at all, the welcome:
+  // add music folders or connect a server (or drop files, which play without being kept).
   import { MediaQuery } from 'svelte/reactivity';
+  import CompactShelf from '../components/CompactShelf.svelte';
   import ForYouShelves from '../components/ForYouShelves.svelte';
   import Icon from '../components/Icon.svelte';
   import ItemList from '../components/ItemList.svelte';
@@ -14,7 +16,7 @@
   import { useApp } from '../lib/app';
   import { homeSections } from '../lib/look';
   import type { HomeSection, Item, ItemStats, Saved } from '../lib/core/types';
-  import { savedEntries } from '../lib/items';
+  import { savedEntries, savedOf } from '../lib/items';
   import { t, tn } from '../lib/i18n/index.svelte';
   import { LIBRARY } from '../lib/state/library.svelte';
   import { explain } from '../lib/state/sources.svelte';
@@ -26,8 +28,10 @@
   const phone = new MediaQuery('max-width: 760px');
   // The look's Home sections (ADR-0020), in its order.
   const sections = $derived(homeSections(app.look.value.home));
-  /** How many songs Recently Played, Most Played and Favourites show. */
-  const SONGS = 10;
+  const compact = $derived(app.settings.value.home_layout === 'compact');
+  /** How many songs Recently Played, Most Played and Favourites show: a list's, or enough for the
+   *  columns of the widest window. */
+  const songsShown = $derived(compact ? 40 : 10);
 
   interface Shelf {
     plugin: string;
@@ -39,7 +43,7 @@
 
   let shelves = $state.raw<Shelf[]>([]);
   const library = app.library;
-  const recent = $derived((void library.revision, library.recentlyAdded(24)));
+  const recent = $derived((void library.revision, library.recentlyAdded(compact ? 40 : 24)));
   const size = $derived(
     library.stats.tracks > 0
       ? [
@@ -55,9 +59,9 @@
     void app.collections.revision;
     void library.revision;
     return {
-      RecentlyPlayed: saved(app.collections.recentlyPlayed(SONGS)),
-      MostPlayed: saved(app.collections.mostPlayed(SONGS)),
-      Favourites: saved(app.collections.favorites(0, SONGS)),
+      RecentlyPlayed: saved(app.collections.recentlyPlayed(songsShown)),
+      MostPlayed: saved(app.collections.mostPlayed(songsShown)),
+      Favourites: saved(app.collections.favorites(0, songsShown)),
     };
   });
 
@@ -149,13 +153,17 @@
     {#if section === 'RecentlyAdded' && recent.length > 0}
       <section class="shelf" aria-labelledby="recent-title">
         <h2 id="recent-title" class="section">{t('Recently Added')}</h2>
-        <ItemList plugin={LIBRARY} items={recent} />
+        {#if compact}{@render columns(LIBRARY, recent, t('Recently Added'))}{:else}<ItemList plugin={LIBRARY} items={recent} />{/if}
       </section>
     {:else if section !== 'Summary' && section !== 'RecentlyAdded' && (songs[section]?.length ?? 0) > 0}
       {@const rows = songs[section] ?? []}
       <section class="shelf" aria-labelledby="home-{section}">
         <h2 id="home-{section}" class="section">{songsTitle(section)}</h2>
-        <SongList {rows} label={songsTitle(section)} onplay={(index) => playFrom(rows, index)} />
+        {#if compact}
+          <CompactShelf {rows} label={songsTitle(section)} onplay={(index) => playFrom(rows, index)} />
+        {:else}
+          <SongList {rows} label={songsTitle(section)} onplay={(index) => playFrom(rows, index)} />
+        {/if}
       </section>
     {/if}
   {/each}
@@ -165,13 +173,21 @@
       {#if shelf.error}
         <p class="problem" role="alert"><Icon name="alert" size={18} />{shelf.error}</p>
       {:else if shelf.loading}
-        <Skeleton kind="tiles" count={4} />
+        <Skeleton kind={compact ? 'rows' : 'tiles'} count={4} />
+      {:else if compact && shelf.items.length > 0}
+        {@render columns(shelf.plugin, shelf.items, shelf.name)}
       {:else}
         <ItemList plugin={shelf.plugin} items={shelf.items} />
       {/if}
     </section>
   {/each}
 </section>
+
+<!-- One source's items in columns of small rows. -->
+{#snippet columns(plugin: string, items: Item[], label: string)}
+  {@const rows = items.map((item) => savedOf(plugin, item))}
+  <CompactShelf {rows} {label} onplay={(index) => playFrom(rows, index)} />
+{/snippet}
 
 <style>
   .size {
