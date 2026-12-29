@@ -344,6 +344,9 @@ pub struct SourcesConfig {
     pub host: HostOptions,
     /// How long a search waits for each source before reporting it as late.
     pub search_timeout: Duration,
+    /// The clock the waits for a busy source go by (ADR-0053): the system's,
+    /// or a test's.
+    pub waits: crate::Waits,
 }
 
 impl Default for SourcesConfig {
@@ -353,6 +356,7 @@ impl Default for SourcesConfig {
             secrets: None,
             host: HostOptions::default(),
             search_timeout: Duration::from_secs(8),
+            waits: crate::Waits::system(),
         }
     }
 }
@@ -2684,25 +2688,46 @@ pub enum Event {
     Trial(Arc<TrialSnapshot>),
 }
 
-/// A Shuffle of a source's list gathers every page first (ADR-0044): sent as
-/// a page comes while more are to come, and once more when the list is in
-/// (`done`), just before the queue changes, or when it was cancelled,
-/// replaced or failed (the command's `CommandFailed` then says why).
+/// How a source's long list loads. A Shuffle gathers every page first
+/// (ADR-0044): sent as a page comes while more are to come, and once more
+/// when the list is in (`done`), just before the queue changes, or when it
+/// was cancelled, replaced or failed (the command's `CommandFailed` then says
+/// why). Any other list says so only once its source keeps it waiting
+/// (`notice`, ADR-0053), and from then on as a Shuffle does.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CollectionLoadingUpdate {
-    /// The `PlayCollection` command.
+    /// The command that loads the list (`PlayCollection`, `EnqueueCollection`…).
     pub request: CommandId,
-    /// Songs gathered so far.
+    /// Songs loaded so far.
     pub loaded: usize,
     /// How many items the list has, when the source says.
     pub total: Option<usize>,
-    /// The most songs a Shuffle gathers (`jf_plugin_host::gather::SONGS`).
+    /// The most songs of the list that are loaded (`jf_plugin_host::gather::SONGS`
+    /// for a Shuffle).
     pub limit: usize,
-    /// The list is in, or gathering stopped.
+    /// The list is in, or loading it stopped.
     pub done: bool,
     /// The list has more than `limit` songs: its first `limit` are shuffled
     /// ("Shuffling the first {limit} songs.").
     pub capped: bool,
+    /// Why the list is not whole yet (v0.1.2, ADR-0053). While it loads
+    /// (`done` is false): what it waits for; Jellyfesh asks again by itself.
+    /// With `done`: why it ended early; the songs loaded are in the queue, and
+    /// Jellyfesh asks for the rest with the next song. Shown where the
+    /// loading is shown, never as an alert: it is not a playback error.
+    pub notice: Option<ListNotice>,
+}
+
+/// Why a source's list is not whole yet (v0.1.2, ADR-0053).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ListNotice {
+    /// The service (its display name) says that it is asked too often.
+    Busy { source: String },
+    /// The service cannot be reached.
+    Unreachable { source: String },
+    /// Something else, which waiting does not mend (a sign-in that ended),
+    /// in the words of the core or the source.
+    Failed { source: String, error: String },
 }
 
 // ---- AI Lyrics (ADR-0019) ------------------------------------------------------------------------

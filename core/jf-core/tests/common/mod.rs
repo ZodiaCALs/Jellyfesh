@@ -627,6 +627,11 @@ impl Response {
         Response::new(200, value.to_string()).header("content-type", "application/json")
     }
 
+    /// No answer: the connection ends after the request.
+    pub fn hang_up() -> Response {
+        Response::new(0, "")
+    }
+
     pub fn header(mut self, name: &str, value: &str) -> Response {
         self.headers.push((name.into(), value.into()));
         self
@@ -769,6 +774,9 @@ fn serve(stream: TcpStream, log: &Mutex<Vec<Request>>, handler: &Handler) {
     log.lock().unwrap().push(request.clone());
     let response = handler(&request);
     std::thread::sleep(response.delay);
+    if response.status == 0 {
+        return;
+    }
     let mut stream = reader.into_inner();
     let _ = stream.set_nodelay(true);
     let mut head = format!("HTTP/1.1 {} Test\r\nconnection: close\r\n", response.status);

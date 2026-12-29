@@ -23,8 +23,8 @@ use jf_sorting::{Basis, Facet, Keep, Sorted, VerdictCache};
 use crate::actor::{Msg, Shared};
 use crate::made::MadeLyrics;
 use crate::types::{
-    AiSortingFacet, AiSortingNeed, AiSortingSnapshot, Collection, Event, GroupBasis, GroupBy, GroupedSong,
-    Grouping, GroupingState, SongGroup, TextModelState, TextModelStatus,
+    AiSortingFacet, AiSortingNeed, AiSortingSnapshot, Collection, CommandId, Event, GroupBasis, GroupBy,
+    GroupedSong, Grouping, GroupingState, SongGroup, TextModelState, TextModelStatus,
 };
 
 /// Songs one grouping takes at most.
@@ -186,7 +186,7 @@ pub(crate) struct AiSorting {
     /// What a grouping offers once done: Sort Playlist, Make a Playlist for Each Group.
     finished_flags: HashMap<u64, (bool, bool)>,
     /// A source's collection being fetched for a grouping.
-    pending: Option<Collection>,
+    pending: Option<(CommandId, Collection)>,
     next_job: u64,
 }
 
@@ -421,13 +421,18 @@ impl AiSorting {
     }
 
     /// A source's collection is being fetched to be grouped.
-    pub(crate) fn set_pending(&mut self, collection: Collection) {
-        self.pending = Some(collection);
+    pub(crate) fn set_pending(&mut self, request: CommandId, collection: Collection) {
+        self.pending = Some((request, collection));
     }
 
     /// The collection fetched for a grouping.
     pub(crate) fn take_pending(&mut self) -> Option<Collection> {
-        self.pending.take()
+        self.pending.take().map(|(_, collection)| collection)
+    }
+
+    /// Fetching the collection of the grouping `request` was cancelled.
+    pub(crate) fn drop_pending(&mut self, request: CommandId) {
+        self.pending.take_if(|(r, _)| *r == request);
     }
 
     /// Stops the running grouping.
