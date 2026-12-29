@@ -170,6 +170,10 @@ test('typing in the bar opens Search over the page; Esc clears it, and again goe
   await page.keyboard.type(' at');
   await expect(page.getByRole('button', { name: 'Play Lantern Street at Dusk' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Search', level: 1 })).toBeVisible();
+  // Back otherwise gives the focus to the card that was opened; here the person is typing.
+  await page.waitForTimeout(500);
+  await expect(field()).toBeFocused();
+  await expect(field()).toHaveValue('lantern at');
 
   await page.keyboard.press('Escape');
   await expect(field()).toHaveValue('');
@@ -213,6 +217,8 @@ test('as the window narrows the field gives up width, then the names fold away, 
     let before = Number.POSITIVE_INFINITY;
     for (let width = 1440; width >= 761; width -= 97) {
       await page.setViewportSize({ width, height: 800 });
+      // The bar measures its new room, then draws itself for it.
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
       const names = (await named().count()) > 0;
       const wide = (await box(field().locator('..'))).width;
       expect(wide, `${width}`).toBeGreaterThanOrEqual(199.5);

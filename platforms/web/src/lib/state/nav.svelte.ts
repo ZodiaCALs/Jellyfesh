@@ -99,6 +99,8 @@ export class Nav {
     this.settingsSection = sectionFromHash();
     history.replaceState({ jf: true, depth: 0, nowPlaying: false } satisfies HistoryState, '');
     addEventListener('popstate', (event) => {
+      /** The person is typing in the top bar's field, which keeps the focus. */
+      const typing = this.returning;
       this.returning = false;
       const state = event.state as HistoryState | null;
       if (!state?.jf) {
@@ -109,7 +111,7 @@ export class Nav {
       if (state.depth < this.stack.length - 1) {
         this.motion = 'back';
         this.stack = this.stack.slice(0, state.depth + 1);
-        void this.refocus(this.returns.get(this.route));
+        if (!typing) void this.refocus(this.returns.get(this.route));
       }
       this.nowPlaying = state.nowPlaying;
     });
