@@ -7,7 +7,9 @@ import { canDownload, startDownload } from './download';
 import type { Item, ItemPage, NewEntry, Row, Saved } from './core/types';
 import { gatherAll } from './gather';
 import { t, tn } from './i18n/index.svelte';
+import { CallError } from './plugins/host';
 import { refusalText } from './state/collections.svelte';
+import type { Listed } from './state/gathering.svelte';
 import { LIBRARY, LIBRARY_ID } from './state/library.svelte';
 import { sheets } from './state/sheets.svelte';
 import { explain } from './state/sources.svelte';
@@ -312,8 +314,9 @@ export async function playContainer(
 /**
  * Plays a source's whole list (ADR-0044): every page gathered first (`pages`; an artist's albums'
  * songs through `albumPages`), with the gathering's notice, then shuffled or from the first song.
- * A page that failed after others came says why; nothing plays when Cancel or another play
- * stopped it.
+ * While the source is busy or out of reach, what came plays and the rest follows (ADR-0053). A list that
+ * ends early says so in the notice; one of which nothing came says why. Nothing plays when Cancel or
+ * another play stopped it.
  */
 export async function playWhole(
   app: App,
@@ -324,19 +327,33 @@ export async function playWhole(
   albumPages?: (album: Item) => (cursor: string | null, limit: number) => Promise<ItemPage>,
 ) {
   const source = app.sources.get(plugin);
+  let playing = false;
+  /** The first songs that can play start the music, the others join them. */
+  const add = (items: Item[]) => {
+    const { entries } = tracksFrom(plugin, items);
+    if (entries.length === 0) return;
+    if (playing) app.player.arrive(entries);
+    else app.player.playGathered(entries, shuffle);
+    playing = true;
+  };
+  const listed: Listed = {
+    service: source?.name ?? '',
+    why: async (error) => {
+      const said = await explain(error, source);
+      // A plugin's own words do not say whose they are.
+      return error instanceof CallError && error.kind === 'plugin' && said === error.message && source ? `${source.name}: ${said}` : said;
+    },
+  };
   let gathered;
   try {
-    gathered = await gatherAll(app.jf, pages, albumPages, shuffle);
+    gathered = await gatherAll(app.jf, pages, albumPages, shuffle, add, listed);
   } catch (error) {
     toast(await explain(error, source));
     return;
   }
   if (!gathered) return;
-  if (gathered.error !== null) toast(await explain(gathered.error, source));
-  const { entries } = tracksFrom(plugin, gathered.items);
-  if (entries.length === 0) toast(t('Nothing here yet.'));
-  else if (shuffle) app.player.shuffleEntries(entries);
-  else app.player.playEntries(entries, 0);
+  add(gathered.items);
+  if (!playing && !gathered.more) toast(t('Nothing here yet.'));
 }
 
 /**

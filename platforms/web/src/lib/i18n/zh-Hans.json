@@ -757,5 +757,9 @@
   "Signing In…": "正在登录…",
   "Sign In This Device…": "在此设备上登录…",
   "Pro is paused: sign in this device to use your code.": "Pro 已暂停：请在此设备上登录，以使用你的激活码。",
-  "Sign in this device by {date} to keep Pro on.": "请在 {date} 前在此设备上登录，以保持 Pro 开启。"
+  "Sign in this device by {date} to keep Pro on.": "请在 {date} 前在此设备上登录，以保持 Pro 开启。",
+  "{service} is busy. The rest will load by itself.": "{service} 当前繁忙，Jellyfesh 会自动继续加载。",
+  "{service} can’t be reached. The rest will load by itself.": "无法连接到 {service}，Jellyfesh 会自动继续加载。",
+  "{loaded} of {total} songs are in the queue.": "{total} 首歌曲中的 {loaded} 首已加入播放队列。",
+  "{n} song is in the queue.": "{n} 首歌曲已加入播放队列。"
 }

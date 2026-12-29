@@ -331,6 +331,20 @@ export class Player {
     this.replaceQueue(entries, () => this.core.play_shuffled(JSON.stringify(entries)));
   }
 
+  /** What came of a list that is being gathered (src/lib/gather.ts), from its start or shuffled: more of
+   *  it may be on its way, so its gathering goes on. */
+  playGathered(entries: NewEntry[], shuffle: boolean) {
+    const json = JSON.stringify(entries);
+    this.replaceQueue(entries, () => (shuffle ? this.core.play_shuffled(json) : this.core.play(json, 0, false)), { gathered: true });
+  }
+
+  /** Songs of that list that came after the ones that play: at the queue's end, or shuffled in. */
+  arrive(entries: NewEntry[]) {
+    if (entries.length === 0) return;
+    this.core.extend_arriving(JSON.stringify(entries));
+    this.changed();
+  }
+
   /** Radio's first song: the queue becomes it, in order, not repeating (as the core starts Radio). */
   playRadio(entries: NewEntry[]) {
     this.replaceQueue(
@@ -339,7 +353,7 @@ export class Player {
         this.core.set_repeat('off');
         this.core.play(JSON.stringify(entries), 0, false);
       },
-      true,
+      { radio: true },
     );
   }
 
@@ -365,10 +379,10 @@ export class Player {
   /** Radio follows the queue (set by the Radio state). */
   radio: RadioHooks | null = null;
 
-  private replaceQueue(entries: NewEntry[], replace: () => void, radio = false) {
+  private replaceQueue(entries: NewEntry[], replace: () => void, { radio = false, gathered = false } = {}) {
     if (entries.length === 0) return;
     // Something else plays: a Shuffle still gathering its list stops (ADR-0044).
-    gathering.stop();
+    if (!gathered) gathering.stop();
     if (!radio) this.radio?.replaced();
     this.engine.ensureContext();
     this.endPlay(false);

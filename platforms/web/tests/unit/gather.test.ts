@@ -2,7 +2,8 @@
 // jf-web (built by `npm run wasm`), against an invented paged source: the whole list comes, a list
 // longer than 5,000 songs stops there and says so, an artist gives its albums' songs, Cancel and a
 // newer play stop it, and the notice counts up while more pages are to come. A busy source is asked
-// again after the core's waits (ADR-0053), on fake time.
+// again after the core's waits (ADR-0053), on fake time, and the notice says what the list waits for, or
+// why it ended early (docs/busy-sources.md).
 
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -10,8 +11,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import * as jf from '../../generated/wasm/jf_web.js';
 import type { Jf } from '../../src/lib/core/wasm';
 import type { Item, ItemPage } from '../../src/lib/core/types';
-import { gatherAll, type GatherRun, type Hold } from '../../src/lib/gather';
-import { gathering } from '../../src/lib/state/gathering.svelte';
+import { gatherAll } from '../../src/lib/gather';
+import { gathering, type Hold, type Listed, noticeLines } from '../../src/lib/state/gathering.svelte';
 import { toasts } from '../../src/lib/state/toast.svelte';
 
 beforeAll(() => {
@@ -155,9 +156,8 @@ describe('a source that is busy', () => {
     const said: Hold[] = [];
     const begin = gathering.begin.bind(gathering);
     vi.spyOn(gathering, 'begin').mockImplementation(() => {
-      const run: GatherRun = begin();
-      run.waiting = (hold) => said.push(hold);
-      return run;
+      const run = begin();
+      return { ...run, waiting: (hold) => (said.push(hold), run.waiting(hold)) };
     });
     return said;
   }
@@ -226,5 +226,90 @@ describe('a source that is busy', () => {
     expect(await running).toBeNull();
     await vi.advanceTimersByTimeAsync(60_000);
     expect(list.asked()).toBe(2);
+  });
+});
+
+describe('what the notice says', () => {
+  const lines = () => (gathering.notice ? noticeLines(gathering.notice) : null);
+  const listed: Listed = { service: 'Harbour Music', why: async (error) => `Harbour Music: ${(error as Error).message}` };
+  beforeEach(() => gathering.stop());
+
+  it('counts up, and says under the count what the list waits for', () => {
+    const run = gathering.begin(listed);
+    expect(lines()).toBeNull();
+    run.progress(340, 1200);
+    expect(lines()).toEqual({ first: 'Loading Songs… 340 of 1,200', second: null });
+    run.waiting('Busy');
+    expect(lines()).toEqual({ first: 'Loading Songs… 340 of 1,200', second: 'Harbour Music is busy. The rest will load by itself.' });
+    run.waiting('Unreachable');
+    expect(lines()?.second).toBe('Harbour Music can’t be reached. The rest will load by itself.');
+    // It answered: only the count again.
+    run.progress(540, 1200);
+    expect(lines()).toEqual({ first: 'Loading Songs… 540 of 1,200', second: null });
+    run.end();
+    expect(lines()).toBeNull();
+  });
+
+  it('says only what it waits for while nothing came', () => {
+    const run = gathering.begin(listed);
+    run.waiting('Unreachable');
+    expect(lines()).toEqual({ first: null, second: 'Harbour Music can’t be reached. The rest will load by itself.' });
+  });
+
+  it('is heard once for new words, not at every count', () => {
+    const run = gathering.begin(listed);
+    const heard: string[] = [];
+    const hear = () => gathering.said !== heard.at(-1) && heard.push(gathering.said);
+    for (const step of [() => run.progress(200, 900), () => run.progress(400, 900), () => run.waiting('Busy'), () => run.waiting('Busy'), () => run.progress(600, 900)]) {
+      step();
+      hear();
+    }
+    expect(heard).toEqual(['Loading Songs… 200 of 900', 'Harbour Music is busy. The rest will load by itself.']);
+    run.end();
+    expect(gathering.said).toBe('');
+  });
+
+  it('stays for a list that ended early, with how much is in the queue and why, until it is closed', async () => {
+    const list = source(450);
+    const flaky = async (cursor: string | null, limit: number) => {
+      if (cursor === '200') throw new Error('the page is gone');
+      return list.pages(cursor, limit);
+    };
+    const gathered = await gatherAll(core, flaky, undefined, true, undefined, listed);
+    expect(gathered?.items).toHaveLength(200);
+    await Promise.resolve();
+    expect(lines()).toEqual({ first: '200 of 450 songs are in the queue.', second: 'Harbour Music: the page is gone' });
+    expect(gathering.said).toBe('200 of 450 songs are in the queue. Harbour Music: the page is gone');
+    gathering.close();
+    expect(lines()).toBeNull();
+  });
+
+  it('counts the songs in the queue where the list does not say how many it has', async () => {
+    for (const [loaded, said] of [[1, '1 song is in the queue.'], [340, '340 songs are in the queue.']] as const) {
+      const run = gathering.begin(listed);
+      run.early(loaded, null, new Error('gone'));
+      run.end();
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(lines()?.first).toBe(said);
+    }
+  });
+
+  it('says nothing of a list once something else plays', async () => {
+    const run = gathering.begin(listed);
+    run.early(200, 450, new Error('gone'));
+    run.end();
+    gathering.stop();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(lines()).toBeNull();
+    // A newer list has the notice.
+    const older = gathering.begin(listed);
+    older.early(200, 450, new Error('gone'));
+    const newer = gathering.begin(listed);
+    newer.progress(200, 400);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(lines()).toEqual({ first: 'Loading Songs… 200 of 400', second: null });
   });
 });

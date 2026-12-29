@@ -11,6 +11,7 @@
   import { MediaQuery } from 'svelte/reactivity';
   import ConfirmSheet from './components/ConfirmSheet.svelte';
   import DownloadSheet from './components/DownloadSheet.svelte';
+  import GatheringNotice from './components/GatheringNotice.svelte';
   import ForYouView from './views/ForYou.svelte';
   import CsvImportSheet from './components/CsvImportSheet.svelte';
   import { csvImports } from './lib/csv.svelte';
@@ -43,7 +44,6 @@
   import { sheets } from './lib/state/sheets.svelte';
   import { toast, toasts } from './lib/state/toast.svelte';
   import { welcome } from './lib/state/welcome.svelte';
-  import { gathering } from './lib/state/gathering.svelte';
   import { chosenInView } from './lib/tracks';
   import NowPlaying from './nowplaying/NowPlaying.svelte';
   import Albums from './views/Albums.svelte';
@@ -424,10 +424,7 @@
 {/if}
 
 <div class="toasts" class:under-bar={places === 'top_bar' && !nav.nowPlaying} aria-live="polite" aria-atomic="false">
-  <!-- A Shuffle gathering a source's whole list (ADR-0044), with Cancel. -->
-  {#if gathering.text}
-    <p class="toast glass-veil gathering">{gathering.text}<button type="button" class="pill small quiet" onclick={() => gathering.stop()}>{t('Cancel')}</button></p>
-  {/if}
+  <GatheringNotice />
   {#each toasts.items as item (item.id)}
     <p class="toast glass-veil">{item.text}</p>
   {/each}
@@ -629,7 +626,7 @@
   /* As the Mac's: a Veil capsule (glass-veil, with shadow-2) with 13 px medium ink-90 text. Its corners
      are those of the highest message of one line, a finger's button with the space around it: higher ones
      keep them, for a capsule's ends would cut into their words. */
-  .toast {
+  .toasts :global(.toast) {
     max-width: min(520px, 100%);
     margin: 0;
     padding: var(--jf-space-s2) var(--jf-space-s4);
@@ -637,12 +634,6 @@
     color: var(--jf-ink-90);
     font-size: calc(13px * var(--jf-text-scale, 1));
     font-weight: 500;
-  }
-  .toast.gathering {
-    display: flex;
-    align-items: center;
-    gap: var(--jf-space-s3);
-    pointer-events: auto;
   }
   .file-input {
     display: none;
