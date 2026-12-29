@@ -119,6 +119,16 @@ busy service, and sessions for Jellyfesh Pro codes with a new control panel
   code stays on screen.
 - **Jellyfesh Web:** Settings › About said that Ctrl+M mutes; it opens the
   mini player.
+- **Jellyfesh Web:** an album opened from its cover flashed once the cover had
+  grown; messages had only half the window's width; a lifted cover's shadow was
+  cut off at its card; a long press opened a row's menu and closed it again; and
+  Play, Play Next and Play Last from a card said nothing when the source failed.
+
+### Security
+
+- **zbus 5.19.2 and 6.9.0** (from 5.19.0 and 6.2.1), which connect Jellyfesh to
+  the desktop on Linux (media keys, the keyring): RUSTSEC-2026-0724, a message
+  with an unknown header field could cut Jellyfesh off from D-Bus.
 
 ## [0.1.1] - 2026-12-19
 
