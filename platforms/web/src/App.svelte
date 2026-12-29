@@ -614,24 +614,26 @@
   .toasts {
     position: fixed;
     top: max(var(--jf-space-s4), env(safe-area-inset-top));
-    left: 50%;
+    /* From side to side, so that a message has the whole window to be long in, not half of it. */
+    inset-inline: var(--jf-space-s4);
     z-index: 45;
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: var(--jf-space-s2);
-    transform: translateX(-50%);
     pointer-events: none;
   }
   .toasts.under-bar {
     top: calc(max(var(--jf-space-s3), env(safe-area-inset-top)) + 56px + var(--jf-space-s3));
   }
-  /* As the Mac's: a Veil capsule (glass-veil, with shadow-2) with 13 px medium ink-90 text. */
+  /* As the Mac's: a Veil capsule (glass-veil, with shadow-2) with 13 px medium ink-90 text. Its corners
+     are those of the highest message of one line, a finger's button with the space around it: higher ones
+     keep them, for a capsule's ends would cut into their words. */
   .toast {
-    max-width: min(520px, calc(100vw - 2 * var(--jf-space-s4)));
+    max-width: min(520px, 100%);
     margin: 0;
     padding: var(--jf-space-s2) var(--jf-space-s4);
-    border-radius: var(--jf-radius-r-full);
+    border-radius: calc(44px / 2 + var(--jf-space-s2));
     color: var(--jf-ink-90);
     font-size: calc(13px * var(--jf-text-scale, 1));
     font-weight: 500;
