@@ -125,6 +125,7 @@ final class ScreenshotTests: XCTestCase {
         // The pages under the floating player: covers, rows, the playing row, cards and the bar.
         let pages: [(String, CGSize, Bool, SidebarItem, Route?)] = [
             ("home-light", CGSize(width: 1180, height: 760), false, .home, nil),
+            ("home-dark", CGSize(width: 1180, height: 760), true, .home, nil),
             ("albums-light", CGSize(width: 1180, height: 760), false, .albums, nil),
             ("albums-dark", CGSize(width: 1180, height: 760), true, .albums, nil),
             ("album-light", CGSize(width: 1180, height: 760), false, .albums, .album(sample.albumSummaries[0])),

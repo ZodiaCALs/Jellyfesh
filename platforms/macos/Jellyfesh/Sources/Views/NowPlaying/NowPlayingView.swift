@@ -316,8 +316,8 @@ private struct CornerCover: View {
             if look.vinyl {
                 VinylRecordView(source: item?.artwork, size: 120, playing: playback.isPlaying)
             } else {
-                ArtworkView(source: item?.artwork, size: 120, cornerRadius: Tokens.Artwork.radiusGrid)
-                    .elevation(Tokens.Elevation.shadow2)
+                ArtworkView(source: item?.artwork, size: 120, cornerRadius: Tokens.Artwork.radiusGrid,
+                            elevation: Tokens.Elevation.shadow2)
             }
             Text(item?.title ?? "")
                 .typography(Tokens.TypeRoles.listTitle)
@@ -422,8 +422,8 @@ struct StageArtwork: View {
                                                     style: .continuous))
                 .elevation(Tokens.Elevation.shadow1)
         } else {
-            ArtworkView(source: source, size: side, cornerRadius: Tokens.Artwork.radiusHero)
-                .elevation(Tokens.Elevation.shadow3)
+            ArtworkView(source: source, size: side, cornerRadius: Tokens.Artwork.radiusHero,
+                        elevation: Tokens.Elevation.shadow3)
         }
     }
 }

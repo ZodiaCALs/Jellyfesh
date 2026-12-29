@@ -216,7 +216,9 @@ struct ScreenshotScene {
         ScreenshotScene(name: "busy-ended-early-light") { model, sample, _ in
             model.handle([sample.settings(bar), .collectionLoading(BusySourceSheet.endedEarly)])
         },
-        ScreenshotScene(name: "busy-ended-early-dark", dark: true, inOwnWindow: true) { model, _, _ in
+        // On the first cover: a picture from macOS 15 lacked the whole page.
+        ScreenshotScene(name: "busy-ended-early-dark", dark: true, inOwnWindow: true,
+                        looksAt: CGPoint(x: 340, y: 260)) { model, _, _ in
             model.handle([.collectionLoading(BusySourceSheet.endedEarly)])
         },
         // A source's page, which waited for a few seconds first.
