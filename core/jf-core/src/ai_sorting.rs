@@ -404,6 +404,7 @@ impl AiSorting {
             cache: self.cache.clone(),
             cancel,
             tx: self.tx.clone(),
+            patience: std::cell::RefCell::new(host::patience::Patience::brief()),
         };
         let tx = self.tx.clone();
         let spawned = std::thread::Builder::new()
@@ -655,6 +656,9 @@ struct Run {
     cache: Arc<Verdicts>,
     cancel: Arc<AtomicBool>,
     tx: Sender<Msg>,
+    /// For the lyrics of a busy source: one for all songs, so that a source that stays busy does
+    /// not hold every song up.
+    patience: std::cell::RefCell<host::patience::Patience>,
 }
 
 /// Seconds since the Unix epoch.
@@ -706,7 +710,9 @@ impl Run {
             TrackRef::Source(track) => {
                 let own = self.ctx.as_ref().and_then(|ctx| {
                     let item = ctx.track_item(track);
-                    ctx.lyrics(&track.plugin, &item).map(|(doc, _)| doc)
+                    let stop = || self.cancel.load(Ordering::Relaxed);
+                    let found = ctx.lyrics(&track.plugin, &item, &mut self.patience.borrow_mut(), stop);
+                    found.ok().flatten().map(|(doc, _)| doc)
                 });
                 own.or_else(|| self.made.get(&identity(song)).map(|(doc, _)| doc))
             }

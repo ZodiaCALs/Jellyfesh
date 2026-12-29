@@ -89,8 +89,8 @@ struct Knobs {
     /// The next answers to `/browse`: to any page, and to pages after the first.
     trouble: Mutex<VecDeque<Trouble>>,
     later_trouble: Mutex<VecDeque<Trouble>>,
-    /// The next answers for songs' streams, by song.
-    stream_trouble: Mutex<Vec<(&'static str, Trouble)>>,
+    /// The next answers to other requests, by path and, for a song's, its id.
+    other_trouble: Mutex<Vec<(&'static str, &'static str, Trouble)>>,
     /// The number the search hit and the Picks album carry.
     n: AtomicU64,
 }
@@ -99,6 +99,12 @@ impl Knobs {
     /// The next pages asked for get these answers instead.
     fn answer_all(&self, trouble: impl IntoIterator<Item = Trouble>) {
         self.trouble.lock().unwrap().extend(trouble);
+    }
+
+    /// The next requests to `path` (for the song `id`, or "") get this answer `times` times.
+    fn answer_other(&self, path: &'static str, id: &'static str, trouble: Trouble, times: usize) {
+        let mut troubles = self.other_trouble.lock().unwrap();
+        troubles.extend(std::iter::repeat_n((path, id, trouble), times));
     }
 
     /// The next pages asked for after a first one do.
@@ -130,11 +136,12 @@ fn paged_server(knobs: Arc<Knobs>) -> TestServer {
                 return trouble.response();
             }
         }
-        if request.path() == "/resolve" {
+        {
             let id = request.query("id").unwrap_or_default();
-            let mut troubles = knobs.stream_trouble.lock().unwrap();
-            if let Some(at) = troubles.iter().position(|(song, _)| *song == id) {
-                return troubles.remove(at).1.response();
+            let mut troubles = knobs.other_trouble.lock().unwrap();
+            let this = |(path, song, _): &(&str, &str, Trouble)| *path == request.path() && *song == id;
+            if let Some(at) = troubles.iter().position(this) {
+                return troubles.remove(at).2.response();
             }
         }
         let len = knobs.songs.load(Ordering::SeqCst) as usize;
@@ -162,6 +169,9 @@ fn paged_server(knobs: Arc<Knobs>) -> TestServer {
                 "expires_at_ms": in_an_hour(),
             })),
             "/stream/song.flac" => Response::ranged(request, &audio, "audio/flac"),
+            "/lyrics" if request.query("id").as_deref() == Some("s0") => {
+                Response::json(json!({ "format": "lrc", "text": "[00:01.00]An invented line\n" }))
+            }
             _ => Response::new(404, "not found"),
         }
     })

@@ -5,8 +5,10 @@
 //! a wait, and after a longer one each time that did not help. The core and
 //! Jellyfesh Web wait by the rules here:
 //!
-//! * 2, 5, 15 and 30 seconds, about a minute in all, while someone waits for
-//!   the answer ([`Patience::brief`]);
+//! * 2 and 5 seconds for a page someone looks at, which then says why it is
+//!   empty ([`Patience::short`]);
+//! * 2, 5, 15 and 30 seconds, about a minute in all, for a song or a list
+//!   someone waits for ([`Patience::brief`]);
 //! * 1, 2 and 5 minutes more, about nine minutes in all, for the rest of a
 //!   list whose songs already play ([`Patience::long`]);
 //! * each up to a fifth longer at random, so that requests that failed
@@ -20,8 +22,9 @@ use std::time::Duration;
 
 use crate::{CallError, PluginError};
 
-/// The waits in seconds. A brief patience ends after the first four.
+/// The waits in seconds. A short patience ends after the first two, a brief one after four.
 const WAITS: [u64; 7] = [2, 5, 15, 30, 60, 120, 300];
+const SHORT: usize = 2;
 const BRIEF: usize = 4;
 
 /// The pause between the pages of a list once its source was busy.
@@ -62,7 +65,12 @@ pub struct Patience {
 }
 
 impl Patience {
-    /// For an answer someone waits for: about a minute.
+    /// For a page someone looks at: a few seconds, then it says why it is empty.
+    pub fn short() -> Patience {
+        Patience { most: SHORT, had: 0 }
+    }
+
+    /// For a song or a list someone waits for: about a minute.
     pub fn brief() -> Patience {
         Patience { most: BRIEF, had: 0 }
     }
@@ -117,6 +125,7 @@ mod tests {
 
     #[test]
     fn waits_grow_and_end() {
+        assert_eq!(seconds(Patience::short(), None), [2, 5]);
         assert_eq!(seconds(Patience::brief(), None), [2, 5, 15, 30]);
         assert_eq!(seconds(Patience::long(), None), [2, 5, 15, 30, 60, 120, 300]);
         assert!(seconds(Patience::none(), None).is_empty());

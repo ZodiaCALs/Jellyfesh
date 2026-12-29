@@ -422,11 +422,8 @@ fn asked_for(server: &TestServer) -> Vec<String> {
 fn a_song_waits_for_its_busy_source() {
     let knobs = knobs(0);
     let (env, server, waits) = waiting_env(&knobs);
-    knobs
-        .stream_trouble
-        .lock()
-        .unwrap()
-        .extend([("s0", Trouble::Busy(None)), ("s0", Trouble::Busy(Some(3)))]);
+    knobs.answer_other("/resolve", "s0", Trouble::Busy(None), 1);
+    knobs.answer_other("/resolve", "s0", Trouble::Busy(Some(3)), 1);
     env.core.send(play_songs(vec![source_song(0), source_song(1)]));
     let mut events = wait_for(&env.events, Duration::from_secs(30), |e| {
         matches!(e, Event::Buffering { buffering: true, .. })
@@ -453,10 +450,7 @@ fn a_service_that_stays_busy_does_not_cost_the_whole_queue() {
     let (env, server, waits) = waiting_env(&knobs);
     let file = env.dir.path().join("Tone.wav");
     sine_wav(&file, 440.0, 5.0);
-    let stays_busy = || {
-        let troubles = [("s0", Trouble::Busy(None)); 5];
-        knobs.stream_trouble.lock().unwrap().extend(troubles);
-    };
+    let stays_busy = || knobs.answer_other("/resolve", "s0", Trouble::Busy(None), 5);
     let give_up = || {
         for wait in [2, 5, 15, 30] {
             pass(&waits, wait);
@@ -543,4 +537,132 @@ fn a_song_that_plays_again_keeps_its_address() {
     }
     std::thread::sleep(Duration::from_millis(200));
     assert_eq!(asked_for(&server), ["s0"]);
+}
+
+/// A page someone looks at waits a few seconds, then says why it is empty.
+#[test]
+fn a_page_waits_a_few_seconds() {
+    let knobs = knobs(300);
+    let (env, server, waits) = waiting_env(&knobs);
+    let browse = || {
+        env.core.send(Command::Browse {
+            plugin: CATALOG.into(),
+            node: Some("pl".into()),
+            page: 0,
+        })
+    };
+    let page = |id| {
+        let events = wait_for(
+            &env.events,
+            Duration::from_secs(30),
+            |e| matches!(e, Event::BrowsePage(p) if p.request == id),
+        );
+        match events.last() {
+            Some(Event::BrowsePage(page)) => page.clone(),
+            _ => unreachable!(),
+        }
+    };
+    knobs.answer_all([Trouble::Busy(None)]);
+    let id = browse();
+    pass(&waits, 2);
+    let shown = page(id);
+    assert_eq!((shown.items.len(), shown.error.clone()), (100, None));
+    knobs.answer_all([Trouble::Busy(None); 3]);
+    let id = browse();
+    pass(&waits, 2);
+    pass(&waits, 5);
+    let shown = page(id);
+    assert_eq!(
+        shown.error.as_deref(),
+        Some("Paged Service is busy. Try again in a minute.")
+    );
+    assert_eq!(server.count("/browse"), 5);
+}
+
+/// A source's lists are asked for one after the other with one patience: a source that stays busy
+/// is not asked for each of them again and again.
+#[test]
+fn the_lists_of_a_source_share_their_patience() {
+    let knobs = knobs(5);
+    let (env, server, waits) = waiting_env(&knobs);
+    knobs.answer_other("/likes", "", Trouble::Busy(None), 9);
+    env.core.send(Command::RefreshSourceLibrary {
+        plugin: Some(CATALOG.into()),
+    });
+    pass(&waits, 2);
+    pass(&waits, 5);
+    let events = wait_for(&env.events, Duration::from_secs(30), |e| {
+        matches!(e, Event::SourceLibrary(s) if s.sources.iter().any(|x| x.plugin == CATALOG
+            && x.lists.iter().all(|l| !l.loading) && x.lists.iter().any(|l| l.error.is_some())))
+    });
+    let Some(Event::SourceLibrary(lists)) = events.last() else {
+        unreachable!()
+    };
+    let error = lists.sources[0].lists.iter().find_map(|l| l.error.clone());
+    assert_eq!(
+        error.as_deref(),
+        Some("Paged Service is busy. Try again in a minute.")
+    );
+    assert_eq!(
+        server.count("/likes"),
+        5,
+        "three times, then once for each other list"
+    );
+}
+
+/// The lyrics of a busy source do not hold the picture up, and come when it answers.
+#[test]
+fn lyrics_come_when_the_source_answers() {
+    let knobs = knobs(0);
+    let (env, server, waits) = waiting_env(&knobs);
+    knobs.answer_other("/lyrics", "s0", Trouble::Busy(None), 2);
+    env.core.send(play_songs(vec![source_song(0)]));
+    let mut events = wait_for(&env.events, Duration::from_secs(30), |e| plays(e, "Song 0"));
+    let uid = env.core.snapshot().now_playing.clone().unwrap().uid;
+    events.extend(wait_for(
+        &env.events,
+        Duration::from_secs(30),
+        |e| matches!(e, Event::Theme(theme) if theme.uid == Some(uid)),
+    ));
+    let lyrics = |events: &[Event]| {
+        events
+            .iter()
+            .any(|e| matches!(e, Event::Lyrics(l) if l.uid == uid && l.doc.is_some()))
+    };
+    assert!(!lyrics(&events), "not yet");
+    pass(&waits, 2);
+    pass(&waits, 5);
+    wait_for(&env.events, Duration::from_secs(30), |e| {
+        lyrics(std::slice::from_ref(e))
+    });
+    assert_eq!(server.count("/lyrics"), 3);
+}
+
+/// A search stops asking a source that says it is busy, and shows why.
+#[test]
+fn a_search_leaves_a_busy_source_alone() {
+    let knobs = knobs(0);
+    let (env, server, _waits) = waiting_env(&knobs);
+    knobs.answer_other("/search", "", Trouble::Busy(None), 4);
+    let id = env.core.send(Command::Search {
+        query: "hit".into(),
+        scope: SearchScope::Plugin { id: CATALOG.into() },
+    });
+    let events = wait_for(
+        &env.events,
+        Duration::from_secs(30),
+        |e| matches!(e, Event::SearchResults(u) if u.request == id && u.done),
+    );
+    let Some(Event::SearchResults(update)) = events.last() else {
+        unreachable!()
+    };
+    assert_eq!(
+        update.error.as_deref(),
+        Some("Paged Service is busy. Try again in a minute.")
+    );
+    assert!(
+        server.count("/search") < 4,
+        "{} requests",
+        server.count("/search")
+    );
 }

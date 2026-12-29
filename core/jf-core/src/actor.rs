@@ -21,6 +21,7 @@ use jf_engine::{
     PlaybackAnchor, ReplayGainInfo, ReplayGainMode, TrackInfo, monotonic_now_ns,
 };
 use jf_library::{Library, LibraryWatcher, ScanProgress, ScanReport};
+use jf_plugin_host::patience::Patience;
 use jf_plugin_host::{ImageRef, Item};
 use jf_session::{Advance, PlaybackState, Queue, QueueItem, SessionStore, SourceTrack, TrackRef};
 
@@ -4210,6 +4211,9 @@ impl Actor {
             }
             RefreshPage::ForYou | RefreshPage::Home { for_you: true } => {
                 let covered = self.for_you_covered();
+                for source in &covered {
+                    self.refresh_plugin(&source.plugin);
+                }
                 let start = self.for_you.refresh_everything(&covered, unix_ms());
                 self.start_for_you(start);
                 self.refreshes.push(PendingRefresh {
@@ -4224,6 +4228,7 @@ impl Actor {
             RefreshPage::Albums | RefreshPage::Artists | RefreshPage::Playlists | RefreshPage::Favourites => {
                 let mut lists = Vec::new();
                 for (plugin, ..) in self.sources.library_sources() {
+                    self.refresh_plugin(&plugin);
                     match self.sources.fetch_library(&plugin) {
                         Ok(()) => {
                             self.source_lists.loading(&plugin);
@@ -4239,8 +4244,16 @@ impl Actor {
                 });
                 self.publish_source_library();
             }
-            RefreshPage::Search { query, scope } => self.search(id, query, &scope, true)?,
-            RefreshPage::Discover { source } => self.discover(id, source, true)?,
+            RefreshPage::Search { query, scope } => {
+                for (plugin, _) in self.sources.search_plugins() {
+                    self.refresh_plugin(&plugin);
+                }
+                self.search(id, query, &scope, true)?;
+            }
+            RefreshPage::Discover { source } => {
+                self.refresh_plugin(&source);
+                self.discover(id, source, true)?;
+            }
             RefreshPage::Source {
                 plugin,
                 node,
@@ -4248,6 +4261,14 @@ impl Actor {
             } => self.sources.refresh_browse(id, plugin, node, item_kind)?,
         }
         Ok(())
+    }
+
+    /// A Refresh asks the service: nothing that its plugin keeps in memory
+    /// answers it (ADR-0053).
+    fn refresh_plugin(&self, plugin: &str) {
+        if let Some(host) = self.shared.host() {
+            host.refresh(plugin);
+        }
     }
 
     fn refreshed(&self, request: CommandId, error: Option<String>) {
@@ -5353,6 +5374,7 @@ fn spawn_media_worker(
                 job = newer;
             }
             let uid = job.uid();
+            let mut lyrics_later = None;
             let bytes = match job {
                 MediaJob::Local {
                     uid,
@@ -5407,43 +5429,24 @@ fn spawn_media_worker(
                     artwork_url,
                     end_ms,
                 } => {
-                    let found = sources.as_ref().and_then(|ctx| ctx.lyrics(&plugin, &item));
-                    // Made lyrics show synced only where the source's content policy allows it.
-                    let sync_allowed = sources
-                        .as_ref()
-                        .and_then(|ctx| ctx.host.plugin(&plugin))
-                        .is_none_or(|info| info.content_policy.lyrics_sync);
-                    let own_synced = found
-                        .as_ref()
-                        .is_some_and(|(doc, synced)| *synced && doc.timing != jf_lyrics::Timing::Unsynced);
-                    let made_lyrics = (sync_allowed && !own_synced)
-                        .then(|| made.get(&crate::made::source_identity(&plugin, &item.id)))
-                        .flatten();
-                    let lyrics = match (found, made_lyrics) {
-                        (_, Some((doc, meta))) => LyricsSnapshot {
-                            uid,
-                            timeline: Some(doc.timeline_until(end_ms)),
-                            doc: Some(doc),
-                            source: Some(LyricsSource::Made {
-                                plugin: meta.plugin,
-                                engine: meta.engine,
-                            }),
-                        },
-                        (Some((doc, synced)), None) => LyricsSnapshot {
-                            uid,
-                            // Unsynced (content policy): no timeline to follow.
-                            timeline: synced.then(|| doc.timeline_until(end_ms)),
-                            doc: Some(doc),
-                            source: Some(LyricsSource::Plugin(plugin.clone())),
-                        },
-                        (None, None) => LyricsSnapshot {
-                            uid,
-                            doc: None,
-                            timeline: None,
-                            source: None,
-                        },
+                    let song = SourceSong {
+                        uid,
+                        plugin: plugin.clone(),
+                        item: item.clone(),
+                        end_ms,
                     };
-                    let _ = tx.send(Msg::Media(MediaMsg::Lyrics(Box::new(lyrics))));
+                    let found = sources
+                        .as_ref()
+                        .map(|ctx| ctx.lyrics(&plugin, &item, &mut Patience::none(), || false));
+                    match found {
+                        // A busy source: its lyrics may still come, after the picture.
+                        Some(Err(_)) => lyrics_later = Some(song),
+                        found => {
+                            let found = found.and_then(|f| f.ok().flatten());
+                            let lyrics = song.lyrics(sources.as_deref(), &made, found);
+                            let _ = tx.send(Msg::Media(MediaMsg::Lyrics(Box::new(lyrics))));
+                        }
+                    }
                     if !rx.is_empty() {
                         continue; // another track already: its artwork matters
                     }
@@ -5504,9 +5507,78 @@ fn spawn_media_worker(
                 fluid: t.fluid,
             };
             let _ = tx.send(Msg::Media(MediaMsg::Theme(Box::new(snapshot))));
+            if let (Some(song), Some(ctx)) = (lyrics_later, &sources) {
+                // Until another song plays.
+                let found = ctx.lyrics_later(&song.plugin, &song.item, || !rx.is_empty());
+                if rx.is_empty() {
+                    let lyrics = song.lyrics(Some(ctx.as_ref()), &made, found);
+                    let _ = tx.send(Msg::Media(MediaMsg::Lyrics(Box::new(lyrics))));
+                }
+            }
         }
     })?;
     Ok(jobs)
+}
+
+/// A source's song whose lyrics are wanted.
+struct SourceSong {
+    uid: u64,
+    plugin: String,
+    item: Box<Item>,
+    /// Where the song ends, for the last line.
+    end_ms: Option<u32>,
+}
+
+impl SourceSong {
+    /// Its lyrics: the plugin's (`found`, and whether they may be synced), or the ones AI Lyrics
+    /// made where those are better.
+    fn lyrics(
+        self,
+        sources: Option<&Ctx>,
+        made: &crate::made::MadeLyrics,
+        found: Option<(jf_lyrics::LyricDoc, bool)>,
+    ) -> LyricsSnapshot {
+        let SourceSong {
+            uid,
+            plugin,
+            item,
+            end_ms,
+        } = self;
+        // Made lyrics show synced only where the source's content policy allows it.
+        let sync_allowed = sources
+            .and_then(|ctx| ctx.host.plugin(&plugin))
+            .is_none_or(|info| info.content_policy.lyrics_sync);
+        let own_synced = found
+            .as_ref()
+            .is_some_and(|(doc, synced)| *synced && doc.timing != jf_lyrics::Timing::Unsynced);
+        let made_lyrics = (sync_allowed && !own_synced)
+            .then(|| made.get(&crate::made::source_identity(&plugin, &item.id)))
+            .flatten();
+        match (found, made_lyrics) {
+            (_, Some((doc, meta))) => LyricsSnapshot {
+                uid,
+                timeline: Some(doc.timeline_until(end_ms)),
+                doc: Some(doc),
+                source: Some(LyricsSource::Made {
+                    plugin: meta.plugin,
+                    engine: meta.engine,
+                }),
+            },
+            (Some((doc, synced)), None) => LyricsSnapshot {
+                uid,
+                // Unsynced (content policy): no timeline to follow.
+                timeline: synced.then(|| doc.timeline_until(end_ms)),
+                doc: Some(doc),
+                source: Some(LyricsSource::Plugin(plugin)),
+            },
+            (None, None) => LyricsSnapshot {
+                uid,
+                doc: None,
+                timeline: None,
+                source: None,
+            },
+        }
+    }
 }
 
 /// Used by tests and the CLI: true when `path` looks like audio the engine

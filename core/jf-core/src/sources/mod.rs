@@ -344,9 +344,39 @@ impl Ctx {
             .unwrap_or_else(|| convert::track_item(track))
     }
 
+    /// Asks a plugin, and again while its service is busy or out of reach
+    /// (ADR-0053): until `patience` ends, or `stop` says that nobody wants
+    /// the answer any more.
+    pub(crate) fn patiently<T>(
+        &self,
+        plugin: &str,
+        patience: &mut Patience,
+        stop: impl Fn() -> bool,
+        ask: impl Fn() -> Result<T, CallError>,
+    ) -> Result<T, CallError> {
+        loop {
+            let error = match ask() {
+                Ok(answer) => {
+                    patience.answered();
+                    return Ok(answer);
+                }
+                Err(error) => error,
+            };
+            self.note(&error);
+            let hold = Hold::of(&error);
+            let wait = hold.and_then(|_| patience.next(self.host.retry_after(plugin), self.waits.chance()));
+            match wait {
+                Some(wait) if self.waits.wait(wait, || stop() || self.closing.is_cancelled()) => {
+                    tracing::info!(%plugin, ?hold, ?wait, "asking a source again");
+                }
+                _ => return Err(error),
+            }
+        }
+    }
+
     /// Asks a plugin for a stream, and again while its service is busy, as
-    /// long as someone waits for a song (ADR-0053). A service that cannot be
-    /// reached is not waited for: another song may play from the device.
+    /// long as someone waits for a song. A service that cannot be reached is
+    /// not waited for: another song may play from the device.
     fn stream_of(
         &self,
         host: &PluginHost,
@@ -355,27 +385,16 @@ impl Ctx {
         level: crate::types::StreamingQuality,
         cancel: &jf_plugin_host::Cancel,
     ) -> Result<jf_plugin_host::StreamInfo, CallError> {
-        let mut patience = Patience::brief();
-        loop {
+        let stop = || cancel.is_cancelled();
+        self.patiently(plugin, &mut Patience::brief(), stop, || {
             let level = crate::quality::host_quality(level);
             let reply = host.resolve_stream_unless(plugin, item.clone(), level, Some(cancel.clone()));
-            let error = match wait(&reply, RESOLVE_WAIT) {
-                Ok(info) => return Ok(info),
-                Err(error) => error,
-            };
-            self.note(&error);
-            if Hold::of(&error) != Some(Hold::Busy) {
-                return Err(error);
+            match wait(&reply, RESOLVE_WAIT) {
+                // An answer of its own: it ends the asking.
+                Err(error) if Hold::of(&error) == Some(Hold::Unreachable) => Ok(Err(error)),
+                answer => answer.map(Ok),
             }
-            let Some(wait) = patience.next(self.host.retry_after(plugin), self.waits.chance()) else {
-                return Err(error);
-            };
-            tracing::info!(%plugin, ?wait, "a song waits for its busy source");
-            let stop = || cancel.is_cancelled() || self.closing.is_cancelled();
-            if !self.waits.wait(wait, stop) {
-                return Err(CallError::Cancelled);
-            }
-        }
+        })?
     }
 
     /// A plugin's links (ADR-0018); none when it declares none.
@@ -395,7 +414,7 @@ impl Ctx {
 
     /// Why a call failed, for people: a source that is busy or out of reach
     /// by its name.
-    fn failure(&self, plugin: &str, error: &CallError) -> String {
+    pub(crate) fn failure(&self, plugin: &str, error: &CallError) -> String {
         match Hold::of(error) {
             Some(Hold::Busy) => format!("{} is busy. Try again in a minute.", self.name(plugin)),
             Some(Hold::Unreachable) => format!(
@@ -432,17 +451,49 @@ impl Ctx {
     }
 
     /// Lyrics for a source track from its plugin, and whether they may be
-    /// shown synced (the plugin's content policy).
-    pub(crate) fn lyrics(&self, plugin: &str, item: &Item) -> Option<(LyricDoc, bool)> {
-        let payload = match wait(&self.host.lyrics(plugin, item.clone()), CALL_WAIT) {
-            Ok(Some(payload)) => payload,
-            Ok(None) | Err(CallError::NotDeclared(_)) => return None,
+    /// shown synced (the plugin's content policy). While the source cannot
+    /// answer, it is asked again as long as `patience` lasts and nobody says
+    /// `stop`; `Err`: it may still have them.
+    pub(crate) fn lyrics(
+        &self,
+        plugin: &str,
+        item: &Item,
+        patience: &mut Patience,
+        stop: impl Fn() -> bool,
+    ) -> Result<Option<(LyricDoc, bool)>, Hold> {
+        let ask = || wait(&self.host.lyrics(plugin, item.clone()), CALL_WAIT);
+        let payload = match self.patiently(plugin, patience, stop, ask) {
+            Ok(payload) => payload,
+            Err(CallError::NotDeclared(_)) => None,
             Err(error) => {
-                self.note(&error);
                 tracing::warn!(%plugin, %error, "no lyrics from the plugin");
-                return None;
+                match Hold::of(&error) {
+                    Some(hold) => return Err(hold),
+                    None => None,
+                }
             }
         };
+        Ok(payload.and_then(|payload| self.read_lyrics(plugin, payload)))
+    }
+
+    /// The lyrics of a source that could not answer a moment ago: after a
+    /// wait, and as often as someone waits for them.
+    pub(crate) fn lyrics_later(
+        &self,
+        plugin: &str,
+        item: &Item,
+        stop: impl Fn() -> bool,
+    ) -> Option<(LyricDoc, bool)> {
+        let mut patience = Patience::brief();
+        let wait = patience.next(self.host.retry_after(plugin), self.waits.chance())?;
+        if !self.waits.wait(wait, || stop() || self.closing.is_cancelled()) {
+            return None;
+        }
+        self.lyrics(plugin, item, &mut patience, stop).ok().flatten()
+    }
+
+    /// A plugin's lyrics, read; none when they cannot be.
+    fn read_lyrics(&self, plugin: &str, payload: jf_plugin_host::LyricPayload) -> Option<(LyricDoc, bool)> {
         let Some(format) = convert::lyrics_format(payload.format) else {
             tracing::info!(%plugin, "the plugin's lyrics are in a format the core does not read");
             return None;
@@ -1557,8 +1608,11 @@ impl Sources {
         std::thread::Builder::new()
             .name("jf-source-library".into())
             .spawn(move || {
+                // One patience for all of them: a source that stays busy is not asked for every
+                // list again and again.
+                let mut patience = Patience::short();
                 for part in crate::source_library::PARTS {
-                    let result = library_page(&ctx, &plugin, part, None);
+                    let result = library_page(&ctx, &plugin, part, None, &mut patience);
                     ctx.send(SourcesMsg::LibraryList {
                         plugin: plugin.clone(),
                         account: account.clone(),
@@ -1584,7 +1638,8 @@ impl Sources {
         std::thread::Builder::new()
             .name("jf-source-library".into())
             .spawn(move || {
-                let (entries, next, error) = match library_page(&ctx, &plugin, part, Some(cursor)) {
+                let page = library_page(&ctx, &plugin, part, Some(cursor), &mut Patience::short());
+                let (entries, next, error) = match page {
                     Ok(page) => {
                         let links = ctx.links(&plugin);
                         let entries = page
@@ -1843,6 +1898,7 @@ impl Sources {
     ) -> Result<(), CoreError> {
         self.usable(&plugin, Capability::Browse)?;
         let ctx = self.require()?.clone();
+        ctx.host.refresh(&plugin);
         lock(&ctx.cursors).remove(&(plugin.clone(), node.clone()));
         let item = node.as_deref().map(|id| match kind {
             Some(kind) => {
@@ -2232,20 +2288,21 @@ fn browse_page(
     let mut at = wanted.min(cursors.len() - 1);
     let first = at;
     loop {
-        let reply = ctx.host.browse(
+        let answer = ctx.patiently(
             &plugin,
-            item.clone(),
-            PageRequest {
-                cursor: cursors[at].clone(),
-                limit: BROWSE_PAGE,
+            &mut Patience::short(),
+            || false,
+            || {
+                let request = PageRequest {
+                    cursor: cursors[at].clone(),
+                    limit: BROWSE_PAGE,
+                };
+                wait(&ctx.host.browse(&plugin, item.clone(), request), CALL_WAIT)
             },
         );
-        let answer = match wait(&reply, CALL_WAIT) {
+        let answer = match answer {
             Ok(answer) => answer,
-            Err(error) => {
-                ctx.note(&error);
-                return failed(error.to_string());
-            }
+            Err(error) => return failed(ctx.failure(&plugin, &error)),
         };
         ctx.remember(&plugin, &answer.items);
         cursors.truncate(at + 1);
@@ -2315,6 +2372,7 @@ fn library_page(
     plugin: &str,
     part: crate::types::SourceLibraryPart,
     cursor: Option<String>,
+    patience: &mut Patience,
 ) -> Result<crate::source_library::Page, crate::source_library::Failure> {
     use crate::source_library::{Entry, FIRST_PAGE, Failure, Page};
     use crate::types::SourceLibraryPart;
@@ -2322,19 +2380,17 @@ fn library_page(
         cursor,
         limit: FIRST_PAGE,
     };
-    let failure = |error: CallError| {
-        ctx.note(&error);
-        match error {
-            CallError::Plugin(jf_plugin_host::PluginError::Unsupported) => Failure::Unsupported,
-            error => Failure::Error(error.to_string()),
-        }
+    let failure = |error: CallError| match error {
+        CallError::Plugin(jf_plugin_host::PluginError::Unsupported) => Failure::Unsupported,
+        error => Failure::Error(ctx.failure(plugin, &error)),
     };
     let kind = match part {
         SourceLibraryPart::LikedSongs => HostKind::Track,
         SourceLibraryPart::LikedAlbums => HostKind::Album,
         SourceLibraryPart::LikedArtists => HostKind::Artist,
         SourceLibraryPart::Playlists => {
-            let page = wait(&ctx.host.library_playlists(plugin, request), CALL_WAIT).map_err(failure)?;
+            let ask = || wait(&ctx.host.library_playlists(plugin, request.clone()), CALL_WAIT);
+            let page = ctx.patiently(plugin, patience, || false, ask).map_err(failure)?;
             let items: Vec<Item> = page.entries.iter().map(|e| e.item.clone()).collect();
             ctx.remember(plugin, &items);
             return Ok(Page {
@@ -2352,7 +2408,8 @@ fn library_page(
             });
         }
     };
-    let page = wait(&ctx.host.library_likes(plugin, kind, request), CALL_WAIT).map_err(failure)?;
+    let ask = || wait(&ctx.host.library_likes(plugin, kind, request.clone()), CALL_WAIT);
+    let page = ctx.patiently(plugin, patience, || false, ask).map_err(failure)?;
     ctx.remember(plugin, &page.items);
     Ok(Page {
         entries: page

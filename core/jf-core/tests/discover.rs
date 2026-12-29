@@ -64,6 +64,55 @@ fn last<T>(events: &[Event], pick: impl Fn(&Event) -> Option<T>) -> T {
     events.iter().rev().find_map(pick).expect("the answer")
 }
 
+/// A busy source's Discover page is asked for again after a wait, and is not put together from
+/// its folders, which would take many more requests (ADR-0053).
+#[test]
+fn a_busy_sources_discover_page_waits_and_says_why() {
+    let server = picture_server();
+    let waits = jf_core::Waits::manual();
+    let env = Env::with(|c| c.sources.waits = waits.clone());
+    env.install_with_schema("discover", &discover_manifest(), DISCOVER, DISCOVER_SCHEMA);
+    let address = |path: &str| json!({ "server_url": format!("{}{path}", server.url()) });
+    env.settings(DISCOVER, address("/busy"));
+    let discover = || {
+        env.core.send(Command::Discover {
+            source: DISCOVER.into(),
+        })
+    };
+    let page = |request| {
+        let events = wait_for(
+            &env.events,
+            Duration::from_secs(30),
+            |e| matches!(e, Event::Discover(p) if p.request == request),
+        );
+        last(&events, |e| match e {
+            Event::Discover(page) => Some(page.clone()),
+            _ => None,
+        })
+    };
+    let pass = |seconds| {
+        let wait = [Duration::from_secs(seconds)];
+        assert!(until(Duration::from_secs(30), || waits.waiting() == wait));
+        waits.advance(wait[0]);
+    };
+    let id = discover();
+    pass(2);
+    pass(5);
+    let shown = page(id);
+    assert!(shown.shelves.is_empty(), "{:?}", shown.shelves);
+    assert_eq!(
+        shown.error.as_deref(),
+        Some("Test Discover is busy. Try again in a minute.")
+    );
+    // It answers again while the page waits.
+    let id = discover();
+    assert!(until(Duration::from_secs(30), || !waits.waiting().is_empty()));
+    env.settings(DISCOVER, address(""));
+    pass(2);
+    let shown = page(id);
+    assert_eq!((shown.shelves.len(), shown.error.clone()), (2, None));
+}
+
 #[test]
 fn a_sources_discover_page_details_and_comments() {
     let server = picture_server();
