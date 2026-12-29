@@ -531,6 +531,12 @@
         (on) => look((d) => (d.show_romanization = on)),
       )}
       {@render toggle(
+        t('Gradual Change'),
+        t('Lines brighten and dim gradually, words fill with a soft edge, and lines fade at the top and bottom.'),
+        s.lyrics_gradual,
+        (on) => look((d) => (d.lyrics_gradual = on)),
+      )}
+      {@render toggle(
         t('Show Lyrics Bar'),
         t('The line being sung, under the song’s title in the player bar.'),
         s.show_lyrics_bar,

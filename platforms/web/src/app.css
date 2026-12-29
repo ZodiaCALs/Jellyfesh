@@ -174,20 +174,46 @@ select {
   }
 }
 
+/* Gradual Change (Settings › Appearance › Lyrics; ADR-0051; Theme sets data-lyrics): how long a line's
+ * colours take to change as it becomes the current one or stops being it, how wide the soft end of a
+ * word's sung part is, and how much of the pane its lines fade over at the top and at the bottom. */
+:root {
+  --lyrics-change: var(--jf-motion-dur-2);
+  --lyrics-edge: 0em;
+  --lyrics-fade: var(--jf-lyrics-fade);
+}
+:root[data-lyrics='gradual'] {
+  --lyrics-change: var(--jf-lyrics-change-gradual);
+  --lyrics-edge: calc(var(--jf-lyrics-sweep-edge) * 1em);
+  --lyrics-fade: var(--jf-lyrics-fade-gradual);
+}
+
+/* The colours of a line's sung and unsung words, which change so. */
+@property --lyrics-lit {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --lyrics-unsung {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+
 /* The word being sung, in the lyrics pane and the one-line views: its sung layer grows from how much
  * of it is sung now (--from, 0 to 1) to all of it, in the time the word has left (--ms, linear). The
- * layer's end is a feather 0.3 em wide, so it grows from nothing to the word and that feather: a
- * word still to come shows none of it, and a word that is over ends fully lit. Two names, so a
- * redraw at the same word starts a new animation. */
+ * layer ends in the soft edge (--lyrics-edge), so it grows from nothing to the word and that edge: the
+ * edge's middle is half of it before the word as the word begins, and half after it as it ends, and a
+ * word still to come shows none of it. Two names, so a redraw at the same word starts a new animation. */
 @keyframes jf-sweep-0 {
   from {
     background-size:
-      calc((100% + 0.3em) * var(--from)) 100%,
+      calc((100% + var(--lyrics-edge)) * var(--from)) 100%,
       100% 100%;
   }
   to {
     background-size:
-      calc(100% + 0.3em) 100%,
+      calc(100% + var(--lyrics-edge)) 100%,
       100% 100%;
   }
 }
@@ -195,12 +221,12 @@ select {
 @keyframes jf-sweep-1 {
   from {
     background-size:
-      calc((100% + 0.3em) * var(--from)) 100%,
+      calc((100% + var(--lyrics-edge)) * var(--from)) 100%,
       100% 100%;
   }
   to {
     background-size:
-      calc(100% + 0.3em) 100%,
+      calc(100% + var(--lyrics-edge)) 100%,
       100% 100%;
   }
 }

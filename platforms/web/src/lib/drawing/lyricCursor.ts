@@ -122,6 +122,17 @@ export function isSung(tl: LyricTimeline, now: Place, index: number, t: number):
   return index < now.line || tl.line_ends[index] <= t;
 }
 
+/** How many of line `index`'s words are over at `t`, from its start. */
+export function wordsOver(tl: LyricTimeline, index: number, t: number): number {
+  const from = at(tl.word_offsets, index);
+  const to = at(tl.word_offsets, index + 1);
+  if (from === null || to === null) return 0;
+  const [lo, hi] = slice(tl.word_ends, from, to);
+  let over = 0;
+  while (lo + over < hi && tl.word_ends[lo + over] <= t) over += 1;
+  return over;
+}
+
 /**
  * The earliest time after `t` at which the line or word changes, or the current word finishes;
  * null when nothing changes after `t`. A view that draws no word sweep sleeps until then; the place

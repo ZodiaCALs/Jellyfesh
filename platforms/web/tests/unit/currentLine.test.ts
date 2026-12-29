@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
 import * as jf from '../../generated/wasm/jf_web.js';
 import type { Lyrics } from '../../src/lib/core/types';
-import { isSung, type LyricTimeline, nextChange, place } from '../../src/lib/drawing/lyricCursor';
+import { isSung, type LyricTimeline, nextChange, place, wordsOver } from '../../src/lib/drawing/lyricCursor';
 import { lyricsBar } from '../../src/lib/drawing/lyricsBar';
 import { untilEnd } from '../../src/lib/nowPlaying';
 
@@ -51,6 +51,16 @@ function views(lyrics: Lyrics, endMs: number | null = null) {
     bar: (t: number) => lyricsBar(timeline, t),
   };
 }
+
+describe('how much of a line was sung', () => {
+  it('counts the words that are over, from the line’s start', () => {
+    const { timeline } = views(lrc('[00:01.00]<00:01.00>Morning <00:02.00>light <00:03.00>comes<00:04.00>', '[00:04.00]Evening tide'));
+    expect([0, 1000, 1999, 2000, 3500, 4000, 9000].map((t) => wordsOver(timeline, 0, t))).toEqual([0, 0, 0, 1, 2, 3, 3]);
+    // A line without timed words, and one the lyrics do not have.
+    expect(wordsOver(timeline, 1, 9000)).toBe(0);
+    expect(wordsOver(timeline, 7, 9000)).toBe(0);
+  });
+});
 
 describe('between two lines', () => {
   it('the line just sung stays the current one until the next begins', () => {

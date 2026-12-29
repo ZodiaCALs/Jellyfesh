@@ -86,15 +86,15 @@
   .bar-line.dim {
     opacity: var(--jf-lyrics-dim-sung, 0.38);
   }
-  /* As the Lyrics pane's words: the sung layer is the highlight colour, feathered over 0.3 em. */
+  /* As the Lyrics pane's words: the sung layer is the highlight colour, with Gradual Change's edge. */
   .word {
     color: transparent;
     background-image:
-      linear-gradient(90deg, var(--jf-lyrics-highlight, var(--jf-ink-90)) calc(100% - 0.3em), transparent),
+      linear-gradient(90deg, var(--jf-lyrics-highlight, var(--jf-ink-90)) calc(100% - var(--lyrics-edge)), transparent 100%),
       linear-gradient(var(--jf-ink-70), var(--jf-ink-70));
     background-repeat: no-repeat;
     background-size:
-      calc((100% + 0.3em) * var(--from)) 100%,
+      calc((100% + var(--lyrics-edge)) * var(--from)) 100%,
       100% 100%;
     -webkit-background-clip: text;
     background-clip: text;
