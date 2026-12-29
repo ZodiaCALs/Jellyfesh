@@ -1,6 +1,8 @@
 using System.Runtime.InteropServices.WindowsRuntime;
 using Jellyfesh.App.Views;
 using Jellyfesh.Core;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Graphics.Imaging;
 
@@ -12,10 +14,9 @@ namespace Jellyfesh.App.Shell;
 /// place, the player bar, an album, Now Playing's panes in both appearances, the mini player and the
 /// phone layout. With <see cref="MusicVariable"/> set to a folder of sample music (CI writes an
 /// invented library with tools/screenshots/sample-music.mjs), that folder joins the library and its
-/// first album plays first, and every picture's name ends in "-sample-data". The pictures are the
-/// window's XAML as RenderTargetBitmap draws it: Mica and the system's acrylic behind the window are
-/// not in them, nor are flyouts and tooltips. Those whose name has "-screen" in it are read from the
-/// screen, with everything the compositor draws (<see cref="SmokeDesktop"/>).
+/// first album plays first, and every picture's name ends in "-sample-data". The pictures are read from
+/// the screen, with everything the compositor draws (<see cref="SmokeDesktop"/>): glass, shadows, faded
+/// edges. Without a desktop they are the window's XAML as RenderTargetBitmap draws it, without those.
 /// </summary>
 internal sealed class SmokeScreenshots
 {
@@ -180,45 +181,36 @@ internal sealed class SmokeScreenshots
         await Task.Delay(1000);
     }
 
-    /// <summary>Saves a picture of the window's content as it is now drawn.</summary>
-    public async Task CaptureAsync(MainWindow window, string name, int settle = 800)
+    /// <summary>Saves a picture of the main window as it now shows.</summary>
+    public Task CaptureAsync(MainWindow window, string name, int settle = 800) => CaptureAsync(window.Handle, window.ContentRoot, name, settle);
+
+    /// <summary>Saves a picture of one of the app's windows as the screen shows it, or, where there is none, of its content as XAML draws it.</summary>
+    public async Task CaptureAsync(nint window, FrameworkElement root, string name, int settle = 800)
     {
         try
         {
             // Pictures decode and transitions end.
             await Task.Delay(settle);
-            var root = window.ContentRoot;
+            Platform.Win32.SetForegroundWindow(window);
+            await SmokeTest.FramesAsync(2);
+            await Task.Delay(100); // the compositor has shown the last frame
+            if (SmokeDesktop.IsThere && SmokeDesktop.Picture(window) is var (pixels, width, height))
+            {
+                await SaveAsync(name, pixels, width, height, 1);
+                return;
+            }
+
+            // What stands at the window's edges has a shadow that goes on outside it: the picture ends where the window does.
+            root.Clip = new RectangleGeometry { Rect = new Windows.Foundation.Rect(0, 0, root.ActualWidth, root.ActualHeight) };
             var bitmap = new RenderTargetBitmap();
             await bitmap.RenderAsync(root);
+            root.Clip = null;
             await SaveAsync(name, (await bitmap.GetPixelsAsync()).ToArray(), bitmap.PixelWidth, bitmap.PixelHeight, root.XamlRoot?.RasterizationScale ?? 1);
         }
         catch (Exception e)
         {
             // A picture that cannot be taken does not fail the smoke test.
             AppLog.Write($"smoke test: no screenshot of {name}", e);
-        }
-    }
-
-    /// <summary>Saves a picture of a window as the screen shows it, "{name}-screen".</summary>
-    public async Task ScreenAsync(nint window, string name)
-    {
-        try
-        {
-            Platform.Win32.SetForegroundWindow(window);
-            await SmokeTest.FramesAsync(2);
-            await Task.Delay(100); // the compositor has shown the last frame
-            if (SmokeDesktop.Picture(window) is var (pixels, width, height))
-            {
-                await SaveAsync(name + "-screen", pixels, width, height, 1);
-            }
-            else
-            {
-                AppLog.Write($"smoke test: the screen could not be read for {name}");
-            }
-        }
-        catch (Exception e)
-        {
-            AppLog.Write($"smoke test: no picture of the screen for {name}", e);
         }
     }
 

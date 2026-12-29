@@ -1,0 +1,129 @@
+using Jellyfesh.Core;
+using Jellyfesh.Drawing;
+using Jellyfesh.ViewModels;
+using VirtualKey = Windows.System.VirtualKey;
+
+namespace Jellyfesh.App.Shell;
+
+/// <summary>
+/// The smoke test's look at Settings › Appearance › Layout (ADR-0050): the top bar in each of its forms
+/// and the icon rail, in both appearances, Compact Home, and what a person does with the bar: a place is
+/// chosen by the mouse, words are typed into its field, Esc clears them and goes back, and what is between
+/// its controls moves the window.
+/// </summary>
+internal sealed class SmokeLayouts(MainWindow window, SmokeScreenshots shots, SmokeShapes shapes)
+{
+    public async Task RunAsync()
+    {
+        Startup.EnterStage("smoke test: the top bar");
+        window.ResizeForSmokeTest(1500, 860);
+        await SetAsync(s => s with { Navigation = Navigation.TopBar });
+        await SmokeTest.UntilAsync(() => window.ShownTopBar is not null, "the top bar shows");
+        var bar = window.ShownTopBar!;
+        await PictureAsync("albums", "top-bar", TopBarForm.Names);
+        await UseBarAsync(bar);
+        window.ResizeForSmokeTest(1100, 760);
+        await PictureAsync("home", "top-bar-icons", TopBarForm.Icons);
+        window.ResizeForSmokeTest(ShellLayout.WideMinWidth + 16, 700);
+        await PictureAsync("settings", "top-bar-narrow", TopBarForm.SmallAlone);
+        await shots.SetAppearanceAsync(AppearancePreference.Dark);
+        window.ResizeForSmokeTest(1500, 860);
+        await PictureAsync("artists", "top-bar-dark", TopBarForm.Names);
+
+        Startup.EnterStage("smoke test: the icon rail");
+        await SetAsync(s => s with { Navigation = Navigation.Rail });
+        window.ShowSection("home");
+        await shots.CaptureAsync(window, "rail-dark");
+        await shots.SetAppearanceAsync(AppearancePreference.Light);
+        await shapes.CheckAsync(window, "the icon rail");
+        await shots.CaptureAsync(window, "rail");
+        window.ResizeForSmokeTest(900, ShellLayout.LeastHeight + 40);
+        window.ShowSection("songs");
+        await shots.CaptureAsync(window, "rail-low");
+
+        Startup.EnterStage("smoke test: Compact Home");
+        window.ResizeForSmokeTest(1280, 860);
+        await SetAsync(s => s with { Navigation = Navigation.Sidebar, HomeLayout = HomeLayout.Compact });
+        window.ShowSection("home");
+        await Task.Delay(1500);
+        await shapes.CheckAsync(window, "Compact Home");
+        await shots.CaptureAsync(window, "home-compact");
+        window.ResizeForSmokeTest(600, 860);
+        await Task.Delay(600);
+        await shots.CaptureAsync(window, "home-compact-phone");
+        window.ResizeForSmokeTest(1280, 860);
+        await SetAsync(s => s with { HomeLayout = HomeLayout.Shelves });
+
+        // The group itself, with a look being tried.
+        window.ShowSection("settings");
+        if (window.ShownPage is Views.SettingsPage settings)
+        {
+            await SmokeTest.FramesAsync(3);
+            settings.ScrollToForSmokeTest("LayoutGroup");
+            await shots.CaptureAsync(window, "settings-layout");
+        }
+    }
+
+    private async Task PictureAsync(string section, string name, TopBarForm form)
+    {
+        window.ShowSection(section);
+        await SmokeTest.FramesAsync(3);
+        await shapes.CheckAsync(window, name);
+        await SmokeTest.UntilAsync(() => window.ShownTopBar?.Form == form, $"the top bar is as {form}");
+        await shots.CaptureAsync(window, name);
+    }
+
+    /// <summary>The mouse and the keyboard in the bar, as a person uses it.</summary>
+    private async Task UseBarAsync(Views.TopBar bar)
+    {
+        if (!SmokeDesktop.IsThere)
+        {
+            AppLog.Write("smoke test: no desktop to point and click on, so the top bar is not used");
+            return;
+        }
+
+        // A click on a place opens it: the bar's controls take the pointer in the title bar.
+        await SmokeDesktop.PointAtAsync(window, bar.PlaceForSmokeTest("songs"));
+        await SmokeDesktop.ClickAsync();
+        await SmokeTest.UntilAsync(() => window.Section == "songs", "a click on Songs in the top bar opens it");
+
+        // What is between them moves the window.
+        var before = window.AppWindow.Position;
+        await SmokeDesktop.PointAtAsync(window.Handle, bar, across: bar.EmptyForSmokeTest);
+        await SmokeDesktop.DragAsync(20);
+        await SmokeTest.UntilAsync(() => window.AppWindow.Position.Y != before.Y, "a drag on the top bar moves the window");
+        window.AppWindow.Move(before);
+
+        // Words typed in its field open Search with the results; Esc clears them, and again goes back.
+        window.ShowSearch();
+        await SmokeTest.FramesAsync(2);
+        await SmokeDesktop.KeyAsync(VirtualKey.L);
+        await SmokeDesktop.KeyAsync(VirtualKey.I);
+        await SmokeTest.UntilAsync(() => window.Section == "search" && bar.Search.HasResults, "words typed in the top bar open Search with results");
+        SmokeDesktop.Park();
+        await shots.CaptureAsync(window, "top-bar-search");
+        await SmokeDesktop.KeyAsync(VirtualKey.Escape);
+        Require(bar.Search.Query.Length == 0 && window.Section == "search", "Esc did not clear the top bar's field");
+        await SmokeDesktop.KeyAsync(VirtualKey.Escape);
+        await SmokeTest.UntilAsync(() => window.Section == "songs", "Esc in the empty field goes back");
+    }
+
+    /// <summary>Changes the settings, and waits until the core has them.</summary>
+    private static async Task SetAsync(Func<AppSettings, AppSettings> change)
+    {
+        var wanted = change(AppHost.App.Settings);
+        AppHost.Services.Send(new CoreCommand.SetSettings(wanted));
+        await SmokeTest.UntilAsync(
+            () => AppHost.App.Settings.Navigation == wanted.Navigation && AppHost.App.Settings.HomeLayout == wanted.HomeLayout,
+            "the settings change");
+        await Task.Delay(400);
+    }
+
+    private static void Require(bool holds, string otherwise)
+    {
+        if (!holds)
+        {
+            throw new InvalidOperationException(otherwise);
+        }
+    }
+}

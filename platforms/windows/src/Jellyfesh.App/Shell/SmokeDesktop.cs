@@ -36,6 +36,35 @@ internal static partial class SmokeDesktop
         }
     }
 
+    /// <summary>
+    /// A larger screen for the pictures where CI's is small (1024 by 768 on a new machine): the smallest
+    /// mode of at least this size, until the process ends. Only on CI, never on a person's desk.
+    /// </summary>
+    public static unsafe void Widen(int width, int height)
+    {
+        if (Environment.GetEnvironmentVariable("CI") != "true" || (GetSystemMetrics(0) >= width && GetSystemMetrics(1) >= height))
+        {
+            return;
+        }
+
+        var best = default(DisplayMode);
+        var mode = new DisplayMode { Size = (ushort)sizeof(DisplayMode) };
+        for (var i = 0u; EnumDisplaySettings(null, i, ref mode); i++)
+        {
+            if (mode.BitsPerPel == 32 && mode.Width >= width && mode.Height >= height
+                && (best.Width == 0 || (long)mode.Width * mode.Height < (long)best.Width * best.Height))
+            {
+                best = mode;
+            }
+        }
+
+        var said = best.Width == 0 ? "no such mode" : $"{best.Width} by {best.Height}: {ChangeDisplaySettings(ref best, 4)}";
+        AppLog.Write($"smoke test: a screen of at least {width} by {height}: {said}");
+    }
+
+    /// <summary>The pointer to where it points at nothing, so no picture shows it over something.</summary>
+    public static void Park() => SetCursorPos(0, GetSystemMetrics(1) / 2);
+
     /// <summary>The window as the screen shows it, in BGRA rows from the top; null when it cannot be read.</summary>
     public static unsafe (byte[] Pixels, int Width, int Height)? Picture(nint window)
     {
@@ -88,12 +117,16 @@ internal static partial class SmokeDesktop
     }
 
     /// <summary>Puts the pointer on an element, this far into it (shares of its size).</summary>
-    public static async Task PointAtAsync(MainWindow window, FrameworkElement element, double across = 0.5, double down = 0.5)
+    public static Task PointAtAsync(MainWindow window, FrameworkElement element, double across = 0.5, double down = 0.5) =>
+        PointAtAsync(window.Handle, element, across, down);
+
+    /// <summary>The same for an element of another of the app's windows.</summary>
+    public static async Task PointAtAsync(nint window, FrameworkElement element, double across = 0.5, double down = 0.5)
     {
         var at = element.TransformToVisual(null).TransformPoint(new Point(element.ActualWidth * across, element.ActualHeight * down));
         var scale = element.XamlRoot.RasterizationScale;
         var origin = new Position();
-        ClientToScreen(window.Handle, ref origin);
+        ClientToScreen(window, ref origin);
         SetCursorPos(origin.X + (int)Math.Round(at.X * scale), origin.Y + (int)Math.Round(at.Y * scale));
         await Task.Delay(250);
     }
@@ -180,6 +213,45 @@ internal static partial class SmokeDesktop
         public uint ClrImportant;
         public uint Colour;
     }
+
+    /// <summary>DEVMODEW, as far as the display's part of it goes.</summary>
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private unsafe struct DisplayMode
+    {
+        public fixed char DeviceName[32];
+        public ushort SpecVersion;
+        public ushort DriverVersion;
+        public ushort Size;
+        public ushort DriverExtra;
+        public uint Fields;
+        public int PositionX;
+        public int PositionY;
+        public uint Orientation;
+        public uint FixedOutput;
+        public short Color;
+        public short Duplex;
+        public short YResolution;
+        public short TrueTypeOption;
+        public short Collate;
+        public fixed char FormName[32];
+        public ushort LogPixels;
+        public uint BitsPerPel;
+        public uint Width;
+        public uint Height;
+        public uint Flags;
+        public uint Frequency;
+        public fixed uint Rest[8];
+    }
+
+    [LibraryImport("user32.dll")]
+    private static partial int GetSystemMetrics(int index);
+
+    [DllImport("user32.dll", EntryPoint = "EnumDisplaySettingsW", CharSet = CharSet.Unicode)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool EnumDisplaySettings(string? device, uint index, ref DisplayMode mode);
+
+    [DllImport("user32.dll", EntryPoint = "ChangeDisplaySettingsW", CharSet = CharSet.Unicode)]
+    private static extern int ChangeDisplaySettings(ref DisplayMode mode, uint flags);
 
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]

@@ -37,27 +37,34 @@ internal sealed class SmokeLyrics(MainWindow window, SmokeScreenshots shots)
             return;
         }
 
+        // CI's machine has animations off, as Reduce Motion: words are lit one by one only without it.
+        AppHost.App.SetSystemPreferences(isDark: false, reducesMotion: false);
         SmokeShapes.Collect();
         window.OpenNowPlaying(NowPlayingPanel.Lyrics);
         await Task.Delay(1500);
         AppHost.Services.Send(new CoreCommand.Pause());
-        await UntilAsync(() => !AppHost.App.Player.IsPlaying, "the song pauses");
+        await SmokeTest.UntilAsync(() => !AppHost.App.Player.IsPlaying, "the song pauses");
         await shapes.CheckAsync(window, "the lyrics");
 
         // In the middle of a word in a line's first row, then in its second; between two lines; the dots;
         // right-to-left text; words that join, with their romanization; a long pause.
-        await AtAsync(3300, "word", screen: true);
-        await AtAsync(5250, "wrapped", screen: true);
+        await AtAsync(3300, "word");
+        await AtAsync(5250, "wrapped");
         await AtAsync(10_800, "pause");
         await AtAsync(18_000, "dots");
-        await AtAsync(27_600, "right-to-left", screen: true);
-        await AtAsync(33_300, "joined", screen: true);
+        await AtAsync(27_600, "right-to-left");
+        await AtAsync(33_300, "joined");
         await AtAsync(45_000, "long-pause");
         await PointAndPressAsync();
 
         await shots.SetAppearanceAsync(AppearancePreference.Dark);
-        await AtAsync(33_300, "dark", screen: true);
+        await AtAsync(33_300, "dark");
         await shots.SetAppearanceAsync(AppearancePreference.Light);
+
+        // Reduce Motion: the whole line is lit at once.
+        AppHost.App.SetSystemPreferences(isDark: false, reducesMotion: true);
+        await AtAsync(5250, "still");
+        AppHost.App.SetSystemPreferences(isDark: false, reducesMotion: false);
         window.CloseNowPlaying();
         await Task.Delay(600);
         await BarsAsync();
@@ -82,21 +89,15 @@ internal sealed class SmokeLyrics(MainWindow window, SmokeScreenshots shots)
     }
 
     /// <summary>The paused song at <paramref name="ms"/>: every line laid out as before, and a picture when it has a name for one.</summary>
-    private async Task AtAsync(int ms, string? name = null, bool screen = false)
+    private async Task AtAsync(int ms, string? name = null)
     {
         AppHost.App.Player.SeekToUs(ms * 1000L);
-        await UntilAsync(() => Math.Abs(PositionMs - ms) < 40, $"the song goes to {ms} ms");
+        await SmokeTest.UntilAsync(() => Math.Abs(PositionMs - ms) < 40, $"the song goes to {ms} ms");
         await Task.Delay(900); // the scroll and the change of colours end
         CheckLayouts($"at {ms} ms");
-        if (name is null)
+        if (name is not null)
         {
-            return;
-        }
-
-        await shots.CaptureAsync(window, "lyrics-" + name, settle: 0);
-        if (screen)
-        {
-            await shots.ScreenAsync(window.Handle, "lyrics-" + name);
+            await shots.CaptureAsync(window, "lyrics-" + name, settle: 0);
         }
     }
 
@@ -137,7 +138,6 @@ internal sealed class SmokeLyrics(MainWindow window, SmokeScreenshots shots)
         await SmokeDesktop.PointAtAsync(window, pointed);
         await Task.Delay(400);
         await shots.CaptureAsync(window, "lyrics-hover", settle: 0);
-        await shots.ScreenAsync(window.Handle, "lyrics-hover");
 
         // A press that moves plays nothing.
         await SmokeDesktop.DragAsync(40);
@@ -154,13 +154,14 @@ internal sealed class SmokeLyrics(MainWindow window, SmokeScreenshots shots)
         var start = clicked.Line.StartMs!.Value;
         await SmokeDesktop.PointAtAsync(window, clicked, across: 0.9);
         await SmokeDesktop.ClickAsync();
-        await UntilAsync(() => AppHost.App.Player.IsPlaying && Presenter.ScrollIndex == index, $"a click on line {index} plays from it");
+        await SmokeTest.UntilAsync(() => AppHost.App.Player.IsPlaying && Presenter.ScrollIndex == index, $"a click on line {index} plays from it");
         Require(PositionMs >= start && PositionMs < start + 3000, "a click on a lyric line played from somewhere else");
         await Task.Delay(700);
         Require(Row(index) is { } current && IsAtAnchor(current), "after a click the lyrics did not come back to the line that is sung");
-        await shots.ScreenAsync(window.Handle, "lyrics-playing");
+        SmokeDesktop.Park();
+        await shots.CaptureAsync(window, "lyrics-playing", settle: 0);
         AppHost.Services.Send(new CoreCommand.Pause());
-        await UntilAsync(() => !AppHost.App.Player.IsPlaying, "the song pauses");
+        await SmokeTest.UntilAsync(() => !AppHost.App.Player.IsPlaying, "the song pauses");
 
         // The keyboard: to the line that is sung, one down, and Enter plays from it.
         await AtAsync(13_000);
@@ -168,11 +169,11 @@ internal sealed class SmokeLyrics(MainWindow window, SmokeScreenshots shots)
         await Task.Delay(300);
         await SmokeDesktop.KeyAsync(VirtualKey.Down);
         await Task.Delay(600);
-        await shots.ScreenAsync(window.Handle, "lyrics-focus");
+        await shots.CaptureAsync(window, "lyrics-focus", settle: 0);
         await SmokeDesktop.KeyAsync(VirtualKey.Enter);
-        await UntilAsync(() => AppHost.App.Player.IsPlaying && Presenter.ScrollIndex == 3, "Enter on a lyric line plays from it");
+        await SmokeTest.UntilAsync(() => AppHost.App.Player.IsPlaying && Presenter.ScrollIndex == 3, "Enter on a lyric line plays from it");
         AppHost.Services.Send(new CoreCommand.Pause());
-        await UntilAsync(() => !AppHost.App.Player.IsPlaying, "the song pauses");
+        await SmokeTest.UntilAsync(() => !AppHost.App.Player.IsPlaying, "the song pauses");
     }
 
     /// <summary>The same line in the player bar, and Desktop Lyrics' window.</summary>
@@ -181,15 +182,15 @@ internal sealed class SmokeLyrics(MainWindow window, SmokeScreenshots shots)
         window.ShowSection("albums");
         await AtAsync(5250, "bar");
         AppHost.Services.Send(new CoreCommand.SetSettings(AppHost.App.Settings with { DesktopLyrics = true }));
-        await UntilAsync(() => window.DesktopLyrics is not null, "Desktop Lyrics opens");
+        await SmokeTest.UntilAsync(() => window.DesktopLyrics is not null, "Desktop Lyrics opens");
         await Task.Delay(1200);
         if (window.DesktopLyrics is { } desktop)
         {
-            await shots.ScreenAsync(WinRT.Interop.WindowNative.GetWindowHandle(desktop), "lyrics-desktop");
+            await shots.CaptureAsync(WinRT.Interop.WindowNative.GetWindowHandle(desktop), (FrameworkElement)desktop.Content, "lyrics-desktop", settle: 0);
         }
 
         AppHost.Services.Send(new CoreCommand.SetSettings(AppHost.App.Settings with { DesktopLyrics = false }));
-        await UntilAsync(() => window.DesktopLyrics is null, "Desktop Lyrics closes");
+        await SmokeTest.UntilAsync(() => window.DesktopLyrics is null, "Desktop Lyrics closes");
     }
 
     private LyricLineView? Row(int index) => Views().FirstOrDefault(v => v.Line?.Index == index);
@@ -242,20 +243,5 @@ internal sealed class SmokeLyrics(MainWindow window, SmokeScreenshots shots)
         {
             throw new InvalidOperationException(otherwise);
         }
-    }
-
-    private static async Task UntilAsync(Func<bool> done, string what)
-    {
-        for (var i = 0; i < 100; i++)
-        {
-            if (done())
-            {
-                return;
-            }
-
-            await Task.Delay(50);
-        }
-
-        throw new InvalidOperationException($"within 5 s it did not happen that {what}");
     }
 }

@@ -221,6 +221,10 @@ public sealed partial class SettingsPage : JfPage
         Scroller.ChangeView(null, 0, null, disableAnimation: true);
     }
 
+    /// <summary>A group of the section shown at the top, for the smoke test's pictures.</summary>
+    internal void ScrollToForSmokeTest(string group) =>
+        (FindName(group) as FrameworkElement)?.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0, AnimationDesired = false });
+
     /// <summary>The pills fill the track as wide as the reading measure, and scroll sideways when they do not fit.</summary>
     private void OnSectionScrollerSizeChanged(object sender, SizeChangedEventArgs e) => SectionTrack.MinWidth = e.NewSize.Width;
 

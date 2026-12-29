@@ -50,6 +50,14 @@ internal static class SmokeTest
             }
 
             Startup.EnterStage("smoke test: drawing the main window");
+            if (shots is not null)
+            {
+                // Room for the default window, and for the widest layouts.
+                SmokeDesktop.Widen(1600, 900);
+                SmokeDesktop.Park();
+                window.ResizeForSmokeTest(1280, 860);
+            }
+
             await LoadedAsync(window.ContentRoot);
             await FramesAsync(Frames);
 
@@ -105,6 +113,8 @@ internal static class SmokeTest
                 {
                     await new SmokeLyrics(window, shots).RunAsync(shapes);
                 }
+
+                await new SmokeLayouts(window, shots, shapes).RunAsync();
             }
             else if (Timed)
             {
@@ -184,6 +194,22 @@ internal static class SmokeTest
         {
             Startup.Fail(e, xamlWorks: true);
         }
+    }
+
+    /// <summary>Waits up to five seconds for something that a step has started.</summary>
+    internal static async Task UntilAsync(Func<bool> done, string what)
+    {
+        for (var i = 0; i < 100; i++)
+        {
+            if (done())
+            {
+                return;
+            }
+
+            await Task.Delay(50);
+        }
+
+        throw new InvalidOperationException($"within 5 s it did not happen that {what}");
     }
 
     /// <summary>
