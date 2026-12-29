@@ -501,6 +501,8 @@ public class FfiMappingTests
         F.Command.EnterCode e => new M.CoreCommand.EnterCode(e.Code),
         F.Command.RemoveCode => new M.CoreCommand.RemoveCode(),
         F.Command.CheckCode => new M.CoreCommand.CheckCode(),
+        F.Command.SignInDevice => new M.CoreCommand.SignInDevice(),
+        F.Command.PutOffSignIn => new M.CoreCommand.PutOffSignIn(),
         F.Command.CheckForUpdates => new M.CoreCommand.CheckForUpdates(),
         F.Command.Discover d => new M.CoreCommand.Discover(d.Source),
         F.Command.Details d => new M.CoreCommand.Details(FfiMapping.ToModel(d.Item)),

@@ -1,7 +1,8 @@
-// Jellyfesh Pro codes in the page (ADR-0032, ADR-0043): the Pro state with jf-web (the wasm build,
-// `npm run wasm`), a fake code list signed by the controller's own code with the TEST SEED [7; 32]
-// (key id 3, never a release key), a fake clock and a fake secret store; the page's side of a Pro
-// server (the requests it sends, with a stand-in for jf-web: the test build has no server built in);
+// Jellyfesh Pro codes in the page (ADR-0032, ADR-0043, ADR-0054): the Pro state with jf-web (the wasm
+// build, `npm run wasm`), a fake code list signed by the control panel's own code with the TEST SEED
+// [7; 32] (key id 3, never a release key), a fake clock and a fake secret store; a Pro server the
+// list names, whose answers are signed with the TEST SEED [5; 32] (key id 1); the page's side of a
+// built-in one (the requests it sends, with a stand-in for jf-web: the test build has none);
 // the browser it describes; and the words of the status line, the expiry line, what is sent, and each
 // refusal. The list checks need a build that knows the test key, as web.yml builds it for the tests
 // (JF_LICENCE_PUBLIC_KEYS=3:ea4a6c63…).
@@ -12,7 +13,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import * as jf from '../../generated/wasm/jf_web.js';
 import * as codes from '../../../../website/admin/codes.js';
 import type { Jf } from '../../src/lib/core/wasm';
-import { canCheckAgain, codeErrorText, expiryText, type ListAnswer, Pro, type ProRequest, type ProSnapshot, sentText, statusText } from '../../src/lib/state/pro.svelte';
+import { canCheckAgain, codeErrorText, expiryText, type ListAnswer, Pro, type ProRequest, type ProSignIn, type ProSnapshot, sentText, statusText } from '../../src/lib/state/pro.svelte';
 import { describeDevice, describeUserAgent } from '../../src/lib/state/proDevice';
 
 const DAY = 86_400_000;
@@ -46,13 +47,25 @@ beforeAll(async () => {
   knowsTestKey = !probe.entered(200, await list([CODE]), T0).includes('Invalid');
 });
 
+/** The page's secret store over `secrets` (`space/name` → value). */
+function storeOf(secrets: Map<string, string | null>) {
+  return {
+    setSecret: async (space: string, name: string, value: string | null) => void secrets.set(`${space}/${name}`, value),
+    load: async (space: string) => ({
+      state: null,
+      kv: [],
+      secrets: [...secrets].flatMap(([key, value]): [string, string][] => (key.startsWith(`${space}/`) && value !== null ? [[key.slice(space.length + 1), value]] : [])),
+    }),
+  };
+}
+
 /** A visit at `now()`, answering what the page fetches with `answer()`; the secrets it keeps go to
  * `secrets`. */
 function visit(now: () => number, answer: () => Promise<ListAnswer>, secrets = new Map<string, string | null>()) {
   const reads: string[] = [];
   const pro = new Pro(
     jf as unknown as Jf,
-    { setSecret: async (space, name, value) => void secrets.set(`${space}/${name}`, value) },
+    storeOf(secrets),
     now,
     async (request) => {
       expect(request.method).toBe('GET');
@@ -119,7 +132,7 @@ describe('Pro codes in the page', () => {
   it('says what the slice says, in the apps’ words', () => {
     const t = (text: string, args?: Record<string, string>) => text.replace(/\{(\w+)\}/g, (_, k) => args?.[k] ?? '');
     const date = (ms: number) => new Date(ms).toISOString().slice(0, 10);
-    const base: ProSnapshot = { active: false, source: 'None', preview: false, codes: true, code: null, entering: false, code_error: null, devices_in_use: null, signs_in: false };
+    const base: ProSnapshot = { active: false, source: 'None', preview: false, codes: true, code: null, entering: false, code_error: null, devices_in_use: null, signs_in: false, sign_in: null };
     const code = { suffix: 'ABCDE', active: true, checked_ms: T0, until_ms: null, problem: null, check_at_launch: true, expires_ms: null, signed_in: false } as const;
     expect(statusText(base, t, date, T0)).toBe('AI Lyrics, AI Sorting and Customize are part of Jellyfesh Pro.');
     expect(statusText({ ...base, preview: true, source: 'Preview' }, t, date, T0)).toBe('Pro features are free in this preview build.');
@@ -172,6 +185,8 @@ class ServerPro {
   device: [string, string] | null = null;
   pending: string | null = null;
   plans: string[];
+  /** What `entered` says, in turn; then that the code is full. */
+  entries: object[] = [];
   removed = false;
   constructor(plans: string[] = []) {
     this.plans = plans;
@@ -180,7 +195,7 @@ class ServerPro {
     this.device = [os, model];
   }
   snapshot() {
-    return JSON.stringify({ active: false, source: 'None', preview: false, codes: true, code: null, entering: false, code_error: null, devices_in_use: null, signs_in: true });
+    return JSON.stringify({ active: false, source: 'None', preview: false, codes: true, code: null, entering: false, code_error: null, devices_in_use: null, signs_in: true, sign_in: null });
   }
   kept() {
     return '{}';
@@ -205,6 +220,8 @@ class ServerPro {
   }
   entered(status: number, body: string | undefined) {
     this.answers.push({ status, body, kind: 'entered' });
+    const next = this.entries.shift();
+    if (next) return JSON.stringify(next);
     this.pending = null;
     return JSON.stringify({ err: 'Limit', devices: 3 });
   }
@@ -221,7 +238,7 @@ describe('the page’s side of a Pro server', () => {
     const inner = new ServerPro(plans);
     const fakeJf = { Pro: Object.assign(function () { return inner; }, { list_url: ServerPro.list_url }) } as unknown as Jf;
     const sent: ProRequest[] = [];
-    const pro = new Pro(fakeJf, { setSecret: async () => {} }, () => T0, async (request) => {
+    const pro = new Pro(fakeJf, storeOf(new Map()), () => T0, async (request) => {
       sent.push(request);
       return { status: 200, body: `answer ${sent.length}` };
     }, async () => ({ os: 'Windows 11', model: 'Chrome 131' }));
@@ -246,6 +263,126 @@ describe('the page’s side of a Pro server', () => {
     await pro.removeCode();
     expect(sent.at(-1)?.url).toBe('https://pro.example/v1/leave');
     expect(inner.removed).toBe(true);
+  });
+
+  it('goes on asking while Enter Code needs another answer', async () => {
+    const { pro, inner, sent } = serverVisit();
+    // The server didn't answer; the list was read to see whether it moved; the server there refused.
+    inner.entries = [{ again: true }, { again: true }];
+    expect(await pro.enter('7K3QF-9XH2M-R4TWZ-0CBND')).toBe('Limit');
+    expect(sent).toHaveLength(3);
+    expect(inner.answers.map((a) => a.kind)).toEqual(['entered', 'entered', 'entered']);
+  });
+});
+
+describe('a Pro server the list names (ADR-0054)', () => {
+  const SERVER = { url: 'https://jellyfesh-pro.example.workers.dev', keys: '1:6e7a1cdd29b0b78fd13af4c5598feff4ef2a97166e3ca6f2e4fbfccd80505bf1' };
+
+  /** A list as the control panel publishes it, naming `server` when there is one. */
+  async function published(server: typeof SERVER | null): Promise<string> {
+    const code = codes.normalise(CODE)!;
+    const entry = { hash: await codes.hashCode(code), lock: await codes.lockOf(code), added: '2026-12-07', devices: 3 };
+    updated += 60_000;
+    return codes.signListV2(codes.payloadTextV2({ version: 2, updated_ms: updated, check_at_launch: true, server, codes: [entry] }), key);
+  }
+
+  /** The server's answer to `body`, signed with its TEST SEED. */
+  async function answer(body: string, at: number, verdict = 'active', devices = 1): Promise<string> {
+    const asked = JSON.parse(body);
+    const payload = JSON.stringify({ nonce: asked.nonce, hash: asked.hash, device: asked.device, at_ms: at, verdict, devices, limit: 3, expires_ms: null, check_at_launch: true, list_ms: updated });
+    const pkcs8 = Buffer.concat([Buffer.from('302e020100300506032b657004220420', 'hex'), Buffer.alloc(32, 5)]);
+    const seed = await crypto.subtle.importKey('pkcs8', pkcs8, { name: 'Ed25519' }, false, ['sign']);
+    const signature = await crypto.subtle.sign({ name: 'Ed25519' }, seed, Buffer.from(`jellyfesh pro server v1\0${payload}`));
+    return JSON.stringify({ format: 1, key_id: 1, payload, signature: codes.hex(signature) });
+  }
+
+  /** A visit that reads the list `list` and asks the server, which answers `verdict`. */
+  function visitWith(at: number, list: string, secrets: Map<string, string | null>, verdict = 'active') {
+    const sent: ProRequest[] = [];
+    const pro = new Pro(
+      jf as unknown as Jf,
+      storeOf(secrets),
+      () => at,
+      async (request) => {
+        sent.push(request);
+        if (request.method === 'GET') return { status: 200, body: list };
+        return { status: 200, body: await answer(request.body!, at, verdict, 3) };
+      },
+      async () => ({ os: 'Linux', model: 'Firefox 133' }),
+    );
+    return { pro, sent };
+  }
+
+  it('is offered once to a browser whose code was entered before, and never signed in unasked', async ({ skip }) => {
+    if (!knowsTestKey) skip('this wasm build does not know the test key');
+    kept.clear();
+    const secrets = new Map<string, string | null>();
+    const first = visitWith(T0, await published(null), secrets);
+    expect(await first.pro.enter(CODE)).toBeNull();
+    expect(first.pro.snapshot).toMatchObject({ active: true, signs_in: false, sign_in: null });
+
+    // The owner names a server: the code works on, and the page has something to ask.
+    const named = await published(SERVER);
+    const second = visitWith(T0 + DAY, named, secrets);
+    await second.pro.start();
+    const until_ms = T0 + 15 * DAY;
+    expect(second.pro.snapshot).toMatchObject({ active: true, signs_in: true });
+    const offer: ProSignIn = { until_ms, needed: false, prompt: true, signing_in: false, error: null, devices_in_use: null, code_needed: false };
+    expect(second.pro.snapshot.sign_in).toEqual(offer);
+    expect(second.sent.map((r) => r.method)).toEqual(['GET']);
+    // Not Now: still there for Settings, but not shown by itself again, at the next visit either.
+    second.pro.putOffSignIn();
+    expect(second.pro.snapshot.sign_in).toEqual({ ...offer, prompt: false });
+    const third = visitWith(T0 + 2 * DAY, named, secrets);
+    await third.pro.start();
+    expect(third.pro.snapshot.sign_in).toEqual({ ...offer, prompt: false });
+    expect(third.sent.every((r) => r.method === 'GET')).toBe(true);
+
+    // The code is full: said beside the offer, and Pro stays on for its days.
+    const full = visitWith(T0 + 2 * DAY, named, secrets, 'limit');
+    await full.pro.signIn();
+    expect(full.pro.snapshot).toMatchObject({ active: true, sign_in: { error: 'Limit', devices_in_use: 3, until_ms } });
+    // Sign In This Device: the server is asked with the code's proof, never the code.
+    await third.pro.signIn();
+    const asked = third.sent.at(-1)!;
+    expect([asked.method, asked.url]).toEqual(['POST', `${SERVER.url}/v1/activate`]);
+    expect(asked.body).toContain('"model":"Firefox 133"');
+    expect(asked.body).not.toContain('7K3QF');
+    expect(third.pro.snapshot).toMatchObject({ active: true, sign_in: null, code: { signed_in: true, state: 'On' } });
+    // From then on the server is asked, not the list.
+    const later = visitWith(T0 + 3 * DAY, named, secrets);
+    await later.pro.start();
+    expect(later.sent.map((r) => r.url)).toEqual([`${SERVER.url}/v1/check`]);
+  });
+
+  it('pauses Pro after 14 days without it, and asks for the code when it isn’t kept any more', async ({ skip }) => {
+    if (!knowsTestKey) skip('this wasm build does not know the test key');
+    kept.clear();
+    const secrets = new Map<string, string | null>();
+    expect(await visitWith(T0, await published(null), secrets).pro.enter(CODE)).toBeNull();
+    const named = await published(SERVER);
+    await visitWith(T0 + DAY, named, secrets).pro.start();
+    const late = visitWith(T0 + 16 * DAY, named, secrets);
+    await late.pro.start();
+    expect(late.pro.snapshot).toMatchObject({ active: false, code: { state: 'Paused' }, sign_in: { needed: true } });
+    secrets.clear();
+    await late.pro.signIn();
+    expect(late.pro.snapshot.sign_in).toMatchObject({ code_needed: true, signing_in: false });
+    expect(late.sent.every((r) => r.method === 'GET')).toBe(true);
+  });
+
+  it('a code entered while only the list knows the server is kept, and waits for the sign-in', async ({ skip }) => {
+    if (!knowsTestKey) skip('this wasm build does not know the test key');
+    kept.clear();
+    const secrets = new Map<string, string | null>();
+    const { pro, sent } = visitWith(T0, await published(SERVER), secrets);
+    expect(pro.snapshot.signs_in).toBe(false);
+    expect(await pro.enter(CODE)).toBeNull();
+    // Kept, but Pro isn't on yet: the page says so and offers the sign-in.
+    expect(pro.snapshot).toMatchObject({ active: false, signs_in: true, sign_in: { needed: true, prompt: true } });
+    expect(sent.map((r) => r.method)).toEqual(['GET']);
+    await pro.signIn();
+    expect(pro.snapshot).toMatchObject({ active: true, sign_in: null });
   });
 });
 

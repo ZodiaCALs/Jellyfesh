@@ -234,6 +234,13 @@ public abstract record CoreCommand
     /// <summary>Check Again: the core checks the code now.</summary>
     public sealed record CheckCode : CoreCommand;
 
+    /// <summary>Sign In This Device (ADR-0054): signs this PC in with the code kept on it; a refusal is
+    /// ProSignIn.Error.</summary>
+    public sealed record SignInDevice : CoreCommand;
+
+    /// <summary>Not Now: the offer to sign this PC in was seen, and isn't shown by itself again.</summary>
+    public sealed record PutOffSignIn : CoreCommand;
+
     /// <summary>Checks for a newer release now (direct downloads only).</summary>
     public sealed record CheckForUpdates : CoreCommand;
 

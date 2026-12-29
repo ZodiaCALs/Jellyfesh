@@ -31,6 +31,7 @@ import org.jellyfesh.ffi.NowPlayingLayout as FNowPlayingLayout
 import org.jellyfesh.ffi.Place as FPlace
 import org.jellyfesh.ffi.PluginKind as FPluginKind
 import org.jellyfesh.ffi.ProCodeStatus as FProCodeStatus
+import org.jellyfesh.ffi.ProSignIn as FProSignIn
 import org.jellyfesh.ffi.ProSnapshot as FProSnapshot
 import org.jellyfesh.ffi.ProSource as FProSource
 import org.jellyfesh.ffi.QualityLabel as FQualityLabel
@@ -74,6 +75,7 @@ import org.jellyfesh.logic.core.NowPlayingLayout
 import org.jellyfesh.logic.core.Place
 import org.jellyfesh.logic.core.PluginKind
 import org.jellyfesh.logic.core.ProCodeStatus
+import org.jellyfesh.logic.core.ProSignIn
 import org.jellyfesh.logic.core.ProSnapshot
 import org.jellyfesh.logic.core.ProSource
 import org.jellyfesh.logic.core.QualityLabel
@@ -329,19 +331,30 @@ object FfiMappingV7 {
         codes = codes,
         code = code?.toLogic(),
         entering = entering,
-        codeError = codeError?.let {
-            when (it) {
-                FCodeError.MALFORMED -> CodeError.Malformed
-                FCodeError.NOT_LISTED -> CodeError.NotListed
-                FCodeError.OFFLINE -> CodeError.Offline
-                FCodeError.UNAVAILABLE -> CodeError.Unavailable
-                FCodeError.INVALID -> CodeError.Invalid
-                FCodeError.LIMIT -> CodeError.Limit
-                FCodeError.EXPIRED -> CodeError.Expired
-            }
-        },
+        codeError = codeError?.toLogic(),
         devicesInUse = devicesInUse?.toLong(),
         signsIn = signsIn,
+        signIn = signIn?.toLogic(),
+    )
+
+    fun FCodeError.toLogic(): CodeError = when (this) {
+        FCodeError.MALFORMED -> CodeError.Malformed
+        FCodeError.NOT_LISTED -> CodeError.NotListed
+        FCodeError.OFFLINE -> CodeError.Offline
+        FCodeError.UNAVAILABLE -> CodeError.Unavailable
+        FCodeError.INVALID -> CodeError.Invalid
+        FCodeError.LIMIT -> CodeError.Limit
+        FCodeError.EXPIRED -> CodeError.Expired
+    }
+
+    fun FProSignIn.toLogic(): ProSignIn = ProSignIn(
+        untilMs = untilMs,
+        needed = needed,
+        prompt = prompt,
+        signingIn = signingIn,
+        error = error?.toLogic(),
+        devicesInUse = devicesInUse?.toLong(),
+        codeNeeded = codeNeeded,
     )
 
     fun FProCodeStatus.toLogic(): ProCodeStatus = ProCodeStatus(

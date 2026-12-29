@@ -161,6 +161,12 @@ From v0.1.2, shortcut keys (ADR-0052; `core-api.md`, "Shortcut keys"):
 `jf_core_choose_shortcut` `{plugin, settings_json, command, choice}`. Examples in
 each language are in [`shortcut-keys.md`](shortcut-keys.md).
 
+From v0.1.2, signing a device in later (ADR-0054; `core-api.md`, "Jellyfesh
+Pro"): `Command::SignInDevice` and `PutOffSignIn`, and `ProSnapshot.sign_in`
+(`ProSignIn { until_ms, needed, prompt, signing_in, error, devices_in_use,
+code_needed }`), none by default in every language and in JSON, so stand-ins need
+no change.
+
 ## Names
 
 The shells code against these names; they follow the Rust ones.

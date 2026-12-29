@@ -173,6 +173,8 @@ public abstract record OutputKind
 [JsonDerivedType(typeof(Command.EnterCode), "EnterCode")]
 [JsonDerivedType(typeof(Command.RemoveCode), "RemoveCode")]
 [JsonDerivedType(typeof(Command.CheckCode), "CheckCode")]
+[JsonDerivedType(typeof(Command.SignInDevice), "SignInDevice")]
+[JsonDerivedType(typeof(Command.PutOffSignIn), "PutOffSignIn")]
 [JsonDerivedType(typeof(Command.CheckForUpdates), "CheckForUpdates")]
 [JsonDerivedType(typeof(Command.Discover), "Discover")]
 [JsonDerivedType(typeof(Command.Details), "Details")]
@@ -388,6 +390,15 @@ public abstract record Command
 
     /// <summary>Check Again: checks the code now (only reads the switch while it is off).</summary>
     public sealed record CheckCode : Command;
+
+    /// <summary>Sign In This Device (ADR-0054): signs this device in with the Jellyfesh Pro server,
+    /// with the code kept on it, once the app has shown what that keeps (ProSnapshot.SignIn). A
+    /// refusal sets ProSignIn.Error and fails the command.</summary>
+    public sealed record SignInDevice : Command;
+
+    /// <summary>Not Now: the person saw the offer to sign this device in; it isn't shown by itself
+    /// again.</summary>
+    public sealed record PutOffSignIn : Command;
 
     /// <summary>Checks for a newer release now (direct downloads only).</summary>
     public sealed record CheckForUpdates : Command;
@@ -2865,6 +2876,28 @@ public enum CodeError
     Expired,
 }
 
+/// <summary>The offer to sign this device in with the Jellyfesh Pro server (ADR-0054): there is one,
+/// and this device isn't signed in with it. Nothing is sent to it before
+/// Command.SignInDevice.</summary>
+/// <param name="UntilMs">When Pro pauses unless this device signs in, ms since the epoch.</param>
+/// <param name="Needed">Pro is paused until this device signs in: "Pro is paused: sign in this
+/// device to use your code."</param>
+/// <param name="Prompt">The person hasn't seen the offer: show it now, by itself, until Sign In This
+/// Device or Not Now (Command.PutOffSignIn).</param>
+/// <param name="SigningIn">The sign-in is running: Sign In This Device reads "Signing In…".</param>
+/// <param name="Error">Why the last try didn't sign this device in, worded as Enter Code's.</param>
+/// <param name="DevicesInUse">With Error Limit: how many devices the code is signed in on.</param>
+/// <param name="CodeNeeded">The code isn't in the keystore any more: open Enter Code, which signs
+/// this device in.</param>
+public sealed record ProSignIn(
+    long UntilMs,
+    bool Needed,
+    bool Prompt,
+    bool SigningIn,
+    CodeError? Error,
+    uint? DevicesInUse,
+    bool CodeNeeded);
+
 /// <summary>The Pro slice; Stores are the stores this build can sell Pro in.</summary>
 /// <param name="Codes">Codes work in this build: show Enter Code… (false in App Store and Google
 /// Play builds).</param>
@@ -2873,7 +2906,9 @@ public enum CodeError
 /// <param name="CodeError">Why the last code entered was refused.</param>
 /// <param name="DevicesInUse">With CodeError Limit: how many devices the code is signed in on.</param>
 /// <param name="SignsIn">Entering a code signs this device in with the Jellyfesh Pro server
-/// (ADR-0043): Settings says what that sends.</param>
+/// (ADR-0043): Settings and Enter Code say what that sends.</param>
+/// <param name="SignIn">The offer to sign this device in with it (ADR-0054), while there is
+/// one.</param>
 public sealed record ProSnapshot(
     ulong Version,
     bool Active,
@@ -2885,7 +2920,8 @@ public sealed record ProSnapshot(
     bool Entering,
     CodeError? CodeError,
     uint? DevicesInUse = null,
-    bool SignsIn = false);
+    bool SignsIn = false,
+    ProSignIn? SignIn = null);
 
 // ---- updates (ADR-0021 §5) ------------------------------------------------------------------
 

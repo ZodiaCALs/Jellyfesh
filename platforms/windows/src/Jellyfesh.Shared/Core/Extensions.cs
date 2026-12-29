@@ -408,6 +408,26 @@ public sealed record ProCodeStatus(
     long? ExpiresMs = null,
     bool SignedIn = false);
 
+/// <summary>The offer to sign this PC in with the Jellyfesh Pro server (ADR-0054): there is one, and
+/// this PC isn't signed in with it. Nothing is sent to it before CoreCommand.SignInDevice.</summary>
+/// <param name="UntilMs">When Pro pauses unless this PC signs in, ms since the epoch.</param>
+/// <param name="Needed">Pro is paused until this PC signs in.</param>
+/// <param name="Prompt">The person hasn't seen the offer: show it now, by itself (Not Now is
+/// CoreCommand.PutOffSignIn).</param>
+/// <param name="SigningIn">The sign-in is running: Sign In This Device reads "Signing In…".</param>
+/// <param name="Error">Why the last try didn't sign this PC in, worded as Enter Code's.</param>
+/// <param name="DevicesInUse">With Error Limit: how many devices the code is signed in on.</param>
+/// <param name="CodeNeeded">The code isn't in the keystore any more: open Enter Code, which signs this
+/// PC in.</param>
+public sealed record ProSignIn(
+    long UntilMs,
+    bool Needed,
+    bool Prompt,
+    bool SigningIn,
+    CodeError? Error,
+    uint? DevicesInUse,
+    bool CodeNeeded);
+
 /// <summary>The <c>Pro</c> slice.</summary>
 /// <param name="Preview">A Pro Preview build.</param>
 /// <param name="Stores">Where this build can sell Pro: Buy and Restore Purchases only for these.</param>
@@ -417,6 +437,7 @@ public sealed record ProCodeStatus(
 /// <param name="CodeError">Why the last code entered was refused.</param>
 /// <param name="DevicesInUse">With CodeError Limit: how many devices the code is signed in on.</param>
 /// <param name="SignsIn">Entering a code signs this PC in with the Jellyfesh Pro server: Settings says what is sent.</param>
+/// <param name="SignIn">The offer to sign this PC in with it (ADR-0054), while there is one.</param>
 public sealed record ProState(
     ulong Version,
     bool Active,
@@ -428,7 +449,8 @@ public sealed record ProState(
     bool Entering,
     CodeError? CodeError,
     uint? DevicesInUse = null,
-    bool SignsIn = false)
+    bool SignsIn = false,
+    ProSignIn? SignIn = null)
 {
     public static ProState Initial { get; } = new(0, false, new ProSource.None(), false, [], true, null, false, null);
 }

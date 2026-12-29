@@ -1,15 +1,19 @@
 name: Pro server
 
-# The Jellyfesh Pro server (server/pro, ADR-0043): a Cloudflare Worker with a D1 database on the
-# owner's own Cloudflare account (the free plan is enough). On pull requests and pushes that change
-# it: its tests, in workerd, with no account. Started by hand (Actions -> Pro server -> Run workflow)
-# on the default branch, and on pushes to main that change it: deploys it. The owner's steps are in
-# docs/github.md, "The Pro server on Cloudflare".
+# The Jellyfesh Pro server (server/pro, ADR-0043, ADR-0054): a Cloudflare Worker with a D1 database
+# on the owner's own Cloudflare account (the free plan is enough). On pull requests and pushes that
+# change it: its tests, in workerd, with no account. Started by hand (from the control panel's
+# Server page, or Actions -> Pro server -> Run workflow) on the default branch, and on pushes to
+# main that change it: deploys it. The owner's steps are in docs/github.md, "The Pro server on
+# Cloudflare".
 #
-# The deploy finds or makes the D1 database `jellyfesh-pro`, applies server/pro/migrations, and
-# deploys the Worker with the list's address and the owner's public keys, then writes the address
-# and the server's public key into the run's summary, for the variables JF_PRO_SERVER_URL and
-# JF_PRO_SERVER_KEYS that the apps are built with (release.yml, web.yml).
+# The deploy checks the two secrets with Cloudflare (server/pro/deploy/account.mjs), finds or makes
+# the D1 database `jellyfesh-pro`, applies server/pro/migrations, and deploys the Worker with the
+# list's address and the owner's public keys. At its end a notice titled "Pro server deployed" says
+# the address and the server's public key: the control panel reads it and, when the owner says so,
+# names the server in the signed list, where the apps learn it. The panel also shows what a run
+# says when it fails, by the titles of its errors, and "Pro server not deployed" when a secret is
+# missing: keep these titles (website/admin/deploy.js reads them).
 #
 #   secret CLOUDFLARE_API_TOKEN     a Cloudflare API token with Account -> Workers Scripts: Edit and
 #                                   Account -> D1: Edit, for this account only
@@ -18,9 +22,11 @@ name: Pro server
 #                                   it the first deploy makes one, which stays in the Worker as the
 #                                   secret SERVER_KEY (never printed), and later deploys keep it
 #   variable JF_LICENCE_PUBLIC_KEYS the owner's public keys (needed: they check the list and the
-#                                   controller's requests)
+#                                   control panel's requests)
 #   variable JF_PRO_CODES_URL       where the list is; unset, this repository's pro-codes branch
-#   variable JF_PRO_ADMIN_ORIGIN    the controller's origin; unset, https://OWNER.github.io
+#   variable JF_PRO_ADMIN_ORIGIN    the control panel's origin; unset, https://OWNER.github.io
+#   variables JF_PRO_SERVER_URL and JF_PRO_SERVER_KEYS  optional: builds that know this server
+#                                   even while no list names one (release.yml, web.yml)
 #
 # Without the two Cloudflare secrets the deploy is skipped with a notice. Wrangler's version is
 # pinned in server/pro/package.json.
@@ -66,6 +72,8 @@ jobs:
         env:
           WRANGLER_SEND_METRICS: "false"
         run: npm test
+      - name: Tests of the deploy's own script
+        run: npm run test:deploy
 
   deploy:
     name: Deploy to Cloudflare
@@ -94,8 +102,11 @@ jobs:
         id: ready
         working-directory: .
         run: |
-          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            echo "::notice title=Pro server not deployed::The secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are not set, so nothing was deployed. docs/github.md, \"The Pro server on Cloudflare\", says how to make them."
+          missing=()
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then missing+=(CLOUDFLARE_API_TOKEN); fi
+          if [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then missing+=(CLOUDFLARE_ACCOUNT_ID); fi
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::notice title=Pro server not deployed::Not set: ${missing[*]}. Nothing was deployed. The control panel's Server page and docs/github.md, \"The Pro server on Cloudflare\", say how to make these secrets."
             echo "ready=false" >> "$GITHUB_OUTPUT"
           else
             echo "ready=true" >> "$GITHUB_OUTPUT"
@@ -111,12 +122,16 @@ jobs:
       - name: Install wrangler (the version in package-lock.json)
         if: steps.ready.outputs.ready == 'true'
         run: npm ci
+      - name: Does Cloudflare accept the secrets?
+        if: steps.ready.outputs.ready == 'true'
+        id: account
+        run: node deploy/account.mjs
       - name: The settings the Worker gets
         if: steps.ready.outputs.ready == 'true'
         id: settings
         run: |
           if ! [[ "$JF_LICENCE_PUBLIC_KEYS" =~ ^[0-9]{1,3}:[0-9a-fA-F]{64}(,[0-9]{1,3}:[0-9a-fA-F]{64})*$ ]]; then
-            echo "::error title=JF_LICENCE_PUBLIC_KEYS::The repository variable JF_LICENCE_PUBLIC_KEYS must be set (key-id:hex entries, as jf-licence keygen prints them): the server checks the list and the controller's requests with it"
+            echo "::error title=JF_LICENCE_PUBLIC_KEYS::The repository variable JF_LICENCE_PUBLIC_KEYS must be set (key-id:hex entries, as jf-licence keygen prints them): the server checks the list and the control panel's requests with it"
             exit 1
           fi
           if ! [[ "$JF_PRO_CODES_URL" =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._~%-]+)+$ ]]; then
@@ -125,7 +140,7 @@ jobs:
           fi
           origin="${ADMIN_ORIGIN:-https://${OWNER,,}.github.io}"
           if ! [[ "$origin" =~ ^https://[a-z0-9.-]+(:[0-9]+)?$ ]]; then
-            echo "::error title=JF_PRO_ADMIN_ORIGIN::The controller's origin must be https://host, without a path"
+            echo "::error title=JF_PRO_ADMIN_ORIGIN::The control panel's origin must be https://host, without a path"
             exit 1
           fi
           echo "admin_origin=$origin" >> "$GITHUB_OUTPUT"
@@ -195,6 +210,7 @@ jobs:
         env:
           SECRETS_FILE: ${{ steps.key.outputs.file }}
           ADMIN_ORIGINS: ${{ steps.settings.outputs.admin_origin }}
+          SUBDOMAIN: ${{ steps.account.outputs.subdomain }}
         run: |
           set -o pipefail
           args=(deploy --var "LIST_URL:$JF_PRO_CODES_URL" --var "LIST_KEYS:$JF_LICENCE_PUBLIC_KEYS" --var "ADMIN_ORIGINS:$ADMIN_ORIGINS")
@@ -202,19 +218,9 @@ jobs:
           status=0
           npx wrangler "${args[@]}" 2>&1 | tee deploy.log || status=$?
           rm -f "$SECRETS_FILE"
-          if [ "$status" -ne 0 ]; then
-            if grep -qi "workers.dev subdomain" deploy.log; then
-              echo "::error title=No workers.dev subdomain::Open Workers & Pages in the Cloudflare dashboard once, so the account gets its workers.dev subdomain, then run this workflow again (docs/github.md)."
-            fi
-            exit "$status"
-          fi
+          if [ "$status" -ne 0 ]; then exit "$status"; fi
           url=$(grep -oE 'https://jellyfesh-pro\.[a-z0-9-]+\.workers\.dev' deploy.log | head -n 1 || true)
-          if [ -z "$url" ]; then
-            subdomain=$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-              "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain" \
-              | node -e 'let t = ""; process.stdin.on("data", (c) => (t += c)).on("end", () => console.log(JSON.parse(t).result?.subdomain ?? ""))')
-            url="https://jellyfesh-pro.$subdomain.workers.dev"
-          fi
+          url="${url:-https://jellyfesh-pro.$SUBDOMAIN.workers.dev}"
           echo "url=$url" >> "$GITHUB_OUTPUT"
       - name: The address and key for the apps
         if: steps.ready.outputs.ready == 'true'
@@ -224,18 +230,22 @@ jobs:
           SET_URL: ${{ vars.JF_PRO_SERVER_URL }}
           SET_KEYS: ${{ vars.JF_PRO_SERVER_KEYS }}
         run: |
-          # A new Worker can take a few seconds to answer.
+          # A new Worker can take a few seconds to answer, and a new workers.dev name a few minutes.
           status=""
-          for _ in 1 2 3 4 5 6; do
-            if status=$(curl -fsS -A "jellyfesh-pro-deploy" "$URL/v1/status"); then break; fi
+          for _ in $(seq 30); do
+            if status=$(curl -fsS --max-time 20 -A "jellyfesh-pro-deploy" "$URL/v1/status"); then break; fi
             status=""
             sleep 10
           done
           if [ -z "$status" ]; then
-            echo "::error::The server at $URL did not answer"
+            echo "::error title=The server did not answer::It was deployed to $URL, but did not answer within 5 minutes. Start the workflow again in a few minutes."
             exit 1
           fi
           keys=$(node -e 'console.log(JSON.parse(process.argv[1]).keys ?? "")' "$status")
+          if ! [[ "$keys" =~ ^[0-9]{1,3}:[0-9a-f]{64}$ ]]; then
+            echo "::error title=No signing key::The server at $URL answers without a signing key. Delete the Worker's secret SERVER_KEY in the Cloudflare dashboard, then start the workflow again: it makes a new one."
+            exit 1
+          fi
           list=$(node -e 'const l = JSON.parse(process.argv[1]).list; console.log(l ? `format ${l.format}, version ${l.version}, ${l.codes} codes` : "none (not published yet, or not verified)")' "$status")
           {
             echo "## The Jellyfesh Pro server"
@@ -246,10 +256,11 @@ jobs:
             echo "| Public key | \`$keys\` |"
             echo "| The list it reads | $list |"
             echo
-            echo "Set the repository variables **JF_PRO_SERVER_URL** to \`$URL\` and **JF_PRO_SERVER_KEYS** to \`$keys\` (Settings → Secrets and variables → Actions → Variables), then make a release and deploy the website: builds made after that sign devices in with this server."
+            echo "Next, in the control panel's Server page: **Use This Server**. It names this address and key in the signed list, and the apps learn them there, without an update."
           } >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=Pro server deployed::Address: $URL Public key: $keys"
           if [ "$MADE" = "true" ]; then
-            echo "::notice title=New signing key::The server made its signing key. Its public key is $keys: set JF_PRO_SERVER_KEYS to it."
+            echo "::notice title=New signing key::The server made its signing key, which stays in the Worker. Apps that know an earlier key need this one: name the server in the list again (the control panel's Server page)."
           fi
           if [ -n "$SET_URL" ] && [ "$SET_URL" != "$URL" ]; then
             echo "::warning title=JF_PRO_SERVER_URL::The variable says $SET_URL, but the server is at $URL"
