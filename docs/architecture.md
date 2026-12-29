@@ -75,6 +75,7 @@ through a narrow `ExternalPlayer` interface; see ADR-0010 and ADR-0011.
 | `jf-palette` | Artwork colour extraction in OKLab, Misty theme resolution from one hue, contrast-safe text, baked blurred backdrops | image (or zune-jpeg + png), own OKLab code |
 | `jf-plugin-host` | Load, verify and run WASM plugins; host imports (http, kv, crypto, clock, log); epoch and memory limits; auth-flow state machines; unified search merge | wasmtime LTS (ADR-0003), reqwest |
 | `jf-session` | Queue, shuffle/repeat, history, persistence and restore, media-session state, vendor `ExternalPlayer` routing | |
+| `jf-window` | The mini player's window: every length of its layouts, shapes and sizes, and where it hides at the screen's edge (ADR-0049); shared with `jf-web` | serde |
 | `jf-core` | The app facade: actor loop, `Command` dispatch, snapshot assembly, settings, secrets via `SecretStore` trait | tokio (small runtime), tracing |
 | `jf-ffi` | UniFFI bindings for Swift and Kotlin; C# bindings per ADR-0002 | uniffi |
 | `jf-tokens` | Generated design tokens for Rust (GTK shell) | generated |

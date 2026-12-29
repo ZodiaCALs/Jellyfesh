@@ -20,7 +20,7 @@ final class DrawingContractTests: XCTestCase {
 
     func testLyricsCursorContract() throws {
         let file = try contract("lyrics-cursor.json")
-        XCTAssertEqual(file["version"] as? Int, 1)
+        XCTAssertEqual(file["version"] as? Int, 2)
         var checked = 0
         for case let testCase as [String: Any] in try XCTUnwrap(file["cases"] as? [Any]) {
             let name = testCase["name"] as? String ?? "?"
@@ -28,6 +28,7 @@ final class DrawingContractTests: XCTestCase {
             func uints(_ key: String) -> [UInt32] {
                 ((tl[key] as? [NSNumber]) ?? []).map { $0.uint32Value }
             }
+            let kinds: [String: LyricLineKind] = ["Words": .words, "Dots": .dots, "End": .end]
             let timeline = LyricTimeline(
                 lineStarts: uints("line_starts"),
                 lineEnds: uints("line_ends"),
@@ -35,7 +36,11 @@ final class DrawingContractTests: XCTestCase {
                 segmentLines: uints("segment_lines"),
                 wordOffsets: uints("word_offsets"),
                 wordStarts: uints("word_starts"),
-                wordEnds: uints("word_ends")
+                wordEnds: uints("word_ends"),
+                lineKinds: try XCTUnwrap(tl["line_kinds"] as? [String]).map { try XCTUnwrap(kinds[$0]) },
+                placeStarts: uints("place_starts"),
+                placeLines: uints("place_lines"),
+                placeCurrent: try XCTUnwrap(tl["place_current"] as? [Bool])
             )
             for case let query as [String: Any] in try XCTUnwrap(testCase["queries"] as? [Any]) {
                 let t = try XCTUnwrap(query["t"] as? NSNumber).uint32Value
@@ -48,6 +53,14 @@ final class DrawingContractTests: XCTestCase {
                     timeline.nextChange(t),
                     (query["next_change"] as? NSNumber)?.uint32Value,
                     "\(name): next change after \(t)"
+                )
+                XCTAssertEqual(
+                    timeline.place(t),
+                    LyricPlace(
+                        line: (query["place"] as? NSNumber)?.intValue,
+                        current: try XCTUnwrap(query["current"] as? Bool)
+                    ),
+                    "\(name): place at \(t)"
                 )
                 checked += 1
             }

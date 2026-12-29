@@ -3,7 +3,8 @@
 //! everything it leaves out; and from v0.1.1 (ADR-0039) the font family its
 //! font setting names, and the glass style and Now Playing backdrop the
 //! settings choose, which need Jellyfesh Pro; and the vinyl record (ADR-0038
-//! §4), which needs Pro but no plugin. Lyrics have no glow (ADR-0038 §1).
+//! §4), which needs Pro but no plugin; and the mini player's window (ADR-0049),
+//! with the look's corners and text size. Lyrics have no glow (ADR-0038 §1).
 //! While looks are tried (ADR-0046), the tried glass style and backdrop show
 //! without Pro, and the plugin's look is the one for the tried settings.
 
@@ -55,18 +56,21 @@ pub(crate) fn resolve(
         fluid: (backdrop == NowPlayingBackground::Fluid)
             .then(|| jf_palette::fluid_spec(settings.fluid_motion)),
         vinyl: settings.vinyl && extras.pro,
+        mini_window: settings.mini_player.window(1.0, 1.0, extras.pro),
         ..LookSnapshot::defaults(version)
     };
     let (Some(look), Some(plugin)) = (look, plugin) else {
         return defaults;
     };
+    let corner_scale = look.corner_scale.unwrap_or(defaults.corner_scale);
+    let text_scale = look.text_scale.unwrap_or(defaults.text_scale);
     LookSnapshot {
         version,
-        corner_scale: look.corner_scale.unwrap_or(defaults.corner_scale),
+        corner_scale,
         glass: look.glass.unwrap_or(defaults.glass),
         aurora: look.aurora.unwrap_or(defaults.aurora),
         typeface: look.typeface.map_or(defaults.typeface, typeface),
-        text_scale: look.text_scale.unwrap_or(defaults.text_scale),
+        text_scale,
         density: look.density.map_or(defaults.density, density),
         lyrics_weight: look.lyrics_weight.map_or(defaults.lyrics_weight, weight),
         lyrics_highlight: look.lyrics_highlight.map_or(defaults.lyrics_highlight, highlight),
@@ -84,6 +88,7 @@ pub(crate) fn resolve(
             .font_family
             .and_then(jf_plugin_host::schema::font_name)
             .map(str::to_owned),
+        mini_window: settings.mini_player.window(corner_scale, text_scale, extras.pro),
         ..defaults
     }
 }
@@ -203,6 +208,45 @@ mod tests {
         let none = resolve(None, None, extras(&settings, false), 4);
         assert_eq!(none, LookSnapshot::defaults(4));
         assert!(!none.customized);
+    }
+
+    /// The mini player's window follows the settings and the look's corners and
+    /// text; hiding at the screen's edge needs Pro (ADR-0049).
+    #[test]
+    fn the_mini_players_window_follows_the_settings_and_the_look() {
+        use crate::types::{MiniPlayerLayout, MiniPlayerSettings, MiniPlayerShape, MiniPlayerSize};
+        let settings = Settings {
+            mini_player: MiniPlayerSettings {
+                layout: MiniPlayerLayout::Bar,
+                size: MiniPlayerSize::Large,
+                ..MiniPlayerSettings::default()
+            },
+            ..Settings::default()
+        };
+        let free = resolve(None, None, extras(&settings, false), 1).mini_window;
+        assert_eq!((free.width, free.height), (520.0, 64.0));
+        assert!(
+            !free.hide_at_edge,
+            "the switch is on, and does nothing without Pro"
+        );
+        let pro = resolve(None, None, extras(&settings, true), 1).mini_window;
+        assert!(pro.hide_at_edge);
+        let look = host::Look {
+            corner_scale: Some(0.0),
+            text_scale: Some(1.3),
+            ..host::Look::default()
+        };
+        let looked = resolve(Some(&look), Some("org.x"), extras(&settings, true), 1).mini_window;
+        assert_eq!((looked.corner, looked.text_scale), (0.0, 1.3));
+        let capsule = Settings {
+            mini_player: MiniPlayerSettings {
+                shape: MiniPlayerShape::Capsule,
+                ..settings.mini_player
+            },
+            ..settings
+        };
+        let round = resolve(Some(&look), Some("org.x"), extras(&capsule, true), 1).mini_window;
+        assert_eq!(round.corner, 32.0, "a capsule stays one");
     }
 
     /// The font family comes with the plugin's look: without one (Pro off, or
@@ -341,6 +385,8 @@ mod tests {
             without,
             LookSnapshot {
                 vinyl: true,
+                // Pro's too: Hide at the Screen's Edge (on by default).
+                mini_window: settings.mini_player.window(1.0, 1.0, true),
                 ..LookSnapshot::defaults(5)
             },
             "everything else stays Luminous"
