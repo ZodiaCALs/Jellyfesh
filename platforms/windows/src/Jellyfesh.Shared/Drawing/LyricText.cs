@@ -186,6 +186,17 @@ public readonly record struct WordPart(double Top, double Bottom, double From, d
         return parts;
     }
 
+    /// <summary>
+    /// This part for an edge that is a gradient <paramref name="width"/> wide (Gradual Change): its middle
+    /// goes from half of it before the part to half of it after, so that nothing of the part is lit when
+    /// it begins and all of it when it is over.
+    /// </summary>
+    public WordPart Soft(double width)
+    {
+        var half = IsLeftwards ? -width / 2 : width / 2;
+        return width > 0 ? this with { From = From - half, To = To + half } : this;
+    }
+
     /// <summary>Where the edge is when the word is sung up to <paramref name="progress"/>.</summary>
     public double EdgeAt(double progress)
     {
@@ -205,5 +216,42 @@ public readonly record struct WordPart(double Top, double Bottom, double From, d
         return rest <= 0 || End <= from
             ? (TimeSpan.Zero, TimeSpan.Zero)
             : (remaining * ((from - progress) / rest), remaining * ((End - from) / rest));
+    }
+}
+
+/// <summary>
+/// The text on one side of the edge that moves through a word, or in a step of it when it is a gradient:
+/// drawn in one colour, <paramref name="Share"/> of it the sung one's, from <paramref name="From"/> to
+/// <paramref name="To"/> measured from the edge's middle towards what is still to come.
+/// </summary>
+public readonly record struct EdgeSlice(double From, double To, double Share)
+{
+    /// <summary>A step no wider than this shows no band of its own (epx), and more steps than this show no better.</summary>
+    private const double Step = 3;
+    private const int MostSteps = 12;
+
+    /// <summary>
+    /// The slices of an edge <paramref name="width"/> wide, from what is sung to what is to come: two for a
+    /// sharp edge; else steps between them, small enough to read as one gradient. Each is a copy of the text
+    /// with a clip the compositor moves, so the letters stay crisp at every scale, as a mask over a picture
+    /// of them would not keep them.
+    /// </summary>
+    public static IReadOnlyList<EdgeSlice> Of(double width)
+    {
+        if (!(width > 0.5))
+        {
+            return [new(double.NegativeInfinity, 0, 1), new(0, double.PositiveInfinity, 0)];
+        }
+
+        var steps = Math.Clamp((int)Math.Round(width / Step), 2, MostSteps);
+        var slices = new EdgeSlice[steps + 2];
+        slices[0] = new(double.NegativeInfinity, -width / 2, 1);
+        for (var i = 0; i < steps; i++)
+        {
+            slices[i + 1] = new((-width / 2) + (width * i / steps), (-width / 2) + (width * (i + 1) / steps), 1 - ((i + 0.5) / steps));
+        }
+
+        slices[^1] = new(width / 2, double.PositiveInfinity, 0);
+        return slices;
     }
 }
