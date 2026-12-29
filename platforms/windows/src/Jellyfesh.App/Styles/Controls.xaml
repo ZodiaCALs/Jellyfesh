@@ -42,6 +42,8 @@
     <x:String x:Key="IconChevronUp">M6 15 l6 -6 l6 6</x:String>
     <x:String x:Key="IconChevronRight">M9 6 l6 6 l-6 6</x:String>
     <x:String x:Key="IconInfo">M12 21 a9 9 0 1 0 0 -18 a9 9 0 0 0 0 18 z M12 11 v5 M12 8 h0.01</x:String>
+    <!-- Something that went well (a notice). -->
+    <x:String x:Key="IconDone">M12 21 a9 9 0 1 0 0 -18 a9 9 0 0 0 0 18 z M8 12.4 l2.8 2.8 l5.4 -5.8</x:String>
     <!-- A failure's reason (a source that did not answer), as the web's alert. -->
     <x:String x:Key="IconAlert">M12 4 L21 19.5 H3 Z M12 10 v4.5 M12 17 h0.01</x:String>
     <x:String x:Key="IconMiniPlayer">M4 6 h16 v12 H4 z M12 12 h6 v4 h-6 z</x:String>

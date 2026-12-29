@@ -101,6 +101,9 @@
   <data name="Action_Uninstall" xml:space="preserve">
     <value>Uninstall</value>
   </data>
+  <data name="Notice_Dismiss" xml:space="preserve">
+    <value>Dismiss</value>
+  </data>
   <data name="AiLyrics_Allow" xml:space="preserve">
     <value>Allow</value>
   </data>

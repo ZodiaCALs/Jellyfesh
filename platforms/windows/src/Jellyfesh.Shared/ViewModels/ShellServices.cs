@@ -148,7 +148,7 @@ public enum NotificationSeverity
 
 public sealed record Notification(NotificationSeverity Severity, string Title, string Message);
 
-/// <summary>Short messages shown in an InfoBar: command failures, scan results, errors.</summary>
+/// <summary>Short messages shown at the top of the window, one at a time: command failures, scan results, errors.</summary>
 public sealed partial class NotificationsViewModel(ILocalizer l) : ObservableObject
 {
     private const int MaxShown = 3;

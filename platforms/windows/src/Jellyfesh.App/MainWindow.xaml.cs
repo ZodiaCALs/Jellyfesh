@@ -227,8 +227,10 @@ public sealed partial class MainWindow : Window
         _noticeTimer.Tick += (_, _) =>
         {
             _noticeTimer.Stop();
-            Notice.IsOpen = false;
+            DismissNotice();
         };
+        Notice.ButtonPressed += (_, _) => DismissNotice();
+        GatheringNotice.ButtonPressed += (_, _) => _vm.Gathering.CancelCommand.Execute(null);
 
         _vm.ThemeChanged += ApplyTheme;
         _vm.PropertyChanged += OnAppPropertyChanged;
@@ -548,7 +550,7 @@ public sealed partial class MainWindow : Window
 
         AppTitleBar.Visibility = Visibility.Collapsed;
         ShellGrid.Visibility = Visibility.Collapsed;
-        Notice.IsOpen = false;
+        DismissNotice();
         Compact.Visibility = Visibility.Visible;
         Compact.SetShown(true);
         SetTitleBar(Compact.DragRegion);
@@ -1263,11 +1265,15 @@ public sealed partial class MainWindow : Window
 
     private void ShowGathering()
     {
-        GatheringNotice.Message = _vm.Gathering.Text;
-        GatheringNotice.IsOpen = _vm.Gathering.IsShown;
+        if (_vm.Gathering.IsShown)
+        {
+            GatheringNotice.ShowWork(_vm.Gathering.Text);
+        }
+        else
+        {
+            GatheringNotice.Hide();
+        }
     }
-
-    private void OnGatheringCancel(object sender, RoutedEventArgs e) => _vm.Gathering.CancelCommand.Execute(null);
 
     private void GoBack()
     {
@@ -1444,7 +1450,7 @@ public sealed partial class MainWindow : Window
         var items = _vm.Notifications.Items;
         if (items.Count == 0)
         {
-            Notice.IsOpen = false;
+            Notice.Hide();
             _shownNotice = null;
             return;
         }
@@ -1456,16 +1462,7 @@ public sealed partial class MainWindow : Window
         }
 
         _shownNotice = latest;
-        Notice.Title = latest.Title;
-        Notice.Message = latest.Message;
-        Notice.Severity = latest.Severity switch
-        {
-            NotificationSeverity.Success => InfoBarSeverity.Success,
-            NotificationSeverity.Warning => InfoBarSeverity.Warning,
-            NotificationSeverity.Error => InfoBarSeverity.Error,
-            _ => InfoBarSeverity.Informational,
-        };
-        Notice.IsOpen = true;
+        Notice.Show(latest);
 
         // Good news fades on its own; problems stay until dismissed.
         _noticeTimer.Stop();
@@ -1476,7 +1473,8 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private void OnNoticeClosed(InfoBar sender, InfoBarClosedEventArgs args)
+    /// <summary>The notice shown goes, and the one before it comes back if it was not dismissed (OnNotificationsChanged).</summary>
+    private void DismissNotice()
     {
         if (_shownNotice is { } shown)
         {

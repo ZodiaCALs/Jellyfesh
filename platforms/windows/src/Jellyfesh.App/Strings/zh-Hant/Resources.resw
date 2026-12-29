@@ -101,6 +101,9 @@
   <data name="Action_Uninstall" xml:space="preserve">
     <value>解除安裝</value>
   </data>
+  <data name="Notice_Dismiss" xml:space="preserve">
+    <value>關閉</value>
+  </data>
   <data name="AiLyrics_Allow" xml:space="preserve">
     <value>允許</value>
   </data>
