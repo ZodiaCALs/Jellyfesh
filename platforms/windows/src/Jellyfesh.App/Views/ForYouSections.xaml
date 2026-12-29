@@ -75,6 +75,7 @@
                             AutomationProperties.Name="{x:Bind Title}"
                             IsItemClickEnabled="True"
                             ItemClick="OnItemClick"
+                            ItemContainerStyle="{StaticResource JfGridTileStyle}"
                             ItemTemplateSelector="{StaticResource Tiles}"
                             ItemsSource="{x:Bind Shelf.Items}"
                             Loaded="OnListLoaded"
