@@ -594,13 +594,13 @@ fun SectionHeader(text: String, modifier: Modifier = Modifier, style: TextStyle 
 }
 
 /**
- * What stands at a heading's end, [height] high: a button's target is higher than that and reaches past
- * the line, so a heading stands as far under what is above it with a button as without.
+ * What stands at a heading's end: a button is higher than the line and reaches past it, so a heading
+ * stands as far under what is above it with a button as without.
  */
 @Composable
-fun HeadingAction(height: Dp = 28.dp, action: @Composable RowScope.() -> Unit) {
+fun HeadingAction(action: @Composable RowScope.() -> Unit) {
     Row(
-        Modifier.height(height).wrapContentHeight(unbounded = true),
+        Modifier.height(28.dp).wrapContentHeight(unbounded = true),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         content = action,
@@ -625,7 +625,7 @@ fun ScreenTitle(title: String, modifier: Modifier = Modifier, subtitle: String? 
             JfText(title, style = JfType.pageTitle(size), maxLines = 2, modifier = Modifier.returnFocusTitle().semantics { heading() })
             if (subtitle != null) JfText(subtitle, style = JfType.small, color = colors.ink70, maxLines = 2)
         }
-        HeadingAction(36.dp, actions)
+        HeadingAction(actions)
     }
 }
 

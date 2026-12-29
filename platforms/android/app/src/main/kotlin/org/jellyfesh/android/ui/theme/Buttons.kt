@@ -165,10 +165,10 @@ private fun IconFace(
             Modifier
                 .requiredSize(kind.circle)
                 .pressScale(interaction, alpha = if (enabled) 1f else DISABLED_ALPHA)
+                .focusRing(interaction)
                 .standsOn(ground, on)
                 .background(if (on) colors.accentSoft else Color.Transparent, CircleShape)
-                .background(pointed(pressed, hovered), CircleShape)
-                .focusRing(interaction),
+                .background(pointed(pressed, hovered), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             JfIcon(icon, ink, size = kind.icon)
@@ -387,8 +387,8 @@ fun JfButton(
             Modifier
                 .then(if (menu) Modifier.widthIn(max = WIDEST_CHOICE) else Modifier)
                 .pressScale(interaction, 0.96f, if (enabled) 1f else DISABLED_ALPHA)
-                .then(surface)
                 .focusRing(interaction)
+                .then(surface)
                 .padding(horizontal = size.sides, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
@@ -520,6 +520,7 @@ private fun Choice(
     ) {
         Box(
             Modifier
+                .focusRing(interaction)
                 .then(
                     if (chosen) {
                         Modifier.jfShadow(1, CircleShape).background(colors.cloud, CircleShape).border(1.dp, colors.glassEdgeSoft, CircleShape)
@@ -527,7 +528,6 @@ private fun Choice(
                         Modifier.background(pointed(pressed, hovered), CircleShape)
                     },
                 )
-                .focusRing(interaction)
                 .padding(horizontal = if (icon != null) 12.dp else kind.sides),
             contentAlignment = Alignment.Center,
         ) {
