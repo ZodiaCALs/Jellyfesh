@@ -27,6 +27,7 @@ const KINDS: [selector: string, kind: Kind][] = [
   ['.pill.small', { height: 28, side: [12, 12], words: 12, icon: 16 }],
   ['.pill.on-stage', { height: 40, side: [18, 18], wide: 96, words: 13, icon: 18 }],
   ['.pill', { height: 36, side: [18, 18], wide: 96, words: 13, icon: 18 }],
+  ['.chip.small', { height: 28, side: [12, 12], words: 12, icon: 16 }],
   ['.chip', { height: 36, side: [14, 14], words: 13, icon: 18 }],
   // A place in the top bar.
   ['.place-button', { height: 36, side: [12, 12], words: 13, icon: 18, light: true }],
@@ -37,7 +38,8 @@ const KINDS: [selector: string, kind: Kind][] = [
   ['.mini > .open', { height: 52 }],
   ['.icon-button.in-row.heart', { height: 32, icon: 18, touchIcon: 20 }],
   ['.icon-button.in-row', { height: 28, icon: 18, touchIcon: 20 }],
-  ['.icon-button.in-mini', { height: 32, icon: 18, touchIcon: 20 }],
+  // As large as the mini player's window gives it.
+  ['.icon-button.in-mini', { height: 0 }],
   ['.icon-button.in-page', { height: 36, icon: 20 }],
   ['.icon-button.in-bar', { height: 40, icon: 22 }],
   ['.icon-button', { height: 44, icon: 24 }],
@@ -52,6 +54,8 @@ const KINDS: [selector: string, kind: Kind][] = [
 const ROWS: [selector: string, radius: number][] = [
   // Home's compact rows, and Play over a row's cover.
   ['.compact .main, .compact .cover-play', 0],
+  // The mini player's cover, which opens Jellyfesh.
+  ['.mini button.cover', 0],
   ['.nav-item, nav.tabs > button', 12],
   ['.row .main, .entry .main', 8],
   ['.card > .open', 16],
@@ -91,6 +95,8 @@ export async function audit(page: Page, { corners = 1 }: { corners?: number } = 
         const view = root.defaultView!;
         const css = (element: Element, pseudo?: string) => view.getComputedStyle(element, pseudo);
         const finger = view.matchMedia('(pointer: coarse)').matches;
+        /** The look's text size: a control's words grow with it. */
+        const text = px(css(root.documentElement).getPropertyValue('--jf-text-scale')) || 1;
 
         /** Laid out and drawn, or drawn once it is pointed at (a row's More). */
         const drawn = (element: Element) => {
@@ -177,7 +183,7 @@ export async function audit(page: Page, { corners = 1 }: { corners?: number } = 
             if (icon && size && !near(icon.width, size)) wrong(button, `its icon ${size} px, not ${icon.width.toFixed(1)}`);
             continue;
           }
-          if (kind.words && !near(px(style.fontSize), kind.words, 0.1)) wrong(button, `its words ${kind.words} px, not ${style.fontSize}`);
+          if (kind.words && !near(px(style.fontSize), kind.words * text, 0.1)) wrong(button, `its words ${kind.words * text} px, not ${style.fontSize}`);
           const light = kind.light && !button.hasAttribute('aria-current');
           if (kind.words && style.fontWeight !== '600' && !light && !button.closest('.chips')) wrong(button, `its words semibold, not ${style.fontWeight}`);
           if (kind.side && !(near(px(style.paddingLeft), kind.side[0]) && near(px(style.paddingRight), kind.side[1])))
