@@ -38,9 +38,9 @@ struct ShellLayout: Equatable {
     /// The icon rail: the same panel, as wide as a 44 pt target and its margins.
     static let railWidth: CGFloat = 68
 
-    /// The sidebar's rows: the web's 42 pt, lower in a window with no room for all of them. From
-    /// 36 pt on the list scrolls instead.
-    static let rowHeights: ClosedRange<CGFloat> = 36...42
+    /// The sidebar's rows: the web's 42 pt, lower in a window with no room for all of them. At 35 pt
+    /// the twelve of them fit in the lowest window; with more (a scan's progress) the list scrolls.
+    static let rowHeights: ClosedRange<CGFloat> = 35...42
     /// The rail's circles in the same way, the largest that all fit.
     static let railCircles: [CircleSize] = [.large, .bar, .page]
 

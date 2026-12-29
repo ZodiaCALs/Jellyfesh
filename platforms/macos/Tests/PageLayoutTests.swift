@@ -47,7 +47,9 @@ final class PlacesLayoutTests: XCTestCase {
         XCTAssertEqual(rows(760), 42, "the window the app opens with")
         XCTAssertEqual(rows(684), 39)
         XCTAssertLessThanOrEqual(153 + 12 * rows(684), 684 - 52, "every place shows")
-        XCTAssertEqual(rows(600), 36, "the lowest window: from here the list scrolls")
+        XCTAssertEqual(rows(628), 35, "the lowest window")
+        XCTAssertLessThanOrEqual(153 + 12 * rows(628), 628 - 52)
+        XCTAssertEqual(rows(500), 35, "from here the list would scroll")
         XCTAssertEqual(rows(2000), 42)
         XCTAssertEqual(ShellLayout.rowHeight(rows: 0, other: 0, height: 100), 42)
     }
