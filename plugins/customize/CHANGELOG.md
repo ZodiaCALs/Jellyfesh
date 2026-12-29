@@ -1,5 +1,15 @@
 # Changelog: Customize plugin
 
+## 0.0.9 (Jellyfesh v0.1.2)
+
+* Shortcut Keys: a key of your own, or none, for each of the app's commands
+  (Play or Pause, Next Song, Lyrics, Open Mini Player, Search…), recorded in
+  the desktop apps and in Jellyfesh Web (plugin API 1.7, settings schema
+  profile 1.7's `"format": "shortcut"`; ADR-0052). Left alone, each app keeps
+  the keys it has.
+* The setting for the bar in the window is called Player Bar (it was
+  Mini-Player); its choices stay as they were.
+
 ## 0.0.8 (Jellyfesh v0.1.1, 2026-12-19)
 
 * Typeface takes any font installed on the device as well as System,

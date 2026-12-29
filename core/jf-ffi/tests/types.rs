@@ -390,6 +390,56 @@ fn the_mini_players_window_crosses_the_ffi() {
     );
 }
 
+/// The shortcut keys over the FFI (ADR-0052): a Look from an app built before them has none, every
+/// command, group and reason crosses both ways, and a key press may say only what is held.
+#[test]
+fn shortcut_keys_cross_the_ffi() {
+    let look = LookSnapshot::from(common::look());
+    assert_eq!(look.shortcuts.len(), 3);
+    assert_eq!(look.shortcuts[0].command, ShortcutCommand::Like);
+    assert_eq!(look.shortcuts[0].chords[0].caps, ["⌃", "⇧", "⌘", "K"]);
+    assert_eq!(jf::LookSnapshot::from(look.clone()), common::look());
+    let mut json = serde_json::to_value(&look).unwrap();
+    assert!(json.as_object_mut().unwrap().remove("shortcuts").is_some());
+    let old: LookSnapshot = serde_json::from_value(json).unwrap();
+    assert!(old.shortcuts.is_empty());
+
+    for command in jf::ShortcutCommand::ALL {
+        check::<jf::ShortcutCommand, ShortcutCommand>(command);
+        check::<jf::ShortcutGroup, ShortcutGroup>(command.group());
+        // The same name everywhere: play_pause in a plugin's schema, PlayPause here.
+        let name = format!("{:?}", ShortcutCommand::from(command));
+        assert_eq!(name.to_lowercase(), command.id().replace('_', ""));
+    }
+    for reason in [
+        jf::ShortcutRefusal::UnknownKey,
+        jf::ShortcutRefusal::TextEditing,
+        jf::ShortcutRefusal::Navigation,
+        jf::ShortcutRefusal::System,
+        jf::ShortcutRefusal::Browser,
+        jf::ShortcutRefusal::App,
+    ] {
+        check::<jf::ShortcutRefusal, ShortcutRefusal>(reason);
+    }
+    for choice in common::shortcut_choices() {
+        check::<jf::ShortcutChoice, ShortcutChoice>(choice);
+    }
+    for answer in common::shortcut_answers() {
+        check::<jf::ShortcutAnswer, ShortcutAnswer>(answer);
+    }
+    for row in common::shortcut_rows() {
+        check::<jf::ShortcutRow, ShortcutRow>(row);
+    }
+    let press: ShortcutChoice =
+        serde_json::from_str(r#"{ "type": "Press", "key": { "ctrl": true, "key": "k" } }"#).unwrap();
+    let key = PressedKey {
+        ctrl: true,
+        key: "k".into(),
+        ..PressedKey::default()
+    };
+    assert_eq!(press, ShortcutChoice::Press { key });
+}
+
 /// The looks of v0.1.1 (ADR-0039) over the FFI: a Look and a Theme from an app built before
 /// them read with the defaults, the glass recipe's tint comes back as the core's key, and the
 /// Fluid backdrop's colours pack as 0xRRGGBBAA.
@@ -754,6 +804,15 @@ fn contract() -> String {
     }
     for edit in name_picker_edits() {
         add("TemplateEdit", &TemplateEdit::from(edit));
+    }
+    for row in common::shortcut_rows() {
+        add("ShortcutRow", &ShortcutRow::from(row));
+    }
+    for choice in common::shortcut_choices() {
+        add("ShortcutChoice", &ShortcutChoice::from(choice));
+    }
+    for answer in common::shortcut_answers() {
+        add("ShortcutAnswer", &ShortcutAnswer::from(answer));
     }
 
     let mut out = String::from("{\n");

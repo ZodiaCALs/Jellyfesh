@@ -25,8 +25,8 @@ use crate::api::{CoreListener, JellyfeshCore};
 use crate::error::CoreFfiError;
 use crate::secrets::{SecretStore, SecretStoreError};
 use crate::types::{
-    AlbumSort, CoreConfig, Event, LyricTimeline, MiniWindow, StoreEntitlement, TemplateEdit, TrackQuery,
-    TrackRef, WindowRect, WindowScreen,
+    AlbumSort, CoreConfig, Event, LyricTimeline, MiniWindow, PressedKey, ShortcutChoice, ShortcutCommand,
+    StoreEntitlement, TemplateEdit, TrackQuery, TrackRef, WindowRect, WindowScreen,
 };
 
 /// Receives each event as JSON. `event_json` is valid only during the call.
@@ -437,6 +437,26 @@ struct ArtworkArgs {
     size_px: u32,
 }
 
+#[derive(serde::Deserialize)]
+struct ShortcutArgs {
+    press: PressedKey,
+    typing: bool,
+}
+
+#[derive(serde::Deserialize)]
+struct PluginShortcutsArgs {
+    plugin: String,
+    settings_json: String,
+}
+
+#[derive(serde::Deserialize)]
+struct ChooseShortcutArgs {
+    plugin: String,
+    settings_json: String,
+    command: ShortcutCommand,
+    choice: ShortcutChoice,
+}
+
 /// Defines one query function per line: `name(Args) => |core, args| call`.
 macro_rules! queries {
     ($($(#[$doc:meta])* $name:ident($args:ty) => |$core:ident, $a:pat_param| $call:expr;)*) => {
@@ -509,6 +529,15 @@ queries! {
     jf_core_localized_settings_schema(SchemaArgs) => |core, a| core.localized_settings_schema(a.plugin, a.language);
     /// `{"url", "size_px"}` → path or null (an `Artwork` event follows when null).
     jf_core_source_artwork(ArtworkArgs) => |core, a| core.source_artwork(a.url, a.size_px);
+    /// `{"press": PressedKey, "typing"}` → `ShortcutCommand` or null (ADR-0052).
+    jf_core_shortcut_for(ShortcutArgs) => |core, a| core.shortcut_for(a.press, a.typing);
+    /// `{"plugin", "settings_json"}` → `[ShortcutRow]`.
+    jf_core_plugin_shortcuts(PluginShortcutsArgs) => |core, a| core.plugin_shortcuts(a.plugin, a.settings_json);
+    /// `{"plugin", "settings_json", "command": ShortcutCommand, "choice": ShortcutChoice}` →
+    /// `ShortcutAnswer`. The form makes the changes in it.
+    jf_core_choose_shortcut(ChooseShortcutArgs) => |core, a| {
+        core.choose_shortcut(a.plugin, a.settings_json, a.command, a.choice)
+    };
 }
 
 /// Defines one function without a core per line, `name(argument: Type, …) => call`: the arguments
