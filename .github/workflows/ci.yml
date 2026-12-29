@@ -15,7 +15,7 @@ on:
         type: string
         default: ""
       pictures:
-        description: "Print small copies of these pictures into the log of the Mac app's and windows-smoke's jobs: file names with *, separated by commas (tools/ci/pictures.py)"
+        description: "Print small copies of these pictures into the log of the Mac app's, windows-smoke's and the Android app's jobs: file names with *, separated by commas (tools/ci/pictures.py)"
         type: string
         default: ""
 
@@ -622,6 +622,13 @@ jobs:
         run: >-
           ./gradlew :app:testDebugUnitTest --tests org.jellyfesh.android.ScreenshotTest
           -Pjellyfesh.screenshots="$RUNNER_TEMP/android-screenshots"
+      - name: Small copies of the chosen screenshots in this log (sample data)
+        if: always() && inputs.pictures != ''
+        run: |
+          python3 -m pip install --quiet --break-system-packages pillow
+          python3 tools/ci/pictures.py print "$RUNNER_TEMP/android-screenshots" "$PICTURES"
+        env:
+          PICTURES: ${{ inputs.pictures }}
       - name: Keep the screenshots (sample data)
         if: always()
         uses: actions/upload-artifact@v7
