@@ -138,7 +138,7 @@ struct AppleMusicView: View {
                             appleMusic.turnOff()
                             router.back()
                         }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.pill)
                         Spacer(minLength: 0)
                     }
                     .padding(.top, Tokens.Space.s4)
@@ -151,6 +151,7 @@ struct AppleMusicView: View {
             .pagePadding()
             .frame(maxWidth: 1100, alignment: .leading)
         }
+        .clearScrollTrack()
         .navigationTitle(Text(verbatim: AppleMusicStore.name))
         .task(id: text) {
             // Searches after a short pause in typing.

@@ -1,6 +1,7 @@
 package org.jellyfesh.android.ui.library
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -19,7 +21,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,6 +37,8 @@ import org.jellyfesh.android.R
 import org.jellyfesh.android.images.ArtKey
 import org.jellyfesh.android.ui.LocalChromePadding
 import org.jellyfesh.android.ui.LocalWindowWidthDp
+import org.jellyfesh.android.ui.theme.ButtonKind
+import org.jellyfesh.android.ui.theme.Ground
 import org.jellyfesh.android.ui.theme.PillTabs
 import org.jellyfesh.android.ui.actions.TrackTarget
 import org.jellyfesh.android.ui.actions.rememberHeart
@@ -65,7 +68,6 @@ import org.jellyfesh.android.ui.data.rememberPagedSource
 import org.jellyfesh.android.ui.data.rememberQuery
 import org.jellyfesh.android.ui.nav.LocalNav
 import org.jellyfesh.android.ui.theme.ButtonStyle
-import org.jellyfesh.android.ui.theme.ChipButton
 import org.jellyfesh.android.ui.theme.Jf
 import org.jellyfesh.android.ui.theme.JfButton
 import org.jellyfesh.android.ui.theme.JfSwitch
@@ -117,7 +119,7 @@ fun LibraryScreen(chosen: LibrarySection, state: CoreState) {
     val nav = LocalNav.current
     val sections = LookPlaces.librarySections(Jf.look)
     val section = LookPlaces.shown(chosen, sections)
-    val phone = !Layout.usesSidebar(LocalWindowWidthDp.current)
+    val phone = !Layout.isWide(LocalWindowWidthDp.current)
     val header: LibraryHeader = { actions ->
         Column(Modifier.windowInsetsPadding(WindowInsets.statusBars)) {
             if (phone) {
@@ -199,8 +201,8 @@ private fun DownloadsPage(state: CoreState, header: LibraryHeader) {
             item(key = "play") {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        JfButton(stringResource(R.string.action_play), { DownloadsModel.play(downloads, shuffle = false)?.let(graph::send) }, style = ButtonStyle.Accent, icon = R.drawable.ic_play, pill = true)
-                        JfButton(stringResource(R.string.action_shuffle), { DownloadsModel.play(downloads, shuffle = true)?.let(graph::send) }, icon = R.drawable.ic_shuffle, pill = true)
+                        JfButton(stringResource(R.string.action_play), { DownloadsModel.play(downloads, shuffle = false)?.let(graph::send) }, style = ButtonStyle.Accent, icon = R.drawable.ic_play)
+                        JfButton(stringResource(R.string.action_shuffle), { DownloadsModel.play(downloads, shuffle = true)?.let(graph::send) }, icon = R.drawable.ic_shuffle)
                     }
                     val used = stringResource(R.string.downloads_used, Formatter.formatFileSize(context, downloads.bytesUsed))
                     JfText("${pluralStringResource(R.plurals.count_songs, songs, songs)} · $used", style = JfType.small, color = Jf.colors.ink70)
@@ -226,7 +228,7 @@ private fun DownloadsPage(state: CoreState, header: LibraryHeader) {
                             null,
                             listOf(SheetAction(removeLabel, R.drawable.ic_trash, destructive = true) { askToRemove(title, albumMessage, album.items) }),
                         )
-                    }, size = 40.dp, iconSize = 20.dp)
+                    }, ground = Ground.Card)
                 })
             }
             itemsIndexed(album.items, key = { _, it -> "done-${it.id}" }) { index, item ->
@@ -285,9 +287,9 @@ private fun DownloadProgressRow(item: DownloadItem, send: (Command) -> Long, ret
             }
         }
         if (progress is DownloadProgress.Failed) {
-            JfButton(stringResource(R.string.downloads_try_again), { retry(DownloadsModel.retry(item)) }, style = ButtonStyle.Quiet)
+            JfButton(stringResource(R.string.downloads_try_again), { retry(DownloadsModel.retry(item)) }, kind = ButtonKind.Small)
         }
-        JfIconButton(R.drawable.ic_close, stringResource(R.string.action_cancel), { send(DownloadsModel.cancel(item)) }, size = 40.dp, iconSize = 18.dp)
+        JfIconButton(R.drawable.ic_close, stringResource(R.string.action_cancel), { send(DownloadsModel.cancel(item)) })
     }
 }
 
@@ -409,7 +411,7 @@ typealias LibraryHeader = @Composable (actions: @Composable RowScope.() -> Unit)
 @Composable
 private fun SortButton(title: String, field: String, descending: Boolean, onClick: () -> Unit) {
     val spoken = listOfNotNull(title, field, stringResource(R.string.sort_descending).takeIf { descending }).joinToString(", ")
-    ChipButton(R.drawable.ic_sort, field, onClick, description = spoken)
+    JfButton(field, onClick, icon = R.drawable.ic_sort, menu = true, description = spoken)
 }
 
 /**
@@ -572,17 +574,27 @@ private fun SongsList(state: CoreState, header: LibraryHeader) {
     }
 }
 
-/** Play and Shuffle, side by side. */
+/** From this width a page's header stands at its start and its buttons keep their own width. */
+internal val WIDE_PAGE = 600.dp
+
+/**
+ * Play and Shuffle side by side: across a phone, and as wide as their words from [WIDE_PAGE], where the
+ * page has room. [centred] is for a page whose header is in the middle.
+ */
 @Composable
-fun PlayButtons(onPlay: () -> Unit, onShuffle: () -> Unit, modifier: Modifier = Modifier, extra: (@Composable () -> Unit)? = null) {
-    Row(
-        modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        JfButton(stringResource(R.string.action_play), onPlay, style = ButtonStyle.Accent, icon = R.drawable.ic_play, modifier = Modifier.weight(1f), pill = true)
-        JfButton(stringResource(R.string.action_shuffle), onShuffle, icon = R.drawable.ic_shuffle, modifier = Modifier.weight(1f), pill = true)
-        extra?.invoke()
+fun PlayButtons(onPlay: () -> Unit, onShuffle: () -> Unit, modifier: Modifier = Modifier, centred: Boolean = false, extra: (@Composable () -> Unit)? = null) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val wide = maxWidth >= WIDE_PAGE
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, if (centred) Alignment.CenterHorizontally else Alignment.Start),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val share = if (wide) Modifier.widthIn(min = 128.dp) else Modifier.weight(1f)
+            JfButton(stringResource(R.string.action_play), onPlay, share, ButtonStyle.Accent, icon = R.drawable.ic_play)
+            JfButton(stringResource(R.string.action_shuffle), onShuffle, share, icon = R.drawable.ic_shuffle)
+            extra?.invoke()
+        }
     }
 }
 
@@ -608,7 +620,7 @@ private fun PlaylistsList(state: CoreState, header: LibraryHeader) {
         item(key = "new") {
             Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 JfButton(newLabel, playlistActions::create, icon = R.drawable.ic_add)
-                JfButton(stringResource(R.string.action_import_playlist), transfer.import, style = ButtonStyle.Quiet, icon = R.drawable.ic_import)
+                JfButton(stringResource(R.string.action_import_playlist), transfer.import, icon = R.drawable.ic_import)
             }
         }
         when (val p = playlists) {
@@ -683,7 +695,7 @@ private fun FavouritesList(state: CoreState, header: LibraryHeader) {
                 onPlay = { graph.send(Command.PlayCollection(CollectionRef.Favorites, 0, false)) },
                 onShuffle = { graph.send(Command.PlayCollection(CollectionRef.Favorites, 0, true)) },
                 // Radio (v0.1.0, ADR-0035): songs like the liked ones, here and in the sources.
-                extra = { JfButton(stringResource(R.string.radio), { graph.send(Command.StartRadio) }, icon = R.drawable.ic_radio, pill = true) },
+                extra = { JfButton(stringResource(R.string.radio), { graph.send(Command.StartRadio) }, icon = R.drawable.ic_radio) },
             )
         }
         pagedStates(favourites, R.drawable.ic_heart, R.string.favourites_empty_title, R.string.favourites_empty_body)

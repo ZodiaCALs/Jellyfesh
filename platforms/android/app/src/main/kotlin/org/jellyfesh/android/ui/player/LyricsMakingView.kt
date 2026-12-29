@@ -122,7 +122,7 @@ fun LyricsMakingCard(step: LyricsMaking, lyrics: LyricsSnapshot?, modifier: Modi
                     JfText(stageText(step.stage), style = JfType.body, color = colors.ink90)
                 }
                 step.progress?.let { ProgressTrack(it) }
-                JfButton(stringResource(R.string.action_cancel), { graph.send(Command.CancelLyrics(step.job)) }, style = ButtonStyle.Quiet)
+                JfButton(stringResource(R.string.action_cancel), { graph.send(Command.CancelLyrics(step.job)) })
             }
             is LyricsMaking.Failed -> {
                 Note(stringResource(R.string.ai_failed, step.message))
@@ -135,7 +135,7 @@ fun LyricsMakingCard(step: LyricsMaking, lyrics: LyricsSnapshot?, modifier: Modi
             is LyricsMaking.DownloadingModel -> {
                 Note(stringResource(R.string.ai_downloading_model, step.name, (step.fraction * 100).toInt()))
                 ProgressTrack(step.fraction)
-                JfButton(stringResource(R.string.action_cancel), { graph.send(Command.CancelSpeechModelDownload(step.id)) }, style = ButtonStyle.Quiet)
+                JfButton(stringResource(R.string.action_cancel), { graph.send(Command.CancelSpeechModelDownload(step.id)) })
             }
             LyricsMaking.SignIn -> {
                 Note(stringResource(R.string.ai_need_key))

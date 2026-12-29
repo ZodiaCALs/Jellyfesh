@@ -304,6 +304,8 @@ data class LookSnapshot(
     val fluid: FluidSpec? = null,
     /** Now Playing's artwork as a turning record (ADR-0038 §4): the Vinyl setting while Pro is active. */
     val vinyl: Boolean = false,
+    /** The mini player's window (ADR-0049), from its settings and this look's corners and text size. */
+    val miniWindow: MiniWindow = MiniWindow.Default,
 ) {
     companion object {
         /** The Luminous defaults (`LookSnapshot::defaults`), before the core's first Look slice. */

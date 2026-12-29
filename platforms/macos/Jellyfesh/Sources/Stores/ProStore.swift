@@ -1,8 +1,9 @@
 // Jellyfesh Pro (ADR-0021, ADR-0032; docs/ui.md "The Pro sheet"): the `Pro` slice, the Pro sheet that
-// any Pro action opens while Pro is inactive, codes, and in the Mac App Store build Buy and Restore
-// Purchases. Where Pro comes from is the core's decision: the app reports what the App Store says
+// any Pro action opens while Pro is inactive, codes, the offer to sign this Mac in with the Pro server
+// (ADR-0054; docs/sign-in-this-device.md), and in the Mac App Store build Buy and Restore Purchases.
+// Where Pro comes from is the core's decision: the app reports what the App Store says
 // (StoreKitPurchases, behind ProPurchasing) and sends the codes typed; the core checks them against
-// the owner's list.
+// the owner's list, and signs this Mac in only once the person said so.
 
 import Foundation
 import Observation
@@ -25,6 +26,12 @@ final class ProStore {
     private(set) var sheetWindow: SheetWindow = .main
     /// Enter Code… is open.
     var codeEntryShown = false
+    /// Sign In This Device is open.
+    private(set) var signInShown = false
+    /// The offer it shows: the last there was, so that it keeps its words while it closes.
+    private(set) var offer: ProSignInInfo?
+    /// The offer was closed, and the core has not answered that yet: it opens by itself once.
+    private var offerClosed = false
     /// A code was sent and the core has not answered yet: Activate reads "Checking…".
     private(set) var activating = false
     /// Why the last code command failed, when it failed as a command (the core words a refused
@@ -37,6 +44,12 @@ final class ProStore {
     /// Why the last purchase or restore did not go through.
     private(set) var storeFailure: String?
 
+    /// What opens once the sheet that closes has gone: a window shows one sheet at a time.
+    private enum Following {
+        case codeEntry, signIn
+    }
+
+    @ObservationIgnored private var following: Following?
     @ObservationIgnored private var sentCodeVersion: UInt64?
     @ObservationIgnored private var purchasing: ProPurchasing?
 
@@ -45,18 +58,40 @@ final class ProStore {
         self.tracker = tracker
     }
 
-    func apply(_ state: ProState) {
-        self.state = state
+    /// True when a code just entered, or this Mac just signed in, turned Pro on: the app says so once.
+    @discardableResult
+    func apply(_ state: ProState) -> Bool {
+        var turnedOn = false
         if state.active {
             // Nothing is left to sell.
             sheetShown = false
+        }
+        if let offer = state.signIn { self.offer = offer }
+        if state.signIn?.prompt != true { offerClosed = false }
+        if signInShown {
+            if state.signIn == nil {
+                // Signed in, or there is nothing to sign in with any more.
+                signInShown = false
+                turnedOn = state.active && !self.state.active
+            } else if state.signIn?.codeNeeded == true {
+                // Entering the code again signs this Mac in.
+                following = .codeEntry
+                putOffSignIn()
+            }
         }
         if let sent = sentCodeVersion, state.version > sent, !state.entering {
             // The core answered the code: kept, or with the reason it was refused.
             activating = false
             sentCodeVersion = nil
-            if state.codeRefusal == nil, state.code != nil { codeEntryShown = false }
+            if state.codeRefusal == nil, state.code != nil {
+                turnedOn = state.active
+                // A code that is kept turns Pro on only once this Mac may sign in with it.
+                if codeEntryShown, !state.active, state.signIn != nil { following = .signIn }
+                codeEntryShown = false
+            }
         }
+        self.state = state
+        return turnedOn
     }
 
     var isActive: Bool { state.active }
@@ -112,6 +147,53 @@ final class ProStore {
             sheetWindow = window
         }
         codeEntryShown = true
+    }
+
+    /// Enter Code or Sign In This Device has gone from the window.
+    func sheetGone() {
+        let next = following
+        following = nil
+        switch next {
+        case .codeEntry?: startCodeEntry()
+        case .signIn?: showSignIn()
+        case nil: break
+        }
+    }
+
+    // MARK: Sign In This Device (ADR-0054)
+
+    /// The offer is to open by itself: the core says that the person has not seen it.
+    var offersItself: Bool {
+        guard let offer = state.signIn, offer.prompt, !offer.codeNeeded else { return false }
+        return !offerClosed && !signInShown && !sheetShown && !codeEntryShown
+    }
+
+    /// Opens Sign In This Device: by itself, and with Sign In This Device… in Settings and the Pro sheet
+    /// (Enter Code instead once the code has gone from the keychain).
+    func showSignIn(in window: SheetWindow? = nil) {
+        guard let offer = state.signIn else { return }
+        if let window {
+            sheetWindow = window
+        }
+        if offer.codeNeeded {
+            startCodeEntry()
+        } else {
+            signInShown = true
+        }
+    }
+
+    /// The person agreed: the core signs this Mac in, and the dialog closes once it has.
+    func signInDevice() {
+        guard let offer = state.signIn, !offer.signingIn else { return }
+        // The dialog says why it failed (`ProSignInInfo.refusal`); the command says the same.
+        tracker.watch(client.send(.signInDevice)) { _ in }
+    }
+
+    /// Not Now, and closing the dialog in any other way: it doesn't open by itself again.
+    func putOffSignIn() {
+        signInShown = false
+        offerClosed = true
+        tracker.watch(client.send(.putOffSignIn)) { _ in }
     }
 
     // MARK: The App Store
@@ -173,6 +255,8 @@ final class ProStore {
 
 /// Pro's words (docs/ui.md "AI Lyrics, Customize and Pro", "Settings › Extensions"; ADR-0032 §5).
 enum ProText {
+    static let name = "Jellyfesh Pro"
+
     /// The line under Jellyfesh Pro in Settings: where Pro comes from, what the code's checks said,
     /// or what Pro holds. "Today" is `calendar`'s day of `now`.
     static func status(_ state: ProState, now: Date = Date(), calendar: Calendar = .current) -> String {
@@ -183,6 +267,10 @@ enum ProText {
         }
         guard let code = state.code else {
             return String(localized: "AI Lyrics, AI Sorting and Customize are part of Jellyfesh Pro.")
+        }
+        // Whatever the last check said: signing in is what turns it on.
+        if state.signIn?.needed == true {
+            return String(localized: "Pro is paused: sign in this device to use your code.")
         }
         switch code.state {
         case .on:
@@ -232,13 +320,25 @@ enum ProText {
         return String(localized: "This code works until \(last).")
     }
 
-    /// What entering a code sends (ADR-0043 §7); nil in Preview builds and builds that take no codes.
+    /// The line under the status while Pro stays on without this Mac signed in (ADR-0054): until when.
+    static func signInBy(_ state: ProState) -> String? {
+        guard let offer = state.signIn, !offer.needed else { return nil }
+        return String(localized: "Sign in this device by \(signInDay(offer)) to keep Pro on.")
+    }
+
+    /// The day Pro pauses unless this Mac signs in.
+    static func signInDay(_ offer: ProSignInInfo) -> String {
+        medium(date(offer.untilMs))
+    }
+
+    /// What entering a code sends (ADR-0043 §7), in Settings and Enter Code; nil in Preview builds and builds
+    /// that take no codes. The list can name a server while the app runs, so it is asked each time.
     static func sent(_ state: ProState) -> String? {
         guard !state.preview, state.codes else { return nil }
         if state.signsIn {
             return String(localized: "Entering a code signs this device in with the Jellyfesh Pro server: Jellyfesh sends it a fingerprint of the code (never the code), a random ID for this installation, the device’s system and model, and the Jellyfesh version, and the server sees your IP address and approximate location. Checks at launch ask it again. Remove Code signs this device out.")
         }
-        return String(localized: "Jellyfesh checks a code by downloading the public list of valid codes; it sends nothing about you or the code.")
+        return String(localized: "Jellyfesh checks a code by downloading the public list of valid codes; it sends nothing about you or the code. If the code signs devices in, Jellyfesh asks you first.")
     }
 
     /// Why Enter Code refused a code; `devices` is how many devices a code at its limit is signed in on.

@@ -1,24 +1,36 @@
 package org.jellyfesh.logic.nav
 
+import org.jellyfesh.logic.core.Navigation
 import org.jellyfesh.logic.core.Place
 import org.jellyfesh.logic.theme.LookStyle
 
-/** The two layouts of ADR-0023, chosen by the window's width (docs/ui.md, "Navigation"). */
+/** Where the places are: the phone layout's tab bar, or one of a wide window's three layouts (ADR-0050). */
+enum class PlacesAt { Tabs, Sidebar, TopBar, Rail }
+
+/** The window's layouts, by its width and what the person chose (docs/ui.md, "Navigation"; ADR-0023, ADR-0050). */
 object Layout {
     /** The widest window that keeps the phone layout (Jellyfesh Web's 760 px). */
     const val PHONE_MAX_DP = 760f
 
-    /** Whether a window [widthDp] wide shows the sidebar panel (from 761 dp) rather than the tab bar. */
-    fun usesSidebar(widthDp: Float): Boolean = widthDp > PHONE_MAX_DP
+    /** Whether a window [widthDp] wide has the places beside or above its pages (from 761 dp) rather than in the tab bar. */
+    fun isWide(widthDp: Float): Boolean = widthDp > PHONE_MAX_DP
+
+    /** Where a window [widthDp] wide has the places; a phone's width keeps the tab bar, whatever [navigation] says. */
+    fun places(widthDp: Float, navigation: Navigation): PlacesAt = when {
+        !isWide(widthDp) -> PlacesAt.Tabs
+        navigation == Navigation.TopBar -> PlacesAt.TopBar
+        navigation == Navigation.Rail -> PlacesAt.Rail
+        else -> PlacesAt.Sidebar
+    }
 }
 
-/** A place of the sidebar panel (761 dp and wider), in the order every app lists them. */
+/** A place of a wide window (761 dp and wider), in the order every app lists them. */
 enum class SidebarPlace { Home, ForYou, Albums, Artists, Songs, Playlists, Favourites, Downloads, Search, Sources, Settings }
 
 /**
- * The sidebar panel (docs/ui.md, "Navigation"): the wordmark, the library's seven places, a
- * separator, Search and Sources; Open Files… and Settings at its foot. A customized look
- * (ADR-0020) lists the places it shows, in its order, as one group.
+ * The places of a wide window (docs/ui.md, "Navigation"), which the sidebar panel, the icon rail and
+ * the top bar all show: the library's, a separator, Search and Sources; Open Files… and Settings at
+ * their end. A customized look (ADR-0020) lists the places it shows, in its order, as one group.
  */
 object Sidebar {
     val LIBRARY = listOf(
@@ -67,7 +79,7 @@ object Sidebar {
         SidebarPlace.Home, SidebarPlace.ForYou, SidebarPlace.Search, SidebarPlace.Sources, SidebarPlace.Settings -> null
     }
 
-    /** The place the panel marks for where the person is. */
+    /** The place marked for where the person is. */
     fun selected(state: NavState): SidebarPlace = when (state.tab) {
         Tab.Home -> SidebarPlace.Home
         Tab.Library -> when ((state.stack.first() as? Screen.Library)?.section ?: LibrarySection.Albums) {
@@ -95,6 +107,36 @@ object Sidebar {
             else -> Tab.Home
         }
         return Navigator.select(state, tab)
+    }
+}
+
+/**
+ * The top bar (ADR-0050): every place but Search, which its search field stands for, and how much of
+ * them the bar has room for.
+ */
+object TopBar {
+    /** The search field's widest, and the least it keeps while the places show their names. */
+    const val FIELD_MAX_DP = 320f
+    const val FIELD_MIN_DP = 200f
+
+    /** The places among the bar's buttons, in the look's order. */
+    fun places(style: LookStyle): List<SidebarPlace> = Sidebar.groups(style).flatten() - SidebarPlace.Search
+
+    /** Whether the bar has the search field: while the look keeps Search. The Search page then has none of its own. */
+    fun hasSearch(style: LookStyle): Boolean = Sidebar.groups(style).any { SidebarPlace.Search in it }
+
+    /** What a bar shows: the places with their [names] or as icons alone, and how wide its field is. */
+    data class Fit(val names: Boolean, val field: Float)
+
+    /**
+     * What fits into [room], the width the places and the field share: the field gives up width first,
+     * then the names fold away, all at once. [named] and [icons] are how wide the places are with and
+     * without their names.
+     */
+    fun fit(room: Float, named: Float, icons: Float, search: Boolean): Fit {
+        val names = named + (if (search) FIELD_MIN_DP else 0f) <= room
+        val left = room - if (names) named else icons
+        return Fit(names, if (search) left.coerceIn(0f, FIELD_MAX_DP) else 0f)
     }
 }
 

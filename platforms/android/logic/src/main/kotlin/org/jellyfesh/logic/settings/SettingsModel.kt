@@ -186,12 +186,18 @@ enum class SettingsGroup {
     Theme,
     AccentColour,
     Transparency,
+
+    /** Where the places are in a wide window, and how Home shows its sections (v0.1.2, ADR-0050). */
+    Layout,
     NowPlayingBackdrop,
     Lyrics,
 
     /** Mini Player (v0.0.8, ADR-0026 §4): on Android, Mini Player in Picture-in-Picture. */
     MiniPlayer,
     AppIcon,
+
+    /** The app icon that draws itself at a cold start (v0.1.2, ADR-0047). */
+    OpeningAnimation,
 
     /** Customize…, which opens Extensions › Customize (v0.0.7). */
     Customize,
@@ -256,10 +262,12 @@ object SettingsLayout {
             SettingsGroup.Theme,
             SettingsGroup.AccentColour,
             SettingsGroup.Transparency,
+            SettingsGroup.Layout,
             SettingsGroup.NowPlayingBackdrop,
             SettingsGroup.Lyrics,
             SettingsGroup.MiniPlayer,
             SettingsGroup.AppIcon,
+            SettingsGroup.OpeningAnimation,
             SettingsGroup.Customize,
         )
         SettingsSection.Playback -> listOf(

@@ -15,8 +15,6 @@ struct SettingsPage: View {
 
     /// Settings' column, as wide as the web's (`layout.reading`).
     static let readingWidth: CGFloat = Tokens.Layout.reading
-    /// How far a grouped form insets its groups: the groups line up with the title.
-    static let formInset: CGFloat = 20
 
     var body: some View {
         @Bindable var model = model
@@ -36,9 +34,7 @@ struct SettingsPage: View {
             .padding(.top, look.spacing(Tokens.Space.s6))
 
             section(model.settingsTab)
-                .scrollContentBackground(.hidden)
-                .frame(maxWidth: Self.readingWidth + 2 * Self.formInset, maxHeight: .infinity, alignment: .top)
-                .padding(.horizontal, max(0, margin - Self.formInset))
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .id(model.settingsTab)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

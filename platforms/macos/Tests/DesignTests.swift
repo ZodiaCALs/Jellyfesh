@@ -21,7 +21,6 @@ final class DesignTests: XCTestCase {
         XCTAssertEqual(SeekGeometry.trackDrag, Tokens.Player.scrubberTrackDrag)
         XCTAssertEqual(SeekGeometry.thumb, Tokens.Player.scrubberThumb)
         XCTAssertEqual(SeekGeometry.miniProgress, Tokens.Player.miniProgress)
-        XCTAssertEqual(SeekGeometry.miniRadius, Tokens.Player.miniRadius)
         XCTAssertEqual(SeekGeometry.barHeight, Tokens.Player.barHeight)
         XCTAssertEqual(Double(NowPlayingMotion.artworkPausedScale), Tokens.Player.artworkPausedScale, accuracy: 1e-9)
         XCTAssertEqual(VinylMotion.turnMs, Tokens.Vinyl.turnMs)

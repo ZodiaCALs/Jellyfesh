@@ -33,6 +33,9 @@ sealed interface ProLine {
     /** "Pro is paused: …", saying why. */
     data class Paused(val problem: CodeProblem) : ProLine
 
+    /** "Pro is paused: sign in this device to use your code." (ADR-0054) */
+    data object SignInNeeded : ProLine
+
     /** "This code was removed, so Pro is off." */
     data object Removed : ProLine
 
@@ -69,6 +72,7 @@ object ProModel {
             ProSource.None, is ProSource.Code -> Unit
         }
         val code = pro.code ?: return ProLine.Offer
+        if (SignInDeviceModel.needed(pro)) return ProLine.SignInNeeded
         return when (code.state) {
             CodeState.On -> ProLine.On(code.suffix, sameDay(code.checkedAtMs, nowMs, zone), code.checkedAtMs, code.signedIn)
             CodeState.Checking -> ProLine.Checking
@@ -115,9 +119,12 @@ object ProModel {
     /** Remove Code…: a code is kept. */
     fun canRemoveCode(pro: ProSnapshot): Boolean = pro.codes && pro.code != null
 
-    /** Check Again: the line is about a code whose last check failed, or that expired (an extension brings it back). */
+    /**
+     * Check Again: the line is about a code whose last check failed, or that expired (an extension brings it
+     * back). Not while Pro waits for this device to sign in: a check changes nothing then.
+     */
     fun canCheckAgain(pro: ProSnapshot): Boolean {
-        if (!pro.codes || pro.preview || pro.source is ProSource.Purchased) return false
+        if (!pro.codes || pro.preview || pro.source is ProSource.Purchased || SignInDeviceModel.needed(pro)) return false
         val state = pro.code?.state
         return state == CodeState.Unchecked || state == CodeState.Paused || state == CodeState.Checking || state == CodeState.Expired
     }
@@ -137,7 +144,7 @@ sealed interface CodeAnswer {
     /** Sent; the core is reading the list: "Checking…". */
     data object Waiting : CodeAnswer
 
-    /** The code was kept. */
+    /** The code was kept. Pro may still wait for this device to sign in: the slice says whether it is on. */
     data object Accepted : CodeAnswer
 
     /** The code was refused (the core's `code_error`). */

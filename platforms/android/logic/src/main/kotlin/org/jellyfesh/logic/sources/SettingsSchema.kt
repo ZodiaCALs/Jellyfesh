@@ -19,7 +19,8 @@ import kotlinx.serialization.json.longOrNull
  * sliders (`minimum` and `maximum`, `multipleOf` the step), ordered checklists (arrays of
  * choices with `uniqueItems`), `oneOf` choices with titles and `x-jf-group` headings. The values
  * go back to the core as JSON (`SetPluginSettings`); keys the form does not know are kept as they
- * were.
+ * were. A shortcut key (`format: shortcut`, profile 1.7, ADR-0052) is a computer's: Android has none
+ * and shows no field for one, nor a heading over them.
  */
 sealed interface SchemaField {
     val key: String
@@ -166,6 +167,7 @@ object SettingsSchema {
         val title = node.string("title") ?: key
         val description = node.string("description")
         val group = node.string("x-jf-group")?.takeIf { it.isNotBlank() }
+        if (node.string("format") == "shortcut") return null
         if (node.string("type") == "array") {
             val items = node["items"] as? JsonObject ?: return null
             val options = options(items) ?: return null

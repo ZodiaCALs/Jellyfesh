@@ -12,11 +12,10 @@ struct SourceAccountsMenu: View {
     var window: SignInWindow
 
     @Environment(SourcesStore.self) private var sources
-    @Environment(\.palette) private var palette
-    @State private var hovering = false
 
     var body: some View {
-        Menu {
+        // As high as Browse beside it on the source's page, and small in a list's row in Settings.
+        PillMenu(size: window == .settings ? .small : .regular) {
             if !plugin.accounts.isEmpty {
                 Picker("Accounts", selection: Binding(
                     get: { plugin.activeAccount?.id ?? "" },
@@ -39,21 +38,9 @@ struct SourceAccountsMenu: View {
                     sources.signOut(plugin)
                 }
             }
-        } label: {
+        } words: {
             Label("Accounts", systemImage: "person.crop.circle")
-                .lookFont(size: 13, weight: .semibold)
-                .foregroundStyle(palette[Tokens.Ink.ink90])
-                .padding(.horizontal, 14)
-                .frame(minHeight: 32)
-                .surface(in: Capsule())
-                .overlay(Capsule().fill(palette[Tokens.Ink.ink06]).opacity(hovering ? 1 : 0))
-                .contentShape(Capsule())
         }
-        .menuStyle(.button)
-        .buttonStyle(.plain)
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .onHover { hovering = $0 }
         .disabled(!plugin.enabled)
         .help(Text("Accounts"))
     }

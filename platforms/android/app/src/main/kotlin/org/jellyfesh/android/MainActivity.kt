@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -14,6 +15,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.jellyfesh.android.playback.PlaybackService
 import org.jellyfesh.android.system.PictureInPicture
+import org.jellyfesh.android.system.SplashScreens
 import org.jellyfesh.android.ui.AppRoot
 
 /**
@@ -29,14 +31,18 @@ class MainActivity : ComponentActivity() {
     private var pictureInPictureUpdates: Job? = null
     private val openMiniPlayer: () -> Unit = { pictureInPicture?.open() }
 
+    /** Android's splash screen, which the opening animation starts from (ADR-0047). */
+    private var splash: SplashScreens? = null
+
     private val app: JellyfeshApp get() = application as JellyfeshApp
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         handle(intent)
-        // Resume on Launch, when the process started for this window (ResumeOnLaunch).
+        // Resume on Launch and the opening animation, when the process started for this window (ResumeOnLaunch).
         app.graph.windowCreated(android.os.SystemClock.uptimeMillis())
+        splash = SplashScreens(this, app.graph.opening).also { it.handOver() }
         val pip = PictureInPicture(this)
         pictureInPicture = pip
         pictureInPictureUpdates = app.graph.scope.launch { app.graph.store.state.collect { pip.update(it) } }
@@ -67,6 +73,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         controller = MediaController.Builder(this, SessionToken(this, ComponentName(this, PlaybackService::class.java))).buildAsync()
+        splash?.follow(app.graph.openingCopy, app.graph.scope)
     }
 
     override fun onResume() {
@@ -78,7 +85,14 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         controller?.let { MediaController.releaseFuture(it) }
         controller = null
+        splash?.stop()
         super.onStop()
+    }
+
+    /** Any key ends the opening animation, and does what it does. */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN) app.graph.opening.skip()
+        return super.dispatchKeyEvent(event)
     }
 
     override fun onNewIntent(intent: Intent) {

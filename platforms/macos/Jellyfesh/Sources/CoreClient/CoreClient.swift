@@ -66,6 +66,19 @@ protocol CoreClient: AnyObject {
     /// `template` with one part added at the end, removed or moved (`edit_download_template`).
     func editDownloadTemplate(_ template: String, edit: NameEdit) -> String
 
+    /// The command a key press is for, or nil when it is for none (`shortcut_for`, ADR-0052). `typing`: a
+    /// text field has the focus, where only the keys that work there too count. Cheap: asked for every
+    /// press.
+    func command(for press: ReportedKey, typing: Bool) -> KeyCommand?
+
+    /// The shortcut settings of a plugin's form with its settings as they are in the form
+    /// (`plugin_shortcuts`): a shortcut setting is shown only when it is here. Cheap.
+    func keySettings(plugin: String, settingsJSON: String) -> [KeySetting]
+
+    /// What comes of a key pressed in one of those rows, or of Use Default (`choose_shortcut`). Nothing is
+    /// stored. Cheap.
+    func chooseKey(plugin: String, settingsJSON: String, command: KeyCommand, choice: KeyChoice) -> KeyAnswer
+
     /// Saves the session and stops the core. Afterwards queries throw `.shutDown`.
     func shutdown()
 

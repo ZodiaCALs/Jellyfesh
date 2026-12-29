@@ -10,9 +10,12 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -31,9 +34,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,21 +47,34 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import org.jellyfesh.android.R
+import org.jellyfesh.android.ui.theme.ButtonKind
 import org.jellyfesh.android.ui.theme.ButtonStyle
+import org.jellyfesh.android.ui.theme.Ground
+import org.jellyfesh.android.ui.theme.IconKind
 import org.jellyfesh.android.ui.theme.Jf
 import org.jellyfesh.android.ui.theme.JfButton
+import org.jellyfesh.android.ui.theme.JfIconButton
 import org.jellyfesh.android.ui.theme.JfMotion
 import org.jellyfesh.android.ui.theme.JfTextField
 import org.jellyfesh.android.ui.theme.JfType
+import org.jellyfesh.android.ui.theme.LocalGround
 import org.jellyfesh.logic.nav.SwitchMotion
 import org.jellyfesh.tokens.Tokens
 import org.jellyfesh.android.ui.theme.roundedTop
@@ -69,10 +88,26 @@ typealias SheetContent = @Composable ColumnScope.(dismiss: () -> Unit) -> Unit
 /** One action of an action sheet (a row's "More" menu). */
 data class SheetAction(val label: String, val icon: Int, val destructive: Boolean = false, val onClick: () -> Unit)
 
+/** A dialog of its own: [close] is what a tap outside does, [finish] when it did what it was for. */
+interface DialogControls {
+    fun close()
+    fun finish()
+}
+
 internal sealed interface DialogSpec {
+    class Custom(val title: String, val onClose: () -> Unit, val content: @Composable ColumnScope.(DialogControls) -> Unit) : DialogSpec
     data class Confirm(val title: String, val message: String?, val confirm: String, val destructive: Boolean, val onConfirm: () -> Unit) : DialogSpec
     data class Prompt(val title: String, val label: String, val initial: String, val confirm: String, val onConfirm: (String) -> Unit) : DialogSpec
 }
+
+/**
+ * A notice at the bottom: its [lines], the later ones quieter, and a button. One with [onClose] has a close button
+ * too and goes by itself after a while. [spoken] is what TalkBack says, when it changes.
+ */
+internal class Notice(val lines: List<String>, val spoken: String, val action: String, val onAction: () -> Unit, val onClose: (() -> Unit)?)
+
+/** A sheet: its [title], what it draws, what closing it tells its owner, and whether it [stays] under others. */
+internal class SheetSpec(val title: String?, val content: SheetContent, val onClose: (() -> Unit)?, val stays: Boolean)
 
 /**
  * Sheets, dialogs and short messages over the app, drawn in-app. Sheets (the song menu, More, the
@@ -83,29 +118,34 @@ internal sealed interface DialogSpec {
  */
 @Stable
 class Overlays {
-    internal var sheet by mutableStateOf<SheetContent?>(null)
-    internal var sheetTitle by mutableStateOf<String?>(null)
+    internal var sheet by mutableStateOf<SheetSpec?>(null)
+
+    /** The sheet that comes back when the one opened from it has closed. */
+    private var under: SheetSpec? = null
     internal var dialog by mutableStateOf<DialogSpec?>(null)
     internal val messages = mutableStateListOf<String>()
-    /** A message that stays while something runs, with Cancel (a Shuffle gathering a list, ADR-0044). */
-    internal var progress by mutableStateOf<Pair<String, () -> Unit>?>(null)
+    /** What stays at the bottom while something runs, or until it was read (a source's long list, ADR-0044 and ADR-0053). */
+    internal var notice by mutableStateOf<Notice?>(null)
+        private set
 
     val isOpen: Boolean get() = sheet != null || dialog != null
 
-    /** What closing the shown sheet tells its owner: Back, a tap outside, or its own Done. */
-    private var sheetClosed: (() -> Unit)? = null
-
-    fun showSheet(title: String?, onClose: (() -> Unit)? = null, content: SheetContent) {
-        sheetTitle = title
-        sheet = content
-        sheetClosed = onClose
+    /**
+     * Shows a sheet in place of the one shown. [onClose] hears that it closed: by Back, a tap outside, or its
+     * own Done. One that [stays] comes back when a sheet opened from it has closed (the plugin guide, after
+     * the steps of a sign-in).
+     */
+    fun showSheet(title: String?, onClose: (() -> Unit)? = null, stays: Boolean = false, content: SheetContent) {
+        val now = sheet
+        if (now?.stays == true) under = now
+        sheet = SheetSpec(title, content, onClose, stays)
     }
 
     fun dismissSheet() {
-        val closed = sheetClosed
-        sheetClosed = null
-        sheet = null
-        closed?.invoke()
+        val closed = sheet ?: return
+        sheet = under
+        under = null
+        closed.onClose?.invoke()
     }
 
     /** An action sheet: a title, an optional subtitle and a list of actions. */
@@ -129,17 +169,36 @@ class Overlays {
         dialog = DialogSpec.Confirm(title, message, confirm, destructive, onConfirm)
     }
 
+    /**
+     * A dialog with more than a sentence in it, under its [title]. [onClose] hears that it was closed, by a
+     * button, Back or a tap outside; not that it finished ([DialogControls]).
+     */
+    fun showDialog(title: String, onClose: () -> Unit, content: @Composable ColumnScope.(DialogControls) -> Unit) {
+        dialog = DialogSpec.Custom(title, onClose, content)
+    }
+
+    /** Back, a tap outside, or Cancel. */
+    internal fun closeDialog() {
+        val closed = dialog
+        dialog = null
+        (closed as? DialogSpec.Custom)?.onClose?.invoke()
+    }
+
     fun prompt(title: String, label: String, initial: String, confirm: String, onConfirm: (String) -> Unit) {
         dialog = DialogSpec.Prompt(title, label, initial, confirm, onConfirm)
     }
 
-    /** A message that stays, with Cancel, until [hideProgress]: "Loading Songs… 1,200 of 3,000". */
-    fun showProgress(text: String, onCancel: () -> Unit) {
-        progress = text to onCancel
+    /**
+     * A notice that stays, with the button [action], until [hideNotice]: "Loading Songs… 1,200 of 3,000" with
+     * Cancel. One that [closes] can wait: it has a close button, and goes after ten seconds in which neither the pointer nor
+     * the focus is on it. TalkBack says [spoken] when that changes.
+     */
+    fun showNotice(lines: List<String>, spoken: String, action: String, closes: Boolean = false, onAction: () -> Unit) {
+        notice = Notice(lines, spoken, action, onAction, if (closes) ::hideNotice else null)
     }
 
-    fun hideProgress() {
-        progress = null
+    fun hideNotice() {
+        notice = null
     }
 
     /** A short message at the bottom for a few seconds (announced politely to TalkBack). */
@@ -151,8 +210,20 @@ class Overlays {
 
 val LocalOverlays = staticCompositionLocalOf<Overlays> { error("Overlays are missing") }
 
+/** The highest a sheet gets; a taller one scrolls. */
+private val SheetHeight = 640.dp
+
+/** How high a sheet can be in this window, for one that keeps its height from page to page. */
+val LocalSheetHeight = compositionLocalOf { SheetHeight }
+
 @Composable
 fun OverlayHost(overlays: Overlays, bottomInset: androidx.compose.ui.unit.Dp) {
+    // What opens over the app is the surface its buttons stand on.
+    CompositionLocalProvider(LocalGround provides Ground.Card) { OpenOverlays(overlays, bottomInset) }
+}
+
+@Composable
+private fun OpenOverlays(overlays: Overlays, bottomInset: androidx.compose.ui.unit.Dp) {
     val colors = Jf.colors
     val reduce = Jf.effects.reduceMotion
     // Messages.
@@ -164,24 +235,9 @@ fun OverlayHost(overlays: Overlays, bottomInset: androidx.compose.ui.unit.Dp) {
         }
     }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-        val progress = overlays.progress
-        if (progress != null) {
-            // Above the messages: it stays until what it is about ends, with Cancel.
-            androidx.compose.foundation.layout.Row(
-                Modifier
-                    .windowInsetsPadding(WindowInsets.navigationBars)
-                    .padding(bottom = bottomInset + if (message != null) 68.dp else 12.dp, start = 16.dp, end = 16.dp)
-                    .widthIn(max = 560.dp)
-                    .shadow(8.dp, CircleShape)
-                    .background(colors.cloud, CircleShape)
-                    .border(1.dp, colors.line, CircleShape)
-                    .semantics { liveRegion = LiveRegionMode.Polite }
-                    .padding(start = 18.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                JfText(progress.first, style = JfType.small, maxLines = 2, modifier = Modifier.weight(1f, fill = false))
-                JfButton(stringResource(R.string.action_cancel), progress.second, style = ButtonStyle.Quiet)
-            }
+        overlays.notice?.let {
+            // Above the messages.
+            NoticeCard(it, Modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = bottomInset + if (message != null) 68.dp else 12.dp, start = 16.dp, end = 16.dp))
         }
         if (message != null) {
             Box(
@@ -194,6 +250,7 @@ fun OverlayHost(overlays: Overlays, bottomInset: androidx.compose.ui.unit.Dp) {
                     .jfShadow(2, CircleShape)
                     .background(colors.cloud, CircleShape)
                     .border(1.dp, colors.glassEdge, CircleShape)
+                    .clip(CircleShape)
                     .clickable { overlays.messages.remove(message) }
                     .semantics { liveRegion = LiveRegionMode.Polite }
                     .padding(horizontal = 16.dp, vertical = 10.dp),
@@ -210,12 +267,13 @@ fun OverlayHost(overlays: Overlays, bottomInset: androidx.compose.ui.unit.Dp) {
             Modifier
                 .fillMaxSize()
                 .background(colors.scrim)
-                .clickable(remember { MutableInteractionSource() }, indication = null) { overlays.dismissSheet() },
+                .takesTaps { overlays.dismissSheet() },
         )
     }
-    var lastSheet by remember { mutableStateOf<SheetContent?>(null) }
+    var lastSheet by remember { mutableStateOf<SheetSpec?>(null) }
     if (sheet != null) lastSheet = sheet
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+        val most = minOf(SheetHeight, maxHeight)
         AnimatedVisibility(
             sheet != null,
             // It slides up; under reduced motion it fades in where it rests.
@@ -224,34 +282,39 @@ fun OverlayHost(overlays: Overlays, bottomInset: androidx.compose.ui.unit.Dp) {
             exit = slideOutVertically(JfMotion.exit(Tokens.Motion.dur1Ms, reduce)) { it } +
                 fadeOut(JfMotion.fadeOut(Tokens.Motion.dur1Ms, reduce)),
         ) {
-            val content = lastSheet
-            val title = overlays.sheetTitle
-            Column(
-                Modifier
-                    .widthIn(max = 640.dp)
-                    .fillMaxWidth()
-                    // Menus and sheets open on the Panel Material: solid Cloud, or Frosted (v0.0.10).
-                    .panelSurface(roundedTop(24.dp))
-                    .clickable(remember { MutableInteractionSource() }, indication = null) {}
-                    .semantics { if (title != null) paneTitle = title }
-                    .windowInsetsPadding(WindowInsets.navigationBars)
-                    .imePadding()
-                    .heightIn(max = 640.dp)
-                    .verticalScroll(rememberScrollState())
-                    .padding(top = 12.dp, bottom = 12.dp),
-            ) {
-                // The grabber.
-                Box(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp).background(colors.lineStrong, RoundedCornerShape(2.dp)).padding(horizontal = 18.dp, vertical = 2.dp))
-                if (title != null) {
-                    JfText(title, style = JfType.heading, maxLines = 2, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+            val shown = lastSheet ?: return@AnimatedVisibility
+            // One sheet after another is another sheet, scrolled to its top.
+            key(shown) {
+                Column(
+                    Modifier
+                        .widthIn(max = 640.dp)
+                        .fillMaxWidth()
+                        // Menus and sheets open on the Panel Material: solid Cloud, or Frosted (v0.0.10).
+                        .panelSurface(roundedTop(24.dp))
+                        .takesTaps {}
+                        .semantics { if (shown.title != null) paneTitle = shown.title }
+                        .windowInsetsPadding(WindowInsets.navigationBars)
+                        .imePadding()
+                        .heightIn(max = SheetHeight)
+                        .verticalScroll(rememberScrollState())
+                        .padding(top = 12.dp, bottom = 12.dp),
+                ) {
+                    // The grabber.
+                    Box(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp).background(colors.lineStrong, RoundedCornerShape(2.dp)).padding(horizontal = 18.dp, vertical = 2.dp))
+                    if (shown.title != null) {
+                        JfText(shown.title, style = JfType.heading, maxLines = 2, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+                    }
+                    // A dialog opened from it lies over it.
+                    Coverable(overlays.dialog != null) {
+                        CompositionLocalProvider(LocalSheetHeight provides most) { shown.content(this) { overlays.dismissSheet() } }
+                    }
                 }
-                content?.invoke(this) { overlays.dismissSheet() }
             }
         }
     }
     // Dialog: scales from 96 % and fades in (switching.popup, ADR-0045); under reduced motion it only fades.
     val current = overlays.dialog
-    BackHandler(enabled = current != null) { overlays.dialog = null }
+    BackHandler(enabled = current != null) { overlays.closeDialog() }
     var lastDialog by remember { mutableStateOf<DialogSpec?>(null) }
     if (current != null) lastDialog = current
     AnimatedVisibility(
@@ -264,7 +327,7 @@ fun OverlayHost(overlays: Overlays, bottomInset: androidx.compose.ui.unit.Dp) {
             Modifier
                 .fillMaxSize()
                 .background(colors.scrim)
-                .clickable(remember { MutableInteractionSource() }, indication = null) { overlays.dialog = null }
+                .takesTaps { overlays.closeDialog() }
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .imePadding()
                 .padding(24.dp),
@@ -277,11 +340,24 @@ fun OverlayHost(overlays: Overlays, bottomInset: androidx.compose.ui.unit.Dp) {
                     .shadow(16.dp, rounded(Tokens.Radius.r2xl.dp))
                     .background(colors.cloud, rounded(Tokens.Radius.r2xl.dp))
                     .border(1.dp, colors.glassEdge, rounded(Tokens.Radius.r2xl.dp))
-                    .clickable(remember { MutableInteractionSource() }, indication = null) {}
+                    .takesTaps {}
                     .padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 when (dialog) {
+                    is DialogSpec.Custom -> {
+                        JfText(dialog.title, style = JfType.heading, modifier = Modifier.semantics { paneTitle = dialog.title })
+                        val controls = remember(dialog) {
+                            object : DialogControls {
+                                override fun close() = overlays.closeDialog()
+
+                                override fun finish() {
+                                    if (overlays.dialog == dialog) overlays.dialog = null
+                                }
+                            }
+                        }
+                        dialog.content(this, controls)
+                    }
                     is DialogSpec.Confirm -> {
                         JfText(dialog.title, style = JfType.heading, modifier = Modifier.semantics { paneTitle = dialog.title })
                         if (dialog.message != null) JfText(dialog.message, style = JfType.small, color = colors.ink70)
@@ -316,11 +392,124 @@ fun OverlayHost(overlays: Overlays, bottomInset: androidx.compose.ui.unit.Dp) {
     }
 }
 
+/** How long a notice that closes by itself stays; longer where the person set more time for reading and choosing. */
+private const val NOTICE_MS = 10_000L
+
+/** A notice on Cloud, a capsule while it has one line: what it says, its button, and the close button of one that can wait. */
+@Composable
+private fun NoticeCard(notice: Notice, modifier: Modifier) {
+    val colors = Jf.colors
+    val shape = RoundedCornerShape(22.dp)
+    val close = notice.onClose
+    val interaction = remember { MutableInteractionSource() }
+    val pointed by interaction.collectIsHoveredAsState()
+    var focused by remember { mutableStateOf(false) }
+    if (close != null) {
+        val ms = LocalAccessibilityManager.current?.calculateRecommendedTimeoutMillis(NOTICE_MS, containsText = true, containsControls = true) ?: NOTICE_MS
+        LaunchedEffect(notice, pointed, focused) {
+            if (pointed || focused) return@LaunchedEffect
+            delay(ms)
+            close()
+        }
+    }
+    var chosen by remember(notice) { mutableStateOf(false) }
+    BesideOrUnder(
+        modifier
+            .widthIn(max = 560.dp)
+            .hoverable(interaction)
+            .onFocusChanged { focused = it.hasFocus }
+            .shadow(8.dp, shape)
+            .background(colors.cloud, shape)
+            .border(1.dp, colors.line, shape)
+            .padding(start = 18.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+        // One small button stays beside its words, however many rows they take.
+        under = close != null,
+    ) {
+        Column(
+            Modifier.padding(top = 4.dp, bottom = 4.dp, end = 6.dp).clearAndSetSemantics {
+                liveRegion = LiveRegionMode.Polite
+                contentDescription = notice.spoken
+            },
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            notice.lines.forEachIndexed { i, line ->
+                JfText(line, style = if (i == 0) JfType.small else JfType.settingHelp, color = if (i == 0) colors.ink90 else colors.ink70, maxLines = 3)
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            JfButton(
+                notice.action,
+                {
+                    chosen = true
+                    notice.onAction()
+                },
+                kind = ButtonKind.Small,
+                enabled = !chosen,
+            )
+            if (close != null) JfIconButton(R.drawable.ic_close, stringResource(R.string.action_close), close, kind = IconKind.Row)
+        }
+    }
+}
+
+/** Words with their buttons beside them; [under] them at the end where the words would have to wrap for that. */
+@Composable
+private fun BesideOrUnder(modifier: Modifier, under: Boolean, content: @Composable () -> Unit) {
+    Layout(content, modifier) { (words, buttons), constraints ->
+        val own = buttons.measure(constraints.copy(minWidth = 0, minHeight = 0))
+        val beside = !under || words.maxIntrinsicWidth(Constraints.Infinity) + own.width <= constraints.maxWidth
+        val said = words.measure(constraints.copy(minWidth = 0, minHeight = 0, maxWidth = if (beside) (constraints.maxWidth - own.width).coerceAtLeast(0) else constraints.maxWidth))
+        val width = if (beside) said.width + own.width else maxOf(said.width, own.width)
+        val height = if (beside) maxOf(said.height, own.height) else said.height + own.height
+        layout(width, height) {
+            said.placeRelative(0, if (beside) (height - said.height) / 2 else 0)
+            own.placeRelative(width - own.width, if (beside) (height - own.height) / 2 else said.height)
+        }
+    }
+}
+
+/** A tap on the dark behind a sheet or a dialog, or on nothing in it. Keys have Back, and no stop there that nothing shows. */
+private fun Modifier.takesTaps(onTap: () -> Unit): Modifier =
+    focusProperties { canFocus = false }.clickable(interactionSource = null, indication = null, onClick = onTap)
+
 @Composable
 private fun DialogButtons(confirm: String, destructive: Boolean, onCancel: () -> Unit, onConfirm: () -> Unit, confirmEnabled: Boolean = true) {
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-        JfButton(stringResource(R.string.action_cancel), onCancel, style = ButtonStyle.Quiet)
+    DialogActions {
+        JfButton(stringResource(R.string.action_cancel), onCancel)
         JfButton(confirm, onConfirm, style = if (destructive) ButtonStyle.Danger else ButtonStyle.Accent, enabled = confirmEnabled)
+    }
+}
+
+/**
+ * A dialog's buttons, the suggested one last: side by side at its end, or one under another across it,
+ * the suggested one first, where they do not fit (a longer language, larger text).
+ */
+@Composable
+fun DialogActions(content: @Composable () -> Unit) {
+    Layout(content, Modifier.fillMaxWidth().padding(top = 8.dp)) { measurables, constraints ->
+        val gap = 8.dp.roundToPx()
+        val wide = constraints.maxWidth
+        val natural = measurables.map { it.maxIntrinsicWidth(constraints.maxHeight) }
+        val besides = natural.sum() + gap * (measurables.size - 1).coerceAtLeast(0) <= wide
+        val placeables = measurables.mapIndexed { i, m -> m.measure(if (besides) Constraints.fixedWidth(natural[i]) else Constraints.fixedWidth(wide)) }
+        if (besides) {
+            val height = placeables.maxOfOrNull { it.height } ?: 0
+            layout(wide, height) {
+                var x = wide - placeables.sumOf { it.width } - gap * (placeables.size - 1).coerceAtLeast(0)
+                placeables.forEach {
+                    it.placeRelative(x, (height - it.height) / 2)
+                    x += it.width + gap
+                }
+            }
+        } else {
+            // A button's target is higher than its capsule, so there is room between them already.
+            layout(wide, placeables.sumOf { it.height }) {
+                var y = 0
+                placeables.asReversed().forEach {
+                    it.placeRelative(0, y)
+                    y += it.height
+                }
+            }
+        }
     }
 }
 

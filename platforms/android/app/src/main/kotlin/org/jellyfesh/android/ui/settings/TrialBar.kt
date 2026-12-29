@@ -27,6 +27,7 @@ import org.jellyfesh.android.R
 import org.jellyfesh.android.ui.components.JfText
 import org.jellyfesh.android.ui.data.LocalGraph
 import org.jellyfesh.android.ui.findActivity
+import org.jellyfesh.android.ui.theme.ButtonKind
 import org.jellyfesh.android.ui.theme.ButtonStyle
 import org.jellyfesh.android.ui.theme.GlassGrade
 import org.jellyfesh.android.ui.theme.GlassSurface
@@ -41,10 +42,10 @@ import org.jellyfesh.tokens.Tokens
 
 /**
  * The bar Settings › Appearance and Customize's page show while new looks are tried (ADR-0046):
- * "Trying a new look." with Undo and Keep, floating above the player and the tab bar so it stays in
- * view while the page scrolls, as a snackbar would. Keep saves the trial, or opens the Pro sheet
- * when it tries a Pro look while Pro is off (the core keeps it once a code turns Pro on). Hidden
- * while nothing is tried.
+ * "Trying a new look." with Undo and Keep, on top of the player and the tab bar, where it stays while
+ * the page scrolls: a part of the window's floating chrome (AppRoot), so the page fades out above it.
+ * Keep saves the trial, or opens the Pro sheet when it tries a Pro look while Pro is off (the core
+ * keeps it once a code turns Pro on). Hidden while nothing is tried.
  */
 @Composable
 fun TrialBar(trial: TrialSnapshot, modifier: Modifier = Modifier) {
@@ -57,17 +58,17 @@ fun TrialBar(trial: TrialSnapshot, modifier: Modifier = Modifier) {
         val title = stringResource(R.string.trial_title)
         GlassSurface(
             Modifier.readingWidth().fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).semantics { paneTitle = title },
-            grade = GlassGrade.Mist,
+            grade = GlassGrade.Veil,
             shape = shape,
             blur = false,
-            raised = true,
+            floating = true,
         ) {
             Row(
                 Modifier
                     .fillMaxWidth()
                     .clip(shape)
                     .background(colors.accentSoft)
-                    .padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -79,18 +80,15 @@ fun TrialBar(trial: TrialSnapshot, modifier: Modifier = Modifier) {
                         color = colors.ink70,
                     )
                 }
-                JfButton(stringResource(R.string.trial_undo), { graph.send(Command.UndoTrial) }, style = ButtonStyle.Quiet)
+                JfButton(stringResource(R.string.trial_undo), { graph.send(Command.UndoTrial) }, kind = ButtonKind.Small)
                 JfButton(stringResource(R.string.trial_keep), {
                     if (TrialModel.keep(trial) == TrialModel.Keep.ProSheet) sheets.open()
                     graph.send(Command.KeepTrial)
-                }, style = ButtonStyle.Accent)
+                }, style = ButtonStyle.Accent, kind = ButtonKind.Small)
             }
         }
     }
 }
-
-/** Room the floating [TrialBar] takes at the foot of a page, so its last rows can scroll clear of it. */
-val TrialBarRoom = 88.dp
 
 /**
  * Undoes a trial that was not kept when the page that started it goes ([key]: the page; another

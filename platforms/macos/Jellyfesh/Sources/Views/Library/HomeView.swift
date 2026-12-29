@@ -2,6 +2,8 @@
 // recently and most played songs; with nothing in the library and no source signed in, a welcome
 // with Add Music Folder… and Add a Source instead. A customized look picks the sections and their
 // order, Favourites among them (ADR-0020); the summary stays under the title while it comes first.
+// The albums are a shelf of covers and the songs lists, or with Settings › Appearance › Layout ›
+// Home on Compact, all of them columns of small rows (CompactRows.swift, ADR-0050).
 
 import SwiftUI
 
@@ -10,12 +12,20 @@ struct HomeView: View {
     @Environment(LibraryStore.self) private var library
     @Environment(SourcesStore.self) private var sources
     @Environment(PlaybackStore.self) private var playback
+    @Environment(SettingsStore.self) private var settings
     @Environment(\.palette) private var palette
     @Environment(\.look) private var look
     /// The phone layout: For You is a section of Home, after the library's size (docs/ui.md).
     @Environment(\.phoneRows) private var phoneLayout
+    /// The sections' width, once measured, for the columns of the Compact layout.
+    @State private var width: CGFloat?
+
+    /// The widest the page gets.
+    private static let widest: CGFloat = 1100
 
     private var home: HomeModel { model.pages.home }
+    private var compact: Bool { settings.current.homeLayout == .compact }
+    private var sectionWidth: CGFloat { width ?? Self.widest - 2 * look.spacing(Tokens.Space.s7) }
 
     var body: some View {
         let sections = look.home
@@ -51,9 +61,17 @@ struct HomeView: View {
                     }
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                GeometryReader { geometry in
+                    Color.clear
+                        .onChange(of: geometry.size.width, initial: true) { _, value in width = value }
+                }
+            }
             .pagePadding()
-            .frame(maxWidth: 1100, alignment: .leading)
+            .frame(maxWidth: Self.widest, alignment: .leading)
         }
+        .clearScrollTrack()
         .navigationTitle(Text("Home"))
         // Refresh (ADR-0044): the sections read again; in the phone layout For You's shelves too.
         .pageRefresh(.home(forYou: phoneLayout), reload: {
@@ -73,18 +91,21 @@ struct HomeView: View {
     }
 
     @ViewBuilder private var recentlyAdded: some View {
-        if !home.recentAlbums.isEmpty {
+        let albums = home.recentAlbums
+        if !albums.isEmpty {
             VStack(alignment: .leading, spacing: Tokens.Space.s3) {
                 SectionTitle("Recently Added")
-                ScrollView(.horizontal) {
-                    LazyHStack(alignment: .top, spacing: look.spacing(Tokens.Space.s5)) {
-                        ForEach(home.recentAlbums) { album in
+                if compact {
+                    CompactColumns(count: albums.count, width: sectionWidth) { index in
+                        CompactAlbumRow(album: albums[index])
+                    }
+                } else {
+                    CoverShelf {
+                        ForEach(albums) { album in
                             AlbumCard(album: album, size: 160)
                         }
                     }
-                    .padding(.bottom, Tokens.Space.s2)
                 }
-                .scrollIndicators(.hidden)
             }
         }
     }
@@ -95,12 +116,24 @@ struct HomeView: View {
             let items = rows.enumerated().map { TrackItem(row: $0.element, id: "\(prefix)\($0.offset)") }
             VStack(alignment: .leading, spacing: Tokens.Space.s3) {
                 SectionTitle(title)
-                TrackStack(items: items) { index in
-                    playback.play(.tracks(items.compactMap(\.track)), from: playableIndex(index, in: items))
+                if compact {
+                    CompactColumns(count: items.count, width: sectionWidth) { index in
+                        CompactSongRow(item: items[index]) { play(items, from: index) }
+                    }
+                } else {
+                    let listed = Array(items.prefix(HomeModel.listSize))
+                    TrackStack(items: listed) { index in
+                        play(listed, from: index)
+                    }
+                    .surfaceCard()
                 }
-                .surfaceCard()
             }
         }
+    }
+
+    /// Plays the section's songs from one of them.
+    private func play(_ items: [TrackItem], from index: Int) {
+        playback.play(.tracks(items.compactMap(\.track)), from: playableIndex(index, in: items))
     }
 
     /// The row's place among the rows that have a track (the collection leaves out the others).
@@ -140,8 +173,8 @@ struct WelcomeCard: View {
                 } label: {
                     Label("Add a Source", systemImage: "antenna.radiowaves.left.and.right")
                 }
+                .buttonStyle(.pill)
             }
-            .controlSize(.large)
         }
         .padding(Tokens.Space.s6)
         .frame(maxWidth: 560, alignment: .leading)

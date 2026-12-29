@@ -77,7 +77,7 @@ struct SongsView: View {
 
     /// Sort, after Play and Shuffle as on the web: the orders and Descending.
     private var sortMenu: some View {
-        Menu {
+        PillMenu {
             Picker("Sort By", selection: Binding(
                 get: { songs.sort },
                 set: { sort in Task { @MainActor in await songs.choose(sort, revision: library.revision) } }
@@ -93,10 +93,9 @@ struct SongsView: View {
                 get: { songs.descending },
                 set: { value in Task { @MainActor in await songs.setSort(songs.sort, descending: value, revision: library.revision) } }
             ))
-        } label: {
+        } words: {
             Label("Sort", systemImage: "arrow.up.arrow.down")
         }
-        .fixedSize()
         .help(Text("Sort Songs"))
     }
 }

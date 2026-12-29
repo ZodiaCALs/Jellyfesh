@@ -52,7 +52,8 @@ fun JfIcon(id: Int, tint: Color, modifier: Modifier = Modifier, size: Dp = 24.dp
 
 /**
  * Buttons in a row that wraps onto more lines when they do not fit (a source's Sign In, Settings
- * and Uninstall… on a narrow phone), [gap] apart both ways.
+ * and Uninstall… on a narrow phone), [gap] apart. The lines touch: a button's target is 48 dp high,
+ * its capsule less, so there is room between two lines already.
  */
 @Composable
 fun WrapRow(modifier: Modifier = Modifier, gap: Dp = 8.dp, content: @Composable () -> Unit) {
@@ -65,7 +66,7 @@ fun WrapRow(modifier: Modifier = Modifier, gap: Dp = 8.dp, content: @Composable 
         val positions = placeables.map { p ->
             if (x > 0 && x + p.width > constraints.maxWidth) {
                 x = 0
-                y += line + gapPx
+                y += line
                 line = 0
             }
             val position = x to y

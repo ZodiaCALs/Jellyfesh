@@ -215,18 +215,29 @@ private struct PagePadding: ViewModifier {
     }
 }
 
-/// A grouped surface (Luminous's lists and cards) with the look's corners.
+/// A grouped surface (Luminous's lists and cards) with the look's corners. On a sheet, which is a surface
+/// already, it has what the buttons have there, a quiet fill with a soft edge: the page's edge of light and its
+/// shadow would only blur it, most of all on macOS 26's white sheets.
 private struct SurfaceCard: ViewModifier {
     @Environment(\.look) private var look
+    @Environment(\.palette) private var palette
+    @Environment(\.buttonGround) private var place
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: look.radius(surfaceRadius), style: .continuous)
         // Rows fill to the card's edges when hovered or playing (`rMd` corners): clipped to the
         // card, the first and last rows round with its corners instead of drawing a second, tighter
         // curve past them (v0.1.1).
-        content
+        let card = content
+            .environment(\.buttonGround, .surface)
             .clipShape(shape)
-            .surface(in: shape)
+        if place == .surface {
+            card
+                .background(shape.fill(palette[Tokens.Line.fill]))
+                .overlay(shape.strokeBorder(palette[Tokens.Line.lineSoft], lineWidth: 1))
+        } else {
+            card.surface(in: shape)
+        }
     }
 }
 

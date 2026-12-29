@@ -215,7 +215,7 @@ private struct PlayerBarTransport: View {
             } label: {
                 Image(systemName: "shuffle")
             }
-            .buttonStyle(ToggleButtonStyle(isOn: playback.shuffle, size: 40, glyph: 14))
+            .buttonStyle(ToggleButtonStyle(isOn: playback.shuffle, size: .bar))
             .accessibilityLabel(Text("Shuffle"))
             .accessibilityValue(playback.shuffle ? Text("On") : Text("Off"))
             .help(Text("Shuffle"))
@@ -225,18 +225,18 @@ private struct PlayerBarTransport: View {
             } label: {
                 Image(systemName: "backward.end")
             }
-            .buttonStyle(IconButtonStyle(size: 40, glyph: 16, prominent: true))
+            .buttonStyle(IconButtonStyle(.bar, prominent: true))
             .accessibilityLabel(Text("Previous"))
             .help(Text("Previous"))
 
-            PlayPauseButton(size: 44, glyph: 16, prominent: true)
+            PlayPauseButton(.accent(44))
 
             Button {
                 playback.next()
             } label: {
                 Image(systemName: "forward.end")
             }
-            .buttonStyle(IconButtonStyle(size: 40, glyph: 16, prominent: true))
+            .buttonStyle(IconButtonStyle(.bar, prominent: true))
             .accessibilityLabel(Text("Next"))
             .help(Text("Next"))
 
@@ -245,7 +245,7 @@ private struct PlayerBarTransport: View {
             } label: {
                 Image(systemName: playback.repeatMode == .one ? "repeat.1" : "repeat")
             }
-            .buttonStyle(ToggleButtonStyle(isOn: playback.repeatMode != .off, size: 40, glyph: 14))
+            .buttonStyle(ToggleButtonStyle(isOn: playback.repeatMode != .off, size: .bar))
             .accessibilityLabel(Text("Repeat"))
             .help(Text("Repeat"))
         }
@@ -278,7 +278,7 @@ private struct PlayerBarTools: View {
                 } label: {
                     Image(systemName: radioSymbol)
                 }
-                .buttonStyle(IconButtonStyle(size: 40, glyph: 15))
+                .buttonStyle(IconButtonStyle(.bar))
                 .accessibilityLabel(Text("Playing from Radio"))
                 .help(Text("Playing from Radio"))
             }
@@ -296,7 +296,7 @@ private struct PlayerBarTools: View {
                 } label: {
                     Image(systemName: "quote.bubble")
                 }
-                .buttonStyle(IconButtonStyle(size: 40, glyph: 15))
+                .buttonStyle(IconButtonStyle(.bar))
                 .accessibilityLabel(Text("Lyrics"))
                 .help(Text("Lyrics"))
 
@@ -305,13 +305,13 @@ private struct PlayerBarTools: View {
                 } label: {
                     Image(systemName: "list.bullet")
                 }
-                .buttonStyle(IconButtonStyle(size: 40, glyph: 15))
+                .buttonStyle(IconButtonStyle(.bar))
                 .accessibilityLabel(Text("Queue"))
                 .help(Text("Queue"))
             }
 
             if item.isRemote {
-                RemoteDevicesButton(size: 40, glyph: 15)
+                RemoteDevicesButton()
             }
 
             if playback.showsVolume {
@@ -330,7 +330,7 @@ private struct PlayerBarTools: View {
                 } label: {
                     Image(systemName: "pip")
                 }
-                .buttonStyle(ToggleButtonStyle(isOn: miniPlayer.shown, size: 40, glyph: 15))
+                .buttonStyle(ToggleButtonStyle(isOn: miniPlayer.shown, size: .bar))
                 .accessibilityLabel(miniPlayer.shown ? Text("Close Mini Player") : Text("Open Mini Player"))
                 .help(miniPlayer.shown ? Text("Close Mini Player") : Text("Open Mini Player"))
             }

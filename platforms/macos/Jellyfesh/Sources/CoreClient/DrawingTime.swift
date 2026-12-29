@@ -84,26 +84,59 @@ struct LyricsPosition: Equatable, Sendable {
     static let none = LyricsPosition(line: nil, word: nil, wordProgress: 0)
 }
 
+/// What a line of timed lyrics is to the views (`LyricLineKind`).
+enum LyricsLineKind: Hashable, Sendable {
+    /// A line with words, or with background vocals alone.
+    case words
+    /// An instrumental the lyrics mark: shown as dots.
+    case dots
+    /// Only the end of the line before it: not shown.
+    case end
+}
+
+/// Where the lyrics stay (`LyricPlace`; docs/lyrics-model.md, "The current line").
+struct LyricsPlace: Equatable, Sendable {
+    /// The line being sung, and in a pause the one sung last; nil before the first line.
+    var line: Int?
+    /// Whether it is the current line, the bright one; false once it has dimmed in a long pause.
+    var current: Bool
+    /// How many lines have begun by then, which tells a line after `line` that is over already (the
+    /// shorter of two voices at once) from those to come.
+    var started: Int
+
+    /// Before the first line.
+    static let nowhere = LyricsPlace(line: nil, current: false, started: 0)
+}
+
 /// The flat lyric lookup arrays (`LyricTimeline`) with the shared cursor port.
 struct LyricsTimeline: Equatable, @unchecked Sendable {
     fileprivate let timeline: LyricTimeline
+    private let kinds: [LyricsLineKind]
+    private let rows: [Int]
 
     init(_ timeline: LyricTimeline) {
         self.timeline = timeline
+        kinds = timeline.lineKinds.map(LyricsLineKind.init)
+        rows = LyricsLayout.rows(of: kinds)
     }
 
     /// For tests and previews: the arrays as the core sends them (`u32::MAX` for none).
     init(lineStarts: [UInt32], lineEnds: [UInt32], segmentStarts: [UInt32], segmentLines: [UInt32],
-         wordOffsets: [UInt32], wordStarts: [UInt32], wordEnds: [UInt32]) {
-        timeline = LyricTimeline(
+         wordOffsets: [UInt32], wordStarts: [UInt32], wordEnds: [UInt32], lineKinds: [LyricsLineKind] = [],
+         placeStarts: [UInt32] = [], placeLines: [UInt32] = [], placeCurrent: [Bool] = []) {
+        self.init(LyricTimeline(
             lineStarts: lineStarts,
             lineEnds: lineEnds,
             segmentStarts: segmentStarts,
             segmentLines: segmentLines,
             wordOffsets: wordOffsets,
             wordStarts: wordStarts,
-            wordEnds: wordEnds
-        )
+            wordEnds: wordEnds,
+            lineKinds: lineKinds.map(\.ffi),
+            placeStarts: placeStarts,
+            placeLines: placeLines,
+            placeCurrent: placeCurrent
+        ))
     }
 
     /// The cursor at `tMs`: two binary searches, cheap enough for every frame.
@@ -113,19 +146,65 @@ struct LyricsTimeline: Equatable, @unchecked Sendable {
     }
 
     /// The next time after `tMs` the line or word changes or a word finishes; nil when nothing
-    /// changes after it.
+    /// changes after it. The places change at these times alone.
     func nextChange(afterMs tMs: UInt32) -> UInt32? {
         timeline.nextChange(tMs)
+    }
+
+    /// Where the lyrics stay at `tMs`, in the pauses too: every lyrics view draws this line as the
+    /// current one, or none when it has dimmed. Two binary searches.
+    func place(atMs tMs: UInt32) -> LyricsPlace {
+        let place = timeline.place(tMs)
+        let last = LyricsLayout.lastStarted(lineStarts: timeline.lineStarts, atMs: tMs)
+        return LyricsPlace(line: place.line, current: place.current, started: last.map { $0 + 1 } ?? 0)
+    }
+
+    /// What line `index` of `LyricsDocument.lines` is to the views.
+    func kind(of index: Int) -> LyricsLineKind {
+        kinds.indices.contains(index) ? kinds[index] : .words
+    }
+
+    /// The row of line `index` among the lines on show; one that is not shown has the next one's.
+    func row(of index: Int) -> Int {
+        rows.indices.contains(index) ? rows[index] : index
+    }
+
+    /// The line the lyrics stay at from `place`, or before the first line the one to come first, so
+    /// nothing moves when it begins.
+    func scrollLine(at place: LyricsPlace) -> Int? {
+        place.line ?? kinds.firstIndex { $0 != .end }
     }
 
     /// Start of each line in `LyricsDocument.lines`, ascending.
     var lineStarts: [UInt32] { timeline.lineStarts }
     /// End of each line; `UInt32.max` when the line never ends.
     var lineEnds: [UInt32] { timeline.lineEnds }
+    /// When each stretch of time with one active line, or with none, begins, ascending.
+    var segmentStarts: [UInt32] { timeline.segmentStarts }
+    /// The active line in each stretch; `UInt32.max` for none.
+    var segmentLines: [UInt32] { timeline.segmentLines }
     /// Words of line `i` are at `wordOffsets[i]..<wordOffsets[i + 1]` in the word arrays.
     var wordOffsets: [UInt32] { timeline.wordOffsets }
     var wordStarts: [UInt32] { timeline.wordStarts }
     var wordEnds: [UInt32] { timeline.wordEnds }
+}
+
+private extension LyricsLineKind {
+    init(_ kind: LyricLineKind) {
+        switch kind {
+        case .words: self = .words
+        case .dots: self = .dots
+        case .end: self = .end
+        }
+    }
+
+    var ffi: LyricLineKind {
+        switch self {
+        case .words: return .words
+        case .dots: return .dots
+        case .end: return .end
+        }
+    }
 }
 
 /// Milliseconds for the lyric cursor from a drawn position in microseconds.

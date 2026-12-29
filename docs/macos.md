@@ -1,4 +1,4 @@
-# The macOS app (v0.0.8)
+# The macOS app (v0.1.2)
 
 SwiftUI on macOS 14.2 and later, over the Rust core through the UniFFI bindings
 ([`ffi.md`](ffi.md)). The app holds no business logic (ADR-0001): it shows the
@@ -10,6 +10,128 @@ networking stay in the core.
 tests run; "macOS app on macOS 26" does the same on a `macos-26` runner with its
 Xcode 26, which compiles the Liquid Glass code too. The names it assumes
 from the generated bindings are listed below so they can be checked quickly.
+
+The newest version comes first. What an older part says holds until a newer one
+says otherwise.
+
+## v0.1.2: layouts, the mini player, lyrics and what opens first
+
+What the design asks for is in [`ui.md`](ui.md) and the ADRs named below; here is where it is in this app.
+
+### Buttons
+
+`Design/ButtonSizes.swift` has the size of every kind of button (ui.md, "Buttons"): a view chooses a
+kind, never a number. Buttons with words are capsules (`Design/PillStyle.swift`: `.pill`,
+`.pillProminent`, `.pillSmall`, and `PillMenu` and `ChoiceMenu` for what opens a menu), icons circles
+(`Design/ControlStyle.swift`), choices side by side a capsule in a capsule (`SegmentedControl`). What a
+button stands on (`Design/ButtonGround.swift`) comes from its place: a page, a card or sheet, Now
+Playing's stage.
+
+On a sheet a card has the quiet fill and soft edge that the buttons have there, and no shadow. Pill tabs that
+do not fit (`Views/Common/PillTabs.swift`) scroll sideways, fade at an end with more of them, and bring the
+chosen one into sight.
+
+### Layouts (ADR-0050)
+
+* `Support/ShellLayout.swift` picks where the places are: the floating sidebar, the icon rail
+  (`Views/IconRail.swift`) or the top bar (`Views/TopBar.swift`) from 761 pt, the phone tabs below. All
+  twelve places fit in the lowest window (600 × 628): rows from 42 down to 35 pt, the rail's circles
+  from 44 to 36.
+* **Top Bar.** The window's own three buttons stand at the bar's start, in the middle of its height, and
+  the bar moves the window where no button is (`Platform/TitleBar.swift`). They are put there again each
+  time AppKit lays its title bar out, and go back to the system's places in the other layouts, under Now
+  Playing and in full screen. In English the places' names need about 1,320 pt; a narrower window shows
+  their icons.
+* **Compact** Home puts each section in columns (`Support/CompactGrid.swift`).
+* The shelves never show a scroll bar and stay scrollable (`Views/Common/CoverShelf.swift`). Scroll bars
+  that always show have no white track on macOS 14 and 15 (`Platform/ScrollTrack.swift`).
+
+### The mini player (ADR-0049)
+
+The core works out every length of it (`LookSnapshot.mini_window`, `MiniWindowSpec` here); its geometry
+has y downwards and the app's own functions for it turn AppKit's coordinates over in one place
+(`CoreClient/MiniWindowGeometry.swift`).
+
+* `Views/Common/MiniPlayerLayouts.swift` draws Card, Cover and Bar in the three shapes;
+  `Platform/MiniPlayerWindow.swift` is the panel: moved by the app's own drag (never under the menu
+  bar), resized at its edges (`Support/MiniWindowEdge.swift`), hidden at the screen's edge with a tab
+  (`Support/EdgeHiding.swift` says when). `Platform/MiniPlayerMenu.swift` makes its menu each time it
+  opens.
+* In Cover the lines and buttons show while the window is pointed at, is being resized, or has the
+  keyboard with keyboard navigation on, and always with VoiceOver. ⌘` reaches the window, Esc and ⌘W
+  close it.
+
+### Lyrics
+
+* **One layout** (ADR-0051). A line is one `Text` in every state (`Views/Common/LyricLineText.swift`).
+  While its words are sung two copies of that text lie over it, each cut to its part; where the words
+  are comes from the text as SwiftUI laid it out, so nothing is laid out again. The Lyrics pane, the
+  lyrics bar, the mini player, the Artwork layout and Desktop Lyrics all draw their line with it.
+  `Support/LyricPieces.swift` has the pieces of a line and the geometry of the cut.
+* **What is current** comes from the shared port (`LyricTimeline.place`): the app has no rule of its own
+  for pauses.
+* **A click plays from there**, wherever on the line; a press that moves is a scroll
+  (`LyricsLayout.isClick`). Pointed at, a line brightens over a soft fill. With keyboard navigation on,
+  Tab reaches each line and Return or Space plays from it.
+* **Gradual Change.** A line's inks are numbers (`LyricInks`) that pass through its view on their way, so
+  its two copies change together, over 600 ms; off, over dur-2; under reduced motion, dur-1. Along the
+  soft edge the copies add up to one ink (`.plusLighter`): one over the other they would be paler.
+
+### Busy sources (ADR-0053)
+
+[`busy-sources.md`](busy-sources.md) is the guide for every app. `Stores/RefreshStore.swift` keeps what the
+core said last about a long list (`GatheringStore`) and words it (`GatheringText`); `GatheringNotice` in
+`Views/Common/RefreshViews.swift` draws it at the window's top. The notice of a list that ended early goes
+after 10 seconds, not while the pointer, the keyboard's focus or VoiceOver is on it. VoiceOver hears each
+change of the words once. It may stay for minutes, so it stands over the middle of the pages, and over Now
+Playing under its buttons (`ShellLayout.messages`), as messages do. The Lyrics pane says "No Lyrics" only
+once the core has said so for that song (`LyricsStore.isKnown`): from a busy source they may come a minute
+later.
+
+### Settings
+
+All seven sections are the app's cards (`Views/Settings/SettingsCards.swift`), Sources and Extensions too:
+a plugin is a row that opens (`SettingsDisclosureStyle`) to its settings, each with what the plugin says
+about it. The plugin guide's lists are the same cards.
+
+### Shortcut keys (ADR-0052)
+
+[`shortcut-keys.md`](shortcut-keys.md) is the guide for every app. Here `Platform/KeyMonitor.swift` sees each
+key press before the control that has the focus, reports what it is and does the command the core names;
+keys with ⌘ that a menu item has are left to the menu, whose keys come from the look
+(`App/AppCommands.swift`). Sheets and panels keep their keys. `App/KeyCommands.swift` does the commands,
+`Stores/KeyRecorder.swift` records one, and `Views/Settings/ShortcutKeyRow.swift` is its row in Customize.
+
+### What opens by itself
+
+* **The opening animation** (ADR-0047). `Stores/OpeningStore.swift` says when: at a cold start, by the copy
+  of three settings in the app's defaults (`Platform/OpeningCopy.swift`), and when Opening Animation is
+  turned on; never under XCTest. `Views/Common/OpeningCover.swift` lies over the window and is made of
+  Core Animation layers, whose animations the window server runs while the app loads. It starts when the
+  window can be seen, goes after 6 s at the latest whatever happened, takes the clicks, and leaves the
+  keys and the focus to the window. `Support/OpeningTimeline.swift` has the plan, from the tokens;
+  `Support/WordmarkArtwork.swift` the name's outlines, which a test holds to `design/brand/wordmark`. The
+  tile has the app's shadow for what floats (`elevation.shadow-2`).
+* **The guides and the offer**, one after another: the Welcome Guide, the plugin guide
+  (`Views/Common/PluginGuideSheet.swift`, ADR-0048) and Sign In This Device
+  (`Views/Common/SignInDeviceSheet.swift`, [`sign-in-this-device.md`](sign-in-this-device.md)). The last two
+  share one rule (`Views/Common/OpensByItself.swift`): not under the opening, not over a sheet, an alert
+  or a file panel, not while Now Playing is on its way. Return agrees to sign in only once the dialog has
+  been there for a second: it opens by itself, and a Return meant for something else sends nothing.
+
+### Pictures
+
+`Tests/ScreenshotTests.swift` (docs/testing.md) pictures every state named in
+`Tests/ScreenshotScenes.swift` in picture mode (`SystemState.picture`): every change is at its end at
+once, and Reduce Motion is as most people have it. GitHub's machines have Reduce Motion and Reduce
+Transparency on, which `scripts/build.sh --test` turns off there. Each picture is drawn twice, because
+their virtual displays sometimes leave a layer undrawn; `diagnostics.txt` says what was missing the first
+time.
+
+On their macOS 15 machines the window server leaves out more, at random and in both drawings: the fill of a
+card, a capsule's round ends, or a whole page with only the opaque middles of its buttons left. It is the
+picture: the app's layers are whole there. A scene can ask about a place (`looksAt`), and `diagnostics.txt`
+lists the layers the app has at it (`Tests/WindowLayers.swift`).
 
 ## v0.0.8: Jellyfesh Web's layout
 
@@ -43,13 +165,12 @@ them. What changed, and why:
   no toolbar.
 * **Settings is a page** (`Views/Settings/SettingsView.swift`, `SettingsPage`), with the web's
   pill tabs over the section in a column as wide as the web's (`layout.reading`, 704 pt); the
-  Settings window is gone. Appearance, Playback, Library, Downloads and About are drawn as the
-  web's cards (`Views/Settings/SettingsCards.swift`: Mist cards with the heading inside, rows of a
-  label, a line of help and the control at the end); Sources and Extensions are still grouped
-  forms. The app menu's Settings… (⌘,) opens
-  it at the section shown last; **About Jellyfesh** opens Settings › About
-  (`Views/Settings/AboutSettings.swift`), which starts with Keyboard Shortcuts (the shared keys
-  with ⌘, `AboutInfo.shortcuts`) and holds what the About window held. Menu items that show a
+  Settings window is gone. The sections are drawn as the web's cards
+  (`Views/Settings/SettingsCards.swift`: Mist cards with the heading inside, rows of a label, a line
+  of help and the control at the end; Sources and Extensions since v0.1.2). The app menu's Settings…
+  (⌘,) opens it at the section shown last; **About Jellyfesh** opens Settings › About
+  (`Views/Settings/AboutSettings.swift`), which starts with Keyboard Shortcuts (the keys in force,
+  `AboutInfo.shortcuts`) and holds what the About window held. Menu items that show a
   page open the main window first, as it may be closed while music plays. The Pro sheet and
   Enter Code show in the main window.
 * **The player** floats over every page, Settings included, and is not drawn while Now Playing
@@ -64,9 +185,8 @@ them. What changed, and why:
   `Platform/MiniPlayerWindow.swift`, `Views/Common/MiniPlayerView.swift`) is built as Desktop
   Lyrics is: a borderless non-activating `NSPanel` on every Space and beside full-screen apps, at
   the floating level while Keep on Top is on (normal otherwise), dragged by its background, its
-  frame kept, first at the top right of the screen. It shows the cover, the title and the artist,
-  the lyrics bar's line (Show Lyrics Line), previous, play and next, and the progress line, on the
-  system's behind-window material with the Veil tint. The bar's mini player button, Now
+  frame kept, first at the top right of the screen, on the system's behind-window material with the
+  Veil tint. Its layouts, shapes and sizes are v0.1.2's, above. The bar's mini player button, Now
   Playing's (at its top right, as on Windows; v0.1.0) and View › Open Mini Player (⌥⌘M; ⌘M
   minimises, and the View menu comes before the Window menu's Minimize All) open it; its own
   button closes it. Closing the main window opens it while music plays when
@@ -376,7 +496,7 @@ Misty's tokens):
   from the line sizes. Tapping a line, or VoiceOver's default action, seeks
   to it.
 * **Library:** large titles (`text-h2`, 30 pt). Album covers lift 2 pt onto
-  shadow-2 with a 36 pt Mist play button in the bottom start corner and press
+  shadow-2 with a Mist play button (40 pt since v0.1.2) in the bottom start corner and press
   to 97 %. The album page has 240 pt artwork, the title at 30 pt, the artist
   in accent text (it opens the library's artist of that name), genre, year
   and count, Play (accent) and Shuffle (glass) pills, track numbers that turn
@@ -570,7 +690,7 @@ platforms/macos/
   pushed on them, each starting with Back. The capsule (windows under 900 pt) or the player bar
   (900 pt and wider) floats over every page, which fades out just above it; Now Playing opens over
   the window (Esc or Library closes it) and hides the player. Esc also goes back a page
-  (`SharedKeyMonitor`, main window only, not while text is edited or a sheet is open).
+  (`KeyMonitor`, not while a sheet is open).
 * **Shared UI ([`ui.md`](ui.md)).** The pages, words, settings order and
   confirmations follow the shared spec in the Mac's own mechanics:
   * Home shows the library size, Recently Added (albums), Recently Played and
@@ -609,7 +729,7 @@ platforms/macos/
   shuffle and repeat, volume, favourite (beside the title, for any song but a remote one, as the
   player bar's), output device (System Default or the device), lyrics
   (word sweep, translation and romanization lines, 38 % anchor, manual scroll
-  pauses follow mode for 4 s, tap a line to seek), queue (Up Next: drag to
+  pauses follow mode for 4 s, a click on a line plays from it), queue (Up Next: drag to
   reorder, Delete to remove, double-click to jump, pages past 50 entries;
   Clear Queue asks first; "Nothing Up Next" when empty), info (About This
   Song: title, artist, album, year, length, format, lyrics and the file; then
@@ -622,9 +742,9 @@ platforms/macos/
   `searchLibrary` query; if the command fails, the library query alone fills
   the page.
 * **Settings.** A page of the main window, with pill tabs, in the order of `ui.md`.
-  Appearance (theme, accent colour, transparency, Reduce Motion and Transparency, Artwork or
-  Misty, lyrics size, alignment, translations and romanization, the Mini Player group, the app
-  icon picker), Playback (output device; crossfade; Volume Levelling: ReplayGain and its preamp;
+  Appearance (theme, accent colour, transparency, Reduce Motion and Transparency, Layout, the
+  backdrop, lyrics size, alignment, translations, romanization and Gradual Change, the Mini Player
+  group, the app icon picker, Opening Animation, Customize…), Playback (output device; crossfade; Volume Levelling: ReplayGain and its preamp;
   equalizer with the Preset picker from the core's `eq_presets()`, showing
   Custom once a band moves, the preamp, the bands and Reset to Flat; Streaming; Startup:
   Resume Playback), Library (folders with Show in Finder, Remove Folder… and
@@ -633,8 +753,9 @@ platforms/macos/
   once, space used and Remove All Downloads…), Sources (Add a Source; Installed with Install from File… in its
   heading: enable, sign-in by QR code, browser or fields, settings forms from
   each plugin's JSON Schema, "Version · Author", Uninstall…; Unofficial Plugins
-  with Allow Unofficial Plugins and its one warning, ADR-0033), Extensions, and About (Keyboard Shortcuts, the version, the
-  links, Check for Updates in direct downloads, the credits).
+  with Allow Unofficial Plugins and its one warning, ADR-0033), Extensions, and About (Keyboard
+  Shortcuts, the version, Welcome Guide…, Plugin Guide…, the links, Check for Updates in direct
+  downloads, the credits).
 * **App icon (ADR-0017).** The bundle icon is Ice. Automatic shows Steel in the
   Dock while the system is dark; any other choice replaces the Dock icon while
   the app runs (`NSApplication.applicationIconImage`). Finder keeps Ice.
@@ -647,9 +768,9 @@ platforms/macos/
   and previous; ⇧→ ⇧← skip 5 s outside text fields, and ⌥⌘→ ⌥⌘← from the menu;
   ⌘↑ ⌘↓ volume; ⌥⌘↓ mute; ⌘J current song), View (⌘1–⌘8 places, ⌘F search,
   ⌘L Now Playing, ⌥⌘L lyrics, ⌥⌘U queue), File (⌘O Open Files…, ⌘N New Playlist…, ⇧⌘O Add
-  Music Folder…, Import Playlist…, Install from File…). These carry the shared keys of
-  `ui.md`; Space, ⇧→ ⇧← and Esc (back) go through `SharedKeyMonitor` rather
-  than key equivalents, which would take them from text fields.
+  Music Folder…, Import Playlist…, Install from File…). These are the shared keys of `ui.md`, until
+  a person records others in Customize (v0.1.2); keys without ⌘, as Space, ⇧→ ⇧← and Esc (back), go
+  through `KeyMonitor` rather than key equivalents, which would take them from text fields.
 * **Glass (ADR-0007).** Clear, Mist and Veil on the ultra-thin, thin and
   regular materials with the grade's tint, moved by the Transparency setting;
   solid Cloud under Reduce Transparency, Increase Contrast, Low Power Mode,
@@ -657,7 +778,8 @@ platforms/macos/
   APIs are compiled only with an SDK that has them (`#if compiler(>=6.2)`) and
   used behind `#available(macOS 26.0, *)`.
 * **Accessibility.** Every control has a label; lyric lines form a list with
-  the current one selected; the seek bar (arrows, Page Up and Down, Home,
+  the current one selected, each a button, "Play from this line"; a plugin's row in Settings is a
+  disclosure; the seek bar (arrows, Page Up and Down, Home,
   End) and volume are adjustable from the keyboard and VoiceOver; Reduce
   Motion stops the sweep, the crossfade and animated scrolling, and reduced
   motion turns movement into short fades.
@@ -690,7 +812,13 @@ and first frame (`MiniPlayerTests.swift`) and the covers' back-off; v0.0.8's con
 playlists with their refresh and Save as Playlist…, the downloads store's lists, words and
 commands, Download for albums and playlists, the Downloaded mark), the search tabs and Show More,
 the downloads folder's bookmark (`FolderAccessTests.swift`) and v0.0.8's commands converted;
-the v0.0.4 design math
+v0.1.2's lyrics (`LyricsTests.swift`, `LyricLineTests.swift`: the line drawn in every state has the
+same letters in the same places, the soft edge, clicks and drags on a real window), buttons, layouts
+and page headers (`ButtonTests.swift`, `LayoutTests.swift`, `PageLayoutTests.swift`), the mini
+player's rules and its real panel (`MiniPlayerTests.swift`, `MiniWindowTests.swift` against the
+core's contract), shortcut keys (`ShortcutKeyTests.swift`), what opens at a first start and its keys
+(`FirstStartTests.swift`, `PluginGuideTests.swift`, `SignInDeviceTests.swift`) and the opening
+(`OpeningTests.swift`); the v0.0.4 design math
 (`DesignTests.swift`: seek geometry, Now Playing motion and the cascade, swatches
 and the OKLCH port against `design/tokens.json`, the transparency look, the new
 settings); and the shared contract tests (`platforms/shared/swift/Tests`, which replay
@@ -827,11 +955,14 @@ not called); `Snapshot.aiLyrics`/`look`/`pro`/`update` and their events, `Event.
 
 ## Known gaps
 
-* v0.0.8: Settings › Sources and Extensions are still the system's grouped forms, not the web's
-  Mist cards, and the title and section tabs stay put while the groups scroll; album and playlist
+* v0.1.2: nobody has used it on a real Mac yet: its pictures and tests come from GitHub's virtual
+  ones. To try by hand: dragging the mini player to a screen's edge and to another screen, keys on
+  other keyboard layouts and ⌘Q while a key is recorded, VoiceOver through the new sheets, and the
+  opening at a cold start on macOS 14.
+* v0.0.8: the title and section tabs of Settings stay put while the cards scroll; album and playlist
   songs are rows over the field rather than inside a card; the panel uses the app's Clear glass
   (SwiftUI materials) rather than AppKit's sidebar material; the mini player has no Liquid Glass
-  on macOS 26 and does not open the main window from its cover. The Downloads page lists a
+  on macOS 26. The Downloads page lists a
   download's song with the source's cover, which needs the network; an album's Remove Download…
   sends one command per song. The M1 core answers Download, Show More on the sources' lists and
   Save as Playlist… with "not available in this build yet", which the app shows as a notice. None
@@ -840,8 +971,7 @@ not called); `Snapshot.aiLyrics`/`look`/`pro`/`update` and their events, `Event.
   through the core's cache.
 * v0.0.7: StoreKit has not met App Store Connect yet (the product, the
   sandbox and Ask to Buy are untested); Desktop Lyrics is not resizable;
-  ordered checklists reorder with buttons, not by dragging; the Settings
-  window's own forms keep the system's type rather than the look's.
+  ordered checklists reorder with buttons, not by dragging.
 * Apple Music needs a paid team, an App ID with the MusicKit App Service and a
   provisioning profile; whether a Developer ID build can use MusicKit is open
   (ADR-0010). Until then it stays hidden.
@@ -851,6 +981,4 @@ not called); `Snapshot.aiLyrics`/`look`/`pro`/`update` and their events, `Event.
 * v0.0.4: the artwork does not grow out of the mini player's when Now Playing
   opens (a slide and fade instead, see above); page titles stay at `text-h2`
   on wide windows (the spec allows `text-h1` there); the lyrics cascade
-  estimates the scroll distance from the line sizes instead of measuring it;
-  in a gap between timed lines (no line active) every line shows as one to
-  come, as on Windows and Android.
+  estimates the scroll distance from the line sizes instead of measuring it.

@@ -10,7 +10,10 @@ import Observation
 @Observable
 final class HomeModel {
     static let shelfSize = 12
+    /// The rows of a list in the Shelves layout, and the most a section shows in Compact, where they
+    /// fill three columns (ADR-0050).
     static let listSize = 10
+    static let compactSize = 12
 
     private let client: CoreClient
     private(set) var stats: LibraryStatistics?
@@ -32,9 +35,9 @@ final class HomeModel {
         async let stats = client.stats()
         // The core orders albums by when they were added; newest first.
         async let albums = client.albums(order: .added, descending: true, offset: 0, limit: Self.shelfSize)
-        async let played = client.recentlyPlayed(limit: Self.listSize)
-        async let most = client.mostPlayed(limit: Self.listSize)
-        async let favorites = client.favorites(offset: 0, limit: Self.listSize)
+        async let played = client.recentlyPlayed(limit: Self.compactSize)
+        async let most = client.mostPlayed(limit: Self.compactSize)
+        async let favorites = client.favorites(offset: 0, limit: Self.compactSize)
         self.stats = try? await stats
         recentAlbums = (try? await albums) ?? []
         recentlyPlayed = (try? await played) ?? []

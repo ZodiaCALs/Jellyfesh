@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.util.Rational
 import org.jellyfesh.logic.player.MiniPlayerPip
+import org.jellyfesh.logic.player.PipAspect
 import org.jellyfesh.logic.player.PipCaption
 import org.jellyfesh.logic.state.CoreState
 
@@ -13,8 +14,8 @@ import org.jellyfesh.logic.state.CoreState
  * The mini player as Android's picture-in-picture ([MiniPlayerPip]; ADR-0026 §4): the activity's
  * parameters follow the core's state. From Android 12 the window opens by itself when the person
  * leaves (`setAutoEnterEnabled`) while the setting is on and music plays, with seamless resizing
- * off (it shows no video); from Android 13 it carries the title and artist. Before Android 12 the
- * activity enters it from `onUserLeaveHint`. Its controls are the media session's, which Android
+ * off (it shows no video); from Android 13 it carries the title and artist. Its proportions are the
+ * layout's (ADR-0049). Before Android 12 the activity enters it from `onUserLeaveHint`. Its controls are the media session's, which Android
  * draws itself; the overlay permission is never used.
  */
 class PictureInPicture(private val activity: Activity) {
@@ -23,14 +24,16 @@ class PictureInPicture(private val activity: Activity) {
 
     private var opensOnLeave = false
     private var caption: PipCaption? = null
-    private var applied: Pair<Boolean, PipCaption?>? = null
+    private var aspect: PipAspect = MiniPlayerPip.aspect(MiniPlayerPip.LAYOUTS.first())
+    private var applied: Triple<Boolean, PipCaption?, PipAspect>? = null
 
     /** The core's state changed: the window's parameters follow it, when they change. */
     fun update(state: CoreState) {
         opensOnLeave = MiniPlayerPip.opensOnLeave(state, state.settings.miniPlayer.androidPip, supported)
         caption = MiniPlayerPip.caption(state)
+        aspect = MiniPlayerPip.aspect(MiniPlayerPip.layout(state.settings.miniPlayer))
         if (!supported) return
-        val wanted = opensOnLeave to caption
+        val wanted = Triple(opensOnLeave, caption, aspect)
         if (wanted == applied) return
         applied = wanted
         runCatching { activity.setPictureInPictureParams(params()) }
@@ -49,7 +52,7 @@ class PictureInPicture(private val activity: Activity) {
     }
 
     private fun params(): PictureInPictureParams {
-        val builder = PictureInPictureParams.Builder().setAspectRatio(Rational(MiniPlayerPip.ASPECT_WIDTH, MiniPlayerPip.ASPECT_HEIGHT))
+        val builder = PictureInPictureParams.Builder().setAspectRatio(Rational(aspect.width, aspect.height))
         if (Build.VERSION.SDK_INT >= MiniPlayerPip.AUTO_ENTER_SDK) {
             builder.setAutoEnterEnabled(opensOnLeave).setSeamlessResizeEnabled(false)
         }

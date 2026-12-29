@@ -135,7 +135,7 @@ private fun DownloadSheetContent(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
         ) {
-            JfButton(stringResource(R.string.action_cancel), onCancel, style = ButtonStyle.Quiet)
+            JfButton(stringResource(R.string.action_cancel), onCancel)
             JfButton(stringResource(R.string.action_download), onDownload, style = ButtonStyle.Accent)
         }
     }

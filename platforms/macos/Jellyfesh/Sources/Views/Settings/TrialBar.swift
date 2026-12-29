@@ -15,14 +15,7 @@ struct TrialBar: View {
         if let note = trial.note {
             bar(note)
                 .transition(.opacity)
-                .onAppear {
-                    NSAccessibility.post(
-                        element: NSApplication.shared,
-                        notification: .announcementRequested,
-                        userInfo: [.announcement: String(localized: "Trying a new look."),
-                                   .priority: NSAccessibilityPriorityLevel.medium.rawValue]
-                    )
-                }
+                .onAppear { VoiceOver.say(String(localized: "Trying a new look."), politely: true) }
         }
     }
 
@@ -49,13 +42,16 @@ struct TrialBar: View {
                 .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: Tokens.Space.s3)
-            Button("Undo") {
-                trial.undo()
+            HStack(spacing: Tokens.Space.s2) {
+                Button("Undo") {
+                    trial.undo()
+                }
+                .buttonStyle(.pillSmall)
+                Button("Keep") {
+                    trial.keep { pro.require() }
+                }
+                .buttonStyle(.pillSmallProminent)
             }
-            Button("Keep") {
-                trial.keep { pro.require() }
-            }
-            .buttonStyle(.borderedProminent)
         }
         .padding(.horizontal, Tokens.Space.s4)
         .padding(.vertical, Tokens.Space.s2)

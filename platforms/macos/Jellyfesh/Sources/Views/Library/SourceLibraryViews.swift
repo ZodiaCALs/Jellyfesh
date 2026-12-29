@@ -86,6 +86,7 @@ private struct SourceListView: View {
                     Button("Show More") {
                         store.more(plugin: plugin, part: list.part)
                     }
+                    .buttonStyle(.pillSmall)
                     .disabled(loading)
                     if loading {
                         ProgressView()

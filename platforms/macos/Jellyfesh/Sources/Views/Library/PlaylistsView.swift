@@ -27,7 +27,7 @@ struct PlaylistsView: View {
                         Label("Import Playlist…", systemImage: "square.and.arrow.down")
                     }
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.pill)
             }
             .padding(.vertical, Tokens.Space.s4)
             .trackListRow()
@@ -82,6 +82,7 @@ struct PlaylistsView: View {
                     Button("New Playlist…") {
                         library.askForNewPlaylist()
                     }
+                    .buttonStyle(.pill)
                 }
             }
         }

@@ -17,6 +17,7 @@ import org.jellyfesh.ffi.DownloadTemplate as FDownloadTemplate
 import org.jellyfesh.ffi.DownloadsPaused as FDownloadsPaused
 import org.jellyfesh.ffi.DownloadsSnapshot as FDownloadsSnapshot
 import org.jellyfesh.ffi.MiniPlayerSettings as FMiniPlayerSettings
+import org.jellyfesh.ffi.MiniPlayerSize as FMiniPlayerSize
 import org.jellyfesh.ffi.QualityNote as FQualityNote
 import org.jellyfesh.ffi.SearchGroup as FSearchGroup
 import org.jellyfesh.ffi.SearchPage as FSearchPage
@@ -45,6 +46,7 @@ import org.jellyfesh.logic.core.DownloadTarget
 import org.jellyfesh.logic.core.DownloadsPaused
 import org.jellyfesh.logic.core.DownloadsSnapshot
 import org.jellyfesh.logic.core.MiniPlayerSettings
+import org.jellyfesh.logic.core.MiniPlayerSize
 import org.jellyfesh.logic.core.NameEdit
 import org.jellyfesh.logic.core.NameField
 import org.jellyfesh.logic.core.NameIssue
@@ -156,6 +158,17 @@ object FfiMappingV8 {
         openWhenWindowClosed = settings.openWhenWindowClosed,
         showLyricsLine = settings.showLyricsLine,
         androidPip = settings.androidPip,
+        layout = FfiMappingV12.ffi(settings.layout),
+        shape = FfiMappingV12.ffi(settings.shape),
+        size = when (settings.size) {
+            MiniPlayerSize.Small -> FMiniPlayerSize.SMALL
+            MiniPlayerSize.Medium -> FMiniPlayerSize.MEDIUM
+            MiniPlayerSize.Large -> FMiniPlayerSize.LARGE
+            MiniPlayerSize.Custom -> FMiniPlayerSize.CUSTOM
+        },
+        width = settings.width.coerceAtLeast(0).toUInt(),
+        height = settings.height.coerceAtLeast(0).toUInt(),
+        hideAtEdge = settings.hideAtEdge,
     )
 
     fun ffi(part: SourceLibraryPart): FSourceLibraryPart = when (part) {
@@ -252,8 +265,23 @@ object FfiMappingV8 {
         askEachTime = askEachTime,
     )
 
-    fun FMiniPlayerSettings.toLogic(): MiniPlayerSettings =
-        MiniPlayerSettings(keepOnTop = keepOnTop, openWhenWindowClosed = openWhenWindowClosed, showLyricsLine = showLyricsLine, androidPip = androidPip)
+    fun FMiniPlayerSettings.toLogic(): MiniPlayerSettings = MiniPlayerSettings(
+        keepOnTop = keepOnTop,
+        openWhenWindowClosed = openWhenWindowClosed,
+        showLyricsLine = showLyricsLine,
+        androidPip = androidPip,
+        layout = with(FfiMappingV12) { layout.toLogic() },
+        shape = with(FfiMappingV12) { shape.toLogic() },
+        size = when (size) {
+            FMiniPlayerSize.SMALL -> MiniPlayerSize.Small
+            FMiniPlayerSize.MEDIUM -> MiniPlayerSize.Medium
+            FMiniPlayerSize.LARGE -> MiniPlayerSize.Large
+            FMiniPlayerSize.CUSTOM -> MiniPlayerSize.Custom
+        },
+        width = width.toInt(),
+        height = height.toInt(),
+        hideAtEdge = hideAtEdge,
+    )
 
     fun FQualityNote.toLogic(): QualityNote = when (this) {
         is FQualityNote.FilesPlayAsTheyAre -> QualityNote.FilesPlayAsTheyAre

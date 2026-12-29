@@ -3,7 +3,7 @@ package org.jellyfesh.logic.core
 /** What a trial of looks changes (ADR-0046), in the order the pages show them. */
 enum class TrialChange {
     Theme, Accent, Transparency, GlassStyle, PanelMaterial, Backdrop, FluidMotion,
-    LyricsSize, LyricsAlign, Translation, Romanization, LyricsBar,
+    LyricsSize, LyricsAlign, Translation, Romanization, LyricsBar, LyricsGradual, Navigation, HomeLayout,
     /** The appearance plugin's settings (Customize's page). */
     Plugin,
 }

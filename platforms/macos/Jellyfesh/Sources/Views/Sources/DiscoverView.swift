@@ -31,7 +31,7 @@ struct DiscoverView: View {
                         } label: {
                             Label("Browse", systemImage: "folder")
                         }
-                        .buttonStyle(PillButtonStyle(prominent: false))
+                        .buttonStyle(.pill)
                     }
                 }
                 if let source = sources.plugin(plugin) {
@@ -45,6 +45,7 @@ struct DiscoverView: View {
                             Button("Try Again") {
                                 page.load(model.answers)
                             }
+                            .buttonStyle(.pill)
                             .disabled(page.loading)
                         }
                         .frame(maxWidth: .infinity, minHeight: 240)
@@ -66,6 +67,7 @@ struct DiscoverView: View {
             }
             .pagePadding()
         }
+        .clearScrollTrack()
         .navigationTitle(Text(title))
         // Refresh (ADR-0044): the page fetched afresh; the shelves shown stay until it comes.
         .pageRefresh(.discover(source: plugin), onSent: { id in
@@ -97,14 +99,14 @@ private struct ShelfView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Space.s3) {
-            HStack(alignment: .firstTextBaseline) {
+            HStack(alignment: .center) {
                 SectionTitle(verbatim: title)
                 Spacer(minLength: 0)
                 if let more = shelf.more {
                     Button("See All") {
                         router.open(.browse(plugin: plugin, node: more, title: title))
                     }
-                    .buttonStyle(.link)
+                    .buttonStyle(.pillSmall)
                 }
             }
             ShelfItems(shelf: shelf)
@@ -123,16 +125,12 @@ struct ShelfItems: View {
         Group {
             switch shelf.layout {
             case .row:
-                ScrollView(.horizontal) {
-                    LazyHStack(alignment: .top, spacing: look.spacing(Tokens.Space.s5)) {
-                        ForEach(shelf.items) { item in
-                            ShelfItemCard(item: item, shelf: shelf)
-                                .frame(width: 160)
-                        }
+                CoverShelf {
+                    ForEach(shelf.items) { item in
+                        ShelfItemCard(item: item, shelf: shelf)
+                            .frame(width: 160)
                     }
-                    .padding(.bottom, Tokens.Space.s2)
                 }
-                .scrollIndicators(.hidden)
             case .grid:
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 220), spacing: look.spacing(Tokens.Space.s5),
                                              alignment: .top)],
@@ -241,6 +239,8 @@ struct ShelfPlaceholders: View {
             }
         }
         .accessibilityHidden(true)
+        // As wide as the page and no wider: the row of five is cut at its edge.
+        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         .clipped()
     }
 }

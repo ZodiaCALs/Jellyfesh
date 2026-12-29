@@ -11,6 +11,7 @@ import org.jellyfesh.ffi.FluidMotion as FFluidMotion
 import org.jellyfesh.ffi.FluidSpec as FFluidSpec
 import org.jellyfesh.ffi.GlassRecipe as FGlassRecipe
 import org.jellyfesh.ffi.GlassStyle as FGlassStyle
+import org.jellyfesh.ffi.ListNotice as FListNotice
 import org.jellyfesh.ffi.NowPlayingBackground as FNowPlayingBackground
 import org.jellyfesh.ffi.RefreshPage as FRefreshPage
 import org.jellyfesh.ffi.TrialChange as FTrialChange
@@ -22,6 +23,7 @@ import org.jellyfesh.logic.core.FluidMotion
 import org.jellyfesh.logic.core.FluidSpec
 import org.jellyfesh.logic.core.GlassRecipe
 import org.jellyfesh.logic.core.GlassStyle
+import org.jellyfesh.logic.core.ListNotice
 import org.jellyfesh.logic.core.NowPlayingBackground
 import org.jellyfesh.logic.core.RefreshPage
 import org.jellyfesh.logic.core.TrialChange
@@ -54,6 +56,9 @@ object FfiMappingV11 {
         FTrialChange.TRANSLATION -> TrialChange.Translation
         FTrialChange.ROMANIZATION -> TrialChange.Romanization
         FTrialChange.LYRICS_BAR -> TrialChange.LyricsBar
+        FTrialChange.LYRICS_GRADUAL -> TrialChange.LyricsGradual
+        FTrialChange.NAVIGATION -> TrialChange.Navigation
+        FTrialChange.HOME_LAYOUT -> TrialChange.HomeLayout
         FTrialChange.PLUGIN -> TrialChange.Plugin
     }
 
@@ -82,7 +87,14 @@ object FfiMappingV11 {
         limit = limit.toInt(),
         done = done,
         capped = capped,
+        notice = notice?.toLogic(),
     )
+
+    fun FListNotice.toLogic(): ListNotice = when (this) {
+        is FListNotice.Busy -> ListNotice.Busy(service)
+        is FListNotice.Unreachable -> ListNotice.Unreachable(service)
+        is FListNotice.Failed -> ListNotice.Failed(service, error)
+    }
 
     fun ffi(style: GlassStyle): FGlassStyle = when (style) {
         GlassStyle.Standard -> FGlassStyle.STANDARD

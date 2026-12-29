@@ -277,6 +277,7 @@
     <string name="lyrics_none_title">No Lyrics</string>
     <string name="lyrics_none_body">Jellyfesh shows lyrics from a .lrc, .ttml or .vtt file next to the song, or from its tags.</string>
     <string name="lyrics_unsynced">These lyrics are not timed.</string>
+    <string name="a11y_play_from_line">Play from this line</string>
 
     <!-- Queue -->
     <string name="queue_up_next">Up Next</string>
@@ -348,6 +349,8 @@
     <string name="app_icon_confirm_title">Change the App Icon?</string>
     <string name="app_icon_confirm_body">Your launcher may take a few seconds to show it, and may remove the app’s shortcut from the home screen.</string>
     <string name="app_icon_confirm">Change</string>
+    <string name="opening_animation">Opening Animation</string>
+    <string name="opening_animation_desc">The Jellyfesh icon draws itself when the app opens.</string>
     <string name="icon_ice">Ice</string>
     <string name="icon_steel">Steel</string>
     <string name="icon_original">Original</string>
@@ -413,6 +416,8 @@
     <string name="show_translation_desc">A line in another language under each lyric line, when the lyrics have one.</string>
     <string name="show_romanization">Show Romanization</string>
     <string name="show_romanization_desc">How each line reads in Latin letters, when the lyrics have it.</string>
+    <string name="gradual_change">Gradual Change</string>
+    <string name="gradual_change_desc">Lines brighten and dim gradually, words fill with a soft edge, and lines fade at the top and bottom.</string>
     <string name="show_lyrics_bar">Show Lyrics Bar</string>
     <string name="show_lyrics_bar_desc">The line being sung, above the mini-player.</string>
 
@@ -446,6 +451,16 @@
     <string name="transparency_solid">Solid</string>
     <string name="transparency_clear">Clear</string>
     <string name="transparency_value">%1$d%%</string>
+    <!-- v0.1.2: page layouts (ADR-0050; docs/ui.md, "Navigation layouts" and "Compact"). -->
+    <string name="layout_title">Layout</string>
+    <string name="navigation_title">Navigation</string>
+    <string name="navigation_desc">Where the places are in a wide window.</string>
+    <string name="navigation_sidebar">Sidebar</string>
+    <string name="navigation_top_bar">Top Bar</string>
+    <string name="navigation_rail">Icon Rail</string>
+    <string name="home_layout_desc">Compact shows more of your music at once.</string>
+    <string name="home_layout_shelves">Shelves</string>
+    <string name="home_layout_compact">Compact</string>
     <string name="lyrics_size">Lyrics Size</string>
     <string name="lyrics_size_small">Small</string>
     <string name="lyrics_size_medium">Medium</string>
@@ -516,7 +531,7 @@
     <string name="pro_code_expired">This code expired on %1$s, so Pro is off.</string>
     <string name="pro_code_signed_out">This device was signed out of this code, so Pro is off. Enter the code again to sign it back in.</string>
     <string name="pro_sent_server">Entering a code signs this device in with the Jellyfesh Pro server: Jellyfesh sends it a fingerprint of the code (never the code), a random ID for this installation, the device’s system and model, and the Jellyfesh version, and the server sees your IP address and approximate location. Checks at launch ask it again. Remove Code signs this device out.</string>
-    <string name="pro_sent_list">Jellyfesh checks a code by downloading the public list of valid codes; it sends nothing about you or the code.</string>
+    <string name="pro_sent_list">Jellyfesh checks a code by downloading the public list of valid codes; it sends nothing about you or the code. If the code signs devices in, Jellyfesh asks you first.</string>
     <string name="pro_check_again">Check Again</string>
     <string name="pro_checking">Checking…</string>
     <string name="pro_remove_code_ask">Remove Code…</string>
@@ -530,6 +545,17 @@
     <string name="pro_buy">Buy Jellyfesh Pro – %1$s</string>
     <string name="pro_buy_plain">Buy Jellyfesh Pro</string>
     <string name="pro_restore">Restore Purchases</string>
+    <!-- v0.1.2: Sign In This Device (ADR-0054; docs/sign-in-this-device.md). -->
+    <string name="sign_in_device">Sign In This Device</string>
+    <string name="sign_in_device_ask">Sign In This Device…</string>
+    <string name="sign_in_device_why">Your Jellyfesh Pro code now signs in the devices it is used on, so that the seller can see and limit where it is used.</string>
+    <string name="sign_in_device_kept">If you sign in, the Jellyfesh Pro server keeps this device’s system and model, the Jellyfesh version, the IP address and the place it suggests, and the times of the first sign-in and the last check, and it counts how often the code is used each day. It never gets the code itself or anything about your music.</string>
+    <string name="sign_in_device_until">Jellyfesh Pro stays on until %1$s without it, then pauses until you sign in. Your music and everything else go on as before.</string>
+    <string name="sign_in_device_needed">Jellyfesh Pro is paused until you sign in. Your music and everything else go on as before.</string>
+    <string name="sign_in_device_running">Signing In…</string>
+    <string name="pro_paused_sign_in">Pro is paused: sign in this device to use your code.</string>
+    <string name="pro_sign_in_by">Sign in this device by %1$s to keep Pro on.</string>
+    <string name="pro_is_on">Jellyfesh Pro is on.</string>
     <string name="pro_not_now">Not Now</string>
     <string name="about_terms_of_sale">Terms of Sale</string>
     <string name="welcome_title">Welcome to Jellyfesh</string>
@@ -543,10 +569,28 @@
     <string name="welcome_pro_store_copies">App Store and Google Play copies of Jellyfesh sell Pro in their store and take no code.</string>
     <string name="welcome_privacy_title">Privacy</string>
     <string name="welcome_privacy">No account, no analytics, no tracking: your library, settings and sign-ins stay on this device.</string>
-    <string name="welcome_privacy_code">A Pro code is checked against a public list on GitHub. The check sends no code and nothing that identifies you; without a code, nothing is downloaded.</string>
+    <string name="welcome_privacy_code">A Pro code is checked against a public list on GitHub. The check sends no code and nothing that identifies you; without a code, nothing is downloaded. If the code signs devices in, Jellyfesh asks you first.</string>
     <string name="welcome_privacy_server">If you enter a Jellyfesh Pro code, this device signs in with the Jellyfesh Pro server, which keeps its details and your IP address to enforce the code’s device limit. Without a code, nothing is downloaded.</string>
     <string name="welcome_continue">Continue</string>
     <string name="about_welcome_guide">Welcome Guide…</string>
+    <!-- v0.1.2: the plugin guide (ADR-0048; docs/ui.md, "Plugin Guide"). -->
+    <string name="plugin_guide_title">Managing Plugins</string>
+    <string name="about_plugin_guide">Plugin Guide…</string>
+    <string name="plugin_guide_skip">Skip</string>
+    <string name="plugin_guide_page">Page %1$d of %2$d</string>
+    <string name="plugin_guide_what_title">What Plugins Are</string>
+    <string name="plugin_guide_what">Jellyfesh plays the music in your folders. Plugins add the rest.</string>
+    <string name="plugin_guide_sources">**Sources** play music from your own server or a service.</string>
+    <string name="plugin_guide_extensions">**Extensions** add features, such as AI Lyrics and Customize.</string>
+    <string name="plugin_guide_reach">A plugin can reach only the addresses it lists, and never your files.</string>
+    <string name="plugin_guide_add">Choose a service, then sign in. You can add more later in Sources.</string>
+    <string name="plugin_guide_unofficial">Some services have no official way in. Unofficial plugins connect without their permission, so they are off until you allow them.</string>
+    <string name="plugin_guide_manage_title">Turn On, Update and Uninstall</string>
+    <string name="plugin_guide_manage">Turn a plugin off and its sign-in and settings stay. The plugins that come with Jellyfesh update with it.</string>
+    <string name="plugin_guide_remove">To remove one, choose Uninstall… under it in Settings.</string>
+    <string name="plugin_guide_install_title">Install from a File</string>
+    <string name="plugin_guide_install">A plugin is one .jfpkg file. Install only plugins whose maker you trust: Jellyfesh doesn’t check unofficial ones.</string>
+    <string name="plugin_guide_where">You find all of this in Settings › Sources and Settings › Extensions.</string>
     <string name="customize_row">Customize…</string>
     <string name="customize_row_desc">Corners, glass, type, lyrics style and layout.</string>
     <string name="ai_api_key_added">API Key Added</string>
@@ -671,6 +715,8 @@
     <string name="mini_player_pip">Mini Player in Picture-in-Picture</string>
     <string name="mini_player_pip_desc">Show the mini player when you leave Jellyfesh while music plays.</string>
     <string name="mini_player_pip_unsupported">This device doesn\'t have picture-in-picture.</string>
+    <string name="mini_player_card">Card</string>
+    <string name="mini_player_cover">Cover</string>
     <string name="mini_player_open">Open Mini Player</string>
 
     <!-- v0.0.8: search by source (ADR-0024 §4) -->
@@ -901,6 +947,16 @@
         <item quantity="one">Shuffling the first %,d song.</item>
         <item quantity="other">Shuffling the first %,d songs.</item>
     </plurals>
+    <string name="gather_busy">%1$s is busy. The rest will load by itself.</string>
+    <string name="gather_unreachable">%1$s can’t be reached. The rest will load by itself.</string>
+    <string name="gather_left_of">%1$,d of %2$,d songs are in the queue.</string>
+    <plurals name="gather_left">
+        <item quantity="one">%1$,d song is in the queue.</item>
+        <item quantity="other">%1$,d songs are in the queue.</item>
+    </plurals>
+    <string name="gather_rest_later">The rest will load when the next song starts.</string>
+    <string name="gather_failed">%1$s: %2$s</string>
+    <string name="gather_load_rest">Load the Rest</string>
 
     <!-- Looks being tried (ADR-0046): the bar on Settings › Appearance and Customize's page. -->
     <string name="trial_title">Trying a new look.</string>

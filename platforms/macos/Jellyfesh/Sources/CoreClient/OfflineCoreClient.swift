@@ -27,6 +27,11 @@ final class OfflineCoreClient: CoreClient {
     func downloadPreview(template: String) -> String { "" }
     func downloadTemplate(_ template: String) -> NameTemplate { .empty }
     func editDownloadTemplate(_ template: String, edit: NameEdit) -> String { template }
+    func command(for press: ReportedKey, typing: Bool) -> KeyCommand? { nil }
+    func keySettings(plugin: String, settingsJSON: String) -> [KeySetting] { [] }
+    func chooseKey(plugin: String, settingsJSON: String, command: KeyCommand, choice: KeyChoice) -> KeyAnswer {
+        .cancelled
+    }
 
     func shutdown() {}
 

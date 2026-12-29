@@ -120,6 +120,8 @@ final class SettingsStore {
 
     /// The welcome guide was closed: it opens at launch no more.
     func setWelcomeSeen() { update { $0.welcomeSeen = true } }
+    /// So was the plugin guide (ADR-0048).
+    func setPluginGuideSeen() { update { $0.pluginGuideSeen = true } }
 
     // MARK: Lyrics
 
