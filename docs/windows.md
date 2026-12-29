@@ -5,6 +5,71 @@ the hand-written `Jellyfesh.Ffi` binding ([`ffi.md`](ffi.md)). Windows 10 1809
 or later; Mica on Windows 11. Everything except XAML and WinUI builds and is
 tested on any OS.
 
+## v0.1.2: one shape for every button, and lyrics that stay still
+
+### One shape for every button
+
+[`ui.md`](ui.md), "Buttons (v0.1.2)", has the design: one shape and one size for each kind.
+
+* **`Styles/Buttons.xaml` is the one place.** Its head comment lists every kind: capsules for
+  words, circles for icons, a capsule track with a capsule thumb for choices, and an implicit style
+  that makes every `ComboBox` a capsule. A view names a kind and gives no height, width, padding,
+  radius, type or icon size. An icon (`Controls/StrokeIcon`) takes its size from its button's kind
+  (`StrokeIcon.Drawing`, set by the style). `ButtonStylesTests` reads the XAML: the sizes against the
+  design's table, every button of the views and of the code by its kind, and that every `Jf*` and
+  `Icon*` key the app names exists, which otherwise shows only when the page opens.
+* **Touch.** `Controls/TouchReach` in the templates gives a finger 44 epx where the shape is
+  smaller. WinUI's own help for touches beside a control works only in a CoreWindow, not in a
+  desktop app. It is there only on PCs with a touch screen, and outside the rounded element, which
+  clips its children.
+* **Why there were ovals.** `Theming/Corners` kept what it knew about an element in a table keyed by
+  the element's managed wrapper. .NET collects the wrapper of an element nothing in the app refers
+  to (no `x:Name`, no `x:Bind`); after that the next change of size drew the 999 it was given, which
+  WinUI turns into an ellipse. Named and bound buttons kept their wrapper and their capsule. Now the
+  element's own handlers hold it. Do not key state by a wrapper: put it in an attached property or
+  in a handler the element holds.
+* **The guard.** The smoke test (`Shell/SmokeShapes`) collects garbage before each page is laid out,
+  resizes the window, walks everything that is drawn and fails when a corner reaches further across
+  than down (`Drawing/CornerFit.IsRound`), naming the element. A square with too large a radius is a
+  circle and passes.
+* **What WinUI draws itself** follows the theme: switches, round marks, check boxes, sliders and
+  progress take the accent (`ThemeBrushes`), dialogs are the app's sheet with its buttons
+  (`Styles/Dialogs.xaml`: WinUI's own template fills the button Enter presses, a Cancel too, with an
+  accent rectangle no resource changes), the title bar's Back is the app's round button (WinUI looks
+  its style up as `TitleBarBackButtonStyle`) and shows while there is a page to go back to.
+* **Notices** (`Views/NoticePanel`) stand on the app's glass in the middle under the title bar,
+  whatever they say, in place of the coloured InfoBars; a Shuffle gathering its songs uses the same
+  panel. **Switches** are rows (`Controls/SwitchRow`): what it does on the left, the switch at the end.
+* **The sidebar's rows** (`Drawing/SidebarRows`) are one distance apart, Open Files… and Settings
+  too, and get lower together in a low window so that every place stays in sight; lower still what
+  shows of the places ends with a whole row.
+
+### Lyrics that stay still
+
+* **One layout.** `Controls/SungText` is the text of a line wherever one shows. One `TextBlock` lays
+  it out, sung or not; being sung is colour only. What is sung and what is to come are
+  `TextHighlighter`s in that block, which change nothing of its layout. The word being sung is left
+  out of it (a transparent highlighter) and drawn by copies of the same block, clipped to their side of the edge;
+  a compositor animation slides the clips. Where the word stands comes from
+  `TextPointer.GetCharacterRect` (`Drawing/LyricText`: which characters are a word's, its part in each row,
+  which way it fills). v0.1.1 swapped the line for one block per word, whose trailing spaces a text
+  block's measure leaves out: words ran together, the line broke elsewhere and covered its translation.
+* **Changes of colour** cross over in dur-2: the text in its old colours fades out while it fades in
+  in the new ones, one opacity animation each.
+* **What is current**, in the pauses too, is the core's rule (`ILyricsCursor.Place`).
+* **The edges** fade into the backdrop (`Controls/EdgeFade`): the backdrop is drawn once more over
+  the pane's top and bottom 12 % (`CompositionVisualSurface`), through a gradient mask. The text
+  itself never goes through a picture, so it stays crisp at every scale and scrolls as before.
+* **A line is a button** (`Controls/LyricLineView`): it plays from there, also when paused, and
+  brings the lyrics back to the music. A press that moves more than 6 epx is no click. Tab comes to
+  the line being sung, the arrows go from line to line, Enter plays from it, and a click takes no
+  focus, so Space goes on playing and pausing.
+* **The smoke test** (`Shell/SmokeLyrics`) plays a song with everything lyrics can have, takes a
+  picture of each state, and fails when a line's height or letters move while it is sung, when a drag
+  plays, or when a click or Enter does not play from its line. It points, clicks and types with the
+  desktop's own mouse and keyboard, and its `-screen` pictures are read from the screen
+  (`Shell/SmokeDesktop`): RenderTargetBitmap has none of what only the compositor draws.
+
 ## v0.1.1 hotfix: icons, corners, Home and a quicker start
 
 From the owner's screenshots of v0.1.1 on Windows, and macOS's code, the visual reference:
@@ -24,8 +89,9 @@ From the owner's screenshots of v0.1.1 on Windows, and macOS's code, the visual 
   but a square was a flat ellipse whose clip cut what was inside (the Theme and Backdrop tiles,
   the Customize… row's highlight, the quality badge, the seek line). `th:Corners.Fit="True"` keeps
   the radius an element is given and draws at most half its shorter side, as SwiftUI does: the
-  styles with large radii set it, as do the templates' full-radius parts and the pages' pills
-  and badges. A portable test checks that every full radius in the XAML is fitted.
+  styles with large radii set it, as do the templates' full-radius parts and the pages'
+  badges. A portable test checks that every full radius in the XAML is fitted. (How it could still
+  draw ovals: v0.1.2, above.)
 * **Settings › Appearance as on macOS** (the details the Linux and web apps settled too): Theme
   and Now Playing Backdrop are pictures (72 by 48, r-md) in rings (`Controls/ChoiceRing`, r-lg,
   line-soft, the accent and 2 epx when chosen; nothing changes under the pointer) with their
@@ -118,7 +184,7 @@ the strings it has; Home's sections are read at once.
   the device button opens **Devices** (`Remote { Refresh }` as it opens, each device with its
   kind's icon, the playing one checked, choosing one sends `Transfer`); More holds Open in {Service}
   and **Stop Controlling** (`End`). Lyrics say "Lyrics aren't shown while {Service} plays.", Queue
-  "Up Next is in {Service}."; a session that ends with an error says so once in the notice bar. A
+  "Up Next is in {Service}."; a session that ends with an error says so once in a notice. A
   remote source's songs have no Play Next, Play Last or Add to Playlist….
 * **Luminous** (the owner's direction C): the field with four larger glows at
   `field.aurora-strength` (`Drawing/AuroraField.cs`) behind every page and the navigation pane,
@@ -650,11 +716,12 @@ pwsh platforms/windows/scripts/smoke-test.ps1
 * **The lyrics bar** (Show Lyrics Bar, on by default): in the player bar the
   line being sung takes the artist's place under the title, with its
   translation when Show Translations is on. `LyricsBarPresenter` follows the
-  core's `lyrics_bar` rule through the ported `LyricsBars.At` (the active
-  line, or in a gap the last one that started; the next line for Desktop
-  Lyrics): a word-timed line fills word by word in the accent (the artwork's
-  highlight) with the same compositor sweep as Now Playing (`SweptWord`), told
-  again only when the word, the line or the anchor changes.
+  core's `lyrics_bar` rule through the ported `LyricsBars.At` (the line being
+  sung, and in a pause the one sung last, which dims in a long one; the next
+  line for Desktop Lyrics): a word-timed line fills word by word in the accent
+  (the artwork's highlight), drawn as in Now Playing (`SungText`), told again
+  only when the word, the line or the anchor changes. Too long for its row, it
+  fades out at the end; a line that is lit as a whole ends with "…".
 * **Desktop Lyrics** (Settings › Appearance › Lyrics, or the player's More
   menu): a window of its own on acrylic at the bottom of the screen, always on
   top and out of Alt+Tab (`OverlappedPresenter.CreateForToolWindow`,
@@ -695,10 +762,7 @@ pwsh platforms/windows/scripts/smoke-test.ps1
   Heavy 800; Bold by default); the current line and its sung words light up in
   the highlight (ink-90 for Artwork, as before; the accent text colour; or the
   plugin's colour), and the lyrics bar and Desktop Lyrics, which light words in
-  the accent, take a colour of the look's own; in a customized look the
-  current line glows in that colour (`TextGlow`: a composition drop shadow
-  shaped by the text's alpha mask, behind the text; for word-timed lines it
-  sits inside each word's sweep clip, so it follows the sweep). Now Playing on
+  the accent, take a colour of the look's own. Now Playing on
   windows of 760 epx and more: Stage is the v0.0.6 layout; Artwork shows a
   large cover (520 epx, 440 on medium windows) with the line being sung under
   it in place of the Lyrics pane (Queue, Info and Comments keep the stage);
