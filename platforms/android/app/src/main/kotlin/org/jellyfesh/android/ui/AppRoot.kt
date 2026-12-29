@@ -74,6 +74,7 @@ import org.jellyfesh.android.CoreStartup
 import org.jellyfesh.android.R
 import org.jellyfesh.android.system.DeviceEffects
 import org.jellyfesh.android.system.PointerDevices
+import org.jellyfesh.android.ui.components.Coverable
 import org.jellyfesh.android.ui.components.EmptyState
 import org.jellyfesh.android.billing.StoreNotice
 import org.jellyfesh.android.ui.components.LocalOverlays
@@ -321,92 +322,94 @@ private fun MainUi(graph: AppGraph, state: CoreState, overlays: Overlays) {
                 var trialBar by remember { mutableStateOf(0.dp) }
                 val density = LocalDensity.current
                 val foot = chromeHeight + navigationInset + trialBar
-                // Library screens and their chrome. Hidden from accessibility while a layer covers them.
+                // Library screens and their chrome. Hidden from accessibility, and no place for the keyboard's focus, while a layer covers them.
                 val covered = navState.nowPlayingOpen || overlays.isOpen
-                GlassBackdrop(
-                    Modifier.fillMaxSize().then(if (covered) Modifier.clearAndSetSemantics {} else Modifier),
-                    invalidateKey = state.theme,
-                ) {
-                    MistyField(Modifier.fillMaxSize())
-                    val here = Sidebar.selected(navState)
-                    val appIcon = state.settings.appIcon
-                    val underStatusBar = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
-                    if (places == PlacesAt.TopBar) {
-                        TopBarPanel(here, appIcon, nav::select, underStatusBar.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)))
-                    }
-                    // The pages stay the same ones in every layout: a layout being tried is chosen on one of them.
-                    Row(Modifier.fillMaxSize().then(if (places == PlacesAt.TopBar) underStatusBar.padding(top = TopBarRoom) else Modifier)) {
-                        val panel = Modifier.fillMaxHeight().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical))
-                        when (places) {
-                            PlacesAt.Sidebar -> SidebarPanel(here, appIcon, nav::select, panel.width(SidebarWidth))
-                            PlacesAt.Rail -> IconRail(here, appIcon, nav::select, panel.width(RailWidth))
-                            PlacesAt.TopBar, PlacesAt.Tabs -> Unit
+                Coverable(covered) {
+                    GlassBackdrop(
+                        Modifier.fillMaxSize().then(if (covered) Modifier.clearAndSetSemantics {} else Modifier),
+                        invalidateKey = state.theme,
+                    ) {
+                        MistyField(Modifier.fillMaxSize())
+                        val here = Sidebar.selected(navState)
+                        val appIcon = state.settings.appIcon
+                        val underStatusBar = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+                        if (places == PlacesAt.TopBar) {
+                            TopBarPanel(here, appIcon, nav::select, underStatusBar.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)))
                         }
-                        Box(Modifier.weight(1f).fillMaxHeight()) {
-                            CompositionLocalProvider(
-                                LocalChromePadding provides PaddingValues(bottom = foot),
-                                LocalWindowWidthDp provides windowWidth,
-                                LocalPlacesAt provides places,
-                            ) {
-                                // Pages fade in and rise 8 dp (switching.page-in, Fluid; ADR-0045); going back
-                                // fades (switching.page-back); the page left fades out as quickly, so the two
-                                // overlap briefly. Under reduced motion both are a fade of at most dur-1.
-                                // Settings' sections change in place.
-                                AnimatedContent(
-                                    targetState = Triple(navState.tab, navState.screen, navState.stack.size),
-                                    contentKey = { (tab, screen, depth) -> Triple(tab, if (screen is Screen.Settings) SETTINGS_PAGE else screen, depth) },
-                                    transitionSpec = {
-                                        val back = targetState.first == initialState.first && targetState.third < initialState.third
-                                        val inMs = SwitchMotion.pageMs(back, reduce)
-                                        val outMs = SwitchMotion.pageMs(back = true, reduceMotion = reduce)
-                                        when {
-                                            reduce -> fadeIn(JfMotion.fade(inMs, true)) togetherWith fadeOut(JfMotion.fadeOut(outMs, true))
-                                            back -> fadeIn(JfMotion.fluid(inMs, false)) togetherWith fadeOut(JfMotion.exit(outMs, false))
-                                            else -> (fadeIn(JfMotion.fluid(inMs, false)) + slideIn(JfMotion.fluid(inMs, false)) { IntOffset(0, rise) }) togetherWith
-                                                fadeOut(JfMotion.exit(outMs, false))
+                        // The pages stay the same ones in every layout: a layout being tried is chosen on one of them.
+                        Row(Modifier.fillMaxSize().then(if (places == PlacesAt.TopBar) underStatusBar.padding(top = TopBarRoom) else Modifier)) {
+                            val panel = Modifier.fillMaxHeight().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical))
+                            when (places) {
+                                PlacesAt.Sidebar -> SidebarPanel(here, appIcon, nav::select, panel.width(SidebarWidth))
+                                PlacesAt.Rail -> IconRail(here, appIcon, nav::select, panel.width(RailWidth))
+                                PlacesAt.TopBar, PlacesAt.Tabs -> Unit
+                            }
+                            Box(Modifier.weight(1f).fillMaxHeight()) {
+                                CompositionLocalProvider(
+                                    LocalChromePadding provides PaddingValues(bottom = foot),
+                                    LocalWindowWidthDp provides windowWidth,
+                                    LocalPlacesAt provides places,
+                                ) {
+                                    // Pages fade in and rise 8 dp (switching.page-in, Fluid; ADR-0045); going back
+                                    // fades (switching.page-back); the page left fades out as quickly, so the two
+                                    // overlap briefly. Under reduced motion both are a fade of at most dur-1.
+                                    // Settings' sections change in place.
+                                    AnimatedContent(
+                                        targetState = Triple(navState.tab, navState.screen, navState.stack.size),
+                                        contentKey = { (tab, screen, depth) -> Triple(tab, if (screen is Screen.Settings) SETTINGS_PAGE else screen, depth) },
+                                        transitionSpec = {
+                                            val back = targetState.first == initialState.first && targetState.third < initialState.third
+                                            val inMs = SwitchMotion.pageMs(back, reduce)
+                                            val outMs = SwitchMotion.pageMs(back = true, reduceMotion = reduce)
+                                            when {
+                                                reduce -> fadeIn(JfMotion.fade(inMs, true)) togetherWith fadeOut(JfMotion.fadeOut(outMs, true))
+                                                back -> fadeIn(JfMotion.fluid(inMs, false)) togetherWith fadeOut(JfMotion.exit(outMs, false))
+                                                else -> (fadeIn(JfMotion.fluid(inMs, false)) + slideIn(JfMotion.fluid(inMs, false)) { IntOffset(0, rise) }) togetherWith
+                                                    fadeOut(JfMotion.exit(outMs, false))
+                                            }
+                                        },
+                                        label = "screen",
+                                        // The content fades out just above the floating chrome (Luminous), and
+                                        // in a wide window its sides follow the web's fluid gutter.
+                                        modifier = Modifier
+                                            .fadeOutAbove(foot)
+                                            .then(
+                                                if (wideLayout) {
+                                                    Modifier.padding(horizontal = pageInset(windowWidth)).padding(top = if (places == PlacesAt.TopBar) Tokens.Space.s1.dp else Tokens.Space.s4.dp)
+                                                } else {
+                                                    Modifier
+                                                },
+                                            ),
+                                    ) { (tab, target, _) ->
+                                        val page = pageKey(tab, target)
+                                        saveable.SaveableStateProvider(page) {
+                                            CompositionLocalProvider(LocalPageKey provides page) {
+                                                ScreenContent(target, state)
+                                            }
+                                            LaunchedEffect(page) { returns.restore(page) }
                                         }
-                                    },
-                                    label = "screen",
-                                    // The content fades out just above the floating chrome (Luminous), and
-                                    // in a wide window its sides follow the web's fluid gutter.
-                                    modifier = Modifier
-                                        .fadeOutAbove(foot)
-                                        .then(
-                                            if (wideLayout) {
-                                                Modifier.padding(horizontal = pageInset(windowWidth)).padding(top = if (places == PlacesAt.TopBar) Tokens.Space.s1.dp else Tokens.Space.s4.dp)
-                                            } else {
-                                                Modifier
-                                            },
-                                        ),
-                                ) { (tab, target, _) ->
-                                    val page = pageKey(tab, target)
-                                    saveable.SaveableStateProvider(page) {
-                                        CompositionLocalProvider(LocalPageKey provides page) {
-                                            ScreenContent(target, state)
-                                        }
-                                        LaunchedEffect(page) { returns.restore(page) }
                                     }
                                 }
+                                TrialBar(
+                                    state.trial,
+                                    Modifier
+                                        .align(Alignment.BottomCenter)
+                                        .padding(bottom = chromeHeight + navigationInset)
+                                        .onSizeChanged { trialBar = with(density) { it.height.toDp() } },
+                                )
+                                BottomChrome(
+                                    state = state,
+                                    tab = navState.tab,
+                                    kind = playerKind,
+                                    tabs = !wideLayout,
+                                    player = showsPlayer,
+                                    onSelect = nav::select,
+                                    lyricsBar = lyricsBar,
+                                    sides = if (wideLayout) gutter(windowWidth) else null,
+                                    onOpenNowPlaying = nav::openNowPlaying,
+                                    modifier = Modifier.align(Alignment.BottomCenter),
+                                )
                             }
-                            TrialBar(
-                                state.trial,
-                                Modifier
-                                    .align(Alignment.BottomCenter)
-                                    .padding(bottom = chromeHeight + navigationInset)
-                                    .onSizeChanged { trialBar = with(density) { it.height.toDp() } },
-                            )
-                            BottomChrome(
-                                state = state,
-                                tab = navState.tab,
-                                kind = playerKind,
-                                tabs = !wideLayout,
-                                player = showsPlayer,
-                                onSelect = nav::select,
-                                lyricsBar = lyricsBar,
-                                sides = if (wideLayout) gutter(windowWidth) else null,
-                                onOpenNowPlaying = nav::openNowPlaying,
-                                modifier = Modifier.align(Alignment.BottomCenter),
-                            )
                         }
                     }
                 }
@@ -417,9 +420,11 @@ private fun MainUi(graph: AppGraph, state: CoreState, overlays: Overlays) {
                     exit = slideOutVertically(JfMotion.exit(JfMotion.CLOSE_NOW_PLAYING_MS, reduce)) { it / 6 } +
                         fadeOut(JfMotion.fadeOut(JfMotion.CLOSE_NOW_PLAYING_MS, reduce)),
                 ) {
-                    Box(Modifier.fillMaxSize().then(if (overlays.isOpen) Modifier.clearAndSetSemantics {} else Modifier)) {
-                        CompositionLocalProvider(LocalWindowWidthDp provides windowWidth) {
-                            NowPlayingScreen(state, onClose = nav::closeNowPlaying, requestedPanel = navState.nowPlayingPanel)
+                    Coverable(overlays.isOpen) {
+                        Box(Modifier.fillMaxSize().then(if (overlays.isOpen) Modifier.clearAndSetSemantics {} else Modifier)) {
+                            CompositionLocalProvider(LocalWindowWidthDp provides windowWidth) {
+                                NowPlayingScreen(state, onClose = nav::closeNowPlaying, requestedPanel = navState.nowPlayingPanel)
+                            }
                         }
                     }
                 }

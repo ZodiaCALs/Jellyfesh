@@ -82,6 +82,7 @@ import androidx.compose.ui.unit.dp
 import org.jellyfesh.android.R
 import org.jellyfesh.android.ui.components.JfIcon
 import org.jellyfesh.android.ui.components.JfText
+import org.jellyfesh.android.ui.components.passedByWhileCovered
 import org.jellyfesh.logic.seek.SeekGeometry
 import org.jellyfesh.logic.seek.SeekKey
 import org.jellyfesh.tokens.Tokens
@@ -697,6 +698,7 @@ fun JfTextField(
             interactionSource = interaction,
             modifier = Modifier
                 .fillMaxWidth()
+                .passedByWhileCovered()
                 .semantics { contentDescription = spoken },
             decorationBox = { inner ->
                 Box(

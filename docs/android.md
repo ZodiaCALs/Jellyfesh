@@ -704,6 +704,8 @@ name under the opening's icon, from the design's tokens and the brand's artwork.
   keeps its own back stack in `AppGraph` (so it survives the activity being recreated, and a
   rotation between the layouts), with Now Playing over everything. Back closes sheets, then Now
   Playing, then pops the stack.
+* **Keyboard.** Tab goes through what is on top: while Now Playing, a sheet or a dialog lies over something,
+  the focus passes that by (`components/Coverable.kt`), and nothing takes it that shows no sign of it.
 * **Accessibility.** Every control has a TalkBack label and state; lyrics are a list with the
   current line selected; the queue offers Move up and Move down; text is in sp; the seek bar and
   volume take keyboard focus and steps; reduced motion (the system's "remove animations", or

@@ -10,7 +10,6 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -47,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -262,7 +262,7 @@ private fun OpenOverlays(overlays: Overlays, bottomInset: androidx.compose.ui.un
             Modifier
                 .fillMaxSize()
                 .background(colors.scrim)
-                .clickable(remember { MutableInteractionSource() }, indication = null) { overlays.dismissSheet() },
+                .takesTaps { overlays.dismissSheet() },
         )
     }
     var lastSheet by remember { mutableStateOf<SheetSpec?>(null) }
@@ -286,7 +286,7 @@ private fun OpenOverlays(overlays: Overlays, bottomInset: androidx.compose.ui.un
                         .fillMaxWidth()
                         // Menus and sheets open on the Panel Material: solid Cloud, or Frosted (v0.0.10).
                         .panelSurface(roundedTop(24.dp))
-                        .clickable(remember { MutableInteractionSource() }, indication = null) {}
+                        .takesTaps {}
                         .semantics { if (shown.title != null) paneTitle = shown.title }
                         .windowInsetsPadding(WindowInsets.navigationBars)
                         .imePadding()
@@ -299,7 +299,10 @@ private fun OpenOverlays(overlays: Overlays, bottomInset: androidx.compose.ui.un
                     if (shown.title != null) {
                         JfText(shown.title, style = JfType.heading, maxLines = 2, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
                     }
-                    CompositionLocalProvider(LocalSheetHeight provides most) { shown.content(this) { overlays.dismissSheet() } }
+                    // A dialog opened from it lies over it.
+                    Coverable(overlays.dialog != null) {
+                        CompositionLocalProvider(LocalSheetHeight provides most) { shown.content(this) { overlays.dismissSheet() } }
+                    }
                 }
             }
         }
@@ -319,7 +322,7 @@ private fun OpenOverlays(overlays: Overlays, bottomInset: androidx.compose.ui.un
             Modifier
                 .fillMaxSize()
                 .background(colors.scrim)
-                .clickable(remember { MutableInteractionSource() }, indication = null) { overlays.closeDialog() }
+                .takesTaps { overlays.closeDialog() }
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .imePadding()
                 .padding(24.dp),
@@ -332,7 +335,7 @@ private fun OpenOverlays(overlays: Overlays, bottomInset: androidx.compose.ui.un
                     .shadow(16.dp, rounded(Tokens.Radius.r2xl.dp))
                     .background(colors.cloud, rounded(Tokens.Radius.r2xl.dp))
                     .border(1.dp, colors.glassEdge, rounded(Tokens.Radius.r2xl.dp))
-                    .clickable(remember { MutableInteractionSource() }, indication = null) {}
+                    .takesTaps {}
                     .padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -383,6 +386,10 @@ private fun OpenOverlays(overlays: Overlays, bottomInset: androidx.compose.ui.un
         }
     }
 }
+
+/** A tap on the dark behind a sheet or a dialog, or on nothing in it. Keys have Back, and no stop there that nothing shows. */
+private fun Modifier.takesTaps(onTap: () -> Unit): Modifier =
+    focusProperties { canFocus = false }.clickable(interactionSource = null, indication = null, onClick = onTap)
 
 @Composable
 private fun DialogButtons(confirm: String, destructive: Boolean, onCancel: () -> Unit, onConfirm: () -> Unit, confirmEnabled: Boolean = true) {

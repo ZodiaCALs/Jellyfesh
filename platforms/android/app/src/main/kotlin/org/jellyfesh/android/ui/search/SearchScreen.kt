@@ -1,5 +1,6 @@
 package org.jellyfesh.android.ui.search
 
+import org.jellyfesh.android.ui.components.passedByWhileCovered
 import org.jellyfesh.android.ui.theme.ButtonKind
 import org.jellyfesh.logic.nav.ReturnFocus
 import org.jellyfesh.logic.library.DetailsModel
@@ -621,7 +622,7 @@ internal fun SearchField(
                 cursorBrush = SolidColor(colors.accentText),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { onSubmit() }),
-                modifier = Modifier.fillMaxWidth().semantics { contentDescription = hint },
+                modifier = Modifier.fillMaxWidth().passedByWhileCovered().semantics { contentDescription = hint },
             )
         }
         if (query.isNotEmpty()) {
