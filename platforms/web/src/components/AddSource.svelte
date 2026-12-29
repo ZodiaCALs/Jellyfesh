@@ -82,9 +82,10 @@
     align-items: center;
     width: 100%;
     padding: var(--jf-space-s3) var(--jf-space-s4);
-    border: 1px solid var(--jf-line);
-    border-radius: var(--jf-radius-r-md);
-    background: var(--jf-fill);
+    border: 0;
+    border-radius: var(--jf-radius-r-lg);
+    background: var(--jf-tint-mist);
+    box-shadow: inset 0 0 0 1px var(--jf-glass-edge);
     color: inherit;
     font: inherit;
     text-align: start;

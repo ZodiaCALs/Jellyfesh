@@ -53,8 +53,8 @@
         <a href="{site}legal/terms-of-sale.html" target="_blank" rel="noopener">{t('Terms of Sale')}</a>
       </p>
     {/if}
-    <div class="actions">
-      <button class="primary" onclick={onclose}>{t('Continue')}</button>
+    <div class="sheet-actions">
+      <button class="pill primary" onclick={onclose}>{t('Continue')}</button>
     </div>
   </div>
 </Sheet>
@@ -90,25 +90,5 @@
   }
   .links a {
     color: var(--jf-accent-text);
-  }
-  .actions {
-    display: flex;
-    justify-content: flex-end;
-    margin-top: var(--jf-space-s5);
-  }
-  .primary {
-    min-height: 44px;
-    padding: 0 var(--jf-space-s5);
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    background: var(--jf-accent);
-    color: var(--jf-on-accent);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .primary:focus-visible {
-    outline: none;
-    box-shadow: var(--jf-elevation-focus);
   }
 </style>

@@ -23,11 +23,14 @@
     items,
     label = t('More'),
     icon = 'more',
+    place = 'in-row',
     trigger = true,
   }: {
     items: MenuItem[] | (() => MenuItem[]);
     label?: string;
     icon?: string;
+    /** Where its button stands, which gives it its size (controls.css .icon-button). */
+    place?: 'in-row' | 'in-page' | 'in-bar' | 'in-row on-cover';
     /** Draw its own More button; without it, the menu opens with `openAt` (a chip's menu). */
     trigger?: boolean;
   } = $props();
@@ -36,6 +39,8 @@
   let open = $state(false);
   let opened = $state.raw<MenuItem[]>([]);
   const shown = $derived(typeof items === 'function' ? opened : items);
+  /** With a check item among them, every item keeps the check's room, so the words line up. */
+  const checks = $derived(shown.some((item) => item.checked !== undefined));
   /** Where the focus goes back to when the menu closes: the button, or what was right-clicked. */
   let back: HTMLElement | null = null;
 
@@ -149,7 +154,7 @@
 
 {#if trigger}
   <button
-    class="more"
+    class="icon-button {place}"
     bind:this={button}
     aria-label={label}
     title={label}
@@ -162,6 +167,7 @@
 {/if}
 <div
   class="menu panel-surface"
+  class:checks
   role="menu"
   tabindex="-1"
   popover="auto"
@@ -173,7 +179,7 @@
     {#if item.checked === undefined}
       <button role="menuitem" disabled={item.disabled} onclick={() => run(item)}>{item.label}</button>
     {:else}
-      <button class="check" role="menuitemcheckbox" aria-checked={item.checked} disabled={item.disabled} onclick={() => run(item)}>
+      <button role="menuitemcheckbox" aria-checked={item.checked} disabled={item.disabled} onclick={() => run(item)}>
         <span class="mark" aria-hidden="true">{#if item.checked}<Icon name="check" size={16} />{/if}</span>{item.label}
       </button>
     {/if}
@@ -181,22 +187,6 @@
 </div>
 
 <style>
-  .more {
-    display: grid;
-    place-items: center;
-    width: 40px;
-    height: 40px;
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    background: transparent;
-    color: var(--jf-ink-70);
-    cursor: pointer;
-  }
-  .more:hover {
-    background: var(--jf-fill-hover);
-    color: var(--jf-ink-90);
-  }
-  .more:focus-visible,
   .menu button:focus-visible {
     outline: none;
     box-shadow: var(--jf-elevation-focus);
@@ -236,13 +226,15 @@
   .menu button:hover:not(:disabled) {
     background: var(--jf-fill-hover);
   }
-  .menu .check {
-    display: flex;
-    align-items: center;
-    gap: var(--jf-space-s2);
-    padding-inline-start: var(--jf-space-s2);
+  .menu.checks button {
+    position: relative;
+    padding-inline-start: calc(16px + 2 * var(--jf-space-s2));
   }
   .mark {
+    position: absolute;
+    inset-inline-start: var(--jf-space-s2);
+    inset-block: 0;
+    margin-block: auto;
     display: grid;
     place-items: center;
     width: 16px;

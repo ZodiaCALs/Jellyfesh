@@ -13,15 +13,15 @@
 
 <Sheet title={t('Jellyfesh Pro')} {onclose}>
   <p class="lede">{t('AI Lyrics makes synced lyrics for any song. AI Sorting groups a playlist by language, singer, style and mood. Customize makes Jellyfesh yours: corners, glass, type, lyrics and layout.')}</p>
-  <div class="actions">
+  <div class="sheet-actions">
+    <button class="pill quiet" onclick={onclose}>{t('Not Now')}</button>
     <button
-      class="primary"
+      class="pill primary"
       onclick={() => {
         app.pro.sheet = false;
         app.pro.codeSheet = true;
       }}>{t('Enter Code…')}</button
     >
-    <button class="secondary" onclick={onclose}>{t('Not Now')}</button>
   </div>
   {#if site}
     <p class="links">
@@ -33,36 +33,8 @@
 
 <style>
   .lede {
-    margin: 0 0 var(--jf-space-s5);
+    margin: 0;
     color: var(--jf-ink-90);
-  }
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--jf-space-s2);
-  }
-  .primary,
-  .secondary {
-    min-height: 44px;
-    padding: 0 var(--jf-space-s5);
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .primary {
-    background: var(--jf-accent);
-    color: var(--jf-on-accent);
-  }
-  .secondary {
-    background: var(--jf-fill);
-    color: var(--jf-ink-90);
-  }
-  .primary:focus-visible,
-  .secondary:focus-visible {
-    outline: none;
-    box-shadow: var(--jf-elevation-focus);
   }
   .links {
     display: flex;

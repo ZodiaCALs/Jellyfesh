@@ -15,6 +15,8 @@
     type FontChoice,
   } from '../lib/fonts';
   import tokens from '../../generated/tokens.css?raw';
+  import Icon from './Icon.svelte';
+  import SearchField from './SearchField.svelte';
 
   let {
     id,
@@ -94,32 +96,31 @@
 </script>
 
 <input type="hidden" {name} value={chosen} />
-<button
-  {id}
-  type="button"
-  class="current"
-  aria-expanded={open}
-  aria-controls="{id}-list"
-  aria-describedby={describedby}
-  style="font-family: {current.stack}"
-  onclick={() => (open = !open)}
->
-  <span class="sr-only">{label}: </span>{current.title}
-</button>
+<span class="select">
+  <button
+    {id}
+    type="button"
+    aria-expanded={open}
+    aria-controls="{id}-list"
+    aria-describedby={describedby}
+    style="font-family: {current.stack}"
+    onclick={() => (open = !open)}
+  >
+    <span class="sr-only">{label}: </span>{current.title}
+  </button>
+  <Icon name="down" size={14} />
+</span>
 {#if missing}
   <p class="note">{t('{font} isn’t on this device, so Jellyfesh uses the system font.', { font: current.title })}</p>
 {/if}
 {#if open}
   <div class="picker">
-    <input
-      type="search"
-      class="search"
+    <SearchField
+      value={query}
+      label={t('Search Fonts')}
       placeholder={t('Search Fonts')}
-      aria-label={t('Search Fonts')}
       aria-controls="{id}-list"
-      bind:value={query}
-      autocomplete="off"
-      spellcheck="false"
+      oninput={(text) => (query = text)}
     />
     <div class="list" id="{id}-list" role="radiogroup" aria-label={label}>
       {#each groups as [kind, heading] (kind)}
@@ -140,7 +141,7 @@
     </div>
     {#if deviceState !== 'listed'}
       {#if canList}
-        <button type="button" class="device" disabled={deviceState === 'asking'} onclick={() => void listDevice()}>
+        <button type="button" class="pill quiet" disabled={deviceState === 'asking'} onclick={() => void listDevice()}>
           {t('Show Fonts on This Device…')}
         </button>
         {#if deviceState === 'refused'}
@@ -154,24 +155,6 @@
 {/if}
 
 <style>
-  .current {
-    min-height: 44px;
-    padding: 0 var(--jf-space-s3);
-    border: 0;
-    border-radius: var(--jf-radius-r-md);
-    background: var(--jf-fill);
-    color: var(--jf-ink-90);
-    font-size: calc(16px * var(--jf-text-scale, 1));
-    text-align: start;
-    cursor: pointer;
-  }
-  .current:focus-visible,
-  .choice:has(input:focus-visible),
-  .device:focus-visible,
-  .search:focus-visible {
-    outline: none;
-    box-shadow: var(--jf-elevation-focus);
-  }
   .picker {
     display: flex;
     flex-direction: column;
@@ -182,15 +165,6 @@
     box-shadow:
       inset 0 0 0 1px var(--jf-line-soft),
       var(--jf-elevation-shadow-1);
-  }
-  .search {
-    min-height: 40px;
-    padding: 0 var(--jf-space-s3);
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    background: var(--jf-fill);
-    color: var(--jf-ink-90);
-    font: inherit;
   }
   .list {
     display: flex;
@@ -208,7 +182,7 @@
   .choice {
     display: flex;
     align-items: center;
-    min-height: 40px;
+    min-height: max(40px, var(--control));
     padding: 0 var(--jf-space-s3);
     border-radius: var(--jf-radius-r-md);
     font-size: calc(16px * var(--jf-text-scale, 1));
@@ -220,6 +194,9 @@
     opacity: 0;
     pointer-events: none;
   }
+  .choice:has(input:focus-visible) {
+    box-shadow: inset 0 0 0 2px var(--jf-accent-text);
+  }
   .choice:hover {
     background: var(--jf-fill);
   }
@@ -227,17 +204,8 @@
     background: var(--jf-accent-soft);
     color: var(--jf-accent-text);
   }
-  .device {
+  .pill {
     align-self: flex-start;
-    min-height: 36px;
-    padding: 0 var(--jf-space-s4);
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    background: var(--jf-fill);
-    color: var(--jf-ink-90);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
   }
   .note,
   .empty {
@@ -247,13 +215,5 @@
   }
   .empty {
     padding: var(--jf-space-s3);
-  }
-  .sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
   }
 </style>

@@ -36,6 +36,7 @@
     <label class="field">
       <span>{t('Code')}</span>
       <input
+        class="text-field"
         bind:value={code}
         placeholder="XXXXX-XXXXX-XXXXX-XXXXX"
         autocomplete="off"
@@ -46,19 +47,14 @@
       />
     </label>
     {#if error}<p class="error" id="code-error" role="alert">{error}</p>{/if}
-    <div class="actions">
-      <button type="button" class="secondary" onclick={onclose}>{t('Cancel')}</button>
-      <button type="submit" class="primary" disabled={code.trim() === '' || checking}>{checking ? t('Checking…') : t('Activate')}</button>
+    <div class="sheet-actions">
+      <button type="button" class="pill quiet" onclick={onclose}>{t('Cancel')}</button>
+      <button type="submit" class="pill primary" disabled={code.trim() === '' || checking}>{checking ? t('Checking…') : t('Activate')}</button>
     </div>
   </form>
 </Sheet>
 
 <style>
-  form {
-    display: flex;
-    flex-direction: column;
-    gap: var(--jf-space-s3);
-  }
   .field {
     display: flex;
     flex-direction: column;
@@ -66,49 +62,11 @@
     font-weight: 600;
   }
   input {
-    min-height: 44px;
-    padding: 0 var(--jf-space-s3);
-    border: 0;
-    border-radius: var(--jf-radius-r-md);
-    background: var(--jf-fill);
-    color: var(--jf-ink-90);
-    font: inherit;
-    font-family: var(--jf-type-mono, ui-monospace, monospace);
+    font-family: var(--jf-font-mono, ui-monospace, monospace);
     letter-spacing: 0.02em;
   }
-  input:focus-visible {
-    outline: none;
-    box-shadow: var(--jf-elevation-focus);
-  }
   .error {
-    margin: 0;
+    margin: var(--jf-space-s2) 0 0;
     color: var(--jf-danger, var(--jf-ink-90));
-  }
-  .actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: var(--jf-space-s2);
-  }
-  .primary,
-  .secondary {
-    min-height: 40px;
-    padding: 0 var(--jf-space-s5);
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .primary {
-    background: var(--jf-accent);
-    color: var(--jf-on-accent);
-  }
-  .primary:disabled {
-    opacity: 0.5;
-    cursor: default;
-  }
-  .secondary {
-    background: var(--jf-fill);
-    color: var(--jf-ink-90);
   }
 </style>

@@ -39,6 +39,7 @@
         bind:this={field}
         bind:value={name}
         type="text"
+        class="text-field"
         autocomplete="off"
         spellcheck="false"
         aria-invalid={problem !== null}
@@ -47,9 +48,9 @@
       />
     </label>
     {#if problem}<p class="problem" id="name-problem" role="alert">{problem}</p>{/if}
-    <div class="actions">
-      <button type="button" class="cancel" onclick={onclose}>{t('Cancel')}</button>
-      <button type="submit" class="confirm">{naming.action}</button>
+    <div class="sheet-actions">
+      <button type="button" class="pill quiet" onclick={onclose}>{t('Cancel')}</button>
+      <button type="submit" class="pill primary">{naming.action}</button>
     </div>
   </form>
 </Sheet>
@@ -61,50 +62,8 @@
     gap: var(--jf-space-s2);
     font-weight: 600;
   }
-  input {
-    min-height: 44px;
-    padding: 0 var(--jf-space-s4);
-    border: 0;
-    border-radius: var(--jf-radius-r-lg);
-    background: var(--jf-fill);
-    color: var(--jf-ink-90);
-    font: inherit;
-    font-weight: 400;
-    box-shadow: inset 0 0 0 1px var(--jf-line-soft);
-  }
-  input:focus-visible {
-    outline: none;
-    box-shadow: var(--jf-elevation-focus);
-  }
   .problem {
     margin: var(--jf-space-s2) 0 0;
     color: var(--jf-ink-70);
-  }
-  .actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: var(--jf-space-s2);
-    margin-top: var(--jf-space-s5);
-  }
-  button {
-    min-height: 44px;
-    padding: 0 var(--jf-space-s5);
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  button:focus-visible {
-    outline: none;
-    box-shadow: var(--jf-elevation-focus);
-  }
-  .cancel {
-    background: var(--jf-fill);
-    color: var(--jf-ink-90);
-  }
-  .confirm {
-    background: var(--jf-accent);
-    color: var(--jf-on-accent);
   }
 </style>

@@ -40,7 +40,7 @@
   <div class="sheet">
     <header>
       <h2 {id}>{title}</h2>
-      <button class="close" aria-label={t('Close')} title={t('Close')} onclick={() => dialog?.close()}><Icon name="close" /></button>
+      <button class="icon-button in-page" aria-label={t('Close')} title={t('Close')} onclick={() => dialog?.close()}><Icon name="close" /></button>
     </header>
     <div class="body">
       {@render children()}
@@ -95,24 +95,6 @@
     margin: 0;
     font-size: calc(var(--jf-type-roles-section-size) * var(--jf-text-scale, 1));
     line-height: var(--jf-type-roles-section-line-height);
-  }
-  .close {
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    background: transparent;
-    color: var(--jf-ink-70);
-    cursor: pointer;
-  }
-  .close:hover {
-    background: var(--jf-fill-hover);
-  }
-  .close:focus-visible {
-    outline: none;
-    box-shadow: var(--jf-elevation-focus);
   }
   .body {
     overflow: auto;

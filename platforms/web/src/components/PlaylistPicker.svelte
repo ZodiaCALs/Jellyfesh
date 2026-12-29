@@ -92,7 +92,7 @@
     min-height: 48px;
     padding: 0 var(--jf-space-s3);
     border: 0;
-    border-radius: var(--jf-radius-r-lg);
+    border-radius: var(--jf-radius-r-md);
     background: transparent;
     color: var(--jf-ink-90);
     font: inherit;
