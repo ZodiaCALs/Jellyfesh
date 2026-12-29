@@ -60,6 +60,9 @@ pub struct Style {
     theme: gtk::CssProvider,
     glass: gtk::CssProvider,
     glass_on: Cell<bool>,
+    /// Where short messages stand, which the player on screen says.
+    messages: gtk::CssProvider,
+    messages_bottom: Cell<i32>,
     shown: RefCell<Colors>,
     from: RefCell<Colors>,
     target: RefCell<Colors>,
@@ -179,6 +182,8 @@ pub fn load() {
     glass.connect_parsing_error(|_, section, error| {
         tracing::warn!("glass-live.css: {} at {}", error, section.to_str());
     });
+    let messages = gtk::CssProvider::new();
+    gtk::style_context_add_provider_for_display(&display, &messages, priority);
     let s = Rc::new(Style {
         sheets,
         look_key: RefCell::new(String::new()),
@@ -186,6 +191,8 @@ pub fn load() {
         theme: theme_provider,
         glass,
         glass_on: Cell::new(false),
+        messages,
+        messages_bottom: Cell::new(0),
         shown: RefCell::new(Colors::new()),
         from: RefCell::new(Colors::new()),
         target: RefCell::new(Colors::new()),
@@ -204,6 +211,16 @@ pub fn load() {
     });
     if let Some(settings) = gtk::Settings::default() {
         settings.connect_gtk_enable_animations_notify(|_| apply_glass());
+    }
+}
+
+/// Has short messages (`layout::message_bottom`) stand this far above the
+/// window's bottom edge.
+pub fn place_messages(bottom: i32) {
+    let s = style();
+    if s.messages_bottom.replace(bottom) != bottom {
+        s.messages
+            .load_from_string(&format!("toast {{ margin-bottom: {bottom}px; }}"));
     }
 }
 

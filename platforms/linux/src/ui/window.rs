@@ -696,6 +696,7 @@ fn update_chrome() {
     s.fade.set_margin_bottom(room);
     s.fade
         .set_fades(0.0, if room > 0 { layout::PLAYER_FADE } else { 0.0 });
+    crate::ui::style::place_messages(layout::message_bottom(room));
     let end = layout::page_end(room, phone);
     let end_changed = s.page_end.replace(end) != end;
     let phone_changed = s.phone.replace(phone) != phone;

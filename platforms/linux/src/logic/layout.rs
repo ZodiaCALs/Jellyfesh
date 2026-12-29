@@ -239,6 +239,18 @@ pub fn page_end(room: i32, phone: bool) -> i32 {
     floor + edge_blur::BOTTOM_HEIGHT as i32 + gap - room
 }
 
+/// How far a short message stays above the window's bottom edge: `space.s3`
+/// above the floating player or the phone tabs, whose room [`bottom_room`]
+/// gives, so that it never covers what plays; libadwaita's own 24 px without
+/// either.
+pub fn message_bottom(room: i32) -> i32 {
+    if room > 0 {
+        room - space::S4 as i32 + space::S3 as i32
+    } else {
+        24
+    }
+}
+
 /// The content's side gutters (the web's `layout.gutter-fluid`, at most
 /// 32 px from 800 px wide, and `space.s4` on phones). Between 761 and 800 px
 /// the web's is a pixel or two less; the app keeps 32.
@@ -425,6 +437,21 @@ impl CompactGrid {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_message_stays_clear_of_the_player() {
+        assert_eq!(message_bottom(bottom_room(None, false)), 24);
+        for (chrome, phone) in [
+            (Some(Chrome::Bar), false),
+            (Some(Chrome::Mini), false),
+            (Some(Chrome::Mini), true),
+        ] {
+            let top = dock_bottom(phone) + chrome.unwrap().height().round() as i32;
+            assert_eq!(message_bottom(bottom_room(chrome, phone)), top + 12);
+        }
+        let tabs = TABS_HEIGHT + TABS_BOTTOM;
+        assert_eq!(message_bottom(bottom_room(None, true)), tabs + 12);
+    }
 
     #[test]
     fn a_compact_section_fills_its_columns_one_after_the_other() {
