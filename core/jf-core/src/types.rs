@@ -3085,6 +3085,14 @@ pub enum MiniPlayerStyle {
     Floating,
 }
 
+/// The app's shortcut keys (ADR-0052): the commands, the keys each has, a key
+/// as an app reports it, and what comes of recording one. `jf-plugin-model`
+/// works them out, which Jellyfesh Web shares.
+pub use jf_plugin_host::shortcuts::{
+    PressedKey, Shortcut, ShortcutAnswer, ShortcutChange, ShortcutChoice, ShortcutChord, ShortcutCommand,
+    ShortcutGroup, ShortcutRefusal, ShortcutRow,
+};
+
 /// The `Look` slice: every value resolved, defaults filled in, so the apps
 /// apply one thing (ADR-0020 §2). With `customized` false every value the
 /// appearance plugin gives is the Luminous default. Reduce Transparency and the
@@ -3144,6 +3152,11 @@ pub struct LookSnapshot {
     /// shape and size with this look's corners and text size, every length
     /// resolved; it hides at the screen's edge only while Pro is active.
     pub mini_window: MiniWindow,
+    /// The app's shortcut keys on this platform (ADR-0052): every command it
+    /// has, in the order to list them, with the keys it has now. The
+    /// platform's own, or the ones the appearance plugin's settings choose
+    /// (Customize's Shortcut Keys). Empty on phones, whose app has none.
+    pub shortcuts: Vec<Shortcut>,
 }
 
 impl LookSnapshot {
@@ -3186,6 +3199,7 @@ impl LookSnapshot {
             fluid: None,
             vinyl: false,
             mini_window: MiniPlayerSettings::default().window(1.0, 1.0, false),
+            shortcuts: crate::look::app_shortcuts(&jf_plugin_host::shortcuts::ChosenShortcuts::default()),
         }
     }
 }

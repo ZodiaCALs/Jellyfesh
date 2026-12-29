@@ -33,6 +33,10 @@ namespace Jellyfesh.Ffi;
 [JsonSerializable(typeof(MiniWindow))]
 [JsonSerializable(typeof(WindowRect))]
 [JsonSerializable(typeof(WindowDock))]
+[JsonSerializable(typeof(ShortcutCommand?))]
+[JsonSerializable(typeof(ShortcutRow))]
+[JsonSerializable(typeof(ShortcutChoice))]
+[JsonSerializable(typeof(ShortcutAnswer))]
 [JsonSerializable(typeof(IReadOnlyList<Track>))]
 [JsonSerializable(typeof(IReadOnlyList<Album>))]
 [JsonSerializable(typeof(IReadOnlyList<Artist>))]
@@ -44,6 +48,7 @@ namespace Jellyfesh.Ffi;
 [JsonSerializable(typeof(IReadOnlyList<HistoryEntry>))]
 [JsonSerializable(typeof(IReadOnlyList<DeviceInfo>))]
 [JsonSerializable(typeof(IReadOnlyList<EqPreset>))]
+[JsonSerializable(typeof(IReadOnlyList<ShortcutRow>))]
 [JsonSerializable(typeof(IReadOnlyList<string>))]
 [JsonSerializable(typeof(bool))]
 [JsonSerializable(typeof(string))]
@@ -294,6 +299,14 @@ namespace Jellyfesh.Ffi;
 [JsonSerializable(typeof(TemplateEdit.Add), TypeInfoPropertyName = "TemplateEditAdd")]
 [JsonSerializable(typeof(TemplateEdit.Remove), TypeInfoPropertyName = "TemplateEditRemove")]
 [JsonSerializable(typeof(TemplateEdit.Move), TypeInfoPropertyName = "TemplateEditMove")]
+[JsonSerializable(typeof(ShortcutChoice.Press), TypeInfoPropertyName = "ShortcutChoicePress")]
+[JsonSerializable(typeof(ShortcutChoice.NoKey), TypeInfoPropertyName = "ShortcutChoiceNoKey")]
+[JsonSerializable(typeof(ShortcutChoice.Reset), TypeInfoPropertyName = "ShortcutChoiceReset")]
+[JsonSerializable(typeof(ShortcutAnswer.Waiting), TypeInfoPropertyName = "ShortcutAnswerWaiting")]
+[JsonSerializable(typeof(ShortcutAnswer.Cancelled), TypeInfoPropertyName = "ShortcutAnswerCancelled")]
+[JsonSerializable(typeof(ShortcutAnswer.Done), TypeInfoPropertyName = "ShortcutAnswerDone")]
+[JsonSerializable(typeof(ShortcutAnswer.InUse), TypeInfoPropertyName = "ShortcutAnswerInUse")]
+[JsonSerializable(typeof(ShortcutAnswer.Refused), TypeInfoPropertyName = "ShortcutAnswerRefused")]
 public partial class JellyfeshJsonContext : JsonSerializerContext
 {
 }
@@ -316,6 +329,9 @@ public partial class JellyfeshJsonContext : JsonSerializerContext
 [JsonSerializable(typeof(EntitlementArgs))]
 [JsonSerializable(typeof(SchemaArgs))]
 [JsonSerializable(typeof(ArtworkArgs))]
+[JsonSerializable(typeof(ShortcutArgs))]
+[JsonSerializable(typeof(PluginShortcutsArgs))]
+[JsonSerializable(typeof(ChooseShortcutArgs))]
 [JsonSerializable(typeof(LyricsBarArgs))]
 [JsonSerializable(typeof(AddressArgs))]
 [JsonSerializable(typeof(TemplateArgs))]
@@ -366,6 +382,12 @@ internal sealed record EntitlementArgs(StoreEntitlement Entitlement);
 internal sealed record SchemaArgs(string Plugin, string Language);
 
 internal sealed record ArtworkArgs(string Url, uint SizePx);
+
+internal sealed record ShortcutArgs(PressedKey Press, bool Typing);
+
+internal sealed record PluginShortcutsArgs(string Plugin, string SettingsJson);
+
+internal sealed record ChooseShortcutArgs(string Plugin, string SettingsJson, ShortcutCommand Command, ShortcutChoice Choice);
 
 internal sealed record LyricsBarArgs(LyricTimeline Timeline, [property: JsonPropertyName("t_ms")] uint TMs);
 

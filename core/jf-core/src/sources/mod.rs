@@ -1174,7 +1174,7 @@ impl Sources {
             .ok_or_else(|| CoreError::Other(format!("no plugin {plugin} is installed")))?;
         let defaults = jf_plugin_host::schema::SettingsSchema::parse_with(
             &info.settings_schema_text,
-            jf_plugin_host::schema::Profile::V1_2,
+            jf_plugin_host::schema::Profile::LATEST,
         )
         .map(|schema| schema.defaults())
         .unwrap_or_else(|_| serde_json::json!({}));
