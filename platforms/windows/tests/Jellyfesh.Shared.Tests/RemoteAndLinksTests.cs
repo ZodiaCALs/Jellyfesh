@@ -184,7 +184,7 @@ public class RemoteAndLinksTests
 
         var playable = Row(new SourceItem("org.qq", ItemKind.Track, "s1", "Song", "Singer", null, null, null, true, null, track, [], "https://y.example/song/s1"));
         Assert.False(playable.OpensLink);
-        Assert.Null(playable.UnplayableNote);
+        Assert.Empty(playable.UnplayableNote);
         search.PlayTrackCommand.Execute(playable);
         Assert.Equal([track], Assert.IsType<CoreCommand.PlayTracks>(h.Core.Sent[^1]).Tracks);
 

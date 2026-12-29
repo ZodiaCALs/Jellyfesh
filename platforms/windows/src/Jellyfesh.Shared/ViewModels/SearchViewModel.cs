@@ -21,7 +21,7 @@ public sealed partial class SourceResultGroup(string source, string name, string
     private bool _isSearching;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasError), nameof(IsShown))]
+    [NotifyPropertyChangedFor(nameof(HasError), nameof(ErrorText), nameof(IsShown))]
     private string? _error;
 
     /// <summary>Its rows may stand beside other sources' rows (until it answers, it is taken to).</summary>
@@ -54,6 +54,8 @@ public sealed partial class SourceResultGroup(string source, string name, string
 
     /// <summary>The source did not answer: <see cref="Error"/> says why.</summary>
     public bool HasError => Error is not null;
+
+    public string ErrorText => Error ?? string.Empty;
 
     /// <summary>The section shows while the source is searching, when it failed, or with rows it may show beside others.</summary>
     public bool IsShown => IsSearching || HasError || (Merged && (HasTracks || HasEntries));
@@ -371,7 +373,7 @@ public sealed partial class SearchViewModel(ShellServices services) : PageViewMo
             foreach (var row in Tracks)
             {
                 var item = u.Items.FirstOrDefault(i => i.Track is not null && i.Track == row.Ref);
-                row.Origin = item is null ? null : AlsoIn(item);
+                row.Origin = item is null ? string.Empty : AlsoIn(item);
             }
         }
         else
@@ -503,12 +505,12 @@ public sealed partial class SearchViewModel(ShellServices services) : PageViewMo
 
     /// <summary>
     /// "Also in Navidrome, Spotify": the other sources that have an item the core merged
-    /// (SourceItem.also_in), as the other apps say it (docs/parity.md N5); null when there are none.
+    /// (SourceItem.also_in), as the other apps say it (docs/parity.md N5); empty when there are none.
     /// </summary>
-    private string? AlsoIn(SourceItem item)
+    private string AlsoIn(SourceItem item)
     {
         var others = item.AlsoIn.Where(s => s != item.Source).Distinct().Select(SourceName).ToList();
-        return others.Count == 0 ? null : S.L.Format("Search_AlsoIn", string.Join(S.L.Get("List_Separator"), others));
+        return others.Count == 0 ? string.Empty : S.L.Format("Search_AlsoIn", string.Join(S.L.Get("List_Separator"), others));
     }
 
     private string SourceName(string id) =>

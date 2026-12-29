@@ -258,10 +258,10 @@ public sealed partial class SourceBrowseViewModel : PageViewModel
     public bool HasOffers => OfferLines.Count > 0;
 
     /// <summary>"A newer version ({update}) is in Jellyfesh's Community Plugins.", on the source's page.</summary>
-    public string? UpdateNotice => IsSourcePage && SourcePlugin is { } plugin ? SourceOffers.UpdateNotice(plugin, S.L) : null;
+    public string UpdateNotice => IsSourcePage && SourcePlugin is { } plugin ? SourceOffers.UpdateNotice(plugin, S.L) : string.Empty;
 
     /// <summary>Download, which opens the Community Plugins; no button without their address.</summary>
-    public bool CanDownloadUpdate => UpdateNotice is not null && SourceOffers.CommunityPluginsUrl(S.Hub.State.Sources) is not null;
+    public bool CanDownloadUpdate => UpdateNotice.Length > 0 && SourceOffers.CommunityPluginsUrl(S.Hub.State.Sources) is not null;
 
     private PluginInfo? SourcePlugin => S.Hub.State.Sources.Plugins.FirstOrDefault(p => p.Id == Target.Plugin);
 

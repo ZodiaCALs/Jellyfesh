@@ -51,7 +51,7 @@
                                 <StackPanel VerticalAlignment="Center" Spacing="2">
                                     <TextBlock Style="{StaticResource JfBodyText}" Text="{x:Bind Title}" TextTrimming="CharacterEllipsis" />
                                     <TextBlock Style="{StaticResource JfListSecondaryText}" Text="{x:Bind Byline}" TextTrimming="CharacterEllipsis" />
-                                    <ProgressBar Margin="0,4,0,0" Maximum="100" Value="{x:Bind shell:Bind.Or0(Percent), Mode=OneWay}" Visibility="{x:Bind shell:Bind.Visible(HasProgress), Mode=OneWay}" />
+                                    <ProgressBar Margin="0,4,0,0" Maximum="100" Value="{x:Bind Done, Mode=OneWay}" Visibility="{x:Bind shell:Bind.Visible(HasProgress), Mode=OneWay}" />
                                     <TextBlock Style="{StaticResource JfCaptionText}" Text="{x:Bind Status, Mode=OneWay}" TextWrapping="Wrap" />
                                 </StackPanel>
                                 <Button x:Uid="Downloads_TryAgain" Grid.Column="1" VerticalAlignment="Center" Click="OnRetryClick" Content="Try Again" Style="{StaticResource JfSmallPillStyle}" Visibility="{x:Bind shell:Bind.Visible(IsFailed), Mode=OneWay}" />

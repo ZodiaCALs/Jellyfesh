@@ -696,7 +696,7 @@ public sealed partial class SettingsPage : JfPage
     private static void ShowFontNote(SettingField field, IReadOnlyList<string> installed) =>
         field.Note = installed.Count > 0 && FontChoices.IsMissing(field.Text, field.Options, installed)
             ? AppHost.L.Format("Settings_FontMissing", field.FontTitle)
-            : null;
+            : string.Empty;
 
     /// <summary>A colour well opens on the field's colour.</summary>
     private void OnColorFlyoutOpening(object sender, object e)

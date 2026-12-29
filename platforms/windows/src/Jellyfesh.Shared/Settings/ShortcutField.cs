@@ -52,9 +52,9 @@ public sealed partial class ShortcutField : ObservableObject
     [NotifyPropertyChangedFor(nameof(ShowsNoKey), nameof(ShowsKeys), nameof(KeysText))]
     private bool _isListening;
 
-    /// <summary>What the line under the row says; none hides it.</summary>
+    /// <summary>What the line under the row says; empty hides it.</summary>
     [ObservableProperty]
-    private string? _note;
+    private string _note = string.Empty;
 
     /// <summary>Another command has the key: Replace and Cancel.</summary>
     [ObservableProperty]
@@ -127,7 +127,7 @@ public sealed partial class ShortcutField : ObservableObject
         IsListening = false;
         if (!OffersReplace)
         {
-            Note = null;
+            Note = string.Empty;
         }
     }
 
@@ -175,7 +175,7 @@ public sealed partial class ShortcutField : ObservableObject
     {
         _replacing = [];
         OffersReplace = false;
-        Note = null;
+        Note = string.Empty;
     }
 }
 

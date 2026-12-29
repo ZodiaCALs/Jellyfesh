@@ -616,7 +616,7 @@ public class ViewModelTests
         var live = Live("org.sub", []);
         h.Emit(new CoreEvent.SearchResults(new SearchUpdate(id, "harbour", "org.sub", [live], null, false)));
         var first = Assert.Single(search.OnlineGroups[0].Tracks);
-        Assert.Null(first.Origin); // its group names its source; no other has it
+        Assert.Empty(first.Origin); // its group names its source; no other has it
         Assert.False(search.OnlineGroups[0].IsSearching);
         Assert.True(search.OnlineGroups[1].IsSearching);
 

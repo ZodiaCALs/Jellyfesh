@@ -132,7 +132,7 @@
                                             <ColumnDefinition Width="*" />
                                         </Grid.ColumnDefinitions>
                                         <controls:StrokeIcon Margin="0,1,0,0" VerticalAlignment="Top" AutomationProperties.AccessibilityView="Raw" Data="{StaticResource IconAlert}" Foreground="{ThemeResource JfWarning}" Size="18" />
-                                        <TextBlock Grid.Column="1" IsTextSelectionEnabled="True" Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind shell:Bind.Format('Search_NoAnswer', Error), Mode=OneWay}" TextWrapping="Wrap" />
+                                        <TextBlock Grid.Column="1" IsTextSelectionEnabled="True" Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind shell:Bind.Format('Search_NoAnswer', ErrorText), Mode=OneWay}" TextWrapping="Wrap" />
                                     </Grid>
                                     <ListView AutomationProperties.Name="{x:Bind Name}" ItemClick="OnOnlineTrackClick" ItemTemplate="{StaticResource TrackRowTemplate}" ItemsSource="{x:Bind Tracks}" Loaded="OnOnlineTracksLoaded" Style="{StaticResource InlineListStyle}" Visibility="{x:Bind shell:Bind.Visible(HasTracks), Mode=OneWay}" />
                                     <ListView AutomationProperties.Name="{x:Bind Name}" ItemClick="OnEntryClick" ItemTemplate="{StaticResource SourceEntryTemplate}" ItemsSource="{x:Bind Entries}" Loaded="OnOnlineEntriesLoaded" Style="{StaticResource InlineListStyle}" Visibility="{x:Bind shell:Bind.Visible(HasEntries), Mode=OneWay}" />
@@ -162,7 +162,7 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <controls:StrokeIcon Margin="0,1,0,0" VerticalAlignment="Top" AutomationProperties.AccessibilityView="Raw" Data="{StaticResource IconAlert}" Foreground="{ThemeResource JfWarning}" Size="18" />
-                        <TextBlock Grid.Column="1" IsTextSelectionEnabled="True" Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind shell:Bind.Format('Search_NoAnswer', ViewModel.SelectedSource.Error), Mode=OneWay}" TextWrapping="Wrap" />
+                        <TextBlock Grid.Column="1" IsTextSelectionEnabled="True" Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind shell:Bind.Format('Search_NoAnswer', ViewModel.SelectedSource.ErrorText), Mode=OneWay}" TextWrapping="Wrap" />
                     </Grid>
                     <ItemsRepeater ItemsSource="{x:Bind ViewModel.SelectedSource.Kinds, Mode=OneWay}">
                         <ItemsRepeater.Layout>

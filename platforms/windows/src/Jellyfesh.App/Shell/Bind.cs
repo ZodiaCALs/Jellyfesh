@@ -6,7 +6,11 @@ using Microsoft.UI.Xaml.Media;
 
 namespace Jellyfesh.App.Shell;
 
-/// <summary>Functions for x:Bind (no converters, no reflection): visibility, glyphs and labels.</summary>
+/// <summary>
+/// Functions for x:Bind (no converters, no reflection): visibility, glyphs and labels. The code the XAML
+/// compiler makes does not call one again when its argument becomes null, so what they are given is never
+/// null (BindingsTests looks at every use).
+/// </summary>
 public static class Bind
 {
     public static Visibility Visible(bool value) => value ? Visibility.Visible : Visibility.Collapsed;
@@ -61,9 +65,6 @@ public static class Bind
         (Brush)Application.Current.Resources[current ? "JfAccentText" : "JfInk90"];
 
     public static double Dim(bool dim) => dim ? 0.45 : 1.0;
-
-    /// <summary>A value that may be unknown, as a number (0 while unknown).</summary>
-    public static double Or0(double? value) => value ?? 0;
 
     public static TextWrapping Wrap(bool wrap) => wrap ? TextWrapping.Wrap : TextWrapping.NoWrap;
 

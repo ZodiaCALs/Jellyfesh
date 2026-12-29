@@ -18,7 +18,7 @@ public sealed partial class DownloadRow : ObservableObject
     private string _status = string.Empty;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasProgress))]
+    [NotifyPropertyChangedFor(nameof(HasProgress), nameof(Done))]
     private double? _percent;
 
     [ObservableProperty]
@@ -49,6 +49,9 @@ public sealed partial class DownloadRow : ObservableObject
 
     /// <summary>The bar shows while the size is known.</summary>
     public bool HasProgress => Percent is not null;
+
+    /// <summary>How far the bar is, in percent.</summary>
+    public double Done => Percent ?? 0;
 
     internal void Update(DownloadItem item)
     {

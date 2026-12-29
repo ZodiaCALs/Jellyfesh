@@ -201,7 +201,7 @@ public class ShortcutKeysTests
         var form = Form(h);
         var (like, stop) = (Row(form, "shortcut_like"), Row(form, "shortcut_stop"));
         Assert.False(Row(form, "shortcut_other").IsShown);
-        Assert.True(like is { IsShown: true, ShowsNoKey: true, ShowsKeys: false, CanReset: false, Note: null });
+        Assert.True(like is { IsShown: true, ShowsNoKey: true, ShowsKeys: false, CanReset: false, Note: "" });
         Assert.True(stop is { IsShown: true, ShowsNoKey: false, ShowsKeys: true });
         Assert.Equal(["Ctrl", "K"], Assert.Single(stop.Chords));
         Assert.Equal(("No Key", "Ctrl+K"), (like.KeysText, stop.KeysText));
@@ -229,7 +229,7 @@ public class ShortcutKeysTests
         h.S.Recorder.Press(press);
         Assert.Equal(("{\"corners\":1}", ShortcutCommand.Like, new ShortcutChoice.Press(press)), h.Core.ShortcutChoices[^1]);
         Assert.False(like.IsListening || h.S.Recorder.IsListening);
-        Assert.Null(like.Note);
+        Assert.Empty(like.Note);
         Assert.Equal("{\"corners\":1,\"shortcut_like\":\"Ctrl\\u002BK\"}", h.Core.LastSent<CoreCommand.TryPluginSettings>().SettingsJson);
         Assert.True(like is { HasKey: true, CanReset: true });
 
@@ -256,7 +256,7 @@ public class ShortcutKeysTests
         Assert.True(like.OffersReplace);
         Assert.Equal("Ctrl+K is used for Stop.", like.Note); // the title of the other command's setting
         like.CancelCommand.Execute(null);
-        Assert.True(like is { OffersReplace: false, Note: null });
+        Assert.True(like is { OffersReplace: false, Note: "" });
         Assert.Equal(tries, h.Core.Sent.Count);
 
         like.ListenCommand.Execute(null);
@@ -291,7 +291,7 @@ public class ShortcutKeysTests
         // Esc: it stops, with nothing changed.
         h.Core.ShortcutAnswers = (_, _, _) => new ShortcutAnswer.Cancelled();
         h.S.Recorder.Press(new PressedKey("Escape"));
-        Assert.True(like is { IsListening: false, Note: null });
+        Assert.True(like is { IsListening: false, Note: "" });
         Assert.DoesNotContain(h.Core.Sent, c => c is CoreCommand.TryPluginSettings);
     }
 
@@ -304,7 +304,7 @@ public class ShortcutKeysTests
         like.ListenCommand.Execute(null);
         stop.ListenCommand.Execute(null);
         Assert.False(like.IsListening);
-        Assert.Null(like.Note);
+        Assert.Empty(like.Note);
         Assert.True(stop.IsListening);
         h.S.Recorder.Stop();
         Assert.False(stop.IsListening || h.S.Recorder.IsListening);

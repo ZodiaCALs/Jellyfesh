@@ -72,17 +72,21 @@ public sealed partial class SettingField : ObservableObject
     private string? _choice;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ErrorKey))]
     private string? _error;
 
     /// <summary>A font field's note: the chosen family is not on this PC, so the system's font stands in.</summary>
     [ObservableProperty]
-    private string? _note;
+    private string _note = string.Empty;
+
+    /// <summary>What the line under the field says is wrong (a string's key); empty hides it.</summary>
+    public string ErrorKey => Error ?? string.Empty;
 
     public required string Name { get; init; }
 
     public required string Label { get; init; }
 
-    public string? Description { get; init; }
+    public string Description { get; init; } = string.Empty;
 
     public SettingFieldKind Kind { get; init; }
 
@@ -356,7 +360,7 @@ public sealed class PluginSettingsForm
         {
             Name = name,
             Label = Str(p, "title") ?? name,
-            Description = Str(p, "description"),
+            Description = Str(p, "description") ?? string.Empty,
             Kind = kind.Value,
             Required = required,
             Options = kind == SettingFieldKind.Checklist ? items : choices,
