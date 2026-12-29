@@ -538,11 +538,14 @@ button.nav-capsule.current {
  * never shows through. With Panel Material › Frosted the window carries
  * .frosted-panels and they take a 90 % Cloud fill (over Veil's blur where
  * GTK has live glass, glass-live.css); Reduce Motion and Transparency,
- * high contrast and displays without compositing keep them solid. */
+ * high contrast and displays without compositing keep them solid. The wide
+ * layer of shadow-3 is 60 px smaller than what casts it, which GTK's GL
+ * renderers draw as a dark band under a menu: the same colours from a layer
+ * near the menu's own size. */
 popover.background > contents {
   background-color: {{glass.cloud}};
   border-radius: {{radius.r-lg}};
-  box-shadow: inset 0 0 0 1px {{line.line-soft}}, {{elevation.shadow-3}};
+  box-shadow: inset 0 0 0 1px {{line.line-soft}}, 0 6px 20px @jf_shadow_3_0, 0 14px 40px -8px alpha(@jf_shadow_3_1, 0.6);
 }
 
 popover.background > arrow {
