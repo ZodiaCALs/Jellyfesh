@@ -160,7 +160,7 @@ public sealed partial class SungText : Grid
         {
             block.FontSize = size;
             block.FontWeight = weight;
-            block.LineHeight = lineHeight > 0 ? size * lineHeight : 0;
+            block.LineHeight = lineHeight > 0 ? TextScale.Shown(size) * lineHeight : 0;
             block.LineStackingStrategy = lineHeight > 0 ? LineStackingStrategy.BlockLineHeight : LineStackingStrategy.MaxHeight;
             block.TextAlignment = alignment;
         }

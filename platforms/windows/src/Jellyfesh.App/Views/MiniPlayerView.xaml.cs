@@ -53,6 +53,8 @@ public sealed partial class MiniPlayerView : UserControl
         Shell.LyricsBar.PropertyChanged += OnLyricsChanged;
         Shell.LyricsBar.SweepChanged += SungLine.ApplySweep;
         SungLine.Highlight = LyricsLook.BarHighlight(Shell.Look);
+        SungLine.LineHeight = MiniPlaces.LineHeight;
+        Lines.Spacing = MiniPlaces.LineSpacing;
         GotFocus += (_, _) => FollowFocus();
         LostFocus += (_, _) => FollowFocus();
 
@@ -152,8 +154,12 @@ public sealed partial class MiniPlayerView : UserControl
         FirstLine.TextAlignment = SecondLine.TextAlignment = cover ? TextAlignment.Center : TextAlignment.Start;
         FirstLine.Foreground = cover ? _white : Ink("JfInk90");
         SecondLine.Foreground = cover ? _white : Ink("JfInk70");
-        FirstLine.FontSize = w.Title * w.TextScale;
-        SecondLine.FontSize = w.Second * w.TextScale;
+        foreach (var (line, size) in new[] { (FirstLine, w.Title * w.TextScale), (SecondLine, w.Second * w.TextScale) })
+        {
+            line.FontSize = size;
+            line.LineHeight = TextScale.Shown(size) * MiniPlaces.LineHeight;
+        }
+
         SungLine.LineFontSize = w.Lyric * w.TextScale;
         SungLine.OnCover = cover ? _white : null;
         SungLine.HorizontalAlignment = cover ? HorizontalAlignment.Center : HorizontalAlignment.Stretch;
@@ -206,32 +212,12 @@ public sealed partial class MiniPlayerView : UserControl
     private void ShowSung()
     {
         var bar = Shell.LyricsBar;
-        var sings = _window.Lyrics && _window.Lines != MiniWindowLines.One && bar.HasLine;
+        var lines = MiniPlaces.LinesIn(_window, TextScale.Shown);
+        var sings = _window.Lyrics && lines != MiniWindowLines.One && bar.HasLine;
         SungLine.Line = sings ? bar.Line : null;
         SungLine.ApplySweep(bar.Sweep);
         SungLine.Visibility = Bind.Visible(sings);
-        SecondLine.Visibility = Bind.Visible(_window.Lines == MiniWindowLines.Three || (_window.Lines == MiniWindowLines.Two && !sings));
-        FitLines();
-    }
-
-    /// <summary>Windows' own text size may make the lines higher than their room: the last ones give way, never the title.</summary>
-    private void FitLines()
-    {
-        if (LinesRoom.Height is not (> 0 and var room) || _window.Layout == MiniPlayerLayout.Cover)
-        {
-            return;
-        }
-
-        foreach (var line in new UIElement[] { SungLine, SecondLine })
-        {
-            Lines.Measure(new Size(Math.Max(0, LinesRoom.Width), double.PositiveInfinity));
-            if (Lines.DesiredSize.Height <= room + 1)
-            {
-                return;
-            }
-
-            line.Visibility = Visibility.Collapsed;
-        }
+        SecondLine.Visibility = Bind.Visible(lines == MiniWindowLines.Three || (lines == MiniWindowLines.Two && !sings));
     }
 
     // ---- the progress ----

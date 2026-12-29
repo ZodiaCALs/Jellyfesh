@@ -72,6 +72,34 @@ public class MiniWindowTests
         Assert.Equal(default, places.Progress); // the ring is the circle's own edge
     }
 
+    [Fact]
+    public void A_line_that_has_no_room_at_Windows_own_text_size_goes_and_never_the_title()
+    {
+        MiniWindowLines At(MiniWindow window, double factor) => MiniPlaces.LinesIn(window, size => TextSizes.Shown(size, factor));
+
+        // The core's rooms hold all of its lines, at the height every app gives them.
+        Assert.Equal(MiniWindowLines.Three, At(Card, 1));
+        Assert.Equal(MiniWindowLines.Two, At(Bar with { Lines = MiniWindowLines.Two }, 1));
+
+        // Text at 130 %: the line being sung takes the artist's place. Larger still, the title alone.
+        Assert.Equal(MiniWindowLines.Two, At(Card, 1.3));
+        Assert.Equal(MiniWindowLines.Three, At(Card with { Lyrics = false }, 1.3));
+        Assert.Equal(MiniWindowLines.One, At(Card, 2.25));
+
+        // Never more than the core says, and over a cover they have the room they want.
+        Assert.Equal(MiniWindowLines.One, At(Bar with { Lines = MiniWindowLines.One }, 1));
+        Assert.Equal(Cover.Lines, At(Cover, 2.25));
+    }
+
+    [Fact]
+    public void Windows_text_size_makes_small_type_larger_than_large_type()
+    {
+        Assert.Equal(14, TextSizes.Shown(14, 1));
+        Assert.Equal(17.25, TextSizes.Shown(14, 1.3), 0.01);
+        Assert.Equal(42.39, TextSizes.Shown(40, 1.3), 0.01);
+        Assert.Equal(1000, TextSizes.Shown(1000, 2.25));
+    }
+
     // ---- its place ----
 
     private static readonly DesktopDisplay Laptop = new(new(0, 0, 2880, 1800), new(0, 0, 2880, 1728), 1.5);

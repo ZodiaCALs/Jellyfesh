@@ -37,6 +37,7 @@ public sealed partial class LyricsBarLine : StackPanel
     private Brush? _highlight;
     private Brush? _onCover;
     private SweepState? _sweep;
+    private double _lineHeight;
 
     public LyricsBarLine()
     {
@@ -63,6 +64,17 @@ public sealed partial class LyricsBarLine : StackPanel
     {
         get => (double)GetValue(LineFontSizeProperty);
         set => SetValue(LineFontSizeProperty, value);
+    }
+
+    /// <summary>The line's height in ems, where its room is measured by it (the mini player); 0 is the type's own.</summary>
+    public double LineHeight
+    {
+        get => _lineHeight;
+        set
+        {
+            _lineHeight = value;
+            ApplyType();
+        }
     }
 
     /// <summary>Desktop Lyrics' next line: quieter, not swept, and only its own words, so that the window has room for both lines.</summary>
@@ -165,7 +177,7 @@ public sealed partial class LyricsBarLine : StackPanel
 
     private void ApplyType()
     {
-        _text.SetType(LineFontSize, FontWeights.SemiBold, 0, TextAlignment.Start);
+        _text.SetType(LineFontSize, FontWeights.SemiBold, LineHeight, TextAlignment.Start);
         _translation.FontSize = Math.Max(10, Math.Round(LineFontSize * 0.8));
         ApplyInk(TimeSpan.Zero);
     }

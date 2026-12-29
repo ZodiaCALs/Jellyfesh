@@ -25,6 +25,34 @@ public readonly record struct MiniPlaces(WindowRect Cover, WindowRect Lines, Win
     /// <summary>How far above the lines over a cover its dark begins.</summary>
     public const float Fade = 40;
 
+    /// <summary>A line's height in ems. The core's rooms are made for it: the Mac's type has it by itself, Windows' is higher.</summary>
+    public const double LineHeight = 1.2;
+
+    /// <summary>Between two lines.</summary>
+    public const double LineSpacing = 1;
+
+    /// <summary>
+    /// The lines there is room for: the core's, and fewer where Windows' own text size (<paramref name="shown"/>:
+    /// how large a font shows) makes them higher than their room. Over a cover they have all of it.
+    /// </summary>
+    public static MiniWindowLines LinesIn(MiniWindow w, Func<double, double> shown)
+    {
+        ArgumentNullException.ThrowIfNull(w);
+        ArgumentNullException.ThrowIfNull(shown);
+        if (w.Layout == MiniPlayerLayout.Cover)
+        {
+            return w.Lines;
+        }
+
+        double Height(float size) => shown(size * w.TextScale) * LineHeight;
+        var room = Of(w).Lines.Height + 1;
+        var two = Height(w.Title) + LineSpacing + Math.Max(Height(w.Second), w.Lyrics ? Height(w.Lyric) : 0);
+        var three = Height(w.Title) + Height(w.Second) + LineSpacing + (w.Lyrics ? Height(w.Lyric) + LineSpacing : 0);
+        return w.Lines == MiniWindowLines.Three && three <= room ? MiniWindowLines.Three
+            : w.Lines != MiniWindowLines.One && two <= room ? MiniWindowLines.Two
+            : MiniWindowLines.One;
+    }
+
     public static MiniPlaces Of(MiniWindow w)
     {
         ArgumentNullException.ThrowIfNull(w);

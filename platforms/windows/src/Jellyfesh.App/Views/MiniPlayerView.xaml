@@ -52,9 +52,9 @@
                     <Rectangle x:Name="VeilDark" Grid.Row="1" />
                 </Grid>
                 <Grid x:Name="LinesRoom" IsHitTestVisible="False">
-                    <StackPanel x:Name="Lines" Spacing="1">
-                        <TextBlock x:Name="FirstLine" FontWeight="SemiBold" Text="{x:Bind Mini.FirstLine, Mode=OneWay}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-                        <TextBlock x:Name="SecondLine" Text="{x:Bind Mini.SecondLine, Mode=OneWay}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                    <StackPanel x:Name="Lines">
+                        <TextBlock x:Name="FirstLine" FontWeight="SemiBold" LineStackingStrategy="BlockLineHeight" Text="{x:Bind Mini.FirstLine, Mode=OneWay}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                        <TextBlock x:Name="SecondLine" LineStackingStrategy="BlockLineHeight" Text="{x:Bind Mini.SecondLine, Mode=OneWay}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
                         <controls:LyricsBarLine x:Name="SungLine" OnlyWords="True" />
                     </StackPanel>
                 </Grid>

@@ -292,7 +292,7 @@ public sealed partial class LyricLineView : Button
         {
             var size = Math.Round(share * TokenValues.Number($"Lyrics.{token}Size"));
             block.FontSize = size;
-            block.LineHeight = size * TokenValues.Number($"Lyrics.{token}LineHeight");
+            block.LineHeight = TextScale.Shown(size) * TokenValues.Number($"Lyrics.{token}LineHeight");
             block.TextAlignment = alignment;
         }
     }
