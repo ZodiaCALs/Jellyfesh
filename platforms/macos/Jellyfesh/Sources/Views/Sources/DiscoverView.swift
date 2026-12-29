@@ -238,6 +238,8 @@ struct ShelfPlaceholders: View {
             }
         }
         .accessibilityHidden(true)
+        // As wide as the page and no wider: the row of five is cut at its edge.
+        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         .clipped()
     }
 }

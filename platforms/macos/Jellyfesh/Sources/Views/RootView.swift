@@ -201,6 +201,9 @@ struct AppShell: View {
         }
     }
 }
+        // The window's size, whatever the page asks for: measured with a page that is wider than a
+        // narrow window, the layout would change back and forth between the tabs and the panel.
+        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topLeading)
 
 /// The place shown and the pages pushed on it, with the player floating over them as a Veil
 /// capsule: the player bar in windows 900 pt and wider, the capsule in narrower ones (a customized
