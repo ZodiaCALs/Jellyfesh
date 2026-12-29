@@ -8,7 +8,7 @@
   // glass style, panel material, the Now Playing backdrop and its motion, the lyrics' size, alignment,
   // translation, romanization and bar) are tried on the whole page first (ADR-0046): the trial bar
   // keeps them or undoes them, and leaving the section undoes what was not kept. Reduce Motion and
-  // Transparency, Desktop Lyrics, the mini player and the language apply at once.
+  // Transparency, Desktop Lyrics, the mini player's rows and the language apply at once.
   import { MediaQuery } from 'svelte/reactivity';
   import Icon from '../components/Icon.svelte';
   import LayoutPicture from '../components/LayoutPicture.svelte';
@@ -21,10 +21,20 @@
   import SourcesSettings from './SourcesSettings.svelte';
   import TrialBar from '../components/TrialBar.svelte';
   import { useApp } from '../lib/app';
-  import type { EqSettings, HomeLayout, Navigation, RadioExplore, StreamingQuality, Themes, WebSettings } from '../lib/core/types';
+  import type {
+    EqSettings,
+    HomeLayout,
+    MiniPlayerSize,
+    Navigation,
+    RadioExplore,
+    StreamingQuality,
+    Themes,
+    WebSettings,
+  } from '../lib/core/types';
   import { LANGUAGES, pt, t } from '../lib/i18n/index.svelte';
   import { levelName, streamingLevels } from '../lib/details';
   import { TAGS } from '../lib/downloads/names';
+  import { miniLayouts, miniSizes } from '../lib/miniPlayer';
   import { cssColour, type Rgba } from '../lib/state/glass';
   import { chosenInView } from '../lib/tracks';
   import { BACKDROPS, FLUID_MOTIONS, GLASS_STYLES, type Backdrop, type PanelMaterial } from '../lib/state/surfaces.svelte';
@@ -550,11 +560,38 @@
     </div>
   </section>
   {#if app.miniPlayer.supported}
-    <!-- The mini player is a picture-in-picture window: always above other windows, closed with
-         the page, so Keep on Top and Open When the Window Is Closed are not offered here. -->
+    <!-- The mini player is a picture-in-picture window, the browser's: always above other windows,
+         closed with the page, with corners of its own and not to be moved by the page. So Shape, Keep on
+         Top, Open When the Window Is Closed and Hide at the Screen's Edge are not offered here. -->
     <section class="group" aria-labelledby="g-mini-player">
       <h2 id="g-mini-player" class="section">{t('Mini Player')}</h2>
       <div class="card">
+        <div class="row stacked">
+          <span class="text"><span class="label" id="mini-layout-label">{t('Layout')}</span></span>
+          <div class="tiles" role="radiogroup" aria-labelledby="mini-layout-label">
+            {#each miniLayouts() as [id, name] (id)}
+              <label class="tile" class:on={s.mini_player.layout === id}>
+                <input
+                  type="radio"
+                  name="mini-layout"
+                  value={id}
+                  checked={s.mini_player.layout === id}
+                  onchange={() => set((d) => (d.mini_player.layout = id))}
+                />
+                <span class="preview" style={previewStyle(app.theme.appearance)}><LayoutPicture layout={id} /></span>
+                <span class="name">{name}</span>
+              </label>
+            {/each}
+          </div>
+        </div>
+        {@render segmented(
+          'mini-size',
+          pt('mini', 'Size'),
+          miniSizes(s.mini_player.size),
+          s.mini_player.size,
+          (value) => set((d) => (d.mini_player.size = value as MiniPlayerSize)),
+          t('Drag the mini player’s edge for any other size.'),
+        )}
         {@render toggle(
           t('Show Lyrics Line'),
           t('The line being sung, under the song in the mini player.'),
