@@ -1,4 +1,4 @@
-# The Android app (v0.0.8)
+# The Android app (v0.1.2)
 
 Kotlin and Jetpack Compose over the Rust core through the UniFFI Kotlin bindings
 (docs/ffi.md). minSdk 26 (cpal's AAudio output, ADR-0009), compileSdk and targetSdk 37.
@@ -11,6 +11,58 @@ and tested here (`:logic`), the FFI adapter is compiled and run against the real
 JVM (`:ffi-check`), and the whole app except the Media3 session is compiled on the JVM against
 stand-ins (`:ui-check`). The first CI build is the first real compile; see "Risks" below.
 
+## v0.1.2
+
+### Buttons
+
+Every button is in `ui/theme/Buttons.kt`, by the table of docs/ui.md, "Buttons (v0.1.2)". A view names
+the **kind** and never a size, and the place says what its buttons stand on (`LocalGround`): a page (Mist
+with its edge), a card, a sheet or a notice (a quiet fill), Now Playing's stage (Veil), or a bar or a row
+(nothing until it is pointed at or pressed). `SettingsCard`, `Panel`, the sheets and Now Playing set it for
+what is in them.
+
+| Kind | Shape | Where |
+| --- | --- | --- |
+| `JfButton`, `ButtonKind.Page` | Capsule 36 dp high, at least 96 wide, 13 sp semibold; 40 high on the stage | An action of a page, a sheet, a settings card |
+| `JfButton`, `ButtonKind.Small` | Capsule 28 dp high, 12 sp | In rows, notices and headings (`HeadingAction` keeps it from pushing the heading down) |
+| `JfButton(menu = true)` | The same with a chevron, at most 200 dp wide | A choice from a list, a menu |
+| `JfIconButton`, `JfToggleIconButton`, `IconKind` | Circles of 52 (previous and next on a phone's stage), 44 (stage), 40 (bars, covers), 36 (beside a page's buttons), 32 (hearts) and 28 dp (rows) | An icon alone; a toggle's icon in the accent on an accent-soft circle while on |
+| `PlayPauseButton`, `PlayKind` | Circles of 64, 54, 40 and 44 dp | The stage, the wide dock, the player bar, the capsule |
+| `SegmentedControl` | A capsule track of 36 dp (40 on the stage), its thumb a capsule 3 dp inside | A few choices side by side, as words or icons |
+| `PillTabs` | A track of 44 dp with pills of 36 | A page's parts; a row that does not fit scrolls to the chosen one |
+
+What a finger can hit is 48 dp also where the shape is smaller. The boxes of the icons are a third larger
+than the design's numbers: Android's glyphs draw in about three quarters of their 24-unit box, the Mac's
+symbols fill theirs. Focus from a keyboard is a ring on the shape, drawn over the control.
+
+### Lyrics
+
+A line of the lyrics is laid out once and drawn from that one layout, dim, sung and in between
+(`ui/player/LyricText.kt`), so it never changes its breaks, height or place when its turn comes. Which line
+is the current one, also in a pause, is the core's rule (`LyricTimelineLookup.place`): the line just sung
+stays it until the next begins, except in a pause the lyrics mark or one of about eight seconds. A tap on a
+line plays from it, and TalkBack says so. The pane fades at its top and bottom over 12 % of its height.
+
+### Page layouts (ADR-0050)
+
+* **Where the places are** is one rule (`Layout.places` in `nav/Places.kt`): the tab bar up to 760 dp,
+  whatever the person chose; from 761 dp the sidebar (`ui/nav/SidebarPanel.kt`), the icon rail
+  (`IconRail.kt`) or the top bar (`TopBar.kt`), which show the same places in the look's order
+  (`Sidebar.groups`). The pages are the same ones in all of them, so a layout can be tried on Settings'
+  page: the root keeps them composed while the panel round them changes.
+* **The top bar** has the search field in place of Search. Its text is the Search page's
+  (`LocalSearchQuery`), whose own field is then gone; typing opens the results over the page on screen, and
+  Back, or Esc in the empty field, returns to that page (`Navigator.openSearch`). What fits is
+  `TopBar.fit`: the field gives up width first, then the names fold away. Icons stand 42 dp apart there,
+  or the narrowest wide window (761 dp) had no room for them; its field is then 199 dp wide. The pages know
+  that nothing lies under the status bar there (`statusBarInset`).
+* **Names of icons** show as tips while a mouse rests on them or a finger holds them (`components/Tip.kt`).
+* **Home, Compact** (`home/CompactRows.kt`, `library/CompactGrid.kt`): columns of small rows, one on a phone.
+  More is on every row where nothing can hover, as on the cards.
+* **Settings › Appearance › Layout** has Navigation only while the window is wide enough for it to matter,
+  so also on a phone turned on its side; both rows are looks to try (ADR-0046).
+* **The bar of a look being tried** stands on the player, a part of the window's floating chrome.
+
 ## v0.0.8: Jellyfesh Web's layout (ADR-0023)
 
 The app draws Jellyfesh Web's structure with Compose, at the web's breakpoints; the rules are in
@@ -19,7 +71,7 @@ The app draws Jellyfesh Web's structure with Compose, at the web's breakpoints; 
 * **Phones (up to 760 dp): the web's five tabs**, Home, Library, Search, Sources and Settings,
   in a floating Veil capsule. The Library tab switches between Albums, Artists, Songs, Playlists,
   Favourites and Downloads with the web's pills above each page's own title
-  (`theme/PillTabs.kt`: the choices share the width when they fit and scroll sideways when they
+  (`PillTabs` in `theme/Buttons.kt`: the choices share the width when they fit and scroll sideways when they
   do not). A customized look orders the tabs and the Library pills (ADR-0020); Settings stays
   last and Downloads, newer than the look's places, comes after the look's library places.
 * **Tablets and wide windows (from 761 dp): the web's sidebar panel** (`nav/SidebarPanel.kt`), a
@@ -555,8 +607,8 @@ Steel, vectors for the other eight. The results are committed.
   recomposing.
 * **Theme.** Colours come from the core's Theme slice (hue-250 fallback before the first one) and
   crossfade on hue changes; type, spacing, radii and motion from the generated `Tokens`.
-  `ui/theme/Controls.kt` holds every bar and button (the v0.0.4 straight seek bar and volume
-  line, the transport capsule, toggles and fields) in one file.
+  `ui/theme/Buttons.kt` holds every button and row of choices, `ui/theme/Controls.kt` the bars, sliders,
+  switches and fields.
 * **Glass.** `GlassSurface` is the only entry to Cloudy (ADR-0005): backdrop blur with the Misty
   tint on API 33+, uniform blur on 31-32 with progressive edges as scrims, and below 31 the
   translucent fallback (Misty Cloud at the 86 % dialog glass alpha, no blur); solid Cloud on
@@ -580,7 +632,7 @@ Steel, vectors for the other eight. The results are committed.
 * **App icon.** One `activity-alias` per icon (ADR-0017), Ice enabled by default; Automatic is
   Ice. The picker confirms before switching and states the launchers' limits.
 * **Navigation.** Five places (Home, Library, Search, Sources, Settings): the phone layout's tabs,
-  or the sidebar panel from 761 dp, where the library's sections are places of their own. Each
+  or the sidebar panel, icon rail or top bar from 761 dp, where the library's sections are places of their own. Each
   keeps its own back stack in `AppGraph` (so it survives the activity being recreated, and a
   rotation between the layouts), with Now Playing over everything. Back closes sheets, then Now
   Playing, then pops the stack.

@@ -406,6 +406,16 @@
     <string name="transparency_solid">不透明</string>
     <string name="transparency_clear">クリア</string>
     <string name="transparency_value">%1$d%%</string>
+    <!-- v0.1.2: page layouts (ADR-0050; docs/ui.md, "Navigation layouts" and "Compact"). -->
+    <string name="layout_title">レイアウト</string>
+    <string name="navigation_title">ナビゲーション</string>
+    <string name="navigation_desc">広いウインドウで、各画面への入口を置く場所です。</string>
+    <string name="navigation_sidebar">サイドバー</string>
+    <string name="navigation_top_bar">トップバー</string>
+    <string name="navigation_rail">アイコンレール</string>
+    <string name="home_layout_desc">「コンパクト」にすると、一度により多くの音楽を表示します。</string>
+    <string name="home_layout_shelves">シェルフ</string>
+    <string name="home_layout_compact">コンパクト</string>
     <string name="lyrics_size">歌詞のサイズ</string>
     <string name="lyrics_size_small">小</string>
     <string name="lyrics_size_medium">中</string>

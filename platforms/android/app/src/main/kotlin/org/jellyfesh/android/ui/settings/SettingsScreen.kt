@@ -55,7 +55,11 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import org.jellyfesh.android.ui.LocalWindowWidthDp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -131,6 +135,9 @@ import org.jellyfesh.logic.core.RadioExplore
 import org.jellyfesh.logic.core.Settings
 import org.jellyfesh.logic.core.StreamingQuality
 import org.jellyfesh.android.ui.player.streamingQualityName
+import org.jellyfesh.logic.core.HomeLayout
+import org.jellyfesh.logic.core.Navigation
+import org.jellyfesh.logic.nav.Layout
 import org.jellyfesh.logic.nav.SettingsSection
 import org.jellyfesh.logic.player.PlayerModel
 import org.jellyfesh.logic.settings.AboutInfo
@@ -237,6 +244,7 @@ private fun LazyListScope.group(group: SettingsGroup, state: CoreState) {
         SettingsGroup.Theme -> theme(state)
         SettingsGroup.AccentColour -> accentColour(state.settings)
         SettingsGroup.Transparency -> transparency(state.settings, state.pro)
+        SettingsGroup.Layout -> layout(state)
         SettingsGroup.NowPlayingBackdrop -> backdrop(state)
         SettingsGroup.Lyrics -> lyrics(state.settings)
         SettingsGroup.AppIcon -> item(key = "icon") { AppIconPicker(state.settings) }
@@ -436,6 +444,86 @@ private fun LazyListScope.transparency(settings: Settings, pro: org.jellyfesh.lo
 }
 
 /**
+ * Layout (v0.1.2, ADR-0050), two looks to try: Navigation, where the places are in a wide window, each with
+ * a small picture, and Home, its sections as shelves or as columns of small rows. A window that has the tab
+ * bar has nothing to choose of the first: a phone, but not one turned on its side.
+ */
+private fun LazyListScope.layout(state: CoreState) {
+    val settings = state.settings
+    item(key = "layout") {
+        val edit = rememberTry(settings)
+        SettingsCard(stringResource(R.string.layout_title)) {
+            if (Layout.isWide(LocalWindowWidthDp.current)) {
+                SettingColumn(stringResource(R.string.navigation_title), stringResource(R.string.navigation_desc)) {
+                    Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Navigation.entries.forEach { navigation ->
+                            PreviewChoice(stringResource(navigationName(navigation)), settings.navigation == navigation, {
+                                if (navigation != settings.navigation) edit { copy(navigation = navigation) }
+                            }) { NavigationPreview(navigation) }
+                        }
+                    }
+                }
+                Divider()
+            }
+            val home = stringResource(R.string.tab_home)
+            SettingColumn(home, stringResource(R.string.home_layout_desc)) {
+                SegmentedControl(
+                    options = HomeLayout.entries,
+                    selected = settings.homeLayout,
+                    label = { stringResource(if (it == HomeLayout.Compact) R.string.home_layout_compact else R.string.home_layout_shelves) },
+                    onSelect = { layout -> if (layout != settings.homeLayout) edit { copy(homeLayout = layout) } },
+                    description = home,
+                )
+            }
+        }
+    }
+}
+
+private fun navigationName(navigation: Navigation): Int = when (navigation) {
+    Navigation.Sidebar -> R.string.navigation_sidebar
+    Navigation.TopBar -> R.string.navigation_top_bar
+    Navigation.Rail -> R.string.navigation_rail
+}
+
+/** The app's window with its places in the panel, the rail or the bar, drawn small: the first one shown, and a page's lines. */
+@Composable
+private fun NavigationPreview(navigation: Navigation) {
+    val colors = Jf.colors
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    Canvas(Modifier.fillMaxSize().graphicsLayer { scaleX = if (rtl) -1f else 1f }) {
+        fun pill(x: Float, y: Float, w: Float, h: Float, colour: Color) =
+            drawRoundRect(colour, Offset(x.dp.toPx(), y.dp.toPx()), Size(w.dp.toPx(), h.dp.toPx()), CornerRadius(h.dp.toPx() / 2))
+        fun place(x: Float, y: Float, w: Float, first: Boolean) = pill(x, y, w, 3f, if (first) colors.accent else colors.ink30)
+        drawRect(colors.sky)
+        // Where the page begins, beside or under the places.
+        val (left, top) = when (navigation) {
+            Navigation.Sidebar -> {
+                drawRect(colors.cloud, size = Size(20.dp.toPx(), size.height))
+                repeat(4) { place(5f, 8f + it * 7f, if (it == 0) 11f else 9f, it == 0) }
+                20f to 0f
+            }
+            Navigation.Rail -> {
+                drawRect(colors.cloud, size = Size(11.dp.toPx(), size.height))
+                repeat(4) { place(4f, 8f + it * 7f, 3f, it == 0) }
+                11f to 0f
+            }
+            Navigation.TopBar -> {
+                drawRect(colors.cloud, size = Size(size.width, 12.dp.toPx()))
+                place(6f, 4.5f, 8f, true)
+                repeat(3) { place(17f + it * 8f, 4.5f, 5f, false) }
+                // The search field.
+                drawRoundRect(colors.ink30, Offset(47.dp.toPx(), 3.dp.toPx()), Size(19.dp.toPx(), 6.dp.toPx()), CornerRadius(3.dp.toPx()), style = Stroke(1.dp.toPx()))
+                0f to 12f
+            }
+        }
+        pill(left + 6f, top + 7f, 22f, 4f, colors.ink70)
+        pill(left + 6f, top + 15f, 32f, 3f, colors.ink30)
+        pill(left + 6f, top + 22f, 28f, 3f, colors.ink30)
+        drawCircle(colors.accent, 4.dp.toPx(), Offset(size.width - 9.dp.toPx(), size.height - 8.dp.toPx()))
+    }
+}
+
+/**
  * Panel Material (v0.0.10): Solid or Frosted, for menus, sheets and popovers, which the core keeps
  * (`Settings.panel_material`). While Reduce Motion and Transparency is on (or the system asks for
  * less transparency) menus stay solid, and it says so.
@@ -474,7 +562,7 @@ private fun GlassStyleChoice(settings: Settings, pro: org.jellyfesh.logic.core.P
             if (!org.jellyfesh.logic.settings.ProModel.allows(pro)) ProBadge()
         }
         JfText(stringResource(R.string.glass_style_desc), style = JfType.settingHelp, color = colors.ink70)
-        Row(Modifier.selectableGroup().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.selectableGroup().horizontalScroll(rememberScrollState()).padding(end = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             org.jellyfesh.logic.theme.GlassStyles.ALL.forEach { style ->
                 val label = stringResource(glassStyleName(style))
                 PreviewChoice(label, settings.glassStyle == style, {
@@ -522,7 +610,7 @@ private fun LazyListScope.backdrop(state: CoreState) {
         val proActive = org.jellyfesh.logic.settings.ProModel.allows(state.pro)
         SettingsCard(stringResource(R.string.style_title)) {
             SettingColumn(null, stringResource(R.string.style_desc)) {
-                Row(Modifier.selectableGroup().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.selectableGroup().horizontalScroll(rememberScrollState()).padding(end = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     NowPlayingBackground.entries.forEach { background ->
                         val name = stringResource(
                             when (background) {

@@ -233,6 +233,60 @@ fun JfToggleIconButton(
     )
 }
 
+/**
+ * A place of a bar or a rail that shows icons alone (ADR-0050): the one shown now on the accent's soft
+ * circle, as the sidebar's rows have it.
+ */
+@Composable
+fun PlaceIconButton(icon: Int, name: String, chosen: Boolean, onChoose: () -> Unit, modifier: Modifier = Modifier, kind: IconKind = IconKind.Stage) {
+    val interaction = remember { MutableInteractionSource() }
+    IconFace(
+        icon,
+        kind,
+        Ground.Bar,
+        on = chosen,
+        Color.Unspecified,
+        enabled = true,
+        interaction,
+        modifier
+            .selectable(chosen, interaction, indication = null, role = Role.Tab, onClick = onChoose)
+            .semantics { contentDescription = name },
+    )
+}
+
+/** What a [NamedPlaceButton] adds to its name's width: the room at its sides, its icon, and what is between them. */
+val NamedPlaceExtra = 10.dp + 18.dp + 5.dp + 10.dp
+
+/** A place with its name in a bar: a capsule as high as a page's buttons, with a surface only while pointed at or shown. */
+@Composable
+fun NamedPlaceButton(icon: Int, name: String, chosen: Boolean, onChoose: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = Jf.colors
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val hovered by interaction.collectIsHoveredAsState()
+    val ink = if (chosen) colors.accentText else if (hovered || pressed) colors.ink90 else colors.ink70
+    Box(
+        modifier
+            .heightIn(min = TouchTarget)
+            .selectable(chosen, interaction, indication = null, role = Role.Tab, onClick = onChoose)
+            .padding(vertical = (TouchTarget - Capsule.Page.height) / 2),
+        propagateMinConstraints = true,
+    ) {
+        Row(
+            Modifier
+                .pressScale(interaction, 0.96f)
+                .focusRing(interaction)
+                .background(if (chosen) colors.accentSoft else pointed(pressed, hovered), CircleShape)
+                .padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            JfIcon(icon, ink, size = Capsule.Page.icon)
+            JfText(name, style = Capsule.Page.words, color = ink, maxLines = 1)
+        }
+    }
+}
+
 /** Where a play button is: its circle, the box of its glyph, and whether it is the view's accent fill. */
 enum class PlayKind(val circle: Dp, val icon: Dp, val accent: Boolean = true) {
     /** On Now Playing's stage. */

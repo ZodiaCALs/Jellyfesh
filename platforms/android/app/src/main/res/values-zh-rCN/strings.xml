@@ -406,6 +406,16 @@
     <string name="transparency_solid">不透明</string>
     <string name="transparency_clear">通透</string>
     <string name="transparency_value">%1$d%%</string>
+    <!-- v0.1.2: page layouts (ADR-0050; docs/ui.md, "Navigation layouts" and "Compact"). -->
+    <string name="layout_title">布局</string>
+    <string name="navigation_title">导航</string>
+    <string name="navigation_desc">宽窗口中各页面入口的位置。</string>
+    <string name="navigation_sidebar">边栏</string>
+    <string name="navigation_top_bar">顶栏</string>
+    <string name="navigation_rail">图标栏</string>
+    <string name="home_layout_desc">“紧凑”一次显示更多音乐。</string>
+    <string name="home_layout_shelves">横排封面</string>
+    <string name="home_layout_compact">紧凑</string>
     <string name="lyrics_size">歌词大小</string>
     <string name="lyrics_size_small">小</string>
     <string name="lyrics_size_medium">中</string>

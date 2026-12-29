@@ -186,6 +186,9 @@ enum class SettingsGroup {
     Theme,
     AccentColour,
     Transparency,
+
+    /** Where the places are in a wide window, and how Home shows its sections (v0.1.2, ADR-0050). */
+    Layout,
     NowPlayingBackdrop,
     Lyrics,
 
@@ -256,6 +259,7 @@ object SettingsLayout {
             SettingsGroup.Theme,
             SettingsGroup.AccentColour,
             SettingsGroup.Transparency,
+            SettingsGroup.Layout,
             SettingsGroup.NowPlayingBackdrop,
             SettingsGroup.Lyrics,
             SettingsGroup.MiniPlayer,

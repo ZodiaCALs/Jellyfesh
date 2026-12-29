@@ -47,7 +47,7 @@ object SongRows {
      * ([canHover]).
      */
     fun layout(rowWidthDp: Float, windowWidthDp: Float, canHover: Boolean, hasAlbum: Boolean): SongRowLayout {
-        val phone = !Layout.usesSidebar(windowWidthDp)
+        val phone = !Layout.isWide(windowWidthDp)
         return SongRowLayout(
             albumColumn = !phone && hasAlbum && rowWidthDp >= ALBUM_COLUMN_MIN_DP,
             length = !phone,

@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
@@ -57,6 +56,7 @@ import kotlinx.coroutines.launch
 import org.jellyfesh.android.QueryResult
 import org.jellyfesh.android.R
 import org.jellyfesh.android.images.ArtKey
+import org.jellyfesh.android.ui.statusBarInset
 import org.jellyfesh.android.ui.actions.TrackTarget
 import org.jellyfesh.android.ui.actions.rememberHeart
 import org.jellyfesh.android.ui.actions.rememberNames
@@ -118,7 +118,7 @@ private fun DetailHeader(art: ArtKey?, title: String, subtitle: String?, facts: 
 
 /** How far a detail screen fades out under its back bar and the status bar. */
 @Composable
-fun barFade(): androidx.compose.ui.unit.Dp = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 64.dp
+fun barFade(): androidx.compose.ui.unit.Dp = statusBarInset() + 64.dp
 
 /**
  * An album's header after Apple Music (v0.0.4): large artwork (full width on phones, 240 dp from

@@ -57,8 +57,8 @@ internal data class SampleState(
     val positionMs: Long = 9_400,
     /** Paused, the song stays where it is: a picture in the middle of a word. */
     val playing: Boolean = true,
-    // The pictures show the app with the welcome guide closed (ADR-0042).
-    val settings: Settings = Settings(welcomeSeen = true),
+    // The pictures show the app with its guides closed (ADR-0042, ADR-0048).
+    val settings: Settings = Settings(welcomeSeen = true, pluginGuideSeen = true),
     /** Whatever else a picture needs from the core: a look, sources, Pro. */
     val more: (CoreSnapshot) -> CoreSnapshot = { it },
 )

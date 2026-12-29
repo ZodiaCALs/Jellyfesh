@@ -22,9 +22,15 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.windowInsetsPadding
+import org.jellyfesh.android.ui.nav.IconRail
+import org.jellyfesh.android.ui.nav.RailWidth
 import org.jellyfesh.android.ui.nav.SidebarPanel
 import org.jellyfesh.android.ui.nav.SidebarWidth
+import org.jellyfesh.android.ui.nav.TopBarPanel
+import org.jellyfesh.android.ui.nav.TopBarRoom
+import org.jellyfesh.android.ui.search.LocalSearchQuery
 import org.jellyfesh.logic.nav.Layout
+import org.jellyfesh.logic.nav.PlacesAt
 import org.jellyfesh.logic.nav.Sidebar
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
@@ -42,6 +48,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -207,6 +214,8 @@ private fun StartupFailed(message: String) {
 private fun MainUi(graph: AppGraph, state: CoreState, overlays: Overlays) {
     // Back to a gallery focuses the card or row that opened the page (PRI-06).
     val returns = remember { FocusReturns() }
+    // What Search's field and the top bar's hold, one and the same.
+    val searchQuery = rememberSaveable { mutableStateOf("") }
     val nav = remember { NavController(graph.nav, returns) }
     val touchExploration = rememberTouchExploration()
     // What the store says about a purchase the person asked for (Google Play builds).
@@ -244,6 +253,7 @@ private fun MainUi(graph: AppGraph, state: CoreState, overlays: Overlays) {
         LocalLibraryRevision provides state.libraryRevision,
         LocalFocusReturns provides returns,
         LocalTouchExploration provides touchExploration,
+        LocalSearchQuery provides searchQuery,
     ) {
         BackHandler(enabled = navState.canGoBack && !overlays.isOpen) { nav.back() }
         val saveable = rememberSaveableStateHolder()
@@ -252,8 +262,10 @@ private fun MainUi(graph: AppGraph, state: CoreState, overlays: Overlays) {
         ProvideLocalNetwork(state.sources.plugins) { ProvideDownloadGate {
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val windowWidth = maxWidth.value
-                // ADR-0023: the sidebar panel from 761 dp, the phone layout's tab bar below that.
-                val sidebar = Layout.usesSidebar(windowWidth)
+                // ADR-0023: the phone layout's tab bar up to 760 dp; wider windows have the places where
+                // the person chose, in the sidebar, the icon rail or the top bar (ADR-0050).
+                val places = Layout.places(windowWidth, state.settings.navigation)
+                val wideLayout = places != PlacesAt.Tabs
                 // From 900 dp (tablets, desktop mode) the full player bar replaces the capsule.
                 val wide = SeekGeometry.usesPlayerBar(windowWidth)
                 // The look's player style (ADR-0020): v0.0.6's Bar unless an appearance plugin chose another.
@@ -263,7 +275,7 @@ private fun MainUi(graph: AppGraph, state: CoreState, overlays: Overlays) {
                 // The pages keep the bar's room while something plays, Now Playing open or not, so
                 // opening and closing it lays nothing out again under it (ADR-0045).
                 val chromeHeight: Dp = chromeHeight(
-                    tabs = !sidebar,
+                    tabs = !wideLayout,
                     player = playerKind.takeIf { hasPlayer },
                     // The strip above the capsule; the full bar shows the line under the title.
                     lyricsBar = lyricsBarHeight(lyricsBarTranslates(state)).takeIf { lyricsBar && hasPlayer && playerKind != MiniPlayerKind.Bar },
@@ -280,22 +292,25 @@ private fun MainUi(graph: AppGraph, state: CoreState, overlays: Overlays) {
                     invalidateKey = state.theme,
                 ) {
                     MistyField(Modifier.fillMaxSize())
-                    Row(Modifier.fillMaxSize()) {
-                        if (sidebar) {
-                            SidebarPanel(
-                                selected = Sidebar.selected(navState),
-                                appIcon = state.settings.appIcon,
-                                onSelect = nav::select,
-                                modifier = Modifier
-                                    .width(SidebarWidth)
-                                    .fillMaxHeight()
-                                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical)),
-                            )
+                    val here = Sidebar.selected(navState)
+                    val appIcon = state.settings.appIcon
+                    val underStatusBar = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+                    if (places == PlacesAt.TopBar) {
+                        TopBarPanel(here, appIcon, nav::select, underStatusBar.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)))
+                    }
+                    // The pages stay the same ones in every layout: a layout being tried is chosen on one of them.
+                    Row(Modifier.fillMaxSize().then(if (places == PlacesAt.TopBar) underStatusBar.padding(top = TopBarRoom) else Modifier)) {
+                        val panel = Modifier.fillMaxHeight().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical))
+                        when (places) {
+                            PlacesAt.Sidebar -> SidebarPanel(here, appIcon, nav::select, panel.width(SidebarWidth))
+                            PlacesAt.Rail -> IconRail(here, appIcon, nav::select, panel.width(RailWidth))
+                            PlacesAt.TopBar, PlacesAt.Tabs -> Unit
                         }
                         Box(Modifier.weight(1f).fillMaxHeight()) {
                             CompositionLocalProvider(
                                 LocalChromePadding provides PaddingValues(bottom = foot),
                                 LocalWindowWidthDp provides windowWidth,
+                                LocalPlacesAt provides places,
                             ) {
                                 // Pages fade in and rise 8 dp (switching.page-in, Fluid; ADR-0045); going back
                                 // fades (switching.page-back); the page left fades out as quickly, so the two
@@ -317,10 +332,16 @@ private fun MainUi(graph: AppGraph, state: CoreState, overlays: Overlays) {
                                     },
                                     label = "screen",
                                     // The content fades out just above the floating chrome (Luminous), and
-                                    // beside the sidebar its sides follow the web's fluid gutter.
+                                    // in a wide window its sides follow the web's fluid gutter.
                                     modifier = Modifier
                                         .fadeOutAbove(foot)
-                                        .then(if (sidebar) Modifier.padding(horizontal = pageInset(windowWidth), vertical = 0.dp).padding(top = Tokens.Space.s4.dp) else Modifier),
+                                        .then(
+                                            if (wideLayout) {
+                                                Modifier.padding(horizontal = pageInset(windowWidth)).padding(top = if (places == PlacesAt.TopBar) Tokens.Space.s1.dp else Tokens.Space.s4.dp)
+                                            } else {
+                                                Modifier
+                                            },
+                                        ),
                                 ) { (tab, target, _) ->
                                     val page = pageKey(tab, target)
                                     saveable.SaveableStateProvider(page) {
@@ -342,11 +363,11 @@ private fun MainUi(graph: AppGraph, state: CoreState, overlays: Overlays) {
                                 state = state,
                                 tab = navState.tab,
                                 kind = playerKind,
-                                tabs = !sidebar,
+                                tabs = !wideLayout,
                                 player = showsPlayer,
                                 onSelect = nav::select,
                                 lyricsBar = lyricsBar,
-                                sides = if (sidebar) gutter(windowWidth) else null,
+                                sides = if (wideLayout) gutter(windowWidth) else null,
                                 onOpenNowPlaying = nav::openNowPlaying,
                                 modifier = Modifier.align(Alignment.BottomCenter),
                             )

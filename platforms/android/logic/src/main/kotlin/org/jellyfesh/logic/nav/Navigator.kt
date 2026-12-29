@@ -6,8 +6,8 @@ import org.jellyfesh.logic.player.NowPlayingPanel
 
 /**
  * The places of the phone layout's tab bar, up to 760 dp wide (docs/ui.md, "Navigation";
- * ADR-0023): Home, Library, Search, Sources and Settings. From 761 dp the sidebar panel shows the
- * same places ([Sidebar]), with the library's sections as places of their own.
+ * ADR-0023): Home, Library, Search, Sources and Settings. A window from 761 dp shows the same places
+ * beside or above its pages ([Sidebar]), with the library's sections as places of their own.
  */
 enum class Tab {
     Home,
@@ -77,6 +77,8 @@ data class NavState(
     val nowPlayingOpen: Boolean = false,
     /** The panel Now Playing opens with (the player's Lyrics or Queue button); null for the layout's own. */
     val nowPlayingPanel: NowPlayingPanel? = null,
+    /** The tab that was shown when typing in the top bar opened Search: Back returns to it (ADR-0050). */
+    val beforeSearch: Tab? = null,
 ) {
     val stack: List<Screen> get() = stacks[tab].orEmpty().ifEmpty { listOf(root(tab)) }
     val screen: Screen get() = stack.last()
@@ -107,7 +109,7 @@ object Navigator {
 
     /** A tab tap: switches tabs, or returns to the tab's root when it is already selected. */
     fun select(state: NavState, tab: Tab): NavState = when {
-        state.tab != tab -> state.copy(tab = tab, nowPlayingOpen = false)
+        state.tab != tab -> state.copy(tab = tab, nowPlayingOpen = false, beforeSearch = null)
         state.stack.size > 1 -> state.copy(stacks = state.stacks + (tab to listOf(state.stack.first())), nowPlayingOpen = false)
         else -> state.copy(nowPlayingOpen = false)
     }
@@ -119,8 +121,19 @@ object Navigator {
     fun back(state: NavState): NavState? = when {
         state.nowPlayingOpen -> state.copy(nowPlayingOpen = false)
         state.stack.size > 1 -> state.copy(stacks = state.stacks + (state.tab to state.stack.dropLast(1)))
-        state.tab != Tab.Home -> state.copy(tab = Tab.Home)
+        state.tab == Tab.Search && state.beforeSearch != null -> state.copy(tab = state.beforeSearch, beforeSearch = null)
+        state.tab != Tab.Home -> state.copy(tab = Tab.Home, beforeSearch = null)
         else -> null
+    }
+
+    /**
+     * Typing in the top bar's search field: Search's results, over the page on screen, which Back returns
+     * to. Nothing changes while they are shown already.
+     */
+    fun openSearch(state: NavState): NavState = when {
+        state.tab != Tab.Search -> select(state, Tab.Search).copy(beforeSearch = state.tab)
+        state.screen != Screen.Search -> select(state, Tab.Search)
+        else -> state
     }
 
     /**
@@ -128,11 +141,11 @@ object Navigator {
      * whatever was open in the tab before.
      */
     fun openLibrary(state: NavState, section: LibrarySection): NavState =
-        state.copy(tab = Tab.Library, stacks = state.stacks + (Tab.Library to listOf(Screen.Library(section))), nowPlayingOpen = false)
+        state.copy(tab = Tab.Library, stacks = state.stacks + (Tab.Library to listOf(Screen.Library(section))), nowPlayingOpen = false, beforeSearch = null)
 
     /** Settings at [section] (Sources Settings…, Open AI Lyrics Settings): the Settings tab's page. */
     fun openSettings(state: NavState, section: SettingsSection): NavState =
-        state.copy(tab = Tab.Settings, stacks = state.stacks + (Tab.Settings to listOf(Screen.Settings(section))), nowPlayingOpen = false)
+        state.copy(tab = Tab.Settings, stacks = state.stacks + (Tab.Settings to listOf(Screen.Settings(section))), nowPlayingOpen = false, beforeSearch = null)
 
     /** An extension's page (Open AI Lyrics Settings): Settings › Extensions, with the page on top. */
     fun openExtension(state: NavState, pluginId: String): NavState =

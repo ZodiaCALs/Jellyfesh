@@ -168,8 +168,11 @@ class NavController(private val state: MutableStateFlow<NavState>, private val r
     /** A library section from the switcher or the sidebar. */
     fun openLibrary(section: LibrarySection) = state.update { Navigator.openLibrary(it, section) }
 
-    /** A place of the sidebar panel (761 dp and wider). */
+    /** A place of a wide window: its sidebar, icon rail or top bar (761 dp and wider). */
     fun select(place: SidebarPlace) = state.update { Sidebar.select(it, place) }
+
+    /** Typing in the top bar's search field: Search's results, over the page on screen. */
+    fun openSearch() = state.update(Navigator::openSearch)
 }
 
 val LocalNav = staticCompositionLocalOf<NavController> { error("NavController is missing") }
@@ -285,10 +288,11 @@ private fun TabBar(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = 
             PhoneTabs.tabs(Jf.look).forEach { tab ->
                 val isSelected = tab == selected
                 val label = stringResource(tabLabel(tab))
+                val interaction = remember { MutableInteractionSource() }
                 Column(
                     Modifier
                         .weight(1f)
-                        .selectable(isSelected, remember { MutableInteractionSource() }, indication = null, role = Role.Tab) { onSelect(tab) }
+                        .selectable(isSelected, interaction, indication = null, role = Role.Tab) { onSelect(tab) }
                         .padding(vertical = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(3.dp),
@@ -298,6 +302,7 @@ private fun TabBar(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = 
                     Box(
                         Modifier
                             .size(width = 54.dp, height = 30.dp)
+                            .focusRing(interaction)
                             .background(if (isSelected) colors.accentSoft else Color.Transparent, CircleShape),
                         contentAlignment = Alignment.Center,
                     ) {

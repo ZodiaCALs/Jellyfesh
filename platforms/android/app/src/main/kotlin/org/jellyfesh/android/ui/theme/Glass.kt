@@ -4,8 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -41,6 +39,7 @@ import com.skydoves.cloudy.cloudy
 import com.skydoves.cloudy.rememberSky
 import com.skydoves.cloudy.sky
 import org.jellyfesh.android.system.GlassTier
+import org.jellyfesh.android.ui.statusBarInset
 import org.jellyfesh.logic.theme.PanelMaterial
 import org.jellyfesh.shared.glassAlpha
 import org.jellyfesh.tokens.GlassGrade as TokenGrade
@@ -343,7 +342,4 @@ fun Modifier.fadeEdges(fraction: Float): Modifier =
 
 /** [fadeUnderTop] under the status bar and a little below it. */
 @Composable
-fun Modifier.statusBarFade(): Modifier {
-    val inset = androidx.compose.foundation.layout.WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    return fadeUnderTop(inset + 12.dp)
-}
+fun Modifier.statusBarFade(): Modifier = fadeUnderTop(statusBarInset() + 12.dp)

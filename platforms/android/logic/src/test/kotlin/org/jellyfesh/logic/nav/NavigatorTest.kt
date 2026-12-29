@@ -46,6 +46,28 @@ class NavigatorTest {
     }
 
     @Test
+    fun typingInTheTopBarOpensSearchAndBackReturnsToThePageBefore() {
+        val album = Navigator.push(Navigator.openLibrary(NavState(), LibrarySection.Songs), Screen.Album(3, "Sample Album"))
+        var nav = Navigator.openSearch(album)
+        assertEquals(Screen.Search, nav.screen)
+        // The next letters change nothing.
+        assertEquals(nav, Navigator.openSearch(nav))
+        // A result's page, and typing again from there: the results.
+        nav = Navigator.push(nav, Screen.Artist(2, "B"))
+        nav = Navigator.openSearch(nav)
+        assertEquals(listOf<Screen>(Screen.Search), nav.stack)
+        nav = Navigator.back(nav)!!
+        assertEquals(Screen.Album(3, "Sample Album"), nav.screen)
+        assertNull(nav.beforeSearch)
+        // Search chosen as a place goes back to Home, as every place does.
+        assertEquals(Tab.Home, Navigator.back(Navigator.select(album, Tab.Search))!!.tab)
+        // Another place chosen meanwhile is where the person is now.
+        val sources = Navigator.select(Navigator.openSearch(album), Tab.Sources)
+        assertNull(sources.beforeSearch)
+        assertEquals(Tab.Home, Navigator.back(sources)!!.tab)
+    }
+
+    @Test
     fun nowPlayingOpensWithThePanelAskedFor() {
         val lyrics = Navigator.openNowPlaying(NavState(), NowPlayingPanel.Lyrics)
         assertEquals(NowPlayingPanel.Lyrics, lyrics.nowPlayingPanel)

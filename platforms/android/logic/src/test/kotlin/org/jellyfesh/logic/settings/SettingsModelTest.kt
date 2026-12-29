@@ -123,6 +123,7 @@ class SettingsModelTest {
                 SettingsGroup.Theme,
                 SettingsGroup.AccentColour,
                 SettingsGroup.Transparency,
+                SettingsGroup.Layout,
                 SettingsGroup.NowPlayingBackdrop,
                 SettingsGroup.Lyrics,
                 SettingsGroup.MiniPlayer,

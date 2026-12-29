@@ -119,7 +119,7 @@ fun LibraryScreen(chosen: LibrarySection, state: CoreState) {
     val nav = LocalNav.current
     val sections = LookPlaces.librarySections(Jf.look)
     val section = LookPlaces.shown(chosen, sections)
-    val phone = !Layout.usesSidebar(LocalWindowWidthDp.current)
+    val phone = !Layout.isWide(LocalWindowWidthDp.current)
     val header: LibraryHeader = { actions ->
         Column(Modifier.windowInsetsPadding(WindowInsets.statusBars)) {
             if (phone) {

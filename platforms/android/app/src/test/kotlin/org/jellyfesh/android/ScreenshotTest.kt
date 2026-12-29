@@ -14,6 +14,9 @@ import java.io.File
 import java.time.Duration
 import kotlinx.coroutines.flow.MutableSharedFlow
 import org.jellyfesh.android.ui.AppRoot
+import org.jellyfesh.logic.core.HomeLayout
+import org.jellyfesh.logic.core.Navigation
+import org.jellyfesh.logic.core.Settings
 import org.jellyfesh.logic.nav.NavState
 import org.jellyfesh.logic.nav.Screen
 import org.jellyfesh.logic.nav.SettingsSection
@@ -80,6 +83,17 @@ class ScreenshotTest {
             Shot("lyrics-kana-phone-light", "$PHONE-notnight-xhdpi", lyrics, sungTo(7_300)),
             Shot("lyrics-gap-phone-light", "$PHONE-notnight-xhdpi", lyrics, sungTo(23_000)),
             Shot("lyrics-long-gap-phone-dark", "$PHONE-night-xhdpi", lyrics, sungTo(40_000)),
+            // The other page layouts (ADR-0050): the top bar, as icons where its names do not fit, the icon rail,
+            // and Home in columns of small rows.
+            Shot("top-bar-wide-light", "$WIDE-notnight-hdpi", NavState(), laidOut(Navigation.TopBar)),
+            Shot("top-bar-search-wide-dark", "$WIDE-night-hdpi", NavState(tab = Tab.Search), laidOut(Navigation.TopBar)),
+            Shot("top-bar-narrow-light", "$TABLET-notnight-hdpi", NavState(tab = Tab.Library), laidOut(Navigation.TopBar)),
+            Shot("rail-wide-light", "$WIDE-notnight-hdpi", NavState(tab = Tab.Library), laidOut(Navigation.Rail)),
+            Shot("rail-wide-dark", "$WIDE-night-hdpi", NavState(), laidOut(Navigation.Rail)),
+            Shot("home-compact-phone-light", "$PHONE-notnight-xhdpi", NavState(), laidOut(home = HomeLayout.Compact)),
+            Shot("home-compact-phone-dark", "$PHONE-night-xhdpi", NavState(), laidOut(home = HomeLayout.Compact)),
+            Shot("home-compact-wide-light", "$WIDE-notnight-hdpi", NavState(), laidOut(home = HomeLayout.Compact)),
+            Shot("home-compact-top-bar-wide-dark", "$WIDE-night-hdpi", NavState(), laidOut(Navigation.TopBar, HomeLayout.Compact)),
         ) + SettingsSection.entries.drop(1).flatMap { section ->
             val name = "settings-${section.name.lowercase()}"
             listOf(
@@ -124,6 +138,10 @@ class ScreenshotTest {
         return base.copy(stacks = base.stacks + (tab to screens.toList()))
     }
 
+    /** The page layouts of Settings › Appearance › Layout. */
+    private fun laidOut(navigation: Navigation = Navigation.Sidebar, home: HomeLayout = HomeLayout.Shelves) =
+        SampleState(settings = Settings(welcomeSeen = true, pluginGuideSeen = true, navigation = navigation, homeLayout = home))
+
     /** The song timed word by word, paused there: the picture is the same however long it takes to draw. */
     private fun sungTo(positionMs: Long) = SampleState(SampleLyrics.byWord, positionMs, playing = false)
 
@@ -131,6 +149,7 @@ class ScreenshotTest {
         const val FOLDER_PROPERTY = "jellyfesh.screenshots"
         private const val PHONE = "w411dp-h891dp-port"
         private const val WIDE = "w1280dp-h800dp-land"
+        private const val TABLET = "w800dp-h1280dp-port"
         private const val README = "# Android screenshots (sample data)\n\n" +
             "Made by app/src/test/kotlin/org/jellyfesh/android/ScreenshotTest.kt in CI: the app drawn by Robolectric's " +
             "native graphics on the JVM, with an invented library (made-up names and lyrics, generated gradient covers, " +

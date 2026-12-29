@@ -447,6 +447,16 @@
     <string name="transparency_solid">Solid</string>
     <string name="transparency_clear">Clear</string>
     <string name="transparency_value">%1$d%%</string>
+    <!-- v0.1.2: page layouts (ADR-0050; docs/ui.md, "Navigation layouts" and "Compact"). -->
+    <string name="layout_title">Layout</string>
+    <string name="navigation_title">Navigation</string>
+    <string name="navigation_desc">Where the places are in a wide window.</string>
+    <string name="navigation_sidebar">Sidebar</string>
+    <string name="navigation_top_bar">Top Bar</string>
+    <string name="navigation_rail">Icon Rail</string>
+    <string name="home_layout_desc">Compact shows more of your music at once.</string>
+    <string name="home_layout_shelves">Shelves</string>
+    <string name="home_layout_compact">Compact</string>
     <string name="lyrics_size">Lyrics Size</string>
     <string name="lyrics_size_small">Small</string>
     <string name="lyrics_size_medium">Medium</string>
