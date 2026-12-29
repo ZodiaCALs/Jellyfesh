@@ -698,5 +698,14 @@
   "Keep it, or Undo to go back.": "可以保留，或復原以回到原樣。",
   "Keeping it needs Jellyfesh Pro.": "保留需要 Jellyfesh Pro。",
   "Undo": "復原",
-  "Keep": "保留"
+  "Keep": "保留",
+  "Layout": "版面配置",
+  "Navigation": "導覽",
+  "Sidebar": "側邊欄",
+  "Top Bar": "頂端列",
+  "Icon Rail": "圖示列",
+  "Shelves": "橫排封面",
+  "Compact": "精簡",
+  "Where the places are in a wide window.": "寬視窗中各頁面入口的位置。",
+  "Compact shows more of your music at once.": "「精簡」一次顯示更多音樂。"
 }

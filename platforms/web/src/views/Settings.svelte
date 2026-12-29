@@ -4,12 +4,14 @@
   // levelling, equalizer, streaming quality, Radio's Explore, startup), Library (music folders), Downloads (Ask
   // Each Time, the folder, file names, tags, lyrics and cover files; ADR-0034 §4, ADR-0041), Sources (adding, installing and
   // managing sources) and About (keyboard shortcuts, version, notices). Every change goes through the
-  // core, which keeps the values in range. Appearance's looks (theme, accent colour, transparency,
+  // core, which keeps the values in range. Appearance's looks (theme, accent colour, transparency, layout,
   // glass style, panel material, the Now Playing backdrop and its motion, the lyrics' size, alignment,
   // translation, romanization and bar) are tried on the whole page first (ADR-0046): the trial bar
   // keeps them or undoes them, and leaving the section undoes what was not kept. Reduce Motion and
   // Transparency, Desktop Lyrics, the mini player and the language apply at once.
+  import { MediaQuery } from 'svelte/reactivity';
   import Icon from '../components/Icon.svelte';
+  import LayoutPicture from '../components/LayoutPicture.svelte';
   import LineSlider from '../components/LineSlider.svelte';
   import NamePicker from '../components/NamePicker.svelte';
   import Segmented from '../components/Segmented.svelte';
@@ -19,7 +21,7 @@
   import SourcesSettings from './SourcesSettings.svelte';
   import TrialBar from '../components/TrialBar.svelte';
   import { useApp } from '../lib/app';
-  import type { EqSettings, RadioExplore, StreamingQuality, Themes, WebSettings } from '../lib/core/types';
+  import type { EqSettings, HomeLayout, Navigation, RadioExplore, StreamingQuality, Themes, WebSettings } from '../lib/core/types';
   import { LANGUAGES, pt, t } from '../lib/i18n/index.svelte';
   import { levelName, streamingLevels } from '../lib/details';
   import { TAGS } from '../lib/downloads/names';
@@ -103,6 +105,18 @@
   const PANEL_MATERIALS = $derived<[PanelMaterial, string][]>([
     ['solid', t('Solid')],
     ['frosted', t('Frosted')],
+  ]);
+  // The page layouts (ADR-0050). Navigation is not offered where a window is never wide enough for it.
+  const wide = new MediaQuery('min-width: 761px');
+  const navigationOffered = $derived(wide.current || screen.width > 760);
+  const NAVIGATIONS = $derived<[Navigation, string][]>([
+    ['sidebar', t('Sidebar')],
+    ['top_bar', t('Top Bar')],
+    ['rail', t('Icon Rail')],
+  ]);
+  const HOME_LAYOUTS = $derived<[HomeLayout, string][]>([
+    ['shelves', t('Shelves')],
+    ['compact', t('Compact')],
   ]);
   // Radio's Explore (ADR-0040): how far it reaches from the liked songs, three steps.
   const EXPLORE_STEPS = $derived<[RadioExplore, string][]>([
@@ -201,9 +215,12 @@
   </label>
 {/snippet}
 
-{#snippet segmented(name: string, label: string, options: [string, string][], current: string, change: (value: string) => void)}
+{#snippet segmented(name: string, label: string, options: [string, string][], current: string, change: (value: string) => void, help: string | null = null)}
   <div class="row">
-    <span class="text"><span class="label" id="seg-{name}">{label}</span></span>
+    <span class="text">
+      <span class="label" id="seg-{name}">{label}</span>
+      {#if help}<span class="help">{help}</span>{/if}
+    </span>
     <Segmented name="seg-{name}" labelledby="seg-{name}" {options} value={current} onchange={change} />
   </div>
 {/snippet}
@@ -399,6 +416,36 @@
       )}
     </div>
 
+  </section>
+  <section class="group" aria-labelledby="g-layout">
+    <h2 id="g-layout" class="section">{t('Layout')}</h2>
+    <div class="card">
+      {#if navigationOffered}
+        <div class="row stacked">
+          <span class="text">
+            <span class="label" id="navigation-label">{t('Navigation')}</span>
+            <span class="help">{t('Where the places are in a wide window.')}</span>
+          </span>
+          <div class="tiles" role="radiogroup" aria-labelledby="navigation-label">
+            {#each NAVIGATIONS as [id, name] (id)}
+              <label class="tile" class:on={s.navigation === id}>
+                <input type="radio" name="navigation" value={id} checked={s.navigation === id} onchange={() => look((d) => (d.navigation = id))} />
+                <span class="preview" style={previewStyle(app.theme.appearance)}><LayoutPicture layout={id} /></span>
+                <span class="name">{name}</span>
+              </label>
+            {/each}
+          </div>
+        </div>
+      {/if}
+      {@render segmented(
+        'home-layout',
+        t('Home'),
+        HOME_LAYOUTS,
+        s.home_layout,
+        (value) => look((d) => (d.home_layout = value as HomeLayout)),
+        t('Compact shows more of your music at once.'),
+      )}
+    </div>
   </section>
   <section class="group" aria-labelledby="g-backdrop">
     <h2 id="g-backdrop" class="section">{t('Now Playing Backdrop')}</h2>

@@ -698,5 +698,14 @@
   "Keep it, or Undo to go back.": "このままにするか、元に戻すかを選べます。",
   "Keeping it needs Jellyfesh Pro.": "このままにするには Jellyfesh Pro が必要です。",
   "Undo": "元に戻す",
-  "Keep": "このままにする"
+  "Keep": "このままにする",
+  "Layout": "レイアウト",
+  "Navigation": "ナビゲーション",
+  "Sidebar": "サイドバー",
+  "Top Bar": "トップバー",
+  "Icon Rail": "アイコンレール",
+  "Shelves": "シェルフ",
+  "Compact": "コンパクト",
+  "Where the places are in a wide window.": "広いウインドウで、各画面への入口を置く場所です。",
+  "Compact shows more of your music at once.": "「コンパクト」にすると、一度により多くの音楽を表示します。"
 }
