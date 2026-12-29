@@ -814,6 +814,8 @@ struct ListState {
     check_at_launch: bool,
     updated_ms: i64,
     version: u64,
+    /// The Pro server the list names (ADR-0054): then it is a format 2 list.
+    named: Option<jf_licence::list::ServerEntry>,
     mode: ListMode,
 }
 
@@ -835,6 +837,7 @@ impl CodeList {
             check_at_launch,
             updated_ms: 1_796_688_000_000,
             version: 1,
+            named: None,
             mode: ListMode::Serve,
         }));
         let served = state.clone();
@@ -843,20 +846,48 @@ impl CodeList {
                 return Response::new(404, "");
             }
             let state = served.lock().unwrap();
-            let entries: Vec<jf_licence::list::Entry> = state
-                .codes
-                .iter()
-                .map(|hash| jf_licence::list::Entry {
-                    hash: hash.clone(),
-                    added: "2026-12-07".into(),
-                    note: None,
-                })
-                .collect();
-            let payload =
-                jf_licence::list::payload(state.version, state.updated_ms, state.check_at_launch, &entries);
+            let sign = |secret: &[u8; 32]| match &state.named {
+                None => {
+                    let entries: Vec<jf_licence::list::Entry> = state
+                        .codes
+                        .iter()
+                        .map(|hash| jf_licence::list::Entry {
+                            hash: hash.clone(),
+                            added: "2026-12-07".into(),
+                            note: None,
+                        })
+                        .collect();
+                    let payload = jf_licence::list::payload(
+                        state.version,
+                        state.updated_ms,
+                        state.check_at_launch,
+                        &entries,
+                    );
+                    jf_licence::list::sign(&payload, secret, 4)
+                }
+                named => {
+                    let entries: Vec<jf_licence::list::EntryV2> = state
+                        .codes
+                        .iter()
+                        .map(|hash| jf_licence::list::EntryV2 {
+                            hash: hash.clone(),
+                            added: "2026-12-07".into(),
+                            ..jf_licence::list::EntryV2::default()
+                        })
+                        .collect();
+                    let payload = jf_licence::list::payload_v2_with(
+                        state.version,
+                        state.updated_ms,
+                        state.check_at_launch,
+                        named.as_ref(),
+                        &entries,
+                    );
+                    jf_licence::list::sign_v2(&payload, secret, 4)
+                }
+            };
             match state.mode {
-                ListMode::Serve => Response::new(200, jf_licence::list::sign(&payload, &secret, 4)),
-                ListMode::BadSignature => Response::new(200, jf_licence::list::sign(&payload, &other, 4)),
+                ListMode::Serve => Response::new(200, sign(&secret)),
+                ListMode::BadSignature => Response::new(200, sign(&other)),
                 ListMode::Status(status) => Response::new(status, "404: Not Found"),
             }
             .header("content-type", "text/plain; charset=utf-8")
@@ -882,6 +913,17 @@ impl CodeList {
         state.updated_ms += 60_000;
         state.version += 1;
         state.mode = ListMode::Serve;
+    }
+
+    /// Publishes the same codes, naming `server` or none: a newer list.
+    pub fn name_server(&self, server: Option<&ProServer>) {
+        let mut state = self.state.lock().unwrap();
+        state.named = server.map(|server| jf_licence::list::ServerEntry {
+            url: server.server.url(),
+            keys: jf_licence::public_key_text(&server.public),
+        });
+        state.updated_ms += 60_000;
+        state.version += 1;
     }
 
     /// How the server answers from now on.

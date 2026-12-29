@@ -397,6 +397,17 @@ reached its device limit ({count}). Remove it from one of its devices, or
 ask the seller to sign one out." and "This code has expired." (a code past
 its expiry is refused in builds without a server too).
 
+**Sign In This Device** (v0.1.2, ADR-0054). The owner's list of codes can name a Pro
+server at any time. A code entered earlier goes on working, and the app **asks once**
+whether this device may sign in, in a dialog of its own after the first-launch
+guides: why, what the server keeps, and until when Pro stays on without it (14 days).
+**Sign In This Device** and **Not Now**; closing it is Not Now. Settings › Extensions ›
+Jellyfesh Pro and, while Pro is paused for it, the Pro sheet offer it again: **Sign In
+This Device…**. After Enter Code, "Jellyfesh Pro is on." shows only when it is. The
+Enter Code sheet has the note on what a code sends under its field. When it shows,
+its states and every word in four languages:
+[`sign-in-this-device.md`](sign-in-this-device.md). *(core)*
+
 **The Look slice** (ADR-0020) applies live everywhere: corner radii, glass,
 aurora, typeface, text size, density, the lyrics' weight and highlight (the
 glow is gone since v0.1.1, ADR-0038), the order of the sidebar (navigation
@@ -1317,7 +1328,8 @@ have no Save; **Reset to Defaults** is tried too.
    address and approximate location. Checks at launch ask it again. Remove
    Code signs this device out."; without one, "Jellyfesh checks a code by
    downloading the public list of valid codes; it sends nothing about you or
-   the code."
+   the code. If the code signs devices in, Jellyfesh asks you first." (the last
+   sentence from v0.1.2)
 
    Without Pro, "AI Lyrics, AI Sorting and Customize are part of Jellyfesh
    Pro.", **Buy Jellyfesh Pro – {price}** and **Restore Purchases** (store
@@ -1335,7 +1347,8 @@ have no Save; **Reset to Defaults** is tried too.
    in Cantonese.", on); the text model as AI Lyrics shows its models (Jellyfesh
    Web instead says it has none: see Allowed differences);
    **Clear Sorting Results**; "Version 1.2.0 · Author".
-4. **Customize**: Enabled; its settings by group (Look, Lyrics, Layout);
+4. **Customize**: Enabled; its settings by group (Look, Lyrics, Layout, and on
+   desktops and the web Shortcut Keys, v0.1.2);
    **Reset to Defaults**.
 5. Any other extension the same way, and **Install from File…** in the
    section heading. Every extension ends with "Version · Author" and
@@ -1343,9 +1356,9 @@ have no Save; **Reset to Defaults** is tried too.
    settings and sign-in are removed."); a bundled extension the person
    uninstalls stays uninstalled until they install it again.
 
-**About**: **Keyboard Shortcuts** on desktops and the web (the shared keys
-listed under Keyboard, with the platform's modifier); the version (from the
-build, never typed in), **Welcome Guide…** (v0.1.1, below), **Plugin Guide…**
+**About**: **Keyboard Shortcuts** on desktops and the web (from v0.1.2 every
+command that has a key, from the `Look` slice, with the key in force; then the
+app's own keys that are no command); the version (from the build, never typed in), **Welcome Guide…** (v0.1.1, below), **Plugin Guide…**
 (v0.1.2, below), and the website
 and the third-party licences where the build knows where they are published;
 **Licence Agreement** and **Privacy Policy**. Direct downloads also have
@@ -1389,8 +1402,9 @@ the Android screenshot test's fake core, which has seen it. In order:
    and sign-ins stay on this device." and, from the `Pro` slice's
    `signs_in`, what entering a code sends: "A Pro code is checked against a
    public list on GitHub. The check sends no code and nothing that identifies
-   you; without a code, nothing is downloaded." in builds without the
-   Jellyfesh Pro server, and in builds made with one (ADR-0043 §8) "If you
+   you; without a code, nothing is downloaded. If the code signs devices in,
+   Jellyfesh asks you first." while there is no Jellyfesh Pro server (the last
+   sentence from v0.1.2), and with one (ADR-0043 §8) "If you
    enter a Jellyfesh Pro code, this device signs in with the Jellyfesh Pro
    server, which keeps its details and your IP address to enforce the code’s
    device limit. Without a code, nothing is downloaded."
@@ -1500,10 +1514,19 @@ is ⌥⌘T on macOS, Ctrl+T on Linux, Ctrl+Shift+T on Windows and T on the
 web; Refresh (ADR-0044) is ⌘R on macOS, Ctrl+R and F5 on Windows, F5 on
 Linux and Shift+R on the web.
 
+These are the keys when nobody changed any. With Customize (v0.1.2, Jellyfesh
+Pro; ADR-0052) a person records their own for any of the 31 commands, in its group
+**Shortcut Keys**. The core has the commands, each platform's keys and the rules
+(which keys nobody can have, what happens to a key two commands want), and menus
+and Settings › About show the keys in force. How an app reads a key, shows it and
+draws the rows, with the words: [`shortcut-keys.md`](shortcut-keys.md). *(core)*
+
 ## Allowed differences
 
 * **Web:**
   * Remove Folder… says only "Its songs leave the library.".
+  * Shortcut Keys (v0.1.2) has no Downloads, a place the web has not, and a
+    browser's own keys (Ctrl+T, Ctrl+W, F5…) cannot be recorded.
   * The Download sheet (ADR-0041 §4) has no Quality (the web saves
     originals). Its Folder is the chosen folder or "Your browser’s
     downloads", with **Change…** (**Choose Folder…** for the browser's
@@ -1574,6 +1597,7 @@ Linux and Shift+R on the web.
     and saturation need live glass (GTK 4.22 and later), else they change
     the tint alone (ADR-0039).
 * **Android:**
+  * No shortcut keys: Customize has no Shortcut Keys group there.
   * It asks for access to music and offers "Find Music on This Phone" before
     folders.
   * The Download sheet's Folder is Music/Jellyfesh without Change…, as in

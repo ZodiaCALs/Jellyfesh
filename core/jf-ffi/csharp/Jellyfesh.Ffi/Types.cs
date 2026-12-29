@@ -173,6 +173,8 @@ public abstract record OutputKind
 [JsonDerivedType(typeof(Command.EnterCode), "EnterCode")]
 [JsonDerivedType(typeof(Command.RemoveCode), "RemoveCode")]
 [JsonDerivedType(typeof(Command.CheckCode), "CheckCode")]
+[JsonDerivedType(typeof(Command.SignInDevice), "SignInDevice")]
+[JsonDerivedType(typeof(Command.PutOffSignIn), "PutOffSignIn")]
 [JsonDerivedType(typeof(Command.CheckForUpdates), "CheckForUpdates")]
 [JsonDerivedType(typeof(Command.Discover), "Discover")]
 [JsonDerivedType(typeof(Command.Details), "Details")]
@@ -388,6 +390,15 @@ public abstract record Command
 
     /// <summary>Check Again: checks the code now (only reads the switch while it is off).</summary>
     public sealed record CheckCode : Command;
+
+    /// <summary>Sign In This Device (ADR-0054): signs this device in with the Jellyfesh Pro server,
+    /// with the code kept on it, once the app has shown what that keeps (ProSnapshot.SignIn). A
+    /// refusal sets ProSignIn.Error and fails the command.</summary>
+    public sealed record SignInDevice : Command;
+
+    /// <summary>Not Now: the person saw the offer to sign this device in; it isn't shown by itself
+    /// again.</summary>
+    public sealed record PutOffSignIn : Command;
 
     /// <summary>Checks for a newer release now (direct downloads only).</summary>
     public sealed record CheckForUpdates : Command;
@@ -2574,6 +2585,9 @@ public enum MiniPlayerStyle
 /// while Pro is active; false without Pro, when the vinyl button opens the Pro sheet.</param>
 /// <param name="MiniWindow">The mini player's window (ADR-0049): Settings.MiniPlayer's layout,
 /// shape and size with this look's corners and text size.</param>
+/// <param name="Shortcuts">The app's shortcut keys (ADR-0052): every command, in the order to list
+/// them, with the keys it has now. Always filled; Customize's Shortcut Keys change them while Pro is
+/// active.</param>
 public sealed record LookSnapshot(
     ulong Version,
     float CornerScale,
@@ -2596,7 +2610,205 @@ public sealed record LookSnapshot(
     NowPlayingBackground Backdrop = NowPlayingBackground.Artwork,
     FluidSpec? Fluid = null,
     bool Vinyl = false,
-    MiniWindow? MiniWindow = null);
+    MiniWindow? MiniWindow = null,
+    IReadOnlyList<Shortcut>? Shortcuts = null);
+
+// ---- shortcut keys (ADR-0052) ---------------------------------------------------------------
+
+/// <summary>Something a key can do, in the order lists and settings show them. The app does it and
+/// names it in its own words.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<ShortcutCommand>))]
+public enum ShortcutCommand
+{
+    PlayPause,
+    Stop,
+    Next,
+    Previous,
+
+    /// <summary>5 seconds on.</summary>
+    SkipForward,
+
+    /// <summary>5 seconds back.</summary>
+    SkipBack,
+    VolumeUp,
+    VolumeDown,
+    Mute,
+    Shuffle,
+
+    /// <summary>The next repeat mode.</summary>
+    Repeat,
+
+    /// <summary>The heart of the song playing: add it to Favourites, or take it out.</summary>
+    Like,
+
+    /// <summary>Show Now Playing, or hide it.</summary>
+    NowPlaying,
+
+    /// <summary>Now Playing's lyrics.</summary>
+    Lyrics,
+
+    /// <summary>Now Playing's queue (Up Next).</summary>
+    Queue,
+
+    /// <summary>Show Translations.</summary>
+    Translations,
+    DesktopLyrics,
+    MiniPlayer,
+
+    /// <summary>Refresh the page shown.</summary>
+    Refresh,
+    Home,
+    ForYou,
+    Albums,
+    Artists,
+    Songs,
+    Playlists,
+    Favourites,
+    Downloads,
+    Search,
+    Sources,
+    Settings,
+    Back,
+}
+
+/// <summary>Where a command belongs in a list of them.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<ShortcutGroup>))]
+public enum ShortcutGroup
+{
+    Playback,
+    View,
+    Go,
+}
+
+/// <summary>A key, with the modifiers held, as the app shows it.</summary>
+/// <param name="Text">The text that is stored ("Ctrl+Shift+K"), the same on every platform.</param>
+/// <param name="Caps">The key caps to show, in order ("Ctrl", "Shift", "K"). Only "Space" is a word
+/// to translate.</param>
+/// <param name="Cmd">The Windows key; no command has one with it here.</param>
+/// <param name="Key">The key without its modifiers: the character it types (a capital letter, ","),
+/// or its name ("Space", "Left", "F5").</param>
+/// <param name="WhileTyping">The app acts on it while a text field has the focus too.</param>
+public sealed record ShortcutChord(
+    string Text,
+    IReadOnlyList<string> Caps,
+    bool Ctrl,
+    bool Cmd,
+    bool Alt,
+    bool Shift,
+    string Key,
+    bool WhileTyping);
+
+/// <summary>A command and the keys it has now.</summary>
+/// <param name="Chords">The keys, the one to show first; empty when it has none. No key is in two
+/// commands.</param>
+/// <param name="Changed">They are not the platform's own.</param>
+public sealed record Shortcut(
+    ShortcutCommand Command,
+    ShortcutGroup Group,
+    IReadOnlyList<ShortcutChord> Chords,
+    bool Changed);
+
+/// <summary>A key press as the app reports it (JellyfeshCore.ShortcutFor, ShortcutChoice.Press):
+/// what the key is, not what it means.</summary>
+/// <param name="Key">The key: the character it types on the person's layout without any modifier
+/// ("k", "ö", ","), or its name ("Space", "Left", "F5", "Escape"; also a modifier's,
+/// "Shift").</param>
+/// <param name="Cmd">The Windows key.</param>
+/// <param name="Shifted">The character it types with Shift, or empty when the app cannot
+/// tell.</param>
+/// <param name="Latin">The character it types on a layout with Latin letters, or empty.</param>
+public sealed record PressedKey(
+    string Key,
+    bool Ctrl = false,
+    bool Cmd = false,
+    bool Alt = false,
+    bool Shift = false,
+    string Shifted = "",
+    string Latin = "");
+
+/// <summary>A shortcut setting's row in a plugin's settings form
+/// (JellyfeshCore.PluginShortcuts).</summary>
+/// <param name="Setting">The setting's name in the plugin's schema.</param>
+/// <param name="Shortcut">Its command, with the keys it has with the form's settings.</param>
+public sealed record ShortcutRow(string Setting, Shortcut Shortcut);
+
+/// <summary>What the person does with a command's key in that form
+/// (JellyfeshCore.ChooseShortcut).</summary>
+[JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
+[JsonDerivedType(typeof(ShortcutChoice.Press), "Press")]
+[JsonDerivedType(typeof(ShortcutChoice.NoKey), "NoKey")]
+[JsonDerivedType(typeof(ShortcutChoice.Reset), "Reset")]
+public abstract record ShortcutChoice
+{
+    private ShortcutChoice() { }
+
+    /// <summary>They pressed a key while its recorder listens. Every press goes to the core, Esc and
+    /// Backspace too.</summary>
+    public sealed record Press(PressedKey Key) : ShortcutChoice;
+
+    /// <summary>No key.</summary>
+    public sealed record NoKey : ShortcutChoice;
+
+    /// <summary>The platform's keys again.</summary>
+    public sealed record Reset : ShortcutChoice;
+}
+
+/// <summary>A setting to change: its name in the plugin's schema and its new value.</summary>
+public sealed record ShortcutChange(string Setting, string Value);
+
+/// <summary>What comes of a ShortcutChoice.</summary>
+[JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
+[JsonDerivedType(typeof(ShortcutAnswer.Waiting), "Waiting")]
+[JsonDerivedType(typeof(ShortcutAnswer.Cancelled), "Cancelled")]
+[JsonDerivedType(typeof(ShortcutAnswer.Done), "Done")]
+[JsonDerivedType(typeof(ShortcutAnswer.InUse), "InUse")]
+[JsonDerivedType(typeof(ShortcutAnswer.Refused), "Refused")]
+public abstract record ShortcutAnswer
+{
+    private ShortcutAnswer() { }
+
+    /// <summary>Only modifier keys are down: go on listening.</summary>
+    public sealed record Waiting : ShortcutAnswer;
+
+    /// <summary>Esc: stop listening and change nothing.</summary>
+    public sealed record Cancelled : ShortcutAnswer;
+
+    /// <summary>Fine: stop listening and make these changes (none when it was so already).</summary>
+    public sealed record Done(IReadOnlyList<ShortcutChange> Changes) : ShortcutAnswer;
+
+    /// <summary>Another command has the key: stop listening and offer Replace, which makes these
+    /// changes.</summary>
+    public sealed record InUse(ShortcutChord Chord, ShortcutCommand By, IReadOnlyList<ShortcutChange> Changes)
+        : ShortcutAnswer;
+
+    /// <summary>The command cannot have the key: say why and go on listening. No chord for an
+    /// unknown key.</summary>
+    public sealed record Refused(ShortcutChord? Chord, ShortcutRefusal Reason) : ShortcutAnswer;
+}
+
+/// <summary>Why a command cannot have a key.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<ShortcutRefusal>))]
+public enum ShortcutRefusal
+{
+    /// <summary>Not a key that can be told from others.</summary>
+    UnknownKey,
+
+    /// <summary>Text fields copy, paste, select, undo or delete with it.</summary>
+    TextEditing,
+
+    /// <summary>It moves around in the app: Tab, Enter, Esc, the arrows and the page keys
+    /// alone.</summary>
+    Navigation,
+
+    /// <summary>The system uses it: Alt+F4, the Windows key.</summary>
+    System,
+
+    /// <summary>The browser uses it (Jellyfesh Web only).</summary>
+    Browser,
+
+    /// <summary>The app has it for something that keeps its key.</summary>
+    App,
+}
 
 // ---- Jellyfesh Pro (ADR-0021, ADR-0032) -----------------------------------------------------
 
@@ -2692,6 +2904,28 @@ public enum CodeError
     Expired,
 }
 
+/// <summary>The offer to sign this device in with the Jellyfesh Pro server (ADR-0054): there is one,
+/// and this device isn't signed in with it. Nothing is sent to it before
+/// Command.SignInDevice.</summary>
+/// <param name="UntilMs">When Pro pauses unless this device signs in, ms since the epoch.</param>
+/// <param name="Needed">Pro is paused until this device signs in: "Pro is paused: sign in this
+/// device to use your code."</param>
+/// <param name="Prompt">The person hasn't seen the offer: show it now, by itself, until Sign In This
+/// Device or Not Now (Command.PutOffSignIn).</param>
+/// <param name="SigningIn">The sign-in is running: Sign In This Device reads "Signing In…".</param>
+/// <param name="Error">Why the last try didn't sign this device in, worded as Enter Code's.</param>
+/// <param name="DevicesInUse">With Error Limit: how many devices the code is signed in on.</param>
+/// <param name="CodeNeeded">The code isn't in the keystore any more: open Enter Code, which signs
+/// this device in.</param>
+public sealed record ProSignIn(
+    long UntilMs,
+    bool Needed,
+    bool Prompt,
+    bool SigningIn,
+    CodeError? Error,
+    uint? DevicesInUse,
+    bool CodeNeeded);
+
 /// <summary>The Pro slice; Stores are the stores this build can sell Pro in.</summary>
 /// <param name="Codes">Codes work in this build: show Enter Code… (false in App Store and Google
 /// Play builds).</param>
@@ -2700,7 +2934,9 @@ public enum CodeError
 /// <param name="CodeError">Why the last code entered was refused.</param>
 /// <param name="DevicesInUse">With CodeError Limit: how many devices the code is signed in on.</param>
 /// <param name="SignsIn">Entering a code signs this device in with the Jellyfesh Pro server
-/// (ADR-0043): Settings says what that sends.</param>
+/// (ADR-0043): Settings and Enter Code say what that sends.</param>
+/// <param name="SignIn">The offer to sign this device in with it (ADR-0054), while there is
+/// one.</param>
 public sealed record ProSnapshot(
     ulong Version,
     bool Active,
@@ -2712,7 +2948,8 @@ public sealed record ProSnapshot(
     bool Entering,
     CodeError? CodeError,
     uint? DevicesInUse = null,
-    bool SignsIn = false);
+    bool SignsIn = false,
+    ProSignIn? SignIn = null);
 
 // ---- updates (ADR-0021 §5) ------------------------------------------------------------------
 

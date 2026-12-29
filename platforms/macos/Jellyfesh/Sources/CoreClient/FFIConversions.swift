@@ -1347,20 +1347,31 @@ extension ProState {
         case .store(let store): origin = .store(ProShop(store))
         case .code(let suffix): origin = .code(suffix: suffix)
         }
-        let refusal: CodeRefusal?
-        switch p.codeError {
-        case .malformed?: refusal = .malformed
-        case .notListed?: refusal = .notListed
-        case .offline?: refusal = .offline
-        case .unavailable?: refusal = .unavailable
-        case .invalid?: refusal = .invalid
-        case .limit?: refusal = .limit
-        case .expired?: refusal = .expired
-        case nil: refusal = nil
-        }
         self.init(version: p.version, active: p.active, origin: origin, preview: p.preview,
                   stores: p.stores.map(ProShop.init), codes: p.codes, code: p.code.map(ProCodeInfo.init),
-                  entering: p.entering, codeRefusal: refusal, devicesInUse: p.devicesInUse, signsIn: p.signsIn)
+                  entering: p.entering, codeRefusal: p.codeError.map(CodeRefusal.init),
+                  devicesInUse: p.devicesInUse, signsIn: p.signsIn, signIn: p.signIn.map(ProSignInInfo.init))
+    }
+}
+
+extension CodeRefusal {
+    init(_ e: CodeError) {
+        switch e {
+        case .malformed: self = .malformed
+        case .notListed: self = .notListed
+        case .offline: self = .offline
+        case .unavailable: self = .unavailable
+        case .invalid: self = .invalid
+        case .limit: self = .limit
+        case .expired: self = .expired
+        }
+    }
+}
+
+extension ProSignInInfo {
+    init(_ s: ProSignIn) {
+        self.init(untilMs: s.untilMs, needed: s.needed, prompt: s.prompt, signingIn: s.signingIn,
+                  refusal: s.error.map(CodeRefusal.init), devicesInUse: s.devicesInUse, codeNeeded: s.codeNeeded)
     }
 }
 
@@ -1896,6 +1907,8 @@ extension CoreCommand {
         case .enterCode(let code): return .enterCode(code: code)
         case .removeCode: return .removeCode
         case .checkCode: return .checkCode
+        case .signInDevice: return .signInDevice
+        case .putOffSignIn: return .putOffSignIn
         case .checkForUpdates: return .checkForUpdates
         case .discover(let source): return .discover(source: source)
         case .details(let item): return .details(item: item.ffi)

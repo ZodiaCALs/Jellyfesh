@@ -32,11 +32,11 @@ export const SITE_CONFIG = {
 };
 
 /** The controller's page as build_site.py's admin_page writes it: the Pro server's origin added to
- * what its Content-Security-Policy lets it connect to. */
+ * what its Content-Security-Policy lets it connect to (GitHub's API and servers at workers.dev). */
 function adminPage(source) {
-  const allowed = "connect-src 'self' https://api.github.com;";
-  if (!source.includes(allowed)) throw new Error('admin/index.html has no connect-src for the Pro server');
-  return source.replace(allowed, `connect-src 'self' https://api.github.com ${SITE_CONFIG.server_url};`);
+  const allowed = "connect-src 'self' https://api.github.com https://*.workers.dev";
+  if (!source.includes(`${allowed};`)) throw new Error('admin/index.html has no connect-src for the Pro server');
+  return source.replace(allowed, `${allowed} ${SITE_CONFIG.server_url}`);
 }
 
 export async function startSite({ port }) {

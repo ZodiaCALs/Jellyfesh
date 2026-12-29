@@ -254,6 +254,8 @@ object FfiMapping {
         is Command.EnterCode -> FCommand.EnterCode(code = command.code)
         Command.RemoveCode -> FCommand.RemoveCode
         Command.CheckCode -> FCommand.CheckCode
+        Command.SignInDevice -> FCommand.SignInDevice
+        Command.PutOffSignIn -> FCommand.PutOffSignIn
         Command.CheckForUpdates -> FCommand.CheckForUpdates
         is Command.Discover -> FCommand.Discover(source = command.source)
         is Command.Details -> FCommand.Details(item = FfiMappingV7.ffi(command.item))

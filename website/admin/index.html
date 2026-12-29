@@ -2,149 +2,74 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+  <meta name="color-scheme" content="light dark">
+  <!-- Only this site's own scripts and styles. It may ask GitHub's API and the Pro server, which the
+       deploy puts at a workers.dev address nobody knows when the site is built (ADR-0054 §5). -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' https://api.github.com https://*.workers.dev; base-uri 'none'; form-action 'none'">
   <title>Pro Codes · Jellyfesh</title>
   <link rel="icon" href="../assets/icon-ice.svg" type="image/svg+xml">
   <link rel="stylesheet" href="admin.css">
   <script type="module" src="admin.js"></script>
 </head>
 <body>
-  <main>
-    <h1>Pro Codes</h1>
-    <p class="lede">The owner’s controller for Jellyfesh Pro codes (ADR-0032, ADR-0043). It publishes the signed list of codes to the repository on GitHub, with each code’s expiry and device limit, and shows the devices signed in with a code through the Jellyfesh Pro server. The token and the signing key stay in this tab’s memory; only a token you ask it to remember is stored, encrypted.</p>
-    <p id="message" class="message" role="alert" hidden></p>
+  <button id="skip" class="skip" type="button" hidden>Skip to the Page</button>
+  <div id="message" class="message" hidden></div>
 
-    <section id="signin" aria-labelledby="signin-title">
-      <h2 id="signin-title">Sign In</h2>
+  <main id="signin" class="signin" aria-labelledby="signin-title">
+    <div class="brand"><img src="../assets/icon-ice.svg" alt="" width="44" height="44"><span><strong>Jellyfesh</strong><small>Pro Codes</small></span></div>
+    <section class="card">
+      <h1 id="signin-title">Sign In</h1>
+      <p class="hint">The owner’s control panel for Jellyfesh Pro: the signed list of codes, where each code is used, and the Pro server.</p>
       <form id="signin-form" novalidate>
-        <label for="repository">Repository</label>
-        <input id="repository" name="repository" autocomplete="off" spellcheck="false" placeholder="owner/name" required>
-        <label for="token">GitHub Token</label>
-        <input id="token" name="token" type="password" autocomplete="off" spellcheck="false" required aria-describedby="token-hint">
-        <p id="token-hint" class="hint">A fine-grained personal access token with Contents: Read and write on this repository only.</p>
-        <div id="remembered" class="remembered" hidden>
-          <p>A token is remembered on this device, encrypted with your signing key: enter the key below to unlock it, or paste another token above.</p>
-          <div class="actions"><button id="forget" type="button">Forget Token</button></div>
+        <div class="field">
+          <label for="repository">Repository</label>
+          <input id="repository" name="repository" type="text" autocomplete="off" spellcheck="false" placeholder="owner/name" required>
         </div>
-        <label for="secret">Signing Key</label>
-        <input id="secret" name="secret" type="password" autocomplete="off" spellcheck="false" placeholder="64 hex digits" aria-describedby="secret-hint">
-        <p id="secret-hint" class="hint">The secret <code>jf-licence keygen</code> wrote. It signs the list, and your requests to the Pro server in place of a password. It stays in this tab’s memory until you sign out or close it.</p>
-        <label for="secret-file">Or the Key File</label>
-        <input id="secret-file" name="secret-file" type="file">
-        <label for="key-id">Key ID</label>
-        <input id="key-id" name="key-id" type="number" min="0" max="255" inputmode="numeric" aria-describedby="key-id-hint">
-        <p id="key-id-hint" class="hint">Left empty, the key is found among the public keys this site was built with.</p>
-        <label class="check"><input id="remember" type="checkbox" aria-describedby="remember-hint"> Remember the token on this device</label>
+        <div class="field">
+          <label for="token">GitHub Token</label>
+          <input id="token" name="token" type="password" autocomplete="off" spellcheck="false" required aria-describedby="token-hint">
+          <p id="token-hint" class="hint">A fine-grained personal access token with Contents: Read and write on this repository only. <a id="make-token" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Make One on GitHub<span class="only-heard"> (opens in a new tab)</span></a>: the form also asks for Actions and Secrets, which only the Server page uses, to set the Pro server up.</p>
+          <div id="remembered" class="notice info" hidden>
+            <div>
+              <p>A token is remembered on this device, encrypted with your signing key: enter the key below to unlock it, or paste another token above.</p>
+              <div class="actions"><button id="forget" type="button" class="btn small"><span>Forget Token</span></button></div>
+            </div>
+          </div>
+        </div>
+        <div class="field">
+          <label for="secret">Signing Key</label>
+          <input id="secret" name="secret" type="password" autocomplete="off" spellcheck="false" placeholder="64 hex digits" aria-describedby="secret-hint">
+          <p id="secret-hint" class="hint">The secret <code>jf-licence keygen</code> wrote. It signs the list, and your requests to the Pro server in place of a password. It stays in this tab’s memory until you sign out or close it.</p>
+        </div>
+        <div class="field">
+          <label for="secret-file">Or the Key File</label>
+          <input id="secret-file" name="secret-file" type="file">
+        </div>
+        <details id="key-id-details" class="fold">
+          <summary>Key ID</summary>
+          <div class="field">
+            <label for="key-id" class="only-heard">Key ID</label>
+            <input id="key-id" name="key-id" type="number" min="0" max="255" inputmode="numeric" aria-describedby="key-id-hint">
+            <p id="key-id-hint" class="hint">Left empty, the key is found among the public keys this site was built with.</p>
+          </div>
+        </details>
+        <label class="check"><input id="remember" type="checkbox" aria-describedby="remember-hint"><span>Remember the Token on This Device</span></label>
         <p id="remember-hint" class="hint">Kept only encrypted, with a key made from your signing key, so it opens only when you enter that key. Unticked, the token stays in this tab’s memory until you sign out or close it.</p>
-        <div class="actions"><button id="open" type="submit" class="primary">Open</button></div>
+        <div class="actions"><button id="open" type="submit" class="btn primary"><span>Open</span></button></div>
       </form>
-    </section>
-
-    <section id="codes" aria-labelledby="codes-title" hidden>
-      <h2 id="codes-title">Codes</h2>
-      <p id="summary" class="summary"></p>
-      <p id="key-line" class="hint"></p>
-      <p id="server-line" class="hint"></p>
-      <p id="format-note" class="notice" hidden>This list is in v0.1.0’s format. Your next change publishes it in format 2, with expiry dates and device limits; apps of v0.1.0 can’t read format 2 and ask their users to update Jellyfesh.</p>
-      <label class="check switch"><input id="check-at-launch" type="checkbox" role="switch"> Check codes at every launch</label>
-      <p class="hint">Off: apps stop checking codes at launch and keep their last answer (an expiry still ends a code); they read this list once a day only to see this switch, and send the Pro server nothing. On: every launch checks, a removed code or a signed-out device loses Pro, and apps that can’t check keep Pro for 14 days, never past a code’s expiry.</p>
-
-      <h3>Add Code</h3>
-      <form id="add-form" novalidate>
-        <label for="note">Note</label>
-        <input id="note" name="note" autocomplete="off" aria-describedby="note-hint">
-        <p id="note-hint" class="hint">Who the code is for. Encrypted with a key only your signing key gives; apps never read it.</p>
-        <label for="limit">Device Limit</label>
-        <input id="limit" name="limit" type="number" min="1" max="1000" inputmode="numeric" value="3" aria-describedby="limit-hint">
-        <p id="limit-hint" class="hint">How many devices the code may be signed in on at once. Empty: no limit. Apps count devices only with the Pro server.</p>
-        <label for="expires">Expires</label>
-        <input id="expires" name="expires" type="date" aria-describedby="expires-hint">
-        <p id="expires-hint" class="hint">Optional. The code works through this day (UTC); after it, apps stop accepting it. You can change it later.</p>
-        <div class="actions"><button id="add" type="submit" class="primary">Add Code</button></div>
-      </form>
-      <div id="new-code" class="new-code" hidden>
-        <p>The new code. Copy it and give it to its holder; its details can show it again.</p>
-        <p><output id="new-code-text" class="code"></output></p>
-        <div class="actions"><button id="copy" type="button">Copy</button></div>
-        <p class="hint">Apps accept it within about 5 minutes.</p>
-      </div>
-
-      <h3>The List</h3>
-      <table id="table">
-        <thead><tr><th scope="col">Added</th><th scope="col">Note</th><th scope="col">Status</th><th scope="col">Expires</th><th scope="col">Devices</th><th scope="col"><span class="hidden-label">Details</span></th></tr></thead>
-        <tbody></tbody>
-      </table>
-      <p id="empty" class="hint" hidden>No codes yet.</p>
-
-      <h3>Check a Code</h3>
-      <form id="check-form" novalidate>
-        <label for="check-code">Code</label>
-        <input id="check-code" name="check-code" autocomplete="off" spellcheck="false" placeholder="XXXXX-XXXXX-XXXXX-XXXXX">
-        <div class="actions"><button id="check" type="submit">Check</button></div>
-      </form>
-      <p id="check-result" role="status"></p>
-
-      <div class="actions end"><button id="reload" type="button">Reload</button><button id="forget-token" type="button" hidden>Forget Token</button><button id="sign-out" type="button">Sign Out</button></div>
-    </section>
-
-    <section id="details" aria-labelledby="details-title" hidden>
-      <h2 id="details-title">Code</h2>
-      <dl id="facts" class="facts"></dl>
-      <div class="actions">
-        <button id="show-code" type="button">Show Code</button>
-        <button id="copy-code" type="button" hidden>Copy</button>
-      </div>
-      <p id="shown-code" class="code" hidden></p>
-      <p id="code-hint" class="hint" hidden>This code was added before codes were kept in the list, so it can’t be shown again.</p>
-
-      <h3>Expiry</h3>
-      <form id="expiry-form" novalidate>
-        <label for="expiry-day">Expires</label>
-        <input id="expiry-day" name="expiry-day" type="date" aria-describedby="expiry-hint">
-        <p id="expiry-hint" class="hint">The code works through this day (UTC). Empty: no expiry. Extend it, shorten it, or remove it; apps learn it at their next check, and never keep Pro past it.</p>
-        <div class="actions"><button id="save-expiry" type="submit">Save Expiry</button></div>
-      </form>
-
-      <h3>Device Limit</h3>
-      <form id="limit-form" novalidate>
-        <label for="limit-count">Device Limit</label>
-        <input id="limit-count" name="limit-count" type="number" min="1" max="1000" inputmode="numeric" aria-describedby="limit-count-hint">
-        <p id="limit-count-hint" class="hint">Empty: no limit. Lowering it signs no device out: sign out the ones it no longer has room for below.</p>
-        <div class="actions"><button id="save-limit" type="submit">Save Limit</button></div>
-      </form>
-
-      <h3>Note</h3>
-      <form id="note-form" novalidate>
-        <label for="note-text">Note</label>
-        <input id="note-text" name="note-text" autocomplete="off">
-        <div class="actions"><button id="save-note" type="submit">Save Note</button></div>
-      </form>
-
-      <h3>Devices</h3>
-      <p id="devices-line" class="hint"></p>
-      <table id="devices-table" class="devices" hidden>
-        <thead><tr><th scope="col">Device</th><th scope="col">Jellyfesh</th><th scope="col">Address and Place</th><th scope="col">First Sign-In</th><th scope="col">Last Check</th><th scope="col"><span class="hidden-label">Sign Out</span></th></tr></thead>
-        <tbody></tbody>
-      </table>
-
-      <h3>History</h3>
-      <p id="history-line" class="hint"></p>
-      <table id="history-table" class="history" hidden>
-        <thead><tr><th scope="col">When</th><th scope="col">What</th><th scope="col">Device</th><th scope="col">Address and Place</th></tr></thead>
-        <tbody></tbody>
-      </table>
-      <p class="hint">The Pro server keeps a device’s record for 90 days after its last check (signed-out devices 90 days after the sign-out), addresses and places for 30 days, and this history for 90 days.</p>
-
-      <div class="actions end">
-        <button id="remove-code" type="button" class="danger">Remove Code</button>
-        <button id="restore-code" type="button" hidden>Restore Code</button>
-        <button id="delete-code" type="button" class="danger" hidden>Delete for Good</button>
-        <button id="back" type="button" class="primary">Back to the List</button>
-      </div>
     </section>
   </main>
+
+  <div id="app" class="app" hidden>
+    <aside class="side" aria-label="Pro Codes">
+      <div class="brand"><img src="../assets/icon-ice.svg" alt="" width="34" height="34"><span><strong>Jellyfesh</strong><small>Pro Codes</small></span></div>
+      <nav id="nav" aria-label="Pages"></nav>
+      <div id="side-end" class="side-end"></div>
+    </aside>
+    <main id="page" tabindex="-1"></main>
+  </div>
 </body>
 </html>

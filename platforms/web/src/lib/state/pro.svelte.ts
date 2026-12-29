@@ -1,14 +1,15 @@
-// Jellyfesh Pro in Jellyfesh Web (ADR-0021, ADR-0032, ADR-0043; docs/ui.md "The Pro sheet"):
-// jf-web's Pro rules (core/jf-web/src/pro.rs: the core's own jf_licence::check) decide, and say what
-// to fetch. Without a Pro server built in, that is the owner's code list: a simple GET of a public
-// file, with no code, no identifier, no cookie and no referrer (raw.githubusercontent.com answers a
-// CORS preflight 403, so no headers of our own either). With one, Enter Code and the visit's check
-// POST to it the body jf-web makes (the code's hash and proof, never the code; this browser's random
-// id; a nonce; and the browser as proDevice.ts describes it), as text so the browser needs no
-// preflight; Remove Code tells it this browser leaves the code. It keeps what the rules keep in local
-// storage (the code's hash, proof and last group and the browser's id, never the code), the code
-// itself with the encrypted secrets (space `~pro`, which no plugin id can be), and opens the Pro sheet
-// from any Pro action while Pro is inactive.
+// Jellyfesh Pro in Jellyfesh Web (ADR-0021, ADR-0032, ADR-0043, ADR-0054; docs/ui.md "The Pro
+// sheet"): jf-web's Pro rules (core/jf-web/src/pro.rs: the core's own jf_licence::check) decide, and
+// say what to fetch. While no Pro server is known, that is the owner's code list: a simple GET of a
+// public file, with no code, no identifier, no cookie and no referrer (raw.githubusercontent.com
+// answers a CORS preflight 403, so no headers of our own either). With one (the list names it), Enter
+// Code, Sign In This Device and a signed-in browser's checks POST to it the body jf-web makes (the
+// code's hash and proof, never the code; this browser's random id; a nonce; and the browser as
+// proDevice.ts describes it), as text so the browser needs no preflight; Remove Code tells it this
+// browser leaves the code. It keeps what the rules keep in local storage (the code's hash, proof and
+// last group, the server and the browser's id, never the code), the code itself with the encrypted
+// secrets (space `~pro`, which no plugin id can be), and opens the Pro sheet from any Pro action while
+// Pro is inactive.
 
 import type { Jf } from '../core/wasm';
 import type { Store } from '../plugins/storage';
@@ -57,6 +58,26 @@ export interface ProSnapshot {
   devices_in_use: number | null;
   /** Entering a code signs this browser in with the Jellyfesh Pro server (Settings says what is sent). */
   signs_in: boolean;
+  /** The offer to sign this browser in with it (ADR-0054), while there is one. */
+  sign_in: ProSignIn | null;
+}
+
+/** The offer to sign this browser in with the Jellyfesh Pro server (the core's ProSignIn). */
+export interface ProSignIn {
+  /** When Pro pauses unless this browser signs in. */
+  until_ms: number;
+  /** Pro is paused until this browser signs in. */
+  needed: boolean;
+  /** The person hasn't seen the offer: show it now, by itself (Not Now is `putOffSignIn`). */
+  prompt: boolean;
+  /** The sign-in is running. */
+  signing_in: boolean;
+  /** Why the last try didn't sign this browser in, worded as Enter Code's refusals. */
+  error: CodeError | null;
+  /** With `error` Limit: how many devices the code is signed in on. */
+  devices_in_use: number | null;
+  /** The code isn't with the secrets any more: open Enter Code. */
+  code_needed: boolean;
 }
 
 /** What jf-web asks the page to fetch: the list (GET) or the Pro server (POST, with its body). */
@@ -94,7 +115,11 @@ export async function sendRequest(request: ProRequest): Promise<ListAnswer> {
   }
 }
 
-type Plan = 'none' | 'check' | 'switch';
+type Plan = 'none' | 'check' | 'switch' | 'server';
+
+/** The most answers one check follows: the switch, the server, the list it may have moved in, and
+ * the server there. (A guard: the rules end sooner.) */
+const MAX_STEPS = 6;
 
 export class Pro {
   snapshot = $state.raw<ProSnapshot>({
@@ -107,6 +132,7 @@ export class Pro {
     code_error: null,
     devices_in_use: null,
     signs_in: false,
+    sign_in: null,
   });
   /** The Pro sheet is open. */
   sheet = $state(false);
@@ -121,7 +147,7 @@ export class Pro {
 
   constructor(
     jf: Jf,
-    private readonly store: Pick<Store, 'setSecret'>,
+    private readonly store: Pick<Store, 'setSecret' | 'load'>,
     private readonly now: () => number = () => Date.now(),
     private readonly send: (request: ProRequest) => Promise<ListAnswer> = sendRequest,
     describe: () => Promise<DeviceDescription> = describeDevice,
@@ -167,17 +193,28 @@ export class Pro {
     return this.send(JSON.parse(request) as ProRequest);
   }
 
+  /** Fetches what Enter Code or Sign In This Device waits for, until it is over. */
+  private async finishEntry(): Promise<{ ok: string } | { err: CodeError }> {
+    for (;;) {
+      const { status, body } = await this.fetchAsked();
+      const answer = JSON.parse(this.inner.entered(status, body ?? undefined, this.now())) as { ok: string } | { err: CodeError } | { again: true };
+      this.save();
+      this.refresh();
+      // The server didn't answer, so the list is read to see whether it has moved.
+      if ('again' in answer) continue;
+      this.schedule();
+      return answer;
+    }
+  }
+
   /** Enter Code: null once the code is kept, else why not (with Limit, `snapshot.devices_in_use`
-   * says how many devices the code is signed in on). */
+   * says how many devices the code is signed in on). A code kept can still wait for Sign In This
+   * Device: `snapshot.active` says whether Pro is on. */
   async enter(code: string): Promise<CodeError | null> {
     const refused = this.inner.enter(code);
     this.refresh();
     if (refused) return refused as CodeError;
-    const { status, body } = await this.fetchAsked();
-    const answer = JSON.parse(this.inner.entered(status, body ?? undefined, this.now())) as { ok: string } | { err: CodeError };
-    this.save();
-    this.refresh();
-    this.schedule();
+    const answer = await this.finishEntry();
     if ('err' in answer) return answer.err;
     try {
       await this.store.setSecret(SECRET_SPACE, 'code', answer.ok);
@@ -185,6 +222,29 @@ export class Pro {
       // Kept for its checks all the same: they need only its hash.
     }
     return null;
+  }
+
+  /** Sign In This Device (ADR-0054 §2), with the code kept with the secrets. `snapshot.sign_in` is
+   * null once this browser is signed in, else says why not: `error`, or `code_needed` when the code
+   * must be entered again. */
+  async signIn(): Promise<void> {
+    if (!this.snapshot.sign_in || this.snapshot.sign_in.signing_in || this.snapshot.entering) return;
+    let code: string | undefined;
+    try {
+      code = (await this.store.load(SECRET_SPACE)).secrets.find(([name]) => name === 'code')?.[1];
+    } catch {
+      // Unreadable: the person enters it again.
+    }
+    const starts = this.inner.sign_in(code);
+    this.refresh();
+    if (starts) await this.finishEntry();
+  }
+
+  /** Not Now: the offer was seen, so it isn't shown by itself again; Settings keeps it. */
+  putOffSignIn() {
+    this.inner.put_off_sign_in();
+    this.save();
+    this.refresh();
   }
 
   /** Check Again. */
@@ -214,10 +274,11 @@ export class Pro {
   }
 
   /** Fetches what `plan` needs and applies the answer, as long as an answer asks for more (a read of
-   * the switch that finds it on asks the Pro server at once). */
+   * the switch that finds it on asks the Pro server at once; a server that doesn't answer is looked up
+   * in the list). */
   private async run(plan: Plan): Promise<void> {
     let steps = 0;
-    while (plan !== 'none' && steps++ < 3) {
+    while (plan !== 'none' && steps++ < MAX_STEPS) {
       this.refresh();
       const { status, body } = await this.fetchAsked();
       plan = this.inner.apply(status, body ?? undefined, this.now()) as Plan;

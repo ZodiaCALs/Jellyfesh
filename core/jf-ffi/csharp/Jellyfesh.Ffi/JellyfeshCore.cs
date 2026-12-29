@@ -268,6 +268,26 @@ public sealed class JellyfeshCore : IDisposable
     public string? SourceArtwork(string url, uint sizePx) =>
         Query(Native.jf_core_source_artwork, Args(new ArtworkArgs(url, sizePx), InteropJsonContext.Default.ArtworkArgs), JellyfeshJsonContext.Default.String);
 
+    /// <summary>The command a key press is for with the shortcut keys in force
+    /// (LookSnapshot.Shortcuts, ADR-0052), or null when it is for none and stays the app's. Typing: a
+    /// text field has the focus, where only the keys that work there too count. Cheap: ask for every
+    /// key press.</summary>
+    public ShortcutCommand? ShortcutFor(PressedKey press, bool typing) =>
+        Query(Native.jf_core_shortcut_for, Args(new ShortcutArgs(press, typing), InteropJsonContext.Default.ShortcutArgs), JellyfeshJsonContext.Default.NullableShortcutCommand);
+
+    /// <summary>The shortcut settings ("format": "shortcut") of a plugin's settings form, with
+    /// settingsJson as the form has them: each with its command and the keys it has, in the commands'
+    /// order. The form shows a shortcut setting only when it is here.</summary>
+    public IReadOnlyList<ShortcutRow> PluginShortcuts(string plugin, string settingsJson) =>
+        Query(Native.jf_core_plugin_shortcuts, Args(new PluginShortcutsArgs(plugin, settingsJson), InteropJsonContext.Default.PluginShortcutsArgs), JellyfeshJsonContext.Default.IReadOnlyListShortcutRow)!;
+
+    /// <summary>What comes of a choice for a command in that form: a key pressed while its recorder
+    /// listens, no key, or the platform's own again. Nothing is stored: the form makes the answer's
+    /// changes in its settings and tries them as any other change
+    /// (Command.TryPluginSettings).</summary>
+    public ShortcutAnswer ChooseShortcut(string plugin, string settingsJson, ShortcutCommand command, ShortcutChoice choice) =>
+        Query(Native.jf_core_choose_shortcut, Args(new ChooseShortcutArgs(plugin, settingsJson, command, choice), InteropJsonContext.Default.ChooseShortcutArgs), JellyfeshJsonContext.Default.ShortcutAnswer)!;
+
     /// <summary>Saves the session, stops playback and the listener. Further calls do nothing.</summary>
     public void Shutdown()
     {

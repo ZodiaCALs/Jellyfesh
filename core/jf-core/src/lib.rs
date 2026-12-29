@@ -83,6 +83,8 @@ pub use waits::Waits;
 
 use actor::{Actor, Msg, Shared};
 use jf_library::Library;
+use jf_plugin_host::schema::{Profile, SettingsSchema};
+use jf_plugin_host::shortcuts;
 
 /// Errors from the core.
 #[derive(Debug, thiserror::Error)]
@@ -210,6 +212,57 @@ impl Core {
     /// plugin is not installed or sources are off.
     pub fn localized_settings_schema(&self, plugin: &str, language: &str) -> Option<String> {
         self.shared.host()?.localized_settings_schema(plugin, language)
+    }
+
+    /// The command a key press is for with the shortcut keys in force
+    /// ([`LookSnapshot::shortcuts`], ADR-0052), or `None` when it is for none
+    /// and stays the app's. While a text field has the focus (`typing`), only
+    /// the keys that work there too count.
+    pub fn shortcut_for(&self, press: &PressedKey, typing: bool) -> Option<ShortcutCommand> {
+        shortcuts::command_for(&self.snapshot().look.shortcuts, press, typing)
+    }
+
+    /// The shortcut settings of `plugin` (`"format": "shortcut"`), for its
+    /// settings form: each with its command and the keys it has with
+    /// `settings_json`, the form's own copy of the settings, in the commands'
+    /// order. The form shows a shortcut setting only when it is here: there
+    /// are none on phones, whose app has no keys.
+    pub fn plugin_shortcuts(&self, plugin: &str, settings_json: &str) -> Vec<ShortcutRow> {
+        self.shortcut_form(plugin, settings_json)
+            .map(|(schema, settings, platform)| shortcuts::rows(&schema, &settings, platform))
+            .unwrap_or_default()
+    }
+
+    /// What comes of `choice` for `command` in that form: a key pressed while
+    /// its recorder listens, no key, or the platform's own again. Nothing is
+    /// stored: the form makes the answer's changes in its copy of the
+    /// settings and tries them as any other change
+    /// ([`Command::TryPluginSettings`]). [`ShortcutAnswer::Cancelled`] when
+    /// the plugin is gone.
+    pub fn choose_shortcut(
+        &self,
+        plugin: &str,
+        settings_json: &str,
+        command: ShortcutCommand,
+        choice: &ShortcutChoice,
+    ) -> ShortcutAnswer {
+        self.shortcut_form(plugin, settings_json)
+            .map_or(ShortcutAnswer::Cancelled, |(schema, settings, platform)| {
+                shortcuts::choose(&schema, &settings, platform, command, choice)
+            })
+    }
+
+    /// A plugin's schema and its form's settings, where the app has keys.
+    fn shortcut_form(
+        &self,
+        plugin: &str,
+        settings_json: &str,
+    ) -> Option<(SettingsSchema, serde_json::Value, shortcuts::Platform)> {
+        let platform = shortcuts::Platform::current()?;
+        let info = self.shared.host()?.plugin(plugin)?;
+        let schema = SettingsSchema::parse_with(&info.settings_schema_text, Profile::LATEST).ok()?;
+        let settings = serde_json::from_str(settings_json).unwrap_or_default();
+        Some((schema, settings, platform))
     }
 
     /// A source picture (`ArtworkRef::Url` of a source item, Now Playing, a

@@ -396,7 +396,31 @@ Keep on Top is 常に手前に表示 / 保持在最前 / 保持在最上層.
 | Open Jellyfesh | Jellyfesh を開く | 打开 Jellyfesh | 開啟 Jellyfesh |
 | Play from this line (a lyric line, for screen readers) | この行から再生 | 从这句歌词开始播放 | 從這句歌詞開始播放 |
 | The Jellyfesh icon draws itself when the app opens. | アプリを開くと、Jellyfesh のアイコンが描かれます。 | 打开应用时，Jellyfesh 的图标会自己画出来。 | 開啟應用程式時，Jellyfesh 的圖示會自己畫出來。 |
-| Corners, glass, type, lyrics style, layout and shortcut keys. | 角の丸み、ガラス、文字、歌詞のスタイル、レイアウト、ショートカットキー。 | 圆角、玻璃、字体、歌词样式、布局和快捷键。 | 圓角、玻璃、字體、歌詞樣式、版面配置和快速鍵。 |
+| Corners, glass, type, lyrics style, layout and shortcut keys. | 角の丸み、ガラス、文字、歌詞のスタイル、レイアウト、ショートカットキー。 | 圆角、玻璃、字体、歌词样式、布局和快捷键。 | 圓角、玻璃、字體、歌詞樣式、版面配置和快捷鍵。 |
+
+### Shortcut Keys (v0.1.2, ADR-0052)
+
+Shortcut Keys is ショートカットキー / 快捷键 / 快捷鍵 (not 快速鍵). The names of the
+commands are Customize's (`plugins/customize/l10n/*.json`). `{keys}` is the key as
+it is shown, such as Ctrl+Shift+K or ⇧⌘K; `{backspace}` is ⌫ on a Mac and Backspace
+elsewhere; `{command}` is a command's name.
+
+| English | ja | zh-Hans | zh-Hant |
+|---|---|---|---|
+| Press the keys… | キーを押してください… | 请按下按键… | 請按下按鍵… |
+| Esc cancels, {backspace} removes the key. | Esc でキャンセル、{backspace} でキーをなしにします。 | 按 Esc 取消，按 {backspace} 移除按键。 | 按 Esc 取消，按 {backspace} 移除按鍵。 |
+| No Key | キーなし | 无按键 | 無按鍵 |
+| Use Default (as in Downloads) | デフォルトに戻す | 恢复默认 | 恢復預設 |
+| {keys} is used for {command}. | {keys} は「{command}」に使われています。 | {keys} 已用于“{command}”。 | {keys} 已用於「{command}」。 |
+| Replace | 置き換える | 替换 | 取代 |
+| Jellyfesh can’t use this key. | このキーは使えません。 | 无法使用此按键。 | 無法使用此按鍵。 |
+| {keys} is for editing text. | {keys} は文字の編集に使うキーです。 | {keys} 用于编辑文字。 | {keys} 用於編輯文字。 |
+| {keys} is for moving around in Jellyfesh. | {keys} は Jellyfesh の操作に使うキーです。 | {keys} 用于在 Jellyfesh 中导航。 | {keys} 用於在 Jellyfesh 中瀏覽。 |
+| Your system uses {keys}. | {keys} はシステムが使うキーです。 | {keys} 已被系统使用。 | {keys} 已被系統使用。 |
+| Your browser uses {keys}. (web) | {keys} はブラウザが使うキーです。 | {keys} 已被浏览器使用。 | {keys} 已被瀏覽器使用。 |
+| Jellyfesh uses {keys} for something else. | {keys} は Jellyfesh のほかの操作に使われています。 | Jellyfesh 已将 {keys} 用于其他操作。 | Jellyfesh 已將 {keys} 用於其他操作。 |
+| Changes the shortcut key. (for screen readers) | ショートカットキーを変更します。 | 更改快捷键。 | 更改快捷鍵。 |
+| Space (the key cap) | スペース | 空格 | 空格 |
 
 ### Plugin Guide (v0.1.2, ADR-0048)
 
@@ -515,7 +539,7 @@ Pro server, "If you enter a Jellyfesh Pro code, …" in builds made with one
 | App Store and Google Play copies of Jellyfesh sell Pro in their store and take no code. | App Store 版と Google Play 版の Jellyfesh では、Pro はそれぞれのストアで販売され、コードは使えません。 | App Store 和 Google Play 版的 Jellyfesh 在各自的商店中出售 Pro，不接受激活码。 | App Store 和 Google Play 版的 Jellyfesh 在各自的商店中販售 Pro，不接受啟用碼。 |
 | Privacy | プライバシー | 隐私 | 隱私 |
 | No account, no analytics, no tracking: your library, settings and sign-ins stay on this device. | アカウントも、解析も、トラッキングもありません。ライブラリ、設定、サインイン情報はこのデバイスに保存されます。 | 无需账号，没有统计分析，也没有追踪：你的资料库、设置和登录信息都保存在此设备上。 | 無需帳號，沒有統計分析，也沒有追蹤：你的資料庫、設定和登入資訊都儲存在此裝置上。 |
-| A Pro code is checked against a public list on GitHub. The check sends no code and nothing that identifies you; without a code, nothing is downloaded. | Pro のコードは GitHub 上の公開一覧と照合されます。確認ではコードも、あなたを識別する情報も送信しません。コードがなければ、何もダウンロードされません。 | Pro 激活码会与 GitHub 上的公开列表核对。检查时不会发送激活码，也不会发送任何能识别你的信息；没有激活码时，不会下载任何内容。 | Pro 啟用碼會與 GitHub 上的公開清單核對。檢查時不會傳送啟用碼，也不會傳送任何能識別你的資訊；沒有啟用碼時，不會下載任何內容。 |
+| A Pro code is checked against a public list on GitHub. The check sends no code and nothing that identifies you; without a code, nothing is downloaded. If the code signs devices in, Jellyfesh asks you first. | Pro のコードは GitHub 上の公開一覧と照合されます。確認ではコードも、あなたを識別する情報も送信しません。コードがなければ、何もダウンロードされません。コードがデバイスでのサインインを必要とする場合は、先に確認します。 | Pro 激活码会与 GitHub 上的公开列表核对。检查时不会发送激活码，也不会发送任何能识别你的信息；没有激活码时，不会下载任何内容。如果激活码需要在设备上登录，Jellyfesh 会先询问你。 | Pro 啟用碼會與 GitHub 上的公開清單核對。檢查時不會傳送啟用碼，也不會傳送任何能識別你的資訊；沒有啟用碼時，不會下載任何內容。如果啟用碼需要在裝置上登入，Jellyfesh 會先詢問你。 |
 | If you enter a Jellyfesh Pro code, this device signs in with the Jellyfesh Pro server, which keeps its details and your IP address to enforce the code’s device limit. Without a code, nothing is downloaded. | Jellyfesh Pro のコードを入力すると、このデバイスは Jellyfesh Pro サーバーにサインインし、サーバーはコードのデバイス上限を守るため、デバイスの情報と IP アドレスを保存します。コードがなければ、何もダウンロードされません。 | 如果你输入 Jellyfesh Pro 激活码，此设备会登录 Jellyfesh Pro 服务器，服务器会保存设备信息和你的 IP 地址，以执行激活码的设备上限。没有激活码时，不会下载任何内容。 | 如果你輸入 Jellyfesh Pro 啟用碼，此裝置會登入 Jellyfesh Pro 伺服器，伺服器會儲存裝置資訊和你的 IP 位址，以執行啟用碼的裝置上限。沒有啟用碼時，不會下載任何內容。 |
 | Licence Agreement | 使用許諾契約 | 许可协议 | 授權合約 |
 | Privacy Policy | プライバシーポリシー | 隐私政策 | 隱私權政策 |
@@ -539,4 +563,12 @@ a Pro server is under "Welcome Guide" above.
 | This code has reached its device limit ({count}). Remove it from one of its devices, or ask the seller to sign one out. | このコードはデバイスの上限（{count}）に達しています。いずれかのデバイスからコードを削除するか、販売者にデバイスのサインアウトを依頼してください。 | 此激活码已达到设备上限（{count}）。请在其中一台设备上移除它，或请卖家将一台设备退出登录。 | 此啟用碼已達裝置上限（{count}）。請在其中一台裝置上移除它，或請賣家將一台裝置登出。 |
 | This code has expired. | このコードは期限切れです。 | 此激活码已过期。 | 此啟用碼已過期。 |
 | Entering a code signs this device in with the Jellyfesh Pro server: Jellyfesh sends it a fingerprint of the code (never the code), a random ID for this installation, the device’s system and model, and the Jellyfesh version, and the server sees your IP address and approximate location. Checks at launch ask it again. Remove Code signs this device out. | コードを入力すると、このデバイスは Jellyfesh Pro サーバーにサインインします。Jellyfesh はサーバーに、コードの指紋（コードそのものは送りません）、このインストールのランダムな ID、デバイスのシステムとモデル、Jellyfesh のバージョンを送信し、サーバーには IP アドレスとおおよその場所がわかります。起動時の確認でも再度問い合わせます。「コードを削除」でこのデバイスはサインアウトします。 | 输入激活码后，此设备会登录 Jellyfesh Pro 服务器：Jellyfesh 会向它发送激活码的指纹（绝不发送激活码本身）、此次安装的随机 ID、设备的系统和型号以及 Jellyfesh 版本，服务器也会看到你的 IP 地址和大致位置。启动时的检查会再次询问服务器。“移除激活码”会让此设备退出登录。 | 輸入啟用碼後，此裝置會登入 Jellyfesh Pro 伺服器：Jellyfesh 會向它傳送啟用碼的指紋（絕不傳送啟用碼本身）、這次安裝的隨機 ID、裝置的系統和型號以及 Jellyfesh 版本，伺服器也會看到你的 IP 位址和大概位置。啟動時的檢查會再次詢問伺服器。「移除啟用碼」會讓此裝置登出。 |
-| Jellyfesh checks a code by downloading the public list of valid codes; it sends nothing about you or the code. | Jellyfesh は、有効なコードの公開一覧をダウンロードしてコードを確認します。あなたやコードに関する情報は何も送信しません。 | Jellyfesh 通过下载公开的有效激活码列表来检查激活码，不会发送任何关于你或激活码的信息。 | Jellyfesh 透過下載公開的有效啟用碼清單來檢查啟用碼，不會傳送任何關於你或啟用碼的資訊。 |
+| Jellyfesh checks a code by downloading the public list of valid codes; it sends nothing about you or the code. If the code signs devices in, Jellyfesh asks you first. | Jellyfesh は、有効なコードの公開一覧をダウンロードしてコードを確認します。あなたやコードに関する情報は何も送信しません。コードがデバイスでのサインインを必要とする場合は、先に確認します。 | Jellyfesh 通过下载公开的有效激活码列表来检查激活码，不会发送任何关于你或激活码的信息。如果激活码需要在设备上登录，Jellyfesh 会先询问你。 | Jellyfesh 透過下載公開的有效啟用碼清單來檢查啟用碼，不會傳送任何關於你或啟用碼的資訊。如果啟用碼需要在裝置上登入，Jellyfesh 會先詢問你。 |
+
+### Sign In This Device (v0.1.2, ADR-0054)
+
+The dialog, the button and the status lines have their words in four languages in
+[`sign-in-this-device.md`](sign-in-this-device.md), "The words". Sign In This Device is
+このデバイスでサインイン / 在此设备上登录 / 在此裝置上登入. The two notes on what a code sends,
+above under Welcome Guide and Jellyfesh Pro server, have one more sentence since
+v0.1.2.

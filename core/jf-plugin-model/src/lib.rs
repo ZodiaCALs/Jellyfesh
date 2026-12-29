@@ -29,6 +29,9 @@
 //!   limit (ADR-0044; the core and Jellyfesh Web share it).
 //! * [`patience`]: how long to wait for a source that is busy or out of
 //!   reach before asking again (ADR-0053; the core and Jellyfesh Web share it).
+//! * [`shortcuts`]: shortcut keys: the commands, the keys each app has for them,
+//!   and the ones a person records in Customize (API 1.7, ADR-0052; the core
+//!   and Jellyfesh Web share them).
 //! * [`HostError`], [`CallError`]: the host API's errors.
 
 pub mod allow;
@@ -50,6 +53,7 @@ pub mod patience;
 pub mod presets;
 pub mod sanitize;
 pub mod schema;
+pub mod shortcuts;
 pub mod trust;
 pub mod types;
 
@@ -69,6 +73,8 @@ pub const API_MAJOR: u64 = 1;
 /// the `code-link` export and the manifest's `[qr] code_link` (ADR-0036),
 /// and the `similar` export and `content_policy.ai_processing` (ADR-0035);
 /// 1.6 settings schema profile 1.6, whose `"format": "font"` is the
-/// interface font (ADR-0039). 1.6 changed no WIT interface: the WIT package
-/// stays 1.5.0, and plugins built with SDK 1.5 may declare 1.6.
-pub const API_MINOR: u64 = 6;
+/// interface font (ADR-0039); 1.7 settings schema profile 1.7, whose
+/// `"format": "shortcut"` is the key of one of the app's commands (ADR-0052).
+/// 1.6 and 1.7 changed no WIT interface: the WIT package stays 1.5.0, and
+/// plugins built with SDK 1.5 may declare them.
+pub const API_MINOR: u64 = 7;

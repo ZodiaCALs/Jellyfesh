@@ -181,7 +181,7 @@ pub(crate) use jf_plugin_model::allow;
 pub use jf_plugin_model::sanitize;
 pub use jf_plugin_model::{
     community, filenames, gather, install, l10n, links, manifest, merge, package, patience, presets, schema,
-    trust,
+    shortcuts, trust,
 };
 
 /// The host API's errors (defined in `jf-plugin-model`).

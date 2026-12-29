@@ -292,6 +292,8 @@ works.
 * `"x-jf-group": "Lyrics"`: consecutive properties with the same group are
   shown under that heading.
 
+A schema has at most 32 properties (64 from profile 1.7, below).
+
 **Translations.** Put `l10n/<language>.json` files next to the manifest
 (`l10n/zh-Hans.json`, `l10n/zh-Hant.json`, `l10n/ja.json`); `jf-plugin pack`
 adds them. Each is a flat JSON object from `title`, `description`,
@@ -540,6 +542,52 @@ family name becomes the look's `font_family` (the apps fall back to the
 system font where that font is missing), and a choice stays the plugin's to
 map, as its `look` answers `typeface` (an unknown value should read as
 `system`). Customize's Typeface works this way.
+
+### API 1.7: shortcut keys
+
+API 1.7 (ADR-0052) changes only the settings schema as well; the WIT package
+stays 1.5.0, so a plugin built with SDK 1.5 may declare
+`api_version = "1.7"`. Settings schema profile 1.7 adds
+`"format": "shortcut"` on a string: the shortcut key of one of the app's
+commands, named by `"x-jf-command"`. The apps show it as key caps with a
+recorder: a click, then the key. A schema has each command at most once, and
+no `enum`, `oneOf`, `minLength` or `maxLength` on such a setting. A schema of
+profile 1.7 may have 64 properties instead of 32.
+
+```json
+"shortcut_shuffle": {
+  "type": "string",
+  "format": "shortcut",
+  "x-jf-command": "shuffle",
+  "title": "Shuffle",
+  "default": "",
+  "x-jf-group": "Shortcut Keys"
+}
+```
+
+The commands, in the order the apps list them:
+
+* Playback: `play_pause`, `stop`, `next`, `previous`, `skip_forward`,
+  `skip_back`, `volume_up`, `volume_down`, `mute`, `shuffle`, `repeat`,
+  `like`;
+* View: `now_playing`, `lyrics`, `queue`, `translations`, `desktop_lyrics`,
+  `mini_player`, `refresh`;
+* Go: `home`, `for_you`, `albums`, `artists`, `songs`, `playlists`,
+  `favourites`, `downloads`, `search`, `sources`, `settings`, `back`.
+
+The value is empty for the key the platform's app has by itself, `none` for
+no key, or a key: its modifiers (`Ctrl`, `Cmd`, `Alt`, `Shift`) and one key
+with `+` between them, such as `Ctrl+Shift+K`, `Cmd+Alt+M`, `Space`, `F5`,
+`Left` or `Ctrl+Plus`. A letter is the one on the person's layout, and a
+symbol is what its key types alone (`Ctrl+Shift+1`, not `Ctrl+!`). Other
+spellings are read too and stored as these.
+
+In an appearance plugin, the host reads these settings itself, as it reads
+the font: the plugin's `look` has nothing to do with them. A key the person
+chose wins over another command's own key; a key the platform needs (such as
+⌘Q, or Ctrl+T in a browser) is not used, and the command keeps its own.
+Phones and tablets show no shortcut settings. Customize's Shortcut Keys work
+this way.
 
 ## 3. Build
 

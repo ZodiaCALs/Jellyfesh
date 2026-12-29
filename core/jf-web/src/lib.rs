@@ -26,6 +26,8 @@
 //!   tags and lyrics files;
 //! * [`patience`]: how long to wait for a busy source before asking again (ADR-0053);
 //! * [`relay`]: which services refuse browsers, and the relay's address;
+//! * [`shortcuts`]: which key a `keydown` event is, for the shortcut keys every app shares
+//!   (`jf-plugin-model`, ADR-0052);
 //! * [`settings`], [`qr`], and the themes of a fixed hue (`jf-palette`).
 //!
 //! Two modules sit beside it: `jf-web-media` (artwork themes and backdrops,
@@ -62,12 +64,14 @@ pub mod rules;
 pub mod search;
 pub mod session;
 pub mod settings;
+pub mod shortcuts;
 pub mod source_library;
 pub mod sources;
 pub mod trial;
 
 use jf_plugin_model::links::Links;
 use jf_plugin_model::manifest::AllowRule;
+use jf_plugin_model::shortcuts::{PressedKey, Shortcut, ShortcutChoice, ShortcutCommand, command_for};
 use jf_plugin_model::{
     AuthKind, ContentPolicy, FieldValue, FlowStep, ImageRef, Item, ItemKind, ItemPage, LyricPayload,
     PlaybackMode, Quality, StreamInfo,
@@ -1274,8 +1278,8 @@ impl AiSorting {
 /// The look to apply (`look::LookSnapshot` plus `density_scale`): an appearance plugin's answer
 /// (`jf_plugin_model::Look`) checked and with the Luminous defaults filled in, or the defaults
 /// when there is none (no plugin, or Pro off); with `inputs` (`look::LookInputs`: the plugin's
-/// font family, the settings' glass style, backdrop, Fluid motion, Vinyl and mini player, and
-/// Pro).
+/// font family and shortcut keys, whether the page is on a Mac, the settings' glass style,
+/// backdrop, Fluid motion, Vinyl and mini player, and Pro).
 #[wasm_bindgen]
 pub fn resolve_look(
     look: Option<String>,
@@ -1312,6 +1316,60 @@ pub fn mini_window_sized(window: &str, width: f32, height: f32) -> Result<String
 pub fn look_font_family(schema: &str, settings: &str) -> Option<String> {
     let settings: serde_json::Value = serde_json::from_str(settings).ok()?;
     look::font_family(schema, &settings)
+}
+
+// ---- shortcut keys (ADR-0052) ------------------------------------------------------------------
+
+/// The keys an appearance plugin's shortcut settings choose (`format: shortcut`), from its schema
+/// as the package wrote it and its settings JSON: for `resolve_look`'s inputs, as `shortcuts`
+/// (`{}` when it chooses none).
+#[wasm_bindgen]
+pub fn look_shortcuts(schema: &str, settings: &str) -> String {
+    let settings = serde_json::from_str(settings).unwrap_or_default();
+    json(&shortcuts::chosen(schema, &settings))
+}
+
+/// The key a `keydown` event is (`shortcuts::KeyEvent`: `key`, `code`, `ctrl`, `meta`, `alt`,
+/// `shift`, `alt_graph` and `layout`), as `shortcut_for` and `choose_shortcut` take it.
+#[wasm_bindgen]
+pub fn pressed_key(event: &str, mac: bool) -> Result<String, JsError> {
+    let event: shortcuts::KeyEvent = parse(event, "event")?;
+    Ok(json(&shortcuts::pressed(&event, mac)))
+}
+
+/// The command (`play_pause`) a key press is for with the keys in force (`resolve_look`'s
+/// `shortcuts`), or `undefined` when it is for none and stays the browser's (the core's
+/// `shortcut_for`). `typing`: a text field has the focus.
+#[wasm_bindgen]
+pub fn shortcut_for(shortcuts: &str, press: &str, typing: bool) -> Result<Option<String>, JsError> {
+    let shortcuts: Vec<Shortcut> = parse(shortcuts, "shortcuts")?;
+    let press: PressedKey = parse(press, "press")?;
+    Ok(command_for(&shortcuts, &press, typing).map(|command| command.id().to_owned()))
+}
+
+/// The rows of a plugin's shortcut settings in its form, with the settings as the form has them
+/// (the core's `plugin_shortcuts`): `ShortcutRow` list. A setting without one shows none.
+#[wasm_bindgen]
+pub fn plugin_shortcuts(schema: &str, settings: &str, mac: bool) -> String {
+    let settings = serde_json::from_str(settings).unwrap_or_default();
+    json(&shortcuts::rows(schema, &settings, mac))
+}
+
+/// What comes of `choice` (`ShortcutChoice`: `{"type": "press", "key": pressed_key's}`,
+/// `{"type": "no_key"}` or `{"type": "reset"}`) for `command` in that form (the core's
+/// `choose_shortcut`): a `ShortcutAnswer`, whose changes the form makes in its settings and tries.
+#[wasm_bindgen]
+pub fn choose_shortcut(
+    schema: &str,
+    settings: &str,
+    mac: bool,
+    command: &str,
+    choice: &str,
+) -> Result<String, JsError> {
+    let settings = serde_json::from_str(settings).unwrap_or_default();
+    let command = ShortcutCommand::from_id(command).ok_or_else(|| error("no such command"))?;
+    let choice: ShortcutChoice = parse(choice, "choice")?;
+    Ok(json(&shortcuts::choose(schema, &settings, mac, command, &choice)))
 }
 
 // ---- trying looks (ADR-0046) -------------------------------------------------------------------
@@ -1427,17 +1485,19 @@ fn plan_name(plan: jf_licence::check::Plan) -> String {
         jf_licence::check::Plan::Nothing => "none",
         jf_licence::check::Plan::Check => "check",
         jf_licence::check::Plan::ReadSwitch => "switch",
+        jf_licence::check::Plan::FindServer => "server",
     }
     .to_owned()
 }
 
-/// Jellyfesh Pro for this release (ADR-0021, ADR-0032, ADR-0043): Pro Preview builds, or a code the
-/// owner's signed list lists (in builds with a Pro server, one the server signed this browser in
+/// Jellyfesh Pro for this release (ADR-0021, ADR-0032, ADR-0043, ADR-0054): Pro Preview builds, or a
+/// code the owner's signed list lists (or the Pro server that list names signed this browser in
 /// with), checked again at every visit while the list's switch is on. The page keeps what `kept()`
-/// returns (no code: its hash, proof and last group, and this browser's random id) in local storage
-/// and the code itself with its encrypted secrets. When a method answers `"check"` or `"switch"`, or
-/// `enter` accepts a code, the page fetches what `request()` says (a simple GET of the list, or a
-/// POST to the server with a text body, so no preflight) and hands the answer back with the time.
+/// returns (no code: its hash, proof and last group, the server and this browser's random id) in
+/// local storage and the code itself with its encrypted secrets. When a method answers `"check"`,
+/// `"switch"` or `"server"`, or `enter` or `sign_in` accepts a code, the page fetches what `request()`
+/// says (a simple GET of the list, or a POST to the server with a text body, so no preflight) and
+/// hands the answer back with the time.
 #[wasm_bindgen]
 #[derive(Debug)]
 pub struct Pro {
@@ -1459,9 +1519,10 @@ impl Pro {
         pro::Pro::list_url()
     }
 
-    /// This build's Pro server, or `undefined` when it has none (then nothing is sent).
+    /// The Pro server the list names, else the one built in, or `undefined` when none is known
+    /// (then nothing is sent).
     pub fn server_url(&self) -> Option<String> {
-        self.inner.server_url().map(str::to_owned)
+        self.inner.server_url()
     }
 
     /// This browser as the page describes it (User-Agent Client Hints where the browser has them):
@@ -1472,8 +1533,10 @@ impl Pro {
     }
 
     /// The Pro slice at `now_ms`: `{active, source, preview, codes, code, entering, code_error,
-    /// devices_in_use, signs_in}`; `code` is `{suffix, state, active, checked_ms, until_ms, problem,
-    /// check_at_launch, expires_ms, signed_in}`.
+    /// devices_in_use, signs_in, sign_in}`; `code` is `{suffix, state, active, checked_ms, until_ms,
+    /// problem, check_at_launch, expires_ms, signed_in}`, and `sign_in`, the offer to sign this browser
+    /// in with the Pro server or `null`, `{until_ms, needed, prompt, signing_in, error, devices_in_use,
+    /// code_needed}`.
     pub fn snapshot(&self, now_ms: f64) -> String {
         json(&self.inner.snapshot(now_ms as i64))
     }
@@ -1516,7 +1579,7 @@ impl Pro {
     }
 
     /// The answer for a check: the HTTP status (0 when it could not be reached) and the text.
-    /// Returns what to ask next: `"check"` (fetch `request()` again) or `"none"`.
+    /// Returns what to ask next: `"check"` or `"server"` (fetch `request()` again) or `"none"`.
     pub fn apply(&mut self, status: u16, body: Option<String>, now_ms: f64) -> String {
         let result = self.inner.read_fetched(status, body.as_deref());
         plan_name(self.inner.apply(result.as_ref().map_err(|p| *p), now_ms as i64))
@@ -1531,16 +1594,34 @@ impl Pro {
             .map(|e| json(&e).trim_matches('"').to_owned())
     }
 
-    /// The answer for Enter Code: `{"ok": "<the code to keep with the secrets>"}` or `{"err":
+    /// Sign In This Device, with the code the page keeps with its secrets (`undefined` when it is
+    /// gone). Returns whether to fetch `request()` and hand the answer to `entered`; if not, the
+    /// slice's `sign_in.code_needed` says the person enters the code again.
+    pub fn sign_in(&mut self, code: Option<String>) -> bool {
+        self.inner.sign_in(code.as_deref())
+    }
+
+    /// Not Now: the offer to sign this browser in was seen.
+    pub fn put_off_sign_in(&mut self) {
+        self.inner.put_off_sign_in();
+    }
+
+    /// The answer for Enter Code or Sign In This Device: `{"ok": "<the code to keep with the
+    /// secrets>"}`, `{"again": true}` (fetch `request()` and hand it here once more), or `{"err":
     /// "NotListed" | "Offline" | "Unavailable" | "Invalid" | "Malformed" | "Limit" | "Expired",
     /// "devices": <with Limit, how many devices the code is signed in on>}`.
     pub fn entered(&mut self, status: u16, body: Option<String>, now_ms: f64) -> String {
         let result = self.inner.read_fetched(status, body.as_deref());
+        let devices = match &result {
+            Ok(pro::Got::Server(answer)) => Some(answer.devices),
+            _ => None,
+        };
         match self.inner.entered(result.as_ref().map_err(|p| *p), now_ms as i64) {
-            Ok(code) => json(&serde_json::json!({ "ok": code })),
+            Ok(Some(code)) => json(&serde_json::json!({ "ok": code })),
+            Ok(None) => json(&serde_json::json!({ "again": true })),
             Err(error) => json(&serde_json::json!({
                 "err": error,
-                "devices": self.inner.snapshot(now_ms as i64).devices_in_use,
+                "devices": devices.filter(|_| error == jf_licence::check::EntryError::Limit),
             })),
         }
     }

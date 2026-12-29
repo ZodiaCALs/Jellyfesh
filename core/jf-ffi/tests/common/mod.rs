@@ -484,6 +484,8 @@ pub fn commands() -> Vec<jf::Command> {
         },
         RemoveCode,
         CheckCode,
+        SignInDevice,
+        PutOffSignIn,
         CheckForUpdates,
         Discover {
             source: "library".into(),
@@ -1099,7 +1101,119 @@ pub fn look() -> jf::LookSnapshot {
         fluid: Some(jf::fluid_spec(jf::FluidMotion::Lively)),
         vinyl: true,
         mini_window: mini_window(),
+        shortcuts: shortcuts(),
     }
+}
+
+/// A command with a recorded key, one with its platform's two, and one with none. The same on
+/// every system, where `LookSnapshot::defaults` has the system's own.
+pub fn shortcuts() -> Vec<jf::Shortcut> {
+    let back = |text: &str, caps: &[&str], alt: bool, key: &str| jf::ShortcutChord {
+        text: text.into(),
+        caps: caps.iter().map(|cap| (*cap).to_owned()).collect(),
+        ctrl: false,
+        cmd: false,
+        alt,
+        shift: false,
+        key: key.into(),
+        while_typing: false,
+    };
+    vec![
+        jf::Shortcut {
+            command: jf::ShortcutCommand::Like,
+            group: jf::ShortcutGroup::Playback,
+            chords: vec![shortcut_chord()],
+            changed: true,
+        },
+        jf::Shortcut {
+            command: jf::ShortcutCommand::Back,
+            group: jf::ShortcutGroup::Go,
+            chords: vec![
+                back("Esc", &["Esc"], false, "Esc"),
+                back("Alt+Left", &["Alt", "←"], true, "Left"),
+            ],
+            changed: false,
+        },
+        jf::Shortcut {
+            command: jf::ShortcutCommand::Queue,
+            group: jf::ShortcutGroup::View,
+            chords: vec![],
+            changed: false,
+        },
+    ]
+}
+
+/// Their rows in Customize's settings form.
+pub fn shortcut_rows() -> Vec<jf::ShortcutRow> {
+    shortcuts()
+        .into_iter()
+        .map(|shortcut| jf::ShortcutRow {
+            setting: format!("shortcut_{}", shortcut.command.id()),
+            shortcut,
+        })
+        .collect()
+}
+
+/// ⌃⇧⌘K, which works while a text field has the focus.
+pub fn shortcut_chord() -> jf::ShortcutChord {
+    jf::ShortcutChord {
+        text: "Ctrl+Cmd+Shift+K".into(),
+        caps: ["⌃", "⇧", "⌘", "K"].map(str::to_owned).to_vec(),
+        ctrl: true,
+        cmd: true,
+        alt: false,
+        shift: true,
+        key: "K".into(),
+        while_typing: true,
+    }
+}
+
+/// Ctrl+Alt+Л on a Russian keyboard.
+pub fn pressed_key() -> jf::PressedKey {
+    jf::PressedKey {
+        ctrl: true,
+        cmd: false,
+        alt: true,
+        shift: false,
+        key: "л".into(),
+        shifted: "Л".into(),
+        latin: "k".into(),
+    }
+}
+
+pub fn shortcut_choices() -> Vec<jf::ShortcutChoice> {
+    vec![
+        jf::ShortcutChoice::Press { key: pressed_key() },
+        jf::ShortcutChoice::NoKey,
+        jf::ShortcutChoice::Reset,
+    ]
+}
+
+pub fn shortcut_answers() -> Vec<jf::ShortcutAnswer> {
+    let changes = vec![jf::ShortcutChange {
+        setting: "shortcut_like".into(),
+        value: "Ctrl+Cmd+Shift+K".into(),
+    }];
+    vec![
+        jf::ShortcutAnswer::Waiting,
+        jf::ShortcutAnswer::Cancelled,
+        jf::ShortcutAnswer::Done {
+            changes: changes.clone(),
+        },
+        jf::ShortcutAnswer::InUse {
+            chord: shortcut_chord(),
+            by: jf::ShortcutCommand::Repeat,
+            changes,
+        },
+        jf::ShortcutAnswer::Refused {
+            chord: Some(shortcut_chord()),
+            reason: jf::ShortcutRefusal::System,
+        },
+        jf::ShortcutAnswer::Refused {
+            chord: None,
+            reason: jf::ShortcutRefusal::UnknownKey,
+        },
+    ]
 }
 
 /// A thin capsule dragged long, in a look with rounder corners and larger text.
@@ -1145,6 +1259,20 @@ pub fn pro() -> jf::ProSnapshot {
         code_error: Some(jf::CodeError::NotListed),
         devices_in_use: None,
         signs_in: false,
+        sign_in: None,
+    }
+}
+
+/// The offer to sign this device in, seen for the first time (ADR-0054).
+pub fn sign_in() -> jf::ProSignIn {
+    jf::ProSignIn {
+        until_ms: 1_800_057_600_000,
+        needed: false,
+        prompt: true,
+        signing_in: false,
+        error: None,
+        devices_in_use: None,
+        code_needed: false,
     }
 }
 
@@ -2108,7 +2236,10 @@ pub fn events() -> Vec<jf::Event> {
             ..ai_sorting()
         })),
         Look(Arc::new(look())),
-        Look(Arc::new(jf::LookSnapshot::defaults(1))),
+        Look(Arc::new(jf::LookSnapshot {
+            shortcuts: vec![],
+            ..jf::LookSnapshot::defaults(1)
+        })),
         Pro(Arc::new(pro())),
         Pro(Arc::new(jf::ProSnapshot {
             source: jf::ProSource::Store {
@@ -2206,6 +2337,49 @@ pub fn events() -> Vec<jf::Event> {
             }),
             code_error: Some(jf::CodeError::Expired),
             signs_in: true,
+            ..pro()
+        })),
+        // A device whose code was entered before the owner's list named a Pro server (ADR-0054):
+        // offered to sign in; paused until it does, and refused at the code's limit; signing in with
+        // a code that has to be entered again.
+        Pro(Arc::new(jf::ProSnapshot {
+            code: Some(jf::ProCodeStatus {
+                until_ms: None,
+                problem: None,
+                ..pro_code(jf::CodeState::On)
+            }),
+            code_error: None,
+            signs_in: true,
+            sign_in: Some(sign_in()),
+            ..pro()
+        })),
+        Pro(Arc::new(jf::ProSnapshot {
+            active: false,
+            source: jf::ProSource::None,
+            code: Some(jf::ProCodeStatus {
+                until_ms: None,
+                problem: None,
+                ..pro_code(jf::CodeState::Paused)
+            }),
+            code_error: None,
+            signs_in: true,
+            sign_in: Some(jf::ProSignIn {
+                needed: true,
+                prompt: false,
+                error: Some(jf::CodeError::Limit),
+                devices_in_use: Some(3),
+                ..sign_in()
+            }),
+            ..pro()
+        })),
+        Pro(Arc::new(jf::ProSnapshot {
+            code_error: None,
+            signs_in: true,
+            sign_in: Some(jf::ProSignIn {
+                signing_in: true,
+                code_needed: true,
+                ..sign_in()
+            }),
             ..pro()
         })),
         Update(Arc::new(update())),

@@ -32,7 +32,7 @@ consoles change their menus often, so follow the words, not the exact path.
   [`docs/github.md`](github.md), "Jellyfesh Pro codes"). `tools/jf-licence`
   makes the signing key pair (`keygen --key-id 1 --out <a path outside the
   repository>`); the printed `id:hex` line goes in the repository variable
-  `JF_LICENCE_PUBLIC_KEYS`, and the website's controller (`/admin/`) adds and
+  `JF_LICENCE_PUBLIC_KEYS`, and the website's control panel (`/admin/`) adds and
   removes codes. Codes can be sold through a shop of your choice (a merchant
   of record handles VAT for you): add one per order and write the order in
   its note, so a lost code can be sent again.

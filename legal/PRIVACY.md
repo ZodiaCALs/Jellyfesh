@@ -11,9 +11,8 @@ Last updated: [Effective date]
 * Jellyfesh has no account, no analytics, no advertising and no tracking.
   The apps send nothing about your library or how you use them to us. The
   one thing about you they send us is the check of a Jellyfesh Pro code you
-  enter, in versions that use the Jellyfesh Pro server: your device's
-  details and IP address, to keep the code within its device limit (section
-  4).
+  use with the Jellyfesh Pro server: your device's details and IP address,
+  to keep the code within its device limit (section 4).
 * Your library, playlists, play history, settings and lyrics are kept on
   your device.
 * Information leaves your device only when you use something that needs
@@ -21,8 +20,7 @@ Last updated: [Effective date]
   download, the update check of copies downloaded from our website, the
   check of a Jellyfesh Pro code, or a purchase. Each is described below.
 * We hold personal information only if you buy a Jellyfesh Pro code from
-  us, enter one in a version that uses the Jellyfesh Pro server, or write to
-  us.
+  us, sign a device in with one on the Jellyfesh Pro server, or write to us.
 
 ## 2. Who we are
 
@@ -106,14 +104,21 @@ address. Copies from an app store and Jellyfesh Web do not do this.
 **Jellyfesh Pro code check.** If you enter a Jellyfesh Pro code, Jellyfesh
 checks it: when you enter it, and each time the app opens while we have
 launch checks turned on. Jellyfesh Web does the same when its page loads.
-How depends on your version, and Settings › Extensions › Jellyfesh Pro
-says which: from v0.1.1, versions built to use the Jellyfesh Pro server ask
-it; other versions check our public list. Without a code, Jellyfesh does
-neither.
+It checks our public list, or, from v0.1.2 and once we have set it up, asks
+the Jellyfesh Pro server, which it learns of from that list. Settings ›
+Extensions › Jellyfesh Pro says whether this device is signed in with the
+server. Without a code, Jellyfesh does neither.
 
-**With the Jellyfesh Pro server.** Entering a code signs your device in
-with our server, so that each code is used on no more devices than it
-allows and not after its expiry date. Jellyfesh sends it:
+**Jellyfesh asks first.** Before you enter a code, Jellyfesh says what
+signing in sends. If you entered your code when there was no server, Jellyfesh
+goes on checking the list, asks you once whether to sign this device in, and
+sends the server nothing until you choose **Sign In This Device**. You have 14
+days to do so; after that Jellyfesh Pro pauses until you do. Everything else in
+Jellyfesh goes on as before.
+
+**With the Jellyfesh Pro server.** Signing in keeps each code on no more
+devices than it allows, and not after its expiry date. Jellyfesh sends the
+server:
 
 * two one-way fingerprints of the code, one of which shows that you have
   the code, but never the code itself;
@@ -135,7 +140,7 @@ once a day.
 
 What the server keeps, and for how long:
 
-* for each device signed in with a code: the code's fingerprint, the
+* for each device signed in with a code: the code's fingerprints, the
   installation's random ID, the platform, system, model and Jellyfesh
   version, when it first signed in and last checked, and whether it is
   signed in or was signed out: until 90 days after its last check
@@ -145,15 +150,17 @@ What the server keeps, and for how long:
   days;
 * a history of each code's sign-ins, refused sign-ins, sign-outs and our
   changes to the code, with the device, the time, and the IP address and
-  location: 90 days, the IP address and location 30 days.
+  location: 90 days, the IP address and location 30 days;
+* how often each code was used on each day, counted by platform, without
+  saying on which device or where: 90 days.
 
 The server deletes them by itself when their time is up, and deletes a
 code's records at once when we delete the code. It keeps no other log of
 requests.
 
 We use this information only to enforce each code's device limit and
-expiry date and to see which devices use a code, so that we can help you,
-for example by signing out a device you lost. We may match a code with your
+expiry date and to see which devices use a code and how much, so that we
+can help you, for example by signing out a device you lost. We may match a code with your
 order (section 5) for the same purpose, and we do not use it for anything
 else.
 
