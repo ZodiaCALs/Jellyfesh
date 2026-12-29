@@ -61,7 +61,7 @@ internal fun LyricText(
         softWrap = !fadesOut,
         overflow = if (fadesOut) TextOverflow.Clip else TextOverflow.Ellipsis,
         modifier = modifier
-            .then(if (fadesOut) Modifier.fadeOverflow(rtl) else Modifier)
+            .then(if (fadesOut) Modifier.fadeOverflow({ words.layout?.size?.width }, rtl) else Modifier)
             .drawWithContent { drawSung(words, sweep?.invoke(), lit) },
     )
 }
