@@ -374,21 +374,21 @@ impl Ctx {
         }
     }
 
-    /// Asks a plugin for a stream, and again while its service is busy, as
-    /// long as someone waits for a song. A service that cannot be reached is
-    /// not waited for: another song may play from the device.
+    /// The answer to `ask` for a stream, and again while its service is
+    /// busy, as long as someone waits for a song. `first` was asked already.
+    /// A service that cannot be reached is not waited for: another song may
+    /// play from the device.
     fn stream_of(
         &self,
-        host: &PluginHost,
         plugin: &str,
-        item: &Item,
-        level: crate::types::StreamingQuality,
         cancel: &jf_plugin_host::Cancel,
+        first: Reply<jf_plugin_host::StreamInfo>,
+        ask: impl Fn() -> Reply<jf_plugin_host::StreamInfo>,
     ) -> Result<jf_plugin_host::StreamInfo, CallError> {
         let stop = || cancel.is_cancelled();
+        let first = std::cell::Cell::new(Some(first));
         self.patiently(plugin, &mut Patience::brief(), stop, || {
-            let level = crate::quality::host_quality(level);
-            let reply = host.resolve_stream_unless(plugin, item.clone(), level, Some(cancel.clone()));
+            let reply = first.take().unwrap_or_else(&ask);
             match wait(&reply, RESOLVE_WAIT) {
                 // An answer of its own: it ends the asking.
                 Err(error) if Hold::of(&error) == Some(Hold::Unreachable) => Ok(Err(error)),
@@ -1961,15 +1961,26 @@ impl Sources {
         let asked = self.level;
         let level = self.level_for(&track.plugin);
         let cancel = jf_plugin_host::Cancel::new();
+        let host = if later {
+            ctx.host.in_background()
+        } else {
+            ctx.host.clone()
+        };
+        let ask = {
+            let (plugin, cancel, level) = (
+                plugin.clone(),
+                cancel.clone(),
+                crate::quality::host_quality(level),
+            );
+            move || host.resolve_stream_unless(&plugin, item.clone(), level, Some(cancel.clone()))
+        };
+        // Asked for here, not on the thread that waits: the song that is to play comes before the
+        // one after it.
+        let first = ask();
         std::thread::Builder::new().name("jf-resolve".into()).spawn({
             let (ctx, cancel) = (ctx.clone(), cancel.clone());
             move || {
-                let host = if later {
-                    ctx.host.in_background()
-                } else {
-                    ctx.host.clone()
-                };
-                let result = ctx.stream_of(&host, &plugin, &item, level, &cancel);
+                let result = ctx.stream_of(&plugin, &cancel, first, ask);
                 if cancel.is_cancelled() {
                     return; // nobody waits for it
                 }
@@ -2128,9 +2139,10 @@ impl StreamResolver for Refresher {
         tracing::debug!(%plugin, uid = id, "resolving a stream again");
         // At the level it plays at: the engine goes on where it is in the same file. What it has
         // of the song plays on while a busy service keeps this waiting.
-        let cancel = jf_plugin_host::Cancel::new();
+        let level = crate::quality::host_quality(level);
+        let ask = || self.ctx.host.resolve_stream(&plugin, item.clone(), level);
         self.ctx
-            .stream_of(&self.ctx.host, &plugin, &item, level, &cancel)
+            .stream_of(&plugin, &jf_plugin_host::Cancel::new(), ask(), ask)
             .map(convert::http_source)
             .map_err(|e| e.to_string())
     }

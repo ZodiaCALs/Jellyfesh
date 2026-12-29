@@ -460,11 +460,14 @@ impl Reader {
             };
             self.say(true, Some(notice));
         }
+        // A call that broke the plugin's limits is not made again by itself: three in a row turn
+        // the plugin off.
+        let rest = (!error.is_violation()).then(|| Rest::Left(Box::new(self.reading.clone())));
         self.ctx.send(SourcesMsg::CollectionMore {
             id: self.id,
             plugin: self.reading.plugin.clone(),
             items: self.reading.take(),
-            rest: Some(Rest::Left(Box::new(self.reading.clone()))),
+            rest,
         });
     }
 
