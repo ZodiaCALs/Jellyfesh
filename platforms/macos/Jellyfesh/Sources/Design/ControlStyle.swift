@@ -290,9 +290,7 @@ private struct Segment: View {
                 .frame(height: size.thumb)
                 .background {
                     if selected {
-                        Capsule()
-                            .fill(palette[Tokens.Glass.cloud])
-                            .elevation(Tokens.Elevation.shadow1)
+                        SegmentThumb()
                             .matchedGeometryEffect(id: "selection", in: namespace)
                     }
                 }
@@ -302,6 +300,20 @@ private struct Segment: View {
         .buttonStyle(SegmentStyle())
         .onHover { hovering = $0 }
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// The raised capsule under the chosen one of a segmented control's words, or of the pill tabs. Its fill and its
+/// shadow are drawn as one, as a page's buttons are (ButtonBase): apart, the fill was drawn in part or not at
+/// all in a page that scrolls, on macOS 15, over a whole shadow.
+struct SegmentThumb: View {
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        Capsule()
+            .fill(palette[Tokens.Glass.cloud])
+            .elevation(Tokens.Elevation.shadow1)
+            .compositingGroup()
     }
 }
 

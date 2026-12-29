@@ -81,9 +81,7 @@ private struct PillTab: View {
                 .frame(maxWidth: stretch ? .infinity : nil, minHeight: 36)
                 .background {
                     if selected {
-                        Capsule()
-                            .fill(palette[Tokens.Glass.cloud])
-                            .elevation(Tokens.Elevation.shadow1)
+                        SegmentThumb()
                     }
                 }
                 .contentShape(Capsule())
