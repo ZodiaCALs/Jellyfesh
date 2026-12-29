@@ -49,6 +49,11 @@ picture of its window after each step. Run 1 then may take up to 12 minutes.
 With -Screenshots, a folder of invented sample music (tools/screenshots/sample-music.mjs) that run 1
 adds to its library and plays to a null output (JF_SMOKE_MUSIC, JELLYFESH_NULL_OUTPUT), so the
 pictures show the player and Now Playing; their names end in -sample-data.
+
+.PARAMETER Customize
+With -Screenshots, a package of the Customize plugin (cargo run -p jf-plugin -- pack --release --path
+plugins/customize) that run 1 installs as an unofficial plugin, for its shortcut keys
+(JF_SMOKE_CUSTOMIZE).
 #>
 [CmdletBinding()]
 param(
@@ -64,7 +69,9 @@ param(
 
     [string] $Screenshots,
 
-    [string] $SampleMusic
+    [string] $SampleMusic,
+
+    [string] $Customize
 )
 
 Set-StrictMode -Version Latest
@@ -171,6 +178,9 @@ if ($Screenshots) {
     if ($SampleMusic) {
         $firstRun.JF_SMOKE_MUSIC = (Resolve-Path $SampleMusic).Path
         $firstRun.JELLYFESH_NULL_OUTPUT = '1'
+    }
+    if ($Customize) {
+        $firstRun.JF_SMOKE_CUSTOMIZE = (Resolve-Path $Customize).Path
     }
     $firstTimeout = [Math]::Max($TimeoutSeconds, 720)
 }

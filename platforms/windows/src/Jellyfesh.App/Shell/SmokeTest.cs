@@ -115,6 +115,7 @@ internal static class SmokeTest
                 }
 
                 await new SmokeLayouts(window, shots, shapes).RunAsync();
+                await new SmokeShortcuts(window, shots, shapes).RunAsync();
             }
             else if (Timed)
             {
@@ -185,10 +186,10 @@ internal static class SmokeTest
         }
     }
 
-    /// <summary>Waits up to five seconds for something that a step has started.</summary>
-    internal static async Task UntilAsync(Func<bool> done, string what)
+    /// <summary>Waits up to five seconds for something that a step has started, longer when it says so.</summary>
+    internal static async Task UntilAsync(Func<bool> done, string what, int seconds = 5)
     {
-        for (var i = 0; i < 100; i++)
+        for (var i = 0; i < seconds * 20; i++)
         {
             if (done())
             {
@@ -198,7 +199,7 @@ internal static class SmokeTest
             await Task.Delay(50);
         }
 
-        throw new InvalidOperationException($"within 5 s it did not happen that {what}");
+        throw new InvalidOperationException($"within {seconds} s it did not happen that {what}");
     }
 
     /// <summary>
