@@ -47,6 +47,11 @@
     sort: 'M8 5v14M5 16l3 3 3-3M16 19V5M13 8l3-3 3 3',
     library: 'M5 4.5v15M9.5 4.5v15M14 5.5l4.5 13.5',
     'folder-plus': 'M3.5 6.5a1 1 0 0 1 1-1h5l2 2h8a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1zM12 10.5v5M9.5 13h5',
+    // A plugin: a piece that fits beside others.
+    puzzle:
+      'M5 8a1 1 0 0 1 1-1h3.25v-.75a2.25 2.25 0 1 1 4.5 0V7H17a1 1 0 0 1 1 1v3.25h.5a2.25 2.25 0 1 1 0 4.5H18V19a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1z',
+    // Unofficial plugins: a shield that asks for care.
+    shield: 'M12 3.5l7 2.5v5.25c0 4.2-2.8 7.6-7 9.25-4.2-1.65-7-5.05-7-9.25V6zM12 8.5v4M12 15.75h.01',
     // The mini player: a small window in a corner of the screen.
     'mini-player': 'M3.5 5.5h17v13h-17zM12 11.5h6v4.5h-6z',
     // The device a remote source plays on: a screen and a speaker.

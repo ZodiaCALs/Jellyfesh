@@ -1,9 +1,11 @@
 <script lang="ts">
   // A modal sheet on <dialog>: the browser keeps focus inside, makes the page behind inert, and
   // closes it with Esc. It scales from 96 % and fades in. `wide` makes it 600 px instead of 520 px,
-  // for a sheet whose footer needs the room (AI Sorting's three buttons).
-  import type { Snippet } from 'svelte';
+  // for a sheet whose footer needs the room (AI Sorting's three buttons, the plugin guide's with its
+  // dots between them).
+  import { type Snippet, untrack } from 'svelte';
   import { t } from '../lib/i18n/index.svelte';
+  import { openSheets } from '../lib/state/openSheets.svelte';
   import Icon from './Icon.svelte';
 
   let {
@@ -21,8 +23,10 @@
 
   $effect(() => {
     dialog?.showModal();
+    untrack(() => (openSheets.count += 1));
     return () => {
       leaving = true;
+      openSheets.count -= 1;
       dialog?.close();
     };
   });

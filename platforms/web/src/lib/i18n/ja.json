@@ -726,5 +726,22 @@
   "Stop": "停止",
   "shortcut|Add to Favourites": "お気に入りに追加",
   "Changes the shortcut key.": "ショートカットキーを変更します。",
-  "Esc cancels, {backspace} removes the key.": "Esc でキャンセル、{backspace} でキーをなしにします。"
+  "Esc cancels, {backspace} removes the key.": "Esc でキャンセル、{backspace} でキーをなしにします。",
+  "Managing Plugins": "プラグインの管理",
+  "Plugin Guide…": "プラグインガイド…",
+  "Skip": "スキップ",
+  "Page {n} of {total}": "{total} ページ中 {n} ページ目",
+  "What Plugins Are": "プラグインとは",
+  "Jellyfesh plays the music in your folders. Plugins add the rest.": "Jellyfesh はフォルダにある音楽を再生します。それ以外はプラグインが加えます。",
+  "**Sources** play music from your own server or a service.": "**ソース**は、自分のサーバーやサービスの音楽を再生します。",
+  "**Extensions** add features, such as AI Lyrics and Customize.": "**拡張機能**は、AI 歌詞やカスタマイズなどの機能を加えます。",
+  "A plugin can reach only the addresses it lists, and never your files.": "プラグインが接続できるのは、自身が示しているアドレスだけです。あなたのファイルには触れません。",
+  "Choose a service, then sign in. You can add more later in Sources.": "サービスを選んでサインインします。後から「ソース」でさらに追加できます。",
+  "Some services have no official way in. Unofficial plugins connect without their permission, so they are off until you allow them.": "公式の接続方法がないサービスもあります。非公式プラグインはサービスの許可なく接続するため、許可するまでオフのままです。",
+  "Turn On, Update and Uninstall": "オン、アップデート、アンインストール",
+  "Turn a plugin off and its sign-in and settings stay. The plugins that come with Jellyfesh update with it.": "プラグインをオフにしても、サインインと設定は残ります。Jellyfesh に付属するプラグインは、Jellyfesh と一緒にアップデートされます。",
+  "To remove one, choose Uninstall… under it in Settings.": "削除するには、「設定」でそのプラグインの下にある「アンインストール…」を選びます。",
+  "Install from a File": "ファイルからインストール",
+  "A plugin is one .jfpkg file. Install only plugins whose maker you trust: Jellyfesh doesn’t check unofficial ones.": "プラグインは 1 つの .jfpkg ファイルです。作者を信頼できるプラグインだけをインストールしてください。Jellyfesh は非公式のものを確認しません。",
+  "You find all of this in Settings › Sources and Settings › Extensions.": "これらはすべて「設定 › ソース」と「設定 › 拡張機能」にあります。"
 }

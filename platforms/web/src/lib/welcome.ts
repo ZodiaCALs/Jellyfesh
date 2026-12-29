@@ -26,12 +26,13 @@ export function codeCheck(pro: { signs_in?: boolean }): CodeCheck {
   return pro.signs_in ? 'server' : 'list';
 }
 
-/** Whether the guide opens when the page opens: until it has been seen, except in the end-to-end
- * tests' runs (`?e2e`), where it opens only when the address also asks for it (`&welcome`). */
-export function opensAtStart(seen: boolean, search: string): boolean {
+/** Whether a guide opens when the page opens: until it has been seen, except in the end-to-end tests'
+ * runs (`?e2e`), where it opens only when the address also asks for it (`&welcome`; the plugin guide
+ * with `&plugins`). */
+export function opensAtStart(seen: boolean, search: string, asked = 'welcome'): boolean {
   if (seen) return false;
   const query = new URLSearchParams(search);
-  return !query.has('e2e') || query.has('welcome');
+  return !query.has('e2e') || query.has(asked);
 }
 
 /** Where Jellyfesh Web runs from: the page's address without its query and fragment. */

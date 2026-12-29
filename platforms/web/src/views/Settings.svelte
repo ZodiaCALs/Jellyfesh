@@ -42,6 +42,7 @@
   import { BACKDROPS, FLUID_MOTIONS, GLASS_STYLES, type Backdrop, type PanelMaterial } from '../lib/state/surfaces.svelte';
   import type { FluidMotion, GlassStyle } from '../lib/core/types';
   import type { SettingsSection } from '../lib/state/nav.svelte';
+  import { pluginGuide } from '../lib/state/pluginGuide.svelte';
   import { toast } from '../lib/state/toast.svelte';
   import { welcome } from '../lib/state/welcome.svelte';
 
@@ -898,7 +899,10 @@
     <div class="card padded">
       <p>{t('Version {version}', { version })} · {t('An elegant, lightweight music player.')}</p>
       <p>{t('Designed with the Misty design language.')}</p>
-      <p><button class="pill quiet" onclick={() => welcome.show()}>{t('Welcome Guide…')}</button></p>
+      <p class="guides">
+        <button class="pill quiet" onclick={() => welcome.show()}>{t('Welcome Guide…')}</button>
+        <button class="pill quiet" onclick={() => pluginGuide.show()}>{t('Plugin Guide…')}</button>
+      </p>
       <p><a href="THIRD_PARTY_NOTICES.txt" target="_blank" rel="noopener">{t('Third-party notices')}</a></p>
       {#if site}
         <p class="links">
@@ -1473,6 +1477,12 @@
   .about p {
     margin: 0 0 var(--jf-space-s2);
     color: var(--jf-ink-70);
+  }
+  .about .guides {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--jf-space-s2);
+    margin-block: var(--jf-space-s3);
   }
   .about p:last-child {
     margin-bottom: 0;

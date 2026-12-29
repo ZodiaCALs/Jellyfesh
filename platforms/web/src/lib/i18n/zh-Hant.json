@@ -726,5 +726,22 @@
   "Stop": "停止",
   "shortcut|Add to Favourites": "加入最愛",
   "Changes the shortcut key.": "更改快捷鍵。",
-  "Esc cancels, {backspace} removes the key.": "按 Esc 取消，按 {backspace} 移除按鍵。"
+  "Esc cancels, {backspace} removes the key.": "按 Esc 取消，按 {backspace} 移除按鍵。",
+  "Managing Plugins": "管理外掛",
+  "Plugin Guide…": "外掛指南…",
+  "Skip": "略過",
+  "Page {n} of {total}": "第 {n} 頁，共 {total} 頁",
+  "What Plugins Are": "什麼是外掛",
+  "Jellyfesh plays the music in your folders. Plugins add the rest.": "Jellyfesh 播放你資料夾中的音樂，其餘的由外掛加入。",
+  "**Sources** play music from your own server or a service.": "**來源**播放你自己的伺服器或某項服務中的音樂。",
+  "**Extensions** add features, such as AI Lyrics and Customize.": "**延伸功能**加入功能，例如 AI 歌詞和自訂。",
+  "A plugin can reach only the addresses it lists, and never your files.": "外掛只能連線到它列出的位址，絕不會接觸你的檔案。",
+  "Choose a service, then sign in. You can add more later in Sources.": "選擇一項服務，然後登入。之後可以在「來源」中新增更多。",
+  "Some services have no official way in. Unofficial plugins connect without their permission, so they are off until you allow them.": "有些服務沒有官方的連線方式。非官方外掛未經這些服務許可就會連線，因此在你允許之前保持關閉。",
+  "Turn On, Update and Uninstall": "開啟、更新和解除安裝",
+  "Turn a plugin off and its sign-in and settings stay. The plugins that come with Jellyfesh update with it.": "關閉外掛後，它的登入和設定仍會保留。Jellyfesh 內建的外掛會隨 Jellyfesh 一起更新。",
+  "To remove one, choose Uninstall… under it in Settings.": "要移除外掛，請在「設定」中該外掛下方選擇「解除安裝…」。",
+  "Install from a File": "從檔案安裝",
+  "A plugin is one .jfpkg file. Install only plugins whose maker you trust: Jellyfesh doesn’t check unofficial ones.": "一個外掛就是一個 .jfpkg 檔案。請只安裝你信任其作者的外掛：Jellyfesh 不會檢查非官方外掛。",
+  "You find all of this in Settings › Sources and Settings › Extensions.": "這些都在「設定 › 來源」和「設定 › 延伸功能」中。"
 }

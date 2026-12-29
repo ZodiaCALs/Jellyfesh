@@ -19,6 +19,7 @@
   import CodeSheet from './components/CodeSheet.svelte';
   import NameSheet from './components/NameSheet.svelte';
   import PlaylistPicker from './components/PlaylistPicker.svelte';
+  import PluginGuide from './components/PluginGuide.svelte';
   import ProSheet from './components/ProSheet.svelte';
   import SortSheet from './components/SortSheet.svelte';
   import WelcomeSheet from './components/WelcomeSheet.svelte';
@@ -35,6 +36,8 @@
   import { bottomPlayer } from './lib/look';
   import { hasSearch, libraryPlaces, phoneTabs, placesAt } from './lib/places';
   import { LIBRARY_PLACES, type Tab } from './lib/state/nav.svelte';
+  import { openSheets } from './lib/state/openSheets.svelte';
+  import { pluginGuide } from './lib/state/pluginGuide.svelte';
   import { sheets } from './lib/state/sheets.svelte';
   import { toast, toasts } from './lib/state/toast.svelte';
   import { welcome } from './lib/state/welcome.svelte';
@@ -63,6 +66,12 @@
   // The welcome guide, once, when the page first opens (ADR-0042).
   // svelte-ignore state_referenced_locally
   welcome.start(app.settings, location.search);
+  // The plugin guide after it, also once (ADR-0048): when no other sheet is open.
+  // svelte-ignore state_referenced_locally
+  pluginGuide.start(app.settings, location.search);
+  $effect(() => {
+    if (pluginGuide.due && !welcome.open && openSheets.count === 0) pluginGuide.show();
+  });
 
   const wide = new MediaQuery('min-width: 900px');
   /** Where the places are: a window from 761 px has them as Settings › Appearance › Layout says. */
@@ -304,6 +313,10 @@
 
 {#if welcome.open}
   <WelcomeSheet onclose={() => welcome.close(app.settings)} />
+{/if}
+
+{#if pluginGuide.open}
+  <PluginGuide onclose={() => pluginGuide.close(app.settings)} />
 {/if}
 
 {#if app.pro.sheet}

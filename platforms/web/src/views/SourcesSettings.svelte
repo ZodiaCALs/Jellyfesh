@@ -1,20 +1,24 @@
 <script lang="ts">
-  // Settings › Sources (docs/ui.md): Add a Source; Installed, with Install from File… and, for each
-  // plugin, on or off, sign-in, sign-out, its settings, version and author, and Uninstall…; then
+  // Settings › Sources (docs/ui.md): Add a Source; Installed, with Plugin Guide… and Install from File…
+  // and, for each plugin, on or off, sign-in, sign-out, its settings, version and author, and Uninstall…; then
   // Unofficial Plugins with Allow Unofficial Plugins and its one warning (ADR-0033); then Relay, the
   // web's own: the address and token of a relay the person runs, for services that refuse browsers
   // (ADR-0022 §7, docs/web-relay.md), checked when saved.
   import AddSource from '../components/AddSource.svelte';
+  import AllowUnofficial from '../components/AllowUnofficial.svelte';
   import ConfirmSheet from '../components/ConfirmSheet.svelte';
   import Icon from '../components/Icon.svelte';
+  import InstallButton from '../components/InstallButton.svelte';
   import SettingsForm from '../components/SettingsForm.svelte';
   import Sheet from '../components/Sheet.svelte';
   import TrialBar from '../components/TrialBar.svelte';
+  import UnofficialWarning from '../components/UnofficialWarning.svelte';
   import { updateNotice } from '../lib/offers';
   import SignInSheet from '../components/SignInSheet.svelte';
   import { useApp } from '../lib/app';
   import { language, t } from '../lib/i18n/index.svelte';
   import type { Plugin } from '../lib/plugins/host';
+  import { pluginGuide } from '../lib/state/pluginGuide.svelte';
   import { explain, type SourceView } from '../lib/state/sources.svelte';
   import { toast } from '../lib/state/toast.svelte';
   import { triesSettings } from '../lib/state/trial.svelte';
@@ -42,8 +46,6 @@
   /** Allow Unofficial Plugins' one warning is showing (ADR-0033). */
   let warning = $state(false);
   let uninstalling = $state<SourceView | null>(null);
-  let installing = $state(false);
-  let packageInput: HTMLInputElement | undefined = $state();
 
   // Versions and authors come from the packages: read them (without running the plugins).
   $effect(() => {
@@ -71,18 +73,6 @@
     relayError = await app.sources.saveRelay('', '');
   }
 
-  async function install(file: File) {
-    installing = true;
-    try {
-      const plugin = await app.sources.install(file);
-      toast(t('Installed {name}', { name: plugin.name }));
-    } catch (error) {
-      toast(t('Could not install {file}: {reason}', { file: file.name, reason: await explain(error) }));
-    } finally {
-      installing = false;
-    }
-  }
-
   async function uninstall(source: SourceView) {
     const plugin = app.sources.get(source.id);
     uninstalling = null;
@@ -96,17 +86,6 @@
     const plugin = app.sources.get(source.id);
     if (!plugin || (on && source.communityOff)) return;
     await plugin.setEnabled(on);
-  }
-
-  /** Allow Unofficial Plugins: the one warning first while it is due, then on; off at once. */
-  async function setAllowUnofficial(input: HTMLInputElement) {
-    const on = input.checked;
-    if (on && app.sources.communityWarning) {
-      input.checked = false;
-      warning = true;
-      return;
-    }
-    await app.sources.host.setCommunitySwitch(on ? 'on' : 'off');
   }
 
   async function saveSettings(values: Record<string, unknown>) {
@@ -188,9 +167,10 @@
   <section class="group" aria-labelledby="installed-title">
     <header class="group-head">
       <h2 id="installed-title" class="section">{extensions ? t('Extensions') : t('Installed')}</h2>
-      <button class="pill small" disabled={installing} onclick={() => packageInput?.click()}>
-        <Icon name="install" size={16} />{installing ? t('Installing…') : t('Install from File…')}
-      </button>
+      <div class="head-tools">
+        <button class="pill small" onclick={() => pluginGuide.show()}>{t('Plugin Guide…')}</button>
+        <InstallButton small />
+      </div>
     </header>
     {#if shown.length === 0}
       <div class="empty">
@@ -296,16 +276,7 @@
       <p class="description">
         {t('Official sources are signed by Jellyfesh. Unofficial plugins use services without their permission and are off unless you allow them.')}
       </p>
-      <label class="row-switch">
-        <span>{t('Allow Unofficial Plugins')}</span>
-        <input
-          class="switch"
-          type="checkbox"
-          role="switch"
-          checked={app.sources.allowCommunity}
-          onchange={(event) => void setAllowUnofficial(event.currentTarget)}
-        />
-      </label>
+      <div class="allow"><AllowUnofficial /></div>
     </section>
 
     <section class="relay" id="relay" aria-labelledby="relay-title">
@@ -385,21 +356,6 @@
   />
 {/if}
 
-<input
-  bind:this={packageInput}
-  class="package-input"
-  type="file"
-  accept=".jfpkg"
-  aria-hidden="true"
-  tabindex="-1"
-  onchange={(event) => {
-    const input = event.currentTarget as HTMLInputElement;
-    const file = input.files?.[0];
-    input.value = '';
-    if (file) void install(file);
-  }}
-/>
-
 {#if editing}
   {@const plugin = editing}
   {@const tries = triesSettings(plugin)}
@@ -420,28 +376,7 @@
   </Sheet>
 {/if}
 
-{#if warning}
-  <Sheet title={t('Allow Unofficial Plugins?')} onclose={() => (warning = false)}>
-    <p class="disclosure-lead">{t('This turns on every unofficial plugin, those that come with Jellyfesh and any you install from a file.')}</p>
-    <ul class="disclosure">
-      <li>{t('They may break the terms of the service they connect to.')}</li>
-      <li>{t('They may stop working at any time.')}</li>
-      <li>{t('Use them for personal use only.')}</li>
-      <li>{t('Downloading from them breaks the service’s terms. Download only songs your account can already play, and keep them for yourself.')}</li>
-      <li>{t('Plugins you install from files are not made or checked by Jellyfesh.')}</li>
-    </ul>
-    <div class="sheet-actions">
-      <button class="pill quiet" onclick={() => (warning = false)}>{t('Cancel')}</button>
-      <button
-        class="pill primary"
-        onclick={async () => {
-          await app.sources.host.setCommunitySwitch('accept');
-          warning = false;
-        }}>{t('I Understand, Allow')}</button
-      >
-    </div>
-  </Sheet>
-{/if}
+{#if warning}<UnofficialWarning onclose={() => (warning = false)} />{/if}
 
 <style>
   .group-head {
@@ -455,13 +390,15 @@
   .group-head .section {
     margin: 0;
   }
+  .head-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--jf-space-s2);
+  }
   .facts {
     margin: 0;
     font-size: calc(13px * var(--jf-text-scale, 1));
     color: var(--jf-ink-70);
-  }
-  .package-input {
-    display: none;
   }
   .note {
     display: flex;
@@ -643,23 +580,8 @@
   .relay-status.ok :global(svg) {
     color: var(--jf-success);
   }
-  .row-switch {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--jf-space-s3);
+  .allow {
     margin-top: var(--jf-space-s4);
-    font-weight: 600;
-  }
-  .disclosure-lead {
-    margin: 0 0 var(--jf-space-s3);
-    line-height: 1.6;
-  }
-  .disclosure {
-    margin: 0 0 var(--jf-space-s4);
-    padding-inline-start: 1.2em;
-    line-height: 1.6;
-    color: var(--jf-ink-70);
   }
   .empty h3 {
     margin: 0 0 var(--jf-space-s2);

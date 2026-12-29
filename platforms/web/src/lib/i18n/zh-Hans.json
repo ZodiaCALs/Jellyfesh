@@ -726,5 +726,22 @@
   "Stop": "停止",
   "shortcut|Add to Favourites": "收藏歌曲",
   "Changes the shortcut key.": "更改快捷键。",
-  "Esc cancels, {backspace} removes the key.": "按 Esc 取消，按 {backspace} 移除按键。"
+  "Esc cancels, {backspace} removes the key.": "按 Esc 取消，按 {backspace} 移除按键。",
+  "Managing Plugins": "管理插件",
+  "Plugin Guide…": "插件指南…",
+  "Skip": "跳过",
+  "Page {n} of {total}": "第 {n} 页，共 {total} 页",
+  "What Plugins Are": "什么是插件",
+  "Jellyfesh plays the music in your folders. Plugins add the rest.": "Jellyfesh 播放你文件夹中的音乐，其余的由插件添加。",
+  "**Sources** play music from your own server or a service.": "**来源**播放你自己的服务器或某项服务中的音乐。",
+  "**Extensions** add features, such as AI Lyrics and Customize.": "**扩展**添加功能，例如 AI 歌词和自定义。",
+  "A plugin can reach only the addresses it lists, and never your files.": "插件只能访问它列出的地址，绝不会接触你的文件。",
+  "Choose a service, then sign in. You can add more later in Sources.": "选择一项服务，然后登录。以后可以在“来源”中添加更多。",
+  "Some services have no official way in. Unofficial plugins connect without their permission, so they are off until you allow them.": "有些服务没有官方的接入方式。非官方插件未经这些服务许可就会连接，因此在你允许之前保持关闭。",
+  "Turn On, Update and Uninstall": "开启、更新和卸载",
+  "Turn a plugin off and its sign-in and settings stay. The plugins that come with Jellyfesh update with it.": "关闭插件后，它的登录和设置仍会保留。Jellyfesh 自带的插件会随 Jellyfesh 一起更新。",
+  "To remove one, choose Uninstall… under it in Settings.": "要移除插件，请在“设置”中该插件下方选择“卸载…”。",
+  "Install from a File": "从文件安装",
+  "A plugin is one .jfpkg file. Install only plugins whose maker you trust: Jellyfesh doesn’t check unofficial ones.": "一个插件就是一个 .jfpkg 文件。请只安装你信任其作者的插件：Jellyfesh 不会检查非官方插件。",
+  "You find all of this in Settings › Sources and Settings › Extensions.": "这些都在“设置 › 来源”和“设置 › 扩展”中。"
 }
