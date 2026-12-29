@@ -42,6 +42,9 @@ public class JsonContractTests
                 "EqPreset" => RoundTrip(json, JellyfeshJsonContext.Default.EqPreset),
                 "DownloadTemplate" => RoundTrip(json, JellyfeshJsonContext.Default.DownloadTemplate),
                 "TemplateEdit" => RoundTrip(json, JellyfeshJsonContext.Default.TemplateEdit),
+                "ShortcutRow" => RoundTrip(json, JellyfeshJsonContext.Default.ShortcutRow),
+                "ShortcutChoice" => RoundTrip(json, JellyfeshJsonContext.Default.ShortcutChoice),
+                "ShortcutAnswer" => RoundTrip(json, JellyfeshJsonContext.Default.ShortcutAnswer),
                 _ => throw new Xunit.Sdk.XunitException($"no C# type for sample {name}"),
             };
             using JsonDocument back = JsonDocument.Parse(written);
@@ -50,7 +53,7 @@ public class JsonContractTests
             count++;
         }
         Assert.True(count > 100, $"only {count} samples");
-        Assert.Equal(20, seen.Count);
+        Assert.Equal(23, seen.Count);
     }
 
     [Fact]

@@ -397,6 +397,58 @@ fn bad_input_and_null_handles() {
     }
 }
 
+/// The shortcut keys over the C ABI (ADR-0052): the Look slice lists them, a key press as a
+/// toolkit reports it gives its command or null, and a settings form gets its rows and answers.
+#[test]
+fn shortcut_keys_over_json() {
+    let dir = tempfile::tempdir().unwrap();
+    let core = start(json!({
+        "data_dir": dir.path().join("data"),
+        "cache_dir": dir.path().join("cache"),
+        "output": {"type": "Null", "realtime": false},
+        "buffer_ms": 200,
+        "restore_session": false,
+        "persist_session": false,
+        "watch_folders": false,
+    }));
+    // SAFETY: live handle.
+    let snapshot: Value = serde_json::from_str(&take(unsafe { jf_core_snapshot(core) })).unwrap();
+    let play = &snapshot["look"]["shortcuts"][0];
+    assert_eq!(play["command"], "PlayPause", "{play}");
+    assert_eq!(
+        (&play["group"], &play["changed"]),
+        (&json!("Playback"), &json!(false))
+    );
+    assert_eq!(play["chords"][0]["caps"], json!(["Space"]));
+
+    let command = |press: Value, typing: bool| {
+        let args = json!({ "press": press, "typing": typing });
+        ok(query(jf_core_shortcut_for, core, args))
+    };
+    assert_eq!(command(json!({ "key": " " }), false), "PlayPause");
+    assert_eq!(command(json!({ "key": " " }), true), Value::Null);
+    assert_eq!(command(json!({ "key": "Q" }), false), Value::Null);
+
+    // A plugin that is not installed has no form.
+    let rows = json!({ "plugin": "org.example.missing", "settings_json": "{}" });
+    assert_eq!(ok(query(jf_core_plugin_shortcuts, core, rows)), json!([]));
+    let choose = |choice: Value| {
+        let args = json!({
+            "plugin": "org.example.missing",
+            "settings_json": "{}",
+            "command": "Like",
+            "choice": choice,
+        });
+        query(jf_core_choose_shortcut, core, args)
+    };
+    let press = json!({ "type": "Press", "key": { "ctrl": true, "key": "k" } });
+    assert_eq!(ok(choose(press)), json!({ "type": "Cancelled" }));
+    let bad = choose(json!({ "type": "Press" }));
+    assert_eq!(bad["error"]["kind"], "InvalidArgument", "{bad}");
+    // SAFETY: not used again.
+    unsafe { jf_core_free(core) };
+}
+
 /// The app's secret store behind the C callback: records each request and answers from `reply`.
 struct Keychain {
     requests: Mutex<Vec<Value>>,
