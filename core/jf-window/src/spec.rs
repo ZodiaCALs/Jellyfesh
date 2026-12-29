@@ -247,6 +247,10 @@ pub fn fit(layout: Layout, width: f32, height: f32) -> (f32, f32) {
     (width, height.round().clamp(limits.min_height, highest))
 }
 
+/// How far the lines beside the cover keep from the buttons under them, when
+/// all three lines show.
+const LINES_CLEAR: f32 = 4.0;
+
 /// The window for `inputs`.
 pub fn mini_window(inputs: &MiniWindowInputs) -> MiniWindow {
     let layout = inputs.layout;
@@ -312,8 +316,17 @@ pub fn mini_window(inputs: &MiniWindowInputs) -> MiniWindow {
             let title = (height * 0.115).round().clamp(12.0, 20.0);
             let second = (title - 2.0).max(11.0);
             let lyric = (title - 1.0).max(12.0);
+            // Three lines keep clear of the buttons under them, which give up a little of
+            // their size for that; where even that does not do, there are two lines.
             let play = (height * 0.28).round().min(48.0);
-            let three = (title * 1.2 + second * 1.2 + lyric * 1.35) * text + play <= cover;
+            let smaller = (height * 0.25).round().min(48.0);
+            let room = cover - (title * 1.2 + second * 1.2 + lyric * 1.35) * text - LINES_CLEAR;
+            let three = smaller <= room;
+            let play = if three {
+                play.min(room).floor().max(smaller)
+            } else {
+                play
+            };
             MiniWindow {
                 corner,
                 padding,
@@ -438,7 +451,8 @@ mod tests {
     }
 
     /// The default is the Mac's mini player as it was: 340 × 122, the cover 84 with
-    /// corners of 12, padding 14, the three lines and buttons of 34 and 32.
+    /// corners of 12, padding 14 and three lines, but for the buttons: they were 34 and 32,
+    /// and the line being sung stood on the play button.
     #[test]
     fn the_default_is_the_card_as_it_was() {
         let card = mini_window(&MiniWindowInputs::default());
@@ -448,7 +462,7 @@ mod tests {
             (card.gap, card.title, card.second, card.lyric),
             (12.0, 14.0, 12.0, 13.0)
         );
-        assert_eq!((card.play, card.skip, card.glyph), (34.0, 32.0, 13.0));
+        assert_eq!((card.play, card.skip, card.glyph), (31.0, 29.0, 12.0));
         assert_eq!(
             (card.lines, card.lyrics, card.close_at),
             (Lines::Three, true, Close::Corner)
@@ -687,6 +701,10 @@ mod tests {
                     let beside = w.width - w.padding - w.cover - w.gap - w.end_padding;
                     prop_assert!(beside >= buttons.min(120.0), "{beside} for {buttons}");
                     prop_assert!(w.play <= w.cover);
+                    if w.lines == Lines::Three {
+                        let lines = (w.title * 1.2 + w.second * 1.2 + w.lyric * 1.35) * w.text_scale;
+                        prop_assert!(lines + LINES_CLEAR + w.play <= w.cover, "{lines} in {w:?}");
+                    }
                 }
                 Layout::Bar => {
                     let titles = w.width - w.padding - w.cover - 2.0 * w.gap - buttons - w.end_padding;
