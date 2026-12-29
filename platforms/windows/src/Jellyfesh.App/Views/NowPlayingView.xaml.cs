@@ -152,6 +152,9 @@ public sealed partial class NowPlayingView : UserControl
         }
     }
 
+    /// <summary>The artwork and the song, a view of its own on a phone's width.</summary>
+    internal void ShowPlayerForSmokeTest() => PlayerTab.IsChecked = true;
+
     /// <summary>
     /// The artwork will grow from <paramref name="source"/> when Now Playing opens, where the toolkit
     /// allows, over switching.morph: as long as Now Playing's own rise (ADR-0045).

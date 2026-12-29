@@ -49,6 +49,7 @@ public static class Program
             Startup.EnterStage("loading the Windows App SDK runtime");
             LoadWindowsAppRuntime();
             WinRT.ComWrappersSupport.InitializeComWrappers();
+            SmokeScreenshots.UseLanguage();
 
             Startup.EnterStage("looking for a Jellyfesh that is already running");
             switch (RedirectToRunningInstance(Startup.SmokeTest ? SmokeTestInstanceKey : InstanceKey))

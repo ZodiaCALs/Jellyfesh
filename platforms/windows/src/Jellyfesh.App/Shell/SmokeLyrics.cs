@@ -3,6 +3,7 @@ using Jellyfesh.App.Controls;
 using Jellyfesh.App.Views;
 using Jellyfesh.Core;
 using Jellyfesh.Drawing;
+using Jellyfesh.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -60,6 +61,17 @@ internal sealed class SmokeLyrics(MainWindow window, SmokeScreenshots shots)
         await shots.SetAppearanceAsync(AppearancePreference.Dark);
         await AtAsync(33_300, "dark");
         await shots.SetAppearanceAsync(AppearancePreference.Light);
+
+        // A low window, and the smallest: the artwork gives way to the title, which may take two lines.
+        window.ResizeForSmokeTest(968, 655);
+        await shots.CaptureAsync(window, "lyrics-low", settle: 1200);
+        window.ResizeForSmokeTest(ShellLayout.LeastWidth, ShellLayout.LeastHeight);
+        await SmokeTest.FramesAsync(3);
+        ((NowPlayingView)window.NowPlayingElement).ShowPlayerForSmokeTest();
+        await shots.CaptureAsync(window, "now-playing-smallest", settle: 1200);
+        window.ResizeForSmokeTest(1280, 860);
+        window.OpenNowPlaying(NowPlayingPanel.Lyrics);
+        await Task.Delay(600);
 
         // Gradual Change off (ADR-0051): a sharp edge, and lines that fade out over half as much of the pane.
         await GradualAsync(false);

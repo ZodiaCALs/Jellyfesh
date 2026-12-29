@@ -16,7 +16,8 @@ Two runs, three with -SampleMusic:
      sample music (JF_SMOKE_TIMING): a start with a library, which also plays the first album and
      opens Now Playing, for the times (docs/windows.md, "How quickly it starts");
   2. from a copy of the app in a folder whose path has spaces and non-ASCII characters, with the data,
-     cache and log folders on such paths too, as for a person whose Windows user name is not ASCII.
+     cache and log folders on such paths too, as for a person whose Windows user name is not ASCII;
+     with -Screenshots in Japanese (JF_SMOKE_LANGUAGE), with pictures of what its words must fit.
 
 Every run logs "timing: ..." lines (Shell/Timing.cs); they are printed again after each log.
 
@@ -215,16 +216,26 @@ if ($SampleMusic -and $Screenshots) {
     }
 }
 
-# 2. From a path with spaces and non-ASCII characters, with its folders on such paths too.
+# 2. From a path with spaces and non-ASCII characters, with its folders on such paths too; with
+# -Screenshots in Japanese, whose words the pages, Settings and the dialogs must have room for.
 if (-not $InPlaceOnly) {
     $copy = Join-Path $WorkDir $unicodeApp
     Copy-Item -LiteralPath $App -Destination $copy -Recurse
     $folders = Join-Path $WorkDir $unicodeData
-    $results += Invoke-SmokeRun -Name 'non-ASCII path' -Folder $copy -Log (Join-Path $folders 'logs\app.log') -Environment @{
+    $second = @{
         JF_DATA_DIR  = Join-Path $folders 'data'
         JF_CACHE_DIR = Join-Path $folders 'cache'
         JF_LOG_DIR   = Join-Path $folders 'logs'
     }
+    if ($Screenshots) {
+        $second.JF_SMOKE_SCREENSHOTS = $firstRun.JF_SMOKE_SCREENSHOTS
+        $second.JF_SMOKE_LANGUAGE = 'ja'
+        if ($SampleMusic) {
+            $second.JF_SMOKE_MUSIC = $firstRun.JF_SMOKE_MUSIC
+            $second.JELLYFESH_NULL_OUTPUT = '1'
+        }
+    }
+    $results += Invoke-SmokeRun -Name 'non-ASCII path' -Folder $copy -Log (Join-Path $folders 'logs\app.log') -Environment $second -Timeout $firstTimeout
 }
 
 $failed = @($results | Where-Object { -not $_ }).Count

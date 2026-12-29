@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Runtime.InteropServices.WindowsRuntime;
 using Jellyfesh.App.Views;
 using Jellyfesh.Core;
@@ -25,6 +26,9 @@ internal sealed class SmokeScreenshots
 
     /// <summary>A folder of sample music for the library (invented, never a person's).</summary>
     public const string MusicVariable = "JF_SMOKE_MUSIC";
+
+    /// <summary>Another of the app's languages for this run ("ja"), whatever Windows' is.</summary>
+    public const string LanguageVariable = "JF_SMOKE_LANGUAGE";
 
     /// <summary>How long a smoke test with screenshots may take, start to exit.</summary>
     public static readonly TimeSpan Budget = TimeSpan.FromMinutes(10);
@@ -59,6 +63,22 @@ internal sealed class SmokeScreenshots
 
     /// <summary>Whether the pictures show the sample library.</summary>
     public bool HasSampleMusic => _music is not null;
+
+    /// <summary>A run for the words of another language: the pages, Settings, the layouts and the dialogs, whose rows and buttons its words must fit.</summary>
+    public bool ForWords => Language is not null;
+
+    private static string? Language => Startup.SmokeTest && Environment.GetEnvironmentVariable(LanguageVariable) is { Length: > 0 } language ? language : null;
+
+    /// <summary>Before XAML starts: the app's strings and .NET's dates and numbers in the language the run asks for.</summary>
+    public static void UseLanguage()
+    {
+        if (Language is { } language)
+        {
+            Microsoft.Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride = language;
+            CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(language);
+            CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(language);
+        }
+    }
 
     /// <summary>Adds the sample music to the library and waits until the scan has found it.</summary>
     public async Task LoadSampleMusicAsync()
@@ -226,7 +246,7 @@ internal sealed class SmokeScreenshots
 
     private async Task SaveAsync(string name, byte[] pixels, int width, int height, double scale)
     {
-        var file = Path.Combine(_folder, $"{++_count:00}-{name}{(HasSampleMusic ? "-sample-data" : string.Empty)}.png");
+        var file = Path.Combine(_folder, $"{(Language is { } language ? language + "-" : string.Empty)}{++_count:00}-{name}{(HasSampleMusic ? "-sample-data" : string.Empty)}.png");
         using (var stream = File.Create(file))
         {
             var encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, stream.AsRandomAccessStream());
