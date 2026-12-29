@@ -67,6 +67,7 @@ public sealed partial class NowPlayingView : UserControl
         InitializeComponent();
         _front = BackdropA;
         _back = BackdropB;
+        LyricsPanel.Backdrop = Backdrop;
         Player.Progress.PropertyChanged += OnProgressChanged;
         Player.PropertyChanged += OnPlayerChanged;
 

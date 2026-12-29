@@ -8,8 +8,8 @@
     romanization under each line, sized and aligned by the Lyrics settings. Scrolling by hand
     pauses the follow for four seconds; reduced motion jumps and lights whole lines. A line of
     synced lyrics is a button that plays from it and brings the list back to the music (ADR-0051 §3);
-    Tab comes to the line being sung, the arrows go from line to line. In a remote session: "Lyrics
-    aren't shown while {Service} plays."
+    Tab comes to the line being sung, the arrows go from line to line. Lines fade out at the top and
+    the bottom (Controls/EdgeFade). In a remote session: "Lyrics aren't shown while {Service} plays."
 -->
 <UserControl
     x:Class="Jellyfesh.App.Views.LyricsView"
@@ -87,6 +87,7 @@
                 </StackPanel>
             </StackPanel>
         </ScrollView>
+        <Grid x:Name="Edges" Margin="-8,0" IsHitTestVisible="False" Visibility="{x:Bind shell:Bind.Visible(Presenter.HasLyrics), Mode=OneWay}" />
         <!-- No lyrics: the other apps' words (docs/parity.md V18). -->
         <StackPanel
             MaxWidth="420"

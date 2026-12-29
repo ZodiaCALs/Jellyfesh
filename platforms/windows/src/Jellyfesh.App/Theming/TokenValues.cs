@@ -50,6 +50,7 @@ internal static class TokenValues
         ["EdgeBlur.BottomHeight"] = Tokens.EdgeBlur.BottomHeight,
         ["Lyrics.LineGap"] = Tokens.Lyrics.LineGap,
         ["Lyrics.AnchorPosition"] = Tokens.Lyrics.AnchorPosition,
+        ["Lyrics.Fade"] = Tokens.Lyrics.Fade,
         ["Lyrics.LineSize"] = Tokens.Lyrics.Line.Size,
         ["Lyrics.LineHeight"] = Tokens.Lyrics.Line.LineHeight,
         ["Lyrics.CjkLineHeight"] = Tokens.Lyrics.LineCjkLineHeight,

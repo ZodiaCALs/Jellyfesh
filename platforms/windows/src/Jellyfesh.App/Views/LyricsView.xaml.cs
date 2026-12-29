@@ -28,6 +28,7 @@ public sealed partial class LyricsView : UserControl
     private double _lineSize = 30;
     private double _widthSize = 30;
     private LyricsLook _look;
+    private EdgeFade? _edges;
 
     public LyricsView()
     {
@@ -51,6 +52,7 @@ public sealed partial class LyricsView : UserControl
         };
         Scroller.AddHandler(PointerWheelChangedEvent, new PointerEventHandler((_, _) => PauseFollow()), handledEventsToo: true);
         Scroller.AddHandler(KeyDownEvent, new KeyEventHandler(OnScrollerKey), handledEventsToo: true);
+        LayoutUpdated += (_, _) => _edges?.Update(TokenValues.Number("Lyrics.Fade"));
         Scroller.IsTabStop = !Presenter.IsSynced;
     }
 
@@ -61,6 +63,12 @@ public sealed partial class LyricsView : UserControl
 
     /// <summary>AI Lyrics: Create Synced Lyrics, the job, what is needed, who made these lyrics.</summary>
     public AiLyricsViewModel AiLyrics { get; }
+
+    /// <summary>What the lyrics stand on: they fade into it at their top and bottom.</summary>
+    public UIElement Backdrop
+    {
+        set => _edges = EdgeFade.TryCreate(Edges, value);
+    }
 
     /// <summary>The lyrics came into view: jump to the line being sung once layout has run.</summary>
     public void Refresh()
