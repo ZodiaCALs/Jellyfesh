@@ -6,7 +6,8 @@
 //! and asks [`sung_spans`] for the lit region at the cursor: every word before
 //! the current one in full, with the space after it, and the current word up
 //! to its progress. The result is one span per visual line, so the widget
-//! draws the line at most once per visual line with a clip.
+//! draws the line at most once per visual line with a clip. With Gradual
+//! Change on the current word has a soft edge ([`soft_spans`]).
 
 use std::ops::Range;
 
@@ -110,6 +111,79 @@ pub fn sung_spans(words: &[Vec<Span>], current: Option<usize>, progress: f32, rt
         }
     }
     merge_by_line(lit)
+}
+
+/// A part of the word being sung on one visual line, lit through a soft edge:
+/// wholly sung up to `sung`, not at all from `unsung` on (which is before it
+/// in a line that runs right to left).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SoftSpan {
+    pub span: Span,
+    pub sung: f32,
+    pub unsung: f32,
+}
+
+impl SoftSpan {
+    /// The edge has passed the whole of it.
+    pub fn is_sung(&self) -> bool {
+        if self.sung <= self.unsung {
+            self.sung >= self.span.x1
+        } else {
+            self.sung <= self.span.x0
+        }
+    }
+
+    /// The edge has not reached it.
+    pub fn is_unsung(&self) -> bool {
+        if self.sung <= self.unsung {
+            self.unsung <= self.span.x0
+        } else {
+            self.unsung >= self.span.x1
+        }
+    }
+}
+
+/// The lit region of a line with Gradual Change on (ADR-0051 §4): the words
+/// before the current one in full, as [`sung_spans`] has them, and the current
+/// word through an edge `edge` wide. The edge's middle starts half an edge
+/// before the word and ends half an edge after it, so that a word begins and
+/// ends unmarked, and goes on over the parts of a word that wraps.
+pub fn soft_spans(
+    words: &[Vec<Span>],
+    current: Option<usize>,
+    progress: f32,
+    edge: f32,
+    rtl: bool,
+) -> (Vec<Span>, Vec<SoftSpan>) {
+    let before = sung_spans(words, current, 0.0, rtl);
+    let Some(word) = current.and_then(|c| words.get(c)) else {
+        return (before, Vec::new());
+    };
+    let total: f32 = word.iter().map(Span::width).sum();
+    // Along the word, from its first part's start.
+    let sung = progress.clamp(0.0, 1.0) * (total + edge) - edge;
+    let mut start = 0.0;
+    let soft = word
+        .iter()
+        .map(|span| {
+            let at = |along: f32| {
+                if rtl {
+                    span.x1 - (along - start)
+                } else {
+                    span.x0 + (along - start)
+                }
+            };
+            let part = SoftSpan {
+                span: *span,
+                sung: at(sung),
+                unsung: at(sung + edge),
+            };
+            start += span.width();
+            part
+        })
+        .filter(|part| part.span.width() > 0.0)
+        .collect();
+    (before, soft)
 }
 
 fn merge_by_line(spans: Vec<Span>) -> Vec<Span> {
@@ -221,6 +295,64 @@ mod tests {
         let words = vec![vec![span(0, 60.0, 100.0)], vec![span(0, 0.0, 50.0)]];
         assert_eq!(sung_spans(&words, Some(0), 0.5, true), vec![span(0, 80.0, 100.0)]);
         assert_eq!(sung_spans(&words, Some(1), 0.2, true), vec![span(0, 40.0, 100.0)]);
+    }
+
+    #[test]
+    fn a_soft_edge_begins_before_the_word_and_ends_after_it() {
+        // "ab cd": ab at 0..20, cd at 25..45, an edge of 8.
+        let words = vec![vec![span(0, 0.0, 20.0)], vec![span(0, 25.0, 45.0)]];
+        let at = |progress| {
+            let (before, soft) = soft_spans(&words, Some(1), progress, 8.0, false);
+            assert_eq!(before, vec![span(0, 0.0, 25.0)], "ab and the space after it");
+            assert_eq!(soft.len(), 1);
+            assert_eq!(soft[0].span, span(0, 25.0, 45.0));
+            (soft[0].sung, soft[0].unsung)
+        };
+        assert_eq!(at(0.0), (17.0, 25.0), "nothing of cd is lit yet");
+        assert_eq!(at(0.5), (31.0, 39.0), "its middle is the word's");
+        assert_eq!(at(1.0), (45.0, 53.0), "all of cd is lit");
+        assert_eq!(soft_spans(&words, None, 0.0, 8.0, false), (vec![], vec![]));
+        let whole = |progress, rtl| {
+            let soft = soft_spans(&words, Some(1), progress, 8.0, rtl).1[0];
+            (soft.is_unsung(), soft.is_sung())
+        };
+        for rtl in [false, true] {
+            assert_eq!(whole(0.0, rtl), (true, false));
+            assert_eq!(whole(0.5, rtl), (false, false));
+            assert_eq!(whole(1.0, rtl), (false, true));
+        }
+    }
+
+    #[test]
+    fn a_soft_edge_goes_on_in_the_next_row() {
+        // 30 px on one row, 10 on the next.
+        let words = vec![vec![span(0, 70.0, 100.0), span(1, 0.0, 10.0)]];
+        let (_, soft) = soft_spans(&words, Some(0), 0.75, 8.0, false);
+        // 28 to 36 along the word: over the end of the first row.
+        assert_eq!(
+            soft,
+            vec![
+                SoftSpan {
+                    span: span(0, 70.0, 100.0),
+                    sung: 98.0,
+                    unsung: 106.0
+                },
+                SoftSpan {
+                    span: span(1, 0.0, 10.0),
+                    sung: -2.0,
+                    unsung: 6.0
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn a_soft_edge_runs_right_to_left_too() {
+        let words = vec![vec![span(0, 60.0, 100.0)], vec![span(0, 0.0, 50.0)]];
+        let (before, soft) = soft_spans(&words, Some(1), 0.5, 10.0, true);
+        assert_eq!(before, vec![span(0, 50.0, 100.0)]);
+        // 20 to 30 along the word, from its right end.
+        assert_eq!((soft[0].sung, soft[0].unsung), (30.0, 20.0));
     }
 
     #[test]

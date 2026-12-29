@@ -130,6 +130,28 @@ command, the mini player's the music's and its own.
   goes, and when the page is left. The other rows ask the core again after every
   change of the form's settings, tried ones too.
 
+## The lyrics (v0.1.2, ADR-0051)
+
+* **Which line is the current one**, in the pauses too, is the core's
+  (`LyricTimeline::place`), and so is what a line without text is (`LineKind`):
+  dots in a pause the lyrics mark, else not shown. `src/ui/nowplaying/lyrics.rs`
+  only colours the lines; the player bar, the mini player, the line under the cover
+  and Desktop Lyrics share `src/ui/lyricsbar.rs`.
+* **A line has one Pango layout** (`widgets/lyricline.rs`), made for its width and
+  its font and never for its state. What is sung is the same layout drawn again in
+  the sung colour through a clip, so nothing moves while a line is sung.
+* **A timed line is a button** around its words: a click anywhere on it, or Enter,
+  seeks there and plays. A press that moves is a scroll or a drag. The lines take
+  one stop of the Tab key, at the current line, and Up and Down go from one to the
+  next, which pauses following as scrolling by hand does.
+* **Gradual Change** (`Settings::lyrics_gradual`, a tried look): the classes
+  `gradual` and `still` on the column give the colours' time (style.css), the
+  sung part's soft edge is a gradient mask on the current word alone
+  (`logic::sweep::soft_spans`), and the pane's ends fade by a mask around the
+  whole pane (`widgets/fade.rs`). A line too tall for its place at 38 % begins
+  where the fade ends (`logic::lyrics::scroll_target`).
+* With reduced motion the whole line lights at once and the lines jump.
+
 ## The opening animation (v0.1.2, ADR-0047)
 
 `src/ui/opening.rs` is one widget over everything in the window, drawn as GSK

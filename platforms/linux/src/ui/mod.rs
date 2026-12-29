@@ -469,6 +469,7 @@ fn show_view(spec: &str) {
 /// `hue:artwork|<degrees>`, `transparency:<0 to 1>`, `reduce-effects:on|off`,
 /// `panel-material:solid|frosted`, `background:artwork|blurred-cover|misty`,
 /// `lyrics-size:small|medium|large`, `lyrics-align:start|center`,
+/// `lyrics-gradual:on|off`,
 /// `navigation:sidebar|top-bar|rail`, `home-layout:shelves|compact`,
 /// `mini-player-look:<layout> <shape> <size>` (by the names their menu has:
 /// `cover capsule large`).
@@ -575,6 +576,7 @@ fn run_command(spec: &str) {
                 jf_core::LyricsAlign::Start
             }
         }),
+        "lyrics-gradual" => a.update_settings(|s| s.lyrics_gradual = arg == "on"),
         _ if run_debug_command(kind, arg) => {}
         _ => tracing::warn!("unknown command {spec}"),
     }

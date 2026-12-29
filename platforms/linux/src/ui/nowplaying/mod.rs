@@ -390,18 +390,14 @@ impl NowPlaying {
             .build();
         // The lyrics fade out towards both ends, as far as on the Mac; the
         // queue and info, whose headings stay at the top, at the bottom only.
+        panel.add_named(&lyrics.faded, Some(Tab::Lyrics.name()));
         for (pane, tab) in [
-            (lyrics.root.clone().upcast::<gtk::Widget>(), Tab::Lyrics),
-            (queue_panel.root.clone().upcast(), Tab::Queue),
+            (queue_panel.root.clone().upcast::<gtk::Widget>(), Tab::Queue),
             (info.root.clone().upcast(), Tab::Info),
             (comments_pane.root.clone().upcast(), Tab::Comments),
         ] {
             let faded = FadeBin::new(&pane);
-            if tab == Tab::Lyrics {
-                faded.set_fade_shares(lyrics_logic::PANE_FADE, lyrics_logic::PANE_FADE);
-            } else {
-                faded.set_fades(0.0, PANEL_FADE_BOTTOM);
-            }
+            faded.set_fades(0.0, PANEL_FADE_BOTTOM);
             panel.add_named(&faded, Some(tab.name()));
         }
         panel.add_css_class("np-panel");

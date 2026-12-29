@@ -714,6 +714,12 @@ pub fn appearance_page() -> gtk::Box {
             "How each line reads in Latin letters, when the lyrics have it.",
         ))
         .build();
+    let gradual = adw::SwitchRow::builder()
+        .title(tr("Gradual Change"))
+        .subtitle(tr(
+            "Lines brighten and dim gradually, words fill with a soft edge, and lines fade at the top and bottom.",
+        ))
+        .build();
     let lyrics_bar = adw::SwitchRow::builder()
         .title(tr("Show Lyrics Bar"))
         .subtitle(tr("The line being sung, under the title in the player bar."))
@@ -726,6 +732,7 @@ pub fn appearance_page() -> gtk::Box {
     lyrics_group.add(&align_row.row);
     lyrics_group.add(&translation);
     lyrics_group.add(&romanization);
+    lyrics_group.add(&gradual);
     lyrics_group.add(&lyrics_bar);
     lyrics_group.add(&desktop_lyrics);
     p.append(&lyrics_group);
@@ -953,6 +960,14 @@ pub fn appearance_page() -> gtk::Box {
         app().try_settings(|s| s.show_romanization = on);
     });
     let g = guard.clone();
+    gradual.connect_active_notify(move |r| {
+        if g.get() {
+            return;
+        }
+        let on = r.is_active();
+        app().try_settings(|s| s.lyrics_gradual = on);
+    });
+    let g = guard.clone();
     lyrics_bar.connect_active_notify(move |r| {
         if g.get() {
             return;
@@ -1032,7 +1047,7 @@ pub fn appearance_page() -> gtk::Box {
             row.set_visible(app().look.borrow().backdrop == jf_core::NowPlayingBackground::Fluid);
         }
     });
-    let opening = opening.downgrade();
+    let (opening, gradual) = (opening.downgrade(), gradual.downgrade());
     follow_settings(&p, guard, move |s| {
         let (
             Some(follow),
@@ -1118,6 +1133,9 @@ pub fn appearance_page() -> gtk::Box {
         }
         translation.set_active(s.show_translation);
         romanization.set_active(s.show_romanization);
+        if let Some(row) = gradual.upgrade() {
+            row.set_active(s.lyrics_gradual);
+        }
         lyrics_bar.set_active(s.show_lyrics_bar);
         desktop_lyrics.set_active(s.desktop_lyrics);
     });

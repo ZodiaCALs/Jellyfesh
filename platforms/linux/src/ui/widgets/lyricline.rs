@@ -1,7 +1,9 @@
 //! One lyric line. Inactive and line-timed lines are plain text in their CSS
 //! colour; the active word-timed line is drawn twice, the second time in the
 //! sung colour clipped to the swept region, so the sweep moves smoothly
-//! through each word instead of jumping a letter at a time.
+//! through each word instead of jumping a letter at a time. With Gradual
+//! Change (ADR-0051) the sung part ends in a soft edge, and what was sung of a
+//! line that is no longer the current one fades instead of going at once.
 //!
 //! On one row a line too long for its column shrinks to fit it, down to
 //! 60 %, and ends with "…" only past that (Desktop Lyrics, Now Playing's
@@ -14,11 +16,13 @@
 
 use std::cell::{Cell, RefCell};
 
+use adw::prelude::*;
 use gtk::subclass::prelude::*;
-use gtk::{gdk, glib, graphene, pango, prelude::*};
+use gtk::{gdk, glib, graphene, pango};
 
 use crate::logic::lyricsbar::{EdgeFade, LEAST_FIT, edge_fade, fit};
-use crate::logic::sweep::{LineText, Span, sung_spans};
+use crate::logic::motion::FLUID;
+use crate::logic::sweep::{LineText, Span, soft_spans, sung_spans};
 
 /// Line heights from the lyrics tokens: `lyrics.line` (1.18 in Luminous),
 /// and `lyrics.line-cjk-line-height` for Han, Kana and Hangul (TYP-08).
@@ -33,6 +37,11 @@ mod imp {
 
     #[derive(Default)]
     pub struct LyricLine {
+        /// Gradual Change: the sung part's edge is soft.
+        pub soft: Cell<bool>,
+        /// What the sung part has given up of itself, 0 to 1, while it fades.
+        pub faded: Cell<f64>,
+        pub fading: RefCell<Option<adw::TimedAnimation>>,
         pub text: RefCell<Option<LineText>>,
         pub layout: RefCell<Option<pango::Layout>>,
         pub width: Cell<i32>,
@@ -71,6 +80,14 @@ mod imp {
     impl ObjectImpl for LyricLine {}
 
     impl WidgetImpl for LyricLine {
+        fn unmap(&self) {
+            // Nobody sees the rest of a fade.
+            if let Some(fading) = self.fading.take() {
+                fading.skip();
+            }
+            self.parent_unmap();
+        }
+
         fn request_mode(&self) -> gtk::SizeRequestMode {
             gtk::SizeRequestMode::HeightForWidth
         }
@@ -229,13 +246,73 @@ impl LyricLine {
         }
     }
 
+    /// Gradual Change: the sung part of a word ends in a soft edge
+    /// (`lyrics.sweep-edge`) instead of a sharp one.
+    pub fn set_soft_edge(&self, soft: bool) {
+        if self.imp().soft.replace(soft) != soft {
+            self.queue_draw();
+        }
+    }
+
     /// The sweep: the current word and its progress, or `None` (unsung).
     pub fn set_sweep(&self, sweep: Option<(usize, f32)>, sung: &gdk::RGBA) {
         let imp = self.imp();
+        if let Some(fading) = imp.fading.take() {
+            fading.pause();
+        }
+        imp.faded.set(0.0);
         if imp.sweep.get() != sweep || imp.sung.borrow().as_ref() != Some(sung) {
             imp.sweep.set(sweep);
             *imp.sung.borrow_mut() = Some(*sung);
             self.queue_draw();
+        }
+    }
+
+    /// The line is no longer the current one: what was sung of it fades over
+    /// `ms`, as the line's own colour changes.
+    pub fn end_sweep(&self, ms: u32) {
+        let imp = self.imp();
+        if imp.sweep.get().is_none() || imp.fading.borrow().is_some() {
+            return;
+        }
+        if ms == 0 || !self.is_mapped() {
+            imp.sweep.set(None);
+            self.queue_draw();
+            return;
+        }
+        let line = self.downgrade();
+        let fade = adw::CallbackAnimationTarget::new(move |t| {
+            if let Some(line) = line.upgrade() {
+                line.imp().faded.set(FLUID.ease(t));
+                line.queue_draw();
+            }
+        });
+        let fading = adw::TimedAnimation::new(self, 0.0, 1.0, ms, fade);
+        fading.set_easing(adw::Easing::Linear);
+        let line = self.downgrade();
+        fading.connect_done(move |_| {
+            if let Some(line) = line.upgrade() {
+                let imp = line.imp();
+                imp.fading.take();
+                imp.faded.set(0.0);
+                imp.sweep.set(None);
+                line.queue_draw();
+            }
+        });
+        *imp.fading.borrow_mut() = Some(fading.clone());
+        fading.play();
+    }
+
+    /// The size of the line's letters, in px.
+    fn em(&self) -> f32 {
+        let Some(font) = self.pango_context().font_description() else {
+            return 0.0;
+        };
+        let size = font.size() as f32 / pango::SCALE as f32;
+        if font.is_size_absolute() {
+            size
+        } else {
+            size * 96.0 / 72.0
         }
     }
 
@@ -357,14 +434,47 @@ impl LyricLine {
             return;
         };
         let Some(sung) = *imp.sung.borrow() else { return };
-        let lit = sung_spans(&imp.spans.borrow(), Some(word), progress, imp.rtl.get());
+        let (spans, rtl) = (imp.spans.borrow(), imp.rtl.get());
+        let (mut lit, edges) = if imp.soft.get() {
+            let edge = jf_tokens::lyrics::SWEEP_EDGE * self.em();
+            soft_spans(&spans, Some(word), progress, edge, rtl)
+        } else {
+            (sung_spans(&spans, Some(word), progress, rtl), Vec::new())
+        };
+        lit.extend(edges.iter().filter(|e| e.is_sung()).map(|e| e.span));
         let rows = imp.rows.borrow();
-        for span in lit {
-            let Some((y, h)) = rows.get(span.line) else {
-                continue;
-            };
-            snapshot.push_clip(&graphene::Rect::new(span.x0, *y, span.x1 - span.x0, *h));
+        let area = |span: &Span| {
+            let (y, h) = rows.get(span.line)?;
+            Some(graphene::Rect::new(span.x0, *y, span.x1 - span.x0, *h))
+        };
+        let faded = imp.faded.get();
+        if faded > 0.0 {
+            snapshot.push_opacity(1.0 - faded);
+        }
+        for area in lit.iter().filter_map(area) {
+            snapshot.push_clip(&area);
             snapshot.append_layout(&layout, &sung);
+            snapshot.pop();
+        }
+        for edge in edges.iter().filter(|e| !e.is_sung() && !e.is_unsung()) {
+            let Some(area) = area(&edge.span) else { continue };
+            snapshot.push_clip(&area);
+            snapshot.push_mask(gtk::gsk::MaskMode::Alpha);
+            snapshot.append_linear_gradient(
+                &area,
+                &graphene::Point::new(edge.sung, 0.0),
+                &graphene::Point::new(edge.unsung, 0.0),
+                &[
+                    gtk::gsk::ColorStop::new(0.0, gdk::RGBA::BLACK),
+                    gtk::gsk::ColorStop::new(1.0, gdk::RGBA::new(0.0, 0.0, 0.0, 0.0)),
+                ],
+            );
+            snapshot.pop();
+            snapshot.append_layout(&layout, &sung);
+            snapshot.pop();
+            snapshot.pop();
+        }
+        if faded > 0.0 {
             snapshot.pop();
         }
     }

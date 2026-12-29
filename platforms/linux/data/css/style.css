@@ -2269,11 +2269,36 @@ button.lyric-jump:focus-visible {
 
 /* Inactive lines in lyrics.ink-inactive (ink-50), sung ones in ink-30; the
  * current one in ink-90. Colour alone changes: every line keeps its size,
- * its breaks and its place (ADR-0038). */
+ * its breaks and its place (ADR-0038). It changes over dur-2, longer with
+ * Gradual Change and shorter with reduced motion (ADR-0051), and at once under
+ * the pointer. */
 .lyric-text {
   {{lyrics.line}};
   color: {{ink.ink-50}};
-  transition: color {{motion.dur-3}} {{motion.ease-fluid}};
+}
+
+.lyric-text,
+.lyric-translation,
+.lyric-romanization {
+  transition: color {{motion.dur-2}} {{motion.ease-fluid}};
+}
+
+.gradual .lyric-text,
+.gradual .lyric-translation,
+.gradual .lyric-romanization {
+  transition-duration: {{lyrics.change-gradual}};
+}
+
+.still .lyric-text,
+.still .lyric-translation,
+.still .lyric-romanization {
+  transition-duration: {{motion.dur-1}};
+}
+
+.pointing button.lyric-jump:hover .lyric-text,
+.pointing button.lyric-jump:hover .lyric-translation,
+.pointing button.lyric-jump:hover .lyric-romanization {
+  transition-duration: {{motion.dur-1}};
 }
 
 .lyric.past .lyric-text {

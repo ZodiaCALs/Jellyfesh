@@ -108,20 +108,23 @@ impl FadeBin {
         self.set_bands(top, bottom, false);
     }
 
-    /// The fade bands at the top and bottom, as shares of the height, 0 to 1.
-    pub fn set_fade_shares(&self, top: f64, bottom: f64) {
-        self.set_bands(top, bottom, true);
+    /// The fade bands at the top and bottom, as shares of the height, 0 to 1;
+    /// whether they changed.
+    pub fn set_fade_shares(&self, top: f64, bottom: f64) -> bool {
+        self.set_bands(top, bottom, true)
     }
 
-    fn set_bands(&self, top: f64, bottom: f64, shares: bool) {
+    fn set_bands(&self, top: f64, bottom: f64, shares: bool) -> bool {
         let imp = self.imp();
         // All are kept, whichever changed (a new top band must not keep
         // the bottom one from being set).
         let top_changed = imp.top.replace(top) != top;
         let bottom_changed = imp.bottom.replace(bottom) != bottom;
         let unit_changed = imp.shares.replace(shares) != shares;
-        if top_changed || bottom_changed || unit_changed {
+        let changed = top_changed || bottom_changed || unit_changed;
+        if changed {
             self.queue_draw();
         }
+        changed
     }
 }

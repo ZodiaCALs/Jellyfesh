@@ -10,7 +10,9 @@
 //! instrumental the lyrics mark shows as dots: the core says which
 //! (`LyricTimeline::place`). A timed line is a button: a click anywhere on
 //! it, or Enter, sings on from its start; the keyboard enters the lines at
-//! the current one and goes from line to line with Up and Down.
+//! the current one and goes from line to line with Up and Down. With Gradual
+//! Change (ADR-0051) a line's colours take longer to change, words fill with a
+//! soft edge and the lines fade out further at the pane's ends.
 //!
 //! Drawing follows the core's rules: the cursor comes from the display
 //! clock, the panel wakes at `LyricTimeline::next_change`, and a frame clock
@@ -27,16 +29,17 @@ use gtk::glib;
 use jf_core::{Command, Cursor, LineKind, LyricsAlign, LyricsSize, LyricsSnapshot};
 
 use crate::logic::lyrics::{
-    LineState, aux_lines, aux_sizes, background_vocals, cascade_ms, cascade_offset, last_started, line_kind,
-    line_size, line_state, scroll_target, shown_text,
+    LineState, aux_lines, aux_sizes, background_vocals, cascade_ms, cascade_offset, change_ms, last_started,
+    line_kind, line_size, line_state, pane_fade, scroll_target, shown_text,
 };
-use crate::logic::motion::{self, FLUID};
+use crate::logic::motion::{self, Allowed, FLUID};
 use crate::logic::schedule::{self, cursor_ms};
 use crate::logic::sweep;
 use crate::ui::clock::frame_time_to_core_ns;
 use crate::ui::i18n::{tr, trf};
 use crate::ui::state::{app, try_app};
 use crate::ui::style;
+use crate::ui::widgets::fade::FadeBin;
 use crate::ui::widgets::lyricline::LyricLine;
 use crate::ui::widgets::lyricscolumn::LyricsColumn;
 
@@ -89,6 +92,8 @@ struct Cascade {
 
 pub struct Lyrics {
     pub root: gtk::Overlay,
+    /// The panel with the lines fading out at its top and bottom.
+    pub faded: FadeBin,
     stack: gtk::Stack,
     scroll: gtk::ScrolledWindow,
     column: LyricsColumn,
@@ -187,6 +192,7 @@ impl Lyrics {
         root.set_child(Some(&stack));
         root.add_overlay(&sizer);
         let lyrics = Rc::new(Lyrics {
+            faded: FadeBin::new(&root),
             root,
             stack,
             scroll,
@@ -216,6 +222,7 @@ impl Lyrics {
             remote_service: RefCell::new(None),
         });
         *lyrics.weak_self.borrow_mut() = Rc::downgrade(&lyrics);
+        lyrics.apply_gradual();
         // Scrolling by hand (wheel, touchpad, scrollbar, touch, keys) pauses
         // following for a few seconds; layout changes do not.
         let wheel = gtk::EventControllerScroll::new(gtk::EventControllerScrollFlags::BOTH_AXES);
@@ -393,9 +400,35 @@ impl Lyrics {
         }
     }
 
-    /// Applies changed Lyrics settings: sizes at once; translation,
-    /// romanization and alignment rebuild the lines.
+    /// Gradual Change, or not: how long a line's colours take to change
+    /// (style.css), the edge of what is sung, and how far the lines fade out at
+    /// the pane's ends.
+    fn apply_gradual(&self) {
+        let gradual = app().settings.borrow().lyrics_gradual;
+        let allowed = style::allowed();
+        for (class, on) in [
+            ("gradual", gradual && allowed == Allowed::Full),
+            ("still", !allowed.moves()),
+        ] {
+            if on {
+                self.column.add_css_class(class);
+            } else {
+                self.column.remove_css_class(class);
+            }
+        }
+        for line in self.lines.borrow().iter() {
+            line.text.set_soft_edge(gradual);
+        }
+        let share = pane_fade(gradual);
+        if self.faded.set_fade_shares(share, share) {
+            self.place_after_layout();
+        }
+    }
+
+    /// Applies changed Lyrics settings: sizes and Gradual Change at once;
+    /// translation, romanization and alignment rebuild the lines.
     pub fn apply_settings(self: &Rc<Self>) {
+        self.apply_gradual();
         let (look, size) = settings_look();
         let sized = self.shown_size.replace(Some(size)).is_some_and(|s| s != size);
         self.apply_size();
@@ -592,6 +625,7 @@ impl Lyrics {
             });
         }
         *self.lines.borrow_mut() = lines;
+        self.apply_gradual();
         // Time These Lyrics, a job, or who made them: after the last line.
         self.column.append(&self.making_lines.root);
         self.update_making();
@@ -757,6 +791,7 @@ impl Lyrics {
     }
 
     fn restyle(&self) {
+        let ms = change_ms(app().settings.borrow().lyrics_gradual, style::allowed());
         let lines = self.lines.borrow();
         for (i, line) in lines.iter().enumerate() {
             let state = line_state(i, self.active.get(), self.last.get());
@@ -772,14 +807,14 @@ impl Lyrics {
                     c.remove_css_class(class);
                 }
             }
-            if line.words > 0 && state == LineState::Active && style::animations_enabled() {
+            if line.words > 0 && state == LineState::Active && style::allowed().moves() {
                 c.add_css_class("swept");
             } else {
                 c.remove_css_class("swept");
             }
             c.update_state(&[gtk::accessible::State::Selected(Some(state == LineState::Active))]);
             if state != LineState::Active {
-                line.text.set_sweep(None, &style::style().rgba("ink.ink-90"));
+                line.text.end_sweep(ms);
             }
         }
     }
@@ -798,7 +833,7 @@ impl Lyrics {
         let Some(line) = lines.get(index) else {
             return false;
         };
-        if line.words == 0 || !style::animations_enabled() {
+        if line.words == 0 || !style::allowed().moves() {
             return false;
         }
         let singing = cursor.line == Some(index);
@@ -908,6 +943,7 @@ impl Lyrics {
                     height,
                     viewport,
                     f64::from(jf_tokens::lyrics::ANCHOR_POSITION),
+                    pane_fade(app().settings.borrow().lyrics_gradual),
                     adj.upper() - viewport,
                 )
             }

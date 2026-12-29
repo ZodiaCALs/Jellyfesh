@@ -9,6 +9,7 @@ use jf_core::{AuxKind, Line, LineKind, LyricDoc, LyricTimeline, LyricsSize};
 use jf_tokens::lyrics as tokens;
 
 use crate::logic::easing::CubicBezier;
+use crate::logic::motion::Allowed;
 use crate::logic::sweep::{LineText, line_text};
 
 /// Translation and romanization text to show under `line`, following the
@@ -84,9 +85,28 @@ fn background(line: &Line) -> String {
     out.trim().to_owned()
 }
 
-/// The lines fade out over this share of the pane's height at its top and
-/// at its bottom, instead of being cut there (12 % and 88 %, as on the Mac).
-pub const PANE_FADE: f64 = 0.12;
+/// The share of the pane's height over which the lines fade out at its top and
+/// at its bottom, instead of being cut there; more of it with Gradual Change
+/// (ADR-0051 §4).
+pub fn pane_fade(gradual: bool) -> f64 {
+    f64::from(if gradual {
+        tokens::FADE_GRADUAL
+    } else {
+        tokens::FADE
+    })
+}
+
+/// How long a line's colours take to change when it becomes the current one or
+/// stops being it: `lyrics.change-gradual` with Gradual Change, `dur-2`
+/// without, and `dur-1` with reduced motion, whatever the setting says.
+pub fn change_ms(gradual: bool, allowed: Allowed) -> u32 {
+    match (allowed, gradual) {
+        (Allowed::Nothing, _) => 0,
+        (Allowed::Reduced, _) => jf_tokens::motion::DUR_1_MS,
+        (Allowed::Full, true) => tokens::CHANGE_GRADUAL_MS,
+        (Allowed::Full, false) => jf_tokens::motion::DUR_2_MS,
+    }
+}
 
 /// How a line is drawn relative to the current one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -142,10 +162,19 @@ pub fn key_line(choosable: &[bool], from: Option<usize>, step: KeyStep) -> Optio
 }
 
 /// The scroll offset that puts the middle of a line at `anchor` (a fraction
-/// of the viewport height, 0.38 in the tokens), within `0..=max_offset`.
-pub fn scroll_target(line_top: f64, line_height: f64, viewport: f64, anchor: f64, max_offset: f64) -> f64 {
-    let target = line_top + line_height / 2.0 - viewport * anchor;
-    target.clamp(0.0, max_offset.max(0.0))
+/// of the viewport height, 0.38 in the tokens), within `0..=max_offset`. A line
+/// too high for that begins where the lines have faded in at the top (`fade`,
+/// a fraction too), so that its first row is not faint.
+pub fn scroll_target(
+    line_top: f64,
+    line_height: f64,
+    viewport: f64,
+    anchor: f64,
+    fade: f64,
+    max_offset: f64,
+) -> f64 {
+    let above = (viewport * anchor - line_height / 2.0).max(viewport * fade);
+    (line_top - above).clamp(0.0, max_offset.max(0.0))
 }
 
 /// The factor the Lyrics size setting applies to every lyrics size
@@ -229,6 +258,18 @@ mod tests {
             "metadata": {}
         }))
         .unwrap()
+    }
+
+    #[test]
+    fn gradual_change_takes_longer_and_fades_further() {
+        assert_eq!((pane_fade(true) * 100.0).round(), 24.0);
+        assert_eq!((pane_fade(false) * 100.0).round(), 12.0);
+        assert_eq!(change_ms(true, Allowed::Full), 600);
+        assert_eq!(change_ms(false, Allowed::Full), 240);
+        for gradual in [true, false] {
+            assert_eq!(change_ms(gradual, Allowed::Reduced), 160);
+            assert_eq!(change_ms(gradual, Allowed::Nothing), 0);
+        }
     }
 
     #[test]
@@ -364,10 +405,22 @@ mod tests {
     #[test]
     fn scrolls_the_line_to_the_anchor() {
         // A 40 px line at 500 px in a 600 px viewport: its middle (520) at 38 %.
-        assert_eq!(scroll_target(500.0, 40.0, 600.0, 0.38, 10_000.0), 520.0 - 228.0);
-        assert_eq!(scroll_target(10.0, 40.0, 600.0, 0.38, 10_000.0), 0.0);
-        assert_eq!(scroll_target(5_000.0, 40.0, 600.0, 0.38, 1_000.0), 1_000.0);
-        assert_eq!(scroll_target(5_000.0, 40.0, 600.0, 0.38, -5.0), 0.0);
+        assert_eq!(
+            scroll_target(500.0, 40.0, 600.0, 0.38, 0.12, 10_000.0),
+            520.0 - 228.0
+        );
+        assert_eq!(scroll_target(10.0, 40.0, 600.0, 0.38, 0.12, 10_000.0), 0.0);
+        assert_eq!(scroll_target(5_000.0, 40.0, 600.0, 0.38, 0.12, 1_000.0), 1_000.0);
+        assert_eq!(scroll_target(5_000.0, 40.0, 600.0, 0.38, 0.12, -5.0), 0.0);
+    }
+
+    #[test]
+    fn a_tall_line_begins_where_the_lines_have_faded_in() {
+        // 240 px of a 480 px pane: its middle at 38 % would put its top at 62,
+        // half faded.
+        let target = |fade| scroll_target(1_000.0, 240.0, 480.0, 0.38, fade, 10_000.0);
+        assert!((target(0.24) - (1_000.0 - 115.2)).abs() < 1e-9);
+        assert!((target(0.12) - (1_000.0 - 62.4)).abs() < 1e-9);
     }
 
     #[test]

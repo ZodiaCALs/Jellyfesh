@@ -251,7 +251,7 @@ impl LyricsBarView {
         }
         self.show();
         let sweeping = self.apply_sweep(&now);
-        if sweeping && running && style::animations_enabled() {
+        if sweeping && running {
             self.start_tick();
         } else {
             self.stop_tick();
@@ -264,6 +264,8 @@ impl LyricsBarView {
         let Some(widget) = line.as_ref() else {
             return false;
         };
+        // Gradual Change softens the words' edge here too (ADR-0051 §4).
+        widget.set_soft_edge(try_app().is_some_and(|a| a.settings.borrow().lyrics_gradual));
         // Desktop Lyrics draws light ink over the desktop, whatever the
         // appearance.
         let sung = match self.mode {
@@ -274,7 +276,7 @@ impl LyricsBarView {
             widget.set_sweep(None, &sung);
             return false;
         }
-        if !style::animations_enabled() {
+        if !style::allowed().moves() {
             // With reduced motion a word lights whole as it starts.
             let lit: Vec<f32> = now
                 .words
