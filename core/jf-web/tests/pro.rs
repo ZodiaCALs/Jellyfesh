@@ -1,5 +1,5 @@
-//! Jellyfesh Web's Pro codes follow the core's rules (ADR-0032 §3, ADR-0043): the same scenario,
-//! step by step, through `jf_web::pro` (fed what the page's `fetch` would give) and through
+//! Jellyfesh Web's Pro codes follow the core's rules (ADR-0032 §3, ADR-0043, ADR-0054): the same
+//! scenario, step by step, through `jf_web::pro` (fed what the page's `fetch` would give) and through
 //! `jf-core` (reading a local list, or asking a local Pro server, with a test clock), and the two
 //! say the same at every step. The list and the server's answers are signed with key pairs made for
 //! the test; codes are invented. Runs on the host only.
@@ -8,16 +8,17 @@
 
 use std::io::{BufRead, BufReader, Write};
 use std::net::TcpListener;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use jf_core::{
-    CodeError, CodeProblem, CodeState, Command, Config, Core, Distribution, Event, OutputKind, ProClock,
-    ProConfig, ProSource,
+    CodeError, CodeProblem, CodeState, Command, Config, Core, Distribution, Event, MemorySecretStore,
+    OutputKind, ProClock, ProConfig, ProSource, SecretStore,
 };
 use jf_licence::check::{self, DAY_MS, EntryError, Problem};
 use jf_licence::codes::Code;
-use jf_licence::list::{self, Entry};
+use jf_licence::list::{self, Entry, EntryV2, ServerEntry};
 use jf_licence::server::{AnswerOut, Verdict};
 use jf_web::pro::{self, Pro};
 
@@ -101,6 +102,33 @@ impl Owner {
     }
 }
 
+impl Owner {
+    /// A newer list of `CODE` naming `server`, or none.
+    fn publish_naming(&mut self, server: Option<&ProServer>) -> String {
+        self.updated_ms += 60_000;
+        let code = Code::parse(CODE).unwrap();
+        let entry = EntryV2 {
+            hash: code.hash().to_hex(),
+            lock: Some(code.proof().lock().to_hex()),
+            added: "2026-12-07".into(),
+            expires_ms: None,
+            devices: Some(2),
+            removed: None,
+            note: None,
+            code: None,
+        };
+        let server = server.map(|server| ServerEntry {
+            url: server.url.clone(),
+            keys: jf_licence::public_key_text(&server.key),
+        });
+        list::sign_v2(
+            &list::payload_v2_with(1, self.updated_ms, true, server.as_ref(), &[entry]),
+            &self.secret,
+            6,
+        )
+    }
+}
+
 /// What both sides show, in one shape.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Shown {
@@ -115,6 +143,45 @@ struct Shown {
     expires_ms: Option<i64>,
     signed_in: Option<bool>,
     devices_in_use: Option<u32>,
+    /// Entering a code signs this device in.
+    signs_in: bool,
+    /// The offer to sign this device in.
+    sign_in: Option<SignIn>,
+}
+
+/// The offer to sign this device in (`ProSignIn`), but for whether it is running.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+struct SignIn {
+    until_ms: i64,
+    needed: bool,
+    prompt: bool,
+    error: Option<&'static str>,
+    devices_in_use: Option<u32>,
+    code_needed: bool,
+}
+
+fn core_error(error: CodeError) -> &'static str {
+    match error {
+        CodeError::Malformed => "malformed",
+        CodeError::NotListed => "not-listed",
+        CodeError::Offline => "offline",
+        CodeError::Unavailable => "unavailable",
+        CodeError::Invalid => "invalid",
+        CodeError::Limit => "limit",
+        CodeError::Expired => "expired",
+    }
+}
+
+fn web_error(error: EntryError) -> &'static str {
+    match error {
+        EntryError::Malformed => "malformed",
+        EntryError::NotListed => "not-listed",
+        EntryError::Offline => "offline",
+        EntryError::Unavailable => "unavailable",
+        EntryError::Invalid => "invalid",
+        EntryError::Limit => "limit",
+        EntryError::Expired => "expired",
+    }
 }
 
 fn core_shown(core: &Core) -> Shown {
@@ -143,18 +210,19 @@ fn core_shown(core: &Core) -> Shown {
             CodeProblem::Invalid => "invalid",
         }),
         check_at_launch: code.as_ref().map(|c| c.check_at_launch),
-        code_error: pro.code_error.map(|e| match e {
-            CodeError::Malformed => "malformed",
-            CodeError::NotListed => "not-listed",
-            CodeError::Offline => "offline",
-            CodeError::Unavailable => "unavailable",
-            CodeError::Invalid => "invalid",
-            CodeError::Limit => "limit",
-            CodeError::Expired => "expired",
-        }),
+        code_error: pro.code_error.map(core_error),
         expires_ms: code.as_ref().and_then(|c| c.expires_ms),
         signed_in: code.as_ref().map(|c| c.signed_in),
         devices_in_use: pro.devices_in_use,
+        signs_in: pro.signs_in,
+        sign_in: pro.sign_in.as_ref().map(|offer| SignIn {
+            until_ms: offer.until_ms,
+            needed: offer.needed,
+            prompt: offer.prompt,
+            error: offer.error.map(core_error),
+            devices_in_use: offer.devices_in_use,
+            code_needed: offer.code_needed,
+        }),
     }
 }
 
@@ -184,29 +252,43 @@ fn web_shown(pro: &Pro, now_ms: i64) -> Shown {
             Problem::Invalid => "invalid",
         }),
         check_at_launch: code.as_ref().map(|c| c.check_at_launch),
-        code_error: snapshot.code_error.map(|e| match e {
-            EntryError::Malformed => "malformed",
-            EntryError::NotListed => "not-listed",
-            EntryError::Offline => "offline",
-            EntryError::Unavailable => "unavailable",
-            EntryError::Invalid => "invalid",
-            EntryError::Limit => "limit",
-            EntryError::Expired => "expired",
-        }),
+        code_error: snapshot.code_error.map(web_error),
         expires_ms: code.as_ref().and_then(|c| c.expires_ms),
         signed_in: code.as_ref().map(|c| c.signed_in),
         devices_in_use: snapshot.devices_in_use,
+        signs_in: snapshot.signs_in,
+        sign_in: snapshot.sign_in.as_ref().map(|offer| SignIn {
+            until_ms: offer.until_ms,
+            needed: offer.needed,
+            prompt: offer.prompt,
+            error: offer.error.map(web_error),
+            devices_in_use: offer.devices_in_use,
+            code_needed: offer.code_needed,
+        }),
     }
 }
 
 /// The core side: a direct download in `dir` reading `url` with its clock at `now_ms`.
 fn start_core(dir: &std::path::Path, url: &str, public: jf_licence::PublicKey, now_ms: i64) -> Core {
+    start_core_keeping(dir, url, public, now_ms, None)
+}
+
+/// The same, with the keystore the code is kept in, if there is one (the core has none with its
+/// sources off).
+fn start_core_keeping(
+    dir: &std::path::Path,
+    url: &str,
+    public: jf_licence::PublicKey,
+    now_ms: i64,
+    secrets: Option<Arc<MemorySecretStore>>,
+) -> Core {
     let mut c = Config::new(dir.join("data"), dir.join("cache"));
+    c.sources.enabled = secrets.is_some();
+    c.sources.secrets = secrets.map(|secrets| secrets as Arc<dyn SecretStore>);
     c.output = OutputKind::Null { realtime: false };
     c.persist_session = true;
     c.restore_session = true;
     c.watch_folders = false;
-    c.sources.enabled = false;
     c.distribution = Distribution::Direct;
     c.update_url = "http://127.0.0.1:9/releases".into();
     c.pro = ProConfig {
@@ -435,6 +517,11 @@ impl Says {
 
 /// A Pro server on 127.0.0.1 that answers every POST with `says`, signed with `secret` as key 2.
 fn serve_pro(says: Says, secret: [u8; 32]) -> String {
+    serve_pro_unless(says, secret, Arc::default())
+}
+
+/// The same, which answers 503 while it is `down`.
+fn serve_pro_unless(says: Says, secret: [u8; 32], down: Arc<AtomicBool>) -> String {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
     std::thread::spawn(move || {
@@ -450,6 +537,13 @@ fn serve_pro(says: Says, secret: [u8; 32]) -> String {
             }
             let mut body = vec![0u8; length];
             let _ = std::io::Read::read_exact(&mut reader, &mut body);
+            if down.load(Ordering::SeqCst) {
+                let _ = write!(
+                    stream,
+                    "HTTP/1.1 503 Error\r\ncontent-length: 4\r\nconnection: close\r\n\r\nbusy"
+                );
+                continue;
+            }
             let request: serde_json::Value = serde_json::from_slice(&body).unwrap_or_default();
             let text = |key: &str| request[key].as_str().unwrap_or_default().to_owned();
             let (verdict, expires_ms) = *says.0.lock().unwrap();
@@ -625,4 +719,368 @@ fn with_a_server_the_web_follows_the_cores_rules_step_by_step() {
         );
         core.shutdown();
     }
+}
+
+// ---- the server the list names (ADR-0054) -----------------------------------------------------
+
+/// A Pro server of this test: where it is, its key pair, what it says and whether it is down.
+struct ProServer {
+    url: String,
+    secret: [u8; 32],
+    key: jf_licence::PublicKey,
+    says: Says,
+    down: Arc<AtomicBool>,
+}
+
+impl ProServer {
+    /// One that signs devices in, with its own key or `like` another's (the same server moved).
+    fn start(like: Option<&ProServer>) -> ProServer {
+        let (secret, key) = match like {
+            Some(other) => (other.secret, other.key),
+            None => jf_licence::generate_keypair_with_id(2),
+        };
+        let says = Says(Arc::new(Mutex::new((Verdict::Active, None))));
+        let down = Arc::new(AtomicBool::new(false));
+        ProServer {
+            url: serve_pro_unless(says.clone(), secret, down.clone()),
+            secret,
+            key,
+            says,
+            down,
+        }
+    }
+
+    fn set_down(&self, down: bool) {
+        self.down.store(down, Ordering::SeqCst);
+    }
+}
+
+/// What the page's `fetch` gives for whatever it is asked to fetch: the list, or one of `servers`.
+fn page_fetch(web: &mut Pro, served: &Served, servers: &[&ProServer]) -> Result<pro::Got, Problem> {
+    let request = web.request().expect("the page has something to fetch");
+    let Some(body) = request.body.as_deref() else {
+        let (status, body) = served.get();
+        return web.read_fetched(status, Some(&body));
+    };
+    let server = servers
+        .iter()
+        .find(|server| request.url.starts_with(&server.url))
+        .expect("a server of this test");
+    if server.down.load(Ordering::SeqCst) {
+        return web.read_fetched(503, Some("busy"));
+    }
+    let body: serde_json::Value = serde_json::from_str(body).unwrap();
+    let text = |key: &str| body[key].as_str().unwrap().to_owned();
+    let (verdict, expires_ms) = *server.says.0.lock().unwrap();
+    let answer = signed_answer(
+        &server.secret,
+        &text("nonce"),
+        &text("hash"),
+        &text("device"),
+        verdict,
+        expires_ms,
+    );
+    web.read_fetched(200, Some(&answer))
+}
+
+/// The page's visit at `at`: everything it fetches until nothing is left to.
+fn visit(web: &mut Pro, served: &Served, servers: &[&ProServer], at: i64) {
+    let mut plan = web.at_launch(at);
+    while plan != check::Plan::Nothing {
+        let got = page_fetch(web, served, servers);
+        plan = web.apply(got.as_ref().map_err(|p| *p), at);
+    }
+}
+
+/// Enter Code or Sign In This Device on the page, until it is over.
+fn finish_entry(
+    web: &mut Pro,
+    served: &Served,
+    servers: &[&ProServer],
+    at: i64,
+) -> Result<Option<String>, EntryError> {
+    loop {
+        let got = page_fetch(web, served, servers);
+        match web.entered(got.as_ref().map_err(|p| *p), at) {
+            Ok(None) => {}
+            answer => return answer,
+        }
+    }
+}
+
+#[test]
+fn a_server_the_list_names_is_offered_and_followed_in_step() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut owner = Owner::new();
+    let public = owner.public;
+    let first = ProServer::start(None);
+    let moved = ProServer::start(Some(&first));
+    let another = ProServer::start(None);
+    let servers = [&first, &moved, &another];
+    let served = Served(Arc::new(Mutex::new((200, owner.publish(&[CODE], true)))));
+    let url = serve(served.clone());
+    let page = |kept: Option<&str>| Pro::new(false, vec![public], None, kept).reading(&url);
+    let secrets = Arc::new(MemorySecretStore::new());
+    let start = |at: i64| start_core_keeping(dir.path(), &url, public, at, Some(secrets.clone()));
+    let offer = |until_ms: i64| SignIn {
+        until_ms,
+        ..SignIn::default()
+    };
+
+    // The code is entered while there is no server: nothing to sign in with.
+    let core = start(T0);
+    let mut web = page(None);
+    core.send(Command::EnterCode { code: CODE.into() });
+    web.enter(CODE).unwrap();
+    let code = finish_entry(&mut web, &served, &servers, T0).unwrap().unwrap();
+    let shown = until(&core, |s| s.active);
+    assert_eq!(web_shown(&web, T0), shown);
+    assert_eq!((shown.signs_in, shown.sign_in), (false, None));
+    core.shutdown();
+
+    /// What the person does once the launch check is over.
+    enum Does {
+        Nothing,
+        NotNow,
+        SignsIn,
+    }
+    struct Launch<'a> {
+        day: i64,
+        /// The server the list names from now on, if that changed.
+        names: Option<Option<&'a ProServer>>,
+        /// The servers that don't answer.
+        down: &'a [&'a ProServer],
+        does: Does,
+        /// What the servers that do say.
+        says: Verdict,
+        /// The state after it all, whether this device is signed in, and the offer.
+        expect: (&'static str, bool, Option<SignIn>),
+    }
+    let day = |day: i64| T0 + day * DAY_MS;
+    let launches = [
+        // The list names a server: the code works on, and the app offers to sign this device in.
+        Launch {
+            day: 1,
+            names: Some(Some(&first)),
+            down: &[],
+            does: Does::Nothing,
+            says: Verdict::Active,
+            expect: (
+                "on",
+                false,
+                Some(SignIn {
+                    prompt: true,
+                    ..offer(day(15))
+                }),
+            ),
+        },
+        Launch {
+            day: 2,
+            names: None,
+            down: &[],
+            does: Does::NotNow,
+            says: Verdict::Active,
+            expect: ("on", false, Some(offer(day(15)))),
+        },
+        // A full code: refused, and nothing else changes.
+        Launch {
+            day: 3,
+            names: None,
+            down: &[],
+            does: Does::SignsIn,
+            says: Verdict::Limit,
+            expect: (
+                "on",
+                false,
+                Some(SignIn {
+                    error: Some("limit"),
+                    devices_in_use: Some(2),
+                    ..offer(day(15))
+                }),
+            ),
+        },
+        // Fourteen days after the list named the server, Pro waits.
+        Launch {
+            day: 15,
+            names: None,
+            down: &[],
+            does: Does::Nothing,
+            says: Verdict::Active,
+            expect: (
+                "paused",
+                false,
+                Some(SignIn {
+                    needed: true,
+                    ..offer(day(15))
+                }),
+            ),
+        },
+        Launch {
+            day: 16,
+            names: None,
+            down: &[],
+            does: Does::SignsIn,
+            says: Verdict::Active,
+            expect: ("on", true, None),
+        },
+        // The server doesn't answer, and the list still names it: the check has failed.
+        Launch {
+            day: 17,
+            names: None,
+            down: &[&first],
+            does: Does::Nothing,
+            says: Verdict::Active,
+            expect: ("unchecked", true, None),
+        },
+        // It has moved: its key says it is the same one, so it is asked at once.
+        Launch {
+            day: 18,
+            names: Some(Some(&moved)),
+            down: &[&first],
+            does: Does::Nothing,
+            says: Verdict::Active,
+            expect: ("on", true, None),
+        },
+        // Another one, with its own key, in its place: offered like the first.
+        Launch {
+            day: 19,
+            names: Some(Some(&another)),
+            down: &[&first, &moved],
+            does: Does::Nothing,
+            says: Verdict::Active,
+            expect: (
+                "on",
+                false,
+                Some(SignIn {
+                    prompt: true,
+                    ..offer(day(33))
+                }),
+            ),
+        },
+        Launch {
+            day: 20,
+            names: None,
+            down: &[&first, &moved],
+            does: Does::SignsIn,
+            says: Verdict::Active,
+            expect: ("on", true, None),
+        },
+        // The owner stops using one: the list decides alone.
+        Launch {
+            day: 21,
+            names: Some(None),
+            down: &servers,
+            does: Does::Nothing,
+            says: Verdict::Active,
+            expect: ("on", false, None),
+        },
+    ];
+    let mut kept = web.kept();
+    for launch in launches {
+        let at = day(launch.day);
+        if let Some(server) = launch.names {
+            served.set(200, owner.publish_naming(server));
+        }
+        for server in servers {
+            server.says.set(launch.says, None);
+            server.set_down(launch.down.iter().any(|down| down.url == server.url));
+        }
+        let core = start(at);
+        let mut web = page(Some(&kept));
+        visit(&mut web, &served, &servers, at);
+        let want = web_shown(&web, at);
+        assert_eq!(
+            until(&core, |s| *s == want),
+            want,
+            "the launch on day {}",
+            launch.day
+        );
+        match launch.does {
+            Does::Nothing => {}
+            Does::NotNow => {
+                core.send(Command::PutOffSignIn);
+                web.put_off_sign_in();
+            }
+            Does::SignsIn => {
+                core.send(Command::SignInDevice);
+                assert!(web.sign_in(Some(&code)));
+                let _ = finish_entry(&mut web, &served, &servers, at);
+            }
+        }
+        let want = web_shown(&web, at);
+        let (state, signed_in, offered) = launch.expect;
+        assert_eq!(
+            (want.state, want.signed_in, want.sign_in.clone()),
+            (Some(state), Some(signed_in), offered),
+            "the web on day {}",
+            launch.day
+        );
+        assert_eq!(until(&core, |s| *s == want), want, "on day {}", launch.day);
+        kept = web.kept();
+        kept_alike(dir.path(), &kept, launch.day);
+        core.shutdown();
+    }
+
+    // A code entered where only the list knows the server: it waits, with Pro off, until the person
+    // signs this device in.
+    let at = day(22);
+    served.set(200, owner.publish_naming(Some(&another)));
+    another.set_down(false);
+    let core = start(at);
+    let mut web = page(Some(&kept));
+    visit(&mut web, &served, &servers, at);
+    core.send(Command::RemoveCode);
+    web.remove();
+    until(&core, |s| s.state.is_none());
+    core.shutdown();
+    // (An install that has never read a list.)
+    std::fs::remove_file(dir.path().join("data/pro-code.json")).unwrap();
+    let core = start(at);
+    let mut web = page(None);
+    core.send(Command::EnterCode { code: CODE.into() });
+    web.enter(CODE).unwrap();
+    assert_eq!(
+        finish_entry(&mut web, &served, &servers, at),
+        Ok(Some(code.clone()))
+    );
+    let want = web_shown(&web, at);
+    assert_eq!(
+        (want.active, want.state, want.sign_in.clone()),
+        (
+            false,
+            Some("paused"),
+            Some(SignIn {
+                needed: true,
+                prompt: true,
+                ..offer(at)
+            })
+        )
+    );
+    assert_eq!(until(&core, |s| *s == want), want, "a new code waits");
+    core.send(Command::SignInDevice);
+    assert!(web.sign_in(Some(&code)));
+    finish_entry(&mut web, &served, &servers, at).unwrap();
+    let want = web_shown(&web, at);
+    assert!(want.active && want.signed_in == Some(true) && want.sign_in.is_none());
+    assert_eq!(until(&core, |s| *s == want), want, "signed in");
+    core.shutdown();
+}
+
+/// Waits until the core in `dir` has saved what the page `kept`. The two installs have their own
+/// device ids; everything else is the same.
+fn kept_alike(dir: &std::path::Path, kept: &str, day: i64) {
+    let without_id = |kept: check::Kept| check::Kept {
+        device_id: None,
+        ..kept
+    };
+    let theirs = without_id(serde_json::from_str(kept).unwrap());
+    let saved = || -> Option<check::Kept> {
+        let bytes = std::fs::read(dir.join("data/pro-code.json")).ok()?;
+        serde_json::from_slice(&bytes).ok().map(without_id)
+    };
+    let end = Instant::now() + Duration::from_secs(30);
+    while saved().as_ref() != Some(&theirs) && Instant::now() < end {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert_eq!(saved(), Some(theirs), "what was kept on day {day}");
 }

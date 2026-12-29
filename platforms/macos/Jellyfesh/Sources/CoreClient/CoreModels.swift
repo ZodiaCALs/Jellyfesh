@@ -1393,6 +1393,25 @@ struct ProCodeInfo: Hashable, Sendable {
     var signedIn: Bool = false
 }
 
+/// The offer to sign this Mac in with the Jellyfesh Pro server (`ProSignIn`, ADR-0054): there is one, and
+/// this Mac isn't signed in with it. Nothing is sent to it before `signInDevice`.
+struct ProSignInInfo: Hashable, Sendable {
+    /// When Pro pauses unless this Mac signs in, ms since the epoch.
+    var untilMs: Int64
+    /// Pro is paused until this Mac signs in.
+    var needed: Bool
+    /// The person hasn't seen the offer: show it now, by itself (Not Now is `putOffSignIn`).
+    var prompt: Bool
+    /// The sign-in is running: Sign In This Device reads "Signing In…".
+    var signingIn: Bool = false
+    /// Why the last try didn't sign this Mac in, worded as Enter Code's.
+    var refusal: CodeRefusal? = nil
+    /// With `refusal` `.limit`: how many devices the code is signed in on.
+    var devicesInUse: UInt32? = nil
+    /// The code isn't in the keychain any more: open Enter Code, which signs this Mac in.
+    var codeNeeded: Bool = false
+}
+
 /// The `Pro` slice.
 struct ProState: Hashable, Sendable {
     var version: UInt64
@@ -1413,6 +1432,8 @@ struct ProState: Hashable, Sendable {
     var devicesInUse: UInt32? = nil
     /// Entering a code signs this Mac in with the Jellyfesh Pro server: Settings says what is sent.
     var signsIn: Bool = false
+    /// The offer to sign this Mac in with it (ADR-0054), while there is one.
+    var signIn: ProSignInInfo? = nil
 
     static let inactive = ProState(version: 0, active: false, origin: .none, preview: false, stores: [], codes: true,
                                    code: nil, entering: false, codeRefusal: nil)
@@ -2227,6 +2248,10 @@ enum CoreCommand: Equatable, Sendable {
     case removeCode
     /// Check Again.
     case checkCode
+    /// Sign In This Device (ADR-0054): with the code kept on this Mac; a refusal is `ProSignInInfo.refusal`.
+    case signInDevice
+    /// Not Now: the offer to sign this Mac in was seen, and isn't shown by itself again.
+    case putOffSignIn
     case checkForUpdates
     // Discover, details, comments
     case discover(source: String)

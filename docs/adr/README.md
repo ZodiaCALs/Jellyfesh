@@ -60,6 +60,7 @@ holds the pinned versions.
 | [0050](0050-page-layouts.md) | Page layouts: the top bar with the search field, the icon rail, and a compact Home | Your v0.1.2 "more main page layout options" request: the top bar, the icon rail and the compact Home | Accepted |
 | [0051](0051-lyrics-stay-still.md) | Lyrics that stay still: one layout for each line, one rule for pauses, a click to jump, and Gradual Change | Your v0.1.2 lyrics requests: the layout fix, jumping on a click, and "everything softly" as one switch | Accepted |
 | [0052](0052-shortcut-keys.md) | Shortcut keys: the person's own, recorded in Customize | Your v0.1.2 "allow customize Shortcut key in the plugin" request | Accepted |
+| [0054](0054-pro-sessions-and-the-control-panel.md) | Sessions of every Pro code, a server the signed list names, asking before a device signs in, and the control panel as an app | Your v0.1.2 "i want to know the loggin session of each code" and "make the control panel more beautiful" requests; the server on your Cloudflare account | Accepted |
 
 The service-by-service findings behind 0010–0012 are in
 [`../sources-report.md`](../sources-report.md).

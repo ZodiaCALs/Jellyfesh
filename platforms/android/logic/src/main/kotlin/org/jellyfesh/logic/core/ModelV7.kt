@@ -87,6 +87,27 @@ data class ProCodeStatus(
     val signedIn: Boolean = false,
 )
 
+/**
+ * The offer to sign this device in with the Jellyfesh Pro server (ADR-0054): there is one, and this device isn't
+ * signed in with it. Nothing is sent to it before [Command.SignInDevice].
+ */
+data class ProSignIn(
+    /** When Pro pauses unless this device signs in, ms since the epoch. */
+    val untilMs: Long,
+    /** Pro is paused until this device signs in. */
+    val needed: Boolean,
+    /** The person hasn't seen the offer: show it now, by itself (Not Now is [Command.PutOffSignIn]). */
+    val prompt: Boolean,
+    /** The sign-in is running: Sign In This Device reads "Signing In…". */
+    val signingIn: Boolean,
+    /** Why the last try didn't sign this device in, worded as Enter Code's. */
+    val error: CodeError?,
+    /** With [error] Limit: how many devices the code is signed in on. */
+    val devicesInUse: Long?,
+    /** The code isn't in the keystore any more: open Enter Code, which signs this device in. */
+    val codeNeeded: Boolean,
+)
+
 /** The Pro slice. */
 data class ProSnapshot(
     val version: Long,
@@ -108,6 +129,8 @@ data class ProSnapshot(
     val devicesInUse: Long? = null,
     /** Entering a code signs this device in with the Jellyfesh Pro server: Settings says what is sent. */
     val signsIn: Boolean = false,
+    /** The offer to sign this device in with it (ADR-0054), while there is one. */
+    val signIn: ProSignIn? = null,
 ) {
     companion object {
         val Inactive = ProSnapshot(0, false, ProSource.None, false, emptyList(), true, null, false, null)

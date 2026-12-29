@@ -484,6 +484,8 @@ pub fn commands() -> Vec<jf::Command> {
         },
         RemoveCode,
         CheckCode,
+        SignInDevice,
+        PutOffSignIn,
         CheckForUpdates,
         Discover {
             source: "library".into(),
@@ -1257,6 +1259,20 @@ pub fn pro() -> jf::ProSnapshot {
         code_error: Some(jf::CodeError::NotListed),
         devices_in_use: None,
         signs_in: false,
+        sign_in: None,
+    }
+}
+
+/// The offer to sign this device in, seen for the first time (ADR-0054).
+pub fn sign_in() -> jf::ProSignIn {
+    jf::ProSignIn {
+        until_ms: 1_800_057_600_000,
+        needed: false,
+        prompt: true,
+        signing_in: false,
+        error: None,
+        devices_in_use: None,
+        code_needed: false,
     }
 }
 
@@ -2285,6 +2301,49 @@ pub fn events() -> Vec<jf::Event> {
             }),
             code_error: Some(jf::CodeError::Expired),
             signs_in: true,
+            ..pro()
+        })),
+        // A device whose code was entered before the owner's list named a Pro server (ADR-0054):
+        // offered to sign in; paused until it does, and refused at the code's limit; signing in with
+        // a code that has to be entered again.
+        Pro(Arc::new(jf::ProSnapshot {
+            code: Some(jf::ProCodeStatus {
+                until_ms: None,
+                problem: None,
+                ..pro_code(jf::CodeState::On)
+            }),
+            code_error: None,
+            signs_in: true,
+            sign_in: Some(sign_in()),
+            ..pro()
+        })),
+        Pro(Arc::new(jf::ProSnapshot {
+            active: false,
+            source: jf::ProSource::None,
+            code: Some(jf::ProCodeStatus {
+                until_ms: None,
+                problem: None,
+                ..pro_code(jf::CodeState::Paused)
+            }),
+            code_error: None,
+            signs_in: true,
+            sign_in: Some(jf::ProSignIn {
+                needed: true,
+                prompt: false,
+                error: Some(jf::CodeError::Limit),
+                devices_in_use: Some(3),
+                ..sign_in()
+            }),
+            ..pro()
+        })),
+        Pro(Arc::new(jf::ProSnapshot {
+            code_error: None,
+            signs_in: true,
+            sign_in: Some(jf::ProSignIn {
+                signing_in: true,
+                code_needed: true,
+                ..sign_in()
+            }),
             ..pro()
         })),
         Update(Arc::new(update())),

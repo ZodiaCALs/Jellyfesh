@@ -409,6 +409,7 @@ impl Shared {
                     code_error: None,
                     devices_in_use: None,
                     signs_in: false,
+                    sign_in: None,
                 }),
                 update: Arc::new(crate::types::UpdateSnapshot {
                     version: 0,
@@ -626,7 +627,7 @@ impl Actor {
         let code_jobs = crate::pro::spawn(
             config.pro.codes_url.clone(),
             config.pro.keys.clone(),
-            crate::pro::Server::for_config(&config.pro, &config.device),
+            crate::pro::described(&config.device),
             sources.secret_store(),
             tx.clone(),
         )
@@ -1481,6 +1482,14 @@ impl Actor {
             Command::CheckCode => {
                 let read = self.pro.check_now().map_err(|e| CoreError::Other(e.into()))?;
                 self.pro_settled(read);
+            }
+            Command::SignInDevice => {
+                let read = self.pro.sign_in(id).map_err(CoreError::Other)?;
+                self.pro_settled(read);
+            }
+            Command::PutOffSignIn => {
+                self.pro.put_off_sign_in();
+                self.publish_pro();
             }
             Command::CheckForUpdates => self.check_for_updates()?,
             Command::Discover { source } => self.discover(id, source, false)?,

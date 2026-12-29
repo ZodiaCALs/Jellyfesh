@@ -116,6 +116,8 @@ namespace Jellyfesh.Ffi;
 [JsonSerializable(typeof(Command.EnterCode), TypeInfoPropertyName = "CommandEnterCode")]
 [JsonSerializable(typeof(Command.RemoveCode), TypeInfoPropertyName = "CommandRemoveCode")]
 [JsonSerializable(typeof(Command.CheckCode), TypeInfoPropertyName = "CommandCheckCode")]
+[JsonSerializable(typeof(Command.SignInDevice), TypeInfoPropertyName = "CommandSignInDevice")]
+[JsonSerializable(typeof(Command.PutOffSignIn), TypeInfoPropertyName = "CommandPutOffSignIn")]
 [JsonSerializable(typeof(Command.CheckForUpdates), TypeInfoPropertyName = "CommandCheckForUpdates")]
 [JsonSerializable(typeof(Command.Discover), TypeInfoPropertyName = "CommandDiscover")]
 [JsonSerializable(typeof(Command.Details), TypeInfoPropertyName = "CommandDetails")]
