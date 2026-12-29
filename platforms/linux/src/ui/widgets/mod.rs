@@ -3,12 +3,13 @@
 //! glyph, lyric lines and their column, the motion bin, the fade bin, large
 //! titles over lists, Appearance's swatches and previews, QR codes, and
 //! layouts: a child kept whole, a row that lets a part go, a row that wraps
-//! its control under its text, chips that wrap as words do, and equal
-//! columns that can go narrower than their children.
+//! its control under its text, chips that wrap as words do, equal columns
+//! that can go narrower than their children, and Home's compact columns.
 
 pub mod art;
 pub mod barcolumns;
 pub mod buttons;
+pub mod compactgrid;
 pub mod evencolumns;
 pub mod fade;
 pub mod flow;

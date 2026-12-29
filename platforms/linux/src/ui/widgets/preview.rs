@@ -383,6 +383,11 @@ pub enum Picture {
     Fluid,
     /// A glass panel over colour, at the preview's transparency.
     Glass,
+    /// The places in the panel at the side, in the bar at the top, or in the
+    /// rail of icons (ADR-0050).
+    Sidebar,
+    TopBar,
+    Rail,
 }
 
 mod pv {
@@ -523,6 +528,9 @@ impl Preview {
             Picture::Artwork | Picture::BlurredCover | Picture::Misty | Picture::Fluid => {
                 self.now_playing(snapshot, dw, dh);
             }
+            Picture::Sidebar | Picture::TopBar | Picture::Rail => {
+                self.navigation(snapshot, &colors(dark_now(), None), dw, dh);
+            }
             Picture::Glass => {}
         }
         snapshot.restore();
@@ -571,6 +579,60 @@ impl Preview {
             3.5,
             &pick(c, "accent.accent"),
         );
+    }
+
+    /// A tiny window with its places where the layout has them, and covers in
+    /// the rest.
+    fn navigation(&self, snapshot: &gtk::Snapshot, c: &Colors, w: f32, h: f32) {
+        snapshot.append_color(&pick(c, "field.sky"), &graphene::Rect::new(0.0, 0.0, w, h));
+        let picture = self.imp().picture.get();
+        let (panel, ink) = (pick(c, "glass.cloud"), pick(c, "ink.ink-30"));
+        let accent = pick(c, "accent.accent");
+        let bar = |x: f32, y: f32, width: f32, height: f32, radius: f32, color: &gdk::RGBA| {
+            fill(snapshot, graphene::Rect::new(x, y, width, height), radius, color);
+        };
+        // The panel 5 px from the window's edges, and where the covers begin.
+        let (left, top) = match picture {
+            Picture::TopBar => {
+                bar(5.0, 5.0, w - 10.0, 15.0, 7.5, &panel);
+                // The places, the one shown filled, and the field at the end.
+                for i in 0..4 {
+                    let color = if i == 0 { &accent } else { &ink };
+                    bar(10.0 + i as f32 * 12.0, 10.0, 9.0, 5.0, 2.5, color);
+                }
+                bar(w - 38.0, 9.5, 27.0, 6.0, 3.0, &pick(c, "ink.ink-10"));
+                (5.0, 26.0)
+            }
+            Picture::Rail => {
+                bar(5.0, 5.0, 14.0, h - 10.0, 7.0, &panel);
+                for i in 0..5 {
+                    let color = if i == 0 { &accent } else { &ink };
+                    bar(9.5, 11.0 + i as f32 * 9.0, 5.0, 5.0, 2.5, color);
+                }
+                (25.0, 5.0)
+            }
+            _ => {
+                bar(5.0, 5.0, 31.0, h - 10.0, 7.0, &panel);
+                for i in 0..5 {
+                    let color = if i == 0 { &accent } else { &ink };
+                    let width = if i % 2 == 0 { 18.0 } else { 14.0 };
+                    bar(10.0, 11.0 + i as f32 * 9.0, width, 4.0, 2.0, color);
+                }
+                (42.0, 5.0)
+            }
+        };
+        // As many covers side by side as the room takes, to its end.
+        let cover = pick(c, "ink.ink-10");
+        let (gap, room) = (5.0, w - 5.0 - left);
+        let columns = ((room + gap) / (18.0 + gap)).round();
+        let side = (room + gap) / columns - gap;
+        let mut y = top;
+        while y < h {
+            for i in 0..columns as i32 {
+                bar(left + i as f32 * (side + gap), y, side, side, 4.0, &cover);
+            }
+            y += side + gap;
+        }
     }
 
     /// Now Playing in the chosen background style.

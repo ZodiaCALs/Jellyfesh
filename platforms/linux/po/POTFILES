@@ -24,6 +24,7 @@ src/ui/miniwindow.rs
 src/ui/mod.rs
 src/ui/models.rs
 src/ui/mpris.rs
+src/ui/navigation.rs
 src/ui/network.rs
 src/ui/nowplaying/comments.rs
 src/ui/nowplaying/fluid.rs
@@ -58,12 +59,14 @@ src/ui/sources_ui.rs
 src/ui/state.rs
 src/ui/style.rs
 src/ui/thumbs.rs
+src/ui/topbar.rs
 src/ui/transport.rs
 src/ui/trialbar.rs
 src/ui/welcome.rs
 src/ui/widgets/art.rs
 src/ui/widgets/barcolumns.rs
 src/ui/widgets/buttons.rs
+src/ui/widgets/compactgrid.rs
 src/ui/widgets/evencolumns.rs
 src/ui/widgets/fade.rs
 src/ui/widgets/flow.rs

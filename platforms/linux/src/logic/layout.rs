@@ -380,9 +380,79 @@ pub fn art_within(side: i32, height: i32, chrome: i32, least: i32) -> i32 {
     side.min(height - chrome).max(least)
 }
 
+/// Home's Compact sections (ADR-0050): columns at least this wide, this far
+/// apart, with at most this many rows.
+pub const COMPACT_COLUMN_MIN: i32 = 260;
+pub const COMPACT_GAP: i32 = 12;
+pub const COMPACT_ROWS: usize = 4;
+/// The most items a section can show: three columns on the widest page, whose
+/// content is 1,036 px wide.
+pub const COMPACT_ITEMS: usize = 12;
+
+/// How a Compact section lays `count` items out in `width` px.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CompactGrid {
+    pub columns: usize,
+    pub rows: usize,
+    /// How many of the items show; the rest have no room.
+    pub shown: usize,
+    pub column_width: i32,
+}
+
+impl CompactGrid {
+    /// As many columns as fit, filled one after the other, in as few rows as
+    /// that takes.
+    pub fn new(width: i32, count: usize) -> CompactGrid {
+        let columns = ((width + COMPACT_GAP) / (COMPACT_COLUMN_MIN + COMPACT_GAP)).max(1);
+        let column_width = ((width - (columns - 1) * COMPACT_GAP) / columns).max(0);
+        let columns = columns as usize;
+        let shown = count.min(columns * COMPACT_ROWS);
+        CompactGrid {
+            columns,
+            rows: shown.div_ceil(columns),
+            shown,
+            column_width,
+        }
+    }
+
+    /// The column and row of item `index`.
+    pub fn cell(&self, index: usize) -> (usize, usize) {
+        let rows = self.rows.max(1);
+        (index / rows, index % rows)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_compact_section_fills_its_columns_one_after_the_other() {
+        // The widest page: three columns of four.
+        let wide = CompactGrid::new(1_036, 20);
+        assert_eq!((wide.columns, wide.rows, wide.shown), (3, 4, 12));
+        assert_eq!(wide.shown, COMPACT_ITEMS);
+        assert!(wide.column_width >= COMPACT_COLUMN_MIN);
+        assert_eq!(
+            [wide.cell(0), wide.cell(3), wide.cell(4)],
+            [(0, 0), (0, 3), (1, 0)]
+        );
+        // As many columns as fit, each at least 260 px.
+        assert_eq!(CompactGrid::new(803, 20).columns, 2);
+        assert_eq!(CompactGrid::new(804, 20).columns, 3);
+        assert_eq!(CompactGrid::new(804, 20).column_width, 260);
+        // Few items take as few rows as they need, in every column.
+        let few = CompactGrid::new(804, 5);
+        assert_eq!((few.rows, few.shown), (2, 5));
+        assert_eq!(few.cell(4), (2, 0));
+        // A phone: one column, four rows.
+        let phone = CompactGrid::new(328, 10);
+        assert_eq!((phone.columns, phone.rows, phone.shown), (1, 4, 4));
+        assert_eq!(phone.column_width, 328);
+        // Nothing to show, and no room yet.
+        assert_eq!(CompactGrid::new(804, 0).rows, 0);
+        assert_eq!(CompactGrid::new(0, 3).column_width, 0);
+    }
 
     #[test]
     fn the_bars_lines_grow_to_280_before_the_transport_grows() {

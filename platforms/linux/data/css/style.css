@@ -464,6 +464,72 @@ window.jf-window .sidebar-panel list.nav-foot > row.nav-item:last-child {
   margin-bottom: 0;
 }
 
+/* The Icon Rail (ADR-0050): the same panel, 68 px wide, its rows targets of
+ * 44 px with the icon alone. */
+window.jf-window .sidebar-panel.rail .brand {
+  padding: 0 0 {{space.s6}};
+}
+
+window.jf-window .sidebar-panel.rail list.navigation-sidebar > row.nav-item {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+
+window.jf-window .sidebar-panel.rail separator.nav-gap {
+  margin: {{space.s2}} {{space.s2}} 11px;
+}
+
+/* The Top Bar (ADR-0050; ui/topbar.rs): the sidebar's glass and corners along
+ * the window's top, 56 px high and 12 px from its edges. */
+window.jf-window .nav-bar {
+  min-height: 56px;
+  margin: {{space.s3}} {{space.s3}} 0;
+  padding: 0 {{space.s3}};
+  border-radius: {{radius.r-2xl}};
+  background-color: {{glass.cloud}};
+}
+
+/* The sidebar's shadow-1 has a layer 36 px smaller than what casts it, which
+ * GTK's GL renderers draw in blocks under panels as thin as these two: the
+ * same softness from a layer near their own size. */
+window.jf-window .nav-bar,
+window.jf-window .sidebar-panel.rail {
+  box-shadow: inset 0 0 0 1px {{glass.glass-edge}}, 0 5px 16px -4px alpha({{elevation.scrim}}, 0.3);
+}
+
+window.jf-window .nav-bar .brand-icon {
+  border-radius: 9px;
+}
+
+/* A place: a capsule with its icon and name, or with the icon alone a
+ * circle; filled while it is the one shown. */
+button.nav-capsule {
+  min-width: 20px;
+  min-height: 36px;
+  padding: 0 {{space.s2}};
+  background-color: transparent;
+  box-shadow: none;
+  color: {{ink.ink-70}};
+  font-size: 13.5px;
+  font-weight: 500;
+  transition: background-color {{motion.dur-1}} {{motion.ease-fluid}}, color {{motion.dur-1}} {{motion.ease-fluid}};
+}
+
+button.nav-capsule:hover {
+  background-color: {{line.fill-hover}};
+  color: {{ink.ink-90}};
+}
+
+button.nav-capsule:active {
+  background-color: {{line.fill-press}};
+}
+
+button.nav-capsule.current {
+  background-color: {{accent.accent-soft}};
+  color: {{accent.accent-text}};
+}
+
 /* ---- Menus and popovers: the Panel Material (v0.0.10) ---------------- */
 
 /* Menus, popovers, the quality menu and Devices open on the Panel Material
@@ -679,6 +745,11 @@ window.jf-window .settings-section list.boxed-list > row:not(:last-child) {
   font-size: 13px;
   color: {{ink.ink-70}};
   opacity: 1;
+}
+
+.settings-section .block-help {
+  font-size: 13px;
+  color: {{ink.ink-70}};
 }
 
 /* Search's tabs, in the page's gutters. */
@@ -1308,6 +1379,36 @@ button.row-button.on:hover {
   color: {{ink.ink-30}};
 }
 
+/* A row of Home's Compact layout (ADR-0050): a button around the cover, the
+ * title over the artist, and a song's length. */
+button.compact-row {
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border-radius: {{radius.r-md}};
+  background-color: transparent;
+  box-shadow: none;
+  font-weight: normal;
+  transition: background-color {{motion.dur-1}} {{motion.ease-fluid}};
+}
+
+button.compact-row:hover {
+  background-color: {{line.fill}};
+}
+
+button.compact-row .list-row {
+  padding: 0 {{space.s2}};
+}
+
+button.compact-row button.row-play-button.over-art {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+button.compact-row:focus-visible button.row-play-button {
+  opacity: 1;
+}
+
 listview.track-list,
 listview.queue-list,
 list.track-box {
@@ -1796,6 +1897,13 @@ button.desktop-lyrics-control:active {
   background-color: {{accent.accent-soft}};
   color: {{ink.ink-90}};
   border-bottom: 1px solid {{line.line-soft}};
+}
+
+/* Under the Top Bar it floats as that does. */
+window.with-top-bar .trial-bar {
+  margin: {{space.s3}} {{space.s3}} 0;
+  border: none;
+  border-radius: {{radius.r-xl}};
 }
 
 .trial-bar .trial-note {

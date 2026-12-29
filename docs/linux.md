@@ -55,6 +55,30 @@ a size; `data/css/style.css`, "Buttons", draws them all.
   height.
 * The tests in `buttons.rs` hold the sheet to the design's numbers.
 
+## Page layouts (v0.1.2, ADR-0050)
+
+Settings › Appearance › Layout: where the places are in a window 761 px or
+wider (`Settings::navigation`), and how Home is laid out
+(`Settings::home_layout`). Both are tried looks.
+
+* **`src/ui/navigation.rs`** has the three views of the places: the sidebar
+  panel, the Icon Rail (the same panel, icons alone) and the Top Bar
+  (`topbar.rs`). The window keeps one of them in a bin beside or above the
+  pages; the phone layout hides the bin. `logic/nav.rs` has the places, their
+  order and how the bar shares its width.
+* **The Top Bar** is a `GtkWindowHandle`, so it moves the window, with
+  `GtkWindowControls` at both ends: the desktop's setting says which has the
+  buttons. The pages' header bars then have only their own (Back, Sort,
+  Refresh) and go when they have none.
+* **One search field.** The bar's and Search's own hold the same words
+  (`pages/search.rs`), and only the bar's shows: typing in it opens Search.
+  Ctrl+F puts the focus in it, Escape clears it, and again goes back.
+* In the narrowest windows that have the bar (761 to about 860 px with three
+  window buttons) the field gets less than its 200 px.
+* **Compact Home**: `widgets/compactgrid.rs`, laid out by `layout::CompactGrid`.
+* To try one from a script: `gapplication action org.jellyfesh.Jellyfesh command
+  "'navigation:top-bar'"` (`sidebar`, `rail`), `"'home-layout:compact'"`.
+
 ## The Flatpak's permissions
 
 `platforms/linux/packaging/org.jellyfesh.Jellyfesh.json` asks for:

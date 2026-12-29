@@ -80,6 +80,9 @@ pub struct RowStyle {
     pub more: bool,
     pub remove: Removal,
     pub drag: bool,
+    /// A row of Home's Compact layout (ADR-0050): a larger cover, the artist
+    /// alone under the title, and Play on an album's cover too.
+    pub compact: bool,
 }
 
 impl RowStyle {
@@ -90,6 +93,7 @@ impl RowStyle {
         more: true,
         remove: Removal::None,
         drag: false,
+        compact: false,
     };
     /// An album's own page: numbered, without the album.
     pub const ALBUM_TRACK: RowStyle = RowStyle {
@@ -99,6 +103,7 @@ impl RowStyle {
         more: true,
         remove: Removal::None,
         drag: false,
+        compact: false,
     };
     /// A numbered list of songs from many albums (a chart).
     pub const CHART: RowStyle = RowStyle {
@@ -112,6 +117,7 @@ impl RowStyle {
         more: true,
         remove: Removal::None,
         drag: false,
+        compact: false,
     };
     pub const PLAYLIST: RowStyle = RowStyle {
         leading: Leading::Art,
@@ -120,6 +126,7 @@ impl RowStyle {
         more: true,
         remove: Removal::None,
         drag: false,
+        compact: false,
     };
     pub const QUEUE: RowStyle = RowStyle {
         leading: Leading::Art,
@@ -128,6 +135,12 @@ impl RowStyle {
         more: true,
         remove: Removal::Queue,
         drag: true,
+        compact: false,
+    };
+    pub const COMPACT: RowStyle = RowStyle {
+        more: false,
+        compact: true,
+        ..RowStyle::PLAYLIST
     };
     pub const PLAYLIST_ENTRY: RowStyle = RowStyle {
         leading: Leading::Art,
@@ -136,6 +149,7 @@ impl RowStyle {
         more: true,
         remove: Removal::Playlist,
         drag: true,
+        compact: false,
     };
 }
 
@@ -177,6 +191,8 @@ mod imp {
         pub remove: RefCell<Option<gtk::Button>>,
         pub item: RefCell<Option<(Item, glib::SignalHandlerId)>>,
         pub on_remove: RefCell<Option<Handler>>,
+        /// What the play button does outside a list (a compact row).
+        pub on_play: RefCell<Option<Handler>>,
         /// In a list view: the list item it shows, whose position the play
         /// button activates.
         pub list_item: RefCell<Option<glib::WeakRef<gtk::ListItem>>>,
@@ -266,8 +282,9 @@ impl ListRow {
         ));
         match style.leading {
             Leading::Art => {
-                let art = Art::new(40, jf_tokens::artwork::RADIUS_LIST);
-                art.set_size_request(40, 40);
+                let side = if style.compact { 44 } else { 40 };
+                let art = Art::new(side, jf_tokens::artwork::RADIUS_LIST);
+                art.set_size_request(side, side);
                 art.set_valign(gtk::Align::Center);
                 art.set_hexpand(false);
                 // The playing row's level glyph and the play button sit on a
@@ -452,6 +469,11 @@ impl ListRow {
         *self.imp().on_remove.borrow_mut() = Some(handler);
     }
 
+    /// What the play button does in a row outside a list.
+    pub fn set_on_play(&self, handler: Handler) {
+        *self.imp().on_play.borrow_mut() = Some(handler);
+    }
+
     /// The list item a list view shows the row in (its play button then
     /// activates that position).
     pub fn set_list_item(&self, item: &gtk::ListItem) {
@@ -462,6 +484,11 @@ impl ListRow {
     /// plays from it, opens it, or jumps to it in the queue. Its list
     /// decides, as for any activation.
     fn activate_row(&self) {
+        let play = self.imp().on_play.borrow().clone();
+        if let (Some(play), Some(data)) = (play, self.data()) {
+            play(&data);
+            return;
+        }
         if let Some(row) = self.parent().and_downcast::<gtk::ListBoxRow>() {
             row.activate();
             return;
@@ -511,6 +538,7 @@ impl ListRow {
         imp.text.set_title(d.map_or("", |d| d.title.as_str()));
         match d.and_then(|d| Some((d, d.names.as_ref()?))) {
             Some((d, names)) if style.heart => self.show_names(d, names, style.album),
+            Some((_, names)) if style.compact => imp.text.set_plain_line(&names.artist),
             _ => imp.text.set_plain_line(d.map_or("", |d| d.subtitle.as_str())),
         }
         let detail = d.map_or("", |d| d.detail.as_str());
@@ -570,8 +598,12 @@ impl ListRow {
         if let Some(m) = imp.downloaded.borrow().as_ref() {
             m.set_visible(d.is_some_and(|d| d.downloaded));
         }
-        imp.plays
-            .set(d.is_some_and(|d| row_plays(d.track.is_some(), d.playable, d.source.as_deref())));
+        imp.plays.set(d.is_some_and(|d| {
+            row_plays(d.track.is_some(), d.playable, d.source.as_deref())
+                || (style.compact
+                    && card_plays(item_kind(d), d.playable)
+                    && actions::collection_of(d).is_some())
+        }));
         let title = d.map_or("", |d| d.title.as_str());
         if let Some(play) = imp.play.borrow().as_ref() {
             let label = trf("Play {title}", &[("title", title)]);

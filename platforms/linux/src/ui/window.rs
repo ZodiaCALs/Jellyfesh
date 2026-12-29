@@ -1,8 +1,8 @@
 //! The main window, laid out as Jellyfesh Web (ADR-0023): from 761 px wide
-//! the floating sidebar panel (the wordmark, the library's places, a
-//! separator, Search and Sources, then Open Files… and Settings at its
-//! foot) beside the pages; up to 760 px the pages over the whole width with
-//! the phone tabs floating at the bottom. The section and detail pages are
+//! the places beside or above the pages (`ui::navigation`: the floating
+//! sidebar panel, the Icon Rail or the Top Bar, ADR-0050); up to 760 px the
+//! pages over the whole width with the phone tabs floating at the bottom.
+//! The section and detail pages are
 //! in a navigation view; Settings is one of its pages. The player floats
 //! over every page (the capsule under 900 px, the player bar from 900 px)
 //! and hides while Now Playing covers everything. The pages fade out just
@@ -25,6 +25,7 @@ use crate::logic::motion::{Transition, plan};
 use crate::logic::nav::{self, Tab};
 use crate::ui::i18n::{tr, trc};
 use crate::ui::models::ItemData;
+use crate::ui::navigation::{Navigation, look_places};
 use crate::ui::nowplaying::{NowPlaying, Tab as NowPlayingTab};
 use crate::ui::state::{App, Change, app, try_app};
 use crate::ui::widgets::fade::FadeBin;
@@ -33,23 +34,7 @@ use crate::ui::widgets::motion::MotionBin;
 use crate::ui::{actions, miniplayer, pages, playerbar};
 
 pub use crate::logic::nav::Section;
-
-/// A section's name, as the sidebar and the phone tabs show it.
-pub fn title(section: Section) -> String {
-    match section {
-        Section::Home => trc("sidebar", "Home"),
-        Section::ForYou => trc("sidebar", "For You"),
-        Section::Albums => trc("sidebar", "Albums"),
-        Section::Artists => trc("sidebar", "Artists"),
-        Section::Songs => trc("sidebar", "Songs"),
-        Section::Playlists => trc("sidebar", "Playlists"),
-        Section::Favourites => trc("sidebar", "Favourites"),
-        Section::Downloads => trc("sidebar", "Downloads"),
-        Section::Search => trc("sidebar", "Search"),
-        Section::Sources => trc("sidebar", "Sources"),
-        Section::Settings => trc("sidebar", "Settings"),
-    }
-}
+pub use crate::ui::navigation::title;
 
 fn tab_title(tab: Tab) -> String {
     match tab {
@@ -58,56 +43,6 @@ fn tab_title(tab: Tab) -> String {
         Tab::Search => title(Section::Search),
         Tab::Sources => title(Section::Sources),
         Tab::Settings => title(Section::Settings),
-    }
-}
-
-/// The look's places (ADR-0020), from the core: all eight while it is not
-/// customized.
-fn look_places() -> Vec<jf_core::Place> {
-    try_app().map_or_else(
-        || crate::logic::look::sidebar(&jf_core::LookSnapshot::defaults(0)),
-        |a| crate::logic::look::sidebar(&a.look.borrow()),
-    )
-}
-
-/// A row of the sidebar panel: its glyph and name.
-fn nav_row(tag: &str, glyph: &str, label: &str) -> gtk::ListBoxRow {
-    let b = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-    b.append(&Glyph::new(glyph, 20));
-    let text = gtk::Label::new(Some(label));
-    text.set_xalign(0.0);
-    text.set_ellipsize(gtk::pango::EllipsizeMode::End);
-    b.append(&text);
-    let row = gtk::ListBoxRow::builder().child(&b).build();
-    row.add_css_class("nav-item");
-    row.set_widget_name(tag);
-    row.update_property(&[gtk::accessible::Property::Label(label)]);
-    row
-}
-
-/// The sidebar's places, in the look's order (the header function puts a
-/// separator before Search and Sources).
-fn fill_places(list: &gtk::ListBox) {
-    while let Some(row) = list.row_at_index(0) {
-        list.remove(&row);
-    }
-    for (section, _) in nav::sidebar(&look_places()) {
-        list.append(&nav_row(section.tag(), section.glyph(), &title(section)));
-    }
-    list.invalidate_headers();
-}
-
-/// A separator wherever Search or Sources follows a library place (docs/ui.md,
-/// "Navigation").
-fn separate_places(row: &gtk::ListBoxRow, before: Option<&gtk::ListBoxRow>) {
-    let library = |r: &gtk::ListBoxRow| Section::from_tag(&r.widget_name()).map(Section::is_library);
-    let separated = library(row) == Some(false) && before.is_some_and(|b| library(b) == Some(true));
-    if !separated {
-        row.set_header(None::<&gtk::Widget>);
-    } else if row.header().is_none() {
-        let sep = gtk::Separator::new(gtk::Orientation::Horizontal);
-        sep.add_css_class("nav-gap");
-        row.set_header(Some(&sep));
     }
 }
 
@@ -190,11 +125,10 @@ impl PhoneTabs {
 
 pub struct Shell {
     pub window: adw::ApplicationWindow,
-    /// The sidebar panel and the pages beside it.
+    /// The places, and the pages beside or under them.
     body: gtk::Box,
     pub content: adw::NavigationView,
-    places: gtk::ListBox,
-    foot: gtk::ListBox,
+    navigation: Navigation,
     tabs: PhoneTabs,
     /// The pages, fading out above the floating player.
     fade: FadeBin,
@@ -214,6 +148,8 @@ pub struct Shell {
     current: Cell<Section>,
     /// The library place shown last, which the Library tab returns to.
     last_library: Cell<Option<Section>>,
+    /// The place Search was opened from, which Escape goes back to.
+    before_search: Cell<Section>,
 }
 
 impl std::fmt::Debug for Shell {
@@ -230,72 +166,6 @@ pub fn shell() -> Option<Rc<Shell>> {
     SHELL.with(|s| s.borrow().clone())
 }
 
-/// The floating sidebar panel: the wordmark (which moves the window, as a
-/// title bar does), the places, and Open Files… and Settings at its foot.
-fn sidebar_panel() -> (gtk::Box, gtk::ListBox, gtk::ListBox) {
-    let icon = gtk::Image::from_icon_name(crate::ui::APP_ID);
-    icon.set_pixel_size(32);
-    icon.add_css_class("brand-icon");
-    let name = gtk::Label::new(Some("Jellyfesh"));
-    name.add_css_class("brand-name");
-    let brand = gtk::Box::new(gtk::Orientation::Horizontal, 11);
-    brand.add_css_class("brand");
-    brand.append(&icon);
-    brand.append(&name);
-    let handle = gtk::WindowHandle::new();
-    handle.set_child(Some(&brand));
-
-    let places = gtk::ListBox::new();
-    places.add_css_class("navigation-sidebar");
-    places.add_css_class("nav-places");
-    places.set_selection_mode(gtk::SelectionMode::None);
-    places.update_property(&[gtk::accessible::Property::Label(&tr("Library sections"))]);
-    places.set_header_func(separate_places);
-    fill_places(&places);
-    places.connect_row_activated(|_, row| {
-        if let Some(section) = Section::from_tag(&row.widget_name()) {
-            close_now_playing();
-            show_section(section);
-        }
-    });
-    let scroll = gtk::ScrolledWindow::builder()
-        .child(&places)
-        .hscrollbar_policy(gtk::PolicyType::Never)
-        .vexpand(true)
-        .build();
-    scroll.add_css_class("nav-scroll");
-
-    let foot = gtk::ListBox::new();
-    foot.add_css_class("navigation-sidebar");
-    foot.add_css_class("nav-foot");
-    foot.set_selection_mode(gtk::SelectionMode::None);
-    foot.append(&nav_row("open-files", "file", &tr("Open Files…")));
-    foot.append(&nav_row(
-        Section::Settings.tag(),
-        Section::Settings.glyph(),
-        &title(Section::Settings),
-    ));
-    foot.connect_row_activated(|_, row| {
-        if row.widget_name() == "open-files" {
-            open_files();
-        } else {
-            show_settings(None);
-        }
-    });
-
-    let panel = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    panel.add_css_class("sidebar-panel");
-    panel.set_size_request(SIDEBAR_WIDTH, -1);
-    panel.append(&handle);
-    panel.append(&scroll);
-    panel.append(&foot);
-    (panel, places, foot)
-}
-
-/// The sidebar panel's width: the web's 248 px column less its 12 px
-/// margin.
-const SIDEBAR_WIDTH: i32 = 236;
-
 /// Builds and shows the main window.
 pub fn build(application: &adw::Application, state: &Rc<App>) -> adw::ApplicationWindow {
     let window = adw::ApplicationWindow::builder()
@@ -310,7 +180,7 @@ pub fn build(application: &adw::Application, state: &Rc<App>) -> adw::Applicatio
     window.add_css_class("jf-window");
     crate::ui::frametimes::install(&window);
 
-    let (sidebar, places, foot) = sidebar_panel();
+    let navigation = Navigation::new(state.settings.borrow().navigation);
 
     // Content: section pages and detail pages, with the floating player
     // above (the capsule or the bar, by the window's width) and, on
@@ -323,6 +193,7 @@ pub fn build(application: &adw::Application, state: &Rc<App>) -> adw::Applicatio
     let content_area = gtk::Overlay::new();
     content_area.set_child(Some(&fade));
     content_area.set_hexpand(true);
+    content_area.set_vexpand(true);
     let mini = miniplayer::build();
     content_area.add_overlay(&mini);
     let bar = playerbar::build();
@@ -330,9 +201,9 @@ pub fn build(application: &adw::Application, state: &Rc<App>) -> adw::Applicatio
     let tabs = PhoneTabs::new();
     content_area.add_overlay(&tabs.root);
 
-    let body = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    let body = gtk::Box::new(body_orientation(navigation.layout()), 0);
     body.add_css_class("jf-body");
-    body.append(&sidebar);
+    body.append(&navigation.root);
     body.append(&content_area);
 
     // Now Playing slides in over everything ("Deeper" in, "Back" out); once
@@ -349,10 +220,10 @@ pub fn build(application: &adw::Application, state: &Rc<App>) -> adw::Applicatio
     window.set_content(Some(&toasts));
 
     // Up to 760 px: the phone layout (the setters apply during the
-    // allocation, so the window never asks for the panel's width).
+    // allocation, so the window never asks for the places' width).
     let phone_layout =
         adw::Breakpoint::new(adw::BreakpointCondition::parse(&nav::phone_condition()).expect("condition"));
-    phone_layout.add_setter(&sidebar, "visible", Some(&false.to_value()));
+    phone_layout.add_setter(&navigation.root, "visible", Some(&false.to_value()));
     phone_layout.add_setter(&tabs.root, "visible", Some(&true.to_value()));
     window.add_breakpoint(phone_layout.clone());
     // From 900 px: the player bar instead of the capsule, and larger titles.
@@ -369,8 +240,7 @@ pub fn build(application: &adw::Application, state: &Rc<App>) -> adw::Applicatio
         window: window.clone(),
         body,
         content: content.clone(),
-        places,
-        foot,
+        navigation,
         tabs,
         fade,
         now_playing,
@@ -386,6 +256,7 @@ pub fn build(application: &adw::Application, state: &Rc<App>) -> adw::Applicatio
         pages: RefCell::new(HashMap::new()),
         current: Cell::new(Section::Home),
         last_library: Cell::new(None),
+        before_search: Cell::new(Section::Home),
     });
     SHELL.with(|sh| *sh.borrow_mut() = Some(s.clone()));
     // Breakpoints change during allocation: apply the new chrome after it.
@@ -536,23 +407,60 @@ fn track_visibility(window: &adw::ApplicationWindow) {
     });
 }
 
-/// Shows which section is on screen: its sidebar row and its phone tab.
+/// Shows which section is on screen: in the places and the phone tabs.
 fn mark_current(s: &Shell) {
     let current = s.current.get();
-    for list in [&s.places, &s.foot] {
-        let mut i = 0;
-        while let Some(row) = list.row_at_index(i) {
-            let on = row.widget_name() == current.tag();
-            if on {
-                row.add_css_class("current");
-            } else {
-                row.remove_css_class("current");
-            }
-            row.update_state(&[gtk::accessible::State::Selected(Some(on))]);
-            i += 1;
-        }
-    }
+    s.navigation.mark(current);
     s.tabs.mark(nav::tab_of(current));
+}
+
+/// The places beside the pages, or above them.
+fn body_orientation(layout: jf_core::Navigation) -> gtk::Orientation {
+    match layout {
+        jf_core::Navigation::TopBar => gtk::Orientation::Vertical,
+        jf_core::Navigation::Sidebar | jf_core::Navigation::Rail => gtk::Orientation::Horizontal,
+    }
+}
+
+/// Whether the window's places are in the Top Bar now, which then has the
+/// window's buttons and the search field: not in the phone layout.
+pub fn top_bar_shown() -> bool {
+    shell().is_some_and(|s| !s.phone.get() && s.navigation.layout() == jf_core::Navigation::TopBar)
+}
+
+/// The place shown, or the one a page was opened from.
+pub fn current_section() -> Option<Section> {
+    shell().map(|s| s.current.get())
+}
+
+/// The Top Bar's search field, while the bar shows with one.
+pub fn bar_search_field() -> Option<gtk::SearchEntry> {
+    shell()
+        .filter(|_| top_bar_shown())
+        .and_then(|s| s.navigation.search_field())
+}
+
+/// The key for Search: the Top Bar's field takes the focus where it is, and
+/// opens Search once something is typed; else Search's page opens.
+pub fn open_search() {
+    close_now_playing();
+    if bar_search_field().is_some() {
+        pages::search::focus();
+    } else {
+        show_section(Section::Search);
+    }
+}
+
+/// Goes back from Search to the place it was opened from (Escape in the Top
+/// Bar's empty field), or to the page shown when it is another one.
+pub fn leave_search() {
+    let Some(s) = shell() else { return };
+    if s.current.get() == Section::Search {
+        show_section(s.before_search.get());
+    }
+    if let Some(page) = s.content.visible_page() {
+        page.child_focus(gtk::DirectionType::TabForward);
+    }
 }
 
 /// Shows a section's page (created once, then kept).
@@ -573,7 +481,10 @@ pub fn show_section(section: Section) {
             page
         })
         .clone();
-    s.current.set(section);
+    let before = s.current.replace(section);
+    if section == Section::Search && before != Section::Search {
+        s.before_search.set(before);
+    }
     if section.in_library_tab() {
         s.last_library.set(Some(section));
     }
@@ -778,6 +689,7 @@ fn update_chrome() {
     let end = layout::page_end(room, phone);
     let end_changed = s.page_end.replace(end) != end;
     let phone_changed = s.phone.replace(phone) != phone;
+    mark_top_bar(&s);
     if let Some(a) = try_app() {
         if end_changed {
             a.announce(&Change::PageEnd);
@@ -865,6 +777,28 @@ pub fn show_settings(section: Option<&str>) {
     pages::settings::show(section);
 }
 
+/// Puts the places where the settings say (ADR-0050), tried or kept.
+fn apply_navigation() {
+    let (Some(s), Some(a)) = (shell(), try_app()) else {
+        return;
+    };
+    let layout = a.settings.borrow().navigation;
+    if s.navigation.set_layout(layout) {
+        s.body.set_orientation(body_orientation(layout));
+        mark_top_bar(&s);
+        a.announce(&Change::Layout);
+    }
+}
+
+/// Styles that differ while the Top Bar shows (the bar of tried looks).
+fn mark_top_bar(s: &Shell) {
+    if top_bar_shown() {
+        s.window.add_css_class("with-top-bar");
+    } else {
+        s.window.remove_css_class("with-top-bar");
+    }
+}
+
 /// Reacts to app-wide changes the window owns.
 pub fn listen() {
     app().listen(|change| {
@@ -875,6 +809,7 @@ pub fn listen() {
             crate::ui::style::apply_appearance();
             crate::ui::style::apply_glass();
             crate::ui::style::apply_theme(false);
+            apply_navigation();
         }
         if let Change::Theme = change {
             crate::ui::style::apply_theme(true);
@@ -887,7 +822,7 @@ pub fn listen() {
             crate::ui::style::apply_theme(false);
             crate::ui::widgets::art::redraw_all();
             if let Some(s) = shell() {
-                fill_places(&s.places);
+                s.navigation.fill();
                 s.tabs.fill();
                 mark_current(&s);
             }

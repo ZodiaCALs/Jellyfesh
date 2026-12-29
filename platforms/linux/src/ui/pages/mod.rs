@@ -96,6 +96,13 @@ pub fn frame_with_bar(
         .child(&bin)
         .build();
     page.add_css_class("jf-page");
+    let fit = fit_header(&header, &view);
+    let again = fit.clone();
+    app().listen_for(&page, move |change| {
+        if let Change::Layout = change {
+            again();
+        }
+    });
     let back = back.downgrade();
     page.connect_showing(move |page| {
         LAST_SHOWING.with(|t| t.set(glib::monotonic_time()));
@@ -106,8 +113,41 @@ pub fn frame_with_bar(
         if let Some(back) = back.upgrade() {
             back.set_visible(under.is_some());
         }
+        fit();
     });
     (page, header)
+}
+
+/// Under the Top Bar, which has the window's buttons (ADR-0050), a page's
+/// header bar has only the page's own, and goes when it has none (Settings).
+fn fit_header(header: &adw::HeaderBar, view: &adw::ToolbarView) -> std::rc::Rc<dyn Fn()> {
+    let (header, view) = (header.downgrade(), view.downgrade());
+    std::rc::Rc::new(move || {
+        let (Some(header), Some(view)) = (header.upgrade(), view.upgrade()) else {
+            return;
+        };
+        let under_bar = window::top_bar_shown();
+        header.set_show_start_title_buttons(!under_bar);
+        header.set_show_end_title_buttons(!under_bar);
+        let shown = !under_bar || has_controls(header.upcast_ref());
+        header.set_visible(shown);
+        if let Some(content) = view.content() {
+            content.set_margin_top(if shown { 0 } else { jf_tokens::space::S5 as i32 });
+        }
+    })
+}
+
+/// Whether a button or a field shows in `widget`, but for the window's own.
+fn has_controls(widget: &gtk::Widget) -> bool {
+    let mut child = widget.first_child();
+    while let Some(c) = child {
+        let control = c.is::<gtk::Button>() || c.is::<gtk::MenuButton>() || c.is::<gtk::SearchEntry>();
+        if c.is_visible() && !c.is::<gtk::WindowControls>() && (control || has_controls(&c)) {
+            return true;
+        }
+        child = c.next_sibling();
+    }
+    false
 }
 
 /// Jellyfesh Web's "‹ Back": back to the page underneath.

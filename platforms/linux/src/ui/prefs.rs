@@ -320,6 +320,27 @@ pub(crate) fn block_row(title: &str, heading: bool, child: &impl IsA<gtk::Widget
         .build()
 }
 
+/// A [`block_row`] with help under its title.
+fn block_row_with_help(title: &str, help: &str, child: &impl IsA<gtk::Widget>) -> adw::PreferencesRow {
+    let row = block_row(title, true, child);
+    let label = gtk::Label::builder().label(help).xalign(0.0).wrap(true).build();
+    label.add_css_class("block-help");
+    if let Some(content) = row.child().and_downcast::<gtk::Box>() {
+        let heading = content.first_child();
+        let texts = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        content.prepend(&texts);
+        if let Some(heading) = heading {
+            content.remove(&heading);
+            texts.append(&heading);
+        }
+        texts.append(&label);
+    }
+    child
+        .as_ref()
+        .update_relation(&[gtk::accessible::Relation::DescribedBy(&[label.upcast_ref()])]);
+    row
+}
+
 /// A row with its title (and a subtitle, once set) and a control: beside
 /// the title as an action row's suffix, or under it when the row is too
 /// narrow for both, as Jellyfesh Web's rows wrap (`widgets::wrap`).
@@ -418,7 +439,8 @@ fn swatch_names() -> [String; 10] {
 }
 
 /// Appearance (docs/ui.md, "Settings"): Theme, Accent Colour,
-/// Transparency, Now Playing Backdrop, Lyrics, and the note on the app icon.
+/// Transparency, Layout, Now Playing Backdrop, Lyrics, and the note on the
+/// app icon.
 /// The looks are tried on the whole app before they are kept (ADR-0046):
 /// Settings' bar offers Undo and Keep. Reduce Motion and Transparency,
 /// Desktop Lyrics and the mini player apply at once.
@@ -572,6 +594,29 @@ pub fn appearance_page() -> gtk::Box {
     glass_group.add(&panel_row.row);
     glass_group.add(&reduce);
     p.append(&glass_group);
+
+    // Layout (ADR-0050): where the places are, with previews, and Home.
+    let layout_group = group(&tr("Layout"), None);
+    let (navigation_row, navigations, navigation_previews) = picture_choices(
+        &[
+            (Picture::Sidebar, tr("Sidebar")),
+            (Picture::TopBar, tr("Top Bar")),
+            (Picture::Rail, tr("Icon Rail")),
+        ],
+        &tr("Navigation"),
+    );
+    layout_group.add(&block_row_with_help(
+        &tr("Navigation"),
+        &tr("Where the places are in a wide window."),
+        &navigation_row,
+    ));
+    let (home_row, homes) = segmented_row(
+        &trc("sidebar", "Home"),
+        &[trc("home layout", "Shelves"), trc("home layout", "Compact")],
+    );
+    home_row.set_subtitle(&tr("Compact shows more of your music at once."));
+    layout_group.add(&home_row.row);
+    p.append(&layout_group);
 
     // Now Playing Backdrop: Artwork or Misty, with previews.
     let backdrop_group = group(
@@ -842,6 +887,22 @@ pub fn appearance_page() -> gtk::Box {
         let style = look::glass_style_at(row.selected());
         app().try_settings(|s| s.glass_style = style);
     });
+    for (navigation, b) in look::NAVIGATIONS.into_iter().zip(&navigations) {
+        let g = guard.clone();
+        b.connect_toggled(move |b| {
+            if !g.get() && b.is_active() {
+                app().try_settings(|s| s.navigation = navigation);
+            }
+        });
+    }
+    for (layout, b) in look::HOME_LAYOUTS.into_iter().zip(&homes) {
+        let g = guard.clone();
+        b.connect_toggled(move |b| {
+            if !g.get() && b.is_active() {
+                app().try_settings(|s| s.home_layout = layout);
+            }
+        });
+    }
     for (i, b) in motions.iter().enumerate() {
         let g = guard.clone();
         b.connect_toggled(move |b| {
@@ -908,6 +969,7 @@ pub fn appearance_page() -> gtk::Box {
     // The controls show the settings; the previews follow theme changes.
     let previews: Vec<Preview> = theme_previews
         .into_iter()
+        .chain(navigation_previews)
         .chain(style_previews)
         .chain(std::iter::once(glass_preview.clone()))
         .collect();
@@ -1026,6 +1088,12 @@ pub fn appearance_page() -> gtk::Box {
         show_panels();
         if let Some(b) = styles.get(look::background_index(s.now_playing_background) as usize) {
             b.set_active(true);
+        }
+        for (navigation, b) in look::NAVIGATIONS.into_iter().zip(&navigations) {
+            b.set_active(navigation == s.navigation);
+        }
+        for (layout, b) in look::HOME_LAYOUTS.into_iter().zip(&homes) {
+            b.set_active(layout == s.home_layout);
         }
         glass_styles.set_selected(look::glass_style_index(s.glass_style));
         glass_styles.set_sensitive(!s.reduce_effects);

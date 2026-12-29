@@ -25,6 +25,7 @@ mod miniplayer;
 mod miniwindow;
 mod models;
 mod mpris;
+mod navigation;
 mod network;
 mod nowplaying;
 mod outputs;
@@ -41,6 +42,7 @@ mod sources_ui;
 mod state;
 mod style;
 mod thumbs;
+mod topbar;
 mod transport;
 mod trialbar;
 mod welcome;
@@ -395,10 +397,7 @@ fn install_actions(application: &adw::Application) {
     application.set_accels_for_action("app.mini-player", &["<Primary>m"]);
     // Refresh (ADR-0044): F5 presses the page's Refresh; Ctrl+R stays Repeat.
     simple(application, "refresh", &["F5"], pages::refresh_shown_page);
-    simple(application, "search", &["<Primary>f"], || {
-        window::close_now_playing();
-        window::show_section(window::Section::Search);
-    });
+    simple(application, "search", &["<Primary>f"], window::open_search);
     // Settings is a page of the window (ADR-0023); the keyboard shortcuts
     // and About Jellyfesh are in its About section.
     simple(application, "settings", &["<Primary>comma"], || {
@@ -472,7 +471,8 @@ fn show_view(spec: &str) {
 /// `appearance:system|light|dark`, `style:artwork|misty`,
 /// `hue:artwork|<degrees>`, `transparency:<0 to 1>`, `reduce-effects:on|off`,
 /// `panel-material:solid|frosted`, `background:artwork|blurred-cover|misty`,
-/// `lyrics-size:small|medium|large`, `lyrics-align:start|center`.
+/// `lyrics-size:small|medium|large`, `lyrics-align:start|center`,
+/// `navigation:sidebar|top-bar|rail`, `home-layout:shelves|compact`.
 fn run_command(spec: &str) {
     let (kind, arg) = spec.split_once(':').unwrap_or((spec, ""));
     let a = app();
@@ -541,6 +541,20 @@ fn run_command(spec: &str) {
                 "blurred-cover" => jf_core::NowPlayingBackground::BlurredCover,
                 "misty" => jf_core::NowPlayingBackground::Misty,
                 _ => jf_core::NowPlayingBackground::Artwork,
+            }
+        }),
+        "navigation" => a.update_settings(|s| {
+            s.navigation = match arg {
+                "top-bar" => jf_core::Navigation::TopBar,
+                "rail" => jf_core::Navigation::Rail,
+                _ => jf_core::Navigation::Sidebar,
+            }
+        }),
+        "home-layout" => a.update_settings(|s| {
+            s.home_layout = if arg == "compact" {
+                jf_core::HomeLayout::Compact
+            } else {
+                jf_core::HomeLayout::Shelves
             }
         }),
         "lyrics-size" => a.update_settings(|s| {

@@ -8,8 +8,12 @@
 //!   Show More while the source has more.
 //!
 //! Each answer appears as it arrives; a new search starts on All.
+//!
+//! With the Top Bar (ADR-0050) the field is the bar's and the page shows none
+//! of its own: typing in it opens Search, and the two hold the same words,
+//! so either may be the one on screen.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -17,6 +21,7 @@ use adw::prelude::*;
 use gtk::glib;
 use jf_core::{Command, CommandId, ItemKind, SearchGroup, SearchScope, SourceItem};
 
+use crate::logic::nav::Section as Place;
 use crate::logic::search::{LIBRARY, SearchState, Section, Tab};
 use crate::ui::actions;
 use crate::ui::convert;
@@ -28,29 +33,97 @@ use crate::ui::rows::{Card, RowStyle};
 use crate::ui::state::{Change, app};
 use crate::ui::widgets::buttons::page_pill;
 use crate::ui::widgets::glyph;
+use crate::ui::window;
+
+type Field = RefCell<Option<glib::WeakRef<gtk::SearchEntry>>>;
 
 thread_local! {
-    static ENTRY: RefCell<Option<gtk::glib::WeakRef<gtk::SearchEntry>>> = const { RefCell::new(None) };
+    /// The page's own field, which searches.
+    static OWN: Field = const { RefCell::new(None) };
+    /// The Top Bar's.
+    static BAR: Field = const { RefCell::new(None) };
+    /// One of the two is taking the other's words.
+    static MIRRORING: Cell<bool> = const { Cell::new(false) };
+}
+
+fn held(field: &'static std::thread::LocalKey<Field>) -> Option<gtk::SearchEntry> {
+    field.with(|f| f.borrow().as_ref().and_then(|w| w.upgrade()))
+}
+
+/// The field on screen: the Top Bar's where there is one.
+fn field() -> Option<gtk::SearchEntry> {
+    window::bar_search_field().or_else(|| held(&OWN))
+}
+
+/// Shows the words of one field in the other. A field given its words is
+/// empty on the way, which must not come back to the one being typed in.
+fn mirror(words: &gtk::SearchEntry, to: &'static std::thread::LocalKey<Field>) {
+    if MIRRORING.replace(true) {
+        return;
+    }
+    let text = words.text();
+    if let Some(other) = held(to)
+        && other.text() != text
+    {
+        other.set_text(&text);
+    }
+    MIRRORING.set(false);
+}
+
+/// Makes `bar`, the Top Bar's field, the one to search in: typing in it opens
+/// Search, whose own field is then gone; Return opens it again with the same
+/// words; Escape clears it, and then goes back.
+pub fn attach(bar: &gtk::SearchEntry) {
+    BAR.with(|f| *f.borrow_mut() = Some(bar.downgrade()));
+    if let Some(own) = held(&OWN) {
+        bar.set_text(&own.text());
+    }
+    let open = |bar: &gtk::SearchEntry| {
+        if !bar.text().trim().is_empty() && window::current_section() != Some(Place::Search) {
+            window::show_section(Place::Search);
+        }
+    };
+    bar.connect_changed(move |bar| {
+        // Typed, and not a search shown in it from elsewhere.
+        if has_focus(bar) {
+            open(bar);
+        }
+        mirror(bar, &OWN);
+    });
+    bar.connect_activate(move |bar| {
+        window::close_now_playing();
+        open(bar);
+    });
+    bar.connect_stop_search(|bar| {
+        if bar.text().is_empty() {
+            window::leave_search();
+        } else {
+            bar.set_text("");
+        }
+    });
+}
+
+fn has_focus(field: &gtk::SearchEntry) -> bool {
+    field.state_flags().contains(gtk::StateFlags::FOCUS_WITHIN)
 }
 
 /// Searches for `words` (the field shows them).
 pub fn search_for(words: &str) {
-    ENTRY.with(|e| {
-        if let Some(entry) = e.borrow().as_ref().and_then(|w| w.upgrade()) {
-            entry.set_text(words);
-            entry.grab_focus();
-            entry.set_position(-1);
-        }
-    });
+    if let Some(own) = held(&OWN) {
+        own.set_text(words);
+    }
+    if let Some(field) = field() {
+        field.grab_focus();
+        field.set_position(-1);
+    }
 }
 
-/// Puts the cursor in the search field.
+/// Puts the cursor in the search field, unless it is there: taking the focus
+/// again would select what is being typed.
 pub fn focus() {
-    ENTRY.with(|e| {
-        if let Some(entry) = e.borrow().as_ref().and_then(|w| w.upgrade()) {
-            entry.grab_focus();
-        }
-    });
+    if let Some(field) = field().filter(|f| !has_focus(f)) {
+        field.grab_focus();
+    }
 }
 
 /// The favourite state of the library's songs, by kind and id, and the
@@ -77,8 +150,16 @@ pub fn page() -> adw::NavigationPage {
         .search_delay(180)
         .build();
     entry.update_property(&[gtk::accessible::Property::Label(&tr("Search"))]);
-    ENTRY.with(|e| *e.borrow_mut() = Some(entry.downgrade()));
-    let entry_clamp = adw::Clamp::builder().child(&entry).maximum_size(520).build();
+    OWN.with(|e| *e.borrow_mut() = Some(entry.downgrade()));
+    if let Some(bar) = held(&BAR) {
+        entry.set_text(&bar.text());
+    }
+    entry.connect_changed(|own| mirror(own, &BAR));
+    let entry_clamp = adw::Clamp::builder()
+        .child(&entry)
+        .maximum_size(520)
+        .visible(window::bar_search_field().is_none())
+        .build();
 
     let results = gtk::Box::new(gtk::Orientation::Vertical, 18);
     results.add_css_class("search-results");
@@ -167,9 +248,16 @@ pub fn page() -> adw::NavigationPage {
     // The spinner while sources answer, before Refresh.
     header.pack_end(&search.spinner);
     let weak = Rc::downgrade(&search);
+    let own_field = entry_clamp.downgrade();
     app().listen_for(&page, move |change| {
         let Some(search) = weak.upgrade() else { return };
         match change {
+            // One field: the Top Bar's, or the page's own.
+            Change::Layout | Change::Look => {
+                if let Some(own) = own_field.upgrade() {
+                    own.set_visible(window::bar_search_field().is_none());
+                }
+            }
             Change::Search(update) => {
                 if search.state.borrow_mut().apply(update) {
                     render(&search);
