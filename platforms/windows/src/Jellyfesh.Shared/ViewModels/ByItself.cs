@@ -10,6 +10,9 @@ public enum OwnDialog
     /// <summary>The welcome guide, until it has been seen (ADR-0042).</summary>
     WelcomeGuide,
 
+    /// <summary>The plugin guide, once, after it (ADR-0048).</summary>
+    PluginGuide,
+
     /// <summary>Sign In This Device, while the core says that the person hasn't seen its offer (ADR-0054).</summary>
     SignInDevice,
 }
@@ -36,6 +39,7 @@ public sealed class ByItself(ShellServices services, bool automated)
             var (settings, pro) = (services.Hub.State.Settings, services.Hub.State.Pro);
             return automated ? OwnDialog.None
                 : !settings.WelcomeSeen && !_opened.Contains(OwnDialog.WelcomeGuide) ? OwnDialog.WelcomeGuide
+                : !settings.PluginGuideSeen && !_opened.Contains(OwnDialog.PluginGuide) ? OwnDialog.PluginGuide
                 : pro.SignIn is { Prompt: true, CodeNeeded: false } && !_offered ? OwnDialog.SignInDevice
                 : OwnDialog.None;
         }

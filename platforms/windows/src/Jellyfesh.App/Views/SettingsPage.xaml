@@ -1260,23 +1260,11 @@
                                             AutomationProperties.Name="{x:Bind Name}"
                                             Background="{ThemeResource JfCloudSoft}"
                                             Click="OnSourcePresetClick"
+                                            Content="{x:Bind}"
+                                            ContentTemplate="{StaticResource SourcePresetContent}"
                                             CornerRadius="{th:Token Key=Radius.Md, Kind=Corner}"
                                             Style="{StaticResource JfBareButtonStyle}"
-                                            Tag="{x:Bind}">
-                                            <Grid ColumnSpacing="12">
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="32" />
-                                                    <ColumnDefinition Width="*" />
-                                                </Grid.ColumnDefinitions>
-                                                <!-- The plugin's icon; the Sources glyph when it has none. -->
-                                                <controls:StrokeIcon VerticalAlignment="Center" Data="{StaticResource IconSources}" Foreground="{ThemeResource JfInk70}" Size="24" Visibility="{x:Bind shell:Bind.Collapsed(HasIcon)}" />
-                                                <Image Width="32" Height="32" VerticalAlignment="Center" controls:Artwork.DecodeSize="64" controls:Artwork.Uri="{x:Bind IconUri}" AutomationProperties.AccessibilityView="Raw" Visibility="{x:Bind shell:Bind.Visible(HasIcon)}" />
-                                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                                                    <TextBlock FontSize="15" FontWeight="SemiBold" Foreground="{ThemeResource JfInk90}" Text="{x:Bind Name}" />
-                                                    <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind Subtitle}" Visibility="{x:Bind shell:Bind.VisibleIf(Subtitle)}" />
-                                                </StackPanel>
-                                            </Grid>
-                                        </Button>
+                                            Tag="{x:Bind}" />
                                     </DataTemplate>
                                 </ItemsRepeater.ItemTemplate>
                             </ItemsRepeater>
@@ -1288,14 +1276,13 @@
                          its own settings, "Version · Author" and Uninstall… (it asks first). -->
                     <Border Style="{StaticResource SettingsGroup}">
                         <StackPanel Spacing="12">
-                            <Grid ColumnSpacing="12">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
+                            <controls:SettingRow>
                                 <TextBlock x:Uid="Sources_Installed" VerticalAlignment="Center" Style="{StaticResource CardHeading}" Text="Installed" />
-                                <Button x:Uid="Sources_Install" Grid.Column="1" Command="{x:Bind ViewModel.InstallPluginCommand}" Content="Install from File…" Style="{StaticResource JfSmallPillStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.CanInstallPlugins), Mode=OneWay}" />
-                            </Grid>
+                                <StackPanel VerticalAlignment="Center" Orientation="Horizontal" Spacing="8">
+                                    <Button x:Uid="PluginGuide_Open" Click="OnPluginGuideClick" Content="Plugin Guide…" Style="{StaticResource JfSmallPillStyle}" />
+                                    <Button x:Uid="Sources_Install" Command="{x:Bind ViewModel.InstallPluginCommand}" Content="Install from File…" Style="{StaticResource JfSmallPillStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.CanInstallPlugins), Mode=OneWay}" />
+                                </StackPanel>
+                            </controls:SettingRow>
                             <ItemsRepeater ItemsSource="{x:Bind ViewModel.Plugins}">
                                 <ItemsRepeater.Layout>
                                     <StackLayout Spacing="12" />
@@ -1428,14 +1415,13 @@
                         </StackPanel>
                     </Border>
 
-                    <Grid ColumnSpacing="12">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
+                    <controls:SettingRow>
                         <TextBlock x:Uid="Extensions_Installed" VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level2" Style="{StaticResource CardHeading}" Text="Installed" />
-                        <Button x:Uid="Extensions_Install" Grid.Column="1" Command="{x:Bind ViewModel.InstallPluginCommand}" Content="Install from File…" Style="{StaticResource JfSmallPillStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.CanInstallPlugins), Mode=OneWay}" />
-                    </Grid>
+                        <StackPanel VerticalAlignment="Center" Orientation="Horizontal" Spacing="8">
+                            <Button x:Uid="PluginGuide_Open" Click="OnPluginGuideClick" Content="Plugin Guide…" Style="{StaticResource JfSmallPillStyle}" />
+                            <Button x:Uid="Extensions_Install" Command="{x:Bind ViewModel.InstallPluginCommand}" Content="Install from File…" Style="{StaticResource JfSmallPillStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.CanInstallPlugins), Mode=OneWay}" />
+                        </StackPanel>
+                    </controls:SettingRow>
 
                     <ItemsRepeater ItemsSource="{x:Bind ViewModel.Extensions}">
                         <ItemsRepeater.Layout>
@@ -1595,6 +1581,7 @@
                             <controls:WrapPanel Spacing="8">
                                 <!-- The welcome guide again (ADR-0042). -->
                                 <Button x:Uid="About_WelcomeGuide" Click="OnWelcomeGuideClick" Content="Welcome Guide…" Style="{StaticResource JfPillStyle}" />
+                                <Button x:Uid="PluginGuide_Open" Click="OnPluginGuideClick" Content="Plugin Guide…" Style="{StaticResource JfPillStyle}" />
                                 <Button x:Name="WebsiteButton" x:Uid="About_Website" Click="OnWebsiteClick" Content="Website" Style="{StaticResource JfPillStyle}" Visibility="Collapsed" />
                                 <Button x:Name="LicencesButton" x:Uid="About_Licences" Click="OnLicencesClick" Content="Third-Party Licences" Style="{StaticResource JfPillStyle}" />
                                 <Button x:Uid="About_Logs" Click="OnOpenLogsClick" Content="Open Log Folder" Style="{StaticResource JfPillStyle}" />

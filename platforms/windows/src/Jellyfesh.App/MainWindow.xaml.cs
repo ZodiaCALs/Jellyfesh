@@ -193,6 +193,8 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         _vm.Pro.SignInRequested += offer => _ = ProDialogs.ShowSignInAsync(_platform, _vm.Pro, offer, l);
         // The welcome guide (ADR-0042): once at launch, until it has been seen, and from Settings › About.
         _vm.Welcome.Requested += () => _ = WelcomeDialog.ShowAsync(_platform, _vm.Welcome, l);
+        // The plugin guide (ADR-0048): once after it, and from Settings › Sources, Extensions and About.
+        _vm.PluginGuide.Requested += () => _ = PluginGuideDialog.ShowAsync(_platform, _vm.PluginGuide);
 
         // What opens by itself, one after the other: asked when the window has loaded, when what was over
         // it has gone, and when the core has something new to offer.

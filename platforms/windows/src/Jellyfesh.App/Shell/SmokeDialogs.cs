@@ -7,8 +7,9 @@ namespace Jellyfesh.App.Shell;
 
 /// <summary>
 /// The smoke test's look at the app's dialogs: the welcome guide opens and closes, as the person's Continue
-/// would close it, and with pictures Enter Code and Sign In This Device show in each of their states. A
-/// test's app has no code, so the offer in these pictures is a stand-in: nothing is sent for it.
+/// would close it, the plugin guide turns its pages (ADR-0048), and with pictures Enter Code and Sign In
+/// This Device show in each of their states. A test's app has no code, so the offer in these pictures is a
+/// stand-in: nothing is sent for it.
 /// </summary>
 internal sealed class SmokeDialogs(MainWindow window, SmokeScreenshots? shots, SmokeShapes shapes)
 {
@@ -21,10 +22,52 @@ internal sealed class SmokeDialogs(MainWindow window, SmokeScreenshots? shots, S
         window.ShowWelcomeGuide();
         await LookAsync(() => WelcomeDialog.Current, "welcome-guide");
         await CloseAsync(() => WelcomeDialog.Current);
+        await PluginGuideAsync();
         if (shots is not null)
         {
             await ProAsync(shots);
         }
+    }
+
+    /// <summary>
+    /// Every page of the plugin guide, the last one in the dark and on a phone's width too; its question
+    /// about unofficial plugins takes its place and gives it back.
+    /// </summary>
+    private async Task PluginGuideAsync()
+    {
+        Startup.EnterStage("smoke test: the plugin guide");
+        var guide = AppHost.App.PluginGuide;
+        guide.Show();
+        foreach (var page in guide.Pages)
+        {
+            await LookAsync(() => PluginGuideDialog.Current, $"plugin-guide-{(int)page + 1}");
+            if (page == PluginGuidePage.Unofficial && guide.Plugins is { AllowCommunity: false } plugins)
+            {
+                plugins.AllowCommunity = true;
+                await SmokeTest.UntilAsync(() => AppHost.Platform.Open is { } question and not PluginGuideDialog, "the question about unofficial plugins shows");
+                await LookAsync(() => AppHost.Platform.Open, "plugin-guide-question");
+                AppHost.Platform.Open?.Hide();
+                await SmokeTest.UntilAsync(() => AppHost.Platform.Open is PluginGuideDialog, "the guide comes back");
+                Require(guide.Page == page && !plugins.AllowCommunity, "the guide did not come back as it was");
+            }
+
+            guide.Turn(1);
+        }
+
+        if (shots is not null)
+        {
+            await shots.SetAppearanceAsync(AppearancePreference.Dark);
+            guide.Turn(-1);
+            await LookAsync(() => PluginGuideDialog.Current, "plugin-guide-dark");
+            await shots.SetAppearanceAsync(AppearancePreference.Light);
+            window.ResizeForSmokeTest(ShellLayout.LeastWidth, ShellLayout.LeastHeight);
+            guide.Turn(-1);
+            await LookAsync(() => PluginGuideDialog.Current, "plugin-guide-smallest");
+            window.ResizeForSmokeTest(1280, 860);
+        }
+
+        await CloseAsync(() => PluginGuideDialog.Current);
+        await SmokeTest.UntilAsync(() => AppHost.App.Settings.PluginGuideSeen, "the plugin guide has been seen");
     }
 
     /// <summary>Enter Code, and Sign In This Device (ADR-0054): the first offer, a try that failed, Pro paused for it, and what Settings shows.</summary>
@@ -75,6 +118,14 @@ internal sealed class SmokeDialogs(MainWindow window, SmokeScreenshots? shots, S
         if (shots is not null)
         {
             await shots.CaptureAsync(window, name);
+        }
+    }
+
+    private static void Require(bool holds, string otherwise)
+    {
+        if (!holds)
+        {
+            throw new InvalidOperationException(otherwise);
         }
     }
 

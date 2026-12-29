@@ -1552,6 +1552,18 @@
   <data name="Mini_Window.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>迷你播放器</value>
   </data>
+  <data name="PluginGuide_Open.Content" xml:space="preserve">
+    <value>插件指南…</value>
+  </data>
+  <data name="PluginGuide_Reach.Text" xml:space="preserve">
+    <value>插件只能访问它列出的地址，绝不会接触你的文件。</value>
+  </data>
+  <data name="PluginGuide_RemoveHint.Text" xml:space="preserve">
+    <value>要移除插件，请在“设置”中该插件下方选择“卸载…”。</value>
+  </data>
+  <data name="PluginGuide_WhereHint.Text" xml:space="preserve">
+    <value>这些都在“设置 › 来源”和“设置 › 扩展”中。</value>
+  </data>
   <data name="Pro_SignInDevice.Content" xml:space="preserve">
     <value>在此设备上登录…</value>
   </data>
@@ -1590,6 +1602,54 @@
   </data>
   <data name="Trial_Keep.Content" xml:space="preserve">
     <value>保留</value>
+  </data>
+  <data name="PluginGuide_Add" xml:space="preserve">
+    <value>选择一项服务，然后登录。以后可以在“来源”中添加更多。</value>
+  </data>
+  <data name="PluginGuide_AddTitle" xml:space="preserve">
+    <value>添加来源</value>
+  </data>
+  <data name="PluginGuide_Install" xml:space="preserve">
+    <value>一个插件就是一个 .jfpkg 文件。请只安装你信任其作者的插件：Jellyfesh 不会检查非官方插件。</value>
+  </data>
+  <data name="PluginGuide_InstallTitle" xml:space="preserve">
+    <value>从文件安装</value>
+  </data>
+  <data name="PluginGuide_Manage" xml:space="preserve">
+    <value>关闭插件后，它的登录和设置仍会保留。Jellyfesh 自带的插件会随 Jellyfesh 一起更新。</value>
+  </data>
+  <data name="PluginGuide_ManageTitle" xml:space="preserve">
+    <value>开启、更新和卸载</value>
+  </data>
+  <data name="PluginGuide_Page" xml:space="preserve">
+    <value>第 {0} 页，共 {1} 页</value>
+  </data>
+  <data name="PluginGuide_Skip" xml:space="preserve">
+    <value>跳过</value>
+  </data>
+  <data name="PluginGuide_Title" xml:space="preserve">
+    <value>管理插件</value>
+  </data>
+  <data name="PluginGuide_Unofficial" xml:space="preserve">
+    <value>有些服务没有官方的接入方式。非官方插件未经这些服务许可就会连接，因此在你允许之前保持关闭。</value>
+  </data>
+  <data name="PluginGuide_UnofficialTitle" xml:space="preserve">
+    <value>非官方插件</value>
+  </data>
+  <data name="PluginGuide_What" xml:space="preserve">
+    <value>Jellyfesh 播放你文件夹中的音乐，其余的由插件添加。</value>
+  </data>
+  <data name="PluginGuide_WhatExtensions" xml:space="preserve">
+    <value>**扩展**添加功能，例如 AI 歌词和自定义。</value>
+  </data>
+  <data name="PluginGuide_WhatSources" xml:space="preserve">
+    <value>**来源**播放你自己的服务器或某项服务中的音乐。</value>
+  </data>
+  <data name="PluginGuide_WhatTitle" xml:space="preserve">
+    <value>什么是插件</value>
+  </data>
+  <data name="PluginGuide_Where" xml:space="preserve">
+    <value>这些都在“设置 › 来源”和“设置 › 扩展”中。</value>
   </data>
   <data name="Pro_IsOn" xml:space="preserve">
     <value>Jellyfesh Pro 已开启。</value>

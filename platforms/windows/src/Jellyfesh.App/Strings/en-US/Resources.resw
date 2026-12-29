@@ -1552,6 +1552,18 @@
   <data name="Mini_Window.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Mini Player</value>
   </data>
+  <data name="PluginGuide_Open.Content" xml:space="preserve">
+    <value>Plugin Guide…</value>
+  </data>
+  <data name="PluginGuide_Reach.Text" xml:space="preserve">
+    <value>A plugin can reach only the addresses it lists, and never your files.</value>
+  </data>
+  <data name="PluginGuide_RemoveHint.Text" xml:space="preserve">
+    <value>To remove one, choose Uninstall… under it in Settings.</value>
+  </data>
+  <data name="PluginGuide_WhereHint.Text" xml:space="preserve">
+    <value>You find all of this in Settings › Sources and Settings › Extensions.</value>
+  </data>
   <data name="Pro_SignInDevice.Content" xml:space="preserve">
     <value>Sign In This Device…</value>
   </data>
@@ -1590,6 +1602,54 @@
   </data>
   <data name="Trial_Keep.Content" xml:space="preserve">
     <value>Keep</value>
+  </data>
+  <data name="PluginGuide_Add" xml:space="preserve">
+    <value>Choose a service, then sign in. You can add more later in Sources.</value>
+  </data>
+  <data name="PluginGuide_AddTitle" xml:space="preserve">
+    <value>Add a Source</value>
+  </data>
+  <data name="PluginGuide_Install" xml:space="preserve">
+    <value>A plugin is one .jfpkg file. Install only plugins whose maker you trust: Jellyfesh doesn’t check unofficial ones.</value>
+  </data>
+  <data name="PluginGuide_InstallTitle" xml:space="preserve">
+    <value>Install from a File</value>
+  </data>
+  <data name="PluginGuide_Manage" xml:space="preserve">
+    <value>Turn a plugin off and its sign-in and settings stay. The plugins that come with Jellyfesh update with it.</value>
+  </data>
+  <data name="PluginGuide_ManageTitle" xml:space="preserve">
+    <value>Turn On, Update and Uninstall</value>
+  </data>
+  <data name="PluginGuide_Page" xml:space="preserve">
+    <value>Page {0} of {1}</value>
+  </data>
+  <data name="PluginGuide_Skip" xml:space="preserve">
+    <value>Skip</value>
+  </data>
+  <data name="PluginGuide_Title" xml:space="preserve">
+    <value>Managing Plugins</value>
+  </data>
+  <data name="PluginGuide_Unofficial" xml:space="preserve">
+    <value>Some services have no official way in. Unofficial plugins connect without their permission, so they are off until you allow them.</value>
+  </data>
+  <data name="PluginGuide_UnofficialTitle" xml:space="preserve">
+    <value>Unofficial Plugins</value>
+  </data>
+  <data name="PluginGuide_What" xml:space="preserve">
+    <value>Jellyfesh plays the music in your folders. Plugins add the rest.</value>
+  </data>
+  <data name="PluginGuide_WhatExtensions" xml:space="preserve">
+    <value>**Extensions** add features, such as AI Lyrics and Customize.</value>
+  </data>
+  <data name="PluginGuide_WhatSources" xml:space="preserve">
+    <value>**Sources** play music from your own server or a service.</value>
+  </data>
+  <data name="PluginGuide_WhatTitle" xml:space="preserve">
+    <value>What Plugins Are</value>
+  </data>
+  <data name="PluginGuide_Where" xml:space="preserve">
+    <value>You find all of this in Settings › Sources and Settings › Extensions.</value>
   </data>
   <data name="Pro_IsOn" xml:space="preserve">
     <value>Jellyfesh Pro is on.</value>

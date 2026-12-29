@@ -98,6 +98,7 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
         MiniWindow = new MiniWindowViewModel(Services, Pro, Player);
         Comments = new CommentsViewModel(Services);
         Welcome = new WelcomeViewModel(Services, Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory), links);
+        PluginGuide = new PluginGuideViewModel(Services, () => CreateSettings(_ => null));
         ByItself = new ByItself(Services, automated);
         ByItself.Requested += OpenByItself;
         Links = links;
@@ -136,6 +137,9 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
 
     /// <summary>The welcome guide (ADR-0042): once at launch, and from Settings › About.</summary>
     public WelcomeViewModel Welcome { get; }
+
+    /// <summary>The plugin guide (ADR-0048): once after the welcome guide, and from Settings.</summary>
+    public PluginGuideViewModel PluginGuide { get; }
 
     /// <summary>What opens over the window without being asked for, one after the other; never in a test's run.</summary>
     public ByItself ByItself { get; }
@@ -273,13 +277,17 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
 
     private void OpenByItself(OwnDialog dialog)
     {
-        if (dialog == OwnDialog.WelcomeGuide)
+        switch (dialog)
         {
-            Welcome.Show();
-        }
-        else
-        {
-            Pro.OfferSignIn(byItself: true);
+            case OwnDialog.WelcomeGuide:
+                Welcome.Show();
+                break;
+            case OwnDialog.PluginGuide:
+                PluginGuide.Show();
+                break;
+            case OwnDialog.SignInDevice:
+                Pro.OfferSignIn(byItself: true);
+                break;
         }
     }
 

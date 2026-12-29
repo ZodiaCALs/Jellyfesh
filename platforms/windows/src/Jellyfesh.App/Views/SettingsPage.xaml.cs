@@ -741,6 +741,9 @@ public sealed partial class SettingsPage : JfPage
 
     private void OnWelcomeGuideClick(object sender, RoutedEventArgs e) => AppHost.App.Welcome.Show();
 
+    /// <summary>Plugin Guide…, in the headings of Sources and Extensions and in About (ADR-0048).</summary>
+    private void OnPluginGuideClick(object sender, RoutedEventArgs e) => AppHost.App.PluginGuide.Show();
+
     private void OnOpenLogsClick(object sender, RoutedEventArgs e)
     {
         Directory.CreateDirectory(AppLog.Folder);

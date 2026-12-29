@@ -1205,6 +1205,14 @@ public sealed partial class PluginViewModel(ShellServices s, SettingsViewModel o
 
     public bool IsOfficial => Info?.Badge == PluginBadge.Official;
 
+    /// <summary>Its icon as a URI an image loads; without one it has the glyph of its kind.</summary>
+    public string? IconUri => Info?.Icon is { } icon ? FileUris.From(icon) : null;
+
+    public bool HasIcon => IconUri is not null;
+
+    /// <summary>Enabled can be switched: an unofficial one follows Allow Unofficial Plugins (ADR-0033).</summary>
+    public bool CanSwitch => IsOfficial || s.Hub.State.Settings.AllowCommunityPlugins;
+
     /// <summary>"Official" or "Community · unofficial".</summary>
     public string BadgeLabel => s.L.Get(IsOfficial ? "Source_Official" : "Source_Community");
 

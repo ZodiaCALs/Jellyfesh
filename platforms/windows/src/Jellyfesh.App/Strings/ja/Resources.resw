@@ -1552,6 +1552,18 @@
   <data name="Mini_Window.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>ミニプレーヤー</value>
   </data>
+  <data name="PluginGuide_Open.Content" xml:space="preserve">
+    <value>プラグインガイド…</value>
+  </data>
+  <data name="PluginGuide_Reach.Text" xml:space="preserve">
+    <value>プラグインが接続できるのは、自身が示しているアドレスだけです。あなたのファイルには触れません。</value>
+  </data>
+  <data name="PluginGuide_RemoveHint.Text" xml:space="preserve">
+    <value>削除するには、「設定」でそのプラグインの下にある「アンインストール…」を選びます。</value>
+  </data>
+  <data name="PluginGuide_WhereHint.Text" xml:space="preserve">
+    <value>これらはすべて「設定 › ソース」と「設定 › 拡張機能」にあります。</value>
+  </data>
   <data name="Pro_SignInDevice.Content" xml:space="preserve">
     <value>このデバイスでサインイン…</value>
   </data>
@@ -1590,6 +1602,54 @@
   </data>
   <data name="Trial_Keep.Content" xml:space="preserve">
     <value>このままにする</value>
+  </data>
+  <data name="PluginGuide_Add" xml:space="preserve">
+    <value>サービスを選んでサインインします。後から「ソース」でさらに追加できます。</value>
+  </data>
+  <data name="PluginGuide_AddTitle" xml:space="preserve">
+    <value>ソースを追加</value>
+  </data>
+  <data name="PluginGuide_Install" xml:space="preserve">
+    <value>プラグインは 1 つの .jfpkg ファイルです。作者を信頼できるプラグインだけをインストールしてください。Jellyfesh は非公式のものを確認しません。</value>
+  </data>
+  <data name="PluginGuide_InstallTitle" xml:space="preserve">
+    <value>ファイルからインストール</value>
+  </data>
+  <data name="PluginGuide_Manage" xml:space="preserve">
+    <value>プラグインをオフにしても、サインインと設定は残ります。Jellyfesh に付属するプラグインは、Jellyfesh と一緒にアップデートされます。</value>
+  </data>
+  <data name="PluginGuide_ManageTitle" xml:space="preserve">
+    <value>オン、アップデート、アンインストール</value>
+  </data>
+  <data name="PluginGuide_Page" xml:space="preserve">
+    <value>{1} ページ中 {0} ページ目</value>
+  </data>
+  <data name="PluginGuide_Skip" xml:space="preserve">
+    <value>スキップ</value>
+  </data>
+  <data name="PluginGuide_Title" xml:space="preserve">
+    <value>プラグインの管理</value>
+  </data>
+  <data name="PluginGuide_Unofficial" xml:space="preserve">
+    <value>公式の接続方法がないサービスもあります。非公式プラグインはサービスの許可なく接続するため、許可するまでオフのままです。</value>
+  </data>
+  <data name="PluginGuide_UnofficialTitle" xml:space="preserve">
+    <value>非公式プラグイン</value>
+  </data>
+  <data name="PluginGuide_What" xml:space="preserve">
+    <value>Jellyfesh はフォルダにある音楽を再生します。それ以外はプラグインが加えます。</value>
+  </data>
+  <data name="PluginGuide_WhatExtensions" xml:space="preserve">
+    <value>**拡張機能**は、AI 歌詞やカスタマイズなどの機能を加えます。</value>
+  </data>
+  <data name="PluginGuide_WhatSources" xml:space="preserve">
+    <value>**ソース**は、自分のサーバーやサービスの音楽を再生します。</value>
+  </data>
+  <data name="PluginGuide_WhatTitle" xml:space="preserve">
+    <value>プラグインとは</value>
+  </data>
+  <data name="PluginGuide_Where" xml:space="preserve">
+    <value>これらはすべて「設定 › ソース」と「設定 › 拡張機能」にあります。</value>
   </data>
   <data name="Pro_IsOn" xml:space="preserve">
     <value>Jellyfesh Pro がオンになりました。</value>

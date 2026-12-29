@@ -15,8 +15,14 @@ namespace Jellyfesh.App.Platform;
 /// </summary>
 internal sealed class ShellPlatform(Window window, ILocalizer l) : IShellPlatform
 {
-    private bool _dialogOpen;
+    private ContentDialog? _open;
+    private ContentDialog? _guide;
+    private bool _steppedAside;
+    private int _instead;
     private int _over;
+
+    /// <summary>The dialog that is open.</summary>
+    public ContentDialog? Open => _open;
 
     /// <summary>A dialog or a file picker is over the window.</summary>
     public bool IsBusy => _over > 0;
@@ -165,29 +171,85 @@ internal sealed class ShellPlatform(Window window, ILocalizer l) : IShellPlatfor
     /// </summary>
     public async Task<ContentDialogResult> ShowAsync(ContentDialog dialog)
     {
-        if (_dialogOpen || window.Content?.XamlRoot is null)
+        if (window.Content?.XamlRoot is not { } root)
         {
             return ContentDialogResult.None;
         }
 
+        var instead = false;
+        if (_open is not null)
+        {
+            if (_guide is null || _open != _guide)
+            {
+                return ContentDialogResult.None;
+            }
+
+            // The guide gives its place to what was opened from it (ShowGuideAsync).
+            instead = true;
+            _instead++;
+            _steppedAside = true;
+            _guide.Hide();
+            for (var i = 0; i < 50 && _open is not null; i++)
+            {
+                await Task.Delay(20);
+            }
+        }
+
         var resources = Application.Current.Resources;
-        dialog.XamlRoot = window.Content.XamlRoot;
+        dialog.XamlRoot = root;
         dialog.Style = (Style)resources["JfDialogStyle"];
         if (dialog.DefaultButton == ContentDialogButton.Primary && dialog.ReadLocalValue(ContentDialog.PrimaryButtonStyleProperty) == DependencyProperty.UnsetValue)
         {
             dialog.PrimaryButtonStyle = (Style)resources["JfAccentPillStyle"];
         }
 
-        _dialogOpen = true;
+        _open = dialog;
         try
         {
             return await OverAsync(dialog.ShowAsync().AsTask);
         }
         finally
         {
-            _dialogOpen = false;
+            _open = null;
+            if (instead)
+            {
+                _instead--;
+            }
         }
     }
+
+    /// <summary>
+    /// Shows a dialog that others are opened from (the plugin guide: a sign-in, a warning). It steps aside
+    /// while one of them shows, as WinUI has one dialog at a time, and comes back as it was; it is over once
+    /// the person closes it.
+    /// </summary>
+    public Task ShowGuideAsync(ContentDialog guide) => OverAsync(async () =>
+    {
+        _guide = guide;
+        try
+        {
+            do
+            {
+                _steppedAside = false;
+                await ShowAsync(guide);
+                while (_steppedAside)
+                {
+                    await Task.Delay(150); // one may follow another: how to sign in, then the sign-in
+                    if (_instead == 0)
+                    {
+                        break;
+                    }
+                }
+            }
+            while (_steppedAside);
+        }
+        finally
+        {
+            _guide = null;
+        }
+
+        return true;
+    });
 
     private async Task<T> OverAsync<T>(Func<Task<T>> show)
     {

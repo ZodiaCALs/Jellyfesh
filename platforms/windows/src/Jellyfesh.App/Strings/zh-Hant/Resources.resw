@@ -1552,6 +1552,18 @@
   <data name="Mini_Window.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>迷你播放器</value>
   </data>
+  <data name="PluginGuide_Open.Content" xml:space="preserve">
+    <value>外掛指南…</value>
+  </data>
+  <data name="PluginGuide_Reach.Text" xml:space="preserve">
+    <value>外掛只能連線到它列出的位址，絕不會接觸你的檔案。</value>
+  </data>
+  <data name="PluginGuide_RemoveHint.Text" xml:space="preserve">
+    <value>要移除外掛，請在「設定」中該外掛下方選擇「解除安裝…」。</value>
+  </data>
+  <data name="PluginGuide_WhereHint.Text" xml:space="preserve">
+    <value>這些都在「設定 › 來源」和「設定 › 延伸功能」中。</value>
+  </data>
   <data name="Pro_SignInDevice.Content" xml:space="preserve">
     <value>在此裝置上登入…</value>
   </data>
@@ -1590,6 +1602,54 @@
   </data>
   <data name="Trial_Keep.Content" xml:space="preserve">
     <value>保留</value>
+  </data>
+  <data name="PluginGuide_Add" xml:space="preserve">
+    <value>選擇一項服務，然後登入。之後可以在「來源」中新增更多。</value>
+  </data>
+  <data name="PluginGuide_AddTitle" xml:space="preserve">
+    <value>新增來源</value>
+  </data>
+  <data name="PluginGuide_Install" xml:space="preserve">
+    <value>一個外掛就是一個 .jfpkg 檔案。請只安裝你信任其作者的外掛：Jellyfesh 不會檢查非官方外掛。</value>
+  </data>
+  <data name="PluginGuide_InstallTitle" xml:space="preserve">
+    <value>從檔案安裝</value>
+  </data>
+  <data name="PluginGuide_Manage" xml:space="preserve">
+    <value>關閉外掛後，它的登入和設定仍會保留。Jellyfesh 內建的外掛會隨 Jellyfesh 一起更新。</value>
+  </data>
+  <data name="PluginGuide_ManageTitle" xml:space="preserve">
+    <value>開啟、更新和解除安裝</value>
+  </data>
+  <data name="PluginGuide_Page" xml:space="preserve">
+    <value>第 {0} 頁，共 {1} 頁</value>
+  </data>
+  <data name="PluginGuide_Skip" xml:space="preserve">
+    <value>略過</value>
+  </data>
+  <data name="PluginGuide_Title" xml:space="preserve">
+    <value>管理外掛</value>
+  </data>
+  <data name="PluginGuide_Unofficial" xml:space="preserve">
+    <value>有些服務沒有官方的連線方式。非官方外掛未經這些服務許可就會連線，因此在你允許之前保持關閉。</value>
+  </data>
+  <data name="PluginGuide_UnofficialTitle" xml:space="preserve">
+    <value>非官方外掛</value>
+  </data>
+  <data name="PluginGuide_What" xml:space="preserve">
+    <value>Jellyfesh 播放你資料夾中的音樂，其餘的由外掛加入。</value>
+  </data>
+  <data name="PluginGuide_WhatExtensions" xml:space="preserve">
+    <value>**延伸功能**加入功能，例如 AI 歌詞和自訂。</value>
+  </data>
+  <data name="PluginGuide_WhatSources" xml:space="preserve">
+    <value>**來源**播放你自己的伺服器或某項服務中的音樂。</value>
+  </data>
+  <data name="PluginGuide_WhatTitle" xml:space="preserve">
+    <value>什麼是外掛</value>
+  </data>
+  <data name="PluginGuide_Where" xml:space="preserve">
+    <value>這些都在「設定 › 來源」和「設定 › 延伸功能」中。</value>
   </data>
   <data name="Pro_IsOn" xml:space="preserve">
     <value>Jellyfesh Pro 已開啟。</value>

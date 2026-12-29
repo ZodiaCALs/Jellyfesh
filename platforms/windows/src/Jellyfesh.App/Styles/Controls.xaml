@@ -72,6 +72,9 @@
     <x:String x:Key="IconSources">M5 6.5 h14 v4 H5 z M5 13.5 h14 v4 H5 z M8 8.5 h0.01 M8 15.5 h0.01</x:String>
     <x:String x:Key="IconSettings">M5 7 h9 M18 7 h1 M5 17 h3 M12 17 h7 M14 5 v4 M8 15 v4 M5 12 h5 M14 12 h5 M10 10 v4</x:String>
     <x:String x:Key="IconFile">M7 3.5 h7 l4 4 V20 a0.5 0.5 0 0 1 -0.5 0.5 h-10 A0.5 0.5 0 0 1 6 20 V4 a0.5 0.5 0 0 1 0.5 -0.5 z M14 3.5 V8 h4 M9.5 13.5 v3.5 M9.5 17 a1.5 1.5 0 1 1 -1.5 -1.5 h1.5 M9.5 13.5 l4 -1</x:String>
+    <!-- The plugin guide (ADR-0048), Jellyfesh Web's glyphs: a piece that fits beside others, and a shield that asks for care. -->
+    <x:String x:Key="IconPlugin">M5 8 a1 1 0 0 1 1 -1 h3.25 v-0.75 a2.25 2.25 0 1 1 4.5 0 V7 H17 a1 1 0 0 1 1 1 v3.25 h0.5 a2.25 2.25 0 1 1 0 4.5 H18 V19 a1 1 0 0 1 -1 1 H6 a1 1 0 0 1 -1 -1 z</x:String>
+    <x:String x:Key="IconShield">M12 3.5 l7 2.5 v5.25 c0 4.2 -2.8 7.6 -7 9.25 c-4.2 -1.65 -7 -5.05 -7 -9.25 V6 z M12 8.5 v4 M12 15.75 h0.01</x:String>
     <x:String x:Key="IconLibrary">M5 4.5 v15 M9.5 4.5 v15 M14 5.5 l4.5 13.5</x:String>
 
     <!-- Radii as resources for markup that cannot use {th:Token} (Misty r-full). -->
