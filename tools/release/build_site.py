@@ -146,6 +146,8 @@ SHOT_WORDS = {
     "appearance": "Appearance", "playback": "Playback", "blurred-cover": "Blurred Cover backdrop",
     "radio-queue": "Radio in the queue", "downloads": "Downloads",
     "download-sheet": "The Download sheet", "vinyl": "Vinyl",
+    "top-bar": "The Top Bar", "icon-rail": "The Icon Rail", "compact-home": "Compact Home",
+    "mini-player": "The mini player", "shortcut-keys": "Shortcut keys in Customize",
 }
 
 
