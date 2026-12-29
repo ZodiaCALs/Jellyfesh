@@ -18,11 +18,21 @@ public sealed partial class WrapPanel : Panel
     public static readonly DependencyProperty SpacingProperty =
         DependencyProperty.Register(nameof(Spacing), typeof(double), typeof(WrapPanel), new PropertyMetadata(0.0, (d, _) => ((WrapPanel)d).InvalidateMeasure()));
 
+    public static readonly DependencyProperty LineSpacingProperty =
+        DependencyProperty.Register(nameof(LineSpacing), typeof(double), typeof(WrapPanel), new PropertyMetadata(double.NaN, (d, _) => ((WrapPanel)d).InvalidateMeasure()));
+
     /// <summary>Between two children, across and down (epx).</summary>
     public double Spacing
     {
         get => (double)GetValue(SpacingProperty);
         set => SetValue(SpacingProperty, value);
+    }
+
+    /// <summary>Between two lines, where that is not <see cref="Spacing"/> (epx).</summary>
+    public double LineSpacing
+    {
+        get => (double)GetValue(LineSpacingProperty);
+        set => SetValue(LineSpacingProperty, value);
     }
 
     protected override Size MeasureOverride(Size availableSize)
@@ -56,7 +66,7 @@ public sealed partial class WrapPanel : Panel
 
             if (x > 0 && x + size.Width > width + 0.5)
             {
-                y += line + Spacing;
+                y += line + (double.IsNaN(LineSpacing) ? Spacing : LineSpacing);
                 x = 0;
                 line = 0;
             }
@@ -68,6 +78,60 @@ public sealed partial class WrapPanel : Panel
         }
 
         return new Size(double.IsInfinity(width) ? used : Math.Min(used, width), y + line);
+    }
+}
+
+/// <summary>
+/// A setting whose control is wide: the words first, then the control at the row's end. Where that would
+/// leave the words too little room (a narrow window, a longer language), the control stands under them, at
+/// the start.
+/// </summary>
+public sealed partial class SettingRow : Panel
+{
+    /// <summary>Between the words and a control beside them, and above a control under them (epx).</summary>
+    private const double Beside = 16;
+    private const double Under = 10;
+
+    /// <summary>The least the words keep beside a control; shorter words need only their own width.</summary>
+    private const double LeastWords = 200;
+
+    private bool _under;
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        if (Children is not [var words, var control])
+        {
+            throw new InvalidOperationException("A SettingRow has its words and its control.");
+        }
+
+        var width = availableSize.Width;
+        control.Measure(new Size(width, double.PositiveInfinity));
+        words.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        var room = width - control.DesiredSize.Width - Beside;
+        _under = room < Math.Min(words.DesiredSize.Width, LeastWords);
+        words.Measure(new Size(_under ? width : room, double.PositiveInfinity));
+        var (first, second) = (words.DesiredSize, control.DesiredSize);
+        return _under
+            ? new Size(Math.Max(first.Width, second.Width), first.Height + Under + second.Height)
+            : new Size(double.IsInfinity(width) ? first.Width + Beside + second.Width : width, Math.Max(first.Height, second.Height));
+    }
+
+    protected override Size ArrangeOverride(Size finalSize)
+    {
+        var (words, control) = (Children[0], Children[1]);
+        if (_under)
+        {
+            words.Arrange(new Rect(0, 0, finalSize.Width, words.DesiredSize.Height));
+            control.Arrange(new Rect(new Point(0, words.DesiredSize.Height + Under), control.DesiredSize));
+        }
+        else
+        {
+            var at = Math.Max(0, finalSize.Width - control.DesiredSize.Width);
+            words.Arrange(new Rect(0, 0, Math.Max(0, at - Beside), finalSize.Height));
+            control.Arrange(new Rect(at, 0, control.DesiredSize.Width, finalSize.Height));
+        }
+
+        return finalSize;
     }
 }
 

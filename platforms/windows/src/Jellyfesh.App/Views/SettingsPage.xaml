@@ -293,17 +293,13 @@
                 <StackPanel x:Name="AppearancePanel" Spacing="16">
                     <!-- Theme: a segmented control with small previews. -->
                     <Border Style="{StaticResource SettingsGroup}">
-                        <Grid ColumnSpacing="16" RowSpacing="12">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
+                        <controls:SettingRow>
                             <StackPanel VerticalAlignment="Center" Spacing="2">
                                 <TextBlock x:Uid="Appearance_Mode" Style="{StaticResource CardHeading}" Text="Theme" />
                                 <TextBlock x:Uid="Appearance_ModeHint" Style="{StaticResource JfSecondaryBodyText}" Text="Light, dark, or the same as Windows." />
                             </StackPanel>
-                            <Border Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource JfChoiceGroupStyle}">
-                                <StackPanel x:Uid="Appearance_ModeChoice" AutomationProperties.Name="Theme" Orientation="Horizontal">
+                            <Border VerticalAlignment="Center" Style="{StaticResource JfChoiceGroupStyle}">
+                                <controls:WrapPanel x:Uid="Appearance_ModeChoice" AutomationProperties.Name="Theme" LineSpacing="12">
                                     <RadioButton x:Name="SystemMode" x:Uid="Appearance_System" AutomationProperties.Name="System" Checked="OnModeChecked" GroupName="AppearanceMode" Style="{StaticResource JfChoiceTileStyle}">
                                         <StackPanel Spacing="4">
                                             <controls:ChoiceRing><controls:ThemePreview Kind="System" /></controls:ChoiceRing>
@@ -322,9 +318,9 @@
                                             <TextBlock x:Uid="Appearance_DarkLabel" MaxWidth="80" HorizontalAlignment="Center" Text="Dark" TextAlignment="Center" TextWrapping="Wrap" />
                                         </StackPanel>
                                     </RadioButton>
-                                </StackPanel>
+                                </controls:WrapPanel>
                             </Border>
-                        </Grid>
+                        </controls:SettingRow>
                     </Border>
 
                     <!-- Accent Colour: Follow the Artwork, or one of ten swatches, or a custom hue. -->
@@ -433,22 +429,18 @@
                                     SelectionChanged="OnGlassStyleChanged" />
                             </Grid>
                             <!-- Panel Material: what menus and popovers open on, Solid (the default) or Frosted; solid anyway while glass is. -->
-                            <Grid ColumnSpacing="16">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
+                            <controls:SettingRow>
                                 <StackPanel VerticalAlignment="Center" Spacing="2">
                                     <TextBlock x:Uid="Appearance_PanelMaterial" Style="{StaticResource JfBodyText}" Text="Panel Material" />
                                     <TextBlock x:Uid="Appearance_PanelMaterialHint" Style="{StaticResource JfSecondaryBodyText}" Text="Menus and popovers open on a solid surface. Frosted lets the page show faintly through them." TextWrapping="Wrap" />
                                 </StackPanel>
-                                <Border Grid.Column="1" Style="{StaticResource JfSegmentTrackStyle}">
+                                <Border Style="{StaticResource JfSegmentTrackStyle}">
                                     <StackPanel x:Uid="Appearance_PanelMaterialChoice" AutomationProperties.Name="Panel Material" Orientation="Horizontal">
                                         <RadioButton x:Name="PanelSolid" x:Uid="Appearance_PanelMaterialSolid" Checked="OnPanelMaterialChecked" Content="Solid" GroupName="PanelMaterial" Style="{StaticResource JfSegmentStyle}" />
                                         <RadioButton x:Name="PanelFrosted" x:Uid="Appearance_PanelMaterialFrosted" Checked="OnPanelMaterialChecked" Content="Frosted" GroupName="PanelMaterial" Style="{StaticResource JfSegmentStyle}" />
                                     </StackPanel>
                                 </Border>
-                            </Grid>
+                            </controls:SettingRow>
                             <TextBlock x:Uid="Appearance_PanelMaterialSolidOnly" Style="{StaticResource JfSecondaryBodyText}" Text="Menus and popovers stay solid while transparency is reduced." TextWrapping="Wrap" Visibility="{x:Bind shell:Bind.Visible(ViewModel.PanelMaterialSolidOnly), Mode=OneWay}" />
                             <controls:SwitchRow x:Uid="Appearance_ReduceEffects" Label="Reduce Motion and Transparency" Hint="Solid surfaces instead of glass, and short fades instead of movement." IsOn="{x:Bind ViewModel.ReduceEffects, Mode=TwoWay}" />
                         </StackPanel>
@@ -458,158 +450,131 @@
                     <Border x:Name="LayoutGroup" Style="{StaticResource SettingsGroup}">
                         <StackPanel Spacing="16">
                             <TextBlock x:Uid="Appearance_Layout" Style="{StaticResource CardHeading}" Text="Layout" />
-                            <Grid ColumnSpacing="16">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
+                            <controls:SettingRow>
                                 <StackPanel VerticalAlignment="Center" Spacing="2">
                                     <TextBlock x:Uid="Appearance_Navigation" Style="{StaticResource RowTitle}" Text="Navigation" />
                                     <TextBlock x:Uid="Appearance_NavigationHint" Style="{StaticResource JfSecondaryBodyText}" Text="Where the places are in a wide window." TextWrapping="Wrap" />
                                 </StackPanel>
-                                <Border Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource JfChoiceGroupStyle}">
-                                    <StackPanel x:Uid="Appearance_NavigationChoice" AutomationProperties.Name="Navigation" Orientation="Horizontal">
+                                <Border VerticalAlignment="Center" Style="{StaticResource JfChoiceGroupStyle}">
+                                    <controls:WrapPanel x:Uid="Appearance_NavigationChoice" AutomationProperties.Name="Navigation" LineSpacing="12">
                                         <controls:PictureTile x:Name="NavigationSidebar" x:Uid="Appearance_NavigationSidebar" Checked="OnNavigationChecked" GroupName="Navigation" Label="Sidebar" Picture="Sidebar" />
                                         <controls:PictureTile x:Name="NavigationTopBar" x:Uid="Appearance_NavigationTopBar" Checked="OnNavigationChecked" GroupName="Navigation" Label="Top Bar" Picture="TopBar" />
                                         <controls:PictureTile x:Name="NavigationRail" x:Uid="Appearance_NavigationRail" Checked="OnNavigationChecked" GroupName="Navigation" Label="Icon Rail" Picture="Rail" />
-                                    </StackPanel>
+                                    </controls:WrapPanel>
                                 </Border>
-                            </Grid>
-                            <Grid ColumnSpacing="16">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
+                            </controls:SettingRow>
+                            <controls:SettingRow>
                                 <StackPanel VerticalAlignment="Center" Spacing="2">
                                     <TextBlock x:Uid="Appearance_HomeLayout" Style="{StaticResource RowTitle}" Text="Home" />
                                     <TextBlock x:Uid="Appearance_HomeLayoutHint" Style="{StaticResource JfSecondaryBodyText}" Text="Compact shows more of your music at once." TextWrapping="Wrap" />
                                 </StackPanel>
-                                <Border Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource JfSegmentTrackStyle}">
+                                <Border VerticalAlignment="Center" Style="{StaticResource JfSegmentTrackStyle}">
                                     <StackPanel x:Uid="Appearance_HomeLayoutChoice" AutomationProperties.Name="Home" Orientation="Horizontal">
                                         <RadioButton x:Name="HomeShelves" x:Uid="Appearance_HomeShelves" Checked="OnHomeLayoutChecked" Content="Shelves" GroupName="HomeLayout" Style="{StaticResource JfSegmentStyle}" />
                                         <RadioButton x:Name="HomeCompact" x:Uid="Appearance_HomeCompact" Checked="OnHomeLayoutChecked" Content="Compact" GroupName="HomeLayout" Style="{StaticResource JfSegmentStyle}" />
                                     </StackPanel>
                                 </Border>
-                            </Grid>
+                            </controls:SettingRow>
                         </StackPanel>
                     </Border>
 
                     <!-- Now Playing Backdrop: Artwork, Blurred Cover (v0.0.10), Misty or Fluid (v0.1.1, Pro), with previews; Fluid Motion. -->
                     <Border Style="{StaticResource SettingsGroup}">
-                        <Grid ColumnSpacing="16" RowSpacing="12">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-                            <StackPanel VerticalAlignment="Center" Spacing="2">
-                                <TextBlock x:Uid="Appearance_Style" Style="{StaticResource CardHeading}" Text="Now Playing Backdrop" />
-                                <TextBlock x:Uid="Appearance_StyleHint" Style="{StaticResource JfSecondaryBodyText}" Text="Artwork tones the cover’s colours behind Now Playing; Blurred Cover shows the cover itself, blurred; Misty uses the Misty field in its colour." TextWrapping="Wrap" />
-                            </StackPanel>
-                            <Border Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource JfChoiceGroupStyle}">
-                                <StackPanel x:Uid="Appearance_StyleChoice" AutomationProperties.Name="Now Playing Backdrop" Orientation="Horizontal">
-                                    <RadioButton x:Name="ArtworkStyle" x:Uid="Appearance_StyleArtwork" AutomationProperties.Name="Artwork" Checked="OnStyleChecked" GroupName="BackdropStyle" Style="{StaticResource JfChoiceTileStyle}">
-                                        <StackPanel Spacing="4">
-                                            <controls:ChoiceRing>
-                                                <Grid Width="72" Height="48" Background="{ThemeResource JfFill}" CornerRadius="{th:Token Key=Radius.Md, Kind=Corner}">
-                                                    <Image x:Name="ArtworkStylePreview" Stretch="UniformToFill" />
-                                                </Grid>
-                                            </controls:ChoiceRing>
-                                            <TextBlock x:Uid="Appearance_StyleArtworkLabel" MaxWidth="80" HorizontalAlignment="Center" Text="Artwork" TextAlignment="Center" TextWrapping="Wrap" />
-                                        </StackPanel>
-                                    </RadioButton>
-                                    <RadioButton x:Name="BlurredCoverStyle" x:Uid="Appearance_StyleBlurredCover" AutomationProperties.Name="Blurred Cover" Checked="OnStyleChecked" GroupName="BackdropStyle" Style="{StaticResource JfChoiceTileStyle}">
-                                        <StackPanel Spacing="4">
-                                            <controls:ChoiceRing>
-                                                <Grid Width="72" Height="48" Background="{ThemeResource JfSky}" CornerRadius="{th:Token Key=Radius.Md, Kind=Corner}">
-                                                    <Rectangle Fill="{ThemeResource JfAuroraGlow1}" />
-                                                    <Image x:Name="BlurredCoverStylePreview" Stretch="UniformToFill" />
-                                                </Grid>
-                                            </controls:ChoiceRing>
-                                            <TextBlock x:Uid="Appearance_StyleBlurredCoverLabel" MaxWidth="80" HorizontalAlignment="Center" Text="Blurred Cover" TextAlignment="Center" TextWrapping="Wrap" />
-                                        </StackPanel>
-                                    </RadioButton>
-                                    <RadioButton x:Name="MistyStyle" x:Uid="Appearance_StyleMisty" AutomationProperties.Name="Misty" Checked="OnStyleChecked" GroupName="BackdropStyle" Style="{StaticResource JfChoiceTileStyle}">
-                                        <StackPanel Spacing="4">
-                                            <controls:ChoiceRing>
-                                                <Grid Width="72" Height="48" Background="{ThemeResource JfSky}" CornerRadius="{th:Token Key=Radius.Md, Kind=Corner}">
-                                                    <Rectangle Fill="{ThemeResource JfAuroraGlow1}" />
-                                                    <Rectangle Fill="{ThemeResource JfAuroraGlow2}" />
-                                                    <Rectangle Fill="{ThemeResource JfAuroraGlow3}" />
-                                                </Grid>
-                                            </controls:ChoiceRing>
-                                            <TextBlock x:Uid="Appearance_StyleMistyLabel" MaxWidth="80" HorizontalAlignment="Center" Text="Misty" TextAlignment="Center" TextWrapping="Wrap" />
-                                        </StackPanel>
-                                    </RadioButton>
-                                    <!-- Fluid (ADR-0039, Jellyfesh Pro): a still picture of the cover's colours in glows. -->
-                                    <RadioButton x:Name="FluidStyle" x:Uid="Appearance_StyleFluid" AutomationProperties.Name="Fluid" Checked="OnStyleChecked" GroupName="BackdropStyle" Style="{StaticResource JfChoiceTileStyle}">
-                                        <StackPanel Spacing="4">
-                                            <controls:ChoiceRing>
-                                                <Grid x:Name="FluidPreview" Width="72" Height="48" Background="{ThemeResource JfSky}" CornerRadius="{th:Token Key=Radius.Md, Kind=Corner}" />
-                                                <!-- The Pro badge on the ring's corner, as on macOS. -->
-                                                <Border Margin="0,-8,-8,0" HorizontalAlignment="Right" VerticalAlignment="Top" Style="{StaticResource JfProBadgeStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.LooksNeedPro), Mode=OneWay}">
-                                                    <TextBlock x:Uid="Pro_Badge" Style="{StaticResource JfProBadgeText}" Text="Pro" />
-                                                </Border>
-                                            </controls:ChoiceRing>
-                                            <TextBlock x:Uid="Appearance_StyleFluidLabel" MaxWidth="80" HorizontalAlignment="Center" Text="Fluid" TextAlignment="Center" TextWrapping="Wrap" />
-                                        </StackPanel>
-                                    </RadioButton>
+                        <StackPanel Spacing="12">
+                            <controls:SettingRow>
+                                <StackPanel VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock x:Uid="Appearance_Style" Style="{StaticResource CardHeading}" Text="Now Playing Backdrop" />
+                                    <TextBlock x:Uid="Appearance_StyleHint" Style="{StaticResource JfSecondaryBodyText}" Text="Artwork tones the cover’s colours behind Now Playing; Blurred Cover shows the cover itself, blurred; Misty uses the Misty field in its colour." TextWrapping="Wrap" />
                                 </StackPanel>
-                            </Border>
-                            <TextBlock x:Uid="Appearance_StyleFluidHint" Grid.Row="1" Grid.ColumnSpan="2" Style="{StaticResource JfSecondaryBodyText}" Text="Fluid moves the cover’s colours slowly behind Now Playing. It stays still while motion is reduced." TextWrapping="Wrap" />
+                                <Border VerticalAlignment="Center" Style="{StaticResource JfChoiceGroupStyle}">
+                                    <controls:WrapPanel x:Uid="Appearance_StyleChoice" AutomationProperties.Name="Now Playing Backdrop" LineSpacing="12">
+                                        <RadioButton x:Name="ArtworkStyle" x:Uid="Appearance_StyleArtwork" AutomationProperties.Name="Artwork" Checked="OnStyleChecked" GroupName="BackdropStyle" Style="{StaticResource JfChoiceTileStyle}">
+                                            <StackPanel Spacing="4">
+                                                <controls:ChoiceRing>
+                                                    <Grid Width="72" Height="48" Background="{ThemeResource JfFill}" CornerRadius="{th:Token Key=Radius.Md, Kind=Corner}">
+                                                        <Image x:Name="ArtworkStylePreview" Stretch="UniformToFill" />
+                                                    </Grid>
+                                                </controls:ChoiceRing>
+                                                <TextBlock x:Uid="Appearance_StyleArtworkLabel" MaxWidth="80" HorizontalAlignment="Center" Text="Artwork" TextAlignment="Center" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </RadioButton>
+                                        <RadioButton x:Name="BlurredCoverStyle" x:Uid="Appearance_StyleBlurredCover" AutomationProperties.Name="Blurred Cover" Checked="OnStyleChecked" GroupName="BackdropStyle" Style="{StaticResource JfChoiceTileStyle}">
+                                            <StackPanel Spacing="4">
+                                                <controls:ChoiceRing>
+                                                    <Grid Width="72" Height="48" Background="{ThemeResource JfSky}" CornerRadius="{th:Token Key=Radius.Md, Kind=Corner}">
+                                                        <Rectangle Fill="{ThemeResource JfAuroraGlow1}" />
+                                                        <Image x:Name="BlurredCoverStylePreview" Stretch="UniformToFill" />
+                                                    </Grid>
+                                                </controls:ChoiceRing>
+                                                <TextBlock x:Uid="Appearance_StyleBlurredCoverLabel" MaxWidth="80" HorizontalAlignment="Center" Text="Blurred Cover" TextAlignment="Center" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </RadioButton>
+                                        <RadioButton x:Name="MistyStyle" x:Uid="Appearance_StyleMisty" AutomationProperties.Name="Misty" Checked="OnStyleChecked" GroupName="BackdropStyle" Style="{StaticResource JfChoiceTileStyle}">
+                                            <StackPanel Spacing="4">
+                                                <controls:ChoiceRing>
+                                                    <Grid Width="72" Height="48" Background="{ThemeResource JfSky}" CornerRadius="{th:Token Key=Radius.Md, Kind=Corner}">
+                                                        <Rectangle Fill="{ThemeResource JfAuroraGlow1}" />
+                                                        <Rectangle Fill="{ThemeResource JfAuroraGlow2}" />
+                                                        <Rectangle Fill="{ThemeResource JfAuroraGlow3}" />
+                                                    </Grid>
+                                                </controls:ChoiceRing>
+                                                <TextBlock x:Uid="Appearance_StyleMistyLabel" MaxWidth="80" HorizontalAlignment="Center" Text="Misty" TextAlignment="Center" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </RadioButton>
+                                        <!-- Fluid (ADR-0039, Jellyfesh Pro): a still picture of the cover's colours in glows. -->
+                                        <RadioButton x:Name="FluidStyle" x:Uid="Appearance_StyleFluid" AutomationProperties.Name="Fluid" Checked="OnStyleChecked" GroupName="BackdropStyle" Style="{StaticResource JfChoiceTileStyle}">
+                                            <StackPanel Spacing="4">
+                                                <controls:ChoiceRing>
+                                                    <Grid x:Name="FluidPreview" Width="72" Height="48" Background="{ThemeResource JfSky}" CornerRadius="{th:Token Key=Radius.Md, Kind=Corner}" />
+                                                    <!-- The Pro badge on the ring's corner, as on macOS. -->
+                                                    <Border Margin="0,-8,-8,0" HorizontalAlignment="Right" VerticalAlignment="Top" Style="{StaticResource JfProBadgeStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.LooksNeedPro), Mode=OneWay}">
+                                                        <TextBlock x:Uid="Pro_Badge" Style="{StaticResource JfProBadgeText}" Text="Pro" />
+                                                    </Border>
+                                                </controls:ChoiceRing>
+                                                <TextBlock x:Uid="Appearance_StyleFluidLabel" MaxWidth="80" HorizontalAlignment="Center" Text="Fluid" TextAlignment="Center" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </RadioButton>
+                                    </controls:WrapPanel>
+                                </Border>
+                            </controls:SettingRow>
+                            <TextBlock x:Uid="Appearance_StyleFluidHint" Style="{StaticResource JfSecondaryBodyText}" Text="Fluid moves the cover’s colours slowly behind Now Playing. It stays still while motion is reduced." TextWrapping="Wrap" />
                             <!-- Fluid Motion: how the Fluid backdrop moves, while it is chosen. -->
-                            <Grid Grid.Row="2" Grid.ColumnSpan="2" ColumnSpacing="16" Visibility="{x:Bind shell:Bind.Visible(ViewModel.ShowFluidMotion), Mode=OneWay}">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
+                            <controls:SettingRow Visibility="{x:Bind shell:Bind.Visible(ViewModel.ShowFluidMotion), Mode=OneWay}">
                                 <TextBlock x:Uid="Appearance_FluidMotion" VerticalAlignment="Center" Style="{StaticResource JfBodyText}" Text="Fluid Motion" />
-                                <Border Grid.Column="1" Style="{StaticResource JfSegmentTrackStyle}">
+                                <Border Style="{StaticResource JfSegmentTrackStyle}">
                                     <StackPanel x:Uid="Appearance_FluidMotionChoice" AutomationProperties.Name="Fluid Motion" Orientation="Horizontal">
                                         <RadioButton x:Name="FluidCalm" x:Uid="Appearance_FluidCalm" Checked="OnFluidMotionChecked" Content="Calm" GroupName="FluidMotion" Style="{StaticResource JfSegmentStyle}" />
                                         <RadioButton x:Name="FluidFlowing" x:Uid="Appearance_FluidFlowing" Checked="OnFluidMotionChecked" Content="Flowing" GroupName="FluidMotion" Style="{StaticResource JfSegmentStyle}" />
                                         <RadioButton x:Name="FluidLively" x:Uid="Appearance_FluidLively" Checked="OnFluidMotionChecked" Content="Lively" GroupName="FluidMotion" Style="{StaticResource JfSegmentStyle}" />
                                     </StackPanel>
                                 </Border>
-                            </Grid>
-                        </Grid>
+                            </controls:SettingRow>
+                        </StackPanel>
                     </Border>
 
                     <!-- Lyrics: Lyrics Size, Lyrics Alignment, Show Translations, Show Romanization (they live only here). -->
                     <Border Style="{StaticResource SettingsGroup}">
                         <StackPanel Spacing="12">
                             <TextBlock x:Uid="Appearance_Lyrics" Style="{StaticResource CardHeading}" Text="Lyrics" />
-                            <Grid ColumnSpacing="16">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
+                            <controls:SettingRow>
                                 <TextBlock x:Uid="Appearance_LyricsSize" VerticalAlignment="Center" Style="{StaticResource JfBodyText}" Text="Lyrics Size" />
-                                <Border Grid.Column="1" Style="{StaticResource JfSegmentTrackStyle}">
+                                <Border Style="{StaticResource JfSegmentTrackStyle}">
                                     <StackPanel x:Uid="Appearance_LyricsSizeChoice" AutomationProperties.Name="Lyrics Size" Orientation="Horizontal">
                                         <RadioButton x:Name="LyricsSmall" x:Uid="Appearance_LyricsSmall" Checked="OnLyricsSizeChecked" Content="Small" GroupName="LyricsSize" Style="{StaticResource JfSegmentStyle}" />
                                         <RadioButton x:Name="LyricsMedium" x:Uid="Appearance_LyricsMedium" Checked="OnLyricsSizeChecked" Content="Medium" GroupName="LyricsSize" Style="{StaticResource JfSegmentStyle}" />
                                         <RadioButton x:Name="LyricsLarge" x:Uid="Appearance_LyricsLarge" Checked="OnLyricsSizeChecked" Content="Large" GroupName="LyricsSize" Style="{StaticResource JfSegmentStyle}" />
                                     </StackPanel>
                                 </Border>
-                            </Grid>
-                            <Grid ColumnSpacing="16">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
+                            </controls:SettingRow>
+                            <controls:SettingRow>
                                 <TextBlock x:Uid="Appearance_LyricsAlign" VerticalAlignment="Center" Style="{StaticResource JfBodyText}" Text="Lyrics Alignment" />
-                                <Border Grid.Column="1" Style="{StaticResource JfSegmentTrackStyle}">
+                                <Border Style="{StaticResource JfSegmentTrackStyle}">
                                     <StackPanel x:Uid="Appearance_LyricsAlignChoice" AutomationProperties.Name="Lyrics Alignment" Orientation="Horizontal">
                                         <RadioButton x:Name="LyricsStart" x:Uid="Appearance_LyricsStart" Checked="OnLyricsAlignChecked" Content="Start" GroupName="LyricsAlign" Style="{StaticResource JfSegmentStyle}" />
                                         <RadioButton x:Name="LyricsCentre" x:Uid="Appearance_LyricsCentre" Checked="OnLyricsAlignChecked" Content="Centre" GroupName="LyricsAlign" Style="{StaticResource JfSegmentStyle}" />
                                     </StackPanel>
                                 </Border>
-                            </Grid>
+                            </controls:SettingRow>
                             <controls:SwitchRow x:Uid="Appearance_Translation" Label="Show Translations" IsOn="{x:Bind ViewModel.ShowTranslation, Mode=TwoWay}" />
                             <controls:SwitchRow x:Uid="Appearance_Romanization" Label="Show Romanization" IsOn="{x:Bind ViewModel.ShowRomanization, Mode=TwoWay}" />
                             <controls:SwitchRow x:Uid="Appearance_LyricsBar" Label="Show Lyrics Bar" Hint="The line being sung, under the song's title in the player bar." IsOn="{x:Bind ViewModel.ShowLyricsBar, Mode=TwoWay}" />
@@ -771,20 +736,16 @@
                                 <TextBlock x:Uid="Playback_ReplayGain" Style="{StaticResource CardHeading}" Text="Volume Levelling" />
                                 <TextBlock x:Uid="Playback_ReplayGainHint" Style="{StaticResource JfSecondaryBodyText}" Text="Evens out loudness using the ReplayGain tags in your files." />
                             </StackPanel>
-                            <Grid ColumnSpacing="16">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
+                            <controls:SettingRow>
                                 <TextBlock x:Uid="Playback_ReplayGainLabel" VerticalAlignment="Center" Style="{StaticResource RowTitle}" Text="ReplayGain" />
-                                <Border Grid.Column="1" Style="{StaticResource JfSegmentTrackStyle}">
+                                <Border Style="{StaticResource JfSegmentTrackStyle}">
                                     <StackPanel x:Uid="Playback_ReplayGainChoice" AutomationProperties.Name="ReplayGain" Orientation="Horizontal">
                                         <RadioButton x:Name="GainOff" x:Uid="Playback_ReplayGainOff" Checked="OnReplayGainChecked" Content="Off" GroupName="ReplayGain" Style="{StaticResource JfSegmentStyle}" />
                                         <RadioButton x:Name="GainTrack" x:Uid="Playback_ReplayGainTrack" Checked="OnReplayGainChecked" Content="Track" GroupName="ReplayGain" Style="{StaticResource JfSegmentStyle}" />
                                         <RadioButton x:Name="GainAlbum" x:Uid="Playback_ReplayGainAlbum" Checked="OnReplayGainChecked" Content="Album" GroupName="ReplayGain" Style="{StaticResource JfSegmentStyle}" />
                                     </StackPanel>
                                 </Border>
-                            </Grid>
+                            </controls:SettingRow>
                             <Grid ColumnSpacing="12">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
@@ -856,23 +817,19 @@
                     <Border Style="{StaticResource SettingsGroup}">
                         <StackPanel Spacing="12">
                             <TextBlock x:Uid="Playback_Radio" Style="{StaticResource CardHeading}" Text="Radio" />
-                            <Grid ColumnSpacing="16">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
+                            <controls:SettingRow>
                                 <StackPanel VerticalAlignment="Center" Spacing="2">
                                     <TextBlock x:Uid="Playback_RadioExplore" Style="{StaticResource RowTitle}" Text="Explore" />
                                     <TextBlock x:Uid="Playback_RadioExploreHint" Style="{StaticResource JfSecondaryBodyText}" Text="How far Radio reaches beyond your liked songs." TextWrapping="Wrap" />
                                 </StackPanel>
-                                <Border Grid.Column="1" Style="{StaticResource JfSegmentTrackStyle}">
+                                <Border Style="{StaticResource JfSegmentTrackStyle}">
                                     <StackPanel x:Uid="Playback_RadioExploreChoice" AutomationProperties.Name="Explore" Orientation="Horizontal">
                                         <RadioButton x:Name="ExploreFamiliar" x:Uid="Playback_RadioFamiliar" Checked="OnExploreChecked" Content="Familiar" GroupName="RadioExplore" Style="{StaticResource JfSegmentStyle}" />
                                         <RadioButton x:Name="ExploreBalanced" x:Uid="Playback_RadioBalanced" Checked="OnExploreChecked" Content="Balanced" GroupName="RadioExplore" Style="{StaticResource JfSegmentStyle}" />
                                         <RadioButton x:Name="ExploreAdventurous" x:Uid="Playback_RadioAdventurous" Checked="OnExploreChecked" Content="Adventurous" GroupName="RadioExplore" Style="{StaticResource JfSegmentStyle}" />
                                     </StackPanel>
                                 </Border>
-                            </Grid>
+                            </controls:SettingRow>
                         </StackPanel>
                     </Border>
 
