@@ -827,10 +827,11 @@ copied. Clearing the site's data in the browser removes all of it.
 
 ## Performance
 
-* First load, compressed: **569 KiB with gzip, 448 KiB with Brotli** (the
-  page, its script and styles, the core's WebAssembly, 465 KiB of it with
+* First load, compressed: **1,091 KiB with gzip, 807 KiB with Brotli** (the
+  page, its script and styles, the core's WebAssembly, 888 KiB of it with
   gzip, the manifest, icon and plugin list; `npm run build` prints the
-  table), measured with the v0.0.6 working copy. The
+  table), measured with the v0.1.2 working copy (the page itself is 4 KiB of
+  it, with the opening animation written into it). The
   media worker (artwork colours, backdrops, tags), the plugin sandbox and the
   plugins load when first needed; translations load only for their language.
 * Nothing runs per frame unless something on screen moves, and what moves
