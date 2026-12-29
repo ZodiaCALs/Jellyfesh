@@ -3,9 +3,9 @@
   // Lyrics): its words fill from the start edge in the highlight colour as they are sung, over the
   // unsung ink; the word being sung sweeps as a CSS animation (jf-sweep-*, app.css). A line without
   // word timing, a right-to-left line, and any line under Reduce Motion show whole in the sung
-  // colour, as in the apps. An instrumental the lyrics mark shows as dots, and in a long gap the
-  // line dims, both as in the Lyrics pane (lyricPlace.ts). Too long for the row, it ends with an
-  // ellipsis.
+  // colour, as in the apps. An instrumental the lyrics mark shows as dots, and in a long pause the
+  // line dims, both as in the Lyrics pane (the core's places). Too long for the row, it ends with
+  // an ellipsis.
   import { lyricPieces } from '../lib/drawing/lyricPieces';
   import { t } from '../lib/i18n/index.svelte';
   import { type LyricsBarClock, sweepOf } from '../lib/state/lyricsBar.svelte';
@@ -82,7 +82,7 @@
   .bar-line.next {
     color: var(--jf-ink-50, var(--jf-ink-70));
   }
-  /* A long gap: the line is over, and the next one is far off. */
+  /* A long pause: the line is over, and the next one is far off. */
   .bar-line.dim {
     opacity: var(--jf-lyrics-dim-sung, 0.38);
   }

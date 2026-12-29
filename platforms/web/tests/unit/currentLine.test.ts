@@ -1,15 +1,16 @@
-// Where the lyrics stay between two lines (src/lib/drawing/lyricPlace.ts), on lyrics the real core
-// reads (jf-web's lyrics_from_file, built by `npm run wasm`): invented lines as LRC and TTML, with
-// short and long gaps, instrumentals the lyrics mark, an intro, an end and two voices at once.
+// The current line, in the pauses too (docs/lyrics-model.md), as the lyrics views read it from the
+// real core's timeline (jf-web's lyrics_from_file and lyric_timeline, built by `npm run wasm`):
+// invented lines as LRC and TTML, with short and long pauses, instrumentals the lyrics mark, an
+// intro, an end and two voices at once.
 
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
 import * as jf from '../../generated/wasm/jf_web.js';
 import type { Lyrics } from '../../src/lib/core/types';
-import { type LyricTimeline, nextChange } from '../../src/lib/drawing/lyricCursor';
-import { isSung, LONG_GAP_MS, lyricPlaces, MARKED_GAP_MS, placeAt, placedBar } from '../../src/lib/drawing/lyricPlace';
+import { isSung, type LyricTimeline, nextChange, place } from '../../src/lib/drawing/lyricCursor';
 import { lyricsBar } from '../../src/lib/drawing/lyricsBar';
+import { untilEnd } from '../../src/lib/nowPlaying';
 
 beforeAll(() => {
   const wasm = fileURLToPath(new URL('../../generated/wasm/jf_web_bg.wasm', import.meta.url));
@@ -32,21 +33,22 @@ const ttml = (...lines: [number, number, string][]) =>
   );
 
 /** The views' answers for a song that lasts `endMs`. */
-function views({ doc, timeline }: Lyrics, endMs: number | null = null) {
-  const places = lyricPlaces(doc.lines, timeline, endMs);
+function views(lyrics: Lyrics, endMs: number | null = null) {
+  const { doc, timeline } = untilEnd(jf, lyrics, endMs);
   return {
-    places,
-    at: (t: number) => placeAt(places, t),
+    timeline,
+    kinds: timeline.line_kinds,
+    at: (t: number) => place(timeline, t),
     /** The lines' looks at `t`: + current, - sung, . to come. */
     look: (t: number) =>
       doc.lines
         .map((_, i) => {
-          const place = placeAt(places, t);
-          if (place.current && place.line === i) return '+';
-          return isSung(timeline, place, i, t) ? '-' : '.';
+          const now = place(timeline, t);
+          if (now.current && now.line === i) return '+';
+          return isSung(timeline, now, i, t) ? '-' : '.';
         })
         .join(''),
-    bar: (t: number) => placedBar(timeline, places, t),
+    bar: (t: number) => lyricsBar(timeline, t),
   };
 }
 
@@ -57,15 +59,15 @@ describe('between two lines', () => {
     expect(look(999)).toBe('...');
     expect(look(1_000)).toBe('+..');
     expect(look(2_999)).toBe('+..');
-    // The gap from 3 s to 5 s changes nothing.
+    // The pause from 3 s to 5 s changes nothing.
     expect(look(3_000)).toBe('+..');
     expect(look(4_999)).toBe('+..');
     expect(look(5_000)).toBe('-+.');
     expect(look(7_000)).toBe('--+');
   });
 
-  it('dims in a gap of about 8 seconds or more, and the lyrics stay where they are', () => {
-    const { at, look } = views(ttml([1, 3, 'Morning light'], [3 + LONG_GAP_MS / 1000, 13, 'Evening tide']));
+  it('dims in a pause of 8 seconds or more, and the lyrics stay where they are', () => {
+    const { at, look } = views(ttml([1, 3, 'Morning light'], [11, 13, 'Evening tide']));
     expect(look(2_999)).toBe('+.');
     expect(at(3_000)).toEqual({ line: 0, current: false });
     expect(look(3_000)).toBe('-.');
@@ -78,9 +80,8 @@ describe('between two lines', () => {
 
 describe('an instrumental the lyrics mark with a line without text', () => {
   it('is the current line, as dots, while it lasts', () => {
-    const { places, at, look } = views(lrc('[00:01.00]Morning light', '[00:03.00]', '[00:07.00]Evening tide'));
-    expect(MARKED_GAP_MS).toBe(4_000);
-    expect(places.kinds).toEqual(['words', 'dots', 'words']);
+    const { kinds, at, look } = views(lrc('[00:01.00]Morning light', '[00:03.00]', '[00:07.00]Evening tide'));
+    expect(kinds).toEqual(['Words', 'Dots', 'Words']);
     expect(look(2_999)).toBe('+..');
     expect(at(3_000)).toEqual({ line: 1, current: true });
     expect(look(3_000)).toBe('-+.');
@@ -88,8 +89,8 @@ describe('an instrumental the lyrics mark with a line without text', () => {
   });
 
   it('only ends the line before it when it is short: the line stays current and there are no dots', () => {
-    const { places, look } = views(lrc('[00:01.00]Morning light', '[00:03.00]', '[00:06.90]Evening tide'));
-    expect(places.kinds).toEqual(['words', 'end', 'words']);
+    const { kinds, look } = views(lrc('[00:01.00]Morning light', '[00:03.00]', '[00:06.90]Evening tide'));
+    expect(kinds).toEqual(['Words', 'End', 'Words']);
     expect(look(3_000)).toBe('+..');
     expect(look(6_899)).toBe('+..');
     expect(look(6_900)).toBe('--+');
@@ -103,27 +104,27 @@ describe('an instrumental the lyrics mark with a line without text', () => {
     expect(at(12_000)).toEqual({ line: 2, current: true });
   });
 
-  it('is one row of dots however many marks a gap has', () => {
-    const { places, at } = views(lrc('[00:01.00]Morning light', '[00:03.00]', '[00:06.00]', '[00:12.00]Evening tide'));
-    expect(places.kinds).toEqual(['words', 'dots', 'end', 'words']);
+  it('is one row of dots however many marks a pause has', () => {
+    const { kinds, at } = views(lrc('[00:01.00]Morning light', '[00:03.00]', '[00:06.00]', '[00:12.00]Evening tide'));
+    expect(kinds).toEqual(['Words', 'Dots', 'End', 'Words']);
     expect(at(6_000)).toEqual({ line: 1, current: true });
     expect(at(11_999)).toEqual({ line: 1, current: true });
   });
 
   it('may come before the first line', () => {
-    const { places, at } = views(lrc('[00:00.00]', '[00:09.00]Morning light'));
-    expect(places.kinds).toEqual(['dots', 'words']);
+    const { kinds, at } = views(lrc('[00:00.00]', '[00:09.00]Morning light'));
+    expect(kinds).toEqual(['Dots', 'Words']);
     expect(at(0)).toEqual({ line: 0, current: true });
     const short = views(lrc('[00:00.00]', '[00:02.00]Morning light'));
-    expect(short.places.kinds).toEqual(['end', 'words']);
+    expect(short.kinds).toEqual(['End', 'Words']);
     expect(short.at(0)).toEqual({ line: null, current: false });
   });
 
   it('is not a line that has only background vocals', () => {
-    const { places } = views(
+    const { kinds } = views(
       ttml([1, 3, 'Morning light'], [3, 9, '<span ttm:role="x-bg"><span begin="3s" end="4s">ooh</span></span>'], [9, 11, 'Evening tide']),
     );
-    expect(places.kinds).toEqual(['words', 'words', 'words']);
+    expect(kinds).toEqual(['Words', 'Words', 'Words']);
   });
 });
 
@@ -138,8 +139,8 @@ describe('after the last line', () => {
   });
 
   it('has no dots: nothing more is coming', () => {
-    const { places, look } = views(lrc('[00:01.00]Morning light', '[00:03.00]'), 60_000);
-    expect(places.kinds).toEqual(['words', 'end']);
+    const { kinds, look } = views(lrc('[00:01.00]Morning light', '[00:03.00]'), 60_000);
+    expect(kinds).toEqual(['Words', 'End']);
     expect(look(2_999)).toBe('+.');
     expect(look(3_000)).toMatch(/^-/);
   });
@@ -170,35 +171,38 @@ describe('the places', () => {
   ];
 
   it('change only where the timeline does, so a view that wakes there misses none', () => {
-    for (const { doc, timeline } of songs()) {
-      const { starts, places } = lyricPlaces(doc.lines, timeline, 60_000);
+    for (const lyrics of songs()) {
+      const { timeline } = views(lyrics, 60_000);
+      const { place_starts: starts, place_lines, place_current } = timeline;
       expect(starts).toEqual([...starts].sort((a, b) => a - b));
-      expect(places).toHaveLength(starts.length);
+      expect(place_lines).toHaveLength(starts.length);
+      expect(place_current).toHaveLength(starts.length);
       for (const start of starts) if (start > 0) expect(nextChange(timeline, start - 1), `${start}`).toBe(start);
     }
   });
 
   it('are none for lyrics without times', () => {
-    const { doc, timeline } = read('One\n\nTwo\n', 'Song.txt');
-    const places = lyricPlaces(doc.lines, timeline, 60_000);
-    expect(places.starts).toEqual([]);
-    expect(placeAt(places, 10_000)).toEqual({ line: null, current: false });
+    const { timeline, at } = views(read('One\n\nTwo\n', 'Song.txt'), 60_000);
+    expect(timeline.place_starts).toEqual([]);
+    expect(at(10_000)).toEqual({ line: null, current: false });
   });
 });
 
 describe('the one-line views', () => {
-  it('show what the core’s lyrics bar shows while the lyrics have no marks', () => {
-    const { doc, timeline } = lrc(
-      '[00:01.00]<00:01.00>one <00:01.50>two <00:02.00>',
-      '[00:04.00]<00:04.00>three <00:04.40>four <00:05.00>',
-      '[00:08.00]five six',
+  it('show the line the lyrics stay at, as the pane does', () => {
+    const { at, bar, kinds } = views(
+      lrc(
+        '[00:01.00]<00:01.00>one <00:01.50>two <00:02.00>',
+        '[00:04.00]<00:04.00>three <00:04.40>four <00:05.00>',
+        '[00:08.00]five six',
+        '[00:09.00]',
+        '[00:20.00]seven',
+      ),
+      60_000,
     );
-    const places = lyricPlaces(doc.lines, timeline, null);
-    for (let t = 0; t <= 9_000; t += 125) {
-      const { current, dots, ...bar } = placedBar(timeline, places, t);
-      expect(bar, `${t}`).toEqual(lyricsBar(timeline, t));
-      expect(current, `${t}`).toBe(t >= 1_000);
-      expect(dots, `${t}`).toBe(false);
+    for (let t = 0; t <= 30_000; t += 125) {
+      const now = at(t);
+      expect(bar(t), `${t}`).toMatchObject({ line: now.line, current: now.current, dots: now.line !== null && kinds[now.line] === 'Dots' });
     }
   });
 
@@ -209,7 +213,7 @@ describe('the one-line views', () => {
     expect(bar(4_000)).toMatchObject({ line: 2, next: null, current: true });
   });
 
-  it('show an instrumental’s dots with the next line, and a dimmed line in a long gap', () => {
+  it('show an instrumental’s dots with the next line, and a dimmed line in a long pause', () => {
     const marked = views(lrc('[00:01.00]One', '[00:03.00]', '[00:12.00]Two'));
     expect(marked.bar(500)).toMatchObject({ line: null, next: 0, current: false });
     expect(marked.bar(5_000)).toMatchObject({ line: 1, next: 2, current: true, dots: true });
@@ -226,8 +230,12 @@ describe('the one-line views', () => {
       word_offsets: [],
       word_starts: [],
       word_ends: [],
+      line_kinds: [],
+      place_starts: [],
+      place_lines: [],
+      place_current: [],
     };
-    expect(placedBar(none, lyricPlaces([], none, null), 1_000)).toEqual({
+    expect(lyricsBar(none, 1_000)).toEqual({
       line: null,
       next: null,
       words: [],

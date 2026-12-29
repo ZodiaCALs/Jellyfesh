@@ -1,17 +1,16 @@
 // The one-line lyrics at the playback position (ADR-0022 §6, docs/ui.md "Lyrics, word by word"):
 // which line shows, the next one, and how far each word is sung, from the port of the core's
-// `lyrics_bar` (src/lib/drawing/lyricsBar.ts) and the Lyrics pane's rule for the time between two
-// lines (lyricPlace.ts). Redrawn only when a line or a word changes (the timeline's next_change);
-// the word being sung sweeps as a CSS animation, so nothing runs per frame. The player bar, the
-// mini player, the Artwork layout and Desktop Lyrics each keep one.
+// `lyrics_bar` (src/lib/drawing/lyricsBar.ts). Redrawn only when a line or a word changes (the
+// timeline's next_change); the word being sung sweeps as a CSS animation, so nothing runs per
+// frame. The player bar, the mini player, the Artwork layout and Desktop Lyrics each keep one.
 
 import type { PlaybackAnchor } from '../drawing/displayClock';
 import { nextChange } from '../drawing/lyricCursor';
-import { type LyricPlaces, lyricPlaces, type PlacedBar, placedBar } from '../drawing/lyricPlace';
+import { type LyricsBar, lyricsBar } from '../drawing/lyricsBar';
 import { Ticker } from '../drawing/ticker';
 import type { Line, Lyrics } from '../core/types';
 
-const EMPTY: PlacedBar = { line: null, next: null, words: [], lineProgress: 0, current: false, dots: false };
+const EMPTY: LyricsBar = { line: null, next: null, words: [], lineProgress: 0, current: false, dots: false };
 
 /** `lyrics` when a one-line view can follow them: they are timed (as the apps decide). */
 export function timedLyrics(lyrics: Lyrics | null): Lyrics | null {
@@ -31,7 +30,7 @@ export function sweepOf(words: number[]): { word: number; progress: number } | n
 export class LyricsBarClock {
   /** The timed lyrics it follows, if any. */
   lyrics = $state.raw<Lyrics | null>(null);
-  bar = $state.raw<PlacedBar>(EMPTY);
+  bar = $state.raw<LyricsBar>(EMPTY);
   /** The line to show (`bar.dots`: an instrumental), null before the first one. */
   readonly line = $derived(this.lineAt(this.bar.line));
   /** The next line with text. */
@@ -42,8 +41,6 @@ export class LyricsBarClock {
   remainingMs = $state(0);
   /** Changes on every redraw, so a sweep restarts from where the word is. */
   parity = $state(0);
-  private places: LyricPlaces | null = null;
-  private endMs: number | null = null;
   private rate = 1;
   private readonly ticker: Ticker;
 
@@ -54,12 +51,7 @@ export class LyricsBarClock {
 
   /** New timed lyrics (null: none) or a new anchor from the engine. */
   set(lyrics: Lyrics | null, anchor: PlaybackAnchor) {
-    const endMs = anchor.durationUs === null ? null : Number(anchor.durationUs / 1000n);
-    if (lyrics !== this.lyrics || endMs !== this.endMs) {
-      this.lyrics = lyrics;
-      this.endMs = endMs;
-      this.places = lyrics ? lyricPlaces(lyrics.doc.lines, lyrics.timeline, endMs) : null;
-    }
+    this.lyrics = lyrics;
     this.rate = anchor.rate > 0 ? anchor.rate : 1;
     if (!lyrics) {
       this.bar = EMPTY;
@@ -88,9 +80,9 @@ export class LyricsBarClock {
 
   private draw(us: bigint, running: boolean): bigint | null {
     const tl = this.lyrics?.timeline;
-    if (!tl || !this.places) return null;
+    if (!tl) return null;
     const ms = Number(us / 1000n);
-    const bar = placedBar(tl, this.places, ms);
+    const bar = lyricsBar(tl, ms);
     this.bar = bar;
     this.running = running;
     const sweeping = bar.words.findIndex((w) => w > 0 && w < 1);

@@ -17,8 +17,8 @@
   // A line keeps its layout while it is sung (v0.1.2): it is drawn from the same pieces before,
   // while and after (lyricPieces), so only colours change, and every line has its real height at
   // all times, so nothing above the active line can push it. Between two lines the line just sung
-  // stays the active one; it dims only in a long gap, or while the lyrics mark an instrumental,
-  // shown as dots (lyricPlace).
+  // stays the active one; it dims only in a long pause, or while the lyrics mark an instrumental,
+  // shown as dots: the core's places say which (lyricCursor's `place`).
   //
   // Every timed line, its translation and romanization included, is one button that plays from it
   // and brings the list back to it. Its text can be selected, so a drag is no click. Lyrics without
@@ -27,10 +27,9 @@
   import { useApp } from '../lib/app';
   import type { Line, Lyrics } from '../lib/core/types';
   import { cascadeStep } from '../lib/drawing/cascade';
-  import { cursor, nextChange } from '../lib/drawing/lyricCursor';
+  import { cursor, isSung, type LineKind, nextChange, type Place, place as placeAt } from '../lib/drawing/lyricCursor';
   import type { PlaybackAnchor } from '../lib/drawing/displayClock';
   import { isTall, type LyricPiece, lyricPieces } from '../lib/drawing/lyricPieces';
-  import { isSung, type LyricLineKind, type LyricPlace, lyricPlaces, placeAt } from '../lib/drawing/lyricPlace';
   import { Ticker } from '../lib/drawing/ticker';
   import { t } from '../lib/i18n/index.svelte';
   import MakeLyrics from './MakeLyrics.svelte';
@@ -41,7 +40,7 @@
   const app = useApp();
 
   /** Where the lyrics stay, and whether that line is the active one; `drawnAt`: when (ms). */
-  let place = $state.raw<LyricPlace>({ line: null, current: false });
+  let place = $state.raw<Place>({ line: null, current: false });
   let drawnAt = $state(0);
   let activeWord = $state<number | null>(null);
   let progress = $state(0);
@@ -58,8 +57,9 @@
   const reduced = $derived(app.theme.reducedMotion);
   const synced = $derived(lyrics.synced && lyrics.doc.timing !== 'unsynced');
   const wordTimed = $derived(lyrics.doc.timing === 'word');
-  const endMs = $derived(anchor.durationUs === null ? null : Number(anchor.durationUs / 1000n));
-  const places = $derived(lyricPlaces(lyrics.doc.lines, lyrics.timeline, endMs));
+  /** The song's lines. They stay the same when its length comes to be known, which only changes the
+   *  timeline. */
+  const doc = $derived(lyrics.doc);
   const translation = $derived(
     app.settings.value.show_translation ? lyrics.doc.tracks.find((tr) => tr.kind === 'translation') : undefined,
   );
@@ -76,7 +76,7 @@
     const tl = lyrics.timeline;
     const ms = Number(us / 1000n);
     const at = cursor(tl, ms);
-    const now = placeAt(places, ms);
+    const now = placeAt(tl, ms);
     const moved = now.line !== place.line;
     place = now;
     drawnAt = ms;
@@ -116,7 +116,7 @@
   // New lyrics start with a jump to their line, or to their start.
   $effect(() => {
     const on = synced;
-    void lyrics;
+    void doc;
     settled = false;
     userScrolledAt = Number.NEGATIVE_INFINITY;
     untrack(() => {
@@ -267,8 +267,8 @@
 >
   <div class="spacer top" aria-hidden="true"></div>
   {#each lyrics.doc.lines as line, index (line.id)}
-    {@const kind = synced ? places.kinds[index] : 'words'}
-    {#if kind !== 'end'}
+    {@const kind = synced ? lyrics.timeline.line_kinds[index] : 'Words'}
+    {#if kind !== 'End'}
       {@const active = synced && place.current && index === place.line}
       <div
         class="line"
@@ -283,7 +283,7 @@
           <button
             class="hit"
             aria-current={active ? 'true' : undefined}
-            aria-label={kind === 'dots' ? t('Instrumental') : undefined}
+            aria-label={kind === 'Dots' ? t('Instrumental') : undefined}
             onpointerdown={(event) => (pressed = { x: event.clientX, y: event.clientY })}
             onclick={(event) => jumpTo(event, line)}
           >
@@ -307,11 +307,11 @@
 </div>
 
 <!-- A line's text, with its background vocals, romanization and translation under it. -->
-{#snippet content(line: Line, kind: LyricLineKind, active: boolean)}
+{#snippet content(line: Line, kind: LineKind, active: boolean)}
   {@const translated = aux(translation, line)}
   {@const romanized = aux(romanization, line)}
   <span class="ink">
-    {#if kind === 'dots'}
+    {#if kind === 'Dots'}
       <span class="text">• • •</span>
     {:else}
       <span class="text" dir={line.direction} lang={lyrics.doc.language ?? undefined}
