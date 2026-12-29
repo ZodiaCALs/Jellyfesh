@@ -397,6 +397,17 @@ reached its device limit ({count}). Remove it from one of its devices, or
 ask the seller to sign one out." and "This code has expired." (a code past
 its expiry is refused in builds without a server too).
 
+**Sign In This Device** (v0.1.2, ADR-0054). The owner's list of codes can name a Pro
+server at any time. A code entered earlier goes on working, and the app **asks once**
+whether this device may sign in, in a dialog of its own after the first-launch
+guides: why, what the server keeps, and until when Pro stays on without it (14 days).
+**Sign In This Device** and **Not Now**; closing it is Not Now. Settings › Extensions ›
+Jellyfesh Pro and, while Pro is paused for it, the Pro sheet offer it again: **Sign In
+This Device…**. After Enter Code, "Jellyfesh Pro is on." shows only when it is. The
+Enter Code sheet has the note on what a code sends under its field. When it shows,
+its states and every word in four languages:
+[`sign-in-this-device.md`](sign-in-this-device.md). *(core)*
+
 **The Look slice** (ADR-0020) applies live everywhere: corner radii, glass,
 aurora, typeface, text size, density, the lyrics' weight and highlight (the
 glow is gone since v0.1.1, ADR-0038), the order of the sidebar (navigation
@@ -1317,7 +1328,8 @@ have no Save; **Reset to Defaults** is tried too.
    address and approximate location. Checks at launch ask it again. Remove
    Code signs this device out."; without one, "Jellyfesh checks a code by
    downloading the public list of valid codes; it sends nothing about you or
-   the code."
+   the code. If the code signs devices in, Jellyfesh asks you first." (the last
+   sentence from v0.1.2)
 
    Without Pro, "AI Lyrics, AI Sorting and Customize are part of Jellyfesh
    Pro.", **Buy Jellyfesh Pro – {price}** and **Restore Purchases** (store
@@ -1390,8 +1402,9 @@ the Android screenshot test's fake core, which has seen it. In order:
    and sign-ins stay on this device." and, from the `Pro` slice's
    `signs_in`, what entering a code sends: "A Pro code is checked against a
    public list on GitHub. The check sends no code and nothing that identifies
-   you; without a code, nothing is downloaded." in builds without the
-   Jellyfesh Pro server, and in builds made with one (ADR-0043 §8) "If you
+   you; without a code, nothing is downloaded. If the code signs devices in,
+   Jellyfesh asks you first." while there is no Jellyfesh Pro server (the last
+   sentence from v0.1.2), and with one (ADR-0043 §8) "If you
    enter a Jellyfesh Pro code, this device signs in with the Jellyfesh Pro
    server, which keeps its details and your IP address to enforce the code’s
    device limit. Without a code, nothing is downloaded."
