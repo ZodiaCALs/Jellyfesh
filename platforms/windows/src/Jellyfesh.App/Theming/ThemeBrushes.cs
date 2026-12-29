@@ -46,6 +46,22 @@ internal static class ThemeBrushes
     private static float _transparency = global::Jellyfesh.Shared.Glass.DefaultTransparency;
     private static GlassRecipe _recipe = GlassRecipe.Standard;
 
+    /// <summary>WinUI's resources that are filled with the accent, each with its PointerOver and Pressed.</summary>
+    private static readonly string[] AccentFills =
+    [
+        "ToggleSwitchFillOn", "ToggleSwitchStrokeOn",
+        "RadioButtonOuterEllipseCheckedFill", "RadioButtonOuterEllipseCheckedStroke",
+        "CheckBoxCheckBackgroundFillChecked", "CheckBoxCheckBackgroundStrokeChecked",
+        "CheckBoxCheckBackgroundFillIndeterminate", "CheckBoxCheckBackgroundStrokeIndeterminate",
+        "SliderTrackValueFill", "SliderThumbBackground",
+    ];
+
+    /// <summary>What stands on those fills: the switch's knob, the dot and the tick.</summary>
+    private static readonly string[] AccentMarks =
+    [
+        "ToggleSwitchKnobFillOn", "RadioButtonCheckGlyphFill", "CheckBoxCheckGlyphForegroundChecked", "CheckBoxCheckGlyphForegroundIndeterminate",
+    ];
+
     /// <summary>Adds the brushes to the application's resources (before any XAML that uses them loads).</summary>
     public static void Install(ResourceDictionary resources)
     {
@@ -79,6 +95,25 @@ internal static class ThemeBrushes
         resources["FlyoutPresenterBackground"] = Panel;
         resources["MenuFlyoutPresenterBorderBrush"] = Solid["JfLineSoft"];
         resources["FlyoutBorderThemeBrush"] = Solid["JfLineSoft"];
+
+        // WinUI's own controls (switches, round marks, check boxes, sliders, progress) in the theme's
+        // accent, never the system's blue (docs/ui.md, "The accent").
+        foreach (var (state, fill) in new[] { ("", "JfAccent"), ("PointerOver", "JfAccentHover"), ("Pressed", "JfAccentPress") })
+        {
+            foreach (var key in AccentFills)
+            {
+                resources[key + state] = Solid[fill];
+            }
+
+            foreach (var key in AccentMarks)
+            {
+                resources[key + state] = Solid["JfOnAccent"];
+            }
+        }
+
+        resources["ProgressBarForeground"] = Solid["JfAccent"];
+        resources["ProgressRingForegroundThemeBrush"] = Solid["JfAccent"];
+        resources["TextControlBorderBrushFocused"] = Solid["JfAccent"];
 
         // List rows as macOS's (TrackRows): the theme's fill under the pointer, the press fill, and a
         // chosen row (the queue's, a playlist's) in the fill too, without the system's accent pill.
