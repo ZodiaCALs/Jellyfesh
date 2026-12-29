@@ -744,6 +744,8 @@
   "Install from a File": "從檔案安裝",
   "A plugin is one .jfpkg file. Install only plugins whose maker you trust: Jellyfesh doesn’t check unofficial ones.": "一個外掛就是一個 .jfpkg 檔案。請只安裝你信任其作者的外掛：Jellyfesh 不會檢查非官方外掛。",
   "You find all of this in Settings › Sources and Settings › Extensions.": "這些都在「設定 › 來源」和「設定 › 延伸功能」中。",
+  "The Jellyfesh icon draws itself when the app opens.": "開啟應用程式時，Jellyfesh 的圖示會自己畫出來。",
+  "Opening Animation": "開場動畫",
   "Sign In This Device": "在此裝置上登入",
   "Your Jellyfesh Pro code now signs in the devices it is used on, so that the seller can see and limit where it is used.": "你的 Jellyfesh Pro 啟用碼現在需要在使用它的裝置上登入，以便賣家查看並限制它的使用範圍。",
   "If you sign in, the Jellyfesh Pro server keeps this device’s system and model, the Jellyfesh version, the IP address and the place it suggests, and the times of the first sign-in and the last check, and it counts how often the code is used each day. It never gets the code itself or anything about your music.": "登入後，Jellyfesh Pro 伺服器會保存此裝置的系統和型號、Jellyfesh 版本、IP 位址及其對應的大概位置，以及首次登入和最後一次檢查的時間，並統計啟用碼每天的使用次數。它絕不會收到啟用碼本身，也不會收到任何關於你的音樂的資訊。",

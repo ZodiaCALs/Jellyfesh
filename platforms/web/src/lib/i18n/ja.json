@@ -744,6 +744,8 @@
   "Install from a File": "ファイルからインストール",
   "A plugin is one .jfpkg file. Install only plugins whose maker you trust: Jellyfesh doesn’t check unofficial ones.": "プラグインは 1 つの .jfpkg ファイルです。作者を信頼できるプラグインだけをインストールしてください。Jellyfesh は非公式のものを確認しません。",
   "You find all of this in Settings › Sources and Settings › Extensions.": "これらはすべて「設定 › ソース」と「設定 › 拡張機能」にあります。",
+  "The Jellyfesh icon draws itself when the app opens.": "アプリを開くと、Jellyfesh のアイコンが描かれます。",
+  "Opening Animation": "オープニングアニメーション",
   "Sign In This Device": "このデバイスでサインイン",
   "Your Jellyfesh Pro code now signs in the devices it is used on, so that the seller can see and limit where it is used.": "お使いの Jellyfesh Pro のコードは、使うデバイスでサインインするようになりました。販売者が、コードがどこで使われているかを確認し、デバイスの数を制限できるようにするためです。",
   "If you sign in, the Jellyfesh Pro server keeps this device’s system and model, the Jellyfesh version, the IP address and the place it suggests, and the times of the first sign-in and the last check, and it counts how often the code is used each day. It never gets the code itself or anything about your music.": "サインインすると、Jellyfesh Pro サーバーは、このデバイスのシステムとモデル、Jellyfesh のバージョン、IP アドレスとそこから推定される場所、最初のサインインと最後の確認の日時を保存し、コードが 1 日に何回使われたかを数えます。コードそのものや音楽に関する情報は送られません。",

@@ -37,6 +37,7 @@
   import { bottomPlayer } from './lib/look';
   import { hasSearch, libraryPlaces, phoneTabs, placesAt } from './lib/places';
   import { LIBRARY_PLACES, type Tab } from './lib/state/nav.svelte';
+  import { opening } from './lib/state/opening.svelte';
   import { openSheets } from './lib/state/openSheets.svelte';
   import { pluginGuide } from './lib/state/pluginGuide.svelte';
   import { sheets } from './lib/state/sheets.svelte';
@@ -64,17 +65,18 @@
   provideApp(app);
   // svelte-ignore state_referenced_locally
   const { nav, player, files } = app;
-  // The welcome guide, once, when the page first opens (ADR-0042).
+  // The welcome guide, once, when the page first opens (ADR-0042), the plugin guide after it, also once
+  // (ADR-0048), then the offer to sign this device in, once when there is one (ADR-0054): each as soon as
+  // nothing else is open, Now Playing and the opening animation's cover included.
   // svelte-ignore state_referenced_locally
   welcome.start(app.settings, location.search);
-  // The plugin guide after it, also once (ADR-0048), then the offer to sign this device in, once when there
-  // is one (ADR-0054): each as soon as nothing else is open, Now Playing included.
   // svelte-ignore state_referenced_locally
   pluginGuide.start(app.settings, location.search);
-  const alone = $derived(openSheets.count === 0 && !welcome.open && !pluginGuide.open && !nav.nowPlaying);
+  const alone = $derived(openSheets.count === 0 && !welcome.open && !pluginGuide.open && !nav.nowPlaying && !opening.playing);
   $effect(() => {
     if (!alone) return;
-    if (pluginGuide.due) pluginGuide.show();
+    if (welcome.due) welcome.show();
+    else if (pluginGuide.due) pluginGuide.show();
     else if (app.pro.snapshot.sign_in?.prompt) app.pro.openSignIn();
   });
 

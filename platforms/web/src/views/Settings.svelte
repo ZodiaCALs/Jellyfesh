@@ -42,6 +42,7 @@
   import { BACKDROPS, FLUID_MOTIONS, GLASS_STYLES, type Backdrop, type PanelMaterial } from '../lib/state/surfaces.svelte';
   import type { FluidMotion, GlassStyle } from '../lib/core/types';
   import type { SettingsSection } from '../lib/state/nav.svelte';
+  import { opening } from '../lib/state/opening.svelte';
   import { pluginGuide } from '../lib/state/pluginGuide.svelte';
   import { toast } from '../lib/state/toast.svelte';
   import { welcome } from '../lib/state/welcome.svelte';
@@ -588,6 +589,16 @@
       </div>
     </section>
   {/if}
+  <section class="group" aria-labelledby="g-opening">
+    <h2 id="g-opening" class="section">{t('Opening Animation')}</h2>
+    <div class="card">
+      <!-- Turned on, it plays once: what it is, is seen. -->
+      {@render toggle(t('Opening Animation'), t('The Jellyfesh icon draws itself when the app opens.'), s.opening_animation, (on) => {
+        set((d) => (d.opening_animation = on));
+        if (on) opening.play();
+      })}
+    </div>
+  </section>
   <section class="group" aria-labelledby="g-language">
     <h2 id="g-language" class="section">{t('Language')}</h2>
     <div class="card">
