@@ -26,13 +26,21 @@ function openMenu(): Locator {
   return page.getByRole('menu');
 }
 
-/** The labels of the open menu's items. */
-/** Opens the album, and waits until its page has risen to its place: its rows stay where they are then. */
+/** Opens the album, and waits until its page and, one after another, its rows have risen to their places. */
 async function openSlowTide() {
   await openAlbum(page, 'Subsonic', 'Slow Tide');
-  await page.locator('.route').evaluate((route) => Promise.all(route.getAnimations().map((animation) => animation.finished)));
+  await expect(page.getByRole('button', { name: 'Play Still Water' })).toBeVisible();
+  await page.locator('.route').evaluate((route) =>
+    Promise.allSettled(
+      route
+        .getAnimations({ subtree: true })
+        .filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity)
+        .map((animation) => animation.finished),
+    ),
+  );
 }
 
+/** The labels of the open menu's items. */
 async function labels(): Promise<string[]> {
   return openMenu().getByRole('menuitem').allTextContents();
 }
