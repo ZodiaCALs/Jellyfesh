@@ -1,4 +1,4 @@
-# The FFI layer (v0.1.1)
+# The FFI layer (v0.1.2)
 
 How the macOS (Swift), Android (Kotlin) and Windows (C#) shells reach
 `jf-core`: one crate, `core/jf-ffi`, exposes the core API of

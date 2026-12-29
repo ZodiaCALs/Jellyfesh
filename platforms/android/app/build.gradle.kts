@@ -69,8 +69,8 @@ android {
         applicationId = "org.jellyfesh.android"
         minSdk = 26
         targetSdk = 37
-        versionCode = 12
-        versionName = "0.1.1"
+        versionCode = 13
+        versionName = "0.1.2"
         // Settings › About shows versionName (BuildConfig.VERSION_NAME) and links to the website.
         buildConfigField("String", "WEBSITE", "\"${website.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
         // The edition and distribution for the app's store glue and Settings (ADR-0021):

@@ -1,6 +1,6 @@
 # Changelog: NetEase Cloud Music plugin
 
-## 0.0.14 (Jellyfesh v0.1.2)
+## 0.0.14 (Jellyfesh v0.1.2, 2026-12-30)
 
 * **Far fewer requests** (ADR-0053). What NetEase answered stays in the
   plugin's memory for a while: the songs of a list, an album or an artist for

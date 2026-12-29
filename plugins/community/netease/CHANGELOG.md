@@ -1,6 +1,6 @@
 # Changelog: NetEase Cloud Music (Unofficial) plugin
 
-## 0.1.7 (Jellyfesh v0.1.2)
+## 0.1.7 (Jellyfesh v0.1.2, 2026-12-30)
 
 * **Far fewer requests** (the owner's report: a long list ended with
   "…: the service asked to slow down"; ADR-0053). NetEase counts requests and

@@ -1,6 +1,6 @@
 # Changelog: Customize plugin
 
-## 0.0.9 (Jellyfesh v0.1.2)
+## 0.0.9 (Jellyfesh v0.1.2, 2026-12-30)
 
 * Shortcut Keys: a key of your own, or none, for each of the app's commands
   (Play or Pause, Next Song, Lyrics, Open Mini Player, Search…), recorded in

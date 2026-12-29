@@ -12,6 +12,8 @@ Design steps before the first code release are tagged `step-0.x`
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-30
+
 The third full release, "Prelude": an opening animation, a plugin guide,
 page layouts, a mini player of any shape and size, lyrics that stay still,
 shortcut keys of your own, one shape for every button, lists that wait for a
@@ -1385,7 +1387,8 @@ First code release: the Rust core and `jf`, a command-line player
   online sources report, risk register, milestone plan, repository layout,
   lyrics model, proposed design tokens on Misty 1.1 and five icon concepts.
 
-[Unreleased]: https://github.com/ZodiaCALs/Jellyfesh/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/ZodiaCALs/Jellyfesh/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/ZodiaCALs/Jellyfesh/releases/tag/v0.1.2
 [0.1.1]: https://github.com/ZodiaCALs/Jellyfesh/releases/tag/v0.1.1
 [0.1.0]: https://github.com/ZodiaCALs/Jellyfesh/releases/tag/v0.1.0
 [0.0.10]: https://github.com/ZodiaCALs/Jellyfesh/releases/tag/v0.0.10
