@@ -174,10 +174,10 @@ it was kept waiting. None of this is an `Event::Error` any more, so no app shows
 it as "Playback Problem"; errors that stop the music keep that title.
 
 While it loads: "Loading Songs… {loaded} of {total}" as before, and under it
-"{service} is busy. Jellyfesh goes on by itself." or "{service} can't be
-reached. Jellyfesh goes on by itself." When it ended early: "{loaded} of {total}
-songs are in the queue." and "Jellyfesh asks {service} for the rest with the
-next song.", with **Load the Rest**. That one goes away by itself. No words name a
+"{service} is busy. The rest will load by itself." or "{service} can't be
+reached. The rest will load by itself." When it ended early: "{loaded} of {total}
+songs are in the queue." and "The rest will load when the next song
+starts.", with **Load the Rest**. That one goes away by itself. No words name a
 code. [`../busy-sources.md`](../busy-sources.md) has them in four languages, with
 what each app shows and the calls.
 

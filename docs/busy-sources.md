@@ -89,11 +89,11 @@ language. The first line of states 1 and 2 is the one there already ("Loading So
 
 | | English | 日本語 | 简体中文 | 繁體中文 |
 |---|---|---|---|---|
-| State 2, `Busy` | {service} is busy. Jellyfesh goes on by itself. | {service} が混み合っています。続きは自動で読み込みます。 | {service} 当前繁忙，Jellyfesh 会自动继续加载。 | {service} 目前忙碌，Jellyfesh 會自動繼續載入。 |
-| State 2, `Unreachable` | {service} can’t be reached. Jellyfesh goes on by itself. | {service} に接続できません。続きは自動で読み込みます。 | 无法连接到 {service}，Jellyfesh 会自动继续加载。 | 無法連線到 {service}，Jellyfesh 會自動繼續載入。 |
+| State 2, `Busy` | {service} is busy. The rest will load by itself. | {service} が混み合っています。続きは自動で読み込みます。 | {service} 当前繁忙，Jellyfesh 会自动继续加载。 | {service} 目前忙碌，Jellyfesh 會自動繼續載入。 |
+| State 2, `Unreachable` | {service} can’t be reached. The rest will load by itself. | {service} に接続できません。続きは自動で読み込みます。 | 无法连接到 {service}，Jellyfesh 会自动继续加载。 | 無法連線到 {service}，Jellyfesh 會自動繼續載入。 |
 | State 4, first line | {loaded} of {total} songs are in the queue. | {total} 曲中 {loaded} 曲がキューにあります。 | {total} 首歌曲中的 {loaded} 首已加入播放队列。 | {total} 首歌曲中的 {loaded} 首已加入播放佇列。 |
 | The same without `total` | {loaded} songs are in the queue. (1: “1 song is in the queue.”) | {loaded} 曲がキューにあります。 | {loaded} 首歌曲已加入播放队列。 | {loaded} 首歌曲已加入播放佇列。 |
-| State 4, `Busy` and `Unreachable` | Jellyfesh asks {service} for the rest with the next song. | 残りは、次の曲が始まるときに {service} から読み込みます。 | 播放下一首时，Jellyfesh 会再次从 {service} 加载其余歌曲。 | 播放下一首時，Jellyfesh 會再次從 {service} 載入其餘歌曲。 |
+| State 4, `Busy` and `Unreachable` | The rest will load when the next song starts. | 残りは、次の曲が始まるときに読み込みます。 | 下一首开始播放时会加载其余歌曲。 | 下一首開始播放時會載入其餘歌曲。 |
 | State 4, `Failed` (nothing to translate) | {service}: {error} | {service}: {error} | {service}: {error} | {service}: {error} |
 | State 4, button | Load the Rest | 残りを読み込む | 加载其余歌曲 | 載入其餘歌曲 |
 
@@ -141,7 +141,7 @@ const gathered = await gatherAll(app.jf, pages, albumPages, shuffle, (items, err
 * `app.core.extend_arriving(JSON.stringify(entries))` puts songs that came late into the
   queue, shuffled in with shuffle on, and returns their uids as `append` does.
 * There is no next song that asks for the rest: with an `error`, state 4 without the line
-  "Jellyfesh asks …" and without the button.
+  "The rest will load …" and without the button.
 
 ## What each app touches
 
