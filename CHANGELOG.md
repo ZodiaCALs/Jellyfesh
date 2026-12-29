@@ -140,9 +140,10 @@ busy service, and sessions for Jellyfesh Pro codes with a new control panel
 
 ### Security
 
-- **zbus 5.19.2 and 6.9.0** (from 5.19.0 and 6.2.1), which connect Jellyfesh to
-  the desktop on Linux (media keys, the keyring): RUSTSEC-2026-0724, a message
-  with an unknown header field could cut Jellyfesh off from D-Bus.
+- **zbus 5.19.2 and 6.10.0** (from 5.19.0 and 6.2.1), which connect Jellyfesh
+  to the desktop on Linux (media keys, the keyring): RUSTSEC-2026-0724 and
+  RUSTSEC-2026-0740, one message from another program could cut Jellyfesh off
+  from D-Bus or use up its memory.
 
 ## [0.1.1] - 2026-12-19
 
