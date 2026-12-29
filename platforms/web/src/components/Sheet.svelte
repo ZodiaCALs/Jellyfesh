@@ -96,8 +96,14 @@
     font-size: calc(var(--jf-type-roles-section-size) * var(--jf-text-scale, 1));
     line-height: var(--jf-type-roles-section-line-height);
   }
+  /* What is placed out of the flow in it (words for screen readers) scrolls with it, not with the sheet. */
   .body {
+    position: relative;
     overflow: auto;
     padding: var(--jf-space-s4) var(--jf-space-s6) var(--jf-space-s6);
+  }
+  /* What gets the focus scrolls clear of the bar at the foot. */
+  .body:has(:global(.trial-bar)) {
+    scroll-padding-bottom: 96px;
   }
 </style>
