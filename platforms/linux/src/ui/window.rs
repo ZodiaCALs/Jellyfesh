@@ -418,6 +418,31 @@ fn track_visibility(window: &adw::ApplicationWindow) {
     });
 }
 
+/// Hears of the window's new sizes until it goes (`size_changes`).
+#[derive(Debug)]
+pub struct SizeWatch(gdk::Surface, Option<glib::SignalHandlerId>);
+
+impl Drop for SizeWatch {
+    fn drop(&mut self) {
+        if let Some(id) = self.1.take() {
+            self.0.disconnect(id);
+        }
+    }
+}
+
+/// Calls `changed` each time the window has a new size, for what counts its
+/// own from it. `None` before the window is on screen.
+pub fn size_changes(changed: impl Fn() + 'static) -> Option<SizeWatch> {
+    let surface = shell()?.window.surface()?;
+    let changed = Rc::new(changed);
+    let id = surface.connect_layout(move |_, _, _| {
+        // Once GTK has laid the window out.
+        let changed = changed.clone();
+        glib::idle_add_local_once(move || changed());
+    });
+    Some(SizeWatch(surface, Some(id)))
+}
+
 /// Shows which section is on screen: in the places and the phone tabs.
 fn mark_current(s: &Shell) {
     let current = s.current.get();

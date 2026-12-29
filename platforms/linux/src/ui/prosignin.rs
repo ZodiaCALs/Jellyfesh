@@ -9,7 +9,7 @@
 //! Extensions and the Pro sheet open it again. Closing it in any way is Not
 //! Now.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use adw::prelude::*;
@@ -142,8 +142,10 @@ pub fn present() {
             } else {
                 tr("Sign In This Device")
             });
-            // As high as what it says now: an error makes it grow.
-            let (_, height, _, _) = view.measure(gtk::Orientation::Vertical, WIDTH);
+            // As high as what it says now, at the width it has: an error makes it
+            // grow, and so does a narrow window, whose whole width it takes.
+            let window = app().window.borrow().upgrade().map_or(WIDTH, |w| w.width());
+            let (_, height, _, _) = view.measure(gtk::Orientation::Vertical, WIDTH.min(window));
             dialog.set_content_height(height);
         }
     };
@@ -153,7 +155,12 @@ pub fn present() {
             again();
         }
     });
+    let sizes = {
+        let again = show.clone();
+        Rc::new(RefCell::new(crate::ui::window::size_changes(again)))
+    };
     dialog.connect_closed(move |_| {
+        sizes.take();
         OPEN.with(|o| o.set(false));
         if !settled.get() {
             app().send_quiet(Command::PutOffSignIn);

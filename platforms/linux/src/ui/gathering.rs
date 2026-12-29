@@ -15,6 +15,7 @@ use crate::logic::format::count as number;
 use crate::logic::refresh::{self, Count, Ended, Gathering, Waits};
 use crate::ui::i18n::{tr, trf, trn};
 use crate::ui::state::{Change, app};
+use crate::ui::window::{SizeWatch, size_changes};
 
 /// How long a notice stays that offers Load the Rest, in seconds. It waits
 /// while the pointer or the focus is on it.
@@ -31,6 +32,16 @@ struct Shown {
     line: gtk::Label,
     /// The line as a screen reader heard it: the count is not read each time.
     said: String,
+    _size: Option<SizeWatch>,
+}
+
+impl Shown {
+    /// The words at the width the window has for them now.
+    fn fit(&self) {
+        for label in [&self.count, &self.line] {
+            label.set_max_width_chars(widest(label, self.left));
+        }
+    }
 }
 
 thread_local! {
@@ -172,7 +183,6 @@ fn widest(label: &gtk::Label, left: bool) -> i32 {
 fn notice(request: CommandId, left: bool) -> Shown {
     let label = |class: &str| {
         let label = gtk::Label::builder().xalign(0.0).wrap(true).build();
-        label.set_max_width_chars(widest(&label, left));
         label.add_css_class(class);
         label
     };
@@ -215,12 +225,15 @@ fn notice(request: CommandId, left: bool) -> Shown {
             s.borrow_mut().take_if(|s| s.toast == *toast);
         });
     });
-    Shown {
+    let shown = Shown {
         request,
         left,
         toast,
         count,
         line,
         said: String::new(),
-    }
+        _size: size_changes(|| SHOWN.with(|s| s.borrow().iter().for_each(Shown::fit))),
+    };
+    shown.fit();
+    shown
 }
