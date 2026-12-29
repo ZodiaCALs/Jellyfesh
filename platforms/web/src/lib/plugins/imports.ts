@@ -373,7 +373,8 @@ export function createImports(deps: HostDeps): Record<string, Record<string, unk
       for (;;) {
         const wait = deps.rules.take_token(deps.now());
         if (wait === undefined) break;
-        if (deps.now() + wait > call.deadline) fail({ tag: 'rate-limited' });
+        // The plugin's own pace: the service was not asked, so it is not busy (ADR-0053 §2).
+        if (deps.now() + wait > call.deadline) fail({ tag: 'timeout' });
         deps.sleepSync(wait);
       }
       const left = call.deadline - deps.now();
@@ -474,11 +475,12 @@ export function createImports(deps: HostDeps): Record<string, Record<string, unk
           val: `mixed content: this page is https and cannot reach ${parsed.origin} over plain http`,
         });
       }
-      // max_rps: wait for a token while the call has time.
+      // max_rps: wait for a token while the call has time. That is the plugin's own pace: the service was
+      // not asked, so it is not busy (ADR-0053 §2).
       for (;;) {
         const wait = deps.rules.take_token(deps.now());
         if (wait === undefined) break;
-        if (deps.now() + wait > call.deadline) fail({ tag: 'rate-limited' });
+        if (deps.now() + wait > call.deadline) fail({ tag: 'timeout' });
         deps.sleepSync(wait);
       }
       const left = call.deadline - deps.now();

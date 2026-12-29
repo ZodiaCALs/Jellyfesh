@@ -166,7 +166,7 @@ describe('http', () => {
     expect(attempt(() => http(f).send(request(`${SERVER}/big`)))).toMatchObject({ ok: false, error: { tag: 'too-large' } });
   });
 
-  it('waits for the rate limit within the call, then gives up', () => {
+  it('waits for the plugin’s own pace within the call, then gives up; the service is not busy', () => {
     const f = fake({ maxRps: 1 });
     const imports = http(f);
     imports.send(request(`${SERVER}/1`));
@@ -174,7 +174,7 @@ describe('http', () => {
     imports.send(request(`${SERVER}/2`));
     expect(f.clock.now).toBeGreaterThan(before);
     f.deps.call.deadline = f.clock.now + 10;
-    expect(attempt(() => imports.send(request(`${SERVER}/3`)))).toMatchObject({ ok: false, error: { tag: 'rate-limited' } });
+    expect(attempt(() => imports.send(request(`${SERVER}/3`)))).toMatchObject({ ok: false, error: { tag: 'timeout' } });
   });
 });
 
