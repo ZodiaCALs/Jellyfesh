@@ -67,24 +67,26 @@ private struct ProSection: View {
     private let links = AboutInfo.links(website: AboutInfo.buildWebsite())
 
     var body: some View {
-        SettingsCard {
-            SettingsRow(title: Text(verbatim: "Jellyfesh Pro"), help: Text(ProText.status(pro.state))) {
-                HStack(spacing: Tokens.Space.s2) {
-                    if ProText.canCheckAgain(pro.state) {
-                        Button(ProText.isChecking(pro.state) ? String(localized: "Checking…")
-                                                             : String(localized: "Check Again")) {
-                            pro.checkAgain()
-                        }
-                        .disabled(ProText.isChecking(pro.state))
+        // The product's name is the same in every language.
+        SettingsCard(title: LocalizedStringKey(ProText.name), note: Text(ProText.status(pro.state))) {
+            HStack(spacing: Tokens.Space.s2) {
+                if ProText.canCheckAgain(pro.state) {
+                    Button(ProText.isChecking(pro.state) ? String(localized: "Checking…")
+                                                         : String(localized: "Check Again")) {
+                        pro.checkAgain()
                     }
-                    if ProText.hasCode(pro.state) {
-                        Button("Remove Code…") {
-                            confirmRemove = true
-                        }
+                    .disabled(ProText.isChecking(pro.state))
+                }
+                if ProText.hasCode(pro.state) {
+                    Button("Remove Code…") {
+                        confirmRemove = true
                     }
                 }
-                .buttonStyle(.pillSmall)
             }
+            .buttonStyle(.pillSmall)
+        } content: {
+            // Between its state and the first line under it.
+            Color.clear.frame(height: Tokens.Space.s2)
             if pro.state.signIn != nil {
                 SettingsDivider()
                 HStack(spacing: Tokens.Space.s3) {

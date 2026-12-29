@@ -255,6 +255,8 @@ final class ProStore {
 
 /// Pro's words (docs/ui.md "AI Lyrics, Customize and Pro", "Settings › Extensions"; ADR-0032 §5).
 enum ProText {
+    static let name = "Jellyfesh Pro"
+
     /// The line under Jellyfesh Pro in Settings: where Pro comes from, what the code's checks said,
     /// or what Pro holds. "Today" is `calendar`'s day of `now`.
     static func status(_ state: ProState, now: Date = Date(), calendar: Calendar = .current) -> String {

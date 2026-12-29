@@ -69,6 +69,8 @@ private struct ScrollTrackFinder: NSViewRepresentable {
                 scroller.scrollerStyle = list.scrollerStyle
                 scroller.knobStyle = list.scrollerKnobStyle
                 list.verticalScroller = scroller
+                // Its knob is as long and stands where the list is; it would come with the next scroll only.
+                list.reflectScrolledClipView(list.contentView)
             }
         }
 
