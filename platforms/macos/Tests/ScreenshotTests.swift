@@ -65,7 +65,7 @@ final class ScreenshotTests: XCTestCase {
             await shootPluginGuide(folder: folder)
             await shootSignInDevice(folder: folder)
             await shootOpening(folder: folder)
-            await shootBusySources(sample: sample, folder: folder)
+            await shootBusySources(folder: folder)
             try finish(folder: folder, media: media)
             return
         }
@@ -158,20 +158,16 @@ final class ScreenshotTests: XCTestCase {
         await shootPluginGuide(folder: folder)
         await shootSignInDevice(folder: folder)
         await shootOpening(folder: folder)
-        await shootBusySources(sample: sample, folder: folder)
+        await shootBusySources(folder: folder)
         try finish(folder: folder, media: media)
     }
 
     /// The notices of a source's long list (BusySourcePictures.swift).
-    private func shootBusySources(sample: SampleLibrary, folder: URL) async {
+    private func shootBusySources(folder: URL) async {
         for sheet in BusySourceSheet.all {
             let model = AppModel(client: FakeCoreClient())
             model.start()
-            model.handle([sample.look { look in
-                look.customized = sheet.largeType
-                look.textScale = sheet.largeType ? 1.3 : 1
-            }])
-            await shoot(BusySourceSheetView(stores: sheet.stores()).stores(model), as: sheet.name,
+            await shoot(BusySourceSheetView(sheet: sheet, stores: sheet.stores()).stores(model), as: sheet.name,
                         size: BusySourceSheet.size, dark: sheet.dark, folder: folder)
             model.shutdown()
         }

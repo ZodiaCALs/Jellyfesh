@@ -48,10 +48,15 @@ struct BusySourceSheet {
 }
 
 struct BusySourceSheetView: View {
+    var sheet: BusySourceSheet
     var stores: [GatheringStore]
 
     var body: some View {
-        VStack(spacing: Tokens.Space.s5) {
+        let palette = sheet.dark ? Palette.fallbackDark : .fallbackLight
+        var look = LookState.luminous
+        look.customized = sheet.largeType
+        look.textScale = sheet.largeType ? 1.3 : 1
+        return VStack(spacing: Tokens.Space.s5) {
             ForEach(stores.indices, id: \.self) { index in
                 if let progress = stores[index].progress {
                     GatheringNotice(progress: progress)
@@ -61,5 +66,9 @@ struct BusySourceSheetView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background { MistyField() }
+        .environment(\.palette, palette)
+        .environment(\.effects, Effects(still: true))
+        .environment(\.look, LookStyle(state: look))
+        .tint(palette[Tokens.Accent.accent])
     }
 }
