@@ -175,19 +175,27 @@ export class SourceLibraries {
   }
 
   private async load(plugin: Plugin, part: SourceLibraryPart) {
+    const account = plugin.state.accounts?.active ?? null;
+    // Another account became active meanwhile: the lists here are its own, and load by themselves.
+    const left = () => (plugin.state.accounts?.active ?? null) !== account;
     this.inner.begin(plugin.id, part);
     this.publish();
     try {
       if (part === 'playlists') {
         const page = await plugin.playlists(null, this.first);
+        if (left()) return;
         this.inner.playlists(plugin.id, JSON.stringify(page), Date.now());
       } else {
         const page = await plugin.likes(LIKED[part], null, this.first);
+        if (left()) return;
         this.inner.likes(plugin.id, part, JSON.stringify(page), Date.now());
       }
     } catch (error) {
-      if (error instanceof CallError && error.plugin === 'Unsupported') this.inner.unsupported(plugin.id, part);
-      else this.inner.fail(plugin.id, part, await explain(error, plugin));
+      const unsupported = error instanceof CallError && error.plugin === 'Unsupported';
+      const why = unsupported ? '' : await explain(error, plugin);
+      if (left()) return;
+      if (unsupported) this.inner.unsupported(plugin.id, part);
+      else this.inner.fail(plugin.id, part, why);
     }
     this.publish();
     this.save();

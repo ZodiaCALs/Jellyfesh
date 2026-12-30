@@ -222,6 +222,8 @@ export class Plugin {
   /** The worker runs the plugin (not only verified its package). */
   private running = false;
   private starting: Promise<void> | null = null;
+  /** Ends the start that is on its way, when the worker is stopped meanwhile. */
+  private interrupted: (() => void) | null = null;
   private seq = 0;
   private pending = new Map<number, Pending>();
   private queue: Promise<unknown> = Promise.resolve();
@@ -341,14 +343,24 @@ export class Plugin {
     this.starting = new Promise<void>((resolve, reject) => {
       const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module', name: `plugin ${this.id}` });
       this.worker = worker;
+      const over = () => {
+        clearTimeout(timer);
+        this.interrupted = null;
+      };
       const timer = setTimeout(() => {
+        over();
         this.stop();
         reject(new CallError('timeout', 'The plugin did not start in time.'));
       }, START_MS);
+      // Stopped before it was ready (another account became active): it will never say so.
+      this.interrupted = () => {
+        over();
+        reject(new CallError('crashed', 'The plugin was restarted.'));
+      };
       worker.onmessage = (event: MessageEvent<FromWorker>) => {
         const message = event.data;
         if (message.type === 'ready') {
-          clearTimeout(timer);
+          over();
           this.running = instantiate;
           this.ready(message.info, message.capabilities, instantiate);
           if (!instantiate) {
@@ -357,7 +369,7 @@ export class Plugin {
           }
           resolve();
         } else if (message.type === 'fatal') {
-          clearTimeout(timer);
+          over();
           this.loadError = message.message;
           this.stop();
           reject(new CallError('load', message.message));
@@ -366,7 +378,7 @@ export class Plugin {
         }
       };
       worker.onerror = (event) => {
-        clearTimeout(timer);
+        over();
         this.loadError = event.message || 'The plugin could not be loaded.';
         this.stop();
         reject(new CallError('load', this.loadError));
@@ -482,6 +494,7 @@ export class Plugin {
     this.worker?.terminate();
     this.worker = null;
     this.running = false;
+    this.interrupted?.();
     for (const [, pending] of this.pending) {
       clearTimeout(pending.timer);
       pending.reject(new CallError('crashed', 'The plugin was restarted.'));

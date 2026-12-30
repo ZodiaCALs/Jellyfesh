@@ -12,6 +12,12 @@ Design steps before the first code release are tagged `step-0.x`
 
 ## [Unreleased]
 
+### Fixed
+
+- **Jellyfesh Web:** switching a source's account while its plugin was still
+  starting left the source's lists on "loading" for half a minute, and an answer
+  for the account before could show as the new one's.
+
 ## [0.1.2] - 2026-12-30
 
 The third full release, "Prelude": an opening animation, a plugin guide,
