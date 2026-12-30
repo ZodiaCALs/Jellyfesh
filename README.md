@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="website/assets/icon-ice.svg" width="112" height="112" alt="Jellyfesh app icon">
+  <img src="website/assets/icon-opening.svg" width="112" height="112" alt="The Jellyfesh app icon, a jellyfish that draws itself">
 </p>
 
 <h1 align="center">Jellyfesh</h1>
@@ -22,6 +22,31 @@
 > one shape for every button; and lists that wait for a busy service instead
 > of ending. Read the [release notes](docs/releases/v0.1.2.md) for what is
 > new, what has been tested and what is known not to work yet.
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="website/assets/shots/home-top-bar-compact-dark-desktop-mock-server.webp"><img src="website/assets/shots/home-top-bar-compact-light-desktop-mock-server.webp" alt="Home under the Top Bar: the places and the search field in one bar, and small rows in columns"></picture>
+      <p><strong>Your layout.</strong> The places in the sidebar, in a top bar with the search field or in a narrow rail of icons, and Home in covers or compact rows.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/linux/mini-player-light.png" alt="The mini player on Linux as a round Cover, a Card and a Bar">
+      <p><strong>Your mini player.</strong> A cover, a card or a bar, in three shapes and at any size. With Jellyfesh Pro it hides at the screen’s edge until you point at it.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="website/assets/shots/shortcut-keys-dark-desktop-mock-server.webp"><img src="website/assets/shots/shortcut-keys-light-desktop-mock-server.webp" alt="Shortcut Keys in Customize: a row for each command, from Play or Pause to Add to Favourites, with its key"></picture>
+      <p><strong>Your own keys</strong> (Jellyfesh Pro). Press the key you want for any of 31 commands, in Customize.</p>
+    </td>
+    <td width="50%" valign="top">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="website/assets/shots/plugin-guide-source-dark-desktop-mock-server.webp"><img src="website/assets/shots/plugin-guide-source-light-desktop-mock-server.webp" alt="Managing Plugins, the plugin guide, at Add a Source: Jellyfin, Navidrome and Subsonic, with Skip, Back and Continue"></picture>
+      <p><strong>Managing Plugins.</strong> Five short pages at the first start: adding a source, turning plugins on and off, and removing them.</p>
+    </td>
+  </tr>
+</table>
+
+<p align="center"><sub>Jellyfesh Web and the Linux app, with invented sample music. <a href="https://zodiacals.github.io/Jellyfesh/#new">See the opening animation</a> on the website.</sub></p>
 
 <p align="center">
   <a href="https://zodiacals.github.io/Jellyfesh/#film"><img src="website/assets/video/jellyfesh-v0.1.1-refrain-play.jpg" width="720" alt="Play the Jellyfesh film, v0.1.1 Refrain, on the website"></a><br>

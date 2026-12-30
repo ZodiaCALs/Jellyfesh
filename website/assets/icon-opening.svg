@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="Jellyfesh">
+<!-- The app icon (Ice), drawing itself once as the apps' opening animation does (ADR-0047): the drawing and
+     the times are platforms/web/src/opening's, from the design tokens. For the README. -->
+<style>
+.draw{stroke-dasharray:1 2}
+@media (prefers-reduced-motion:no-preference){
+.tile{transform-origin:512px 512px;animation:tile 280ms cubic-bezier(.22,1,.36,1) 400ms both}
+.draw{animation:draw 360ms cubic-bezier(.22,1,.36,1) 620ms both}
+.outer{animation-duration:400ms;animation-delay:720ms}
+.tentacle{animation-duration:380ms}
+.tentacle.p0{animation-delay:860ms}.tentacle.p1{animation-delay:910ms}.tentacle.p2{animation-delay:960ms}
+.core,.bell{transform-origin:512px 478px}
+.core{animation:core 320ms cubic-bezier(.34,1.36,.64,1) 520ms both}
+.bell{animation:rise 480ms ease-in-out 1220ms both,narrow 480ms ease-in-out 1220ms both}
+.trail{animation:rise 480ms ease-in-out both}
+.trail.p0{animation-delay:1260ms}.trail.p1{animation-delay:1290ms}.trail.p2{animation-delay:1320ms}
+}
+@keyframes tile{from{opacity:0;scale:.9}}
+@keyframes draw{from{stroke-dashoffset:1;visibility:hidden}1%{visibility:visible}to{stroke-dashoffset:0}}
+@keyframes core{from{scale:0}}
+@keyframes rise{55%{translate:0 -33.79px}}
+@keyframes narrow{35%{scale:.95 1}}
+</style>
+<defs><linearGradient id="tile" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="1024"><stop offset="0" stop-color="#e7f9fd"/><stop offset="1" stop-color="#a4dcea"/></linearGradient><radialGradient id="shine" gradientUnits="userSpaceOnUse" cx="512" cy="120" r="520"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset="0.55" stop-color="#fff" stop-opacity=".25"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><linearGradient id="line" gradientUnits="userSpaceOnUse" x1="0" y1="200" x2="0" y2="820"><stop offset="0" stop-color="#0058a3"/><stop offset="1" stop-color="#032e84"/></linearGradient></defs>
+<g class="tile"><rect width="1024" height="1024" rx="229.99" fill="url(#tile)"/><rect width="1024" height="1024" rx="229.99" fill="url(#shine)"/><g class="glyph" fill="none" stroke="url(#line)" stroke-width="36" stroke-linecap="round" opacity="0.9"><g class="bell"><path class="draw outer" pathLength="1" d="M512,232A246,246 0 0 0 266,478"/><path class="draw outer" pathLength="1" d="M512,232A246,246 0 0 1 758,478"/><path class="draw inner" pathLength="1" d="M512,310A168,168 0 0 0 344,478"/><path class="draw inner" pathLength="1" d="M512,310A168,168 0 0 1 680,478"/><path class="core" fill="url(#line)" stroke="none" d="M420,478A92,92 0 0 1 604,478Z"/></g><g class="trail p2"><path class="draw tentacle p2" pathLength="1" d="M352,524V634"/></g><g class="trail p1"><path class="draw tentacle p1" pathLength="1" d="M432,524V720"/></g><g class="trail p0"><path class="draw tentacle p0" pathLength="1" d="M512,524V786"/></g><g class="trail p1"><path class="draw tentacle p1" pathLength="1" d="M592,524V700"/></g><g class="trail p2"><path class="draw tentacle p2" pathLength="1" d="M672,524V628"/></g></g></g>
+</svg>
