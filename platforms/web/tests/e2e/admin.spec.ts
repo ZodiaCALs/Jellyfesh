@@ -381,6 +381,23 @@ test('a bad token, a key the apps don’t know, and a token kept only in this ta
   await expect(page.getByText(/^A token is remembered on this device/)).toBeHidden();
 });
 
+test('Open pressed before the site’s settings have come waits for them', async ({ page }) => {
+  await fakeGitHub(page);
+  let come = () => {};
+  const settings = new Promise<void>((done) => (come = done));
+  await page.route(`${ADMIN}config.json`, async (route) => {
+    await settings;
+    await route.fallback();
+  });
+  await page.goto(ADMIN);
+  await signIn(page);
+  await page.waitForTimeout(300);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(heading(page, 'Overview')).toBeHidden();
+  come();
+  await expect(heading(page, 'Overview')).toBeVisible();
+});
+
 test('Remember keeps the token only sealed, and the next visit opens it with the signing key', async ({ page }) => {
   const fake = await fakeGitHub(page);
   await page.goto(ADMIN);

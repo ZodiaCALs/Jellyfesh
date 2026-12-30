@@ -100,6 +100,9 @@ async function loadConfig() {
   showRemembered();
 }
 
+/** The site's settings, being read from the start: signing in waits for them. */
+const configured = loadConfig();
+
 async function secretText() {
   const file = $('secret-file').files?.[0];
   if (file) return (await file.text()).trim();
@@ -132,6 +135,8 @@ async function key() {
 async function signIn(event) {
   event.preventDefault();
   const signedIn = await act(async () => {
+    // Pressed as soon as the page is there: the repository and the public keys may still be on their way.
+    await configured;
     const repository = $('repository').value.trim();
     const typed = $('token').value.trim();
     const sealed = rememberedToken();
@@ -298,4 +303,4 @@ setInterval(() => {
 if (!globalThis.crypto?.subtle) {
   say('This page needs a secure connection (https) and a browser with WebCrypto.');
 }
-await loadConfig();
+await configured;
