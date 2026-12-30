@@ -113,6 +113,9 @@ def test_links_and_pictures(problems):
                 problems.append(f"{name}: {link} does not exist")
             if link.startswith("assets/shots/") and link not in made:
                 problems.append(f"{name}: {link} is not one of build_site.py's PAGE_SHOTS")
+        for link in page.links:
+            if link.startswith("#") and link[1:] not in page.ids:
+                problems.append(f"{name}: a link goes to {link}, which is not on the page")
     home = pages()["index.html"]
     used = {link for link in home.links if link.startswith("assets/shots/")}
     for link in sorted(made - used):

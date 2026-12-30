@@ -7,6 +7,7 @@
 //   as its top comes up the window; the stylesheet turns them into transforms and the lyrics'
 //   word-by-word fill. "pin" measures a sticky section, "leave" the hero scrolling away, and the
 //   default an element crossing the window. Only elements on screen are measured, once a frame.
+// * The opening: the apps' opening animation plays as it comes into view, and again on a click.
 // * The tour: the held screen shows the step at the middle of the window.
 // * Glows: an image with data-tint lends the hues of its artwork to the glows it names.
 (() => {
@@ -18,6 +19,7 @@
   try {
     words();
     reveals();
+    openings();
     tours();
     tints();
     scrubbing();
@@ -65,6 +67,27 @@
     items.forEach((el) => io.observe(el));
     // Someone who turns Reduce Motion on mid-page sees the rest at once.
     still.addEventListener("change", () => still.matches && items.forEach((el) => el.classList.add("in")));
+  }
+
+  // With Reduce Motion the finished icon stands there, and there is nothing to press.
+  function openings() {
+    for (const button of document.querySelectorAll("[data-opening]")) {
+      const play = () => {
+        button.classList.remove("go");
+        void button.offsetWidth; // Read in between, so that the animations start over.
+        button.classList.add("go");
+      };
+      const rest = () => (button.disabled = still.matches);
+      rest();
+      still.addEventListener("change", rest);
+      button.addEventListener("click", play);
+      const io = new IntersectionObserver((entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        io.disconnect();
+        play();
+      }, { threshold: 0.5 });
+      io.observe(button);
+    }
   }
 
   function tours() {

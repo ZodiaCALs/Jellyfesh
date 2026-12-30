@@ -268,6 +268,47 @@ footer img { height: 12px; width: auto; opacity: 0.7; }
 .home .note, .home .more, .feature > .wrap, .get > .wrap { position: relative; z-index: 1; }
 .home .more { margin: 24px 0 0; font-weight: 600; }
 
+/* New in this version: the opening animation beside what else is new. Its drawing, its times and its curves
+   are the apps' (design/tokens.json, `opening`; platforms/web/src/opening/page.ts): Ice in light and Steel
+   in dark, as the app icon's Automatic. */
+.news { position: relative; padding: 88px 0 72px; }
+.news .head { max-width: 760px; margin-bottom: 32px; }
+/* Two sentences, a line each. */
+.news h2.title { white-space: pre-line; }
+.news .cols { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 16px; }
+.news .grid.cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.news .card { display: flex; gap: 14px; padding: 20px; }
+.news .card .mark { flex: none; margin: 0; }
+.news .card h3 { margin-top: 6px; }
+.news .mark svg, .prelude .again svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.prelude {
+  --tile-top: #e7f9fd; --tile-bottom: #a4dcea; --shine: #ffffff99;
+  --line-top: #0058a3; --line-bottom: #032e84; --name-1: #007bc4; --name-2: #0a2a81;
+  position: relative; display: grid; place-items: center; min-height: 360px; padding: 40px 24px 76px; overflow: hidden;
+  border: 1px solid var(--glass-edge); border-radius: 24px; background: var(--glass); box-shadow: var(--shadow);
+  color: var(--accent-text); font: inherit; cursor: pointer;
+}
+.prelude:focus-visible { border-radius: 24px; }
+.prelude:disabled { cursor: default; }
+.prelude .drawing { display: flex; flex-direction: column; align-items: center; gap: 22px; }
+.prelude .picture { position: relative; display: block; width: 132px; height: 132px; }
+.prelude .halo { position: absolute; inset: -68%; border-radius: 50%; background: radial-gradient(closest-side, var(--tile-top), transparent); opacity: 0.4; }
+.prelude .tile-shape { position: absolute; inset: 0; border-radius: 22.46%; box-shadow: 0 10px 22px rgba(16, 24, 32, 0.22); }
+.prelude .icon { display: block; width: 100%; height: 100%; }
+.prelude .name { display: block; width: auto; height: 46px; }
+.prelude .draw { stroke-dasharray: 1 2; }
+.prelude .again { position: absolute; inset: auto 16px 22px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 15px; font-weight: 600; }
+.prelude:disabled .again { display: none; }
+.prelude:hover .again { text-decoration: underline; text-underline-offset: 3px; }
+/* A row of the page that something above links to: clear of the bar at the top. */
+.feature .row[id] { scroll-margin-top: calc(var(--top-h) + 48px); }
+@media (prefers-color-scheme: dark) {
+  .prelude {
+    --tile-top: #7299ab; --tile-bottom: #192f46; --shine: #9cc5d659;
+    --line-top: #e1f2f8; --line-bottom: #7dccda; --name-1: #d1f7fb; --name-2: #13c0d4;
+  }
+}
+
 /* The lyrics stage: dark in both appearances, like Now Playing. It is held while the page scrolls
    past it and its words fill in; it grows to the window's width as it arrives. */
 .lyrics { padding: 0 0 72px; }
@@ -432,6 +473,26 @@ footer img { height: 12px; width: auto; opacity: 0.7; }
   .cards > .reveal:nth-child(4), .tiles > .reveal:nth-child(4) { --d: 165ms; }
   .cards > .reveal:nth-child(n+5), .tiles > .reveal:nth-child(n+5) { --d: 220ms; }
 
+  /* The opening waits until it is in view, then draws itself (.go, effects.js): the tile, the half
+     disc, the arcs, the tentacles from the middle out, the name, and one stroke of the bell. */
+  .fx .prelude:not(.go) .drawing { visibility: hidden; }
+  .prelude.go .halo { animation: prelude-tile 560ms var(--ease-fluid) both; }
+  .prelude.go .tile-shape { animation: prelude-tile 280ms var(--ease-fluid) both; }
+  .prelude.go .name { animation: prelude-name 340ms var(--ease-fluid) 640ms both; }
+  .prelude.go .draw { animation: prelude-draw 360ms var(--ease-fluid) 220ms both; }
+  .prelude.go .outer { animation-duration: 400ms; animation-delay: 320ms; }
+  .prelude.go .tentacle { animation-duration: 380ms; }
+  .prelude.go .tentacle.p0 { animation-delay: 460ms; }
+  .prelude.go .tentacle.p1 { animation-delay: 510ms; }
+  .prelude.go .tentacle.p2 { animation-delay: 560ms; }
+  .prelude .core, .prelude .bell { transform-origin: 512px 478px; }
+  .prelude.go .core { animation: prelude-core 320ms cubic-bezier(0.34, 1.36, 0.64, 1) 120ms both; }
+  .prelude.go .bell { animation: prelude-rise 480ms ease-in-out 820ms both, prelude-narrow 480ms ease-in-out 820ms both; }
+  .prelude.go .trail { animation: prelude-rise 480ms ease-in-out both; }
+  .prelude.go .trail.p0 { animation-delay: 860ms; }
+  .prelude.go .trail.p1 { animation-delay: 890ms; }
+  .prelude.go .trail.p2 { animation-delay: 920ms; }
+
   /* The hero: the frame settles flat as the page starts to move, the phone rises faster than it
      (it is nearer), and the words drift up and fade as they leave. */
   .fx .hero .stage { animation: stage-in var(--dur-4) var(--ease-fluid) both; }
@@ -450,6 +511,12 @@ footer img { height: 12px; width: auto; opacity: 0.7; }
   .fx .drift.deep { transform: translate3d(0, calc((0.5 - var(--p, 0.5)) * 96px), 0); }
 }
 @keyframes stage-in { from { translate: 0 28px; } }
+@keyframes prelude-tile { from { opacity: 0; scale: 0.9; } }
+@keyframes prelude-name { from { opacity: 0; translate: 0 10px; } }
+@keyframes prelude-draw { from { stroke-dashoffset: 1; visibility: hidden; } 1% { visibility: visible; } to { stroke-dashoffset: 0; } }
+@keyframes prelude-core { from { scale: 0; } }
+@keyframes prelude-rise { 55% { translate: 0 -33.79px; } }
+@keyframes prelude-narrow { 35% { scale: 0.95 1; } }
 
 /* A window too short to hold the lyrics shows them whole. */
 @media (max-height: 520px) {
@@ -459,6 +526,8 @@ footer img { height: 12px; width: auto; opacity: 0.7; }
 }
 
 @media (max-width: 899px) {
+  .news .cols { grid-template-columns: minmax(0, 1fr); }
+  .prelude { min-height: 320px; }
   .tour .cols, .feature .row { display: block; }
   .tour .hold { display: none; }
   .tour .step { min-height: 0; padding: 28px 0; }
@@ -471,6 +540,10 @@ footer img { height: 12px; width: auto; opacity: 0.7; }
   /* The gallery becomes a row to swipe through, so it doesn't run for screens and screens. */
   .shots { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 82%; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; padding-bottom: 8px; }
   .shots figure { scroll-snap-align: start; }
+  .news { padding: 64px 0 56px; }
+  .news .grid.cards { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .news .card { padding: 16px; }
+  .prelude .picture { width: 112px; height: 112px; }
   .design .pair { grid-template-columns: 1fr; }
   /* Stacked, the second frame drifts up to 48 px (.drift.deep): room enough that it never covers
      the first one's caption. */
@@ -498,10 +571,10 @@ footer img { height: 12px; width: auto; opacity: 0.7; }
 @media (prefers-reduced-transparency: reduce) {
   .top { background: var(--field); -webkit-backdrop-filter: none; backdrop-filter: none; }
   .cta { background: #141a23; -webkit-backdrop-filter: none; backdrop-filter: none; }
-  .card, .tile, .every .platforms li { background: var(--cloud); }
+  .card, .prelude, .tile, .every .platforms li { background: var(--cloud); }
 }
 @media (prefers-contrast: more) {
-  .card, .tile, .every .platforms li { background: var(--cloud); border-color: var(--ink-50); }
+  .card, .prelude, .tile, .every .platforms li { background: var(--cloud); border-color: var(--ink-50); }
 }
 @media (forced-colors: active) {
   .glow { display: none; }

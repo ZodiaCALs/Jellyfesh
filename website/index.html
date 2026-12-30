@@ -36,7 +36,7 @@
         <div class="cta">
           <a class="button" href="download.html" data-i18n="hero.download" data-download-for>Download</a>
           <a class="button ghost" href="app/" data-web-app data-i18n="hero.web">Open Jellyfesh Web</a>
-          <a class="button ghost" href="releases/latest.html" data-i18n="hero.notes">What’s new</a>
+          <a class="button ghost" href="#new" data-i18n="hero.notes">What’s new</a>
           <a class="button ghost" href="#film" data-i18n="hero.film">Watch the film</a>
         </div>
       </div>
@@ -49,6 +49,34 @@
           <img src="assets/shots/now-playing-lyrics-artwork-dark-phone-mock-server.webp" data-i18n-alt="alt.heroPhone" alt="Lyrics on a phone, each line with its translation" width="390" height="844" decoding="async">
         </div>
         <p class="tag" data-i18n="hero.sample">Jellyfesh Web with sample music.</p>
+      </div>
+    </section>
+
+    <!-- New in v0.1.2: the opening animation as the apps draw it (the drawing and the times are
+         platforms/web/src/opening's, from the design tokens), played as it comes into view and again on a
+         click; and what else is new, each linked to its own part of the page. -->
+    <section class="news" id="new" aria-labelledby="new-title">
+      <div class="wrap">
+        <header class="head reveal">
+          <p class="eyebrow" data-i18n="new.eyebrow">New in v0.1.2 Prelude</p>
+          <h2 class="title" id="new-title" data-i18n="new.title">It opens with its icon.
+Then it’s yours.</h2>
+        </header>
+        <div class="cols">
+          <button class="prelude reveal" type="button" data-opening>
+            <span class="drawing" aria-hidden="true"><span class="picture"><span class="halo"></span><span class="tile-shape"><svg class="icon" viewBox="0 0 1024 1024"><defs><linearGradient id="prelude-tile" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="1024"><stop offset="0" stop-color="var(--tile-top)"/><stop offset="1" stop-color="var(--tile-bottom)"/></linearGradient><radialGradient id="prelude-shine" gradientUnits="userSpaceOnUse" cx="512" cy="120" r="520"><stop offset="0" stop-color="var(--shine)"/><stop offset="0.55" stop-color="var(--shine)" stop-opacity=".42"/><stop offset="1" stop-color="var(--shine)" stop-opacity="0"/></radialGradient><linearGradient id="prelude-line" gradientUnits="userSpaceOnUse" x1="0" y1="200" x2="0" y2="820"><stop offset="0" stop-color="var(--line-top)"/><stop offset="1" stop-color="var(--line-bottom)"/></linearGradient></defs><rect width="1024" height="1024" rx="229.99" fill="url(#prelude-tile)"/><rect width="1024" height="1024" rx="229.99" fill="url(#prelude-shine)"/><g class="glyph" fill="none" stroke="url(#prelude-line)" stroke-width="36" stroke-linecap="round" opacity="0.9"><g class="bell"><path class="draw outer" pathLength="1" d="M512,232A246,246 0 0 0 266,478"/><path class="draw outer" pathLength="1" d="M512,232A246,246 0 0 1 758,478"/><path class="draw inner" pathLength="1" d="M512,310A168,168 0 0 0 344,478"/><path class="draw inner" pathLength="1" d="M512,310A168,168 0 0 1 680,478"/><path class="core" fill="url(#prelude-line)" stroke="none" d="M420,478A92,92 0 0 1 604,478Z"/></g><g class="trail p2"><path class="draw tentacle p2" pathLength="1" d="M352,524V634"/></g><g class="trail p1"><path class="draw tentacle p1" pathLength="1" d="M432,524V720"/></g><g class="trail p0"><path class="draw tentacle p0" pathLength="1" d="M512,524V786"/></g><g class="trail p1"><path class="draw tentacle p1" pathLength="1" d="M592,524V700"/></g><g class="trail p2"><path class="draw tentacle p2" pathLength="1" d="M672,524V628"/></g></g></svg></span></span><svg class="name" viewBox="0 0 889 262"><defs><mask id="prelude-tmask" maskUnits="userSpaceOnUse" x="0" y="0" width="889" height="262"><g transform="translate(40,188.0) scale(0.10067)" fill="#fff"><path transform="translate(0,0) scale(1,-1)" d="M536 -21C828 -21 1014 143 1014 438V1490H749V441C749 288 665 205 533 205C402 205 318 288 318 441V536H64V442C64 144 248 -21 536 -21Z"/><path transform="translate(1091.04,0) scale(1,-1)" d="M578 -24C825 -24 1021 119 1061 326H825C796 236 711 175 584 175C414 175 316 290 310 462H1074V531C1074 855 872 1080 568 1080C272 1080 63 848 63 527C63 207 261 -24 578 -24ZM312 636C329 787 426 880 572 880C718 880 816 787 832 636Z"/><path transform="translate(2183.08,0) scale(1,-1)" d="M364 1490H112V0H364Z"/><path transform="translate(2618.12,0) scale(1,-1)" d="M364 1490H112V0H364Z"/><path transform="translate(3067.16,0) scale(1,-1)" d="M131 -418H296C449 -418 553 -339 616 -174L1088 1056H824L631 506C604 428 579 350 555 272C531 350 505 428 479 506L285 1056H18L425 6L386 -96C356 -179 324 -213 256 -213H131Z"/><path transform="translate(4168.2,0) scale(1,-1)" d="M675 1056H460V1168C460 1254 492 1287 578 1287H675V1490H528C319 1490 207 1392 207 1210V1056H17V853H207V0H460V853H675Z"/><path transform="translate(4822.24,0) scale(1,-1)" d="M578 -24C825 -24 1021 119 1061 326H825C796 236 711 175 584 175C414 175 316 290 310 462H1074V531C1074 855 872 1080 568 1080C272 1080 63 848 63 527C63 207 261 -24 578 -24ZM312 636C329 787 426 880 572 880C718 880 816 787 832 636Z"/><path transform="translate(5914.28,0) scale(1,-1)" d="M526 -25C787 -25 974 105 974 311C974 466 877 558 668 602L478 641C390 660 338 699 338 762C338 834 406 890 517 890C632 890 709 821 711 727H948C942 944 767 1079 511 1079C253 1079 86 948 86 754C86 594 192 491 394 449L574 412C663 393 718 356 718 292C718 217 644 164 522 164C396 164 322 223 311 326H62C78 99 269 -25 526 -25Z"/><path transform="translate(6907.32,0) scale(1,-1)" d="M364 597C364 777 463 856 595 856C730 856 808 775 808 620V0H1061V660C1061 931 905 1077 684 1077C542 1077 436 1016 364 901V1490H112V0H364Z"/></g></mask><linearGradient id="prelude-tpaint" x1="0" y1="38.00000000000003" x2="0" y2="198.00000000000003" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="var(--name-1)"/><stop offset="1" stop-color="var(--name-2)"/></linearGradient></defs><rect width="889" height="262" fill="url(#prelude-tpaint)" mask="url(#prelude-tmask)"/></svg></span>
+            <span class="again"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.05-4.95M19 4v4h-4"/></svg><span data-i18n="new.again">Play the opening again</span></span>
+          </button>
+          <div class="grid cards">
+            <article class="card reveal"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 5.5h17v13h-17zM3.5 10h17M6.5 7.8h.01M9.5 7.8h5"/></svg></span><div><h3><a href="#layout" data-i18n="des.layout.t">Your layout</a></h3><p data-i18n="new.layout.d">The places in the Sidebar, in a Top Bar with the search field or in a narrow Icon Rail, and Home in covers or compact rows.</p></div></article>
+            <article class="card reveal"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 5.5h17v13h-17zM12 11.5h6v4.5h-6z"/></svg></span><div><h3><a href="#mini-player" data-i18n="new.mini.t">Your mini player</a></h3><p data-i18n="new.mini.d">A Card, a Cover or a Bar, in three shapes and any size. With Pro, it hides at the screen’s edge.</p></div></article>
+            <article class="card reveal"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 5h14v10H10l-5 4zM9 9h6"/></svg></span><div><h3><a href="#lyrics" data-i18n="ly.still.t">Lines that stay still</a></h3><p data-i18n="new.still.d">A line keeps its place while it is sung. Click one to play from there.</p></div></article>
+            <article class="card reveal"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 7h17v10h-17zM7 10.4h.01M10.3 10.4h.01M13.7 10.4h.01M17 10.4h.01M8.5 13.8h7"/></svg></span><div><h3><a href="#pro" data-i18n="new.keys.t">Your own keys</a> <span class="pro" data-i18n="pro.badge">Pro</span></h3><p data-i18n="new.keys.d">Press the key you want for any of 31 commands.</p></div></article>
+            <article class="card reveal"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 8a1 1 0 0 1 1-1h3.25v-.75a2.25 2.25 0 1 1 4.5 0V7H17a1 1 0 0 1 1 1v3.25h.5a2.25 2.25 0 1 1 0 4.5H18V19a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1z"/></svg></span><div><h3><a href="#library" data-i18n="new.guide.t">Managing Plugins</a></h3><p data-i18n="new.guide.d">Five short pages at the first start, with the real switches in them.</p></div></article>
+            <article class="card reveal"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4a8 8 0 1 1 0 16 8 8 0 0 1 0-16zM12 8v4.5l3 1.8"/></svg></span><div><h3><a href="#library" data-i18n="new.wait.t">Lists that wait</a></h3><p data-i18n="new.wait.d">A busy service no longer ends your list: Jellyfesh waits, then goes on by itself.</p></div></article>
+          </div>
+        </div>
+        <p class="more"><a href="releases/latest.html" data-i18n="new.notes">Everything new: the release notes</a></p>
       </div>
     </section>
 
@@ -255,7 +283,7 @@
         </div>
         <!-- v0.1.2 (ADR-0049): the mini player's layouts, shapes and sizes, and, with Pro, hiding at the
              screen's edge. Each picture is a window of its own, at its own size. -->
-        <div class="row flip wide">
+        <div class="row flip wide" id="mini-player">
           <div class="text reveal">
             <h3 class="subtitle" data-i18n="snd.mini.t">The mini player</h3>
             <p class="lead" data-i18n="snd.mini.d">The cover, the controls and the line being sung, in a small window above your other windows: a Card, a Cover or a Bar, Rounded, Square or a Capsule, in three sizes or any you drag it to. Ctrl+M opens it (⌥⌘M on a Mac).</p>
@@ -378,7 +406,7 @@
           </figure>
         </div>
         <!-- v0.1.2, free (ADR-0050): where the places are, and Home in small rows. -->
-        <div class="row">
+        <div class="row" id="layout">
           <div class="text reveal">
             <h3 class="subtitle" data-i18n="des.layout.t">Your layout</h3>
             <p class="lead" data-i18n="des.layout.d">In Settings › Appearance, the places go in the Sidebar, in a Top Bar with the search field, or in a narrow Icon Rail, and Home shows Shelves of covers or Compact rows. Try a layout on the whole app, then keep it or undo it.</p>
