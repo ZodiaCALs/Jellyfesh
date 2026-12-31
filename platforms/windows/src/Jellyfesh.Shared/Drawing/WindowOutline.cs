@@ -122,6 +122,24 @@ public static class WindowOutline
     }
 
     /// <summary>
+    /// What of a square a round button in it takes, in rectangles: all of the square in the window's corner would
+    /// take that from the window, whose size it changes.
+    /// </summary>
+    public static PixelRect[] Disc(PixelRect square)
+    {
+        // Rectangles whose corners are on the circle, one every ten degrees of it.
+        var discs = new PixelRect[9];
+        for (var i = 0; i < discs.Length; i++)
+        {
+            var (sin, cos) = Math.SinCos((5 + (10 * i)) * Math.PI / 180);
+            var (across, down) = ((int)Math.Round(square.Width * (1 - cos) / 2), (int)Math.Round(square.Height * (1 - sin) / 2));
+            discs[i] = new(square.X + across, square.Y + down, square.Width - (2 * across), square.Height - (2 * down));
+        }
+
+        return discs;
+    }
+
+    /// <summary>
     /// How far from the window's side a round button of the title bar stands, <paramref name="side"/> across with
     /// its middle <paramref name="middle"/> below the window's top: the panels' gap, or more where a larger corner
     /// would come closer to it than it may.

@@ -100,6 +100,25 @@ public class WindowOutlineTests
         Assert.Equal([new PixelRect(0, 0, 10, 300)], WindowOutline.Grips(10, 300, 36));
 
     [Fact]
+    public void A_round_buttons_disc_leaves_the_windows_corner_alone()
+    {
+        // Back, 36 across, 12 from the left and 10 from the top.
+        var disc = WindowOutline.Disc(new(12, 10, 36, 36));
+        bool Has(double x, double y) => disc.Any(r => x >= r.X && x < r.X + r.Width && y >= r.Y && y < r.Y + r.Height);
+        Assert.False(Has(12.5, 12.5)); // on the window's arc
+        Assert.Equal(WindowPart.TopLeft, WindowOutline.EdgeAt(12.5, 12.5, 1200, 800, 36));
+        for (var y = 0.5; y < 60; y++)
+        {
+            for (var x = 0.5; x < 60; x++)
+            {
+                var from = Math.Sqrt(((x - 30) * (x - 30)) + ((y - 28) * (y - 28)));
+                Assert.True(from > 16 || Has(x, y), $"{x},{y} is on the button and not its");
+                Assert.True(from < 19 || !Has(x, y), $"{x},{y} is not on the button");
+            }
+        }
+    }
+
+    [Fact]
     public void A_round_button_in_the_corner_keeps_clear_of_it()
     {
         // At the standard Corners and below: the panels' distance.

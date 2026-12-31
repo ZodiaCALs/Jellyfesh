@@ -2,6 +2,7 @@ using Jellyfesh.App.Platform;
 using Jellyfesh.Drawing;
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
 using Windows.Foundation;
 using Windows.Graphics;
@@ -77,7 +78,8 @@ internal sealed class TitleRegions
 
         _changed = false;
         var scale = xaml.RasterizationScale;
-        var through = _elements().Where(IsShown).Select(element => Region(Bounds(element), scale)).Where(r => r.Width > 0 && r.Height > 0).ToArray();
+        var corner = _frame.Shown;
+        var through = _elements().Where(IsShown).SelectMany(element => Region(element, scale, corner)).Where(r => r.Width > 0 && r.Height > 0).ToArray();
         if (!through.SequenceEqual(_through))
         {
             _through = through;
@@ -88,7 +90,7 @@ internal sealed class TitleRegions
         var asked = new List<RectInt32> { new(0, 0, all.Right, (int)Math.Round(_strip() * scale)) };
         if (_frame is { IsOwn: true, IsMaximised: false })
         {
-            asked.AddRange(WindowOutline.Grips(all.Right, all.Bottom, _frame.Shown * scale, scale).Select(g => new RectInt32(g.X, g.Y, g.Width, g.Height)));
+            asked.AddRange(WindowOutline.Grips(all.Right, all.Bottom, _frame.Shown * scale, scale).Select(ToRect));
         }
 
         Ask([.. asked]);
@@ -145,11 +147,20 @@ internal sealed class TitleRegions
         return true;
     }
 
-    private static Rect Bounds(FrameworkElement element) =>
-        element.TransformToVisual(null).TransformBounds(new Rect(0, 0, element.ActualWidth, element.ActualHeight));
+    /// <summary>Where an element takes the pointer: all of it, but a round button in the window's corner only its circle.</summary>
+    private static IEnumerable<RectInt32> Region(FrameworkElement element, double scale, double corner)
+    {
+        var bounds = element.TransformToVisual(null).TransformBounds(new Rect(0, 0, element.ActualWidth, element.ActualHeight));
+        var all = Region(bounds, scale);
+        return element is ButtonBase && Math.Abs(bounds.Width - bounds.Height) < 1 && bounds.X < corner && bounds.Y < corner
+            ? WindowOutline.Disc(ToPixels(all)).Select(ToRect)
+            : [all];
+    }
 
     private static RectInt32 Region(Rect bounds, double scale) =>
         new((int)Math.Floor(bounds.X * scale), (int)Math.Floor(bounds.Y * scale), (int)Math.Ceiling(bounds.Width * scale), (int)Math.Ceiling(bounds.Height * scale));
 
     private static PixelRect ToPixels(RectInt32 r) => new(r.X, r.Y, r.Width, r.Height);
+
+    private static RectInt32 ToRect(PixelRect r) => new(r.X, r.Y, r.Width, r.Height);
 }
