@@ -309,6 +309,46 @@ public sealed class CoreBindingsTests : IDisposable
         Assert.Equal(asked, keychain.Asked.Count);
     }
 
+    /// <summary>The system's proxies: records each address asked for, and leads all of them to a proxy
+    /// that does not answer.</summary>
+    private sealed class DeadProxy : SystemProxies
+    {
+        public ConcurrentQueue<string> Asked { get; } = new();
+
+        public IReadOnlyList<string> ProxiesFor(string url)
+        {
+            Asked.Enqueue(url);
+            return ["http://127.0.0.1:9"];
+        }
+    }
+
+    [Fact]
+    public void TheSystemsProxiesAreAsked()
+    {
+        // Proxies named in the environment count before the system's, and .NET cannot take them from
+        // the library's own view of it.
+        string[] names = ["https_proxy", "HTTPS_PROXY", "http_proxy", "all_proxy", "ALL_PROXY"];
+        Assert.SkipWhen(names.Any(n => Environment.GetEnvironmentVariable(n) is not null), "this machine has proxies in its environment");
+        var proxies = new DeadProxy();
+        using var core = new JellyfeshCore(new CoreConfig(
+            Path.Combine(_dir, "data"), Path.Combine(_dir, "cache"), new OutputKind.Null(false),
+            RestoreSession: false, PersistSession: false, WatchFolders: false));
+        core.SetSystemProxies(proxies);
+        Assert.Throws<InvalidOperationException>(() => core.SetSystemProxies(proxies));
+        // A model's download starts only when asked for, so nothing goes out before.
+        core.Send(new Command.DownloadSpeechModel("tiny"));
+        string? Failure() => core.Snapshot().AiLyrics!.Models.Select(m => m.State).OfType<SpeechModelStatus.Failed>().FirstOrDefault()?.Message;
+        Poll(TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(20), "the download to fail", () => Failure() is not null);
+        Assert.Contains("the proxy 127.0.0.1:9 does not answer", Failure()!, StringComparison.Ordinal);
+        Assert.Equal(["https://huggingface.co/"], proxies.Asked);
+        core.Dispose();
+        Assert.Throws<InvalidOperationException>(() => core.SetSystemProxies(proxies));
+
+        Assert.True(JellyfeshMethods.ProxyAddressOk("127.0.0.1:7890"));
+        Assert.True(JellyfeshMethods.ProxyAddressOk("socks5://127.0.0.1:1080"));
+        Assert.False(JellyfeshMethods.ProxyAddressOk("ftp://127.0.0.1"));
+    }
+
     private static OutputKind Output(JsonElement json) => json.GetProperty("type").GetString() switch
     {
         "Null" => new OutputKind.Null(json.GetProperty("realtime").GetBoolean()),

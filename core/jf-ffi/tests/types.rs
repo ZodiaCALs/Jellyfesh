@@ -243,6 +243,7 @@ fn settings_without_newer_fields_take_their_defaults() {
         "navigation",
         "home_layout",
         "lyrics_gradual",
+        "proxy",
     ] {
         assert!(fields.remove(key).is_some(), "{key} is written");
     }
@@ -298,11 +299,20 @@ fn settings_without_newer_fields_take_their_defaults() {
         read.downloads.save_lrc_files,
         "the saved fields keep their values"
     );
+    assert_eq!(
+        read.proxy, None,
+        "an app that does not know it says nothing about it"
+    );
     // The values cross into the core and back unchanged.
     let set = Settings {
         show_lyrics_bar: false,
         desktop_lyrics: true,
         welcome_seen: true,
+        proxy: Some(ProxySettings {
+            mode: ProxyMode::Custom,
+            address: "http://127.0.0.1:7890".into(),
+            ..ProxySettings::default()
+        }),
         ..read
     };
     let core = jf::Settings::from(set.clone());

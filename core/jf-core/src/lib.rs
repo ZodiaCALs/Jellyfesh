@@ -213,11 +213,11 @@ impl Core {
 
     /// Which proxies the system has, for the Proxy setting's System
     /// ([`ProxyMode::System`]): register it right after the start, before
-    /// anything is fetched. Until then, and where the environment names
-    /// proxies (`https_proxy`, …), those count. One set of proxies serves the
-    /// whole process.
-    pub fn set_system_proxies(&self, system: Arc<dyn SystemProxies>) {
-        jf_net::shared().set_system(Some(system));
+    /// anything is fetched. Without it (`None`), and where the environment
+    /// names proxies (`https_proxy`, …), those count. One set of proxies
+    /// serves the whole process.
+    pub fn set_system_proxies(&self, system: Option<Arc<dyn SystemProxies>>) {
+        jf_net::shared().set_system(system);
     }
 
     /// A plugin's settings schema in `language` (a BCP 47 tag: `zh-Hans`,

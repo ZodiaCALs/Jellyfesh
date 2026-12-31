@@ -51,6 +51,13 @@ internal static unsafe partial class Native
         delegate* unmanaged[Cdecl]<nint, nint, void> callback,
         nint userData);
 
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial void jf_core_set_system_proxies(
+        CoreHandle core,
+        delegate* unmanaged[Cdecl]<nint, nint, delegate* unmanaged[Cdecl]<nint, nint, void>, nint, void> proxies,
+        nint userData);
+
     // ---- queries: (handle, arguments JSON) -> {"ok"} or {"error"} --------------------------
 
     [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
@@ -209,6 +216,10 @@ internal static unsafe partial class Native
 
     [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial nint jf_proxy_address_ok(string argsJson);
+
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial nint jf_download_preview(string argsJson);
 
     [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
@@ -263,6 +274,7 @@ internal sealed class CoreHandle : SafeHandle
     private readonly object _gate = new();
     private GCHandle _listener;
     private GCHandle _secrets;
+    private GCHandle _proxies;
     private bool _released;
 
     public CoreHandle()
@@ -302,10 +314,25 @@ internal sealed class CoreHandle : SafeHandle
         }
     }
 
+    /// <summary>Keeps the system proxies' GC handle until the core is freed; false when there is one
+    /// already.</summary>
+    internal bool KeepSystemProxies(GCHandle proxies)
+    {
+        lock (_gate)
+        {
+            if (_released || _proxies.IsAllocated)
+            {
+                return false;
+            }
+            _proxies = proxies;
+            return true;
+        }
+    }
+
     protected override bool ReleaseHandle()
     {
         // Shuts the core down and joins its event thread; once it returns, neither the listener
-        // nor the secret store is called again.
+        // nor the secret store nor the system proxies are called again.
         Native.jf_core_free(handle);
         lock (_gate)
         {
@@ -320,6 +347,11 @@ internal sealed class CoreHandle : SafeHandle
                 _secrets.Free();
             }
             _secrets = default;
+            if (_proxies.IsAllocated)
+            {
+                _proxies.Free();
+            }
+            _proxies = default;
         }
         return true;
     }

@@ -180,6 +180,7 @@ public abstract record OutputKind
 [JsonDerivedType(typeof(Command.Details), "Details")]
 [JsonDerivedType(typeof(Command.Comments), "Comments")]
 [JsonDerivedType(typeof(Command.SetNetworkState), "SetNetworkState")]
+[JsonDerivedType(typeof(Command.SetProxyPassword), "SetProxyPassword")]
 [JsonDerivedType(typeof(Command.SearchMore), "SearchMore")]
 [JsonDerivedType(typeof(Command.RefreshSourceLibrary), "RefreshSourceLibrary")]
 [JsonDerivedType(typeof(Command.RefreshForYou), "RefreshForYou")]
@@ -415,6 +416,10 @@ public abstract record Command
     /// <summary>The network the platform reports (at start and on every change): Auto quality
     /// asks High while metered; downloads wait offline, and while metered with Wi-Fi Only on.</summary>
     public sealed record SetNetworkState(bool Online, bool Metered) : Command;
+
+    /// <summary>The password of the Proxy setting's name, for the proxy it names now; blank forgets it.
+    /// It goes to the keystore, never into the settings (ProxySettings.HasPassword).</summary>
+    public sealed record SetProxyPassword(string Password) : Command;
 
     /// <summary>Show More: more of one kind of a source's results for the newest search
     /// (Cursor: the group's Next); answered by Event.SearchPage.</summary>
@@ -844,7 +849,31 @@ public sealed record Settings(
     bool OpeningAnimation = true,
     Navigation Navigation = Navigation.Sidebar,
     HomeLayout HomeLayout = HomeLayout.Shelves,
-    bool LyricsGradual = true);
+    bool LyricsGradual = true,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ProxySettings? Proxy = null);
+
+/// <summary>Which proxy Jellyfesh goes through (Settings.Proxy; docs/proxy.md), for sources, streams,
+/// covers, downloads, models, the update check and Jellyfesh Pro alike; an address on the local
+/// network never goes through one. The core always sends it; settings sent back without it leave it
+/// as it is. Address: with Custom, http://, https:// or socks5:// (JellyfeshMethods.ProxyAddressOk
+/// says whether it is one); while it is blank the system's proxies count. Name: the one the proxy
+/// wants, blank when it wants none. HasPassword: the core's to say
+/// (Command.SetProxyPassword).</summary>
+public sealed record ProxySettings(
+    ProxyMode Mode = ProxyMode.System,
+    string Address = "",
+    string Name = "",
+    bool HasPassword = false);
+
+/// <summary>Where the proxy comes from: the system, address by address (by default); none at all; or
+/// ProxySettings.Address.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<ProxyMode>))]
+public enum ProxyMode
+{
+    System,
+    None,
+    Custom,
+}
 
 /// <summary>Where the places are in a wide window (Settings › Appearance › Layout; ADR-0050): the
 /// panel at the side, a bar at the top with the places and the search field, or a narrow strip of

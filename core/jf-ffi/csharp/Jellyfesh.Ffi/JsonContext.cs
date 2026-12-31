@@ -123,6 +123,7 @@ namespace Jellyfesh.Ffi;
 [JsonSerializable(typeof(Command.Details), TypeInfoPropertyName = "CommandDetails")]
 [JsonSerializable(typeof(Command.Comments), TypeInfoPropertyName = "CommandComments")]
 [JsonSerializable(typeof(Command.SetNetworkState), TypeInfoPropertyName = "CommandSetNetworkState")]
+[JsonSerializable(typeof(Command.SetProxyPassword), TypeInfoPropertyName = "CommandSetProxyPassword")]
 [JsonSerializable(typeof(Command.SearchMore), TypeInfoPropertyName = "CommandSearchMore")]
 [JsonSerializable(typeof(Command.RefreshSourceLibrary), TypeInfoPropertyName = "CommandRefreshSourceLibrary")]
 [JsonSerializable(typeof(Command.SourceLibraryMore), TypeInfoPropertyName = "CommandSourceLibraryMore")]

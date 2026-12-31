@@ -16,7 +16,7 @@ use jf_core::{
     Command, Distribution, DownloadState, DownloadTarget, Event, ProxyMode, ProxySettings, SearchScope,
     SecretStore, Settings, Status, SystemProxies, TrackRef, proxy_address_ok,
 };
-use jf_net::testing::{Kind, TestProxy};
+use jf_net::testing::{Kind, TestProxy, without_the_machines_proxies};
 use serde_json::json;
 
 /// Names no name server knows: only the proxy leads to them.
@@ -297,11 +297,14 @@ impl SystemProxies for ForOne {
 #[test]
 fn the_system_answers_for_each_address() {
     let _turn = turn();
+    if !without_the_machines_proxies("the_system_answers_for_each_address") {
+        return;
+    }
     let server = service();
     let proxy = TestProxy::start(Kind::Http, &[("music.example.com:4533", address(&server))], None);
     let env = Env::new();
     assert_eq!(env.core.snapshot().settings.proxy, ProxySettings::default());
-    env.core.set_system_proxies(Arc::new(ForOne(proxy.url())));
+    env.core.set_system_proxies(Some(Arc::new(ForOne(proxy.url()))));
     env.plugin("catalog", &catalog_manifest(), CATALOG, MUSIC);
     assert_eq!(search(&env), Ok(vec!["Invented Song".into()]));
     let through = proxy.seen();

@@ -11,6 +11,34 @@ use std::sync::Arc;
 
 use parking_lot::Mutex;
 
+/// Whether the test named `test` may go on in this process: not where the machine running it names
+/// proxies of its own in the environment, which count before the system's. There the test runs once
+/// more without them, in a process of its own, and this says false.
+///
+/// # Panics
+///
+/// When it fails there.
+pub fn without_the_machines_proxies(test: &str) -> bool {
+    const NAMES: [&str; 5] = [
+        "https_proxy",
+        "HTTPS_PROXY",
+        "http_proxy",
+        "all_proxy",
+        "ALL_PROXY",
+    ];
+    if NAMES.iter().all(|name| std::env::var_os(name).is_none()) {
+        return true;
+    }
+    let mut again = std::process::Command::new(std::env::current_exe().expect("the test's own path"));
+    again.args(["--exact", test, "--nocapture"]);
+    for name in NAMES {
+        again.env_remove(name);
+    }
+    let status = again.status().expect("the test once more");
+    assert!(status.success(), "{test} failed without the machine's proxies");
+    false
+}
+
 /// What a [`TestProxy`] speaks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {

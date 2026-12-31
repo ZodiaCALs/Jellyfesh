@@ -12,6 +12,7 @@ use std::sync::{Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 use jf_ffi::c_api::*;
+use jf_net::testing::without_the_machines_proxies;
 use serde_json::{Value, json};
 
 /// Takes ownership of a string the library returned.
@@ -729,5 +730,73 @@ fn the_mini_players_window_answers_over_the_c_abi() {
         assert_eq!(null["error"]["kind"], "InvalidArgument", "{null}");
         let bad = call(f, json!({ "nothing": 1 }));
         assert_eq!(bad["error"]["kind"], "InvalidArgument", "{bad}");
+    }
+}
+
+/// Which proxies the app has said, and for what.
+#[derive(Default)]
+struct Asked(Mutex<Vec<String>>);
+
+unsafe extern "C" fn on_proxies(
+    user_data: *mut c_void,
+    url: *const c_char,
+    reply: JfProxiesReply,
+    reply_context: *mut c_void,
+) {
+    // SAFETY: `user_data` is the test's `Asked`, which outlives the core; `url` is a string valid
+    // during the call.
+    let (asked, url) = unsafe { (&*user_data.cast::<Asked>(), CStr::from_ptr(url)) };
+    asked.0.lock().unwrap().push(url.to_str().unwrap().to_owned());
+    let answer = c(r#"["http://127.0.0.1:9"]"#);
+    // SAFETY: the library's reply function, called once with its context during the call.
+    unsafe { reply.unwrap()(reply_context, answer.as_ptr()) };
+}
+
+/// The system's proxies through the C callback, until the core has shut down.
+#[test]
+fn the_systems_proxies_over_a_callback() {
+    if !without_the_machines_proxies("the_systems_proxies_over_a_callback") {
+        return;
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let core = start(json!({
+        "data_dir": dir.path().join("data"), "cache_dir": dir.path().join("cache"),
+        "output": { "type": "Null", "realtime": false }, "buffer_ms": 200,
+        "restore_session": false, "persist_session": false, "watch_folders": false
+    }));
+    let asked = Box::<Asked>::default();
+    let user_data: *mut c_void = ptr::from_ref::<Asked>(&asked).cast_mut().cast();
+    // SAFETY: `core` is live, and `asked` outlives it.
+    unsafe { jf_core_set_system_proxies(core, Some(on_proxies), user_data) };
+    // A model's download starts only when asked for, so nothing goes out before.
+    assert!(send(core, json!({ "type": "DownloadSpeechModel", "id": "tiny" })) > 0);
+    let failed = || {
+        // SAFETY: `core` is live.
+        let snapshot: Value = serde_json::from_str(&take(unsafe { jf_core_snapshot(core) })).unwrap();
+        let models = snapshot["ai_lyrics"]["models"].as_array().unwrap().clone();
+        models
+            .iter()
+            .find_map(|m| m["state"]["message"].as_str().map(str::to_owned))
+    };
+    poll(
+        Duration::from_secs(30),
+        Duration::from_millis(50),
+        "the download to fail",
+        || failed().is_some(),
+    );
+    assert_eq!(*asked.0.lock().unwrap(), ["https://huggingface.co/"]);
+    assert!(
+        failed()
+            .unwrap()
+            .contains("the proxy 127.0.0.1:9 does not answer")
+    );
+    assert_eq!(
+        ok(call(jf_proxy_address_ok, json!({ "address": "127.0.0.1:7890" }))),
+        json!(true)
+    );
+    // SAFETY: the last use of `core`; NULL is ignored.
+    unsafe {
+        jf_core_free(core);
+        jf_core_set_system_proxies(ptr::null(), Some(on_proxies), user_data);
     }
 }

@@ -219,6 +219,11 @@ pub enum Command {
     SetSettings {
         settings: Settings,
     },
+    /// The password of the Proxy setting's name, for the proxy it names now; blank forgets it. It
+    /// goes to the keystore, never into the settings (`ProxySettings.has_password`).
+    SetProxyPassword {
+        password: String,
+    },
     SetMuted {
         muted: bool,
     },
@@ -939,6 +944,46 @@ pub struct Settings {
     #[uniffi(default = true)]
     #[serde(default = "yes")]
     pub lyrics_gradual: bool,
+    /// Proxy (Settings › Sources; docs/proxy.md): how everything Jellyfesh fetches reaches the
+    /// internet. The core always sends it; settings sent back without it leave it as it is.
+    #[uniffi(default = None)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub proxy: Option<ProxySettings>,
+}
+
+/// Which proxy Jellyfesh goes through (`Settings.proxy`), for sources, streams, covers, downloads,
+/// models, the update check and Jellyfesh Pro alike. An address on the local network never goes
+/// through one.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, uniffi::Record)]
+pub struct ProxySettings {
+    #[serde(default)]
+    pub mode: ProxyMode,
+    /// With `Custom`: `http://…`, `https://…` or `socks5://…` (`127.0.0.1:7890` alone is an HTTP
+    /// proxy). `proxy_address_ok` says whether it is one. While it is blank the system's proxies
+    /// count; while it is no address, nothing that needs the proxy goes out.
+    #[uniffi(default = "")]
+    #[serde(default)]
+    pub address: String,
+    /// The name the proxy wants; blank when it wants none. A name and password written in the
+    /// address move here and to the keystore.
+    #[uniffi(default = "")]
+    #[serde(default)]
+    pub name: String,
+    /// Whether the keystore has a password for this name and address (`SetProxyPassword`): the
+    /// core's to say, whatever `SetSettings` sends.
+    #[uniffi(default = false)]
+    #[serde(default)]
+    pub has_password: bool,
+}
+
+/// Where the proxy comes from: the system, address by address (by default); none at all; or
+/// `ProxySettings.address`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize, uniffi::Enum)]
+pub enum ProxyMode {
+    #[default]
+    System,
+    None,
+    Custom,
 }
 
 /// Where the places are in a wide window (ADR-0050): the panel at the side, a bar at the top with

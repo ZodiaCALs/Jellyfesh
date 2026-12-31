@@ -23,6 +23,7 @@ use serde::de::DeserializeOwned;
 
 use crate::api::{CoreListener, JellyfeshCore};
 use crate::error::CoreFfiError;
+use crate::proxies::SystemProxies;
 use crate::secrets::{SecretStore, SecretStoreError};
 use crate::types::{
     AlbumSort, CoreConfig, Event, LyricTimeline, MiniWindow, PressedKey, ShortcutChoice, ShortcutCommand,
@@ -48,6 +49,24 @@ pub type JfSecretCallback = Option<
         user_data: *mut c_void,
         request_json: *const c_char,
         reply: JfSecretReply,
+        reply_context: *mut c_void,
+    ),
+>;
+
+/// Takes the answer of a [`JfProxiesCallback`]: a JSON array of strings, as
+/// `SystemProxies::proxies_for` gives them (`["http://127.0.0.1:7890", "direct://"]`).
+pub type JfProxiesReply =
+    Option<unsafe extern "C" fn(reply_context: *mut c_void, proxies_json: *const c_char)>;
+
+/// Says which proxies the system has for `url` (docs/proxy.md): the callback answers before it
+/// returns by calling `reply(reply_context, proxies_json)` once; without an answer the address has
+/// none. Both strings are valid only during the call. It is called from core threads, possibly
+/// from several at once, until the core has shut down; shutting down waits for a call in progress.
+pub type JfProxiesCallback = Option<
+    unsafe extern "C" fn(
+        user_data: *mut c_void,
+        url: *const c_char,
+        reply: JfProxiesReply,
         reply_context: *mut c_void,
     ),
 >;
@@ -194,12 +213,12 @@ impl CSecretStore {
     }
 }
 
-/// Copies the answer of a secret store request into the caller's slot.
+/// Copies the answer of a callback into the caller's slot.
 ///
 /// # Safety
 ///
-/// `reply_context` must be the context `CSecretStore::call` passed, during that call; `reply_json`
-/// must be NULL or a NUL-terminated string.
+/// `reply_context` must be the context `CSecretStore::call` or `CSystemProxies::proxies_for`
+/// passed, during that call; `reply_json` must be NULL or a NUL-terminated string.
 unsafe extern "C" fn reply_to(reply_context: *mut c_void, reply_json: *const c_char) {
     if reply_context.is_null() || reply_json.is_null() {
         return;
@@ -225,6 +244,87 @@ impl SecretStore for CSecretStore {
     fn delete(&self, key: String) -> Result<(), SecretStoreError> {
         self.call(serde_json::json!({ "op": "delete", "key": key }))
             .map(|_| ())
+    }
+}
+
+/// Registers how the core asks which proxies the system has for an address
+/// (`JellyfeshCore::set_system_proxies`): call it once, right after the core starts. NULL as the
+/// callback does nothing.
+///
+/// # Safety
+///
+/// `core` must be NULL or a live handle from `jf_core_new`. `proxies` must be safe to call from any
+/// thread with `user_data` until the core has shut down.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn jf_core_set_system_proxies(
+    core: *const JellyfeshCore,
+    proxies: JfProxiesCallback,
+    user_data: *mut c_void,
+) {
+    // SAFETY: forwarded from this function's contract.
+    let (Some(core), Some(callback)) = (unsafe { core.as_ref() }, proxies) else {
+        return;
+    };
+    let system = Arc::new(CSystemProxies {
+        callback,
+        user_data,
+        open: RwLock::new(true),
+    });
+    let closing = system.clone();
+    guard(
+        || {
+            core.when_shut_down(Box::new(move || closing.close()));
+            core.set_system_proxies(system);
+        },
+        || (),
+    );
+}
+
+/// A C callback as the app's [`SystemProxies`]. Calls stop once the core has shut down.
+struct CSystemProxies {
+    callback: unsafe extern "C" fn(*mut c_void, *const c_char, JfProxiesReply, *mut c_void),
+    user_data: *mut c_void,
+    /// Held for reading during a call; `close` waits for calls in progress.
+    open: RwLock<bool>,
+}
+
+// SAFETY: `jf_core_set_system_proxies`'s contract makes the callback and its `user_data` usable
+// from any thread until the core has shut down, and `close` (run then) stops every call.
+unsafe impl Send for CSystemProxies {}
+// SAFETY: as for `Send`; `open` synchronises the only mutable state.
+unsafe impl Sync for CSystemProxies {}
+
+impl CSystemProxies {
+    fn close(&self) {
+        *self.open.write().unwrap_or_else(PoisonError::into_inner) = false;
+    }
+}
+
+impl SystemProxies for CSystemProxies {
+    fn proxies_for(&self, url: String) -> Vec<String> {
+        let open = self.open.read().unwrap_or_else(PoisonError::into_inner);
+        let Ok(url) = CString::new(url) else {
+            return Vec::new();
+        };
+        if !*open {
+            return Vec::new();
+        }
+        let mut answer: Option<String> = None;
+        // SAFETY: the callback may be called with `user_data` on any thread while this is open
+        // (checked above, and `close` waits for this read guard). `reply_to` only writes to
+        // `answer`, which outlives the call, and the contract limits `reply` to the call.
+        unsafe {
+            (self.callback)(
+                self.user_data,
+                url.as_ptr(),
+                Some(reply_to),
+                (&raw mut answer).cast::<c_void>(),
+            );
+        }
+        drop(open);
+        answer
+            .and_then(|json| serde_json::from_str(&json).ok())
+            .unwrap_or_default()
     }
 }
 
@@ -581,6 +681,8 @@ functions! {
     /// `{"address"}` → `bool`: whether the address is on the local network (`address_is_local`
     /// in `docs/ffi.md`).
     jf_address_is_local(address: String) => crate::api::address_is_local;
+    /// `{"address"}` → `bool`: whether the Proxy setting can use it (`docs/proxy.md`).
+    jf_proxy_address_ok(address: String) => crate::api::proxy_address_ok;
     /// `{"template"}` → `"Album Artist/Album/01 Title.flac"`.
     jf_download_preview(template: String) => crate::api::download_preview;
     /// `{"template"}` → `DownloadTemplate`.

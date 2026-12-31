@@ -2619,6 +2619,7 @@ dependencies = [
  "jf-core",
  "jf-library",
  "jf-lyrics",
+ "jf-net",
  "jf-session",
  "jf-speech",
  "jni-sys 0.4.1",
