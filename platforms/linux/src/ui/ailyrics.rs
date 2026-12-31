@@ -16,7 +16,7 @@ pub fn make(song: SongRef) {
     let step = ailyrics::make(&app().ai_lyrics.borrow(), song);
     match step {
         Step::Send(command) => {
-            app().send(command);
+            app().send(*command);
         }
         Step::ProSheet => crate::ui::pro::present_sheet(),
         Step::AskConsent { origin, allow } => spawn(async move {
