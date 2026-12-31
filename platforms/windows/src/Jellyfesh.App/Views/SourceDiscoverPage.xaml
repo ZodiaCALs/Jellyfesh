@@ -38,18 +38,18 @@
             <StackPanel Padding="{x:Bind Layout.EndPadding, Mode=OneWay}" Spacing="28">
                 <!-- While loading: placeholders the shape of two shelves. -->
                 <StackPanel Spacing="12" Visibility="{x:Bind shell:Bind.Visible(ViewModel.IsLoading), Mode=OneWay}" AutomationProperties.AccessibilityView="Raw">
-                    <Border Width="180" Height="22" HorizontalAlignment="Left" Background="{ThemeResource JfFill}" CornerRadius="6" />
+                    <Border Width="180" Height="22" HorizontalAlignment="Left" Background="{ThemeResource JfFill}" CornerRadius="{ThemeResource JfRadiusSm}" />
                     <StackPanel Orientation="Horizontal" Spacing="16">
-                        <Border Width="150" Height="150" Background="{ThemeResource JfFill}" CornerRadius="12" />
-                        <Border Width="150" Height="150" Background="{ThemeResource JfFill}" CornerRadius="12" />
-                        <Border Width="150" Height="150" Background="{ThemeResource JfFill}" CornerRadius="12" />
-                        <Border Width="150" Height="150" Background="{ThemeResource JfFill}" CornerRadius="12" />
+                        <Border Width="150" Height="150" Background="{ThemeResource JfFill}" CornerRadius="{ThemeResource JfRadiusLg}" />
+                        <Border Width="150" Height="150" Background="{ThemeResource JfFill}" CornerRadius="{ThemeResource JfRadiusLg}" />
+                        <Border Width="150" Height="150" Background="{ThemeResource JfFill}" CornerRadius="{ThemeResource JfRadiusLg}" />
+                        <Border Width="150" Height="150" Background="{ThemeResource JfFill}" CornerRadius="{ThemeResource JfRadiusLg}" />
                     </StackPanel>
-                    <Border Width="140" Height="22" Margin="0,16,0,0" HorizontalAlignment="Left" Background="{ThemeResource JfFill}" CornerRadius="6" />
+                    <Border Width="140" Height="22" Margin="0,16,0,0" HorizontalAlignment="Left" Background="{ThemeResource JfFill}" CornerRadius="{ThemeResource JfRadiusSm}" />
                     <StackPanel Orientation="Horizontal" Spacing="16">
-                        <Border Width="150" Height="150" Background="{ThemeResource JfFill}" CornerRadius="12" />
-                        <Border Width="150" Height="150" Background="{ThemeResource JfFill}" CornerRadius="12" />
-                        <Border Width="150" Height="150" Background="{ThemeResource JfFill}" CornerRadius="12" />
+                        <Border Width="150" Height="150" Background="{ThemeResource JfFill}" CornerRadius="{ThemeResource JfRadiusLg}" />
+                        <Border Width="150" Height="150" Background="{ThemeResource JfFill}" CornerRadius="{ThemeResource JfRadiusLg}" />
+                        <Border Width="150" Height="150" Background="{ThemeResource JfFill}" CornerRadius="{ThemeResource JfRadiusLg}" />
                     </StackPanel>
                 </StackPanel>
 

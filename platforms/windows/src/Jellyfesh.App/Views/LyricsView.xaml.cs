@@ -27,6 +27,7 @@ public sealed partial class LyricsView : UserControl
     private bool _settled;
     private double _lineSize = 30;
     private double _widthSize = 30;
+    private double _textSize = 1;
     private LyricsLook _look;
     private EdgeFade? _edges;
 
@@ -114,9 +115,13 @@ public sealed partial class LyricsView : UserControl
         }
         else if (e.PropertyName == nameof(AppViewModel.Look))
         {
-            // The look's weight and highlight, live (ADR-0020).
+            // The look's weight and highlight and its text size, live (ADR-0020).
             _look = LyricsLook.From(_app.Look);
             ForEachLine(view => view.SetLook(_look));
+            if (_app.Look.TextSize != _textSize)
+            {
+                ApplyLyricsSettings();
+            }
         }
     }
 
@@ -288,9 +293,10 @@ public sealed partial class LyricsView : UserControl
     /// <summary>The Lyrics size and alignment settings and Gradual Change, applied live; the line being sung goes back to its place at once.</summary>
     private void ApplyLyricsSettings()
     {
-        var size = Math.Round(_widthSize * NowPlayingMotion.LyricsScale(_app.Settings.LyricsSize));
+        var size = Math.Round(_widthSize * NowPlayingMotion.LyricsScale(_app.Settings.LyricsSize) * _app.Look.TextSize);
         var align = _app.Settings.LyricsAlign;
         _lineSize = size;
+        _textSize = _app.Look.TextSize;
         var gradual = _app.Settings.LyricsGradual;
         ForEachLine(view =>
         {

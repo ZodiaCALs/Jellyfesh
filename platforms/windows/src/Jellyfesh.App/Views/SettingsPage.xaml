@@ -19,7 +19,7 @@
     <Page.Resources>
         <!-- The page's notes and rows' help in 13 epx, as macOS's settings (this page's own JfSecondaryBodyText). -->
         <Style x:Key="JfSecondaryBodyText" TargetType="TextBlock" BasedOn="{StaticResource JfBodyText}">
-            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontSize" Value="{ThemeResource JfType13}" />
             <Setter Property="Foreground" Value="{ThemeResource JfInk70}" />
         </Style>
 
@@ -69,14 +69,14 @@
 
         <!-- A group's heading: the web's section heading (type-roles.section, 20 epx bold). -->
         <Style x:Key="CardHeading" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="{th:Token Key=Type.Section}" />
+            <Setter Property="FontSize" Value="{ThemeResource JfTypeSection}" />
             <Setter Property="FontWeight" Value="Bold" />
             <Setter Property="Foreground" Value="{ThemeResource JfInk90}" />
         </Style>
 
         <!-- A row inside a group: its title above its description, as macOS's settings rows (15 epx semibold). -->
         <Style x:Key="RowTitle" TargetType="TextBlock" BasedOn="{StaticResource JfBodyText}">
-            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontSize" Value="{ThemeResource JfType15}" />
             <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
 
@@ -94,14 +94,14 @@
             <StackPanel Spacing="4">
                 <TextBlock Style="{StaticResource FieldGroupTitle}" Text="{x:Bind Group}" Visibility="{x:Bind shell:Bind.Visible(StartsGroup)}" />
                 <TextBox Description="{x:Bind Description}" Header="{x:Bind Label}" PlaceholderText="{x:Bind Placeholder}" Text="{x:Bind Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                <TextBlock FontSize="12" Foreground="{ThemeResource JfDanger}" Text="{x:Bind shell:Bind.Text(ErrorKey), Mode=OneWay}" Visibility="{x:Bind shell:Bind.VisibleIf(ErrorKey), Mode=OneWay}" />
+                <TextBlock FontSize="{ThemeResource JfType12}" Foreground="{ThemeResource JfDanger}" Text="{x:Bind shell:Bind.Text(ErrorKey), Mode=OneWay}" Visibility="{x:Bind shell:Bind.VisibleIf(ErrorKey), Mode=OneWay}" />
             </StackPanel>
         </DataTemplate>
         <DataTemplate x:Key="FieldSecret" x:DataType="settings:SettingField">
             <StackPanel Spacing="4">
                 <TextBlock Style="{StaticResource FieldGroupTitle}" Text="{x:Bind Group}" Visibility="{x:Bind shell:Bind.Visible(StartsGroup)}" />
                 <PasswordBox Description="{x:Bind Description}" Header="{x:Bind Label}" Password="{x:Bind Text, Mode=TwoWay}" PlaceholderText="{x:Bind Placeholder}" />
-                <TextBlock FontSize="12" Foreground="{ThemeResource JfDanger}" Text="{x:Bind shell:Bind.Text(ErrorKey), Mode=OneWay}" Visibility="{x:Bind shell:Bind.VisibleIf(ErrorKey), Mode=OneWay}" />
+                <TextBlock FontSize="{ThemeResource JfType12}" Foreground="{ThemeResource JfDanger}" Text="{x:Bind shell:Bind.Text(ErrorKey), Mode=OneWay}" Visibility="{x:Bind shell:Bind.VisibleIf(ErrorKey), Mode=OneWay}" />
             </StackPanel>
         </DataTemplate>
         <DataTemplate x:Key="FieldToggle" x:DataType="settings:SettingField">
@@ -157,7 +157,7 @@
                     </Button.Flyout>
                 </Button>
                 <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind Description}" TextWrapping="Wrap" Visibility="{x:Bind shell:Bind.VisibleIf(Description)}" />
-                <TextBlock FontSize="12" Foreground="{ThemeResource JfDanger}" Text="{x:Bind shell:Bind.Text(ErrorKey), Mode=OneWay}" Visibility="{x:Bind shell:Bind.VisibleIf(ErrorKey), Mode=OneWay}" />
+                <TextBlock FontSize="{ThemeResource JfType12}" Foreground="{ThemeResource JfDanger}" Text="{x:Bind shell:Bind.Text(ErrorKey), Mode=OneWay}" Visibility="{x:Bind shell:Bind.VisibleIf(ErrorKey), Mode=OneWay}" />
             </StackPanel>
         </DataTemplate>
         <!-- Profile 1.2: an ordered checklist; what is ticked is shown, in this order. -->
@@ -313,10 +313,10 @@
                 Margin="0,12,0,0"
                 Padding="0"
                 AutomationProperties.Name="{x:Bind ViewModel.Trial.Title}"
-                CornerRadius="{th:Token Key=Radius.Lg, Kind=Corner}"
+                CornerRadius="{ThemeResource JfRadiusLg}"
                 Style="{StaticResource JfCardStyle}"
                 Visibility="{x:Bind shell:Bind.Visible(ViewModel.Trial.IsActive), Mode=OneWay}">
-                <Grid Padding="16,10,10,10" Background="{ThemeResource JfAccentSoft}" ColumnSpacing="12" CornerRadius="{th:Token Key=Radius.Lg, Kind=Corner}">
+                <Grid Padding="16,10,10,10" Background="{ThemeResource JfAccentSoft}" ColumnSpacing="12" CornerRadius="{ThemeResource JfRadiusLg}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
@@ -427,13 +427,13 @@
                                     <TextBlock x:Uid="Appearance_TransparencyHint" Style="{StaticResource JfSecondaryBodyText}" Text="How much of the background shows through the glass." />
                                 </StackPanel>
                                 <!-- The live preview: Veil glass over the Misty field. -->
-                                <Grid Grid.Column="1" Width="120" Height="56" CornerRadius="{th:Token Key=Radius.Md, Kind=Corner}" AutomationProperties.AccessibilityView="Raw">
+                                <Grid Grid.Column="1" Width="120" Height="56" CornerRadius="{ThemeResource JfRadiusMd}" AutomationProperties.AccessibilityView="Raw">
                                     <Grid Background="{ThemeResource JfSky}">
                                         <Rectangle Fill="{ThemeResource JfAuroraGlow1}" />
                                         <Rectangle Fill="{ThemeResource JfAuroraGlow2}" />
                                         <Ellipse Width="34" Height="34" Margin="12,0,0,0" HorizontalAlignment="Left" Fill="{ThemeResource JfAccent}" />
                                     </Grid>
-                                    <Border Margin="28,14,8,14" Background="{ThemeResource JfGlassVeil}" BorderBrush="{ThemeResource JfGlassEdgeSoft}" BorderThickness="1" CornerRadius="{th:Token Key=Radius.Sm, Kind=Corner}" />
+                                    <Border Margin="28,14,8,14" Background="{ThemeResource JfGlassVeil}" BorderBrush="{ThemeResource JfGlassEdgeSoft}" BorderThickness="1" CornerRadius="{ThemeResource JfRadiusSm}" />
                                 </Grid>
                             </Grid>
                             <Grid ColumnSpacing="12">
@@ -545,7 +545,7 @@
                                         <RadioButton x:Name="ArtworkStyle" x:Uid="Appearance_StyleArtwork" AutomationProperties.Name="Artwork" Checked="OnStyleChecked" GroupName="BackdropStyle" Style="{StaticResource JfChoiceTileStyle}">
                                             <StackPanel Spacing="4">
                                                 <controls:ChoiceRing>
-                                                    <Grid Width="72" Height="48" Background="{ThemeResource JfFill}" CornerRadius="{th:Token Key=Radius.Md, Kind=Corner}">
+                                                    <Grid Width="72" Height="48" Background="{ThemeResource JfFill}" CornerRadius="{ThemeResource JfRadiusMd}">
                                                         <Image x:Name="ArtworkStylePreview" Stretch="UniformToFill" />
                                                     </Grid>
                                                 </controls:ChoiceRing>
@@ -555,7 +555,7 @@
                                         <RadioButton x:Name="BlurredCoverStyle" x:Uid="Appearance_StyleBlurredCover" AutomationProperties.Name="Blurred Cover" Checked="OnStyleChecked" GroupName="BackdropStyle" Style="{StaticResource JfChoiceTileStyle}">
                                             <StackPanel Spacing="4">
                                                 <controls:ChoiceRing>
-                                                    <Grid Width="72" Height="48" Background="{ThemeResource JfSky}" CornerRadius="{th:Token Key=Radius.Md, Kind=Corner}">
+                                                    <Grid Width="72" Height="48" Background="{ThemeResource JfSky}" CornerRadius="{ThemeResource JfRadiusMd}">
                                                         <Rectangle Fill="{ThemeResource JfAuroraGlow1}" />
                                                         <Image x:Name="BlurredCoverStylePreview" Stretch="UniformToFill" />
                                                     </Grid>
@@ -566,7 +566,7 @@
                                         <RadioButton x:Name="MistyStyle" x:Uid="Appearance_StyleMisty" AutomationProperties.Name="Misty" Checked="OnStyleChecked" GroupName="BackdropStyle" Style="{StaticResource JfChoiceTileStyle}">
                                             <StackPanel Spacing="4">
                                                 <controls:ChoiceRing>
-                                                    <Grid Width="72" Height="48" Background="{ThemeResource JfSky}" CornerRadius="{th:Token Key=Radius.Md, Kind=Corner}">
+                                                    <Grid Width="72" Height="48" Background="{ThemeResource JfSky}" CornerRadius="{ThemeResource JfRadiusMd}">
                                                         <Rectangle Fill="{ThemeResource JfAuroraGlow1}" />
                                                         <Rectangle Fill="{ThemeResource JfAuroraGlow2}" />
                                                         <Rectangle Fill="{ThemeResource JfAuroraGlow3}" />
@@ -579,7 +579,7 @@
                                         <RadioButton x:Name="FluidStyle" x:Uid="Appearance_StyleFluid" AutomationProperties.Name="Fluid" Checked="OnStyleChecked" GroupName="BackdropStyle" Style="{StaticResource JfChoiceTileStyle}">
                                             <StackPanel Spacing="4">
                                                 <controls:ChoiceRing>
-                                                    <Grid x:Name="FluidPreview" Width="72" Height="48" Background="{ThemeResource JfSky}" CornerRadius="{th:Token Key=Radius.Md, Kind=Corner}" />
+                                                    <Grid x:Name="FluidPreview" Width="72" Height="48" Background="{ThemeResource JfSky}" CornerRadius="{ThemeResource JfRadiusMd}" />
                                                     <!-- The Pro badge on the ring's corner, as on macOS. -->
                                                     <Border Margin="0,-8,-8,0" HorizontalAlignment="Right" VerticalAlignment="Top" Style="{StaticResource JfProBadgeStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.LooksNeedPro), Mode=OneWay}">
                                                         <TextBlock x:Uid="Pro_Badge" Style="{StaticResource JfProBadgeText}" Text="Pro" />
@@ -749,7 +749,7 @@
                                     <DataTemplate x:DataType="vm:AppIconChoice">
                                         <StackPanel Width="88" Padding="0,6" Spacing="8" AutomationProperties.Name="{x:Bind Name}">
                                             <Image Width="64" Height="64" HorizontalAlignment="Center" controls:Artwork.DecodeSize="128" controls:Artwork.Uri="{x:Bind PreviewUri}" />
-                                            <TextBlock HorizontalAlignment="Center" FontSize="13" FontWeight="SemiBold" Foreground="{ThemeResource JfInk70}" Text="{x:Bind Name}" TextAlignment="Center" TextWrapping="Wrap" />
+                                            <TextBlock HorizontalAlignment="Center" FontSize="{ThemeResource JfType13}" FontWeight="SemiBold" Foreground="{ThemeResource JfInk70}" Text="{x:Bind Name}" TextAlignment="Center" TextWrapping="Wrap" />
                                         </StackPanel>
                                     </DataTemplate>
                                 </GridView.ItemTemplate>
@@ -990,7 +990,7 @@
                                 </ItemsRepeater.Layout>
                                 <ItemsRepeater.ItemTemplate>
                                     <DataTemplate x:DataType="vm:FolderItem">
-                                        <Grid Padding="12,6" Background="{ThemeResource JfFill}" ColumnSpacing="8" CornerRadius="{th:Token Key=Radius.Md, Kind=Corner}">
+                                        <Grid Padding="12,6" Background="{ThemeResource JfFill}" ColumnSpacing="8" CornerRadius="{ThemeResource JfRadiusMd}">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
                                                 <ColumnDefinition Width="Auto" />
@@ -1105,7 +1105,7 @@
                                 <TextBlock x:Uid="Downloads_FileNames" Style="{StaticResource CardHeading}" Text="File Names" />
                                 <TextBlock x:Uid="Downloads_FileNamesHint" Style="{StaticResource JfSecondaryBodyText}" Text="The parts of each file’s name, in order. A / starts a folder." TextWrapping="Wrap" />
                             </StackPanel>
-                            <Border Padding="8" Background="{ThemeResource JfFill}" CornerRadius="{th:Token Key=Radius.Md, Kind=Corner}">
+                            <Border Padding="8" Background="{ThemeResource JfFill}" CornerRadius="{ThemeResource JfRadiusMd}">
                                 <ItemsControl x:Uid="Downloads_NameParts" AutomationProperties.Name="Name Parts" IsTabStop="False" ItemsSource="{x:Bind ViewModel.Downloads.NameParts}">
                                     <ItemsControl.ItemsPanel>
                                         <ItemsPanelTemplate>
@@ -1143,7 +1143,7 @@
                                 </ItemsControl>
                             </StackPanel>
                             <TextBlock IsTextSelectionEnabled="True" Style="{StaticResource RowTitle}" Text="{x:Bind ViewModel.Downloads.NamePreview, Mode=OneWay}" TextWrapping="Wrap" Visibility="{x:Bind shell:Bind.VisibleIf(ViewModel.Downloads.NamePreview), Mode=OneWay}" />
-                            <TextBlock FontSize="13" Foreground="{ThemeResource JfDanger}" Text="{x:Bind ViewModel.Downloads.NameError, Mode=OneWay}" TextWrapping="Wrap" Visibility="{x:Bind shell:Bind.VisibleIf(ViewModel.Downloads.NameError), Mode=OneWay}" />
+                            <TextBlock FontSize="{ThemeResource JfType13}" Foreground="{ThemeResource JfDanger}" Text="{x:Bind ViewModel.Downloads.NameError, Mode=OneWay}" TextWrapping="Wrap" Visibility="{x:Bind shell:Bind.VisibleIf(ViewModel.Downloads.NameError), Mode=OneWay}" />
                             <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind ViewModel.Downloads.NameWarning, Mode=OneWay}" TextWrapping="Wrap" Visibility="{x:Bind shell:Bind.VisibleIf(ViewModel.Downloads.NameWarning), Mode=OneWay}" />
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <ToggleButton x:Uid="Downloads_EditAsText" Click="OnEditNameAsTextClick" Content="Edit as Text" IsChecked="{x:Bind ViewModel.Downloads.EditNameAsText, Mode=OneWay}" Style="{StaticResource JfSmallPillToggleStyle}" />
@@ -1286,7 +1286,7 @@
                                             Click="OnSourcePresetClick"
                                             Content="{x:Bind}"
                                             ContentTemplate="{StaticResource SourcePresetContent}"
-                                            CornerRadius="{th:Token Key=Radius.Md, Kind=Corner}"
+                                            CornerRadius="{ThemeResource JfRadiusMd}"
                                             Style="{StaticResource JfBareButtonStyle}"
                                             Tag="{x:Bind}" />
                                     </DataTemplate>
@@ -1313,13 +1313,13 @@
                                 </ItemsRepeater.Layout>
                                 <ItemsRepeater.ItemTemplate>
                                     <DataTemplate x:DataType="vm:PluginViewModel">
-                                        <Border Padding="16" Background="{ThemeResource JfCloudSoft}" BorderBrush="{ThemeResource JfLineSoft}" BorderThickness="1" CornerRadius="{th:Token Key=Radius.Xl, Kind=Corner}">
+                                        <Border Padding="16" Background="{ThemeResource JfCloudSoft}" BorderBrush="{ThemeResource JfLineSoft}" BorderThickness="1" CornerRadius="{ThemeResource JfRadiusXl}">
                                             <StackPanel Spacing="10">
                                                 <StackPanel Spacing="2">
                                                     <StackPanel Orientation="Horizontal" Spacing="8">
-                                                        <TextBlock FontSize="15" FontWeight="SemiBold" Foreground="{ThemeResource JfInk90}" Text="{x:Bind Name, Mode=OneWay}" />
+                                                        <TextBlock FontSize="{ThemeResource JfType15}" FontWeight="SemiBold" Foreground="{ThemeResource JfInk90}" Text="{x:Bind Name, Mode=OneWay}" />
                                                         <Border Padding="8,1" VerticalAlignment="Center" Background="{ThemeResource JfAccentSoft}" th:Corners.Fit="True" CornerRadius="{StaticResource JfFullRadius}">
-                                                            <TextBlock FontSize="11" FontWeight="Bold" Foreground="{ThemeResource JfAccentText}" Text="{x:Bind BadgeLabel, Mode=OneWay}" />
+                                                            <TextBlock FontSize="{ThemeResource JfType11}" FontWeight="Bold" Foreground="{ThemeResource JfAccentText}" Text="{x:Bind BadgeLabel, Mode=OneWay}" />
                                                         </Border>
                                                     </StackPanel>
                                                     <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind Status, Mode=OneWay}" Visibility="{x:Bind shell:Bind.VisibleIf(Status), Mode=OneWay}" />
@@ -1595,7 +1595,7 @@
                             <StackPanel Orientation="Horizontal" Spacing="16">
                                 <Image x:Name="AboutIcon" Width="64" Height="64" />
                                 <StackPanel VerticalAlignment="Center" Spacing="2">
-                                    <TextBlock FontSize="20" FontWeight="Bold" Foreground="{ThemeResource JfInk90}" Text="Jellyfesh" />
+                                    <TextBlock FontSize="{ThemeResource JfTypeSection}" FontWeight="Bold" Foreground="{ThemeResource JfInk90}" Text="Jellyfesh" />
                                     <TextBlock x:Name="VersionText" Style="{StaticResource JfSecondaryBodyText}" />
                                 </StackPanel>
                             </StackPanel>

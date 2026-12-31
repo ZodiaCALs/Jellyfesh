@@ -36,6 +36,9 @@ public sealed partial class NowPlayingView : UserControl
     private bool _fluidActive;
     private bool _vinyl;
 
+    /// <summary>The look's corners and text size as they show here.</summary>
+    private (double Corners, double TextSize) _measures = (1, 1);
+
     /// <summary>The key of the artwork's connected animation (mini player or player bar to here).</summary>
     private const string ArtworkAnimation = "jf-artwork";
 
@@ -91,6 +94,7 @@ public sealed partial class NowPlayingView : UserControl
                 UpdatePanels();
                 ShowFluid();
                 ApplyVinyl();
+                FollowLook();
             }
             else if (e.PropertyName == nameof(AppViewModel.ReduceMotion))
             {
@@ -467,7 +471,7 @@ public sealed partial class NowPlayingView : UserControl
         Transport.Spacing = narrow ? NowPlayingStage.TransportGap(_width) : 8;
         // Narrow: a card with Jellyfesh Web's, Android's and Linux's 32 px corners (off the radius
         // scale, as there); wide: the capsule.
-        Dock.CornerRadius = new CornerRadius(narrow ? 32 : TokenValues.Number("Radius.Full"));
+        Dock.CornerRadius = new CornerRadius(narrow ? 32 * Shell.Look.Corners : TokenValues.Number("Radius.Full"));
         Dock.Margin = narrow ? new Thickness(NowPlayingStage.DockMargin, 0, NowPlayingStage.DockMargin, 12) : medium ? new Thickness(32, 0, 32, 20) : new Thickness(64, 0, 64, 24);
         Dock.Padding = narrow ? new Thickness(NowPlayingStage.DockPadding, 8, NowPlayingStage.DockPadding, 8) : new Thickness(20, 8, 24, 8);
     }
@@ -557,7 +561,8 @@ public sealed partial class NowPlayingView : UserControl
         }
 
         var room = Body.ActualHeight - Body.Padding.Top - Body.Padding.Bottom;
-        var larger = NowPlayingStage.Larger(TextScale.Shown, TokenValues.Number("Type.NowPlayingTitle"), TokenValues.Number("Type.NowPlayingArtist"));
+        var text = Shell.Look.TextSize;
+        var larger = NowPlayingStage.Larger(size => TextScale.Shown(size * text), TokenValues.Number("Type.NowPlayingTitle"), TokenValues.Number("Type.NowPlayingArtist"));
         var stage = NowPlayingStage.For(_width, room > 0 ? room : double.PositiveInfinity, _sungShown, larger);
         PlayerPanel.Width = stage.Column;
         ArtFrame.Width = ArtFrame.Height = stage.Artwork;
@@ -576,9 +581,23 @@ public sealed partial class NowPlayingView : UserControl
         ArtFrame.BorderThickness = new Thickness(misty ? 1 : 0);
         ArtFrame.Background = misty ? (Brush)Application.Current.Resources["JfGlassClear"] : null;
         ArtBorder.CornerRadius = _vinyl ? (CornerRadius)Application.Current.Resources["JfFullRadius"]
-            : new CornerRadius(TokenValues.Number(_widePane ? "Artwork.RadiusGrid" : "Artwork.RadiusHero"));
+            : new CornerRadius(TokenValues.Number(_widePane ? "Artwork.RadiusGrid" : "Artwork.RadiusHero") * Shell.Look.Corners);
         ArtBorder.Background = _vinyl ? new SolidColorBrush(VinylRecord.DiscColor) : (Brush)Application.Current.Resources["JfFill"];
         Elevation.Cast(ArtBorder, misty ? 0 : Elevation.Shadow3, Elevation.Stage);
+    }
+
+    /// <summary>The look's corners and text size where they are set in code: the dock, the artwork and its room, and the names under the title.</summary>
+    private void FollowLook()
+    {
+        var measures = (Shell.Look.Corners, Shell.Look.TextSize);
+        if (measures != _measures && _width > 0)
+        {
+            _measures = measures;
+            ArrangeDock(_compact, _width < NowPlayingStage.MediumWidth);
+            ApplyFrame();
+            ShowNames();
+            SizeArtwork();
+        }
     }
 
     /// <summary>
@@ -610,7 +629,6 @@ public sealed partial class NowPlayingView : UserControl
         Record.SetTurning(VinylMotion.Turns(vinyl, Player.IsPlaying, _open, Shell.ReduceMotion));
     }
 
-    /// <summary>Vinyl: with Pro it switches the setting, without Pro it opens the Pro sheet (and stays as the look is).</summary>
     /// <summary>
     /// The title bar's height: Now Playing's backdrop fills the window under the title bar, as on
     /// macOS, and its stage (the way back, the panes, the dock) starts below it.
@@ -621,6 +639,7 @@ public sealed partial class NowPlayingView : UserControl
         set => Stage.Margin = new Thickness(0, Math.Max(0, value), 0, 0);
     }
 
+    /// <summary>Vinyl: with Pro it switches the setting, without Pro it opens the Pro sheet (and stays as the look is).</summary>
     private void OnVinylClick(object sender, RoutedEventArgs e)
     {
         var on = LookRules.Vinyl(Shell.Look);
@@ -659,7 +678,7 @@ public sealed partial class NowPlayingView : UserControl
         var link = new NameLink
         {
             Text = part.Text,
-            FontSize = TokenValues.Number("Type.NowPlayingArtist"),
+            FontSize = TokenValues.Number("Type.NowPlayingArtist") * Shell.Look.TextSize,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
             IsTabStop = true,
             UseSystemFocusVisuals = true,

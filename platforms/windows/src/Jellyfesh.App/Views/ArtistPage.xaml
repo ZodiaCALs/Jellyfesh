@@ -27,7 +27,7 @@
                     </Grid.ColumnDefinitions>
                     <Grid Width="140" Height="140">
                         <Ellipse Fill="{ThemeResource JfAccentSoft}" />
-                        <TextBlock x:Name="Monogram" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="52" FontWeight="Bold" Foreground="{ThemeResource JfAccentText}" />
+                        <TextBlock x:Name="Monogram" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="{ThemeResource JfType52}" FontWeight="Bold" Foreground="{ThemeResource JfAccentText}" />
                     </Grid>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="12">
                         <TextBlock AutomationProperties.HeadingLevel="Level1" Style="{StaticResource JfHeaderTitleText}" Text="{x:Bind ViewModel.Name}" />

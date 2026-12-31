@@ -27,8 +27,7 @@ public sealed partial class RowPlayGlyph : Grid
         var resources = Application.Current.Resources;
         IsHitTestVisible = false;
         Opacity = 0;
-        Background = (Brush)resources["JfScrim"];
-        CornerRadius = new CornerRadius(TokenValues.Number("Artwork.RadiusList"));
+        Style = (Style)resources["JfRowShadeStyle"];
         AutomationProperties.SetAccessibilityView(this, AccessibilityView.Raw);
         Children.Add(new StrokeIcon
         {

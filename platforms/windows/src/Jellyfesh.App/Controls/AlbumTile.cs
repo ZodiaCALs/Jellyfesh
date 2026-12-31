@@ -63,12 +63,7 @@ public sealed partial class AlbumTile : StackPanel
             Height = DefaultCoverSize,
             CenterPoint = new Vector3((float)DefaultCoverSize / 2, (float)DefaultCoverSize / 2, 0),
         };
-        _cover.Children.Add(new Border
-        {
-            CornerRadius = new CornerRadius(TokenValues.Number("Artwork.RadiusGrid")),
-            Background = (Brush)resources["JfFill"],
-            Child = _image,
-        });
+        _cover.Children.Add(new Border { Style = (Style)resources["JfCoverFrameStyle"], Child = _image });
         _title.Style = (Style)resources["JfListTitleText"];
         _subtitle.Style = (Style)resources["JfListSecondaryText"];
         Children.Add(_cover);

@@ -15,7 +15,6 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:Jellyfesh.App.Controls"
     xmlns:shell="using:Jellyfesh.App.Shell"
-    xmlns:th="using:Jellyfesh.App.Theming"
     IsTabStop="False">
 
     <Grid

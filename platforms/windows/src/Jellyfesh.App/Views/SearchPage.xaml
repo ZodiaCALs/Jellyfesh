@@ -60,7 +60,7 @@
                     AutomationProperties.Name="Search"
                     th:Corners.Fit="True"
                     CornerRadius="{th:Token Key=Radius.Full, Kind=Corner}"
-                    FontSize="16"
+                    FontSize="{ThemeResource JfType16}"
                     KeyDown="OnBoxKeyDown"
                     PlaceholderText="Songs, albums and artists"
                     Text="{x:Bind ViewModel.Query, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
@@ -115,7 +115,7 @@
                 </StackPanel>
                 </StackPanel>
                 <StackPanel Spacing="16" Visibility="{x:Bind shell:Bind.VisibleIfAll(ViewModel.ShowsAll, ViewModel.HasOnlineResults), Mode=OneWay}">
-                    <TextBlock x:Uid="Search_Online" Margin="0,8,0,0" AutomationProperties.HeadingLevel="Level2" FontSize="{th:Token Key=Type.H3}" FontWeight="Bold" Foreground="{ThemeResource JfInk90}" Text="From Your Sources" />
+                    <TextBlock x:Uid="Search_Online" Margin="0,8,0,0" AutomationProperties.HeadingLevel="Level2" FontSize="{ThemeResource JfTypeH3}" FontWeight="Bold" Foreground="{ThemeResource JfInk90}" Text="From Your Sources" />
                     <ItemsRepeater ItemsSource="{x:Bind ViewModel.OnlineGroups}">
                         <ItemsRepeater.Layout>
                             <StackLayout Spacing="24" />

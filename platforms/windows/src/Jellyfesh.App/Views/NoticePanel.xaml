@@ -11,14 +11,13 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:Jellyfesh.App.Controls"
-    xmlns:th="using:Jellyfesh.App.Theming"
     HorizontalAlignment="Center"
     IsTabStop="False"
     Visibility="Collapsed">
     <Grid>
-        <controls:GlassShadow Level="2" Radius="{th:Token Key=Radius.2xl}" />
+        <controls:GlassShadow Level="2" Radius="{ThemeResource JfPanelRadius}" />
         <!-- With its edge 8 around the button, so the circle nests in the corner. -->
-        <Border Padding="15,7,7,7" CornerRadius="{th:Token Key=Radius.2xl, Kind=Corner}" Style="{StaticResource JfVeilCapsuleStyle}">
+        <Border Padding="15,7,7,7" CornerRadius="{ThemeResource JfRadius2xl}" Style="{StaticResource JfVeilCapsuleStyle}">
             <Grid ColumnSpacing="12">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
@@ -31,8 +30,8 @@
                     <ProgressRing x:Name="Ring" Width="16" Height="16" IsActive="False" Visibility="Collapsed" />
                 </Grid>
                 <StackPanel x:Name="Words" Grid.Column="1" Margin="0,5" VerticalAlignment="Center" Spacing="2">
-                    <TextBlock x:Name="TitleText" FontSize="13" FontWeight="SemiBold" Foreground="{ThemeResource JfInk90}" MaxLines="3" TextTrimming="CharacterEllipsis" TextWrapping="Wrap" />
-                    <TextBlock x:Name="MessageText" FontSize="13" Foreground="{ThemeResource JfInk70}" MaxLines="4" TextTrimming="CharacterEllipsis" TextWrapping="Wrap" />
+                    <TextBlock x:Name="TitleText" FontSize="{ThemeResource JfType13}" FontWeight="SemiBold" Foreground="{ThemeResource JfInk90}" MaxLines="3" TextTrimming="CharacterEllipsis" TextWrapping="Wrap" />
+                    <TextBlock x:Name="MessageText" FontSize="{ThemeResource JfType13}" Foreground="{ThemeResource JfInk70}" MaxLines="4" TextTrimming="CharacterEllipsis" TextWrapping="Wrap" />
                 </StackPanel>
                 <Button x:Name="RestButton" x:Uid="Gather_LoadRest" Grid.Column="2" VerticalAlignment="Top" Click="OnRestClick" Content="Load the Rest" Style="{StaticResource JfSmallPillStyle}" Visibility="Collapsed" />
                 <Button x:Name="DismissButton" Grid.Column="3" VerticalAlignment="Top" Click="OnButtonClick" Style="{StaticResource JfSmallCircleStyle}">

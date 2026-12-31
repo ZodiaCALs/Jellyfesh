@@ -13,8 +13,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:Jellyfesh.App.Controls"
-    xmlns:shell="using:Jellyfesh.App.Shell"
-    xmlns:th="using:Jellyfesh.App.Theming">
+    xmlns:shell="using:Jellyfesh.App.Shell">
 
     <!-- Top: stretched over its page, a list of a few rows would show its footer at the page's foot. -->
     <ListView
@@ -39,7 +38,7 @@
                         Height="240"
                         VerticalAlignment="Top"
                         Background="{ThemeResource JfFill}"
-                        CornerRadius="{th:Token Key=Artwork.RadiusGrid, Kind=Corner}"
+                        CornerRadius="{ThemeResource JfRadiusGrid}"
                         Visibility="{x:Bind shell:Bind.Visible(ViewModel.IsCollection), Mode=OneWay}">
                         <Image controls:Artwork.DecodeSize="480" controls:Artwork.Uri="{x:Bind ViewModel.Header.ArtworkUri, Mode=OneWay}" Stretch="UniformToFill" />
                     </Border>
@@ -47,7 +46,7 @@
                         <TextBlock Style="{StaticResource JfCaptionText}" Text="{x:Bind ViewModel.KindLabel, Mode=OneWay}" Visibility="{x:Bind shell:Bind.VisibleIf(ViewModel.KindLabel), Mode=OneWay}" />
                         <TextBlock AutomationProperties.HeadingLevel="Level1" MaxLines="2" Style="{StaticResource JfHeaderTitleText}" Text="{x:Bind ViewModel.Title, Mode=OneWay}" TextWrapping="WrapWholeWords" />
                         <TextBlock
-                            FontSize="{th:Token Key=Type.NowPlayingArtist}"
+                            FontSize="{ThemeResource JfTypeNowPlayingArtist}"
                             FontWeight="SemiBold"
                             Foreground="{ThemeResource JfAccentText}"
                             Text="{x:Bind ViewModel.Subtitle, Mode=OneWay}"

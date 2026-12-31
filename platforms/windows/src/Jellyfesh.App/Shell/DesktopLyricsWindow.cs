@@ -32,12 +32,16 @@ internal sealed partial class DesktopLyricsWindow : Window
     private const double LeastWidth = 320;
     private const double LeastHeight = 104;
 
+    /// <summary>The line being sung and the next one, as on the Mac.</summary>
+    private const double CurrentSize = 30;
+    private const double NextSize = 20;
+
     /// <summary>The tools' size (Styles/Buttons.xaml, JfSmallCircleStyle).</summary>
     private const double Tools = 28;
 
     private readonly LyricsBarPresenter _bar;
-    private readonly LyricsBarLine _current = new() { LineFontSize = 30 };
-    private readonly LyricsBarLine _next = new() { LineFontSize = 20, Dim = true };
+    private readonly LyricsBarLine _current = new() { LineFontSize = CurrentSize };
+    private readonly LyricsBarLine _next = new() { LineFontSize = NextSize, Dim = true };
     private readonly StackPanel _tools = new() { Orientation = Orientation.Horizontal, Spacing = 4, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Opacity = 0 };
     private readonly LyricsGlass _glass = new();
     private readonly nint _hwnd;
@@ -56,6 +60,16 @@ internal sealed partial class DesktopLyricsWindow : Window
     public ElementTheme Theme
     {
         set => _glass.RequestedTheme = value;
+    }
+
+    /// <summary>Its lines are this many times their size: the Lyrics size, times the look's text size.</summary>
+    public double TextSize
+    {
+        set
+        {
+            _current.LineFontSize = CurrentSize * value;
+            _next.LineFontSize = NextSize * value;
+        }
     }
 
     /// <summary>The corner radius of its glass, in epx: the panels' (Customize's Corners changes it).</summary>

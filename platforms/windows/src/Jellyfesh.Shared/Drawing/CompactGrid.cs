@@ -23,6 +23,12 @@ public readonly record struct CompactGrid(int Columns, int Rows, int Shown, doub
     /// <summary>A row: a 44 epx cover, 6 from the row's edges.</summary>
     public const double RowHeight = 56;
 
+    /// <summary>The least room above and below that cover.</summary>
+    private const double LeastRoom = 4;
+
+    /// <summary>A row's height at a look's density: never lower than its cover with a little room.</summary>
+    public static double Row(double density) => Math.Max(RowHeight * density, 44 + (2 * LeastRoom));
+
     /// <summary>How many entries a section asks the core for: enough for ten columns.</summary>
     public const uint Most = 40;
 

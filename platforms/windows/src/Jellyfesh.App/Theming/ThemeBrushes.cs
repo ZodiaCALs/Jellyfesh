@@ -97,7 +97,7 @@ internal static class ThemeBrushes
 
         ApplyToControls(resources);
 
-        // Their edge's thickness and radius r-lg are in Styles/Controls.xaml: values XAML types itself.
+        // Their edge's thickness is in Styles/Controls.xaml and their radius r-lg the look's (LookResources).
         ApplyPanel();
 
         // The Luminous field: four large glows at the theme hue over the sky, as strong as

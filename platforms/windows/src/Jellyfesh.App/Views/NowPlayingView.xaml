@@ -156,8 +156,8 @@
                 <ScrollViewer x:Name="PlayerScroller" Grid.RowSpan="2" HorizontalScrollMode="Disabled" VerticalScrollBarVisibility="Auto">
                     <StackPanel x:Name="PlayerPanel" Width="380" VerticalAlignment="Center" Spacing="20">
                         <!-- Artwork: the hero on shadow-3 (Artwork style) or on a Clear frame (Misty style). -->
-                        <Border x:Name="ArtFrame" Padding="12" Background="{ThemeResource JfGlassClear}" BorderBrush="{ThemeResource JfGlassEdgeSoft}" BorderThickness="1" CornerRadius="36" SizeChanged="OnArtSizeChanged">
-                            <Border x:Name="ArtBorder" th:Corners.Fit="True" CornerRadius="{th:Token Key=Artwork.RadiusHero, Kind=Corner}" Background="{ThemeResource JfFill}">
+                        <Border x:Name="ArtFrame" Padding="12" Background="{ThemeResource JfGlassClear}" BorderBrush="{ThemeResource JfGlassEdgeSoft}" BorderThickness="1" CornerRadius="{ThemeResource JfRadiusHeroFrame}" SizeChanged="OnArtSizeChanged">
+                            <Border x:Name="ArtBorder" th:Corners.Fit="True" CornerRadius="{ThemeResource JfRadiusHero}" Background="{ThemeResource JfFill}">
                                 <Grid>
                                     <controls:StrokeIcon x:Name="ArtPlaceholder" Data="{StaticResource IconNote}" Size="64" Foreground="{ThemeResource JfInk30}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     <Image x:Name="Art" controls:Artwork.DecodeSize="800" controls:Artwork.Uri="{x:Bind Player.ArtworkUri, Mode=OneWay}" Stretch="UniformToFill" AutomationProperties.Name="{x:Bind Player.Album, Mode=OneWay}" />
@@ -176,7 +176,7 @@
                                 <!-- The artists and the album (ADR-0038 §3): each name with a page a link (NowPlayingView.ShowNames). -->
                                 <controls:InlineRow x:Name="Names" />
                                 <!-- A remote session: Playing on {Device}, then its error in a quieter line. -->
-                                <TextBlock Margin="0,4,0,0" FontSize="14" Style="{StaticResource JfRemoteLineText}" Text="{x:Bind Player.RemoteDeviceText, Mode=OneWay}" Visibility="{x:Bind shell:Bind.VisibleIf(Player.RemoteDeviceText), Mode=OneWay}" />
+                                <TextBlock Margin="0,4,0,0" FontSize="{ThemeResource JfType14}" Style="{StaticResource JfRemoteLineText}" Text="{x:Bind Player.RemoteDeviceText, Mode=OneWay}" Visibility="{x:Bind shell:Bind.VisibleIf(Player.RemoteDeviceText), Mode=OneWay}" />
                                 <TextBlock Style="{StaticResource JfQuietLineText}" Text="{x:Bind Player.RemoteError, Mode=OneWay}" TextTrimming="None" TextWrapping="Wrap" Visibility="{x:Bind shell:Bind.VisibleIf(Player.RemoteError), Mode=OneWay}" />
                             </StackPanel>
                             <ToggleButton
@@ -192,7 +192,7 @@
                             </ToggleButton>
                         </Grid>
                         <!-- The look's Artwork layout: the line being sung, under the cover. -->
-                        <controls:LyricsBarLine x:Name="SungLine" LineFontSize="22" Visibility="Collapsed" />
+                        <controls:LyricsBarLine x:Name="SungLine" LineFontSize="{ThemeResource JfType22}" Visibility="Collapsed" />
                     </StackPanel>
                 </ScrollViewer>
 

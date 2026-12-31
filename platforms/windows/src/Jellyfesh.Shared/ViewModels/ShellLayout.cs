@@ -33,8 +33,9 @@ public enum ShellPlaces
 /// <param name="Gutter">The content's side padding (layout.gutter-fluid wide, s4 on phones).</param>
 /// <param name="Top">The content's top padding below the title bar, or below the top bar.</param>
 /// <param name="Floor">How far the floating capsules (the player, the phone tabs) reach up from the bottom.</param>
-/// <param name="TitleSize">The page titles: type.text-h1 from 900 epx, type.text-h2 below.</param>
-public sealed record ShellLayout(ShellPlaces Places, bool Bar, bool VolumeLine, double Gutter, double Top, double Floor, double TitleSize)
+/// <param name="TitleSize">The page titles: type.text-h1 from 900 epx, type.text-h2 below, in the look's text size.</param>
+/// <param name="Spacing">The look's density (ADR-0020): the pages' margins are this many times theirs. The panels' and the player's stay.</param>
+public sealed record ShellLayout(ShellPlaces Places, bool Bar, bool VolumeLine, double Gutter, double Top, double Floor, double TitleSize, double Spacing = 1)
 {
     /// <summary>The wide layouts from this window width (effective pixels); the phone tabs below it.</summary>
     public const double WideMinWidth = 761;
@@ -107,7 +108,9 @@ public sealed record ShellLayout(ShellPlaces Places, bool Bar, bool VolumeLine, 
     /// <param name="hasTrack">Something is playing or paused: the player floats at the bottom.</param>
     /// <param name="style">The look's style for the bottom player (ADR-0020).</param>
     /// <param name="navigation">Settings › Appearance › Layout › Navigation.</param>
-    public static ShellLayout For(double width, bool hasTrack, MiniPlayerStyle style, Navigation navigation = Navigation.Sidebar)
+    /// <param name="spacing">The look's density (<see cref="LookState.Spacing"/>).</param>
+    /// <param name="text">The look's text size (<see cref="LookState.TextSize"/>).</param>
+    public static ShellLayout For(double width, bool hasTrack, MiniPlayerStyle style, Navigation navigation = Navigation.Sidebar, double spacing = 1, double text = 1)
     {
         var wide = width >= WideMinWidth;
         var bar = LookRules.ShowsPlayerBar(style, SeekGeometry.UsesPlayerBar(width));
@@ -126,7 +129,8 @@ public sealed record ShellLayout(ShellPlaces Places, bool Bar, bool VolumeLine, 
             Gutter: wide ? Math.Clamp(width * 0.04, GutterMin, GutterMax) : S4,
             Top: wide ? 24 : S4,
             Floor: floor,
-            TitleSize: SeekGeometry.UsesPlayerBar(width) ? TitleWide : TitleNarrow);
+            TitleSize: (SeekGeometry.UsesPlayerBar(width) ? TitleWide : TitleNarrow) * text,
+            Spacing: spacing);
     }
 
     /// <summary>The phone layout: the tabs, one column, tighter margins.</summary>
@@ -142,6 +146,12 @@ public sealed record ShellLayout(ShellPlaces Places, bool Bar, bool VolumeLine, 
 
     /// <summary>What is above the pages: the title bar, or the top bar in its place.</summary>
     public double Strip => Places == ShellPlaces.TopBar ? S3 + TopBarHeight : TitleBar;
+
+    /// <summary>The pages' side margins.</summary>
+    public double PageGutter => Gutter * Spacing;
+
+    /// <summary>The pages' top margin.</summary>
+    public double PageTop => Top * Spacing;
 
     /// <summary>The room below a page's last row: the floor, the fade above it and a margin (s7 wide, s4 on phones).</summary>
     public double BottomPadding => Floor + Fade + (Phone ? S4 : S7);

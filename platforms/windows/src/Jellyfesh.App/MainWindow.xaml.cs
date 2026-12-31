@@ -1070,8 +1070,9 @@ public sealed partial class MainWindow : Window, IShortcutWindow
     /// The Look slice, live (ADR-0020 §2): the sidebar's places in its order (a separator before
     /// Search and Sources), the phone tabs and the Library switcher in the same order, the platform's
     /// face for its typeface (or the family Customize's Typeface names, with the typeface's faces
-    /// after it where it is missing; ADR-0039), the aurora's strength, the glass (the Transparency
-    /// setting times the look's glass, in the glass style's recipe) and Desktop Lyrics' highlight.
+    /// after it where it is missing; ADR-0039), the corners, the text size and the density of everything
+    /// (Theming/LookResources), the window's own corners with them, the aurora's strength, the glass (the
+    /// Transparency setting times the look's glass, in the glass style's recipe) and Desktop Lyrics' highlight.
     /// The lyrics, the lyrics bar, Now Playing's layout and backdrop and the bottom player's style
     /// follow it in their views.
     /// </summary>
@@ -1082,10 +1083,11 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         var rebuilt = _placesOrder;
         BuildPlaces();
         rebuilt = ReferenceEquals(rebuilt, _placesOrder) ? null : _placesOrder;
+        var measured = LookResources.Set(look);
         var family = LookRules.FontFamily(look);
-        if (family != _appliedFace || rebuilt is not null)
+        if (family != _appliedFace || rebuilt is not null || measured)
         {
-            // A new FontFamily lays out every text below it again: only when the face (or the places) changed.
+            // A new FontFamily lays out every text below it again: only when the face, the measures or the places changed.
             _appliedFace = family;
             var face = new Microsoft.UI.Xaml.Media.FontFamily(family);
             ContentFrame.FontFamily = face;
@@ -1095,21 +1097,37 @@ public sealed partial class MainWindow : Window, IShortcutWindow
                 item.FontFamily = face;
             }
 
-            _bar?.NamesChanged(face);
             NowPlaying.FontFamily = face;
             Bar.FontFamily = face;
             Mini.FontFamily = face;
+
+            // Text without a size of its own.
+            ContentFrame.FontSize = NowPlaying.FontSize = Bar.FontSize = Mini.FontSize = LookResources.Type(14);
+            _bar?.NamesChanged(face);
         }
 
+        if (measured)
+        {
+            LookResources.Refresh(Root);
+        }
+
+        _frame.Radius = WindowOutline.Radius(PanelCorner);
         Glows.Opacity = LookRules.AuroraOpacity(look);
         UpdateActivity(); // the mini-player style: the bar, a compact bar or the floating capsule
         ThemeBrushes.SetTransparency(LookRules.GlassTransparency(look, _vm.Settings.Transparency));
         ThemeBrushes.SetGlassStyle(look.Recipe);
         if (_desktopLyrics is { } desktop)
         {
-            desktop.Highlight = LyricsLook.BarHighlight(look);
-            desktop.Corner = PanelCorner;
+            DressDesktopLyrics(desktop);
         }
+    }
+
+    /// <summary>Desktop Lyrics in this look: the colour of its words, its lines' size and its corners.</summary>
+    private void DressDesktopLyrics(DesktopLyricsWindow desktop)
+    {
+        desktop.Highlight = LyricsLook.BarHighlight(_vm.Look);
+        desktop.TextSize = NowPlayingMotion.LyricsScale(_vm.Settings.LyricsSize) * _vm.Look.TextSize;
+        desktop.Corner = PanelCorner;
     }
 
     /// <summary>The panels' corner radius in this look (r-2xl; Customize's Corners changes it).</summary>
@@ -1126,8 +1144,7 @@ public sealed partial class MainWindow : Window, IShortcutWindow
                 var window = new DesktopLyricsWindow(_vm.LyricsBar, _vm.Services.L, () =>
                     _vm.Services.Send(new CoreCommand.SetSettings(_vm.Services.Hub.State.Settings with { DesktopLyrics = false })));
                 window.Closed += (_, _) => _desktopLyrics = null;
-                window.Highlight = LyricsLook.BarHighlight(_vm.Look);
-                window.Corner = PanelCorner;
+                DressDesktopLyrics(window);
                 window.Theme = Root.RequestedTheme;
                 window.Activate();
                 return window;
@@ -1137,6 +1154,10 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         {
             _desktopLyrics = null;
             Optional("closing Desktop Lyrics", open.Close);
+        }
+        else if (_desktopLyrics is { } shown)
+        {
+            DressDesktopLyrics(shown); // the Lyrics size
         }
     }
 
@@ -1490,7 +1511,7 @@ public sealed partial class MainWindow : Window, IShortcutWindow
 
     /// <summary>The window's layout as its width, the look and Settings › Appearance › Layout have it.</summary>
     private ShellLayout LayoutFor(double width) =>
-        ShellLayout.For(width > 0 ? width : 1280, _vm.Player.HasTrack, _vm.Look.MiniPlayer, _vm.Settings.Navigation);
+        ShellLayout.For(width > 0 ? width : 1280, _vm.Player.HasTrack, _vm.Look.MiniPlayer, _vm.Settings.Navigation, _vm.Look.Spacing, _vm.Look.TextSize);
 
     /// <summary>
     /// The layout for the window's width (ShellLayout, Jellyfesh Web's measures): where the places are,
