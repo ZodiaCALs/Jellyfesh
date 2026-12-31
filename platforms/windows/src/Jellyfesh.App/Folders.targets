@@ -102,6 +102,8 @@
             new XAttribute("type", "win32"), new XAttribute("name", AssemblyName), new XAttribute("version", "1.0.0.0"));
 
         // Each library in the folder once, with all that the SDK's manifest says about it: its classes and its proxies.
+        // One it says nothing about gets an end tag as well (the empty text): the Windows App SDK's own reader, which
+        // older Windows versions depend on, looks for that tag, and else gives the library the next one's classes.
         var names = Libraries.Select(Path.GetFileName)
             .Where(name => !Regex.IsMatch(name, "^(" + LeftOut + ")$"))
             .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(name => name, StringComparer.OrdinalIgnoreCase);
@@ -110,7 +112,7 @@
         var libraries = new XElement(v1 + "assembly", new XAttribute("manifestVersion", "1.0"),
             new XAttribute(XNamespace.Xmlns + "asmv3", v3), new XAttribute(XNamespace.Xmlns + "winrtv1", winrt),
             Identity(),
-            names.Select(name => new XElement(v3 + "file", new XAttribute("name", name), said[name].Elements())));
+            names.Select(name => new XElement(v3 + "file", new XAttribute("name", name), said[name].Elements(), "")));
 
         var executable = XDocument.Load(AppManifest).Root;
         executable.Add(new XElement(v1 + "dependency", new XElement(v1 + "dependentAssembly", Identity())));

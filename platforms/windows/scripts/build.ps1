@@ -149,7 +149,11 @@ function Assert-PublishedApp([string] $Folder) {
     if (-not $executable.Contains('App/Jellyfesh.dll')) { $problems += 'Jellyfesh.exe does not start App\Jellyfesh.dll' }
     if ($executable -notmatch '<dependentAssembly>\s*<assemblyIdentity type="win32" name="App"') { $problems += "Jellyfesh.exe's manifest does not name App" }
     [xml] $manifest = Get-Content (Join-Path $app 'App.manifest') -Raw
-    $listed = @($manifest.assembly.ChildNodes | Where-Object { $_.LocalName -eq 'file' } | ForEach-Object { $_.GetAttribute('name') })
+    $libraries = @($manifest.assembly.ChildNodes | Where-Object { $_.LocalName -eq 'file' })
+    $listed = @($libraries | ForEach-Object { $_.GetAttribute('name') })
+    # Without an end tag the Windows App SDK's reader gives a library the next one's classes (Folders.targets).
+    $open = @($libraries | Where-Object IsEmpty | ForEach-Object { $_.GetAttribute('name') })
+    if ($open.Count -gt 0) { $problems += "App.manifest has no end tag for $($open -join ', ')" }
     $dependencies = Get-Content (Join-Path $app 'Jellyfesh.deps.json') -Raw | ConvertFrom-Json -AsHashtable
     foreach ($package in $dependencies.targets[$dependencies.runtimeTarget.name].Values) {
         foreach ($kind in 'runtime', 'native') {
