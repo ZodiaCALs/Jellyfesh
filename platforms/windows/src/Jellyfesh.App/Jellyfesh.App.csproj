@@ -66,8 +66,18 @@
     <AssemblyMetadata Include="JfWebsite" Value="$(JfWebsite)" />
   </ItemGroup>
 
+  <!--
+    The components of the Windows App SDK the app uses, rather than Microsoft.WindowsAppSDK, which names
+    them all: WinUI, windowing, input and composition (InteractiveExperiences), and the app lifecycle,
+    resources, pickers and power (Foundation). What a self-contained app does not name does not ship: machine
+    learning, AI, search, widgets and DirectWrite's separate copy were 60 MB in each architecture's
+    folder. Base is what they all build with.
+  -->
   <ItemGroup>
-    <PackageReference Include="Microsoft.WindowsAppSDK" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.Base" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.Foundation" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.InteractiveExperiences" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
   </ItemGroup>
 
