@@ -48,6 +48,21 @@ pub fn explain(error: &Error, url: &Url, route: &Route) -> String {
     }
 }
 
+/// Whether `text` is one of [`explain`]'s that names something the person can change (a proxy, a
+/// network, a certificate, the clock), as it came back through a plugin: worth showing where
+/// "Check your connection" would send them the wrong way.
+pub fn helps(text: &str) -> bool {
+    [
+        "the proxy ",
+        "The proxy address ",
+        "this network ",
+        "the certificate ",
+        "this device does not trust ",
+    ]
+    .iter()
+    .any(|start| text.starts_with(start))
+}
+
 /// What an HTTP proxy answered instead of a connection; ureq says `proxy server responded
 /// 407/407`.
 fn proxy_answer(proxy: &str, host: &str, reason: &str) -> String {
@@ -205,6 +220,29 @@ mod tests {
             )
             .starts_with("this device does not trust the certificate of music.163.com")
         );
+    }
+
+    #[test]
+    fn what_a_person_can_change_is_told_from_the_rest() {
+        let certificate = |why| Error::Rustls(rustls::Error::InvalidCertificate(why));
+        for error in [
+            certificate(CertificateError::Expired),
+            certificate(CertificateError::NotValidForName),
+            certificate(CertificateError::UnknownIssuer),
+            io_error(io::ErrorKind::NetworkUnreachable),
+        ] {
+            assert!(helps(&explain(&error, &url(), &Route::Direct)), "{error}");
+        }
+        for error in [
+            io_error(io::ErrorKind::ConnectionRefused),
+            Error::ConnectProxyFailed("proxy server responded 407/407".into()),
+        ] {
+            assert!(helps(&explain(&error, &url(), &through())), "{error}");
+        }
+        assert!(helps(&crate::ProxyError::Address.to_string()));
+        for other in [Error::HostNotFound, Error::Timeout(ureq::Timeout::Global)] {
+            assert!(!helps(&explain(&other, &url(), &Route::Direct)), "{other}");
+        }
     }
 
     #[test]

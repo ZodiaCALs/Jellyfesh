@@ -879,14 +879,16 @@ fn fetch(
     })?;
     let mut response = None;
     for _ in 0..=MAX_REDIRECTS {
-        let mut request = crate::sources::http_agent().get(url.as_str());
-        for header in &info.headers {
-            request = request.header(header.name.as_str(), header.value.as_str());
-        }
+        let range = format!("bytes={have}-");
+        let mut headers: Vec<(&str, &str)> = info
+            .headers
+            .iter()
+            .map(|h| (h.name.as_str(), h.value.as_str()))
+            .collect();
         if have > 0 {
-            request = request.header("range", format!("bytes={have}-"));
+            headers.push(("range", &range));
         }
-        let answer = request.call().map_err(|e| Fetch::Network(e.to_string()))?;
+        let answer = crate::sources::http_get_long(&url, &headers).map_err(Fetch::Network)?;
         let status = answer.status().as_u16();
         if matches!(status, 301 | 302 | 303 | 307 | 308) {
             let next = answer

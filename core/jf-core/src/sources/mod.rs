@@ -52,7 +52,9 @@ pub(crate) use convert::{
     Answer, LIBRARY, http_source, library_answer, lyrics_format, ready, source_item, source_track,
     track_item, unplayable_reason,
 };
-pub(crate) use fetch::{agent as http_agent, image as fetch_image};
+pub(crate) use fetch::{
+    get as http_get, get_long as http_get_long, image as fetch_image, post_json as http_post_json,
+};
 
 /// The core's kind for a plugin item's kind.
 pub(crate) fn item_kind(kind: HostKind) -> crate::types::ItemKind {
@@ -413,15 +415,21 @@ impl Ctx {
     }
 
     /// Why a call failed, for people: a source that is busy or out of reach
-    /// by its name.
+    /// by its name, and why when that is something they can change (their
+    /// proxy, the network, the clock).
     pub(crate) fn failure(&self, plugin: &str, error: &CallError) -> String {
-        match Hold::of(error) {
-            Some(Hold::Busy) => format!("{} is busy. Try again in a minute.", self.name(plugin)),
-            Some(Hold::Unreachable) => format!(
-                "{} can't be reached. Check your connection and try again.",
-                self.name(plugin)
-            ),
-            None => error.to_string(),
+        let name = self.name(plugin);
+        match (Hold::of(error), error) {
+            (Some(Hold::Busy), _) => format!("{name} is busy. Try again in a minute."),
+            (Some(Hold::Unreachable), CallError::Plugin(jf_plugin_host::PluginError::Network(why)))
+                if jf_net::helps(why) =>
+            {
+                format!("{name} can't be reached: {}.", why.trim_end_matches('.'))
+            }
+            (Some(Hold::Unreachable), _) => {
+                format!("{name} can't be reached. Check your connection and try again.")
+            }
+            (None, _) => error.to_string(),
         }
     }
 

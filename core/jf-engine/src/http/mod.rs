@@ -16,10 +16,11 @@ mod cache;
 
 use std::io::{self, Read, Seek, SeekFrom};
 use std::path::PathBuf;
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use jf_net::{Agents, GetError};
 use parking_lot::{Condvar, Mutex};
 
 use self::cache::{BLOCK, Cache, SPILL_CAP};
@@ -554,17 +555,18 @@ impl Downloader {
             state.stats.requests.push(pos);
             state.source.clone()
         };
-        let mut request = agent()
-            .get(&source.url)
-            .header("Range", format!("bytes={pos}-"))
-            .header("Accept-Encoding", "identity");
-        for (name, value) in &source.headers {
-            request = request.header(name.as_str(), value.as_str());
-        }
-        let response = match request.call() {
+        let range = format!("bytes={pos}-");
+        let mut headers = vec![("Range", range.as_str()), ("Accept-Encoding", "identity")];
+        headers.extend(
+            source
+                .headers
+                .iter()
+                .map(|(name, value)| (name.as_str(), value.as_str())),
+        );
+        let response = match jf_net::get(&AGENTS, jf_net::shared(), &source.url, &headers) {
             Ok(response) => response,
-            Err(ureq::Error::BadUri(message)) => return Err(Failure::Fatal(format!("bad URL: {message}"))),
-            Err(err) => return Err(Failure::Retry(err.to_string())),
+            Err(GetError::Address(message)) => return Err(Failure::Fatal(message)),
+            Err(GetError::Connection(message)) => return Err(Failure::Retry(message)),
         };
         let status = response.status().as_u16();
         let header = |name: &str| {
@@ -686,41 +688,23 @@ fn now_ms() -> i64 {
         .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
 }
 
-/// The process-wide HTTP agent: rustls with the `ring` provider and the operating system's root
-/// certificates (no bundled root store), proxies from the environment, and timeouts that fail a
-/// stalled connection so the stream can reconnect.
-fn agent() -> &'static ureq::Agent {
-    static AGENT: OnceLock<ureq::Agent> = OnceLock::new();
-    AGENT.get_or_init(|| {
-        use ureq::tls::{Certificate, RootCerts, TlsConfig, TlsProvider};
-        let native = rustls_native_certs::load_native_certs();
-        for err in &native.errors {
-            tracing::debug!("loading root certificates: {err}");
-        }
-        if native.certs.is_empty() {
-            tracing::warn!("no root certificates found; HTTPS streams will fail");
-        }
-        let roots: Vec<Certificate<'static>> = native
-            .certs
-            .iter()
-            .map(|der| Certificate::from_der(der.as_ref()).to_owned())
-            .collect();
-        let tls = TlsConfig::builder()
-            .provider(TlsProvider::Rustls)
-            .root_certs(RootCerts::new_with_certs(&roots))
-            .unversioned_rustls_crypto_provider(Arc::new(rustls::crypto::ring::default_provider()))
-            .build();
-        ureq::Agent::config_builder()
-            .tls_config(tls)
-            .http_status_as_error(false)
-            .user_agent(concat!("jellyfesh/", env!("CARGO_PKG_VERSION")))
-            .timeout_connect(Some(Duration::from_secs(10)))
-            .timeout_recv_response(Some(Duration::from_secs(15)))
-            .timeout_per_read(Some(Duration::from_secs(15)))
-            .build()
-            .new_agent()
-    })
-}
+/// The process-wide HTTP client: the certificates the operating system trusts, the proxy the
+/// address gets (`jf_net`), and timeouts that fail a stalled connection so the stream can
+/// reconnect.
+static AGENTS: Agents = Agents::new(|proxy| {
+    let config = ureq::Agent::config_builder()
+        .proxy(proxy)
+        .tls_config(jf_net::tls())
+        .http_status_as_error(false)
+        // `jf_net::get` follows them, each over the route its own address has.
+        .max_redirects(0)
+        .user_agent(concat!("jellyfesh/", env!("CARGO_PKG_VERSION")))
+        .timeout_connect(Some(Duration::from_secs(10)))
+        .timeout_recv_response(Some(Duration::from_secs(15)))
+        .timeout_per_read(Some(Duration::from_secs(15)))
+        .build();
+    config.new_agent()
+});
 
 #[cfg(test)]
 mod tests {

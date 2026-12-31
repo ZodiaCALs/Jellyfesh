@@ -30,6 +30,6 @@ pub mod testing;
 pub use agents::{Agents, GetError, MAX_REDIRECTS, get};
 pub use certificates::tls;
 pub use connector::connector;
-pub use explain::explain;
+pub use explain::{explain, helps};
 pub use proxy::{ProxyAddressError, ProxyChoice, ProxyError, Route, parse_proxy, plain_address};
 pub use system::{Proxies, SystemProxies, shared};
