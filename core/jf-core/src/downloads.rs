@@ -742,9 +742,11 @@ fn download(ctx: &Ctx, job: &Job, send: &dyn Fn(DownloadMsg)) -> Result<(PathBuf
                 CallError::NotDeclared(_) => Failure::NotOffered {
                     service: job.service.clone(),
                 },
-                CallError::Plugin(PluginError::Network(message)) => Failure::Network { message },
+                CallError::Plugin(PluginError::Network(why)) => Failure::Network {
+                    message: ctx.host.say(&job.plugin, &why),
+                },
                 error => Failure::Other {
-                    message: error.to_string(),
+                    message: ctx.words(&job.plugin, &error),
                 },
             })
         })?;

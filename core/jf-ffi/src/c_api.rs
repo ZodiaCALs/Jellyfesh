@@ -526,6 +526,11 @@ struct EntitlementArg {
 }
 
 #[derive(serde::Deserialize)]
+struct LanguageArg {
+    language: String,
+}
+
+#[derive(serde::Deserialize)]
 struct SchemaArgs {
     plugin: String,
     language: String,
@@ -627,6 +632,8 @@ queries! {
     jf_core_set_store_entitlement(EntitlementArg) => |core, a| core.set_store_entitlement(a.entitlement);
     /// `{"plugin", "language"}` → schema text or null.
     jf_core_localized_settings_schema(SchemaArgs) => |core, a| core.localized_settings_schema(a.plugin, a.language);
+    /// `{"language"}` → null: the language the person reads.
+    jf_core_set_language(LanguageArg) => |core, a| core.set_language(a.language);
     /// `{"url", "size_px"}` → path or null (an `Artwork` event follows when null).
     jf_core_source_artwork(ArtworkArgs) => |core, a| core.source_artwork(a.url, a.size_px);
     /// `{"press": PressedKey, "typing"}` → `ShortcutCommand` or null (ADR-0052).

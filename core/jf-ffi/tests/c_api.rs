@@ -325,6 +325,8 @@ fn the_shared_scenario_over_json() {
     let count = inbox.events.lock().unwrap().len();
     let after = query(jf_core_stats, core, json!({}));
     assert_eq!(after["error"]["kind"], "ShutDown", "{after}");
+    let after = query(jf_core_set_language, core, json!({ "language": "ja" }));
+    assert_eq!(after["error"]["kind"], "ShutDown", "{after}");
     assert_eq!(send(core, json!({"type": "Play"})), 0);
     // SAFETY: live handle.
     let last_state: Value = serde_json::from_str(&take(unsafe { jf_core_snapshot(core) })).unwrap();

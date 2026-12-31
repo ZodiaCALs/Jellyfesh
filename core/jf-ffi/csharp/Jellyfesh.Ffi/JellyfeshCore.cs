@@ -295,6 +295,13 @@ public sealed class JellyfeshCore : IDisposable
     public string? LocalizedSettingsSchema(string plugin, string language) =>
         Query(Native.jf_core_localized_settings_schema, Args(new SchemaArgs(plugin, language), InteropJsonContext.Default.SchemaArgs), JellyfeshJsonContext.Default.String);
 
+    /// <summary>The language the person reads (zh-Hans, zh-TW, ja-JP): say it right after the start,
+    /// and again when they choose another. From then on what sources tell people (the steps of a
+    /// sign-in, why a song does not play, why a source cannot be reached) comes in it, where the
+    /// plugin or the core has words for it; English otherwise.</summary>
+    public void SetLanguage(string language) =>
+        Query(Native.jf_core_set_language, Args(new LanguageArgs(language), InteropJsonContext.Default.LanguageArgs), JellyfeshJsonContext.Default.String);
+
     /// <summary>A source picture (an ArtworkRef.Url) as a cached file fitted to about sizePx: the
     /// path when it is cached, else null while the core fetches it and an Event.Artwork follows.</summary>
     public string? SourceArtwork(string url, uint sizePx) =>

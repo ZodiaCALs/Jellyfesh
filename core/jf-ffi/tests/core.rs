@@ -363,6 +363,7 @@ fn errors_and_free_functions() {
     assert_eq!(core.playlist(99), Ok(None));
     assert_eq!(core.track(12345), Ok(None));
     assert_eq!(core.stats().unwrap().tracks, 0);
+    assert_eq!(core.set_language("zh-Hant".into()), Ok(()));
 
     assert_eq!(library_version(), env!("CARGO_PKG_VERSION"));
     let a = monotonic_now_ns();

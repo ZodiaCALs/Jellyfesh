@@ -254,6 +254,14 @@ fn the_password_stays_in_the_keystore() {
         error.contains(&format!("the proxy {host} asks for a name and a password")),
         "{error}"
     );
+    // In the person's language once the app says which.
+    env.core.set_language("ja-JP");
+    let error = search(&env).unwrap_err();
+    assert!(
+        error.contains("に接続できません")
+            && error.contains(&format!("プロキシ {host} がユーザー名とパスワードを求めている")),
+        "{error}"
+    );
     env.core.send(Command::SetProxyPassword {
         password: "secret-word".into(),
     });

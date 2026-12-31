@@ -261,6 +261,18 @@ public sealed class CoreBindingsTests : IDisposable
             "org.example.missing", "{}", ShortcutCommand.Like, new ShortcutChoice.Press(space)));
     }
 
+    /// <summary>The language the person reads (plugin API 1.8): taken while the core runs.</summary>
+    [Fact]
+    public void TheLanguageIsTaken()
+    {
+        using var core = new JellyfeshCore(new CoreConfig(
+            Path.Combine(_dir, "data"), Path.Combine(_dir, "cache"), new OutputKind.Null(false),
+            RestoreSession: false, PersistSession: false, WatchFolders: false));
+        core.SetLanguage("ja-JP");
+        core.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => core.SetLanguage("en"));
+    }
+
     /// <summary>The app's secret store: records each key asked for; every call throws when locked.</summary>
     private sealed class Keychain(bool locked) : SecretStore
     {

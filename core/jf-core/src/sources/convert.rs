@@ -61,15 +61,8 @@ pub(crate) fn unplayable_reason(item: &Item) -> Option<String> {
     {
         return Some(message.to_owned());
     }
-    Some(
-        match unplayable.map(|u| u.reason) {
-            Some(UnplayableReason::Paywall) => "Needs a subscription or a purchase",
-            Some(UnplayableReason::Region) => "Not available in your region",
-            Some(UnplayableReason::Unavailable) => "Not available",
-            Some(UnplayableReason::Other) | None => "Not playable here",
-        }
-        .to_owned(),
-    )
+    let reason = unplayable.map_or(UnplayableReason::Other, |u| u.reason);
+    Some(jf_plugin_host::messages::not_playable(reason).to_owned())
 }
 
 /// What a source track keeps in the queue (and in playlists).

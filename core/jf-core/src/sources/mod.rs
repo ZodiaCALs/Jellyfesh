@@ -414,12 +414,17 @@ impl Ctx {
             .map_or_else(|| plugin.to_owned(), |info| info.name)
     }
 
+    /// What a failed call says, in the person's language.
+    pub(crate) fn words(&self, plugin: &str, error: &CallError) -> String {
+        self.host.say(plugin, &error.to_string())
+    }
+
     /// Why a call failed, for people: a source that is busy or out of reach
     /// by its name, and why when that is something they can change (their
-    /// proxy, the network, the clock).
+    /// proxy, the network, the clock). In their language, as [`Ctx::words`].
     pub(crate) fn failure(&self, plugin: &str, error: &CallError) -> String {
         let name = self.name(plugin);
-        match (Hold::of(error), error) {
+        let text = match (Hold::of(error), error) {
             (Some(Hold::Busy), _) => format!("{name} is busy. Try again in a minute."),
             (Some(Hold::Unreachable), CallError::Plugin(jf_plugin_host::PluginError::Network(why)))
                 if jf_net::helps(why) =>
@@ -430,7 +435,8 @@ impl Ctx {
                 format!("{name} can't be reached. Check your connection and try again.")
             }
             (None, _) => error.to_string(),
-        }
+        };
+        self.host.say(plugin, &text)
     }
 
     fn emit(&self, event: Event) {
@@ -1794,7 +1800,7 @@ impl Sources {
                     }
                     Err(error) => {
                         ctx.note(&error);
-                        (Vec::new(), None, Some(error.to_string()))
+                        (Vec::new(), None, Some(ctx.words(&plugin, &error)))
                     }
                 };
                 ctx.emit(Event::SearchPage(Arc::new(crate::types::SearchPage {
@@ -2007,7 +2013,7 @@ impl Sources {
                         NoStream {
                             text: match busy {
                                 true => ctx.failure(&plugin, &e),
-                                false => e.to_string(),
+                                false => ctx.words(&plugin, &e),
                             },
                             busy,
                         }
@@ -2152,7 +2158,7 @@ impl StreamResolver for Refresher {
         self.ctx
             .stream_of(&plugin, &jf_plugin_host::Cancel::new(), ask(), ask)
             .map(convert::http_source)
-            .map_err(|e| e.to_string())
+            .map_err(|e| self.ctx.words(&plugin, &e))
     }
 }
 
@@ -2199,18 +2205,24 @@ fn spawn_jobs(ctx: Arc<Ctx>, trust: TrustList) -> std::io::Result<Sender<Job>> {
                             Ok(()) => Ok(Done::LoggedOut { note: None }),
                             // Signed out here; the plugin could not tell the service.
                             Err(CallError::Plugin(error)) => Ok(Done::LoggedOut {
-                                note: Some(format!(
-                                    "Signed out of {}; the service said: {}",
-                                    ctx.name(&plugin),
-                                    jf_plugin_host::plugin_error_text(&error)
+                                note: Some(ctx.host.say(
+                                    &plugin,
+                                    &format!(
+                                        "Signed out of {}; the service said: {}",
+                                        ctx.name(&plugin),
+                                        jf_plugin_host::plugin_error_text(&error)
+                                    ),
                                 )),
                             }),
                             Err(e) if e.is_violation() => {
                                 ctx.note(&e);
                                 Ok(Done::LoggedOut {
-                                    note: Some(format!(
-                                        "Signed out of {}; the plugin failed: {e}",
-                                        ctx.name(&plugin)
+                                    note: Some(ctx.host.say(
+                                        &plugin,
+                                        &format!(
+                                            "Signed out of {}; the plugin failed: {e}",
+                                            ctx.name(&plugin)
+                                        ),
                                     )),
                                 })
                             }

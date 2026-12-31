@@ -135,6 +135,17 @@ impl JellyfeshCore {
         self.query(|core| Ok(core.localized_settings_schema(&plugin, &language)))
     }
 
+    /// The language the person reads (a BCP 47 tag: `zh-Hans`, `zh-TW`, `ja-JP`): say it right
+    /// after the start, and again when they choose another. From then on what sources tell people
+    /// (the steps of a sign-in, why a song does not play, why a source cannot be reached) comes in
+    /// it, where the plugin or the core has words for it; English otherwise.
+    pub fn set_language(&self, language: String) -> Result<(), CoreFfiError> {
+        self.query(|core| {
+            core.set_language(&language);
+            Ok(())
+        })
+    }
+
     /// The command a key press is for with the shortcut keys in force (`LookSnapshot.shortcuts`,
     /// ADR-0052), or `None` when it is for none and stays the app's. `typing`: a text field has
     /// the focus, where only the keys that work there too count. Cheap: ask for every key press.
