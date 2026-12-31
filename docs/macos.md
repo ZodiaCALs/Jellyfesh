@@ -569,7 +569,9 @@ platforms/macos/scripts/build.sh --skip-core   # reuse Generated/ when only Swif
    14.2 has them);
 3. the official plugins `dist/plugins/*.jfpkg` (or `$JF_PLUGINS_DIR`) copied to
    `Generated/Plugins/`, which the app carries as `Resources/Plugins/`; without
-   them it says so and builds without bundled plugins;
+   them it says so and builds without bundled plugins; and the notices of what the
+   core and the plugins are made with (`tools/licenses/generate.py`) written to
+   `Generated/Licences/`, in the app `Resources/Licences/Third-Party Notices.txt`;
 4. `xcodegen generate` from `project.yml`;
 5. `xcodebuild` of an unsigned (ad-hoc signed, ADR-0016) universal Release app;
 6. for direct downloads (ADR-0042), with their SHA-256:
