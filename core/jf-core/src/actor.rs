@@ -119,8 +119,8 @@ pub(crate) enum LibraryMsg {
     Progress(ScanProgress),
     ScanFinished(Result<ScanReport, String>),
     Failed(CommandId, String),
-    /// The library may have changed: its revision says whether it did.
-    Changed,
+    /// The worker is done with the library, and changed it or not.
+    Done { changed: bool },
 }
 
 /// The play in progress, recorded in the play statistics when it ends.
@@ -1885,9 +1885,15 @@ impl Actor {
         }
     }
 
-    /// Publishes the library's revision after a change made here or by the
-    /// library worker, unless it is out already.
+    /// Publishes the library's revision after a change made here, unless it is
+    /// out already.
     fn library_changed(&mut self) {
+        self.tell_library_revision(false);
+    }
+
+    /// Publishes the library's revision: a new one, or (`again`) the one that
+    /// is out already, too.
+    fn tell_library_revision(&mut self, again: bool) {
         let revisions = match self.library.revisions() {
             Ok(revisions) => revisions,
             Err(e) => {
@@ -1896,7 +1902,7 @@ impl Actor {
             }
         };
         let revision = revisions.all;
-        if revision <= self.library_revision {
+        if revision <= self.library_revision && !again {
             return;
         }
         self.library_revision = revision;
@@ -2820,8 +2826,12 @@ impl Actor {
                 }));
             }
             LibraryMsg::Failed(id, error) => self.shared.emit(Event::CommandFailed { id, error }),
-            LibraryMsg::Changed => {
-                self.library_changed();
+            LibraryMsg::Done { changed } => {
+                // Also when a change of the actor's own told this revision
+                // already: what a scan found is told after its end.
+                if changed {
+                    self.tell_library_revision(true);
+                }
                 self.link_downloads();
             }
         }
@@ -5252,7 +5262,7 @@ fn spawn_library_worker(
             match job {
                 LibraryJob::AddRoot(id, path) => match worker.library.add_root(&path) {
                     Ok(_) => {
-                        send(LibraryMsg::Changed);
+                        send(LibraryMsg::Done { changed: true });
                         worker.rewatch();
                         worker.scan(Some(id), Some(&[path]));
                     }
@@ -5260,7 +5270,7 @@ fn spawn_library_worker(
                 },
                 LibraryJob::RemoveRoot(id, path) => match worker.library.remove_root(&path) {
                     Ok(()) => {
-                        send(LibraryMsg::Changed);
+                        send(LibraryMsg::Done { changed: true });
                         worker.rewatch();
                     }
                     Err(e) => send(LibraryMsg::Failed(id, e.to_string())),
@@ -5310,7 +5320,7 @@ impl LibraryWorker {
     }
 
     /// Scans every root (`paths` `None`) or the given paths, reporting
-    /// progress, the result and the new revision.
+    /// progress, the result and whether the library changed.
     fn scan(&self, id: Option<CommandId>, paths: Option<&[PathBuf]>) {
         self.send(LibraryMsg::ScanStarted);
         let mut last = Instant::now();
@@ -5320,14 +5330,16 @@ impl LibraryWorker {
                 let _ = self.tx.send(Msg::Library(LibraryMsg::Progress(p)));
             }
         };
+        let before = self.library.revision().ok();
         let result = match paths {
             Some(paths) => self.library.scan_paths(paths, &mut progress),
             None => self.library.scan(&mut progress),
         };
         match result {
             Ok(report) => {
+                let changed = self.library.revision().ok() != before;
                 self.send(LibraryMsg::ScanFinished(Ok(report)));
-                self.send(LibraryMsg::Changed);
+                self.send(LibraryMsg::Done { changed });
             }
             Err(e) => {
                 if let Some(id) = id {

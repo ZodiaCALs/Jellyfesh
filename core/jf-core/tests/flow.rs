@@ -746,6 +746,33 @@ fn files_added_to_a_watched_folder_are_scanned() {
 }
 
 #[test]
+fn a_scan_that_finds_nothing_new_is_no_change() {
+    let dir = tempfile::tempdir().unwrap();
+    let (core, rx, music) = library_core(dir.path(), &[("first.wav", 440.0)], 0.2, false);
+    let mut scans = |count: usize| {
+        for _ in 0..count {
+            core.send(Command::Rescan);
+        }
+        let mut finished = 0;
+        wait_for(&rx, Duration::from_secs(30), |e| {
+            finished += usize::from(matches!(e, Event::Scan(ScanStatus::Finished(_))));
+            finished == count
+        })
+    };
+    // The first one's word would come before the second one's end.
+    let told = scans(2);
+    assert!(
+        !told.iter().any(|e| matches!(e, Event::LibraryChanged { .. })),
+        "nothing changed: {told:?}"
+    );
+    files(&music, &[("second.wav", 550.0)], 0.2);
+    scans(1);
+    wait_for(&rx, Duration::from_secs(10), |e| {
+        matches!(e, Event::LibraryChanged { .. })
+    });
+}
+
+#[test]
 fn crossfade_settings_reach_the_engine() {
     let wav_seconds = |path: &Path| {
         let r = hound::WavReader::open(path).unwrap();
