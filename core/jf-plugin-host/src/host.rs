@@ -20,7 +20,7 @@ use crate::plugin::{Job, JobContext, Plugin};
 use crate::pool::{Scheduler, WORKERS};
 use crate::runtime::{Budget, Limits, Protected, Runtime};
 use crate::runtime::{Instance, MakerCall, SortCall};
-use crate::sanitize::{self, Checker};
+use crate::sanitize;
 use crate::secrets::SecretStore;
 use crate::services::{Services, effective_settings};
 use crate::sorter::SortJob;
@@ -34,15 +34,22 @@ use crate::types::{
 };
 
 /// What every plugin's imports share across the host: whether Jellyfesh Pro
-/// is active (ADR-0021) and the speech models the app offers (ADR-0019).
+/// is active (ADR-0021), the language the person reads and the speech models
+/// the app offers (ADR-0019).
 #[derive(Debug, Default)]
 pub(crate) struct Global {
     pro: AtomicBool,
+    language: RwLock<String>,
     speech_models: RwLock<Vec<SpeechModel>>,
     text_models: RwLock<Vec<TextModel>>,
 }
 
 impl Global {
+    /// The language the person reads; empty until the app says so.
+    pub(crate) fn language(&self) -> String {
+        self.language.read().clone()
+    }
+
     /// The models `speech.models` lists.
     pub(crate) fn speech_models(&self) -> Vec<SpeechModel> {
         self.speech_models.read().clone()
@@ -268,12 +275,12 @@ impl PluginHost {
             self.inner.options.resolver.clone(),
             self.inner.options.proxies.clone(),
             package.manifest.permissions.clone(),
+            package.translations,
             self.inner.global.clone(),
         ));
         Plugin::new(
             package.manifest,
             package.settings_schema,
-            package.translations,
             package.signature,
             package.icon,
             package.wasm,
@@ -480,7 +487,12 @@ impl PluginHost {
             links: manifest.links.clone(),
             has_icon: plugin.icon.is_some(),
             permissions: manifest.permissions.clone(),
-            languages: plugin.translations.iter().map(|t| t.language.clone()).collect(),
+            languages: plugin
+                .services
+                .translations
+                .iter()
+                .map(|t| t.language.clone())
+                .collect(),
             server_settings: manifest
                 .referenced_settings()
                 .into_iter()
@@ -505,7 +517,7 @@ impl PluginHost {
                 width: None,
                 height: None,
             },
-            &Checker::new(&services.id, &allows),
+            &services.checker(&allows),
         )
     }
 
@@ -515,10 +527,30 @@ impl PluginHost {
     /// when no such plugin is installed.
     pub fn localized_settings_schema(&self, id: &str, language: &str) -> Option<String> {
         let plugin = self.inner.plugins.read().get(id).cloned()?;
-        let languages: Vec<String> = plugin.translations.iter().map(|t| t.language.clone()).collect();
+        let translations = &plugin.services.translations;
+        let languages: Vec<String> = translations.iter().map(|t| t.language.clone()).collect();
         let translation = crate::l10n::best_language(&languages, language)
-            .and_then(|tag| plugin.translations.iter().find(|t| t.language == tag));
+            .and_then(|tag| translations.iter().find(|t| t.language == tag));
         Some(crate::l10n::localize(&plugin.schema, translation))
+    }
+
+    /// The language the person reads, a BCP 47 tag such as `zh-Hans` or
+    /// `ja-JP`. From now on the steps of a sign-in and the reasons why a song
+    /// does not play come in it, where the plugin (API 1.8) or the host has
+    /// words for it; English otherwise, and until this is called.
+    pub fn set_language(&self, language: &str) {
+        *self.inner.global.language.write() = language.to_owned();
+    }
+
+    /// What the plugin `id` or the host said, in the person's language
+    /// ([`PluginHost::set_language`]): for the text of a [`CallError`], which
+    /// stays English so that it can be told from others.
+    pub fn say(&self, id: &str, text: &str) -> String {
+        let plugin = self.inner.plugins.read().get(id).cloned();
+        match plugin {
+            Some(plugin) => plugin.services.voice().say(text),
+            None => crate::messages::Voice::new(&[], &self.inner.global.language()).say(text),
+        }
     }
 
     /// Turns Jellyfesh Pro on or off for the whole host (ADR-0021): while it
@@ -836,7 +868,7 @@ impl PluginHost {
             let info = result.map_err(|e| CallError::Plugin(e.into()))?;
             let services = &ctx.plugin.services;
             let allows = |url: &url::Url| services.allows(url);
-            sanitize::stream(info.into(), &Checker::new(&services.id, &allows))
+            sanitize::stream(info.into(), &services.checker(&allows))
         })
     }
 
@@ -867,7 +899,7 @@ impl PluginHost {
             })?;
             let services = ctx.plugin.services.clone();
             let allows = |url: &url::Url| services.allows(url);
-            let checker = Checker::new(&services.id, &allows);
+            let checker = services.checker(&allows);
             result
                 .map_err(|e| CallError::Plugin(e.into()))?
                 .map(|image| sanitize::artwork(image.into(), &checker))
@@ -932,7 +964,7 @@ impl PluginHost {
             let state = result.map_err(|e| CallError::Plugin(e.into()))?;
             let services = ctx.plugin.services.clone();
             let allows = |url: &url::Url| services.allows(url);
-            let checker = Checker::new(&services.id, &allows);
+            let checker = services.checker(&allows);
             Ok(state.map(|s| sanitize::remote_state(s.into(), &checker)))
         })
     }
@@ -1068,7 +1100,7 @@ impl PluginHost {
             let plan = result.map_err(|e| CallError::Plugin(e.into()))?;
             let services = &ctx.plugin.services;
             let allows = |url: &url::Url| services.allows(url);
-            sanitize::plan(plan.into(), &Checker::new(&services.id, &allows))
+            sanitize::plan(plan.into(), &services.checker(&allows))
         })
     }
 
@@ -1237,7 +1269,7 @@ impl PluginHost {
                 .collect();
             let services = &ctx.plugin.services;
             let allows = |url: &url::Url| services.allows(url);
-            Ok(sanitize::shelves(shelves, &Checker::new(&services.id, &allows)))
+            Ok(sanitize::shelves(shelves, &services.checker(&allows)))
         })
     }
 
@@ -1257,10 +1289,7 @@ impl PluginHost {
             let details = result.map_err(|e| CallError::Plugin(e.into()))?;
             let services = &ctx.plugin.services;
             let allows = |url: &url::Url| services.allows(url);
-            Ok(sanitize::details(
-                details.into(),
-                &Checker::new(&services.id, &allows),
-            ))
+            Ok(sanitize::details(details.into(), &services.checker(&allows)))
         })
     }
 
@@ -1287,10 +1316,7 @@ impl PluginHost {
             let page = result.map_err(|e| CallError::Plugin(e.into()))?;
             let services = &ctx.plugin.services;
             let allows = |url: &url::Url| services.allows(url);
-            Ok(sanitize::comments(
-                page.into(),
-                &Checker::new(&services.id, &allows),
-            ))
+            Ok(sanitize::comments(page.into(), &services.checker(&allows)))
         })
     }
 
@@ -1327,7 +1353,7 @@ impl PluginHost {
                 answer.into(),
                 kind,
                 page.limit,
-                &Checker::new(&services.id, &allows),
+                &services.checker(&allows),
             ))
         })
     }
@@ -1352,7 +1378,7 @@ impl PluginHost {
             Ok(sanitize::playlists(
                 answer.into(),
                 page.limit,
-                &Checker::new(&services.id, &allows),
+                &services.checker(&allows),
             ))
         })
     }
@@ -1383,7 +1409,7 @@ impl PluginHost {
             let info = result.map_err(|e| CallError::Plugin(e.into()))?;
             let services = &ctx.plugin.services;
             let allows = |url: &url::Url| services.allows(url);
-            sanitize::download(info.into(), &Checker::new(&services.id, &allows))
+            sanitize::download(info.into(), &services.checker(&allows))
         })
     }
 
@@ -1421,7 +1447,7 @@ impl PluginHost {
                 items.into_iter().map(Into::into).collect(),
                 &seed,
                 count,
-                &Checker::new(&services.id, &allows),
+                &services.checker(&allows),
             ))
         })
     }
@@ -1605,7 +1631,7 @@ pub fn wait<T>(reply: &Reply<T>) -> Result<T, CallError> {
 /// images only from the allowlist.
 fn checked_page(answer: wit::ItemPage, limit: u32, services: &crate::services::Services) -> ItemPage {
     let allows = |url: &url::Url| services.allows(url);
-    sanitize::page(answer.into(), limit, &Checker::new(&services.id, &allows))
+    sanitize::page(answer.into(), limit, &services.checker(&allows))
 }
 
 fn clamp_page(page: PageRequest) -> PageRequest {

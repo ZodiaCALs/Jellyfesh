@@ -11,6 +11,7 @@
 use url::Url;
 
 use crate::error::CallError;
+use crate::messages::Voice;
 use crate::types::{
     Comment, CommentPage, DownloadInfo, Fact, FactKey, Header, HomeSection, ImageRef, Item, ItemDetails,
     ItemKind, ItemPage, Look, LyricFormat, LyricPayload, Made, MakerNeed, MakerPlan, Place, PlaylistEntry,
@@ -53,6 +54,7 @@ pub const MAX_SIMILAR: u32 = 50;
 pub struct Checker<'a> {
     plugin: &'a str,
     allows: &'a dyn Fn(&Url) -> bool,
+    voice: Voice,
 }
 
 impl std::fmt::Debug for Checker<'_> {
@@ -67,7 +69,17 @@ impl<'a> Checker<'a> {
     /// Checks for `plugin`'s answers; `allows` says whether its allowlist
     /// covers a URL.
     pub fn new(plugin: &'a str, allows: &'a dyn Fn(&Url) -> bool) -> Checker<'a> {
-        Checker { plugin, allows }
+        Checker {
+            plugin,
+            allows,
+            voice: Voice::default(),
+        }
+    }
+
+    /// Why something does not play comes in this voice (API 1.8).
+    pub fn with_voice(mut self, voice: Voice) -> Checker<'a> {
+        self.voice = voice;
+        self
     }
 
     /// The plugin's id.
@@ -199,20 +211,16 @@ pub fn item(item: Item, checker: &Checker<'_>) -> Option<Item> {
     if title.is_empty() {
         return None;
     }
-    let unplayable = if item.playable {
-        None
-    } else {
-        Some(match item.unplayable {
-            Some(u) => Unplayable {
-                reason: u.reason,
-                message: opt_text(u.message, MAX_TEXT),
-            },
-            None => Unplayable {
-                reason: UnplayableReason::Other,
-                message: None,
-            },
-        })
-    };
+    let unplayable = (!item.playable).then(|| {
+        let (reason, said) = match item.unplayable {
+            Some(u) => (u.reason, opt_text(u.message, MAX_TEXT)),
+            None => (UnplayableReason::Other, None),
+        };
+        Unplayable {
+            reason,
+            message: checker.voice.why_not(reason, said),
+        }
+    });
     Some(Item {
         id: item.id,
         kind: item.kind,

@@ -113,6 +113,14 @@ fn command(command: &str) -> Result<ItemPage> {
             }
             vec!["logged".into()]
         }
+        // A song that does not play, with the plugin's own reason.
+        "refused" => {
+            let song = Item::new(ItemKind::Track, "locked", "Locked");
+            let why = Some("Needs the Test plan here".to_string());
+            return Ok(ItemPage::new(vec![
+                song.unplayable(UnplayableReason::Paywall, why),
+            ]));
+        }
         "cookies" => {
             let response = http::Request::get(format!("{}/cookies", server()?)).send()?;
             vec![response.text()]

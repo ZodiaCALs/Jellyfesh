@@ -39,6 +39,9 @@
 //! after which the channel closes. A flow lives at most 15 minutes; dropping
 //! the [`AuthFlow`] cancels it.
 //!
+//! Every step comes in the person's language ([`PluginHost::set_language`])
+//! where the plugin or the host has words for it (API 1.8).
+//!
 //! **Accounts** (ADR-0029 §1). [`PluginHost::begin_auth`] signs in to the
 //! active account again; [`PluginHost::begin_auth_adding`] adds an account.
 //! A login adding one (and the first login of a plugin without accounts)
@@ -63,6 +66,7 @@ use crate::accounts::Owner;
 use crate::bindings::exports::jellyfesh::plugin::auth as wit;
 use crate::error::CallError;
 use crate::host::PluginHost;
+use crate::messages::Voice;
 use crate::plugin::{Job, JobContext, Plugin};
 use crate::pool::Scheduler;
 use crate::runtime::{Budget, Protected};
@@ -239,7 +243,7 @@ impl AuthHost for Driver {
 impl Driver {
     fn run(self) {
         let id = self.plugin.manifest.id.clone();
-        let last = self.drive();
+        let last = self.plugin.services.voice().step(self.drive());
         if let AuthStep::Done { account } = &last {
             self.plugin.services.signed_in(&self.owner, account);
             tracing::info!(plugin = %id, "logged in");
@@ -249,7 +253,9 @@ impl Driver {
         let _ = self.steps.send(last);
     }
 
+    /// Hands a step to the UI, in the person's language.
     fn emit(&self, step: AuthStep) -> Result<(), AuthStep> {
+        let step = self.plugin.services.voice().step(step);
         self.steps.send(step).map_err(|_| failed("cancelled"))
     }
 
@@ -454,7 +460,8 @@ impl Driver {
         loop {
             match loopback.listener.accept() {
                 Ok((stream, _)) => {
-                    if let Some(result) = handle_redirect(stream, &loopback.state) {
+                    let voice = self.plugin.services.voice();
+                    if let Some(result) = handle_redirect(stream, &loopback.state, &voice) {
                         return result;
                     }
                 }
@@ -501,8 +508,13 @@ fn listen_for_browser(port: Option<u16>, service: &str) -> Result<TcpListener, A
 }
 
 /// Handles one connection to the loopback listener. `None` means "not the
-/// redirect we wait for; keep listening".
-fn handle_redirect(mut stream: TcpStream, expected_state: &str) -> Option<Result<String, AuthStep>> {
+/// redirect we wait for; keep listening". The page the browser shows then is
+/// in the person's language.
+fn handle_redirect(
+    mut stream: TcpStream,
+    expected_state: &str,
+    voice: &Voice,
+) -> Option<Result<String, AuthStep>> {
     let _ = stream.set_nonblocking(false);
     let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
     let mut head = Vec::new();
@@ -523,14 +535,19 @@ fn handle_redirect(mut stream: TcpStream, expected_state: &str) -> Option<Result
         .to_string();
     let url = url::Url::parse(&format!("http://127.0.0.1{target}")).ok()?;
     if url.path() != "/callback" {
-        respond(&mut stream, "404 Not Found", "Not found.");
+        respond(&mut stream, "404 Not Found", "Not found.", voice);
         return None;
     }
     let query: Vec<(String, String)> = url.query_pairs().into_owned().collect();
     let get = |key: &str| query.iter().find(|(k, _)| k == key).map(|(_, v)| v.clone());
     let state_ok = get("state").is_some_and(|s| constant_time_eq(s.as_bytes(), expected_state.as_bytes()));
     if !state_ok {
-        respond(&mut stream, "400 Bad Request", "This login link is not valid.");
+        respond(
+            &mut stream,
+            "400 Bad Request",
+            "This login link is not valid.",
+            voice,
+        );
         return None;
     }
     if let Some(error) = get("error") {
@@ -538,6 +555,7 @@ fn handle_redirect(mut stream: TcpStream, expected_state: &str) -> Option<Result
             &mut stream,
             "200 OK",
             "The login was cancelled. You can close this window.",
+            voice,
         );
         let detail = get("error_description").unwrap_or(error);
         return Some(Err(failed(format!(
@@ -551,17 +569,19 @@ fn handle_redirect(mut stream: TcpStream, expected_state: &str) -> Option<Result
                 &mut stream,
                 "200 OK",
                 "You are logged in to Jellyfesh. You can close this window.",
+                voice,
             );
             Some(Ok(code))
         }
         _ => {
-            respond(&mut stream, "400 Bad Request", "The service sent no code.");
+            respond(&mut stream, "400 Bad Request", "The service sent no code.", voice);
             None
         }
     }
 }
 
-fn respond(stream: &mut TcpStream, status: &str, message: &str) {
+fn respond(stream: &mut TcpStream, status: &str, message: &str, voice: &Voice) {
+    let message = voice.say(message);
     let body = format!(
         "<!doctype html><meta charset=utf-8><title>Jellyfesh</title><p style=\"font:16px system-ui;margin:3em\">{message}</p>"
     );

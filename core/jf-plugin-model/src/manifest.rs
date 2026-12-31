@@ -1177,7 +1177,8 @@ attribution = "spotify"
             ("1.5", true),
             ("1.6", true),
             ("1.7", true),
-            ("1.8", false),
+            ("1.8", true),
+            ("1.9", false),
             ("2.0", false),
             ("0.9", false),
         ] {

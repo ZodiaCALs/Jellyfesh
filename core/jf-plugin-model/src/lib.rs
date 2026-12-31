@@ -22,7 +22,9 @@
 //! * [`community`]: Allow Unofficial Plugins, the one switch for every
 //!   community plugin (ADR-0033), and the community plugins this build ships.
 //! * [`links`]: links that open an item in its service (API 1.1).
-//! * [`l10n`]: package translations of the settings schema (API 1.2).
+//! * [`l10n`]: package translations of the settings schema (API 1.2) and of
+//!   the plugin's messages (API 1.8).
+//! * [`messages`]: what plugins and the host tell people, in their language.
 //! * [`crypto`] (feature `crypto`): the `crypto` import's primitives.
 //! * [`filenames`]: download file names, from the person's template, safe on
 //!   every platform (ADR-0025; the core and Jellyfesh Web share them).
@@ -49,6 +51,7 @@ pub mod l10n;
 pub mod links;
 pub mod manifest;
 pub mod merge;
+pub mod messages;
 pub mod package;
 pub mod pasted;
 pub mod patience;
@@ -77,6 +80,7 @@ pub const API_MAJOR: u64 = 1;
 /// 1.6 settings schema profile 1.6, whose `"format": "font"` is the
 /// interface font (ADR-0039); 1.7 settings schema profile 1.7, whose
 /// `"format": "shortcut"` is the key of one of the app's commands (ADR-0052).
-/// 1.6 and 1.7 changed no WIT interface: the WIT package stays 1.5.0, and
-/// plugins built with SDK 1.5 may declare them.
-pub const API_MINOR: u64 = 7;
+/// 1.8 translated messages in the package's `l10n/<language>.json`
+/// ([`messages`]). 1.6 to 1.8 changed no WIT interface: the WIT package stays
+/// 1.5.0, and plugins built with SDK 1.5 may declare them.
+pub const API_MINOR: u64 = 8;

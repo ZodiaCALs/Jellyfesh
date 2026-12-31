@@ -14,8 +14,11 @@ use serde_json::Value;
 use crate::accounts::{Owner, Space};
 use crate::allow::Allowlist;
 use crate::http::HttpClient;
+use crate::l10n::Translation;
 use crate::manifest::{AllowRule, CookieImport, CookieUrl};
+use crate::messages::Voice;
 use crate::plugin_log::LogLimiter;
+use crate::sanitize::Checker;
 use crate::schema::SettingsSchema;
 use crate::secrets::SecretStore;
 use crate::storage::{PluginPaths, PluginState, write_json};
@@ -39,7 +42,11 @@ pub(crate) struct Services {
     settings: RwLock<Value>,
     /// The host imports the manifest declares (API 1.2).
     pub permissions: Vec<Permission>,
-    /// Host-wide state: Jellyfesh Pro, the speech models.
+    /// The package's translations: of its settings (API 1.2) and its messages
+    /// (API 1.8).
+    pub translations: Vec<Translation>,
+    /// Host-wide state: Jellyfesh Pro, the person's language, the speech
+    /// models.
     pub global: Arc<crate::host::Global>,
 }
 
@@ -57,6 +64,7 @@ impl Services {
         resolve: Arc<dyn Resolve>,
         proxies: Arc<Proxies>,
         permissions: Vec<Permission>,
+        translations: Vec<Translation>,
         global: Arc<crate::host::Global>,
     ) -> Services {
         let allowed = Allowlist::new(&rules, &settings);
@@ -76,8 +84,20 @@ impl Services {
             settings: RwLock::new(settings),
             paths,
             permissions,
+            translations,
             global,
         }
+    }
+
+    /// How the plugin and the host speak to the person: in their language,
+    /// where there are words for it.
+    pub(crate) fn voice(&self) -> Voice {
+        Voice::new(&self.translations, &self.global.language())
+    }
+
+    /// The checks for the plugin's answers.
+    pub(crate) fn checker<'a>(&'a self, allows: &'a dyn Fn(&url::Url) -> bool) -> Checker<'a> {
+        Checker::new(&self.id, allows).with_voice(self.voice())
     }
 
     /// Whether the manifest declares `permission`.
