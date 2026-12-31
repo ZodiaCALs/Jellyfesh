@@ -279,7 +279,7 @@ if ($env:CI -eq 'true' -and -not $SkipNative) {
     Push-Location $Root
     try {
         $crates = @('jf-ffi', 'jf-subsonic', 'jf-jellyfin', 'jf-qqmusic', 'jf-spotify', 'jf-netease',
-            'jf-community-netease', 'jf-community-qqmusic')
+            'jf-ai-lyrics', 'jf-ai-sorting', 'jf-customize', 'jf-community-netease', 'jf-community-qqmusic')
         Invoke-Native python (@((Join-Path $Root 'tools\licenses\generate.py')) + $crates)
     }
     finally {
