@@ -115,6 +115,7 @@
 //! | Memory | 64 MiB linear memory, 10 000 table elements | `StoreLimits`, growth past them traps |
 //! | Network | manifest allowlist, re-checked on every redirect hop; fixed hosts https only | `http` import |
 //! | Addresses | private, loopback, link-local, ULA, CGNAT… only for the person's own server; one lookup per hop, connection to the checked address | resolver inside the HTTP client |
+//! | Proxies | the person's Proxy setting; only names on the allowlist, never an address on the local network | `jf_net::Proxies` |
 //! | HTTP | `max_rps` (≤ 20) per plugin, 16 MiB per response, 64 MiB per call, 30 s per request | token bucket (a request waits for its turn), body limits |
 //! | Storage | kv 1 MiB per plugin; secrets only in `jellyfesh/<id>/…`; cookie jar per plugin, AES-256-GCM on disk | `kv` import, [`SecretStore`] |
 //! | Strikes | 3 violations in a row turn a plugin off with a reason | host |
@@ -162,7 +163,6 @@ mod host;
 mod http;
 mod imports;
 pub mod maker;
-pub mod net;
 mod plugin;
 mod plugin_log;
 mod pool;
@@ -176,6 +176,9 @@ pub mod types;
 // Everything that needs no WebAssembly runtime lives in `jf-plugin-model`
 // (shared with Jellyfesh Web); it is re-exported here under the paths the
 // core and the tools have always used.
+/// Names, and what each address may be used for: shared with everything else
+/// that fetches (`jf-net`).
+pub use jf_net::address as net;
 pub(crate) use jf_plugin_model::allow;
 /// The checks on what plugins return, for hosts of other answers (the core's external players).
 pub use jf_plugin_model::sanitize;

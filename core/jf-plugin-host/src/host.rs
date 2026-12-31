@@ -6,6 +6,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
 
+use jf_net::address::{Resolve, SystemResolver};
 use parking_lot::RwLock;
 
 use crate::accounts;
@@ -14,7 +15,6 @@ use crate::bindings::jellyfesh::plugin::types as wit;
 use crate::error::{CallError, HostError};
 use crate::install::{self, MAX_PACKAGE_FILE};
 use crate::maker::MakeJob;
-use crate::net::{Resolve, SystemResolver};
 use crate::package::{self, Package};
 use crate::plugin::{Job, JobContext, Plugin};
 use crate::pool::{Scheduler, WORKERS};
@@ -103,6 +103,9 @@ pub struct HostOptions {
     pub trust: TrustList,
     /// Name resolution for the `http` import. Default: the system resolver.
     pub resolver: Arc<dyn Resolve>,
+    /// The proxies requests go through. Default: this process's, which the
+    /// core sets from the Proxy setting ([`jf_net::shared`]).
+    pub proxies: Arc<jf_net::Proxies>,
     /// Sandbox limits. Default: ADR-0004's.
     pub limits: Limits,
     /// Worker threads. Default: [`WORKERS`] (8).
@@ -114,6 +117,7 @@ impl Default for HostOptions {
         HostOptions {
             trust: TrustList::builtin(),
             resolver: Arc::new(SystemResolver),
+            proxies: jf_net::shared().clone(),
             limits: Limits::default(),
             workers: WORKERS,
         }
@@ -262,6 +266,7 @@ impl PluginHost {
             state,
             self.inner.config.secrets.clone(),
             self.inner.options.resolver.clone(),
+            self.inner.options.proxies.clone(),
             package.manifest.permissions.clone(),
             self.inner.global.clone(),
         ));
@@ -382,6 +387,7 @@ impl PluginHost {
             .ok_or_else(|| HostError::NotInstalled(id.to_string()))?;
         close(&plugin);
         plugin.services.forget_all();
+        self.inner.options.proxies.set_own_servers(id, Vec::new());
         if let Some(compiled) = self.inner.runtime.compiled.get() {
             compiled.forget(id);
         }

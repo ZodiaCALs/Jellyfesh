@@ -64,6 +64,7 @@ jf-session = { path = "core/jf-session" }
 jf-radio = { path = "core/jf-radio" }
 jf-window = { path = "core/jf-window" }
 jf-core = { path = "core/jf-core" }
+jf-net = { path = "core/jf-net" }
 jf-plugin-host = { path = "core/jf-plugin-host" }
 jf-plugin-model = { path = "core/jf-plugin-model" }
 jf-plugin-sdk = { path = "plugins/sdk" }

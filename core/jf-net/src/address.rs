@@ -1,14 +1,18 @@
-//! Name resolution and address classification for the `http` import.
+//! Name resolution and address classification.
 //!
-//! The host resolves a name once per request (and per redirect hop), checks
-//! every address of the answer, and hands only those addresses to the
+//! The plugin host resolves a name once per request (and per redirect hop),
+//! checks every address of the answer, and hands only those addresses to the
 //! connector, so a DNS answer cannot change between the check and the
-//! connection (DNS rebinding). A [`Resolve`] implementation can be injected
-//! ([`crate::HostOptions::resolver`]); tests use one to simulate hostile DNS.
+//! connection (DNS rebinding). [`crate::Proxies`] looks up the names of the
+//! person's own servers, to keep the ones at home away from a proxy. A
+//! [`Resolve`] implementation can be injected; tests use one to simulate
+//! hostile DNS.
 
 use std::fmt;
 use std::io;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, ToSocketAddrs};
+use std::sync::Arc;
+use std::time::Duration;
 
 /// Resolves host names. Implementations must be cheap to call concurrently.
 pub trait Resolve: Send + Sync + fmt::Debug {
@@ -26,6 +30,29 @@ impl Resolve for SystemResolver {
     }
 }
 
+/// Looks `host` up on a thread of its own and waits at most `wait`: the
+/// system's resolver has no time limit of its own. The text says what failed.
+pub fn lookup(
+    resolve: Arc<dyn Resolve>,
+    host: &str,
+    port: u16,
+    wait: Duration,
+) -> Result<Vec<IpAddr>, String> {
+    let (tx, rx) = crossbeam_channel::bounded(1);
+    let name = host.to_owned();
+    std::thread::Builder::new()
+        .name("jf-dns".into())
+        .spawn(move || {
+            let _ = tx.send(resolve.lookup(&name, port));
+        })
+        .map_err(|e| e.to_string())?;
+    match rx.recv_timeout(wait) {
+        Ok(Ok(ips)) => Ok(ips),
+        Ok(Err(e)) => Err(format!("cannot resolve {host}: {e}")),
+        Err(_) => Err(format!("resolving {host} timed out")),
+    }
+}
+
 /// What an address may be used for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AddressClass {
@@ -33,6 +60,13 @@ pub enum AddressClass {
     /// (Documentation ranges count as public: they are not routable, so
     /// allowing them grants nothing.)
     Public,
+    /// An address a VPN or proxy program on this device or in the router
+    /// made up for a name ("fake IP": Clash and mihomo, sing-box, Xray,
+    /// Surge). No machine has it: the program takes the connection and makes
+    /// it by the name, elsewhere. With such a program every name leads here,
+    /// so refusing these addresses would shut its users out of every
+    /// service.
+    MadeUp,
     /// Private, loopback, link-local, unique-local, shared (CGNAT) and
     /// similar: only the person's own configured server may use them.
     Local,
@@ -54,6 +88,11 @@ fn classify_v4(ip: Ipv4Addr) -> AddressClass {
     if ip.is_unspecified() || ip.is_broadcast() || ip.is_multicast() || a >= 240 {
         return AddressClass::Forbidden;
     }
+    // Set aside for benchmarking (RFC 2544), so no network uses it: the range
+    // the fake-IP programs take their addresses from.
+    if a == 198 && (18..20).contains(&b) {
+        return AddressClass::MadeUp;
+    }
     let local = a == 0 // "this network"
         || a == 10
         || a == 127
@@ -61,8 +100,7 @@ fn classify_v4(ip: Ipv4Addr) -> AddressClass {
         || (a == 169 && b == 254) // link-local, cloud metadata
         || (a == 172 && (16..32).contains(&b))
         || (a == 192 && b == 168)
-        || (a == 192 && b == 0 && c == 0) // IETF protocol assignments
-        || (a == 198 && (18..20).contains(&b)); // benchmarking
+        || (a == 192 && b == 0 && c == 0); // IETF protocol assignments
     if local {
         AddressClass::Local
     } else {
@@ -83,8 +121,10 @@ fn classify_v6(ip: Ipv6Addr) -> AddressClass {
         let [.., a, b, c, d] = ip.octets();
         return classify_v4(Ipv4Addr::new(a, b, c, d));
     }
-    // NAT64 well-known prefix 64:ff9b::/96 embeds an IPv4 address.
-    if segments[..6] == [0x64, 0xff9b, 0, 0, 0, 0] {
+    // NAT64 embeds an IPv4 address: the well-known prefix 64:ff9b::/96, and a
+    // network's own under 64:ff9b:1::/48 (RFC 8215), used with 96 bits too.
+    // IPv6-only networks reach every IPv4 service this way.
+    if segments[..6] == [0x64, 0xff9b, 0, 0, 0, 0] || segments[..3] == [0x64, 0xff9b, 1] {
         let [.., a, b, c, d] = ip.octets();
         return classify_v4(Ipv4Addr::new(a, b, c, d));
     }
@@ -93,10 +133,15 @@ fn classify_v6(ip: Ipv6Addr) -> AddressClass {
         let o = ip.octets();
         return classify_v4(Ipv4Addr::new(o[2], o[3], o[4], o[5]));
     }
-    let local = (segments[0] & 0xfe00) == 0xfc00 // unique local fc00::/7
+    // The fake-IP programs' IPv6 addresses: fc00::/18 (sing-box, Xray), in the
+    // half of the unique local range that no network may use yet (RFC 4193),
+    // and the prefix mihomo's and sing-box's own configurations give.
+    if (segments[0] & 0xff00) == 0xfc00 || segments[..3] == [0xfdfe, 0xdcba, 0x9876] {
+        return AddressClass::MadeUp;
+    }
+    let local = (segments[0] & 0xff00) == 0xfd00 // unique local fd00::/8
         || (segments[0] & 0xffc0) == 0xfe80 // link-local fe80::/10
         || (segments[0] & 0xffc0) == 0xfec0 // site-local (deprecated)
-        || segments[..3] == [0x64, 0xff9b, 1] // local-use NAT64 64:ff9b:1::/48
         || segments[..2] == [0x2001, 0] // Teredo tunnels
         || segments[..4] == [0x100, 0, 0, 0]; // discard-only 100::/64
     if local {
@@ -137,9 +182,14 @@ mod tests {
             "100.64.0.1",
             "0.1.2.3",
             "192.0.0.8",
-            "198.18.0.1",
         ] {
             assert_eq!(class(local), AddressClass::Local, "{local}");
+        }
+        for made_up in ["198.18.0.1", "198.18.0.37", "198.19.255.254"] {
+            assert_eq!(class(made_up), AddressClass::MadeUp, "{made_up}");
+        }
+        for beside in ["198.17.255.255", "198.20.0.1"] {
+            assert_eq!(class(beside), AddressClass::Public, "{beside}");
         }
         for forbidden in ["0.0.0.0", "255.255.255.255", "224.0.0.1", "240.0.0.1"] {
             assert_eq!(class(forbidden), AddressClass::Forbidden, "{forbidden}");
@@ -152,6 +202,8 @@ mod tests {
             "2606:4700::1111",
             "2001:4860:4860::8888",
             "64:ff9b::808:808",
+            "64:ff9b:1::808:808",
+            "64:ff9b:1:fffe::808:808",
             "2002:808:808::1",
         ] {
             assert_eq!(class(public), AddressClass::Public, "{public}");
@@ -167,8 +219,18 @@ mod tests {
             "2002:7f00:1::1",
             "2001:0:4136:e378::1",
             "64:ff9b:1::1",
+            "64:ff9b:1::a00:1",
+            "fdfe:dcba:9877::1",
         ] {
             assert_eq!(class(local), AddressClass::Local, "{local}");
+        }
+        for made_up in [
+            "fc00::1",
+            "fc00:3fff::9",
+            "fdfe:dcba:9876::12",
+            "::ffff:198.18.0.9",
+        ] {
+            assert_eq!(class(made_up), AddressClass::MadeUp, "{made_up}");
         }
         for forbidden in ["::", "ff02::1", "::ffff:0.0.0.0"] {
             assert_eq!(class(forbidden), AddressClass::Forbidden, "{forbidden}");

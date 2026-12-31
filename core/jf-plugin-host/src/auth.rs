@@ -138,6 +138,9 @@ impl PluginHost {
         if !plugin.manifest.auth.contains(&kind) {
             return Err(CallError::NotDeclared(format!("auth kind {kind}")));
         }
+        // Whoever turned their proxy or VPN on to sign in does not meet an
+        // answer from before.
+        self.inner.options.proxies.forget();
         let (owner, pending) = match plugin.services.active() {
             Some(active) if !adding => (Some(active), false),
             _ => (Some(plugin.services.add_pending()), true),

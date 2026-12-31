@@ -81,6 +81,12 @@ impl Allowlist {
         None
     }
 
+    /// The hosts of the servers the person configured, which may be on the
+    /// local network whatever their names say.
+    pub fn own_hosts(&self) -> Vec<String> {
+        self.user.iter().map(|o| o.host.clone()).collect()
+    }
+
     /// Whether nothing at all is allowed.
     pub fn is_empty(&self) -> bool {
         self.user.is_empty() && self.fixed.is_empty()
@@ -141,6 +147,7 @@ mod tests {
         assert_eq!(check(&list, "https://192.168.1.20:4533/"), None, "other scheme");
         assert_eq!(check(&list, "http://192.168.1.20:4534/"), None, "other port");
         assert_eq!(check(&list, "http://192.168.1.21:4533/"), None, "other host");
+        assert_eq!(list.own_hosts(), ["192.168.1.20"]);
     }
 
     #[test]
@@ -168,7 +175,7 @@ mod tests {
             json!({ "server_url": "file:///etc" }),
         ] {
             let list = Allowlist::new(&[AllowRule::Setting("server_url".into())], &settings);
-            assert!(list.is_empty(), "{settings}");
+            assert!(list.is_empty() && list.own_hosts().is_empty(), "{settings}");
         }
     }
 }

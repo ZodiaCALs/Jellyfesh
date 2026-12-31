@@ -2546,6 +2546,7 @@ dependencies = [
  "jf-licence",
  "jf-lyrics",
  "jf-models",
+ "jf-net",
  "jf-palette",
  "jf-plugin-host",
  "jf-radio",
@@ -2557,8 +2558,6 @@ dependencies = [
  "jf-window",
  "keyring",
  "lofty",
- "rustls",
- "rustls-native-certs",
  "semver",
  "serde",
  "serde_json",
@@ -2598,11 +2597,10 @@ dependencies = [
  "crossbeam-channel",
  "flacenc",
  "hound",
+ "jf-net",
  "parking_lot",
  "ringbuf",
  "rubato",
- "rustls",
- "rustls-native-certs",
  "serde",
  "serde_json",
  "symphonia",
@@ -2713,14 +2711,28 @@ dependencies = [
 name = "jf-models"
 version = "0.1.2"
 dependencies = [
- "rustls",
- "rustls-native-certs",
+ "jf-net",
  "sha1",
  "sha2 0.11.1",
  "tempfile",
  "thiserror 2.0.21",
  "tracing",
  "ureq",
+]
+
+[[package]]
+name = "jf-net"
+version = "0.1.2"
+dependencies = [
+ "crossbeam-channel",
+ "jf-net",
+ "parking_lot",
+ "rustls",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tracing",
+ "ureq",
+ "url",
 ]
 
 [[package]]
@@ -2787,10 +2799,10 @@ dependencies = [
  "crossbeam-channel",
  "getrandom 0.4.3",
  "hmac",
+ "jf-net",
  "jf-plugin-model",
  "parking_lot",
  "rsa",
- "rustls",
  "serde",
  "serde_json",
  "sha2 0.11.1",
@@ -2848,6 +2860,7 @@ dependencies = [
 name = "jf-plugin-testkit"
 version = "0.1.2"
 dependencies = [
+ "jf-net",
  "jf-plugin-build",
  "jf-plugin-host",
  "serde_json",
