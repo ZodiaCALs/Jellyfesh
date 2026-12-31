@@ -3406,4 +3406,16 @@
   <data name="Update_ViewRelease.Content" xml:space="preserve">
     <value>檢視版本</value>
   </data>
+  <data name="Window_Close" xml:space="preserve">
+    <value>關閉</value>
+  </data>
+  <data name="Window_Maximise" xml:space="preserve">
+    <value>最大化</value>
+  </data>
+  <data name="Window_Minimise" xml:space="preserve">
+    <value>最小化</value>
+  </data>
+  <data name="Window_Restore" xml:space="preserve">
+    <value>往下還原</value>
+  </data>
 </root>

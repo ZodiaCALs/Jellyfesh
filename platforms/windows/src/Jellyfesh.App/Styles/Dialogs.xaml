@@ -105,7 +105,7 @@
                             </VisualStateGroup>
                         </VisualStateManager.VisualStateGroups>
                         <Grid x:Name="LayoutRoot" Visibility="Collapsed">
-                            <Rectangle x:Name="SmokeLayerBackground" Fill="{ThemeResource JfScrim}" />
+                            <Rectangle x:Name="SmokeLayerBackground" th:WindowCorners.Follow="True" Fill="{ThemeResource JfScrim}" />
                             <Border
                                 x:Name="BackgroundElement"
                                 MinWidth="320"

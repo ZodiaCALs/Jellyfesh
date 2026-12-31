@@ -23,6 +23,8 @@
                                       and Refresh)
       JfPlaceActionStyle      36 15   beside the places in the top bar and in the icon rail (Open Files…)
       JfHeartCircleStyle      32 13   the heart in rows and in the player bar
+      JfWindowCircleStyle     32 12   the window's own in the title bar (JfWindowCloseStyle: Close, Windows'
+                                      red under the pointer)
       JfSmallTransportStyle   32 13   the mini player's previous and next
       JfSmallCircleStyle      28 13   in rows, cards and notices, and what closes a small window
       JfPlayCircleStyle       54      play on the stage, filled with the accent (JfBarPlayCircleStyle, 44)
@@ -544,6 +546,57 @@
         <Setter Property="Background" Value="{ThemeResource JfMistSurface}" />
         <Setter Property="BorderBrush" Value="{ThemeResource JfGlassEdge}" />
         <Setter Property="BorderThickness" Value="1" />
+    </Style>
+
+    <!--
+        Minimise and Maximise in the window's title bar (Views/CaptionButtons): without a surface at rest, as
+        Windows' own. The frame says when the pointer is on one, not XAML.
+    -->
+    <Style x:Key="JfWindowCircleStyle" TargetType="Button" BasedOn="{StaticResource JfBarCircleStyle}">
+        <Setter Property="Width" Value="32" />
+        <Setter Property="Height" Value="32" />
+        <Setter Property="controls:StrokeIcon.Drawing" Value="12" />
+        <Setter Property="Foreground" Value="{ThemeResource JfInk90}" />
+    </Style>
+
+    <!-- Close: the red Windows gives it (#C42B1C, white on it) under the pointer. -->
+    <Style x:Key="JfWindowCloseStyle" TargetType="Button" BasedOn="{StaticResource JfWindowCircleStyle}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid x:Name="Root" RenderTransformOrigin="0.5,0.5">
+                        <Grid.RenderTransform>
+                            <ScaleTransform x:Name="Scale" />
+                        </Grid.RenderTransform>
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="Over.Opacity" Value="1" />
+                                        <Setter Target="Content.Foreground" Value="White" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="Over.Opacity" Value="0.9" />
+                                        <Setter Target="Content.Foreground" Value="White" />
+                                        <Setter Target="Scale.ScaleX" Value="0.92" />
+                                        <Setter Target="Scale.ScaleY" Value="0.92" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Disabled" />
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <Grid x:Name="Shape" CornerRadius="{TemplateBinding CornerRadius}">
+                            <Border x:Name="Over" Background="#C42B1C" Opacity="0" />
+                            <ContentPresenter x:Name="Content" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" Foreground="{TemplateBinding Foreground}" />
+                        </Grid>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
     <!-- Open Files…, Back and Refresh in the top bar, Open Files… in the icon rail: beside the places (Styles/Places.xaml), on the same glass and without a surface of their own. -->

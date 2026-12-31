@@ -3406,4 +3406,16 @@
   <data name="Update_ViewRelease.Content" xml:space="preserve">
     <value>View Release</value>
   </data>
+  <data name="Window_Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="Window_Maximise" xml:space="preserve">
+    <value>Maximise</value>
+  </data>
+  <data name="Window_Minimise" xml:space="preserve">
+    <value>Minimise</value>
+  </data>
+  <data name="Window_Restore" xml:space="preserve">
+    <value>Restore</value>
+  </data>
 </root>

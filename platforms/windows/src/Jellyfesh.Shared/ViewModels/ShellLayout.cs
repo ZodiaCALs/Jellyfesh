@@ -51,8 +51,8 @@ public sealed record ShellLayout(ShellPlaces Places, bool Bar, bool VolumeLine, 
     /// <summary>The icon rail's column: the same panel, 68 wide.</summary>
     public const double RailColumn = 80;
 
-    /// <summary>The title bar's row, as high as Windows' taller caption buttons.</summary>
-    public const double TitleBar = 48;
+    /// <summary>The title bar's row, as high as the top bar: its round buttons are as far from the window's edges as the panels.</summary>
+    public const double TitleBar = 56;
 
     /// <summary>The top bar, 12 epx (s3) from the window's edges.</summary>
     public const double TopBarHeight = 56;

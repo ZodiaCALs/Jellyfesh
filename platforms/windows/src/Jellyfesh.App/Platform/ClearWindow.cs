@@ -7,12 +7,12 @@ using WinRT.Interop;
 namespace Jellyfesh.App.Platform;
 
 /// <summary>
-/// A window that is only what its content draws (the mini player and its tab, ADR-0049): no frame, no
-/// shadow, and clear wherever the content draws nothing, so that the content gives it its outline, with
-/// smooth edges. WinUI leaves the content's background clear once the window has a system backdrop, here
-/// one that draws nothing; behind it is the window's own surface, which is painted with GDI's black, whose
-/// alpha is 0, and Windows' compositor blends by that alpha as soon as the window asks for blur (of an
-/// empty region: none is drawn).
+/// A window that is only what its content draws (the mini player and its tab, ADR-0049; the main window is
+/// one too, RoundFrame): no frame, no shadow, and clear wherever the content draws nothing, so that the
+/// content gives it its outline, with smooth edges. WinUI leaves the content's background clear once the
+/// window has a system backdrop, here one that draws nothing; behind it is the window's own surface, which
+/// is painted with GDI's black, whose alpha is 0, and Windows' compositor blends by that alpha as soon as
+/// the window asks for blur (of an empty region: none is drawn).
 /// </summary>
 internal static unsafe partial class ClearWindow
 {
@@ -40,28 +40,37 @@ internal static unsafe partial class ClearWindow
         Win32.SetWindowLongPtr(hwnd, Win32.GWL_EXSTYLE, Win32.GetWindowLongPtr(hwnd, Win32.GWL_EXSTYLE) | NoActivate);
         Win32.SetWindowSubclass(hwnd, &OnMessage, 2, 0);
         window.Closed += (_, _) => Win32.RemoveWindowSubclass(hwnd, &OnMessage, 2);
-        Compose(hwnd);
-        SetWindowPos(hwnd, 0, 0, 0, 0, 0, FrameChanged | NoMove | NoSize | NoOrder | NoActivation);
-        InvalidateRect(hwnd, 0, true);
+        Compose(hwnd, clear: true);
+        Win32.SetWindowPos(hwnd, 0, 0, 0, 0, 0, Win32.SWP_FRAMECHANGED | Win32.SWP_NOMOVE | Win32.SWP_NOSIZE | Win32.SWP_NOZORDER | Win32.SWP_NOACTIVATE);
+        Win32.InvalidateRect(hwnd, 0, true);
     }
 
     private const nint NoActivate = 0x08000000;
-    private const uint NoSize = 0x0001;
-    private const uint NoMove = 0x0002;
-    private const uint NoOrder = 0x0004;
-    private const uint NoActivation = 0x0010;
-    private const uint FrameChanged = 0x0020;
 
-    private static void Compose(nint hwnd)
+    /// <summary>
+    /// Has Windows' compositor blend the window by its own alpha and draw no frame, shadow or corners for it, or
+    /// (<paramref name="clear"/> false) draw it as any window. Whether it does as it was asked.
+    /// </summary>
+    public static bool Compose(nint hwnd, bool clear)
     {
-        var (off, square, none) = (1, 1, unchecked((int)0xFFFFFFFE));
-        DwmSetWindowAttribute(hwnd, NoFrameRendering, ref off, sizeof(int)); // no shadow of the rectangle
-        DwmSetWindowAttribute(hwnd, CornerPreference, ref square, sizeof(int)); // Windows 11's own corners and edge
-        DwmSetWindowAttribute(hwnd, BorderColor, ref none, sizeof(int));
+        var (frame, corners, edge) = clear ? (1, 1, unchecked((int)0xFFFFFFFE)) : (0, 0, -1);
+        DwmSetWindowAttribute(hwnd, NoFrameRendering, ref frame, sizeof(int)); // no shadow of the rectangle
+        DwmSetWindowAttribute(hwnd, CornerPreference, ref corners, sizeof(int)); // Windows 11's own corners and edge
+        DwmSetWindowAttribute(hwnd, BorderColor, ref edge, sizeof(int));
         var nothing = CreateRectRgn(-2, -2, -1, -1);
-        var blur = new BlurBehind { Flags = 3, Enable = 1, Region = nothing };
-        DwmEnableBlurBehindWindow(hwnd, ref blur);
+        var blur = new BlurBehind { Flags = 3, Enable = clear ? 1 : 0, Region = nothing };
+        var done = DwmEnableBlurBehindWindow(hwnd, ref blur);
         DeleteObject(nothing);
+        return done >= 0;
+    }
+
+    /// <summary>Clears the window's own surface, behind its content.</summary>
+    public static void Erase(nint hwnd, nint context)
+    {
+        if (Win32.GetClientRect(hwnd, out var all))
+        {
+            FillRect(context, ref all, GetStockObject(BlackBrush));
+        }
     }
 
     [UnmanagedCallersOnly]
@@ -69,8 +78,8 @@ internal static unsafe partial class ClearWindow
     {
         switch (message)
         {
-            case EraseBackground when GetClientRect(hwnd, out var all):
-                FillRect(wParam, ref all, GetStockObject(BlackBrush));
+            case EraseBackground:
+                Erase(hwnd, wParam);
                 return 1;
             case FrameSize or FramePaint:
                 return 0; // no frame: the content reaches the window's edges (a tool window keeps 3 px of one otherwise)
@@ -83,7 +92,7 @@ internal static unsafe partial class ClearWindow
                 ((MinMax*)lParam)->LeastTrackHeight = 1;
                 return result;
             case CompositionChanged:
-                Compose(hwnd);
+                Compose(hwnd, clear: true);
                 break;
             case DisplayChange or SettingChange:
                 try
@@ -105,20 +114,11 @@ internal static unsafe partial class ClearWindow
     /// A system backdrop that draws nothing, whatever the theme and whether its window is the active one: what
     /// WinUI does by itself when one of them changes fails for a window without a backdrop of WinUI's.
     /// </summary>
-    private sealed partial class NoBackdrop : SystemBackdrop
+    internal sealed partial class NoBackdrop : SystemBackdrop
     {
         protected override void OnDefaultSystemBackdropConfigurationChanged(ICompositionSupportsSystemBackdrop target, XamlRoot xamlRoot)
         {
         }
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct Bounds
-    {
-        public int Left;
-        public int Top;
-        public int Right;
-        public int Bottom;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -163,17 +163,5 @@ internal static unsafe partial class ClearWindow
     private static partial nint GetStockObject(int index);
 
     [LibraryImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool GetClientRect(nint window, out Bounds bounds);
-
-    [LibraryImport("user32.dll")]
-    private static partial int FillRect(nint context, ref Bounds bounds, nint brush);
-
-    [LibraryImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool SetWindowPos(nint window, nint after, int x, int y, int width, int height, uint flags);
-
-    [LibraryImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool InvalidateRect(nint window, nint bounds, [MarshalAs(UnmanagedType.Bool)] bool erase);
+    private static partial int FillRect(nint context, ref Win32.Bounds bounds, nint brush);
 }

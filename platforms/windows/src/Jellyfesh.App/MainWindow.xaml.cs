@@ -80,7 +80,8 @@ public sealed partial class MainWindow : Window, IShortcutWindow
 
     private readonly AppViewModel _vm;
     private readonly ShellPlatform _platform;
-    private readonly BackdropController _backdrop;
+    private readonly GlassController _glass;
+    private readonly RoundFrame _frame;
     private readonly UISettings _ui = new();
     private readonly AccessibilitySettings _accessibility = new();
     private readonly DispatcherQueueTimer _noticeTimer;
@@ -229,12 +230,13 @@ public sealed partial class MainWindow : Window, IShortcutWindow
 
 
         Title = "Jellyfesh";
+        _frame = new RoundFrame(this) { Radius = WindowOutline.Radius(TokenValues.Number("Radius.2xl")) };
+        _frame.Changed += ShowFrame;
+        WindowButtons.Follow(_frame);
         Optional("the title bar", () =>
         {
-            ExtendsContentIntoTitleBar = true;
-            SetTitleBar(AppTitleBar);
-            AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall; // its buttons as high as ours beside them
-            _regions = new TitleRegions(this, Root, TitleParts);
+            _frame.Use(own: !_accessibility.HighContrast);
+            _regions = new TitleRegions(this, Root, _frame, () => AppTitleBar.Height, TitleParts, () => WindowButtons.Places(Root));
         });
         NowPlaying.TopInset = ShellLayout.TitleBar;
         _pageEdges = EdgeFade.TryCreate(PageEdges, Field);
@@ -244,9 +246,8 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         Optional("placing the window", PlaceWindow);
         ContentFrame.NavigationFailed += OnNavigationFailed;
 
-        Startup.Step("the window's material");
-        _backdrop = new BackdropController(this);
-        _backdrop.Changed += ApplyMaterial;
+        Startup.Step("the glass");
+        _glass = new GlassController(queue);
         _noticeTimer = queue.CreateTimer();
         _noticeTimer.IsRepeating = false;
         _noticeTimer.Tick += (_, _) =>
@@ -288,7 +289,9 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         VisibilityChanged += OnVisibilityChanged;
         Activated += (_, args) =>
         {
-            if (args.WindowActivationState == WindowActivationState.Deactivated)
+            var active = args.WindowActivationState != WindowActivationState.Deactivated;
+            WindowButtons.ShowActive(active);
+            if (!active)
             {
                 _vm.Services.Recorder.Stop(); // a row that listened for a key
             }
@@ -305,8 +308,8 @@ public sealed partial class MainWindow : Window, IShortcutWindow
             $"timing: reading the core's snapshot: {_vm.Services.Hub.SnapshotTook.TotalMilliseconds:F0} ms on the thread pool while the window was built, of which the window waited {_vm.Services.Hub.SnapshotWaited.TotalMilliseconds:F0} ms"));
         Startup.Step("the system's colours and animation setting");
         Optional("the system's colours and animation setting", ReadSystemPreferences);
-        Startup.Step("the window's material and the theme");
-        _backdrop.Refresh();
+        Startup.Step("the glass and the theme");
+        _glass.Refresh();
         Startup.Step("the Windows parts");
 
         // The Windows parts: each that fails is logged and left out, and the window opens without it.
@@ -334,10 +337,19 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         {
             CompositionTarget.Rendering -= OnFirstFrame;
             Startup.MarkFirstFrame();
+            Optional("the window's shadow", _frame.ShowShadow);
             queue.TryEnqueue(DispatcherQueuePriority.Low, StartWindowsParts);
         }
 
         Root.Loaded += (_, _) => Startup.Step("the window's content is loaded");
+        Root.Loaded += (_, _) =>
+        {
+            // WinUI finds something for the first focus only in a window whose title bar is its own.
+            if (FocusManager.GetFocusedElement(Root.XamlRoot) is null)
+            {
+                (ContentFrame.Content as JfPage)?.TakeFocus();
+            }
+        };
         Root.Loaded += (_, _) => Root.XamlRoot.Changed += (_, _) =>
         {
             // Another display, another scale.
@@ -389,7 +401,7 @@ public sealed partial class MainWindow : Window, IShortcutWindow
     }
 
     /// <summary>The system keeps glass solid (transparency effects off, battery saver, high contrast): Settings says menus stay solid.</summary>
-    public bool SystemSolidGlass => _backdrop.IsSystemSolid;
+    public bool SystemSolidGlass => _glass.IsSystemSolid;
 
     /// <summary>Where this device kept its own choices (the Panel Material before the core held it, moved to the core once); null keeps them in memory.</summary>
     private static string? DevicePreferencesFile()
@@ -951,6 +963,13 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         await SmokeTest.FramesAsync(2);
     }
 
+    /// <summary>The window's frame, its buttons and its regions, for the smoke test.</summary>
+    internal RoundFrame Frame => _frame;
+
+    internal CaptionButtons ButtonsForSmokeTest => WindowButtons;
+
+    internal int RegionsPutBack => _regions?.PutBack ?? 0;
+
     /// <summary>The top bar while it stands in the title bar's place, and the place shown, for the smoke test.</summary>
     internal TopBar? ShownTopBar => BarShows ? _bar : null;
 
@@ -1141,6 +1160,14 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         Startup.Step("the theme");
         var dark = _vm.Appearance == Core.Appearance.Dark;
         Root.RequestedTheme = dark ? ElementTheme.Dark : ElementTheme.Light;
+        Optional("the window's frame", () =>
+        {
+            _frame.Dark = dark;
+            if (_frame.IsOwn == _accessibility.HighContrast)
+            {
+                _frame.Use(own: !_accessibility.HighContrast); // high contrast has Windows' own frame and buttons
+            }
+        });
         if (_desktopLyrics is { } lyrics)
         {
             lyrics.Theme = Root.RequestedTheme;
@@ -1158,7 +1185,7 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         _themeApplied = true;
         ThemeBrushes.SetTransparency(LookRules.GlassTransparency(_vm.Look, _vm.Settings.Transparency));
         ThemeBrushes.SetPanelMaterial(_vm.Settings.PanelMaterial); // menus and popovers (v0.0.10)
-        _backdrop.SetReduceEffects(_vm.Settings.ReduceEffects);
+        _glass.SetReduceEffects(_vm.Settings.ReduceEffects);
         Optional("the window icon", () => _shell?.SetIcon(_vm.AppIcon));
         if (_vm.AppIcon != _appliedIcon)
         {
@@ -1176,12 +1203,23 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         NowPlaying.ApplyTheme();
     }
 
-    private void ApplyMaterial()
+    /// <summary>
+    /// The window's corners as they are now: round while it stands free, square while it is maximised or
+    /// snapped, or with Windows' own frame. Everything the window shows is cut to them, and what is in a corner
+    /// keeps clear of it.
+    /// </summary>
+    private void ShowFrame()
     {
-        // Mica shows through a transparent root; without it the window shows the field's high sky.
-        Root.Background = _backdrop.HasMica ? null : (Brush)Application.Current.Resources["JfSkyHigh"];
+        var corners = new CornerRadius(_frame.Shown);
+        Root.CornerRadius = corners;
+        WindowEdge.CornerRadius = corners;
+        WindowEdge.Visibility = Bind.Visible(_frame is { IsOwn: true, IsMaximised: false });
+        WindowButtons.Visibility = Bind.Visible(_frame.IsOwn);
+        WindowCorners.Show(_frame.Shown);
+        ApplyTitleBar();
     }
 
+    /// <summary>The colours of Windows' own buttons, which are there with its own frame.</summary>
     private void ApplyCaptionButtons(bool dark)
     {
         var bar = AppWindow.TitleBar;
@@ -1492,8 +1530,8 @@ public sealed partial class MainWindow : Window, IShortcutWindow
     private bool BarShows => _layout.Places == ShellPlaces.TopBar && !_nowPlayingOpen;
 
     /// <summary>
-    /// The title bar, or the top bar in its place: how high the strip is that moves the window, how much
-    /// room Windows' caption buttons take at its end, and where the notices stand.
+    /// The title bar, or the top bar in its place: how high the strip is that moves the window, where the
+    /// window's buttons are and how much room they take at its end, and where the notices stand.
     /// </summary>
     private void ApplyTitleBar()
     {
@@ -1506,9 +1544,12 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         BarHost.Visibility = Bind.Visible(_layout.Places == ShellPlaces.TopBar);
         TitleBarRow.Visibility = Bind.Visible(!bar);
         AppTitleBar.Height = bar ? _layout.Strip : ShellLayout.TitleBar;
+        var middle = bar ? ShellLayout.S3 + (ShellLayout.TopBarHeight / 2) : ShellLayout.TitleBar / 2;
+        WindowButtons.Place(AppTitleBar.Height, middle, _frame.Shown);
+        BackButton.Margin = new Thickness(WindowOutline.ButtonInset(_frame.Shown, TopBarFit.Circle, middle), 0, 0, 0);
         var caption = CaptionRoom();
         CaptionColumn.Width = new GridLength(caption);
-        BarHost.Margin = new Thickness(ShellLayout.S3, ShellLayout.S3, caption + 8, 0);
+        BarHost.Margin = new Thickness(ShellLayout.S3, ShellLayout.S3, caption + ShellLayout.S3, 0);
         PlaceNotices(bar, caption);
         _regions?.Changed();
     }
@@ -1547,9 +1588,14 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         return bar;
     }
 
-    /// <summary>What Windows' caption buttons take at the title bar's end, in epx.</summary>
+    /// <summary>What the window's buttons take at the title bar's end, in epx.</summary>
     private double CaptionRoom()
     {
+        if (_frame.IsOwn)
+        {
+            return WindowButtons.Room;
+        }
+
         var room = 138.0;
         Optional("the caption buttons' room", () =>
         {
@@ -1577,7 +1623,7 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         var end = caption + 60;
         var (left, right) = _layout.Phone ? (start, end) : (Math.Max(start, end), Math.Max(start, end));
         var below = bar || width - left - right < 240;
-        Notices.Margin = below ? new Thickness(16, (bar ? _layout.Strip : ShellLayout.TitleBar) + ShellLayout.S3, 16, 0) : new Thickness(left, 5, right, 0);
+        Notices.Margin = below ? new Thickness(16, (bar ? _layout.Strip : ShellLayout.TitleBar) + ShellLayout.S3, 16, 0) : new Thickness(left, 8, right, 0);
     }
 
     private void OnNoticesSizeChanged(object sender, SizeChangedEventArgs e) => _regions?.Changed();
@@ -1927,6 +1973,7 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         Optional("closing the network notifications", () => _network?.Dispose());
         Optional("closing the taskbar buttons", () => _shell?.Dispose());
         _vm.Dispose(); // saves the session and shuts the core down
+        Optional("closing the window's frame", _frame.Dispose);
         AppLog.Write("shut down");
     }
 }

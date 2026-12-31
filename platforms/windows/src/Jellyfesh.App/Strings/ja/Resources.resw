@@ -3406,4 +3406,16 @@
   <data name="Update_ViewRelease.Content" xml:space="preserve">
     <value>リリースを表示</value>
   </data>
+  <data name="Window_Close" xml:space="preserve">
+    <value>閉じる</value>
+  </data>
+  <data name="Window_Maximise" xml:space="preserve">
+    <value>最大化</value>
+  </data>
+  <data name="Window_Minimise" xml:space="preserve">
+    <value>最小化</value>
+  </data>
+  <data name="Window_Restore" xml:space="preserve">
+    <value>元に戻す</value>
+  </data>
 </root>

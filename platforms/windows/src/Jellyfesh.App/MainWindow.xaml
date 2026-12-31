@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    The shell: one layout, Jellyfesh Web's (ADR-0023, docs/ui.md "Navigation"). The Luminous field with
-    four glows at the artwork's hue behind everything, under the title bar too, whose caption buttons are
-    Windows' own. From 761 epx wide the places are where Settings › Appearance › Layout has them
+    The shell: one layout, Jellyfesh Web's (ADR-0023, docs/ui.md "Navigation"). The window is only what is
+    drawn here (Platform/RoundFrame): its content's round corners are the window's, concentric with those of
+    the panels in it. The Luminous field with four glows at the artwork's hue behind everything, under the
+    title bar too. From 761 epx wide the places are where Settings › Appearance › Layout has them
     (ADR-0050): the floating sidebar panel (the wordmark, the library's places, a separator, Search and
     Sources; Open Files… and Settings at its foot), the same panel narrowed to icons (Icon Rail), or a
     floating bar in the title bar's place (Views/TopBar); up to 760 epx the phone layout's tab bar (Home,
@@ -39,7 +40,7 @@
         <ContentPresenter x:Name="BarHost" VerticalAlignment="Top" Canvas.ZIndex="1" Visibility="Collapsed" />
 
         <!-- Below the title bar, or below the top bar in its place (ShellLayout.Strip). -->
-        <Grid x:Name="ShellGrid" Margin="0,48,0,0">
+        <Grid x:Name="ShellGrid" Margin="0,56,0,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition x:Name="SidebarColumn" Width="248" />
                 <ColumnDefinition Width="*" />
@@ -54,7 +55,7 @@
                 edges too, so it is over them. As the icon rail the same panel is 68
                 wide: the mark alone, and circles with the names in their tooltips (MainWindow.ShapePanel).
             -->
-            <Grid x:Name="Sidebar" Margin="12,4,0,12" Canvas.ZIndex="1">
+            <Grid x:Name="Sidebar" Margin="12,0,0,12" Canvas.ZIndex="1">
                 <controls:GlassShadow Level="1" Radius="{th:Token Key=Radius.2xl}" />
                 <Border x:Name="SidebarSurface" Background="{ThemeResource JfGlassMist}" BorderBrush="{ThemeResource JfGlassEdge}" BorderThickness="1" CornerRadius="{th:Token Key=Radius.2xl, Kind=Corner}" />
                 <Grid x:Name="PanelBody" Padding="12,20,12,12">
@@ -157,22 +158,22 @@
         <!--
             The title bar: the way back, Jellyfesh's name in the phone layout (the sidebar's wordmark says
             it otherwise), and the page's Refresh (ADR-0044; a ring while the core reloads the page) before
-            Windows' caption buttons. The rest of it moves the window (Window.SetTitleBar, TitleRegions). It
-            has no fill, so what is under it shows and takes the pointer where the top bar has its place.
+            the window's own buttons. The rest of it moves the window (TitleRegions). It has no fill, so
+            what is under it shows and takes the pointer where the top bar has its place.
         -->
-        <Grid x:Name="AppTitleBar" Height="48" VerticalAlignment="Top" Canvas.ZIndex="2">
-            <Grid x:Name="TitleBarRow" Height="48" VerticalAlignment="Top">
+        <Grid x:Name="AppTitleBar" Height="56" VerticalAlignment="Top" Canvas.ZIndex="2">
+            <Grid x:Name="TitleBarRow" Height="56" VerticalAlignment="Top">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition x:Name="CaptionColumn" Width="138" />
+                    <ColumnDefinition x:Name="CaptionColumn" Width="116" />
                 </Grid.ColumnDefinitions>
                 <Button
                     x:Name="BackButton"
                     x:Uid="TitleBar_Back"
-                    Margin="8,0,0,0"
+                    Margin="12,0,0,0"
                     AutomationProperties.Name="Back"
                     Click="OnBackClick"
                     Style="{StaticResource JfPageCircleStyle}"
@@ -212,5 +213,9 @@
             <views:NoticePanel x:Name="GatheringNotice" />
             <views:NoticePanel x:Name="Notice" />
         </StackPanel>
+
+        <!-- Minimise, Maximise and Close, over Now Playing too; and over everything the window's one thin edge, as the panels have. -->
+        <views:CaptionButtons x:Name="WindowButtons" Height="56" Canvas.ZIndex="3" />
+        <Border x:Name="WindowEdge" BorderBrush="{ThemeResource JfGlassEdge}" BorderThickness="1" Canvas.ZIndex="12" IsHitTestVisible="False" />
     </Grid>
 </Window>
