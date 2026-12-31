@@ -147,6 +147,10 @@ internal static unsafe partial class Native
 
     [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial nint jf_core_library_revisions(CoreHandle core, string argsJson);
+
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial nint jf_core_set_store_entitlement(CoreHandle core, string argsJson);
 
     [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]

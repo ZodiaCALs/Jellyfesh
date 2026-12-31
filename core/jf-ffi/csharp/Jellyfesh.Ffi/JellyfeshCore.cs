@@ -253,6 +253,12 @@ public sealed class JellyfeshCore : IDisposable
     public LibraryStats Stats() =>
         Query(Native.jf_core_stats, NoArguments, JellyfeshJsonContext.Default.LibraryStats)!;
 
+    /// <summary>When each part of the library last changed: what a list reads again after a
+    /// LibraryChanged event, and what it need not (a song played changes the plays alone).
+    /// Answered at once, never behind a query.</summary>
+    public LibraryRevisions LibraryRevisions() =>
+        Query(Native.jf_core_library_revisions, NoArguments, JellyfeshJsonContext.Default.LibraryRevisions)!;
+
     /// <summary>What the app's store says about Jellyfesh Pro, after the store glue verified it
     /// (StoreContext licences). Send it at start and on every change; the Pro slice follows.</summary>
     public void SetStoreEntitlement(StoreEntitlement entitlement) =>

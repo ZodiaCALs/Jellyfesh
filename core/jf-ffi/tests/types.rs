@@ -73,6 +73,7 @@ fn query_results_and_arguments_convert_both_ways() {
         artists: vec![common::artist()],
     });
     check::<jf::LibraryStats, LibraryStats>(common::stats());
+    check::<jf::LibraryRevisions, LibraryRevisions>(common::library_revisions());
     check::<jf::TrackRow, TrackRow>(common::track_row());
     check::<jf::TrackRow, TrackRow>(common::source_track_row());
     check::<jf::PlaylistSummary, PlaylistSummary>(common::playlist());
@@ -805,6 +806,10 @@ fn contract() -> String {
         }),
     );
     add("LibraryStats", &LibraryStats::from(common::stats()));
+    add(
+        "LibraryRevisions",
+        &LibraryRevisions::from(common::library_revisions()),
+    );
     add("TrackRow", &TrackRow::from(common::track_row()));
     add("TrackRow", &TrackRow::from(common::source_track_row()));
     add("PlaylistSummary", &PlaylistSummary::from(common::playlist()));

@@ -2133,6 +2133,22 @@ pub struct TrackQuery {
     pub artist_id: Option<i64>,
 }
 
+/// When each part of the library last changed, as the library revision that change made: what a
+/// list reads again after a `LibraryChanged` event, and what it need not. A song played changes
+/// `plays` alone, a heart `favorites` alone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, uniffi::Record)]
+pub struct LibraryRevisions {
+    /// The newest change of any part.
+    pub all: u64,
+    /// Songs, albums, artists, covers and the folders.
+    pub songs: u64,
+    /// Playlists and their entries.
+    pub playlists: u64,
+    pub favorites: u64,
+    /// Play and skip counts.
+    pub plays: u64,
+}
+
 /// Library search results, each list ranked best first.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
 pub struct SearchResults {

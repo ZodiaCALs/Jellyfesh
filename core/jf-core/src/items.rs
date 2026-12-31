@@ -62,32 +62,21 @@ fn source_track(plugin: &str, id: &str, meta_json: &str) -> SourceTrack {
         })
 }
 
-/// Whether an item can be queued now: catalogue tracks and plugin items
-/// always (plugins resolve them when they play), files while they exist.
-fn playable(item: &PlaylistItem, track: Option<&Track>) -> bool {
-    match (item, track) {
-        (PlaylistItem::Source { .. }, _) | (_, Some(_)) => true,
-        (PlaylistItem::File(path), None) => path.is_file(),
-        (PlaylistItem::Library(_), None) => false,
-    }
-}
-
-/// Queue entries for the playable items of a list, and the index among them
-/// of the list's entry `start` (or of the first playable entry after it).
-pub(crate) fn queue_entries<'a>(
-    items: impl IntoIterator<Item = (&'a PlaylistItem, Option<&'a Track>)>,
-    start: usize,
-) -> (Vec<TrackRef>, usize) {
-    let mut out = Vec::new();
+/// Queue entries for what a list's entries play (`Library::playlist_plays`),
+/// without the files that are gone, and the index among them of the list's
+/// entry `start` (or of the first one left after it). Plugin items always
+/// come along: plugins resolve them when they play.
+pub(crate) fn queue_entries(items: Vec<PlaylistItem>, start: usize) -> (Vec<TrackRef>, usize) {
+    let mut out = Vec::with_capacity(items.len());
     let mut start_at = None;
-    for (i, (item, track)) in items.into_iter().enumerate() {
-        if !playable(item, track) {
+    for (i, item) in items.into_iter().enumerate() {
+        if matches!(&item, PlaylistItem::File(path) if !path.is_file()) {
             continue;
         }
         if i >= start && start_at.is_none() {
             start_at = Some(out.len());
         }
-        out.push(track_for(item, track));
+        out.push(track_for(&item, None));
     }
     let start_at = start_at.unwrap_or(out.len().saturating_sub(1));
     (out, start_at)
@@ -452,13 +441,16 @@ mod tests {
                 meta_json: String::new(),
             },
         ];
-        let pairs = || items.iter().map(|i| (i, None));
-        let (queue, start) = queue_entries(pairs(), 1);
+        let (queue, start) = queue_entries(items.to_vec(), 1);
         assert_eq!(queue.len(), 2);
         assert_eq!(queue[0], TrackRef::File(here.clone()));
         assert_eq!(start, 1, "the missing entry 1 starts at the source entry");
-        assert_eq!(queue_entries(pairs(), 0).1, 0);
-        assert_eq!(queue_entries(pairs(), 9).1, 1, "past the end: the last entry");
+        assert_eq!(queue_entries(items.to_vec(), 0).1, 0);
+        assert_eq!(
+            queue_entries(items.to_vec(), 9).1,
+            1,
+            "past the end: the last entry"
+        );
 
         let row = row(&items[1], None, false, &mut no_links());
         assert!(row.missing);

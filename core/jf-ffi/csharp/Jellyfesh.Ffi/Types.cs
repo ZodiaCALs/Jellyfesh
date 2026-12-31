@@ -1696,6 +1696,16 @@ public sealed record LibraryStats(
     ulong TotalDurationMs,
     ulong TotalBytes);
 
+/// <summary>When each part of the library last changed, as the library revision that change made: what
+/// a list reads again after a LibraryChanged event, and what it need not. A song played changes
+/// <c>Plays</c> alone, a heart <c>Favorites</c> alone.</summary>
+public sealed record LibraryRevisions(
+    ulong All,
+    ulong Songs,
+    ulong Playlists,
+    ulong Favorites,
+    ulong Plays);
+
 public sealed record ScanProgress(ulong FilesSeen, ulong FilesChanged, string Current);
 
 public sealed record ScanReport(ulong Added, ulong Updated, ulong Removed, ulong Unchanged, IReadOnlyList<ScanError> Errors);
