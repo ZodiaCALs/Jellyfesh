@@ -16,18 +16,18 @@ use jf_core::Collection;
 use crate::logic::{radio, sourcelib};
 use crate::ui::actions;
 use crate::ui::convert;
+use crate::ui::fresh::Fresh;
 use crate::ui::i18n::tr;
 use crate::ui::models::ItemData;
-use crate::ui::pages::detail::{fill_track_box, track_box};
+use crate::ui::pages::detail::SongList;
 use crate::ui::pages::library::LIST_WIDTH;
 use crate::ui::pages::{
-    follow_title, frame, keep_alive, large_title, play_and_shuffle, refresh_button, scroller, small_title,
+    column_scroller, frame, keep_alive, large_title, play_and_shuffle, refresh_button, show_small_title,
     status,
 };
 use crate::ui::rows::RowStyle;
 use crate::ui::state::{Change, app, spawn};
 use crate::ui::widgets::buttons::pill;
-use crate::ui::widgets::maxwidth::MaxWidth;
 
 /// Favourites come in pages of this size until a short page ends the list
 /// (the core gives no count).
@@ -40,7 +40,9 @@ struct Favourites {
     actions: gtk::Box,
     play: gtk::Button,
     shuffle: gtk::Button,
-    list: gtk::ListBox,
+    list: SongList,
+    /// What comes under the list: `nothing` and `sources`.
+    below: gtk::Box,
     sources: gtk::Box,
     /// "No Favourites Yet" above sources that like nothing yet.
     nothing: adw::StatusPage,
@@ -59,11 +61,11 @@ pub fn page() -> adw::NavigationPage {
     let radio_button = pill(&tr("Radio"), "radio", false);
     radio_button.connect_clicked(|_| crate::ui::radio::start());
     actions_row.append(&radio_button);
-    let list = track_box(RowStyle::TRACK, |i| {
+    let list = SongList::new(RowStyle::TRACK, "titled-rows", |i| {
         actions::play(Collection::Favorites, i, false)
     });
-    list.add_css_class("track-list");
-    list.update_property(&[gtk::accessible::Property::Label(&tr("Favourites"))]);
+    list.view
+        .update_property(&[gtk::accessible::Property::Label(&tr("Favourites"))]);
     let sources = gtk::Box::new(gtk::Orientation::Vertical, 12);
     sources.add_css_class("source-sections");
     sources.set_visible(false);
@@ -74,11 +76,20 @@ pub fn page() -> adw::NavigationPage {
     column.add_css_class("titled-list");
     column.append(&title);
     column.append(&actions_row);
-    column.append(&list);
-    column.append(&nothing);
-    column.append(&sources);
-    let holder = MaxWidth::new(&column, LIST_WIDTH);
-    let scroll = scroller(&holder);
+    let below = gtk::Box::new(gtk::Orientation::Vertical, 8);
+    below.add_css_class("titled-list");
+    below.set_margin_top(8);
+    below.append(&nothing);
+    below.append(&sources);
+    let small = adw::WindowTitle::new(&tr("Favourites"), "");
+    small.set_opacity(0.0);
+    let scroll = column_scroller(
+        &column,
+        &list.view,
+        Some(below.upcast_ref()),
+        LIST_WIDTH,
+        Some((&title, &small)),
+    );
     let stack = gtk::Stack::new();
     stack.add_named(&scroll, Some("list"));
     stack.add_named(&empty_status(), Some("empty"));
@@ -89,8 +100,7 @@ pub fn page() -> adw::NavigationPage {
     );
     stack.add_named(&error, Some("error"));
     let (page, header) = frame(&tr("Favourites"), "favourites", &stack);
-    let small = small_title(&header, &tr("Favourites"));
-    follow_title(&scroll, &title, &small);
+    show_small_title(&header, &small);
 
     let this = Rc::new(Favourites {
         rows: RefCell::new(Vec::new()),
@@ -99,38 +109,37 @@ pub fn page() -> adw::NavigationPage {
         play,
         shuffle,
         list,
+        below,
         sources,
         nothing,
         any_liked: Cell::new(false),
         stack,
         error,
     });
-    refresh(&this);
+    let weak = Rc::downgrade(&this);
+    let fresh = Fresh::new(&page, move || {
+        if let Some(f) = weak.upgrade() {
+            refresh(&f);
+        }
+    });
+    fresh.now();
     show_sources(&this);
     // Refresh (ADR-0044): the hearts read again, the sources' likes reloaded.
-    let weak = Rc::downgrade(&this);
+    let again = fresh.clone();
     refresh_button(
         &page,
         &header,
         || Some(jf_core::RefreshPage::Favourites),
-        move |_| {
-            if let Some(f) = weak.upgrade() {
-                refresh(&f);
-            }
-        },
+        move |_| again.now(),
     );
-    let weak = Rc::downgrade(&this);
     page.connect_showing(move |_| {
-        if let Some(f) = weak.upgrade() {
-            refresh(&f);
-        }
         crate::ui::pages::sourcelib::page_shown("favourites");
     });
     let weak = Rc::downgrade(&this);
     app().listen_for(&page, move |change| {
         let Some(f) = weak.upgrade() else { return };
         match change {
-            Change::Library(_) => refresh(&f),
+            Change::Library(parts) if parts.songs || parts.favorites => fresh.changed(),
             Change::SourceLibrary => show_sources(&f),
             _ => {}
         }
@@ -159,7 +168,7 @@ fn refresh(f: &Rc<Favourites>) {
         let Some(f) = weak.upgrade() else { return };
         match result {
             Some(Ok(rows)) => {
-                fill_track_box(&f.list, RowStyle::TRACK, &rows);
+                f.list.fill(&rows);
                 *f.rows.borrow_mut() = rows;
                 f.failed.replace(None);
             }
@@ -196,12 +205,12 @@ fn show(f: &Favourites) {
         .set_visible(radio::offered_on_favourites(has_rows, f.any_liked.get()));
     f.play.set_visible(has_rows);
     f.shuffle.set_visible(has_rows);
-    f.list.set_visible(has_rows);
     let has_sources = f.sources.is_visible();
     // No favourites here and no source likes anything yet: say so above
     // the sources' "Nothing liked in {Service} yet." (as the web does).
     f.nothing
         .set_visible(!has_rows && has_sources && !f.any_liked.get());
+    f.below.set_visible(has_sources || f.nothing.is_visible());
     if let Some(e) = f.failed.borrow().as_deref()
         && !has_sources
     {

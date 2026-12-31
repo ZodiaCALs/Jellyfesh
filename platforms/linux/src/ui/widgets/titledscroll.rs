@@ -27,6 +27,9 @@ mod imp {
         pub footer: RefCell<Option<gtk::Widget>>,
         /// Empty space after the last row and the footer (px).
         pub end_space: Cell<i32>,
+        /// The widest the title, the child and the footer get (px), at the
+        /// start of a wider window; 0: as wide as it is.
+        pub max_width: Cell<i32>,
         /// The scrolled window's vertical adjustment, and the child's own.
         pub outer: RefCell<Option<gtk::Adjustment>>,
         pub outer_handler: RefCell<Option<glib::SignalHandlerId>>,
@@ -46,6 +49,7 @@ mod imp {
                 child: RefCell::new(None),
                 footer: RefCell::new(None),
                 end_space: Cell::new(0),
+                max_width: Cell::new(0),
                 outer: RefCell::new(None),
                 outer_handler: RefCell::new(None),
                 inner: gtk::Adjustment::new(0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
@@ -149,6 +153,10 @@ mod imp {
         }
 
         fn measure(&self, orientation: gtk::Orientation, for_size: i32) -> (i32, i32, i32, i32) {
+            let for_size = match orientation {
+                gtk::Orientation::Vertical => self.column(for_size),
+                _ => for_size,
+            };
             let (mut min, mut nat) = (0, 0);
             let footer = self.footer.borrow().clone().filter(|f| f.is_visible());
             for w in [self.title.borrow().clone(), self.child.borrow().clone(), footer]
@@ -172,6 +180,13 @@ mod imp {
             else {
                 return;
             };
+            let full = width;
+            let width = self.column(full);
+            let x = if self.obj().direction() == gtk::TextDirection::Rtl {
+                (full - width) as f32
+            } else {
+                0.0
+            };
             let title_h = title.measure(gtk::Orientation::Vertical, width).1.max(0);
             self.title_height.set(f64::from(title_h));
             let footer = self.footer.borrow().clone().filter(|f| f.is_visible());
@@ -191,14 +206,14 @@ mod imp {
                 width,
                 title_h,
                 -1,
-                Some(gsk::Transform::new().translate(&graphene::Point::new(0.0, -v as f32))),
+                Some(gsk::Transform::new().translate(&graphene::Point::new(x, -v as f32))),
             );
             let child_y = (f64::from(title_h) - v + inner_value) as f32;
             child.allocate(
                 width,
                 height,
                 -1,
-                Some(gsk::Transform::new().translate(&graphene::Point::new(0.0, child_y))),
+                Some(gsk::Transform::new().translate(&graphene::Point::new(x, child_y))),
             );
             let rows = self.rows_height(&child);
             if let Some(footer) = &footer {
@@ -208,7 +223,7 @@ mod imp {
                     width,
                     footer_h,
                     -1,
-                    Some(gsk::Transform::new().translate(&graphene::Point::new(0.0, footer_y))),
+                    Some(gsk::Transform::new().translate(&graphene::Point::new(x, footer_y))),
                 );
             }
             if let Some(outer) = outer {
@@ -230,6 +245,14 @@ mod imp {
     }
 
     impl TitledScroll {
+        /// The width of the column in a widget `width` wide.
+        fn column(&self, width: i32) -> i32 {
+            match self.max_width.get() {
+                0 => width,
+                max => width.min(max),
+            }
+        }
+
         /// How tall the child's rows are: its adjustment's upper, which a
         /// list pads to its page when its rows are fewer; then where its
         /// lowest row ends (all of a short list's rows are laid out).
@@ -348,6 +371,13 @@ impl TitledScroll {
         if self.imp().end_space.replace(space.max(0)) != space.max(0) {
             self.queue_allocate();
         }
+    }
+
+    /// Keeps everything at most `width` px wide, at the start of a wider
+    /// window, as `widgets::maxwidth` keeps a page's column.
+    pub fn set_max_width(&self, width: i32) {
+        self.imp().max_width.set(width.max(0));
+        self.queue_resize();
     }
 
     /// The title's height as last laid out.
