@@ -295,7 +295,11 @@ whose `plugins` folder holds the installed plugins (ADR-0042 §3).
 workflow from `org.jellyfesh.Jellyfesh.json` (the GNOME 51 runtime, which
 `flatpak install --user` fetches from Flathub). Flatpak decides where it goes
 (`~/.local/share/flatpak` for `--user`); `flatpak uninstall
-org.jellyfesh.Jellyfesh` removes it, and `--delete-data` its data too.
+org.jellyfesh.Jellyfesh` removes it, and `--delete-data` its data too. The
+translations stay in the app (`separate-locales` is off in the manifest):
+flatpak-builder otherwise moves them into an extension of their own,
+`org.jellyfesh.Jellyfesh.Locale`, which a bundle does not carry, so the Flatpaks
+up to v0.1.2 were in English only.
 
 **The tarball**, `Jellyfesh-<version>-Linux-x86_64.tar.gz` (v0.1.1,
 ADR-0042), is built by `make-tarball.sh` on Ubuntu 24.04 in the release
