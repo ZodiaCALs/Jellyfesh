@@ -168,7 +168,7 @@ function Invoke-SmokeRun {
         Write-Host '   (no log was written)'
     }
 
-    if ($Libraries) { Show-Unused -Folder $Folder -Loaded @($loaded.Keys) }
+    if ($Libraries -and $ok) { Show-Unused -Folder $Folder -Loaded @($loaded.Keys) }
 
     if (-not $ok) {
         # Crashes outside .NET's reach (a fail-fast in WinUI, a native exception) leave only these.
