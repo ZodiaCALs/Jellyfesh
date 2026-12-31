@@ -8,7 +8,9 @@
 import type { Page, Route } from '@playwright/test';
 import * as codes from '../../../../website/admin/codes.js';
 
-export const ADMIN = 'http://127.0.0.1:4660/admin/';
+/** The website as tests/mock/serve.mjs serves it. */
+const SITE = `http://127.0.0.1:${process.env.MOCK_SITE_PORT ?? 4660}`;
+export const ADMIN = `${SITE}/admin/`;
 export const TEST_SECRET = '07'.repeat(32);
 export const TEST_KEYS = codes.parsePublicKeys('3:ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c')!;
 export const API = 'https://api.github.com/repos/owner/jellyfesh';
@@ -342,7 +344,7 @@ export async function fakeServer(page: Page, { url = SERVER, keys = SERVER_KEY, 
     const request = route.request();
     const now = Date.now();
     const json = (status: number, value: unknown) =>
-      route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': 'http://127.0.0.1:4660' }, body: JSON.stringify(value) });
+      route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': SITE }, body: JSON.stringify(value) });
     const path = new URL(request.url()).pathname;
     if (fake.fail) return json(fake.fail, { error: 'down' });
     if (request.method() === 'GET' && path === '/v1/status') {
