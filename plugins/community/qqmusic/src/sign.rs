@@ -48,8 +48,13 @@ fn hex_digit(nibble: u8) -> u8 {
 
 /// `g_tk`: the web player's 31-bit hash of the session key (5381 for none).
 pub fn g_tk(key: &str) -> u32 {
-    let mut hash: u32 = 5381;
-    for unit in key.encode_utf16() {
+    hash(5381, key)
+}
+
+/// The same hash from another start: QQ's sign-in wants its cookie's from 0.
+pub fn hash(start: u32, text: &str) -> u32 {
+    let mut hash = start;
+    for unit in text.encode_utf16() {
         hash = hash.wrapping_add(hash << 5).wrapping_add(u32::from(unit));
     }
     hash & 0x7fff_ffff

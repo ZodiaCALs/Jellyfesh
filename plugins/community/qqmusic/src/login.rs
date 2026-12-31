@@ -1,4 +1,5 @@
-//! Signing in with a WeChat QR code, as on the y.qq.com web player.
+//! Signing in with a QR code, as on the y.qq.com web player: WeChat's, below, or QQ's ([`qq`]), as
+//! the person chose in the source's settings (**Sign In with**).
 //!
 //! 1. `GET https://open.weixin.qq.com/connect/qrconnect` with QQ Music's
 //!    web app id (`wx48db31d50e334801`), its web page as `redirect_uri`,
@@ -17,10 +18,6 @@
 //!    the keystore.
 //!
 //! The uuid travels in the flow state; it is in the QR code anyway.
-//!
-//! QQ's own QR sign-in (ptlogin) is not offered: it hands out the QR code
-//! only as a picture, and Jellyfesh draws QR codes itself from their text;
-//! reading the picture would take a PNG and a QR decoder in the plugin.
 
 use jf_plugin_sdk::http::HttpError;
 use jf_plugin_sdk::prelude::*;
@@ -28,13 +25,12 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::api::{self, Session};
+use crate::qq;
 
 /// QQ Music's app id on WeChat's web sign-in (as on y.qq.com's sign-in page).
 pub const WECHAT_APP_ID: &str = "wx48db31d50e334801";
 /// Where WeChat would send the browser back to (the web player's page).
 const REDIRECT_URI: &str = "https://y.qq.com/portal/wx_redirect.html?login_type=2&surl=https://y.qq.com/";
-/// `tmeLoginType` for WeChat.
-const WECHAT: u32 = 1;
 /// How long a QR code is shown before the plugin gives up on it.
 const QR_LIFETIME_MS: u64 = 5 * 60 * 1000;
 /// How long one long poll may wait (the sign-in step's own limit is 30 s).
@@ -42,7 +38,25 @@ const LONG_POLL_MS: u32 = 20_000;
 /// Pause between polls (the long poll does the waiting).
 const POLL_MS: u32 = 1000;
 
-/// What a flow keeps in `flow.state`.
+/// Whose QR code signs in to QQ Music.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Way {
+    #[default]
+    WeChat,
+    Qq,
+}
+
+impl Way {
+    /// `tmeLoginType`, which every request of the session repeats.
+    fn number(self) -> u32 {
+        match self {
+            Way::WeChat => 1,
+            Way::Qq => 2,
+        }
+    }
+}
+
+/// What a flow with WeChat keeps in `flow.state`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct Pending {
     uuid: String,
@@ -103,6 +117,9 @@ pub fn begin(flow: Flow) -> Result<FlowStep> {
     if flow.kind != AuthKind::Qr {
         return Ok(FlowStep::failed("This way of signing in is not supported."));
     }
+    if api::settings().sign_in_with == Way::Qq {
+        return Ok(qq::begin());
+    }
     let url = format!(
         "https://open.weixin.qq.com/connect/qrconnect?appid={WECHAT_APP_ID}&redirect_uri={}\
          &response_type=code&scope=snsapi_login&state=STATE",
@@ -143,8 +160,8 @@ fn show_qr(pending: &Pending) -> FlowStep {
     FlowStep::new(Step::ShowQr(QrCode {
         data: format!("https://open.weixin.qq.com/connect/confirm?uuid={}", pending.uuid),
         hint: Some(
-            "Scan with WeChat on your phone, then confirm the sign-in to QQ Music there. \
-             (Your WeChat account must be linked to QQ Music.)"
+            "Scan with WeChat on your phone, then confirm the sign-in to QQ Music there. For a QQ account, \
+             choose QQ under Sign In with in this source's settings."
                 .into(),
         ),
         expires_at_ms: Some(pending.started + QR_LIFETIME_MS),
@@ -155,6 +172,9 @@ fn show_qr(pending: &Pending) -> FlowStep {
 
 /// `auth.poll`.
 pub fn poll(flow: Flow) -> Result<FlowStep> {
+    if let Ok(pending) = serde_json::from_str::<qq::Pending>(&flow.state) {
+        return Ok(qq::poll(pending));
+    }
     let Ok(mut pending) = serde_json::from_str::<Pending>(&flow.state) else {
         return Ok(FlowStep::failed("The sign-in was interrupted. Start again."));
     };
@@ -194,7 +214,7 @@ pub fn poll(flow: Flow) -> Result<FlowStep> {
             .state(state(&pending))
             .poll_after_ms(POLL_MS))
         }
-        405 if !code.is_empty() => finish(&code),
+        405 if !code.is_empty() => Ok(finish(Way::WeChat, &code)),
         403 => Ok(FlowStep::failed("The sign-in was cancelled in WeChat.")),
         402 | 500 => Ok(expired()),
         other => Ok(FlowStep::failed(format!(
@@ -216,42 +236,47 @@ fn waiting_step(pending: &Pending) -> FlowStep {
     }
 }
 
-fn expired() -> FlowStep {
+pub fn expired() -> FlowStep {
     FlowStep::failed("The QR code expired. Start again for a new one.")
 }
 
-/// Turns WeChat's code into a QQ Music session.
-fn finish(code: &str) -> Result<FlowStep> {
+/// Turns the one-time code WeChat or QQ gave into a QQ Music session.
+pub fn finish(way: Way, code: &str) -> FlowStep {
     let mut comm = api::comm(None);
     comm["tmeAppID"] = json!("qqmusic");
-    comm["tmeLoginType"] = json!(WECHAT);
-    let data = match api::call_with_comm(
-        comm,
-        None,
-        "music.login.LoginServer",
-        "Login",
-        json!({ "code": code, "strAppid": WECHAT_APP_ID }),
-    ) {
+    comm["tmeLoginType"] = json!(way.number());
+    let (module, method, param) = match way {
+        Way::WeChat => (
+            "music.login.LoginServer",
+            "Login",
+            json!({ "code": code, "strAppid": WECHAT_APP_ID }),
+        ),
+        Way::Qq => ("QQConnectLogin.LoginServer", "QQLogin", json!({ "code": code })),
+    };
+    let data = match api::call_with_comm(comm, None, module, method, param) {
         Ok(data) => data,
         Err(PluginError::AuthRequired) => {
-            return Ok(FlowStep::failed(
-                "QQ Music did not accept this WeChat account. Link it to QQ Music in the QQ Music app first.",
-            ));
+            return FlowStep::failed(match way {
+                Way::WeChat => {
+                    "QQ Music did not accept this WeChat account. Link it to QQ Music in the QQ Music app first."
+                }
+                Way::Qq => {
+                    "QQ Music did not accept this QQ account. Sign in with it in the QQ Music app first."
+                }
+            });
         }
-        Err(error) => return Ok(FlowStep::failed(unreachable("QQ Music", &error))),
+        Err(error) => return FlowStep::failed(unreachable("QQ Music", &error)),
     };
-    let Some(mut session) = Session::from_login(&data, "", WECHAT, clock::now_utc_ms()) else {
-        return Ok(FlowStep::failed(
-            "QQ Music did not confirm the sign-in. Start again.",
-        ));
+    let Some(mut session) = Session::from_login(&data, "", way.number(), clock::now_utc_ms()) else {
+        return FlowStep::failed("QQ Music did not confirm the sign-in. Start again.");
     };
     session.nickname = nickname(&data, &session);
     match api::save_session(&session) {
-        Ok(()) => Ok(FlowStep::done(session.nickname.clone())),
-        Err(error) => Ok(FlowStep::failed(format!(
+        Ok(()) => FlowStep::done(session.nickname.clone()),
+        Err(error) => FlowStep::failed(format!(
             "Jellyfesh could not keep the sign-in in your system's keystore: {}",
             crate::error_text(&error)
-        ))),
+        )),
     }
 }
 
@@ -284,7 +309,7 @@ fn nickname(login: &Value, session: &Session) -> String {
 }
 
 /// "Cannot reach …" in words.
-fn unreachable(service: &str, error: &PluginError) -> String {
+pub fn unreachable(service: &str, error: &PluginError) -> String {
     match error {
         PluginError::Network(detail) => format!("Cannot reach {service}: {detail}"),
         other => crate::error_text(other),

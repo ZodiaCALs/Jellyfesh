@@ -35,7 +35,7 @@ catalogue. Do not share the key; if it leaks, reset it on that page.
 There is no sign-in with a QR code: QQ Music's API for other apps
 (`qqmusic-skills`) takes a personal key only, and its QR sign-in is open only
 to Tencent's business partners, with credentials Tencent assigns (ADR-0036).
-The unofficial QQ Music plugin signs in with WeChat's QR code instead
+The unofficial QQ Music plugin signs in with WeChat's or QQ's QR code instead
 (`docs/plugins/community-qqmusic.md`).
 
 There are no settings.

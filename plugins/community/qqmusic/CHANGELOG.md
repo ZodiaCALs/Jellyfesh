@@ -1,5 +1,26 @@
 # Changelog: QQ Music (Unofficial) plugin
 
+## 0.1.5 (Jellyfesh v0.2.0)
+
+* **Sign in with a QQ account.** The QR code was WeChat's alone. Choose **QQ**
+  under **Sign In with** in the source's settings, and Sign In with QR Code
+  shows QQ's, to scan with QQ on your phone. It is QQ's web sign-in, as the
+  y.qq.com web player opens it: three more hosts in the allowlist
+  (`ssl.ptlogin2.qq.com`, `ssl.ptlogin2.graph.qq.com`, `graph.qq.com`). QQ hands
+  its code out only as a picture; the plugin reads the text in it, so Jellyfesh
+  draws it as it draws every code.
+* **Refusals say what helps**: no QQ Music account behind the sign-in yet
+  (20272, 20274), a check QQ Music wants first (20276), a restricted or blocked
+  account (20277, 20278, 20450), too many devices (20279). Too many requests
+  (2001, 104604) wait and are asked again, and an ended session (104400,
+  104401) asks for a new sign-in.
+* A session's key is renewed with what public clients send for it (`openid`,
+  `unionid`, and QQ's `access_token`), for sign-ins from this version on.
+* With Jellyfesh v0.2.0 the plugin goes through the proxy your system or
+  Jellyfesh's Proxy setting names, and works beside VPN programs that answer
+  names with addresses of their own.
+* Not yet tested against the live services.
+
 ## 0.1.4 (Jellyfesh v0.0.10, 2026-12-06)
 
 * With Jellyfesh v0.0.10: plugin API 1.4 (the package needs Jellyfesh

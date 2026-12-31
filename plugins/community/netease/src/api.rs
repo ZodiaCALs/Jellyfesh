@@ -15,7 +15,7 @@
 
 use std::cell::RefCell;
 
-use jf_community_common::{host_in, upgrade_to_https, url_host};
+use jf_community_common::{cookie_set, host_in, upgrade_to_https, url_host};
 use jf_plugin_sdk::prelude::*;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -443,15 +443,7 @@ fn status_error(status: u16) -> PluginError {
 
 /// The value of the cookie `name` among a response's `set-cookie` headers.
 pub fn set_cookie(response: &http::Response, name: &str) -> Option<String> {
-    response
-        .headers
-        .iter()
-        .filter(|h| h.name.eq_ignore_ascii_case("set-cookie"))
-        .filter_map(|h| h.value.split(';').next())
-        .filter_map(|pair| pair.split_once('='))
-        .find(|(n, _)| n.trim() == name)
-        .map(|(_, v)| v.trim().to_string())
-        .filter(|v| !v.is_empty())
+    cookie_set(&response.headers, name)
 }
 
 /// A stream or picture URL from an answer, as the host may fetch it: https,

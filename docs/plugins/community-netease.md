@@ -1,8 +1,9 @@
 # NetEase Cloud Music (Unofficial)
 
 **NetEase Cloud Music (Unofficial)** (`community.unofficial.netease`) is a
-**community plugin** that comes with every Jellyfesh app from v0.0.6 on
-(not with Jellyfesh Web). You sign in with your own NetEase Cloud Music
+**community plugin** that comes with every Jellyfesh app from v0.0.6 on, and
+with Jellyfesh Web, where it needs your own relay
+([web-relay.md](../web-relay.md)). You sign in with your own NetEase Cloud Music
 account by scanning a QR code, or from version 0.1.8 with a cookie from your
 browser: no API key and no developer registration.
 It is **not made, endorsed or supported by NetEase or by Jellyfesh**. It
@@ -56,8 +57,8 @@ the sign-in goes on by itself.
 
 ### Paste Cookies
 
-From version 0.1.8, for when the QR code is turned away, as happens more often
-outside mainland China:
+From version 0.1.8, in the apps, for when the QR code is turned away, as happens
+more often outside mainland China:
 
 1. On a computer, open `music.163.com` in a browser and sign in there, however
    NetEase lets you.
@@ -190,9 +191,9 @@ downloaded, and Jellyfesh says why.
   your region stay unavailable.
 * **No paywall bypass**, as above: a song your account may not play stays
   unplayable.
-* **Not in Jellyfesh Web**: music.163.com's web interface does not let a
-  web page on another site call it (CORS), so only the apps carry the
-  plugin.
+* **In Jellyfesh Web only through a relay**: music.163.com's web interface
+  does not let a web page on another site call it (CORS). A page cannot take
+  cookies from you either, so Paste Cookies is in the apps only.
 
 ## When something goes wrong
 
