@@ -60,6 +60,7 @@ internal sealed partial class SmokeWindow(MainWindow window, SmokeScreenshots sh
         await SmokeTest.StepAsync("snapping the window", SnapAsync);
         await SmokeTest.StepAsync("the window's menu", MenuAsync);
         await SmokeTest.StepAsync("a dialog in the window", DialogAsync);
+        await SmokeTest.StepAsync("the start-up error window", ErrorAsync);
         await SmokeTest.StepAsync("high contrast", HighContrastAsync);
         AppLog.Write($"smoke test: the frame's regions were put back {window.RegionsPutBack} times");
         SmokeDesktop.Park();
@@ -298,6 +299,29 @@ internal sealed partial class SmokeWindow(MainWindow window, SmokeScreenshots sh
         WelcomeDialog.Current?.Hide();
         await SmokeTest.UntilAsync(() => WelcomeDialog.Current is null, "it closes");
         await Task.Delay(300);
+    }
+
+    /// <summary>The window a failed start shows: in the same shape, moved by its upper part.</summary>
+    private async Task ErrorAsync()
+    {
+        await StandAsync();
+        var details = string.Join("\n", "While opening the main window: this is the smoke test's own text.", "It stands where the failure's details are.");
+        var error = StartupErrorWindow.Make(details);
+        try
+        {
+            error.Activate();
+            await Task.Delay(900);
+            await ScreenAsync("window-error");
+            var before = error.AppWindow.Position;
+            await DragAsync(before.X + (error.AppWindow.Size.Width / 2), before.Y + Px(14), -50, 30);
+            await SmokeTest.UntilAsync(() => error.AppWindow.Position is var now && Math.Abs(now.X - before.X + 50) <= 3 && Math.Abs(now.Y - before.Y - 30) <= 3, "a drag of its upper part moves it");
+        }
+        finally
+        {
+            error.Close();
+        }
+
+        await SmokeTest.FramesAsync(2);
     }
 
     /// <summary>Windows' own frame and buttons with high contrast, and the app's again without it. Only on CI, never on a person's desk.</summary>

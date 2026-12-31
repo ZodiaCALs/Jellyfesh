@@ -414,6 +414,9 @@ internal static class ThemeBrushes
         return brush;
     }
 
+    /// <summary>A brush of its own in the colour <paramref name="key"/> (JfCloud, …) has in a palette, for a window without the app's resources.</summary>
+    public static SolidColorBrush Of(ThemePalette palette, string key) => new(ToColor(palette[TokenValues.Brushes.First(b => b.Key == key).Color]));
+
     public static Color ToColor(Rgba? rgba) =>
         rgba is { } c ? Color.FromArgb(c.A, c.R, c.G, c.B) : Color.FromArgb(0, 0, 0, 0);
 }
