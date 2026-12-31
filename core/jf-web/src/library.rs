@@ -26,6 +26,38 @@ use crate::rules::ReplayGainInfo;
 
 /// Normalises text for matching (`jf_library` `normalize`).
 pub fn normalize(text: &str) -> String {
+    normalize_plain(text).unwrap_or_else(|| normalize_any(text))
+}
+
+/// [`normalize`] for the text most names are made of, which only needs lower
+/// case and single spaces: ASCII, kana, Han and Hangul syllables. `None` when
+/// there is anything else in it (`jf_library` `normalize_plain`).
+fn normalize_plain(text: &str) -> Option<String> {
+    let mut out = String::with_capacity(text.len());
+    let mut gap = false;
+    for c in text.chars() {
+        if c.is_ascii() {
+            if c.is_whitespace() {
+                gap = true;
+                continue;
+            }
+        } else if !matches!(c,
+            '\u{3041}'..='\u{3096}' | '\u{30A1}'..='\u{30FA}' | '\u{30FC}'..='\u{30FE}'
+            | '\u{3400}'..='\u{4DBF}' | '\u{4E00}'..='\u{9FFF}' | '\u{AC00}'..='\u{D7A3}')
+        {
+            return None;
+        }
+        if gap && !out.is_empty() {
+            out.push(' ');
+        }
+        gap = false;
+        out.push(c.to_ascii_lowercase());
+    }
+    Some(out)
+}
+
+/// [`normalize`] for any text.
+fn normalize_any(text: &str) -> String {
     let lower = text.nfkc().collect::<String>().to_lowercase();
     let folded: String = lower
         .nfd()

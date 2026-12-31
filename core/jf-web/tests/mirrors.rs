@@ -255,6 +255,11 @@ fn library_text_rules_match_the_library() {
         "が",
         "Ágætis byrjun",
         "Мусоргский",
+        " The  Moon\tAgain ",
+        "夜曲 さくら ガ",
+        "か\u{3099}",
+        "한국어 노래",
+        "\u{1100}\u{1161}",
     ] {
         assert_eq!(
             jf_web::library::normalize(text),
