@@ -1,0 +1,211 @@
+<Project>
+  <!--
+    The folders of the published app (docs/windows.md, "The app's folder"). Whoever opens Jellyfesh's
+    folder sees Jellyfesh.exe and a few folders whose names say what is in them:
+
+      Jellyfesh.exe   starts the app in App
+      App\            everything the app needs: its own files, .NET and the Windows App SDK
+      Plugins\        the plugins that come with Jellyfesh
+      Licences\       the licences and notices of what it is made with (scripts/build.ps1 adds the
+                      list of the core's parts)
+
+    Jellyfesh.exe is still the app's own process, the .NET host, and not a small program that starts
+    another one: Windows knows an app without a package by the path of its executable (the taskbar and
+    what is pinned there, shortcuts, the firewall), and so does the single-instance check. That path
+    stays what it has always been.
+
+    Two things find what is in App:
+      * .NET: the host has the path of the app's assembly written into it, relative to the executable,
+        as every app's has; here it leads into App. The rest of .NET lies beside that assembly, and
+        AppContext.BaseDirectory is App.
+      * Windows: Jellyfesh.exe's manifest names a private side-by-side assembly, App. Windows looks for
+        one in a folder of that name beside the executable and finds App\App.manifest, which lists the
+        Windows App SDK's libraries and the classes in them. From then on each of these libraries comes
+        from App, whoever asks for it by its name. The Windows App SDK reads the same manifest where it
+        does not use Windows' own support for classes without registration (before Windows 11 24H2).
+
+    The Microsoft Store package (WindowsPackageType MSIX) stays as the Windows App SDK's targets make
+    it: a package's folder is Windows' own, and nobody opens it.
+  -->
+  <PropertyGroup>
+    <JfFolders Condition="'$(JfFolders)' == '' and '$(WindowsPackageType)' != 'MSIX'">true</JfFolders>
+    <JfAppFolder>App</JfAppFolder>
+  </PropertyGroup>
+
+  <!--
+    What the packages bring along and Jellyfesh never loads, as a regular expression of file names.
+    Whole components are left out where the project names its packages (Jellyfesh.App.csproj).
+  -->
+  <PropertyGroup>
+    <!-- The web view, which the app has none of, and the page WinUI's map shows in it. -->
+    <JfLeftOut>Microsoft[.]Web[.]WebView2[.]Core[.]dll|WebView2Loader[.]dll|map[.]html</JfLeftOut>
+    <!-- Starting with a Windows App SDK that is installed on the PC; background tasks and push
+         notifications, for packages; Visual Studio's designer. -->
+    <JfLeftOut>$(JfLeftOut)|Microsoft[.]WindowsAppRuntime[.]Bootstrap[.]dll|Microsoft[.]Windows[.]ApplicationModel[.]Background[.]UniversalBGTask[.]dll</JfLeftOut>
+    <JfLeftOut>$(JfLeftOut)|PushNotificationsLongRunningTask[.]ProxyStub[.]dll|Microsoft[.]UI[.]Designer[.]dll</JfLeftOut>
+    <!-- .NET's parts for debuggers, its garbage collectors that are chosen by a setting, and HTTP/3 (the core has the network). -->
+    <JfLeftOut>$(JfLeftOut)|mscordaccore.*[.]dll|mscordbi[.]dll|createdump[.]exe|clretwrc[.]dll|Microsoft[.]DiaSymReader[.]Native[.].*[.]dll</JfLeftOut>
+    <JfLeftOut>$(JfLeftOut)|clrgc[.]dll|clrgcexp[.]dll|msquic[.]dll</JfLeftOut>
+    <!-- WinUI's own words (its .mui files): the four languages the app has. -->
+    <JfWinUILanguages>en-us|ja-JP|zh-CN|zh-TW</JfWinUILanguages>
+  </PropertyGroup>
+
+  <!-- Out of the packages' files and .NET's before the list the host checks at start is made of them
+       (Jellyfesh.deps.json): it stops for a file that is on it and not there. -->
+  <Target Name="JfLeaveOutPackageFiles" AfterTargets="ResolvePackageAssets" Condition="'$(JfFolders)' == 'true'">
+    <ItemGroup>
+      <NativeCopyLocalItems Remove="@(NativeCopyLocalItems)"
+                            Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(NativeCopyLocalItems.Filename)%(NativeCopyLocalItems.Extension)', '^($(JfLeftOut))$'))" />
+    </ItemGroup>
+  </Target>
+  <Target Name="JfLeaveOutRuntimeFiles" AfterTargets="ResolveRuntimePackAssets" Condition="'$(JfFolders)' == 'true'">
+    <ItemGroup>
+      <_JfLeftOutOfDotNet Include="@(RuntimePackAsset)"
+                          Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(RuntimePackAsset.Filename)%(RuntimePackAsset.Extension)', '^($(JfLeftOut))$'))" />
+      <RuntimePackAsset Remove="@(_JfLeftOutOfDotNet)" />
+      <ReferenceCopyLocalPaths Remove="@(_JfLeftOutOfDotNet)" />
+    </ItemGroup>
+  </Target>
+  <!-- WinUI's assembly speaks of the web view's, so the compilers read it; it is never loaded. -->
+  <Target Name="JfLeaveOutWebView" BeforeTargets="ResolveAssemblyReferences" Condition="'$(JfFolders)' == 'true'">
+    <ItemGroup>
+      <Reference Condition="'%(Reference.Filename)' == 'Microsoft.Web.WebView2.Core.Projection'">
+        <Private>false</Private>
+      </Reference>
+    </ItemGroup>
+  </Target>
+
+  <!--
+    Writes App.manifest (from the one the Windows App SDK would merge into the executable's) and the
+    executable's own, which names App. A build that is not published has everything in one folder:
+    Windows looks for App.manifest beside the executable too, so the same executable works in both.
+  -->
+  <UsingTask TaskName="JfWriteManifests" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <SdkManifest ParameterType="System.String" Required="true" />
+      <Libraries ParameterType="System.String[]" Required="true" />
+      <LeftOut ParameterType="System.String" Required="true" />
+      <AppManifest ParameterType="System.String" Required="true" />
+      <AssemblyName ParameterType="System.String" Required="true" />
+      <OutLibraries ParameterType="System.String" Required="true" />
+      <OutExecutable ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System.Collections.Generic" />
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.Linq" />
+      <Using Namespace="System.Text.RegularExpressions" />
+      <Using Namespace="System.Xml.Linq" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        XNamespace v1 = "urn:schemas-microsoft-com:asm.v1", v3 = "urn:schemas-microsoft-com:asm.v3", winrt = "urn:schemas-microsoft-com:winrt.v1";
+        XElement Identity() => new XElement(v1 + "assemblyIdentity",
+            new XAttribute("type", "win32"), new XAttribute("name", AssemblyName), new XAttribute("version", "1.0.0.0"));
+
+        // Each library in the folder once, with all that the SDK's manifest says about it: its classes and its proxies.
+        var names = Libraries.Select(Path.GetFileName)
+            .Where(name => !Regex.IsMatch(name, "^(" + LeftOut + ")$"))
+            .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(name => name, StringComparer.OrdinalIgnoreCase);
+        var said = XDocument.Load(SdkManifest).Root.Elements(v3 + "file")
+            .ToLookup(file => (string)file.Attribute("name"), StringComparer.OrdinalIgnoreCase);
+        var libraries = new XElement(v1 + "assembly", new XAttribute("manifestVersion", "1.0"),
+            new XAttribute(XNamespace.Xmlns + "asmv3", v3), new XAttribute(XNamespace.Xmlns + "winrtv1", winrt),
+            Identity(),
+            names.Select(name => new XElement(v3 + "file", new XAttribute("name", name), said[name].Elements())));
+
+        var executable = XDocument.Load(AppManifest).Root;
+        executable.Add(new XElement(v1 + "dependency", new XElement(v1 + "dependentAssembly", Identity())));
+
+        void Write(XElement root, string path)
+        {
+            var text = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n" + root + "\n";
+            if (!File.Exists(path) || File.ReadAllText(path) != text)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                File.WriteAllText(path, text);
+            }
+        }
+
+        Write(libraries, OutLibraries);
+        Write(executable, OutExecutable);
+        if (!libraries.Descendants(winrt + "activatableClass").Any(c => (string)c.Attribute("name") == "Microsoft.UI.Xaml.Application"))
+        {
+            Log.LogError("{0} does not say where WinUI's classes are: has the Windows App SDK's own manifest ({1}) changed?", OutLibraries, SdkManifest);
+        }
+      ]]></Code>
+    </Task>
+  </UsingTask>
+
+  <Target Name="JfNameAppFolder"
+          BeforeTargets="AssignTargetPaths;SetWin32ManifestProperties;CoreCompile"
+          DependsOnTargets="CreateWinRTRegistration"
+          Condition="'$(JfFolders)' == 'true'">
+    <PropertyGroup>
+      <_JfFoldersDir>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'folders'))</_JfFoldersDir>
+    </PropertyGroup>
+    <!-- UserApplicationManifest and WindowsAppSDKAppManifest are the SDK's names for app.manifest and for
+         the manifest with its libraries' classes, before it merges the two. -->
+    <JfWriteManifests SdkManifest="$(WindowsAppSDKAppManifest)"
+                      Libraries="@(MicrosoftWindowsAppSDKDllFiles)"
+                      LeftOut="$(JfLeftOut)"
+                      AppManifest="$(UserApplicationManifest)"
+                      AssemblyName="$(JfAppFolder)"
+                      OutLibraries="$(_JfFoldersDir)$(JfAppFolder).manifest"
+                      OutExecutable="$(_JfFoldersDir)$(AssemblyName).exe.manifest" />
+    <PropertyGroup>
+      <ApplicationManifest>$(_JfFoldersDir)$(AssemblyName).exe.manifest</ApplicationManifest>
+    </PropertyGroup>
+    <ItemGroup>
+      <None Include="$(_JfFoldersDir)$(JfAppFolder).manifest" Link="$(JfAppFolder).manifest" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+
+  <!-- The published app's executable: as the build's own, with the path of the app's assembly in App. -->
+  <Target Name="JfWriteExecutable" DependsOnTargets="_GetAppHostPaths">
+    <PropertyGroup>
+      <_JfExecutable>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'folders', '$(AssemblyName)$(_NativeExecutableExtension)'))</_JfExecutable>
+    </PropertyGroup>
+    <MakeDir Directories="$([System.IO.Path]::GetDirectoryName('$(_JfExecutable)'))" />
+    <CreateAppHost AppHostSourcePath="$(AppHostSourcePath)"
+                   AppHostDestinationPath="$(_JfExecutable)"
+                   AppBinaryName="$(JfAppFolder)/$(AssemblyName)$(TargetExt)"
+                   IntermediateAssembly="@(IntermediateAssembly->'%(FullPath)')"
+                   WindowsGraphicalUserInterface="true" />
+  </Target>
+
+  <!--
+    Everything that is published goes into App, but the executable, the plugins and the licences that
+    come with the packages. Left out besides JfLeftOut: WinUI's words in other languages; the .winmd
+    files, which describe the libraries to compilers; and the packages' resource indexes, which the
+    build has merged into the app's own.
+  -->
+  <Target Name="JfArrangeFolders"
+          AfterTargets="ComputeFilesToPublish"
+          DependsOnTargets="JfWriteExecutable"
+          Condition="'$(JfFolders)' == 'true'">
+    <ItemGroup>
+      <_JfNotPublished Include="@(ResolvedFileToPublish)"
+                       Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(ResolvedFileToPublish.Filename)%(ResolvedFileToPublish.Extension)', '^($(JfLeftOut)|.*[.]winmd)$'))" />
+      <_JfNotPublished Include="@(ResolvedFileToPublish)"
+                       Condition="'%(ResolvedFileToPublish.Extension)' == '.mui' and !$([System.Text.RegularExpressions.Regex]::IsMatch('%(ResolvedFileToPublish.RelativePath)', '^($(JfWinUILanguages))[^A-Za-z-]'))" />
+      <_JfNotPublished Include="@(ResolvedFileToPublish)"
+                       Condition="'%(ResolvedFileToPublish.Extension)' == '.pri' and '%(ResolvedFileToPublish.Filename)' != '$(AssemblyName)'" />
+      <_JfNotPublished Include="$(AppHostIntermediatePath)" />
+      <ResolvedFileToPublish Remove="@(_JfNotPublished)" />
+      <ResolvedFileToPublish Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('%(ResolvedFileToPublish.RelativePath)', '^Plugins[^A-Za-z]'))">
+        <RelativePath>$(JfAppFolder)\%(ResolvedFileToPublish.RelativePath)</RelativePath>
+      </ResolvedFileToPublish>
+      <ResolvedFileToPublish Include="$(_JfExecutable)" RelativePath="$(AssemblyName)$(_NativeExecutableExtension)" CopyToPublishDirectory="Always" />
+    </ItemGroup>
+    <ItemGroup>
+      <_JfRuntimePack Include="@(ResolvedRuntimePack)" Condition="'%(ResolvedRuntimePack.FrameworkName)' == 'Microsoft.NETCore.App'" />
+      <_JfLicence Include="@(_JfRuntimePack->'%(PackageDirectory)\LICENSE.TXT')" Title=".NET Licence" />
+      <_JfLicence Include="@(_JfRuntimePack->'%(PackageDirectory)\THIRD-PARTY-NOTICES.TXT')" Title=".NET Notices" />
+      <_JfLicence Include="$(PkgMicrosoft_WindowsAppSDK_Base)\license.txt" Title="Windows App SDK Licence" />
+      <_JfLicence Include="$(PkgMicrosoft_WindowsAppSDK_Base)\NOTICE.txt" Title="Windows App SDK Notices" />
+      <_JfLicence Include="$(PkgMicrosoft_WindowsAppSDK_WinUI)\NOTICE.txt" Title="WinUI Notices" />
+      <_JfLicence Include="$(PkgCommunityToolkit_Mvvm)\License.md" Title="MVVM Toolkit Licence" />
+      <_JfLicence Include="$(PkgCommunityToolkit_Mvvm)\ThirdPartyNotices.txt" Title="MVVM Toolkit Notices" />
+      <ResolvedFileToPublish Include="@(_JfLicence)" RelativePath="Licences\%(_JfLicence.Title).txt" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+</Project>

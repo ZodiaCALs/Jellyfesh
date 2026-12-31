@@ -5,7 +5,8 @@
 
     Default: unpackaged, self-contained (.NET and the Windows App SDK runtime in the folder), for
     the portable .zip and the installer of ADR-0016. MSIX for later: build with
-    -p:WindowsPackageType=MSIX (uses Package.appxmanifest).
+    -p:WindowsPackageType=MSIX (uses Package.appxmanifest). Folders.targets says which folder of the
+    published app each file goes into, and what is left out of it.
 
     Needs, from `scripts/build.ps1` or by hand:
       cargo xtask bindings -\-lang csharp   (Generated/Jellyfesh.Ffi and Generated/native)
@@ -71,14 +72,14 @@
     them all: WinUI, windowing, input and composition (InteractiveExperiences), and the app lifecycle,
     resources, pickers and power (Foundation). What a self-contained app does not name does not ship: machine
     learning, AI, search, widgets and DirectWrite's separate copy were 60 MB in each architecture's
-    folder. Base is what they all build with.
+    folder. Base is what they all build with; it and WinUI have the licences (Folders.targets).
   -->
   <ItemGroup>
-    <PackageReference Include="Microsoft.WindowsAppSDK.Base" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.Base" GeneratePathProperty="true" />
     <PackageReference Include="Microsoft.WindowsAppSDK.Foundation" />
     <PackageReference Include="Microsoft.WindowsAppSDK.InteractiveExperiences" />
-    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" />
-    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" GeneratePathProperty="true" />
+    <PackageReference Include="CommunityToolkit.Mvvm" GeneratePathProperty="true" />
   </ItemGroup>
 
   <!--
@@ -86,13 +87,12 @@
     ReadyToRun more than doubles (55.3 MB in each architecture's folder, the largest file shipped)
     for the few of its methods the app calls (the system's colours and animation setting, the media
     controls, the network and device notifications), which the JIT compiles when they are first
-    used. WebView2's projection and package deployment's are never loaded. WinUI, the interactive
-    experiences (windowing, composition) and CsWinRT's runtime stay precompiled: start-up runs them.
+    used. Package deployment's projection is never loaded. WinUI, the interactive experiences
+    (windowing, composition) and CsWinRT's runtime stay precompiled: start-up runs them.
     About 31 MB less per architecture before compression; trimming stays off.
   -->
   <ItemGroup>
     <PublishReadyToRunExclude Include="Microsoft.Windows.SDK.NET.dll" />
-    <PublishReadyToRunExclude Include="Microsoft.Web.WebView2.Core.Projection.dll" />
     <PublishReadyToRunExclude Include="Microsoft.Windows.Management.Deployment.Projection.dll" />
   </ItemGroup>
 
@@ -138,4 +138,6 @@
   <ItemGroup Condition="'$(WindowsPackageType)' != 'MSIX'">
     <None Include="Package.appxmanifest" />
   </ItemGroup>
+
+  <Import Project="Folders.targets" />
 </Project>

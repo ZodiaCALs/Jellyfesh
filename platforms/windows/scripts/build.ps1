@@ -11,7 +11,8 @@ This is what CI runs on a windows-2025 runner (docs/windows.md). Steps:
   3. cargo build -p jf-ffi --release --target <triple> for each other architecture;
   4. dotnet publish of Jellyfesh.App per architecture (Windows App SDK and .NET in the folder, so
      nothing needs installing, ADR-0016), with that architecture's jf_ffi.dll and the plugins
-     from dist/plugins (made by plugins/release.sh; skipped with a warning when absent);
+     from dist/plugins (made by plugins/release.sh; skipped with a warning when absent), as
+     Jellyfesh.exe with the folders App, Plugins and Licences (docs/windows.md, "The app's folder");
   5. a zip per architecture with its SHA-256, and optionally an unsigned MSIX for later;
   6. with -StorePackage, the Microsoft Store upload package: an MSIX per architecture with the
      Partner Center identity, joined into one .msixbundle (unsigned: the Store signs it).
@@ -122,23 +123,43 @@ function Invoke-Sign([string[]] $Files) {
     if ($LASTEXITCODE -ne 0) { throw "signtool exited with $LASTEXITCODE" }
 }
 
-# Stops the build when a published app lacks a file it cannot start without (docs/windows.md,
-# "When Jellyfesh does not start"): its executable and assembly, the core, the Windows App SDK runtime
-# that loads first, WinUI and WinUI's controls' resources, and the app's own resource index, which
-# holds its compiled XAML and its strings (without it App.xaml cannot load). An unpackaged build
-# names that index after the executable, Jellyfesh.pri; MRT Core looks for resources.pri, then
-# <executable>.pri, next to the executable (MrmGetFilePathFromName), so either will do. The
-# folder's .pri files are listed either way.
+# Stops the build when a published app is not the folder it should be (docs/windows.md, "The app's
+# folder"): Jellyfesh.exe and a few named folders at its top and nothing else, with what the app cannot
+# start without ("When Jellyfesh does not start"): its assembly, the core, the .NET host, the Windows App
+# SDK runtime that loads first, WinUI, and the app's own resource index, which holds its compiled XAML
+# and its strings and WinUI's (without it App.xaml cannot load). An unpackaged build names that index
+# after the executable, Jellyfesh.pri; MRT Core looks for resources.pri, then <executable>.pri
+# (MrmGetFilePathFromName), so either will do. What Folders.targets wrote is read back: the executable
+# leads into App and its manifest names App; every library in App.manifest and every file .NET's host
+# checks at start (Jellyfesh.deps.json; it stops for a missing one) is there.
 function Assert-PublishedApp([string] $Folder) {
-    $pris = @(Get-ChildItem $Folder -Filter '*.pri' -File | ForEach-Object Name)
-    Write-Host "Resource indexes in $(Split-Path $Folder -Leaf): $(if ($pris.Count -gt 0) { $pris -join ', ' } else { 'none' })"
-    $required = @('Jellyfesh.exe', 'Jellyfesh.dll', 'jf_ffi.dll', 'Microsoft.WindowsAppRuntime.dll', 'Microsoft.ui.xaml.dll',
-        'Microsoft.UI.Xaml.Controls.pri', 'Assets\Icons\ice.ico')
+    $app = Join-Path $Folder 'App'
+    $problems = @()
+    $unexpected = @(Get-ChildItem $Folder | Where-Object { $_.Name -notin 'Jellyfesh.exe', 'App', 'Plugins', 'Licences' } | ForEach-Object Name)
+    if ($unexpected.Count -gt 0) { $problems += "$($unexpected -join ', ') beside Jellyfesh.exe" }
+    $required = @('Jellyfesh.exe', 'App\Jellyfesh.dll', 'App\jf_ffi.dll', 'App\hostfxr.dll', 'App\App.manifest', 'App\Jellyfesh.deps.json',
+        'App\Microsoft.WindowsAppRuntime.dll', 'App\Microsoft.ui.xaml.dll', 'App\Assets\Icons\ice.ico')
     $missing = @($required | Where-Object { -not (Test-Path (Join-Path $Folder $_)) })
-    if (-not (Test-Path (Join-Path $Folder 'Jellyfesh.pri')) -and -not (Test-Path (Join-Path $Folder 'resources.pri'))) {
-        $missing += 'Jellyfesh.pri (or resources.pri)'
+    if (-not (Test-Path (Join-Path $app 'Jellyfesh.pri')) -and -not (Test-Path (Join-Path $app 'resources.pri'))) {
+        $missing += 'App\Jellyfesh.pri (or resources.pri)'
     }
     if ($missing.Count -gt 0) { throw "the published app in $Folder lacks $($missing -join ', ')" }
+
+    $executable = [Text.Encoding]::Latin1.GetString([IO.File]::ReadAllBytes((Join-Path $Folder 'Jellyfesh.exe')))
+    if (-not $executable.Contains('App/Jellyfesh.dll')) { $problems += 'Jellyfesh.exe does not start App\Jellyfesh.dll' }
+    if ($executable -notmatch '<dependentAssembly>\s*<assemblyIdentity type="win32" name="App"') { $problems += "Jellyfesh.exe's manifest does not name App" }
+    [xml] $manifest = Get-Content (Join-Path $app 'App.manifest') -Raw
+    $listed = @($manifest.assembly.ChildNodes | Where-Object { $_.LocalName -eq 'file' } | ForEach-Object { $_.GetAttribute('name') })
+    $dependencies = Get-Content (Join-Path $app 'Jellyfesh.deps.json') -Raw | ConvertFrom-Json -AsHashtable
+    foreach ($package in $dependencies.targets[$dependencies.runtimeTarget.name].Values) {
+        foreach ($kind in 'runtime', 'native') {
+            if ($package.ContainsKey($kind)) { $listed += @($package[$kind].Keys | ForEach-Object { Split-Path $_ -Leaf }) }
+        }
+    }
+    $gone = @($listed | Sort-Object -Unique | Where-Object { -not (Test-Path (Join-Path $app $_)) })
+    if ($gone.Count -gt 0) { $problems += "App lacks $($gone -join ', '), which App.manifest or Jellyfesh.deps.json lists" }
+    if ($problems.Count -gt 0) { throw "the published app in ${Folder}: $($problems -join '; ')" }
+    Write-Host "The folder of the app is as it should be: $($listed.Count) libraries listed, all in App"
 }
 
 function Get-HostTriple {
@@ -252,7 +273,7 @@ else {
     Write-Warning 'No plugins in dist\plugins (run plugins/release.sh or download the "plugins" artifact first). The app is built without them and starts with no sources installed.'
 }
 
-# ---- third-party notices: the Rust crates in jf_ffi.dll and the bundled plugins, then the .NET packages ----
+# ---- third-party notices: the .NET packages, then the Rust crates in jf_ffi.dll and the bundled plugins ----
 $notices = Join-Path $Root 'THIRD_PARTY_NOTICES.md'
 if ($env:CI -eq 'true' -and -not $SkipNative) {
     Push-Location $Root
@@ -266,9 +287,7 @@ if ($env:CI -eq 'true' -and -not $SkipNative) {
     }
 }
 $dotnetNotices = @'
-# .NET components in the Windows app
-
-Besides the Rust crates listed in THIRD_PARTY_NOTICES.md, the Windows app ships:
+# What the Windows app is made with besides the core
 
 | Component | Licence |
 | --- | --- |
@@ -276,6 +295,9 @@ Besides the Rust crates listed in THIRD_PARTY_NOTICES.md, the Windows app ships:
 | Windows App SDK and WinUI 3 (self-contained runtime) | MIT and the Windows App SDK runtime licence, https://www.nuget.org/packages/Microsoft.WindowsAppSDK |
 | CommunityToolkit.Mvvm | MIT, https://github.com/CommunityToolkit/dotnet/blob/main/License.md |
 | C#/WinRT runtime (WinRT.Runtime) | MIT, https://github.com/microsoft/CsWinRT/blob/master/LICENSE |
+
+The licences of .NET, the Windows App SDK and the MVVM Toolkit are in the files beside this one.
+
 '@
 
 # ---- 4 and 5: publish, zip, checksum ----
@@ -301,12 +323,14 @@ foreach ($arch in $Architectures) {
         '-nologo')
     Assert-PublishedApp $folder
 
-    if (Test-Path $notices) { Copy-Item $notices (Join-Path $folder 'THIRD_PARTY_NOTICES.md') }
-    Set-Content -Path (Join-Path $folder 'THIRD_PARTY_NOTICES_DOTNET.md') -Value $dotnetNotices -Encoding utf8
+    # Settings › About opens it (AppFolders.Notices): a .txt, which every PC can show.
+    $crateNotices = if (Test-Path $notices) { Get-Content $notices -Raw } else { '' }
+    Set-Content -Path (Join-Path $folder 'Licences\Third-Party Notices.txt') -Value ($dotnetNotices + $crateNotices) -Encoding utf8
 
     if ($SigningCertificate) {
         # Jellyfesh's own files; the .NET and Windows App SDK files come signed by Microsoft.
-        $own = @(Get-ChildItem $folder -File | Where-Object { $_.Name -like 'Jellyfesh*.exe' -or $_.Name -like 'Jellyfesh*.dll' -or $_.Name -eq 'jf_ffi.dll' } |
+        $own = @(Get-ChildItem $folder, (Join-Path $folder 'App') -File |
+            Where-Object { $_.Name -like 'Jellyfesh*.exe' -or $_.Name -like 'Jellyfesh*.dll' -or $_.Name -eq 'jf_ffi.dll' } |
             ForEach-Object FullName)
         Invoke-Sign $own
         & $script:Signtool verify /pa (Join-Path $folder 'Jellyfesh.exe')
