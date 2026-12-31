@@ -1173,6 +1173,7 @@ public sealed partial class MainWindow : Window, IShortcutWindow
             lyrics.Theme = Root.RequestedTheme;
         }
 
+        Glows.Visibility = Bind.Collapsed(_accessibility.HighContrast); // nothing behind the text but Windows' own colour
         if (_accessibility.HighContrast)
         {
             ThemeBrushes.ApplyHighContrast(_ui);

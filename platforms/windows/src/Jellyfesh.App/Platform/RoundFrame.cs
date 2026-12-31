@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using Jellyfesh.App.Shell;
 using Jellyfesh.Drawing;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using WinRT.Interop;
@@ -35,6 +36,10 @@ internal sealed unsafe partial class RoundFrame : IDisposable
     private const uint ThemedFrame = 0x00AF;
     private const uint FrameMouseLeave = 0x02A2;
     private const uint SystemCommand = 0x0112;
+    private const uint FramePointerMove = 0x0241; // the mouse too: WinUI has Windows send it as a pointer
+    private const uint FramePointerDown = 0x0242;
+    private const uint FramePointerUp = 0x0243;
+    private const uint PointerLeave = 0x024A;
     private const uint CompositionChanged = 0x031E;
 
     private static readonly Dictionary<nint, RoundFrame> Frames = [];
@@ -45,6 +50,7 @@ internal sealed unsafe partial class RoundFrame : IDisposable
     private readonly Window _window;
     private readonly nint _hwnd;
     private readonly WindowShadow? _shadow;
+    private readonly DispatcherQueueTimer _watch;
     private double _radius = WindowOutline.Radius(0);
     private bool _own;
     private bool _square;
@@ -57,6 +63,9 @@ internal sealed unsafe partial class RoundFrame : IDisposable
     {
         _window = window;
         _hwnd = WindowNative.GetWindowHandle(window);
+        _watch = window.DispatcherQueue.CreateTimer();
+        _watch.Interval = TimeSpan.FromMilliseconds(150);
+        _watch.Tick += (_, _) => LookAtPointer();
         Frames[_hwnd] = this;
         Win32.SetWindowSubclass(_hwnd, &OnMessage, 4, 0);
         try
@@ -125,10 +134,10 @@ internal sealed unsafe partial class RoundFrame : IDisposable
     /// </summary>
     public void Use(bool own)
     {
-        own = own && ClearWindow.Compose(_hwnd, clear: true);
+        own = own && ClearWindow.Compose(_hwnd, clear: true, frame: true);
         if (!own)
         {
-            ClearWindow.Compose(_hwnd, clear: false);
+            ClearWindow.Compose(_hwnd, clear: false, frame: true);
         }
 
         if (own != _own)
@@ -244,51 +253,73 @@ internal sealed unsafe partial class RoundFrame : IDisposable
                 Win32.InvalidateRect(_hwnd, 0, true);
                 return set;
             case CompositionChanged:
-                ClearWindow.Compose(_hwnd, clear: true);
+                ClearWindow.Compose(_hwnd, clear: true, frame: true);
                 return null;
             case HitTest:
                 return PartAt(lParam) is { } part ? (nint)(int)part : null;
+            case FramePointerMove:
+                return Moved(ButtonOf(Win32.HiWord(wParam)));
             case FrameMouseMove:
-                var over = ButtonOf(wParam);
-                Point(over, Pointer.Pressed);
-                if (over is not null)
-                {
-                    Track();
-                    return 0;
-                }
-
+                Track();
+                return Moved(ButtonOf(wParam));
+            case PointerLeave:
+                Point(null, null);
                 return null;
             case FrameMouseLeave:
                 _tracked = false;
                 Point(null, null);
                 return null;
-            case FrameLeftDown or FrameLeftDouble when ButtonOf(wParam) is { } pressed:
-                Point(pressed, pressed);
-                return 0;
+            case FramePointerDown when ButtonOf(Win32.HiWord(wParam)) is { } touched:
+                return Down(touched, IsFirst(Win32.LoWord(wParam)));
+            case FrameLeftDown or FrameLeftDouble when ButtonOf(wParam) is { } clicked:
+                return Down(clicked, true);
+            case FramePointerUp:
+                return Up(ButtonOf(Win32.HiWord(wParam)));
             case FrameLeftUp:
-                var (was, now) = (Pointer.Pressed, ButtonOf(wParam));
-                Point(now, null);
-                if (was is { } button && was == now)
-                {
-                    Press(button);
-                }
-
-                return now is null ? null : 0;
+                return Up(ButtonOf(wParam));
             default:
                 return null;
         }
     }
 
+    private nint? Moved(WindowPart? over)
+    {
+        Point(over, Pointer.Pressed);
+        return over is null ? null : 0;
+    }
+
+    private nint? Down(WindowPart button, bool first)
+    {
+        if (first)
+        {
+            Point(button, button);
+        }
+
+        return 0;
+    }
+
+    /// <summary>Let go over the button it was pressed on, the button does what it is for.</summary>
+    private nint? Up(WindowPart? over)
+    {
+        var pressed = Pointer.Pressed;
+        Point(over, null);
+        if (pressed is { } button && pressed == over)
+        {
+            Press(button);
+        }
+
+        return over is null ? null : 0;
+    }
+
+    /// <summary>Whether a pointer that has gone down is a finger, a pen's tip or the mouse's first button.</summary>
+    private static bool IsFirst(int pointer) => !GetPointerInfo((uint)pointer, out var info) || (info.Flags & 0x10) != 0;
+
     /// <summary>What a point of the screen is where the frame says it: a button, or an edge while the window has any. Null leaves it to the title bar and the content.</summary>
     private WindowPart? PartAt(nint at)
     {
-        var point = new Win32.Point { X = (short)Win32.LoWord(at), Y = (short)Win32.HiWord(at) };
-        if (!Win32.ScreenToClient(_hwnd, ref point) || !Win32.GetClientRect(_hwnd, out var all))
-        {
-            return null;
-        }
-
-        if (!Win32.IsZoomed(_hwnd))
+        var screen = new Win32.Point { X = (short)Win32.LoWord(at), Y = (short)Win32.HiWord(at) };
+        var point = screen;
+        if (!Win32.IsZoomed(_hwnd) && Win32.ScreenToClient(_hwnd, ref point) && Win32.GetClientRect(_hwnd, out var all))
         {
             var scale = Scale;
             if (WindowOutline.EdgeAt(point.X + 0.5, point.Y + 0.5, all.Right, all.Bottom, Shown * scale, scale) is { } edge)
@@ -297,15 +328,7 @@ internal sealed unsafe partial class RoundFrame : IDisposable
             }
         }
 
-        foreach (var (part, place) in Buttons)
-        {
-            if (point.X >= place.X && point.X < place.X + place.Width && point.Y >= place.Y && point.Y < place.Y + place.Height)
-            {
-                return part;
-            }
-        }
-
-        return null;
+        return ButtonAt(screen);
     }
 
     private static WindowPart? ButtonOf(nint part) =>
@@ -318,15 +341,61 @@ internal sealed unsafe partial class RoundFrame : IDisposable
             Pointer = (pointed, pressed);
             PointerChanged?.Invoke();
         }
+
+        if (pointed is null)
+        {
+            _watch.Stop();
+        }
+        else
+        {
+            _watch.Start();
+        }
     }
 
-    /// <summary>Windows says when the pointer has left the title bar's buttons.</summary>
+    /// <summary>The pointer is not where it was last heard of: it left without a word, or it was a finger that has gone.</summary>
+    private void LookAtPointer()
+    {
+        if (Pointer.Pointed is { } button && (!Win32.GetCursorPos(out var at) || ButtonAt(at) != button))
+        {
+            Point(null, null);
+        }
+    }
+
+    private WindowPart? ButtonAt(Win32.Point at)
+    {
+        if (!Win32.ScreenToClient(_hwnd, ref at))
+        {
+            return null;
+        }
+
+        foreach (var (part, place) in Buttons)
+        {
+            if (at.X >= place.X && at.X < place.X + place.Width && at.Y >= place.Y && at.Y < place.Y + place.Height)
+            {
+                return part;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Windows says when a mouse has left the title bar's buttons.</summary>
     private void Track()
     {
         if (!_tracked)
         {
             var leave = new Leaving { Size = (uint)sizeof(Leaving), Flags = 0x12, Window = _hwnd };
             _tracked = TrackMouseEvent(ref leave);
+        }
+    }
+
+    /// <summary>Windows animates windows as they open and come back.</summary>
+    private static bool Animates
+    {
+        get
+        {
+            var animation = new Animation { Size = (uint)sizeof(Animation) };
+            return SystemParametersInfo(0x0048, animation.Size, ref animation, 0) && animation.On != 0;
         }
     }
 
@@ -368,7 +437,7 @@ internal sealed unsafe partial class RoundFrame : IDisposable
 
         if (_own && _drawn && !_square && !Win32.IsIconic(_hwnd) && Win32.IsWindowVisible(_hwnd) && Win32.GetWindowRect(_hwnd, out var at))
         {
-            _shadow.Place(new PixelRect(at.Left, at.Top, at.Right - at.Left, at.Bottom - at.Top));
+            _shadow.Place(new PixelRect(at.Left, at.Top, at.Right - at.Left, at.Bottom - at.Top), atOnce: !Animates);
         }
         else
         {
@@ -391,7 +460,33 @@ internal sealed unsafe partial class RoundFrame : IDisposable
         public uint Hover;
     }
 
+    /// <summary>ANIMATIONINFO.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Animation
+    {
+        public uint Size;
+        public int On;
+    }
+
+    [LibraryImport("user32.dll", EntryPoint = "SystemParametersInfoW")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SystemParametersInfo(uint action, uint size, ref Animation animation, uint change);
+
+    /// <summary>POINTER_INFO, as far as it is read.</summary>
+    [StructLayout(LayoutKind.Sequential, Size = 96)]
+    private struct PointerInfo
+    {
+        public uint Kind;
+        public uint Id;
+        public uint Frame;
+        public uint Flags;
+    }
+
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool TrackMouseEvent(ref Leaving what);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetPointerInfo(uint pointer, out PointerInfo info);
 }
