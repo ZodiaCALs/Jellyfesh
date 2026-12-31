@@ -5,6 +5,7 @@
 //! library rebuild never loses the queue, and the session can be written
 //! often (debounced by the caller) without contending with scans.
 
+use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 
 use rusqlite::{Connection, OptionalExtension, params};
@@ -47,6 +48,65 @@ pub struct PlaybackState {
 #[derive(Debug)]
 pub struct SessionStore {
     conn: Connection,
+    /// Tells this store's saves from another process's.
+    by: i64,
+    /// What the database holds of the queue, once this store has written or read it.
+    stored: Option<Stored>,
+}
+
+/// The key of `queue_meta` with who saved the queue last.
+const STORED_BY: &str = "stored_by";
+
+/// The queue as the database holds it.
+#[derive(Debug)]
+struct Stored {
+    /// Who saved it.
+    by: i64,
+    /// [`Queue::entries_mark`] of the entries.
+    entries: u64,
+    /// The history's marks with their rows, oldest first.
+    history: VecDeque<(u64, i64)>,
+}
+
+fn stored_by(conn: &Connection) -> Result<Option<i64>, SessionError> {
+    Ok(conn
+        .prepare_cached("SELECT value FROM queue_meta WHERE key = ?1")?
+        .query_row([STORED_BY], |r| r.get(0))
+        .optional()?)
+}
+
+/// Brings the stored history (`stored`: its marks and rows) up to the queue's: the songs that
+/// left its start go and the new ones are added, or all of it is written when the two have
+/// nothing in common. Returns the marks and rows there are now.
+fn save_history(
+    conn: &Connection,
+    mut stored: VecDeque<(u64, i64)>,
+    queue: &Queue,
+) -> Result<VecDeque<(u64, i64)>, SessionError> {
+    let first = queue.marked_history().next().map(|(mark, _)| mark);
+    while stored.front().is_some_and(|(mark, _)| Some(*mark) != first) {
+        stored.pop_front();
+    }
+    let same = queue
+        .marked_history()
+        .zip(&stored)
+        .all(|((mark, _), (known, _))| mark == *known)
+        && queue.marked_history().count() >= stored.len();
+    if !same {
+        stored.clear();
+    }
+    let keep_from = stored.front().map_or(i64::MAX, |(_, row)| *row);
+    conn.prepare_cached("DELETE FROM history WHERE seq < ?1")?
+        .execute([keep_from])?;
+    let mut insert = conn.prepare_cached(
+        "INSERT INTO history (kind, library_id, path, source, played_at_ms) VALUES (?1, ?2, ?3, ?4, ?5)",
+    )?;
+    for (mark, entry) in queue.marked_history().skip(stored.len()) {
+        let (kind, library_id, path, source) = encode_track(&entry.track)?;
+        insert.execute(params![kind, library_id, path, source, entry.played_at_ms])?;
+        stored.push_back((mark, conn.last_insert_rowid()));
+    }
+    Ok(stored)
 }
 
 impl SessionStore {
@@ -112,71 +172,70 @@ impl SessionStore {
                  COMMIT;",
             )?;
         }
-        Ok(SessionStore { conn })
+        Ok(SessionStore {
+            conn,
+            by: rand::random(),
+            stored: None,
+        })
     }
 
-    /// Saves the whole queue in one transaction, replacing what was stored.
+    /// Saves the queue in one transaction, replacing what was stored.
+    ///
+    /// Each song that starts saves the queue, which may be the whole library: the entries are
+    /// written again only when they changed, and the history by the songs that are new in it.
     pub fn save_queue(&mut self, queue: &Queue) -> Result<(), SessionError> {
-        let state = queue.to_state();
-        let order_pos: std::collections::HashMap<u64, usize> =
-            state.order.iter().enumerate().map(|(i, u)| (*u, i)).collect();
+        // Forgotten until the new content is in: a save that fails is followed by a whole one.
+        let stored = self.stored.take();
         let tx = self.conn.transaction()?;
-        tx.execute("DELETE FROM queue_items", [])?;
-        tx.execute("DELETE FROM queue_meta", [])?;
-        tx.execute("DELETE FROM history", [])?;
-        {
-            let mut insert = tx.prepare(
+        let stored = match stored {
+            Some(stored) if stored_by(&tx)? == Some(stored.by) => Some(stored),
+            // Another process saved its queue meanwhile, or nothing is known of what is there.
+            _ => None,
+        };
+        if stored.as_ref().map(|s| s.entries) != Some(queue.entries_mark()) {
+            tx.execute("DELETE FROM queue_items", [])?;
+            let mut insert = tx.prepare_cached(
                 "INSERT INTO queue_items (uid, canonical_pos, order_pos, kind, library_id, path, source)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
             )?;
-            for (ci, item) in state.items.iter().enumerate() {
-                let oi = order_pos
-                    .get(&item.uid)
-                    .copied()
-                    .ok_or_else(|| SessionError::Corrupt(format!("uid {} not in order", item.uid)))?;
-                let (kind, library_id, path, source) = encode_track(&item.track)?;
+            let mut written = 0;
+            for (canonical, (uid, order, track)) in queue.placed().enumerate() {
+                let (kind, library_id, path, source) = encode_track(track)?;
                 insert.execute(params![
-                    u64_to_i64(item.uid),
-                    ci as i64,
-                    oi as i64,
+                    u64_to_i64(uid),
+                    canonical as i64,
+                    order as i64,
                     kind,
                     library_id,
                     path,
                     source
                 ])?;
+                written += 1;
             }
-            let mut meta = tx.prepare("INSERT INTO queue_meta (key, value) VALUES (?1, ?2)")?;
-            let position = state.position.map_or(-1, |p| p as i64);
-            let repeat = match state.repeat {
-                RepeatMode::Off => 0,
-                RepeatMode::All => 1,
-                RepeatMode::One => 2,
-            };
-            for (key, value) in [
-                ("position", position),
-                ("shuffle", i64::from(state.shuffle)),
-                ("repeat", repeat),
-                ("next_uid", u64_to_i64(state.next_uid)),
-                ("seed", u64_to_i64(state.seed)),
-                ("shuffles", u64_to_i64(state.shuffles)),
-            ] {
-                meta.execute(params![key, value])?;
-            }
-            let mut hist = tx.prepare(
-                "INSERT INTO history (kind, library_id, path, source, played_at_ms)
-                 VALUES (?1, ?2, ?3, ?4, ?5)",
-            )?;
-            for entry in &state.history {
-                let (kind, library_id, path, source) = encode_track(&entry.track)?;
-                hist.execute(params![kind, library_id, path, source, entry.played_at_ms])?;
+            if written != queue.len() {
+                return Err(SessionError::Corrupt("an entry is not in the order".into()));
             }
         }
+        {
+            let mut meta =
+                tx.prepare_cached("INSERT OR REPLACE INTO queue_meta (key, value) VALUES (?1, ?2)")?;
+            for (key, value) in queue.bearings() {
+                meta.execute(params![key, value])?;
+            }
+            meta.execute(params![STORED_BY, self.by])?;
+        }
+        let history = save_history(&tx, stored.map(|s| s.history).unwrap_or_default(), queue)?;
         tx.commit()?;
+        self.stored = Some(Stored {
+            by: self.by,
+            entries: queue.entries_mark(),
+            history,
+        });
         Ok(())
     }
 
     /// Loads the saved queue, or `None` when nothing was saved yet.
-    pub fn load_queue(&self) -> Result<Option<Queue>, SessionError> {
+    pub fn load_queue(&mut self) -> Result<Option<Queue>, SessionError> {
         let meta = |key: &str| -> Result<Option<i64>, SessionError> {
             Ok(self
                 .conn
@@ -223,7 +282,7 @@ impl SessionStore {
 
         let mut stmt = self
             .conn
-            .prepare("SELECT kind, library_id, path, source, played_at_ms FROM history ORDER BY seq")?;
+            .prepare("SELECT kind, library_id, path, source, played_at_ms, seq FROM history ORDER BY seq")?;
         let rows = stmt.query_map([], |r| {
             Ok((
                 r.get::<_, String>(0)?,
@@ -231,11 +290,14 @@ impl SessionStore {
                 r.get::<_, Option<Vec<u8>>>(2)?,
                 r.get::<_, Option<String>>(3)?,
                 r.get::<_, i64>(4)?,
+                r.get::<_, i64>(5)?,
             ))
         })?;
         let mut history = Vec::new();
+        let mut rows_of_history = Vec::new();
         for row in rows {
-            let (kind, library_id, path, source, played_at_ms) = row?;
+            let (kind, library_id, path, source, played_at_ms, seq) = row?;
+            rows_of_history.push(seq);
             history.push(HistoryEntry {
                 track: decode_track(&kind, library_id, path, source)?,
                 played_at_ms,
@@ -253,7 +315,20 @@ impl SessionStore {
             seed: i64_to_u64(meta("seed")?.unwrap_or(0)),
             shuffles: i64_to_u64(meta("shuffles")?.unwrap_or(0)),
         };
-        Ok(Some(Queue::from_state(state)?))
+        let queue = Queue::from_state(state)?;
+        // What is there, for the next save. A queue an earlier version saved is written whole.
+        let by = stored_by(&self.conn)?;
+        drop(stmt);
+        self.stored = by.map(|by| Stored {
+            by,
+            entries: queue.entries_mark(),
+            history: queue
+                .marked_history()
+                .map(|(mark, _)| mark)
+                .zip(rows_of_history)
+                .collect(),
+        });
+        Ok(Some(queue))
     }
 
     /// Saves where playback is, for restore on the next launch.
@@ -405,7 +480,7 @@ mod tests {
 
     #[test]
     fn empty_store_has_no_queue() {
-        let store = SessionStore::open_in_memory().unwrap();
+        let mut store = SessionStore::open_in_memory().unwrap();
         assert!(store.load_queue().unwrap().is_none());
         assert!(store.load_playback().unwrap().is_none());
     }
@@ -442,7 +517,7 @@ mod tests {
                 .unwrap();
             store.set_setting("volume", &0.8_f32).unwrap();
         }
-        let store = SessionStore::open(&path).unwrap();
+        let mut store = SessionStore::open(&path).unwrap();
         assert_eq!(store.load_queue().unwrap().unwrap().to_state(), q.to_state());
         let pb = store.load_playback().unwrap().unwrap();
         assert_eq!(pb.position_ms, 83_250);
@@ -450,6 +525,98 @@ mod tests {
         assert_eq!(store.setting::<f32>("volume").unwrap(), Some(0.8));
         store.remove_setting("volume").unwrap();
         assert_eq!(store.setting::<f32>("volume").unwrap(), None);
+    }
+
+    /// Rows `save` writes, updates and deletes.
+    fn written(store: &mut SessionStore, save: &Queue) -> u64 {
+        let before = store.conn.total_changes();
+        store.save_queue(save).unwrap();
+        store.conn.total_changes() - before
+    }
+
+    #[test]
+    fn a_song_that_starts_does_not_write_the_queue_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("session.sqlite");
+        let mut store = SessionStore::open(&path).unwrap();
+        let mut q = Queue::with_seed(4);
+        q.set_items((0..2_000).map(TrackRef::Library).collect(), Some(0))
+            .unwrap();
+        q.set_history_limit(20);
+        for n in 0..20 {
+            q.record_played(TrackRef::Library(n), n);
+        }
+        assert!(written(&mut store, &q) > 2_000, "the first time all of it");
+        for n in 0..3 {
+            q.next(Advance::Manual);
+            q.record_played(TrackRef::Library(100 + n), 100 + n);
+            // Where it is, who saved it, the song that is new in the history and the one that left it.
+            assert_eq!(written(&mut store, &q), 7 + 1 + 1);
+        }
+        let load = |store: &mut SessionStore| store.load_queue().unwrap().unwrap();
+        assert_eq!(
+            load(&mut SessionStore::open(&path).unwrap()).to_state(),
+            q.to_state()
+        );
+
+        // The next run goes on from what it read.
+        let mut again = SessionStore::open(&path).unwrap();
+        let mut q = load(&mut again);
+        q.next(Advance::Manual);
+        assert_eq!(written(&mut again, &q), 7);
+        // Another store saved in between: what this one knows of the database is old.
+        assert!(written(&mut store, &q) > 2_000);
+        q.next(Advance::Manual);
+        assert!(written(&mut again, &q) > 2_000);
+        assert_eq!(load(&mut store).to_state(), q.to_state());
+        // An entry that moves writes them all, since their places are the rows'.
+        q.move_item(q.item_at(5).unwrap().uid, 9).unwrap();
+        assert!(written(&mut store, &q) > 2_000);
+    }
+
+    proptest::proptest! {
+        /// Whatever is done to a queue between two saves, the database holds the queue.
+        #[test]
+        fn saves_one_after_another_hold_the_queue(steps in proptest::collection::vec((0u8..12, 0usize..40), 1..40)) {
+            let mut store = SessionStore::open_in_memory().unwrap();
+            let mut q = Queue::with_seed(9);
+            q.set_history_limit(5);
+            let mut other = Queue::with_seed(3);
+            other.set_items(vec![TrackRef::Library(-1)], Some(0)).unwrap();
+            for (what, n) in steps {
+                let tracks = || (0..n as i64).map(TrackRef::Library).collect::<Vec<_>>();
+                let uid = q.item_at(n).map(|i| i.uid);
+                match what {
+                    0 => drop(q.set_items(tracks(), None)),
+                    1 => drop(q.append(tracks())),
+                    2 => drop(q.insert_next(tracks())),
+                    3 => q.set_shuffle(n % 2 == 0),
+                    4 => q.set_repeat([RepeatMode::Off, RepeatMode::All, RepeatMode::One][n % 3]),
+                    5 => q.clear(),
+                    6 => drop(uid.map(|uid| q.remove(uid))),
+                    7 => drop(uid.map(|uid| q.move_item(uid, n / 2))),
+                    8 => drop(q.extend_arriving(tracks())),
+                    9 => for at in 0..n as i64 {
+                        q.record_played(TrackRef::Library(at), at);
+                    },
+                    // A copy goes its own way, and the other one is saved in between.
+                    10 => {
+                        store.save_queue(&other).unwrap();
+                        other = q.clone();
+                        other.next(Advance::Manual);
+                    }
+                    _ => drop(q.next(Advance::Auto)),
+                }
+                if n % 3 != 0 {
+                    store.save_queue(&q).unwrap();
+                    // Read by another store, so that this one goes on from what it wrote.
+                    let known = store.stored.take();
+                    let held = store.load_queue().unwrap().unwrap().to_state();
+                    store.stored = known;
+                    proptest::prop_assert_eq!(held, q.to_state());
+                }
+            }
+        }
     }
 
     #[test]

@@ -524,7 +524,7 @@ impl Actor {
     pub(crate) fn new(config: Config, tx: Sender<Msg>) -> Result<(Actor, Arc<Shared>), CoreError> {
         let db = config.data_dir.join("library.sqlite");
         let library = Library::open(&db, &config.cache_dir)?;
-        let store = if config.persist_session || config.restore_session {
+        let mut store = if config.persist_session || config.restore_session {
             Some(SessionStore::open(&config.data_dir.join("session.sqlite"))?)
         } else {
             None
@@ -538,7 +538,7 @@ impl Actor {
         let mut settings: Option<Settings> = None;
         let mut declined_bundled = std::collections::BTreeSet::new();
         if config.restore_session
-            && let Some(store) = &store
+            && let Some(store) = &mut store
         {
             match store.load_queue() {
                 Ok(Some(q)) => queue = q,
