@@ -90,6 +90,10 @@ pub struct State {
     pub lyric_v1_fails: bool,
     /// Search answers in the scrambled form used outside mainland China.
     pub scrambled_search: bool,
+    /// So does the site's older search.
+    pub scrambled_older_search: bool,
+    /// How often NetEase wants its own check done before it gives a QR code.
+    pub checks_first: usize,
     /// Songs of the long playlist and of the liked songs ([`long`]); none when 0.
     pub long: usize,
     /// Requests turned away: each entry answers one request to its endpoint ("" for any).
@@ -169,6 +173,16 @@ impl Mock {
         state.served.clear();
     }
 
+    /// Signs in with a browser at music.163.com: the `MUSIC_U` cookie to copy from there. Without the
+    /// browser's `__csrf` cookie, NetEase wants no csrf value either.
+    pub fn browser_session(&self) -> String {
+        let mut state = self.state();
+        let n = state.sessions.len() + 1;
+        let music_u = format!("mock-music-u-{n}-{}", "00ABCDEF".repeat(8));
+        state.sessions.push((music_u.clone(), String::new()));
+        music_u
+    }
+
     /// Ends every session, as when a session expires.
     pub fn expire_sessions(&self) {
         self.state.lock().unwrap().sessions.clear();
@@ -188,6 +202,9 @@ fn handle(library: &Value, state: &Mutex<State>, request: &Request) -> Response 
             .header("content-type", "text/html; charset=utf-8")
             .header("set-cookie", &format!("NMTID={NMTID}; Max-Age=315360000; Path=/"));
     }
+    if host == "music.163.com" && path == "/api/search/get" {
+        return older_search(library, state, request);
+    }
     if host == "music.163.com" {
         return weapi(library, state, request, path);
     }
@@ -198,6 +215,58 @@ fn handle(library: &Value, state: &Mutex<State>, request: &Request) -> Response 
         "a request to {host}, which the plugin should never contact"
     ));
     Response::text(404, "not found")
+}
+
+/// The page of NetEase's own check (the parameters are invented).
+pub const CHECK_PAGE: &str = "https://st.music.163.com/encrypt-pages?params=mock-0123456789";
+
+fn own_check() -> Response {
+    ok(json!({ "code": -462, "message": "请完成验证操作", "data": { "type": 1, "url": CHECK_PAGE } }))
+}
+
+/// The site's older search: a plain form, and songs in their older shape, without pictures and without
+/// what the account may do with them.
+fn older_search(library: &Value, state: &Mutex<State>, request: &Request) -> Response {
+    let mut state = state.lock().unwrap();
+    let form = request.form_pairs();
+    let field = |name: &str| form.iter().find(|(k, _)| k == name).map(|(_, v)| v.as_str());
+    let number = |name: &str| field(name).and_then(|v| v.parse::<u64>().ok());
+    let params = json!({
+        "s": field("s"), "type": number("type"), "limit": number("limit"), "offset": number("offset")
+    });
+    if request.method != "POST" || params.as_object().unwrap().values().any(Value::is_null) {
+        state
+            .violations
+            .push(format!("the older search: {} {form:?}", request.method));
+    }
+    if !state.scrambled_search {
+        state
+            .violations
+            .push("the older search is only for where the web player's is scrambled".into());
+    }
+    state.decoded.push(Decoded {
+        endpoint: "/api/search/get".into(),
+        params: params.clone(),
+        key: String::new(),
+        query_csrf: String::new(),
+        cookies: request.header("cookie").unwrap_or_default().to_string(),
+    });
+    if state.scrambled_older_search {
+        return ok(json!({ "result": "c2NyYW1ibGVkIChtb2NrKQ==", "abroad": true }));
+    }
+    let mut found = search(library, &params);
+    if let Some(songs) = found["result"]["songs"].as_array_mut() {
+        for song in songs {
+            let album = json!({
+                "id": song["al"]["id"], "name": song["al"]["name"], "publishTime": song["publishTime"], "picId": 1
+            });
+            *song = json!({
+                "id": song["id"], "name": song["name"], "artists": song["ar"], "album": album,
+                "duration": song["dt"], "fee": song["fee"]
+            });
+        }
+    }
+    ok(found)
 }
 
 /// Opens a weapi request: the key from `encSecKey`, then both AES layers.
@@ -364,6 +433,10 @@ fn weapi(library: &Value, state: &Mutex<State>, request: &Request, path: &str) -
     }
 
     match endpoint {
+        "/login/qrcode/unikey" if state.checks_first > 0 => {
+            state.checks_first -= 1;
+            own_check()
+        }
         "/login/qrcode/unikey" => {
             state.keys_issued += 1;
             ok(json!({ "unikey": format!("mock-unikey-{}", state.keys_issued) }))
@@ -380,6 +453,7 @@ fn weapi(library: &Value, state: &Mutex<State>, request: &Request, path: &str) -
             let code = state.qr_script.get(index).copied().unwrap_or(800);
             match code {
                 0 => Response::hang_up(),
+                -462 => own_check(),
                 // NetEase's security check, as a third-party client met it
                 // in December 2026 (emacs-eaf/eaf-music-player#119; the id is
                 // invented here).

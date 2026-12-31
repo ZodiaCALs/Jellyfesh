@@ -5,7 +5,9 @@
 //! Every request is a weapi `POST https://music.163.com/weapi/<path>` with
 //! the parameters encoded by [`crate::weapi`], the session's `csrf_token`
 //! in the query and the parameters, the headers the web player sends, and
-//! the device cookies its own scripts set in a browser ([`Device`]). The
+//! the device cookies its own scripts set in a browser ([`Device`]); only the
+//! search outside mainland China asks an older address without the encoding
+//! ([`call_plain`]). The
 //! session cookie (`MUSIC_U`) and the cookies NetEase sets itself (`NMTID`,
 //! …) live in the host's cookie jar, which the host keeps encrypted and adds
 //! to requests by itself; the plugin keeps only the account id, its name and
@@ -270,20 +272,24 @@ fn post(path: &str, params: Value, csrf: &str) -> Result<http::Response> {
     };
     params.insert("csrf_token".into(), Value::String(csrf.to_string()));
     let encoded = weapi::encode(&Value::Object(params).to_string())?;
-    let url = physical(&format!(
-        "{WEB_ORIGIN}/weapi{path}?csrf_token={}",
-        http::encode(csrf)
-    ));
-    let response = http::Request::post(url)
+    send_form(
+        &format!("{WEB_ORIGIN}/weapi{path}?csrf_token={}", http::encode(csrf)),
+        &[
+            ("params", encoded.params.as_str()),
+            ("encSecKey", encoded.enc_sec_key.as_str()),
+        ],
+    )
+}
+
+/// Posts a form to one of NetEase's addresses with what the web player's requests carry.
+fn send_form(url: &str, form: &[(&str, &str)]) -> Result<http::Response> {
+    let response = http::Request::post(physical(url))
         .header("referer", "https://music.163.com/")
         .header("origin", WEB_ORIGIN)
         .header("user-agent", USER_AGENT)
         .header("accept", "*/*")
         .header("cookie", &device().cookies())
-        .form(&[
-            ("params", encoded.params.as_str()),
-            ("encSecKey", encoded.enc_sec_key.as_str()),
-        ])
+        .form(form)
         .timeout_ms(TIMEOUT_MS)
         .send()?;
     match response.status {
@@ -328,23 +334,37 @@ impl Status {
         let said = words([&self.message, &self.msg]);
         match self.code.unwrap_or(200) {
             200 => Ok(()),
-            // "Needs a sign-in": signed out, or the session expired.
-            301 => Err(PluginError::AuthRequired),
+            // "Needs a sign-in": signed out, the session expired, or a network whose searches need one.
+            301 | 50_000_005 => Err(PluginError::AuthRequired),
             404 => Err(PluginError::NotFound),
             code if TOO_OFTEN.contains(&code) => Err(PluginError::RateLimited),
-            -460 => Err(PluginError::service(
-                "NetEase Cloud Music turned the request away as automated (code -460). Try again later.",
-            )),
-            code @ (-462 | 8821) => Err(PluginError::service(format!(
-                "NetEase Cloud Music asked for a security check that Jellyfesh cannot show (code {code}). \
-                 Try again later."
-            ))),
-            code => Err(PluginError::service(match said {
-                Some(message) => format!("NetEase Cloud Music: {message} (code {code})"),
-                None => format!("NetEase Cloud Music reported error {code}."),
+            code => Err(PluginError::service(match (turned_away(code), said) {
+                (Some(words), _) => words,
+                (None, Some(message)) => format!("NetEase Cloud Music: {message} (code {code})"),
+                (None, None) => format!("NetEase Cloud Music reported error {code}."),
             })),
         }
     }
+}
+
+/// NetEase's refusals of a network, a device or an account in words, with what helps. `None`: the code
+/// is none of them.
+pub fn turned_away(code: i64) -> Option<String> {
+    Some(match code {
+        -460 => format!(
+            "NetEase Cloud Music does not trust this network (code {code}), as with many VPNs and data centres. \
+             Turn the VPN off or use another network, then try again."
+        ),
+        -462 | 8810 | 8821 => format!(
+            "NetEase Cloud Music wants to check something first (code {code}). Open music.163.com in the browser on \
+             this device, do what it asks, then try again."
+        ),
+        10_004 => format!(
+            "NetEase Cloud Music sees a risk for your account (code {code}). Open its app or music.163.com, do \
+             what it asks there, then try again."
+        ),
+        _ => return None,
+    })
 }
 
 /// Whether an answer says at its very start or end that it went well, where NetEase puts its `code`:
@@ -366,7 +386,16 @@ pub const TOO_OFTEN: [i64; 5] = [405, 406, 429, 503, -447];
 /// bytes, never as a tree of values: a long playlist's is megabytes.
 pub fn call<T: DeserializeOwned>(path: &str, params: Value) -> Result<T> {
     let csrf = session()?.map(|s| s.csrf).unwrap_or_default();
-    let response = post(path, params, &csrf)?;
+    read(&post(path, params, &csrf)?)
+}
+
+/// Asks one of the site's older addresses (`/api/…`), whose parameters are a plain form, and reads the
+/// answer as [`call`] does.
+pub fn call_plain<T: DeserializeOwned>(path: &str, form: &[(&str, &str)]) -> Result<T> {
+    read(&send_form(&format!("{WEB_ORIGIN}/api{path}"), form)?)
+}
+
+fn read<T: DeserializeOwned>(response: &http::Response) -> Result<T> {
     match Status::of(&response.body) {
         Some(status) => status.check()?,
         None => return Err(status_error(response.status)),
@@ -482,7 +511,28 @@ mod tests {
                 "NetEase Cloud Music: words (code 50)".into()
             ))
         );
-        assert!(matches!(check(json!({ "code": -460 })), Err(PluginError::Service(m)) if m.contains("-460")));
+        // A search that needs a sign-in on some networks.
+        assert_eq!(
+            check(json!({ "code": 50_000_005 })),
+            Err(PluginError::AuthRequired)
+        );
+        // What NetEase does not trust, with what helps rather than its own words.
+        for (code, helps) in [
+            (-460, "VPN"),
+            (-462, "music.163.com"),
+            (8821, "music.163.com"),
+            (10_004, "account"),
+        ] {
+            match check(json!({ "code": code, "message": "请求异常" })) {
+                Err(PluginError::Service(text)) => {
+                    assert!(
+                        text.contains(&format!("(code {code})")) && text.contains(helps),
+                        "{text}"
+                    );
+                }
+                other => panic!("{code}: {other:?}"),
+            }
+        }
         // Later, not never.
         for code in [405, 406, 429, 503, -447] {
             assert_eq!(

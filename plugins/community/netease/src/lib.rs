@@ -6,7 +6,7 @@
 //! account may play.
 //!
 //! * Sign-in: the web player's QR code, scanned with the NetEase Cloud Music
-//!   app ([`login`]).
+//!   app, or the cookie of a browser signed in at music.163.com ([`login`]).
 //! * Search songs, albums, artists and playlists; the library: liked songs,
 //!   own and saved playlists; a playlist's, an album's tracks, an artist's
 //!   albums ([`catalog`]).
@@ -121,8 +121,8 @@ impl Plugin for NetEase {
         login::poll(flow)
     }
 
-    fn auth_submit(_flow: Flow, _fields: Vec<FieldValue>) -> Result<FlowStep> {
-        Ok(FlowStep::failed("Nothing to submit. Start again."))
+    fn auth_submit(flow: Flow, _fields: Vec<FieldValue>) -> Result<FlowStep> {
+        login::submit(flow)
     }
 
     fn logout() -> Result<()> {

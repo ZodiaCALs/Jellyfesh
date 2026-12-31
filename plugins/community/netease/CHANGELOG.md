@@ -1,5 +1,29 @@
 # Changelog: NetEase Cloud Music (Unofficial) plugin
 
+## 0.1.8 (Jellyfesh v0.2.0)
+
+* **A second way to sign in: Paste Cookies.** NetEase turns the QR code away on
+  some networks and for some accounts (code 8821), more often outside mainland
+  China. Then sign in at music.163.com in a browser, however NetEase lets you,
+  and paste `MUSIC_U`, the cookie that keeps the browser signed in. The value
+  alone will do, or anything a browser copies that has it. Only this one cookie
+  is read; it stays in Jellyfesh's encrypted cookie jar.
+* **NetEase's own check opens in your browser.** When NetEase wants to check
+  something before it lets you sign in (code -462), its page opens once, you do
+  what it asks, and the sign-in goes on by itself. It ended with an error before.
+* **Search outside mainland China.** NetEase scrambles the results of the web
+  player's search there. The plugin asks the site's older search instead, which
+  public clients report to answer in the clear, and reads the songs once more
+  for what your account may play. It does not undo the scrambling.
+* **Refusals say what helps**: a network NetEase does not trust, as with many
+  VPNs (-460), a risk it sees for the account (10004), a way of signing in it
+  does not accept (8821, 8810). A search that needs a sign-in (50000005) asks
+  for one.
+* With Jellyfesh v0.2.0 the plugin goes through the proxy your system or
+  Jellyfesh's Proxy setting names, and works beside VPN programs that answer
+  names with addresses of their own.
+* Not yet tested against the live service.
+
 ## 0.1.7 (Jellyfesh v0.1.2, 2026-12-30)
 
 * **Far fewer requests** (the owner's report: a long list ended with

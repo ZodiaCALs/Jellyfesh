@@ -3,7 +3,8 @@
 **NetEase Cloud Music (Unofficial)** (`community.unofficial.netease`) is a
 **community plugin** that comes with every Jellyfesh app from v0.0.6 on
 (not with Jellyfesh Web). You sign in with your own NetEase Cloud Music
-account by scanning a QR code: no API key and no developer registration.
+account by scanning a QR code, or from version 0.1.8 with a cookie from your
+browser: no API key and no developer registration.
 It is **not made, endorsed or supported by NetEase or by Jellyfesh**. It
 uses the music.163.com web player's own interface, which NetEase may change
 or close to other clients at any time. How it works, what it stores and
@@ -36,7 +37,8 @@ credentials: [netease.md](netease.md). Both can be installed at once.
    nothing more asks.
 3. Choose **Sign In with QR Code** and scan the code with the NetEase Cloud
    Music app (the scan button on its home screen), then confirm on your
-   phone. If the code expires, start again for a new one.
+   phone. If the code expires, start again for a new one. If NetEase does not
+   accept the code, use Paste Cookies, below.
 
 From version 0.1.5 (Jellyfesh v0.1.1) the sign-in follows what the web
 player does today, as far as public clients report it: it opens the web
@@ -45,6 +47,30 @@ and puts the web player's `chainId` in the QR code. Since autumn 2026
 NetEase's risk check has turned away many sign-ins from apps other than its
 own after the confirmation (code 8821); whether 0.1.5 gets through is not
 known yet (the plugin's README has the research).
+
+### NetEase's own check
+
+From version 0.1.8: when NetEase wants to check something before it lets you
+sign in, its page opens in your browser. Do what it asks there and come back;
+the sign-in goes on by itself.
+
+### Paste Cookies
+
+From version 0.1.8, for when the QR code is turned away, as happens more often
+outside mainland China:
+
+1. On a computer, open `music.163.com` in a browser and sign in there, however
+   NetEase lets you.
+2. Open the browser's developer tools (F12, or ⌥⌘I on a Mac), then
+   **Application › Cookies** in Chrome and Edge, or **Storage › Cookies** in
+   Firefox and Safari, choose `https://music.163.com`, and copy the value of
+   **MUSIC_U**.
+3. In Jellyfesh choose **Paste Cookies** and paste it. The whole row does too,
+   and so does a `Cookie` header or what a cookie extension exports; only
+   `MUSIC_U` is read.
+
+Whoever has this value can use your account, so paste it nowhere else.
+Signing out in the browser may end Jellyfesh's sign-in as well.
 
 Turning **Allow Unofficial Plugins** off again stops every unofficial plugin
 and keeps it installed, with its sign-in and settings; turning it on again
@@ -156,10 +182,12 @@ downloaded, and Jellyfesh says why.
   with invented data. Whether NetEase accepts its requests, its QR sign-in
   and its stream requests today is not known.
 * **NetEase's private web interface may change or forbid this** at any time.
-  NetEase may also ask for a security check the plugin cannot show (it says
-  so and asks you to try later), turn requests away as automated, or, from
-  outside mainland China, send scrambled search results, which the plugin
-  reports as an error.
+  NetEase may also want a check done on its own page (from 0.1.8 it opens in
+  your browser) or not trust your network (the message says so).
+* **Outside mainland China.** NetEase sends the web player's search results
+  scrambled there. From 0.1.8 the plugin asks NetEase's older search instead;
+  where that one is scrambled too, it says so. Songs NetEase does not offer in
+  your region stay unavailable.
 * **No paywall bypass**, as above: a song your account may not play stays
   unplayable.
 * **Not in Jellyfesh Web**: music.163.com's web interface does not let a
@@ -170,9 +198,13 @@ downloaded, and Jellyfesh says why.
 
 | Message | What to do |
 | --- | --- |
-| NetEase Cloud Music turned the sign-in away with a security check that Jellyfesh cannot show (code 8821: …). | NetEase's risk check refused the sign-in after you confirmed it (its words follow the code). Jellyfesh cannot show NetEase's check. Wait a while, then start again with a new code; if it keeps happening, NetEase is refusing sign-ins from this app for now, and the official NetEase Cloud Music plugin ([netease.md](netease.md)) is the way in. |
+| NetEase Cloud Music does not accept this way of signing in right now (code 8821: …). | NetEase refused the QR sign-in after you confirmed it (its words follow the code). Use [Paste Cookies](#paste-cookies), or the official NetEase Cloud Music plugin ([netease.md](netease.md)). |
+| NetEase Cloud Music does not trust this network (code -460) … | It happens with many VPNs and data centres. Turn the VPN off or use another network. |
+| NetEase Cloud Music sees a risk for your account (code 10004). … | Open NetEase's app or music.163.com and do what it asks there, then start again. |
+| NetEase Cloud Music does not know this cookie, or it has ended. … | The pasted `MUSIC_U` signs nobody in: sign in at music.163.com again and copy it once more, the whole value. |
+| There is no MUSIC_U cookie in what you pasted. … | Copy the value of `MUSIC_U` for `https://music.163.com`, not another cookie's. |
 | Cannot reach NetEase Cloud Music: … Check the connection and start again. | Three checks in a row on the sign-in got no answer (each one alone keeps the code on screen). Check the connection, and that nothing blocks `music.163.com`, then start again. |
-| NetEase Cloud Music stopped the sign-in: … (code …). | NetEase refused the sign-in with this code and these words. Start again; send the log if it repeats. |
+| NetEase Cloud Music stopped the sign-in (code …). | NetEase refused the sign-in with this code and these words. Start again; send the log if it repeats. |
 | Signed in, but NetEase Cloud Music did not say which account: … | NetEase accepted the code but would not name the account. Start again; send the log if it repeats. |
 | Jellyfesh could not keep the sign-in in your system's keystore: … | Make sure the keystore is unlocked (Credential Manager, the Keychain, the Secret Service) and start again. |
 | NetEase Cloud Music is busy. Start again in a minute. | NetEase said three times in a row that it is asked too often. Wait a little, then start again. |

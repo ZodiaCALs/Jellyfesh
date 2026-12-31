@@ -157,6 +157,8 @@ pub struct Store {
     pub matches: Kept<Wanted, Option<Rc<KeptMatch>>>,
     /// NetEase would not give many songs at once: ask for a page's own only.
     pub few_at_once: bool,
+    /// NetEase scrambles the results of the web player's search here: ask the older one.
+    pub older_search: bool,
 }
 
 impl Default for Store {
@@ -173,6 +175,7 @@ impl Default for Store {
             lyrics: Kept::new(24),
             matches: Kept::new(24),
             few_at_once: false,
+            older_search: false,
         }
     }
 }
