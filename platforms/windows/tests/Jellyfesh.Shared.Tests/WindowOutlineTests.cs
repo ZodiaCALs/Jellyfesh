@@ -146,4 +146,21 @@ public class WindowOutlineTests
             }
         }
     }
+
+    [Fact]
+    public void A_round_button_in_a_corner_of_glass_keeps_clear_of_both_its_sides()
+    {
+        // Desktop Lyrics' buttons, 28 across: 8 from the sides at the standard Corners, further in rounder ones.
+        Assert.Equal(8, WindowOutline.CornerInset(0, 28, 8));
+        Assert.Equal(8, WindowOutline.CornerInset(24, 28, 8));
+        foreach (var radius in new[] { 30.0, 36, 48 })
+        {
+            var inset = WindowOutline.CornerInset(radius, 28, 8);
+            for (var degrees = 0; degrees < 360; degrees += 5)
+            {
+                var (sin, cos) = Math.SinCos(degrees * Math.PI / 180);
+                Assert.True(MiniEdge.Inside(inset + 14 + (14 * cos), inset + 14 + (14 * sin), 900, 150, radius) >= 5.9, $"radius {radius}: {degrees}°");
+            }
+        }
+    }
 }

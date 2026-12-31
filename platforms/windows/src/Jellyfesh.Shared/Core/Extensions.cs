@@ -266,8 +266,14 @@ public sealed record LookState(
         GlassRecipe: GlassRecipe.Standard,
         MiniWindow: Core.MiniWindow.Default);
 
-    /// <summary>The spacing factor of <see cref="Density"/>.</summary>
-    public double Spacing => Density switch
+    /// <summary>Radii are this many times theirs, 0 to 2; once unless the look is customized.</summary>
+    public double Corners => Customized && float.IsFinite(CornerScale) ? Math.Clamp(CornerScale, 0f, 2f) : 1;
+
+    /// <summary>Type is this many times its size, 0.85 to 1.30; once unless the look is customized.</summary>
+    public double TextSize => Customized && float.IsFinite(TextScale) ? Math.Round(Math.Clamp(TextScale, 0.85f, 1.3f), 3) : 1;
+
+    /// <summary>Spacing is this many times its size, by <see cref="Density"/>; once unless the look is customized.</summary>
+    public double Spacing => !Customized ? 1 : Density switch
     {
         Density.Compact => 0.8,
         Density.Roomy => 1.2,

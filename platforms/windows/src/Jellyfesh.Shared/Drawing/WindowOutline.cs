@@ -151,4 +151,14 @@ public static class WindowOutline
         var down = Math.Max(0, radius - middle);
         return reach <= down ? Math.Max(Gap, radius - half) : Math.Max(Gap, radius - Math.Sqrt((reach * reach) - (down * down)) - half);
     }
+
+    /// <summary>
+    /// How far from both sides of a corner a round button <paramref name="side"/> across stands:
+    /// <paramref name="gap"/>, or more where a larger corner would come closer to it than it may.
+    /// </summary>
+    public static double CornerInset(double radius, double side, double gap)
+    {
+        var half = side / 2;
+        return Math.Max(gap, radius - half - (Math.Max(0, radius - half - Clear) / Math.Sqrt(2)));
+    }
 }

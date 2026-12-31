@@ -214,7 +214,7 @@ internal sealed class SmokeLyrics(MainWindow window, SmokeScreenshots shots)
         await SmokeTest.UntilAsync(() => !AppHost.App.Player.IsPlaying, "the song pauses");
     }
 
-    /// <summary>The same line in the player bar, and Desktop Lyrics' window: moved, locked and closed with the mouse.</summary>
+    /// <summary>The same line in the player bar, and Desktop Lyrics' window: moved, sized, locked and closed with the mouse.</summary>
     private async Task BarsAsync()
     {
         window.ShowSection("albums");
@@ -247,14 +247,27 @@ internal sealed class SmokeLyrics(MainWindow window, SmokeScreenshots shots)
         await SmokeDesktop.DragAsync(-40);
         await SmokeTest.UntilAsync(() => desktop.AppWindow.Position is { } now && now.X == before.X && Math.Abs(before.Y - now.Y - 40) <= 1, "a drag on its glass moves Desktop Lyrics");
 
+        // Sized by its edges: a side, and a corner on its arc, whose other sides stay.
+        var (place, size) = (desktop.AppWindow.Position, desktop.AppWindow.Size);
+        await SmokeDesktop.PointAtAsync(handle, glass, 1 - (3 / glass.ActualWidth), 0.5);
+        await SmokeDesktop.DragAsync(-60, 0);
+        await SmokeTest.UntilAsync(() => desktop.AppWindow.Position == place && Math.Abs(desktop.AppWindow.Size.Width - size.Width + 60) <= 1 && desktop.AppWindow.Size.Height == size.Height, "a drag of its right edge sizes Desktop Lyrics");
+        await SmokeDesktop.PointAtAsync(handle, glass, 9 / glass.ActualWidth, 9 / glass.ActualHeight);
+        await SmokeDesktop.DragAsync(-60, -20);
+        await SmokeTest.UntilAsync(() => Math.Abs(desktop.AppWindow.Position.X - place.X + 60) <= 1 && Math.Abs(desktop.AppWindow.Position.Y - place.Y + 20) <= 1, "a drag of its upper corner sizes Desktop Lyrics");
+        await SmokeDesktop.PointAtAsync(handle, glass, 0.6, 0.12);
+
         // As dark as the app, on a Windows that is light.
         await shots.SetAppearanceAsync(AppearancePreference.Dark);
         await shots.CaptureAsync(handle, glass, "lyrics-desktop-dark", settle: 300);
         await shots.SetAppearanceAsync(AppearancePreference.Light);
 
-        // Locked it shows as before, and the pointer goes through it.
+        // Locked it shows as before, its corners clear, and the pointer goes through it.
+        await Task.Delay(300);
+        var corner = Corner(desktop);
         desktop.Lock(true);
         await shots.CaptureAsync(handle, glass, "lyrics-desktop-locked", settle: 300);
+        Require(corner.SequenceEqual(Corner(desktop)), "locked, Desktop Lyrics' corners are no longer clear");
         Require(!SmokeDesktop.IsOver(handle), $"Desktop Lyrics is locked and takes the pointer: {SmokeDesktop.UnderPointer()}");
         desktop.Lock(false);
         await Task.Delay(100);
@@ -264,6 +277,10 @@ internal sealed class SmokeLyrics(MainWindow window, SmokeScreenshots shots)
         await SmokeDesktop.ClickAsync();
         await SmokeTest.UntilAsync(() => window.DesktopLyrics is null && !AppHost.App.Settings.DesktopLyrics, "its Close button turns Desktop Lyrics off");
     }
+
+    /// <summary>What the screen shows in the window's first corner, outside its glass.</summary>
+    private static byte[] Corner(DesktopLyricsWindow desktop) =>
+        SmokeDesktop.Picture(new Drawing.PixelRect(desktop.AppWindow.Position.X, desktop.AppWindow.Position.Y, 4, 4))?.Pixels ?? [];
 
     private LyricLineView? Row(int index) => Views().FirstOrDefault(v => v.Line?.Index == index);
 

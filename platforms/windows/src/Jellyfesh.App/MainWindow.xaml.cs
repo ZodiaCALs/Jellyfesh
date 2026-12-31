@@ -1108,8 +1108,12 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         if (_desktopLyrics is { } desktop)
         {
             desktop.Highlight = LyricsLook.BarHighlight(look);
+            desktop.Corner = PanelCorner;
         }
     }
+
+    /// <summary>The panels' corner radius in this look (r-2xl; Customize's Corners changes it).</summary>
+    private double PanelCorner => TokenValues.Number("Radius.2xl") * _vm.Look.Corners;
 
     /// <summary>Desktop Lyrics follows its setting: opened when on, closed when off; its close button turns it off.</summary>
     private void SyncDesktopLyrics()
@@ -1123,6 +1127,7 @@ public sealed partial class MainWindow : Window, IShortcutWindow
                     _vm.Services.Send(new CoreCommand.SetSettings(_vm.Services.Hub.State.Settings with { DesktopLyrics = false })));
                 window.Closed += (_, _) => _desktopLyrics = null;
                 window.Highlight = LyricsLook.BarHighlight(_vm.Look);
+                window.Corner = PanelCorner;
                 window.Theme = Root.RequestedTheme;
                 window.Activate();
                 return window;

@@ -44,6 +44,21 @@ public class LookTests
     }
 
     [Fact]
+    public void Corners_text_and_spacing_change_only_with_a_customized_look()
+    {
+        var rounder = LookState.Default with { CornerScale = 1.5f, TextScale = 1.15f, Density = Density.Compact };
+        Assert.Equal((1.0, 1.0, 1.0), (rounder.Corners, rounder.TextSize, rounder.Spacing));
+        rounder = rounder with { Customized = true };
+        Assert.Equal((1.5, 1.15, 0.8), (rounder.Corners, rounder.TextSize, rounder.Spacing));
+
+        // What the core never sends stays within what the interface can show.
+        var wild = LookState.Default with { Customized = true, CornerScale = 9f, TextScale = 0.1f };
+        Assert.Equal((2.0, 0.85), (wild.Corners, wild.TextSize));
+        wild = wild with { CornerScale = float.NaN, TextScale = float.NaN };
+        Assert.Equal((1.0, 1.0), (wild.Corners, wild.TextSize));
+    }
+
+    [Fact]
     public void Lyrics_take_the_looks_weight_highlight_and_glow()
     {
         Assert.Equal(700, LookRules.LyricsFontWeight(LookState.Default)); // Bold, as in v0.0.6

@@ -354,7 +354,7 @@ public sealed partial class MiniPlayerView : UserControl
     {
         if (_press is not { } press)
         {
-            ProtectedCursor = Cursor(EdgeAt(e.GetCurrentPoint(Ground).Position));
+            ProtectedCursor = EdgeCursor.Of(EdgeAt(e.GetCurrentPoint(Ground).Position));
             return;
         }
 
@@ -394,14 +394,6 @@ public sealed partial class MiniPlayerView : UserControl
     }
 
     private MiniEdge? EdgeAt(Point at) => MiniEdge.At(at.X, at.Y, _window.Width, _window.Height, _window.Corner);
-
-    private static InputCursor? Cursor(MiniEdge? edge) => edge switch
-    {
-        null => null,
-        { Horizontal: 0 } => InputSystemCursor.Create(InputSystemCursorShape.SizeNorthSouth),
-        { Vertical: 0 } => InputSystemCursor.Create(InputSystemCursorShape.SizeWestEast),
-        { } corner => InputSystemCursor.Create(corner.Horizontal == corner.Vertical ? InputSystemCursorShape.SizeNorthwestSoutheast : InputSystemCursorShape.SizeNortheastSouthwest),
-    };
 
     // ---- what it asks for ----
 
