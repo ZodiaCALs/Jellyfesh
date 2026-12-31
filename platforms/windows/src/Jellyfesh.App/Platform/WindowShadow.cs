@@ -11,7 +11,8 @@ namespace Jellyfesh.App.Platform;
 /// click and no focus. The window owns them, so they go where it goes: over other windows with it, to
 /// another desktop, away as it is minimised. The pictures are parts of one (Drawing.WindowShade), so sizing
 /// the window copies a few rows and draws nothing again. What the shadow looks like is worked out in the
-/// background; until it is there the last one stays.
+/// background; until it is there the last one stays. As the window opens or comes back Windows moves it
+/// into its place for a moment, and the shadow comes in once it stands there.
 /// </summary>
 internal sealed unsafe partial class WindowShadow : IDisposable
 {
@@ -21,18 +22,34 @@ internal sealed unsafe partial class WindowShadow : IDisposable
     private const uint HideIt = 0x0080;
     private const uint ShowIt = 0x0040;
 
+    /// <summary>How long Windows takes to open, restore or bring back a window, and the shadow then to come in, in how many steps.</summary>
+    private static readonly TimeSpan Settles = TimeSpan.FromMilliseconds(260);
+
+    private static readonly TimeSpan Step = TimeSpan.FromMilliseconds(16);
+    private const int Steps = 8;
+
     private readonly DispatcherQueue _queue = DispatcherQueue.GetForCurrentThread();
     private readonly Strip[] _strips = new Strip[4];
     private readonly Dictionary<(double Radius, bool Active, bool Dark, double Scale), BoxShadowImage> _images = [];
     private (double Radius, bool Active, bool Dark, double Scale)? _wanted;
     private BoxShadowImage? _image;
+    private readonly DispatcherQueueTimer _coming;
     private PixelRect _window;
-    private bool _drawn;
-    private bool _shown;
+    private State _state;
+    private int _step;
     private bool _disposed;
+
+    private enum State
+    {
+        Hidden,
+        Waiting,
+        Shown,
+    }
 
     public WindowShadow(nint owner)
     {
+        _coming = _queue.CreateTimer();
+        _coming.Tick += (_, _) => ComeIn();
         for (var i = 0; i < _strips.Length; i++)
         {
             var hwnd = CreateWindowEx(LayeredToolWindow, "STATIC", null, Popup | Disabled, 0, 0, 0, 0, owner, 0, 0, 0);
@@ -86,65 +103,108 @@ internal sealed unsafe partial class WindowShadow : IDisposable
     }
 
     /// <summary>Around a window that is here now, in the displays' pixels.</summary>
-    public void Place(PixelRect window)
+    /// <param name="window">Where it is.</param>
+    /// <param name="atOnce">Windows does not animate windows: the shadow need not wait for it.</param>
+    public void Place(PixelRect window, bool atOnce)
     {
-        var moved = _drawn && _shown && window.Width == _window.Width && window.Height == _window.Height;
-        if (moved && window == _window)
-        {
-            return;
-        }
-
+        var (was, same) = (_window, window.Width == _window.Width && window.Height == _window.Height);
         _window = window;
-        if (_image is not { } image)
+        switch (_state)
         {
-            _shown = true; // it shows once it is drawn
-            return;
+            case State.Hidden:
+                (_state, _step) = (State.Waiting, atOnce ? Steps : 0);
+                _coming.Interval = atOnce ? Step : Settles;
+                _coming.Start();
+                break;
+            case State.Shown when _image is { } image && window != was:
+                var places = WindowShade.Strips(image, window);
+                if (same)
+                {
+                    Move(places);
+                }
+                else
+                {
+                    Show(image, places);
+                }
+
+                break;
         }
-
-        var places = WindowShade.Strips(image, window);
-        if (moved)
-        {
-            // All four at once, so that none of them is a frame behind.
-            var together = BeginDeferWindowPos(_strips.Length);
-            for (var i = 0; i < _strips.Length && together != 0; i++)
-            {
-                together = DeferWindowPos(together, _strips[i].Window, 0, places[i].X, places[i].Y, 0, 0, Win32.SWP_NOSIZE | Win32.SWP_NOZORDER | Win32.SWP_NOACTIVATE);
-            }
-
-            if (together != 0)
-            {
-                EndDeferWindowPos(together);
-            }
-
-            return;
-        }
-
-        for (var i = 0; i < _strips.Length; i++)
-        {
-            _strips[i].Show(image, window, places[i]);
-            Win32.SetWindowPos(_strips[i].Window, 0, 0, 0, 0, 0, ShowIt | Win32.SWP_NOMOVE | Win32.SWP_NOSIZE | Win32.SWP_NOZORDER | Win32.SWP_NOACTIVATE);
-        }
-
-        (_drawn, _shown) = (true, true);
     }
 
     public void Hide()
     {
-        if (!_shown)
+        _coming.Stop();
+        if (_state == State.Shown)
         {
+            foreach (var strip in _strips)
+            {
+                Win32.SetWindowPos(strip.Window, 0, 0, 0, 0, 0, HideIt | Win32.SWP_NOMOVE | Win32.SWP_NOSIZE | Win32.SWP_NOZORDER | Win32.SWP_NOACTIVATE);
+            }
+        }
+
+        _state = State.Hidden;
+    }
+
+    /// <summary>The window stands: the shadow, a little more of it each time.</summary>
+    private void ComeIn()
+    {
+        if (_image is not { } image)
+        {
+            _coming.Interval = Step; // it is still being worked out
             return;
         }
 
-        (_drawn, _shown) = (false, false);
-        foreach (var strip in _strips)
+        _step = Math.Min(Steps, _step + 1);
+        if (_state == State.Waiting)
         {
-            Win32.SetWindowPos(strip.Window, 0, 0, 0, 0, 0, HideIt | Win32.SWP_NOMOVE | Win32.SWP_NOSIZE | Win32.SWP_NOZORDER | Win32.SWP_NOACTIVATE);
+            _state = State.Shown;
+            _coming.Interval = Step;
+            Show(image, WindowShade.Strips(image, _window));
+        }
+        else
+        {
+            foreach (var strip in _strips)
+            {
+                strip.Blend(Alpha);
+            }
+        }
+
+        if (_step == Steps)
+        {
+            _coming.Stop();
+        }
+    }
+
+    private byte Alpha => (byte)(255 * _step / Steps);
+
+    private void Show(BoxShadowImage image, PixelRect[] places)
+    {
+        for (var i = 0; i < _strips.Length; i++)
+        {
+            _strips[i].Show(image, _window, places[i], Alpha);
+            Win32.SetWindowPos(_strips[i].Window, 0, 0, 0, 0, 0, ShowIt | Win32.SWP_NOMOVE | Win32.SWP_NOSIZE | Win32.SWP_NOZORDER | Win32.SWP_NOACTIVATE);
+        }
+    }
+
+    /// <summary>All four at once, so that none of them is a frame behind.</summary>
+    private void Move(PixelRect[] places)
+    {
+        var together = BeginDeferWindowPos(_strips.Length);
+        for (var i = 0; i < _strips.Length && together != 0; i++)
+        {
+            together = DeferWindowPos(together, _strips[i].Window, 0, places[i].X, places[i].Y, 0, 0, Win32.SWP_NOSIZE | Win32.SWP_NOZORDER | Win32.SWP_NOACTIVATE);
+        }
+
+        if (together != 0)
+        {
+            EndDeferWindowPos(together);
         }
     }
 
     public void Dispose()
     {
         _disposed = true;
+        _coming.Stop();
         foreach (var strip in _strips)
         {
             strip?.Dispose();
@@ -154,10 +214,9 @@ internal sealed unsafe partial class WindowShadow : IDisposable
     private void Use(BoxShadowImage image)
     {
         _image = image;
-        _drawn = false;
-        if (_shown)
+        if (_state == State.Shown)
         {
-            Place(_window);
+            Show(image, WindowShade.Strips(image, _window));
         }
     }
 
@@ -170,10 +229,11 @@ internal sealed unsafe partial class WindowShadow : IDisposable
         private uint* _pixels;
         private int _width;
         private int _height;
+        private PixelRect _at;
 
         public nint Window { get; } = window;
 
-        public void Show(BoxShadowImage image, PixelRect around, PixelRect at)
+        public void Show(BoxShadowImage image, PixelRect around, PixelRect at, byte alpha)
         {
             if (at.Width <= 0 || at.Height <= 0 || !Reserve(at.Width, at.Height))
             {
@@ -181,8 +241,20 @@ internal sealed unsafe partial class WindowShadow : IDisposable
             }
 
             WindowShade.Draw(image, around, at, new Span<uint>(_pixels, _width * _height), _width);
-            var (place, size, from) = (new Win32.Point { X = at.X, Y = at.Y }, new Win32.Point { X = at.Width, Y = at.Height }, default(Win32.Point));
-            var blend = new Blend { Alpha = 255, Format = 1 };
+            _at = at;
+            Blend(alpha);
+        }
+
+        /// <summary>The picture where it is, with this much of it to see.</summary>
+        public void Blend(byte alpha)
+        {
+            if (_context == 0)
+            {
+                return;
+            }
+
+            var (place, size, from) = (new Win32.Point { X = _at.X, Y = _at.Y }, new Win32.Point { X = _at.Width, Y = _at.Height }, default(Win32.Point));
+            var blend = new BlendFunction { Alpha = alpha, Format = 1 };
             if (!UpdateLayeredWindow(Window, 0, ref place, ref size, _context, ref from, 0, ref blend, 2) && !_failed)
             {
                 _failed = true;
@@ -248,7 +320,7 @@ internal sealed unsafe partial class WindowShadow : IDisposable
 
     /// <summary>BLENDFUNCTION: over what is there, by the picture's own alpha.</summary>
     [StructLayout(LayoutKind.Sequential)]
-    private struct Blend
+    private struct BlendFunction
     {
         public byte Operation;
         public byte Flags;
@@ -282,7 +354,7 @@ internal sealed unsafe partial class WindowShadow : IDisposable
 
     [LibraryImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool UpdateLayeredWindow(nint window, nint screen, ref Win32.Point place, ref Win32.Point size, nint from, ref Win32.Point at, uint key, ref Blend blend, uint how);
+    private static partial bool UpdateLayeredWindow(nint window, nint screen, ref Win32.Point place, ref Win32.Point size, nint from, ref Win32.Point at, uint key, ref BlendFunction blend, uint how);
 
     [LibraryImport("user32.dll")]
     private static partial nint BeginDeferWindowPos(int count);

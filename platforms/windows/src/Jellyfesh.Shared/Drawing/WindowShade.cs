@@ -19,8 +19,8 @@ public static class WindowShade
             new(0, down * scale, blur * scale, spread * scale, new Rgba(0, 0, 0, (byte)Math.Round(alpha * 255)));
         var line = new BoxShadowLayer(0, 0, 0, Math.Max(1, Math.Round(scale)), new Rgba(0, 0, 0, (byte)(dark ? 92 : 31)));
         return active
-            ? [line, Layer(2, 8, 0, dark ? 0.22 : 0.10), Layer(18, 48, -8, dark ? 0.50 : 0.30)]
-            : [line, Layer(1, 5, 0, dark ? 0.16 : 0.07), Layer(8, 26, -6, dark ? 0.34 : 0.18)];
+            ? [line, Layer(2, 16, 0, dark ? 0.30 : 0.16), Layer(22, 56, -6, dark ? 0.52 : 0.34)]
+            : [line, Layer(1, 8, 0, dark ? 0.18 : 0.09), Layer(12, 32, -6, dark ? 0.34 : 0.20)];
     }
 
     /// <summary>The strips above, below, left and right of a window at <paramref name="window"/>: together all of the shadow, none of it twice.</summary>
