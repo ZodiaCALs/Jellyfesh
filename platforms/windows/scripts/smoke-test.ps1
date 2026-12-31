@@ -15,13 +15,17 @@ Two runs, three with -SampleMusic:
   1b. with -SampleMusic, the same app started again on run 1's folders, whose library now holds the
      sample music (JF_SMOKE_TIMING): a start with a library, which also plays the first album and
      opens Now Playing, for the times (docs/windows.md, "How quickly it starts");
-  2. from a copy of the app in a folder whose path has spaces and non-ASCII characters, with the data,
-     cache and log folders on such paths too, as for a person whose Windows user name is not ASCII;
-     with -Screenshots in Japanese (JF_SMOKE_LANGUAGE), with pictures of what its words must fit.
+  2. from a copy of the app in a folder whose path has spaces, an ampersand and non-ASCII characters, with
+     the data, cache and log folders on such paths too, as for a person whose Windows user name is not
+     ASCII; with -Screenshots in Japanese (JF_SMOKE_LANGUAGE), with pictures of what its words must fit.
 
 With -Screenshots a last start is a person's first one, without --smoke-test: the opening animation plays
 over the window and the welcome guide opens by itself, which the smoke test plays and opens as steps of its
-own. The app must still be there some seconds later, and end with 0 when its window is closed.
+own. The app must still be there some seconds later, take a second start (which ends with 0 and leaves one
+Jellyfesh running), and end with 0 when its window is closed.
+
+Run 1 also says which of the app's own libraries it never loaded, with their sizes: what is in the folder
+for nothing (docs/windows.md, "The app's folder").
 
 Every run logs "timing: ..." lines (Shell/Timing.cs); they are printed again after each log.
 
@@ -94,8 +98,9 @@ if (Test-Path $WorkDir) { Remove-Item $WorkDir -Recurse -Force }
 New-Item -ItemType Directory -Force -Path (Join-Path $WorkDir 'logs') | Out-Null
 
 # Non-ASCII from code points, so this file's own encoding cannot change them: Chinese (ce shi,
-# shu ju), a German U-umlaut and a French e-acute, with spaces.
-$unicodeApp = 'Jellyfesh ' + [char]0x6D4B + [char]0x8BD5 + ' ' + [char]0x00DC + 'ber ' + [char]0x00FC
+# shu ju), a German U-umlaut and a French e-acute, with spaces, and an ampersand, which means something in
+# the manifests Windows reads (App.manifest).
+$unicodeApp = 'Jellyfesh ' + [char]0x6D4B + [char]0x8BD5 + ' & ' + [char]0x00DC + 'ber ' + [char]0x00FC
 $unicodeData = [string][char]0x6570 + [char]0x636E + ' Donn' + [char]0x00E9 + 'es'
 
 $ExitMeanings = @{
@@ -112,7 +117,8 @@ function Invoke-SmokeRun {
         [Parameter(Mandatory)] [string] $Folder,
         [hashtable] $Environment = @{},
         [Parameter(Mandatory)] [string] $Log,
-        [int] $Timeout = $TimeoutSeconds
+        [int] $Timeout = $TimeoutSeconds,
+        [switch] $Libraries
     )
 
     Write-Host "== $Name" -ForegroundColor Cyan
@@ -128,7 +134,16 @@ function Invoke-SmokeRun {
 
     $process = [Diagnostics.Process]::Start($info)
     $ok = $false
-    if ($process.WaitForExit($Timeout * 1000)) {
+    $loaded = @{}
+    while ($Libraries -and -not $process.WaitForExit(3000) -and ((Get-Date) - $start).TotalSeconds -lt $Timeout) {
+        # Some come and go (a dialog's, a picture format's), so again and again.
+        try {
+            $process.Refresh()
+            foreach ($module in $process.Modules) { $loaded[$module.FileName] = $true }
+        }
+        catch { Write-Verbose "its libraries could not be read: $($_.Exception.Message)" }
+    }
+    if ($process.WaitForExit([Math]::Max(0, $Timeout * 1000 - [int]((Get-Date) - $start).TotalMilliseconds))) {
         $process.WaitForExit() # lets the exit code settle
         $code = $process.ExitCode
         $meaning = if ($ExitMeanings.ContainsKey($code)) { $ExitMeanings[$code] } else { 'crashed' }
@@ -153,6 +168,8 @@ function Invoke-SmokeRun {
         Write-Host '   (no log was written)'
     }
 
+    if ($Libraries) { Show-Unused -Folder $Folder -Loaded @($loaded.Keys) }
+
     if (-not $ok) {
         # Crashes outside .NET's reach (a fail-fast in WinUI, a native exception) leave only these.
         Write-Host '-- the Application event log since the run started (.NET Runtime, Application Error, Windows Error Reporting, or about Jellyfesh)'
@@ -170,6 +187,21 @@ function Invoke-SmokeRun {
     }
 
     return $ok
+}
+
+# The libraries in the app's folder that a run never loaded. .NET maps its assemblies instead of loading
+# them as libraries, so only the native ones are looked at: those without a CLI header.
+function Show-Unused {
+    param([Parameter(Mandatory)] [string] $Folder, [string[]] $Loaded)
+
+    $native = @(Get-ChildItem (Join-Path $Folder 'App') -Filter '*.dll' -File | Where-Object {
+        try { [Reflection.AssemblyName]::GetAssemblyName($_.FullName) | Out-Null; $false } catch { $true }
+    })
+    $unused = @($native | Where-Object { $_.FullName -notin $Loaded } | Sort-Object Length -Descending)
+    $elsewhere = @($Loaded | Where-Object { (Split-Path $_ -Leaf) -in $native.Name -and $_ -notin $native.FullName })
+    Write-Host ('-- {0} native libraries in App, {1} never loaded in this run:' -f $native.Count, $unused.Count)
+    $unused | ForEach-Object { Write-Host ('   {0,7:N2} MB  {1}' -f ($_.Length / 1MB), $_.Name) }
+    if ($elsewhere.Count -gt 0) { Write-Host "::warning title=Windows smoke test::loaded from another folder than App: $($elsewhere -join ', ')" }
 }
 
 # The whole screen, as start-<Name>.png beside the app's own pictures.
@@ -227,12 +259,26 @@ function Invoke-FirstStart {
     $opened = (Get-Browsers) - $browsers
     $ok = -not $process.HasExited
     if ($ok) {
+        # Started again while it runs (its shortcut clicked, say): the second start hands itself over and ends.
+        $again = [Diagnostics.Process]::Start($info)
+        $handed = $again.WaitForExit(30000)
+        $running = @(Get-Process -Name Jellyfesh -ErrorAction SilentlyContinue).Count
+        if ($handed -and $again.ExitCode -eq 0 -and $running -eq 1 -and -not $process.HasExited) {
+            Write-Host '   a second start was handed to it, and one Jellyfesh runs'
+        }
+        else {
+            Write-Host "   a second start was not handed to it (ended: $handed$(if ($handed) { ", with $($again.ExitCode)" }); $running running)"
+            if (-not $handed) { $again.Kill($true) }
+            $ok = $false
+        }
+        $handedOver = $ok
         $asked = $process.CloseMainWindow()
         $ok = $process.WaitForExit(60000)
         if (-not $ok) {
             Write-Host "   still running a minute after its window was closed (it was told: $asked): ending it"
             $process.Kill($true)
         }
+        $ok = $ok -and $handedOver
     }
     else {
         Write-Host "   it ended by itself after $([int]$since.Elapsed.TotalSeconds) s"
@@ -286,14 +332,14 @@ if ($Screenshots) {
 if ($DefaultFolders) {
     $log = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Jellyfesh\logs\app.log'
     if (Test-Path $log) { Remove-Item $log -Force }
-    $results += Invoke-SmokeRun -Name 'publish folder, default folders' -Folder $App -Log $log -Environment $firstRun -Timeout $firstTimeout
+    $results += Invoke-SmokeRun -Name 'publish folder, default folders' -Folder $App -Log $log -Environment $firstRun -Timeout $firstTimeout -Libraries
 }
 else {
     $folders = Join-Path $WorkDir 'plain'
     $firstRun.JF_DATA_DIR = Join-Path $folders 'data'
     $firstRun.JF_CACHE_DIR = Join-Path $folders 'cache'
     $firstRun.JF_LOG_DIR = Join-Path $folders 'logs'
-    $results += Invoke-SmokeRun -Name 'publish folder' -Folder $App -Log (Join-Path $folders 'logs\app.log') -Environment $firstRun -Timeout $firstTimeout
+    $results += Invoke-SmokeRun -Name 'publish folder' -Folder $App -Log (Join-Path $folders 'logs\app.log') -Environment $firstRun -Timeout $firstTimeout -Libraries
 }
 
 # 1b. A second start on run 1's folders, whose library now holds the sample music: the times of a

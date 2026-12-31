@@ -390,8 +390,8 @@ jobs:
           }
           python tools/release/check_bundled_plugins.py @arguments
           if ($LASTEXITCODE -ne 0) { exit 1 }
-      # What the publish ships (the installer holds both folders): each architecture's size with
-      # its five largest files, then each zip's size.
+      # What the publish ships (the installer holds both folders): what each architecture's folder shows
+      # who opens it, its size with its five largest files, then each zip's size.
       - name: Size of the published app
         shell: pwsh
         run: |
@@ -401,6 +401,11 @@ jobs:
             $files = @(Get-ChildItem $app -Recurse -File)
             $total = ($files | Measure-Object -Property Length -Sum).Sum
             '{0}: {1:N1} MiB in {2} files' -f $rid, ($total / 1MB), $files.Count
+            foreach ($entry in Get-ChildItem $app) {
+              $inside = @(Get-ChildItem $entry.FullName -Recurse -File)
+              '  {0,-14} {1,7:N1} MiB in {2} files' -f $entry.Name, (($inside | Measure-Object -Property Length -Sum).Sum / 1MB), $inside.Count
+            }
+            '  the largest:'
             $files | Sort-Object Length -Descending | Select-Object -First 5 | ForEach-Object {
               '  {0,7:N1} MiB  {1}' -f ($_.Length / 1MB), [IO.Path]::GetRelativePath($app, $_.FullName)
             }
@@ -408,75 +413,56 @@ jobs:
           Get-ChildItem platforms/windows/artifacts -Filter '*.zip' -ErrorAction SilentlyContinue | ForEach-Object {
             '{0}: {1:N1} MiB' -f $_.Name, ($_.Length / 1MB)
           }
+      - name: The x64 app for "Windows app on an older Windows"
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-app-x64
+          path: platforms/windows/publish/win-x64/
+          retention-days: 1
       - name: Portable tests
         run: dotnet test --solution platforms/windows/Jellyfesh.Portable.slnf
-      # Setup (ADR-0042), compiled as release.yml compiles it: silently for this user into a folder
-      # chosen with /DIR= (a path with spaces), with its Start menu shortcut; an update into another
-      # folder, which moves it, then one in place; uninstalled; a folder that holds other files
-      # refused and left as it was; and for all users, in Program Files with the Start menu of all
-      # users, and uninstalled.
-      - name: Setup into a chosen folder, for this user and for all users (platforms/windows/scripts/installer.ps1)
+      # The Setup of the last version that had all its files in one folder: people update over it.
+      - name: The Setup of v0.1.2, to update over (skipped with a notice where there is no such release)
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.1.2 --repo $env:GITHUB_REPOSITORY --pattern '*-Windows-Setup.exe' --dir "$env:RUNNER_TEMP\previous"
+          if ($LASTEXITCODE -ne 0) { '::notice title=Setup::No Setup of v0.1.2 in this repository: the update over it is not tested'; exit 0 }
+      # Setup (ADR-0042), compiled as release.yml compiles it, then used as people do: into a folder of
+      # their own, moved, refused, over v0.1.2 while it runs, and for all users (the script's head has each).
+      - name: Setup installs, updates, moves and uninstalls (platforms/windows/scripts/installer.ps1, test-setup.ps1)
+        shell: pwsh
+        timeout-minutes: 25
         run: |
           platforms/windows/scripts/installer.ps1 -OutDir "$env:RUNNER_TEMP\setup"
-          $setup = (Get-ChildItem "$env:RUNNER_TEMP\setup" -Filter '*-Windows-Setup.exe' | Select-Object -First 1).FullName
-          function Invoke-Setup([string[]] $Arguments, [string] $Log) {
-            $all = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=`"$Log`"") + $Arguments
-            (Start-Process $setup -ArgumentList $all -Wait -PassThru).ExitCode
-          }
-          function Invoke-Uninstall([string] $Folder) {
-            Start-Process (Join-Path $Folder 'unins000.exe') -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait | Out-Null
-            # The uninstaller goes on in a copy of itself: wait until the folder has gone.
-            for ($i = 0; $i -lt 120 -and (Test-Path $Folder); $i++) { Start-Sleep -Seconds 1 }
-            if (Test-Path (Join-Path $Folder 'Jellyfesh.exe')) { throw "the uninstaller left $Folder\Jellyfesh.exe" }
-            Start-Sleep -Seconds 3
-          }
-          $chosen = Join-Path $env:RUNNER_TEMP 'Chosen Folder\Jellyfesh'
-          $code = Invoke-Setup @('/CURRENTUSER', "/DIR=`"$chosen`"") "$env:RUNNER_TEMP\setup-chosen.log"
-          if ($code -ne 0 -or -not (Test-Path (Join-Path $chosen 'Jellyfesh.exe'))) {
-            Get-Content "$env:RUNNER_TEMP\setup-chosen.log"; throw "Setup into $chosen exited with $code"
-          }
-          $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'Jellyfesh.lnk'
-          if (-not (Test-Path $shortcut)) { throw "no Start menu shortcut at $shortcut" }
-          # An update into another folder moves Jellyfesh: the earlier folder goes, and the Start
-          # menu shortcut and Installed apps lead to the new one.
-          $moved = Join-Path $env:RUNNER_TEMP 'Moved Folder\Jellyfesh'
-          $code = Invoke-Setup @('/CURRENTUSER', "/DIR=`"$moved`"") "$env:RUNNER_TEMP\setup-moved.log"
-          if ($code -ne 0 -or -not (Test-Path (Join-Path $moved 'Jellyfesh.exe'))) {
-            Get-Content "$env:RUNNER_TEMP\setup-moved.log"; throw "the update into $moved exited with $code"
-          }
-          if (Test-Path $chosen) {
-            Get-Content "$env:RUNNER_TEMP\setup-moved.log"; throw "the update into $moved left the earlier folder $chosen"
-          }
-          $target = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut).TargetPath
-          if ($target -ne (Join-Path $moved 'Jellyfesh.exe')) { throw "the Start menu shortcut leads to $target" }
-          $entry = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{9AC75CB1-82E8-4F40-B9EB-72E1AB627A4E}_is1'
-          $location = (Get-ItemProperty $entry).InstallLocation.TrimEnd('\')
-          if ($location -ne $moved) { throw "Installed apps has Jellyfesh in $location" }
-          # An update without /DIR= stays in the folder Jellyfesh is in.
-          $code = Invoke-Setup @('/CURRENTUSER') "$env:RUNNER_TEMP\setup-again.log"
-          if ($code -ne 0 -or -not (Test-Path (Join-Path $moved 'Jellyfesh.exe'))) {
-            Get-Content "$env:RUNNER_TEMP\setup-again.log"; throw "the update in place exited with $code"
-          }
-          "an update into another folder: moved, and the next update stayed there"
-          Invoke-Uninstall $moved
-          $busy = Join-Path $env:RUNNER_TEMP 'Busy Folder'
-          New-Item -ItemType Directory -Force $busy | Out-Null
-          Set-Content (Join-Path $busy 'keep.txt') 'not Jellyfesh'
-          $code = Invoke-Setup @('/CURRENTUSER', "/DIR=`"$busy`"") "$env:RUNNER_TEMP\setup-busy.log"
-          if ($code -eq 0 -or (Test-Path (Join-Path $busy 'Jellyfesh.exe')) -or -not (Test-Path (Join-Path $busy 'keep.txt'))) {
-            Get-Content "$env:RUNNER_TEMP\setup-busy.log"; throw "Setup installed into a folder that holds other files (exit code $code)"
-          }
-          "a folder with other files: refused (exit code $code)"
-          $code = Invoke-Setup @('/ALLUSERS') "$env:RUNNER_TEMP\setup-all.log"
-          $everyone = Join-Path $env:ProgramFiles 'Jellyfesh'
-          if ($code -ne 0 -or -not (Test-Path (Join-Path $everyone 'Jellyfesh.exe'))) {
-            Get-Content "$env:RUNNER_TEMP\setup-all.log"; throw "Setup for all users exited with $code"
-          }
-          $common = Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'Jellyfesh.lnk'
-          if (-not (Test-Path $common)) { throw "no Start menu shortcut for all users at $common" }
-          Invoke-Uninstall $everyone
-          'Setup: a chosen folder for this user, a move to another folder, a refused folder and an install for all users, as expected'
+          $setup = Get-ChildItem "$env:RUNNER_TEMP\setup" -Filter '*-Windows-Setup.exe' | Select-Object -First 1
+          $options = @{ Setup = $setup.FullName; WorkDir = "$env:RUNNER_TEMP\setup-test" }
+          $previous = Get-ChildItem "$env:RUNNER_TEMP\previous" -Filter '*-Windows-Setup.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($previous) { $options.Previous = $previous.FullName }
+          platforms/windows/scripts/test-setup.ps1 @options
+
+  # The same app where the Windows App SDK finds the classes in its libraries by itself: before Windows 11 24H2
+  # it reads App.manifest on its own, which newer versions of Windows, the other jobs' among them, do for it
+  # (docs/windows.md, "The app's folder"). Most people have such a Windows.
+  windows-older:
+    # Also when Setup's test in windows-app failed: the app itself is there.
+    if: (!cancelled()) && (github.event_name != 'workflow_dispatch' || inputs.jobs == '' || contains(format(',{0},', inputs.jobs), ',windows-app,'))
+    name: Windows app on an older Windows
+    needs: windows-app
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-app-x64
+          path: ${{ runner.temp }}/app
+      - name: Start it (platforms/windows/scripts/smoke-test.ps1)
+        shell: pwsh
+        timeout-minutes: 15
+        run: >-
+          platforms/windows/scripts/smoke-test.ps1 -App "$env:RUNNER_TEMP\app\Jellyfesh" -DefaultFolders
+          -WorkDir "$env:RUNNER_TEMP\jellyfesh-smoke"
 
   # The published Windows app starts (docs/windows.md, "When Jellyfesh does not start"):
   # Jellyfesh.exe --smoke-test starts the core and the main window, opens every page and closes,
