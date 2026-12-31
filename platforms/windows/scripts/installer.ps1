@@ -4,7 +4,8 @@ Makes the Windows installer of Jellyfesh, Jellyfesh-<version>-Windows-Setup.exe,
 
 .DESCRIPTION
 Run it after scripts/build.ps1 has published both architectures, which leaves the apps in
-platforms/windows/publish/win-x64/Jellyfesh and publish/win-arm64/Jellyfesh. It compiles
+platforms/windows/publish/win-x64/Jellyfesh and publish/win-arm64/Jellyfesh. It splits them into what
+is the same for both processors and what is not (publish/setup) and compiles
 installer/Jellyfesh.iss with the Inno Setup command-line compiler (ISCC, Inno Setup 6.3 or later;
 the windows-2025 runner image has one). The result is one Setup for x64 and Arm64 PCs that installs
 the matching build for the current user, without administrator rights, with a Start menu shortcut
@@ -72,6 +73,38 @@ foreach ($arch in $Publish.Keys) {
     }
 }
 
+# Splits the two published apps into $Out\both, x64 and arm64: a file with the same contents in the
+# same place of both goes into Setup once (the Windows SDK's projection alone is 25 MB, and the icons,
+# the plugins, the licences and WinUI's words are the same too). Hard links, so nothing is copied.
+function Split-Published([string] $X64, [string] $Arm64, [string] $Out) {
+    if (Test-Path $Out) { Remove-Item $Out -Recurse -Force }
+    $folders = @{ both = Join-Path $Out 'both'; x64 = Join-Path $Out 'x64'; arm64 = Join-Path $Out 'arm64' }
+    foreach ($folder in $folders.Values) { New-Item -ItemType Directory -Force -Path $folder | Out-Null }
+    $shared = [ordered]@{}
+    $bytes = 0
+    foreach ($file in Get-ChildItem $X64 -Recurse -File) {
+        $relative = [IO.Path]::GetRelativePath($X64, $file.FullName)
+        $other = Get-Item -LiteralPath (Join-Path $Arm64 $relative) -ErrorAction SilentlyContinue
+        if ($other -and $other.Length -eq $file.Length -and
+            (Get-FileHash -LiteralPath $file.FullName).Hash -eq (Get-FileHash -LiteralPath $other.FullName).Hash) {
+            $shared[$relative] = $true
+            $bytes += $file.Length
+        }
+    }
+    foreach ($arch in 'x64', 'arm64') {
+        $from = if ($arch -eq 'x64') { $X64 } else { $Arm64 }
+        foreach ($file in Get-ChildItem $from -Recurse -File) {
+            $relative = [IO.Path]::GetRelativePath($from, $file.FullName)
+            if ($shared.Contains($relative) -and $arch -eq 'arm64') { continue }
+            $to = Join-Path $folders[$(if ($shared.Contains($relative)) { 'both' } else { $arch })] $relative
+            New-Item -ItemType Directory -Force -Path (Split-Path $to) | Out-Null
+            New-Item -ItemType HardLink -Path $to -Target $file.FullName | Out-Null
+        }
+    }
+    Write-Host ('The same for both processors: {0} files, {1:N1} MB' -f $shared.Count, ($bytes / 1MB))
+    return $folders
+}
+
 # Inno Setup's command-line compiler: on the PATH, else the newest "Inno Setup *" folder.
 function Find-Iscc {
     $command = Get-Command 'ISCC.exe' -ErrorAction SilentlyContinue
@@ -104,11 +137,13 @@ New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 # Absolute: ISCC would take a relative /O path from the script's folder.
 $OutDir = (Resolve-Path $OutDir).Path
 $name = "Jellyfesh-$Version-Windows-Setup"
+$split = Split-Published $Publish.x64 $Publish.arm64 (Join-Path $Windows 'publish\setup')
 $arguments = @(
     "/DJfVersion=$Version",
     "/DJfFileVersion=$FileVersion",
-    "/DJfX64=$($Publish.x64)",
-    "/DJfArm64=$($Publish.arm64)",
+    "/DJfBoth=$($split.both)",
+    "/DJfX64=$($split.x64)",
+    "/DJfArm64=$($split.arm64)",
     "/O$OutDir",
     "/F$name")
 if ($Website) { $arguments += "/DJfWebsite=$Website" }
