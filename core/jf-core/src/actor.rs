@@ -5396,6 +5396,7 @@ fn spawn_media_worker(
     let (jobs, rx) = unbounded::<MediaJob>();
     thread::Builder::new().name("jf-media".into()).spawn(move || {
         let library = Library::open(&db, &cache).ok();
+        let mut covers = theme::Covers::new(cache);
         for mut job in rx.iter() {
             // Only the newest request matters when several are queued.
             while let Ok(newer) = rx.try_recv() {
@@ -5501,27 +5502,13 @@ fn spawn_media_worker(
                     bytes
                 }
             };
-            let t = theme::theme_for_artwork(bytes.as_deref());
-            let (backdrop_light, backdrop_dark) = match &bytes {
-                Some(b) if !b.is_empty() => match theme::backdrops(b, &theme::artwork_key(b), &cache) {
-                    Ok((l, d)) => (Some(l), Some(d)),
-                    Err(e) => {
-                        tracing::warn!("could not bake a backdrop: {e}");
-                        (None, None)
-                    }
-                },
-                _ => (None, None),
-            };
-            let (blurred_cover_light, blurred_cover_dark) = match &bytes {
-                Some(b) if !b.is_empty() => match theme::blurred_covers(b, &theme::artwork_key(b), &cache) {
-                    Ok((l, d)) => (Some(l), Some(d)),
-                    Err(e) => {
-                        tracing::warn!("could not bake the blurred cover: {e}");
-                        (None, None)
-                    }
-                },
-                _ => (None, None),
-            };
+            let theme::Dressed {
+                theme: t,
+                backdrops,
+                blurred_covers,
+            } = covers.of(bytes.as_deref());
+            let (backdrop_light, backdrop_dark) = backdrops.unzip();
+            let (blurred_cover_light, blurred_cover_dark) = blurred_covers.unzip();
             let snapshot = ThemeSnapshot {
                 uid: Some(uid),
                 hue: t.pick.hue,
