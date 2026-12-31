@@ -36,9 +36,19 @@ internal sealed partial class SmokeWindow(MainWindow window, SmokeScreenshots sh
             throw new InvalidOperationException("the window has Windows' own frame");
         }
 
+        // CI's machine has these off, a person's has them on: a window is sized as it is dragged, and Windows' own
+        // windows cast shadows, which this one must not have beside its own.
+        if (Environment.GetEnvironmentVariable("CI") == "true")
+        {
+            SystemParametersInfo(0x0025, 1, 0, 2);
+            SystemParametersInfo(0x1025, 0, 1, 2);
+        }
+
         window.ShowSection("home");
         SmokeDesktop.Raise(window.Handle);
         await StandAsync();
+        Listen(window.Handle, 0);
+        Listen(FindWindowEx(window.Handle, 0, "InputNonClientPointerSource", 0), 1);
         AppLog.Write($"smoke test: the frame: {SmokeDesktop.Describe(window.Handle)}");
         await SmokeTest.StepAsync("the window's corners", CornersAsync);
         await SmokeTest.StepAsync("what the points of the window are", PointsAsync);
@@ -72,6 +82,8 @@ internal sealed partial class SmokeWindow(MainWindow window, SmokeScreenshots sh
     /// <summary>Every kind of point, asked as Windows asks for it when the pointer is there.</summary>
     private Task PointsAsync()
     {
+        AppLog.Write($"smoke test: a region of the window's own: {GetWindowRgnBox(window.Handle, out var region)} ({region.Left},{region.Top} to {region.Right},{region.Bottom})");
+        AppLog.Write($"smoke test: the pointer on Minimise is on {SmokeDesktop.PartAt(window.Handle, ButtonAt(WindowPart.Minimise).X, ButtonAt(WindowPart.Minimise).Y)}");
         var at = Now;
         var (right, bottom) = (at.X + at.Width - 1, at.Y + at.Height - 1);
         var (middle, half) = (at.X + (at.Width / 2), at.Y + (at.Height / 2));
@@ -184,11 +196,12 @@ internal sealed partial class SmokeWindow(MainWindow window, SmokeScreenshots sh
     private async Task ButtonsAsync()
     {
         // Each under the pointer; over Maximise Windows shows its Snap Layouts.
+        Heard.Clear();
         foreach (var part in new[] { WindowPart.Minimise, WindowPart.Close, WindowPart.Maximise })
         {
             var (x, y) = ButtonAt(part);
             SmokeDesktop.PointAt(x, y);
-            await SmokeTest.UntilAsync(() => window.Frame.Pointer.Pointed == part, $"the pointer on {part} is seen");
+            await UntilHeardAsync(() => window.Frame.Pointer.Pointed == part, $"the pointer on {part} is seen");
             await Task.Delay(part == WindowPart.Maximise ? 1500 : 900);
             await PictureAsync($"window-button-{part.ToString().ToLowerInvariant()}", TopRight(part == WindowPart.Maximise ? 420 : 260, part == WindowPart.Maximise ? 330 : 130), part == WindowPart.Maximise ? 1 : 3);
         }
@@ -221,8 +234,10 @@ internal sealed partial class SmokeWindow(MainWindow window, SmokeScreenshots sh
     private async Task MaximiseAsync()
     {
         await StandAsync();
+        Heard.Clear();
         await DoubleClickTitleAsync();
-        await SmokeTest.UntilAsync(() => State == OverlappedPresenterState.Maximized, "a double click on the title bar maximises the window");
+        await UntilHeardAsync(() => State == OverlappedPresenterState.Maximized, "a double click on the title bar maximises the window");
+        AppLog.Write($"smoke test: a double click on the title bar: {Told()}");
         await ScreenAsync("window-maximised");
         AppLog.Write($"smoke test: maximised: {SmokeDesktop.Describe(window.Handle)}");
         var screen = SmokeDesktop.Screen;
@@ -334,11 +349,7 @@ internal sealed partial class SmokeWindow(MainWindow window, SmokeScreenshots sh
     private async Task StandAsync(int less = 0)
     {
         SmokeDesktop.Park();
-        if (State != OverlappedPresenterState.Restored)
-        {
-            (window.AppWindow.Presenter as OverlappedPresenter)?.Restore();
-        }
-
+        Win32.ShowWindow(window.Handle, Win32.SW_RESTORE); // from snapped too, which the window's presenter calls restored
         window.AppWindow.MoveAndResize(new RectInt32(Stand.X, Stand.Y, Stand.Width - less, Stand.Height));
         await SmokeTest.FramesAsync(3);
         await Task.Delay(150);
@@ -482,6 +493,58 @@ internal sealed partial class SmokeWindow(MainWindow window, SmokeScreenshots sh
         public uint Flags;
         public nint Scheme;
     }
+
+    // ---- what Windows tells the window, for the log of a step that fails ----
+
+    private static readonly List<string> Heard = [];
+
+    private static string Told() => Heard.Count == 0 ? "nothing" : string.Join(", ", Heard.Take(120));
+
+    private static async Task UntilHeardAsync(Func<bool> done, string what)
+    {
+        try
+        {
+            await SmokeTest.UntilAsync(done, what);
+        }
+        catch (InvalidOperationException e)
+        {
+            throw new InvalidOperationException($"{e.Message}; the window was told: {Told()}");
+        }
+    }
+
+    private static unsafe void Listen(nint window, nuint which)
+    {
+        if (window != 0)
+        {
+            Win32.SetWindowSubclass(window, &OnTold, 9, which);
+        }
+    }
+
+    [UnmanagedCallersOnly]
+    private static nint OnTold(nint window, uint message, nint wParam, nint lParam, nuint id, nuint which)
+    {
+        var answer = Win32.DefSubclassProc(window, message, wParam, lParam);
+        if (message is (>= 0x00A0 and <= 0x00A9) or 0x0112 or 0x0231 or 0x0232 or (>= 0x0240 and <= 0x0257) or (>= 0x02A0 and <= 0x02A3) or 0x0084)
+        {
+            var said = $"{(which == 0 ? string.Empty : "below: ")}{message:X4} {wParam:X} = {answer:X}";
+            if (Heard.Count == 0 || !Heard[^1].StartsWith(said, StringComparison.Ordinal))
+            {
+                Heard.Add(said);
+            }
+        }
+
+        return answer;
+    }
+
+    [LibraryImport("user32.dll", EntryPoint = "FindWindowExW", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial nint FindWindowEx(nint parent, nint after, string kind, nint title);
+
+    [LibraryImport("user32.dll")]
+    private static partial int GetWindowRgnBox(nint window, out Win32.Bounds bounds);
+
+    [LibraryImport("user32.dll", EntryPoint = "SystemParametersInfoW")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SystemParametersInfo(uint action, uint size, nint value, uint change);
 
     [LibraryImport("user32.dll", EntryPoint = "SystemParametersInfoW", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
