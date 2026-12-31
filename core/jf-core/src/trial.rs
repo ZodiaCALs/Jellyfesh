@@ -312,7 +312,7 @@ mod tests {
             "navigation",
             "home_layout",
         ];
-        const OTHER_FIELDS: [&str; 20] = [
+        const OTHER_FIELDS: [&str; 21] = [
             "app_icon",
             "reduce_effects",
             "crossfade",
@@ -333,6 +333,7 @@ mod tests {
             "welcome_seen",
             "plugin_guide_seen",
             "opening_animation",
+            "proxy",
         ];
         let fields = serde_json::to_value(Settings::default()).unwrap();
         for (field, _) in fields.as_object().unwrap() {

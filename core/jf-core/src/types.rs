@@ -454,6 +454,12 @@ pub enum Command {
     SetSettings {
         settings: Settings,
     },
+    /// The password of the Proxy setting's name ([`ProxySettings::name`]), for
+    /// the proxy it names now; blank forgets it. It goes to the keystore, never
+    /// into the settings.
+    SetProxyPassword {
+        password: String,
+    },
     SetMuted {
         muted: bool,
     },
@@ -1235,6 +1241,43 @@ pub struct Settings {
     /// fade further at the pane's top and bottom (`jf_tokens::lyrics`, the
     /// `*_GRADUAL` values and `SWEEP_EDGE`). On by default.
     pub lyrics_gradual: bool,
+    /// Proxy (Settings › Sources; docs/proxy.md): how everything Jellyfesh
+    /// fetches reaches the internet.
+    pub proxy: ProxySettings,
+}
+
+/// Which proxy Jellyfesh goes through, for sources, streams, covers,
+/// downloads, models, the update check and Jellyfesh Pro alike. An address on
+/// the local network never goes through one, whatever this says.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ProxySettings {
+    pub mode: ProxyMode,
+    /// With [`ProxyMode::Custom`]: `http://…`, `https://…` or `socks5://…`
+    /// (`127.0.0.1:7890` alone is an HTTP proxy), tidied by the core. A name
+    /// and password written in it move to `name` and the keystore. While it is
+    /// blank, the system's proxies count; while it is no address
+    /// ([`crate::proxy_address_ok`]), nothing that needs the proxy goes out.
+    pub address: String,
+    /// The name the proxy wants; blank when it wants none. Its password is
+    /// [`Command::SetProxyPassword`]'s.
+    pub name: String,
+    /// Whether the keystore has a password for this name and address: the
+    /// core's to say, whatever `SetSettings` sends.
+    pub has_password: bool,
+}
+
+/// Where the proxy comes from ([`ProxySettings`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ProxyMode {
+    /// What the system uses, address by address ([`crate::SystemProxies`]).
+    #[default]
+    System,
+    /// None at all.
+    None,
+    /// [`ProxySettings::address`].
+    Custom,
 }
 
 /// Where the places are in a wide window (ADR-0050).
@@ -1762,6 +1805,7 @@ impl Default for Settings {
             navigation: Navigation::Sidebar,
             home_layout: HomeLayout::Shelves,
             lyrics_gradual: true,
+            proxy: ProxySettings::default(),
         }
     }
 }

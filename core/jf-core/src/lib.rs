@@ -36,6 +36,7 @@ mod network;
 pub mod paths;
 mod playlist_import;
 mod pro;
+mod proxy;
 mod quality;
 mod radio;
 mod remote;
@@ -65,6 +66,9 @@ pub use jf_library::{
     TrackSort,
 };
 pub use jf_lyrics::{AuxKind, AuxTrack, Cursor, Line, LineKind, LyricDoc, LyricTimeline, Word};
+/// How the app tells the core which proxy the system has for an address
+/// ([`Core::set_system_proxies`]).
+pub use jf_net::SystemProxies;
 pub use jf_palette::{
     Appearance, FLUID_COLORS, FLUID_STOPS, Theme, fluid_offset, fluid_palette_for_hue, fluid_spec,
     glass_recipe,
@@ -77,6 +81,7 @@ pub use jf_plugin_host::{
 pub use jf_radio::Explore as RadioExplore;
 pub use jf_session::{HistoryEntry, RepeatMode, SourceTrack, TrackRef};
 pub use network::address_is_local;
+pub use proxy::proxy_address_ok;
 pub use timing::{DisplayClock, LyricsBar, lyrics_bar};
 pub use types::*;
 pub use waits::Waits;
@@ -204,6 +209,15 @@ impl Core {
     /// follows. Stores the build does not sell in are ignored.
     pub fn set_store_entitlement(&self, entitlement: StoreEntitlement) {
         let _ = self.tx.send(Msg::StoreEntitlement(entitlement));
+    }
+
+    /// Which proxies the system has, for the Proxy setting's System
+    /// ([`ProxyMode::System`]): register it right after the start, before
+    /// anything is fetched. Until then, and where the environment names
+    /// proxies (`https_proxy`, …), those count. One set of proxies serves the
+    /// whole process.
+    pub fn set_system_proxies(&self, system: Arc<dyn SystemProxies>) {
+        jf_net::shared().set_system(Some(system));
     }
 
     /// A plugin's settings schema in `language` (a BCP 47 tag: `zh-Hans`,
