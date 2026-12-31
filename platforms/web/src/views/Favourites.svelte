@@ -18,7 +18,7 @@
 
   const app = useApp();
   const rows = $derived.by((): Saved[] => {
-    void app.collections.revision;
+    void app.collections.hearts;
     void app.library.revision;
     return app.collections.favorites().map((s) => ({ plugin: s.plugin, item: s.item }));
   });

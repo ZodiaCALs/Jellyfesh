@@ -32,9 +32,15 @@ export function refusalText(error: unknown): string {
 /** Looks songs of the library up by key: the catalogue's row, or null when its folder went. */
 export type LibraryLookup = (keys: string[]) => (LibTrackView | null)[];
 
+/** What a change is about: `hearts`, `playlists` or `plays`. */
+type Part = 'hearts' | 'playlists' | 'plays';
+
 export class Collections {
-  /** Bumps on every change, so views read again. */
-  revision = $state(0);
+  /** Bump when a heart, a playlist or a play changed, so the views that show them read again: a song
+   *  that plays changes the plays alone. */
+  hearts = $state(0);
+  lists = $state(0);
+  plays = $state(0);
   private inner: InstanceType<Jf['Collections']>;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private dirty = false;
@@ -58,7 +64,7 @@ export class Collections {
       this.inner.free();
       this.inner = new this.jf.Collections(state);
     }
-    this.revision += 1;
+    this.bump('hearts', 'playlists', 'plays');
   }
 
   // ---- reading --------------------------------------------------------------------------------
@@ -107,33 +113,33 @@ export class Collections {
   // ---- changing (each throws the core's refusal) ------------------------------------------------
 
   createPlaylist(name: string): number {
-    return this.change(() => this.inner.create_playlist(name, Date.now()));
+    return this.change(['playlists'], () => this.inner.create_playlist(name, Date.now()));
   }
 
   renamePlaylist(id: number, name: string) {
-    this.change(() => this.inner.rename_playlist(id, name, Date.now()));
+    this.change(['playlists'], () => this.inner.rename_playlist(id, name, Date.now()));
   }
 
   deletePlaylist(id: number) {
-    this.change(() => this.inner.delete_playlist(id));
+    this.change(['playlists'], () => this.inner.delete_playlist(id));
   }
 
   /** Adds songs at `at` (at the end without it); returns their entry ids. */
   addToPlaylist(id: number, songs: Saved[], at?: number): number[] {
-    return this.change(() => JSON.parse(this.inner.add_to_playlist(id, JSON.stringify(songs), at, Date.now())) as number[]);
+    return this.change(['playlists'], () => JSON.parse(this.inner.add_to_playlist(id, JSON.stringify(songs), at, Date.now())) as number[]);
   }
 
   removeFromPlaylist(id: number, entryIds: number[]) {
-    this.change(() => this.inner.remove_from_playlist(id, JSON.stringify(entryIds), Date.now()));
+    this.change(['playlists'], () => this.inner.remove_from_playlist(id, JSON.stringify(entryIds), Date.now()));
   }
 
   moveEntry(id: number, entryId: number, to: number) {
-    this.change(() => this.inner.move_playlist_entry(id, entryId, to, Date.now()));
+    this.change(['playlists'], () => this.inner.move_playlist_entry(id, entryId, to, Date.now()));
   }
 
   /** The heart on a song, or not. */
   setFavorite(song: Saved, on: boolean): boolean {
-    return this.change(() => this.inner.set_favorite(JSON.stringify(song), on, Date.now()));
+    return this.change(['hearts'], () => this.inner.set_favorite(JSON.stringify(song), on, Date.now()));
   }
 
   /** A play that ended: counted or a skip, from when it started. */
@@ -149,7 +155,7 @@ export class Collections {
   }
 
   recordPlay(song: Saved, startedMs: number, counted: boolean) {
-    this.change(() => this.inner.record_play(JSON.stringify(this.withCover(song)), startedMs, counted));
+    this.change(['plays'], () => this.inner.record_play(JSON.stringify(this.withCover(song)), startedMs, counted));
   }
 
   /** The core's collections, for jf-web functions that read them (AI Sorting). */
@@ -160,14 +166,20 @@ export class Collections {
   /** A change jf-web makes to the collections (AI Sorting's Sort Playlist and Make a Playlist for
    *  Each Group); throws its refusal. */
   update<T>(run: (inner: InstanceType<Jf['Collections']>) => T): T {
-    return this.change(() => run(this.inner));
+    return this.change(['hearts', 'playlists', 'plays'], () => run(this.inner));
   }
 
   // ---- internals ------------------------------------------------------------------------------
 
-  private change<T>(run: () => T): T {
+  private bump(...parts: Part[]) {
+    if (parts.includes('hearts')) this.hearts += 1;
+    if (parts.includes('playlists')) this.lists += 1;
+    if (parts.includes('plays')) this.plays += 1;
+  }
+
+  private change<T>(parts: Part[], run: () => T): T {
     const result = run();
-    this.revision += 1;
+    this.bump(...parts);
     this.dirty = true;
     if (this.timer) clearTimeout(this.timer);
     this.timer = setTimeout(() => void this.flush(), SAVE_MS);
