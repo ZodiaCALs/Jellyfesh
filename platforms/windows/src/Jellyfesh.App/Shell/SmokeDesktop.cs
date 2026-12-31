@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Jellyfesh.App.Platform;
+using Jellyfesh.Drawing;
 using Microsoft.UI.Xaml;
 using Windows.Foundation;
 using VirtualKey = Windows.System.VirtualKey;
@@ -86,6 +87,9 @@ internal static partial class SmokeDesktop
         }
     }
 
+    /// <summary>All of the main display.</summary>
+    public static PixelRect Screen => new(0, 0, GetSystemMetrics(0), GetSystemMetrics(1));
+
     /// <summary>The window as the screen shows it (0: the whole screen), in BGRA rows from the top; null when it cannot be read.</summary>
     public static unsafe (byte[] Pixels, int Width, int Height)? Picture(nint window)
     {
@@ -99,7 +103,13 @@ internal static partial class SmokeDesktop
             return null;
         }
 
-        var (width, height) = (bounds.Right - bounds.Left, bounds.Bottom - bounds.Top);
+        return Picture(new PixelRect(bounds.Left, bounds.Top, bounds.Right - bounds.Left, bounds.Bottom - bounds.Top));
+    }
+
+    /// <summary>A part of the screen, in BGRA rows from the top; null when it cannot be read. From any thread.</summary>
+    public static unsafe (byte[] Pixels, int Width, int Height)? Picture(PixelRect part)
+    {
+        var (width, height) = (part.Width, part.Height);
         if (width <= 0 || height <= 0)
         {
             return null;
@@ -111,7 +121,7 @@ internal static partial class SmokeDesktop
         var before = SelectObject(memory, bitmap);
         try
         {
-            if (!BitBlt(memory, 0, 0, width, height, screen, bounds.Left, bounds.Top, CopyWithLayers))
+            if (!BitBlt(memory, 0, 0, width, height, screen, part.X, part.Y, CopyWithLayers))
             {
                 return null;
             }
@@ -161,6 +171,44 @@ internal static partial class SmokeDesktop
             MoveTo(window.Handle, element, 0.5, 0.5);
             await Task.Delay(5);
         }
+    }
+
+    /// <summary>The pointer at a place of the screen.</summary>
+    public static void PointAt(int x, int y) => MoveTo(x, y);
+
+    /// <summary>The left button down, or up again.</summary>
+    public static void Press(bool down) => Mouse(down ? LeftDown : LeftUp);
+
+    /// <summary>
+    /// What Windows is told a point of the screen is, and by which window: the one a press there would reach
+    /// (WindowFromPoint goes on to the window below one that says it is transparent there), asked as Windows asks it.
+    /// </summary>
+    public static unsafe (WindowPart Part, string Window, bool Ours) PartAt(nint window, int x, int y)
+    {
+        var there = WindowFromPoint(new Position { X = x, Y = y });
+        var name = stackalloc char[80];
+        var part = Win32.SendMessage(there, 0x0084, 0, (nint)(((y & 0xFFFF) << 16) | (x & 0xFFFF)));
+        return ((WindowPart)(int)part, new string(name, 0, GetClassName(there, name, 80)), GetAncestor(there, 2) == window);
+    }
+
+    /// <summary>A window's place, frame and children, for the log.</summary>
+    public static unsafe string Describe(nint window)
+    {
+        GetWindowRect(window, out var at);
+        Win32.GetClientRect(window, out var inside);
+        var origin = default(Position);
+        ClientToScreen(window, ref origin);
+        DwmGetWindowAttribute(window, 9, out var seen, sizeof(Rectangle));
+        var said = $"window {at.Left},{at.Top} to {at.Right},{at.Bottom}; content {origin.X},{origin.Y} to {origin.X + inside.Right},{origin.Y + inside.Bottom}; "
+            + $"Windows' compositor {seen.Left},{seen.Top} to {seen.Right},{seen.Bottom}; style {Win32.GetWindowLongPtr(window, -16):X}, {Win32.GetWindowLongPtr(window, Win32.GWL_EXSTYLE):X}";
+        var name = stackalloc char[80];
+        for (var child = GetWindow(window, 5); child != 0; child = GetWindow(child, 2))
+        {
+            GetWindowRect(child, out var place);
+            said += $"; in it {new string(name, 0, GetClassName(child, name, 80))} {place.Left},{place.Top} to {place.Right},{place.Bottom}{(Win32.IsWindowVisible(child) ? string.Empty : " (hidden)")}";
+        }
+
+        return said;
     }
 
     public static async Task ClickAsync(bool right = false)
@@ -356,6 +404,9 @@ internal static partial class SmokeDesktop
 
     [LibraryImport("user32.dll")]
     private static partial nint GetDesktopWindow();
+
+    [LibraryImport("user32.dll")]
+    private static partial nint GetWindow(nint window, uint which);
 
     [LibraryImport("user32.dll", EntryPoint = "GetClassNameW")]
     private static unsafe partial int GetClassName(nint window, char* name, int room);

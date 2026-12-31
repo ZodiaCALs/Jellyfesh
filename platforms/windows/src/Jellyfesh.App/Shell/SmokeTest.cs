@@ -106,6 +106,8 @@ internal static class SmokeTest
             }
             else if (shots is not null)
             {
+                await new SmokeWindow(window, shots).RunAsync();
+
                 // The player bar over a page, an album with its playing row, and Now Playing, in
                 // the light appearance and then the dark one.
                 await shots.PlayAsync();

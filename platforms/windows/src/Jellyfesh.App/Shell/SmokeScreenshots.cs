@@ -244,6 +244,9 @@ internal sealed class SmokeScreenshots
         }
     }
 
+    /// <summary>Saves a picture made elsewhere, in BGRA rows from the top.</summary>
+    public Task SaveAsync(string name, byte[] pixels, int width, int height) => SaveAsync(name, pixels, width, height, 1);
+
     private async Task SaveAsync(string name, byte[] pixels, int width, int height, double scale)
     {
         var file = Path.Combine(_folder, $"{(Language is { } language ? language + "-" : string.Empty)}{++_count:00}-{name}{(HasSampleMusic ? "-sample-data" : string.Empty)}.png");
