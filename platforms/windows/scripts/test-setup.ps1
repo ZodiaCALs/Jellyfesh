@@ -168,6 +168,9 @@ if ($Previous) {
     if ($code -ne 0) { Stop-With "the update over $(Split-Path $Previous -Leaf) exited with $code" }
     if (-not $running.HasExited) { Stop-With 'the earlier Jellyfesh still runs after the update' }
     Assert-Installed $folder
+    # A database's journal goes when the app is closed.
+    $gone = @($kept | Where-Object { $_ -notmatch '-(wal|shm|journal)$' -and -not (Test-Path -LiteralPath $_) })
+    if ($gone.Count -gt 0) { Stop-With "the update removed $($gone -join ', ')" }
     foreach ($link in $StartMenu, $Desktop, $Pinned) { Assert-Shortcut $link $folder }
     Write-Host "   after: $((Get-ChildItem $folder | ForEach-Object Name) -join ', ')"
 

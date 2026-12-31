@@ -131,6 +131,11 @@ chinesetraditional.JfFolderInUse=此資料夾中已有其他檔案。請為 Jell
 ; files (NextButtonClick and PrepareToInstall below), and this checks again.
 Type: filesandordirs; Name: "{app}\*"; Check: IsJellyfeshFolder(ExpandConstant('{app}'))
 
+[UninstallDelete]
+; An uninstall removes the folders its Setup made. After an update in place Jellyfesh's folder was there
+; before, and would stay behind empty.
+Type: dirifempty; Name: "{app}"
+
 [Files]
 ; What is the same for both processors is in Setup once. Each processor's own files are compressed apart
 ; (solidbreak), so that Setup need not read through the other's.
