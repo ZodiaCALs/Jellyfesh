@@ -408,7 +408,19 @@ public static class FfiMapping
             _ => M.Navigation.Sidebar,
         },
         s.HomeLayout == F.HomeLayout.Compact ? M.HomeLayout.Compact : M.HomeLayout.Shelves,
-        s.LyricsGradual);
+        s.LyricsGradual,
+        s.Proxy is { } proxy ? ToModel(proxy) : null);
+
+    public static M.ProxySettings ToModel(F.ProxySettings p) => new(
+        p.Mode switch
+        {
+            F.ProxyMode.None => M.ProxyMode.None,
+            F.ProxyMode.Custom => M.ProxyMode.Custom,
+            _ => M.ProxyMode.System,
+        },
+        p.Address,
+        p.Name,
+        p.HasPassword);
 
     public static M.NowPlayingBackground ToModel(F.NowPlayingBackground b) => b switch
     {
@@ -1379,6 +1391,7 @@ public static class FfiMapping
         M.CoreCommand.Details d => new F.Command.Details(ToFfi(d.Item)),
         M.CoreCommand.Comments x => new F.Command.Comments(ToFfi(x.Item), x.Page),
         M.CoreCommand.SetNetworkState n => new F.Command.SetNetworkState(n.Online, n.Metered),
+        M.CoreCommand.SetProxyPassword p => new F.Command.SetProxyPassword(p.Password),
         M.CoreCommand.SearchMore m => new F.Command.SearchMore(m.Plugin, ToFfi(m.Kind), m.Cursor),
         M.CoreCommand.RefreshSourceLibrary r => new F.Command.RefreshSourceLibrary(r.Plugin),
         M.CoreCommand.SourceLibraryMore m => new F.Command.SourceLibraryMore(m.Plugin, ToFfi(m.Part), m.Cursor),
@@ -1600,7 +1613,19 @@ public static class FfiMapping
             _ => F.Navigation.Sidebar,
         },
         HomeLayout: s.HomeLayout == M.HomeLayout.Compact ? F.HomeLayout.Compact : F.HomeLayout.Shelves,
-        LyricsGradual: s.LyricsGradual);
+        LyricsGradual: s.LyricsGradual,
+        Proxy: s.Proxy is { } proxy ? ToFfi(proxy) : null);
+
+    public static F.ProxySettings ToFfi(M.ProxySettings p) => new(
+        p.Mode switch
+        {
+            M.ProxyMode.None => F.ProxyMode.None,
+            M.ProxyMode.Custom => F.ProxyMode.Custom,
+            _ => F.ProxyMode.System,
+        },
+        p.Address,
+        p.Name,
+        p.HasPassword);
 
     public static F.TrackQuery ToFfi(M.TrackQuery q) => new(q.Offset, q.Limit, ToFfi(q.Sort), q.Descending, q.AlbumId, q.ArtistId);
 

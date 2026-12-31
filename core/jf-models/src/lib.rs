@@ -17,7 +17,7 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, UNIX_EPOCH};
 
 use sha2::Digest;
@@ -278,11 +278,13 @@ impl Transfer {
             if cancel.load(Ordering::Relaxed) {
                 return Err(ModelError::Cancelled);
             }
-            let mut request = agent().get(url).header("Accept-Encoding", "identity");
+            let range = format!("bytes={}-", self.have);
+            let mut headers = vec![("Accept-Encoding", "identity")];
             if self.have > 0 {
-                request = request.header("Range", format!("bytes={}-", self.have));
+                headers.push(("Range", range.as_str()));
             }
-            let mut response = request.call().map_err(|e| ModelError::Download(e.to_string()))?;
+            let mut response = jf_net::get(&AGENTS, jf_net::shared(), url, &headers)
+                .map_err(|e| ModelError::Download(e.to_string()))?;
             let status = response.status().as_u16();
             let headers = response.headers();
             let header = |name: &str| headers.get(name).and_then(|v| v.to_str().ok());
@@ -604,39 +606,23 @@ fn disk(what: &str, e: &io::Error) -> ModelError {
     ModelError::Download(format!("{what}: {e}"))
 }
 
-/// The download agent: rustls with the `ring` provider and the operating
-/// system's root certificates (as jf-engine's), proxies from the environment,
-/// and redirects followed (Hugging Face answers with its CDN). Timeouts fail
-/// a stalled connection; a download as a whole may take as long as it needs.
-fn agent() -> &'static ureq::Agent {
-    static AGENT: OnceLock<ureq::Agent> = OnceLock::new();
-    AGENT.get_or_init(|| {
-        use ureq::tls::{Certificate, RootCerts, TlsConfig, TlsProvider};
-        let native = rustls_native_certs::load_native_certs();
-        for err in &native.errors {
-            tracing::debug!("loading root certificates: {err}");
-        }
-        let roots: Vec<Certificate<'static>> = native
-            .certs
-            .iter()
-            .map(|der| Certificate::from_der(der.as_ref()).to_owned())
-            .collect();
-        let tls = TlsConfig::builder()
-            .provider(TlsProvider::Rustls)
-            .root_certs(RootCerts::new_with_certs(&roots))
-            .unversioned_rustls_crypto_provider(Arc::new(rustls::crypto::ring::default_provider()))
-            .build();
-        ureq::Agent::config_builder()
-            .tls_config(tls)
-            .http_status_as_error(false)
-            .user_agent(concat!("jellyfesh/", env!("CARGO_PKG_VERSION")))
-            .timeout_connect(Some(Duration::from_secs(15)))
-            .timeout_recv_response(Some(Duration::from_secs(30)))
-            .timeout_per_read(Some(Duration::from_secs(30)))
-            .build()
-            .new_agent()
-    })
-}
+/// The download client: the certificates the operating system trusts, the
+/// proxy the address gets, and each redirect over the route its own address
+/// has (Hugging Face answers with its CDN; `jf_net`). Timeouts fail a stalled
+/// connection; a download as a whole may take as long as it needs.
+static AGENTS: jf_net::Agents = jf_net::Agents::new(|proxy| {
+    let config = ureq::Agent::config_builder()
+        .proxy(proxy)
+        .tls_config(jf_net::tls())
+        .http_status_as_error(false)
+        .max_redirects(0)
+        .user_agent(concat!("jellyfesh/", env!("CARGO_PKG_VERSION")))
+        .timeout_connect(Some(Duration::from_secs(15)))
+        .timeout_recv_response(Some(Duration::from_secs(30)))
+        .timeout_per_read(Some(Duration::from_secs(30)))
+        .build();
+    config.new_agent()
+});
 
 #[cfg(test)]
 mod tests;

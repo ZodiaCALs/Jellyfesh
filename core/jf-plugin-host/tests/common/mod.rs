@@ -14,6 +14,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
+use jf_net::{Proxies, ProxyChoice};
 use jf_plugin_host::package::PackageBuilder;
 use jf_plugin_host::trust::{TrustList, test_key_seed};
 use jf_plugin_host::{
@@ -230,6 +231,9 @@ pub struct Env {
     pub host: PluginHost,
     pub secrets: Arc<MemorySecretStore>,
     pub resolver: Arc<TestResolver>,
+    /// The host's proxies: none unless a test sets one, whatever proxy the
+    /// machine running the tests has.
+    pub proxies: Arc<Proxies>,
 }
 
 /// Limits for tests: production CPU and memory, shorter deadlines.
@@ -260,12 +264,15 @@ impl Env {
         let dir = tempfile::tempdir().unwrap();
         let secrets = Arc::new(MemorySecretStore::new());
         let resolver = Arc::new(TestResolver::default());
-        let host = Env::open(dir.path(), &secrets, &resolver, limits, workers);
+        let proxies = Arc::new(Proxies::with_resolver(resolver.clone()));
+        proxies.set_choice(ProxyChoice::None);
+        let host = Env::open(dir.path(), &secrets, &resolver, &proxies, limits, workers);
         Env {
             dir,
             host,
             secrets,
             resolver,
+            proxies,
         }
     }
 
@@ -275,6 +282,7 @@ impl Env {
             self.dir.path(),
             &self.secrets,
             &self.resolver,
+            &self.proxies,
             test_limits(),
             HostOptions::default().workers,
         )
@@ -284,6 +292,7 @@ impl Env {
         dir: &Path,
         secrets: &Arc<MemorySecretStore>,
         resolver: &Arc<TestResolver>,
+        proxies: &Arc<Proxies>,
         limits: Limits,
         workers: usize,
     ) -> PluginHost {
@@ -296,6 +305,7 @@ impl Env {
         let options = HostOptions {
             trust: TrustList::builtin().with_test_key(),
             resolver: resolver.clone(),
+            proxies: proxies.clone(),
             limits,
             workers,
         };

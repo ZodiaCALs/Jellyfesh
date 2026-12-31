@@ -1,4 +1,5 @@
-//! Package translations of the settings schema (API 1.2, ADR-0020).
+//! Package translations of the settings schema (API 1.2, ADR-0020) and of
+//! what the plugin tells people (API 1.8).
 //!
 //! A package with `api_version = "1.2"` and a settings schema may carry
 //! `l10n/<language>.json` entries (`l10n/zh-Hans.json`, `l10n/ja.json`): a
@@ -11,17 +12,20 @@
 //! | `properties.<name>.description` | a setting's description |
 //! | `properties.<name>.x-jf-group` | the heading of a setting's group |
 //! | `choices.<value>` | the title of a `oneOf` choice with that `const` |
+//! | `messages.<English text>` | a message of the plugin's, by its English text, with `{gaps}` for what changes in it (API 1.8, [`crate::messages`]) |
 //!
 //! Keys that name nothing in the schema are errors, so a typo never ships.
 //! [`localize`] merges one translation into the schema text, keeping the
 //! package's property order; what a translation leaves out stays English.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use serde::de::{Deserializer, MapAccess, SeqAccess, Visitor};
 use serde::ser::{SerializeMap, SerializeSeq, Serializer};
 use serde::{Deserialize, Serialize};
 
+use crate::messages::Messages;
 use crate::schema::SettingsSchema;
 
 /// Largest translation file.
@@ -73,18 +77,33 @@ pub fn entry_name(tag: &str) -> String {
     format!("{FOLDER}{tag}.json")
 }
 
-/// One language's words for a settings schema.
+/// The start of a message's key.
+const MESSAGES: &str = "messages.";
+
+/// One language's words for a settings schema, and for the plugin's messages.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Translation {
     /// The language tag (`zh-Hans`).
     pub language: String,
     words: BTreeMap<String, String>,
+    messages: Arc<Messages>,
 }
 
 impl Translation {
     /// Parses and checks `l10n/<language>.json` against the schema it
-    /// translates.
+    /// translates, without messages (before API 1.8).
     pub fn parse(language: &str, text: &str, schema: &SettingsSchema) -> Result<Translation, String> {
+        Translation::parse_with(language, text, schema, false)
+    }
+
+    /// Like [`Translation::parse`]; `messages` says whether the package may
+    /// translate its messages too (API 1.8).
+    pub fn parse_with(
+        language: &str,
+        text: &str,
+        schema: &SettingsSchema,
+        messages: bool,
+    ) -> Result<Translation, String> {
         if !valid_tag(language) {
             return Err(format!("{language:?} is not a language tag like ja or zh-Hans"));
         }
@@ -102,14 +121,28 @@ impl Translation {
                     "{key}: translations are 1–{MAX_TEXT} bytes of text without control characters"
                 ));
             }
-            if !names_something(key, schema) {
+            if key.starts_with(MESSAGES) {
+                if !messages {
+                    return Err(format!("{key:?}: translated messages need api_version 1.8"));
+                }
+            } else if !names_something(key, schema) {
                 return Err(format!("{key:?} names nothing in the settings schema"));
             }
         }
+        let said = words
+            .iter()
+            .filter_map(|(key, value)| Some((key.strip_prefix(MESSAGES)?, value.as_str())));
+        let messages = Arc::new(Messages::new(said)?);
         Ok(Translation {
             language: language.to_owned(),
             words,
+            messages,
         })
+    }
+
+    /// The plugin's messages in this language (API 1.8).
+    pub fn messages(&self) -> &Arc<Messages> {
+        &self.messages
     }
 
     /// The translation of `key`, if it has one.
@@ -405,6 +438,20 @@ mod tests {
             assert!(Translation::parse("ja", bad, &schema).is_err(), "accepted {bad}");
         }
         assert!(Translation::parse("japanese", "{}", &schema).is_err());
+        // Messages from API 1.8, with the same gaps in both languages.
+        let said = r#"{"title": "自定义", "messages.Scanned by {name}.": "{name} 已扫描。"}"#;
+        assert!(Translation::parse("zh-Hans", said, &schema).is_err());
+        let translation = Translation::parse_with("zh-Hans", said, &schema, true).unwrap();
+        assert_eq!((translation.len(), translation.messages().len()), (2, 1));
+        for bad in [
+            r#"{"messages.Scanned by {name}.": "已扫描。"}"#,
+            r#"{"messages.": "x"}"#,
+        ] {
+            assert!(
+                Translation::parse_with("zh-Hans", bad, &schema, true).is_err(),
+                "accepted {bad}"
+            );
+        }
     }
 
     #[test]

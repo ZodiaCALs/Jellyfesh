@@ -473,7 +473,7 @@ impl Reader {
                 Some(hold) => self.notice(hold),
                 None => ListNotice::Failed {
                     service: self.ctx.name(&self.reading.plugin),
-                    error: error.to_string(),
+                    error: self.ctx.words(&self.reading.plugin, error),
                 },
             };
             self.say(true, Some(notice));

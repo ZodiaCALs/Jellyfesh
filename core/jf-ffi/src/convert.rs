@@ -303,6 +303,7 @@ mirror_enum!(CoreCommand => Command {
     PlayCollection { collection, start, shuffle },
     EnqueueCollection { collection, play_next },
     SetSettings { settings },
+    SetProxyPassword { password },
     SetMuted { muted },
     SetCrossfade { crossfade },
     SetOutputDevice { name },
@@ -514,6 +515,24 @@ mirror_enum!(CoreLyricsSize => LyricsSize { Small, Medium, Large });
 use jf::LyricsAlign as CoreLyricsAlign;
 mirror_enum!(CoreLyricsAlign => LyricsAlign { Start, Center });
 
+use jf::ProxyMode as CoreProxyMode;
+mirror_enum!(CoreProxyMode => ProxyMode { System, None, Custom });
+mirror_struct!(jf::ProxySettings => ProxySettings { mode, address, name, has_password });
+
+/// The core always has the setting; an app that does not know it sends none, which
+/// `JellyfeshCore::send` fills in before this reads it.
+impl Conv<Option<ProxySettings>> for jf::ProxySettings {
+    fn conv(self) -> Option<ProxySettings> {
+        Some(self.into())
+    }
+}
+
+impl Conv<jf::ProxySettings> for Option<ProxySettings> {
+    fn conv(self) -> jf::ProxySettings {
+        self.map(Into::into).unwrap_or_default()
+    }
+}
+
 mirror_struct!(jf::Settings => Settings {
     appearance,
     style,
@@ -551,6 +570,7 @@ mirror_struct!(jf::Settings => Settings {
     navigation,
     home_layout,
     lyrics_gradual,
+    proxy,
 });
 
 use jf::Navigation as CoreNavigation;

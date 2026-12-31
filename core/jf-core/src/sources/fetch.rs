@@ -6,9 +6,9 @@
 //! followed only within the same origin, so those headers never travel to
 //! another host. Bodies are capped.
 
-use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
+use jf_net::{Agents, explain};
 use jf_plugin_host::ImageRef;
 
 /// Largest picture downloaded.
@@ -26,11 +26,12 @@ pub(crate) fn image(image: &ImageRef) -> Result<Vec<u8>, String> {
                 url.scheme()
             ));
         }
-        let mut request = agent().get(url.as_str());
-        for header in &image.headers {
-            request = request.header(header.name.as_str(), header.value.as_str());
-        }
-        let mut response = request.call().map_err(|e| format!("fetching artwork: {e}"))?;
+        let headers: Vec<(&str, &str)> = image
+            .headers
+            .iter()
+            .map(|h| (h.name.as_str(), h.value.as_str()))
+            .collect();
+        let mut response = get(&url, &headers).map_err(|e| format!("fetching artwork: {e}"))?;
         let status = response.status().as_u16();
         if matches!(status, 301 | 302 | 303 | 307 | 308) {
             let next = response
@@ -67,35 +68,60 @@ pub(crate) fn image(image: &ImageRef) -> Result<Vec<u8>, String> {
     Err("the artwork server redirected too often".into())
 }
 
-/// The core's HTTP agent: rustls with the OS roots, no redirects followed,
-/// statuses as answers rather than errors, timeouts.
-pub(crate) fn agent() -> &'static ureq::Agent {
-    static AGENT: OnceLock<ureq::Agent> = OnceLock::new();
-    AGENT.get_or_init(|| {
-        use ureq::tls::{Certificate, RootCerts, TlsConfig, TlsProvider};
-        let native = rustls_native_certs::load_native_certs();
-        let roots: Vec<Certificate<'static>> = native
-            .certs
-            .iter()
-            .map(|der| Certificate::from_der(der.as_ref()).to_owned())
-            .collect();
-        let tls = TlsConfig::builder()
-            .provider(TlsProvider::Rustls)
-            .root_certs(RootCerts::new_with_certs(&roots))
-            .unversioned_rustls_crypto_provider(Arc::new(rustls::crypto::ring::default_provider()))
-            .build();
-        ureq::Agent::config_builder()
-            .tls_config(tls)
-            .http_status_as_error(false)
-            .max_redirects(0)
-            .user_agent(concat!("jellyfesh/", env!("CARGO_PKG_VERSION")))
-            .timeout_connect(Some(Duration::from_secs(10)))
-            .timeout_recv_response(Some(Duration::from_secs(15)))
-            .timeout_per_read(Some(Duration::from_secs(15)))
-            .timeout_global(Some(Duration::from_secs(30)))
-            .build()
-            .new_agent()
-    })
+/// The core's HTTP client: the certificates the operating system trusts, the
+/// proxy the address gets (`jf_net`), no redirects followed, statuses as
+/// answers rather than errors, timeouts.
+static AGENTS: Agents = Agents::new(|proxy| client(proxy, Some(Duration::from_secs(30))));
+/// The same for downloads: a whole song over a slow connection takes as long
+/// as it takes; only one that stands still is given up.
+static LONG_AGENTS: Agents = Agents::new(|proxy| client(proxy, None));
+
+fn client(proxy: Option<ureq::Proxy>, whole: Option<Duration>) -> ureq::Agent {
+    let config = ureq::Agent::config_builder()
+        .proxy(proxy)
+        .tls_config(jf_net::tls())
+        .http_status_as_error(false)
+        .max_redirects(0)
+        .user_agent(concat!("jellyfesh/", env!("CARGO_PKG_VERSION")))
+        .timeout_connect(Some(Duration::from_secs(10)))
+        .timeout_recv_response(Some(Duration::from_secs(15)))
+        .timeout_per_read(Some(Duration::from_secs(15)))
+        .timeout_global(whole)
+        .build();
+    config.new_agent()
+}
+
+/// What a request got: the answer whatever its status, or in words why there
+/// is none.
+pub(crate) type Answer = Result<ureq::http::Response<ureq::Body>, String>;
+
+/// `GET url` with `headers`, over the route the address has.
+pub(crate) fn get(url: &url::Url, headers: &[(&str, &str)]) -> Answer {
+    get_with(&AGENTS, url, headers)
+}
+
+/// [`get`] for a body that may take minutes to arrive.
+pub(crate) fn get_long(url: &url::Url, headers: &[(&str, &str)]) -> Answer {
+    get_with(&LONG_AGENTS, url, headers)
+}
+
+fn get_with(agents: &Agents, url: &url::Url, headers: &[(&str, &str)]) -> Answer {
+    let (agent, route) = agents.for_url(url, jf_net::shared()).map_err(|e| e.to_string())?;
+    let mut request = agent.get(url.as_str());
+    for (name, value) in headers {
+        request = request.header(*name, *value);
+    }
+    request.call().map_err(|e| explain(&e, url, &route))
+}
+
+/// `POST url` with a JSON body, over the route the address has.
+pub(crate) fn post_json(url: &url::Url, body: &[u8]) -> Answer {
+    let (agent, route) = AGENTS.for_url(url, jf_net::shared()).map_err(|e| e.to_string())?;
+    agent
+        .post(url.as_str())
+        .header("content-type", "application/json")
+        .send(body)
+        .map_err(|e| explain(&e, url, &route))
 }
 
 #[cfg(test)]

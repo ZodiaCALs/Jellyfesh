@@ -9,6 +9,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use jf_ffi::*;
+use jf_net::testing::without_the_machines_proxies;
 
 /// Forwards every event to a channel.
 struct Recorder(Mutex<Sender<Event>>);
@@ -362,6 +363,7 @@ fn errors_and_free_functions() {
     assert_eq!(core.playlist(99), Ok(None));
     assert_eq!(core.track(12345), Ok(None));
     assert_eq!(core.stats().unwrap().tracks, 0);
+    assert_eq!(core.set_language("zh-Hant".into()), Ok(()));
 
     assert_eq!(library_version(), env!("CARGO_PKG_VERSION"));
     let a = monotonic_now_ns();
@@ -574,5 +576,79 @@ fn an_external_player_takes_a_remote_session() {
         |e| matches!(e, Event::Remote { snapshot } if snapshot.error.as_deref() == Some("No volume here.")),
     );
     core.unregister_external_player("sample-music".into());
+    core.shutdown();
+}
+
+/// Counts what the core asks about, and has one proxy for all of it.
+struct OneProxy(Mutex<Vec<String>>);
+
+impl SystemProxies for OneProxy {
+    fn proxies_for(&self, url: String) -> Vec<String> {
+        self.0.lock().unwrap().push(url);
+        vec!["http://127.0.0.1:9".into()]
+    }
+}
+
+/// The Proxy setting over the FFI (docs/proxy.md): the core asks the app for the system's proxies,
+/// settings from an app that does not know the setting leave it as it is, and the password is never
+/// in them.
+#[test]
+fn the_proxy_setting_and_the_systems_proxies() {
+    if !without_the_machines_proxies("the_proxy_setting_and_the_systems_proxies") {
+        return;
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let core = JellyfeshCore::new(config(dir.path(), OutputKind::Null { realtime: false })).unwrap();
+    let (listener, rx) = recorder();
+    core.set_listener(Some(listener));
+    let timeout = Duration::from_secs(30);
+
+    // A model's download starts only when asked for, so nothing goes out before the app answers.
+    let system = Arc::new(OneProxy(Mutex::new(Vec::new())));
+    core.set_system_proxies(system.clone());
+    core.send(Command::DownloadSpeechModel { id: "tiny".into() });
+    let error = poll(timeout, Duration::from_millis(20), "the download to fail", || {
+        let models = core.snapshot().ai_lyrics.models;
+        models.into_iter().find_map(|m| match m.state {
+            SpeechModelStatus::Failed { message } => Some(message),
+            _ => None,
+        })
+    });
+    assert_eq!(*system.0.lock().unwrap(), ["https://huggingface.co/"]);
+    assert!(error.contains("the proxy 127.0.0.1:9 does not answer"), "{error}");
+
+    let settings = |e: &Event| matches!(e, Event::Settings { .. });
+    let proxy = ProxySettings {
+        mode: ProxyMode::Custom,
+        address: "http://listener:invented-word@proxy.example.com:8080".into(),
+        ..ProxySettings::default()
+    };
+    core.send(Command::SetSettings {
+        settings: Settings {
+            proxy: Some(proxy),
+            ..core.snapshot().settings
+        },
+    });
+    wait_for(&rx, timeout, settings);
+    let kept = ProxySettings {
+        mode: ProxyMode::Custom,
+        address: "http://proxy.example.com:8080".into(),
+        name: "listener".into(),
+        has_password: true,
+    };
+    assert_eq!(core.snapshot().settings.proxy, Some(kept.clone()));
+
+    core.send(Command::SetSettings {
+        settings: Settings {
+            proxy: None,
+            watch_folders: false,
+            ..core.snapshot().settings
+        },
+    });
+    wait_for(&rx, timeout, settings);
+    assert_eq!(core.snapshot().settings.proxy, Some(kept));
+
+    assert!(proxy_address_ok("socks5://127.0.0.1:1080".into()));
+    assert!(!proxy_address_ok("proxy at work".into()));
     core.shutdown();
 }

@@ -109,14 +109,19 @@ pub fn production_files(dir: &Path) -> PluginFiles {
     PluginFiles::read(dir)
 }
 
-/// The test copy: the allowlist is only `${settings.mock_origin}`, and the
-/// schema gains that setting. Nothing else changes.
+/// The test copy: the allowlist is only `${settings.mock_origin}`, where
+/// pasted cookies belong too, and the schema gains that setting. Nothing else
+/// changes.
 pub fn mock_files(dir: &Path) -> PluginFiles {
     let files = PluginFiles::read(dir);
     let mut replaced = false;
     let mut in_list = false;
     let mut lines = Vec::new();
+    let mut table = "";
     for line in files.manifest.lines() {
+        if line.starts_with('[') {
+            table = line;
+        }
         if in_list {
             // The rest of a list written over several lines.
             in_list = !line.contains(']');
@@ -126,6 +131,8 @@ pub fn mock_files(dir: &Path) -> PluginFiles {
             replaced = true;
             in_list = !line.contains(']');
             lines.push(format!("allow = [\"${{settings.{MOCK_SETTING}}}\"]"));
+        } else if table == "[cookie_import]" && line.starts_with("url = ") {
+            lines.push(format!("url = \"${{settings.{MOCK_SETTING}}}\""));
         } else {
             lines.push(line.to_string());
         }

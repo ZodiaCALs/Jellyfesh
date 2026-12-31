@@ -15,10 +15,11 @@ workspace = true
 # Types, packages, manifests, merge, answer checks, the login machine and host crypto.
 jf-plugin-model = { workspace = true, features = ["crypto"] }
 wasmtime.workspace = true
-ureq = { workspace = true, features = ["platform-verifier"] }
+# Proxies, certificates and addresses, shared with everything else that fetches.
+jf-net.workspace = true
+ureq.workspace = true
 cookie_store.workspace = true
 cookie.workspace = true
-rustls = { workspace = true, features = ["logging"] }
 url.workspace = true
 # The cookie jar on disk.
 aes-gcm.workspace = true
@@ -37,6 +38,7 @@ thiserror.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+jf-net = { workspace = true, features = ["test-support"] }
 tempfile.workspace = true
 wit-component.workspace = true
 zip.workspace = true

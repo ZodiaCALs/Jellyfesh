@@ -249,6 +249,8 @@ pub(crate) struct Actor {
     remote: Option<remote::Session>,
     /// Jellyfesh Pro: where it comes from (ADR-0021).
     pro: crate::pro::Pro,
+    /// The Proxy setting's password, and the setting in force.
+    proxy: crate::proxy::Proxy,
     /// The appearance plugin the `Look` slice comes from.
     look: LookState,
     /// AI Lyrics: jobs, consents and speech models (ADR-0019).
@@ -633,6 +635,8 @@ impl Actor {
             tx.clone(),
         )?;
         let mut sources = Sources::new(&config, settings.allow_community_plugins, &shared, &tx);
+        // Before anything below fetches: the first request goes the right way.
+        let proxy = crate::proxy::Proxy::start(&mut settings.proxy, sources.secret_store());
         sources.install_bundled(config.bundled_plugins.clone(), declined_bundled);
         *shared.host.write().unwrap_or_else(|e| e.into_inner()) = sources.ctx().map(|ctx| ctx.host.clone());
 
@@ -762,6 +766,7 @@ impl Actor {
             buffering_uid: None,
             remote: None,
             pro,
+            proxy,
             look: LookState::default(),
             ai,
             sorting,
@@ -1250,6 +1255,16 @@ impl Actor {
                 self.apply_settings(settings);
                 self.settings_set_beside_trial();
             }
+            Command::SetProxyPassword { password } => {
+                let mut settings = self.settings.clone();
+                self.proxy.set_password(&mut settings.proxy, password);
+                let same = settings.proxy == self.settings.proxy;
+                self.apply_settings(settings);
+                if same {
+                    // Another password for the same proxy.
+                    self.network_changed();
+                }
+            }
             Command::SetMuted { muted } => {
                 self.muted = muted;
                 if let Some(engine) = &self.engine {
@@ -1542,11 +1557,10 @@ impl Actor {
                 if changed {
                     self.radio_network(online);
                 }
-                // A Pro code check that failed is tried again (ADR-0032 §3).
+                // Another network may have another proxy.
+                jf_net::shared().forget();
                 if back {
-                    let read = self.pro.network_back();
-                    self.pro_settled(read);
-                    self.go_on_loading(false);
+                    self.network_changed();
                 }
                 // Downloads wait while the network is off (or metered, with Wi-Fi Only).
                 self.downloads_follow_network();
@@ -1919,6 +1933,15 @@ impl Actor {
         }
     }
 
+    /// What failed for want of a way out is tried again: the network is back,
+    /// or goes through another proxy.
+    fn network_changed(&mut self) {
+        // A Pro code check that failed (ADR-0032 §3).
+        let read = self.pro.network_back();
+        self.pro_settled(read);
+        self.go_on_loading(false);
+    }
+
     /// Applies new settings: the parts the core owns take effect at once;
     /// all of them are saved and published.
     fn apply_settings(&mut self, mut settings: Settings) {
@@ -1959,6 +1982,8 @@ impl Actor {
         // So does the plugin guide (ADR-0048).
         settings.plugin_guide_seen |= self.settings.plugin_guide_seen;
         settings.mini_player = settings.mini_player.normalized();
+        self.proxy.set(&mut settings.proxy);
+        let proxy_changed = settings.proxy != self.settings.proxy;
         let downloads_changed = settings.downloads != self.settings.downloads;
         if let Some(engine) = &self.engine {
             if settings.eq != self.settings.eq {
@@ -1999,6 +2024,9 @@ impl Actor {
         self.shared.emit(Event::Settings(snapshot));
         if quality_changed {
             self.update_streaming_level(true);
+        }
+        if proxy_changed {
+            self.network_changed();
         }
         // The Look slice says which glass style and backdrop to draw (ADR-0039),
         // whether Now Playing shows the vinyl record (ADR-0038 §4), and the

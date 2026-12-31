@@ -36,6 +36,7 @@ mod network;
 pub mod paths;
 mod playlist_import;
 mod pro;
+mod proxy;
 mod quality;
 mod radio;
 mod remote;
@@ -65,6 +66,9 @@ pub use jf_library::{
     TrackSort,
 };
 pub use jf_lyrics::{AuxKind, AuxTrack, Cursor, Line, LineKind, LyricDoc, LyricTimeline, Word};
+/// How the app tells the core which proxy the system has for an address
+/// ([`Core::set_system_proxies`]).
+pub use jf_net::SystemProxies;
 pub use jf_palette::{
     Appearance, FLUID_COLORS, FLUID_STOPS, Theme, fluid_offset, fluid_palette_for_hue, fluid_spec,
     glass_recipe,
@@ -77,6 +81,7 @@ pub use jf_plugin_host::{
 pub use jf_radio::Explore as RadioExplore;
 pub use jf_session::{HistoryEntry, RepeatMode, SourceTrack, TrackRef};
 pub use network::address_is_local;
+pub use proxy::proxy_address_ok;
 pub use timing::{DisplayClock, LyricsBar, lyrics_bar};
 pub use types::*;
 pub use waits::Waits;
@@ -206,12 +211,33 @@ impl Core {
         let _ = self.tx.send(Msg::StoreEntitlement(entitlement));
     }
 
+    /// Which proxies the system has, for the Proxy setting's System
+    /// ([`ProxyMode::System`]): register it right after the start, before
+    /// anything is fetched. Without it (`None`), and where the environment
+    /// names proxies (`https_proxy`, …), those count. One set of proxies
+    /// serves the whole process.
+    pub fn set_system_proxies(&self, system: Option<Arc<dyn SystemProxies>>) {
+        jf_net::shared().set_system(system);
+    }
+
     /// A plugin's settings schema in `language` (a BCP 47 tag: `zh-Hans`,
     /// `zh-TW`, `ja-JP`; English where the plugin has no translation), with
     /// the settings in the plugin's order (ADR-0020 §3). `None` when the
     /// plugin is not installed or sources are off.
     pub fn localized_settings_schema(&self, plugin: &str, language: &str) -> Option<String> {
         self.shared.host()?.localized_settings_schema(plugin, language)
+    }
+
+    /// The language the person reads (a BCP 47 tag: `zh-Hans`, `zh-TW`,
+    /// `ja-JP`): say it right after the start, and again when they choose
+    /// another. From then on what sources tell people (the steps of a sign-in,
+    /// why a song does not play, why a source cannot be reached) comes in it,
+    /// where the plugin or the core has words for it (plugin API 1.8); English
+    /// otherwise.
+    pub fn set_language(&self, language: &str) {
+        if let Some(host) = self.shared.host() {
+            host.set_language(language);
+        }
     }
 
     /// The command a key press is for with the shortcut keys in force

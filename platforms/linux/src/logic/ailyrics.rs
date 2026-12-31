@@ -42,14 +42,12 @@ pub enum Offer {
 /// What choosing Create Synced Lyrics (or Try Again, Make Again) does.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Step {
-    Send(Command),
+    /// Boxed: a command can be as large as all the settings.
+    Send(Box<Command>),
     /// Jellyfesh Pro is inactive: the Pro sheet.
     ProSheet,
     /// "Send This Song to {origin}?" first; Allow sends `allow`.
-    AskConsent {
-        origin: String,
-        allow: Vec<Command>,
-    },
+    AskConsent { origin: String, allow: Vec<Command> },
 }
 
 /// A job still waiting or running (Cancel stops it).
@@ -168,7 +166,7 @@ pub fn make(ai: &AiLyricsSnapshot, song: SongRef) -> Step {
             ],
         },
         // Otherwise the core makes them, or answers with what is missing.
-        _ => Step::Send(Command::MakeLyrics { song }),
+        _ => Step::Send(Box::new(Command::MakeLyrics { song })),
     }
 }
 
@@ -293,9 +291,9 @@ mod tests {
         );
         assert_eq!(
             make(&ai(AiLyricsNeed::Nothing), SongRef::Library { id: 4 }),
-            Step::Send(Command::MakeLyrics {
+            Step::Send(Box::new(Command::MakeLyrics {
                 song: SongRef::Library { id: 4 }
-            })
+            }))
         );
     }
 

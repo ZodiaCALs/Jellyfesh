@@ -66,8 +66,15 @@ pub struct Session {
     pub created_ms: u64,
     /// How long the key lasts, in seconds (0: not said).
     pub expires_in_s: u64,
-    /// `tmeLoginType`: 1 for WeChat, the only sign-in this plugin offers.
+    /// `tmeLoginType`: 1 for WeChat, 2 for QQ.
     pub login_type: u32,
+    /// The account at WeChat or QQ, and QQ's own key to it: renewing wants them back.
+    #[serde(default)]
+    pub openid: String,
+    #[serde(default)]
+    pub unionid: String,
+    #[serde(default)]
+    pub access_token: String,
     /// The account's encrypted number (`encryptUin`), which some calls want
     /// instead of `musicid`; empty for sessions made before 0.1.4 until the
     /// key is next renewed.
@@ -102,6 +109,9 @@ impl Session {
             created_ms: now_ms,
             expires_in_s: data.get("keyExpiresIn").and_then(Value::as_u64).unwrap_or(0),
             login_type,
+            openid: text("openid"),
+            unionid: text("unionid"),
+            access_token: text("access_token"),
             encrypt_uin: text("encryptUin"),
         })
     }
@@ -223,35 +233,48 @@ fn refresh(session: &Session) -> Option<Session> {
     if session.refresh_key.is_empty() {
         return None;
     }
-    let param = json!({
-        "refresh_key": session.refresh_key,
-        "refresh_token": session.refresh_token,
-        "musickey": session.musickey,
-        "musicid": session.musicid,
-    });
-    let data = call_as(Some(session), "music.login.LoginServer", "Login", param).ok()?;
+    let data = call_as(
+        Some(session),
+        "music.login.LoginServer",
+        "Login",
+        renewal(session),
+    )
+    .ok()?;
     let renewed = Session::from_login(&data, &session.nickname, session.login_type, clock::now_utc_ms())?;
+    // What the answer leaves out stays as it was.
+    let or_before = |new: String, before: &String| if new.is_empty() { before.clone() } else { new };
     let renewed = Session {
-        refresh_key: if renewed.refresh_key.is_empty() {
-            session.refresh_key.clone()
-        } else {
-            renewed.refresh_key
-        },
-        refresh_token: if renewed.refresh_token.is_empty() {
-            session.refresh_token.clone()
-        } else {
-            renewed.refresh_token
-        },
-        encrypt_uin: if renewed.encrypt_uin.is_empty() {
-            session.encrypt_uin.clone()
-        } else {
-            renewed.encrypt_uin
-        },
+        refresh_key: or_before(renewed.refresh_key, &session.refresh_key),
+        refresh_token: or_before(renewed.refresh_token, &session.refresh_token),
+        openid: or_before(renewed.openid, &session.openid),
+        unionid: or_before(renewed.unionid, &session.unionid),
+        access_token: or_before(renewed.access_token, &session.access_token),
+        encrypt_uin: or_before(renewed.encrypt_uin, &session.encrypt_uin),
         ..renewed
     };
     save_session(&renewed).ok()?;
     jf_plugin_sdk::info!("renewed the QQ Music session key");
     Some(renewed)
+}
+
+/// What renewing a session's key wants to know. Sessions kept by an earlier version have less.
+fn renewal(session: &Session) -> Value {
+    let mut param = json!({
+        "refresh_key": session.refresh_key,
+        "refresh_token": session.refresh_token,
+        "musickey": session.musickey,
+        "musicid": session.musicid,
+    });
+    for (name, value) in [
+        ("openid", &session.openid),
+        ("unionid", &session.unionid),
+        ("access_token", &session.access_token),
+    ] {
+        if !value.is_empty() {
+            param[name] = json!(value);
+        }
+    }
+    param
 }
 
 /// The request's `comm` block: what the web player sends, with the session.
@@ -421,9 +444,14 @@ pub fn check(part: &Value, module: &str, method: &str) -> Result<()> {
     }
     match part.get("code").and_then(Value::as_i64).unwrap_or(0) {
         0 => Ok(()),
-        // "Not signed in" (or the key expired).
-        1000 | 1001 => Err(PluginError::AuthRequired),
+        // "Not signed in", or the session is over.
+        1000 | 1001 | 104_400 | 104_401 => Err(PluginError::AuthRequired),
+        // Too many requests.
+        2001 | 104_604 => Err(PluginError::RateLimited),
         code => {
+            if let Some(words) = about_the_account(code) {
+                return Err(PluginError::service(words));
+            }
             let message = ["msg", "message", "errmsg"]
                 .iter()
                 .find_map(|k| part.get(*k).and_then(Value::as_str))
@@ -435,6 +463,27 @@ pub fn check(part: &Value, module: &str, method: &str) -> Result<()> {
             }))
         }
     }
+}
+
+/// QQ Music's refusals of an account in words, with what helps. `None`: the code is none of them.
+fn about_the_account(code: i64) -> Option<String> {
+    Some(match code {
+        20_272 | 20_274 => format!(
+            "QQ Music has no account for this sign-in yet (code {code}). Open the QQ Music app, sign in there the \
+             same way, then start again."
+        ),
+        20_276 => format!(
+            "QQ Music wants to check something first (code {code}). Sign in at y.qq.com in the browser on this \
+             device, do what it asks, then try again."
+        ),
+        20_277 | 20_278 => format!("QQ Music has restricted this account (code {code}). Its app says why."),
+        20_279 => format!(
+            "This account is signed in to QQ Music on too many devices (code {code}). Sign one of them out in the \
+             QQ Music app, then start again."
+        ),
+        20_450 => format!("QQ Music has blocked this account (code {code}). Its app says why."),
+        _ => return None,
+    })
 }
 
 /// An answer that is not QQ Music JSON.
@@ -586,6 +635,9 @@ mod tests {
             created_ms: 1_000_000,
             expires_in_s,
             login_type: 1,
+            openid: String::new(),
+            unionid: String::new(),
+            access_token: String::new(),
             encrypt_uin: String::new(),
         }
     }
@@ -605,6 +657,17 @@ mod tests {
         }))
         .unwrap();
         assert!(old.encrypt_uin.is_empty());
+        // Nor what the account is called at WeChat, and renews without it.
+        assert!(renewal(&old).get("openid").is_none());
+        let known = Session {
+            openid: "o1".into(),
+            access_token: "a1".into(),
+            ..old
+        };
+        assert_eq!(
+            (&renewal(&known)["openid"], &renewal(&known)["access_token"]),
+            (&json!("o1"), &json!("a1"))
+        );
         assert_eq!(
             (s.musicid, s.musickey.as_str(), s.expires_in_s),
             (7_000_001, "W_X_mock", 259_200)
@@ -634,6 +697,37 @@ mod tests {
             check(&json!({ "code": 1000 }), "m", "f"),
             Err(PluginError::AuthRequired)
         );
+        // The session is over, or was asked for too much.
+        for code in [1001, 104_400, 104_401] {
+            assert_eq!(
+                check(&json!({ "code": code }), "m", "f"),
+                Err(PluginError::AuthRequired)
+            );
+        }
+        for code in [2001, 104_604] {
+            assert_eq!(
+                check(&json!({ "code": code }), "m", "f"),
+                Err(PluginError::RateLimited)
+            );
+        }
+        // What is wrong with the account, with what helps rather than the service's own words.
+        for (code, helps) in [
+            (20_274, "sign in there"),
+            (20_276, "y.qq.com"),
+            (20_278, "restricted"),
+            (20_279, "too many devices"),
+            (20_450, "blocked"),
+        ] {
+            match check(&json!({ "code": code, "msg": "登录失败" }), "m", "f") {
+                Err(PluginError::Service(text)) => {
+                    assert!(
+                        text.contains(&format!("(code {code})")) && text.contains(helps),
+                        "{text}"
+                    );
+                }
+                other => panic!("{code}: {other:?}"),
+            }
+        }
         assert_eq!(
             check(&json!({ "code": 24, "msg": "busy" }), "m", "f"),
             Err(PluginError::Service("QQ Music: busy (code 24)".into()))

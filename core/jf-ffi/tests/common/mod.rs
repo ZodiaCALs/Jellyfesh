@@ -239,6 +239,12 @@ pub fn settings() -> jf::Settings {
         navigation: jf::Navigation::TopBar,
         home_layout: jf::HomeLayout::Compact,
         lyrics_gradual: false,
+        proxy: jf::ProxySettings {
+            mode: jf::ProxyMode::Custom,
+            address: "socks5://127.0.0.1:1080".into(),
+            name: "listener".into(),
+            has_password: true,
+        },
     }
 }
 
@@ -509,6 +515,9 @@ pub fn commands() -> Vec<jf::Command> {
         SetNetworkState {
             online: true,
             metered: true,
+        },
+        SetProxyPassword {
+            password: "invented-word".into(),
         },
         SearchMore {
             plugin: "org.x".into(),

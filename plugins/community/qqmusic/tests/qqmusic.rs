@@ -1,11 +1,11 @@
 //! The QQ Music plugin: the real component in the real Jellyfesh plugin
 //! host, installed unsigned as a community plugin, against a mock of the
-//! web player's API and of WeChat's web QR sign-in (`mock/mod.rs`, invented
-//! data in `fixtures/`).
+//! web player's API and of WeChat's and QQ's web QR sign-ins (`mock/mod.rs`,
+//! invented data in `fixtures/`).
 //!
 //! The live services were never reachable from where these tests were
 //! written: they show the plugin speaks the protocol as its author
-//! understands it, not that QQ Music or WeChat answer that way today (see
+//! understands it, not that QQ Music, WeChat or QQ answer that way today (see
 //! the README).
 
 mod mock;
@@ -150,9 +150,9 @@ fn installs_only_as_a_community_plugin() {
 }
 
 #[test]
-fn the_published_allowlist_is_seven_hosts() {
+fn the_published_allowlist_is_ten_hosts() {
     let manifest = jf_plugin_host::manifest::parse(&production_files(dir()).manifest).unwrap();
-    assert_eq!(manifest.allow.len(), 7);
+    assert_eq!(manifest.allow.len(), 10);
     for (host, allowed) in [
         ("u.y.qq.com", true),
         ("open.weixin.qq.com", true),
@@ -166,7 +166,12 @@ fn the_published_allowlist_is_seven_hosts() {
         ("c6.y.qq.com", false),
         ("stream.qqmusic.qq.com", false),
         ("aqqmusic.tc.qq.com", false),
-        ("ssl.ptlogin2.qq.com", false),
+        // QQ's web sign-in, no more of qq.com.
+        ("ssl.ptlogin2.qq.com", true),
+        ("ssl.ptlogin2.graph.qq.com", true),
+        ("graph.qq.com", true),
+        ("xui.ptlogin2.qq.com", false),
+        ("qq.com", false),
     ] {
         assert_eq!(
             manifest.allow.iter().any(|r| r.matches_fixed(host, 443)),
@@ -240,6 +245,160 @@ fn wechat_sign_in_cancelled_or_expired() {
         };
         assert!(message.contains(words), "{message}");
         assert!(stored_session(&env).is_none());
+    }
+}
+
+/// A host whose plugin signs in with QQ.
+fn env_with_qq(mock: &Mock) -> Env {
+    with_mock(dir(), PACKAGE, &mock.server, json!({ "sign_in_with": "qq" })).0
+}
+
+fn failure(step: AuthStep) -> String {
+    match step {
+        AuthStep::Failed { message } => message,
+        other => panic!("expected a failure, got {other:?}"),
+    }
+}
+
+#[test]
+fn qq_sign_in() {
+    // Waiting, a dropped connection, scanned, confirmed.
+    let mock = Mock::with(|state| state.qq_script = vec![66, 1, 67, 0]);
+    let env = env_with_qq(&mock);
+    let flow = login(&env.host, ID, AuthKind::Qr);
+    // The text of the picture QQ sent, for the app to draw.
+    for _ in 0..3 {
+        let AuthStep::ShowQr {
+            data,
+            hint,
+            expires_at_ms,
+        } = next_step(&flow)
+        else {
+            panic!("expected a QR code");
+        };
+        assert_eq!(data, mock::QQ_CODE);
+        assert!(hint.unwrap().contains("QQ on your phone"));
+        assert!(expires_at_ms.is_some());
+    }
+    assert!(matches!(next_step(&flow), AuthStep::Waiting { message } if message.contains("Confirm")));
+    assert_eq!(
+        next_step(&flow),
+        AuthStep::Done {
+            account: "Mock QQ Listener".into()
+        }
+    );
+    let stored = stored_session(&env).expect("the session is in the keystore");
+    assert!(
+        stored.contains("W_X_mock_key_0001") && stored.contains("\"login_type\":2"),
+        "{stored}"
+    );
+    // QQ's cookies stay in the host's jar: neither the plugin nor the disk has them.
+    for cookie in ["mock-qrsig", "mock*p_skey"] {
+        assert!(
+            !stored.contains(cookie) && env.files_containing(cookie).is_empty(),
+            "{cookie}"
+        );
+    }
+    let exchange = mock.calls().into_iter().find(|c| c.method == "QQLogin").unwrap();
+    assert_eq!(exchange.param, json!({ "code": "MOCKQQCODE0001" }));
+    assert_eq!(exchange.comm["tmeLoginType"], 2);
+    assert_eq!(
+        mock.count("music.login.LoginServer", "Login"),
+        0,
+        "nothing of WeChat's"
+    );
+
+    // The account's requests say that it is a QQ account.
+    mock.clear();
+    recv(
+        env.host
+            .browse(ID, Some(item(ItemKind::Folder, "qqm:f:liked", "Liked")), page(10)),
+    )
+    .unwrap();
+    for call in mock.calls() {
+        assert_eq!(call.comm["tmeLoginType"], 2);
+        assert!(call.cookies.contains("tmeLoginType=2"), "{}", call.cookies);
+    }
+    assert!(mock.violations().is_empty(), "{:?}", mock.violations());
+}
+
+#[test]
+fn a_qq_session_is_renewed_as_one() {
+    let mock = Mock::with(|state| {
+        state.qq_script = vec![0];
+        // The first key is near its end at once.
+        state.key_lifetime_s = 1;
+    });
+    let env = env_with_qq(&mock);
+    let flow = login(&env.host, ID, AuthKind::Qr);
+    assert!(matches!(final_step(&flow), AuthStep::Done { .. }));
+    std::thread::sleep(std::time::Duration::from_millis(900));
+    recv(
+        env.host
+            .browse(ID, Some(item(ItemKind::Folder, "qqm:f:liked", "Liked")), page(10)),
+    )
+    .unwrap();
+    let renewal = mock
+        .calls()
+        .into_iter()
+        .find(|c| c.module == "music.login.LoginServer")
+        .expect("the key was renewed");
+    assert_eq!(renewal.comm["tmeLoginType"], 2);
+    assert_eq!(
+        (&renewal.param["openid"], &renewal.param["access_token"]),
+        (&json!("mock-openid"), &json!("mock-access-token"))
+    );
+    assert!(mock.violations().is_empty(), "{:?}", mock.violations());
+}
+
+#[test]
+fn qq_sign_in_ends_in_words() {
+    for (script, words) in [
+        (vec![66, 68], "cancelled in QQ"),
+        (vec![67, 65], "expired"),
+        (vec![7], "QQ stopped the sign-in (code 7: 模拟：7)"),
+    ] {
+        let mock = Mock::with(|state| state.qq_script = script);
+        let env = env_with_qq(&mock);
+        let message = failure(final_step(&login(&env.host, ID, AuthKind::Qr)));
+        assert!(message.contains(words), "{message}");
+        assert!(stored_session(&env).is_none());
+    }
+    // The account itself is refused by QQ Music.
+    for (code, words) in [
+        (20_279, "too many devices"),
+        (20_450, "blocked"),
+        (1000, "Sign in with it"),
+    ] {
+        let mock = Mock::with(|state| {
+            state.qq_script = vec![0];
+            state.login_code = code;
+        });
+        let env = env_with_qq(&mock);
+        let message = failure(final_step(&login(&env.host, ID, AuthKind::Qr)));
+        assert!(message.contains(words), "{message}");
+        assert!(mock.violations().is_empty(), "{:?}", mock.violations());
+    }
+}
+
+#[test]
+fn qqs_sign_in_is_followed_only_where_it_belongs() {
+    // An address of another host, and one without the right words: neither gets the plugin's cookies.
+    for address in [
+        "https://evil.example/check_sig?ptsigx=mocksigx0001",
+        "http://ssl.ptlogin2.graph.qq.com/check_sig?ptsigx=mocksigx0001",
+        "javascript:alert(1)",
+        "",
+    ] {
+        let mock = Mock::with(|state| {
+            state.qq_script = vec![0];
+            state.qq_leads_to = Some(address.into());
+        });
+        let env = env_with_qq(&mock);
+        let message = failure(final_step(&login(&env.host, ID, AuthKind::Qr)));
+        assert!(message.contains("did not hand the sign-in on"), "{message}");
+        assert!(mock.violations().is_empty(), "{address}: {:?}", mock.violations());
+        assert_eq!(mock.count("QQConnectLogin.LoginServer", "QQLogin"), 0);
     }
 }
 

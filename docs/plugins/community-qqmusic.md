@@ -1,9 +1,11 @@
 # QQ Music (Unofficial)
 
 **QQ Music (Unofficial)** (`community.unofficial.qqmusic`) is a **community
-plugin** that comes with every Jellyfesh app from v0.0.6 on (not with
-Jellyfesh Web). You sign in with your own QQ Music account by scanning a
-WeChat QR code: no API key and no developer registration. It is **not made,
+plugin** that comes with every Jellyfesh app from v0.0.6 on, and with
+Jellyfesh Web, where it needs your own relay ([web-relay.md](../web-relay.md)).
+You sign in with your own QQ Music account by scanning
+WeChat's QR code, or from version 0.1.5 QQ's: no API key and no developer
+registration. It is **not made,
 endorsed or supported by Tencent or by Jellyfesh**. It uses the y.qq.com
 web player's own interface, which Tencent may change or close to other
 clients at any time. How it works, what it stores and where:
@@ -22,9 +24,9 @@ once.
   app-store versions leave it out.
 * **It may break or be blocked at any time**, and **using it may go against
   Tencent's terms of service.** Personal use only, at your own risk.
-* You need a QQ Music account linked to your **WeChat** account (VIP for VIP
-  songs), and WeChat on your phone to scan the code. Signing in with a QQ
-  account's own QR code is not offered.
+* You need a QQ Music account (VIP for VIP songs) that goes with your
+  **WeChat** or, from version 0.1.5, your **QQ** account, and that app on your
+  phone to scan the code. Both apps are on phones outside mainland China too.
 
 ## Turn it on
 
@@ -36,10 +38,12 @@ once.
    keep them for yourself). Every unofficial plugin turns on with it.
 2. Under **Installed**, **QQ Music (Unofficial)** is now on; nothing more
    asks.
-3. Choose **Sign In with QR Code**, scan the code with WeChat and confirm the
-   sign-in to QQ Music on your phone. If Jellyfesh says QQ Music did not
-   accept the WeChat account, link it to QQ Music in the QQ Music app first.
-   If the code expires, start again for a new one.
+3. For a QQ account, choose **QQ** under **Sign In with** in the source's
+   settings first; it starts on WeChat.
+4. Choose **Sign In with QR Code**, scan the code with WeChat or QQ and confirm
+   the sign-in to QQ Music on your phone. If Jellyfesh says QQ Music did not
+   accept the account, sign in with it in the QQ Music app first. If the code
+   expires, start again for a new one.
 
 Turning **Allow Unofficial Plugins** off again stops every unofficial plugin
 and keeps it installed, with its sign-in and settings; turning it on again
@@ -94,6 +98,7 @@ asks nothing.
 
 | Setting | Values | What it does |
 | --- | --- | --- |
+| Sign In with (0.1.5) | WeChat (default), QQ | whose QR code Sign In with QR Code shows |
 | Translated Lyrics | on (default), off | QQ Music's translation under each line of the lyrics |
 
 The streaming quality is Jellyfesh's own (Settings › Playback › Streaming,
@@ -130,27 +135,39 @@ downloaded, and Jellyfesh says why.
 ## What is not verified
 
 * **Tested only against mock services.** The plugin was written and tested
-  where y.qq.com, u.y.qq.com and WeChat could not be reached: every test runs
-  against local mocks built from the author's understanding of the web
-  player's interface and WeChat's web sign-in, with invented data. Whether
-  QQ Music accepts its signed requests and WeChat its sign-in today is not
-  known; QQ Music has changed its web request signature before.
+  where y.qq.com, u.y.qq.com, WeChat and QQ could not be reached: every test
+  runs against local mocks built from the author's understanding of the web
+  player's interface and of WeChat's and QQ's web sign-ins, with invented data.
+  Whether QQ Music accepts its signed requests and WeChat and QQ their
+  sign-ins today is not known; QQ Music has changed its web request signature
+  before.
 * **Tencent's private web interfaces may change or forbid this** at any
-  time, as may WeChat's web sign-in.
+  time, as may WeChat's and QQ's web sign-ins.
 * **No paywall bypass**, as above: a song your account may not play stays
   unplayable.
-* **Not in Jellyfesh Web**: QQ Music's and WeChat's web interfaces do not let
-  a web page on another site call them (CORS), so only the apps carry the
-  plugin.
+* **In Jellyfesh Web only through a relay**: QQ Music's, WeChat's and QQ's web
+  interfaces do not let a web page on another site call them (CORS).
+
+## When something goes wrong
+
+| Message | What to do |
+| --- | --- |
+| QQ Music did not accept this WeChat account. … / … this QQ account. … | Sign in with the same account in the QQ Music app once, then start again. If you use the other kind of account, change **Sign In with**. |
+| QQ Music has no account for this sign-in yet (code …). … | The same: QQ Music does not know the account yet. |
+| QQ Music wants to check something first (code 20276). … | Sign in at y.qq.com in the browser on this device and do what it asks, then try again. |
+| This account is signed in to QQ Music on too many devices (code 20279). … | Sign one of them out in the QQ Music app. |
+| QQ Music has restricted this account (code …). … / … blocked … | QQ Music's app says why. |
+| QQ's sign-in has changed; this plugin cannot read its QR code. / WeChat's sign-in page has changed; … | The plugin needs an update. Use the other kind of account until then, if you have one. |
+| Cannot reach QQ: … / Cannot reach WeChat: … | What follows says why: a proxy, the network, or this device's clock. |
 
 ## What is stored where
 
 | What | Where |
 | --- | --- |
-| Your account number and its encrypted form, its session key, what renews the key, and your name | your system's keystore |
+| Your account number and its encrypted form, its session key, what renews the key (WeChat's or QQ's ids for your account among it), and your name | your system's keystore |
 | A random 10-digit player id for the stream service | the plugin's small private storage |
-| Cookies QQ Music or WeChat set | the plugin's cookie jar, encrypted on disk |
-| The translation setting | the plugin's settings |
+| Cookies QQ Music, WeChat or QQ set | the plugin's cookie jar, encrypted on disk |
+| The two settings | the plugin's settings |
 
 The web player has no sign-out call: **Sign Out** forgets the session, and
 Jellyfesh deletes the keystore entry and the cookies.

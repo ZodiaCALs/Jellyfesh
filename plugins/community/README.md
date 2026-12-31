@@ -8,8 +8,9 @@ Two source plugins that the Jellyfesh apps bundle as **community plugins**
 | **NetEase Cloud Music (Unofficial)** ([netease/](netease/README.md)) | `community.unofficial.netease` | `dist/plugins/community.unofficial.netease.jfpkg` |
 | **QQ Music (Unofficial)** ([qqmusic/](qqmusic/README.md)) | `community.unofficial.qqmusic` | `dist/plugins/community.unofficial.qqmusic.jfpkg` |
 
-Both sign in with a QR code (NetEase's own web QR sign-in; WeChat's for QQ
-Music), search, browse your liked songs and playlists, play, and fetch
+Both sign in with a QR code (NetEase's own web QR sign-in; WeChat's or QQ's for
+QQ Music), the NetEase plugin also with the cookie of a browser that is signed
+in (Paste Cookies); they search, browse your liked songs and playlists, play, and fetch
 synced lyrics and cover art, with the person's own account and no API key.
 From version 0.1.2 (Jellyfesh v0.0.7, plugin API 1.2) both have a Discover
 page and details; the NetEase plugin also shows comments and turns NetEase's
@@ -42,7 +43,7 @@ here, without that history, for Jellyfesh v0.0.6 (version 0.1.1).
   say reliably when a track is limited to a region, so a region lock shows
   as unavailable, worded as possibly regional.
 * **Not tested against the live services.** They were written and tested
-  where music.163.com, y.qq.com and WeChat could not be reached: every test
+  where music.163.com, y.qq.com, WeChat and QQ could not be reached: every test
   runs against a local mock built from the author's understanding of the
   endpoints, with invented data. Each plugin's README lists what to check
   first against the real service.
@@ -61,9 +62,11 @@ off until the person turns on Allow Unofficial Plugins:
    downloading from them breaks the service's terms. Every unofficial plugin
    turns on with it; nothing more asks, before downloads either.
 2. **Sign In with QR Code**: scan the code with the NetEase Cloud Music app,
-   or with WeChat for QQ Music, and confirm on the phone.
+   or for QQ Music with WeChat or QQ (as its setting **Sign In with** says), and
+   confirm on the phone. Where NetEase does not accept the code: **Paste
+   Cookies** (docs/plugins/community-netease.md).
 
-Each plugin has one setting, **Translated Lyrics**. Streams use Jellyfesh's
+Each plugin has the setting **Translated Lyrics**. Streams use Jellyfesh's
 own streaming quality (from version 0.1.3 with Jellyfesh v0.0.8; the
 account still decides what it gets), and both plugins fill Jellyfesh's
 Favourites and Playlists pages with the liked songs and playlists.
