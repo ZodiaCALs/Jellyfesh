@@ -17,6 +17,7 @@
 //! * [`sanitize`]: the checks every plugin answer passes before it is used.
 //! * [`merge`]: unified search merging.
 //! * [`auth`]: login flows as a state machine without I/O.
+//! * [`pasted`]: the cookies a person pastes to sign in, however the browser wrote them.
 //! * [`install`]: which packages may be installed, and the words for refusals.
 //! * [`community`]: Allow Unofficial Plugins, the one switch for every
 //!   community plugin (ADR-0033), and the community plugins this build ships.
@@ -49,6 +50,7 @@ pub mod links;
 pub mod manifest;
 pub mod merge;
 pub mod package;
+pub mod pasted;
 pub mod patience;
 pub mod presets;
 pub mod sanitize;

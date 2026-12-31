@@ -23,9 +23,10 @@
 //!   loopback capture, the UI opens the URL in the system browser and the
 //!   driver waits for the redirect, checks `state`, answers the browser and
 //!   calls `submit` with `code`, `code-verifier` and `redirect-uri`;
-//! * **cookie-import**: keeps only the cookies the manifest's
-//!   `[cookie_import]` names, stores them in the plugin's jar for its URL and
-//!   passes the plugin the imported names instead of the values;
+//! * **cookie-import**: finds the cookies the manifest's `[cookie_import]`
+//!   names in whatever was pasted (`jf_plugin_model::pasted`), stores them in
+//!   the plugin's jar for its URL and passes the plugin the imported names
+//!   instead of the values;
 //! * **password-exchange**: the password reaches the plugin in exactly one
 //!   `submit` call; while it runs the host refuses to store it (kv or
 //!   keystore) and masks it in logs; afterwards the field buffers are wiped
@@ -54,6 +55,7 @@ use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD as BASE64URL;
 use crossbeam_channel::{Receiver, RecvTimeoutError, Sender, select};
 use jf_plugin_model::auth::{AuthHost, FLOW_LIFETIME, INPUT_TIMEOUT, Machine, Next, Oauth, Request, failed};
+use jf_plugin_model::pasted;
 use url::Url;
 use zeroize::{Zeroize, Zeroizing};
 
@@ -61,7 +63,6 @@ use crate::accounts::Owner;
 use crate::bindings::exports::jellyfesh::plugin::auth as wit;
 use crate::error::CallError;
 use crate::host::PluginHost;
-use crate::manifest::valid_cookie_name;
 use crate::plugin::{Job, JobContext, Plugin};
 use crate::pool::Scheduler;
 use crate::runtime::{Budget, Protected};
@@ -202,9 +203,9 @@ impl AuthHost for Driver {
         self.plugin.services.allows(url)
     }
 
-    /// Imports the declared cookies from a pasted `Cookie:` header into the
+    /// Imports the declared cookies from what the person pasted into the
     /// plugin's jar; returns the names imported.
-    fn import_cookies(&self, header: &str) -> Result<Vec<String>, String> {
+    fn import_cookies(&self, pasted: &str) -> Result<Vec<String>, String> {
         let services = &self.plugin.services;
         let rules = services
             .cookie_import
@@ -214,32 +215,9 @@ impl AuthHost for Driver {
             .cookie_import_url()
             .filter(|u| services.allows(u))
             .ok_or_else(|| "Set the server address in the plugin's settings first.".to_string())?;
-        let header = header
-            .trim()
-            .trim_start_matches("Cookie:")
-            .trim_start_matches("cookie:");
-        let mut pairs = Vec::new();
-        for part in header.split(';') {
-            let Some((name, value)) = part.trim().split_once('=') else {
-                continue;
-            };
-            let (name, value) = (name.trim(), value.trim());
-            if valid_cookie_name(name)
-                && rules.names.iter().any(|n| n == name)
-                && !value.is_empty()
-                && value
-                    .bytes()
-                    .all(|b| (0x21..0x7f).contains(&b) && !matches!(b, b'"' | b',' | b';' | b'\\'))
-                && !pairs.iter().any(|(n, _): &(String, String)| n == name)
-            {
-                pairs.push((name.to_string(), value.to_string()));
-            }
-        }
+        let pairs = pasted::cookies(pasted, &rules.names);
         if pairs.is_empty() {
-            return Err(format!(
-                "None of the expected cookies ({}) were found.",
-                rules.names.join(", ")
-            ));
+            return Err(pasted::missing(&rules.names));
         }
         services.space(&self.owner).cookies.import(&url, &pairs);
         Ok(pairs

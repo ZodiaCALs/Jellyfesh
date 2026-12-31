@@ -70,10 +70,10 @@ pub const MAX_LINK: usize = 2048;
 pub trait AuthHost {
     /// Whether the plugin's allowlist covers `url` (pages a flow opens).
     fn allows(&self, url: &Url) -> bool;
-    /// Imports the cookies the manifest's `[cookie_import]` names from a
-    /// pasted `Cookie:` header into the plugin's jar, and returns the names
-    /// imported; `Err` carries the message for the person.
-    fn import_cookies(&self, header: &str) -> Result<Vec<String>, String>;
+    /// Imports the cookies the manifest's `[cookie_import]` names from what
+    /// the person pasted ([`crate::pasted`]) into the plugin's jar, and
+    /// returns the names imported; `Err` carries the message for the person.
+    fn import_cookies(&self, pasted: &str) -> Result<Vec<String>, String>;
     /// Wall-clock time in milliseconds since the Unix epoch (code expiry).
     fn now_ms(&self) -> u64;
 }
