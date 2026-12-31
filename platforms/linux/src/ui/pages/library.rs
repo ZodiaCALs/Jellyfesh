@@ -10,6 +10,7 @@ use jf_core::{Command, LibraryStats, TrackQuery};
 
 use crate::logic::{layout, library};
 use crate::ui::convert;
+use crate::ui::fresh::Fresh;
 use crate::ui::i18n::tr;
 use crate::ui::models::{Item, ItemData, PagedModel};
 use crate::ui::pages::{
@@ -45,22 +46,15 @@ pub fn paged(
     })
 }
 
-/// Sets the model's length from the library counts, now and whenever the
-/// library changes; shows `empty` while there is nothing.
-pub fn keep_counted(
+/// Sets the model's length from the library counts, now and whenever the songs
+/// change; shows `empty` while there is nothing, unless `more` is set (the
+/// sources' sections show under an empty library). With `hearts` its rows show
+/// favourites too. While the page does not show, it is read as it shows next.
+fn keep_counted(
     model: &PagedModel,
     stack: &gtk::Stack,
     count: impl Fn(&LibraryStats) -> u64 + Send + Sync + Copy + 'static,
-) {
-    keep_counted_or(model, stack, count, Rc::new(Cell::new(false)));
-}
-
-/// [`keep_counted`], with the list kept while `more` is set (the sources'
-/// sections show under an empty library).
-fn keep_counted_or(
-    model: &PagedModel,
-    stack: &gtk::Stack,
-    count: impl Fn(&LibraryStats) -> u64 + Send + Sync + Copy + 'static,
+    hearts: bool,
     more: Rc<Cell<bool>>,
 ) {
     let refresh = {
@@ -84,10 +78,11 @@ fn keep_counted_or(
             });
         }
     };
-    refresh();
+    let fresh = Fresh::new(stack, refresh);
+    fresh.now();
     app().listen_for(stack, move |change| {
-        if matches!(change, Change::Library) {
-            refresh();
+        if matches!(change, Change::Library(parts) if parts.songs || (hearts && parts.favorites)) {
+            fresh.changed();
         }
     });
 }
@@ -299,7 +294,7 @@ pub fn albums() -> adw::NavigationPage {
     );
     let (page, header) = frame(&tr("Albums"), "albums", &stack);
     let more = source_sections(&page, &scroll, &stack, false);
-    keep_counted_or(&model, &stack, |s| s.albums, more);
+    keep_counted(&model, &stack, |s| s.albums, false, more);
     show_small_title(&header, &small);
     // Refresh (ADR-0044): the albums read again, the sources' liked albums reloaded.
     let weak = model.downgrade();
@@ -354,7 +349,7 @@ pub fn artists() -> adw::NavigationPage {
     );
     let (page, header) = frame(&tr("Artists"), "artists", &stack);
     let more = source_sections(&page, &scroll, &stack, true);
-    keep_counted_or(&model, &stack, |s| s.artists, more);
+    keep_counted(&model, &stack, |s| s.artists, false, more);
     show_small_title(&header, &small);
     // Refresh (ADR-0044): the artists read again, the sources' followed artists reloaded.
     let weak = model.downgrade();
@@ -437,7 +432,7 @@ pub fn songs() -> adw::NavigationPage {
         ),
         Some("empty"),
     );
-    keep_counted(&model, &stack, |s| s.tracks);
+    keep_counted(&model, &stack, |s| s.tracks, true, Rc::default());
     let (page, header) = frame(&tr("Songs"), "songs", &stack);
     show_small_title(&header, &small);
     // Refresh (ADR-0044): the songs read again.

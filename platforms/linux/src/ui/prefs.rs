@@ -1925,7 +1925,7 @@ pub fn library_page() -> gtk::Box {
     };
     show_scan(None);
     app().listen_for(&p, move |c| match c {
-        Change::Library => refresh_roots(),
+        Change::Library(parts) if parts.songs => refresh_roots(),
         Change::Scan(ScanStatus::Progress(progress)) => show_scan(Some(progress)),
         Change::Scan(_) => show_scan(None),
         _ => {}

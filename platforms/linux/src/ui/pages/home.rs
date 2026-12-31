@@ -17,8 +17,10 @@ use jf_core::{Collection, HomeLayout, Track, TrackRef};
 
 use crate::logic::layout::COMPACT_ITEMS;
 use crate::ui::convert;
+use crate::ui::fresh::Fresh;
 use crate::ui::i18n::{tr, trc, trn};
 use crate::ui::models::{Item, ItemData, Kind};
+use crate::ui::pages::detail::fill_track_box;
 use crate::ui::pages::{
     follow_title, frame, heading, keep_alive, large_title, refresh_button, scroller, small_title,
 };
@@ -68,7 +70,8 @@ struct Shelf {
     list: gtk::ListBox,
     /// The Compact layout's columns, in the list's place.
     grid: CompactGrid,
-    refs: std::cell::RefCell<Vec<TrackRef>>,
+    /// The songs it shows, and whether in columns.
+    shown: std::cell::RefCell<Option<(Vec<ItemData>, bool)>>,
 }
 
 impl Shelf {
@@ -88,7 +91,7 @@ impl Shelf {
             heading,
             list,
             grid,
-            refs: std::cell::RefCell::new(Vec::new()),
+            shown: std::cell::RefCell::new(None),
         });
         shelf.list.connect_row_activated(glib::clone!(
             #[weak]
@@ -104,18 +107,27 @@ impl Shelf {
 
     /// Plays the list from its song `index`.
     fn play(&self, index: usize) {
-        let tracks = self.refs.borrow().clone();
+        let tracks: Vec<TrackRef> = match &*self.shown.borrow() {
+            Some((rows, _)) => rows.iter().filter_map(|d| d.track.clone()).collect(),
+            None => Vec::new(),
+        };
         crate::ui::actions::play(Collection::Tracks { tracks }, index, false);
     }
 
-    fn fill(self: &std::rc::Rc<Self>, rows: &[ItemData], compact: bool) {
-        while let Some(child) = self.list.first_child() {
-            self.list.remove(&child);
+    fn fill(self: &std::rc::Rc<Self>, rows: Vec<ItemData>, compact: bool) {
+        // What it shows already stays: Home is read again whenever a song was
+        // played or liked, which most of its sections do not show.
+        let shown = Some((rows, compact));
+        if *self.shown.borrow() == shown {
+            return;
         }
+        *self.shown.borrow_mut() = shown;
+        let shown = self.shown.borrow();
+        let rows = shown.as_ref().map_or(&[][..], |(rows, _)| rows);
         self.grid.remove_all();
-        *self.refs.borrow_mut() = rows.iter().filter_map(|d| d.track.clone()).collect();
-        for (index, data) in rows.iter().enumerate() {
-            if compact {
+        fill_track_box(&self.list, RowStyle::TRACK, if compact { &[] } else { rows });
+        if compact {
+            for (index, data) in rows.iter().enumerate() {
                 let shelf = std::rc::Rc::downgrade(self);
                 let play: Handler = std::rc::Rc::new(move |_| {
                     if let Some(shelf) = shelf.upgrade() {
@@ -123,12 +135,7 @@ impl Shelf {
                     }
                 });
                 self.grid.append(&compact_row(data, play.clone(), play));
-                continue;
             }
-            let row = ListRow::new(RowStyle::TRACK);
-            row.bind(&Item::new(Some(data.clone())));
-            let lbr = gtk::ListBoxRow::builder().child(&row).activatable(true).build();
-            self.list.append(&lbr);
         }
         self.heading.set_visible(!rows.is_empty());
         self.list.set_visible(!rows.is_empty() && !compact);
@@ -147,6 +154,8 @@ struct Home {
     added_scroll: gtk::ScrolledWindow,
     /// The Compact layout's columns, in the shelf's place.
     added_grid: CompactGrid,
+    /// The albums Recently Added shows, and whether in columns.
+    added_shown: std::cell::RefCell<Option<(Vec<ItemData>, bool)>>,
     played: std::rc::Rc<Shelf>,
     most: std::rc::Rc<Shelf>,
     favourites: std::rc::Rc<Shelf>,
@@ -211,6 +220,7 @@ pub fn page() -> adw::NavigationPage {
         added,
         added_scroll,
         added_grid,
+        added_shown: std::cell::RefCell::new(None),
         played,
         most,
         favourites,
@@ -220,30 +230,34 @@ pub fn page() -> adw::NavigationPage {
         compact: std::cell::Cell::new(is_compact()),
     });
     arrange(&home);
-    refresh(&home);
-    // Refresh (ADR-0044): the library's lists read again, and For You on phones.
     let weak = std::rc::Rc::downgrade(&home);
+    let fresh = Fresh::new(&page, move || {
+        if let Some(home) = weak.upgrade() {
+            refresh(&home);
+        }
+    });
+    fresh.now();
+    // Refresh (ADR-0044): the library's lists read again, and For You on phones.
+    let again = fresh.clone();
     refresh_button(
         &page,
         &header,
         || crate::logic::refresh::section(Section::Home, window::is_phone()),
-        move |_| {
-            if let Some(home) = weak.upgrade() {
-                refresh(&home);
-            }
-        },
+        move |_| again.now(),
     );
     let weak = std::rc::Rc::downgrade(&home);
     app().listen_for(&page, move |change| {
         let Some(home) = weak.upgrade() else { return };
         match change {
-            Change::Library | Change::NowPlaying | Change::Sources => refresh(&home),
+            // Playlists are not on Home.
+            Change::Library(parts) if parts.songs || parts.favorites || parts.plays => fresh.changed(),
+            Change::Sources => fresh.changed(),
             Change::Look => {
                 arrange(&home);
-                refresh(&home);
+                fresh.changed();
             }
             Change::Layout => home.for_you.set_visible(window::is_phone()),
-            Change::Settings if home.compact.get() != is_compact() => refresh(&home),
+            Change::Settings if home.compact.get() != is_compact() => fresh.changed(),
             _ => {}
         }
     });
@@ -413,11 +427,22 @@ fn refresh(home: &std::rc::Rc<Home>) {
         let signed_in = app().sources.borrow().plugins.iter().any(|p| p.account.is_some());
         home.welcome.set_visible(tracks == 0 && !signed_in);
 
+        home.played.fill(played, compact);
+        home.most.fill(most, compact);
+        home.favourites.fill(favourites, compact);
+        // The shelf stays as it is while it shows these albums.
+        let shown = Some((albums, compact));
+        if *home.added_shown.borrow() == shown {
+            return;
+        }
+        *home.added_shown.borrow_mut() = shown;
+        let shown = home.added_shown.borrow();
+        let albums = shown.as_ref().map_or(&[][..], |(albums, _)| albums);
         while let Some(child) = home.added.first_child() {
             home.added.remove(&child);
         }
         home.added_grid.remove_all();
-        for data in &albums {
+        for data in albums {
             if compact {
                 let open: Handler = std::rc::Rc::new(|d| window::show_album(d.id, Some(d.clone())));
                 let play: Handler = std::rc::Rc::new(|d| {
@@ -437,9 +462,5 @@ fn refresh(home: &std::rc::Rc<Home>) {
         home.added_heading.set_visible(!albums.is_empty());
         home.added_scroll.set_visible(!albums.is_empty() && !compact);
         home.added_grid.set_visible(!albums.is_empty() && compact);
-
-        home.played.fill(&played, compact);
-        home.most.fill(&most, compact);
-        home.favourites.fill(&favourites, compact);
     });
 }

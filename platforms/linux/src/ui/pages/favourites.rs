@@ -130,7 +130,7 @@ pub fn page() -> adw::NavigationPage {
     app().listen_for(&page, move |change| {
         let Some(f) = weak.upgrade() else { return };
         match change {
-            Change::Library => refresh(&f),
+            Change::Library(_) => refresh(&f),
             Change::SourceLibrary => show_sources(&f),
             _ => {}
         }

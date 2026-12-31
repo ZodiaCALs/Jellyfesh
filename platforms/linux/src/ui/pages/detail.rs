@@ -372,7 +372,7 @@ pub fn album_page(id: i64, known: Option<ItemData>) -> adw::NavigationPage {
         move |_| reload(),
     );
     app().listen_for(&page, move |change| {
-        if matches!(change, Change::Library) {
+        if matches!(change, Change::Library(_)) {
             load();
         }
     });
