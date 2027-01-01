@@ -198,7 +198,7 @@ public sealed partial class SongRow : Grid
 
         var resources = Application.Current.Resources;
         var picture = new Image { Stretch = Stretch.UniformToFill };
-        Artwork.SetDecodeSize(picture, (int)CoverSide * 2);
+        Artwork.SetSide(picture, CoverSide);
         var frame = new Border { Style = (Style)resources["JfRowCoverStyle"], Child = picture };
         Children.Insert(0, frame);
         _cover = (frame, picture);

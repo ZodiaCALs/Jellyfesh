@@ -49,7 +49,7 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <controls:StrokeIcon VerticalAlignment="Center" Data="{StaticResource IconSources}" Foreground="{ThemeResource JfInk70}" Size="24" Visibility="{x:Bind shell:Bind.Collapsed(HasIcon)}" />
-            <Image Width="32" Height="32" VerticalAlignment="Center" controls:Artwork.DecodeSize="64" controls:Artwork.Uri="{x:Bind IconUri}" AutomationProperties.AccessibilityView="Raw" Visibility="{x:Bind shell:Bind.Visible(HasIcon)}" />
+            <Image Width="32" Height="32" VerticalAlignment="Center" controls:Artwork.Side="32" controls:Artwork.Uri="{x:Bind IconUri}" AutomationProperties.AccessibilityView="Raw" Visibility="{x:Bind shell:Bind.Visible(HasIcon)}" />
             <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                 <TextBlock FontSize="{ThemeResource JfType15}" FontWeight="SemiBold" Foreground="{ThemeResource JfInk90}" Text="{x:Bind Name}" />
                 <TextBlock FontSize="{ThemeResource JfType13}" Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind Subtitle}" Visibility="{x:Bind shell:Bind.VisibleIf(Subtitle)}" />
@@ -67,7 +67,7 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <Border Width="40" Height="40" CornerRadius="{ThemeResource JfRadiusList}" Background="{ThemeResource JfFill}">
-                <Image controls:Artwork.DecodeSize="80" controls:Artwork.Uri="{x:Bind ArtworkUri, Mode=OneWay}" Stretch="UniformToFill" />
+                <Image controls:Artwork.Side="40" controls:Artwork.Uri="{x:Bind ArtworkUri, Mode=OneWay}" Stretch="UniformToFill" />
             </Border>
             <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                 <TextBlock Style="{StaticResource JfListTitleText}" Text="{x:Bind Title, Mode=OneWay}" />
@@ -85,7 +85,7 @@
     <DataTemplate x:Key="CompactSongTemplate" x:DataType="vm:TrackItem">
         <controls:CompactRow Height="{ThemeResource JfCompactRowHeight}" CornerRadius="{ThemeResource JfRadiusInCard}" Opacity="{x:Bind shell:Bind.Dim(IsMissing), Mode=OneWay}" Current="{x:Bind IsCurrent, Mode=OneWay}" AutomationProperties.Name="{x:Bind AccessibleName, Mode=OneWay}">
             <Border Width="44" Height="44" CornerRadius="{ThemeResource JfRadiusList}" Background="{ThemeResource JfFill}">
-                <Image controls:Artwork.DecodeSize="88" controls:Artwork.Uri="{x:Bind ArtworkUri, Mode=OneWay}" Stretch="UniformToFill" />
+                <Image controls:Artwork.Side="44" controls:Artwork.Uri="{x:Bind ArtworkUri, Mode=OneWay}" Stretch="UniformToFill" />
             </Border>
             <controls:RowPlayGlyph Width="44" Height="44" IsPlayable="{x:Bind IsPlayable, Mode=OneWay}" />
             <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
@@ -100,7 +100,7 @@
     <DataTemplate x:Key="CompactAlbumTemplate" x:DataType="vm:AlbumItem">
         <controls:CompactRow Height="{ThemeResource JfCompactRowHeight}" CornerRadius="{ThemeResource JfRadiusInCard}" AutomationProperties.Name="{x:Bind AccessibleName, Mode=OneWay}">
             <Border Width="44" Height="44" CornerRadius="{ThemeResource JfRadiusList}" Background="{ThemeResource JfFill}">
-                <Image controls:Artwork.DecodeSize="88" controls:Artwork.Uri="{x:Bind ArtworkUri, Mode=OneWay}" Stretch="UniformToFill" />
+                <Image controls:Artwork.Side="44" controls:Artwork.Uri="{x:Bind ArtworkUri, Mode=OneWay}" Stretch="UniformToFill" />
             </Border>
             <controls:RowPlayButton Width="44" Height="44" />
             <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
@@ -156,7 +156,7 @@
             </Grid.ColumnDefinitions>
             <Grid Width="40" Height="40" CornerRadius="{ThemeResource JfRadiusList}" Background="{ThemeResource JfAccentSoft}">
                 <controls:StrokeIcon Data="{StaticResource IconQueue}" Size="20" Foreground="{ThemeResource JfAccentText}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                <Image controls:Artwork.DecodeSize="80" controls:Artwork.Uri="{x:Bind ArtworkUri, Mode=OneWay}" Stretch="UniformToFill" />
+                <Image controls:Artwork.Side="40" controls:Artwork.Uri="{x:Bind ArtworkUri, Mode=OneWay}" Stretch="UniformToFill" />
             </Grid>
             <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                 <TextBlock Style="{StaticResource JfListTitleText}" Text="{x:Bind Name}" />
@@ -176,7 +176,7 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <Border Width="40" Height="40" CornerRadius="{ThemeResource JfRadiusList}" Background="{ThemeResource JfFill}">
-                <Image controls:Artwork.DecodeSize="80" controls:Artwork.Uri="{x:Bind ArtworkUri, Mode=OneWay}" Stretch="UniformToFill" />
+                <Image controls:Artwork.Side="40" controls:Artwork.Uri="{x:Bind ArtworkUri, Mode=OneWay}" Stretch="UniformToFill" />
             </Border>
             <controls:RowPlayGlyph Width="40" Height="40" />
             <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
@@ -193,7 +193,7 @@
         <StackPanel Width="150" Spacing="6" AutomationProperties.Name="{x:Bind AccessibleName}">
             <Grid Width="150" Height="150" controls:Lift.On="True">
                 <Border Style="{StaticResource JfCoverFrameStyle}">
-                    <Image controls:Artwork.DecodeSize="300" controls:Artwork.Uri="{x:Bind ArtworkUri, Mode=OneWay}" Stretch="UniformToFill" />
+                    <Image controls:Artwork.Side="150" controls:Artwork.Uri="{x:Bind ArtworkUri, Mode=OneWay}" Stretch="UniformToFill" />
                 </Border>
                 <controls:CardPlayButton />
                 <controls:RowMoreButton Margin="8" HorizontalAlignment="Right" VerticalAlignment="Top" Style="{StaticResource JfCoverSmallCircleStyle}" />
@@ -206,7 +206,7 @@
         <StackPanel Width="150" Spacing="6" AutomationProperties.Name="{x:Bind AccessibleName, Mode=OneWay}">
             <Grid Width="150" Height="150" controls:Lift.On="True">
                 <Border Style="{StaticResource JfCoverFrameStyle}">
-                    <Image controls:Artwork.DecodeSize="300" controls:Artwork.Uri="{x:Bind ArtworkUri, Mode=OneWay}" Stretch="UniformToFill" />
+                    <Image controls:Artwork.Side="150" controls:Artwork.Uri="{x:Bind ArtworkUri, Mode=OneWay}" Stretch="UniformToFill" />
                 </Border>
                 <controls:RowMoreButton Margin="8" HorizontalAlignment="Right" VerticalAlignment="Top" Style="{StaticResource JfCoverSmallCircleStyle}" />
             </Grid>
@@ -226,7 +226,7 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <Border Width="40" Height="40" CornerRadius="{ThemeResource JfRadiusList}" Background="{ThemeResource JfFill}">
-                <Image controls:Artwork.DecodeSize="80" controls:Artwork.Uri="{x:Bind ArtworkUri, Mode=OneWay}" Stretch="UniformToFill" />
+                <Image controls:Artwork.Side="40" controls:Artwork.Uri="{x:Bind ArtworkUri, Mode=OneWay}" Stretch="UniformToFill" />
             </Border>
             <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                 <TextBlock Style="{StaticResource JfListTitleText}" Text="{x:Bind Title}" />

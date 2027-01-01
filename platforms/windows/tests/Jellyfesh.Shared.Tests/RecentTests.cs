@@ -27,4 +27,28 @@ public class RecentTests
         Assert.Equal(2, recent.Count);
         Assert.False(recent.TryGet("a", out _));
     }
+
+    [Fact]
+    public void What_counts_for_more_takes_the_room_of_several()
+    {
+        List<string> gone = [];
+        var recent = new Recent<string, string>(10, weigh: key => key.Length, gone: gone.Add);
+        recent.Keep("aaa", "a");
+        recent.Keep("bbbb", "b");
+        recent.Keep("ccc", "c"); // ten in all
+        Assert.Empty(gone);
+        recent.Keep("ddddd", "d"); // five more: the two oldest go
+        Assert.Equal(["a", "b"], gone);
+        Assert.Equal(2, recent.Count);
+
+        recent.Keep("eeeeeeeeeeee", "e"); // more than there is room for: it stays, alone
+        Assert.Equal(["a", "b", "c", "d"], gone);
+        Assert.True(recent.TryGet("eeeeeeeeeeee", out _));
+        recent.Keep("f", "f");
+        Assert.Equal(["a", "b", "c", "d", "e"], gone);
+        recent.Keep("f", "another"); // in the place of what the key had, which goes too
+        recent.Forget("f");
+        Assert.Equal(["f", "another"], gone[5..]);
+        Assert.Equal(0, recent.Count);
+    }
 }

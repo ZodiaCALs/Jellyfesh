@@ -79,7 +79,7 @@
                                                 <ColumnDefinition Width="*" />
                                             </Grid.ColumnDefinitions>
                                             <controls:StrokeIcon VerticalAlignment="Center" Data="{StaticResource IconSources}" Foreground="{ThemeResource JfInk70}" Size="24" Visibility="{x:Bind shell:Bind.Collapsed(HasIcon)}" />
-                                            <Image Width="32" Height="32" VerticalAlignment="Center" controls:Artwork.DecodeSize="64" controls:Artwork.Uri="{x:Bind IconUri}" AutomationProperties.AccessibilityView="Raw" Visibility="{x:Bind shell:Bind.Visible(HasIcon)}" />
+                                            <Image Width="32" Height="32" VerticalAlignment="Center" controls:Artwork.Side="32" controls:Artwork.Uri="{x:Bind IconUri}" AutomationProperties.AccessibilityView="Raw" Visibility="{x:Bind shell:Bind.Visible(HasIcon)}" />
                                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                                     <TextBlock FontSize="{ThemeResource JfType15}" FontWeight="SemiBold" Foreground="{ThemeResource JfInk90}" Text="{x:Bind Name}" />

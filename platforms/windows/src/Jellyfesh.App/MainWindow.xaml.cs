@@ -178,6 +178,7 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         Startup.Step("loading MainWindow.xaml");
         InitializeComponent();
         Startup.Step("MainWindow.xaml is loaded");
+        Artwork.Room = Pictures;
 
         // Every place's page is kept once built (ADR-0045): the frame caches as many pages as there
         // are places, so going back to one never builds it again (eight evicted pages from the

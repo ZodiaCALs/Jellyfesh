@@ -156,6 +156,7 @@ public sealed partial class MiniPlayerView : UserControl
         CoverButton.Visibility = Bind.Visible(!cover);
         CoverButton.CornerRadius = new CornerRadius(w.CoverCorner);
         Put(CoverButton, places.Cover);
+        Artwork.SetSide(cover ? Picture : Cover, cover ? w.Width : places.Cover.Width);
 
         // The lines from the top of their room in a card, to its bottom over a cover, in the middle of a bar.
         Put(LinesRoom, places.Lines);

@@ -25,7 +25,7 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <controls:StrokeIcon VerticalAlignment="Center" Data="{StaticResource IconPlugin}" Foreground="{ThemeResource JfInk70}" Size="24" Visibility="{x:Bind shell:Bind.Collapsed(HasIcon), Mode=OneWay}" />
-                <Image Width="32" Height="32" VerticalAlignment="Center" controls:Artwork.DecodeSize="64" controls:Artwork.Uri="{x:Bind IconUri, Mode=OneWay}" AutomationProperties.AccessibilityView="Raw" Visibility="{x:Bind shell:Bind.Visible(HasIcon), Mode=OneWay}" />
+                <Image Width="32" Height="32" VerticalAlignment="Center" controls:Artwork.Side="32" controls:Artwork.Uri="{x:Bind IconUri, Mode=OneWay}" AutomationProperties.AccessibilityView="Raw" Visibility="{x:Bind shell:Bind.Visible(HasIcon), Mode=OneWay}" />
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                     <TextBlock FontSize="{ThemeResource JfType15}" FontWeight="SemiBold" Style="{StaticResource JfBodyText}" Text="{x:Bind Name, Mode=OneWay}" />
                     <TextBlock FontSize="{ThemeResource JfType13}" Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind BadgeLabel, Mode=OneWay}" />

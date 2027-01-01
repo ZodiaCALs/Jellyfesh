@@ -554,6 +554,7 @@ public sealed partial class NowPlayingView : UserControl
         var stage = NowPlayingStage.For(_width, room > 0 ? room : double.PositiveInfinity, _sungShown, larger);
         PlayerPanel.Width = stage.Column;
         ArtFrame.Width = ArtFrame.Height = stage.Artwork;
+        Artwork.SetSide(Art, _sungShown ? NowPlayingStage.Cover : NowPlayingStage.Hero); // the largest of the layout, so a window that grows decodes none again
         ArtPlace.HorizontalAlignment = _compact || _sungShown ? HorizontalAlignment.Center : HorizontalAlignment.Left;
     }
 

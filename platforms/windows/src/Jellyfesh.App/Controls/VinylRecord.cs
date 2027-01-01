@@ -42,7 +42,7 @@ public sealed partial class VinylRecord : Grid
         var disc = new SolidColorBrush(DiscColor);
         Children.Add(new Ellipse { Fill = disc });
         Children.Add(_grooves);
-        Artwork.SetDecodeSize(_cover, 480);
+        Artwork.SetSide(_cover, VinylMotion.Label * NowPlayingStage.Cover);
         _label.Background = (Brush)Application.Current.Resources["JfFill"];
         _label.Child = _cover;
         Children.Add(_label);

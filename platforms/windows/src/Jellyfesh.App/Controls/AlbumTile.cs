@@ -57,7 +57,7 @@ public sealed partial class AlbumTile : StackPanel
         Width = DefaultCoverSize;
         Spacing = 8;
         var resources = Application.Current.Resources;
-        Artwork.SetDecodeSize(_image, DecodeSize(DefaultCoverSize));
+        Artwork.SetSide(_image, DefaultCoverSize);
         _cover = new Grid
         {
             Width = DefaultCoverSize,
@@ -128,9 +128,6 @@ public sealed partial class AlbumTile : StackPanel
         set => SetValue(CoverSizeProperty, value);
     }
 
-    /// <summary>Covers decode at twice their side (crisp up to 200 % scaling), in 64 px steps so resizing rarely decodes again.</summary>
-    private static int DecodeSize(double cover) => (int)(Math.Ceiling(cover * 2 / 64) * 64);
-
     private void SizeCover(double size)
     {
         if (!double.IsFinite(size) || size <= 0)
@@ -142,17 +139,7 @@ public sealed partial class AlbumTile : StackPanel
         _cover.Width = size;
         _cover.Height = size;
         _cover.CenterPoint = new Vector3((float)size / 2, (float)size / 2, 0);
-        var decode = DecodeSize(size);
-        if (decode > Artwork.GetDecodeSize(_image))
-        {
-            // A larger cover than the picture was decoded for: decode it again at the new size.
-            Artwork.SetDecodeSize(_image, decode);
-            if (ArtworkUri is { } uri)
-            {
-                Artwork.SetUri(_image, null);
-                Artwork.SetUri(_image, uri);
-            }
-        }
+        Artwork.SetSide(_image, size);
     }
 
     private void SetHovered(bool hovered)

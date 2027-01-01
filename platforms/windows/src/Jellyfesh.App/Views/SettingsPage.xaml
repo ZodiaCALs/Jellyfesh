@@ -786,7 +786,7 @@
                                 <GridView.ItemTemplate>
                                     <DataTemplate x:DataType="vm:AppIconChoice">
                                         <StackPanel Width="88" Padding="0,6" Spacing="8" AutomationProperties.Name="{x:Bind Name}">
-                                            <Image Width="64" Height="64" HorizontalAlignment="Center" controls:Artwork.DecodeSize="128" controls:Artwork.Uri="{x:Bind PreviewUri}" />
+                                            <Image Width="64" Height="64" HorizontalAlignment="Center" controls:Artwork.Side="64" controls:Artwork.Uri="{x:Bind PreviewUri}" />
                                             <TextBlock HorizontalAlignment="Center" FontSize="{ThemeResource JfType13}" FontWeight="SemiBold" Foreground="{ThemeResource JfInk70}" Text="{x:Bind Name}" TextAlignment="Center" TextWrapping="Wrap" />
                                         </StackPanel>
                                     </DataTemplate>

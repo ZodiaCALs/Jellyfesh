@@ -216,5 +216,8 @@
         <!-- Minimise, Maximise and Close, over Now Playing too; and over everything the window's one thin edge, as the panels have. -->
         <views:CaptionButtons x:Name="WindowButtons" Height="56" Canvas.ZIndex="3" />
         <Border x:Name="WindowEdge" BorderBrush="{ThemeResource JfGlassEdge}" BorderThickness="1" Canvas.ZIndex="12" IsHitTestVisible="False" />
+
+        <!-- The covers shown last stay decoded here, unseen (Controls/Artwork). -->
+        <Canvas x:Name="Pictures" AutomationProperties.AccessibilityView="Raw" Visibility="Collapsed" />
     </Grid>
 </Window>

@@ -32,7 +32,7 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <Border Width="240" Height="240" VerticalAlignment="Top" controls:Stage.Part="0" CornerRadius="{ThemeResource JfRadiusGrid}" Background="{ThemeResource JfFill}">
-                    <Image controls:Artwork.Arrives="True" controls:Artwork.DecodeSize="480" controls:Artwork.Uri="{x:Bind ViewModel.Header.ArtworkUri, Mode=OneWay}" Stretch="UniformToFill" />
+                    <Image controls:Artwork.Arrives="True" controls:Artwork.Side="240" controls:Artwork.Uri="{x:Bind ViewModel.Header.ArtworkUri, Mode=OneWay}" Stretch="UniformToFill" />
                 </Border>
                 <StackPanel Grid.Column="1" VerticalAlignment="Bottom" Spacing="4">
                     <TextBlock controls:Stage.Part="1" Style="{StaticResource JfCaptionText}" Text="{x:Bind ViewModel.KindLabel}" />
