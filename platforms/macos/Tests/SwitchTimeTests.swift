@@ -113,8 +113,13 @@ final class SwitchTimeTests: XCTestCase {
             for (index, step) in steps.enumerated() {
                 let time = await SwitchTimer.time(step.1)
                 // The first round builds what the others find ready.
-                if round > 0 { times[index].append(time) }
+                if round > 0 {
+                    times[index].append(time)
+                } else {
+                    print(String(format: "first visit: %@: shown %.1f, work %.1f", step.0, time.shown, time.work))
+                }
             }
+            if round == 0 || round == 7 { print(String(format: "memory: %.0f MB after %d rounds", Memory.megabytes, round + 1)) }
         }
         func middle(_ values: [Double]) -> Double { values.sorted()[values.count / 2] }
         print("switch times, the middle of \(times[0].count) (ms): shown, and the main thread's work in the second after")

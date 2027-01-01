@@ -139,7 +139,7 @@ final class ScrollCostTests: XCTestCase {
     private func measure(_ name: String, _ stage: ShotWindow, settles: Double = 2) async throws {
         try await Task.sleep(for: .seconds(settles))
         let result = await ScrollMeter.scroll(stage.window)
-        print("scroll cost: \(name): \(result?.line ?? "no list")")
+        print("scroll cost: \(name): \(result?.line ?? "no list"); \(Int(Memory.megabytes)) MB")
         XCTAssertNotNil(result, name)
         try await Task.sleep(for: .milliseconds(500))
     }
