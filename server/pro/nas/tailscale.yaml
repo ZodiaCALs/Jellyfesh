@@ -1,5 +1,5 @@
 # The Jellyfesh Pro server on your NAS, with a free tunnel: Tailscale Funnel.
-# The guide says every step: https://github.com/ZodiaCALs/jellyfesh/blob/main/docs/pro-server.md
+# The guide says every step: https://github.com/ZodiaCALs/Jellyfesh/blob/main/docs/pro-server.md
 #
 # 1. Put your Tailscale key in place of tskey-auth-... below.
 # 2. Make a folder named data beside this file, if your NAS doesn't do so by itself.
@@ -8,6 +8,8 @@
 services:
   server:
     image: ghcr.io/zodiacals/jellyfesh-pro-server:latest
+    # Each new start of the project takes the newest version.
+    pull_policy: always
     restart: unless-stopped
     environment:
       JF_PRO_BEHIND: tailscale
@@ -22,6 +24,7 @@ services:
 
   tunnel:
     image: tailscale/tailscale:latest
+    pull_policy: always
     restart: unless-stopped
     environment:
       # Needed for the first start only: afterwards the tunnel knows itself.

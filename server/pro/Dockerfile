@@ -8,7 +8,7 @@
 FROM node:26-alpine
 LABEL org.opencontainers.image.title="Jellyfesh Pro server" \
       org.opencontainers.image.description="Signs devices in with Jellyfesh Pro codes and accounts, on a machine of your own" \
-      org.opencontainers.image.documentation="https://github.com/ZodiaCALs/jellyfesh/blob/main/docs/pro-server.md"
+      org.opencontainers.image.documentation="https://github.com/ZodiaCALs/Jellyfesh/blob/main/docs/pro-server.md"
 ENV NODE_ENV=production JF_PRO_DATA=/data
 COPY dist/jellyfesh-pro-server.mjs /app/
 # Its one folder: the database and the key. A volume made for it is the user's below; a folder of the

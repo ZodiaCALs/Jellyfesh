@@ -103,7 +103,7 @@ jobs:
           for way in tailscale cloudflare plain; do docker compose --file "nas/$way.yaml" config --quiet; done
           mkdir -p "$RUNNER_TEMP/nas/data" && cp nas/plain.yaml "$RUNNER_TEMP/nas/compose.yaml"
           cd "$RUNNER_TEMP/nas"
-          docker compose up --detach --wait --wait-timeout 90
+          docker compose up --pull never --detach --wait --wait-timeout 90
           docker compose logs
           curl -fsS http://127.0.0.1:8787/v1/status | tee status.json
           node -e 'const s = JSON.parse(require("fs").readFileSync("status.json", "utf8")); if (s.server !== "jellyfesh-pro" || !/^1:[0-9a-f]{64}$/.test(s.keys)) process.exit(1)'
@@ -228,7 +228,7 @@ jobs:
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then missing+=(CLOUDFLARE_API_TOKEN); fi
           if [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then missing+=(CLOUDFLARE_ACCOUNT_ID); fi
           if [ "${#missing[@]}" -gt 0 ]; then
-            echo "::notice title=Pro server not deployed::Not set: ${missing[*]}. Nothing was deployed. The control panel's Server page and docs/github.md, \"The Pro server on Cloudflare\", say how to make these secrets."
+            echo "::notice title=Pro server not deployed::Not set: ${missing[*]}. Nothing was deployed. The control panel's Server page and docs/pro-server.md, \"On Cloudflare\", say how to make these secrets."
             echo "ready=false" >> "$GITHUB_OUTPUT"
           else
             echo "ready=true" >> "$GITHUB_OUTPUT"
