@@ -263,7 +263,7 @@ enum ProText {
         switch state.origin {
         case .preview: return String(localized: "Pro features are free in this preview build.")
         case .store: return String(localized: "Jellyfesh Pro · Purchased")
-        case .code, .none: break
+        case .code, .account, .none: break
         }
         guard let code = state.code else {
             return String(localized: "AI Lyrics, AI Sorting and Customize are part of Jellyfesh Pro.")
@@ -350,7 +350,7 @@ enum ProText {
         case .expired:
             return String(localized: "This code has expired.")
         case .malformed: return String(localized: "That doesn't look like a Jellyfesh code.")
-        case .notListed: return String(localized: "This code isn't valid. If you just got it, try again in a few minutes.")
+        case .notListed, .taken: return String(localized: "This code isn't valid. If you just got it, try again in a few minutes.")
         case .offline: return String(localized: "Couldn't check the code: connect to the internet and try again.")
         case .unavailable:
             return String(localized: "Couldn't check the code: Jellyfesh couldn't get the code list. Try again later.")

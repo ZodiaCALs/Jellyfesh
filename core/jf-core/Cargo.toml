@@ -29,8 +29,10 @@ jf-models.workspace = true
 # On-device recognition for AI Lyrics (ADR-0019 §5): the model catalogue and downloads; the
 # recogniser itself comes from the app (`Config::speech`), so whisper stays off here.
 jf-speech = { path = "../jf-speech", default-features = false }
-# Jellyfesh Pro licence keys, checked offline (ADR-0021).
+# Jellyfesh Pro: codes, accounts and their checks (ADR-0032, ADR-0057).
 jf-licence = { path = "../jf-licence" }
+# The account's secret is wiped once it is read.
+zeroize.workspace = true
 blake3.workspace = true
 crossbeam-channel.workspace = true
 serde.workspace = true
