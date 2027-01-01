@@ -556,6 +556,18 @@ fun JfSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Mod
     }
 }
 
+/** The round mark of a choice among several: a ring, filled with the accent from its middle while [on]. The row it is in chooses it. */
+@Composable
+fun RadioMark(on: Boolean, modifier: Modifier = Modifier) {
+    val colors = Jf.colors
+    val fill = rememberGlide(if (on) 1f else 0f, Jf.effects.moves.slide)
+    Canvas(modifier.size(22.dp)) {
+        val line = 1.5.dp.toPx()
+        drawCircle(lerp(colors.lineStrong, colors.accent, fill.value.coerceIn(0f, 1f)), size.minDimension / 2 - line / 2, style = Stroke(line))
+        drawCircle(colors.accent, (5.5.dp.toPx() * fill.value).coerceAtLeast(0f))
+    }
+}
+
 /** The mark of a checkbox: a small rounded square, filled with the accent and ticked while [on]. The row it is in switches it. */
 @Composable
 fun CheckMark(on: Boolean, modifier: Modifier = Modifier) {

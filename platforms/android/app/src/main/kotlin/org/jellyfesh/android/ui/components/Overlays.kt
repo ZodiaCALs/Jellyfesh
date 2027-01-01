@@ -471,7 +471,7 @@ private fun NoticeCard(notice: Notice, modifier: Modifier) {
 
 /** Words with their buttons beside them; [under] them at the end where the words would have to wrap for that. */
 @Composable
-private fun BesideOrUnder(modifier: Modifier, under: Boolean, content: @Composable () -> Unit) {
+internal fun BesideOrUnder(modifier: Modifier, under: Boolean, content: @Composable () -> Unit) {
     Layout(content, modifier) { (words, buttons), constraints ->
         val own = buttons.measure(constraints.copy(minWidth = 0, minHeight = 0))
         val beside = !under || words.maxIntrinsicWidth(Constraints.Infinity) + own.width <= constraints.maxWidth

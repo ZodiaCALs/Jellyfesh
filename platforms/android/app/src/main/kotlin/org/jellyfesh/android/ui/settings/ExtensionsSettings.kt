@@ -1,6 +1,5 @@
 package org.jellyfesh.android.ui.settings
 
-import android.text.format.Formatter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -55,16 +54,14 @@ import org.jellyfesh.android.ui.theme.fadeUnderTop
 import org.jellyfesh.logic.core.AuthMethod
 import org.jellyfesh.logic.core.CodeProblem
 import org.jellyfesh.logic.core.Command
-import org.jellyfesh.logic.core.TextModelStatus
-import org.jellyfesh.logic.core.TextModelState
 import org.jellyfesh.logic.core.PluginBadge
 import org.jellyfesh.logic.core.PluginSummary
-import org.jellyfesh.logic.core.SpeechModel
-import org.jellyfesh.logic.core.SpeechModelStatus
 import org.jellyfesh.logic.nav.Screen
 import org.jellyfesh.logic.settings.AboutInfo
 import org.jellyfesh.logic.settings.AccountModel
+import org.jellyfesh.logic.settings.DeviceModels
 import org.jellyfesh.logic.settings.Extensions
+import org.jellyfesh.logic.settings.ModelKind
 import org.jellyfesh.logic.settings.ProLine
 import org.jellyfesh.logic.settings.ProModel
 import org.jellyfesh.logic.settings.TrialModel
@@ -279,18 +276,7 @@ fun ExtensionScreen(pluginId: String, state: CoreState) {
             }
             item(key = "settings") { PluginSettingsPanel(plugin, resetToDefaults = Extensions.changesTheLook(plugin), trial = state.trial) }
             if (Extensions.makesLyrics(plugin) && Extensions.aiLyrics(state.sources.plugins, state.aiLyrics)?.id == plugin.id) {
-                val models = state.aiLyrics.models
-                if (models.isNotEmpty()) {
-                    item(key = "models-h") { SectionHeader(stringResource(R.string.ai_models)) }
-                    item(key = "models") {
-                        Panel {
-                            models.forEachIndexed { i, model ->
-                                if (i > 0) Divider()
-                                SpeechModelRow(model)
-                            }
-                        }
-                    }
-                }
+                deviceModels(ModelKind.Speech, DeviceModels.speech(state.aiLyrics.models))
                 val consents = Extensions.consents(state.aiLyrics, plugin.id)
                 if (consents.isNotEmpty()) {
                     item(key = "sending-h") { SectionHeader(stringResource(R.string.ai_sending_audio)) }
@@ -310,18 +296,7 @@ fun ExtensionScreen(pluginId: String, state: CoreState) {
             }
             // AI Sorting (v0.0.10, ADR-0030): its text model, as AI Lyrics shows its models, and Clear Sorting Results.
             if (plugin.id == state.aiSorting.plugin) {
-                val models = state.aiSorting.models
-                if (models.isNotEmpty()) {
-                    item(key = "text-models-h") { SectionHeader(stringResource(R.string.ai_models)) }
-                    item(key = "text-models") {
-                        Panel {
-                            models.forEachIndexed { i, model ->
-                                if (i > 0) Divider()
-                                TextModelRow(model)
-                            }
-                        }
-                    }
-                }
+                deviceModels(ModelKind.Text, DeviceModels.texts(state.aiSorting.models))
                 item(key = "clear-sorting") {
                     Panel {
                         SettingRow(stringResource(R.string.sort_clear_results)) {
@@ -363,62 +338,6 @@ private fun ExtensionAccount(plugin: PluginSummary) {
                 if (i > 0) Divider()
                 SettingRow(stringResource(signInLabel(method)), onClick = { signIn.start(plugin, method) })
             }
-        }
-    }
-}
-
-/** AI Sorting's text model: "Name · Size" with Download, "Downloading… 35%" with Cancel, or "Ready" with Delete…. */
-@Composable
-private fun TextModelRow(model: TextModelState) {
-    val graph = LocalGraph.current
-    val overlays = LocalOverlays.current
-    val context = LocalContext.current
-    val title = "${model.name} · ${Formatter.formatShortFileSize(context, model.bytes)}"
-    val deleteTitle = stringResource(R.string.ai_model_delete_title, model.name)
-    val deleteBody = stringResource(R.string.ai_model_delete_body)
-    val deleteLabel = stringResource(R.string.action_delete)
-    when (val status = model.state) {
-        TextModelStatus.NotDownloaded -> SettingRow(title) {
-            JfButton(stringResource(R.string.ai_model_download), { graph.send(Command.DownloadTextModel(model.id)) })
-        }
-        is TextModelStatus.Downloading -> SettingRow(title, description = stringResource(R.string.ai_model_downloading, (status.fraction.coerceIn(0f, 1f) * 100).toInt())) {
-            JfButton(stringResource(R.string.action_cancel), { graph.send(Command.CancelTextModelDownload(model.id)) })
-        }
-        TextModelStatus.Ready -> SettingRow(title, description = stringResource(R.string.ai_model_ready)) {
-            JfButton(stringResource(R.string.ai_model_delete_ask), {
-                overlays.confirm(deleteTitle, deleteBody, deleteLabel, destructive = true) { graph.send(Command.DeleteTextModel(model.id)) }
-            }, style = ButtonStyle.Danger)
-        }
-        is TextModelStatus.Failed -> SettingRow(title, description = stringResource(R.string.ai_model_failed, status.message)) {
-            JfButton(stringResource(R.string.ai_model_download), { graph.send(Command.DownloadTextModel(model.id)) })
-        }
-    }
-}
-
-/** An on-device model: "Name · Size" with Download, "Downloading… 35%" with Cancel, or "Ready" with Delete…. */
-@Composable
-private fun SpeechModelRow(model: SpeechModel) {
-    val graph = LocalGraph.current
-    val overlays = LocalOverlays.current
-    val context = LocalContext.current
-    val title = "${model.name} · ${Formatter.formatShortFileSize(context, model.bytes)}"
-    val deleteTitle = stringResource(R.string.ai_model_delete_title, model.name)
-    val deleteBody = stringResource(R.string.ai_model_delete_body)
-    val deleteLabel = stringResource(R.string.action_delete)
-    when (val status = model.state) {
-        SpeechModelStatus.NotDownloaded -> SettingRow(title) {
-            JfButton(stringResource(R.string.ai_model_download), { graph.send(Command.DownloadSpeechModel(model.id)) })
-        }
-        is SpeechModelStatus.Downloading -> SettingRow(title, description = stringResource(R.string.ai_model_downloading, (status.fraction.coerceIn(0f, 1f) * 100).toInt())) {
-            JfButton(stringResource(R.string.action_cancel), { graph.send(Command.CancelSpeechModelDownload(model.id)) })
-        }
-        SpeechModelStatus.Ready -> SettingRow(title, description = stringResource(R.string.ai_model_ready)) {
-            JfButton(stringResource(R.string.ai_model_delete_ask), {
-                overlays.confirm(deleteTitle, deleteBody, deleteLabel, destructive = true) { graph.send(Command.DeleteSpeechModel(model.id)) }
-            }, style = ButtonStyle.Danger)
-        }
-        is SpeechModelStatus.Failed -> SettingRow(title, description = stringResource(R.string.ai_model_failed, status.message)) {
-            JfButton(stringResource(R.string.ai_model_download), { graph.send(Command.DownloadSpeechModel(model.id)) })
         }
     }
 }
