@@ -167,9 +167,30 @@ extension EnvironmentValues {
 }
 
 extension View {
+    /// Reads what the page shows: when it shows, and when `revision` has moved since. A page that another or Now Playing
+    /// covers waits until it is seen again.
+    func reads<Revision: Equatable>(at revision: Revision, _ read: @escaping () async -> Void) -> some View {
+        modifier(Reads(revision: revision, read: read))
+    }
+
     /// The window's title while this page is the one that is seen.
     func pageTitle(_ title: Text) -> some View {
         modifier(PageTitle(title: title))
+    }
+}
+
+private struct Reads<Revision: Equatable>: ViewModifier {
+    var revision: Revision
+    var read: () async -> Void
+
+    @Environment(Router.self) private var router
+    @Environment(\.pageShows) private var shows
+
+    func body(content: Content) -> some View {
+        let seen = shows && !router.pagesCovered
+        content.task(id: seen ? revision : nil) {
+            if seen { await read() }
+        }
     }
 }
 

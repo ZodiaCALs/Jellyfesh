@@ -319,35 +319,38 @@ struct TrackStack: View {
     var comesAfter = 0
     var play: (Int) -> Void
 
-    @Environment(PlaybackStore.self) private var playback
     @FocusState private var focusedRow: TrackItem.ID?
 
+    /// As many rows as a window shows are made with the page; those of a longer list as they come into sight.
+    private static let atOnce = 20
+
     var body: some View {
-        VStack(spacing: 0) {
-            ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                TrackRowView(item: item, style: style, isCurrent: isCurrent(item), isPlaying: playback.isPlaying,
-                             showsActions: focusedRow == item.id, play: { self.play(index) })
-                    .padding(.horizontal, Tokens.Space.s2)
-                    .focusable(interactions: .activate)
-                    .focused($focusedRow, equals: item.id)
-                    .onKeyPress(.return) {
-                        mainAction(item, index)
-                        return .handled
-                    }
-                    .onTapGesture(count: 2) { mainAction(item, index) }
-                    .contextMenu { TrackActionsMenu(items: [item]) }
-                    .accessibilityAddTraits(.isButton)
-                    .accessibilityAction { mainAction(item, index) }
-                    .comesIn(comesAfter + index)
-                if index < items.count - 1 {
-                    Divider().opacity(0.5)
-                }
-            }
+        if items.count > Self.atOnce {
+            LazyVStack(spacing: 0) { rows }
+        } else {
+            VStack(spacing: 0) { rows }
         }
     }
 
-    private func isCurrent(_ item: TrackItem) -> Bool {
-        item.track != nil && item.track == playback.nowPlaying?.track
+    private var rows: some View {
+        ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+            ListedTrackRow(item: item.at(index), style: style, selected: focusedRow == item.id) { play($0) }
+                .padding(.horizontal, Tokens.Space.s2)
+                .focusable(interactions: .activate)
+                .focused($focusedRow, equals: item.id)
+                .onKeyPress(.return) {
+                    mainAction(item, index)
+                    return .handled
+                }
+                .onTapGesture(count: 2) { mainAction(item, index) }
+                .contextMenu { TrackActionsMenu(items: [item]) }
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { mainAction(item, index) }
+                .comesIn(comesAfter + index)
+            if index < items.count - 1 {
+                Divider().opacity(0.5)
+            }
+        }
     }
 
     /// Plays from the row; an item that cannot play here opens its link instead.
@@ -363,27 +366,28 @@ struct TrackStack: View {
 /// The context menu and double-click of a List of tracks with a selection (its rows' More opens the
 /// same menu for one row; the selected rows show their play button and More).
 struct TrackListActions: ViewModifier {
-    var items: [TrackItem]
-    /// Plays from the row at an index of `items`.
-    var play: (Int) -> Void
+    /// The list's songs, asked for when something is done with them.
+    var items: () -> [TrackItem]
+    /// Plays from a song's place in its list.
+    var play: (TrackItem) -> Void
 
     func body(content: Content) -> some View {
         content.contextMenu(forSelectionType: TrackItem.ID.self) { ids in
-            TrackActionsMenu(items: items.filter { ids.contains($0.id) })
+            TrackActionsMenu(items: items().filter { ids.contains($0.id) })
         } primaryAction: { ids in
-            guard let id = ids.first, let index = items.firstIndex(where: { $0.id == id }) else { return }
-            if items[index].canPlay {
-                play(index)
-            } else if items[index].opensLink {
+            guard let id = ids.first, let item = items().first(where: { $0.id == id }) else { return }
+            if item.canPlay {
+                play(item)
+            } else if item.opensLink {
                 // It cannot play here: its main action opens it in its service.
-                ServiceLink.open(items[index].link)
+                ServiceLink.open(item.link)
             }
         }
     }
 }
 
 extension View {
-    func trackListActions(_ items: [TrackItem], play: @escaping (Int) -> Void) -> some View {
+    func trackListActions(_ items: @escaping () -> [TrackItem], play: @escaping (TrackItem) -> Void) -> some View {
         modifier(TrackListActions(items: items, play: play))
     }
 }

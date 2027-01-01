@@ -85,9 +85,18 @@ enum TimeText {
 
     /// A spoken duration for VoiceOver ("3 minutes, 52 seconds").
     static func spoken(microseconds: Int64) -> String {
+        let formatter = microseconds >= 3_600_000_000 ? spokenWithHours : spoken
+        return formatter.string(from: TimeInterval(max(0, microseconds)) / 1_000_000) ?? from(microseconds: microseconds)
+    }
+
+    /// Made once: every row of a list says its length, and a formatter takes longer to make than the row.
+    private static let spoken = spokenFormatter([.minute, .second])
+    private static let spokenWithHours = spokenFormatter([.hour, .minute, .second])
+
+    private static func spokenFormatter(_ units: NSCalendar.Unit) -> DateComponentsFormatter {
         let formatter = DateComponentsFormatter()
         formatter.unitsStyle = .full
-        formatter.allowedUnits = microseconds >= 3_600_000_000 ? [.hour, .minute, .second] : [.minute, .second]
-        return formatter.string(from: TimeInterval(max(0, microseconds)) / 1_000_000) ?? from(microseconds: microseconds)
+        formatter.allowedUnits = units
+        return formatter
     }
 }

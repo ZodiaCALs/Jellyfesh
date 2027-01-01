@@ -189,8 +189,15 @@ final class FakeCoreClient: CoreClient, @unchecked Sendable {
 
     func favoriteTracks(among tracks: [TrackReference]) async throws -> Set<TrackReference> {
         try check()
+        favoriteQuestions.append(tracks.count)
         return favoriteSet.intersection(tracks)
     }
+
+    /// How many songs each question for hearts was about.
+    private(set) var favoriteQuestions: [Int] = []
+    /// Which part of the library changed when; nil: everything with each change.
+    var revisions: LibraryRevisions?
+    func libraryRevisions() -> LibraryRevisions? { revisions }
 
     func artworkThumbnail(hash: String, sizePx: Int) async throws -> String? { try check(); return thumbnailPaths[hash] }
 
@@ -210,6 +217,10 @@ final class FakeCoreClient: CoreClient, @unchecked Sendable {
         sourceArtworkRequests.append((url, sizePx))
         return cachedSourceArtwork[url]
     }
+
+    /// The pictures taken back, by their URL.
+    private(set) var forgottenArtwork: [String] = []
+    func forgetSourceArtwork(url: String, sizePx: Int) async { forgottenArtwork.append(url) }
 
     func localizedSettingsSchema(plugin: String, language: String) async throws -> String? {
         try check()

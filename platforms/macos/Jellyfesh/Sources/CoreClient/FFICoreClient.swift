@@ -286,15 +286,17 @@ final class FFICoreClient: CoreClient, @unchecked Sendable {
     }
 
     func favoriteTracks(among tracks: [TrackReference]) async throws -> Set<TrackReference> {
-        try await query { core in
-            var found = Set<TrackReference>()
-            for track in tracks {
-                if try core.isFavorite(track: track.ffi) {
-                    found.insert(track)
-                }
-            }
-            return found
+        guard !tracks.isEmpty else { return [] }
+        return try await query { core in
+            let given = try core.favoritesAmong(tracks: tracks.map(\.ffi))
+            return Set(zip(tracks, given).lazy.filter(\.1).map(\.0))
         }
+    }
+
+    func libraryRevisions() -> LibraryRevisions? {
+        guard let now = try? core.libraryRevisions() else { return nil }
+        return LibraryRevisions(all: now.all, songs: now.songs, playlists: now.playlists, favorites: now.favorites,
+                                plays: now.plays)
     }
 
     func artworkThumbnail(hash: String, sizePx: Int) async throws -> String? {
@@ -325,6 +327,10 @@ final class FFICoreClient: CoreClient, @unchecked Sendable {
 
     func sourceArtwork(url: String, sizePx: Int) async throws -> String? {
         try await artworkQuery { try $0.sourceArtwork(url: url, sizePx: UInt32(clamping: sizePx)) }
+    }
+
+    func forgetSourceArtwork(url: String, sizePx: Int) async {
+        _ = try? await artworkQuery { try $0.forgetSourceArtwork(url: url, sizePx: UInt32(clamping: sizePx)) }
     }
 
     func localizedSettingsSchema(plugin: String, language: String) async throws -> String? {

@@ -401,7 +401,7 @@ struct StageArtwork: View {
             }
             .rises(1, always: true)
         }
-        .task(id: FavoriteKey(track: item?.track, revision: library.revision)) {
+        .task(id: FavoriteKey(track: item?.track, revision: library.favoritesRevision)) {
             guard let track = item?.track else {
                 favorite = nil
                 return

@@ -13,7 +13,8 @@ struct AlbumDetailView: View {
     @Environment(Router.self) private var router
     @Environment(\.palette) private var palette
     @State private var songs: [Song] = []
-    @State private var favorites = Set<TrackReference>()
+    /// The same, as their rows show them.
+    @State private var rows: [TrackItem] = []
     @State private var loaded = false
     @State private var error: String?
     @State private var selection = Set<TrackItem.ID>()
@@ -21,19 +22,18 @@ struct AlbumDetailView: View {
     @State private var reloads = 0
 
     var body: some View {
-        let items = songs.map { TrackItem(song: $0, favorite: favorites.contains($0.reference), numbered: true) }
         List(selection: $selection) {
             header
                 .padding(.vertical, Tokens.Space.s5)
                 .trackListRow()
                 .selectionDisabled()
-            ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                TrackRowView(item: item, style: .album, isCurrent: isCurrent(item), isPlaying: playback.isPlaying,
-                             showsActions: selection.contains(item.id),
-                             play: { playback.play(.album(id: album.id), from: index) })
-                    .comesIn(index)
-                    .trackListRow()
-                    .tag(item.id)
+            ForEach(rows) { item in
+                ListedTrackRow(item: item, style: .album, selected: selection.contains(item.id)) {
+                    playback.play(.album(id: album.id), from: $0)
+                }
+                .comesIn(item.place)
+                .trackListRow()
+                .tag(item.id)
             }
             if loaded && !songs.isEmpty {
                 Text(CountText.songsAndLength(count: songs.count,
@@ -53,13 +53,11 @@ struct AlbumDetailView: View {
             }
         }
         .fieldList()
-        .trackListActions(items) { index in
-            playback.play(.album(id: album.id), from: index)
-        }
+        .trackListActions({ rows }) { playback.play(.album(id: album.id), from: $0.place) }
         .pageTitle(Text(title))
         // Refresh (ADR-0044): the album's songs read again.
         .pageRefresh(.album(id: album.id), reload: { reloads += 1 })
-        .task(id: PageReads(revision: library.revision, reloads: reloads)) {
+        .reads(at: PageReads(revision: max(library.songsRevision, library.favoritesRevision), reloads: reloads)) {
             await load()
         }
     }
@@ -104,15 +102,12 @@ struct AlbumDetailView: View {
         }
     }
 
-    private func isCurrent(_ item: TrackItem) -> Bool {
-        item.track != nil && item.track == playback.nowPlaying?.track
-    }
-
     private func load() async {
         let client = library.client
         do {
-            songs = try await client.albumSongs(albumID: album.id)
-            favorites = (try? await client.favoriteTracks(among: songs.map(\.reference))) ?? []
+            let found = try await client.albumSongs(albumID: album.id)
+            rows = await TrackItem.rows(of: found, numbered: true, client: client)
+            songs = found
             error = nil
         } catch {
             self.error = CoreClientError.describe(error)

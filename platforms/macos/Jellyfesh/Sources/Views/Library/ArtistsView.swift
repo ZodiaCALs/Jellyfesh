@@ -77,11 +77,9 @@ struct ArtistsView: View {
         // Refresh (ADR-0044): the artists read again, and the sources' followed artists asked for
         // again.
         .pageRefresh(.artists, reload: {
-            Task { await list.reload(revision: library.revision) }
+            Task { await list.reload(revision: library.songsRevision) }
         })
-        .task(id: library.revision) {
-            await list.load(revision: library.revision)
-        }
+        .reads(at: library.songsRevision) { await list.load(revision: library.songsRevision) }
     }
 
     private var subtitle: String? {
@@ -103,8 +101,8 @@ struct ArtistDetailView: View {
     @Environment(LibraryStore.self) private var library
     @Environment(PlaybackStore.self) private var playback
     @State private var albums: [AlbumSummary] = []
-    @State private var songs: [Song] = []
-    @State private var favorites = Set<TrackReference>()
+    /// Its songs, as their rows show them.
+    @State private var songs: [TrackItem] = []
     @State private var error: String?
     /// Refreshes so far: each reads the page again.
     @State private var reloads = 0
@@ -114,7 +112,6 @@ struct ArtistDetailView: View {
     ]
 
     var body: some View {
-        let items = songs.map { TrackItem(song: $0, favorite: favorites.contains($0.reference)) }
         ScrollView {
             VStack(alignment: .leading, spacing: Tokens.Space.s7) {
                 // The library has no pictures of artists: the circle keeps their place.
@@ -144,12 +141,12 @@ struct ArtistDetailView: View {
                         }
                     }
                 }
-                if !items.isEmpty {
+                if !songs.isEmpty {
                     VStack(alignment: .leading, spacing: Tokens.Space.s3) {
                         SectionTitle("Songs")
-                        TrackStack(items: items, comesAfter: min(albums.count, 4)) { index in
+                        TrackStack(items: songs, comesAfter: min(albums.count, 4)) { index in
                             // The rows as shown, so the queue matches the page.
-                            playback.play(.tracks(items.compactMap(\.track)), from: index)
+                            playback.play(.tracks(songs.compactMap(\.track)), from: index)
                         }
                         .surfaceCard()
                     }
@@ -165,7 +162,7 @@ struct ArtistDetailView: View {
         .pageTitle(Text(artist.name))
         // Refresh (ADR-0044): the artist's albums and songs read again.
         .pageRefresh(.artist(id: artist.id), reload: { reloads += 1 })
-        .task(id: PageReads(revision: library.revision, reloads: reloads)) {
+        .reads(at: PageReads(revision: max(library.songsRevision, library.favoritesRevision), reloads: reloads)) {
             await load()
         }
     }
@@ -176,8 +173,7 @@ struct ArtistDetailView: View {
             async let albumList = client.artistAlbums(artistID: artist.id)
             async let songList = client.songs(SongQuery(offset: 0, limit: 500, sort: .album, artistID: artist.id))
             albums = try await albumList
-            songs = try await songList
-            favorites = (try? await client.favoriteTracks(among: songs.map(\.reference))) ?? []
+            songs = await TrackItem.rows(of: try await songList, client: client)
             error = nil
         } catch {
             self.error = CoreClientError.describe(error)

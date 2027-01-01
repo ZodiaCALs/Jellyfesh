@@ -146,6 +146,32 @@ struct PlaylistInfo: Identifiable, Hashable, Sendable {
     var artworkHash: String?
 }
 
+/// When each part of the library changed last (`LibraryRevisions`), as the library's revision that the change made: a
+/// list is read again when a part that it shows has moved, and not for a song that was played.
+struct LibraryRevisions: Hashable, Sendable {
+    /// The newest of them.
+    var all: UInt64
+    /// Songs, albums, artists, covers and the folders.
+    var songs: UInt64
+    var playlists: UInt64
+    var favorites: UInt64
+    /// Play and skip counts.
+    var plays: UInt64
+
+    init(all: UInt64, songs: UInt64, playlists: UInt64, favorites: UInt64, plays: UInt64) {
+        self.all = all
+        self.songs = songs
+        self.playlists = playlists
+        self.favorites = favorites
+        self.plays = plays
+    }
+
+    /// Everything at once, where nobody says which part it was.
+    init(all revision: UInt64) {
+        self.init(all: revision, songs: revision, playlists: revision, favorites: revision, plays: revision)
+    }
+}
+
 /// One entry of a playlist (`PlaylistEntry`).
 struct PlaylistRow: Identifiable, Hashable, Sendable {
     var entryID: Int64

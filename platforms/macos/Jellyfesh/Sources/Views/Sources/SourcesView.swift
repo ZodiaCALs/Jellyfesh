@@ -477,9 +477,7 @@ struct BrowseView: View {
         let artwork = entry.artworkSource
         if entry.kind == .track {
             let shown = SourcePage.trackItem(entry, artwork: artwork, number: number)
-            TrackRowView(item: shown, style: number == nil ? .full : .album,
-                         isCurrent: entry.track != nil && entry.track == playback.nowPlaying?.track,
-                         isPlaying: playback.isPlaying, play: { play(from: entry) })
+            ListedTrackRow(item: shown, style: number == nil ? .full : .album) { _ in play(from: entry) }
                 .onTapGesture(count: 2) { play(from: entry) }
                 .contextMenu {
                     TrackActionsMenu(items: [shown])

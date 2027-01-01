@@ -1,6 +1,7 @@
 // Paged lists for views that can be long (albums, artists, songs, favourites, playlist entries):
 // the core pages (docs/architecture.md §5), the view asks for the next page as it scrolls near the
-// end, and a new library revision queries the loaded range again in one go.
+// end, and a new library revision queries the loaded range again in one go. A page's items are made
+// as it is read, as the view shows them: a list of thousands makes none of them again to draw itself.
 
 import Foundation
 import Observation
@@ -80,6 +81,14 @@ final class PagedList<Item: Identifiable> {
         }
     }
 
+    /// Changes what has been loaded where `change` says that it did; where it never does nothing hears of it.
+    func revise(_ change: (inout Item) -> Bool) {
+        var revised = items
+        var changed = false
+        for index in revised.indices where change(&revised[index]) { changed = true }
+        if changed { items = revised }
+    }
+
     private func replace(with page: [Item]) {
         ids.removeAll(keepingCapacity: true)
         var unique: [Item] = []
@@ -100,8 +109,14 @@ final class PagedList<Item: Identifiable> {
     }
 }
 
-/// A row of a track list that has no id of its own (favourites, history), keyed by its track.
-struct TrackRowItem: Identifiable, Hashable {
-    var row: SongRow
-    var id: TrackReference { row.track }
+/// An entry of a playlist, and the row it is shown as.
+struct PlaylistSong: Identifiable {
+    var entry: PlaylistRow
+    var item: TrackItem
+    var id: Int64 { entry.entryID }
+
+    init(_ entry: PlaylistRow, place: Int) {
+        self.entry = entry
+        item = TrackItem(row: entry.row, id: "e\(entry.entryID)", place: place)
+    }
 }
