@@ -14,6 +14,8 @@ export async function goTo(page: Page, name: string) {
   await page.getByRole('navigation', { name: 'Pages' }).getByRole('link', { name, exact: true }).click();
   await expect(heading(page, name)).toBeVisible();
 }
+/** Every movement has come to rest. */
+export const atRest = (page: Page) => expect.poll(() => page.evaluate(() => document.getAnimations().filter((a) => a.effect!.getTiming().iterations !== Infinity).length + document.querySelectorAll('#leaving > *').length)).toBe(0);
 /** Says yes in the question the panel asks. */
 export const sayYes = (page: Page, name: string) => dialog(page).getByRole('button', { name, exact: true }).click();
 /** New Code with what `fields` say; returns the code, its dialog closed. */

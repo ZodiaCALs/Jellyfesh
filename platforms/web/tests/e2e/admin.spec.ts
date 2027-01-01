@@ -10,7 +10,7 @@
 // open. Every list it publishes is checked with the panel's own code, as the apps check it, and every
 // request to the Pro server with the owner's public key.
 
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import * as codes from '../../../../website/admin/codes.js';
 import {
   ADMIN,
@@ -31,12 +31,13 @@ import {
   publishList,
   SAMPLE,
   sample,
+  sampleAccounts,
   SERVER,
   SERVER_KEY,
   signIn,
   TEST_SECRET,
 } from './admin-fakes';
-import { DAY, dialog, everythingIsNamed, goTo, heading, message, newCode, row, sayYes } from './admin-page';
+import { atRest, DAY, dialog, everythingIsNamed, goTo, heading, message, newCode, row, sayYes } from './admin-page';
 
 /** Everything this origin keeps in the tab's storage, as text. */
 function storedText(page: Page): Promise<string> {
@@ -955,6 +956,47 @@ test.describe('on a phone', () => {
     await page.getByRole('button', { name: 'Edit Device Limit' }).tap();
     await expect(dialog(page)).toBeInViewport({ ratio: 1 });
   });
+});
+
+test('on a tablet and in a small window nothing reaches over its card, and a device stays on its line', async ({ page }) => {
+  const fake = await fakeGitHub(page);
+  const server = await fakeServer(page, { url: DEPLOYED, github: fake });
+  await sampleAccounts(server, await sample(fake, server, { named: true }));
+  await page.goto(ADMIN);
+  await signIn(page);
+  /** The cards something reaches over, and the page itself. */
+  const over = () => page.evaluate(() => [document.documentElement, ...document.querySelectorAll('.card')].filter((box) => box.scrollWidth > box.clientWidth).map((box) => box.querySelector('h2, table')?.ariaLabel ?? box.querySelector('h2')?.textContent ?? 'a card'));
+  /** On how many lines a text is written. */
+  const lines = (text: Locator) =>
+    text.evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return new Set([...range.getClientRects()].map((line) => Math.round(line.bottom))).size;
+    });
+  const everyWidth = async (name: string) => {
+    for (const width of [721, 768, 900, 1024, 1180]) {
+      await page.setViewportSize({ width, height: 800 });
+      await atRest(page);
+      expect(await over(), `${name}, ${width} px wide`).toEqual([]);
+      const device = row(page, 'Surface Pro 11');
+      if (await device.count()) {
+        expect(await lines(device.getByText('Microsoft Surface Pro 11')), `a device on ${name}, ${width} px wide`).toBe(1);
+        const state = (await device.getByText('Over the Limit').boundingBox())!;
+        const signOut = (await device.getByRole('button', { name: /^Sign Out/ }).boundingBox())!;
+        expect(state.x + state.width, `the state beside Sign Out on ${name}, ${width} px wide`).toBeLessThanOrEqual(signOut.x);
+      }
+    }
+  };
+  for (const name of ['Overview', 'Codes', 'Accounts', 'Sessions', 'Activity', 'Server', 'Settings']) {
+    await goTo(page, name);
+    await page.waitForLoadState('networkidle');
+    await everyWidth(name);
+  }
+  // A code with an account: its sessions say which of the two they signed in with.
+  await goTo(page, 'Codes');
+  await page.getByRole('link', { name: /^Ana Lima/ }).click();
+  await expect(heading(page, 'Code for Ana Lima')).toBeVisible();
+  await everyWidth('a code’s page');
 });
 
 test('with the keyboard and a screen reader: the way past the navigation, dialogs that close with Escape, the focus kept, everything named', async ({ page }) => {

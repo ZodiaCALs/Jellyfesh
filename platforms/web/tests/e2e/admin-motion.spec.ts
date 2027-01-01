@@ -6,7 +6,7 @@
 
 import { expect, type Page, test } from '@playwright/test';
 import { ADMIN, blockEverything, DEPLOYED, device, type FakeServer, fakeGitHub, fakeServer, sample, sampleAccounts, signIn } from './admin-fakes';
-import { dialog, goTo, heading, message, row, sayYes } from './admin-page';
+import { atRest, dialog, goTo, heading, message, row, sayYes } from './admin-page';
 
 let server: FakeServer;
 let hash: Awaited<ReturnType<typeof sample>>;
@@ -38,8 +38,6 @@ async function plan(page: Page, change: string) {
 }
 const nav = (name: string) => `#nav [data-page="${name}"]`;
 const of = (found: Awaited<ReturnType<typeof plan>>, what: string, change: string) => found.find((one) => one.of === what && one.changes.includes(change));
-/** Everything has come to rest. */
-const atRest = (page: Page) => expect.poll(() => page.evaluate(() => document.getAnimations().filter((a) => a.effect!.getTiming().iterations !== Infinity).length + document.querySelectorAll('#leaving > *').length)).toBe(0);
 
 async function open(page: Page, address = '#/overview') {
   await page.goto(`${ADMIN}${address}`);
