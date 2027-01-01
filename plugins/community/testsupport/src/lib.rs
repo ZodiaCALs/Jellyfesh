@@ -20,8 +20,8 @@ use std::sync::{Mutex, OnceLock};
 
 use jf_plugin_host::{HostError, PluginInfo};
 pub use jf_plugin_testkit::{
-    Env, PluginFiles, Request, Response, TestServer, fetch, final_step, item, kinds, login, next_page,
-    next_step, page, recv,
+    Env, PluginFiles, Request, Response, TestServer, check_words, fetch, final_step, item, kinds, login,
+    next_page, next_step, page, recv,
 };
 use serde_json::{Value, json};
 
