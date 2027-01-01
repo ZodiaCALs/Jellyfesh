@@ -117,12 +117,22 @@ const MAX_RESUMES: u32 = 3;
 ///
 /// Nothing is downloaded unless [`ModelStore::download`] is called. Methods
 /// may run on any thread; a download blocks its caller until it ends.
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub struct ModelStore<M: 'static> {
     dir: PathBuf,
     /// Replaces the catalogue's URLs with `{base_url}/{file}`.
     base_url: Option<String>,
     models: &'static [M],
+}
+
+impl<M: 'static> Clone for ModelStore<M> {
+    fn clone(&self) -> ModelStore<M> {
+        ModelStore {
+            dir: self.dir.clone(),
+            base_url: self.base_url.clone(),
+            models: self.models,
+        }
+    }
 }
 
 impl<M: Model> ModelStore<M> {

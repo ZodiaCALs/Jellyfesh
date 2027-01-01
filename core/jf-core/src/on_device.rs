@@ -106,6 +106,15 @@ impl<M: 'static> std::fmt::Debug for OnDevice<M> {
     }
 }
 
+/// A core that ends stops its downloads; what came is there for the next one.
+impl<M: 'static> Drop for OnDevice<M> {
+    fn drop(&mut self) {
+        for cancel in self.downloads.values() {
+            cancel.store(true, Ordering::Relaxed);
+        }
+    }
+}
+
 impl<M: Offer> OnDevice<M> {
     /// The models of `store` on `device`, of which `recommended` suits it
     /// best; none when this build cannot run them (`runs`). `tell` gets what

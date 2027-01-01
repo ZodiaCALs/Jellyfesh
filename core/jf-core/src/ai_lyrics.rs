@@ -19,6 +19,7 @@ use std::time::Duration;
 
 use crossbeam_channel::Sender;
 use jf_engine::{AudioInput, MonoAudio, SPEECH_RATE};
+use jf_models::Offer;
 use jf_plugin_host::{self as host, CallError, MakeJob, MakeStage, MakerAccess, PluginHost};
 
 use crate::actor::{Msg, Shared};
@@ -951,12 +952,12 @@ mod tests {
     }
 
     fn models() -> Vec<SpeechModelState> {
-        vec![SpeechModelState {
-            id: "base".into(),
-            name: "Base".into(),
-            bytes: 142,
-            state: SpeechModelStatus::NotDownloaded,
-        }]
+        vec![SpeechModelState::new(
+            "base",
+            "Base",
+            142,
+            SpeechModelStatus::NotDownloaded,
+        )]
     }
 
     #[test]

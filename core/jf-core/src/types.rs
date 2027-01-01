@@ -3030,6 +3030,26 @@ pub struct SpeechModelState {
     pub next: bool,
 }
 
+impl SpeechModelState {
+    /// A model of which nothing else is known, for stand-ins.
+    pub fn new(id: &str, name: &str, bytes: u64, state: SpeechModelStatus) -> SpeechModelState {
+        SpeechModelState {
+            id: id.to_owned(),
+            name: name.to_owned(),
+            bytes,
+            state,
+            kept_bytes: 0,
+            note: None,
+            memory_bytes: 0,
+            languages: 0,
+            language: None,
+            recommended: false,
+            in_use: false,
+            next: false,
+        }
+    }
+}
+
 /// An origin the person allowed a plugin to send audio to.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct AudioConsent {
@@ -3197,6 +3217,26 @@ pub struct TextModelState {
     /// Songs are sorted with it.
     pub in_use: bool,
     pub next: bool,
+}
+
+impl TextModelState {
+    /// A model of which nothing else is known, for stand-ins.
+    pub fn new(id: &str, name: &str, bytes: u64, state: TextModelStatus) -> TextModelState {
+        TextModelState {
+            id: id.to_owned(),
+            name: name.to_owned(),
+            bytes,
+            state,
+            kept_bytes: 0,
+            note: None,
+            memory_bytes: 0,
+            languages: 0,
+            language: None,
+            recommended: false,
+            in_use: false,
+            next: false,
+        }
+    }
 }
 
 /// A name the app worded for one group's playlist.

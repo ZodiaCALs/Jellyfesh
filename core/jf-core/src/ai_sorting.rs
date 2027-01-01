@@ -17,6 +17,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use crossbeam_channel::Sender;
+use jf_models::Offer;
 use jf_plugin_host::{self as host, CallError, PluginHost, SortJob, TextAccess, TextFailure};
 use jf_session::TrackRef;
 use jf_sorting::{Basis, Facet, Keep, Sorted, VerdictCache};
