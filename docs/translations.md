@@ -62,6 +62,7 @@ Android: `platforms/android/app/src/main/res/values-{ja,zh-rCN,zh-rTW}/strings.x
 | Code (a Jellyfesh Pro code) | コード | 激活码 | 啟用碼 | ADR-0032. Not 兑换码, 序號 or ライセンスキー. |
 | Jellyfesh Pro server | Jellyfesh Pro サーバー | Jellyfesh Pro 服务器 | Jellyfesh Pro 伺服器 | ADR-0043. |
 | Sign in (a device, with a code) | サインイン | 登录 | 登入 | ADR-0043: the device, not a person, signs in. |
+| Account (of Jellyfesh Pro) | アカウント | 账号 | 帳號 | v0.2.0, ADR-0057. The same word as a source's account; where both could be meant: Jellyfesh Pro のアカウント, Jellyfesh Pro 账号, Jellyfesh Pro 帳號. |
 | Sign out (a device, of a code) | サインアウト | 退出登录 | 登出 | ADR-0043. |
 | Device limit | デバイスの上限 | 设备上限 | 裝置上限 | ADR-0043. |
 | Expire, expired (a code) | 期限が切れる、期限切れ | 过期 | 過期 | ADR-0043. |
@@ -396,7 +397,7 @@ Keep on Top is 常に手前に表示 / 保持在最前 / 保持在最上層.
 | Open Jellyfesh | Jellyfesh を開く | 打开 Jellyfesh | 開啟 Jellyfesh |
 | Play from this line (a lyric line, for screen readers) | この行から再生 | 从这句歌词开始播放 | 從這句歌詞開始播放 |
 | The Jellyfesh icon draws itself when the app opens. | アプリを開くと、Jellyfesh のアイコンが描かれます。 | 打开应用时，Jellyfesh 的图标会自己画出来。 | 開啟應用程式時，Jellyfesh 的圖示會自己畫出來。 |
-| Corners, glass, type, lyrics style, layout and shortcut keys. | 角の丸み、ガラス、文字、歌詞のスタイル、レイアウト、ショートカットキー。 | 圆角、玻璃、字体、歌词样式、布局和快捷键。 | 圓角、玻璃、字體、歌詞樣式、版面配置和快捷鍵。 |
+| Corners, glass, type, layout and shortcut keys. | 角の丸み、ガラス、文字、レイアウト、ショートカットキー。 | 圆角、玻璃、字体、布局和快捷键。 | 圓角、玻璃、字體、版面配置和快捷鍵。 |
 
 ### Shortcut Keys (v0.1.2, ADR-0052)
 
@@ -588,3 +589,129 @@ Windows, Dismiss, is 閉じる / 关闭 / 關閉.
 | The rest will load when the next song starts. | 残りは、次の曲が始まるときに読み込みます。 | 下一首开始播放时会加载其余歌曲。 | 下一首開始播放時會載入其餘歌曲。 |
 | Load the Rest | 残りを読み込む | 加载其余歌曲 | 載入其餘歌曲 |
 | {service} is busy. Try again in a minute. | {service} が混み合っています。1 分後にもう一度お試しください。 | {service} 当前繁忙，请过一分钟再试。 | {service} 目前忙碌，請過一分鐘再試。 |
+
+### New in v0.2.0
+
+Animations and the language (ADR-0055, ADR-0056), the lyrics' menu (ADR-0059), accounts (ADR-0057) and the sentences
+of the Welcome Guide that changed with them. `{name}` is the account's, `{date}` the platform's medium date, `{time}` a
+relative time ("3 minutes ago"), `{count}` and `{limit}` numbers. The words of the Proxy setting are in [`proxy.md`](proxy.md),
+those of the on-device models in [`models.md`](models.md).
+
+#### Animations
+
+| English | 日本語 | 简体中文 | 繁體中文 | Where |
+|---|---|---|---|---|
+| Animations | アニメーション | 动画 | 動畫 | Settings › Appearance: the group and its choice |
+| Lively | 軽快 | 活泼 | 活潑 | as Fluid Motion's |
+| Calm | 穏やか | 平静 | 平靜 | as Fluid Motion's |
+| Off | オフ | 关 | 關閉 | there already |
+| Lively is springy, Calm is soft and short, and Off changes everything at once. | 「軽快」は弾むように、「穏やか」は短くやわらかく動きます。「オフ」ではすべてがすぐに切り替わります。 | “活泼”富有弹性，“平静”轻柔短促，“关”则立即切换。 | 「活潑」富有彈性，「平靜」輕柔短促，「關閉」則立即切換。 | under the choice |
+| Your system asks for less movement, so Jellyfesh only fades. | システムで動きを減らす設定になっているため、Jellyfesh はフェードだけを使います。 | 系统已设为减少动态效果，因此 Jellyfesh 只使用淡入淡出。 | 系統已設為減少動態效果，因此 Jellyfesh 只使用淡入淡出。 | in its place while that is so (not with Off) |
+| Reduce Motion and Transparency is on, so Jellyfesh only fades. | 「動きと透明度を減らす」がオンのため、Jellyfesh はフェードだけを使います。 | “减少动态效果和透明度”已打开，因此 Jellyfesh 只使用淡入淡出。 | 「減少動態效果和透明度」已開啟，因此 Jellyfesh 只使用淡入淡出。 | the same for the setting |
+
+#### Language
+
+| English | 日本語 | 简体中文 | 繁體中文 | Where |
+|---|---|---|---|---|
+| Language | 言語 | 语言 | 語言 | there already |
+| The language Jellyfesh is shown in. | Jellyfesh の表示言語。 | Jellyfesh 显示所用的语言。 | Jellyfesh 顯示所用的語言。 | Jellyfesh Web keeps its own sentence |
+| Jellyfesh changes its language when it starts again. | 言語は、Jellyfesh を次に起動したときに変わります。 | 重新启动 Jellyfesh 后，语言才会更改。 | 重新啟動 Jellyfesh 後，語言才會變更。 | only where it cannot change at once |
+| Restart Now | 今すぐ再起動 | 立即重新启动 | 立即重新啟動 |  |
+
+#### Lyrics
+
+| English | 日本語 | 简体中文 | 繁體中文 | Where |
+|---|---|---|---|---|
+| Lyrics Look | 歌詞の見た目 | 歌词外观 | 歌詞外觀 | the button “Aa” in Now Playing and its menu |
+| Lyrics Size | 歌詞のサイズ | 歌词大小 | 歌詞大小 | there already; now a slider |
+| Font | フォント | 字体 | 字體 |  |
+| Same as the App | アプリと同じ | 与应用相同 | 與應用程式相同 | the font's first choice |
+| Weight | 太さ | 粗细 | 粗細 | Customize had it; Pro |
+| Colour | カラー | 颜色 | 顏色 | of the words already sung; Pro |
+| Custom Colour… | カスタムカラー… | 自定颜色… | 自訂顏色… |  |
+| Word by Word | 一語ずつ | 逐字 | 逐字 |  |
+| Words light as they are sung, when the lyrics have their times. | 歌詞に言葉ごとの時間があれば、歌われる言葉から順に光ります。 | 歌词带有逐字时间时，唱到的字词会逐个亮起。 | 歌詞帶有逐字時間時，唱到的字詞會逐個亮起。 |  |
+| Words Rise | 言葉が浮き上がる | 字词上浮 | 字詞上浮 |  |
+| Long Notes Grow | 長い音で大きくなる | 长音放大 | 長音放大 |  |
+| Estimate the Words | 言葉のタイミングを推定 | 估算逐字时间 | 估算逐字時間 |  |
+| For lyrics with times for lines only. The words may not match the singing. | 行ごとの時間しかない歌詞に使います。歌声とずれることがあります。 | 用于只有逐行时间的歌词。字词可能与演唱不完全对应。 | 用於只有逐行時間的歌詞。字詞可能與演唱不完全對應。 |  |
+| This song’s lyrics have times for lines only. | この曲の歌詞には、行ごとの時間しかありません。 | 这首歌的歌词只有逐行时间。 | 這首歌的歌詞只有逐行時間。 | in the menu, while that is so and Estimate the Words is off |
+| Reset to Defaults | デフォルトに戻す | 恢复默认设置 | 回復預設值 | there already in the apps |
+
+#### Accounts
+
+| English | 日本語 | 简体中文 | 繁體中文 | Where |
+|---|---|---|---|---|
+| Sign In… | サインイン… | 登录… | 登入… |  |
+| Signed in as {name} · Pro is on · checked today | {name} としてサインイン中 · Pro はオン · 今日確認済み | 已登录为 {name} · Pro 已开启 · 今天已检查 | 已登入為 {name} · Pro 已開啟 · 今天已檢查 |  |
+| Signed in as {name} · Pro is on · checked {date} | {name} としてサインイン中 · Pro はオン · {date} に確認済み | 已登录为 {name} · Pro 已开启 · {date} 已检查 | 已登入為 {name} · Pro 已開啟 · {date} 已檢查 |  |
+| Signed in as {name}. This account has no Pro yet. | {name} としてサインイン中です。このアカウントには、まだ Pro がありません。 | 已登录为 {name}。此账号还没有 Pro。 | 已登入為 {name}。此帳號還沒有 Pro。 |  |
+| Signed in as {name}. Pro of this account ended on {date}. | {name} としてサインイン中です。このアカウントの Pro は {date} に終了しました。 | 已登录为 {name}。此账号的 Pro 已于 {date} 结束。 | 已登入為 {name}。此帳號的 Pro 已於 {date} 結束。 |  |
+| Pro of this account works until {date}. | このアカウントの Pro は {date} まで使えます。 | 此账号的 Pro 可使用至 {date}。 | 此帳號的 Pro 可使用至 {date}。 | under the line |
+| Checking your account… | アカウントを確認しています… | 正在检查你的账号… | 正在檢查你的帳號… |  |
+| Couldn’t check your account; Pro stays on until {date}. | アカウントを確認できませんでした。Pro は {date} までオンのままです。 | 无法检查你的账号；Pro 将保持开启至 {date}。 | 無法檢查你的帳號；Pro 將保持開啟至 {date}。 |  |
+| Pro is paused: connect to the internet so Jellyfesh can check your account. | Pro は一時停止中です。Jellyfesh がアカウントを確認できるよう、インターネットに接続してください。 | Pro 已暂停：请连接互联网，以便 Jellyfesh 检查你的账号。 | Pro 已暫停：請連上網際網路，以便 Jellyfesh 檢查你的帳號。 |  |
+| Pro is paused: the Jellyfesh Pro server didn’t answer. Try again later. | Pro は一時停止中です。Jellyfesh Pro サーバーが応答しませんでした。後でもう一度お試しください。 | Pro 已暂停：Jellyfesh Pro 服务器没有响应。请稍后再试。 | Pro 已暫停：Jellyfesh Pro 伺服器沒有回應。請稍後再試。 |  |
+| Pro is paused: the server’s answer couldn’t be verified. Update Jellyfesh, then try again. | Pro は一時停止中です。サーバーの応答を検証できませんでした。Jellyfesh をアップデートしてから、もう一度お試しください。 | Pro 已暂停：无法验证服务器的响应。请更新 Jellyfesh，然后再试一次。 | Pro 已暫停：無法驗證伺服器的回應。請更新 Jellyfesh，然後再試一次。 |  |
+| This device was signed out of {name}, so Pro is off. Sign in again to use it here. | このデバイスは {name} からサインアウトされたため、Pro はオフです。ここで使うには、もう一度サインインしてください。 | 此设备已从 {name} 退出登录，因此 Pro 已关闭。请重新登录以在此使用。 | 此裝置已從 {name} 登出，因此 Pro 已關閉。請重新登入以在此使用。 |  |
+| Your password was made for you. Choose your own. | このパスワードは用意されたものです。自分のパスワードに変えてください。 | 你的密码是别人为你创建的。请改成自己的密码。 | 你的密碼是別人為你建立的。請改成自己的密碼。 | while the password is temporary, with Change Password… |
+| Your Account… | アカウント… | 你的账号… | 你的帳號… | opens the sheet Your Account |
+| Sign Out… | サインアウト… | 退出登录… | 登出… |  |
+| Sign Out of “{name}”? | 「{name}」からサインアウトしますか？ | 要从“{name}”退出登录吗？ | 要從「{name}」登出嗎？ |  |
+| Pro features stop on this device until you sign in again. Your music stays. | もう一度サインインするまで、このデバイスでは Pro の機能が使えなくなります。音楽はそのまま残ります。 | 在你重新登录之前，Pro 功能在此设备上将停止。你的音乐会保留。 | 在你重新登入之前，Pro 功能在此裝置上將停止。你的音樂會保留。 |  |
+| Sign In to Jellyfesh Pro | Jellyfesh Pro にサインイン | 登录 Jellyfesh Pro | 登入 Jellyfesh Pro | title of the sheet |
+| Sign in with the account you were given, or make one of your own. | 受け取ったアカウントでサインインするか、自分のアカウントを作成します。 | 用你拿到的账号登录，或创建自己的账号。 | 用你拿到的帳號登入，或建立自己的帳號。 |  |
+| Account Name | アカウント名 | 账号名 | 帳號名稱 |  |
+| Password | パスワード | 密码 | 密碼 |  |
+| Show Password | パスワードを表示 | 显示密码 | 顯示密碼 |  |
+| Hide Password | パスワードを隠す | 隐藏密码 | 隱藏密碼 |  |
+| Make an Account… | アカウントを作成… | 创建账号… | 建立帳號… | button in the Sign In sheet |
+| Make an Account | アカウントを作成 | 创建账号 | 建立帳號 | title of its sheet, and its button |
+| Making the Account… | アカウントを作成しています… | 正在创建账号… | 正在建立帳號… |  |
+| Enter Code Instead… | 代わりにコードを入力… | 改为输入激活码… | 改為輸入啟用碼… |  |
+| 3 to 64 letters, numbers and . _ - @ +, without spaces. | 3〜64 文字。文字、数字、. _ - @ + が使えます。スペースは使えません。 | 3 至 64 个字母、文字、数字或 . _ - @ +，不含空格。 | 3 至 64 個字母、文字、數字或 . _ - @ +，不含空格。 | under Account Name when making one |
+| At least 8 characters. | 8 文字以上。 | 至少 8 个字符。 | 至少 8 個字元。 | under Password when making one or changing it |
+| Your Jellyfesh Pro code belongs to the account from then on. Its devices go on as before. | Jellyfesh Pro のコードは、以後このアカウントのものになります。コードを使っているデバイスは、そのまま使えます。 | 你的 Jellyfesh Pro 激活码此后归此账号所有。已在使用它的设备照常使用。 | 你的 Jellyfesh Pro 啟用碼此後歸此帳號所有。已在使用它的裝置照常使用。 | when a code is joined |
+| Code (Optional) | コード（省略可） | 激活码（可选） | 啟用碼（選填） | when anyone may make an account |
+| Without a code, Pro turns on when the seller gives it to your account. | コードがない場合、Pro は販売者がアカウントに付けたときにオンになります。 | 没有激活码时，Pro 会在卖家为你的账号开通后开启。 | 沒有啟用碼時，Pro 會在賣家為你的帳號開通後開啟。 |  |
+| Signing in tells the Jellyfesh Pro server this device’s system and model and the Jellyfesh version. The server sees the IP address and the place it suggests, and keeps them with the times of the first sign-in and the last check. Your password stays on this device: only a key made from it is sent. Nothing about your music is sent. | サインインすると、このデバイスのシステムとモデル、Jellyfesh のバージョンが Jellyfesh Pro サーバーに送られます。サーバーは IP アドレスとそこから推定される場所を受け取り、最初のサインインと最後の確認の日時とともに保存します。パスワードはこのデバイスから出ません。送られるのは、パスワードから作った鍵だけです。音楽に関する情報は送られません。 | 登录时，Jellyfesh Pro 服务器会收到此设备的系统和型号以及 Jellyfesh 版本。服务器能看到 IP 地址及其对应的大致位置，并连同首次登录和最后一次检查的时间一起保存。你的密码不会离开此设备：只会发送由它生成的密钥。不会发送任何关于你的音乐的信息。 | 登入時，Jellyfesh Pro 伺服器會收到此裝置的系統和型號以及 Jellyfesh 版本。伺服器能看到 IP 位址及其對應的大概位置，並連同首次登入和最後一次檢查的時間一起儲存。你的密碼不會離開此裝置：只會傳送由它產生的金鑰。不會傳送任何關於你的音樂的資訊。 | the note in both sheets |
+| This account is signed in on as many devices as it allows ({count}). Choose one to sign out: | このアカウントは、上限の {count} 台のデバイスでサインインしています。サインアウトするデバイスを選んでください： | 此账号登录的设备已达上限（{count} 台）。请选择要退出登录的设备： | 此帳號登入的裝置已達上限（{count} 台）。請選擇要登出的裝置： |  |
+| Sign Out and Sign In Here | サインアウトしてここでサインイン | 退出该设备并在此登录 | 登出該裝置並在此登入 | each device's button then |
+| Your Account | アカウント | 你的账号 | 你的帳號 | title |
+| Devices ({count} of {limit}) | デバイス（{limit} 台中 {count} 台） | 设备（{count}/{limit}） | 裝置（{count}/{limit}） | without a limit: Devices |
+| This Device | このデバイス | 此设备 | 此裝置 |  |
+| Jellyfesh {version} · last used {time} | Jellyfesh {version} · 最後の使用：{time} | Jellyfesh {version} · 上次使用：{time} | Jellyfesh {version} · 上次使用：{time} | under a device's model and system |
+| Sign Out All Others | ほかのデバイスをすべてサインアウト | 将其他设备全部退出登录 | 將其他裝置全部登出 |  |
+| Change Password… | パスワードを変更… | 更改密码… | 更改密碼… |  |
+| Change Password | パスワードを変更 | 更改密码 | 更改密碼 |  |
+| Current Password | 現在のパスワード | 当前密码 | 目前的密碼 |  |
+| New Password | 新しいパスワード | 新密码 | 新密碼 |  |
+| Your password is changed. | パスワードを変更しました。 | 密码已更改。 | 密碼已更改。 |  |
+| Add a Code… | コードを追加… | 添加激活码… | 加入啟用碼… | while the account has no Pro |
+| Delete Account… | アカウントを削除… | 删除账号… | 刪除帳號… |  |
+| Delete the Account “{name}”? | アカウント「{name}」を削除しますか？ | 要删除账号“{name}”吗？ | 要刪除帳號「{name}」嗎？ |  |
+| Its name, devices and history are deleted from the Jellyfesh Pro server, and its Pro ends. This can’t be undone. | アカウント名、デバイス、履歴が Jellyfesh Pro サーバーから削除され、Pro も終了します。この操作は取り消せません。 | 它的名称、设备和历史记录会从 Jellyfesh Pro 服务器上删除，Pro 也随之结束。此操作无法撤销。 | 它的名稱、裝置和歷史記錄會從 Jellyfesh Pro 伺服器上刪除，Pro 也隨之結束。此操作無法還原。 | with the field Password |
+| Delete Account | アカウントを削除 | 删除账号 | 刪除帳號 |  |
+| This name can’t be used. Use 3 to 64 letters, numbers and . _ - @ +, without spaces. | この名前は使えません。文字、数字、. _ - @ + を使い、スペースなしで 3〜64 文字にしてください。 | 不能使用这个名称。请使用 3 至 64 个字母、文字、数字或 . _ - @ +，不含空格。 | 不能使用這個名稱。請使用 3 至 64 個字母、文字、數字或 . _ - @ +，不含空格。 | Name |
+| Use at least 8 characters for the password. | パスワードは 8 文字以上にしてください。 | 密码至少需要 8 个字符。 | 密碼至少需要 8 個字元。 | Password |
+| That name or password isn’t right. | アカウント名またはパスワードが正しくありません。 | 账号名或密码不正确。 | 帳號名稱或密碼不正確。 | Wrong |
+| This name is taken. Choose another, or sign in if it is yours. | この名前はすでに使われています。別の名前を選ぶか、自分のものならサインインしてください。 | 这个名称已被使用。请换一个，如果是你的账号，请直接登录。 | 這個名稱已被使用。請換一個，如果是你的帳號，請直接登入。 | Taken |
+| New accounts are made by the seller. Ask them for one. | 新しいアカウントは販売者が作成します。販売者にお問い合わせください。 | 新账号由卖家创建。请向卖家索取。 | 新帳號由賣家建立。請向賣家索取。 | Closed |
+| To make an account, enter your Jellyfesh Pro code. | アカウントを作成するには、Jellyfesh Pro のコードを入力してください。 | 要创建账号，请输入你的 Jellyfesh Pro 激活码。 | 要建立帳號，請輸入你的 Jellyfesh Pro 啟用碼。 | CodeNeeded |
+| This code can’t be used for an account. Check it, or ask the seller. | このコードはアカウントに使えません。コードを確認するか、販売者にお問い合わせください。 | 此激活码不能用于账号。请检查激活码，或询问卖家。 | 此啟用碼不能用於帳號。請檢查啟用碼，或詢問賣家。 | CodeInvalid |
+| This code belongs to another account. Sign in to that one. | このコードは別のアカウントのものです。そのアカウントでサインインしてください。 | 此激活码属于另一个账号。请登录那个账号。 | 此啟用碼屬於另一個帳號。請登入那個帳號。 | CodeTaken |
+| This account can’t sign in now. Ask the seller. | このアカウントは現在サインインできません。販売者にお問い合わせください。 | 此账号现在无法登录。请询问卖家。 | 此帳號現在無法登入。請詢問賣家。 | Blocked |
+| Too many tries. Try again in {count} minutes. | 試行回数が多すぎます。{count} 分後にもう一度お試しください。 | 尝试次数过多。请在 {count} 分钟后再试。 | 嘗試次數過多。請在 {count} 分鐘後再試。 | TooManyTries; 1: in a minute, in the languages that need it |
+| No new accounts can be made right now. Try again later, or enter a code. | 現在、新しいアカウントを作成できません。後でもう一度試すか、コードを入力してください。 | 目前无法创建新账号。请稍后再试，或输入激活码。 | 目前無法建立新帳號。請稍後再試，或輸入啟用碼。 | Full |
+| Accounts aren’t set up yet. Enter a code instead. | アカウントはまだ用意されていません。代わりにコードを入力してください。 | 账号功能尚未设置。请改为输入激活码。 | 帳號功能尚未設定。請改為輸入啟用碼。 | NoServer |
+| Couldn’t sign in: connect to the internet and try again. | サインインできませんでした。インターネットに接続して、もう一度お試しください。 | 无法登录：请连接互联网后再试。 | 無法登入：請連上網際網路後再試。 | Offline |
+| Couldn’t sign in: the Jellyfesh Pro server didn’t answer. Try again later. | サインインできませんでした。Jellyfesh Pro サーバーが応答しませんでした。後でもう一度お試しください。 | 无法登录：Jellyfesh Pro 服务器没有响应。请稍后再试。 | 無法登入：Jellyfesh Pro 伺服器沒有回應。請稍後再試。 | Unavailable |
+| Couldn’t sign in: the server’s answer couldn’t be verified. Update Jellyfesh, then try again. | サインインできませんでした。サーバーの応答を検証できませんでした。Jellyfesh をアップデートしてから、もう一度お試しください。 | 无法登录：无法验证服务器的响应。请更新 Jellyfesh，然后再试一次。 | 無法登入：無法驗證伺服器的回應。請更新 Jellyfesh，然後再試一次。 | Invalid |
+
+#### Welcome Guide
+
+| English | 日本語 | 简体中文 | 繁體中文 | Where |
+|---|---|---|---|---|
+| Unlock it with an account or a code: Settings › Extensions › Jellyfesh Pro. | アカウントまたはコードで有効にできます：設定 › 拡張機能 › Jellyfesh Pro。 | 可使用账号或激活码解锁：设置 › 扩展 › Jellyfesh Pro。 | 可使用帳號或啟用碼解鎖：設定 › 延伸功能 › Jellyfesh Pro。 | replaces the sentence about a code |
+| No account needed, no analytics, no tracking: your library, settings and sign-ins stay on this device. | アカウントは不要で、解析もトラッキングもありません。ライブラリ、設定、サインイン情報はこのデバイスに保存されます。 | 不需要账号，没有统计分析，也没有追踪：你的资料库、设置和登录信息都保存在此设备上。 | 不需要帳號，沒有統計分析，也沒有追蹤：你的資料庫、設定和登入資訊都儲存在此裝置上。 | replaces “No account, …” |
+| If you sign in to Jellyfesh Pro or enter a code, the Jellyfesh Pro server keeps this device’s details and your IP address to enforce the device limit. Without either, nothing is sent to it. | Jellyfesh Pro にサインインするかコードを入力すると、デバイスの上限を守るため、Jellyfesh Pro サーバーがこのデバイスの情報と IP アドレスを保存します。どちらもしなければ、何も送信されません。 | 如果你登录 Jellyfesh Pro 或输入激活码，Jellyfesh Pro 服务器会保存此设备的信息和你的 IP 地址，以执行设备上限。若都不使用，则不会向它发送任何内容。 | 如果你登入 Jellyfesh Pro 或輸入啟用碼，Jellyfesh Pro 伺服器會儲存此裝置的資訊和你的 IP 位址，以執行裝置上限。若都不使用，則不會向它傳送任何內容。 | where the build knows a Pro server (`signs_in`) |

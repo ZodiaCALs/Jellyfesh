@@ -33,6 +33,7 @@ public class JsonContractTests
                 "Artist" => RoundTrip(json, JellyfeshJsonContext.Default.Artist),
                 "SearchResults" => RoundTrip(json, JellyfeshJsonContext.Default.SearchResults),
                 "LibraryStats" => RoundTrip(json, JellyfeshJsonContext.Default.LibraryStats),
+                "LibraryRevisions" => RoundTrip(json, JellyfeshJsonContext.Default.LibraryRevisions),
                 "TrackRow" => RoundTrip(json, JellyfeshJsonContext.Default.TrackRow),
                 "PlaylistSummary" => RoundTrip(json, JellyfeshJsonContext.Default.PlaylistSummary),
                 "PlaylistEntry" => RoundTrip(json, JellyfeshJsonContext.Default.PlaylistEntry),
@@ -53,7 +54,7 @@ public class JsonContractTests
             count++;
         }
         Assert.True(count > 100, $"only {count} samples");
-        Assert.Equal(23, seen.Count);
+        Assert.Equal(24, seen.Count);
     }
 
     [Fact]

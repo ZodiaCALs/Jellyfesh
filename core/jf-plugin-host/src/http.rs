@@ -1,34 +1,39 @@
 //! The `http` import: requests limited to the plugin's allowlist.
 //!
-//! Each plugin has its own [`HttpClient`]: a `ureq` agent (connection pool),
-//! a token-bucket rate limiter and the plugin's cookie jar. What it enforces
-//! is listed in the WIT (`plugins/wit/imports.wit`); the parts that matter
-//! most:
+//! Each plugin has its own [`HttpClient`]: `ureq` agents (one connection pool
+//! for each way out, `jf_net::Agents`), a token-bucket rate limiter and the
+//! plugin's cookie jar. What it enforces is listed in the WIT
+//! (`plugins/wit/imports.wit`); the parts that matter most:
 //!
 //! * ureq never follows redirects itself; every hop goes back through the
 //!   allowlist check here and through the resolver below;
 //! * the resolver ([`SandboxResolver`]) looks the name up once, refuses the
 //!   whole answer if any address may not be used, and gives the connector
 //!   only the checked addresses, so the connection goes where the check said;
-//! * proxies from the environment are ignored: a proxy would resolve names
-//!   itself and defeat the address checks;
+//! * a request goes through the person's proxy when the Proxy setting gives
+//!   its address one (`jf_net::Proxies`), after the same allowlist check. The
+//!   proxy looks the name up, so there is no address to check here: only
+//!   names a plugin may ask for reach it, fixed hosts by https alone, whose
+//!   certificate proves who answered, and nothing on the local network ever
+//!   goes to a proxy;
 //! * bodies are read with a hard limit, after checking `content-length`.
 
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use jf_net::address::{Resolve, lookup, refused};
+use jf_net::{Agents, Proxies, Route, explain};
 use parking_lot::{Mutex, RwLock};
 use ureq::http;
-use ureq::unversioned::resolver::{ResolvedSocketAddrs, Resolver};
-use ureq::unversioned::transport::{DefaultConnector, NextTimeout};
+use ureq::unversioned::resolver::{DefaultResolver, ResolvedSocketAddrs, Resolver};
+use ureq::unversioned::transport::NextTimeout;
 use url::Url;
 
 use crate::allow::{Access, Allowlist};
 use crate::bindings::jellyfesh::plugin::http::{HttpError, Method, Request, Response};
 use crate::bindings::jellyfesh::plugin::types::Header;
 use crate::cookies::CookieJar;
-use crate::net::{AddressClass, Resolve, classify};
 
 // The limits are the model's, shared with Jellyfesh Web's plugin workers.
 pub use jf_plugin_model::http::{
@@ -64,11 +69,15 @@ enum SandboxError {
     Dns(String),
 }
 
+/// Makes a plugin's agent for the proxy it goes through, if any.
+type MakeAgent = Box<dyn Fn(Option<ureq::Proxy>) -> ureq::Agent + Send + Sync>;
+
 /// A plugin's HTTP client.
 #[derive(Debug)]
 pub(crate) struct HttpClient {
     plugin_id: String,
-    agent: ureq::Agent,
+    agents: Agents<MakeAgent>,
+    proxies: Arc<Proxies>,
     allowlist: Arc<RwLock<Allowlist>>,
     limiter: Mutex<TokenBucket>,
     /// Until when the service asked to be left alone (`Retry-After`).
@@ -81,29 +90,30 @@ impl HttpClient {
         allowlist: Arc<RwLock<Allowlist>>,
         max_rps: u32,
         resolve: Arc<dyn Resolve>,
+        proxies: Arc<Proxies>,
     ) -> HttpClient {
-        let tls = ureq::tls::TlsConfig::builder()
-            .provider(ureq::tls::TlsProvider::Rustls)
-            .root_certs(ureq::tls::RootCerts::PlatformVerifier)
-            .unversioned_rustls_crypto_provider(Arc::new(rustls::crypto::ring::default_provider()))
-            .build();
-        let config = ureq::Agent::config_builder()
-            .http_status_as_error(false)
-            .max_redirects(0)
-            .proxy(None)
-            .user_agent("Jellyfesh")
-            .tls_config(tls)
-            .max_idle_connections(8)
-            .max_idle_connections_per_host(4)
-            .max_response_header_size(MAX_HEADER_BYTES)
-            .build();
-        let resolver = SandboxResolver {
-            allowlist: allowlist.clone(),
-            resolve,
-        };
+        let checked = allowlist.clone();
+        let make: MakeAgent = Box::new(move |proxy| {
+            let config = ureq::Agent::config_builder()
+                .http_status_as_error(false)
+                .max_redirects(0)
+                .proxy(proxy)
+                .user_agent("Jellyfesh")
+                .tls_config(jf_net::tls())
+                .max_idle_connections(8)
+                .max_idle_connections_per_host(4)
+                .max_response_header_size(MAX_HEADER_BYTES)
+                .build();
+            let resolver = SandboxResolver {
+                allowlist: checked.clone(),
+                resolve: resolve.clone(),
+            };
+            ureq::Agent::with_parts(config, jf_net::connector(), resolver)
+        });
         HttpClient {
             plugin_id: plugin_id.to_string(),
-            agent: ureq::Agent::with_parts(config, DefaultConnector::new(), resolver),
+            agents: Agents::new(make),
+            proxies,
             allowlist,
             limiter: Mutex::new(TokenBucket::new(max_rps)),
             busy_until: Mutex::new(None),
@@ -180,6 +190,13 @@ impl HttpClient {
             }
             self.allowlist.read().check(&url).map_err(HttpError::NotAllowed)?;
             deadline += self.wait_for_token(budget)?;
+            // Asking the system for its proxy is part of the request's time.
+            let route = self
+                .proxies
+                .route(&url)
+                .map_err(|e| HttpError::Connection(e.to_string()))?;
+            let agent = self.agents.through(&route);
+            let failed = |error: ureq::Error| map_error(error, &url, &route);
             let remaining = deadline.saturating_duration_since(Instant::now());
             if remaining.is_zero() {
                 return Err(HttpError::Timeout);
@@ -206,12 +223,11 @@ impl HttpClient {
             let http_request = builder
                 .body(body.clone())
                 .map_err(|e| HttpError::InvalidRequest(e.to_string()))?;
-            let http_request = self
-                .agent
+            let http_request = agent
                 .configure_request(http_request)
                 .timeout_global(Some(remaining))
                 .build();
-            let mut response = self.agent.run(http_request).map_err(map_error)?;
+            let mut response = agent.run(http_request).map_err(failed)?;
 
             let status = response.status().as_u16();
             let set_cookie: Vec<String> = response
@@ -288,7 +304,7 @@ impl HttpClient {
                 .read_to_vec()
                 .map_err(|e| match e {
                     ureq::Error::BodyExceedsLimit(_) => HttpError::TooLarge,
-                    other => map_error(other),
+                    other => failed(other),
                 })?;
             budget.received += data.len() as u64;
             return Ok(Response {
@@ -382,7 +398,9 @@ fn collect_headers(headers: &http::HeaderMap) -> Vec<Header> {
         .collect()
 }
 
-fn map_error(error: ureq::Error) -> HttpError {
+/// What the plugin hears of a request to `url` over `route` that failed. The
+/// texts are for the person: a sign-in sheet shows them.
+fn map_error(error: ureq::Error, url: &Url, route: &Route) -> HttpError {
     match error {
         ureq::Error::Other(inner) => match inner.downcast::<SandboxError>() {
             Ok(sandbox) => match *sandbox {
@@ -393,12 +411,11 @@ fn map_error(error: ureq::Error) -> HttpError {
             Err(other) => HttpError::Connection(other.to_string()),
         },
         ureq::Error::Timeout(_) => HttpError::Timeout,
-        ureq::Error::HostNotFound => HttpError::Dns("host not found".into()),
         ureq::Error::Io(e) if e.kind() == std::io::ErrorKind::TimedOut => HttpError::Timeout,
         ureq::Error::BodyExceedsLimit(_) | ureq::Error::LargeResponseHeader(..) => HttpError::TooLarge,
         ureq::Error::BadUri(m) => HttpError::InvalidRequest(m),
         ureq::Error::TooManyRedirects => HttpError::TooManyRedirects,
-        other => HttpError::Connection(other.to_string()),
+        other => HttpError::Connection(explain(&other, url, route)),
     }
 }
 
@@ -413,9 +430,15 @@ impl Resolver for SandboxResolver {
     fn resolve(
         &self,
         uri: &http::Uri,
-        _config: &ureq::config::Config,
+        config: &ureq::config::Config,
         timeout: NextTimeout,
     ) -> Result<ResolvedSocketAddrs, ureq::Error> {
+        // The person's proxy, which is theirs to choose: usually on this
+        // device or the local network, and on no plugin's allowlist. A plugin
+        // cannot come here with its address: `send` checks what it asks for.
+        if config.proxy().is_some_and(|proxy| proxy.uri() == uri) {
+            return DefaultResolver::default().resolve(uri, config, timeout);
+        }
         let fail = |e: SandboxError| ureq::Error::Other(Box::new(e));
         let scheme = uri.scheme_str().unwrap_or_default();
         let host = uri.host().unwrap_or_default();
@@ -441,26 +464,20 @@ impl Resolver for SandboxResolver {
                 } else {
                     (*timeout.after).min(RESOLVE_TIMEOUT)
                 };
-                lookup_with_timeout(self.resolve.clone(), host.to_string(), port, wait)
-                    .map_err(|e| fail(SandboxError::Dns(e)))?
+                lookup(self.resolve.clone(), host, port, wait).map_err(|e| {
+                    tracing::debug!("{e}");
+                    fail(SandboxError::Dns(format!("the name {host} cannot be found")))
+                })?
             }
         };
         if ips.is_empty() {
-            return Err(fail(SandboxError::Dns(format!("{host} has no addresses"))));
+            return Err(fail(SandboxError::Dns(format!(
+                "the name {host} cannot be found"
+            ))));
         }
         for ip in &ips {
-            match (classify(*ip), access) {
-                (AddressClass::Public, _) | (AddressClass::Local, Access::UserServer) => {}
-                (AddressClass::Local, Access::Fixed) => {
-                    return Err(fail(SandboxError::Blocked(format!(
-                        "{host} resolved to {ip}, a private address; only your own server may use those"
-                    ))));
-                }
-                (AddressClass::Forbidden, _) => {
-                    return Err(fail(SandboxError::Blocked(format!(
-                        "{host} resolved to {ip}, which is never allowed"
-                    ))));
-                }
+            if let Some(why) = refused(host, *ip, access == Access::UserServer) {
+                return Err(fail(SandboxError::Blocked(why)));
             }
         }
         let mut out = self.empty();
@@ -469,27 +486,6 @@ impl Resolver for SandboxResolver {
             out.push(SocketAddr::new(ip, port));
         }
         Ok(out)
-    }
-}
-
-fn lookup_with_timeout(
-    resolve: Arc<dyn Resolve>,
-    host: String,
-    port: u16,
-    wait: Duration,
-) -> Result<Vec<IpAddr>, String> {
-    let (tx, rx) = crossbeam_channel::bounded(1);
-    let name = host.clone();
-    std::thread::Builder::new()
-        .name("jf-plugin-dns".into())
-        .spawn(move || {
-            let _ = tx.send(resolve.lookup(&name, port));
-        })
-        .map_err(|e| e.to_string())?;
-    match rx.recv_timeout(wait) {
-        Ok(Ok(ips)) => Ok(ips),
-        Ok(Err(e)) => Err(format!("cannot resolve {host}: {e}")),
-        Err(_) => Err(format!("resolving {host} timed out")),
     }
 }
 

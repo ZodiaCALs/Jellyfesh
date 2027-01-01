@@ -1,5 +1,5 @@
-//! A mock of the QQ Music web API (u.y.qq.com) and of WeChat's web QR
-//! sign-in, for the integration tests.
+//! A mock of the QQ Music web API (u.y.qq.com) and of WeChat's and QQ's web
+//! QR sign-ins, for the integration tests.
 //!
 //! It answers the calls the plugin makes the way this plugin's author
 //! understands the services to answer them (they could not be reached from
@@ -46,6 +46,13 @@ pub struct State {
     pub served: Vec<String>,
     /// What WeChat's long poll answers, in order (the last one repeats).
     pub wechat_script: Vec<u32>,
+    /// What QQ's sign-in answers, in order (the last one repeats). 1 drops
+    /// the connection.
+    pub qq_script: Vec<u32>,
+    /// Where QQ's "done" leads instead of its own page.
+    pub qq_leads_to: Option<String>,
+    /// The code QQ Music answers a sign-in with, when not 0.
+    pub login_code: i64,
     /// `keyExpiresIn` given with new session keys.
     pub key_lifetime_s: u64,
     /// Whether renewing a key works.
@@ -180,6 +187,9 @@ fn handle(library: &Value, state: &Mutex<State>, request: &Request) -> Response 
         "u.y.qq.com" => api(library, state, request, path),
         "open.weixin.qq.com" => wechat_page(state, request, path),
         "lp.open.weixin.qq.com" => wechat_poll(state, request, path),
+        "ssl.ptlogin2.qq.com" => qq_sign_in(state, request, path),
+        "ssl.ptlogin2.graph.qq.com" => qq_check(state, request, path),
+        "graph.qq.com" => qq_authorize(state, request, path),
         "c.y.qq.com" => profile(library, state, request, path),
         "y.gtimg.cn" | "qpic.y.qq.com" => media(state, request, host, path, PICTURE, "image/jpeg"),
         _ if host.ends_with(".stream.qqmusic.qq.com") => {
@@ -362,6 +372,144 @@ fn wechat_poll(state: &Mutex<State>, request: &Request, path: &str) -> Response 
     .header("content-type", "application/javascript")
 }
 
+/// The text of the QR code QQ's mock draws.
+pub const QQ_CODE: &str = "https://txz.qq.com/p?k=Mock-0123456789_abcdefghijkl&f=716027609";
+/// The cookies QQ's mock sets on the way (invented values).
+const QRSIG: &str = "mock-qrsig-0123456789abcdef";
+const P_SKEY: &str = "mock*p_skey_0001";
+
+/// The hash of `qrsig` every poll must repeat: as `g_tk`, from 0.
+fn qr_token(name: &str) -> u64 {
+    name.bytes()
+        .fold(0u64, |hash, byte| (hash * 33 + u64::from(byte)) & 0xffff_ffff)
+        & 0x7fff_ffff
+}
+
+/// A PNG of `text` as a QR code, three pixels a module and without a frame, as QQ's server draws it.
+fn qr_picture(text: &str) -> Vec<u8> {
+    let code = qrcode::QrCode::new(text).unwrap();
+    let (side, colours) = (code.width() * 3, code.to_colors());
+    let pixels: Vec<u8> = (0..side * side)
+        .map(|at| match colours[at / side / 3 * code.width() + at % side / 3] {
+            qrcode::Color::Dark => 0,
+            qrcode::Color::Light => 255,
+        })
+        .collect();
+    let mut png = Vec::new();
+    let mut encoder = png::Encoder::new(&mut png, side as u32, side as u32);
+    encoder.set_color(png::ColorType::Grayscale);
+    encoder.set_depth(png::BitDepth::Eight);
+    let mut writer = encoder.write_header().unwrap();
+    writer.write_image_data(&pixels).unwrap();
+    writer.finish().unwrap();
+    png
+}
+
+fn has_cookie(request: &Request, name: &str, value: &str) -> bool {
+    let wanted = format!("{name}={value}");
+    let cookies = request.header("cookie").unwrap_or_default();
+    cookies.split(';').any(|cookie| cookie.trim() == wanted)
+}
+
+/// QQ's web sign-in: the QR code, and how it is going.
+fn qq_sign_in(state: &Mutex<State>, request: &Request, path: &str) -> Response {
+    let mut state = state.lock().unwrap();
+    let is = |name: &str, value: &str| request.query(name).as_deref() == Some(value);
+    let from_the_page = request.header("referer") == Some("https://xui.ptlogin2.qq.com/")
+        && is("daid", "383")
+        && is("pt_3rd_aid", "100497308");
+    match path {
+        "/ptqrshow" => {
+            if !from_the_page || !is("appid", "716027609") {
+                state
+                    .violations
+                    .push(format!("ptqrshow asked as {}", request.target));
+            }
+            Response::new(200, qr_picture(QQ_CODE))
+                .header("content-type", "image/png")
+                .header("set-cookie", &format!("qrsig={QRSIG}; Path=/"))
+        }
+        "/ptqrlogin" => {
+            if !from_the_page
+                || !is("aid", "716027609")
+                || !is("u1", "https://graph.qq.com/oauth2.0/login_jump")
+                || !is("ptqrtoken", &qr_token(QRSIG).to_string())
+                || !has_cookie(request, "qrsig", QRSIG)
+            {
+                state
+                    .violations
+                    .push(format!("ptqrlogin asked as {}", request.target));
+            }
+            let last = state.qq_script.len().saturating_sub(1);
+            let polls = state.polls.entry("qq".into()).or_insert(0);
+            let index = (*polls).min(last);
+            *polls += 1;
+            let done = "https://ssl.ptlogin2.graph.qq.com/check_sig?pttype=1&uin=7000001&service=ptqrlogin\
+                        &nodirect=0&ptsigx=mocksigx0001&s_url=https%3A%2F%2Fgraph.qq.com%2Foauth2.0%2Flogin_jump";
+            let next = state.qq_leads_to.clone().unwrap_or_else(|| done.into());
+            let text = match state.qq_script.get(index).copied().unwrap_or(65) {
+                1 => return Response::hang_up(),
+                0 => format!("ptuiCB('0','0','{next}','0','登录成功！', 'Mock QQ Listener');"),
+                66 => "ptuiCB('66','0','','0','二维码未失效。', '')".into(),
+                67 => "ptuiCB('67','0','','0','二维码认证中。', '')".into(),
+                code => format!("ptuiCB('{code}','0','','0','模拟：{code}', '')"),
+            };
+            Response::new(200, text).header("content-type", "application/javascript")
+        }
+        _ => {
+            state.violations.push(format!("ssl.ptlogin2.qq.com{path}"));
+            Response::text(404, "not found")
+        }
+    }
+}
+
+/// The address QQ's "done" leads to: it signs the browser in to QQ Connect.
+fn qq_check(state: &Mutex<State>, request: &Request, path: &str) -> Response {
+    if path != "/check_sig" || request.query("ptsigx").as_deref() != Some("mocksigx0001") {
+        let mut state = state.lock().unwrap();
+        state
+            .violations
+            .push(format!("QQ's check asked as {}", request.target));
+        return Response::text(403, "mock: no such sign-in");
+    }
+    Response::new(302, "")
+        .header("location", "https://graph.qq.com/oauth2.0/login_jump")
+        .header(
+            "set-cookie",
+            "p_skey=; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/",
+        )
+        .header("set-cookie", &format!("p_skey={P_SKEY}; Path=/"))
+        .header("set-cookie", "p_uin=o07000001; Path=/")
+}
+
+/// The button on QQ's page that lets QQ Music know the account.
+fn qq_authorize(state: &Mutex<State>, request: &Request, path: &str) -> Response {
+    let mut state = state.lock().unwrap();
+    let form = request.form_pairs();
+    let is = |name: &str, value: &str| form.iter().any(|(n, v)| n == name && v == value);
+    if request.method != "POST"
+        || path != "/oauth2.0/authorize"
+        || !is("response_type", "code")
+        || !is("client_id", "100497308")
+        || !is("g_tk", &g_tk(P_SKEY).to_string())
+        || !form
+            .iter()
+            .any(|(n, v)| n == "redirect_uri" && v.starts_with("https://y.qq.com/portal/"))
+        || !has_cookie(request, "p_skey", P_SKEY)
+    {
+        state
+            .violations
+            .push(format!("QQ's authorize asked with {form:?}"));
+        return Response::new(200, "<html>mock: sign in first</html>");
+    }
+    let code = format!("MOCKQQCODE{:04}", state.codes.len() + 1);
+    state.codes.push(code.clone());
+    Response::new(302, "").header(
+        "location",
+        &format!("https://y.qq.com/portal/wx_redirect.html?login_type=1&surl=https://y.qq.com/&code={code}&state=state"),
+    )
+}
+
 fn api(library: &Value, state: &Mutex<State>, request: &Request, path: &str) -> Response {
     let mut state = state.lock().unwrap();
     let mut violations = Vec::new();
@@ -493,20 +641,37 @@ fn call(
 ) -> Value {
     let account = &library["account"];
     match (module, method) {
-        ("music.login.LoginServer", "Login") => {
-            if comm["tmeLoginType"] != 1 {
+        ("music.login.LoginServer" | "QQConnectLogin.LoginServer", "Login" | "QQLogin") => {
+            if state.login_code != 0 {
+                return json!({ "code": state.login_code, "msg": "模拟：拒绝登录" });
+            }
+            // WeChat's codes and QQ's go to calls of their own; both kinds of keys are renewed in one.
+            let by_qq = comm["tmeLoginType"] == 2;
+            let own_call = match by_qq {
+                true => (module, method) == ("QQConnectLogin.LoginServer", "QQLogin"),
+                false => (module, method) == ("music.login.LoginServer", "Login"),
+            };
+            let renewing =
+                (module, method) == ("music.login.LoginServer", "Login") && param["code"].is_null();
+            if !(own_call || renewing) || !matches!(comm["tmeLoginType"].as_u64(), Some(1 | 2)) {
+                state.violations.push(format!(
+                    "{module}.{method} with tmeLoginType {}",
+                    comm["tmeLoginType"]
+                ));
+            }
+            if by_qq && renewing && param["openid"] != "mock-openid" {
                 state
                     .violations
-                    .push(format!("Login with tmeLoginType {}", comm["tmeLoginType"]));
+                    .push(format!("renewal of a QQ session without its openid: {param}"));
             }
             if let Some(code) = param["code"].as_str() {
-                if param["strAppid"] != WECHAT_APP_ID {
+                if !by_qq && param["strAppid"] != WECHAT_APP_ID {
                     state
                         .violations
                         .push(format!("Login with strAppid {}", param["strAppid"]));
                 }
                 if !state.codes.iter().any(|c| c == code) {
-                    return json!({ "code": 1000, "msg": "mock: unknown WeChat code" });
+                    return json!({ "code": 1000, "msg": "mock: unknown code" });
                 }
                 state.codes.retain(|c| c != code);
             } else if let Some(refresh) = param["refresh_key"].as_str() {
@@ -527,7 +692,8 @@ fn call(
             let mut answer = json!({
                 "musicid": account["musicid"], "str_musicid": account["musicid"].to_string(),
                 "musickey": key, "refresh_key": refresh, "refresh_token": "mock_refresh_token",
-                "keyExpiresIn": state.key_lifetime_s, "encryptUin": account["encrypt_uin"], "loginType": 1
+                "keyExpiresIn": state.key_lifetime_s, "encryptUin": account["encrypt_uin"],
+                "loginType": comm["tmeLoginType"], "openid": "mock-openid", "access_token": "mock-access-token"
             });
             if state.omit_encrypt_uin {
                 answer.as_object_mut().unwrap().remove("encryptUin");
@@ -546,7 +712,7 @@ fn call(
                     let info = library["song_info"].get(mid).cloned().unwrap_or(json!([]));
                     data(json!({ "track_info": track, "info": info, "extras": {} }))
                 }
-                None => json!({ "code": 104400, "msg": "mock: no such song" }),
+                None => json!({ "code": 24001, "msg": "mock: no such song" }),
             }
         }
         ("vkey.GetVkeyServer", "CgiGetVkey") if !signed_in => needs_session(),
@@ -585,7 +751,7 @@ fn call(
                         json!({ "albumMid": album["albumMID"], "totalNum": all.len(), "songList": window(&all, begin, num) }),
                     )
                 }
-                None => json!({ "code": 104400, "msg": "mock: no such album" }),
+                None => json!({ "code": 24001, "msg": "mock: no such album" }),
             }
         }
         ("music.musichallAlbum.AlbumListServer", "GetAlbumList") => {
@@ -846,7 +1012,7 @@ fn call(
                         "singer": { "singerList": album["singer_list"] }
                     }))
                 }
-                None => json!({ "code": 104400, "msg": "mock: no such album" }),
+                None => json!({ "code": 24001, "msg": "mock: no such album" }),
             }
         }
         _ => {

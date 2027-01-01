@@ -19,7 +19,7 @@
   import { sheets } from '../lib/state/sheets.svelte';
 
   const app = useApp();
-  const playlists = $derived((void app.collections.revision, app.collections.playlists()));
+  const playlists = $derived((void app.collections.lists, app.collections.playlists()));
 
   function create() {
     sheets.naming = {

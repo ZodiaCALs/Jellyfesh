@@ -6,8 +6,7 @@ use std::path::Path;
 use jf_plugin_host::schema::{Profile, SettingsSchema};
 use jf_plugin_host::shortcuts::{Platform, ShortcutCommand, resolve};
 use jf_plugin_host::{
-    CallError, Capability, Density, Highlight, HomeSection, LyricsWeight, MiniPlayerStyle, NowPlayingLayout,
-    Place, Typeface,
+    CallError, Capability, Density, HomeSection, MiniPlayerStyle, NowPlayingLayout, Place, Typeface,
 };
 use jf_plugin_testkit::*;
 use serde_json::{Value, json};
@@ -81,8 +80,7 @@ fn settings_become_the_look() {
         ID,
         json!({
             "corners": 0.5, "glass": 0.4, "aurora": 0.75, "typeface": "rounded", "text_size": 1.2,
-            "density": "compact", "lyrics_weight": "medium",
-            "highlight": "custom", "highlight_colour": "#336699",
+            "density": "compact",
             "sidebar": ["search", "sources"], "home": ["most-played", "favourites"],
             "now_playing": "artwork", "mini_player": "compact"
         }),
@@ -94,8 +92,11 @@ fn settings_become_the_look() {
     assert_eq!(look.typeface, Some(Typeface::Rounded));
     assert_eq!(look.text_scale, Some(1.2));
     assert_eq!(look.density, Some(Density::Compact));
-    assert_eq!(look.lyrics_weight, Some(LyricsWeight::Medium));
-    assert_eq!(look.lyrics_highlight, Some(Highlight::Custom(0x336699)));
+    assert_eq!(
+        (look.lyrics_weight, look.lyrics_highlight),
+        (None, None),
+        "the app's own settings (ADR-0059)"
+    );
     // The host keeps a place of the library in the sidebar.
     assert_eq!(
         look.sidebar,
@@ -108,7 +109,7 @@ fn settings_become_the_look() {
     assert_eq!(look.now_playing, Some(NowPlayingLayout::Artwork));
     assert_eq!(look.mini_player, Some(MiniPlayerStyle::Compact));
 
-    // Values the schema does not allow never reach the plugin, the glow included (ADR-0038).
+    // Values the schema does not allow never reach the plugin, the lyrics' included (ADR-0038, ADR-0059).
     assert!(
         env.host
             .set_settings(ID, &json!({ "lyrics_glow": 0.6 }).to_string())
@@ -126,7 +127,7 @@ fn settings_become_the_look() {
     );
     assert!(
         env.host
-            .set_settings(ID, &json!({ "highlight_colour": "orange" }).to_string())
+            .set_settings(ID, &json!({ "lyrics_weight": "heavy" }).to_string())
             .is_err()
     );
     assert!(
@@ -185,19 +186,28 @@ fn recorded_shortcut_keys_are_the_hosts_to_read() {
     }
 }
 
-/// Settings kept by Customize 0.0.7 still have a glow (ADR-0038), and no shortcut keys: the next
-/// start drops the one, gives the others the app's own, and keeps the rest; the look has no glow.
+/// Settings kept by Customize 0.0.7 have a glow for the lyrics (ADR-0038) and no shortcut keys, and up
+/// to 0.0.9 their weight and colour (ADR-0059): the next start drops what is the app's or nobody's now,
+/// gives the others the app's own, and keeps the rest.
 #[test]
-fn a_glow_kept_from_before_is_dropped() {
+fn what_earlier_versions_kept_of_the_lyrics_is_dropped() {
     let env = env();
-    env.settings(ID, json!({ "corners": 0.5, "lyrics_weight": "heavy" }));
-    let stored = env.files_containing("\"lyrics_weight\"");
+    env.settings(ID, json!({ "corners": 0.5 }));
+    let stored = env.files_containing("\"corners\"");
     let stored = stored
         .iter()
         .find(|p| p.file_name().is_some_and(|n| n == "settings.json"))
         .expect("the stored settings");
     let mut old: Value = serde_json::from_slice(&std::fs::read(stored).unwrap()).unwrap();
-    old["lyrics_glow"] = json!(0.9);
+    let lyrics = [
+        ("lyrics_glow", json!(0.9)),
+        ("lyrics_weight", json!("heavy")),
+        ("highlight", json!("custom")),
+        ("highlight_colour", json!("#336699")),
+    ];
+    for (name, value) in &lyrics {
+        old[*name] = value.clone();
+    }
     old.as_object_mut()
         .unwrap()
         .retain(|name, _| !name.starts_with("shortcut_"));
@@ -205,14 +215,15 @@ fn a_glow_kept_from_before_is_dropped() {
 
     let host = env.reopen();
     let settings = host.plugin(ID).unwrap().settings;
-    assert_eq!(settings.get("lyrics_glow"), None);
+    for (name, _) in &lyrics {
+        assert_eq!(settings.get(*name), None, "{name}");
+    }
     assert_eq!(settings["corners"], 0.5);
-    assert_eq!(settings["lyrics_weight"], "heavy");
     assert_eq!(settings["shortcut_play_pause"], "", "the app's own key");
     host.set_pro(true);
     let look = recv(host.appearance_look(ID)).unwrap();
     assert_eq!(look.corner_scale, Some(0.5));
-    assert_eq!(look.lyrics_weight, Some(LyricsWeight::Heavy));
-    // What the person saves next is the schema's: the glow is not among it.
+    assert_eq!((look.lyrics_weight, look.lyrics_highlight), (None, None));
+    // What the person saves next is the schema's: nothing of the lyrics is among it.
     host.set_settings(ID, &settings.to_string()).unwrap();
 }

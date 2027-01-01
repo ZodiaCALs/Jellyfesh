@@ -116,11 +116,12 @@ fn track_order(sort: TrackSort) -> TrackOrder {
     TrackOrder { unknown, keys }
 }
 
-/// The statement behind [`tracks`] for one part of the list: `part` `None`
-/// is the whole list in one statement, `Some(false)` the tracks whose sort
-/// key is known, `Some(true)` the others. Parameters: the album and artist
-/// filters the query has (in that order), then the limit and the offset.
-fn tracks_sql(q: &TrackQuery, part: Option<bool>) -> String {
+/// The statement behind [`tracks`] and [`track_ids`], which differ in their
+/// `columns`, for one part of the list: `part` `None` is the whole list in
+/// one statement, `Some(false)` the tracks whose sort key is known,
+/// `Some(true)` the others. Parameters: the album and artist filters the
+/// query has (in that order), then the limit and the offset.
+fn tracks_sql(columns: &str, q: &TrackQuery, part: Option<bool>) -> String {
     let order = track_order(q.sort);
     let dir = if q.descending { "DESC" } else { "ASC" };
     let mut filters: Vec<String> = Vec::new();
@@ -150,26 +151,33 @@ fn tracks_sql(q: &TrackQuery, part: Option<bool>) -> String {
     };
     let n = filters.iter().filter(|f| f.contains('?')).count();
     format!(
-        "SELECT {TRACK_COLUMNS} FROM tracks t {filter} ORDER BY {} LIMIT ?{} OFFSET ?{}",
+        "SELECT {columns} FROM tracks t {filter} ORDER BY {} LIMIT ?{} OFFSET ?{}",
         keys.join(", "),
         n + 1,
         n + 2
     )
 }
 
+/// What a list of tracks is read as: its columns, and a row of them.
+struct Shape<T> {
+    columns: &'static str,
+    read: fn(&Row<'_>) -> rusqlite::Result<T>,
+}
+
 /// Runs one statement of [`tracks_sql`].
-fn tracks_part(
+fn tracks_part<T>(
     conn: &Connection,
+    shape: &Shape<T>,
     q: &TrackQuery,
     part: Option<bool>,
     limit: usize,
     offset: usize,
-) -> Result<Vec<Track>, LibraryError> {
+) -> Result<Vec<T>, LibraryError> {
     let mut values: Vec<i64> = [q.album_id, q.artist_id].into_iter().flatten().collect();
     values.extend([to_i64(limit), to_i64(offset)]);
     let rows = conn
-        .prepare_cached(&tracks_sql(q, part))?
-        .query_map(rusqlite::params_from_iter(values), track_from_row)?
+        .prepare_cached(&tracks_sql(shape.columns, q, part))?
+        .query_map(rusqlite::params_from_iter(values), shape.read)?
         .collect::<Result<Vec<_>, _>>()?;
     Ok(rows)
 }
@@ -180,11 +188,29 @@ fn tracks_part(
 /// or length), the known tracks and then the unknown ones are each one
 /// range of an index, in either direction.
 pub(crate) fn tracks(conn: &Connection, q: &TrackQuery) -> Result<Vec<Track>, LibraryError> {
+    let whole = Shape {
+        columns: TRACK_COLUMNS,
+        read: track_from_row,
+    };
+    listed(conn, &whole, q)
+}
+
+/// The ids of the tracks [`tracks`] gives, in its order. A whole library's
+/// come out of the order's index alone.
+pub(crate) fn track_ids(conn: &Connection, q: &TrackQuery) -> Result<Vec<TrackId>, LibraryError> {
+    let id = Shape {
+        columns: "t.id",
+        read: |row| row.get(0),
+    };
+    listed(conn, &id, q)
+}
+
+fn listed<T>(conn: &Connection, shape: &Shape<T>, q: &TrackQuery) -> Result<Vec<T>, LibraryError> {
     let filtered = q.album_id.is_some() || q.artist_id.is_some();
     if filtered || track_order(q.sort).unknown.is_none() {
-        return tracks_part(conn, q, None, q.limit, q.offset);
+        return tracks_part(conn, shape, q, None, q.limit, q.offset);
     }
-    let mut rows = tracks_part(conn, q, Some(false), q.limit, q.offset)?;
+    let mut rows = tracks_part(conn, shape, q, Some(false), q.limit, q.offset)?;
     if rows.len() >= q.limit {
         return Ok(rows);
     }
@@ -201,6 +227,7 @@ pub(crate) fn tracks(conn: &Connection, q: &TrackQuery) -> Result<Vec<Track>, Li
     };
     let rest = tracks_part(
         conn,
+        shape,
         q,
         Some(true),
         q.limit - rows.len(),
@@ -266,17 +293,32 @@ pub(crate) fn artist_albums(conn: &Connection, artist_id: i64) -> Result<Vec<Alb
     Ok(rows)
 }
 
-/// A page of albums. Unknown artists and years sort last in both directions.
-///
-/// The inner query computes only the sort key `k` of every album; the album
-/// columns, three lookups each, are computed for the page alone.
-pub(crate) fn albums_sorted(
+/// A page of albums by title, which is read in the order of an index.
+pub(crate) fn albums_by_title(
     conn: &Connection,
-    sort: AlbumSort,
     descending: bool,
     offset: usize,
     limit: usize,
 ) -> Result<Vec<Album>, LibraryError> {
+    let d = if descending { "DESC" } else { "ASC" };
+    let sql =
+        format!("{ALBUM_SELECT} ORDER BY a.title_norm {d}, a.artist_norm {d}, a.id {d} LIMIT ?1 OFFSET ?2");
+    let rows = conn
+        .prepare_cached(&sql)?
+        .query_map(params![to_i64(limit), to_i64(offset)], album_from_row)?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(rows)
+}
+
+/// Every album's id in this order. Unknown artists and years sort last in both
+/// directions. The artist, year and added orders look up a sort key `k` for
+/// every album and sort them all, whatever page is wanted:
+/// [`crate::Library::albums_sorted`] keeps what comes of it for the next page.
+pub(crate) fn album_order(
+    conn: &Connection,
+    sort: AlbumSort,
+    descending: bool,
+) -> Result<Vec<i64>, LibraryError> {
     const YEAR: &str = "(SELECT MIN(year) FROM tracks WHERE album_id = a.id)";
     const ADDED: &str = "(SELECT MIN(added_at) FROM tracks WHERE album_id = a.id)";
     let d = if descending { "DESC" } else { "ASC" };
@@ -293,16 +335,14 @@ pub(crate) fn albums_sorted(
         AlbumSort::Added => (ADDED, format!("k {d}, k_id {d}")),
     };
     let sql = format!(
-        "SELECT {} FROM (
+        "SELECT k_id FROM (
             SELECT a.id AS k_id, a.title_norm AS k_title, a.artist_norm AS k_artist, {key} AS k
-            FROM albums a ORDER BY {order} LIMIT ?1 OFFSET ?2
-         ) JOIN albums a ON a.id = k_id
-         ORDER BY {order}",
-        album_columns!()
+            FROM albums a
+         ) ORDER BY {order}"
     );
     let rows = conn
         .prepare_cached(&sql)?
-        .query_map(params![to_i64(limit), to_i64(offset)], album_from_row)?
+        .query_map([], |row| row.get(0))?
         .collect::<Result<Vec<_>, _>>()?;
     Ok(rows)
 }
@@ -545,13 +585,30 @@ pub(crate) mod tests {
                     None => vec![None],
                 };
                 for part in parts {
-                    let plan = plan(&conn, &tracks_sql(&q, part));
+                    let plan = plan(&conn, &tracks_sql(TRACK_COLUMNS, &q, part));
                     assert!(
                         !plan.contains("TEMP B-TREE") && plan.contains("USING INDEX"),
                         "{sort:?} descending {descending} part {part:?}:\n{plan}"
                     );
                 }
             }
+        }
+    }
+
+    #[test]
+    fn a_whole_librarys_ids_come_out_of_an_index_alone() {
+        let conn = catalogue();
+        for sort in SORTS {
+            let q = TrackQuery {
+                sort,
+                ..TrackQuery::default()
+            };
+            let part = track_order(sort).unknown.map(|_| false);
+            let plan = plan(&conn, &tracks_sql("t.id", &q, part));
+            assert!(
+                plan.contains("USING COVERING INDEX") && !plan.contains("TEMP B-TREE"),
+                "{sort:?}:\n{plan}"
+            );
         }
     }
 
@@ -568,7 +625,7 @@ pub(crate) mod tests {
                         artist_id,
                         ..TrackQuery::default()
                     };
-                    let plan = plan(&conn, &tracks_sql(&q, None));
+                    let plan = plan(&conn, &tracks_sql(TRACK_COLUMNS, &q, None));
                     assert!(
                         !plan.lines().any(|step| step.starts_with("SCAN")),
                         "{sort:?} descending {descending} album {album_id:?} artist {artist_id:?}:\n{plan}"

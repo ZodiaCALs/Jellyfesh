@@ -3,6 +3,16 @@
   "title": "QQ Music (Unofficial)",
   "type": "object",
   "properties": {
+    "sign_in_with": {
+      "type": "string",
+      "title": "Sign In with",
+      "description": "Whose QR code Sign In with QR Code shows: the app you scan it with.",
+      "oneOf": [
+        { "const": "wechat", "title": "WeChat" },
+        { "const": "qq", "title": "QQ" }
+      ],
+      "default": "wechat"
+    },
     "translations": {
       "type": "boolean",
       "title": "Translated Lyrics",

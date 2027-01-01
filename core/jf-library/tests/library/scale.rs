@@ -644,6 +644,7 @@ fn pages_hold_what_they_held_before_the_read_indexes() {
                         };
                         let got: Vec<i64> = lib.tracks(&q).unwrap().iter().map(|t| t.id).collect();
                         assert_eq!(got, reference_page(&conn, &q), "{q:?}");
+                        assert_eq!(got, lib.track_ids(&q).unwrap(), "{q:?}");
                     }
                 }
             }

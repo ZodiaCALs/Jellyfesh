@@ -136,6 +136,9 @@ accessibility rules are unchanged. Sizes below are tokens
 
 ### Motion
 
+From v0.2.0 there are three levels, Lively, Calm and Off (ADR-0056; [`ui.md`](ui.md),
+"Movement"); what follows is Calm.
+
 On Misty's curves, with switches at the `switching` tokens (v0.1.1,
 ADR-0045): pages fade in and rise 8 px (`switching.page-in`, 180 ms, Fluid);
 going back fades (`switching.page-back`, 120 ms); Now Playing opens from the

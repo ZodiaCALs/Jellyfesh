@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Customize",
-  "description": "How Jellyfesh looks in every app: its shapes, glass and type, the lyrics, and the order of its places. On a computer, your own shortcut keys too. Reset to Defaults brings back the Luminous look and each app's own keys.",
+  "description": "How Jellyfesh looks in every app: its shapes, glass and type, and the order of its places. On a computer, your own shortcut keys too. Reset to Defaults brings back the Luminous look and each app's own keys.",
   "type": "object",
   "properties": {
     "corners": {
@@ -90,64 +90,6 @@
       ],
       "default": "standard",
       "x-jf-group": "Look"
-    },
-    "lyrics_weight": {
-      "type": "string",
-      "title": "Weight",
-      "description": "How heavy the lyrics' lines are.",
-      "oneOf": [
-        {
-          "const": "regular",
-          "title": "Regular"
-        },
-        {
-          "const": "medium",
-          "title": "Medium"
-        },
-        {
-          "const": "semibold",
-          "title": "Semibold"
-        },
-        {
-          "const": "bold",
-          "title": "Bold"
-        },
-        {
-          "const": "heavy",
-          "title": "Heavy"
-        }
-      ],
-      "default": "bold",
-      "x-jf-group": "Lyrics"
-    },
-    "highlight": {
-      "type": "string",
-      "title": "Highlight",
-      "description": "The colour of the words already sung.",
-      "oneOf": [
-        {
-          "const": "artwork",
-          "title": "Artwork"
-        },
-        {
-          "const": "accent",
-          "title": "Accent Colour"
-        },
-        {
-          "const": "custom",
-          "title": "Custom Colour"
-        }
-      ],
-      "default": "artwork",
-      "x-jf-group": "Lyrics"
-    },
-    "highlight_colour": {
-      "type": "string",
-      "format": "color",
-      "title": "Highlight Colour",
-      "description": "Used when Highlight is Custom Colour.",
-      "default": "#FF8A3D",
-      "x-jf-group": "Lyrics"
     },
     "sidebar": {
       "type": "array",

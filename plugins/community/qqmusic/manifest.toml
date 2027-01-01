@@ -1,7 +1,7 @@
 id = "community.unofficial.qqmusic"
 name = "QQ Music (Unofficial)"
-version = "0.1.4"
-api_version = "1.4"
+version = "0.1.5"
+api_version = "1.8"
 author = "ZodiaCALs"
 description = "Unofficial community plugin, not made or endorsed by Tencent or Jellyfesh. Plays only what your account may play. Not yet tested against the live service."
 official = false
@@ -12,13 +12,17 @@ auth = ["qr"]
 [network]
 # The web player's API (u.y.qq.com), the web profile's older interface for
 # the saved albums and playlists (c.y.qq.com), WeChat's web sign-in
-# (open.weixin.qq.com and its long poll, lp.open.weixin.qq.com), the stream
+# (open.weixin.qq.com and its long poll, lp.open.weixin.qq.com), QQ's
+# (ssl.ptlogin2.qq.com, ssl.ptlogin2.graph.qq.com, graph.qq.com), the stream
 # hosts (ws.stream.qqmusic.qq.com, …) and the picture hosts. Nothing else.
 allow = [
     "u.y.qq.com",
     "c.y.qq.com",
     "open.weixin.qq.com",
     "lp.open.weixin.qq.com",
+    "ssl.ptlogin2.qq.com",
+    "ssl.ptlogin2.graph.qq.com",
+    "graph.qq.com",
     "*.stream.qqmusic.qq.com",
     "y.gtimg.cn",
     "qpic.y.qq.com",

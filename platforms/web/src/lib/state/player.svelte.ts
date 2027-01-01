@@ -23,6 +23,7 @@ import type {
   ReplayGainInfo,
   RepeatMode,
   Row,
+  TrackSort,
   Transition,
   WebSettings,
 } from '../core/types';
@@ -162,6 +163,8 @@ export class Player {
   private failures = 0;
   private overlapping = false;
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
+  /** The queue's revision that is kept, while no other page of the app wrote its own over it. */
+  private kept: number | null = null;
   private positionTimer: ReturnType<typeof setInterval> | null = null;
   private probe: HTMLAudioElement | null = null;
 
@@ -224,6 +227,9 @@ export class Player {
       seekBy: (ms) => this.seek(this.positionMs + ms),
       stop: () => this.stop(),
     });
+    addEventListener('storage', (event) => {
+      if (event.key === QUEUE_KEY || event.key === null) this.kept = null;
+    });
     addEventListener('pagehide', () => this.savePosition());
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') this.savePosition();
@@ -232,11 +238,8 @@ export class Player {
 
   // ---- startup and settings --------------------------------------------------------------------
 
-  /**
-   * Restores the saved queue, ready to play (browsers do not start audio before a click).
-   * `restored` runs right after the core restored it, to hand back the tags of library songs.
-   */
-  restore(restored?: () => void) {
+  /** Restores the saved queue, ready to play (browsers do not start audio before a click). */
+  restore() {
     const saved = (() => {
       try {
         return localStorage.getItem(QUEUE_KEY);
@@ -245,7 +248,6 @@ export class Player {
       }
     })();
     if (!saved || !this.core.restore(saved)) return;
-    restored?.();
     this.queue = this.snapshot();
     const row = this.queue.current;
     if (!row) return;
@@ -323,19 +325,27 @@ export class Player {
 
   /** Replaces the queue with `entries` and plays from `start`. */
   playEntries(entries: NewEntry[], start = 0, shuffle = false) {
-    this.replaceQueue(entries, () => this.core.play(JSON.stringify(entries), start, shuffle));
+    if (entries.length === 0) return;
+    this.replaceQueue(() => this.core.play(JSON.stringify(entries), start, shuffle));
   }
 
   /** Shuffle: replaces the queue with `entries` shuffled, starting on a random one (the core's). */
   shuffleEntries(entries: NewEntry[]) {
-    this.replaceQueue(entries, () => this.core.play_shuffled(JSON.stringify(entries)));
+    if (entries.length === 0) return;
+    this.replaceQueue(() => this.core.play_shuffled(JSON.stringify(entries)));
+  }
+
+  /** Every song of the library in a list's order: from the song `from` (its key) on, or shuffled. */
+  playLibrary(sort: TrackSort, descending: boolean, from: string | null, shuffle: boolean) {
+    this.replaceQueue(() => this.core.play_library(sort, descending, from ?? undefined, shuffle));
   }
 
   /** What came of a list that is being gathered (src/lib/gather.ts), from its start or shuffled: more of
    *  it may be on its way, so its gathering goes on. */
   playGathered(entries: NewEntry[], shuffle: boolean) {
+    if (entries.length === 0) return;
     const json = JSON.stringify(entries);
-    this.replaceQueue(entries, () => (shuffle ? this.core.play_shuffled(json) : this.core.play(json, 0, false)), { gathered: true });
+    this.replaceQueue(() => (shuffle ? this.core.play_shuffled(json) : this.core.play(json, 0, false)), { gathered: true });
   }
 
   /** Songs of that list that came after the ones that play: at the queue's end, or shuffled in. */
@@ -347,8 +357,8 @@ export class Player {
 
   /** Radio's first song: the queue becomes it, in order, not repeating (as the core starts Radio). */
   playRadio(entries: NewEntry[]) {
+    if (entries.length === 0) return;
     this.replaceQueue(
-      entries,
       () => {
         this.core.set_repeat('off');
         this.core.play(JSON.stringify(entries), 0, false);
@@ -379,8 +389,7 @@ export class Player {
   /** Radio follows the queue (set by the Radio state). */
   radio: RadioHooks | null = null;
 
-  private replaceQueue(entries: NewEntry[], replace: () => void, { radio = false, gathered = false } = {}) {
-    if (entries.length === 0) return;
+  private replaceQueue(replace: () => void, { radio = false, gathered = false } = {}) {
     // Something else plays: a Shuffle still gathering its list stops (ADR-0044).
     if (!gathered) gathering.stop();
     if (!radio) this.radio?.replaced();
@@ -594,21 +603,25 @@ export class Player {
 
   private scheduleSave() {
     if (this.saveTimer) return;
-    this.saveTimer = setTimeout(() => {
-      this.saveTimer = null;
-      write(QUEUE_KEY, this.core.save());
-    }, 400);
+    this.saveTimer = setTimeout(() => this.saveQueue(), 400);
+  }
+
+  /** Keeps the queue, unless it is kept as it is: a long one is megabytes of text, and the position in
+   *  the song is kept every few seconds. */
+  private saveQueue() {
+    if (this.saveTimer) clearTimeout(this.saveTimer);
+    this.saveTimer = null;
+    const revision = this.core.revision();
+    if (this.kept === revision) return;
+    this.kept = revision;
+    write(QUEUE_KEY, this.core.save());
   }
 
   private savePosition() {
     const uid = this.current?.uid;
     if (uid === undefined) return;
     write(PLAYBACK_KEY, { uid, position_ms: Math.round(this.positionMs) });
-    if (this.saveTimer) {
-      clearTimeout(this.saveTimer);
-      this.saveTimer = null;
-    }
-    write(QUEUE_KEY, this.core.save());
+    this.saveQueue();
   }
 
   /** Shows `row` as the current entry: views, lyrics, artwork, Media Session. */

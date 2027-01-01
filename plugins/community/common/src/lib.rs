@@ -13,6 +13,8 @@
 //! * [`matching`]: finding a service's own track for an item that came from
 //!   another source (lyrics and artwork are asked for those too).
 
+use jf_plugin_sdk::Header;
+
 pub mod base64;
 pub mod entities;
 pub mod lrc;
@@ -35,6 +37,17 @@ pub fn join_artists<'a>(names: impl IntoIterator<Item = &'a str>) -> Option<Stri
 /// `text` without surrounding white space, or `None` when nothing is left.
 pub fn non_empty(text: Option<&str>) -> Option<String> {
     text.map(str::trim).filter(|t| !t.is_empty()).map(str::to_string)
+}
+
+/// The value an answer's `set-cookie` headers give the cookie `name`: the last one that is not empty, as a
+/// service may clear a cookie before it sets it.
+pub fn cookie_set(headers: &[Header], name: &str) -> Option<String> {
+    headers
+        .iter()
+        .filter(|h| h.name.eq_ignore_ascii_case("set-cookie"))
+        .filter_map(|h| h.value.split(';').next()?.split_once('='))
+        .rfind(|(n, v)| n.trim() == name && !v.trim().is_empty())
+        .map(|(_, v)| v.trim().to_string())
 }
 
 /// `http://…` becomes `https://…`; other URLs are returned unchanged. Both
@@ -121,6 +134,23 @@ mod tests {
         assert_eq!(join_artists(["A", " B ", ""]), Some("A, B".into()));
         assert_eq!(join_artists(Vec::<&str>::new()), None);
         assert_eq!(join_artists([" "]), None);
+    }
+
+    #[test]
+    fn reads_the_cookie_an_answer_leaves_set() {
+        let headers = [
+            Header::new(
+                "Set-Cookie",
+                "p_skey=; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/",
+            ),
+            Header::new("set-cookie", "p_skey=abc*1; Path=/; Domain=graph.qq.com"),
+            Header::new("set-cookie", "p_skey_other=no; Path=/"),
+            Header::new("set-cookie", "gone=; Path=/"),
+            Header::new("x-other", "p_skey=not a cookie"),
+        ];
+        assert_eq!(cookie_set(&headers, "p_skey").as_deref(), Some("abc*1"));
+        assert_eq!(cookie_set(&headers, "gone"), None);
+        assert_eq!(cookie_set(&headers, "missing"), None);
     }
 
     #[test]

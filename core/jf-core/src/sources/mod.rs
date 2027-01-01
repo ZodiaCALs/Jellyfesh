@@ -52,7 +52,9 @@ pub(crate) use convert::{
     Answer, LIBRARY, http_source, library_answer, lyrics_format, ready, source_item, source_track,
     track_item, unplayable_reason,
 };
-pub(crate) use fetch::{agent as http_agent, image as fetch_image};
+pub(crate) use fetch::{
+    get as http_get, get_long as http_get_long, image as fetch_image, post_json as http_post_json,
+};
 
 /// The core's kind for a plugin item's kind.
 pub(crate) fn item_kind(kind: HostKind) -> crate::types::ItemKind {
@@ -412,17 +414,28 @@ impl Ctx {
             .map_or_else(|| plugin.to_owned(), |info| info.name)
     }
 
+    /// What a failed call says, in the person's language.
+    pub(crate) fn words(&self, plugin: &str, error: &CallError) -> String {
+        self.host.say(plugin, &error.to_string())
+    }
+
     /// Why a call failed, for people: a source that is busy or out of reach
-    /// by its name.
+    /// by its name, and why when that is something they can change (their
+    /// proxy, the network, the clock). In their language, as [`Ctx::words`].
     pub(crate) fn failure(&self, plugin: &str, error: &CallError) -> String {
-        match Hold::of(error) {
-            Some(Hold::Busy) => format!("{} is busy. Try again in a minute.", self.name(plugin)),
-            Some(Hold::Unreachable) => format!(
-                "{} can't be reached. Check your connection and try again.",
-                self.name(plugin)
-            ),
-            None => error.to_string(),
-        }
+        let name = self.name(plugin);
+        let text = match (Hold::of(error), error) {
+            (Some(Hold::Busy), _) => format!("{name} is busy. Try again in a minute."),
+            // Also what asking again does not mend, such as a network that blocks the service.
+            (_, CallError::Plugin(jf_plugin_host::PluginError::Network(why))) if jf_net::helps(why) => {
+                format!("{name} can't be reached: {}.", why.trim_end_matches('.'))
+            }
+            (Some(Hold::Unreachable), _) => {
+                format!("{name} can't be reached. Check your connection and try again.")
+            }
+            (None, _) => error.to_string(),
+        };
+        self.host.say(plugin, &text)
     }
 
     fn emit(&self, event: Event) {
@@ -1786,7 +1799,7 @@ impl Sources {
                     }
                     Err(error) => {
                         ctx.note(&error);
-                        (Vec::new(), None, Some(error.to_string()))
+                        (Vec::new(), None, Some(ctx.words(&plugin, &error)))
                     }
                 };
                 ctx.emit(Event::SearchPage(Arc::new(crate::types::SearchPage {
@@ -1999,7 +2012,7 @@ impl Sources {
                         NoStream {
                             text: match busy {
                                 true => ctx.failure(&plugin, &e),
-                                false => e.to_string(),
+                                false => ctx.words(&plugin, &e),
                             },
                             busy,
                         }
@@ -2144,7 +2157,7 @@ impl StreamResolver for Refresher {
         self.ctx
             .stream_of(&plugin, &jf_plugin_host::Cancel::new(), ask(), ask)
             .map(convert::http_source)
-            .map_err(|e| e.to_string())
+            .map_err(|e| self.ctx.words(&plugin, &e))
     }
 }
 
@@ -2191,18 +2204,24 @@ fn spawn_jobs(ctx: Arc<Ctx>, trust: TrustList) -> std::io::Result<Sender<Job>> {
                             Ok(()) => Ok(Done::LoggedOut { note: None }),
                             // Signed out here; the plugin could not tell the service.
                             Err(CallError::Plugin(error)) => Ok(Done::LoggedOut {
-                                note: Some(format!(
-                                    "Signed out of {}; the service said: {}",
-                                    ctx.name(&plugin),
-                                    jf_plugin_host::plugin_error_text(&error)
+                                note: Some(ctx.host.say(
+                                    &plugin,
+                                    &format!(
+                                        "Signed out of {}; the service said: {}",
+                                        ctx.name(&plugin),
+                                        jf_plugin_host::plugin_error_text(&error)
+                                    ),
                                 )),
                             }),
                             Err(e) if e.is_violation() => {
                                 ctx.note(&e);
                                 Ok(Done::LoggedOut {
-                                    note: Some(format!(
-                                        "Signed out of {}; the plugin failed: {e}",
-                                        ctx.name(&plugin)
+                                    note: Some(ctx.host.say(
+                                        &plugin,
+                                        &format!(
+                                            "Signed out of {}; the plugin failed: {e}",
+                                            ctx.name(&plugin)
+                                        ),
                                     )),
                                 })
                             }

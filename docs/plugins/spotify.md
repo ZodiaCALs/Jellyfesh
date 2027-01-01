@@ -132,6 +132,7 @@ at the latest; Jellyfesh then says "Sign in to Spotify again."
 | That is not a Client ID | Copy the 32 letters and digits from your app's settings. |
 | Port 29817 on this device is in use by another program … | Close that program (or a sign-in still waiting in another window) and try again. |
 | Spotify refused the sign-in / does not accept this Client ID | Check that the Redirect URI is exactly `http://127.0.0.1:29817/callback`, that your account is added as a user of the app, and the Client ID. |
+| Your browser reached Spotify, but Jellyfesh cannot … | Your browser goes through a proxy of its own (its settings, or an extension), which other programs do not see. Enter the same address under Settings › Sources › Proxy, Custom. |
 | Spotify Premium is needed to control playback. | Commands need Premium; browsing and searching do not. |
 | No Spotify device is active … | Open Spotify on one of your devices, or choose a device in Jellyfesh. |
 | Sign in to Spotify again. | Spotify ended the sign-in: it does after six months, or when access was revoked or the app removed. Sign in again. |

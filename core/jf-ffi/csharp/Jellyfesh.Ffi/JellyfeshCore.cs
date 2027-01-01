@@ -50,6 +50,20 @@ public interface SecretStore
     void Delete(string key);
 }
 
+/// <summary>
+/// Which proxies the system has, for the Proxy setting's System: implement it over
+/// HttpClient.DefaultProxy.GetProxy and pass it to <see cref="JellyfeshCore.SetSystemProxies"/>
+/// (jf-ffi's SystemProxies trait; docs/proxy.md). The answer depends on the address, because a proxy
+/// script (PAC) may send each another way. Called from the core's background threads, possibly
+/// from several at once; it may take a few seconds. An exception counts as no proxy.
+/// </summary>
+public interface SystemProxies
+{
+    /// <summary>The proxies for a scheme, a host and a port, in the order to try them:
+    /// http://host:port, https://host:port, socks5://host:port, or direct:// for none.</summary>
+    IReadOnlyList<string> ProxiesFor(string url);
+}
+
 /// <summary>A <see cref="SecretStore"/> call failed (jf-ffi's SecretStoreError).</summary>
 public sealed class SecretStoreException(string message) : Exception(message);
 
@@ -168,6 +182,24 @@ public sealed class JellyfeshCore : IDisposable
         }
     }
 
+    /// <summary>
+    /// How the core asks which proxies the system has for an address, while the Proxy setting is
+    /// System: call it once, right after the core starts, before anything is fetched
+    /// (docs/proxy.md).
+    /// </summary>
+    /// <exception cref="InvalidOperationException">It was called before, or the core is disposed.</exception>
+    public unsafe void SetSystemProxies(SystemProxies proxies)
+    {
+        ArgumentNullException.ThrowIfNull(proxies);
+        GCHandle box = GCHandle.Alloc(proxies);
+        if (!_handle.KeepSystemProxies(box))
+        {
+            box.Free();
+            throw new InvalidOperationException("the system's proxies are registered already");
+        }
+        Native.jf_core_set_system_proxies(_handle, &OnProxies, GCHandle.ToIntPtr(box));
+    }
+
     public IReadOnlyList<Album> Albums(uint offset, uint limit) =>
         Query(Native.jf_core_albums, Args(new PageArgs(offset, limit), InteropJsonContext.Default.PageArgs), JellyfeshJsonContext.Default.IReadOnlyListAlbum)!;
 
@@ -234,6 +266,12 @@ public sealed class JellyfeshCore : IDisposable
     public bool IsFavorite(TrackRef track) =>
         Query(Native.jf_core_is_favorite, Args(new TrackArgs(track), InteropJsonContext.Default.TrackArgs), JellyfeshJsonContext.Default.Boolean);
 
+    /// <summary>Whether each of these tracks is a favourite, in their order: for the rows of a page,
+    /// together with the page, and for the rows that show after the favourites changed. One call for
+    /// them all, not one for each row as it comes into view.</summary>
+    public IReadOnlyList<bool> FavoritesAmong(IReadOnlyList<TrackRef> tracks) =>
+        Query(Native.jf_core_favorites_among, Args(new TracksArgs(tracks), InteropJsonContext.Default.TracksArgs), JellyfeshJsonContext.Default.IReadOnlyListBoolean)!;
+
     /// <summary>A JPEG of the artwork with this hash at about sizePx, created on first use; null for an unknown hash.</summary>
     public string? ArtworkThumbnail(string hash, uint sizePx) =>
         Query(Native.jf_core_artwork_thumbnail, Args(new ThumbnailArgs(hash, sizePx), InteropJsonContext.Default.ThumbnailArgs), JellyfeshJsonContext.Default.String);
@@ -253,6 +291,12 @@ public sealed class JellyfeshCore : IDisposable
     public LibraryStats Stats() =>
         Query(Native.jf_core_stats, NoArguments, JellyfeshJsonContext.Default.LibraryStats)!;
 
+    /// <summary>When each part of the library last changed: what a list reads again after a
+    /// LibraryChanged event, and what it need not (a song played changes the plays alone).
+    /// Answered at once, never behind a query.</summary>
+    public LibraryRevisions LibraryRevisions() =>
+        Query(Native.jf_core_library_revisions, NoArguments, JellyfeshJsonContext.Default.LibraryRevisions)!;
+
     /// <summary>What the app's store says about Jellyfesh Pro, after the store glue verified it
     /// (StoreContext licences). Send it at start and on every change; the Pro slice follows.</summary>
     public void SetStoreEntitlement(StoreEntitlement entitlement) =>
@@ -263,10 +307,24 @@ public sealed class JellyfeshCore : IDisposable
     public string? LocalizedSettingsSchema(string plugin, string language) =>
         Query(Native.jf_core_localized_settings_schema, Args(new SchemaArgs(plugin, language), InteropJsonContext.Default.SchemaArgs), JellyfeshJsonContext.Default.String);
 
+    /// <summary>The language the person reads (zh-Hans, zh-TW, ja-JP): say it right after the start,
+    /// and again when they choose another. From then on what sources tell people (the steps of a
+    /// sign-in, why a song does not play, why a source cannot be reached) comes in it, where the
+    /// plugin or the core has words for it; English otherwise.</summary>
+    public void SetLanguage(string language) =>
+        Query(Native.jf_core_set_language, Args(new LanguageArgs(language), InteropJsonContext.Default.LanguageArgs), JellyfeshJsonContext.Default.String);
+
     /// <summary>A source picture (an ArtworkRef.Url) as a cached file fitted to about sizePx: the
     /// path when it is cached, else null while the core fetches it and an Event.Artwork follows.</summary>
     public string? SourceArtwork(string url, uint sizePx) =>
         Query(Native.jf_core_source_artwork, Args(new ArtworkArgs(url, sizePx), InteropJsonContext.Default.ArtworkArgs), JellyfeshJsonContext.Default.String);
+
+    /// <summary>Takes back a SourceArtwork request whose picture nothing that shows waits for any more
+    /// (its rows were scrolled past). True when it still waited its turn: it is not fetched, no
+    /// Event.Artwork comes for it, and it has to be asked for again. False when it is being fetched
+    /// or is done: its event comes as usual.</summary>
+    public bool ForgetSourceArtwork(string url, uint sizePx) =>
+        Query(Native.jf_core_forget_source_artwork, Args(new ArtworkArgs(url, sizePx), InteropJsonContext.Default.ArtworkArgs), JellyfeshJsonContext.Default.Boolean);
 
     /// <summary>The command a key press is for with the shortcut keys in force
     /// (LookSnapshot.Shortcuts, ADR-0052), or null when it is for none and stays the app's. Typing: a
@@ -358,6 +416,37 @@ public sealed class JellyfeshCore : IDisposable
     }
 
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static unsafe void OnProxies(
+        nint userData,
+        nint url,
+        delegate* unmanaged[Cdecl]<nint, nint, void> reply,
+        nint replyContext)
+    {
+        // Nothing may throw back into Rust: a failure is no answer, and the address has no proxy.
+        try
+        {
+            if (GCHandle.FromIntPtr(userData).Target is not SystemProxies proxies)
+            {
+                return;
+            }
+            IReadOnlyList<string> found = proxies.ProxiesFor(Marshal.PtrToStringUTF8(url) ?? "");
+            nint utf8 = Marshal.StringToCoTaskMemUTF8(JsonSerializer.Serialize(found, JellyfeshJsonContext.Default.IReadOnlyListString));
+            try
+            {
+                reply(replyContext, utf8);
+            }
+            finally
+            {
+                Marshal.FreeCoTaskMem(utf8);
+            }
+        }
+        catch (Exception e)
+        {
+            Trace.TraceWarning("the system's proxies could not be read: {0}", e.Message);
+        }
+    }
+
+    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static unsafe void OnEvent(nint userData, nint eventJson)
     {
         // Nothing may throw back into Rust: an exception here would end the process.
@@ -432,6 +521,13 @@ public static class JellyfeshMethods
     public static bool AddressIsLocal(string address) =>
         Results.Unwrap(
             Native.TakeString(Native.jf_address_is_local(JsonSerializer.Serialize(new AddressArgs(address), InteropJsonContext.Default.AddressArgs))),
+            JellyfeshJsonContext.Default.Boolean);
+
+    /// <summary>Whether address is one the Proxy setting can use (http://…, https://…, socks5://…, or
+    /// a server and its port alone), for the settings page to say so while it is typed.</summary>
+    public static bool ProxyAddressOk(string address) =>
+        Results.Unwrap(
+            Native.TakeString(Native.jf_proxy_address_ok(JsonSerializer.Serialize(new AddressArgs(address), InteropJsonContext.Default.AddressArgs))),
             JellyfeshJsonContext.Default.Boolean);
 
     /// <summary>What a download's file would be called with template (Settings › Downloads ›

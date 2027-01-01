@@ -139,11 +139,13 @@ pub fn read(bytes: &[u8], trust: &TrustList) -> Result<Package, HostError> {
         if Profile::for_api(manifest.api_version) < Profile::V1_2 {
             return Err(bad(format!("{name}: translations need api_version 1.2")));
         }
-        if manifest.settings_schema.is_none() {
+        // 1.8: the plugin's messages too, which need no settings.
+        let messages = manifest.api_version.minor >= 8;
+        if manifest.settings_schema.is_none() && !messages {
             return Err(bad(format!("{name}: there is no settings schema to translate")));
         }
         let text = std::str::from_utf8(contents).map_err(|_| bad(format!("{name} is not UTF-8")))?;
-        let translation = Translation::parse(language, text, &settings_schema)
+        let translation = Translation::parse_with(language, text, &settings_schema, messages)
             .map_err(|e| HostError::Manifest(format!("{name}: {e}")))?;
         translations.push(translation);
     }
@@ -567,6 +569,34 @@ schema = "settings.schema.json"
         assert_eq!(languages, ["ja", "zh-Hans"]);
         assert_eq!(package.translations[0].get("properties.glow.title"), Some("光彩"));
         assert_eq!(package.settings_schema.property("glow").unwrap().step, Some(0.1));
+    }
+
+    #[test]
+    fn messages_are_translated_from_1_8_on() {
+        let said = r#"{"messages.Scan with {app}.": "{app} で読み取ってください。"}"#;
+        let package = |api: &str, settings: bool| {
+            let manifest = MANIFEST_1_2.replace("api_version = \"1.2\"", &format!("api_version = {api:?}"));
+            let package = match settings {
+                true => builder_1_2().manifest(&manifest),
+                // A plugin without settings has messages too.
+                false => PackageBuilder::new()
+                    .manifest(&manifest.replace("[settings]\nschema = \"settings.schema.json\"\n", ""))
+                    .wasm(b"\0asm-not-really".to_vec()),
+            };
+            let bytes = package
+                .file("l10n/ja.json", said.as_bytes().to_vec())
+                .build()
+                .unwrap();
+            read(&bytes, &TrustList::builtin())
+        };
+        for settings in [true, false] {
+            let package = package("1.8", settings).unwrap();
+            assert_eq!(package.translations[0].messages().len(), 1);
+            assert_eq!(package.manifest.settings_schema.is_some(), settings);
+        }
+        let error = package("1.7", true).unwrap_err().to_string();
+        assert!(error.contains("need api_version 1.8"), "{error}");
+        assert!(package("1.7", false).is_err());
     }
 
     #[test]

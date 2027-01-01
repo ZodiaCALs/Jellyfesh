@@ -249,6 +249,7 @@ impl Actor {
     fn publish_shown(&mut self, before: &Settings) {
         let shown = self.shown_settings().into_owned();
         let hue_changed = shown.hue_source != before.hue_source;
+        let words_changed = shown.word_estimate != before.word_estimate;
         if shown != *before {
             let snapshot = Arc::new(shown);
             self.shared.update(|s| s.settings = snapshot.clone());
@@ -256,6 +257,9 @@ impl Actor {
         }
         if hue_changed {
             self.publish_theme(true);
+        }
+        if words_changed {
+            self.publish_lyrics();
         }
         self.refresh_shown_look();
     }

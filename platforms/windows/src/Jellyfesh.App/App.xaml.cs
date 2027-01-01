@@ -125,7 +125,7 @@ public partial class App : Application
     private static FfiCoreClient StartCore()
     {
         var (data, cache) = FfiCoreClient.DefaultFolders();
-        var plugins = BundledPlugins.Find(AppContext.BaseDirectory);
+        var plugins = BundledPlugins.Find(AppFolders.Home);
         AppLog.Write($"  data: {data}");
         AppLog.Write($"  cache: {cache}");
         AppLog.Write($"  bundled plugins: {plugins.Count}");

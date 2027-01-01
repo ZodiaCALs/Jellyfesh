@@ -16,7 +16,9 @@ to turn it on: [`docs/plugins/community-netease.md`](../../../docs/plugins/commu
 ## What it does
 
 * **Sign in** with the web player's QR code: scan it with the NetEase Cloud
-  Music app (the scan button on its home screen) and confirm on your phone.
+  Music app (the scan button on its home screen) and confirm on your phone. Or,
+  from 0.1.8, with **Paste Cookies**: sign in at music.163.com in a browser and
+  paste its session cookie, `MUSIC_U`.
 * **Search** songs, albums, artists and playlists.
 * **Library**: Liked Songs (from 0.1.7 in the order you liked them), My
   Playlists, Saved Playlists, Saved Albums
@@ -101,6 +103,12 @@ to turn it on: [`docs/plugins/community-netease.md`](../../../docs/plugins/commu
   come only if the web interface's own lyric answer carries them.
 * Reach any host but `music.163.com` (the API) and `*.music.126.net`
   (streams and pictures). A stream on any other host is refused.
+  `st.music.163.com` is on the list only so that the browser may open the page
+  of NetEase's own check; the plugin asks it for nothing.
+* Get past NetEase's checks. What NetEase wants checked, the person does on
+  NetEase's own page in their own browser, or the sign-in ends.
+* Look as if from another country (no forged `X-Real-IP` or
+  `X-Forwarded-For`), or undo the scrambled form of NetEase's search results.
 
 ## How it talks to NetEase
 
@@ -123,9 +131,10 @@ browser's `User-Agent`.
 
 | What | Endpoint (`/weapi…`) |
 | --- | --- |
-| QR sign-in | `/login/qrcode/unikey` (`type` 1), `/login/qrcode/client/login` (801 waiting, 802 scanned, 803 signed in, 800 expired), then `/nuser/account/get` |
+| QR sign-in | `/login/qrcode/unikey` (`type` 1), `/login/qrcode/client/login` (801 waiting, 802 scanned, 803 signed in, 800 expired, -462 NetEase's own check with the page in `data.url`), then `/nuser/account/get` |
+| Paste Cookies | `/nuser/account/get` with the pasted `MUSIC_U` and an empty `csrf_token` |
 | Sign out | `/logout` |
-| Search | `/cloudsearch/get/web` (`type` 1 songs, 10 albums, 100 artists, 1000 playlists) |
+| Search | `/cloudsearch/get/web` (`type` 1 songs, 10 albums, 100 artists, 1000 playlists); where its `result` is scrambled text, `POST https://music.163.com/api/search/get` (a plain form: `s`, `type`, `limit`, `offset`, `total`), then `/v3/song/detail` for the songs' rights and covers |
 | Liked songs | the playlist with `specialType` 5 in `/user/playlist`; for an account without one `/song/like/get` (ids, in no order) |
 | Own and saved playlists | `/user/playlist` (`trackUpdateTime` says when a playlist's songs changed) |
 | A playlist | `/v6/playlist/detail` (`n` 1000: all its `trackIds`, its first songs in `tracks` with their `privileges`), then `/v3/song/detail` for the others, at most 1,000 at a time |
@@ -179,6 +188,26 @@ cookies with every request, adds the chainId, and ends the sign-in with a
 clear message on 8821. Whether that is enough is not known until someone
 tries it against the live service.
 
+## Signing in from everywhere (research, December 2026)
+
+From the issue trackers of public clients, read for the protocol only:
+
+* **-462** ("请完成验证操作") may answer the key request or a poll, with a page of
+  `st.music.163.com/encrypt-pages` in `data.url`. After people had opened that
+  page and done what it asked, the same sign-in went on. So the plugin opens it
+  in the browser, once, and goes on asking.
+* **8821 and 8810** end the QR sign-in of clients like this one, however the
+  code is made, more often outside mainland China. The maintained clients read
+  for this have a second way for it: the `MUSIC_U` cookie of a browser that is
+  signed in, with an empty `csrf_token`.
+* **-460** goes with VPNs, data centres and foreign addresses, **10004** with
+  the account.
+* **Search** answers `{"abroad": true, "result": "<hex>"}` outside mainland
+  China. The older `api/search/get` is reported to answer in the clear (one
+  report says not always). A GPL-licensed client has code that undoes the
+  scrambling; none of it was taken, and ADR-0012 asks for a legal check before
+  writing one's own.
+
 ## What to check first
 
 In this order, against the live service with a real account (a free one and,
@@ -200,7 +229,10 @@ if possible, a VIP one), before anyone relies on the plugin:
    the chainId and the device cookies (`sDeviceId`, `_ntes_nuid`,
    `_ntes_nnid`, `WEVNSM`, `WNMCID`); and whether the official web page's
    `http://` payload (one client's finding) matters. NetEase may answer
-   8821 or -462 (a security check the plugin cannot show).
+   8821 (the plugin names Paste Cookies) or -462 (the plugin opens NetEase's
+   page: whether the sign-in goes on once the person is through).
+   **Paste Cookies**: whether `MUSIC_U` alone, copied from a browser, answers
+   `/nuser/account/get`, and the library after it, with an empty `csrf_token`.
 3. **Streams.** Whether the weapi stream endpoints still give URLs at all
    (the Jellyfesh sources report could not confirm it); the level names; that
    the URLs are on `*.music.126.net` and work over https (the plugin upgrades
@@ -210,9 +242,10 @@ if possible, a VIP one), before anyone relies on the plugin:
    `privilege` looks for it (`pl: 0`, `fee: 1`): listings rely on that. How a
    region-locked song looks: with `privilege.toast` it says "not in your
    region" (from 0.1.7, from public documentation), without it "unavailable".
-5. **Search** with all four `type`s and their result keys; from outside
-   mainland China NetEase may send scrambled results (`abroad: true`), which
-   the plugin reports as an error rather than decoding.
+5. **Search** with all four `type`s and their result keys. From outside
+   mainland China (`abroad: true`): whether `/api/search/get` answers in the
+   clear with the web player's cookies, in the older shape (`artists`, `album`,
+   `duration`); where it does not, the plugin says so.
 6. **The library calls**: `/v3/song/detail` with the `c` parameter (whether it
    gives 1,000 songs at once; if not, the plugin asks for a page's own),
    `/user/playlist` (`specialType` 5 for the liked songs, `trackUpdateTime`,
@@ -243,7 +276,7 @@ if possible, a VIP one), before anyone relies on the plugin:
 ## Tests
 
 `cargo test -p jf-community-netease`: 58 unit tests (among them the YRC golden
-cases in `tests/golden/yrc/`) and 54 integration tests
+cases in `tests/golden/yrc/`) and 62 integration tests
 that run the plugin's component in a real Jellyfesh plugin host, installed
 unsigned as a community plugin, against the mock in `tests/mock` (it opens
 every request, so a wrongly encoded one fails). The mock and its data are

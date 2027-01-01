@@ -12,7 +12,7 @@
 
   let { picking, onclose }: { picking: Picking; onclose: () => void } = $props();
   const app = useApp();
-  const playlists = $derived((void app.collections.revision, app.collections.playlists()));
+  const playlists = $derived((void app.collections.lists, app.collections.playlists()));
   let busy = $state(false);
 
   async function songs(): Promise<Saved[] | null> {

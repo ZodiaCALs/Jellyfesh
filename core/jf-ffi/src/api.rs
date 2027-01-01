@@ -32,9 +32,12 @@ pub struct JellyfeshCore {
     state: RwLock<State>,
     pump: Arc<EventPump>,
     pump_thread: Mutex<Option<JoinHandle<()>>>,
-    /// Runs once the core has shut down (the C ABI's secret store stops calling out then).
-    after_shutdown: Mutex<Option<Box<dyn FnOnce() + Send>>>,
+    /// Run once the core has shut down (the C ABI's callbacks are not called from then on).
+    after_shutdown: Mutex<Vec<AfterShutdown>>,
 }
+
+/// Something to do once the core has shut down.
+pub(crate) type AfterShutdown = Box<dyn FnOnce() + Send>;
 
 enum State {
     Running(Box<jf::Core>),
@@ -72,9 +75,17 @@ impl JellyfeshCore {
 
     /// Queues a command and returns its id; a failure comes back as `Event::CommandFailed` with
     /// that id. Returns 0 after `shutdown`.
-    pub fn send(&self, command: Command) -> u64 {
+    pub fn send(&self, mut command: Command) -> u64 {
         match &*read(&self.state) {
-            State::Running(core) => core.send(command.into()).0,
+            State::Running(core) => {
+                // An app that does not know the Proxy setting leaves it as it is.
+                if let Command::SetSettings { settings } | Command::TrySettings { settings } = &mut command
+                    && settings.proxy.is_none()
+                {
+                    settings.proxy = core.snapshot().settings.proxy.clone().conv();
+                }
+                core.send(command.into()).0
+            }
             State::ShutDown(_) => 0,
         }
     }
@@ -91,6 +102,16 @@ impl JellyfeshCore {
         self.query(|core| {
             core.register_external_player(&id, &name, Arc::new(crate::external::Foreign(player)))
         })
+    }
+
+    /// How the core asks the app which proxies the system has for an address, while the Proxy
+    /// setting is System: register it right after the core starts, before anything is fetched
+    /// (docs/proxy.md). Until then, and where the environment names proxies (`https_proxy`), those
+    /// count. The core stops asking once it is shut down.
+    pub fn set_system_proxies(&self, proxies: Arc<dyn crate::SystemProxies>) {
+        if let State::Running(core) = &*read(&self.state) {
+            core.set_system_proxies(Some(Arc::new(crate::proxies::Foreign(proxies))));
+        }
     }
 
     /// What the app's store says about Jellyfesh Pro, after the app's store glue verified it
@@ -112,6 +133,17 @@ impl JellyfeshCore {
         language: String,
     ) -> Result<Option<String>, CoreFfiError> {
         self.query(|core| Ok(core.localized_settings_schema(&plugin, &language)))
+    }
+
+    /// The language the person reads (a BCP 47 tag: `zh-Hans`, `zh-TW`, `ja-JP`): say it right
+    /// after the start, and again when they choose another. From then on what sources tell people
+    /// (the steps of a sign-in, why a song does not play, why a source cannot be reached) comes in
+    /// it, where the plugin or the core has words for it; English otherwise.
+    pub fn set_language(&self, language: String) -> Result<(), CoreFfiError> {
+        self.query(|core| {
+            core.set_language(&language);
+            Ok(())
+        })
     }
 
     /// The command a key press is for with the shortcut keys in force (`LookSnapshot.shortcuts`,
@@ -156,6 +188,14 @@ impl JellyfeshCore {
     /// otherwise `None` while the core fetches it, and an `Event.Artwork` follows.
     pub fn source_artwork(&self, url: String, size_px: u32) -> Result<Option<String>, CoreFfiError> {
         self.query(|core| Ok(core.source_artwork(&url, size_px)))
+    }
+
+    /// Takes back a `source_artwork` request whose picture nothing that shows waits for any more
+    /// (its rows were scrolled past). True when it still waited its turn: it is not fetched, no
+    /// `Event.Artwork` comes for it, and it has to be asked for again. False when it is being
+    /// fetched or is done: its event comes as usual.
+    pub fn forget_source_artwork(&self, url: String, size_px: u32) -> Result<bool, CoreFfiError> {
+        self.query(|core| Ok(core.forget_source_artwork(&url, size_px)))
     }
 
     /// Removes the player registered under `id`.
@@ -281,6 +321,14 @@ impl JellyfeshCore {
         self.query(|core| core.is_favorite(&track.into()))
     }
 
+    /// Whether each of these tracks is a favourite, in their order: for the rows of a page,
+    /// together with the page, and for the rows that show after the favourites changed. One call
+    /// for them all, not one for each row as it comes into view.
+    pub fn favorites_among(&self, tracks: Vec<TrackRef>) -> Result<Vec<bool>, CoreFfiError> {
+        let tracks: Vec<jf::TrackRef> = tracks.into_iter().map(Into::into).collect();
+        self.query(|core| core.favorites_among(&tracks))
+    }
+
     /// A square-fitted JPEG of the artwork with this content hash at about `size_px` (64, 128,
     /// 256, 512 or 1024), created on first use: its path, or `None` for an unknown hash.
     pub fn artwork_thumbnail(&self, hash: String, size_px: u32) -> Result<Option<String>, CoreFfiError> {
@@ -304,6 +352,13 @@ impl JellyfeshCore {
 
     pub fn stats(&self) -> Result<LibraryStats, CoreFfiError> {
         self.query(|core| core.stats())
+    }
+
+    /// When each part of the library last changed: what a list reads again after a
+    /// `LibraryChanged` event, and what it need not (a song played changes the plays alone).
+    /// Answered at once, never behind a query.
+    pub fn library_revisions(&self) -> Result<LibraryRevisions, CoreFfiError> {
+        self.query(|core| Ok(core.library_revisions()))
     }
 
     /// Saves the session, stops playback and the listener, and releases the listener. Further
@@ -331,7 +386,7 @@ impl JellyfeshCore {
         {
             let _ = handle.join();
         }
-        if let Some(after) = lock(&self.after_shutdown).take() {
+        for after in std::mem::take(&mut *lock(&self.after_shutdown)) {
             after();
         }
     }
@@ -377,7 +432,7 @@ impl JellyfeshCore {
     pub(crate) fn start(
         config: CoreConfig,
         secrets: Option<Arc<dyn SecretStore>>,
-        after_shutdown: Option<Box<dyn FnOnce() + Send>>,
+        after_shutdown: Option<AfterShutdown>,
     ) -> Result<Self, CoreFfiError> {
         let mut config = jf::Config::from(config);
         // whisper.cpp where this library was built with it (AI Lyrics on this device).
@@ -401,8 +456,20 @@ impl JellyfeshCore {
             state: RwLock::new(State::Running(Box::new(core))),
             pump,
             pump_thread: Mutex::new(Some(handle)),
-            after_shutdown: Mutex::new(after_shutdown),
+            after_shutdown: Mutex::new(after_shutdown.into_iter().collect()),
         })
+    }
+
+    /// Runs `after` once the core has shut down, or now if it has.
+    pub(crate) fn when_shut_down(&self, after: AfterShutdown) {
+        let state = read(&self.state);
+        match &*state {
+            State::Running(_) => lock(&self.after_shutdown).push(after),
+            State::ShutDown(_) => {
+                drop(state);
+                after();
+            }
+        }
     }
 
     /// Runs a query against the running core and converts its result.
@@ -462,6 +529,13 @@ impl EventPump {
 #[uniffi::export]
 pub fn output_devices() -> Result<Vec<DeviceInfo>, CoreFfiError> {
     Ok(jf::output_devices()?.conv())
+}
+
+/// Whether `address` is one the Proxy setting can use (`http://…`, `https://…`, `socks5://…`, or a
+/// server and its port alone), for the settings page to say so while it is typed.
+#[uniffi::export]
+pub fn proxy_address_ok(address: String) -> bool {
+    jf::proxy_address_ok(&address)
 }
 
 /// The extensions of the audio files Jellyfesh plays and its library scans, lowercase without

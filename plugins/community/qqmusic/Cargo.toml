@@ -2,7 +2,7 @@
 name = "jf-community-qqmusic"
 description = "QQ Music (Unofficial): a community source plugin for Jellyfesh, on the y.qq.com web player's endpoints. Not made or endorsed by Tencent."
 # The plugin's own version: keep it equal to `version` in manifest.toml.
-version = "0.1.4"
+version = "0.1.5"
 edition.workspace = true
 rust-version.workspace = true
 authors.workspace = true
@@ -26,9 +26,13 @@ jf-plugin-sdk.workspace = true
 jf-community-common.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+# QQ's sign-in code comes as a picture (src/qr.rs).
+png.workspace = true
 
 [dev-dependencies]
 jf-plugin-host.workspace = true
 jf-community-testsupport.workspace = true
 # The mock checks every request's signature (MD5).
 md-5.workspace = true
+# Codes to read, drawn by someone else.
+qrcode.workspace = true

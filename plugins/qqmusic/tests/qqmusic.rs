@@ -49,6 +49,12 @@ fn ids(page: &jf_plugin_host::ItemPage) -> Vec<String> {
     page.items.iter().map(|i| i.id.clone()).collect()
 }
 
+/// Everything the plugin tells people is there in every language (plugin API 1.8).
+#[test]
+fn what_it_says_is_in_every_language() {
+    check_words(Path::new(env!("CARGO_MANIFEST_DIR")), &["qmk-…"]);
+}
+
 #[test]
 fn signs_in_with_the_persons_own_key_checked_by_a_cheap_call() {
     let server = mock::start();
@@ -322,7 +328,7 @@ fn service_answers_map_to_the_hosts_errors() {
 fn the_published_package_reaches_only_qq_music() {
     let files = PluginFiles::read(crate_dir());
     let manifest = jf_plugin_host::manifest::parse(&files.manifest).unwrap();
-    assert_eq!(manifest.api_version.to_string(), "1.2");
+    assert_eq!(manifest.api_version.to_string(), "1.8");
     assert_eq!(manifest.version.to_string(), env!("CARGO_PKG_VERSION"));
     assert_eq!(manifest.max_rps, 2);
     let host = |host: &str| jf_plugin_host::manifest::AllowRule::Host {

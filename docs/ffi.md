@@ -171,6 +171,25 @@ From v0.1.2, busy sources (ADR-0053; `core-api.md`, "Whole lists"): one field,
 `CollectionLoadingUpdate.notice` (`ListNotice`: `Busy { service }`,
 `Unreachable { service }`, `Failed { service, error }`), none by default.
 
+From v0.2.0, the lyrics' menu, words one by one and movement (ADR-0056, ADR-0059; `core-api.md`, "The
+lyrics' look"): `Settings` loses `lyrics_size` and gains `lyrics_scale` (1.0), `lyrics_font` (none),
+`lyrics_weight` and `lyrics_colour` (none; Pro), `word_by_word`, `word_rise`, `word_grow` (on), `word_estimate` (off)
+and `animations` (`Animations`: `Lively`, `Calm`, `Off`; the enum has no default in Swift and Kotlin, so stand-ins name
+it); `LookSnapshot` gains `lyrics_typeface` (no default there either) and `lyrics_font_family`; `LyricTimeline` gains
+`word_held`, `LyricsSnapshot` `estimated`; `TrialChange` gains `LyricsFont`, `LyricsWeight`, `LyricsColour` and
+`WordByWord`. The type `LyricsSize` is gone; JSON from before, with `lyrics_size`, reads as 0.8, 1 or 1.2 in the core's own
+settings. `tests/contract/movement.json` is new: what each level of Animations comes to, and the two springs.
+
+From v0.2.0, the network and the language ([`proxy.md`](proxy.md), ADR-0055): `Settings.proxy`, `Command.SetProxyPassword`,
+`proxy_address_ok`; `set_system_proxies` with the foreign trait `SystemProxies` (`proxies_for(url)`; C ABI
+`jf_core_set_system_proxies`, C# `SetSystemProxies`), registered right after the core starts; and `set_language(language)` (C ABI
+`jf_core_set_language`, C# `SetLanguage`), at the start and after a change, with the language in use when the setting is System.
+
+From v0.2.0, long lists (`core-api.md`, "Long lists"): `library_revisions() -> LibraryRevisions { all, songs, playlists,
+favorites, plays }`, `favorites_among(tracks) -> [bool]` and `forget_source_artwork(url, size_px) -> bool` (C ABI
+`jf_core_library_revisions`, `jf_core_favorites_among` with `{"tracks"}`, `jf_core_forget_source_artwork` with `{"url",
+"size_px"}`; C# `LibraryRevisions`, `FavoritesAmong`, `ForgetSourceArtwork`).
+
 ## Names
 
 The shells code against these names; they follow the Rust ones.

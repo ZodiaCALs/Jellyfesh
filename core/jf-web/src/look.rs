@@ -5,7 +5,8 @@
 //! names, and the glass style and Now Playing backdrop the settings choose, which need Pro; and
 //! the vinyl record (ADR-0038 §4), which needs Pro but no plugin; and the mini player's window
 //! (ADR-0049); and the page's shortcut keys (ADR-0052), its own or the ones the plugin's settings
-//! choose. Lyrics have no glow (ADR-0038 §1). While looks are tried (ADR-0046), the tried
+//! choose; and the lyrics' own font, weight and colour (the last two Pro), which the settings
+//! choose (ADR-0059). Lyrics have no glow (ADR-0038 §1). While looks are tried (ADR-0046), the tried
 //! glass style and backdrop show without Pro. The page applies the resolved values.
 
 use jf_palette::{FluidMotion, FluidSpec, GlassRecipe, GlassStyle};
@@ -15,7 +16,7 @@ use jf_plugin_model::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::settings::{BackdropStyle, MiniPlayerSettings};
+use crate::settings::{self, BackdropStyle, MiniPlayerSettings};
 
 /// What the look is made from besides the plugin's answer: the page's settings and Pro.
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -37,6 +38,12 @@ pub struct LookInputs {
     pub vinyl: bool,
     /// Settings › Appearance › Mini Player.
     pub mini_player: MiniPlayerSettings,
+    /// The lyrics' font, as `WebSettings::lyrics_font` has it.
+    pub lyrics_font: Option<String>,
+    /// The lyrics' weight (Pro).
+    pub lyrics_weight: Option<settings::LyricsWeight>,
+    /// The colour of the words already sung (Pro).
+    pub lyrics_colour: Option<settings::LyricsColour>,
     /// Jellyfesh Pro is active.
     pub pro: bool,
     /// What a trial shows without Pro because it tries it (ADR-0046).
@@ -87,6 +94,10 @@ pub struct LookSnapshot {
     /// The page's shortcut keys (ADR-0052): every command it has, in the order to list them, with
     /// the keys it has now.
     pub shortcuts: Vec<Shortcut>,
+    /// The lyrics' typeface (ADR-0059): what the settings name, else the page's. For everyone.
+    pub lyrics_typeface: Typeface,
+    /// The lyrics' font family, the same way; `None` draws `lyrics_typeface`.
+    pub lyrics_font_family: Option<String>,
 }
 
 impl LookSnapshot {
@@ -116,6 +127,8 @@ impl LookSnapshot {
             vinyl: false,
             mini_window: MiniPlayerSettings::default().window(1.0, 1.0, false),
             shortcuts: shortcuts::resolve(Platform::Web, &ChosenShortcuts::default()),
+            lyrics_typeface: Typeface::System,
+            lyrics_font_family: None,
         }
     }
 }
@@ -153,12 +166,12 @@ pub fn resolve(look: Option<Look>, plugin: Option<&str>, inputs: &LookInputs) ->
         ..LookSnapshot::defaults()
     };
     let (Some(look), Some(plugin)) = (look, plugin) else {
-        return defaults;
+        return with_lyrics(defaults, inputs);
     };
     let look = jf_plugin_model::sanitize::look(look);
     let corner_scale = look.corner_scale.unwrap_or(defaults.corner_scale);
     let text_scale = look.text_scale.unwrap_or(defaults.text_scale);
-    LookSnapshot {
+    let resolved = LookSnapshot {
         corner_scale,
         glass: look.glass.unwrap_or(defaults.glass),
         aurora: look.aurora.unwrap_or(defaults.aurora),
@@ -181,7 +194,32 @@ pub fn resolve(look: Option<Look>, plugin: Option<&str>, inputs: &LookInputs) ->
         mini_window: inputs.mini_player.window(corner_scale, text_scale, inputs.pro),
         shortcuts: shortcuts::resolve(Platform::web(inputs.mac), &inputs.shortcuts),
         ..defaults
+    };
+    with_lyrics(resolved, inputs)
+}
+
+/// `look` with what the settings say of the lyrics (ADR-0059): their font, and while Pro is active
+/// or they are being tried their weight and colour.
+fn with_lyrics(mut look: LookSnapshot, inputs: &LookInputs) -> LookSnapshot {
+    (look.lyrics_typeface, look.lyrics_font_family) = match inputs.lyrics_font.as_deref() {
+        None => (look.typeface, look.font_family.clone()),
+        Some("system") => (Typeface::System, None),
+        Some("rounded") => (Typeface::Rounded, None),
+        Some("serif") => (Typeface::Serif, None),
+        Some("mono") => (Typeface::Mono, None),
+        Some(family) => (Typeface::System, Some(family.to_owned())),
+    };
+    if let Some(weight) = inputs.lyrics_weight
+        && (inputs.pro || inputs.unlocks.lyrics_weight)
+    {
+        look.lyrics_weight = weight.into();
     }
+    if let Some(colour) = inputs.lyrics_colour
+        && (inputs.pro || inputs.unlocks.lyrics_colour)
+    {
+        look.lyrics_highlight = colour.into();
+    }
+    look
 }
 
 /// Spacing × this for a density (docs/core-api.md "The look").
@@ -371,6 +409,7 @@ mod tests {
                 unlocks: crate::trial::Unlocks {
                     glass_style: true,
                     backdrop: false,
+                    ..Default::default()
                 },
                 ..inputs.clone()
             },

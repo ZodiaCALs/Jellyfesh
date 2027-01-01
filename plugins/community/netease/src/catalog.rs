@@ -2,7 +2,9 @@
 //!
 //! * Search: `weapi/cloudsearch/get/web` once per kind (`type` 1 songs, 10
 //!   albums, 100 artists, 1000 playlists). Songs come with the account's
-//!   privileges.
+//!   privileges. Outside mainland China its results come scrambled; then the
+//!   site's older search (`api/search/get`) is asked, whose songs are read
+//!   once more (`weapi/v3/song/detail`) for what the account may do with them.
 //! * Library: the account's playlists, its own and the ones it saved
 //!   (`weapi/user/playlist`); the liked songs, which are the playlist with
 //!   `specialType` 5 among them; the saved albums (`weapi/album/sublist`) and
@@ -33,7 +35,7 @@ use serde_json::value::RawValue;
 use crate::api;
 use crate::items::{self, Id};
 use crate::kept::{self, KeptAlbum, KeptMatch, KeptPlaylist, KeptSong, KeptStretch};
-use crate::model::{self, Album, Artist, Entries, Playlist, Privilege, Song};
+use crate::model::{self, Album, Artist, Entries, OlderSong, Playlist, Privilege, Song};
 
 /// The search kinds in the order results are listed, with NetEase's `type`.
 const KINDS: [(ItemKind, u32); 4] = [
@@ -50,9 +52,9 @@ const TRACKS: usize = 3;
 /// songs `v3/song/detail` gives at once.
 const BATCH: usize = 1000;
 
-/// What NetEase sends outside mainland China instead of search results.
-const SCRAMBLED_RESULTS: &str = "NetEase Cloud Music sent its search results in the scrambled form it uses outside \
-     mainland China, which this plugin does not read.";
+/// What NetEase sends outside mainland China instead of search results, from both searches.
+const SCRAMBLED_RESULTS: &str = "NetEase Cloud Music scrambles its search results outside mainland China, and this \
+     plugin does not read them.";
 
 /// Where a search continues: an offset per kind, or done.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -140,10 +142,10 @@ struct SearchAnswer {
     result: Option<Box<RawValue>>,
 }
 
-/// What a search found, of the one kind it asked for.
+/// What a search found, of the one kind it asked for. `S`: how it writes a song.
 #[derive(Debug, Default, Deserialize)]
-#[serde(default)]
-struct Found {
+#[serde(default, bound = "S: DeserializeOwned + Default")]
+struct Found<S = Song> {
     artists: Entries<Artist>,
     #[serde(rename = "artistCount", deserialize_with = "model::lenient_opt_i64")]
     artist_count: Option<i64>,
@@ -153,28 +155,70 @@ struct Found {
     playlists: Entries<Playlist>,
     #[serde(rename = "playlistCount", deserialize_with = "model::lenient_opt_i64")]
     playlist_count: Option<i64>,
-    songs: Entries<Song>,
+    songs: Entries<S>,
     #[serde(rename = "songCount", deserialize_with = "model::lenient_opt_i64")]
     song_count: Option<i64>,
 }
 
+impl SearchAnswer {
+    /// The lists found; `None` when they came scrambled.
+    fn found<S: DeserializeOwned + Default>(&self) -> Result<Option<Found<S>>> {
+        let result = self.result.as_deref().map_or("null", RawValue::get);
+        if result.starts_with('"') {
+            return Ok(None);
+        }
+        Ok(Some(
+            model::read::<Option<Found<S>>>(result.as_bytes())?.unwrap_or_default(),
+        ))
+    }
+}
+
 /// Searches for one kind.
 fn find(query: &str, kind: usize, count: u32, offset: usize, total: bool) -> Result<Found> {
-    let answer: SearchAnswer = api::call(
-        "/cloudsearch/get/web",
-        json!({
-            "s": query,
-            "type": KINDS[kind].1,
-            "limit": count,
-            "offset": offset,
-            "total": total,
-        }),
-    )?;
-    let result = answer.result.as_deref().map_or("null", RawValue::get);
-    if result.starts_with('"') {
-        return Err(PluginError::service(SCRAMBLED_RESULTS));
+    let kind = KINDS[kind].1;
+    if !kept::with(|store| store.older_search) {
+        let answer: SearchAnswer = api::call(
+            "/cloudsearch/get/web",
+            json!({ "s": query, "type": kind, "limit": count, "offset": offset, "total": total }),
+        )?;
+        if let Some(found) = answer.found()? {
+            return Ok(found);
+        }
+        jf_plugin_sdk::info!("NetEase scrambled its search results; asking its older search from now on");
+        kept::with(|store| store.older_search = true);
     }
-    Ok(model::read::<Option<Found>>(result.as_bytes())?.unwrap_or_default())
+    find_older(query, kind, count, offset, total)
+}
+
+/// Asks the site's older search, which has no scrambled form as far as public reports say. Its songs
+/// have the older shape and say nothing of what the account may do with them.
+fn find_older(query: &str, kind: u32, count: u32, offset: usize, total: bool) -> Result<Found> {
+    let answer: SearchAnswer = api::call_plain(
+        "/search/get",
+        &[
+            ("s", query),
+            ("type", &kind.to_string()),
+            ("limit", &count.to_string()),
+            ("offset", &offset.to_string()),
+            ("total", if total { "true" } else { "false" }),
+        ],
+    )?;
+    let Some(found) = answer.found::<OlderSong>()? else {
+        return Err(PluginError::service(SCRAMBLED_RESULTS));
+    };
+    Ok(Found {
+        artists: found.artists,
+        artist_count: found.artist_count,
+        albums: found.albums,
+        album_count: found.album_count,
+        playlists: found.playlists,
+        playlist_count: found.playlist_count,
+        songs: Entries {
+            given: found.songs.given,
+            list: found.songs.list.into_iter().map(Song::from).collect(),
+        },
+        song_count: found.song_count,
+    })
 }
 
 /// One kind's search answer: the items, how many entries the answer had,
@@ -202,11 +246,7 @@ fn search_kind(
             found.playlists.given,
             found.playlist_count,
         ),
-        _ => (
-            keep_songs(&found.songs.list, Entries::default()),
-            found.songs.given,
-            found.song_count,
-        ),
+        _ => (tracks(&found.songs.list)?, found.songs.given, found.song_count),
     };
     let mut items: Vec<Item> = items;
     items.truncate(count as usize);
@@ -706,9 +746,11 @@ pub fn find_song(item: &Item) -> Result<Option<Rc<KeptMatch>>> {
         duration_ms: song.dt.and_then(|d| u32::try_from(d).ok()),
     })
     .map(|(song, _)| {
+        // The older search names no pictures; the song's own details do.
+        let picture = song.al.as_ref().and_then(|a| a.pic_url.clone());
         Rc::new(KeptMatch {
             id: song.id,
-            picture: song.al.as_ref().and_then(|a| a.pic_url.clone()),
+            picture: picture.or_else(|| self::song(song.id).ok()?.picture.clone()),
         })
     });
     kept::with(|store| store.matches.put(key, now, best.clone()));

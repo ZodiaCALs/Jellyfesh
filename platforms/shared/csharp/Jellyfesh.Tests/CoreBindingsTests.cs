@@ -91,6 +91,8 @@ public sealed class CoreBindingsTests : IDisposable
         TrackRef favorite = refs[tracks.ToList().FindIndex(t => t.Title == favoriteTitle)];
         core.Send(new Command.SetFavorite(favorite, true));
         Poll(timeout, every, "the favourite", () => core.IsFavorite(favorite));
+        Assert.Equal(refs.Select(r => r.Equals(favorite)), core.FavoritesAmong(refs));
+        Assert.False(core.ForgetSourceArtwork("https://img.example.com/never-asked.jpg", 64));
         Assert.Equal(Strings(expect.GetProperty("favorite_titles")), core.Favorites(0, 50).Select(r => r.Title));
 
         // 6. Export.
@@ -261,6 +263,18 @@ public sealed class CoreBindingsTests : IDisposable
             "org.example.missing", "{}", ShortcutCommand.Like, new ShortcutChoice.Press(space)));
     }
 
+    /// <summary>The language the person reads (plugin API 1.8): taken while the core runs.</summary>
+    [Fact]
+    public void TheLanguageIsTaken()
+    {
+        using var core = new JellyfeshCore(new CoreConfig(
+            Path.Combine(_dir, "data"), Path.Combine(_dir, "cache"), new OutputKind.Null(false),
+            RestoreSession: false, PersistSession: false, WatchFolders: false));
+        core.SetLanguage("ja-JP");
+        core.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => core.SetLanguage("en"));
+    }
+
     /// <summary>The app's secret store: records each key asked for; every call throws when locked.</summary>
     private sealed class Keychain(bool locked) : SecretStore
     {
@@ -307,6 +321,46 @@ public sealed class CoreBindingsTests : IDisposable
         int asked = keychain.Asked.Count;
         Thread.Sleep(100);
         Assert.Equal(asked, keychain.Asked.Count);
+    }
+
+    /// <summary>The system's proxies: records each address asked for, and leads all of them to a proxy
+    /// that does not answer.</summary>
+    private sealed class DeadProxy : SystemProxies
+    {
+        public ConcurrentQueue<string> Asked { get; } = new();
+
+        public IReadOnlyList<string> ProxiesFor(string url)
+        {
+            Asked.Enqueue(url);
+            return ["http://127.0.0.1:9"];
+        }
+    }
+
+    [Fact]
+    public void TheSystemsProxiesAreAsked()
+    {
+        // Proxies named in the environment count before the system's, and .NET cannot take them from
+        // the library's own view of it.
+        string[] names = ["https_proxy", "HTTPS_PROXY", "http_proxy", "all_proxy", "ALL_PROXY"];
+        Assert.SkipWhen(names.Any(n => Environment.GetEnvironmentVariable(n) is not null), "this machine has proxies in its environment");
+        var proxies = new DeadProxy();
+        using var core = new JellyfeshCore(new CoreConfig(
+            Path.Combine(_dir, "data"), Path.Combine(_dir, "cache"), new OutputKind.Null(false),
+            RestoreSession: false, PersistSession: false, WatchFolders: false));
+        core.SetSystemProxies(proxies);
+        Assert.Throws<InvalidOperationException>(() => core.SetSystemProxies(proxies));
+        // A model's download starts only when asked for, so nothing goes out before.
+        core.Send(new Command.DownloadSpeechModel("tiny"));
+        string? Failure() => core.Snapshot().AiLyrics!.Models.Select(m => m.State).OfType<SpeechModelStatus.Failed>().FirstOrDefault()?.Message;
+        Poll(TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(20), "the download to fail", () => Failure() is not null);
+        Assert.Contains("the proxy 127.0.0.1:9 does not answer", Failure()!, StringComparison.Ordinal);
+        Assert.Equal(["https://huggingface.co/"], proxies.Asked);
+        core.Dispose();
+        Assert.Throws<InvalidOperationException>(() => core.SetSystemProxies(proxies));
+
+        Assert.True(JellyfeshMethods.ProxyAddressOk("127.0.0.1:7890"));
+        Assert.True(JellyfeshMethods.ProxyAddressOk("socks5://127.0.0.1:1080"));
+        Assert.False(JellyfeshMethods.ProxyAddressOk("ftp://127.0.0.1"));
     }
 
     private static OutputKind Output(JsonElement json) => json.GetProperty("type").GetString() switch

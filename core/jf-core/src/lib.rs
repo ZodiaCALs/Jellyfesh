@@ -36,6 +36,7 @@ mod network;
 pub mod paths;
 mod playlist_import;
 mod pro;
+mod proxy;
 mod quality;
 mod radio;
 mod remote;
@@ -61,10 +62,13 @@ pub use jf_engine::{
     TrackInfo, monotonic_now_ns,
 };
 pub use jf_library::{
-    Album, AlbumSort, Artist, LibraryStats, ScanProgress, ScanReport, SearchResults, Track, TrackQuery,
-    TrackSort,
+    Album, AlbumSort, Artist, LibraryRevisions, LibraryStats, ScanProgress, ScanReport, SearchResults, Track,
+    TrackQuery, TrackSort,
 };
 pub use jf_lyrics::{AuxKind, AuxTrack, Cursor, Line, LineKind, LyricDoc, LyricTimeline, Word};
+/// How the app tells the core which proxy the system has for an address
+/// ([`Core::set_system_proxies`]).
+pub use jf_net::SystemProxies;
 pub use jf_palette::{
     Appearance, FLUID_COLORS, FLUID_STOPS, Theme, fluid_offset, fluid_palette_for_hue, fluid_spec,
     glass_recipe,
@@ -77,6 +81,7 @@ pub use jf_plugin_host::{
 pub use jf_radio::Explore as RadioExplore;
 pub use jf_session::{HistoryEntry, RepeatMode, SourceTrack, TrackRef};
 pub use network::address_is_local;
+pub use proxy::proxy_address_ok;
 pub use timing::{DisplayClock, LyricsBar, lyrics_bar};
 pub use types::*;
 pub use waits::Waits;
@@ -114,6 +119,8 @@ pub struct Core {
     shared: Arc<Shared>,
     queries: Mutex<Library>,
     next_id: AtomicU64,
+    /// How this core's app answers for the system's proxies.
+    system_proxies: Mutex<Option<Arc<dyn SystemProxies>>>,
     thread: Option<JoinHandle<()>>,
 }
 
@@ -144,6 +151,7 @@ impl Core {
             shared,
             queries: Mutex::new(queries),
             next_id: AtomicU64::new(1),
+            system_proxies: Mutex::new(None),
             thread: Some(thread),
         })
     }
@@ -171,6 +179,16 @@ impl Core {
     /// The current state of every slice.
     pub fn snapshot(&self) -> Snapshot {
         self.shared.snapshot()
+    }
+
+    /// Whether the sound is off ([`Snapshot::muted`]), without a copy of the
+    /// other slices.
+    pub fn is_muted(&self) -> bool {
+        self.shared
+            .snapshot
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .muted
     }
 
     /// Registers a player the app provides (ADR-0018 item 5) under the
@@ -206,6 +224,24 @@ impl Core {
         let _ = self.tx.send(Msg::StoreEntitlement(entitlement));
     }
 
+    /// Which proxies the system has, for the Proxy setting's System
+    /// ([`ProxyMode::System`]): register it right after the start, before
+    /// anything is fetched. Without it (`None`), and where the environment
+    /// names proxies (`https_proxy`, …), those count. One set of proxies
+    /// serves the whole process: the one registered last, until the core it
+    /// was registered with ends.
+    pub fn set_system_proxies(&self, system: Option<Arc<dyn SystemProxies>>) {
+        let before = std::mem::replace(
+            &mut *self.system_proxies.lock().unwrap_or_else(|e| e.into_inner()),
+            system.clone(),
+        );
+        match (system, before) {
+            (Some(system), _) => jf_net::shared().set_system(Some(system)),
+            (None, Some(before)) => jf_net::shared().end_system(&before),
+            (None, None) => {}
+        }
+    }
+
     /// A plugin's settings schema in `language` (a BCP 47 tag: `zh-Hans`,
     /// `zh-TW`, `ja-JP`; English where the plugin has no translation), with
     /// the settings in the plugin's order (ADR-0020 §3). `None` when the
@@ -214,12 +250,31 @@ impl Core {
         self.shared.host()?.localized_settings_schema(plugin, language)
     }
 
+    /// The language the person reads (a BCP 47 tag: `zh-Hans`, `zh-TW`,
+    /// `ja-JP`): say it right after the start, and again when they choose
+    /// another. From then on what sources tell people (the steps of a sign-in,
+    /// why a song does not play, why a source cannot be reached) comes in it,
+    /// where the plugin or the core has words for it (plugin API 1.8); English
+    /// otherwise.
+    pub fn set_language(&self, language: &str) {
+        if let Some(host) = self.shared.host() {
+            host.set_language(language);
+        }
+    }
+
     /// The command a key press is for with the shortcut keys in force
     /// ([`LookSnapshot::shortcuts`], ADR-0052), or `None` when it is for none
     /// and stays the app's. While a text field has the focus (`typing`), only
     /// the keys that work there too count.
     pub fn shortcut_for(&self, press: &PressedKey, typing: bool) -> Option<ShortcutCommand> {
-        shortcuts::command_for(&self.snapshot().look.shortcuts, press, typing)
+        let look = self
+            .shared
+            .snapshot
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .look
+            .clone();
+        shortcuts::command_for(&look.shortcuts, press, typing)
     }
 
     /// The shortcut settings of `plugin` (`"format": "shortcut"`), for its
@@ -272,9 +327,21 @@ impl Core {
     /// through its plugin (the plugin's allowlist and the picture's headers)
     /// and an `Event::Artwork` follows with the path, or with `None` when it
     /// cannot be had. Cheap enough to call for every list row as it appears:
-    /// requests are deduplicated and fetched a few at a time.
+    /// requests are deduplicated and fetched a few at a time, the newest
+    /// first.
     pub fn source_artwork(&self, url: &str, size_px: u32) -> Option<std::path::PathBuf> {
         self.shared.source_artwork(url, size_px)
+    }
+
+    /// Takes back a [`Core::source_artwork`] request whose picture nothing
+    /// that shows waits for any more: the rows that asked were scrolled past.
+    /// True when it still waited its turn: it is not fetched, no
+    /// `Event::Artwork` comes for it, and it has to be asked for again. False
+    /// when it is being fetched or is done (its event comes as usual).
+    /// Without this, a fling through a source's long list downloads every
+    /// cover that went past.
+    pub fn forget_source_artwork(&self, url: &str, size_px: u32) -> bool {
+        self.shared.forget_source_artwork(url, size_px)
     }
 
     /// Removes the player registered under `id`; its tracks can no longer
@@ -335,6 +402,18 @@ impl Core {
         Ok(self.library()?.stats()?)
     }
 
+    /// When each part of the library last changed: what a list has to read
+    /// again after an [`Event::LibraryChanged`], and what it need not. A song
+    /// played changes the plays alone, a heart the favourites alone. Never
+    /// waits for a query.
+    pub fn library_revisions(&self) -> LibraryRevisions {
+        *self
+            .shared
+            .library_revisions
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+    }
+
     /// Library tracks to play for a search. A query that names an album
     /// exactly plays that album in disc and track order; one that names an
     /// artist plays their tracks album by album; anything else plays the
@@ -345,9 +424,9 @@ impl Core {
         let wanted = text.trim().to_lowercase();
         let all = |q: TrackQuery| -> Result<Vec<TrackRef>, CoreError> {
             Ok(library
-                .tracks(&q)?
+                .track_ids(&q)?
                 .into_iter()
-                .map(|t| TrackRef::Library(t.id))
+                .map(TrackRef::Library)
                 .collect())
         };
         if let Some(album) = results.albums.iter().find(|a| a.title.to_lowercase() == wanted) {
@@ -488,6 +567,15 @@ impl Core {
         Ok(self.library()?.is_favorite(&items::item_for(track))?)
     }
 
+    /// Whether each of these tracks is a favourite, in their order: for the
+    /// rows of a page (Songs, an album, search, a source's list), together
+    /// with the page, and for the rows that show after the favourites changed.
+    /// One call for them all, not one for each row as it comes into view.
+    pub fn favorites_among(&self, tracks: &[TrackRef]) -> Result<Vec<bool>, CoreError> {
+        let items: Vec<_> = tracks.iter().map(items::item_for).collect();
+        Ok(self.library()?.favorites_among(&items)?)
+    }
+
     /// A square-fitted JPEG of the artwork with this content hash, at about
     /// `size_px` (64, 128, 256, 512 or 1024), created on first use. `None`
     /// for an unknown hash.
@@ -513,6 +601,7 @@ impl Core {
     }
 
     fn stop(&mut self) {
+        self.set_system_proxies(None);
         let _ = self.tx.send(Msg::Shutdown);
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();

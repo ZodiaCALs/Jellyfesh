@@ -72,6 +72,18 @@ Playing's lyrics, the lyrics bar, the mini player and Desktop Lyrics.
 Places change only at the cursor's own breakpoints, so a view that wakes at
 `next_change` needs no timer for them.
 
+## Long notes and estimated words (v0.2.0)
+
+`LyricTimeline::word_held` marks the words that swell while they are sung (ADR-0059 §3): held for
+900 ms or more, and of at most 12 letters, 3 characters of Chinese or Japanese, or 4 syllables of Korean.
+
+`LyricDoc::with_estimated_words` gives a document whose lines have times but no words a guess of them (§4;
+`jf-lyrics`, `estimate.rs`): cut at spaces and between the characters of Chinese and Japanese, punctuation with the
+word it belongs to, so that the words put together are the line's text again; each gets a share of the line by its
+syllables (runs of vowels; a character; a kana, the small ones less), at most 520 ms a syllable. The core publishes
+it while Estimate the Words is on, with `LyricsSnapshot.estimated` set and no long notes; AI Lyrics, downloads and
+plugins get the document as it was found.
+
 ## Formats
 
 | Format | Coverage | Notes |

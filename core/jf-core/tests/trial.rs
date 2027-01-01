@@ -104,11 +104,7 @@ fn a_tried_look_shows_everywhere_and_undo_brings_the_saved_one_back() {
     assert_eq!((theme.hue, theme.from_artwork), (120.0, false));
 
     // Several changes make one trial.
-    try_looks(
-        &env,
-        |s| s.lyrics_size = jf_core::LyricsSize::Large,
-        |t| t.changes.len() == 4,
-    );
+    try_looks(&env, |s| s.lyrics_scale = 1.4, |t| t.changes.len() == 4);
     undo(&env);
     let saved = settings(&env);
     assert_eq!(saved, Settings::default(), "the saved settings again");

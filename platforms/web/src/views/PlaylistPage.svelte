@@ -17,9 +17,9 @@
 
   let { id }: { id: number } = $props();
   const app = useApp();
-  const playlist = $derived((void app.collections.revision, app.collections.playlist(id)));
+  const playlist = $derived((void app.collections.lists, app.collections.playlist(id)));
   const entries = $derived.by(() => {
-    void app.collections.revision;
+    void app.collections.lists;
     void app.library.revision;
     return app.collections.entries(id);
   });
