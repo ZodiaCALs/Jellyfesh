@@ -264,9 +264,9 @@ after Apple Music and Windows Media Player.
   settings kept in this browser and starts it. Nothing waits for it. A click
   ends it and reaches nothing under it, a key ends it and acts; with Reduce
   Motion the finished icon fades in and out; the guides open after it. Settings
-  › Appearance › Opening Animation turns it off for the next start, and plays it
-  once when turned on. Pages opened with `?e2e` have none unless the address also
-  has `&opening`.
+  › Appearance › Animations › Opening Animation turns it off for the next start,
+  and plays it once when turned on; with Animations Off there is none. Pages
+  opened with `?e2e` have none unless the address also has `&opening`.
 * **The player.** In windows 900 px wide and wider, the **player bar** floats
   at the bottom of the content column: 80 px high, Veil, 24 px corners. The
   artwork (56 px) and two lines open Now Playing; in the middle the transport
@@ -294,11 +294,8 @@ after Apple Music and Windows Media Player.
   card on phones): shuffle, previous, play, next, repeat, the seek bar with
   its times, the volume and More (Go to Album, Go to Artist, Open in
   {Service}). It has no device button: a browser decides where sound goes,
-  and Jellyfesh Web has no remote sessions. The artwork settles at 88 %
-  while paused and springs back when playing; play and pause morph into each
-  other; the backdrop crossfades between songs. As it opens, its
-  artwork grows out of the player's (a view transition; where a browser has
-  none, Now Playing rises and fades in); it closes sinking back.
+  and Jellyfesh Web has no remote sessions. The artwork rests at 88 % while
+  paused; the backdrop crossfades between songs.
 * **Lyrics** are 40 px bold at line height 1.18 where the pane is wide
   (`lyrics.line`; 28 px on phones) and move up in a cascade, each line 40 ms
   after the one above (`lyrics.stagger`). A line keeps its size, its line
@@ -317,6 +314,17 @@ after Apple Music and Windows Media Player.
   bottom 24 % of the pane; without it 240 ms, a sharp edge and 12 %. The line
   just left is drawn as it stood while it changes, so no word jumps. The lyrics
   bar, the mini player and Desktop Lyrics have the same edge.
+* **Words one by one** (v0.2.0, ADR-0059): with **Word by Word** a word fills
+  while it is sung, rises by 6 % of the text's size as it begins, and the
+  letters of a long note swell to 108 % and back, one after another. **Lyrics
+  Look** ("Aa", in Now Playing's top bar while the lyrics show) has their size,
+  font, weight and colour, these effects, and words estimated for lyrics with
+  times for lines only. Its menu is 320 px wide, under its button where that
+  leaves the lyrics free, else over the artwork beside them; on a phone it comes
+  from the lower edge and stays lower than a sheet, so the line being sung is in
+  sight. What is changed there shows at once and is kept; a weight or a colour
+  asks for Jellyfesh Pro. Settings › Appearance › Lyrics has the same rows as
+  looks to try.
 * **Library**: page titles at 48 px (`type.text-h1`) on wide windows; covers
   with 16 px corners (`artwork.radius-grid`) and `shadow-2`, four to a row on
   a 1280 px window, lifting 4 px with `shadow-3` on hover or keyboard focus
@@ -326,22 +334,16 @@ after Apple Music and Windows Media Player.
   glyph on hover, and the playing song has a level glyph that moves only
   while it plays. (The servers' plugins give no genre, so album pages show
   none.) Secondary text is `ink-70` or stronger.
-* **Motion** comes from Misty's tokens, with switches at the `switching` tokens
-  (ADR-0045): pages fade in and rise 8 px (180 ms), and the first rows and
-  covers of a list rise in one after another (16 ms apart, the first 8); an
-  album, artist or playlist opened from its cover grows out of it (a view
-  transition of 240 ms; elsewhere the page rises as usual); sheets and menus
-  grow from 96 % (180 ms); a pressed button sinks to 96 %, a circle to 92 %;
-  covers lift on hover; theme colours crossfade over 600 ms and a new song's
-  artwork crossfades in over the last; while loading, placeholders the shape of
-  what comes have a slow sheen; and while music plays the aurora drifts very
-  slowly (two minutes each way, a transform of its own layer), resting where it
-  is when the music stops. With the system's reduced-motion preference or
-  **Reduce Motion and Transparency**, nothing moves: what changes fades briefly,
-  the artwork keeps its size, lyrics jump and a line lights whole, lists appear
-  at once, the aurora and the sheen stand still and the level glyph stands
-  still. Pages keep where they were scrolled to: one opened anew starts at its
-  top, going back finds the one below as it was left.
+* **Movement** (v0.2.0, ADR-0056) is ui.md's table, in Settings › Appearance ›
+  Animations: **Lively**, **Calm** or **Off**; with the system's reduced-motion
+  preference or **Reduce Motion and Transparency** what changes only fades
+  briefly, the lyrics jump, a line lights whole, and the aurora, the sheen and
+  the level glyph stand still. "How things move", below, says how it is made.
+  While music plays the aurora drifts very slowly (two minutes each way, a
+  transform of its own layer), resting where it is when the music stops. Pages
+  keep where they were scrolled to: one opened anew starts at its top, going back
+  finds the one below as it was left, and pressing the place that shows brings it
+  to its top.
 * **Contrast** (WCAG AA) on the stronger field, checked with the core's
   themes for every tenth hue in both appearances, with the field sampled
   across a 1280 × 800 window as the page paints it and the glass at the
@@ -361,17 +363,20 @@ page's top (ADR-0046); the rows marked "at once" are kept as they are chosen:
 | Setting | Choices |
 | --- | --- |
 | Theme | System, Light, Dark, with small previews |
+| Animations | Lively, Calm, Off; Opening Animation, a switch; at once |
 | Accent Colour | Follow the Artwork; or one of ten swatches (hues 250, 210, 180, 150, 120, 60, 30, 0, 330, 290) or any hue on the Custom slider |
 | Transparency | Solid … Clear, 50 % by default (the glass tints' alpha, from the core's `glass_alpha`), with a live preview |
 | Reduce Motion and Transparency | Solid glass and no movement; at once |
 | Layout | Navigation: Sidebar, Top Bar, Icon Rail; Home: Shelves, Compact, with small pictures (Navigation only where a window can be wider than 760 px) |
 | Now Playing Backdrop | Artwork, Blurred Cover, Misty or Fluid (Pro), with previews |
-| Lyrics Size | Small, Medium, Large (0.8×, 1×, 1.2×) |
+| Lyrics Size | 60 % to 200 %, in steps of 5 |
+| Font | Same as the App, System, Rounded, Serif, Monospaced, or one of the device's |
+| Weight, Colour (Pro) | Regular to Heavy; the artwork's, the accent's, eight swatches or any other |
+| Word by Word | A switch, with Words Rise, Long Notes Grow and Estimate the Words |
 | Lyrics Alignment | Start, Centre |
 | Show Translations, Show Romanization, Gradual Change, Show Lyrics Bar | Switches |
 | Desktop Lyrics | A switch, where the browser has such windows; at once |
 | Mini Player | Layout, Size and Show Lyrics Line, where the browser has such windows; at once |
-| Opening Animation | A switch; at once |
 | Language | System, English, 简体中文, 繁體中文, 日本語; at once |
 
 The apps' app icon picker has no counterpart here: an installed web app
@@ -444,11 +449,14 @@ support for Ogg formats.
 
 A few touches need newer browsers and are simply left out by older ones:
 the theme crossfade needs `CSS.registerProperty` (Firefox 128, Safari 16.4;
-elsewhere colours change at once), the artwork growing into Now Playing
-needs view transitions (Chrome and Edge 111, Safari 18; elsewhere Now
-Playing rises and fades in), and so does a cover growing into its page (Firefox
-has them from 144), and the play and pause morph needs the CSS `d`
-property (not in Safari, which swaps the glyphs). Saving downloads into a
+elsewhere colours change at once, and the letters of a long note light
+together), the play and pause morph needs the CSS `d` property (not in Safari,
+which swaps the glyphs), and menus and sheets grow in where the browser has
+`@starting-style` and `transition-behavior` (Chrome and Edge 117, Safari 17.5,
+Firefox 129; elsewhere they are there at once). The springs are CSS `linear()`
+curves (Firefox 112, Safari 17.2; Misty's Fluid curve stands in). The lists the
+system draws keep their own movement, except where the page may draw them
+(Chrome and Edge 135). Saving downloads into a
 chosen folder needs the File System Access API's folder picker (Chrome and
 Edge 86+ on a computer); elsewhere downloads go to the browser's own
 downloads folder, without folders.
@@ -720,6 +728,132 @@ through the relay first.
     the apps' rules for where a cover goes (`jf_web::download_plan`).
 * Settings saved before read as the defaults (`WebSettings.downloads`).
 
+### What v0.2.0 adds
+
+* **Movement** and the **lyrics' menu**, as above and below.
+* **Language** (ADR-0055) stands in Settings › Appearance with a globe and the
+  word in English beside its own, and applies at once. What a plugin of API 1.8
+  tells people comes in that language too: the steps of a sign-in, why a song
+  does not play, and why something failed. The package's reader gives the page
+  its words (`PackageInfo.messages`), and `jf_web::Source` looks texts up in
+  them, then in the host's own (`jf_plugin_model::messages`).
+* No **Proxy** in Settings › Sources: a page's requests go the way the browser
+  sends them. No **On-Device Models** either: no model runs in the browser, so
+  the settings that choose one are left out of a plugin's form.
+* **Back** shows a source's page as it was left: what it loaded is kept with its
+  place in the history, and loads again only when the source itself changed.
+* **Accounts for Jellyfesh Pro** (ADR-0057, [accounts.md](accounts.md)). Settings ›
+  Extensions and the Pro sheet have **Sign In…** before Enter Code…. The sheet
+  (`AccountSheet.svelte`) signs in, makes an account, and where an account is
+  signed in on as many devices as it allows lists them, so that one of them goes
+  for this browser; **Your Account** (`YourAccountSheet.svelte`) has the devices,
+  another password, a code for an account without Pro, and the account's end. The
+  page makes a key of the password (`lib/state/proKey.ts`) and sends only that; a
+  password is in its field and nowhere else. `lib/proAccount.ts` has the words for
+  every state and refusal, as the tables of accounts.md.
+* **Long lists**, below.
+
+### How things move
+
+`src/lib/motion.ts` is the one place that says what each movement is: a `Plan`
+per level (`planFor`), a line for each row of [ui.md](ui.md)'s table, its numbers
+read from the design tokens. No view has a number of its own. Views ask in two
+ways:
+
+* **Styles**, for what the pointer, a press or a state moves: custom properties
+  (`--mv-…`, `movementCss`), which `Theme` writes into the page for the level in
+  force. Menus and sheets come in this way too (`@starting-style`).
+* **Scripts**, for what comes and goes: Web Animations of `translate`, `scale`
+  and `opacity`, started by `come`, `leaving` (Svelte's `out:`) and `turns`, from
+  where the thing is drawn at that moment, so a movement can turn round midway.
+
+There are no view transitions of the browser's. One holds the page's frames and
+its clicks while it runs, and the next one ends it with a jump; here the new view
+is there, and takes clicks and keys, in the frame after the click, whatever still
+moves over it.
+
+| Row of the table | Where |
+| --- | --- |
+| A place, a page from a row, Back | `App.svelte` (`arrives`, `departs`); the page that goes is set aside where it stood, inert, and cut at the player |
+| The mark of a place, a tab, a choice | `lib/tracks.ts` (`chosenInView`, `glides`) |
+| A cover into its page and back, the artwork into Now Playing and back | `lib/flight.ts`: a copy of the cover flies over the page, and the page's own shows when it has landed |
+| A section, a pane, a guide's page | `components/Turn.svelte`: the side is the order of the tabs |
+| A list or covers the first time; rows that glide, come and go | `lib/rows.ts` (`cascade`, `Rows`): where each row was drawn is noted before the list changes, and only rows in sight move |
+| A row dragged | `SongList.svelte`, `ItemList.svelte` |
+| A press, a cover pointed at | `controls.css`, `app.css`, `ItemCard.svelte` |
+| A heart, a tick; play and pause, switches | `HeartGlyph.svelte`, `pop`; `controls.css` |
+| Menus and small windows; sheets | `app.css` (`.popup`), `Sheet.svelte`, `lib/pull.ts` (a phone's, which follows the finger) |
+| A notice | `App.svelte` |
+| Now Playing's parts, the next song, paused | `NowPlaying.svelte`, `PlayerBar.svelte`, `Capsule.svelte` |
+| The mini player, Desktop Lyrics | `MiniPlayerView.svelte`, `DesktopLyrics.svelte` |
+| A bar, a count | `ProgressBar.svelte`, `GatheringNotice.svelte` |
+| What was loading | `Art.svelte`, the lists and shelves |
+| Colours | `lib/state/theme.svelte.ts`, over `dur-4`; the next song's artwork is read ahead, so its colours change once |
+
+What to mind:
+
+* What goes is out of everyone's way at once: `inert`, hidden from screen readers
+  and, for a page or a sheet, out of the layout. Svelte keeps a block that goes
+  and gives the same one back when it is asked for again meanwhile; a sheet
+  therefore leaves the page at once, and only its element is drawn a moment longer
+  over it (`sheetGoes`).
+* A movement is the compositor's: never animate a size, a shadow or a blur, and
+  never start one on a row while its list scrolls.
+* A picture at rest shows none of this. To look at a movement, hold the page's
+  clock and its animations (`Animation.setPlaybackRate` 0) and step both.
+
+**Words one by one** (`components/LyricWords.svelte`, `lib/drawing/wordLight.ts`).
+Every word is a box at all times, sung or not, so a row breaks the same before,
+while and after. The light is a second background layer that grows through the
+word, for as long as the word still has; the rise and the letters that swell are
+transforms. A word that is held is drawn letter by letter, each with the room and
+the kerning a canvas measured for it. Only the line being sung and the one just
+left are drawn in layers, and no script runs while a word is sung.
+
+### Long lists
+
+Songs, Albums, Artists, a source's likes, a playlist and Favourites draw only what
+is near the screen, from 60 songs or covers on (`lib/near.svelte.ts`; shorter lists
+are drawn whole, so the browser's own search finds all of them). The rest is room as
+high as it would be: every row of a list is as high as the others. So the scroll bar
+tells the truth from the first frame, and Back finds its place deep in a list.
+
+* `Near` says which rows are drawn: fewer than 6 left beyond an edge of the screen,
+  and it draws up to 14, as several at once cost the browser little more than one.
+  Where the scroll bar takes the list far from all of them, it draws what shows, and
+  the rest once the list stays. It learns the height of a row, and how many covers stand side by side, from what
+  is there, and keeps both for the next list of its kind.
+* The library's lists are read where they are looked at (`lib/pages.ts`, 100 items
+  a part, the last 24 parts kept), not all that was scrolled past.
+* `TrackRows.svelte` and `CardGrid.svelte` draw a list of one source,
+  `SongList.svelte` songs from anywhere, with handles where a hand may move them.
+* Nothing in a list moves of its own while it scrolls: a cover that loads then is
+  there at once.
+
+What a row costs was mostly style. A selector that asks every element what it holds
+(`:has()` without a class or a tag before it) makes the browser style the whole page
+again with each row that comes: name what is asked. The columns of a row ask the
+list for its width (`@container songs`), not each row for its own. A menu is made
+when it opens, and a cover's glass button has its blur only while it shows.
+
+The room is nothing the browser may hold on to (`.room`, `overflow-anchor: none`):
+it keeps what shows in its place as things above it change, and where only that room
+showed it carried the page to the list's end.
+
+`node tools/perf/web.mjs <dist> --only scroll` measures it. Processor time of the
+page's thread, and the frames that came late, before and after, with 50,000 songs
+(headless Chromium 153, four shared cores, other builds running):
+
+| | v0.1.2's lists | now |
+| --- | --- | --- |
+| Songs, 60 notches of the wheel | 731 ms, 25 of 178 late, the longest 83 ms | 470 ms, 3 of 177, 50 ms |
+| and 60 more | 856 ms, 5 of 178, 67 ms | 498 ms, 3 of 178, 33 ms |
+| Albums, 60 notches | 442 ms, 1 of 163 | 319 ms, 1 of 150 |
+| Favourites (500), 60 notches | 675 ms, none | 438 ms, none |
+| A playlist of 5,000, 60 notches | 839 ms, 23 of 179, 33 ms | 509 ms, 1 of 178, 33 ms |
+| the same by the scroll bar, to its end in 60 frames | 1,639 ms, 46 of 59, 100 ms | 808 ms, none |
+| Songs by the scroll bar | only as far as it was loaded | 743 ms for 3,800 songs, 3 of 59, 33 ms |
+
 ### How covers load
 
 A source's picture (the item's own, or the plugin's `artwork` answer for the
@@ -845,11 +979,12 @@ copied. Clearing the site's data in the browser removes all of it.
 
 ## Performance
 
-* First load, compressed: **1,095 KiB with gzip, 809 KiB with Brotli** (the
-  page, its script and styles, the core's WebAssembly, 890 KiB of it with
+* First load, compressed: **1,206 KiB with gzip, 888 KiB with Brotli** (the
+  page, its script and styles, the core's WebAssembly, 972 KiB of it with
   gzip, the manifest, icon and plugin list; `npm run build` prints the
-  table), measured with the v0.1.2 working copy (the page itself is 4 KiB of
-  it, with the opening animation written into it). The
+  table), measured with the v0.2.0 working copy (the page itself is 4 KiB of
+  it, with the opening animation written into it); v0.1.2's was 1,095 KiB and
+  809 KiB, 890 KiB of it the core's. The
   media worker (artwork colours, backdrops, tags), the plugin sandbox and the
   plugins load when first needed; translations load only for their language.
 * Nothing runs per frame unless something on screen moves, and what moves
@@ -862,14 +997,13 @@ copied. Clearing the site's data in the browser removes all of it.
   player bar or capsule is not drawn while Now Playing covers it. Paused,
   nothing runs: over 5 s the end-to-end test counts no animation frames, no
   DOM changes and no running animations, in the library and in Now Playing.
-* The lyrics cascade and the other movements animate `transform` and
-  `opacity` only; nothing animates a blur. Theme colours (a new song's
+* Movements animate transforms and `opacity` only ("How things move");
+  nothing animates a blur. Theme colours (a new song's
   artwork, another appearance or accent) crossfade as registered colour
   properties; the glass tints are set from Transparency only when it or the
   theme changes.
-* Lists render lazily (`content-visibility`, a windowed list for the queue,
-  pages loaded as the end comes into view) and covers load when visible.
-  Backdrops are baked once per song by the core (`jf-palette`), never
+* Long lists draw what is near the screen ("Long lists"), and covers load when
+  they are. Backdrops are baked once per song by the core (`jf-palette`), never
   blurred live; glass panels blur what is behind them with `backdrop-filter`.
   What that costs was measured with the content scrolling under the glass
   every frame for 4 s (Settings › Appearance at 1280 × 800, headless
@@ -937,8 +1071,12 @@ Tests:
   refusals), the cover loader, the transition scheduler on a fake clock, the translations, and
   the design's presentation math: device-pixel redraw steps, the glass tints
   for each transparency (with the core's real `glass_alpha`), the lyric inks
-  as opacities, the cascade's order, the motion curves read from the tokens
-  and the songs-and-minutes footer; item links and the remote-source refusal
+  as opacities, the cascade's order, the movement plan of each level against
+  `tests/contract/movement.json` and the tokens (`motion.test.ts`, with the
+  springs and when a pulled sheet goes), how rows are told apart
+  (`rows.test.ts`), how words light, rise and swell and where their letters
+  stand (`wordLight.test.ts`, `lyricPieces.test.ts`) and the songs-and-minutes
+  footer; item links and the remote-source refusal
   through the core's real exports; the age line of the sources' kept
   lists and the API 1.3 answers' conversion; a source's long list
   (`gather.test.ts`: its pages, the waits for a busy source on a fake clock, the
@@ -953,7 +1091,10 @@ Tests:
   pages (`pluginGuide.test.ts`) and the opening animation's parts
   (`opening.test.ts`);
   Pro codes (`pro.test.ts`: the status lines, Check Again and the offer to sign
-  in through the real rules on a fake clock); and the owner's control panel
+  in through the real rules on a fake clock) and accounts (`proAccount.test.ts`:
+  every line and refusal; `proAccounts.page.test.ts`: the key, what is posted and
+  what is kept); what plugins say in the person's language (`messages.test.ts`);
+  which rows of a long list are drawn, and lists read in parts (`near.test.ts`); and the owner's control panel
   (`proAdmin.test.ts`: `website/admin`'s codes, signatures and notes against
   the Rust golden vectors, the remembered token's seal and open (another
   key, a changed byte, Node's own HKDF and AES-GCM), and its GitHub client
@@ -991,7 +1132,11 @@ Tests:
   translation and a romanization, the pauses between lines, and clicks,
   taps, drags, selections and Enter on them; Gradual Change
   (`gradual.spec.ts`: no jump in a line's colours as they change, the soft
-  edge's place, the switch as a tried look, Reduce Motion); the page's layouts
+  edge's place, the switch as a tried look, Reduce Motion); the lyrics' menu and
+  words one by one (`lyrics-look.spec.ts`: where it opens, the keyboard, what is
+  kept and what asks for Pro, estimated words, how far a word rises and the
+  letters of a long note swell in four scripts, and for each level of
+  Animations); the page's layouts
   (`layouts.spec.ts`: the top bar as the window narrows, its search field, the
   icon rail, Compact Home); the mini player's window (`miniplayer.spec.ts`: each
   layout and size, its menu, a size dragged to); shortcut keys
@@ -1006,10 +1151,14 @@ Tests:
   sizes of phone); and API 1.1 (`links.spec.ts`): a plugin
   made from the Subsonic package with `[links]` offers Open in {Service} in
   search results and on its album page, and one with
-  `playback_mode = "remote"` is refused at install; motion (`motion.spec.ts`:
-  the aurora drifts only while music plays, lists rise in one after another,
-  a cover grows into its page, and Reduce Motion and Transparency stops all
-  of it; the `?e2e` page keeps the aurora still for the other tests); faster
+  `playback_mode = "remote"` is refused at install; movement (`motion.spec.ts`:
+  the aurora drifts only while music plays, lists come in one after another, a
+  cover flies into its page and back, a movement turns round from where it is and
+  holds up no click, and what Calm, Off and less movement asked for do; the
+  `?e2e` page keeps the aurora still for the other tests); long lists
+  (`long-lists.spec.ts`: as high as they are at once, what is drawn of them, the
+  scroll bar and the keyboard to their end, Back to the place and the card that
+  was opened, another order, and how long a playlist says it is); faster
   switching (`switching.spec.ts`, ADR-0045): each place arrives within 1.5 s
   and Now Playing opens and closes within 2 s, measured in the page and
   printed, with the entrance's length and the cascade's end checked
@@ -1026,7 +1175,11 @@ Tests:
   Each Group, Sort Playlist and Clear Sorting Results; Pro codes
   (`pro.spec.ts`, against the mock code list): a code refused and one
   accepted, every visit's check (removed, listed again, a list that can't be
-  read, Check Again), the switch off and Remove Code; and the owner's
+  read, Check Again), the switch off and Remove Code; accounts
+  (`accounts.spec.ts`, against a stand-in for the Pro server,
+  `tests/mock/proaccounts.mjs`): signing in and every way it fails, too many
+  devices, making an account with and without a code, Your Account, and the sheets
+  on a phone in every language; and the owner's
   control panel (`admin*.spec.ts`, `website/` served as Pages serves it,
   against stand-ins for GitHub's API and the Pro server, `admin-fakes.ts`):
   the first code making the branch, adding, checking and removing codes,

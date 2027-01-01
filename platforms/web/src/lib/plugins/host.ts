@@ -231,7 +231,8 @@ export class Plugin {
   private secrets: [string, string][] = [];
   /** The cookie jar of this visit (jf_web_sandbox.CookieJar JSON), for requests through the relay. */
   private cookies: string | null = null;
-  private source: InstanceType<Jf['Source']> | null = null;
+  /** Its rules and its voice, for checking its answers and for a sign-in; null until its package was read. */
+  source: InstanceType<Jf['Source']> | null = null;
   /** Capabilities the plugin reported but its manifest does not declare (an install refuses it). */
   undeclared: string[] = [];
   /** Object URLs of an installed plugin's files, made on its first start. */
@@ -433,6 +434,17 @@ export class Plugin {
       JSON.stringify(this.info.content_policy),
       JSON.stringify(this.info.links ?? null),
     );
+    this.speak();
+  }
+
+  /** What it and the host say comes in the app's language from now on, where there are words for it (API 1.8). */
+  speak() {
+    this.source?.speak(JSON.stringify(this.info?.messages ?? {}), this.host.language);
+  }
+
+  /** What it said, in the app's language, or as it is. */
+  say(text: string): string {
+    return this.source?.say(text) ?? text;
   }
 
   private receive(message: FromWorker) {
@@ -1089,6 +1101,8 @@ export class PluginHost {
   private warningAccepted = false;
   /** The relay the person set up in Settings › Sources › Relay, or null. */
   relay: RelayConfig | null = null;
+  /** The language plugins speak to the person in, where they have words for it (API 1.8). */
+  language = 'en';
   private remembered = new Set<string>();
   private listeners = new Set<() => void>();
   /** The ids the app bundles. */
@@ -1100,6 +1114,13 @@ export class PluginHost {
     readonly jf: Jf,
     readonly store: Store,
   ) {}
+
+  /** The app's language changed: what plugins say comes in it from now on. */
+  speak(language: string) {
+    if (language === this.language) return;
+    this.language = language;
+    for (const plugin of this.plugins) plugin.speak();
+  }
 
   /**
    * Loads plugins/index.json, the plugins installed from files and each plugin's stored state;

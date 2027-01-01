@@ -4,6 +4,7 @@
   // opens the artist), the year and song count, then Play (the page's accent fill) and Shuffle
   // (glass); the songs, numbered on an album; and a footer, "12 songs, 48 minutes". The plugins
   // give no genre, so none is shown.
+  import { untrack } from 'svelte';
   import Art from '../components/Art.svelte';
   import Icon from '../components/Icon.svelte';
   import ItemList from '../components/ItemList.svelte';
@@ -24,9 +25,13 @@
   let { plugin, item, songsListed = true }: { plugin: string; item: Item; songsListed?: boolean } = $props();
   const app = useApp();
 
-  let items = $state.raw<Item[]>([]);
-  let next = $state<string | null>(null);
-  let loading = $state(true);
+  // Back on this page, it is as it was left (src/lib/state/nav.svelte.ts, `keep`).
+  const route = app.nav.route;
+  const mark = $derived(app.sources.mark(plugin));
+  const left = untrack(() => app.nav.kept<{ items: Item[]; next: string | null }>(route, mark));
+  let items = $state.raw<Item[]>(left?.items ?? []);
+  let next = $state<string | null>(left?.next ?? null);
+  let loading = $state(left === null);
   let error = $state<string | null>(null);
   let generation = 0;
 
@@ -85,14 +90,22 @@
     }
   }
 
+  let asLeft = left !== null;
   $effect(() => {
     void item;
-    void app.sources.revision;
+    void mark;
     void app.library.revision;
+    if (asLeft && plugin !== LIBRARY) {
+      asLeft = false;
+      return;
+    }
     generation += 1;
     items = [];
     next = null;
     void load(null);
+  });
+  $effect(() => {
+    if (!loading && !error && plugin !== LIBRARY) app.nav.keep(route, mark, { items, next });
   });
 
   const tracks = $derived(items.filter((i) => i.kind === 'Track'));

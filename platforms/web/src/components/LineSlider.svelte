@@ -63,7 +63,7 @@
   style:--thumb={thumb}
 >
   <span class="line"><span class="played"></span></span>
-  <span class="thumb"></span>
+  <span class="rail"><span class="thumb"></span></span>
   <input
     type="range"
     {id}
@@ -117,6 +117,15 @@
     background: var(--jf-ink-90);
     translate: calc((var(--fraction) - 1) * 100%) 0;
   }
+  /* Changed from elsewhere (a preset, the wheel, a key), the value runs to its new place; held, it is under
+     the pointer. */
+  .played,
+  .rail {
+    transition: translate var(--mv-value);
+  }
+  .slider:has(input:active) :is(.played, .rail) {
+    transition: none;
+  }
   /* A gradient track is thicker, so its colours show, and keeps its thickness. */
   .slider.gradient {
     --fixed-line: var(--jf-player-scrubber-track-drag);
@@ -127,10 +136,17 @@
   .gradient .played {
     display: none;
   }
+  /* As long as the line; its end, where the thumb is, is the value. */
+  .rail {
+    position: absolute;
+    inset: 0;
+    translate: calc((var(--fraction) - 1) * 100%) 0;
+    pointer-events: none;
+  }
   .thumb {
     position: absolute;
     top: 50%;
-    left: calc(var(--fraction) * 100%);
+    left: 100%;
     width: var(--jf-player-scrubber-thumb);
     height: var(--jf-player-scrubber-thumb);
     translate: -50% -50%;
@@ -140,11 +156,11 @@
       0 0 0 2px var(--jf-glass-edge),
       var(--jf-elevation-shadow-1);
     opacity: 0;
-    scale: 0.5;
+    scale: var(--mv-button);
     pointer-events: none;
     transition:
       opacity var(--jf-motion-dur-1) var(--jf-motion-ease-fluid),
-      scale var(--jf-motion-dur-1) var(--jf-motion-ease-fluid);
+      scale var(--mv-hover);
   }
   .slider:not(.disabled):hover,
   .slider:has(input:focus-visible) {
@@ -179,8 +195,11 @@
   .vertical .played {
     translate: 0 calc((1 - var(--fraction)) * 100%);
   }
+  .vertical .rail {
+    translate: 0 calc(var(--fraction) * -100%);
+  }
   .vertical .thumb {
-    top: calc((1 - var(--fraction)) * 100%);
+    top: 100%;
     left: 50%;
   }
   .vertical input {

@@ -86,6 +86,36 @@ describe('covers', () => {
     expect((await answers[0])?.url).toBe('https://cdn.example/a.jpg');
   });
 
+  it('asks for none whose row is gone when its turn comes, and for it again when the row is back', async () => {
+    const asked: string[] = [];
+    let go = () => {};
+    const held = new Promise<void>((done) => (go = done));
+    const fake = {
+      id: 'org.example.music',
+      state: { account: 'demo' },
+      blocked: null,
+      declares: () => true,
+      artwork: async (item: Item) => {
+        asked.push(item.id);
+        await held;
+        return image(`https://cdn.example/${item.id}.jpg`);
+      },
+    } as unknown as Plugin;
+    const artworks = new Artworks();
+    const gone = new Set<string>();
+    const ref = (id: string) => artworks.ref(fake, { ...ITEM, id }, 96, () => !gone.has(id));
+    const answers = ['a', 'b', 'c', 'd'].map(ref);
+    // "c" scrolls past; "d" too, but another row shows the same album.
+    gone.add('c').add('d');
+    const again = artworks.ref(fake, { ...ITEM, id: 'd' }, 96);
+    go();
+    expect(await Promise.all(answers)).toMatchObject([{ url: 'https://cdn.example/a.jpg' }, { url: 'https://cdn.example/b.jpg' }, null, { url: 'https://cdn.example/d.jpg' }]);
+    expect((await again)?.url).toBe('https://cdn.example/d.jpg');
+    expect(asked.sort()).toEqual(['a', 'b', 'd']);
+    gone.clear();
+    expect((await ref('c'))?.url).toBe('https://cdn.example/c.jpg');
+  });
+
   it('uses the item’s own picture when it is large enough', async () => {
     const { plugin: p, calls } = plugin(async () => image('https://cdn.example/big.jpg'));
     const own = { ...ITEM, artwork: image('https://cdn.example/own.jpg', [], 600) };

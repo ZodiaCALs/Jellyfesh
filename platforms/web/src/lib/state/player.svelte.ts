@@ -14,6 +14,7 @@ import type {
   FinishedPlay,
   Item,
   Lyrics,
+  LyricTiming,
   NewEntry,
   PreviousAction,
   Quality,
@@ -33,7 +34,7 @@ import type { Plan } from '../audio/scheduler';
 import { prepareStream } from '../audio/streams';
 import { monotonicNowNs, type PlaybackAnchor } from '../drawing/displayClock';
 import { t } from '../i18n/index.svelte';
-import { untilEnd } from '../nowPlaying';
+import { estimated, untilEnd } from '../nowPlaying';
 import type { Plugin } from '../plugins/host';
 import type { Artworks } from './artwork';
 import type { Files } from './files';
@@ -55,12 +56,12 @@ interface Resolved {
   release(): void;
 }
 
-export type LyricsState =
-  | { status: 'none' }
-  | { status: 'loading' }
-  | { status: 'missing' }
-  /** `made`: AI Lyrics made them, with this engine ("Made by AI Lyrics · {engine}"). */
-  | { status: 'ready'; lyrics: Lyrics; made?: string };
+/** The lyrics found for a song. `made`: AI Lyrics made them, with this engine ("Made by AI Lyrics · {engine}"). */
+type FoundLyrics = { status: 'none' } | { status: 'loading' } | { status: 'missing' } | { status: 'ready'; lyrics: Lyrics; made?: string };
+
+/** What the lyrics' views draw. `timing`: what has times in the lyrics as they were found, also while their
+ *  words are estimated. */
+export type LyricsState = Exclude<FoundLyrics, { status: 'ready' }> | (Extract<FoundLyrics, { status: 'ready' }> & { timing: LyricTiming });
 
 const QUEUE_KEY = 'jf.queue';
 const PLAYBACK_KEY = 'jf.playback';
@@ -126,6 +127,9 @@ function write(key: string, value: unknown) {
 export class Player {
   queue = $state.raw<QueueSnapshot>(EMPTY);
   current = $state.raw<Row | null>(null);
+  /** Which side the song playing came from: 1 from further on in the queue, -1 from before (Previous), for its
+   *  movement (docs/ui.md, "Movement"). */
+  way: 1 | -1 = 1;
   /** Playing, or about to (the person has not paused). */
   playing = $state(false);
   /** Resolving or buffering. */
@@ -135,12 +139,18 @@ export class Player {
   volume = $state(1);
   muted = $state(false);
   /** The lyrics found for the song playing. */
-  private found = $state.raw<LyricsState>({ status: 'none' });
+  private found = $state.raw<FoundLyrics>({ status: 'none' });
+  /** Estimate the Words is on (ADR-0059 §4). */
+  private estimates = $state(false);
   /** The same with the timeline of a song of this length, once it is known: the pause after the last
-   *  line ends with the song (docs/lyrics-model.md, "The current line"). */
-  readonly lyrics = $derived.by((): LyricsState =>
-    this.found.status === 'ready' ? { ...this.found, lyrics: untilEnd(this.jf, this.found.lyrics, this.durationMs) } : this.found,
-  );
+   *  line ends with the song (docs/lyrics-model.md, "The current line"); and with their words estimated, where
+   *  that is wanted and only the lines have times. */
+  readonly lyrics = $derived.by((): LyricsState => {
+    const found = this.found;
+    if (found.status !== 'ready') return found;
+    const guess = this.estimates ? estimated(this.jf, found.lyrics, this.durationMs) : null;
+    return { ...found, timing: found.lyrics.doc.timing, lyrics: guess ?? untilEnd(this.jf, found.lyrics, this.durationMs) };
+  });
   /** The last problem, for the banner. */
   problem = $state<string | null>(null);
   /** The person must press play (autoplay policy, or a restored queue). */
@@ -159,6 +169,8 @@ export class Player {
   private resumeAt: number | null = null;
   private resolved = new Map<number, Resolved>();
   private resolving = new Map<number, Promise<Resolved>>();
+  /** The entry whose artwork was asked for before its turn. */
+  private prepared: number | null = null;
   private generation = 0;
   private failures = 0;
   private overlapping = false;
@@ -177,6 +189,7 @@ export class Player {
     private readonly artworks: Artworks,
     private settings: WebSettings,
   ) {
+    this.estimates = settings.word_by_word && settings.word_estimate;
     this.engine = new AudioEngine(
       {
         started: (uid, durationMs) => this.onStarted(uid, durationMs),
@@ -260,6 +273,7 @@ export class Player {
   applySettings(settings: WebSettings) {
     const before = this.settings;
     this.settings = settings;
+    this.estimates = settings.word_by_word && settings.word_estimate;
     this.engine.setEq(settings.eq);
     for (const [uid, resolved] of this.resolved) {
       resolved.gain = this.core.replaygain_scale(JSON.stringify(resolved.replaygain));
@@ -488,7 +502,7 @@ export class Player {
       return;
     }
     this.endPlay(false);
-    void this.startRow(action.row, 0, !this.playing && this.loaded);
+    void this.startRow(action.row, 0, !this.playing && this.loaded, -1);
   }
 
   seek(positionMs: number) {
@@ -504,8 +518,9 @@ export class Player {
   jumpTo(uid: number) {
     this.engine.ensureContext();
     this.endPlay(false);
+    const from = this.queue.position;
     const row = this.parse<Row | null>(this.core.jump_to(uid));
-    if (row) void this.startRow(row, 0, false);
+    if (row) void this.startRow(row, 0, false, (this.snapshot().position ?? 0) < (from ?? 0) ? -1 : 1);
   }
 
   remove(uid: number) {
@@ -625,8 +640,9 @@ export class Player {
   }
 
   /** Shows `row` as the current entry: views, lyrics, artwork, Media Session. */
-  private show(row: Row, positionMs: number) {
+  private show(row: Row, positionMs: number, way: 1 | -1 = 1) {
     const changed = this.current?.uid !== row.uid;
+    if (changed) this.way = way;
     this.current = row;
     this.queue = this.snapshot();
     if (changed) {
@@ -662,10 +678,10 @@ export class Player {
     if (play) this.onPlayed?.(play);
   }
 
-  private async startRow(row: Row, positionMs: number, paused: boolean) {
+  private async startRow(row: Row, positionMs: number, paused: boolean, way: 1 | -1 = 1) {
     const generation = ++this.generation;
     this.note(`start ${row.uid} at ${Math.round(positionMs)}${paused ? ' paused' : ''} (playing ${this.playing})`);
-    this.show(row, positionMs);
+    this.show(row, positionMs, way);
     this.playing = !paused;
     this.loading = !paused;
     this.problem = null;
@@ -712,6 +728,11 @@ export class Player {
     const plan: Plan =
       transition.kind === 'crossfade' ? { kind: 'crossfade', overlapMs: transition.overlap_ms } : { kind: 'gapless' };
     this.engine.arm(next.uid, resolved.media, resolved.gain, plan);
+    // Its artwork is there when it starts, and comes with its names.
+    if (this.prepared === next.uid) return;
+    this.prepared = next.uid;
+    const artwork = await this.artworkOf(next).catch(() => null);
+    if (artwork && generation === this.generation) this.theme.prepare(artwork);
   }
 
   /** The bytes of `row`'s audio, as the browser plays it (AI Lyrics decodes them). */
@@ -1018,19 +1039,22 @@ export class Player {
     else this.found = own ? { status: 'ready', lyrics: own } : { status: 'missing' };
   }
 
-  private async loadArtwork(row: Row) {
-    let source: ArtworkSource | null = null;
+  /** Where a song's artwork is to be had. */
+  private async artworkOf(row: Row): Promise<ArtworkSource | null> {
     if (row.kind === 'file') {
       const meta = this.parse<FileMeta | null>(this.core.file_of(row.uid));
       const dropped = meta ? await this.files.open(meta.id).catch(() => undefined) : undefined;
-      if (dropped?.cover) source = { kind: 'bytes', key: `file:${dropped.id}`, bytes: dropped.cover.bytes, mime: dropped.cover.mime };
-    } else {
-      const found = this.sourceItem(row);
-      if (found) {
-        const image = await this.artworks.ref(found.plugin, found.item, NOW_PLAYING_ART);
-        if (image) source = { kind: 'remote', key: `${found.plugin.id}:${image.url}`, image, relay: found.plugin.relay };
-      }
+      return dropped?.cover
+        ? { kind: 'bytes', key: `file:${dropped.id}`, bytes: dropped.cover.bytes, mime: dropped.cover.mime }
+        : null;
     }
+    const found = this.sourceItem(row);
+    const image = found ? await this.artworks.ref(found.plugin, found.item, NOW_PLAYING_ART) : null;
+    return found && image ? { kind: 'remote', key: `${found.plugin.id}:${image.url}`, image, relay: found.plugin.relay } : null;
+  }
+
+  private async loadArtwork(row: Row) {
+    const source = await this.artworkOf(row);
     if (this.current?.uid !== row.uid) return;
     await this.theme.setArtwork(source);
     if (this.current?.uid !== row.uid) return;

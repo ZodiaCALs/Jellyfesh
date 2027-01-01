@@ -18,6 +18,7 @@
 
 import type { Jf } from '../core/wasm';
 import type { Store } from '../plugins/storage';
+import { accountText, lastDay, sameDay } from '../proAccount';
 import { describeDevice, type DeviceDescription } from './proDevice';
 import { accountKey } from './proKey';
 
@@ -247,6 +248,10 @@ export class Pro {
   codeSheet = $state(false);
   /** Sign In This Device is open; it goes with the offer. */
   signInSheet = $state(false);
+  /** Sign In to Jellyfesh Pro is open. */
+  accountSheet = $state(false);
+  /** Your Account is open; `password`: where another password is chosen. */
+  yourAccount = $state<'account' | 'password' | null>(null);
   private readonly inner: InstanceType<Jf['Pro']>;
   private listeners = new Set<(active: boolean) => void>();
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -611,14 +616,9 @@ export class Pro {
   }
 }
 
-/** Whether two moments fall on the same calendar day here. */
-export function sameDay(a: number, b: number): boolean {
-  return new Date(a).toDateString() === new Date(b).toDateString();
-}
-
 /**
- * The Jellyfesh Pro group's status line (docs/ui.md "Settings"; ADR-0032 §5). `date` writes a
- * moment as the page's medium date.
+ * The Jellyfesh Pro group's status line (docs/ui.md "Settings"; ADR-0032 §5): the account's, else the
+ * code's. `date` writes a moment as the page's medium date.
  */
 export function statusText(
   pro: ProSnapshot,
@@ -627,8 +627,20 @@ export function statusText(
   now: number = Date.now(),
 ): string {
   if (pro.preview || pro.source === 'Preview') return t('Pro features are free in this preview build.');
+  if (pro.account) return accountText(pro.account, t, date, now);
+  return codeText(pro, t, date, now) ?? t('AI Lyrics, AI Sorting and Customize are part of Jellyfesh Pro.');
+}
+
+/** What the checks said of the code that is kept, or null without one. Beside an account without Pro it may be what
+ * gives Pro. */
+export function codeText(
+  pro: ProSnapshot,
+  t: (text: string, args?: Record<string, string>) => string,
+  date: (ms: number) => string,
+  now: number = Date.now(),
+): string | null {
   const code = pro.code;
-  if (!code) return t('AI Lyrics, AI Sorting and Customize are part of Jellyfesh Pro.');
+  if (!code) return null;
   switch (code.state) {
     case 'On':
       if (code.signed_in) {
@@ -662,11 +674,6 @@ export function statusText(
   }
 }
 
-/** The last moment a code with this expiry works: its day is the one the apps name. */
-function lastDay(expiresMs: number): number {
-  return expiresMs - 1;
-}
-
 /** The line under the status while a code with an expiry works (ADR-0043 §4), or null. */
 export function expiryText(pro: ProSnapshot, t: (text: string, args?: Record<string, string>) => string, date: (ms: number) => string): string | null {
   const code = pro.code;
@@ -693,10 +700,17 @@ export function sentText(pro: ProSnapshot, t: (text: string) => string): string 
       );
 }
 
-/** Check Again: the line is about a code whose last check failed, or that expired (an extension
- * brings it back). */
+/** Check Again: a code whose last check failed, or that expired (an extension brings it back); an account that is not
+ * simply on (one without Pro may have got it meanwhile), while this browser is signed in to it. */
 export function canCheckAgain(pro: ProSnapshot): boolean {
-  return !pro.preview && !!pro.code && ['Unchecked', 'Paused', 'Checking', 'Expired'].includes(pro.code.state);
+  if (pro.preview) return false;
+  const code = !!pro.code && ['Unchecked', 'Paused', 'Checking', 'Expired'].includes(pro.code.state);
+  return code || (!!pro.account && pro.account.state !== 'On' && pro.account.state !== 'SignedOut');
+}
+
+/** One of them is being checked now. */
+export function isChecking(pro: ProSnapshot): boolean {
+  return pro.code?.state === 'Checking' || pro.account?.state === 'Checking';
 }
 
 /** A refused code in the apps' words; `devices` is how many devices a code at its limit is signed in on. */
@@ -711,8 +725,9 @@ export function codeErrorText(error: CodeError, t: (text: string, args?: Record<
     case 'Malformed':
       return t('That doesn’t look like a Jellyfesh code.');
     case 'NotListed':
-    case 'Taken':
       return t('This code isn’t valid. If you just got it, try again in a few minutes.');
+    case 'Taken':
+      return t('This code belongs to another account. Sign in to that one.');
     case 'Offline':
       return t('Couldn’t check the code: connect to the internet and try again.');
     case 'Unavailable':

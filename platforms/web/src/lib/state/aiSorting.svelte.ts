@@ -150,10 +150,6 @@ export function groupPlaylistName(playlist: string, group: string): string {
   return `${playlist} – ${group}`;
 }
 
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 export class AiSorting {
   /** The plugin's plan: asked when it, its settings or Pro change. */
   plan = $state.raw<Sorter['plan']>('asking');
@@ -245,7 +241,7 @@ export class AiSorting {
       const plan = await plugin.sorterPlan();
       if (this.key === key) this.plan = { ready: plan };
     } catch (error) {
-      if (this.key === key) this.plan = { failed: message(error) };
+      if (this.key === key) this.plan = { failed: this.said(error) };
     }
   }
 
@@ -338,7 +334,7 @@ export class AiSorting {
       }
     } catch (error) {
       // The core's refusal (no Pro, too many songs, …) or the source's error, as the apps show it.
-      if (generation === this.generation) toast(message(error));
+      if (generation === this.generation) toast(this.said(error));
       return;
     } finally {
       this.revision += 1;
@@ -362,7 +358,7 @@ export class AiSorting {
       this.collections.update((inner) => this.inner.sort_playlist(inner, collection.id, this.pro.active, Date.now()));
       return true;
     } catch (error) {
-      toast(message(error));
+      toast(this.said(error));
       return false;
     }
   }
@@ -375,7 +371,7 @@ export class AiSorting {
       this.collections.update((inner) => this.inner.make_playlists(inner, JSON.stringify(names), this.pro.active, Date.now()));
       return true;
     } catch (error) {
-      toast(message(error));
+      toast(this.said(error));
       return false;
     }
   }
@@ -388,6 +384,12 @@ export class AiSorting {
   }
 
   // ---- internals ------------------------------------------------------------------------------
+
+  /** Why something was refused or failed, in the person's language where the plugin or the host has words. */
+  private said(error: unknown): string {
+    const text = error instanceof Error ? error.message : String(error);
+    return this.plugin()?.say(text) ?? text;
+  }
 
   /** Runs the grouping's steps until it is done, has failed or was cancelled; then keeps what it
    *  learned. One run at a time: a grouping started meanwhile is picked up by the same loop. */
@@ -412,7 +414,7 @@ export class AiSorting {
         try {
           this.inner.classified(step.job, JSON.stringify(await plugin.classify(step.facet, step.songs)));
         } catch (error) {
-          this.inner.failed(step.job, message(error));
+          this.inner.failed(step.job, this.said(error));
         }
       }
     } finally {

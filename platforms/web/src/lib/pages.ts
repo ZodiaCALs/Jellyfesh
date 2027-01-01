@@ -1,28 +1,38 @@
-// A long list shown a page at a time, for the lists the core gives in parts (Albums, Artists, Songs).
+// The lists the core gives in parts (Albums, Artists, Songs): as long as they are from the start, and read where they
+// are looked at.
+
+/** How many parts are kept: a few screens around the one that shows, and what was passed on the way. */
+const KEPT = 24;
 
 /**
- * Reads a list as far as it is shown. As more of it comes into view only what follows is read, and the
- * items there are stay the same ones, so nothing that shows is drawn again.
+ * A list of `length`, of which `ask` gives a part. What was read stays the same while it is near, so nothing that
+ * shows is drawn again. Another order, or a change to the list, makes another one.
  */
 export class Pages<T> {
-  private items: T[] = [];
-  /** How far it was read. */
-  private read = 0;
-  private list = '';
+  private readonly parts = new Map<number, T[]>();
 
-  constructor(private readonly ask: (offset: number, limit: number) => T[]) {}
+  constructor(
+    readonly length: number,
+    private readonly ask: (offset: number, limit: number) => T[],
+    private readonly size = 100,
+  ) {}
 
-  /** The first `count` items of `list`: what orders and changes it, by name. Another list is read from
-   *  its start. */
-  first(count: number, list: string): T[] {
-    if (list !== this.list || count < this.read) {
-      this.items = this.ask(0, count);
-    } else if (count > this.read) {
-      const more = this.ask(this.read, count - this.read);
-      if (more.length > 0) this.items = [...this.items, ...more];
+  slice(start: number, end: number): T[] {
+    const { size } = this;
+    const last = Math.min(end, this.length);
+    const found: T[] = [];
+    for (let part = Math.floor(start / size); part * size < last; part++) {
+      found.push(...this.part(part).slice(Math.max(0, start - part * size), last - part * size));
     }
-    this.list = list;
-    this.read = count;
-    return this.items;
+    return found;
+  }
+
+  private part(at: number): T[] {
+    const items = this.parts.get(at) ?? this.ask(at * this.size, this.size);
+    // The one used last is at the end.
+    this.parts.delete(at);
+    this.parts.set(at, items);
+    if (this.parts.size > KEPT) this.parts.delete(this.parts.keys().next().value!);
+    return items;
   }
 }

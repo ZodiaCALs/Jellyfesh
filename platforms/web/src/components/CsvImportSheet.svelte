@@ -6,6 +6,7 @@
   import { useApp } from '../lib/app';
   import { csvImports, type CsvImportView } from '../lib/csv.svelte';
   import { t } from '../lib/i18n/index.svelte';
+  import ProgressBar from './ProgressBar.svelte';
   import Sheet from './Sheet.svelte';
 
   let { view }: { view: CsvImportView } = $props();
@@ -37,7 +38,7 @@
 <Sheet title={t('Import “{name}”', { name: view.name })} onclose={closed}>
   {#if !view.finished}
     <p class="line" aria-live="polite">{t('Finding Songs… {done} of {total}', { done: view.done, total: view.total })}</p>
-    <progress class="progress" max={Math.max(1, view.total)} value={view.done}></progress>
+    <ProgressBar max={Math.max(1, view.total)} value={view.done} />
     <div class="sheet-actions">
       <button class="pill quiet" onclick={() => csvImports.cancel()}>{t('Cancel')}</button>
     </div>

@@ -15,7 +15,7 @@
   import { t } from '../lib/i18n/index.svelte';
   import { importPlaylist, playlistItem, playlistMenu, playlistSongs } from '../lib/playlists';
   import { savedEntries } from '../lib/items';
-  import { CASCADE_ROWS } from '../lib/motion';
+  import { cards, cascade } from '../lib/rows';
   import { sheets } from '../lib/state/sheets.svelte';
 
   const app = useApp();
@@ -66,13 +66,12 @@
       <button class="pill" onclick={create}><Icon name="plus" size={18} />{t('New Playlist…')}</button>
       <button class="pill" onclick={() => picker?.click()}>{t('Import Playlist…')}</button>
     </div>
-    <div class="grid">
-      {#each playlists as playlist, index (playlist.id)}
+    <div class="grid" use:cards use:cascade={'covers'}>
+      {#each playlists as playlist (playlist.id)}
         <ItemCard
           plugin="jellyfesh"
           item={card(playlist)}
           art={playlist.cover}
-          index={index < CASCADE_ROWS ? index : null}
           entries={() => savedEntries(playlistSongs(app, playlist.id)).entries}
           menu={() => playlistMenu(app, playlist)}
           onactivate={(origin) => app.nav.open({ view: 'playlist', id: playlist.id }, origin)}

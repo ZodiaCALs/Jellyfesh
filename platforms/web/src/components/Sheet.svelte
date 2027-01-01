@@ -1,10 +1,13 @@
 <script lang="ts">
   // A modal sheet on <dialog>: the browser keeps focus inside, makes the page behind inert, and
-  // closes it with Esc. It scales from 96 % and fades in. `wide` makes it 600 px instead of 520 px,
-  // for a sheet whose footer needs the room (AI Sorting's three buttons, the plugin guide's with its
-  // dots between them).
+  // closes it with Esc. It grows into its place while the window under it dims, and shrinks as it goes
+  // (src/lib/motion.ts); on a phone it lies at the lower edge, comes up from there, and follows the finger
+  // that pulls it down by its heading (src/lib/pull.ts). `wide` makes it 600 px instead of 520 px, for a sheet whose footer
+  // needs the room (AI Sorting's three buttons, the plugin guide's with its dots between them).
   import { type Snippet, untrack } from 'svelte';
   import { t } from '../lib/i18n/index.svelte';
+  import { sheetGoes } from '../lib/motion';
+  import { onPhone, pulls } from '../lib/pull';
   import { openSheets } from '../lib/state/openSheets.svelte';
   import Icon from './Icon.svelte';
 
@@ -20,14 +23,37 @@
   // A sheet that goes away closes its dialog, and the browser reports that close a moment later:
   // by then another sheet may be open (two asked one after the other), so it is not reported.
   let leaving = false;
+  /** How far its contents are scrolled: taken from the page, it does not know any more. */
+  let scrolled = 0;
 
   $effect(() => {
-    dialog?.showModal();
+    const sheet = dialog;
+    sheet?.showModal();
     untrack(() => (openSheets.count += 1));
     return () => {
       leaving = true;
       openSheets.count -= 1;
-      dialog?.close();
+      sheet?.close();
+      if (sheet) sheetGoes(sheet, onPhone(), scrolled);
+    };
+  });
+
+  // The keys a phone draws over the page would cover a sheet at the lower edge: it stands on them.
+  $effect(() => {
+    const view = window.visualViewport;
+    const element = dialog;
+    if (!view || !element) return;
+    const stand = () => {
+      // Zoomed in, the page is only looked at closer.
+      const keys = view.scale === 1 ? Math.max(0, Math.round(innerHeight - view.height - view.offsetTop)) : 0;
+      element.style.setProperty('--keys', `${keys}px`);
+    };
+    stand();
+    view.addEventListener('resize', stand);
+    view.addEventListener('scroll', stand);
+    return () => {
+      view.removeEventListener('resize', stand);
+      view.removeEventListener('scroll', stand);
     };
   });
 </script>
@@ -42,11 +68,11 @@
   onclick={(event) => event.target === dialog && dialog?.close()}
 >
   <div class="sheet">
-    <header>
+    <header use:pulls={{ of: () => dialog, close: () => dialog?.close() }}>
       <h2 {id}>{title}</h2>
       <button class="icon-button in-page" aria-label={t('Close')} title={t('Close')} onclick={() => dialog?.close()}><Icon name="close" /></button>
     </header>
-    <div class="body">
+    <div class="body" onscroll={(event) => (scrolled = event.currentTarget.scrollTop)}>
       {@render children()}
     </div>
   </div>
@@ -71,17 +97,46 @@
   dialog::backdrop {
     background: var(--jf-scrim);
   }
-  /* Sheets scale from 96 % and fade in (switching.popup Fluid; ADR-0045); with reduced motion
-     they only fade. */
+  /* How it comes; as it goes it is out of the page already, and only drawn a moment longer (`gone`,
+     src/lib/motion.ts). */
+  dialog {
+    --from: var(--mv-sheet-from);
+    --rise: var(--mv-sheet-rise);
+    --clear: 0;
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    margin: auto;
+  }
   dialog[open] {
-    animation: jf-pop-in var(--jf-switching-popup) var(--jf-motion-ease-fluid);
+    opacity: 1;
+    scale: 1;
+    translate: 0 0;
+    transition:
+      opacity var(--mv-sheet-fade),
+      scale var(--mv-sheet-in),
+      translate var(--mv-sheet-in);
   }
   dialog[open]::backdrop {
-    animation: jf-fade-in var(--jf-switching-popup) var(--jf-motion-ease-fluid);
+    opacity: 1;
+    transition: opacity var(--mv-sheet-dim);
   }
-  :global(:root[data-motion='reduced']) dialog[open],
-  :global(:root[data-motion='reduced']) dialog[open]::backdrop {
-    animation: jf-fade-in var(--jf-motion-dur-1) linear;
+  @starting-style {
+    dialog[open] {
+      opacity: var(--clear);
+      scale: var(--from);
+      translate: 0 var(--rise);
+    }
+    dialog[open]::backdrop {
+      opacity: 0;
+    }
+  }
+  dialog[open]:global(.pulled) {
+    translate: 0 var(--pulled, 0px);
+    transition: none;
+  }
+  dialog:global(.gone) {
+    display: block;
   }
   .sheet {
     display: flex;
@@ -105,11 +160,47 @@
   /* What is placed out of the flow in it (words for screen readers) scrolls with it, not with the sheet. */
   .body {
     position: relative;
-    overflow: auto;
+    overflow: hidden auto;
     padding: var(--jf-space-s4) var(--jf-space-s6) var(--jf-space-s6);
   }
   /* What gets the focus scrolls clear of the bar at the foot. */
   .body:has(:global(.trial-bar)) {
     scroll-padding-bottom: 96px;
+  }
+  /* On a phone it lies at the lower edge, as wide as the window, and reaches a little below it: a spring
+     that carries it past its place shows nothing under it. */
+  @media (max-width: 760px) {
+    dialog,
+    dialog.wide {
+      --below: 24px;
+      --from: var(--mv-low-from);
+      --rise: var(--mv-low-rise);
+      --clear: var(--mv-low-clear);
+      inset: auto 0 calc(var(--keys, 0px) - var(--below));
+      width: 100%;
+      max-width: 600px;
+      max-height: calc(100dvh - var(--keys, 0px) - max(24px, env(safe-area-inset-top)) + var(--below));
+      border-radius: var(--jf-radius-r-2xl) var(--jf-radius-r-2xl) 0 0;
+    }
+    .sheet {
+      max-height: inherit;
+      padding-bottom: calc(var(--below) + env(safe-area-inset-bottom));
+    }
+    /* What says that it can be pulled. */
+    header {
+      position: relative;
+      padding-top: var(--jf-space-s5);
+      touch-action: none;
+    }
+    header::before {
+      content: '';
+      position: absolute;
+      top: 8px;
+      left: calc(50% - 18px);
+      width: 36px;
+      height: 5px;
+      border-radius: var(--jf-radius-r-full);
+      background: var(--jf-ink-30);
+    }
   }
 </style>

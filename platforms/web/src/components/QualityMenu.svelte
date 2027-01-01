@@ -50,6 +50,7 @@
       return;
     }
     menu.showPopover();
+    open = true;
     await tick();
     place();
     (menu.querySelector<HTMLButtonElement>('[aria-checked="true"]') ?? menu.querySelector<HTMLButtonElement>('button'))?.focus();
@@ -88,11 +89,12 @@
   <span class="label">{label}</span>
 </button>
 <div
-  class="menu panel-surface"
+  class="menu popup panel-surface"
   role="menu"
   aria-label={t('Streaming Quality')}
   tabindex="-1"
   popover="auto"
+  aria-hidden={!open}
   bind:this={menu}
   ontoggle={(event) => (open = (event as ToggleEvent).newState === 'open')}
   onkeydown={keys}
@@ -135,12 +137,6 @@
     border-radius: var(--jf-radius-r-lg);
     /* The Panel Material (app.css .panel-surface) draws its fill, edge and shadow. */
     color: var(--jf-ink-90);
-  }
-  .menu:popover-open {
-    animation: jf-pop-in var(--jf-switching-popup) var(--jf-motion-ease-fluid);
-  }
-  :global(:root[data-motion='reduced']) .menu:popover-open {
-    animation: jf-fade-in var(--jf-motion-dur-1) linear;
   }
   p {
     margin: 0;

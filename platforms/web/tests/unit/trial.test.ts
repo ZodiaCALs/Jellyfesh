@@ -102,10 +102,10 @@ describe('a trial of looks', () => {
     trial.trySettings((d) => (d.appearance = 'dark'));
     settings.update((d) => {
       d.reduce_effects = true;
-      d.lyrics_size = 'large';
+      d.lyrics_scale = 1.2;
     });
     expect(settings.savedValue.reduce_effects).toBe(true);
-    expect(settings.savedValue.lyrics_size).toBe('medium');
+    expect(settings.savedValue.lyrics_scale).toBe(1);
     expect(trial.snapshot.changes).toEqual(['Theme', 'LyricsSize']);
     trial.leave();
     expect(settings.value.reduce_effects).toBe(true);

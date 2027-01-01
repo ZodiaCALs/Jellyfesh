@@ -279,6 +279,9 @@ pub struct PackageInfo {
     /// The settings schema in each language the package translates it into
     /// (API 1.2, `l10n/<language>.json`), the settings in the plugin's order.
     pub localized_schemas: std::collections::BTreeMap<String, Box<RawValue>>,
+    /// What the package tells people in each language it has words for (API 1.8): the `messages.` entries of its
+    /// `l10n/<language>.json`, for `jf_web::Source::speak`.
+    pub messages: std::collections::BTreeMap<String, std::collections::BTreeMap<String, String>>,
     /// Part of Jellyfesh Pro (makes lyrics or changes the look).
     pub requires_pro: bool,
     /// An extension (Settings › Extensions) rather than a source of music.
@@ -333,6 +336,22 @@ pub fn read_package(bytes: &[u8]) -> Result<(PackageInfo, Vec<u8>), String> {
             })
             .collect::<Result<_, _>>()
             .map_err(|e| e.to_string())?,
+        messages: package
+            .translations
+            .iter()
+            .filter(|translation| !translation.messages().is_empty())
+            .map(|translation| {
+                let keys = translation
+                    .messages()
+                    .english()
+                    .map(|text| format!("messages.{text}"));
+                let words = keys.filter_map(|key| {
+                    let said = translation.get(&key)?.to_owned();
+                    Some((key, said))
+                });
+                (translation.language.clone(), words.collect())
+            })
+            .collect(),
         requires_pro: jf_plugin_model::requires_pro(&manifest.capabilities),
         extension: jf_plugin_model::is_extension(&manifest.capabilities),
         code_link: manifest.qr_code_link,
@@ -490,6 +509,32 @@ schema = "settings.schema.json"
             assert_eq!(names, ["quality", "server_url"]);
         }
         assert_eq!(info.settings_defaults, json!({"quality": "app"}));
+    }
+
+    #[test]
+    fn what_a_package_tells_people_comes_with_its_translations() {
+        let package = PackageBuilder::new()
+            .manifest(&MANIFEST.replace("api_version = \"1.0\"", "api_version = \"1.8\""))
+            .wasm(b"\0asm-test".to_vec())
+            .file("settings.schema.json", SCHEMA.as_bytes().to_vec())
+            .file(
+                "l10n/ja.json",
+                r#"{"properties.quality.title": "音質", "messages.Scanned by {name}.": "{name} が読み取りました。"}"#
+                    .as_bytes()
+                    .to_vec(),
+            )
+            .file(
+                "l10n/zh-Hans.json",
+                r#"{"properties.quality.title": "音质"}"#.as_bytes().to_vec(),
+            )
+            .build()
+            .unwrap();
+        let (info, _) = read_package(&package).unwrap();
+        assert_eq!(
+            json!(info.messages),
+            json!({"ja": {"messages.Scanned by {name}.": "{name} が読み取りました。"}})
+        );
+        assert!(read_package(&self::package()).unwrap().0.messages.is_empty());
     }
 
     #[test]

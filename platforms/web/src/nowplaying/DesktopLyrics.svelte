@@ -8,6 +8,7 @@
   import LyricsBarLine from '../components/LyricsBarLine.svelte';
   import Icon from '../components/Icon.svelte';
   import { t } from '../lib/i18n/index.svelte';
+  import { comes, plan } from '../lib/motion';
   import { LyricsBarClock, timedLyrics } from '../lib/state/lyricsBar.svelte';
   import { untrack } from 'svelte';
 
@@ -35,11 +36,11 @@
   });
 </script>
 
-<div class="desktop" class:center={app.settings.value.lyrics_align === 'center'}>
+<div class="desktop" class:center={app.settings.value.lyrics_align === 'center'} use:comes={plan().window}>
   {#if clock.line}
-    <p class="line-now"><LyricsBarLine {clock} reduced={app.theme.reducedMotion} /></p>
+    <p class="line-now"><LyricsBarLine {clock} {app} /></p>
     {#if clock.next}
-      <p class="line-next"><LyricsBarLine {clock} next reduced={app.theme.reducedMotion} /></p>
+      <p class="line-next"><LyricsBarLine {clock} next {app} /></p>
     {/if}
   {:else}
     <p class="fallback">{fallback}</p>
@@ -69,7 +70,6 @@
   }
   .line-now {
     font-size: calc(26px * var(--jf-text-scale, 1));
-    font-weight: var(--jf-lyrics-line-weight, 700);
     letter-spacing: -0.01em;
     line-height: 1.25;
   }

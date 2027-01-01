@@ -20,14 +20,11 @@
     plugin,
     item,
     onactivate,
-    enter = null,
   }: {
     plugin: string;
     item: Item;
     /** Plays or opens it; `origin` is the cover, which grows into the page where browsers can. */
     onactivate: (origin: HTMLElement | null) => void;
-    /** Its place among the first rows, which rise in one after another as they first show. */
-    enter?: number | null;
   } = $props();
 
   const app = useApp();
@@ -65,8 +62,6 @@
   data-return={itemKey(plugin, item.id)}
   class:current
   class:unplayable
-  class:enter={enter !== null}
-  style:--i={enter}
   use:contextMenu={(place) => menu?.openAt(place, main ?? null)}
 >
   <button
@@ -104,12 +99,6 @@
     position: relative;
     border-radius: var(--row-radius, var(--jf-radius-r-lg));
     transition: background-color var(--jf-motion-dur-1) var(--jf-motion-ease-fluid);
-  }
-  .row.enter {
-    animation: jf-page-in var(--jf-switching-page-in) var(--jf-motion-ease-fluid) calc(var(--i) * var(--jf-switching-cascade-step)) both;
-  }
-  :global(:root[data-motion='reduced']) .row.enter {
-    animation: none;
   }
   .row.current {
     background: var(--jf-accent-soft);
@@ -227,7 +216,8 @@
       opacity: 1;
     }
   }
-  .row:has(.main:focus-visible) .play,
+  .main:focus-visible .play,
+  .main:focus-visible ~ .play,
   .cover-play:focus-visible {
     opacity: 1;
   }

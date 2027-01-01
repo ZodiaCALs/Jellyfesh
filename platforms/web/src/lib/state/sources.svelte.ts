@@ -170,20 +170,22 @@ export async function explain(error: unknown, plugin?: Plugin): Promise<string> 
         if (problem) return problem;
       }
     }
+    // What the plugin or the host said, in the person's language where there are words for it (API 1.8).
+    const said = plugin?.say(error.message) ?? error.message;
     switch (error.kind) {
       case 'timeout':
         return t('{name} did not answer in time.', { name: plugin?.name ?? '' });
       case 'community-disabled':
         return t('Unofficial plugins are turned off.');
       case 'disabled':
-        return error.message;
+        return said;
       case 'plugin':
         if (error.plugin === 'AuthRequired') return t('Sign in again to {name}.', { name: plugin?.name ?? '' });
         // As the core says it (ADR-0053).
         if (error.plugin === 'RateLimited' && plugin) return t('{service} is busy. Try again in a minute.', { service: plugin.name });
-        return error.message;
+        return said;
       default:
-        return error.message;
+        return said;
     }
   }
   return error instanceof Error ? error.message : String(error);
@@ -278,6 +280,24 @@ export class Sources {
 
   get(id: string): Plugin | undefined {
     return this.host.get(id);
+  }
+
+  /** What a source's page depends on: whose account it shows, its settings, and whether the source answers; of
+   *  every source for a page that has them all. A page loads again when this changes, which is less often than
+   *  `revision` does: that counts every package read, too. */
+  mark(id?: string): string {
+    void this.revision;
+    const plugins = id === undefined ? this.host.plugins : this.host.plugins.filter((plugin) => plugin.id === id);
+    return JSON.stringify(
+      plugins.map(({ id, state, blocked, relay }) => [
+        id,
+        state.accounts?.active ?? state.account,
+        state.settings ?? null,
+        state.enabled,
+        blocked?.kind ?? null,
+        relay?.address ?? null,
+      ]),
+    );
   }
 
   /** The sources ready to answer `capability` now (`isReady`): on, allowed, and signed in when they need it. */
@@ -486,14 +506,17 @@ export class SignInFlow {
       if (this.over) return;
     }
     const id = `web-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-    this.machine = new this.jf.SignIn(
+    const machine = new this.jf.SignIn(
       kind,
       id,
       JSON.stringify(info.allow),
       JSON.stringify(this.plugin.settings),
       info.code_link ?? false,
     );
-    void this.run(JSON.parse(this.machine.start()) as FlowAction);
+    const { source } = this.plugin;
+    const started = source ? machine.speak(source) : machine;
+    this.machine = started;
+    void this.run(JSON.parse(started.start()) as FlowAction);
   }
 
   /** What the person typed for an AskFields step. */

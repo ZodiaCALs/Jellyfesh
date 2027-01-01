@@ -5,7 +5,9 @@
 
 import { tick } from 'svelte';
 import type { Item } from '../core/types';
-import { picturesReady, runningViewTransition, viewTransition } from '../motion';
+import { type Departure, endFlight, landOn, takeOff } from '../flight';
+import { come, comeOneByOne, facing, plan } from '../motion';
+import { listsAreFresh } from '../rows';
 
 export type Tab = 'home' | 'foryou' | 'albums' | 'artists' | 'songs' | 'playlists' | 'favourites' | 'search' | 'sources' | 'settings';
 /** The places the phones' Library tab switches between, in order. */
@@ -25,9 +27,34 @@ export type Route =
   /** A Jellyfesh playlist (kept in this browser). */
   | { view: 'playlist'; id: number };
 export type Pane = 'lyrics' | 'queue' | 'info' | 'comments';
-/** How the last page change happened, for its motion: deeper and tabs rise, back fades, and a page grown
- *  out of its cover is in its place at once. */
-export type Motion = 'forward' | 'back' | 'grown';
+
+/** How the page on screen came, for its movement (docs/ui.md, "Movement"). */
+type Came =
+  /** A place, or a page opened from a row or a name: from the side of the list of places it lies on. */
+  | { how: 'place'; way: number }
+  /** One place of the phones' Library tab after another: as the section of a panel. */
+  | { how: 'section'; way: number }
+  /** Out of its cover, which flies. */
+  | { how: 'cover'; cover: Departure }
+  /** The page underneath; the cover of the one that was closed flies back to the card it came from. */
+  | { how: 'back'; cover: Departure | null };
+
+/** The page that is shown, not the one before it on its way out. */
+const PAGE = '.route:not([inert])';
+
+function shownPage(): HTMLElement | null {
+  return typeof document === 'undefined' ? null : document.querySelector<HTMLElement>(PAGE);
+}
+
+/** What covers fly in between two pages: the column that scrolls them. */
+function column(): HTMLElement | null {
+  return document.getElementById('main');
+}
+
+/** And to and from Now Playing: a layer over everything (App.svelte). */
+function sky(): HTMLElement | null {
+  return document.querySelector<HTMLElement>('[data-role="sky"]');
+}
 
 const TABS: Tab[] = ['home', 'foryou', 'albums', 'artists', 'songs', 'playlists', 'favourites', 'search', 'sources', 'settings'];
 
@@ -70,7 +97,6 @@ export class Nav {
   stack = $state.raw<Route[]>([{ view: 'home' }]);
   nowPlaying = $state(false);
   pane = $state<Pane>('lyrics');
-  motion = $state<Motion>('forward');
   settingsSection = $state<SettingsSection>('appearance');
   /** Get Info's item, while its sheet is open. */
   info = $state.raw<{ plugin: string; item: Item } | null>(null);
@@ -78,8 +104,29 @@ export class Nav {
   private returns = new WeakMap<Route, { key: string; nth: number; next: string | null }>();
   /** The Refresh of the page on screen (ADR-0044), which its shortcut key presses; its button sets it. */
   private refresher: (() => void) | null = null;
+  /** What a page that loads from a source showed, and what it was of (`Sources.mark`). */
+  private left = new WeakMap<Route, { mark: string; shown: unknown }>();
   /** The browser is going back to the results (openSearch). */
   private returning = false;
+  /** The places in the order they are listed in (App.svelte): which way a page comes from. */
+  order: Tab[] = TABS;
+  /** The phones' tabs, where the library's places are one tab's sections. */
+  tabbed = false;
+
+  /**
+   * Keeps what the page at `route` shows that its source gave, as long as the page is there or under others:
+   * Back shows it at once, as it was left, and asks the source for nothing (Refresh does). `mark` is the
+   * source's (`Sources.mark`).
+   */
+  keep(route: Route, mark: string, shown: unknown) {
+    this.left.set(route, { mark, shown });
+  }
+
+  /** What `keep` has for a page that shows again; nothing once another account signed in, or the source went. */
+  kept<T>(route: Route, mark: string): T | null {
+    const left = this.left.get(route);
+    return left?.mark === mark ? (left.shown as T) : null;
+  }
 
   /** The page on screen's Refresh; returns what takes it away again when the page goes. */
   setRefresh(refresh: () => void): () => void {
@@ -110,12 +157,64 @@ export class Nav {
         return;
       }
       if (state.depth < this.stack.length - 1) {
-        this.motion = 'back';
-        this.stack = this.stack.slice(0, state.depth + 1);
+        // No cover goes back from under Now Playing.
+        const hero = this.nowPlaying ? null : shownPage()?.querySelector<HTMLElement>('.hero-art');
+        const cover = hero ? takeOff(hero) : null;
+        this.change({ how: 'back', cover }, () => (this.stack = this.stack.slice(0, state.depth + 1)));
         if (!typing) void this.refocus(this.returns.get(this.route));
       }
-      this.nowPlaying = state.nowPlaying;
+      this.showNowPlaying(state.nowPlaying);
     });
+  }
+
+  /** Another page shows, and comes the way it does. */
+  private change(came: Came, show: () => void) {
+    const plain = came.how === 'place' || came.how === 'section';
+    if (plain) endFlight();
+    // Lists come in the first time they show, and not in a page whose cover flies.
+    listsAreFresh(plain);
+    show();
+    // The page is there before the next frame, and so is its movement.
+    void tick().then(() => this.arrive(came));
+  }
+
+  /** The page on screen has just come. */
+  private arrive(came: Came) {
+    const page = shownPage();
+    if (!page) return;
+    const { place, section, back, stage, rest } = plan();
+    switch (came.how) {
+      case 'place':
+        come(page, facing(place.comes, came.way));
+        return;
+      case 'section':
+        come(page, facing(section.comes, came.way));
+        return;
+      case 'back': {
+        const card = this.cardOf(this.returns.get(this.route));
+        if (landOn(came.cover, card?.querySelector<HTMLElement>('.cover') ?? null, column())) come(page, rest);
+        else come(page, back.comes);
+        return;
+      }
+      case 'cover':
+        if (landOn(came.cover, page.querySelector<HTMLElement>('.hero-art'), column()) && stage) {
+          // The cover's own page: its names and buttons one after another, and the rest at once.
+          comeOneByOne(page.querySelectorAll('.head > .text > *'), stage.part, stage.step);
+          for (const other of page.querySelectorAll('.page > :not(.head)')) come(other, rest);
+        } else {
+          come(page, place.comes);
+        }
+    }
+  }
+
+  /** The first page, as the app opens. */
+  opened() {
+    come(shownPage()!, plan().place.comes);
+  }
+
+  /** Which way a place lies from the one shown: 1 further down the list, -1 further up (or the same one). */
+  private wayTo(tab: Tab): number {
+    return this.order.indexOf(tab) > this.order.indexOf(this.place) ? 1 : -1;
   }
 
   get route(): Route {
@@ -136,11 +235,15 @@ export class Nav {
     return this.tab;
   }
 
-  /** Switches tabs (back to its root when it is the current one). */
+  /** Switches tabs (back to its root when it is the current one, and to its top when that shows already). */
   switchTab(tab: Tab) {
-    this.motion = 'forward';
-    this.stack = [{ view: tab }];
-    this.nowPlaying = false;
+    if (this.stack.length === 1 && this.tab === tab) {
+      column()?.scrollTo({ top: 0, behavior: plan().place.comes?.pace ? 'smooth' : 'auto' });
+    } else {
+      const sections = this.tabbed && this.stack.length === 1 && LIBRARY_PLACES.includes(this.tab) && LIBRARY_PLACES.includes(tab);
+      this.change({ how: sections ? 'section' : 'place', way: this.wayTo(tab) }, () => (this.stack = [{ view: tab }]));
+    }
+    this.showNowPlaying(false);
     const hash = tab === 'settings' ? `#settings/${this.settingsSection}` : `#${tab}`;
     history.replaceState({ jf: true, depth: 0, nowPlaying: false } satisfies HistoryState, '', hash);
   }
@@ -159,36 +262,14 @@ export class Nav {
     }
   }
 
-  /**
-   * Opens a page on top of the current one. From a cover (`origin`), where browsers have view
-   * transitions, the cover grows into the new page's artwork while the rest crossfades.
-   */
+  /** Opens a page on top of the current one. From a cover (`origin`), the cover flies into the new page's
+   *  artwork. */
   open(route: Route, origin: HTMLElement | null = null) {
     this.remember(route);
-    const go = (motion: Motion) => {
-      this.motion = motion;
-      this.stack = [...this.stack, route];
-      this.nowPlaying = false;
-      history.pushState({ jf: true, depth: this.stack.length - 1, nowPlaying: false } satisfies HistoryState, '');
-    };
-    if (!origin) {
-      go('forward');
-      return;
-    }
-    let target: HTMLElement | null = null;
-    origin.style.viewTransitionName = 'item-art';
-    void viewTransition('open-item', async () => {
-      origin.style.viewTransitionName = '';
-      // Without a transition (an older browser, Reduce Motion) it comes in as any other page.
-      go(runningViewTransition() === 'open-item' ? 'grown' : 'forward');
-      await tick();
-      target = document.querySelector<HTMLElement>('.route .hero-art');
-      if (target) target.style.viewTransitionName = 'item-art';
-      await picturesReady(target);
-    }).finally(() => {
-      origin.style.viewTransitionName = '';
-      if (target) target.style.viewTransitionName = '';
-    });
+    const cover = origin ? takeOff(origin) : null;
+    this.change(cover ? { how: 'cover', cover } : { how: 'place', way: 1 }, () => (this.stack = [...this.stack, route]));
+    this.showNowPlaying(false);
+    history.pushState({ jf: true, depth: this.stack.length - 1, nowPlaying: false } satisfies HistoryState, '');
   }
 
   back() {
@@ -231,7 +312,7 @@ export class Nav {
    */
   private remember(route: Route) {
     if (typeof document === 'undefined') return;
-    const cards = [...document.querySelectorAll<HTMLElement>('.route [data-return]')];
+    const cards = [...document.querySelectorAll<HTMLElement>(`${PAGE} [data-return]`)];
     const active = document.activeElement?.closest<HTMLElement>('[data-return]') ?? null;
     const opener = active && cards.includes(active) ? active : null;
     const key = opener?.dataset.return ?? returnKey(route);
@@ -241,6 +322,13 @@ export class Nav {
     const at = cards.indexOf(same[nth] ?? same[0]);
     const next = at >= 0 ? (cards.slice(at + 1).find((card) => card.dataset.return !== key)?.dataset.return ?? null) : null;
     this.returns.set(this.route, { key, nth: Math.max(0, nth), next });
+  }
+
+  /** The card or row that opened the page above the one shown, while it is there. */
+  private cardOf(target: { key: string; nth: number } | undefined): HTMLElement | null {
+    if (!target) return null;
+    const cards = document.querySelectorAll<HTMLElement>(`${PAGE} [data-return="${CSS.escape(target.key)}"]`);
+    return cards[target.nth] ?? cards[0] ?? null;
   }
 
   /**
@@ -253,9 +341,7 @@ export class Nav {
     const started = performance.now();
     const find = (): HTMLElement | null => {
       for (const [key, nth] of [[target.key, target.nth], [target.next, 0]] as const) {
-        if (!key) continue;
-        const cards = document.querySelectorAll<HTMLElement>(`.route [data-return="${CSS.escape(key)}"]`);
-        const card = cards[nth] ?? cards[0];
+        const card = key ? this.cardOf({ key, nth }) : null;
         const button = card?.querySelector<HTMLElement>('button:not([tabindex="-1"]):not(:disabled)');
         if (button) return button;
       }
@@ -264,7 +350,7 @@ export class Nav {
     const attempt = () => {
       const found = find();
       if (found || performance.now() - started > REFOCUS_MS) {
-        const element = found ?? document.querySelector<HTMLElement>('.route h1');
+        const element = found ?? document.querySelector<HTMLElement>(`${PAGE} h1`);
         if (!element) return;
         if (!found) element.tabIndex = -1;
         element.focus({ preventScroll: true });
@@ -276,22 +362,26 @@ export class Nav {
     requestAnimationFrame(attempt);
   }
 
-  /** Opens Now Playing; where browsers allow, its artwork grows out of the player's. */
+  /** Opens Now Playing. */
   openNowPlaying(pane?: Pane) {
     if (pane) this.pane = pane;
     if (this.nowPlaying) return;
-    void viewTransition('now-playing', async () => {
-      // Twice in one frame opens once.
-      if (this.nowPlaying) return;
-      this.nowPlaying = true;
-      history.pushState({ jf: true, depth: this.stack.length - 1, nowPlaying: true } satisfies HistoryState, '');
-      await tick();
-    });
+    this.showNowPlaying(true);
+    history.pushState({ jf: true, depth: this.stack.length - 1, nowPlaying: true } satisfies HistoryState, '');
   }
 
   closeNowPlaying() {
     if (!this.nowPlaying) return;
     if ((history.state as HistoryState | null)?.nowPlaying) history.back();
-    else this.nowPlaying = false;
+    else this.showNowPlaying(false);
+  }
+
+  /** Shows Now Playing or the page under it: its artwork flies out of the player, and back into it. */
+  private showNowPlaying(shown: boolean) {
+    if (shown === this.nowPlaying) return;
+    const [player, stage] = ['.dock .art', '.np:not([inert]) .hero :is(.cover, .art)'];
+    const cover = takeOff(document.querySelector<HTMLElement>(shown ? player : stage));
+    this.nowPlaying = shown;
+    if (cover) void tick().then(() => landOn(cover, document.querySelector<HTMLElement>(shown ? stage : player), sky()));
   }
 }

@@ -106,6 +106,31 @@ describe('the interface font', () => {
     expect(lookCss(serif, TOKENS, SYSTEM)).toMatch(/--jf-font-sans:ui-serif/);
   });
 
+  it('is the lyrics’ too until they have one of their own (ADR-0059)', () => {
+    const css = (change: Partial<WebSettings>, typeface?: string) => {
+      const inputs = JSON.parse(lookInputs(settings(change), true, null));
+      return lookCss(resolve(inputs, typeface ? { typeface } : undefined), TOKENS, SYSTEM);
+    };
+    expect(css({})).not.toContain('--jf-lyrics-font');
+    expect(css({}, 'Serif')).not.toContain('--jf-lyrics-font');
+    expect(css({ lyrics_font: 'serif' })).toMatch(/--jf-lyrics-font:ui-serif/);
+    expect(css({ lyrics_font: 'Inter' })).toContain(`--jf-lyrics-font:"Inter", ${SYSTEM};`);
+    // The system's own, while the page has another.
+    expect(css({ lyrics_font: 'system' }, 'Rounded')).toContain(`--jf-lyrics-font:${SYSTEM};`);
+    // No stack names the property it is the value of: that would leave the page without a font.
+    expect(css({}, 'Rounded')).toMatch(/--jf-font-sans:ui-rounded[^;]*system-ui, sans-serif;/);
+    expect(css({}, 'Rounded')).not.toContain('var(--jf-font-sans)');
+  });
+
+  it('has the lyrics’ weight and colour from the settings while Pro is on', () => {
+    const chosen = settings({ lyrics_weight: 'heavy', lyrics_colour: { kind: 'custom', rgb: 0x00a0ff } });
+    const css = (pro: boolean) => lookCss(resolve(JSON.parse(lookInputs(chosen, pro, null))), TOKENS, SYSTEM);
+    expect(css(true)).toContain('--jf-lyrics-line-weight:800;');
+    expect(css(true)).toContain('--jf-lyrics-highlight:#00a0ff;');
+    expect(css(false)).toContain('--jf-lyrics-line-weight:700;');
+    expect(css(false)).toContain('--jf-lyrics-highlight:var(--jf-ink-90);');
+  });
+
   it('reads the family from Customize’s settings with jf-web', () => {
     const schema = JSON.stringify({
       type: 'object',
