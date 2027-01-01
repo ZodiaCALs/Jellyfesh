@@ -143,11 +143,9 @@ pub fn present() {
             } else {
                 tr("Sign In This Device")
             });
-            // As high as what it says now, at the width it has: an error makes it
-            // grow, and so does a narrow window, whose whole width it takes.
-            let window = app().window.borrow().upgrade().map_or(WIDTH, |w| w.width());
-            let (_, height, _, _) = view.measure(gtk::Orientation::Vertical, WIDTH.min(window));
-            dialog.set_content_height(height);
+            // An error makes it grow, and so does a narrow window, whose whole width it
+            // takes.
+            crate::ui::popups::fit_height(&dialog, &view, WIDTH);
         }
     };
     let again = show.clone();

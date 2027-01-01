@@ -1,4 +1,5 @@
 src/ui/about.rs
+src/ui/account.rs
 src/ui/actions.rs
 src/ui/ailyrics.rs
 src/ui/bridge.rs

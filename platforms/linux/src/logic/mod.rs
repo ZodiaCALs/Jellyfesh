@@ -9,6 +9,7 @@
 //! slice and the items' links offer.
 
 pub mod about;
+pub mod account;
 pub mod ailyrics;
 pub mod aisorting;
 pub mod appearance;

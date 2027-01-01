@@ -24,10 +24,12 @@ use jf_core::{
     AuthMethod, Command, PluginBadge, PluginKind, PluginSummary, SpeechModelStatus, TextModelStatus,
 };
 
+use crate::logic::account as account_words;
 use crate::logic::format;
 use crate::logic::plugins::extension_order;
-use crate::logic::pro as pro_words;
+use crate::logic::pro::{self as pro_words, Status};
 use crate::logic::trial;
+use crate::ui::account as account_sheets;
 use crate::ui::fields;
 use crate::ui::i18n::{tr, trf};
 use crate::ui::pro;
@@ -212,75 +214,31 @@ pub fn page() -> gtk::Box {
     p
 }
 
-/// The Jellyfesh Pro group's rows for the `Pro` slice.
+/// The Jellyfesh Pro group's rows for the `Pro` slice: the account's first, then the
+/// code's.
 fn pro_rows_now() -> Vec<gtk::Widget> {
     let state = app().pro.borrow().clone();
     let mut out: Vec<gtk::Widget> = Vec::new();
     let now = glib::real_time() / 1_000;
+    let offers = account_words::offers(&state);
+    if let Some(account) = state.account.as_ref().filter(|_| state.accounts) {
+        out.extend(account_rows(account, &offers, now));
+    }
+    // Without a code an account's line says it all, but for Pro that comes from
+    // elsewhere.
     let status = pro_words::status(&state, now, pro::utc_offset_s());
-    let actions = pro_words::actions(&state);
-    let row = adw::ActionRow::builder()
-        .title(glib::markup_escape_text(&pro::status_text(&status)).as_str())
-        .title_lines(0)
-        .build();
-    if pro_words::offer(&state).is_some() {
-        let sign_in = gtk::Button::with_label(&tr("Sign In This Device…"));
-        sign_in.set_valign(gtk::Align::Center);
-        sign_in.add_css_class("suggested-action");
-        sign_in.connect_clicked(|_| crate::ui::prosignin::present());
-        row.add_suffix(&sign_in);
+    if out.is_empty() || state.code.is_some() || status != Status::Inactive {
+        out.extend(code_rows(
+            &state,
+            &status,
+            offers.sign_in && state.account.is_none(),
+        ));
     }
-    if actions.check_again {
-        let label = if actions.checking {
-            tr("Checking…")
-        } else {
-            tr("Check Again")
-        };
-        let check = gtk::Button::with_label(&label);
-        check.set_valign(gtk::Align::Center);
-        check.set_sensitive(!actions.checking);
-        check.connect_clicked(|_| pro::check_again());
-        row.add_suffix(&check);
+    if let Some(sent) = pro_words::sent(&state) {
+        out.push(note_row(&pro::sent_text(sent)));
     }
-    if actions.remove_code {
-        let remove = gtk::Button::with_label(&tr("Remove Code…"));
-        remove.set_valign(gtk::Align::Center);
-        remove.connect_clicked(|_| pro::remove_code());
-        row.add_suffix(&remove);
-    }
-    out.push(row.upcast());
-    // The code's expiry, and what entering a code sends (ADR-0043).
-    for line in [
-        pro_words::sign_in_by(&state).map(pro::sign_in_text),
-        pro_words::expiry(&state).map(pro::expiry_text),
-        pro_words::sent(&state).map(pro::sent_text),
-    ]
-    .into_iter()
-    .flatten()
-    {
-        let label = gtk::Label::builder()
-            .label(&line)
-            .wrap(true)
-            .xalign(0.0)
-            .margin_top(8)
-            .margin_bottom(8)
-            .margin_start(12)
-            .margin_end(12)
-            .css_classes(["dim-label"])
-            .build();
-        let row = gtk::ListBoxRow::builder()
-            .child(&label)
-            .activatable(false)
-            .selectable(false)
-            .build();
-        out.push(row.upcast());
-    }
-    if actions.enter_code {
-        let enter = adw::ActionRow::builder()
-            .title(tr("Enter Code…"))
-            .activatable(true)
-            .build();
-        enter.add_suffix(&glyph::forward());
+    if pro_words::actions(&state).enter_code {
+        let enter = open_row(&tr("Enter Code…"));
         enter.connect_activated(|_| pro::enter_code());
         out.push(enter.upcast());
     }
@@ -293,6 +251,143 @@ fn pro_rows_now() -> Vec<gtk::Widget> {
         out.push(row.upcast());
     }
     out
+}
+
+/// A line in the group, what there is to add `under` it, and its buttons beside it or
+/// below.
+fn status_row(text: &str, under: &[Option<String>], buttons: &[gtk::Button]) -> gtk::Widget {
+    let row = adw::ActionRow::builder()
+        .title(glib::markup_escape_text(text).as_str())
+        .title_lines(0)
+        .subtitle_lines(0)
+        .build();
+    let under: Vec<&str> = under.iter().flatten().map(String::as_str).collect();
+    if !under.is_empty() {
+        row.set_subtitle(&glib::markup_escape_text(&under.join("\n")));
+    }
+    for button in buttons {
+        button.set_valign(gtk::Align::Center);
+        row.add_suffix(button);
+    }
+    if !buttons.is_empty() {
+        crate::ui::prefs::wrap_row(&row);
+    }
+    row.upcast()
+}
+
+/// What the group says about all of it, quieter.
+fn note_row(text: &str) -> gtk::Widget {
+    let label = gtk::Label::builder()
+        .label(text)
+        .wrap(true)
+        .xalign(0.0)
+        .margin_top(8)
+        .margin_bottom(8)
+        .margin_start(12)
+        .margin_end(12)
+        .css_classes(["dim-label"])
+        .build();
+    gtk::ListBoxRow::builder()
+        .child(&label)
+        .activatable(false)
+        .selectable(false)
+        .build()
+        .upcast()
+}
+
+/// A row that opens a sheet.
+fn open_row(title: &str) -> adw::ActionRow {
+    let row = adw::ActionRow::builder().title(title).activatable(true).build();
+    row.add_suffix(&glyph::forward());
+    row
+}
+
+fn check_button(checking: bool) -> gtk::Button {
+    let label = if checking {
+        tr("Checking…")
+    } else {
+        tr("Check Again")
+    };
+    let check = gtk::Button::with_label(&label);
+    check.set_sensitive(!checking);
+    check.connect_clicked(|_| pro::check_again());
+    check
+}
+
+/// The account (ADR-0057): who is signed in and how the account stands, Your Account…,
+/// and what there is to do about it.
+fn account_rows(account: &jf_core::ProAccount, offers: &account_words::Offers, now: i64) -> Vec<gtk::Widget> {
+    let line = account_words::line(account, now, pro::utc_offset_s());
+    let mut buttons = Vec::new();
+    if offers.sign_in {
+        let sign_in = gtk::Button::with_label(&tr("Sign In…"));
+        sign_in.add_css_class("suggested-action");
+        sign_in.connect_clicked(|_| pro::sign_in_again());
+        buttons.push(sign_in);
+    }
+    if offers.check_again {
+        buttons.push(check_button(offers.checking));
+    }
+    if offers.sign_out {
+        let out = gtk::Button::with_label(&tr("Sign Out…"));
+        out.connect_clicked(|_| account_sheets::sign_out());
+        buttons.push(out);
+    }
+    let problem = account_words::check_failed(account);
+    let under = [
+        account_words::works_until(account).map(account_sheets::works_until_text),
+        problem.map(|problem| account_sheets::error_text(problem, &app().pro.borrow())),
+    ];
+    let text = account_sheets::line_text(&line);
+    let mut rows = vec![status_row(&text, &under, &buttons)];
+    if offers.choose_password {
+        let change = gtk::Button::with_label(&tr("Change Password…"));
+        change.connect_clicked(|_| account_sheets::your_account(true));
+        let words = tr("Your password was made for you. Choose your own.");
+        rows.push(status_row(&words, &[], &[change]));
+    }
+    if offers.your_account {
+        let yours = open_row(&tr("Your Account…"));
+        yours.connect_activated(|_| account_sheets::your_account(false));
+        rows.push(yours.upcast());
+    }
+    rows
+}
+
+/// The code, or that Pro comes from elsewhere or not at all, and Sign In… where nobody
+/// is signed in.
+fn code_rows(state: &jf_core::ProSnapshot, status: &Status, sign_in: bool) -> Vec<gtk::Widget> {
+    let actions = pro_words::actions(state);
+    let mut buttons = Vec::new();
+    let waits = pro_words::offer(state).is_some();
+    if waits {
+        let device = gtk::Button::with_label(&tr("Sign In This Device…"));
+        device.add_css_class("suggested-action");
+        device.connect_clicked(|_| crate::ui::prosignin::present());
+        buttons.push(device);
+    }
+    if sign_in {
+        let account = gtk::Button::with_label(&tr("Sign In…"));
+        if !waits {
+            account.add_css_class("suggested-action");
+        }
+        account.connect_clicked(|_| pro::sign_in_again());
+        buttons.push(account);
+    }
+    if actions.check_again {
+        buttons.push(check_button(actions.checking));
+    }
+    if actions.remove_code {
+        let remove = gtk::Button::with_label(&tr("Remove Code…"));
+        remove.connect_clicked(|_| pro::remove_code());
+        buttons.push(remove);
+    }
+    // Until when it works without this device signed in, and until when at all.
+    let under = [
+        pro_words::sign_in_by(state).map(pro::sign_in_text),
+        pro_words::expiry(state).map(pro::expiry_text),
+    ];
+    vec![status_row(&pro::status_text(status), &under, &buttons)]
 }
 
 /// Where an on-device model is: AI Lyrics' speech models and AI Sorting's
