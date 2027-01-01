@@ -1,0 +1,29 @@
+# The Jellyfesh Pro server on your NAS, with a Cloudflare Tunnel and a name of your own domain.
+# The guide says every step: https://github.com/ZodiaCALs/jellyfesh/blob/main/docs/pro-server.md
+#
+# 1. Put your tunnel's token in place of eyJ... below.
+# 2. Make a folder named data beside this file, if your NAS doesn't do so by itself.
+# 3. Start it. On Cloudflare, the tunnel's published application has the service URL
+#    http://server:8787
+
+services:
+  server:
+    image: ghcr.io/zodiacals/jellyfesh-pro-server:latest
+    restart: unless-stopped
+    environment:
+      JF_PRO_BEHIND: cloudflare
+    volumes:
+      - ./data:/data
+    # It starts as root only to become the owner of the folder data. Nothing in it runs as root.
+    user: "0:0"
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: eyJ...

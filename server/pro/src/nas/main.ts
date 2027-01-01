@@ -54,9 +54,11 @@ function openDatabase(path: string): Database {
 }
 
 const { listUrl, listKeys, adminOrigins, behind, data, port } = readSettings();
+// What it writes is for its own user only: the database says who has Pro and where they were.
+process.umask(0o077);
 openFolder(data);
-const db = openDatabase(join(data, DATABASE));
 const key = await keyIn(join(data, KEY)).catch((error) => giveUp('Its key', error));
+const db = openDatabase(join(data, DATABASE));
 
 const env: Env = {
   DB: db as unknown as D1Database,

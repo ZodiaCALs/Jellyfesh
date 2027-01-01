@@ -62,7 +62,8 @@ export class Database {
   constructor(path: string, migrations: Migration[]) {
     this.db = new DatabaseSync(path);
     try {
-      this.db.exec('PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+      // What SQLite would put into temporary files stays in memory: the container's disk is not for it.
+      this.db.exec('PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA temp_store = MEMORY;');
       this.migrate(migrations);
     } catch (error) {
       this.db.close();
