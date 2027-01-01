@@ -1,7 +1,7 @@
 // The control panel's own rules (website/admin, ADR-0054): what it makes of the Pro server's answers
 // (sessions and their states, filters, what is worth a look, uses per day), what GitHub shows of the
-// server's set-up and which step comes next, and how it says times and places. The pages themselves
-// are tested in a browser (tests/e2e/admin.spec.ts). Codes, devices and addresses are invented.
+// server's set-up, on Cloudflare and on a NAS, and which step comes next, and how it says times and
+// places. The pages themselves are tested in a browser (tests/e2e/admin*.spec.ts). Codes, devices and addresses are invented.
 
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -12,7 +12,8 @@ import * as deploy from '../../../../website/admin/deploy.js';
 import * as format from '../../../../website/admin/format.js';
 import { GitHubError, Repository } from '../../../../website/admin/github.js';
 import * as model from '../../../../website/admin/model.js';
-import { ProServer, ServerError, serverStatus } from '../../../../website/admin/server.js';
+import * as nas from '../../../../website/admin/nas.js';
+import { ProServer, ServerError, answersAt, serverStatus } from '../../../../website/admin/server.js';
 
 const DAY = 86_400_000;
 const NOW = Date.UTC(2026, 11, 28, 12, 0, 0);
@@ -423,13 +424,14 @@ describe('the links', () => {
     expect(new URL(deploy.tokenLink('owner/jellyfesh', { server: false })).searchParams.has('actions')).toBe(false);
   });
 
-  it('and the page reaches only servers at workers.dev, or the one the site was built with', () => {
-    expect(deploy.isReachable(SERVER.url)).toBe(true);
-    expect(deploy.isReachable('https://workers.dev.evil.example')).toBe(false);
-    expect(deploy.isReachable('https://pro.example.org')).toBe(false);
-    expect(deploy.isReachable('https://pro.example.org', 'https://pro.example.org/')).toBe(true);
+  it('and tell a server on Cloudflare from one anywhere else', () => {
+    expect(deploy.onWorkers(SERVER.url)).toBe(true);
+    expect(deploy.onWorkers('https://workers.dev.evil.example')).toBe(false);
+    expect(deploy.onWorkers('https://pro.example.org')).toBe(false);
+    expect(deploy.onWorkers(null)).toBe(false);
+    // The page may ask either, and nothing over http (ADR-0058 §4).
     const page = readFileSync(fileURLToPath(new URL('../../../../website/admin/index.html', import.meta.url)), 'utf8');
-    expect(page).toContain("connect-src 'self' https://api.github.com https://*.workers.dev;");
+    expect(page).toContain("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' https:; base-uri 'none'; form-action 'none'");
   });
 });
 
@@ -535,5 +537,103 @@ describe('the Pro server’s client', () => {
     const key = await codes.signingKey('07'.repeat(32), 3);
     const error = await new ProServer({ url: SERVER.url, key, fetch: answering(400, { error: 'unknown-op' }) as any }).overview().catch((e: unknown) => e);
     expect(error).toMatchObject({ kind: 'old', message: expect.stringContaining('Deploy it again') });
+  });
+});
+
+describe('a server on a NAS (ADR-0058)', () => {
+  const read = (path: string) => readFileSync(fileURLToPath(new URL(`../../../../${path}`, import.meta.url)), 'utf8');
+
+  it('has its compose files with the names of the repository the panel is for', () => {
+    for (const { file, secret, part } of Object.values(nas.WAYS)) {
+      const source = read(`server/pro/nas/${file}`);
+      const text = nas.composeText(source, 'Some-One/Fork', 'trunk');
+      expect(text).toContain('image: ghcr.io/some-one/jellyfesh-pro-server:latest');
+      expect(text).toContain('https://github.com/Some-One/Fork/blob/trunk/docs/pro-server.md');
+      expect(text).not.toMatch(/zodiacals/i);
+      // Nothing else is another one's, and what the owner replaces is where the setting is.
+      expect(nas.composeText(source, 'ZodiaCALs/Jellyfesh')).toBe(source);
+      if (secret) expect(text.slice(0, text.lastIndexOf(secret))).toMatch(/(TS_AUTHKEY|TUNNEL_TOKEN): $/);
+      // The guide has a part for each.
+      const headings = [...read('docs/pro-server.md').matchAll(/^#+ (.+)$/gm)].map((m) => m[1].toLowerCase().replace(/[^\w\s-]/g, '').replace(/\s+/g, '-'));
+      for (const anchor of [part, 'before-you-start', 'starting-it', 'when-it-doesnt-work', 'copies-and-updates', 'choose-where-it-runs']) expect(headings).toContain(anchor);
+    }
+    expect(nas.nasLinks('o/r', 'trunk').guide('starting-it')).toBe('https://github.com/o/r/blob/trunk/docs/pro-server.md#starting-it');
+  });
+
+  it('is at the address the owner types, whatever they leave out or paste too much of', () => {
+    for (const typed of ['https://pro.example.org', 'https://pro.example.org/', ' pro.example.org ', 'HTTPS://Pro.Example.org/v1/status?x=1', 'pro.example.org/']) expect(nas.addressOf(typed), typed).toBe('https://pro.example.org');
+    expect(nas.addressOf('https://jellyfesh-pro.tail1a2b3.ts.net:8443/')).toBe('https://jellyfesh-pro.tail1a2b3.ts.net:8443');
+    // Each is an address the signed list may name.
+    expect(codes.namedServer(nas.addressOf('nas.example.com:8443'), SERVER.keys)).toEqual({ url: 'https://nas.example.com:8443', keys: SERVER.keys });
+    for (const [typed, why] of [
+      ['', 'Enter'],
+      ['http://pro.example.org', 'https://'],
+      ['ftp://pro.example.org', 'https://'],
+      ['192.168.1.20', 'known everywhere'],
+      ['https://192.168.1.20:8787', 'known everywhere'],
+      ['https://[2001:db8::1]', 'known everywhere'],
+      ['https://nas', 'known everywhere'],
+      ['https://me:secret@pro.example.org', 'without a name'],
+      ['https://not an address', 'no address'],
+    ]) expect(() => nas.addressOf(typed), typed).toThrow(why);
+  });
+
+  it('goes from the image to the test, and is done once the list names it', () => {
+    const states = (given: any) => Object.values(nas.nasSteps({ named: null, ...given } as any)).join(' ');
+    const image = (state: string) => ({ state }) as any;
+    expect(states({})).toBe('unknown todo todo todo todo later');
+    expect(states({ image: null })).toBe('unknown todo todo todo todo later');
+    expect(states({ image: image('none') })).toBe('todo todo todo todo todo later');
+    expect(states({ image: image('private') })).toBe('todo todo todo todo todo later');
+    expect(states({ image: image('running') })).toBe('running todo todo todo todo later');
+    expect(states({ image: image('failed') })).toBe('failed todo todo todo todo later');
+    expect(states({ image: image('published') })).toBe('done todo todo todo todo later');
+    const named = { url: 'https://pro.example.org', keys: SERVER.keys };
+    const status = { ...named, api: 3, admin: true };
+    expect(states({ image: image('published'), named })).toBe('done done done done done todo');
+    expect(states({ named, status, trusted: true })).toBe('done done done done done done');
+    expect(states({ named, status: { ...status, keys: `1:${'0'.repeat(64)}` }, trusted: true })).toBe('done done done done done todo');
+    // One on Cloudflare is not this one.
+    expect(states({ image: image('published'), named: SERVER, status: { ...status, url: SERVER.url }, trusted: true })).toBe('done todo todo todo todo later');
+  });
+
+  it('runs an image that the workflow makes, which is no part of the deploy', async () => {
+    const IMAGE = 'Image for a NAS';
+    expect(workflow).toContain(`name: ${IMAGE}`);
+    for (const title of ['notice title=Pro server image published::', 'notice title=Pro server image not published::', 'warning title=Pro server image is private::']) expect(workflow).toContain(`::${title}`);
+    const jobs = [job(1, 'Test (workerd and Node, no account)', 'success'), job(2, DEPLOY, 'success', [step('Deploy')]), job(3, IMAGE, 'failure')];
+    // As the deploy's steps, and as a run: a failed image is no failed deploy, and one that is still being
+    // made keeps no deploy running.
+    expect(deploy.readSteps(jobs).map((found) => found.name)).toEqual(['Test the server', 'Deploy']);
+    const run = (id: number, over: Record<string, unknown> = {}) => ({ id, event: 'workflow_dispatch', status: 'completed', conclusion: 'success', head_branch: 'main', html_url: `https://github.com/owner/jellyfesh/actions/runs/${id}`, run_started_at: '2026-12-28T10:00:00Z', ...over });
+    const repo = (runs: any[] | null, of: Record<number, any[]>, notes: Record<number, any[]> = {}) => ({ repository: 'owner/jellyfesh', defaultBranch: 'main', secrets: async () => [], runs: async () => runs, jobs: async (id: number) => of[id] ?? [], annotations: async (id: number) => notes[id] ?? [] }) as any;
+    const made = await deploy.readSetup(repo([run(1, { conclusion: 'failure' })], { 1: jobs }, { 2: [DEPLOYED] }));
+    expect(made.run).toMatchObject({ ok: true, running: false, deployed: SERVER });
+    const still = [jobs[0], jobs[1], job(3, IMAGE, null)];
+    expect((await deploy.readSetup(repo([run(1, { status: 'in_progress', conclusion: null })], { 1: still }, { 2: [DEPLOYED] }))).run).toMatchObject({ ok: true, running: false });
+
+    // What the newest run that made one says of it.
+    const published = notice('Pro server image published', 'ghcr.io/owner/jellyfesh-pro-server:0.2.0');
+    const hidden = notice('Pro server image is private', "A NAS can't pull ghcr.io/owner/jellyfesh-pro-server yet. Open https://github.com/users/owner/packages/container/jellyfesh-pro-server/settings and, under Danger Zone, choose Change visibility, then Public. Once is enough.", 'warning');
+    const good = (id: number) => [job(id, 'Test', 'success'), job(id + 1, DEPLOY, 'success'), job(id + 2, IMAGE, 'success')];
+    expect(await deploy.readImage(repo([run(1)], { 1: good(10) }, { 12: [published] }))).toMatchObject({ state: 'published', image: 'ghcr.io/owner/jellyfesh-pro-server:0.2.0', run: 1 });
+    expect(await deploy.readImage(repo([run(1)], { 1: good(10) }, { 12: [published, hidden] }))).toMatchObject({ state: 'private', image: 'ghcr.io/owner/jellyfesh-pro-server:0.2.0', settings: 'https://github.com/users/owner/packages/container/jellyfesh-pro-server/settings' });
+    expect(await deploy.readImage(repo([run(1)], { 1: good(10) }, { 12: [notice('Pro server image not published', 'The repository variable JF_LICENCE_PUBLIC_KEYS is not set')] }))).toMatchObject({ state: 'missing' });
+    expect(await deploy.readImage(repo([run(1)], { 1: [job(10, 'Test', 'success'), job(12, IMAGE, 'failure')] }, { 12: [notice('JF_LICENCE_PUBLIC_KEYS', 'Malformed.', 'failure')] }))).toMatchObject({ state: 'failed', problems: [{ title: 'JF_LICENCE_PUBLIC_KEYS', message: 'Malformed.' }] });
+    // The weekly run counts, a pull request's doesn't; a run whose tests failed says nothing of it.
+    expect(await deploy.readImage(repo([run(5, { event: 'pull_request' }), run(4, { event: 'schedule' })], { 5: [], 4: good(40) }, { 42: [published] }))).toMatchObject({ state: 'published', run: 4 });
+    expect(await deploy.readImage(repo([run(5), run(4)], { 5: [job(50, 'Test', 'failure'), job(52, IMAGE, 'skipped')], 4: good(40) }, { 42: [published] }))).toMatchObject({ state: 'published', run: 4 });
+    expect(await deploy.readImage(repo([run(5, { status: 'in_progress', conclusion: null }), run(4)], { 5: [job(50, 'Test', null)], 4: good(40) }, { 42: [published] }))).toMatchObject({ state: 'running', run: 5 });
+    // Just started, and not in the list yet.
+    expect(await deploy.readImage(repo([run(4)], { 9: [job(90, 'Test', null)], 4: good(40) }), { id: 9, at: NOW })).toMatchObject({ state: 'running', run: 9, at: NOW });
+    expect(await deploy.readImage(repo([], {}))).toMatchObject({ state: 'none' });
+    expect(await deploy.readImage(repo(null, {}))).toBeNull();
+  });
+
+  it('is told from something else that answers at its address, and from nothing', async () => {
+    const asked: any[] = [];
+    expect(await answersAt('https://pro.example.org', async (url: any, init: any) => { asked.push([url, init.mode]); return new Response(null, { status: 200 }); })).toBe(true);
+    expect(asked).toEqual([['https://pro.example.org/v1/status', 'no-cors']]);
+    expect(await answersAt('https://pro.example.org', async () => Promise.reject(new TypeError('refused')))).toBe(false);
   });
 });

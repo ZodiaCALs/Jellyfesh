@@ -1,4 +1,4 @@
-/* The owner's control panel (ADR-0054 §5): the website's field and colours (assets/site.css), the
+/* The owner's control panel (ADR-0054 §5, ADR-0057): the website's field and colours (assets/site.css), the
    apps' glass and capsules (docs/adr/0013), in light and dark. A sidebar on a wide window, a bar at
    the bottom of a phone. Marks in charts have one hue, checked against both surfaces. */
 :root {
@@ -438,8 +438,12 @@ input[type="file"]::file-selector-button {
   min-width: 0;
 }
 
-.field > label {
+.field > :is(label, .label) {
   font-weight: 600;
+}
+
+.field > .segmented {
+  justify-self: start;
 }
 
 .pair {
@@ -553,6 +557,130 @@ input[type="file"]::file-selector-button {
   box-shadow: 0 1px 3px rgba(10, 20, 40, 0.14);
 }
 
+.segmented small {
+  margin-left: 2px;
+  color: var(--ink-3);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A choice of many: buttons where there is room, a menu on a phone. */
+.choice > .select {
+  display: none;
+}
+
+/* One of a few, each with a line that says what it means: the whole card is its button. */
+.choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 10px;
+}
+
+.option {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  position: relative;
+  padding: 13px 16px 14px 14px;
+  border-radius: 16px;
+  background: var(--fill);
+  cursor: pointer;
+  transition: background 160ms var(--ease);
+}
+
+.option:hover {
+  background: var(--fill-hover);
+}
+
+.option input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.option::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--accent);
+  border-radius: inherit;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 140ms linear;
+}
+
+.option:has(input:checked) {
+  background: var(--accent-soft);
+}
+
+.option:has(input:checked)::after {
+  opacity: 1;
+}
+
+.option:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.option .one {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 9px;
+  align-items: center;
+}
+
+.option small {
+  color: var(--ink-2);
+}
+
+.option .badge {
+  gap: 6px;
+  padding: 1px 9px 1px 7px;
+  font-size: 12px;
+}
+
+.option .mark-icon {
+  background: var(--card);
+}
+
+.option:has(input:checked) .mark-icon {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.ring {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  border: 2px solid var(--ink-3);
+  border-radius: 50%;
+}
+
+.ring::after {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+  transform: scale(0);
+  transition: transform 240ms var(--fluid);
+}
+
+.option input:checked ~ .ring {
+  border-color: var(--accent);
+}
+
+.option input:checked ~ .ring::after {
+  transform: scale(1);
+}
+
 .select {
   position: relative;
   display: inline-flex;
@@ -618,6 +746,15 @@ input[type="file"]::file-selector-button {
   gap: 10px 12px;
   align-items: center;
   margin-bottom: 14px;
+}
+
+/* Many short ones, which fit beside the search where the window has room. */
+.one-line .search {
+  flex-basis: 200px;
+}
+
+.one-line .segmented button {
+  padding: 0 12px;
 }
 
 .selects {
@@ -911,6 +1048,10 @@ nav a[aria-current="page"] {
   margin-bottom: 16px;
 }
 
+.tiles.five {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
 .tile {
   display: grid;
   gap: 2px;
@@ -976,6 +1117,10 @@ a.tile:hover {
 
 .under {
   margin: 14px 6px 0;
+}
+
+.gap-after {
+  margin-bottom: 16px;
 }
 
 .nothing {
@@ -1241,6 +1386,11 @@ p.nothing {
   text-decoration: none;
 }
 
+.over-row small,
+.accounts td:not(.main) .one {
+  font-weight: 400;
+}
+
 .over-row::after {
   content: "";
   position: absolute;
@@ -1260,6 +1410,20 @@ p.nothing {
 .table .end .icon {
   color: var(--ink-3);
   vertical-align: middle;
+}
+
+/* A code or an account, by its sign and its name: the way to its page. */
+.whose {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+}
+
+.whose > .icon {
+  width: 15px;
+  height: 15px;
+  opacity: 0.75;
 }
 
 .soon {
@@ -1386,6 +1550,20 @@ p.nothing {
   min-height: 30px;
 }
 
+/* What an account has, over its facts. */
+.gives {
+  margin-bottom: 18px;
+  padding: 13px 16px 14px;
+  border-radius: 16px;
+  background: var(--fill);
+}
+
+.gives .switch + .hint {
+  max-width: 78ch;
+  margin-top: 0;
+  padding-right: 62px;
+}
+
 .hash {
   color: var(--ink-3);
   font-size: 12.5px;
@@ -1456,6 +1634,11 @@ p.nothing {
 
 .rows li:first-child {
   padding-top: 0;
+}
+
+.rows:last-child li:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
 }
 
 .rows + .actions,
@@ -1558,6 +1741,45 @@ p + .hint {
   font-size: 19px;
   font-weight: 600;
   letter-spacing: 0.03em;
+}
+
+/* An account's name and its password, shown once, and the words to send. */
+.login {
+  display: grid;
+  gap: 12px;
+}
+
+.login dt {
+  margin-bottom: 3px;
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+.login code {
+  font-size: 15px;
+}
+
+.letter-box {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  min-width: 0;
+}
+
+.letter {
+  width: 100%;
+  max-height: 300px;
+  margin: 0;
+  padding: 13px 16px;
+  border-radius: 15px;
+  background: var(--fill);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 13.5px;
+  line-height: 1.55;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
 /* ---- charts ---- */
@@ -1769,7 +1991,7 @@ p + .hint {
 }
 
 .bars td {
-  width: 56%;
+  width: 50%;
   padding: 0;
 }
 
@@ -1827,6 +2049,73 @@ p + .hint {
 }
 
 /* ---- the Server page ---- */
+
+.where,
+.way-in {
+  margin-bottom: 18px;
+}
+
+.where > .hint {
+  margin-top: 10px;
+}
+
+/* Each way in says what it costs and needs: one under the other, to compare. */
+.way-in .choices {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* The text for the NAS's Docker, with what the owner has to put in marked. */
+.compose {
+  max-height: 300px;
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 15px;
+  background: var(--fill);
+  color: var(--ink-2);
+  font-family: var(--mono);
+  font-size: 12.5px;
+  line-height: 1.55;
+  overflow: auto;
+  white-space: pre;
+}
+
+mark {
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: var(--warning-soft);
+  color: var(--warning);
+  font-weight: 600;
+}
+
+p > mark {
+  font-family: var(--mono);
+  font-size: 0.92em;
+}
+
+.nas-kinds {
+  display: grid;
+  gap: 10px;
+}
+
+.nas-kinds li {
+  padding: 11px 15px 12px;
+  border-radius: 15px;
+  background: var(--fill);
+}
+
+.nas-kinds p {
+  margin-top: 2px;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+#nas-found:empty {
+  display: none;
+}
+
+#nas-found .checks {
+  margin: 0;
+}
 
 .steps {
   display: grid;
@@ -2109,6 +2398,10 @@ p + .hint {
   width: min(440px, calc(100vw - 32px));
 }
 
+.sheet.login-made {
+  width: min(560px, calc(100vw - 32px));
+}
+
 @keyframes rise {
   from {
     opacity: 0;
@@ -2228,6 +2521,19 @@ p + .hint {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  /* Two, and three under them. */
+  .tiles.five {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .tiles.five > * {
+    grid-column: span 2;
+  }
+
+  .tiles.five > :nth-child(-n + 2) {
+    grid-column: span 3;
+  }
+
   .cards > #versions {
     grid-column: 1 / -1;
   }
@@ -2284,7 +2590,7 @@ p + .hint {
 
   nav {
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: 0;
     position: fixed;
     right: 10px;
@@ -2306,7 +2612,7 @@ p + .hint {
     min-height: 50px;
     padding: 4px 0;
     border-radius: 19px;
-    font-size: 11px;
+    font-size: 10px;
     line-height: 1.2;
   }
 
@@ -2394,6 +2700,49 @@ p + .hint {
 
   .tile {
     padding: 13px 16px 14px;
+  }
+
+  .tiles.five {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .tiles.five > :nth-child(n) {
+    grid-column: auto;
+  }
+
+  .tiles.five > :last-child {
+    grid-column: 1 / -1;
+  }
+
+  .choice > .segmented {
+    display: none !important;
+  }
+
+  .choice > .select {
+    display: flex;
+  }
+
+  /* The search over the two menus. */
+  .one-line {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px 8px;
+  }
+
+  .one-line .search {
+    grid-column: 1 / -1;
+  }
+
+  .one-line .selects {
+    display: block;
+  }
+
+  .option {
+    padding: 11px 14px 12px 12px;
+  }
+
+  .gives .switch + .hint {
+    padding-right: 0;
   }
 
   .tile-value {
@@ -2547,18 +2896,18 @@ p + .hint {
   }
 
   .table td.end:empty,
-  .codes td.end {
+  :is(.codes, .accounts) td.end {
     display: none;
   }
 
-  .codes .meter {
+  :is(.codes, .accounts) .meter {
     display: inline-flex;
     gap: 10px;
     align-items: center;
     min-width: 0;
   }
 
-  .codes .meter > i {
+  :is(.codes, .accounts) .meter > i {
     width: 60px;
   }
 
