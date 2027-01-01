@@ -441,14 +441,13 @@ fn mood_needs_the_text_model_then_sorts_with_it() {
     let keywords = Arc::new(Keywords::default());
     let env = sorting_env(&server, keywords.clone(), true);
     install(&env);
-    // The size the app's catalogue states (the pin file's once CI made the model).
-    let granite = jf_text::model(DEFAULT_MODEL).expect("the default text model");
+    // The size the list of models states.
     assert_eq!(
         need(&env, GroupBy::Mood),
         AiSortingNeed::Model {
             id: DEFAULT_MODEL.into(),
             name: "Granite Multilingual".into(),
-            bytes: granite.approx_bytes,
+            bytes: MODELS[0].approx_bytes,
         }
     );
     let songs = mood_songs(&env);
@@ -535,12 +534,15 @@ fn another_text_model_is_chosen_and_sorts_again() {
     assert_eq!(*keywords.model.lock().unwrap(), "another");
     assert!(keywords.calls.load(Ordering::SeqCst) > calls, "sorted again");
 
-    // Deleted, the other one is used again, and its verdicts are still there.
+    // Deleted, the other one is used again: a song keeps the verdict of the model in use only, so
+    // it is sorted once more, then remembered.
     env.run(
         Command::DeleteTextModel { id: "another".into() },
         |e| matches!(e, Event::AiSorting(a) if a.models.iter().any(|m| m.id == DEFAULT_MODEL && m.in_use)),
     );
     assert!(until(Duration::from_secs(10), || setting() == DEFAULT_MODEL));
+    group(&env, collection.clone(), GroupBy::Mood);
+    assert_eq!(*keywords.model.lock().unwrap(), DEFAULT_MODEL);
     let calls = keywords.calls.load(Ordering::SeqCst);
     group(&env, collection, GroupBy::Mood);
     assert_eq!(keywords.calls.load(Ordering::SeqCst), calls, "remembered since");
