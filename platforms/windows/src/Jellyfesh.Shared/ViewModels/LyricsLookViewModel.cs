@@ -15,6 +15,9 @@ public sealed record LyricsColour(LyricsHighlight? Colour, string Name);
 public sealed record FontRow(string Title, string? Value)
 {
     public bool IsHeading => Value is null;
+
+    /// <summary>The font the name is written in, never nothing: a heading's is the app's.</summary>
+    public string Font => Value ?? string.Empty;
 }
 
 /// <summary>

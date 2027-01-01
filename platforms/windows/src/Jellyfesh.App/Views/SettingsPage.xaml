@@ -606,7 +606,7 @@
                                 <Button x:Name="LyricsFontButton" Style="{StaticResource JfPillStyle}">
                                     <StackPanel Orientation="Horizontal" Spacing="8">
                                         <TextBlock MaxWidth="260" VerticalAlignment="Center" FontFamily="{x:Bind views:FontList.Face(ViewModel.LyricsLook.Font), Mode=OneWay}" Text="{x:Bind ViewModel.LyricsLook.FontTitle, Mode=OneWay}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-                                        <controls:StrokeIcon VerticalAlignment="Center" Data="{StaticResource IconChevronDown}" Size="14" />
+                                        <controls:StrokeIcon VerticalAlignment="Center" Data="{StaticResource IconChevronDown}" />
                                     </StackPanel>
                                     <Button.Flyout>
                                         <Flyout controls:Grow.In="True" FlyoutPresenterStyle="{StaticResource JfPagePresenterStyle}" Opened="OnLyricsFontsOpened" Placement="BottomEdgeAlignedRight">

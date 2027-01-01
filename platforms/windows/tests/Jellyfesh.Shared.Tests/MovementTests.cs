@@ -114,7 +114,7 @@ public class MovementTests
     [Fact]
     public void A_spring_as_key_frames_starts_and_ends_at_rest_and_is_the_spring_between_them()
     {
-        foreach (var (spring, within) in new[] { (Spring.Standard, 0.0035), (Spring.Snappy, 0.0035), (new Spring(340, 0), 0.006) })
+        foreach (var (spring, within) in new[] { (Spring.Standard, 0.003), (Spring.Snappy, 0.003), (new Spring(340, 0), 0.006) })
         {
             var curves = spring.Curves();
             Assert.Equal((1, 1), (curves[^1].Time, curves[^1].At));

@@ -69,12 +69,12 @@ public readonly record struct Spring(double Response, double Bounce)
     /// <summary>
     /// The spring as key frames with a curve to each (none: straight), for the compositor. Its own springs go on by the
     /// frame and not by the time, so on a PC that is busy they come in slow motion; these are where the spring is
-    /// whenever a frame is drawn, within a third of a hundredth of the way.
+    /// whenever a frame is drawn, within a quarter of a hundredth of the way.
     /// </summary>
     public IReadOnlyList<(double Time, double At, CubicBezierCurve? Curve)> Curves()
     {
         var ends = Settles();
-        var count = (int)Math.Ceiling(ends / 48.0);
+        var count = (int)Math.Ceiling(ends / 43.0);
         var step = (double)ends / count;
         var curves = new List<(double, double, CubicBezierCurve?)>(count);
         for (var i = 0; i < count; i++)

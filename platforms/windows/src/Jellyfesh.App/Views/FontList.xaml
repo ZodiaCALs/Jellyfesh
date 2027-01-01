@@ -29,7 +29,7 @@
             <ListView.ItemTemplate>
                 <DataTemplate x:DataType="vm:FontRow">
                     <Grid>
-                        <TextBlock VerticalAlignment="Center" FontFamily="{x:Bind views:FontList.Face(Value)}" Style="{StaticResource JfBodyText}" Text="{x:Bind Title}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Visibility="{x:Bind shell:Bind.Collapsed(IsHeading)}" />
+                        <TextBlock VerticalAlignment="Center" FontFamily="{x:Bind views:FontList.Face(Font)}" Style="{StaticResource JfBodyText}" Text="{x:Bind Title}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Visibility="{x:Bind shell:Bind.Collapsed(IsHeading)}" />
                         <TextBlock Margin="0,8,0,4" VerticalAlignment="Bottom" AutomationProperties.HeadingLevel="Level3" FontWeight="SemiBold" Style="{StaticResource JfCaptionText}" Text="{x:Bind Title}" Visibility="{x:Bind shell:Bind.Visible(IsHeading)}" />
                     </Grid>
                 </DataTemplate>

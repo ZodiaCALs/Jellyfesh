@@ -16,7 +16,7 @@ public class LyricsLookTests
     [Fact]
     public void The_menu_saves_each_change_at_once_and_Settings_tries_it()
     {
-        using var h = new AppHarness().Started();
+        using var h = new AppHarness(English.Instance).Started();
         var (menu, settings) = (h.App.LyricsLook, h.App.CreateSettings(_ => null).LyricsLook);
         menu.Percent = 125;
         Assert.Equal(1.25f, Saved(h).LyricsScale);
@@ -36,7 +36,7 @@ public class LyricsLookTests
     [Fact]
     public void A_weight_and_a_colour_are_Pros_in_the_menu_and_tried_in_Settings()
     {
-        using var h = new AppHarness().Started();
+        using var h = new AppHarness(English.Instance).Started();
         var (menu, settings) = (h.App.LyricsLook, h.App.CreateSettings(_ => null).LyricsLook);
         var sheets = 0;
         h.App.Pro.SheetRequested += () => sheets++;
@@ -65,10 +65,10 @@ public class LyricsLookTests
     [Fact]
     public void It_shows_what_is_drawn_and_resets_all_of_it()
     {
-        using var h = new AppHarness().Started();
+        using var h = new AppHarness(English.Instance).Started();
         var menu = h.App.LyricsLook;
         Assert.False(menu.IsOwn);
-        Assert.Equal(("Same as the App", "100 %", 0), (menu.FontTitle, menu.PercentText.Replace('\u00A0', ' '), menu.ColourIndex));
+        Assert.Equal(("Same as the App", "100%", 0), (menu.FontTitle, menu.PercentText, menu.ColourIndex));
 
         // A look gives a weight and a colour; the settings a font and a size.
         h.Emit(new CoreEvent.Look(LookState.Default with { LyricsWeight = LyricsWeight.Regular, LyricsHighlight = new LyricsHighlight.Custom(0xABCDEF) }));
@@ -83,7 +83,7 @@ public class LyricsLookTests
     [Fact]
     public void Line_times_alone_are_told_while_Estimate_the_Words_could_help()
     {
-        using var h = new AppHarness().Started();
+        using var h = new AppHarness(English.Instance).Started();
         var menu = h.App.LyricsLook;
         LyricsState Lyrics(LyricTiming timing, bool estimated = false) => new(4, new LyricDocument(null, timing, 0, [], [], "lrc", null), null, null, estimated);
         h.Emit(new CoreEvent.Lyrics(Lyrics(LyricTiming.Line)));
@@ -100,7 +100,7 @@ public class LyricsLookTests
     [Fact]
     public void The_list_has_the_presets_and_then_the_fonts_of_this_PC()
     {
-        using var h = new AppHarness().Started();
+        using var h = new AppHarness(English.Instance).Started();
         var menu = h.App.LyricsLook;
         var all = menu.Fonts(["Georgia", "Yu Gothic"], string.Empty);
         Assert.Equal(["Same as the App", "System", "Rounded", "Serif", "Monospaced", "Fonts on This Device", "Georgia", "Yu Gothic"], all.Select(f => f.Title));
