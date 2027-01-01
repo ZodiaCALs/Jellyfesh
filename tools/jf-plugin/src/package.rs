@@ -444,6 +444,8 @@ fn property(schema: &SettingsSchema, name: &str) -> String {
         Some(Format::Color) => text += ", colour",
         Some(Format::Font) => text += ", font: a preset or an installed font's family",
         Some(Format::Shortcut) => text += ", shortcut key",
+        Some(Format::SpeechModel) => text += ", on-device speech model, chosen in the app's list",
+        Some(Format::TextModel) => text += ", on-device text model, chosen in the app's list",
         None => {}
     }
     if let Some(command) = p.command {
