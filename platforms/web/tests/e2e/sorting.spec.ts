@@ -13,7 +13,7 @@
 
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { TEST_CODE } from '../mock/procodes.mjs';
-import { nav, openAlbum, openApp, signInSubsonic, sourceCard } from './helpers';
+import { nav, openAlbum, openApp, settled, signInSubsonic, sourceCard } from './helpers';
 
 /** The mock's playlist has Lanterns, Night Ferry and Still Water; 海の灯 is added to the copy. */
 const MIX = 'Walk Mix';
@@ -63,6 +63,7 @@ function row(name: string, songs: string) {
  */
 async function tabOrder(sheet: Locator): Promise<string[]> {
   const footer = sheet.locator('.footer');
+  await settled(sheet.page());
   const shown: { name: string; x: number; y: number }[] = [];
   for (const button of await footer.getByRole('button').all()) {
     const box = (await button.boundingBox())!;

@@ -237,7 +237,7 @@ test('a weight or a colour asks for Jellyfesh Pro in the menu, and is tried in S
   const choices: [string, (page: Page) => Promise<unknown>][] = [
     ['a weight', (page) => menu(page).getByLabel('Weight').selectOption({ label: 'Heavy' })],
     // A click, as a choice that is not made does not stay checked.
-    ['a colour', (page) => menu(page).getByRole('radio', { name: 'Coral' }).click({ force: true })],
+    ['a colour', (page) => menu(page).getByRole('radio', { name: 'Red' }).click({ force: true })],
     ['another colour', (page) => menu(page).getByLabel('Custom Colour…').click({ force: true })],
   ];
   for (const [name, choose] of choices) {
@@ -259,7 +259,7 @@ test('a weight or a colour asks for Jellyfesh Pro in the menu, and is tried in S
   await page.getByRole('tab', { name: 'Appearance' }).click();
   const rows = page.getByRole('region', { name: 'Lyrics', exact: true });
   await rows.getByLabel('Weight').selectOption({ label: 'Heavy' });
-  await rows.getByRole('radio', { name: 'Coral' }).check({ force: true });
+  await rows.getByRole('radio', { name: 'Red' }).check({ force: true });
   await expect(trying(page)).toContainText('Keeping it needs Jellyfesh Pro.');
   await expect.poll(() => app(page, 'app.look.value.lyrics_weight')).toBe('Heavy');
   await trying(page).getByRole('button', { name: 'Keep' }).click();
@@ -276,8 +276,8 @@ test('a weight or a colour asks for Jellyfesh Pro in the menu, and is tried in S
   await settled(page);
   await openMenu(page);
   await expect(menu(page).getByLabel('Jellyfesh Pro', { exact: true })).toHaveCount(0);
-  await expect(menu(page).getByRole('radio', { name: 'Coral' })).toBeChecked();
-  await menu(page).getByRole('radio', { name: 'Sky Blue' }).check({ force: true });
+  await expect(menu(page).getByRole('radio', { name: 'Red' })).toBeChecked();
+  await menu(page).getByRole('radio', { name: 'Cyan' }).check({ force: true });
   await menu(page).getByLabel('Weight').selectOption({ label: 'Medium' });
   await expect.poll(() => style(page, '.text', 'font-weight')).toBe('500');
   expect(await saved(page)).toMatchObject({ lyrics_weight: 'medium', lyrics_colour: { kind: 'custom', rgb: 0x64d2ff } });

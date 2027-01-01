@@ -10,7 +10,7 @@
 import { join } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
 import { TEST_CODE } from '../mock/procodes.mjs';
-import { nav, openAlbum, openApp, signInSubsonic, snapshot, sourceCard, waitPlaying } from './helpers';
+import { nav, openAlbum, openApp, settled, signInSubsonic, snapshot, sourceCard, waitPlaying } from './helpers';
 import { audit } from './shapes';
 
 const LIST = 'http://127.0.0.1:4650';
@@ -263,6 +263,8 @@ test('on a phone’s width and in another language the rows have their keys unde
     const dialog = page.locator('dialog[open]');
     const shuffle = dialog.locator('[data-command="shuffle"]');
     await expect(shuffle).toContainText('シャッフル');
+    // (Once the sheet has come up: both are measured one after the other.)
+    await settled(page);
     const [words, keys] = [(await shuffle.locator('.text').boundingBox())!, (await shuffle.locator('.key').boundingBox())!];
     expect(keys.y).toBeGreaterThanOrEqual(words.y + words.height);
     expect(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);

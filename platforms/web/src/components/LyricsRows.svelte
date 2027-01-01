@@ -38,7 +38,7 @@
   const weight = $derived(app.look.value.lyrics_weight.toLowerCase() as LyricsWeightChoice);
 
   const COLOURS = [0xffffff, 0xff5a5f, 0xff9f0a, 0xffd60a, 0x30d158, 0x64d2ff, 0x5e9eff, 0xbf5af2];
-  const names = $derived([t('White'), t('Coral'), t('Orange'), t('Yellow'), t('Green'), t('Sky Blue'), t('Blue'), t('Purple')]);
+  const names = $derived([t('White'), t('Red'), t('Orange'), t('Yellow'), t('Green'), t('Cyan'), t('Blue'), t('Violet')]);
   const css = (rgb: number) => `#${rgb.toString(16).padStart(6, '0')}`;
   const colour = $derived.by((): LyricsColour => {
     const drawn = app.look.value.lyrics_highlight;

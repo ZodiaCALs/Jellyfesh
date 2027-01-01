@@ -9,7 +9,7 @@
 // With JF_SHOTS=<folder>, it saves screenshots of each there.
 
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { keepLooks, nav, NEWCOMER, openAlbum, openApp, PASSWORD, SHOWN, signInSubsonic, snapshot, sourceCard, USER, waitPlaying } from './helpers';
+import { keepLooks, nav, NEWCOMER, openAlbum, openApp, PASSWORD, settled, SHOWN, signInSubsonic, snapshot, sourceCard, USER, waitPlaying } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -466,6 +466,7 @@ test('a source keeps several accounts: Add Account…, switching and signing out
   await openSourcePage();
   await expect(page.locator(SHOWN).getByText(`Signed in as ${USER}`)).toBeVisible();
   // Accounts sits with Browse at the header's end, not on its own between them and the title.
+  await settled(page);
   const menuBox = (await page.getByRole('button', { name: 'Accounts' }).boundingBox())!;
   const browseBox = (await page.getByRole('button', { name: 'Browse', exact: true }).boundingBox())!;
   expect(browseBox.x - (menuBox.x + menuBox.width)).toBeGreaterThanOrEqual(0);
