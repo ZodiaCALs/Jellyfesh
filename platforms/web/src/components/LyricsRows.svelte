@@ -113,7 +113,7 @@
     </span>
   </div>
 
-  <div class="row font">
+  <div class="row font brief">
     <label class="text" for="{own}-font"><span class="label">{t('Font')}</span></label>
     <FontPicker
       id="{own}-font"
@@ -125,7 +125,7 @@
     />
   </div>
 
-  <div class="row">
+  <div class="row brief">
     <label class="text" for="{own}-weight"><span class="label">{t('Weight')}{@render badge()}</span></label>
     {#key refused}
       <Select
@@ -200,7 +200,7 @@
     )}
   {/if}
 
-  <div class="row">
+  <div class="row brief">
     <span class="text"><span class="label" id="{own}-align">{t('Lyrics Alignment')}</span></span>
     <Segmented
       name="{own}-align"
@@ -264,6 +264,10 @@
     flex-direction: column;
     gap: 2px;
     min-width: 0;
+  }
+  /* A few words and a small control: side by side on a phone, too. */
+  .brief .text {
+    flex-basis: 96px;
   }
   .label {
     display: flex;
@@ -390,6 +394,19 @@
   }
   .swatch:active .dot {
     scale: var(--mv-press);
+  }
+
+  /* On a phone the size stands beside its name, as in the menu. */
+  @media (max-width: 760px) {
+    .size .text {
+      flex: 1 1 0;
+    }
+    .size output {
+      order: 0;
+    }
+    .size .slider {
+      flex: 1 0 100%;
+    }
   }
 
   /* In the menu, 320 px wide. */

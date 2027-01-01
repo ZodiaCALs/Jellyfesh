@@ -176,6 +176,7 @@ test('an account is made, with a code, without one, and not where only the selle
   await button(page, 'Sign In…').click();
   await signIn(page).getByRole('button', { name: 'Make an Account…' }).click();
   const sheet = making(page);
+  await settled(page);
   await expect(sheet.getByLabel('Account Name')).toBeFocused();
   await expect(sheet.getByText('3 to 64 letters, numbers and . _ - @ +, without spaces.')).toBeVisible();
   await expect(sheet.getByText('Without a code, Pro turns on when the seller gives it to your account.')).toBeVisible();
