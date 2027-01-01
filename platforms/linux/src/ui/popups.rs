@@ -147,7 +147,12 @@ fn corner_at_button(popover: &gtk::Popover) -> Corner {
 /// Whether libadwaita shows a dialog as a sheet from the lower edge in a window of
 /// this size (AdwDialog's own rule).
 fn from_below(window: &gtk::Widget) -> bool {
-    window.width() <= 450 || window.height() <= 360
+    as_on_a_phone(window.width()) || window.height() <= 360
+}
+
+/// Whether a window `width` px wide shows its sheets from the lower edge.
+pub fn as_on_a_phone(width: i32) -> bool {
+    width <= 450
 }
 
 const MIDDLE: (f64, f64) = (0.5, 0.5);
@@ -200,6 +205,19 @@ pub async fn ask(dialog: &adw::AlertDialog, parent: Option<&impl IsA<gtk::Widget
         dialog.add_css_class(GROWS);
     }
     answer.recv().await.unwrap_or_default()
+}
+
+/// Closes the menu or the sheet that `widget` is in.
+pub fn close_around(widget: &impl IsA<gtk::Widget>) {
+    let popover = widget.ancestor(gtk::Popover::static_type());
+    if let Some(popover) = popover.and_downcast::<gtk::Popover>() {
+        popover.popdown();
+        return;
+    }
+    let sheet = widget.ancestor(adw::Dialog::static_type());
+    if let Some(sheet) = sheet.and_downcast::<adw::Dialog>() {
+        sheet.close();
+    }
 }
 
 // ---- Notices -------------------------------------------------------------------------------

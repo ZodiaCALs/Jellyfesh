@@ -223,9 +223,24 @@ fn field_row(
     widget
 }
 
-/// A font setting (`"format": "font"`, ADR-0039): the font in use, drawn in
-/// itself, and a picker of the presets and this computer's font families.
-/// A family that is not installed says so; the system font stands in.
+/// What a font setting says of the font in use: its name, and the words for one that
+/// is not on this device, whose place the system font takes.
+pub(crate) fn font_name(value: &str, presets: &[(String, String)]) -> (String, Option<String>) {
+    use crate::logic::fonts;
+    let is_family = !value.is_empty() && !presets.iter().any(|(v, _)| v == value);
+    let missing = is_family && !fonts::installed(value, &crate::ui::style::installed_families());
+    let note = missing.then(|| {
+        crate::ui::i18n::trf(
+            "{font} isn’t on this device, so Jellyfesh uses the system font.",
+            &[("font", value)],
+        )
+    });
+    (fonts::title(value, presets), note)
+}
+
+/// A font setting (`"format": "font"`, ADR-0039): the font in use, and a picker of
+/// the presets and this computer's font families. A family that is not installed says
+/// so; the system font stands in.
 fn font_row(
     plugin: &str,
     key: &str,
@@ -233,25 +248,14 @@ fn font_row(
     presets: &[(String, String)],
     current: Option<&Value>,
 ) -> gtk::Widget {
-    use crate::logic::fonts;
     let value = current.and_then(Value::as_str).unwrap_or_default().to_owned();
+    let (name, note) = font_name(&value, presets);
     let row = adw::ActionRow::builder()
         .title(title)
-        .subtitle(glib::markup_escape_text(&fonts::title(&value, presets)).as_str())
+        .subtitle(glib::markup_escape_text(&note.unwrap_or(name)).as_str())
         .activatable(true)
         .build();
     crate::ui::prefs::wrap_row(&row);
-    let installed = crate::ui::style::installed_families();
-    let is_family = !value.is_empty() && !presets.iter().any(|(v, _)| *v == value);
-    if is_family && !fonts::installed(&value, &installed) {
-        row.set_subtitle(
-            glib::markup_escape_text(&crate::ui::i18n::trf(
-                "{font} isn’t on this device, so Jellyfesh uses the system font.",
-                &[("font", value.as_str())],
-            ))
-            .as_str(),
-        );
-    }
     row.add_suffix(&glyph::forward());
     let (id, key, presets, title) = (
         plugin.to_owned(),
@@ -268,108 +272,210 @@ fn font_row(
     row.upcast()
 }
 
-/// The font picker: a search field over the presets and the families, each
-/// drawn in its own face; choosing one closes it.
-fn font_dialog(
+/// The font picker in a sheet; choosing one closes it.
+pub(crate) fn font_dialog(
     parent: &impl IsA<gtk::Widget>,
     title: &str,
     presets: &[(String, String)],
     current: &str,
     choose: impl Fn(String) + 'static,
 ) {
-    use crate::logic::fonts;
-    let families = crate::ui::style::installed_families();
     let dialog = adw::Dialog::builder()
         .title(title)
         .content_width(420)
         .content_height(560)
         .build();
-    let search = gtk::SearchEntry::builder()
-        .placeholder_text(tr("Search Fonts"))
-        .hexpand(true)
-        .build();
-    search.update_property(&[gtk::accessible::Property::Label(&tr("Search Fonts"))]);
-    let list = gtk::ListBox::builder()
-        .selection_mode(gtk::SelectionMode::None)
-        .build();
-    list.add_css_class("boxed-list");
-    let scroller = gtk::ScrolledWindow::builder()
-        .hscrollbar_policy(gtk::PolicyType::Never)
-        .vexpand(true)
-        .child(&list)
-        .build();
-    let content = gtk::Box::new(gtk::Orientation::Vertical, 12);
-    content.set_margin_top(12);
-    content.set_margin_bottom(12);
-    content.set_margin_start(12);
-    content.set_margin_end(12);
-    content.append(&search);
-    content.append(&scroller);
+    let closes = dialog.downgrade();
+    let list = FontList::new(presets, current, move |font| {
+        choose(font.to_owned());
+        if let Some(dialog) = closes.upgrade() {
+            dialog.close();
+        }
+    });
     let view = adw::ToolbarView::new();
     view.add_top_bar(&adw::HeaderBar::new());
-    view.set_content(Some(&content));
+    view.set_content(Some(&list.root));
     dialog.set_child(Some(&view));
-    let choose = Rc::new(choose);
-    let fill = {
-        let (list, presets, current, dialog) = (
-            list.clone(),
-            presets.to_vec(),
-            current.to_owned(),
-            dialog.downgrade(),
-        );
-        let choose = choose.clone();
-        move |query: &str| {
-            while let Some(child) = list.first_child() {
-                list.remove(&child);
-            }
-            let choices = fonts::choices(&presets, &families, query);
-            let mut heading_done = false;
-            for choice in &choices {
-                if choice.family && !heading_done {
-                    heading_done = true;
-                    let heading = gtk::Label::new(Some(&tr("Fonts on This Device")));
-                    heading.add_css_class("heading");
-                    heading.set_xalign(0.0);
-                    heading.set_margin_top(8);
-                    heading.set_margin_start(12);
-                    let row = gtk::ListBoxRow::builder()
-                        .child(&heading)
-                        .activatable(false)
-                        .selectable(false)
-                        .build();
-                    list.append(&row);
-                }
-                let label = gtk::Label::new(Some(&choice.title));
-                label.set_xalign(0.0);
-                label.set_ellipsize(gtk::pango::EllipsizeMode::End);
-                if choice.family {
-                    let attrs = gtk::pango::AttrList::new();
-                    attrs.insert(gtk::pango::AttrString::new_family(&choice.value));
-                    label.set_attributes(Some(&attrs));
-                }
-                let row = adw::ActionRow::builder().activatable(true).build();
-                row.add_prefix(&label);
-                if choice.value == current {
-                    row.add_suffix(&Glyph::new("check", 16));
-                }
-                let (value, choose, dialog) = (choice.value.clone(), choose.clone(), dialog.clone());
-                row.connect_activated(move |_| {
-                    choose(value.clone());
-                    if let Some(d) = dialog.upgrade() {
-                        d.close();
-                    }
-                });
-                list.append(&row);
-            }
-            if choices.is_empty() {
-                let empty = adw::ActionRow::builder().title(tr("No Fonts Found")).build();
-                list.append(&empty);
-            }
-        }
-    };
-    fill("");
-    search.connect_search_changed(move |s| fill(&s.text()));
     crate::ui::popups::present(&dialog, Some(parent));
+}
+
+/// The fonts to choose from: a search field over the presets and the families on this
+/// device, each in its own face, with a tick at the one in use. Only the rows in sight
+/// are there, for a computer may have a thousand families.
+#[derive(Debug, Clone)]
+pub(crate) struct FontList {
+    pub root: gtk::Box,
+    pub search: gtk::SearchEntry,
+    current: Rc<RefCell<String>>,
+    /// The rows there are, with what shows in each.
+    rows: Rc<RefCell<Vec<(gtk::ListItem, Glyph)>>>,
+}
+
+/// A row of the list of fonts.
+enum FontLine {
+    Choice(crate::logic::fonts::FontChoice),
+    /// Words between the rows, or in their place.
+    Words(String),
+}
+
+impl FontList {
+    pub(crate) fn new(
+        presets: &[(String, String)],
+        current: &str,
+        choose: impl Fn(&str) + 'static,
+    ) -> FontList {
+        use crate::logic::fonts;
+        let search = gtk::SearchEntry::builder()
+            .placeholder_text(tr("Search Fonts"))
+            .hexpand(true)
+            .build();
+        search.update_property(&[gtk::accessible::Property::Label(&tr("Search Fonts"))]);
+        let current = Rc::new(RefCell::new(current.to_owned()));
+        let rows: Rc<RefCell<Vec<(gtk::ListItem, Glyph)>>> = Rc::default();
+        let factory = gtk::SignalListItemFactory::new();
+        let all = rows.clone();
+        factory.connect_setup(move |_, item| {
+            let Some(item) = item.downcast_ref::<gtk::ListItem>() else {
+                return;
+            };
+            let label = gtk::Label::builder()
+                .xalign(0.0)
+                .hexpand(true)
+                .ellipsize(gtk::pango::EllipsizeMode::End)
+                .build();
+            let tick = Glyph::new("check", 16);
+            let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+            row.append(&label);
+            row.append(&tick);
+            item.set_child(Some(&row));
+            all.borrow_mut().push((item.clone(), tick));
+        });
+        let all = rows.clone();
+        factory.connect_teardown(move |_, item| {
+            all.borrow_mut().retain(|(other, _)| other != item);
+        });
+        let (all, now) = (rows.clone(), current.clone());
+        factory.connect_bind(move |_, item| {
+            let Some(item) = item.downcast_ref::<gtk::ListItem>() else {
+                return;
+            };
+            let label = item.child().and_then(|row| row.first_child());
+            let (Some(label), Some(line)) = (
+                label.and_downcast::<gtk::Label>(),
+                item.item().and_downcast::<glib::BoxedAnyObject>(),
+            ) else {
+                return;
+            };
+            let choice = match &*line.borrow::<FontLine>() {
+                FontLine::Words(words) => {
+                    label.set_label(words);
+                    label.set_attributes(None);
+                    label.add_css_class("font-words");
+                    false
+                }
+                FontLine::Choice(choice) => {
+                    label.set_label(&choice.title);
+                    label.remove_css_class("font-words");
+                    let face = gtk::pango::AttrList::new();
+                    if choice.family {
+                        face.insert(gtk::pango::AttrString::new_family(&choice.value));
+                    }
+                    label.set_attributes(Some(&face));
+                    true
+                }
+            };
+            item.set_activatable(choice);
+            item.set_focusable(choice);
+            if let Some((_, tick)) = all.borrow().iter().find(|(other, _)| other == item) {
+                show_tick(item, tick, &now.borrow());
+            }
+        });
+        let store = gtk::gio::ListStore::new::<glib::BoxedAnyObject>();
+        let list = gtk::ListView::builder()
+            .model(&gtk::NoSelection::new(Some(store.clone())))
+            .factory(&factory)
+            .single_click_activate(true)
+            .build();
+        list.add_css_class("font-list");
+        list.update_property(&[gtk::accessible::Property::Label(&tr("Font"))]);
+        list.connect_activate(move |list, at| {
+            let line = list
+                .model()
+                .and_then(|m| m.item(at))
+                .and_downcast::<glib::BoxedAnyObject>();
+            if let Some(line) = line
+                && let FontLine::Choice(choice) = &*line.borrow::<FontLine>()
+            {
+                choose(&choice.value);
+            }
+        });
+        let (presets, families) = (presets.to_vec(), crate::ui::style::installed_families());
+        let fill = move |query: &str| {
+            let choices = fonts::choices(&presets, &families, query);
+            let first = choices.iter().position(|c| c.family);
+            let mut lines: Vec<FontLine> = choices.into_iter().map(FontLine::Choice).collect();
+            if let Some(first) = first {
+                lines.insert(first, FontLine::Words(tr("Fonts on This Device")));
+            }
+            if lines.is_empty() {
+                lines.push(FontLine::Words(tr("No Fonts Found")));
+            }
+            let lines: Vec<_> = lines.into_iter().map(glib::BoxedAnyObject::new).collect();
+            store.splice(0, store.n_items(), &lines);
+        };
+        fill("");
+        search.connect_search_changed(move |s| fill(&s.text()));
+        // Esc takes back what was searched for, then closes what the list is in: the
+        // field would keep it to itself.
+        search.connect_stop_search(|s| {
+            if s.text().is_empty() {
+                crate::ui::popups::close_around(s);
+            } else {
+                s.set_text("");
+            }
+        });
+        let scroller = gtk::ScrolledWindow::builder()
+            .hscrollbar_policy(gtk::PolicyType::Never)
+            .vexpand(true)
+            .child(&list)
+            .build();
+        let root = gtk::Box::new(gtk::Orientation::Vertical, 12);
+        root.add_css_class("font-picker");
+        root.append(&search);
+        root.append(&scroller);
+        FontList {
+            root,
+            search,
+            current,
+            rows,
+        }
+    }
+
+    /// Ticks another font.
+    pub(crate) fn set_current(&self, font: &str) {
+        if self.current.replace(font.to_owned()) == font {
+            return;
+        }
+        for (item, tick) in self.rows.borrow().iter() {
+            show_tick(item, tick, font);
+        }
+    }
+}
+
+/// Shows the tick in a row of the list of fonts if it is the one in use.
+fn show_tick(item: &gtk::ListItem, tick: &Glyph, current: &str) {
+    let line = item.item().and_downcast::<glib::BoxedAnyObject>();
+    let chosen = line.is_some_and(
+        |line| matches!(&*line.borrow::<FontLine>(), FontLine::Choice(choice) if choice.value == current),
+    );
+    tick.set_opacity(if chosen { 1.0 } else { 0.0 });
+    if let Some(row) = item.child() {
+        row.update_state(&[gtk::accessible::State::Checked(if chosen {
+            gtk::AccessibleTristate::True
+        } else {
+            gtk::AccessibleTristate::False
+        })]);
+    }
 }
 
 fn number(v: f64, integer: bool) -> Value {
