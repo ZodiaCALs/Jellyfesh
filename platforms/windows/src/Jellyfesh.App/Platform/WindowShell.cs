@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
+using Jellyfesh.App.Shell;
 using Jellyfesh.Appearance;
 using Jellyfesh.Core;
 using Jellyfesh.Formatting;
@@ -190,9 +191,10 @@ internal sealed unsafe class WindowShell : IDisposable
             UpdateButtons(add: true);
             _buttonsAdded = true;
         }
-        catch (COMException)
+        catch (Exception e) when (e is COMException or InvalidCastException)
         {
             _taskbar = null; // no taskbar (Explorer restarting): try again on its next TaskbarButtonCreated
+            AppLog.Write("the taskbar's buttons are left out", e);
         }
     }
 

@@ -429,8 +429,15 @@ internal sealed partial class SmokeWindow(MainWindow window, SmokeScreenshots sh
     {
         SmokeDesktop.PointAt(Now.X + (Now.Width / 2), Math.Max(0, Now.Y) + Px(40));
         await Task.Delay(120);
-        await SmokeDesktop.ClickAsync();
-        await SmokeDesktop.ClickAsync();
+        await Task.Run(() =>
+        {
+            // As quickly as a hand, which does not wait for the window.
+            foreach (var down in new[] { true, false, true, false })
+            {
+                SmokeDesktop.Press(down);
+                Thread.Sleep(50);
+            }
+        });
         SmokeDesktop.Park();
         await Task.Delay(500);
     }

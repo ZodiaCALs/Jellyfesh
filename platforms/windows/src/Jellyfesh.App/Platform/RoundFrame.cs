@@ -66,7 +66,7 @@ internal sealed unsafe partial class RoundFrame : IDisposable
     private uint? _colour;
     private (int Width, int Height) _painted;
     private bool _sizing;
-    private (Win32.Point At, int Time)? _clicked;
+    private (Win32.Point At, uint Time)? _clicked;
 
     public RoundFrame(Window window)
     {
@@ -312,10 +312,10 @@ internal sealed unsafe partial class RoundFrame : IDisposable
                 return null;
             case FramePointerDown when ButtonOf(Win32.HiWord(wParam)) is { } touched:
                 return Down(touched, IsFirst(Win32.LoWord(wParam)));
+            case FramePointerDown when Win32.HiWord(wParam) == (int)WindowPart.Title:
+                return IsFirst(Win32.LoWord(wParam), out var time) && ClickedTwice(lParam, time) ? 0 : null;
             case FrameLeftDown or FrameLeftDouble when ButtonOf(wParam) is { } clicked:
                 return Down(clicked, true);
-            case FrameLeftDown when wParam == (nint)(int)WindowPart.Title:
-                return ClickedTwice(lParam) ? 0 : null;
             case FramePointerUp:
                 return Up(ButtonOf(Win32.HiWord(wParam)));
             case FrameLeftUp:
@@ -355,7 +355,15 @@ internal sealed unsafe partial class RoundFrame : IDisposable
     }
 
     /// <summary>Whether a pointer that has gone down is a finger, a pen's tip or the mouse's first button.</summary>
-    private static bool IsFirst(int pointer) => !GetPointerInfo((uint)pointer, out var info) || (info.Flags & 0x10) != 0;
+    private static bool IsFirst(int pointer) => IsFirst(pointer, out _);
+
+    /// <summary>The same, and when it went down by the system's clock, however late the window hears of it.</summary>
+    private static bool IsFirst(int pointer, out uint time)
+    {
+        var known = GetPointerInfo((uint)pointer, out var info);
+        time = known && info.Time != 0 ? info.Time : (uint)Environment.TickCount;
+        return !known || (info.Flags & 0x10) != 0;
+    }
 
     /// <summary>What a point of the screen is where the frame says it: a button, or an edge while the window has any. Null leaves it to the title bar and the content.</summary>
     private WindowPart? PartAt(nint at)
@@ -424,12 +432,12 @@ internal sealed unsafe partial class RoundFrame : IDisposable
 
     /// <summary>
     /// A press on the title bar that is the second of a double click maximises or restores the window. Windows tells
-    /// a window whose mouse comes as a pointer of two single ones.
+    /// a window whose mouse comes as a pointer of two single ones, and moves the window with each until it is let go.
     /// </summary>
-    private bool ClickedTwice(nint at)
+    private bool ClickedTwice(nint at, uint time)
     {
-        var (point, time) = (new Win32.Point { X = (short)Win32.LoWord(at), Y = (short)Win32.HiWord(at) }, GetMessageTime());
-        var twice = _clicked is { } first && unchecked((uint)(time - first.Time)) <= GetDoubleClickTime()
+        var point = new Win32.Point { X = (short)Win32.LoWord(at), Y = (short)Win32.HiWord(at) };
+        var twice = _clicked is { } first && unchecked(time - first.Time) <= GetDoubleClickTime()
             && Math.Abs(point.X - first.At.X) <= GetSystemMetrics(36) / 2 && Math.Abs(point.Y - first.At.Y) <= GetSystemMetrics(37) / 2
             && (Win32.GetWindowLongPtr(_hwnd, -16) & 0x00010000) != 0; // it has a Maximise button
         _clicked = twice ? null : (point, time);
@@ -598,17 +606,22 @@ internal sealed unsafe partial class RoundFrame : IDisposable
     private static partial bool SystemParametersInfo(uint action, uint size, ref Animation animation, uint change);
 
     /// <summary>POINTER_INFO, as far as it is read.</summary>
-    [StructLayout(LayoutKind.Sequential, Size = 96)]
+    [StructLayout(LayoutKind.Explicit, Size = 96)]
     private struct PointerInfo
     {
+        [FieldOffset(0)]
         public uint Kind;
-        public uint Id;
-        public uint Frame;
-        public uint Flags;
-    }
 
-    [LibraryImport("user32.dll")]
-    private static partial int GetMessageTime();
+        [FieldOffset(4)]
+        public uint Id;
+
+        [FieldOffset(12)]
+        public uint Flags;
+
+        /// <summary>When it was, as Environment.TickCount counts.</summary>
+        [FieldOffset(64)]
+        public uint Time;
+    }
 
     [LibraryImport("user32.dll")]
     private static partial uint GetDoubleClickTime();

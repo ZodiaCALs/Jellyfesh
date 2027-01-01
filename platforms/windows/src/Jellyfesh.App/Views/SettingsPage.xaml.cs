@@ -233,15 +233,24 @@ public sealed partial class SettingsPage : JfPage
     public void ShowLanguage()
     {
         ShowSection(SettingsSection.Appearance);
+        if (IsLoaded)
+        {
+            Bring();
+        }
+        else
+        {
+            Loaded += OnceLoaded;
+        }
+
         void OnceLoaded(object sender, RoutedEventArgs e)
         {
             Loaded -= OnceLoaded;
-            DispatcherQueue.TryEnqueue(
-                Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,
-                () => LanguageGroup.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0.5, AnimationDesired = false }));
+            Bring();
         }
 
-        Loaded += OnceLoaded;
+        void Bring() => DispatcherQueue.TryEnqueue(
+            Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,
+            () => LanguageGroup.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0.5, AnimationDesired = false }));
     }
 
     /// <summary>The smoke test asks whether the Language group is in sight, and its row with Restart Now.</summary>

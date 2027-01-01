@@ -61,7 +61,7 @@ internal unsafe struct ThumbButton
 }
 
 [GeneratedComInterface]
-[Guid("ea1afb91-9e28-4b86-90e9-9e9f8a5eee6f")]
+[Guid("ea1afb91-9e28-4b86-90e9-9e9f8a5eefaf")]
 internal unsafe partial interface ITaskbarList3
 {
     // ITaskbarList
