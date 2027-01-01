@@ -8,6 +8,7 @@ use jf_engine::{
     CrossfadeSettings, DeviceInfo, EqSettings, OutputKind, PlaybackAnchor, ReplayGainMode, TrackInfo,
 };
 use jf_library::{ScanProgress, ScanReport};
+use jf_licence::account::Password;
 use jf_lyrics::{LyricDoc, LyricTimeline};
 use jf_palette::Theme;
 /// Glass styles and the Fluid backdrop's motion presets and colours (ADR-0039).
@@ -688,14 +689,18 @@ pub enum Command {
     },
     /// Enter Code (ADR-0032): reads the code list and keeps the code when it
     /// is listed (`ProSnapshot::entering` meanwhile). A refused code leaves
-    /// `ProSnapshot::code_error` set and fails the command.
+    /// `ProSnapshot::code_error` set and fails the command. While this device
+    /// is signed in to an account, the code is joined to it; one that can't
+    /// be is kept here if the account gives this device no Pro (ADR-0057).
     EnterCode {
         code: String,
     },
-    /// Remove Code: forgets the code and what its checks said.
+    /// Remove Code: forgets the code and what its checks said. An account stays
+    /// signed in.
     RemoveCode,
     /// Check Again: checks the code now (while the controller's switch is
-    /// off, only reads the switch).
+    /// off, only reads the switch), and the account (whatever the switch says:
+    /// the owner may have turned its Pro on).
     CheckCode,
     /// Sign In This Device (ADR-0054): signs this device in with the
     /// Jellyfesh Pro server, with the code kept on it. The app has shown what
@@ -706,6 +711,53 @@ pub enum Command {
     /// Not Now: the person saw the offer to sign this device in. It is not
     /// shown by itself again, and stays in Settings.
     PutOffSignIn,
+
+    // ---- Jellyfesh Pro accounts (ADR-0057, docs/accounts.md) ------------------
+    // A refusal leaves `ProSnapshot::account_error` set and fails the command;
+    // `ProSnapshot::account_task` says what runs meanwhile. Asking again for what
+    // runs already changes nothing.
+    /// Sign In… was opened: finds the Jellyfesh Pro server (reading the public
+    /// code list when none is known) and asks it who makes accounts
+    /// (`ProSnapshot::sign_up`). Nothing about the person is sent.
+    LookForAccounts,
+    /// Sign In: signs this device in to the account. `instead_of` is a device of
+    /// `ProSnapshot::account_devices` to sign out first, after
+    /// [`AccountError::Limit`]. A code kept on this device goes along, and goes
+    /// once the account's own Pro works.
+    SignInAccount {
+        name: String,
+        password: Password,
+        instead_of: Option<String>,
+    },
+    /// Make an Account, and sign this device in to it, with the code that was
+    /// typed or the one kept on this device. After [`AccountError::Limit`] the
+    /// account was made all the same: `SignInAccount` with `instead_of` goes on.
+    MakeAccount {
+        name: String,
+        password: Password,
+        code: Option<String>,
+    },
+    /// Sign Out: this device leaves the account, at once and offline too.
+    /// (`SignOutAccount` is for a source's accounts.)
+    LeaveAccount,
+    /// Change Password…; the account's other devices stay signed in.
+    ChangeAccountPassword {
+        current: Password,
+        new: Password,
+    },
+    /// Loads `ProSnapshot::account_devices`.
+    LoadAccountDevices,
+    /// Signs another device out of the account (its `AccountDevice::id`), or all
+    /// others (`None`).
+    SignOutAccountDevices {
+        device: Option<String>,
+    },
+    /// Delete Account…: the account, its devices and its history, at once.
+    DeleteAccount {
+        password: Password,
+    },
+    /// The person read `ProSnapshot::account_error`, or its sheet closed.
+    ForgetAccountError,
     /// Checks for a newer release now (direct downloads only).
     CheckForUpdates,
 
@@ -3407,6 +3459,8 @@ pub enum ProSource {
         /// The code's last group ("ABCDE").
         suffix: String,
     },
+    /// The account this device is signed in to (`ProSnapshot::account`).
+    Account { name: String },
 }
 
 /// What the apps show about the code kept on this device (ADR-0032 §5).
@@ -3499,6 +3553,9 @@ pub enum CodeError {
     Limit,
     /// The code's expiry has passed: "This code has expired."
     Expired,
+    /// This device is signed in to an account whose Pro works, and the code
+    /// belongs to another account (ADR-0057).
+    Taken,
 }
 
 /// The offer to sign this device in with the Jellyfesh Pro server
@@ -3560,6 +3617,164 @@ pub struct ProSnapshot {
     /// The offer to sign this device in with the Jellyfesh Pro server
     /// (ADR-0054), while there is one.
     pub sign_in: Option<ProSignIn>,
+    /// This build can sign in to accounts: show Sign In… before Enter Code…
+    /// (ADR-0057). False where `codes` is.
+    pub accounts: bool,
+    /// The account this device is signed in to, or was until the server said
+    /// otherwise. A code may be kept beside it: `source` says which one gives
+    /// Pro.
+    pub account: Option<ProAccount>,
+    /// What is being done with accounts now.
+    pub account_task: Option<AccountTask>,
+    /// Why the last thing done with accounts failed, until the next try or
+    /// `ForgetAccountError`.
+    pub account_error: Option<AccountError>,
+    /// With `account_error` `TooManyTries`: how long to wait, in ms.
+    pub account_wait_ms: Option<i64>,
+    /// The devices the account is signed in on, the last used first: after
+    /// `LoadAccountDevices`, and with `account_error` `Limit`, when one of them
+    /// has to go for this one.
+    pub account_devices: Option<Vec<AccountDevice>>,
+    /// Who makes accounts, once the server said it (`LookForAccounts`).
+    pub sign_up: Option<SignUp>,
+}
+
+/// The account this device is signed in to (ADR-0057), and what its checks
+/// said. The words are in docs/accounts.md.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProAccount {
+    pub name: String,
+    pub state: AccountState,
+    /// When the server last answered for it, ms since the Unix epoch.
+    pub checked_at_ms: i64,
+    /// While Unchecked (or Checking after it): when Pro pauses.
+    pub until_ms: Option<i64>,
+    /// Why the last check failed, until one succeeds; `None` while On or
+    /// SignedOut.
+    pub problem: Option<CodeProblem>,
+    /// When the account's Pro ends; while Expired, when it ended. `None`: it
+    /// has no end.
+    pub expires_ms: Option<i64>,
+    /// How many devices are signed in, this one among them.
+    pub devices: u32,
+    /// How many may be; `None`: any number.
+    pub limit: Option<u32>,
+    /// Its Pro comes from a code that is joined to it.
+    pub from_code: bool,
+    /// The owner made its password: ask the person to choose their own.
+    pub temporary_password: bool,
+}
+
+/// How the account this device is signed in to stands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AccountState {
+    /// Signed in, and its Pro works.
+    On,
+    /// Signed in, and the account has no Pro: the owner turns it on, or a code
+    /// is joined.
+    NoPro,
+    /// A check is running and the account is not On.
+    Checking,
+    /// The last check failed; Pro stays on until `until_ms`.
+    Unchecked,
+    /// Checks have failed for 14 days: Pro is paused, saying why (`problem`).
+    Paused,
+    /// The account's Pro ended (`expires_ms`).
+    Expired,
+    /// This device was signed out of the account, which may be gone: the person
+    /// signs in again.
+    SignedOut,
+}
+
+/// A device that is signed in to the account, or with its code.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AccountDevice {
+    /// For `SignOutAccountDevices` and `SignInAccount`'s `instead_of`; never
+    /// shown.
+    pub id: String,
+    /// `macos`, `windows`, `linux`, `android` or `web`.
+    pub platform: String,
+    /// "macOS 15.2"; may be empty.
+    pub os: String,
+    /// "Mac14,2", "Chrome 131"; may be empty.
+    pub model: String,
+    /// The Jellyfesh version it has; may be empty.
+    pub app: String,
+    /// When it first signed in, ms since the Unix epoch.
+    pub first_ms: i64,
+    /// When it was last used.
+    pub last_ms: i64,
+    /// It is this device.
+    pub this_device: bool,
+}
+
+/// What is being done with accounts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AccountTask {
+    LookingUp,
+    SigningIn,
+    Making,
+    ChangingPassword,
+    LoadingDevices,
+    /// Other devices are being signed out.
+    SigningOut,
+    Deleting,
+}
+
+/// Why it wasn't done. The apps word them (docs/accounts.md).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AccountError {
+    /// This can't be a name: 3 to 64 letters, digits and `. _ - @ +`, without
+    /// spaces.
+    Name,
+    /// This can't be a password: it has fewer than 8 characters (or more than
+    /// 128).
+    Password,
+    /// The name or the password is wrong: never which.
+    Wrong,
+    /// Another account has the name.
+    Taken,
+    /// Only the owner makes accounts.
+    Closed,
+    /// An account is made only with a code.
+    CodeNeeded,
+    /// The code isn't valid.
+    CodeInvalid,
+    /// The code belongs to another account.
+    CodeTaken,
+    /// The account is signed in on as many devices as it allows
+    /// (`ProSnapshot::account_devices`).
+    Limit,
+    /// The owner blocked the account.
+    Blocked,
+    /// Too many tries (`ProSnapshot::account_wait_ms`).
+    TooManyTries,
+    /// The server takes no more accounts now.
+    Full,
+    /// No Jellyfesh Pro server is known that has accounts: a code still works.
+    NoServer,
+    /// The server could not be reached.
+    Offline,
+    /// The server gave no answer.
+    Unavailable,
+    /// The answer did not verify: an update may help.
+    Invalid,
+}
+
+/// Who makes accounts, as the owner chose in the control panel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SignUp {
+    /// Anyone: Make an Account, with a code or without.
+    Open,
+    /// Whoever has a code: Make an Account asks for one, unless one is kept on
+    /// this device.
+    WithCode,
+    /// Only the owner: no Make an Account.
+    Closed,
 }
 
 // ---- updates (ADR-0021 §5) -------------------------------------------------------------------------
