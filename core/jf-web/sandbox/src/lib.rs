@@ -477,7 +477,10 @@ schema = "settings.schema.json"
             .manifest(&manifest)
             .wasm(b"\0asm-test".to_vec())
             .file("settings.schema.json", schema.into_bytes())
-            .file("l10n/ja.json", "{\"properties.model.title\": \"モデル\"}".as_bytes().to_vec())
+            .file(
+                "l10n/ja.json",
+                "{\"properties.model.title\": \"モデル\"}".as_bytes().to_vec(),
+            )
             .build()
             .unwrap();
         let (info, _) = read_package(&package).unwrap();

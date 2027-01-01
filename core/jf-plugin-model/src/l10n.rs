@@ -247,7 +247,8 @@ pub(crate) fn without_settings(text: &str, names: &[&str]) -> String {
                     properties.retain(|(name, _)| !names.contains(&name.as_str()));
                 }
                 ("required", Ordered::Array(required)) => {
-                    required.retain(|name| !matches!(name, Ordered::String(s) if names.contains(&s.as_str())));
+                    required
+                        .retain(|name| !matches!(name, Ordered::String(s) if names.contains(&s.as_str())));
                 }
                 _ => {}
             }

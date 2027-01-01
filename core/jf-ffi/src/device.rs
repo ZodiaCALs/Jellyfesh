@@ -91,7 +91,9 @@ mod tests {
         // From a small virtual machine to the largest workstation.
         let plausible = (1_u64 << 28)..(1_u64 << 46);
         assert!(
-            device.memory_bytes.is_some_and(|bytes| plausible.contains(&bytes)),
+            device
+                .memory_bytes
+                .is_some_and(|bytes| plausible.contains(&bytes)),
             "{device:?}"
         );
         assert!(device.cores >= 1);

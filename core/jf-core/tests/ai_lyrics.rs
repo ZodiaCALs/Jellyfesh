@@ -652,7 +652,10 @@ fn a_model_is_chosen_in_the_list_and_the_old_one_works_until_it_is_here() {
     let schema: serde_json::Value = serde_json::from_str(&env.summary(MAKER).settings_schema_json).unwrap();
     assert!(schema["properties"].get("model").is_none() && schema["properties"].get("mode").is_some());
     assert_eq!(setting(&env), "base");
-    assert!(until(Duration::from_secs(20), || matches!(need(&env), AiLyricsNeed::Model { id, .. } if id == "base")));
+    assert!(until(
+        Duration::from_secs(20),
+        || matches!(need(&env), AiLyricsNeed::Model { id, .. } if id == "base")
+    ));
     assert_eq!(marks(&env), (vec!["base".to_owned()], vec![]));
 
     // Nothing is here: the one chosen is the one needed, and its download begins.
@@ -660,7 +663,10 @@ fn a_model_is_chosen_in_the_list_and_the_old_one_works_until_it_is_here() {
         Command::ChooseSpeechModel { id: "tiny".into() },
         |e| matches!(e, Event::AiLyrics(a) if a.need == AiLyricsNeed::Nothing),
     );
-    assert_eq!((setting(&env), marks(&env)), ("tiny".into(), (vec!["tiny".into()], vec![])));
+    assert_eq!(
+        (setting(&env), marks(&env)),
+        ("tiny".into(), (vec!["tiny".into()], vec![]))
+    );
     assert!(ready(&env, "tiny"));
 
     // Another, larger: Tiny goes on making lyrics while it downloads.
@@ -696,7 +702,10 @@ fn a_model_is_chosen_in_the_list_and_the_old_one_works_until_it_is_here() {
     assert!(until(Duration::from_secs(20), || need(&env) == AiLyricsNeed::Nothing));
 
     // Settings sent by a form, which does not know the model, leave it as it is.
-    env.settings(MAKER, json!({ "mode": "on-device", "other_url": "https://elsewhere.invalid" }));
+    env.settings(
+        MAKER,
+        json!({ "mode": "on-device", "other_url": "https://elsewhere.invalid" }),
+    );
     assert_eq!(setting(&env), "large");
 
     // Kept over a restart.
@@ -714,7 +723,10 @@ fn a_model_is_chosen_in_the_list_and_the_old_one_works_until_it_is_here() {
         c.update_url = "http://127.0.0.1:9/releases".into();
     });
     assert!(until(Duration::from_secs(20), || need(&env) == AiLyricsNeed::Nothing));
-    assert_eq!((setting(&env), marks(&env)), ("large".into(), (vec!["large".into()], vec![])));
+    assert_eq!(
+        (setting(&env), marks(&env)),
+        ("large".into(), (vec!["large".into()], vec![]))
+    );
 
     // Deleted while in use: the one that is left works on.
     env.run(
@@ -743,7 +755,8 @@ fn a_choice_waits_over_a_restart_and_goes_on_where_the_download_stopped() {
         Command::ChooseSpeechModel { id: "base".into() },
         |e| matches!(e, Event::AiLyrics(a) if a.models.iter().any(|m| m.id == "base" && m.state == SpeechModelStatus::Ready)),
     );
-    let chosen = |e: &Event| matches!(e, Event::AiLyrics(a) if a.models.iter().any(|m| m.id == "large" && m.next));
+    let chosen =
+        |e: &Event| matches!(e, Event::AiLyrics(a) if a.models.iter().any(|m| m.id == "large" && m.next));
     env.run(Command::ChooseSpeechModel { id: "large".into() }, chosen);
     // Cancelled, the choice is taken back; the one in use stays.
     env.run(
@@ -751,7 +764,8 @@ fn a_choice_waits_over_a_restart_and_goes_on_where_the_download_stopped() {
         |e| matches!(e, Event::AiLyrics(a) if a.models.iter().all(|m| !m.next)),
     );
     hold.store(false, Ordering::SeqCst);
-    assert!(until(Duration::from_secs(20), || row(&env, "large").state == SpeechModelStatus::NotDownloaded));
+    assert!(until(Duration::from_secs(20), || row(&env, "large").state
+        == SpeechModelStatus::NotDownloaded));
     assert_eq!(marks(&env), (vec!["base".into()], vec![]));
     hold.store(true, Ordering::SeqCst);
     env.run(Command::ChooseSpeechModel { id: "large".into() }, chosen);
@@ -827,7 +841,11 @@ fn settings_from_before_and_what_a_device_is_offered() {
     );
     assert!(until(Duration::from_secs(20), || setting(&env) == "base"));
     assert!(until(Duration::from_secs(20), || need(&env) == AiLyricsNeed::Nothing));
-    assert_eq!(server.count("/models/test-large.bin"), 0, "nobody asked for a download");
+    assert_eq!(
+        server.count("/models/test-large.bin"),
+        0,
+        "nobody asked for a download"
+    );
 
     // On a phone with little memory the largest is not offered, unless it is chosen.
     let phone = |c: &mut Config| {

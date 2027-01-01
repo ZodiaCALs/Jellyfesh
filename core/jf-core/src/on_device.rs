@@ -53,7 +53,9 @@ pub(crate) fn name_model(
     let info = host
         .plugin(plugin)
         .ok_or_else(|| format!("{plugin} is not installed"))?;
-    let name = setting(&info).ok_or("the plugin chooses its model itself")?.to_owned();
+    let name = setting(&info)
+        .ok_or("the plugin chooses its model itself")?
+        .to_owned();
     let mut settings = info.settings;
     settings[name] = id.into();
     host.set_settings(plugin, &settings.to_string())
@@ -518,10 +520,7 @@ mod tests {
         let tell = move |msg| {
             let _ = tx.send(msg);
         };
-        (
-            OnDevice::new(store, device, Some("small"), runs, tell),
-            told,
-        )
+        (OnDevice::new(store, device, Some("small"), runs, tell), told)
     }
 
     /// The models once `here` were found, with `chosen` in the plugin's settings.

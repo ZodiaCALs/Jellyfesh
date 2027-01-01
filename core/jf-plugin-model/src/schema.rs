@@ -1309,7 +1309,9 @@ mod tests {
             "base.en",
             "a-model-of-a-later-version",
         ] {
-            let settings = schema.validate(&json!({ "mode": "online", "model": id })).unwrap();
+            let settings = schema
+                .validate(&json!({ "mode": "online", "model": id }))
+                .unwrap();
             assert_eq!(settings["model"], id);
             assert_eq!(schema.fit(&json!({ "model": id }))["model"], id);
         }
