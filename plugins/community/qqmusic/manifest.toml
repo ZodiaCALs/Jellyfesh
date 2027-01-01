@@ -1,7 +1,7 @@
 id = "community.unofficial.qqmusic"
 name = "QQ Music (Unofficial)"
 version = "0.1.5"
-api_version = "1.4"
+api_version = "1.8"
 author = "ZodiaCALs"
 description = "Unofficial community plugin, not made or endorsed by Tencent or Jellyfesh. Plays only what your account may play. Not yet tested against the live service."
 official = false

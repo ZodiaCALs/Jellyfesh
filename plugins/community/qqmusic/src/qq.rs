@@ -66,7 +66,8 @@ pub fn begin() -> FlowStep {
     let answer = match get(&url).send() {
         Ok(answer) if answer.is_success() => answer,
         Ok(answer) => {
-            return FlowStep::failed(format!("QQ's sign-in did not open (HTTP {}).", answer.status));
+            let status = answer.status;
+            return FlowStep::failed(format!("QQ's sign-in did not open (HTTP {status})."));
         }
         Err(error) => return FlowStep::failed(login::unreachable("QQ", &error.into())),
     };
