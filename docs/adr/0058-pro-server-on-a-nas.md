@@ -68,7 +68,7 @@ Docker page:
 
 | Way | File | What it costs | What it needs |
 | --- | --- | --- | --- |
-| **Free tunnel** (Tailscale Funnel) | `tailscale.yaml` | nothing | a Tailscale account; one key |
+| **Free tunnel** (Tailscale Funnel) | `tailscale.yaml` | nothing for non-commercial use; who sells codes needs one of Tailscale's paid plans | a Tailscale account; one key |
 | **Cloudflare Tunnel** | `cloudflare.yaml` | a domain | a domain on Cloudflare; the tunnel's token |
 | Your own https (a reverse proxy, the NAS's own DDNS name) | `plain.yaml` | nothing or a domain | a port reachable from outside |
 | No NAS: Cloudflare Workers | the workflow | nothing | the two secrets of ADR-0054 §6 |

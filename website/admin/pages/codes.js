@@ -1,7 +1,7 @@
 // Codes: every code in the list with its status, expiry, device limit and use; New Code and Check a
 // Code. A code's name opens its own page (code.js).
 
-import { addCode, app, checkCode, codes as rowsOfCodes, expiryOf, limitOf, loadOverview } from '../app.js';
+import { addCode, app, checkCode, codes as rowsOfCodes, expiryOf, limitOf, loadAccounts, loadOverview } from '../app.js';
 import { meter } from '../charts.js';
 import { display, hashCode, normalise } from '../codes.js';
 import { formatDay, formatExpiry } from '../format.js';
@@ -38,7 +38,13 @@ function results() {
     rows: rows.map((row) => ({
       className: `open${row.status === 'active' ? '' : ' dim'}`,
       cells: [
-        h('a', { href: `#/codes/${row.hash}`, class: 'over-row', id: `code-${row.hash.slice(0, 12)}` }, nameOf(row), row.entry.lock == null && h('span', { class: 'tag', title: 'Made before v0.1.1: no device limit can apply until it has a lock.' }, icon('lock', 'small'), 'No lock')),
+        h(
+          'a',
+          { href: `#/codes/${row.hash}`, class: 'over-row', id: `code-${row.hash.slice(0, 12)}` },
+          nameOf(row),
+          row.entry.lock == null && h('span', { class: 'tag', title: 'Made before v0.1.1: no device limit can apply until it has a lock.' }, icon('lock', 'small'), 'No lock'),
+          row.account && h('span', { class: 'tag', title: `Joined to the account “${row.account.name}”.` }, icon('person', 'small'), h('span', { class: 'only-heard' }, ', joined to the account '), row.account.name),
+        ),
         statusBadge(row.status),
         expiryCell(row),
         meter(app.server && app.overview.data ? row.active : null, row.entry.devices ?? null),
@@ -69,7 +75,9 @@ async function search(text) {
 export const codes = {
   title: 'Codes',
   load() {
-    if (app.server && app.overview.stale) void loadOverview();
+    if (!app.server) return;
+    if (app.overview.stale) void loadOverview();
+    if (app.accounts.stale) void loadAccounts();
   },
   view() {
     const { codes: filter } = app.filters;
@@ -133,16 +141,10 @@ export async function newCode(from = {}) {
       h('p', {}, 'Copy it and give it to its holder. Its page can show it again.'),
       h('p', { class: 'hint' }, 'Apps accept it within about 5 minutes.', from.after && ` ${from.after}`),
     ],
-    actions: (close) => [linkClose('Open Its Page', `#/codes/${made.hash}`, close), button('Done', { kind: 'primary', id: 'done', onclick: () => close() })],
+    actions: (close) => [linkButton('Open Its Page', `#/codes/${made.hash}`, { onclick: () => close() }), button('Done', { kind: 'primary', id: 'done', onclick: () => close() })],
   });
   return made;
 }
-
-const linkClose = (text, href, close) => {
-  const link = linkButton(text, href);
-  link.addEventListener('click', () => close());
-  return link;
-};
 
 /** Check a Code: what the list says about one that someone holds. */
 function checkACode() {
