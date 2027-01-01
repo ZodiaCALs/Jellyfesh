@@ -47,6 +47,27 @@
   box-shadow: 0 1px 2px alpha(black, 0.25), inset 0 0 0 1px {{glass.glass-edge}};
 }
 
+/* Weight's samples (ADR-0059), each as heavy as it makes the lyrics. */
+.segmented > button.segment.weight-400 {
+  font-weight: 400;
+}
+
+.segmented > button.segment.weight-500 {
+  font-weight: 500;
+}
+
+.segmented > button.segment.weight-600 {
+  font-weight: 600;
+}
+
+.segmented > button.segment.weight-700 {
+  font-weight: 700;
+}
+
+.segmented > button.segment.weight-800 {
+  font-weight: 800;
+}
+
 /* Tabs scroll inside their track where they do not all fit, so its ends
  * stay round (`pages::tabs_track`): the track is the scroller's. */
 scrolledwindow.tabs-track {

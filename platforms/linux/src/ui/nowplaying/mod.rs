@@ -55,6 +55,7 @@ use crate::ui::actions;
 use crate::ui::convert;
 use crate::ui::i18n::{tr, trf};
 use crate::ui::lyricsbar::LyricsBarView;
+use crate::ui::lyricslook::LookButton;
 use crate::ui::outputs::DeviceButton;
 use crate::ui::quality::QualityButton;
 use crate::ui::state::{Change, app, spawn, try_app};
@@ -130,6 +131,8 @@ struct Inner {
     /// The artists and the album, each a link to its page.
     subtitle: gtk::Label,
     names: RefCell<Names>,
+    /// Lyrics Look, while the lyrics show.
+    look: LookButton,
     /// Show Translations, while the lyrics have a translation.
     translation: gtk::Button,
     /// Vinyl: the artwork as a turning record (Pro).
@@ -246,11 +249,13 @@ impl NowPlaying {
         switcher.set_valign(gtk::Align::Center);
         switcher.set_margin_start(8);
         switcher.set_margin_end(8);
-        // The end: Show Translations and Vinyl (ADR-0038).
+        // The end: Lyrics Look (ADR-0059), Show Translations and Vinyl (ADR-0038).
+        let look = LookButton::new();
         let translation = buttons::icon(Circle::Bar, "translate", &tr("Show Translations"));
         let vinyl_button = buttons::icon(Circle::Bar, "vinyl", &tr("Vinyl"));
         let tools = gtk::Box::new(gtk::Orientation::Horizontal, 8);
         tools.add_css_class("np-tools");
+        tools.append(&look.root);
         for b in [&translation, &vinyl_button] {
             b.add_css_class("np-capsule");
             b.add_css_class("prominent");
@@ -520,6 +525,7 @@ impl NowPlaying {
             title,
             subtitle,
             names: RefCell::new(Names::default()),
+            look,
             translation,
             vinyl: vinyl_button,
             spin: Cell::new(Spin::default()),
@@ -575,8 +581,18 @@ impl NowPlaying {
             crate::ui::state::soon(move || {
                 if let Some(inner) = weak.upgrade() {
                     fit_art(&inner);
+                    update_look(&inner);
                 }
             });
+        });
+        let weak = Rc::downgrade(&inner);
+        inner.look.stand_by(move || {
+            let inner = weak.upgrade();
+            let of = |widget: &dyn Fn(&Inner) -> gtk::Widget| inner.as_deref().map(widget);
+            (
+                of(&|inner| inner.panel.clone().upcast()),
+                of(&|inner| inner.art_frame.clone().upcast()),
+            )
         });
         let np = NowPlaying(inner);
         np.wire(&player_clamp, &panel_clamp);
@@ -729,6 +745,7 @@ impl NowPlaying {
                 Change::Lyrics => {
                     inner.lyrics.set_lyrics(app().song_lyrics());
                     inner.lyrics.update_making();
+                    update_look(&inner);
                     update_translation(&inner);
                     update_more(&inner);
                     if !app().is_remote() {
@@ -820,6 +837,7 @@ impl NowPlaying {
             b.set_active(show_panel && *t == tab);
         }
         inner.tab_guard.set(false);
+        update_look(inner);
     }
 
     /// Shows a panel (`None`: the player alone, in narrow windows): it comes from
@@ -1155,6 +1173,7 @@ fn show_track(inner: &Inner) {
     }
     update_translation(inner);
     inner.lyrics.set_lyrics(a.song_lyrics());
+    update_look(inner);
     inner.info.update(now.as_ref(), a.song_lyrics().as_ref());
     inner.comments.update(now.as_ref());
     update_comments_tab(inner);
@@ -1207,6 +1226,7 @@ fn show_remote(inner: &Inner, view: &RemoteView) {
     inner.comments.update(None);
     update_comments_tab(inner);
     inner.lyrics.set_remote(Some(&view.service));
+    update_look(inner);
     inner.queue.set_remote(Some(&view.service));
     let key = format!("remote {} {:?}", view.service, view.link);
     set_more(inner, key, || Some(actions::remote_menu(view)));
@@ -1252,6 +1272,13 @@ fn open_name(inner: &Inner, key: &str) {
 fn translatable() -> bool {
     let a = app();
     !a.is_remote() && names::has_translation(a.song_lyrics().as_ref().and_then(|l| l.doc.as_ref()))
+}
+
+/// Lyrics Look: shown while the lyrics do, in their pane or across the view.
+fn update_look(inner: &Inner) {
+    let pane = panel_clamp_of(&inner.panel).is_some_and(|pane| pane.get_visible());
+    let lyrics = pane && inner.tab.get() == Tab::Lyrics && inner.lyrics.shows_lines();
+    inner.look.show(lyrics, inner.view_size.get().0);
 }
 
 /// Show Translations: shown while the lyrics have a translation, pressed

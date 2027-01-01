@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: jellyfesh\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-01 14:28+0000\n"
+"POT-Creation-Date: 2027-01-01 19:31+0000\n"
 "PO-Revision-Date: 2026-11-08 12:00+0000\n"
 "Last-Translator: the Jellyfesh authors\n"
 "Language-Team: Japanese\n"
@@ -147,11 +147,11 @@ msgstr "プレイリストとして保存"
 #: src/ui/actions.rs:164 src/ui/actions.rs:881 src/ui/actions.rs:968
 #: src/ui/actions.rs:999 src/ui/ailyrics.rs:31 src/ui/ailyrics.rs:55
 #: src/ui/downloads_prefs.rs:205 src/ui/downloadsheet.rs:180
-#: src/ui/extensions.rs:416 src/ui/extensions.rs:445 src/ui/gathering.rs:229
+#: src/ui/extensions.rs:416 src/ui/extensions.rs:445 src/ui/gathering.rs:228
 #: src/ui/importsheet.rs:71 src/ui/nowplaying/making.rs:70
-#: src/ui/nowplaying/queue.rs:279 src/ui/pages/downloads.rs:225
+#: src/ui/nowplaying/queue.rs:280 src/ui/pages/downloads.rs:225
 #: src/ui/pages/downloads.rs:341 src/ui/pages/playlists.rs:164
-#: src/ui/prefs.rs:2064 src/ui/pro.rs:308 src/ui/pro.rs:418
+#: src/ui/prefs.rs:1985 src/ui/pro.rs:308 src/ui/pro.rs:418
 #: src/ui/shortcuts.rs:241 src/ui/sortsheet.rs:449 src/ui/sources_ui.rs:521
 #: src/ui/sources_ui.rs:895
 #, no-c-format
@@ -174,15 +174,15 @@ msgid "Open in {service}"
 msgstr "{service} で開く"
 
 #: src/ui/actions.rs:292 src/ui/miniplayer.rs:85 src/ui/miniplayer.rs:175
-#: src/ui/miniplayer.rs:177 src/ui/miniwindow.rs:175 src/ui/miniwindow.rs:369
-#: src/ui/pages/detail.rs:117 src/ui/pages/mod.rs:555 src/ui/rows.rs:319
+#: src/ui/miniplayer.rs:177 src/ui/miniwindow.rs:176 src/ui/miniwindow.rs:372
+#: src/ui/pages/detail.rs:117 src/ui/pages/mod.rs:557 src/ui/rows.rs:319
 #: src/ui/transport.rs:36 src/ui/transport.rs:37 src/ui/transport.rs:48
 #: src/ui/window.rs:421
 #, no-c-format
 msgid "Play"
 msgstr "再生"
 
-#: src/ui/actions.rs:297 src/ui/pages/detail.rs:118 src/ui/pages/mod.rs:556
+#: src/ui/actions.rs:297 src/ui/pages/detail.rs:118 src/ui/pages/mod.rs:558
 #: src/ui/shortcuts.rs:39 src/ui/transport.rs:56
 #, no-c-format
 msgid "Shuffle"
@@ -203,13 +203,13 @@ msgstr "最後に再生"
 msgid "Add to Playlist…"
 msgstr "プレイリストに追加…"
 
-#: src/ui/actions.rs:322 src/ui/nowplaying/mod.rs:1457 src/ui/rows.rs:851
+#: src/ui/actions.rs:322 src/ui/nowplaying/mod.rs:1484 src/ui/rows.rs:851
 #, no-c-format
 msgid "Remove from Favourites"
 msgstr "お気に入りから外す"
 
-#: src/ui/actions.rs:324 src/ui/nowplaying/mod.rs:328
-#: src/ui/nowplaying/mod.rs:1459 src/ui/rows.rs:853 src/ui/shortcuts.rs:41
+#: src/ui/actions.rs:324 src/ui/nowplaying/mod.rs:333
+#: src/ui/nowplaying/mod.rs:1486 src/ui/rows.rs:853 src/ui/shortcuts.rs:41
 #: src/ui/songheart.rs:35
 #, no-c-format
 msgid "Add to Favourites"
@@ -258,7 +258,7 @@ msgid "Delete Playlist…"
 msgstr "プレイリストを削除…"
 
 #: src/ui/actions.rs:417 src/ui/actions.rs:543 src/ui/downloads_prefs.rs:67
-#: src/ui/prefs.rs:2050
+#: src/ui/prefs.rs:1971
 #, no-c-format
 msgid "Show in Files"
 msgstr "フォルダで表示"
@@ -268,14 +268,14 @@ msgstr "フォルダで表示"
 msgid "Get Info"
 msgstr "情報を見る"
 
-#: src/ui/actions.rs:437 src/ui/desktoplyrics.rs:123 src/ui/prefs.rs:769
+#: src/ui/actions.rs:437 src/ui/desktoplyrics.rs:124 src/ui/prefs.rs:748
 #: src/ui/shortcuts.rs:46
 #, no-c-format
 msgid "Desktop Lyrics"
 msgstr "デスクトップ歌詞"
 
-#: src/ui/actions.rs:439 src/ui/desktoplyrics.rs:103
-#: src/ui/desktoplyrics.rs:160
+#: src/ui/actions.rs:439 src/ui/desktoplyrics.rs:104
+#: src/ui/desktoplyrics.rs:161
 #, no-c-format
 msgid "Lock Desktop Lyrics"
 msgstr "デスクトップ歌詞をロック"
@@ -317,7 +317,7 @@ msgid "New Playlist"
 msgstr "新規プレイリスト"
 
 #: src/ui/actions.rs:895 src/ui/convert.rs:92 src/ui/convert.rs:176
-#: src/ui/nowplaying/queue.rs:259 src/ui/pages/detail.rs:307
+#: src/ui/nowplaying/queue.rs:260 src/ui/pages/detail.rs:307
 #: src/ui/pages/detail.rs:320 src/ui/pages/detail.rs:608
 #: src/ui/pages/downloads.rs:143 src/ui/pages/home.rs:418
 #: src/ui/pages/sources.rs:678 src/ui/sortsheet.rs:477
@@ -415,18 +415,18 @@ msgstr "、"
 msgid "Also in {sources}"
 msgstr "{sources} にもあります"
 
-#: src/ui/desktoplyrics.rs:101
+#: src/ui/desktoplyrics.rs:102
 #, no-c-format
 msgid "Unlock Desktop Lyrics"
 msgstr "デスクトップ歌詞のロックを解除"
 
-#: src/ui/desktoplyrics.rs:161
+#: src/ui/desktoplyrics.rs:162
 #, no-c-format
 msgid "Close Desktop Lyrics"
 msgstr "デスクトップ歌詞を閉じる"
 
-#: src/ui/desktoplyrics.rs:265 src/ui/miniwindow.rs:351
-#: src/ui/nowplaying/mod.rs:1144 src/ui/nowplaying/mod.rs:1152
+#: src/ui/desktoplyrics.rs:267 src/ui/miniwindow.rs:354
+#: src/ui/nowplaying/mod.rs:1162 src/ui/nowplaying/mod.rs:1170
 #, no-c-format
 msgid "Nothing Playing"
 msgstr "再生していません"
@@ -446,7 +446,7 @@ msgstr "アーティスト"
 
 #: src/ui/details.rs:148 src/ui/downloads_prefs.rs:546
 #: src/ui/pages/detail.rs:353 src/ui/pages/detail.rs:385
-#: src/ui/pages/library.rs:172 src/ui/pages/sources.rs:549 src/ui/prefs.rs:1479
+#: src/ui/pages/library.rs:172 src/ui/pages/sources.rs:549 src/ui/prefs.rs:1400
 #, no-c-format
 msgid "Album"
 msgstr "アルバム"
@@ -482,7 +482,7 @@ msgstr "作詞"
 msgid "Label"
 msgstr "レーベル"
 
-#: src/ui/details.rs:155 src/ui/prefs.rs:1463
+#: src/ui/details.rs:155 src/ui/prefs.rs:1384
 #, no-c-format
 msgid "Length"
 msgstr "長さ"
@@ -509,7 +509,7 @@ msgstr "ビットレート"
 msgid "Size"
 msgstr "サイズ"
 
-#: src/ui/details.rs:160 src/ui/prefs.rs:1479
+#: src/ui/details.rs:160 src/ui/prefs.rs:1400
 #, no-c-format
 msgid "ReplayGain"
 msgstr "ReplayGain"
@@ -524,8 +524,8 @@ msgstr "ファイル"
 msgid "Source"
 msgstr "ソース"
 
-#: src/ui/details.rs:171 src/ui/prefs.rs:1224 src/ui/prefs.rs:1225
-#: src/ui/prefs.rs:1236 src/ui/sortsheet.rs:52
+#: src/ui/details.rs:171 src/ui/prefs.rs:1145 src/ui/prefs.rs:1146
+#: src/ui/prefs.rs:1157 src/ui/sortsheet.rs:52
 #, no-c-format
 msgid "Language"
 msgstr "言語"
@@ -560,7 +560,7 @@ msgstr "ISRC"
 msgid "Disc"
 msgstr "ディスク"
 
-#: src/ui/details.rs:182 src/ui/prefs.rs:1479
+#: src/ui/details.rs:182 src/ui/prefs.rs:1400
 #, no-c-format
 msgid "Track"
 msgstr "トラック"
@@ -580,7 +580,7 @@ msgstr "ロスレス"
 msgid "High"
 msgstr "高"
 
-#: src/ui/details.rs:193 src/ui/prefs.rs:648
+#: src/ui/details.rs:193 src/ui/prefs.rs:649
 #, no-c-format
 msgid "Standard"
 msgstr "標準"
@@ -620,7 +620,7 @@ msgstr "アルバム {gain}"
 msgid "{n} kbps"
 msgstr "{n} kbps"
 
-#: src/ui/details.rs:294 src/ui/nowplaying/mod.rs:381
+#: src/ui/details.rs:294 src/ui/nowplaying/mod.rs:386
 #: src/ui/pages/detail.rs:119 src/ui/playerbar.rs:304 src/ui/rows.rs:455
 #: src/ui/rows.rs:1093
 #, no-c-format
@@ -916,8 +916,8 @@ msgid "Cover"
 msgstr "ジャケット"
 
 #: src/ui/downloads_prefs.rs:554 src/ui/nowplaying/info.rs:241
-#: src/ui/nowplaying/lyrics.rs:189 src/ui/nowplaying/mod.rs:227
-#: src/ui/pages/sources.rs:61 src/ui/playerbar.rs:258 src/ui/prefs.rs:734
+#: src/ui/nowplaying/lyrics.rs:193 src/ui/nowplaying/mod.rs:230
+#: src/ui/pages/sources.rs:61 src/ui/playerbar.rs:258 src/ui/prefs.rs:735
 #: src/ui/shortcuts.rs:43
 #, no-c-format
 msgid "Lyrics"
@@ -1098,7 +1098,7 @@ msgstr "音声の送信"
 msgid "Stop Allowing"
 msgstr "許可を取り消す"
 
-#: src/ui/extensions.rs:638
+#: src/ui/extensions.rs:638 src/ui/lyricslook.rs:785
 #, no-c-format
 msgid "Reset to Defaults"
 msgstr "デフォルトに戻す"
@@ -1130,90 +1130,95 @@ msgstr "{account} としてサインイン中"
 msgid "Sign Out"
 msgstr "サインアウト"
 
-#: src/ui/fields.rs:249
+#: src/ui/fields.rs:234
 #, no-c-format
 msgid "{font} isn’t on this device, so Jellyfesh uses the system font."
 msgstr ""
 "「{font}」はこのデバイスにないため、Jellyfesh はシステムフォントを使います。"
 
-#: src/ui/fields.rs:288 src/ui/fields.rs:291
+#: src/ui/fields.rs:329 src/ui/fields.rs:332
 #, no-c-format
 msgid "Search Fonts"
 msgstr "フォントを検索"
 
-#: src/ui/fields.rs:330
+#: src/ui/fields.rs:400 src/ui/lyricslook.rs:352 src/ui/lyricslook.rs:828
+#, no-c-format
+msgid "Font"
+msgstr "フォント"
+
+#: src/ui/fields.rs:418
 #, no-c-format
 msgid "Fonts on This Device"
 msgstr "このデバイスのフォント"
 
-#: src/ui/fields.rs:365
+#: src/ui/fields.rs:421
 #, no-c-format
 msgid "No Fonts Found"
 msgstr "フォントが見つかりません"
 
-#: src/ui/fields.rs:552
+#: src/ui/fields.rs:658
 #, no-c-format
 msgid "Move Up"
 msgstr "上へ移動"
 
-#: src/ui/fields.rs:553
+#: src/ui/fields.rs:659
 #, no-c-format
 msgid "Move Down"
 msgstr "下へ移動"
 
-#: src/ui/fields.rs:607 src/ui/pages/settings.rs:57 src/ui/pages/settings.rs:68
-#: src/ui/pages/settings.rs:79 src/ui/pages/settings.rs:80
+#: src/ui/fields.rs:713 src/ui/pages/settings.rs:57 src/ui/pages/settings.rs:68
+#: src/ui/pages/settings.rs:80 src/ui/pages/settings.rs:81
 #: src/ui/shortcuts.rs:59
 #, no-c-format
 msgid "Settings"
 msgstr "設定"
 
-#: src/ui/fields.rs:609
+#: src/ui/fields.rs:715
 #, no-c-format
 msgid "This plugin's settings could not be read: {error}"
 msgstr "このプラグインの設定を読み込めません：{error}"
 
-#: src/ui/gathering.rs:89
+#: src/ui/gathering.rs:88
 #, no-c-format
 msgid "Loading Songs… {loaded} of {total}"
 msgstr "曲を読み込んでいます… {loaded}/{total}"
 
-#: src/ui/gathering.rs:92
+#: src/ui/gathering.rs:91
 #, no-c-format
 msgid "Loading Songs… {loaded}"
 msgstr "曲を読み込んでいます… {loaded}"
 
-#: src/ui/gathering.rs:100
+#: src/ui/gathering.rs:99
 #, no-c-format
 msgid "{loaded} of {total} songs are in the queue."
 msgstr "{total} 曲中 {loaded} 曲がキューにあります。"
 
-#: src/ui/gathering.rs:107
+#: src/ui/gathering.rs:106
 msgid "{n} song is in the queue."
 msgid_plural "{n} songs are in the queue."
 msgstr[0] "{n} 曲がキューにあります。"
 
-#: src/ui/gathering.rs:117
+#: src/ui/gathering.rs:116
 #, no-c-format
 msgid "{service} is busy. The rest will load by itself."
 msgstr "{service} が混み合っています。続きは自動で読み込みます。"
 
-#: src/ui/gathering.rs:121
+#: src/ui/gathering.rs:120
 #, no-c-format
 msgid "{service} can’t be reached. The rest will load by itself."
 msgstr "{service} に接続できません。続きは自動で読み込みます。"
 
-#: src/ui/gathering.rs:129
+#: src/ui/gathering.rs:128
 #, no-c-format
 msgid "The rest will load when the next song starts."
 msgstr "残りは、次の曲が始まるときに読み込みます。"
 
-#: src/ui/gathering.rs:148
+#: src/ui/gathering.rs:147
 msgid "Shuffling the first {n} song."
 msgid_plural "Shuffling the first {n} songs."
 msgstr[0] "最初の {n} 曲をシャッフルします。"
 
-#: src/ui/gathering.rs:229
+#: src/ui/gathering.rs:228
 #, no-c-format
 msgid "Load the Rest"
 msgstr "残りを読み込む"
@@ -1244,22 +1249,241 @@ msgstr "曲を探しています… {done}/{total}"
 msgid "{found} of {total} songs found"
 msgstr "{total} 曲中 {found} 曲が見つかりました"
 
-#: src/ui/lyricsbar.rs:212 src/ui/nowplaying/lyrics.rs:625
+#: src/ui/lyricsbar.rs:213 src/ui/nowplaying/lyrics.rs:656
 #: src/ui/sortsheet.rs:64
 #, no-c-format
 msgid "Instrumental"
 msgstr "インストゥルメンタル"
 
-#: src/ui/lyricslook.rs:25
+#: src/ui/lyricslook.rs:74
+#, no-c-format
+msgid "Word by Word"
+msgstr "一語ずつ"
+
+#: src/ui/lyricslook.rs:76
+#, no-c-format
+msgid "Words light as they are sung, when the lyrics have their times."
+msgstr "歌詞に言葉ごとの時間があれば、歌われる言葉から順に光ります。"
+
+#: src/ui/lyricslook.rs:83
+#, no-c-format
+msgid "Words Rise"
+msgstr "言葉が浮き上がる"
+
+#: src/ui/lyricslook.rs:90
+#, no-c-format
+msgid "Long Notes Grow"
+msgstr "長い音で大きくなる"
+
+#: src/ui/lyricslook.rs:98
+#, no-c-format
+msgid "Estimate the Words"
+msgstr "言葉のタイミングを推定"
+
+#: src/ui/lyricslook.rs:100
+#, no-c-format
+msgid ""
+"For lyrics with times for lines only. The words may not match the singing."
+msgstr "行ごとの時間しかない歌詞に使います。歌声とずれることがあります。"
+
+#: src/ui/lyricslook.rs:107 src/ui/nowplaying/mod.rs:254
+#: src/ui/nowplaying/mod.rs:1290 src/ui/shortcuts.rs:45
+#, no-c-format
+msgid "Show Translations"
+msgstr "翻訳を表示"
+
+#: src/ui/lyricslook.rs:109
+#, no-c-format
+msgid ""
+"A line in another language under each lyric line, when the lyrics have one."
+msgstr "歌詞に翻訳があるとき、各行の下に別の言語の行を表示します。"
+
+#: src/ui/lyricslook.rs:116
+#, no-c-format
+msgid "Show Romanization"
+msgstr "ローマ字を表示"
+
+#: src/ui/lyricslook.rs:118
+#, no-c-format
+msgid "How each line reads in Latin letters, when the lyrics have it."
+msgstr "歌詞にローマ字があるとき、各行の読みをラテン文字で表示します。"
+
+#: src/ui/lyricslook.rs:125
+#, no-c-format
+msgid "Gradual Change"
+msgstr "なめらかに変化"
+
+#: src/ui/lyricslook.rs:127
+#, no-c-format
+msgid ""
+"Lines brighten and dim gradually, words fill with a soft edge, and lines "
+"fade at the top and bottom."
+msgstr ""
+"行がゆっくり明るくなって暗くなり、単語はやわらかな境目で塗られ、上下の端で行"
+"が薄れます。"
+
+#: src/ui/lyricslook.rs:221
+#, no-c-format
+msgid "This song’s lyrics have times for lines only."
+msgstr "この曲の歌詞には、行ごとの時間しかありません。"
+
+#: src/ui/lyricslook.rs:264
 #, no-c-format
 msgid "Lyrics Size"
 msgstr "歌詞のサイズ"
 
-#: src/ui/lyricslook.rs:69 src/ui/pages/downloads.rs:244 src/ui/prefs.rs:884
+#: src/ui/lyricslook.rs:294 src/ui/pages/downloads.rs:244 src/ui/prefs.rs:856
 #: src/ui/widgets/seekbar.rs:842
 #, no-c-format
 msgid "{percent} %"
 msgstr "{percent}%"
+
+#: src/ui/lyricslook.rs:333
+#, no-c-format
+msgid "Same as the App"
+msgstr "アプリと同じ"
+
+#: src/ui/lyricslook.rs:334 src/ui/prefs.rs:522 src/ui/prefs.rs:1152
+#: src/ui/proxy.rs:83
+#, no-c-format
+msgid "System"
+msgstr "システム"
+
+#: src/ui/lyricslook.rs:335
+msgctxt "font"
+msgid "Rounded"
+msgstr "丸ゴシック"
+
+#: src/ui/lyricslook.rs:336
+#, no-c-format
+msgid "Serif"
+msgstr "明朝"
+
+#: src/ui/lyricslook.rs:337
+#, no-c-format
+msgid "Monospaced"
+msgstr "等幅"
+
+#: src/ui/lyricslook.rs:385
+#, no-c-format
+msgid "Regular"
+msgstr "レギュラー"
+
+#: src/ui/lyricslook.rs:386
+msgctxt "weight"
+msgid "Medium"
+msgstr "ミディアム"
+
+#: src/ui/lyricslook.rs:387
+#, no-c-format
+msgid "Semibold"
+msgstr "セミボールド"
+
+#: src/ui/lyricslook.rs:388
+#, no-c-format
+msgid "Bold"
+msgstr "ボールド"
+
+#: src/ui/lyricslook.rs:389
+#, no-c-format
+msgid "Heavy"
+msgstr "ヘビー"
+
+#: src/ui/lyricslook.rs:392 src/ui/lyricslook.rs:395
+#, no-c-format
+msgid "Weight"
+msgstr "太さ"
+
+#: src/ui/lyricslook.rs:445
+#, no-c-format
+msgid "White"
+msgstr "ホワイト"
+
+#: src/ui/lyricslook.rs:446 src/ui/prefs.rs:501
+#, no-c-format
+msgid "Red"
+msgstr "レッド"
+
+#: src/ui/lyricslook.rs:447 src/ui/prefs.rs:500
+#, no-c-format
+msgid "Orange"
+msgstr "オレンジ"
+
+#: src/ui/lyricslook.rs:448
+#, no-c-format
+msgid "Yellow"
+msgstr "イエロー"
+
+#: src/ui/lyricslook.rs:449 src/ui/prefs.rs:498
+#, no-c-format
+msgid "Green"
+msgstr "グリーン"
+
+#: src/ui/lyricslook.rs:450 src/ui/prefs.rs:496
+#, no-c-format
+msgid "Cyan"
+msgstr "シアン"
+
+#: src/ui/lyricslook.rs:451 src/ui/prefs.rs:495
+#, no-c-format
+msgid "Blue"
+msgstr "ブルー"
+
+#: src/ui/lyricslook.rs:452 src/ui/prefs.rs:504
+#, no-c-format
+msgid "Violet"
+msgstr "バイオレット"
+
+#: src/ui/lyricslook.rs:483 src/ui/prefs.rs:697
+#, no-c-format
+msgid "Artwork"
+msgstr "アートワーク"
+
+#: src/ui/lyricslook.rs:484 src/ui/prefs.rs:532 src/ui/prefs.rs:549
+#, no-c-format
+msgid "Accent Colour"
+msgstr "アクセントカラー"
+
+#: src/ui/lyricslook.rs:489
+#, no-c-format
+msgid "Custom Colour…"
+msgstr "カスタムカラー…"
+
+#: src/ui/lyricslook.rs:492 src/ui/lyricslook.rs:552
+msgctxt "lyrics"
+msgid "Colour"
+msgstr "カラー"
+
+#: src/ui/lyricslook.rs:575
+#, no-c-format
+msgid "Lyrics Alignment"
+msgstr "歌詞の配置"
+
+#: src/ui/lyricslook.rs:576
+msgctxt "alignment"
+msgid "Start"
+msgstr "左揃え"
+
+#: src/ui/lyricslook.rs:576
+msgctxt "alignment"
+msgid "Centre"
+msgstr "中央揃え"
+
+#: src/ui/lyricslook.rs:608 src/ui/lyricslook.rs:713 src/ui/lyricslook.rs:796
+#, no-c-format
+msgid "Lyrics Look"
+msgstr "歌詞の見た目"
+
+#: src/ui/lyricslook.rs:720
+#, no-c-format
+msgid "Close"
+msgstr "閉じる"
+
+#: src/ui/lyricslook.rs:825 src/ui/pages/mod.rs:155 src/ui/pages/mod.rs:158
+#: src/ui/pages/mod.rs:159 src/ui/pluginguide.rs:185 src/ui/shortcuts.rs:60
+#, no-c-format
+msgid "Back"
+msgstr "戻る"
 
 #: src/ui/miniedge.rs:312
 #, no-c-format
@@ -1271,7 +1495,7 @@ msgstr "ミニプレーヤーを表示"
 msgid "Open Now Playing"
 msgstr "再生画面を開く"
 
-#: src/ui/miniplayer.rs:91 src/ui/miniwindow.rs:172 src/ui/transport.rs:79
+#: src/ui/miniplayer.rs:91 src/ui/miniwindow.rs:173 src/ui/transport.rs:79
 #, no-c-format
 msgid "Next"
 msgstr "次へ"
@@ -1291,118 +1515,118 @@ msgstr "再生ボタンで続きから"
 msgid "Pause, {percent} % played"
 msgstr "一時停止、{percent}% 再生済み"
 
-#: src/ui/miniplayer.rs:177 src/ui/miniwindow.rs:369 src/ui/transport.rs:48
+#: src/ui/miniplayer.rs:177 src/ui/miniwindow.rs:372 src/ui/transport.rs:48
 #, no-c-format
 msgid "Pause"
 msgstr "一時停止"
 
-#: src/ui/miniwindow.rs:141 src/ui/miniwindow.rs:236 src/ui/prefs.rs:1274
+#: src/ui/miniwindow.rs:142 src/ui/miniwindow.rs:237 src/ui/prefs.rs:1195
 #, no-c-format
 msgid "Mini Player"
 msgstr "ミニプレーヤー"
 
-#: src/ui/miniwindow.rs:159 src/ui/miniwindow.rs:162 src/ui/miniwindow.rs:982
+#: src/ui/miniwindow.rs:160 src/ui/miniwindow.rs:163 src/ui/miniwindow.rs:985
 #, no-c-format
 msgid "Open Jellyfesh"
 msgstr "Jellyfesh を開く"
 
-#: src/ui/miniwindow.rs:170 src/ui/transport.rs:81
+#: src/ui/miniwindow.rs:171 src/ui/transport.rs:81
 #, no-c-format
 msgid "Previous"
 msgstr "前へ"
 
-#: src/ui/miniwindow.rs:180 src/ui/miniwindow.rs:989
+#: src/ui/miniwindow.rs:181 src/ui/miniwindow.rs:992
 #, no-c-format
 msgid "Keep on Top…"
 msgstr "常に手前に表示…"
 
-#: src/ui/miniwindow.rs:209 src/ui/miniwindow.rs:983
+#: src/ui/miniwindow.rs:210 src/ui/miniwindow.rs:986
 #, no-c-format
 msgid "Close Mini Player"
 msgstr "ミニプレーヤーを閉じる"
 
-#: src/ui/miniwindow.rs:909
+#: src/ui/miniwindow.rs:912
 msgctxt "mini player"
 msgid "Card"
 msgstr "カード"
 
-#: src/ui/miniwindow.rs:910
+#: src/ui/miniwindow.rs:913
 msgctxt "mini player"
 msgid "Cover"
 msgstr "ジャケット"
 
-#: src/ui/miniwindow.rs:911
+#: src/ui/miniwindow.rs:914
 msgctxt "mini player"
 msgid "Bar"
 msgstr "バー"
 
-#: src/ui/miniwindow.rs:917
+#: src/ui/miniwindow.rs:920
 #, no-c-format
 msgid "Rounded"
 msgstr "角丸"
 
-#: src/ui/miniwindow.rs:918
+#: src/ui/miniwindow.rs:921
 #, no-c-format
 msgid "Square"
 msgstr "四角"
 
-#: src/ui/miniwindow.rs:919
+#: src/ui/miniwindow.rs:922
 #, no-c-format
 msgid "Capsule"
 msgstr "カプセル"
 
-#: src/ui/miniwindow.rs:928
+#: src/ui/miniwindow.rs:931
 #, no-c-format
 msgid "Small"
 msgstr "小"
 
-#: src/ui/miniwindow.rs:929
+#: src/ui/miniwindow.rs:932
 #, no-c-format
 msgid "Medium"
 msgstr "中"
 
-#: src/ui/miniwindow.rs:930
+#: src/ui/miniwindow.rs:933
 #, no-c-format
 msgid "Large"
 msgstr "大"
 
-#: src/ui/miniwindow.rs:931
+#: src/ui/miniwindow.rs:934
 msgctxt "mini player"
 msgid "Custom"
 msgstr "カスタム"
 
-#: src/ui/miniwindow.rs:948 src/ui/prefs.rs:665 src/ui/prefs.rs:1281
-#: src/ui/prefs.rs:1283
+#: src/ui/miniwindow.rs:951 src/ui/prefs.rs:666 src/ui/prefs.rs:1202
+#: src/ui/prefs.rs:1204
 #, no-c-format
 msgid "Layout"
 msgstr "レイアウト"
 
-#: src/ui/miniwindow.rs:955 src/ui/prefs.rs:1292
+#: src/ui/miniwindow.rs:958 src/ui/prefs.rs:1213
 #, no-c-format
 msgid "Shape"
 msgstr "形"
 
-#: src/ui/miniwindow.rs:963 src/ui/prefs.rs:1303
+#: src/ui/miniwindow.rs:966 src/ui/prefs.rs:1224
 msgctxt "mini player"
 msgid "Size"
 msgstr "サイズ"
 
-#: src/ui/miniwindow.rs:975 src/ui/prefs.rs:1318
+#: src/ui/miniwindow.rs:978 src/ui/prefs.rs:1239
 #, no-c-format
 msgid "Keep on Top"
 msgstr "常に手前に表示"
 
-#: src/ui/miniwindow.rs:977 src/ui/prefs.rs:1327
+#: src/ui/miniwindow.rs:980 src/ui/prefs.rs:1248
 #, no-c-format
 msgid "Show Lyrics Line"
 msgstr "歌詞の行を表示"
 
-#: src/ui/miniwindow.rs:979 src/ui/prefs.rs:1330
+#: src/ui/miniwindow.rs:982 src/ui/prefs.rs:1251
 #, no-c-format
 msgid "Hide at the Screen’s Edge"
 msgstr "画面の端に隠す"
 
-#: src/ui/navigation.rs:29 src/ui/prefs.rs:680 src/ui/shortcuts.rs:49
+#: src/ui/navigation.rs:29 src/ui/prefs.rs:681 src/ui/shortcuts.rs:49
 msgctxt "sidebar"
 msgid "Home"
 msgstr "ホーム"
@@ -1542,13 +1766,13 @@ msgstr "単語ごと"
 msgid "Line by line"
 msgstr "行ごと"
 
-#: src/ui/nowplaying/lyrics.rs:203 src/ui/nowplaying/lyrics.rs:556
+#: src/ui/nowplaying/lyrics.rs:207 src/ui/nowplaying/lyrics.rs:587
 #: src/ui/sortsheet.rs:110
 #, no-c-format
 msgid "No Lyrics"
 msgstr "歌詞がありません"
 
-#: src/ui/nowplaying/lyrics.rs:205 src/ui/nowplaying/lyrics.rs:553
+#: src/ui/nowplaying/lyrics.rs:209 src/ui/nowplaying/lyrics.rs:584
 #, no-c-format
 msgid ""
 "Jellyfesh shows lyrics from a .lrc, .ttml or .vtt file next to the song, or "
@@ -1557,12 +1781,12 @@ msgstr ""
 "Jellyfesh は、曲と同じ場所にある .lrc・.ttml・.vtt ファイルや、曲のタグから歌"
 "詞を表示します。"
 
-#: src/ui/nowplaying/lyrics.rs:474
+#: src/ui/nowplaying/lyrics.rs:505
 #, no-c-format
 msgid "Lyrics aren't shown while {service} plays."
 msgstr "{service} で再生中は歌詞を表示しません。"
 
-#: src/ui/nowplaying/lyrics.rs:690
+#: src/ui/nowplaying/lyrics.rs:720
 #, no-c-format
 msgid "Play from this line"
 msgstr "この行から再生"
@@ -1631,105 +1855,99 @@ msgstr "オンラインで歌詞を作成するには、API キーを追加し�
 msgid "Open AI Lyrics Settings"
 msgstr "AI 歌詞の設定を開く"
 
-#: src/ui/nowplaying/mod.rs:213 src/ui/pages/search.rs:311
+#: src/ui/nowplaying/mod.rs:216 src/ui/pages/search.rs:311
 #: src/ui/pages/settings.rs:25
 #, no-c-format
 msgid "Library"
 msgstr "ライブラリ"
 
-#: src/ui/nowplaying/mod.rs:219 src/ui/nowplaying/mod.rs:220
+#: src/ui/nowplaying/mod.rs:222 src/ui/nowplaying/mod.rs:223
 #, no-c-format
 msgid "Back to Library"
 msgstr "ライブラリに戻る"
 
-#: src/ui/nowplaying/mod.rs:224
+#: src/ui/nowplaying/mod.rs:227
 #, no-c-format
 msgid "Now Playing views"
 msgstr "再生画面の表示"
 
-#: src/ui/nowplaying/mod.rs:228 src/ui/playerbar.rs:260 src/ui/shortcuts.rs:44
+#: src/ui/nowplaying/mod.rs:231 src/ui/playerbar.rs:260 src/ui/shortcuts.rs:44
 #, no-c-format
 msgid "Queue"
 msgstr "キュー"
 
-#: src/ui/nowplaying/mod.rs:229
+#: src/ui/nowplaying/mod.rs:232
 #, no-c-format
 msgid "Info"
 msgstr "情報"
 
-#: src/ui/nowplaying/mod.rs:230 src/ui/pages/sources.rs:62
+#: src/ui/nowplaying/mod.rs:233 src/ui/pages/sources.rs:62
 #, no-c-format
 msgid "Comments"
 msgstr "コメント"
 
-#: src/ui/nowplaying/mod.rs:250 src/ui/nowplaying/mod.rs:1263
-#: src/ui/prefs.rs:747 src/ui/shortcuts.rs:45
-#, no-c-format
-msgid "Show Translations"
-msgstr "翻訳を表示"
-
-#: src/ui/nowplaying/mod.rs:251 src/ui/nowplaying/mod.rs:1296
+#: src/ui/nowplaying/mod.rs:255 src/ui/nowplaying/mod.rs:1323
 #, no-c-format
 msgid "Vinyl"
 msgstr "レコード"
 
-#: src/ui/nowplaying/mod.rs:367 src/ui/playerbar.rs:242
+#: src/ui/nowplaying/mod.rs:372 src/ui/playerbar.rs:242
 #, no-c-format
 msgid "Position"
 msgstr "再生位置"
 
-#: src/ui/nowplaying/mod.rs:397 src/ui/playerbar.rs:360
+#: src/ui/nowplaying/mod.rs:402 src/ui/playerbar.rs:360
 #, no-c-format
 msgid "Player"
 msgstr "プレーヤー"
 
-#: src/ui/nowplaying/mod.rs:1139 src/ui/nowplaying/mod.rs:1192
+#: src/ui/nowplaying/mod.rs:1157 src/ui/nowplaying/mod.rs:1211
 #, no-c-format
 msgid "Artwork of {title}"
 msgstr "「{title}」のアートワーク"
 
-#: src/ui/nowplaying/mod.rs:1148
+#: src/ui/nowplaying/mod.rs:1166
 #, no-c-format
 msgid "Pick a song, an album or a playlist."
 msgstr "曲、アルバム、プレイリストを選んでください。"
 
-#: src/ui/nowplaying/queue.rs:143 src/ui/nowplaying/queue.rs:152
+#: src/ui/nowplaying/queue.rs:144 src/ui/nowplaying/queue.rs:153
 #, no-c-format
 msgid "Up Next"
 msgstr "次に再生"
 
-#: src/ui/nowplaying/queue.rs:162 src/ui/nowplaying/queue.rs:280
+#: src/ui/nowplaying/queue.rs:163 src/ui/nowplaying/queue.rs:281
 #, no-c-format
 msgid "Clear Queue"
 msgstr "キューを消去"
 
-#: src/ui/nowplaying/queue.rs:178
+#: src/ui/nowplaying/queue.rs:179
 #, no-c-format
 msgid "Nothing Up Next"
 msgstr "次に再生する曲はありません"
 
-#: src/ui/nowplaying/queue.rs:179
+#: src/ui/nowplaying/queue.rs:180
 #, no-c-format
 msgid "Use Play Next or Play Last on any song, album or playlist."
 msgstr ""
 "曲・アルバム・プレイリストで「次に再生」か「最後に再生」を選んでください。"
 
-#: src/ui/nowplaying/queue.rs:231
+#: src/ui/nowplaying/queue.rs:232
 #, no-c-format
 msgid "Up Next is in {service}."
 msgstr "次に再生する曲は {service} にあります。"
 
-#: src/ui/nowplaying/queue.rs:276
+#: src/ui/nowplaying/queue.rs:277
 #, no-c-format
 msgid "Clear the Queue?"
 msgstr "キューを消去しますか？"
 
-#: src/ui/nowplaying/queue.rs:277
+#: src/ui/nowplaying/queue.rs:278
 #, no-c-format
 msgid "Playback stops and every song is removed from the queue."
 msgstr "再生が止まり、キューのすべての曲が取り除かれます。"
 
-#: src/ui/outputs.rs:51 src/ui/outputs.rs:124 src/ui/prefs.rs:1448
+#: src/ui/outputs.rs:51 src/ui/outputs.rs:124 src/ui/prefs.rs:1369
 #, no-c-format
 msgid "Output Device"
 msgstr "出力デバイス"
@@ -1739,7 +1957,7 @@ msgstr "出力デバイス"
 msgid "Devices"
 msgstr "デバイス"
 
-#: src/ui/outputs.rs:129 src/ui/outputs.rs:133 src/ui/prefs.rs:1848
+#: src/ui/outputs.rs:129 src/ui/outputs.rs:133 src/ui/prefs.rs:1769
 #, no-c-format
 msgid "System Default"
 msgstr "システムの既定"
@@ -1923,7 +2141,7 @@ msgstr "ダウンロードを削除"
 msgid "Favourites"
 msgstr "お気に入り"
 
-#: src/ui/pages/favourites.rs:61 src/ui/prefs.rs:1619 src/ui/radio.rs:82
+#: src/ui/pages/favourites.rs:61 src/ui/prefs.rs:1540 src/ui/radio.rs:82
 #, no-c-format
 msgid "Radio"
 msgstr "ラジオ"
@@ -2052,18 +2270,12 @@ msgstr "音楽フォルダを追加すると、ここに曲が表示されます
 msgid "Sort Songs"
 msgstr "曲の並べ替え"
 
-#: src/ui/pages/mod.rs:155 src/ui/pages/mod.rs:158 src/ui/pages/mod.rs:159
-#: src/ui/pluginguide.rs:185 src/ui/shortcuts.rs:60
-#, no-c-format
-msgid "Back"
-msgstr "戻る"
-
 #: src/ui/pages/mod.rs:275 src/ui/window.rs:48
 msgctxt "sidebar"
 msgid "Library"
 msgstr "ライブラリ"
 
-#: src/ui/pages/mod.rs:584 src/ui/shortcuts.rs:48
+#: src/ui/pages/mod.rs:586 src/ui/shortcuts.rs:48
 #, no-c-format
 msgid "Refresh"
 msgstr "更新"
@@ -2360,7 +2572,7 @@ msgstr "ソースはインストールされていません"
 msgid "Install a source plugin from a .jfpkg file."
 msgstr ".jfpkg ファイルからソースのプラグインをインストールします。"
 
-#: src/ui/pages/sources.rs:255 src/ui/prefs.rs:1162 src/ui/prefs.rs:1479
+#: src/ui/pages/sources.rs:255 src/ui/prefs.rs:1085 src/ui/prefs.rs:1400
 #, no-c-format
 msgid "Off"
 msgstr "オフ"
@@ -2518,153 +2730,113 @@ msgstr "ファイルからインストール…"
 msgid "Installed"
 msgstr "インストール済み"
 
-#: src/ui/prefs.rs:494
-#, no-c-format
-msgid "Blue"
-msgstr "ブルー"
-
-#: src/ui/prefs.rs:495
-#, no-c-format
-msgid "Cyan"
-msgstr "シアン"
-
-#: src/ui/prefs.rs:496
+#: src/ui/prefs.rs:497
 #, no-c-format
 msgid "Teal"
 msgstr "ティール"
 
-#: src/ui/prefs.rs:497
-#, no-c-format
-msgid "Green"
-msgstr "グリーン"
-
-#: src/ui/prefs.rs:498
+#: src/ui/prefs.rs:499
 #, no-c-format
 msgid "Olive"
 msgstr "オリーブ"
 
-#: src/ui/prefs.rs:499
-#, no-c-format
-msgid "Orange"
-msgstr "オレンジ"
-
-#: src/ui/prefs.rs:500
-#, no-c-format
-msgid "Red"
-msgstr "レッド"
-
-#: src/ui/prefs.rs:501
+#: src/ui/prefs.rs:502
 #, no-c-format
 msgid "Rose"
 msgstr "ローズ"
 
-#: src/ui/prefs.rs:502
+#: src/ui/prefs.rs:503
 #, no-c-format
 msgid "Magenta"
 msgstr "マゼンタ"
 
-#: src/ui/prefs.rs:503
-#, no-c-format
-msgid "Violet"
-msgstr "バイオレット"
-
-#: src/ui/prefs.rs:518 src/ui/prefs.rs:525 src/ui/prefs.rs:527
+#: src/ui/prefs.rs:519 src/ui/prefs.rs:526 src/ui/prefs.rs:528
 #, no-c-format
 msgid "Theme"
 msgstr "テーマ"
 
-#: src/ui/prefs.rs:518
+#: src/ui/prefs.rs:519
 #, no-c-format
 msgid "Light, dark, or the same as the system."
 msgstr "ライト、ダーク、またはシステムと同じ。"
 
-#: src/ui/prefs.rs:521 src/ui/prefs.rs:1231 src/ui/proxy.rs:83
-#, no-c-format
-msgid "System"
-msgstr "システム"
-
-#: src/ui/prefs.rs:522
+#: src/ui/prefs.rs:523
 #, no-c-format
 msgid "Light"
 msgstr "ライト"
 
-#: src/ui/prefs.rs:523
+#: src/ui/prefs.rs:524
 #, no-c-format
 msgid "Dark"
 msgstr "ダーク"
 
-#: src/ui/prefs.rs:531 src/ui/prefs.rs:548
-#, no-c-format
-msgid "Accent Colour"
-msgstr "アクセントカラー"
-
-#: src/ui/prefs.rs:533
+#: src/ui/prefs.rs:534
 #, no-c-format
 msgid "Follow the Artwork"
 msgstr "アートワークに合わせる"
 
-#: src/ui/prefs.rs:534
+#: src/ui/prefs.rs:535
 #, no-c-format
 msgid "The colour of buttons, selections and the Misty field."
 msgstr "ボタン、選択項目、Misty の背景の色です。"
 
-#: src/ui/prefs.rs:565
+#: src/ui/prefs.rs:566
 #, no-c-format
 msgid "Colour"
 msgstr "色"
 
-#: src/ui/prefs.rs:567
+#: src/ui/prefs.rs:568
 #, no-c-format
 msgid "Custom Hue"
 msgstr "カスタムの色相"
 
-#: src/ui/prefs.rs:572 src/ui/prefs.rs:1805 src/ui/proxy.rs:83
+#: src/ui/prefs.rs:573 src/ui/prefs.rs:1726 src/ui/proxy.rs:83
 #, no-c-format
 msgid "Custom"
 msgstr "カスタム"
 
-#: src/ui/prefs.rs:580 src/ui/prefs.rs:589 src/ui/prefs.rs:604
+#: src/ui/prefs.rs:581 src/ui/prefs.rs:590 src/ui/prefs.rs:605
 #, no-c-format
 msgid "Transparency"
 msgstr "透明度"
 
-#: src/ui/prefs.rs:581
+#: src/ui/prefs.rs:582
 #, no-c-format
 msgid "How much of the background shows through the glass."
 msgstr "ガラス越しに背景がどれだけ見えるかを決めます。"
 
-#: src/ui/prefs.rs:590
+#: src/ui/prefs.rs:591
 msgctxt "transparency"
 msgid "Solid"
 msgstr "不透明"
 
-#: src/ui/prefs.rs:592
+#: src/ui/prefs.rs:593
 msgctxt "transparency"
 msgid "Clear"
 msgstr "透明"
 
-#: src/ui/prefs.rs:607
+#: src/ui/prefs.rs:608
 #, no-c-format
 msgid "Panel Material"
 msgstr "パネルの素材"
 
-#: src/ui/prefs.rs:608
+#: src/ui/prefs.rs:609
 msgctxt "panel material"
 msgid "Solid"
 msgstr "不透明"
 
-#: src/ui/prefs.rs:608 src/ui/prefs.rs:650
+#: src/ui/prefs.rs:609 src/ui/prefs.rs:651
 #, no-c-format
 msgid "Frosted"
 msgstr "すりガラス"
 
-#: src/ui/prefs.rs:616
+#: src/ui/prefs.rs:617
 #, no-c-format
 msgid "Menus and popovers stay solid while transparency is reduced."
 msgstr ""
 "透明度を減らしているあいだ、メニューとポップオーバーは不透明のままです。"
 
-#: src/ui/prefs.rs:618
+#: src/ui/prefs.rs:619
 #, no-c-format
 msgid ""
 "Menus and popovers open on a solid surface. Frosted lets the page show "
@@ -2673,22 +2845,22 @@ msgstr ""
 "メニューとポップオーバーは不透明な面で開きます。「すりガラス」にすると、下の"
 "ページがかすかに透けて見えます。"
 
-#: src/ui/prefs.rs:636
+#: src/ui/prefs.rs:637
 #, no-c-format
 msgid "Reduce Motion and Transparency"
 msgstr "動きと透明度を減らす"
 
-#: src/ui/prefs.rs:638
+#: src/ui/prefs.rs:639
 #, no-c-format
 msgid "Solid surfaces instead of glass, and short fades instead of movement."
 msgstr "ガラスの代わりに不透明な面を使い、動きの代わりに短いフェードにします。"
 
-#: src/ui/prefs.rs:643
+#: src/ui/prefs.rs:644
 #, no-c-format
 msgid "Glass Style"
 msgstr "ガラスのスタイル"
 
-#: src/ui/prefs.rs:645
+#: src/ui/prefs.rs:646
 #, no-c-format
 msgid ""
 "How glass looks everywhere: Standard is Misty’s; the others change its blur, "
@@ -2697,72 +2869,72 @@ msgstr ""
 "アプリ全体のガラスの見た目です。標準は Misty のガラスで、ほかのスタイルはぼか"
 "し、色合い、彩度を変えます。"
 
-#: src/ui/prefs.rs:649
+#: src/ui/prefs.rs:650
 msgctxt "glass"
 msgid "Clear"
 msgstr "透明"
 
-#: src/ui/prefs.rs:651
+#: src/ui/prefs.rs:652
 #, no-c-format
 msgid "Smoked"
 msgstr "スモーク"
 
-#: src/ui/prefs.rs:652
+#: src/ui/prefs.rs:653
 #, no-c-format
 msgid "Milky"
 msgstr "乳白"
 
-#: src/ui/prefs.rs:653
+#: src/ui/prefs.rs:654
 #, no-c-format
 msgid "Deep"
 msgstr "ディープ"
 
-#: src/ui/prefs.rs:668
+#: src/ui/prefs.rs:669
 #, no-c-format
 msgid "Sidebar"
 msgstr "サイドバー"
 
-#: src/ui/prefs.rs:669
+#: src/ui/prefs.rs:670
 #, no-c-format
 msgid "Top Bar"
 msgstr "トップバー"
 
-#: src/ui/prefs.rs:670
+#: src/ui/prefs.rs:671
 #, no-c-format
 msgid "Icon Rail"
 msgstr "アイコンレール"
 
-#: src/ui/prefs.rs:672 src/ui/prefs.rs:675
+#: src/ui/prefs.rs:673 src/ui/prefs.rs:676
 #, no-c-format
 msgid "Navigation"
 msgstr "ナビゲーション"
 
-#: src/ui/prefs.rs:676
+#: src/ui/prefs.rs:677
 #, no-c-format
 msgid "Where the places are in a wide window."
 msgstr "広いウインドウで、各画面への入口を置く場所です。"
 
-#: src/ui/prefs.rs:681
+#: src/ui/prefs.rs:682
 msgctxt "home layout"
 msgid "Shelves"
 msgstr "シェルフ"
 
-#: src/ui/prefs.rs:681
+#: src/ui/prefs.rs:682
 msgctxt "home layout"
 msgid "Compact"
 msgstr "コンパクト"
 
-#: src/ui/prefs.rs:683
+#: src/ui/prefs.rs:684
 #, no-c-format
 msgid "Compact shows more of your music at once."
 msgstr "「コンパクト」にすると、一度により多くの音楽を表示します。"
 
-#: src/ui/prefs.rs:689 src/ui/prefs.rs:701 src/ui/prefs.rs:726
+#: src/ui/prefs.rs:690 src/ui/prefs.rs:702 src/ui/prefs.rs:727
 #, no-c-format
 msgid "Now Playing Backdrop"
 msgstr "再生中の背景"
 
-#: src/ui/prefs.rs:691
+#: src/ui/prefs.rs:692
 #, no-c-format
 msgid ""
 "Artwork tones the cover’s colours behind Now Playing; Blurred Cover shows "
@@ -2772,27 +2944,22 @@ msgstr ""
 "ト」はジャケットそのものをぼかして表示し、「Misty」は同じ色合いの Misty の背"
 "景を使います。"
 
-#: src/ui/prefs.rs:696
-#, no-c-format
-msgid "Artwork"
-msgstr "アートワーク"
-
-#: src/ui/prefs.rs:697
+#: src/ui/prefs.rs:698
 #, no-c-format
 msgid "Blurred Cover"
 msgstr "ぼかしジャケット"
 
-#: src/ui/prefs.rs:698
+#: src/ui/prefs.rs:699
 #, no-c-format
 msgid "Misty"
 msgstr "Misty"
 
-#: src/ui/prefs.rs:699
+#: src/ui/prefs.rs:700
 #, no-c-format
 msgid "Fluid"
 msgstr "流体"
 
-#: src/ui/prefs.rs:718
+#: src/ui/prefs.rs:719
 #, no-c-format
 msgid ""
 "Fluid moves the cover’s colours slowly behind Now Playing. It stays still "
@@ -2801,27 +2968,27 @@ msgstr ""
 "流体は、ジャケットの色を再生中の背景でゆっくり動かします。動きを減らす設定が"
 "オンのときは止まったままです。"
 
-#: src/ui/prefs.rs:728
+#: src/ui/prefs.rs:729
 #, no-c-format
 msgid "Fluid Motion"
 msgstr "流体の動き"
 
-#: src/ui/prefs.rs:728 src/ui/prefs.rs:1162 src/ui/sortsheet.rs:105
+#: src/ui/prefs.rs:729 src/ui/prefs.rs:1085 src/ui/sortsheet.rs:105
 #, no-c-format
 msgid "Calm"
 msgstr "穏やか"
 
-#: src/ui/prefs.rs:728
+#: src/ui/prefs.rs:729
 #, no-c-format
 msgid "Flowing"
 msgstr "なめらか"
 
-#: src/ui/prefs.rs:728 src/ui/prefs.rs:1162
+#: src/ui/prefs.rs:729 src/ui/prefs.rs:1085
 #, no-c-format
 msgid "Lively"
 msgstr "軽快"
 
-#: src/ui/prefs.rs:736
+#: src/ui/prefs.rs:737
 #, no-c-format
 msgid ""
 "Lyrics come from a .ttml, .lrc or .vtt file with the same name as the song, "
@@ -2830,72 +2997,27 @@ msgstr ""
 "歌詞は曲と同じ名前の .ttml・.lrc・.vtt ファイル、または曲のタグから読み込みま"
 "す。単語ごとのタイミングがある歌詞は、1 語ずつ光ります。"
 
-#: src/ui/prefs.rs:743
-#, no-c-format
-msgid "Lyrics Alignment"
-msgstr "歌詞の配置"
-
 #: src/ui/prefs.rs:744
-msgctxt "alignment"
-msgid "Start"
-msgstr "左揃え"
-
-#: src/ui/prefs.rs:744
-msgctxt "alignment"
-msgid "Centre"
-msgstr "中央揃え"
-
-#: src/ui/prefs.rs:749
-#, no-c-format
-msgid ""
-"A line in another language under each lyric line, when the lyrics have one."
-msgstr "歌詞に翻訳があるとき、各行の下に別の言語の行を表示します。"
-
-#: src/ui/prefs.rs:753
-#, no-c-format
-msgid "Show Romanization"
-msgstr "ローマ字を表示"
-
-#: src/ui/prefs.rs:755
-#, no-c-format
-msgid "How each line reads in Latin letters, when the lyrics have it."
-msgstr "歌詞にローマ字があるとき、各行の読みをラテン文字で表示します。"
-
-#: src/ui/prefs.rs:759
-#, no-c-format
-msgid "Gradual Change"
-msgstr "なめらかに変化"
-
-#: src/ui/prefs.rs:761
-#, no-c-format
-msgid ""
-"Lines brighten and dim gradually, words fill with a soft edge, and lines "
-"fade at the top and bottom."
-msgstr ""
-"行がゆっくり明るくなって暗くなり、単語はやわらかな境目で塗られ、上下の端で行"
-"が薄れます。"
-
-#: src/ui/prefs.rs:765
 #, no-c-format
 msgid "Show Lyrics Bar"
 msgstr "歌詞バーを表示"
 
-#: src/ui/prefs.rs:766
+#: src/ui/prefs.rs:745
 #, no-c-format
 msgid "The line being sung, under the title in the player bar."
 msgstr "歌われている行を、プレーヤーバーのタイトルの下に表示します。"
 
-#: src/ui/prefs.rs:770
+#: src/ui/prefs.rs:749
 #, no-c-format
 msgid "The current and next line in a small window of their own."
 msgstr "現在の行と次の行を、専用の小さなウインドウに表示します。"
 
-#: src/ui/prefs.rs:784
+#: src/ui/prefs.rs:758
 #, no-c-format
 msgid "App Icon"
 msgstr "アプリのアイコン"
 
-#: src/ui/prefs.rs:786
+#: src/ui/prefs.rs:760
 #, no-c-format
 msgid ""
 "Linux shows the Ice icon everywhere: GNOME takes one icon from the app’s "
@@ -2904,79 +3026,84 @@ msgstr ""
 "Linux ではどこでも Ice のアイコンを表示します。GNOME はアプリのメタデータか"
 "ら 1 つのアイコンだけを使います。"
 
-#: src/ui/prefs.rs:799
+#: src/ui/prefs.rs:773
 #, no-c-format
 msgid "Customize…"
 msgstr "カスタマイズ…"
 
-#: src/ui/prefs.rs:801
+#: src/ui/prefs.rs:774
 #, no-c-format
 msgid "Corners, glass, type, layout and shortcut keys."
 msgstr "角の丸み、ガラス、文字、レイアウト、ショートカットキー。"
 
-#: src/ui/prefs.rs:1161 src/ui/prefs.rs:1162
+#: src/ui/prefs.rs:1084 src/ui/prefs.rs:1085
 #, no-c-format
 msgid "Animations"
 msgstr "アニメーション"
 
-#: src/ui/prefs.rs:1173
+#: src/ui/prefs.rs:1096
 #, no-c-format
 msgid "Opening Animation"
 msgstr "オープニングアニメーション"
 
-#: src/ui/prefs.rs:1174
+#: src/ui/prefs.rs:1097
 #, no-c-format
 msgid "The Jellyfesh icon draws itself when the app opens."
 msgstr "アプリを開くと、Jellyfesh のアイコンが描かれます。"
 
-#: src/ui/prefs.rs:1198
+#: src/ui/prefs.rs:1121
 #, no-c-format
 msgid ""
 "Lively is springy, Calm is soft and short, and Off changes everything at "
 "once."
-msgstr "「軽快」は弾むように、「穏やか」は短くやわらかく動きます。「オフ」ではすべてがすぐに切り替わります。"
+msgstr ""
+"「軽快」は弾むように、「穏やか」は短くやわらかく動きます。「オフ」ではすべて"
+"がすぐに切り替わります。"
 
-#: src/ui/prefs.rs:1200
+#: src/ui/prefs.rs:1123
 #, no-c-format
 msgid "Your system asks for less movement, so Jellyfesh only fades."
-msgstr "システムで動きを減らす設定になっているため、Jellyfesh はフェードだけを使います。"
+msgstr ""
+"システムで動きを減らす設定になっているため、Jellyfesh はフェードだけを使いま"
+"す。"
 
-#: src/ui/prefs.rs:1202
+#: src/ui/prefs.rs:1124
 #, no-c-format
 msgid "Reduce Motion and Transparency is on, so Jellyfesh only fades."
-msgstr "「動きと透明度を減らす」がオンのため、Jellyfesh はフェードだけを使います。"
+msgstr ""
+"「動きと透明度を減らす」がオンのため、Jellyfesh はフェードだけを使います。"
 
-#: src/ui/prefs.rs:1237
+#: src/ui/prefs.rs:1158
 #, no-c-format
 msgid "The language Jellyfesh is shown in."
 msgstr "Jellyfesh の表示言語。"
 
-#: src/ui/prefs.rs:1242
+#: src/ui/prefs.rs:1163
 #, no-c-format
 msgid "Jellyfesh changes its language when it starts again."
 msgstr "言語は、Jellyfesh を次に起動したときに変わります。"
 
-#: src/ui/prefs.rs:1245
+#: src/ui/prefs.rs:1166
 #, no-c-format
 msgid "Restart Now"
 msgstr "今すぐ再起動"
 
-#: src/ui/prefs.rs:1304
+#: src/ui/prefs.rs:1225
 #, no-c-format
 msgid "Drag the mini player’s edge for any other size."
 msgstr "ミニプレーヤーの端をドラッグすると、好きな大きさにできます。"
 
-#: src/ui/prefs.rs:1322
+#: src/ui/prefs.rs:1243
 #, no-c-format
 msgid "Open When the Window Is Closed"
 msgstr "ウインドウを閉じたら開く"
 
-#: src/ui/prefs.rs:1324
+#: src/ui/prefs.rs:1245
 #, no-c-format
 msgid "Keep the mini player when you close the window while music plays."
 msgstr "再生中にウインドウを閉じても、ミニプレーヤーを残します。"
 
-#: src/ui/prefs.rs:1332
+#: src/ui/prefs.rs:1253
 #, no-c-format
 msgid ""
 "Dragged to an edge, the mini player slides out of sight until you point at "
@@ -2985,228 +3112,228 @@ msgstr ""
 "画面の端までドラッグすると、ミニプレーヤーは隠れます。端に残るつまみにポイン"
 "タを合わせると戻ります。"
 
-#: src/ui/prefs.rs:1418
+#: src/ui/prefs.rs:1339
 #, no-c-format
 msgid "Flat"
 msgstr "フラット"
 
-#: src/ui/prefs.rs:1419
+#: src/ui/prefs.rs:1340
 #, no-c-format
 msgid "Bass Boost"
 msgstr "低音強調"
 
-#: src/ui/prefs.rs:1420
+#: src/ui/prefs.rs:1341
 #, no-c-format
 msgid "Vocal"
 msgstr "ボーカル"
 
-#: src/ui/prefs.rs:1421
+#: src/ui/prefs.rs:1342
 #, no-c-format
 msgid "Treble"
 msgstr "高音"
 
-#: src/ui/prefs.rs:1434
+#: src/ui/prefs.rs:1355
 #, no-c-format
 msgid "{n} s"
 msgstr "{n} 秒"
 
-#: src/ui/prefs.rs:1446
+#: src/ui/prefs.rs:1367
 #, no-c-format
 msgid "Output"
 msgstr "出力"
 
-#: src/ui/prefs.rs:1449
+#: src/ui/prefs.rs:1370
 #, no-c-format
 msgid "Where the sound goes."
 msgstr "音を出す場所です。"
 
-#: src/ui/prefs.rs:1456 src/ui/prefs.rs:1458
+#: src/ui/prefs.rs:1377 src/ui/prefs.rs:1379
 #, no-c-format
 msgid "Crossfade"
 msgstr "クロスフェード"
 
-#: src/ui/prefs.rs:1459
+#: src/ui/prefs.rs:1380
 #, no-c-format
 msgid "Blend the end of a song into the next."
 msgstr "曲の終わりを次の曲へ重ねてつなぎます。"
 
-#: src/ui/prefs.rs:1466
+#: src/ui/prefs.rs:1387
 #, no-c-format
 msgid "Album Continuity"
 msgstr "アルバムの連続再生"
 
-#: src/ui/prefs.rs:1467
+#: src/ui/prefs.rs:1388
 #, no-c-format
 msgid "Songs of the same album join without a fade."
 msgstr "同じアルバムの曲はフェードせずにつなぎます。"
 
-#: src/ui/prefs.rs:1476
+#: src/ui/prefs.rs:1397
 #, no-c-format
 msgid "Volume Levelling"
 msgstr "音量の均一化"
 
-#: src/ui/prefs.rs:1477
+#: src/ui/prefs.rs:1398
 #, no-c-format
 msgid "Evens out loudness using the ReplayGain tags in your files."
 msgstr "ファイルの ReplayGain タグを使って音量を揃えます。"
 
-#: src/ui/prefs.rs:1481 src/ui/prefs.rs:1497
+#: src/ui/prefs.rs:1402 src/ui/prefs.rs:1418
 #, no-c-format
 msgid "Preamp"
 msgstr "プリアンプ"
 
-#: src/ui/prefs.rs:1482
+#: src/ui/prefs.rs:1403
 #, no-c-format
 msgid "Decibels added to every song"
 msgstr "すべての曲に加えるデシベル"
 
-#: src/ui/prefs.rs:1490 src/ui/prefs.rs:1491
+#: src/ui/prefs.rs:1411 src/ui/prefs.rs:1412
 #, no-c-format
 msgid "Equalizer"
 msgstr "イコライザ"
 
-#: src/ui/prefs.rs:1494
+#: src/ui/prefs.rs:1415
 #, no-c-format
 msgid "Preset"
 msgstr "プリセット"
 
-#: src/ui/prefs.rs:1498
+#: src/ui/prefs.rs:1419
 #, no-c-format
 msgid "Decibels added before the bands"
 msgstr "各バンドの前に加えるデシベル"
 
-#: src/ui/prefs.rs:1515
+#: src/ui/prefs.rs:1436
 #, no-c-format
 msgid "{freq} Hz"
 msgstr "{freq} ヘルツ"
 
-#: src/ui/prefs.rs:1527
+#: src/ui/prefs.rs:1448
 #, no-c-format
 msgid "Reset to Flat"
 msgstr "フラットに戻す"
 
-#: src/ui/prefs.rs:1551
+#: src/ui/prefs.rs:1472
 #, no-c-format
 msgid "Streaming"
 msgstr "ストリーミング"
 
-#: src/ui/prefs.rs:1574
+#: src/ui/prefs.rs:1495
 #, no-c-format
 msgid "Streaming Quality"
 msgstr "ストリーミング品質"
 
-#: src/ui/prefs.rs:1575
+#: src/ui/prefs.rs:1496
 #, no-c-format
 msgid "Auto plays lossless, or High on a metered connection."
 msgstr "「自動」はロスレスで再生し、従量制の接続では「高」で再生します。"
 
-#: src/ui/prefs.rs:1621
+#: src/ui/prefs.rs:1542
 #, no-c-format
 msgid "Explore"
 msgstr "探索の範囲"
 
-#: src/ui/prefs.rs:1622
+#: src/ui/prefs.rs:1543
 #, no-c-format
 msgid "Familiar"
 msgstr "おなじみ"
 
-#: src/ui/prefs.rs:1622
+#: src/ui/prefs.rs:1543
 #, no-c-format
 msgid "Balanced"
 msgstr "バランス"
 
-#: src/ui/prefs.rs:1622
+#: src/ui/prefs.rs:1543
 #, no-c-format
 msgid "Adventurous"
 msgstr "冒険的"
 
-#: src/ui/prefs.rs:1624
+#: src/ui/prefs.rs:1545
 #, no-c-format
 msgid "How far Radio reaches beyond your liked songs."
 msgstr "ラジオがお気に入りの曲からどこまで広げて曲を選ぶか。"
 
-#: src/ui/prefs.rs:1644
+#: src/ui/prefs.rs:1565
 #, no-c-format
 msgid "Startup"
 msgstr "起動"
 
-#: src/ui/prefs.rs:1646
+#: src/ui/prefs.rs:1567
 #, no-c-format
 msgid "Resume Playback"
 msgstr "再生を再開"
 
-#: src/ui/prefs.rs:1647
+#: src/ui/prefs.rs:1568
 #, no-c-format
 msgid "Start playing where you left off when Jellyfesh opens."
 msgstr "Jellyfesh を開いたときに、前回の続きから再生します。"
 
-#: src/ui/prefs.rs:1889
+#: src/ui/prefs.rs:1810
 #, no-c-format
 msgid "Music Folders"
 msgstr "音楽フォルダ"
 
-#: src/ui/prefs.rs:1890
+#: src/ui/prefs.rs:1811
 #, no-c-format
 msgid "Jellyfesh reads every audio file in these folders."
 msgstr ""
 "Jellyfesh はこれらのフォルダ内のすべてのオーディオファイルを読み込みます。"
 
-#: src/ui/prefs.rs:1900
+#: src/ui/prefs.rs:1821
 #, no-c-format
 msgid "Watch Folders"
 msgstr "フォルダを監視"
 
-#: src/ui/prefs.rs:1901
+#: src/ui/prefs.rs:1822
 #, no-c-format
 msgid "Update the library when files change."
 msgstr "ファイルが変わったらライブラリを更新します。"
 
-#: src/ui/prefs.rs:1909
+#: src/ui/prefs.rs:1830
 #, no-c-format
 msgid "Look for new, changed and removed files."
 msgstr "新しいファイル、変更・削除されたファイルを探します。"
 
-#: src/ui/prefs.rs:1911
+#: src/ui/prefs.rs:1832
 #, no-c-format
 msgid "Rescan Library"
 msgstr "ライブラリを再スキャン"
 
-#: src/ui/prefs.rs:1926
+#: src/ui/prefs.rs:1847
 #, no-c-format
 msgid "Last Scan"
 msgstr "前回のスキャン"
 
-#: src/ui/prefs.rs:1965
+#: src/ui/prefs.rs:1886
 #, no-c-format
 msgid "No Folders Yet"
 msgstr "フォルダはまだありません"
 
-#: src/ui/prefs.rs:1973
+#: src/ui/prefs.rs:1894
 #, no-c-format
 msgid "Add Folder…"
 msgstr "フォルダを追加…"
 
-#: src/ui/prefs.rs:2005
+#: src/ui/prefs.rs:1926
 msgid "{n} file checked"
 msgid_plural "{n} files checked"
 msgstr[0] "{n} 個のファイルを確認済み"
 
-#: src/ui/prefs.rs:2014
+#: src/ui/prefs.rs:1935
 #, no-c-format
 msgid "{added} added, {updated} updated, {removed} removed"
 msgstr "追加 {added}、更新 {updated}、削除 {removed}"
 
-#: src/ui/prefs.rs:2054
+#: src/ui/prefs.rs:1975
 #, no-c-format
 msgid "Remove Folder…"
 msgstr "フォルダを外す…"
 
-#: src/ui/prefs.rs:2059
+#: src/ui/prefs.rs:1980
 #, no-c-format
 msgid "Remove “{name}” from the library?"
 msgstr "「{name}」をライブラリから外しますか？"
 
-#: src/ui/prefs.rs:2061
+#: src/ui/prefs.rs:1982
 #, no-c-format
 msgid ""
 "Its songs leave the library and its playlists. The files stay where they are."
@@ -3214,7 +3341,7 @@ msgstr ""
 "フォルダ内の曲はライブラリとプレイリストから外れます。ファイルはそのまま残り"
 "ます。"
 
-#: src/ui/prefs.rs:2065
+#: src/ui/prefs.rs:1986
 #, no-c-format
 msgid "Remove Folder"
 msgstr "フォルダを外す"
@@ -4231,27 +4358,27 @@ msgstr "1 曲リピート"
 msgid "Unmute"
 msgstr "ミュート解除"
 
-#: src/ui/trialbar.rs:20 src/ui/trialbar.rs:40 src/ui/trialbar.rs:79
+#: src/ui/trialbar.rs:21 src/ui/trialbar.rs:41 src/ui/trialbar.rs:79
 #, no-c-format
 msgid "Trying a new look."
 msgstr "新しい外観を試しています。"
 
-#: src/ui/trialbar.rs:32
+#: src/ui/trialbar.rs:33
 #, no-c-format
 msgid "Undo"
 msgstr "元に戻す"
 
-#: src/ui/trialbar.rs:33
+#: src/ui/trialbar.rs:34
 #, no-c-format
 msgid "Keep"
 msgstr "このままにする"
 
-#: src/ui/trialbar.rs:73
+#: src/ui/trialbar.rs:72
 #, no-c-format
 msgid "Keep it, or Undo to go back."
 msgstr "このままにするか、元に戻すかを選べます。"
 
-#: src/ui/trialbar.rs:74
+#: src/ui/trialbar.rs:73
 #, no-c-format
 msgid "Keeping it needs Jellyfesh Pro."
 msgstr "このままにするには Jellyfesh Pro が必要です。"
@@ -4351,7 +4478,7 @@ msgstr ""
 "インインし、サーバーはコードのデバイス上限を守るため、デバイスの情報と IP ア"
 "ドレスを保存します。コードがなければ、何もダウンロードされません。"
 
-#: src/ui/widgets/preview.rs:246
+#: src/ui/widgets/preview.rs:309
 #, no-c-format
 msgid "{degrees}°"
 msgstr "{degrees}°"

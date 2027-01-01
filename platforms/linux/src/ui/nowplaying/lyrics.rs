@@ -137,6 +137,7 @@ pub struct Lyrics {
     glides: RefCell<Glides>,
     frames: Frames,
     look: Cell<Option<Look>>,
+    effects: Cell<Effects>,
     width: Cell<i32>,
     /// Set while the lines wait for their first layout.
     waiting_layout: Cell<bool>,
@@ -244,6 +245,7 @@ impl Lyrics {
             glides: RefCell::default(),
             frames: Frames::default(),
             look: Cell::new(None),
+            effects: Cell::new(effects()),
             width: Cell::new(0),
             waiting_layout: Cell::new(false),
             size: Cell::new((0, 0)),
@@ -455,11 +457,37 @@ impl Lyrics {
         self.apply_gradual();
         let look = settings_look();
         let sized = self.apply_size();
+        let effects = effects();
+        let light = self.effects.replace(effects) != effects;
         if self.look.get().is_some_and(|l| l != look) {
             self.rebuild();
-        } else if sized {
+            return;
+        }
+        if sized {
             self.place_after_layout();
         }
+        if light {
+            // Word by Word and its effects, or how much moves: from now on.
+            for line in self.lines.borrow().iter() {
+                line.text.end_sweep(0);
+            }
+            self.restyle();
+            self.update_now();
+        }
+    }
+
+    /// Draws the lyrics where the song is now.
+    fn update_now(self: &Rc<Self>) {
+        if let Some(a) = try_app() {
+            // Read first: drawing asks the clock for the song's length.
+            let running = a.clock.borrow().is_running();
+            self.update(a.position_us(), running);
+        }
+    }
+
+    /// Whether there are lyrics to see in the pane.
+    pub fn shows_lines(&self) -> bool {
+        self.stack.visible_child_name().as_deref() == Some("lines")
     }
 
     /// While a remote session plays (`service`), the pane says that the
@@ -664,11 +692,7 @@ impl Lyrics {
         self.stack.set_visible_child_name("lines");
         self.scroll.vadjustment().set_value(0.0);
         self.column.set_motion(|_| 0.0);
-        if let Some(a) = try_app() {
-            // Read first: drawing asks the clock for the song's length.
-            let running = a.clock.borrow().is_running();
-            self.update(a.position_us(), running);
-        }
+        self.update_now();
     }
 
     /// A timed line, as a button around its words: a click anywhere on it,
@@ -823,7 +847,7 @@ impl Lyrics {
 
     fn restyle(&self) {
         let ms = change_ms(app().settings.borrow().lyrics_gradual, style::movement());
-        let by_word = effects().light != Light::Line;
+        let by_word = self.effects.get().light != Light::Line;
         let lines = self.lines.borrow();
         for (i, line) in lines.iter().enumerate() {
             let state = line_state(i, self.active.get(), self.last.get());
@@ -851,9 +875,11 @@ impl Lyrics {
         }
     }
 
-    /// The look changed: the lines take its highlight again.
-    pub fn apply_look(&self) {
-        self.restyle();
+    /// The look changed: the lines take its colour again, and may have other breaks in
+    /// its font.
+    pub fn apply_look(self: &Rc<Self>) {
+        self.update_now();
+        self.place_after_layout();
     }
 
     /// Draws the words of the current line as they are at `pos_us`; true while one of
@@ -866,7 +892,7 @@ impl Lyrics {
         let Some(line) = lines.get(index) else {
             return false;
         };
-        let effects = effects();
+        let effects = self.effects.get();
         if line.words == 0 || effects.light == Light::Line {
             return false;
         }

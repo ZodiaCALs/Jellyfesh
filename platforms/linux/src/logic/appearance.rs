@@ -6,7 +6,7 @@
 
 use jf_core::{
     AppearancePref, FluidMotion, GlassStyle, HomeLayout, HueSource, LYRICS_SCALE_MAX, LYRICS_SCALE_MIN,
-    LYRICS_SCALE_STEP, LyricsAlign, Navigation, NowPlayingBackground, PanelMaterial,
+    LYRICS_SCALE_STEP, Navigation, NowPlayingBackground, PanelMaterial,
 };
 
 /// The accent swatches' hues in the order shown: blue, sky, teal, green,
@@ -177,22 +177,6 @@ pub fn lyrics_scale_at(percent: f64) -> f32 {
         return 1.0;
     }
     (((percent / step).round() * step).clamp(from, to) / 100.0) as f32
-}
-
-/// Lyrics alignment: Start · Centre.
-pub fn lyrics_align_index(align: LyricsAlign) -> u32 {
-    match align {
-        LyricsAlign::Start => 0,
-        LyricsAlign::Center => 1,
-    }
-}
-
-pub fn lyrics_align_at(index: u32) -> LyricsAlign {
-    if index == 1 {
-        LyricsAlign::Center
-    } else {
-        LyricsAlign::Start
-    }
 }
 
 /// Panel Material (Settings › Appearance › Transparency, the core's
@@ -382,9 +366,6 @@ mod tests {
     fn segmented_choices_round_trip() {
         for i in 0..3 {
             assert_eq!(appearance_index(appearance_at(i)), i);
-        }
-        for i in 0..2 {
-            assert_eq!(lyrics_align_index(lyrics_align_at(i)), i);
         }
         assert_eq!(appearance_at(9), AppearancePref::System);
     }

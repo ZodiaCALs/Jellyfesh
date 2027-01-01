@@ -373,7 +373,7 @@ fn part_of(run: &pango::GlyphItem, range: std::ops::Range<usize>) -> pango::Glyp
     part.set_size(range.len() as i32);
     let infos = &glyphs.glyph_info()[range.clone()];
     for (to, from) in part.glyph_info_mut().iter_mut().zip(infos) {
-        *to = from.clone();
+        *to = *from;
     }
     part.log_clusters_mut()
         .copy_from_slice(&glyphs.log_clusters()[range]);

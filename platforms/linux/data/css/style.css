@@ -2483,13 +2483,129 @@ button.swatch:checked:hover {
   box-shadow: none;
 }
 
-button.swatch colordot {
+button.swatch colordot,
+button.swatch .colour-dot {
   padding: 3px;
   border-radius: {{radius.r-full}};
 }
 
-button.swatch:checked colordot {
+button.swatch:checked colordot,
+button.swatch:checked .colour-dot {
   box-shadow: inset 0 0 0 2px {{ink.ink-90}};
+}
+
+/* The lyrics' colours that follow something: the cover's, and the accent. */
+.colour-dot {
+  min-width: 26px;
+  min-height: 26px;
+  background-clip: content-box;
+}
+
+.colour-dot.of-the-artwork {
+  background-image: linear-gradient(135deg, {{field.aurora-1}}, {{field.aurora-2}});
+}
+
+.colour-dot.of-the-accent {
+  background-color: {{accent.accent}};
+}
+
+/* Lyrics Look (ADR-0059): "Aa", and the rows of its menu, which stand closer than in
+ * Settings and on the menu's own surface. */
+.aa {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+popover.lyrics-look > contents {
+  padding: 0;
+}
+
+.look-title {
+  padding: {{space.s3}} {{space.s4}} {{space.s1}};
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.look-head {
+  padding: {{space.s2}} {{space.s2}} 0;
+}
+
+.look-head .look-title {
+  padding: 0;
+}
+
+list.look-rows {
+  background: none;
+  padding: 0 {{space.s1}} {{space.s1}};
+}
+
+list.look-rows > row {
+  background: none;
+  border: none;
+  min-height: 0;
+}
+
+list.look-rows > row > .header,
+list.look-rows > row > box.header {
+  min-height: 42px;
+}
+
+list.look-rows .block-row {
+  padding: {{space.s2}} {{space.s3}};
+}
+
+list.look-rows .title {
+  font-size: 14px;
+}
+
+list.look-rows .subtitle,
+.look-note {
+  font-size: 12px;
+  opacity: 1;
+  color: {{ink.ink-70}};
+}
+
+.look-note {
+  padding: {{space.s1}} {{space.s3}};
+}
+
+/* As a sheet from the lower edge it leaves the lyrics in sight as they are. */
+dialog.lyrics-look dimming {
+  background: none;
+}
+
+/* What belongs to the row above it. */
+row.inner-row {
+  padding-left: {{space.s5}};
+}
+
+.look-reset {
+  margin: {{space.s1}} {{space.s4}} {{space.s4}};
+}
+
+/* The list of fonts, each in its own face. */
+.font-picker {
+  padding: {{space.s3}};
+}
+
+listview.font-list {
+  background: none;
+}
+
+listview.font-list > row {
+  min-height: 40px;
+  padding: 0 {{space.s3}};
+  border-radius: {{radius.r-md}};
+}
+
+listview.font-list > row:hover {
+  background-color: {{line.fill}};
+}
+
+listview.font-list .font-words {
+  font-weight: 600;
+  color: {{ink.ink-70}};
 }
 
 .scale-end {

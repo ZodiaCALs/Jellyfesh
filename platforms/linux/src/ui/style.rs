@@ -62,6 +62,9 @@ pub struct Style {
     texts: gtk::CssProvider,
     /// The look the sheets were last made for.
     look_key: RefCell<String>,
+    /// The lyrics' own font, weight and colour (`logic::look::lyrics_css`).
+    lyrics: gtk::CssProvider,
+    lyrics_css: RefCell<String>,
     tokens: RefCell<Option<serde_json::Value>>,
     theme: gtk::CssProvider,
     /// What the stylesheets move, over all the others, and the level it is for.
@@ -219,10 +222,17 @@ pub fn load() {
         tracing::warn!("the movement sheet: {} at {}", error, section.to_str());
     });
     gtk::style_context_add_provider_for_display(&display, &movement, priority + 2);
+    let lyrics = gtk::CssProvider::new();
+    lyrics.connect_parsing_error(|_, section, error| {
+        tracing::warn!("the lyrics' sheet: {} at {}", error, section.to_str());
+    });
+    gtk::style_context_add_provider_for_display(&display, &lyrics, priority + 1);
     let s = Rc::new(Style {
         sheets,
         texts,
         look_key: RefCell::new(String::new()),
+        lyrics,
+        lyrics_css: RefCell::new(String::new()),
         tokens: RefCell::new(None),
         theme: theme_provider,
         movement,
@@ -575,16 +585,21 @@ pub fn apply_glass() {
     s.glass_on.set(on);
 }
 
-/// Applies the look's shapes, glass, aurora, type, density and the lyrics'
-/// weight and highlight (ADR-0020): the stylesheets are expanded again from their
-/// templates and the design tokens with the look, or are the build's own
-/// while it is not customized. The glass's alpha follows in the theme.
+/// Applies the look's shapes, glass, aurora, type and density (ADR-0020): the
+/// stylesheets are expanded again from their templates and the design tokens with
+/// the look, or are the build's own while it is not customized. The glass's alpha
+/// follows in the theme. The lyrics' own font, weight and colour are a small sheet
+/// beside them (ADR-0059).
 pub fn apply_look() {
     let Some(app) = try_app() else { return };
     let look = app.look.borrow().clone();
     let s = style();
+    let lyrics = crate::logic::look::lyrics_css(&look, &installed_families());
+    if s.lyrics_css.replace(lyrics.clone()) != lyrics {
+        s.lyrics.load_from_string(&lyrics);
+    }
     let key = format!(
-        "{} {} {} {} {:?} {} {:?} {:?} {:?} {:?} {:?}",
+        "{} {} {} {} {:?} {} {:?} {:?} {:?}",
         look.customized,
         look.corner_scale,
         look.glass,
@@ -592,8 +607,6 @@ pub fn apply_look() {
         look.typeface,
         look.text_scale,
         look.density,
-        look.lyrics_weight,
-        look.lyrics_highlight,
         look.font_family,
         look.glass_style
     );

@@ -20,6 +20,7 @@ use crate::logic::appearance::{self as look, ACCENT_HUES};
 use crate::logic::{eq, format, layout, playback, quality, radio};
 use crate::ui::actions;
 use crate::ui::i18n::{tr, trc, trf, trn};
+use crate::ui::lyricslook;
 use crate::ui::state::{Change, app, spawn};
 use crate::ui::widgets::buttons::{self, Circle};
 use crate::ui::widgets::evencolumns::EvenColumns;
@@ -347,7 +348,7 @@ fn picture_choices(
 /// in a box. (With `can-focus` off instead, the button could not take the
 /// focus either, and the flow box still took the Tab, so the focus stayed
 /// where it was.)
-fn choice_cell(button: &impl IsA<gtk::Widget>) -> gtk::FlowBoxChild {
+pub(crate) fn choice_cell(button: &impl IsA<gtk::Widget>) -> gtk::FlowBoxChild {
     gtk::FlowBoxChild::builder()
         .child(button)
         .focusable(false)
@@ -461,7 +462,7 @@ impl WrapRow {
 /// A row with a segmented control (`WrapRow`).
 /// The Pro badge beside a choice that needs Jellyfesh Pro, shown while Pro
 /// is inactive (as on Customize…).
-fn pro_badge() -> gtk::Label {
+pub(crate) fn pro_badge() -> gtk::Label {
     let badge = gtk::Label::new(Some("Pro"));
     badge.add_css_class("badge");
     badge.add_css_class("pro");
@@ -729,38 +730,16 @@ pub fn appearance_page() -> gtk::Box {
     backdrop_group.add(&motion_row.row);
     p.append(&backdrop_group);
 
-    // Lyrics: size and alignment, extra lines (lyrics settings live only here).
+    // Lyrics, as Now Playing's menu has them too (ADR-0059), tried on the whole app.
     let lyrics_group = group(
         &tr("Lyrics"),
         Some(&tr(
             "Lyrics come from a .ttml, .lrc or .vtt file with the same name as the song, or from its tags. Word-timed lyrics light up word by word.",
         )),
     );
-    // Tried on the whole app before they are kept (ADR-0046).
-    let tried: crate::ui::lyricslook::Change = Rc::new(|change| app().try_settings(change));
-    let size_row = crate::ui::lyricslook::size_row(&tried);
-    let (align_row, aligns) = segmented_row(
-        &tr("Lyrics Alignment"),
-        &[trc("alignment", "Start"), trc("alignment", "Centre")],
-    );
-    let translation = adw::SwitchRow::builder()
-        .title(tr("Show Translations"))
-        .subtitle(tr(
-            "A line in another language under each lyric line, when the lyrics have one.",
-        ))
-        .build();
-    let romanization = adw::SwitchRow::builder()
-        .title(tr("Show Romanization"))
-        .subtitle(tr(
-            "How each line reads in Latin letters, when the lyrics have it.",
-        ))
-        .build();
-    let gradual = adw::SwitchRow::builder()
-        .title(tr("Gradual Change"))
-        .subtitle(tr(
-            "Lines brighten and dim gradually, words fill with a soft edge, and lines fade at the top and bottom.",
-        ))
-        .build();
+    for row in lyricslook::rows(lyricslook::Place::Settings, None) {
+        lyrics_group.add(&row);
+    }
     let lyrics_bar = adw::SwitchRow::builder()
         .title(tr("Show Lyrics Bar"))
         .subtitle(tr("The line being sung, under the title in the player bar."))
@@ -769,11 +748,6 @@ pub fn appearance_page() -> gtk::Box {
         .title(tr("Desktop Lyrics"))
         .subtitle(tr("The current and next line in a small window of their own."))
         .build();
-    lyrics_group.add(&size_row);
-    lyrics_group.add(&align_row.row);
-    lyrics_group.add(&translation);
-    lyrics_group.add(&romanization);
-    lyrics_group.add(&gradual);
     lyrics_group.add(&lyrics_bar);
     lyrics_group.add(&desktop_lyrics);
     p.append(&lyrics_group);
@@ -945,40 +919,6 @@ pub fn appearance_page() -> gtk::Box {
             app().try_settings(|s| s.fluid_motion = motion);
         });
     }
-    for (i, b) in aligns.iter().enumerate() {
-        let g = guard.clone();
-        b.connect_toggled(move |b| {
-            if g.get() || !b.is_active() {
-                return;
-            }
-            let align = look::lyrics_align_at(i as u32);
-            app().try_settings(|s| s.lyrics_align = align);
-        });
-    }
-    let g = guard.clone();
-    translation.connect_active_notify(move |r| {
-        if g.get() {
-            return;
-        }
-        let on = r.is_active();
-        app().try_settings(|s| s.show_translation = on);
-    });
-    let g = guard.clone();
-    romanization.connect_active_notify(move |r| {
-        if g.get() {
-            return;
-        }
-        let on = r.is_active();
-        app().try_settings(|s| s.show_romanization = on);
-    });
-    let g = guard.clone();
-    gradual.connect_active_notify(move |r| {
-        if g.get() {
-            return;
-        }
-        let on = r.is_active();
-        app().try_settings(|s| s.lyrics_gradual = on);
-    });
     let g = guard.clone();
     lyrics_bar.connect_active_notify(move |r| {
         if g.get() {
@@ -1044,8 +984,6 @@ pub fn appearance_page() -> gtk::Box {
         transparency.downgrade(),
         glass_preview.downgrade(),
         reduce.downgrade(),
-        translation.downgrade(),
-        romanization.downgrade(),
         lyrics_bar.downgrade(),
         desktop_lyrics.downgrade(),
     );
@@ -1059,7 +997,6 @@ pub fn appearance_page() -> gtk::Box {
             row.set_visible(app().look.borrow().backdrop == jf_core::NowPlayingBackground::Fluid);
         }
     });
-    let gradual = gradual.downgrade();
     follow_settings(&p, guard, move |s| {
         let (
             Some(follow),
@@ -1070,8 +1007,6 @@ pub fn appearance_page() -> gtk::Box {
             Some(transparency),
             Some(glass_preview),
             Some(reduce),
-            Some(translation),
-            Some(romanization),
             Some(lyrics_bar),
             Some(desktop_lyrics),
         ) = (
@@ -1085,8 +1020,6 @@ pub fn appearance_page() -> gtk::Box {
             weak.7.upgrade(),
             weak.8.upgrade(),
             weak.9.upgrade(),
-            weak.10.upgrade(),
-            weak.11.upgrade(),
         )
         else {
             return;
@@ -1134,14 +1067,6 @@ pub fn appearance_page() -> gtk::Box {
         motion_row
             .row
             .set_visible(app().look.borrow().backdrop == jf_core::NowPlayingBackground::Fluid);
-        if let Some(b) = aligns.get(look::lyrics_align_index(s.lyrics_align) as usize) {
-            b.set_active(true);
-        }
-        translation.set_active(s.show_translation);
-        romanization.set_active(s.show_romanization);
-        if let Some(row) = gradual.upgrade() {
-            row.set_active(s.lyrics_gradual);
-        }
         lyrics_bar.set_active(s.show_lyrics_bar);
         desktop_lyrics.set_active(s.desktop_lyrics);
     });
