@@ -216,7 +216,8 @@
       opacity: 1;
     }
   }
-  .row:has(.main:focus-visible) .play,
+  .main:focus-visible .play,
+  .main:focus-visible ~ .play,
   .cover-play:focus-visible {
     opacity: 1;
   }

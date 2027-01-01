@@ -41,6 +41,7 @@
   import { bottomPlayer } from './lib/look';
   import { come, comes, facing, glidesTo, leaving, notePress, type Place, placeOf, plan, pop, setAside } from './lib/motion';
   import { hasSearch, libraryPlaces, phoneTabs, placeGroups, placesAt, SETTINGS } from './lib/places';
+  import { placeLists } from './lib/near.svelte';
   import { LIBRARY_PLACES, type Tab } from './lib/state/nav.svelte';
   import { opening } from './lib/state/opening.svelte';
   import { openSheets } from './lib/state/openSheets.svelte';
@@ -169,6 +170,7 @@
     if (!element) return;
     const top = offsets.get(route) ?? 0;
     element.scrollTop = top;
+    if (top > 0) placeLists();
     for (const page of element.querySelectorAll<HTMLElement>(':scope > .route[inert]')) {
       page.style.marginTop = `${element.scrollTop - leftAt}px`;
     }

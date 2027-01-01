@@ -1,16 +1,16 @@
 <script lang="ts">
-  // A source's items: containers in a grid, tracks in rows. Activating a track plays the list's
-  // tracks from it; a container opens. Lazy: rows render when near the screen (content-visibility),
-  // artwork loads when visible, and more pages load as the end comes into view. They come in one after
-  // another the first time, and glide when the list changes (src/lib/rows.ts).
+  // A source's items: containers in a grid (CardGrid.svelte), tracks in rows (TrackRows.svelte). Activating a
+  // track plays the list's tracks from it; a container opens. Artwork loads when it is near the screen, and more pages
+  // load as the end comes into view.
   import { useApp } from '../lib/app';
   import type { Item } from '../lib/core/types';
   import { t } from '../lib/i18n/index.svelte';
   import { tracksFrom } from '../lib/items';
-  import { cards, cascade, keysOf, Rows } from '../lib/rows';
+  import { cascade, keysOf } from '../lib/rows';
+  import CardGrid from './CardGrid.svelte';
   import Icon from './Icon.svelte';
   import ItemCard from './ItemCard.svelte';
-  import ItemRow from './ItemRow.svelte';
+  import TrackRows from './TrackRows.svelte';
 
   let {
     plugin,
@@ -44,8 +44,7 @@
   const folders = $derived(items.filter((i) => i.kind === 'Folder'));
   const containers = $derived(items.filter((i) => i.kind !== 'Track' && i.kind !== 'Folder'));
   const tracks = $derived(items.filter((i) => i.kind === 'Track'));
-  const coverKeys = $derived(keysOf((row ? items : containers).map((i) => i.kind + i.id)));
-  const trackKeys = $derived(keysOf(tracks.map((i) => i.id)));
+  const shelfKeys = $derived(row ? keysOf(items.map((i) => i.kind + i.id)) : []);
   let sentinel: HTMLElement | undefined = $state();
 
   $effect(() => {
@@ -56,21 +55,6 @@
     });
     observer.observe(sentinel);
     return () => observer.disconnect();
-  });
-
-  let grid: HTMLElement | undefined = $state();
-  let list: HTMLElement | undefined = $state();
-  const covers = new Rows();
-  const songs = new Rows();
-  $effect.pre(() => covers.before(grid, coverKeys));
-  $effect.pre(() => songs.before(list, trackKeys));
-  $effect(() => {
-    void coverKeys;
-    covers.after(grid);
-  });
-  $effect(() => {
-    void trackKeys;
-    songs.after(list);
   });
 
   function activate(item: Item, origin: HTMLElement | null = null) {
@@ -88,7 +72,7 @@
 
 {#if row}
   <div class="row-shelf" use:cascade={'covers'}>
-    {#each items as item, index (coverKeys[index])}
+    {#each items as item, index (shelfKeys[index])}
       <ItemCard {plugin} {item} onactivate={(origin) => activate(item, origin)} />
     {/each}
   </div>
@@ -103,25 +87,12 @@
   </div>
 {/if}
 {#if containers.length}
-  <div class="grid" bind:this={grid} use:cards use:cascade={'covers'}>
-    {#each containers as item, index (coverKeys[index])}
-      <ItemCard {plugin} {item} onactivate={(origin) => activate(item, origin)} />
-    {/each}
-  </div>
+  {#if folders.length}<div class="between"></div>{/if}
+  <CardGrid {plugin} items={containers} onactivate={activate} />
 {/if}
 {#if tracks.length}
-  <div class="rows surface-mist" bind:this={list} use:cascade={'rows'}>
-    {#each tracks as item, index (trackKeys[index])}
-      <ItemRow
-        {plugin}
-        {item}
-        number={numbered ? (item.track_number ?? index + 1) : null}
-        showAlbum={!numbered}
-        alsoIn={alsoIn?.(item) ?? []}
-        onactivate={() => activate(item)}
-      />
-    {/each}
-  </div>
+  {#if folders.length || containers.length}<div class="between"></div>{/if}
+  <TrackRows {plugin} items={tracks} {numbered} {alsoIn} onactivate={activate} />
 {/if}
 {/if}
 {#if hasMore}
@@ -190,50 +161,8 @@
     outline: none;
     box-shadow: var(--jf-elevation-focus);
   }
-  .folders + .grid,
-  .folders + .rows {
-    margin-top: var(--jf-space-s6);
-  }
-  /* Luminous: large covers, four to a row on a 1280 px window. */
-  /* Each card's button reaches 8 px beyond its cover (a larger target, and room for the lift);
-     the grid steps out by as much, so covers line up with the page's titles. */
-  .grid {
-    position: relative;
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
-    gap: var(--jf-space-s3) var(--jf-space-s3);
-    margin-inline: -8px;
-  }
-  /* A list is a grouped surface: Mist without a blur layer, with shadow-1. Its rows sit one inset
-   * from every edge, and the first and last round with it, less that inset (concentric corners,
-   * ADR-0044): a row's hover fill meets the list's corner in one curve. */
-  .rows {
-    --inset: var(--jf-space-s2);
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    padding: var(--inset);
-    border-radius: var(--jf-radius-r-2xl);
-  }
-  .rows > :global(.row:first-child) {
-    border-top-left-radius: calc(var(--jf-radius-r-2xl) - var(--inset));
-    border-top-right-radius: calc(var(--jf-radius-r-2xl) - var(--inset));
-  }
-  .rows > :global(.row:last-child) {
-    border-bottom-left-radius: calc(var(--jf-radius-r-2xl) - var(--inset));
-    border-bottom-right-radius: calc(var(--jf-radius-r-2xl) - var(--inset));
-  }
-  @media (max-width: 760px) {
-    .grid {
-      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-      gap: var(--jf-space-s1);
-    }
-    .rows {
-      --inset: var(--jf-space-s1);
-    }
-  }
-  .grid + .rows {
-    margin-top: var(--jf-space-s6);
+  .between {
+    height: var(--jf-space-s6);
   }
   .more {
     display: flex;

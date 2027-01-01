@@ -1,17 +1,17 @@
 <script lang="ts">
   // Songs from anywhere (Favourites, a Jellyfesh playlist, Recently Played): each row with its own
   // source, in one grouped surface. Activating a row plays the list from it. A long list draws only
-  // the rows near the screen (the page's column is the scroller; rows are one height), so a few
-  // thousand songs cost what a screenful does. With `reorder`, each row has a handle: drag it, or
+  // the rows near the screen (src/lib/near.svelte.ts). With `reorder`, each row has a handle: drag it, or
   // focus it and press ↑ or ↓, to move the song (docs/ui.md: "Songs reorder by dragging"). The row held
   // lifts and follows the pointer, and the others make room for it; when the songs change, each glides to
   // its new place (src/lib/rows.ts).
-  import { tick, untrack } from 'svelte';
+  import { tick } from 'svelte';
   import type { Saved } from '../lib/core/types';
   import { t } from '../lib/i18n/index.svelte';
   import type { MenuEntry } from '../lib/items';
   import { plan } from '../lib/motion';
-  import { cascade, keysOf, Rows, scrollerOf } from '../lib/rows';
+  import { Near } from '../lib/near.svelte';
+  import { cascade, keysOf, Rows } from '../lib/rows';
   import ItemRow from './ItemRow.svelte';
 
   let {
@@ -30,67 +30,11 @@
     keyOf?: (row: Saved, index: number) => string;
   } = $props();
 
-  /** Lists this long draw only the rows near the screen. */
-  const VIRTUAL_FROM = 60;
-  /** Rows drawn beyond each edge of the screen. */
-  const OVERSCAN = 12;
-
   let list: HTMLDivElement | undefined = $state();
-  let rowHeight = $state(0);
-  let start = $state(0);
-  let end = $state(VIRTUAL_FROM);
-  const virtual = $derived(rows.length >= VIRTUAL_FROM);
-  const shown = $derived(virtual ? rows.slice(start, end) : rows);
-  const first = $derived(virtual ? start : 0);
+  const near = new Near({ kind: 'songs', guess: 52, beyond: [6, 14], count: () => rows.length, list: () => list });
+  const first = $derived(near.start);
+  const shown = $derived(rows.slice(first, near.end));
   const keys = $derived(keysOf(rows.map((row, index) => keyOf(row, index))));
-
-  /** Which rows are near the screen; only a change of rows redraws. */
-  function measure() {
-    if (!list) return;
-    if (!virtual) {
-      start = 0;
-      end = rows.length;
-      return;
-    }
-    const sample = list.querySelector<HTMLElement>('.slot');
-    if (sample && sample.offsetHeight > 0) rowHeight = sample.offsetHeight;
-    const height = rowHeight || 56;
-    const scroller = scrollerOf(list);
-    const view = scroller.getBoundingClientRect();
-    const top = list.getBoundingClientRect().top + list.clientTop;
-    const from = Math.floor((view.top - top) / height) - OVERSCAN;
-    const to = Math.ceil((view.bottom - top) / height) + OVERSCAN;
-    start = Math.max(0, Math.min(rows.length, from));
-    end = Math.max(start, Math.min(rows.length, Math.max(to, start + 1)));
-  }
-
-  $effect(() => {
-    const element = list;
-    if (!element || !virtual) return;
-    const scroller = scrollerOf(element);
-    let frame = 0;
-    const later = () => {
-      if (frame) return;
-      frame = requestAnimationFrame(() => {
-        frame = 0;
-        measure();
-      });
-    };
-    scroller.addEventListener('scroll', later, { passive: true });
-    const observer = new ResizeObserver(later);
-    observer.observe(scroller);
-    untrack(measure);
-    return () => {
-      scroller.removeEventListener('scroll', later);
-      observer.disconnect();
-      if (frame) cancelAnimationFrame(frame);
-    };
-  });
-  // The list grew or shrank: the window follows.
-  $effect(() => {
-    void rows.length;
-    untrack(measure);
-  });
 
   // ---- movement and reordering ----------------------------------------------------------------
 
@@ -109,21 +53,18 @@
     return list ? clientY - list.getBoundingClientRect().top - list.clientTop : 0;
   }
 
-  const heightOf = () => rowHeight || list?.querySelector<HTMLElement>('.slot')?.offsetHeight || 56;
-
   function grab(event: PointerEvent, index: number) {
     if (!reorder || event.button !== 0) return;
     event.preventDefault();
     const handle = event.currentTarget as HTMLElement;
     handle.setPointerCapture(event.pointerId);
-    rowHeight = heightOf();
     held = { from: index, to: index, by: 0, grabbed: within(event.clientY) };
   }
 
   function drag(event: PointerEvent) {
     if (!held) return;
     const at = within(event.clientY);
-    const to = Math.max(0, Math.min(rows.length - 1, Math.floor(at / rowHeight)));
+    const to = Math.max(0, Math.min(rows.length - 1, Math.floor(at / near.rowHeight)));
     held = { ...held, to, by: at - held.grabbed };
   }
 
@@ -146,8 +87,8 @@
   /** Which way a row makes room while another is held over it. */
   function roomFor(index: number): number {
     if (!held || index === held.from) return 0;
-    if (index > held.from && index <= held.to) return -rowHeight;
-    return index < held.from && index >= held.to ? rowHeight : 0;
+    if (index > held.from && index <= held.to) return -near.rowHeight;
+    return index < held.from && index >= held.to ? near.rowHeight : 0;
   }
 
   function press(event: KeyboardEvent, index: number) {
@@ -162,7 +103,7 @@
 </script>
 
 <div class="rows surface-mist" class:reordering={held !== null} bind:this={list} use:cascade={'rows'} role="list" aria-label={label}>
-  {#if virtual && start > 0}<div aria-hidden="true" style:height="{start * (rowHeight || 56)}px"></div>{/if}
+  {#if near.above}<div aria-hidden="true" style:height="{near.above}px"></div>{/if}
   {#each shown as row, i (keys[first + i])}
     {@const index = first + i}
     <div
@@ -203,7 +144,7 @@
       </div>
     </div>
   {/each}
-  {#if virtual && end < rows.length}<div aria-hidden="true" style:height="{(rows.length - end) * (rowHeight || 56)}px"></div>{/if}
+  {#if near.below}<div aria-hidden="true" style:height="{near.below}px"></div>{/if}
 </div>
 
 <style>
@@ -213,6 +154,7 @@
    * (a long list drawing only the rows near the screen) means the end row is not drawn. */
   .rows {
     --inset: var(--jf-space-s2);
+    container: songs / inline-size;
     position: relative;
     display: flex;
     flex-direction: column;

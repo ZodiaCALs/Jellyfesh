@@ -713,7 +713,8 @@
   }
   .place-button:hover:not([aria-current]),
   .icon-button:hover:not(:disabled, [aria-pressed='true'], [aria-current], .on),
-  .segmented > :hover:not(:has(:disabled)),
+  .segmented > label:hover:not(:has(:disabled)),
+  .segmented > button:hover:not(:disabled),
   .pill-tabs > :hover {
     color: var(--jf-ink-90);
   }
@@ -758,8 +759,10 @@
   outline: none;
   box-shadow: var(--jf-elevation-focus);
 }
-/* Inside a track, the ring lies on the option: the track would cut one around it. */
-:is(.segmented, .pill-tabs) > :is(:focus-visible, :has(:focus-visible)) {
+/* Inside a track, the ring lies on the option: the track would cut one around it. (`:has` names what it asks: asked
+ * of every element, the whole page would be styled again with each row of a list that scrolls.) */
+:is(.segmented, .pill-tabs) > :focus-visible,
+.segmented > label:has(:focus-visible) {
   outline: none;
   box-shadow: inset 0 0 0 2px var(--jf-accent-text);
 }

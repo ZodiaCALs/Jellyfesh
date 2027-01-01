@@ -36,6 +36,7 @@
 <script lang="ts">
   import { useApp } from '../lib/app';
   import type { Item, ItemKind } from '../lib/core/types';
+  import { scrolling } from '../lib/near.svelte';
   import { LIBRARY } from '../lib/state/library.svelte';
   import Icon from './Icon.svelte';
 
@@ -67,6 +68,8 @@
   let known = $state(false);
   let loaded = $state(false);
   let over = $state(false);
+  /** It came while its list scrolls: at once. */
+  let still = $state(false);
 
   $effect(() => {
     const target = element;
@@ -75,7 +78,7 @@
     const before = (key && last.get(key)) || null;
     resolved = before;
     known = before !== null;
-    loaded = over = failed = false;
+    loaded = over = still = failed = false;
     if (!target || !current || src) return;
     let live = true;
     const stop = observe(target, () => {
@@ -104,6 +107,7 @@
 
   function there() {
     loaded = true;
+    if (!known && scrolling()) still = over = true;
     if (key && resolved) remember(key, resolved);
   }
 
@@ -126,9 +130,9 @@
   {#if shown && !failed}
     <img
       class:coming={!known && !loaded}
+      class:still
       src={shown}
       {alt}
-      loading={known ? 'eager' : 'lazy'}
       decoding={known ? 'sync' : 'async'}
       draggable="false"
       referrerpolicy="no-referrer"
@@ -172,6 +176,9 @@
   }
   img.coming {
     opacity: 0;
+  }
+  img.still {
+    transition: none;
   }
   .placeholder {
     position: absolute;

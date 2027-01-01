@@ -1,9 +1,9 @@
 <script lang="ts">
   // Albums: the library's albums in a grid, sorted by Title, Artist, Year or Recently Added
-  // (docs/ui.md). Pages of the catalogue load as the end comes into view. Then the sources' liked
+  // (docs/ui.md). Then the sources' liked
   // albums, one section per signed-in source (v0.0.10), kept and refreshed with the likes, as on
   // Favourites.
-  import ItemList from '../components/ItemList.svelte';
+  import CardGrid from '../components/CardGrid.svelte';
   import LibraryState from '../components/LibraryState.svelte';
   import SortMenu from '../components/SortMenu.svelte';
   import RefreshButton from '../components/RefreshButton.svelte';
@@ -17,17 +17,18 @@
   import { useSourceLibrary } from '../lib/state/sourceLibrary.svelte';
 
   const app = useApp();
-  const PAGE = 120;
   let sort = $state<AlbumSort>(remembered('albums.sort', 'title'));
   let descending = $state(remembered('albums.descending', false));
-  let count = $state(PAGE);
   $effect(() => {
     remember('albums.sort', sort);
     remember('albums.descending', descending);
   });
-  const pages = new Pages((offset, limit) => app.library.albums(sort, descending, offset, limit));
-  const items = $derived(pages.first(count, `${app.library.revision} ${sort} ${descending}`));
   const total = $derived(app.library.stats.albums);
+  const items = $derived.by(() => {
+    void app.library.revision;
+    const [by, down] = [sort, descending];
+    return new Pages(total, (offset, limit) => app.library.albums(by, down, offset, limit));
+  });
   useSourceLibrary(app, 'favourites');
   const sources = $derived(app.sourceLibraries.albums);
   // Refresh (ADR-0044): the library is read as it is; the sources' liked albums load again.
@@ -55,7 +56,7 @@
   </header>
   <LibraryState title={t('No Albums Yet')} text={t('Add a music folder to see your albums here.')} empty={sources.length === 0} />
   {#if total > 0}
-    <ItemList plugin={LIBRARY} {items} hasMore={count < total} onmore={() => (count += PAGE)} />
+    <CardGrid plugin={LIBRARY} {items} onactivate={(item, origin) => app.nav.open({ view: 'browse', plugin: LIBRARY, item }, origin)} />
   {/if}
   {#each sources as source (source.plugin)}
     <SourceLibrarySection {source} />

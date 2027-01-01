@@ -105,7 +105,8 @@
   .card {
     position: relative;
     min-width: 0;
-    content-visibility: auto;
+    /* A grid that draws only what is near the screen (CardGrid.svelte) needs none of this. */
+    content-visibility: var(--near, auto);
     contain-intrinsic-size: auto var(--card-height, 230px);
     /* It would cut the lifted cover's shadow off in a straight line at the card's box. */
     overflow-clip-margin: 64px;
@@ -161,11 +162,12 @@
     pointer-events: none;
     transition: opacity var(--jf-motion-dur-1) var(--jf-motion-ease-fluid);
   }
-  .card:has(.open:focus-visible) :is(.cover, .overlay) {
+  .open:focus-visible .cover,
+  .open:focus-visible ~ .overlay {
     translate: 0 var(--mv-lift);
     scale: var(--mv-grow);
   }
-  .card:has(.open:focus-visible) .cover::after {
+  .open:focus-visible .cover::after {
     opacity: 1;
   }
   @media (hover: hover) {
@@ -177,7 +179,8 @@
       opacity: 1;
     }
   }
-  .card:has(.open:active) :is(.cover, .overlay) {
+  .open:active .cover,
+  .open:active ~ .overlay {
     --pace: var(--mv-press-down);
     scale: var(--mv-press);
   }
@@ -194,7 +197,7 @@
     position: absolute;
     inset-inline-start: 12px;
     bottom: 12px;
-    backdrop-filter: blur(var(--jf-glass-veil-blur)) saturate(var(--jf-glass-sat));
+    --glass: blur(var(--jf-glass-veil-blur)) saturate(var(--jf-glass-sat));
     pointer-events: auto;
     opacity: 0;
     scale: var(--mv-button);
@@ -202,14 +205,17 @@
       opacity var(--mv-hover),
       scale var(--press);
   }
-  :global([data-effects='reduced']) .play {
-    backdrop-filter: none;
-  }
+  /* (Its glass is there only while it shows: a layer of its own for each card in the page would cost more than
+     the cards.) */
   .card:hover .play,
-  .card:has(.open:focus-visible) .play,
+  .open:focus-visible ~ .overlay .play,
   .play:focus-visible {
+    backdrop-filter: var(--glass);
     opacity: 1;
     scale: 1;
+  }
+  :global([data-effects='reduced']) .play {
+    --glass: none;
   }
   .card .play:active:not(:disabled) {
     scale: var(--mv-press);
@@ -249,7 +255,7 @@
      its own blur layer. */
   @media (max-width: 760px) {
     .play {
-      backdrop-filter: none;
+      --glass: none;
     }
   }
   .more {
@@ -260,7 +266,7 @@
     transition: opacity var(--jf-motion-dur-1) var(--jf-motion-ease-fluid);
   }
   .card:hover .more,
-  .card:has(.open:focus-visible) .more,
+  .open:focus-visible ~ .more,
   .more:focus-within {
     opacity: 1;
   }

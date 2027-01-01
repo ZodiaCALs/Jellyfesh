@@ -167,18 +167,22 @@
 {/snippet}
 
 <style>
-  /* The row is the container its columns ask about; the grid inside it lays them out. */
+  /* Its list is the container its columns ask about (TrackRows.svelte, SongList.svelte); the grid inside it lays
+     them out. */
   .row {
-    container-type: inline-size;
     border-radius: var(--jf-radius-r-md);
-    content-visibility: auto;
-    contain-intrinsic-size: auto var(--jf-player-row-height);
   }
-  /* The pointer's row takes line.fill, as on the Mac, and so does a pressed one (a touch screen's,
-     which has no hover); a press makes it no darker. */
-  .row:hover,
-  .row:has(.main:active:not(:disabled)) {
-    background: var(--jf-fill);
+  /* The pointer's row takes line.fill, as on the Mac, and so does one that a finger presses, which has no
+     hover. */
+  @media (hover: hover) {
+    .row:hover {
+      background: var(--jf-fill);
+    }
+  }
+  @media (hover: none) {
+    .main:active:not(:disabled) {
+      background: var(--jf-fill);
+    }
   }
   .row.playing {
     background: var(--jf-accent-soft);
@@ -198,8 +202,8 @@
   .song .cells {
     grid-template-columns: [lead] auto [text] minmax(0, 1fr) [heart] var(--heart) [length] var(--length) [more] auto;
   }
-  /* From 720 px of row width the album has a column of its own. */
-  @container (min-width: 720px) {
+  /* From 720 px of the list's width the album has a column of its own. */
+  @container songs (min-width: 720px) {
     .song.with-album .cells {
       grid-template-columns:
         [lead] auto [text] minmax(0, 1.4fr) [album] minmax(0, 1fr) [heart] var(--heart) [length] var(--length)

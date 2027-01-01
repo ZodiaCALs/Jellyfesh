@@ -111,12 +111,20 @@ interface Spot {
 export class Rows {
   private drawn: Map<Element, Spot> | null = null;
   private keys: readonly unknown[] | null = null;
+  private of: unknown = null;
 
   /** `keys`: what the list is about to show. Nothing moves for more at its end, or for the same again. */
   before(list: HTMLElement | undefined, keys: readonly unknown[]) {
     const last = this.keys;
     this.keys = keys;
     if (last && !goesOn(last, keys)) this.note(list);
+  }
+
+  /** As `before`, for a list that is read in parts (./pages.ts): another `of` is another list. */
+  changed(list: HTMLElement | undefined, of: unknown) {
+    const last = this.of;
+    this.of = of;
+    if (last && last !== of) this.note(list);
   }
 
   /** Notes where the rows are drawn now. */
