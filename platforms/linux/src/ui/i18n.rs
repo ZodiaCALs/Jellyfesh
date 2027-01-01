@@ -22,6 +22,7 @@ use gettextrs::{LocaleCategory, bind_textdomain_codeset, bindtextdomain, setloca
 use gtk::glib;
 use gtk::prelude::*;
 
+use crate::logic::comments::Ago;
 use crate::logic::language::{self, Choice, Environment, Language, Plan, Reopen};
 
 pub const DOMAIN: &str = "jellyfesh";
@@ -230,6 +231,20 @@ pub fn date(day: &glib::DateTime) -> String {
     match STARTED.get() {
         Some(started) if !started.dates => started.language.date(day.year(), day.month(), day.day_of_month()),
         _ => day.format("%x").map(|s| s.to_string()).unwrap_or_default(),
+    }
+}
+
+/// How long ago `time_ms` (ms since the epoch) was: "5 minutes ago", "3 hours ago",
+/// "2 days ago"; the date after a month.
+pub fn ago(ago: Ago, time_ms: i64) -> String {
+    match ago {
+        Ago::JustNow => tr("Just now"),
+        Ago::Minutes(n) => trn("{n} minute ago", "{n} minutes ago", n),
+        Ago::Hours(n) => trn("{n} hour ago", "{n} hours ago", n),
+        Ago::Days(n) => trn("{n} day ago", "{n} days ago", n),
+        Ago::Long => glib::DateTime::from_unix_local(time_ms.div_euclid(1_000))
+            .map(|day| date(&day))
+            .unwrap_or_default(),
     }
 }
 

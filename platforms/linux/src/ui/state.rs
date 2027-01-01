@@ -628,6 +628,8 @@ impl App {
     pub fn toast(&self, message: &str) {
         if let Some(overlay) = self.toasts.borrow().upgrade() {
             let toast = adw::Toast::new(message);
+            // Words, in which "<" is no more than that.
+            toast.set_use_markup(false);
             toast.set_timeout(4);
             crate::ui::popups::notice(&overlay, toast);
         } else {

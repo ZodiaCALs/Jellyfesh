@@ -158,7 +158,9 @@ pub enum Sent {
 }
 
 pub fn sent(pro: &ProSnapshot) -> Option<Sent> {
-    if pro.preview || !pro.codes {
+    // With an account's Pro there is no code to enter.
+    let account = matches!(pro.source, ProSource::Account { .. }) && pro.code.is_none();
+    if pro.preview || !pro.codes || account {
         return None;
     }
     Some(if pro.signs_in { Sent::Server } else { Sent::List })
@@ -209,6 +211,8 @@ pub enum CodeProblemWords {
     Limit { devices: Option<u32> },
     /// "This code has expired."
     Expired,
+    /// "This code belongs to another account. Sign in to that one."
+    Taken,
 }
 
 /// The words for a refused code; `devices_in_use` is the slice's count for a
@@ -216,7 +220,8 @@ pub enum CodeProblemWords {
 pub fn code_problem(error: CodeError, devices_in_use: Option<u32>) -> CodeProblemWords {
     match error {
         CodeError::Malformed => CodeProblemWords::Malformed,
-        CodeError::NotListed | CodeError::Taken => CodeProblemWords::NotListed,
+        CodeError::NotListed => CodeProblemWords::NotListed,
+        CodeError::Taken => CodeProblemWords::Taken,
         CodeError::Offline => CodeProblemWords::Offline,
         CodeError::Unavailable => CodeProblemWords::Unavailable,
         CodeError::Invalid => CodeProblemWords::Invalid,
@@ -517,6 +522,7 @@ mod tests {
             CodeProblemWords::Limit { devices: Some(3) }
         );
         assert_eq!(code_problem(CodeError::Expired, None), CodeProblemWords::Expired);
+        assert_eq!(code_problem(CodeError::Taken, None), CodeProblemWords::Taken);
         assert!(!can_activate("  "));
         assert!(can_activate("ABCDE-FGHJK-MNPQR-STVWX"));
     }
@@ -546,6 +552,8 @@ mod tests {
         assert_eq!(sent(&signed_in), Some(Sent::Server));
         assert_eq!(sent(&with_code(CodeState::On)), Some(Sent::List));
         assert_eq!(sent(&pro(ProSource::Preview, None)), None);
+        let account = ProSource::Account { name: "mira".into() };
+        assert_eq!(sent(&pro(account, None)), None, "no code is entered then");
         assert_eq!(
             sent(&ProSnapshot {
                 codes: false,

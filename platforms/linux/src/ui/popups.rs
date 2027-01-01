@@ -16,6 +16,7 @@ use adw::prelude::*;
 use gtk::{gdk, glib, graphene};
 
 use crate::logic::motion::{self, Corner, GROWS, Step};
+use crate::ui::state::try_app;
 use crate::ui::style;
 use crate::ui::widgets::motion::{Keeper, Picture, in_window, picture};
 use crate::ui::window;
@@ -205,6 +206,15 @@ pub async fn ask(dialog: &adw::AlertDialog, parent: Option<&impl IsA<gtk::Widget
         dialog.add_css_class(GROWS);
     }
     answer.recv().await.unwrap_or_default()
+}
+
+/// Gives a sheet, `width` px wide where there is room, the height of what it says now:
+/// it keeps the one it opened with otherwise.
+pub fn fit_height(sheet: &adw::Dialog, content: &impl IsA<gtk::Widget>, width: i32) {
+    let window = try_app().and_then(|a| a.window.borrow().upgrade());
+    let across = window.map_or(width, |window| window.width().min(width));
+    let (_, height, _, _) = content.measure(gtk::Orientation::Vertical, across);
+    sheet.set_content_height(height);
 }
 
 /// Closes the menu or the sheet that `widget` is in.

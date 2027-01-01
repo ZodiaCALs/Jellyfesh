@@ -2006,6 +2006,44 @@ button.desktop-lyrics-control:active {
   color: {{ink.ink-70}};
 }
 
+.group-note {
+  margin: 0 {{space.s4}} {{space.s2}};
+  font-size: 13px;
+  color: {{ink.ink-70}};
+}
+
+/* An on-device model (modelrows.rs): its name and lines as an action row's, beside the
+ * mark that chooses it. */
+.model-name {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.model-line {
+  font-size: 13px;
+  color: {{ink.ink-70}};
+}
+
+checkbutton.model-mark {
+  padding: {{space.s2}} 0;
+  border-spacing: 12px;
+}
+
+checkbutton.model-mark.unmarked {
+  border-spacing: 0;
+}
+
+checkbutton.model-mark.unmarked > radio {
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+  box-shadow: none;
+  background: none;
+  -gtk-icon-size: 0;
+}
+
 /* Jellyfesh Pro: the sheet, the badge and the legal pages. */
 .pro-sheet {
   margin: 0 {{space.s6}} {{space.s6}};

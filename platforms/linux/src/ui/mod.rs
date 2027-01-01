@@ -1,6 +1,7 @@
 //! The GTK 4 and libadwaita app.
 
 mod about;
+mod account;
 mod actions;
 mod ailyrics;
 mod bridge;
@@ -28,6 +29,7 @@ mod lyricslook;
 mod miniedge;
 mod miniplayer;
 mod miniwindow;
+mod modelrows;
 mod models;
 mod mpris;
 mod navigation;
@@ -693,6 +695,9 @@ fn run_debug_command(kind: &str, arg: &str) -> bool {
         "keep-trial" => {
             a.send(Command::KeepTrial);
         }
+        "pretend-account" => account::pretend(arg),
+        "sign-in" => account::sign_in((!arg.is_empty()).then_some(arg)),
+        "your-account" => account::your_account(false),
         "undo-trial" => {
             a.send(Command::UndoTrial);
         }

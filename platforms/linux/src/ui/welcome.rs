@@ -44,6 +44,7 @@ fn text(text: &str) -> gtk::Label {
 fn pro_line(line: ProLine) -> String {
     match line {
         ProLine::Preview => tr("Pro features are free in this preview build."),
+        ProLine::Account => tr("Unlock it with an account or a code: Settings › Extensions › Jellyfesh Pro."),
         ProLine::Code => tr("Unlock it with a code: Settings › Extensions › Jellyfesh Pro › Enter Code…"),
         ProLine::Store => tr("Buy it in Settings › Extensions › Jellyfesh Pro."),
         ProLine::StoreCopies => {
@@ -120,14 +121,14 @@ pub fn present() {
 
     body.append(&heading(&tr("Privacy")));
     body.append(&text(&tr(
-        "No account, no analytics, no tracking: your library, settings and sign-ins stay on this device.",
+        "No account needed, no analytics, no tracking: your library, settings and sign-ins stay on this device.",
     )));
     body.append(&text(&match welcome::code_check(&a.pro.borrow()) {
         CodeCheck::List => tr(
             "A Pro code is checked against a public list on GitHub. The check sends no code and nothing that identifies you; without a code, nothing is downloaded. If the code signs devices in, Jellyfesh asks you first.",
         ),
         CodeCheck::Server => tr(
-            "If you enter a Jellyfesh Pro code, this device signs in with the Jellyfesh Pro server, which keeps its details and your IP address to enforce the code’s device limit. Without a code, nothing is downloaded.",
+            "If you sign in to Jellyfesh Pro or enter a code, the Jellyfesh Pro server keeps this device’s details and your IP address to enforce the device limit. Without either, nothing is sent to it.",
         ),
     }));
     if let Some(links) = crate::ui::pro::legal_links(true) {

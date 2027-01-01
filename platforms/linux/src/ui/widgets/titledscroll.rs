@@ -152,6 +152,9 @@ mod imp {
             gtk::SizeRequestMode::HeightForWidth
         }
 
+        /// What the title and the footer ask for. The child takes the width and the
+        /// height it gets: asking it would have every row in sight say its size each
+        /// time the text of one changes, for a window whose size does not go by them.
         fn measure(&self, orientation: gtk::Orientation, for_size: i32) -> (i32, i32, i32, i32) {
             let for_size = match orientation {
                 gtk::Orientation::Vertical => self.column(for_size),
@@ -159,10 +162,7 @@ mod imp {
             };
             let (mut min, mut nat) = (0, 0);
             let footer = self.footer.borrow().clone().filter(|f| f.is_visible());
-            for w in [self.title.borrow().clone(), self.child.borrow().clone(), footer]
-                .into_iter()
-                .flatten()
-            {
+            for w in [self.title.borrow().clone(), footer].into_iter().flatten() {
                 let (m, n, _, _) = w.measure(orientation, for_size);
                 if orientation == gtk::Orientation::Horizontal {
                     min = min.max(m);

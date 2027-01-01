@@ -13,7 +13,7 @@ use adw::prelude::*;
 use gtk::glib;
 use jf_core::{Command, CommandId, CommentEntry, CommentsPage, ItemKind, ItemRef, NowPlaying, TrackRef};
 
-use crate::logic::comments::{self, Ago, Comments};
+use crate::logic::comments::{self, Comments};
 use crate::logic::format;
 use crate::ui::convert;
 use crate::ui::i18n::{tr, trf, trn};
@@ -235,15 +235,7 @@ fn heading(text: &str) -> gtk::Label {
 /// "5 minutes ago", "3 hours ago", "2 days ago"; the date after a month.
 fn when(time_ms: i64) -> String {
     let now = glib::real_time() / 1000;
-    match comments::ago(now, time_ms) {
-        Ago::JustNow => tr("Just now"),
-        Ago::Minutes(n) => trn("{n} minute ago", "{n} minutes ago", n),
-        Ago::Hours(n) => trn("{n} hour ago", "{n} hours ago", n),
-        Ago::Days(n) => trn("{n} day ago", "{n} days ago", n),
-        Ago::Long => glib::DateTime::from_unix_local(time_ms / 1000)
-            .map(|day| crate::ui::i18n::date(&day))
-            .unwrap_or_default(),
-    }
+    crate::ui::i18n::ago(comments::ago(now, time_ms), time_ms)
 }
 
 /// One comment: the picture, the author and when, the likes, the text.
