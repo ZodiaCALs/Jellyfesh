@@ -467,11 +467,12 @@ pub(crate) fn summary(info: &PluginInfo, allow_community: bool, known: Known) ->
             })
             .collect(),
         attribution: info.content_policy.attribution.clone(),
-        // The text keeps the plugin's order of settings; the parsed value sorts them by key.
-        settings_schema_json: if info.settings_schema_text.is_empty() {
+        // The text keeps the plugin's order of settings; the parsed value sorts them by key. The
+        // model an extension works with is chosen in On-Device Models, not in its form.
+        settings_schema_json: if info.settings_form_text.is_empty() {
             info.settings_schema.to_string()
         } else {
-            info.settings_schema_text.clone()
+            info.settings_form_text.clone()
         },
         settings_json: info.settings.to_string(),
         icon,
