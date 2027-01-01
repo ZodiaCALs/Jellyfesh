@@ -1,8 +1,8 @@
 // The website's own files (website/), served as GitHub Pages would, for the controller's tests
 // (website/admin, ADR-0032 §4, ADR-0043): http://127.0.0.1:4660/admin/. Its admin/config.json is
 // what tools/release/build_site.py writes, for an invented repository, the TEST key (key id 3, seed
-// [7; 32], never a release key) and a Pro server at a local address, whose origin build_site.py would
-// also add to the page's Content-Security-Policy (the tests answer for that server with page.route).
+// [7; 32], never a release key) and a Pro server at a local address, which the tests answer for with
+// page.route; its admin/nas/ are the compose files of server/pro/nas/, as the build copies them.
 
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
@@ -10,11 +10,13 @@ import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('../../../../website/', import.meta.url));
+const NAS = fileURLToPath(new URL('../../../../server/pro/nas/', import.meta.url));
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json',
+  '.yaml': 'text/yaml; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.webp': 'image/webp',
   '.png': 'image/png',
@@ -31,10 +33,10 @@ export const SITE_CONFIG = {
   server_url: 'http://127.0.0.1:4661',
 };
 
-/** The controller's page as build_site.py's admin_page writes it: the Pro server's origin added to
- * what its Content-Security-Policy lets it connect to (GitHub's API and servers at workers.dev). */
+/** The controller's page, which may also ask the tests' local server: its Content-Security-Policy lets it
+ * connect to anything over https, and nothing else. */
 function adminPage(source) {
-  const allowed = "connect-src 'self' https://api.github.com https://*.workers.dev";
+  const allowed = "connect-src 'self' https:";
   if (!source.includes(`${allowed};`)) throw new Error('admin/index.html has no connect-src for the Pro server');
   return source.replace(allowed, `${allowed} ${SITE_CONFIG.server_url}`);
 }
@@ -47,8 +49,9 @@ export async function startSite({ port }) {
       return;
     }
     if (path.endsWith('/')) path += 'index.html';
-    const file = normalize(join(ROOT, path));
-    if (!file.startsWith(ROOT)) {
+    const compose = /^\/admin\/nas\/([a-z]+\.yaml)$/.exec(path);
+    const file = compose ? join(NAS, compose[1]) : normalize(join(ROOT, path));
+    if (!compose && !file.startsWith(ROOT)) {
       res.writeHead(403).end();
       return;
     }
