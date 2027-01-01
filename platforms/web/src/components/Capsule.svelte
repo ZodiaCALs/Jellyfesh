@@ -8,6 +8,7 @@
   // inactive. The rows' heart sits between the title and play (v0.0.10), for any song but a
   // dropped file.
   import { untrack } from 'svelte';
+  import { anew } from '../lib/anew.svelte';
   import { useApp } from '../lib/app';
   import { turns } from '../lib/motion';
   import { nextDrawUs } from '../lib/drawing/steps';
@@ -65,6 +66,8 @@
   });
 
   // The next song's cover and names come from the side it is on (src/lib/motion.ts).
+  const song = anew(() => row?.uid);
+  const cover = anew(() => theme.artwork);
   const way = () => player.way;
   const art = turns((p) => p.song.cover, way);
   const words = turns((p) => p.song.names, way);
@@ -82,12 +85,12 @@
   <div class="mini glass-veil" class:floating role="region" aria-label={t('Now Playing')}>
     <button class="open" onclick={() => nav.openNowPlaying()} aria-label={t('Open Now Playing')}>
       <span class="art">
-        {#each theme.artwork ? [theme.artwork] : [] as url (url)}
-          <img src={url} alt="" decoding="sync" referrerpolicy="no-referrer" use:art.enters out:art.goes />
+        {#each cover.shown.is ? [cover.shown] : [] as picture (picture)}
+          <img src={picture.is} alt="" decoding="sync" referrerpolicy="no-referrer" use:art.enters out:art.goes />
         {/each}
       </span>
       <span class="words">
-        {#key row.uid}
+        {#key song.shown}
           <span class="text" use:words.enters out:words.goes>
             <span class="title">{row.title}</span>
             <span class="second">{player.playing ? (row.artist ?? t('Unknown Artist')) : status}</span>

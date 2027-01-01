@@ -30,6 +30,7 @@
   import Transport from '../components/Transport.svelte';
   import Turn from '../components/Turn.svelte';
   import Volume from '../components/Volume.svelte';
+  import { anew } from '../lib/anew.svelte';
   import { useApp } from '../lib/app';
   import { t } from '../lib/i18n/index.svelte';
   import { nowPlayingMenu, nowPlayingNames, type NamePiece } from '../lib/items';
@@ -151,6 +152,7 @@
     comeOneByOne(view.querySelectorAll('.titles, .pane, :scope > .dock'), stage.part, stage.step);
   }
 
+  const cover = anew(() => theme.artwork);
   const way = () => player.way;
   const art = turns((p) => p.song.art, way);
 </script>
@@ -225,8 +227,8 @@
           {#if vinyl}
             <Vinyl url={theme.artwork} label={t('Artwork of {title}', { title: row?.title ?? '' })} playing={player.playing} />
           {:else}
-            {#key theme.artwork}
-              {@const url = theme.artwork}
+            {#key cover.shown}
+              {@const url = cover.shown.is}
               <div class="side" use:art.enters out:art.goes>
                 {#if url}
                   <img

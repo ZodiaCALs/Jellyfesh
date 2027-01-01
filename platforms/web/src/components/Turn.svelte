@@ -4,6 +4,7 @@
   // before it goes the other way, out of the flow. `order` says where each stands among the others (its tab's
   // place), or `way` which side the new one comes from.
   import type { Snippet } from 'svelte';
+  import { anew } from '../lib/anew.svelte';
   import { type Change, type Plan, setAside, turns } from '../lib/motion';
   import { scrollerOf } from '../lib/rows';
 
@@ -36,6 +37,7 @@
     last = { at, order };
   });
 
+  const now = anew(() => at);
   const turn = turns((p) => change(p), () => side);
   function goes(element: HTMLElement) {
     const transition = turn.goes(element);
@@ -45,7 +47,7 @@
 </script>
 
 <div class="turn" class:full>
-  {#key at}
+  {#key now.shown}
     <div class="side" class:full use:turn.enters out:goes>{@render children(at)}</div>
   {/key}
 </div>

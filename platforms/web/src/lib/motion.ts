@@ -656,9 +656,9 @@ export function glidesTo(_: Element, { from, to }: { from: DOMRect; to: DOMRect 
   return { duration: pace.ms, easing: pace.at, css: (_t, left) => `translate:${x * left}px ${y * left}px` };
 }
 
-/** What goes is nobody's any more: Svelte makes it inert, and this hides it from screen readers, for as long as it
- *  is (it stays where it comes back before it has gone). */
-export function givenUp(element: Element) {
+/** What goes is nobody's any more: Svelte makes it inert, and this hides it from screen readers as long (an `{#if}`
+ *  that holds again before it has gone gives it back: ./anew.svelte.ts). */
+function givenUp(element: Element) {
   element.setAttribute('aria-hidden', 'true');
   const back = new MutationObserver(() => {
     if (element.hasAttribute('inert')) return;

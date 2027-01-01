@@ -19,6 +19,7 @@
   // lyrics bar's line leaves the links to More. While Radio plays (ADR-0035), its glyph before the
   // quality badge says "Playing from Radio" and opens the queue, and More has Stop Radio.
   import { untrack } from 'svelte';
+  import { anew } from '../lib/anew.svelte';
   import { useApp } from '../lib/app';
   import { miniPlayerEntries, nowPlayingMenu, playingHeart, playingNames } from '../lib/items';
   import { turns } from '../lib/motion';
@@ -64,6 +65,8 @@
   /** The artist and the album as links, unless the line being sung or "Press play" replaces them. */
   const names = $derived(row && !barLine && !player.waitingForPlay ? (void app.sources.revision, playingNames(app, row)) : null);
   // The next song's cover and names come from the side it is on (src/lib/motion.ts).
+  const song = anew(() => row?.uid);
+  const cover = anew(() => theme.artwork);
   const way = () => player.way;
   const art = turns((p) => p.song.cover, way);
   const title = turns((p) => p.song.names, way);
@@ -80,11 +83,11 @@
       <div class="first">
         <button class="open" onclick={() => nav.openNowPlaying()} aria-label={t('Open Now Playing')}>
           <span class="art">
-            {#each theme.artwork ? [theme.artwork] : [] as url (url)}
-              <img src={url} alt="" decoding="sync" referrerpolicy="no-referrer" use:art.enters out:art.goes />
+            {#each cover.shown.is ? [cover.shown] : [] as picture (picture)}
+              <img src={picture.is} alt="" decoding="sync" referrerpolicy="no-referrer" use:art.enters out:art.goes />
             {/each}
           </span>
-          {#key row.uid}<span class="title" use:title.enters out:title.goes>{row.title}</span>{/key}
+          {#key song.shown}<span class="title" use:title.enters out:title.goes>{row.title}</span>{/key}
           {#if barLine}
             <span class="lyric-line"><LyricsBarLine {clock} /></span>
             {#if translation}<span class="translation">{translation}</span>{/if}
@@ -93,7 +96,7 @@
           {/if}
         </button>
         {#if names}
-          {#key row.uid}
+          {#key song.shown}
             <span class="second names" use:under.enters out:under.goes
               >{@render name(names.artist, names.toArtist)}{#if names.album}{' · '}{@render name(names.album, names.toAlbum)}{/if}</span
             >

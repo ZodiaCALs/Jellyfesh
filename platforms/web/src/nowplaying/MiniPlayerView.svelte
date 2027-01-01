@@ -17,6 +17,7 @@
   import Icon from '../components/Icon.svelte';
   import LyricsBarLine from '../components/LyricsBarLine.svelte';
   import PlayGlyph from '../components/PlayGlyph.svelte';
+  import { anew } from '../lib/anew.svelte';
   import type { App } from '../lib/app';
   import { nextDrawUs } from '../lib/drawing/steps';
   import { Ticker } from '../lib/drawing/ticker';
@@ -95,6 +96,8 @@
   });
 
   // The next song's cover and names come from the side it is on, as in the player bar (src/lib/motion.ts).
+  const song = anew(() => row?.uid);
+  const cover = anew(() => theme.artwork);
   const way = () => player.way;
   const art = turns((p) => p.song.cover, way);
   const name = turns((p) => p.song.names, way);
@@ -121,8 +124,8 @@
 </script>
 
 {#snippet picture()}
-  {#each theme.artwork ? [theme.artwork] : [] as url (url)}
-    <img src={url} alt="" decoding="sync" referrerpolicy="no-referrer" draggable="false" use:art.enters out:art.goes />
+  {#each cover.shown.is ? [cover.shown] : [] as picture (picture)}
+    <img src={picture.is} alt="" decoding="sync" referrerpolicy="no-referrer" draggable="false" use:art.enters out:art.goes />
   {:else}
     <span class="placeholder" aria-hidden="true"><Icon name="note" size={Math.round(w.cover * 0.36)} /></span>
   {/each}
@@ -132,14 +135,14 @@
   <div class="lines">
     {#if w.lines === 'one'}
       <p class="title">
-        {#key row?.uid}<span class="said" use:name.enters out:name.goes>{title}<span class="by">{` · ${artist}`}</span></span>{/key}
+        {#key song.shown}<span class="said" use:name.enters out:name.goes>{title}<span class="by">{` · ${artist}`}</span></span>{/key}
       </p>
     {:else}
-      <p class="title">{#key row?.uid}<span class="said" use:name.enters out:name.goes>{title}</span>{/key}</p>
+      <p class="title">{#key song.shown}<span class="said" use:name.enters out:name.goes>{title}</span>{/key}</p>
       {#if lyrics && w.lines === 'two' && clock.line}
         <p class="lyric second"><LyricsBarLine {clock} {app} /></p>
       {:else}
-        <p class="artist second">{#key row?.uid}<span class="said" use:under.enters out:under.goes>{artist}</span>{/key}</p>
+        <p class="artist second">{#key song.shown}<span class="said" use:under.enters out:under.goes>{artist}</span>{/key}</p>
       {/if}
       <!-- Its row is there from the start of a song with timed lyrics, so nothing moves when the first
            line begins. -->

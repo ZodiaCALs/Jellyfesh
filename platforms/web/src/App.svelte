@@ -30,6 +30,7 @@
   import PlayerBar from './components/PlayerBar.svelte';
   import Sidebar from './components/Sidebar.svelte';
   import TopBar from './components/TopBar.svelte';
+  import { anew } from './lib/anew.svelte';
   import { type App as AppState, provideApp } from './lib/app';
   import { t } from './lib/i18n/index.svelte';
   import { repeats, runCommand } from './lib/commands';
@@ -90,6 +91,10 @@
   let topBar: ReturnType<typeof TopBar> | undefined = $state();
   let fileInput: HTMLInputElement | undefined = $state();
   let content: HTMLElement | undefined = $state();
+
+  // The page that shows, and Now Playing: each comes anew every time.
+  const visit = anew(() => nav.route);
+  const stage = anew(() => nav.nowPlaying);
 
   // Each page keeps where it was scrolled to: a page opened anew starts at its top, and going
   // back finds the one below where it was left (the content column is the one scroller).
@@ -318,7 +323,7 @@
         {/each}
       </nav>
     {/if}
-    {#key nav.route}
+    {#key visit.shown}
       {@const route = nav.route}
       <div class="route" out:goes>
         {#if route.view === 'browse'}
@@ -483,9 +488,9 @@
   <GetInfoSheet plugin={info.plugin} item={info.item} onclose={() => (nav.info = null)} />
 {/if}
 
-{#if nav.nowPlaying}
+{#each stage.shown.is ? [stage.shown] : [] as open (open)}
   <NowPlaying />
-{/if}
+{/each}
 
 <!-- Where the player's artwork flies into Now Playing and back (src/lib/flight.ts). -->
 <div class="sky" data-role="sky" aria-hidden="true"></div>

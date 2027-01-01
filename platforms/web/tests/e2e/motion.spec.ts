@@ -199,8 +199,13 @@ test('a movement turns round from where it is', async ({ page }) => {
   await expect(page.locator('.flight:not([data-first])')).toHaveCount(1);
   const turned = await boxOf(page, '.flight');
   for (const key of ['x', 'y', 'width'] as const) expect(turned[key], key).toBeCloseTo(midway[key], 0);
+  // The page it comes back to had not gone yet, set aside where it stood: it shows anew, in its place.
+  const shown = page.locator('.route:not([inert])');
+  await expect(shown).toHaveCount(1);
+  expect(await shown.evaluate((route) => [getComputedStyle(route).position, route.style.width])).toEqual(['static', '']);
   await rate(1);
   await expect(page.locator('.flight')).toHaveCount(0);
+  await expect(page.locator('.route')).toHaveCount(1);
 
   // So does a place's mark: pressed again on its way, it goes on from there.
   const mark = (place: string) => page.evaluate((place) => {
