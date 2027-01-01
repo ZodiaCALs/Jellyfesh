@@ -76,6 +76,9 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private bool _hasTranslation;
 
+    /// <summary>Windows' Animation Effects are off: nothing moves, whatever is chosen.</summary>
+    public bool SystemStandsStill => _systemStandsStill;
+
     /// <summary>Nothing travels or turns by itself: the record, the Fluid backdrop and the level glyph stand still.</summary>
     public bool ReduceMotion => !Moving.Travels();
 

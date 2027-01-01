@@ -356,6 +356,13 @@ public sealed partial class PlayerViewModel : ObservableObject
     public string FavoriteLabel => _s.L.Get(IsFavorite ? "Player_Unfavorite" : "Player_Favorite");
 
     /// <summary>Takes the slices that changed (UI thread).</summary>
+    /// <summary>
+    /// Another song is about to show in place of the one that does, before anything of it has changed: true when it comes
+    /// from further on in the queue (Next, a song that ended, another queue), false when it is the one before (Previous).
+    /// The views move the artwork and the names to the side it comes from (ADR-0056).
+    /// </summary>
+    public event Action<bool>? SongChanging;
+
     public void OnSlices(SliceChange changes, CoreSnapshot state)
     {
         var switched = false;
@@ -447,6 +454,7 @@ public sealed partial class PlayerViewModel : ObservableObject
 
         if (changes.HasFlag(SliceChange.NowPlaying))
         {
+            TellOfSong(state.NowPlaying is { } next ? $"engine:{next.Uid}" : null, forward: !NowPlayingMotion.WentBack(NowPlaying?.Uid, state.Queue));
             ApplyNowPlaying(state.NowPlaying);
         }
 
@@ -486,6 +494,7 @@ public sealed partial class PlayerViewModel : ObservableObject
         var item = r.Item;
         var key = $"remote:{r.Source}:{item?.Id}";
         var changedTrack = key != _trackKey;
+        TellOfSong(key, forward: true); // the service keeps its queue to itself
         IsRemote = true;
         Status = r.Status;
         IsPlaying = r.Status == PlaybackStatus.Playing;
@@ -694,8 +703,12 @@ public sealed partial class PlayerViewModel : ObservableObject
         {
             _s.Send(new CoreCommand.SetFavorite(track, !IsFavorite));
             IsFavorite = !IsFavorite; // the next library revision confirms it
+            HeartPressed?.Invoke(IsFavorite);
         }
     }
+
+    /// <summary>The person has given the song that plays a heart (true) or taken it away, with the button or a key.</summary>
+    public event Action<bool>? HeartPressed;
 
     /// <summary>
     /// The person set the volume (slider, wheel, keys); 0 to 100. In a remote session it is the
@@ -824,6 +837,14 @@ public sealed partial class PlayerViewModel : ObservableObject
             OnPropertyChanged(nameof(TrackKey));
             _ = RefreshFavoriteAsync(key, np?.Track);
             _ = RefreshYearAsync(np);
+        }
+    }
+
+    private void TellOfSong(string? key, bool forward)
+    {
+        if (key is not null && _trackKey is not null && key != _trackKey)
+        {
+            SongChanging?.Invoke(forward);
         }
     }
 

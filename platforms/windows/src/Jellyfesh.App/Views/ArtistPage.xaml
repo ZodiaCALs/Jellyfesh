@@ -37,7 +37,7 @@
                             <Button x:Uid="More_Button" AutomationProperties.Name="More" Style="{StaticResource JfPageCircleStyle}" ToolTipService.ToolTip="More">
                                 <controls:StrokeIcon Data="{StaticResource IconMore}" />
                                 <Button.Flyout>
-                                    <MenuFlyout Opening="OnMoreOpening" Placement="BottomEdgeAlignedLeft">
+                                    <MenuFlyout controls:Grow.In="True" Opening="OnMoreOpening" Placement="BottomEdgeAlignedLeft">
                                         <MenuFlyoutItem x:Uid="More_PlayNext" Command="{x:Bind ViewModel.PlayNextCommand}" Text="Play Next" />
                                         <MenuFlyoutItem x:Uid="More_PlayLast" Command="{x:Bind ViewModel.PlayLastCommand}" Text="Play Last" />
                                         <MenuFlyoutSubItem x:Name="AddToPlaylistItem" x:Uid="More_AddToPlaylist" Text="Add to Playlist…" />

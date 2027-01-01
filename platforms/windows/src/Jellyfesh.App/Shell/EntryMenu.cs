@@ -1,3 +1,4 @@
+using Jellyfesh.App.Controls;
 using Jellyfesh.App.Views;
 using Jellyfesh.Core;
 using Jellyfesh.ViewModels;
@@ -32,7 +33,7 @@ internal sealed class EntryMenu
     {
         _s = services;
         var l = services.L;
-        Flyout = new MenuFlyout();
+        Flyout = Grow.From(new MenuFlyout());
         _play = Add(l.Get("Menu_Play"), c => CollectionActions.Play(_s, c));
         _shuffle = Add(l.Get("Menu_Shuffle"), c => CollectionActions.Play(_s, c, shuffle: true));
         _playNext = Add(l.Get("Menu_PlayNext"), c => CollectionActions.PlayNext(_s, c));

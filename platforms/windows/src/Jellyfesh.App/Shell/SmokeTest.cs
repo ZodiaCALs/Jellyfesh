@@ -139,6 +139,7 @@ internal static class SmokeTest
                 if (shots.HasSampleMusic)
                 {
                     await StepAsync("Customize's Corners, Text Size and Density", new SmokeLook(window, shots, shapes).RunAsync);
+                    await StepAsync("what moves", new SmokeMotion(window, shots).RunAsync);
                 }
 
                 await new SmokeShortcuts(window, shots, shapes).RunAsync();

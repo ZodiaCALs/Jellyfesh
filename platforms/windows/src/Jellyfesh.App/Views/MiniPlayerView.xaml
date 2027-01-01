@@ -69,7 +69,7 @@
                         <controls:StrokeIcon x:Name="PreviousIcon" Data="{StaticResource IconPrevious}" />
                     </Button>
                     <Button x:Name="PlayButton" AutomationProperties.Name="{x:Bind Player.PlayPauseLabel, Mode=OneWay}" Command="{x:Bind Player.PlayPauseCommand}" Style="{StaticResource JfBarPlayCircleStyle}" ToolTipService.ToolTip="{x:Bind Player.PlayPauseLabel, Mode=OneWay}">
-                        <controls:PlayPauseGlyph x:Name="PlayGlyph" IsPlaying="{x:Bind Player.IsPlaying, Mode=OneWay}" ReduceMotion="{x:Bind Shell.ReduceMotion, Mode=OneWay}" />
+                        <controls:PlayPauseGlyph x:Name="PlayGlyph" IsPlaying="{x:Bind Player.IsPlaying, Mode=OneWay}" />
                     </Button>
                     <Button x:Name="NextButton" x:Uid="Player_NextButton" AutomationProperties.Name="Next" Command="{x:Bind Player.NextCommand}" IsEnabled="{x:Bind Player.CanGoNext, Mode=OneWay}" Style="{StaticResource JfSmallTransportStyle}" ToolTipService.ToolTip="Next">
                         <controls:StrokeIcon x:Name="NextIcon" Data="{StaticResource IconNext}" />

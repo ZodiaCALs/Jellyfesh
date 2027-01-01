@@ -26,9 +26,6 @@ public sealed partial class PlayPauseGlyph : Grid
     public static readonly DependencyProperty SizeProperty =
         DependencyProperty.Register(nameof(Size), typeof(double), typeof(PlayPauseGlyph), new PropertyMetadata(22.0, (d, _) => ((PlayPauseGlyph)d).Resize()));
 
-    public static readonly DependencyProperty ReduceMotionProperty =
-        DependencyProperty.Register(nameof(ReduceMotion), typeof(bool), typeof(PlayPauseGlyph), new PropertyMetadata(false));
-
     /// <summary>How small the one that gives way becomes.</summary>
     private const double Away = 0.6;
 
@@ -61,12 +58,6 @@ public sealed partial class PlayPauseGlyph : Grid
     {
         get => (double)GetValue(SizeProperty);
         set => SetValue(SizeProperty, value);
-    }
-
-    public bool ReduceMotion
-    {
-        get => (bool)GetValue(ReduceMotionProperty);
-        set => SetValue(ReduceMotionProperty, value);
     }
 
     private void Resize()

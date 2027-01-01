@@ -101,6 +101,15 @@
   <data name="Action_Uninstall" xml:space="preserve">
     <value>Uninstall</value>
   </data>
+  <data name="Appearance_AnimationsHint" xml:space="preserve">
+    <value>Lively is springy, Calm is soft and short, and Off changes everything at once.</value>
+  </data>
+  <data name="Appearance_AnimationsReduced" xml:space="preserve">
+    <value>Reduce Motion and Transparency is on, so Jellyfesh only fades.</value>
+  </data>
+  <data name="Appearance_AnimationsSystemOff" xml:space="preserve">
+    <value>Windows’ animation effects are off, so everything changes at once.</value>
+  </data>
   <data name="Gather_Busy" xml:space="preserve">
     <value>{0} is busy. The rest will load by itself.</value>
   </data>
@@ -292,6 +301,21 @@
   </data>
   <data name="Albums_Title.Text" xml:space="preserve">
     <value>Albums</value>
+  </data>
+  <data name="Appearance_Animations.Text" xml:space="preserve">
+    <value>Animations</value>
+  </data>
+  <data name="Appearance_AnimationsCalm.Content" xml:space="preserve">
+    <value>Calm</value>
+  </data>
+  <data name="Appearance_AnimationsChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Animations</value>
+  </data>
+  <data name="Appearance_AnimationsLively.Content" xml:space="preserve">
+    <value>Lively</value>
+  </data>
+  <data name="Appearance_AnimationsOff.Content" xml:space="preserve">
+    <value>Off</value>
   </data>
   <data name="Appearance_Colour.Text" xml:space="preserve">
     <value>Accent Colour</value>
@@ -497,14 +521,11 @@
   <data name="Appearance_NavigationTopBar.Label" xml:space="preserve">
     <value>Top Bar</value>
   </data>
-  <data name="Appearance_Opening.Text" xml:space="preserve">
+  <data name="Appearance_OpeningAnimation.Label" xml:space="preserve">
     <value>Opening Animation</value>
   </data>
-  <data name="Appearance_OpeningHint.Text" xml:space="preserve">
+  <data name="Appearance_OpeningAnimation.Hint" xml:space="preserve">
     <value>The Jellyfesh icon draws itself when the app opens.</value>
-  </data>
-  <data name="Appearance_OpeningSwitch.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>Opening Animation</value>
   </data>
   <data name="Appearance_PanelMaterial.Text" xml:space="preserve">
     <value>Panel Material</value>

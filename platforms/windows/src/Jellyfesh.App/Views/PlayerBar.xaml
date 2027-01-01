@@ -68,7 +68,7 @@
                         <Border x:Name="Art" Width="56" Height="56" VerticalAlignment="Center" Background="{ThemeResource JfFill}" BorderBrush="{ThemeResource JfLineSoft}" BorderThickness="1" CornerRadius="{ThemeResource JfRadiusLg}">
                             <Image controls:Artwork.DecodeSize="112" controls:Artwork.Uri="{x:Bind Player.ArtworkUri, Mode=OneWay}" Stretch="UniformToFill" />
                         </Border>
-                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                        <StackPanel x:Name="Names" Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                             <TextBlock FontSize="{ThemeResource JfType15}" FontWeight="SemiBold" Foreground="{ThemeResource JfInk90}" Text="{x:Bind Player.Title, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
                             <!-- The artist and the album, links to their pages; the lyrics bar (Show Lyrics Bar) puts the line being sung, filling word by word, in their place. -->
                             <controls:InlineRow Visibility="{x:Bind shell:Bind.CollapsedIfAll(Shell.Settings.ShowLyricsBar, Shell.LyricsBar.HasLine), Mode=OneWay}">
@@ -91,7 +91,7 @@
                     Style="{StaticResource JfHeartCircleStyle}"
                     ToolTipService.ToolTip="{x:Bind Player.HeartHint, Mode=OneWay}"
                     Visibility="{x:Bind shell:Bind.VisibleIfAll(Player.HasTrack, Player.CanFavorite), Mode=OneWay}">
-                    <controls:StrokeIcon Data="{StaticResource IconHeart}" Filled="{x:Bind Player.IsFavorite, Mode=OneWay}" Foreground="{x:Bind shell:Bind.HeartInk(Player.IsFavorite), Mode=OneWay}" />
+                    <controls:StrokeIcon x:Name="Heart" Data="{StaticResource IconHeart}" Filled="{x:Bind Player.IsFavorite, Mode=OneWay}" Foreground="{x:Bind shell:Bind.HeartInk(Player.IsFavorite), Mode=OneWay}" />
                 </Button>
             </Grid>
 
@@ -116,7 +116,7 @@
                             Command="{x:Bind Player.PlayPauseCommand}"
                             Style="{StaticResource JfBarPlayCircleStyle}"
                             ToolTipService.ToolTip="{x:Bind Player.PlayPauseLabel, Mode=OneWay}">
-                            <controls:PlayPauseGlyph IsPlaying="{x:Bind Player.IsPlaying, Mode=OneWay}" ReduceMotion="{x:Bind Shell.ReduceMotion, Mode=OneWay}" />
+                            <controls:PlayPauseGlyph IsPlaying="{x:Bind Player.IsPlaying, Mode=OneWay}" />
                         </Button>
                         <Button x:Uid="Player_NextButton" AutomationProperties.Name="Next" Command="{x:Bind Player.NextCommand}" IsEnabled="{x:Bind Player.CanGoNext, Mode=OneWay}" Style="{StaticResource JfBarTransportStyle}" ToolTipService.ToolTip="Next">
                             <controls:StrokeIcon Data="{StaticResource IconNext}" />

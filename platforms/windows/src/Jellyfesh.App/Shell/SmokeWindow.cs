@@ -477,7 +477,7 @@ internal sealed partial class SmokeWindow(MainWindow window, SmokeScreenshots sh
     }
 
     /// <summary>Pictures of one size side by side, each pixel <paramref name="times"/> as large, with a line between them.</summary>
-    private static (byte[] Pixels, int Width, int Height) Sheet(IReadOnlyList<(byte[] Pixels, int Width, int Height)> pictures, int columns, int times)
+    internal static (byte[] Pixels, int Width, int Height) Sheet(IReadOnlyList<(byte[] Pixels, int Width, int Height)> pictures, int columns, int times)
     {
         const int line = 4;
         var (_, w, h) = pictures[0];
@@ -499,6 +499,39 @@ internal sealed partial class SmokeWindow(MainWindow window, SmokeScreenshots sh
         }
 
         return (MemoryMarshal.AsBytes(sheet.AsSpan()).ToArray(), width, height);
+    }
+
+    /// <summary>A picture a whole number of times smaller, each of its pixels the mean of those it stands for.</summary>
+    internal static (byte[] Pixels, int Width, int Height) Smaller((byte[] Pixels, int Width, int Height) picture, int times)
+    {
+        if (times <= 1)
+        {
+            return picture;
+        }
+
+        var (width, height) = (picture.Width / times, picture.Height / times);
+        var small = new byte[width * height * 4];
+        for (var y = 0; y < height; y++)
+        {
+            for (var x = 0; x < width; x++)
+            {
+                for (var channel = 0; channel < 4; channel++)
+                {
+                    var sum = 0;
+                    for (var row = 0; row < times; row++)
+                    {
+                        for (var column = 0; column < times; column++)
+                        {
+                            sum += picture.Pixels[((((((y * times) + row) * picture.Width) + (x * times) + column) * 4) + channel)];
+                        }
+                    }
+
+                    small[(((y * width) + x) * 4) + channel] = (byte)(sum / (times * times));
+                }
+            }
+        }
+
+        return (small, width, height);
     }
 
     private static void Require(bool holds, string otherwise)

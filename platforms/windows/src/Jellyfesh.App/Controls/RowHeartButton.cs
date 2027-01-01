@@ -80,6 +80,7 @@ public sealed partial class RowHeartButton : Button
         if (_item is { ShowsHeart: true } item)
         {
             TrackActions.ToggleFavorite(AppHost.Services, item);
+            Pop.Play(_icon, item.IsFavorite);
         }
     }
 }

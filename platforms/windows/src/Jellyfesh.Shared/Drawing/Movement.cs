@@ -91,6 +91,10 @@ public enum MotionCurve
 /// <summary>How a thing gets where it goes: on a spring, along a curve for a time, or at once (the default).</summary>
 public readonly record struct Pace
 {
+    /// <summary>motion.ease-fluid and motion.ease-exit.</summary>
+    private static readonly CubicBezierCurve Fluid = new(0.22, 1, 0.36, 1);
+    private static readonly CubicBezierCurve Exit = new(0.4, 0, 1, 1);
+
     private Pace(Spring? spring, int ms, MotionCurve curve) => (Spring, Ms, Curve) = (spring, ms, curve);
 
     public static Pace AtOnce => default;
@@ -106,6 +110,11 @@ public readonly record struct Pace
 
     /// <summary>When it is over, in milliseconds.</summary>
     public int Ends => Spring?.Settles() ?? Ms;
+
+    /// <summary>How far along it is <paramref name="ms"/> after its start: 0 there, 1 at the end, a little more while a spring bounces.</summary>
+    public double At(double ms) => Spring is { } spring ? spring.At(ms)
+        : Ms <= 0 || ms >= Ms ? 1
+        : (Curve is MotionCurve.Exit ? Exit : Fluid).Ease(Math.Max(0, ms) / Ms);
 
     public static Pace On(Spring spring) => new(spring, 0, MotionCurve.Fluid);
 
@@ -439,6 +448,14 @@ public static class Movement
         Moving.Calm => new(0, PlayerRiseCalm, 1, Pace.In(PageIn), Pace.In(PageIn)),
         Moving.Fades => Passage.Fading(Less(PageIn)),
         _ => Passage.AtOnce,
+    };
+
+    /// <summary>It goes back there when the queue ends.</summary>
+    public static Passage PlayerLeaves(Moving moving, double height) => moving switch
+    {
+        Moving.Lively => new(0, height, 1, Standard, Pace.In(Fade)),
+        Moving.Calm => new(0, PlayerRiseCalm, 1, Pace.In(PageIn), Pace.In(PageIn)),
+        _ => Leaves(moving),
     };
 
     /// <summary>The mini player and Desktop Lyrics, where they stand.</summary>

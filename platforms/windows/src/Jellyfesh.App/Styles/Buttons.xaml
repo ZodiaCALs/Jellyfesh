@@ -818,6 +818,7 @@
         <Setter Property="Foreground" Value="{ThemeResource JfInk70}" />
         <Setter Property="CornerRadius" Value="{th:Token Key=Radius.Full, Kind=Corner}" />
         <Setter Property="th:Corners.Fit" Value="True" />
+        <Setter Property="controls:Glide.Mark" Value="Choice" />
         <Setter Property="UseSystemFocusVisuals" Value="True" />
         <Setter Property="FocusVisualMargin" Value="-3" />
         <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource JfAccentText}" />
@@ -848,7 +849,7 @@
                             <VisualStateGroup x:Name="CheckStates">
                                 <VisualState x:Name="Checked">
                                     <VisualState.Setters>
-                                        <Setter Target="Thumb.Opacity" Value="1" />
+                                        <Setter Target="Current.Opacity" Value="1" />
                                         <Setter Target="RestWords.Opacity" Value="0" />
                                         <Setter Target="ChosenWords.Opacity" Value="1" />
                                     </VisualState.Setters>
@@ -858,7 +859,7 @@
                             </VisualStateGroup>
                         </VisualStateManager.VisualStateGroups>
                         <controls:TouchReach />
-                        <Border x:Name="Thumb" Background="{ThemeResource JfCloud}" BorderBrush="{ThemeResource JfGlassEdge}" BorderThickness="1" CornerRadius="{TemplateBinding CornerRadius}" Opacity="0" />
+                        <Border x:Name="Current" Background="{ThemeResource JfCloud}" BorderBrush="{ThemeResource JfGlassEdge}" BorderThickness="1" CornerRadius="{TemplateBinding CornerRadius}" Opacity="0" />
                         <ContentPresenter x:Name="RestWords" Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"
                                           Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" />
                         <ContentPresenter x:Name="ChosenWords" Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw"
@@ -888,6 +889,7 @@
         <Setter Property="FontSize" Value="{ThemeResource JfType14}" />
         <Setter Property="CornerRadius" Value="{th:Token Key=Radius.Full, Kind=Corner}" />
         <Setter Property="th:Corners.Fit" Value="True" />
+        <Setter Property="controls:Glide.Mark" Value="Place" />
         <Setter Property="UseSystemFocusVisuals" Value="True" />
         <Setter Property="FocusVisualMargin" Value="-3" />
         <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource JfAccentText}" />
@@ -895,7 +897,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="controls:SidebarItem">
-                    <Grid x:Name="Root" MinHeight="{TemplateBinding MinHeight}" Background="Transparent" CornerRadius="{TemplateBinding CornerRadius}">
+                    <Grid x:Name="Root" MinHeight="{TemplateBinding MinHeight}" Background="Transparent">
                         <VisualStateManager.VisualStateGroups>
                             <VisualStateGroup x:Name="CommonStates">
                                 <VisualState x:Name="Normal" />

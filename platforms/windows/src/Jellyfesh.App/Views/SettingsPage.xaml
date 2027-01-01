@@ -151,7 +151,7 @@
                         <TextBlock VerticalAlignment="Center" Text="{x:Bind Text, Mode=OneWay}" />
                     </StackPanel>
                     <Button.Flyout>
-                        <Flyout Opening="OnColorFlyoutOpening">
+                        <Flyout controls:Grow.In="True" Opening="OnColorFlyoutOpening">
                             <ColorPicker ColorChanged="OnFieldColorChanged" IsAlphaEnabled="False" IsMoreButtonVisible="False" Tag="{x:Bind}" />
                         </Flyout>
                     </Button.Flyout>
@@ -772,19 +772,24 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- Opening Animation (v0.1.2, ADR-0047): turning it on plays it once. -->
-                    <Border x:Name="OpeningGroup" Style="{StaticResource SettingsGroup}">
-                        <Grid ColumnSpacing="16">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel VerticalAlignment="Center" Spacing="2">
-                                <TextBlock x:Uid="Appearance_Opening" Style="{StaticResource CardHeading}" Text="Opening Animation" />
-                                <TextBlock x:Uid="Appearance_OpeningHint" Style="{StaticResource JfSecondaryBodyText}" Text="The Jellyfesh icon draws itself when the app opens." TextWrapping="Wrap" />
-                            </StackPanel>
-                            <ToggleSwitch x:Uid="Appearance_OpeningSwitch" Grid.Column="1" VerticalAlignment="Center" AutomationProperties.Name="Opening Animation" IsOn="{x:Bind ViewModel.OpeningAnimation, Mode=TwoWay}" />
-                        </Grid>
+                    <!-- Animations (ADR-0056): Lively, Calm, Off; then the Opening Animation (v0.1.2, ADR-0047), which plays once as it is turned on. -->
+                    <Border x:Name="AnimationsGroup" Style="{StaticResource SettingsGroup}">
+                        <StackPanel Spacing="12">
+                            <controls:SettingRow>
+                                <StackPanel VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock x:Uid="Appearance_Animations" Style="{StaticResource CardHeading}" Text="Animations" />
+                                    <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind ViewModel.AnimationsNote, Mode=OneWay}" TextWrapping="Wrap" />
+                                </StackPanel>
+                                <Border VerticalAlignment="Center" Style="{StaticResource JfSegmentTrackStyle}">
+                                    <StackPanel x:Uid="Appearance_AnimationsChoice" AutomationProperties.Name="Animations" Orientation="Horizontal">
+                                        <RadioButton x:Name="AnimationsLively" x:Uid="Appearance_AnimationsLively" Checked="OnAnimationsChecked" Content="Lively" GroupName="Animations" Style="{StaticResource JfSegmentStyle}" />
+                                        <RadioButton x:Name="AnimationsCalm" x:Uid="Appearance_AnimationsCalm" Checked="OnAnimationsChecked" Content="Calm" GroupName="Animations" Style="{StaticResource JfSegmentStyle}" />
+                                        <RadioButton x:Name="AnimationsOff" x:Uid="Appearance_AnimationsOff" Checked="OnAnimationsChecked" Content="Off" GroupName="Animations" Style="{StaticResource JfSegmentStyle}" />
+                                    </StackPanel>
+                                </Border>
+                            </controls:SettingRow>
+                            <controls:SwitchRow x:Uid="Appearance_OpeningAnimation" Label="Opening Animation" Hint="The Jellyfesh icon draws itself when the app opens." IsEnabled="{x:Bind ViewModel.OpeningAnimationPlays, Mode=OneWay}" IsOn="{x:Bind ViewModel.OpeningAnimation, Mode=TwoWay}" />
+                        </StackPanel>
                     </Border>
 
                     <!-- Language (ADR-0055): a globe and the word in English beside the app's own, for who cannot read the rest. It counts from the next start. -->
@@ -1150,7 +1155,7 @@
                                         <DataTemplate x:DataType="vm:NameChip">
                                             <Button AutomationProperties.Name="{x:Bind Name}" Content="{x:Bind Label}" Style="{StaticResource JfSmallPillStyle}" ToolTipService.ToolTip="{x:Bind Name}">
                                                 <Button.Flyout>
-                                                    <MenuFlyout>
+                                                    <MenuFlyout controls:Grow.In="True">
                                                         <MenuFlyoutItem x:Uid="Downloads_MoveLeft" Command="{x:Bind MoveLeftCommand}" Text="Move Left" />
                                                         <MenuFlyoutItem x:Uid="Downloads_MoveRight" Command="{x:Bind MoveRightCommand}" Text="Move Right" />
                                                         <MenuFlyoutItem x:Uid="Downloads_RemovePart" Command="{x:Bind RemoveCommand}" Text="Remove" />

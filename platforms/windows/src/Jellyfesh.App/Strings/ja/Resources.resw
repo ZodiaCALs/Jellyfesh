@@ -101,6 +101,15 @@
   <data name="Action_Uninstall" xml:space="preserve">
     <value>アンインストール</value>
   </data>
+  <data name="Appearance_AnimationsHint" xml:space="preserve">
+    <value>「軽快」は弾むように、「穏やか」は短くやわらかく動きます。「オフ」ではすべてがすぐに切り替わります。</value>
+  </data>
+  <data name="Appearance_AnimationsReduced" xml:space="preserve">
+    <value>「動きと透明度を減らす」がオンのため、Jellyfesh はフェードだけを使います。</value>
+  </data>
+  <data name="Appearance_AnimationsSystemOff" xml:space="preserve">
+    <value>Windows のアニメーション効果がオフのため、すべてがすぐに切り替わります。</value>
+  </data>
   <data name="Gather_Busy" xml:space="preserve">
     <value>{0} が混み合っています。続きは自動で読み込みます。</value>
   </data>
@@ -292,6 +301,21 @@
   </data>
   <data name="Albums_Title.Text" xml:space="preserve">
     <value>アルバム</value>
+  </data>
+  <data name="Appearance_Animations.Text" xml:space="preserve">
+    <value>アニメーション</value>
+  </data>
+  <data name="Appearance_AnimationsCalm.Content" xml:space="preserve">
+    <value>穏やか</value>
+  </data>
+  <data name="Appearance_AnimationsChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>アニメーション</value>
+  </data>
+  <data name="Appearance_AnimationsLively.Content" xml:space="preserve">
+    <value>軽快</value>
+  </data>
+  <data name="Appearance_AnimationsOff.Content" xml:space="preserve">
+    <value>オフ</value>
   </data>
   <data name="Appearance_Colour.Text" xml:space="preserve">
     <value>アクセントカラー</value>
@@ -497,14 +521,11 @@
   <data name="Appearance_NavigationTopBar.Label" xml:space="preserve">
     <value>トップバー</value>
   </data>
-  <data name="Appearance_Opening.Text" xml:space="preserve">
+  <data name="Appearance_OpeningAnimation.Label" xml:space="preserve">
     <value>オープニングアニメーション</value>
   </data>
-  <data name="Appearance_OpeningHint.Text" xml:space="preserve">
+  <data name="Appearance_OpeningAnimation.Hint" xml:space="preserve">
     <value>アプリを開くと、Jellyfesh のアイコンが描かれます。</value>
-  </data>
-  <data name="Appearance_OpeningSwitch.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>オープニングアニメーション</value>
   </data>
   <data name="Appearance_PanelMaterial.Text" xml:space="preserve">
     <value>パネルの素材</value>

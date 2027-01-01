@@ -84,9 +84,9 @@ internal static class Motion
 
     /// <summary>
     /// Something that has just been shown comes in from beside its place, which is <paramref name="rest"/> (a Translation it has
-    /// for its shadow, say). One that was on its way out turns round where it is.
+    /// for its shadow, say), and to the size it rests at. One that was on its way out turns round where it is.
     /// </summary>
-    public static void Come(UIElement element, Passage passage, Vector3 rest = default)
+    public static void Come(UIElement element, Passage passage, Vector3 rest = default, double size = 1)
     {
         var turns = element.GetValue(GoneProperty) is not null;
         element.SetValue(GoneProperty, null);
@@ -112,11 +112,11 @@ internal static class Motion
 
         if (passage.Travels && passage.Scale != 1)
         {
-            element.StartAnimation(Place("Scale", turns ? null : Even(passage.Scale), Vector3.One, passage.Travel, passage.DelayMs));
+            element.StartAnimation(Place("Scale", turns ? null : Even(passage.Scale * size), Even(size), passage.Travel, passage.DelayMs));
         }
-        else if (element.Scale != Vector3.One)
+        else if (element.Scale != Even(size))
         {
-            element.Scale = Vector3.One;
+            element.Scale = Even(size);
         }
     }
 
@@ -168,14 +168,15 @@ internal static class Motion
     /// <summary>
     /// One view is about to give way to another, in the tree (a page) or by Visibility (a section). WinUI keeps what was hidden
     /// in the picture until its animation is over, without clicks, focus or a place in the layout, and the new one is
-    /// there from its first frame. To be called before the change.
+    /// there from its first frame. To be called before the change; <paramref name="centre"/> is the point of the element about
+    /// which it grows, where it does.
     /// </summary>
-    public static void Swap(UIElement? goes, Passage leaving, UIElement? comes, Passage coming)
+    public static void Swap(UIElement? goes, Passage leaving, UIElement? comes, Passage coming, Vector3 centre = default)
     {
         if (goes is not null && !ReferenceEquals(goes, comes))
         {
             ElementCompositionPreview.SetIsTranslationEnabled(goes, true);
-            ElementCompositionPreview.SetImplicitHideAnimation(goes, leaving.Fade.IsAtOnce ? null : Together(leaving, comes: false, turns: false));
+            ElementCompositionPreview.SetImplicitHideAnimation(goes, leaving.Fade.IsAtOnce ? null : Together(leaving, comes: false, turns: false, centre));
             goes.SetValue(LeftAtProperty, Environment.TickCount64);
         }
 
@@ -184,8 +185,16 @@ internal static class Motion
             // Always one: what left last time is still clear when it comes back.
             var turns = Environment.TickCount64 - (long)comes.GetValue(LeftAtProperty) < Leaving.TotalMilliseconds;
             ElementCompositionPreview.SetIsTranslationEnabled(comes, true);
-            ElementCompositionPreview.SetImplicitShowAnimation(comes, Together(coming, comes: true, turns));
+            ElementCompositionPreview.SetImplicitShowAnimation(comes, Together(coming, comes: true, turns, centre));
         }
+    }
+
+    /// <summary>Both ways of something that comes and goes by itself (a menu, a dialog's sheet), said before it is next seen.</summary>
+    public static void Arm(UIElement element, Passage coming, Passage leaving, Vector3 centre)
+    {
+        ElementCompositionPreview.SetIsTranslationEnabled(element, true);
+        ElementCompositionPreview.SetImplicitShowAnimation(element, Together(coming, comes: true, turns: false, centre));
+        ElementCompositionPreview.SetImplicitHideAnimation(element, leaving.Fade.IsAtOnce ? null : Together(leaving, comes: false, turns: false, centre));
     }
 
     /// <summary>
@@ -296,7 +305,7 @@ internal static class Motion
     public static CubicBezierCurve Curve(MotionCurve curve) => curve is MotionCurve.Exit ? TokenValues.Exit : TokenValues.Fluid;
 
     /// <summary>What <see cref="Swap"/> gives WinUI to play: the fade, and the way there.</summary>
-    private static CompositionAnimationGroup Together(Passage passage, bool comes, bool turns)
+    private static CompositionAnimationGroup Together(Passage passage, bool comes, bool turns, Vector3 centre)
     {
         var beside = new Vector3((float)passage.X, (float)passage.Y, 0);
         var travel = passage.Travels ? passage.Travel : passage.Fade.IsAtOnce ? Pace.In(1) : passage.Fade;
@@ -308,6 +317,14 @@ internal static class Motion
         both.Add(comes
             ? Place("Translation", turns ? null : passage.Travels ? beside : Vector3.Zero, Vector3.Zero, travel, passage.DelayMs)
             : Place("Translation", null, passage.Travels ? beside : Vector3.Zero, travel, passage.DelayMs));
+        if (passage.Scale != 1)
+        {
+            both.Add(Place("CenterPoint", centre, centre, Pace.In(1), 0));
+            both.Add(comes
+                ? Place("Scale", turns ? null : Even(passage.Scale), Vector3.One, travel, passage.DelayMs)
+                : Place("Scale", null, Even(passage.Scale), travel, passage.DelayMs));
+        }
+
         return both;
     }
 

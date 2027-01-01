@@ -93,6 +93,7 @@ public sealed partial class MainWindow : Window, IShortcutWindow
     private NetworkStateReporter? _network;
     private bool _visible = true;
     private bool _nowPlayingOpen;
+    private bool _hadTrack; // when the player was last shown or hidden
     private long _nowPlayingMoved = long.MinValue / 2; // when it last opened or closed
     private readonly DispatcherQueueTimer _due; // what opens by itself
     private OpeningCover? _opening; // the opening animation while it plays
@@ -300,6 +301,7 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         AppWindow.Closing += OnClosing;
         Closed += OnClosed;
         Root.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(OnRootPointerPressed), handledEventsToo: true);
+        Presses.Follow(Root);
 
         Startup.Step("the core's first state");
         var firstState = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -374,7 +376,7 @@ public sealed partial class MainWindow : Window, IShortcutWindow
 
         // A cold start: the icon draws itself while the pages come in under it (a smoke test plays it as a
         // step). The core's settings are here already, so no copy of them is kept for this.
-        if (!Startup.SmokeTest && Startup.Options.Restarted is null && _vm.Settings.OpeningAnimation)
+        if (!Startup.SmokeTest && Startup.Options.Restarted is null && _vm.Settings.OpeningAnimation && _vm.Moving != Moving.Nothing)
         {
             PlayOpening();
         }
@@ -837,15 +839,19 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         _nowPlayingOpen = false;
         _nowPlayingMoved = Environment.TickCount64;
 
-        // The artwork goes back into the player, which has been there all along.
+        // The artwork goes back into the player.
         var flies = NowPlaying.SendArtworkBack();
         NowPlaying.Close(animate: true);
-        if (flies && !CoverFlight.Arrive(CoverFlight.ToPlayer, PlayerArt))
+        UpdateActivity();
+        if (flies)
         {
-            CoverFlight.Forget(CoverFlight.ToPlayer);
+            Dock.UpdateLayout(); // the player shows again
+            if (!CoverFlight.Arrive(CoverFlight.ToPlayer, PlayerArt))
+            {
+                CoverFlight.Forget(CoverFlight.ToPlayer);
+            }
         }
 
-        UpdateActivity();
         ShowRefresh();
         ShowBack();
         if (ShowsBar)
@@ -978,6 +984,12 @@ public sealed partial class MainWindow : Window, IShortcutWindow
     /// <summary>The smoke test opens the welcome guide as About's Welcome Guide… does.</summary>
     internal void ShowWelcomeGuide() => _vm.Welcome.Show();
 
+    /// <summary>The player bar, or the capsule.</summary>
+    internal FrameworkElement BarForSmokeTest => ShowsBar ? Bar : Mini;
+
+    /// <summary>As the title bar's Back.</summary>
+    internal void BackForSmokeTest() => GoBack();
+
     /// <summary>The page shown (the smoke test waits for its content).</summary>
     internal FrameworkElement? ShownPage => ContentFrame.Content as FrameworkElement;
 
@@ -1056,8 +1068,9 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         var floating = player.HasTrack && !_nowPlayingOpen && !_compact;
         var mini = floating && !ShowsBar;
         var bar = floating && ShowsBar;
-        Mini.Visibility = mini ? Visibility.Visible : Visibility.Collapsed;
-        Bar.Visibility = bar ? Visibility.Visible : Visibility.Collapsed;
+        ShowPlayer(Mini, mini);
+        ShowPlayer(Bar, bar);
+        _hadTrack = player.HasTrack;
         player.Progress.IsActive = _visible && _nowPlayingOpen && !_compact;
         player.BarProgress.IsActive = _visible && bar;
         player.MiniProgress.IsActive = _compact || (_visible && mini);
@@ -1069,6 +1082,31 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         _vm.Lyrics.IsActive = _visible && _nowPlayingOpen && !_compact && NowPlaying.ShowsLyrics;
         NowPlaying.FluidActive = _visible && _nowPlayingOpen && !_compact;
         _vm.Services.Ticker.Invalidate();
+    }
+
+    /// <summary>
+    /// The player bar or the capsule: with the first song it rises from below the window's edge, and with the end of the queue it goes
+    /// back there; under Now Playing, or where the other one takes its place, it only fades (ADR-0056).
+    /// </summary>
+    private void ShowPlayer(FrameworkElement player, bool shown)
+    {
+        if (shown == (player.Visibility == Visibility.Visible))
+        {
+            return;
+        }
+
+        var height = Dock.ActualHeight + Dock.Margin.Bottom;
+        if (shown)
+        {
+            var first = !_hadTrack && Startup.FirstFrameDrawn;
+            Motion.Swap(goes: null, default, player, first ? Movement.PlayerComes(_vm.Moving, height > 40 ? height : 96) : Passage.AtOnce);
+        }
+        else
+        {
+            Motion.Swap(player, _vm.Player.HasTrack ? Movement.Leaves(_vm.Moving) : Movement.PlayerLeaves(_vm.Moving, height), comes: null, default);
+        }
+
+        player.Visibility = Bind.Visible(shown);
     }
 
     private void OnVisibilityChanged(object sender, WindowVisibilityChangedEventArgs args)
@@ -1259,7 +1297,7 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         }
         else
         {
-            ThemeBrushes.Apply(_vm.Palette, instant: !_themeApplied, quick: _vm.ReduceMotion);
+            ThemeBrushes.Apply(_vm.Palette, _themeApplied ? Movement.Colours(_vm.Moving) : Pace.AtOnce);
         }
 
         _themeApplied = true;

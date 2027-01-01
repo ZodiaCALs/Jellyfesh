@@ -56,6 +56,7 @@ public sealed partial class MiniPlayerView : UserControl
         SungLine.Highlight = LyricsLook.BarHighlight(Shell.Look);
         SungLine.LineHeight = MiniPlaces.LineHeight;
         Lines.Spacing = MiniPlaces.LineSpacing;
+        SongMoves.Follow(Player, this, Picture, CoverButton, Lines);
         GotFocus += (_, _) => FollowFocus();
         LostFocus += (_, _) => FollowFocus();
 

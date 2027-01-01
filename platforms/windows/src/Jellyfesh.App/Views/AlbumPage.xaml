@@ -31,24 +31,26 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <Border Width="240" Height="240" VerticalAlignment="Top" CornerRadius="{ThemeResource JfRadiusGrid}" Background="{ThemeResource JfFill}">
+                <Border Width="240" Height="240" VerticalAlignment="Top" controls:Stage.Part="0" CornerRadius="{ThemeResource JfRadiusGrid}" Background="{ThemeResource JfFill}">
                     <Image controls:Artwork.DecodeSize="480" controls:Artwork.Uri="{x:Bind ViewModel.Header.ArtworkUri, Mode=OneWay}" Stretch="UniformToFill" />
                 </Border>
                 <StackPanel Grid.Column="1" VerticalAlignment="Bottom" Spacing="4">
-                    <TextBlock AutomationProperties.HeadingLevel="Level1" MaxLines="2" Style="{StaticResource JfHeaderTitleText}" Text="{x:Bind ViewModel.Header.Title}" TextWrapping="WrapWholeWords" />
+                    <TextBlock controls:Stage.Part="1" Style="{StaticResource JfCaptionText}" Text="{x:Bind ViewModel.KindLabel}" />
+                    <TextBlock controls:Stage.Part="1" AutomationProperties.HeadingLevel="Level1" MaxLines="2" Style="{StaticResource JfHeaderTitleText}" Text="{x:Bind ViewModel.Header.Title}" TextWrapping="WrapWholeWords" />
                     <HyperlinkButton
+                        controls:Stage.Part="2"
                         Command="{x:Bind ViewModel.OpenArtistCommand}"
                         Content="{x:Bind ViewModel.ArtistName}"
                         Style="{StaticResource JfTitleLinkStyle}"
                         Visibility="{x:Bind shell:Bind.VisibleIf(ViewModel.ArtistName)}" />
-                    <TextBlock Style="{StaticResource JfCaptionText}" Text="{x:Bind ViewModel.Details, Mode=OneWay}" />
-                    <StackPanel Margin="0,12,0,0" Orientation="Horizontal" Spacing="8">
+                    <TextBlock controls:Stage.Part="2" Style="{StaticResource JfCaptionText}" Text="{x:Bind ViewModel.Details, Mode=OneWay}" />
+                    <StackPanel controls:Stage.Part="3" Margin="0,12,0,0" Orientation="Horizontal" Spacing="8">
                         <Button x:Uid="Action_PlayButton" Command="{x:Bind ViewModel.PlayCommand}" Content="Play" ContentTemplate="{StaticResource JfPlayWords}" Style="{StaticResource JfAccentPillStyle}" />
                         <Button x:Uid="Action_ShuffleButton" Command="{x:Bind ViewModel.ShuffleCommand}" Content="Shuffle" ContentTemplate="{StaticResource JfShuffleWords}" Style="{StaticResource JfPagePillStyle}" />
                         <Button x:Uid="More_Button" AutomationProperties.Name="More" Style="{StaticResource JfPageCircleStyle}" ToolTipService.ToolTip="More">
                             <controls:StrokeIcon Data="{StaticResource IconMore}" />
                             <Button.Flyout>
-                                <MenuFlyout Opening="OnMoreOpening" Placement="BottomEdgeAlignedLeft">
+                                <MenuFlyout controls:Grow.In="True" Opening="OnMoreOpening" Placement="BottomEdgeAlignedLeft">
                                     <MenuFlyoutItem x:Uid="More_PlayNext" Command="{x:Bind ViewModel.PlayNextCommand}" Text="Play Next" />
                                     <MenuFlyoutItem x:Uid="More_PlayLast" Command="{x:Bind ViewModel.PlayLastCommand}" Text="Play Last" />
                                     <MenuFlyoutSubItem x:Name="AddToPlaylistItem" x:Uid="More_AddToPlaylist" Text="Add to Playlist…" />

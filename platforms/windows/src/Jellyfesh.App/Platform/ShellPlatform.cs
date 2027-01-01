@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Jellyfesh.App.Controls;
 using Jellyfesh.App.Shell;
 using Jellyfesh.Formatting;
 using Jellyfesh.Services;
@@ -208,6 +209,8 @@ internal sealed class ShellPlatform(Window window, ILocalizer l) : IShellPlatfor
         Follow(page, page);
         page.ActualThemeChanged += Follow;
         _open = dialog;
+        Sheets.Follow(dialog);
+        Presses.Follow(dialog);
         try
         {
             return await OverAsync(dialog.ShowAsync().AsTask);

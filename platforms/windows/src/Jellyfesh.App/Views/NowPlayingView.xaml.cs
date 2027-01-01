@@ -96,6 +96,8 @@ public sealed partial class NowPlayingView : UserControl
                 ApplyVinyl();
             }
         };
+        Player.SongChanging += OnSongChanging;
+        Player.HeartPressed += given => Pop.Play(Heart, given);
         ShowNames();
         ApplyVinyl();
     }
@@ -160,6 +162,44 @@ public sealed partial class NowPlayingView : UserControl
     private void ScaleArtwork(bool animate) =>
         Motion.Scale(ArtFrame, NowPlayingMotion.ArtworkScale(Player.IsPlaying, Shell.ReduceMotion), animate && _open ? Movement.Paused(Motion.Moving) : Pace.AtOnce);
 
+    /// <summary>
+    /// Another song: its artwork comes from the side of the queue it is on and the one before leaves the other way, its names
+    /// a moment later (ADR-0056). Called before anything of it shows, so the picture that leaves is still the one there.
+    /// </summary>
+    private void OnSongChanging(bool forward)
+    {
+        var moving = Motion.Moving;
+        if (!_open || moving is Moving.Nothing || PlayerScroller.Visibility != Visibility.Visible)
+        {
+            return;
+        }
+
+        if (!_vinyl && Art.Source is { } before)
+        {
+            FindName(nameof(GoneFrame));
+            GoneArt.Source = before;
+            (GoneFrame.Width, GoneFrame.Height) = (ArtBorder.ActualWidth, ArtBorder.ActualHeight);
+            GoneFrame.CornerRadius = ArtBorder.CornerRadius;
+            GoneFrame.Visibility = Visibility.Visible;
+            GoneFrame.Opacity = 1;
+            GoneFrame.Translation = default;
+            GoneFrame.Scale = ArtFrame.Scale;
+            GoneFrame.CenterPoint = new((float)(ArtBorder.ActualWidth / 2), (float)(ArtBorder.ActualHeight / 2), 0);
+            Motion.Go(GoneFrame, Movement.SongLeaves(moving, forward), () =>
+            {
+                GoneFrame.Visibility = Visibility.Collapsed;
+                GoneArt.Source = null; // frees the decoded picture
+            });
+        }
+
+        // The artwork's size says whether music plays: it comes to that one.
+        Motion.Come(ArtFrame, Movement.SongComes(moving, forward), size: NowPlayingMotion.ArtworkScale(Player.IsPlaying, Shell.ReduceMotion));
+        foreach (var part in new FrameworkElement[] { TitleRow, SungLine })
+        {
+            Motion.Come(part, Movement.NamesCome(moving, forward));
+        }
+    }
+
     private void OnArtSizeChanged(object sender, SizeChangedEventArgs e) =>
         ArtFrame.CenterPoint = new System.Numerics.Vector3((float)e.NewSize.Width / 2, (float)e.NewSize.Height / 2, 0);
 
@@ -201,7 +241,7 @@ public sealed partial class NowPlayingView : UserControl
         if (path != _backdropPath)
         {
             _backdropPath = path;
-            ShowBackdrop(path, animate: _open && !Shell.ReduceMotion);
+            ShowBackdrop(path, animate: _open);
         }
     }
 
@@ -230,8 +270,9 @@ public sealed partial class NowPlayingView : UserControl
         (_front, _back) = (_back, _front);
         _front.Source = path is null ? null : new BitmapImage(new Uri(FileUris.From(path)!));
         var storyboard = new Storyboard();
-        storyboard.Children.Add(Fade(_front, path is null ? 0 : 1, animate ? TokenValues.Duration(4) : TimeSpan.Zero, TokenValues.Fluid));
-        storyboard.Children.Add(Fade(_back, 0, animate ? TokenValues.Duration(4) : TimeSpan.Zero, TokenValues.Fluid));
+        var length = animate ? TimeSpan.FromMilliseconds(Movement.Colours(Motion.Moving).Ms) : TimeSpan.Zero;
+        storyboard.Children.Add(Fade(_front, path is null ? 0 : 1, length, TokenValues.Fluid));
+        storyboard.Children.Add(Fade(_back, 0, length, TokenValues.Fluid));
         var old = _back;
         storyboard.Completed += (_, _) =>
         {
@@ -275,7 +316,8 @@ public sealed partial class NowPlayingView : UserControl
             var parts = new FrameworkElement[] { ArtFrame, TitleRow, Dock, SidePanel, TopBar };
             for (var i = flies ? 1 : 0; i < parts.Length; i++)
             {
-                Motion.Come(parts[i], Movement.StageComes(moving, Math.Min(i, 3)));
+                Motion.Come(
+                    parts[i], Movement.StageComes(moving, Math.Min(i, 3)), size: i == 0 ? NowPlayingMotion.ArtworkScale(Player.IsPlaying, Shell.ReduceMotion) : 1);
             }
         }
         else
@@ -418,10 +460,7 @@ public sealed partial class NowPlayingView : UserControl
         ArrangePlayer(cover, widePane);
 
         var lyricsWereShown = LyricsPanel.Visibility == Visibility.Visible && SidePanel.Visibility == Visibility.Visible;
-        LyricsPanel.Visibility = LyricsTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-        QueuePanel.Visibility = QueueTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-        InfoPanel.Visibility = InfoTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-        CommentsPanel.Visibility = CommentsTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        ShowPane();
         if (CommentsTab.IsChecked == true)
         {
             Comments.Open();
@@ -430,6 +469,23 @@ public sealed partial class NowPlayingView : UserControl
         if (ShowsLyrics && !lyricsWereShown)
         {
             LyricsPanel.Refresh();
+        }
+    }
+
+    /// <summary>The pane its segment has chosen, from the side the segment is on.</summary>
+    private void ShowPane()
+    {
+        var panes = new (RadioButton Tab, FrameworkElement Pane)[] { (LyricsTab, LyricsPanel), (QueueTab, QueuePanel), (InfoTab, InfoPanel), (CommentsTab, CommentsPanel) };
+        var shown = Array.FindIndex(panes, p => p.Pane.Visibility == Visibility.Visible);
+        var chosen = Array.FindIndex(panes, p => p.Tab.IsChecked == true);
+        if (_open && SidePanel.Visibility == Visibility.Visible && shown >= 0 && chosen >= 0 && shown != chosen)
+        {
+            Motion.Swap(panes[shown].Pane, Movement.SectionLeaves(Motion.Moving, chosen > shown), panes[chosen].Pane, Movement.SectionComes(Motion.Moving, chosen > shown));
+        }
+
+        for (var i = 0; i < panes.Length; i++)
+        {
+            panes[i].Pane.Visibility = i == chosen ? Visibility.Visible : Visibility.Collapsed;
         }
     }
 
@@ -482,7 +538,7 @@ public sealed partial class NowPlayingView : UserControl
         var stage = NowPlayingStage.For(_width, room > 0 ? room : double.PositiveInfinity, _sungShown, larger);
         PlayerPanel.Width = stage.Column;
         ArtFrame.Width = ArtFrame.Height = stage.Artwork;
-        ArtFrame.HorizontalAlignment = _compact || _sungShown ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+        ArtPlace.HorizontalAlignment = _compact || _sungShown ? HorizontalAlignment.Center : HorizontalAlignment.Left;
     }
 
     /// <summary>

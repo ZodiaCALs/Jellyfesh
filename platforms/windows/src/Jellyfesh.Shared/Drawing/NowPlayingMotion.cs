@@ -38,6 +38,16 @@ public static class NowPlayingMotion
     public static double ArtworkScale(bool playing, bool reduceMotion) =>
         playing || reduceMotion ? 1 : ArtworkPausedScale;
 
+    /// <summary>
+    /// Whether the queue went back to the song before (Previous): the song that played until now, <paramref name="before"/>, is
+    /// the next one. A queue of one or two songs that repeats goes round, which is on.
+    /// </summary>
+    public static bool WentBack(ulong? before, QueueState queue)
+    {
+        ArgumentNullException.ThrowIfNull(queue);
+        return before is { } uid && queue.Length > 2 && queue.UpNext is [var next, ..] && next.Uid == uid;
+    }
+
     /// <summary>The pane width at and above which lyric lines take their full token size (Luminous: 40).</summary>
     public const double FullLyricsWidth = 640;
 

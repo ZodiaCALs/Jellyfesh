@@ -6,6 +6,7 @@ using Jellyfesh.App.Platform;
 using Jellyfesh.App.Shell;
 using Jellyfesh.App.Theming;
 using Jellyfesh.Appearance;
+using Jellyfesh.Drawing;
 using Jellyfesh.Formatting;
 using Jellyfesh.Interop;
 using Jellyfesh.Services;
@@ -81,6 +82,7 @@ public sealed partial class SettingsPage : JfPage
             OnThemeChanged();
             SyncChoices();
             ViewModel.SystemSolidGlass = AppHost.Window.SystemSolidGlass;
+            ViewModel.SystemStandsStill = AppHost.App.SystemStandsStill;
         };
         Unloaded += (_, _) => AppHost.App.ThemeChanged -= OnThemeChanged;
         LicencesButton.Visibility = Bind.Visible(File.Exists(NoticesPath) || Links is not null);
@@ -210,6 +212,9 @@ public sealed partial class SettingsPage : JfPage
     {
         if (section != _shown)
         {
+            // It comes from the side its tab is on, and the one left goes the other way.
+            var further = section > _shown;
+            Motion.Swap(Panel(_shown), Movement.SectionLeaves(Motion.Moving, further), Panel(section), Movement.SectionComes(Motion.Moving, further));
             ViewModel.Leave();
             _shown = section;
         }
@@ -217,17 +222,22 @@ public sealed partial class SettingsPage : JfPage
         foreach (var (each, item) in _sections)
         {
             item.IsChecked = each == section;
+            Panel(each).Visibility = Bind.Visible(each == section);
         }
 
-        AppearancePanel.Visibility = Bind.Visible(section == SettingsSection.Appearance);
-        PlaybackPanel.Visibility = Bind.Visible(section == SettingsSection.Playback);
-        LibraryPanel.Visibility = Bind.Visible(section == SettingsSection.Library);
-        DownloadsPanel.Visibility = Bind.Visible(section == SettingsSection.Downloads);
-        SourcesPanel.Visibility = Bind.Visible(section == SettingsSection.Sources);
-        ExtensionsPanel.Visibility = Bind.Visible(section == SettingsSection.Extensions);
-        AboutPanel.Visibility = Bind.Visible(section == SettingsSection.About);
         Scroller.ChangeView(null, 0, null, disableAnimation: true);
     }
+
+    private FrameworkElement Panel(SettingsSection section) => section switch
+    {
+        SettingsSection.Playback => PlaybackPanel,
+        SettingsSection.Library => LibraryPanel,
+        SettingsSection.Downloads => DownloadsPanel,
+        SettingsSection.Sources => SourcesPanel,
+        SettingsSection.Extensions => ExtensionsPanel,
+        SettingsSection.About => AboutPanel,
+        _ => AppearancePanel,
+    };
 
     /// <summary>Appearance with its Language in sight: where Restart Now was pressed.</summary>
     public void ShowLanguage()
@@ -328,6 +338,9 @@ public sealed partial class SettingsPage : JfPage
             GainOff.IsChecked = ViewModel.ReplayGainIndex == 0;
             GainTrack.IsChecked = ViewModel.ReplayGainIndex == 1;
             GainAlbum.IsChecked = ViewModel.ReplayGainIndex == 2;
+            AnimationsLively.IsChecked = ViewModel.Animations == global::Jellyfesh.Core.Animations.Lively;
+            AnimationsCalm.IsChecked = ViewModel.Animations == global::Jellyfesh.Core.Animations.Calm;
+            AnimationsOff.IsChecked = ViewModel.Animations == global::Jellyfesh.Core.Animations.Off;
             ProxySystem.IsChecked = ViewModel.Proxy.ModeIndex == 0;
             ProxyNone.IsChecked = ViewModel.Proxy.ModeIndex == 1;
             ProxyCustom.IsChecked = ViewModel.Proxy.ModeIndex == 2;
@@ -356,7 +369,8 @@ public sealed partial class SettingsPage : JfPage
             or nameof(SettingsViewModel.SelectedPreset) or nameof(SettingsViewModel.PanelMaterial)
             or nameof(SettingsViewModel.RadioExplore) or nameof(SettingsViewModel.ReplayGainIndex)
             or nameof(SettingsViewModel.FluidMotionIndex) or nameof(SettingsViewModel.GlassStyleIndex)
-            or nameof(SettingsViewModel.Navigation) or nameof(SettingsViewModel.HomeLayout))
+            or nameof(SettingsViewModel.Navigation) or nameof(SettingsViewModel.HomeLayout)
+            or nameof(SettingsViewModel.Animations))
         {
             SyncChoices();
         }
@@ -389,7 +403,7 @@ public sealed partial class SettingsPage : JfPage
             return;
         }
 
-        var menu = new MenuFlyout();
+        var menu = Grow.From(new MenuFlyout());
         foreach (var action in plugin.AddAccountActions)
         {
             menu.Items.Add(new MenuFlyoutItem { Text = action.Title, Command = action.Command });
@@ -536,6 +550,16 @@ public sealed partial class SettingsPage : JfPage
         if (!_syncing)
         {
             ViewModel.LyricsAlignIndex = ReferenceEquals(sender, LyricsCentre) ? 1 : 0;
+        }
+    }
+
+    private void OnAnimationsChecked(object sender, RoutedEventArgs e)
+    {
+        if (!_syncing)
+        {
+            ViewModel.Animations = ReferenceEquals(sender, AnimationsOff) ? global::Jellyfesh.Core.Animations.Off
+                : ReferenceEquals(sender, AnimationsCalm) ? global::Jellyfesh.Core.Animations.Calm
+                : global::Jellyfesh.Core.Animations.Lively;
         }
     }
 

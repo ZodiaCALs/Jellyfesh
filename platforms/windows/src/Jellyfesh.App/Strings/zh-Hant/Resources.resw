@@ -101,6 +101,15 @@
   <data name="Action_Uninstall" xml:space="preserve">
     <value>解除安裝</value>
   </data>
+  <data name="Appearance_AnimationsHint" xml:space="preserve">
+    <value>「活潑」富有彈性，「平靜」輕柔短促，「關閉」則立即切換。</value>
+  </data>
+  <data name="Appearance_AnimationsReduced" xml:space="preserve">
+    <value>「減少動態效果和透明度」已開啟，因此 Jellyfesh 只使用淡入淡出。</value>
+  </data>
+  <data name="Appearance_AnimationsSystemOff" xml:space="preserve">
+    <value>Windows 的動畫效果已關閉，因此一切都會立即切換。</value>
+  </data>
   <data name="Gather_Busy" xml:space="preserve">
     <value>{0} 目前忙碌，Jellyfesh 會自動繼續載入。</value>
   </data>
@@ -292,6 +301,21 @@
   </data>
   <data name="Albums_Title.Text" xml:space="preserve">
     <value>專輯</value>
+  </data>
+  <data name="Appearance_Animations.Text" xml:space="preserve">
+    <value>動畫</value>
+  </data>
+  <data name="Appearance_AnimationsCalm.Content" xml:space="preserve">
+    <value>平靜</value>
+  </data>
+  <data name="Appearance_AnimationsChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>動畫</value>
+  </data>
+  <data name="Appearance_AnimationsLively.Content" xml:space="preserve">
+    <value>活潑</value>
+  </data>
+  <data name="Appearance_AnimationsOff.Content" xml:space="preserve">
+    <value>關閉</value>
   </data>
   <data name="Appearance_Colour.Text" xml:space="preserve">
     <value>強調色</value>
@@ -497,14 +521,11 @@
   <data name="Appearance_NavigationTopBar.Label" xml:space="preserve">
     <value>頂端列</value>
   </data>
-  <data name="Appearance_Opening.Text" xml:space="preserve">
+  <data name="Appearance_OpeningAnimation.Label" xml:space="preserve">
     <value>開場動畫</value>
   </data>
-  <data name="Appearance_OpeningHint.Text" xml:space="preserve">
+  <data name="Appearance_OpeningAnimation.Hint" xml:space="preserve">
     <value>開啟應用程式時，Jellyfesh 的圖示會自己畫出來。</value>
-  </data>
-  <data name="Appearance_OpeningSwitch.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>開場動畫</value>
   </data>
   <data name="Appearance_PanelMaterial.Text" xml:space="preserve">
     <value>面板材質</value>

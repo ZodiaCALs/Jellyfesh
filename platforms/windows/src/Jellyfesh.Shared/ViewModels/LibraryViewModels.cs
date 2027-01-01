@@ -649,6 +649,9 @@ public sealed partial class AlbumDetailViewModel : PageViewModel
     /// <summary>The album artist, shown in accent text; empty when unknown.</summary>
     public string ArtistName => Album.AlbumArtist ?? string.Empty;
 
+    /// <summary>"Album", over its title, as a source's page says what it is.</summary>
+    public string KindLabel => S.L.Get("Kind_Album");
+
     /// <summary>Raised when the artist link resolved to a library artist (the view opens its page).</summary>
     public event Action<Artist>? ArtistRequested;
 

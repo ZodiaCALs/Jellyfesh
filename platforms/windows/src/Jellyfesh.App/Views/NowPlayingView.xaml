@@ -149,19 +149,26 @@
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
 
-                <ScrollViewer x:Name="PlayerScroller" Grid.RowSpan="2" HorizontalScrollMode="Disabled" VerticalScrollBarVisibility="Auto">
-                    <StackPanel x:Name="PlayerPanel" Width="380" VerticalAlignment="Center" Spacing="20">
+                <!-- Wider than what is in it by the room on both sides, into which the artwork goes with the next song (ADR-0056). -->
+                <ScrollViewer x:Name="PlayerScroller" Grid.RowSpan="2" Margin="-64,0,-56,0" HorizontalScrollMode="Disabled" VerticalScrollBarVisibility="Auto">
+                    <StackPanel x:Name="PlayerPanel" Width="380" Margin="64,0,56,0" VerticalAlignment="Center" Spacing="20">
                         <!-- Artwork: the hero on shadow-3 (Artwork style) or on a Clear frame (Misty style). -->
-                        <Border x:Name="ArtFrame" Padding="12" Background="{ThemeResource JfGlassClear}" BorderBrush="{ThemeResource JfGlassEdgeSoft}" BorderThickness="1" CornerRadius="{ThemeResource JfRadiusHeroFrame}" SizeChanged="OnArtSizeChanged">
-                            <Border x:Name="ArtBorder" th:Corners.Fit="True" CornerRadius="{ThemeResource JfRadiusHero}" Background="{ThemeResource JfFill}">
-                                <Grid>
-                                    <controls:StrokeIcon x:Name="ArtPlaceholder" Data="{StaticResource IconNote}" Size="64" Foreground="{ThemeResource JfInk30}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                    <Image x:Name="Art" controls:Artwork.DecodeSize="800" controls:Artwork.Uri="{x:Bind Player.ArtworkUri, Mode=OneWay}" Stretch="UniformToFill" AutomationProperties.Name="{x:Bind Player.Album, Mode=OneWay}" />
-                                    <!-- Vinyl (ADR-0038 §4): the record in the artwork's place, its label turning while music plays. -->
-                                    <controls:VinylRecord x:Name="Record" ArtworkUri="{x:Bind Player.ArtworkUri, Mode=OneWay}" AutomationProperties.Name="{x:Bind Player.Album, Mode=OneWay}" Visibility="Collapsed" />
-                                </Grid>
+                        <Grid x:Name="ArtPlace">
+                            <!-- The artwork of the song before, while it leaves (ADR-0056). -->
+                            <Border x:Name="GoneFrame" x:Load="False" IsHitTestVisible="False">
+                                <Image x:Name="GoneArt" AutomationProperties.AccessibilityView="Raw" Stretch="UniformToFill" />
                             </Border>
-                        </Border>
+                            <Border x:Name="ArtFrame" Padding="12" Background="{ThemeResource JfGlassClear}" BorderBrush="{ThemeResource JfGlassEdgeSoft}" BorderThickness="1" CornerRadius="{ThemeResource JfRadiusHeroFrame}" SizeChanged="OnArtSizeChanged">
+                                <Border x:Name="ArtBorder" th:Corners.Fit="True" CornerRadius="{ThemeResource JfRadiusHero}" Background="{ThemeResource JfFill}">
+                                    <Grid>
+                                        <controls:StrokeIcon x:Name="ArtPlaceholder" Data="{StaticResource IconNote}" Size="64" Foreground="{ThemeResource JfInk30}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        <Image x:Name="Art" controls:Artwork.DecodeSize="800" controls:Artwork.Uri="{x:Bind Player.ArtworkUri, Mode=OneWay}" Stretch="UniformToFill" AutomationProperties.Name="{x:Bind Player.Album, Mode=OneWay}" />
+                                        <!-- Vinyl (ADR-0038 §4): the record in the artwork's place, its label turning while music plays. -->
+                                        <controls:VinylRecord x:Name="Record" ArtworkUri="{x:Bind Player.ArtworkUri, Mode=OneWay}" AutomationProperties.Name="{x:Bind Player.Album, Mode=OneWay}" Visibility="Collapsed" />
+                                    </Grid>
+                                </Border>
+                            </Border>
+                        </Grid>
                         <Grid x:Name="TitleRow" ColumnSpacing="12">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
@@ -184,7 +191,7 @@
                                 IsEnabled="{x:Bind Player.CanFavorite, Mode=OneWay}"
                                 Style="{StaticResource JfLargeToggleCircleStyle}"
                                 ToolTipService.ToolTip="{x:Bind Player.FavoriteLabel, Mode=OneWay}">
-                                <controls:StrokeIcon Data="{StaticResource IconHeart}" Filled="{x:Bind Player.IsFavorite, Mode=OneWay}" />
+                                <controls:StrokeIcon x:Name="Heart" Data="{StaticResource IconHeart}" Filled="{x:Bind Player.IsFavorite, Mode=OneWay}" />
                             </ToggleButton>
                         </Grid>
                         <!-- The look's Artwork layout: the line being sung, under the cover. -->
@@ -309,7 +316,7 @@
                             Command="{x:Bind Player.PlayPauseCommand}"
                             Style="{StaticResource JfPlayCircleStyle}"
                             ToolTipService.ToolTip="{x:Bind Player.PlayPauseLabel, Mode=OneWay}">
-                            <controls:PlayPauseGlyph IsPlaying="{x:Bind Player.IsPlaying, Mode=OneWay}" ReduceMotion="{x:Bind Shell.ReduceMotion, Mode=OneWay}" />
+                            <controls:PlayPauseGlyph IsPlaying="{x:Bind Player.IsPlaying, Mode=OneWay}" />
                         </Button>
                         <Button x:Uid="Player_NextButton" AutomationProperties.Name="Next" Command="{x:Bind Player.NextCommand}" IsEnabled="{x:Bind Player.CanGoNext, Mode=OneWay}" Style="{StaticResource JfLargeCircleStyle}" ToolTipService.ToolTip="Next">
                             <controls:StrokeIcon Data="{StaticResource IconNext}" />

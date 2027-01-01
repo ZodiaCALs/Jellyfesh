@@ -41,6 +41,7 @@ public class MovementTests
         ["the song before it"] = Movement.SongLeaves(moving, forward: true),
         ["its names"] = Movement.NamesCome(moving, forward: true),
         ["the player"] = Movement.PlayerComes(moving, 90),
+        ["the player when the queue ends"] = Movement.PlayerLeaves(moving, 90),
         ["the mini player"] = Movement.WindowComes(moving),
         ["what was loading"] = Movement.Arrives(moving),
     };
@@ -96,6 +97,17 @@ public class MovementTests
                 Assert.InRange(spring.At(at[0].GetDouble()) - at[1].GetDouble(), -0.002, 0.002);
             }
         }
+    }
+
+    /// <summary>Where a mark that turns round is by now.</summary>
+    [Fact]
+    public void A_pace_says_how_far_it_has_come()
+    {
+        Assert.Equal((0, 1), (Pace.In(200).At(0), Pace.In(200).At(200)));
+        Assert.InRange(Pace.In(200).At(100), 0.9, 1); // Fluid starts quickly
+        Assert.InRange(Pace.In(200, MotionCurve.Exit).At(100), 0.2, 0.5);
+        Assert.Equal(Spring.Standard.At(120), Pace.On(Spring.Standard).At(120));
+        Assert.Equal(1, Pace.AtOnce.At(0));
     }
 
     /// <summary>A connected animation takes key frames: the spring from 0 to 1, past it on the way, and at rest at the end.</summary>
@@ -224,5 +236,82 @@ public class MovementTests
         Assert.Equal((1, 0.97), (Movement.Cascade(Moving.Lively, 2, cover: false).Scale, Movement.Cascade(Moving.Lively, 2, cover: true).Scale));
         Assert.Equal(Passage.AtOnce, Movement.Cascade(Moving.Calm, 2, cover: true));
         Assert.Equal([0, 40, 80], Enumerable.Range(0, 3).Select(i => Movement.StageComes(Moving.Lively, i).DelayMs));
+    }
+
+    private static NowPlayingInfo Song(ulong uid) => new(uid, new TrackRef.Library((long)uid), "/m/a.flac", $"Song {uid}", "Artist", "Album", 180_000, null, null);
+
+    private static QueueState Queue(uint length, uint position, params ulong[] next) => new(
+        1, length, position, null, false, RepeatMode.Off, [.. next.Select(uid => new QueueItem(uid, new TrackRef.Library((long)uid)))]);
+
+    /// <summary>Previous: the song that played is the next one now. Anything else, another queue too, comes from further on.</summary>
+    [Fact]
+    public void The_song_before_comes_from_the_other_side()
+    {
+        Assert.True(NowPlayingMotion.WentBack(5, Queue(8, 3, 5, 6, 7)));
+        Assert.False(NowPlayingMotion.WentBack(5, Queue(8, 5, 6, 7)));
+        Assert.False(NowPlayingMotion.WentBack(5, Queue(8, 7)));
+        Assert.False(NowPlayingMotion.WentBack(null, Queue(8, 3, 5)));
+        Assert.False(NowPlayingMotion.WentBack(5, Queue(2, 1, 5))); // two songs that repeat go round
+    }
+
+    [Fact]
+    public void The_player_says_when_another_song_comes_before_anything_of_it_shows()
+    {
+        using var h = new AppHarness().Started();
+        var heard = new List<(bool Forward, string Title)>();
+        h.App.Player.SongChanging += forward => heard.Add((forward, h.App.Player.Title));
+        h.Emit(new CoreEvent.Queue(Queue(4, 1, 2, 3)), new CoreEvent.NowPlaying(Song(1)));
+        Assert.Empty(heard); // the first song: the player itself comes
+
+        h.Emit(new CoreEvent.NowPlaying(Song(1) with { Album = "Another" }));
+        Assert.Empty(heard); // the same song
+
+        h.Emit(new CoreEvent.Queue(Queue(4, 2, 3, 4)), new CoreEvent.NowPlaying(Song(2)));
+        h.Emit(new CoreEvent.Queue(Queue(4, 1, 2, 3)), new CoreEvent.NowPlaying(Song(1)));
+        Assert.Equal([(true, "Song 1"), (false, "Song 2")], heard);
+
+        h.Emit(new CoreEvent.NowPlaying(null));
+        Assert.Equal(2, heard.Count); // the queue ended: the player goes
+    }
+
+    [Fact]
+    public void A_heart_pops_only_when_the_person_presses_it()
+    {
+        using var h = new AppHarness().Started();
+        var pressed = new List<bool>();
+        h.App.Player.HeartPressed += pressed.Add;
+        h.Emit(new CoreEvent.NowPlaying(Song(1)));
+        Assert.Empty(pressed);
+        h.App.Player.ToggleFavoriteCommand.Execute(null);
+        h.App.Player.ToggleFavoriteCommand.Execute(null);
+        Assert.Equal([true, false], pressed);
+    }
+
+    /// <summary>Settings › Appearance › Animations: applied at once, and what it says while less moves than is chosen.</summary>
+    [Fact]
+    public void The_animations_are_chosen_in_settings_and_followed_by_the_app()
+    {
+        using var h = new AppHarness(English.Instance).Started();
+        var settings = h.App.CreateSettings(_ => null);
+        settings.Activate();
+        Assert.Equal(Moving.Lively, h.App.Moving);
+        Assert.Equal("Lively is springy, Calm is soft and short, and Off changes everything at once.", settings.AnimationsNote);
+
+        settings.Animations = Animations.Off;
+        Assert.Equal(Animations.Off, h.Core.LastSent<CoreCommand.SetSettings>().Settings.Animations); // no look being tried
+        Assert.False(settings.OpeningAnimationPlays);
+        h.Emit(new CoreEvent.Settings(AppSettings.Default with { Animations = Animations.Off }));
+        Assert.Equal((Moving.Nothing, true), (h.App.Moving, h.App.ReduceMotion));
+
+        h.Emit(new CoreEvent.Settings(AppSettings.Default with { Animations = Animations.Calm, ReduceEffects = true }));
+        Assert.Equal((Animations.Calm, Moving.Fades), (settings.Animations, h.App.Moving));
+        Assert.Equal("Reduce Motion and Transparency is on, so Jellyfesh only fades.", settings.AnimationsNote);
+
+        h.App.SetSystemPreferences(isDark: false, standsStill: true);
+        settings.SystemStandsStill = h.App.SystemStandsStill;
+        Assert.Equal(Moving.Nothing, h.App.Moving);
+        Assert.Equal("Windows’ animation effects are off, so everything changes at once.", settings.AnimationsNote);
+        Assert.False(settings.OpeningAnimationPlays);
+        settings.Deactivate();
     }
 }

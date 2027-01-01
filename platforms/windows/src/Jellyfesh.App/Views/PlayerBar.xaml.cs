@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using Jellyfesh.App.Controls;
 using Jellyfesh.App.Shell;
 using Jellyfesh.Drawing;
 using Jellyfesh.ViewModels;
@@ -71,6 +72,8 @@ public sealed partial class PlayerBar : UserControl
                 BarLine.Highlight = Controls.LyricsLook.BarHighlight(Shell.Look);
             }
         };
+        SongMoves.Follow(Player, this, Art, Names);
+        Player.HeartPressed += given => Pop.Play(Heart, given);
         Loaded += (_, _) => bar.Show(true);
         Unloaded += (_, _) => bar.Show(false);
     }

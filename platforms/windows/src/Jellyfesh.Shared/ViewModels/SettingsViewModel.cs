@@ -161,10 +161,29 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PanelMaterialSolidOnly))]
+    [NotifyPropertyChangedFor(nameof(AnimationsNote))]
     private bool _reduceEffects;
 
     [ObservableProperty]
     private bool _openingAnimation = true;
+
+    /// <summary>Settings › Appearance › Animations (ADR-0056): Lively, Calm, Off. Applied at once, as no look is tried with it.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(OpeningAnimationPlays))]
+    private Animations _animations;
+
+    /// <summary>Windows' Animation Effects are off, so nothing moves whatever is chosen: the window says.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AnimationsNote))]
+    [NotifyPropertyChangedFor(nameof(OpeningAnimationPlays))]
+    private bool _systemStandsStill;
+
+    /// <summary>What Animations does, or why it does less now.</summary>
+    public string AnimationsNote => S.L.Get(
+        SystemStandsStill ? "Appearance_AnimationsSystemOff" : ReduceEffects ? "Appearance_AnimationsReduced" : "Appearance_AnimationsHint");
+
+    /// <summary>With Animations off the icon does not draw itself either: its switch is greyed.</summary>
+    public bool OpeningAnimationPlays => Animations != Animations.Off && !SystemStandsStill;
 
     /// <summary>Settings › Appearance › Transparency › Panel Material (v0.0.10): Solid (the default) or Frosted.</summary>
     [ObservableProperty]
@@ -631,6 +650,8 @@ public sealed partial class SettingsViewModel : PageViewModel
     partial void OnReduceEffectsChanged(bool value) => Change(s => s with { ReduceEffects = value });
 
     /// <summary>Opening Animation (ADR-0047): applied at once; turned on, it plays, so the person sees what they turned on.</summary>
+    partial void OnAnimationsChanged(Animations value) => Change(s => s with { Animations = value });
+
     partial void OnOpeningAnimationChanged(bool value)
     {
         Change(s => s with { OpeningAnimation = value });
@@ -1075,6 +1096,7 @@ public sealed partial class SettingsViewModel : PageViewModel
 
             ReduceEffects = s.ReduceEffects;
             OpeningAnimation = s.OpeningAnimation;
+            Animations = s.Animations;
             if (!lookEchoes)
             {
                 LyricsPercent = LyricsSizes.Percent(s.LyricsScale);

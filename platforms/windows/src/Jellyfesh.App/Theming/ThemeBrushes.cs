@@ -163,13 +163,10 @@ internal static class ThemeBrushes
         resources["SystemControlFocusVisualSecondaryBrush"] = Solid["JfSky"];
     }
 
-    /// <summary>
-    /// Restyles every brush for <paramref name="palette"/>: at once, over dur-4, or over dur-1 when
-    /// <paramref name="quick"/> (reduced motion).
-    /// </summary>
-    public static void Apply(ThemePalette palette, bool instant, bool quick = false)
+    /// <summary>Restyles every brush for <paramref name="palette"/>: a crossfade as long as <paramref name="pace"/> (Movement.Colours), or at once.</summary>
+    public static void Apply(ThemePalette palette, Pace pace)
     {
-        if (instant || ReferenceEquals(palette, _current))
+        if (pace.IsAtOnce || ReferenceEquals(palette, _current))
         {
             StopFade();
             Set(palette, palette, 1);
@@ -180,7 +177,7 @@ internal static class ThemeBrushes
         _from = _current;
         _to = palette;
         _fadeStart = DateTime.UtcNow;
-        _fadeDuration = TokenValues.Duration(quick ? 1 : 4);
+        _fadeDuration = TimeSpan.FromMilliseconds(pace.Ms);
         if (!_rendering)
         {
             CompositionTarget.Rendering += OnRendering;

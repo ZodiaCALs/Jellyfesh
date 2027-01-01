@@ -355,6 +355,7 @@
         <Setter Property="FontSize" Value="{ThemeResource JfTypePlace}" />
         <Setter Property="CornerRadius" Value="{ThemeResource JfRadiusLg}" />
         <Setter Property="th:Corners.Fit" Value="True" />
+        <Setter Property="controls:Glide.Mark" Value="Place" />
         <Setter Property="UseSystemFocusVisuals" Value="True" />
         <Setter Property="FocusVisualMargin" Value="-3" />
         <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource JfAccentText}" />
@@ -362,7 +363,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="controls:SidebarItem">
-                    <Grid x:Name="Root" MinHeight="{TemplateBinding MinHeight}" Background="Transparent" CornerRadius="{TemplateBinding CornerRadius}" RenderTransformOrigin="0.5,0.5">
+                    <Grid x:Name="Root" MinHeight="{TemplateBinding MinHeight}" Background="Transparent" RenderTransformOrigin="0.5,0.5">
                         <Grid.RenderTransform>
                             <ScaleTransform x:Name="Scale" />
                         </Grid.RenderTransform>
@@ -405,10 +406,10 @@
                             </VisualStateGroup>
                         </VisualStateManager.VisualStateGroups>
                         <Grid x:Name="Fills">
-                            <Border x:Name="Hover" Background="{ThemeResource JfFillHover}" Opacity="0" />
-                            <Border x:Name="Press" Background="{ThemeResource JfFillPress}" Opacity="0" />
+                            <Border x:Name="Hover" Background="{ThemeResource JfFillHover}" CornerRadius="{TemplateBinding CornerRadius}" Opacity="0" />
+                            <Border x:Name="Press" Background="{ThemeResource JfFillPress}" CornerRadius="{TemplateBinding CornerRadius}" Opacity="0" />
                         </Grid>
-                        <Border x:Name="Current" Background="{ThemeResource JfAccentSoft}" Opacity="0" />
+                        <Border x:Name="Current" Background="{ThemeResource JfAccentSoft}" CornerRadius="{TemplateBinding CornerRadius}" Opacity="0" />
                         <Grid x:Name="RestContent" Padding="{TemplateBinding Padding}" ColumnSpacing="12">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="20" />
@@ -500,6 +501,7 @@
         <Setter Property="FontSize" Value="{ThemeResource JfType11}" />
         <Setter Property="CornerRadius" Value="{ThemeResource JfRadiusLg}" />
         <Setter Property="th:Corners.Fit" Value="True" />
+        <Setter Property="controls:Glide.Mark" Value="Place" />
         <Setter Property="UseSystemFocusVisuals" Value="True" />
         <Setter Property="FocusVisualMargin" Value="-3" />
         <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource JfAccentText}" />
@@ -551,9 +553,9 @@
                                 <VisualState x:Name="Indeterminate" />
                             </VisualStateGroup>
                         </VisualStateManager.VisualStateGroups>
-                        <Grid Width="54" Height="30" HorizontalAlignment="Center" CornerRadius="15">
-                            <Border x:Name="Hover" Background="{ThemeResource JfFillHover}" Opacity="0" />
-                            <Border x:Name="Current" Background="{ThemeResource JfAccentSoft}" Opacity="0" />
+                        <Grid Width="54" Height="30" HorizontalAlignment="Center">
+                            <Border x:Name="Hover" Background="{ThemeResource JfFillHover}" th:Corners.Fit="True" CornerRadius="{StaticResource JfFullRadius}" Opacity="0" />
+                            <Border x:Name="Current" Background="{ThemeResource JfAccentSoft}" th:Corners.Fit="True" CornerRadius="{StaticResource JfFullRadius}" Opacity="0" />
                             <controls:StrokeIcon x:Name="RestIcon" HorizontalAlignment="Center" VerticalAlignment="Center" Data="{TemplateBinding Glyph}" Foreground="{ThemeResource JfInk70}" Size="20" />
                             <controls:StrokeIcon x:Name="CurrentIcon" HorizontalAlignment="Center" VerticalAlignment="Center" Data="{TemplateBinding Glyph}" Foreground="{ThemeResource JfAccentText}" Opacity="0" Size="20" />
                         </Grid>
@@ -991,6 +993,24 @@
 
     <Style x:Key="JfGridTileStyle" TargetType="GridViewItem" BasedOn="{StaticResource DefaultGridViewItemStyle}">
         <Setter Property="Margin" Value="0,0,12,16" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Padding" Value="0" />
+        <!-- Nothing behind a cover, which lifts itself, and nothing that cuts it: WinUI's own item clips its content to the
+             corners the keyboard's ring follows, and with large ones they took a piece of the words at its foot. -->
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="GridViewItem">
+                    <Grid Background="{TemplateBinding Background}">
+                        <ContentPresenter
+                            Margin="{TemplateBinding Padding}"
+                            HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                            Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
     <!--
@@ -1087,10 +1107,12 @@
         </Setter>
     </Style>
 
-    <!-- Album tiles lift themselves on hover (Controls/AlbumTile): no system hover fill behind them. -->
-    <Style x:Key="JfLiftTileStyle" TargetType="GridViewItem" BasedOn="{StaticResource JfGridTileStyle}">
-        <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Padding" Value="0" />
+    <!-- Menus and popovers grow out of the corner at what opened them (ADR-0056, Controls/Grow); their look is WinUI's on the Panel Material. -->
+    <Style TargetType="MenuFlyoutPresenter" BasedOn="{StaticResource DefaultMenuFlyoutPresenterStyle}">
+        <Setter Property="controls:Grow.Is" Value="True" />
+    </Style>
+    <Style TargetType="FlyoutPresenter" BasedOn="{StaticResource DefaultFlyoutPresenterStyle}">
+        <Setter Property="controls:Grow.Is" Value="True" />
     </Style>
 
     <!--

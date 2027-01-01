@@ -70,6 +70,25 @@ internal static partial class SmokeDesktop
         AppLog.Write($"smoke test: a screen of at least {width} by {height}: {said}");
     }
 
+    /// <summary>Windows' animation effects on, where CI's machine has them off: what moves is looked at too. Only on CI, never on a person's desk.</summary>
+    public static void Animate()
+    {
+        if (Environment.GetEnvironmentVariable("CI") == "true")
+        {
+            AppLog.Write($"smoke test: Windows' animation effects on: {SystemParametersInfo(0x1043, 0, 1, 2)}");
+        }
+    }
+
+    /// <summary>Where an element is on the screen, in its pixels.</summary>
+    public static PixelRect PlaceOf(nint window, FrameworkElement element)
+    {
+        var scale = element.XamlRoot.RasterizationScale;
+        var at = element.TransformToVisual(null).TransformBounds(new Rect(0, 0, element.ActualWidth, element.ActualHeight));
+        var origin = default(Position);
+        ClientToScreen(window, ref origin);
+        return new PixelRect(origin.X + (int)(at.X * scale), origin.Y + (int)(at.Y * scale), (int)(at.Width * scale), (int)(at.Height * scale));
+    }
+
     /// <summary>The pointer to where it points at nothing, so no picture shows it over something.</summary>
     public static void Park() => MoveTo(0, GetSystemMetrics(1) / 2);
 
@@ -433,6 +452,10 @@ internal static partial class SmokeDesktop
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool GetWindowRect(nint window, out Rectangle bounds);
+
+    [LibraryImport("user32.dll", EntryPoint = "SystemParametersInfoW")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SystemParametersInfo(uint action, uint size, nint value, uint change);
 
     [LibraryImport("dwmapi.dll")]
     private static partial int DwmGetWindowAttribute(nint window, uint attribute, out Rectangle value, int size);
