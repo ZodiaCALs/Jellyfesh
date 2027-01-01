@@ -9,6 +9,8 @@ use jf_engine::{
 };
 use jf_library::{ScanProgress, ScanReport};
 use jf_lyrics::{LyricDoc, LyricTimeline};
+/// What an on-device model is good at.
+pub use jf_models::Note as ModelNote;
 use jf_palette::Theme;
 /// Glass styles and the Fluid backdrop's motion presets and colours (ADR-0039).
 pub use jf_palette::{
@@ -80,6 +82,10 @@ pub struct Config {
     pub text_store: Option<jf_models::ModelStore<jf_text::TextModelInfo>>,
     /// The text model AI Sorting uses instead of the downloaded one (tests).
     pub text_access: Option<Arc<dyn jf_plugin_host::TextAccess>>,
+    /// The computer or phone the on-device models run on: what it is offered
+    /// and recommended. `None`: this one, with its memory where
+    /// `/proc/meminfo` says it; the FFI asks macOS and Windows for theirs.
+    pub computer: Option<jf_models::Device>,
     /// The platform's default downloads folder (ADR-0025 §2): the app passes
     /// `Jellyfesh` in the person's Music folder (`~/Music/Jellyfesh` on
     /// macOS, `Music\Jellyfesh` on Windows, `$XDG_MUSIC_DIR/Jellyfesh` on
@@ -264,6 +270,7 @@ impl Config {
             speech_store: None,
             text_store: None,
             text_access: None,
+            computer: None,
             downloads_dir: None,
             radio_seed: None,
             device: DeviceDetails::default(),
@@ -667,6 +674,13 @@ pub enum Command {
         plugin: String,
         origin: String,
     },
+    /// On-Device Models: lyrics are made with this speech model
+    /// (`AiLyricsSnapshot::models`) from now on. One that is not here is
+    /// downloaded first (ask first, `docs/models.md`), and the one in use is
+    /// used until it is.
+    ChooseSpeechModel {
+        id: String,
+    },
     /// Downloads an on-device speech model (`AiLyricsSnapshot::models`).
     DownloadSpeechModel {
         id: String,
@@ -675,7 +689,8 @@ pub enum Command {
     CancelSpeechModelDownload {
         id: String,
     },
-    /// Deletes a downloaded model.
+    /// Deletes a downloaded model, or what an interrupted download left of
+    /// it. When it was the one in use and another is here, that one is used.
     DeleteSpeechModel {
         id: String,
     },
@@ -825,6 +840,11 @@ pub enum Command {
     /// each answered by `PlaylistCreated`. Refused without Pro.
     MakeGroupPlaylists {
         names: Vec<GroupName>,
+    },
+    /// On-Device Models: songs are sorted with this text model
+    /// (`AiSortingSnapshot::models`) from now on, as `ChooseSpeechModel` does.
+    ChooseTextModel {
+        id: String,
     },
     /// Downloads a text model (`AiSortingSnapshot::models`).
     DownloadTextModel {
@@ -2979,14 +2999,35 @@ pub enum SpeechModelStatus {
     },
 }
 
-/// An on-device speech model ("Base · 142 MB").
+/// An on-device speech model ("Base · 148 MB"): a row of On-Device Models
+/// (`docs/models.md`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct SpeechModelState {
-    /// `tiny`, `base`, `small`, `large-v3-turbo-q5_0`.
+    /// `tiny`, `base`, `small-q5_1`, … (`jf_speech::catalogue`).
     pub id: String,
+    /// The same in every language.
     pub name: String,
+    /// What is downloaded.
     pub bytes: u64,
     pub state: SpeechModelStatus,
+    /// What an interrupted download left: the next one goes on from there,
+    /// and `DeleteSpeechModel` removes it.
+    pub kept_bytes: u64,
+    /// What it is good at: the line under its name.
+    pub note: Option<ModelNote>,
+    /// The memory it takes while it works, at its most.
+    pub memory_bytes: u64,
+    /// How many languages it understands.
+    pub languages: u32,
+    /// The language it understands, a BCP 47 tag, when it is one alone.
+    pub language: Option<String>,
+    /// The one that suits this computer or phone best.
+    pub recommended: bool,
+    /// Lyrics are made with it (its mark in the list): one of them, here or
+    /// not, as the plugin's settings say.
+    pub in_use: bool,
+    /// Chosen, and used as soon as its download is done.
+    pub next: bool,
 }
 
 /// An origin the person allowed a plugin to send audio to.
@@ -3012,7 +3053,8 @@ pub struct AiLyricsSnapshot {
     pub need: AiLyricsNeed,
     /// Waiting, running and the latest finished jobs, oldest first.
     pub jobs: Vec<LyricsJob>,
-    /// The on-device models, in the catalogue's order.
+    /// On-Device Models: those this computer or phone can run, the quickest
+    /// first and the most exact last. Empty when this build cannot recognise.
     pub models: Vec<SpeechModelState>,
     /// Where audio may go (Settings › AI Lyrics › Sending Audio).
     pub consents: Vec<AudioConsent>,
@@ -3138,13 +3180,23 @@ pub enum TextModelStatus {
     Failed { message: String },
 }
 
-/// A text model ("Granite Multilingual · 70 MB").
+/// A text model ("Granite Multilingual · 70 MB"): a row of On-Device Models,
+/// as [`SpeechModelState`].
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TextModelState {
     pub id: String,
     pub name: String,
     pub bytes: u64,
     pub state: TextModelStatus,
+    pub kept_bytes: u64,
+    pub note: Option<ModelNote>,
+    pub memory_bytes: u64,
+    pub languages: u32,
+    pub language: Option<String>,
+    pub recommended: bool,
+    /// Songs are sorted with it.
+    pub in_use: bool,
+    pub next: bool,
 }
 
 /// A name the app worded for one group's playlist.
@@ -3166,6 +3218,7 @@ pub struct AiSortingSnapshot {
     pub engine: Option<String>,
     /// Language, Singer, Style and Mood, each with what it needs.
     pub facets: Vec<AiSortingFacet>,
+    /// On-Device Models, as AI Lyrics lists its own.
     pub models: Vec<TextModelState>,
     pub grouping: Option<Arc<Grouping>>,
 }

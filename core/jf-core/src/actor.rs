@@ -713,12 +713,14 @@ impl Actor {
                 None => jf_speech::ModelStore::new(dir),
             }
         });
+        let computer = config.computer.unwrap_or_else(jf_models::Device::this);
         let ai = crate::ai_lyrics::AiLyrics::new(
             tx.clone(),
             &config.data_dir,
             speech_store,
             config.speech.clone(),
             shared.host(),
+            computer,
         );
         let sorting = crate::ai_sorting::AiSorting::new(
             tx.clone(),
@@ -730,6 +732,7 @@ impl Actor {
             config.text_access.clone(),
             shared.host(),
             ai.made().clone(),
+            computer,
         );
         let update = crate::update::spawn(
             shared.clone(),
@@ -904,6 +907,7 @@ impl Actor {
                     Ok(Msg::AiLyrics(msg)) => self.on_ai_lyrics(msg),
                     Ok(Msg::Sorting(msg)) => {
                         self.sorting.on_message(msg);
+                        self.sources_follow_models();
                         self.sorting.publish(&self.shared);
                     }
                     Ok(Msg::Look { generation, plugin, result }) => self.on_look(generation, &plugin, result),
@@ -1524,15 +1528,22 @@ impl Actor {
                     .map_err(CoreError::Other)?;
                 self.ai.publish(&self.shared);
             }
+            Command::ChooseSpeechModel { id: model } => {
+                self.ai.choose_model(&model).map_err(CoreError::Other)?;
+                self.sources_follow_models();
+                self.ai.publish(&self.shared);
+            }
             Command::DownloadSpeechModel { id: model } => {
                 self.ai.download(&model).map_err(CoreError::Other)?;
                 self.ai.publish(&self.shared);
             }
             Command::CancelSpeechModelDownload { id: model } => {
                 self.ai.cancel_download(&model).map_err(CoreError::Other)?;
+                self.ai.publish(&self.shared);
             }
             Command::DeleteSpeechModel { id: model } => {
                 self.ai.delete_model(&model).map_err(CoreError::Other)?;
+                self.sources_follow_models();
                 self.ai.publish(&self.shared);
             }
             Command::GroupSongs { collection, by } => self.group_songs(id, collection, by)?,
@@ -1542,15 +1553,22 @@ impl Actor {
             }
             Command::SortPlaylistByGroups { id: playlist } => self.sort_playlist_by_groups(playlist)?,
             Command::MakeGroupPlaylists { names } => self.make_group_playlists(id, names)?,
+            Command::ChooseTextModel { id: model } => {
+                self.sorting.choose_model(&model).map_err(CoreError::Other)?;
+                self.sources_follow_models();
+                self.sorting.publish(&self.shared);
+            }
             Command::DownloadTextModel { id: model } => {
                 self.sorting.download(&model).map_err(CoreError::Other)?;
                 self.sorting.publish(&self.shared);
             }
             Command::CancelTextModelDownload { id: model } => {
                 self.sorting.cancel_download(&model).map_err(CoreError::Other)?;
+                self.sorting.publish(&self.shared);
             }
             Command::DeleteTextModel { id: model } => {
                 self.sorting.delete_model(&model).map_err(CoreError::Other)?;
+                self.sources_follow_models();
                 self.sorting.publish(&self.shared);
             }
             Command::ClearSortingResults => self.sorting.clear_results().map_err(CoreError::Other)?,
@@ -3607,6 +3625,11 @@ impl Actor {
     // ---- publishing and persistence ----------------------------------
 
     fn publish_sources(&mut self, force: bool) {
+        // Plugins came, went, were turned on or off, signed in or out. First
+        // of all, as AI Lyrics and AI Sorting may set their plugin's model.
+        let ai = self.ai.plugins_changed(self.pro.active(), false);
+        let sorting = self.sorting.plugins_changed(self.pro.active(), false);
+        let force = force | self.ai.take_model_named() | self.sorting.take_model_named();
         let lists = &mut self.source_lists;
         self.sources.publish(
             self.settings.allow_community_plugins,
@@ -3616,11 +3639,10 @@ impl Actor {
         );
         self.sync_source_library();
         self.sync_for_you();
-        // Plugins came, went, were turned on or off, signed in or out.
-        if self.ai.plugins_changed(self.pro.active(), false) {
+        if ai {
             self.ai.publish(&self.shared);
         }
-        if self.sorting.plugins_changed(self.pro.active(), false) {
+        if sorting {
             self.sorting.publish(&self.shared);
         }
         self.refresh_look(false);
@@ -3628,6 +3650,14 @@ impl Actor {
         self.check_trial_plugin();
         // The sources Radio mixes may have changed (ADR-0035).
         self.publish_radio();
+    }
+
+    /// AI Lyrics or AI Sorting had their plugin's settings name another
+    /// model: the sources show the settings.
+    fn sources_follow_models(&mut self) {
+        if self.ai.take_model_named() | self.sorting.take_model_named() {
+            self.publish_sources(true);
+        }
     }
 
     fn publish_playback(&mut self) {
@@ -4654,6 +4684,7 @@ impl Actor {
         if self.sorting.plugins_changed(active, false) {
             self.sorting.publish(&self.shared);
         }
+        self.sources_follow_models();
         // Keep chosen while it needed Pro: kept now that Pro is active (ADR-0046).
         self.keep_waiting_trial();
         self.refresh_look(false);
@@ -4812,6 +4843,7 @@ impl Actor {
 
     fn on_ai_lyrics(&mut self, msg: crate::ai_lyrics::AiMsg) {
         let outcome = self.ai.on_message(msg);
+        self.sources_follow_models();
         self.ai.publish(&self.shared);
         self.made_lyrics_changed(outcome);
     }
