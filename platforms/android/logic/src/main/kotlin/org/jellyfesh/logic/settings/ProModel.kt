@@ -144,7 +144,7 @@ sealed interface CodeAnswer {
     /** Sent; the core is reading the list: "Checking…". */
     data object Waiting : CodeAnswer
 
-    /** The code was kept. Pro may still wait for this device to sign in: the slice says whether it is on. */
+    /** The code was kept, or joined to the account. Pro may still wait for this device to sign in: the slice says whether it is on. */
     data object Accepted : CodeAnswer
 
     /** The code was refused (the core's `code_error`). */
@@ -181,7 +181,8 @@ object CodeEntries {
         val sentAt = entry.sentAt ?: return entry.failure?.let { CodeAnswer.Failed(it) } ?: CodeAnswer.Idle
         if (pro.version > sentAt && !pro.entering) {
             pro.codeError?.let { return CodeAnswer.Refused(it) }
-            if (pro.code != null) return CodeAnswer.Accepted
+            // A code entered while signed in goes to the account, whose Pro is on then, and is kept nowhere else.
+            if (pro.code != null || pro.active && pro.source is ProSource.Account) return CodeAnswer.Accepted
         }
         entry.failure?.let { return CodeAnswer.Failed(it) }
         return CodeAnswer.Waiting

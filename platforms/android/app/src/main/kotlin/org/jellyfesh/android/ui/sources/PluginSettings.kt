@@ -247,13 +247,20 @@ internal fun FontList(presets: List<Pair<String, String>>, value: String, list: 
                         modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp),
                     )
                 }
-                ChoiceRow(choice.title, choice.value == value, { choose(choice.value) }, fontFamily = if (choice.family) fonts.family(choice.value) else null)
+                ChoiceRow(choice.title, choice.value == value, { choose(choice.value) }, fontFamily = if (choice.family) fonts.family(choice.value) else presetFace(choice.value))
             }
             if (choices.isEmpty()) {
                 item { JfText(androidx.compose.ui.res.stringResource(R.string.font_none), style = JfType.small, color = Jf.colors.ink70, modifier = Modifier.padding(16.dp)) }
             }
         }
     }
+}
+
+/** The system's face for a preset that has one of its own; the others are drawn as everything is. */
+private fun presetFace(value: String): FontFamily? = when (value) {
+    "serif" -> FontFamily.Serif
+    "mono" -> FontFamily.Monospace
+    else -> null
 }
 
 @Composable

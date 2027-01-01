@@ -43,6 +43,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -774,6 +776,13 @@ fun JfTextField(
     minLines: Int = 1,
     autoCorrect: Boolean = true,
     onLeave: (() -> Unit)? = null,
+    /** What the keyboard's key at the end does: on to the next field, or [onGo], which Return does too. */
+    next: Boolean = false,
+    onGo: (() -> Unit)? = null,
+    /** What the system's password manager may fill in, and keep. */
+    fills: ContentType? = null,
+    /** A button at its end. */
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     val colors = Jf.colors
     val interaction = remember { MutableInteractionSource() }
@@ -800,9 +809,18 @@ fun JfTextField(
             keyboardOptions = KeyboardOptions(
                 keyboardType = if (secret) KeyboardType.Password else keyboard,
                 autoCorrectEnabled = autoCorrect && !secret && keyboard == KeyboardType.Text,
-                imeAction = if (onLeave != null) ImeAction.Done else ImeAction.Unspecified,
+                imeAction = when {
+                    onGo != null -> ImeAction.Go
+                    next -> ImeAction.Next
+                    onLeave != null -> ImeAction.Done
+                    else -> ImeAction.Unspecified
+                },
             ),
-            keyboardActions = if (onLeave != null) KeyboardActions(onDone = { focus.clearFocus() }) else KeyboardActions.Default,
+            keyboardActions = when {
+                onGo != null -> KeyboardActions(onGo = { onGo() })
+                onLeave != null -> KeyboardActions(onDone = { focus.clearFocus() })
+                else -> KeyboardActions.Default
+            },
             interactionSource = interaction,
             modifier = Modifier
                 .fillMaxWidth()
@@ -815,19 +833,27 @@ fun JfTextField(
                         leave?.invoke()
                     }
                 }
-                .semantics { contentDescription = spoken },
+                .semantics {
+                    contentDescription = spoken
+                    if (fills != null) contentType = fills
+                },
             decorationBox = { inner ->
-                Box(
+                Row(
                     Modifier
                         .fillMaxWidth()
                         .heightIn(min = TouchTarget)
                         .background(colors.fill, shape)
-                        .border(if (focused) 2.dp else 1.dp, if (error != null) colors.danger else if (focused) colors.accentText else colors.line, shape)
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    contentAlignment = if (minLines > 1) Alignment.TopStart else Alignment.CenterStart,
+                        .border(if (focused) 2.dp else 1.dp, if (error != null) colors.danger else if (focused) colors.accentText else colors.line, shape),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (value.isEmpty() && placeholder != null) JfText(placeholder, style = JfType.body, color = colors.ink50, maxLines = 1)
-                    inner()
+                    Box(
+                        Modifier.weight(1f).heightIn(min = TouchTarget).padding(start = 14.dp, end = if (trailing == null) 14.dp else 0.dp, top = 12.dp, bottom = 12.dp),
+                        contentAlignment = if (minLines > 1) Alignment.TopStart else Alignment.CenterStart,
+                    ) {
+                        if (value.isEmpty() && placeholder != null) JfText(placeholder, style = JfType.body, color = colors.ink50, maxLines = 1)
+                        inner()
+                    }
+                    trailing?.invoke()
                 }
             },
         )

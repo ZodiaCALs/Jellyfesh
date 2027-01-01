@@ -63,6 +63,7 @@ import org.jellyfesh.logic.core.SpeechModel
 import org.jellyfesh.logic.core.SpeechModelStatus
 import org.jellyfesh.logic.nav.Screen
 import org.jellyfesh.logic.settings.AboutInfo
+import org.jellyfesh.logic.settings.AccountModel
 import org.jellyfesh.logic.settings.Extensions
 import org.jellyfesh.logic.settings.ProLine
 import org.jellyfesh.logic.settings.ProModel
@@ -74,9 +75,10 @@ import org.jellyfesh.logic.state.CoreState
 // ---- Settings › Extensions (docs/ui.md; ADR-0019, ADR-0020, ADR-0021, ADR-0032) ------------------
 
 /**
- * Jellyfesh Pro (ADR-0032): where Pro comes from (Pro Preview, a purchase, a code) or what the
- * code's checks said, with Check Again and Remove Code… for a code, or what Pro holds with the ways
- * to get it; then the Licence Agreement, the Privacy Policy and the Terms of Sale.
+ * Jellyfesh Pro (ADR-0032): the account this device is in (ADR-0057) with what can be done with it; where Pro
+ * comes from (Pro Preview, a purchase, a code) or what the code's checks said, with Check Again and Remove
+ * Code… for a code, or what Pro holds; the ways to get it; then the Licence Agreement, the Privacy Policy and
+ * the Terms of Sale. A code may be kept beside an account without Pro: both say how they stand.
  */
 internal fun LazyListScope.jellyfeshPro(state: CoreState) {
     item(key = "pro") {
@@ -86,7 +88,9 @@ internal fun LazyListScope.jellyfeshPro(state: CoreState) {
         val line = ProModel.line(pro, System.currentTimeMillis(), ZoneId.systemDefault())
         SettingsCard(stringResource(R.string.pro_title)) {
             Column {
-                SettingRow(proLineText(line)) {
+                AccountStatus(pro, sheets)
+                if (pro.account != null && pro.code != null) Divider()
+                if (pro.account == null || line != ProLine.Offer) SettingRow(proLineText(line)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (ProModel.canCheckAgain(pro)) {
                             val checking = ProModel.isChecking(pro)
@@ -107,7 +111,8 @@ internal fun LazyListScope.jellyfeshPro(state: CoreState) {
                 ProModel.expiryLastMs(pro)?.let { lastMs ->
                     ProNote(stringResource(R.string.pro_code_works_until, mediumDate(lastMs)))
                 }
-                ProModel.sent(pro)?.let { sent ->
+                // Not under an account that has Pro: nobody enters a code there.
+                ProModel.sent(pro)?.takeUnless { AccountModel.isIn(pro) && pro.active && pro.code == null }?.let { sent ->
                     ProNote(stringResource(codeSentText(sent)))
                 }
                 if (!pro.active || pro.signIn != null) {

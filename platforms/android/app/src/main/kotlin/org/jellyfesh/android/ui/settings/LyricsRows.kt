@@ -256,9 +256,10 @@ private fun ListRow(title: String, chosen: String, pro: Boolean = false, face: F
     Row(
         Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Neither takes more than half of it: a font may have a long name.
+        Row(Modifier.weight(1f, fill = false).padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             JfText(title, style = JfType.settingTitle)
             if (pro) ProBadge()
         }
