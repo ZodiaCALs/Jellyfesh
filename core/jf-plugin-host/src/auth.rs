@@ -460,7 +460,9 @@ impl Driver {
         loop {
             match loopback.listener.accept() {
                 Ok((stream, _)) => {
-                    let voice = self.plugin.services.voice();
+                    // Jellyfesh's own page, in its own words: a plugin's translations have no say in
+                    // what the browser shows.
+                    let voice = Voice::new(&[], &self.plugin.services.global.language());
                     if let Some(result) = handle_redirect(stream, &loopback.state, &voice) {
                         return result;
                     }
