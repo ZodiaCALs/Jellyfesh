@@ -11,7 +11,7 @@ is part of **Jellyfesh Pro** (ADR-0019, ADR-0021). For people using it:
 ## What it does
 
 * **On This Device** (the default): the app recognises the song with the
-  Whisper model chosen in the settings (Tiny, Base, Small or Large Turbo),
+  Whisper model chosen in its list of models (ten, from Tiny to Large),
   downloaded once when asked for. Nothing leaves the device.
 * **Online**: the song's audio goes to OpenAI, Groq or a Custom server that
   speaks OpenAI's speech-to-text API, with the person's own API key, and
@@ -33,15 +33,15 @@ is part of **Jellyfesh Pro** (ADR-0019, ADR-0021). For people using it:
 | Group | Setting | Values |
 | --- | --- | --- |
 | Mode | Mode | On This Device (default), Online |
-| On This Device | Model | Tiny, Base (default), Small, Large Turbo |
+| On This Device | Model | the id of one of the app's speech models (`base` by default). Its format `speech-model` (API 1.8) keeps it out of the form: the app's list of models is where it is chosen (`docs/models.md`) |
 | Online | Provider | OpenAI (default), Groq, Custom |
 | Online | Server Address | for Custom: the API address up to its version, such as `http://192.168.1.20:8000/v1` |
 | Online | Model | empty: `whisper-1` at OpenAI, `whisper-large-v3-turbo` at Groq, `whisper-1` on a Custom server |
 | Language | Language | Detect (default: the lyrics' language when known, else the model decides), or one of 30 languages |
 | Automatic | Create Automatically | off (default): when on, each song that starts playing without synced lyrics |
 
-The settings come in English, Simplified and Traditional Chinese and
-Japanese (`l10n/`).
+The settings, and what the plugin tells people, come in English, Simplified and
+Traditional Chinese and Japanese (`l10n/`).
 
 ## Signing in (Online)
 

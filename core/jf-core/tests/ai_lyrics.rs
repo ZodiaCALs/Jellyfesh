@@ -746,6 +746,39 @@ fn a_model_is_chosen_in_the_list_and_the_old_one_works_until_it_is_here() {
 }
 
 #[test]
+fn why_a_download_failed_is_said_in_the_persons_language() {
+    let server = TestServer::start(|_| Response::new(404, ""));
+    let env = ai_env(&server, Arc::new(Hears::default()));
+    let why = |language: &str| {
+        env.core.set_language(language);
+        // The list may still come once more as it was after the last failure: only what comes after
+        // this download began counts.
+        let (mut began, mut why) = (false, None);
+        let id = "tiny".into();
+        env.run(Command::DownloadSpeechModel { id }, |e| {
+            if let Event::AiLyrics(a) = e {
+                match &a.models[0].state {
+                    SpeechModelStatus::Downloading { .. } => began = true,
+                    SpeechModelStatus::Failed { message } if began => why = Some(message.clone()),
+                    _ => {}
+                }
+            }
+            why.is_some()
+        });
+        why
+    };
+    assert_eq!(
+        why("ja-JP").as_deref(),
+        Some("モデルがサーバーにありません（HTTP 404）")
+    );
+    assert_eq!(why("zh-TW").as_deref(), Some("伺服器上沒有此模型（HTTP 404）"));
+    assert_eq!(
+        why("en").as_deref(),
+        Some("the model is not on the server (HTTP 404)")
+    );
+}
+
+#[test]
 fn a_choice_waits_over_a_restart_and_goes_on_where_the_download_stopped() {
     let hold = Arc::new(AtomicBool::new(true));
     let server = holding_server(hold.clone());

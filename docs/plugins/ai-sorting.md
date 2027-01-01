@@ -66,9 +66,16 @@ at again when it, its lyrics or the settings change.
 | Cantonese | group Cantonese apart from Mandarin (on) |
 
 The settings are in English, Simplified Chinese, Traditional Chinese and
-Japanese. Settings › Extensions › AI Sorting also shows the text model, with
-**Download** or **Delete…**, and **Clear Sorting Results**, which deletes
-the remembered groups.
+Japanese. Settings › Extensions › AI Sorting also shows **On-Device Models**
+and **Clear Sorting Results**, which deletes the remembered groups.
+
+**On-Device Models** lists the text models this device can run, with
+**Download** or **Delete…**; the round mark is on the one songs are sorted
+with. So far there is one, Granite Multilingual (70 MB, IBM's Granite
+Embedding, Apache License 2.0), which understands twelve languages and needs
+70 MB of memory. When another model is chosen, songs are sorted by mood again:
+each song keeps the verdict of the model in use. Language does not depend on
+the model.
 
 ## Privacy
 

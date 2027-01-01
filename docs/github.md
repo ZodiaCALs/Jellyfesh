@@ -277,9 +277,9 @@ in Cloudflare, as the Worker's secret, or in the server's folder on your NAS.
 ## Jellyfesh Pro codes: the owner's steps
 
 Codes unlock Jellyfesh Pro in the direct downloads and Jellyfesh Web
-(ADR-0032). You manage them in the website's control panel,
-`https://OWNER.github.io/NAME/admin/`, which publishes a signed list of the
-codes' hashes on the branch `pro-codes`. Apps read that list when someone
+(ADR-0032), and so do accounts, a name and a password (ADR-0057). You manage
+both in the website's control panel, `https://OWNER.github.io/NAME/admin/`. For
+codes it publishes a signed list of their hashes on the branch `pro-codes`. Apps read that list when someone
 enters a code and, while the panel's switch is on, at every launch. That is
 all codes need, expiry dates included. Device limits, seeing where each code is
 used, and accounts need the Pro server, on your free Cloudflare account or on
@@ -342,15 +342,31 @@ Each time:
    Code** takes it off for apps but keeps it in the list, so **Restore Code**
    can bring it back; **Delete for Good** then deletes it, and the server
    forgets its devices and history.
-7. **Sessions** lists the devices of all codes, with a search and filters (code,
-   system, place, state, last use), and **Activity** how much the codes are used,
-   day by day, and everything that happened.
-8. **Settings › Check Codes at Every Launch**: on, every launch checks the code
-   (for a signed-in device, whether it still is), a removed code or a
-   signed-out device turns Pro off, and a device that can't check keeps Pro
-   for 14 days from its last successful check, never past the code's expiry.
-   Off, apps keep their last answer until the expiry; they read the list at most
-   once a day to see the switch, and send the Pro server nothing.
+7. **Accounts** (with the Pro server) says first who can make one in the app:
+   **With a Code**, **Anyone** or **Only Me**. Below are all of them, with a search
+   (a name or a note), filters and sorting. **New Account…** makes one: its name,
+   whether it has Pro (for good, until a day, or not yet), its device limit and a
+   note. The panel makes the password and shows it once, with **Copy the Words to
+   Send** in four languages: what to install, where to sign in, the name and the
+   password. Jellyfesh then asks the person to choose their own. Your server
+   never gets a password, only a key made from it.
+8. **An account's page** turns Pro on and off with one switch, and changes until
+   when it has it, its device limit and its note. It lists its sessions as a code's
+   page does, and the code joined to it, which leads to the code's page and back.
+   **New Password…** makes another one, **Block Sign-In** keeps everybody out until
+   **Allow Sign-In**, and **Delete Account…** deletes it with its records. What you
+   change here holds at the device's next check, without GitHub in between. A code
+   that is joined to an account goes on working by itself: to end that too, remove
+   the code.
+9. **Sessions** lists the devices of all codes and accounts, with a search and
+   filters (code or account, system, place, state, last use), and **Activity** how
+   much they are used, day by day, and everything that happened.
+10. **Settings › Check Codes at Every Launch**: on, every launch checks the code
+    (for a signed-in device, whether it still is), a removed code or a
+    signed-out device turns Pro off, and a device that can't check keeps Pro
+    for 14 days from its last successful check, never past the code's expiry.
+    Off, apps keep their last answer until the expiry; they read the list at most
+    once a day to see the switch, and send the Pro server nothing.
 
 **Codes made before v0.1.1** have no lock: they work, but no device limit can
 apply, since the server can't tell their holder from someone who only read the
@@ -425,7 +441,7 @@ Preview and accepting no Pro codes.
 | `JF_PRO_PREVIEW` | `1` turns Pro Preview on; anything else, or nothing, leaves it off | `release.yml` from the tag: `0` for a full release, `1` for a pushed pre-release tag, else the **Pro Preview** box; `web.yml` from the variable `JF_PRO_PREVIEW`, else `0` once there is a full release and `1` before | every Rust build (the core), with `option_env!` |
 | `JF_LICENCE_PUBLIC_KEYS` | `id:hex,id:hex` | the variable of the same name | every Rust build (`core/jf-licence`), and the website's control panel (`admin/config.json`) |
 | `JF_PRO_CODES_URL` | an `https://` address | `release.yml` and `web.yml`'s deploy, from the variable of the same name, else this repository's `pro-codes` branch | every Rust build (`core/jf-licence`; outside GitHub Actions, the default is `ZodiaCALs/Jellyfesh`'s list), the Flatpak manifest, and the control panel |
-| `JF_PRO_SERVER_URL` | an `https://` origin (`http://` only for 127.0.0.1 and localhost, in tests) | `release.yml` and `web.yml`'s deploy, from the variable of the same name; nothing without it, and the server the signed list names wins over it (ADR-0054) | every Rust build (`core/jf-licence`), the Flatpak manifest, the control panel (`admin/config.json`, and its `connect-src` when the server isn't at `workers.dev`), and the installers' guides (`release.yml` runs `tools/release/install_guide.py --pro-server` when it is set, so they say a code signs the device in with the server) |
+| `JF_PRO_SERVER_URL` | an `https://` origin (`http://` only for 127.0.0.1 and localhost, in tests) | `release.yml` and `web.yml`'s deploy, from the variable of the same name; nothing without it, and the server the signed list names wins over it (ADR-0054) | every Rust build (`core/jf-licence`), the Flatpak manifest, the control panel (`admin/config.json`), and the installers' guides (`release.yml` runs `tools/release/install_guide.py --pro-server` when it is set, so they say a code signs the device in with the server) |
 | `JF_PRO_SERVER_KEYS` | `id:hex,id:hex` | the same | every Rust build (`core/jf-licence`) and the Flatpak manifest; with `JF_PRO_SERVER_URL`, both or neither |
 | `PLAY_LICENSE_KEY` | Play's base64 public key | the secret or variable of the same name | the Android build (`BuildConfig.PLAY_LICENSE_KEY`) |
 | `GGML_NATIVE` | `OFF` | `release.yml`, the build scripts, the Flatpak manifest | whisper.cpp's build: code for every CPU of the architecture, never the build machine's alone |
