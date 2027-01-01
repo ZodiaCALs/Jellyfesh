@@ -17,12 +17,13 @@ CREATE TABLE accounts (
   blocked INTEGER NOT NULL DEFAULT 0, -- 1: the owner blocked its sign-in
   note TEXT,                          -- the owner's, sealed with their key: this server can't read it
   made_ms INTEGER NOT NULL,
-  last_ms INTEGER                     -- the day it was last used (its devices know the minute)
+  last_ms INTEGER                     -- its first use on the last day it was used, or a later sign-in
+                                      -- (its devices know each check)
 );
 
 -- What is counted against guessing and filling, for a day: wrong passwords, and accounts made.
 CREATE TABLE tries (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  id INTEGER PRIMARY KEY,
   at_ms INTEGER NOT NULL,
   kind TEXT NOT NULL CHECK (kind IN ('password', 'account')),
   name TEXT NOT NULL,                 -- a hash of the name tried (people type passwords there too)

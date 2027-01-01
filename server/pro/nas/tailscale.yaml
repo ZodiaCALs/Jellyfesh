@@ -1,7 +1,7 @@
 # The Jellyfesh Pro server on your NAS, with a free tunnel: Tailscale Funnel.
 # The guide says every step: https://github.com/ZodiaCALs/Jellyfesh/blob/main/docs/pro-server.md
 #
-# 1. Put your Tailscale key in place of tskey-auth-... below.
+# 1. Put your Tailscale key after TS_AUTHKEY below.
 # 2. Make a folder named data beside this file, if your NAS doesn't do so by itself.
 # 3. Start it. The server's address is https://jellyfesh-pro.NAME.ts.net, with your tailnet's name.
 

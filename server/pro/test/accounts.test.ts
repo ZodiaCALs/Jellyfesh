@@ -678,6 +678,14 @@ describe('the owner’s panel', () => {
       ['pro_on', { to: null }],
       ['account_added', { name: '山田太郎' }],
     ]);
+    // No limit is only what the owner says it is.
+    const limits = async (fields: object) => {
+      const added = nonce() + nonce();
+      await admin({ op: 'account_add', id: added, name: `name${added}`.slice(0, 40), key, ...fields });
+      return (await rows('SELECT devices, pro FROM accounts WHERE id = ?1', added))[0];
+    };
+    expect(await limits({})).toEqual({ devices: DEVICES, pro: 0 });
+    expect(await limits({ devices: null })).toEqual({ devices: null, pro: 0 });
   });
 
   it('lists every account with what the owner gave it, its devices and its last use', async () => {

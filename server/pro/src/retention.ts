@@ -17,7 +17,7 @@
 // Deleting a code in the control panel deletes its devices, its history and its counts at once (the
 // `forget` admin operation), and so does deleting an account, there or in an app.
 
-import { type Account, deleteAccount, rightOf } from './accounts';
+import { type Account, rightOf } from './accounts';
 import { DAY_MS, utcDay } from './days';
 import type { List } from './protocol';
 
@@ -52,10 +52,12 @@ export async function sweep(db: D1Database, now: number, list: List | null = nul
   }
   await db.batch(statements);
   const { results } = await db
-    .prepare('SELECT * FROM accounts WHERE COALESCE(last_ms, made_ms) < ?1')
+    .prepare('SELECT id, pro, pro_until_ms, devices, code FROM accounts WHERE COALESCE(last_ms, made_ms) < ?1')
     .bind(now - KEEP_UNUSED_ACCOUNTS_MS)
     .all<Account>();
-  for (const account of results) {
-    if (!rightOf(account, list, now).pro && (account.code === null || list)) await deleteAccount(db, account);
-  }
+  const unused = results.filter((account) => !rightOf(account, list, now).pro && (account.code === null || list)).map((account) => account.id);
+  if (unused.length === 0) return;
+  // However many they are, in one go: Cloudflare counts the queries of a run.
+  const among = (table: string, column: string) => db.prepare(`DELETE FROM ${table} WHERE ${column} IN (SELECT value FROM json_each(?1))`).bind(JSON.stringify(unused));
+  await db.batch([among('devices', 'hash'), among('events', 'hash'), among('daily', 'hash'), among('accounts', 'id')]);
 }

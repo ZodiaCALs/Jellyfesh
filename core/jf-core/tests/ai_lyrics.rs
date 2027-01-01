@@ -3,7 +3,8 @@
 //! downloaded from a local server and verified by their SHA-1 like a real one) and online (a
 //! local server answers with invented words), consent, the job queue, cancelling, made lyrics
 //! shown and deleted, automatic lyrics, and the songs of a source whose terms keep them out of
-//! AI, refused (ADR-0035). The songs are generated tones.
+//! AI, refused (ADR-0035). The list of models is the choice: one that is not here is downloaded
+//! first, over a restart too, and the one in use goes on meanwhile. The songs are generated tones.
 
 mod common;
 
@@ -14,8 +15,8 @@ use std::time::Duration;
 
 use common::*;
 use jf_core::{
-    AiLyricsMode, AiLyricsNeed, Command, Config, Event, LyricsJobStage, LyricsSource, ProConfig, SecretStore,
-    SongRef, SourceTrack, SpeechModelStatus, TrackRef,
+    AiLyricsMode, AiLyricsNeed, Command, Config, Device, Event, LyricsJobStage, LyricsSource, ModelNote,
+    ProConfig, SecretStore, SongRef, SourceTrack, SpeechModelState, SpeechModelStatus, TrackRef,
 };
 use jf_speech::{ModelInfo, ModelStore, Options, Recognizer, Segment, SpeechError, Transcript, Word};
 use serde_json::json;
@@ -55,13 +56,21 @@ fn models() -> &'static [ModelInfo] {
         file,
         url: "http://test.invalid/model.bin",
         approx_bytes: MODEL_BYTES.len() as u64,
-        sha1: MODEL_SHA1,
+        sha1: Some(MODEL_SHA1),
         sha256: None,
         multilingual: true,
+        note: ModelNote::Quick,
+        memory_bytes: 400_000_000,
+        work_seconds: 60,
     };
     Box::leak(Box::new([
         model("tiny", "Tiny", "test-tiny.bin"),
         model("base", "Base", "test-base.bin"),
+        ModelInfo {
+            note: ModelNote::MostExact,
+            memory_bytes: 4_000_000_000,
+            ..model("large", "Large", "test-large.bin")
+        },
     ]))
 }
 
@@ -575,4 +584,319 @@ fn songs_whose_source_forbids_ai_are_refused() {
     );
     assert!(env.core.snapshot().ai_lyrics.jobs.is_empty(), "nothing was made");
     assert_eq!(hears.calls.load(Ordering::SeqCst), 0);
+}
+
+/// The maker with a setting the app's list of models chooses (plugin API 1.8).
+fn install_choosing_maker(env: &Env) {
+    let manifest = maker_manifest().replace("api_version = \"1.2\"", "api_version = \"1.8\"");
+    let schema = MAKER_SCHEMA.replace(
+        r#""model": { "type": "string", "default": "base" }"#,
+        r#""model": { "type": "string", "format": "speech-model", "default": "base" }"#,
+    );
+    assert!(schema.contains("speech-model"));
+    env.install_with_schema("maker", &manifest, MAKER, &schema);
+}
+
+fn row(env: &Env, id: &str) -> SpeechModelState {
+    let models = env.core.snapshot().ai_lyrics.models.clone();
+    models
+        .into_iter()
+        .find(|m| m.id == id)
+        .unwrap_or_else(|| panic!("{id} is not listed"))
+}
+
+/// The ids with the round mark, and those used once they are here.
+fn marks(env: &Env) -> (Vec<String>, Vec<String>) {
+    let models = env.core.snapshot().ai_lyrics.models.clone();
+    let ids = |mark: fn(&SpeechModelState) -> bool| {
+        models
+            .iter()
+            .filter(|m| mark(m))
+            .map(|m| m.id.clone())
+            .collect::<Vec<_>>()
+    };
+    (ids(|m| m.in_use), ids(|m| m.next))
+}
+
+/// The model the plugin's settings name, as the apps get them.
+fn setting(env: &Env) -> String {
+    let settings: serde_json::Value = serde_json::from_str(&env.summary(MAKER).settings_json).unwrap();
+    settings["model"].as_str().unwrap().to_owned()
+}
+
+fn ready(env: &Env, id: &str) -> bool {
+    row(env, id).state == SpeechModelStatus::Ready
+}
+
+/// The models' server, which holds its answers for the large one while the switch is on.
+fn holding_server(hold: Arc<AtomicBool>) -> TestServer {
+    TestServer::start(move |req| {
+        if !req.path().starts_with("/models/") {
+            return Response::new(404, "");
+        }
+        while req.path().contains("large") && hold.load(Ordering::SeqCst) {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        Response::ranged(req, MODEL_BYTES, "application/octet-stream")
+    })
+}
+
+#[test]
+fn a_model_is_chosen_in_the_list_and_the_old_one_works_until_it_is_here() {
+    let hold = Arc::new(AtomicBool::new(true));
+    let server = holding_server(hold.clone());
+    let hears = Arc::new(Hears::default());
+    let env = ai_env(&server, hears.clone());
+    install_choosing_maker(&env);
+    // No settings form shows it: the list is the choice.
+    let schema: serde_json::Value = serde_json::from_str(&env.summary(MAKER).settings_schema_json).unwrap();
+    assert!(schema["properties"].get("model").is_none() && schema["properties"].get("mode").is_some());
+    assert_eq!(setting(&env), "base");
+    assert!(until(
+        Duration::from_secs(20),
+        || matches!(need(&env), AiLyricsNeed::Model { id, .. } if id == "base")
+    ));
+    assert_eq!(marks(&env), (vec!["base".to_owned()], vec![]));
+
+    // Nothing is here: the one chosen is the one needed, and its download begins.
+    env.run(
+        Command::ChooseSpeechModel { id: "tiny".into() },
+        |e| matches!(e, Event::AiLyrics(a) if a.need == AiLyricsNeed::Nothing),
+    );
+    assert_eq!(
+        (setting(&env), marks(&env)),
+        ("tiny".into(), (vec!["tiny".into()], vec![]))
+    );
+    assert!(ready(&env, "tiny"));
+
+    // Another, larger: Tiny goes on making lyrics while it downloads.
+    env.run(
+        Command::ChooseSpeechModel { id: "large".into() },
+        |e| matches!(e, Event::AiLyrics(a) if a.models.iter().any(|m| m.next)),
+    );
+    assert!(matches!(
+        row(&env, "large").state,
+        SpeechModelStatus::Downloading { .. }
+    ));
+    assert_eq!(
+        (setting(&env), marks(&env)),
+        ("tiny".into(), (vec!["tiny".into()], vec!["large".into()]))
+    );
+    // (With `tiny` the test plugin makes them by itself.)
+    env.core.send(Command::PlayTracks {
+        tracks: vec![TrackRef::File(tone(&env, "invented-tone.wav"))],
+        start: 0,
+    });
+    wait_for(
+        &env.events,
+        Duration::from_secs(60),
+        |e| matches!(e, Event::Lyrics(l) if matches!(l.source, Some(LyricsSource::Made { .. }))),
+    );
+    assert_eq!(hears.calls.load(Ordering::SeqCst), 1);
+
+    // Here at last: it is used from now on.
+    hold.store(false, Ordering::SeqCst);
+    assert!(until(Duration::from_secs(20), || marks(&env)
+        == (vec!["large".into()], vec![])));
+    assert!(until(Duration::from_secs(20), || setting(&env) == "large"));
+    assert!(until(Duration::from_secs(20), || need(&env) == AiLyricsNeed::Nothing));
+
+    // Settings sent by a form, which does not know the model, leave it as it is.
+    env.settings(
+        MAKER,
+        json!({ "mode": "on-device", "other_url": "https://elsewhere.invalid" }),
+    );
+    assert_eq!(setting(&env), "large");
+
+    // Kept over a restart.
+    let env = env.restart_with(|c| {
+        c.pro = ProConfig {
+            preview: true,
+            ..no_pro()
+        };
+        c.speech = Some(Arc::new(Hears::default()) as Arc<dyn Recognizer>);
+        c.speech_store = Some(ModelStore::with_models(
+            c.data_dir.join("speech-models"),
+            "http://127.0.0.1:9/models",
+            models(),
+        ));
+        c.update_url = "http://127.0.0.1:9/releases".into();
+    });
+    assert!(until(Duration::from_secs(20), || need(&env) == AiLyricsNeed::Nothing));
+    assert_eq!(
+        (setting(&env), marks(&env)),
+        ("large".into(), (vec!["large".into()], vec![]))
+    );
+
+    // Deleted while in use: the one that is left works on.
+    env.run(
+        Command::DeleteSpeechModel { id: "large".into() },
+        |e| matches!(e, Event::AiLyrics(a) if a.models.iter().any(|m| m.id == "tiny" && m.in_use)),
+    );
+    assert!(until(Duration::from_secs(20), || setting(&env) == "tiny"));
+    assert!(until(Duration::from_secs(20), || need(&env) == AiLyricsNeed::Nothing));
+    // The last one deleted: it is what is needed again.
+    env.run(Command::DeleteSpeechModel { id: "tiny".into() }, |e| {
+        matches!(e, Event::AiLyrics(a) if matches!(&a.need, AiLyricsNeed::Model { id, .. } if id == "tiny"))
+    });
+    assert_eq!(
+        env.fails(Command::ChooseSpeechModel { id: "huge".into() }),
+        "there is no model \"huge\""
+    );
+}
+
+#[test]
+fn a_choice_waits_over_a_restart_and_goes_on_where_the_download_stopped() {
+    let hold = Arc::new(AtomicBool::new(true));
+    let server = holding_server(hold.clone());
+    let env = ai_env(&server, Arc::new(Hears::default()));
+    install_choosing_maker(&env);
+    env.run(
+        Command::ChooseSpeechModel { id: "base".into() },
+        |e| matches!(e, Event::AiLyrics(a) if a.models.iter().any(|m| m.id == "base" && m.state == SpeechModelStatus::Ready)),
+    );
+    let chosen =
+        |e: &Event| matches!(e, Event::AiLyrics(a) if a.models.iter().any(|m| m.id == "large" && m.next));
+    env.run(Command::ChooseSpeechModel { id: "large".into() }, chosen);
+    // Cancelled, the choice is taken back; the one in use stays.
+    env.run(
+        Command::CancelSpeechModelDownload { id: "large".into() },
+        |e| matches!(e, Event::AiLyrics(a) if a.models.iter().all(|m| !m.next)),
+    );
+    hold.store(false, Ordering::SeqCst);
+    assert!(until(Duration::from_secs(20), || row(&env, "large").state
+        == SpeechModelStatus::NotDownloaded));
+    assert_eq!(marks(&env), (vec!["base".into()], vec![]));
+    hold.store(true, Ordering::SeqCst);
+    env.run(Command::ChooseSpeechModel { id: "large".into() }, chosen);
+
+    // The app is closed meanwhile, with a part of the file there.
+    let half = MODEL_BYTES.len() / 2;
+    let part = env.dir.path().join("data/speech-models/test-large.bin.part");
+    let base = format!("{}/models", server.url());
+    let again = move |c: &mut Config| {
+        // The core that ended stopped its download, which had brought nothing yet.
+        hold.store(false, Ordering::SeqCst);
+        assert!(until(Duration::from_secs(20), || !part.exists()));
+        std::fs::write(&part, &MODEL_BYTES[..half]).unwrap();
+        c.pro = ProConfig {
+            preview: true,
+            ..no_pro()
+        };
+        c.speech = Some(Arc::new(Hears::default()) as Arc<dyn Recognizer>);
+        c.speech_store = Some(ModelStore::with_models(
+            c.data_dir.join("speech-models"),
+            &base,
+            models(),
+        ));
+        c.update_url = "http://127.0.0.1:9/releases".into();
+    };
+    let env = env.restart_with(again);
+    assert!(until(Duration::from_secs(20), || ready(&env, "base")));
+    // Nothing downloads by itself, and nothing is forgotten.
+    let large = row(&env, "large");
+    assert_eq!(
+        (large.state, large.kept_bytes, large.next),
+        (SpeechModelStatus::NotDownloaded, half as u64, true)
+    );
+    assert_eq!(setting(&env), "base");
+    let asked = server.count("/models/test-large.bin");
+    env.run(
+        Command::DownloadSpeechModel { id: "large".into() },
+        |e| matches!(e, Event::AiLyrics(a) if a.models.iter().any(|m| m.id == "large" && m.in_use)),
+    );
+    let requests = server.with_path("/models/test-large.bin");
+    assert_eq!(requests.len(), asked + 1);
+    assert_eq!(
+        requests.last().unwrap().header("range"),
+        Some(format!("bytes={half}-").as_str()),
+        "the rest alone"
+    );
+    assert!(until(Duration::from_secs(20), || setting(&env) == "large"));
+    assert_eq!(row(&env, "large").kept_bytes, 0);
+}
+
+#[test]
+fn settings_from_before_and_what_a_device_is_offered() {
+    let server = model_server();
+    let env = ai_env(&server, Arc::new(Hears::default()));
+    install_choosing_maker(&env);
+    env.run(
+        Command::ChooseSpeechModel { id: "base".into() },
+        |e| matches!(e, Event::AiLyrics(a) if a.models.iter().any(|m| m.id == "base" && m.state == SpeechModelStatus::Ready)),
+    );
+    let base = row(&env, "base");
+    assert_eq!(
+        (base.note, base.memory_bytes, base.languages, base.language),
+        (Some(ModelNote::Quick), 400_000_000, 99, None)
+    );
+    // The earlier version's form could name a model without downloading it: the one that is here
+    // works, and the one named is wished for.
+    env.run(
+        Command::SetPluginSettings {
+            id: MAKER.into(),
+            settings_json: json!({ "mode": "on-device", "model": "large" }).to_string(),
+        },
+        |e| matches!(e, Event::AiLyrics(a) if a.models.iter().any(|m| m.id == "large" && m.next)),
+    );
+    assert!(until(Duration::from_secs(20), || setting(&env) == "base"));
+    assert!(until(Duration::from_secs(20), || need(&env) == AiLyricsNeed::Nothing));
+    assert_eq!(
+        server.count("/models/test-large.bin"),
+        0,
+        "nobody asked for a download"
+    );
+
+    // On a phone with little memory the largest is not offered, unless it is chosen.
+    let phone = |c: &mut Config| {
+        c.pro = ProConfig {
+            preview: true,
+            ..no_pro()
+        };
+        c.speech = Some(Arc::new(Hears::default()) as Arc<dyn Recognizer>);
+        c.speech_store = Some(ModelStore::with_models(
+            c.data_dir.join("speech-models"),
+            "http://127.0.0.1:9/models",
+            models(),
+        ));
+        c.update_url = "http://127.0.0.1:9/releases".into();
+        c.computer = Some(Device {
+            memory_bytes: Some(6_000_000_000),
+            cores: 8,
+            phone: true,
+        });
+    };
+    let listed = |env: &Env| {
+        let models = env.core.snapshot().ai_lyrics.models.clone();
+        models.into_iter().map(|m| m.id).collect::<Vec<_>>()
+    };
+    let env = env.restart_with(phone);
+    assert!(until(Duration::from_secs(20), || ready(&env, "base")));
+    assert_eq!(listed(&env), ["tiny", "base", "large"], "it is wished for");
+    env.run(
+        Command::DeleteSpeechModel { id: "large".into() },
+        |e| matches!(e, Event::AiLyrics(a) if a.models.len() == 2),
+    );
+    assert_eq!(listed(&env), ["tiny", "base"]);
+    let recommended: Vec<String> = env
+        .core
+        .snapshot()
+        .ai_lyrics
+        .models
+        .iter()
+        .filter(|m| m.recommended)
+        .map(|m| m.id.clone())
+        .collect();
+    assert_eq!(recommended, ["base"]);
+
+    // A build that cannot recognise offers none, and the plugin says so instead of asking for one.
+    let env = env.restart_with(|c| {
+        phone(c);
+        c.speech = None;
+    });
+    assert!(until(Duration::from_secs(20), || matches!(
+        need(&env),
+        AiLyricsNeed::Unavailable { .. }
+    )));
+    assert!(listed(&env).is_empty());
 }
