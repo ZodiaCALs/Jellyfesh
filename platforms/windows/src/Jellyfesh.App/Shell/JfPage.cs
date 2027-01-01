@@ -1,8 +1,11 @@
+using System.ComponentModel;
+using Jellyfesh.Drawing;
 using Jellyfesh.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
 
@@ -12,10 +15,28 @@ namespace Jellyfesh.App.Shell;
 /// A page whose view model listens to the core only while the page is shown (PageViewModel's
 /// Activate and Deactivate), so hidden pages cost nothing; a library change while hidden reloads
 /// on return. The focus can be on the page itself, as it opens (<see cref="TakeFocus"/>): a screen
-/// reader then says its title.
+/// reader then says its title. What scrolls in it goes up to the window's edge, and its bar stands clear
+/// of that (<see cref="PlaceScrollBars"/>).
 /// </summary>
 public partial class JfPage : Page
 {
+    public JfPage()
+    {
+        Loaded += (_, _) =>
+        {
+            AppHost.Metrics.PropertyChanged -= OnMeasuresChanged;
+            AppHost.Metrics.PropertyChanged += OnMeasuresChanged;
+            PlaceScrollBars();
+        };
+        Unloaded += (_, _) =>
+        {
+            if (!IsLoaded)
+            {
+                AppHost.Metrics.PropertyChanged -= OnMeasuresChanged;
+            }
+        };
+    }
+
     /// <summary>The page's view model, set by the derived page before it is shown.</summary>
     protected PageViewModel? PageModel { get; set; }
 
@@ -68,6 +89,28 @@ public partial class JfPage : Page
     {
         PageModel?.Deactivate();
         base.OnNavigatedFrom(e);
+    }
+
+    private void OnMeasuresChanged(object? sender, PropertyChangedEventArgs e) => PlaceScrollBars();
+
+    /// <summary>
+    /// The scroll bar of what reaches the window's edge: beside the strip the window is sized by, and ending above
+    /// the floating player and the window's round corner.
+    /// </summary>
+    private void PlaceScrollBars()
+    {
+        foreach (var view in Visuals.All<ScrollViewer>(this))
+        {
+            if (view.VerticalScrollMode == ScrollMode.Disabled
+                || Visuals.All<ScrollBar>(view).LastOrDefault(bar => bar.Orientation == Orientation.Vertical) is not { } bar)
+            {
+                continue;
+            }
+
+            // The pages end at the window's right edge and bottom; a list may end a little before the edge.
+            var beside = ActualWidth - view.TransformToVisual(this).TransformPoint(new Windows.Foundation.Point(view.ActualWidth, 0)).X;
+            bar.Margin = new Thickness(0, 0, Math.Max(0, WindowOutline.Grip + 2 - beside), Math.Max(Layout.Layout.Floor, 24));
+        }
     }
 
     /// <summary>The page for screen readers: a part of the window, named by its title, the heading of the first level that each page has.</summary>

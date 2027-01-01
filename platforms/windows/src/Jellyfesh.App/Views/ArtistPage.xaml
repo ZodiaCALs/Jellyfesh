@@ -14,7 +14,7 @@
         AutomationProperties.Name="Songs"
         IsItemClickEnabled="True"
         ItemClick="OnSongClick"
-        ItemContainerStyle="{StaticResource JfTrackRowStyle}"
+        ItemContainerStyle="{StaticResource JfPageRowStyle}"
         ItemTemplate="{StaticResource TrackRowTemplate}"
         ItemsSource="{x:Bind ViewModel.Songs}"
         SelectionMode="None">

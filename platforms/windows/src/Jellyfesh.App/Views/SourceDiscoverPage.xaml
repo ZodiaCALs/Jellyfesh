@@ -34,7 +34,7 @@
             <Button x:Uid="Discover_Browse" Grid.Column="1" VerticalAlignment="Center" Command="{x:Bind ViewModel.BrowseCommand}" Content="Browse" Style="{StaticResource JfPagePillStyle}" />
         </Grid>
 
-        <ScrollViewer Grid.Row="1">
+        <ScrollViewer Grid.Row="1" Margin="{x:Bind Layout.Bleed, Mode=OneWay}">
             <StackPanel Padding="{x:Bind Layout.EndPadding, Mode=OneWay}" Spacing="28">
                 <!-- While loading: placeholders the shape of two shelves. -->
                 <StackPanel Spacing="12" Visibility="{x:Bind shell:Bind.Visible(ViewModel.IsLoading), Mode=OneWay}" AutomationProperties.AccessibilityView="Raw">
@@ -104,7 +104,7 @@
                                     AutomationProperties.Name="{x:Bind Title}"
                                     IsItemClickEnabled="True"
                                     ItemClick="OnShelfItemClick"
-                                    ItemContainerStyle="{StaticResource JfTrackRowStyle}"
+                                    ItemContainerStyle="{StaticResource JfPageRowStyle}"
                                     ItemTemplateSelector="{StaticResource ChartRows}"
                                     ItemsSource="{x:Bind Items}"
                                     Loaded="OnShelfListLoaded"

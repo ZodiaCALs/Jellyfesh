@@ -31,7 +31,7 @@
         and Go to Artist). The heart shows on every song row once the row knows it (Controls/RowHeartButton).
     -->
     <DataTemplate x:Key="TrackRowTemplate" x:DataType="vm:TrackItem">
-        <controls:SongRow Height="{ThemeResource JfRowHeight}" ColumnSpacing="12" Background="Transparent"
+        <controls:SongRow Height="{ThemeResource JfRowHeight}" Padding="8,0" ColumnSpacing="12" Background="Transparent"
               Opacity="{x:Bind shell:Bind.Dim(IsMissing), Mode=OneWay}"
               ShowsAlbum="{x:Bind AlbumShown, Mode=OneWay}"
               AutomationProperties.Name="{x:Bind AccessibleName, Mode=OneWay}">
@@ -138,7 +138,7 @@
 
     <!-- An album as a row (Search's library results, as in the other apps): its cover, title and artist. -->
     <DataTemplate x:Key="AlbumRowTemplate" x:DataType="vm:AlbumItem">
-        <Grid Height="{ThemeResource JfRowHeight}" ColumnSpacing="12" Background="Transparent"
+        <Grid Height="{ThemeResource JfRowHeight}" Padding="8,0" ColumnSpacing="12" Background="Transparent"
               AutomationProperties.Name="{x:Bind AccessibleName, Mode=OneWay}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="40" />
@@ -205,7 +205,7 @@
 
     <!-- The Artists page is a list (docs/ui.md): a round monogram, the name and the song count. -->
     <DataTemplate x:Key="ArtistRowTemplate" x:DataType="vm:ArtistItem">
-        <Grid Height="{ThemeResource JfRowHeight}" ColumnSpacing="12" Background="Transparent"
+        <Grid Height="{ThemeResource JfRowHeight}" Padding="8,0" ColumnSpacing="12" Background="Transparent"
               AutomationProperties.Name="{x:Bind AccessibleName, Mode=OneWay}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="40" />
@@ -227,7 +227,7 @@
 
     <!-- The Playlists page is a list (docs/parity.md V3): the cover or the playlist glyph, the name and "12 songs, 48 min". -->
     <DataTemplate x:Key="PlaylistRowTemplate" x:DataType="vm:PlaylistItem">
-        <Grid Height="{ThemeResource JfRowHeight}" ColumnSpacing="12" Background="Transparent" AutomationProperties.Name="{x:Bind Name}">
+        <Grid Height="{ThemeResource JfRowHeight}" Padding="8,0" ColumnSpacing="12" Background="Transparent" AutomationProperties.Name="{x:Bind Name}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="40" />
                 <ColumnDefinition Width="*" />
@@ -246,7 +246,7 @@
     </DataTemplate>
 
     <DataTemplate x:Key="QueueRowTemplate" x:DataType="vm:QueueEntryItem">
-        <Grid Height="{ThemeResource JfRowHeight}" ColumnSpacing="12" Background="Transparent"
+        <Grid Height="{ThemeResource JfRowHeight}" Padding="8,0" ColumnSpacing="12" Background="Transparent"
               AutomationProperties.Name="{x:Bind AccessibleName, Mode=OneWay}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="40" />
@@ -296,7 +296,7 @@
 
     <!-- An album, artist, playlist or folder from an online source (search and browse). -->
     <DataTemplate x:Key="SourceEntryTemplate" x:DataType="vm:SourceEntryItem">
-        <Grid Height="{ThemeResource JfRowHeight}" ColumnSpacing="12" Background="Transparent"
+        <Grid Height="{ThemeResource JfRowHeight}" Padding="8,0" ColumnSpacing="12" Background="Transparent"
               AutomationProperties.Name="{x:Bind AccessibleName}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="40" />

@@ -84,12 +84,13 @@ public sealed partial class SongRow : Grid
 
     private void Update(bool force)
     {
-        if (ActualWidth <= 0)
+        var width = ActualWidth - Padding.Left - Padding.Right;
+        if (width <= 0)
         {
             return;
         }
 
-        var columns = SongRowColumns.For(ActualWidth, ShowsAlbum, phone: AppHost.Metrics.Layout.Phone);
+        var columns = SongRowColumns.For(width, ShowsAlbum, phone: AppHost.Metrics.Layout.Phone);
         if (!force && columns == _shown)
         {
             return;

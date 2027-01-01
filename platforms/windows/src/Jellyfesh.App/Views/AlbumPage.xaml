@@ -19,7 +19,7 @@
         AutomationProperties.Name="Tracks"
         IsItemClickEnabled="True"
         ItemClick="OnTrackClick"
-        ItemContainerStyle="{StaticResource JfTrackRowStyle}"
+        ItemContainerStyle="{StaticResource JfPageRowStyle}"
         ItemTemplate="{StaticResource NumberedTrackRowTemplate}"
         ItemsSource="{x:Bind ViewModel.Tracks}"
         SelectionMode="None">
@@ -62,7 +62,7 @@
         </ListView.Header>
         <ListView.Footer>
             <!-- "12 songs, 48 minutes". -->
-            <TextBlock Margin="8,16,0,0" Style="{StaticResource JfCaptionText}" Text="{x:Bind ViewModel.Footer, Mode=OneWay}" />
+            <TextBlock Margin="0,16,0,0" Style="{StaticResource JfCaptionText}" Text="{x:Bind ViewModel.Footer, Mode=OneWay}" />
         </ListView.Footer>
     </ListView>
 </shell:JfPage>

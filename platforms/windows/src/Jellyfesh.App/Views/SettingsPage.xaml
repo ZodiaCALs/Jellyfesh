@@ -333,7 +333,7 @@
             </Border>
         </Grid>
 
-        <ScrollViewer x:Name="Scroller" Grid.Row="2">
+        <ScrollViewer x:Name="Scroller" Grid.Row="2" Margin="{x:Bind Layout.Bleed, Mode=OneWay}">
             <Grid Padding="{x:Bind Layout.EndPadding, Mode=OneWay}">
                 <!-- As wide as the sections' track above, however short a section's words are. -->
                 <Grid.ColumnDefinitions>

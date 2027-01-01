@@ -972,13 +972,20 @@
 
     <!--
         Track rows are 52 px (player tokens). As macOS's rows: the hover fill in r-md corners (the
-        list items' colours are the theme's, ThemeBrushes; no selection pill).
+        list items' colours are the theme's, ThemeBrushes; no selection pill). The fill is the whole item's, and a
+        row's own content stands 8 inside it (the padding of its template), so that the fill of the song that
+        plays is as wide.
     -->
     <Style x:Key="JfTrackRowStyle" TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
         <Setter Property="MinHeight" Value="{ThemeResource JfRowHeight}" />
-        <Setter Property="Padding" Value="8,0" />
+        <Setter Property="Padding" Value="0" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="CornerRadius" Value="{ThemeResource JfRadiusMd}" />
+    </Style>
+
+    <!-- Rows that stand on the page and not on a card: their covers and numbers line up with its title, and the fill goes 8 past both sides. -->
+    <Style x:Key="JfPageRowStyle" TargetType="ListViewItem" BasedOn="{StaticResource JfTrackRowStyle}">
+        <Setter Property="Margin" Value="-8,0" />
     </Style>
 
     <Style x:Key="JfGridTileStyle" TargetType="GridViewItem" BasedOn="{StaticResource DefaultGridViewItemStyle}">

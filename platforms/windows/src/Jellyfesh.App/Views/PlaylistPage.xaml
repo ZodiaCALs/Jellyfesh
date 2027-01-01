@@ -10,40 +10,11 @@
     xmlns:controls="using:Jellyfesh.App.Controls"
     xmlns:shell="using:Jellyfesh.App.Shell">
 
-    <Grid Padding="{x:Bind Layout.PagePadding, Mode=OneWay}" RowSpacing="16">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
-        <StackPanel Spacing="6">
-            <TextBlock AutomationProperties.HeadingLevel="Level1" Style="{StaticResource JfHeaderTitleText}" Text="{x:Bind ViewModel.Name, Mode=OneWay}" />
-            <TextBlock Style="{StaticResource JfCaptionText}" Text="{x:Bind ViewModel.Summary, Mode=OneWay}" />
-            <StackPanel Margin="0,10,0,0" Orientation="Horizontal" Spacing="8">
-                <Button x:Uid="Action_PlayButton" Command="{x:Bind ViewModel.PlayCommand}" Content="Play" ContentTemplate="{StaticResource JfPlayWords}" IsEnabled="{x:Bind shell:Bind.Not(ViewModel.IsEmpty), Mode=OneWay}" Style="{StaticResource JfAccentPillStyle}" />
-                <Button x:Uid="Action_ShuffleButton" Command="{x:Bind ViewModel.ShuffleCommand}" Content="Shuffle" ContentTemplate="{StaticResource JfShuffleWords}" IsEnabled="{x:Bind shell:Bind.Not(ViewModel.IsEmpty), Mode=OneWay}" Style="{StaticResource JfPagePillStyle}" />
-                <Button x:Uid="More_Button" AutomationProperties.Name="More" Style="{StaticResource JfPageCircleStyle}" ToolTipService.ToolTip="More">
-                    <controls:StrokeIcon Data="{StaticResource IconMore}" />
-                    <Button.Flyout>
-                        <MenuFlyout Opening="OnMoreOpening" Placement="BottomEdgeAlignedLeft">
-                            <MenuFlyoutItem x:Uid="More_PlayNext" Command="{x:Bind ViewModel.PlayNextCommand}" Text="Play Next" />
-                            <MenuFlyoutItem x:Uid="More_PlayLast" Command="{x:Bind ViewModel.PlayLastCommand}" Text="Play Last" />
-                            <MenuFlyoutSubItem x:Name="AddToPlaylistItem" x:Uid="More_AddToPlaylist" Text="Add to Playlist…" />
-                            <MenuFlyoutSeparator />
-                            <MenuFlyoutItem x:Uid="More_Rename" Command="{x:Bind ViewModel.RenameCommand}" Text="Rename…" />
-                            <MenuFlyoutItem x:Uid="More_Export" Command="{x:Bind ViewModel.ExportCommand}" Text="Export Playlist…" />
-                            <!-- AI Sorting (v0.0.10): shown while the core offers it. -->
-                            <MenuFlyoutItem x:Name="SortItem" x:Uid="More_Sort" Click="OnSortClick" Text="Sort…" />
-                            <MenuFlyoutItem x:Uid="More_Delete" Command="{x:Bind ViewModel.DeleteCommand}" Text="Delete Playlist…" />
-                        </MenuFlyout>
-                    </Button.Flyout>
-                </Button>
-            </StackPanel>
-        </StackPanel>
+    <Grid>
         <ListView
             x:Name="EntryList"
             x:Uid="Playlist_Entries"
-            Grid.Row="1"
-            Padding="{x:Bind Layout.EndPadding, Mode=OneWay}"
+            Padding="{x:Bind Layout.ScrollPadding, Mode=OneWay}"
             AllowDrop="True"
             AutomationProperties.Name="Songs in this playlist"
             CanDragItems="True"
@@ -51,11 +22,38 @@
             DragItemsCompleted="OnDragItemsCompleted"
             IsItemClickEnabled="True"
             ItemClick="OnEntryClick"
-            ItemContainerStyle="{StaticResource JfTrackRowStyle}"
+            ItemContainerStyle="{StaticResource JfPageRowStyle}"
             ItemTemplate="{StaticResource TrackRowTemplate}"
             ItemsSource="{x:Bind ViewModel.Entries.Items, Mode=OneWay}"
             KeyboardAcceleratorPlacementMode="Hidden"
             SelectionMode="Single">
+            <!-- The title scrolls with its songs, as on an album's page and in the other apps. -->
+            <ListView.Header>
+                <StackPanel Margin="0,0,0,16" Spacing="6">
+                    <TextBlock AutomationProperties.HeadingLevel="Level1" Style="{StaticResource JfHeaderTitleText}" Text="{x:Bind ViewModel.Name, Mode=OneWay}" />
+                    <TextBlock Style="{StaticResource JfCaptionText}" Text="{x:Bind ViewModel.Summary, Mode=OneWay}" />
+                    <StackPanel Margin="0,10,0,0" Orientation="Horizontal" Spacing="8">
+                        <Button x:Uid="Action_PlayButton" Command="{x:Bind ViewModel.PlayCommand}" Content="Play" ContentTemplate="{StaticResource JfPlayWords}" IsEnabled="{x:Bind shell:Bind.Not(ViewModel.IsEmpty), Mode=OneWay}" Style="{StaticResource JfAccentPillStyle}" />
+                        <Button x:Uid="Action_ShuffleButton" Command="{x:Bind ViewModel.ShuffleCommand}" Content="Shuffle" ContentTemplate="{StaticResource JfShuffleWords}" IsEnabled="{x:Bind shell:Bind.Not(ViewModel.IsEmpty), Mode=OneWay}" Style="{StaticResource JfPagePillStyle}" />
+                        <Button x:Uid="More_Button" AutomationProperties.Name="More" Style="{StaticResource JfPageCircleStyle}" ToolTipService.ToolTip="More">
+                            <controls:StrokeIcon Data="{StaticResource IconMore}" />
+                            <Button.Flyout>
+                                <MenuFlyout Opening="OnMoreOpening" Placement="BottomEdgeAlignedLeft">
+                                    <MenuFlyoutItem x:Uid="More_PlayNext" Command="{x:Bind ViewModel.PlayNextCommand}" Text="Play Next" />
+                                    <MenuFlyoutItem x:Uid="More_PlayLast" Command="{x:Bind ViewModel.PlayLastCommand}" Text="Play Last" />
+                                    <MenuFlyoutSubItem x:Name="AddToPlaylistItem" x:Uid="More_AddToPlaylist" Text="Add to Playlist…" />
+                                    <MenuFlyoutSeparator />
+                                    <MenuFlyoutItem x:Uid="More_Rename" Command="{x:Bind ViewModel.RenameCommand}" Text="Rename…" />
+                                    <MenuFlyoutItem x:Uid="More_Export" Command="{x:Bind ViewModel.ExportCommand}" Text="Export Playlist…" />
+                                    <!-- AI Sorting (v0.0.10): shown while the core offers it. -->
+                                    <MenuFlyoutItem x:Name="SortItem" x:Uid="More_Sort" Click="OnSortClick" Text="Sort…" />
+                                    <MenuFlyoutItem x:Uid="More_Delete" Command="{x:Bind ViewModel.DeleteCommand}" Text="Delete Playlist…" />
+                                </MenuFlyout>
+                            </Button.Flyout>
+                        </Button>
+                    </StackPanel>
+                </StackPanel>
+            </ListView.Header>
             <ListView.KeyboardAccelerators>
                 <KeyboardAccelerator Key="Up" Modifiers="Menu" Invoked="OnMoveUp" />
                 <KeyboardAccelerator Key="Down" Modifiers="Menu" Invoked="OnMoveDown" />
@@ -63,7 +61,7 @@
             </ListView.KeyboardAccelerators>
         </ListView>
         <!-- An empty playlist (docs/parity.md V5: macOS's words, now every app's). -->
-        <StackPanel Grid.Row="1" MaxWidth="440" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8" Visibility="{x:Bind shell:Bind.VisibleIfButNot(ViewModel.IsEmpty, ViewModel.IsLoading), Mode=OneWay}">
+        <StackPanel MaxWidth="440" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8" Visibility="{x:Bind shell:Bind.VisibleIfButNot(ViewModel.IsEmpty, ViewModel.IsLoading), Mode=OneWay}">
             <TextBlock x:Uid="Playlist_EmptyTitle" HorizontalAlignment="Center" AutomationProperties.HeadingLevel="Level2" Style="{StaticResource JfSectionText}" Text="This Playlist Is Empty" />
             <TextBlock x:Uid="Playlist_Empty" HorizontalAlignment="Center" Style="{StaticResource JfSecondaryBodyText}" Text="Add songs from their menu with Add to Playlist." TextAlignment="Center" />
         </StackPanel>
