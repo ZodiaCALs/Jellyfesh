@@ -156,11 +156,11 @@
       0 0 0 2px var(--jf-glass-edge),
       var(--jf-elevation-shadow-1);
     opacity: 0;
-    scale: 0.5;
+    scale: var(--mv-button);
     pointer-events: none;
     transition:
       opacity var(--jf-motion-dur-1) var(--jf-motion-ease-fluid),
-      scale var(--jf-motion-dur-1) var(--jf-motion-ease-fluid);
+      scale var(--mv-hover);
   }
   .slider:not(.disabled):hover,
   .slider:has(input:focus-visible) {

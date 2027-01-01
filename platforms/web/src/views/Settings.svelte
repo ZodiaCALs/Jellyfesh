@@ -1304,7 +1304,7 @@
     outline-offset: 1px;
     transition:
       outline-color var(--jf-motion-dur-1) var(--jf-motion-ease-fluid),
-      scale var(--jf-motion-dur-1) var(--jf-motion-ease-spring);
+      scale var(--mv-press-up);
   }
   .dot :global(svg) {
     display: none;
@@ -1317,10 +1317,7 @@
     outline-offset: 2px;
   }
   .swatch:active .dot {
-    scale: 0.92;
-  }
-  :global(:root[data-motion='reduced']) .swatch:active .dot {
-    scale: none;
+    scale: var(--mv-press);
   }
   .slider {
     flex: 1 1 240px;
