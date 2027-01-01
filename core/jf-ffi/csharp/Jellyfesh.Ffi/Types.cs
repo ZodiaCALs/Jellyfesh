@@ -779,13 +779,14 @@ public enum BackdropStyle
     Misty,
 }
 
-/// <summary>The size of lyrics on Now Playing.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter<LyricsSize>))]
-public enum LyricsSize
+/// <summary>How much the app moves (Settings › Appearance › Animations; ADR-0056): springs, short and
+/// soft movements, or every change at once.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<Animations>))]
+public enum Animations
 {
-    Small,
-    Medium,
-    Large,
+    Lively,
+    Calm,
+    Off,
 }
 
 /// <summary>How lyrics lines line up on Now Playing.</summary>
@@ -813,6 +814,23 @@ public abstract record HueSource
 }
 
 /// <summary>Everything the person sets in Preferences.</summary>
+/// <param name="LyricsScale">Lyrics Size (ADR-0059): Now Playing's line, translation and romanization sizes
+/// multiply by it. 0.6 to 2.0 in steps of 0.05.</param>
+/// <param name="LyricsFont">The lyrics' font: system, rounded, serif, mono or a family on the device; null is the
+/// app's own. Draw LookSnapshot.LyricsTypeface and LyricsFontFamily.</param>
+/// <param name="LyricsWeight">How heavy the lyrics are (Jellyfesh Pro); null leaves it to the look. Draw
+/// LookSnapshot.LyricsWeight.</param>
+/// <param name="LyricsColour">The colour of the words already sung (Jellyfesh Pro); null leaves it to the look. Draw
+/// LookSnapshot.LyricsHighlight.</param>
+/// <param name="WordByWord">A word lights as it is sung, where the lyrics have times for words; off, the whole line
+/// lights when it begins.</param>
+/// <param name="WordRise">With WordByWord, a word goes up a little as it is sung.</param>
+/// <param name="WordGrow">With WordByWord, a word that is held (LyricTimeline.WordHeld) swells letter by
+/// letter.</param>
+/// <param name="WordEstimate">Lyrics with times for lines only get words spread over each line
+/// (LyricsSnapshot.Estimated).</param>
+/// <param name="Animations">How much the app moves (ADR-0056). Keep a copy beside that of OpeningAnimation, which does
+/// not play while this is Off.</param>
 public sealed record Settings(
     AppearancePref Appearance,
     BackdropStyle Style,
@@ -820,7 +838,7 @@ public sealed record Settings(
     HueSource HueSource,
     bool ReduceEffects,
     float Transparency,
-    LyricsSize LyricsSize,
+    float LyricsScale,
     LyricsAlign LyricsAlign,
     bool ShowTranslation,
     bool ShowRomanization,
@@ -850,6 +868,14 @@ public sealed record Settings(
     Navigation Navigation = Navigation.Sidebar,
     HomeLayout HomeLayout = HomeLayout.Shelves,
     bool LyricsGradual = true,
+    string? LyricsFont = null,
+    LyricsWeight? LyricsWeight = null,
+    LyricsHighlight? LyricsColour = null,
+    bool WordByWord = true,
+    bool WordRise = true,
+    bool WordGrow = true,
+    bool WordEstimate = false,
+    Animations Animations = Animations.Lively,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ProxySettings? Proxy = null);
 
 /// <summary>Which proxy Jellyfesh goes through (Settings.Proxy; docs/proxy.md), for sources, streams,
@@ -1995,7 +2021,8 @@ public sealed record LyricTimeline(
     IReadOnlyList<LyricLineKind> LineKinds,
     IReadOnlyList<uint> PlaceStarts,
     IReadOnlyList<uint> PlaceLines,
-    IReadOnlyList<bool> PlaceCurrent);
+    IReadOnlyList<bool> PlaceCurrent,
+    IReadOnlyList<bool>? WordHeld = null);
 
 /// <summary>Where lyrics came from.</summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
@@ -2022,7 +2049,9 @@ public abstract record LyricsSource
 }
 
 /// <summary>The Lyrics slice for the current track.</summary>
-public sealed record LyricsSnapshot(ulong Uid, LyricDoc? Doc, LyricTimeline? Timeline, LyricsSource? Source);
+/// <param name="Estimated">The words' times are a guess (Settings.WordEstimate; ADR-0059): the lyrics have times for
+/// lines only, and Now Playing › Info still says so.</param>
+public sealed record LyricsSnapshot(ulong Uid, LyricDoc? Doc, LyricTimeline? Timeline, LyricsSource? Source, bool Estimated = false);
 
 // ---- theme ----------------------------------------------------------------------------------
 
@@ -2617,6 +2646,9 @@ public enum MiniPlayerStyle
 /// <param name="Shortcuts">The app's shortcut keys (ADR-0052): every command, in the order to list
 /// them, with the keys it has now. Always filled; Customize's Shortcut Keys change them while Pro is
 /// active.</param>
+/// <param name="LyricsTypeface">The lyrics' typeface (ADR-0059): what Settings.LyricsFont names, else the
+/// interface's. For everyone, Pro or not.</param>
+/// <param name="LyricsFontFamily">The lyrics' font family, the same way; null draws LyricsTypeface.</param>
 public sealed record LookSnapshot(
     ulong Version,
     float CornerScale,
@@ -2640,7 +2672,9 @@ public sealed record LookSnapshot(
     FluidSpec? Fluid = null,
     bool Vinyl = false,
     MiniWindow? MiniWindow = null,
-    IReadOnlyList<Shortcut>? Shortcuts = null);
+    IReadOnlyList<Shortcut>? Shortcuts = null,
+    Typeface LyricsTypeface = Typeface.System,
+    string? LyricsFontFamily = null);
 
 // ---- shortcut keys (ADR-0052) ---------------------------------------------------------------
 
@@ -3276,7 +3310,7 @@ public enum TrialChange
     Backdrop,
     /// <summary>Settings.FluidMotion (Pro with Fluid).</summary>
     FluidMotion,
-    /// <summary>Settings.LyricsSize.</summary>
+    /// <summary>Settings.LyricsScale.</summary>
     LyricsSize,
     /// <summary>Settings.LyricsAlign.</summary>
     LyricsAlign,
@@ -3288,6 +3322,14 @@ public enum TrialChange
     LyricsBar,
     /// <summary>Settings.LyricsGradual.</summary>
     LyricsGradual,
+    /// <summary>Settings.LyricsFont.</summary>
+    LyricsFont,
+    /// <summary>Settings.LyricsWeight (Pro when one is chosen).</summary>
+    LyricsWeight,
+    /// <summary>Settings.LyricsColour (Pro when one is chosen).</summary>
+    LyricsColour,
+    /// <summary>Settings.WordByWord, WordRise, WordGrow and WordEstimate.</summary>
+    WordByWord,
     /// <summary>Settings.Navigation.</summary>
     Navigation,
     /// <summary>Settings.HomeLayout.</summary>

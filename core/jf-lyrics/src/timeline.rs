@@ -152,7 +152,8 @@ impl LyricDoc {
                 tl.word_starts.push(floor);
                 let end = word.end_ms.max(floor);
                 tl.word_ends.push(end);
-                tl.word_held.push(end - floor >= LONG_NOTE_MS && is_short(&word.text));
+                tl.word_held
+                    .push(end - floor >= LONG_NOTE_MS && is_short(&word.text));
             }
             tl.word_offsets.push(tl.word_starts.len() as u32);
         }

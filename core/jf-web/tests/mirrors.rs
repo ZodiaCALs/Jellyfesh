@@ -100,7 +100,7 @@ fn settings_share_the_cores_names_and_defaults() {
         "hue_source",
         "reduce_effects",
         "transparency",
-        "lyrics_size",
+        "lyrics_scale",
         "lyrics_align",
         "show_translation",
         "show_romanization",
@@ -123,6 +123,14 @@ fn settings_share_the_cores_names_and_defaults() {
         "navigation",
         "home_layout",
         "lyrics_gradual",
+        "lyrics_font",
+        "lyrics_weight",
+        "lyrics_colour",
+        "word_by_word",
+        "word_rise",
+        "word_grow",
+        "word_estimate",
+        "animations",
     ];
     for key in shared {
         assert_eq!(ours[key], core[key], "{key}");
@@ -154,7 +162,13 @@ fn settings_share_the_cores_names_and_defaults() {
     let core_settings = jf_core::Settings {
         style: jf_core::BackdropStyle::Misty,
         transparency: 0.2,
-        lyrics_size: jf_core::LyricsSize::Large,
+        lyrics_scale: 1.35,
+        lyrics_font: Some("Inter".into()),
+        lyrics_weight: Some(jf_core::LyricsWeight::Semibold),
+        lyrics_colour: Some(jf_core::LyricsHighlight::Custom { rgb: 0x12_34_56 }),
+        word_by_word: false,
+        word_estimate: true,
+        animations: jf_core::Animations::Calm,
         lyrics_align: jf_core::LyricsAlign::Center,
         crossfade: jf_core::CrossfadeSettings {
             enabled: true,
@@ -213,7 +227,24 @@ fn settings_share_the_cores_names_and_defaults() {
         assert_eq!(as_json(&ours), as_json(&core));
     }
     assert_eq!(as_json(&loaded)["style"], "misty");
-    assert_eq!(as_json(&loaded)["lyrics_size"], "large");
+    for key in [
+        "lyrics_scale",
+        "lyrics_font",
+        "lyrics_weight",
+        "lyrics_colour",
+        "word_by_word",
+        "word_estimate",
+        "animations",
+    ] {
+        assert_eq!(as_json(&loaded)[key], as_json(&core_settings)[key], "{key}");
+    }
+    // The three sizes of before v0.2.0 read the same on both sides.
+    for size in ["small", "medium", "large"] {
+        let old = serde_json::json!({ "lyrics_size": size });
+        let ours: WebSettings = serde_json::from_value(old.clone()).unwrap();
+        let core: jf_core::Settings = serde_json::from_value(old).unwrap();
+        assert_eq!(ours.lyrics_scale, core.lyrics_scale, "{size}");
+    }
     assert_eq!(as_json(&loaded)["lyrics_align"], "center");
     assert!((loaded.transparency - 0.2).abs() < 1e-6);
     assert!(loaded.crossfade.enabled);
@@ -242,6 +273,107 @@ fn shortcut_keys_are_the_cores_commands() {
     assert_eq!(play["command"], ShortcutCommand::PlayPause.id());
     assert_eq!(play["group"], "playback");
     assert_eq!(play["chords"][0]["caps"], serde_json::json!(["Space"]));
+}
+
+/// The lyrics' own font, weight and colour (ADR-0059) come out of the look as the core's do, with and without
+/// Pro and while they are tried.
+#[test]
+fn the_lyrics_look_is_the_cores() {
+    use jf_web::look::{LookInputs, resolve};
+    use jf_web::settings::{LyricsColour, LyricsWeight};
+    for (font, weight, colour) in [
+        (None, None, None),
+        (
+            Some("serif"),
+            Some(LyricsWeight::Heavy),
+            Some(LyricsColour::Accent),
+        ),
+        (
+            Some("Noto Sans"),
+            None,
+            Some(LyricsColour::Custom { rgb: 0x12_34_56 }),
+        ),
+    ] {
+        for (pro, tried) in [(false, false), (true, false), (false, true)] {
+            let inputs = LookInputs {
+                lyrics_font: font.map(str::to_owned),
+                lyrics_weight: weight,
+                lyrics_colour: colour,
+                pro,
+                unlocks: jf_web::trial::Unlocks {
+                    lyrics_weight: tried,
+                    lyrics_colour: tried,
+                    ..Default::default()
+                },
+                ..LookInputs::default()
+            };
+            let ours = resolve(None, None, &inputs);
+            let shown = pro || tried;
+            assert_eq!(
+                ours.lyrics_weight,
+                weight
+                    .filter(|_| shown)
+                    .map_or(jf_plugin_model::LyricsWeight::Bold, Into::into)
+            );
+            assert_eq!(
+                ours.lyrics_highlight,
+                colour
+                    .filter(|_| shown)
+                    .map_or(jf_plugin_model::Highlight::Artwork, Into::into)
+            );
+            assert_eq!(
+                ours.lyrics_font_family.as_deref(),
+                font.filter(|f| f.contains(' '))
+            );
+        }
+    }
+}
+
+/// Lyrics with times for lines only get the same words as in the apps (ADR-0059 §4).
+#[test]
+fn estimated_words_are_the_cores() {
+    let lyrics = jf_web::lyrics::from_file(
+        "[00:01.00]First test line\n[00:03.00]走在纸灯笼下\n".as_bytes(),
+        "a.lrc",
+    )
+    .unwrap();
+    let ours = jf_web::lyrics::estimated(&lyrics.doc, Some(60_000)).unwrap();
+    let core = lyrics.doc.with_estimated_words().unwrap();
+    assert_eq!(ours.doc, core);
+    assert_eq!(
+        ours.timeline.word_starts,
+        core.timeline_until(Some(60_000)).word_starts
+    );
+    assert_eq!(ours.timeline.word_starts.len(), 9);
+    assert!(ours.timeline.word_held.iter().all(|held| !held));
+    assert_eq!(
+        jf_web::lyrics::estimated(&ours.doc, None),
+        None,
+        "they have words now"
+    );
+}
+
+#[test]
+fn what_customize_kept_of_the_lyrics_is_read_as_the_core_reads_it() {
+    use jf_web::settings::{LyricsColour, LyricsFromCustomize, LyricsWeight, lyrics_from_customize};
+    let read = |stored: serde_json::Value| lyrics_from_customize(&stored);
+    assert_eq!(
+        read(serde_json::json!({ "lyrics_weight": "bold", "highlight": "artwork" })),
+        LyricsFromCustomize::default()
+    );
+    assert_eq!(
+        read(serde_json::json!({
+            "lyrics_weight": "semibold", "highlight": "custom", "highlight_colour": "#00A0ff"
+        })),
+        LyricsFromCustomize {
+            lyrics_weight: Some(LyricsWeight::Semibold),
+            lyrics_colour: Some(LyricsColour::Custom { rgb: 0x00A0FF }),
+        }
+    );
+    assert_eq!(
+        read(serde_json::json!({ "highlight": "custom", "highlight_colour": "red" })),
+        LyricsFromCustomize::default()
+    );
 }
 
 #[test]

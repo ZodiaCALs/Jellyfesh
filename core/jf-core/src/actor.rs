@@ -63,6 +63,9 @@ const DECLINED_BUNDLED_KEY: &str = "uninstalled_bundled_plugins";
 const LICENCE_KEY: &str = "pro_licence_key";
 /// The plugins' own quality settings were carried over (ADR-0026 §2).
 const QUALITY_CARRIED_KEY: &str = "quality_carried_over";
+/// Set once the lyrics' weight and colour that Customize had before v0.2.0
+/// were looked for (ADR-0059 §2).
+const LYRICS_CARRIED_KEY: &str = "lyrics_look_carried_over";
 /// How long the appearance plugin may take to give its look.
 const LOOK_WAIT: Duration = Duration::from_secs(25);
 /// Longest the core waits at shutdown for installs, uninstalls and logouts in flight (a logout
@@ -221,6 +224,8 @@ pub(crate) struct Actor {
     /// unplayable files from looping forever.
     failures: usize,
     media_uid: Option<u64>,
+    /// The song's lyrics as they were found, without estimated words.
+    lyrics_found: Option<Arc<LyricsSnapshot>>,
     playback_version: u64,
     queue_version: u64,
     save_due: Option<Instant>,
@@ -567,6 +572,7 @@ impl Actor {
                             s.backdrop_in_step(None);
                         }
                         s.downloads = s.downloads.normalized();
+                        s.lyrics_in_range();
                         s
                     })
                 }
@@ -620,6 +626,29 @@ impl Actor {
             }
             if let Err(e) = store.set_setting(QUALITY_CARRIED_KEY, &true) {
                 tracing::warn!("could not note the carried-over streaming quality: {e}");
+            }
+        }
+        // ADR-0059 §2: the lyrics' weight and colour were Customize's until v0.2.0.
+        // Once, what it had becomes the app's, before its new version drops it.
+        if config.restore_session
+            && config.persist_session
+            && let Some(store) = &store
+            && !store
+                .setting::<bool>(LYRICS_CARRIED_KEY)
+                .ok()
+                .flatten()
+                .unwrap_or(false)
+        {
+            let (weight, colour) = crate::look::carried_over(&config.data_dir.join("plugins"));
+            if weight.is_some() || colour.is_some() {
+                settings.lyrics_weight = settings.lyrics_weight.or(weight);
+                settings.lyrics_colour = settings.lyrics_colour.or(colour);
+                if let Err(e) = store.set_setting("settings", &settings) {
+                    tracing::warn!("could not save the lyrics' look from Customize: {e}");
+                }
+            }
+            if let Err(e) = store.set_setting(LYRICS_CARRIED_KEY, &true) {
+                tracing::warn!("could not note the lyrics' look from Customize: {e}");
             }
         }
         let (eq, rg) = (
@@ -749,6 +778,7 @@ impl Actor {
             resume_at,
             failures: 0,
             media_uid: None,
+            lyrics_found: None,
             playback_version: 0,
             queue_version: 0,
             save_due: None,
@@ -1982,6 +2012,7 @@ impl Actor {
         // So does the plugin guide (ADR-0048).
         settings.plugin_guide_seen |= self.settings.plugin_guide_seen;
         settings.mini_player = settings.mini_player.normalized();
+        settings.lyrics_in_range();
         self.proxy.set(&mut settings.proxy);
         let proxy_changed = settings.proxy != self.settings.proxy;
         let downloads_changed = settings.downloads != self.settings.downloads;
@@ -2019,6 +2050,7 @@ impl Actor {
         self.save_setting("settings", &self.settings);
         let shown = self.shown_settings().into_owned();
         let hue_changed = shown.hue_source != shown_before.hue_source;
+        let words_changed = shown.word_estimate != shown_before.word_estimate;
         let snapshot = Arc::new(shown);
         self.shared.update(|s| s.settings = snapshot.clone());
         self.shared.emit(Event::Settings(snapshot));
@@ -2034,6 +2066,9 @@ impl Actor {
         self.refresh_shown_look();
         if hue_changed {
             self.publish_theme(true);
+        }
+        if words_changed {
+            self.publish_lyrics();
         }
         if updates_changed && let Some(update) = &self.update {
             let _ = update.send(crate::update::UpdateMsg::Auto(self.settings.check_for_updates));
@@ -2867,10 +2902,10 @@ impl Actor {
             // Only for the entry they were asked for, while it is still the one playing: after
             // the queue ends (and rewinds) a late answer must not bring back its lyrics or theme.
             MediaMsg::Lyrics(l) if Some(l.uid) == current && Some(l.uid) == self.media_uid => {
-                let l: Arc<LyricsSnapshot> = Arc::from(l);
-                self.shared.update(|s| s.lyrics = Some(l.clone()));
-                self.shared.emit(Event::Lyrics(l.clone()));
-                self.consider_automatic_lyrics(&l);
+                let found: Arc<LyricsSnapshot> = Arc::from(l);
+                self.lyrics_found = Some(found.clone());
+                self.publish_lyrics();
+                self.consider_automatic_lyrics(&found);
             }
             MediaMsg::NowPlayingArtwork { uid, path }
                 if Some(uid) == current && Some(uid) == self.media_uid =>
@@ -2888,6 +2923,26 @@ impl Actor {
             }
             _ => {} // for a track that is no longer current
         }
+    }
+
+    /// Publishes the song's lyrics as they were found, or with words estimated
+    /// for lines that have none while Estimate the Words is on (ADR-0059 §4).
+    fn publish_lyrics(&mut self) {
+        let Some(found) = self.lyrics_found.clone() else {
+            return;
+        };
+        let shown = if self.shown_settings().word_estimate {
+            let now = self.shared.snapshot().now_playing.clone();
+            let end_ms = now
+                .filter(|now| now.uid == found.uid)
+                .and_then(|now| now.duration_ms)
+                .and_then(|ms| u32::try_from(ms).ok());
+            lyrics::estimated(&found, end_ms).map_or(found, Arc::new)
+        } else {
+            found
+        };
+        self.shared.update(|s| s.lyrics = Some(shown.clone()));
+        self.shared.emit(Event::Lyrics(shown));
     }
 
     fn on_sources(&mut self, msg: SourcesMsg) {
@@ -3636,6 +3691,7 @@ impl Actor {
         let cleared = now.is_none();
         if cleared {
             self.artwork_theme = None;
+            self.lyrics_found = None;
         }
         self.shared.update(|s| {
             s.now_playing = now.clone();
@@ -5471,6 +5527,7 @@ fn spawn_media_worker(
                         doc,
                         timeline,
                         source,
+                        estimated: false,
                     };
                     let _ = tx.send(Msg::Media(MediaMsg::Lyrics(Box::new(lyrics))));
                     file_tags
@@ -5619,6 +5676,7 @@ impl SourceSong {
                     plugin: meta.plugin,
                     engine: meta.engine,
                 }),
+                estimated: false,
             },
             (Some((doc, synced)), None) => LyricsSnapshot {
                 uid,
@@ -5626,12 +5684,14 @@ impl SourceSong {
                 timeline: synced.then(|| doc.timeline_until(end_ms)),
                 doc: Some(doc),
                 source: Some(LyricsSource::Plugin(plugin)),
+                estimated: false,
             },
             (None, None) => LyricsSnapshot {
                 uid,
                 doc: None,
                 timeline: None,
                 source: None,
+                estimated: false,
             },
         }
     }

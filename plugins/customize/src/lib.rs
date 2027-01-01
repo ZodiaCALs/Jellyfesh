@@ -1,13 +1,13 @@
 //! Customize: the app's look and layout from the plugin's settings
 //! (ADR-0020 §4), a Jellyfesh Pro capability (`appearance`).
 //!
-//! Four groups of settings: **Look** (Corners, Glass, Aurora, Typeface,
-//! Text Size, Density), **Lyrics** (Weight, Highlight, Highlight Colour),
-//! **Layout** (Sidebar, Home, Now Playing, Player Bar) and **Shortcut Keys**
-//! (one setting for each of the app's commands). Lyrics have no glow
-//! since 0.0.8 (ADR-0038): a `lyrics_glow` kept from 0.0.7 is ignored, and
-//! the host drops it from the stored settings when it loads the plugin. The
-//! host calls `look` when the plugin loads and after its settings change;
+//! Three groups of settings: **Look** (Corners, Glass, Aurora, Typeface,
+//! Text Size, Density), **Layout** (Sidebar, Home, Now Playing, Player Bar) and
+//! **Shortcut Keys** (one setting for each of the app's commands). The lyrics'
+//! weight and colour are the app's own settings since 0.0.10 (ADR-0059), and
+//! their glow went with 0.0.8 (ADR-0038): what was kept of them is ignored here,
+//! and the host drops it from the stored settings when it loads the plugin (the
+//! app has taken the weight and the colour over before). The host calls `look` when the plugin loads and after its settings change;
 //! [`look`] leaves out every value at its Luminous default, so the app keeps
 //! following its own defaults for them. The host clamps the numbers, drops
 //! duplicates and keeps a place of the library in the sidebar. No network.
@@ -65,10 +65,6 @@ struct Settings {
     typeface: Typeface,
     text_size: f32,
     density: Density,
-    lyrics_weight: LyricsWeight,
-    /// `artwork`, `accent` or `custom`.
-    highlight: String,
-    highlight_colour: Option<u32>,
     sidebar: Vec<Place>,
     home: Vec<HomeSection>,
     now_playing: NowPlayingLayout,
@@ -84,23 +80,12 @@ impl Default for Settings {
             typeface: Typeface::System,
             text_size: TEXT_SIZE,
             density: Density::Standard,
-            lyrics_weight: LyricsWeight::Bold,
-            highlight: "artwork".into(),
-            highlight_colour: Some(0xFF8A3D),
             sidebar: PLACES.iter().map(|(_, p)| *p).collect(),
             home: SECTIONS[..DEFAULT_SECTIONS].iter().map(|(_, s)| *s).collect(),
             now_playing: NowPlayingLayout::Stage,
             mini_player: MiniPlayerStyle::Bar,
         }
     }
-}
-
-/// `#RRGGBB` as `0xRRGGBB`.
-fn colour(text: &str) -> Option<u32> {
-    let hex = text.trim().strip_prefix('#')?;
-    (hex.len() == 6)
-        .then(|| u32::from_str_radix(hex, 16).ok())
-        .flatten()
 }
 
 impl Settings {
@@ -137,21 +122,6 @@ impl Settings {
                 "roomy" => Density::Roomy,
                 _ => Density::Standard,
             },
-            lyrics_weight: match text("lyrics_weight") {
-                "regular" => LyricsWeight::Regular,
-                "medium" => LyricsWeight::Medium,
-                "semibold" => LyricsWeight::Semibold,
-                "heavy" => LyricsWeight::Heavy,
-                _ => LyricsWeight::Bold,
-            },
-            highlight: match text("highlight") {
-                value @ ("accent" | "custom") => value.to_owned(),
-                _ => defaults.highlight,
-            },
-            highlight_colour: value
-                .get("highlight_colour")
-                .and_then(Value::as_str)
-                .map_or(defaults.highlight_colour, colour),
             sidebar: list("sidebar").map_or(defaults.sidebar, |names| {
                 names
                     .iter()
@@ -198,13 +168,9 @@ fn look(settings: &Settings) -> Look {
         typeface: unless(settings.typeface, Typeface::System),
         text_scale: changed(settings.text_size, TEXT_SIZE),
         density: unless(settings.density, Density::Standard),
-        lyrics_weight: unless(settings.lyrics_weight, LyricsWeight::Bold),
+        lyrics_weight: None,
         lyrics_glow: None,
-        lyrics_highlight: match settings.highlight.as_str() {
-            "accent" => Some(Highlight::Accent),
-            "custom" => settings.highlight_colour.map(Highlight::Custom),
-            _ => None,
-        },
+        lyrics_highlight: None,
         sidebar: unless(settings.sidebar.clone(), defaults.sidebar),
         home: unless(settings.home.clone(), defaults.home),
         now_playing: unless(settings.now_playing, NowPlayingLayout::Stage),
@@ -283,12 +249,14 @@ mod tests {
         assert_eq!(Settings::parse(&Value::Object(defaults)), Settings::default());
         assert_eq!(
             schema["properties"].as_object().unwrap().len(),
-            13 + ShortcutCommand::ALL.len()
+            10 + ShortcutCommand::ALL.len()
         );
-        assert!(
-            schema["properties"].get("lyrics_glow").is_none(),
-            "no glow (ADR-0038)"
-        );
+        for gone in ["lyrics_glow", "lyrics_weight", "highlight", "highlight_colour"] {
+            assert!(
+                schema["properties"].get(gone).is_none(),
+                "{gone}: the app's, or nobody's (ADR-0038, ADR-0059)"
+            );
+        }
     }
 
     #[test]
@@ -296,7 +264,7 @@ mod tests {
         let settings = Settings::parse(&json!({
             "corners": 1.5, "glass": 0.25, "aurora": 0.0, "typeface": "serif", "text_size": 1.15,
             "density": "roomy", "lyrics_weight": "heavy", "lyrics_glow": 0.9,
-            "highlight": "custom", "highlight_colour": "#12AbEF",
+            "highlight": "custom", "highlight_colour": "#12ABEF",
             "sidebar": ["search", "albums", "sources"], "home": ["favourites", "summary"],
             "now_playing": "lyrics", "mini_player": "floating"
         }));
@@ -307,9 +275,11 @@ mod tests {
         assert_eq!(look.typeface, Some(Typeface::Serif));
         assert_eq!(look.text_scale, Some(1.15));
         assert_eq!(look.density, Some(Density::Roomy));
-        assert_eq!(look.lyrics_weight, Some(LyricsWeight::Heavy));
-        assert_eq!(look.lyrics_glow, None, "a glow kept from 0.0.7 is ignored");
-        assert_eq!(look.lyrics_highlight, Some(Highlight::Custom(0x12ABEF)));
+        assert_eq!(
+            (look.lyrics_weight, look.lyrics_glow, look.lyrics_highlight),
+            (None, None, None),
+            "what an earlier version kept of the lyrics is ignored"
+        );
         assert_eq!(
             look.sidebar,
             Some(vec![Place::Search, Place::Albums, Place::Sources])
@@ -323,21 +293,7 @@ mod tests {
     }
 
     #[test]
-    fn highlights_and_lists() {
-        let accent = look(&Settings::parse(
-            &json!({ "highlight": "accent", "highlight_colour": "#000000" }),
-        ));
-        assert_eq!(accent.lyrics_highlight, Some(Highlight::Accent));
-        let custom = look(&Settings::parse(&json!({ "highlight": "custom" })));
-        assert_eq!(
-            custom.lyrics_highlight,
-            Some(Highlight::Custom(0xFF8A3D)),
-            "the default colour"
-        );
-        let broken = look(&Settings::parse(
-            &json!({ "highlight": "custom", "highlight_colour": "red" }),
-        ));
-        assert_eq!(broken.lyrics_highlight, None);
+    fn lists_count_their_order() {
         // The same places in another order are a change; the same order is not.
         let reordered = look(&Settings::parse(
             &json!({ "sidebar": ["albums", "home", "artists", "songs", "playlists", "favourites", "search", "sources"] }),

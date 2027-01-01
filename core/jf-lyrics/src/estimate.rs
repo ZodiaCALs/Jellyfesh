@@ -53,7 +53,9 @@ fn is_japanese(doc: &LyricDoc) -> bool {
 }
 
 fn words(line: &Line, japanese: bool) -> Vec<Word> {
-    let Some(start) = line.start_ms else { return Vec::new() };
+    let Some(start) = line.start_ms else {
+        return Vec::new();
+    };
     let pieces = pieces(&line.text, japanese);
     let weight: f32 = pieces.iter().map(|p| p.weight).sum();
     if weight <= 0.0 {
@@ -146,7 +148,23 @@ fn pieces(text: &str, japanese: bool) -> Vec<Piece> {
 fn opens(c: char) -> bool {
     matches!(
         c,
-        '(' | '[' | '{' | '<' | '“' | '‘' | '«' | '¿' | '¡' | '（' | '［' | '｛' | '「' | '『' | '《' | '〈' | '【' | '〔'
+        '(' | '['
+            | '{'
+            | '<'
+            | '“'
+            | '‘'
+            | '«'
+            | '¿'
+            | '¡'
+            | '（'
+            | '［'
+            | '｛'
+            | '「'
+            | '『'
+            | '《'
+            | '〈'
+            | '【'
+            | '〔'
     )
 }
 
@@ -182,7 +200,8 @@ fn weight(text: &str, japanese: bool) -> f32 {
     for c in text.chars() {
         let vowel = is_vowel(c);
         match c {
-            'ぁ' | 'ぃ' | 'ぅ' | 'ぇ' | 'ぉ' | 'ゃ' | 'ゅ' | 'ょ' | 'ァ' | 'ィ' | 'ゥ' | 'ェ' | 'ォ' | 'ャ' | 'ュ' | 'ョ' => {
+            'ぁ' | 'ぃ' | 'ぅ' | 'ぇ' | 'ぉ' | 'ゃ' | 'ゅ' | 'ょ' | 'ァ' | 'ィ' | 'ゥ' | 'ェ' | 'ォ'
+            | 'ャ' | 'ュ' | 'ョ' => {
                 weight += 0.3;
             }
             'っ' | 'ッ' | 'ー' | 'ん' | 'ン' => weight += 0.7,
@@ -250,7 +269,10 @@ mod tests {
 
     #[test]
     fn a_line_is_cut_into_words_and_characters() {
-        assert_eq!(cut("Walking under paper lanterns"), ["Walking", "under", "paper", "lanterns"]);
+        assert_eq!(
+            cut("Walking under paper lanterns"),
+            ["Walking", "under", "paper", "lanterns"]
+        );
         assert_eq!(cut("走在，纸灯笼下。"), ["走", "在，", "纸", "灯", "笼", "下。"]);
         assert_eq!(cut("“Oh, love”"), ["“Oh,", "love”"]);
         assert_eq!(cut("I love 東京 tonight"), ["I", "love", "東", "京", "tonight"]);
@@ -309,7 +331,10 @@ mod tests {
     #[test]
     fn syllables_by_script() {
         let of = |text: &str| weight(text, false);
-        assert_eq!((of("everything"), of("love"), of("hmm"), of("the")), (4.0, 1.0, 1.0, 1.0));
+        assert_eq!(
+            (of("everything"), of("love"), of("hmm"), of("the")),
+            (4.0, 1.0, 1.0, 1.0)
+        );
         assert_eq!((of("走"), of("사랑해"), of("42")), (1.0, 3.0, 2.0));
         assert_eq!(weight("東", true), 1.5);
         assert!(weight("きょ", true) < weight("きよ", true));

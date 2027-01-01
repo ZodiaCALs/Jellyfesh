@@ -2582,7 +2582,7 @@ dependencies = [
 
 [[package]]
 name = "jf-customize"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "jf-plugin-host",
  "jf-plugin-sdk",
@@ -2624,6 +2624,7 @@ dependencies = [
  "jf-net",
  "jf-session",
  "jf-speech",
+ "jf-tokens",
  "jni-sys 0.4.1",
  "ndk-context",
  "serde",

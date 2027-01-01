@@ -44,5 +44,6 @@ jf-speech = { path = "../jf-speech", default-features = false, features = ["whis
 
 [dev-dependencies]
 jf-net = { workspace = true, features = ["test-support"] }
+jf-tokens.workspace = true
 hound.workspace = true
 tempfile.workspace = true

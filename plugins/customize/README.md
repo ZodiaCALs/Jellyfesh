@@ -20,9 +20,6 @@ the answer live in every window.
 | Look | Typeface | System, Rounded, Serif, Monospaced (the platform's own fonts), or any font installed on the device (from 0.0.8; a searchable picker) |
 | Look | Text Size | 100%; 85% to 130% |
 | Look | Density | Standard, Compact, Roomy |
-| Lyrics | Weight | Bold, Regular, Medium, Semibold, Heavy |
-| Lyrics | Highlight | Artwork, Accent Colour, Custom Colour |
-| Lyrics | Highlight Colour | #FF8A3D (for Custom Colour) |
 | Layout | Sidebar | Home, Albums, Artists, Songs, Playlists, Favourites, Search, Sources: shown ones in order |
 | Layout | Home | Library Summary, Recently Added, Recently Played, Most Played (and Favourites): shown ones in order |
 | Layout | Now Playing | Stage, Artwork, Lyrics |
@@ -45,7 +42,8 @@ the recorder answers, is `jf_plugin_model::shortcuts`; the settings are named
 The settings come in English, Simplified and Traditional Chinese and
 Japanese (`l10n/`).
 
-From 0.0.8 there is no Glow (ADR-0038): the look never sets `lyrics-glow`,
+The lyrics' weight and colour are the app's own settings from 0.0.10
+(ADR-0059). From 0.0.8 there is no Glow (ADR-0038): the look never sets `lyrics-glow`,
 and a glow kept in the settings from 0.0.7 is dropped when the host fits
 the stored settings to the schema at load.
 
