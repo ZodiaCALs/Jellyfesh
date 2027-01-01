@@ -109,6 +109,8 @@
     <div
       class="slot"
       role="listitem"
+      aria-setsize={rows.length}
+      aria-posinset={index + 1}
       data-index={index}
       class:held={held?.from === index}
       class:settling={settling === keys[index]}
