@@ -46,10 +46,6 @@
     </UserControl.Resources>
 
     <Grid x:Name="Surface" SizeChanged="OnSizeChanged">
-        <Grid.RenderTransform>
-            <TranslateTransform x:Name="Slide" />
-        </Grid.RenderTransform>
-
         <!-- The backdrop, one element of its own: the lyrics fade into it at their edges (Controls/EdgeFade). -->
         <Grid x:Name="Backdrop" IsHitTestVisible="False">
             <!-- Misty style: the field at the artwork hue (and the backdrop of both styles before the bake arrives). -->

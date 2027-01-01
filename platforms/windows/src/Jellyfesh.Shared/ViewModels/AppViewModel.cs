@@ -15,7 +15,7 @@ namespace Jellyfesh.ViewModels;
 public sealed partial class AppViewModel : ObservableObject, IDisposable
 {
     private bool _systemIsDark;
-    private bool _systemReducesMotion;
+    private bool _systemStandsStill;
     private bool _lyricsHidden;
     private bool _disposed;
 
@@ -60,8 +60,13 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private string _scanText = string.Empty;
 
+    /// <summary>
+    /// How much moves (ADR-0056): Settings › Appearance › Animations, unless Windows' Animation Effects are off or Reduce
+    /// Motion and Transparency is on. Every view asks Drawing/Movement with it.
+    /// </summary>
     [ObservableProperty]
-    private bool _reduceMotion;
+    [NotifyPropertyChangedFor(nameof(ReduceMotion))]
+    private Moving _moving = Moving.Lively;
 
     /// <summary>The look (ADR-0020): the window applies it live.</summary>
     [ObservableProperty]
@@ -70,6 +75,9 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
     /// <summary>Now Playing shows Show Translations (ADR-0038 §2): the song's lyrics have a translation with a line.</summary>
     [ObservableProperty]
     private bool _hasTranslation;
+
+    /// <summary>Nothing travels or turns by itself: the record, the Fluid backdrop and the level glyph stand still.</summary>
+    public bool ReduceMotion => !Moving.Travels();
 
     public AppViewModel(
         ICoreClient core,
@@ -195,11 +203,11 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
         Services.Device.Set(PanelMaterials.PreferenceKey, null);
     }
 
-    /// <summary>The system's light/dark choice and its animation setting (UISettings in the app).</summary>
-    public void SetSystemPreferences(bool isDark, bool reducesMotion)
+    /// <summary>The system's light/dark choice, and whether its animations are turned off altogether (UISettings in the app).</summary>
+    public void SetSystemPreferences(bool isDark, bool standsStill)
     {
         _systemIsDark = isDark;
-        _systemReducesMotion = reducesMotion;
+        _systemStandsStill = standsStill;
         UpdateAppearance(Services.Hub.State);
     }
 
@@ -394,10 +402,8 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
     private void UpdateAppearance(CoreSnapshot state)
     {
         var appearance = AppearanceResolver.Effective(state.Settings.Appearance, _systemIsDark);
-        var reduce = state.Settings.ReduceEffects || _systemReducesMotion;
-        Lyrics.ReduceMotion = reduce;
-        LyricsBar.ReduceMotion = reduce;
-        ReduceMotion = reduce;
+        Moving = Movement.Of(state.Settings.Animations, systemLess: false, systemNone: _systemStandsStill, state.Settings.ReduceEffects);
+        Lyrics.ReduceMotion = LyricsBar.ReduceMotion = ReduceMotion;
         Appearance = appearance;
         Palette = AppearanceResolver.Palette(state.Theme, appearance);
         BackdropPath = state.Theme?.BackdropFor(appearance);

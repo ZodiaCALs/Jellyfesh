@@ -311,12 +311,12 @@ public sealed partial class MiniPlayerView : UserControl
     private void ShowControls(bool animate)
     {
         var shown = _pointed || _focused;
-        var duration = !animate ? TimeSpan.Zero : Shell.ReduceMotion ? TokenValues.Duration(1) : TimeSpan.FromMilliseconds(TokenValues.Number("MiniWindow.ControlsMs"));
-        Motion.Fade(CloseButton, shown ? 1 : 0, duration, TokenValues.Fluid);
+        var pace = animate ? Movement.Pointed(Motion.Moving).Fade : Pace.AtOnce;
+        Motion.Fade(CloseButton, shown ? 1 : 0, pace);
         var over = _window.Layout == MiniPlayerLayout.Cover;
         foreach (var part in new UIElement[] { Veil, LinesRoom, Buttons, Line })
         {
-            Motion.Fade(part, shown || !over ? 1 : 0, duration, TokenValues.Fluid);
+            Motion.Fade(part, shown || !over ? 1 : 0, pace);
         }
 
         if (over)

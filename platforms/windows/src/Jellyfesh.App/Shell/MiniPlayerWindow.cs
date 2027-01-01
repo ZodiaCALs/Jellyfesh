@@ -404,11 +404,11 @@ internal sealed partial class MiniPlayerWindow : Window
         {
             // It does not move while it can be seen.
             Move(leaving ? from : to);
-            var still = TokenValues.Duration(1);
-            Motion.Fade(_view, leaving ? 0 : 1, still, leaving ? TokenValues.Exit : TokenValues.Fluid);
+            var pace = (leaving ? Movement.Leaves(_app.Moving) : Movement.Arrives(_app.Moving)).Fade;
+            Motion.Fade(_view, leaving ? 0 : 1, pace);
             var wait = DispatcherQueue.CreateTimer();
             wait.IsRepeating = false;
-            wait.Interval = still;
+            wait.Interval = TimeSpan.FromMilliseconds(Math.Max(1, pace.Ms));
             wait.Tick += (_, _) =>
             {
                 if (_hiding.Hidden == leaving)

@@ -80,7 +80,7 @@ public sealed partial class PlayerBar : UserControl
     public PlayerViewModel Player { get; }
 
     /// <summary>The artwork, where Now Playing's artwork grows from (a connected animation).</summary>
-    public UIElement ArtElement => Art;
+    public FrameworkElement ArtElement => Art;
 
     /// <summary>The person asked for Now Playing (and which panel).</summary>
     public event EventHandler<NowPlayingPanel>? OpenRequested;

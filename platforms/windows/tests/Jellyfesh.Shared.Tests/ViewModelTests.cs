@@ -680,7 +680,7 @@ public class ViewModelTests
         using var h = new AppHarness().Started();
         var changes = 0;
         h.App.ThemeChanged += () => changes++;
-        h.App.SetSystemPreferences(isDark: true, reducesMotion: false);
+        h.App.SetSystemPreferences(isDark: true, standsStill: false);
         Assert.Equal(Core.Appearance.Dark, h.App.Appearance);
         Assert.Equal("steel", h.App.AppIcon);
         h.Emit(new CoreEvent.Settings(AppSettings.Default with { Appearance = AppearancePreference.Light, ReduceEffects = true }));

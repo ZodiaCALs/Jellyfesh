@@ -323,7 +323,7 @@ public sealed partial class LyricLineView : Button
 
         // The inks are one colour in different strengths, so one opacity says which.
         var full = ((SolidColorBrush)res["JfInk90"]).Color.A;
-        Motion.Fade(_under, full > 0 ? Math.Min(1f, ink.Color.A / (float)full) : 1, IsLoaded ? change : TimeSpan.Zero, TokenValues.Fluid);
+        Motion.Fade(_under, full > 0 ? Math.Min(1f, ink.Color.A / (float)full) : 1, IsLoaded ? Pace.In((int)change.TotalMilliseconds) : Pace.AtOnce);
     }
 
     /// <summary>The current line: word by word as far as it is sung, or as a whole without word timing and with reduced motion.</summary>

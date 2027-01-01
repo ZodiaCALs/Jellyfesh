@@ -39,7 +39,7 @@ internal sealed class SmokeLyrics(MainWindow window, SmokeScreenshots shots)
         }
 
         // CI's machine has animations off, as Reduce Motion: words are lit one by one only without it.
-        AppHost.App.SetSystemPreferences(isDark: false, reducesMotion: false);
+        AppHost.App.SetSystemPreferences(isDark: false, standsStill: false);
         SmokeShapes.Collect();
         window.OpenNowPlaying(NowPlayingPanel.Lyrics);
         await Task.Delay(1500);
@@ -82,9 +82,9 @@ internal sealed class SmokeLyrics(MainWindow window, SmokeScreenshots shots)
         await GradualAsync(true);
 
         // Reduce Motion: the whole line is lit at once.
-        AppHost.App.SetSystemPreferences(isDark: false, reducesMotion: true);
+        AppHost.App.SetSystemPreferences(isDark: false, standsStill: true);
         await AtAsync(5250, "still");
-        AppHost.App.SetSystemPreferences(isDark: false, reducesMotion: false);
+        AppHost.App.SetSystemPreferences(isDark: false, standsStill: false);
         window.CloseNowPlaying();
         await Task.Delay(600);
         await BarsAsync();

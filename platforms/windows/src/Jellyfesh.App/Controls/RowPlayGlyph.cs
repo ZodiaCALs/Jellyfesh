@@ -1,5 +1,6 @@
 using Jellyfesh.App.Shell;
 using Jellyfesh.App.Theming;
+using Jellyfesh.Drawing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
@@ -48,7 +49,7 @@ public sealed partial class RowPlayGlyph : Grid
         set => SetValue(IsPlayableProperty, value);
     }
 
-    /// <summary>Fades in or out over dur-1 Fluid (at once with reduced motion) when the row's state changes.</summary>
+    /// <summary>Fades in or out when the row's state changes.</summary>
     private void Update()
     {
         var shown = _row is not null && _row.IsActive && IsPlayable;
@@ -58,6 +59,6 @@ public sealed partial class RowPlayGlyph : Grid
         }
 
         _shown = shown;
-        Motion.Fade(this, shown ? 1 : 0, AppHost.App.ReduceMotion ? TimeSpan.Zero : TokenValues.Duration(1), TokenValues.Fluid);
+        Motion.Show(this, shown, Movement.Pointed(Motion.Moving));
     }
 }

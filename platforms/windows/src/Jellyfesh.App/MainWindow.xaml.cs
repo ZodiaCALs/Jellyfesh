@@ -245,6 +245,7 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         _hwnd = WindowNative.GetWindowHandle(this);
         Optional("placing the window", PlaceWindow);
         ContentFrame.NavigationFailed += OnNavigationFailed;
+        ContentFrame.Navigating += OnNavigating;
 
         Startup.Step("the glass");
         _glass = new GlassController(queue);
@@ -467,7 +468,9 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         Optional("noting the card that opens the page", () => { opener = RememberReturn(parameter); });
         var depth = ContentFrame.BackStack.Count;
 
-        // Pages fade in and rise 8 px (OnNavigated, Misty's motion tokens), not the system's transitions.
+        // The pages move as ComesAs says (ADR-0056), not with the system's transitions; a card's cover grows into the page's own.
+        _flies = Sections.ContainsKey(page) && opener is not null && ContentFrame.Content is FrameworkElement left
+            && CardOf(left, opener) is { } card && CoverFlight.Leave(CoverFlight.ToPage, CoverFlight.Of(card));
         ContentFrame.Navigate(page, parameter, new SuppressNavigationTransitionInfo());
         if (focused)
         {
@@ -709,13 +712,8 @@ public sealed partial class MainWindow : Window, IShortcutWindow
 
         _nowPlayingOpen = true;
         _nowPlayingMoved = Environment.TickCount64;
-        if (!_vm.ReduceMotion)
-        {
-            // The artwork grows from the mini player's or the bar's (a connected animation).
-            NowPlaying.PrepareArtworkFrom(ShowsBar ? Bar.ArtElement : Mini.ArtElement);
-        }
-
-        // Under reduced motion Now Playing fades in (dur-1) without moving.
+        // The artwork grows out of the player's (with Lively).
+        CoverFlight.Leave(CoverFlight.ToPlayer, PlayerArt);
         NowPlaying.Open(animate: true, panel);
         UpdateActivity();
         ShowRefresh();
@@ -826,6 +824,9 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         }
     }
 
+    /// <summary>The cover in the player: the bar's, or the capsule's.</summary>
+    private FrameworkElement PlayerArt => ShowsBar ? Bar.ArtElement : Mini.ArtElement;
+
     public void CloseNowPlaying()
     {
         if (!_nowPlayingOpen)
@@ -835,7 +836,15 @@ public sealed partial class MainWindow : Window, IShortcutWindow
 
         _nowPlayingOpen = false;
         _nowPlayingMoved = Environment.TickCount64;
+
+        // The artwork goes back into the player, which has been there all along.
+        var flies = NowPlaying.SendArtworkBack();
         NowPlaying.Close(animate: true);
+        if (flies && !CoverFlight.Arrive(CoverFlight.ToPlayer, PlayerArt))
+        {
+            CoverFlight.Forget(CoverFlight.ToPlayer);
+        }
+
         UpdateActivity();
         ShowRefresh();
         ShowBack();
@@ -1699,19 +1708,87 @@ public sealed partial class MainWindow : Window, IShortcutWindow
 
     private void OnNoticesSizeChanged(object sender, SizeChangedEventArgs e) => _regions?.Changed();
 
+    // ---- one page gives way to another (ADR-0056; docs/ui.md, "Movement") ----
+
+    /// <summary>A cover has left the page shown for the one that opens, or for the card it came from.</summary>
+    private bool _flies;
+
+    /// <summary>The card or row that Back goes to.</summary>
+    private ReturnTarget? _backTo;
+
+    private void OnNavigating(object sender, NavigatingCancelEventArgs e)
+    {
+        if (ContentFrame.Content is UIElement left)
+        {
+            Motion.Swap(left, Movement.Leaves(_vm.Moving), comes: null, default);
+        }
+    }
+
     private void OnNavigated(object sender, NavigationEventArgs e)
     {
-        // Pages fade in and rise 8 px (switching.page-in, Fluid; ADR-0045); going back fades
-        // (switching.page-back), and every page only fades under reduced motion.
-        if (e.Content is UIElement page)
+        if (e.Content is FrameworkElement page)
         {
-            var (duration, rise) = SwitchMotion.Page(e.NavigationMode == NavigationMode.Back, _vm.ReduceMotion);
-            Motion.Enter(page, new System.Numerics.Vector3(0, (float)rise, 0), duration, TokenValues.Fluid);
+            if (_section is null)
+            {
+                Cascade.Hold(); // the first page comes with the window
+            }
+            else
+            {
+                Motion.Swap(goes: null, default, page, ComesAs(page, e));
+            }
         }
 
+        _flies = false;
+        _backTo = null;
         ShowBack();
         MarkPlace(SectionOf(e.SourcePageType));
         FollowRefresh(e.Content as JfPage);
+    }
+
+    /// <summary>
+    /// How the page that has just been put in the frame comes: a place from where it is in the list of places, a page out of
+    /// the cover that opened it (the cover flies, its words rise, the rest fades in) or from below, and Back with the cover going
+    /// where it was, else from above.
+    /// </summary>
+    private Passage ComesAs(FrameworkElement page, NavigationEventArgs e)
+    {
+        var moving = _vm.Moving;
+        Stage.Open(null);
+        if (e.NavigationMode == NavigationMode.Back)
+        {
+            Cascade.Hold(); // what it shows has come before
+            if (!_flies)
+            {
+                return Movement.BackComes(moving);
+            }
+
+            page.UpdateLayout(); // the card has its place again
+            if (_backTo is { } target && CardOf(page, target) is { } card && CoverFlight.Of(card) is { } cover && CoverFlight.Arrive(CoverFlight.ToPage, cover))
+            {
+                return Movement.Arrives(moving);
+            }
+
+            CoverFlight.Forget(CoverFlight.ToPage);
+            return Movement.BackComes(moving);
+        }
+
+        if (_flies)
+        {
+            Stage.Open(page as Page);
+            return Movement.Arrives(moving);
+        }
+
+        return Movement.PlaceComes(moving, Sections.ContainsKey(e.SourcePageType) || PlaceAt(SectionOf(e.SourcePageType)) > PlaceAt(_section));
+    }
+
+    /// <summary>Where a place stands in the list of places; Settings is at its foot.</summary>
+    private int PlaceAt(string? place) => place == "settings" ? int.MaxValue : place is null ? -1 : _places.Keys.ToList().IndexOf(place);
+
+    /// <summary>The container of a card or row on a page, if the page has made it.</summary>
+    private static SelectorItem? CardOf(FrameworkElement page, ReturnTarget target)
+    {
+        var cards = Cards(page);
+        return target.Find(cards.ConvertAll(c => c.Key)) is >= 0 and var at ? cards[at].List.ContainerFromItem(cards[at].Item) as SelectorItem : null;
     }
 
     // ---- Refresh (v0.1.1, ADR-0044) ----
@@ -1845,6 +1922,8 @@ public sealed partial class MainWindow : Window, IShortcutWindow
             var depth = ContentFrame.BackStack.Count - 1;
             var target = depth < _returns.Count ? _returns[depth] : null;
             var focused = FocusGoesWithPage();
+            _backTo = target;
+            _flies = ContentFrame.Content is Page left && CoverFlight.Leave(CoverFlight.ToPage, Stage.CoverOf(left));
             ContentFrame.GoBack();
             if (focused)
             {

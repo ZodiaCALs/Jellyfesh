@@ -30,17 +30,12 @@ public sealed partial class NowPlayingView : UserControl
     private double _width = 1200;
     private bool _widePane;
     private bool _sungShown;
-    private Storyboard? _transition;
     private Storyboard? _backdropFade;
-    private bool _artworkFromSource;
     private bool _fluidActive;
     private bool _vinyl;
 
     /// <summary>The look's corners and text size as they show here.</summary>
     private (double Corners, double TextSize) _measures = (1, 1);
-
-    /// <summary>The key of the artwork's connected animation (mini player or player bar to here).</summary>
-    private const string ArtworkAnimation = "jf-artwork";
 
     public NowPlayingView()
     {
@@ -134,7 +129,6 @@ public sealed partial class NowPlayingView : UserControl
         SyncSeek();
         ScaleArtwork(animate: false);
         Animate(opening: true, animate);
-        StartArtworkAnimation(animate);
         PlayButton.Focus(FocusState.Programmatic);
         LyricsPanel.Refresh();
     }
@@ -159,64 +153,12 @@ public sealed partial class NowPlayingView : UserControl
     /// <summary>The artwork and the song, a view of its own on a phone's width.</summary>
     internal void ShowPlayerForSmokeTest() => PlayerTab.IsChecked = true;
 
-    /// <summary>
-    /// The artwork will grow from <paramref name="source"/> when Now Playing opens, where the toolkit
-    /// allows, over switching.morph: as long as Now Playing's own rise (ADR-0045).
-    /// </summary>
-    public void PrepareArtworkFrom(UIElement source)
-    {
-        try
-        {
-            var service = ConnectedAnimationService.GetForCurrentView();
-            service.DefaultDuration = TimeSpan.FromMilliseconds(SwitchMotion.MorphMs);
-            service.PrepareToAnimate(ArtworkAnimation, source);
-            _artworkFromSource = true;
-        }
-        catch (Exception e) when (e is InvalidOperationException or ArgumentException or System.Runtime.InteropServices.COMException)
-        {
-            _artworkFromSource = false; // the slide and fade alone
-        }
-    }
+    /// <summary>A picture of the artwork sets off for the player, which the window shows again (<see cref="CoverFlight"/>). False when none flies.</summary>
+    public bool SendArtworkBack() => PlayerScroller.Visibility == Visibility.Visible && CoverFlight.Leave(CoverFlight.ToPlayer, ArtFrame);
 
-    private void StartArtworkAnimation(bool animate)
-    {
-        if (!_artworkFromSource)
-        {
-            return;
-        }
-
-        _artworkFromSource = false;
-        try
-        {
-            var animation = ConnectedAnimationService.GetForCurrentView().GetAnimation(ArtworkAnimation);
-            if (animation is null)
-            {
-                return;
-            }
-
-            if (animate && PlayerScroller.Visibility == Visibility.Visible)
-            {
-                animation.Configuration = new BasicConnectedAnimationConfiguration();
-                animation.TryStart(ArtFrame);
-            }
-            else
-            {
-                animation.Cancel();
-            }
-        }
-        catch (Exception e) when (e is InvalidOperationException or ArgumentException or System.Runtime.InteropServices.COMException)
-        {
-            // Not available here: the slide and fade alone.
-        }
-    }
-
-    /// <summary>The artwork rests at 88 % while paused and springs back when playing (dur-3 Spring); full size with reduced motion.</summary>
-    private void ScaleArtwork(bool animate)
-    {
-        var scale = (float)NowPlayingMotion.ArtworkScale(Player.IsPlaying, Shell.ReduceMotion);
-        var duration = animate && _open && !Shell.ReduceMotion ? TokenValues.Duration(3) : TimeSpan.Zero;
-        Motion.Scale(ArtFrame, scale, duration, TokenValues.Spring);
-    }
+    /// <summary>The artwork rests at 88 % while paused and springs back when playing (Movement.Paused); at full size where nothing may move.</summary>
+    private void ScaleArtwork(bool animate) =>
+        Motion.Scale(ArtFrame, NowPlayingMotion.ArtworkScale(Player.IsPlaying, Shell.ReduceMotion), animate && _open ? Movement.Paused(Motion.Moving) : Pace.AtOnce);
 
     private void OnArtSizeChanged(object sender, SizeChangedEventArgs e) =>
         ArtFrame.CenterPoint = new System.Numerics.Vector3((float)e.NewSize.Width / 2, (float)e.NewSize.Height / 2, 0);
@@ -305,68 +247,42 @@ public sealed partial class NowPlayingView : UserControl
     private static DoubleAnimationUsingKeyFrames Fade(DependencyObject target, double to, TimeSpan duration, CubicBezierCurve curve)
     {
         var animation = new DoubleAnimationUsingKeyFrames();
-        animation.KeyFrames.Add(Key(to, duration, curve));
+        animation.KeyFrames.Add(Motion.Key(to, duration, curve));
         Storyboard.SetTarget(animation, target);
         Storyboard.SetTargetProperty(animation, "Opacity");
         return animation;
     }
 
-    private static SplineDoubleKeyFrame Key(double value, TimeSpan at, CubicBezierCurve curve) => new()
-    {
-        KeyTime = KeyTime.FromTimeSpan(at),
-        Value = value,
-        KeySpline = new KeySpline { ControlPoint1 = new Point(curve.X1, curve.Y1), ControlPoint2 = new Point(curve.X2, curve.Y2) },
-    };
-
     /// <summary>
-    /// Opens with Misty's Deeper motion and closes with Back, at the switching tokens' lengths
-    /// (ADR-0045: 240 and 200 ms); opacity and the slide's translation only, which the compositor
-    /// runs. Reduced motion fades without moving (MOT-12).
+    /// Opens out of the player and goes back into it (ADR-0056). With Lively the backdrop fades in, the artwork flies, and the
+    /// names, the controls, the pane and what is at the top rise after one another; with Calm all of it rises and sinks. The
+    /// stage takes clicks from its first frame, and what is under it from the moment it closes.
     /// </summary>
     private void Animate(bool opening, bool animate)
     {
-        _transition?.Stop();
-        if (!animate)
-        {
-            Surface.Opacity = 1;
-            Slide.Y = 0;
-            Visibility = opening ? Visibility.Visible : Visibility.Collapsed;
-            ViewsChanged?.Invoke(this, EventArgs.Empty);
-            return;
-        }
-
-        // Under reduced motion only a short fade: nothing slides.
-        var reduce = Shell.ReduceMotion;
-        var (duration, distance) = SwitchMotion.NowPlaying(opening, reduce);
+        var moving = animate ? Motion.Moving : Moving.Nothing;
+        Surface.IsHitTestVisible = opening;
         if (opening)
         {
-            Surface.Opacity = 0;
-            Slide.Y = distance;
-        }
-
-        var curve = opening || reduce ? TokenValues.Fluid : TokenValues.Exit;
-        var storyboard = new Storyboard();
-        storyboard.Children.Add(Fade(Surface, opening ? 1 : 0, duration, curve));
-        if (!reduce)
-        {
-            var slide = new DoubleAnimationUsingKeyFrames();
-            slide.KeyFrames.Add(Key(opening ? 0 : distance, duration, curve));
-            Storyboard.SetTarget(slide, Slide);
-            Storyboard.SetTargetProperty(slide, "Y");
-            storyboard.Children.Add(slide);
-        }
-        storyboard.Completed += (_, _) =>
-        {
-            if (!_open)
+            Visibility = Visibility.Visible;
+            Motion.Come(Surface, Movement.NowPlayingComes(moving));
+            var flies = PlayerScroller.Visibility == Visibility.Visible && CoverFlight.Arrive(CoverFlight.ToPlayer, ArtFrame);
+            if (!flies)
             {
-                Visibility = Visibility.Collapsed;
+                CoverFlight.Forget(CoverFlight.ToPlayer);
             }
 
-            Surface.Opacity = 1;
-            Slide.Y = 0;
-        };
-        _transition = storyboard;
-        storyboard.Begin();
+            var parts = new FrameworkElement[] { ArtFrame, TitleRow, Dock, SidePanel, TopBar };
+            for (var i = flies ? 1 : 0; i < parts.Length; i++)
+            {
+                Motion.Come(parts[i], Movement.StageComes(moving, Math.Min(i, 3)));
+            }
+        }
+        else
+        {
+            Motion.Go(Surface, Movement.NowPlayingLeaves(moving), () => Visibility = Visibility.Collapsed);
+        }
+
         ViewsChanged?.Invoke(this, EventArgs.Empty);
     }
 

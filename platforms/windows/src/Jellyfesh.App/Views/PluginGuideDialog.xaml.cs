@@ -1,9 +1,8 @@
 using System.ComponentModel;
-using System.Numerics;
 using Jellyfesh.App.Controls;
 using Jellyfesh.App.Platform;
 using Jellyfesh.App.Shell;
-using Jellyfesh.App.Theming;
+using Jellyfesh.Drawing;
 using Jellyfesh.Formatting;
 using Jellyfesh.ViewModels;
 using Microsoft.UI.Text;
@@ -30,6 +29,9 @@ public sealed partial class PluginGuideDialog : ContentDialog
 
     /// <summary>Below this the foot has the dots over its buttons.</summary>
     private const double Narrow = 430;
+
+    /// <summary>The page shown last: a later one comes from the right, an earlier one from the left.</summary>
+    private int _page;
 
     public PluginGuideDialog(PluginGuideViewModel guide)
     {
@@ -155,14 +157,8 @@ public sealed partial class PluginGuideDialog : ContentDialog
         }
 
         Scroller.ChangeView(null, 0, null, disableAnimation: true);
-        if (AppHost.App.ReduceMotion)
-        {
-            Motion.Enter(PagePanel, Vector3.Zero, TokenValues.Duration(1), TokenValues.Fluid);
-        }
-        else
-        {
-            Motion.Enter(PagePanel, new Vector3(0, 8, 0), TokenValues.Duration(2), TokenValues.Fluid);
-        }
+        Motion.Come(PagePanel, Movement.SectionComes(Motion.Moving, further: Guide.Index >= _page));
+        _page = Guide.Index;
 
         // Skip and Back come and go with the pages: a focus that went with one of them goes on from Continue.
         if (XamlRoot is { } root && FocusManager.GetFocusedElement(root) is not (Button { Visibility: Visibility.Visible } or ToggleSwitch))
