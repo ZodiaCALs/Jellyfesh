@@ -211,6 +211,7 @@ private struct DownloadProgressRow: View {
                     Text(progress, format: .percent.precision(.fractionLength(0)))
                         .typography(Tokens.TypeRoles.listSecondary)
                         .monospacedDigit()
+                        .numberRuns(to: progress)
                         .foregroundStyle(palette[Tokens.Ink.ink70])
                         .frame(minWidth: 40, alignment: .trailing)
                 }

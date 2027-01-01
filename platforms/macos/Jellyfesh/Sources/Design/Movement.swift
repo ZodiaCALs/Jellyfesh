@@ -389,10 +389,16 @@ struct Moves: Equatable {
     /// What was loading takes its placeholder's place.
     var loading: Animation? { movement == .none ? nil : fluid(M.fadeMs) }
 
-    /// The colours of another theme, accent or appearance; the backdrop of the next song.
+    /// The colours of another theme or accent; the backdrop of the next song.
     var colours: Animation? {
         by(lively: fluid(Tokens.Motion.dur4Ms), calm: fluid(Tokens.Motion.dur4Ms), fades: short(Tokens.Motion.dur4Ms),
            none: nil)
+    }
+    /// The same for light and dark, which a whole window changes to at once (Platform/WindowCrossfade.swift): in
+    /// seconds; nil: without a fade.
+    var appearance: Double? {
+        guard movement != .none else { return nil }
+        return Self.seconds(movement.travels ? Tokens.Motion.dur4Ms : Tokens.Motion.dur1Ms) * slowness
     }
 
     /// The mini player's buttons, which show while it is pointed at (ADR-0049).

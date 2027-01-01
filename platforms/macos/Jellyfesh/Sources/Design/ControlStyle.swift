@@ -86,6 +86,8 @@ private struct IconButtonBody: View {
                                marked: marked, hovering: hovering && isEnabled, pressed: configuration.isPressed))
             .pressed(configuration.isPressed)
             .animation(effects.moves.hover, value: hovering)
+            // A switch's circle and colour change with its shape.
+            .animation(effects.moves.shapes, value: isOn)
             .onHover { hovering = $0 }
             .opacity(isEnabled || busy ? 1 : 0.4)
     }

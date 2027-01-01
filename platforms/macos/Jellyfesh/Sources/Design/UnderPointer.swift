@@ -45,6 +45,18 @@ struct PressStyle: ButtonStyle {
     }
 }
 
+/// A symbol that becomes another one where it stands: Play and Pause, Repeat and Repeat One, a speaker that is muted.
+struct ChangingSymbol: View {
+    var name: String
+    @Environment(\.effects) private var effects
+
+    var body: some View {
+        Image(systemName: name)
+            .contentTransition(effects.moves.shapeChange)
+            .animation(effects.moves.shapes, value: name)
+    }
+}
+
 /// The heart of the song on Now Playing: a round button, filled while the song is a favourite.
 struct HeartButton: View {
     var given: Bool

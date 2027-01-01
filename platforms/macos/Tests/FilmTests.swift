@@ -197,6 +197,7 @@ final class FilmTests: XCTestCase {
         }
         try? data.write(to: folder.appendingPathComponent("strip-\(film.name)-sample-data.png"))
         // What was under way goes on to its end before the next.
+        stage.settings = { _ in }
         stage.rolls(false, level: film.level)
         try? await Task.sleep(for: .milliseconds(300))
     }
@@ -266,6 +267,15 @@ final class FilmTests: XCTestCase {
         + Film.both("notice", crop: CGRect(x: 200, y: 0, width: 800, height: 200)) {
             $0.model.toasts.show("The player has stopped.")
         }
+        // Light to dark, as Settings › Appearance changes it.
+        + [Film(name: "appearance-lively", level: .lively, every: 70, setUp: { stage in
+            stage.window.window.appearance = nil
+            stage.settings = { $0.appearance = .light }
+            stage.model.router.select(.settings)
+        }, action: { stage in
+            stage.settings = { $0.appearance = .dark }
+            stage.rolls(true, level: .lively)
+        })]
 }
 
 /// Frames side by side, each with its time.

@@ -135,6 +135,11 @@ final class OpeningCopyTests: XCTestCase {
         settings.reduceEffects = false
         OpeningCopy(settings).keep(in: defaults)
         XCTAssertEqual(OpeningCopy(kept: defaults), OpeningCopy(settings))
+        // Opening Animation is on, but Animations is off.
+        settings.openingAnimation = true
+        XCTAssertTrue(OpeningCopy(settings).plays)
+        settings.animations = .off
+        XCTAssertFalse(OpeningCopy(settings).plays)
     }
 }
 

@@ -79,8 +79,10 @@ private struct SourceListView: View {
             if list.entries.isEmpty && list.loading {
                 ProgressView()
                     .controlSize(.small)
+                    .transition(.opacity)
             }
             entries
+                .transition(.opacity)
             if list.next != nil || loading {
                 HStack(spacing: Tokens.Space.s2) {
                     Button("Show More") {
@@ -95,6 +97,7 @@ private struct SourceListView: View {
                 }
             }
         }
+        .fadesIn(when: list.entries.isEmpty)
     }
 
     @ViewBuilder private var entries: some View {

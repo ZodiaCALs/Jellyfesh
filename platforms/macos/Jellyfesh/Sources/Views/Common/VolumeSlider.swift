@@ -28,7 +28,7 @@ struct VolumeSlider: View {
                 Button {
                     playback.toggleMute()
                 } label: {
-                    Image(systemName: playback.muted ? "speaker.slash.fill" : "speaker.fill")
+                    ChangingSymbol(name: playback.muted ? "speaker.slash.fill" : "speaker.fill")
                 }
                 .buttonStyle(IconButtonStyle(.small))
                 // The circle reaches past the glyph's place, so the line keeps its length and the
@@ -121,7 +121,7 @@ struct VolumeMuteButton: View {
         Button {
             playback.toggleMute()
         } label: {
-            Image(systemName: playback.muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
+            ChangingSymbol(name: playback.muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
         }
         .buttonStyle(IconButtonStyle(.bar))
         .accessibilityLabel(playback.muted ? Text("Unmute") : Text("Mute"))

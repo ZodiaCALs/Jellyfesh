@@ -482,6 +482,7 @@ final class AppModel {
     /// (docs/core-api.md, "Settings").
     private func applyAppSettings(_ value: AppSettings) {
         if value.appearance != appliedAppearance {
+            if appliedAppearance != nil { WindowCrossfade.begin(NSApplication.shared.windows, router.moves) }
             appliedAppearance = value.appearance
             switch value.appearance {
             case .system: NSApplication.shared.appearance = nil

@@ -207,6 +207,7 @@ struct AppleMusicResultsView: View {
                         }
                         .surfaceCard()
                     }
+                    .transition(.opacity)
                 }
                 if !results.albums.isEmpty {
                     VStack(alignment: .leading, spacing: Tokens.Space.s2) {
@@ -219,8 +220,10 @@ struct AppleMusicResultsView: View {
                             }
                         }
                     }
+                    .transition(.opacity)
                 }
             }
+            .fadesIn(when: results.isEmpty)
         }
     }
 

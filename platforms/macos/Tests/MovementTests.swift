@@ -101,6 +101,15 @@ final class MovementTests: XCTestCase {
         XCTAssertEqual(lively.paused.scale, 0.88)
     }
 
+    func testLightAndDarkCrossfade() {
+        XCTAssertEqual(lively.appearance ?? 0, Double(Tokens.Motion.dur4Ms) / 1_000, accuracy: 1e-9)
+        XCTAssertEqual(calm.appearance, lively.appearance)
+        XCTAssertEqual(fades.appearance ?? 0, Double(Tokens.Motion.dur1Ms) / 1_000, accuracy: 1e-9)
+        XCTAssertNil(none.appearance)
+        XCTAssertNil(none.value, "numbers and bars are there at once")
+        XCTAssertNil(none.loading)
+    }
+
     func testTheNextSongComesFromTheRight() {
         let next = lively.song(.onward)
         XCTAssertEqual(next.comes.shift.width, 72)

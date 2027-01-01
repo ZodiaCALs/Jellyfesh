@@ -172,8 +172,7 @@ struct PlayPauseButton: View {
         let button = Button {
             playback.togglePlayPause()
         } label: {
-            Image(systemName: playing ? "pause.fill" : "play.fill")
-                .contentTransition(effects.moves.shapeChange)
+            ChangingSymbol(name: playing ? "pause.fill" : "play.fill")
         }
         Group {
             switch look {
@@ -183,7 +182,6 @@ struct PlayPauseButton: View {
                 button.buttonStyle(IconButtonStyle(size, prominent: true))
             }
         }
-        .animation(effects.moves.shapes, value: playing)
         .accessibilityLabel(playing ? Text("Pause") : Text("Play"))
         .help(playing ? Text("Pause") : Text("Play"))
     }

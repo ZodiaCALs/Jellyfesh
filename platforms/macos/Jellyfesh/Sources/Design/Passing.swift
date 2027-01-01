@@ -153,6 +153,11 @@ extension View {
     func fadesIn<Loaded: Equatable>(when loaded: Loaded) -> some View {
         modifier(FadesIn(loaded: loaded))
     }
+
+    /// The number in this text runs to its new value.
+    func numberRuns<Value: Equatable>(to value: Value) -> some View {
+        modifier(NumberRuns(value: value))
+    }
 }
 
 private struct RowsGlide<ID: Hashable>: ViewModifier {
@@ -181,6 +186,18 @@ private struct FadesIn<Loaded: Equatable>: ViewModifier {
 
     func body(content: Content) -> some View {
         content.animation(effects.moves.loading, value: loaded)
+    }
+}
+
+private struct NumberRuns<Value: Equatable>: ViewModifier {
+    var value: Value
+    @Environment(\.effects) private var effects
+
+    func body(content: Content) -> some View {
+        let run = effects.moves.value
+        content
+            .contentTransition(run == nil ? .identity : .numericText())
+            .animation(run, value: value)
     }
 }
 
@@ -228,6 +245,8 @@ final class ListEntrance {
     /// When the first row of it was made; nil: none was yet.
     private var began: ContinuousClock.Instant?
     private var over: Bool
+    /// A placeholder stood where the list comes: it fades in there, where it doesn't come in one after another.
+    var waited = false
     private let now: () -> ContinuousClock.Instant
 
     /// `over`: the list was shown before.
@@ -266,6 +285,11 @@ extension View {
         modifier(ComesIn(index: index, covers: covers))
     }
 
+    /// This stands in the place of a list that is loading (`comesIn`).
+    func holdsListsPlace() -> some View {
+        modifier(HoldsListsPlace())
+    }
+
     /// The parts of a page beside a cover that flies to it, one `step` after another. `always`: whether or not a cover
     /// does, as Now Playing's.
     func rises(_ step: Int, always: Bool = false) -> some View {
@@ -281,7 +305,17 @@ private struct ComesIn: ViewModifier {
     @Environment(\.listEntrance) private var entrance
 
     func body(content: Content) -> some View {
-        Arriving(content: content, passage: effects.moves.cascade(index, covers: covers), entrance: entrance, grows: covers)
+        let moves = effects.moves
+        let fade = entrance?.waited == true ? moves.loading.map { Passage(fade: $0) } : nil
+        Arriving(content: content, passage: moves.cascade(index, covers: covers) ?? fade, entrance: entrance, grows: covers)
+    }
+}
+
+private struct HoldsListsPlace: ViewModifier {
+    @Environment(\.listEntrance) private var entrance
+
+    func body(content: Content) -> some View {
+        content.onAppear { entrance?.waited = true }
     }
 }
 

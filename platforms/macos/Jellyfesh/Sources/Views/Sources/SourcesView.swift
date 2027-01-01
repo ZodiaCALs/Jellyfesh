@@ -291,6 +291,7 @@ struct BrowseView: View {
                         ProgressView()
                         Spacer()
                     }
+                    .holdsListsPlace()
                     .padding(.vertical, Tokens.Space.s6)
                     .trackListRow()
                 } else if model.loaded && items.isEmpty {

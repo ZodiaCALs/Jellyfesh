@@ -272,7 +272,7 @@ private struct PlayerBarTransport: View {
             Button {
                 playback.cycleRepeat()
             } label: {
-                Image(systemName: playback.repeatMode == .one ? "repeat.1" : "repeat")
+                ChangingSymbol(name: playback.repeatMode == .one ? "repeat.1" : "repeat")
             }
             .buttonStyle(ToggleButtonStyle(isOn: playback.repeatMode != .off, size: .bar))
             .accessibilityLabel(Text("Repeat"))
