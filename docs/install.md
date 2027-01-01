@@ -64,6 +64,14 @@ Windows 10 version 1809 or later, on an x64 or Arm64 PC. Run
 4. **Ready to Install** shows the folder, for whom, and where your settings
    stay, before anything is copied.
 
+Jellyfesh's folder then holds **Jellyfesh.exe**, which starts it, and four
+folders: **App** (everything the app needs), **Licences** (what Jellyfesh is made
+with), **Plugins** (the plugins that come with it) and **Uninstall**. Leave them
+beside Jellyfesh.exe; to have Jellyfesh in another place, choose another folder at
+an update, as below. Versions up to v0.1.2 had hundreds of files side by side in
+it: an update tidies the folder, and your shortcuts and a Jellyfesh pinned to the
+taskbar go on working.
+
 An update installs in the same way (for you or for everyone) and asks for the
 folder again, suggesting the one Jellyfesh is in. Choose another folder to
 move Jellyfesh there: once it is in the new folder, Setup removes the earlier
@@ -82,9 +90,9 @@ A silent install into a folder that holds other files stops with a non-zero
 exit code and copies nothing.
 
 **Uninstall:** Settings › Apps › Installed apps › Jellyfesh › Uninstall (or
-`unins000.exe /VERYSILENT` in Jellyfesh's folder). Your settings and library
-stay in `%APPDATA%\Jellyfesh` and `%LOCALAPPDATA%\Jellyfesh`; sign-ins are in
-Windows Credential Manager.
+`Uninstall\unins000.exe /VERYSILENT` in Jellyfesh's folder). Your settings and
+library stay in `%APPDATA%\Jellyfesh` and `%LOCALAPPDATA%\Jellyfesh`; sign-ins are
+in Windows Credential Manager.
 
 ## Linux
 
