@@ -14,12 +14,14 @@ src/ui/downloadsheet.rs
 src/ui/extensions.rs
 src/ui/fields.rs
 src/ui/frametimes.rs
+src/ui/fresh.rs
 src/ui/gathering.rs
 src/ui/i18n.rs
 src/ui/importsheet.rs
 src/ui/keys.rs
 src/ui/languages.rs
 src/ui/lyricsbar.rs
+src/ui/lyricslook.rs
 src/ui/miniedge.rs
 src/ui/miniplayer.rs
 src/ui/miniwindow.rs
@@ -55,8 +57,10 @@ src/ui/pluginguide.rs
 src/ui/prefs.rs
 src/ui/pro.rs
 src/ui/prosignin.rs
+src/ui/proxy.rs
 src/ui/quality.rs
 src/ui/radio.rs
+src/ui/rowhearts.rs
 src/ui/rows.rs
 src/ui/shortcuts.rs
 src/ui/songheart.rs

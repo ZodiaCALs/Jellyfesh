@@ -281,23 +281,6 @@ pub fn checklist_value(rows: &[(String, String, bool)]) -> Value {
     )
 }
 
-/// The language tag the core's `localized_settings_schema` takes for the
-/// app's locale (`LANGUAGE`, `LC_ALL`, `LC_MESSAGES` or `LANG`), for the
-/// languages the app is translated into; `None` for English and the rest.
-pub fn schema_language(locale: &str) -> Option<&'static str> {
-    let first = locale.split(':').find(|l| !l.trim().is_empty())?.trim();
-    let base = first.split(['.', '@']).next().unwrap_or(first);
-    let mut parts = base.split(['_', '-']);
-    let language = parts.next()?.to_ascii_lowercase();
-    let region = parts.next().map(str::to_ascii_uppercase);
-    match (language.as_str(), region.as_deref()) {
-        ("ja", _) => Some("ja-JP"),
-        ("zh", Some("TW" | "HK" | "MO" | "HANT")) => Some("zh-TW"),
-        ("zh", _) => Some("zh-Hans"),
-        _ => None,
-    }
-}
-
 fn choices(prop: &Value) -> Option<Vec<(Value, String)>> {
     if let Some(values) = prop.get("enum").and_then(Value::as_array) {
         let names = prop.get("enumNames").and_then(Value::as_array);
@@ -585,18 +568,6 @@ mod tests {
         let rows = checklist_rows(&options, None);
         assert!(rows.iter().all(|(_, _, s)| !s));
         assert_eq!(rows.len(), 3);
-    }
-
-    #[test]
-    fn languages_for_localised_schemas() {
-        assert_eq!(schema_language("ja_JP.UTF-8"), Some("ja-JP"));
-        assert_eq!(schema_language("zh_CN.UTF-8"), Some("zh-Hans"));
-        assert_eq!(schema_language("zh_TW.UTF-8"), Some("zh-TW"));
-        assert_eq!(schema_language("zh_HK"), Some("zh-TW"));
-        assert_eq!(schema_language(":ja:en"), Some("ja-JP"));
-        assert_eq!(schema_language("en_GB.UTF-8"), None);
-        assert_eq!(schema_language("C.UTF-8"), None);
-        assert_eq!(schema_language(""), None);
     }
 
     #[test]

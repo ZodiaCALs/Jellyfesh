@@ -27,15 +27,9 @@ use crate::ui::widgets::glyph::{self, Glyph};
 /// How long a slider waits after it stops before its value is sent.
 const SLIDER_SETTLE: Duration = Duration::from_millis(150);
 
-/// The language tag for `localized_settings_schema` from the locale the
-/// app shows (`LANGUAGE`, `LC_ALL`, `LC_MESSAGES`, `LANG`); `None` in
-/// English and the languages the app has no words for.
+/// The language tag for `localized_settings_schema`; `None` in English.
 pub fn schema_language() -> Option<&'static str> {
-    ["LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"]
-        .iter()
-        .filter_map(|k| std::env::var(k).ok())
-        .find(|v| !v.trim().is_empty())
-        .and_then(|v| schema::schema_language(&v))
+    crate::ui::i18n::language().schema_tag()
 }
 
 /// The plugin's settings schema in the app's language (English where the

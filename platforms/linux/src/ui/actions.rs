@@ -704,15 +704,29 @@ pub fn open_link(link: &str) {
         tracing::warn!("not opening {link:?}: only https links open");
         return;
     }
-    let launcher = gtk::UriLauncher::new(link);
     let parent = app().window.borrow().upgrade();
-    launcher.launch(parent.as_ref(), gio::Cancellable::NONE, |result| {
+    launch(link, parent.as_ref().map(|w| w.upcast_ref()), |result| {
         if let Err(e) = result
             && !e.matches(gtk::DialogError::Dismissed)
         {
             app().toast(e.message());
         }
     });
+}
+
+/// Opens an address with the system's handler. A program started for it gets
+/// the system's language, not the one chosen for Jellyfesh.
+pub fn launch(url: &str, parent: Option<&gtk::Window>, done: impl FnOnce(Result<(), glib::Error>) + 'static) {
+    if Path::new("/.flatpak-info").exists() {
+        // Through the portal, which asks over the window.
+        gtk::UriLauncher::new(url).launch(parent, gio::Cancellable::NONE, done);
+        return;
+    }
+    let context = gtk::gdk::Display::default().map(|d| d.app_launch_context());
+    if let Some(context) = &context {
+        crate::ui::i18n::for_others(context);
+    }
+    gio::AppInfo::launch_default_for_uri_async(url, context.as_ref(), gio::Cancellable::NONE, done);
 }
 
 /// Does what activating a search or browse row does (docs/ui.md, "Links

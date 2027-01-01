@@ -49,6 +49,19 @@ pub(crate) fn group(title: &str, description: Option<&str>) -> adw::PreferencesG
 /// where the line is too narrow for both (`widgets::wrap`). The group's own
 /// heading would cut the title there.
 pub(crate) fn group_with_buttons(title: &str, buttons: &impl IsA<gtk::Widget>) -> adw::PreferencesGroup {
+    group_with_head(title, &Wrap::head(&heading_label(title), buttons))
+}
+
+/// A group whose heading has a glyph before its words.
+fn group_with_glyph(name: &str, title: &str) -> adw::PreferencesGroup {
+    let head = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    head.append(&glyph::Glyph::new(name, 22));
+    head.append(&heading_label(title));
+    group_with_head(title, &head)
+}
+
+/// A group's title, as libadwaita makes its own.
+fn heading_label(title: &str) -> gtk::Label {
     let label = gtk::Label::builder()
         .label(title)
         .xalign(0.0)
@@ -56,14 +69,19 @@ pub(crate) fn group_with_buttons(title: &str, buttons: &impl IsA<gtk::Widget>) -
         .accessible_role(gtk::AccessibleRole::Heading)
         .build();
     label.add_css_class("heading");
-    let head = Wrap::head(&label, buttons);
+    label
+}
+
+/// A group with `head` for its heading.
+fn group_with_head(title: &str, head: &(impl IsA<gtk::Widget> + Clone)) -> adw::PreferencesGroup {
     head.set_hexpand(true);
-    let group = adw::PreferencesGroup::builder().header_suffix(&head).build();
+    let group = adw::PreferencesGroup::builder().header_suffix(head).build();
     group.update_property(&[gtk::accessible::Property::Label(title)]);
     // The place of the group's own title and description takes half the line,
     // empty as it is.
     let labels = head
-        .ancestor(gtk::Box::static_type())
+        .parent()
+        .and_then(|around| around.ancestor(gtk::Box::static_type()))
         .and_then(|line| line.first_child())
         .filter(|labels| !head.is_ancestor(labels));
     if let Some(labels) = labels {
@@ -778,6 +796,8 @@ pub fn appearance_page() -> gtk::Box {
     opening_group.add(&opening);
     p.append(&opening_group);
 
+    p.append(&language_group());
+
     // Customize…: Settings › Extensions with Customize open; the Pro badge
     // while Pro is inactive.
     let customize_group = adw::PreferencesGroup::new();
@@ -1150,6 +1170,60 @@ pub fn appearance_page() -> gtk::Box {
     // Looks tried here and not kept go when the page is left (ADR-0046).
     crate::ui::trialbar::undo_when_left(&p);
     p
+}
+
+/// Language (ADR-0055). Its heading has a globe and, unless the app is in
+/// English, the English word after its own, so that somebody who cannot read
+/// the language it is in finds it. The choices are in their own languages. A
+/// new one shows once the app has started again (`ui::i18n` says why), which
+/// Restart Now does.
+fn language_group() -> adw::PreferencesGroup {
+    use crate::logic::language::{Choice, Language};
+    use crate::ui::i18n;
+    let title = match i18n::language() {
+        Language::English => tr("Language"),
+        _ => format!("{} · Language", tr("Language")),
+    };
+    let g = group_with_glyph("globe", &title);
+    let names: Vec<String> = Choice::ALL
+        .iter()
+        .map(|choice| match choice {
+            Choice::System => tr("System"),
+            Choice::Of(language) => language.own_name().to_owned(),
+        })
+        .collect();
+    let row = combo(
+        &tr("Language"),
+        Some(&tr("The language Jellyfesh is shown in.")),
+        &names,
+    );
+    row.set_selected(Choice::ALL.iter().position(|c| *c == i18n::choice()).unwrap_or(0) as u32);
+    let restart = adw::ActionRow::builder()
+        .title(tr("Jellyfesh changes its language when it starts again."))
+        .visible(i18n::restart_due())
+        .build();
+    let now = gtk::Button::with_label(&tr("Restart Now"));
+    now.add_css_class("suggested-action");
+    now.set_valign(gtk::Align::Center);
+    now.connect_clicked(|_| i18n::restart(window::place("settings:appearance")));
+    restart.add_suffix(&now);
+    wrap_row(&restart);
+    let due = restart.downgrade();
+    row.connect_selected_notify(move |row| {
+        let choice = Choice::ALL
+            .get(row.selected() as usize)
+            .copied()
+            .unwrap_or_default();
+        if let Err(e) = i18n::choose(choice) {
+            app().toast(&e.to_string());
+        }
+        if let Some(due) = due.upgrade() {
+            due.set_visible(i18n::restart_due());
+        }
+    });
+    g.add(&row);
+    g.add(&restart);
+    g
 }
 
 /// Mini Player (docs/ui.md, "Settings"; ADR-0026 §4, ADR-0049): its layout,

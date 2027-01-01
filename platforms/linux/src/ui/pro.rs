@@ -62,12 +62,10 @@ pub fn sent_text(sent: Sent) -> String {
     }
 }
 
-/// A date as the device's locale writes it.
+/// A date in the app's language.
 pub fn date(ms: i64) -> String {
     gtk::glib::DateTime::from_unix_local(ms.div_euclid(1_000))
-        .ok()
-        .and_then(|d| d.format("%x").ok())
-        .map(|s| s.to_string())
+        .map(|day| crate::ui::i18n::date(&day))
         .unwrap_or_default()
 }
 

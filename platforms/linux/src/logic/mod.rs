@@ -31,6 +31,7 @@ pub mod format;
 pub mod foryou;
 pub mod hue;
 pub mod keys;
+pub mod language;
 pub mod layout;
 pub mod library;
 pub mod links;

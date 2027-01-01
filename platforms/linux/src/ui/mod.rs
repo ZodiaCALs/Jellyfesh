@@ -73,8 +73,9 @@ use crate::ui::thumbs::Thumbs;
 pub const APP_ID: &str = "org.jellyfesh.Jellyfesh";
 
 pub fn run() -> glib::ExitCode {
-    init_logging();
+    // First, while this is the only thread (`i18n`).
     i18n::init();
+    init_logging();
     if let Err(e) = gio::resources_register_include!("jellyfesh.gresource") {
         eprintln!("cannot load the app's resources: {e}");
         return glib::ExitCode::FAILURE;
@@ -104,7 +105,10 @@ pub fn run() -> glib::ExitCode {
             bridge.shutdown();
         }
     });
-    application.run()
+    let code = application.run();
+    // Another language was chosen, and Restart Now.
+    i18n::run_again();
+    code
 }
 
 fn init_logging() {
@@ -244,6 +248,10 @@ fn startup(application: &adw::Application) {
     desktoplyrics::follow();
     window::build(application, &state);
     window::listen();
+    if let Some(place) = i18n::reopened() {
+        show_view(&place.page);
+        pages::settings::scroll_to(f64::from(place.scrolled));
+    }
     // The guides, once, over the window activate presents, and the offer to
     // sign this device in (ADR-0042, ADR-0048, ADR-0054).
     byitself::follow();
@@ -472,7 +480,8 @@ fn show_view(spec: &str) {
 /// `hue:artwork|<degrees>`, `transparency:<0 to 1>`, `reduce-effects:on|off`,
 /// `panel-material:solid|frosted`, `background:artwork|blurred-cover|misty`,
 /// `lyrics-size:<60 to 200>`, `lyrics-align:start|center`,
-/// `lyrics-gradual:on|off`,
+/// `lyrics-gradual:on|off`, `language:system|en|zh-Hans|zh-Hant|ja` (the app
+/// starts again in it),
 /// `navigation:sidebar|top-bar|rail`, `home-layout:shelves|compact`,
 /// `mini-player-look:<layout> <shape> <size>` (by the names their menu has:
 /// `cover capsule large`).
@@ -578,6 +587,10 @@ fn run_command(spec: &str) {
             }
         }),
         "lyrics-gradual" => a.update_settings(|s| s.lyrics_gradual = arg == "on"),
+        "language" => match i18n::choose(crate::logic::language::Choice::from_word(arg)) {
+            Ok(()) => i18n::restart(window::place("settings:appearance")),
+            Err(e) => tracing::warn!("cannot keep the language: {e}"),
+        },
         _ if run_debug_command(kind, arg) => {}
         _ => tracing::warn!("unknown command {spec}"),
     }

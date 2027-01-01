@@ -168,11 +168,16 @@ pub fn shell() -> Option<Rc<Shell>> {
 
 /// Builds and shows the main window.
 pub fn build(application: &adw::Application, state: &Rc<App>) -> adw::ApplicationWindow {
+    // After a restart for another language, as large as it was.
+    let (width, height, maximized) = crate::ui::i18n::reopened().map_or((1200, 780, false), |place| {
+        (place.width, place.height, place.maximized)
+    });
     let window = adw::ApplicationWindow::builder()
         .application(application)
         .title("Jellyfesh")
-        .default_width(1200)
-        .default_height(780)
+        .default_width(width)
+        .default_height(height)
+        .maximized(maximized)
         .width_request(360)
         .height_request(480)
         .icon_name(crate::ui::APP_ID)
@@ -309,8 +314,9 @@ pub fn build(application: &adw::Application, state: &Rc<App>) -> adw::Applicatio
     crate::ui::keys::attach(&window, crate::ui::keys::Reach::Everything);
     track_visibility(&window);
     show_section(Section::Home);
-    // With the window's first frame; the app loads under it (ADR-0047).
-    if state.settings.borrow().opening_animation {
+    // With the window's first frame; the app loads under it (ADR-0047). Not when the
+    // app only starts again in another language.
+    if state.settings.borrow().opening_animation && crate::ui::i18n::reopened().is_none() {
         crate::ui::opening::play();
     }
     window
@@ -796,6 +802,22 @@ pub fn close_now_playing() {
 
 pub fn now_playing_open() -> bool {
     shell().is_some_and(|s| s.now_playing_open.get())
+}
+
+/// Where the window is, on `page` (as the `show` action names it), for the
+/// process that takes over from this one.
+pub fn place(page: &str) -> crate::logic::language::Reopen {
+    let (width, height, maximized) = shell().map_or((1200, 780, false), |s| {
+        let (width, height) = s.window.default_size();
+        (width, height, s.window.is_maximized())
+    });
+    crate::logic::language::Reopen {
+        page: page.to_owned(),
+        scrolled: pages::settings::scrolled() as i32,
+        width,
+        height,
+        maximized,
+    }
 }
 
 /// Back from a detail page to the page under it; false on a section's own

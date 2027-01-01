@@ -129,3 +129,29 @@ pub fn show(section: Option<&str>) {
         }
     });
 }
+
+/// How far the page is scrolled, in px.
+pub fn scrolled() -> f64 {
+    SHOWN.with(|s| {
+        let scroll = s.borrow().as_ref().and_then(|shown| shown.scroll.upgrade());
+        scroll.map_or(0.0, |scroll| scroll.vadjustment().value())
+    })
+}
+
+/// Scrolls the page to `px`, as soon as it is laid out that far.
+pub fn scroll_to(px: f64) {
+    let Some(scroll) = SHOWN.with(|s| s.borrow().as_ref().and_then(|shown| shown.scroll.upgrade())) else {
+        return;
+    };
+    // A section's rows come over the first frames; what it never reaches is let go.
+    let frames = std::cell::Cell::new(0);
+    scroll.add_tick_callback(move |scroll, _| {
+        let adjustment = scroll.vadjustment();
+        adjustment.set_value(px);
+        frames.set(frames.get() + 1);
+        if (adjustment.value() - px).abs() < 1.0 || frames.get() > 60 {
+            return glib::ControlFlow::Break;
+        }
+        glib::ControlFlow::Continue
+    });
+}

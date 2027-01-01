@@ -96,6 +96,12 @@ fn data(name: &str) -> Option<(Mode, &'static str)> {
             "M12 19.5s-7-4.3-7-9.6A3.9 3.9 0 0 1 12 7.6a3.9 3.9 0 0 1 7 2.3c0 5.3-7 9.6-7 9.6z",
         ),
         "search" => (Stroke, "M11 4a7 7 0 1 1 0 14a7 7 0 1 1 0-14z M20 20l-4-4"),
+        // Settings › Appearance › Language (Jellyfesh Web's).
+        "globe" => (
+            Stroke,
+            "M12 3.5a8.5 8.5 0 1 1 0 17 8.5 8.5 0 0 1 0-17z M3.5 12h17 \
+             M12 3.5c2.5 2.3 3.5 5.3 3.5 8.5s-1 6.2-3.5 8.5c-2.5-2.3-3.5-5.3-3.5-8.5s1-6.2 3.5-8.5z",
+        ),
         "sources" => (Stroke, "M5 6.5h14v4H5z M5 13.5h14v4H5z M8 8.5h.01 M8 15.5h.01"),
         "plugin" => (
             Stroke,

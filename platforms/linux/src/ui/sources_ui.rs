@@ -1084,7 +1084,7 @@ fn render_step(flow: &Rc<Flow>, step: &AuthStep, id: u64) {
                         .upgrade()
                         .and_then(|d| d.root())
                         .and_downcast::<gtk::Window>();
-                    launcher.launch(parent.as_ref(), gtk::gio::Cancellable::NONE, |_| {});
+                    crate::ui::actions::launch(&url, parent.as_ref(), |_| {});
                 }
             };
             launch();
