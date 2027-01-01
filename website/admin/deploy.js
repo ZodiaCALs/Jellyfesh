@@ -179,6 +179,8 @@ function canMakeImage(run, repository, branch) {
  *
  * null when the runs can't be read. `started`: a run that was just started, `{id, at}`, which may not be
  * in the list yet.
+ * @param {any} repo
+ * @param {{id: number, at: number} | null} [started]
  */
 export async function readImage(repo, started = null) {
   const listed = await repo.runs(WORKFLOW);
