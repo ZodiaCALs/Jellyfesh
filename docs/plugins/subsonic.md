@@ -143,6 +143,7 @@ everywhere, revoke it in your server's settings.
 | Message | What to do |
 | --- | --- |
 | Cannot reach the server at … | Check the address and port, that the server runs, and that this device can reach it (same network, VPN). |
+| … If your server has no https, write http:// before its address. | An address typed without its beginning counts as https when the server is not on your home network, so that no password travels in the open by accident. If yours answers only http, type `http://` yourself; the sign-in then warns that it is unencrypted. |
 | … this device does not trust the certificate of … | The server has a certificate of its own, or something on the way (a company, a school, a security program) reads the connection. Add the server's certificate, or the one that signed it, to those your system trusts: Jellyfesh trusts what the system does, on Android the ones you add in its settings too. |
 | … the certificate of … is not valid today … | This device's date or time is wrong, or the server's certificate has run out. |
 | … the proxy … does not answer … | The proxy your system or Jellyfesh's Proxy setting names is off. A server at home never goes through one. |

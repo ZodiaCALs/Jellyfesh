@@ -348,6 +348,15 @@ mirror_enum!(CoreCommand => Command {
     CheckCode,
     SignInDevice,
     PutOffSignIn,
+    LookForAccounts,
+    SignInAccount { name, password, instead_of },
+    MakeAccount { name, password, code },
+    LeaveAccount,
+    ChangeAccountPassword { current, new },
+    LoadAccountDevices,
+    SignOutAccountDevices { device },
+    DeleteAccount { password },
+    ForgetAccountError,
     CheckForUpdates,
     Discover { source },
     Details { item },
@@ -1565,13 +1574,23 @@ mirror_enum!(CoreProSource => ProSource {
     Preview,
     Store { store },
     Code { suffix },
+    Account { name },
 });
 use jf::CodeState as CoreCodeState;
 mirror_enum!(CoreCodeState => CodeState { On, Checking, Unchecked, Paused, Removed, Expired, SignedOut });
 use jf::CodeProblem as CoreCodeProblem;
 mirror_enum!(CoreCodeProblem => CodeProblem { Offline, Unavailable, Invalid });
 use jf::CodeError as CoreCodeError;
-mirror_enum!(CoreCodeError => CodeError { Malformed, NotListed, Offline, Unavailable, Invalid, Limit, Expired });
+mirror_enum!(CoreCodeError => CodeError {
+    Malformed,
+    NotListed,
+    Offline,
+    Unavailable,
+    Invalid,
+    Limit,
+    Expired,
+    Taken,
+});
 mirror_struct!(jf::ProCodeStatus => ProCodeStatus {
     suffix,
     state,
@@ -1604,7 +1623,70 @@ mirror_struct!(jf::ProSnapshot => ProSnapshot {
     devices_in_use,
     signs_in,
     sign_in,
+    accounts,
+    account,
+    account_task,
+    account_error,
+    account_wait_ms,
+    account_devices,
+    sign_up,
 });
+conv_via_from!(jf::Password => Password);
+mirror_struct!(jf::ProAccount => ProAccount {
+    name,
+    state,
+    checked_at_ms,
+    until_ms,
+    problem,
+    expires_ms,
+    devices,
+    limit,
+    from_code,
+    temporary_password,
+});
+use jf::AccountState as CoreAccountState;
+mirror_enum!(CoreAccountState => AccountState { On, NoPro, Checking, Unchecked, Paused, Expired, SignedOut });
+mirror_struct!(jf::AccountDevice => AccountDevice {
+    id,
+    platform,
+    os,
+    model,
+    app,
+    first_ms,
+    last_ms,
+    this_device,
+});
+use jf::AccountTask as CoreAccountTask;
+mirror_enum!(CoreAccountTask => AccountTask {
+    LookingUp,
+    SigningIn,
+    Making,
+    ChangingPassword,
+    LoadingDevices,
+    SigningOut,
+    Deleting,
+});
+use jf::AccountError as CoreAccountError;
+mirror_enum!(CoreAccountError => AccountError {
+    Name,
+    Password,
+    Wrong,
+    Taken,
+    Closed,
+    CodeNeeded,
+    CodeInvalid,
+    CodeTaken,
+    Limit,
+    Blocked,
+    TooManyTries,
+    Full,
+    NoServer,
+    Offline,
+    Unavailable,
+    Invalid,
+});
+use jf::SignUp as CoreSignUp;
+mirror_enum!(CoreSignUp => SignUp { Open, WithCode, Closed });
 
 mirror_struct!(jf::UpdateInfo => UpdateInfo { version, url });
 mirror_struct!(jf::UpdateSnapshot => UpdateSnapshot {

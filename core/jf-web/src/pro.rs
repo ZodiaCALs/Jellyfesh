@@ -1,15 +1,17 @@
 //! Jellyfesh Pro in Jellyfesh Web (ADR-0021, ADR-0032, ADR-0043, ADR-0054), as the core's `pro.rs`: from
-//! a Pro Preview build (`JF_PRO_PREVIEW=1` when jf-web was built) or a code the person entered,
-//! accepted only when the owner's signed list lists it and checked again at every visit while the
-//! list's switch is on. The rules are `jf_licence::check`, the core's own. Jellyfesh Web is sold in
-//! no store, so codes always work here and there are no store entitlements; Pro Preview comes
-//! first, as in the core.
+//! a Pro Preview build (`JF_PRO_PREVIEW=1` when jf-web was built), the account this browser is signed
+//! in to (ADR-0057, [`accounts`]) or a code the person entered, accepted only when the owner's signed
+//! list lists it and checked again at every visit while the list's switch is on. The rules are
+//! `jf_licence::check`, the core's own. Jellyfesh Web is sold in no store, so codes always work here and
+//! there are no store entitlements; Pro Preview comes first, as in the core.
 //!
 //! The page does the fetching: [`Pro::request`] says what to fetch for the step that waits (a
 //! simple GET of the list, or a POST to the Pro server the list names, once this browser signs in
 //! with it, carrying the code's hash and proof, this browser's random id, a nonce and the device the
 //! page describes), and the page hands the answer back with the time ([`Pro::apply`],
 //! [`Pro::entered`]), which is read against what was asked.
+
+pub mod accounts;
 
 use jf_licence::PublicKey;
 use jf_licence::check::{self, Asks, CodeStatus, EntryError, Fetched, Kept, Plan, Problem};
@@ -33,6 +35,10 @@ pub enum ProSource {
         /// The code's last group: "code …-ABCDE".
         suffix: String,
     },
+    /// The account this browser is signed in to.
+    Account {
+        name: String,
+    },
 }
 
 /// The Pro slice (the core's `ProSnapshot`, without stores).
@@ -55,6 +61,9 @@ pub struct ProSnapshot {
     pub signs_in: bool,
     /// The offer to sign this browser in with it (ADR-0054), while there is one.
     pub sign_in: Option<ProSignIn>,
+    /// What it says about accounts (ADR-0057), its fields beside these.
+    #[serde(flatten)]
+    pub accounts: accounts::AccountsSnapshot,
 }
 
 /// The offer to sign this browser in with the Jellyfesh Pro server (the core's `ProSignIn`).
@@ -94,6 +103,39 @@ pub struct Request {
     /// The POST's `Content-Type`: text, so the browser's request needs no preflight (the server
     /// reads the JSON whatever the type says).
     pub content_type: Option<&'static str>,
+}
+
+impl Request {
+    fn get(url: String) -> Request {
+        Request {
+            method: "GET",
+            url,
+            body: None,
+            content_type: None,
+        }
+    }
+
+    fn post(url: String, body: String) -> Request {
+        Request {
+            method: "POST",
+            url,
+            body: Some(body),
+            content_type: Some("text/plain;charset=UTF-8"),
+        }
+    }
+}
+
+/// How Enter Code or Sign In This Device goes on after an answer ([`Pro::entry_answered`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Entered {
+    /// There is more to fetch ([`Pro::request`]).
+    Again,
+    /// The code is kept: the page keeps its 20 characters with the other secrets.
+    Kept(String),
+    /// The code is joined to the account this browser is signed in to: none is kept here.
+    Joined,
+    /// It was refused, and with Limit it is signed in on this many devices.
+    Refused(EntryError, Option<u32>),
 }
 
 /// What was asked and waits for its answer.
@@ -138,6 +180,9 @@ pub struct Pro {
     /// Why Sign In This Device didn't.
     sign_in_refused: Option<Refused>,
     code_needed: bool,
+    accounts: accounts::Accounts,
+    /// What became of a code entered while signed in to an account.
+    joined: Option<Result<(), EntryError>>,
 }
 
 /// What the page's `fetch` of the list at `url` gave: the HTTP status (0 when it could not be
@@ -191,6 +236,8 @@ impl Pro {
             refused: None,
             sign_in_refused: None,
             code_needed: false,
+            accounts: accounts::Accounts::default(),
+            joined: None,
         }
     }
 
@@ -237,6 +284,9 @@ impl Pro {
         if self.preview {
             return ProSource::Preview;
         }
+        if let Some(account) = self.account_status(now_ms).filter(|status| status.active) {
+            return ProSource::Account { name: account.name };
+        }
         match self.status(now_ms) {
             Some(status) if status.active => ProSource::Code {
                 suffix: status.suffix,
@@ -253,26 +303,31 @@ impl Pro {
     pub fn snapshot(&self, now_ms: i64) -> ProSnapshot {
         let code = self.status(now_ms);
         let offer = code.as_ref().and_then(|code| code.sign_in);
+        let by_account = self.account_status(now_ms).is_some_and(|account| account.active);
         ProSnapshot {
             active: self.active(now_ms),
             source: self.source(now_ms),
             preview: self.preview,
             codes: true,
             code,
-            entering: self.entering.as_ref().is_some_and(|e| !e.is_sign_in()),
+            entering: self.accounts.acts.joining() || self.entering.as_ref().is_some_and(|e| !e.is_sign_in()),
             code_error: self.refused.map(|refused| refused.error),
             devices_in_use: self.refused.and_then(|refused| refused.devices),
             signs_in: check::server(&self.kept).is_some(),
-            // Pro Preview has Pro for everyone: nothing to sign in for.
-            sign_in: offer.filter(|_| !self.preview).map(|offer| ProSignIn {
-                until_ms: offer.until_ms,
-                needed: offer.needed,
-                prompt: offer.prompt,
-                signing_in: self.entering.as_ref().is_some_and(|e| e.is_sign_in()),
-                error: self.sign_in_refused.map(|refused| refused.error),
-                devices_in_use: self.sign_in_refused.and_then(|refused| refused.devices),
-                code_needed: self.code_needed,
-            }),
+            // Pro Preview has Pro for everyone, and an account whose Pro works needs no code: nothing to
+            // sign in for.
+            sign_in: offer
+                .filter(|_| !self.preview && !by_account)
+                .map(|offer| ProSignIn {
+                    until_ms: offer.until_ms,
+                    needed: offer.needed,
+                    prompt: offer.prompt,
+                    signing_in: self.entering.as_ref().is_some_and(|e| e.is_sign_in()),
+                    error: self.sign_in_refused.map(|refused| refused.error),
+                    devices_in_use: self.sign_in_refused.and_then(|refused| refused.devices),
+                    code_needed: self.code_needed,
+                }),
+            accounts: self.accounts_snapshot(now_ms),
         }
     }
 
@@ -320,12 +375,7 @@ impl Pro {
     ) -> Request {
         let nonce = pro_server::new_nonce();
         let body = pro_server::request_body(&hash, &proof, &device, &nonce, &self.device);
-        let request = Request {
-            method: "POST",
-            url: pro_server::endpoint(&server.url, kind),
-            body: Some(body),
-            content_type: Some("text/plain;charset=UTF-8"),
-        };
+        let request = Request::post(pro_server::endpoint(&server.url, kind), body);
         if kind != Kind::Leave {
             self.pending = Some(Pending::Server {
                 keys: server.keys,
@@ -342,17 +392,19 @@ impl Pro {
     fn get_list(&mut self) -> Request {
         self.pending = Some(Pending::List);
         self.asked_server = false;
-        Request {
-            method: "GET",
-            url: self.list_url.clone(),
-            body: None,
-            content_type: None,
-        }
+        self.list_request()
+    }
+
+    fn list_request(&self) -> Request {
+        Request::get(self.list_url.clone())
     }
 
     /// What to fetch for the step that waits: Enter Code or Sign In This Device, or a check (or a
     /// read of the list); `None` when nothing waits.
     pub fn request(&mut self) -> Option<Request> {
+        if let Some(number) = self.accounts.joining {
+            return self.act_request(number);
+        }
         if let Some(entry) = self.entering.clone() {
             return Some(match entry.asks() {
                 Asks::List => self.get_list(),
@@ -469,8 +521,13 @@ impl Pro {
     pub fn enter(&mut self, text: &str) -> Result<(), EntryError> {
         match Code::parse(text) {
             Some(code) => {
-                self.entering = Some(check::Entry::enter(&self.kept, code));
                 self.refused = None;
+                // While signed in to an account, the code is joined to it.
+                match self.accounts.acts.join(&self.kept, &code) {
+                    Ok(Some(number)) => self.accounts.joining = Some(number),
+                    Ok(None) => {}
+                    Err(_) => self.entering = Some(check::Entry::enter(&self.kept, code)),
+                }
                 Ok(())
             }
             None => {
@@ -537,6 +594,48 @@ impl Pro {
             None => Ok(Some(entry.code().as_str().to_owned())),
             Some(refused) => Err(refused.error),
         }
+    }
+
+    /// The page's answer for Enter Code or Sign In This Device, to what [`Pro::request`] asked: the HTTP
+    /// status (0 when it could not be reached) and the text.
+    pub fn entry_answered(&mut self, status: u16, body: Option<&str>, now_ms: i64) -> Entered {
+        if let Some(number) = self.accounts.joining {
+            if self.act_answered(number, status, body, now_ms) || self.entering.is_some() {
+                return Entered::Again;
+            }
+            self.accounts.joining = None;
+            return match self.joined.take() {
+                Some(Ok(())) => Entered::Joined,
+                Some(Err(error)) => {
+                    self.refused = Some(Refused { error, devices: None });
+                    Entered::Refused(error, None)
+                }
+                // The person signed out meanwhile.
+                None => Entered::Refused(EntryError::Unavailable, None),
+            };
+        }
+        let result = self.read_fetched(status, body);
+        let devices = match &result {
+            Ok(Got::Server(answer)) => Some(answer.devices),
+            _ => None,
+        };
+        match self.entered(result.as_ref().map_err(|p| *p), now_ms) {
+            Ok(Some(code)) => {
+                // (An account whose Pro came on meanwhile needs no code.)
+                self.let_code_go(now_ms);
+                Entered::Kept(code)
+            }
+            Ok(None) => Entered::Again,
+            Err(error) => Entered::Refused(error, devices.filter(|_| error == EntryError::Limit)),
+        }
+    }
+
+    /// Nothing that was being done with the code goes on: it is gone.
+    fn forget_code_steps(&mut self) {
+        self.checking = None;
+        self.entering.take_if(|entry| entry.is_sign_in());
+        self.sign_in_refused = None;
+        self.code_needed = false;
     }
 
     /// Remove Code. The browser keeps its device id.

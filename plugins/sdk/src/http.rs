@@ -238,9 +238,43 @@ pub fn form_encode(params: &[(&str, &str)]) -> String {
         .join("&")
 }
 
+/// Whether `why`, the text of a [`PluginError::Network`], is what comes of asking a server with https
+/// that has none: no answer, a refusal, a connection cut off, or an answer in the open. An address
+/// typed without `http://` counts as https outside the home, so this is worth a hint there.
+pub fn may_lack_https(why: &str) -> bool {
+    why == "timed out"
+        || [
+            " refused the connection",
+            " was cut off; the network may be blocking it",
+            " answers without encryption, so https does not work there",
+        ]
+        .iter()
+        .any(|end| why.ends_with(end))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The host's own words (`jf_net::explain`); the plugins' tests see them come through.
+    #[test]
+    fn a_server_without_https_is_told_from_other_trouble() {
+        for why in [
+            "timed out",
+            "music.example.com refused the connection",
+            "the connection to music.example.com was cut off; the network may be blocking it",
+            "music.example.com answers without encryption, so https does not work there",
+        ] {
+            assert!(may_lack_https(why), "{why}");
+        }
+        for why in [
+            "the name music.example.com cannot be found",
+            "the proxy 127.0.0.1:7890 does not answer; check that it runs",
+            "the certificate of music.example.com is not valid today; check this device's date and time",
+        ] {
+            assert!(!may_lack_https(why), "{why}");
+        }
+    }
 
     #[test]
     fn encodes_queries() {

@@ -40,16 +40,16 @@ the Pro features were AI Lyrics, which makes synced lyrics for songs, AI
 Sorting, which groups a playlist's songs, and Customize, which changes
 Jellyfesh's look and layout.
 
-Pro is unlocked by a purchase in an app store or by a Jellyfesh Pro code, as the
+Pro is unlocked by a purchase in an app store, by a Jellyfesh Pro code or by
+signing in to a Jellyfesh Pro account that has Pro, as the
 [Terms of Sale](TERMS-OF-SALE.md) describe. Some preview builds of
 Jellyfesh (pre-releases and test builds, never a full release) are marked
 **Pro Preview**: they unlock the Pro features for free and say so in
 Settings. Pro Preview is not a purchase and gives no right to Pro features
 in later versions.
 
-If Pro stops being active (for example, you remove your code, or the code
-is no longer on the list of valid codes),
-Jellyfesh stops running Pro features and returns its look to the
+If Pro stops being active (for example, you remove your code or sign out, or
+the code is no longer on the list of valid codes), Jellyfesh stops running Pro features and returns its look to the
 standard one. Nothing you made with Pro features is deleted.
 
 ## 4. What you may not do
@@ -62,7 +62,7 @@ cannot be taken away by contract, you may not:
 * decompile, disassemble or reverse engineer Jellyfesh, except to the
   extent the law expressly permits it;
 * remove, bypass or disable the way Jellyfesh checks for Jellyfesh Pro, or
-  share, publish or sell Jellyfesh Pro codes;
+  share, publish or sell Jellyfesh Pro codes or accounts;
 * remove or change any copyright, trademark or other notices in Jellyfesh;
 * use Jellyfesh to break the law, to infringe anyone's rights, or to get
   around a paywall, region lock, copy protection or other restriction of a
@@ -155,7 +155,7 @@ any obligation to you.
 ## 11. Privacy
 
 The [Privacy Policy](PRIVACY.md) explains what Jellyfesh keeps on your
-device and what leaves it. In short: Jellyfesh has no account, no
+device and what leaves it. In short: Jellyfesh needs no account, and has no
 analytics and no tracking.
 
 ## 12. Ending this agreement

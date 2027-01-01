@@ -28,10 +28,13 @@
 //! domain), and [`check`] holds the launch check's rules, which the core and
 //! Jellyfesh Web share. Since v0.1.1 (ADR-0043) builds with a Pro server
 //! sign devices in with it ([`server`]): codes can carry an expiry and a
-//! device limit, and the owner can sign a device out.
+//! device limit, and the owner can sign a device out. Since v0.2.0 (ADR-0057)
+//! a person can sign in to an account with it instead ([`account`]), with a
+//! name and a password.
 
 #![forbid(unsafe_code)]
 
+pub mod account;
 pub mod check;
 pub mod codes;
 pub mod list;

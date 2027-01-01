@@ -373,14 +373,20 @@ pub struct Library {
     kept: RefCell<Kept>,
 }
 
-/// See [`Library::stats`] and [`Library::playlists`].
+/// See [`Library::stats`], [`Library::playlists`] and [`Library::albums_sorted`].
 #[derive(Default)]
 struct Kept {
     /// At this change of the songs.
     stats: Option<(u64, LibraryStats)>,
     /// At these changes of the songs and the playlists.
     playlists: Option<((u64, u64), Vec<Playlist>)>,
+    /// The orders of the albums asked for last, as their ids: the change of the songs, the order and
+    /// whether it goes down. The latest last.
+    albums: Vec<((u64, AlbumSort, bool), Vec<i64>)>,
 }
+
+/// How many orders of the albums are kept: Home's (the latest added) beside the Albums page's.
+const ALBUM_ORDERS: usize = 2;
 
 impl std::fmt::Debug for Library {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -583,10 +589,11 @@ impl Library {
 
     /// A page of albums sorted by title, then album artist.
     pub fn albums(&self, offset: usize, limit: usize) -> Result<Vec<Album>, LibraryError> {
-        query::albums_sorted(&self.conn, AlbumSort::Title, false, offset, limit)
+        query::albums_by_title(&self.conn, false, offset, limit)
     }
 
-    /// A page of albums in the given order.
+    /// A page of albums in the given order. The list moves a page at a time under a finger, so an
+    /// order that takes sorting is kept until the songs change.
     pub fn albums_sorted(
         &self,
         sort: AlbumSort,
@@ -594,7 +601,32 @@ impl Library {
         offset: usize,
         limit: usize,
     ) -> Result<Vec<Album>, LibraryError> {
-        query::albums_sorted(&self.conn, sort, descending, offset, limit)
+        if sort == AlbumSort::Title {
+            return query::albums_by_title(&self.conn, descending, offset, limit);
+        }
+        let wanted = (self.revisions()?.songs, sort, descending);
+        let kept = &mut self.kept.borrow_mut().albums;
+        match kept.iter().position(|(order, _)| *order == wanted) {
+            Some(at) => {
+                let found = kept.remove(at);
+                kept.push(found);
+            }
+            None => {
+                let ids = query::album_order(&self.conn, sort, descending)?;
+                // Those of earlier songs are of no use any more.
+                kept.retain(|((songs, ..), _)| *songs == wanted.0);
+                if kept.len() == ALBUM_ORDERS {
+                    kept.remove(0);
+                }
+                kept.push((wanted, ids));
+            }
+        }
+        let ids = kept.last().map_or(&[][..], |(_, ids)| ids);
+        ids.iter()
+            .skip(offset)
+            .take(limit)
+            .filter_map(|id| query::album(&self.conn, *id).transpose())
+            .collect()
     }
 
     /// An artist's albums: those with a track credited to the artist and those
@@ -1012,6 +1044,11 @@ impl Library {
     /// Whether an item is a favourite; false for a library id with no track.
     pub fn is_favorite(&self, item: &PlaylistItem) -> Result<bool, LibraryError> {
         stats::is_favorite(&self.conn, item)
+    }
+
+    /// Whether each of these items is a favourite, in their order: a page of rows asks once.
+    pub fn favorites_among(&self, items: &[PlaylistItem]) -> Result<Vec<bool>, LibraryError> {
+        items.iter().map(|item| self.is_favorite(item)).collect()
     }
 
     /// A page of favourites, the latest first.

@@ -123,7 +123,9 @@ pub(crate) enum LibraryMsg {
     ScanFinished(Result<ScanReport, String>),
     Failed(CommandId, String),
     /// The worker is done with the library, and changed it or not.
-    Done { changed: bool },
+    Done {
+        changed: bool,
+    },
 }
 
 /// The play in progress, recorded in the play statistics when it ends.
@@ -441,6 +443,13 @@ impl Shared {
                     devices_in_use: None,
                     signs_in: false,
                     sign_in: None,
+                    accounts: false,
+                    account: None,
+                    account_task: None,
+                    account_error: None,
+                    account_wait_ms: None,
+                    account_devices: None,
+                    sign_up: None,
                 }),
                 update: Arc::new(crate::types::UpdateSnapshot {
                     version: 0,
@@ -486,6 +495,13 @@ impl Shared {
     /// [`crate::Core::source_artwork`]).
     pub(crate) fn source_artwork(&self, url: &str, size_px: u32) -> Option<PathBuf> {
         self.artwork.get()?.get(url, size_px)
+    }
+
+    /// See [`crate::Core::forget_source_artwork`].
+    pub(crate) fn forget_source_artwork(&self, url: &str, size_px: u32) -> bool {
+        self.artwork
+            .get()
+            .is_some_and(|artwork| artwork.forget(url, size_px))
     }
 
     pub(crate) fn read_queue(&self) -> RwLockReadGuard<'_, Queue> {
@@ -686,7 +702,7 @@ impl Actor {
             config.pro.codes_url.clone(),
             config.pro.keys.clone(),
             crate::pro::described(&config.device),
-            sources.secret_store(),
+            sources.secrets(),
             tx.clone(),
         )
         .map_err(|e| tracing::warn!("could not start the Pro code check: {e}"))
@@ -1554,7 +1570,7 @@ impl Actor {
                 self.sorting.publish(&self.shared);
             }
             Command::ClearSortingResults => self.sorting.clear_results().map_err(CoreError::Other)?,
-            Command::EnterCode { code } => self.enter_code(id, &code)?,
+            Command::EnterCode { code } => self.pro_step(|pro| pro.enter(id, &code))?,
             Command::RemoveCode => {
                 self.pro.remove_code();
                 self.pro_changed();
@@ -1566,6 +1582,28 @@ impl Actor {
             Command::SignInDevice => {
                 let read = self.pro.sign_in(id).map_err(CoreError::Other)?;
                 self.pro_settled(read);
+            }
+            Command::LookForAccounts => self.pro_step(|pro| pro.look_for_accounts(id))?,
+            Command::SignInAccount {
+                name,
+                password,
+                instead_of,
+            } => self.pro_step(|pro| pro.sign_in_account(id, &name, password, instead_of))?,
+            Command::MakeAccount { name, password, code } => {
+                self.pro_step(|pro| pro.make_account(id, &name, password, code.as_deref()))?;
+            }
+            Command::LeaveAccount => self.pro_step(crate::pro::Pro::leave_account)?,
+            Command::ChangeAccountPassword { current, new } => {
+                self.pro_step(|pro| pro.change_account_password(id, current, new))?;
+            }
+            Command::LoadAccountDevices => self.pro_step(|pro| pro.load_account_devices(id))?,
+            Command::SignOutAccountDevices { device } => {
+                self.pro_step(|pro| pro.sign_out_account_devices(id, device))?;
+            }
+            Command::DeleteAccount { password } => self.pro_step(|pro| pro.delete_account(id, password))?,
+            Command::ForgetAccountError => {
+                self.pro.forget_account_error();
+                self.publish_pro();
             }
             Command::PutOffSignIn => {
                 self.pro.put_off_sign_in();
@@ -4666,10 +4704,14 @@ impl Actor {
         }
     }
 
-    /// Enter Code (ADR-0032): a text that is not a code fails at once; a code
-    /// waits for the list, and a refusal fails the command then.
-    fn enter_code(&mut self, id: CommandId, text: &str) -> Result<(), CoreError> {
-        match self.pro.enter(id, text) {
+    /// Enter Code (ADR-0032) or something with an account (ADR-0057): what can't
+    /// be right fails at once, and the slice says why; anything else waits for
+    /// its answer, and a refusal fails the command then.
+    fn pro_step(
+        &mut self,
+        step: impl FnOnce(&mut crate::pro::Pro) -> Result<Option<crate::pro::CodeRead>, String>,
+    ) -> Result<(), CoreError> {
+        match step(&mut self.pro) {
             Ok(read) => {
                 self.pro_settled(read);
                 Ok(())

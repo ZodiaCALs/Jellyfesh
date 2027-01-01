@@ -116,7 +116,8 @@ public static class Program
     /// (WindowsAppSdkUndockedRegFreeWinRTInitialize), so that a runtime that cannot load, such as a
     /// missing Microsoft.WindowsAppRuntime.dll, is logged and shown here instead of ending the
     /// process before any of our code runs. Loading the DLL sets up registration-free WinRT for the
-    /// Windows App SDK's classes; the two variables tell it, and MRT Core, where the app is.
+    /// Windows App SDK's classes, which App.manifest lists (Folders.targets). The two variables tell
+    /// MRT Core that the app's resource index is in App and not beside Jellyfesh.exe.
     /// </summary>
     private static void LoadWindowsAppRuntime()
     {

@@ -1,6 +1,6 @@
 [package]
 name = "jf-licence"
-description = "Jellyfesh Pro's keys (ADR-0021) and codes (ADR-0032, ADR-0043): JFP1 licence keys, Pro codes, the signed list of valid codes and the Pro server's signed answers, checked against the public keys built in, and the launch check's rules."
+description = "Jellyfesh Pro's keys (ADR-0021), codes (ADR-0032, ADR-0043) and accounts (ADR-0057): JFP1 licence keys, Pro codes, the signed list of valid codes, accounts' names and passwords, and the Pro server's signed answers, checked against the public keys built in, and the launch check's rules."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -17,11 +17,17 @@ ed25519-dalek.workspace = true
 # The code list's JSON and the state the check keeps (ADR-0032).
 serde.workspace = true
 serde_json.workspace = true
-# Codes' hashes; the notes' key (HKDF-SHA256).
-sha2.workspace = true
+# Codes' hashes; the notes' key (HKDF-SHA256). `zeroize`: what a password left in a hash's state is
+# wiped with it (ADR-0057).
+sha2 = { workspace = true, features = ["zeroize"] }
 # Device ids and nonces for the Pro server's requests (ADR-0043); Jellyfesh Web turns on its
 # browser backend (`wasm_js`) for wasm32.
 getrandom.workspace = true
+# Accounts (ADR-0057): names and passwords in one form (NFKC), however they are typed; a password's
+# key; and passwords, keys and secrets wiped when they are let go of.
+unicode-normalization.workspace = true
+pbkdf2.workspace = true
+zeroize.workspace = true
 # The controller's side, for tests and tools: notes sealed with AES-256-GCM under an HKDF key.
 hkdf = { workspace = true, optional = true }
 aes-gcm = { workspace = true, optional = true }

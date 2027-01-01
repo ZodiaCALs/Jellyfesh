@@ -266,6 +266,12 @@ public sealed class JellyfeshCore : IDisposable
     public bool IsFavorite(TrackRef track) =>
         Query(Native.jf_core_is_favorite, Args(new TrackArgs(track), InteropJsonContext.Default.TrackArgs), JellyfeshJsonContext.Default.Boolean);
 
+    /// <summary>Whether each of these tracks is a favourite, in their order: for the rows of a page,
+    /// together with the page, and for the rows that show after the favourites changed. One call for
+    /// them all, not one for each row as it comes into view.</summary>
+    public IReadOnlyList<bool> FavoritesAmong(IReadOnlyList<TrackRef> tracks) =>
+        Query(Native.jf_core_favorites_among, Args(new TracksArgs(tracks), InteropJsonContext.Default.TracksArgs), JellyfeshJsonContext.Default.IReadOnlyListBoolean)!;
+
     /// <summary>A JPEG of the artwork with this hash at about sizePx, created on first use; null for an unknown hash.</summary>
     public string? ArtworkThumbnail(string hash, uint sizePx) =>
         Query(Native.jf_core_artwork_thumbnail, Args(new ThumbnailArgs(hash, sizePx), InteropJsonContext.Default.ThumbnailArgs), JellyfeshJsonContext.Default.String);
@@ -312,6 +318,13 @@ public sealed class JellyfeshCore : IDisposable
     /// path when it is cached, else null while the core fetches it and an Event.Artwork follows.</summary>
     public string? SourceArtwork(string url, uint sizePx) =>
         Query(Native.jf_core_source_artwork, Args(new ArtworkArgs(url, sizePx), InteropJsonContext.Default.ArtworkArgs), JellyfeshJsonContext.Default.String);
+
+    /// <summary>Takes back a SourceArtwork request whose picture nothing that shows waits for any more
+    /// (its rows were scrolled past). True when it still waited its turn: it is not fetched, no
+    /// Event.Artwork comes for it, and it has to be asked for again. False when it is being fetched
+    /// or is done: its event comes as usual.</summary>
+    public bool ForgetSourceArtwork(string url, uint sizePx) =>
+        Query(Native.jf_core_forget_source_artwork, Args(new ArtworkArgs(url, sizePx), InteropJsonContext.Default.ArtworkArgs), JellyfeshJsonContext.Default.Boolean);
 
     /// <summary>The command a key press is for with the shortcut keys in force
     /// (LookSnapshot.Shortcuts, ADR-0052), or null when it is for none and stays the app's. Typing: a
