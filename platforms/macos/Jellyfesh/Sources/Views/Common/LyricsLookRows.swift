@@ -109,6 +109,8 @@ struct LyricsLookRows: View {
                         router.lyricsLook = .fonts
                     }
                     .accessibilityLabel(Text("Font"))
+                    // A font's name may take what its label leaves.
+                    .layoutPriority(1)
                 }
                 FontMissing(value: value, presets: presets, installed: installed)
             }
@@ -174,7 +176,7 @@ struct LyricsLookRows: View {
                        help: "For lyrics with times for lines only. The words may not match the singing.", explains: true)
             }
             .padding(.leading, Tokens.Space.s4)
-            .transition(Passing(grows: true) { effects.moves.row })
+            .transition(Passing(grows: true, most: 1) { effects.moves.row })
         }
     }
 

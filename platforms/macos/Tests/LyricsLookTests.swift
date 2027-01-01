@@ -213,6 +213,8 @@ final class LyricsLookTests: XCTestCase {
                             + pane * Tokens.Lyrics.anchorPosition, "\(at): under the line being sung")
                     } else if place.x < lyrics {
                         XCTAssertLessThanOrEqual(place.x + place.width, lyrics, "\(at): before them")
+                        XCTAssertLessThanOrEqual(place.x, spaces.margin, "\(at): no strip of the artwork beside it")
+                        XCTAssertGreaterThanOrEqual(place.width, LuminousGeometry.lookMenuWidth, at)
                     } else {
                         XCTAssertGreaterThanOrEqual(place.x - lyrics, LuminousGeometry.lookMenuBeside, "\(at): over their ends")
                     }

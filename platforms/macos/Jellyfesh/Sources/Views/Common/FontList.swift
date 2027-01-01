@@ -155,7 +155,7 @@ struct FontPickerRow: View {
         VStack(alignment: .leading, spacing: 0) {
             SettingsRow(title: title, help: help) {
                 FontButton(shown: FontChoices.title(of: value, presets: presets), value: value,
-                           symbol: "chevron.up.chevron.down") {
+                           symbol: "chevron.up.chevron.down", size: .regular) {
                     open = true
                 }
                 .accessibilityLabel(title)
@@ -167,6 +167,7 @@ struct FontPickerRow: View {
                     .frame(width: 300, height: 380)
                     .padding(Tokens.Space.s3)
                 }
+                .layoutPriority(1)
             }
             FontMissing(value: value, presets: presets, installed: installed)
         }
@@ -179,22 +180,23 @@ struct FontButton: View {
     var shown: String
     var value: String
     var symbol: String
+    var size = PillSize.small
     var open: () -> Void
 
     var body: some View {
         Button(action: open) {
-            HStack(spacing: PillSize.small.gap) {
+            HStack(spacing: size.gap) {
                 // A long name ends in an ellipsis.
                 AtMost(width: 190) {
                     Text(shown)
                         .font(FontList.sample(value))
                 }
                 Image(systemName: symbol)
-                    .font(.system(size: PillSize.small.chevron, weight: .semibold))
+                    .font(.system(size: size.chevron, weight: .semibold))
                     .accessibilityHidden(true)
             }
         }
-        .buttonStyle(.pillSmall)
+        .buttonStyle(PillButtonStyle(size: size))
         .accessibilityValue(Text(shown))
     }
 }

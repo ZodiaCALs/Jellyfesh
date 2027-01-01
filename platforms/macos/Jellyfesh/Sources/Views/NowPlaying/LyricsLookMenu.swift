@@ -54,7 +54,7 @@ struct LyricsLookLayer: View {
         ZStack {
             if let page = router.lyricsLook {
                 LyricsLookMenu(page: page, most: place.most)
-                    .transition(Passing(grows: true) { moves.popup(from: place.low ? .bottom : .topTrailing) })
+                    .transition(Passing(grows: true, most: 1) { moves.popup(from: place.low ? .bottom : .topTrailing) })
             }
         }
         .animation(moves.holding, value: router.lyricsLook == nil)
@@ -203,9 +203,9 @@ private struct AsHighAsItIs: Layout {
     var most: CGFloat
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        // Without a height a scroll view asks for its content's.
+        // Without a height a scroll view asks for its content's, and for its bar's width beside what it is given.
         let own = subviews.first?.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil)) ?? .zero
-        return CGSize(width: own.width, height: min(own.height, most))
+        return CGSize(width: proposal.width ?? own.width, height: min(own.height, most))
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {

@@ -6,9 +6,11 @@ import SwiftUI
 
 extension View {
     /// At the far end of `passage`, or at its own place: each part on its own curve, so a fade is over before a spring
-    /// has settled. What never changes its size says so (`grows`): a page is not drawn through a scale for nothing.
-    func at(_ passage: Passage, away: Bool, grows: Bool = false) -> some View {
-        modifier(AtPassage(passage: passage, away: away, grows: grows))
+    /// has settled. What never changes its size says so (`grows`): a page is not drawn through a scale for nothing. `most`:
+    /// how large it gets, as a spring goes past its end: the system's own controls are drawn anew for a larger size, which
+    /// shows.
+    func at(_ passage: Passage, away: Bool, grows: Bool = false, most: CGFloat = .infinity) -> some View {
+        modifier(AtPassage(passage: passage, away: away, grows: grows, most: most))
     }
 }
 
@@ -16,6 +18,7 @@ private struct AtPassage: ViewModifier {
     var passage: Passage
     var away: Bool
     var grows: Bool
+    var most: CGFloat
 
     func body(content: Content) -> some View {
         moved(content)
@@ -26,7 +29,7 @@ private struct AtPassage: ViewModifier {
         if grows {
             content.animation(passage.move) { content in
                 content
-                    .scaleEffect(away ? passage.scale : 1, anchor: passage.anchor)
+                    .modifier(Grown(scale: away ? passage.scale : 1, most: most, anchor: passage.anchor))
                     .offset(away ? passage.shift : .zero)
             }
         } else {
@@ -35,15 +38,33 @@ private struct AtPassage: ViewModifier {
     }
 }
 
+/// A scale on its way, up to the `most` it may be.
+private struct Grown: ViewModifier, Animatable {
+    var scale: CGFloat
+    var most: CGFloat
+    var anchor: UnitPoint
+
+    var animatableData: CGFloat {
+        get { scale }
+        set { scale = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        content.scaleEffect(min(scale, most), anchor: anchor)
+    }
+}
+
 /// A view comes and goes as a Transit says. The Transit is asked for as it comes and again as it goes: what leaves goes
 /// the way that the one in its place has come, which it could not know when it was drawn last. Whatever holds the view
 /// has to animate with the change (`Moves.holding`).
 struct Passing: Transition {
     var grows = false
+    var most: CGFloat
     var transit: () -> Transit
 
-    init(grows: Bool = false, _ transit: @escaping () -> Transit) {
+    init(grows: Bool = false, most: CGFloat = .infinity, _ transit: @escaping () -> Transit) {
         self.grows = grows
+        self.most = most
         self.transit = transit
     }
 
@@ -52,7 +73,7 @@ struct Passing: Transition {
 
     func body(content: Content, phase: TransitionPhase) -> some View {
         let transit = transit()
-        content.at(phase == .didDisappear ? transit.goes : transit.comes, away: !phase.isIdentity, grows: grows)
+        content.at(phase == .didDisappear ? transit.goes : transit.comes, away: !phase.isIdentity, grows: grows, most: most)
     }
 }
 

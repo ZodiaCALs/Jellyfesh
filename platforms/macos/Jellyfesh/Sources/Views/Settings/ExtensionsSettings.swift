@@ -362,6 +362,7 @@ struct ProBadge: View {
             .padding(.horizontal, 6)
             .padding(.vertical, 1)
             .background(Capsule().fill(palette[Tokens.Accent.accentSoft]))
+            .fixedSize()
             .accessibilityLabel(Text(verbatim: "Jellyfesh Pro"))
     }
 }

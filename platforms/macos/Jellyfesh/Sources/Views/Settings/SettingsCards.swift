@@ -256,7 +256,7 @@ struct SettingsRows<Item: Identifiable, Row: View>: View {
                     }
                     row(item)
                 }
-                .transition(Passing(grows: true) { effects.moves.row })
+                .transition(Passing(grows: true, most: 1) { effects.moves.row })
             }
         }
         .rowsGlide(items.map(\.id))
