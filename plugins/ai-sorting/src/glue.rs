@@ -61,6 +61,14 @@ impl Embed for HostText {
     }
 }
 
+/// The name people know the model `id` by.
+fn name(id: &str) -> String {
+    text::models()
+        .into_iter()
+        .find(|m| m.id == id)
+        .map_or_else(|| id.to_owned(), |m| m.name)
+}
+
 /// The longest prefix of `text` within `max` bytes, on a character boundary.
 fn cut(text: &str, max: usize) -> String {
     let mut end = text.len().min(max);
@@ -139,9 +147,10 @@ impl Plugin for AiSorting {
         let verdicts = PROTOTYPES
             .with_borrow_mut(|p| crate::classify(facet, &songs, &settings, model, p))
             .map_err(|e| match e {
-                EmbedError::ModelMissing(id) => {
-                    PluginError::Service(format!("the {id} model is not downloaded"))
-                }
+                EmbedError::ModelMissing(id) => PluginError::Service(format!(
+                    "The {} model is not downloaded. Download it in AI Sorting's settings.",
+                    name(&id)
+                )),
                 EmbedError::Cancelled => PluginError::Service("cancelled".into()),
                 EmbedError::Unavailable(why) | EmbedError::Failed(why) => PluginError::Service(why),
             })?;

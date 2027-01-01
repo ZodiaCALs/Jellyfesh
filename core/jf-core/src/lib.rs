@@ -259,8 +259,9 @@ impl Core {
     /// The language the person reads (a BCP 47 tag: `zh-Hans`, `zh-TW`,
     /// `ja-JP`): say it right after the start, and again when they choose
     /// another. From then on what sources tell people (the steps of a sign-in,
-    /// why a song does not play, why a source cannot be reached) comes in it,
-    /// where the plugin or the core has words for it (plugin API 1.8); English
+    /// why a song does not play, why a source cannot be reached), and why AI
+    /// Lyrics, AI Sorting or the download of a model failed, comes in it, where
+    /// the plugin or the core has words for it (plugin API 1.8); English
     /// otherwise.
     pub fn set_language(&self, language: &str) {
         if let Some(host) = self.shared.host() {

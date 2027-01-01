@@ -257,6 +257,8 @@ pub(crate) struct CallState {
     pub sorter: Option<SortCall>,
     /// Set by the caller to stop the call (`maker.make`).
     pub cancel: Option<Arc<AtomicBool>>,
+    /// Time the app itself worked for the call ([`CallState::give`]).
+    pub given: Duration,
 }
 
 impl CallState {
@@ -279,7 +281,17 @@ impl CallState {
             maker: None,
             sorter: None,
             cancel: None,
+            given: Duration::ZERO,
         }
+    }
+
+    /// Moves the deadline by the time the app's own recogniser worked: an
+    /// hour, for a long song with the largest model on an old computer. The
+    /// person sees it move on and can stop it, and what it heard is not thrown
+    /// away for being late.
+    pub(crate) fn give(&mut self, spent: Duration) {
+        self.given += spent;
+        self.net.deadline += spent;
     }
 
     /// Whether the caller cancelled the call.
@@ -295,7 +307,7 @@ impl CallState {
         let cpu = self.budget.cpu + self.budget.cpu_per_mib.mul_f64(received_mib);
         if self.cancelled() {
             Some(Violation::Cancelled)
-        } else if elapsed > self.budget.wall + self.net.paced {
+        } else if elapsed > self.budget.wall + self.net.paced + self.given {
             Some(Violation::Wall)
         } else if elapsed.saturating_sub(self.host_time) > cpu {
             Some(Violation::Cpu)
@@ -902,6 +914,16 @@ mod tests {
         assert_eq!(call.check(much_later), None);
         assert_eq!(
             call.check(call.started + Duration::from_millis(11_001)),
+            Some(Violation::Wall)
+        );
+        // The app's own work is not the call's time either, for its requests too.
+        let deadline = call.net.deadline;
+        call.give(Duration::from_secs(5));
+        call.host_time += Duration::from_secs(5);
+        assert_eq!(call.net.deadline, deadline + Duration::from_secs(5));
+        assert_eq!(call.check(call.started + Duration::from_millis(16_000)), None);
+        assert_eq!(
+            call.check(call.started + Duration::from_millis(16_001)),
             Some(Violation::Wall)
         );
     }

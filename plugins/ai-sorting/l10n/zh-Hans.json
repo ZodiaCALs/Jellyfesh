@@ -18,5 +18,7 @@
   "choices.calm": "平静",
   "choices.upbeat": "欢快",
   "choices.sad": "伤感",
-  "choices.romantic": "浪漫"
+  "choices.romantic": "浪漫",
+  "messages.The {model} model is not downloaded. Download it in AI Sorting's settings.": "尚未下载 {model} 模型。请在 AI 分类的设置中下载。",
+  "messages.there is no text model on this device": "此设备上没有文本模型"
 }

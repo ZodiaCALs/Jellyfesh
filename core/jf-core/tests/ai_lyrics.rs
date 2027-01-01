@@ -746,6 +746,34 @@ fn a_model_is_chosen_in_the_list_and_the_old_one_works_until_it_is_here() {
 }
 
 #[test]
+fn why_a_download_failed_is_said_in_the_persons_language() {
+    let server = TestServer::start(|_| Response::new(404, ""));
+    let env = ai_env(&server, Arc::new(Hears::default()));
+    let why = |language: &str| {
+        env.core.set_language(language);
+        let failed = |e: &Event| match e {
+            Event::AiLyrics(a) => match &a.models[0].state {
+                SpeechModelStatus::Failed { message } => Some(message.clone()),
+                _ => None,
+            },
+            _ => None,
+        };
+        let id = "tiny".into();
+        let events = env.run(Command::DownloadSpeechModel { id }, |e| failed(e).is_some());
+        events.iter().filter_map(failed).next_back()
+    };
+    assert_eq!(
+        why("ja-JP").as_deref(),
+        Some("モデルがサーバーにありません（HTTP 404）")
+    );
+    assert_eq!(why("zh-TW").as_deref(), Some("伺服器上沒有此模型（HTTP 404）"));
+    assert_eq!(
+        why("en").as_deref(),
+        Some("the model is not on the server (HTTP 404)")
+    );
+}
+
+#[test]
 fn a_choice_waits_over_a_restart_and_goes_on_where_the_download_stopped() {
     let hold = Arc::new(AtomicBool::new(true));
     let server = holding_server(hold.clone());

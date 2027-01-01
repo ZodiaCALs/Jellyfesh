@@ -119,7 +119,7 @@
 //! | HTTP | `max_rps` (≤ 20) per plugin, 16 MiB per response, 64 MiB per call, 30 s per request | token bucket (a request waits for its turn), body limits |
 //! | Storage | kv 1 MiB per plugin; secrets only in `jellyfesh/<id>/…`; cookie jar per plugin, AES-256-GCM on disk | `kv` import, [`SecretStore`] |
 //! | Strikes | 3 violations in a row turn a plugin off with a reason | host |
-//! | `maker.make` (1.2) | 30 min wall, 10 s CPU (imports excluded), 128 MiB, own instance and thread; cancellable | `make_lyrics` |
+//! | `maker.make` (1.2) | 30 min wall (recognition in the app excluded), 10 s CPU (imports excluded), 128 MiB, own instance and thread; cancellable | `make_lyrics` |
 //! | `audio` (1.2) | `audio` permission, this call's handle, consent, 8 min per `wav`; afterwards HTTP only to allowed origins, no `kv` writes | imports |
 //! | `speech` (1.2) | `speech` permission, this call's handle; transcripts checked | imports |
 //! | Pro (1.2) | `make_lyrics` and `appearance` calls refused while Pro is off | host |
