@@ -17,6 +17,7 @@
 //! translated the same way. So is a text put together from several messages, one sentence after the
 //! other, when every one of them is known: half a text in another language helps nobody.
 
+use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::sync::{Arc, OnceLock};
 
@@ -25,6 +26,11 @@ use crate::types::{AuthStep, FieldSpec, UnplayableReason};
 
 /// How deep messages lie in messages; more is no message.
 const MAX_DEPTH: usize = 4;
+/// The longest text that is looked up, and about the longest that comes of it. A package brings both
+/// the texts and their translations, so neither may fill the host's memory or keep it busy.
+const MAX_LENGTH: usize = 8 * 1024;
+/// How many texts may be looked up for one: its sentences, what stands in its gaps, and so on.
+const MAX_TRIES: usize = 500;
 /// The least an English text says outside its gaps, so that no translation takes over any text at all.
 const MIN_SAID: usize = 4;
 
@@ -188,49 +194,68 @@ fn read_builtin(tag: &str, text: &str) -> Messages {
 
 /// `text` in the language of `catalogues` (a plugin's, then the host's), or as it is when none knows it.
 pub fn say(catalogues: &[&Messages], text: &str) -> String {
-    translate(catalogues, text, 0).unwrap_or_else(|| text.to_string())
+    let search = Search {
+        catalogues,
+        tries: Cell::new(MAX_TRIES),
+    };
+    search.translate(text, 0).unwrap_or_else(|| text.to_string())
 }
 
-fn translate(catalogues: &[&Messages], text: &str, depth: usize) -> Option<String> {
-    if depth == MAX_DEPTH {
-        return None;
-    }
-    whole(catalogues, text, depth).or_else(|| in_sentences(catalogues, text, depth))
+/// Looking one text up.
+struct Search<'a> {
+    catalogues: &'a [&'a Messages],
+    /// How many lookups are left.
+    tries: Cell<usize>,
 }
 
-/// Several messages one after the other, the longest that is one first.
-fn in_sentences(catalogues: &[&Messages], text: &str, depth: usize) -> Option<String> {
-    text.rmatch_indices(". ").find_map(|(at, _)| {
-        let (first, rest) = text.split_at(at + 1);
-        let mut said = whole(catalogues, first, depth)?;
-        let rest = translate(catalogues, rest.trim_start(), depth)?;
-        // A full-width stop brings its own space.
-        if said.ends_with(|c: char| c.is_ascii()) {
-            said.push(' ');
+impl Search<'_> {
+    fn translate(&self, text: &str, depth: usize) -> Option<String> {
+        if depth == MAX_DEPTH || text.len() > MAX_LENGTH {
+            return None;
         }
-        Some(said + &rest)
-    })
-}
-
-/// One message, with its gaps filled.
-fn whole(catalogues: &[&Messages], text: &str, depth: usize) -> Option<String> {
-    let (template, words, found) = catalogues.iter().find_map(|messages| {
-        let entries = messages.entries.iter();
-        entries
-            .filter_map(|(template, words)| Some((template, words, template.read(text)?)))
-            .next()
-    })?;
-    let mut out = String::with_capacity(words.len() + text.len());
-    let mut rest = words.as_str();
-    while let Some((before, gap)) = rest.split_once('{') {
-        let (name, after) = gap.split_once('}')?;
-        let value = found[template.gaps.iter().position(|gap| gap == name)?];
-        out += before;
-        out += &translate(catalogues, value, depth + 1).unwrap_or_else(|| value.to_string());
-        rest = after;
+        self.whole(text, depth).or_else(|| self.in_sentences(text, depth))
     }
-    out += rest;
-    Some(out)
+
+    /// Several messages one after the other, the longest that is one first.
+    fn in_sentences(&self, text: &str, depth: usize) -> Option<String> {
+        text.rmatch_indices(". ").find_map(|(at, _)| {
+            let (first, rest) = text.split_at(at + 1);
+            let mut said = self.whole(first, depth)?;
+            let rest = self.translate(rest.trim_start(), depth)?;
+            // A full-width stop brings its own space.
+            if said.ends_with(|c: char| c.is_ascii()) {
+                said.push(' ');
+            }
+            Some(said + &rest)
+        })
+    }
+
+    /// One message, with its gaps filled.
+    fn whole(&self, text: &str, depth: usize) -> Option<String> {
+        self.tries.set(self.tries.get().checked_sub(1)?);
+        let (template, words, found) = self.catalogues.iter().find_map(|messages| {
+            let entries = messages.entries.iter();
+            entries
+                .filter_map(|(template, words)| Some((template, words, template.read(text)?)))
+                .next()
+        })?;
+        let mut out = String::with_capacity(words.len() + text.len());
+        let mut rest = words.as_str();
+        while let Some((before, gap)) = rest.split_once('{') {
+            let (name, after) = gap.split_once('}')?;
+            let value = found[template.gaps.iter().position(|gap| gap == name)?];
+            out += before;
+            out += &self
+                .translate(value, depth + 1)
+                .unwrap_or_else(|| value.to_string());
+            if out.len() > MAX_LENGTH {
+                return None;
+            }
+            rest = after;
+        }
+        out += rest;
+        Some(out)
+    }
 }
 
 /// What an item's reason not to play means, in English, for a plugin that says no more.
@@ -409,6 +434,30 @@ mod tests {
         );
     }
 
+    /// A package's own texts and translations, made to match in ever more ways or to grow with each
+    /// gap they fill.
+    #[test]
+    fn a_hostile_package_keeps_nobody_busy() {
+        let started = std::time::Instant::now();
+        let split = messages(&[("aaaa{x}.", "b{x}。")]);
+        let sentences = "aaaa. ".repeat(1_000) + "c";
+        let text = sentences.trim_end();
+        assert_eq!(say(&[&split], text), text);
+        let grow = messages(&[("aaaa{x}", &"{x} ".repeat(1_000))]);
+        let text = "a".repeat(MAX_LENGTH);
+        assert_eq!(say(&[&grow], &text), text, "no answer that long");
+        let twice = messages(&[("aaaa{x}", "{x}, {x}")]);
+        assert!(say(&[&twice], &"a".repeat(40)).len() < 40 * 2_usize.pow(MAX_DEPTH as u32 + 1));
+        // Too long to be a message.
+        let text = format!("aaaa{}.", "b".repeat(MAX_LENGTH));
+        assert_eq!(say(&[&split], &text), text);
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(5),
+            "{:?}",
+            started.elapsed()
+        );
+    }
+
     #[test]
     fn a_text_of_several_messages_is_translated_when_all_are_known() {
         let hans = messages(&[
@@ -483,7 +532,8 @@ mod tests {
     fn a_voice_speaks_for_the_plugin_and_the_host() {
         let schema =
             SettingsSchema::parse_with(r#"{"type":"object","properties":{}}"#, Profile::V1_7).unwrap();
-        let words = r#"{"messages.User Name":"用户名","messages.Scan with Example.":"请用 Example 扫描。",
+        let words = r#"{"messages.Example ID":"Example 账号","messages.Password":"口令",
+                        "messages.Scan with Example.":"请用 Example 扫描。",
                         "messages.Cannot reach Example: {why}":"无法连接 Example：{why}"}"#;
         let translations = [Translation::parse_with("zh-Hans", words, &schema, true).unwrap()];
         let voice = Voice::new(&translations, "zh-Hans-CN");
@@ -498,7 +548,7 @@ mod tests {
         let form = voice.step(AuthStep::AskFields {
             fields: vec![FieldSpec {
                 name: "user".into(),
-                label: "User Name".into(),
+                label: "Example ID".into(),
                 kind: FieldKind::Text,
                 secret: false,
                 required: true,
@@ -507,7 +557,7 @@ mod tests {
             }],
         });
         assert!(matches!(&form, AuthStep::AskFields { fields }
-            if fields[0].label == "用户名" && fields[0].name == "user" && fields[0].placeholder.as_deref() == Some("ada")));
+            if fields[0].label == "Example 账号" && fields[0].name == "user" && fields[0].placeholder.as_deref() == Some("ada")));
         let failed = |message: &str| match voice.step(AuthStep::Failed {
             message: message.into(),
         }) {
@@ -523,13 +573,16 @@ mod tests {
             failed("Cannot reach Example: the name a.example cannot be found"),
             "无法连接 Example：找不到名称 a.example"
         );
-        assert_eq!(failed("User Name is required."), "请填写用户名。");
+        assert_eq!(failed("Example ID is required."), "请填写Example 账号。");
+        // Both have this one: the plugin knows better what its service calls it.
+        assert_eq!(voice.say("Password"), "口令");
+        assert_eq!(Voice::new(&[], "zh-Hans").say("Password"), "密码");
         // Why a song does not play: the plugin's words, else the host's for the reason.
         assert_eq!(
             voice
-                .why_not(UnplayableReason::Region, Some("User Name".into()))
+                .why_not(UnplayableReason::Region, Some("Example ID".into()))
                 .as_deref(),
-            Some("用户名")
+            Some("Example 账号")
         );
         assert_eq!(
             voice.why_not(UnplayableReason::Region, None).as_deref(),
@@ -538,7 +591,7 @@ mod tests {
         assert_eq!(Voice::default().why_not(UnplayableReason::Region, None), None);
         // A language the package does not have still has the host's words; English has none.
         let ja = Voice::new(&translations, "ja-JP");
-        assert_eq!(ja.say("User Name"), "User Name");
+        assert_eq!(ja.say("Example ID"), "Example ID");
         assert_ne!(
             ja.say("The code expired. Start again."),
             "The code expired. Start again."

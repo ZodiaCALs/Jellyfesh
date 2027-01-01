@@ -13,6 +13,7 @@
 //! The types below are written by hand; `generated.rs` only holds data.
 
 mod generated;
+pub mod moving;
 
 pub use generated::*;
 

@@ -3,20 +3,22 @@
 //!
 //! The queue is `jf_session::Queue`, the same as in every app. Entries are
 //! source tracks (`TrackRef::Source`, with the display data the source gave)
-//! and files: the person's library (`TrackRef::File` under `/library/`) and
-//! files dragged in (under `/dropped/`), whose tags this session keeps.
-//! Dragged-in files live only as long as the page: [`Session::state`] leaves
-//! them out. Library files are saved with the queue; after a restore the page
-//! hands their tags back ([`Session::missing_files`]).
+//! and files: the person's library (`TrackRef::File` under `/library/`), whose
+//! tags are the catalogue's, and files dragged in (under `/dropped/`), whose
+//! tags this session keeps. Dragged-in files live only as long as the page:
+//! [`Session::state`] leaves them out. Library files are saved with the queue.
 
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::rc::Rc;
 
 use jf_plugin_model::{ImageRef, Item, ItemKind};
 use jf_session::{Advance, Queue, QueueError, QueueItem, QueueState, RepeatMode, SourceTrack, TrackRef};
 use serde::{Deserialize, Serialize};
 
 use crate::collections::{self, Saved};
+use crate::library::{LibTrack, Library, TrackSort};
 use crate::rules::{self, CrossfadeSettings, ReplayGainInfo, Transition};
 
 /// Entries the snapshot lists after the current one (as the core's slice).
@@ -50,7 +52,7 @@ fn file_id(path: &std::path::Path) -> Option<String> {
 /// The album-key scope of dragged-in files.
 const FILE_SCOPE: &str = "file";
 
-/// A dragged-in file, as its tags describe it.
+/// A file of the queue, as its tags describe it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct FileMeta {
     /// The page's id for the file.
@@ -65,6 +67,20 @@ pub struct FileMeta {
     pub replaygain: Option<ReplayGainInfo>,
 }
 
+impl From<&LibTrack> for FileMeta {
+    fn from(track: &LibTrack) -> FileMeta {
+        FileMeta {
+            id: format!("{LIBRARY_ID}{}", track.key),
+            name: track.path.rsplit('/').next().unwrap_or(&track.path).to_owned(),
+            title: track.shown_title(),
+            artist: track.artist.clone().or_else(|| track.album_artist.clone()),
+            album: track.album.clone(),
+            duration_ms: track.duration_ms,
+            replaygain: track.replaygain,
+        }
+    }
+}
+
 /// Something to queue.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -76,7 +92,7 @@ pub enum NewEntry {
         /// The item as the plugin listed it.
         item: Box<Item>,
     },
-    /// A file added with [`Session::add_file`].
+    /// A file added with [`Session::add_file`], or a song of the library.
     File {
         /// Its id.
         id: String,
@@ -182,6 +198,9 @@ pub struct Finished {
 #[derive(Debug)]
 pub struct Session {
     queue: Queue,
+    /// The person's library, which has the tags of its songs as they are now.
+    library: Rc<RefCell<Library>>,
+    /// The tags of dragged-in files, and of queued songs that left the library.
     files: HashMap<String, FileMeta>,
     items: ItemMemory,
     play: Option<Play>,
@@ -192,10 +211,16 @@ impl Session {
     pub fn new(seed: u64) -> Session {
         Session {
             queue: Queue::with_seed(seed),
+            library: Rc::default(),
             files: HashMap::new(),
             items: ItemMemory::default(),
             play: None,
         }
+    }
+
+    /// Queues songs of this library, by its tags.
+    pub fn use_library(&mut self, library: Rc<RefCell<Library>>) {
+        self.library = library;
     }
 
     /// A session from a saved [`Session::state`].
@@ -216,20 +241,30 @@ impl Session {
         }
         Ok(Session {
             queue,
+            library: Rc::default(),
             files: HashMap::new(),
             items: ItemMemory::default(),
             play: None,
         })
     }
 
+    /// Increases on every change of the queue and its history.
+    pub fn revision(&self) -> u64 {
+        self.queue.revision()
+    }
+
     /// The queue to save: everything but dragged-in files.
     pub fn state(&self) -> QueueState {
-        let mut copy = self.queue.clone();
-        let files: Vec<u64> = copy
+        let files: Vec<u64> = self
+            .queue
             .iter()
             .filter(|i| matches!(&i.track, TrackRef::File(path) if path.starts_with(DROPPED)))
             .map(|i| i.uid)
             .collect();
+        if files.is_empty() {
+            return self.queue.to_state();
+        }
+        let mut copy = self.queue.clone();
         for uid in files {
             let _ = copy.remove(uid);
         }
@@ -241,25 +276,29 @@ impl Session {
         self.files.insert(meta.id.clone(), meta);
     }
 
-    /// The tags of a dragged-in file.
-    pub fn file(&self, id: &str) -> Option<&FileMeta> {
-        self.files.get(id)
+    /// The tags of a file: the library's song as the library has it now, else what this session
+    /// keeps.
+    pub fn file(&self, id: &str) -> Option<FileMeta> {
+        let song = id
+            .strip_prefix(LIBRARY_ID)
+            .and_then(|key| self.library.borrow().track(key).map(FileMeta::from));
+        song.or_else(|| self.files.get(id).cloned())
     }
 
-    /// The ids of queued files whose tags this session does not have: library files of a
-    /// restored queue, for the page to hand back with [`Session::add_file`].
-    pub fn missing_files(&self) -> Vec<String> {
-        let mut ids: Vec<String> = self
+    /// Keeps the tags of the queue's library songs, before some of them leave the library.
+    pub fn keep_library_files(&mut self) {
+        let queued: Vec<FileMeta> = self
             .queue
             .iter()
             .filter_map(|i| match &i.track {
-                TrackRef::File(path) => file_id(path).filter(|id| !self.files.contains_key(id)),
+                TrackRef::File(path) => self.file(&file_id(path)?),
                 _ => None,
             })
+            .filter(|meta| meta.id.starts_with(LIBRARY_ID))
             .collect();
-        ids.sort();
-        ids.dedup();
-        ids
+        for meta in queued {
+            self.add_file(meta);
+        }
     }
 
     /// Remembers items a source listed, so the queue can hand them back.
@@ -278,10 +317,12 @@ impl Session {
                 self.items.remember(&plugin, &item);
                 Some(TrackRef::Source(source_track(&plugin, &item)))
             }
-            NewEntry::File { id } => self
-                .files
-                .contains_key(&id)
-                .then(|| TrackRef::File(file_path(&id))),
+            NewEntry::File { id } => {
+                let song = id
+                    .strip_prefix(LIBRARY_ID)
+                    .is_some_and(|key| self.library.borrow().track(key).is_some());
+                (song || self.files.contains_key(&id)).then(|| TrackRef::File(file_path(&id)))
+            }
         }
     }
 
@@ -312,6 +353,36 @@ impl Session {
     /// starts on a random song"). The order comes from the queue's seed.
     pub fn play_shuffled(&mut self, entries: Vec<NewEntry>) -> Result<(), QueueError> {
         let tracks: Vec<TrackRef> = entries.into_iter().filter_map(|e| self.track_ref(e)).collect();
+        self.play_tracks_shuffled(tracks)
+    }
+
+    /// Replaces the queue with every song of the library in this order: from the song `from` on
+    /// (the first one without it), or shuffled, as [`Session::play_shuffled`].
+    pub fn play_library(
+        &mut self,
+        sort: TrackSort,
+        descending: bool,
+        from: Option<&str>,
+        shuffle: bool,
+    ) -> Result<(), QueueError> {
+        let keys = self.library.borrow_mut().track_keys(sort, descending);
+        let start = from.and_then(|from| keys.iter().position(|key| key == from));
+        let tracks: Vec<TrackRef> = keys
+            .iter()
+            .map(|key| TrackRef::File(PathBuf::from(format!("{LIBRARY}{key}"))))
+            .collect();
+        if shuffle {
+            return self.play_tracks_shuffled(tracks);
+        }
+        if tracks.is_empty() {
+            return Err(QueueError::InvalidState("nothing to play".into()));
+        }
+        self.queue.set_shuffle(false);
+        self.queue.set_items(tracks, Some(start.unwrap_or(0)))?;
+        Ok(())
+    }
+
+    fn play_tracks_shuffled(&mut self, tracks: Vec<TrackRef>) -> Result<(), QueueError> {
         if tracks.is_empty() {
             return Err(QueueError::InvalidState("nothing to play".into()));
         }
@@ -469,12 +540,12 @@ impl Session {
         })
     }
 
-    /// The dragged-in file behind an entry.
-    pub fn file_of(&self, uid: u64) -> Option<&FileMeta> {
+    /// The file behind an entry.
+    pub fn file_of(&self, uid: u64) -> Option<FileMeta> {
         let TrackRef::File(path) = self.queue.get(uid)? else {
             return None;
         };
-        self.files.get(&file_id(path)?)
+        self.file(&file_id(path)?)
     }
 
     /// An entry started playing at `now_ms` (wall clock): it goes into the
@@ -516,7 +587,8 @@ impl Session {
             TrackRef::File(path) => {
                 let id = file_id(path)?;
                 let key = id.strip_prefix(LIBRARY_ID)?;
-                let meta = self.files.get(&id);
+                let meta = self.file(&id);
+                let meta = meta.as_ref();
                 let item = item_from(&SourceTrack {
                     plugin: collections::LIBRARY.to_owned(),
                     id: key.to_owned(),
@@ -604,35 +676,44 @@ impl Session {
             },
             TrackRef::File(path) => {
                 let id = file_id(path).unwrap_or_default();
-                let meta = self.files.get(&id);
+                let Some(meta) = self.file(&id) else {
+                    return bare_row(uid, id);
+                };
                 Row {
                     uid,
                     kind: "file",
                     plugin: None,
-                    title: meta.map_or_else(|| id.clone(), |m| m.title.clone()),
-                    artist: meta.and_then(|m| m.artist.clone()),
-                    album: meta.and_then(|m| m.album.clone()),
-                    duration_ms: meta.and_then(|m| m.duration_ms),
-                    artwork_url: None,
-                    album_key: meta.and_then(|m| {
-                        rules::album_key(Some(FILE_SCOPE), m.album.as_deref(), m.artist.as_deref())
-                    }),
                     id,
+                    album_key: rules::album_key(
+                        Some(FILE_SCOPE),
+                        meta.album.as_deref(),
+                        meta.artist.as_deref(),
+                    ),
+                    title: meta.title,
+                    artist: meta.artist,
+                    album: meta.album,
+                    duration_ms: meta.duration_ms,
+                    artwork_url: None,
                 }
             }
-            TrackRef::Library(id) => Row {
-                uid,
-                kind: "file",
-                plugin: None,
-                id: id.to_string(),
-                title: id.to_string(),
-                artist: None,
-                album: None,
-                duration_ms: None,
-                artwork_url: None,
-                album_key: None,
-            },
+            TrackRef::Library(id) => bare_row(uid, id.to_string()),
         }
+    }
+}
+
+/// A file nothing is known of but its id.
+fn bare_row(uid: u64, id: String) -> Row {
+    Row {
+        uid,
+        kind: "file",
+        plugin: None,
+        title: id.clone(),
+        id,
+        artist: None,
+        album: None,
+        duration_ms: None,
+        artwork_url: None,
+        album_key: None,
     }
 }
 
@@ -927,43 +1008,96 @@ mod tests {
         assert!(s.saved(9_999).is_none());
     }
 
+    /// A library of songs with these keys, whose titles are their file names.
+    fn library(keys: &[&str]) -> Rc<RefCell<Library>> {
+        let songs: Vec<LibTrack> = keys
+            .iter()
+            .map(|key| {
+                let (folder, path) = key.split_once('/').unwrap();
+                serde_json::from_value(serde_json::json!({
+                    "key": key, "folder": folder.parse::<u32>().unwrap(), "path": path,
+                    "title": null, "artist": null, "album": "Sky", "album_artist": "Aurora",
+                    "year": null, "track_no": null, "disc_no": null, "duration_ms": 5_000,
+                    "replaygain": null, "artwork": null, "lyrics_path": null,
+                    "size": 1, "modified_ms": 0, "added_ms": 0,
+                }))
+                .unwrap()
+            })
+            .collect();
+        let mut library = Library::new();
+        library.load(songs);
+        Rc::new(RefCell::new(library))
+    }
+
     #[test]
-    fn library_files_are_saved_and_their_tags_handed_back() {
-        let meta = FileMeta {
-            id: "lib:3/Album/01 Tone.flac".into(),
-            name: "01 Tone.flac".into(),
-            title: "Tone".into(),
-            artist: Some("Aurora".into()),
-            album: Some("Sky".into()),
-            duration_ms: Some(5_000),
-            replaygain: None,
-        };
+    fn library_songs_are_saved_and_have_the_librarys_tags() {
+        let id = "lib:3/Album/01 Tone.flac";
+        let songs = library(&["3/Album/01 Tone.flac", "3/Album/02 Air.flac"]);
         let mut s = Session::new(1);
-        s.add_file(meta.clone());
+        s.use_library(songs.clone());
         s.add_file(FileMeta {
             id: "f1".into(),
-            ..meta.clone()
+            ..s.file(id).unwrap()
         });
         s.play(
             vec![
-                NewEntry::File { id: meta.id.clone() },
+                NewEntry::File { id: id.into() },
                 NewEntry::File { id: "f1".into() },
+                NewEntry::File {
+                    id: "lib:3/gone.flac".into(),
+                },
             ],
             0,
             false,
         )
         .unwrap();
-        assert!(s.missing_files().is_empty());
+        assert_eq!(s.snapshot().length, 2, "a song no library has cannot be queued");
         let saved = s.state();
         assert_eq!(saved.items.len(), 1, "the dropped file is not saved");
         let mut restored = Session::restore(saved).unwrap();
-        assert_eq!(restored.missing_files(), std::slice::from_ref(&meta.id));
+        restored.use_library(songs.clone());
         let uid = restored.window(0, 1)[0].uid;
-        assert!(restored.file_of(uid).is_none());
-        restored.add_file(meta.clone());
-        assert!(restored.missing_files().is_empty());
-        assert_eq!(restored.file_of(uid), Some(&meta));
+        assert_eq!(
+            restored.file_of(uid),
+            Some(FileMeta {
+                id: id.into(),
+                name: "01 Tone.flac".into(),
+                title: "01 Tone".into(),
+                artist: Some("Aurora".into()),
+                album: Some("Sky".into()),
+                duration_ms: Some(5_000),
+                replaygain: None,
+            })
+        );
+        // As they are now: a scan read the song again.
+        let mut read = songs.borrow().track("3/Album/01 Tone.flac").unwrap().clone();
+        read.title = Some("Tone".into());
+        songs.borrow_mut().upsert(vec![read]);
         assert_eq!(restored.current().unwrap().title, "Tone");
+        // A song that leaves the library keeps its name in the queue.
+        restored.keep_library_files();
+        songs.borrow_mut().remove_folder(3);
+        assert_eq!(restored.current().unwrap().title, "Tone");
+        assert_eq!(restored.saved(uid).unwrap().item.title, "Tone");
+    }
+
+    #[test]
+    fn the_whole_library_plays_in_a_lists_order() {
+        let songs = library(&["1/b.flac", "1/a.flac", "2/c.flac"]);
+        let mut s = Session::new(1);
+        assert!(s.play_library(TrackSort::Title, false, None, false).is_err());
+        s.use_library(songs);
+        let titles = |s: &Session| -> Vec<String> { s.window(0, 9).into_iter().map(|r| r.title).collect() };
+        s.play_library(TrackSort::Title, true, Some("1/b.flac"), false)
+            .unwrap();
+        assert_eq!(titles(&s), ["c", "b", "a"]);
+        assert_eq!(s.current().unwrap().title, "b");
+        s.play_library(TrackSort::Title, false, None, false).unwrap();
+        assert_eq!(s.current().unwrap().title, "a");
+        s.play_library(TrackSort::Title, false, None, true).unwrap();
+        let snapshot = s.snapshot();
+        assert!(snapshot.shuffle);
+        assert_eq!((snapshot.position, snapshot.length), (Some(0), 3));
     }
 
     #[test]

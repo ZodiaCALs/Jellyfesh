@@ -84,6 +84,12 @@ fn service_text(result: Result<impl std::fmt::Debug, CallError>) -> String {
     }
 }
 
+/// Everything the plugin tells people is there in every language (plugin API 1.8).
+#[test]
+fn what_it_says_is_in_every_language() {
+    jf_community_testsupport::check_words(dir(), &[]);
+}
+
 #[test]
 fn installs_only_as_a_community_plugin() {
     let env = Env::new();

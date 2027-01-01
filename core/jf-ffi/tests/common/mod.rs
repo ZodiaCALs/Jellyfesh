@@ -179,7 +179,7 @@ pub fn settings() -> jf::Settings {
         hue_source: jf::HueSource::Fixed { hue: 212.5 },
         reduce_effects: true,
         transparency: 0.25,
-        lyrics_size: jf::LyricsSize::Large,
+        lyrics_scale: 1.25,
         lyrics_align: jf::LyricsAlign::Center,
         show_translation: false,
         show_romanization: true,
@@ -239,6 +239,14 @@ pub fn settings() -> jf::Settings {
         navigation: jf::Navigation::TopBar,
         home_layout: jf::HomeLayout::Compact,
         lyrics_gradual: false,
+        lyrics_font: Some("Noto Serif CJK SC".into()),
+        lyrics_weight: Some(jf::LyricsWeight::Semibold),
+        lyrics_colour: Some(jf::LyricsHighlight::Custom { rgb: 0x00ff_5a5f }),
+        word_by_word: false,
+        word_rise: false,
+        word_grow: false,
+        word_estimate: true,
+        animations: jf::Animations::Calm,
         proxy: jf::ProxySettings {
             mode: jf::ProxyMode::Custom,
             address: "socks5://127.0.0.1:1080".into(),
@@ -492,6 +500,41 @@ pub fn commands() -> Vec<jf::Command> {
         CheckCode,
         SignInDevice,
         PutOffSignIn,
+        LookForAccounts,
+        SignInAccount {
+            name: "Taro".into(),
+            password: "an invented password".into(),
+            instead_of: None,
+        },
+        SignInAccount {
+            name: "Taro".into(),
+            password: "an invented password".into(),
+            instead_of: Some("fedcba9876543210fedcba9876543210".into()),
+        },
+        MakeAccount {
+            name: "山田太郎".into(),
+            password: "an invented password".into(),
+            code: Some("INVNT-EDTST-C0DE0-00000".into()),
+        },
+        MakeAccount {
+            name: "Taro".into(),
+            password: "an invented password".into(),
+            code: None,
+        },
+        LeaveAccount,
+        ChangeAccountPassword {
+            current: "an invented password".into(),
+            new: "another invented one".into(),
+        },
+        LoadAccountDevices,
+        SignOutAccountDevices {
+            device: Some("fedcba9876543210fedcba9876543210".into()),
+        },
+        SignOutAccountDevices { device: None },
+        DeleteAccount {
+            password: "an invented password".into(),
+        },
+        ForgetAccountError,
         CheckForUpdates,
         Discover {
             source: "library".into(),
@@ -1111,6 +1154,8 @@ pub fn look() -> jf::LookSnapshot {
         vinyl: true,
         mini_window: mini_window(),
         shortcuts: shortcuts(),
+        lyrics_typeface: jf::Typeface::Serif,
+        lyrics_font_family: Some("Noto Serif CJK SC".into()),
     }
 }
 
@@ -1269,7 +1314,56 @@ pub fn pro() -> jf::ProSnapshot {
         devices_in_use: None,
         signs_in: false,
         sign_in: None,
+        accounts: true,
+        account: None,
+        account_task: None,
+        account_error: None,
+        account_wait_ms: None,
+        account_devices: None,
+        sign_up: None,
     }
+}
+
+/// An account whose Pro comes from a code, until 2027-01-07 (ADR-0057).
+pub fn account(state: jf::AccountState) -> jf::ProAccount {
+    jf::ProAccount {
+        name: "Taro".into(),
+        state,
+        checked_at_ms: 1_796_688_000_000,
+        until_ms: None,
+        problem: None,
+        expires_ms: Some(1_799_280_000_000),
+        devices: 2,
+        limit: Some(3),
+        from_code: true,
+        temporary_password: false,
+    }
+}
+
+/// The devices of [`account`], this one first.
+pub fn account_devices() -> Vec<jf::AccountDevice> {
+    vec![
+        jf::AccountDevice {
+            id: "0123456789abcdef0123456789abcdef".into(),
+            platform: "windows".into(),
+            os: "Windows 11 (10.0.26100)".into(),
+            model: "Surface Laptop 7".into(),
+            app: "0.2.0".into(),
+            first_ms: 1_796_601_600_000,
+            last_ms: 1_796_688_000_000,
+            this_device: true,
+        },
+        jf::AccountDevice {
+            id: "fedcba9876543210fedcba9876543210".into(),
+            platform: "android".into(),
+            os: "Android 15".into(),
+            model: "小米平板 6".into(),
+            app: "0.2.0".into(),
+            first_ms: 1_794_960_000_000,
+            last_ms: 1_796_684_400_000,
+            this_device: false,
+        },
+    ]
 }
 
 /// The offer to sign this device in, seen for the first time (ADR-0054).
@@ -1767,6 +1861,7 @@ pub fn lyrics() -> jf::LyricsSnapshot {
         source: Some(jf::LyricsSource::Sidecar(
             "/music/Night Swim/01 Lantern.lrc".into(),
         )),
+        estimated: false,
     }
 }
 
@@ -1944,6 +2039,7 @@ pub fn events() -> Vec<jf::Event> {
         Lyrics(Arc::new(lyrics())),
         Lyrics(Arc::new(jf::LyricsSnapshot {
             source: Some(jf::LyricsSource::Plugin("org.x".into())),
+            estimated: true,
             ..lyrics()
         })),
         Theme(Arc::new(theme_snapshot())),
@@ -2081,6 +2177,10 @@ pub fn events() -> Vec<jf::Event> {
                 jf::TrialChange::Romanization,
                 jf::TrialChange::LyricsBar,
                 jf::TrialChange::LyricsGradual,
+                jf::TrialChange::LyricsFont,
+                jf::TrialChange::LyricsWeight,
+                jf::TrialChange::LyricsColour,
+                jf::TrialChange::WordByWord,
                 jf::TrialChange::Navigation,
                 jf::TrialChange::HomeLayout,
             ]
@@ -2391,6 +2491,68 @@ pub fn events() -> Vec<jf::Event> {
             }),
             ..pro()
         })),
+        // Accounts (ADR-0057): signed in, with the devices loaded and one being signed out; at the
+        // account's limit, where one of its devices has to go; with a code kept beside an account
+        // without Pro; unchecked; and signed out after too many tries.
+        Pro(Arc::new(jf::ProSnapshot {
+            source: jf::ProSource::Account { name: "Taro".into() },
+            code: None,
+            code_error: None,
+            signs_in: true,
+            account: Some(account(jf::AccountState::On)),
+            account_task: Some(jf::AccountTask::SigningOut),
+            account_devices: Some(account_devices()),
+            sign_up: Some(jf::SignUp::WithCode),
+            ..pro()
+        })),
+        Pro(Arc::new(jf::ProSnapshot {
+            active: false,
+            source: jf::ProSource::None,
+            code: None,
+            code_error: None,
+            signs_in: true,
+            account_error: Some(jf::AccountError::Limit),
+            account_devices: Some(account_devices()[1..].to_vec()),
+            sign_up: Some(jf::SignUp::Open),
+            ..pro()
+        })),
+        Pro(Arc::new(jf::ProSnapshot {
+            code_error: Some(jf::CodeError::Taken),
+            signs_in: true,
+            account: Some(jf::ProAccount {
+                expires_ms: None,
+                limit: None,
+                from_code: false,
+                temporary_password: true,
+                problem: Some(jf::CodeProblem::Offline),
+                ..account(jf::AccountState::NoPro)
+            }),
+            ..pro()
+        })),
+        Pro(Arc::new(jf::ProSnapshot {
+            source: jf::ProSource::Account { name: "Taro".into() },
+            code: None,
+            code_error: None,
+            signs_in: true,
+            account: Some(jf::ProAccount {
+                until_ms: Some(1_797_897_600_000),
+                problem: Some(jf::CodeProblem::Unavailable),
+                ..account(jf::AccountState::Unchecked)
+            }),
+            ..pro()
+        })),
+        Pro(Arc::new(jf::ProSnapshot {
+            active: false,
+            source: jf::ProSource::None,
+            code: None,
+            code_error: None,
+            signs_in: true,
+            account: Some(account(jf::AccountState::SignedOut)),
+            account_error: Some(jf::AccountError::TooManyTries),
+            account_wait_ms: Some(540_000),
+            sign_up: Some(jf::SignUp::Closed),
+            ..pro()
+        })),
         Update(Arc::new(update())),
         Update(Arc::new(jf::UpdateSnapshot {
             checking: true,
@@ -2438,6 +2600,16 @@ pub fn playlist_entry() -> jf::PlaylistEntry {
         entry_id: 11,
         position: 0,
         row: track_row(),
+    }
+}
+
+pub fn library_revisions() -> jf::LibraryRevisions {
+    jf::LibraryRevisions {
+        all: 31,
+        songs: 12,
+        playlists: 27,
+        favorites: 30,
+        plays: 31,
     }
 }
 

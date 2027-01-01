@@ -643,6 +643,64 @@ pub mod motion {
     pub const EASE_SPRING: [f32; 4] = [0.34, 1.36, 0.64, 1.0];
 }
 
+/// Movement (ADR-0056, docs/ui.md "Movement"): what the Lively and the Calm level of Settings › Appearance › Animations add to the switching lengths. Springs are a response (ms) and a bounce (0 to 1): with a mass of 1 the stiffness is (2π / response)² and the damping ratio 1 − bounce. Calm moves on Misty's curves. Only opacity and transforms move; nothing waits for a movement.
+pub mod movement {
+    /// Lively: its bounce.
+    pub const BOUNCE: f32 = 0.16;
+    /// Lively: how far each rises.
+    pub const CASCADE_RISE: f32 = 16.0;
+    /// Lively: how many of them come one after another; the rest come with the last.
+    pub const CASCADE_ROWS: f32 = 14.0;
+    /// Lively: a cover's scale when it starts.
+    pub const CASCADE_SCALE: f32 = 0.97;
+    /// Lively: how much later each row or cover starts than the one before, the first time a list shows.
+    pub const CASCADE_STEP_MS: u32 = 24;
+    /// A row or cover being dragged grows to this, in both levels.
+    pub const DRAG_SCALE: f32 = 1.03;
+    /// Lively: the fade in beside a spring; full opacity comes before the movement has settled.
+    pub const FADE_MS: u32 = 140;
+    /// What leaves fades out this fast, on motion.ease-exit, in both levels.
+    pub const FADE_OUT_MS: u32 = 90;
+    /// Lively: a cover pointed at rises this far.
+    pub const HOVER_LIFT: f32 = 4.0;
+    /// Calm: a cover pointed at rises this far, without growing.
+    pub const HOVER_LIFT_CALM: f32 = 2.0;
+    /// Lively: and grows to this.
+    pub const HOVER_SCALE: f32 = 1.02;
+    /// Lively: a notice drops in this far from the edge it stands at, and leaves the same way (Calm: 8 px).
+    pub const NOTICE_SHIFT: f32 = 24.0;
+    /// Lively: a place comes this far from below (further down the list of places) or from above (further up). Calm keeps 8 px from below.
+    pub const PAGE_RISE: f32 = 24.0;
+    /// Lively: a heart that is given, or a mark that something is done, grows to this and springs back.
+    pub const POP_SCALE: f32 = 1.3;
+    /// Lively: a button or cover held down; it springs back when let go.
+    pub const PRESS_SCALE: f32 = 0.95;
+    /// Calm: the same, over motion.dur-0.
+    pub const PRESS_SCALE_CALM: f32 = 0.98;
+    /// Lively: the standard spring, for pages, panels, sheets, rows and everything that travels.
+    pub const RESPONSE_MS: u32 = 340;
+    /// Lively: a panel's section comes this far from the side its tab is on; the section left goes half as far the other way.
+    pub const SECTION_SHIFT: f32 = 32.0;
+    /// Calm: the same, 8 px, with switching.pane's crossfade.
+    pub const SECTION_SHIFT_CALM: f32 = 8.0;
+    /// Lively: a sheet in the middle of the window also rises this far.
+    pub const SHEET_RISE: f32 = 16.0;
+    /// Lively: a sheet, menu or popover grows from this, out of the point that opened it (Calm: 0.96, switching.popup).
+    pub const SHEET_SCALE: f32 = 0.92;
+    /// Lively: its bounce.
+    pub const SNAPPY_BOUNCE: f32 = 0.34;
+    /// Lively: the spring of small things under a finger or pointer: buttons, hearts, switches, the play button on a cover.
+    pub const SNAPPY_RESPONSE_MS: u32 = 260;
+    /// Lively: its scale at the far end.
+    pub const SONG_SCALE: f32 = 0.9;
+    /// Lively: at a new song the artwork leaves this far to one side and the next comes from the other: Next to the left, Previous to the right.
+    pub const SONG_SHIFT: f32 = 72.0;
+    /// Lively: how far each of them rises.
+    pub const STAGE_RISE: f32 = 20.0;
+    /// Lively: Now Playing's parts (artwork, names, controls, pane) start this much after one another as it opens.
+    pub const STAGE_STEP_MS: u32 = 40;
+}
+
 /// The opening animation (ADR-0047): the app icon draws itself over the window while Jellyfesh loads underneath, then lets it through. Every part is a delay from the start and a length, so each toolkit's own compositor runs it. The glyph is the icon's (design/icons), on its canvas of 1024; its colours are the chosen app icon's. Under Reduce Motion the finished icon and the name only fade in and out, over motion.dur-1. A click, a tap or a key ends it (skip).
 pub mod opening {
     /// The middle of the arcs and of the half disc's base.

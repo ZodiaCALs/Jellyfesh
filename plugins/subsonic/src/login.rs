@@ -19,7 +19,7 @@
 use jf_plugin_sdk::bindings::jellyfesh::plugin::kv::KvError;
 use jf_plugin_sdk::prelude::*;
 
-use crate::api::{self, Auth, Creds, Failure};
+use crate::api::{self, Auth, Creds, Failure, sentences};
 use crate::model::TokenInfo;
 
 const API_KEYS: &str = "apiKeyAuthentication";
@@ -41,39 +41,38 @@ pub fn begin(flow: Flow) -> Result<FlowStep> {
     Ok(match flow.kind {
         AuthKind::PasswordExchange => {
             if info.api_at_least(1, 13) == Some(false) {
+                let (server, version) = (info.describe(), info.api_version.as_deref().unwrap_or("?"));
                 FlowStep::failed(format!(
-                    "{} speaks Subsonic API {}; Jellyfesh needs 1.13.0 or newer to sign in without \
-                     keeping your password. Update the server.",
-                    info.describe(),
-                    info.api_version.as_deref().unwrap_or("?")
+                    "{server} speaks Subsonic API {version}; Jellyfesh needs 1.13.0 or newer to sign in without \
+                     keeping your password. Update the server."
                 ))
             } else {
                 let mut user = FieldSpec::text("username", "User Name");
                 user.placeholder = Some("Your user name on the server".into());
                 let mut password = FieldSpec::secret("password", "Password");
-                password.help = Some(format!(
-                    "{}Jellyfesh keeps a token made from your password, not the password. The token \
-                     works like a password for this server only, so it stays in your system's keystore.{}",
-                    keys_first(&info),
-                    http_warning(&base)
-                ));
+                password.help = Some(sentences(&[
+                    &keys_first(&info),
+                    "Jellyfesh keeps a token made from your password, not the password. The token \
+                     works like a password for this server only, so it stays in your system's keystore.",
+                    http_warning(&base),
+                ]));
                 FlowStep::new(Step::AskFields(vec![user, password]))
             }
         }
         AuthKind::ApiKey => {
             if info.has(API_KEYS) {
                 let mut key = FieldSpec::secret("api-key", "API Key");
-                key.help = Some(format!(
-                    "{} Jellyfesh keeps it in your system's keystore.{}",
+                key.help = Some(sentences(&[
                     where_keys_are(&info),
-                    http_warning(&base)
-                ));
+                    "Jellyfesh keeps it in your system's keystore.",
+                    http_warning(&base),
+                ]));
                 FlowStep::new(Step::AskFields(vec![key]))
             } else {
+                let server = info.describe();
                 FlowStep::failed(format!(
-                    "{} does not offer API keys (the OpenSubsonic \u{201c}apiKeyAuthentication\u{201d} \
-                     extension). Sign in with your user name and password instead.",
-                    info.describe()
+                    "{server} does not offer API keys (the OpenSubsonic \u{201c}apiKeyAuthentication\u{201d} \
+                     extension). Sign in with your user name and password instead."
                 ))
             }
         }
@@ -86,10 +85,10 @@ pub fn begin(flow: Flow) -> Result<FlowStep> {
 /// beside it.
 fn keys_first(info: &api::ServerInfo) -> String {
     if info.has(API_KEYS) {
+        let server = info.describe();
         format!(
-            "{} supports API keys, which are safer than signing in with your password, so \
-             \u{201c}Enter API Key\u{201d} is the recommended way. ",
-            info.describe()
+            "{server} supports API keys, which are safer than signing in with your password, so \
+             \u{201c}Enter API Key\u{201d} is the recommended way."
         )
     } else {
         String::new()
@@ -115,7 +114,7 @@ fn where_keys_are(info: &api::ServerInfo) -> &'static str {
 /// OpenSubsonic API asks clients to warn about it).
 fn http_warning(base: &str) -> &'static str {
     if base.to_ascii_lowercase().starts_with("http://") && !is_local(base) {
-        " This address uses http, so the sign-in travels unencrypted; use https if the server offers it."
+        "This address uses http, so the sign-in travels unencrypted; use https if the server offers it."
     } else {
         ""
     }
@@ -194,10 +193,12 @@ fn password(base: &str, user: &str, password: &str) -> Result<FlowStep> {
                 ))
             }
             Err(KvError::Forbidden(_)) => continue,
-            Err(error) => Ok(FlowStep::failed(format!(
-                "Jellyfesh could not store the sign-in in your system's keystore: {}",
-                kv_text(&error)
-            ))),
+            Err(error) => {
+                let why = kv_text(&error);
+                Ok(FlowStep::failed(format!(
+                    "Jellyfesh could not store the sign-in in your system's keystore: {why}"
+                )))
+            }
         };
     }
     Ok(FlowStep::failed(
@@ -221,10 +222,12 @@ fn api_key(base: &str, key: &str) -> Result<FlowStep> {
         .unwrap_or_else(|| "API Key".to_string());
     match api::save_creds(&creds) {
         Ok(()) => Ok(FlowStep::done(account)),
-        Err(error) => Ok(FlowStep::failed(format!(
-            "Jellyfesh could not store the API key in your system's keystore: {}",
-            kv_text(&error)
-        ))),
+        Err(error) => {
+            let why = kv_text(&error);
+            Ok(FlowStep::failed(format!(
+                "Jellyfesh could not store the API key in your system's keystore: {why}"
+            )))
+        }
     }
 }
 
@@ -235,43 +238,45 @@ fn refused(base: &str, failure: Failure, with_key: bool) -> String {
     match failure {
         Failure::Plugin(error) => unreachable(base, &error),
         Failure::Api(error) => {
-            let help = error.more();
-            match error.code {
-                40 if with_key => format!("The server did not accept this API key.{help}"),
-                40 => "Wrong user name or password.".to_string(),
+            let more = error.more();
+            let said = match error.code {
+                40 if with_key => "The server did not accept this API key.",
+                40 => return "Wrong user name or password.".to_string(),
                 // Invalid API key.
-                44 => format!(
+                44 => {
                     "The server did not accept this API key. Check that you copied all of it and that it \
-                     was not revoked; you can make a new one in the server's settings.{help}"
-                ),
-                41 => format!(
+                     was not revoked; you can make a new one in the server's settings."
+                }
+                41 => {
                     "This server does not accept token sign-in (for example for LDAP accounts). \
-                     Create an API key on the server and sign in with \u{201c}Enter API Key\u{201d}.{help}"
-                ),
+                     Create an API key on the server and sign in with \u{201c}Enter API Key\u{201d}."
+                }
                 // The server does not take this way of signing in.
-                42 if with_key => format!(
+                42 if with_key => {
                     "The server does not accept API keys for signing in, although it lists them. Sign in \
-                     with your user name and password instead.{help}"
-                ),
-                42 => format!(
+                     with your user name and password instead."
+                }
+                42 => {
                     "The server no longer accepts signing in with a password. Create an API key in the \
-                     server's settings and sign in with \u{201c}Enter API Key\u{201d}.{help}"
-                ),
-                // Two kinds of sign-in at once: told by the conversion.
-                30 => format!(
-                    "The server speaks an older Subsonic API than Jellyfesh needs ({}); update the server.",
-                    api::API_VERSION
-                ),
-                _ => crate::api_text(&PluginError::from(error)),
-            }
+                     server's settings and sign in with \u{201c}Enter API Key\u{201d}."
+                }
+                // The rest, two kinds of sign-in at once among them: told by the conversion.
+                _ => return crate::api_text(&PluginError::from(error)),
+            };
+            sentences(&[said, &more])
         }
     }
 }
 
-/// "The server cannot be reached" in words.
+/// "The server cannot be reached" in words, and that the address may be why: typed without its
+/// beginning it counts as https outside the home.
 pub fn unreachable(base: &str, error: &PluginError) -> String {
     match error {
-        PluginError::Network(detail) => format!("Cannot reach the server at {base}: {detail}"),
+        PluginError::Network(why) if base.starts_with("https://") && http::may_lack_https(why) => format!(
+            "Cannot reach the server at {base}: {why}. If your server has no https, write http:// before its \
+             address."
+        ),
+        PluginError::Network(why) => format!("Cannot reach the server at {base}: {why}"),
         other => crate::api_text(other),
     }
 }

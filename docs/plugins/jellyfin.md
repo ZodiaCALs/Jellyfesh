@@ -21,8 +21,11 @@ against a mock server built from them, not yet against a live server.
 You need the address you open Jellyfin at, for example
 `http://192.168.1.20:8096` or `https://jellyfin.example.com`, including the
 base path if your server has one (`https://example.com/jellyfin`). Pasting
-the address of a page of the web app (`…/web/#/home`) works too. A server on
-your home network works: Jellyfesh lets the plugin reach that one address.
+the address of a page of the web app (`…/web/#/home`) works too, and from
+Jellyfesh v0.2.0 the address without its beginning: `192.168.1.20:8096` or
+`nas.local` is taken as http, `jellyfin.example.com` as https. A server on
+your home network works: Jellyfesh lets the plugin reach that one address,
+always directly, never through a proxy.
 
 For Quick Connect, it must be turned on in the server's dashboard (General,
 Quick Connect).
@@ -126,6 +129,10 @@ signing in again shows the same device in Jellyfin.
 | Message | What to do |
 | --- | --- |
 | Cannot reach the server at … | Check the address and port, that Jellyfin runs, and that this device can reach it (same network, VPN). |
+| … If your server has no https, write http:// before its address. | An address typed without its beginning counts as https when the server is not on your home network, so that no password travels in the open by accident. If yours answers only http, type `http://` yourself; the sign-in then warns that it is unencrypted. |
+| … this device does not trust the certificate of … | The server has a certificate of its own, or something on the way (a company, a school, a security program) reads the connection. Add the server's certificate, or the one that signed it, to those your system trusts: Jellyfesh trusts what the system does, on Android the ones you add in its settings too. |
+| … the certificate of … is not valid today … | This device's date or time is wrong, or the server's certificate has run out. |
+| … the proxy … does not answer … | The proxy your system or Jellyfesh's Proxy setting names is off. A server at home never goes through one. |
 | No Jellyfin server answers at this address (HTTP 404) | Use the address you open Jellyfin at, with its base path if it has one. |
 | The server at this address is Emby Server, not Jellyfin | The plugin works with Jellyfin only. |
 | This server runs Jellyfin 10.8 …; Jellyfesh needs Jellyfin 10.9 or newer | Update the server. |

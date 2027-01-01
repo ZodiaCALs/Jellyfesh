@@ -17,7 +17,9 @@
 //! * [`fetch`] requests the URLs a plugin hands out (streams, artwork) the way
 //!   the engine and the host would;
 //! * [`TestAccess`] and [`make_job`] serve a lyrics maker's `audio` and
-//!   `speech` imports the way the app does (API 1.2).
+//!   `speech` imports the way the app does (API 1.2);
+//! * [`check_words`] checks that everything the plugin tells people is in
+//!   every language (API 1.8).
 //!
 //! ```no_run
 //! use jf_plugin_testkit::*;
@@ -36,6 +38,7 @@
 mod host;
 mod maker;
 mod server;
+mod words;
 
 pub use host::{
     Env, PluginFiles, component, component_in, fields, final_step, item, kinds, login, next_page, next_step,
@@ -43,3 +46,4 @@ pub use host::{
 };
 pub use maker::{TestAccess, make_job, silent_wav, speech_models, transcript};
 pub use server::{Fetched, Request, Response, TestServer, closed_port_url, fetch, url_query};
+pub use words::check_words;

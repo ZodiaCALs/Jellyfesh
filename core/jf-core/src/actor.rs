@@ -63,6 +63,9 @@ const DECLINED_BUNDLED_KEY: &str = "uninstalled_bundled_plugins";
 const LICENCE_KEY: &str = "pro_licence_key";
 /// The plugins' own quality settings were carried over (ADR-0026 §2).
 const QUALITY_CARRIED_KEY: &str = "quality_carried_over";
+/// Set once the lyrics' weight and colour that Customize had before v0.2.0
+/// were looked for (ADR-0059 §2).
+const LYRICS_CARRIED_KEY: &str = "lyrics_look_carried_over";
 /// How long the appearance plugin may take to give its look.
 const LOOK_WAIT: Duration = Duration::from_secs(25);
 /// Longest the core waits at shutdown for installs, uninstalls and logouts in flight (a logout
@@ -119,7 +122,10 @@ pub(crate) enum LibraryMsg {
     Progress(ScanProgress),
     ScanFinished(Result<ScanReport, String>),
     Failed(CommandId, String),
-    Changed(u64),
+    /// The worker is done with the library, and changed it or not.
+    Done {
+        changed: bool,
+    },
 }
 
 /// The play in progress, recorded in the play statistics when it ends.
@@ -192,6 +198,8 @@ pub(crate) struct Shared {
     /// This core's finished downloads: their songs play the files, and rows
     /// show the Downloaded mark.
     pub(crate) finished: crate::downloads::Finished,
+    /// When each part of the library last changed, as last published.
+    pub(crate) library_revisions: Mutex<jf_library::LibraryRevisions>,
 }
 
 /// A player the app registered, with the name its source shows.
@@ -221,6 +229,8 @@ pub(crate) struct Actor {
     /// unplayable files from looping forever.
     failures: usize,
     media_uid: Option<u64>,
+    /// The song's lyrics as they were found, without estimated words.
+    lyrics_found: Option<Arc<LyricsSnapshot>>,
     playback_version: u64,
     queue_version: u64,
     save_due: Option<Instant>,
@@ -433,6 +443,13 @@ impl Shared {
                     devices_in_use: None,
                     signs_in: false,
                     sign_in: None,
+                    accounts: false,
+                    account: None,
+                    account_task: None,
+                    account_error: None,
+                    account_wait_ms: None,
+                    account_devices: None,
+                    sign_up: None,
                 }),
                 update: Arc::new(crate::types::UpdateSnapshot {
                     version: 0,
@@ -465,6 +482,7 @@ impl Shared {
             artwork: std::sync::OnceLock::new(),
             remote_devices: Mutex::new(HashMap::new()),
             finished: crate::downloads::Finished::default(),
+            library_revisions: Mutex::default(),
         }
     }
 
@@ -477,6 +495,13 @@ impl Shared {
     /// [`crate::Core::source_artwork`]).
     pub(crate) fn source_artwork(&self, url: &str, size_px: u32) -> Option<PathBuf> {
         self.artwork.get()?.get(url, size_px)
+    }
+
+    /// See [`crate::Core::forget_source_artwork`].
+    pub(crate) fn forget_source_artwork(&self, url: &str, size_px: u32) -> bool {
+        self.artwork
+            .get()
+            .is_some_and(|artwork| artwork.forget(url, size_px))
     }
 
     pub(crate) fn read_queue(&self) -> RwLockReadGuard<'_, Queue> {
@@ -526,7 +551,7 @@ impl Actor {
     pub(crate) fn new(config: Config, tx: Sender<Msg>) -> Result<(Actor, Arc<Shared>), CoreError> {
         let db = config.data_dir.join("library.sqlite");
         let library = Library::open(&db, &config.cache_dir)?;
-        let store = if config.persist_session || config.restore_session {
+        let mut store = if config.persist_session || config.restore_session {
             Some(SessionStore::open(&config.data_dir.join("session.sqlite"))?)
         } else {
             None
@@ -540,7 +565,7 @@ impl Actor {
         let mut settings: Option<Settings> = None;
         let mut declined_bundled = std::collections::BTreeSet::new();
         if config.restore_session
-            && let Some(store) = &store
+            && let Some(store) = &mut store
         {
             match store.load_queue() {
                 Ok(Some(q)) => queue = q,
@@ -567,6 +592,7 @@ impl Actor {
                             s.backdrop_in_step(None);
                         }
                         s.downloads = s.downloads.normalized();
+                        s.lyrics_in_range();
                         s
                     })
                 }
@@ -622,6 +648,29 @@ impl Actor {
                 tracing::warn!("could not note the carried-over streaming quality: {e}");
             }
         }
+        // ADR-0059 §2: the lyrics' weight and colour were Customize's until v0.2.0.
+        // Once, what it had becomes the app's, before its new version drops it.
+        if config.restore_session
+            && config.persist_session
+            && let Some(store) = &store
+            && !store
+                .setting::<bool>(LYRICS_CARRIED_KEY)
+                .ok()
+                .flatten()
+                .unwrap_or(false)
+        {
+            let (weight, colour) = crate::look::carried_over(&config.data_dir.join("plugins"));
+            if weight.is_some() || colour.is_some() {
+                settings.lyrics_weight = settings.lyrics_weight.or(weight);
+                settings.lyrics_colour = settings.lyrics_colour.or(colour);
+                if let Err(e) = store.set_setting("settings", &settings) {
+                    tracing::warn!("could not save the lyrics' look from Customize: {e}");
+                }
+            }
+            if let Err(e) = store.set_setting(LYRICS_CARRIED_KEY, &true) {
+                tracing::warn!("could not note the lyrics' look from Customize: {e}");
+            }
+        }
         let (eq, rg) = (
             settings.eq.clone(),
             (settings.replaygain_mode, settings.preamp_db),
@@ -653,7 +702,7 @@ impl Actor {
             config.pro.codes_url.clone(),
             config.pro.keys.clone(),
             crate::pro::described(&config.device),
-            sources.secret_store(),
+            sources.secrets(),
             tx.clone(),
         )
         .map_err(|e| tracing::warn!("could not start the Pro code check: {e}"))
@@ -749,6 +798,7 @@ impl Actor {
             resume_at,
             failures: 0,
             media_uid: None,
+            lyrics_found: None,
             playback_version: 0,
             queue_version: 0,
             save_due: None,
@@ -796,8 +846,10 @@ impl Actor {
             trial_look: trial::TrialLook::default(),
         };
         actor.sources.set_level(actor.streaming_level());
-        let revision = actor.library.revision().unwrap_or(0);
+        let revisions = actor.library.revisions().unwrap_or_default();
+        let revision = revisions.all;
         actor.library_revision = revision;
+        *shared.library_revisions.lock().unwrap_or_else(|e| e.into_inner()) = revisions;
         // A fixed hue colours the app before anything plays.
         let idle = actor.current_theme().map(Arc::new);
         shared.update(|s| s.theme = idle);
@@ -1518,7 +1570,7 @@ impl Actor {
                 self.sorting.publish(&self.shared);
             }
             Command::ClearSortingResults => self.sorting.clear_results().map_err(CoreError::Other)?,
-            Command::EnterCode { code } => self.enter_code(id, &code)?,
+            Command::EnterCode { code } => self.pro_step(|pro| pro.enter(id, &code))?,
             Command::RemoveCode => {
                 self.pro.remove_code();
                 self.pro_changed();
@@ -1530,6 +1582,28 @@ impl Actor {
             Command::SignInDevice => {
                 let read = self.pro.sign_in(id).map_err(CoreError::Other)?;
                 self.pro_settled(read);
+            }
+            Command::LookForAccounts => self.pro_step(|pro| pro.look_for_accounts(id))?,
+            Command::SignInAccount {
+                name,
+                password,
+                instead_of,
+            } => self.pro_step(|pro| pro.sign_in_account(id, &name, password, instead_of))?,
+            Command::MakeAccount { name, password, code } => {
+                self.pro_step(|pro| pro.make_account(id, &name, password, code.as_deref()))?;
+            }
+            Command::LeaveAccount => self.pro_step(crate::pro::Pro::leave_account)?,
+            Command::ChangeAccountPassword { current, new } => {
+                self.pro_step(|pro| pro.change_account_password(id, current, new))?;
+            }
+            Command::LoadAccountDevices => self.pro_step(|pro| pro.load_account_devices(id))?,
+            Command::SignOutAccountDevices { device } => {
+                self.pro_step(|pro| pro.sign_out_account_devices(id, device))?;
+            }
+            Command::DeleteAccount { password } => self.pro_step(|pro| pro.delete_account(id, password))?,
+            Command::ForgetAccountError => {
+                self.pro.forget_account_error();
+                self.publish_pro();
             }
             Command::PutOffSignIn => {
                 self.pro.put_off_sign_in();
@@ -1709,9 +1783,10 @@ impl Actor {
 
     /// Fails unless playlist `id` exists, as adding to it would.
     fn require_playlist(&self, id: i64) -> Result<(), CoreError> {
-        match self.library.playlist(id)? {
-            Some(_) => Ok(()),
-            None => Err(jf_library::LibraryError::PlaylistNotFound(id).into()),
+        if self.library.has_playlist(id)? {
+            Ok(())
+        } else {
+            Err(jf_library::LibraryError::PlaylistNotFound(id).into())
         }
     }
 
@@ -1838,9 +1913,9 @@ impl Actor {
         let library = |q: jf_library::TrackQuery| -> Result<Vec<TrackRef>, CoreError> {
             Ok(self
                 .library
-                .tracks(&q)?
+                .track_ids(&q)?
                 .into_iter()
-                .map(|t| TrackRef::Library(t.id))
+                .map(TrackRef::Library)
                 .collect())
         };
         match collection {
@@ -1882,44 +1957,45 @@ impl Actor {
     ) -> Result<(Vec<TrackRef>, usize), CoreError> {
         match collection {
             Collection::Playlist { id } => {
-                if self.library.playlist(*id)?.is_none() {
+                if !self.library.has_playlist(*id)? {
                     return Err(CoreError::Other(format!("there is no playlist {id}")));
                 }
-                let entries = self.library.playlist_entries(*id, 0, usize::MAX)?;
-                Ok(items::queue_entries(
-                    entries.iter().map(|e| (&e.item, e.track.as_ref())),
-                    start,
-                ))
+                Ok(items::queue_entries(self.library.playlist_plays(*id)?, start))
             }
-            Collection::Favorites => {
-                let favorites = self.library.favorites(0, usize::MAX)?;
-                Ok(items::queue_entries(
-                    favorites.iter().map(|f| (&f.item, f.track.as_ref())),
-                    start,
-                ))
-            }
+            Collection::Favorites => Ok(items::queue_entries(self.library.favorite_plays()?, start)),
             _ => Ok((self.collection_tracks(collection)?, start)),
         }
     }
 
-    /// Publishes the library's revision after a change made here.
+    /// Publishes the library's revision after a change made here, unless it is
+    /// out already.
     fn library_changed(&mut self) {
-        match self.library.revision() {
-            Ok(revision) => self.set_library_revision(revision),
-            Err(e) => tracing::warn!("could not read the library revision: {e}"),
-        }
+        self.tell_library_revision(false);
     }
 
-    /// Publishes a library revision unless a newer one already went out (the
-    /// library worker and the actor both write).
-    fn set_library_revision(&mut self, revision: u64) {
-        if revision <= self.library_revision {
+    /// Publishes the library's revision: a new one, or (`again`) the one that
+    /// is out already, too.
+    fn tell_library_revision(&mut self, again: bool) {
+        let revisions = match self.library.revisions() {
+            Ok(revisions) => revisions,
+            Err(e) => {
+                tracing::warn!("could not read the library revision: {e}");
+                return;
+            }
+        };
+        let revision = revisions.all;
+        if revision <= self.library_revision && !again {
             return;
         }
         self.library_revision = revision;
+        // Before the event: an app asks for them when it hears of the change.
+        *self
+            .shared
+            .library_revisions
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = revisions;
         self.shared.update(|s| s.library_revision = revision);
         self.shared.emit(Event::LibraryChanged { revision });
-        self.link_downloads();
     }
 
     /// Finished downloads learn their library tracks once scanned.
@@ -1982,6 +2058,7 @@ impl Actor {
         // So does the plugin guide (ADR-0048).
         settings.plugin_guide_seen |= self.settings.plugin_guide_seen;
         settings.mini_player = settings.mini_player.normalized();
+        settings.lyrics_in_range();
         self.proxy.set(&mut settings.proxy);
         let proxy_changed = settings.proxy != self.settings.proxy;
         let downloads_changed = settings.downloads != self.settings.downloads;
@@ -2019,6 +2096,7 @@ impl Actor {
         self.save_setting("settings", &self.settings);
         let shown = self.shown_settings().into_owned();
         let hue_changed = shown.hue_source != shown_before.hue_source;
+        let words_changed = shown.word_estimate != shown_before.word_estimate;
         let snapshot = Arc::new(shown);
         self.shared.update(|s| s.settings = snapshot.clone());
         self.shared.emit(Event::Settings(snapshot));
@@ -2034,6 +2112,9 @@ impl Actor {
         self.refresh_shown_look();
         if hue_changed {
             self.publish_theme(true);
+        }
+        if words_changed {
+            self.publish_lyrics();
         }
         if updates_changed && let Some(update) = &self.update {
             let _ = update.send(crate::update::UpdateMsg::Auto(self.settings.check_for_updates));
@@ -2846,9 +2927,12 @@ impl Actor {
                 }));
             }
             LibraryMsg::Failed(id, error) => self.shared.emit(Event::CommandFailed { id, error }),
-            LibraryMsg::Changed(revision) => {
-                self.shared.update(|s| s.library_revision = revision);
-                self.shared.emit(Event::LibraryChanged { revision });
+            LibraryMsg::Done { changed } => {
+                // Also when a change of the actor's own told this revision
+                // already: what a scan found is told after its end.
+                if changed {
+                    self.tell_library_revision(true);
+                }
                 self.link_downloads();
             }
         }
@@ -2867,10 +2951,10 @@ impl Actor {
             // Only for the entry they were asked for, while it is still the one playing: after
             // the queue ends (and rewinds) a late answer must not bring back its lyrics or theme.
             MediaMsg::Lyrics(l) if Some(l.uid) == current && Some(l.uid) == self.media_uid => {
-                let l: Arc<LyricsSnapshot> = Arc::from(l);
-                self.shared.update(|s| s.lyrics = Some(l.clone()));
-                self.shared.emit(Event::Lyrics(l.clone()));
-                self.consider_automatic_lyrics(&l);
+                let found: Arc<LyricsSnapshot> = Arc::from(l);
+                self.lyrics_found = Some(found.clone());
+                self.publish_lyrics();
+                self.consider_automatic_lyrics(&found);
             }
             MediaMsg::NowPlayingArtwork { uid, path }
                 if Some(uid) == current && Some(uid) == self.media_uid =>
@@ -2888,6 +2972,26 @@ impl Actor {
             }
             _ => {} // for a track that is no longer current
         }
+    }
+
+    /// Publishes the song's lyrics as they were found, or with words estimated
+    /// for lines that have none while Estimate the Words is on (ADR-0059 §4).
+    fn publish_lyrics(&mut self) {
+        let Some(found) = self.lyrics_found.clone() else {
+            return;
+        };
+        let shown = if self.shown_settings().word_estimate {
+            let now = self.shared.snapshot().now_playing.clone();
+            let end_ms = now
+                .filter(|now| now.uid == found.uid)
+                .and_then(|now| now.duration_ms)
+                .and_then(|ms| u32::try_from(ms).ok());
+            lyrics::estimated(&found, end_ms).map_or(found, Arc::new)
+        } else {
+            found
+        };
+        self.shared.update(|s| s.lyrics = Some(shown.clone()));
+        self.shared.emit(Event::Lyrics(shown));
     }
 
     fn on_sources(&mut self, msg: SourcesMsg) {
@@ -3272,23 +3376,14 @@ impl Actor {
             .iter()
             .flat_map(|g| g.songs.iter().filter_map(|s| s.entry))
             .collect();
-        let mut now: Vec<i64> = self
-            .library
-            .playlist_entries(playlist, 0, usize::MAX)?
-            .iter()
-            .map(|e| e.entry_id)
-            .collect();
-        let mut wanted = order.clone();
-        wanted.sort_unstable();
-        now.sort_unstable();
-        if wanted != now {
-            return Err(CoreError::Other(
-                "The playlist changed after it was grouped.".into(),
-            ));
-        }
-        for (to, entry) in order.iter().enumerate() {
-            self.library.move_playlist_entry(playlist, *entry, to)?;
-        }
+        self.library
+            .reorder_playlist(playlist, &order)
+            .map_err(|e| match e {
+                jf_library::LibraryError::PlaylistEntryNotFound { .. } => {
+                    CoreError::Other("The playlist changed after it was grouped.".into())
+                }
+                e => e.into(),
+            })?;
         self.library_changed();
         Ok(())
     }
@@ -3636,6 +3731,7 @@ impl Actor {
         let cleared = now.is_none();
         if cleared {
             self.artwork_theme = None;
+            self.lyrics_found = None;
         }
         self.shared.update(|s| {
             s.now_playing = now.clone();
@@ -4608,10 +4704,14 @@ impl Actor {
         }
     }
 
-    /// Enter Code (ADR-0032): a text that is not a code fails at once; a code
-    /// waits for the list, and a refusal fails the command then.
-    fn enter_code(&mut self, id: CommandId, text: &str) -> Result<(), CoreError> {
-        match self.pro.enter(id, text) {
+    /// Enter Code (ADR-0032) or something with an account (ADR-0057): what can't
+    /// be right fails at once, and the slice says why; anything else waits for
+    /// its answer, and a refusal fails the command then.
+    fn pro_step(
+        &mut self,
+        step: impl FnOnce(&mut crate::pro::Pro) -> Result<Option<crate::pro::CodeRead>, String>,
+    ) -> Result<(), CoreError> {
+        match step(&mut self.pro) {
             Ok(read) => {
                 self.pro_settled(read);
                 Ok(())
@@ -5288,7 +5388,7 @@ fn spawn_library_worker(
             match job {
                 LibraryJob::AddRoot(id, path) => match worker.library.add_root(&path) {
                     Ok(_) => {
-                        send(LibraryMsg::Changed(worker.library.revision().unwrap_or(0)));
+                        send(LibraryMsg::Done { changed: true });
                         worker.rewatch();
                         worker.scan(Some(id), Some(&[path]));
                     }
@@ -5296,7 +5396,7 @@ fn spawn_library_worker(
                 },
                 LibraryJob::RemoveRoot(id, path) => match worker.library.remove_root(&path) {
                     Ok(()) => {
-                        send(LibraryMsg::Changed(worker.library.revision().unwrap_or(0)));
+                        send(LibraryMsg::Done { changed: true });
                         worker.rewatch();
                     }
                     Err(e) => send(LibraryMsg::Failed(id, e.to_string())),
@@ -5346,7 +5446,7 @@ impl LibraryWorker {
     }
 
     /// Scans every root (`paths` `None`) or the given paths, reporting
-    /// progress, the result and the new revision.
+    /// progress, the result and whether the library changed.
     fn scan(&self, id: Option<CommandId>, paths: Option<&[PathBuf]>) {
         self.send(LibraryMsg::ScanStarted);
         let mut last = Instant::now();
@@ -5356,14 +5456,16 @@ impl LibraryWorker {
                 let _ = self.tx.send(Msg::Library(LibraryMsg::Progress(p)));
             }
         };
+        let before = self.library.revision().ok();
         let result = match paths {
             Some(paths) => self.library.scan_paths(paths, &mut progress),
             None => self.library.scan(&mut progress),
         };
         match result {
             Ok(report) => {
+                let changed = self.library.revision().ok() != before;
                 self.send(LibraryMsg::ScanFinished(Ok(report)));
-                self.send(LibraryMsg::Changed(self.library.revision().unwrap_or(0)));
+                self.send(LibraryMsg::Done { changed });
             }
             Err(e) => {
                 if let Some(id) = id {
@@ -5424,6 +5526,7 @@ fn spawn_media_worker(
     let (jobs, rx) = unbounded::<MediaJob>();
     thread::Builder::new().name("jf-media".into()).spawn(move || {
         let library = Library::open(&db, &cache).ok();
+        let mut covers = theme::Covers::new(cache);
         for mut job in rx.iter() {
             // Only the newest request matters when several are queued.
             while let Ok(newer) = rx.try_recv() {
@@ -5471,6 +5574,7 @@ fn spawn_media_worker(
                         doc,
                         timeline,
                         source,
+                        estimated: false,
                     };
                     let _ = tx.send(Msg::Media(MediaMsg::Lyrics(Box::new(lyrics))));
                     file_tags
@@ -5529,27 +5633,13 @@ fn spawn_media_worker(
                     bytes
                 }
             };
-            let t = theme::theme_for_artwork(bytes.as_deref());
-            let (backdrop_light, backdrop_dark) = match &bytes {
-                Some(b) if !b.is_empty() => match theme::backdrops(b, &theme::artwork_key(b), &cache) {
-                    Ok((l, d)) => (Some(l), Some(d)),
-                    Err(e) => {
-                        tracing::warn!("could not bake a backdrop: {e}");
-                        (None, None)
-                    }
-                },
-                _ => (None, None),
-            };
-            let (blurred_cover_light, blurred_cover_dark) = match &bytes {
-                Some(b) if !b.is_empty() => match theme::blurred_covers(b, &theme::artwork_key(b), &cache) {
-                    Ok((l, d)) => (Some(l), Some(d)),
-                    Err(e) => {
-                        tracing::warn!("could not bake the blurred cover: {e}");
-                        (None, None)
-                    }
-                },
-                _ => (None, None),
-            };
+            let theme::Dressed {
+                theme: t,
+                backdrops,
+                blurred_covers,
+            } = covers.of(bytes.as_deref());
+            let (backdrop_light, backdrop_dark) = backdrops.unzip();
+            let (blurred_cover_light, blurred_cover_dark) = blurred_covers.unzip();
             let snapshot = ThemeSnapshot {
                 uid: Some(uid),
                 hue: t.pick.hue,
@@ -5619,6 +5709,7 @@ impl SourceSong {
                     plugin: meta.plugin,
                     engine: meta.engine,
                 }),
+                estimated: false,
             },
             (Some((doc, synced)), None) => LyricsSnapshot {
                 uid,
@@ -5626,12 +5717,14 @@ impl SourceSong {
                 timeline: synced.then(|| doc.timeline_until(end_ms)),
                 doc: Some(doc),
                 source: Some(LyricsSource::Plugin(plugin)),
+                estimated: false,
             },
             (None, None) => LyricsSnapshot {
                 uid,
                 doc: None,
                 timeline: None,
                 source: None,
+                estimated: false,
             },
         }
     }

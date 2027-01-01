@@ -11,7 +11,7 @@
   const heading = $derived(nested ? 'h3' : 'h2');
   const headingClass = $derived(nested ? 'subsection' : 'section');
   const seeds = $derived.by(() => {
-    void app.collections.revision;
+    void app.collections.hearts;
     void app.library.revision;
     void app.sources.revision;
     void app.sourceLibraries.likes;

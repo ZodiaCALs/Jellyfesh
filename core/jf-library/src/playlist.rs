@@ -11,11 +11,11 @@ use std::path::{Path, PathBuf};
 
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
-use crate::item::{self, ITEM_COLUMN_COUNT, ITEM_COLUMNS, StoredItem};
+use crate::item::{self, ITEM_COLUMN_COUNT, ITEM_COLUMNS, PLAYED_COLUMNS, StoredItem};
 use crate::lyrics::decode_text;
 use crate::normalize::normalize;
 use crate::query::{self, TRACK_COLUMNS, non_negative, to_i64};
-use crate::scan::bump_revision;
+use crate::scan::{Part, bump_revision};
 use crate::util::{clean_path, unix_now_ms, write_atomic};
 use crate::{Library, LibraryError, Playlist, PlaylistEntry, PlaylistItem};
 
@@ -80,7 +80,7 @@ pub(crate) fn get(conn: &Connection, id: i64) -> Result<Option<Playlist>, Librar
 pub(crate) fn create(conn: &Connection, name: &str) -> Result<i64, LibraryError> {
     let tx = conn.unchecked_transaction()?;
     let id = insert_playlist(&tx, name)?;
-    bump_revision(&tx)?;
+    bump_revision(&tx, Part::Playlists)?;
     tx.commit()?;
     Ok(id)
 }
@@ -94,7 +94,7 @@ pub(crate) fn rename(conn: &Connection, id: i64, name: &str) -> Result<(), Libra
         params![id, name, normalize(name), unix_now_ms()],
     )?;
     if changed > 0 {
-        bump_revision(&tx)?;
+        bump_revision(&tx, Part::Playlists)?;
     }
     tx.commit()?;
     Ok(())
@@ -106,7 +106,7 @@ pub(crate) fn delete(conn: &Connection, id: i64) -> Result<(), LibraryError> {
     if tx.execute("DELETE FROM playlists WHERE id = ?1", [id])? == 0 {
         return Err(LibraryError::PlaylistNotFound(id));
     }
-    bump_revision(&tx)?;
+    bump_revision(&tx, Part::Playlists)?;
     tx.commit()?;
     Ok(())
 }
@@ -134,6 +134,17 @@ pub(crate) fn entries(
                 track,
             })
         })?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(rows)
+}
+
+/// What every entry plays, in order.
+pub(crate) fn plays(conn: &Connection, id: i64) -> Result<Vec<PlaylistItem>, LibraryError> {
+    let rows = conn
+        .prepare_cached(&format!(
+            "SELECT {PLAYED_COLUMNS} FROM playlist_items x WHERE x.playlist_id = ?1 ORDER BY x.position"
+        ))?
+        .query_map([id], item::played_at)?
         .collect::<Result<Vec<_>, _>>()?;
     Ok(rows)
 }
@@ -176,7 +187,7 @@ pub(crate) fn add(
     let ids = insert_entries(&tx, id, len, &stored, at)?;
     if !ids.is_empty() {
         touch(&tx, id)?;
-        bump_revision(&tx)?;
+        bump_revision(&tx, Part::Playlists)?;
     }
     tx.commit()?;
     Ok(ids)
@@ -194,7 +205,7 @@ pub(crate) fn remove(conn: &Connection, id: i64, entry_ids: &[i64]) -> Result<()
     if removed > 0 {
         close_gaps(&tx, id)?;
         touch(&tx, id)?;
-        bump_revision(&tx)?;
+        bump_revision(&tx, Part::Playlists)?;
     }
     tx.commit()?;
     Ok(())
@@ -226,8 +237,45 @@ pub(crate) fn move_entry(conn: &Connection, id: i64, entry_id: i64, to: usize) -
             shift(&tx, id, to, from - 1, 1)?;
         }
         touch(&tx, id)?;
-        bump_revision(&tx)?;
+        bump_revision(&tx, Part::Playlists)?;
     }
+    tx.commit()?;
+    Ok(())
+}
+
+/// Puts the entries in the order of `entry_ids`, in one step: moving them one
+/// by one shifts the others each time.
+pub(crate) fn reorder(conn: &Connection, id: i64, entry_ids: &[i64]) -> Result<(), LibraryError> {
+    let tx = conn.unchecked_transaction()?;
+    let len = entry_count(&tx, id)?;
+    {
+        let mut pend = tx.prepare_cached(
+            "UPDATE playlist_items SET position = -1 - ?3 WHERE id = ?1 AND playlist_id = ?2 AND position >= 0",
+        )?;
+        for (position, entry_id) in (0_i64..).zip(entry_ids) {
+            // An entry named twice has its place already.
+            if pend.execute(params![entry_id, id, position])? == 0 {
+                return Err(LibraryError::PlaylistEntryNotFound {
+                    playlist_id: id,
+                    entry_id: *entry_id,
+                });
+            }
+        }
+    }
+    if to_i64(entry_ids.len()) < len {
+        let left: i64 = tx.query_row(
+            "SELECT id FROM playlist_items WHERE playlist_id = ?1 AND position >= 0 LIMIT 1",
+            [id],
+            |row| row.get(0),
+        )?;
+        return Err(LibraryError::PlaylistEntryNotFound {
+            playlist_id: id,
+            entry_id: left,
+        });
+    }
+    settle(&tx, id)?;
+    touch(&tx, id)?;
+    bump_revision(&tx, Part::Playlists)?;
     tx.commit()?;
     Ok(())
 }
@@ -250,11 +298,18 @@ fn insert_playlist(conn: &Connection, name: &str) -> Result<i64, LibraryError> {
     Ok(conn.last_insert_rowid())
 }
 
+pub(crate) fn exists(conn: &Connection, id: i64) -> Result<bool, LibraryError> {
+    Ok(conn
+        .prepare_cached("SELECT 1 FROM playlists WHERE id = ?1")?
+        .exists([id])?)
+}
+
 fn ensure_exists(conn: &Connection, id: i64) -> Result<(), LibraryError> {
-    conn.prepare_cached("SELECT 1 FROM playlists WHERE id = ?1")?
-        .query_row([id], |_| Ok(()))
-        .optional()?
-        .ok_or(LibraryError::PlaylistNotFound(id))
+    if exists(conn, id)? {
+        Ok(())
+    } else {
+        Err(LibraryError::PlaylistNotFound(id))
+    }
 }
 
 /// Number of entries; fails for a playlist that does not exist.
@@ -382,7 +437,7 @@ pub(crate) fn import_m3u(lib: &Library, path: &Path, name: &str) -> Result<i64, 
         });
     }
     insert_entries(&tx, id, 0, &items, None)?;
-    bump_revision(&tx)?;
+    bump_revision(&tx, Part::Playlists)?;
     tx.commit()?;
     Ok(id)
 }

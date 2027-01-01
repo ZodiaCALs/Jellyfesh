@@ -11,6 +11,7 @@
   import { useApp } from '../lib/app';
   import type { AlbumSort } from '../lib/core/types';
   import { t } from '../lib/i18n/index.svelte';
+  import { Pages } from '../lib/pages';
   import { LIBRARY } from '../lib/state/library.svelte';
   import { remember, remembered } from '../lib/state/prefs';
   import { useSourceLibrary } from '../lib/state/sourceLibrary.svelte';
@@ -24,7 +25,8 @@
     remember('albums.sort', sort);
     remember('albums.descending', descending);
   });
-  const items = $derived((void app.library.revision, app.library.albums(sort, descending, 0, count)));
+  const pages = new Pages((offset, limit) => app.library.albums(sort, descending, offset, limit));
+  const items = $derived(pages.first(count, `${app.library.revision} ${sort} ${descending}`));
   const total = $derived(app.library.stats.albums);
   useSourceLibrary(app, 'favourites');
   const sources = $derived(app.sourceLibraries.albums);

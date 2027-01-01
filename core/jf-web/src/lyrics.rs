@@ -36,6 +36,24 @@ pub fn timeline_until(doc: &LyricDoc, end_ms: Option<u32>) -> LyricTimeline {
     doc.timeline_until(end_ms)
 }
 
+/// A document with words estimated for its lines, and its timeline (ADR-0059
+/// §4).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Estimated {
+    pub doc: LyricDoc,
+    pub timeline: LyricTimeline,
+}
+
+/// `doc` with estimated words, in a song that ends at `end_ms`, as the core
+/// estimates them; `None` when its words have times already, or its lines none.
+/// An estimated word is never a long note.
+pub fn estimated(doc: &LyricDoc, end_ms: Option<u32>) -> Option<Estimated> {
+    let doc = doc.with_estimated_words()?;
+    let mut timeline = doc.timeline_until(end_ms);
+    timeline.word_held.fill(false);
+    Some(Estimated { doc, timeline })
+}
+
 /// The parser for a plugin's lyric format; `None` for a format the core does
 /// not read (JSON syllables).
 pub fn format_of(format: LyricFormat) -> Option<Format> {

@@ -956,6 +956,22 @@ window.jf-window.wide .large-title {
   padding: 0 {{space.s5}};
 }
 
+/* The rows of a long list under such a title, or under a detail page's
+ * header, in line with what is over them. */
+listview.titled-rows {
+  margin: 0 {{space.s5}};
+}
+
+listview.detail-rows {
+  margin: 0 {{space.s7}};
+}
+
+window.jf-window.phone listview.titled-rows,
+window.jf-window.phone listview.detail-rows {
+  margin-left: {{space.s4}};
+  margin-right: {{space.s4}};
+}
+
 /* Phones: a list, its title and its buttons in the web's 16 px gutters,
  * where its rows' surface starts (their art 12 px in, as the web's); a
  * playlist's songs and their footer under its header, which starts there

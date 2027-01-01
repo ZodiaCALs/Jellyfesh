@@ -69,6 +69,9 @@ pub mod source_library;
 pub mod sources;
 pub mod trial;
 
+use std::cell::RefCell;
+use std::rc::Rc;
+
 use jf_plugin_model::links::Links;
 use jf_plugin_model::manifest::AllowRule;
 use jf_plugin_model::shortcuts::{PressedKey, Shortcut, ShortcutChoice, ShortcutCommand, command_for};
@@ -153,6 +156,7 @@ pub fn website() -> Option<String> {
 #[derive(Debug)]
 pub struct Core {
     session: Session,
+    library: Rc<RefCell<library::Library>>,
     settings: WebSettings,
 }
 
@@ -169,8 +173,20 @@ impl Core {
     pub fn new(seed_hi: u32, seed_lo: u32) -> Core {
         Core {
             session: Session::new((u64::from(seed_hi) << 32) | u64::from(seed_lo)),
+            library: Rc::default(),
             settings: WebSettings::default(),
         }
+    }
+
+    /// The person's library, whose songs the queue plays: it asks it for their tags.
+    pub fn use_library(&mut self, library: &Library) {
+        self.library = library.0.clone();
+        self.session.use_library(self.library.clone());
+    }
+
+    /// Before songs leave the library: those in the queue keep their tags.
+    pub fn keep_library_files(&mut self) {
+        self.session.keep_library_files();
     }
 
     /// Restores a queue saved with [`Core::save`]; false when it cannot be
@@ -179,10 +195,16 @@ impl Core {
         match serde_json::from_str::<QueueState>(state).map(Session::restore) {
             Ok(Ok(session)) => {
                 self.session = session;
+                self.session.use_library(self.library.clone());
                 true
             }
             _ => false,
         }
+    }
+
+    /// Increases on every change of the queue: [`Core::save`] gives the same until then.
+    pub fn revision(&self) -> f64 {
+        self.session.revision() as f64
     }
 
     /// The queue to save (without dragged-in files).
@@ -208,20 +230,6 @@ impl Core {
         Ok(())
     }
 
-    /// Adds many files at once (`[FileMeta]`): the library's songs, so they can be queued.
-    pub fn add_files(&mut self, metas: &str) -> Result<(), JsError> {
-        for meta in parse::<Vec<FileMeta>>(metas, "files")? {
-            self.session.add_file(meta);
-        }
-        Ok(())
-    }
-
-    /// The ids of queued files without tags (library files of a restored queue): `[id]`. Hand
-    /// each back with `add_file`.
-    pub fn missing_files(&self) -> String {
-        json(&self.session.missing_files())
-    }
-
     /// Remembers items a source listed (an `Item` list).
     pub fn remember(&mut self, plugin: &str, items: &str) -> Result<(), JsError> {
         self.session
@@ -241,6 +249,21 @@ impl Core {
         let entries: Vec<NewEntry> = parse(entries, "entries")?;
         self.session.play_shuffled(entries).map_err(error)?;
         Ok(self.snapshot())
+    }
+
+    /// Replaces the queue with every song of the library, ordered as `Library.tracks` orders them:
+    /// from the song `from` (its key) on, or with `shuffle` as `play_shuffled`.
+    pub fn play_library(
+        &mut self,
+        sort: &str,
+        descending: bool,
+        from: Option<String>,
+        shuffle: bool,
+    ) -> Result<(), JsError> {
+        let sort: library::TrackSort = parse(&json(&sort), "sort")?;
+        self.session
+            .play_library(sort, descending, from.as_deref(), shuffle)
+            .map_err(error)
     }
 
     /// Play Next (`next`) or Play Last; returns the snapshot.
@@ -349,7 +372,7 @@ impl Core {
         )
     }
 
-    /// The dragged-in file behind an entry, or `null`.
+    /// The file behind an entry (`FileMeta`), or `null`.
     pub fn file_of(&self, uid: f64) -> String {
         json(&self.session.file_of(uid as u64))
     }
@@ -448,7 +471,7 @@ pub fn source_presets() -> String {
 /// tells it what a scan found, and asks it for lists.
 #[wasm_bindgen]
 #[derive(Debug, Default)]
-pub struct Library(library::Library);
+pub struct Library(Rc<RefCell<library::Library>>);
 
 #[wasm_bindgen]
 impl Library {
@@ -457,40 +480,47 @@ impl Library {
         Library::default()
     }
 
+    /// Adds tracks (`[LibTrack]`) that come after the others by key, as the page's store lists them
+    /// one part after the other.
+    pub fn append(&mut self, tracks: &str) -> Result<(), JsError> {
+        self.0.borrow_mut().append(parse(tracks, "tracks")?);
+        Ok(())
+    }
+
     /// Replaces every track (`[LibTrack]`).
     pub fn load(&mut self, tracks: &str) -> Result<(), JsError> {
-        self.0.load(parse(tracks, "tracks")?);
+        self.0.borrow_mut().load(parse(tracks, "tracks")?);
         Ok(())
     }
 
     /// Adds tracks, replacing those with the same key.
     pub fn upsert(&mut self, tracks: &str) -> Result<(), JsError> {
-        self.0.upsert(parse(tracks, "tracks")?);
+        self.0.borrow_mut().upsert(parse(tracks, "tracks")?);
         Ok(())
     }
 
     /// Removes tracks by key (`[key]`).
     pub fn remove(&mut self, keys: &str) -> Result<(), JsError> {
         let keys: Vec<String> = parse(keys, "keys")?;
-        self.0.remove(&keys);
+        self.0.borrow_mut().remove(&keys);
         Ok(())
     }
 
     pub fn remove_folder(&mut self, folder: u32) {
-        self.0.remove_folder(folder);
+        self.0.borrow_mut().remove_folder(folder);
     }
 
     pub fn len(&self) -> usize {
-        self.0.len()
+        self.0.borrow().len()
     }
 
     pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
+        self.0.borrow().is_empty()
     }
 
     /// `{tracks, albums, artists, duration_ms}`.
     pub fn stats(&mut self) -> String {
-        json(&self.0.stats())
+        json(&self.0.borrow_mut().stats())
     }
 
     /// A page of albums: `sort` is `title`, `artist`, `year` or `added`.
@@ -502,7 +532,7 @@ impl Library {
         limit: usize,
     ) -> Result<String, JsError> {
         let sort: library::AlbumSort = parse(&json(&sort), "sort")?;
-        Ok(json(&self.0.albums(sort, descending, offset, limit)))
+        Ok(json(&self.0.borrow_mut().albums(sort, descending, offset, limit)))
     }
 
     /// `{album, tracks}`, or `null` when there is no such album.
@@ -510,6 +540,7 @@ impl Library {
         json(
             &self
                 .0
+                .borrow_mut()
                 .album(id)
                 .map(|(album, tracks)| serde_json::json!({ "album": album, "tracks": tracks })),
         )
@@ -517,12 +548,12 @@ impl Library {
 
     /// A page of artists, by name.
     pub fn artists(&mut self, offset: usize, limit: usize) -> String {
-        json(&self.0.artists(offset, limit))
+        json(&self.0.borrow_mut().artists(offset, limit))
     }
 
     /// `{artist, albums, tracks}`, or `null`.
     pub fn artist(&mut self, id: &str) -> String {
-        json(&self.0.artist(id).map(|(artist, albums, tracks)| {
+        json(&self.0.borrow_mut().artist(id).map(|(artist, albums, tracks)| {
             serde_json::json!({ "artist": artist, "albums": albums, "tracks": tracks })
         }))
     }
@@ -536,30 +567,30 @@ impl Library {
         limit: usize,
     ) -> Result<String, JsError> {
         let sort: library::TrackSort = parse(&json(&sort), "sort")?;
-        Ok(json(&self.0.tracks(sort, descending, offset, limit)))
+        Ok(json(&self.0.borrow_mut().tracks(sort, descending, offset, limit)))
     }
 
     /// Every track's key in that order (to play the whole list).
     pub fn track_keys(&mut self, sort: &str, descending: bool) -> Result<String, JsError> {
         let sort: library::TrackSort = parse(&json(&sort), "sort")?;
-        Ok(json(&self.0.track_keys(sort, descending)))
+        Ok(json(&self.0.borrow_mut().track_keys(sort, descending)))
     }
 
     /// `{tracks, albums, artists}` matching `text`, at most `limit` of each.
     pub fn search(&mut self, text: &str, limit: usize) -> String {
-        json(&self.0.search(text, limit))
+        json(&self.0.borrow_mut().search(text, limit))
     }
 
     /// The tracks with these keys (a key list), in that order: `TrackView` or `null` each.
     pub fn tracks_by_key(&mut self, keys: &str) -> Result<String, JsError> {
         let keys: Vec<String> = parse(keys, "keys")?;
-        Ok(json(&self.0.tracks_by_key(&keys)))
+        Ok(json(&self.0.borrow_mut().tracks_by_key(&keys)))
     }
 
     /// Now Playing's artist line for a track (ADR-0038 §3): `[{text, artist}]`, `artist` the
     /// library artist's id a name opens, `null` for plain text; `[]` for an unknown track.
     pub fn artist_pieces(&self, key: &str) -> String {
-        json(&self.0.artist_pieces(key))
+        json(&self.0.borrow().artist_pieces(key))
     }
 }
 
@@ -1104,7 +1135,8 @@ impl AiSorting {
         let policies: std::collections::HashMap<String, ai_sorting::SourcePolicy> =
             parse(policies, "policies")?;
         ai_sorting::require_pro(pro).map_err(error)?;
-        let songs = ai_sorting::playlist_songs(&collections.inner, &library.0, id as i64).map_err(error)?;
+        let songs =
+            ai_sorting::playlist_songs(&collections.inner, &library.0.borrow(), id as i64).map_err(error)?;
         let job = self
             .inner
             .start(
@@ -1493,11 +1525,16 @@ fn plan_name(plan: jf_licence::check::Plan) -> String {
 /// Jellyfesh Pro for this release (ADR-0021, ADR-0032, ADR-0043, ADR-0054): Pro Preview builds, or a
 /// code the owner's signed list lists (or the Pro server that list names signed this browser in
 /// with), checked again at every visit while the list's switch is on. The page keeps what `kept()`
-/// returns (no code: its hash, proof and last group, the server and this browser's random id) in
-/// local storage and the code itself with its encrypted secrets. When a method answers `"check"`,
-/// `"switch"` or `"server"`, or `enter` or `sign_in` accepts a code, the page fetches what `request()`
-/// says (a simple GET of the list, or a POST to the server with a text body, so no preflight) and
-/// hands the answer back with the time.
+/// returns (no code: its hash, proof and last group, the server and this browser's random id; of an
+/// account its id and name) in local storage and the code itself with its encrypted secrets. When a
+/// method answers `"check"`, `"switch"` or `"server"`, or `enter` or `sign_in` accepts a code, the page
+/// fetches what `request()` says (a simple GET of the list, or a POST to the server with a text body,
+/// so no preflight) and hands the answer back with the time.
+///
+/// Accounts (ADR-0057) go beside that, in the methods with `account` and `act` in their names. What the
+/// person does with one returns a number; the page fetches `act_request(number)` and hands the answer to
+/// `act_answered` until that returns `false`, and the slice says how it ended. After every answer and
+/// after `leave_account()` the page does `errands()`.
 #[wasm_bindgen]
 #[derive(Debug)]
 pub struct Pro {
@@ -1533,10 +1570,12 @@ impl Pro {
     }
 
     /// The Pro slice at `now_ms`: `{active, source, preview, codes, code, entering, code_error,
-    /// devices_in_use, signs_in, sign_in}`; `code` is `{suffix, state, active, checked_ms, until_ms,
-    /// problem, check_at_launch, expires_ms, signed_in}`, and `sign_in`, the offer to sign this browser
-    /// in with the Pro server or `null`, `{until_ms, needed, prompt, signing_in, error, devices_in_use,
-    /// code_needed}`.
+    /// devices_in_use, signs_in, sign_in, accounts, account, account_task, account_error,
+    /// account_wait_ms, account_devices, sign_up}`; `code` is `{suffix, state, active, checked_ms,
+    /// until_ms, problem, check_at_launch, expires_ms, signed_in}`; `sign_in`, the offer to sign this
+    /// browser in with the Pro server or `null`, `{until_ms, needed, prompt, signing_in, error,
+    /// devices_in_use, code_needed}`; and `account` `{name, state, active, checked_ms, until_ms, problem,
+    /// expires_ms, devices, limit, from_code, temporary_password}` or `null`.
     pub fn snapshot(&self, now_ms: f64) -> String {
         json(&self.inner.snapshot(now_ms as i64))
     }
@@ -1607,22 +1646,18 @@ impl Pro {
     }
 
     /// The answer for Enter Code or Sign In This Device: `{"ok": "<the code to keep with the
-    /// secrets>"}`, `{"again": true}` (fetch `request()` and hand it here once more), or `{"err":
-    /// "NotListed" | "Offline" | "Unavailable" | "Invalid" | "Malformed" | "Limit" | "Expired",
-    /// "devices": <with Limit, how many devices the code is signed in on>}`.
+    /// secrets>"}` (`null`: it is the account's now, and none is kept here), `{"again": true}` (fetch
+    /// `request()` and hand it here once more), or `{"err": "NotListed" | "Offline" | "Unavailable" |
+    /// "Invalid" | "Malformed" | "Limit" | "Expired" | "Taken", "devices": <with Limit, how many devices
+    /// the code is signed in on>}`.
     pub fn entered(&mut self, status: u16, body: Option<String>, now_ms: f64) -> String {
-        let result = self.inner.read_fetched(status, body.as_deref());
-        let devices = match &result {
-            Ok(pro::Got::Server(answer)) => Some(answer.devices),
-            _ => None,
-        };
-        match self.inner.entered(result.as_ref().map_err(|p| *p), now_ms as i64) {
-            Ok(Some(code)) => json(&serde_json::json!({ "ok": code })),
-            Ok(None) => json(&serde_json::json!({ "again": true })),
-            Err(error) => json(&serde_json::json!({
-                "err": error,
-                "devices": devices.filter(|_| error == jf_licence::check::EntryError::Limit),
-            })),
+        match self.inner.entry_answered(status, body.as_deref(), now_ms as i64) {
+            pro::Entered::Kept(code) => json(&serde_json::json!({ "ok": code })),
+            pro::Entered::Joined => json(&serde_json::json!({ "ok": null })),
+            pro::Entered::Again => json(&serde_json::json!({ "again": true })),
+            pro::Entered::Refused(error, devices) => {
+                json(&serde_json::json!({ "err": error, "devices": devices }))
+            }
         }
     }
 
@@ -1636,6 +1671,167 @@ impl Pro {
     pub fn remove(&mut self) {
         self.inner.remove();
     }
+
+    // ---- accounts (ADR-0057) --------------------------------------------------------------------
+
+    /// The salt of a name's keys (64 hex digits), or `undefined` when this can't be a name.
+    pub fn account_salt(name: &str) -> Option<String> {
+        pro::accounts::salt(name)
+    }
+
+    /// The form of a password its key is made from, or `undefined` when it can't be an account's (it
+    /// has fewer than 8 characters, or more than 128).
+    pub fn account_password(password: &str) -> Option<String> {
+        pro::accounts::password(password)
+    }
+
+    /// The rounds of PBKDF2 with HMAC-SHA-256 that make the key (32 bytes) from the password's form
+    /// and the salt: WebCrypto's `deriveBits` does it, off the page's thread.
+    pub fn account_rounds() -> u32 {
+        jf_licence::account::ROUNDS
+    }
+
+    /// The same key (64 hex digits) without WebCrypto, which a page over plain http has not: the page
+    /// waits a second or so.
+    pub fn account_key(password: &str, salt: &str) -> Option<String> {
+        pro::accounts::key(password, salt)
+    }
+
+    /// At the visit's start, before `account_at_launch`: this browser's secret for the account as the
+    /// page's secrets have it, if they do, and whether they outlive the visit.
+    pub fn set_account_secret(&mut self, secret: Option<String>, lasts: bool) {
+        self.inner.set_account_secret(secret.as_deref(), lasts);
+    }
+
+    /// The visit's check of the account, answered as `at_launch`: fetch `account_request()` and hand
+    /// the answer to `account_apply`.
+    pub fn account_at_launch(&mut self, now_ms: f64) -> String {
+        plan_name(self.inner.account_at_launch(now_ms as i64))
+    }
+
+    /// Check Again, for the account.
+    pub fn account_on_request(&mut self, now_ms: f64) -> String {
+        plan_name(self.inner.account_on_request(now_ms as i64))
+    }
+
+    /// The browser is online again, for the account.
+    pub fn account_network_back(&mut self, now_ms: f64) -> String {
+        plan_name(self.inner.account_network_back(now_ms as i64))
+    }
+
+    /// When to call `account_at_wake`, in ms since the epoch, or `undefined`.
+    pub fn account_next_wake(&self, now_ms: f64) -> Option<f64> {
+        self.inner.account_next_wake(now_ms as i64).map(|ms| ms as f64)
+    }
+
+    /// A wake, for the account.
+    pub fn account_at_wake(&mut self, now_ms: f64) -> String {
+        plan_name(self.inner.account_at_wake(now_ms as i64))
+    }
+
+    /// What to fetch for the account's check, as `request()`.
+    pub fn account_request(&mut self) -> Option<String> {
+        self.inner.account_request().map(|request| json(&request))
+    }
+
+    /// The answer for the account's check, as `apply`.
+    pub fn account_apply(&mut self, status: u16, body: Option<String>, now_ms: f64) -> String {
+        plan_name(self.inner.account_apply(status, body.as_deref(), now_ms as i64))
+    }
+
+    /// Sign In… was opened: finds the server and asks it who makes accounts (`sign_up`). Like all that
+    /// follow, returns the act's number, or `undefined` when nothing has to be fetched: it was refused
+    /// at once (`account_error` says why), or the same is being done already.
+    pub fn look_for_accounts(&mut self) -> Option<f64> {
+        act(self.inner.look_for_accounts())
+    }
+
+    /// Sign In, with the key of the password (`undefined` when the password can't be one), a device of
+    /// `account_devices` to sign out first after `Limit`, and the code the page keeps with its secrets,
+    /// if any.
+    pub fn sign_in_account(
+        &mut self,
+        name: &str,
+        key: Option<String>,
+        instead_of: Option<String>,
+        code: Option<String>,
+        now_ms: f64,
+    ) -> Option<f64> {
+        let (key, code) = (key.as_deref(), code.as_deref());
+        act(self
+            .inner
+            .sign_in_account(name, key, instead_of, code, now_ms as i64))
+    }
+
+    /// Make an Account, with the code that was typed, or the one the page keeps.
+    pub fn make_account(
+        &mut self,
+        name: &str,
+        key: Option<String>,
+        typed: Option<String>,
+        code: Option<String>,
+        now_ms: f64,
+    ) -> Option<f64> {
+        let (key, typed, code) = (key.as_deref(), typed.as_deref(), code.as_deref());
+        act(self.inner.make_account(name, key, typed, code, now_ms as i64))
+    }
+
+    /// Change Password…, with the keys of both for the account's own name (`account.name`).
+    pub fn change_account_password(&mut self, current: Option<String>, new: Option<String>) -> Option<f64> {
+        act(self
+            .inner
+            .change_account_password(current.as_deref(), new.as_deref()))
+    }
+
+    /// Loads `account_devices`.
+    pub fn load_account_devices(&mut self) -> Option<f64> {
+        act(self.inner.load_account_devices())
+    }
+
+    /// Signs another device out of the account (its `id`), or all others.
+    pub fn sign_out_account_devices(&mut self, device: Option<String>) -> Option<f64> {
+        act(self.inner.sign_out_account_devices(device))
+    }
+
+    /// Delete Account…, with the key of its password.
+    pub fn delete_account(&mut self, key: Option<String>) -> Option<f64> {
+        act(self.inner.delete_account(key.as_deref()))
+    }
+
+    /// Sign Out: this browser leaves the account at once (the errands tell the server).
+    pub fn leave_account(&mut self) {
+        self.inner.leave_account();
+    }
+
+    /// `account_error` was read, or its sheet closed.
+    pub fn forget_account_error(&mut self) {
+        self.inner.forget_account_error();
+    }
+
+    /// What to fetch for the act with this number, as `request()`; `undefined` when it has nothing to
+    /// ask with (hand `act_answered` the status 0).
+    pub fn act_request(&mut self, number: f64) -> Option<String> {
+        self.inner
+            .act_request(number as u64)
+            .map(|request| json(&request))
+    }
+
+    /// The answer for the act with this number. Returns whether there is more to fetch for it.
+    pub fn act_answered(&mut self, number: f64, status: u16, body: Option<String>, now_ms: f64) -> bool {
+        self.inner
+            .act_answered(number as u64, status, body.as_deref(), now_ms as i64)
+    }
+
+    /// What the page does besides, since it last asked: `{"send": [<requests whose answers can be left
+    /// unread>], "secrets": [["account" | "code", "<to keep with the secrets>" | null (forget it)]]}`.
+    pub fn errands(&mut self) -> String {
+        json(&self.inner.errands())
+    }
+}
+
+/// An act's number as JavaScript has it.
+fn act(number: Option<u64>) -> Option<f64> {
+    number.map(|number| number as f64)
 }
 
 // ---- hearts, playlists and plays ----------------------------------------------------------
@@ -2094,7 +2290,7 @@ pub fn csv_limits() -> String {
 pub fn csv_import(bytes: &[u8], library: &Library, sources: &str) -> Result<String, JsError> {
     let sources: Vec<playlist_csv::ImportSource> = parse(sources, "sources")?;
     Ok(json(
-        &playlist_csv::import(bytes, &library.0, &sources).map_err(error)?,
+        &playlist_csv::import(bytes, &library.0.borrow(), &sources).map_err(error)?,
     ))
 }
 
@@ -2168,7 +2364,12 @@ impl RadioStation {
     pub fn plan(&mut self, seeds: &str, need: u32, ctx: &str, library: &Library) -> Result<String, JsError> {
         let seeds: Vec<jf_radio::Song> = parse(seeds, "seeds")?;
         let ctx: jf_radio::Context = parse(ctx, "context")?;
-        Ok(json(&self.inner.asks(seeds, need as usize, &ctx, &library.0)))
+        Ok(json(&self.inner.asks(
+            seeds,
+            need as usize,
+            &ctx,
+            &library.0.borrow(),
+        )))
     }
 
     /// The refill's songs (`jf_radio::Song` list) from the sources' answers (`radio::Asked`
@@ -2209,7 +2410,7 @@ pub fn radio_seeds(
     let sources: Vec<radio::SourceRules> = parse(sources, "sources")?;
     Ok(json(&radio::seeds(
         &collections.inner,
-        &library.0,
+        &library.0.borrow(),
         &lists.inner,
         &sources,
     )))
@@ -2257,7 +2458,11 @@ pub fn for_you_because(seeds: &str, library: &mut Library, pages: &str) -> Resul
     let seeds: Vec<for_you::Seed> = parse(seeds, "seeds")?;
     let pages: Vec<(usize, Vec<jf_plugin_model::Item>)> = parse(pages, "pages")?;
     let pages = pages.into_iter().collect();
-    Ok(json(&for_you::because(&seeds, &mut library.0, &pages)))
+    Ok(json(&for_you::because(
+        &seeds,
+        &mut library.0.borrow_mut(),
+        &pages,
+    )))
 }
 
 /// For You's state, kept by the page.
@@ -2668,6 +2873,23 @@ pub fn lyrics_from_tags(text: &str) -> Result<String, JsError> {
 pub fn lyric_timeline(doc: &str, end_ms: Option<u32>) -> Result<String, JsError> {
     let doc: jf_lyrics::LyricDoc = parse(doc, "doc")?;
     Ok(json(&lyrics::timeline_until(&doc, end_ms)))
+}
+
+/// Lyrics' `doc` with words estimated for its lines (Estimate the Words, ADR-0059 §4):
+/// `{doc, timeline}`, or `null` when there is nothing to estimate. Show it only
+/// for lyrics whose source allows synced ones.
+#[wasm_bindgen]
+pub fn estimated_lyrics(doc: &str, end_ms: Option<u32>) -> Result<String, JsError> {
+    let doc: jf_lyrics::LyricDoc = parse(doc, "doc")?;
+    Ok(json(&lyrics::estimated(&doc, end_ms)))
+}
+
+/// What Customize's stored settings had for the lyrics before v0.2.0 (ADR-0059
+/// §2): `{lyrics_weight, lyrics_colour}`, `null` where nothing was chosen.
+#[wasm_bindgen]
+pub fn lyrics_from_customize(stored: &str) -> Result<String, JsError> {
+    let stored: serde_json::Value = parse(stored, "settings")?;
+    Ok(json(&settings::lyrics_from_customize(&stored)))
 }
 
 /// `audio`, `lyrics` or `other`.

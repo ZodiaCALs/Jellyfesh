@@ -28,6 +28,9 @@
 //! last line ends. The rules are documented on [`LyricTimeline`] and tested
 //! against a linear scan.
 //!
+//! [`LyricTimeline::word_held`] says which words are long notes, and
+//! [`LyricDoc::with_estimated_words`] guesses words for lines without any.
+//!
 //! # Limits
 //!
 //! Lyrics can come from untrusted plugins, so every fallible parser rejects
@@ -112,6 +115,7 @@
 mod build;
 mod credits;
 mod error;
+mod estimate;
 mod lrc;
 mod model;
 mod plain;
@@ -122,6 +126,7 @@ mod vtt;
 mod words;
 
 pub use error::LyricsError;
+pub use estimate::SLOWEST_MS;
 pub use lrc::{LrcOptions, parse_lrc, parse_lrc_with};
 pub use model::{
     Agent, AgentKind, AuxKind, AuxLine, AuxTrack, Direction, Format, Line, LyricDoc, SourceInfo, Timing, Word,

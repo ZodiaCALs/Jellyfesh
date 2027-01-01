@@ -87,6 +87,12 @@ fn service_text(result: Result<impl std::fmt::Debug, CallError>) -> String {
     }
 }
 
+/// Everything the plugin tells people is there in every language (plugin API 1.8).
+#[test]
+fn what_it_says_is_in_every_language() {
+    jf_community_testsupport::check_words(dir(), &[]);
+}
+
 #[test]
 fn installs_only_as_a_community_plugin() {
     let env = Env::new();
@@ -418,6 +424,31 @@ fn three_dropped_polls_in_a_row_end_the_sign_in() {
     assert!(message.contains("start again"), "{message}");
     assert_eq!(mock.calls("/login/qrcode/client/login"), 4);
     assert!(stored_session(&env).is_none());
+}
+
+/// Some networks, and ad blockers in them, answer a service's name with an
+/// address that is none. The sign-in says so, in the person's language.
+#[test]
+fn a_network_that_blocks_netease_is_named() {
+    let env = Env::with_names(&[("music.163.com", "0.0.0.0")]);
+    env.host.set_allow_community(true);
+    install_community(&env, &production_files(dir()), component(dir(), PACKAGE, &[])).unwrap();
+    for (language, says) in [
+        (
+            "en-GB",
+            "Cannot reach NetEase Cloud Music: this network sends music.163.com to 0.0.0.0, which is nowhere; \
+             it, or an ad blocker in it, blocks music.163.com. Check the connection and start again.",
+        ),
+        (
+            "zh-Hans-CN",
+            "无法连接到网易云音乐：此网络把 music.163.com 指向了不存在的地址 0.0.0.0：网络或其中的广告拦截器屏蔽了 \
+             music.163.com。请检查网络连接，然后重新开始。",
+        ),
+    ] {
+        env.host.set_language(language);
+        let flow = login(&env.host, ID, AuthKind::Qr);
+        assert_eq!(final_step(&flow), AuthStep::Failed { message: says.into() });
+    }
 }
 
 #[test]

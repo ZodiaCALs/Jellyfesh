@@ -2,7 +2,7 @@
 
 use std::io;
 
-use rustls::CertificateError;
+use rustls::{CertificateError, InvalidMessage};
 use ureq::Error;
 use url::Url;
 
@@ -43,19 +43,21 @@ pub fn explain(error: &Error, url: &Url, route: &Route) -> String {
         Error::Timeout(_) => format!("{host} did not answer in time"),
         Error::HostNotFound => not_found(host),
         Error::Io(e) => io_reason(host, e),
-        Error::Rustls(rustls::Error::InvalidCertificate(why)) => certificate(host, why),
+        Error::Rustls(e) => tls_reason(host, e),
         other => other.to_string(),
     }
 }
 
 /// Whether `text` is one of [`explain`]'s that names something the person can change (a proxy, a
 /// network, a certificate, the clock), as it came back through a plugin: worth showing where
-/// "Check your connection" would send them the wrong way.
+/// "Check your connection" would send them the wrong way. A connection that is cut off counts:
+/// that is how many networks and countries block a service.
 pub fn helps(text: &str) -> bool {
     [
         "the proxy ",
         "The proxy address ",
         "this network ",
+        "the connection to ",
         "the certificate ",
         "this device does not trust ",
     ]
@@ -104,11 +106,21 @@ fn io_reason(host: &str, error: &io::Error) -> String {
             .get_ref()
             .and_then(|inner| inner.downcast_ref::<rustls::Error>())
         {
-            Some(rustls::Error::InvalidCertificate(why)) => certificate(host, why),
-            Some(other) => format!("no secure connection to {host}: {other}"),
+            Some(why) => tls_reason(host, why),
             None => error.to_string(),
         },
         _ => error.to_string(),
+    }
+}
+
+fn tls_reason(host: &str, error: &rustls::Error) -> String {
+    match error {
+        rustls::Error::InvalidCertificate(why) => certificate(host, why),
+        // What came back is no TLS at all: a small server's port for http, most often.
+        rustls::Error::InvalidMessage(InvalidMessage::InvalidContentType) => {
+            format!("{host} answers without encryption, so https does not work there")
+        }
+        other => format!("no secure connection to {host}: {other}"),
     }
 }
 
@@ -230,6 +242,7 @@ mod tests {
             certificate(CertificateError::NotValidForName),
             certificate(CertificateError::UnknownIssuer),
             io_error(io::ErrorKind::NetworkUnreachable),
+            io_error(io::ErrorKind::ConnectionReset),
         ] {
             assert!(helps(&explain(&error, &url(), &Route::Direct)), "{error}");
         }

@@ -87,6 +87,12 @@ fn track(id: &str, title: &str) -> Item {
     track
 }
 
+/// Everything the plugin tells people is there in every language (plugin API 1.8).
+#[test]
+fn what_it_says_is_in_every_language() {
+    check_words(Path::new(env!("CARGO_MANIFEST_DIR")), &[]);
+}
+
 #[test]
 fn installs_with_its_manifest() {
     let server = Mock::navidrome_like().start();
@@ -424,6 +430,18 @@ fn unreachable_server() {
     assert!(
         message.starts_with(&format!("Cannot reach the server at {down}")),
         "{message}"
+    );
+
+    // An address typed without its beginning counts as https outside the home; where nothing
+    // answers that, the sign-in says what to write.
+    let secure = down.replace("http://", "https://");
+    env.settings(ID, json!({ "server_url": secure }));
+    assert_eq!(
+        failure(&login(&env.host, ID, AuthKind::ApiKey)),
+        format!(
+            "Cannot reach the server at {secure}: 127.0.0.1 refused the connection. If your server has no \
+             https, write http:// before its address."
+        )
     );
 
     // Signed in, then the server goes away.

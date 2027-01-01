@@ -1,0 +1,444 @@
+{
+  "about": "How much an app moves (ADR-0056): what Settings.animations comes to when the system asks for less movement (system_less), has its animations turned off altogether (system_none), or Settings.reduce_effects is on; and the two springs of Lively, each from 0 to 1 as [ms, where it is]. Within 0.002 of these is right.",
+  "allowed": [
+    {
+      "animations": "lively",
+      "movement": "lively",
+      "reduce_effects": false,
+      "system_less": false,
+      "system_none": false
+    },
+    {
+      "animations": "lively",
+      "movement": "fades",
+      "reduce_effects": true,
+      "system_less": false,
+      "system_none": false
+    },
+    {
+      "animations": "lively",
+      "movement": "fades",
+      "reduce_effects": false,
+      "system_less": true,
+      "system_none": false
+    },
+    {
+      "animations": "lively",
+      "movement": "fades",
+      "reduce_effects": true,
+      "system_less": true,
+      "system_none": false
+    },
+    {
+      "animations": "lively",
+      "movement": "none",
+      "reduce_effects": false,
+      "system_less": false,
+      "system_none": true
+    },
+    {
+      "animations": "lively",
+      "movement": "none",
+      "reduce_effects": true,
+      "system_less": false,
+      "system_none": true
+    },
+    {
+      "animations": "lively",
+      "movement": "none",
+      "reduce_effects": false,
+      "system_less": true,
+      "system_none": true
+    },
+    {
+      "animations": "lively",
+      "movement": "none",
+      "reduce_effects": true,
+      "system_less": true,
+      "system_none": true
+    },
+    {
+      "animations": "calm",
+      "movement": "calm",
+      "reduce_effects": false,
+      "system_less": false,
+      "system_none": false
+    },
+    {
+      "animations": "calm",
+      "movement": "fades",
+      "reduce_effects": true,
+      "system_less": false,
+      "system_none": false
+    },
+    {
+      "animations": "calm",
+      "movement": "fades",
+      "reduce_effects": false,
+      "system_less": true,
+      "system_none": false
+    },
+    {
+      "animations": "calm",
+      "movement": "fades",
+      "reduce_effects": true,
+      "system_less": true,
+      "system_none": false
+    },
+    {
+      "animations": "calm",
+      "movement": "none",
+      "reduce_effects": false,
+      "system_less": false,
+      "system_none": true
+    },
+    {
+      "animations": "calm",
+      "movement": "none",
+      "reduce_effects": true,
+      "system_less": false,
+      "system_none": true
+    },
+    {
+      "animations": "calm",
+      "movement": "none",
+      "reduce_effects": false,
+      "system_less": true,
+      "system_none": true
+    },
+    {
+      "animations": "calm",
+      "movement": "none",
+      "reduce_effects": true,
+      "system_less": true,
+      "system_none": true
+    },
+    {
+      "animations": "off",
+      "movement": "none",
+      "reduce_effects": false,
+      "system_less": false,
+      "system_none": false
+    },
+    {
+      "animations": "off",
+      "movement": "none",
+      "reduce_effects": true,
+      "system_less": false,
+      "system_none": false
+    },
+    {
+      "animations": "off",
+      "movement": "none",
+      "reduce_effects": false,
+      "system_less": true,
+      "system_none": false
+    },
+    {
+      "animations": "off",
+      "movement": "none",
+      "reduce_effects": true,
+      "system_less": true,
+      "system_none": false
+    },
+    {
+      "animations": "off",
+      "movement": "none",
+      "reduce_effects": false,
+      "system_less": false,
+      "system_none": true
+    },
+    {
+      "animations": "off",
+      "movement": "none",
+      "reduce_effects": true,
+      "system_less": false,
+      "system_none": true
+    },
+    {
+      "animations": "off",
+      "movement": "none",
+      "reduce_effects": false,
+      "system_less": true,
+      "system_none": true
+    },
+    {
+      "animations": "off",
+      "movement": "none",
+      "reduce_effects": true,
+      "system_less": true,
+      "system_none": true
+    }
+  ],
+  "springs": [
+    {
+      "at": [
+        [
+          0,
+          0.0
+        ],
+        [
+          20,
+          0.0555
+        ],
+        [
+          40,
+          0.1804
+        ],
+        [
+          60,
+          0.3299
+        ],
+        [
+          80,
+          0.4777
+        ],
+        [
+          100,
+          0.6097
+        ],
+        [
+          120,
+          0.7199
+        ],
+        [
+          140,
+          0.8073
+        ],
+        [
+          160,
+          0.8737
+        ],
+        [
+          180,
+          0.9221
+        ],
+        [
+          200,
+          0.9559
+        ],
+        [
+          220,
+          0.9785
+        ],
+        [
+          240,
+          0.9929
+        ],
+        [
+          260,
+          1.0013
+        ],
+        [
+          280,
+          1.0057
+        ],
+        [
+          300,
+          1.0075
+        ],
+        [
+          320,
+          1.0077
+        ],
+        [
+          340,
+          1.007
+        ],
+        [
+          360,
+          1.006
+        ],
+        [
+          380,
+          1.0048
+        ],
+        [
+          400,
+          1.0037
+        ],
+        [
+          420,
+          1.0027
+        ],
+        [
+          440,
+          1.0019
+        ],
+        [
+          460,
+          1.0013
+        ],
+        [
+          480,
+          1.0008
+        ],
+        [
+          500,
+          1.0005
+        ],
+        [
+          520,
+          1.0003
+        ],
+        [
+          540,
+          1.0001
+        ],
+        [
+          560,
+          1.0
+        ],
+        [
+          580,
+          1.0
+        ],
+        [
+          600,
+          0.9999
+        ]
+      ],
+      "bounce": 0.16,
+      "damping_ratio": 0.84,
+      "name": "standard",
+      "response_ms": 340.0,
+      "settles_ms": 473,
+      "stiffness": 341.5088
+    },
+    {
+      "at": [
+        [
+          0,
+          0.0
+        ],
+        [
+          20,
+          0.0937
+        ],
+        [
+          40,
+          0.2967
+        ],
+        [
+          60,
+          0.5231
+        ],
+        [
+          80,
+          0.7235
+        ],
+        [
+          100,
+          0.8762
+        ],
+        [
+          120,
+          0.9779
+        ],
+        [
+          140,
+          1.0353
+        ],
+        [
+          160,
+          1.0597
+        ],
+        [
+          180,
+          1.0625
+        ],
+        [
+          200,
+          1.0533
+        ],
+        [
+          220,
+          1.0395
+        ],
+        [
+          240,
+          1.0255
+        ],
+        [
+          260,
+          1.0138
+        ],
+        [
+          280,
+          1.0052
+        ],
+        [
+          300,
+          0.9999
+        ],
+        [
+          320,
+          0.997
+        ],
+        [
+          340,
+          0.996
+        ],
+        [
+          360,
+          0.9962
+        ],
+        [
+          380,
+          0.9969
+        ],
+        [
+          400,
+          0.9978
+        ],
+        [
+          420,
+          0.9987
+        ],
+        [
+          440,
+          0.9993
+        ],
+        [
+          460,
+          0.9998
+        ],
+        [
+          480,
+          1.0001
+        ],
+        [
+          500,
+          1.0002
+        ],
+        [
+          520,
+          1.0003
+        ],
+        [
+          540,
+          1.0002
+        ],
+        [
+          560,
+          1.0002
+        ],
+        [
+          580,
+          1.0001
+        ],
+        [
+          600,
+          1.0001
+        ]
+      ],
+      "bounce": 0.34,
+      "damping_ratio": 0.66,
+      "name": "snappy",
+      "response_ms": 260.0,
+      "settles_ms": 430,
+      "stiffness": 584.0004
+    }
+  ],
+  "version": 1
+}

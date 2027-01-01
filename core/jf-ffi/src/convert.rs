@@ -348,6 +348,15 @@ mirror_enum!(CoreCommand => Command {
     CheckCode,
     SignInDevice,
     PutOffSignIn,
+    LookForAccounts,
+    SignInAccount { name, password, instead_of },
+    MakeAccount { name, password, code },
+    LeaveAccount,
+    ChangeAccountPassword { current, new },
+    LoadAccountDevices,
+    SignOutAccountDevices { device },
+    DeleteAccount { password },
+    ForgetAccountError,
     CheckForUpdates,
     Discover { source },
     Details { item },
@@ -509,8 +518,8 @@ mirror_enum!(CoreBackdropStyle => BackdropStyle { Artwork, Misty });
 use jf::HueSource as CoreHueSource;
 mirror_enum!(CoreHueSource => HueSource { Artwork, Fixed { hue } });
 
-use jf::LyricsSize as CoreLyricsSize;
-mirror_enum!(CoreLyricsSize => LyricsSize { Small, Medium, Large });
+use jf::Animations as CoreAnimations;
+mirror_enum!(CoreAnimations => Animations { Lively, Calm, Off });
 
 use jf::LyricsAlign as CoreLyricsAlign;
 mirror_enum!(CoreLyricsAlign => LyricsAlign { Start, Center });
@@ -540,7 +549,7 @@ mirror_struct!(jf::Settings => Settings {
     hue_source,
     reduce_effects,
     transparency,
-    lyrics_size,
+    lyrics_scale,
     lyrics_align,
     show_translation,
     show_romanization,
@@ -570,6 +579,14 @@ mirror_struct!(jf::Settings => Settings {
     navigation,
     home_layout,
     lyrics_gradual,
+    lyrics_font,
+    lyrics_weight,
+    lyrics_colour,
+    word_by_word,
+    word_rise,
+    word_grow,
+    word_estimate,
+    animations,
     proxy,
 });
 
@@ -1043,6 +1060,14 @@ mirror_enum!(CoreAlbumSort => AlbumSort { Title, Artist, Year, Added });
 
 mirror_struct!(jf::TrackQuery => TrackQuery { offset, limit, sort, descending, album_id, artist_id });
 mirror_struct!(jf::SearchResults => SearchResults { tracks, albums, artists });
+mirror_struct!(jf::LibraryRevisions => LibraryRevisions {
+    all,
+    songs,
+    playlists,
+    favorites,
+    plays,
+});
+
 mirror_struct!(jf::LibraryStats => LibraryStats {
     roots,
     tracks,
@@ -1217,6 +1242,7 @@ mirror_struct!(jf::LyricTimeline => LyricTimeline {
     word_offsets,
     word_starts,
     word_ends,
+    word_held,
     line_kinds,
     place_starts,
     place_lines,
@@ -1246,7 +1272,7 @@ impl From<LyricsSource> for jf::LyricsSource {
 }
 conv_via_from!(jf::LyricsSource => LyricsSource);
 
-mirror_struct!(jf::LyricsSnapshot => LyricsSnapshot { uid, doc, timeline, source });
+mirror_struct!(jf::LyricsSnapshot => LyricsSnapshot { uid, doc, timeline, source, estimated });
 
 // ---- theme --------------------------------------------------------------------------------------
 
@@ -1538,6 +1564,8 @@ mirror_struct!(jf::LookSnapshot => LookSnapshot {
     vinyl,
     mini_window,
     shortcuts,
+    lyrics_typeface,
+    lyrics_font_family,
 });
 
 use jf::ProSource as CoreProSource;
@@ -1546,13 +1574,23 @@ mirror_enum!(CoreProSource => ProSource {
     Preview,
     Store { store },
     Code { suffix },
+    Account { name },
 });
 use jf::CodeState as CoreCodeState;
 mirror_enum!(CoreCodeState => CodeState { On, Checking, Unchecked, Paused, Removed, Expired, SignedOut });
 use jf::CodeProblem as CoreCodeProblem;
 mirror_enum!(CoreCodeProblem => CodeProblem { Offline, Unavailable, Invalid });
 use jf::CodeError as CoreCodeError;
-mirror_enum!(CoreCodeError => CodeError { Malformed, NotListed, Offline, Unavailable, Invalid, Limit, Expired });
+mirror_enum!(CoreCodeError => CodeError {
+    Malformed,
+    NotListed,
+    Offline,
+    Unavailable,
+    Invalid,
+    Limit,
+    Expired,
+    Taken,
+});
 mirror_struct!(jf::ProCodeStatus => ProCodeStatus {
     suffix,
     state,
@@ -1585,7 +1623,70 @@ mirror_struct!(jf::ProSnapshot => ProSnapshot {
     devices_in_use,
     signs_in,
     sign_in,
+    accounts,
+    account,
+    account_task,
+    account_error,
+    account_wait_ms,
+    account_devices,
+    sign_up,
 });
+conv_via_from!(jf::Password => Password);
+mirror_struct!(jf::ProAccount => ProAccount {
+    name,
+    state,
+    checked_at_ms,
+    until_ms,
+    problem,
+    expires_ms,
+    devices,
+    limit,
+    from_code,
+    temporary_password,
+});
+use jf::AccountState as CoreAccountState;
+mirror_enum!(CoreAccountState => AccountState { On, NoPro, Checking, Unchecked, Paused, Expired, SignedOut });
+mirror_struct!(jf::AccountDevice => AccountDevice {
+    id,
+    platform,
+    os,
+    model,
+    app,
+    first_ms,
+    last_ms,
+    this_device,
+});
+use jf::AccountTask as CoreAccountTask;
+mirror_enum!(CoreAccountTask => AccountTask {
+    LookingUp,
+    SigningIn,
+    Making,
+    ChangingPassword,
+    LoadingDevices,
+    SigningOut,
+    Deleting,
+});
+use jf::AccountError as CoreAccountError;
+mirror_enum!(CoreAccountError => AccountError {
+    Name,
+    Password,
+    Wrong,
+    Taken,
+    Closed,
+    CodeNeeded,
+    CodeInvalid,
+    CodeTaken,
+    Limit,
+    Blocked,
+    TooManyTries,
+    Full,
+    NoServer,
+    Offline,
+    Unavailable,
+    Invalid,
+});
+use jf::SignUp as CoreSignUp;
+mirror_enum!(CoreSignUp => SignUp { Open, WithCode, Closed });
 
 mirror_struct!(jf::UpdateInfo => UpdateInfo { version, url });
 mirror_struct!(jf::UpdateSnapshot => UpdateSnapshot {
@@ -1742,6 +1843,10 @@ mirror_enum!(CoreTrialChange => TrialChange {
     Romanization,
     LyricsBar,
     LyricsGradual,
+    LyricsFont,
+    LyricsWeight,
+    LyricsColour,
+    WordByWord,
     Navigation,
     HomeLayout,
     Plugin,

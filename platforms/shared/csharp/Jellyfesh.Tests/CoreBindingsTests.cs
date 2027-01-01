@@ -91,6 +91,8 @@ public sealed class CoreBindingsTests : IDisposable
         TrackRef favorite = refs[tracks.ToList().FindIndex(t => t.Title == favoriteTitle)];
         core.Send(new Command.SetFavorite(favorite, true));
         Poll(timeout, every, "the favourite", () => core.IsFavorite(favorite));
+        Assert.Equal(refs.Select(r => r.Equals(favorite)), core.FavoritesAmong(refs));
+        Assert.False(core.ForgetSourceArtwork("https://img.example.com/never-asked.jpg", 64));
         Assert.Equal(Strings(expect.GetProperty("favorite_titles")), core.Favorites(0, 50).Select(r => r.Title));
 
         // 6. Export.

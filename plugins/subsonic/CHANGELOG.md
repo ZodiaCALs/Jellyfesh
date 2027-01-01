@@ -1,5 +1,20 @@
 # Changelog: Subsonic plugin
 
+## 0.0.10 (Jellyfesh v0.2.0)
+
+* **The server address as you type it.** Without `http://` or `https://`
+  Jellyfesh v0.2.0 completes it: http on your local network (`192.168.1.20:4533`,
+  `nas.local`), https elsewhere. When nothing answers https there, the sign-in
+  says what to write for a server that has none. Full-width characters, as
+  Chinese and Japanese keyboards write them, are read as they are meant.
+* **In your language.** Plugin API 1.8 (the package needs Jellyfesh v0.2.0):
+  the steps of the sign-in, what the plugin says when something fails, why a
+  song does not play, and the settings are in Japanese, Simplified and
+  Traditional Chinese beside English.
+* With Jellyfesh v0.2.0 a server outside your network is reached through the
+  proxy your system or Jellyfesh's Proxy setting names; one at home always
+  directly.
+
 ## 0.0.9 (Jellyfesh v0.1.0, 2026-12-14)
 
 * With Jellyfesh v0.1.0: plugin API 1.5 (the package needs Jellyfesh

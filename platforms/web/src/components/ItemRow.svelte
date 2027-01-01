@@ -65,7 +65,7 @@
 
   const song = $derived(item.kind === 'Track');
   /** The heart every song row shows (and its More menu's Add to or Remove from Favourites). */
-  const heart = $derived(song ? (void app.collections.revision, heartOf(app, plugin, item, toast)) : null);
+  const heart = $derived(song ? (void app.collections.hearts, heartOf(app, plugin, item, toast)) : null);
   /** The names under a song's title, each opening its page when the song knows it. */
   const artistName = $derived(item.artist ?? t('Unknown Artist'));
   const album = $derived(song && showAlbum && item.album ? item.album : null);

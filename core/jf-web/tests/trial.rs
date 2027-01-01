@@ -75,15 +75,20 @@ fn the_page_tries_looks_as_the_core_does() {
         json!({ "panel_material": "frosted" }),
         json!({ "style": "fluid" }),
         json!({ "fluid_motion": "lively" }),
-        json!({ "lyrics_size": "large", "lyrics_align": "center" }),
+        json!({ "lyrics_scale": 1.4, "lyrics_align": "center" }),
         json!({ "show_translation": false, "show_romanization": false, "show_lyrics_bar": false }),
         json!({ "lyrics_gradual": false }),
+        json!({ "lyrics_font": "serif", "word_grow": false, "word_estimate": true }),
+        json!({ "lyrics_weight": "heavy" }),
+        json!({ "lyrics_colour": { "kind": "custom", "rgb": 0x00_AA_FF } }),
         json!({ "navigation": "top_bar" }),
         json!({ "home_layout": "compact" }),
         json!({ "glass_style": "standard" }),
         json!({ "style": "misty" }),
         json!({ "appearance": "system", "hue_source": { "kind": "artwork" }, "transparency": 0.5 }),
-        json!({ "panel_material": "solid", "lyrics_size": "medium", "lyrics_align": "start" }),
+        json!({ "panel_material": "solid", "lyrics_scale": 1.0, "lyrics_align": "start" }),
+        json!({ "lyrics_weight": null, "lyrics_colour": null }),
+        json!({ "lyrics_font": null, "word_grow": true, "word_estimate": false }),
         json!({ "show_translation": true, "show_romanization": true, "show_lyrics_bar": true }),
         json!({ "lyrics_gradual": true, "navigation": "rail", "home_layout": "shelves" }),
         json!({ "navigation": "sidebar" }),
@@ -126,10 +131,8 @@ fn the_page_tries_looks_as_the_core_does() {
             serde_json::to_value(core_shown.appearance).unwrap()
         );
         assert_eq!(shown.transparency, core_shown.transparency);
-        assert_eq!(
-            serde_json::to_value(shown.lyrics_size).unwrap(),
-            serde_json::to_value(core_shown.lyrics_size).unwrap()
-        );
+        assert_eq!(shown.lyrics_scale, core_shown.lyrics_scale);
+        assert_eq!(shown.lyrics_font, core_shown.lyrics_font);
         assert_eq!(
             serde_json::to_value(shown.style).unwrap(),
             serde_json::to_value(core_shown.now_playing_background).unwrap()
@@ -141,6 +144,9 @@ fn the_page_tries_looks_as_the_core_does() {
             glass_style: shown.glass_style,
             backdrop: shown.style,
             fluid_motion: shown.fluid_motion,
+            lyrics_font: shown.lyrics_font.clone(),
+            lyrics_weight: shown.lyrics_weight,
+            lyrics_colour: shown.lyrics_colour,
             unlocks,
             ..jf_web::look::LookInputs::default()
         };
@@ -153,6 +159,16 @@ fn the_page_tries_looks_as_the_core_does() {
         assert_eq!(
             serde_json::to_value(resolved.backdrop).unwrap(),
             serde_json::to_value(look.backdrop).unwrap(),
+            "after {change}"
+        );
+        assert_eq!(
+            format!("{:?} {:?}", resolved.lyrics_weight, resolved.lyrics_typeface),
+            format!("{:?} {:?}", look.lyrics_weight, look.lyrics_typeface),
+            "after {change}"
+        );
+        assert_eq!(
+            resolved.lyrics_highlight == jf_plugin_model::Highlight::Artwork,
+            look.lyrics_highlight == jf_core::LyricsHighlight::Artwork,
             "after {change}"
         );
     }
@@ -181,6 +197,10 @@ fn every_change_the_core_names_the_page_names() {
         jf_core::TrialChange::Romanization,
         jf_core::TrialChange::LyricsBar,
         jf_core::TrialChange::LyricsGradual,
+        jf_core::TrialChange::LyricsFont,
+        jf_core::TrialChange::LyricsWeight,
+        jf_core::TrialChange::LyricsColour,
+        jf_core::TrialChange::WordByWord,
         jf_core::TrialChange::Navigation,
         jf_core::TrialChange::HomeLayout,
         jf_core::TrialChange::Plugin,

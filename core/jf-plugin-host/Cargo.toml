@@ -39,6 +39,8 @@ tracing.workspace = true
 
 [dev-dependencies]
 jf-net = { workspace = true, features = ["test-support"] }
+# The reasons a connection fails for, whose words the message tests look up.
+rustls.workspace = true
 tempfile.workspace = true
 wit-component.workspace = true
 zip.workspace = true

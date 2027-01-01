@@ -5,7 +5,8 @@
 #   2. jf-ffi as a static library for arm64 and x86_64, joined into an XCFramework,
 #   3. the plugins (dist/plugins/*.jfpkg, made by plugins/release.sh) copied into the app's
 #      resources by scripts/bundle-plugins.sh, which the app hands to the core to install on first
-#      start (the Mac App Store build leaves out the unofficial ones, ADR-0033 §1),
+#      start (the Mac App Store build leaves out the unofficial ones, ADR-0033 §1), and the notices of
+#      what the core and the plugins are made with (tools/licenses/generate.py) into Resources/Licences,
 #   4. the Xcode project (XcodeGen),
 #   5. a universal Release build of Jellyfesh.app, ad-hoc signed, or signed with a Developer ID for
 #      notarization (JF_MACOS_SIGN_IDENTITY below),
@@ -57,7 +58,7 @@ for arg in "$@"; do
   case "$arg" in
     --test) run_tests=1 ;;
     --skip-core) skip_core=1 ;;
-    -h | --help) sed -n '2,45p' "$0"; exit 0 ;;
+    -h | --help) sed -n '2,46p' "$0"; exit 0 ;;
     *) echo "unknown argument: $arg" >&2; exit 2 ;;
   esac
 done
@@ -199,6 +200,17 @@ if [ -z "$conditions" ] && [ -n "$(find "$generated/Plugins" -name '*.jfpkg' | h
     "packages but cannot hand them to the core" >&2
 fi
 
+step "Licences"
+# Bundled in Resources/Licences (project.yml: Generated/Licences), as every other app carries them: many
+# of the core's parts ask that their licence goes where their code goes. After the core's build, which
+# has fetched their sources.
+notices="$generated/Licences/Third-Party Notices.txt"
+if [ "$skip_core" -eq 0 ] || [ ! -s "$notices" ]; then
+  mkdir -p "$generated/Licences"
+  python3 "$root/tools/licenses/generate.py" --out "$notices" jf-ffi jf-subsonic jf-jellyfin jf-qqmusic jf-spotify \
+    jf-netease jf-ai-lyrics jf-ai-sorting jf-customize jf-community-netease jf-community-qqmusic
+fi
+
 step "Xcode project"
 if ! command -v xcodegen >/dev/null 2>&1; then
   brew install xcodegen
@@ -245,6 +257,11 @@ xcodebuild -project "$macos/Jellyfesh.xcodeproj" -scheme Jellyfesh -configuratio
 
 app="$derived/Build/Products/Release/Jellyfesh.app"
 echo "architectures: $(lipo -archs "$app/Contents/MacOS/Jellyfesh")"
+if [ ! -s "$app/Contents/Resources/Licences/Third-Party Notices.txt" ]; then
+  echo "the app has no Resources/Licences/Third-Party Notices.txt" >&2
+  exit 1
+fi
+echo "in its resources: $(ls "$app/Contents/Resources" | tr '\n' ' ')"
 if [ "$sign_identity" != "-" ]; then
   step "Developer ID signature"
   # What notarization asks for: the hardened runtime and a secure timestamp. The app has one

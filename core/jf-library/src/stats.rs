@@ -7,9 +7,9 @@
 
 use rusqlite::{Connection, OptionalExtension, params};
 
-use crate::item::{self, ITEM_COLUMN_COUNT, ITEM_COLUMNS, StoredItem};
+use crate::item::{self, ITEM_COLUMN_COUNT, ITEM_COLUMNS, PLAYED_COLUMNS, StoredItem};
 use crate::query::{self, TRACK_COLUMNS, non_negative, to_i64};
-use crate::scan::bump_revision;
+use crate::scan::{Part, bump_revision};
 use crate::util::unix_now_ms;
 use crate::{ItemStats, LibraryError, PlaylistItem};
 
@@ -82,19 +82,34 @@ pub(crate) fn set_favorite(
         }
     };
     if changed {
-        bump_revision(&tx)?;
+        bump_revision(&tx, Part::Favorites)?;
     }
     tx.commit()?;
     Ok(())
 }
 
+/// Lists ask this of each row: one statement each, without the item's other parts.
 pub(crate) fn is_favorite(conn: &Connection, item: &PlaylistItem) -> Result<bool, LibraryError> {
-    let stored = match item::resolve(conn, item) {
-        Ok(stored) => stored,
-        Err(LibraryError::TrackNotFound(_)) => return Ok(false),
-        Err(err) => return Err(err),
+    let found = match item {
+        PlaylistItem::Library(id) => conn
+            .prepare_cached(
+                "SELECT x.favorite_at_ms IS NOT NULL FROM tracks t JOIN item_stats x ON x.path = t.path
+                 WHERE t.id = ?1",
+            )?
+            .query_row([id], |row| row.get(0))
+            .optional()?,
+        PlaylistItem::File(path) => conn
+            .prepare_cached("SELECT favorite_at_ms IS NOT NULL FROM item_stats WHERE path = ?1")?
+            .query_row([item::file_key(path)?], |row| row.get(0))
+            .optional()?,
+        PlaylistItem::Source { plugin, id, .. } => conn
+            .prepare_cached(
+                "SELECT favorite_at_ms IS NOT NULL FROM item_stats WHERE plugin = ?1 AND source_id = ?2",
+            )?
+            .query_row([plugin, id], |row| row.get(0))
+            .optional()?,
     };
-    Ok(find(conn, &stored)?.is_some_and(|(_, favorite)| favorite.is_some()))
+    Ok(found.unwrap_or(false))
 }
 
 pub(crate) fn record_play(
@@ -119,7 +134,7 @@ pub(crate) fn record_play(
             [id],
         )?;
     }
-    bump_revision(&tx)?;
+    bump_revision(&tx, Part::Plays)?;
     tx.commit()?;
     Ok(())
 }
@@ -176,6 +191,18 @@ pub(crate) fn favorites(
         offset,
         limit,
     )
+}
+
+/// What every favourite plays, the latest first.
+pub(crate) fn favorite_plays(conn: &Connection) -> Result<Vec<PlaylistItem>, LibraryError> {
+    let rows = conn
+        .prepare_cached(&format!(
+            "SELECT {PLAYED_COLUMNS} FROM item_stats x WHERE x.favorite_at_ms IS NOT NULL
+             ORDER BY x.favorite_at_ms DESC, x.id DESC"
+        ))?
+        .query_map([], item::played_at)?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(rows)
 }
 
 pub(crate) fn most_played(conn: &Connection, limit: usize) -> Result<Vec<ItemStats>, LibraryError> {

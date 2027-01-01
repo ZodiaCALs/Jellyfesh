@@ -16,6 +16,10 @@
   104401) asks for a new sign-in.
 * A session's key is renewed with what public clients send for it (`openid`,
   `unionid`, and QQ's `access_token`), for sign-ins from this version on.
+* **In your language.** Plugin API 1.8 (the package needs Jellyfesh v0.2.0):
+  the steps of the sign-in, what the plugin says when something fails, why a
+  song does not play, and the settings are in Japanese, Simplified and
+  Traditional Chinese beside English.
 * With Jellyfesh v0.2.0 the plugin goes through the proxy your system or
   Jellyfesh's Proxy setting names, and works beside VPN programs that answer
   names with addresses of their own.

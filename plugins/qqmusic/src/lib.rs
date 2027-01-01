@@ -406,6 +406,9 @@ impl Plugin for QqMusic {
                     "QQ Music asks to slow down. Try again in a minute.",
                 ));
             }
+            Err(Failure::Refused) => return Ok(FlowStep::failed(api::REFUSED)),
+            // The plugin's own words name QQ Music already.
+            Err(Failure::Service(why)) if why.starts_with("QQ Music ") => return Ok(FlowStep::failed(why)),
             Err(Failure::Service(why)) => return Ok(FlowStep::failed(format!("QQ Music answered: {why}"))),
         }
         kv::secret::set(KEY_SECRET, &key)?;

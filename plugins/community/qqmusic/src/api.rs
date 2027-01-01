@@ -437,10 +437,9 @@ fn send(body: &str, session: Option<&Session>) -> Result<Value> {
 
 /// Turns one call's code into an error.
 pub fn check(part: &Value, module: &str, method: &str) -> Result<()> {
+    let call = format!("{module}.{method}");
     if part.is_null() {
-        return Err(PluginError::service(format!(
-            "QQ Music did not answer {module}.{method}."
-        )));
+        return Err(PluginError::service(format!("QQ Music did not answer {call}.")));
     }
     match part.get("code").and_then(Value::as_i64).unwrap_or(0) {
         0 => Ok(()),
@@ -459,7 +458,7 @@ pub fn check(part: &Value, module: &str, method: &str) -> Result<()> {
                 .filter(|m| !m.is_empty());
             Err(PluginError::service(match message {
                 Some(message) => format!("QQ Music: {message} (code {code})"),
-                None => format!("QQ Music reported error {code} for {module}.{method}."),
+                None => format!("QQ Music reported error {code} for {call}."),
             }))
         }
     }

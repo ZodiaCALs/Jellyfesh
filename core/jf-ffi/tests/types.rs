@@ -73,6 +73,7 @@ fn query_results_and_arguments_convert_both_ways() {
         artists: vec![common::artist()],
     });
     check::<jf::LibraryStats, LibraryStats>(common::stats());
+    check::<jf::LibraryRevisions, LibraryRevisions>(common::library_revisions());
     check::<jf::TrackRow, TrackRow>(common::track_row());
     check::<jf::TrackRow, TrackRow>(common::source_track_row());
     check::<jf::PlaylistSummary, PlaylistSummary>(common::playlist());
@@ -228,7 +229,7 @@ fn source_tracks_and_rows_without_ids_read() {
 
 /// Settings JSON from an older app or file, without the newer fields, reads with their
 /// defaults: Check for Updates and Show Lyrics Bar on, Desktop Lyrics off, the welcome guide not
-/// seen (ADR-0042); and those of v0.1.2 (ADR-0047 to 0051).
+/// seen (ADR-0042); those of v0.1.2 (ADR-0047 to 0051) and of v0.2.0 (ADR-0056, ADR-0059).
 #[test]
 fn settings_without_newer_fields_take_their_defaults() {
     let mut json = serde_json::to_value(Settings::from(common::settings())).unwrap();
@@ -243,6 +244,15 @@ fn settings_without_newer_fields_take_their_defaults() {
         "navigation",
         "home_layout",
         "lyrics_gradual",
+        "lyrics_scale",
+        "lyrics_font",
+        "lyrics_weight",
+        "lyrics_colour",
+        "word_by_word",
+        "word_rise",
+        "word_grow",
+        "word_estimate",
+        "animations",
         "proxy",
     ] {
         assert!(fields.remove(key).is_some(), "{key} is written");
@@ -274,6 +284,12 @@ fn settings_without_newer_fields_take_their_defaults() {
         "settings from before v0.1.1 have not seen the welcome guide"
     );
     assert!(!read.plugin_guide_seen && read.opening_animation && read.lyrics_gradual);
+    assert_eq!((read.lyrics_scale, read.animations), (1.0, Animations::Lively));
+    assert_eq!(
+        (&read.lyrics_font, read.lyrics_weight, read.lyrics_colour),
+        (&None, None, None)
+    );
+    assert!(read.word_by_word && read.word_rise && read.word_grow && !read.word_estimate);
     assert_eq!(
         (read.navigation, read.home_layout),
         (Navigation::Sidebar, HomeLayout::Shelves)
@@ -754,8 +770,107 @@ fn json_shapes_for_csharp() {
         jf::CodeError::Invalid,
         jf::CodeError::Limit,
         jf::CodeError::Expired,
+        jf::CodeError::Taken,
     ] {
         check::<jf::CodeError, CodeError>(error);
+    }
+}
+
+/// Accounts (ADR-0057) as C# writes and reads them, in every state and with every refusal.
+#[test]
+fn accounts_cross_both_ways_and_passwords_are_never_shown() {
+    let json = |value: &dyn erased::Json| value.json();
+    let sign_in = Command::SignInAccount {
+        name: "Taro".into(),
+        password: String::from("an invented password").into(),
+        instead_of: None,
+    };
+    assert_eq!(
+        json(&sign_in),
+        r#"{"type":"SignInAccount","name":"Taro","password":"an invented password","instead_of":null}"#
+    );
+    // What an app leaves out is none.
+    assert_eq!(
+        serde_json::from_str::<Command>(
+            r#"{"type":"SignInAccount","name":"Taro","password":"an invented password"}"#
+        )
+        .unwrap(),
+        sign_in
+    );
+    for left_out in [
+        r#"{"type":"MakeAccount","name":"Taro","password":"x"}"#,
+        r#"{"type":"SignOutAccountDevices"}"#,
+    ] {
+        serde_json::from_str::<Command>(left_out).unwrap();
+    }
+    for shown in [
+        format!("{sign_in:?}"),
+        format!("{:?}", jf::Command::from(sign_in)),
+    ] {
+        assert!(!shown.contains("invented") && shown.contains("Taro"), "{shown}");
+    }
+    assert_eq!(
+        json(&ProSource::Account { name: "Taro".into() }),
+        r#"{"type":"Account","name":"Taro"}"#
+    );
+    assert_eq!(
+        json(&ProAccount::from(common::account(jf::AccountState::On))),
+        r#"{"name":"Taro","state":"On","checked_at_ms":1796688000000,"until_ms":null,"problem":null,"expires_ms":1799280000000,"devices":2,"limit":3,"from_code":true,"temporary_password":false}"#
+    );
+    assert_eq!(
+        json(&AccountDevice::from(common::account_devices().remove(1))),
+        r#"{"id":"fedcba9876543210fedcba9876543210","platform":"android","os":"Android 15","model":"小米平板 6","app":"0.2.0","first_ms":1794960000000,"last_ms":1796684400000,"this_device":false}"#
+    );
+    // JSON from before accounts reads as a build without them.
+    let old: ProSnapshot = serde_json::from_str(
+        r#"{"version":1,"active":false,"source":{"type":"None"},"preview":false,"stores":[],"codes":true,"code":null,"entering":false,"code_error":null}"#,
+    )
+    .unwrap();
+    assert!(!old.accounts && old.account.is_none() && old.sign_up.is_none());
+    for state in [
+        jf::AccountState::On,
+        jf::AccountState::NoPro,
+        jf::AccountState::Checking,
+        jf::AccountState::Unchecked,
+        jf::AccountState::Paused,
+        jf::AccountState::Expired,
+        jf::AccountState::SignedOut,
+    ] {
+        check::<jf::ProAccount, ProAccount>(common::account(state));
+    }
+    for task in [
+        jf::AccountTask::LookingUp,
+        jf::AccountTask::SigningIn,
+        jf::AccountTask::Making,
+        jf::AccountTask::ChangingPassword,
+        jf::AccountTask::LoadingDevices,
+        jf::AccountTask::SigningOut,
+        jf::AccountTask::Deleting,
+    ] {
+        check::<jf::AccountTask, AccountTask>(task);
+    }
+    for error in [
+        jf::AccountError::Name,
+        jf::AccountError::Password,
+        jf::AccountError::Wrong,
+        jf::AccountError::Taken,
+        jf::AccountError::Closed,
+        jf::AccountError::CodeNeeded,
+        jf::AccountError::CodeInvalid,
+        jf::AccountError::CodeTaken,
+        jf::AccountError::Limit,
+        jf::AccountError::Blocked,
+        jf::AccountError::TooManyTries,
+        jf::AccountError::Full,
+        jf::AccountError::NoServer,
+        jf::AccountError::Offline,
+        jf::AccountError::Unavailable,
+        jf::AccountError::Invalid,
+    ] {
+        check::<jf::AccountError, AccountError>(error);
+    }
+    for sign_up in [jf::SignUp::Open, jf::SignUp::WithCode, jf::SignUp::Closed] {
+        check::<jf::SignUp, SignUp>(sign_up);
     }
 }
 
@@ -815,6 +930,10 @@ fn contract() -> String {
         }),
     );
     add("LibraryStats", &LibraryStats::from(common::stats()));
+    add(
+        "LibraryRevisions",
+        &LibraryRevisions::from(common::library_revisions()),
+    );
     add("TrackRow", &TrackRow::from(common::track_row()));
     add("TrackRow", &TrackRow::from(common::source_track_row()));
     add("PlaylistSummary", &PlaylistSummary::from(common::playlist()));

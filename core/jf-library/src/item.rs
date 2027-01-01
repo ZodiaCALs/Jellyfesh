@@ -105,6 +105,30 @@ pub(crate) const ITEM_COLUMNS: &str = "x.kind, x.path, x.track_id, x.plugin, x.s
 /// How many columns [`ITEM_COLUMNS`] has.
 pub(crate) const ITEM_COLUMN_COUNT: usize = 6;
 
+/// The columns [`played_at`] reads of table alias `x`: the item's, with the
+/// track its file is now, found first by the id it was stored with (one
+/// lookup, which checks the path) and by the path when that has gone or moved.
+pub(crate) const PLAYED_COLUMNS: &str = "CASE WHEN x.kind = 2 THEN NULL ELSE COALESCE(
+        (SELECT id FROM tracks WHERE id = x.track_id AND path = x.path),
+        (SELECT id FROM tracks WHERE path = x.path)) END,
+    x.path, x.plugin, x.source_id, x.meta_json";
+
+/// What an item plays, from [`PLAYED_COLUMNS`]: the library track its file is,
+/// else the file or the plugin item.
+pub(crate) fn played_at(row: &Row<'_>) -> rusqlite::Result<PlaylistItem> {
+    if let Some(id) = row.get::<_, Option<TrackId>>(0)? {
+        return Ok(PlaylistItem::Library(id));
+    }
+    Ok(match row.get::<_, Option<String>>(1)? {
+        Some(path) => PlaylistItem::File(PathBuf::from(path)),
+        None => PlaylistItem::Source {
+            plugin: row.get(2)?,
+            id: row.get(3)?,
+            meta_json: row.get::<_, Option<String>>(4)?.unwrap_or_default(),
+        },
+    })
+}
+
 /// The item at column `base`. A library item takes the id of `track`, the
 /// track its path joins to now. Without one (the file left the catalogue) it
 /// reads as the file at its path: the id it was stored with may belong to

@@ -225,8 +225,8 @@ if possible, a VIP one), before anyone relies on the plugin:
 
 ## Tests
 
-`cargo test -p jf-community-qqmusic`: 36 unit tests (the QR reader's against
-codes another encoder draws) and 29 integration tests
+`cargo test -p jf-community-qqmusic`: 38 unit tests (the QR reader's against
+codes another encoder draws) and 30 integration tests
 that run the plugin's component in a real Jellyfesh plugin host, installed
 unsigned as a community plugin, against the mock in `tests/mock` (it checks
 every request's signature with its own implementation of the scheme). The

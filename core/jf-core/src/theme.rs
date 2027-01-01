@@ -1,10 +1,13 @@
 //! Theme colours and Now Playing backdrops from artwork.
 
+use std::cell::OnceCell;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use jf_palette::{Appearance, FluidPalette, HuePick, Theme};
+use jf_palette::image::DynamicImage;
+use jf_palette::{Appearance, FluidPalette, HuePick, PaletteError, Theme};
 
 use crate::CoreError;
 
@@ -33,35 +36,140 @@ pub struct ArtworkTheme {
     pub fluid: FluidPalette,
 }
 
-/// The theme for artwork bytes, or for the fallback hue when there is no
-/// artwork or it cannot be decoded.
-pub fn theme_for_artwork(bytes: Option<&[u8]>) -> ArtworkTheme {
-    // Decoded once for the hue and the Fluid backdrop's colours.
-    let img = bytes.and_then(|b| jf_palette::image::load_from_memory(b).ok());
-    let pick = img
-        .as_ref()
-        .map(|img| {
-            jf_palette::extract_hue(
+/// What a cover gives a theme: worked out from its pixels, the rest follows
+/// from the hue.
+#[derive(Debug, Clone, Copy)]
+struct Colours {
+    pick: HuePick,
+    fluid: FluidPalette,
+}
+
+impl Colours {
+    /// Without artwork: the default hue.
+    fn plain() -> Colours {
+        let hue = jf_tokens::DEFAULT_HUE;
+        Colours {
+            pick: HuePick {
+                hue,
+                chroma: 0.0,
+                from_artwork: false,
+            },
+            fluid: jf_palette::fluid_palette_for_hue(hue),
+        }
+    }
+
+    fn of(img: &DynamicImage) -> Colours {
+        Colours {
+            pick: jf_palette::extract_hue(
                 img,
                 jf_tokens::brand::HUE_MIN_CHROMA,
                 jf_tokens::brand::HUE_FALLBACK,
-            )
-        })
-        .unwrap_or(HuePick {
-            hue: jf_tokens::DEFAULT_HUE,
-            chroma: 0.0,
-            from_artwork: false,
-        });
-    let fluid = img.as_ref().map_or_else(
-        || jf_palette::fluid_palette_for_hue(pick.hue),
-        |img| jf_palette::fluid_palette(img, jf_tokens::brand::HUE_FALLBACK),
-    );
-    ArtworkTheme {
-        light: jf_palette::resolve_theme(pick.hue, Appearance::Light),
-        dark: jf_palette::resolve_theme(pick.hue, Appearance::Dark),
-        pick,
-        fluid,
+            ),
+            fluid: jf_palette::fluid_palette(img, jf_tokens::brand::HUE_FALLBACK),
+        }
     }
+
+    fn theme(self) -> ArtworkTheme {
+        ArtworkTheme {
+            light: jf_palette::resolve_theme(self.pick.hue, Appearance::Light),
+            dark: jf_palette::resolve_theme(self.pick.hue, Appearance::Dark),
+            pick: self.pick,
+            fluid: self.fluid,
+        }
+    }
+}
+
+/// The theme for artwork bytes, or for the fallback hue when there is no
+/// artwork or it cannot be decoded.
+pub fn theme_for_artwork(bytes: Option<&[u8]>) -> ArtworkTheme {
+    bytes
+        .and_then(|b| jf_palette::rgba8(b).ok())
+        .map_or_else(Colours::plain, |img| Colours::of(&img))
+        .theme()
+}
+
+/// The covers whose colours [`Covers`] keeps, a few hundred bytes each.
+const KEPT_COLOURS: usize = 1_000;
+
+/// The colours and backdrops of the songs that play. A cover is decoded at
+/// most once (often thousands of pixels: most of the work), and not at all
+/// while its colours are known and its backdrops are baked: the next song of
+/// an album has them at once.
+#[derive(Debug)]
+pub(crate) struct Covers {
+    cache_dir: PathBuf,
+    /// By the cover's content.
+    colours: HashMap<String, Colours>,
+}
+
+/// What [`Covers::of`] gives: the theme, and the light and dark files.
+pub(crate) struct Dressed {
+    pub theme: ArtworkTheme,
+    pub backdrops: Option<(PathBuf, PathBuf)>,
+    pub blurred_covers: Option<(PathBuf, PathBuf)>,
+}
+
+impl Covers {
+    pub(crate) fn new(cache_dir: PathBuf) -> Covers {
+        Covers {
+            cache_dir,
+            colours: HashMap::new(),
+        }
+    }
+
+    /// The theme and the baked files of a cover; those of the fallback hue
+    /// without one.
+    pub(crate) fn of(&mut self, bytes: Option<&[u8]>) -> Dressed {
+        let Some(bytes) = bytes.filter(|b| !b.is_empty()) else {
+            return Dressed {
+                theme: Colours::plain().theme(),
+                backdrops: None,
+                blurred_covers: None,
+            };
+        };
+        let key = artwork_key(bytes);
+        let picture = OnceCell::new();
+        let decoded = || picture.get_or_init(|| jf_palette::rgba8(bytes)).as_ref();
+        let colours = match self.colours.get(&key) {
+            Some(colours) => *colours,
+            None => {
+                let colours = decoded().map_or_else(|_| Colours::plain(), Colours::of);
+                if self.colours.len() >= KEPT_COLOURS {
+                    self.colours.clear();
+                }
+                self.colours.insert(key.clone(), colours);
+                colours
+            }
+        };
+        let unreadable = |e: &PaletteError| CoreError::Other(e.to_string());
+        let backdrops = baked_pair(&backdrop_name(&key), &self.cache_dir, |a| {
+            Ok(jf_palette::backdrop_png(decoded().map_err(unreadable)?, a)?)
+        });
+        let blurred = baked_pair(&blurred_name(&key), &self.cache_dir, |a| {
+            Ok(jf_palette::blurred_cover_png(
+                decoded().map_err(unreadable)?,
+                a,
+                colours.pick.hue,
+            )?)
+        });
+        Dressed {
+            theme: colours.theme(),
+            backdrops: backdrops
+                .map_err(|e| tracing::warn!("could not bake a backdrop: {e}"))
+                .ok(),
+            blurred_covers: blurred
+                .map_err(|e| tracing::warn!("could not bake the blurred cover: {e}"))
+                .ok(),
+        }
+    }
+}
+
+fn backdrop_name(key: &str) -> String {
+    format!("{key}-v{BACKDROP_VERSION}")
+}
+
+fn blurred_name(key: &str) -> String {
+    format!("{key}-blur-v{BLURRED_VERSION}")
 }
 
 /// Bakes the light and dark backdrops for artwork whose content hash is
@@ -69,8 +177,8 @@ pub fn theme_for_artwork(bytes: Option<&[u8]>) -> ArtworkTheme {
 /// kept to [`BACKDROP_CACHE_BYTES`]: a backdrop gone is baked again when its
 /// cover plays.
 pub fn backdrops(bytes: &[u8], key: &str, cache_dir: &Path) -> Result<(PathBuf, PathBuf), CoreError> {
-    baked_pair(bytes, &format!("{key}-v{BACKDROP_VERSION}"), cache_dir, |b, a| {
-        Ok(jf_palette::bake_backdrop_png(b, a)?)
+    baked_pair(&backdrop_name(key), cache_dir, |a| {
+        Ok(jf_palette::bake_backdrop_png(bytes, a)?)
     })
 }
 
@@ -78,21 +186,17 @@ pub fn backdrops(bytes: &[u8], key: &str, cache_dir: &Path) -> Result<(PathBuf, 
 /// content hash is `key`, kept beside the backdrops and trimmed with them.
 /// Returns `(light, dark)` paths.
 pub fn blurred_covers(bytes: &[u8], key: &str, cache_dir: &Path) -> Result<(PathBuf, PathBuf), CoreError> {
-    baked_pair(
-        bytes,
-        &format!("{key}-blur-v{BLURRED_VERSION}"),
-        cache_dir,
-        |b, a| Ok(jf_palette::bake_blurred_cover_png(b, a)?),
-    )
+    baked_pair(&blurred_name(key), cache_dir, |a| {
+        Ok(jf_palette::bake_blurred_cover_png(bytes, a)?)
+    })
 }
 
 /// A light and dark bake of artwork, as `<cache>/backdrop/<name>-{light,dark}.png`,
 /// reusing files baked before.
 fn baked_pair(
-    bytes: &[u8],
     name: &str,
     cache_dir: &Path,
-    bake: impl Fn(&[u8], Appearance) -> Result<Vec<u8>, CoreError>,
+    bake: impl Fn(Appearance) -> Result<Vec<u8>, CoreError>,
 ) -> Result<(PathBuf, PathBuf), CoreError> {
     let dir = cache_dir.join("backdrop");
     std::fs::create_dir_all(&dir)?;
@@ -103,7 +207,7 @@ fn baked_pair(
         if path.is_file() {
             crate::artwork::touch(&path);
         } else {
-            let png = bake(bytes, appearance)?;
+            let png = bake(appearance)?;
             write_atomically(&path, &png)?;
             baked = true;
         }
@@ -281,6 +385,60 @@ mod tests {
         let (backdrop, _) = backdrops(&bytes, "k9", cache.path()).unwrap();
         assert_ne!(backdrop, light, "a file of its own");
         assert_eq!(blurred_covers(&bytes, "k9", cache.path()).unwrap(), (light, dark));
+    }
+
+    /// A cover as an album's songs have it, larger than what is baked from it.
+    fn cover(seed: u8) -> Vec<u8> {
+        let img = image::RgbImage::from_fn(600, 500, |x, y| {
+            image::Rgb([
+                (x / 3) as u8,
+                seed.wrapping_add((y / 2) as u8),
+                200 - (x / 4) as u8,
+            ])
+        });
+        let mut bytes = Vec::new();
+        image::DynamicImage::ImageRgb8(img)
+            .write_to(&mut std::io::Cursor::new(&mut bytes), image::ImageFormat::Jpeg)
+            .unwrap();
+        bytes
+    }
+
+    #[test]
+    fn a_songs_colours_and_backdrops_are_those_of_its_cover_each_time() {
+        let cache = tempfile::tempdir().unwrap();
+        let alone = tempfile::tempdir().unwrap();
+        let mut covers = Covers::new(cache.path().to_path_buf());
+        for seed in [10, 90, 10] {
+            let bytes = cover(seed);
+            let key = artwork_key(&bytes);
+            let dressed = covers.of(Some(&bytes));
+            assert_eq!(dressed.theme, theme_for_artwork(Some(&bytes)));
+            // The same files as each made by itself, byte for byte.
+            let pairs = [
+                (dressed.backdrops, backdrops(&bytes, &key, alone.path()).unwrap()),
+                (
+                    dressed.blurred_covers,
+                    blurred_covers(&bytes, &key, alone.path()).unwrap(),
+                ),
+            ];
+            for (made, expected) in pairs {
+                let made = made.unwrap();
+                for (made, expected) in [(made.0, expected.0), (made.1, expected.1)] {
+                    assert_eq!(made.file_name(), expected.file_name());
+                    assert_eq!(std::fs::read(made).unwrap(), std::fs::read(expected).unwrap());
+                }
+            }
+        }
+        // Known colours, and baked files that went: they are baked again.
+        std::fs::remove_dir_all(cache.path().join("backdrop")).unwrap();
+        let again = covers.of(Some(&cover(90)));
+        assert!(again.backdrops.unwrap().1.is_file() && again.blurred_covers.unwrap().0.is_file());
+
+        for nothing in [None, Some(&b""[..]), Some(&b"not an image"[..])] {
+            let plain = covers.of(nothing);
+            assert_eq!(plain.theme, theme_for_artwork(None));
+            assert_eq!((plain.backdrops, plain.blurred_covers), (None, None));
+        }
     }
 
     /// Misty 1.2 PRI-05 in automatic mode: a cover without a usable hue

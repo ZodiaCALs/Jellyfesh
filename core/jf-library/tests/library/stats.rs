@@ -68,6 +68,21 @@ fn favourites_are_listed_latest_first_and_keyed_by_path() {
     assert!(fx.lib.is_favorite(&remote("42")).unwrap());
     assert!(!fx.lib.is_favorite(&remote("43")).unwrap());
     assert!(!fx.lib.is_favorite(&PlaylistItem::Library(-1)).unwrap());
+    // A page of rows asks for all of its hearts at once.
+    let file = PlaylistItem::File(a.path.clone());
+    let rows = [
+        remote("43"),
+        liked_a.clone(),
+        remote("42"),
+        PlaylistItem::Library(-1),
+        file,
+        loose.clone(),
+    ];
+    assert_eq!(
+        fx.lib.favorites_among(&rows).unwrap(),
+        [false, true, true, false, true, true]
+    );
+    assert!(fx.lib.favorites_among(&[]).unwrap().is_empty());
     assert_eq!(fx.lib.item_key(&liked_a).unwrap().as_deref(), a.path.to_str());
     assert_eq!(
         fx.lib.item_key(&PlaylistItem::File(a.path.clone())).unwrap(),

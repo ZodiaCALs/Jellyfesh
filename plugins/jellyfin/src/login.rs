@@ -26,6 +26,12 @@ const CODE_LIFETIME_MS: u64 = 10 * 60 * 1000;
 /// How often the host asks whether the code was approved.
 const POLL_MS: u32 = 2000;
 
+/// What the password form says.
+const PASSWORD_HELP: &str = "Jellyfesh keeps only the access token Jellyfin gives it, not your password. Leave the \
+     field empty if your account has no password.";
+/// And away from the local network, without https.
+const HTTP_WARNING: &str = "This address uses http, so your password travels unencrypted.";
+
 /// `auth.begin`.
 pub fn begin(flow: Flow) -> Result<FlowStep> {
     let base = match api::base() {
@@ -51,17 +57,12 @@ pub fn begin(flow: Flow) -> Result<FlowStep> {
             user.placeholder = Some("Your user name on the server".into());
             let mut password = FieldSpec::secret("password", "Password");
             password.required = false;
-            password.help = Some(
-                "Jellyfesh keeps only the access token Jellyfin gives it, not your password. Leave the field \
-                 empty if your account has no password."
-                    .into(),
-            );
+            let mut help = PASSWORD_HELP.to_string();
             if base.to_ascii_lowercase().starts_with("http://") && !is_local(&base) {
-                password.help = Some(format!(
-                    "{} This address uses http, so your password travels unencrypted.",
-                    password.help.unwrap_or_default()
-                ));
+                help.push(' ');
+                help.push_str(HTTP_WARNING);
             }
+            password.help = Some(help);
             Ok(FlowStep::new(Step::AskFields(vec![user, password])))
         }
         AuthKind::Qr => start_quick_connect(&base),
@@ -156,10 +157,12 @@ fn finish(result: &AuthResult, with_password: bool) -> Result<FlowStep> {
             "Jellyfesh could not keep this sign-in: by chance the access token contains your password. Sign in \
              with Quick Connect instead, or change your password.",
         )),
-        Err(error) => Ok(FlowStep::failed(format!(
-            "Jellyfesh could not store the sign-in in your system's keystore: {}",
-            kv_text(&error)
-        ))),
+        Err(error) => {
+            let why = kv_text(&error);
+            Ok(FlowStep::failed(format!(
+                "Jellyfesh could not store the sign-in in your system's keystore: {why}"
+            )))
+        }
     }
 }
 
@@ -207,9 +210,9 @@ fn start_quick_connect(base: &str) -> Result<FlowStep> {
         return Ok(FlowStep::failed("The server sent no Quick Connect code."));
     }
     if let Err(error) = api::store(api::QUICK_CONNECT, &request.secret) {
+        let why = kv_text(&error);
         return Ok(FlowStep::failed(format!(
-            "Jellyfesh could not keep the Quick Connect request in your system's keystore: {}",
-            kv_text(&error)
+            "Jellyfesh could not keep the Quick Connect request in your system's keystore: {why}"
         )));
     }
     let pending = Pending {
@@ -372,10 +375,15 @@ fn expired() -> FlowStep {
     FlowStep::failed("The Quick Connect code expired. Start again for a new code.")
 }
 
-/// "The server cannot be reached" in words.
+/// "The server cannot be reached" in words, and that the address may be why: typed without its
+/// beginning it counts as https outside the home.
 pub fn unreachable(base: &str, error: &PluginError) -> String {
     match error {
-        PluginError::Network(detail) => format!("Cannot reach the server at {base}: {detail}"),
+        PluginError::Network(why) if base.starts_with("https://") && http::may_lack_https(why) => format!(
+            "Cannot reach the server at {base}: {why}. If your server has no https, write http:// before its \
+             address."
+        ),
+        PluginError::Network(why) => format!("Cannot reach the server at {base}: {why}"),
         other => crate::error_text(other),
     }
 }
