@@ -1,12 +1,6 @@
 package org.jellyfesh.android.ui.components
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -51,6 +45,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.res.stringResource
@@ -64,6 +59,11 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import org.jellyfesh.android.R
+import org.jellyfesh.android.ui.motion.Opens
+import org.jellyfesh.android.ui.motion.Sheet
+import org.jellyfesh.android.ui.motion.SheetBack
+import org.jellyfesh.android.ui.motion.rememberGlide
+import org.jellyfesh.android.ui.motion.rememberSheetState
 import org.jellyfesh.android.ui.theme.ButtonKind
 import org.jellyfesh.android.ui.theme.ButtonStyle
 import org.jellyfesh.android.ui.theme.Ground
@@ -71,16 +71,17 @@ import org.jellyfesh.android.ui.theme.IconKind
 import org.jellyfesh.android.ui.theme.Jf
 import org.jellyfesh.android.ui.theme.JfButton
 import org.jellyfesh.android.ui.theme.JfIconButton
-import org.jellyfesh.android.ui.theme.JfMotion
 import org.jellyfesh.android.ui.theme.JfTextField
 import org.jellyfesh.android.ui.theme.JfType
 import org.jellyfesh.android.ui.theme.LocalGround
-import org.jellyfesh.logic.nav.SwitchMotion
-import org.jellyfesh.tokens.Tokens
-import org.jellyfesh.android.ui.theme.roundedTop
+import org.jellyfesh.android.ui.theme.jfShadow
 import org.jellyfesh.android.ui.theme.panelSurface
 import org.jellyfesh.android.ui.theme.rounded
-import org.jellyfesh.android.ui.theme.jfShadow
+import org.jellyfesh.android.ui.theme.roundedTop
+import org.jellyfesh.logic.motion.Pace
+import org.jellyfesh.logic.motion.Passage
+import org.jellyfesh.logic.motion.Turn
+import org.jellyfesh.tokens.Tokens
 
 /** A bottom sheet's content; [dismiss] closes it. */
 typealias SheetContent = @Composable ColumnScope.(dismiss: () -> Unit) -> Unit
@@ -224,9 +225,16 @@ fun OverlayHost(overlays: Overlays, bottomInset: androidx.compose.ui.unit.Dp) {
 
 @Composable
 private fun OpenOverlays(overlays: Overlays, bottomInset: androidx.compose.ui.unit.Dp) {
+    Messages(overlays, bottomInset)
+    Sheets(overlays)
+    Dialogs(overlays)
+}
+
+/** The short messages and the notice at the bottom: each drops in from its edge and goes the same way (docs/ui.md, "Movement"). */
+@Composable
+private fun Messages(overlays: Overlays, bottomInset: androidx.compose.ui.unit.Dp) {
     val colors = Jf.colors
-    val reduce = Jf.effects.reduceMotion
-    // Messages.
+    val turn = Jf.effects.moves.notice
     val message = overlays.messages.firstOrNull()
     LaunchedEffect(message) {
         if (message != null) {
@@ -235,15 +243,14 @@ private fun OpenOverlays(overlays: Overlays, bottomInset: androidx.compose.ui.un
         }
     }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-        overlays.notice?.let {
-            // Above the messages.
-            NoticeCard(it, Modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = bottomInset + if (message != null) 68.dp else 12.dp, start = 16.dp, end = 16.dp))
-        }
-        if (message != null) {
+        // Above the messages.
+        val place = Modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(start = 16.dp, end = 16.dp)
+        val notice = overlays.notice
+        Opens(notice != null, turn, place.padding(bottom = bottomInset + if (message != null) 68.dp else 12.dp)) { kept(notice)?.let { NoticeCard(it, Modifier) } }
+        Opens(message != null, turn, place.padding(bottom = bottomInset + 12.dp)) {
+            val said = kept(message) ?: return@Opens
             Box(
                 Modifier
-                    .windowInsetsPadding(WindowInsets.navigationBars)
-                    .padding(bottom = bottomInset + 12.dp, start = 16.dp, end = 16.dp)
                     .widthIn(max = 520.dp)
                     // A capsule, as the Mac's notices: Cloud (the Veil grade's solid fill) with the
                     // glass edge and shadow-2, 13 sp medium ink-90 text.
@@ -251,82 +258,91 @@ private fun OpenOverlays(overlays: Overlays, bottomInset: androidx.compose.ui.un
                     .background(colors.cloud, CircleShape)
                     .border(1.dp, colors.glassEdge, CircleShape)
                     .clip(CircleShape)
-                    .clickable { overlays.messages.remove(message) }
+                    .clickable { overlays.messages.remove(said) }
                     .semantics { liveRegion = LiveRegionMode.Polite }
                     .padding(horizontal = 16.dp, vertical = 10.dp),
             ) {
-                JfText(message, style = JfType.style(13f, 1.4f, 500), maxLines = 3)
+                JfText(said, style = JfType.style(13f, 1.4f, 500), maxLines = 3)
             }
         }
     }
-    // Sheet.
-    val sheet = overlays.sheet
-    BackHandler(enabled = sheet != null && overlays.dialog == null) { overlays.dismissSheet() }
-    AnimatedVisibility(sheet != null, enter = fadeIn(JfMotion.fade(Tokens.Motion.dur1Ms, reduce)), exit = fadeOut(JfMotion.fadeOut(Tokens.Motion.dur1Ms, reduce))) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(colors.scrim)
-                .takesTaps { overlays.dismissSheet() },
-        )
+}
+
+/** What was there last, for what is still on its way out after it has gone. */
+@Composable
+private fun <T : Any> kept(now: T?): T? {
+    val last = remember { arrayOfNulls<Any>(1) }
+    if (now != null) last[0] = now
+    @Suppress("UNCHECKED_CAST")
+    return last[0] as T?
+}
+
+/** The dark behind what opened. */
+@Composable
+private fun Scrim(open: Boolean, onTap: () -> Unit) {
+    val moves = Jf.effects.moves
+    Opens(open, Turn(Passage(Pace.Now, moves.dim), Passage(Pace.Now, moves.undim))) {
+        Box(Modifier.fillMaxSize().background(Jf.colors.scrim).takesTaps(onTap))
     }
-    var lastSheet by remember { mutableStateOf<SheetSpec?>(null) }
-    if (sheet != null) lastSheet = sheet
+}
+
+/** A sheet comes up from the lower edge and goes down again, and a finger on it takes it along ([Sheet]). */
+@Composable
+private fun Sheets(overlays: Overlays) {
+    val colors = Jf.colors
+    val open = overlays.sheet
+    Scrim(open != null) { overlays.dismissSheet() }
+    val down = rememberSheetState(open != null)
+    SheetBack(open != null && overlays.dialog == null, down) { overlays.dismissSheet() }
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
         val most = minOf(SheetHeight, maxHeight)
-        AnimatedVisibility(
-            sheet != null,
-            // It slides up; under reduced motion it fades in where it rests.
-            enter = slideInVertically(JfMotion.fluid(SwitchMotion.POPUP_MS, reduce)) { it } +
-                fadeIn(JfMotion.fade(Tokens.Motion.dur1Ms, reduce)),
-            exit = slideOutVertically(JfMotion.exit(Tokens.Motion.dur1Ms, reduce)) { it } +
-                fadeOut(JfMotion.fadeOut(Tokens.Motion.dur1Ms, reduce)),
-        ) {
-            val shown = lastSheet ?: return@AnimatedVisibility
-            // One sheet after another is another sheet, scrolled to its top.
-            key(shown) {
-                Column(
-                    Modifier
-                        .widthIn(max = 640.dp)
-                        .fillMaxWidth()
-                        // Menus and sheets open on the Panel Material: solid Cloud, or Frosted (v0.0.10).
-                        .panelSurface(roundedTop(24.dp))
-                        .takesTaps {}
-                        .semantics { if (shown.title != null) paneTitle = shown.title }
-                        .windowInsetsPadding(WindowInsets.navigationBars)
-                        .imePadding()
-                        .heightIn(max = SheetHeight)
-                        .verticalScroll(rememberScrollState())
-                        .padding(top = 12.dp, bottom = 12.dp),
-                ) {
-                    // The grabber.
-                    Box(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp).background(colors.lineStrong, RoundedCornerShape(2.dp)).padding(horizontal = 18.dp, vertical = 2.dp))
-                    if (shown.title != null) {
-                        JfText(shown.title, style = JfType.heading, maxLines = 2, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
-                    }
-                    // A dialog opened from it lies over it.
-                    Coverable(overlays.dialog != null) {
-                        CompositionLocalProvider(LocalSheetHeight provides most) { shown.content(this) { overlays.dismissSheet() } }
+        Sheet(open != null, down, onDown = { overlays.dismissSheet() }) {
+            val shown = kept(open) ?: return@Sheet
+            Column(
+                Modifier
+                    .widthIn(max = 640.dp)
+                    .fillMaxWidth()
+                    // Menus and sheets open on the Panel Material: solid Cloud, or Frosted (v0.0.10).
+                    .panelSurface(roundedTop(24.dp))
+                    .takesTaps {}
+                    .semantics { if (shown.title != null) paneTitle = shown.title }
+                    .windowInsetsPadding(WindowInsets.navigationBars)
+                    .imePadding()
+                    .heightIn(max = SheetHeight),
+            ) {
+                // One sheet after another is another sheet, scrolled to its top: what is in it fades in where the last was.
+                key(shown) {
+                    val first = remember { down.fresh() }
+                    val here = rememberGlide(1f, Jf.effects.moves.loaded, from = if (first) 1f else 0f)
+                    Column(Modifier.graphicsLayer { alpha = here.value }.verticalScroll(rememberScrollState()).padding(top = 12.dp, bottom = 12.dp)) {
+                        // The grabber.
+                        Box(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp).background(colors.lineStrong, RoundedCornerShape(2.dp)).padding(horizontal = 18.dp, vertical = 2.dp))
+                        if (shown.title != null) {
+                            JfText(shown.title, style = JfType.heading, maxLines = 2, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+                        }
+                        // A dialog opened from it lies over it.
+                        Coverable(overlays.dialog != null) {
+                            CompositionLocalProvider(LocalSheetHeight provides most) { shown.content(this) { overlays.dismissSheet() } }
+                        }
                     }
                 }
             }
         }
     }
-    // Dialog: scales from 96 % and fades in (switching.popup, ADR-0045); under reduced motion it only fades.
+}
+
+/** A dialog in the middle of the window, over everything else. */
+@Composable
+private fun Dialogs(overlays: Overlays) {
+    val colors = Jf.colors
     val current = overlays.dialog
     BackHandler(enabled = current != null) { overlays.closeDialog() }
-    var lastDialog by remember { mutableStateOf<DialogSpec?>(null) }
-    if (current != null) lastDialog = current
-    AnimatedVisibility(
-        current != null,
-        enter = fadeIn(JfMotion.fade(SwitchMotion.POPUP_MS, reduce)) + scaleIn(JfMotion.fluid(SwitchMotion.POPUP_MS, reduce), initialScale = 0.96f),
-        exit = fadeOut(JfMotion.fadeOut(Tokens.Motion.dur1Ms, reduce)),
-    ) {
-        val dialog = lastDialog ?: return@AnimatedVisibility
+    Scrim(current != null) { overlays.closeDialog() }
+    Opens(current != null, Jf.effects.moves.dialog) {
+        val dialog = kept(current) ?: return@Opens
         Box(
             Modifier
                 .fillMaxSize()
-                .background(colors.scrim)
                 .takesTaps { overlays.closeDialog() }
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .imePadding()

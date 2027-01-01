@@ -1,8 +1,8 @@
 package org.jellyfesh.android.ui.motion
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -13,21 +13,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Paint
-import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.IntSize
@@ -133,33 +123,11 @@ internal class SwitchState<T>(first: T, id: Any) {
 }
 
 /**
- * What stands over the sections of a panel (its tabs) and stays while the section under it changes: everything down to
- * the lower edge of the thing that [stays].
- */
-internal class Stays {
-    /** What the tabs are in, and the last of what stays. */
-    var panel: LayoutCoordinates? = null
-    var edge: LayoutCoordinates? = null
-    val paint = Paint()
-}
-
-private val LocalStays = staticCompositionLocalOf<Stays?> { null }
-
-/** Down to its lower edge nothing moves when the section of this panel changes ([Switch]'s `tabs`). */
-@Composable
-internal fun Modifier.stays(): Modifier {
-    val stays = LocalStays.current ?: return this
-    return onPlaced { stays.edge = it }
-}
-
-/**
  * Shows [shown], and turns to another as [turn] says: the new one is there, takes touches and keys and is read from its
  * first frame, and the one left fades away under it. A change on the way turns it round from where it is. Two values
  * with the same [key] are the same thing, which then only changes.
  *
- * Its size is that of what it shows: what leaves does not hold it. Only opacity and a place while drawing move. With
- * [tabs], each of them has the panel's tabs at its top, where [stays] marks them: those of the new one are there at
- * once, and only what is under them comes and goes.
+ * Its size is that of what it shows: what leaves does not hold it. Only opacity and a layer's place move.
  */
 @Composable
 internal fun <T> Switch(
@@ -167,7 +135,6 @@ internal fun <T> Switch(
     turn: (from: T, to: T) -> Turn,
     modifier: Modifier = Modifier,
     key: (T) -> Any? = { it },
-    tabs: Boolean = false,
     alignment: Alignment = Alignment.TopStart,
     state: SwitchState<T> = remember { SwitchState(shown, key(shown) ?: Unit) },
     content: @Composable (T) -> Unit,
@@ -184,15 +151,11 @@ internal fun <T> Switch(
         content = {
             state.all.forEach { item ->
                 key(item.id) {
-                    val stays = remember { if (tabs) Stays() else null }
                     Box(
-                        (if (stays != null) Modifier.passesUnder(item, stays, end) else Modifier.passes(item, end))
-                            // Nothing under it hears what is done to it, and what leaves is not read out.
-                            .then(if (item.here) Modifier.pointerInput(Unit) {} else Modifier.clearAndSetSemantics {}),
+                        // Nothing under it hears what is done to it, and what leaves is not read out.
+                        Modifier.passes(item, end).then(if (item.here) Modifier.pointerInput(Unit) {} else Modifier.clearAndSetSemantics {}),
                         propagateMinConstraints = true,
-                    ) {
-                        Coverable(!item.here) { CompositionLocalProvider(LocalStays provides stays) { content(item.value) } }
-                    }
+                    ) { Coverable(!item.here) { content(item.value) } }
                     LaunchedEffect(item, item.turns) {
                         if (item.turns > 0) item.start(scope) { if (!item.here) state.all.remove(item) }
                     }
@@ -214,7 +177,7 @@ internal fun <T> Switch(
     }
 }
 
-/** Where [item] is on its way, as a layer: the whole of it moves. */
+/** Where [item] is on its way. */
 private fun Modifier.passes(item: Shown<*>, end: Float): Modifier = graphicsLayer {
     translationX = item.x.value.dp.toPx() * end
     translationY = item.y.value.dp.toPx()
@@ -223,42 +186,46 @@ private fun Modifier.passes(item: Shown<*>, end: Float): Modifier = graphicsLaye
     alpha = item.alpha.value.coerceIn(0f, 1f)
 }
 
-/** The same for what is under the edge that [stays]; what is above it is the new one's alone, at rest. */
-private fun Modifier.passesUnder(item: Shown<*>, stays: Stays, end: Float): Modifier = onPlaced { stays.panel = it }.drawWithContent {
-    val x = item.x.value.dp.toPx() * end
-    val y = item.y.value.dp.toPx()
-    val alpha = item.alpha.value.coerceIn(0f, 1f)
-    if (item.here && x == 0f && y == 0f && alpha == 1f) {
-        drawContent()
-        return@drawWithContent
+/** Whether something that opens is there, for who has to know or turns it by hand: a finger that goes back ([peek]). */
+@Stable
+internal class OpensState(open: Boolean) {
+    val item = Shown(Unit, Unit).also { it.here = open }
+
+    /** Any of it shows. */
+    var there by mutableStateOf(open)
+
+    /** It is open and at rest: nothing under it is seen. */
+    var rests by mutableStateOf(open)
+
+    fun peek(turn: Turn, share: Float) {
+        rests = false
+        item.x.set(turn.leave.dx * share)
+        item.y.set(turn.leave.dy * share)
+        item.scale.set(1f - (1f - turn.leave.scale) * share)
+        item.alpha.set(1f - share)
     }
-    val panel = stays.panel?.takeIf { it.isAttached }
-    val tabs = stays.edge?.takeIf { it.isAttached }
-    val edge = if (panel == null || tabs == null) 0f else panel.localPositionOf(tabs, Offset(0f, tabs.size.height.toFloat())).y.coerceIn(0f, size.height)
-    if (item.here && edge > 0f) clipRect(bottom = edge) { this@drawWithContent.drawContent() }
-    if (alpha <= 0f) return@drawWithContent
-    stays.paint.alpha = alpha
-    if (alpha < 1f) drawIntoCanvas { it.saveLayer(Rect(0f, edge, size.width, size.height), stays.paint) }
-    clipRect(top = edge) { translate(x, y) { this@drawWithContent.drawContent() } }
-    if (alpha < 1f) drawIntoCanvas { it.restore() }
+
+    fun release(turn: Turn) = item.turn(turn.enter)
 }
 
-/** What opens and closes, as [turn] says: composed while any of it shows. */
+/** What opens and closes, as [turn] says: composed while any of it shows. Until it opens it is nothing at all. */
 @Composable
-internal fun Opens(open: Boolean, turn: Turn, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+internal fun Opens(open: Boolean, turn: Turn, modifier: Modifier = Modifier, state: OpensState = remember { OpensState(open) }, content: @Composable () -> Unit) {
+    if (!open && !state.there) return
     val scope = rememberCoroutineScope()
-    val item = remember { Shown(Unit, Unit).also { it.here = open } }
-    var there by remember { mutableStateOf(open) }
-    if (open && !there) {
+    val item = state.item
+    if (!state.there) {
         item.away(turn.enter)
-        there = true
+        state.there = true
     }
     if (open != item.here) {
         item.here = open
         item.turn(if (open) turn.enter else turn.leave)
+        if (!open) state.rests = false
     }
-    LaunchedEffect(item.turns) { if (item.turns > 0) item.start(scope) { if (!item.here) there = false } }
-    if (!there) return
+    LaunchedEffect(item.turns) {
+        if (item.turns > 0) item.start(scope) { if (item.here) state.rests = true else state.there = false }
+    }
     val end = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
     Box(modifier.passes(item, end), propagateMinConstraints = true) { Coverable(!open, content) }
 }

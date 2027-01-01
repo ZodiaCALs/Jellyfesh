@@ -55,9 +55,9 @@ class SplashScreens(private val activity: Activity, private val opening: Opening
         follows = null
     }
 
-    /** The theme whose splash screen fits [copy]: its icon's tile, or the launcher's whole icon while the opening is off. */
+    /** The theme whose splash screen fits [copy]: its icon's tile, or the launcher's whole icon while the opening does not play. */
     private fun theme(copy: OpeningCopy): Int {
-        val (system, light, dark) = if (!copy.plays) {
+        val (system, light, dark) = if (copy.movement(DeviceEffects.animationsRemoved(activity)) == null) {
             Triple(R.style.Splash_Whole, R.style.Splash_Light_Whole, R.style.Splash_Dark_Whole)
         } else {
             when (AppIcons.chosen(copy.icon)) {

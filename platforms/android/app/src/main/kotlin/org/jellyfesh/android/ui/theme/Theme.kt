@@ -2,9 +2,6 @@ package org.jellyfesh.android.ui.theme
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.FiniteAnimationSpec
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.IndicationNodeFactory
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.interaction.FocusInteraction
@@ -34,8 +31,11 @@ import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import org.jellyfesh.android.system.GlassTier
+import org.jellyfesh.android.ui.motion.spec
 import org.jellyfesh.logic.core.ThemeSnapshot
-import org.jellyfesh.logic.nav.SwitchMotion
+import org.jellyfesh.logic.motion.Movement
+import org.jellyfesh.logic.motion.Moves
+import org.jellyfesh.logic.motion.Pace
 import org.jellyfesh.logic.theme.ColorMath
 import org.jellyfesh.logic.theme.Palette
 import org.jellyfesh.tokens.ThemeColorKey
@@ -44,7 +44,7 @@ import org.jellyfesh.tokens.Tokens
 /**
  * The colours views draw with: the core's Theme slice for the current appearance (every colour
  * resolved from one hue in the core, ADR-0013), with the generated hue-250 fallback before the
- * first slice. A hue change crossfades over dur-4 with the Fluid curve (architecture section 6);
+ * first slice. Another theme crossfades over dur-4 with the Fluid curve (architecture section 6);
  * reading a colour during that crossfade recomposes the reader, which happens once per track.
  */
 @Stable
@@ -95,57 +95,34 @@ class JfColors internal constructor(
     fun argb(name: String): Int = get(ThemeColorKey(name)).toArgb()
 }
 
-/** Durations and curves (Tokens.Motion), and the rule that reduced motion completes at once (MOT-12). */
+/** Misty's curves (Tokens.Motion). How long anything takes on them, and how far it goes, is `:logic`'s to say ([JfEffects.moves]). */
 object JfMotion {
     val Fluid = Tokens.Motion.easeFluid.let { CubicBezierEasing(it.x1, it.y1, it.x2, it.y2) }
-    val Spring = Tokens.Motion.easeSpring.let { CubicBezierEasing(it.x1, it.y1, it.x2, it.y2) }
     val Exit = Tokens.Motion.easeExit.let { CubicBezierEasing(it.x1, it.y1, it.x2, it.y2) }
-
-    /** Misty "Deeper": the mini-player opening Now Playing (switching.now-playing-open, ADR-0045). */
-    const val OPEN_NOW_PLAYING_MS = SwitchMotion.NOW_PLAYING_OPEN_MS
-
-    /** Misty "Back": Now Playing closing (switching.now-playing-close). */
-    const val CLOSE_NOW_PLAYING_MS = SwitchMotion.NOW_PLAYING_CLOSE_MS
-
-    fun <T> fluid(durationMs: Int, reduce: Boolean): FiniteAnimationSpec<T> =
-        if (reduce) snap() else tween(durationMs, easing = Fluid)
-
-    fun <T> exit(durationMs: Int, reduce: Boolean): FiniteAnimationSpec<T> =
-        if (reduce) snap() else tween(durationMs, easing = Exit)
-
-    fun <T> spring(durationMs: Int, reduce: Boolean): FiniteAnimationSpec<T> =
-        if (reduce) snap() else tween(durationMs, easing = Spring)
-
-    /**
-     * Opacity coming in. Under reduced motion every transition becomes this short fade (dur-1)
-     * while what moves or scales snaps ([fluid], [exit], [spring]).
-     */
-    fun <T> fade(durationMs: Int, reduce: Boolean): FiniteAnimationSpec<T> =
-        tween(if (reduce) Tokens.Motion.dur1Ms else durationMs, easing = Fluid)
-
-    /** Opacity going out: on Exit, or the short fade under reduced motion. */
-    fun <T> fadeOut(durationMs: Int, reduce: Boolean): FiniteAnimationSpec<T> =
-        if (reduce) tween(Tokens.Motion.dur1Ms, easing = Fluid) else tween(durationMs, easing = Exit)
 }
 
-/** What the device and the person allow: glass grade, motion and how see-through glass is. */
+/** What the device and the person allow: glass grade, movement and how see-through glass is. */
 data class JfEffects(
     val glassTier: GlassTier,
-    /** The system removes animations, or the person reduced effects: nothing moves, transitions are short fades. */
-    val reduceMotion: Boolean,
-    /** The system removes animations: no karaoke sweep, the active line lights whole (Misty MOT-12). */
-    val systemReducesMotion: Boolean,
+    /** How much the app moves, from the Animations setting, the system's and Reduce Motion and Transparency (ADR-0056). */
+    val movement: Movement = Movement.Lively,
     /** The Transparency setting, 0 (solid) to 1 (clearest); 0.5 keeps the glass tokens' alphas. */
     val transparency: Float = 0.5f,
     /** The Panel Material chosen for menus, sheets and popovers (v0.0.10; kept on the device). */
     val panelMaterial: org.jellyfesh.logic.theme.PanelMaterial = org.jellyfesh.logic.theme.PanelMaterial.Solid,
-)
+) {
+    /** What each movement is now: the one place that says so (docs/ui.md, "Movement"). */
+    val moves = Moves(movement)
+
+    /** Nothing travels and nothing turns by itself: less movement is asked for, or none. */
+    val reduceMotion: Boolean get() = !movement.travels
+}
 
 /** Whether playback is running now: the playing row's level glyph moves only then. */
 val LocalPlaybackRunning = staticCompositionLocalOf { false }
 
 val LocalJfColors = staticCompositionLocalOf<JfColors> { error("JfTheme is missing") }
-val LocalJfEffects = staticCompositionLocalOf { JfEffects(GlassTier.Solid, reduceMotion = false, systemReducesMotion = false) }
+val LocalJfEffects = staticCompositionLocalOf { JfEffects(GlassTier.Solid) }
 
 /** Shorthands inside composables. */
 object Jf {
@@ -161,8 +138,8 @@ object Jf {
 }
 
 /**
- * Provides the theme: the palette for [dark] from [theme] (crossfading on hue changes, snapping
- * on appearance flips and under reduced motion) and the device's effects.
+ * Provides the theme: the palette for [dark] from [theme], which fades into the next one (another hue, accent or
+ * appearance) for as long as the movement has it, and the device's effects.
  */
 @Composable
 fun JfTheme(
@@ -178,15 +155,15 @@ fun JfTheme(
     val progress = remember { Animatable(1f) }
     LaunchedEffect(target) {
         if (target === to) return@LaunchedEffect
-        val snapNow = effects.reduceMotion || target.dark != to.dark
         // Start from what is on screen now, even in the middle of a crossfade.
         from = if (progress.value >= 1f) to else frozen(from, to, progress.value)
         to = target
-        if (snapNow) {
+        val pace = effects.moves.colours
+        if (pace == Pace.Now) {
             progress.snapTo(1f)
         } else {
             progress.snapTo(0f)
-            progress.animateTo(1f, tween(Tokens.Motion.dur4Ms, easing = JfMotion.Fluid))
+            progress.animateTo(1f, pace.spec())
         }
     }
     val colors = remember(from, to) { JfColors(from, to, progress.asState()) }
@@ -261,18 +238,20 @@ private class PressFillNode(private val source: InteractionSource, private val c
 @Composable
 fun rememberSoftFill(shape: Shape): IndicationNodeFactory {
     val colors = Jf.colors
-    return remember(shape, colors) { SoftFill(shape, colors) }
+    val moves = Jf.effects.moves
+    return remember(shape, colors, moves) { SoftFill(shape, colors, moves) }
 }
 
-private class SoftFill(private val shape: Shape, private val colors: JfColors) : IndicationNodeFactory {
-    override fun create(interactionSource: InteractionSource): DelegatableNode = SoftFillNode(interactionSource, shape, colors)
+private class SoftFill(private val shape: Shape, private val colors: JfColors, private val moves: Moves) : IndicationNodeFactory {
+    override fun create(interactionSource: InteractionSource): DelegatableNode = SoftFillNode(interactionSource, shape, colors, moves)
 
-    override fun equals(other: Any?): Boolean = other is SoftFill && other.shape == shape && other.colors === colors
+    override fun equals(other: Any?): Boolean = other is SoftFill && other.shape == shape && other.colors === colors && other.moves === moves
 
     override fun hashCode(): Int = 31 * shape.hashCode() + System.identityHashCode(colors)
 }
 
-private class SoftFillNode(private val source: InteractionSource, private val shape: Shape, private val colors: JfColors) : Modifier.Node(), DrawModifierNode {
+private class SoftFillNode(private val source: InteractionSource, private val shape: Shape, private val colors: JfColors, private val moves: Moves) :
+    Modifier.Node(), DrawModifierNode {
     private var press = Animatable(0f)
     private var hover = Animatable(0f)
 
@@ -282,15 +261,15 @@ private class SoftFillNode(private val source: InteractionSource, private val sh
         coroutineScope.launch {
             source.interactions.collect { interaction ->
                 when (interaction) {
-                    is PressInteraction.Press -> launch { press.animateTo(1f, tween(Tokens.Motion.dur0Ms, easing = JfMotion.Fluid)) }
+                    is PressInteraction.Press -> launch { press.animateTo(1f, moves.fillIn.spec()) }
                     // A quick tap is over before it was drawn: it shows whole, then fades.
                     is PressInteraction.Release -> launch {
                         press.snapTo(1f)
-                        press.animateTo(0f, tween(Tokens.Motion.dur2Ms, easing = JfMotion.Fluid))
+                        press.animateTo(0f, moves.fillOut.spec())
                     }
-                    is PressInteraction.Cancel -> launch { press.animateTo(0f, tween(Tokens.Motion.dur1Ms, easing = JfMotion.Fluid)) }
-                    is HoverInteraction.Enter -> launch { hover.animateTo(1f, tween(Tokens.Motion.dur1Ms, easing = JfMotion.Fluid)) }
-                    is HoverInteraction.Exit -> launch { hover.animateTo(0f, tween(Tokens.Motion.dur1Ms, easing = JfMotion.Fluid)) }
+                    is PressInteraction.Cancel -> launch { press.animateTo(0f, moves.tint.spec()) }
+                    is HoverInteraction.Enter -> launch { hover.animateTo(1f, moves.tint.spec()) }
+                    is HoverInteraction.Exit -> launch { hover.animateTo(0f, moves.tint.spec()) }
                 }
             }
         }

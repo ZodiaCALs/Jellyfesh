@@ -3,8 +3,10 @@ package org.jellyfesh.logic.opening
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import org.jellyfesh.logic.core.Animations
 import org.jellyfesh.logic.core.AppearancePref
 import org.jellyfesh.logic.core.Settings
+import org.jellyfesh.logic.motion.Movement
 import org.jellyfesh.logic.settings.AppIcon
 import org.jellyfesh.logic.settings.AppIcons
 
@@ -22,17 +24,25 @@ data class OpeningCopy(
     val reduceEffects: Boolean = false,
     /** Theme: light, dark or the system's, so the cover has the colours the app then has. */
     val appearance: AppearancePref = AppearancePref.System,
+    /** How much the app moves; the opening does not play with Off (ADR-0056 §5). */
+    val animations: Animations = Animations.Lively,
 ) {
-    constructor(settings: Settings) : this(settings.openingAnimation, settings.appIcon, settings.reduceEffects, settings.appearance)
+    constructor(settings: Settings) : this(settings.openingAnimation, settings.appIcon, settings.reduceEffects, settings.appearance, settings.animations)
+
+    /** What it shows at a start, where [systemNone] says that the system's animations are turned off: nothing at all, or how. */
+    fun movement(systemNone: Boolean): Movement? =
+        if (plays) Movement.of(animations, systemLess = false, systemNone, reduceEffects).takeIf { it != Movement.None } else null
 
     /** As strings, for the app's preferences. */
-    fun entries(): Map<String, String> = mapOf(PLAYS to plays.toString(), ICON to icon, REDUCES to reduceEffects.toString(), APPEARANCE to appearance.name)
+    fun entries(): Map<String, String> =
+        mapOf(PLAYS to plays.toString(), ICON to icon, REDUCES to reduceEffects.toString(), APPEARANCE to appearance.name, ANIMATIONS to animations.name)
 
     companion object {
         private const val PLAYS = "opening_animation"
         private const val ICON = "app_icon"
         private const val REDUCES = "reduce_effects"
         private const val APPEARANCE = "appearance"
+        private const val ANIMATIONS = "animations"
 
         /** The copy that [kept] holds; what it does not hold, or holds wrongly, is as without one. */
         fun of(kept: (String) -> String?): OpeningCopy {
@@ -42,6 +52,7 @@ data class OpeningCopy(
                 icon = kept(ICON) ?: none.icon,
                 reduceEffects = kept(REDUCES)?.toBooleanStrictOrNull() ?: none.reduceEffects,
                 appearance = AppearancePref.entries.firstOrNull { it.name == kept(APPEARANCE) } ?: none.appearance,
+                animations = Animations.entries.firstOrNull { it.name == kept(ANIMATIONS) } ?: none.animations,
             )
         }
 
@@ -95,9 +106,13 @@ class Opening {
     val run: StateFlow<OpeningRun?> = _run.asStateFlow()
     private var runs = 0
 
-    /** A cold start. [splash]: Android shows its splash screen with the icon's tile first, and says when it goes ([uncovered]). */
-    fun start(kept: OpeningCopy, reducesMotion: Boolean, splash: Boolean) {
-        if (kept.plays) begin(OpeningRun(++runs, kept.icon, still = reducesMotion || kept.reduceEffects, waits = splash, fromTile = splash))
+    /**
+     * A cold start; [systemNone]: the system's animations are turned off. [splash]: Android shows its splash screen with
+     * the icon's tile first, and says when it goes ([uncovered]).
+     */
+    fun start(kept: OpeningCopy, systemNone: Boolean, splash: Boolean) {
+        val movement = kept.movement(systemNone) ?: return
+        begin(OpeningRun(++runs, kept.icon, still = movement == Movement.Fades, waits = splash, fromTile = splash))
     }
 
     /** Over the window as it is: Opening Animation was turned on. */

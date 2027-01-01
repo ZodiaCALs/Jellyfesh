@@ -351,6 +351,14 @@
     <string name="app_icon_confirm">Change</string>
     <string name="opening_animation">Opening Animation</string>
     <string name="opening_animation_desc">The Jellyfesh icon draws itself when the app opens.</string>
+    <!-- Animations (v0.2.0, ADR-0056) -->
+    <string name="animations">Animations</string>
+    <string name="animations_lively">Lively</string>
+    <string name="animations_calm">Calm</string>
+    <string name="animations_off">Off</string>
+    <string name="animations_desc">Lively is springy, Calm is soft and short, and Off changes everything at once.</string>
+    <string name="animations_reduced">Reduce Motion and Transparency is on, so Jellyfesh only fades.</string>
+    <string name="animations_system_off">Your system has animations turned off, so everything changes at once.</string>
     <string name="icon_ice">Ice</string>
     <string name="icon_steel">Steel</string>
     <string name="icon_original">Original</string>

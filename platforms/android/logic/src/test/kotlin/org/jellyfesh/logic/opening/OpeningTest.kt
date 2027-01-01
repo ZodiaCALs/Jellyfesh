@@ -14,6 +14,7 @@ import kotlinx.serialization.json.float
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import org.jellyfesh.logic.core.Animations
 import org.jellyfesh.logic.core.AppearancePref
 import org.jellyfesh.logic.core.Settings
 import org.jellyfesh.logic.player.CubicBezier
@@ -151,9 +152,9 @@ class OpeningTest {
     @Test
     fun itPlaysAtAColdStartByWhatTheLastStartKept() {
         val opening = Opening()
-        opening.start(OpeningCopy(plays = false), reducesMotion = false, splash = false)
+        opening.start(OpeningCopy(plays = false), systemNone = false, splash = false)
         assertNull(opening.run.value)
-        opening.start(OpeningCopy(icon = "royal"), reducesMotion = false, splash = false)
+        opening.start(OpeningCopy(icon = "royal"), systemNone = false, splash = false)
         assertEquals(OpeningRun(1, "royal", still = false), opening.run.value)
         opening.skip()
         assertTrue(assertNotNull(opening.run.value).skipped)
@@ -163,17 +164,19 @@ class OpeningTest {
         opening.skip()
         opening.uncovered(tile = true)
         assertNull(opening.run.value)
-        // The system's Reduce Motion, or the app's own switch.
-        opening.start(OpeningCopy(), reducesMotion = true, splash = false)
-        assertTrue(assertNotNull(opening.run.value).still)
-        opening.start(OpeningCopy(reduceEffects = true), reducesMotion = false, splash = false)
+        // Android's Remove Animations is none at all, as Off is (ADR-0056); Reduce Motion and Transparency keeps the fade.
+        opening.start(OpeningCopy(), systemNone = true, splash = false)
+        assertNull(opening.run.value)
+        opening.start(OpeningCopy(animations = Animations.Off), systemNone = false, splash = false)
+        assertNull(opening.run.value)
+        opening.start(OpeningCopy(reduceEffects = true, animations = Animations.Calm), systemNone = false, splash = false)
         assertTrue(assertNotNull(opening.run.value).still)
     }
 
     @Test
     fun itWaitsUnderAndroidsSplashScreenAndStartsFromItsTile() {
         val opening = Opening()
-        opening.start(OpeningCopy(), reducesMotion = false, splash = true)
+        opening.start(OpeningCopy(), systemNone = false, splash = true)
         val under = assertNotNull(opening.run.value)
         assertTrue(under.waits && under.fromTile)
         opening.uncovered(tile = true)
@@ -184,7 +187,7 @@ class OpeningTest {
         opening.ended(under.id)
         assertEquals(seen, opening.run.value)
         // A splash screen without the icon (Jellyfesh was opened by another app): the tile fades in, as in every app.
-        opening.start(OpeningCopy(), reducesMotion = false, splash = true)
+        opening.start(OpeningCopy(), systemNone = false, splash = true)
         opening.uncovered(tile = false)
         assertFalse(assertNotNull(opening.run.value).fromTile)
         // Turned on in Settings: nothing lies over it.
@@ -195,8 +198,8 @@ class OpeningTest {
 
     @Test
     fun theCopyKeepsWhatTheNextStartNeeds() {
-        val kept = OpeningCopy(Settings(openingAnimation = false, appIcon = "sea-glass", reduceEffects = true, appearance = AppearancePref.Dark))
-        assertEquals(OpeningCopy(plays = false, icon = "sea-glass", reduceEffects = true, appearance = AppearancePref.Dark), kept)
+        val kept = OpeningCopy(Settings(openingAnimation = false, appIcon = "sea-glass", reduceEffects = true, appearance = AppearancePref.Dark, animations = Animations.Calm))
+        assertEquals(OpeningCopy(plays = false, icon = "sea-glass", reduceEffects = true, appearance = AppearancePref.Dark, animations = Animations.Calm), kept)
         assertEquals(kept, OpeningCopy.of(kept.entries()::get))
         assertEquals(OpeningCopy(), OpeningCopy.of { null })
         assertEquals(OpeningCopy(), OpeningCopy.of { "?" }.copy(icon = "automatic"))

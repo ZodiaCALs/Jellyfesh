@@ -1,11 +1,9 @@
 package org.jellyfesh.android.ui.components
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -13,7 +11,6 @@ import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -45,16 +42,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
-import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
@@ -79,6 +76,13 @@ import org.jellyfesh.android.images.rememberArtwork
 import org.jellyfesh.android.ui.LocalPointerCanHover
 import org.jellyfesh.android.ui.LocalWindowWidthDp
 import org.jellyfesh.android.ui.data.LocalGraph
+import org.jellyfesh.android.ui.motion.LocalFlights
+import org.jellyfesh.android.ui.motion.Opens
+import org.jellyfesh.android.ui.motion.Perch
+import org.jellyfesh.android.ui.motion.Pops
+import org.jellyfesh.android.ui.motion.perch
+import org.jellyfesh.android.ui.motion.rememberGlide
+import org.jellyfesh.android.ui.nav.LocalPageKey
 import org.jellyfesh.android.ui.nav.returnFocus
 import org.jellyfesh.android.ui.nav.returnFocusTitle
 import org.jellyfesh.android.ui.theme.BackButton
@@ -90,30 +94,33 @@ import org.jellyfesh.android.ui.theme.IconKind
 import org.jellyfesh.android.ui.theme.Jf
 import org.jellyfesh.android.ui.theme.JfButton
 import org.jellyfesh.android.ui.theme.JfIconButton
-import org.jellyfesh.android.ui.theme.JfMotion
+import org.jellyfesh.android.ui.theme.JfType
 import org.jellyfesh.android.ui.theme.LevelGlyph
 import org.jellyfesh.android.ui.theme.LocalGround
 import org.jellyfesh.android.ui.theme.LocalPlaybackRunning
 import org.jellyfesh.android.ui.theme.TouchTarget
-import org.jellyfesh.android.ui.theme.JfType
 import org.jellyfesh.android.ui.theme.jfShadow
+import org.jellyfesh.android.ui.theme.pressScale
+import org.jellyfesh.android.ui.theme.rounded
+import org.jellyfesh.android.ui.theme.spaced
 import org.jellyfesh.logic.format.Labels
 import org.jellyfesh.logic.format.TimeFormat
 import org.jellyfesh.logic.library.CardControls
 import org.jellyfesh.logic.library.SongRowLayout
 import org.jellyfesh.logic.library.SongRows
+import org.jellyfesh.logic.motion.Moves
+import org.jellyfesh.logic.motion.Turn
 import org.jellyfesh.logic.theme.Luminous
 import org.jellyfesh.tokens.Tokens
-import org.jellyfesh.android.ui.theme.rounded
-import org.jellyfesh.android.ui.theme.spaced
 
 /**
  * Artwork at [size]: the image once it has loaded off the main thread, else a placeholder tile
- * with the title's first letter on the accent's soft tint. Decorative: rows say what they are.
+ * with the title's first letter on the accent's soft tint. Decorative: rows say what they are. [want] is for
+ * one that is drawn larger than it is laid out: how many pixels wide.
  */
 @Composable
-fun ArtworkImage(key: ArtKey?, title: String, size: Dp, shape: Shape, modifier: Modifier = Modifier) {
-    val px = with(LocalDensity.current) { size.roundToPx() }
+fun ArtworkImage(key: ArtKey?, title: String, size: Dp, shape: Shape, modifier: Modifier = Modifier, want: Int? = null) {
+    val px = want ?: with(LocalDensity.current) { size.roundToPx() }
     val image = rememberArtwork(LocalGraph.current.images, key, px)
     ArtworkTile(image, title, shape, modifier.size(size))
 }
@@ -413,16 +420,22 @@ private fun RowName(text: String, go: (() -> Unit)?, modifier: Modifier = Modifi
  * It does what Add to Favourites and Remove from Favourites do, and its label names the song.
  */
 @Composable
-fun HeartButton(heart: RowHeart, title: String, modifier: Modifier = Modifier) {
-    val colors = Jf.colors
+fun HeartButton(heart: RowHeart, title: String, modifier: Modifier = Modifier, kind: IconKind = IconKind.Heart, ink: Color = Jf.colors.ink50) {
+    val accent = Jf.colors.accentText
+    // It pops where it was pressed; one the library says later is simply there.
+    var pressed by remember { mutableStateOf(false) }
     JfIconButton(
-        if (heart.on) R.drawable.ic_heart_filled else R.drawable.ic_heart,
+        R.drawable.ic_heart,
         stringResource(if (heart.on) R.string.heart_remove else R.string.heart_add, title),
-        heart.toggle,
+        {
+            pressed = true
+            heart.toggle()
+        },
         modifier,
-        IconKind.Heart,
-        tint = if (heart.on) colors.accentText else colors.ink50,
-    )
+        kind,
+    ) { size ->
+        Pops(heart.on, pressed) { on -> JfIcon(if (on) R.drawable.ic_heart_filled else R.drawable.ic_heart, if (on) accent else ink, size = size) }
+    }
 }
 
 /**
@@ -481,8 +494,8 @@ fun InitialTile(text: String, size: Dp = 44.dp, icon: Int? = null) {
 /**
  * An album card for grids and shelves (Luminous): square artwork with artwork.radius-grid (16)
  * and shadow-2, title and artist. Hovering with a mouse (desktop mode) or keyboard focus on the
- * card or a button in it lifts the cover 4 dp and shows a play button in its bottom start corner
- * ([onPlay]) and More in its top end corner; a press scales it to 97 % (after Apple
+ * card or a button in it lifts the cover and shows a play button in its bottom start corner
+ * ([onPlay]) and More in its top end corner; a press makes it a little smaller (after Apple
  * Music). Where nothing can hover (no mouse, touchpad or trackball), More shows at all times
  * ([CardControls]). A tap opens it; More, a long press or a right-click opens its menu ([onMenu]:
  * Play, Shuffle, Play Next, Play Last, Add to Playlist…, Go to Artist, Download and Open in
@@ -503,20 +516,20 @@ fun AlbumCard(
 ) {
     val colors = Jf.colors
     val menuLabel = stringResource(R.string.a11y_show_menu)
-    val reduce = Jf.effects.reduceMotion
+    val moves = Jf.effects.moves
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
-    val pressed by interaction.collectIsPressedAsState()
     // Focus on the card or on its play button or More: the buttons stay while keys move between them.
     var focusWithin by remember { mutableStateOf(false) }
     val raised = hovered || focusWithin
-    val lift by animateDpAsState(if (raised) 4.dp else 0.dp, JfMotion.fluid(Tokens.Motion.dur1Ms, reduce), label = "lift")
-    val press by animateFloatAsState(if (pressed) 0.97f else 1f, JfMotion.spring(Tokens.Motion.dur0Ms, reduce), label = "press")
     val keyboard = LocalInputModeManager.current.inputMode == InputMode.Keyboard
-    val showsMore = onMenu != null && CardControls.showsMore(raised, LocalPointerCanHover.current, keyboard)
-    val playAlpha by animateFloatAsState(if (onPlay != null && CardControls.showsPlay(raised)) 1f else 0f, JfMotion.fluid(Tokens.Motion.dur1Ms, reduce), label = "play")
-    val moreAlpha by animateFloatAsState(if (showsMore) 1f else 0f, JfMotion.fluid(Tokens.Motion.dur1Ms, reduce), label = "more")
+    val canHover = LocalPointerCanHover.current
+    val showsMore = onMenu != null && CardControls.showsMore(raised, canHover, keyboard)
     val coverShape = rounded(Tokens.Artwork.radiusGrid.dp)
+    // The cover grows out of its card into the page it opens (docs/ui.md, "Movement").
+    val flights = LocalFlights.current
+    val page = LocalPageKey.current
+    val perch = remember(page, returnKey) { if (page != null && returnKey != null) Perch(page, returnKey) else null }
     Column(
         modifier
             .returnFocus(returnKey)
@@ -530,50 +543,49 @@ fun AlbumCard(
                 role = Role.Button,
                 onLongClickLabel = menuLabel.takeIf { onMenu != null },
                 onLongClick = onMenu,
-                onClick = onClick,
+                onClick = {
+                    if (perch != null) flights?.press(perch)
+                    onClick()
+                },
             )
             .semantics(mergeDescendants = true) {}
             .padding(4.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Box(
-            Modifier
-                .graphicsLayer {
-                    translationY = -lift.toPx()
-                    scaleX = press
-                    scaleY = press
-                }
-                .jfShadow(if (raised) 3 else 2, coverShape),
-        ) {
-            ArtworkFill(art, title, coverShape, sizePx)
+        Box(Modifier.pressScale(interaction).raises(raised, moves).jfShadow(if (raised) 3 else 2, coverShape)) {
+            ArtworkFill(art, title, coverShape, sizePx, Modifier.perch(perch, art, title, Tokens.Artwork.radiusGrid.dp * Jf.look.cornerScale))
             // On a cover they have a surface of their own: the tint alone, for a third live layer would
             // break the glass budget, and it reads on any cover.
-            if (onPlay != null && playAlpha > 0f) {
-                JfIconButton(
-                    R.drawable.ic_play,
-                    stringResource(R.string.card_play, title),
-                    onPlay,
-                    Modifier.align(Alignment.BottomStart).padding(8.dp).graphicsLayer { alpha = playAlpha },
-                    IconKind.Bar,
-                    Ground.Page,
-                )
+            if (onPlay != null) {
+                Opens(CardControls.showsPlay(raised), moves.hoverButton, Modifier.align(Alignment.BottomStart).padding(8.dp)) {
+                    JfIconButton(R.drawable.ic_play, stringResource(R.string.card_play, title), onPlay, kind = IconKind.Bar, ground = Ground.Page)
+                }
             }
-            if (onMenu != null && moreAlpha > 0f) {
+            if (onMenu != null) {
+                val more = @Composable { JfIconButton(R.drawable.ic_more, stringResource(R.string.card_more, title), onMenu, kind = IconKind.Row, ground = Ground.Page) }
+                val corner = Modifier.align(Alignment.TopEnd).padding(8.dp)
                 // On touch screens it is always there to tap.
-                JfIconButton(
-                    R.drawable.ic_more,
-                    stringResource(R.string.card_more, title),
-                    onMenu,
-                    Modifier.align(Alignment.TopEnd).padding(8.dp).graphicsLayer { alpha = moreAlpha },
-                    IconKind.Row,
-                    Ground.Page,
-                )
+                if (canHover) Opens(showsMore, Turn(moves.fade, moves.fade), corner, content = more) else if (showsMore) Box(corner) { more() }
             }
         }
         Column(Modifier.padding(horizontal = 2.dp)) {
             JfText(title, style = JfType.listTitle, maxLines = 1)
             if (subtitle != null) JfText(subtitle, style = JfType.listSecondary, color = colors.ink70, maxLines = 1)
         }
+    }
+}
+
+/** A cover pointed at comes up a little and grows; only while it is, so a long list has no layer for it. */
+@Composable
+private fun Modifier.raises(raised: Boolean, moves: Moves): Modifier {
+    var ever by remember { mutableStateOf(false) }
+    if (raised) ever = true
+    if (!ever) return this
+    val up = rememberGlide(if (raised) 1f else 0f, moves.hover, from = 0f)
+    return graphicsLayer {
+        translationY = -moves.hoverLift.dp.toPx() * up.value
+        scaleX = 1f + (moves.hoverScale - 1f) * up.value
+        scaleY = scaleX
     }
 }
 

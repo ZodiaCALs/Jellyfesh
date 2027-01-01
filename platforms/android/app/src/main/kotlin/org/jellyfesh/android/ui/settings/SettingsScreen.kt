@@ -160,6 +160,10 @@ import org.jellyfesh.logic.core.NowPlayingBackground
 import org.jellyfesh.logic.theme.PanelMaterial
 import org.jellyfesh.tokens.Tokens
 import org.jellyfesh.android.ui.theme.rounded
+import androidx.compose.foundation.lazy.rememberLazyListState
+import org.jellyfesh.android.ui.motion.SectionRoom
+import org.jellyfesh.android.ui.motion.Sections
+import org.jellyfesh.android.ui.motion.follows
 
 /**
  * Settings, one page as on Jellyfesh Web (docs/ui.md, "Settings"; ADR-0023): its title, the
@@ -175,25 +179,34 @@ import org.jellyfesh.android.ui.theme.rounded
 fun SettingsScreen(section: SettingsSection, state: CoreState) {
     val nav = LocalNav.current
     if (section == SettingsSection.Appearance) UndoTrialWhenLeft(section, state.trial)
-    LazyColumn(Modifier.fillMaxSize().statusBarFade(), contentPadding = listPadding()) {
-        item(key = "title") {
-            val guide = rememberPluginGuide()
-            ScreenTitle(stringResource(R.string.settings_title), Modifier.windowInsetsPadding(WindowInsets.statusBars).readingWidth()) {
-                // Where the plugins are, their guide is a button away (ADR-0048).
-                if (section == SettingsSection.Sources || section == SettingsSection.Extensions) JfButton(stringResource(R.string.about_plugin_guide), guide::open)
+    Sections(
+        section,
+        SettingsSection.entries,
+        Modifier.fillMaxSize().statusBarFade(),
+        top = {
+            Column {
+                val guide = rememberPluginGuide()
+                ScreenTitle(stringResource(R.string.settings_title), Modifier.windowInsetsPadding(WindowInsets.statusBars).readingWidth()) {
+                    // Where the plugins are, their guide is a button away (ADR-0048).
+                    if (section == SettingsSection.Sources || section == SettingsSection.Extensions) JfButton(stringResource(R.string.about_plugin_guide), guide::open)
+                }
+                PillTabs(
+                    options = SettingsSection.entries,
+                    selected = section,
+                    label = { stringResource(sectionTitle(it)) },
+                    onSelect = nav::showSettingsSection,
+                    description = stringResource(R.string.settings_title),
+                    modifier = Modifier.readingWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
+                )
             }
+        },
+    ) { shown, here, top ->
+        val list = rememberLazyListState(0, top.startOffset)
+        top.follows(list, here)
+        LazyColumn(Modifier.fillMaxSize(), list, contentPadding = listPadding()) {
+            item(key = "top") { SectionRoom(top) }
+            SettingsLayout.groups(shown).forEach { group(it, state) }
         }
-        item(key = "sections") {
-            PillTabs(
-                options = SettingsSection.entries,
-                selected = section,
-                label = { stringResource(sectionTitle(it)) },
-                onSelect = nav::showSettingsSection,
-                description = stringResource(R.string.settings_title),
-                modifier = Modifier.readingWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
-            )
-        }
-        SettingsLayout.groups(section).forEach { group(it, state) }
     }
 }
 
@@ -257,7 +270,7 @@ private fun LazyListScope.group(group: SettingsGroup, state: CoreState) {
         SettingsGroup.NowPlayingBackdrop -> backdrop(state)
         SettingsGroup.Lyrics -> lyrics(state.settings)
         SettingsGroup.AppIcon -> item(key = "icon") { AppIconPicker(state.settings) }
-        SettingsGroup.Animations -> openingAnimation(state.settings)
+        SettingsGroup.Animations -> item(key = "animations") { AnimationsCard(state.settings) }
         SettingsGroup.Language -> item(key = "language") { LanguageCard() }
         SettingsGroup.Customize -> customize(state)
         SettingsGroup.MiniPlayer -> miniPlayer(state.settings)
@@ -747,26 +760,6 @@ private fun MiniPlayerPreview(layout: MiniPlayerLayout) {
             box(21f, 11.5f, 16f, 2.5f, 1.25f, SolidColor(colors.ink30))
             box(4f, 19.4f, 46f, 1.2f, 0.6f, SolidColor(colors.ink10))
             box(4f, 19.4f, 18f, 1.2f, 0.6f, SolidColor(colors.accent))
-        }
-    }
-}
-
-private fun LazyListScope.openingAnimation(settings: Settings) {
-    item(key = "opening-animation") {
-        val edit = rememberEdit(settings)
-        val opening = LocalGraph.current.opening
-        val still = Jf.effects.reduceMotion
-        SettingsCard(null) {
-            SettingRow(stringResource(R.string.opening_animation), description = stringResource(R.string.opening_animation_desc)) {
-                JfSwitch(
-                    settings.openingAnimation,
-                    { on ->
-                        edit { copy(openingAnimation = on) }
-                        // Turning it on plays it once over the window as it is.
-                        if (on) opening.play(settings.appIcon, still)
-                    },
-                )
-            }
         }
     }
 }

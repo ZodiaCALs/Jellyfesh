@@ -57,6 +57,10 @@ import org.jellyfesh.logic.nav.Sidebar
 import org.jellyfesh.logic.nav.SidebarPlace
 import org.jellyfesh.logic.settings.AppIcons
 import org.jellyfesh.tokens.Tokens
+import org.jellyfesh.android.ui.motion.MarkState
+import org.jellyfesh.android.ui.motion.marked
+import org.jellyfesh.android.ui.motion.marks
+import org.jellyfesh.android.ui.motion.rememberMark
 
 /** The sidebar column's width, its 12 dp margin included (Jellyfesh Web's 248 px). */
 val SidebarWidth = 248.dp
@@ -74,26 +78,30 @@ internal val PanelMargin = Tokens.Space.s3.dp
 @Composable
 fun SidebarPanel(selected: SidebarPlace, appIcon: String, onSelect: (SidebarPlace) -> Unit, modifier: Modifier = Modifier) {
     val openFiles = rememberOpenFiles()
+    // One mark for the list and the foot: it glides from the one to the other too.
+    val mark = rememberMark()
+    val scroll = rememberScrollState()
+    val marks = Modifier.marks(mark, Jf.colors.accentSoft, Tokens.Radius.rLg.dp * Jf.look.cornerScale) { scroll.value }
     GlassSurface(
         modifier.padding(start = PanelMargin, top = PanelMargin, bottom = PanelMargin),
         grade = GlassGrade.Mist,
         shape = rounded(Tokens.Radius.r2xl.dp),
         raised = true,
     ) {
-        Column(Modifier.fillMaxSize().padding(vertical = Tokens.Space.s5.dp, horizontal = Tokens.Space.s3.dp)) {
+        Column(Modifier.fillMaxSize().then(marks).padding(vertical = Tokens.Space.s5.dp, horizontal = Tokens.Space.s3.dp)) {
             Wordmark(appIcon)
             Column(
-                Modifier.weight(1f).verticalScroll(rememberScrollState()).selectableGroup(),
+                Modifier.weight(1f).verticalScroll(scroll).selectableGroup(),
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 Sidebar.groups(Jf.look).forEachIndexed { index, group ->
                     if (index > 0) PanelSeparator()
-                    group.forEach { place -> PlaceItem(place, place == selected) { onSelect(place) } }
+                    group.forEach { place -> PlaceItem(place, place == selected, mark) { onSelect(place) } }
                 }
             }
             Column(Modifier.padding(top = Tokens.Space.s2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 ActionItem(R.drawable.ic_file, stringResource(R.string.action_open_files), openFiles)
-                PlaceItem(SidebarPlace.Settings, selected == SidebarPlace.Settings) { onSelect(SidebarPlace.Settings) }
+                PlaceItem(SidebarPlace.Settings, selected == SidebarPlace.Settings, mark) { onSelect(SidebarPlace.Settings) }
             }
         }
     }
@@ -131,16 +139,16 @@ internal fun PanelSeparator() {
     Box(Modifier.fillMaxWidth().padding(horizontal = Tokens.Space.s3.dp, vertical = Tokens.Space.s2.dp).height(1.dp).background(Jf.colors.lineSoft))
 }
 
-/** A place: the chosen one on the accent's soft tint, in accent text. */
+/** A place: the chosen one on the accent's soft tint, which the panel draws ([mark]), in accent text. */
 @Composable
-private fun PlaceItem(place: SidebarPlace, chosen: Boolean, onClick: () -> Unit) {
+private fun PlaceItem(place: SidebarPlace, chosen: Boolean, mark: MarkState, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     PanelRow(
         placeIcon(place),
         stringResource(placeLabel(place)),
         chosen,
         interaction,
-        Modifier.selectable(chosen, interaction, indication = null, role = Role.Tab, onClick = onClick),
+        (if (chosen) Modifier.marked(mark, place) else Modifier).selectable(chosen, interaction, indication = null, role = Role.Tab, onClick = onClick),
     )
 }
 
@@ -159,7 +167,7 @@ private fun PanelRow(icon: Int, label: String, chosen: Boolean, interaction: Mut
     val pressed by interaction.collectIsPressedAsState()
     val hovered by interaction.collectIsHoveredAsState()
     val fill = when {
-        chosen -> colors.accentSoft
+        chosen -> Color.Transparent
         pressed -> colors.fillPress
         hovered -> colors[Tokens.Line.fillHover]
         else -> Color.Transparent

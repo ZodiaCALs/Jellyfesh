@@ -226,7 +226,7 @@ class AppGraph(private val app: Application) {
         if (startedWithWindow == null) {
             val cold = ResumeOnLaunch.startedWithWindow(processStartMs, uptimeMs)
             startedWithWindow = cold
-            if (cold) opening.start(openingCopy.value, DeviceEffects.systemReducesMotion(app), splash = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+            if (cold) opening.start(openingCopy.value, systemNone = DeviceEffects.animationsRemoved(app), splash = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
         }
         maybeResume()
     }

@@ -302,6 +302,14 @@
     <string name="app_icon_confirm">変更</string>
     <string name="opening_animation">オープニングアニメーション</string>
     <string name="opening_animation_desc">アプリを開くと、Jellyfesh のアイコンが描かれます。</string>
+    <!-- Animations (v0.2.0, ADR-0056) -->
+    <string name="animations">アニメーション</string>
+    <string name="animations_lively">軽快</string>
+    <string name="animations_calm">穏やか</string>
+    <string name="animations_off">オフ</string>
+    <string name="animations_desc">「軽快」は弾むように、「穏やか」は短くやわらかく動きます。「オフ」ではすべてがすぐに切り替わります。</string>
+    <string name="animations_reduced">「動きと透明度を減らす」がオンのため、Jellyfesh はフェードだけを使います。</string>
+    <string name="animations_system_off">システムでアニメーションがオフになっているため、すべてがすぐに切り替わります。</string>
     <string name="icon_ice">アイス</string>
     <string name="icon_steel">スチール</string>
     <string name="icon_original">オリジナル</string>

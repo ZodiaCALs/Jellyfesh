@@ -153,7 +153,7 @@ fun LyricsView(
     val rows = remember(doc, showTranslation, showRomanization) { LyricsLayout.rows(doc, showTranslation, showRomanization) }
     val timeline = lyrics.timeline?.takeIf { !it.isEmpty && doc.timing != Timing.Unsynced }
     val shown = remember(rows, timeline) { LyricsLayout.shown(rows, timeline) }
-    val reduce = effects.systemReducesMotion
+    val reduce = effects.reduceMotion
     val sweeping = timeline != null && playing && !reduce && doc.timing == Timing.Word
     TimeDemandEffect(timeline?.let { TimeDemand.Lyrics(it, sweeping) })
 

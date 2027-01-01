@@ -3,15 +3,6 @@ package org.jellyfesh.android.ui
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
-import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideIn
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -60,7 +51,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
@@ -114,14 +104,11 @@ import org.jellyfesh.android.ui.sources.SourcesScreen
 import org.jellyfesh.android.ui.theme.GlassBackdrop
 import org.jellyfesh.android.ui.theme.Jf
 import org.jellyfesh.android.ui.theme.JfEffects
-import org.jellyfesh.android.ui.theme.JfMotion
 import org.jellyfesh.android.ui.theme.JfTheme
 import org.jellyfesh.android.ui.theme.LocalPlaybackRunning
 import org.jellyfesh.android.ui.nav.FocusReturns
 import org.jellyfesh.android.ui.nav.LocalFocusReturns
-import org.jellyfesh.android.ui.nav.LocalPageKey
 import org.jellyfesh.android.ui.nav.LocalTouchExploration
-import org.jellyfesh.android.ui.nav.pageKey
 import org.jellyfesh.android.ui.theme.LocalPanelBackdrops
 import org.jellyfesh.android.ui.theme.MistyField
 import org.jellyfesh.android.ui.theme.PanelBackdrops
@@ -132,13 +119,22 @@ import org.jellyfesh.logic.player.MiniPlayerKind
 import org.jellyfesh.logic.player.NowPlayingLayouts
 import org.jellyfesh.logic.lyrics.LyricsBars
 import org.jellyfesh.logic.nav.Screen
-import org.jellyfesh.logic.nav.SwitchMotion
 import org.jellyfesh.logic.player.PlayerModel
 import org.jellyfesh.logic.seek.SeekGeometry
 import org.jellyfesh.logic.state.CoreState
 import org.jellyfesh.logic.theme.LookStyle
 import org.jellyfesh.logic.theme.AppearanceRule
 import org.jellyfesh.tokens.Tokens
+import org.jellyfesh.android.ui.motion.FlightLayer
+import org.jellyfesh.android.ui.motion.Flights
+import org.jellyfesh.android.ui.motion.LocalFlights
+import org.jellyfesh.android.ui.motion.LocalParts
+import org.jellyfesh.android.ui.motion.LocalSongSide
+import org.jellyfesh.android.ui.motion.Opens
+import org.jellyfesh.android.ui.motion.OpensState
+import org.jellyfesh.android.ui.motion.rememberParts
+import org.jellyfesh.logic.motion.Movement
+import org.jellyfesh.logic.motion.SongSides
 
 /** The UI: the theme from the core's slices, the screens, Now Playing and the overlays. */
 @Composable
@@ -151,25 +147,26 @@ fun AppRoot(graph: AppGraph, authRedirects: SharedFlow<String>) {
     val dark = AppearanceRule.isDark(appearance, isSystemInDarkTheme())
     // The system's "Remove animations", its blur and contrast settings and battery saver change
     // without telling the app: read them again whenever it comes back to the foreground.
-    var systemReducesMotion by remember { mutableStateOf(DeviceEffects.systemReducesMotion(context)) }
+    var animationsRemoved by remember { mutableStateOf(DeviceEffects.animationsRemoved(context)) }
     var systemChecks by remember { mutableIntStateOf(0) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            systemReducesMotion = DeviceEffects.systemReducesMotion(context)
+            animationsRemoved = DeviceEffects.animationsRemoved(context)
             systemChecks++
         }
     }
     val reduceEffects = state.settings.reduceEffects
+    val animations = if (state.ready) state.settings.animations else graph.openingCopy.value.animations
     val look = remember(state.look) { LookStyle(state.look) }
     // The look's glass scales the Transparency setting, which (with Reduce Transparency) still wins.
     val transparency = look.transparency(state.settings.transparency)
     val panelMaterial = state.settings.panelMaterial
-    val effects = remember(reduceEffects, systemReducesMotion, transparency, systemChecks, panelMaterial) {
+    val effects = remember(reduceEffects, animations, animationsRemoved, transparency, systemChecks, panelMaterial) {
         JfEffects(
             glassTier = DeviceEffects.glassTier(context, reduceEffects),
-            reduceMotion = systemReducesMotion || reduceEffects,
-            systemReducesMotion = systemReducesMotion,
+            // Android has one switch for it, "Remove animations", and that is none at all.
+            movement = Movement.of(animations, systemLess = false, systemNone = animationsRemoved, reduce = reduceEffects),
             transparency = transparency,
             panelMaterial = panelMaterial,
         )
@@ -248,7 +245,12 @@ private fun MainUi(graph: AppGraph, state: CoreState, overlays: Overlays) {
         }
     }
     val navState by graph.nav.collectAsStateWithLifecycle()
-    val reduce = Jf.effects.reduceMotion
+    val moves = Jf.effects.moves
+    // The covers that fly from a card into its page, and from the player into Now Playing.
+    val flights = remember { Flights() }
+    val nowPlaying = remember { OpensState(navState.nowPlayingOpen) }
+    val songs = remember { SongSides() }
+    val songSide = songs.follow(state.nowPlaying?.uid, state.queue)
     val hasPlayer = PlayerModel.track(state) != null
     // Show Lyrics Bar: the line being sung above the player, while the song playing here has timed lyrics.
     val lyricsBar = hasPlayer && LyricsBars.shows(state.settings.showLyricsBar, state.currentLyrics, PlayerModel.isRemote(state))
@@ -283,7 +285,12 @@ private fun MainUi(graph: AppGraph, state: CoreState, overlays: Overlays) {
     }
     // A CSV import's progress and result (v0.0.10).
     org.jellyfesh.android.ui.library.PlaylistImportSheets()
-    val rise = with(LocalDensity.current) { SwitchMotion.PAGE_RISE_DP.dp.roundToPx() }
+    val saveable = rememberSaveableStateHolder()
+    val opened = remember { booleanArrayOf(navState.nowPlayingOpen) }
+    if (opened[0] != navState.nowPlayingOpen) {
+        opened[0] = navState.nowPlayingOpen
+        flights.stage(navState.nowPlayingOpen, flies = moves.flight != null)
+    }
     CompositionLocalProvider(
         LocalNav provides nav,
         LocalPlaybackRunning provides (PlayerModel.isPlaying(state.playback.status) && !PlayerModel.isRemote(state)),
@@ -291,9 +298,10 @@ private fun MainUi(graph: AppGraph, state: CoreState, overlays: Overlays) {
         LocalFocusReturns provides returns,
         LocalTouchExploration provides touchExploration,
         LocalSearchQuery provides searchQuery,
+        LocalPageStates provides saveable,
+        LocalFlights provides flights,
+        LocalSongSide provides songSide,
     ) {
-        BackHandler(enabled = navState.canGoBack && !overlays.isOpen) { nav.back() }
-        val saveable = rememberSaveableStateHolder()
         // Android 17: Local Network access before connecting to a source on the home network;
         // Android 8 and 9: storage access before the first download (ADR-0025 §2).
         ProvideLocalNetwork(state.sources.plugins) { ProvideDownloadGate {
@@ -307,8 +315,8 @@ private fun MainUi(graph: AppGraph, state: CoreState, overlays: Overlays) {
                 val wide = SeekGeometry.usesPlayerBar(windowWidth)
                 // The look's player style (ADR-0020): v0.0.6's Bar unless an appearance plugin chose another.
                 val playerKind = NowPlayingLayouts.miniPlayer(Jf.look.miniPlayer, wide)
-                // The bar floats over every page, Settings included, and hides only under Now Playing.
-                val showsPlayer = hasPlayer && !navState.nowPlayingOpen
+                // The bar floats over every page, Settings included, and goes once Now Playing covers it.
+                val showsPlayer = !(navState.nowPlayingOpen && nowPlaying.rests)
                 // The pages keep the bar's room while something plays, Now Playing open or not, so
                 // opening and closing it lays nothing out again under it (ADR-0045).
                 val chromeHeight: Dp = chromeHeight(
@@ -350,25 +358,10 @@ private fun MainUi(graph: AppGraph, state: CoreState, overlays: Overlays) {
                                     LocalWindowWidthDp provides windowWidth,
                                     LocalPlacesAt provides places,
                                 ) {
-                                    // Pages fade in and rise 8 dp (switching.page-in, Fluid; ADR-0045); going back
-                                    // fades (switching.page-back); the page left fades out as quickly, so the two
-                                    // overlap briefly. Under reduced motion both are a fade of at most dur-1.
-                                    // Settings' sections change in place.
-                                    AnimatedContent(
-                                        targetState = Triple(navState.tab, navState.screen, navState.stack.size),
-                                        contentKey = { (tab, screen, depth) -> Triple(tab, if (screen is Screen.Settings) SETTINGS_PAGE else screen, depth) },
-                                        transitionSpec = {
-                                            val back = targetState.first == initialState.first && targetState.third < initialState.third
-                                            val inMs = SwitchMotion.pageMs(back, reduce)
-                                            val outMs = SwitchMotion.pageMs(back = true, reduceMotion = reduce)
-                                            when {
-                                                reduce -> fadeIn(JfMotion.fade(inMs, true)) togetherWith fadeOut(JfMotion.fadeOut(outMs, true))
-                                                back -> fadeIn(JfMotion.fluid(inMs, false)) togetherWith fadeOut(JfMotion.exit(outMs, false))
-                                                else -> (fadeIn(JfMotion.fluid(inMs, false)) + slideIn(JfMotion.fluid(inMs, false)) { IntOffset(0, rise) }) togetherWith
-                                                    fadeOut(JfMotion.exit(outMs, false))
-                                            }
-                                        },
-                                        label = "screen",
+                                    Pages(
+                                        navState,
+                                        phone = !wideLayout,
+                                        back = navState.canGoBack && !navState.nowPlayingOpen && !overlays.isOpen,
                                         // The content fades out just above the floating chrome (Luminous), and
                                         // in a wide window its sides follow the web's fluid gutter.
                                         modifier = Modifier
@@ -380,14 +373,10 @@ private fun MainUi(graph: AppGraph, state: CoreState, overlays: Overlays) {
                                                     Modifier
                                                 },
                                             ),
-                                    ) { (tab, target, _) ->
-                                        val page = pageKey(tab, target)
-                                        saveable.SaveableStateProvider(page) {
-                                            CompositionLocalProvider(LocalPageKey provides page) {
-                                                ScreenContent(target, state)
-                                            }
-                                            LaunchedEffect(page) { returns.restore(page) }
-                                        }
+                                    ) { page ->
+                                        val screen = page.screen
+                                        // A phone's Library has its sections in one page, each with a state of its own.
+                                        if (screen is Screen.Library && !wideLayout) LibraryScreen(screen.section, state) else Page(page.tab, screen) { ScreenContent(screen, state) }
                                     }
                                 }
                                 TrialBar(
@@ -402,7 +391,8 @@ private fun MainUi(graph: AppGraph, state: CoreState, overlays: Overlays) {
                                     tab = navState.tab,
                                     kind = playerKind,
                                     tabs = !wideLayout,
-                                    player = showsPlayer,
+                                    player = hasPlayer,
+                                    covered = !showsPlayer,
                                     onSelect = nav::select,
                                     lyricsBar = lyricsBar,
                                     sides = if (wideLayout) gutter(windowWidth) else null,
@@ -413,21 +403,19 @@ private fun MainUi(graph: AppGraph, state: CoreState, overlays: Overlays) {
                         }
                     }
                 }
-                AnimatedVisibility(
-                    visible = navState.nowPlayingOpen,
-                    enter = slideInVertically(JfMotion.fluid(JfMotion.OPEN_NOW_PLAYING_MS, reduce)) { it / 6 } +
-                        fadeIn(JfMotion.fade(JfMotion.OPEN_NOW_PLAYING_MS, reduce)),
-                    exit = slideOutVertically(JfMotion.exit(JfMotion.CLOSE_NOW_PLAYING_MS, reduce)) { it / 6 } +
-                        fadeOut(JfMotion.fadeOut(JfMotion.CLOSE_NOW_PLAYING_MS, reduce)),
-                ) {
+                NowPlayingBack(navState.nowPlayingOpen && !overlays.isOpen, nowPlaying)
+                Opens(navState.nowPlayingOpen, moves.nowPlaying, state = nowPlaying) {
                     Coverable(overlays.isOpen) {
                         Box(Modifier.fillMaxSize().then(if (overlays.isOpen) Modifier.clearAndSetSemantics {} else Modifier)) {
-                            CompositionLocalProvider(LocalWindowWidthDp provides windowWidth) {
+                            // Its names, its controls and its pane rise one after another as it opens.
+                            val parts = rememberParts(opens = remember { !nowPlaying.rests })
+                            CompositionLocalProvider(LocalWindowWidthDp provides windowWidth, LocalParts provides parts) {
                                 NowPlayingScreen(state, onClose = nav::closeNowPlaying, requestedPanel = navState.nowPlayingPanel)
                             }
                         }
                     }
                 }
+                FlightLayer(flights, staged = true)
                 OverlayHost(overlays, bottomInset = if (navState.nowPlayingOpen) 0.dp else chromeHeight + trialBar)
             }
         }
@@ -451,9 +439,6 @@ private fun rememberTouchExploration(): Boolean {
 
 /** Between a sheet that closed and the guide that opens by itself after it. */
 private const val GUIDE_PAUSE_MS = 400L
-
-/** Settings' page, whatever section it shows: changing sections is no page change. */
-private object SETTINGS_PAGE
 
 /** Jellyfesh Web's fluid gutter beside the sidebar: 4 % of the window, from 18 to 32 dp. */
 private fun gutter(windowWidthDp: Float): Dp =

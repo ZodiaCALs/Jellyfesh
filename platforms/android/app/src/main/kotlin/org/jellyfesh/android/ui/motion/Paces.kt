@@ -84,6 +84,9 @@ internal class Glide(initial: Float, private val rest: Float = REST_SHARE) {
         private set
     private var job: Job? = null
 
+    /** Whether it is on its way. Not followed: what draws follows [value]. */
+    val running: Boolean get() = job?.isActive == true
+
     /** At [to], now. */
     fun set(to: Float) {
         job?.cancel()
@@ -113,11 +116,11 @@ internal class Glide(initial: Float, private val rest: Float = REST_SHARE) {
     }
 }
 
-/** A value that follows [target] at [pace], for reading while drawing. */
+/** A value that follows [target] at [pace], for reading while drawing. It is there at first, or comes [from] elsewhere. */
 @Composable
-internal fun rememberGlide(target: Float, pace: Pace, rest: Float = REST_SHARE): Glide {
+internal fun rememberGlide(target: Float, pace: Pace, rest: Float = REST_SHARE, from: Float = target): Glide {
     val scope = rememberCoroutineScope()
-    val glide = remember { Glide(target, rest) }
+    val glide = remember { Glide(from, rest) }
     LaunchedEffect(target) { if (glide.goal != target) glide.go(scope, target, pace) }
     return glide
 }

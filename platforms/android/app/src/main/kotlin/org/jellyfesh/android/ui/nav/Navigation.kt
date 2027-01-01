@@ -118,6 +118,17 @@ import org.jellyfesh.logic.state.CoreState
 import org.jellyfesh.logic.time.TimeDemand
 import org.jellyfesh.tokens.Tokens
 import org.jellyfesh.android.ui.theme.rounded
+import org.jellyfesh.android.ui.motion.marked
+import org.jellyfesh.android.ui.motion.marks
+import org.jellyfesh.android.ui.motion.rememberMark
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.shape.RoundedCornerShape
+import org.jellyfesh.android.ui.motion.LocalSongSide
+import org.jellyfesh.android.ui.motion.Opens
+import org.jellyfesh.android.ui.motion.Perch
+import org.jellyfesh.android.ui.motion.Switch
+import org.jellyfesh.android.ui.motion.perch
+import org.jellyfesh.logic.motion.Turn
 
 /** Moves through :logic's [Navigator] over the app's navigation state. Main thread. */
 @Stable
@@ -225,10 +236,11 @@ fun chromeHeight(tabs: Boolean, player: MiniPlayerKind?, lyricsBar: Dp? = null):
 
 /**
  * The floating chrome at the bottom of every page (Luminous; ADR-0023 §2): the bar (when something
- * plays and Now Playing is closed, [player]: the full bar from 900 dp, else the capsule) above the
+ * plays, [player]: the full bar from 900 dp, else the capsule) above the
  * phone layout's tab bar capsule ([tabs]), each a floating Veil glass layer: the two live blur
  * layers Android's budget allows (Tokens.GlassBudget.liveLayersMobile). Beside the sidebar there
- * is no tab bar, and the bar keeps the page's gutter ([sides]).
+ * is no tab bar, and the bar keeps the page's gutter ([sides]). The bar comes up from below the window's edge with
+ * the first song and goes back there when the queue ends; while Now Playing has it all [covered] it is not there.
  */
 @Composable
 fun BottomChrome(
@@ -240,9 +252,14 @@ fun BottomChrome(
     modifier: Modifier = Modifier,
     tabs: Boolean = true,
     player: Boolean = true,
+    covered: Boolean = false,
     lyricsBar: Boolean = false,
     sides: Dp? = null,
 ) {
+    // What it showed last, for the way down.
+    val last = remember { arrayOf(state) }
+    if (PlayerModel.track(state) != null) last[0] = state
+    val below = (if (tabs) ChromeBottom + TabBarHeight + ChromeGap else DockBottom) + playerHeight(kind) + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     Column(
         modifier
             .fillMaxWidth()
@@ -251,15 +268,19 @@ fun BottomChrome(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(ChromeGap),
     ) {
-        if (player && PlayerModel.track(state) != null) {
-            // The line being sung above the capsule (Show Lyrics Bar); the full bar shows it under the title.
-            if (lyricsBar && kind != MiniPlayerKind.Bar) LyricsBarStrip(state, { onOpenNowPlaying(NowPlayingPanel.Lyrics) }, Modifier.widthIn(max = CapsuleMaxWidth))
-            // The look's style: the full bar (from 900 dp), the capsule, or a floating capsule.
-            when (kind) {
-                MiniPlayerKind.Bar -> PlayerBar(state, onOpenNowPlaying, Modifier.widthIn(max = BarMaxWidth), lyricsLine = lyricsBar)
-                MiniPlayerKind.Mini -> MiniPlayer(state, { onOpenNowPlaying(null) }, Modifier.widthIn(max = CapsuleMaxWidth))
-                MiniPlayerKind.Floating -> Box(Modifier.fillMaxWidth().widthIn(max = CapsuleMaxWidth), contentAlignment = Alignment.CenterEnd) {
-                    MiniPlayer(state, { onOpenNowPlaying(null) }, Modifier.widthIn(max = FloatingPlayerWidth), floating = true)
+        Opens(player, Jf.effects.moves.player(below.value)) {
+            if (covered) return@Opens
+            val shown = last[0]
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(ChromeGap)) {
+                // The line being sung above the capsule (Show Lyrics Bar); the full bar shows it under the title.
+                if (lyricsBar && kind != MiniPlayerKind.Bar) LyricsBarStrip(shown, { onOpenNowPlaying(NowPlayingPanel.Lyrics) }, Modifier.widthIn(max = CapsuleMaxWidth))
+                // The look's style: the full bar (from 900 dp), the capsule, or a floating capsule.
+                when (kind) {
+                    MiniPlayerKind.Bar -> PlayerBar(shown, onOpenNowPlaying, Modifier.widthIn(max = BarMaxWidth), lyricsLine = lyricsBar)
+                    MiniPlayerKind.Mini -> MiniPlayer(shown, { onOpenNowPlaying(null) }, Modifier.widthIn(max = CapsuleMaxWidth))
+                    MiniPlayerKind.Floating -> Box(Modifier.fillMaxWidth().widthIn(max = CapsuleMaxWidth), contentAlignment = Alignment.CenterEnd) {
+                        MiniPlayer(shown, { onOpenNowPlaying(null) }, Modifier.widthIn(max = FloatingPlayerWidth), floating = true)
+                    }
                 }
             }
         }
@@ -267,10 +288,11 @@ fun BottomChrome(
     }
 }
 
-/** The tab bar: a floating Veil capsule, each tab's glyph in a pill that takes the accent's soft tint when chosen. */
+/** The tab bar: a floating Veil capsule, each tab's glyph in its middle, the chosen one's on a pill of the accent's soft tint. */
 @Composable
 private fun TabBar(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier) {
     val colors = Jf.colors
+    val mark = rememberMark()
     GlassSurface(
         modifier.fillMaxWidth().height(TabBarHeight),
         grade = GlassGrade.Veil,
@@ -280,6 +302,7 @@ private fun TabBar(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = 
         Row(
             Modifier
                 .fillMaxSize()
+                .marks(mark, colors.accentSoft)
                 .padding(horizontal = 6.dp)
                 .selectableGroup(),
             horizontalArrangement = Arrangement.SpaceEvenly,
@@ -300,10 +323,7 @@ private fun TabBar(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = 
                     // The Mac's tab: the glyph in a capsule (whatever the look's corners), its name
                     // 11 sp semibold.
                     Box(
-                        Modifier
-                            .size(width = 54.dp, height = 30.dp)
-                            .focusRing(interaction)
-                            .background(if (isSelected) colors.accentSoft else Color.Transparent, CircleShape),
+                        Modifier.size(width = 54.dp, height = 30.dp).focusRing(interaction).then(if (isSelected) Modifier.marked(mark, tab) else Modifier),
                         contentAlignment = Alignment.Center,
                     ) {
                         JfIcon(tabIcon(tab), if (isSelected) colors.accentText else colors.ink70, size = 21.dp)
@@ -333,6 +353,20 @@ private fun tabIcon(tab: Tab): Int = when (tab) {
     Tab.ForYou -> R.drawable.ic_sparkle
 }
 
+/** The song that plays, in the place of the one before it: it comes from the side it was on ([turn]). */
+@Composable
+internal fun SongSwitch(track: PlayerTrack, turn: Turn, modifier: Modifier = Modifier, alignment: Alignment = Alignment.CenterStart, content: @Composable (PlayerTrack) -> Unit) {
+    Switch(track, { _, _ -> turn }, modifier, key = { it.key }, alignment = alignment, content = content)
+}
+
+/** The player's artwork, out of which Now Playing's grows. */
+@Composable
+private fun PlayerCover(track: PlayerTrack, size: Dp, radius: Dp) {
+    val art = ArtKey.of(track.artwork)
+    val perch = remember { Perch(Perch.PLAYER, Perch.OWN) }
+    ArtworkImage(art, track.title, size, RoundedCornerShape(radius), Modifier.perch(perch, art, track.title, radius))
+}
+
 /**
  * The line under the title in the mini-player and the player bar: "Playing on {Device}" while a
  * remote session names its device, else `Artist · Album`.
@@ -355,6 +389,7 @@ fun MiniPlayer(state: CoreState, onOpen: () -> Unit, modifier: Modifier = Modifi
     val remote = RemoteModel.session(state)
     val graph = LocalGraph.current
     val colors = Jf.colors
+    val moves = Jf.effects.moves
     val time = LocalPlaybackTime.current
     val status = PlayerModel.status(state)
     val playing = PlayerModel.isPlaying(status)
@@ -411,11 +446,17 @@ fun MiniPlayer(state: CoreState, onOpen: () -> Unit, modifier: Modifier = Modifi
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            ArtworkImage(ArtKey.of(track.artwork), track.title, if (floating) 36.dp else 44.dp, CircleShape)
-            Column(Modifier.weight(1f)) {
-                JfText(track.title, style = JfType.listTitle.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), maxLines = 1)
-                if (subtitle != null && !floating) JfText(subtitle, style = JfType.listSecondary, color = colors.ink70, maxLines = 1)
-                remote?.error?.let { JfText(it, style = JfType.listSecondary.copy(fontSize = 11.sp), color = colors.ink70, maxLines = 1) }
+            val side = LocalSongSide.current
+            SongSwitch(track, moves.barSong(side)) { song -> PlayerCover(song, if (floating) 36.dp else 44.dp, if (floating) 18.dp else 22.dp) }
+            SongSwitch(track, moves.names(side), Modifier.weight(1f)) { song ->
+                // Only the song that plays has a device and an error.
+                val here = song.key == track.key
+                Column {
+                    JfText(song.title, style = JfType.listTitle.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), maxLines = 1)
+                    val second = if (here) subtitle else song.subtitle
+                    if (second != null && !floating) JfText(second, style = JfType.listSecondary, color = colors.ink70, maxLines = 1)
+                    if (here) remote?.error?.let { JfText(it, style = JfType.listSecondary.copy(fontSize = 11.sp), color = colors.ink70, maxLines = 1) }
+                }
             }
             // The rows' heart, between the title and play (v0.0.10).
             track.local?.let { HeartButton(rememberHeart(it.track), track.title) }
@@ -445,6 +486,7 @@ fun PlayerBar(state: CoreState, onOpen: (NowPlayingPanel?) -> Unit, modifier: Mo
     val remote = RemoteModel.session(state)
     val graph = LocalGraph.current
     val colors = Jf.colors
+    val moves = Jf.effects.moves
     val status = PlayerModel.status(state)
     val playing = PlayerModel.isPlaying(status)
     val shuffle = PlayerModel.shuffle(state)
@@ -479,18 +521,23 @@ fun PlayerBar(state: CoreState, onOpen: (NowPlayingPanel?) -> Unit, modifier: Mo
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(Tokens.Space.s3.dp),
                         ) {
-                            ArtworkImage(ArtKey.of(track.artwork), track.title, 56.dp, rounded(Tokens.Radius.rLg.dp))
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                JfText(track.title, style = JfType.listTitle.copy(fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), maxLines = 1)
-                                val secondStyle = JfType.listSecondary.copy(fontSize = 12.5.sp)
-                                when {
-                                    // The lyrics bar's line: the links are in More (Go to Album, Go to Artist).
-                                    lyricsLine && remote == null -> BarLyricsLine(state)
-                                    // The artist and the album open their pages and leave Now Playing closed.
-                                    links && target != null -> SongNamesLine(rememberNames(actions, target), links = true, style = secondStyle)
-                                    else -> {
-                                        playerSecondLine(track, remote)?.let { JfText(it, style = secondStyle, color = colors.ink70, maxLines = 1) }
-                                        remote?.error?.let { JfText(it, style = JfType.listSecondary.copy(fontSize = 11.sp), color = colors.ink70, maxLines = 1) }
+                            val side = LocalSongSide.current
+                            SongSwitch(track, moves.barSong(side)) { song -> PlayerCover(song, 56.dp, Tokens.Radius.rLg.dp * Jf.look.cornerScale) }
+                            SongSwitch(track, moves.names(side), Modifier.weight(1f)) { song ->
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    JfText(song.title, style = JfType.listTitle.copy(fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), maxLines = 1)
+                                    val secondStyle = JfType.listSecondary.copy(fontSize = 12.5.sp)
+                                    when {
+                                        // The song on its way out: its names alone.
+                                        song.key != track.key -> song.subtitle?.let { JfText(it, style = secondStyle, color = colors.ink70, maxLines = 1) }
+                                        // The lyrics bar's line: the links are in More (Go to Album, Go to Artist).
+                                        lyricsLine && remote == null -> BarLyricsLine(state)
+                                        // The artist and the album open their pages and leave Now Playing closed.
+                                        links && target != null -> SongNamesLine(rememberNames(actions, target), links = true, style = secondStyle)
+                                        else -> {
+                                            playerSecondLine(track, remote)?.let { JfText(it, style = secondStyle, color = colors.ink70, maxLines = 1) }
+                                            remote?.error?.let { JfText(it, style = JfType.listSecondary.copy(fontSize = 11.sp), color = colors.ink70, maxLines = 1) }
+                                        }
                                     }
                                 }
                             }

@@ -2,7 +2,6 @@ package org.jellyfesh.android.ui.theme
 
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -13,11 +12,12 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -52,12 +52,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -65,13 +67,19 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.node.LayoutModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.invalidatePlacement
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
@@ -81,23 +89,31 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import org.jellyfesh.android.R
 import org.jellyfesh.android.ui.components.JfIcon
 import org.jellyfesh.android.ui.components.JfText
 import org.jellyfesh.android.ui.components.passedByWhileCovered
+import org.jellyfesh.android.ui.motion.Glide
+import org.jellyfesh.android.ui.motion.Pops
+import org.jellyfesh.android.ui.motion.REST_DP
+import org.jellyfesh.android.ui.motion.rememberGlide
+import org.jellyfesh.logic.motion.Moves
 import org.jellyfesh.logic.seek.SeekGeometry
 import org.jellyfesh.logic.seek.SeekKey
 import org.jellyfesh.tokens.Tokens
-import kotlin.math.roundToInt
 
 // Control style D as built in v0.0.4 (docs/design-controls.md, "v0.0.4: the controls as built"): a
 // straight seek line with inline times (Media Player's ringed thumb with a mouse), the volume in its
 // style, the switch, the sliders and the text field, and what every control shares: the press and the
-// focus ring. The buttons are in Buttons.kt. Touch targets are at least 48 dp (PLT-09); presses scale
-// to 92 % with the Spring curve; the focus ring is Misty's (2 dp field, 4 dp accent).
+// focus ring. The buttons are in Buttons.kt. Touch targets are at least 48 dp (PLT-09); the focus ring is
+// Misty's (2 dp field, 4 dp accent).
 
 /** The minimum touch target on Android (Misty PLT-09). */
 val TouchTarget: Dp = 48.dp
@@ -106,22 +122,75 @@ val TouchTarget: Dp = 48.dp
 const val DISABLED_ALPHA = 0.4f
 
 /**
- * Scales a control to 92 % while pressed (Spring, dur-0); instant under reduced motion. With an [alpha]
- * under 1 it is faded as well (a disabled button), in the same layer.
+ * Makes a control a little smaller while it is held down (docs/ui.md, "Movement"). With an [alpha] under 1 it is faded
+ * as well (a disabled button), in the same layer.
  */
 @Composable
-fun Modifier.pressScale(interaction: MutableInteractionSource, pressedScale: Float = 0.92f, alpha: Float = 1f): Modifier {
-    val pressed by interaction.collectIsPressedAsState()
-    val reduce = Jf.effects.reduceMotion
-    val scale by animateFloatAsState(
-        if (pressed) pressedScale else 1f,
-        JfMotion.spring(Tokens.Motion.dur0Ms, reduce),
-        label = "press",
-    )
-    return graphicsLayer {
-        scaleX = scale
-        scaleY = scale
+fun Modifier.pressScale(interaction: InteractionSource, alpha: Float = 1f): Modifier = this then PressElement(interaction, Jf.effects.moves, alpha)
+
+private data class PressElement(val source: InteractionSource, val moves: Moves, val alpha: Float) : ModifierNodeElement<PressNode>() {
+    override fun create() = PressNode(source, moves, alpha)
+
+    override fun update(node: PressNode) = node.become(source, moves, alpha)
+}
+
+/** One layer and one listener: a press composes nothing, and a list's many buttons cost it little. */
+private class PressNode(private var source: InteractionSource, private var moves: Moves, private var alpha: Float) : Modifier.Node(), LayoutModifierNode {
+    private val held = Glide(1f)
+    private var listening: Job? = null
+    private val layer: GraphicsLayerScope.() -> Unit = {
+        scaleX = held.value
+        scaleY = held.value
+        alpha = this@PressNode.alpha
+    }
+
+    override fun onAttach() = listen()
+
+    override fun onDetach() {
+        listening = null
+        held.set(1f)
+    }
+
+    fun become(source: InteractionSource, moves: Moves, alpha: Float) {
+        val other = source !== this.source
+        val faded = alpha != this.alpha
+        this.source = source
+        this.moves = moves
         this.alpha = alpha
+        if (other && isAttached) listen()
+        if (faded && isAttached) invalidatePlacement()
+    }
+
+    private fun listen() {
+        listening?.cancel()
+        listening = coroutineScope.launch {
+            var presses = 0
+            source.interactions.collect { interaction ->
+                when (interaction) {
+                    is PressInteraction.Press -> if (presses++ == 0) held.go(coroutineScope, moves.pressScale, moves.press)
+                    is PressInteraction.Release -> if (--presses <= 0) {
+                        presses = 0
+                        // A quick tap is over before it was drawn: it goes down whole, then back.
+                        if (held.goal == 1f || held.value > (1f + moves.pressScale) / 2f) {
+                            held.go(coroutineScope, moves.pressScale, moves.press) { back() }
+                        } else {
+                            back()
+                        }
+                    }
+                    is PressInteraction.Cancel -> if (--presses <= 0) {
+                        presses = 0
+                        back()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun back() = held.go(coroutineScope, 1f, moves.pressBack)
+
+    override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
+        val placeable = measurable.measure(constraints)
+        return layout(placeable.width, placeable.height) { placeable.placeWithLayer(0, 0, layerBlock = layer) }
     }
 }
 
@@ -178,7 +247,7 @@ fun SeekBar(
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val colors = Jf.colors
-    val reduce = Jf.effects.reduceMotion
+    val moves = Jf.effects.moves
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
@@ -188,8 +257,8 @@ fun SeekBar(
     // Fingers get the touch variant.
     val touch = SeekGeometry.touchLook(hovered, keyboard = LocalInputModeManager.current.inputMode == InputMode.Keyboard)
     val state = SeekGeometry.state(dragging, hovered, focused)
-    val thickness by animateFloatAsState(SeekGeometry.thickness(state, touch), JfMotion.fluid(Tokens.Motion.dur1Ms, reduce), label = "track")
-    val thumb by animateFloatAsState(if (SeekGeometry.showsThumb(state, touch) && enabled) 1f else 0f, JfMotion.fluid(Tokens.Motion.dur1Ms, reduce), label = "thumb")
+    val thickness = rememberGlide(SeekGeometry.thickness(state, touch), moves.swell, REST_DP)
+    val thumb = rememberGlide(if (SeekGeometry.showsThumb(state, touch) && enabled) 1f else 0f, moves.swell)
     val played = colors.ink90
     val ring = colors.glassEdge
     val currentFraction by rememberUpdatedState(fraction)
@@ -247,10 +316,10 @@ fun SeekBar(
         ) {
             Canvas(Modifier.fillMaxWidth().height(24.dp)) {
                 val f = currentFraction().coerceIn(0f, 1f)
-                drawSeekLine(f, thickness.dp.toPx(), SeekGeometry.inset(touch).dp.toPx(), rtl, played, rest)
-                if (thumb > 0f) {
+                drawSeekLine(f, thickness.value.dp.toPx(), SeekGeometry.inset(touch).dp.toPx(), rtl, played, rest)
+                if (thumb.value > 0f) {
                     val x = SeekGeometry.thumbCentre(f, size.width / density, touch, rtl).dp.toPx()
-                    drawHoverThumb(x, (SeekGeometry.THUMB / 2f).dp.toPx() * (0.6f + 0.4f * thumb), thumb, played, ring)
+                    drawHoverThumb(x, (SeekGeometry.THUMB / 2f).dp.toPx() * (0.6f + 0.4f * thumb.value), thumb.value, played, ring)
                 }
             }
         }
@@ -319,7 +388,7 @@ fun VolumeBar(
         }
         return
     }
-    val reduce = Jf.effects.reduceMotion
+    val moves = Jf.effects.moves
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val shown = if (muted) 0f else volume.coerceIn(0f, 1f)
     val interaction = remember { MutableInteractionSource() }
@@ -329,8 +398,8 @@ fun VolumeBar(
     // As the seek bar: keyboard focus thickens the line and shows its thumb, never a focus ring.
     val touch = SeekGeometry.touchLook(hovered, keyboard = LocalInputModeManager.current.inputMode == InputMode.Keyboard)
     val state = SeekGeometry.state(dragging, hovered, focused)
-    val thickness by animateFloatAsState(SeekGeometry.thickness(state, touch), JfMotion.fluid(Tokens.Motion.dur1Ms, reduce), label = "volume")
-    val thumb by animateFloatAsState(if (SeekGeometry.showsThumb(state, touch)) 1f else 0f, JfMotion.fluid(Tokens.Motion.dur1Ms, reduce), label = "volume-thumb")
+    val thickness = rememberGlide(SeekGeometry.thickness(state, touch), moves.swell, REST_DP)
+    val thumb = rememberGlide(if (SeekGeometry.showsThumb(state, touch)) 1f else 0f, moves.swell)
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         if (muteDescription != null && onToggleMute != null) {
             JfIconButton(R.drawable.ic_volume_low, muteDescription, onToggleMute, kind = IconKind.Bar, tint = colors.ink50)
@@ -394,10 +463,10 @@ fun VolumeBar(
             contentAlignment = Alignment.Center,
         ) {
             Canvas(Modifier.fillMaxWidth().height(24.dp)) {
-                drawSeekLine(shown, thickness.dp.toPx(), SeekGeometry.inset(touch).dp.toPx(), rtl, colors.ink90, colors.ink30)
-                if (thumb > 0f) {
+                drawSeekLine(shown, thickness.value.dp.toPx(), SeekGeometry.inset(touch).dp.toPx(), rtl, colors.ink90, colors.ink30)
+                if (thumb.value > 0f) {
                     val x = SeekGeometry.thumbCentre(shown, size.width / density, touch, rtl).dp.toPx()
-                    drawHoverThumb(x, (SeekGeometry.THUMB / 2f).dp.toPx() * (0.6f + 0.4f * thumb), thumb, colors.ink90, colors.glassEdge)
+                    drawHoverThumb(x, (SeekGeometry.THUMB / 2f).dp.toPx() * (0.6f + 0.4f * thumb.value), thumb.value, colors.ink90, colors.glassEdge)
                 }
             }
         }
@@ -456,15 +525,14 @@ fun LevelGlyph(running: Boolean, modifier: Modifier = Modifier, tint: Color = Jf
     }
 }
 
-/** An on/off switch drawn in the theme (no Material): accent track when on. */
+/** An on/off switch drawn in the theme (no Material): accent track when on. Its knob slides, and the track's colour goes with it. */
 @Composable
 fun JfSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val colors = Jf.colors
-    val reduce = Jf.effects.reduceMotion
+    val moves = Jf.effects.moves
     val interaction = remember { MutableInteractionSource() }
-    val position by animateFloatAsState(if (checked) 1f else 0f, JfMotion.fluid(Tokens.Motion.dur1Ms, reduce), label = "switch")
-    val track = if (checked) colors.accent else colors.lineStrong
-    val knob = if (checked) colors.onAccent else colors.cloud
+    val position = rememberGlide(if (checked) 1f else 0f, moves.slide)
+    val on = rememberGlide(if (checked) 1f else 0f, moves.tint)
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Box(
         modifier
@@ -475,11 +543,11 @@ fun JfSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Mod
         contentAlignment = Alignment.CenterEnd,
     ) {
         Canvas(Modifier.size(width = 46.dp, height = 28.dp).focusRing(interaction)) {
-            drawRoundRect(track, cornerRadius = CornerRadius(size.height / 2f))
+            drawRoundRect(lerp(colors.lineStrong, colors.accent, on.value), cornerRadius = CornerRadius(size.height / 2f))
             val r = size.height / 2f - 3.dp.toPx()
-            val p = if (rtl) 1f - position else position
+            val p = if (rtl) 1f - position.value else position.value
             val cx = size.height / 2f + p * (size.width - size.height)
-            drawCircle(knob, r, Offset(cx, size.height / 2f))
+            drawCircle(lerp(colors.cloud, colors.onAccent, on.value), r, Offset(cx, size.height / 2f))
         }
     }
 }
@@ -493,7 +561,10 @@ fun CheckMark(on: Boolean, modifier: Modifier = Modifier) {
         modifier.size(22.dp).then(if (on) Modifier.background(colors.accent, shape) else Modifier.border(1.5.dp, colors.lineStrong, shape)),
         contentAlignment = Alignment.Center,
     ) {
-        if (on) JfIcon(R.drawable.ic_check, colors.onAccent, size = 16.dp)
+        val first = remember { on }
+        var moved by remember { mutableStateOf(false) }
+        if (on != first) moved = true
+        Pops(on, moved) { if (it) JfIcon(R.drawable.ic_check, colors.onAccent, size = 16.dp) }
     }
 }
 

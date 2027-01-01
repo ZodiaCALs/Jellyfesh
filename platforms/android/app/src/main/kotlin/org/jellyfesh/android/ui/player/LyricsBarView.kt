@@ -144,7 +144,7 @@ private fun rememberShownLine(state: CoreState, translates: Boolean): ShownLine?
     val doc = lyrics.doc ?: return null
     val timeline = lyrics.timeline?.takeIf { !it.isEmpty && doc.timing != Timing.Unsynced } ?: return null
     val time = LocalPlaybackTime.current
-    val reduce = Jf.effects.systemReducesMotion
+    val reduce = Jf.effects.reduceMotion
     val words = doc.timing == Timing.Word
     val playing = PlayerModel.isPlaying(state.playback.status)
     TimeDemandEffect(TimeDemand.Lyrics(timeline, sweep = words && playing && !reduce))

@@ -94,7 +94,7 @@ internal class MarkState(private val scope: CoroutineScope) {
     /** What of the chosen one its list shows, at rest: a mark is cut with what it marks. */
     fun seen(): Rect? {
         val track = track?.takeIf { it.isAttached } ?: return null
-        return if (way.running) null else chosen?.takeIf { it.isAttached }?.let { track.localBoundingBoxOf(it) }
+        return if (way.value != 1f) null else chosen?.takeIf { it.isAttached }?.let { track.localBoundingBoxOf(it) }
     }
 }
 
