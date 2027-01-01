@@ -87,12 +87,13 @@ fn a_sign_in_speaks_the_persons_language() {
     flow.submit(answer("cookie", "other=1"));
     assert!(hint(next(&flow)).starts_with("粘贴的内容中没有名为 session 的 Cookie"));
 
-    // A language the plugin does not have: the host's words are there still.
+    // A language the plugin does not have: the host's words are there still, and a label many
+    // sign-ins have is one of them.
     env.host.set_language("ja");
     let flow = env.host.begin_auth(ECHO, AuthKind::PasswordExchange).unwrap();
-    assert_eq!(labels(&next(&flow)), ["User name", "Password"]);
+    assert_eq!(labels(&next(&flow)), ["User name", "パスワード"]);
     flow.submit(answer("username", "ada"));
-    assert_eq!(hint(next(&flow)), "Passwordを入力してください。");
+    assert_eq!(hint(next(&flow)), "パスワードを入力してください。");
 }
 
 #[test]

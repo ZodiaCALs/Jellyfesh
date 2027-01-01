@@ -483,7 +483,8 @@ mod tests {
     fn a_voice_speaks_for_the_plugin_and_the_host() {
         let schema =
             SettingsSchema::parse_with(r#"{"type":"object","properties":{}}"#, Profile::V1_7).unwrap();
-        let words = r#"{"messages.User Name":"用户名","messages.Scan with Example.":"请用 Example 扫描。",
+        let words = r#"{"messages.Example ID":"Example 账号","messages.Password":"口令",
+                        "messages.Scan with Example.":"请用 Example 扫描。",
                         "messages.Cannot reach Example: {why}":"无法连接 Example：{why}"}"#;
         let translations = [Translation::parse_with("zh-Hans", words, &schema, true).unwrap()];
         let voice = Voice::new(&translations, "zh-Hans-CN");
@@ -498,7 +499,7 @@ mod tests {
         let form = voice.step(AuthStep::AskFields {
             fields: vec![FieldSpec {
                 name: "user".into(),
-                label: "User Name".into(),
+                label: "Example ID".into(),
                 kind: FieldKind::Text,
                 secret: false,
                 required: true,
@@ -507,7 +508,7 @@ mod tests {
             }],
         });
         assert!(matches!(&form, AuthStep::AskFields { fields }
-            if fields[0].label == "用户名" && fields[0].name == "user" && fields[0].placeholder.as_deref() == Some("ada")));
+            if fields[0].label == "Example 账号" && fields[0].name == "user" && fields[0].placeholder.as_deref() == Some("ada")));
         let failed = |message: &str| match voice.step(AuthStep::Failed {
             message: message.into(),
         }) {
@@ -523,13 +524,16 @@ mod tests {
             failed("Cannot reach Example: the name a.example cannot be found"),
             "无法连接 Example：找不到名称 a.example"
         );
-        assert_eq!(failed("User Name is required."), "请填写用户名。");
+        assert_eq!(failed("Example ID is required."), "请填写Example 账号。");
+        // Both have this one: the plugin knows better what its service calls it.
+        assert_eq!(voice.say("Password"), "口令");
+        assert_eq!(Voice::new(&[], "zh-Hans").say("Password"), "密码");
         // Why a song does not play: the plugin's words, else the host's for the reason.
         assert_eq!(
             voice
-                .why_not(UnplayableReason::Region, Some("User Name".into()))
+                .why_not(UnplayableReason::Region, Some("Example ID".into()))
                 .as_deref(),
-            Some("用户名")
+            Some("Example 账号")
         );
         assert_eq!(
             voice.why_not(UnplayableReason::Region, None).as_deref(),
@@ -538,7 +542,7 @@ mod tests {
         assert_eq!(Voice::default().why_not(UnplayableReason::Region, None), None);
         // A language the package does not have still has the host's words; English has none.
         let ja = Voice::new(&translations, "ja-JP");
-        assert_eq!(ja.say("User Name"), "User Name");
+        assert_eq!(ja.say("Example ID"), "Example ID");
         assert_ne!(
             ja.say("The code expired. Start again."),
             "The code expired. Start again."
