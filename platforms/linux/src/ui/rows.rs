@@ -905,11 +905,11 @@ pub fn underline_hovered(label: &gtk::Label) {
     let moved = show.clone();
     motion.connect_motion(move |_, _, _| {
         let moved = moved.clone();
-        glib::idle_add_local_once(move || moved(true));
+        crate::ui::state::soon(move || moved(true));
     });
     motion.connect_leave(move |_| {
         let show = show.clone();
-        glib::idle_add_local_once(move || show(false));
+        crate::ui::state::soon(move || show(false));
     });
     label.add_controller(motion);
 }

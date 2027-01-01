@@ -253,7 +253,7 @@ fn keep_chosen_tab_in_view<K>(
     // After the layout that placed the tab or changed the row's width.
     let later = move |reveal: &std::rc::Rc<dyn Fn()>| {
         let reveal = reveal.clone();
-        glib::idle_add_local_once(move || reveal());
+        crate::ui::state::soon(move || reveal());
     };
     let reveal: std::rc::Rc<dyn Fn()> = reveal;
     for (_, b) in buttons {

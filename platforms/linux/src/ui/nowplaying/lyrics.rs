@@ -348,7 +348,7 @@ impl Lyrics {
                 return;
             }
             let weak = Rc::downgrade(&l);
-            glib::idle_add_local_once(move || {
+            crate::ui::state::soon(move || {
                 if let Some(l) = weak.upgrade() {
                     let (w, h) = l.size.get();
                     l.resized(w, h);

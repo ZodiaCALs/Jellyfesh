@@ -498,7 +498,7 @@ fn follow_grid_width(grid: &gtk::GridView) {
         let columns = layout::grid_columns(adj.page_size(), layout::GRID_COVER);
         if grid.max_columns() != columns {
             let weak = grid.downgrade();
-            glib::idle_add_local_once(move || {
+            crate::ui::state::soon(move || {
                 if let Some(grid) = weak.upgrade() {
                     grid.set_max_columns(columns);
                 }

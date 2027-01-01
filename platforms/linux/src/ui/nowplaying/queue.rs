@@ -138,6 +138,7 @@ impl Queue {
             .factory(&factory)
             .single_click_activate(true)
             .build();
+        rowmoves::first_time(&list);
         list.add_css_class("queue-list");
         rowmoves::follow(&model, &list);
         list.update_property(&[gtk::accessible::Property::Label(&tr("Up Next"))]);

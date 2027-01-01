@@ -722,6 +722,34 @@ impl MotionBin {
         self.start(flow, step, |_| {});
     }
 
+    /// Changes with `change` where the bin is laid out (something above it comes or
+    /// goes); the child goes to its new place from where it was drawn.
+    pub fn make_way(&self, drive: Drive, change: impl FnOnce()) {
+        let was = in_window(self.upcast_ref());
+        change();
+        self.before_drawing(move |bin| {
+            let (Some(was), Some(now)) = (was, in_window(bin.upcast_ref())) else {
+                return;
+            };
+            let (dx, dy) = (was.0 - now.0, was.1 - now.1);
+            if dx == 0.0 && dy == 0.0 {
+                return;
+            }
+            let look = bin.look();
+            let mut flow = Flow::at(Look {
+                x: look.x + dx,
+                y: look.y + dy,
+                ..look
+            });
+            flow.send_to(Look::REST, drive);
+            let step = Step {
+                travel: drive,
+                ..Step::fade(drive)
+            };
+            bin.start(flow, step, |_| {});
+        });
+    }
+
     fn start(&self, flow: Flow, step: Step, done: impl FnOnce(&MotionBin) + 'static) {
         let imp = self.imp();
         imp.flow.set(flow);

@@ -5,17 +5,18 @@
 //! Appearance or Customize's settings undoes a trial that was not kept.
 
 use adw::prelude::*;
-use gtk::glib;
 use jf_core::Command;
 
+use crate::logic::motion;
 use crate::logic::trial::{self, Keep, Note};
 use crate::ui::i18n::tr;
-use crate::ui::pro;
-use crate::ui::state::{Change, app};
+use crate::ui::state::{Change, app, soon};
 use crate::ui::widgets::buttons::small_pill;
+use crate::ui::widgets::motion::{MotionBin, picture};
+use crate::ui::{pro, style};
 
-/// The bar, hidden while nothing is tried.
-pub fn bar() -> gtk::Revealer {
+/// The bar over `page`, which makes way for it; hidden while nothing is tried.
+pub fn bar(page: &MotionBin) -> MotionBin {
     let title = gtk::Label::builder()
         .label(tr("Trying a new look."))
         .xalign(0.0)
@@ -38,17 +39,11 @@ pub fn bar() -> gtk::Revealer {
     row.append(&undo);
     row.append(&keep);
     row.update_property(&[gtk::accessible::Property::Label(&tr("Trying a new look."))]);
-    // It slides down, or fades in while motion is reduced (ADR-0045 §2).
-    let transition = if crate::ui::style::reduce_effects() {
-        gtk::RevealerTransitionType::Crossfade
-    } else {
-        gtk::RevealerTransitionType::SlideDown
-    };
-    let revealer = gtk::Revealer::builder()
-        .transition_type(transition)
-        .transition_duration(jf_tokens::switching::POPUP_MS)
-        .child(&row)
-        .build();
+    // It comes out from under the header bar, and the page from under it.
+    let bar = MotionBin::new(&row);
+    bar.set_overflow(gtk::Overflow::Hidden);
+    bar.set_visible(false);
+    page.set_overflow(gtk::Overflow::Hidden);
     undo.connect_clicked(|_| {
         app().send(Command::UndoTrial);
     });
@@ -61,36 +56,58 @@ pub fn bar() -> gtk::Revealer {
         a.send(Command::KeepTrial);
     });
     let show = {
-        let (revealer, note, row) = (revealer.downgrade(), note.downgrade(), row.downgrade());
+        let (bar, page) = (bar.downgrade(), page.downgrade());
+        let (note, row) = (note.downgrade(), row.downgrade());
         move || {
-            let (Some(revealer), Some(note), Some(row)) = (revealer.upgrade(), note.upgrade(), row.upgrade())
-            else {
+            let (Some(bar), Some(page)) = (bar.upgrade(), page.upgrade()) else {
                 return;
             };
-            let shown = trial::bar(&app().trial.borrow());
-            if let Some(n) = shown {
-                note.set_label(&match n {
-                    Note::KeepOrUndo => tr("Keep it, or Undo to go back."),
-                    Note::NeedsPro => tr("Keeping it needs Jellyfesh Pro."),
-                });
-                if !revealer.reveals_child() {
-                    // Orca hears it when it comes.
-                    row.announce(
-                        &tr("Trying a new look."),
-                        gtk::AccessibleAnnouncementPriority::Medium,
-                    );
-                }
+            let (Some(note), Some(row)) = (note.upgrade(), row.upgrade()) else {
+                return;
+            };
+            let Some(n) = trial::bar(&app().trial.borrow()) else {
+                go(&bar, &page);
+                return;
+            };
+            note.set_label(&match n {
+                Note::KeepOrUndo => tr("Keep it, or Undo to go back."),
+                Note::NeedsPro => tr("Keeping it needs Jellyfesh Pro."),
+            });
+            if !bar.is_visible() {
+                come(&bar, &page);
+                // Orca hears it when it comes.
+                row.announce(
+                    &tr("Trying a new look."),
+                    gtk::AccessibleAnnouncementPriority::Medium,
+                );
             }
-            revealer.set_reveal_child(shown.is_some());
         }
     };
     show();
-    app().listen_for(&revealer, move |c| {
+    app().listen_for(&bar, move |c| {
         if matches!(c, Change::Trial | Change::Pro) {
             show();
         }
     });
-    revealer
+    bar
+}
+
+fn come(bar: &MotionBin, page: &MotionBin) {
+    let m = style::movement();
+    page.make_way(motion::rows(m).glide, || bar.set_visible(true));
+    bar.come(motion::notice(m).coming.turned());
+}
+
+fn go(bar: &MotionBin, page: &MotionBin) {
+    if !bar.is_visible() {
+        return;
+    }
+    let m = style::movement();
+    let was = picture(bar);
+    page.make_way(motion::rows(m).glide, || bar.set_visible(false));
+    if let Some(was) = was {
+        page.part_with(was, motion::notice(m).going.turned(), None);
+    }
 }
 
 /// Undoes a trial that was not kept: the page that started it was left.
@@ -108,6 +125,6 @@ pub fn left() {
 pub fn undo_when_left(page: &impl IsA<gtk::Widget>) {
     page.connect_unmap(|_| {
         // After the change that hid it has been applied.
-        glib::idle_add_local_once(left);
+        soon(left);
     });
 }

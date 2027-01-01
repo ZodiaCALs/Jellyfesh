@@ -262,7 +262,7 @@ mod paged {
             if !wanted.is_empty() {
                 let obj = self.obj().clone();
                 // Load outside the view's call into the model.
-                glib::idle_add_local_once(move || {
+                crate::ui::state::soon(move || {
                     for page in wanted {
                         obj.load_page(page);
                     }

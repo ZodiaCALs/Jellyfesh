@@ -572,7 +572,7 @@ impl NowPlaying {
                 return;
             }
             let weak = Rc::downgrade(&inner);
-            glib::idle_add_local_once(move || {
+            crate::ui::state::soon(move || {
                 if let Some(inner) = weak.upgrade() {
                     fit_art(&inner);
                 }
@@ -643,7 +643,7 @@ impl NowPlaying {
             // Breakpoints change during allocation: re-lay out after it.
             let narrow = bin.current_breakpoint().is_some();
             let (weak, pc, nc) = (weak.clone(), pc.clone(), nc.clone());
-            glib::idle_add_local_once(move || {
+            crate::ui::state::soon(move || {
                 if let Some(inner) = weak.upgrade() {
                     inner.narrow.set(narrow);
                     if narrow {

@@ -261,6 +261,15 @@ impl Step {
         }
     }
 
+    /// The same from the other side.
+    pub const fn turned(self) -> Step {
+        Step {
+            x: -self.x,
+            y: -self.y,
+            ..self
+        }
+    }
+
     /// Whether it shows its end at once.
     pub fn is_at_once(&self) -> bool {
         self.travel == Drive::Jump && self.fade == Drive::Jump

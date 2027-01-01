@@ -776,6 +776,19 @@ impl App {
     }
 }
 
+/// Runs `work` once what runs now has returned, and before the next frame. An idle
+/// callback of the usual priority waits for as long as frames follow one another,
+/// and on a slow computer a movement leaves no time between them.
+pub fn soon(work: impl FnOnce() + 'static) {
+    let work = Cell::new(Some(work));
+    glib::idle_add_local_full(glib::Priority::HIGH_IDLE, move || {
+        if let Some(work) = work.take() {
+            work();
+        }
+        glib::ControlFlow::Break
+    });
+}
+
 /// Spawns a future on the main loop.
 pub fn spawn<F: std::future::Future<Output = ()> + 'static>(f: F) {
     glib::spawn_future_local(f);

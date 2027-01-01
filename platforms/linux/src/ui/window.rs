@@ -320,7 +320,7 @@ pub fn build(application: &adw::Application, state: &Rc<App>) -> adw::Applicatio
     SHELL.with(|sh| *sh.borrow_mut() = Some(s.clone()));
     // Breakpoints change during allocation: apply the new chrome after it.
     window.connect_current_breakpoint_notify(|_| {
-        glib::idle_add_local_once(update_chrome);
+        crate::ui::state::soon(update_chrome);
     });
     update_chrome();
     // Back focuses the card or row that opened the page (PRI-06). A page that came
@@ -489,7 +489,7 @@ pub fn size_changes(changed: impl Fn() + 'static) -> Option<SizeWatch> {
     let id = surface.connect_layout(move |_, _, _| {
         // Once GTK has laid the window out.
         let changed = changed.clone();
-        glib::idle_add_local_once(move || changed());
+        crate::ui::state::soon(move || changed());
     });
     Some(SizeWatch(surface, Some(id)))
 }
@@ -810,7 +810,7 @@ fn refocus_opener(popped: &adw::NavigationPage) {
         Some(o.remove(at))
     });
     let Some(opener) = opener else { return };
-    glib::idle_add_local_once(move || {
+    crate::ui::state::soon(move || {
         let Some(page) = shell().and_then(|s| s.content.visible_page()) else {
             return;
         };

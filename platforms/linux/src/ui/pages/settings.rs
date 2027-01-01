@@ -75,8 +75,9 @@ pub fn page() -> adw::NavigationPage {
     holder.add_css_class("page-column");
     let scroll = scroller(&holder);
     // While new looks are tried (ADR-0046): Undo and Keep under the header bar.
-    let bar = crate::ui::trialbar::bar();
-    let (page, header) = frame_with_bar(&tr("Settings"), "settings", &scroll, Some(bar.upcast_ref()));
+    let under = MotionBin::new(&scroll);
+    let bar = crate::ui::trialbar::bar(&under);
+    let (page, header) = frame_with_bar(&tr("Settings"), "settings", &under, Some(bar.upcast_ref()));
     let small = small_title(&header, &tr("Settings"));
     follow_title(&scroll, &title, &small);
 
