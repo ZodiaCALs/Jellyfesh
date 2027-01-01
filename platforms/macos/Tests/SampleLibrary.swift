@@ -255,6 +255,24 @@ final class SampleLibrary {
         return events
     }
 
+    /// The next song of the queue, from another album.
+    func nextSong() -> [CoreEvent] {
+        let song = songs[5]
+        let state = state(backdrop: .artwork)
+        var queue = state.queue
+        queue.version = 2
+        queue.position = 1
+        queue.current = QueueEntry(uid: uid + 40, track: song.reference)
+        var info = state.nowPlaying
+        info?.uid = uid + 40
+        info?.track = song.reference
+        info?.title = song.title
+        info?.artist = song.artist
+        info?.album = song.album
+        info?.artwork = covers[song.albumID ?? 2].map { ArtworkLocation.file(path: $0) }
+        return [.queue(queue), .nowPlaying(info)]
+    }
+
     /// The song playing with a title and names long enough for two lines each (invented).
     var longNamesNowPlaying: NowPlayingInfo? {
         var info = state(backdrop: .artwork).nowPlaying

@@ -310,6 +310,8 @@ struct ContentColumn: View {
     private func letGoOfKeys() {
         guard let window = system.mainWindow, let holder = window.firstResponder, holder !== window else { return }
         if router.searchInBar, holder is NSText { return }
+        // Search's own field takes it by itself as its page comes.
+        if router.selection == .search, router.path.isEmpty { return }
         window.makeFirstResponder(nil)
     }
 }
