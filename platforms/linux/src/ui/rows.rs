@@ -204,6 +204,8 @@ mod imp {
         pub list_item: RefCell<Option<glib::WeakRef<gtk::ListItem>>>,
         /// Where it is on its way to its place (`ui::rowmoves`).
         pub mover: Mover,
+        /// It has shown something before.
+        pub filled: Cell<bool>,
     }
 
     impl std::fmt::Debug for ListRow {
@@ -605,6 +607,19 @@ impl ListRow {
         let imp = self.imp();
         let data = self.data();
         let d = data.as_ref();
+        if d.is_none() && imp.filled.get() {
+            // Its words come in a moment (the list scrolls on): only they go, and the
+            // rest stays as the last one had it, which the next one has too.
+            imp.text.blank();
+            for label in [Some(imp.detail.clone()), imp.length.borrow().clone()] {
+                label.iter().for_each(|label| label.set_label(""));
+            }
+            if let Some(art) = imp.art.borrow().as_ref() {
+                art.set_art(None);
+            }
+            return;
+        }
+        imp.filled.set(d.is_some());
         let style = imp.style.get().unwrap_or(RowStyle::TRACK);
         // A song row keeps its heart's and its length's columns.
         let song = style.heart && d.is_some_and(is_song);
