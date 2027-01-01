@@ -8,10 +8,15 @@
   "engines": {
     "node": ">=22.19"
   },
+  "imports": {
+    "#home": "./test/home/workerd.ts"
+  },
   "scripts": {
     "test": "vitest run",
+    "test:nas": "node nas/build.mjs && vitest run --config vitest.nas.config.ts",
     "test:deploy": "node --test deploy/account.test.mjs",
-    "check": "tsc --noEmit -p tsconfig.json",
+    "check": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.nas.json && node test/golden-accounts.mjs --check",
+    "build:nas": "node nas/build.mjs",
     "types": "wrangler types src/worker-configuration.d.ts",
     "dev": "wrangler dev --local"
   },
