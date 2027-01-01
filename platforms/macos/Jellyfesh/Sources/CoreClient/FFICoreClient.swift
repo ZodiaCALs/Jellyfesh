@@ -47,6 +47,8 @@ final class FFICoreClient: CoreClient, @unchecked Sendable {
         } catch {
             throw CoreClientError(error)
         }
+        // Before anything else: the first thing the core fetches may need the system's proxy (docs/proxy.md).
+        core.setSystemProxies(proxies: MacProxies())
     }
 
     /// This Mac for the Jellyfesh Pro server: "macOS 15.2" and the model identifier ("Mac14,2").
@@ -332,6 +334,13 @@ final class FFICoreClient: CoreClient, @unchecked Sendable {
     func setStoreEntitlement(_ entitlement: ProEntitlement) async throws {
         let ffi = entitlement.ffi
         try await query { try $0.setStoreEntitlement(entitlement: ffi) }
+    }
+}
+
+/// The Mac's proxies for an address the core needs, on its own threads (Platform/SystemProxyReader.swift).
+private final class MacProxies: SystemProxies {
+    func proxiesFor(url: String) -> [String] {
+        SystemProxyReader.proxies(for: url)
     }
 }
 
