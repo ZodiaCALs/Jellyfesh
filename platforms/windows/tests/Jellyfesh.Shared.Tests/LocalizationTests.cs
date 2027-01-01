@@ -67,7 +67,7 @@ public partial class LocalizationTests
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
             .SelectMany(f => KeyLiteral().Matches(NativeEntryPoint().Replace(File.ReadAllText(f), string.Empty)).Select(m => m.Groups[1].Value))
             .Where(k => k is not ("Count_Songs" or "Count_Albums" or "Count_Artists" or "Count_Minutes" or "Count_Hours"
-                or "Comments_Minutes" or "Comments_Hours" or "Comments_Days" or "Comments_Years")) // read through Plural
+                or "Comments_Minutes" or "Comments_Hours" or "Comments_Days" or "Comments_Years" or "Account_ErrorTries")) // read through Plural
             .Where(k => k != k.ToUpperInvariant()) // environment variables (JF_LOG_DIR), not strings
             .Concat(Dynamic)
             .ToHashSet(StringComparer.Ordinal);

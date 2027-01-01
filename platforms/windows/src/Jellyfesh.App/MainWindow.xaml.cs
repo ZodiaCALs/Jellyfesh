@@ -195,6 +195,8 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         _vm.Pro.SheetRequested += () => _ = ProDialogs.ShowSheetAsync(_platform, _vm.Pro, l);
         _vm.Pro.CodeEntryRequested += entry => _ = ProDialogs.ShowCodeEntryAsync(_platform, entry, l);
         _vm.Pro.SignInRequested += offer => _ = ProDialogs.ShowSignInAsync(_platform, _vm.Pro, offer, l);
+        _vm.Pro.AccountSignInRequested += account => _ = ProDialogs.ShowAccountSignInAsync(_platform, _vm.Pro, account);
+        _vm.Pro.AccountRequested += account => _ = Views.AccountDialog.ShowAsync(_platform, account, _vm.Pro);
         // The welcome guide (ADR-0042): once at launch, until it has been seen, and from Settings › About.
         _vm.Welcome.Requested += () => _ = WelcomeDialog.ShowAsync(_platform, _vm.Welcome, l);
         // The plugin guide (ADR-0048): once after it, and from Settings › Sources, Extensions and About.

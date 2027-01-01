@@ -1511,27 +1511,40 @@
                 <!-- ===== Extensions (v0.0.7): Jellyfesh Pro, then AI Lyrics, Customize and any other extension,
                      with Install from File… in the heading (not in store builds). ===== -->
                 <StackPanel x:Name="ExtensionsPanel" Spacing="16" Visibility="Collapsed">
-                    <!-- Jellyfesh Pro: where Pro comes from or what the code's checks said; Check Again and Remove
-                         Code… (asks first) for a code; Buy and Restore Purchases where this build's store sells it;
-                         Enter Code… where codes are taken; Sign In This Device… while there is a Pro server this
-                         PC isn't signed in with (ADR-0054); the legal pages (ADR-0032). -->
+                    <!-- Jellyfesh Pro: where Pro comes from or what the account's and the code's checks said; Sign In… with an
+                         account, then Your Account… and Sign Out… (asks first; ADR-0057); Check Again; Enter Code… where
+                         codes are taken and Remove Code… (asks first); Sign In This Device… while there is a Pro server
+                         this PC isn't signed in with for its code (ADR-0054); Buy and Restore Purchases where this build's
+                         store sells it; the legal pages (ADR-0032). -->
                     <Border x:Name="ProGroup" Style="{StaticResource SettingsGroup}">
                         <StackPanel Spacing="12">
                             <StackPanel Spacing="2">
                                 <TextBlock x:Uid="Pro_Heading" Style="{StaticResource CardHeading}" Text="Jellyfesh Pro" />
                                 <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind ViewModel.Pro.Status, Mode=OneWay}" TextWrapping="Wrap" />
+                                <!-- Until when the account's Pro works, and a code that is kept beside it. -->
+                                <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind ViewModel.Pro.AccountText, Mode=OneWay}" TextWrapping="Wrap" Visibility="{x:Bind shell:Bind.Visible(ViewModel.Pro.HasAccountText), Mode=OneWay}" />
+                                <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind ViewModel.Pro.CodeText, Mode=OneWay}" TextWrapping="Wrap" Visibility="{x:Bind shell:Bind.Visible(ViewModel.Pro.HasCodeText), Mode=OneWay}" />
                                 <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind ViewModel.Pro.SignInByText, Mode=OneWay}" TextWrapping="Wrap" Visibility="{x:Bind shell:Bind.Visible(ViewModel.Pro.HasSignInBy), Mode=OneWay}" />
                                 <!-- The code's expiry, and what entering a code sends (ADR-0043). -->
                                 <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind ViewModel.Pro.ExpiryText, Mode=OneWay}" TextWrapping="Wrap" Visibility="{x:Bind shell:Bind.Visible(ViewModel.Pro.HasExpiry), Mode=OneWay}" />
                                 <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind ViewModel.Pro.SentText, Mode=OneWay}" TextWrapping="Wrap" Visibility="{x:Bind shell:Bind.Visible(ViewModel.Pro.HasSentText), Mode=OneWay}" />
                             </StackPanel>
+                            <controls:SettingRow Visibility="{x:Bind shell:Bind.Visible(ViewModel.Pro.HasTemporaryPassword), Mode=OneWay}">
+                                <TextBlock x:Uid="Account_TemporaryNote" VerticalAlignment="Center" Style="{StaticResource JfBodyText}" Text="Your password was made for you. Choose your own." />
+                                <Button x:Uid="Account_ChangePassword" VerticalAlignment="Center" Command="{x:Bind ViewModel.Pro.ChangePasswordCommand}" Content="Change Password…" Style="{StaticResource JfPillStyle}" />
+                            </controls:SettingRow>
                             <controls:WrapPanel Spacing="8">
+                                <Button x:Uid="Pro_SignInDevice" Command="{x:Bind ViewModel.Pro.ShowSignInCommand}" Content="Sign In This Device…" Style="{StaticResource JfAccentPillStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.Pro.OffersSignIn), Mode=OneWay}" />
+                                <!-- The suggested one, unless this PC's own code only waits for it to sign in. -->
+                                <Button x:Uid="Pro_SignIn" Command="{x:Bind ViewModel.Pro.SignInAccountCommand}" Content="Sign In…" Style="{StaticResource JfAccentPillStyle}" Visibility="{x:Bind shell:Bind.VisibleIfButNot(ViewModel.Pro.CanSignInAccount, ViewModel.Pro.OffersSignIn), Mode=OneWay}" />
+                                <Button x:Uid="Pro_SignIn" Command="{x:Bind ViewModel.Pro.SignInAccountCommand}" Content="Sign In…" Style="{StaticResource JfPillStyle}" Visibility="{x:Bind shell:Bind.VisibleIfAll(ViewModel.Pro.CanSignInAccount, ViewModel.Pro.OffersSignIn), Mode=OneWay}" />
+                                <Button x:Uid="Account_Open" Command="{x:Bind ViewModel.Pro.OpenAccountCommand}" Content="Your Account…" Style="{StaticResource JfPillStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.Pro.CanOpenAccount), Mode=OneWay}" />
+                                <Button Command="{x:Bind ViewModel.Pro.CheckAgainCommand}" Content="{x:Bind ViewModel.Pro.CheckAgainLabel, Mode=OneWay}" IsEnabled="{x:Bind shell:Bind.Not(ViewModel.Pro.IsChecking), Mode=OneWay}" Style="{StaticResource JfPillStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.Pro.CanCheckAgain), Mode=OneWay}" />
+                                <Button x:Uid="Pro_EnterCode" Command="{x:Bind ViewModel.Pro.EnterCodeCommand}" Content="Enter Code…" Style="{StaticResource JfPillStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.Pro.CanEnterCode), Mode=OneWay}" />
+                                <Button x:Uid="Pro_RemoveCode" Command="{x:Bind ViewModel.Pro.RemoveCodeCommand}" Content="Remove Code…" Style="{StaticResource JfPillStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.Pro.CanRemoveCode), Mode=OneWay}" />
+                                <Button x:Uid="Account_SignOut" Command="{x:Bind ViewModel.Pro.SignOutAccountCommand}" Content="Sign Out…" Style="{StaticResource JfPillStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.Pro.HasAccount), Mode=OneWay}" />
                                 <Button Command="{x:Bind ViewModel.Pro.BuyCommand}" Content="{x:Bind ViewModel.Pro.BuyLabel, Mode=OneWay}" Style="{StaticResource JfAccentPillStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.Pro.CanBuy), Mode=OneWay}" />
                                 <Button x:Uid="Pro_Restore" Command="{x:Bind ViewModel.Pro.RestoreCommand}" Content="Restore Purchases" Style="{StaticResource JfPillStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.Pro.CanBuy), Mode=OneWay}" />
-                                <Button x:Uid="Pro_SignInDevice" Command="{x:Bind ViewModel.Pro.ShowSignInCommand}" Content="Sign In This Device…" Style="{StaticResource JfAccentPillStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.Pro.OffersSignIn), Mode=OneWay}" />
-                                <Button x:Uid="Pro_EnterCode" Command="{x:Bind ViewModel.Pro.EnterCodeCommand}" Content="Enter Code…" Style="{StaticResource JfPillStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.Pro.CanEnterCode), Mode=OneWay}" />
-                                <Button Command="{x:Bind ViewModel.Pro.CheckAgainCommand}" Content="{x:Bind ViewModel.Pro.CheckAgainLabel, Mode=OneWay}" IsEnabled="{x:Bind shell:Bind.Not(ViewModel.Pro.IsChecking), Mode=OneWay}" Style="{StaticResource JfPillStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.Pro.CanCheckAgain), Mode=OneWay}" />
-                                <Button x:Uid="Pro_RemoveCode" Command="{x:Bind ViewModel.Pro.RemoveCodeCommand}" Content="Remove Code…" Style="{StaticResource JfPillStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.Pro.CanRemoveCode), Mode=OneWay}" />
                             </controls:WrapPanel>
                             <controls:WrapPanel Spacing="8" Visibility="{x:Bind shell:Bind.Visible(ViewModel.Pro.HasLinks)}">
                                 <HyperlinkButton x:Uid="Legal_LicenceAgreement" Command="{x:Bind ViewModel.Pro.OpenLicenceAgreementCommand}" Content="Licence Agreement" Style="{StaticResource JfSmallPillLinkStyle}" />

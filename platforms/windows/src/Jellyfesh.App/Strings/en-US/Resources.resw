@@ -71,8 +71,212 @@
   <data name="Accent_Violet" xml:space="preserve">
     <value>Violet</value>
   </data>
+  <data name="Account_AddCode" xml:space="preserve">
+    <value>Add a Code…</value>
+  </data>
+  <data name="Account_ChangePasswordAction" xml:space="preserve">
+    <value>Change Password</value>
+  </data>
+  <data name="Account_ChangePasswordLabel" xml:space="preserve">
+    <value>Change Password…</value>
+  </data>
+  <data name="Account_Checking" xml:space="preserve">
+    <value>Checking your account…</value>
+  </data>
+  <data name="Account_CodeInstead" xml:space="preserve">
+    <value>Enter Code Instead…</value>
+  </data>
+  <data name="Account_CodeJoins" xml:space="preserve">
+    <value>Your Jellyfesh Pro code belongs to the account from then on. Its devices go on as before.</value>
+  </data>
+  <data name="Account_CodeOptional" xml:space="preserve">
+    <value>Code (Optional)</value>
+  </data>
+  <data name="Account_CodeOptionalNote" xml:space="preserve">
+    <value>Without a code, Pro turns on when the seller gives it to your account.</value>
+  </data>
+  <data name="Account_CurrentPassword" xml:space="preserve">
+    <value>Current Password</value>
+  </data>
+  <data name="Account_DeleteAction" xml:space="preserve">
+    <value>Delete Account</value>
+  </data>
+  <data name="Account_DeleteBody" xml:space="preserve">
+    <value>Its name, devices and history are deleted from the Jellyfesh Pro server, and its Pro ends. This can’t be undone.</value>
+  </data>
+  <data name="Account_DeleteLabel" xml:space="preserve">
+    <value>Delete Account…</value>
+  </data>
+  <data name="Account_DeleteTitle" xml:space="preserve">
+    <value>Delete the Account “{0}”?</value>
+  </data>
+  <data name="Account_DeviceUse" xml:space="preserve">
+    <value>Jellyfesh {0} · last used {1}</value>
+  </data>
+  <data name="Account_Devices" xml:space="preserve">
+    <value>Devices ({0} of {1})</value>
+  </data>
+  <data name="Account_DevicesAny" xml:space="preserve">
+    <value>Devices</value>
+  </data>
+  <data name="Account_Ended" xml:space="preserve">
+    <value>Signed in as {0}. Pro of this account ended on {1}.</value>
+  </data>
+  <data name="Account_ErrorBlocked" xml:space="preserve">
+    <value>This account can’t sign in now. Ask the seller.</value>
+  </data>
+  <data name="Account_ErrorClosed" xml:space="preserve">
+    <value>New accounts are made by the seller. Ask them for one.</value>
+  </data>
+  <data name="Account_ErrorCodeInvalid" xml:space="preserve">
+    <value>This code can’t be used for an account. Check it, or ask the seller.</value>
+  </data>
+  <data name="Account_ErrorCodeNeeded" xml:space="preserve">
+    <value>To make an account, enter your Jellyfesh Pro code.</value>
+  </data>
+  <data name="Account_ErrorFull" xml:space="preserve">
+    <value>No new accounts can be made right now. Try again later, or enter a code.</value>
+  </data>
+  <data name="Account_ErrorInvalid" xml:space="preserve">
+    <value>Couldn’t sign in: the server’s answer couldn’t be verified. Update Jellyfesh, then try again.</value>
+  </data>
+  <data name="Account_ErrorName" xml:space="preserve">
+    <value>This name can’t be used. Use 3 to 64 letters, numbers and . _ - @ +, without spaces.</value>
+  </data>
+  <data name="Account_ErrorNoServer" xml:space="preserve">
+    <value>Accounts aren’t set up yet. Enter a code instead.</value>
+  </data>
+  <data name="Account_ErrorOffline" xml:space="preserve">
+    <value>Couldn’t sign in: connect to the internet and try again.</value>
+  </data>
+  <data name="Account_ErrorPassword" xml:space="preserve">
+    <value>Use at least 8 characters for the password.</value>
+  </data>
+  <data name="Account_ErrorTaken" xml:space="preserve">
+    <value>This name is taken. Choose another, or sign in if it is yours.</value>
+  </data>
+  <data name="Account_ErrorTries_One" xml:space="preserve">
+    <value>Too many tries. Try again in a minute.</value>
+  </data>
+  <data name="Account_ErrorTries_Other" xml:space="preserve">
+    <value>Too many tries. Try again in {0} minutes.</value>
+  </data>
+  <data name="Account_ErrorUnavailable" xml:space="preserve">
+    <value>Couldn’t sign in: the Jellyfesh Pro server didn’t answer. Try again later.</value>
+  </data>
+  <data name="Account_ErrorWrong" xml:space="preserve">
+    <value>That name or password isn’t right.</value>
+  </data>
+  <data name="Account_HidePassword" xml:space="preserve">
+    <value>Hide Password</value>
+  </data>
+  <data name="Account_Intro" xml:space="preserve">
+    <value>Sign in with the account you were given, or make one of your own.</value>
+  </data>
+  <data name="Account_JustNow" xml:space="preserve">
+    <value>just now</value>
+  </data>
+  <data name="Account_Limit" xml:space="preserve">
+    <value>This account is signed in on as many devices as it allows ({0}). Choose one to sign out:</value>
+  </data>
+  <data name="Account_Make" xml:space="preserve">
+    <value>Make an Account</value>
+  </data>
+  <data name="Account_MakeLabel" xml:space="preserve">
+    <value>Make an Account…</value>
+  </data>
+  <data name="Account_Making" xml:space="preserve">
+    <value>Making the Account…</value>
+  </data>
+  <data name="Account_Name" xml:space="preserve">
+    <value>Account Name</value>
+  </data>
+  <data name="Account_NameNote" xml:space="preserve">
+    <value>3 to 64 letters, numbers and . _ - @ +, without spaces.</value>
+  </data>
+  <data name="Account_NewPassword" xml:space="preserve">
+    <value>New Password</value>
+  </data>
+  <data name="Account_NoPro" xml:space="preserve">
+    <value>Signed in as {0}. This account has no Pro yet.</value>
+  </data>
+  <data name="Account_On" xml:space="preserve">
+    <value>Signed in as {0} · Pro is on · checked {1}</value>
+  </data>
+  <data name="Account_OnToday" xml:space="preserve">
+    <value>Signed in as {0} · Pro is on · checked today</value>
+  </data>
+  <data name="Account_Password" xml:space="preserve">
+    <value>Password</value>
+  </data>
+  <data name="Account_PasswordChanged" xml:space="preserve">
+    <value>Your password is changed.</value>
+  </data>
+  <data name="Account_PasswordNote" xml:space="preserve">
+    <value>At least 8 characters.</value>
+  </data>
+  <data name="Account_PausedInvalid" xml:space="preserve">
+    <value>Pro is paused: the server’s answer couldn’t be verified. Update Jellyfesh, then try again.</value>
+  </data>
+  <data name="Account_PausedOffline" xml:space="preserve">
+    <value>Pro is paused: connect to the internet so Jellyfesh can check your account.</value>
+  </data>
+  <data name="Account_PausedUnavailable" xml:space="preserve">
+    <value>Pro is paused: the Jellyfesh Pro server didn’t answer. Try again later.</value>
+  </data>
+  <data name="Account_Sent" xml:space="preserve">
+    <value>Signing in tells the Jellyfesh Pro server this device’s system and model and the Jellyfesh version. The server sees the IP address and the place it suggests, and keeps them with the times of the first sign-in and the last check. Your password stays on this device: only a key made from it is sent. Nothing about your music is sent.</value>
+  </data>
+  <data name="Account_ShowPassword" xml:space="preserve">
+    <value>Show Password</value>
+  </data>
+  <data name="Account_SignInTitle" xml:space="preserve">
+    <value>Sign In to Jellyfesh Pro</value>
+  </data>
+  <data name="Account_SignOutAndIn" xml:space="preserve">
+    <value>Sign Out and Sign In Here</value>
+  </data>
+  <data name="Account_SignOutBody" xml:space="preserve">
+    <value>Pro features stop on this device until you sign in again. Your music stays.</value>
+  </data>
+  <data name="Account_SignOutOthers" xml:space="preserve">
+    <value>Sign Out All Others</value>
+  </data>
+  <data name="Account_SignOutTitle" xml:space="preserve">
+    <value>Sign Out of “{0}”?</value>
+  </data>
+  <data name="Account_SignedOut" xml:space="preserve">
+    <value>This device was signed out of {0}, so Pro is off. Sign in again to use it here.</value>
+  </data>
+  <data name="Account_Temporary" xml:space="preserve">
+    <value>Your password was made for you. Choose your own.</value>
+  </data>
+  <data name="Account_ThisDevice" xml:space="preserve">
+    <value>This Device</value>
+  </data>
+  <data name="Account_Title" xml:space="preserve">
+    <value>Your Account</value>
+  </data>
+  <data name="Account_Unchecked" xml:space="preserve">
+    <value>Couldn’t check your account; Pro stays on until {0}.</value>
+  </data>
+  <data name="Account_WorksUntil" xml:space="preserve">
+    <value>Pro of this account works until {0}.</value>
+  </data>
   <data name="Action_Cancel" xml:space="preserve">
     <value>Cancel</value>
+  </data>
+  <data name="Account_ChangePassword.Content" xml:space="preserve">
+    <value>Change Password…</value>
+  </data>
+  <data name="Account_Open.Content" xml:space="preserve">
+    <value>Your Account…</value>
+  </data>
+  <data name="Account_SignOut.Content" xml:space="preserve">
+    <value>Sign Out…</value>
+  </data>
+  <data name="Account_TemporaryNote.Text" xml:space="preserve">
+    <value>Your password was made for you. Choose your own.</value>
   </data>
   <data name="Action_CancelButton.Content" xml:space="preserve">
     <value>Cancel</value>
@@ -109,6 +313,9 @@
   </data>
   <data name="Appearance_AnimationsSystemOff" xml:space="preserve">
     <value>Windows’ animation effects are off, so everything changes at once.</value>
+  </data>
+  <data name="Code_Taken" xml:space="preserve">
+    <value>This code belongs to another account. Sign in to that one.</value>
   </data>
   <data name="Font_Monospaced" xml:space="preserve">
     <value>Monospaced</value>
@@ -1720,6 +1927,9 @@
   <data name="PluginGuide_WhereHint.Text" xml:space="preserve">
     <value>You find all of this in Settings › Sources and Settings › Extensions.</value>
   </data>
+  <data name="Pro_SignIn.Content" xml:space="preserve">
+    <value>Sign In…</value>
+  </data>
   <data name="Pro_SignInDevice.Content" xml:space="preserve">
     <value>Sign In This Device…</value>
   </data>
@@ -1851,6 +2061,9 @@
   </data>
   <data name="Pro_SignInDeviceLabel" xml:space="preserve">
     <value>Sign In This Device…</value>
+  </data>
+  <data name="Pro_SignInLabel" xml:space="preserve">
+    <value>Sign In…</value>
   </data>
   <data name="Proxy_Optional" xml:space="preserve">
     <value>Optional</value>
@@ -2015,7 +2228,7 @@
     <value>Everything but Jellyfesh Pro: your library and sources, lyrics, Radio, downloads, the equalizer and every setting.</value>
   </data>
   <data name="Welcome_ProCode" xml:space="preserve">
-    <value>Unlock it with a code: Settings › Extensions › Jellyfesh Pro › Enter Code…</value>
+    <value>Unlock it with an account or a code: Settings › Extensions › Jellyfesh Pro.</value>
   </data>
   <data name="Welcome_ProStore" xml:space="preserve">
     <value>Buy it in Settings › Extensions › Jellyfesh Pro.</value>
@@ -2027,13 +2240,13 @@
     <value>Privacy</value>
   </data>
   <data name="Welcome_Privacy" xml:space="preserve">
-    <value>No account, no analytics, no tracking: your library, settings and sign-ins stay on this device.</value>
+    <value>No account needed, no analytics, no tracking: your library, settings and sign-ins stay on this device.</value>
   </data>
   <data name="Welcome_PrivacyCode" xml:space="preserve">
     <value>A Pro code is checked against a public list on GitHub. The check sends no code and nothing that identifies you; without a code, nothing is downloaded. If the code signs devices in, Jellyfesh asks you first.</value>
   </data>
   <data name="Welcome_PrivacyServer" xml:space="preserve">
-    <value>If you enter a Jellyfesh Pro code, this device signs in with the Jellyfesh Pro server, which keeps its details and your IP address to enforce the code’s device limit. Without a code, nothing is downloaded.</value>
+    <value>If you sign in to Jellyfesh Pro or enter a code, the Jellyfesh Pro server keeps this device’s details and your IP address to enforce the device limit. Without either, nothing is sent to it.</value>
   </data>
   <data name="Welcome_Continue" xml:space="preserve">
     <value>Continue</value>

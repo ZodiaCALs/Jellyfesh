@@ -71,8 +71,212 @@
   <data name="Accent_Violet" xml:space="preserve">
     <value>紫罗兰色</value>
   </data>
+  <data name="Account_AddCode" xml:space="preserve">
+    <value>添加激活码…</value>
+  </data>
+  <data name="Account_ChangePasswordAction" xml:space="preserve">
+    <value>更改密码</value>
+  </data>
+  <data name="Account_ChangePasswordLabel" xml:space="preserve">
+    <value>更改密码…</value>
+  </data>
+  <data name="Account_Checking" xml:space="preserve">
+    <value>正在检查你的账号…</value>
+  </data>
+  <data name="Account_CodeInstead" xml:space="preserve">
+    <value>改为输入激活码…</value>
+  </data>
+  <data name="Account_CodeJoins" xml:space="preserve">
+    <value>你的 Jellyfesh Pro 激活码此后归此账号所有。已在使用它的设备照常使用。</value>
+  </data>
+  <data name="Account_CodeOptional" xml:space="preserve">
+    <value>激活码（可选）</value>
+  </data>
+  <data name="Account_CodeOptionalNote" xml:space="preserve">
+    <value>没有激活码时，Pro 会在卖家为你的账号开通后开启。</value>
+  </data>
+  <data name="Account_CurrentPassword" xml:space="preserve">
+    <value>当前密码</value>
+  </data>
+  <data name="Account_DeleteAction" xml:space="preserve">
+    <value>删除账号</value>
+  </data>
+  <data name="Account_DeleteBody" xml:space="preserve">
+    <value>它的名称、设备和历史记录会从 Jellyfesh Pro 服务器上删除，Pro 也随之结束。此操作无法撤销。</value>
+  </data>
+  <data name="Account_DeleteLabel" xml:space="preserve">
+    <value>删除账号…</value>
+  </data>
+  <data name="Account_DeleteTitle" xml:space="preserve">
+    <value>要删除账号“{0}”吗？</value>
+  </data>
+  <data name="Account_DeviceUse" xml:space="preserve">
+    <value>Jellyfesh {0} · 上次使用：{1}</value>
+  </data>
+  <data name="Account_Devices" xml:space="preserve">
+    <value>设备（{0}/{1}）</value>
+  </data>
+  <data name="Account_DevicesAny" xml:space="preserve">
+    <value>设备</value>
+  </data>
+  <data name="Account_Ended" xml:space="preserve">
+    <value>已登录为 {0}。此账号的 Pro 已于 {1} 结束。</value>
+  </data>
+  <data name="Account_ErrorBlocked" xml:space="preserve">
+    <value>此账号现在无法登录。请询问卖家。</value>
+  </data>
+  <data name="Account_ErrorClosed" xml:space="preserve">
+    <value>新账号由卖家创建。请向卖家索取。</value>
+  </data>
+  <data name="Account_ErrorCodeInvalid" xml:space="preserve">
+    <value>此激活码不能用于账号。请检查激活码，或询问卖家。</value>
+  </data>
+  <data name="Account_ErrorCodeNeeded" xml:space="preserve">
+    <value>要创建账号，请输入你的 Jellyfesh Pro 激活码。</value>
+  </data>
+  <data name="Account_ErrorFull" xml:space="preserve">
+    <value>目前无法创建新账号。请稍后再试，或输入激活码。</value>
+  </data>
+  <data name="Account_ErrorInvalid" xml:space="preserve">
+    <value>无法登录：无法验证服务器的响应。请更新 Jellyfesh，然后再试一次。</value>
+  </data>
+  <data name="Account_ErrorName" xml:space="preserve">
+    <value>不能使用这个名称。请使用 3 至 64 个字母、文字、数字或 . _ - @ +，不含空格。</value>
+  </data>
+  <data name="Account_ErrorNoServer" xml:space="preserve">
+    <value>账号功能尚未设置。请改为输入激活码。</value>
+  </data>
+  <data name="Account_ErrorOffline" xml:space="preserve">
+    <value>无法登录：请连接互联网后再试。</value>
+  </data>
+  <data name="Account_ErrorPassword" xml:space="preserve">
+    <value>密码至少需要 8 个字符。</value>
+  </data>
+  <data name="Account_ErrorTaken" xml:space="preserve">
+    <value>这个名称已被使用。请换一个，如果是你的账号，请直接登录。</value>
+  </data>
+  <data name="Account_ErrorTries_One" xml:space="preserve">
+    <value>尝试次数过多。请在 1 分钟后再试。</value>
+  </data>
+  <data name="Account_ErrorTries_Other" xml:space="preserve">
+    <value>尝试次数过多。请在 {0} 分钟后再试。</value>
+  </data>
+  <data name="Account_ErrorUnavailable" xml:space="preserve">
+    <value>无法登录：Jellyfesh Pro 服务器没有响应。请稍后再试。</value>
+  </data>
+  <data name="Account_ErrorWrong" xml:space="preserve">
+    <value>账号名或密码不正确。</value>
+  </data>
+  <data name="Account_HidePassword" xml:space="preserve">
+    <value>隐藏密码</value>
+  </data>
+  <data name="Account_Intro" xml:space="preserve">
+    <value>用你拿到的账号登录，或创建自己的账号。</value>
+  </data>
+  <data name="Account_JustNow" xml:space="preserve">
+    <value>刚刚</value>
+  </data>
+  <data name="Account_Limit" xml:space="preserve">
+    <value>此账号登录的设备已达上限（{0} 台）。请选择要退出登录的设备：</value>
+  </data>
+  <data name="Account_Make" xml:space="preserve">
+    <value>创建账号</value>
+  </data>
+  <data name="Account_MakeLabel" xml:space="preserve">
+    <value>创建账号…</value>
+  </data>
+  <data name="Account_Making" xml:space="preserve">
+    <value>正在创建账号…</value>
+  </data>
+  <data name="Account_Name" xml:space="preserve">
+    <value>账号名</value>
+  </data>
+  <data name="Account_NameNote" xml:space="preserve">
+    <value>3 至 64 个字母、文字、数字或 . _ - @ +，不含空格。</value>
+  </data>
+  <data name="Account_NewPassword" xml:space="preserve">
+    <value>新密码</value>
+  </data>
+  <data name="Account_NoPro" xml:space="preserve">
+    <value>已登录为 {0}。此账号还没有 Pro。</value>
+  </data>
+  <data name="Account_On" xml:space="preserve">
+    <value>已登录为 {0} · Pro 已开启 · {1} 已检查</value>
+  </data>
+  <data name="Account_OnToday" xml:space="preserve">
+    <value>已登录为 {0} · Pro 已开启 · 今天已检查</value>
+  </data>
+  <data name="Account_Password" xml:space="preserve">
+    <value>密码</value>
+  </data>
+  <data name="Account_PasswordChanged" xml:space="preserve">
+    <value>密码已更改。</value>
+  </data>
+  <data name="Account_PasswordNote" xml:space="preserve">
+    <value>至少 8 个字符。</value>
+  </data>
+  <data name="Account_PausedInvalid" xml:space="preserve">
+    <value>Pro 已暂停：无法验证服务器的响应。请更新 Jellyfesh，然后再试一次。</value>
+  </data>
+  <data name="Account_PausedOffline" xml:space="preserve">
+    <value>Pro 已暂停：请连接互联网，以便 Jellyfesh 检查你的账号。</value>
+  </data>
+  <data name="Account_PausedUnavailable" xml:space="preserve">
+    <value>Pro 已暂停：Jellyfesh Pro 服务器没有响应。请稍后再试。</value>
+  </data>
+  <data name="Account_Sent" xml:space="preserve">
+    <value>登录时，Jellyfesh Pro 服务器会收到此设备的系统和型号以及 Jellyfesh 版本。服务器能看到 IP 地址及其对应的大致位置，并连同首次登录和最后一次检查的时间一起保存。你的密码不会离开此设备：只会发送由它生成的密钥。不会发送任何关于你的音乐的信息。</value>
+  </data>
+  <data name="Account_ShowPassword" xml:space="preserve">
+    <value>显示密码</value>
+  </data>
+  <data name="Account_SignInTitle" xml:space="preserve">
+    <value>登录 Jellyfesh Pro</value>
+  </data>
+  <data name="Account_SignOutAndIn" xml:space="preserve">
+    <value>退出该设备并在此登录</value>
+  </data>
+  <data name="Account_SignOutBody" xml:space="preserve">
+    <value>在你重新登录之前，Pro 功能在此设备上将停止。你的音乐会保留。</value>
+  </data>
+  <data name="Account_SignOutOthers" xml:space="preserve">
+    <value>将其他设备全部退出登录</value>
+  </data>
+  <data name="Account_SignOutTitle" xml:space="preserve">
+    <value>要从“{0}”退出登录吗？</value>
+  </data>
+  <data name="Account_SignedOut" xml:space="preserve">
+    <value>此设备已从 {0} 退出登录，因此 Pro 已关闭。请重新登录以在此使用。</value>
+  </data>
+  <data name="Account_Temporary" xml:space="preserve">
+    <value>你的密码是别人为你创建的。请改成自己的密码。</value>
+  </data>
+  <data name="Account_ThisDevice" xml:space="preserve">
+    <value>此设备</value>
+  </data>
+  <data name="Account_Title" xml:space="preserve">
+    <value>你的账号</value>
+  </data>
+  <data name="Account_Unchecked" xml:space="preserve">
+    <value>无法检查你的账号；Pro 将保持开启至 {0}。</value>
+  </data>
+  <data name="Account_WorksUntil" xml:space="preserve">
+    <value>此账号的 Pro 可使用至 {0}。</value>
+  </data>
   <data name="Action_Cancel" xml:space="preserve">
     <value>取消</value>
+  </data>
+  <data name="Account_ChangePassword.Content" xml:space="preserve">
+    <value>更改密码…</value>
+  </data>
+  <data name="Account_Open.Content" xml:space="preserve">
+    <value>你的账号…</value>
+  </data>
+  <data name="Account_SignOut.Content" xml:space="preserve">
+    <value>退出登录…</value>
+  </data>
+  <data name="Account_TemporaryNote.Text" xml:space="preserve">
+    <value>你的密码是别人为你创建的。请改成自己的密码。</value>
   </data>
   <data name="Action_CancelButton.Content" xml:space="preserve">
     <value>取消</value>
@@ -109,6 +313,9 @@
   </data>
   <data name="Appearance_AnimationsSystemOff" xml:space="preserve">
     <value>Windows 的动画效果已关闭，因此一切都会立即切换。</value>
+  </data>
+  <data name="Code_Taken" xml:space="preserve">
+    <value>此激活码属于另一个账号。请登录那个账号。</value>
   </data>
   <data name="Font_Monospaced" xml:space="preserve">
     <value>等宽</value>
@@ -1720,6 +1927,9 @@
   <data name="PluginGuide_WhereHint.Text" xml:space="preserve">
     <value>这些都在“设置 › 来源”和“设置 › 扩展”中。</value>
   </data>
+  <data name="Pro_SignIn.Content" xml:space="preserve">
+    <value>登录…</value>
+  </data>
   <data name="Pro_SignInDevice.Content" xml:space="preserve">
     <value>在此设备上登录…</value>
   </data>
@@ -1851,6 +2061,9 @@
   </data>
   <data name="Pro_SignInDeviceLabel" xml:space="preserve">
     <value>在此设备上登录…</value>
+  </data>
+  <data name="Pro_SignInLabel" xml:space="preserve">
+    <value>登录…</value>
   </data>
   <data name="Proxy_Optional" xml:space="preserve">
     <value>可选</value>
@@ -2015,7 +2228,7 @@
     <value>除 Jellyfesh Pro 外的一切：你的资料库和来源、歌词、电台、下载、均衡器以及所有设置。</value>
   </data>
   <data name="Welcome_ProCode" xml:space="preserve">
-    <value>可使用激活码解锁：设置 › 扩展 › Jellyfesh Pro › 输入激活码…</value>
+    <value>可使用账号或激活码解锁：设置 › 扩展 › Jellyfesh Pro。</value>
   </data>
   <data name="Welcome_ProStore" xml:space="preserve">
     <value>可在“设置 › 扩展 › Jellyfesh Pro”中购买。</value>
@@ -2027,13 +2240,13 @@
     <value>隐私</value>
   </data>
   <data name="Welcome_Privacy" xml:space="preserve">
-    <value>无需账号，没有统计分析，也没有追踪：你的资料库、设置和登录信息都保存在此设备上。</value>
+    <value>不需要账号，没有统计分析，也没有追踪：你的资料库、设置和登录信息都保存在此设备上。</value>
   </data>
   <data name="Welcome_PrivacyCode" xml:space="preserve">
     <value>Pro 激活码会与 GitHub 上的公开列表核对。检查时不会发送激活码，也不会发送任何能识别你的信息；没有激活码时，不会下载任何内容。如果激活码需要在设备上登录，Jellyfesh 会先询问你。</value>
   </data>
   <data name="Welcome_PrivacyServer" xml:space="preserve">
-    <value>如果你输入 Jellyfesh Pro 激活码，此设备会登录 Jellyfesh Pro 服务器，服务器会保存设备信息和你的 IP 地址，以执行激活码的设备上限。没有激活码时，不会下载任何内容。</value>
+    <value>如果你登录 Jellyfesh Pro 或输入激活码，Jellyfesh Pro 服务器会保存此设备的信息和你的 IP 地址，以执行设备上限。若都不使用，则不会向它发送任何内容。</value>
   </data>
   <data name="Welcome_Continue" xml:space="preserve">
     <value>继续</value>

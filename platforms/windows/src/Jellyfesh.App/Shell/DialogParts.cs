@@ -51,6 +51,9 @@ internal static class DialogParts
         dialog.Closed += (_, _) => begins = true;
     }
 
+    /// <summary>How wide a dialog's content is in this window: <paramref name="widest"/>, or what a narrow one leaves beside the sheet's margins (16) and its own (24).</summary>
+    public static double WidthIn(XamlRoot root, double widest) => Math.Clamp(root.Size.Width - 82, 270, widest);
+
     /// <summary>Buttons or links beside each other, 8 apart.</summary>
     public static WrapPanel Row(params UIElement[] parts)
     {

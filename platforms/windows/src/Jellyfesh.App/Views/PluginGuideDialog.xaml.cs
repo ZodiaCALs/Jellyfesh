@@ -111,7 +111,7 @@ public sealed partial class PluginGuideDialog : ContentDialog
     internal void FitWindow(XamlRoot root)
     {
         FillWindow(root.Size);
-        Body.Width = Math.Clamp(root.Size.Width - 82, 270, PageWidth);
+        Body.Width = DialogParts.WidthIn(root, PageWidth);
         Body.Height = Math.Clamp(root.Size.Height - 76, 300, PageHeight);
         Grid.SetRow(Dots, Body.Width < Narrow ? 0 : 1);
     }

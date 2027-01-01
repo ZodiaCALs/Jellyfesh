@@ -43,6 +43,9 @@
     <x:String x:Key="IconMaximise">M6.5 4.5 h11 a2 2 0 0 1 2 2 v11 a2 2 0 0 1 -2 2 h-11 a2 2 0 0 1 -2 -2 v-11 a2 2 0 0 1 2 -2 z</x:String>
     <x:String x:Key="IconRestore">M6.5 8 h7.5 a2 2 0 0 1 2 2 v7.5 a2 2 0 0 1 -2 2 h-7.5 a2 2 0 0 1 -2 -2 v-7.5 a2 2 0 0 1 2 -2 z M8.25 4.5 h8.25 a3 3 0 0 1 3 3 v8.25</x:String>
     <x:String x:Key="IconWindowClose">M4.5 4.5 l15 15 M19.5 4.5 l-15 15</x:String>
+    <!-- Show Password and Hide Password (ADR-0057), Jellyfesh Web's glyphs. -->
+    <x:String x:Key="IconEye">M3.5 12 s3.2 -6 8.5 -6 s8.5 6 8.5 6 s-3.2 6 -8.5 6 s-8.5 -6 -8.5 -6 z M12 9.5 a2.5 2.5 0 1 1 0 5 a2.5 2.5 0 0 1 0 -5 z</x:String>
+    <x:String x:Key="IconEyeOff">M3.5 12 s3.2 -6 8.5 -6 s8.5 6 8.5 6 s-3.2 6 -8.5 6 s-8.5 -6 -8.5 -6 z M12 9.5 a2.5 2.5 0 1 1 0 5 a2.5 2.5 0 0 1 0 -5 z M5 19 L19 5</x:String>
     <x:String x:Key="IconLock">M7 11 h10 a1 1 0 0 1 1 1 v7.5 a1 1 0 0 1 -1 1 H7 a1 1 0 0 1 -1 -1 V12 a1 1 0 0 1 1 -1 z M8.5 11 V7.5 a3.5 3.5 0 0 1 7 0 V11</x:String>
     <x:String x:Key="IconChevronDown">M6 9 l6 6 l6 -6</x:String>
     <x:String x:Key="IconChevronUp">M6 15 l6 -6 l6 6</x:String>
@@ -195,6 +198,16 @@
 
     <Style x:Key="JfSecondaryBodyText" TargetType="TextBlock" BasedOn="{StaticResource JfBodyText}">
         <Setter Property="Foreground" Value="{ThemeResource JfInk70}" />
+    </Style>
+
+    <!-- A line under a field, and what a dialog has to say besides. -->
+    <Style x:Key="JfNoteText" TargetType="TextBlock" BasedOn="{StaticResource JfSecondaryBodyText}">
+        <Setter Property="FontSize" Value="{ThemeResource JfType13}" />
+    </Style>
+
+    <!-- Why something did not work. -->
+    <Style x:Key="JfProblemText" TargetType="TextBlock" BasedOn="{StaticResource JfBodyText}">
+        <Setter Property="Foreground" Value="{ThemeResource JfDanger}" />
     </Style>
 
     <!-- Playing on {Device} under the title while a remote session shows (accent text). -->
