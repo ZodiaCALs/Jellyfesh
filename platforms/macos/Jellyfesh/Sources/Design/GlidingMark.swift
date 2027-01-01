@@ -5,9 +5,9 @@ import SwiftUI
 
 /// Where a control's choices are, for its mark.
 private struct MarkPlaces<ID: Hashable> {
-    var choices: [ID: Anchor<CGRect>] = [:]
+    var choices: [ID: SwiftUI.Anchor<CGRect>] = [:]
     /// Of a list that scrolls: what it shows, and which of the choices are in it.
-    var list: Anchor<CGRect>?
+    var list: SwiftUI.Anchor<CGRect>?
     var listed: [ID] = []
 }
 
