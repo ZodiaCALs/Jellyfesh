@@ -24,7 +24,9 @@ import org.jellyfesh.android.library.LibraryAccess
 import org.jellyfesh.android.plugins.BundledPlugins
 import org.jellyfesh.android.system.DeviceEffects
 import org.jellyfesh.android.system.DeviceWatcher
+import org.jellyfesh.android.system.LanguageSetting
 import org.jellyfesh.android.system.NetworkWatcher
+import org.jellyfesh.android.system.PhoneProxies
 import org.jellyfesh.android.system.StoragePermission
 import org.jellyfesh.android.system.IconSwitcher
 import org.jellyfesh.android.system.LocalNetworkPermission
@@ -37,6 +39,7 @@ import org.jellyfesh.logic.nav.NavState
 import org.jellyfesh.logic.opening.Opening
 import org.jellyfesh.logic.opening.OpeningCopy
 import org.jellyfesh.logic.player.ResumeOnLaunch
+import org.jellyfesh.logic.settings.AppLanguage
 import org.jellyfesh.logic.settings.BuildFlags
 import org.jellyfesh.logic.state.CoreStore
 import org.jellyfesh.logic.time.DrawClock
@@ -160,6 +163,9 @@ class AppGraph(private val app: Application) {
                 _startup.value = CoreStartup.Failed(e.message.orEmpty())
                 return@launch
             }
+            // Before anything is fetched: the update check goes out soon after the start (docs/proxy.md).
+            started.setSystemProxies(PhoneProxies::proxiesFor)
+            language = LanguageSetting.inUse(app).also { started.setLanguage(it.core ?: "en") }
             bridge = MonotonicBridge(coreNow = started::monotonicNowNs, platformNow = System::nanoTime)
             // The core's word on source pictures goes straight to the artwork loader.
             store.artworkListener = images.covers::onReady
@@ -179,6 +185,19 @@ class AppGraph(private val app: Application) {
             send(Command.RefreshDevices)
             library.onCoreReady()
         }
+    }
+
+    /** The language the core was told last. */
+    @Volatile
+    private var language: AppLanguage? = null
+
+    /** Tells the core the language the app is in, when it became another (ADR-0055): what sources tell people comes in it. */
+    fun sayLanguage() {
+        val core = client ?: return
+        val now = LanguageSetting.inUse(app)
+        if (now == language) return
+        language = now
+        runCatching { core.setLanguage(now.core ?: "en") }
     }
 
     /**

@@ -424,6 +424,15 @@
     <string name="allow_community">Allow Unofficial Plugins</string>
     <string name="community_plugins">Unofficial Plugins</string>
     <string name="allow_community_desc">Official sources are signed by Jellyfesh. Unofficial plugins use services without their permission and are off unless you allow them.</string>
+    <!-- v0.2.0: how Jellyfesh reaches the internet (docs/proxy.md). -->
+    <string name="proxy_title">Proxy</string>
+    <string name="proxy_none">None</string>
+    <string name="proxy_custom">Custom</string>
+    <string name="proxy_address">Address</string>
+    <string name="proxy_user_name">User Name</string>
+    <string name="proxy_password">Password</string>
+    <string name="proxy_desc">How Jellyfesh reaches the internet. Servers on your local network are always reached directly.</string>
+    <string name="proxy_address_wrong">Not a proxy address. Enter one like http://127.0.0.1:7890 or socks5://127.0.0.1:1080.</string>
 
     <!-- v0.0.4: the player bar, the album page, Appearance (docs/design-controls.md). -->
     <string name="card_play">Play %1$s</string>
@@ -465,6 +474,10 @@
     <string name="lyrics_align">Lyrics Alignment</string>
     <string name="lyrics_align_start">Start</string>
     <string name="lyrics_align_centre">Centre</string>
+    <!-- v0.2.0: the app's language (ADR-0055), and which catalogue this is, as the core calls it. -->
+    <string name="language_tag">en</string>
+    <string name="language_title">Language</string>
+    <string name="language_desc">The language Jellyfesh is shown in.</string>
     <plurals name="count_minutes">
         <item quantity="one">%d minute</item>
         <item quantity="other">%d minutes</item>

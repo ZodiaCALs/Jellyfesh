@@ -17,6 +17,7 @@ import kotlinx.coroutines.withContext
 import org.jellyfesh.android.AppGraph
 import org.jellyfesh.android.QueryResult
 import org.jellyfesh.android.R
+import org.jellyfesh.android.system.LanguageSetting
 import org.jellyfesh.android.valueOrNull
 import org.jellyfesh.logic.core.Command
 import org.jellyfesh.logic.library.LibraryRoots
@@ -143,12 +144,12 @@ class LibraryAccess(private val context: Context, private val graph: AppGraph) {
             when (val written = graph.query { it.exportPlaylist(id, temp.path) }) {
                 is QueryResult.Ok -> Unit
                 is QueryResult.Failed -> return@withContext written.message
-                is QueryResult.NotAvailable, QueryResult.Loading -> return@withContext context.getString(R.string.not_available_yet)
+                is QueryResult.NotAvailable, QueryResult.Loading -> return@withContext LanguageSetting.localized(context).getString(R.string.not_available_yet)
             }
             val resolver = context.contentResolver
             // "wt" truncates a file being replaced; not every provider takes it.
             val out = runCatching { resolver.openOutputStream(document, "wt") }.getOrNull() ?: resolver.openOutputStream(document)
-            out?.use { stream -> temp.inputStream().use { it.copyTo(stream) } } ?: return@withContext context.getString(R.string.toast_playlist_unwritable)
+            out?.use { stream -> temp.inputStream().use { it.copyTo(stream) } } ?: return@withContext LanguageSetting.localized(context).getString(R.string.toast_playlist_unwritable)
             null
         } catch (e: IOException) {
             e.message ?: e.toString()

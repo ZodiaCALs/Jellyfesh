@@ -202,13 +202,14 @@ internal fun Modifier.readingWidth(): Modifier = widthIn(max = Tokens.Layout.rea
 
 /**
  * A group of Settings as Jellyfesh Web draws it (Luminous): a card of Mist glass, without a live
- * blur layer of its own, with the group's heading inside ([title]; an [action] at its end, such as
- * Install from File…), then its rows.
+ * blur layer of its own, with the group's heading inside ([title], after its [icon] where it has one; an
+ * [action] at its end, such as Install from File…), then its rows.
  */
 @Composable
 internal fun SettingsCard(
     title: String?,
     modifier: Modifier = Modifier,
+    icon: Int? = null,
     action: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -225,6 +226,7 @@ internal fun SettingsCard(
             Column(Modifier.fillMaxWidth().clip(shape).padding(start = 8.dp, end = 8.dp, top = if (title != null) 20.dp else 4.dp, bottom = 8.dp)) {
                 if (title != null) {
                     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (icon != null) JfIcon(icon, Jf.colors.ink90, Modifier.padding(end = 8.dp), size = 20.dp)
                         JfText(title, style = JfType.section, maxLines = 2, modifier = Modifier.weight(1f).semantics { heading() })
                         if (action != null) HeadingAction { action() }
                     }
@@ -255,7 +257,8 @@ private fun LazyListScope.group(group: SettingsGroup, state: CoreState) {
         SettingsGroup.NowPlayingBackdrop -> backdrop(state)
         SettingsGroup.Lyrics -> lyrics(state.settings)
         SettingsGroup.AppIcon -> item(key = "icon") { AppIconPicker(state.settings) }
-        SettingsGroup.OpeningAnimation -> openingAnimation(state.settings)
+        SettingsGroup.Animations -> openingAnimation(state.settings)
+        SettingsGroup.Language -> item(key = "language") { LanguageCard() }
         SettingsGroup.Customize -> customize(state)
         SettingsGroup.MiniPlayer -> miniPlayer(state.settings)
         SettingsGroup.Streaming -> streaming(state)
@@ -279,6 +282,7 @@ private fun LazyListScope.group(group: SettingsGroup, state: CoreState) {
         SettingsGroup.AddSource -> addSource(state)
         SettingsGroup.Installed -> installed(state)
         SettingsGroup.CommunityPlugins -> communityPlugins(state)
+        SettingsGroup.Proxy -> item(key = "proxy") { ProxyCard(state.settings) }
         SettingsGroup.JellyfeshPro -> jellyfeshPro(state)
         SettingsGroup.InstalledExtensions -> installedExtensions(state)
         SettingsGroup.About -> about()
@@ -1801,7 +1805,7 @@ internal fun openLink(context: android.content.Context, url: String) {
 
 /** A setting with its control under the title (segmented controls need the width); no title under a group heading that says it. */
 @Composable
-private fun SettingColumn(title: String?, description: String?, control: @Composable () -> Unit) {
+internal fun SettingColumn(title: String?, description: String?, control: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (title != null) JfText(title, style = JfType.settingTitle)
         if (description != null) JfText(description, style = JfType.settingHelp, color = Jf.colors.ink70)

@@ -371,6 +371,15 @@
     <string name="allow_community">非公式プラグインを許可</string>
     <string name="community_plugins">非公式プラグイン</string>
     <string name="allow_community_desc">公式ソースは Jellyfesh が署名しています。非公式プラグインはサービスの許可なくサービスを利用するもので、許可しない限りオフのままです。</string>
+    <!-- v0.2.0: how Jellyfesh reaches the internet (docs/proxy.md). -->
+    <string name="proxy_title">プロキシ</string>
+    <string name="proxy_none">なし</string>
+    <string name="proxy_custom">カスタム</string>
+    <string name="proxy_address">アドレス</string>
+    <string name="proxy_user_name">ユーザー名</string>
+    <string name="proxy_password">パスワード</string>
+    <string name="proxy_desc">Jellyfesh がインターネットに接続する方法です。ローカルネットワーク上のサーバーには、常に直接接続します。</string>
+    <string name="proxy_address_wrong">プロキシのアドレスではありません。http://127.0.0.1:7890 や socks5://127.0.0.1:1080 のように入力してください。</string>
     <plurals name="toast_folders_added">
         <item quantity="other">音楽フォルダを %d 件追加しました</item>
     </plurals>
@@ -424,6 +433,10 @@
     <string name="lyrics_align">歌詞の配置</string>
     <string name="lyrics_align_start">左揃え</string>
     <string name="lyrics_align_centre">中央揃え</string>
+    <!-- v0.2.0: the app's language (ADR-0055), and which catalogue this is, as the core calls it. -->
+    <string name="language_tag">ja</string>
+    <string name="language_title">言語</string>
+    <string name="language_desc">Jellyfesh の表示言語。</string>
     <plurals name="count_minutes">
         <item quantity="other">%d 分</item>
     </plurals>

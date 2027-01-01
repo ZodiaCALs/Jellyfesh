@@ -25,7 +25,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -86,7 +85,8 @@ import org.jellyfesh.logic.settings.TrialModel
 fun PluginSettingsPanel(plugin: PluginSummary, resetToDefaults: Boolean = false, trial: TrialSnapshot = TrialSnapshot.None) {
     val graph = LocalGraph.current
     val overlays = LocalOverlays.current
-    val language = LocalConfiguration.current.locales[0].toLanguageTag()
+    // The language the app's own words are in, so the form's are in the same.
+    val language = stringResource(R.string.language_tag)
     val translated by rememberQuery(plugin.id, plugin.settingsSchemaJson, language) { core ->
         if (SettingsSchema.wantsTranslation(language)) core.localizedSettingsSchema(plugin.id, language) else null
     }

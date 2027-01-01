@@ -127,7 +127,8 @@ class SettingsModelTest {
                 SettingsGroup.Lyrics,
                 SettingsGroup.MiniPlayer,
                 SettingsGroup.AppIcon,
-                SettingsGroup.OpeningAnimation,
+                SettingsGroup.Animations,
+                SettingsGroup.Language,
                 SettingsGroup.Customize,
             ),
             SettingsLayout.groups(SettingsSection.Appearance),
@@ -162,7 +163,7 @@ class SettingsModelTest {
             SettingsLayout.groups(SettingsSection.Downloads),
         )
         assertEquals(
-            listOf(SettingsGroup.AddSource, SettingsGroup.Installed, SettingsGroup.CommunityPlugins),
+            listOf(SettingsGroup.AddSource, SettingsGroup.Installed, SettingsGroup.CommunityPlugins, SettingsGroup.Proxy),
             SettingsLayout.groups(SettingsSection.Sources),
         )
         assertEquals(listOf(SettingsGroup.JellyfeshPro, SettingsGroup.InstalledExtensions), SettingsLayout.groups(SettingsSection.Extensions))

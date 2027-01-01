@@ -757,7 +757,7 @@ fun SettingRow(
 /**
  * One choice of a list that picks one (a sort menu, the equalizer's presets, the output device):
  * its label, and a check mark when chosen. TalkBack reads it as a radio button. [inset] is 20 dp
- * in sheets and 16 dp in a [Panel].
+ * in sheets and 16 dp in a [Panel]; [fontFamily] and [locales] are for a name that is in its own.
  */
 @Composable
 fun ChoiceRow(
@@ -767,6 +767,7 @@ fun ChoiceRow(
     modifier: Modifier = Modifier,
     inset: Dp = 20.dp,
     fontFamily: androidx.compose.ui.text.font.FontFamily? = null,
+    locales: androidx.compose.ui.text.intl.LocaleList? = null,
 ) {
     val colors = Jf.colors
     Row(
@@ -780,7 +781,7 @@ fun ChoiceRow(
     ) {
         JfText(
             label,
-            style = JfType.listTitle.copy(fontSize = JfType.body.fontSize, fontFamily = fontFamily),
+            style = JfType.listTitle.copy(fontSize = JfType.body.fontSize, fontFamily = fontFamily, localeList = locales),
             color = if (selected) colors.accentText else colors.ink90,
             maxLines = 1,
             modifier = Modifier.weight(1f),

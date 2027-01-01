@@ -371,6 +371,15 @@
     <string name="allow_community">允許非官方外掛</string>
     <string name="community_plugins">非官方外掛</string>
     <string name="allow_community_desc">官方來源由 Jellyfesh 簽署。非官方外掛未經服務許可使用服務，除非你允許，否則會保持關閉。</string>
+    <!-- v0.2.0: how Jellyfesh reaches the internet (docs/proxy.md). -->
+    <string name="proxy_title">代理伺服器</string>
+    <string name="proxy_none">無</string>
+    <string name="proxy_custom">自訂</string>
+    <string name="proxy_address">位址</string>
+    <string name="proxy_user_name">使用者名稱</string>
+    <string name="proxy_password">密碼</string>
+    <string name="proxy_desc">Jellyfesh 連上網際網路的方式。區域網路中的伺服器一律直接連線。</string>
+    <string name="proxy_address_wrong">這不是代理伺服器位址。請輸入類似 http://127.0.0.1:7890 或 socks5://127.0.0.1:1080 的位址。</string>
     <plurals name="toast_folders_added">
         <item quantity="other">已加入 %d 個音樂資料夾</item>
     </plurals>
@@ -424,6 +433,10 @@
     <string name="lyrics_align">歌詞對齊</string>
     <string name="lyrics_align_start">靠左</string>
     <string name="lyrics_align_centre">置中</string>
+    <!-- v0.2.0: the app's language (ADR-0055), and which catalogue this is, as the core calls it. -->
+    <string name="language_tag">zh-Hant</string>
+    <string name="language_title">語言</string>
+    <string name="language_desc">Jellyfesh 顯示所用的語言。</string>
     <plurals name="count_minutes">
         <item quantity="other">%d 分鐘</item>
     </plurals>

@@ -33,8 +33,10 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -44,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -63,6 +66,7 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -73,6 +77,7 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -656,7 +661,8 @@ fun VerticalBandSlider(
 
 /**
  * A text field drawn in the theme: label above (with [labelNote], such as "Optional", at its end),
- * a quiet filled box, masked when [secret]; [minLines] above 1 makes it a box of several lines.
+ * a quiet filled box, masked when [secret]; [minLines] above 1 makes it a box of several lines. [onLeave]
+ * hears that the person is done with it: the focus went on, the keyboard's Done, or the field itself went.
  */
 @Composable
 fun JfTextField(
@@ -672,10 +678,16 @@ fun JfTextField(
     supporting: String? = null,
     labelNote: String? = null,
     minLines: Int = 1,
+    autoCorrect: Boolean = true,
+    onLeave: (() -> Unit)? = null,
 ) {
     val colors = Jf.colors
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
+    val leave by rememberUpdatedState(onLeave)
+    var entered by remember { mutableStateOf(false) }
+    DisposableEffect(Unit) { onDispose { if (entered) leave?.invoke() } }
+    val focus = LocalFocusManager.current
     val shape = rounded(Tokens.Radius.rMd.dp)
     val spoken = listOfNotNull(label, labelNote).joinToString(", ")
     androidx.compose.foundation.layout.Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -693,12 +705,22 @@ fun JfTextField(
             visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
             keyboardOptions = KeyboardOptions(
                 keyboardType = if (secret) KeyboardType.Password else keyboard,
-                autoCorrectEnabled = !secret && keyboard == KeyboardType.Text,
+                autoCorrectEnabled = autoCorrect && !secret && keyboard == KeyboardType.Text,
+                imeAction = if (onLeave != null) ImeAction.Done else ImeAction.Unspecified,
             ),
+            keyboardActions = if (onLeave != null) KeyboardActions(onDone = { focus.clearFocus() }) else KeyboardActions.Default,
             interactionSource = interaction,
             modifier = Modifier
                 .fillMaxWidth()
                 .passedByWhileCovered()
+                .onFocusChanged {
+                    if (it.isFocused) {
+                        entered = true
+                    } else if (entered) {
+                        entered = false
+                        leave?.invoke()
+                    }
+                }
                 .semantics { contentDescription = spoken },
             decorationBox = { inner ->
                 Box(

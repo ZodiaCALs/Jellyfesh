@@ -1,6 +1,7 @@
 package org.jellyfesh.android
 
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
@@ -14,6 +15,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.jellyfesh.android.playback.PlaybackService
+import org.jellyfesh.android.system.LanguageSetting
 import org.jellyfesh.android.system.PictureInPicture
 import org.jellyfesh.android.system.SplashScreens
 import org.jellyfesh.android.ui.AppRoot
@@ -35,6 +37,12 @@ class MainActivity : ComponentActivity() {
     private var splash: SplashScreens? = null
 
     private val app: JellyfeshApp get() = application as JellyfeshApp
+
+    /** The language chosen in Settings, where the system does not keep it (before Android 13; ADR-0055). */
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(newBase)
+        LanguageSetting.override(newBase)?.let(::applyOverrideConfiguration)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
