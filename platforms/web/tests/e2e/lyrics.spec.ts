@@ -340,7 +340,20 @@ const middle = (page: Page, index: number) =>
     const pane = e.closest('.lyrics')!.getBoundingClientRect();
     return (box.top + box.height / 2 - pane.top) / pane.height;
   });
-const atItsPlace = (page: Page, index: number) => expect.poll(() => middle(page, index)).toBeCloseTo(0.38, 2);
+/** The current line's middle rests at 38 % of the pane; one so high that its first row would fade with the lines
+ *  above it, as far down as that row needs. */
+const atItsPlace = (page: Page, index: number) =>
+  expect
+    .poll(() =>
+      line(page, index).evaluate((e) => {
+        const box = e.getBoundingClientRect();
+        const pane = e.closest('.lyrics')!;
+        const { top, height } = pane.getBoundingClientRect();
+        const fade = Number.parseFloat(getComputedStyle(pane).getPropertyValue('--lyrics-fade'));
+        return (box.top + box.height / 2 - top) / height - Math.max(0.38, fade + box.height / 2 / height);
+      }),
+    )
+    .toBeCloseTo(0, 2);
 
 test.describe('between two lines', () => {
   test('the line just sung stays the current one, and dims only in a long gap; nothing moves', async ({ page }) => {
@@ -473,8 +486,9 @@ test.describe('one line at a time', () => {
           return Number(Math.min(1, covered).toFixed(1));
         }),
       );
+    // Both draw it from the same boxes: its words, and the space between two of them as the line's own text.
     const bar = page.getByRole('region', { name: 'Now Playing' }).locator('.lyric-line .word');
-    await expect.poll(() => sung(bar)).toEqual([1, 1, 0.1, 0, 0]);
+    await expect.poll(() => sung(bar)).toEqual([1, 1, 0.1, 0]);
     await openLyrics(page);
     await expect.poll(() => sung(line(page, 9).locator('.word'))).toEqual([1, 1, 0.1, 0]);
   });

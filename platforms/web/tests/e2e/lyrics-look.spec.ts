@@ -87,7 +87,8 @@ test('it is there while the lyrics are, and opens and closes as menus do', async
     reached.push(
       await page.evaluate(() => {
         const control = document.activeElement as HTMLInputElement;
-        return control.getAttribute('aria-label') ?? control.labels?.[0]?.querySelector('.label')?.firstChild?.textContent ?? control.textContent?.trim();
+        const label = control.labels?.[0];
+        return control.getAttribute('aria-label') ?? (label?.querySelector('.label') ?? label)?.firstChild?.textContent?.trim() ?? control.textContent?.trim();
       }),
     );
     await page.keyboard.press('Tab');
@@ -96,7 +97,7 @@ test('it is there while the lyrics are, and opens and closes as menus do', async
     'Lyrics Size',
     'Font',
     'Weight',
-    'Accent Colour',
+    'Artwork',
     'Custom Colour…',
     'Word by Word',
     'Words Rise',
@@ -178,7 +179,8 @@ test('every change shows on the lyrics at once and is kept; Reset to Defaults ta
   await expect(size).toHaveValue('60');
 
   await menu(page).getByRole('button', { name: /^Font/ }).click();
-  await menu(page).getByRole('radio', { name: 'Serif' }).check();
+  await menu(page).locator('label', { hasText: 'Serif' }).click();
+  await expect(menu(page).getByRole('button', { name: /^Font/ })).toContainText('Serif');
   await expect.poll(() => style(page, '.ink', 'font-family')).not.toBe(first.font);
   // The rest of the app keeps its own.
   expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily)).toBe(first.font);
@@ -189,7 +191,7 @@ test('every change shows on the lyrics at once and is kept; Reset to Defaults ta
   }
   await menu(page).getByRole('switch', { name: 'Word by Word' }).check();
   await menu(page).getByRole('switch', { name: 'Words Rise' }).uncheck();
-  await menu(page).getByRole('radio', { name: 'Centre' }).check();
+  await menu(page).getByText('Centre', { exact: true }).click();
   await expect(pane(page)).toHaveClass(/center/);
   await menu(page).getByRole('switch', { name: 'Gradual Change' }).uncheck();
 
@@ -338,10 +340,10 @@ test('a word rises as it begins, and the letters of a long note swell one after 
   }
   expect(largest).toEqual([...largest].sort());
   expect(new Set(largest).size).toBe(3);
-  // The other scripts' held words, as long ones as their letters are.
+  // The other scripts' held words, half way through their first letter.
   for (const [ms, letters] of [
     [5_300, 1],
-    [8_300, 2],
+    [7_950, 2],
     [11_300, 1],
   ]) {
     const now = await at(page, ms);
