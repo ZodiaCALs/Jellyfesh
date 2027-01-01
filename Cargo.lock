@@ -2958,7 +2958,7 @@ dependencies = [
 
 [[package]]
 name = "jf-subsonic"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "jf-plugin-host",
  "jf-plugin-sdk",
