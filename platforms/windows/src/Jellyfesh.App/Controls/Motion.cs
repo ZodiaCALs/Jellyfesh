@@ -120,6 +120,40 @@ internal static class Motion
         }
     }
 
+    /// <summary>
+    /// A small window has just been shown (the mini player, Desktop Lyrics): what is in it grows where it stands, from its
+    /// middle, which a window shown for the first time knows once it is laid out.
+    /// </summary>
+    public static void Opens(FrameworkElement content)
+    {
+        var passage = Movement.WindowComes(Moving);
+        if (passage.Fade.IsAtOnce)
+        {
+            return;
+        }
+
+        if (content.IsLoaded && content.ActualWidth > 0)
+        {
+            Grow();
+            return;
+        }
+
+        content.Opacity = 0;
+        content.Loaded += Once;
+
+        void Once(object sender, RoutedEventArgs e)
+        {
+            content.Loaded -= Once;
+            Grow();
+        }
+
+        void Grow()
+        {
+            Centre(content);
+            Come(content, passage);
+        }
+    }
+
     /// <summary>Something goes from its place to beside it, and <paramref name="gone"/> is called when it is there, unless it came back meanwhile.</summary>
     public static void Go(UIElement element, Passage passage, Action gone, Vector3 rest = default)
     {

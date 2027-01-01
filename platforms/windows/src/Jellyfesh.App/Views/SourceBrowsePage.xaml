@@ -41,7 +41,7 @@
                         Background="{ThemeResource JfFill}"
                         CornerRadius="{ThemeResource JfRadiusGrid}"
                         Visibility="{x:Bind shell:Bind.Visible(ViewModel.IsCollection), Mode=OneWay}">
-                        <Image controls:Artwork.DecodeSize="480" controls:Artwork.Uri="{x:Bind ViewModel.Header.ArtworkUri, Mode=OneWay}" Stretch="UniformToFill" />
+                        <Image controls:Artwork.Arrives="True" controls:Artwork.DecodeSize="480" controls:Artwork.Uri="{x:Bind ViewModel.Header.ArtworkUri, Mode=OneWay}" Stretch="UniformToFill" />
                     </Border>
                     <StackPanel Grid.Column="1" VerticalAlignment="Bottom" Spacing="4">
                         <TextBlock controls:Stage.Part="1" Style="{StaticResource JfCaptionText}" Text="{x:Bind ViewModel.KindLabel, Mode=OneWay}" Visibility="{x:Bind shell:Bind.VisibleIf(ViewModel.KindLabel), Mode=OneWay}" />

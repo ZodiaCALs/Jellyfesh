@@ -1,5 +1,7 @@
+using Jellyfesh.App.Controls;
 using Jellyfesh.App.Shell;
 using Jellyfesh.Core;
+using Jellyfesh.Drawing;
 using Jellyfesh.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -59,16 +61,30 @@ public sealed partial class SearchPage : JfPage
     {
         if ((sender as FrameworkElement)?.DataContext is SearchTabItem tab)
         {
-            ViewModel.SelectTabCommand.Execute(tab.Id);
+            Select(tab.Id);
         }
     }
+
+    /// <summary>A tab's results come from the side it is on (ADR-0056).</summary>
+    private void Select(string tab)
+    {
+        var before = PlaceOf(ViewModel.SelectedTab);
+        ViewModel.SelectTabCommand.Execute(tab);
+        var now = PlaceOf(ViewModel.SelectedTab);
+        if (now != before)
+        {
+            Motion.Come(Results, Movement.SectionComes(Motion.Moving, further: now > before));
+        }
+    }
+
+    private int PlaceOf(string tab) => ViewModel.Tabs.TakeWhile(t => t.Id != tab).Count();
 
     /// <summary>"Results from {Service}": that source's tab.</summary>
     private void OnApartClick(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.DataContext is SourceResultGroup group)
         {
-            ViewModel.SelectTabCommand.Execute(group.Source);
+            Select(group.Source);
         }
     }
 

@@ -90,7 +90,7 @@
                     </ItemsRepeater.Layout>
                     <ItemsRepeater.ItemTemplate>
                         <DataTemplate x:DataType="vm:SearchTabItem">
-                            <controls:SidebarItem Click="OnTabClick" IsChecked="{x:Bind IsSelected, Mode=OneWay}" Label="{x:Bind Title}" Style="{StaticResource JfTabStyle}" />
+                            <controls:SidebarItem Click="OnTabClick" GroupName="SearchTabs" IsChecked="{x:Bind IsSelected, Mode=OneWay}" Label="{x:Bind Title}" Style="{StaticResource JfTabStyle}" />
                         </DataTemplate>
                     </ItemsRepeater.ItemTemplate>
                 </ItemsRepeater>
@@ -98,7 +98,7 @@
         </ScrollViewer>
 
         <ScrollViewer Grid.Row="2" Margin="{x:Bind Layout.Bleed, Mode=OneWay}">
-            <StackPanel Padding="{x:Bind Layout.EndPadding, Mode=OneWay}" Spacing="24">
+            <StackPanel x:Name="Results" Padding="{x:Bind Layout.EndPadding, Mode=OneWay}" Spacing="24">
                 <!-- The library's results, on All and on Library. -->
                 <StackPanel Spacing="24" Visibility="{x:Bind shell:Bind.Visible(ViewModel.ShowsLibraryResults), Mode=OneWay}">
                 <StackPanel Spacing="4" Visibility="{x:Bind shell:Bind.VisibleIfAny(ViewModel.Tracks.Count), Mode=OneWay}">

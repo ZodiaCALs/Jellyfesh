@@ -1243,6 +1243,7 @@ public sealed partial class MainWindow : Window, IShortcutWindow
                 window.Closed += (_, _) => _desktopLyrics = null;
                 DressDesktopLyrics(window);
                 window.Theme = Root.RequestedTheme;
+                Motion.Opens((FrameworkElement)window.Content);
                 window.Activate();
                 return window;
             });

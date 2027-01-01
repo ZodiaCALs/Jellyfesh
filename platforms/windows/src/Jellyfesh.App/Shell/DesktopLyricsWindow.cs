@@ -99,6 +99,7 @@ internal sealed partial class DesktopLyricsWindow : Window
         _glass.Children.Add(lines);
         _glass.Children.Add(_tools);
         AutomationProperties.SetName(_glass, Title);
+        Presses.Follow(_glass);
 
         // The tools show while the pointer is over the window; the glass drags it.
         _glass.PointerEntered += (_, _) => _tools.Opacity = 1;

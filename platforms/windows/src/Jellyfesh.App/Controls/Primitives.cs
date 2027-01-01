@@ -1,3 +1,4 @@
+using Jellyfesh.Drawing;
 using Jellyfesh.Qr;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -204,6 +205,13 @@ public static class Artwork
     public static readonly DependencyProperty DecodeSizeProperty =
         DependencyProperty.RegisterAttached("DecodeSize", typeof(int), typeof(Artwork), new PropertyMetadata(0));
 
+    /// <summary>
+    /// The picture fades in over its placeholder when it was not there at once (ADR-0056, "Content that was loading"). For the
+    /// one large picture of a view; the covers of a list, which comes in as a whole and is scrolled, are simply there.
+    /// </summary>
+    public static readonly DependencyProperty ArrivesProperty =
+        DependencyProperty.RegisterAttached("Arrives", typeof(bool), typeof(Artwork), new PropertyMetadata(false));
+
     public static string? GetUri(DependencyObject d) => (string?)d.GetValue(UriProperty);
 
     public static void SetUri(DependencyObject d, string? value) => d.SetValue(UriProperty, value);
@@ -211,6 +219,13 @@ public static class Artwork
     public static int GetDecodeSize(DependencyObject d) => (int)d.GetValue(DecodeSizeProperty);
 
     public static void SetDecodeSize(DependencyObject d, int value) => d.SetValue(DecodeSizeProperty, value);
+
+    public static bool GetArrives(DependencyObject d) => (bool)d.GetValue(ArrivesProperty);
+
+    public static void SetArrives(DependencyObject d, bool value) => d.SetValue(ArrivesProperty, value);
+
+    /// <summary>A picture decoded within this (ms) was there already: kept by WinUI, or a small file on this computer.</summary>
+    private const int AtOnce = 50;
 
     /// <summary>Pictures not yet decoded, each with its number in <see cref="Requested"/>; kept only in a smoke test, which times the covers (UI thread).</summary>
     private static readonly Dictionary<BitmapImage, int> Pending = [];
@@ -265,6 +280,18 @@ public static class Artwork
                 Settle(bitmap);
                 Failed++;
                 Shell.AppLog.Write($"a picture did not load: {uri}: {failed.ErrorMessage}");
+            };
+        }
+
+        if (GetArrives(image))
+        {
+            var asked = Environment.TickCount64;
+            bitmap.ImageOpened += (_, _) =>
+            {
+                if (ReferenceEquals(image.Source, bitmap) && Environment.TickCount64 - asked > AtOnce)
+                {
+                    Motion.Come(image, Movement.Arrives(Motion.Moving));
+                }
             };
         }
 

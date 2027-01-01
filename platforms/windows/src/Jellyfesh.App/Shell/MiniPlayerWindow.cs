@@ -113,6 +113,7 @@ internal sealed partial class MiniPlayerWindow : Window
             : desktop.FirstPlace(_app.MiniWindow.Window, Displays.Of(AppHost.Window.AppWindow.Id));
         Move(_place);
         _view.SetShown(true);
+        Motion.Opens(_view);
         AppWindow.Show(activateWindow: withKeyboard);
         if (withKeyboard)
         {

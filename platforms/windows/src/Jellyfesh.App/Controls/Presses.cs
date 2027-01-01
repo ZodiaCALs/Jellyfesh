@@ -54,7 +54,8 @@ internal static class Presses
         }
     }
 
-    private static ButtonBase? ButtonOf(DependencyObject? pressed, UIElement root)
+    /// <summary>The button of its own that a press inside <paramref name="root"/> is on, if it is on one.</summary>
+    internal static ButtonBase? ButtonOf(DependencyObject? pressed, UIElement root)
     {
         for (; pressed is not null && !ReferenceEquals(pressed, root); pressed = VisualTreeHelper.GetParent(pressed))
         {

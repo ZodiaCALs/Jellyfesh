@@ -224,9 +224,7 @@ public sealed partial class AlbumTile : StackPanel
             AddButtons();
         }
 
-        var (lift, grown, pace) = Movement.Hover(Motion.Moving);
-        Motion.Translate(_cover, new Vector3(0, lifted ? -(float)lift : 0, lifted ? Elevation.Shadow3 : Elevation.Shadow2), pace);
-        Motion.Scale(_cover, lifted ? grown : 1, pace);
+        Lift.Show(_cover, lifted, _pressed);
         if (_play is not null)
         {
             Motion.Show(_play, lifted && IsReady, Movement.PlayComes(Motion.Moving));
@@ -286,8 +284,7 @@ public sealed partial class AlbumTile : StackPanel
         }
 
         _pressed = pressed;
-        var (held, pace) = Movement.Press(Motion.Moving);
-        Motion.Scale(_cover, pressed ? held : _lifted ? Movement.Hover(Motion.Moving).Scale : 1, pace);
+        Lift.Show(_cover, _lifted, pressed);
     }
 
     private void OnPlayClick(object sender, RoutedEventArgs e)

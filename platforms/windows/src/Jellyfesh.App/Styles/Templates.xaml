@@ -270,8 +270,8 @@
     <!-- Discover's tiles (row and grid shelves): a source's album, artist or playlist, or a song. -->
     <DataTemplate x:Key="SourceTileTemplate" x:DataType="vm:SourceEntryItem">
         <StackPanel Width="150" Spacing="6" AutomationProperties.Name="{x:Bind AccessibleName}">
-            <Grid Width="150" Height="150">
-                <Border CornerRadius="{ThemeResource JfRadiusLg}" Background="{ThemeResource JfFill}">
+            <Grid Width="150" Height="150" controls:Lift.On="True">
+                <Border Style="{StaticResource JfCoverFrameStyle}">
                     <Image controls:Artwork.DecodeSize="300" controls:Artwork.Uri="{x:Bind ArtworkUri, Mode=OneWay}" Stretch="UniformToFill" />
                 </Border>
                 <controls:CardPlayButton />
@@ -283,8 +283,8 @@
     </DataTemplate>
     <DataTemplate x:Key="TrackTileTemplate" x:DataType="vm:TrackItem">
         <StackPanel Width="150" Spacing="6" AutomationProperties.Name="{x:Bind AccessibleName, Mode=OneWay}">
-            <Grid Width="150" Height="150">
-                <Border CornerRadius="{ThemeResource JfRadiusLg}" Background="{ThemeResource JfFill}">
+            <Grid Width="150" Height="150" controls:Lift.On="True">
+                <Border Style="{StaticResource JfCoverFrameStyle}">
                     <Image controls:Artwork.DecodeSize="300" controls:Artwork.Uri="{x:Bind ArtworkUri, Mode=OneWay}" Stretch="UniformToFill" />
                 </Border>
                 <controls:RowMoreButton Margin="8" HorizontalAlignment="Right" VerticalAlignment="Top" Style="{StaticResource JfCoverSmallCircleStyle}" />
