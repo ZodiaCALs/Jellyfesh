@@ -30,6 +30,8 @@ final class SystemState {
 /// picture shows it. The machines that take the pictures have it on, where no word of a lyric fills.
 struct PictureMode: Equatable {
     var reduceMotion = false
+    /// Nothing is on its way anywhere. Off for a test that films a movement or times it.
+    var still = true
 }
 
 /// Calls back when Low Power Mode turns on or off.

@@ -153,7 +153,7 @@ struct RootView: View {
             windowVisible: system.windowVisible,
             transparency: transparency,
             panelMaterial: PanelMaterial.shown(chosen: settings.current.panelMaterial, solidGlass: solid),
-            still: system.picture != nil
+            still: system.picture?.still ?? false
         )
     }
 }
@@ -162,7 +162,7 @@ extension View {
     /// Every change shows at once while pictures are taken; without them, as it is.
     func stillForPictures(_ picture: PictureMode?) -> some View {
         transaction { transaction in
-            guard picture != nil else { return }
+            guard picture?.still == true else { return }
             transaction.animation = nil
             transaction.disablesAnimations = true
         }

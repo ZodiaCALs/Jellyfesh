@@ -185,7 +185,7 @@ private struct MiniSurroundings: ViewModifier {
             reduceEffects: current.reduceEffects,
             windowVisible: visible,
             transparency: transparency,
-            still: system.picture != nil
+            still: system.picture?.still ?? false
         )
     }
 }

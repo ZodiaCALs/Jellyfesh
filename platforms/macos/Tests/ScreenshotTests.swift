@@ -705,7 +705,7 @@ final class ScreenshotTests: XCTestCase {
 
 /// Where Now Playing's controls are, as the window's views last reported them (NowPlayingFrames).
 @MainActor
-private final class ReportedFrames {
+final class ReportedFrames {
     var now: [String: CGRect] = [:]
 }
 
@@ -733,7 +733,7 @@ private struct SceneRoot: View {
 /// resizable, its content under a transparent title bar with the title hidden, holding RootView in
 /// a hosting controller that bridges toolbars and titles to the window as a scene's does.
 @MainActor
-private final class ShotWindow {
+final class ShotWindow {
     let window: NSWindow
     let frames = ReportedFrames()
     let props = SceneProps()
