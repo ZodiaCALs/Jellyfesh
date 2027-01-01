@@ -97,16 +97,21 @@ private struct LyricsLookMenu: View {
         .glass(.veil, in: shape)
         .elevation(Tokens.Elevation.shadow3)
         .background(OutsideClicks { router.clickedBesideLyricsLook(at: $0) })
+        .background {
+            // One view has the keyboard for all the rows. It stands beside them and not around them: the list of fonts has
+            // a field of its own for the keyboard, which a view around it would take back.
+            Color.clear
+                .focusable(page == .rows)
+                .focusEffectDisabled()
+                .focused($hasKeys)
+                .onKeyPress(keys: [.upArrow, .downArrow, .leftArrow, .rightArrow, .return, .space, .tab, Self.backTab], action: press)
+                .accessibilityHidden(true)
+        }
         .environment(\.buttonGround, .surface)
         .environment(\.compactRows, true)
-        .focusable()
-        .focusEffectDisabled()
-        .focused($hasKeys)
-        .onKeyPress(keys: [.upArrow, .downArrow, .leftArrow, .rightArrow, .return, .space, .tab, Self.backTab], action: press)
         .onExitCommand { router.leaveLyricsLook() }
         .task(id: page) {
-            // The list of fonts has its own field for the keyboard.
-            hasKeys = page == .rows
+            if page == .rows { hasKeys = true }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Lyrics Look"))
