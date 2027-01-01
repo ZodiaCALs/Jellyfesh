@@ -248,8 +248,8 @@ internal sealed unsafe partial class RoundFrame : IDisposable
                 // snapped the window only afterwards.
                 LookAtShape();
                 var placed = Win32.DefSubclassProc(_hwnd, message, wParam, lParam);
-                PaintNewSize();
                 PlaceShadow();
+                PaintNewSize();
                 _window.DispatcherQueue.TryEnqueue(LookAtShape);
                 return placed;
             case Activate:
@@ -284,6 +284,7 @@ internal sealed unsafe partial class RoundFrame : IDisposable
             case PlaceChanging when _sizing && !_square:
                 var changing = Win32.DefSubclassProc(_hwnd, message, wParam, lParam); // which keeps to the least size
                 Cut((Placing*)lParam);
+                MakeRoom((Placing*)lParam);
                 return changing;
             case FrameSize when wParam != 0 && !Win32.IsZoomed(_hwnd):
                 return 0; // all of the window is its content's; maximised it reaches past the screen, and Windows takes that off
@@ -523,6 +524,20 @@ internal sealed unsafe partial class RoundFrame : IDisposable
 
             Changed?.Invoke();
             PlaceShadow();
+        }
+    }
+
+    /// <summary>
+    /// The shadow's windows stand over this one. Before it gets larger they go out of its way, and as it gets smaller they
+    /// follow it (<see cref="PlaceShadow"/>), so that they never darken a part of it.
+    /// </summary>
+    private void MakeRoom(Placing* placing)
+    {
+        if (_drawn && (placing->Flags & Win32.SWP_NOSIZE) == 0 && Win32.GetWindowRect(_hwnd, out var at)
+            && (placing->Width > at.Right - at.Left || placing->Height > at.Bottom - at.Top))
+        {
+            var moved = (placing->Flags & Win32.SWP_NOMOVE) == 0;
+            _shadow?.Place(new PixelRect(moved ? placing->X : at.Left, moved ? placing->Y : at.Top, placing->Width, placing->Height), atOnce: !Animates);
         }
     }
 

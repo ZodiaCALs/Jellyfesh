@@ -35,32 +35,26 @@ internal sealed partial class SmokeScroll(MainWindow window)
         var started = Stopwatch.GetTimestamp();
         var folder = await Task.Run(SmokeLibrary.Write);
         Timing.Took($"writing {SmokeLibrary.Count} songs", started);
-        try
-        {
-            started = Stopwatch.GetTimestamp();
-            var core = AppHost.Services.Core;
-            AppHost.Services.Send(new CoreCommand.AddRoot(folder));
-            await SmokeTest.UntilAsync(() => core.Stats().Tracks >= (ulong)SmokeLibrary.Count && !AppHost.App.IsScanning, "the long library is read", 90);
-            Timing.Took("reading them", started);
-            await Task.Delay(1500);
-            _line = LineCost();
-            AppLog.Write(string.Create(CultureInfo.InvariantCulture, $"timing: a plain line of text: {_line * 1000:F0} µs"));
-            Memory("before the long lists");
 
-            await OpenAsync("songs");
-            await ListAsync("Songs", (ListViewBase)window.ShownPage!.FindName("SongList"));
-            await PartsAsync((ListViewBase)window.ShownPage!.FindName("SongList"));
-            await PlaylistAsync();
-            await OpenAsync("albums");
-            await CoversAsync((ListViewBase)window.ShownPage!.FindName("AlbumGrid"));
-            await SizingAsync();
-            Memory("after them");
-        }
-        finally
-        {
-            AppHost.Services.Send(new CoreCommand.RemoveRoot(folder));
-            await Task.Run(() => Directory.Delete(folder, recursive: true));
-        }
+        // They stay in the library: the pages opened next would ask for covers the core has just thrown away.
+        started = Stopwatch.GetTimestamp();
+        var core = AppHost.Services.Core;
+        AppHost.Services.Send(new CoreCommand.AddRoot(folder));
+        await SmokeTest.UntilAsync(() => core.Stats().Tracks >= (ulong)SmokeLibrary.Count && !AppHost.App.IsScanning, "the long library is read", 90);
+        Timing.Took("reading them", started);
+        await Task.Delay(1500);
+        _line = LineCost();
+        AppLog.Write(string.Create(CultureInfo.InvariantCulture, $"timing: a plain line of text: {_line * 1000:F0} µs"));
+        Memory("before the long lists");
+
+        await OpenAsync("songs");
+        await ListAsync("Songs", (ListViewBase)window.ShownPage!.FindName("SongList"));
+        await PartsAsync((ListViewBase)window.ShownPage!.FindName("SongList"));
+        await PlaylistAsync();
+        await OpenAsync("albums");
+        await CoversAsync((ListViewBase)window.ShownPage!.FindName("AlbumGrid"));
+        await SizingAsync();
+        Memory("after them");
     }
 
     private async Task OpenAsync(string section)

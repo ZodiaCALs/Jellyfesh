@@ -112,12 +112,7 @@ public sealed partial class CaptionButtons : UserControl
             VisualStateManager.GoToState(button, state, useTransitions: false);
         }
 
-        if (_tip is not null)
-        {
-            _tip.IsOpen = false;
-            _tip = null;
-        }
-
+        Tip(null);
         _hover.Stop();
         if (pointed is WindowPart.Minimise or WindowPart.Close && pressed is null)
         {
@@ -125,13 +120,45 @@ public sealed partial class CaptionButtons : UserControl
         }
     }
 
-    /// <summary>The name of the button the pointer rests on: XAML does not see the pointer there, so its own tooltips do not open.</summary>
     private void ShowTip()
     {
-        if (_frame?.Pointer.Pointed is { } part && _buttons.FirstOrDefault(b => b.Part == part).Button is { } button)
+        if (_frame?.Pointer.Pointed is { } part)
         {
-            _tip = new ToolTip { Content = AutomationProperties.GetName(button), PlacementTarget = button, Placement = PlacementMode.Bottom, XamlRoot = XamlRoot, RequestedTheme = ActualTheme };
-            _tip.IsOpen = true;
+            Tip(_buttons.FirstOrDefault(b => b.Part == part).Button);
+        }
+    }
+
+    /// <summary>
+    /// The name of the button the pointer rests on, or of none: XAML does not see the pointer there, so its tooltips
+    /// do not open by themselves. One opened by hand has to belong to its button, or WinUI fails.
+    /// </summary>
+    private void Tip(Button? button)
+    {
+        try
+        {
+            if (_tip is not null)
+            {
+                _tip.IsOpen = false;
+                _tip = null;
+            }
+
+            if (button is not null)
+            {
+                if (ToolTipService.GetToolTip(button) is not ToolTip tip)
+                {
+                    tip = new ToolTip { Placement = PlacementMode.Bottom };
+                    ToolTipService.SetToolTip(button, tip);
+                }
+
+                tip.Content = AutomationProperties.GetName(button);
+                tip.IsOpen = true;
+                _tip = tip;
+            }
+        }
+        catch (Exception e)
+        {
+            // A timer's failure would end the app, for a tooltip.
+            AppLog.Write("a tooltip of the window's buttons does not open", e);
         }
     }
 
