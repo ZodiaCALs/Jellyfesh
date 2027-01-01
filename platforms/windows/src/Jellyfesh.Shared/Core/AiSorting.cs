@@ -87,7 +87,11 @@ public abstract record TextModelStatus
     public sealed record Failed(string Message) : TextModelStatus;
 }
 
-public sealed record TextModelState(string Id, string Name, ulong Bytes, TextModelStatus State);
+/// <summary>An on-device text model ("Granite Multilingual · 70 MB").</summary>
+public sealed record TextModelState(string Id, string Name, ulong Bytes, TextModelStatus State)
+{
+    public ModelFacts Facts { get; init; } = new();
+}
 
 /// <summary>The name the app worded for one group's playlist (Make a Playlist for Each Group).</summary>
 public sealed record GroupName(string Group, string Name);

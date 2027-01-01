@@ -2,7 +2,7 @@
 name = "jf-ai-sorting"
 description = "Jellyfesh's AI Sorting plugin: groups songs by language, style and mood from their tags, titles and lyrics, on the device (ADR-0030)."
 # The plugin's own version: keep it equal to `version` in manifest.toml.
-version = "0.0.10"
+version = "0.0.11"
 edition.workspace = true
 rust-version.workspace = true
 authors.workspace = true

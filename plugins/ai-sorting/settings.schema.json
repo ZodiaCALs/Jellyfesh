@@ -4,6 +4,13 @@
   "description": "Groups a playlist's songs by language, singer, style or mood, from their tags, titles and lyrics. Everything happens on this device: nothing is sent anywhere.",
   "type": "object",
   "properties": {
+    "model": {
+      "type": "string",
+      "format": "text-model",
+      "title": "Model",
+      "description": "The text model that reads titles and lyrics, for Mood and for guessed styles.",
+      "default": "granite-107m-multilingual"
+    },
     "moods": {
       "type": "array",
       "title": "Moods",

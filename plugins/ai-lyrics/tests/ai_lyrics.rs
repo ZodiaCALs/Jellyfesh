@@ -123,6 +123,12 @@ fn service_text<T: std::fmt::Debug>(result: Result<T, CallError>) -> String {
     }
 }
 
+/// Everything the plugin tells people is there in every language (plugin API 1.8).
+#[test]
+fn what_it_says_is_in_every_language() {
+    check_words(dir(), &["sk-…", "gsk_…"]);
+}
+
 #[test]
 fn installs_as_an_extension_with_its_permissions_and_translations() {
     let env = env();
@@ -173,7 +179,7 @@ fn plans_follow_the_settings_the_models_and_the_key() {
     assert_eq!(plan().need, MakerNeed::Nothing);
     env.settings(ID, json!({ "model": "large-v3-turbo-q5_0", "automatic": true }));
     let p = plan();
-    assert_eq!(p.engine, "Whisper Large Turbo on this device");
+    assert_eq!(p.engine, "Whisper Large Turbo Compact on this device");
     assert_eq!(p.need, MakerNeed::Model("large-v3-turbo-q5_0".into()));
     assert!(p.automatic);
 

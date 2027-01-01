@@ -389,7 +389,10 @@ impl speech::Host for HostState {
                     .filter(|p| !p.is_empty()),
             };
             state.report(MakeStage::Recognising);
-            let transcript = access.transcribe(&options, &cancel).map_err(SpeechError::from)?;
+            let started = Instant::now();
+            let transcript = access.transcribe(&options, &cancel).map_err(SpeechError::from);
+            state.call.give(started.elapsed());
+            let transcript = transcript?;
             let duration = access
                 .duration_ms()
                 .ok()

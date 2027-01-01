@@ -104,10 +104,16 @@ picture is cached, see "Covers"); and from v0.0.8 `SearchPage(SearchPage)`
 * **AI Lyrics:** `MakeLyrics { song }`, `CancelLyrics { job }`,
   `DeleteMadeLyrics { song }`, `AllowAudioUpload { plugin, origin }`,
   `RevokeAudioUpload { plugin, origin }`, `DownloadSpeechModel { id }`,
-  `CancelSpeechModelDownload { id }`, `DeleteSpeechModel { id }`. See "AI
-  Lyrics".
+  `CancelSpeechModelDownload { id }`, `DeleteSpeechModel { id }` and, from
+  v0.2.0, `ChooseSpeechModel { id }` (AI Sorting has the same four for its text
+  models, `…TextModel…`). See "AI Lyrics".
 * **Pro and updates:** `EnterCode { code }`, `RemoveCode`, `CheckCode`
   (Check Again), `CheckForUpdates`.
+* **Pro accounts** (v0.2.0; [`accounts.md`](accounts.md)): `LookForAccounts`,
+  `SignInAccount { name, password, instead_of }`, `MakeAccount { name,
+  password, code }`, `LeaveAccount`, `ChangeAccountPassword { current, new }`,
+  `LoadAccountDevices`, `SignOutAccountDevices { device }`, `DeleteAccount {
+  password }`, `ForgetAccountError`.
 * **Discover, details, comments:** `Discover { source }`, `Details { item }`,
   `Comments { item, page }`.
 * **v0.0.8:** `SetNetworkState { online, metered }` (see "Streaming quality"),
@@ -680,7 +686,10 @@ LyricsSource::Made { plugin, engine }` ("Made by AI Lyrics · {engine}").
 state }`, `state`: `NotDownloaded`, `Downloading { fraction }`, `Ready`,
 `Failed { message }`); `DownloadSpeechModel { id }`,
 `CancelSpeechModelDownload { id }` (keeps what came, to resume) and
-`DeleteSpeechModel { id }`. `consents` lists `AudioConsent { plugin, origin
+`DeleteSpeechModel { id }`. From v0.2.0 the list is also where a model is
+chosen (`ChooseSpeechModel { id }`), and each row says what it is good at, what
+it needs, whether it suits this device (`Config::computer`, which the FFI fills
+in) and whether it is in use: [`models.md`](models.md). `consents` lists `AudioConsent { plugin, origin
 }`; `RevokeAudioUpload { plugin, origin }` is Stop Allowing.
 
 ## The look (ADR-0020)

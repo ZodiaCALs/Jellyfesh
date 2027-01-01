@@ -8,8 +8,9 @@ docs/github.md).
         [--notes docs/releases/v0.0.7.md] [--out FILE]
 
 DIR holds the release's files, named Jellyfesh-<version>-<Platform>.<ext>: the macOS disk image and
-installer package, Windows Setup, the Linux Flatpak and tarball, the Android APK, Jellyfesh Web and
-the community plugins. Without Jellyfesh's Android signing key the APK is an unofficial build,
+installer package, Windows Setup, the Linux Flatpak and tarball, the Android APK, Jellyfesh Web, the
+community plugins and the Pro server for a NAS, which is for whoever gives out Pro codes and has a
+row only when it is there. Without Jellyfesh's Android signing key the APK is an unofficial build,
 Jellyfesh-<version>-Android-Unofficial.apk, signed with a temporary key (release.yml), and its row
 says so. A file that is missing says it is coming instead of linking to nothing. --notarized,
 --pkg-notarized and --windows-signed say whether the macOS disk image and installer package are
@@ -38,7 +39,10 @@ ROWS = [
     ("Android", "Android.apk", "Android 8.0 or later"),
     ("Web", "Web.zip", "A current browser; a web server of your own"),
     ("Community plugins", "Community-Plugins.zip", "The macOS, Windows, Linux or Android app"),
+    ("Pro server", "Pro-Server.zip", "A NAS or computer with Docker or Node 22.16 or later"),
 ]
+# Rows that are left out when their file is missing: nobody waits for these.
+OPTIONAL = {"Pro server"}
 # A platform's file when the release was built without Jellyfesh's signing key for it: an
 # unofficial build, signed with a temporary key made for that build (release.yml).
 UNOFFICIAL = {"Android": "Android-Unofficial.apk"}
@@ -79,6 +83,9 @@ def how_to(platform, name, args):
         return ("The unofficial NetEase Cloud Music and QQ Music plugins as files. The apps above include"
                 " them, off until Settings › Sources › Allow Unofficial Plugins is on; the zip is for"
                 " installing one again with Install from File… (see the README inside).")
+    if platform == "Pro server":
+        return ("No app: only whoever gives out Jellyfesh Pro codes needs it, to run the Pro server at home."
+                " The guide is inside; most systems get the same server from GitHub by themselves.")
     raise ValueError(platform)
 
 
@@ -163,6 +170,8 @@ def main():
         elif unofficial and os.path.isfile(os.path.join(args.files, unofficial)):
             title += " (unofficial)"
             cell, install = f"[{unofficial}]({base}/{unofficial})", how_to_unofficial(platform)
+        elif platform in OPTIONAL:
+            continue
         else:
             cell, install = "—", coming(platform)
         lines.append(f"| {title} | {cell} | {requirements} | {install} |")

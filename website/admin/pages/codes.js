@@ -1,7 +1,7 @@
 // Codes: every code in the list with its status, expiry, device limit and use; New Code and Check a
 // Code. A code's name opens its own page (code.js).
 
-import { addCode, app, checkCode, codes as rowsOfCodes, expiryOf, limitOf, loadOverview } from '../app.js';
+import { addCode, app, checkCode, codes as rowsOfCodes, expiryOf, limitOf, loadAccounts, loadOverview } from '../app.js';
 import { meter } from '../charts.js';
 import { display, hashCode, normalise } from '../codes.js';
 import { formatDay, formatExpiry } from '../format.js';
@@ -32,16 +32,24 @@ function results() {
     return h('p', { class: 'nothing' }, filters.codes.hash ? 'That code is not listed.' : 'No code matches.');
   }
   return table({
+    name: 'codes',
     label: 'Codes',
     className: 'codes',
     columns: [{ label: 'Note', className: 'main' }, { label: 'Status', className: 'state' }, { label: 'Expires' }, { label: 'Devices' }, { label: 'Last Use' }, { label: 'Added' }, { label: 'Open', heard: true, className: 'end' }],
     rows: rows.map((row) => ({
+      key: row.hash,
       className: `open${row.status === 'active' ? '' : ' dim'}`,
       cells: [
-        h('a', { href: `#/codes/${row.hash}`, class: 'over-row', id: `code-${row.hash.slice(0, 12)}` }, nameOf(row), row.entry.lock == null && h('span', { class: 'tag', title: 'Made before v0.1.1: no device limit can apply until it has a lock.' }, icon('lock', 'small'), 'No lock')),
-        statusBadge(row.status),
+        h(
+          'a',
+          { href: `#/codes/${row.hash}`, class: 'over-row', id: `code-${row.hash.slice(0, 12)}` },
+          nameOf(row),
+          row.entry.lock == null && h('span', { class: 'tag', title: 'Made before v0.1.1: no device limit can apply until it has a lock.' }, icon('lock', 'small'), 'No lock'),
+          row.account && h('span', { class: 'tag', title: `Joined to the account “${row.account.name}”.` }, icon('person', 'small'), h('span', { class: 'only-heard' }, ', joined to the account '), row.account.name),
+        ),
+        statusBadge(row.status, row.hash),
         expiryCell(row),
-        meter(app.server && app.overview.data ? row.active : null, row.entry.devices ?? null),
+        meter(app.server && app.overview.data ? row.active : null, row.entry.devices ?? null, row.hash),
         app.server ? (row.last_ms ? timeAgo(row.last_ms, app.now()) : h('span', { class: 'quiet' }, app.overview.data ? 'Not used yet' : '—')) : h('span', { class: 'quiet' }, '—'),
         h('span', { class: 'quiet' }, row.entry.added ? formatDay(row.entry.added) : '—'),
         icon('right', 'small'),
@@ -54,7 +62,16 @@ function results() {
 function redraw() {
   const box = document.getElementById('codes-results');
   if (box) draw(box, results());
-  for (const option of document.querySelectorAll('#codes-status button')) option.setAttribute('aria-pressed', String(option.id === `codes-status-${app.filters.codes.status || 'all'}`));
+  const status = document.getElementById('codes-status');
+  if (status) draw(status, statuses());
+}
+
+function statuses() {
+  const { codes: filter } = app.filters;
+  return segmented('codes-status', 'Status', [['', 'All'], ['active', 'Active'], ['expired', 'Expired'], ['removed', 'Removed']], filter.status, (status) => {
+    filter.status = status;
+    redraw();
+  });
 }
 
 async function search(text) {
@@ -69,7 +86,9 @@ async function search(text) {
 export const codes = {
   title: 'Codes',
   load() {
-    if (app.server && app.overview.stale) void loadOverview();
+    if (!app.server) return;
+    if (app.overview.stale) void loadOverview();
+    if (app.accounts.stale) void loadAccounts();
   },
   view() {
     const { codes: filter } = app.filters;
@@ -84,14 +103,7 @@ export const codes = {
           'div',
           { class: 'filters' },
           h('span', { class: 'search' }, icon('search'), h('input', { type: 'search', id: 'codes-search', 'aria-label': 'Search Codes', placeholder: 'Search notes, or paste a code', autocomplete: 'off', spellcheck: 'false', value: filter.text, oninput: (event) => void search(event.target.value) })),
-          h(
-            'div',
-            { id: 'codes-status' },
-            segmented('codes-status', 'Status', [['', 'All'], ['active', 'Active'], ['expired', 'Expired'], ['removed', 'Removed']], filter.status, (status) => {
-              filter.status = status;
-              redraw();
-            }),
-          ),
+          h('div', { id: 'codes-status' }, statuses()),
         ),
       card(null, { className: 'flush' }, h('div', { id: 'codes-results', 'aria-busy': app.overview.loading && app.overview.data ? 'true' : null }, results())),
       !app.server && any && h('p', { class: 'hint under' }, 'Without the Pro server, apps don’t sign devices in: limits don’t apply, and there is no use to show. ', h('a', { href: '#/server' }, 'Set Up the Pro Server')),
@@ -133,16 +145,10 @@ export async function newCode(from = {}) {
       h('p', {}, 'Copy it and give it to its holder. Its page can show it again.'),
       h('p', { class: 'hint' }, 'Apps accept it within about 5 minutes.', from.after && ` ${from.after}`),
     ],
-    actions: (close) => [linkClose('Open Its Page', `#/codes/${made.hash}`, close), button('Done', { kind: 'primary', id: 'done', onclick: () => close() })],
+    actions: (close) => [linkButton('Open Its Page', `#/codes/${made.hash}`, { onclick: () => close() }), button('Done', { kind: 'primary', id: 'done', onclick: () => close() })],
   });
   return made;
 }
-
-const linkClose = (text, href, close) => {
-  const link = linkButton(text, href);
-  link.addEventListener('click', () => close());
-  return link;
-};
 
 /** Check a Code: what the list says about one that someone holds. */
 function checkACode() {

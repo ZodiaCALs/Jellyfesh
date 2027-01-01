@@ -26,8 +26,9 @@
   ADR-0032 §4): the repository, branch and file of the list the apps of this
   build read (JF_PRO_CODES_URL, else GITHUB_REPOSITORY's pro-codes branch),
   the public keys they check it with (JF_LICENCE_PUBLIC_KEYS) and the Pro
-  server's address (JF_PRO_SERVER_URL, ADR-0043), which it also adds to the
-  controller's Content-Security-Policy, so the page can reach it;
+  server's address (JF_PRO_SERVER_URL, ADR-0043);
+* puts the compose files of the Pro server on a NAS (server/pro/nas/*.yaml,
+  ADR-0058) at admin/nas/, where the controller's Server page reads them;
 * writes releases.json (version, the files with platform, label, size,
   SHA-256 and URL, and web_app when the site has Jellyfesh Web) for the
   download page, shots.json (the Linux app's screenshots from
@@ -239,19 +240,15 @@ def pro_server_origin(environ=os.environ):
     return url
 
 
-# What the control panel's Content-Security-Policy lets it ask: GitHub's API, and any Pro server at
-# workers.dev, where its deploy puts it (the signed list names it, so the page learns it at run time).
-ADMIN_CONNECT = "connect-src 'self' https://api.github.com https://*.workers.dev;"
+# What the control panel's Content-Security-Policy lets it ask: any address over https. The Pro server's
+# is not known when the site is built: the signed list names it, and a NAS's can be any (ADR-0058 §4).
+ADMIN_CONNECT = "connect-src 'self' https:;"
 
 
-def admin_page(source, server_url):
-    """The controller's page with the origin of a Pro server at another address
-    (JF_PRO_SERVER_URL) added to what its Content-Security-Policy lets it connect to."""
-    if source.count(ADMIN_CONNECT) != 1:
-        sys.exit("website/admin/index.html: its Content-Security-Policy has no connect-src to add the Pro server to")
-    if not server_url or re.fullmatch(r"https://[a-z0-9.-]+\.workers\.dev", server_url):
-        return source
-    return source.replace(ADMIN_CONNECT, ADMIN_CONNECT.replace(";", f" {server_url};"))
+def compose_files():
+    """The compose files of the Pro server on a NAS, as (path, name): one for each way in."""
+    folder = os.path.join(ROOT, "server", "pro", "nas")
+    return [(os.path.join(folder, name), name) for name in sorted(os.listdir(folder)) if name.endswith(".yaml")]
 
 
 def option(name):
@@ -444,11 +441,9 @@ def main():
     config = pro_codes_config()
     with open(os.path.join(site, "admin", "config.json"), "w", encoding="utf-8") as fh:
         json.dump(config, fh, indent=2)
-    admin_index = os.path.join(site, "admin", "index.html")
-    with open(admin_index, encoding="utf-8") as fh:
-        source = fh.read()
-    with open(admin_index, "w", encoding="utf-8") as fh:
-        fh.write(admin_page(source, config["server_url"]))
+    os.makedirs(os.path.join(site, "admin", "nas"), exist_ok=True)
+    for path, name in compose_files():
+        shutil.copy2(path, os.path.join(site, "admin", "nas", name))
 
     for name, _, _ in PAGE_SHOTS:
         if not os.path.exists(os.path.join(site, "assets", "shots", f"{name}-mock-server.webp")):

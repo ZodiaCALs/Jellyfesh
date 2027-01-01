@@ -1,7 +1,7 @@
 id = "org.jellyfesh.ai-sorting"
 name = "AI Sorting"
-version = "0.0.10"
-api_version = "1.4"
+version = "0.0.11"
+api_version = "1.8"
 author = "Jellyfesh"
 description = "Groups a playlist by language, style or mood from its tags, titles and lyrics, on this device"
 official = true

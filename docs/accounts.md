@@ -144,9 +144,11 @@ above, in `Command`.
 in `lib/state/pro.svelte.ts` and each answers `null` once it is done, else the `AccountError`: `await
 pro.lookForAccounts()`, `pro.signInAccount(name, password, insteadOf?)`, `pro.makeAccount(name, password, code?)`,
 `pro.changeAccountPassword(current, next)`, `pro.loadAccountDevices()`, `pro.signOutAccountDevices(id?)`,
-`pro.deleteAccount(password)`, `pro.leaveAccount()`, `pro.forgetAccountError()`. The page makes the key with WebCrypto
-(`lib/state/proKey.ts`); served over plain http it has none, and the page stands still for a second while jf-web makes it.
-Such a page can't keep secrets either, so there the account lasts for the visit, and Pro for 14 days after it.
+`pro.deleteAccount(password)`, `pro.leaveAccount()`, `pro.forgetAccountError()`. Asked for again while it runs, a call is the
+same one and answers with it. When the server says that this browser is signed out, the answer is `null` too: look at
+`pro.snapshot.account`. The page makes the key with WebCrypto (`lib/state/proKey.ts`); served over plain http it has none, and
+the page stands still for a second while jf-web makes it. Such a page can't keep secrets either, so there the account lasts for
+the visit, and Pro for 14 days after it.
 
 ## Names, passwords and secrets
 
@@ -168,4 +170,5 @@ Such a page can't keep secrets either, so there the account lasts for the visit,
   `Limit` in both forms, sends `ForgetAccountError` when it closes, and never shows a password outside its field.
 * The rules are tested in `core/jf-licence/tests/accounts.rs` (with the golden vectors of
   `tests/contract/pro-accounts.json`, which the server and the control panel check too), the core end to end in
-  `core/jf-core/tests/accounts.rs`, and Jellyfesh Web's core beside it in `core/jf-web/tests/accounts.rs`.
+  `core/jf-core/tests/accounts.rs`, Jellyfesh Web's core beside it in `core/jf-web/tests/accounts.rs`, and the page's own part
+  in `platforms/web/tests/unit/proAccounts.page.test.ts`.

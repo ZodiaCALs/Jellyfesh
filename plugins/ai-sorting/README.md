@@ -27,6 +27,8 @@ allowlist: it cannot send anything anywhere.
   Instrumental take the rest.
 
 Every threshold is in `src/tuning.rs`, and so are each mood's anchor phrases.
+They were chosen with Granite Multilingual: another text model needs the
+evaluation below run with it, and its own numbers if it does worse with these.
 CI's text-model workflow runs `tests/eval/moods.json` (160 passages written for
 it: ten per mood in English, Simplified and Traditional Chinese, and Japanese)
 and `tests/eval/neutral.json` (40 that say nothing about a mood, to be left
@@ -54,9 +56,11 @@ fetch the log with `gh`.
 
 | Setting | Values |
 | --- | --- |
+| Model | the id of one of the app's text models (`granite-107m-multilingual`). Its format `text-model` (API 1.8) keeps it out of the form: the app's list of models is where it is chosen (`docs/models.md`) |
 | Moods | Calm, Upbeat, Sad, Romantic (all on) |
 | Use Lyrics | on |
 | Guess Missing Styles | on |
 | Cantonese | on |
 
-In English, Simplified and Traditional Chinese and Japanese (`l10n/`).
+In English, Simplified and Traditional Chinese and Japanese (`l10n/`), as is what
+the plugin tells people.

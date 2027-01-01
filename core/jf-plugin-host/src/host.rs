@@ -21,6 +21,7 @@ use crate::pool::{Scheduler, WORKERS};
 use crate::runtime::{Budget, Limits, Protected, Runtime};
 use crate::runtime::{Instance, MakerCall, SortCall};
 use crate::sanitize;
+use crate::schema::Format;
 use crate::secrets::SecretStore;
 use crate::services::{Services, effective_settings};
 use crate::sorter::SortJob;
@@ -457,6 +458,7 @@ impl PluginHost {
     fn info_of(&self, plugin: &Plugin) -> PluginInfo {
         let state = plugin.services.state();
         let manifest = &plugin.manifest;
+        let model_setting = |kind| plugin.schema.model_setting(kind).map(|p| p.name.clone());
         PluginInfo {
             id: manifest.id.clone(),
             name: manifest.name.clone(),
@@ -482,6 +484,9 @@ impl PluginHost {
             accounts: plugin.services.accounts(),
             settings_schema: plugin.schema.json().clone(),
             settings_schema_text: plugin.schema.text().to_owned(),
+            settings_form_text: plugin.schema.form_text().to_owned(),
+            speech_model_setting: model_setting(Format::SpeechModel),
+            text_model_setting: model_setting(Format::TextModel),
             settings: plugin.services.settings(),
             content_policy: manifest.content_policy.clone(),
             links: manifest.links.clone(),
@@ -521,10 +526,11 @@ impl PluginHost {
         )
     }
 
-    /// The plugin's settings schema in `language` (a BCP 47 tag such as
-    /// `zh-Hans` or `ja-JP`; English when the package has no translation for
-    /// it), with the properties in the package's order (API 1.2). `None`
-    /// when no such plugin is installed.
+    /// The plugin's settings schema for a form in `language` (a BCP 47 tag
+    /// such as `zh-Hans` or `ja-JP`; English when the package has no
+    /// translation for it), with the properties in the package's order (API
+    /// 1.2), without the settings that choose an on-device model (API 1.8).
+    /// `None` when no such plugin is installed.
     pub fn localized_settings_schema(&self, id: &str, language: &str) -> Option<String> {
         let plugin = self.inner.plugins.read().get(id).cloned()?;
         let translations = &plugin.services.translations;
@@ -654,11 +660,24 @@ impl PluginHost {
     }
 
     /// Checks `json` against the plugin's settings schema without storing it: the settings as
-    /// [`PluginHost::set_settings`] would store them, defaults filled in.
+    /// [`PluginHost::set_settings`] would store them, defaults filled in. No form shows the
+    /// settings that choose an on-device model (API 1.8), so settings that leave one out keep the
+    /// model chosen.
     pub fn check_settings(&self, id: &str, json: &str) -> Result<serde_json::Value, HostError> {
         let plugin = self.get(id)?;
-        let value: serde_json::Value =
+        let mut value: serde_json::Value =
             serde_json::from_str(json).map_err(|e| HostError::Settings(format!("not JSON: {e}")))?;
+        if let Some(settings) = value.as_object_mut() {
+            let stored = plugin.services.settings();
+            for kind in [Format::SpeechModel, Format::TextModel] {
+                if let Some(property) = plugin.schema.model_setting(kind)
+                    && !settings.contains_key(&property.name)
+                    && let Some(chosen) = stored.get(&property.name)
+                {
+                    settings.insert(property.name.clone(), chosen.clone());
+                }
+            }
+        }
         plugin.schema.validate(&value).map_err(HostError::Settings)
     }
 
@@ -1563,10 +1582,10 @@ fn make(runtime: &Runtime, plugin: &Arc<Plugin>, job: MakeJob) -> Result<Made, C
     if job.cancel.load(Ordering::Relaxed) {
         return Err(CallError::Cancelled);
     }
-    // Recognition in the host may outlast the deadline without the plugin's
-    // code running into it; the answer is late all the same (no strike: the
-    // time was the host's).
-    if started.elapsed() > runtime.limits.make_wall {
+    // Its requests may outlast the deadline without the plugin's code running
+    // into it; the answer is late all the same. The time the app's recogniser
+    // took is not the plugin's.
+    if started.elapsed() > runtime.limits.make_wall + instance.store.data().call.given {
         return Err(CallError::Timeout);
     }
     let made = answer.map_err(|e| CallError::Plugin(e.into()))?;
