@@ -20,6 +20,9 @@ name: Release
 #   Jellyfesh-<version>-Android-Unofficial.apk  them, an unofficial build with a temporary key
 #   Jellyfesh-<version>-Web.zip                 Jellyfesh Web to host yourself
 #   Jellyfesh-<version>-Community-Plugins.zip   the unofficial plugins the apps bundle, as files
+#   Jellyfesh-<version>-Pro-Server.zip          the Jellyfesh Pro server for a NAS, for whoever gives out
+#                                               Pro codes: one file, the compose files and the guide
+#                                               (docs/pro-server.md); needs JF_LICENCE_PUBLIC_KEYS
 #   SHA256SUMS.txt
 #
 # The release's text is a Download table (tools/release/release_body.py) and a link to
@@ -720,6 +723,53 @@ jobs:
           name: release-web
           path: upload/*
 
+  # The same file as in the image that pro-server.yml publishes, for a NAS that can't pull it from
+  # GitHub's registry (ADR-0058 §2). The server's own workflow tests it.
+  pro-server:
+    name: Pro server for a NAS (zip)
+    needs: check
+    runs-on: ubuntu-24.04
+    env:
+      LABEL: ${{ needs.check.outputs.label }}
+      JF_PRO_ADMIN_ORIGIN: ${{ vars.JF_PRO_ADMIN_ORIGIN }}
+    steps:
+      - name: Are the public keys set?
+        id: ready
+        shell: bash
+        run: |
+          if [ -z "$JF_LICENCE_PUBLIC_KEYS" ]; then
+            echo "::notice title=No Pro server in this release::The repository variable JF_LICENCE_PUBLIC_KEYS is not set, and the server checks everything with it (docs/github.md)"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v7
+        if: steps.ready.outputs.ready == 'true'
+        with:
+          ref: ${{ env.REF }}
+      - uses: actions/setup-node@v7
+        if: steps.ready.outputs.ready == 'true'
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/pro/package-lock.json
+      - name: Build (server/pro/nas/build.mjs) and pack
+        if: steps.ready.outputs.ready == 'true'
+        shell: bash
+        run: |
+          (cd server/pro && npm ci && npm run build:nas)
+          mkdir -p stage upload
+          cp server/pro/dist/jellyfesh-pro-server.mjs server/pro/nas/*.yaml stage/
+          cp docs/pro-server.md stage/Guide.md
+          name="Jellyfesh-${LABEL}-Pro-Server.zip"
+          (cd stage && zip -q "../upload/$name" -- *)
+          unzip -l "upload/$name"
+      - uses: actions/upload-artifact@v7
+        if: steps.ready.outputs.ready == 'true'
+        with:
+          name: release-pro-server
+          path: upload/*
+
   flatpak:
     name: Linux app (Flatpak)
     needs: [check, plugins]
@@ -867,7 +917,7 @@ jobs:
   installers:
     name: All release files, as one download
     if: always() && needs.check.result == 'success' && !(github.event_name == 'push' || inputs.publish)
-    needs: [check, plugins, flatpak, linux-tarball, macos-app, windows-app, android-app, web-app]
+    needs: [check, plugins, flatpak, linux-tarball, macos-app, windows-app, android-app, web-app, pro-server]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@v8
@@ -897,7 +947,7 @@ jobs:
   publish:
     name: Publish
     if: github.event_name == 'push' || inputs.publish
-    needs: [check, plugins, flatpak, linux-tarball, macos-app, windows-app, android-app, web-app]
+    needs: [check, plugins, flatpak, linux-tarball, macos-app, windows-app, android-app, web-app, pro-server]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
