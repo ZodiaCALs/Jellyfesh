@@ -13,7 +13,7 @@
 // UniFFI's scaffolding (`setup_scaffolding!`, the derives and `#[uniffi::export]`) expands to
 // `unsafe extern "C"` functions and `unsafe impl`s in this crate, so the workspace's
 // `unsafe_code = "deny"` cannot hold here. Hand-written unsafe code stays in the boundary
-// modules (`c_api`, `android`), and every block states its invariants.
+// modules (`c_api`, `android`, `device`), and every block states its invariants.
 #![allow(unsafe_code)]
 
 uniffi::setup_scaffolding!("jellyfesh");
@@ -22,6 +22,7 @@ pub mod android;
 mod api;
 pub mod c_api;
 mod convert;
+mod device;
 mod error;
 mod external;
 mod log_file;

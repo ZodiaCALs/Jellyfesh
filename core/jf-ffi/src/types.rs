@@ -392,6 +392,11 @@ pub enum Command {
         plugin: String,
         origin: String,
     },
+    /// On-Device Models (docs/models.md): lyrics are made with this speech model from now on. One
+    /// that is not here is downloaded first (ask first), and the one in use is used until it is.
+    ChooseSpeechModel {
+        id: String,
+    },
     /// Downloads an on-device speech model.
     DownloadSpeechModel {
         id: String,
@@ -400,7 +405,8 @@ pub enum Command {
     CancelSpeechModelDownload {
         id: String,
     },
-    /// Deletes a downloaded speech model.
+    /// Deletes a downloaded speech model, or what an interrupted download left of it. When it was
+    /// the one in use and another is here, that one is used.
     DeleteSpeechModel {
         id: String,
     },
@@ -519,6 +525,11 @@ pub enum Command {
     /// ("{name} – {group}"); each answered by `PlaylistCreated`.
     MakeGroupPlaylists {
         names: Vec<GroupName>,
+    },
+    /// On-Device Models: songs are sorted with this text model from now on, as `ChooseSpeechModel`
+    /// does.
+    ChooseTextModel {
+        id: String,
     },
     /// Downloads a text model.
     DownloadTextModel {
@@ -3434,13 +3445,64 @@ pub enum SpeechModelStatus {
     },
 }
 
-/// An on-device speech model.
+/// What an on-device model is good at: the apps have a line for each (docs/models.md).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, uniffi::Enum)]
+pub enum ModelNote {
+    Quickest,
+    Quick,
+    QuickEnglish,
+    Light,
+    Balanced,
+    Exact,
+    ExactQuick,
+    ExactFull,
+    MostExactLight,
+    MostExact,
+    Texts,
+}
+
+/// An on-device speech model: a row of On-Device Models (docs/models.md).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
 pub struct SpeechModelState {
     pub id: String,
+    /// The same in every language.
     pub name: String,
+    /// What is downloaded.
     pub bytes: u64,
     pub state: SpeechModelStatus,
+    /// What an interrupted download left: the next one goes on from there, and `DeleteSpeechModel`
+    /// removes it.
+    #[uniffi(default = 0)]
+    #[serde(default)]
+    pub kept_bytes: u64,
+    /// What it is good at: the line under its name.
+    #[uniffi(default = None)]
+    #[serde(default)]
+    pub note: Option<ModelNote>,
+    /// The memory it takes while it works, at its most.
+    #[uniffi(default = 0)]
+    #[serde(default)]
+    pub memory_bytes: u64,
+    /// How many languages it understands.
+    #[uniffi(default = 0)]
+    #[serde(default)]
+    pub languages: u32,
+    /// The language it understands, a BCP 47 tag, when it is one alone.
+    #[uniffi(default = None)]
+    #[serde(default)]
+    pub language: Option<String>,
+    /// The one that suits this computer or phone best ("Recommended for this device").
+    #[uniffi(default = false)]
+    #[serde(default)]
+    pub recommended: bool,
+    /// Lyrics are made with it: the round mark. One of them has it, here or not.
+    #[uniffi(default = false)]
+    #[serde(default)]
+    pub in_use: bool,
+    /// Chosen, and used as soon as its download is done.
+    #[uniffi(default = false)]
+    #[serde(default)]
+    pub next: bool,
 }
 
 /// An origin the person allowed a plugin to send audio to.
@@ -3584,13 +3646,39 @@ pub enum TextModelStatus {
     Failed { message: String },
 }
 
-/// A text model ("Granite Multilingual · 70 MB").
+/// A text model ("Granite Multilingual · 70 MB"): a row of On-Device Models, as
+/// `SpeechModelState`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
 pub struct TextModelState {
     pub id: String,
     pub name: String,
     pub bytes: u64,
     pub state: TextModelStatus,
+    #[uniffi(default = 0)]
+    #[serde(default)]
+    pub kept_bytes: u64,
+    #[uniffi(default = None)]
+    #[serde(default)]
+    pub note: Option<ModelNote>,
+    #[uniffi(default = 0)]
+    #[serde(default)]
+    pub memory_bytes: u64,
+    #[uniffi(default = 0)]
+    #[serde(default)]
+    pub languages: u32,
+    #[uniffi(default = None)]
+    #[serde(default)]
+    pub language: Option<String>,
+    #[uniffi(default = false)]
+    #[serde(default)]
+    pub recommended: bool,
+    /// Songs are sorted with it.
+    #[uniffi(default = false)]
+    #[serde(default)]
+    pub in_use: bool,
+    #[uniffi(default = false)]
+    #[serde(default)]
+    pub next: bool,
 }
 
 /// The name the app worded for one group's playlist.

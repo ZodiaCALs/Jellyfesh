@@ -166,6 +166,7 @@ public abstract record OutputKind
 [JsonDerivedType(typeof(Command.DeleteMadeLyrics), "DeleteMadeLyrics")]
 [JsonDerivedType(typeof(Command.AllowAudioUpload), "AllowAudioUpload")]
 [JsonDerivedType(typeof(Command.RevokeAudioUpload), "RevokeAudioUpload")]
+[JsonDerivedType(typeof(Command.ChooseSpeechModel), "ChooseSpeechModel")]
 [JsonDerivedType(typeof(Command.DownloadSpeechModel), "DownloadSpeechModel")]
 [JsonDerivedType(typeof(Command.CancelSpeechModelDownload), "CancelSpeechModelDownload")]
 [JsonDerivedType(typeof(Command.DeleteSpeechModel), "DeleteSpeechModel")]
@@ -195,6 +196,7 @@ public abstract record OutputKind
 [JsonDerivedType(typeof(Command.CancelGrouping), "CancelGrouping")]
 [JsonDerivedType(typeof(Command.SortPlaylistByGroups), "SortPlaylistByGroups")]
 [JsonDerivedType(typeof(Command.MakeGroupPlaylists), "MakeGroupPlaylists")]
+[JsonDerivedType(typeof(Command.ChooseTextModel), "ChooseTextModel")]
 [JsonDerivedType(typeof(Command.DownloadTextModel), "DownloadTextModel")]
 [JsonDerivedType(typeof(Command.CancelTextModelDownload), "CancelTextModelDownload")]
 [JsonDerivedType(typeof(Command.DeleteTextModel), "DeleteTextModel")]
@@ -371,12 +373,18 @@ public abstract record Command
     /// <summary>Stop Allowing: no more audio goes to Origin for this plugin.</summary>
     public sealed record RevokeAudioUpload(string Plugin, string Origin) : Command;
 
+    /// <summary>On-Device Models (docs/models.md): lyrics are made with this speech model from now on. One that is
+    /// not here is downloaded first (ask first), and the one in use is used until it is.</summary>
+    public sealed record ChooseSpeechModel(string Id) : Command;
+
     /// <summary>Downloads an on-device speech model.</summary>
     public sealed record DownloadSpeechModel(string Id) : Command;
 
     /// <summary>Stops a model download (what came so far is kept).</summary>
     public sealed record CancelSpeechModelDownload(string Id) : Command;
 
+    /// <summary>Deletes a downloaded speech model, or what an interrupted download left of it. When it was the one in
+    /// use and another is here, that one is used.</summary>
     public sealed record DeleteSpeechModel(string Id) : Command;
 
     /// <summary>Restores a plugin's settings to the schema's defaults (Reset to Defaults).</summary>
@@ -468,6 +476,9 @@ public abstract record Command
 
     /// <summary>Make a Playlist for Each Group, named as the app words them ("{name} – {group}"); each answered by PlaylistCreated.</summary>
     public sealed record MakeGroupPlaylists(IReadOnlyList<GroupName> Names) : Command;
+
+    /// <summary>On-Device Models: songs are sorted with this text model from now on, as ChooseSpeechModel does.</summary>
+    public sealed record ChooseTextModel(string Id) : Command;
 
     /// <summary>Downloads a text model.</summary>
     public sealed record DownloadTextModel(string Id) : Command;
@@ -2410,8 +2421,46 @@ public abstract record SpeechModelStatus
     public sealed record Failed(string Message) : SpeechModelStatus;
 }
 
-/// <summary>An on-device speech model ("Base · 142 MB").</summary>
-public sealed record SpeechModelState(string Id, string Name, ulong Bytes, SpeechModelStatus State);
+/// <summary>What an on-device model is good at: the apps have a line for each (docs/models.md).</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<ModelNote>))]
+public enum ModelNote
+{
+    Quickest,
+    Quick,
+    QuickEnglish,
+    Light,
+    Balanced,
+    Exact,
+    ExactQuick,
+    ExactFull,
+    MostExactLight,
+    MostExact,
+    Texts,
+}
+
+/// <summary>An on-device speech model ("Base · 148 MB"): a row of On-Device Models (docs/models.md).</summary>
+/// <param name="Name">The same in every language.</param>
+/// <param name="KeptBytes">What an interrupted download left: the next one goes on from there, and DeleteSpeechModel removes it.</param>
+/// <param name="Note">What it is good at: the line under its name.</param>
+/// <param name="MemoryBytes">The memory it takes while it works, at its most.</param>
+/// <param name="Languages">How many languages it understands.</param>
+/// <param name="Language">The language it understands, a BCP 47 tag, when it is one alone.</param>
+/// <param name="Recommended">The one that suits this computer or phone best ("Recommended for this device").</param>
+/// <param name="InUse">Lyrics are made with it: the round mark. One of them has it, here or not.</param>
+/// <param name="Next">Chosen, and used as soon as its download is done.</param>
+public sealed record SpeechModelState(
+    string Id,
+    string Name,
+    ulong Bytes,
+    SpeechModelStatus State,
+    ulong KeptBytes = 0,
+    ModelNote? Note = null,
+    ulong MemoryBytes = 0,
+    uint Languages = 0,
+    string? Language = null,
+    bool Recommended = false,
+    bool InUse = false,
+    bool Next = false);
 
 /// <summary>An origin the person allowed a plugin to send audio to.</summary>
 public sealed record AudioConsent(string Plugin, string Origin);
@@ -2543,8 +2592,21 @@ public abstract record TextModelStatus
     public sealed record Failed(string Message) : TextModelStatus;
 }
 
-/// <summary>A text model ("Granite Multilingual · 70 MB").</summary>
-public sealed record TextModelState(string Id, string Name, ulong Bytes, TextModelStatus State);
+/// <summary>A text model ("Granite Multilingual · 70 MB"): a row of On-Device Models, as <see cref="SpeechModelState"/>.</summary>
+/// <param name="InUse">Songs are sorted with it.</param>
+public sealed record TextModelState(
+    string Id,
+    string Name,
+    ulong Bytes,
+    TextModelStatus State,
+    ulong KeptBytes = 0,
+    ModelNote? Note = null,
+    ulong MemoryBytes = 0,
+    uint Languages = 0,
+    string? Language = null,
+    bool Recommended = false,
+    bool InUse = false,
+    bool Next = false);
 
 /// <summary>The name the app worded for one group's playlist.</summary>
 public sealed record GroupName(string Group, string Name);

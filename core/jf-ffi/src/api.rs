@@ -437,6 +437,7 @@ impl JellyfeshCore {
         let mut config = jf::Config::from(config);
         // whisper.cpp where this library was built with it (AI Lyrics on this device).
         config.speech = on_device_speech();
+        config.computer = Some(crate::device::computer());
         if let Some(store) = secrets {
             config.sources.secrets = Some(Arc::new(Foreign(store)));
         }

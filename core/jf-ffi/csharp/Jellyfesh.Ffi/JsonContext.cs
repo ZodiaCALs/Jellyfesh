@@ -111,6 +111,7 @@ namespace Jellyfesh.Ffi;
 [JsonSerializable(typeof(Command.DeleteMadeLyrics), TypeInfoPropertyName = "CommandDeleteMadeLyrics")]
 [JsonSerializable(typeof(Command.AllowAudioUpload), TypeInfoPropertyName = "CommandAllowAudioUpload")]
 [JsonSerializable(typeof(Command.RevokeAudioUpload), TypeInfoPropertyName = "CommandRevokeAudioUpload")]
+[JsonSerializable(typeof(Command.ChooseSpeechModel), TypeInfoPropertyName = "CommandChooseSpeechModel")]
 [JsonSerializable(typeof(Command.DownloadSpeechModel), TypeInfoPropertyName = "CommandDownloadSpeechModel")]
 [JsonSerializable(typeof(Command.CancelSpeechModelDownload), TypeInfoPropertyName = "CommandCancelSpeechModelDownload")]
 [JsonSerializable(typeof(Command.DeleteSpeechModel), TypeInfoPropertyName = "CommandDeleteSpeechModel")]
