@@ -42,6 +42,13 @@ public sealed partial class RowPlayGlyph : Grid
         _row = new RowHover(this, Update);
     }
 
+    /// <summary>Made while the pointer is already over its row: shown once loaded, until the pointer leaves.</summary>
+    public bool PointedAtFirst
+    {
+        get => _row.PointedAtFirst;
+        set => _row.PointedAtFirst = value;
+    }
+
     /// <summary>Choosing the row plays it here (a song that only opens its link shows no play button).</summary>
     public bool IsPlayable
     {

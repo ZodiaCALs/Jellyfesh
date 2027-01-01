@@ -40,6 +40,9 @@ internal sealed class RowHover
     /// <summary>The list item holding the owner, while the owner is loaded in one.</summary>
     public SelectorItem? Item => _item;
 
+    /// <summary>The pointer is over the row.</summary>
+    public bool IsPointed => _pointer;
+
     /// <summary>The row is pointed at or has keyboard focus.</summary>
     public bool IsActive => _pointer || _focus;
 

@@ -3,6 +3,7 @@ using Jellyfesh.App.Shell;
 using Jellyfesh.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 
@@ -14,48 +15,55 @@ namespace Jellyfesh.App.Controls;
 /// its 32 epx stay empty rather than show a guess). An outline until the song is a favourite, then
 /// filled in accent-text. It does what the song menu's Add to Favourites and Remove from Favourites
 /// do, in Jellyfesh's favourites; its name says which, naming the song, and its tooltip uses the
-/// menu's words. It reads its row from its data context, which lists change as they recycle rows.
+/// menu's words. Its row (Controls/SongRow) gives it the song, another one as the list recycles rows.
 /// </summary>
 public sealed partial class RowHeartButton : Button
 {
     private readonly StrokeIcon _icon = new() { Data = Bind.Glyph("IconHeart") };
     private TrackItem? _item;
 
+    /// <summary>What it looks like now: whether it shows, and whether it is filled.</summary>
+    private (bool Shown, bool On)? _look;
+
     public RowHeartButton()
     {
-        Style = (Style)Application.Current.Resources["JfHeartCircleStyle"];
+        Style = (Style)Application.Current.Resources[TouchReach.HasTouch ? "JfHeartCircleStyle" : "JfRowHeartStyle"]; // a finger reaches past the shape
         Content = _icon;
-        DataContextChanged += (_, _) => Watch(DataContext as TrackItem);
-        Unloaded += (_, _) => Watch(null);
-        Loaded += (_, _) => Watch(DataContext as TrackItem);
         Click += OnClick;
         Update();
     }
 
-    private void Watch(TrackItem? item)
+    public TrackItem? Item
     {
-        if (ReferenceEquals(item, _item))
+        get => _item;
+        set
         {
-            return;
-        }
+            if (ReferenceEquals(value, _item))
+            {
+                return;
+            }
 
-        if (_item is not null)
-        {
-            _item.PropertyChanged -= OnItemChanged;
-        }
+            if (_item is not null)
+            {
+                _item.PropertyChanged -= OnItemChanged;
+            }
 
-        _item = item;
-        if (_item is not null)
-        {
-            _item.PropertyChanged += OnItemChanged;
-        }
+            _item = value;
+            if (_item is not null)
+            {
+                _item.PropertyChanged += OnItemChanged;
+            }
 
-        Update();
+            Update();
+        }
     }
+
+    /// <summary>Narrator asks for the heart's name, which names the song, when it comes to it: no row has to have one ready.</summary>
+    protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
 
     private void OnItemChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(TrackItem.IsFavorite) or nameof(TrackItem.ShowsHeart) or nameof(TrackItem.HeartLabel) or nameof(TrackItem.IsLoaded) or null or "")
+        if (e.PropertyName is nameof(TrackItem.IsFavorite) or nameof(TrackItem.ShowsHeart) or nameof(TrackItem.IsLoaded) or null or "")
         {
             Update();
         }
@@ -63,16 +71,20 @@ public sealed partial class RowHeartButton : Button
 
     private void Update()
     {
-        var shown = _item is { ShowsHeart: true };
-        Opacity = shown ? 1 : 0;
-        IsHitTestVisible = shown;
-        IsTabStop = shown;
-        AutomationProperties.SetAccessibilityView(this, shown ? Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Content : Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
-        var on = _item?.IsFavorite == true;
-        _icon.Filled = on;
-        _icon.Foreground = (Brush)Application.Current.Resources[on ? "JfAccentText" : "JfInk70"];
-        AutomationProperties.SetName(this, _item?.HeartLabel ?? string.Empty);
-        ToolTipService.SetToolTip(this, shown ? _item!.HeartHint : null);
+        var look = (Shown: _item is { ShowsHeart: true }, On: _item?.IsFavorite == true);
+        if (look == _look)
+        {
+            return; // most rows look like the one the list showed here before
+        }
+
+        _look = look;
+        Opacity = look.Shown ? 1 : 0;
+        IsHitTestVisible = look.Shown;
+        IsTabStop = look.Shown;
+        AutomationProperties.SetAccessibilityView(this, look.Shown ? AccessibilityView.Content : AccessibilityView.Raw);
+        _icon.Filled = look.On;
+        _icon.Foreground = (Brush)Application.Current.Resources[look.On ? "JfAccentText" : "JfInk70"];
+        ToolTipService.SetToolTip(this, look.Shown ? _item!.HeartHint : null);
     }
 
     private void OnClick(object sender, RoutedEventArgs e)
@@ -82,5 +94,10 @@ public sealed partial class RowHeartButton : Button
             TrackActions.ToggleFavorite(AppHost.Services, item);
             Pop.Play(_icon, item.IsFavorite);
         }
+    }
+
+    private sealed partial class Peer(RowHeartButton owner) : ButtonAutomationPeer(owner)
+    {
+        protected override string GetNameCore() => owner._item?.HeartLabel ?? string.Empty;
     }
 }

@@ -613,6 +613,35 @@
         <Setter Property="controls:StrokeIcon.Drawing" Value="13" />
     </Style>
 
+    <!-- The same in every row of a list (Controls/RowHeartButton): its fill is its one panel's own, as there are thousands of rows to scroll past. -->
+    <Style x:Key="JfRowHeartStyle" TargetType="Button" BasedOn="{StaticResource JfHeartCircleStyle}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid x:Name="Shape" Background="Transparent" CornerRadius="{TemplateBinding CornerRadius}">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="Shape.Background" Value="{ThemeResource JfInk06}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="Shape.Background" Value="{ThemeResource JfInk06}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Disabled" />
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <ContentPresenter x:Name="Content" HorizontalAlignment="Center" VerticalAlignment="Center" Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style x:Key="JfSmallTransportStyle" TargetType="Button" BasedOn="{StaticResource JfHeartCircleStyle}">
         <Setter Property="Foreground" Value="{ThemeResource JfInk90}" />
     </Style>

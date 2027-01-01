@@ -105,6 +105,12 @@ public sealed partial class LevelGlyph : StackPanel
     private Storyboard? _motion;
 
     public LevelGlyph()
+        : this((Brush)Application.Current.Resources["JfAccentText"])
+    {
+    }
+
+    /// <param name="ink">The bars' colour: the accent's text on a row, white over a cover.</param>
+    public LevelGlyph(Brush ink)
     {
         Orientation = Orientation.Horizontal;
         Spacing = 2;
@@ -124,7 +130,7 @@ public sealed partial class LevelGlyph : StackPanel
                 RenderTransformOrigin = new Windows.Foundation.Point(0.5, 1),
                 RenderTransform = scale,
             };
-            bar.SetValue(Shape.FillProperty, Application.Current.Resources["JfAccentText"]);
+            bar.Fill = ink;
             Children.Add(bar);
         }
 

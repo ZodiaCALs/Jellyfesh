@@ -896,6 +896,14 @@
         <Setter Property="CornerRadius" Value="{ThemeResource JfRadiusGrid}" />
     </Style>
 
+    <!-- A song row's artwork (Controls/SongRow): 40, in the lists' radius, on the fill that stands until it is there. -->
+    <Style x:Key="JfRowCoverStyle" TargetType="Border">
+        <Setter Property="Width" Value="40" />
+        <Setter Property="Height" Value="40" />
+        <Setter Property="CornerRadius" Value="{ThemeResource JfRadiusList}" />
+        <Setter Property="Background" Value="{ThemeResource JfFill}" />
+    </Style>
+
     <!-- The play button's shade over a row's cover (Controls/RowPlayGlyph). -->
     <Style x:Key="JfRowShadeStyle" TargetType="Grid">
         <Setter Property="Background" Value="{ThemeResource JfScrim}" />

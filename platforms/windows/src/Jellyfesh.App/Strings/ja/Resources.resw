@@ -3556,9 +3556,6 @@
   <data name="Track_Downloaded" xml:space="preserve">
     <value>ダウンロード済み</value>
   </data>
-  <data name="Track_DownloadedMark.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
-    <value>ダウンロード済み</value>
-  </data>
   <data name="Track_Unplayable" xml:space="preserve">
     <value>ここでは再生できません</value>
   </data>

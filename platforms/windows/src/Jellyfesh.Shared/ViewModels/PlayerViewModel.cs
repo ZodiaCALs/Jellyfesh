@@ -859,6 +859,15 @@ public sealed partial class PlayerViewModel : ObservableObject
         OnPropertyChanged(nameof(TrackKey));
     }
 
+    /// <summary>A row's song is the one that plays, or waits paused: every list marks its row (docs/ui.md, "the playing row").</summary>
+    public bool Plays(TrackRef? track) => (track, NowPlaying?.Track) switch
+    {
+        // What a source says about a song besides its id may differ from list to list.
+        (TrackRef.Source a, TrackRef.Source b) => a.Track.Plugin == b.Track.Plugin && a.Track.Id == b.Track.Id,
+        (null, _) or (_, null) => false,
+        var (a, b) => a == b,
+    };
+
     private void TellOfSong(string? key, bool forward)
     {
         if (key is not null && _trackKey is not null && key != _trackKey)
