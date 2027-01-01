@@ -176,6 +176,8 @@ const NAMES_SHIFT = 12;
 const NAMES_LATE = 30;
 /** The mini player and Desktop Lyrics grow from this. */
 const WINDOW_FROM = 0.9;
+/** A word as it is sung (docs/ui.md, "The lyrics' menu, and words one by one"). */
+const WORD = { rise: 0.06, least: 300, grow: 1.08, letter: 0.5 } as const;
 
 /** What something that comes is at first, or one that goes is in the end; how it gets from there to its place,
  *  or there from it; and its fade beside that. */
@@ -261,6 +263,9 @@ export interface Plan {
   readonly colours: Pace | null;
   /** The lyrics' lines as they move on to the next: each `step` after the one above it. */
   readonly lines: { readonly pace: Pace; readonly step: number } | null;
+  /** A word as it is sung (ADR-0059): how far it rises, of the text's size, over its own length but at `least`
+   *  this long (ms); and how large the letters of a long note grow, each in a `letter`'s share of it. */
+  readonly word: { readonly rise: number; readonly least: number; readonly grow: number; readonly letter: number } | null;
 }
 
 const AT_ONCE: Change = { comes: null, goes: null };
@@ -281,6 +286,7 @@ const STANDING = {
   paused: STILL,
   value: null,
   lines: null,
+  word: null,
 } as const;
 
 /** The plan of a level. */
@@ -388,6 +394,7 @@ export function planFor(movement: Movement, linear = hasLinear()): Plan {
       loaded: { fade },
       colours,
       lines: { pace: song, step: 0 },
+      word: null,
     };
   }
 
@@ -448,6 +455,7 @@ export function planFor(movement: Movement, linear = hasLinear()): Plan {
     loaded: { fade },
     colours,
     lines: { pace: spring, step: amount('lyrics-stagger') },
+    word: WORD,
   };
 }
 
@@ -492,8 +500,6 @@ export function movementCss(p: Plan): string {
     ['sheet-rise', `${p.sheet.comes?.y ?? 0}px`],
     ['sheet-in', pace(p.sheet.comes?.pace)],
     ['sheet-fade', pace(p.sheet.comes?.fade)],
-    ['sheet-to', p.sheet.goes?.scale ?? 1],
-    ['sheet-out', pace(p.sheet.goes?.fade)],
     ['sheet-dim', pace(p.sheet.dim)],
     ['low-from', p.sheet.low ? 1 : (p.sheet.comes?.scale ?? 1)],
     ['low-rise', p.sheet.low ? '100%' : '0%'],
@@ -511,6 +517,8 @@ export function movementCss(p: Plan): string {
     ['colours', pace(p.colours)],
     ['lines', pace(p.lines?.pace)],
     ['line-step', `${p.lines?.step ?? 0}ms`],
+    ['word-rise', p.word ? `${-p.word.rise}em` : '0px'],
+    ['word-grow', p.word?.grow ?? 1],
   ];
   return `:root{${values.map(([name, value]) => `--mv-${name}:${value};`).join('')}}`;
 }
@@ -575,6 +583,40 @@ export function framesOf(move: Move): { frames: Keyframe[]; ms: number } {
   return { frames: frames.sort((a, b) => a.offset - b.offset), ms };
 }
 
+/**
+ * A sheet that has just been taken out of the page is drawn a moment longer as it goes (`plan().sheet`), and the
+ * window under it gets its light back: the sheet's own element, over the page but of no more use to anyone.
+ * (Keeping it in the page until it has gone would give back the old one, as it was left, when the same sheet is
+ * asked for again meanwhile.) `low`: it lies at a phone's lower edge.
+ */
+export function sheetGoes(sheet: HTMLElement, low: boolean, scrolled: number) {
+  const { goes, low: edge } = plan().sheet;
+  const pace = (low && edge ? edge.goes : goes?.fade) ?? null;
+  if (!pace) return;
+  const scrim = document.createElement('div');
+  scrim.className = 'scrim';
+  for (const element of [scrim, sheet]) {
+    element.inert = true;
+    element.setAttribute('aria-hidden', 'true');
+  }
+  sheet.classList.add('gone');
+  document.body.append(scrim, sheet);
+  const body = sheet.querySelector('.body');
+  if (body) body.scrollTop = scrolled;
+  const pulled = sheet.style.getPropertyValue('--pulled') || '0px';
+  const away: Keyframe[] =
+    low && edge
+      ? [{ translate: `0px ${pulled}` }, { translate: '0px 100%' }]
+      : [{ opacity: 1, scale: '1' }, { opacity: 0, scale: String(goes?.scale ?? 1) }];
+  const options: KeyframeAnimationOptions = { duration: pace.ms, easing: pace.css, fill: 'forwards' };
+  const gone = () => {
+    scrim.remove();
+    sheet.remove();
+  };
+  scrim.animate([{ opacity: 1 }, { opacity: 0 }], options);
+  sheet.animate(away, options).finished.then(gone, gone);
+}
+
 /** Something has just come into the page: runs how it comes. It is there, and takes clicks, at once. */
 export function come(element: Element, move: Move | null, delay = 0): Animation | null {
   if (!move) return null;
@@ -614,12 +656,25 @@ export function glidesTo(_: Element, { from, to }: { from: DOMRect; to: DOMRect 
   return { duration: pace.ms, easing: pace.at, css: (_t, left) => `translate:${x * left}px ${y * left}px` };
 }
 
+/** What goes is nobody's any more: Svelte makes it inert, and this hides it from screen readers, for as long as it
+ *  is (it stays where it comes back before it has gone). */
+export function givenUp(element: Element) {
+  element.setAttribute('aria-hidden', 'true');
+  const back = new MutationObserver(() => {
+    if (element.hasAttribute('inert')) return;
+    element.removeAttribute('aria-hidden');
+    back.disconnect();
+  });
+  back.observe(element, { attributes: true, attributeFilter: ['inert'] });
+}
+
 /** How something goes, for Svelte to keep it in the page until it has (`out:`): from where it is drawn now, also
  *  in the middle of coming. */
 export function leaving(element: Element, move: Move | null): TransitionConfig {
   const { pace, fade } = move ?? {};
   const ms = Math.max(pace?.ms ?? 0, fade?.ms ?? 0);
   if (!move || ms === 0) return { duration: 0 };
+  givenUp(element);
   const now = drawnAt(getComputedStyle(element));
   const far = { x: move.x ?? 0, y: move.y ?? 0, scale: move.scale ?? 1 };
   const between = (a: number, b: number, t: number) => +(a + (b - a) * t).toFixed(3);

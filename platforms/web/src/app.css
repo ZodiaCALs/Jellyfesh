@@ -193,6 +193,58 @@ select {
     scale: var(--mv-popup-from);
   }
 }
+/* One that lies at a phone's lower edge comes up from below it, and follows the finger that pulls it
+ * (src/lib/pull.ts). */
+@media (max-width: 760px) {
+  .popup.low {
+    opacity: var(--mv-low-clear);
+    scale: var(--mv-low-to);
+    translate: 0 var(--mv-low-rise);
+    transition:
+      opacity var(--mv-low-out),
+      scale var(--mv-low-out),
+      translate var(--mv-low-out);
+  }
+  @supports (transition-behavior: allow-discrete) {
+    .popup.low {
+      transition:
+        opacity var(--mv-low-out),
+        scale var(--mv-low-out),
+        translate var(--mv-low-out),
+        overlay var(--mv-low-out) allow-discrete,
+        display var(--mv-low-out) allow-discrete;
+    }
+  }
+  .popup.low:popover-open {
+    opacity: 1;
+    scale: 1;
+    translate: 0 0;
+    transition:
+      opacity var(--mv-sheet-fade),
+      scale var(--mv-sheet-in),
+      translate var(--mv-sheet-in);
+  }
+  @starting-style {
+    .popup.low:popover-open {
+      opacity: var(--mv-low-clear);
+      scale: var(--mv-low-from);
+      translate: 0 var(--mv-low-rise);
+    }
+  }
+  .popup.low.pulled:popover-open {
+    translate: 0 var(--pulled, 0px);
+    transition: none;
+  }
+}
+
+/* The dark over the window as a sheet goes (src/lib/motion.ts, `sheetGoes`). */
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 29;
+  background: var(--jf-scrim);
+  pointer-events: none;
+}
 
 /* A row that is gone from its list fades where it stood (src/lib/rows.ts). */
 .going {
@@ -262,6 +314,30 @@ select {
     background-size:
       calc(100% + var(--lyrics-edge)) 100%,
       100% 100%;
+  }
+}
+
+/* The same for a long note, which is drawn letter by letter: how much of it is lit goes from --from to all
+ * of it, and each letter has its part of that (components/LyricWords.svelte). */
+@property --lit {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+@keyframes jf-light-0 {
+  from {
+    --lit: var(--from);
+  }
+  to {
+    --lit: 1;
+  }
+}
+@keyframes jf-light-1 {
+  from {
+    --lit: var(--from);
+  }
+  to {
+    --lit: 1;
   }
 }
 

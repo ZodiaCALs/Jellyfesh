@@ -333,7 +333,7 @@ describe('what runs of it', () => {
     const calm = movementCss(planOf('calm'));
     expect([value(calm, 'lift'), value(calm, 'popup-from'), value(calm, 'low-from'), value(calm, 'low-clear')]).toEqual(['-2px', '0.96', '0.96', '0']);
     const none = movementCss(planOf('none'));
-    for (const name of ['press-up', 'hover', 'swap', 'popup-in', 'popup-fade', 'popup-out', 'sheet-in', 'sheet-out', 'glide', 'value', 'loaded', 'lines']) {
+    for (const name of ['press-up', 'hover', 'swap', 'popup-in', 'popup-fade', 'popup-out', 'sheet-in', 'sheet-dim', 'glide', 'value', 'loaded', 'lines']) {
       expect(value(none, name), name).toBe('0s');
     }
     const fades = movementCss(planOf('fades'));

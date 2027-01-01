@@ -23,6 +23,8 @@ export interface Departure {
 
 interface Flight {
   copy: HTMLElement;
+  /** Where it took off: in the page still where it comes back before it has gone. */
+  from: HTMLElement;
   /** What shows once it has landed. */
   to: HTMLElement;
   over: Animation;
@@ -42,6 +44,7 @@ function pictureIn(cover: HTMLElement): HTMLElement {
 
 /** The flight on its way is over: what it was for shows. */
 function land(flight: Flight) {
+  flight.from.style.visibility = '';
   flight.to.style.visibility = '';
   flight.copy.remove();
   if (flying === flight) flying = null;
@@ -102,7 +105,7 @@ export function landOn(departure: Departure | null, cover: HTMLElement | null, l
   return true;
 }
 
-function fly({ from, picture, corner }: Departure, cover: HTMLElement, target: HTMLElement, to: Box, layer: HTMLElement, pace: Pace) {
+function fly({ from, cover: left, picture, corner }: Departure, cover: HTMLElement, target: HTMLElement, to: Box, layer: HTMLElement, pace: Pace) {
   const origin = layer.getBoundingClientRect();
   const copy = document.createElement('div');
   copy.className = 'flight';
@@ -136,7 +139,7 @@ function fly({ from, picture, corner }: Departure, cover: HTMLElement, target: H
   cover.style.visibility = 'hidden';
   const move = `translate(${from.x - to.x}px, ${from.y - to.y}px) scale(${scale}, ${from.height / to.height})`;
   const over = copy.animate([{ transform: move }, { transform: 'none' }], { duration: pace.ms, easing: pace.css });
-  const flight: Flight = { copy, to: cover, over };
+  const flight: Flight = { copy, from: left, to: cover, over };
   flying = flight;
   // Ended by the next flight, it has landed already.
   over.finished.then(() => land(flight), () => undefined);
