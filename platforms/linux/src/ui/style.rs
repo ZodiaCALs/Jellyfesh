@@ -12,6 +12,10 @@
 //! * Live glass (`backdrop-filter`) needs GTK 4.22; older GTK, high contrast
 //!   and reduced effects get solid Cloud surfaces (ADR-0006, Misty MAT-08),
 //!   and "Reduce motion and transparency" makes every glass grade opaque.
+//! * What the stylesheets move (a button held down, a cover pointed at, what the
+//!   toolkit opens) is in a sheet of its own over the others, made by
+//!   `logic::motion` for the level that Settings › Appearance › Animations and the
+//!   system come to ([`movement`]).
 //! * Menus and popovers open on the Panel Material (docs/ui.md, v0.0.10;
 //!   the core's `Settings::panel_material`): solid Cloud, or Frosted, a
 //!   90 % Cloud fill over Veil's blur, so only with live glass (Solid stays
@@ -22,14 +26,14 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use adw::prelude::*;
-use gtk::gdk;
+use gtk::{gdk, glib};
 use jf_core::AppearancePref;
 
 use jf_core::PanelMaterial;
 
 use crate::logic::appearance::{glass_transparency, panel_material_in_use, panel_named, panels_solid_only};
 use crate::logic::easing::CubicBezier;
-use crate::logic::motion::{self, Allowed};
+use crate::logic::motion::{self, Movement, Step};
 use crate::logic::theme::{self, Colors, Glass};
 use crate::ui::state::{App, try_app};
 
@@ -58,8 +62,15 @@ pub struct Style {
     texts: gtk::CssProvider,
     /// The look the sheets were last made for.
     look_key: RefCell<String>,
+    /// The lyrics' own font, weight and colour (`logic::look::lyrics_css`).
+    lyrics: gtk::CssProvider,
+    lyrics_css: RefCell<String>,
     tokens: RefCell<Option<serde_json::Value>>,
     theme: gtk::CssProvider,
+    /// What the stylesheets move, over all the others, and the level it is for.
+    movement: gtk::CssProvider,
+    moves_as: Cell<Option<Movement>>,
+    system: System,
     glass: gtk::CssProvider,
     glass_on: Cell<bool>,
     /// Where short messages stand, which the player on screen says.
@@ -72,6 +83,22 @@ pub struct Style {
     target: RefCell<Colors>,
     step: Cell<i32>,
     animation: RefCell<Option<adw::TimedAnimation>>,
+}
+
+/// What the system says about movement, and what the app says to GTK, which moves
+/// some things by itself.
+#[derive(Debug, Default)]
+struct System {
+    /// Its animations are off.
+    none: Cell<bool>,
+    /// It asks for less movement.
+    less: Cell<bool>,
+    /// The app keeps GTK's own animations off, since nothing is to move.
+    kept_off: Cell<bool>,
+    /// The app is changing GTK's setting itself.
+    changing: Cell<bool>,
+    /// GTK's own animations are off for a moment ([`at_once_for_now`]).
+    for_now: Cell<bool>,
 }
 
 impl std::fmt::Debug for Style {
@@ -132,7 +159,7 @@ fn glass_mode() -> Glass {
         gtk::minor_version(),
         adw::StyleManager::default().is_high_contrast(),
         reduce_effects(),
-        animations_enabled(),
+        !style().system.none.get(),
     )
 }
 
@@ -190,12 +217,27 @@ pub fn load() {
     });
     let messages = gtk::CssProvider::new();
     gtk::style_context_add_provider_for_display(&display, &messages, priority);
+    let movement = gtk::CssProvider::new();
+    movement.connect_parsing_error(|_, section, error| {
+        tracing::warn!("the movement sheet: {} at {}", error, section.to_str());
+    });
+    gtk::style_context_add_provider_for_display(&display, &movement, priority + 2);
+    let lyrics = gtk::CssProvider::new();
+    lyrics.connect_parsing_error(|_, section, error| {
+        tracing::warn!("the lyrics' sheet: {} at {}", error, section.to_str());
+    });
+    gtk::style_context_add_provider_for_display(&display, &lyrics, priority + 1);
     let s = Rc::new(Style {
         sheets,
         texts,
         look_key: RefCell::new(String::new()),
+        lyrics,
+        lyrics_css: RefCell::new(String::new()),
         tokens: RefCell::new(None),
         theme: theme_provider,
+        movement,
+        moves_as: Cell::new(None),
+        system: System::default(),
         glass,
         glass_on: Cell::new(false),
         messages,
@@ -212,15 +254,129 @@ pub fn load() {
     s.set_colors(fallback_theme(false).colors, false);
 
     let manager = adw::StyleManager::default();
-    manager.connect_dark_notify(|_| apply_theme(false));
+    manager.connect_dark_notify(|_| {
+        crossfade();
+        apply_theme(false);
+    });
     manager.connect_high_contrast_notify(|_| {
         apply_glass();
         apply_theme(false);
     });
     if let Some(settings) = gtk::Settings::default() {
-        settings.connect_gtk_enable_animations_notify(|_| apply_glass());
+        for what in [ANIMATIONS, REDUCED] {
+            if settings.find_property(what).is_some() {
+                settings.connect_notify_local(Some(what), |_, _| {
+                    if !style().system.changing.get() {
+                        ask_the_system();
+                    }
+                });
+            }
+        }
         know_text_size(&settings);
     }
+    ask_the_system();
+}
+
+/// GTK's settings: whether anything is to move, and from GTK 4.22 whether the
+/// person asks for less movement.
+const ANIMATIONS: &str = "gtk-enable-animations";
+const REDUCED: &str = "gtk-interface-reduced-motion";
+
+/// Reads again what the system says about movement. GTK does not tell of a change
+/// while the app has set the same property, so the window asks too as it is
+/// turned to (`ui::window`).
+pub fn ask_the_system() {
+    let (Some(settings), style) = (gtk::Settings::default(), style()) else {
+        return;
+    };
+    let system = &style.system;
+    if !system.for_now.get() {
+        system.changing.set(true);
+        if system.kept_off.get() {
+            settings.reset_property(ANIMATIONS);
+        }
+        system.none.set(!settings.is_gtk_enable_animations());
+        if system.kept_off.get() {
+            settings.set_gtk_enable_animations(false);
+        }
+        system.changing.set(false);
+    }
+    let less = settings.find_property(REDUCED).is_some_and(|_| {
+        let value = settings.property_value(REDUCED);
+        glib::EnumValue::from_value(&value).is_some_and(|(_, value)| value.nick() == "reduce")
+    });
+    system.less.set(less);
+    let before = style.moves_as.get();
+    apply_movement();
+    apply_glass();
+    // What moves by itself, and Settings, hear of it as of the app's own setting.
+    if before.is_some()
+        && before != style.moves_as.get()
+        && let Some(app) = try_app()
+    {
+        app.announce(&crate::ui::state::Change::Settings);
+    }
+}
+
+/// Goes by what may move now: the movement sheet, and whether GTK may move what it
+/// moves by itself.
+pub fn apply_movement() {
+    let (Some(settings), style) = (gtk::Settings::default(), style()) else {
+        return;
+    };
+    let m = movement();
+    let off = m == Movement::None && !style.system.none.get();
+    if style.system.kept_off.replace(off) != off && !style.system.for_now.get() {
+        style.system.changing.set(true);
+        if off {
+            settings.set_gtk_enable_animations(false);
+        } else {
+            settings.reset_property(ANIMATIONS);
+        }
+        style.system.changing.set(false);
+    }
+    if style.moves_as.replace(Some(m)) != Some(m) {
+        let slow = crate::ui::widgets::motion::slow();
+        style.movement.load_from_string(&motion::css(m, slow));
+    }
+}
+
+/// Runs `open` with the toolkit's own animations off: what it opens is there at
+/// once, and moves as the app says (`ui::popups`).
+pub fn at_once(open: impl FnOnce()) {
+    let Some(settings) = gtk::Settings::default().filter(|s| s.is_gtk_enable_animations()) else {
+        open();
+        return;
+    };
+    let system = &style().system;
+    system.changing.set(true);
+    settings.set_gtk_enable_animations(false);
+    open();
+    settings.reset_property(ANIMATIONS);
+    system.changing.set(false);
+}
+
+/// The same for what the toolkit closes once this turn of the main loop goes on.
+pub fn at_once_for_now() {
+    let Some(settings) = gtk::Settings::default().filter(|s| s.is_gtk_enable_animations()) else {
+        return;
+    };
+    let style = style();
+    style.system.changing.set(true);
+    settings.set_gtk_enable_animations(false);
+    style.system.changing.set(false);
+    style.system.for_now.set(true);
+    // Before the next frame.
+    glib::idle_add_local_full(glib::Priority::HIGH, move || {
+        let system = &style.system;
+        system.for_now.set(false);
+        if !system.kept_off.get() {
+            system.changing.set(true);
+            settings.reset_property(ANIMATIONS);
+            system.changing.set(false);
+        }
+        glib::ControlFlow::Break
+    });
 }
 
 /// On Wayland GTK takes the text size from the desktop's settings, and does
@@ -244,47 +400,65 @@ pub fn place_messages(bottom: i32) {
     }
 }
 
-/// True when the system lets apps animate (reduce motion is off).
-pub fn animations_enabled() -> bool {
-    gtk::Settings::default().is_none_or(|s| s.is_gtk_enable_animations())
-}
-
 /// Whether "Reduce motion and transparency" is on.
 pub fn reduce_effects() -> bool {
     try_app().is_some_and(|a| a.settings.borrow().reduce_effects)
 }
 
-/// How much motion the person allows: the system's animation setting, then
-/// the app's "Reduce motion and transparency" (Misty MOT-12).
-pub fn allowed() -> Allowed {
-    Allowed::new(animations_enabled(), reduce_effects())
+/// What may move now: Settings › Appearance › Animations, what the system says, and
+/// "Reduce motion and transparency" (ADR-0056).
+pub fn movement() -> Movement {
+    let (animations, reduce) = try_app().map_or((jf_core::Animations::default(), false), |a| {
+        let settings = a.settings.borrow();
+        (settings.animations, settings.reduce_effects)
+    });
+    let system = &style().system;
+    Movement::of(
+        motion::level(animations),
+        system.less.get(),
+        system.none.get(),
+        reduce,
+    )
 }
 
-/// Fades a popover in as it opens (design-controls.md, "Motion": popovers
-/// scale from 96 % and fade, `dur-2`). GTK draws a popover as its own
-/// surface, which cannot be scaled, so it only fades; without a compositor
-/// it simply appears.
-pub fn animate_popup(popover: &(impl IsA<gtk::Popover> + IsA<gtk::Widget>)) {
-    let running: Rc<RefCell<Option<adw::TimedAnimation>>> = Rc::new(RefCell::new(None));
-    popover.connect_map(move |p| {
-        let plan = motion::plan(motion::Transition::Popup, allowed());
-        let composited = gdk::Display::default().is_some_and(|d| d.is_composited());
-        if !plan.animates() || !composited {
-            p.set_opacity(1.0);
-            return;
-        }
-        p.set_opacity(0.0);
-        let weak = p.downgrade();
-        let target = adw::CallbackAnimationTarget::new(move |t| {
-            if let Some(p) = weak.upgrade() {
-                p.set_opacity(plan.ease(t).clamp(0.0, 1.0));
-            }
-        });
-        let anim = adw::TimedAnimation::new(p, 0.0, 1.0, plan.duration_ms, target);
-        anim.set_easing(adw::Easing::Linear);
-        anim.play();
-        *running.borrow_mut() = Some(anim);
-    });
+/// Whether the system asks for less movement, or for none, for Settings to say so.
+pub fn system_asks_for_less() -> bool {
+    let system = &style().system;
+    system.less.get() || system.none.get()
+}
+
+/// The look's size for a corner of `radius` px, as the stylesheets have it.
+pub fn corner(radius: f32) -> f32 {
+    let scale = try_app().map_or(1.0, |a| crate::logic::look::corner_scale(&a.look.borrow()));
+    (f64::from(radius) * scale) as f32
+}
+
+/// A shadow token's layers (`elevation.shadow-2`): the colour, and how far it
+/// falls to the side and down, its blur and its spread.
+pub fn shadow(path: &str) -> Vec<(gdk::RGBA, [f64; 4])> {
+    let dark = adw::StyleManager::default().is_dark();
+    crate::logic::theme::shadow(path, dark)
+        .into_iter()
+        .map(|(name, share, lengths)| {
+            let colour = style().rgba(&name);
+            (colour.with_alpha(colour.alpha() * share), lengths)
+        })
+        .collect()
+}
+
+/// Lets the window as it is now fade away over what it is about to be (another
+/// appearance): one picture, where every colour of every widget would change step
+/// by step.
+fn crossfade() {
+    let ms = motion::colours_ms(movement());
+    let picture = try_app()
+        .filter(|_| ms > 0)
+        .and_then(|a| a.toasts.borrow().upgrade())
+        .and_then(|content| crate::ui::widgets::motion::picture(&content));
+    if let (Some(layer), Some(picture)) = (crate::ui::window::flight(), picture) {
+        let fade = motion::Drive::Curve { ms, curve: FLUID };
+        layer.close(picture, (0.0, 0.0), (0.5, 0.5), Step::fade(fade));
+    }
 }
 
 /// The transparency glass is drawn with now.
@@ -411,16 +585,21 @@ pub fn apply_glass() {
     s.glass_on.set(on);
 }
 
-/// Applies the look's shapes, glass, aurora, type, density and the lyrics'
-/// weight and highlight (ADR-0020): the stylesheets are expanded again from their
-/// templates and the design tokens with the look, or are the build's own
-/// while it is not customized. The glass's alpha follows in the theme.
+/// Applies the look's shapes, glass, aurora, type and density (ADR-0020): the
+/// stylesheets are expanded again from their templates and the design tokens with
+/// the look, or are the build's own while it is not customized. The glass's alpha
+/// follows in the theme. The lyrics' own font, weight and colour are a small sheet
+/// beside them (ADR-0059).
 pub fn apply_look() {
     let Some(app) = try_app() else { return };
     let look = app.look.borrow().clone();
     let s = style();
+    let lyrics = crate::logic::look::lyrics_css(&look, &installed_families());
+    if s.lyrics_css.replace(lyrics.clone()) != lyrics {
+        s.lyrics.load_from_string(&lyrics);
+    }
     let key = format!(
-        "{} {} {} {} {:?} {} {:?} {:?} {:?} {:?} {:?}",
+        "{} {} {} {} {:?} {} {:?} {:?} {:?}",
         look.customized,
         look.corner_scale,
         look.glass,
@@ -428,8 +607,6 @@ pub fn apply_look() {
         look.typeface,
         look.text_scale,
         look.density,
-        look.lyrics_weight,
-        look.lyrics_highlight,
         look.font_family,
         look.glass_style
     );
@@ -522,7 +699,7 @@ impl Style {
             a.skip();
         }
         let window = try_app().and_then(|a| a.window.borrow().upgrade());
-        let fade_ms = motion::theme_crossfade_ms(allowed());
+        let fade_ms = motion::colours_ms(movement());
         let can_animate = animate && !self.shown.borrow().is_empty() && fade_ms > 0 && window.is_some();
         *self.target.borrow_mut() = colors.clone();
         if !can_animate {

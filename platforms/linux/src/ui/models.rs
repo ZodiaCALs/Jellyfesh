@@ -6,8 +6,14 @@
 //! an item whose page is missing, the model asks its loader (a query on the
 //! query thread) and fills the placeholder items when the page arrives, so
 //! bound rows update in place.
+//!
+//! When the data changes only the pages that a view shows are read again, and the
+//! rows stay as they are until all of them are there: then every row goes to its
+//! new place in one change ([`PagedModel::reload`]), which the list lets its rows
+//! glide through (`ui::rowmoves`).
 
 use std::cell::{Cell, RefCell};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::rc::Rc;
 use std::sync::OnceLock;
 
@@ -83,6 +89,27 @@ pub struct SongNames {
     pub artist: String,
     pub album: Option<String>,
     pub after: Option<String>,
+}
+
+impl ItemData {
+    /// What it stands for, the same in every list and after every reading: what
+    /// says which row went where. `None` for one that says nothing of itself.
+    pub fn key(&self) -> Option<String> {
+        let of = |kind: &str, id: i64| Some(format!("{kind} {id}"));
+        match self.kind {
+            Kind::QueueEntry => Some(format!("queue {}", self.uid)),
+            Kind::PlaylistEntry => of("entry", self.id),
+            Kind::Album => of("album", self.id),
+            Kind::Artist => of("artist", self.id),
+            Kind::Playlist => of("playlist", self.id),
+            Kind::Track | Kind::Source => match (&self.source, &self.track) {
+                (Some(s), _) => Some(format!("{} {:?} {}", s.source, s.kind, s.id)),
+                (None, Some(track)) => Some(format!("{track:?}")),
+                (None, None) if self.id != 0 => of("track", self.id),
+                (None, None) => None,
+            },
+        }
+    }
 }
 
 mod imp {
@@ -166,6 +193,20 @@ impl Item {
 /// Loads `limit` items from `offset`, then calls `PagedModel::deliver`.
 pub type Loader = Rc<dyn Fn(&PagedModel, u32, u32, u64)>;
 
+/// Runs a change of a model's rows, around which the list that shows them lets them
+/// glide.
+pub type Arranger = Box<dyn Fn(&dyn Fn())>;
+
+/// The pages that are read again after a change, and what has come of them.
+#[derive(Debug)]
+pub struct Arriving {
+    len: u32,
+    pages: BTreeMap<u32, Option<Vec<ItemData>>>,
+    /// Whether each row keeps its item (and the view its place by it), or all are
+    /// made anew (another order).
+    keeps: bool,
+}
+
 mod paged {
     use super::*;
 
@@ -175,6 +216,8 @@ mod paged {
         pub pages: RefCell<Pages>,
         pub loader: RefCell<Option<Loader>>,
         pub page_size: Cell<u32>,
+        pub arriving: RefCell<Option<Arriving>>,
+        pub arranger: RefCell<Option<Arranger>>,
     }
 
     impl std::fmt::Debug for PagedModel {
@@ -219,7 +262,7 @@ mod paged {
             if !wanted.is_empty() {
                 let obj = self.obj().clone();
                 // Load outside the view's call into the model.
-                glib::idle_add_local_once(move || {
+                crate::ui::state::soon(move || {
                     for page in wanted {
                         obj.load_page(page);
                     }
@@ -251,36 +294,118 @@ impl PagedModel {
         self.n_items() == 0
     }
 
+    /// Has changes of the rows run through `arranger`.
+    pub fn set_arranger(&self, arranger: impl Fn(&dyn Fn()) + 'static) {
+        *self.imp().arranger.borrow_mut() = Some(Box::new(arranger));
+    }
+
     /// Sets the item count and forgets every page (the data changed).
     pub fn reset(&self, len: u32) {
         let old = self.n_items();
+        self.imp().arriving.take();
         self.imp().pages.borrow_mut().reset();
         *self.imp().items.borrow_mut() = vec![None; len as usize];
         self.items_changed(0, old, len);
     }
 
-    /// The data changed. With the same length the loaded pages are fetched
-    /// again and filled in place, so rows do not flicker (a favourite, a play
-    /// count); with another length the model starts over.
+    /// The data changed: what it says now is read again for the pages a view shows,
+    /// and then shown in one change, `len` rows in all. A row that is still there
+    /// keeps its item and is filled in place.
     pub fn reload(&self, len: u32) {
-        if len != self.n_items() {
-            self.reset(len);
-            return;
-        }
-        let page_size = self.imp().page_size.get().max(1);
-        let loaded: std::collections::BTreeSet<u32> = self
-            .imp()
+        self.read_again(len, true);
+    }
+
+    /// The same rows in another order.
+    pub fn reorder(&self) {
+        self.read_again(self.n_items(), false);
+    }
+
+    fn read_again(&self, len: u32, keeps: bool) {
+        let imp = self.imp();
+        let page_size = imp.page_size.get().max(1);
+        // Those whose items somebody else has too: a list item and its row.
+        let shown: BTreeSet<u32> = imp
             .items
             .borrow()
             .iter()
             .enumerate()
-            .filter(|(_, item)| item.is_some())
+            .filter(|(_, item)| item.as_ref().is_some_and(|item| item.ref_count() > 1))
             .map(|(i, _)| i as u32 / page_size)
+            .filter(|page| !page_range(*page, page_size, len).is_empty())
             .collect();
-        self.imp().pages.borrow_mut().reset();
-        for page in loaded {
-            self.imp().pages.borrow_mut().request(page);
+        if shown.is_empty() {
+            self.change(&|| self.reset(len));
+            return;
+        }
+        imp.pages.borrow_mut().reset();
+        *imp.arriving.borrow_mut() = Some(Arriving {
+            len,
+            pages: shown.iter().map(|page| (*page, None)).collect(),
+            keeps,
+        });
+        for page in shown {
+            imp.pages.borrow_mut().request(page);
             self.load_page(page);
+        }
+    }
+
+    /// Runs a change of the rows as the list wants it.
+    fn change(&self, change: &dyn Fn()) {
+        match self.imp().arranger.borrow().as_ref() {
+            Some(arranger) => arranger(change),
+            None => change(),
+        }
+    }
+
+    /// Everything that was read again is there: the rows go to their new places.
+    fn arrange(&self, arriving: Arriving) {
+        let imp = self.imp();
+        let page_size = imp.page_size.get().max(1);
+        let old = imp.items.take();
+        let mut by_key: HashMap<String, Item> = HashMap::new();
+        if arriving.keeps {
+            for item in old.iter().flatten() {
+                if let Some(key) = item.with(|d| d.and_then(ItemData::key)) {
+                    by_key.entry(key).or_insert_with(|| item.clone());
+                }
+            }
+        }
+        let mut new: Vec<Option<Item>> = vec![None; arriving.len as usize];
+        let mut filled = Vec::new();
+        for (page, rows) in arriving.pages {
+            let start = (page * page_size) as usize;
+            for (i, data) in rows.unwrap_or_default().into_iter().enumerate() {
+                let Some(slot) = new.get_mut(start + i) else { break };
+                let kept = data.key().and_then(|key| by_key.remove(&key));
+                let item = slot.insert(kept.unwrap_or_else(|| Item::new(None))).clone();
+                filled.push((item, data));
+            }
+        }
+        drop(by_key);
+        // What stays where it was is no change; neither is a row that nobody looked
+        // at, which is read when somebody does.
+        let same = |(a, b): (&Option<Item>, &Option<Item>)| match (a, b) {
+            (Some(a), Some(b)) => a == b,
+            (Some(a), None) => a.ref_count() == 1,
+            (None, b) => b.is_none(),
+        };
+        let first = old.iter().zip(&new).take_while(|pair| same(*pair)).count();
+        let most = old.len().min(new.len()) - first;
+        let last = old
+            .iter()
+            .rev()
+            .zip(new.iter().rev())
+            .take(most)
+            .take_while(|pair| same(*pair))
+            .count();
+        let (removed, added) = (old.len() - first - last, new.len() - first - last);
+        *imp.items.borrow_mut() = new;
+        for (item, data) in filled {
+            item.set_data(Some(data));
+        }
+        drop(old);
+        if removed + added > 0 {
+            self.items_changed(first as u32, removed as u32, added as u32);
         }
     }
 
@@ -289,15 +414,19 @@ impl PagedModel {
     pub fn advance(&self, gone: u32) {
         let gone = gone.min(self.n_items());
         if gone > 0 {
-            self.imp().pages.borrow_mut().reset();
-            self.imp().items.borrow_mut().drain(..gone as usize);
-            self.items_changed(0, gone, 0);
+            self.imp().arriving.take();
+            self.change(&|| {
+                self.imp().pages.borrow_mut().reset();
+                self.imp().items.borrow_mut().drain(..gone as usize);
+                self.items_changed(0, gone, 0);
+            });
         }
         self.reload(self.n_items());
     }
 
     fn load_page(&self, page: u32) {
-        let total = self.n_items();
+        let arriving = self.imp().arriving.borrow().as_ref().map(|a| a.len);
+        let total = arriving.unwrap_or_else(|| self.n_items());
         let range = page_range(page, self.imp().page_size.get(), total);
         if range.is_empty() {
             return;
@@ -313,6 +442,23 @@ impl PagedModel {
     /// was reset since the request.
     pub fn deliver(&self, generation: u64, offset: u32, rows: Vec<ItemData>) {
         if !self.imp().pages.borrow().accepts(generation) {
+            return;
+        }
+        // Read again after a change: kept until all of them are there.
+        let arriving = self.imp().arriving.take();
+        if let Some(mut arriving) = arriving {
+            let page = offset / self.imp().page_size.get().max(1);
+            arriving.pages.insert(page, Some(rows));
+            if arriving.pages.values().any(Option::is_none) {
+                *self.imp().arriving.borrow_mut() = Some(arriving);
+                return;
+            }
+            let all = RefCell::new(Some(arriving));
+            self.change(&|| {
+                if let Some(arriving) = all.take() {
+                    self.arrange(arriving);
+                }
+            });
             return;
         }
         let mut filled = Vec::with_capacity(rows.len());
@@ -332,6 +478,13 @@ impl PagedModel {
 
     /// A page could not be loaded; it is asked for again when shown.
     pub fn failed(&self, generation: u64, offset: u32) {
+        let accepted = self.imp().pages.borrow().accepts(generation);
+        // Read again in vain: the rows are not what they were, whatever they are.
+        let arriving = self.imp().arriving.borrow().as_ref().map(|a| a.len);
+        if let Some(len) = arriving.filter(|_| accepted) {
+            self.reset(len);
+            return;
+        }
         let page = offset / self.imp().page_size.get().max(1);
         self.imp().pages.borrow_mut().failed(page, generation);
     }
@@ -344,5 +497,167 @@ impl PagedModel {
             .get(index as usize)
             .and_then(|i| i.as_ref())
             .and_then(Item::data)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn entry(uid: u64) -> ItemData {
+        ItemData {
+            kind: Kind::QueueEntry,
+            uid,
+            title: format!("song {uid}"),
+            ..ItemData::default()
+        }
+    }
+
+    type Asked = Rc<RefCell<Vec<(u32, u32, u64)>>>;
+
+    /// A model of `len` entries in pages of four, whose loader only notes what it is
+    /// asked for.
+    fn model(len: u32) -> (PagedModel, Asked) {
+        let asked: Asked = Rc::default();
+        let notes = asked.clone();
+        let model = PagedModel::new(move |_, offset, limit, generation| {
+            notes.borrow_mut().push((offset, limit, generation));
+        });
+        model.imp().page_size.set(4);
+        model.reset(len);
+        (model, asked)
+    }
+
+    /// Answers what was asked for from `uids`.
+    fn answer(model: &PagedModel, asked: &Asked, uids: &[u64]) {
+        for (offset, limit, generation) in asked.take() {
+            let rows = uids.iter().skip(offset as usize).take(limit as usize);
+            model.deliver(generation, offset, rows.map(|uid| entry(*uid)).collect());
+        }
+    }
+
+    /// The uids the model has, 0 for a row that has not been read.
+    fn uids(model: &PagedModel) -> Vec<u64> {
+        let items = model.imp().items.borrow();
+        let uid = |item: &Option<Item>| item.as_ref().and_then(|i| i.with(|d| d.map(|d| d.uid)));
+        items.iter().map(|item| uid(item).unwrap_or(0)).collect()
+    }
+
+    /// The first page's items, held as a view that shows them holds them.
+    fn look(model: &PagedModel) -> Vec<Item> {
+        model.imp().pages.borrow_mut().request(0);
+        model.load_page(0);
+        let mut items = model.imp().items.borrow_mut();
+        let first = items.iter_mut().take(4);
+        first
+            .map(|slot| slot.get_or_insert_with(|| Item::new(None)).clone())
+            .collect()
+    }
+
+    type Changes = Rc<RefCell<Vec<(u32, u32, u32)>>>;
+
+    fn changes(model: &PagedModel) -> Changes {
+        let changes: Changes = Rc::default();
+        let noted = changes.clone();
+        model.connect_items_changed(move |_, at, removed, added| {
+            noted.borrow_mut().push((at, removed, added));
+        });
+        changes
+    }
+
+    #[test]
+    fn rows_move_in_one_change_once_everything_is_read() {
+        let (model, asked) = model(8);
+        let view = look(&model);
+        answer(&model, &asked, &[1, 2, 3, 4, 5, 6, 7, 8]);
+        let changes = changes(&model);
+        // The third goes: nothing changes before its page has been read again, and
+        // the page nobody looks at is not.
+        model.reload(7);
+        assert_eq!(asked.borrow().len(), 1);
+        assert_eq!(uids(&model)[..4], [1, 2, 3, 4]);
+        assert!(changes.borrow().is_empty());
+        answer(&model, &asked, &[1, 2, 4, 5, 6, 7, 8]);
+        assert_eq!(uids(&model), [1, 2, 4, 5, 0, 0, 0]);
+        // From the third to the fifth, which has come into the page.
+        assert_eq!(*changes.borrow(), [(2, 3, 2)]);
+        // The fourth kept its item.
+        assert_eq!(model.item(2).and_downcast::<Item>().as_ref(), Some(&view[3]));
+    }
+
+    #[test]
+    fn the_same_rows_are_only_filled_again() {
+        let (model, asked) = model(6);
+        let view = look(&model);
+        answer(&model, &asked, &[1, 2, 3, 4, 5, 6]);
+        let changes = changes(&model);
+        model.reload(6);
+        answer(&model, &asked, &[1, 2, 3, 4, 5, 6]);
+        assert!(changes.borrow().is_empty());
+        assert_eq!(model.item(1).and_downcast::<Item>().as_ref(), Some(&view[1]));
+        // Another order makes every row anew: the list stays where it is.
+        model.reorder();
+        answer(&model, &asked, &[6, 5, 4, 3, 2, 1]);
+        assert_eq!(uids(&model)[..4], [6, 5, 4, 3]);
+        assert_eq!(*changes.borrow(), [(0, 4, 4)]);
+        assert!(
+            view.iter()
+                .all(|old| model.item(3).and_downcast::<Item>().as_ref() != Some(old))
+        );
+    }
+
+    #[test]
+    fn a_change_during_a_change_starts_over() {
+        let (model, asked) = model(4);
+        let _view = look(&model);
+        answer(&model, &asked, &[1, 2, 3, 4]);
+        model.reload(3);
+        let stale = asked.take();
+        model.reload(2);
+        for (offset, _, generation) in stale {
+            model.deliver(generation, offset, vec![entry(9)]);
+        }
+        assert_eq!(model.len(), 4, "an answer to the question before");
+        answer(&model, &asked, &[3, 4]);
+        assert_eq!(uids(&model), [3, 4]);
+    }
+
+    #[test]
+    fn what_nobody_looks_at_is_read_when_somebody_does() {
+        let (model, asked) = model(4);
+        drop(look(&model));
+        answer(&model, &asked, &[1, 2, 3, 4]);
+        model.reload(9);
+        assert!(asked.borrow().is_empty());
+        assert_eq!(uids(&model), [0; 9]);
+        // A page that cannot be read leaves its rows to be asked for again.
+        let _view = look(&model);
+        answer(&model, &asked, &[1, 2, 3, 4, 5, 6, 7, 8, 9]);
+        model.reload(5);
+        let (offset, _, generation) = asked.borrow()[0];
+        model.failed(generation, offset);
+        assert_eq!(uids(&model), [0; 5]);
+    }
+
+    #[test]
+    fn the_list_is_asked_to_let_its_rows_glide() {
+        let (model, asked) = model(4);
+        let _view = look(&model);
+        answer(&model, &asked, &[1, 2, 3, 4]);
+        let order = Rc::new(RefCell::new(Vec::new()));
+        let (seen, weak) = (order.clone(), model.downgrade());
+        model.set_arranger(move |change| {
+            let len = || weak.upgrade().map_or(0, |m| m.len());
+            seen.borrow_mut().push(len());
+            change();
+            seen.borrow_mut().push(len());
+        });
+        model.advance(1);
+        answer(&model, &asked, &[2, 3, 4]);
+        model.reload(2);
+        answer(&model, &asked, &[3, 4]);
+        // The first went, the others were read again; then another went.
+        assert_eq!(*order.borrow(), [4, 3, 3, 3, 3, 2]);
+        assert_eq!(uids(&model), [3, 4]);
     }
 }

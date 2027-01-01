@@ -20,6 +20,7 @@ use adw::prelude::*;
 use gtk::glib;
 use jf_core::{Command, ItemKind, SearchGroup, SearchScope};
 
+use crate::logic::motion;
 use crate::logic::nav::Section as Place;
 use crate::logic::search::{LIBRARY, SearchState, Section, Tab};
 use crate::ui::actions;
@@ -28,10 +29,13 @@ use crate::ui::i18n::{tr, trf};
 use crate::ui::models::{Item, ItemData};
 use crate::ui::pages::detail::{fill_track_box, track_box};
 use crate::ui::pages::{frame, heading, keep_alive, pill_tabs, scroller, status};
+use crate::ui::rowmoves;
 use crate::ui::rows::{Card, RowStyle};
 use crate::ui::state::{Change, app};
+use crate::ui::style;
 use crate::ui::widgets::buttons::page_pill;
 use crate::ui::widgets::glyph;
+use crate::ui::widgets::motion::MotionBin;
 use crate::ui::window;
 
 type Field = RefCell<Option<glib::WeakRef<gtk::SearchEntry>>>;
@@ -134,6 +138,8 @@ struct Search {
     results: gtk::Box,
     scroll: gtk::ScrolledWindow,
     stack: gtk::Stack,
+    /// What is under the tabs, as another one is chosen.
+    bin: MotionBin,
     spinner: gtk::Spinner,
 }
 
@@ -185,9 +191,10 @@ pub fn page() -> adw::NavigationPage {
     let tabs_column =
         crate::ui::widgets::maxwidth::MaxWidth::new(&tabs_holder, jf_tokens::layout::READING as i32);
     tabs_column.add_css_class("search-tabs-column");
+    let bin = MotionBin::new(&stack);
     let body = gtk::Box::new(gtk::Orientation::Vertical, 0);
     body.append(&tabs_column);
-    body.append(&stack);
+    body.append(&bin);
     let (page, header) = frame(&tr("Search"), "search", &body);
     header.set_title_widget(Some(&entry_clamp));
     let spinner = gtk::Spinner::new();
@@ -200,6 +207,7 @@ pub fn page() -> adw::NavigationPage {
         results,
         scroll,
         stack,
+        bin,
         spinner,
     });
     entry.connect_search_changed(glib::clone!(
@@ -323,12 +331,9 @@ fn render_tabs(search: &Rc<Search>, state: &SearchState) {
             let weak = weak.clone();
             b.connect_toggled(move |b| {
                 let Some(search) = weak.upgrade() else { return };
-                if !b.is_active() || search.state.borrow().tab() == tab {
-                    return;
+                if b.is_active() {
+                    show_tab(&search, &tab);
                 }
-                search.state.borrow_mut().set_tab(tab.clone());
-                search.scroll.vadjustment().set_value(0.0);
-                render(&search);
             });
             toggles.push(b);
         }
@@ -344,7 +349,33 @@ fn render_tabs(search: &Rc<Search>, state: &SearchState) {
     }
 }
 
+/// Shows the results of another tab, which come from its side.
+fn show_tab(search: &Rc<Search>, tab: &Tab) {
+    let (before, tabs) = {
+        let state = search.state.borrow();
+        (state.tab(), state.tabs())
+    };
+    if before == *tab {
+        return;
+    }
+    let at = |tab: &Tab| tabs.iter().position(|t| t == tab).unwrap_or(0);
+    let side = motion::Side::of(at(&before), at(tab));
+    let section = motion::section(style::movement(), side);
+    search
+        .bin
+        .switch(&tab_title(&before), &tab_title(tab), section, || {
+            search.state.borrow_mut().set_tab(tab.clone());
+            search.scroll.vadjustment().set_value(0.0);
+            fill(search);
+        });
+}
+
+/// Shows what has been found: more of it than before makes room among the rest.
 fn render(search: &Rc<Search>) {
+    rowmoves::rearrange(&search.results, || fill(search));
+}
+
+fn fill(search: &Rc<Search>) {
     let state = search.state.borrow();
     search.spinner.set_spinning(state.is_waiting());
     search.spinner.set_visible(state.is_waiting());
@@ -428,9 +459,7 @@ fn render_all(search: &Rc<Search>, state: &SearchState) {
         let weak = Rc::downgrade(search);
         row.connect_activated(move |_| {
             if let Some(search) = weak.upgrade() {
-                search.state.borrow_mut().set_tab(tab.clone());
-                search.scroll.vadjustment().set_value(0.0);
-                render(&search);
+                show_tab(&search, &tab);
             }
         });
         links.append(&row);

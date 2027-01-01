@@ -274,7 +274,7 @@ fn present(sheet: Sheet) {
     });
 
     let parent = app().window.borrow().upgrade();
-    dialog.present(parent.as_ref());
+    crate::ui::popups::present(&dialog, parent.as_ref());
 }
 
 /// Shows the sheet's state: the folder, the greyed tags, Use These Settings

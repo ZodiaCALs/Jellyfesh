@@ -447,7 +447,7 @@ fn model_row(model: Model, id: &str, name: &str, bytes: u64, state: &Shown) -> (
             dialog.set_response_appearance("delete", adw::ResponseAppearance::Destructive);
             dialog.set_close_response("cancel");
             let parent = a.window.borrow().upgrade();
-            if dialog.choose_future(parent.as_ref()).await == "delete" {
+            if crate::ui::popups::ask(&dialog, parent.as_ref()).await == "delete" {
                 a.send(match model {
                     Model::Speech => Command::DeleteSpeechModel { id },
                     Model::Text => Command::DeleteTextModel { id },

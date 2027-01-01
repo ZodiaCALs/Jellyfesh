@@ -44,11 +44,14 @@ use crate::ui::actions;
 use crate::ui::i18n::{tr, trf};
 use crate::ui::models::{Item, ItemData, Kind, SongNames};
 use crate::ui::rowhearts;
+use crate::ui::rowmoves;
 use crate::ui::state::{Change, app, try_app};
+use crate::ui::style;
 use crate::ui::widgets::art::Art;
 use crate::ui::widgets::buttons::{self, Circle};
 use crate::ui::widgets::glyph::{self, Glyph};
 use crate::ui::widgets::level::Level;
+use crate::ui::widgets::motion::Mover;
 use crate::ui::widgets::rowtext::RowText;
 
 /// What a row shows before its two lines of text.
@@ -199,6 +202,8 @@ mod imp {
         /// In a list view: the list item it shows, whose position the play
         /// button activates.
         pub list_item: RefCell<Option<glib::WeakRef<gtk::ListItem>>>,
+        /// Where it is on its way to its place (`ui::rowmoves`).
+        pub mover: Mover,
     }
 
     impl std::fmt::Debug for ListRow {
@@ -215,7 +220,20 @@ mod imp {
     }
 
     impl ObjectImpl for ListRow {}
-    impl WidgetImpl for ListRow {}
+
+    impl WidgetImpl for ListRow {
+        fn snapshot(&self, snapshot: &gtk::Snapshot) {
+            let row = self.obj();
+            let plays = self.marks.get().is_some_and(|(current, ..)| current);
+            self.mover.draw(&*row, snapshot, |snapshot| {
+                if plays {
+                    super::tint(&row, snapshot);
+                }
+                self.parent_snapshot(snapshot);
+            });
+        }
+    }
+
     impl BoxImpl for ListRow {}
 
     #[derive(Default)]
@@ -226,6 +244,8 @@ mod imp {
         pub title: gtk::Label,
         pub subtitle: gtk::Label,
         pub item: RefCell<Option<(Item, glib::SignalHandlerId)>>,
+        /// Where it is on its way to its place (`ui::rowmoves`).
+        pub mover: Mover,
     }
 
     impl std::fmt::Debug for Card {
@@ -242,8 +262,27 @@ mod imp {
     }
 
     impl ObjectImpl for Card {}
-    impl WidgetImpl for Card {}
+
+    impl WidgetImpl for Card {
+        fn snapshot(&self, snapshot: &gtk::Snapshot) {
+            self.mover.draw(&*self.obj(), snapshot, |snapshot| {
+                self.parent_snapshot(snapshot);
+            });
+        }
+    }
+
     impl BoxImpl for Card {}
+}
+
+/// The tint of the row of the song that plays, with the corners of its row
+/// (`radius.r-md`). The row draws it, not the stylesheet: it goes where the row
+/// goes.
+fn tint(row: &ListRow, snapshot: &gtk::Snapshot) {
+    let whole = gtk::graphene::Rect::new(0.0, 0.0, row.width() as f32, row.height() as f32);
+    let radius = style::corner(jf_tokens::radius::R_MD).min(whole.height() / 2.0);
+    snapshot.push_rounded_clip(&gtk::gsk::RoundedRect::from_rect(whole, radius));
+    snapshot.append_color(&style::style().rgba("accent.accent-soft"), &whole);
+    snapshot.pop();
 }
 
 glib::wrapper! {
@@ -518,6 +557,21 @@ impl ListRow {
         self.imp().item.borrow().as_ref().map(|(i, _)| i.clone())
     }
 
+    /// What it shows, whichever row shows it (`ItemData::key`).
+    pub fn key(&self) -> Option<String> {
+        self.imp().item.borrow().as_ref()?.0.with(|d| d?.key())
+    }
+
+    pub fn mover(&self) -> Mover {
+        self.imp().mover.clone()
+    }
+
+    /// Its place in a list view.
+    pub fn position(&self) -> Option<u32> {
+        let item = self.imp().list_item.borrow().as_ref()?.upgrade()?;
+        Some(item.position()).filter(|p| *p != gtk::INVALID_LIST_POSITION)
+    }
+
     pub fn bind(&self, item: &Item) {
         self.unbind();
         let id = item.connect_changed(glib::clone!(
@@ -589,7 +643,8 @@ impl ListRow {
             // An outline until the song is a favourite; its label names the
             // song.
             let fav = d.is_some_and(|d| d.favorite);
-            paint_heart(h, fav, d.map_or("", |d| d.title.as_str()));
+            let track = d.and_then(|d| d.track.as_ref());
+            paint_heart(h, fav, d.map_or("", |d| d.title.as_str()), track);
             h.set_visible(
                 d.is_some_and(|d| matches!(d.track, Some(TrackRef::Library(_) | TrackRef::Source(_)))),
             );
@@ -644,6 +699,9 @@ impl ListRow {
             self.update_property(&[gtk::accessible::Property::Label(&name)]);
         }
         self.mark_playing(&Playing::now());
+        if d.is_some() {
+            rowmoves::filled();
+        }
     }
 
     /// A song's names under its title, and its album in its column: links to
@@ -782,9 +840,9 @@ fn is_song(d: &ItemData) -> bool {
 
 /// A heart for a song: filled in the accent while it is a favourite, an
 /// outline until then; it says what it does, naming the song.
-pub fn show_heart(heart: &gtk::Button, favorite: bool, title: &str) {
+pub fn show_heart(heart: &gtk::Button, favorite: bool, title: &str, track: Option<&TrackRef>) {
     heart.set_tooltip_text(Some(&heart_hint(favorite)));
-    paint_heart(heart, favorite, title);
+    paint_heart(heart, favorite, title, track);
 }
 
 /// What a click on a heart does.
@@ -797,9 +855,9 @@ fn heart_hint(favorite: bool) -> String {
 }
 
 /// [`show_heart`] without the tooltip, which a row's heart has for itself.
-fn paint_heart(heart: &gtk::Button, favorite: bool, title: &str) {
+fn paint_heart(heart: &gtk::Button, favorite: bool, title: &str, track: Option<&TrackRef>) {
     if let Some(g) = glyph::of(heart) {
-        g.set_name_glyph(if favorite { "heart-filled" } else { "heart" });
+        change_heart(&g, favorite, track);
     }
     let label = if favorite {
         trf("Remove {title} from Favourites", &[("title", title)])
@@ -811,6 +869,16 @@ fn paint_heart(heart: &gtk::Button, favorite: bool, title: &str) {
         heart.add_css_class("on");
     } else {
         heart.remove_css_class("on");
+    }
+}
+
+/// Gives a heart its shape: the one clicked just now springs into it.
+pub fn change_heart(glyph: &Glyph, favorite: bool, track: Option<&TrackRef>) {
+    let name = if favorite { "heart-filled" } else { "heart" };
+    if rowhearts::just_clicked(track) {
+        glyph.pop_to(name, favorite);
+    } else {
+        glyph.set_name_glyph(name);
     }
 }
 
@@ -837,11 +905,11 @@ pub fn underline_hovered(label: &gtk::Label) {
     let moved = show.clone();
     motion.connect_motion(move |_, _, _| {
         let moved = moved.clone();
-        glib::idle_add_local_once(move || moved(true));
+        crate::ui::state::soon(move || moved(true));
     });
     motion.connect_leave(move |_| {
         let show = show.clone();
-        glib::idle_add_local_once(move || show(false));
+        crate::ui::state::soon(move || show(false));
     });
     label.add_controller(motion);
 }
@@ -1062,6 +1130,20 @@ impl Card {
         self.imp().item.borrow().as_ref().and_then(|(i, _)| i.data())
     }
 
+    /// What it shows, whichever card shows it (`ItemData::key`).
+    pub fn key(&self) -> Option<String> {
+        self.imp().item.borrow().as_ref()?.0.with(|d| d?.key())
+    }
+
+    pub fn mover(&self) -> Mover {
+        self.imp().mover.clone()
+    }
+
+    /// Its cover.
+    pub fn art(&self) -> Option<Art> {
+        self.imp().art.borrow().clone()
+    }
+
     /// Makes a card outside a grid view open its item when clicked or when
     /// Enter or Space is pressed on it (it takes the keyboard focus). Its
     /// play button keeps its own click.
@@ -1149,6 +1231,7 @@ impl Card {
         if let Some(d) = d {
             let name = format::dot_join([Some(d.title.as_str()), Some(d.subtitle.as_str())]);
             self.update_property(&[gtk::accessible::Property::Label(&name)]);
+            rowmoves::filled();
         }
     }
 }

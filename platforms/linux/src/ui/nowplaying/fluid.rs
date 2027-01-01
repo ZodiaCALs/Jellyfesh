@@ -16,7 +16,6 @@ use gtk::{gdk, glib, graphene, gsk, prelude::*};
 use jf_core::FluidSpec;
 
 use crate::logic::fluid;
-use crate::logic::motion::Allowed;
 
 /// Draws `spec`'s glows in `palette` at `t_ms` (at rest when `still`) over
 /// the base colour, filling `w` × `h`.
@@ -212,7 +211,7 @@ impl FluidView {
 
     /// Starts or stops the motion for the motion setting now.
     pub fn follow_motion(&self) {
-        let still = crate::ui::style::allowed() != Allowed::Full;
+        let still = !crate::ui::style::movement().travels();
         self.imp().still.set(still);
         if still {
             self.stop();

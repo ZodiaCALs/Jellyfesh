@@ -26,6 +26,7 @@ use crate::ui::i18n::tr;
 use crate::ui::lyricsbar::{LyricsBarView, Mode};
 use crate::ui::state::{Change, app, try_app};
 use crate::ui::widgets::buttons::{self, Circle};
+use crate::ui::widgets::motion::{MotionBin, grow_where_it_stands};
 
 struct Desktop {
     window: gtk::Window,
@@ -170,7 +171,7 @@ fn open() {
     let overlay = gtk::Overlay::new();
     overlay.set_child(Some(&handle));
     overlay.add_overlay(&controls);
-    window.set_child(Some(&overlay));
+    window.set_child(Some(&MotionBin::new(&overlay)));
     // The backdrop, Lock and Close show while the pointer is over the
     // window.
     let hover = gtk::EventControllerMotion::new();
@@ -212,6 +213,7 @@ fn open() {
         if let Some(a) = try_app() {
             a.scheduler.set_extra_window(true);
         }
+        grow_where_it_stands(w);
         let w = w.clone();
         glib::idle_add_local_once(move || {
             crate::ui::x11::keep_above(&w, true);

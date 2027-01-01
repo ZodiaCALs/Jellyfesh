@@ -6,7 +6,7 @@
 
 use jf_core::{
     AppearancePref, FluidMotion, GlassStyle, HomeLayout, HueSource, LYRICS_SCALE_MAX, LYRICS_SCALE_MIN,
-    LYRICS_SCALE_STEP, LyricsAlign, Navigation, NowPlayingBackground, PanelMaterial,
+    LYRICS_SCALE_STEP, Navigation, NowPlayingBackground, PanelMaterial,
 };
 
 /// The accent swatches' hues in the order shown: blue, sky, teal, green,
@@ -179,22 +179,6 @@ pub fn lyrics_scale_at(percent: f64) -> f32 {
     (((percent / step).round() * step).clamp(from, to) / 100.0) as f32
 }
 
-/// Lyrics alignment: Start · Centre.
-pub fn lyrics_align_index(align: LyricsAlign) -> u32 {
-    match align {
-        LyricsAlign::Start => 0,
-        LyricsAlign::Center => 1,
-    }
-}
-
-pub fn lyrics_align_at(index: u32) -> LyricsAlign {
-    if index == 1 {
-        LyricsAlign::Center
-    } else {
-        LyricsAlign::Start
-    }
-}
-
 /// Panel Material (Settings › Appearance › Transparency, the core's
 /// `Settings::panel_material`): Solid, Frosted, in the segmented control's
 /// order.
@@ -237,9 +221,47 @@ pub fn panel_material_in_use(choice: PanelMaterial, solid_only: bool) -> PanelMa
     if solid_only { PanelMaterial::Solid } else { choice }
 }
 
+/// Settings › Appearance › Animations, in the order they are shown.
+pub const ANIMATIONS: [jf_core::Animations; 3] = [
+    jf_core::Animations::Lively,
+    jf_core::Animations::Calm,
+    jf_core::Animations::Off,
+];
+
+/// What is said under the choice.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MovementNote {
+    /// What the levels are.
+    Levels,
+    /// Why things only fade: the system asks for it, or Reduce Motion and
+    /// Transparency is on.
+    System,
+    Reduced,
+}
+
+/// The note for the choice; with Off nothing moves whatever is asked for.
+pub fn movement_note(chosen: jf_core::Animations, system: bool, reduce_effects: bool) -> MovementNote {
+    match chosen {
+        jf_core::Animations::Off => MovementNote::Levels,
+        _ if system => MovementNote::System,
+        _ if reduce_effects => MovementNote::Reduced,
+        _ => MovementNote::Levels,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_is_said_under_the_animations() {
+        use jf_core::Animations::{Calm, Lively, Off};
+        assert_eq!(ANIMATIONS[0], jf_core::Animations::default());
+        assert_eq!(movement_note(Lively, false, false), MovementNote::Levels);
+        assert_eq!(movement_note(Calm, true, true), MovementNote::System);
+        assert_eq!(movement_note(Lively, false, true), MovementNote::Reduced);
+        assert_eq!(movement_note(Off, true, true), MovementNote::Levels);
+    }
 
     #[test]
     fn panels_are_solid_unless_frosted_is_chosen_and_allowed() {
@@ -344,9 +366,6 @@ mod tests {
     fn segmented_choices_round_trip() {
         for i in 0..3 {
             assert_eq!(appearance_index(appearance_at(i)), i);
-        }
-        for i in 0..2 {
-            assert_eq!(lyrics_align_index(lyrics_align_at(i)), i);
         }
         assert_eq!(appearance_at(9), AppearancePref::System);
     }

@@ -241,9 +241,7 @@ fn when(time_ms: i64) -> String {
         Ago::Hours(n) => trn("{n} hour ago", "{n} hours ago", n),
         Ago::Days(n) => trn("{n} day ago", "{n} days ago", n),
         Ago::Long => glib::DateTime::from_unix_local(time_ms / 1000)
-            .ok()
-            .and_then(|d| d.format("%x").ok())
-            .map(|s| s.to_string())
+            .map(|day| crate::ui::i18n::date(&day))
             .unwrap_or_default(),
     }
 }

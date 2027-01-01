@@ -29,12 +29,12 @@ use gtk::{glib, pango};
 use jf_core::{AuxKind, Command, Cursor, LineKind, LyricsAlign, LyricsSnapshot};
 
 use crate::logic::lyrics::{
-    LineState, aux_lines, aux_sizes, background_vocals, cascade_ms, cascade_offset, change_ms, last_started,
-    line_kind, line_size, line_state, pane_fade, scroll_target, shown_text,
+    Glides, LineState, aux_lines, aux_sizes, background_vocals, change_ms, last_started, line_kind,
+    line_size, line_state, pane_fade, scroll_target, setting_out, shown_text,
 };
-use crate::logic::motion::{self, Allowed, FLUID};
+use crate::logic::motion;
 use crate::logic::schedule::{self, cursor_ms};
-use crate::logic::sweep;
+use crate::logic::words::{self, Effects, Light};
 use crate::ui::clock::frame_time_to_core_ns;
 use crate::ui::i18n::{tr, trf};
 use crate::ui::state::{app, try_app};
@@ -42,11 +42,10 @@ use crate::ui::style;
 use crate::ui::widgets::fade::FadeBin;
 use crate::ui::widgets::lyricline::LyricLine;
 use crate::ui::widgets::lyricscolumn::LyricsColumn;
+use crate::ui::widgets::motion::Frames;
 
 /// Manual scrolling pauses following for this long.
 const FOLLOW_PAUSE: Duration = Duration::from_secs(4);
-/// Lines further down the screen than this all start with the last one.
-const MAX_STAGGERED: usize = 12;
 /// The room above and below a line's words, inside the fill it shows under
 /// the pointer (`.lyric-words` in style.css). It is always there, so
 /// pointing at a line moves nothing, and is part of the space between lines.
@@ -84,6 +83,11 @@ impl Line {
     }
 }
 
+/// What the words of the line being sung do now.
+fn effects() -> Effects {
+    Effects::of(&app().settings.borrow(), style::movement())
+}
+
 /// The settings the lines were built for.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Look {
@@ -112,15 +116,6 @@ struct Here {
     started: Option<usize>,
 }
 
-/// A running cascade: per line, the offset it started from.
-#[derive(Default)]
-struct Cascade {
-    from: Vec<f64>,
-    delay_rank: Vec<usize>,
-    duration_ms: f64,
-    stagger_ms: f64,
-}
-
 pub struct Lyrics {
     pub root: gtk::Overlay,
     /// The panel with the lines fading out at its top and bottom.
@@ -138,9 +133,11 @@ pub struct Lyrics {
     last: Cell<Option<usize>>,
     tick: RefCell<Option<gtk::TickCallbackId>>,
     paused_until: Cell<Option<Instant>>,
-    animation: RefCell<Option<adw::TimedAnimation>>,
-    cascade: RefCell<Cascade>,
+    /// The lines on their way to the next one.
+    glides: RefCell<Glides>,
+    frames: Frames,
     look: Cell<Option<Look>>,
+    effects: Cell<Effects>,
     width: Cell<i32>,
     /// Set while the lines wait for their first layout.
     waiting_layout: Cell<bool>,
@@ -245,9 +242,10 @@ impl Lyrics {
             last: Cell::new(None),
             tick: RefCell::new(None),
             paused_until: Cell::new(None),
-            animation: RefCell::new(None),
-            cascade: RefCell::new(Cascade::default()),
+            glides: RefCell::default(),
+            frames: Frames::default(),
             look: Cell::new(None),
+            effects: Cell::new(effects()),
             width: Cell::new(0),
             waiting_layout: Cell::new(false),
             size: Cell::new((0, 0)),
@@ -355,7 +353,7 @@ impl Lyrics {
                 return;
             }
             let weak = Rc::downgrade(&l);
-            glib::idle_add_local_once(move || {
+            crate::ui::state::soon(move || {
                 if let Some(l) = weak.upgrade() {
                     let (w, h) = l.size.get();
                     l.resized(w, h);
@@ -372,11 +370,10 @@ impl Lyrics {
         self.settle();
     }
 
-    /// Ends a cascade at once: every line where it belongs.
+    /// Ends the lines' glide: every one where it belongs.
     fn settle(&self) {
-        if let Some(a) = self.animation.borrow_mut().take() {
-            a.pause();
-        }
+        self.frames.stop();
+        self.glides.take();
         self.column.set_motion(|_| 0.0);
     }
 
@@ -437,11 +434,8 @@ impl Lyrics {
     /// the pane's ends.
     fn apply_gradual(&self) {
         let gradual = app().settings.borrow().lyrics_gradual;
-        let allowed = style::allowed();
-        for (class, on) in [
-            ("gradual", gradual && allowed == Allowed::Full),
-            ("still", !allowed.moves()),
-        ] {
+        let travels = style::movement().travels();
+        for (class, on) in [("gradual", gradual && travels), ("still", !travels)] {
             if on {
                 self.column.add_css_class(class);
             } else {
@@ -463,11 +457,37 @@ impl Lyrics {
         self.apply_gradual();
         let look = settings_look();
         let sized = self.apply_size();
+        let effects = effects();
+        let light = self.effects.replace(effects) != effects;
         if self.look.get().is_some_and(|l| l != look) {
             self.rebuild();
-        } else if sized {
+            return;
+        }
+        if sized {
             self.place_after_layout();
         }
+        if light {
+            // Word by Word and its effects, or how much moves: from now on.
+            for line in self.lines.borrow().iter() {
+                line.text.end_sweep(0);
+            }
+            self.restyle();
+            self.update_now();
+        }
+    }
+
+    /// Draws the lyrics where the song is now.
+    fn update_now(self: &Rc<Self>) {
+        if let Some(a) = try_app() {
+            // Read first: drawing asks the clock for the song's length.
+            let running = a.clock.borrow().is_running();
+            self.update(a.position_us(), running);
+        }
+    }
+
+    /// Whether there are lyrics to see in the pane.
+    pub fn shows_lines(&self) -> bool {
+        self.stack.visible_child_name().as_deref() == Some("lines")
     }
 
     /// While a remote session plays (`service`), the pane says that the
@@ -543,10 +563,8 @@ impl Lyrics {
         if self.remote_service.borrow().is_some() {
             return;
         }
-        if let Some(a) = self.animation.borrow_mut().take() {
-            a.pause();
-        }
-        *self.cascade.borrow_mut() = Cascade::default();
+        self.frames.stop();
+        self.glides.take();
         self.column.clear();
         self.lines.borrow_mut().clear();
         self.active.set(None);
@@ -653,6 +671,9 @@ impl Lyrics {
             let shown = kind != LineKind::End;
             container.set_visible(shown);
             self.column.append_line(&container, button.is_some() && shown);
+            if let Some(timeline) = timeline.filter(|_| !line.words.is_empty()) {
+                text.set_times(words::times(timeline, index));
+            }
             let line = Line {
                 container,
                 button,
@@ -671,11 +692,7 @@ impl Lyrics {
         self.stack.set_visible_child_name("lines");
         self.scroll.vadjustment().set_value(0.0);
         self.column.set_motion(|_| 0.0);
-        if let Some(a) = try_app() {
-            // Read first: drawing asks the clock for the song's length.
-            let running = a.clock.borrow().is_running();
-            self.update(a.position_us(), running);
-        }
+        self.update_now();
     }
 
     /// A timed line, as a button around its words: a click anywhere on it,
@@ -821,8 +838,7 @@ impl Lyrics {
         if begins || here.at != was.at {
             self.follow(here.at);
         }
-        let sweeping = self.apply_sweep(&cursor);
-        if sweeping && running {
+        if self.sing(&cursor, pos_us) && running {
             self.start_tick();
         } else {
             self.stop_tick();
@@ -830,7 +846,8 @@ impl Lyrics {
     }
 
     fn restyle(&self) {
-        let ms = change_ms(app().settings.borrow().lyrics_gradual, style::allowed());
+        let ms = change_ms(app().settings.borrow().lyrics_gradual, style::movement());
+        let by_word = self.effects.get().light != Light::Line;
         let lines = self.lines.borrow();
         for (i, line) in lines.iter().enumerate() {
             let state = line_state(i, self.active.get(), self.last.get());
@@ -846,7 +863,7 @@ impl Lyrics {
                     c.remove_css_class(class);
                 }
             }
-            if line.words > 0 && state == LineState::Active && style::allowed().moves() {
+            if line.words > 0 && state == LineState::Active && by_word {
                 c.add_css_class("swept");
             } else {
                 c.remove_css_class("swept");
@@ -858,13 +875,16 @@ impl Lyrics {
         }
     }
 
-    /// The look changed: the lines take its highlight again.
-    pub fn apply_look(&self) {
-        self.restyle();
+    /// The look changed: the lines take its colour again, and may have other breaks in
+    /// its font.
+    pub fn apply_look(self: &Rc<Self>) {
+        self.update_now();
+        self.place_after_layout();
     }
 
-    /// Updates the active line's sweep; true while a word is being swept.
-    fn apply_sweep(&self, cursor: &Cursor) -> bool {
+    /// Draws the words of the current line as they are at `pos_us`; true while one of
+    /// them is being sung or is on its way, and every frame is to be drawn.
+    fn sing(&self, cursor: &Cursor, pos_us: i64) -> bool {
         let Some(index) = self.active.get() else {
             return false;
         };
@@ -872,26 +892,12 @@ impl Lyrics {
         let Some(line) = lines.get(index) else {
             return false;
         };
-        if line.words == 0 || !style::allowed().moves() {
+        let effects = self.effects.get();
+        if line.words == 0 || effects.light == Light::Line {
             return false;
         }
-        let singing = cursor.line == Some(index);
-        let sweep = if singing {
-            cursor.word.map(|w| (w, cursor.word_progress))
-        } else {
-            // In the pause after the line every word of it stays lit.
-            Some((line.words - 1, 1.0))
-        };
-        line.text.set_sweep(sweep, &style::lyrics_sung());
-        if !singing {
-            return false;
-        }
-        let lyrics = self.lyrics.borrow();
-        let doc_line = lyrics
-            .as_ref()
-            .and_then(|l| l.doc.as_ref())
-            .and_then(|d| d.lines.get(index));
-        doc_line.is_some_and(|l| sweep::is_sweeping(l, cursor))
+        let ms = pos_us as f64 / 1_000.0;
+        line.text.sing(effects, cursor, index, ms, &style::lyrics_sung())
     }
 
     fn start_tick(self: &Rc<Self>) {
@@ -908,11 +914,11 @@ impl Lyrics {
             };
             let now = frame_time_to_core_ns(clock.frame_time());
             let pos = a.clock.borrow_mut().position_us(now);
-            let Some(cursor) = lyrics.cursor(pos) else {
+            let (Some(cursor), Some(here)) = (lyrics.cursor(pos), lyrics.here(pos)) else {
                 lyrics.tick.borrow_mut().take();
                 return glib::ControlFlow::Break;
             };
-            if cursor.line != lyrics.active.get() || !lyrics.apply_sweep(&cursor) {
+            if here.current != lyrics.active.get() || !lyrics.sing(&cursor, pos) {
                 // The word finished or the line moved on: the scheduler takes
                 // over until the next change.
                 lyrics.tick.borrow_mut().take();
@@ -995,69 +1001,45 @@ impl Lyrics {
         if target == from && (0..self.column.len()).all(|i| self.column.motion(i) == 0.0) {
             return;
         }
-        let plan = motion::lyrics_cascade(style::allowed()).filter(|_| cascade);
-        let Some((duration_ms, stagger_ms)) = plan.filter(|_| self.scroll.is_mapped()) else {
-            // Reduced motion, or not on screen: the lines jump.
-            if let Some(a) = self.animation.borrow_mut().take() {
-                a.pause();
-            }
+        let glide = motion::lyrics_glide(style::movement()).filter(|_| cascade);
+        let Some((drive, stagger)) = glide.filter(|_| self.scroll.is_mapped()) else {
+            // Less movement, or not on screen: the lines are there.
+            self.frames.stop();
+            self.glides.take();
             adj.set_value(target);
             self.column.set_motion(|_| 0.0);
             return;
         };
         // The view jumps to the target, and each line starts from where it
-        // is drawn now, moving the rest of the way in the cascade.
+        // is drawn now and goes the rest of the way, one after another.
         let distance = target - from;
         adj.set_value(target);
         let n = self.column.len();
-        let viewport_top = f64::from(self.column.margin_top()) - from;
-        let mut rank = vec![0; n];
-        let mut first_on_screen: Option<usize> = None;
-        for (i, r) in rank.iter_mut().enumerate() {
-            let Some((top, height)) = self.column.line_rect(i) else {
-                continue;
-            };
-            // Where the line is on screen before the move.
-            let y = top + viewport_top;
-            if y + height >= 0.0 {
-                let first = *first_on_screen.get_or_insert(i);
-                *r = (i - first).min(MAX_STAGGERED);
-            }
-        }
+        // Where the lines are on screen before the move.
+        let (top, height) = (f64::from(self.column.margin_top()) - from, adj.page_size());
+        let on_screen: Vec<bool> = (0..n)
+            .map(|i| {
+                let rect = self.column.line_rect(i);
+                rect.is_some_and(|(y, h)| top + y + h >= 0.0 && top + y <= height)
+            })
+            .collect();
+        let rank = setting_out(&on_screen, distance < 0.0);
         let start: Vec<f64> = (0..n).map(|i| self.column.motion(i) + distance).collect();
-        let lines_moving = rank.iter().copied().max().unwrap_or(0) + 1;
-        let total = cascade_ms(lines_moving, duration_ms, stagger_ms);
-        *self.cascade.borrow_mut() = Cascade {
-            from: start.clone(),
-            delay_rank: rank,
-            duration_ms,
-            stagger_ms,
-        };
+        let glides = Glides::new(&self.glides.borrow(), &start, &rank, drive, stagger);
         self.column.set_motion(|i| start[i]);
-        if let Some(a) = self.animation.borrow_mut().take() {
-            a.pause();
-        }
+        *self.glides.borrow_mut() = glides;
         let weak = Rc::downgrade(self);
-        let callback = adw::CallbackAnimationTarget::new(move |t| {
-            let Some(l) = weak.upgrade() else { return };
-            let c = l.cascade.borrow();
-            let elapsed = t * total;
-            l.column.set_motion(|i| {
-                let dy = c.from.get(i).copied().unwrap_or(0.0);
-                let k = c.delay_rank.get(i).copied().unwrap_or(0);
-                cascade_offset(k, elapsed, c.duration_ms, c.stagger_ms, dy, &FLUID)
-            });
-        });
-        let ms = total.ceil() as u32;
-        let anim = adw::TimedAnimation::new(&self.scroll, 0.0, 1.0, ms.max(1), callback);
-        anim.set_easing(adw::Easing::Linear);
-        let weak = Rc::downgrade(self);
-        anim.connect_done(move |_| {
-            if let Some(l) = weak.upgrade() {
-                l.animation.borrow_mut().take();
+        self.frames.run(&self.scroll, move |_, ms| {
+            let Some(l) = weak.upgrade() else { return false };
+            let mut glides = l.glides.borrow_mut();
+            glides.advance(ms);
+            let over = glides.over();
+            if over {
+                *glides = Glides::default();
+                l.frames.ended();
             }
+            l.column.set_motion(|i| glides.offset(i));
+            !over
         });
-        anim.play();
-        *self.animation.borrow_mut() = Some(anim);
     }
 }

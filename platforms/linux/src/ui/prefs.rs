@@ -20,10 +20,12 @@ use crate::logic::appearance::{self as look, ACCENT_HUES};
 use crate::logic::{eq, format, layout, playback, quality, radio};
 use crate::ui::actions;
 use crate::ui::i18n::{tr, trc, trf, trn};
+use crate::ui::lyricslook;
 use crate::ui::state::{Change, app, spawn};
 use crate::ui::widgets::buttons::{self, Circle};
 use crate::ui::widgets::evencolumns::EvenColumns;
 use crate::ui::widgets::glyph;
+use crate::ui::widgets::markbox::{MarkBox, follow_segments};
 use crate::ui::widgets::preview::{ColorDot, HueSlider, Picture, Preview};
 use crate::ui::widgets::wrap::Wrap;
 use crate::ui::window;
@@ -49,6 +51,19 @@ pub(crate) fn group(title: &str, description: Option<&str>) -> adw::PreferencesG
 /// where the line is too narrow for both (`widgets::wrap`). The group's own
 /// heading would cut the title there.
 pub(crate) fn group_with_buttons(title: &str, buttons: &impl IsA<gtk::Widget>) -> adw::PreferencesGroup {
+    group_with_head(title, &Wrap::head(&heading_label(title), buttons))
+}
+
+/// A group whose heading has a glyph before its words.
+fn group_with_glyph(name: &str, title: &str) -> adw::PreferencesGroup {
+    let head = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    head.append(&glyph::Glyph::new(name, 22));
+    head.append(&heading_label(title));
+    group_with_head(title, &head)
+}
+
+/// A group's title, as libadwaita makes its own.
+fn heading_label(title: &str) -> gtk::Label {
     let label = gtk::Label::builder()
         .label(title)
         .xalign(0.0)
@@ -56,14 +71,19 @@ pub(crate) fn group_with_buttons(title: &str, buttons: &impl IsA<gtk::Widget>) -
         .accessible_role(gtk::AccessibleRole::Heading)
         .build();
     label.add_css_class("heading");
-    let head = Wrap::head(&label, buttons);
+    label
+}
+
+/// A group with `head` for its heading.
+fn group_with_head(title: &str, head: &(impl IsA<gtk::Widget> + Clone)) -> adw::PreferencesGroup {
     head.set_hexpand(true);
-    let group = adw::PreferencesGroup::builder().header_suffix(&head).build();
+    let group = adw::PreferencesGroup::builder().header_suffix(head).build();
     group.update_property(&[gtk::accessible::Property::Label(title)]);
     // The place of the group's own title and description takes half the line,
     // empty as it is.
     let labels = head
-        .ancestor(gtk::Box::static_type())
+        .parent()
+        .and_then(|around| around.ancestor(gtk::Box::static_type()))
         .and_then(|line| line.first_child())
         .filter(|labels| !head.is_ancestor(labels));
     if let Some(labels) = labels {
@@ -256,8 +276,8 @@ impl<T: Copy + 'static> Throttle<T> {
 }
 
 /// A segmented control: linked toggle buttons, one active.
-pub(crate) fn segmented(labels: &[String], label: &str) -> (gtk::Box, Vec<gtk::ToggleButton>) {
-    let row = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+pub(crate) fn segmented(labels: &[String], label: &str) -> (MarkBox, Vec<gtk::ToggleButton>) {
+    let row = MarkBox::new(gtk::Orientation::Horizontal, 0);
     row.add_css_class("segmented");
     row.add_css_class("pref-segmented");
     row.set_valign(gtk::Align::Center);
@@ -272,6 +292,7 @@ pub(crate) fn segmented(labels: &[String], label: &str) -> (gtk::Box, Vec<gtk::T
         row.append(&b);
         buttons.push(b);
     }
+    follow_segments(&row, &buttons);
     (row, buttons)
 }
 
@@ -327,7 +348,7 @@ fn picture_choices(
 /// in a box. (With `can-focus` off instead, the button could not take the
 /// focus either, and the flow box still took the Tab, so the focus stayed
 /// where it was.)
-fn choice_cell(button: &impl IsA<gtk::Widget>) -> gtk::FlowBoxChild {
+pub(crate) fn choice_cell(button: &impl IsA<gtk::Widget>) -> gtk::FlowBoxChild {
     gtk::FlowBoxChild::builder()
         .child(button)
         .focusable(false)
@@ -441,7 +462,7 @@ impl WrapRow {
 /// A row with a segmented control (`WrapRow`).
 /// The Pro badge beside a choice that needs Jellyfesh Pro, shown while Pro
 /// is inactive (as on Customize…).
-fn pro_badge() -> gtk::Label {
+pub(crate) fn pro_badge() -> gtk::Label {
     let badge = gtk::Label::new(Some("Pro"));
     badge.add_css_class("badge");
     badge.add_css_class("pro");
@@ -486,10 +507,10 @@ fn swatch_names() -> [String; 10] {
 
 /// Appearance (docs/ui.md, "Settings"): Theme, Accent Colour,
 /// Transparency, Layout, Now Playing Backdrop, Lyrics, the mini player, the
-/// note on the app icon and Opening Animation.
+/// note on the app icon, Animations and Language.
 /// The looks are tried on the whole app before they are kept (ADR-0046):
 /// Settings' bar offers Undo and Keep. Reduce Motion and Transparency,
-/// Desktop Lyrics, the mini player and Opening Animation apply at once.
+/// Desktop Lyrics, the mini player, Animations and Language apply at once.
 pub fn appearance_page() -> gtk::Box {
     let p = section("appearance");
     let guard = Rc::new(Cell::new(false));
@@ -709,38 +730,16 @@ pub fn appearance_page() -> gtk::Box {
     backdrop_group.add(&motion_row.row);
     p.append(&backdrop_group);
 
-    // Lyrics: size and alignment, extra lines (lyrics settings live only here).
+    // Lyrics, as Now Playing's menu has them too (ADR-0059), tried on the whole app.
     let lyrics_group = group(
         &tr("Lyrics"),
         Some(&tr(
             "Lyrics come from a .ttml, .lrc or .vtt file with the same name as the song, or from its tags. Word-timed lyrics light up word by word.",
         )),
     );
-    // Tried on the whole app before they are kept (ADR-0046).
-    let tried: crate::ui::lyricslook::Change = Rc::new(|change| app().try_settings(change));
-    let size_row = crate::ui::lyricslook::size_row(&tried);
-    let (align_row, aligns) = segmented_row(
-        &tr("Lyrics Alignment"),
-        &[trc("alignment", "Start"), trc("alignment", "Centre")],
-    );
-    let translation = adw::SwitchRow::builder()
-        .title(tr("Show Translations"))
-        .subtitle(tr(
-            "A line in another language under each lyric line, when the lyrics have one.",
-        ))
-        .build();
-    let romanization = adw::SwitchRow::builder()
-        .title(tr("Show Romanization"))
-        .subtitle(tr(
-            "How each line reads in Latin letters, when the lyrics have it.",
-        ))
-        .build();
-    let gradual = adw::SwitchRow::builder()
-        .title(tr("Gradual Change"))
-        .subtitle(tr(
-            "Lines brighten and dim gradually, words fill with a soft edge, and lines fade at the top and bottom.",
-        ))
-        .build();
+    for row in lyricslook::rows(lyricslook::Place::Settings, None) {
+        lyrics_group.add(&row);
+    }
     let lyrics_bar = adw::SwitchRow::builder()
         .title(tr("Show Lyrics Bar"))
         .subtitle(tr("The line being sung, under the title in the player bar."))
@@ -749,11 +748,6 @@ pub fn appearance_page() -> gtk::Box {
         .title(tr("Desktop Lyrics"))
         .subtitle(tr("The current and next line in a small window of their own."))
         .build();
-    lyrics_group.add(&size_row);
-    lyrics_group.add(&align_row.row);
-    lyrics_group.add(&translation);
-    lyrics_group.add(&romanization);
-    lyrics_group.add(&gradual);
     lyrics_group.add(&lyrics_bar);
     lyrics_group.add(&desktop_lyrics);
     p.append(&lyrics_group);
@@ -768,24 +762,16 @@ pub fn appearance_page() -> gtk::Box {
     );
     p.append(&icon);
 
-    // Opening Animation (ADR-0047): at once, and turning it on plays it over
-    // the window as it is.
-    let opening_group = adw::PreferencesGroup::new();
-    let opening = adw::SwitchRow::builder()
-        .title(tr("Opening Animation"))
-        .subtitle(tr("The Jellyfesh icon draws itself when the app opens."))
-        .build();
-    opening_group.add(&opening);
-    p.append(&opening_group);
+    p.append(&animations_group(&guard));
+
+    p.append(&language_group());
 
     // Customize…: Settings › Extensions with Customize open; the Pro badge
     // while Pro is inactive.
     let customize_group = adw::PreferencesGroup::new();
     let customize = adw::ActionRow::builder()
         .title(tr("Customize…"))
-        .subtitle(tr(
-            "Corners, glass, type, lyrics style, layout and shortcut keys.",
-        ))
+        .subtitle(tr("Corners, glass, type, layout and shortcut keys."))
         .activatable(true)
         .build();
     let badge = gtk::Label::new(Some("Pro"));
@@ -886,17 +872,6 @@ pub fn appearance_page() -> gtk::Box {
         let on = r.is_active();
         app().update_settings(|s| s.reduce_effects = on);
     });
-    let g = guard.clone();
-    opening.connect_active_notify(move |r| {
-        if g.get() {
-            return;
-        }
-        let on = r.is_active();
-        app().update_settings(|s| s.opening_animation = on);
-        if on {
-            crate::ui::opening::play();
-        }
-    });
     // Fluid and the glass styles are Jellyfesh Pro (ADR-0039): without Pro
     // they are tried all the same, and keeping them opens the Pro sheet
     // (ADR-0046).
@@ -944,40 +919,6 @@ pub fn appearance_page() -> gtk::Box {
             app().try_settings(|s| s.fluid_motion = motion);
         });
     }
-    for (i, b) in aligns.iter().enumerate() {
-        let g = guard.clone();
-        b.connect_toggled(move |b| {
-            if g.get() || !b.is_active() {
-                return;
-            }
-            let align = look::lyrics_align_at(i as u32);
-            app().try_settings(|s| s.lyrics_align = align);
-        });
-    }
-    let g = guard.clone();
-    translation.connect_active_notify(move |r| {
-        if g.get() {
-            return;
-        }
-        let on = r.is_active();
-        app().try_settings(|s| s.show_translation = on);
-    });
-    let g = guard.clone();
-    romanization.connect_active_notify(move |r| {
-        if g.get() {
-            return;
-        }
-        let on = r.is_active();
-        app().try_settings(|s| s.show_romanization = on);
-    });
-    let g = guard.clone();
-    gradual.connect_active_notify(move |r| {
-        if g.get() {
-            return;
-        }
-        let on = r.is_active();
-        app().try_settings(|s| s.lyrics_gradual = on);
-    });
     let g = guard.clone();
     lyrics_bar.connect_active_notify(move |r| {
         if g.get() {
@@ -1043,8 +984,6 @@ pub fn appearance_page() -> gtk::Box {
         transparency.downgrade(),
         glass_preview.downgrade(),
         reduce.downgrade(),
-        translation.downgrade(),
-        romanization.downgrade(),
         lyrics_bar.downgrade(),
         desktop_lyrics.downgrade(),
     );
@@ -1058,7 +997,6 @@ pub fn appearance_page() -> gtk::Box {
             row.set_visible(app().look.borrow().backdrop == jf_core::NowPlayingBackground::Fluid);
         }
     });
-    let (opening, gradual) = (opening.downgrade(), gradual.downgrade());
     follow_settings(&p, guard, move |s| {
         let (
             Some(follow),
@@ -1069,8 +1007,6 @@ pub fn appearance_page() -> gtk::Box {
             Some(transparency),
             Some(glass_preview),
             Some(reduce),
-            Some(translation),
-            Some(romanization),
             Some(lyrics_bar),
             Some(desktop_lyrics),
         ) = (
@@ -1084,8 +1020,6 @@ pub fn appearance_page() -> gtk::Box {
             weak.7.upgrade(),
             weak.8.upgrade(),
             weak.9.upgrade(),
-            weak.10.upgrade(),
-            weak.11.upgrade(),
         )
         else {
             return;
@@ -1115,9 +1049,6 @@ pub fn appearance_page() -> gtk::Box {
             glass_preview.set_transparency(s.transparency);
         }
         reduce.set_active(s.reduce_effects);
-        if let Some(row) = opening.upgrade() {
-            row.set_active(s.opening_animation);
-        }
         show_panels();
         if let Some(b) = styles.get(look::background_index(s.now_playing_background) as usize) {
             b.set_active(true);
@@ -1136,20 +1067,124 @@ pub fn appearance_page() -> gtk::Box {
         motion_row
             .row
             .set_visible(app().look.borrow().backdrop == jf_core::NowPlayingBackground::Fluid);
-        if let Some(b) = aligns.get(look::lyrics_align_index(s.lyrics_align) as usize) {
-            b.set_active(true);
-        }
-        translation.set_active(s.show_translation);
-        romanization.set_active(s.show_romanization);
-        if let Some(row) = gradual.upgrade() {
-            row.set_active(s.lyrics_gradual);
-        }
         lyrics_bar.set_active(s.show_lyrics_bar);
         desktop_lyrics.set_active(s.desktop_lyrics);
     });
     // Looks tried here and not kept go when the page is left (ADR-0046).
     crate::ui::trialbar::undo_when_left(&p);
     p
+}
+
+/// Animations (ADR-0056): how much moves, or why less does, and Opening Animation
+/// (ADR-0047), which plays over the window as it is when it is turned on. Both hold
+/// at once.
+fn animations_group(guard: &Rc<Cell<bool>>) -> adw::PreferencesGroup {
+    use crate::logic::appearance::{ANIMATIONS, MovementNote, movement_note};
+    use crate::ui::style;
+    let g = group(&tr("Animations"), None);
+    let (row, buttons) = segmented_row(&tr("Animations"), &[tr("Lively"), tr("Calm"), tr("Off")]);
+    g.add(&row.row);
+    for (animations, b) in ANIMATIONS.into_iter().zip(&buttons) {
+        let quiet = guard.clone();
+        b.connect_toggled(move |b| {
+            if !quiet.get() && b.is_active() {
+                app().update_settings(|s| s.animations = animations);
+            }
+        });
+    }
+    let opening = adw::SwitchRow::builder()
+        .title(tr("Opening Animation"))
+        .subtitle(tr("The Jellyfesh icon draws itself when the app opens."))
+        .build();
+    g.add(&opening);
+    let quiet = guard.clone();
+    opening.connect_active_notify(move |r| {
+        if quiet.get() {
+            return;
+        }
+        let on = r.is_active();
+        app().update_settings(|s| s.opening_animation = on);
+        if on {
+            crate::ui::opening::play();
+        }
+    });
+    let shown = opening.downgrade();
+    follow_settings(&g, guard.clone(), move |s| {
+        for (animations, b) in ANIMATIONS.into_iter().zip(&buttons) {
+            if animations == s.animations {
+                b.set_active(true);
+            }
+        }
+        row.set_subtitle(
+            &match movement_note(s.animations, style::system_asks_for_less(), s.reduce_effects) {
+                MovementNote::Levels => {
+                    tr("Lively is springy, Calm is soft and short, and Off changes everything at once.")
+                }
+                MovementNote::System => tr("Your system asks for less movement, so Jellyfesh only fades."),
+                MovementNote::Reduced => tr("Reduce Motion and Transparency is on, so Jellyfesh only fades."),
+            },
+        );
+        if let Some(opening) = shown.upgrade() {
+            opening.set_active(s.opening_animation);
+            // It does not play then.
+            opening.set_sensitive(style::movement() != crate::logic::motion::Movement::None);
+        }
+    });
+    g
+}
+
+/// Language (ADR-0055). Its heading has a globe and, unless the app is in
+/// English, the English word after its own, so that somebody who cannot read
+/// the language it is in finds it. The choices are in their own languages. A
+/// new one shows once the app has started again (`ui::i18n` says why), which
+/// Restart Now does.
+fn language_group() -> adw::PreferencesGroup {
+    use crate::logic::language::{Choice, Language};
+    use crate::ui::i18n;
+    let title = match i18n::language() {
+        Language::English => tr("Language"),
+        _ => format!("{} · Language", tr("Language")),
+    };
+    let g = group_with_glyph("globe", &title);
+    let names: Vec<String> = Choice::ALL
+        .iter()
+        .map(|choice| match choice {
+            Choice::System => tr("System"),
+            Choice::Of(language) => language.own_name().to_owned(),
+        })
+        .collect();
+    let row = combo(
+        &tr("Language"),
+        Some(&tr("The language Jellyfesh is shown in.")),
+        &names,
+    );
+    row.set_selected(Choice::ALL.iter().position(|c| *c == i18n::choice()).unwrap_or(0) as u32);
+    let restart = adw::ActionRow::builder()
+        .title(tr("Jellyfesh changes its language when it starts again."))
+        .visible(i18n::restart_due())
+        .build();
+    let now = gtk::Button::with_label(&tr("Restart Now"));
+    now.add_css_class("suggested-action");
+    now.set_valign(gtk::Align::Center);
+    now.connect_clicked(|_| i18n::restart(window::place("settings:appearance")));
+    restart.add_suffix(&now);
+    wrap_row(&restart);
+    let due = restart.downgrade();
+    row.connect_selected_notify(move |row| {
+        let choice = Choice::ALL
+            .get(row.selected() as usize)
+            .copied()
+            .unwrap_or_default();
+        if let Err(e) = i18n::choose(choice) {
+            app().toast(&e.to_string());
+        }
+        if let Some(due) = due.upgrade() {
+            due.set_visible(i18n::restart_due());
+        }
+    });
+    g.add(&row);
+    g.add(&restart);
+    g
 }
 
 /// Mini Player (docs/ui.md, "Settings"; ADR-0026 §4, ADR-0049): its layout,
@@ -1952,7 +1987,7 @@ fn folder_row(root: std::path::PathBuf) -> adw::ActionRow {
             dialog.set_response_appearance("remove", adw::ResponseAppearance::Destructive);
             dialog.set_default_response(Some("cancel"));
             dialog.set_close_response("cancel");
-            if dialog.choose_future(Some(&b)).await == "remove" {
+            if crate::ui::popups::ask(&dialog, Some(&b)).await == "remove" {
                 app().send(Command::RemoveRoot { path: root });
             }
         });

@@ -19,6 +19,7 @@ use crate::ui::dnd;
 use crate::ui::fresh::Fresh;
 use crate::ui::i18n::{tr, trf, trn};
 use crate::ui::models::{ItemData, PagedModel};
+use crate::ui::rowmoves;
 use crate::ui::rows::{Handler, RowStyle, row_factory};
 use crate::ui::state::{Change, app, spawn};
 use crate::ui::widgets::buttons::small_pill;
@@ -137,7 +138,9 @@ impl Queue {
             .factory(&factory)
             .single_click_activate(true)
             .build();
+        rowmoves::first_time(&list);
         list.add_css_class("queue-list");
+        rowmoves::follow(&model, &list);
         list.update_property(&[gtk::accessible::Property::Label(&tr("Up Next"))]);
         let weak_model = model.downgrade();
         list.connect_activate(move |_, position| {
@@ -251,7 +254,7 @@ impl Queue {
         let gone = self.shown.replace(now.clone()).gone(&now);
         match gone {
             Some(gone) => self.model.advance(u32::try_from(gone).unwrap_or(u32::MAX)),
-            None => self.model.reset(n),
+            None => self.model.reload(n),
         }
         self.count.set_label(&if n > 0 {
             trn("{n} song", "{n} songs", u64::from(n))
@@ -279,7 +282,7 @@ fn confirm_clear() {
         dialog.set_response_appearance("clear", adw::ResponseAppearance::Destructive);
         dialog.set_close_response("cancel");
         let parent = a.window.borrow().upgrade();
-        if dialog.choose_future(parent.as_ref()).await == "clear" {
+        if crate::ui::popups::ask(&dialog, parent.as_ref()).await == "clear" {
             a.send(Command::ClearQueue);
         }
     });

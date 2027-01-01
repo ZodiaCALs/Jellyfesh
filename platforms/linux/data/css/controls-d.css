@@ -41,14 +41,31 @@
   color: {{ink.ink-90}};
 }
 
-.segmented > button.segment:active {
-  transform: none;
-}
-
 .segmented > button.segment:checked {
   background-color: {{glass.cloud}};
   color: {{ink.ink-90}};
   box-shadow: 0 1px 2px alpha(black, 0.25), inset 0 0 0 1px {{glass.glass-edge}};
+}
+
+/* Weight's samples (ADR-0059), each as heavy as it makes the lyrics. */
+.segmented > button.segment.weight-400 {
+  font-weight: 400;
+}
+
+.segmented > button.segment.weight-500 {
+  font-weight: 500;
+}
+
+.segmented > button.segment.weight-600 {
+  font-weight: 600;
+}
+
+.segmented > button.segment.weight-700 {
+  font-weight: 700;
+}
+
+.segmented > button.segment.weight-800 {
+  font-weight: 800;
 }
 
 /* Tabs scroll inside their track where they do not all fit, so its ends
@@ -198,11 +215,10 @@ button.np-play {
   background-color: {{accent.accent}};
   color: {{accent.on-accent}};
   box-shadow: 0 6px 16px -8px alpha(black, 0.6);
-  transition: transform {{motion.dur-0}} {{motion.ease-spring}}, box-shadow {{motion.dur-1}} {{motion.ease-fluid}},
-    background-color {{motion.dur-1}} {{motion.ease-fluid}};
+  transition: background-color {{motion.dur-1}} {{motion.ease-fluid}};
 }
 
-/* Hover adds a soft halo; press scales to 92 %. */
+/* Hover adds a soft halo. */
 button.np-play:hover {
   background-color: {{accent.accent-hover}};
   box-shadow: 0 0 0 6px {{accent.accent-soft}}, 0 6px 16px -8px alpha(black, 0.6);
@@ -210,7 +226,6 @@ button.np-play:hover {
 
 button.np-play:active {
   background-color: {{accent.accent-press}};
-  transform: scale(0.92);
 }
 
 /* The speaker at the volume line's end, and in the mute button's place
@@ -325,8 +340,7 @@ button.bar-play {
   background-color: {{accent.accent}};
   color: {{accent.on-accent}};
   box-shadow: 0 4px 12px -6px alpha(black, 0.55);
-  transition: transform {{motion.dur-0}} {{motion.ease-spring}}, box-shadow {{motion.dur-1}} {{motion.ease-fluid}},
-    background-color {{motion.dur-1}} {{motion.ease-fluid}};
+  transition: background-color {{motion.dur-1}} {{motion.ease-fluid}};
 }
 
 button.bar-play:hover {
@@ -336,7 +350,6 @@ button.bar-play:hover {
 
 button.bar-play:active {
   background-color: {{accent.accent-press}};
-  transform: scale(0.92);
 }
 
 .bar-seek {
@@ -357,7 +370,6 @@ scale.line-scale > trough {
   min-height: {{player.scrubber-track}};
   border-radius: {{radius.r-full}};
   background-color: {{line.line-strong}};
-  transition: min-height {{motion.dur-1}} {{motion.ease-fluid}};
 }
 
 scale.line-scale:hover > trough,

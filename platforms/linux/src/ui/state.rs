@@ -25,6 +25,8 @@ use jf_core::{
     ThemeSnapshot, TrialSnapshot, UpdateSnapshot, monotonic_now_ns,
 };
 
+use crate::logic::motion::Side;
+use crate::logic::queue::Played;
 use crate::logic::remote::{self, RemoteView};
 use crate::ui::bridge::Bridge;
 use crate::ui::clock::Scheduler;
@@ -163,6 +165,9 @@ pub struct App {
     /// The `Trial` slice (ADR-0046): looks being tried.
     pub trial: RefCell<Arc<TrialSnapshot>>,
     pub muted: Cell<bool>,
+    /// What has played, and the side the song playing came from.
+    played: RefCell<Played>,
+    pub song_side: Cell<Side>,
     /// When each part of the library last changed, as last announced.
     library_revisions: Cell<LibraryRevisions>,
     pub scanning: Cell<bool>,
@@ -258,6 +263,8 @@ impl App {
             for_you: RefCell::new(None),
             radio: RefCell::new(snapshot.radio),
             trial: RefCell::new(snapshot.trial),
+            played: RefCell::default(),
+            song_side: Cell::new(Side::After),
             muted: Cell::new(snapshot.muted),
             library_revisions,
             scanning: Cell::new(snapshot.scanning),
@@ -288,6 +295,9 @@ impl App {
 
     /// Sends a command to the core.
     pub fn send(&self, command: Command) -> CommandId {
+        if let Command::SetFavorite { track, .. } = &command {
+            crate::ui::rowhearts::clicked(track);
+        }
         match self.bridge.borrow().as_ref() {
             Some(b) => b.send(command),
             None => CommandId(0),
@@ -393,6 +403,10 @@ impl App {
             self.emit(&Change::Theme);
         }
         if now {
+            if let Some(uid) = self.now.borrow().as_ref().map(|n| n.uid) {
+                let next = self.queue.borrow().up_next.first().map(|entry| entry.uid);
+                self.song_side.set(self.played.borrow_mut().begins(uid, next));
+            }
             self.emit(&Change::NowPlaying);
         }
         if lyrics {
@@ -606,7 +620,7 @@ impl App {
     /// Shows a toast the caller made (and keeps, to change or dismiss it).
     pub fn show_toast(&self, toast: &adw::Toast) {
         if let Some(overlay) = self.toasts.borrow().upgrade() {
-            overlay.add_toast(toast.clone());
+            crate::ui::popups::notice(&overlay, toast.clone());
         }
     }
 
@@ -615,7 +629,7 @@ impl App {
         if let Some(overlay) = self.toasts.borrow().upgrade() {
             let toast = adw::Toast::new(message);
             toast.set_timeout(4);
-            overlay.add_toast(toast);
+            crate::ui::popups::notice(&overlay, toast);
         } else {
             tracing::warn!("{message}");
         }
@@ -634,6 +648,15 @@ impl App {
 
     pub fn is_playing(&self) -> bool {
         self.status() == Status::Playing
+    }
+
+    /// Says which song the players show: another one says something else.
+    pub fn song_shown(&self) -> String {
+        match (self.remote_view(), self.now.borrow().as_ref()) {
+            (Some(view), _) => format!("remote {}", view.title.unwrap_or_default()),
+            (None, Some(np)) => np.uid.to_string(),
+            (None, None) => String::new(),
+        }
     }
 
     /// Whether a remote session runs (the `Remote` slice has a source).
@@ -751,6 +774,19 @@ impl App {
             self.send(Command::TrySettings { settings });
         }
     }
+}
+
+/// Runs `work` once what runs now has returned, and before the next frame. An idle
+/// callback of the usual priority waits for as long as frames follow one another,
+/// and on a slow computer a movement leaves no time between them.
+pub fn soon(work: impl FnOnce() + 'static) {
+    let work = Cell::new(Some(work));
+    glib::idle_add_local_full(glib::Priority::HIGH_IDLE, move || {
+        if let Some(work) = work.take() {
+            work();
+        }
+        glib::ControlFlow::Break
+    });
 }
 
 /// Spawns a future on the main loop.
