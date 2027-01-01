@@ -199,6 +199,9 @@ public sealed partial class LyricLineView : Button
     /// <summary>For the smoke test: where the letters of the line stand; null before the layout.</summary>
     internal string? LayoutForSmokeTest() => _text.LettersForSmokeTest();
 
+    /// <summary>For the smoke test: the line's own text.</summary>
+    internal SungText TextForSmokeTest => _text;
+
     // ---- the line ----
 
     private static TextBlock Under(Windows.UI.Text.FontWeight weight)

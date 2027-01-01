@@ -4,6 +4,7 @@ using System.Security;
 using System.Text;
 using Jellyfesh.App.Views;
 using Jellyfesh.Core;
+using Jellyfesh.Drawing;
 using Jellyfesh.ViewModels;
 using Microsoft.UI.Xaml;
 
@@ -35,7 +36,7 @@ internal sealed class SmokeWords(MainWindow window)
         (36500, "Good:400 night:1200", null, null),
     ];
 
-    private static Drawing.LyricsPresenter Presenter => AppHost.App.Lyrics;
+    private static LyricsPresenter Presenter => AppHost.App.Lyrics;
 
     /// <summary>What the lyrics cost in the Lyrics pane while many short words are sung, and while the same line stands still (docs/windows.md, "What the lyrics cost").</summary>
     public async Task MeasureAsync()
@@ -73,9 +74,11 @@ internal sealed class SmokeWords(MainWindow window)
         window.OpenNowPlaying(NowPlayingPanel.Lyrics);
         SmokeDesktop.Park();
         await Task.Delay(1500);
+        await AtAsync(18_000);
+        CheckInks("paused");
         await FilmAsync(shots, "words-glide", 10_700, apart: 45, whole: true);
         await FilmAsync(shots, "words-quick", 5_950, apart: 60);
-        await FilmAsync(shots, "words-held-latin", 17_150, apart: 170);
+        await FilmAsync(shots, "words-held-latin", 17_150, apart: 170, before: () => CheckInks("playing"));
         await FilmAsync(shots, "words-held-chinese", 22_100, apart: 140);
         await FilmAsync(shots, "words-held-japanese", 26_600, apart: 130);
         await FilmAsync(shots, "words-held-korean", 32_100, apart: 150);
@@ -98,6 +101,8 @@ internal sealed class SmokeWords(MainWindow window)
 
         // Calm only fills; with Word by Word off the whole line is lit; with Animations Off a word lights when it begins.
         await SetAsync(s => s with { Animations = Animations.Calm });
+        await AtAsync(18_000);
+        CheckInks("with Calm");
         await FilmAsync(shots, "words-calm", 5_950, apart: 60);
         await SetAsync(s => s with { Animations = Animations.Lively, WordByWord = false });
         await AtAsync(18_000);
@@ -141,16 +146,61 @@ internal sealed class SmokeWords(MainWindow window)
     }
 
     /// <summary>Films the line that is sung from <paramref name="ms"/> on, while the song plays; <paramref name="whole"/>: the whole pane.</summary>
-    private async Task FilmAsync(SmokeScreenshots shots, string name, int ms, int apart, bool whole = false)
+    private async Task FilmAsync(SmokeScreenshots shots, string name, int ms, int apart, bool whole = false, Action? before = null)
     {
         await AtAsync(ms - 700);
         AppHost.Services.Send(new CoreCommand.Play());
         await SmokeTest.UntilAsync(() => AppHost.Services.Ticker.PositionUsNow() / 1000 >= ms, $"the song comes to {ms} ms");
-        var line = whole ? null : window.NowPlayingElement is { } view ? Visuals.All<Controls.LyricLineView>(view).FirstOrDefault(l => l.Line is { IsActive: true }) : null;
-        var part = SmokeDesktop.PlaceOf(window.Handle, (FrameworkElement?)line ?? Visuals.All<LyricsView>(window.NowPlayingElement).First());
+        before?.Invoke();
+        var part = SmokeDesktop.PlaceOf(window.Handle, Visuals.All<LyricsView>(window.NowPlayingElement).First());
+        if (!whole)
+        {
+            // Where the line that is sung comes to rest: the lyrics may still be on their way there.
+            var height = SmokeDesktop.PlaceOf(window.Handle, Current()).Height;
+            part = part with { Y = part.Y + (int)(0.38 * (part.Height - height)), Height = height };
+        }
+
         await SmokeFilm.TakeAsync(window, shots, name, () => { }, part, apart: apart, columns: whole ? 4 : 2, divide: whole ? 2 : 1);
         AppHost.Services.Send(new CoreCommand.Pause());
         await SmokeTest.UntilAsync(() => !AppHost.App.Player.IsPlaying, "the song pauses");
+    }
+
+    /// <summary>The line that is sung.</summary>
+    private Controls.LyricLineView Current() =>
+        Visuals.All<Controls.LyricLineView>(window.NowPlayingElement).FirstOrDefault(l => l.Line is { IsActive: true }) ?? throw new InvalidOperationException("no line is sung now");
+
+    /// <summary>
+    /// In the line "Hold on to the light", whose last word is sung from 17.2 to 19 seconds: its words are drawn by themselves, and
+    /// what has been sung is in a stronger ink than what is still to come, on the screen itself.
+    /// </summary>
+    private void CheckInks(string when)
+    {
+        var text = Current().TextForSmokeTest;
+        var (sung, toCome) = (Ink(text, 0), Ink(text, "Hold on to the light".Length - 1));
+        AppLog.Write(string.Create(CultureInfo.InvariantCulture, $"smoke test: the words {when}: drawn by themselves: {text.WordsShowForSmokeTest}; the darkest of a sung letter {sung:F0}, of one to come {toCome:F0} of 255"));
+        if (!text.WordsShowForSmokeTest || toCome - sung < 15)
+        {
+            throw new InvalidOperationException($"the words do not light one by one {when}: {sung:F0} and {toCome:F0}, {(text.WordsShowForSmokeTest ? "drawn by themselves" : "not drawn by themselves")}");
+        }
+    }
+
+    /// <summary>How dark the darkest tenth of a letter's place is on the screen, 0 to 255.</summary>
+    private double Ink(Controls.SungText text, int character)
+    {
+        if (text.PlaceForSmokeTest(character) is not { } box)
+        {
+            throw new InvalidOperationException("a line of the lyrics is not laid out");
+        }
+
+        var (line, scale) = (SmokeDesktop.PlaceOf(window.Handle, text), text.XamlRoot.RasterizationScale);
+        var place = new PixelRect(line.X + (int)(box.X * scale), line.Y + (int)(box.Y * scale), (int)Math.Ceiling(box.Width * scale), (int)Math.Ceiling(box.Height * scale));
+        if (SmokeDesktop.Picture(place) is not var (pixels, width, height))
+        {
+            throw new InvalidOperationException("the screen cannot be read");
+        }
+
+        var light = Enumerable.Range(0, width * height).Select(i => ((pixels[i * 4] * 0.11) + (pixels[(i * 4) + 1] * 0.59) + (pixels[(i * 4) + 2] * 0.3))).Order().ToArray();
+        return light.Take(Math.Max(1, light.Length / 10)).Average();
     }
 
     /// <summary>The song stands still at this moment, with the lines and their colours at rest.</summary>
@@ -171,7 +221,8 @@ internal sealed class SmokeWords(MainWindow window)
     {
         var wanted = change(AppHost.App.Settings);
         AppHost.Services.Send(new CoreCommand.SetSettings(wanted));
-        await SmokeTest.UntilAsync(() => AppHost.App.Settings == wanted, "the setting changes");
+        static (float, Animations, bool) Of(AppSettings settings) => (settings.LyricsScale, settings.Animations, settings.WordByWord);
+        await SmokeTest.UntilAsync(() => Of(AppHost.App.Settings) == Of(wanted), "the setting changes");
         await Task.Delay(300);
     }
 

@@ -400,6 +400,10 @@ public sealed partial class SungText : Grid
         var letters = Block();
         letters.Text = _shown.Text;
         letters.Foreground = new SolidColorBrush(Colors.Black);
+
+        // A text block can say where its characters stand only once somebody has asked for its own start (or it has
+        // highlighters, as the text has): without this every box of it stays empty, and the words never show.
+        _ = letters.ContentStart;
         // High contrast's plate behind text would be in the picture of the letters.
         letters.HighContrastAdjustment = ElementHighContrastAdjustment.None;
         var stage = new Border { IsHitTestVisible = false, Opacity = 0 };
@@ -475,6 +479,13 @@ public sealed partial class SungText : Grid
             return null; // between two layouts
         }
     }
+
+    /// <summary>For the smoke test: the line's words are drawn by themselves now.</summary>
+    internal bool WordsShowForSmokeTest => _wordsShow;
+
+    /// <summary>For the smoke test: where a character stands, in the line's text; null before the layout.</summary>
+    internal Rect? PlaceForSmokeTest(int character) =>
+        Boxes(new TextSpan(character, 1)) is [var box] ? new Rect(Math.Min(box.Leading, box.Trailing), box.Top, Math.Abs(box.Trailing - box.Leading), box.Height) : null;
 
     /// <summary>
     /// For the smoke test: where every letter stands; null before the layout. The text the words are cut from must have
