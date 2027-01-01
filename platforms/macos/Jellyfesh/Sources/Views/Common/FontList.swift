@@ -23,6 +23,10 @@ struct FontList: View {
             TextField("Search Fonts", text: $query)
                 .textFieldStyle(.roundedBorder)
                 .focused($typing)
+                // The arrows, where the field keeps them from its surroundings.
+                .onMoveCommand { direction in
+                    if direction == .down || direction == .up { _ = go(by: direction == .down ? 1 : -1, in: list.values) }
+                }
                 .onSubmit {
                     // Return takes the one the arrows are at, or the first that was found.
                     if let chosen = at ?? (query.isEmpty ? nil : list.values.first) { choose(chosen) }

@@ -241,6 +241,22 @@ final class LyricsLookTests: XCTestCase {
         XCTAssertNil(router.lyricsLook, "it goes with Now Playing")
     }
 
+    func testAClickOutsideClosesItAndOneOnTheLyricsDoesNothingElse() {
+        let router = Router()
+        router.lyricsLookButton = CGRect(x: 1_000, y: 20, width: 40, height: 40)
+        router.lyricsPane = CGRect(x: 540, y: 86, width: 544, height: 460)
+        XCTAssertFalse(router.clickedBesideLyricsLook(at: CGPoint(x: 700, y: 300)), "there is none: the line plays")
+
+        router.lyricsLook = .rows
+        XCTAssertFalse(router.clickedBesideLyricsLook(at: CGPoint(x: 1_020, y: 40)))
+        XCTAssertEqual(router.lyricsLook, .rows, "its button's click is the button's")
+        XCTAssertTrue(router.clickedBesideLyricsLook(at: CGPoint(x: 700, y: 300)), "the line under it does not play")
+        XCTAssertNil(router.lyricsLook)
+        router.lyricsLook = .fonts
+        XCTAssertFalse(router.clickedBesideLyricsLook(at: CGPoint(x: 300, y: 620)), "the dock's buttons do what they do")
+        XCTAssertNil(router.lyricsLook)
+    }
+
     // MARK: The slider
 
     private func slider(_ changes: @escaping (Double) -> Void) -> SteppedSlider {
@@ -299,5 +315,98 @@ final class LyricsLookTests: XCTestCase {
         slider.keyDown(with: try key(123, NSLeftArrowFunctionKey))
         slider.keyDown(with: try key(123, NSLeftArrowFunctionKey))
         XCTAssertEqual(changes.last ?? 0, 1.25, accuracy: 1e-9)
+    }
+}
+
+/// The menu over Now Playing on a real window, and the keys that go through it.
+@MainActor
+final class LyricsMenuKeysTests: XCTestCase {
+    private final class KeyWindow: NSWindow {
+        override var isKeyWindow: Bool { true }
+        override var canBecomeKey: Bool { true }
+    }
+
+    private func nowPlaying() async throws -> (NSWindow, AppModel) {
+        let client = FakeCoreClient()
+        let song = SampleLibrary.sungLyrics
+        var state = CoreState.offline
+        state.nowPlaying = NowPlayingInfo(uid: 1, track: .library(id: 1), path: nil, title: "Song", artist: nil,
+                                          album: nil, durationMs: 200_000, artwork: nil, format: nil)
+        state.playback = Fixture.playback(status: .paused, positionUs: 6_500_000, monoNs: client.nowNs, rate: 0)
+        state.lyrics = LyricsState(uid: 1, document: song.document, timeline: song.timeline, origin: .embedded)
+        client.state = state
+        let model = AppModel(client: client)
+        model.start()
+        model.router.showNowPlaying(true, panel: .lyrics)
+        let size = CGSize(width: 1_000, height: 720)
+        let host = NSHostingView(rootView: NowPlayingView().stores(model).frame(width: size.width, height: size.height))
+        host.sizingOptions = []
+        let window = KeyWindow(contentRect: CGRect(origin: CGPoint(x: 80, y: 80), size: size), styleMask: [.titled],
+                               backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        window.makeKeyAndOrderFront(nil)
+        host.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(500))
+        return (window, model)
+    }
+
+    private func press(_ window: NSWindow, _ code: UInt16, _ characters: String, shift: Bool = false) async throws {
+        let arrow = (123...126).contains(code)
+        var held: NSEvent.ModifierFlags = arrow ? [.numericPad, .function] : []
+        if shift { held.insert(.shift) }
+        for type in [NSEvent.EventType.keyDown, .keyUp] {
+            let event = NSEvent.keyEvent(with: type, location: .zero, modifierFlags: held,
+                                         timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                                         context: nil, characters: characters, charactersIgnoringModifiers: characters,
+                                         isARepeat: false, keyCode: code)
+            window.sendEvent(try XCTUnwrap(event))
+        }
+        try await Task.sleep(for: .milliseconds(120))
+    }
+
+    func testTheArrowsTabAndReturnGoThroughTheMenu() async throws {
+        let (window, model) = try await nowPlaying()
+        defer { window.close(); model.shutdown() }
+        model.router.lyricsLook = .rows
+        try await Task.sleep(for: .milliseconds(600))
+        let (down, right, tab, enter) = ("\u{F701}", "\u{F703}", "\t", "\r")
+        var settings: AppSettings { model.settings.current }
+
+        try await press(window, 125, down)
+        try await press(window, 124, right)
+        XCTAssertEqual(settings.lyricsScale, 1.05, accuracy: 1e-5, "Down to Lyrics Size, and Right")
+        for _ in 0..<4 { try await press(window, 125, down) }
+        try await press(window, 36, enter)
+        XCTAssertFalse(settings.wordByWord, "Return turns Word by Word over")
+        // The rows under it are gone: the next one is the alignment.
+        try await press(window, 48, tab)
+        try await press(window, 124, right)
+        XCTAssertEqual(settings.lyricsAlign, .center)
+        try await press(window, 48, "\u{19}", shift: true)
+        try await press(window, 36, enter)
+        XCTAssertTrue(settings.wordByWord, "and back with Shift")
+        XCTAssertEqual(model.router.lyricsLook, .rows)
+        try await press(window, 53, "\u{1B}")
+        XCTAssertNil(model.router.lyricsLook, "Esc closes it")
+        XCTAssertTrue(model.router.nowPlayingShown, "and not what it is over")
+    }
+
+    func testAFontIsFoundAndChosenByItsName() async throws {
+        let (window, model) = try await nowPlaying()
+        defer { window.close(); model.shutdown() }
+        model.router.lyricsLook = .rows
+        try await Task.sleep(for: .milliseconds(600))
+        for _ in 0..<2 { try await press(window, 125, "\u{F701}") }
+        try await press(window, 36, "\r")
+        XCTAssertEqual(model.router.lyricsLook, .fonts, "Return on Font opens the list")
+        try await Task.sleep(for: .milliseconds(600))
+        XCTAssertTrue(window.firstResponder is NSText, "and its field has the keyboard: \(String(describing: window.firstResponder))")
+        for (code, letter) in [(46, "m"), (31, "o"), (45, "n"), (31, "o")] as [(UInt16, String)] {
+            try await press(window, code, letter)
+        }
+        try await press(window, 36, "\r")
+        XCTAssertEqual(model.settings.current.lyricsFont, "mono")
+        XCTAssertEqual(model.router.lyricsLook, .fonts, "it stays, for another try")
     }
 }

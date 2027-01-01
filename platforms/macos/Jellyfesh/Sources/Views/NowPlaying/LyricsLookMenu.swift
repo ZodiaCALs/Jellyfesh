@@ -96,7 +96,7 @@ private struct LyricsLookMenu: View {
         .clipShape(shape)
         .glass(.veil, in: shape)
         .elevation(Tokens.Elevation.shadow3)
-        .background(OutsideClicks { leave(at: $0) })
+        .background(OutsideClicks { router.clickedBesideLyricsLook(at: $0) })
         .environment(\.buttonGround, .surface)
         .environment(\.compactRows, true)
         .focusable()
@@ -159,15 +159,6 @@ private struct LyricsLookMenu: View {
         .padding(Tokens.Space.s3)
         .frame(height: max(height, min(most, 240)))
         .task { installed = await InstalledFonts.all() }
-    }
-
-    /// A click outside the menu closes it, and does what it does; but one on the lyrics, which would play from that line,
-    /// ends here (true).
-    private func leave(at point: CGPoint) -> Bool {
-        // The button's own click closes it.
-        guard !router.lyricsLookButton.contains(point) else { return false }
-        router.lyricsLook = nil
-        return router.lyricsPane.contains(point)
     }
 
     // MARK: The keyboard

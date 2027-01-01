@@ -315,6 +315,15 @@ final class Router {
         return true
     }
 
+    /// A click in the window outside the lyrics' menu, which closes it. It does what it does elsewhere; but one on the
+    /// lyrics, which would play from that line, ends there (true).
+    func clickedBesideLyricsLook(at point: CGPoint) -> Bool {
+        // The button's own click closes it.
+        guard lyricsLook != nil, !lyricsLookButton.contains(point) else { return false }
+        lyricsLook = nil
+        return lyricsPane.contains(point)
+    }
+
     /// Opens or closes Now Playing, around the player's artwork that grows into its own and goes back. Once it
     /// has opened, the pages under it stop their clocks; once it has closed, they start them again
     /// (`pagesCovered`), so neither change costs a frame of the movement.
