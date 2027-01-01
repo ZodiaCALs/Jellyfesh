@@ -85,8 +85,9 @@ export interface FakeGitHub {
 let shas = 0;
 let runs = 7000;
 
-const TEST_JOB = 'Test (workerd, no account)';
+const TEST_JOB = 'Test (workerd and Node, no account)';
 const DEPLOY_JOB = 'Deploy to Cloudflare';
+const IMAGE_JOB = 'Image for a NAS';
 const DEPLOY_STEPS = [
   'Set up job',
   'Are the Cloudflare secrets set?',
@@ -114,6 +115,7 @@ export function newRun(at = Date.now(), event = 'workflow_dispatch'): Run {
     jobs: [
       { id: id * 10, name: TEST_JOB, status: 'in_progress', conclusion: null, steps: [] },
       { id: id * 10 + 1, name: DEPLOY_JOB, status: 'queued', conclusion: null, steps: [] },
+      { id: id * 10 + 2, name: IMAGE_JOB, status: 'queued', conclusion: null, steps: [] },
     ],
     annotations: new Map(),
   };
@@ -157,6 +159,25 @@ export function failed(run: Run, step: string, title: string, message: string) {
     { annotation_level: 'failure', title: '.github', message: 'Process completed with exit code 1.' },
     { annotation_level: 'failure', title, message },
   ]);
+}
+
+/** The run is over for the image: it was published, GitHub keeps it private still, it was left out without
+ * the public keys, or it failed. Its deploy, which has no secrets, left itself out. */
+export function imaged(run: Run, how: 'published' | 'private' | 'missing' | 'failed') {
+  if (run.status !== 'completed') leftOut(run);
+  Object.assign(run.jobs[2], { status: 'completed', conclusion: how === 'failed' ? 'failure' : 'success' });
+  if (how === 'failed') run.conclusion = 'failure';
+  const image = 'ghcr.io/owner/jellyfesh-pro-server';
+  const published = { annotation_level: 'notice', title: 'Pro server image published', message: `${image}:0.2.0` };
+  run.annotations.set(
+    run.jobs[2].id,
+    {
+      published: [published],
+      private: [published, { annotation_level: 'warning', title: 'Pro server image is private', message: `A NAS can't pull ${image} yet. Open https://github.com/users/owner/packages/container/jellyfesh-pro-server/settings and, under Danger Zone, choose Change visibility, then Public. Once is enough.` }],
+      missing: [{ annotation_level: 'notice', title: 'Pro server image not published', message: "The repository variable JF_LICENCE_PUBLIC_KEYS is not set: the server checks the list and the control panel's requests with it (docs/github.md)." }],
+      failed: [{ annotation_level: 'failure', title: 'JF_LICENCE_PUBLIC_KEYS', message: 'The variable must be key-id:hex entries, as jf-licence keygen prints them' }],
+    }[how],
+  );
 }
 
 export async function fakeGitHub(page: Page): Promise<FakeGitHub> {

@@ -289,6 +289,14 @@ test('a code and the account it is joined to lead to each other, and share their
   await expect(page.getByRole('button', { name: 'Edit Device Limit' })).toBeDisabled();
   await expect(row(page, 'Surface Pro 11')).toContainText('Over the Limit');
   await expect(row(page, 'Google Pixel 9')).toContainText('Code Ana Lima');
+  // Blocking the account leaves the code to whoever has it: the question says so, and leads there.
+  await page.getByRole('button', { name: 'Block Sign-In' }).click();
+  await expect(dialog(page)).toContainText('Its code …-0CBND goes on working. To end that too, remove the code.');
+  await dialog(page).getByRole('link', { name: 'Open the Code' }).click();
+  await expect(heading(page, 'Code for Ana Lima')).toBeVisible();
+  expect(asked(server, 'account_set')).toEqual([]);
+  await page.goBack();
+  await expect(heading(page, 'ana.lima')).toBeVisible();
   await details.getByRole('link', { name: 'Ana Lima' }).click();
   await expect(heading(page, 'Code for Ana Lima')).toBeVisible();
   await expect(page.locator('#details')).toContainText('4 of 3');
