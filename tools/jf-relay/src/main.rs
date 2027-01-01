@@ -6,6 +6,7 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 use clap::{Parser, Subcommand};
+use jf_net::{ProxyChoice, parse_proxy};
 use jf_relay::{Allow, Config, MIN_TOKEN, Relay, new_token, normalize_origin};
 use zeroize::Zeroizing;
 
@@ -32,6 +33,10 @@ struct Cli {
     /// to your own server's origin (http://192.168.1.20:4533); may be repeated.
     #[arg(long = "allow", value_name = "HOST_OR_ORIGIN")]
     allow: Vec<String>,
+    /// Go out through this proxy (http://127.0.0.1:7890, https://… or socks5://…), or `none`.
+    /// Without it: the one in the environment (https_proxy, all_proxy; no_proxy), if any.
+    #[arg(long, value_name = "ADDRESS")]
+    proxy: Option<String>,
     /// Read the token from this file instead of JF_RELAY_TOKEN.
     #[arg(long, value_name = "FILE")]
     token_file: Option<PathBuf>,
@@ -58,6 +63,17 @@ fn allowlist(extra: &[String]) -> Result<Allow, String> {
         allow.add(entry)?;
     }
     Ok(allow)
+}
+
+/// What `--proxy` means.
+fn proxy(given: Option<&str>) -> Result<ProxyChoice, String> {
+    match given.map(str::trim) {
+        None => Ok(ProxyChoice::System),
+        Some("none") => Ok(ProxyChoice::None),
+        Some(address) => parse_proxy(address, "", "")
+            .map(ProxyChoice::Custom)
+            .map_err(|why| format!("--proxy: {why}; give one such as http://127.0.0.1:7890")),
+    }
 }
 
 fn token(file: Option<&PathBuf>) -> Result<Zeroizing<String>, String> {
@@ -113,6 +129,7 @@ fn run(cli: Cli) -> Result<(), String> {
         token: token(cli.token_file.as_ref())?,
         origins,
         allow: allowlist(&cli.allow)?,
+        proxy: proxy(cli.proxy.as_deref())?,
         verbose: cli.verbose,
     };
     let listener =

@@ -49,8 +49,9 @@ What protects the relay from being used by others:
 * it forwards only to the **hosts the bundled plugins' allowlists name**
   (official and community: `jf-relay hosts` lists them, read from the
   manifests when it is built) and the ones you add with `--allow`; fixed hosts
-  only over https and only at public addresses, checked after the name is
-  resolved, as the apps' plugin host does;
+  only over https and never at an address of your own network, checked after
+  the name is resolved, as the apps' plugin host does (through a proxy, the
+  proxy resolves it);
 * it never follows a redirect: Jellyfesh Web checks every hop against the
   plugin's own allowlist before asking the relay for it;
 * it refuses the headers the plugin host sets itself (`Host`,
@@ -77,6 +78,27 @@ Then in Jellyfesh Web: **Settings › Sources › Relay**, Relay Address
 `http://127.0.0.1:8790`, Relay Token the same token, **Save**. It says
 "Connected to the relay." when the relay answers; otherwise why not (a wrong
 token, a missing `--origin`, nothing listening). Sign in to the source again.
+
+### Behind a proxy or a VPN
+
+The relay leaves the way the apps do ([proxy.md](proxy.md)). It goes through
+the proxy the environment names (`https_proxy` or `all_proxy`, with `no_proxy`
+for what should not), or the one you give it:
+
+```sh
+target/release/jf-relay --origin https://you.github.io --proxy http://127.0.0.1:7890
+```
+
+`http://`, `https://` and `socks5://` addresses work; `--proxy none` ignores
+the environment's. A proxy that wants a name and a password takes them in the
+address (`http://name:password@proxy.example.com:8080`): write that one in the
+environment, because other programs on the computer can read a command's
+options. Your own servers on the local network, given with `--allow`, are
+always reached directly. VPN programs that answer every name with an address
+of their own ("fake IP": Clash, sing-box, Surge) work without any option.
+
+When a service cannot be reached, the message says what is in the way: the
+proxy, the network, or this computer's clock.
 
 Notes for browsers:
 
@@ -144,6 +166,7 @@ through the relay to the hosts it allows; keep the token secret, and change it
 | `--listen ADDRESS:PORT` | Where to listen; `127.0.0.1:8790` by default. Listening beyond this computer prints a reminder to put https in front. |
 | `--origin ORIGIN` | An address Jellyfesh Web is opened at; required, may be repeated. |
 | `--allow ENTRY` | Also forward to a host written as in a manifest (`music.example.com`, `*.example.com`, `music.example.com:8443`; https only, public addresses only), or to your own server's origin (`http://192.168.1.20:4533`, which may be on your network). May be repeated. |
+| `--proxy ADDRESS` | Go out through this proxy (`http://…`, `https://…`, `socks5://…`); `none` for none. Without it the environment's (`https_proxy`, `all_proxy`, `no_proxy`), if any. |
 | `--token-file FILE` | Read the token from a file instead of `JF_RELAY_TOKEN`. At least 16 characters, no spaces. |
 | `--verbose` | Log each request's method, host and status. |
 | `jf-relay token` | Print a new random token. |
@@ -174,6 +197,6 @@ For developers (`tools/jf-relay/src/relay.rs`, and on the page
 Tests: `cargo test -p jf-relay` (the allowlist from the bundled manifests,
 address checks, HTTP parsing, and the relay end to end on loopback: origin,
 token and host checks, the headers a page may not set forwarded, answers
-wrapped, nothing secret logged), and Jellyfesh Web's
+wrapped, the way out through a proxy, nothing secret logged), and Jellyfesh Web's
 `tests/e2e/relay.spec.ts` (the unofficial QQ Music plugin's QR sign-in through
 the relay against a mock of WeChat and QQ Music that sends no CORS headers).

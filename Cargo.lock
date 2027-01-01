@@ -2899,8 +2899,8 @@ version = "0.1.2"
 dependencies = [
  "clap",
  "getrandom 0.4.3",
+ "jf-net",
  "jf-plugin-model",
- "rustls",
  "serde_json",
  "ureq",
  "url",

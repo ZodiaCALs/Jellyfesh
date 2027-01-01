@@ -93,7 +93,8 @@ desktop's settings; its answers are URIs as the core reads them, `direct://`
 among them. In a Flatpak it goes through the portal.
 
 **Jellyfesh Web** has no setting: the browser goes through the system's proxy
-by itself. The relay (`docs/web-relay.md`) runs elsewhere and has none.
+by itself. The relay ([web-relay.md](web-relay.md)) goes through the one the
+environment names, or `--proxy`.
 
 ### 2. Show the setting
 
