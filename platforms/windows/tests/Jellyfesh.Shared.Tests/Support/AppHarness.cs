@@ -53,6 +53,11 @@ internal sealed class FakePlatform : IShellPlatform
 
     public void CopyText(string text) => Copied.Add(text);
 
+    /// <summary>How many times Restart Now was pressed.</summary>
+    public int Restarts { get; private set; }
+
+    public void Restart() => Restarts++;
+
     public Task<bool> ConfirmAsync(string title, string body, string primary, string secondary, bool deletes = true)
     {
         Confirmations.Add(title);
@@ -127,7 +132,6 @@ internal sealed class AppHarness : IDisposable
     public void Dispose()
     {
     }
-}
 
     /// <summary>Runs a task at once, on the thread that starts it.</summary>
     private sealed class HereScheduler : TaskScheduler
@@ -138,3 +142,4 @@ internal sealed class AppHarness : IDisposable
 
         protected override IEnumerable<Task> GetScheduledTasks() => [];
     }
+}

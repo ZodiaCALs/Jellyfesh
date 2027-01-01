@@ -61,6 +61,13 @@ public sealed partial class SettingsPage : JfPage
         ViewModel.PropertyChanged += OnViewModelChanged;
         Mini.PropertyChanged += OnMiniChanged;
         ViewModel.Trial.PropertyChanged += OnTrialChanged;
+        ViewModel.Proxy.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ProxyViewModel.ModeIndex))
+            {
+                SyncChoices();
+            }
+        };
         ViewModel.Player.PropertyChanged += OnPlayerChanged;
         ViewModel.SignInRequested += OnSignInRequested;
         ViewModel.ExtensionsRequested += () => ShowSection(SettingsSection.Extensions); // Customize…
@@ -222,6 +229,37 @@ public sealed partial class SettingsPage : JfPage
         Scroller.ChangeView(null, 0, null, disableAnimation: true);
     }
 
+    /// <summary>Appearance with its Language in sight: where Restart Now was pressed.</summary>
+    public void ShowLanguage()
+    {
+        ShowSection(SettingsSection.Appearance);
+        void OnceLoaded(object sender, RoutedEventArgs e)
+        {
+            Loaded -= OnceLoaded;
+            DispatcherQueue.TryEnqueue(
+                Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,
+                () => LanguageGroup.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0.5, AnimationDesired = false }));
+        }
+
+        Loaded += OnceLoaded;
+    }
+
+    /// <summary>The smoke test asks whether the Language group is in sight, and its row with Restart Now.</summary>
+    internal bool LanguageShownForSmokeTest => IsInSight(LanguageGroup);
+
+    internal bool RestartShownForSmokeTest => IsInSight(RestartRow);
+
+    private bool IsInSight(FrameworkElement part)
+    {
+        if (!part.IsLoaded || part.ActualHeight <= 0)
+        {
+            return false;
+        }
+
+        var top = part.TransformToVisual(Scroller).TransformPoint(default).Y;
+        return top >= 0 && top + part.ActualHeight <= Scroller.ActualHeight;
+    }
+
     /// <summary>A group of the section shown at the top, for the smoke test's pictures.</summary>
     internal void ScrollToForSmokeTest(string group) =>
         (FindName(group) as FrameworkElement)?.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0, AnimationDesired = false });
@@ -281,6 +319,9 @@ public sealed partial class SettingsPage : JfPage
             GainOff.IsChecked = ViewModel.ReplayGainIndex == 0;
             GainTrack.IsChecked = ViewModel.ReplayGainIndex == 1;
             GainAlbum.IsChecked = ViewModel.ReplayGainIndex == 2;
+            ProxySystem.IsChecked = ViewModel.Proxy.ModeIndex == 0;
+            ProxyNone.IsChecked = ViewModel.Proxy.ModeIndex == 1;
+            ProxyCustom.IsChecked = ViewModel.Proxy.ModeIndex == 2;
             foreach (var child in SwatchPanel.Children)
             {
                 if (child is RadioButton { Tag: AccentSwatch swatch } button)
@@ -486,6 +527,41 @@ public sealed partial class SettingsPage : JfPage
         if (!_syncing)
         {
             ViewModel.LyricsAlignIndex = ReferenceEquals(sender, LyricsCentre) ? 1 : 0;
+        }
+    }
+
+    // ---- Sources › Proxy ----
+
+    private void OnProxyModeChecked(object sender, RoutedEventArgs e)
+    {
+        if (!_syncing)
+        {
+            ViewModel.Proxy.ModeIndex = ReferenceEquals(sender, ProxyCustom) ? 2 : ReferenceEquals(sender, ProxyNone) ? 1 : 0;
+        }
+    }
+
+    /// <summary>What a field has goes to the core when the person leaves it or presses Enter, not with each key.</summary>
+    private void OnProxyLostFocus(object sender, RoutedEventArgs e) => ViewModel.Proxy.CommitCommand.Execute(null);
+
+    private void OnProxyKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == Windows.System.VirtualKey.Enter)
+        {
+            ViewModel.Proxy.CommitCommand.Execute(null);
+            e.Handled = true;
+        }
+    }
+
+    /// <summary>The field shows a kept password as dots that are no text of its own: Backspace or Delete takes them away, and the password with them.</summary>
+    private void OnProxyPasswordKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key is Windows.System.VirtualKey.Back or Windows.System.VirtualKey.Delete && sender is PasswordBox { Password.Length: 0 })
+        {
+            ViewModel.Proxy.ForgetPasswordCommand.Execute(null);
+        }
+        else
+        {
+            OnProxyKeyDown(sender, e);
         }
     }
 

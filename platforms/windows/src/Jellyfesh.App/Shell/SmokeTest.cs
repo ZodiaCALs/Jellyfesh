@@ -23,7 +23,8 @@ namespace Jellyfesh.App.Shell;
 /// with sample music playing when JF_SMOKE_MUSIC names a folder of it. Every step is timed
 /// (<see cref="Timing"/>): Home's first content, each page it opens and the covers on it; with
 /// JF_SMOKE_TIMING=1 and albums in the library (a second start with the sample library) it also plays
-/// the first album and opens Now Playing twice.
+/// the first album and opens Now Playing twice. The run in another language ends with Restart Now
+/// (<see cref="SmokeRestart"/>).
 /// </summary>
 internal static class SmokeTest
 {
@@ -50,6 +51,12 @@ internal static class SmokeTest
             if (shots is not null)
             {
                 Startup.ArmWatchdog(SmokeScreenshots.Budget, ExitCodes.TimedOut, "the smoke test with screenshots");
+            }
+
+            if (Startup.Options.Restarted is { } was)
+            {
+                await SmokeRestart.ComeBackAsync(window, was);
+                return;
             }
 
             Startup.EnterStage("smoke test: drawing the main window");
@@ -194,6 +201,12 @@ internal static class SmokeTest
             if (Failed.Count > 0)
             {
                 throw new InvalidOperationException($"{Failed.Count} steps failed: {string.Join("; ", Failed)}");
+            }
+
+            if (shots is { ForWords: true })
+            {
+                await SmokeRestart.LeaveAsync(window);
+                return;
             }
 
             Startup.EnterStage("smoke test: closing");

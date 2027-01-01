@@ -166,7 +166,7 @@ public sealed partial class MainWindow : Window, IShortcutWindow
             new DispatcherOneShotTimer(queue),
             store,
             AppHost.Website,
-            new DevicePreferences(DevicePreferencesFile()),
+            AppHost.Device,
             automated: Startup.SmokeTest);
         AppHost.Set(_vm, _platform, this);
 
@@ -320,8 +320,19 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         Optional("the window icon", () => _shell?.SetIcon(_vm.AppIcon));
         _vm.Services.Send(new CoreCommand.RefreshDevices());
 
-        Startup.Step("opening Home");
-        SelectSection("home");
+        if (Startup.Options.Restarted is null)
+        {
+            Startup.Step("opening Home");
+            SelectSection("home");
+        }
+        else
+        {
+            // Restart Now: back to the row it was pressed in.
+            Startup.Step("opening Settings");
+            SelectSection("settings");
+            (ContentFrame.Content as SettingsPage)?.ShowLanguage();
+        }
+
         Startup.Step("the layout");
         UpdateActivity();
 
@@ -362,7 +373,7 @@ public sealed partial class MainWindow : Window, IShortcutWindow
 
         // A cold start: the icon draws itself while the pages come in under it (a smoke test plays it as a
         // step). The core's settings are here already, so no copy of them is kept for this.
-        if (!Startup.SmokeTest && _vm.Settings.OpeningAnimation)
+        if (!Startup.SmokeTest && Startup.Options.Restarted is null && _vm.Settings.OpeningAnimation)
         {
             PlayOpening();
         }
@@ -386,6 +397,40 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         _network ??= Optional("the network state", () => new NetworkStateReporter(queue, c => _vm.Services.Send(c)));
     }
 
+    /// <summary>
+    /// Restart Now (Settings › Appearance › Language): the window closes as ever, which saves the session, and Main then
+    /// opens Jellyfesh again with its window here.
+    /// </summary>
+    internal void Restart()
+    {
+        Startup.RestartWith = new StartupOptions(Startup.SmokeTest, Place());
+        Close();
+    }
+
+    /// <summary>After Restart Now the window fills its screen again, if it did.</summary>
+    internal void FillScreenAgain()
+    {
+        if (Startup.Options.Restarted is { Maximised: true })
+        {
+            Win32.ShowWindow(_hwnd, Win32.SW_MAXIMIZE);
+        }
+    }
+
+    /// <summary>Where the window is, or goes back to from the whole screen.</summary>
+    private WindowPlace Place()
+    {
+        var placement = new Win32.Placement { Length = System.Runtime.InteropServices.Marshal.SizeOf<Win32.Placement>() };
+        if (Win32.IsZoomed(_hwnd) && Win32.GetWindowPlacement(_hwnd, ref placement))
+        {
+            var (bounds, work) = (Displays.Of(AppWindow.Id).Bounds, Displays.Of(AppWindow.Id).Work);
+            var normal = placement.Normal;
+            return new(normal.Left + work.X - bounds.X, normal.Top + work.Y - bounds.Y, normal.Right - normal.Left, normal.Bottom - normal.Top, Maximised: true);
+        }
+
+        var (at, size) = (AppWindow.Position, AppWindow.Size);
+        return new(at.X, at.Y, size.Width, size.Height);
+    }
+
     /// <summary>Shows the window after another start was redirected here (single instance).</summary>
     public void BringToFront()
     {
@@ -402,21 +447,6 @@ public sealed partial class MainWindow : Window, IShortcutWindow
 
     /// <summary>The system keeps glass solid (transparency effects off, battery saver, high contrast): Settings says menus stay solid.</summary>
     public bool SystemSolidGlass => _glass.IsSystemSolid;
-
-    /// <summary>Where this device kept its own choices (the Panel Material before the core held it, moved to the core once); null keeps them in memory.</summary>
-    private static string? DevicePreferencesFile()
-    {
-        try
-        {
-            var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            return string.IsNullOrEmpty(local) ? null : Path.Combine(local, "Jellyfesh", "device-preferences.json");
-        }
-        catch (Exception e)
-        {
-            AppLog.Write("no folder for this device's preferences", e);
-            return null;
-        }
-    }
 
     /// <summary>Opens a page in the content frame (detail pages pass what to show).</summary>
     public void Navigate(Type page, object? parameter = null)
@@ -835,6 +865,17 @@ public sealed partial class MainWindow : Window, IShortcutWindow
     /// <summary>A first size of about 1280 × 860 epx, kept inside the screen, centred.</summary>
     private void PlaceWindow()
     {
+        if (Startup.Options.Restarted is { IsSome: true } was
+            && DisplayArea.GetFromRect(new(was.X, was.Y, was.Width, was.Height), DisplayAreaFallback.None) is not null)
+        {
+            // Twice: on a screen with another scale Windows gives the window that screen's size for it.
+            var place = new Windows.Graphics.RectInt32(was.X, was.Y, was.Width, was.Height);
+            AppWindow.MoveAndResize(place);
+            AppWindow.MoveAndResize(place);
+            LimitSize();
+            return;
+        }
+
         var scale = Math.Max(1.0, Win32.GetDpiForWindow(_hwnd) / 96.0);
         var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
         var width = (int)Math.Min(1280 * scale, area.Width * 0.92);

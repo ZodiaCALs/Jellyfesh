@@ -125,6 +125,8 @@ internal sealed class ShellPlatform(Window window, ILocalizer l) : IShellPlatfor
         }
     }
 
+    public void Restart() => AppHost.Window.Restart();
+
     public void CopyText(string text)
     {
         var package = new DataPackage();

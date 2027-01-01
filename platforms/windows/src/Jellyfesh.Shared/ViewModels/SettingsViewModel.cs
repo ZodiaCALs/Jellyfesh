@@ -316,6 +316,8 @@ public sealed partial class SettingsViewModel : PageViewModel
         };
         Updates = new UpdatesViewModel(services);
         Downloads = new DownloadSettingsViewModel(services);
+        Language = new LanguageViewModel(services);
+        Proxy = new ProxyViewModel(services);
         SignIns = new SourceSignIns(services);
         SignIns.Requested += flow => SignInRequested?.Invoke(flow);
         Icons.Add(new AppIconChoice(AppIcons.Automatic, services.L.Get("Icon_Automatic"), iconPreview(AppIcons.Automatic), true));
@@ -395,6 +397,12 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     /// <summary>Settings › Downloads (ADR-0025 §2).</summary>
     public DownloadSettingsViewModel Downloads { get; }
+
+    /// <summary>Settings › Appearance › Language (ADR-0055).</summary>
+    public LanguageViewModel Language { get; }
+
+    /// <summary>Settings › Sources › Proxy (docs/proxy.md).</summary>
+    public ProxyViewModel Proxy { get; }
 
     /// <summary>The Customize… row's Pro badge: Customize is part of Pro.</summary>
     public bool CustomizeNeedsPro => !Pro.IsActive;
@@ -1111,6 +1119,7 @@ public sealed partial class SettingsViewModel : PageViewModel
             SourceSignIns.Sync(SourcePresets, state.Sources, S.L);
             Updates.Update(state.Update, s);
             Downloads.Apply(s, state.Downloads);
+            Proxy.Apply(s.Proxy);
         }
         finally
         {

@@ -122,6 +122,9 @@
   <data name="Key_Space" xml:space="preserve">
     <value>スペース</value>
   </data>
+  <data name="Language_System" xml:space="preserve">
+    <value>システム</value>
+  </data>
   <data name="MiniPlayer_Bar" xml:space="preserve">
     <value>バー</value>
   </data>
@@ -380,6 +383,18 @@
   <data name="Appearance_IconLimits.Text" xml:space="preserve">
     <value>「自動」はライトの外観で「アイス」、ダークで「スチール」を使います。タスクバーにピン留めしたアイコンは、エクスプローラーが更新されるまで古いままのことがあります。</value>
   </data>
+  <data name="Appearance_Language.Text" xml:space="preserve">
+    <value>言語 · Language</value>
+  </data>
+  <data name="Appearance_LanguageChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>言語</value>
+  </data>
+  <data name="Appearance_LanguageHint.Text" xml:space="preserve">
+    <value>Jellyfesh の表示言語。</value>
+  </data>
+  <data name="Appearance_LanguageRestart.Text" xml:space="preserve">
+    <value>言語は、Jellyfesh を次に起動したときに変わります。</value>
+  </data>
   <data name="Appearance_Layout.Text" xml:space="preserve">
     <value>レイアウト</value>
   </data>
@@ -514,6 +529,9 @@
   </data>
   <data name="Appearance_ReduceEffects.Hint" xml:space="preserve">
     <value>ガラスの代わりに不透明な面を使い、動きの代わりに短いフェードにします。</value>
+  </data>
+  <data name="Appearance_RestartNow.Content" xml:space="preserve">
+    <value>今すぐ再起動</value>
   </data>
   <data name="Appearance_Romanization.Label" xml:space="preserve">
     <value>ローマ字を表示</value>
@@ -1594,6 +1612,39 @@
   <data name="Pro_SignInDevice.Content" xml:space="preserve">
     <value>このデバイスでサインイン…</value>
   </data>
+  <data name="Proxy_Address.Header" xml:space="preserve">
+    <value>アドレス</value>
+  </data>
+  <data name="Proxy_AddressWrong.Text" xml:space="preserve">
+    <value>プロキシのアドレスではありません。http://127.0.0.1:7890 や socks5://127.0.0.1:1080 のように入力してください。</value>
+  </data>
+  <data name="Proxy_Choice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>プロキシ</value>
+  </data>
+  <data name="Proxy_Custom.Content" xml:space="preserve">
+    <value>カスタム</value>
+  </data>
+  <data name="Proxy_Heading.Text" xml:space="preserve">
+    <value>プロキシ</value>
+  </data>
+  <data name="Proxy_Hint.Text" xml:space="preserve">
+    <value>Jellyfesh がインターネットに接続する方法です。ローカルネットワーク上のサーバーには、常に直接接続します。</value>
+  </data>
+  <data name="Proxy_Name.Header" xml:space="preserve">
+    <value>ユーザー名</value>
+  </data>
+  <data name="Proxy_Name.PlaceholderText" xml:space="preserve">
+    <value>任意</value>
+  </data>
+  <data name="Proxy_None.Content" xml:space="preserve">
+    <value>なし</value>
+  </data>
+  <data name="Proxy_Password.Header" xml:space="preserve">
+    <value>パスワード</value>
+  </data>
+  <data name="Proxy_System.Content" xml:space="preserve">
+    <value>システム</value>
+  </data>
   <data name="Shortcut_Cancel.Content" xml:space="preserve">
     <value>キャンセル</value>
   </data>
@@ -1689,6 +1740,9 @@
   </data>
   <data name="Pro_SignInDeviceLabel" xml:space="preserve">
     <value>このデバイスでサインイン…</value>
+  </data>
+  <data name="Proxy_Optional" xml:space="preserve">
+    <value>任意</value>
   </data>
   <data name="Shortcut_Albums" xml:space="preserve">
     <value>アルバム</value>

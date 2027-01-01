@@ -787,6 +787,26 @@
                         </Grid>
                     </Border>
 
+                    <!-- Language (ADR-0055): a globe and the word in English beside the app's own, for who cannot read the rest. It counts from the next start. -->
+                    <Border x:Name="LanguageGroup" Style="{StaticResource SettingsGroup}">
+                        <StackPanel Spacing="12">
+                            <controls:SettingRow>
+                                <StackPanel VerticalAlignment="Center" Spacing="2">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <controls:StrokeIcon VerticalAlignment="Center" Data="{StaticResource IconGlobe}" Foreground="{ThemeResource JfInk70}" Size="20" />
+                                        <TextBlock x:Uid="Appearance_Language" VerticalAlignment="Center" Style="{StaticResource CardHeading}" Text="Language" />
+                                    </StackPanel>
+                                    <TextBlock x:Uid="Appearance_LanguageHint" Style="{StaticResource JfSecondaryBodyText}" Text="The language Jellyfesh is shown in." TextWrapping="Wrap" />
+                                </StackPanel>
+                                <ComboBox x:Uid="Appearance_LanguageChoice" VerticalAlignment="Center" AutomationProperties.Name="Language" ItemsSource="{x:Bind ViewModel.Language.Names}" SelectedIndex="{x:Bind ViewModel.Language.Index, Mode=TwoWay}" />
+                            </controls:SettingRow>
+                            <controls:SettingRow x:Name="RestartRow" Visibility="{x:Bind shell:Bind.Visible(ViewModel.Language.NeedsRestart), Mode=OneWay}">
+                                <TextBlock x:Uid="Appearance_LanguageRestart" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" Style="{StaticResource JfSecondaryBodyText}" Text="Jellyfesh changes its language when it starts again." TextWrapping="Wrap" />
+                                <Button x:Uid="Appearance_RestartNow" VerticalAlignment="Center" Command="{x:Bind ViewModel.Language.RestartCommand}" Content="Restart Now" Style="{StaticResource JfSmallPillStyle}" />
+                            </controls:SettingRow>
+                        </StackPanel>
+                    </Border>
+
                     <!-- Customize…: a card that opens Settings › Extensions, where Customize's settings are (a Pro badge while Pro is inactive). -->
                     <Button
                         Command="{x:Bind ViewModel.OpenCustomizeCommand}"
@@ -1415,6 +1435,61 @@
                                 <TextBlock x:Uid="Sources_CommunityHint" Style="{StaticResource JfSecondaryBodyText}" Text="Official sources are signed by Jellyfesh. Unofficial plugins use services without their permission and are off unless you allow them." />
                             </StackPanel>
                             <controls:SwitchRow x:Uid="Sources_AllowCommunity" Label="Allow Unofficial Plugins" IsOn="{x:Bind ViewModel.AllowCommunity, Mode=TwoWay}" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Proxy (docs/proxy.md): System, None, or Custom with its address, name and password, which go to the core when a field is left. -->
+                    <Border x:Name="ProxyGroup" Style="{StaticResource SettingsGroup}">
+                        <StackPanel Spacing="12">
+                            <controls:SettingRow>
+                                <StackPanel VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock x:Uid="Proxy_Heading" Style="{StaticResource CardHeading}" Text="Proxy" />
+                                    <TextBlock x:Uid="Proxy_Hint" Style="{StaticResource JfSecondaryBodyText}" Text="How Jellyfesh reaches the internet. Servers on your local network are always reached directly." TextWrapping="Wrap" />
+                                </StackPanel>
+                                <Border VerticalAlignment="Center" Style="{StaticResource JfSegmentTrackStyle}">
+                                    <StackPanel x:Uid="Proxy_Choice" AutomationProperties.Name="Proxy" Orientation="Horizontal">
+                                        <RadioButton x:Name="ProxySystem" x:Uid="Proxy_System" Checked="OnProxyModeChecked" Content="System" GroupName="ProxyMode" Style="{StaticResource JfSegmentStyle}" />
+                                        <RadioButton x:Name="ProxyNone" x:Uid="Proxy_None" Checked="OnProxyModeChecked" Content="None" GroupName="ProxyMode" Style="{StaticResource JfSegmentStyle}" />
+                                        <RadioButton x:Name="ProxyCustom" x:Uid="Proxy_Custom" Checked="OnProxyModeChecked" Content="Custom" GroupName="ProxyMode" Style="{StaticResource JfSegmentStyle}" />
+                                    </StackPanel>
+                                </Border>
+                            </controls:SettingRow>
+                            <StackPanel Spacing="12" Visibility="{x:Bind shell:Bind.Visible(ViewModel.Proxy.IsCustom), Mode=OneWay}">
+                                <StackPanel Spacing="4">
+                                    <TextBox
+                                        x:Uid="Proxy_Address"
+                                        Header="Address"
+                                        InputScope="Url"
+                                        IsSpellCheckEnabled="False"
+                                        KeyDown="OnProxyKeyDown"
+                                        LostFocus="OnProxyLostFocus"
+                                        PlaceholderText="http://127.0.0.1:7890"
+                                        Text="{x:Bind ViewModel.Proxy.Address, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock x:Uid="Proxy_AddressWrong" AutomationProperties.LiveSetting="Polite" Foreground="{ThemeResource JfDanger}" Style="{StaticResource JfSecondaryBodyText}" Text="Not a proxy address. Enter one like http://127.0.0.1:7890 or socks5://127.0.0.1:1080." TextWrapping="Wrap" Visibility="{x:Bind shell:Bind.Visible(ViewModel.Proxy.AddressIsWrong), Mode=OneWay}" />
+                                </StackPanel>
+                                <Grid ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox
+                                        x:Uid="Proxy_Name"
+                                        Header="User Name"
+                                        IsSpellCheckEnabled="False"
+                                        KeyDown="OnProxyKeyDown"
+                                        LostFocus="OnProxyLostFocus"
+                                        PlaceholderText="Optional"
+                                        Text="{x:Bind ViewModel.Proxy.Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                    <PasswordBox
+                                        x:Uid="Proxy_Password"
+                                        Grid.Column="1"
+                                        Header="Password"
+                                        KeyDown="OnProxyPasswordKeyDown"
+                                        LostFocus="OnProxyLostFocus"
+                                        Password="{x:Bind ViewModel.Proxy.Password, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                        PlaceholderText="{x:Bind ViewModel.Proxy.PasswordHint, Mode=OneWay}" />
+                                </Grid>
+                            </StackPanel>
                         </StackPanel>
                     </Border>
                 </StackPanel>

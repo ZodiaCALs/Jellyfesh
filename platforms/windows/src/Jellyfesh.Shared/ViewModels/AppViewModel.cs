@@ -86,7 +86,11 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
     {
         var hub = new CoreHub(core, ui);
         var ticker = new PlaybackTicker(time.CreateClock(), clock, timer);
-        Services = new ShellServices(hub, ui, localizer, platform, time, ticker) { Device = device ?? new DevicePreferences(null) };
+        device ??= new DevicePreferences(null);
+        Services = new ShellServices(hub, ui, localizer, platform, time, ticker) { Device = device, LanguageAtStart = AppLanguages.Chosen(device) };
+
+        // Before the first snapshot is read: the plugins' names in it, and what sources say, come in the app's language.
+        core.SetLanguage(localizer.LanguageTag());
         Player = new PlayerViewModel(Services);
         Queue = new QueueViewModel(Services);
         Radio = new RadioViewModel(Services);

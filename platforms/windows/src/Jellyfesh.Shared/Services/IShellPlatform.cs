@@ -36,6 +36,9 @@ public interface IShellPlatform
     /// <summary>Asks for one line of text (a playlist name), or null when cancelled.</summary>
     Task<string?> PromptTextAsync(string title, string initial, string primary);
 
+    /// <summary>Restart Now (Settings › Appearance › Language): closes Jellyfesh as ever and opens it again where it was.</summary>
+    void Restart();
+
     /// <summary>Shows the Download sheet (ADR-0041) over <paramref name="sheet"/>; true for its Download.</summary>
     Task<bool> ShowDownloadSheetAsync(ViewModels.DownloadSheetViewModel sheet);
 }

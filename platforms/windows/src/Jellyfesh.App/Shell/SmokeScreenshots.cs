@@ -67,18 +67,8 @@ internal sealed class SmokeScreenshots
     /// <summary>A run for the words of another language: the pages, Settings, the layouts and the dialogs, whose rows and buttons its words must fit.</summary>
     public bool ForWords => Language is not null;
 
-    private static string? Language => Startup.SmokeTest && Environment.GetEnvironmentVariable(LanguageVariable) is { Length: > 0 } language ? language : null;
-
-    /// <summary>Before XAML starts: the app's strings and .NET's dates and numbers in the language the run asks for.</summary>
-    public static void UseLanguage()
-    {
-        if (Language is { } language)
-        {
-            Microsoft.Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride = language;
-            CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(language);
-            CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(language);
-        }
-    }
+    /// <summary>The language the run asks for (<see cref="LanguageVariable"/>), instead of the one chosen on this device.</summary>
+    public static string? Language => Startup.Options is { SmokeTest: true, Restarted: null } && Environment.GetEnvironmentVariable(LanguageVariable) is { Length: > 0 } language ? language : null;
 
     /// <summary>Adds the sample music to the library and waits until the scan has found it.</summary>
     public async Task LoadSampleMusicAsync()

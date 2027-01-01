@@ -57,6 +57,7 @@ internal static unsafe partial class Win32
     [LibraryImport("ole32.dll")]
     public static partial int CoCreateInstance(in Guid clsid, nint outer, uint context, in Guid iid, out nint instance);
 
+    public const int SW_MAXIMIZE = 3;
     public const int SW_RESTORE = 9;
 
     // Desktop Lyrics: a layered window with WS_EX_TRANSPARENT lets clicks through (Window Features,
@@ -121,6 +122,24 @@ internal static unsafe partial class Win32
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool GetWindowRect(nint hWnd, out Bounds bounds);
+
+    /// <summary>WINDOWPLACEMENT: where a window stands, and where it goes back to from the whole screen.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public struct Placement
+    {
+        public int Length;
+        public int Flags;
+        public int Shown;
+        public Point Minimised;
+        public Point Maximised;
+
+        /// <summary>From the work area's corner, not the screen's.</summary>
+        public Bounds Normal;
+    }
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool GetWindowPlacement(nint hWnd, ref Placement placement);
 
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]

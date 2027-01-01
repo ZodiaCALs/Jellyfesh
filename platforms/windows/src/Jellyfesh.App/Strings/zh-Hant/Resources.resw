@@ -122,6 +122,9 @@
   <data name="Key_Space" xml:space="preserve">
     <value>空格</value>
   </data>
+  <data name="Language_System" xml:space="preserve">
+    <value>系統</value>
+  </data>
   <data name="MiniPlayer_Bar" xml:space="preserve">
     <value>橫條</value>
   </data>
@@ -380,6 +383,18 @@
   <data name="Appearance_IconLimits.Text" xml:space="preserve">
     <value>「自動」在淺色外觀使用「冰」，在深色外觀使用「鋼」。釘選到工作列的圖示可能要等檔案總管重新整理後才會更新。</value>
   </data>
+  <data name="Appearance_Language.Text" xml:space="preserve">
+    <value>語言 · Language</value>
+  </data>
+  <data name="Appearance_LanguageChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>語言</value>
+  </data>
+  <data name="Appearance_LanguageHint.Text" xml:space="preserve">
+    <value>Jellyfesh 顯示所用的語言。</value>
+  </data>
+  <data name="Appearance_LanguageRestart.Text" xml:space="preserve">
+    <value>重新啟動 Jellyfesh 後，語言才會變更。</value>
+  </data>
   <data name="Appearance_Layout.Text" xml:space="preserve">
     <value>版面配置</value>
   </data>
@@ -514,6 +529,9 @@
   </data>
   <data name="Appearance_ReduceEffects.Hint" xml:space="preserve">
     <value>以純色表面取代玻璃效果，以短暫的淡入淡出取代移動。</value>
+  </data>
+  <data name="Appearance_RestartNow.Content" xml:space="preserve">
+    <value>立即重新啟動</value>
   </data>
   <data name="Appearance_Romanization.Label" xml:space="preserve">
     <value>顯示羅馬拼音</value>
@@ -1594,6 +1612,39 @@
   <data name="Pro_SignInDevice.Content" xml:space="preserve">
     <value>在此裝置上登入…</value>
   </data>
+  <data name="Proxy_Address.Header" xml:space="preserve">
+    <value>位址</value>
+  </data>
+  <data name="Proxy_AddressWrong.Text" xml:space="preserve">
+    <value>這不是代理伺服器位址。請輸入類似 http://127.0.0.1:7890 或 socks5://127.0.0.1:1080 的位址。</value>
+  </data>
+  <data name="Proxy_Choice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>代理伺服器</value>
+  </data>
+  <data name="Proxy_Custom.Content" xml:space="preserve">
+    <value>自訂</value>
+  </data>
+  <data name="Proxy_Heading.Text" xml:space="preserve">
+    <value>代理伺服器</value>
+  </data>
+  <data name="Proxy_Hint.Text" xml:space="preserve">
+    <value>Jellyfesh 連上網際網路的方式。區域網路中的伺服器一律直接連線。</value>
+  </data>
+  <data name="Proxy_Name.Header" xml:space="preserve">
+    <value>使用者名稱</value>
+  </data>
+  <data name="Proxy_Name.PlaceholderText" xml:space="preserve">
+    <value>選填</value>
+  </data>
+  <data name="Proxy_None.Content" xml:space="preserve">
+    <value>無</value>
+  </data>
+  <data name="Proxy_Password.Header" xml:space="preserve">
+    <value>密碼</value>
+  </data>
+  <data name="Proxy_System.Content" xml:space="preserve">
+    <value>系統</value>
+  </data>
   <data name="Shortcut_Cancel.Content" xml:space="preserve">
     <value>取消</value>
   </data>
@@ -1689,6 +1740,9 @@
   </data>
   <data name="Pro_SignInDeviceLabel" xml:space="preserve">
     <value>在此裝置上登入…</value>
+  </data>
+  <data name="Proxy_Optional" xml:space="preserve">
+    <value>選填</value>
   </data>
   <data name="Shortcut_Albums" xml:space="preserve">
     <value>專輯</value>

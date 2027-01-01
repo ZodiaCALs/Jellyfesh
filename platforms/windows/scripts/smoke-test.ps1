@@ -17,7 +17,8 @@ Two runs, three with -SampleMusic:
      opens Now Playing, for the times (docs/windows.md, "How quickly it starts");
   2. from a copy of the app in a folder whose path has spaces, an ampersand and non-ASCII characters, with
      the data, cache and log folders on such paths too, as for a person whose Windows user name is not
-     ASCII; with -Screenshots in Japanese (JF_SMOKE_LANGUAGE), with pictures of what its words must fit.
+     ASCII; with -Screenshots in Japanese (JF_SMOKE_LANGUAGE), with pictures of what its words must fit,
+     and with Restart Now at its end, after which the app must come back in Traditional Chinese.
 
 With -Screenshots a last start is a person's first one, without --smoke-test: the opening animation plays
 over the window and the welcome guide opens by itself, which the smoke test plays and opens as steps of its
@@ -217,6 +218,29 @@ function Save-Screen {
     $picture.Dispose()
 }
 
+# The run in Japanese ends with Restart Now (Settings, Appearance, Language), so another Jellyfesh goes on in the
+# same log: it says in which language it came back and ends by itself.
+function Wait-Restart {
+    param([Parameter(Mandatory)] [string] $Log)
+
+    Write-Host '== Restart Now, in another language' -ForegroundColor Cyan
+    $since = [Diagnostics.Stopwatch]::StartNew()
+    do {
+        Start-Sleep -Seconds 2
+        $running = @(Get-Process -Name Jellyfesh, RestartAgent -ErrorAction SilentlyContinue)
+    } while ($running.Count -gt 0 -and $since.Elapsed.TotalSeconds -lt 180)
+    $lines = @(Get-Content -LiteralPath $Log -Encoding utf8)
+    $from = ($lines | Select-String -SimpleMatch 'starting again:' | Select-Object -Last 1).LineNumber
+    $ok = $running.Count -eq 0 -and @($lines -match 'smoke test: started again, in ').Count -eq 1
+    if ($from) { $lines[($from - 1)..($lines.Count - 1)] | ForEach-Object { Write-Host "   $_" } }
+    if (-not $ok) {
+        $running | ForEach-Object { $_.Kill() }
+        Write-Host '::error title=Windows smoke test::Jellyfesh did not come back from Restart Now; see the log above'
+    }
+
+    return $ok
+}
+
 # How many processes of the browsers on CI's machine run.
 function Get-Browsers {
     return @(Get-Process -Name msedge, chrome, firefox -ErrorAction SilentlyContinue).Count
@@ -386,6 +410,7 @@ if (-not $InPlaceOnly) {
         Set-ItemProperty -Path $accessibility -Name TextScaleFactor -Value 130 -Type DWord
     }
     $results += Invoke-SmokeRun -Name 'non-ASCII path' -Folder $copy -Log (Join-Path $folders 'logs\app.log') -Environment $second -Timeout $firstTimeout
+    if ($Screenshots -and $results[-1]) { $results += Wait-Restart -Log (Join-Path $folders 'logs\app.log') }
     if ($larger) { Remove-ItemProperty -Path $accessibility -Name TextScaleFactor }
 }
 
