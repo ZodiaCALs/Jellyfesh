@@ -20,8 +20,13 @@ pub const KEY_SECRET: &str = "api-key";
 /// How a call failed, before it becomes a [`PluginError`].
 #[derive(Debug, Clone, PartialEq)]
 pub enum Failure {
-    /// HTTP 401 or 403: the key is missing, wrong or revoked.
+    /// The API does not take the key: HTTP 401, or 403 with an answer of its
+    /// own. It is missing, wrong or revoked.
     Key,
+    /// HTTP 403 without one: something in front of the API turned the request
+    /// away, as it does with networks or countries it does not serve, before
+    /// anyone looked at the key.
+    Refused,
     /// HTTP 429.
     RateLimited,
     /// The request did not get an answer.
@@ -30,10 +35,15 @@ pub enum Failure {
     Service(String),
 }
 
+/// What [`Failure::Refused`] says.
+pub const REFUSED: &str = "QQ Music turned the request away before it looked at the key (HTTP 403). It may not serve \
+     this network or country. Try another network, without a VPN or proxy if you use one.";
+
 impl From<Failure> for PluginError {
     fn from(failure: Failure) -> PluginError {
         match failure {
             Failure::Key => PluginError::AuthRequired,
+            Failure::Refused => PluginError::service(REFUSED),
             Failure::RateLimited => PluginError::RateLimited,
             Failure::Network(text) => PluginError::Network(text),
             Failure::Service(text) => PluginError::Service(text),
@@ -63,28 +73,31 @@ pub fn call_with<T: DeserializeOwned>(
         other => Failure::Network(format!("{other:?}")),
     })?;
     let value = check(response.status, &response.body)?;
-    serde_json::from_value(value)
-        .map_err(|e| Failure::Service(format!("QQ Music answered something unexpected: {e}")))
+    serde_json::from_value(value).map_err(|e| unexpected(&e))
+}
+
+fn unexpected(why: &serde_json::Error) -> Failure {
+    Failure::Service(format!("QQ Music answered something unexpected: {why}"))
 }
 
 /// Checks the HTTP status and the `ret`/`sub_ret` codes of an answer.
 pub fn check(status: u16, body: &[u8]) -> Result<Value, Failure> {
     match status {
         200..=299 => {}
-        401 | 403 => return Err(Failure::Key),
+        401 => return Err(Failure::Key),
+        403 => {
+            let answered = serde_json::from_slice::<Value>(body).is_ok_and(|answer| answer.is_object());
+            return Err(if answered { Failure::Key } else { Failure::Refused });
+        }
         429 => return Err(Failure::RateLimited),
         _ => {}
     }
     let value: Value = match serde_json::from_slice(body) {
         Ok(value) => value,
         Err(_) if !(200..=299).contains(&status) => {
-            return Err(Failure::Service(format!("QQ Music answered HTTP {status}")));
+            return Err(Failure::Service(format!("QQ Music answered HTTP {status}.")));
         }
-        Err(e) => {
-            return Err(Failure::Service(format!(
-                "QQ Music answered something unexpected: {e}"
-            )));
-        }
+        Err(e) => return Err(unexpected(&e)),
     };
     let code = |name: &str| value.get(name).and_then(Value::as_i64).unwrap_or(0);
     let (ret, sub_ret) = (code("ret"), code("sub_ret"));
@@ -97,9 +110,10 @@ pub fn check(status: u16, body: &[u8]) -> Result<Value, Failure> {
             .map(str::to_owned)
             .unwrap_or_else(|| {
                 if (200..=299).contains(&status) {
-                    format!("QQ Music answered error {ret}/{sub_ret}")
+                    let code = format!("{ret}/{sub_ret}");
+                    format!("QQ Music answered error {code}.")
                 } else {
-                    format!("QQ Music answered HTTP {status}")
+                    format!("QQ Music answered HTTP {status}.")
                 }
             });
         return Err(Failure::Service(message));
@@ -147,14 +161,18 @@ mod tests {
         );
         assert_eq!(
             check(200, br#"{"ret":0,"sub_ret":7,"msg":" "}"#),
-            Err(Failure::Service("QQ Music answered error 0/7".into()))
+            Err(Failure::Service("QQ Music answered error 0/7.".into()))
         );
         assert_eq!(check(401, b"{}"), Err(Failure::Key));
-        assert_eq!(check(403, b"denied"), Err(Failure::Key));
+        // 403 is about the key only when the API itself says so.
+        assert_eq!(check(403, br#"{"ret":403,"msg":"forbidden"}"#), Err(Failure::Key));
+        for turned_away in [&b"denied"[..], b"<html>403 Forbidden</html>", b""] {
+            assert_eq!(check(403, turned_away), Err(Failure::Refused));
+        }
         assert_eq!(check(429, b""), Err(Failure::RateLimited));
         assert_eq!(
             check(502, b"<html>bad gateway</html>"),
-            Err(Failure::Service("QQ Music answered HTTP 502".into()))
+            Err(Failure::Service("QQ Music answered HTTP 502.".into()))
         );
         assert!(matches!(check(200, b"not json"), Err(Failure::Service(_))));
     }
