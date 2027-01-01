@@ -1582,10 +1582,10 @@ fn make(runtime: &Runtime, plugin: &Arc<Plugin>, job: MakeJob) -> Result<Made, C
     if job.cancel.load(Ordering::Relaxed) {
         return Err(CallError::Cancelled);
     }
-    // Recognition in the host may outlast the deadline without the plugin's
-    // code running into it; the answer is late all the same (no strike: the
-    // time was the host's).
-    if started.elapsed() > runtime.limits.make_wall {
+    // Its requests may outlast the deadline without the plugin's code running
+    // into it; the answer is late all the same. The time the app's recogniser
+    // took is not the plugin's.
+    if started.elapsed() > runtime.limits.make_wall + instance.store.data().call.given {
         return Err(CallError::Timeout);
     }
     let made = answer.map_err(|e| CallError::Plugin(e.into()))?;

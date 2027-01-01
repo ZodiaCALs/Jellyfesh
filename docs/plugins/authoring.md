@@ -273,11 +273,11 @@ lyrics to time (when it has them) and a **track handle** for this call only:
   `engine` names the engine as the plan does.
 
 `make_lyrics` runs in an instance of its own, so your other calls go on
-meanwhile, under its own limits: 30 minutes of wall-clock time, 10 s of
-plugin CPU (time inside `audio`, `speech` and `http` does not count) and
-128 MiB of memory. The person may cancel it: imports then answer
-`cancelled` and your code is stopped at the next tick. Track handles mean
-nothing outside their call.
+meanwhile, under its own limits: 30 minutes of wall-clock time (the app's
+own recognition does not count), 10 s of plugin CPU (time inside `audio`,
+`speech` and `http` does not count) and 128 MiB of memory. The person may
+cancel it: imports then answer `cancelled` and your code is stopped at the
+next tick. Track handles mean nothing outside their call.
 
 **The look** (`appearance`): return an `appearance-look` (SDK `Look`) with
 `None` for everything at its default; the host clamps numbers to their
