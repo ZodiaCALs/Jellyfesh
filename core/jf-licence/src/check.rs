@@ -41,6 +41,11 @@
 //!   once (the caller uses the same list, or asks the server).
 //! * A list older than the newest one read (a cached copy) counts as not
 //!   reached.
+//!
+//! A device signed in to an account (ADR-0057) has rules of its own beside
+//! these, in [`account`]. It may keep a code too: the two are checked apart.
+
+pub mod account;
 
 use serde::{Deserialize, Serialize};
 
@@ -119,6 +124,10 @@ pub struct Kept {
     /// The Pro server the newest list read names (ADR-0054 §1).
     #[serde(default)]
     pub server: Option<KeptServer>,
+    /// The account this device is signed in to, and the last answer about it
+    /// (ADR-0057).
+    #[serde(default)]
+    pub account: Option<account::KeptAccount>,
     /// The Pro server built into the app, which holds while no list names
     /// one: the caller sets it, and it is not kept.
     #[serde(skip)]
@@ -156,6 +165,7 @@ impl Default for Kept {
             switch_read_ms: None,
             device_id: None,
             server: None,
+            account: None,
             built_in: None,
         }
     }
@@ -327,33 +337,38 @@ pub fn network_back(kept: &Kept) -> Plan {
 /// code's expiry, or the moment this device must be signed in.
 pub fn next_wake(kept: &Kept, now_ms: i64) -> Option<i64> {
     let code = kept.code.as_ref()?;
-    let retry = (network_back(kept) == Plan::Check).then(|| {
-        let retry = code
-            .attempt_ms
-            .filter(|&at| at <= now_ms)
-            .map_or(now_ms, |at| at.saturating_add(RETRY_MS));
-        let grace_end = code.checked_ms.saturating_add(GRACE_MS);
-        if grace_end > now_ms {
-            retry.min(grace_end)
-        } else {
-            retry
-        }
-    });
+    let retry =
+        (network_back(kept) == Plan::Check).then(|| retry_at(code.attempt_ms, code.checked_ms, now_ms));
     let works = !code.removed && !code.signed_out && !code.expired;
     let expiry = code.expires_ms.filter(|&at| at > now_ms && works);
     let sign_in = code.sign_in_by_ms.filter(|&at| at > now_ms && works);
     [retry, expiry, sign_in].into_iter().flatten().min()
 }
 
+/// When to look again after a check tried at `attempt_ms` failed: at its next
+/// retry, or sooner when the grace period after the last successful check
+/// (`checked_ms`) ends before it.
+fn retry_at(attempt_ms: Option<i64>, checked_ms: i64, now_ms: i64) -> i64 {
+    let retry = attempt_ms
+        .filter(|&at| at <= now_ms)
+        .map_or(now_ms, |at| at.saturating_add(RETRY_MS));
+    let grace_end = checked_ms.saturating_add(GRACE_MS);
+    if grace_end > now_ms {
+        retry.min(grace_end)
+    } else {
+        retry
+    }
+}
+
+/// Whether a check that failed when it was tried at `attempt_ms` is due again.
+fn retry_due(attempt_ms: Option<i64>, now_ms: i64) -> bool {
+    attempt_ms.is_none_or(|at| now_ms < at || now_ms.saturating_sub(at) >= RETRY_MS)
+}
+
 /// At a wake ([`next_wake`]): check again when a retry is due.
 pub fn at_wake(kept: &Kept, now_ms: i64) -> Plan {
     match &kept.code {
-        Some(code) if network_back(kept) == Plan::Check => {
-            let due = code
-                .attempt_ms
-                .is_none_or(|at| now_ms < at || now_ms.saturating_sub(at) >= RETRY_MS);
-            if due { Plan::Check } else { Plan::Nothing }
-        }
+        Some(code) if network_back(kept) == Plan::Check && retry_due(code.attempt_ms, now_ms) => Plan::Check,
         _ => Plan::Nothing,
     }
 }
@@ -381,15 +396,21 @@ fn take_list(kept: &mut Kept, list: &List) {
 /// The answer itself counts whatever its list's age: it is fresh, made for
 /// this request, and the server is where sign-ins are decided.
 fn take_answer_switch(kept: &mut Kept, answer: &Answer) {
-    if kept.newest_list_ms.is_none_or(|newest| answer.list_ms >= newest) {
-        kept.newest_list_ms = Some(answer.list_ms);
-        kept.check_at_launch = answer.check_at_launch;
+    take_switch(kept, answer.check_at_launch, answer.list_ms);
+}
+
+/// [`take_answer_switch`] with what the answer says of the switch and its list.
+fn take_switch(kept: &mut Kept, check_at_launch: bool, list_ms: i64) {
+    if kept.newest_list_ms.is_none_or(|newest| list_ms >= newest) {
+        kept.newest_list_ms = Some(list_ms);
+        kept.check_at_launch = check_at_launch;
     }
 }
 
 /// After a list was read: whether this device is still signed in with the
 /// server there is now, and when it must be.
 fn settle_sign_in(kept: &mut Kept, now_ms: i64) {
+    account::settle(kept, now_ms);
     let server = server(kept);
     let checks = kept.check_at_launch;
     let Some(code) = kept.code.as_mut() else { return };
@@ -542,7 +563,8 @@ fn check(kept: &mut Kept, fetched: Fetched<'_>, now_ms: i64) {
                     code.expires_ms = answer.expires_ms.or(code.expires_ms);
                 }
                 Verdict::NotListed => code.removed = true,
-                Verdict::SignedOut | Verdict::Unknown | Verdict::Limit | Verdict::Left => {
+                // (No Pro is said about accounts only.)
+                Verdict::SignedOut | Verdict::Unknown | Verdict::Limit | Verdict::Left | Verdict::NoPro => {
                     code.signed_out = true;
                     code.signed_in = false;
                 }
@@ -572,6 +594,9 @@ pub enum EntryError {
     Limit,
     /// The code's expiry has passed: "This code has expired."
     Expired,
+    /// While this device is signed in to an account whose Pro works: the code
+    /// is joined to another account.
+    Taken,
 }
 
 impl From<Problem> for EntryError {
@@ -592,7 +617,9 @@ fn signed_in(answer: &Answer) -> Result<(), EntryError> {
         Verdict::Expired => Err(EntryError::Expired),
         Verdict::NotListed => Err(EntryError::NotListed),
         // Not answers to a sign-in.
-        Verdict::SignedOut | Verdict::Unknown | Verdict::Left => Err(EntryError::Unavailable),
+        Verdict::SignedOut | Verdict::Unknown | Verdict::Left | Verdict::NoPro => {
+            Err(EntryError::Unavailable)
+        }
     }
 }
 

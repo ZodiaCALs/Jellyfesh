@@ -487,6 +487,9 @@ pub fn commands() -> Vec<jf::Command> {
             plugin: "org.jellyfesh.ai-lyrics".into(),
             origin: "https://api.example.com".into(),
         },
+        ChooseSpeechModel {
+            id: "small-q5_1".into(),
+        },
         DownloadSpeechModel { id: "base".into() },
         CancelSpeechModelDownload { id: "base".into() },
         DeleteSpeechModel { id: "tiny".into() },
@@ -500,6 +503,41 @@ pub fn commands() -> Vec<jf::Command> {
         CheckCode,
         SignInDevice,
         PutOffSignIn,
+        LookForAccounts,
+        SignInAccount {
+            name: "Taro".into(),
+            password: "an invented password".into(),
+            instead_of: None,
+        },
+        SignInAccount {
+            name: "Taro".into(),
+            password: "an invented password".into(),
+            instead_of: Some("fedcba9876543210fedcba9876543210".into()),
+        },
+        MakeAccount {
+            name: "山田太郎".into(),
+            password: "an invented password".into(),
+            code: Some("INVNT-EDTST-C0DE0-00000".into()),
+        },
+        MakeAccount {
+            name: "Taro".into(),
+            password: "an invented password".into(),
+            code: None,
+        },
+        LeaveAccount,
+        ChangeAccountPassword {
+            current: "an invented password".into(),
+            new: "another invented one".into(),
+        },
+        LoadAccountDevices,
+        SignOutAccountDevices {
+            device: Some("fedcba9876543210fedcba9876543210".into()),
+        },
+        SignOutAccountDevices { device: None },
+        DeleteAccount {
+            password: "an invented password".into(),
+        },
+        ForgetAccountError,
         CheckForUpdates,
         Discover {
             source: "library".into(),
@@ -628,6 +666,9 @@ pub fn commands() -> Vec<jf::Command> {
                 },
             ],
         },
+        ChooseTextModel {
+            id: "granite-107m-multilingual".into(),
+        },
         DownloadTextModel {
             id: "granite-107m-multilingual".into(),
         },
@@ -664,6 +705,12 @@ pub fn ai_sorting() -> jf::AiSortingSnapshot {
         confidence,
     };
     let facet = |by, need| jf::AiSortingFacet { by, need };
+    let model = |id: &str, name: &str, bytes, state| jf::TextModelState {
+        note: Some(jf::ModelNote::Texts),
+        memory_bytes: 50_000_000,
+        languages: 12,
+        ..jf::TextModelState::new(id, name, bytes, state)
+    };
     jf::AiSortingSnapshot {
         version: 4,
         available: true,
@@ -689,30 +736,35 @@ pub fn ai_sorting() -> jf::AiSortingSnapshot {
         ],
         models: vec![
             jf::TextModelState {
-                id: "granite-107m-multilingual".into(),
-                name: "Granite Multilingual".into(),
-                bytes: 73_400_320,
-                state: jf::TextModelStatus::Downloading { fraction: 0.35 },
+                recommended: true,
+                next: true,
+                ..model(
+                    "granite-107m-multilingual",
+                    "Granite Multilingual",
+                    73_400_320,
+                    jf::TextModelStatus::Downloading { fraction: 0.35 },
+                )
             },
             jf::TextModelState {
-                id: "a".into(),
-                name: "A".into(),
-                bytes: 1,
-                state: jf::TextModelStatus::NotDownloaded,
+                kept_bytes: 1,
+                ..model("a", "A", 1, jf::TextModelStatus::NotDownloaded)
             },
             jf::TextModelState {
-                id: "b".into(),
-                name: "B".into(),
-                bytes: 2,
-                state: jf::TextModelStatus::Ready,
+                in_use: true,
+                language: Some("ja".into()),
+                languages: 1,
+                ..model("b", "B", 2, jf::TextModelStatus::Ready)
             },
             jf::TextModelState {
-                id: "c".into(),
-                name: "C".into(),
-                bytes: 3,
-                state: jf::TextModelStatus::Failed {
-                    message: "the download was cut off".into(),
-                },
+                note: None,
+                ..model(
+                    "c",
+                    "C",
+                    3,
+                    jf::TextModelStatus::Failed {
+                        message: "the download was cut off".into(),
+                    },
+                )
             },
         ],
         grouping: Some(Arc::new(jf::Grouping {
@@ -1008,11 +1060,74 @@ pub fn ai_lyrics() -> jf::AiLyricsSnapshot {
         stage,
     };
     let model = |id: &str, name: &str, bytes, state| jf::SpeechModelState {
-        id: id.into(),
-        name: name.into(),
-        bytes,
-        state,
+        memory_bytes: 2 * bytes,
+        languages: 99,
+        ..jf::SpeechModelState::new(id, name, bytes, state)
     };
+    /// Every line a model can have.
+    const NOTES: [jf::ModelNote; 11] = [
+        jf::ModelNote::Quickest,
+        jf::ModelNote::Quick,
+        jf::ModelNote::QuickEnglish,
+        jf::ModelNote::Light,
+        jf::ModelNote::Balanced,
+        jf::ModelNote::Exact,
+        jf::ModelNote::ExactQuick,
+        jf::ModelNote::ExactFull,
+        jf::ModelNote::MostExactLight,
+        jf::ModelNote::MostExact,
+        jf::ModelNote::Texts,
+    ];
+    let mut models = vec![
+        model("tiny", "Tiny", 77_691_713, jf::SpeechModelStatus::NotDownloaded),
+        jf::SpeechModelState {
+            next: true,
+            ..model(
+                "base",
+                "Base",
+                147_951_465,
+                jf::SpeechModelStatus::Downloading { fraction: 0.35 },
+            )
+        },
+        jf::SpeechModelState {
+            languages: 1,
+            language: Some("en".into()),
+            ..model(
+                "base.en",
+                "Base English",
+                147_960_000,
+                jf::SpeechModelStatus::NotDownloaded,
+            )
+        },
+        jf::SpeechModelState {
+            in_use: true,
+            ..model(
+                "small-q5_1",
+                "Small Compact",
+                190_085_487,
+                jf::SpeechModelStatus::Ready,
+            )
+        },
+        jf::SpeechModelState {
+            kept_bytes: 123_456_789,
+            recommended: true,
+            ..model(
+                "large-v3-turbo-q5_0",
+                "Large Turbo Compact",
+                574_041_195,
+                jf::SpeechModelStatus::Failed {
+                    message: "the download was cut off".into(),
+                },
+            )
+        },
+    ];
+    for i in models.len()..NOTES.len() {
+        let id = format!("invented-{i}");
+        models.push(model(&id, &id, 1, jf::SpeechModelStatus::NotDownloaded));
+    }
+    for (model, note) in models.iter_mut().zip(NOTES) {
+        model.note = Some(note);
+    }
     jf::AiLyricsSnapshot {
         version: 3,
         available: true,
@@ -1051,24 +1166,7 @@ pub fn ai_lyrics() -> jf::AiLyricsSnapshot {
                 ..job(8, jf::LyricsJobStage::Cancelled)
             },
         ],
-        models: vec![
-            model("tiny", "Tiny", 77_691_713, jf::SpeechModelStatus::NotDownloaded),
-            model(
-                "base",
-                "Base",
-                147_951_465,
-                jf::SpeechModelStatus::Downloading { fraction: 0.35 },
-            ),
-            model("small", "Small", 487_601_967, jf::SpeechModelStatus::Ready),
-            model(
-                "large-v3-turbo-q5_0",
-                "Large Turbo",
-                574_041_195,
-                jf::SpeechModelStatus::Failed {
-                    message: "the download was cut off".into(),
-                },
-            ),
-        ],
+        models,
         consents: vec![jf::AudioConsent {
             plugin: "org.jellyfesh.ai-lyrics".into(),
             origin: "https://api.example.com".into(),
@@ -1279,7 +1377,56 @@ pub fn pro() -> jf::ProSnapshot {
         devices_in_use: None,
         signs_in: false,
         sign_in: None,
+        accounts: true,
+        account: None,
+        account_task: None,
+        account_error: None,
+        account_wait_ms: None,
+        account_devices: None,
+        sign_up: None,
     }
+}
+
+/// An account whose Pro comes from a code, until 2027-01-07 (ADR-0057).
+pub fn account(state: jf::AccountState) -> jf::ProAccount {
+    jf::ProAccount {
+        name: "Taro".into(),
+        state,
+        checked_at_ms: 1_796_688_000_000,
+        until_ms: None,
+        problem: None,
+        expires_ms: Some(1_799_280_000_000),
+        devices: 2,
+        limit: Some(3),
+        from_code: true,
+        temporary_password: false,
+    }
+}
+
+/// The devices of [`account`], this one first.
+pub fn account_devices() -> Vec<jf::AccountDevice> {
+    vec![
+        jf::AccountDevice {
+            id: "0123456789abcdef0123456789abcdef".into(),
+            platform: "windows".into(),
+            os: "Windows 11 (10.0.26100)".into(),
+            model: "Surface Laptop 7".into(),
+            app: "0.2.0".into(),
+            first_ms: 1_796_601_600_000,
+            last_ms: 1_796_688_000_000,
+            this_device: true,
+        },
+        jf::AccountDevice {
+            id: "fedcba9876543210fedcba9876543210".into(),
+            platform: "android".into(),
+            os: "Android 15".into(),
+            model: "小米平板 6".into(),
+            app: "0.2.0".into(),
+            first_ms: 1_794_960_000_000,
+            last_ms: 1_796_684_400_000,
+            this_device: false,
+        },
+    ]
 }
 
 /// The offer to sign this device in, seen for the first time (ADR-0054).
@@ -2405,6 +2552,68 @@ pub fn events() -> Vec<jf::Event> {
                 code_needed: true,
                 ..sign_in()
             }),
+            ..pro()
+        })),
+        // Accounts (ADR-0057): signed in, with the devices loaded and one being signed out; at the
+        // account's limit, where one of its devices has to go; with a code kept beside an account
+        // without Pro; unchecked; and signed out after too many tries.
+        Pro(Arc::new(jf::ProSnapshot {
+            source: jf::ProSource::Account { name: "Taro".into() },
+            code: None,
+            code_error: None,
+            signs_in: true,
+            account: Some(account(jf::AccountState::On)),
+            account_task: Some(jf::AccountTask::SigningOut),
+            account_devices: Some(account_devices()),
+            sign_up: Some(jf::SignUp::WithCode),
+            ..pro()
+        })),
+        Pro(Arc::new(jf::ProSnapshot {
+            active: false,
+            source: jf::ProSource::None,
+            code: None,
+            code_error: None,
+            signs_in: true,
+            account_error: Some(jf::AccountError::Limit),
+            account_devices: Some(account_devices()[1..].to_vec()),
+            sign_up: Some(jf::SignUp::Open),
+            ..pro()
+        })),
+        Pro(Arc::new(jf::ProSnapshot {
+            code_error: Some(jf::CodeError::Taken),
+            signs_in: true,
+            account: Some(jf::ProAccount {
+                expires_ms: None,
+                limit: None,
+                from_code: false,
+                temporary_password: true,
+                problem: Some(jf::CodeProblem::Offline),
+                ..account(jf::AccountState::NoPro)
+            }),
+            ..pro()
+        })),
+        Pro(Arc::new(jf::ProSnapshot {
+            source: jf::ProSource::Account { name: "Taro".into() },
+            code: None,
+            code_error: None,
+            signs_in: true,
+            account: Some(jf::ProAccount {
+                until_ms: Some(1_797_897_600_000),
+                problem: Some(jf::CodeProblem::Unavailable),
+                ..account(jf::AccountState::Unchecked)
+            }),
+            ..pro()
+        })),
+        Pro(Arc::new(jf::ProSnapshot {
+            active: false,
+            source: jf::ProSource::None,
+            code: None,
+            code_error: None,
+            signs_in: true,
+            account: Some(account(jf::AccountState::SignedOut)),
+            account_error: Some(jf::AccountError::TooManyTries),
+            account_wait_ms: Some(540_000),
+            sign_up: Some(jf::SignUp::Closed),
             ..pro()
         })),
         Update(Arc::new(update())),

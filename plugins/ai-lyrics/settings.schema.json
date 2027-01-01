@@ -17,14 +17,9 @@
     },
     "model": {
       "type": "string",
+      "format": "speech-model",
       "title": "Model",
       "description": "Larger models recognise singing better and take longer. The model is downloaded once, when you ask for it.",
-      "oneOf": [
-        { "const": "tiny", "title": "Tiny" },
-        { "const": "base", "title": "Base" },
-        { "const": "small", "title": "Small" },
-        { "const": "large-v3-turbo-q5_0", "title": "Large Turbo" }
-      ],
       "default": "base",
       "x-jf-group": "On This Device"
     },

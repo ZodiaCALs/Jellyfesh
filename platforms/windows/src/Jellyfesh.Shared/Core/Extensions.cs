@@ -88,8 +88,47 @@ public abstract record SpeechModelStatus
     public sealed record Failed(string Message) : SpeechModelStatus;
 }
 
-/// <summary>An on-device speech model ("Base · 142 MB").</summary>
-public sealed record SpeechModel(string Id, string Name, ulong Bytes, SpeechModelStatus State);
+/// <summary>What an on-device model is good at: each has its line in On-Device Models (docs/models.md).</summary>
+public enum ModelNote
+{
+    Quickest,
+    Quick,
+    QuickEnglish,
+    Light,
+    Balanced,
+    Exact,
+    ExactQuick,
+    ExactFull,
+    MostExactLight,
+    MostExact,
+    Texts,
+}
+
+/// <summary>What On-Device Models says of a model beside its name, its size and its download (docs/models.md):
+/// of a speech model and a text model alike.</summary>
+/// <param name="KeptBytes">What an interrupted download left: the next one goes on from there, Delete… removes it.</param>
+/// <param name="Note">What it is good at: the line under its name.</param>
+/// <param name="MemoryBytes">The memory it takes while it works, at its most.</param>
+/// <param name="Languages">How many languages it understands.</param>
+/// <param name="Language">The language it understands (a BCP 47 tag), when it is one alone.</param>
+/// <param name="Recommended">Recommended for this device.</param>
+/// <param name="InUse">The round mark: the plugin works with it. One of them has it, here or not.</param>
+/// <param name="Next">Chosen, and used as soon as its download is done.</param>
+public sealed record ModelFacts(
+    ulong KeptBytes = 0,
+    ModelNote? Note = null,
+    ulong MemoryBytes = 0,
+    uint Languages = 0,
+    string? Language = null,
+    bool Recommended = false,
+    bool InUse = false,
+    bool Next = false);
+
+/// <summary>An on-device speech model ("Base · 148 MB").</summary>
+public sealed record SpeechModel(string Id, string Name, ulong Bytes, SpeechModelStatus State)
+{
+    public ModelFacts Facts { get; init; } = new();
+}
 
 /// <summary>An origin the person allowed a plugin to send audio to (Sending Audio).</summary>
 public sealed record AudioConsent(string Plugin, string Origin);
@@ -349,6 +388,9 @@ public abstract record ProSource
 
     /// <summary>A code whose last group is Suffix; ProState.Code has its status (ADR-0032).</summary>
     public sealed record Code(string Suffix) : ProSource;
+
+    /// <summary>The account this PC is signed in to; ProState.Account has its status (ADR-0057).</summary>
+    public sealed record Account(string Name) : ProSource;
 }
 
 /// <summary>What the code's checks said (ADR-0032 §5).</summary>
@@ -398,6 +440,10 @@ public enum CodeError
 
     /// <summary>The code's expiry has passed.</summary>
     Expired,
+
+    /// <summary>This PC is signed in to an account whose Pro works, and the code belongs to another
+    /// account (ADR-0057).</summary>
+    Taken,
 }
 
 /// <summary>The code kept on this device and what its checks said.</summary>
@@ -438,6 +484,152 @@ public sealed record ProSignIn(
     uint? DevicesInUse,
     bool CodeNeeded);
 
+/// <summary>The account this PC is signed in to (ADR-0057; docs/accounts.md), and what its checks
+/// said.</summary>
+/// <param name="CheckedAtMs">When the server last answered for it, ms since the epoch.</param>
+/// <param name="UntilMs">While Unchecked: when Pro pauses.</param>
+/// <param name="Problem">Why the last check failed, until one succeeds; null while On or SignedOut.</param>
+/// <param name="ExpiresMs">When the account's Pro ends; while Expired, when it ended. Null: it has no end.</param>
+/// <param name="Devices">How many devices are signed in, this one among them.</param>
+/// <param name="Limit">How many may be; null: any number.</param>
+/// <param name="FromCode">Its Pro comes from a code that is joined to it.</param>
+/// <param name="TemporaryPassword">The seller made its password: ask the person to choose their own.</param>
+public sealed record ProAccount(
+    string Name,
+    AccountState State,
+    long CheckedAtMs,
+    long? UntilMs,
+    CodeProblem? Problem,
+    long? ExpiresMs,
+    uint Devices,
+    uint? Limit,
+    bool FromCode,
+    bool TemporaryPassword);
+
+/// <summary>How the account this PC is signed in to stands.</summary>
+public enum AccountState
+{
+    /// <summary>Signed in, and its Pro works.</summary>
+    On,
+
+    /// <summary>Signed in, and the account has no Pro.</summary>
+    NoPro,
+
+    /// <summary>A check is running and the account is not On.</summary>
+    Checking,
+
+    /// <summary>The last check failed; Pro stays on until UntilMs.</summary>
+    Unchecked,
+
+    /// <summary>Checks have failed for 14 days: Pro is paused, saying why (Problem).</summary>
+    Paused,
+
+    /// <summary>The account's Pro ended (ExpiresMs).</summary>
+    Expired,
+
+    /// <summary>This PC was signed out of the account, which may be gone: the person signs in
+    /// again.</summary>
+    SignedOut,
+}
+
+/// <summary>A device that is signed in to the account, or with its code.</summary>
+/// <param name="Id">For CoreCommand.SignOutAccountDevices and CoreCommand.SignInAccount; never shown.</param>
+/// <param name="Platform">macos, windows, linux, android or web.</param>
+/// <param name="Os">"macOS 15.2"; may be empty.</param>
+/// <param name="Model">"Mac14,2", "Chrome 131"; may be empty.</param>
+/// <param name="App">The Jellyfesh version it has; may be empty.</param>
+/// <param name="FirstMs">When it first signed in, ms since the epoch.</param>
+/// <param name="LastMs">When it was last used.</param>
+/// <param name="ThisDevice">It is this PC.</param>
+public sealed record AccountDevice(
+    string Id,
+    string Platform,
+    string Os,
+    string Model,
+    string App,
+    long FirstMs,
+    long LastMs,
+    bool ThisDevice);
+
+/// <summary>What is being done with accounts.</summary>
+public enum AccountTask
+{
+    LookingUp,
+    SigningIn,
+    Making,
+    ChangingPassword,
+    LoadingDevices,
+
+    /// <summary>Other devices are being signed out.</summary>
+    SigningOut,
+    Deleting,
+}
+
+/// <summary>Why it wasn't done (the app words it).</summary>
+public enum AccountError
+{
+    /// <summary>This can't be a name: 3 to 64 letters, digits and . _ - @ +, without spaces.</summary>
+    Name,
+
+    /// <summary>This can't be a password: it has fewer than 8 characters (or more than 128).</summary>
+    Password,
+
+    /// <summary>The name or the password is wrong: never which.</summary>
+    Wrong,
+
+    /// <summary>Another account has the name.</summary>
+    Taken,
+
+    /// <summary>Only the seller makes accounts.</summary>
+    Closed,
+
+    /// <summary>An account is made only with a code.</summary>
+    CodeNeeded,
+
+    /// <summary>The code can't be used for an account.</summary>
+    CodeInvalid,
+
+    /// <summary>The code belongs to another account.</summary>
+    CodeTaken,
+
+    /// <summary>The account is signed in on as many devices as it allows (ProState.AccountDevices).</summary>
+    Limit,
+
+    /// <summary>The seller blocked the account.</summary>
+    Blocked,
+
+    /// <summary>Too many tries (ProState.AccountWaitMs).</summary>
+    TooManyTries,
+
+    /// <summary>The server takes no more accounts now.</summary>
+    Full,
+
+    /// <summary>No Jellyfesh Pro server is known that has accounts: a code still works.</summary>
+    NoServer,
+
+    /// <summary>The server could not be reached.</summary>
+    Offline,
+
+    /// <summary>The server gave no answer.</summary>
+    Unavailable,
+
+    /// <summary>The answer did not verify: an update may help.</summary>
+    Invalid,
+}
+
+/// <summary>Who makes accounts, as the seller chose.</summary>
+public enum SignUp
+{
+    /// <summary>Anyone: Make an Account, with a code or without.</summary>
+    Open,
+
+    /// <summary>Whoever has a code: Make an Account asks for one, unless one is kept on this PC.</summary>
+    WithCode,
+
+    /// <summary>Only the seller: no Make an Account.</summary>
+    Closed,
+}
+
 /// <summary>The <c>Pro</c> slice.</summary>
 /// <param name="Preview">A Pro Preview build.</param>
 /// <param name="Stores">Where this build can sell Pro: Buy and Restore Purchases only for these.</param>
@@ -448,6 +640,16 @@ public sealed record ProSignIn(
 /// <param name="DevicesInUse">With CodeError Limit: how many devices the code is signed in on.</param>
 /// <param name="SignsIn">Entering a code signs this PC in with the Jellyfesh Pro server: Settings says what is sent.</param>
 /// <param name="SignIn">The offer to sign this PC in with it (ADR-0054), while there is one.</param>
+/// <param name="Accounts">This build can sign in to accounts (ADR-0057): Sign In… comes before Enter Code….</param>
+/// <param name="Account">The account this PC is signed in to, or was until the server said otherwise. A
+/// code may be kept beside it: Source says which one gives Pro.</param>
+/// <param name="AccountTask">What is being done with accounts now.</param>
+/// <param name="AccountError">Why the last thing done with accounts failed, until the next try or
+/// CoreCommand.ForgetAccountError.</param>
+/// <param name="AccountWaitMs">With AccountError TooManyTries: how long to wait, in ms.</param>
+/// <param name="AccountDevices">The devices the account is signed in on, the last used first: after
+/// CoreCommand.LoadAccountDevices, and with AccountError Limit, when one of them has to go for this PC.</param>
+/// <param name="SignUp">Who makes accounts, once the server said it (CoreCommand.LookForAccounts).</param>
 public sealed record ProState(
     ulong Version,
     bool Active,
@@ -460,7 +662,14 @@ public sealed record ProState(
     CodeError? CodeError,
     uint? DevicesInUse = null,
     bool SignsIn = false,
-    ProSignIn? SignIn = null)
+    ProSignIn? SignIn = null,
+    bool Accounts = false,
+    ProAccount? Account = null,
+    AccountTask? AccountTask = null,
+    AccountError? AccountError = null,
+    long? AccountWaitMs = null,
+    IReadOnlyList<AccountDevice>? AccountDevices = null,
+    SignUp? SignUp = null)
 {
     public static ProState Initial { get; } = new(0, false, new ProSource.None(), false, [], true, null, false, null);
 }

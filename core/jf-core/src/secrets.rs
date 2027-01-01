@@ -113,6 +113,11 @@ impl Selection {
         lock(&self.check).clone()
     }
 
+    /// Whether what is kept lasts longer than this run.
+    pub(crate) fn lasts(&self) -> bool {
+        self.status() == Check::Keystore
+    }
+
     /// The store to use now, waiting for the check if it is still running.
     fn store(&self) -> &dyn SecretStore {
         let mut check = lock(&self.check);

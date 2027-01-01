@@ -909,9 +909,12 @@ impl Sources {
     /// Where the core keeps secrets: the keystore, or memory when it cannot
     /// be reached (`None` while online sources are off).
     pub(crate) fn secret_store(&self) -> Option<Arc<dyn jf_plugin_host::SecretStore>> {
-        self.secrets
-            .clone()
-            .map(|s| s as Arc<dyn jf_plugin_host::SecretStore>)
+        self.secrets().map(|s| s as Arc<dyn jf_plugin_host::SecretStore>)
+    }
+
+    /// [`Sources::secret_store`], for who needs to know whether it lasts.
+    pub(crate) fn secrets(&self) -> Option<Arc<crate::secrets::Selection>> {
+        self.secrets.clone()
     }
 
     /// The shared context, for the media worker.

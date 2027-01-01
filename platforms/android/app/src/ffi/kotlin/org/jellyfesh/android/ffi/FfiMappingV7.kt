@@ -4,6 +4,10 @@ package org.jellyfesh.android.ffi
 // Discover, details, comments, covers and the decoded format), next to FfiMapping. Like it, the
 // only code that names these generated types, so a renamed field is fixed here.
 
+import org.jellyfesh.ffi.AccountDevice as FAccountDevice
+import org.jellyfesh.ffi.AccountError as FAccountError
+import org.jellyfesh.ffi.AccountState as FAccountState
+import org.jellyfesh.ffi.AccountTask as FAccountTask
 import org.jellyfesh.ffi.AiLyricsMode as FAiLyricsMode
 import org.jellyfesh.ffi.AiLyricsNeed as FAiLyricsNeed
 import org.jellyfesh.ffi.AiLyricsSnapshot as FAiLyricsSnapshot
@@ -27,15 +31,18 @@ import org.jellyfesh.ffi.LyricsHighlight as FLyricsHighlight
 import org.jellyfesh.ffi.LyricsJobStage as FLyricsJobStage
 import org.jellyfesh.ffi.LyricsWeight as FLyricsWeight
 import org.jellyfesh.ffi.MiniPlayerStyle as FMiniPlayerStyle
+import org.jellyfesh.ffi.ModelNote as FModelNote
 import org.jellyfesh.ffi.NowPlayingLayout as FNowPlayingLayout
 import org.jellyfesh.ffi.Place as FPlace
 import org.jellyfesh.ffi.PluginKind as FPluginKind
+import org.jellyfesh.ffi.ProAccount as FProAccount
 import org.jellyfesh.ffi.ProCodeStatus as FProCodeStatus
 import org.jellyfesh.ffi.ProSignIn as FProSignIn
 import org.jellyfesh.ffi.ProSnapshot as FProSnapshot
 import org.jellyfesh.ffi.ProSource as FProSource
 import org.jellyfesh.ffi.QualityLabel as FQualityLabel
 import org.jellyfesh.ffi.ShelfStyle as FShelfStyle
+import org.jellyfesh.ffi.SignUp as FSignUp
 import org.jellyfesh.ffi.SongRef as FSongRef
 import org.jellyfesh.ffi.SpeechModelStatus as FSpeechModelStatus
 import org.jellyfesh.ffi.Store as FStore
@@ -44,6 +51,10 @@ import org.jellyfesh.ffi.TechnicalInfo as FTechnicalInfo
 import org.jellyfesh.ffi.Typeface as FTypeface
 import org.jellyfesh.ffi.UpdateSnapshot as FUpdateSnapshot
 import org.jellyfesh.android.ffi.FfiMapping.toLogic
+import org.jellyfesh.logic.core.AccountDevice
+import org.jellyfesh.logic.core.AccountError
+import org.jellyfesh.logic.core.AccountState
+import org.jellyfesh.logic.core.AccountTask
 import org.jellyfesh.logic.core.AiLyricsMode
 import org.jellyfesh.logic.core.AiLyricsNeed
 import org.jellyfesh.logic.core.AiLyricsPlan
@@ -71,9 +82,12 @@ import org.jellyfesh.logic.core.LyricsJob
 import org.jellyfesh.logic.core.LyricsJobStage
 import org.jellyfesh.logic.core.LyricsWeight
 import org.jellyfesh.logic.core.MiniPlayerStyle
+import org.jellyfesh.logic.core.ModelFacts
+import org.jellyfesh.logic.core.ModelNote
 import org.jellyfesh.logic.core.NowPlayingLayout
 import org.jellyfesh.logic.core.Place
 import org.jellyfesh.logic.core.PluginKind
+import org.jellyfesh.logic.core.ProAccount
 import org.jellyfesh.logic.core.ProCodeStatus
 import org.jellyfesh.logic.core.ProSignIn
 import org.jellyfesh.logic.core.ProSnapshot
@@ -82,6 +96,7 @@ import org.jellyfesh.logic.core.QualityLabel
 import org.jellyfesh.logic.core.ReplayGainValues
 import org.jellyfesh.logic.core.Shelf
 import org.jellyfesh.logic.core.ShelfStyle
+import org.jellyfesh.logic.core.SignUp
 import org.jellyfesh.logic.core.SongRef
 import org.jellyfesh.logic.core.SpeechModel
 import org.jellyfesh.logic.core.SpeechModelStatus
@@ -242,10 +257,34 @@ object FfiMappingV7 {
                     is FSpeechModelStatus.Ready -> SpeechModelStatus.Ready
                     is FSpeechModelStatus.Failed -> SpeechModelStatus.Failed(st.message)
                 },
+                facts = ModelFacts(
+                    keptBytes = m.keptBytes.toLong(),
+                    note = m.note?.toLogic(),
+                    memoryBytes = m.memoryBytes.toLong(),
+                    languages = m.languages.toInt(),
+                    language = m.language,
+                    recommended = m.recommended,
+                    inUse = m.inUse,
+                    next = m.next,
+                ),
             )
         },
         consents = consents.map { AudioConsent(it.plugin, it.origin) },
     )
+
+    fun FModelNote.toLogic(): ModelNote = when (this) {
+        FModelNote.QUICKEST -> ModelNote.Quickest
+        FModelNote.QUICK -> ModelNote.Quick
+        FModelNote.QUICK_ENGLISH -> ModelNote.QuickEnglish
+        FModelNote.LIGHT -> ModelNote.Light
+        FModelNote.BALANCED -> ModelNote.Balanced
+        FModelNote.EXACT -> ModelNote.Exact
+        FModelNote.EXACT_QUICK -> ModelNote.ExactQuick
+        FModelNote.EXACT_FULL -> ModelNote.ExactFull
+        FModelNote.MOST_EXACT_LIGHT -> ModelNote.MostExactLight
+        FModelNote.MOST_EXACT -> ModelNote.MostExact
+        FModelNote.TEXTS -> ModelNote.Texts
+    }
 
     fun FLookSnapshot.toLogic(): LookSnapshot = LookSnapshot(
         version = version.toLong(),
@@ -326,6 +365,7 @@ object FfiMappingV7 {
             is FProSource.Preview -> ProSource.Preview
             is FProSource.Store -> ProSource.Purchased(s.store.toLogic())
             is FProSource.Code -> ProSource.Code(s.suffix)
+            is FProSource.Account -> ProSource.Account(s.name)
         },
         preview = preview,
         stores = stores.map { it.toLogic() },
@@ -336,7 +376,87 @@ object FfiMappingV7 {
         devicesInUse = devicesInUse?.toLong(),
         signsIn = signsIn,
         signIn = signIn?.toLogic(),
+        accounts = accounts,
+        account = account?.toLogic(),
+        accountTask = accountTask?.let {
+            when (it) {
+                FAccountTask.LOOKING_UP -> AccountTask.LookingUp
+                FAccountTask.SIGNING_IN -> AccountTask.SigningIn
+                FAccountTask.MAKING -> AccountTask.Making
+                FAccountTask.CHANGING_PASSWORD -> AccountTask.ChangingPassword
+                FAccountTask.LOADING_DEVICES -> AccountTask.LoadingDevices
+                FAccountTask.SIGNING_OUT -> AccountTask.SigningOut
+                FAccountTask.DELETING -> AccountTask.Deleting
+            }
+        },
+        accountError = accountError?.toLogic(),
+        accountWaitMs = accountWaitMs,
+        accountDevices = accountDevices?.map { it.toLogic() },
+        signUp = signUp?.let {
+            when (it) {
+                FSignUp.OPEN -> SignUp.Open
+                FSignUp.WITH_CODE -> SignUp.WithCode
+                FSignUp.CLOSED -> SignUp.Closed
+            }
+        },
     )
+
+    fun FProAccount.toLogic(): ProAccount = ProAccount(
+        name = name,
+        state = when (state) {
+            FAccountState.ON -> AccountState.On
+            FAccountState.NO_PRO -> AccountState.NoPro
+            FAccountState.CHECKING -> AccountState.Checking
+            FAccountState.UNCHECKED -> AccountState.Unchecked
+            FAccountState.PAUSED -> AccountState.Paused
+            FAccountState.EXPIRED -> AccountState.Expired
+            FAccountState.SIGNED_OUT -> AccountState.SignedOut
+        },
+        checkedAtMs = checkedAtMs,
+        untilMs = untilMs,
+        problem = problem?.toLogic(),
+        expiresMs = expiresMs,
+        devices = devices.toLong(),
+        limit = limit?.toLong(),
+        fromCode = fromCode,
+        temporaryPassword = temporaryPassword,
+    )
+
+    fun FAccountDevice.toLogic(): AccountDevice = AccountDevice(
+        id = id,
+        platform = platform,
+        os = os,
+        model = model,
+        app = app,
+        firstMs = firstMs,
+        lastMs = lastMs,
+        thisDevice = thisDevice,
+    )
+
+    fun FAccountError.toLogic(): AccountError = when (this) {
+        FAccountError.NAME -> AccountError.Name
+        FAccountError.PASSWORD -> AccountError.Password
+        FAccountError.WRONG -> AccountError.Wrong
+        FAccountError.TAKEN -> AccountError.Taken
+        FAccountError.CLOSED -> AccountError.Closed
+        FAccountError.CODE_NEEDED -> AccountError.CodeNeeded
+        FAccountError.CODE_INVALID -> AccountError.CodeInvalid
+        FAccountError.CODE_TAKEN -> AccountError.CodeTaken
+        FAccountError.LIMIT -> AccountError.Limit
+        FAccountError.BLOCKED -> AccountError.Blocked
+        FAccountError.TOO_MANY_TRIES -> AccountError.TooManyTries
+        FAccountError.FULL -> AccountError.Full
+        FAccountError.NO_SERVER -> AccountError.NoServer
+        FAccountError.OFFLINE -> AccountError.Offline
+        FAccountError.UNAVAILABLE -> AccountError.Unavailable
+        FAccountError.INVALID -> AccountError.Invalid
+    }
+
+    fun FCodeProblem.toLogic(): CodeProblem = when (this) {
+        FCodeProblem.OFFLINE -> CodeProblem.Offline
+        FCodeProblem.UNAVAILABLE -> CodeProblem.Unavailable
+        FCodeProblem.INVALID -> CodeProblem.Invalid
+    }
 
     fun FCodeError.toLogic(): CodeError = when (this) {
         FCodeError.MALFORMED -> CodeError.Malformed
@@ -346,6 +466,7 @@ object FfiMappingV7 {
         FCodeError.INVALID -> CodeError.Invalid
         FCodeError.LIMIT -> CodeError.Limit
         FCodeError.EXPIRED -> CodeError.Expired
+        FCodeError.TAKEN -> CodeError.Taken
     }
 
     fun FProSignIn.toLogic(): ProSignIn = ProSignIn(
@@ -371,13 +492,7 @@ object FfiMappingV7 {
         },
         checkedAtMs = checkedAtMs,
         untilMs = untilMs,
-        problem = problem?.let {
-            when (it) {
-                FCodeProblem.OFFLINE -> CodeProblem.Offline
-                FCodeProblem.UNAVAILABLE -> CodeProblem.Unavailable
-                FCodeProblem.INVALID -> CodeProblem.Invalid
-            }
-        },
+        problem = problem?.toLogic(),
         checkAtLaunch = checkAtLaunch,
         expiresMs = expiresMs,
         signedIn = signedIn,

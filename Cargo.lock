@@ -2445,7 +2445,7 @@ dependencies = [
 
 [[package]]
 name = "jf-ai-lyrics"
-version = "0.0.7"
+version = "0.0.8"
 dependencies = [
  "jf-lyrics",
  "jf-plugin-host",
@@ -2458,7 +2458,7 @@ dependencies = [
 
 [[package]]
 name = "jf-ai-sorting"
-version = "0.0.10"
+version = "0.0.11"
 dependencies = [
  "jf-plugin-host",
  "jf-plugin-sdk",
@@ -2569,6 +2569,7 @@ dependencies = [
  "ureq",
  "url",
  "wit-component 0.262.0",
+ "zeroize",
 ]
 
 [[package]]
@@ -2685,9 +2686,12 @@ dependencies = [
  "getrandom 0.4.3",
  "hkdf",
  "jf-licence",
+ "pbkdf2",
  "serde",
  "serde_json",
  "sha2 0.11.1",
+ "unicode-normalization",
+ "zeroize",
 ]
 
 [[package]]
@@ -2717,6 +2721,7 @@ name = "jf-models"
 version = "0.1.2"
 dependencies = [
  "jf-net",
+ "serde",
  "sha1",
  "sha2 0.11.1",
  "tempfile",
@@ -4062,6 +4067,16 @@ name = "paste"
 version = "1.0.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "57c0d7b74b563b49d38dae00a0c37d4d6de9b432382b2892f0574ddcae73fd0a"
+
+[[package]]
+name = "pbkdf2"
+version = "0.13.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "112d82ceb8c5bf524d9af484d4e4970c9fd5a0cc15ba14ad93dccd28873b0629"
+dependencies = [
+ "digest 0.11.3",
+ "hmac",
+]
 
 [[package]]
 name = "pem-rfc7468"

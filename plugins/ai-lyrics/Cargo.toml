@@ -2,7 +2,7 @@
 name = "jf-ai-lyrics"
 description = "Jellyfesh's AI Lyrics plugin: word-timed lyrics with Whisper on the device or the person's own OpenAI-compatible speech API (ADR-0019)."
 # The plugin's own version: keep it equal to `version` in manifest.toml.
-version = "0.0.7"
+version = "0.0.8"
 edition.workspace = true
 rust-version.workspace = true
 authors.workspace = true

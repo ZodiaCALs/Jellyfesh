@@ -1525,11 +1525,16 @@ fn plan_name(plan: jf_licence::check::Plan) -> String {
 /// Jellyfesh Pro for this release (ADR-0021, ADR-0032, ADR-0043, ADR-0054): Pro Preview builds, or a
 /// code the owner's signed list lists (or the Pro server that list names signed this browser in
 /// with), checked again at every visit while the list's switch is on. The page keeps what `kept()`
-/// returns (no code: its hash, proof and last group, the server and this browser's random id) in
-/// local storage and the code itself with its encrypted secrets. When a method answers `"check"`,
-/// `"switch"` or `"server"`, or `enter` or `sign_in` accepts a code, the page fetches what `request()`
-/// says (a simple GET of the list, or a POST to the server with a text body, so no preflight) and
-/// hands the answer back with the time.
+/// returns (no code: its hash, proof and last group, the server and this browser's random id; of an
+/// account its id and name) in local storage and the code itself with its encrypted secrets. When a
+/// method answers `"check"`, `"switch"` or `"server"`, or `enter` or `sign_in` accepts a code, the page
+/// fetches what `request()` says (a simple GET of the list, or a POST to the server with a text body,
+/// so no preflight) and hands the answer back with the time.
+///
+/// Accounts (ADR-0057) go beside that, in the methods with `account` and `act` in their names. What the
+/// person does with one returns a number; the page fetches `act_request(number)` and hands the answer to
+/// `act_answered` until that returns `false`, and the slice says how it ended. After every answer and
+/// after `leave_account()` the page does `errands()`.
 #[wasm_bindgen]
 #[derive(Debug)]
 pub struct Pro {
@@ -1565,10 +1570,12 @@ impl Pro {
     }
 
     /// The Pro slice at `now_ms`: `{active, source, preview, codes, code, entering, code_error,
-    /// devices_in_use, signs_in, sign_in}`; `code` is `{suffix, state, active, checked_ms, until_ms,
-    /// problem, check_at_launch, expires_ms, signed_in}`, and `sign_in`, the offer to sign this browser
-    /// in with the Pro server or `null`, `{until_ms, needed, prompt, signing_in, error, devices_in_use,
-    /// code_needed}`.
+    /// devices_in_use, signs_in, sign_in, accounts, account, account_task, account_error,
+    /// account_wait_ms, account_devices, sign_up}`; `code` is `{suffix, state, active, checked_ms,
+    /// until_ms, problem, check_at_launch, expires_ms, signed_in}`; `sign_in`, the offer to sign this
+    /// browser in with the Pro server or `null`, `{until_ms, needed, prompt, signing_in, error,
+    /// devices_in_use, code_needed}`; and `account` `{name, state, active, checked_ms, until_ms, problem,
+    /// expires_ms, devices, limit, from_code, temporary_password}` or `null`.
     pub fn snapshot(&self, now_ms: f64) -> String {
         json(&self.inner.snapshot(now_ms as i64))
     }
@@ -1639,22 +1646,18 @@ impl Pro {
     }
 
     /// The answer for Enter Code or Sign In This Device: `{"ok": "<the code to keep with the
-    /// secrets>"}`, `{"again": true}` (fetch `request()` and hand it here once more), or `{"err":
-    /// "NotListed" | "Offline" | "Unavailable" | "Invalid" | "Malformed" | "Limit" | "Expired",
-    /// "devices": <with Limit, how many devices the code is signed in on>}`.
+    /// secrets>"}` (`null`: it is the account's now, and none is kept here), `{"again": true}` (fetch
+    /// `request()` and hand it here once more), or `{"err": "NotListed" | "Offline" | "Unavailable" |
+    /// "Invalid" | "Malformed" | "Limit" | "Expired" | "Taken", "devices": <with Limit, how many devices
+    /// the code is signed in on>}`.
     pub fn entered(&mut self, status: u16, body: Option<String>, now_ms: f64) -> String {
-        let result = self.inner.read_fetched(status, body.as_deref());
-        let devices = match &result {
-            Ok(pro::Got::Server(answer)) => Some(answer.devices),
-            _ => None,
-        };
-        match self.inner.entered(result.as_ref().map_err(|p| *p), now_ms as i64) {
-            Ok(Some(code)) => json(&serde_json::json!({ "ok": code })),
-            Ok(None) => json(&serde_json::json!({ "again": true })),
-            Err(error) => json(&serde_json::json!({
-                "err": error,
-                "devices": devices.filter(|_| error == jf_licence::check::EntryError::Limit),
-            })),
+        match self.inner.entry_answered(status, body.as_deref(), now_ms as i64) {
+            pro::Entered::Kept(code) => json(&serde_json::json!({ "ok": code })),
+            pro::Entered::Joined => json(&serde_json::json!({ "ok": null })),
+            pro::Entered::Again => json(&serde_json::json!({ "again": true })),
+            pro::Entered::Refused(error, devices) => {
+                json(&serde_json::json!({ "err": error, "devices": devices }))
+            }
         }
     }
 
@@ -1668,6 +1671,167 @@ impl Pro {
     pub fn remove(&mut self) {
         self.inner.remove();
     }
+
+    // ---- accounts (ADR-0057) --------------------------------------------------------------------
+
+    /// The salt of a name's keys (64 hex digits), or `undefined` when this can't be a name.
+    pub fn account_salt(name: &str) -> Option<String> {
+        pro::accounts::salt(name)
+    }
+
+    /// The form of a password its key is made from, or `undefined` when it can't be an account's (it
+    /// has fewer than 8 characters, or more than 128).
+    pub fn account_password(password: &str) -> Option<String> {
+        pro::accounts::password(password)
+    }
+
+    /// The rounds of PBKDF2 with HMAC-SHA-256 that make the key (32 bytes) from the password's form
+    /// and the salt: WebCrypto's `deriveBits` does it, off the page's thread.
+    pub fn account_rounds() -> u32 {
+        jf_licence::account::ROUNDS
+    }
+
+    /// The same key (64 hex digits) without WebCrypto, which a page over plain http has not: the page
+    /// waits a second or so.
+    pub fn account_key(password: &str, salt: &str) -> Option<String> {
+        pro::accounts::key(password, salt)
+    }
+
+    /// At the visit's start, before `account_at_launch`: this browser's secret for the account as the
+    /// page's secrets have it, if they do, and whether they outlive the visit.
+    pub fn set_account_secret(&mut self, secret: Option<String>, lasts: bool) {
+        self.inner.set_account_secret(secret.as_deref(), lasts);
+    }
+
+    /// The visit's check of the account, answered as `at_launch`: fetch `account_request()` and hand
+    /// the answer to `account_apply`.
+    pub fn account_at_launch(&mut self, now_ms: f64) -> String {
+        plan_name(self.inner.account_at_launch(now_ms as i64))
+    }
+
+    /// Check Again, for the account.
+    pub fn account_on_request(&mut self, now_ms: f64) -> String {
+        plan_name(self.inner.account_on_request(now_ms as i64))
+    }
+
+    /// The browser is online again, for the account.
+    pub fn account_network_back(&mut self, now_ms: f64) -> String {
+        plan_name(self.inner.account_network_back(now_ms as i64))
+    }
+
+    /// When to call `account_at_wake`, in ms since the epoch, or `undefined`.
+    pub fn account_next_wake(&self, now_ms: f64) -> Option<f64> {
+        self.inner.account_next_wake(now_ms as i64).map(|ms| ms as f64)
+    }
+
+    /// A wake, for the account.
+    pub fn account_at_wake(&mut self, now_ms: f64) -> String {
+        plan_name(self.inner.account_at_wake(now_ms as i64))
+    }
+
+    /// What to fetch for the account's check, as `request()`.
+    pub fn account_request(&mut self) -> Option<String> {
+        self.inner.account_request().map(|request| json(&request))
+    }
+
+    /// The answer for the account's check, as `apply`.
+    pub fn account_apply(&mut self, status: u16, body: Option<String>, now_ms: f64) -> String {
+        plan_name(self.inner.account_apply(status, body.as_deref(), now_ms as i64))
+    }
+
+    /// Sign In… was opened: finds the server and asks it who makes accounts (`sign_up`). Like all that
+    /// follow, returns the act's number, or `undefined` when nothing has to be fetched: it was refused
+    /// at once (`account_error` says why), or the same is being done already.
+    pub fn look_for_accounts(&mut self) -> Option<f64> {
+        act(self.inner.look_for_accounts())
+    }
+
+    /// Sign In, with the key of the password (`undefined` when the password can't be one), a device of
+    /// `account_devices` to sign out first after `Limit`, and the code the page keeps with its secrets,
+    /// if any.
+    pub fn sign_in_account(
+        &mut self,
+        name: &str,
+        key: Option<String>,
+        instead_of: Option<String>,
+        code: Option<String>,
+        now_ms: f64,
+    ) -> Option<f64> {
+        let (key, code) = (key.as_deref(), code.as_deref());
+        act(self
+            .inner
+            .sign_in_account(name, key, instead_of, code, now_ms as i64))
+    }
+
+    /// Make an Account, with the code that was typed, or the one the page keeps.
+    pub fn make_account(
+        &mut self,
+        name: &str,
+        key: Option<String>,
+        typed: Option<String>,
+        code: Option<String>,
+        now_ms: f64,
+    ) -> Option<f64> {
+        let (key, typed, code) = (key.as_deref(), typed.as_deref(), code.as_deref());
+        act(self.inner.make_account(name, key, typed, code, now_ms as i64))
+    }
+
+    /// Change Password…, with the keys of both for the account's own name (`account.name`).
+    pub fn change_account_password(&mut self, current: Option<String>, new: Option<String>) -> Option<f64> {
+        act(self
+            .inner
+            .change_account_password(current.as_deref(), new.as_deref()))
+    }
+
+    /// Loads `account_devices`.
+    pub fn load_account_devices(&mut self) -> Option<f64> {
+        act(self.inner.load_account_devices())
+    }
+
+    /// Signs another device out of the account (its `id`), or all others.
+    pub fn sign_out_account_devices(&mut self, device: Option<String>) -> Option<f64> {
+        act(self.inner.sign_out_account_devices(device))
+    }
+
+    /// Delete Account…, with the key of its password.
+    pub fn delete_account(&mut self, key: Option<String>) -> Option<f64> {
+        act(self.inner.delete_account(key.as_deref()))
+    }
+
+    /// Sign Out: this browser leaves the account at once (the errands tell the server).
+    pub fn leave_account(&mut self) {
+        self.inner.leave_account();
+    }
+
+    /// `account_error` was read, or its sheet closed.
+    pub fn forget_account_error(&mut self) {
+        self.inner.forget_account_error();
+    }
+
+    /// What to fetch for the act with this number, as `request()`; `undefined` when it has nothing to
+    /// ask with (hand `act_answered` the status 0).
+    pub fn act_request(&mut self, number: f64) -> Option<String> {
+        self.inner
+            .act_request(number as u64)
+            .map(|request| json(&request))
+    }
+
+    /// The answer for the act with this number. Returns whether there is more to fetch for it.
+    pub fn act_answered(&mut self, number: f64, status: u16, body: Option<String>, now_ms: f64) -> bool {
+        self.inner
+            .act_answered(number as u64, status, body.as_deref(), now_ms as i64)
+    }
+
+    /// What the page does besides, since it last asked: `{"send": [<requests whose answers can be left
+    /// unread>], "secrets": [["account" | "code", "<to keep with the secrets>" | null (forget it)]]}`.
+    pub fn errands(&mut self) -> String {
+        json(&self.inner.errands())
+    }
+}
+
+/// An act's number as JavaScript has it.
+fn act(number: Option<u64>) -> Option<f64> {
+    number.map(|number| number as f64)
 }
 
 // ---- hearts, playlists and plays ----------------------------------------------------------
