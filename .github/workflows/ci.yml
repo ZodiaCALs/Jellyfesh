@@ -641,8 +641,8 @@ jobs:
           if-no-files-found: warn
       # The app with its real core on Android itself (app/src/androidTest): that the core starts there and
       # fetches over https with the system's certificates, which nothing above can show. By hand only: an
-      # emulator takes some minutes and the internet.
+      # emulator takes some minutes and the internet. The pictures are another matter: it runs without them too.
       - name: On an emulator (platforms/android/scripts/device-test.sh)
-        if: github.event_name == 'workflow_dispatch'
+        if: (success() || failure()) && github.event_name == 'workflow_dispatch'
         run: platforms/android/scripts/device-test.sh
 
