@@ -36,7 +36,11 @@ const MODEL_SHA256: &str = "a13bdd747c92b75d88d3d0a6b7c7fd8e41f07450ab90ed47b192
 
 /// The default text model, and another of the tests', both made of the invented bytes.
 static MODELS: [TextModelInfo; 2] = [
-    model(DEFAULT_MODEL, "Granite Multilingual", "test-text-model.safetensors"),
+    model(
+        DEFAULT_MODEL,
+        "Granite Multilingual",
+        "test-text-model.safetensors",
+    ),
     model("another", "Another", "test-another.safetensors"),
 ];
 
@@ -497,7 +501,10 @@ fn another_text_model_is_chosen_and_sorts_again() {
     let models = || env.core.snapshot().ai_sorting.models.clone();
     let in_use = || -> Vec<String> { models().into_iter().filter(|m| m.in_use).map(|m| m.id).collect() };
     assert_eq!(in_use(), [DEFAULT_MODEL]);
-    assert_eq!((models()[0].note, models()[0].languages), (Some(ModelNote::Texts), 12));
+    assert_eq!(
+        (models()[0].note, models()[0].languages),
+        (Some(ModelNote::Texts), 12)
+    );
     // Its setting is in no form.
     let setting = || {
         let plugin = env.summary(PLUGIN);

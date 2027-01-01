@@ -252,7 +252,11 @@ mod tests {
         );
         // Every name once, and a 5-bit copy is the Compact one of its model.
         for (i, m) in catalogue().iter().enumerate() {
-            assert!(catalogue()[..i].iter().all(|other| other.name != m.name), "{}", m.id);
+            assert!(
+                catalogue()[..i].iter().all(|other| other.name != m.name),
+                "{}",
+                m.id
+            );
             assert_eq!(m.id.contains("-q5"), m.name.ends_with(" Compact"), "{}", m.id);
             // In memory it is its file and what recognition works with.
             assert!(m.memory_bytes > m.approx_bytes, "{}", m.id);
@@ -316,7 +320,10 @@ mod tests {
                 phone,
             };
             let id = recommended(catalogue(), &device).unwrap();
-            assert!(device.runs(model(id).unwrap().memory_bytes) || id == "tiny", "{id}");
+            assert!(
+                device.runs(model(id).unwrap().memory_bytes) || id == "tiny",
+                "{id}"
+            );
             id
         };
         // An ordinary laptop, a small one, an old one.

@@ -124,7 +124,10 @@ mod tests {
         let this = Device::this();
         assert!(this.cores >= 1);
         if cfg!(target_os = "linux") {
-            assert!(this.memory_bytes.is_some_and(|bytes| bytes > 100_000_000), "{this:?}");
+            assert!(
+                this.memory_bytes.is_some_and(|bytes| bytes > 100_000_000),
+                "{this:?}"
+            );
         }
     }
 }
