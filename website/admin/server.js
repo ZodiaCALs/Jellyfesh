@@ -19,8 +19,9 @@ export class ServerError extends Error {
   }
 }
 
-/** How long the page waits for the server. */
+/** How long the page waits for the server, and for anything at all at an address. */
 const TIMEOUT_MS = 20_000;
+const KNOCK_MS = 8_000;
 
 /** What a name can be, for the field that takes it and for one that can't be used. */
 export const NAME_RULE = 'A name has 3 to 64 letters, numbers and . _ - @ +, without spaces. An email address fits.';
@@ -47,6 +48,17 @@ export async function serverStatus(url, fetch = (...args) => globalThis.fetch(..
     throw new ServerError('other', `What answers at ${url} is not a Jellyfesh Pro server (it answered ${response.status}).`, response.status);
   }
   return { api: json.api ?? 1, keys: json.keys ?? null, admin: json.admin === true, list: json.list ?? null };
+}
+
+/** Whether anything at all answers at `url` over https, whatever it is: its answer can't be read. Told
+ * apart from nothing, it says where to look: at the tunnel, or at the server behind it. */
+export async function answersAt(url, fetch = (...args) => globalThis.fetch(...args)) {
+  try {
+    await fetch(`${url}/v1/status`, { mode: 'no-cors', cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(KNOCK_MS) });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export class ProServer {
@@ -92,7 +104,7 @@ export class ProServer {
       throw new ServerError('refused', `The Pro server refused this signing key (${error || 'not accepted'}): it accepts only the keys of JF_LICENCE_PUBLIC_KEYS it was deployed with.`, 401);
     }
     if (response.status === 403) {
-      throw new ServerError('refused', 'The Pro server doesn’t accept requests from this page’s address: deploy it again with JF_PRO_ADMIN_ORIGIN set to this page’s origin.', 403);
+      throw new ServerError('refused', `The Pro server doesn’t accept requests from this page’s address: ${onWorkers(this.url) ? 'deploy it again with JF_PRO_ADMIN_ORIGIN set to this page’s origin' : 'set ADMIN_ORIGINS to this page’s origin in its compose text (the repository’s variable JF_PRO_ADMIN_ORIGIN does it for every new image)'}.`, 403);
     }
     if (response.status === 429) throw new ServerError('rate', 'Too many requests to the Pro server just now. Wait a minute, then try again.', 429);
     if (error === 'unknown-op') {

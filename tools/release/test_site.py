@@ -15,10 +15,10 @@
   its download states and nothing loaded before it is played; the home page
   shows the newest, and links to a film (films.html#v0.1.0, from the README
   and the release notes too) lead to one;
-* the owner's Pro codes controller (admin/, ADR-0032 §4) is linked from no
-  page, asks search engines to leave it out, talks only to GitHub's API and
-  the Pro server, and build_site.py gives it the list the apps of the build
-  read;
+* the owner's control panel (admin/, ADR-0032 §4) is linked from no page,
+  asks search engines to leave it out, runs only the site's own scripts and
+  talks only over https, and build_site.py gives it the list the apps of the
+  build read and the compose files of the Pro server on a NAS (ADR-0058);
 * no page and no string calls Jellyfesh a public beta, in any language: v0.1.0
   is a full release (the legal drafts, which legal_pages.py turns into
   website/legal/, are checked with legal/).
@@ -33,7 +33,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 WEBSITE = os.path.join(ROOT, "website")
 LANGS = ["en", "zh-Hans", "zh-Hant", "ja"]
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from build_site import ADMIN_CONNECT, PAGE_SHOTS, admin_page, pro_codes_config  # noqa: E402
+from build_site import ADMIN_CONNECT, PAGE_SHOTS, compose_files, pro_codes_config  # noqa: E402
 
 
 def strings():
@@ -191,8 +191,8 @@ def test_controller_stays_out_of_sight(problems):
         problems.append("admin/index.html: search engines aren't asked to leave it out (robots noindex, nofollow)")
     policy = re.search(r'http-equiv="Content-Security-Policy" content="([^"]+)"', source)
     if not policy or ADMIN_CONNECT not in policy.group(1) or "'unsafe" in policy.group(1):
-        problems.append("admin/index.html: its Content-Security-Policy must let it reach only GitHub's API and "
-                        "servers at workers.dev, and run only the site's own scripts and styles")
+        problems.append("admin/index.html: its Content-Security-Policy must let it ask addresses over https only, "
+                        "and run only the site's own scripts and styles")
     for link in admin.links:
         if not link.startswith("https://") and not os.path.exists(os.path.normpath(os.path.join(WEBSITE, "admin", link))):
             problems.append(f"admin/index.html: {link} does not exist")
@@ -210,19 +210,27 @@ def test_controller_stays_out_of_sight(problems):
         if got != {"repository": repository, "branch": branch, "path": path, "public_keys": public_keys,
                    "server_url": ""}:
             problems.append(f"build_site.pro_codes_config({environ}) gave {got}")
-    # The Pro server (ADR-0043): its origin in the config and in the page's policy, and nothing else.
+    # The Pro server (ADR-0043): its origin in the config, and nothing else.
     server = "https://jellyfesh-pro.example.workers.dev"
     for environ, origin in [({"JF_PRO_SERVER_URL": server + "/"}, server), ({"JF_PRO_SERVER_URL": server + "/v1"}, ""),
                             ({"JF_PRO_SERVER_URL": "http://insecure.example"}, ""), ({}, "")]:
         if pro_codes_config(environ)["server_url"] != origin:
             problems.append(f"build_site.pro_codes_config({environ}) gave server_url {pro_codes_config(environ)['server_url']!r}")
-    own = "https://pro.example.org"
-    rewritten = admin_page(source, own)
-    if f"https://*.workers.dev {own};" not in rewritten or rewritten.count(own) != 1:
-        problems.append("build_site.admin_page doesn't let the controller reach a Pro server at another address")
-    for known in ("", server):
-        if admin_page(source, known) != source:
-            problems.append(f"build_site.admin_page changes the page for {known or 'no Pro server'!r}")
+    # The compose files the Server page reads (ADR-0058 §4): each that it names is there, and names the
+    # image and the guide by this project, which the page puts its own repository's in place of.
+    nas = open(os.path.join(WEBSITE, "admin", "nas.js"), encoding="utf-8").read()
+    named = re.findall(r"file: '([\w.-]+)'", nas)
+    files = {name: open(path, encoding="utf-8").read() for path, name in compose_files()}
+    if len(named) != 3 or sorted(named) != sorted(files):
+        problems.append(f"admin/nas.js names {named}, and server/pro/nas/ has {sorted(files)}")
+    for name, text in files.items():
+        for part in ("image: ghcr.io/zodiacals/jellyfesh-pro-server",
+                     "https://github.com/ZodiaCALs/jellyfesh/blob/main/docs/pro-server.md"):
+            if part not in text:
+                problems.append(f"server/pro/nas/{name}: has no {part}, which the control panel looks for")
+    for name, secret in re.findall(r"file: '([\w.-]+)', secret: '([^']+)'", nas):
+        if secret not in files.get(name, ""):
+            problems.append(f"server/pro/nas/{name}: has no {secret}, which the control panel says to replace")
 
 
 def test_no_public_beta(problems):

@@ -6,9 +6,10 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="no-referrer">
   <meta name="color-scheme" content="light dark">
-  <!-- Only this site's own scripts and styles. It may ask GitHub's API and the Pro server, which the
-       deploy puts at a workers.dev address nobody knows when the site is built (ADR-0054 §5). -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' https://api.github.com https://*.workers.dev; base-uri 'none'; form-action 'none'">
+  <!-- Only this site's own scripts and styles. It may ask any address over https: GitHub's API, and the
+       Pro server, whose address nobody knows when the site is built (ADR-0058 §4). What the page sends
+       there is a signed request that is good once. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' https:; base-uri 'none'; form-action 'none'">
   <title>Control Panel · Jellyfesh Pro</title>
   <link rel="icon" href="../assets/icon-ice.svg" type="image/svg+xml">
   <link rel="stylesheet" href="admin.css">

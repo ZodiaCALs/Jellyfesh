@@ -724,8 +724,9 @@ test.describe('setting the server up', () => {
     await expect(step(page, 'secrets')).toContainText('Not Set');
     await expect(step(page, 'secrets').getByRole('link', { name: 'New Secret' }).first()).toHaveAttribute('href', 'https://github.com/owner/jellyfesh/settings/secrets/actions/new');
     await expect(page.locator('#step-deploy')).not.toHaveAttribute('open', '');
-    // The page has no field for the Cloudflare token.
-    await expect(page.locator('#page input')).toHaveCount(0);
+    // Where it should run, and no field for the Cloudflare token.
+    await expect(page.getByRole('radio', { name: 'On Cloudflare Recommended' })).toBeChecked();
+    await expect(page.locator('#page input:not([type="radio"])')).toHaveCount(0);
     fake.secrets.CLOUDFLARE_API_TOKEN = '2026-12-28T09:12:00Z';
     await step(page, 'secrets').getByRole('button', { name: 'Check Again' }).click();
     await expect(state(page, 'secrets')).toHaveText('To do');
@@ -818,7 +819,7 @@ test.describe('setting the server up', () => {
     // They may have added it since, which this token can't see: the deploy can still be started.
     await expect(step(page, 'deploy').getByRole('button', { name: 'Start the Deploy' })).toBeEnabled();
 
-    // By hand: an address the page may not reach, one that says another key, then the right one.
+    // By hand: one over http, one where nothing answers, one that says another key, then the right one.
     const server = await fakeServer(page, { url: DEPLOYED, github: fake });
     await page.locator('#step-use-title').click();
     await step(page, 'use').getByRole('button', { name: 'Enter Them by Hand…' }).click();
@@ -829,7 +830,7 @@ test.describe('setting the server up', () => {
     await expect(dialog(page).getByRole('alert')).toContainText('The address is https:// and a host, without a path');
     await dialog(page).getByLabel('Address').fill('https://pro.example.org');
     await save.click();
-    await expect(dialog(page).getByRole('alert')).toContainText('This page may only reach servers at workers.dev.');
+    await expect(dialog(page).getByRole('alert')).toContainText('Nothing was published. The Pro server could not be reached.');
     await dialog(page).getByLabel('Address').fill(`${DEPLOYED}/`);
     await dialog(page).getByLabel('Public Key').fill(`1:${'0'.repeat(64)}`);
     await save.click();
@@ -877,20 +878,28 @@ test.describe('setting the server up', () => {
   });
 });
 
-test('the page reaches only GitHub’s API and servers at workers.dev', async ({ page }) => {
+test('the page asks addresses over https only, and runs nothing that isn’t the site’s own', async ({ page }) => {
   await page.goto(ADMIN);
-  await page.route('https://elsewhere.example/**', (route) => route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, body: 'reached' }));
-  await page.route('https://jellyfesh-pro.someone.workers.dev/**', (route) => route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, body: 'reached' }));
+  // A server of the owner's can be at any address, which nobody knows when the site is built (ADR-0058).
+  for (const where of ['https://jellyfesh-pro.someone.workers.dev/**', 'https://pro.example.org/**', 'http://plain.example/**']) {
+    await page.route(where, (route) => route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, body: 'reached' }));
+  }
   const asked = await page.evaluate(async () => {
     const blocked: string[] = [];
-    document.addEventListener('securitypolicyviolation', (event) => blocked.push(`${event.effectiveDirective} ${new URL(event.blockedURI).host}`));
+    document.addEventListener('securitypolicyviolation', (event) => blocked.push(`${event.effectiveDirective} ${event.blockedURI && event.blockedURI !== 'inline' ? new URL(event.blockedURI).host : event.blockedURI}`));
     const ask = (url: string) => fetch(url).then((r) => r.text()).catch(() => 'refused');
-    const answers = [await ask('https://jellyfesh-pro.someone.workers.dev/v1/status'), await ask('https://elsewhere.example/')];
-    // The event comes just after the refusal.
+    const answers = [await ask('https://jellyfesh-pro.someone.workers.dev/v1/status'), await ask('https://pro.example.org/v1/status'), await ask('http://plain.example/')];
+    for (const source of ['https://pro.example.org/a.js', null]) {
+      const script = document.createElement('script');
+      if (source) script.src = source;
+      else script.textContent = 'document.title = "run"';
+      document.head.append(script);
+    }
+    // The events come just after the refusals.
     await new Promise((resolve) => setTimeout(resolve, 200));
-    return { answers, blocked };
+    return { answers, blocked: blocked.sort(), title: document.title };
   });
-  expect(asked).toEqual({ answers: ['reached', 'refused'], blocked: ['connect-src elsewhere.example'] });
+  expect(asked).toEqual({ answers: ['reached', 'reached', 'refused'], blocked: ['connect-src plain.example', 'script-src-elem inline', 'script-src-elem pro.example.org'], title: 'Control Panel · Jellyfesh Pro' });
 });
 
 test('what a device says about itself is shown as text, never as the page’s own', async ({ page }) => {

@@ -261,7 +261,7 @@ export function choices({ id, label, options, value, onchange }) {
  * its id. */
 export function draw(box, ...children) {
   const had = box.contains(document.activeElement) ? document.activeElement : null;
-  const caret = had?.matches('input[type="search"], input[type="text"]') ? [had.selectionStart, had.selectionEnd] : null;
+  const caret = had?.matches('input:is([type="search"], [type="text"], [type="url"])') ? [had.selectionStart, had.selectionEnd] : null;
   box.replaceChildren(...children.flat(Infinity).filter((child) => child != null && child !== false));
   const now = had?.id ? document.getElementById(had.id) : null;
   now?.focus({ preventScroll: true });
@@ -359,6 +359,7 @@ export function dialog({ title, body, actions, work = null, className = '' }) {
   const opener = document.activeElement?.id;
   return new Promise((resolve) => {
     let result;
+    let working = false;
     const close = (value) => {
       result = value;
       sheet.close();
@@ -374,12 +375,14 @@ export function dialog({ title, body, actions, work = null, className = '' }) {
       const form = event.target;
       fail('');
       let said;
+      working = true;
       const done = await act(
         async () => {
           said = await work(form);
         },
         { failed: fail },
       );
+      working = false;
       // `false` keeps it open: the answer is in the dialog itself.
       if (!done || said === false) return;
       close(true);
@@ -388,7 +391,7 @@ export function dialog({ title, body, actions, work = null, className = '' }) {
     const sheet = h('dialog', { class: `sheet ${className}`.trim(), 'aria-labelledby': 'dialog-title' }, work ? h('form', { novalidate: true, onsubmit }, ...inside) : h('div', { class: 'inside' }, ...inside));
     // While it is at work it stays: what comes of it is said here.
     sheet.addEventListener('cancel', (event) => {
-      if (app.busy) event.preventDefault();
+      if (working) event.preventDefault();
     });
     sheet.addEventListener('close', () => {
       sheet.remove();

@@ -29,6 +29,7 @@ import {
 import { followRun, readSetup, WORKFLOW } from './deploy.js';
 import { formatDay, formatExpiry } from './format.js';
 import { GitHubError } from './github.js';
+import { WAYS, composeText } from './nas.js';
 import { ALL_SESSIONS, accountIndex, accountRows, codeRows, sessionRows } from './model.js';
 import { NAME_RULE, ProServer, serverStatus } from './server.js';
 
@@ -124,6 +125,8 @@ export const app = {
   /** The server's set-up: what GitHub shows, and what the server says of itself. */
   setup: new Answer(false),
   status: new Answer(),
+  /** The compose text for each way to a server on a NAS. */
+  compose: Object.fromEntries(Object.keys(WAYS).map((way) => [way, new Answer(false)])),
   /** Whether the server took a request signed with this key: true, or why not. */
   trusted: null,
   /** What the GitHub token was seen to do or refused: publish the list, start the deploy (null: not
@@ -331,6 +334,16 @@ export function openOne(hash) {
 /** Reads the server's set-up from GitHub: the secrets, the newest deploy and what it left. */
 export function loadSetup() {
   return app.setup.ask(() => readSetup(app.repo));
+}
+
+/** Reads the compose file for a way to a server on a NAS, which the site has beside this page, with this
+ * repository's names in it. */
+export function loadCompose(way) {
+  return app.compose[way].ask(async () => {
+    const response = await fetch(`nas/${WAYS[way].file}`, { cache: 'no-store' }).catch(() => null);
+    if (!response?.ok) throw new Error('This website was built without the compose files. They are in the repository.');
+    return composeText(await response.text(), app.repo.repository, app.repo.defaultBranch);
+  });
 }
 
 /** Asks a server what it says of itself, and, when it is the one in use, whether it takes a request

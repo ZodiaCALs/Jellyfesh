@@ -423,13 +423,14 @@ describe('the links', () => {
     expect(new URL(deploy.tokenLink('owner/jellyfesh', { server: false })).searchParams.has('actions')).toBe(false);
   });
 
-  it('and the page reaches only servers at workers.dev, or the one the site was built with', () => {
-    expect(deploy.isReachable(SERVER.url)).toBe(true);
-    expect(deploy.isReachable('https://workers.dev.evil.example')).toBe(false);
-    expect(deploy.isReachable('https://pro.example.org')).toBe(false);
-    expect(deploy.isReachable('https://pro.example.org', 'https://pro.example.org/')).toBe(true);
+  it('and tell a server on Cloudflare from one anywhere else', () => {
+    expect(deploy.onWorkers(SERVER.url)).toBe(true);
+    expect(deploy.onWorkers('https://workers.dev.evil.example')).toBe(false);
+    expect(deploy.onWorkers('https://pro.example.org')).toBe(false);
+    expect(deploy.onWorkers(null)).toBe(false);
+    // The page may ask either, and nothing over http (ADR-0058 §4).
     const page = readFileSync(fileURLToPath(new URL('../../../../website/admin/index.html', import.meta.url)), 'utf8');
-    expect(page).toContain("connect-src 'self' https://api.github.com https://*.workers.dev;");
+    expect(page).toContain("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' https:; base-uri 'none'; form-action 'none'");
   });
 });
 
