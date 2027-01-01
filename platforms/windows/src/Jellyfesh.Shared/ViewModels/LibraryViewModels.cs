@@ -935,6 +935,7 @@ public sealed partial class SongsViewModel(ShellServices services) : PageViewMod
             i => new TrackItem(i) { Localizer = S.L },
             (offset, limit) => S.Core.Tracks(new TrackQuery((uint)offset, (uint)limit, sort, descending)),
             S.Ui);
+        list.RowsLoaded += S.Hearts.Ask; // a page's in one question, before its rows come into view
         list.Start();
         Songs?.Invalidate();
         Songs = list;

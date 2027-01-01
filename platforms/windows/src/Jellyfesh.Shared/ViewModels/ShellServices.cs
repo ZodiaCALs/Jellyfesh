@@ -26,6 +26,7 @@ public sealed class ShellServices
         Time = time;
         Ticker = ticker;
         Thumbnails = new ThumbnailService(hub.Core);
+        Hearts = new Hearts(this);
         Notifications = new NotificationsViewModel(localizer);
         hub.Notification += e =>
         {
@@ -51,6 +52,9 @@ public sealed class ShellServices
     public PlaybackTicker Ticker { get; }
 
     public ThumbnailService Thumbnails { get; }
+
+    /// <summary>Which songs are favourites, for the lists that do not say.</summary>
+    public Hearts Hearts { get; }
 
     public NotificationsViewModel Notifications { get; }
 

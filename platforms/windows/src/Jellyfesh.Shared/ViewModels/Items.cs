@@ -253,7 +253,7 @@ public sealed partial class TrackItem : ArtworkItem, IPagedItem<Track>, IPagedIt
 
     /// <summary>
     /// <see cref="IsFavorite"/> is known: the row's list says (Favourites, a playlist, Recently
-    /// Played), or the core answered <see cref="RequestHeartAsync"/>. The heart shows only then, so a
+    /// Played), or the core answered <see cref="Hearts"/>. The heart shows only then, so a
     /// row never shows a guess.
     /// </summary>
     [ObservableProperty]
@@ -428,35 +428,29 @@ public sealed partial class TrackItem : ArtworkItem, IPagedItem<Track>, IPagedIt
     partial void OnOriginChanged(string value) => OnPropertyChanged(nameof(AccessibleName));
 
     /// <summary>
-    /// Asks the core, once, whether the song is a favourite, for a row whose list does not say (the
-    /// Songs page, an album or artist, search, a source's pages); the heart shows with the answer.
-    /// Quiet when the core cannot say: the row then shows no heart rather than a guess.
+    /// Whether the core is to be asked if the song is a favourite: once, for a row whose list does not say
+    /// (<see cref="Hearts"/>). The answer comes to <see cref="TakeHeart"/>.
     /// </summary>
-    public async Task RequestHeartAsync(ICoreClient core)
+    internal bool AsksHeart([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out TrackRef? track)
     {
-        if (HeartKnown || _askingHeart || !CanHeart || Ref is not { } track)
+        track = Ref;
+        if (HeartKnown || _askingHeart || !CanHeart || track is null)
         {
-            return;
+            return false;
         }
 
         _askingHeart = true;
-        try
+        return true;
+    }
+
+    /// <summary>The core's answer about <paramref name="track"/>; null when it could not say. The row may show another song by now, or know already.</summary>
+    internal void TakeHeart(TrackRef track, bool? favourite)
+    {
+        _askingHeart = false;
+        if (favourite is { } known && Ref == track && !HeartKnown)
         {
-            var favourite = await Task.Run(() => core.IsFavorite(track));
-            if (Ref == track && !HeartKnown)
-            {
-                IsFavorite = favourite;
-                HeartKnown = true;
-            }
-        }
-        catch (Exception e)
-        {
-            // Fire and forget from the view: an exception must not end the app.
-            System.Diagnostics.Debug.WriteLine($"heart {track}: {e.Message}");
-        }
-        finally
-        {
-            _askingHeart = false;
+            IsFavorite = known;
+            HeartKnown = true;
         }
     }
 

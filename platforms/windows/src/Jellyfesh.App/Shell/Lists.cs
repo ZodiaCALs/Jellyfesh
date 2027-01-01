@@ -9,8 +9,8 @@ namespace Jellyfesh.App.Shell;
 /// Virtualised lists of library rows (GridView, ListView): as the list realises a container it
 /// pages the row in (placeholders fill when their page of the core's query arrives), asks for the
 /// row's thumbnail at the size it is drawn, off the UI thread, and gives it the context menu; a
-/// recycled container cancels its thumbnail. A song row whose list does not say whether its song
-/// is a favourite asks the core, once, for its heart (v0.0.10). Nothing is loaded for rows that are
+/// recycled container cancels its thumbnail. For a song whose list does not say whether it is a
+/// favourite the core is asked, once, for its heart (v0.0.10). Nothing is loaded for rows that are
 /// never shown.
 /// </summary>
 internal static class Lists
@@ -57,7 +57,7 @@ internal static class Lists
 
             if (args.Item is TrackItem { HeartKnown: false } song)
             {
-                _ = song.RequestHeartAsync(AppHost.Services.Core);
+                AppHost.Services.Hearts.Ask(song);
             }
 
             if (args.Item is ArtworkItem item && artworkSize() is var size && size > 0)

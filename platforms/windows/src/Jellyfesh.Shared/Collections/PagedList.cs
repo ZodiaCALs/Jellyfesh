@@ -59,6 +59,9 @@ public sealed class PagedList<TItem, TModel>
     /// <summary>Raised on the UI thread after a page was applied.</summary>
     public event Action? PageLoaded;
 
+    /// <summary>Raised on the UI thread with the rows that a page has filled, before <see cref="PageLoaded"/>.</summary>
+    public event Action<IReadOnlyList<TItem>>? RowsLoaded;
+
     /// <summary>The list realised the row at <paramref name="index"/>: make sure its page loads.</summary>
     public void Realize(int index)
     {
@@ -138,11 +141,14 @@ public sealed class PagedList<TItem, TModel>
             HasMore = rows.Count == PageSize;
         }
 
+        var filled = new List<TItem>(rows.Count);
         for (var i = 0; i < rows.Count && start + i < Items.Count; i++)
         {
             Items[start + i].Load(rows[i]);
+            filled.Add(Items[start + i]);
         }
 
+        RowsLoaded?.Invoke(filled);
         PageLoaded?.Invoke();
     }
 }
