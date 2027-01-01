@@ -80,8 +80,9 @@ const ACCOUNT_PATHS: Record<string, AccountPath> = {
 /** The most an app request may carry, and an admin request. */
 const MAX_APP_BODY = 4096;
 const MAX_ADMIN_BODY = 16384;
-/** How long a verified list is used before it is read again. */
+/** How long a verified list is used before it is read again, and how long reading it may take. */
 const LIST_TTL_MS = 60_000;
+const LIST_WAIT_MS = 10_000;
 /** The same event of one device (a refusal, Enter Code once more) is recorded at most once an hour. */
 const SAME_EVENT_MS = 60 * 60 * 1000;
 /** The most devices signed in with a code the list has no lock for: anyone who reads the public
@@ -174,7 +175,7 @@ async function currentList(env: Env, now: number): Promise<List | null> {
   let fetched: { list: List; text: string } | null = null;
   if (env.LIST_URL) {
     try {
-      const response = await fetch(env.LIST_URL, { headers: { 'user-agent': 'jellyfesh-pro-server' } });
+      const response = await fetch(env.LIST_URL, { headers: { 'user-agent': 'jellyfesh-pro-server' }, signal: AbortSignal.timeout(LIST_WAIT_MS) });
       if (response.ok) {
         const text = await response.text();
         const checked = await verifyList(text, keys);

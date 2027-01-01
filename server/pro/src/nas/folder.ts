@@ -20,11 +20,13 @@ function nodeUser(): { uid: number; gid: number } | null {
  * root's, as the user `node`, who gets it. */
 export function settleIn(folder: string): void {
   mkdirSync(folder, { recursive: true });
+  const files = FILES.map((name) => join(folder, name));
   if (process.getuid?.() === 0) {
     const owner = statSync(folder);
     const user = owner.uid === 0 ? nodeUser() : { uid: owner.uid, gid: owner.gid };
     if (user) {
-      for (const path of [folder, ...FILES.map((name) => join(folder, name))]) {
+      // Files too: put back from a copy, they can be root's.
+      for (const path of [folder, ...files]) {
         if (existsSync(path) && statSync(path).uid !== user.uid) chownSync(path, user.uid, user.gid);
       }
       process.setgroups!([user.gid]);
@@ -33,4 +35,5 @@ export function settleIn(folder: string): void {
     }
   }
   accessSync(folder, constants.R_OK | constants.W_OK | constants.X_OK);
+  for (const path of files) if (existsSync(path)) accessSync(path, constants.R_OK | constants.W_OK);
 }

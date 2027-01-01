@@ -1,0 +1,25 @@
+# The Jellyfesh Pro server on your NAS, behind https of your own: a reverse proxy that you have
+# already, such as the NAS's own, with a name that reaches it from outside.
+# The guide says every step: https://github.com/ZodiaCALs/jellyfesh/blob/main/docs/pro-server.md
+#
+# 1. Make a folder named data beside this file, if your NAS doesn't do so by itself.
+# 2. Start it. Let the reverse proxy send https://YOUR-NAME to http://localhost:8787
+
+services:
+  server:
+    image: ghcr.io/zodiacals/jellyfesh-pro-server:latest
+    restart: unless-stopped
+    environment:
+      # The reverse proxy says who a visitor is (X-Forwarded-For).
+      JF_PRO_BEHIND: proxy
+    ports:
+      # Only from this machine. For a proxy on another one: "8787:8787".
+      - "127.0.0.1:8787:8787"
+    volumes:
+      - ./data:/data
+    # It starts as root only to become the owner of the folder data. Nothing in it runs as root.
+    user: "0:0"
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true

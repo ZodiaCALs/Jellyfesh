@@ -1,0 +1,44 @@
+# The Jellyfesh Pro server on your NAS, with a free tunnel: Tailscale Funnel.
+# The guide says every step: https://github.com/ZodiaCALs/jellyfesh/blob/main/docs/pro-server.md
+#
+# 1. Put your Tailscale key in place of tskey-auth-... below.
+# 2. Make a folder named data beside this file, if your NAS doesn't do so by itself.
+# 3. Start it. The server's address is https://jellyfesh-pro.NAME.ts.net, with your tailnet's name.
+
+services:
+  server:
+    image: ghcr.io/zodiacals/jellyfesh-pro-server:latest
+    restart: unless-stopped
+    environment:
+      JF_PRO_BEHIND: tailscale
+    volumes:
+      - ./data:/data
+    # It starts as root only to become the owner of the folder data. Nothing in it runs as root.
+    user: "0:0"
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+
+  tunnel:
+    image: tailscale/tailscale:latest
+    restart: unless-stopped
+    environment:
+      # Needed for the first start only: afterwards the tunnel knows itself.
+      TS_AUTHKEY: tskey-auth-...
+      TS_AUTH_ONCE: "true"
+      # The first part of the address.
+      TS_HOSTNAME: jellyfesh-pro
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_SERVE_CONFIG: /tmp/funnel/config.json
+      # Everyone may reach the server by its address, over https, and nothing else on your NAS.
+      FUNNEL: >-
+        {"TCP": {"443": {"HTTPS": true}},
+        "Web": {"$${TS_CERT_DOMAIN}:443": {"Handlers": {"/": {"Proxy": "http://server:8787"}}}},
+        "AllowFunnel": {"$${TS_CERT_DOMAIN}:443": true}}
+    entrypoint: ["/bin/sh", "-c", 'mkdir -p /tmp/funnel && echo "$$FUNNEL" > /tmp/funnel/config.json && exec /usr/local/bin/containerboot']
+    volumes:
+      - tunnel:/var/lib/tailscale
+
+volumes:
+  tunnel:
