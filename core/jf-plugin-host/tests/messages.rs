@@ -7,7 +7,10 @@ use std::net::TcpStream;
 use std::time::Duration;
 
 use common::*;
+use jf_net::address::refused;
+use jf_net::{Route, explain, parse_proxy};
 use jf_plugin_host::{AuthFlow, AuthKind, AuthStep, FieldValue};
+use rustls::CertificateError;
 
 /// The echo plugin as API 1.8 ships it: its messages in Chinese beside it.
 fn env() -> Env {
@@ -169,4 +172,56 @@ fn why_a_song_does_not_play_and_errors_do_as_well() {
     // A plugin that is gone, and a text nobody knows.
     assert_eq!(env.host.say("org.example.gone", "not found"), "未找到");
     assert_eq!(env.host.say(ECHO, "It rains."), "It rains.");
+}
+
+/// Each reason the network gives (`jf_net`) is among the host's own words, in every language.
+#[test]
+fn what_the_network_refuses_for_is_said_in_every_language() {
+    use std::io::{Error as IoError, ErrorKind};
+    use ureq::Error;
+
+    let url = url::Url::parse("https://music.example.com/search?q=secret").unwrap();
+    let through = Route::Through(parse_proxy("127.0.0.1:7890", "", "").unwrap());
+    let certificate = |why| Error::Rustls(rustls::Error::InvalidCertificate(why));
+    let io = |kind: ErrorKind| Error::Io(kind.into());
+    let mut said: Vec<String> = [
+        Error::HostNotFound,
+        Error::Timeout(ureq::Timeout::Connect),
+        io(ErrorKind::ConnectionRefused),
+        io(ErrorKind::NetworkUnreachable),
+        io(ErrorKind::ConnectionReset),
+        certificate(CertificateError::Expired),
+        certificate(CertificateError::NotValidForName),
+        certificate(CertificateError::UnknownIssuer),
+        Error::Rustls(rustls::Error::InvalidMessage(
+            rustls::InvalidMessage::InvalidContentType,
+        )),
+        Error::Rustls(rustls::Error::DecryptError),
+    ]
+    .iter()
+    .map(|error| explain(error, &url, &Route::Direct))
+    .collect();
+    for error in [
+        Error::HostNotFound,
+        Error::Timeout(ureq::Timeout::Connect),
+        io(ErrorKind::ConnectionRefused),
+        io(ErrorKind::PermissionDenied),
+        Error::Io(IoError::other("host unreachable")),
+        Error::ConnectProxyFailed("proxy server responded 403/403".into()),
+        Error::ConnectProxyFailed("proxy server responded 502/502".into()),
+        Error::ConnectProxyFailed("proxy server did not respond".into()),
+    ] {
+        said.push(explain(&error, &url, &through));
+    }
+    said.push(jf_net::ProxyError::Address.to_string());
+    for address in ["192.168.1.1", "0.0.0.0"] {
+        said.push(refused("music.example.com", address.parse().unwrap(), false).unwrap());
+    }
+    let env = Env::new();
+    for language in ["ja", "zh-Hans", "zh-Hant"] {
+        env.host.set_language(language);
+        for text in &said {
+            assert_ne!(&env.host.say("org.example.none", text), text, "{language}");
+        }
+    }
 }

@@ -321,6 +321,17 @@ fn the_system_answers_for_each_address() {
         "{through:?}"
     );
 
+    // An app that starts its core anew registers the new one's answers before the old one has
+    // ended: the old one takes none but its own along.
+    let next = TestProxy::start(Kind::Http, &[("music.example.com:4533", address(&server))], None);
+    let old = Env::new();
+    old.core.set_system_proxies(Some(Arc::new(ForOne(proxy.url()))));
+    env.core.set_system_proxies(Some(Arc::new(ForOne(next.url()))));
+    drop(old);
+    assert_eq!(search(&env), Ok(vec!["Invented Song".into()]));
+    let (proxy, through) = (&next, next.seen());
+    assert!(!through.is_empty());
+
     // None: the same address, asked for here, leads nowhere.
     let none = ProxySettings {
         mode: ProxyMode::None,

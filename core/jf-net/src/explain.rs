@@ -2,7 +2,7 @@
 
 use std::io;
 
-use rustls::CertificateError;
+use rustls::{CertificateError, InvalidMessage};
 use ureq::Error;
 use url::Url;
 
@@ -43,7 +43,7 @@ pub fn explain(error: &Error, url: &Url, route: &Route) -> String {
         Error::Timeout(_) => format!("{host} did not answer in time"),
         Error::HostNotFound => not_found(host),
         Error::Io(e) => io_reason(host, e),
-        Error::Rustls(rustls::Error::InvalidCertificate(why)) => certificate(host, why),
+        Error::Rustls(e) => tls_reason(host, e),
         other => other.to_string(),
     }
 }
@@ -106,11 +106,21 @@ fn io_reason(host: &str, error: &io::Error) -> String {
             .get_ref()
             .and_then(|inner| inner.downcast_ref::<rustls::Error>())
         {
-            Some(rustls::Error::InvalidCertificate(why)) => certificate(host, why),
-            Some(other) => format!("no secure connection to {host}: {other}"),
+            Some(why) => tls_reason(host, why),
             None => error.to_string(),
         },
         _ => error.to_string(),
+    }
+}
+
+fn tls_reason(host: &str, error: &rustls::Error) -> String {
+    match error {
+        rustls::Error::InvalidCertificate(why) => certificate(host, why),
+        // What came back is no TLS at all: a small server's port for http, most often.
+        rustls::Error::InvalidMessage(InvalidMessage::InvalidContentType) => {
+            format!("{host} answers without encryption, so https does not work there")
+        }
+        other => format!("no secure connection to {host}: {other}"),
     }
 }
 
