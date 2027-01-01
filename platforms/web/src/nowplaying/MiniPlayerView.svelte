@@ -325,7 +325,6 @@
   }
   .lyric {
     font-size: calc(var(--lyric) * var(--jf-text-scale, 1));
-    font-weight: 600;
   }
   .lyric:not(.second) {
     min-height: 1.35em;

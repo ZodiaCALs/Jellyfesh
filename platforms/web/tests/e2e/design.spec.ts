@@ -331,20 +331,20 @@ test('sizes and aligns lyrics from the settings', async () => {
   const medium = await fontSize();
   expect(medium.align).toBe('start');
   await openPreferences();
-  // The mini player has a Size of its own, with the same names.
-  const sizes = page.getByRole('radiogroup', { name: 'Lyrics Size' });
-  await sizes.getByRole('radio', { name: 'Large' }).check();
+  // A slider from v0.2.0, from 60 % to 200 % (ADR-0059); the mini player has a Size of its own.
+  const sizes = page.getByRole('slider', { name: 'Lyrics Size' });
+  await sizes.fill('120');
   await page.getByRole('radio', { name: 'Centre' }).check();
   const large = await fontSize();
   expect(large.size).toBeCloseTo(medium.size * 1.2, 0);
   expect(large.align).toBe('center');
   await openPreferences();
-  await sizes.getByRole('radio', { name: 'Small' }).check();
+  await sizes.fill('80');
   const small = await fontSize();
   expect(small.size).toBeCloseTo(medium.size * 0.8, 0);
   await page.evaluate(() =>
     (globalThis as any).jellyfesh.settings.update((d: any) => {
-      d.lyrics_size = 'medium';
+      d.lyrics_scale = 1;
       d.lyrics_align = 'start';
     }),
   );

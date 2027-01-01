@@ -67,12 +67,16 @@
 {/if}
 
 <style>
+  /* The lyrics' own font and weight, as in the Lyrics pane (the line after it is as heavy as its place
+     says). */
   .bar-line {
     display: block;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    font-family: var(--jf-lyrics-font);
+    font-weight: var(--jf-lyrics-line-weight);
     color: var(--jf-ink-70);
     transition: opacity var(--jf-motion-dur-2) var(--jf-motion-ease-fluid);
   }
@@ -80,6 +84,7 @@
     color: var(--jf-lyrics-highlight, var(--jf-ink-90));
   }
   .bar-line.next {
+    font-weight: inherit;
     color: var(--jf-ink-50, var(--jf-ink-70));
   }
   /* A long pause: the line is over, and the next one is far off. */

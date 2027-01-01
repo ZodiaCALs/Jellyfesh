@@ -76,11 +76,9 @@
   const romanization = $derived(
     app.settings.value.show_romanization ? lyrics.doc.tracks.find((tr) => tr.kind === 'romanization') : undefined,
   );
-  const size = $derived(app.settings.value.lyrics_size);
+  /** Lyrics Size: every line's text, its translation and its romanization multiply by it. */
+  const size = $derived(app.settings.value.lyrics_scale);
   const align = $derived(app.settings.value.lyrics_align);
-  const scale = $derived(
-    size === 'small' ? 'var(--jf-lyrics-scale-small)' : size === 'large' ? 'var(--jf-lyrics-scale-large)' : '1',
-  );
 
   const ticker = new Ticker((us, isRunning) => {
     const tl = lyrics.timeline;
@@ -281,7 +279,7 @@
   class:synced
   class:reduced
   class:center={align === 'center'}
-  style:--size={scale}
+  style:--size={size}
   tabindex={synced ? undefined : 0}
   bind:this={pane}
   onwheel={() => (userScrolledAt = performance.now())}
@@ -486,6 +484,9 @@
   .hit:focus-visible {
     outline: none;
     box-shadow: var(--jf-elevation-focus);
+  }
+  .ink {
+    font-family: var(--jf-lyrics-font);
   }
   .text {
     display: block;

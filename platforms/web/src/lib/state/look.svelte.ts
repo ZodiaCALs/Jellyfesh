@@ -8,21 +8,22 @@
 // glass style's blur and saturation (its tints are the theme's: theme.svelte.ts) and the Now
 // Playing backdrop to draw (Fluid needs Pro, like the glass styles), and the vinyl record while the
 // Vinyl setting is on and Pro is active (ADR-0038 §4); from v0.1.2 the mini player's window, every
-// length of it, with this look's corners and text size (ADR-0049): settings of the page, resolved
-// again when they change. The page's shortcut keys are in the look, too (ADR-0052): its own, or the ones
-// the plugin's settings choose. While looks are tried (ADR-0046) the tried glass style and backdrop show without Pro,
+// length of it, with this look's corners and text size (ADR-0049), and from v0.2.0 the lyrics' own font
+// (for everyone), weight and colour (Pro; ADR-0059), which win over the plugin's look: settings of the
+// page, resolved again when they change. The page's shortcut keys are in the look, too (ADR-0052): its own,
+// or the ones the plugin's settings choose. While looks are tried (ADR-0046) the tried Pro looks show without Pro,
 // and the appearance plugin's look is the one it gives for its tried settings (asked with
 // `lookFor`, one call at a time while a slider moves), Pro or not.
 
 import tokens from '../../../generated/tokens.css?raw';
 import type { BackdropStyle, FluidSpec, GlassRecipe, GlassStyle, MiniWindow, Shortcut, TrialUnlocks, WebSettings } from '../core/types';
 import type { Jf } from '../core/wasm';
-import { stackFor } from '../fonts';
+import { PRESET_FACES, stackFor } from '../fonts';
 import { MAC } from '../keys';
 import type { HomeSection, MiniPlayerStyle, NowPlayingLayout, Place } from '../look';
 import type { Plugin, PluginHost } from '../plugins/host';
 import type { Pro } from './pro.svelte';
-import type { Settings } from './settings.svelte';
+import { NO_UNLOCKS, type Settings } from './settings.svelte';
 
 export interface LookValue {
   corner_scale: number;
@@ -32,8 +33,13 @@ export interface LookValue {
   text_scale: number;
   density: 'Compact' | 'Standard' | 'Roomy';
   density_scale: number;
+  /** How heavy the lyrics are, and the colour of the words already sung: the settings' while Pro is active
+   *  or they are tried (ADR-0059), else the plugin's look's. */
   lyrics_weight: 'Regular' | 'Medium' | 'Semibold' | 'Bold' | 'Heavy';
   lyrics_highlight: 'Artwork' | 'Accent' | { Custom: number };
+  /** The lyrics' typeface and family: what the settings name, else the page's own. */
+  lyrics_typeface: LookValue['typeface'];
+  lyrics_font_family: string | null;
   sidebar: Place[];
   home: HomeSection[];
   now_playing: NowPlayingLayout;
@@ -72,12 +78,14 @@ const TOKENS = scaledTokens(tokens);
 /** The tokens' own interface stack: every chosen font falls back to it. */
 const SYSTEM_SANS = /--jf-font-sans:\s*([^;]+);/.exec(tokens)?.[1]?.trim() ?? 'system-ui, sans-serif';
 
-const FACES: Record<LookValue['typeface'], string | null> = {
-  System: null,
-  Rounded: 'ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN", "Arial Rounded MT Bold", var(--jf-font-sans)',
-  Serif: 'ui-serif, "New York", Georgia, "Noto Serif", "Songti SC", "Hiragino Mincho ProN", serif',
-  Mono: 'var(--jf-font-mono)',
-};
+/** The CSS for a typeface, or for a family in its place: the chosen faces, then the system's own; null
+ *  for the system's alone. */
+function stackOf(typeface: LookValue['typeface'], family: string | null, system: string): string | null {
+  if (family) return stackFor(family, system);
+  if (typeface === 'Mono') return 'var(--jf-font-mono)';
+  const faces = PRESET_FACES[typeface.toLowerCase()];
+  return faces ? `${faces}, ${system}` : null;
+}
 const WEIGHTS: Record<LookValue['lyrics_weight'], number> = { Regular: 400, Medium: 500, Semibold: 600, Bold: 700, Heavy: 800 };
 
 /** The custom properties for a look (the defaults change nothing the tokens set). */
@@ -93,8 +101,11 @@ export function lookCss(look: LookValue, scaled = TOKENS, system = SYSTEM_SANS):
   css += `--jf-field-aurora-strength:${look.aurora};`;
   css += `--jf-text-scale:${look.text_scale};`;
   // A family from Typeface (a common stack, or the family, then the system's font), else the preset.
-  const face = look.font_family ? stackFor(look.font_family, system) : FACES[look.typeface];
+  const face = stackOf(look.typeface, look.font_family, system);
   if (face) css += `--jf-font-sans:${face};`;
+  // The lyrics' own, where it is another one than the page's (app.css: the page's without it).
+  const lyrics = stackOf(look.lyrics_typeface, look.lyrics_font_family, system) ?? system;
+  if (lyrics !== (face ?? system)) css += `--jf-lyrics-font:${lyrics};`;
   css += `--jf-lyrics-line-weight:${WEIGHTS[look.lyrics_weight]};`;
   const highlight = look.lyrics_highlight;
   css +=
@@ -125,7 +136,7 @@ export function lookInputs(
   settings: WebSettings,
   pro: boolean,
   plugin: PluginInputs | null,
-  unlocks: TrialUnlocks = { glass_style: false, backdrop: false },
+  unlocks: TrialUnlocks = NO_UNLOCKS,
   mac = MAC,
 ): string {
   return JSON.stringify({
@@ -137,6 +148,9 @@ export function lookInputs(
     fluid_motion: settings.fluid_motion,
     vinyl: settings.vinyl === true,
     mini_player: settings.mini_player,
+    lyrics_font: settings.lyrics_font,
+    lyrics_weight: settings.lyrics_weight,
+    lyrics_colour: settings.lyrics_colour,
     pro,
     unlocks,
   });

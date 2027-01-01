@@ -171,7 +171,7 @@ describe('the mini player’s window in the look (ADR-0049)', () => {
   it('is left alone by settings that are not the look’s', () => {
     const { look, settings, resolved } = setUp();
     const window = look.value.mini_window;
-    settings.update((draft) => (draft.lyrics_size = 'large'));
+    settings.update((draft) => (draft.lyrics_scale = 1.2));
     settings.update((draft) => (draft.navigation = 'rail'));
     expect(resolved()).toBe(0);
     expect(look.value.mini_window).toBe(window);

@@ -497,17 +497,22 @@
   <section class="group" aria-labelledby="g-lyrics">
     <h2 id="g-lyrics" class="section">{t('Lyrics')}</h2>
     <div class="card">
-      {@render segmented(
-        'lyrics-size',
-        t('Lyrics Size'),
-        [
-          ['small', t('Small')],
-          ['medium', t('Medium')],
-          ['large', t('Large')],
-        ],
-        s.lyrics_size,
-        (v) => look((d) => (d.lyrics_size = v as WebSettings['lyrics_size'])),
-      )}
+      <div class="row">
+        <label class="text" for="lyrics-size"><span class="label">{t('Lyrics Size')}</span></label>
+        <span class="slider">
+          <LineSlider
+            id="lyrics-size"
+            value={Math.round(s.lyrics_scale * 100)}
+            min={60}
+            max={200}
+            step={5}
+            plain
+            valuetext="{Math.round(s.lyrics_scale * 100)} %"
+            oninput={(percent) => look((d) => (d.lyrics_scale = percent / 100))}
+          />
+          <output for="lyrics-size">{Math.round(s.lyrics_scale * 100)} %</output>
+        </span>
+      </div>
       {@render segmented(
         'lyrics-align',
         t('Lyrics Alignment'),

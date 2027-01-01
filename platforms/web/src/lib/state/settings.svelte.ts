@@ -16,6 +16,9 @@ export type KeepOutcome =
   | { kind: 'needs_pro' }
   | { kind: 'save'; plugin: { id: string; settings: Record<string, unknown> } | null };
 
+/** What a trial shows without Pro while nothing is tried: nothing. */
+export const NO_UNLOCKS: TrialUnlocks = { glass_style: false, backdrop: false, lyrics_weight: false, lyrics_colour: false };
+
 /** The trial of no look. */
 export const NO_TRIAL: TrialSnapshot = {
   active: false,
@@ -133,9 +136,7 @@ export class Settings {
 
   /** What the trial shows without Pro (the look's inputs). */
   trialUnlocks(): TrialUnlocks {
-    return this.trial.active()
-      ? (JSON.parse(this.trial.unlocks(JSON.stringify(this.saved))) as TrialUnlocks)
-      : { glass_style: false, backdrop: false };
+    return this.trial.active() ? (JSON.parse(this.trial.unlocks(JSON.stringify(this.saved))) as TrialUnlocks) : NO_UNLOCKS;
   }
 
   /** The appearance plugin's tried settings, or null. */

@@ -8,6 +8,8 @@
   --jf-ink-90: rgb(16 24 32 / 0.92);
   --jf-ink-50: rgb(16 24 32 / 0.62);
   color-scheme: light dark;
+  /* The lyrics' font is the page's until the person gives them one of their own (ADR-0059). */
+  --jf-lyrics-font: var(--jf-font-sans);
   font-family: var(--jf-font-sans);
   font-size: calc(16px * var(--jf-text-scale, 1));
   line-height: 1.4;

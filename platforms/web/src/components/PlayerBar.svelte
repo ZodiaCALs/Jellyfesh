@@ -306,7 +306,6 @@
   .lyric-line {
     min-width: 0;
     font-size: calc(13px * var(--jf-text-scale, 1));
-    font-weight: 600;
   }
   /* The sung line fades out at its column's edge rather than ending with "…" (v0.0.9): over its
      last 32 px, or its last 40 % in a narrow column. */

@@ -69,7 +69,6 @@
   }
   .line-now {
     font-size: calc(26px * var(--jf-text-scale, 1));
-    font-weight: var(--jf-lyrics-line-weight, 700);
     letter-spacing: -0.01em;
     line-height: 1.25;
   }
