@@ -142,7 +142,7 @@ const PREPARE = {
         'ol',
         { class: 'how' },
         h('li', {}, h('p', {}, 'Make an account, with a sign-in you have already.'), linkButton('Open Tailscale', to.start, { outside: true, id: 'open-tailscale' })),
-        h('li', {}, h('p', {}, 'On the page DNS, ', strong('MagicDNS'), ' must be on. Under HTTPS Certificates, choose ', strong('Enable HTTPS…'), '. The page shows your tailnet name too, which you need in step 5.'), linkButton('Open DNS', to.dns, { outside: true, id: 'open-dns' })),
+        h('li', {}, h('p', {}, 'On the page DNS, ', strong('MagicDNS'), ' must be on, and under HTTPS Certificates ', strong('Enable HTTPS…'), ' turns them on. The page shows your tailnet name too, which you need in step 5.'), linkButton('Open DNS', to.dns, { outside: true, id: 'open-dns' })),
         h('li', {}, h('p', {}, 'On the page Access controls, open Funnel and choose ', strong('Add Funnel to policy'), '. It lets one address of yours be reached from outside.'), linkButton('Open Access Controls', to.policy, { outside: true, id: 'open-policy' })),
         h('li', {}, h('p', {}, 'Under Settings › Keys, choose ', strong('Generate auth key…'), ', leave Reusable and Ephemeral off, and copy the key. Tailscale shows it once.'), linkButton('Open Keys', to.keys, { outside: true, id: 'open-keys' })),
       ),

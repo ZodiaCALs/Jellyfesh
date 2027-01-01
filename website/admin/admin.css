@@ -637,6 +637,12 @@ input[type="file"]::file-selector-button {
   color: var(--ink-2);
 }
 
+.option .badge {
+  gap: 6px;
+  padding: 1px 9px 1px 7px;
+  font-size: 12px;
+}
+
 .option .mark-icon {
   background: var(--card);
 }
@@ -1630,6 +1636,11 @@ p.nothing {
   padding-top: 0;
 }
 
+.rows:last-child li:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
 .rows + .actions,
 .facts + .actions,
 .checks + .actions,
@@ -2046,6 +2057,11 @@ p + .hint {
 
 .where > .hint {
   margin-top: 10px;
+}
+
+/* Each way in says what it costs and needs: one under the other, to compare. */
+.way-in .choices {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 /* The text for the NAS's Docker, with what the owner has to put in marked. */
@@ -2596,7 +2612,7 @@ p > mark {
     min-height: 50px;
     padding: 4px 0;
     border-radius: 19px;
-    font-size: 11px;
+    font-size: 10px;
     line-height: 1.2;
   }
 
@@ -2704,6 +2720,21 @@ p > mark {
 
   .choice > .select {
     display: flex;
+  }
+
+  /* The search over the two menus. */
+  .one-line {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px 8px;
+  }
+
+  .one-line .search {
+    grid-column: 1 / -1;
+  }
+
+  .one-line .selects {
+    display: block;
   }
 
   .option {
