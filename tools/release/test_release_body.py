@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Tests for release_body.py: the Download table's rows, the Android APK official, unofficial or
-missing, the macOS installer package and the Linux tarball, the installation guide, the
-Jellyfesh Pro line, and the paragraph a hotfix adds.
+missing, the macOS installer package and the Linux tarball, the Pro server, the installation guide,
+the Jellyfesh Pro line, and the paragraph a hotfix adds.
 
     python3 tools/release/test_release_body.py
 """
@@ -59,6 +59,21 @@ class AndroidRow(unittest.TestCase):
         android = row(body(["Jellyfesh-0.1.0-macOS.dmg"]), "Android")
         self.assertIn("| — |", android)
         self.assertIn("Coming soon", android)
+
+
+class ProServerRow(unittest.TestCase):
+    """The Pro server for a NAS (ADR-0058 §2)."""
+
+    def test_it_says_whom_it_is_for(self):
+        server = row(body(["Jellyfesh-0.1.0-Pro-Server.zip"]), "Pro server")
+        self.assertIn("[Jellyfesh-0.1.0-Pro-Server.zip](https://github.com/OWNER/NAME/releases/download/v0.1.0/"
+                      "Jellyfesh-0.1.0-Pro-Server.zip)", server)
+        self.assertIn("only whoever gives out Jellyfesh Pro codes", server)
+
+    def test_without_it_there_is_no_row(self):
+        text = body(["Jellyfesh-0.1.0-macOS.dmg"])
+        self.assertNotIn("Pro server", text)
+        self.assertIn("Coming soon", row(text, "Web"))
 
 
 class InstallerRows(unittest.TestCase):

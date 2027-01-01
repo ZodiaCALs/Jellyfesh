@@ -323,7 +323,7 @@ describe('the status', () => {
       expect(response.headers.get('access-control-allow-origin')).toBe('*');
       return (await response.json()) as any;
     };
-    expect(await from('https://owner.github.io')).toMatchObject({ server: 'jellyfesh-pro', api: 2, admin: true, keys: golden.server_key });
+    expect(await from('https://owner.github.io')).toMatchObject({ server: 'jellyfesh-pro', api: 3, accounts: { sign_up: 'code' }, admin: true, keys: golden.server_key });
     expect(await from('https://evil.example')).toMatchObject({ admin: false });
     expect(await from(null)).not.toHaveProperty('admin');
   });

@@ -6,10 +6,11 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="no-referrer">
   <meta name="color-scheme" content="light dark">
-  <!-- Only this site's own scripts and styles. It may ask GitHub's API and the Pro server, which the
-       deploy puts at a workers.dev address nobody knows when the site is built (ADR-0054 §5). -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' https://api.github.com https://*.workers.dev; base-uri 'none'; form-action 'none'">
-  <title>Pro Codes · Jellyfesh</title>
+  <!-- Only this site's own scripts and styles. It may ask any address over https: GitHub's API, and the
+       Pro server, whose address nobody knows when the site is built (ADR-0058 §4). What the page sends
+       there is a signed request that is good once. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' https:; base-uri 'none'; form-action 'none'">
+  <title>Control Panel · Jellyfesh Pro</title>
   <link rel="icon" href="../assets/icon-ice.svg" type="image/svg+xml">
   <link rel="stylesheet" href="admin.css">
   <script type="module" src="admin.js"></script>
@@ -19,10 +20,10 @@
   <div id="message" class="message" hidden></div>
 
   <main id="signin" class="signin" aria-labelledby="signin-title">
-    <div class="brand"><img src="../assets/icon-ice.svg" alt="" width="44" height="44"><span><strong>Jellyfesh</strong><small>Pro Codes</small></span></div>
+    <div class="brand"><img src="../assets/icon-ice.svg" alt="" width="44" height="44"><span><strong>Jellyfesh Pro</strong><small>Control Panel</small></span></div>
     <section class="card">
       <h1 id="signin-title">Sign In</h1>
-      <p class="hint">The owner’s control panel for Jellyfesh Pro: the signed list of codes, where each code is used, and the Pro server.</p>
+      <p class="hint">The owner’s control panel for Jellyfesh Pro: codes and accounts, where each of them is used, and the Pro server.</p>
       <form id="signin-form" novalidate>
         <div class="field">
           <label for="repository">Repository</label>
@@ -64,8 +65,8 @@
   </main>
 
   <div id="app" class="app" hidden>
-    <aside class="side" aria-label="Pro Codes">
-      <div class="brand"><img src="../assets/icon-ice.svg" alt="" width="34" height="34"><span><strong>Jellyfesh</strong><small>Pro Codes</small></span></div>
+    <aside class="side" aria-label="Control Panel">
+      <div class="brand"><img src="../assets/icon-ice.svg" alt="" width="34" height="34"><span><strong>Jellyfesh Pro</strong><small>Control Panel</small></span></div>
       <nav id="nav" aria-label="Pages"></nav>
       <div id="side-end" class="side-end"></div>
     </aside>
