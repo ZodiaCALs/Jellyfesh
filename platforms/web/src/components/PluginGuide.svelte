@@ -15,6 +15,7 @@
   import Icon from './Icon.svelte';
   import InstallButton from './InstallButton.svelte';
   import Sheet from './Sheet.svelte';
+  import Turn from './Turn.svelte';
 
   let { onclose }: { onclose: () => void } = $props();
   const app = useApp();
@@ -62,7 +63,8 @@
 
 <Sheet title={t('Managing Plugins')} wide {onclose}>
   <div class="guide">
-    {#key page}
+    <Turn at={page} order={at}>
+      {#snippet children(page)}
       <div class="page">
         <header>
           <span class="picture" aria-hidden="true"><Icon name={ICONS[page]} size={28} /></span>
@@ -119,7 +121,8 @@
           <p>{t('You find all of this in Settings › Sources and Settings › Extensions.')}</p>
         {/if}
       </div>
-    {/key}
+      {/snippet}
+    </Turn>
     <footer>
       {#if !last}<button class="pill quiet skip" class:small={narrow.current} onclick={onclose}>{t('Skip')}</button>{/if}
       <span class="dots" role="img" aria-label={place}>
@@ -151,10 +154,6 @@
     padding: 0 var(--jf-space-s2) var(--jf-space-s4);
     overflow-y: auto;
     mask-image: linear-gradient(to top, transparent, black var(--jf-space-s4));
-    animation: jf-page-in var(--jf-switching-page-in) var(--jf-motion-ease-fluid);
-  }
-  :global(:root[data-motion='reduced']) .page {
-    animation: jf-fade-in var(--jf-motion-dur-1) linear;
   }
   header {
     display: flex;

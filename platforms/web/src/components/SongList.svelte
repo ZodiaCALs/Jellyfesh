@@ -3,12 +3,15 @@
   // source, in one grouped surface. Activating a row plays the list from it. A long list draws only
   // the rows near the screen (the page's column is the scroller; rows are one height), so a few
   // thousand songs cost what a screenful does. With `reorder`, each row has a handle: drag it, or
-  // focus it and press ↑ or ↓, to move the song (docs/ui.md: "Songs reorder by dragging").
-  import { untrack } from 'svelte';
+  // focus it and press ↑ or ↓, to move the song (docs/ui.md: "Songs reorder by dragging"). The row held
+  // lifts and follows the pointer, and the others make room for it; when the songs change, each glides to
+  // its new place (src/lib/rows.ts).
+  import { tick, untrack } from 'svelte';
   import type { Saved } from '../lib/core/types';
   import { t } from '../lib/i18n/index.svelte';
   import type { MenuEntry } from '../lib/items';
-  import { CASCADE_ROWS } from '../lib/motion';
+  import { plan } from '../lib/motion';
+  import { cascade, keysOf, Rows, scrollerOf } from '../lib/rows';
   import ItemRow from './ItemRow.svelte';
 
   let {
@@ -17,7 +20,7 @@
     onplay,
     extra,
     reorder,
-    keyOf = (row: Saved, index: number) => `${row.plugin}\u001f${row.item.id}\u001f${index}`,
+    keyOf = (row: Saved) => `${row.plugin}\u001f${row.item.id}`,
   }: {
     rows: Saved[];
     label: string;
@@ -31,8 +34,6 @@
   const VIRTUAL_FROM = 60;
   /** Rows drawn beyond each edge of the screen. */
   const OVERSCAN = 12;
-  /** The first rows of a list rise in one after another as it first shows. */
-  const STAGGERED = CASCADE_ROWS;
 
   let list: HTMLDivElement | undefined = $state();
   let rowHeight = $state(0);
@@ -41,14 +42,7 @@
   const virtual = $derived(rows.length >= VIRTUAL_FROM);
   const shown = $derived(virtual ? rows.slice(start, end) : rows);
   const first = $derived(virtual ? start : 0);
-
-  function scrollerOf(element: HTMLElement): HTMLElement {
-    for (let node = element.parentElement; node; node = node.parentElement) {
-      const overflow = getComputedStyle(node).overflowY;
-      if (overflow === 'auto' || overflow === 'scroll') return node;
-    }
-    return document.scrollingElement as HTMLElement;
-  }
+  const keys = $derived(keysOf(rows.map((row, index) => keyOf(row, index))));
 
   /** Which rows are near the screen; only a change of rows redraws. */
   function measure() {
@@ -98,36 +92,65 @@
     untrack(measure);
   });
 
-  // ---- reordering -----------------------------------------------------------------------------
+  // ---- movement and reordering ----------------------------------------------------------------
 
-  let dragging = $state<{ from: number; to: number } | null>(null);
+  const songs = new Rows();
+  $effect.pre(() => songs.before(list, keys));
+  $effect(() => {
+    void keys;
+    songs.after(list);
+  });
 
-  function targetAt(clientY: number): number {
-    if (!list) return 0;
-    const height = rowHeight || list.querySelector<HTMLElement>('.slot')?.offsetHeight || 56;
-    const top = list.getBoundingClientRect().top + list.clientTop;
-    return Math.max(0, Math.min(rows.length - 1, Math.floor((clientY - top) / height)));
+  /** The row held, where it would be dropped, and how far the pointer took it (px). */
+  let held = $state<{ from: number; to: number; by: number; grabbed: number } | null>(null);
+
+  /** Where a pointer is in the list, which may scroll under it. */
+  function within(clientY: number): number {
+    return list ? clientY - list.getBoundingClientRect().top - list.clientTop : 0;
   }
+
+  const heightOf = () => rowHeight || list?.querySelector<HTMLElement>('.slot')?.offsetHeight || 56;
 
   function grab(event: PointerEvent, index: number) {
     if (!reorder || event.button !== 0) return;
     event.preventDefault();
     const handle = event.currentTarget as HTMLElement;
     handle.setPointerCapture(event.pointerId);
-    dragging = { from: index, to: index };
+    rowHeight = heightOf();
+    held = { from: index, to: index, by: 0, grabbed: within(event.clientY) };
   }
 
   function drag(event: PointerEvent) {
-    if (dragging) dragging = { ...dragging, to: targetAt(event.clientY) };
+    if (!held) return;
+    const at = within(event.clientY);
+    const to = Math.max(0, Math.min(rows.length - 1, Math.floor(at / rowHeight)));
+    held = { ...held, to, by: at - held.grabbed };
   }
 
+  /** The one let go, which lies over the others until it is in its place. */
+  let settling = $state<string | null>(null);
+
+  /** Let go: the row glides from under the pointer into its place. */
   function drop() {
-    const moved = dragging;
-    dragging = null;
-    if (moved && moved.from !== moved.to) reorder?.(moved.from, moved.to);
+    const moved = held;
+    if (!moved) return;
+    songs.note(list);
+    const key = keys[moved.from];
+    settling = key;
+    setTimeout(() => settling === key && (settling = null), plan().rows.glide?.ms ?? 0);
+    held = null;
+    if (moved.from !== moved.to) reorder?.(moved.from, moved.to);
+    void tick().then(() => songs.after(list));
   }
 
-  function keys(event: KeyboardEvent, index: number) {
+  /** Which way a row makes room while another is held over it. */
+  function roomFor(index: number): number {
+    if (!held || index === held.from) return 0;
+    if (index > held.from && index <= held.to) return -rowHeight;
+    return index < held.from && index >= held.to ? rowHeight : 0;
+  }
+
+  function press(event: KeyboardEvent, index: number) {
     if (!reorder) return;
     const to = event.key === 'ArrowUp' ? index - 1 : event.key === 'ArrowDown' ? index + 1 : null;
     if (to === null || to < 0 || to >= rows.length) return;
@@ -138,17 +161,17 @@
   }
 </script>
 
-<div class="rows surface-mist" class:reordering={dragging !== null} bind:this={list} role="list" aria-label={label}>
+<div class="rows surface-mist" class:reordering={held !== null} bind:this={list} use:cascade={'rows'} role="list" aria-label={label}>
   {#if virtual && start > 0}<div aria-hidden="true" style:height="{start * (rowHeight || 56)}px"></div>{/if}
-  {#each shown as row, i (keyOf(row, first + i))}
+  {#each shown as row, i (keys[first + i])}
     {@const index = first + i}
     <div
       class="slot"
       role="listitem"
       data-index={index}
-      class:moving={dragging?.from === index}
-      class:above={dragging !== null && dragging.to === index && dragging.to < dragging.from}
-      class:below={dragging !== null && dragging.to === index && dragging.to > dragging.from}
+      class:held={held?.from === index}
+      class:settling={settling === keys[index]}
+      style:translate={held ? `0 ${held.from === index ? held.by : roomFor(index)}px` : undefined}
     >
       {#if reorder}
         <button
@@ -158,8 +181,11 @@
           onpointerdown={(event) => grab(event, index)}
           onpointermove={drag}
           onpointerup={drop}
-          onpointercancel={() => (dragging = null)}
-          onkeydown={(event) => keys(event, index)}
+          onpointercancel={() => {
+            if (held) held = { ...held, to: held.from };
+            drop();
+          }}
+          onkeydown={(event) => press(event, index)}
         >
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
             <circle cx="9" cy="6" r="1.6" /><circle cx="15" cy="6" r="1.6" /><circle cx="9" cy="12" r="1.6" />
@@ -171,7 +197,6 @@
         <ItemRow
           plugin={row.plugin}
           item={row.item}
-          enter={!virtual && index < STAGGERED ? index : null}
           onactivate={() => onplay(index)}
           extra={extra ? () => extra(index) : undefined}
         />
@@ -188,6 +213,7 @@
    * (a long list drawing only the rows near the screen) means the end row is not drawn. */
   .rows {
     --inset: var(--jf-space-s2);
+    position: relative;
     display: flex;
     flex-direction: column;
     padding: var(--inset);
@@ -221,14 +247,19 @@
   .reordering .handle {
     cursor: grabbing;
   }
-  .moving {
-    opacity: 0.5;
+  /* The others make room; the one held lies over them, lifted. */
+  .reordering .slot {
+    transition: translate var(--mv-drag-pace);
   }
-  .above {
-    box-shadow: inset 0 2px 0 var(--jf-accent);
+  .slot:is(.held, .settling) {
+    position: relative;
+    z-index: 2;
+    background: var(--jf-cloud);
+    box-shadow: var(--jf-elevation-shadow-3);
   }
-  .below {
-    box-shadow: inset 0 -2px 0 var(--jf-accent);
+  .slot.held {
+    scale: var(--mv-drag);
+    transition: scale var(--mv-drag-pace);
   }
   @media (max-width: 760px) {
     .rows {

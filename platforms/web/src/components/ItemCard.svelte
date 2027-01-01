@@ -1,8 +1,8 @@
 <script lang="ts">
   // An album, artist, playlist or folder in a grid: artwork and two lines of type. Luminous
   // (v0.0.6): covers have artwork.radius-grid (16 px) and shadow-2; hovering or focusing lifts the
-  // cover by 4 px with shadow-3 and shows a 40 px glass play button in its bottom start corner
-  // that plays the album or playlist; a press scales the cover to 97 %. The lift is a translate
+  // cover with shadow-3 and shows a 40 px glass play button in its bottom start corner that plays
+  // the album or playlist; under a press the cover sinks (src/lib/motion.ts). The lift is a translate
   // and the deeper shadow fades in with opacity (compositor work only). Rows and cards (v0.0.9):
   // the play button and More show on hover or keyboard focus; right-click opens the card's menu
   // (Play, Shuffle, then its More entries) at the pointer, as
@@ -24,7 +24,6 @@
     plugin,
     item,
     onactivate,
-    index = null,
     art,
     entries,
     menu,
@@ -33,8 +32,6 @@
     item: Item;
     /** Opens the item; `origin` is the cover, which grows into the page where browsers can. */
     onactivate: (origin: HTMLElement | null) => void;
-    /** Its place among the first cards of a list, which rise in one after another as it first shows. */
-    index?: number | null;
     /** The artwork to show instead of the item's own (a Jellyfesh playlist shows its first song's). */
     art?: { plugin: string; item: Item } | null;
     /** What its play button plays, instead of the source's songs of the item. */
@@ -63,8 +60,6 @@
 <div
   class="card"
   data-return={itemKey(plugin, item.id)}
-  class:enter={index !== null}
-  style:--i={index}
   use:contextMenu={(place) => moreMenu?.openAt(place, opener ?? null)}
 >
   <button
@@ -111,17 +106,9 @@
     position: relative;
     min-width: 0;
     content-visibility: auto;
-    contain-intrinsic-size: auto 230px;
+    contain-intrinsic-size: auto var(--card-height, 230px);
     /* It would cut the lifted cover's shadow off in a straight line at the card's box. */
     overflow-clip-margin: 64px;
-  }
-  /* The first cards of a list rise in one after another (switching.page-in Fluid,
-     switching.cascade-step apart; ADR-0045). */
-  .card.enter {
-    animation: jf-page-in var(--jf-switching-page-in) var(--jf-motion-ease-fluid) calc(var(--i) * var(--jf-switching-cascade-step)) both;
-  }
-  :global(:root[data-motion='reduced']) .card.enter {
-    animation: none;
   }
   .open {
     display: flex;
@@ -143,9 +130,10 @@
   }
   .cover,
   .overlay {
+    --pace: var(--mv-hover);
     transition:
-      translate var(--jf-motion-dur-1) var(--jf-motion-ease-fluid),
-      scale var(--jf-motion-dur-0) var(--jf-motion-ease-spring);
+      translate var(--mv-hover),
+      scale var(--pace);
   }
   .cover {
     position: relative;
@@ -173,26 +161,25 @@
     pointer-events: none;
     transition: opacity var(--jf-motion-dur-1) var(--jf-motion-ease-fluid);
   }
-  .card:hover .cover,
-  .card:hover .overlay,
-  .card:has(.open:focus-visible) .cover,
-  .card:has(.open:focus-visible) .overlay {
-    translate: 0 -4px;
+  .card:has(.open:focus-visible) :is(.cover, .overlay) {
+    translate: 0 var(--mv-lift);
+    scale: var(--mv-grow);
   }
-  .card:hover .cover::after,
   .card:has(.open:focus-visible) .cover::after {
     opacity: 1;
   }
-  .open:active .cover {
-    scale: 0.97;
+  @media (hover: hover) {
+    .card:hover :is(.cover, .overlay) {
+      translate: 0 var(--mv-lift);
+      scale: var(--mv-grow);
+    }
+    .card:hover .cover::after {
+      opacity: 1;
+    }
   }
-  .card:has(.open:active) .overlay {
-    scale: 0.97;
-  }
-  :global(:root[data-motion='reduced']) .card .cover,
-  :global(:root[data-motion='reduced']) .card .overlay {
-    translate: none;
-    scale: none;
+  .card:has(.open:active) :is(.cover, .overlay) {
+    --pace: var(--mv-press-down);
+    scale: var(--mv-press);
   }
   /* Over the cover: the card's padding, then a square as wide as the cover. */
   .overlay {
@@ -210,9 +197,10 @@
     backdrop-filter: blur(var(--jf-glass-veil-blur)) saturate(var(--jf-glass-sat));
     pointer-events: auto;
     opacity: 0;
+    scale: var(--mv-button);
     transition:
-      opacity var(--jf-motion-dur-1) var(--jf-motion-ease-fluid),
-      scale var(--jf-motion-dur-0) var(--jf-motion-ease-spring);
+      opacity var(--mv-hover),
+      scale var(--press);
   }
   :global([data-effects='reduced']) .play {
     backdrop-filter: none;
@@ -221,6 +209,10 @@
   .card:has(.open:focus-visible) .play,
   .play:focus-visible {
     opacity: 1;
+    scale: 1;
+  }
+  .card .play:active:not(:disabled) {
+    scale: var(--mv-press);
   }
   .play:disabled {
     cursor: progress;

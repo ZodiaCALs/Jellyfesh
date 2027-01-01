@@ -73,16 +73,14 @@ body::before {
   }
 }
 
-/* The controls' own styles are in controls.css. Press feedback for the places in the sidebar and
- * the phone's tabs, as a pill's; reduced motion: none. */
-:where(.nav-item, .tabs button):active:not(:disabled) {
-  scale: 0.97;
-}
+/* The controls' own styles are in controls.css. The places in the sidebar and the phone's tabs sink
+ * under a finger as they do. */
 :where(.nav-item, .tabs button) {
-  transition: scale var(--jf-motion-dur-0) var(--jf-motion-ease-fluid);
+  transition: scale var(--mv-press-up);
 }
-:root[data-motion='reduced'] :where(.nav-item, .tabs button):active {
-  scale: none;
+:where(.nav-item, .tabs button):active:not(:disabled) {
+  scale: var(--mv-press);
+  transition: scale var(--mv-press-down);
 }
 
 #app {
@@ -150,11 +148,10 @@ select {
   padding: 0 24px;
 }
 
-/* Motion, from the tokens. Reduced motion (the system's preference, or Reduce motion and
- * transparency: Theme sets data-motion) stops movement: transitions are instant here, and the
- * entrances below (pages, Now Playing, sheets, popovers, backdrops, the theme) become short fades
- * in their own rules. */
-:root[data-motion='reduced'] *,
+/* Movement (ADR-0056). What moves, how far and how fast is in src/lib/motion.ts, for the level in force;
+ * the styles ask for it as `--mv-…`, and with less movement asked for (data-motion='reduced') nothing
+ * that is not in there changes gradually: what opens over the page still fades. */
+:root[data-motion='reduced'] *:not(.popup, dialog),
 :root[data-motion='reduced'] *::before,
 :root[data-motion='reduced'] *::after {
   transition-duration: 0.01ms !important;
@@ -162,12 +159,47 @@ select {
   scroll-behavior: auto !important;
 }
 
-/* A page fades in and rises 8 px (dur-2 Fluid); going back fades (dur-1). */
-@keyframes jf-page-in {
-  from {
-    opacity: 0;
-    translate: 0 8px;
+/* What opens over the page from a button (menus, the volume, the lyrics' look): it grows out of its
+ * corner at the button (`transform-origin`, set as it is placed) and goes back there, closed already and
+ * open to no click. A browser that cannot draw what is closed shows both at once. */
+.popup {
+  opacity: 0;
+  scale: var(--mv-popup-to);
+  pointer-events: none;
+  transition:
+    opacity var(--mv-popup-out),
+    scale var(--mv-popup-out);
+}
+@supports (transition-behavior: allow-discrete) {
+  .popup {
+    transition:
+      opacity var(--mv-popup-out),
+      scale var(--mv-popup-out),
+      overlay var(--mv-popup-out) allow-discrete,
+      display var(--mv-popup-out) allow-discrete;
   }
+}
+.popup:popover-open {
+  opacity: 1;
+  scale: 1;
+  pointer-events: auto;
+  transition:
+    opacity var(--mv-popup-fade),
+    scale var(--mv-popup-in);
+}
+@starting-style {
+  .popup:popover-open {
+    opacity: 0;
+    scale: var(--mv-popup-from);
+  }
+}
+
+/* A row that is gone from its list fades where it stood (src/lib/rows.ts). */
+.going {
+  position: absolute;
+  z-index: 1;
+  margin: 0;
+  pointer-events: none;
 }
 
 @keyframes jf-fade-in {
@@ -231,33 +263,6 @@ select {
       calc(100% + var(--lyrics-edge)) 100%,
       100% 100%;
   }
-}
-
-/* Sheets and popovers scale from 96 % and fade (switching.popup Fluid; ADR-0045). */
-@keyframes jf-pop-in {
-  from {
-    opacity: 0;
-    scale: 0.96;
-  }
-}
-
-/* Now Playing opening where browsers have view transitions: the artwork grows from the player's
- * (the elements named np-artwork while it runs) and the rest crossfades, switching.morph Fluid
- * (ADR-0045). */
-:root[data-view-transition='now-playing']::view-transition-group(*),
-:root[data-view-transition='now-playing']::view-transition-old(*),
-:root[data-view-transition='now-playing']::view-transition-new(*) {
-  animation-duration: var(--jf-switching-morph);
-  animation-timing-function: var(--jf-motion-ease-fluid);
-}
-
-/* An album, artist or playlist opened from its cover: the cover grows into the page's artwork
- * (item-art, src/lib/state/nav.svelte.ts) while the page crossfades, switching.morph Fluid. */
-:root[data-view-transition='open-item']::view-transition-group(*),
-:root[data-view-transition='open-item']::view-transition-old(*),
-:root[data-view-transition='open-item']::view-transition-new(*) {
-  animation-duration: var(--jf-switching-morph);
-  animation-timing-function: var(--jf-motion-ease-fluid);
 }
 
 @media (min-width: 900px) {

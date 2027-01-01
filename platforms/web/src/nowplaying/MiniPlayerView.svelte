@@ -21,6 +21,7 @@
   import { nextDrawUs } from '../lib/drawing/steps';
   import { Ticker } from '../lib/drawing/ticker';
   import { t } from '../lib/i18n/index.svelte';
+  import { comes, notePress, plan, turns } from '../lib/motion';
   import { focusPage } from '../lib/pip';
   import { LyricsBarClock, timedLyrics } from '../lib/state/lyricsBar.svelte';
   import MiniMenu from './MiniMenu.svelte';
@@ -93,6 +94,12 @@
     win.document.title = row ? row.title : t('Mini Player');
   });
 
+  // The next song's cover and names come from the side it is on, as in the player bar (src/lib/motion.ts).
+  const way = () => player.way;
+  const art = turns((p) => p.song.cover, way);
+  const name = turns((p) => p.song.names, way);
+  const under = turns((p) => p.song.names, way);
+
   let menu = $state(false);
   /** Where the focus was when the menu opened. */
   let before: HTMLElement | null = null;
@@ -114,23 +121,25 @@
 </script>
 
 {#snippet picture()}
-  {#if theme.artwork}
-    <img src={theme.artwork} alt="" referrerpolicy="no-referrer" draggable="false" />
+  {#each theme.artwork ? [theme.artwork] : [] as url (url)}
+    <img src={url} alt="" decoding="sync" referrerpolicy="no-referrer" draggable="false" use:art.enters out:art.goes />
   {:else}
     <span class="placeholder" aria-hidden="true"><Icon name="note" size={Math.round(w.cover * 0.36)} /></span>
-  {/if}
+  {/each}
 {/snippet}
 
 {#snippet lines()}
   <div class="lines">
     {#if w.lines === 'one'}
-      <p class="title">{title}<span class="by">{` · ${artist}`}</span></p>
+      <p class="title">
+        {#key row?.uid}<span class="said" use:name.enters out:name.goes>{title}<span class="by">{` · ${artist}`}</span></span>{/key}
+      </p>
     {:else}
-      <p class="title">{title}</p>
+      <p class="title">{#key row?.uid}<span class="said" use:name.enters out:name.goes>{title}</span>{/key}</p>
       {#if lyrics && w.lines === 'two' && clock.line}
         <p class="lyric second"><LyricsBarLine {clock} reduced={theme.reducedMotion} /></p>
       {:else}
-        <p class="artist second">{artist}</p>
+        <p class="artist second">{#key row?.uid}<span class="said" use:under.enters out:under.goes>{artist}</span>{/key}</p>
       {/if}
       <!-- Its row is there from the start of a song with timed lyrics, so nothing moves when the first
            line begins. -->
@@ -178,6 +187,7 @@
   role="region"
   aria-label={t('Mini Player')}
   oncontextmenu={openMenu}
+  onclickcapture={notePress}
   style:--width="{w.width}px"
   style:--height="{w.height}px"
   style:--padding="{w.padding}px"
@@ -193,7 +203,7 @@
   style:--line="{w.progress_width}px"
   style:--line-inset="{w.progress_inset}px"
 >
-  <div class="mini {w.layout}-layout" inert={menu}>
+  <div class="mini {w.layout}-layout" inert={menu} use:comes={plan().window}>
     {#if w.layout === 'cover'}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div class="cover" ondblclick={focusPage}>{@render picture()}</div>
@@ -298,11 +308,22 @@
     flex: 1;
   }
   p {
+    position: relative;
     margin: 0;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .said {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  /* The last song's, as it goes. */
+  .said[inert] {
+    position: absolute;
+    inset: 0;
   }
   .title {
     font-size: calc(var(--title) * var(--jf-text-scale, 1));

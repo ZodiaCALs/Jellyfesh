@@ -21,11 +21,12 @@
   import { untrack } from 'svelte';
   import { useApp } from '../lib/app';
   import { miniPlayerEntries, nowPlayingMenu, playingHeart, playingNames } from '../lib/items';
-  import { crossfade } from '../lib/motion';
+  import { turns } from '../lib/motion';
   import { t } from '../lib/i18n/index.svelte';
   import { LyricsBarClock, timedLyrics } from '../lib/state/lyricsBar.svelte';
   import { toast } from '../lib/state/toast.svelte';
   import DeviceButton from './DeviceButton.svelte';
+  import HeartGlyph from './HeartGlyph.svelte';
   import Icon from './Icon.svelte';
   import LyricsBarLine from './LyricsBarLine.svelte';
   import Menu from './Menu.svelte';
@@ -62,6 +63,11 @@
   const barLine = $derived(player.waitingForPlay ? null : clock.line);
   /** The artist and the album as links, unless the line being sung or "Press play" replaces them. */
   const names = $derived(row && !barLine && !player.waitingForPlay ? (void app.sources.revision, playingNames(app, row)) : null);
+  // The next song's cover and names come from the side it is on (src/lib/motion.ts).
+  const way = () => player.way;
+  const art = turns((p) => p.song.cover, way);
+  const title = turns((p) => p.song.names, way);
+  const under = turns((p) => p.song.names, way);
   const translation = $derived.by(() => {
     if (!barLine || !lyrics || !settings.value.show_translation) return null;
     return lyrics.doc.tracks.find((track) => track.kind === 'translation')?.lines[String(barLine.id)]?.text ?? null;
@@ -75,10 +81,10 @@
         <button class="open" onclick={() => nav.openNowPlaying()} aria-label={t('Open Now Playing')}>
           <span class="art">
             {#each theme.artwork ? [theme.artwork] : [] as url (url)}
-              <img src={url} alt="" referrerpolicy="no-referrer" transition:crossfade />
+              <img src={url} alt="" decoding="sync" referrerpolicy="no-referrer" use:art.enters out:art.goes />
             {/each}
           </span>
-          <span class="title">{row.title}</span>
+          {#key row.uid}<span class="title" use:title.enters out:title.goes>{row.title}</span>{/key}
           {#if barLine}
             <span class="lyric-line"><LyricsBarLine {clock} reduced={theme.reducedMotion} /></span>
             {#if translation}<span class="translation">{translation}</span>{/if}
@@ -87,14 +93,16 @@
           {/if}
         </button>
         {#if names}
-          <span class="second names"
-            >{@render name(names.artist, names.toArtist)}{#if names.album}{' · '}{@render name(names.album, names.toAlbum)}{/if}</span
-          >
+          {#key row.uid}
+            <span class="second names" use:under.enters out:under.goes
+              >{@render name(names.artist, names.toArtist)}{#if names.album}{' · '}{@render name(names.album, names.toAlbum)}{/if}</span
+            >
+          {/key}
         {/if}
         <span class="heart-slot">
           {#if heart}
             <button class="icon-button in-row heart" class:on={heart.on} aria-label={heart.label} title={heart.hint} onclick={heart.toggle}>
-              <Icon name={heart.on ? 'heart-filled' : 'heart'} />
+              <HeartGlyph on={heart.on} />
             </button>
           {/if}
         </span>
@@ -216,7 +224,7 @@
   .art {
     position: relative;
   }
-  /* A new song's artwork fades in over the last (dur-3 Fluid). */
+  /* Two lie here while a new song's comes and the last one goes. */
   .art img {
     position: absolute;
     inset: 0;
@@ -224,10 +232,6 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
-  }
-  /* Grows into Now Playing's artwork (src/lib/motion.ts, viewTransition). */
-  :global(:root[data-view-transition='now-playing']) .art {
-    view-transition-name: np-artwork;
   }
   .title {
     grid-column: lines;

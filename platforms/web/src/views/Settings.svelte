@@ -8,7 +8,7 @@
   // glass style, panel material, the Now Playing backdrop and its motion, the lyrics' size, alignment,
   // translation, romanization and bar) are tried on the whole page first (ADR-0046): the trial bar
   // keeps them or undoes them, and leaving the section undoes what was not kept. Reduce Motion and
-  // Transparency, Desktop Lyrics, the mini player's rows and the language apply at once.
+  // Transparency, Animations, Desktop Lyrics, the mini player's rows and the language apply at once.
   import { MediaQuery } from 'svelte/reactivity';
   import Icon from '../components/Icon.svelte';
   import KeyCaps from '../components/KeyCaps.svelte';
@@ -21,9 +21,11 @@
   import ExtensionsSettings from './ExtensionsSettings.svelte';
   import SourcesSettings from './SourcesSettings.svelte';
   import TrialBar from '../components/TrialBar.svelte';
+  import Turn from '../components/Turn.svelte';
   import { useApp } from '../lib/app';
   import { commandName } from '../lib/commands';
   import type {
+    Animations,
     EqSettings,
     HomeLayout,
     MiniPlayerSize,
@@ -38,7 +40,7 @@
   import { TAGS } from '../lib/downloads/names';
   import { miniLayouts, miniSizes } from '../lib/miniPlayer';
   import { cssColour, type Rgba } from '../lib/state/glass';
-  import { chosenInView } from '../lib/tracks';
+  import { chosenInView, glides } from '../lib/tracks';
   import { BACKDROPS, FLUID_MOTIONS, GLASS_STYLES, type Backdrop, type PanelMaterial } from '../lib/state/surfaces.svelte';
   import type { FluidMotion, GlassStyle } from '../lib/core/types';
   import type { SettingsSection } from '../lib/state/nav.svelte';
@@ -158,6 +160,19 @@
     flowing: t('Flowing'),
     lively: t('Lively'),
   });
+  const ANIMATIONS = $derived<[Animations, string][]>([
+    ['lively', t('Lively')],
+    ['calm', t('Calm')],
+    ['off', t('Off')],
+  ]);
+  /** What the choice does, or why it only fades now (ADR-0056). */
+  const animationsHelp = $derived(
+    app.theme.movement !== 'fades'
+      ? t('Lively is springy, Calm is soft and short, and Off changes everything at once.')
+      : app.theme.systemLess
+        ? t('Your system asks for less movement, so Jellyfesh only fades.')
+        : t('Reduce Motion and Transparency is on, so Jellyfesh only fades.'),
+  );
   const proActive = $derived(app.pro.active);
   /** Fluid's motion shows while Fluid is drawn: with Pro, or while it is tried (ADR-0046). */
   const fluidDrawn = $derived(app.look.value.backdrop === 'fluid');
@@ -226,7 +241,7 @@
 <section class="page prefs" aria-labelledby="prefs-title">
   <h1 id="prefs-title" class="page-title">{t('Settings')}</h1>
 
-  <div class="pill-tabs sections" role="tablist" aria-label={t('Settings')} use:chosenInView={section}>
+  <div class="pill-tabs sections" role="tablist" aria-label={t('Settings')} use:chosenInView={section} use:glides={section}>
     {#each SECTION_LABELS as [id, label] (id)}
       <button
         role="tab"
@@ -240,6 +255,8 @@
   </div>
 
   <div class="panel" role="tabpanel" id="panel-{section}" aria-labelledby="tab-{section}">
+  <Turn at={section} order={SECTION_LABELS.findIndex(([id]) => id === section)}>
+  {#snippet children(section)}
   {#if section === 'appearance'}
   <TrialBar />
   <section class="group" aria-labelledby="g-theme">
@@ -600,14 +617,21 @@
       </div>
     </section>
   {/if}
-  <section class="group" aria-labelledby="g-opening">
-    <h2 id="g-opening" class="section">{t('Opening Animation')}</h2>
+  <section class="group" aria-labelledby="g-animations">
+    <h2 id="g-animations" class="section">{t('Animations')}</h2>
     <div class="card">
+      {@render segmented('animations', t('Animations'), ANIMATIONS, s.animations, (value) => set((d) => (d.animations = value as Animations)), animationsHelp)}
       <!-- Turned on, it plays once: what it is, is seen. -->
-      {@render toggle(t('Opening Animation'), t('The Jellyfesh icon draws itself when the app opens.'), s.opening_animation, (on) => {
-        set((d) => (d.opening_animation = on));
-        if (on) opening.play();
-      })}
+      {@render toggle(
+        t('Opening Animation'),
+        t('The Jellyfesh icon draws itself when the app opens.'),
+        s.opening_animation,
+        (on) => {
+          set((d) => (d.opening_animation = on));
+          if (on) opening.play();
+        },
+        s.animations === 'off',
+      )}
     </div>
   </section>
   <section class="group" aria-labelledby="g-language">
@@ -949,6 +973,8 @@
     </div>
   </section>
   {/if}
+  {/snippet}
+  </Turn>
   </div>
 </section>
 

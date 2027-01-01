@@ -37,23 +37,15 @@ function alphaOf(colour: string): number {
   return numbers.length >= 4 ? numbers[3] : 1;
 }
 
-/** Counts view transitions from now on (Now Playing's artwork growing out of the player's). */
-async function countViewTransitions(target: Page) {
-  await target.evaluate(() => {
-    const doc = document as any;
-    doc.viewTransitions = 0;
-    if (doc.countingViewTransitions || typeof doc.startViewTransition !== 'function') return;
-    const original = doc.startViewTransition.bind(doc);
-    doc.startViewTransition = (update: () => Promise<void>) => {
-      doc.viewTransitions += 1;
-      return original(update);
-    };
-    doc.countingViewTransitions = true;
-  });
-}
-
-function viewTransitions(target: Page): Promise<number> {
-  return target.evaluate(() => (document as any).viewTransitions as number);
+/** Waits until nothing that comes or goes is on its way. */
+async function settled(target: Page) {
+  await expect
+    .poll(() =>
+      target.evaluate(
+        () => document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.getComputedTiming().iterations !== Infinity).length,
+      ),
+    )
+    .toBe(0);
 }
 
 async function openPreferences() {
@@ -135,7 +127,7 @@ test('follows Luminous: type, covers and the glass budget', async () => {
   expect(library.length, library.join(', ')).toBeLessThanOrEqual(3);
   await page.getByRole('button', { name: 'Open Now Playing' }).click();
   await expect(page.getByRole('region', { name: 'Lyrics' })).toBeVisible();
-  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.viewTransition ?? '')).toBe('');
+  await settled(page);
   const nowPlaying = await liveBlurLayers(page);
   expect(nowPlaying.length, nowPlaying.join(', ')).toBeLessThanOrEqual(3);
   expect(await style(page.locator('.lyrics .line .text').first(), 'font-size')).toBe('40px');
@@ -157,6 +149,7 @@ test('follows Luminous: type, covers and the glass budget', async () => {
     expect(phone.length, phone.join(', ')).toBeLessThanOrEqual(2);
     await page.getByRole('button', { name: 'Open Now Playing' }).click();
     await expect(page.getByRole('dialog', { name: 'Now Playing' })).toBeVisible();
+    await settled(page);
     const phoneNowPlaying = await liveBlurLayers(page);
     expect(phoneNowPlaying.length, phoneNowPlaying.join(', ')).toBeLessThanOrEqual(2);
     await page.keyboard.press('Escape');
@@ -354,15 +347,19 @@ test('stops moving with reduced motion', async () => {
   await page.evaluate(() => (globalThis as any).jellyfesh.settings.update((d: any) => (d.reduce_effects = true)));
   try {
     await expect(page.locator('html')).toHaveAttribute('data-motion', 'reduced');
-    await countViewTransitions(page);
-    await page.getByRole('button', { name: 'Open Now Playing' }).click();
-    // Now Playing just fades in: the artwork does not grow out of the player's.
+    // Now Playing just fades in: the artwork does not fly out of the player.
+    const flown = await page.evaluate(async () => {
+      document.querySelector<HTMLButtonElement>('button[aria-label="Open Now Playing"]')!.click();
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      return { flights: document.querySelectorAll('.flight').length, frames: (document.querySelector('.np')!.getAnimations()[0].effect as KeyframeEffect).getKeyframes() };
+    });
+    expect(flown.flights).toBe(0);
+    expect(flown.frames.map((frame) => ('translate' in frame ? 'moves' : frame.opacity))).toEqual(['0', '1']);
     await expect(page.getByRole('dialog', { name: 'Now Playing' })).toBeVisible();
-    expect(await viewTransitions(page)).toBe(0);
     // Paused: the artwork does not shrink.
-    const cover = page.locator('.hero .cover, .hero .art').first();
+    const cover = page.locator('.hero :is(.cover, .art)').first();
     await expect(cover).toBeVisible();
-    await expect.poll(() => style(cover, 'scale')).toBe('none');
+    await expect.poll(() => style(page.locator('.hero .sleeve'), 'scale')).toBe('1');
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog', { name: 'Now Playing' })).toBeHidden();
     // The level glyph stands still.
@@ -371,12 +368,16 @@ test('stops moving with reduced motion', async () => {
   } finally {
     await page.evaluate(() => (globalThis as any).jellyfesh.settings.update((d: any) => (d.reduce_effects = false)));
   }
-  // Without it, the artwork grows out of the player's (where the browser has view transitions,
-  // as Chromium does) and settles at 0.88 while paused.
-  await countViewTransitions(page);
-  await page.getByRole('button', { name: 'Open Now Playing' }).click();
-  await expect.poll(() => viewTransitions(page)).toBe(1);
-  await expect.poll(() => style(page.locator('.hero .cover, .hero .art').first(), 'scale')).toBe('0.88');
+  // Without it, the artwork flies out of the player and rests at 0.88 while paused.
+  const flights = await page.evaluate(async () => {
+    document.querySelector<HTMLButtonElement>('button[aria-label="Open Now Playing"]')!.click();
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    return document.querySelectorAll('.sky .flight').length;
+  });
+  expect(flights).toBe(1);
+  await expect(page.locator('.flight')).toHaveCount(0);
+  await expect(page.locator('.hero :is(.cover, .art)').first()).toBeVisible();
+  await expect.poll(() => style(page.locator('.hero .sleeve'), 'scale')).toBe('0.88');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog', { name: 'Now Playing' })).toBeHidden();
 });
@@ -401,7 +402,7 @@ test('animates and redraws nothing while paused', async () => {
         page.evaluate(() => {
           const app = (globalThis as any).jellyfesh;
           const moving = document.getAnimations().some((a) => a.playState === 'running');
-          return !document.documentElement.dataset.viewTransition && !app.player.loading && !moving;
+          return !app.player.loading && !moving;
         }),
       )
       .toBe(true);
@@ -458,8 +459,7 @@ test('uses the touch seek bar on touch screens', async ({ browser }) => {
     await phone.getByRole('button', { name: 'Open Now Playing' }).click();
     const slider = phone.getByRole('slider', { name: 'Position' });
     await expect(slider).toBeVisible();
-    // The page takes input again once the artwork has grown into place (a view transition).
-    await expect.poll(() => phone.evaluate(() => document.documentElement.dataset.viewTransition ?? '')).toBe('');
+    await settled(phone);
     // 6 px (once Now Playing has finished opening), and no thumb.
     await expect.poll(() => height(slider.locator('.line'))).toBe(6);
     expect(await style(slider.locator('.thumb'), 'display')).toBe('none');

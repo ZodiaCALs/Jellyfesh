@@ -1,12 +1,13 @@
 <script lang="ts">
   // A source's items: containers in a grid, tracks in rows. Activating a track plays the list's
   // tracks from it; a container opens. Lazy: rows render when near the screen (content-visibility),
-  // artwork loads when visible, and more pages load as the end comes into view.
+  // artwork loads when visible, and more pages load as the end comes into view. They come in one after
+  // another the first time, and glide when the list changes (src/lib/rows.ts).
   import { useApp } from '../lib/app';
   import type { Item } from '../lib/core/types';
   import { t } from '../lib/i18n/index.svelte';
   import { tracksFrom } from '../lib/items';
-  import { CASCADE_ROWS } from '../lib/motion';
+  import { cards, cascade, keysOf, Rows } from '../lib/rows';
   import Icon from './Icon.svelte';
   import ItemCard from './ItemCard.svelte';
   import ItemRow from './ItemRow.svelte';
@@ -43,6 +44,8 @@
   const folders = $derived(items.filter((i) => i.kind === 'Folder'));
   const containers = $derived(items.filter((i) => i.kind !== 'Track' && i.kind !== 'Folder'));
   const tracks = $derived(items.filter((i) => i.kind === 'Track'));
+  const coverKeys = $derived(keysOf((row ? items : containers).map((i) => i.kind + i.id)));
+  const trackKeys = $derived(keysOf(tracks.map((i) => i.id)));
   let sentinel: HTMLElement | undefined = $state();
 
   $effect(() => {
@@ -55,8 +58,20 @@
     return () => observer.disconnect();
   });
 
-  /** How many cards and rows rise in one after another as a list first shows. */
-  const STAGGERED = CASCADE_ROWS;
+  let grid: HTMLElement | undefined = $state();
+  let list: HTMLElement | undefined = $state();
+  const covers = new Rows();
+  const songs = new Rows();
+  $effect.pre(() => covers.before(grid, coverKeys));
+  $effect.pre(() => songs.before(list, trackKeys));
+  $effect(() => {
+    void coverKeys;
+    covers.after(grid);
+  });
+  $effect(() => {
+    void trackKeys;
+    songs.after(list);
+  });
 
   function activate(item: Item, origin: HTMLElement | null = null) {
     if (item.kind === 'Track' && onplay) {
@@ -72,14 +87,14 @@
 </script>
 
 {#if row}
-  <div class="row-shelf">
-    {#each items as item, index (item.kind + item.id)}
-      <ItemCard {plugin} {item} index={index < STAGGERED ? index : null} onactivate={(origin) => activate(item, origin)} />
+  <div class="row-shelf" use:cascade={'covers'}>
+    {#each items as item, index (coverKeys[index])}
+      <ItemCard {plugin} {item} onactivate={(origin) => activate(item, origin)} />
     {/each}
   </div>
 {:else}
 {#if folders.length}
-  <div class="folders">
+  <div class="folders" use:cascade={'rows'}>
     {#each folders as item (item.id)}
       <button class="folder" onclick={() => activate(item)} aria-label={t('Open {title}', { title: item.title })}>
         <Icon name="folder" /><span>{item.title}</span><Icon name="forward" size={16} />
@@ -88,19 +103,18 @@
   </div>
 {/if}
 {#if containers.length}
-  <div class="grid">
-    {#each containers as item, index (item.kind + item.id)}
-      <ItemCard {plugin} {item} index={index < STAGGERED ? index : null} onactivate={(origin) => activate(item, origin)} />
+  <div class="grid" bind:this={grid} use:cards use:cascade={'covers'}>
+    {#each containers as item, index (coverKeys[index])}
+      <ItemCard {plugin} {item} onactivate={(origin) => activate(item, origin)} />
     {/each}
   </div>
 {/if}
 {#if tracks.length}
-  <div class="rows surface-mist">
-    {#each tracks as item, index (item.id + ':' + index)}
+  <div class="rows surface-mist" bind:this={list} use:cascade={'rows'}>
+    {#each tracks as item, index (trackKeys[index])}
       <ItemRow
         {plugin}
         {item}
-        enter={index < STAGGERED ? index : null}
         number={numbered ? (item.track_number ?? index + 1) : null}
         showAlbum={!numbered}
         alsoIn={alsoIn?.(item) ?? []}
@@ -184,6 +198,7 @@
   /* Each card's button reaches 8 px beyond its cover (a larger target, and room for the lift);
      the grid steps out by as much, so covers line up with the page's titles. */
   .grid {
+    position: relative;
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
     gap: var(--jf-space-s3) var(--jf-space-s3);
@@ -194,6 +209,7 @@
    * ADR-0044): a row's hover fill meets the list's corner in one curve. */
   .rows {
     --inset: var(--jf-space-s2);
+    position: relative;
     display: flex;
     flex-direction: column;
     padding: var(--inset);

@@ -24,6 +24,7 @@
   import { itemKey } from '../lib/state/nav.svelte';
   import { toast } from '../lib/state/toast.svelte';
   import Art from './Art.svelte';
+  import HeartGlyph from './HeartGlyph.svelte';
   import Icon from './Icon.svelte';
   import Level from './Level.svelte';
   import Menu from './Menu.svelte';
@@ -36,7 +37,6 @@
     number = null,
     showArt = true,
     showAlbum = true,
-    enter = null,
     extra,
   }: {
     plugin: string;
@@ -47,8 +47,6 @@
     showArt?: boolean;
     /** A song shows its album (not on its album's own page). */
     showAlbum?: boolean;
-    /** Its place among the first rows of a list, which rise in one after another as it first shows. */
-    enter?: number | null;
     /** Entries its More menu adds after Add to Playlist… (a playlist's Remove from Playlist). */
     extra?: () => MenuEntry[];
   } = $props();
@@ -91,8 +89,6 @@
   class:playing
   class:unplayable
   class:linked={opensLink}
-  class:enter={enter !== null}
-  style:--i={enter}
   use:contextMenu={(place) => menu?.openAt(place, main ?? null)}
 >
   <div class="cells">
@@ -152,7 +148,7 @@
       {#if album}<span class="album">{@render name(album, toAlbum)}</span>{/if}
       {#if heart}
         <button class="icon-button in-row heart" class:on={heart.on} aria-label={heart.label} title={heart.hint} onclick={heart.toggle}>
-          <Icon name={heart.on ? 'heart-filled' : 'heart'} />
+          <HeartGlyph on={heart.on} />
         </button>
       {/if}
     {/if}
@@ -186,14 +182,6 @@
   }
   .row.playing {
     background: var(--jf-accent-soft);
-  }
-  /* The first rows of a list rise in one after another (switching.page-in Fluid,
-     switching.cascade-step apart; ADR-0045). */
-  .row.enter {
-    animation: jf-page-in var(--jf-switching-page-in) var(--jf-motion-ease-fluid) calc(var(--i) * var(--jf-switching-cascade-step)) both;
-  }
-  :global(:root[data-motion='reduced']) .row.enter {
-    animation: none;
   }
   /* Columns: the artwork, the two lines, then the chevron (containers) or the heart, the length
      (songs), and More; the heart, the length and More keep fixed widths 4 px apart, so they line

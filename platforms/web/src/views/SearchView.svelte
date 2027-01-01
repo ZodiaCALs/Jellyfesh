@@ -11,12 +11,13 @@
   import Icon from '../components/Icon.svelte';
   import ItemList from '../components/ItemList.svelte';
   import SearchField from '../components/SearchField.svelte';
+  import Turn from '../components/Turn.svelte';
   import { useApp } from '../lib/app';
   import type { Item, ItemKind, SectionRow } from '../lib/core/types';
   import { t } from '../lib/i18n/index.svelte';
   import { LIBRARY } from '../lib/state/library.svelte';
   import type { SearchTabId } from '../lib/state/search.svelte';
-  import { chosenInView } from '../lib/tracks';
+  import { chosenInView, glides } from '../lib/tracks';
 
   let { field = true }: { field?: boolean } = $props();
   const app = useApp();
@@ -64,6 +65,9 @@
       if (view.done || !sections.some((s) => s.source === shownSource)) search.tab = 'all';
     }
   });
+
+  /** Where the tab shown stands among the tabs. */
+  const order = $derived(shownSource ? 2 + (view?.tabs.findIndex((x) => x.source === shownSource) ?? 0) : search.tab === 'library' ? 1 : 0);
 
   function names(also: string[]): string[] {
     return also.map((id) => app.sources.get(id)?.name ?? id);
@@ -147,7 +151,7 @@
     </div>
   {:else if view}
     <!-- svelte-ignore a11y_interactive_supports_focus -->
-    <div class="pill-tabs" role="tablist" aria-label={t('Results')} tabindex="-1" onkeydown={keys} use:chosenInView={search.tab}>
+    <div class="pill-tabs" role="tablist" aria-label={t('Results')} tabindex="-1" onkeydown={keys} use:chosenInView={search.tab} use:glides={search.tab}>
       <button
         role="tab"
         id="search-tab-all"
@@ -189,80 +193,84 @@
       aria-live="polite"
       aria-busy={!view.done}
     >
-      {#if search.tab === 'all'}
-        {#if view.empty}
-          <div class="hint">
-            <h2>{t('No Results')}</h2>
-            <p>{t('Try other words.')}</p>
-          </div>
-        {/if}
-        {@render libraryResults(library)}
-        {#if fromSources}
-          <h2 class="from">{t('From Your Sources')}</h2>
-        {/if}
-        {#each sections as section (section.source)}
-          {#if section.status !== 'done' || section.rows.length > 0}
-            <section class="results" aria-label={section.name}>
-              <h2 class="section">{section.name}</h2>
-              {#if section.status === 'searching'}
-                <p class="muted">{t('Searching…')}</p>
-              {:else if section.status === 'failed'}
-                <p class="problem"><Icon name="alert" size={18} />{t('This Source Did Not Answer')}: {section.error}</p>
-              {:else}
-                {@const also = new Map(section.rows.map((r) => [r.item, names(r.also_in)]))}
-                <ItemList
-                  plugin={section.source}
-                  items={section.rows.map((r) => r.item)}
-                  alsoIn={(item: Item) => also.get(item) ?? []}
-                />
-              {/if}
-            </section>
-          {/if}
-        {/each}
-        {#if apart.length > 0}
-          <div class="apart">
-            {#each apart as tab (tab.source)}
-              <button class="pill" onclick={() => choose(`source:${tab.source}`)}>
-                {t('Results from {service}', { service: tab.name })}<Icon name="forward" size={18} />
-              </button>
-            {/each}
-          </div>
-        {/if}
-      {:else if search.tab === 'library'}
-        {#if library.length === 0}
-          <div class="hint">
-            <h2>{t('No Results')}</h2>
-            <p>{t('Try other words.')}</p>
-          </div>
-        {:else}
-          {@render libraryResults(library)}
-        {/if}
-      {:else if sourceTab}
-        {#each sourceTab.groups as group (group.kind)}
-          {@const key = `${sourceTab.source}|${group.kind}`}
-          {@const loading = search.loadingMore.has(key)}
-          {@const problem = search.moreErrors.get(key)}
-          <section class="results" aria-labelledby="kind-{group.kind}">
-            <h2 id="kind-{group.kind}" class="section">{kindTitle(group.kind)}</h2>
-            <ItemList plugin={sourceTab.source} items={group.items} />
-            {#if problem}
-              <p class="problem"><Icon name="alert" size={18} />{problem}</p>
-            {/if}
-            {#if group.next}
-              <div class="show-more">
-                <button class="pill" disabled={loading} onclick={() => search.more(sourceTab.source, group.kind)}
-                  >{loading ? t('Loading…') : t('Show More')}</button
-                >
+      <Turn at={search.tab} {order}>
+        {#snippet children(tab)}
+          {#if tab === 'all'}
+            {#if view.empty}
+              <div class="hint">
+                <h2>{t('No Results')}</h2>
+                <p>{t('Try other words.')}</p>
               </div>
             {/if}
-          </section>
-        {/each}
-        {#if attribution}
-          <p class="attribution">{t('Content from {service}', { service: sourceTab.name })}</p>
-        {/if}
-      {:else if stillSearching}
-        <p class="muted searching">{t('Searching…')}</p>
-      {/if}
+            {@render libraryResults(library)}
+            {#if fromSources}
+              <h2 class="from">{t('From Your Sources')}</h2>
+            {/if}
+            {#each sections as section (section.source)}
+              {#if section.status !== 'done' || section.rows.length > 0}
+                <section class="results" aria-label={section.name}>
+                  <h2 class="section">{section.name}</h2>
+                  {#if section.status === 'searching'}
+                    <p class="muted">{t('Searching…')}</p>
+                  {:else if section.status === 'failed'}
+                    <p class="problem"><Icon name="alert" size={18} />{t('This Source Did Not Answer')}: {section.error}</p>
+                  {:else}
+                    {@const also = new Map(section.rows.map((r) => [r.item, names(r.also_in)]))}
+                    <ItemList
+                      plugin={section.source}
+                      items={section.rows.map((r) => r.item)}
+                      alsoIn={(item: Item) => also.get(item) ?? []}
+                    />
+                  {/if}
+                </section>
+              {/if}
+            {/each}
+            {#if apart.length > 0}
+              <div class="apart">
+                {#each apart as tab (tab.source)}
+                  <button class="pill" onclick={() => choose(`source:${tab.source}`)}>
+                    {t('Results from {service}', { service: tab.name })}<Icon name="forward" size={18} />
+                  </button>
+                {/each}
+              </div>
+            {/if}
+          {:else if tab === 'library'}
+            {#if library.length === 0}
+              <div class="hint">
+                <h2>{t('No Results')}</h2>
+                <p>{t('Try other words.')}</p>
+              </div>
+            {:else}
+              {@render libraryResults(library)}
+            {/if}
+          {:else if sourceTab}
+            {#each sourceTab.groups as group (group.kind)}
+              {@const key = `${sourceTab.source}|${group.kind}`}
+              {@const loading = search.loadingMore.has(key)}
+              {@const problem = search.moreErrors.get(key)}
+              <section class="results" aria-labelledby="kind-{group.kind}">
+                <h2 id="kind-{group.kind}" class="section">{kindTitle(group.kind)}</h2>
+                <ItemList plugin={sourceTab.source} items={group.items} />
+                {#if problem}
+                  <p class="problem"><Icon name="alert" size={18} />{problem}</p>
+                {/if}
+                {#if group.next}
+                  <div class="show-more">
+                    <button class="pill" disabled={loading} onclick={() => search.more(sourceTab.source, group.kind)}
+                      >{loading ? t('Loading…') : t('Show More')}</button
+                    >
+                  </div>
+                {/if}
+              </section>
+            {/each}
+            {#if attribution}
+              <p class="attribution">{t('Content from {service}', { service: sourceTab.name })}</p>
+            {/if}
+          {:else if stillSearching}
+            <p class="muted searching">{t('Searching…')}</p>
+          {/if}
+        {/snippet}
+      </Turn>
     </div>
   {/if}
 </section>

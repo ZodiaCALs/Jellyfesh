@@ -1,9 +1,45 @@
-// Motion from Misty's tokens for the movements Svelte runs (Now Playing opening and closing; the
-// rest is CSS). Durations and curves are read from the tokens' custom properties, so they stay the
-// tokens; with reduced motion (Theme sets data-motion) a movement becomes a short fade. Svelte
-// samples these into Web Animations of opacity and transform, which the compositor runs.
+// How the page moves (ADR-0056; docs/ui.md, "Movement"). This is the one place that says, for each level of
+// Settings › Appearance › Animations, what every movement is: how far it goes, how long it takes and on which
+// curve. Its numbers are the design tokens' (`movement`, `switching`, `motion`), with the table's few that are
+// no tokens below, and no view has one of its own. A view asks for a movement in one of two ways:
+//
+// * in its style, for what a state, the pointer or a press moves: the custom properties `movementCss` makes
+//   (`--mv-…`), which Theme keeps in the page for the level in force;
+// * in its script, for what comes and goes: the plan's moves (`plan()`), which `come`, `leaving`, `cascade`,
+//   `glides`, the rows (./rows.ts) and the covers' flights (./flight.ts) run as Web Animations.
+//
+// Only opacity and transforms move (ADR-0045 §2), so the compositor runs all of it, and a movement belongs to
+// what is there already: nothing waits for one, and the page takes clicks, keys and scrolling from its first
+// frame. That, and turning round from where it is, is why none of this is a view transition of the browser's:
+// one holds the page's frames and its clicks while it runs, and the next one ends it with a jump.
 
+import type { AnimationConfig } from 'svelte/animate';
 import type { TransitionConfig } from 'svelte/transition';
+import type { Animations } from './core/types';
+import { amount, bezier, token } from './tokens';
+
+// ---- the level ------------------------------------------------------------------------------------
+
+/** What moves, once everything that has a say is heard (`jf_tokens::moving::Movement`). */
+export type Movement =
+  /** Springs, and lists that come in one after another. */
+  | 'lively'
+  /** Short, soft movements on Misty's curves. */
+  | 'calm'
+  /** Less movement was asked for: short fades, and nothing travels. */
+  | 'fades'
+  /** Every change shows at once. */
+  | 'none';
+
+/** What the setting comes to when the system asks for less movement (`prefers-reduced-motion`), has its
+ *  animations turned off altogether (no browser says so), or Reduce Motion and Transparency is on. */
+export function movementOf(animations: Animations, systemLess: boolean, systemNone: boolean, reduce: boolean): Movement {
+  if (animations === 'off' || systemNone) return 'none';
+  if (systemLess || reduce) return 'fades';
+  return animations;
+}
+
+// ---- curves ---------------------------------------------------------------------------------------
 
 type Easing = (t: number) => number;
 
@@ -42,128 +78,627 @@ export function cubicBezier(x1: number, y1: number, x2: number, y2: number): Eas
   };
 }
 
-function token(name: string): string {
-  if (typeof document === 'undefined') return '';
-  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-}
+/** A spring as Apple writes one (`jf_tokens::moving::Spring`): how long it takes to answer (ms), and how much
+ *  it bounces (0: not at all). tests/contract/movement.json holds both of ours to the core's. */
+export class Spring {
+  constructor(
+    readonly response: number,
+    readonly bounce: number,
+  ) {}
 
-/**
- * A duration token (`240ms`, or `.24s` as the CSS minifier writes it) or a motion token that names
- * one (`"Deeper 320 ms"`), in ms.
- */
-export function durationOf(value: string, fallback: number): number {
-  const match = /(\d+(?:\.\d+)?|\.\d+)\s*(ms|s)\b/.exec(value);
-  if (!match) return fallback;
-  return Number(match[1]) * (match[2] === 's' ? 1000 : 1);
-}
-
-/** A cubic-bezier() token as an easing function. */
-export function easingOf(value: string, fallback: [number, number, number, number]): Easing {
-  const numbers = /cubic-bezier\(([^)]+)\)/.exec(value)?.[1].split(',').map(Number);
-  const [x1, y1, x2, y2] = numbers?.length === 4 && numbers.every(Number.isFinite) ? numbers : fallback;
-  return cubicBezier(x1, y1, x2, y2);
-}
-
-/**
- * How many of a list's first rows and covers rise in one after another, each
- * `--jf-switching-cascade-step` after the one before (switching.cascade-rows, ADR-0045); the rest
- * appear with the page.
- */
-export const CASCADE_ROWS = 8;
-
-export function reducedMotion(): boolean {
-  return typeof document !== 'undefined' && document.documentElement.dataset.motion === 'reduced';
-}
-
-function fade(): TransitionConfig {
-  return { duration: durationOf(token('--jf-motion-dur-1'), 160), css: (t) => `opacity: ${t}` };
-}
-
-type ViewTransitionDocument = Document & {
-  startViewTransition?: (update: () => Promise<void>) => { ready: Promise<void>; finished: Promise<void> };
-};
-
-/** The view transition running, by the name `viewTransition` gave it. */
-export function runningViewTransition(): string | undefined {
-  return typeof document === 'undefined' ? undefined : document.documentElement.dataset.viewTransition;
-}
-
-/**
- * Runs `update` as a view transition called `name` (on the root as data-view-transition while it
- * runs, for the CSS that names what morphs), where the browser has them (same-document view
- * transitions: Chrome and Edge 111, Safari 18, Firefox 144) and motion is allowed; else runs it
- * straight away. The browser runs the transition on the compositor. Resolves when it is over.
- */
-export function viewTransition(name: string, update: () => Promise<void>): Promise<void> {
-  const doc = document as ViewTransitionDocument;
-  if (typeof doc.startViewTransition !== 'function' || reducedMotion()) {
-    return update();
+  get dampingRatio(): number {
+    return 1 - this.bounce;
   }
-  const root = document.documentElement;
-  root.dataset.viewTransition = name;
-  const transition = doc.startViewTransition(update);
-  // A transition the browser skips (another one started, or it could not capture the page)
-  // still runs the update: the change happens without the morph. Its `ready` then rejects.
-  transition.ready.catch(() => undefined);
-  return transition.finished
-    .catch(() => undefined)
-    .finally(() => {
-      if (root.dataset.viewTransition === name) delete root.dataset.viewTransition;
+
+  /** With a mass of 1, in 1/s². */
+  get stiffness(): number {
+    return ((2 * Math.PI) / (this.response / 1000)) ** 2;
+  }
+
+  /** Where it is `ms` after it started from rest at 0 towards 1: past 1 while it bounces. */
+  at(ms: number): number {
+    if (ms <= 0) return 0;
+    const t = ms / 1000;
+    const omega = (2 * Math.PI) / (this.response / 1000);
+    const zeta = Math.min(1, Math.max(0.05, this.dampingRatio));
+    if (zeta >= 1) return 1 - Math.exp(-omega * t) * (1 + omega * t);
+    const root = Math.sqrt(1 - zeta * zeta);
+    const damped = omega * root;
+    return 1 - Math.exp(-zeta * omega * t) * (Math.cos(damped * t) + (zeta / root) * Math.sin(damped * t));
+  }
+
+  /** From when on it is never further than a thousandth from its end, ms. */
+  settles(): number {
+    let last = 0;
+    for (let ms = 0; ms < 3000; ms += 1) if (Math.abs(this.at(ms) - 1) > 0.001) last = ms;
+    return last + 1;
+  }
+
+  /** The spring as CSS `linear()` over the time it takes to settle, its points closer together where it is
+   *  quick. */
+  css(points = 40): string {
+    const length = this.settles();
+    const stops = Array.from({ length: points + 1 }, (_, i) => {
+      const share = (i / points) ** 1.4;
+      const value = i === points ? 1 : this.at(share * length);
+      return `${+value.toFixed(4)}${i === 0 || i === points ? '' : ` ${+(share * 100).toFixed(2)}%`}`;
     });
-}
-
-/**
- * Waits until `element`'s pictures have loaded, at most `ms` (polled: a view transition holds the
- * frames). With no picture in it yet there is nothing to wait for: a cover asked for once it nears
- * the screen (an IntersectionObserver) cannot be asked for while the transition holds the frames,
- * so waiting only held the page still for `ms` on every cover opened (ADR-0045).
- */
-export async function picturesReady(element: Element | null, ms = 160): Promise<void> {
-  const until = performance.now() + ms;
-  while (element && performance.now() < until) {
-    const images = [...element.querySelectorAll('img')];
-    if (images.every((img) => img.complete)) return;
-    await new Promise((resolve) => setTimeout(resolve, 16));
+    return `linear(${stops.join(', ')})`;
   }
 }
 
-/**
- * A new picture fades in over the last one, which fades out under it (artwork changes: dur-3
- * Fluid; reduced motion: a short fade). Opacity only.
- */
-export function crossfade(_node: Element): TransitionConfig {
-  if (reducedMotion()) return fade();
+/** For pages, panels, sheets, rows and everything that travels. */
+export const STANDARD = new Spring(amount('movement-response'), amount('movement-bounce'));
+/** For small things under a finger or a pointer. */
+export const SNAPPY = new Spring(amount('movement-snappy-response'), amount('movement-snappy-bounce'));
+
+/** How long something takes, and on which curve: for CSS and Web Animations, and as a function. */
+export interface Pace {
+  readonly ms: number;
+  readonly css: string;
+  /** Where it is at a share of its time, 0 to 1. */
+  readonly at: Easing;
+  /** The custom property that has it, for the two springs, whose curves are long. */
+  readonly name?: 'spring' | 'snappy';
+}
+
+function curve(name: string, ms: number): Pace {
+  return { ms, css: token(name), at: cubicBezier(...bezier(name)) };
+}
+const fluid = (ms: number) => curve('motion-ease-fluid', ms);
+const exit = (ms: number) => curve('motion-ease-exit', ms);
+
+/** Whether the browser has `linear()` (Chrome and Edge 113, Firefox 112, Safari 17.2). */
+function hasLinear(): boolean {
+  return typeof CSS === 'undefined' || typeof CSS.supports !== 'function' || CSS.supports('animation-timing-function', 'linear(0, 1)');
+}
+
+/** A spring's pace: its `linear()` curve, or where the browser has none Misty's Fluid over its response. */
+export function springPace(name: 'spring' | 'snappy', linear = hasLinear()): Pace {
+  const spring = name === 'spring' ? STANDARD : SNAPPY;
+  if (!linear) return { ...fluid(spring.response), name };
+  const ms = spring.settles();
+  return { ms, css: spring.css(), at: (t) => (t >= 1 ? 1 : spring.at(t * ms)), name };
+}
+
+// ---- the plan -------------------------------------------------------------------------------------
+
+/** The numbers of the table in docs/ui.md, "Movement", that are no tokens: what Calm rises and drops (px)
+ *  and what its menus and sheets grow from, which both levels' go to; how far Now Playing rises and sinks in
+ *  Calm; what a cover's Play button springs in from, and a heart that is taken away shrinks to; how far the
+ *  names of the next song come (px), and how much later than its artwork (ms). */
+const CALM_RISE = 8;
+const CALM_GROW = 0.96;
+const CALM_STAGE_RISE = 32;
+const CALM_STAGE_SINK = 24;
+const SHRUNK = 0.8;
+const NAMES_SHIFT = 12;
+const NAMES_LATE = 30;
+/** The mini player and Desktop Lyrics grow from this. */
+const WINDOW_FROM = 0.9;
+
+/** What something that comes is at first, or one that goes is in the end; how it gets from there to its place,
+ *  or there from it; and its fade beside that. */
+export interface Move {
+  /** px: for way 1 where a move has two (`facing`). */
+  readonly x?: number;
+  readonly y?: number;
+  readonly scale?: number;
+  /** Nothing travels without one. */
+  readonly pace?: Pace;
+  /** From nothing to full as it comes, and back as it goes; it stays opaque without one. */
+  readonly fade?: Pace;
+  /** ms before it starts. */
+  readonly delay?: number;
+  /** The same whichever way it goes. */
+  readonly oneWay?: boolean;
+}
+
+/** One that comes in the place of one that goes; `null`: at once. */
+export interface Change {
+  readonly comes: Move | null;
+  readonly goes: Move | null;
+}
+
+/** Each row of the table in docs/ui.md, "Movement", for one level. */
+export interface Plan {
+  readonly movement: Movement;
+  /** How whatever has no way of its own to go fades out. */
+  readonly gone: Move | null;
+  /** A place chosen, or a page opened from a row or a name. Way 1: further down the list of places. */
+  readonly place: Change;
+  /** Back to the page underneath, where no cover goes back to its place. */
+  readonly back: Change;
+  /** A section of a panel, tabs anywhere. Way 1: its tab is further right. */
+  readonly section: Change;
+  /** The mark of a choice: of a place or a tab. */
+  readonly mark: Pace | null;
+  /** A cover growing into the page it opens, the player's artwork into Now Playing's, and both back. */
+  readonly flight: Pace | null;
+  /** What comes one after another beside it: a page's name and buttons, Now Playing's parts. */
+  readonly stage: { readonly part: Move; readonly step: number } | null;
+  /** What shows beside them at once: the rest of such a page, Now Playing's backdrop. */
+  readonly rest: Move | null;
+  /** A list or covers shown the first time: how many come one after another, and how. */
+  readonly list: { readonly count: number; readonly step: number; readonly row: Move; readonly cover: Move } | null;
+  /** Rows added, removed, sorted, moved: how the others glide, and how one comes and goes. */
+  readonly rows: Change & { readonly glide: Pace | null };
+  /** A row that is dragged. */
+  readonly drag: { readonly scale: number; readonly pace: Pace | null };
+  /** A button or a cover held down. */
+  readonly press: { readonly scale: number; readonly down: Pace | null; readonly up: Pace | null };
+  /** A cover pointed at, and what its Play button springs in from. */
+  readonly hover: { readonly lift: number; readonly scale: number; readonly pace: Pace | null; readonly button: number };
+  /** A heart, a tick: how far the new shape grows before it springs back, how far one taken away shrinks; or how
+   *  the shapes crossfade. */
+  readonly pop: { readonly given: number; readonly taken: number; readonly pace: Pace | null; readonly fade: Pace | null };
+  /** Shapes that change into each other: play and pause, a switch's knob. */
+  readonly swap: Pace | null;
+  /** A menu, a popover. */
+  readonly popup: Change;
+  /** A sheet or a dialog, and the window under it, which dims. `low`: one at a phone's lower edge comes up
+   *  from below it, and goes back there. */
+  readonly sheet: Change & { readonly dim: Pace | null; readonly low: { readonly comes: Pace; readonly goes: Pace } | null };
+  /** A notice at the window's top edge. */
+  readonly notice: Change;
+  /** Now Playing, where its artwork does not fly. */
+  readonly nowPlaying: Change;
+  /** The next song: its artwork in Now Playing, its cover in the player, and its names in both. Way 1: Next. */
+  readonly song: { readonly art: Change; readonly cover: Change; readonly names: Change };
+  /** A new song's backdrop over the last one's. */
+  readonly backdrop: Pace | null;
+  /** The artwork while paused. */
+  readonly paused: { readonly scale: number; readonly pace: Pace | null };
+  /** The player when the first song starts and when the queue ends; `edge`: from below the window's edge. */
+  readonly player: Change & { readonly edge: boolean };
+  /** The mini player, Desktop Lyrics. */
+  readonly window: Move | null;
+  /** A number or a bar that changes. */
+  readonly value: Pace | null;
+  /** What was loading, in the place of its placeholder. */
+  readonly loaded: Move | null;
+  /** The colours of a new theme, accent or appearance. */
+  readonly colours: Pace | null;
+  /** The lyrics' lines as they move on to the next: each `step` after the one above it. */
+  readonly lines: { readonly pace: Pace; readonly step: number } | null;
+}
+
+const AT_ONCE: Change = { comes: null, goes: null };
+const STILL = { scale: 1, pace: null } as const;
+
+/** Nothing that travels: what Animations Off and a wish for less movement have in common. */
+const STANDING = {
+  mark: null,
+  flight: null,
+  stage: null,
+  rest: null,
+  list: null,
+  drag: STILL,
+  press: { scale: 1, down: null, up: null },
+  hover: { lift: 0, scale: 1, pace: null, button: 1 },
+  pop: { given: 1, taken: 1, pace: null, fade: null },
+  swap: null,
+  paused: STILL,
+  value: null,
+  lines: null,
+} as const;
+
+/** The plan of a level. */
+export function planFor(movement: Movement, linear = hasLinear()): Plan {
+  if (movement === 'none') {
+    return {
+      ...STANDING,
+      movement,
+      gone: null,
+      place: AT_ONCE,
+      back: AT_ONCE,
+      section: AT_ONCE,
+      rows: { ...AT_ONCE, glide: null },
+      popup: AT_ONCE,
+      sheet: { ...AT_ONCE, dim: null, low: null },
+      notice: AT_ONCE,
+      nowPlaying: AT_ONCE,
+      song: { art: AT_ONCE, cover: AT_ONCE, names: AT_ONCE },
+      backdrop: null,
+      player: { ...AT_ONCE, edge: false },
+      window: null,
+      loaded: null,
+      colours: null,
+    };
+  }
+
+  const gone = exit(amount('movement-fade-out'));
+  const goes: Move = { fade: gone };
+  const brief = fluid(amount('motion-dur-1'));
+
+  if (movement === 'fades') {
+    // Each switch is a fade of its own length, at most dur-1 (ADR-0045).
+    const fade = (length: number): Change => ({ comes: { fade: fluid(Math.min(length, brief.ms)) }, goes });
+    const at = fade(brief.ms);
+    return {
+      ...STANDING,
+      movement,
+      gone: goes,
+      place: at,
+      back: fade(amount('switching-page-back')),
+      section: fade(amount('switching-pane')),
+      rows: { ...at, glide: null },
+      popup: at,
+      sheet: { ...at, dim: brief, low: null },
+      notice: at,
+      nowPlaying: at,
+      song: { art: at, cover: at, names: AT_ONCE },
+      backdrop: brief,
+      player: { ...at, edge: false },
+      window: at.comes,
+      loaded: at.comes,
+      colours: brief,
+    };
+  }
+
+  const colours = fluid(amount('motion-dur-4'));
+  const value = fluid(amount('motion-dur-2'));
+  const fade = fluid(amount('movement-fade'));
+  const small = amount('movement-cascade-scale');
+
+  if (movement === 'calm') {
+    const page = fluid(amount('switching-page-in'));
+    const popup = fluid(amount('switching-popup'));
+    const pane = fluid(amount('switching-pane'));
+    const opens = fluid(amount('switching-now-playing-open'));
+    const closes = exit(amount('switching-now-playing-close'));
+    const song = fluid(amount('motion-dur-3'));
+    const press = fluid(amount('motion-dur-0'));
+    const shift = amount('movement-section-shift-calm');
+    const grows: Move = { scale: CALM_GROW, pace: popup, fade: popup };
+    const crossfade: Change = { comes: { fade: song }, goes: { fade: song } };
+    // A picture stays as it is while the next one comes over it: fading, both would show what is behind them.
+    const over: Change = { comes: { fade: song }, goes: { fade: { ...song, at: (t) => (t < 1 ? 0 : 1) } } };
+    const near = (y: number): Change => ({ comes: { y, pace: page, fade: page }, goes: { y, pace: page, fade: page } });
+    return {
+      movement,
+      gone: goes,
+      place: { comes: { y: CALM_RISE, pace: page, fade: page, oneWay: true }, goes },
+      back: { comes: { fade: fluid(amount('switching-page-back')) }, goes },
+      section: { comes: { x: shift, pace: pane, fade: pane }, goes: { x: -shift / 2, pace: pane, fade: pane } },
+      mark: page,
+      flight: null,
+      stage: null,
+      rest: null,
+      list: null,
+      rows: { glide: page, comes: { scale: small, pace: page, fade: page }, goes },
+      drag: { scale: amount('movement-drag-scale'), pace: page },
+      press: { scale: amount('movement-press-scale-calm'), down: press, up: press },
+      hover: { lift: amount('movement-hover-lift-calm'), scale: 1, pace: brief, button: 1 },
+      pop: { given: 1, taken: 1, pace: null, fade: brief },
+      swap: brief,
+      popup: { comes: grows, goes },
+      sheet: { comes: grows, goes, dim: popup, low: null },
+      notice: near(-CALM_RISE),
+      nowPlaying: {
+        comes: { y: CALM_STAGE_RISE, pace: opens, fade: opens },
+        goes: { y: CALM_STAGE_SINK, pace: closes, fade: closes },
+      },
+      song: { art: over, cover: over, names: crossfade },
+      backdrop: colours,
+      paused: { scale: amount('player-artwork-paused-scale'), pace: song },
+      player: { ...near(CALM_RISE), edge: false },
+      window: { fade: page },
+      value,
+      loaded: { fade },
+      colours,
+      lines: { pace: song, step: 0 },
+    };
+  }
+
+  const spring = springPace('spring', linear);
+  const snappy = springPace('snappy', linear);
+  const far = amount('movement-page-rise');
+  const shift = amount('movement-section-shift');
+  const rise = amount('movement-cascade-rise');
+  const drop = amount('movement-notice-shift');
+  const aside = amount('movement-song-shift');
+  const leaves = amount('movement-song-scale');
+  const part: Move = { y: amount('movement-stage-rise'), pace: spring, fade };
+  const sinks = exit(amount('switching-now-playing-close'));
   return {
-    duration: durationOf(token('--jf-motion-dur-3'), 380),
-    easing: easingOf(token('--jf-motion-ease-fluid'), [0.22, 1, 0.36, 1]),
-    css: (t) => `opacity: ${t}`,
+    movement,
+    gone: goes,
+    place: { comes: { y: far, pace: spring, fade }, goes },
+    back: { comes: { y: -far, pace: spring, fade }, goes },
+    section: { comes: { x: shift, pace: spring, fade }, goes: { x: -shift / 2, pace: gone, fade: gone } },
+    mark: spring,
+    flight: spring,
+    stage: { part, step: amount('movement-stage-step') },
+    rest: { fade },
+    list: {
+      count: amount('movement-cascade-rows'),
+      step: amount('movement-cascade-step'),
+      row: { y: rise, pace: spring, fade },
+      cover: { y: rise, scale: small, pace: spring, fade },
+    },
+    rows: { glide: spring, comes: { scale: small, pace: spring, fade }, goes },
+    drag: { scale: amount('movement-drag-scale'), pace: spring },
+    press: { scale: amount('movement-press-scale'), down: fluid(amount('motion-dur-0')), up: snappy },
+    hover: { lift: amount('movement-hover-lift'), scale: amount('movement-hover-scale'), pace: snappy, button: SHRUNK },
+    pop: { given: amount('movement-pop-scale'), taken: SHRUNK, pace: snappy, fade: null },
+    swap: snappy,
+    popup: { comes: { scale: amount('movement-sheet-scale'), pace: spring, fade }, goes: { scale: CALM_GROW, pace: gone, fade: gone } },
+    sheet: {
+      comes: { scale: amount('movement-sheet-scale'), y: amount('movement-sheet-rise'), pace: spring, fade },
+      goes: { scale: CALM_GROW, pace: gone, fade: gone },
+      dim: fade,
+      low: { comes: spring, goes: sinks },
+    },
+    notice: { comes: { y: -drop, pace: snappy, fade }, goes: { y: -drop, pace: gone, fade: gone } },
+    nowPlaying: { comes: part, goes },
+    song: {
+      art: { comes: { x: aside, scale: leaves, pace: spring, fade }, goes: { x: -aside, scale: leaves, pace: spring, fade } },
+      cover: { comes: { x: NAMES_SHIFT, pace: spring, fade }, goes: { x: -NAMES_SHIFT, pace: spring, fade } },
+      names: {
+        comes: { x: NAMES_SHIFT, pace: spring, fade, delay: NAMES_LATE },
+        goes: { x: -NAMES_SHIFT, pace: gone, fade: gone },
+      },
+    },
+    backdrop: colours,
+    paused: { scale: amount('player-artwork-paused-scale'), pace: spring },
+    player: { comes: { pace: spring, fade }, goes: { pace: sinks, fade: sinks }, edge: true },
+    window: { scale: WINDOW_FROM, pace: spring, fade },
+    value,
+    loaded: { fade },
+    colours,
+    lines: { pace: spring, step: amount('lyrics-stagger') },
   };
 }
 
-/**
- * Now Playing opens ("Deeper", switching.now-playing-open, Fluid; ADR-0045): it rises 24 px from
- * 98.5 % and fades in; inside a view transition the browser moves it instead (the artwork grows
- * from the player's).
- */
-export function deeper(_node: Element): TransitionConfig {
-  if (runningViewTransition() === 'now-playing') return { duration: 0 };
-  if (reducedMotion()) return fade();
-  return {
-    duration: durationOf(token('--jf-switching-now-playing-open'), 240),
-    easing: easingOf(token('--jf-motion-ease-fluid'), [0.22, 1, 0.36, 1]),
-    css: (t, u) => `opacity: ${t}; transform: translateY(${(u * 24).toFixed(2)}px) scale(${(1 - u * 0.015).toFixed(4)})`,
-  };
+let inForce = planFor('lively');
+
+/** What the page's movements are now. Read when one starts: a level chosen meanwhile is the next one's. */
+export function plan(): Plan {
+  return inForce;
+}
+
+/** Another level is in force (Theme, which also keeps `movementCss` in the page). */
+export function setMovement(movement: Movement): Plan {
+  if (movement !== inForce.movement) inForce = planFor(movement);
+  return inForce;
+}
+
+/** What the styles ask for, as custom properties: a pace is `<time> <curve>`, to stand in a `transition` after
+ *  what moves; without one, `0s`. */
+export function movementCss(p: Plan): string {
+  const pace = (at: Pace | null | undefined) => (at ? (at.name ? `var(--mv-${at.name})` : `${at.ms}ms ${at.css}`) : '0s');
+  const springs = (['spring', 'snappy'] as const).map((name): [string, string] => {
+    const at = springPace(name);
+    return [name, `${at.ms}ms ${at.css}`];
+  });
+  const values: [string, string | number][] = [
+    ...springs,
+    ['press', p.press.scale],
+    ['press-down', pace(p.press.down)],
+    ['press-up', pace(p.press.up)],
+    ['lift', `${-p.hover.lift}px`],
+    ['grow', p.hover.scale],
+    ['hover', pace(p.hover.pace)],
+    ['button', p.hover.button],
+    ['swap', pace(p.swap)],
+    ['crossfade', pace(p.pop.fade)],
+    ['popup-from', p.popup.comes?.scale ?? 1],
+    ['popup-in', pace(p.popup.comes?.pace)],
+    ['popup-fade', pace(p.popup.comes?.fade)],
+    ['popup-to', p.popup.goes?.scale ?? 1],
+    ['popup-out', pace(p.popup.goes?.fade)],
+    ['sheet-from', p.sheet.comes?.scale ?? 1],
+    ['sheet-rise', `${p.sheet.comes?.y ?? 0}px`],
+    ['sheet-in', pace(p.sheet.comes?.pace)],
+    ['sheet-fade', pace(p.sheet.comes?.fade)],
+    ['sheet-to', p.sheet.goes?.scale ?? 1],
+    ['sheet-out', pace(p.sheet.goes?.fade)],
+    ['sheet-dim', pace(p.sheet.dim)],
+    ['low-from', p.sheet.low ? 1 : (p.sheet.comes?.scale ?? 1)],
+    ['low-rise', p.sheet.low ? '100%' : '0%'],
+    ['low-to', p.sheet.low ? 1 : (p.sheet.goes?.scale ?? 1)],
+    ['low-clear', p.sheet.low ? 1 : 0],
+    ['low-out', pace(p.sheet.low?.goes ?? p.sheet.goes?.fade)],
+    ['paused', p.paused.scale],
+    ['paused-pace', pace(p.paused.pace)],
+    ['backdrop', pace(p.backdrop)],
+    ['glide', pace(p.rows.glide)],
+    ['drag', p.drag.scale],
+    ['drag-pace', pace(p.drag.pace)],
+    ['value', pace(p.value)],
+    ['loaded', pace(p.loaded?.fade)],
+    ['colours', pace(p.colours)],
+    ['lines', pace(p.lines?.pace)],
+    ['line-step', `${p.lines?.step ?? 0}ms`],
+  ];
+  return `:root{${values.map(([name, value]) => `--mv-${name}:${value};`).join('')}}`;
+}
+
+/** What a finger lets go of after pulling it down (a sheet on a phone) goes when it was pulled this share of
+ *  its height, or quicker than this at the end (px/ms) and far enough to be meant. A finger that rested this
+ *  long (ms) has no speed. */
+const PULLED_SHARE = 0.25;
+const PULLED_SPEED = 0.5;
+const PULLED_LEAST = 12;
+const RESTED = 50;
+
+/** Whether a sheet `height` high goes, or else comes back up: let go `pulled` px down, `rested` ms after a
+ *  finger last moved it, at `speed` px/ms. */
+export function letsGo(pulled: number, height: number, speed: number, rested = 0): boolean {
+  const last = rested > RESTED ? 0 : speed;
+  return pulled >= PULLED_LEAST && last >= 0 && (pulled > height * PULLED_SHARE || last > PULLED_SPEED);
+}
+
+// ---- running a movement -----------------------------------------------------------------------------
+
+/** `move` for the way it is for: -1 turns it round. */
+export function facing(move: Move | null, way: number): Move | null {
+  if (!move || move.oneWay || way >= 0) return move;
+  return { ...move, x: move.x === undefined ? undefined : -move.x, y: move.y === undefined ? undefined : -move.y };
+}
+
+/** Where something is drawn now: mid-way through a movement, or at rest. */
+export interface Drawn {
+  x: number;
+  y: number;
+  scale: number;
+  opacity: number;
+}
+
+/** Of the computed style: `translate` in px, `scale` the same both ways. */
+export function drawnAt(style: { translate: string; scale: string; opacity: string }): Drawn {
+  const [x, y] = style.translate === 'none' ? [] : style.translate.split(' ').map(Number.parseFloat);
+  const scale = Number.parseFloat(style.scale);
+  const opacity = Number.parseFloat(style.opacity);
+  return { x: x || 0, y: y || 0, scale: Number.isFinite(scale) ? scale : 1, opacity: Number.isFinite(opacity) ? opacity : 1 };
+}
+
+/** The keyframes of `move` coming, and how long they take: what travels and the fade beside it each on its
+ *  own pace, in one animation. */
+export function framesOf(move: Move): { frames: Keyframe[]; ms: number } {
+  const { pace, fade } = move;
+  const ms = Math.max(pace?.ms ?? 0, fade?.ms ?? 0);
+  const frames: (Keyframe & { offset: number })[] = [];
+  if (ms === 0) return { frames, ms };
+  if (pace) {
+    const there = { translate: '0px 0px', scale: '1' };
+    frames.push({ offset: 0, translate: `${move.x ?? 0}px ${move.y ?? 0}px`, scale: String(move.scale ?? 1), easing: pace.css });
+    if (pace.ms < ms) frames.push({ offset: pace.ms / ms, ...there });
+    frames.push({ offset: 1, ...there });
+  }
+  if (fade) {
+    frames.push({ offset: 0, opacity: 0, easing: fade.css });
+    if (fade.ms < ms) frames.push({ offset: fade.ms / ms, opacity: 1 });
+    frames.push({ offset: 1, opacity: 1 });
+  }
+  return { frames: frames.sort((a, b) => a.offset - b.offset), ms };
+}
+
+/** Something has just come into the page: runs how it comes. It is there, and takes clicks, at once. */
+export function come(element: Element, move: Move | null, delay = 0): Animation | null {
+  if (!move) return null;
+  const { frames, ms } = framesOf(move);
+  if (ms === 0) return null;
+  return element.animate(frames, { duration: ms, delay: delay + (move.delay ?? 0), fill: 'backwards' });
+}
+
+/** As `come`, for a component's `use:`. */
+export function comes(element: Element, move: Move | null) {
+  come(element, move);
 }
 
 /**
- * Now Playing closes ("Back", switching.now-playing-close, Exit): it sinks 24 px and fades out.
- * (Svelte makes it inert meanwhile, and lively again if it reopens before it is gone.)
+ * One thing after another in the same place (the next song's artwork, its names): how the new one comes and
+ * the last one goes, for the `use:` and the `out:` of each. The first is simply there. `way`: 1 when the new
+ * one comes as the plan has it, -1 from the other side.
  */
-export function back(_node: Element): TransitionConfig {
-  if (reducedMotion()) return fade();
+export function turns(change: (plan: Plan) => Change, way: () => number = () => 1) {
+  let first = true;
   return {
-    duration: durationOf(token('--jf-switching-now-playing-close'), 200),
-    easing: easingOf(token('--jf-motion-ease-exit'), [0.4, 0, 1, 1]),
-    css: (t, u) => `opacity: ${t}; transform: translateY(${(u * 24).toFixed(2)}px) scale(${(1 - u * 0.015).toFixed(4)})`,
+    enters(element: Element) {
+      if (!first) come(element, facing(change(plan()).comes, way()));
+      first = false;
+    },
+    goes(element: Element): TransitionConfig {
+      return leaving(element, facing(change(plan()).goes, way()));
+    },
   };
+}
+
+/** One of a few in a row (the notices), for Svelte's `animate:`: it glides to its new place as another goes. */
+export function glidesTo(_: Element, { from, to }: { from: DOMRect; to: DOMRect }): AnimationConfig {
+  const pace = plan().rows.glide;
+  const [x, y] = [from.x - to.x, from.y - to.y];
+  if (!pace || (Math.abs(x) < 1 && Math.abs(y) < 1)) return { duration: 0 };
+  return { duration: pace.ms, easing: pace.at, css: (_t, left) => `translate:${x * left}px ${y * left}px` };
+}
+
+/** How something goes, for Svelte to keep it in the page until it has (`out:`): from where it is drawn now, also
+ *  in the middle of coming. */
+export function leaving(element: Element, move: Move | null): TransitionConfig {
+  const { pace, fade } = move ?? {};
+  const ms = Math.max(pace?.ms ?? 0, fade?.ms ?? 0);
+  if (!move || ms === 0) return { duration: 0 };
+  const now = drawnAt(getComputedStyle(element));
+  const far = { x: move.x ?? 0, y: move.y ?? 0, scale: move.scale ?? 1 };
+  const between = (a: number, b: number, t: number) => +(a + (b - a) * t).toFixed(3);
+  return {
+    duration: ms,
+    css: (_, gone) => {
+      const travelled = pace ? pace.at(Math.min(1, (gone * ms) / pace.ms)) : 0;
+      const faded = fade ? fade.at(Math.min(1, (gone * ms) / fade.ms)) : 0;
+      return (
+        `translate:${between(now.x, far.x, travelled)}px ${between(now.y, far.y, travelled)}px;` +
+        `scale:${between(now.scale, far.scale, travelled)};opacity:${between(now.opacity, 0, faded)}`
+      );
+    },
+  };
+}
+
+/** Where something is laid out, in what it is positioned in. */
+export interface Place {
+  top: number;
+  left: number;
+  width: number;
+  height: number;
+}
+
+export function placeOf({ offsetTop, offsetLeft, offsetWidth, offsetHeight }: HTMLElement): Place {
+  return { top: offsetTop, left: offsetLeft, width: offsetWidth, height: offsetHeight };
+}
+
+/**
+ * Takes something that goes (`leaving`) out of the flow, where it is laid out (or `was`, before what stands
+ * over it changed too), and cuts it at the lower edge of what scrolls it: what comes in its place has the layout
+ * to itself, and nothing grows for what fades. What holds both is the one they are positioned in.
+ */
+export function setAside(element: HTMLElement, scroller: Element | null, was: Place = placeOf(element)) {
+  const visible = scroller ? scroller.getBoundingClientRect().bottom - element.getBoundingClientRect().top : was.height;
+  Object.assign(element.style, {
+    position: 'absolute',
+    top: `${was.top}px`,
+    left: `${was.left}px`,
+    width: `${was.width}px`,
+    height: `${Math.max(0, Math.min(was.height, visible))}px`,
+    margin: '0',
+    overflow: 'visible clip',
+  });
+}
+
+/** Things that come one after another: `move` on each, `step` ms after the one before it. */
+export function comeOneByOne(elements: Iterable<Element>, move: Move, step: number) {
+  let delay = 0;
+  for (const element of elements) {
+    come(element, move, delay);
+    delay += step;
+  }
+}
+
+/** The button pressed last: what changes in it then answers the person. */
+let button: Element | null = null;
+
+/** Notes the button of a click, before anything acts on it (App.svelte, for the whole page). */
+export function notePress(event: Event) {
+  // (The mini player's window has an `Element` of its own.)
+  button = (event.target as Partial<Element> | null)?.closest?.('button, label, input') ?? null;
+}
+
+/** Whether `element` is in the button that was pressed last. */
+export function pressed(element: Element): boolean {
+  return button?.contains(element) ?? false;
+}
+
+/** How much of a pop's time its way up takes; the spring brings it back in the rest. */
+const POP_TOP = 0.25;
+
+/** A shape that has just been given (a heart, a tick) grows and springs back; where one was taken away, what is
+ *  left shrinks first. */
+export function pop(element: Element | null | undefined, given: boolean, pseudoElement?: string) {
+  const { given: grown, taken, pace } = plan().pop;
+  if (!element || !pace) return;
+  element.animate(
+    [{ scale: '1', easing: token('motion-ease-fluid') }, { scale: String(given ? grown : taken), offset: POP_TOP, easing: pace.css }, { scale: '1' }],
+    { duration: pace.ms / (1 - POP_TOP), pseudoElement },
+  );
 }
