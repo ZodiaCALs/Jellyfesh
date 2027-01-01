@@ -138,7 +138,7 @@ test('its switch in Settings turns it off for the next start, and plays it once 
   expect((await seen(page)).from).toBeNull();
   await nav(page, 'Settings').click();
   await page.getByRole('tab', { name: 'Appearance' }).click();
-  const group = page.getByRole('region', { name: 'Opening Animation' });
+  const group = page.getByRole('region', { name: 'Animations' });
   const on = group.getByRole('switch', { name: /^Opening Animation/ });
   await expect(group.getByText('The Jellyfesh icon draws itself when the app opens.')).toBeVisible();
   await expect(on).toBeChecked();

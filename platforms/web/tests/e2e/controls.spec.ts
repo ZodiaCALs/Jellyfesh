@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import { type BrowserContextOptions, expect, type Locator, test } from '@playwright/test';
 import { png, taggedWav } from '../mock/media.mjs';
 import { TEST_CODE } from '../mock/procodes.mjs';
-import { NEWCOMER, nav, openAlbum, openApp, openSourcesSettings, PASSWORD, snapshot, sourceCard, SUBSONIC, USER, waitPlaying } from './helpers';
+import { NEWCOMER, PASSWORD, SHOWN, SUBSONIC, USER, nav, openAlbum, openApp, openSourcesSettings, snapshot, sourceCard, waitPlaying } from './helpers';
 import { audit } from './shapes';
 
 const LIST = 'http://127.0.0.1:4650';
@@ -80,7 +80,7 @@ for (const [form, options] of Object.entries(FORMS)) {
     /** Goes to a place as either layout's navigation does. */
     async function go(place: string) {
       await page.evaluate((place) => (globalThis as any).jellyfesh.nav.switchTab(place), place);
-      await expect(page.locator('.route')).toBeVisible();
+      await expect(page.locator(SHOWN)).toBeVisible();
     }
 
     async function openSettings(section: string): Promise<void> {

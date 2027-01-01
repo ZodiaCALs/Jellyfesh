@@ -5,7 +5,7 @@
 // or redrawing while paused.
 
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { nav, openAlbum, openApp, signInSubsonic, snapshot, waitPlaying } from './helpers';
+import { nav, openAlbum, openApp, settled, signInSubsonic, snapshot, waitPlaying } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -35,17 +35,6 @@ function style(locator: Locator, property: string): Promise<string> {
 function alphaOf(colour: string): number {
   const numbers = colour.match(/[\d.]+/g)?.map(Number) ?? [];
   return numbers.length >= 4 ? numbers[3] : 1;
-}
-
-/** Waits until nothing that comes or goes is on its way. */
-async function settled(target: Page) {
-  await expect
-    .poll(() =>
-      target.evaluate(
-        () => document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.getComputedTiming().iterations !== Infinity).length,
-      ),
-    )
-    .toBe(0);
 }
 
 async function openPreferences() {

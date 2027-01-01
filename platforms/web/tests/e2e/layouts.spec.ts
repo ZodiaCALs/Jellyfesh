@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type BrowserContext, expect, type Page, test } from '@playwright/test';
 import { png, taggedWav } from '../mock/media.mjs';
-import { keepLooks, nav, openApp, signInSubsonic, waitPlaying } from './helpers';
+import { SHOWN, keepLooks, nav, openApp, signInSubsonic, waitPlaying } from './helpers';
 import { audit } from './shapes';
 
 test.describe.configure({ mode: 'serial' });
@@ -137,7 +137,7 @@ test('the top bar has the mark, the places with their names, the search field, O
   await expect(bar().locator('[aria-current="page"]')).toHaveAccessibleName('Albums');
   await expect(page.getByRole('heading', { name: 'Albums', level: 1 })).toBeVisible();
   // The page starts under the bar.
-  expect((await box(page.locator('.page-title'))).y).toBeGreaterThan(at.y + at.height);
+  expect((await box(page.locator(`${SHOWN} .page-title`))).y).toBeGreaterThan(at.y + at.height);
   expect((await box(field().locator('..'))).width).toBe(320);
   const { problems } = await audit(page);
   expect(problems).toEqual([]);
