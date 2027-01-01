@@ -88,6 +88,9 @@ acting.
 | Glass Style · Standard · Clear · Frosted · Smoked · Milky · Deep | Blur Preset, Material, Effect |
 | Fluid (Now Playing Backdrop) · Fluid Motion · Calm · Flowing · Lively | Animated, Live Background, Speed |
 | Search Fonts · Fonts on This Device (Typeface) | Font Library, Installed Fonts |
+| Animations · Lively · Calm · Off (v0.2.0) | Motion, Effects, Transitions, Speed |
+| Lyrics Look · Word by Word · Words Rise · Long Notes Grow · Estimate the Words (v0.2.0) | Karaoke, Syllable Mode, Lyrics Style |
+| Account Name · Your Account · Make an Account (v0.2.0) | Username, Profile, Register, Sign Up |
 
 ## Navigation
 
@@ -1065,6 +1068,52 @@ ADR-0051, in every app. *(core)* for what is current and for the setting.
   The values are tokens (`lyrics.change-gradual`, `sweep-edge`, `fade-gradual`,
   `fade`).
 
+## The lyrics' menu, and words one by one (v0.2.0)
+
+ADR-0059, in every app. *(core)* for the values, what is free, long notes and
+estimated words.
+
+* **Lyrics Look**, a button with "Aa" in Now Playing's top bar, beside Show
+  Translations, while lyrics show (the Lyrics pane, the Lyrics layout). It opens a menu
+  on the app's glass beside the lyrics, 320 px wide (a sheet from below on phones), that
+  leaves the lyrics in sight. Every change shows on them at once and is saved at once: no
+  Keep and Undo. In this order:
+  1. **Lyrics Size**: a slider from 60 % to 200 % in steps of 5, a small and a large
+     A at its ends, the value beside the title; a double click on it gives 100 %.
+  2. **Font**: the name in use, which opens the list: **Same as the App**, System,
+     Rounded, Serif, Monospaced, then **Fonts on This Device** with **Search Fonts**
+     (Typeface's list, ADR-0039), each name in its own font.
+  3. **Weight** (Pro badge without Pro): Regular, Medium, Semibold, Bold, Heavy.
+  4. **Colour** (the same): round swatches: Artwork (the cover's own colour), Accent
+     Colour, white, #FF5A5F, #FF9F0A, #FFD60A, #30D158, #64D2FF, #5E9EFF, #BF5AF2,
+     and **Custom Colour…**.
+  5. **Word by Word**: "Words light as they are sung, when the lyrics have their
+     times."; while it is on, indented, **Words Rise**, **Long Notes Grow** and
+     **Estimate the Words**: "For lyrics with times for lines only. The words may not
+     match the singing." While the song's lyrics are such and this is off, a line
+     above it says "This song’s lyrics have times for lines only."
+  6. **Lyrics Alignment**, **Show Translations**, **Show Romanization**, **Gradual Change**.
+  7. **Reset to Defaults**, while anything differs.
+  Without Pro, Weight and Colour open the Pro sheet, as Vinyl's button does. Esc, a click
+  outside or the button again closes it; the arrows and Tab reach every row.
+* **What is drawn** is the look's: `lyrics_typeface`, `lyrics_font_family`,
+  `lyrics_weight`, `lyrics_highlight`. The size (`Settings.lyrics_scale`) multiplies the line,
+  the translation and the romanization in Now Playing only; the rest holds in the line
+  under the cover, the lyrics bar, the mini player and Desktop Lyrics too.
+* **Words** light from their start to their end, as before. With **Words Rise** a word
+  goes up by 6 % of the text's size as it begins, over its own length but at least 300 ms,
+  on Fluid, and comes down when the line stops being the current one, with its
+  colours. With **Long Notes Grow** a word that is held (`word_held`) swells while it is
+  sung: each letter to 108 % and back, one after another from its first to its last. Nothing
+  else moves for it, and nothing blurs or glows. With Calm a word only fills; with less
+  movement asked for the whole line lights at once; with Animations Off a word lights when it
+  begins, without a fill. With Word by Word off the whole line lights when it begins.
+* **The lines glide** to the next one: with Lively each line further down starts
+  `lyrics.stagger` (40 ms) after the one above, on the standard spring; with Calm all
+  together over dur-3 on Fluid; else they are there at once.
+* **Estimated words** (`LyricsSnapshot.estimated`) are drawn like any; Now Playing › Info
+  goes on saying "Line by line".
+
 ## Refresh and whole lists (v0.1.1)
 
 ADR-0044. *(core)*
@@ -1137,6 +1186,56 @@ are the `switching` tokens, on Misty's curves.
   switch is a fade of its own length, at most dur-1 (160 ms), and nothing
   moves; with the system's animations off (Linux), nothing animates.
 
+From v0.2.0 these are what **Calm** does; the next section has both levels.
+
+## Movement (v0.2.0)
+
+ADR-0056, in every app: Settings › Appearance › **Animations**: **Lively** (the default),
+**Calm**, **Off**. What an app does, from the setting, the system's own and Reduce Motion
+and Transparency, is one rule (`jf_tokens::moving`, `tests/contract/movement.json`): *Lively*,
+*Calm*, *fades* (less movement is asked for: ADR-0045's short fades, nothing travels) or
+*nothing*. The values are the token group `movement`, with `switching` and `motion` for
+Calm. *Spring* below is the standard one (340 ms, bounce 0.16), *snappy* the small one
+(260 ms, 0.34).
+
+| What | Lively | Calm |
+|---|---|---|
+| **A place** chosen in the sidebar, the bar, the rail or the tabs | The page comes 24 px from below when its place is further down the list (further right in a bar), from above when it is further up; fades in over 140 ms; spring. The page left fades out in 90 ms | In over 180 ms, 8 px from below |
+| **The mark of the place** (the filled capsule) | Glides from the old place to the new; spring | The same, 180 ms, Fluid |
+| **A page opened from a cover** (album, artist, playlist) | The cover grows from where it is into the page's own, spring; title and buttons rise 20 px, 40 ms apart; the rest fades in. From a row or a name: as a place, from below | As a place |
+| **Back** | The cover goes back to where it was, if that is in sight; else the page under it comes from above. No list comes in again | A fade, 120 ms |
+| **A section of a panel**: Settings, Now Playing's panes, the phone's Library, Search's kinds, a guide's pages, tabs anywhere | The section comes 32 px from the side its tab is on and fades in, spring; the one left goes 16 px the other way and fades out in 90 ms. The tab's mark glides | A crossfade of 120 ms with 8 px; the mark glides in 180 ms |
+| **A list or covers shown the first time** | The first 14 rise 16 px and fade in, 24 ms one after another (covers from 97 %); the rest with the last. Not on Back, after Refresh or while scrolling | They come with the page |
+| **Rows** added, removed, sorted, moved | The others glide to their new places, spring; a new one fades in from 97 %; one removed fades out in 90 ms | The same over 180 ms, Fluid |
+| **A row or cover dragged** | Lifts to 103 % with its shadow, the others make room; spring | The same, Fluid |
+| **A button or cover held down** | To 95 %, back with a snappy spring | To 98 %, dur-0 |
+| **A cover pointed at** | Rises 4 px and grows to 102 %; its Play button springs in from 80 %; snappy | Rises 2 px; the button fades in |
+| **A heart**, a tick, "added", "downloaded" | The new shape grows to 130 % and springs back; taking a heart away shrinks it to 80 % first | The shapes crossfade, dur-1 |
+| **Play and Pause, Shuffle, Repeat, a switch, a round mark** | The shapes change into each other; a switch's knob and a mark slide; snappy | The same, dur-1, Fluid |
+| **A menu, popover, tooltip** | Grows from 92 % out of the corner at its button, spring; goes in 90 ms | From 96 %, 180 ms |
+| **A sheet or dialog** | From 92 % and 16 px below its place, spring, the window under it dims in 140 ms; goes to 96 % in 90 ms. On phones it comes from the lower edge and follows the finger | From 96 %, 180 ms |
+| **A notice** | Drops in 24 px from its edge, snappy; goes the same way | 8 px, 180 ms |
+| **Now Playing opens** | The player's artwork grows into Now Playing's, spring; names, controls and the pane rise 20 px, 40 ms after one another; the backdrop fades in | Rises 32 px, 240 ms |
+| **Now Playing closes** | The artwork goes back into the player, the rest fades in 90 ms | Sinks 24 px, 200 ms |
+| **The next song** | The artwork leaves 72 px to the left and shrinks to 90 %, the new one comes from the right (Previous: the other way); the names change 30 ms later, 12 px the same way; in the player bar the cover and the names likewise, 12 px. The backdrop crossfades (dur-4) | A crossfade, dur-3 |
+| **Paused** | The artwork rests at 88 %, spring | The same, dur-3, Fluid |
+| **The player** when the first song starts, and when the queue ends | Rises from below the window's edge, spring | 8 px, 180 ms |
+| **The mini player, Desktop Lyrics** | Grow from 90 % where they stand, spring | Fade, 180 ms |
+| **A number, a bar, a ring** that changes | Runs to its new value in 240 ms | The same |
+| **Content that was loading** | Takes the place of its placeholder in a fade of 140 ms | The same |
+| **Colours** of a new theme, accent or appearance | Crossfade, dur-4 | The same |
+
+What holds for all of it:
+* It starts in the frame after the click, and nothing waits for it: the new view takes
+  clicks, keys and scrolling from its first frame. A second click during a movement acts at
+  once, and the movement turns round from where it is.
+* Only opacity and transforms move (ADR-0045 §2): never blur, materials, shadows, sizes or
+  layout.
+* Nothing moves by itself but what shows that music plays. Nothing out of sight animates.
+  No movement belongs to a row while its list scrolls.
+* Screen readers and the keyboard's focus go to the new view at once.
+* Test runs and screenshots look at things at rest.
+
 ## Settings
 
 Sections in this order in every app: **Appearance · Playback · Library ·
@@ -1157,11 +1256,13 @@ this order:
    phones); **Home**: Shelves, Compact, "Compact shows more of your music at once."
 5. **Now Playing Backdrop**: Artwork, Blurred Cover (v0.0.10), Misty, Fluid
    (v0.1.1, Pro); with Fluid, **Fluid Motion** (Calm, Flowing, Lively).
-6. **Lyrics**: Lyrics Size (Small, Medium, Large), Lyrics Alignment (Start,
-   Centre), Show Translations, Show Romanization, **Gradual Change** (on; v0.1.2):
-   "Lines brighten and dim gradually, words fill with a soft edge, and lines fade
-   at the top and bottom."; then Show Lyrics Bar and Desktop Lyrics. Lyrics
-   settings live only here: no separate Lyrics section.
+6. **Lyrics**: **Lyrics Size** (a slider, 60 % to 200 %; three sizes until v0.1.2),
+   **Font**, **Weight** and **Colour** (Pro), **Word by Word** with Words Rise, Long
+   Notes Grow and Estimate the Words (v0.2.0, as in the lyrics' menu: "The lyrics' menu"
+   above), Lyrics Alignment (Start, Centre), Show Translations, Show Romanization, **Gradual
+   Change** (on; v0.1.2): "Lines brighten and dim gradually, words fill with a soft edge,
+   and lines fade at the top and bottom."; then Show Lyrics Bar and Desktop Lyrics. Lyrics
+   settings live only here and in the menu: no separate Lyrics section.
 7. **Mini Player** (v0.0.8; v0.1.2, ADR-0049):
    * **Layout**: Card, Cover, Bar, each with a small picture;
    * **Shape**: Rounded, Square, Capsule;
@@ -1178,10 +1279,19 @@ this order:
      "Show the mini player when you leave Jellyfesh while music plays.", and
      **Layout** with Card and Cover.
 8. **App Icon** (macOS, Windows, Android).
-9. **Opening Animation** (on; v0.1.2, ADR-0047): "The Jellyfesh icon draws itself when
-   the app opens." Turning it on plays it once.
-10. **Language** (Web only).
-11. **Customize…**: "Corners, glass, type, lyrics style, layout and shortcut keys."
+9. **Animations** (v0.2.0, ADR-0056): **Lively**, **Calm**, **Off** (a segmented control):
+   "Lively is springy, Calm is soft and short, and Off changes everything at once."
+   While less movement is asked for, in its place "Your system asks for less movement, so
+   Jellyfesh only fades." or "Reduce Motion and Transparency is on, so Jellyfesh only fades."
+   Then **Opening Animation** (on; v0.1.2, ADR-0047): "The Jellyfesh icon draws itself when
+   the app opens." Turning it on plays it once; with Animations Off it is greyed and does
+   not play.
+10. **Language** (every app from v0.2.0, ADR-0055), its heading with a globe and, unless the app
+   is in English, the word Language after its own ("言語 · Language"): System, English,
+   简体中文, 繁體中文, 日本語: "The language Jellyfesh is shown in." (Jellyfesh Web: "The language
+   Jellyfesh Web is shown in."). Where an app cannot change at once: "Jellyfesh changes its
+   language when it starts again." and **Restart Now**.
+11. **Customize…**: "Corners, glass, type, layout and shortcut keys."
     Opens Extensions › Customize (with a Pro badge while Pro is inactive).
 
 **Trying looks** (v0.1.1 hotfix, ADR-0046). Each look of Appearance (Theme,
@@ -1195,7 +1305,8 @@ Settings and at the foot of the Customize sheet:
 
 * **"Trying a new look."**, then "Keep it, or Undo to go back.", or
   "Keeping it needs Jellyfesh Pro." while it tries a Pro look (a glass style
-  other than Standard, Fluid, Customize's settings) and Pro is off;
+  other than Standard, Fluid, a weight or a colour for the lyrics, Customize's settings) and
+  Pro is off;
 * **Undo**: the saved look again;
 * **Keep** (the suggested button): saves it; while it needs Pro, Keep opens
   the Pro sheet, and the look is kept once a code (or a purchase) turns Pro
@@ -1204,8 +1315,9 @@ Settings and at the foot of the Customize sheet:
 Choosing a Pro look without Pro tries it; the Pro badges stay. Leaving the
 page or section (another section, another page, closing Customize's row or
 sheet, or the window) undoes what was not kept. Reduce Motion and
-Transparency, the Mini Player rows, the App Icon, the Opening Animation,
-Desktop Lyrics and Language apply at once, as do other plugins' settings. Customize's settings
+Transparency, the Mini Player rows, the App Icon, Animations, the Opening
+Animation, Desktop Lyrics and Language apply at once, as do other plugins' settings. So does
+everything in the lyrics' menu, which has no bar. Customize's settings
 have no Save; **Reset to Defaults** is tried too.
 
 **Playback**
@@ -1305,6 +1417,9 @@ have no Save; **Reset to Defaults** is tried too.
    off" and their Enabled switch cannot turn on; their accounts and settings
    stay. Install from File… of an unofficial plugin needs it on.
 
+4. **Proxy** (v0.2.0; [`proxy.md`](proxy.md)): System, None, Custom, for everything Jellyfesh
+   fetches.
+
 **Extensions** (v0.0.7; ADR-0019, ADR-0020, ADR-0021, ADR-0032, ADR-0043)
 1. **Jellyfesh Pro**: with Pro Preview, "Pro features are free in this
    preview build."; bought in a store, "Jellyfesh Pro · Purchased"; with a
@@ -1357,8 +1472,9 @@ have no Save; **Reset to Defaults** is tried too.
    in Cantonese.", on); the text model as AI Lyrics shows its models (Jellyfesh
    Web instead says it has none: see Allowed differences);
    **Clear Sorting Results**; "Version 1.2.0 · Author".
-4. **Customize**: Enabled; its settings by group (Look, Lyrics, Layout, and on
-   desktops and the web Shortcut Keys, v0.1.2);
+4. **Customize**: Enabled; its settings by group (Look, Layout, and on
+   desktops and the web Shortcut Keys, v0.1.2; its Lyrics group is the app's own from
+   v0.2.0);
    **Reset to Defaults**.
 5. Any other extension the same way, and **Install from File…** in the
    section heading. Every extension ends with "Version · Author" and
@@ -1374,6 +1490,59 @@ and the third-party licences where the build knows where they are published;
 **Licence Agreement** and **Privacy Policy**. Direct downloads also have
 **Check for Updates** and **Check for Updates Automatically**; when a newer
 version exists, "Jellyfesh {version} Is Available" and **View Release**.
+
+### Accounts (v0.2.0, ADR-0057)
+
+People sign in to Jellyfesh Pro with a name and a password instead of entering a code; codes
+go on working. What the core says and the calls: [`accounts.md`](accounts.md). Store builds have
+neither. *(core)* for every rule; the apps show `ProSnapshot`.
+
+* **Settings › Extensions › Jellyfesh Pro, without Pro** (and the Pro sheet): **Sign In…**, the
+  suggested button, then **Enter Code…**, then Buy and Restore where a store sells it.
+* **Signed in**, the status line says who and what:
+
+  | The account | The line |
+  | --- | --- |
+  | has Pro, checked today | Signed in as {name} · Pro is on · checked today |
+  | the same, before today | Signed in as {name} · Pro is on · checked {date} |
+  | has none | Signed in as {name}. This account has no Pro yet. |
+  | had it until a day | Signed in as {name}. Pro of this account ended on {date}. |
+  | a check is running and it isn't on | Checking your account… |
+  | the last check failed | Couldn’t check your account; Pro stays on until {date}. |
+  | checks failed for 14 days | Pro is paused: … (offline, no answer, or an answer that didn't verify) |
+  | signed out elsewhere, blocked or deleted | This device was signed out of {name}, so Pro is off. Sign in again to use it here. |
+
+  Under it "Pro of this account works until {date}." while it has an end, and "Your password was
+  made for you. Choose your own." with **Change Password…** while the password is temporary. Then
+  **Your Account…**, **Check Again** (as for a code) and **Sign Out…** (asks first). Without Pro also
+  **Enter Code…**, which joins the code to the account.
+* **Sign In to Jellyfesh Pro**, a sheet: "Sign in with the account you were given, or make one of your
+  own."; **Account Name**, **Password** (with an eye: Show Password, Hide Password); the note on what
+  signing in tells the server; **Sign In**, the suggested button ("Signing In…" while it runs); below, as
+  plain buttons, **Make an Account…** (not while the server says only the seller makes them) and
+  **Enter Code Instead…**. What went wrong stands above the buttons, in the danger colour, and the
+  fields keep what was typed. Return signs in. The system's password manager may fill and keep both
+  fields, where it has a way in.
+* **Too many devices**: the sheet shows "This account is signed in on as many devices as it allows
+  ({count}). Choose one to sign out:" and the devices, each with its model and system, "Jellyfesh
+  {version} · last used {time}" and **Sign Out and Sign In Here**.
+* **Make an Account**, the same sheet in its second form (a section change: "Movement"): Account Name with
+  "3 to 64 letters, numbers and . _ - @ +, without spaces.", Password with "At least 8 characters.", and a code:
+  * this device has one: no field, "Your Jellyfesh Pro code belongs to the account from then on. Its devices go
+    on as before.";
+  * the server asks for one: **Code**, with the same sentence;
+  * anyone may make an account: **Code (Optional)**, "Without a code, Pro turns on when the seller gives it to your
+    account.".
+
+  **Make an Account** ("Making the Account…"), and Back to signing in.
+* **Your Account**, a sheet: the name and its line; **Devices ({count} of {limit})**, this one first (**This Device**),
+  each with **Sign Out**, and **Sign Out All Others**; **Change Password** (Current Password, New Password; "Your password is
+  changed."); **Add a Code…** while it has no Pro; **Delete Account…**, which asks with the password.
+* **Once signed in** the sheet closes and says "Jellyfesh Pro is on." or "Signed in as {name}. This account has no Pro
+  yet.". While no Pro server is known, signing in says "Accounts aren’t set up yet. Enter a code instead."
+* **The guides**: the Welcome Guide's Jellyfesh Pro says "Unlock it with an account or a code: Settings › Extensions ›
+  Jellyfesh Pro."; its Privacy "No account needed, no analytics, …" and, with a Pro server, "If you sign in to Jellyfesh
+  Pro or enter a code, …".
 
 ### Welcome Guide (v0.1.1, ADR-0042)
 
@@ -1494,6 +1663,8 @@ confirmation in every app, with these words (Cancel, then the action):
 | Delete… (a speech model) | Delete the {Model} Model? | You can download it again. | Delete |
 | Remove Download… | Remove the Download of “Name”? | The file is deleted from this device. You can download it again. | Remove Download |
 | Remove All Downloads… | Remove All Downloads? | Every downloaded file is deleted from this device. | Remove All |
+| Sign Out… (of an account, v0.2.0) | Sign Out of “{name}”? | Pro features stop on this device until you sign in again. Your music stays. | Sign Out |
+| Delete Account… (v0.2.0) | Delete the Account “{name}”? | Its name, devices and history are deleted from the Jellyfesh Pro server, and its Pro ends. This can’t be undone. (and the field Password) | Delete Account |
 | Allow Unofficial Plugins (turning it on, the first time) | Allow Unofficial Plugins? | Below | I Understand, Allow |
 
 Allow Unofficial Plugins' warning (ADR-0033: ADR-0012's disclosure and
