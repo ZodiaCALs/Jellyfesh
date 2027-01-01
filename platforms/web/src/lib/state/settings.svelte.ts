@@ -32,6 +32,8 @@ export const NO_TRIAL: TrialSnapshot = {
 export class Settings {
   /** The settings as the page shows them: the saved ones, with the tried looks while a trial is on. */
   value = $state<WebSettings>() as WebSettings;
+  /** The settings of who changed none. */
+  readonly defaults: WebSettings;
   /** The saved settings. */
   private saved: WebSettings;
   private readonly trial: InstanceType<Jf['LookTrial']>;
@@ -48,7 +50,8 @@ export class Settings {
     } catch {
       // Storage blocked: defaults for this visit.
     }
-    let value: WebSettings = JSON.parse(core.settings());
+    this.defaults = JSON.parse(core.settings()) as WebSettings;
+    let value = this.defaults;
     if (stored) {
       try {
         value = JSON.parse(core.set_settings(stored));

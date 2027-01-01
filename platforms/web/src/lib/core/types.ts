@@ -1056,9 +1056,12 @@ export interface AuxTrack {
   lines: Record<string, { text: string; words: Word[] }>;
 }
 
+/** What has times in lyrics: nothing, each line, or each word. */
+export type LyricTiming = 'unsynced' | 'line' | 'word';
+
 export interface LyricDoc {
   language: string | null;
-  timing: 'unsynced' | 'line' | 'word';
+  timing: LyricTiming;
   offset_ms: number;
   lines: Line[];
   tracks: AuxTrack[];

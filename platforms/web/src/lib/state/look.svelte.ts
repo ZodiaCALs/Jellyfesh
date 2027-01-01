@@ -86,7 +86,15 @@ function stackOf(typeface: LookValue['typeface'], family: string | null, system:
   const faces = PRESET_FACES[typeface.toLowerCase()];
   return faces ? `${faces}, ${system}` : null;
 }
+/** The tokens' monospaced stack, for what cannot read a custom property. */
+const MONO = /--jf-font-mono:\s*([^;]+);/.exec(tokens)?.[1]?.trim() ?? 'ui-monospace, monospace';
 const WEIGHTS: Record<LookValue['lyrics_weight'], number> = { Regular: 400, Medium: 500, Semibold: 600, Bold: 700, Heavy: 800 };
+
+/** The lyrics' weight and font as a canvas takes them (`700 Georgia, serif`), to measure their letters. */
+export function lyricsFace(look: LookValue, system = SYSTEM_SANS): string {
+  const stack = stackOf(look.lyrics_typeface, look.lyrics_font_family, system) ?? system;
+  return `${WEIGHTS[look.lyrics_weight]} ${stack.replace('var(--jf-font-mono)', MONO)}`;
+}
 
 /** The custom properties for a look (the defaults change nothing the tokens set). */
 export function lookCss(look: LookValue, scaled = TOKENS, system = SYSTEM_SANS): string {

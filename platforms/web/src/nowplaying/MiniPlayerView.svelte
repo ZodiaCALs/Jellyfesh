@@ -137,14 +137,14 @@
     {:else}
       <p class="title">{#key row?.uid}<span class="said" use:name.enters out:name.goes>{title}</span>{/key}</p>
       {#if lyrics && w.lines === 'two' && clock.line}
-        <p class="lyric second"><LyricsBarLine {clock} reduced={theme.reducedMotion} /></p>
+        <p class="lyric second"><LyricsBarLine {clock} {app} /></p>
       {:else}
         <p class="artist second">{#key row?.uid}<span class="said" use:under.enters out:under.goes>{artist}</span>{/key}</p>
       {/if}
       <!-- Its row is there from the start of a song with timed lyrics, so nothing moves when the first
            line begins. -->
       {#if lyrics && w.lines === 'three'}
-        <p class="lyric"><LyricsBarLine {clock} reduced={theme.reducedMotion} /></p>
+        <p class="lyric"><LyricsBarLine {clock} {app} /></p>
       {/if}
     {/if}
   </div>

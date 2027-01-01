@@ -50,6 +50,7 @@
       return;
     }
     menu.showPopover();
+    open = true;
     await tick();
     place();
     (menu.querySelector<HTMLButtonElement>('[aria-checked="true"]') ?? menu.querySelector<HTMLButtonElement>('button'))?.focus();
@@ -93,6 +94,7 @@
   aria-label={t('Streaming Quality')}
   tabindex="-1"
   popover="auto"
+  aria-hidden={!open}
   bind:this={menu}
   ontoggle={(event) => (open = (event as ToggleEvent).newState === 'open')}
   onkeydown={keys}

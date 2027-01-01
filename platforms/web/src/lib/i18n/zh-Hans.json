@@ -782,5 +782,18 @@
   "Estimate the Words": "估算逐字时间",
   "For lyrics with times for lines only. The words may not match the singing.": "用于只有逐行时间的歌词。字词可能与演唱不完全对应。",
   "This song’s lyrics have times for lines only.": "这首歌的歌词只有逐行时间。",
-  "Reset to Defaults": "恢复默认设置"
+  "Reset to Defaults": "恢复默认设置",
+  "Rounded": "圆体",
+  "Serif": "衬线",
+  "Monospaced": "等宽",
+  "Regular": "常规",
+  "weight|Medium": "中等",
+  "Semibold": "半粗",
+  "Bold": "粗体",
+  "Heavy": "特粗",
+  "White": "白色",
+  "Coral": "珊瑚色",
+  "Yellow": "黄色",
+  "Sky Blue": "天蓝色",
+  "Purple": "紫色"
 }

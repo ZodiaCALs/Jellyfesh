@@ -19,7 +19,7 @@
 </script>
 
 {#if clock.line}
-  <p class="sung"><LyricsBarLine {clock} reduced={app.theme.reducedMotion} /></p>
+  <p class="sung"><LyricsBarLine {clock} /></p>
 {/if}
 
 <style>

@@ -782,5 +782,18 @@
   "Estimate the Words": "言葉のタイミングを推定",
   "For lyrics with times for lines only. The words may not match the singing.": "行ごとの時間しかない歌詞に使います。歌声とずれることがあります。",
   "This song’s lyrics have times for lines only.": "この曲の歌詞には、行ごとの時間しかありません。",
-  "Reset to Defaults": "デフォルトに戻す"
+  "Reset to Defaults": "デフォルトに戻す",
+  "Rounded": "丸ゴシック",
+  "Serif": "明朝",
+  "Monospaced": "等幅",
+  "Regular": "レギュラー",
+  "weight|Medium": "ミディアム",
+  "Semibold": "セミボールド",
+  "Bold": "ボールド",
+  "Heavy": "ヘビー",
+  "White": "ホワイト",
+  "Coral": "コーラル",
+  "Yellow": "イエロー",
+  "Sky Blue": "スカイブルー",
+  "Purple": "パープル"
 }

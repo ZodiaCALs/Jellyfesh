@@ -9,7 +9,7 @@ import * as jf from '../../generated/wasm/jf_web.js';
 import type { App } from '../../src/lib/app';
 import type { Item, Lyrics, Row, Saved, WebSettings } from '../../src/lib/core/types';
 import { nowPlayingNames } from '../../src/lib/items';
-import { hasTranslation, toggleTranslations } from '../../src/lib/nowPlaying';
+import { estimated, hasTranslation, lyricsLookChanged, resetLyricsLook, toggleTranslations } from '../../src/lib/nowPlaying';
 
 beforeAll(() => {
   const wasm = fileURLToPath(new URL('../../generated/wasm/jf_web_bg.wasm', import.meta.url));
@@ -190,5 +190,62 @@ describe('the names under the title', () => {
     expect(names.artists).toEqual([{ text: 'Somebody', go: null }]);
     expect(names.album).toEqual({ text: 'Something', go: null });
     expect(nowPlayingNames(fake, row({})).artists).toEqual([]);
+  });
+});
+
+describe('lyrics whose lines only have times', () => {
+  /** Lyrics of these lines, each four seconds long and without times for its words. */
+  function lines(texts: string[], timing: Lyrics['doc']['timing'] = 'line'): Lyrics {
+    const doc = {
+      ...lyrics([]).doc,
+      source: { format: 'lrc', origin: null },
+      language: 'en',
+      timing,
+      lines: texts.map((text, id) => ({
+        id,
+        start_ms: 1000 + id * 4000,
+        end_ms: 5000 + id * 4000,
+        agent: null,
+        text,
+        words: [],
+        background: [],
+        direction: 'ltr',
+      })),
+    };
+    return { doc, timeline: JSON.parse(jf.lyric_timeline(JSON.stringify(doc), undefined)), synced: true } as unknown as Lyrics;
+  }
+
+  it('are drawn with their words estimated, and stay as they were found', () => {
+    const found = lines(['Salt lamps and the kettle hums', 'Count the boats']);
+    const guess = estimated(jf, found, 9000)!;
+    expect(found.doc.timing).toBe('line');
+    expect(found.doc.lines[0].words).toEqual([]);
+    expect(guess.doc.timing).toBe('word');
+    expect(guess.doc.lines[0].words.map((word) => word.text)).toEqual(['Salt', 'lamps', 'and', 'the', 'kettle', 'hums']);
+    expect(guess.doc.lines.map((line) => line.text)).toEqual(found.doc.lines.map((line) => line.text));
+    // Nobody knows that a guessed word is held.
+    expect(guess.timeline.word_held).toEqual(guess.timeline.word_starts.map(() => false));
+  });
+
+  it('are left alone when their words have times, or nothing has', () => {
+    expect(estimated(jf, lines(['Salt lamps'], 'word'), null)).toBeNull();
+    expect(estimated(jf, lines(['Salt lamps'], 'unsynced'), null)).toBeNull();
+    // Lyrics a source gives to be read only, not to follow (ADR-0024).
+    expect(estimated(jf, { ...lines(['Salt lamps']), synced: false }, null)).toBeNull();
+  });
+});
+
+describe('the lyrics’ look', () => {
+  it('can be put back to what it was at first', () => {
+    const first = JSON.parse(new jf.Core(1, 2).settings()) as WebSettings;
+    const settings = structuredClone(first);
+    expect(lyricsLookChanged(first, settings)).toBe(false);
+    settings.lyrics_gradual = false;
+    expect(lyricsLookChanged(first, settings)).toBe(true);
+    Object.assign(settings, { lyrics_scale: 1.5, lyrics_font: 'Georgia', lyrics_colour: { kind: 'accent' }, word_rise: false, hue_source: { kind: 'fixed', hue: 30 } });
+    resetLyricsLook(first, settings);
+    expect(lyricsLookChanged(first, settings)).toBe(false);
+    // Nothing else goes with it.
+    expect(settings.hue_source).toEqual({ kind: 'fixed', hue: 30 });
   });
 });

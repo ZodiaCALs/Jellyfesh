@@ -7,7 +7,7 @@
 
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { wav } from '../mock/media.mjs';
-import { dropSong, openApp, snapshot } from './helpers';
+import { dropSong, openApp, settled, snapshot } from './helpers';
 
 interface Sung {
   from: number;
@@ -47,7 +47,16 @@ const LINES: Sung[] = [
   { from: 32, to: 34, text: 'Good morning, ferry' },
 ];
 /** The lines as they read. */
-const TEXTS = LINES.map((line) => line.text.replace(/[|{}]/g, ''));
+const textOf = (line: Sung) => line.text.replace(/[|{}]/g, '');
+const TEXTS = LINES.map(textOf);
+/** With words that are held, whose letters are drawn apart (ADR-0059): of letters that stand closer to each other
+ *  than alone, and of every script that swells. */
+const WITH_LONG_NOTES: Sung[] = [
+  ...LINES,
+  { from: 34, to: 37, text: 'AWAY, To|night Wave' },
+  { from: 37, to: 39, text: '夜の|歌' },
+  { from: 39, to: 41, text: '등불이 켜진다' },
+];
 
 function spans(text: string, from: number, to: number): string {
   const parts = text.match(/\{[^}]*\}| |\||[^ |{}]+/g) ?? [];
@@ -65,11 +74,11 @@ function spans(text: string, from: number, to: number): string {
     .join('');
 }
 
-const TTML = `<?xml version="1.0" encoding="UTF-8"?>
+const ttml = (lines: Sung[]) => `<?xml version="1.0" encoding="UTF-8"?>
 <tt xmlns="http://www.w3.org/ns/ttml" xmlns:ttm="http://www.w3.org/ns/ttml#metadata"><head><metadata>
 <ttm:agent type="person" xml:id="v1"/><ttm:agent type="person" xml:id="v2"/>
 </metadata></head><body><div>
-${LINES.map(({ from, to, text, voice = 'v1', translation, roman, background }) => {
+${lines.map(({ from, to, text, voice = 'v1', translation, roman, background }) => {
   const under = [
     background ? `<span ttm:role="x-bg">${spans(background, from, to)}</span>` : '',
     translation ? `<span ttm:role="x-translation" xml:lang="zh-Hans">${translation}</span>` : '',
@@ -78,6 +87,7 @@ ${LINES.map(({ from, to, text, voice = 'v1', translation, roman, background }) =
   return `<p begin="${from}s" end="${to}s" ttm:agent="${voice}">${spans(text, from, to)}${under.join('')}</p>`;
 }).join('\n')}
 </div></body></tt>`;
+const TTML = ttml(LINES);
 
 /** Timed line by line, with the lyrics' own marks where nobody sings: 1 s, then 6 s. */
 const LRC = `[00:01.00]Morning folds the harbour into light
@@ -123,6 +133,11 @@ async function pauseAtFromBar(page: Page, ms: number) {
   await expect.poll(async () => (await snapshot(page)).playing).toBe(false);
   await seek(page, ms);
 }
+
+/** Holds still what moves by transforms alone (a word that rises, a letter that swells: lyrics-look.spec.ts): what
+ *  is measured is the layout. */
+const holdWords = (page: Page) =>
+  page.addStyleTag({ content: '.lyrics :is(.atom, .letter) { translate: none !important; scale: none !important; animation: none !important }' });
 
 /**
  * Seeks to each of `times` and compares every line with how it stands before the first one: its
@@ -208,19 +223,20 @@ const update = (page: Page, change: Record<string, unknown>) =>
 
 test.describe('a line keeps its layout while it is sung', () => {
   /** Through every line from its first moment to its last, and the gaps after them. */
-  const THROUGH = LINES.flatMap(({ from, to }) => [0, 0.2, 0.5, 0.8].map((part) => Math.round((from + (to - from) * part) * 1000) + 1)).concat(
-    LINES.map(({ to }) => to * 1000 + 20),
-    [20_500, 28_000, 40_000],
+  const THROUGH = WITH_LONG_NOTES.flatMap(({ from, to }) => [0, 0.2, 0.5, 0.8].map((part) => Math.round((from + (to - from) * part) * 1000) + 1)).concat(
+    WITH_LONG_NOTES.map(({ to }) => to * 1000 + 20),
+    [20_500, 28_000, 43_000],
   );
-  const MIDDLES = LINES.map(({ from, to }) => (from + to) * 500);
+  const MIDDLES = WITH_LONG_NOTES.map(({ from, to }) => (from + to) * 500);
 
   test.beforeEach(async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await openApp(page);
     await update(page, { show_translation: true, show_romanization: true });
-    await dropSong(page, 'Every Kind of Line', SONG, { extension: 'ttml', text: TTML });
+    await dropSong(page, 'Every Kind of Line', SONG, { extension: 'ttml', text: ttml(WITH_LONG_NOTES) });
     await openLyrics(page);
     await pauseAt(page, 0);
+    await holdWords(page);
   });
 
   for (const [name, width, height] of [
@@ -236,8 +252,8 @@ test.describe('a line keeps its layout while it is sung', () => {
         const { sung, texts, differences, changed } = await layouts(page, THROUGH);
         expect(differences, `${align}: ${changed} lines moved`).toEqual([]);
         // Every line was the current one at some time, whole, and the long ones wrap.
-        expect([...new Set(sung)].filter((index) => index !== null)).toEqual(LINES.map((_, i) => i));
-        expect(texts.map((t) => t.text)).toEqual(TEXTS);
+        expect([...new Set(sung)].filter((index) => index !== null)).toEqual(WITH_LONG_NOTES.map((_, i) => i));
+        expect(texts.map((t) => t.text)).toEqual(WITH_LONG_NOTES.map(textOf));
         expect(texts[0].rows).toBeGreaterThan(1);
         expect(texts[1].rows).toBeGreaterThan(1);
         if (width < 761) for (const t of texts.slice(0, 6)) expect(t.rows, t.text ?? '').toBeGreaterThan(1);
@@ -413,6 +429,7 @@ test.describe('one line at a time', () => {
       );
     // Before the first line its row is empty, and there.
     await expect(mini.locator('.lyric')).toHaveText('');
+    await settled(mini);
     const before = await places();
     const row = mini.locator('.lyric .bar-line');
     for (const [ms, text, dimmed] of [

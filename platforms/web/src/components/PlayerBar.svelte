@@ -86,7 +86,7 @@
           </span>
           {#key row.uid}<span class="title" use:title.enters out:title.goes>{row.title}</span>{/key}
           {#if barLine}
-            <span class="lyric-line"><LyricsBarLine {clock} reduced={theme.reducedMotion} /></span>
+            <span class="lyric-line"><LyricsBarLine {clock} /></span>
             {#if translation}<span class="translation">{translation}</span>{/if}
           {:else if !names}
             <span class="second">{second}</span>

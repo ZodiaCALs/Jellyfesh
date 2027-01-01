@@ -14,6 +14,7 @@ import type {
   FinishedPlay,
   Item,
   Lyrics,
+  LyricTiming,
   NewEntry,
   PreviousAction,
   Quality,
@@ -33,7 +34,7 @@ import type { Plan } from '../audio/scheduler';
 import { prepareStream } from '../audio/streams';
 import { monotonicNowNs, type PlaybackAnchor } from '../drawing/displayClock';
 import { t } from '../i18n/index.svelte';
-import { untilEnd } from '../nowPlaying';
+import { estimated, untilEnd } from '../nowPlaying';
 import type { Plugin } from '../plugins/host';
 import type { Artworks } from './artwork';
 import type { Files } from './files';
@@ -55,12 +56,12 @@ interface Resolved {
   release(): void;
 }
 
-export type LyricsState =
-  | { status: 'none' }
-  | { status: 'loading' }
-  | { status: 'missing' }
-  /** `made`: AI Lyrics made them, with this engine ("Made by AI Lyrics · {engine}"). */
-  | { status: 'ready'; lyrics: Lyrics; made?: string };
+/** The lyrics found for a song. `made`: AI Lyrics made them, with this engine ("Made by AI Lyrics · {engine}"). */
+type FoundLyrics = { status: 'none' } | { status: 'loading' } | { status: 'missing' } | { status: 'ready'; lyrics: Lyrics; made?: string };
+
+/** What the lyrics' views draw. `timing`: what has times in the lyrics as they were found, also while their
+ *  words are estimated. */
+export type LyricsState = Exclude<FoundLyrics, { status: 'ready' }> | (Extract<FoundLyrics, { status: 'ready' }> & { timing: LyricTiming });
 
 const QUEUE_KEY = 'jf.queue';
 const PLAYBACK_KEY = 'jf.playback';
@@ -138,12 +139,18 @@ export class Player {
   volume = $state(1);
   muted = $state(false);
   /** The lyrics found for the song playing. */
-  private found = $state.raw<LyricsState>({ status: 'none' });
+  private found = $state.raw<FoundLyrics>({ status: 'none' });
+  /** Estimate the Words is on (ADR-0059 §4). */
+  private estimates = $state(false);
   /** The same with the timeline of a song of this length, once it is known: the pause after the last
-   *  line ends with the song (docs/lyrics-model.md, "The current line"). */
-  readonly lyrics = $derived.by((): LyricsState =>
-    this.found.status === 'ready' ? { ...this.found, lyrics: untilEnd(this.jf, this.found.lyrics, this.durationMs) } : this.found,
-  );
+   *  line ends with the song (docs/lyrics-model.md, "The current line"); and with their words estimated, where
+   *  that is wanted and only the lines have times. */
+  readonly lyrics = $derived.by((): LyricsState => {
+    const found = this.found;
+    if (found.status !== 'ready') return found;
+    const guess = this.estimates ? estimated(this.jf, found.lyrics, this.durationMs) : null;
+    return { ...found, timing: found.lyrics.doc.timing, lyrics: guess ?? untilEnd(this.jf, found.lyrics, this.durationMs) };
+  });
   /** The last problem, for the banner. */
   problem = $state<string | null>(null);
   /** The person must press play (autoplay policy, or a restored queue). */
@@ -182,6 +189,7 @@ export class Player {
     private readonly artworks: Artworks,
     private settings: WebSettings,
   ) {
+    this.estimates = settings.word_by_word && settings.word_estimate;
     this.engine = new AudioEngine(
       {
         started: (uid, durationMs) => this.onStarted(uid, durationMs),
@@ -265,6 +273,7 @@ export class Player {
   applySettings(settings: WebSettings) {
     const before = this.settings;
     this.settings = settings;
+    this.estimates = settings.word_by_word && settings.word_estimate;
     this.engine.setEq(settings.eq);
     for (const [uid, resolved] of this.resolved) {
       resolved.gain = this.core.replaygain_scale(JSON.stringify(resolved.replaygain));

@@ -5,8 +5,7 @@
   // Each Time, the folder, file names, tags, lyrics and cover files; ADR-0034 §4, ADR-0041), Sources (adding, installing and
   // managing sources) and About (keyboard shortcuts, version, notices). Every change goes through the
   // core, which keeps the values in range. Appearance's looks (theme, accent colour, transparency, layout,
-  // glass style, panel material, the Now Playing backdrop and its motion, the lyrics' size, alignment,
-  // translation, romanization and bar) are tried on the whole page first (ADR-0046): the trial bar
+  // glass style, panel material, the Now Playing backdrop and its motion, the lyrics' rows and bar) are tried on the whole page first (ADR-0046): the trial bar
   // keeps them or undoes them, and leaving the section undoes what was not kept. Reduce Motion and
   // Transparency, Animations, Desktop Lyrics, the mini player's rows and the language apply at once.
   import { MediaQuery } from 'svelte/reactivity';
@@ -14,6 +13,7 @@
   import KeyCaps from '../components/KeyCaps.svelte';
   import LayoutPicture from '../components/LayoutPicture.svelte';
   import LineSlider from '../components/LineSlider.svelte';
+  import LyricsRows from '../components/LyricsRows.svelte';
   import NamePicker from '../components/NamePicker.svelte';
   import Segmented from '../components/Segmented.svelte';
   import Select from '../components/Select.svelte';
@@ -514,50 +514,8 @@
   <section class="group" aria-labelledby="g-lyrics">
     <h2 id="g-lyrics" class="section">{t('Lyrics')}</h2>
     <div class="card">
-      <div class="row">
-        <label class="text" for="lyrics-size"><span class="label">{t('Lyrics Size')}</span></label>
-        <span class="slider">
-          <LineSlider
-            id="lyrics-size"
-            value={Math.round(s.lyrics_scale * 100)}
-            min={60}
-            max={200}
-            step={5}
-            plain
-            valuetext="{Math.round(s.lyrics_scale * 100)} %"
-            oninput={(percent) => look((d) => (d.lyrics_scale = percent / 100))}
-          />
-          <output for="lyrics-size">{Math.round(s.lyrics_scale * 100)} %</output>
-        </span>
-      </div>
-      {@render segmented(
-        'lyrics-align',
-        t('Lyrics Alignment'),
-        [
-          ['start', t('Start')],
-          ['center', t('Centre')],
-        ],
-        s.lyrics_align,
-        (v) => look((d) => (d.lyrics_align = v as WebSettings['lyrics_align'])),
-      )}
-      {@render toggle(
-        t('Show Translations'),
-        t('A line in another language under each lyric line, when the lyrics have one.'),
-        s.show_translation,
-        (on) => look((d) => (d.show_translation = on)),
-      )}
-      {@render toggle(
-        t('Show Romanization'),
-        t('How each line reads in Latin letters, when the lyrics have it.'),
-        s.show_romanization,
-        (on) => look((d) => (d.show_romanization = on)),
-      )}
-      {@render toggle(
-        t('Gradual Change'),
-        t('Lines brighten and dim gradually, words fill with a soft edge, and lines fade at the top and bottom.'),
-        s.lyrics_gradual,
-        (on) => look((d) => (d.lyrics_gradual = on)),
-      )}
+      <LyricsRows change={look} />
+      <!-- Beside them, as rows of the same card. -->
       {@render toggle(
         t('Show Lyrics Bar'),
         t('The line being sung, under the song’s title in the player bar.'),
@@ -1027,6 +985,7 @@
     padding: var(--jf-space-s3) 0;
   }
   .row + .row,
+  .card > :global(.rows + .row),
   .row + .bands {
     border-top: 1px solid var(--jf-line-soft);
   }

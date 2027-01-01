@@ -38,9 +38,9 @@
 
 <div class="desktop" class:center={app.settings.value.lyrics_align === 'center'} use:comes={plan().window}>
   {#if clock.line}
-    <p class="line-now"><LyricsBarLine {clock} reduced={app.theme.reducedMotion} /></p>
+    <p class="line-now"><LyricsBarLine {clock} {app} /></p>
     {#if clock.next}
-      <p class="line-next"><LyricsBarLine {clock} next reduced={app.theme.reducedMotion} /></p>
+      <p class="line-next"><LyricsBarLine {clock} next {app} /></p>
     {/if}
   {:else}
     <p class="fallback">{fallback}</p>

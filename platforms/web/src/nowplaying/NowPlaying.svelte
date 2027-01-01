@@ -17,9 +17,9 @@
   // From v0.1.1 the Fluid backdrop too (ADR-0039, Pro: the look says which backdrop to draw).
   // ADR-0038: the artist names and the album under the title open their pages (the library's, or
   // the song's source's when it gave their ids; plain text otherwise), closing Now Playing; at the
-  // top right, Show Translations (while the lyrics have a translation; it has a key) and Vinyl,
-  // which turns the artwork into a record turning while music plays (Pro: the Pro sheet without
-  // it; Vinyl.svelte).
+  // top right, Show Translations (while the lyrics have a translation; it has a key), Lyrics Look (while the
+  // lyrics show; ADR-0059, LyricsLook.svelte) and Vinyl, which turns the artwork into a record turning while
+  // music plays (Pro: the Pro sheet without it; Vinyl.svelte).
   import { MediaQuery } from 'svelte/reactivity';
   import Art from '../components/Art.svelte';
   import HeartGlyph from '../components/HeartGlyph.svelte';
@@ -46,6 +46,7 @@
   import MakeLyrics from './MakeLyrics.svelte';
   import SungLine from './SungLine.svelte';
   import InfoPane from './InfoPane.svelte';
+  import LyricsLook from './LyricsLook.svelte';
   import LyricsPane from './LyricsPane.svelte';
   import QueuePane from './QueuePane.svelte';
   import Vinyl from './Vinyl.svelte';
@@ -103,6 +104,11 @@
   // The look's layout (ADR-0020): Stage (v0.0.6), Artwork (the cover and the sung line in place of
   // the Lyrics pane) or Lyrics (any pane across the window, a small cover in the corner).
   const arranged = $derived(arrangement(app.look.value.now_playing, nav.pane));
+
+  /** The lyrics are in sight, in their pane (on a phone, while it is open). */
+  const lyricsShow = $derived(
+    nav.pane === 'lyrics' && player.lyrics.status === 'ready' && (wide.current ? arranged !== 'cover' : phonePane),
+  );
 
   // A fourth pane, Comments, for songs of a source whose plugin has comments (API 1.2).
   const commented = $derived.by(() => {
@@ -198,8 +204,9 @@
           <Icon name="translate" />
         </button>
       {/if}
+      {#if lyricsShow}<LyricsLook />{/if}
       <button
-        class="icon-button in-bar on-stage"
+        class="icon-button in-bar on-stage vinyl-button"
         aria-pressed={vinyl}
         aria-label={t('Vinyl')}
         title={t('Vinyl')}
@@ -703,7 +710,8 @@
       height: auto;
       min-height: 0;
     }
-    .pane-open .player {
+    /* The artwork, which Vinyl turns into a record, is out of sight with it. */
+    .pane-open :is(.player, .vinyl-button) {
       display: none;
     }
     .dock,

@@ -95,6 +95,7 @@
     }
     if (shown.length === 0) return;
     menu.showPopover();
+    open = true;
     if (place) placeAt(place);
     else placeByButton();
     menu.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
@@ -171,6 +172,7 @@
   role="menu"
   tabindex="-1"
   popover="auto"
+  aria-hidden={!open}
   bind:this={menu}
   ontoggle={(event) => (open = (event as ToggleEvent).newState === 'open')}
   onkeydown={keys}
