@@ -27,7 +27,7 @@ impl jf_models::Model for ModelInfo {
         self.approx_bytes
     }
     fn sha1(&self) -> Option<&'static str> {
-        Some(self.sha1)
+        self.sha1
     }
     fn sha256(&self) -> Option<&'static str> {
         self.sha256
@@ -60,6 +60,11 @@ impl ModelStore {
     /// URLs, such as a local test server.
     pub fn with_base_url(dir: impl Into<PathBuf>, base_url: &str) -> ModelStore {
         ModelStore(jf_models::ModelStore::with_base_url(dir, base_url, catalogue()))
+    }
+
+    /// The store as every catalogue's is, for what treats them alike.
+    pub fn shared(&self) -> &jf_models::ModelStore<ModelInfo> {
+        &self.0
     }
 
     /// The model file, once it is downloaded and verified (see

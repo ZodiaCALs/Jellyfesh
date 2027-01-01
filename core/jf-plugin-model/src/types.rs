@@ -1016,9 +1016,20 @@ pub struct PluginInfo {
     /// when the package has none.
     pub settings_schema: serde_json::Value,
     /// The same schema as the package wrote it, with the properties in the
-    /// plugin's order (the order settings forms show them in).
+    /// plugin's order.
     #[serde(default)]
     pub settings_schema_text: String,
+    /// The schema for settings forms: `settings_schema_text` without the
+    /// settings that choose an on-device model (API 1.8), which the app's list
+    /// of models shows instead.
+    #[serde(default)]
+    pub settings_form_text: String,
+    /// The setting that chooses the plugin's on-device speech model (API 1.8).
+    #[serde(default)]
+    pub speech_model_setting: Option<String>,
+    /// The setting that chooses the plugin's on-device text model (API 1.8).
+    #[serde(default)]
+    pub text_model_setting: Option<String>,
     /// Current settings values, defaults filled in.
     pub settings: serde_json::Value,
     /// `[content_policy]` from the manifest.

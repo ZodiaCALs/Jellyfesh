@@ -206,14 +206,16 @@ pub fn best_language<'a>(available: &'a [String], wanted: &str) -> Option<&'a st
     (1..parts.len()).rev().find_map(|n| find(&parts[..n].join("-")))
 }
 
-/// The schema text in the language of `translation` (the package's text
-/// when there is none), with the properties in the package's order.
+/// The schema for settings forms ([`SettingsSchema::form_text`]) in the
+/// language of `translation` (English when there is none), with the
+/// properties in the package's order.
 pub fn localize(schema: &SettingsSchema, translation: Option<&Translation>) -> String {
+    let form = schema.form_text();
     let Some(translation) = translation.filter(|t| !t.is_empty()) else {
-        return schema.text().to_owned();
+        return form.to_owned();
     };
-    let Ok(mut tree) = serde_json::from_str::<Ordered>(schema.text()) else {
-        return schema.text().to_owned();
+    let Ok(mut tree) = serde_json::from_str::<Ordered>(form) else {
+        return form.to_owned();
     };
     if let Ordered::Object(top) = &mut tree {
         for (key, value) in top.iter_mut() {
@@ -230,7 +232,28 @@ pub fn localize(schema: &SettingsSchema, translation: Option<&Translation>) -> S
             }
         }
     }
-    serde_json::to_string(&tree).unwrap_or_else(|_| schema.text().to_owned())
+    serde_json::to_string(&tree).unwrap_or_else(|_| form.to_owned())
+}
+
+/// A schema's text without the settings `names`, the others in their order.
+pub(crate) fn without_settings(text: &str, names: &[&str]) -> String {
+    let Ok(mut tree) = serde_json::from_str::<Ordered>(text) else {
+        return text.to_owned();
+    };
+    if let Ordered::Object(top) = &mut tree {
+        for (key, value) in top.iter_mut() {
+            match (key.as_str(), value) {
+                ("properties", Ordered::Object(properties)) => {
+                    properties.retain(|(name, _)| !names.contains(&name.as_str()));
+                }
+                ("required", Ordered::Array(required)) => {
+                    required.retain(|name| !matches!(name, Ordered::String(s) if names.contains(&s.as_str())));
+                }
+                _ => {}
+            }
+        }
+    }
+    serde_json::to_string(&tree).unwrap_or_else(|_| text.to_owned())
 }
 
 fn localize_property(name: &str, property: &mut Ordered, translation: &Translation) {
@@ -477,6 +500,30 @@ mod tests {
         // The localized schema is still a valid schema of the same profile.
         SettingsSchema::parse_with(&text, Profile::V1_2).unwrap();
         assert_eq!(localize(&schema, None), SCHEMA);
+    }
+
+    #[test]
+    fn a_form_has_no_setting_that_chooses_a_model() {
+        let schema = SettingsSchema::parse_with(
+            r#"{"type": "object", "title": "AI", "properties": {
+                "automatic": {"type": "boolean", "title": "Automatic"},
+                "model": {"type": "string", "format": "speech-model", "default": "base", "title": "Model"},
+                "language": {"type": "string", "title": "Language"}}}"#,
+            Profile::V1_8,
+        )
+        .unwrap();
+        // Its words may be there, for what shows them one day.
+        let words = r#"{"properties.model.title": "モデル", "properties.language.title": "言語"}"#;
+        let translation = Translation::parse("ja", words, &schema).unwrap();
+        for (translation, language) in [(Some(&translation), "言語"), (None, "Language")] {
+            let text = localize(&schema, translation);
+            let value: serde_json::Value = serde_json::from_str(&text).unwrap();
+            assert_eq!(value["title"], "AI");
+            assert_eq!(value["properties"].as_object().unwrap().len(), 2, "{text}");
+            assert_eq!(value["properties"]["language"]["title"], language);
+            let at = |name: &str| text.find(&format!("\"{name}\"")).unwrap();
+            assert!(at("automatic") < at("language"), "in the plugin's order");
+        }
     }
 
     #[test]

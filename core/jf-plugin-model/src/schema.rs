@@ -73,6 +73,17 @@
 //! or a key such as `Ctrl+Shift+K`, and is stored in that spelling. An
 //! appearance plugin's shortcut settings are read by the host itself
 //! ([`SettingsSchema::shortcuts`]). A schema may have 64 properties.
+//!
+//! # Profile 1.8
+//!
+//! Packages with `api_version = "1.8"` or later ([`Profile::V1_8`]) may also
+//! use `"format": "speech-model"` or `"format": "text-model"` on a string with
+//! a `default`: the on-device model the plugin works with, by its id (`base`,
+//! `granite-107m-multilingual`). A schema has each at most once, and the
+//! manifest declares the permission that goes with it (`speech`, `text`). No
+//! settings form shows such a setting ([`SettingsSchema::form_text`]): the
+//! app's list of on-device models is the choice, and the app stores it here.
+//! Its value may be any id, as the models are the app's and change with it.
 
 use serde_json::{Map, Value};
 
@@ -101,16 +112,20 @@ pub enum Profile {
     V1_6,
     /// API 1.7: also `"format": "shortcut"` with `x-jf-command`, and more properties (ADR-0052).
     V1_7,
+    /// API 1.8: also `"format": "speech-model"` and `"text-model"`, the on-device models.
+    V1_8,
 }
 
 impl Profile {
     /// Everything the host knows: for reading the schema of an installed plugin again, which was
     /// checked against its own `api_version` when it was installed.
-    pub const LATEST: Profile = Profile::V1_7;
+    pub const LATEST: Profile = Profile::V1_8;
 
     /// The profile of a package's `api_version`.
     pub fn for_api(api: crate::manifest::ApiVersion) -> Profile {
-        if api.major > 1 || api.minor >= 7 {
+        if api.major > 1 || api.minor >= 8 {
+            Profile::V1_8
+        } else if api.minor >= 7 {
             Profile::V1_7
         } else if api.minor >= 6 {
             Profile::V1_6
@@ -128,6 +143,8 @@ pub struct SettingsSchema {
     raw: Value,
     /// The file as the package wrote it: `raw` with the properties in their order.
     text: String,
+    /// What settings forms get, when it is not `text`: without the model settings.
+    form: Option<String>,
     properties: Vec<Property>,
     required: Vec<String>,
 }
@@ -196,6 +213,17 @@ pub enum Format {
     Font,
     /// A command's shortcut key: empty, `none` or a key (profile 1.7).
     Shortcut,
+    /// The on-device speech model the plugin works with, by its id (profile 1.8).
+    SpeechModel,
+    /// The on-device text model the plugin works with, by its id (profile 1.8).
+    TextModel,
+}
+
+impl Format {
+    /// Chosen in the app's list of on-device models, never in a settings form.
+    fn is_model(self) -> bool {
+        matches!(self, Format::SpeechModel | Format::TextModel)
+    }
 }
 
 impl SettingsSchema {
@@ -204,6 +232,7 @@ impl SettingsSchema {
         SettingsSchema {
             raw: Value::Object(Map::new()),
             text: "{}".to_owned(),
+            form: None,
             properties: Vec::new(),
             required: Vec::new(),
         }
@@ -262,6 +291,11 @@ impl SettingsSchema {
             }
             for (name, schema) in props {
                 let property = parse_property(name, schema, profile)?;
+                if let Some(format) = property.format.filter(|f| f.is_model())
+                    && let Some(first) = properties.iter().find(|p: &&Property| p.format == Some(format))
+                {
+                    return Err(format!("{name} and {} choose the same kind of model", first.name));
+                }
                 if let Some(command) = property.command
                     && let Some(first) = properties.iter().find(|p: &&Property| p.command == Some(command))
                 {
@@ -289,9 +323,16 @@ impl SettingsSchema {
             }
         }
 
+        let models: Vec<&str> = properties
+            .iter()
+            .filter(|p| p.format.is_some_and(Format::is_model))
+            .map(|p| p.name.as_str())
+            .collect();
+        let form = (!models.is_empty()).then(|| crate::l10n::without_settings(text, &models));
         Ok(SettingsSchema {
             raw,
             text: text.to_owned(),
+            form,
             properties,
             required,
         })
@@ -302,10 +343,22 @@ impl SettingsSchema {
         &self.raw
     }
 
-    /// The schema as the package wrote it (checked by [`Self::parse`]), for settings forms: the
-    /// same JSON as [`Self::json`], with the properties in the order the plugin lists them.
+    /// The schema as the package wrote it (checked by [`Self::parse`]): the same JSON as
+    /// [`Self::json`], with the properties in the order the plugin lists them.
     pub fn text(&self) -> &str {
         &self.text
+    }
+
+    /// The schema for settings forms: [`Self::text`] without the settings that choose an
+    /// on-device model (profile 1.8), which the app's list of models shows instead.
+    pub fn form_text(&self) -> &str {
+        self.form.as_deref().unwrap_or(&self.text)
+    }
+
+    /// The setting that chooses the on-device model of this kind ([`Format::SpeechModel`] or
+    /// [`Format::TextModel`]), if the plugin has one.
+    pub fn model_setting(&self, kind: Format) -> Option<&Property> {
+        self.properties.iter().find(|p| p.format == Some(kind))
     }
 
     /// The properties.
@@ -514,6 +567,9 @@ impl Property {
                             format!("{name} must be a key like Ctrl+Shift+K, none or nothing: {e}")
                         })?;
                     }
+                    Some(Format::SpeechModel | Format::TextModel) if !is_model_id(s) => {
+                        return Err(format!("{name} must be a model's id, like base"));
+                    }
                     _ => {}
                 }
             }
@@ -571,6 +627,15 @@ pub fn font_name(text: &str) -> Option<&str> {
 /// `#RRGGBB`.
 pub fn is_color(text: &str) -> bool {
     text.len() == 7 && text.starts_with('#') && text[1..].bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+/// An on-device model's id as a setting may hold it: 1–64 lowercase letters, digits, `.`, `_` and
+/// `-`.
+pub fn is_model_id(text: &str) -> bool {
+    (1..=64).contains(&text.len())
+        && text
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'.' | b'_' | b'-'))
 }
 
 /// An address as people type it, as it is meant: full-width characters, as a Chinese or Japanese
@@ -642,6 +707,7 @@ fn parse_property(name: &str, schema: &Value, profile: Profile) -> Result<Proper
         .ok_or(format!("property {name:?} must be an object"))?;
     let v12 = profile >= Profile::V1_2;
     let v17 = profile >= Profile::V1_7;
+    let v18 = profile >= Profile::V1_8;
     for key in object.keys() {
         let known = matches!(
             key.as_str(),
@@ -754,8 +820,26 @@ fn parse_property(name: &str, schema: &Value, profile: Profile) -> Result<Proper
                 "{name}.format shortcut needs api_version 1.7 (settings schema profile 1.7)"
             ));
         }
+        Some(Value::String(f)) if f == "speech-model" && v18 => Some(Format::SpeechModel),
+        Some(Value::String(f)) if f == "text-model" && v18 => Some(Format::TextModel),
+        Some(Value::String(f)) if f == "speech-model" || f == "text-model" => {
+            return Err(format!(
+                "{name}.format {f} needs api_version 1.8 (settings schema profile 1.8)"
+            ));
+        }
         Some(other) => return Err(format!("{name}.format {other} is not supported (uri, email)")),
     };
+    if format.is_some_and(Format::is_model) {
+        if let Some(key) = ["enum", "oneOf", "minLength", "maxLength"]
+            .into_iter()
+            .find(|key| object.contains_key(*key))
+        {
+            return Err(format!("{name}: {key} does not apply to a model"));
+        }
+        if !object.contains_key("default") {
+            return Err(format!("{name}: a model needs a default, a model's id"));
+        }
+    }
     let command = match (format == Some(Format::Shortcut), object.get("x-jf-command")) {
         (false, None) => None,
         (false, Some(_)) => {
@@ -1190,10 +1274,109 @@ mod tests {
         assert_eq!(err, "at most 64 properties");
     }
 
+    /// An extension that works with a speech model and a text model of the app's (profile 1.8).
+    const MODELS: &str = r#"{
+        "type": "object",
+        "properties": {
+            "mode": { "type": "string", "enum": ["on-device", "online"], "default": "on-device" },
+            "model": {
+                "type": "string",
+                "format": "speech-model",
+                "title": "Model",
+                "default": "base",
+                "x-jf-group": "On This Device"
+            },
+            "reader": { "type": "string", "format": "text-model", "default": "granite-107m-multilingual" },
+            "automatic": { "type": "boolean", "default": false }
+        },
+        "required": ["model", "mode"]
+    }"#;
+
+    #[test]
+    fn a_model_setting_is_the_apps_to_choose() {
+        let schema = SettingsSchema::parse_with(MODELS, Profile::V1_8).unwrap();
+        let name = |kind| schema.model_setting(kind).map(|p| p.name.as_str());
+        assert_eq!(name(Format::SpeechModel), Some("model"));
+        assert_eq!(name(Format::TextModel), Some("reader"));
+        assert_eq!(
+            schema.defaults(),
+            json!({ "mode": "on-device", "model": "base", "reader": "granite-107m-multilingual", "automatic": false })
+        );
+        // Any id of a model, as the models are the app's: one that it offers no more, or later.
+        for id in [
+            "tiny",
+            "large-v3-turbo-q5_0",
+            "base.en",
+            "a-model-of-a-later-version",
+        ] {
+            let settings = schema.validate(&json!({ "mode": "online", "model": id })).unwrap();
+            assert_eq!(settings["model"], id);
+            assert_eq!(schema.fit(&json!({ "model": id }))["model"], id);
+        }
+        for bad in ["", "Base", "../base", "base model", "ベース", &"x".repeat(65)] {
+            let err = schema
+                .validate(&json!({ "mode": "online", "model": bad }))
+                .unwrap_err();
+            assert!(err.contains("must be a model's id"), "{bad}: {err}");
+            assert_eq!(schema.fit(&json!({ "model": bad }))["model"], "base", "{bad}");
+        }
+
+        // Settings forms show every other setting, in the plugin's order.
+        let form: Value = serde_json::from_str(schema.form_text()).unwrap();
+        assert_eq!(form["required"], json!(["mode"]));
+        let form = SettingsSchema::parse_with(schema.form_text(), Profile::V1_8).unwrap();
+        let names: Vec<&str> = form.properties().iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(names.len(), 2);
+        assert!(names.contains(&"mode") && names.contains(&"automatic"));
+        let at = |name: &str| form.text().find(&format!("\"{name}\"")).unwrap();
+        assert!(at("mode") < at("automatic"));
+        // A plugin without such a setting: its schema as it wrote it.
+        let plain = SettingsSchema::parse(SCHEMA).unwrap();
+        assert_eq!(plain.form_text(), SCHEMA);
+        assert_eq!(plain.model_setting(Format::SpeechModel), None);
+    }
+
+    #[test]
+    fn model_settings_need_api_1_8_and_a_default() {
+        let err = SettingsSchema::parse_with(MODELS, Profile::V1_7).unwrap_err();
+        assert!(err.contains("format speech-model needs api_version 1.8"), "{err}");
+        let api = |minor| crate::manifest::ApiVersion { major: 1, minor };
+        assert_eq!(Profile::for_api(api(8)), Profile::V1_8);
+        // Everything profile 1.7 allows is still allowed.
+        assert!(SettingsSchema::parse_with(SHORTCUTS, Profile::V1_8).is_ok());
+        for (property, reason) in [
+            (r#"{"type": "string", "format": "text-model"}"#, "needs a default"),
+            (
+                r#"{"type": "string", "format": "text-model", "default": "Granite"}"#,
+                "default of a",
+            ),
+            (
+                r#"{"type": "string", "format": "text-model", "default": "a", "enum": ["a"]}"#,
+                "enum does not apply",
+            ),
+            (
+                r#"{"type": "boolean", "format": "text-model", "default": "a"}"#,
+                "only applies to strings",
+            ),
+            (
+                r#"{"type": "string", "format": "speech-model", "default": "tiny"}"#,
+                "the same kind of model",
+            ),
+        ] {
+            let text = format!(
+                r#"{{"type": "object", "properties": {{
+                    "first": {{"type": "string", "format": "speech-model", "default": "base"}},
+                    "a": {property}}}}}"#
+            );
+            let err = SettingsSchema::parse_with(&text, Profile::V1_8).unwrap_err();
+            assert!(err.contains(reason), "{property}: {err}");
+        }
+    }
+
     #[test]
     fn forms_get_the_text_with_the_plugins_order() {
         let schema = SettingsSchema::parse(SCHEMA).unwrap();
-        assert_eq!(schema.text(), SCHEMA);
+        assert_eq!((schema.text(), schema.form_text()), (SCHEMA, SCHEMA));
         let at = |name: &str| schema.text().find(&format!("\"{name}\"")).unwrap();
         assert!(at("server_url") < at("max_bitrate") && at("max_bitrate") < at("transcode"));
         assert_eq!(SettingsSchema::empty().text(), "{}");

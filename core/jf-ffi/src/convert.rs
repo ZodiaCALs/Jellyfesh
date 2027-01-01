@@ -339,6 +339,7 @@ mirror_enum!(CoreCommand => Command {
     DeleteMadeLyrics { song },
     AllowAudioUpload { plugin, origin },
     RevokeAudioUpload { plugin, origin },
+    ChooseSpeechModel { id },
     DownloadSpeechModel { id },
     CancelSpeechModelDownload { id },
     DeleteSpeechModel { id },
@@ -376,6 +377,7 @@ mirror_enum!(CoreCommand => Command {
     CancelGrouping,
     SortPlaylistByGroups { id },
     MakeGroupPlaylists { names },
+    ChooseTextModel { id },
     DownloadTextModel { id },
     CancelTextModelDownload { id },
     DeleteTextModel { id },
@@ -1400,7 +1402,34 @@ mirror_enum!(CoreSpeechModelStatus => SpeechModelStatus {
     Ready,
     Failed { message },
 });
-mirror_struct!(jf::SpeechModelState => SpeechModelState { id, name, bytes, state });
+use jf::ModelNote as CoreModelNote;
+mirror_enum!(CoreModelNote => ModelNote {
+    Quickest,
+    Quick,
+    QuickEnglish,
+    Light,
+    Balanced,
+    Exact,
+    ExactQuick,
+    ExactFull,
+    MostExactLight,
+    MostExact,
+    Texts,
+});
+mirror_struct!(jf::SpeechModelState => SpeechModelState {
+    id,
+    name,
+    bytes,
+    state,
+    kept_bytes,
+    note,
+    memory_bytes,
+    languages,
+    language,
+    recommended,
+    in_use,
+    next,
+});
 mirror_struct!(jf::AudioConsent => AudioConsent { plugin, origin });
 mirror_struct!(jf::AiLyricsSnapshot => AiLyricsSnapshot {
     version,
@@ -1450,7 +1479,20 @@ mirror_enum!(CoreTextModelStatus => TextModelStatus {
     Ready,
     Failed { message },
 });
-mirror_struct!(jf::TextModelState => TextModelState { id, name, bytes, state });
+mirror_struct!(jf::TextModelState => TextModelState {
+    id,
+    name,
+    bytes,
+    state,
+    kept_bytes,
+    note,
+    memory_bytes,
+    languages,
+    language,
+    recommended,
+    in_use,
+    next,
+});
 mirror_struct!(jf::GroupName => GroupName { group, name });
 mirror_struct!(jf::AiSortingSnapshot => AiSortingSnapshot {
     version,

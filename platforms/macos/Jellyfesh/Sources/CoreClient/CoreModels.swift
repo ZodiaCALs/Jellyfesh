@@ -1824,12 +1824,40 @@ enum SpeechModelProgress: Hashable, Sendable {
     case failed(message: String)
 }
 
+/// What an on-device model is good at (`ModelNote`): each has its line in On-Device Models
+/// (docs/models.md).
+enum ModelStrength: Hashable, Sendable, CaseIterable {
+    case quickest, quick, quickEnglish, light, balanced, exact, exactQuick, exactFull
+    case mostExactLight, mostExact, texts
+}
+
+/// What On-Device Models says of a model beside its name, its size and its download
+/// (docs/models.md): of a speech model and a text model alike.
+struct ModelFacts: Hashable, Sendable {
+    /// What an interrupted download left: the next one goes on from there, Delete… removes it.
+    var keptBytes: UInt64 = 0
+    var strength: ModelStrength?
+    /// The memory it takes while it works, at its most.
+    var memoryBytes: UInt64 = 0
+    /// How many languages it understands.
+    var languages: UInt32 = 0
+    /// The language it understands (a BCP 47 tag), when it is one alone.
+    var language: String?
+    /// Recommended for this device.
+    var recommended = false
+    /// The round mark: the plugin works with it. One of them has it, here or not.
+    var inUse = false
+    /// Chosen, and used as soon as its download is done.
+    var next = false
+}
+
 /// An on-device speech model (`SpeechModelState`).
 struct SpeechModelInfo: Identifiable, Hashable, Sendable {
     var id: String
     var name: String
     var bytes: UInt64
     var progress: SpeechModelProgress
+    var facts = ModelFacts()
 }
 
 /// An origin the person allowed a plugin to send audio to (`AudioConsent`).
@@ -2340,6 +2368,7 @@ struct TextModelInfo: Identifiable, Hashable, Sendable {
     var name: String
     var bytes: UInt64
     var progress: TextModelProgress
+    var facts = ModelFacts()
 }
 
 /// A song of a group (`GroupedSong`).
@@ -2545,6 +2574,9 @@ enum CoreCommand: Equatable, Sendable {
     case deleteMadeLyrics(SongReference)
     case allowAudioUpload(plugin: String, origin: String)
     case revokeAudioUpload(plugin: String, origin: String)
+    /// On-Device Models: lyrics are made with this model from now on. One that is not here is
+    /// downloaded first (ask first), and the one in use is used until it is.
+    case chooseSpeechModel(id: String)
     case downloadSpeechModel(id: String)
     case cancelSpeechModelDownload(id: String)
     case deleteSpeechModel(id: String)
@@ -2606,6 +2638,8 @@ enum CoreCommand: Equatable, Sendable {
     case cancelGrouping
     case sortPlaylistByGroups(id: Int64)
     case makeGroupPlaylists([GroupPlaylistName])
+    /// The same for the text model songs are sorted with.
+    case chooseTextModel(id: String)
     case downloadTextModel(id: String)
     case cancelTextModelDownload(id: String)
     case deleteTextModel(id: String)

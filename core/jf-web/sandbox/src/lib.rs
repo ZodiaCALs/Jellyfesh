@@ -35,6 +35,7 @@ use jf_plugin_model::http::{self as rules, TokenBucket};
 use jf_plugin_model::links::Links;
 use jf_plugin_model::manifest::AllowRule;
 use jf_plugin_model::package;
+use jf_plugin_model::schema::Format;
 use jf_plugin_model::trust::TrustList;
 use jf_plugin_model::{
     AesMode, AuthKind, Capability, ContentPolicy, CryptoError, HashAlgorithm, Header, Permission,
@@ -261,7 +262,8 @@ pub struct PackageInfo {
     pub allow: Vec<AllowRule>,
     pub max_rps: u32,
     /// The schema as the package wrote it, so forms list the settings in the plugin's order
-    /// (a parsed value would sort them by key).
+    /// (a parsed value would sort them by key); without the settings that choose an on-device
+    /// model (API 1.8), as no model runs in the browser: the plugin keeps its default.
     pub settings_schema: Box<RawValue>,
     pub settings_defaults: Value,
     pub content_policy: ContentPolicy,
@@ -292,6 +294,15 @@ pub struct PackageInfo {
 pub fn read_package(bytes: &[u8]) -> Result<(PackageInfo, Vec<u8>), String> {
     let package = package::read(bytes, &TrustList::builtin()).map_err(|e| e.to_string())?;
     let manifest = &package.manifest;
+    let form = package.settings_schema.form_text();
+    let mut settings_defaults = package.settings_schema.defaults();
+    if let Some(defaults) = settings_defaults.as_object_mut() {
+        for kind in [Format::SpeechModel, Format::TextModel] {
+            if let Some(model) = package.settings_schema.model_setting(kind) {
+                defaults.remove(&model.name);
+            }
+        }
+    }
     let info = PackageInfo {
         id: manifest.id.clone(),
         name: manifest.name.clone(),
@@ -306,9 +317,8 @@ pub fn read_package(bytes: &[u8]) -> Result<(PackageInfo, Vec<u8>), String> {
         playback_mode: manifest.playback_mode,
         allow: manifest.allow.clone(),
         max_rps: manifest.max_rps,
-        settings_schema: RawValue::from_string(package.settings_schema.text().to_owned())
-            .map_err(|e| e.to_string())?,
-        settings_defaults: package.settings_schema.defaults(),
+        settings_schema: RawValue::from_string(form.to_owned()).map_err(|e| e.to_string())?,
+        settings_defaults,
         content_policy: manifest.content_policy.clone(),
         links: manifest.links.clone(),
         wasm_sha256: sha256_hex(&package.wasm),
@@ -452,6 +462,31 @@ schema = "settings.schema.json"
             .file("settings.schema.json", SCHEMA.as_bytes().to_vec())
             .build()
             .unwrap()
+    }
+
+    #[test]
+    fn a_setting_that_chooses_an_on_device_model_is_none_in_the_browser() {
+        let manifest = MANIFEST
+            .replace("api_version = \"1.0\"", "api_version = \"1.8\"")
+            .replace("playback_mode", "permissions = [\"speech\"]\nplayback_mode");
+        let schema = SCHEMA.replace(
+            "\"quality\":",
+            "\"model\": {\"type\": \"string\", \"format\": \"speech-model\", \"default\": \"base\"}, \"quality\":",
+        );
+        let package = PackageBuilder::new()
+            .manifest(&manifest)
+            .wasm(b"\0asm-test".to_vec())
+            .file("settings.schema.json", schema.into_bytes())
+            .file("l10n/ja.json", "{\"properties.model.title\": \"モデル\"}".as_bytes().to_vec())
+            .build()
+            .unwrap();
+        let (info, _) = read_package(&package).unwrap();
+        for schema in [&info.settings_schema, &info.localized_schemas["ja"]] {
+            let schema: Value = serde_json::from_str(schema.get()).unwrap();
+            let names: Vec<&String> = schema["properties"].as_object().unwrap().keys().collect();
+            assert_eq!(names, ["quality", "server_url"]);
+        }
+        assert_eq!(info.settings_defaults, json!({"quality": "app"}));
     }
 
     #[test]
