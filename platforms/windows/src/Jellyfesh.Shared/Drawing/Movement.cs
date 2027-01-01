@@ -66,18 +66,43 @@ public readonly record struct Spring(double Response, double Bounce)
         return last + 1;
     }
 
-    /// <summary>The spring for what only takes key frames: how far along the time, and where it is then, every 20 ms until it rests.</summary>
-    public IReadOnlyList<(double Time, double At)> Samples()
+    /// <summary>
+    /// The spring as key frames with a curve to each (none: straight), for the compositor. Its own springs go on by the
+    /// frame and not by the time, so on a PC that is busy they come in slow motion; these are where the spring is
+    /// whenever a frame is drawn, within a third of a hundredth of the way.
+    /// </summary>
+    public IReadOnlyList<(double Time, double At, CubicBezierCurve? Curve)> Curves()
     {
         var ends = Settles();
-        var steps = (int)Math.Ceiling(ends / 20.0);
-        var samples = new List<(double, double)>(steps + 1);
-        for (var i = 0; i <= steps; i++)
+        var count = (int)Math.Ceiling(ends / 48.0);
+        var step = (double)ends / count;
+        var curves = new List<(double, double, CubicBezierCurve?)>(count);
+        for (var i = 0; i < count; i++)
         {
-            samples.Add(((double)i / steps, i == steps ? 1 : At((double)ends * i / steps)));
+            var (from, to) = (At(step * i), i == count - 1 ? 1 : At(step * (i + 1)));
+            var way = to - from;
+
+            // A cubic in the time, which has the spring's speed at both ends. Where it hardly goes anywhere a line will do.
+            CubicBezierCurve? curve = Math.Abs(way) < 0.02
+                ? null
+                : new(1.0 / 3, Math.Clamp(Speed(step * i) * step / 3 / way, 0, 1), 2.0 / 3, Math.Clamp(1 - (Speed(step * (i + 1)) * step / 3 / way), 0, 1));
+            curves.Add(((double)(i + 1) / count, to, curve));
         }
 
-        return samples;
+        return curves;
+    }
+
+    /// <summary>How much of its way it goes in a millisecond, <paramref name="ms"/> after its start.</summary>
+    private double Speed(double ms)
+    {
+        var omega = Math.Tau / Response;
+        if (Damping >= 1)
+        {
+            return Math.Exp(-omega * ms) * omega * omega * ms;
+        }
+
+        var turning = omega * Math.Sqrt(1 - (Damping * Damping));
+        return Math.Exp(-Damping * omega * ms) * omega * omega / turning * Math.Sin(turning * ms);
     }
 }
 
@@ -465,6 +490,14 @@ public static class Movement
         Moving.Calm => Passage.Fading(Pace.In(PageIn)),
         Moving.Fades => Passage.Fading(Less(PageIn)),
         _ => Passage.AtOnce,
+    };
+
+    /// <summary>The lyrics glide to the next line (ADR-0059 §3): on the spring, each line further down lyrics.stagger later; together and softly; or they are there.</summary>
+    public static (Pace Pace, TimeSpan Stagger) LinesGlide(Moving moving) => moving switch
+    {
+        Moving.Lively => (Standard, NowPlayingMotion.Stagger),
+        Moving.Calm => (Pace.In(Dur3), TimeSpan.Zero),
+        _ => (Pace.AtOnce, TimeSpan.Zero),
     };
 
     /// <summary>A number, a bar or a ring that changes runs to its new value.</summary>

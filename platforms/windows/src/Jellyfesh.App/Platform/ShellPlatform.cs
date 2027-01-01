@@ -209,11 +209,15 @@ internal sealed class ShellPlatform(Window window, ILocalizer l) : IShellPlatfor
         Follow(page, page);
         page.ActualThemeChanged += Follow;
         _open = dialog;
-        Sheets.Follow(dialog);
         Presses.Follow(dialog);
         try
         {
-            return await OverAsync(dialog.ShowAsync().AsTask);
+            return await OverAsync(() =>
+            {
+                var shown = dialog.ShowAsync().AsTask();
+                Sheets.Follow(dialog);
+                return shown;
+            });
         }
         finally
         {

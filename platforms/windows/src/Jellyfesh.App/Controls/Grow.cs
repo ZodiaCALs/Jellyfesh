@@ -58,7 +58,7 @@ public static class Grow
     {
         var presenter = (FrameworkElement)sender;
         var corner = Corner(presenter);
-        Motion.Arm(presenter, Movement.MenuComes(Motion.Moving), Movement.Leaves(Motion.Moving), new Vector3((float)corner.X, (float)corner.Y, 0));
+        Motion.Enter(presenter, Movement.MenuComes(Motion.Moving), Movement.Leaves(Motion.Moving), new Vector3((float)corner.X, (float)corner.Y, 0));
     }
 
     private static Point Corner(FrameworkElement presenter)

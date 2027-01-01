@@ -110,16 +110,29 @@ public class MovementTests
         Assert.Equal(1, Pace.AtOnce.At(0));
     }
 
-    /// <summary>A connected animation takes key frames: the spring from 0 to 1, past it on the way, and at rest at the end.</summary>
+    /// <summary>The compositor gets key frames: the spring from 0 to 1, past it on the way, and at rest at the end.</summary>
     [Fact]
-    public void A_sampled_spring_starts_and_ends_at_rest()
+    public void A_spring_as_key_frames_starts_and_ends_at_rest_and_is_the_spring_between_them()
     {
-        var samples = Spring.Standard.Samples();
-        Assert.Equal((0, 0), samples[0]);
-        Assert.Equal((1, 1), samples[^1]);
-        Assert.InRange(samples.Count, 20, 40);
-        Assert.Contains(samples, s => s.At > 1);
-        Assert.Equal(samples.OrderBy(s => s.Time), samples);
+        foreach (var (spring, within) in new[] { (Spring.Standard, 0.0035), (Spring.Snappy, 0.0035), (new Spring(340, 0), 0.006) })
+        {
+            var curves = spring.Curves();
+            Assert.Equal((1, 1), (curves[^1].Time, curves[^1].At));
+            Assert.InRange(curves.Count, 8, 14);
+            Assert.Equal(curves.OrderBy(c => c.Time), curves);
+            Assert.Equal(spring.Bounce > 0, curves.Any(c => c.At > 1));
+            var (from, began) = (0.0, 0.0);
+            foreach (var (time, at, curve) in curves)
+            {
+                for (var share = 0.0; share <= 1; share += 0.05)
+                {
+                    var drawn = from + ((at - from) * (curve?.Ease(share) ?? share));
+                    Assert.InRange(drawn - spring.At((began + ((time - began) * share)) * spring.Settles()), -within, within);
+                }
+
+                (from, began) = (at, time);
+            }
+        }
     }
 
     [Fact]

@@ -798,6 +798,12 @@ public sealed partial class PlayerViewModel : ObservableObject
 
     private void ApplyNowPlaying(NowPlayingInfo? np)
     {
+        if (np is null && HasTrack && NowPlaying is not null)
+        {
+            EndNowPlaying();
+            return;
+        }
+
         var key = np is null ? null : $"engine:{np.Uid}";
         var changedTrack = key != _trackKey;
         NowPlaying = np;
@@ -838,6 +844,19 @@ public sealed partial class PlayerViewModel : ObservableObject
             _ = RefreshFavoriteAsync(key, np?.Track);
             _ = RefreshYearAsync(np);
         }
+    }
+
+    /// <summary>
+    /// The queue is over. The player goes as it was, with the names and the picture of its last song (ADR-0056); without a
+    /// song no view shows them, and the next one brings its own.
+    /// </summary>
+    private void EndNowPlaying()
+    {
+        NowPlaying = null;
+        HasTrack = false;
+        _trackKey = null;
+        IsBuffering = false;
+        OnPropertyChanged(nameof(TrackKey));
     }
 
     private void TellOfSong(string? key, bool forward)

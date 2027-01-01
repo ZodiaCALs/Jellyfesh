@@ -14,8 +14,8 @@ namespace Jellyfesh.App.Controls;
 /// <summary>
 /// Movements on the compositor (ADR-0056): an element's Opacity, Scale and Translation go where Drawing/Movement says, on
 /// its springs or along its curves, so no app code runs per frame and the element takes clicks all the while. A movement
-/// that starts while another runs on the same property goes on from where that one has it, with its speed, which is
-/// how one turns round; a pace of "at once" sets the value.
+/// that starts while another runs on the same property goes on from where that one has it, which is how one turns
+/// round; a pace of "at once" sets the value.
 /// </summary>
 internal static class Motion
 {
@@ -29,6 +29,9 @@ internal static class Motion
     /// <summary>What to do once the element has gone (<see cref="Go"/>); taken back when it comes again.</summary>
     private static readonly DependencyProperty GoneProperty =
         DependencyProperty.RegisterAttached("Gone", typeof(object), typeof(Motion), new PropertyMetadata(null));
+
+    /// <summary>Each spring as key frames, made once: every movement of the app is on this thread's compositor.</summary>
+    private static readonly Dictionary<Spring, IReadOnlyList<(float Time, float At, string Way, CompositionEasingFunction Easing)>> Springs = [];
 
     /// <summary>How much moves now: what a view asks <see cref="Movement"/> with.</summary>
     public static Moving Moving => AppHost.App.Moving;
@@ -223,11 +226,15 @@ internal static class Motion
         }
     }
 
-    /// <summary>Both ways of something that comes and goes by itself (a menu, a dialog's sheet), said before it is next seen.</summary>
-    public static void Arm(UIElement element, Passage coming, Passage leaving, Vector3 centre)
+    /// <summary>
+    /// Something that comes and goes by itself (a menu, a dialog's sheet, what dims the window) comes in from its first frame,
+    /// and goes the other way when WinUI takes it out again. To be called each time it is loaded: WinUI plays an animation of its
+    /// own for what comes only if it has known the element before.
+    /// </summary>
+    public static void Enter(UIElement element, Passage coming, Passage leaving, Vector3 centre)
     {
         ElementCompositionPreview.SetIsTranslationEnabled(element, true);
-        ElementCompositionPreview.SetImplicitShowAnimation(element, Together(coming, comes: true, turns: false, centre));
+        ElementCompositionPreview.GetElementVisual(element).StartAnimationGroup(Together(coming, comes: true, turns: false, centre));
         ElementCompositionPreview.SetImplicitHideAnimation(element, leaving.Fade.IsAtOnce ? null : Together(leaving, comes: false, turns: false, centre));
     }
 
@@ -267,18 +274,6 @@ internal static class Motion
     /// <summary>An animation of a number (Opacity, a part of a visual); without <paramref name="from"/> it starts where the property is.</summary>
     public static CompositionAnimation Number(string target, double? from, double to, Pace pace, int delayMs)
     {
-        if (pace.Spring is { } spring)
-        {
-            var springs = Compositor.CreateSpringScalarAnimation();
-            springs.Target = target;
-            springs.DampingRatio = (float)spring.Damping;
-            springs.Period = TimeSpan.FromMilliseconds(spring.Response);
-            springs.InitialValue = (float?)from;
-            springs.FinalValue = (float)to;
-            Delay(springs, delayMs);
-            return springs;
-        }
-
         var along = Compositor.CreateScalarKeyFrameAnimation();
         along.Target = target;
         if (from is { } start)
@@ -286,7 +281,26 @@ internal static class Motion
             along.InsertKeyFrame(0, (float)start);
         }
 
-        along.InsertKeyFrame(1, (float)to, Easing(Curve(pace.Curve)));
+        if (pace.Spring is { } spring)
+        {
+            along.SetScalarParameter("to", (float)to);
+            foreach (var (time, at, way, easing) in Along(spring))
+            {
+                if (from is { } known)
+                {
+                    along.InsertKeyFrame(time, (float)(known + ((to - known) * at)), easing);
+                }
+                else
+                {
+                    along.InsertExpressionKeyFrame(time, way, easing);
+                }
+            }
+        }
+        else
+        {
+            along.InsertKeyFrame(1, (float)to, Easing(Curve(pace.Curve)));
+        }
+
         Time(along, pace, delayMs);
         return along;
     }
@@ -294,18 +308,6 @@ internal static class Motion
     /// <summary>The same of a place or a scale.</summary>
     public static CompositionAnimation Place(string target, Vector3? from, Vector3 to, Pace pace, int delayMs)
     {
-        if (pace.Spring is { } spring)
-        {
-            var springs = Compositor.CreateSpringVector3Animation();
-            springs.Target = target;
-            springs.DampingRatio = (float)spring.Damping;
-            springs.Period = TimeSpan.FromMilliseconds(spring.Response);
-            springs.InitialValue = from;
-            springs.FinalValue = to;
-            Delay(springs, delayMs);
-            return springs;
-        }
-
         var along = Compositor.CreateVector3KeyFrameAnimation();
         along.Target = target;
         if (from is { } start)
@@ -313,7 +315,26 @@ internal static class Motion
             along.InsertKeyFrame(0, start);
         }
 
-        along.InsertKeyFrame(1, to, Easing(Curve(pace.Curve)));
+        if (pace.Spring is { } spring)
+        {
+            along.SetVector3Parameter("to", to);
+            foreach (var (time, at, way, easing) in Along(spring))
+            {
+                if (from is { } known)
+                {
+                    along.InsertKeyFrame(time, known + ((to - known) * at), easing);
+                }
+                else
+                {
+                    along.InsertExpressionKeyFrame(time, way, easing);
+                }
+            }
+        }
+        else
+        {
+            along.InsertKeyFrame(1, to, Easing(Curve(pace.Curve)));
+        }
+
         Time(along, pace, delayMs);
         return along;
     }
@@ -321,19 +342,38 @@ internal static class Motion
     /// <summary>The same of a place or a size on a plane.</summary>
     public static CompositionAnimation Plane(Vector2 to, Pace pace)
     {
+        var along = Compositor.CreateVector2KeyFrameAnimation();
         if (pace.Spring is { } spring)
         {
-            var springs = Compositor.CreateSpringVector2Animation();
-            springs.DampingRatio = (float)spring.Damping;
-            springs.Period = TimeSpan.FromMilliseconds(spring.Response);
-            springs.FinalValue = to;
-            return springs;
+            along.SetVector2Parameter("to", to);
+            foreach (var (time, _, way, easing) in Along(spring))
+            {
+                along.InsertExpressionKeyFrame(time, way, easing);
+            }
+        }
+        else
+        {
+            along.InsertKeyFrame(1, to, Easing(Curve(pace.Curve)));
         }
 
-        var along = Compositor.CreateVector2KeyFrameAnimation();
-        along.InsertKeyFrame(1, to, Easing(Curve(pace.Curve)));
         Time(along, pace, 0);
         return along;
+    }
+
+    /// <summary>A spring as the key frames of an animation (<see cref="Spring.Curves"/>): when, how far, the same from wherever the property is, and how it gets there.</summary>
+    public static IReadOnlyList<(float Time, float At, string Way, CompositionEasingFunction Easing)> Along(Spring spring)
+    {
+        if (!Springs.TryGetValue(spring, out var frames))
+        {
+            frames = [.. spring.Curves().Select(c => (
+                (float)c.Time,
+                (float)c.At,
+                string.Create(System.Globalization.CultureInfo.InvariantCulture, $"this.StartingValue + ((to - this.StartingValue) * {c.At:F5})"),
+                c.Curve is { } curve ? Easing(curve) : (CompositionEasingFunction)Compositor.CreateLinearEasingFunction()))];
+            Springs[spring] = frames;
+        }
+
+        return frames;
     }
 
     public static CubicBezierCurve Curve(MotionCurve curve) => curve is MotionCurve.Exit ? TokenValues.Exit : TokenValues.Fluid;
@@ -366,16 +406,7 @@ internal static class Motion
 
     private static void Time(KeyFrameAnimation animation, Pace pace, int delayMs)
     {
-        animation.Duration = TimeSpan.FromMilliseconds(Math.Max(1, pace.Ms));
-        if (delayMs > 0)
-        {
-            animation.DelayTime = TimeSpan.FromMilliseconds(delayMs);
-            animation.DelayBehavior = AnimationDelayBehavior.SetInitialValueBeforeDelay;
-        }
-    }
-
-    private static void Delay(NaturalMotionAnimation animation, int delayMs)
-    {
+        animation.Duration = TimeSpan.FromMilliseconds(Math.Max(1, pace.Ends));
         if (delayMs > 0)
         {
             animation.DelayTime = TimeSpan.FromMilliseconds(delayMs);

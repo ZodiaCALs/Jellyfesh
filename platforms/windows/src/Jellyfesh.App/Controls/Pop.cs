@@ -36,14 +36,10 @@ internal static class Pop
         way.Target = "Scale";
         way.Duration = TimeSpan.FromMilliseconds(ends);
         way.InsertKeyFrame((float)(Out / ends), new Vector3((float)far, (float)far, 1), Motion.Easing(Motion.Curve(MotionCurve.Fluid)));
-        var linear = compositor.CreateLinearEasingFunction();
-        foreach (var (time, at) in spring.Samples())
+        foreach (var (time, at, _, easing) in Motion.Along(spring))
         {
-            if (time > 0)
-            {
-                var scale = (float)(far + ((1 - far) * at));
-                way.InsertKeyFrame((float)((Out + (time * spring.Settles())) / ends), new Vector3(scale, scale, 1), linear);
-            }
+            var scale = (float)(far + ((1 - far) * at));
+            way.InsertKeyFrame((float)((Out + (time * spring.Settles())) / ends), new Vector3(scale, scale, 1), easing);
         }
 
         Motion.Centre(icon);

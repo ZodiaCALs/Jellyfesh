@@ -5,13 +5,14 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
+using Microsoft.UI.Xaml.Media.Imaging;
 
 namespace Jellyfesh.App.Controls;
 
 /// <summary>
 /// A cover on its way from where it was to where it goes (ADR-0056): a card's into the page it opens, the player's into Now
 /// Playing's, and both back again. WinUI's connected animation carries a picture of it over everything else, here on
-/// the spring of Drawing/Movement, sampled, as it takes key frames only. Where one cannot fly (the cover is out of sight,
+/// the spring of Drawing/Movement. Where one cannot fly (the cover is out of sight,
 /// less movement is asked for) the views change without it.
 /// </summary>
 internal static class CoverFlight
@@ -22,6 +23,9 @@ internal static class CoverFlight
 
     /// <summary>A row's small picture stays where it is: its page comes as a place does.</summary>
     private const double LeastSide = 96;
+
+    /// <summary>The picture of the cover that left last.</summary>
+    private static ImageSource? _picture;
 
     /// <summary>Takes a picture of the cover, which may go out of the tree then. False when none flies.</summary>
     public static bool Leave(string flight, FrameworkElement? cover)
@@ -37,6 +41,7 @@ internal static class CoverFlight
             service.GetAnimation(flight)?.Cancel(); // one that never arrived
             service.DefaultDuration = TimeSpan.FromMilliseconds(spring.Settles());
             service.PrepareToAnimate(flight, cover);
+            _picture = Visuals.All<Image>(cover).FirstOrDefault()?.Source;
             return true;
         });
     }
@@ -61,8 +66,41 @@ internal static class CoverFlight
             animation.SetAnimationComponent(part, Way(spring));
         }
 
+        StandIn(cover);
         return animation.TryStart(cover);
     });
+
+    /// <summary>
+    /// The picture that has flown stands in the frame until the larger one for it is decoded: it is the same cover, and the frame
+    /// alone is an empty grey.
+    /// </summary>
+    private static void StandIn(FrameworkElement cover)
+    {
+        var (picture, image) = (_picture, Visuals.All<Image>(cover).FirstOrDefault());
+        _picture = null;
+        if (picture is null || image?.Source is not BitmapImage { PixelWidth: 0 } || VisualTreeHelper.GetParent(image) is not Border frame)
+        {
+            return;
+        }
+
+        var own = frame.Background;
+        frame.Background = new ImageBrush { ImageSource = picture, Stretch = Stretch.UniformToFill };
+        image.ImageOpened += Take;
+        image.ImageFailed += Fail;
+
+        void Take(object sender, RoutedEventArgs e) => Give();
+
+        void Fail(object sender, ExceptionRoutedEventArgs e) => Give();
+
+        // Only once the larger one has faded in over it.
+        async void Give()
+        {
+            image.ImageOpened -= Take;
+            image.ImageFailed -= Fail;
+            await Task.Delay(Movement.Fade * 2);
+            frame.Background = own;
+        }
+    }
 
     /// <summary>No view took it.</summary>
     public static void Forget(string flight) => Quietly(() =>
@@ -98,17 +136,15 @@ internal static class CoverFlight
         return seen >= at.Height / 2 && at.Left < view.ActualWidth && at.Right > 0;
     }
 
-    /// <summary>From where it starts to where it ends, along the spring's samples.</summary>
+    /// <summary>From where it starts to where it ends, along the spring.</summary>
     private static ScalarKeyFrameAnimation Way(Spring spring)
     {
         var compositor = CompositionTarget.GetCompositorForCurrentThread();
         var way = compositor.CreateScalarKeyFrameAnimation();
         way.Duration = TimeSpan.FromMilliseconds(spring.Settles());
-        var linear = compositor.CreateLinearEasingFunction();
-        foreach (var (time, at) in spring.Samples())
+        foreach (var (time, at, _, easing) in Motion.Along(spring))
         {
-            way.InsertExpressionKeyFrame(
-                (float)time, FormattableString.Invariant($"StartingValue + ((FinalValue - StartingValue) * {at:F4})"), linear);
+            way.InsertExpressionKeyFrame(time, FormattableString.Invariant($"StartingValue + ((FinalValue - StartingValue) * {at:F5})"), easing);
         }
 
         return way;

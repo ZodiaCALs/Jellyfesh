@@ -4,51 +4,59 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Shapes;
 
 namespace Jellyfesh.App.Controls;
 
 /// <summary>
 /// A dialog grows out of the middle of the window and goes back, and the window under it dims (ADR-0056), instead of with the
-/// transition WinUI gives it. The dialog shows its content in a popup that it makes when it is asked to show and opens a
-/// moment later; that popup gets our movement in its place. It takes clicks and keys from its first frame.
+/// transition WinUI gives it. The dialog shows in a popup that it makes when it is asked to show and opens a moment later, over
+/// another that dims the window; both get our movement in its place. It takes clicks and keys from its first frame.
 /// </summary>
 internal static class Sheets
 {
-    /// <summary>The names the dialog's template has for the sheet's room and for what dims the window (Styles/Dialogs.xaml).</summary>
-    private const string Scrim = "SmokeLayerBackground";
-
+    /// <summary>To be called as soon as the dialog has been asked to show: its popup is there then, and not open yet.</summary>
     public static void Follow(ContentDialog dialog)
     {
-        dialog.LayoutUpdated += Look;
-        dialog.Opened += (_, _) => Dim(dialog);
-
-        void Look(object? sender, object e)
+        if (dialog.Parent is not Popup popup)
         {
-            if (VisualTreeHelper.GetChildrenCount(dialog) > 0 && VisualTreeHelper.GetChild(dialog, 0) is Border { Child: Popup { Child: FrameworkElement sheet } popup })
+            return; // in the page itself, where it has WinUI's own way
+        }
+
+        popup.ChildTransitions = null;
+        Rectangle? dims = null;
+        dialog.Loaded += Come;
+        dialog.Opened += Opened;
+
+        void Come(object sender, RoutedEventArgs e)
+        {
+            dialog.Loaded -= Come;
+            Motion.Enter(dialog, Movement.SheetComes(Motion.Moving), Movement.SheetLeaves(Motion.Moving), Middle());
+            Dim();
+        }
+
+        void Opened(ContentDialog sender, ContentDialogOpenedEventArgs e)
+        {
+            dialog.Opened -= Opened;
+            Dim();
+        }
+
+        // What dims the window is the dialog's own once its template is there, and something else of WinUI's before; with it
+        // the popup gets its transitions again.
+        void Dim()
+        {
+            popup.ChildTransitions = null;
+            foreach (var open in VisualTreeHelper.GetOpenPopupsForXamlRoot(dialog.XamlRoot))
             {
-                dialog.LayoutUpdated -= Look;
-                popup.ChildTransitions = null;
-                Arm(sheet, dialog);
-                sheet.SizeChanged += (_, _) => Arm(sheet, dialog);
+                if (open.Child is Rectangle all && !ReferenceEquals(all, dims))
+                {
+                    dims = all;
+                    Motion.Enter(all, Movement.Arrives(Motion.Moving), Movement.Leaves(Motion.Moving), Middle());
+                }
             }
         }
-    }
 
-    /// <summary>The sheet's room is as large as the window, and the sheet in its middle.</summary>
-    private static void Arm(FrameworkElement sheet, ContentDialog dialog)
-    {
-        var (width, height) = sheet.ActualWidth > 0 ? (sheet.ActualWidth, sheet.ActualHeight) : (dialog.XamlRoot.Size.Width, dialog.XamlRoot.Size.Height);
-        Motion.Arm(sheet, Movement.SheetComes(Motion.Moving), Movement.SheetLeaves(Motion.Moving), new Vector3((float)(width / 2), (float)(height / 2), 0));
-    }
-
-    private static void Dim(ContentDialog dialog)
-    {
-        foreach (var popup in VisualTreeHelper.GetOpenPopupsForXamlRoot(dialog.XamlRoot))
-        {
-            if (popup.Child is FrameworkElement { Name: Scrim } scrim)
-            {
-                Motion.Come(scrim, Movement.Arrives(Motion.Moving));
-            }
-        }
+        // The dialog is as large as the window, and its sheet in the middle of it.
+        Vector3 Middle() => new((float)(dialog.XamlRoot.Size.Width / 2), (float)(dialog.XamlRoot.Size.Height / 2), 0);
     }
 }
