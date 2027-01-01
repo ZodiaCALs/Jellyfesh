@@ -46,8 +46,7 @@ pub fn cookie_set(headers: &[Header], name: &str) -> Option<String> {
         .iter()
         .filter(|h| h.name.eq_ignore_ascii_case("set-cookie"))
         .filter_map(|h| h.value.split(';').next()?.split_once('='))
-        .filter(|(n, v)| n.trim() == name && !v.trim().is_empty())
-        .next_back()
+        .rfind(|(n, v)| n.trim() == name && !v.trim().is_empty())
         .map(|(_, v)| v.trim().to_string())
 }
 
