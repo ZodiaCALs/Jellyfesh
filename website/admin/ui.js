@@ -4,7 +4,7 @@
 
 import { app, words } from './app.js';
 import { ago, exactTime, number } from './format.js';
-import { drop, lift, moving, rise, sink, springUp } from './motion.js';
+import { drop, follow, lift, moving, rise, sink, springUp } from './motion.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 
@@ -393,7 +393,8 @@ export function dialog({ title, body, actions, work = null, className = '' }) {
       failure.hidden = !text;
       failure.textContent = text;
     };
-    const inside = [h('h2', { id: 'dialog-title' }, title), ...[body].flat(), failure, h('div', { class: 'actions' }, ...actions(close))];
+    const heading = h('h2', { id: 'dialog-title' }, title);
+    const inside = [heading, ...[body].flat(), failure, h('div', { class: 'actions' }, ...actions(close))];
     const onsubmit = async (event) => {
       event.preventDefault();
       const form = event.target;
@@ -428,6 +429,10 @@ export function dialog({ title, body, actions, work = null, className = '' }) {
     document.body.append(sheet);
     sheet.showModal();
     rise(sheet);
+    follow(sheet, heading, () => {
+      if (!working) close();
+      return !working;
+    });
   });
 }
 

@@ -363,6 +363,32 @@ export function sink(sheet, close) {
   goAway(picture, rect, { from: 'none', opacity: look.opacity, to: atTheEdge() ? 'translateY(24px)' : `scale(${MOVE.sheetGone})` });
 }
 
+/** At the lower edge a dialog follows the finger that holds its title, down and out, or back on the spring
+ * when it is let go too early. `close` may refuse: then it comes back too. */
+export function follow(sheet, title, close) {
+  let held = null;
+  const by = (event) => Math.max(0, event.clientY - held.y);
+  title.addEventListener('pointerdown', (event) => {
+    if (event.pointerType === 'mouse' || !atTheEdge()) return;
+    held = { y: event.clientY, at: event.timeStamp };
+    title.setPointerCapture(event.pointerId);
+  });
+  title.addEventListener('pointermove', (event) => {
+    if (held) sheet.style.translate = `0 ${by(event)}px`;
+  });
+  const letGo = (event) => {
+    if (!held) return;
+    const far = by(event);
+    const fast = far / Math.max(1, event.timeStamp - held.at) > 0.5;
+    held = null;
+    if (event.type === 'pointerup' && (far > sheet.offsetHeight / 3 || (fast && far > 24)) && close()) return;
+    sheet.style.translate = '';
+    if (far && moves()) come(sheet, `translateY(${far}px)`);
+  };
+  title.addEventListener('pointerup', letGo);
+  title.addEventListener('pointercancel', letGo);
+}
+
 /** The message line comes from the edge it stands at. */
 export function drop(line) {
   fadeIn(line);
