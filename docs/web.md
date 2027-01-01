@@ -742,6 +742,16 @@ through the relay first.
   the settings that choose one are left out of a plugin's form.
 * **Back** shows a source's page as it was left: what it loaded is kept with its
   place in the history, and loads again only when the source itself changed.
+* **Accounts for Jellyfesh Pro** (ADR-0057, [accounts.md](accounts.md)). Settings ›
+  Extensions and the Pro sheet have **Sign In…** before Enter Code…. The sheet
+  (`AccountSheet.svelte`) signs in, makes an account, and where an account is
+  signed in on as many devices as it allows lists them, so that one of them goes
+  for this browser; **Your Account** (`YourAccountSheet.svelte`) has the devices,
+  another password, a code for an account without Pro, and the account's end. The
+  page makes a key of the password (`lib/state/proKey.ts`) and sends only that; a
+  password is in its field and nowhere else. `lib/proAccount.ts` has the words for
+  every state and refusal, as the tables of accounts.md.
+* **Long lists**, below.
 
 ### How things move
 
@@ -799,6 +809,33 @@ word, for as long as the word still has; the rise and the letters that swell are
 transforms. A word that is held is drawn letter by letter, each with the room and
 the kerning a canvas measured for it. Only the line being sung and the one just
 left are drawn in layers, and no script runs while a word is sung.
+
+### Long lists
+
+Songs, Albums, Artists, a source's likes, a playlist and Favourites draw only what
+is near the screen, from 60 songs or covers on (`lib/near.svelte.ts`; shorter lists
+are drawn whole, so the browser's own search finds all of them). The rest is room as
+high as it would be: every row of a list is as high as the others. So the scroll bar
+tells the truth from the first frame, and Back finds its place deep in a list.
+
+* `Near` says which rows are drawn: fewer than 6 left beyond an edge of the screen,
+  and it draws up to 14, as several at once cost the browser little more than one.
+  It learns the height of a row, and how many covers stand side by side, from what
+  is there, and keeps both for the next list of its kind.
+* The library's lists are read where they are looked at (`lib/pages.ts`, 100 items
+  a part, the last 24 parts kept), not all that was scrolled past.
+* `TrackRows.svelte` and `CardGrid.svelte` draw a list of one source,
+  `SongList.svelte` songs from anywhere, with handles where a hand may move them.
+* Nothing in a list moves of its own while it scrolls: a cover that loads then is
+  there at once.
+
+What a row costs was mostly style. A selector that asks every element what it holds
+(`:has()` without a class or a tag before it) makes the browser style the whole page
+again with each row that comes: name what is asked. The columns of a row ask the
+list for its width (`@container songs`), not each row for its own. A menu is made
+when it opens, and a cover's glass button has its blur only while it shows.
+
+`node tools/perf/web.mjs <dist> --only scroll` measures it, with 50,000 songs.
 
 ### How covers load
 
@@ -947,9 +984,8 @@ copied. Clearing the site's data in the browser removes all of it.
   artwork, another appearance or accent) crossfade as registered colour
   properties; the glass tints are set from Transparency only when it or the
   theme changes.
-* Lists render lazily (`content-visibility`, a windowed list for the queue,
-  pages loaded as the end comes into view) and covers load when visible.
-  Backdrops are baked once per song by the core (`jf-palette`), never
+* Long lists draw what is near the screen ("Long lists"), and covers load when
+  they are. Backdrops are baked once per song by the core (`jf-palette`), never
   blurred live; glass panels blur what is behind them with `backdrop-filter`.
   What that costs was measured with the content scrolling under the glass
   every frame for 4 s (Settings › Appearance at 1280 × 800, headless
@@ -1037,7 +1073,10 @@ Tests:
   pages (`pluginGuide.test.ts`) and the opening animation's parts
   (`opening.test.ts`);
   Pro codes (`pro.test.ts`: the status lines, Check Again and the offer to sign
-  in through the real rules on a fake clock); and the owner's control panel
+  in through the real rules on a fake clock) and accounts (`proAccount.test.ts`:
+  every line and refusal; `proAccounts.page.test.ts`: the key, what is posted and
+  what is kept); what plugins say in the person's language (`messages.test.ts`);
+  which rows of a long list are drawn, and lists read in parts (`near.test.ts`); and the owner's control panel
   (`proAdmin.test.ts`: `website/admin`'s codes, signatures and notes against
   the Rust golden vectors, the remembered token's seal and open (another
   key, a changed byte, Node's own HKDF and AES-GCM), and its GitHub client
@@ -1115,7 +1154,11 @@ Tests:
   Each Group, Sort Playlist and Clear Sorting Results; Pro codes
   (`pro.spec.ts`, against the mock code list): a code refused and one
   accepted, every visit's check (removed, listed again, a list that can't be
-  read, Check Again), the switch off and Remove Code; and the owner's
+  read, Check Again), the switch off and Remove Code; accounts
+  (`accounts.spec.ts`, against a stand-in for the Pro server,
+  `tests/mock/proaccounts.mjs`): signing in and every way it fails, too many
+  devices, making an account with and without a code, Your Account, and the sheets
+  on a phone in every language; and the owner's
   control panel (`admin*.spec.ts`, `website/` served as Pages serves it,
   against stand-ins for GitHub's API and the Pro server, `admin-fakes.ts`):
   the first code making the branch, adding, checking and removing codes,
