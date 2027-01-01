@@ -11,7 +11,6 @@ use crate::accounts::Owner;
 use crate::bindings::Source;
 use crate::bindings::remote::RemoteControl;
 use crate::error::{CallError, HostError};
-use crate::l10n::Translation;
 use crate::manifest::Manifest;
 use crate::runtime::{Budget, Exports, HostState, Instance, Prepared, Protected, Runtime};
 use crate::schema::SettingsSchema;
@@ -69,8 +68,6 @@ impl Slot {
 pub(crate) struct Plugin {
     pub manifest: Manifest,
     pub schema: SettingsSchema,
-    /// Translations of the settings schema (API 1.2).
-    pub translations: Vec<Translation>,
     pub signature: SignatureStatus,
     pub icon: Option<Vec<u8>>,
     pub services: Arc<Services>,
@@ -95,7 +92,6 @@ impl Plugin {
     pub(crate) fn new(
         manifest: Manifest,
         schema: SettingsSchema,
-        translations: Vec<Translation>,
         signature: SignatureStatus,
         icon: Option<Vec<u8>>,
         wasm: Vec<u8>,
@@ -105,7 +101,6 @@ impl Plugin {
         Plugin {
             manifest,
             schema,
-            translations,
             signature,
             icon,
             services,

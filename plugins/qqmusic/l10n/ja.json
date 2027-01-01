@@ -1,0 +1,16 @@
+{
+  "title": "QQ Music",
+  "description": "QQ Music に設定は必要ありません。自分の API キーでサインインします。",
+  "messages.Your own key from y.qq.com/n/ryqq_v2/qqmusic_skills, for your personal use only. Jellyfesh keeps it in your system's keystore and sends it only to QQ Music.": "y.qq.com/n/ryqq_v2/qqmusic_skills で取得する、個人利用専用の自分のキーです。システムのキーストアに保存され、QQ Music にだけ送信されます。",
+  "messages.A QQ Music API key starts with qmk- and has no spaces. Copy it again from y.qq.com/n/ryqq_v2/qqmusic_skills.": "QQ Music の API キーは qmk- で始まり、空白を含みません。y.qq.com/n/ryqq_v2/qqmusic_skills からもう一度コピーしてください。",
+  "messages.QQ Music did not accept this API key. Check it on the key page, or reset it there and paste the new one.": "QQ Music がこの API キーを受け付けませんでした。キーのページで確認するか、そこでリセットして新しいキーを貼り付けてください。",
+  "messages.QQ Music turned the request away before it looked at the key (HTTP 403). It may not serve this network or country. Try another network, without a VPN or proxy if you use one.": "QQ Music はキーを確認する前に要求を拒否しました（HTTP 403）。このネットワークや国には対応していない可能性があります。別のネットワークをお試しください。VPN やプロキシを使っている場合は、使わずにお試しください。",
+  "messages.QQ Music asks to slow down. Try again in a minute.": "QQ Music から、要求の間隔を空けるよう求められました。1 分後にもう一度お試しください。",
+  "messages.QQ Music answered: {why}": "QQ Music からの応答：{why}",
+  "messages.QQ Music answered something unexpected: {why}": "QQ Music から予期しない応答がありました：{why}",
+  "messages.QQ Music answered HTTP {status}.": "QQ Music から HTTP {status} が返されました。",
+  "messages.QQ Music answered error {code}.": "QQ Music からエラー {code} が返されました。",
+  "messages.QQ Music's open API does not stream; open it in QQ Music.": "QQ Music のオープン API では再生できません。QQ Music で開いてください。",
+  "messages.QQ Music's open API cannot list an album's tracks. Open the album in QQ Music.": "QQ Music のオープン API ではアルバムの曲を一覧できません。アルバムを QQ Music で開いてください。",
+  "messages.QQ Music's open API cannot list a singer's music. Open the singer in QQ Music.": "QQ Music のオープン API では歌手の曲を一覧できません。歌手を QQ Music で開いてください。"
+}

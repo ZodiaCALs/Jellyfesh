@@ -179,7 +179,7 @@ pub fn settings() -> jf::Settings {
         hue_source: jf::HueSource::Fixed { hue: 212.5 },
         reduce_effects: true,
         transparency: 0.25,
-        lyrics_size: jf::LyricsSize::Large,
+        lyrics_scale: 1.25,
         lyrics_align: jf::LyricsAlign::Center,
         show_translation: false,
         show_romanization: true,
@@ -239,6 +239,20 @@ pub fn settings() -> jf::Settings {
         navigation: jf::Navigation::TopBar,
         home_layout: jf::HomeLayout::Compact,
         lyrics_gradual: false,
+        lyrics_font: Some("Noto Serif CJK SC".into()),
+        lyrics_weight: Some(jf::LyricsWeight::Semibold),
+        lyrics_colour: Some(jf::LyricsHighlight::Custom { rgb: 0x00ff_5a5f }),
+        word_by_word: false,
+        word_rise: false,
+        word_grow: false,
+        word_estimate: true,
+        animations: jf::Animations::Calm,
+        proxy: jf::ProxySettings {
+            mode: jf::ProxyMode::Custom,
+            address: "socks5://127.0.0.1:1080".into(),
+            name: "listener".into(),
+            has_password: true,
+        },
     }
 }
 
@@ -509,6 +523,9 @@ pub fn commands() -> Vec<jf::Command> {
         SetNetworkState {
             online: true,
             metered: true,
+        },
+        SetProxyPassword {
+            password: "invented-word".into(),
         },
         SearchMore {
             plugin: "org.x".into(),
@@ -1102,6 +1119,8 @@ pub fn look() -> jf::LookSnapshot {
         vinyl: true,
         mini_window: mini_window(),
         shortcuts: shortcuts(),
+        lyrics_typeface: jf::Typeface::Serif,
+        lyrics_font_family: Some("Noto Serif CJK SC".into()),
     }
 }
 
@@ -1758,6 +1777,7 @@ pub fn lyrics() -> jf::LyricsSnapshot {
         source: Some(jf::LyricsSource::Sidecar(
             "/music/Night Swim/01 Lantern.lrc".into(),
         )),
+        estimated: false,
     }
 }
 
@@ -1935,6 +1955,7 @@ pub fn events() -> Vec<jf::Event> {
         Lyrics(Arc::new(lyrics())),
         Lyrics(Arc::new(jf::LyricsSnapshot {
             source: Some(jf::LyricsSource::Plugin("org.x".into())),
+            estimated: true,
             ..lyrics()
         })),
         Theme(Arc::new(theme_snapshot())),
@@ -2072,6 +2093,10 @@ pub fn events() -> Vec<jf::Event> {
                 jf::TrialChange::Romanization,
                 jf::TrialChange::LyricsBar,
                 jf::TrialChange::LyricsGradual,
+                jf::TrialChange::LyricsFont,
+                jf::TrialChange::LyricsWeight,
+                jf::TrialChange::LyricsColour,
+                jf::TrialChange::WordByWord,
                 jf::TrialChange::Navigation,
                 jf::TrialChange::HomeLayout,
             ]

@@ -48,8 +48,12 @@ impl Hold {
         match error {
             CallError::Plugin(PluginError::RateLimited) => Some(Hold::Busy),
             CallError::Plugin(PluginError::Network(text)) => {
-                // The sandbox refused the request, and will again.
-                let refused = text.starts_with("not allowed: ") || text.starts_with("blocked address: ");
+                // The sandbox refused the request, and will again: a host that is not the plugin's,
+                // or an address the network made up for one that is (a plugin built before v0.2.0
+                // says "blocked address" first).
+                let refused = ["not allowed: ", "blocked address: ", "this network sends "]
+                    .iter()
+                    .any(|start| text.starts_with(start));
                 (!refused).then_some(Hold::Unreachable)
             }
             _ => None,
@@ -170,6 +174,12 @@ mod tests {
         );
         assert_eq!(plugin(PluginError::Network("not allowed: x".into())), None);
         assert_eq!(plugin(PluginError::Network("blocked address: x".into())), None);
+        assert_eq!(
+            plugin(PluginError::Network(
+                "this network sends music.163.com to 0.0.0.0, which is nowhere".into()
+            )),
+            None
+        );
         assert_eq!(plugin(PluginError::AuthRequired), None);
         assert_eq!(plugin(PluginError::Service("gone".into())), None);
         // Its limits: asking again would turn the plugin off.

@@ -17,10 +17,10 @@ use crate::look::PluginChoices;
 use crate::types::{GlassStyle, NowPlayingBackground, Settings, TrialChange, TrialSnapshot};
 
 /// The looks of `Settings` a trial tries, in the pages' order. Everything
-/// else (Reduce Motion and Transparency, the opening animation, the app icon,
+/// else (Reduce Motion and Transparency, Animations, the opening animation, the app icon,
 /// the language, the mini player window, Desktop Lyrics, vinyl and every
 /// setting not about looks) applies at once, as before.
-pub(crate) const LOOKS: [TrialChange; 15] = [
+pub(crate) const LOOKS: [TrialChange; 19] = [
     TrialChange::Theme,
     TrialChange::Accent,
     TrialChange::Transparency,
@@ -34,6 +34,10 @@ pub(crate) const LOOKS: [TrialChange; 15] = [
     TrialChange::Romanization,
     TrialChange::LyricsBar,
     TrialChange::LyricsGradual,
+    TrialChange::LyricsFont,
+    TrialChange::LyricsWeight,
+    TrialChange::LyricsColour,
+    TrialChange::WordByWord,
     TrialChange::Navigation,
     TrialChange::HomeLayout,
 ];
@@ -48,12 +52,19 @@ pub(crate) fn copy_looks(to: &mut Settings, from: &Settings) {
     to.now_playing_background = from.now_playing_background;
     to.style = from.style;
     to.fluid_motion = from.fluid_motion;
-    to.lyrics_size = from.lyrics_size;
+    to.lyrics_scale = from.lyrics_scale;
     to.lyrics_align = from.lyrics_align;
     to.show_translation = from.show_translation;
     to.show_romanization = from.show_romanization;
     to.show_lyrics_bar = from.show_lyrics_bar;
     to.lyrics_gradual = from.lyrics_gradual;
+    to.lyrics_font.clone_from(&from.lyrics_font);
+    to.lyrics_weight = from.lyrics_weight;
+    to.lyrics_colour = from.lyrics_colour;
+    to.word_by_word = from.word_by_word;
+    to.word_rise = from.word_rise;
+    to.word_grow = from.word_grow;
+    to.word_estimate = from.word_estimate;
     to.navigation = from.navigation;
     to.home_layout = from.home_layout;
 }
@@ -68,12 +79,19 @@ pub(crate) fn differs(change: TrialChange, a: &Settings, b: &Settings) -> bool {
         TrialChange::PanelMaterial => a.panel_material != b.panel_material,
         TrialChange::Backdrop => (a.now_playing_background, a.style) != (b.now_playing_background, b.style),
         TrialChange::FluidMotion => a.fluid_motion != b.fluid_motion,
-        TrialChange::LyricsSize => a.lyrics_size != b.lyrics_size,
+        TrialChange::LyricsSize => a.lyrics_scale != b.lyrics_scale,
         TrialChange::LyricsAlign => a.lyrics_align != b.lyrics_align,
         TrialChange::Translation => a.show_translation != b.show_translation,
         TrialChange::Romanization => a.show_romanization != b.show_romanization,
         TrialChange::LyricsBar => a.show_lyrics_bar != b.show_lyrics_bar,
         TrialChange::LyricsGradual => a.lyrics_gradual != b.lyrics_gradual,
+        TrialChange::LyricsFont => a.lyrics_font != b.lyrics_font,
+        TrialChange::LyricsWeight => a.lyrics_weight != b.lyrics_weight,
+        TrialChange::LyricsColour => a.lyrics_colour != b.lyrics_colour,
+        TrialChange::WordByWord => {
+            let words = |s: &Settings| (s.word_by_word, s.word_rise, s.word_grow, s.word_estimate);
+            words(a) != words(b)
+        }
         TrialChange::Navigation => a.navigation != b.navigation,
         TrialChange::HomeLayout => a.home_layout != b.home_layout,
         TrialChange::Plugin => false,
@@ -93,6 +111,10 @@ pub(crate) struct Unlocks {
     pub glass_style: bool,
     /// The tried backdrop, Fluid and its motion.
     pub backdrop: bool,
+    /// The lyrics' tried weight.
+    pub lyrics_weight: bool,
+    /// The lyrics' tried colour.
+    pub lyrics_colour: bool,
 }
 
 /// The appearance plugin's tried settings.
@@ -141,6 +163,7 @@ impl Trial {
             0.5
         };
         next.backdrop_in_step(Some(&self.looks));
+        next.lyrics_in_range();
         self.looks = next;
     }
 
@@ -175,13 +198,16 @@ impl Trial {
     }
 
     /// Whether it tries a Pro look: a glass style other than Standard, the
-    /// Fluid backdrop or its motion with it, or the appearance plugin's
-    /// settings (Customize is Pro). Going back to a free look needs nothing.
+    /// Fluid backdrop or its motion with it, a weight or a colour for the lyrics,
+    /// or the appearance plugin's settings (Customize is Pro). Going back to a
+    /// free look needs nothing.
     pub(crate) fn tries_pro_look(&self, saved: &Settings) -> bool {
         let fluid = self.looks.now_playing_background == NowPlayingBackground::Fluid;
         self.changes(saved).iter().any(|change| match change {
             TrialChange::GlassStyle => self.looks.glass_style != GlassStyle::Standard,
             TrialChange::Backdrop | TrialChange::FluidMotion => fluid,
+            TrialChange::LyricsWeight => self.looks.lyrics_weight.is_some(),
+            TrialChange::LyricsColour => self.looks.lyrics_colour.is_some(),
             TrialChange::Plugin => true,
             _ => false,
         })
@@ -193,6 +219,8 @@ impl Trial {
             glass_style: differs(TrialChange::GlassStyle, &self.looks, saved),
             backdrop: differs(TrialChange::Backdrop, &self.looks, saved)
                 || differs(TrialChange::FluidMotion, &self.looks, saved),
+            lyrics_weight: differs(TrialChange::LyricsWeight, &self.looks, saved),
+            lyrics_colour: differs(TrialChange::LyricsColour, &self.looks, saved),
         }
     }
 
@@ -215,8 +243,8 @@ impl Trial {
 mod tests {
     use super::*;
     use crate::types::{
-        AppearancePref, BackdropStyle, FluidMotion, HomeLayout, HueSource, LyricsAlign, LyricsSize,
-        Navigation, PanelMaterial,
+        AppearancePref, BackdropStyle, FluidMotion, HomeLayout, HueSource, LyricsAlign, LyricsHighlight,
+        LyricsWeight, Navigation, PanelMaterial,
     };
 
     /// Every look changed at once, from the defaults.
@@ -229,12 +257,19 @@ mod tests {
             panel_material: PanelMaterial::Frosted,
             now_playing_background: NowPlayingBackground::Fluid,
             fluid_motion: FluidMotion::Lively,
-            lyrics_size: LyricsSize::Large,
+            lyrics_scale: 1.5,
             lyrics_align: LyricsAlign::Center,
             show_translation: false,
             show_romanization: false,
             show_lyrics_bar: false,
             lyrics_gradual: false,
+            lyrics_font: Some("serif".into()),
+            lyrics_weight: Some(LyricsWeight::Heavy),
+            lyrics_colour: Some(LyricsHighlight::Accent),
+            word_by_word: false,
+            word_rise: false,
+            word_grow: false,
+            word_estimate: true,
             navigation: Navigation::TopBar,
             home_layout: HomeLayout::Compact,
             ..Settings::default()
@@ -294,7 +329,7 @@ mod tests {
     /// or not, so a new look is never forgotten by the trial.
     #[test]
     fn every_setting_is_a_look_or_not() {
-        const LOOK_FIELDS: [&str; 16] = [
+        const LOOK_FIELDS: [&str; 23] = [
             "appearance",
             "hue_source",
             "transparency",
@@ -303,16 +338,23 @@ mod tests {
             "now_playing_background",
             "style",
             "fluid_motion",
-            "lyrics_size",
+            "lyrics_scale",
             "lyrics_align",
             "show_translation",
             "show_romanization",
             "show_lyrics_bar",
             "lyrics_gradual",
+            "lyrics_font",
+            "lyrics_weight",
+            "lyrics_colour",
+            "word_by_word",
+            "word_rise",
+            "word_grow",
+            "word_estimate",
             "navigation",
             "home_layout",
         ];
-        const OTHER_FIELDS: [&str; 20] = [
+        const OTHER_FIELDS: [&str; 22] = [
             "app_icon",
             "reduce_effects",
             "crossfade",
@@ -333,6 +375,8 @@ mod tests {
             "welcome_seen",
             "plugin_guide_seen",
             "opening_animation",
+            "animations",
+            "proxy",
         ];
         let fields = serde_json::to_value(Settings::default()).unwrap();
         for (field, _) in fields.as_object().unwrap() {
@@ -421,7 +465,7 @@ mod tests {
                 true,
                 Unlocks {
                     glass_style: true,
-                    backdrop: false
+                    ..Unlocks::default()
                 }
             )
         );
@@ -434,8 +478,8 @@ mod tests {
             (
                 true,
                 Unlocks {
-                    glass_style: false,
-                    backdrop: true
+                    backdrop: true,
+                    ..Unlocks::default()
                 }
             )
         );
@@ -479,10 +523,32 @@ mod tests {
             (
                 true,
                 Unlocks {
-                    glass_style: false,
-                    backdrop: true
+                    backdrop: true,
+                    ..Unlocks::default()
                 }
             )
+        );
+        // The lyrics' size, font and words are free, their weight and colour are not.
+        let lyrics = Settings {
+            lyrics_scale: 1.4,
+            lyrics_font: Some("Inter".into()),
+            word_grow: false,
+            ..free.clone()
+        };
+        assert_eq!(tried(lyrics.clone(), &free), (false, Unlocks::default()));
+        let heavy = Settings {
+            lyrics_weight: Some(LyricsWeight::Heavy),
+            ..lyrics
+        };
+        let unlocked = Unlocks {
+            lyrics_weight: true,
+            ..Unlocks::default()
+        };
+        assert_eq!(tried(heavy.clone(), &free), (true, unlocked));
+        assert_eq!(
+            tried(free.clone(), &heavy),
+            (false, unlocked),
+            "back to the look's weight needs nothing"
         );
         // The plugin's settings are Customize's: Pro.
         let mut trial = Trial::new(&free);

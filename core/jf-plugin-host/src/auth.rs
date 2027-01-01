@@ -23,9 +23,10 @@
 //!   loopback capture, the UI opens the URL in the system browser and the
 //!   driver waits for the redirect, checks `state`, answers the browser and
 //!   calls `submit` with `code`, `code-verifier` and `redirect-uri`;
-//! * **cookie-import**: keeps only the cookies the manifest's
-//!   `[cookie_import]` names, stores them in the plugin's jar for its URL and
-//!   passes the plugin the imported names instead of the values;
+//! * **cookie-import**: finds the cookies the manifest's `[cookie_import]`
+//!   names in whatever was pasted (`jf_plugin_model::pasted`), stores them in
+//!   the plugin's jar for its URL and passes the plugin the imported names
+//!   instead of the values;
 //! * **password-exchange**: the password reaches the plugin in exactly one
 //!   `submit` call; while it runs the host refuses to store it (kv or
 //!   keystore) and masks it in logs; afterwards the field buffers are wiped
@@ -37,6 +38,9 @@
 //! and shown in [`crate::PluginInfo::account`]) or [`AuthStep::Failed`],
 //! after which the channel closes. A flow lives at most 15 minutes; dropping
 //! the [`AuthFlow`] cancels it.
+//!
+//! Every step comes in the person's language ([`PluginHost::set_language`])
+//! where the plugin or the host has words for it (API 1.8).
 //!
 //! **Accounts** (ADR-0029 §1). [`PluginHost::begin_auth`] signs in to the
 //! active account again; [`PluginHost::begin_auth_adding`] adds an account.
@@ -54,6 +58,7 @@ use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD as BASE64URL;
 use crossbeam_channel::{Receiver, RecvTimeoutError, Sender, select};
 use jf_plugin_model::auth::{AuthHost, FLOW_LIFETIME, INPUT_TIMEOUT, Machine, Next, Oauth, Request, failed};
+use jf_plugin_model::pasted;
 use url::Url;
 use zeroize::{Zeroize, Zeroizing};
 
@@ -61,7 +66,7 @@ use crate::accounts::Owner;
 use crate::bindings::exports::jellyfesh::plugin::auth as wit;
 use crate::error::CallError;
 use crate::host::PluginHost;
-use crate::manifest::valid_cookie_name;
+use crate::messages::Voice;
 use crate::plugin::{Job, JobContext, Plugin};
 use crate::pool::Scheduler;
 use crate::runtime::{Budget, Protected};
@@ -138,6 +143,9 @@ impl PluginHost {
         if !plugin.manifest.auth.contains(&kind) {
             return Err(CallError::NotDeclared(format!("auth kind {kind}")));
         }
+        // Whoever turned their proxy or VPN on to sign in does not meet an
+        // answer from before.
+        self.inner.options.proxies.forget();
         let (owner, pending) = match plugin.services.active() {
             Some(active) if !adding => (Some(active), false),
             _ => (Some(plugin.services.add_pending()), true),
@@ -199,9 +207,9 @@ impl AuthHost for Driver {
         self.plugin.services.allows(url)
     }
 
-    /// Imports the declared cookies from a pasted `Cookie:` header into the
+    /// Imports the declared cookies from what the person pasted into the
     /// plugin's jar; returns the names imported.
-    fn import_cookies(&self, header: &str) -> Result<Vec<String>, String> {
+    fn import_cookies(&self, pasted: &str) -> Result<Vec<String>, String> {
         let services = &self.plugin.services;
         let rules = services
             .cookie_import
@@ -211,32 +219,9 @@ impl AuthHost for Driver {
             .cookie_import_url()
             .filter(|u| services.allows(u))
             .ok_or_else(|| "Set the server address in the plugin's settings first.".to_string())?;
-        let header = header
-            .trim()
-            .trim_start_matches("Cookie:")
-            .trim_start_matches("cookie:");
-        let mut pairs = Vec::new();
-        for part in header.split(';') {
-            let Some((name, value)) = part.trim().split_once('=') else {
-                continue;
-            };
-            let (name, value) = (name.trim(), value.trim());
-            if valid_cookie_name(name)
-                && rules.names.iter().any(|n| n == name)
-                && !value.is_empty()
-                && value
-                    .bytes()
-                    .all(|b| (0x21..0x7f).contains(&b) && !matches!(b, b'"' | b',' | b';' | b'\\'))
-                && !pairs.iter().any(|(n, _): &(String, String)| n == name)
-            {
-                pairs.push((name.to_string(), value.to_string()));
-            }
-        }
+        let pairs = pasted::cookies(pasted, &rules.names);
         if pairs.is_empty() {
-            return Err(format!(
-                "None of the expected cookies ({}) were found.",
-                rules.names.join(", ")
-            ));
+            return Err(pasted::missing(&rules.names));
         }
         services.space(&self.owner).cookies.import(&url, &pairs);
         Ok(pairs
@@ -258,7 +243,7 @@ impl AuthHost for Driver {
 impl Driver {
     fn run(self) {
         let id = self.plugin.manifest.id.clone();
-        let last = self.drive();
+        let last = self.plugin.services.voice().step(self.drive());
         if let AuthStep::Done { account } = &last {
             self.plugin.services.signed_in(&self.owner, account);
             tracing::info!(plugin = %id, "logged in");
@@ -268,7 +253,9 @@ impl Driver {
         let _ = self.steps.send(last);
     }
 
+    /// Hands a step to the UI, in the person's language.
     fn emit(&self, step: AuthStep) -> Result<(), AuthStep> {
+        let step = self.plugin.services.voice().step(step);
         self.steps.send(step).map_err(|_| failed("cancelled"))
     }
 
@@ -473,7 +460,8 @@ impl Driver {
         loop {
             match loopback.listener.accept() {
                 Ok((stream, _)) => {
-                    if let Some(result) = handle_redirect(stream, &loopback.state) {
+                    let voice = self.plugin.services.voice();
+                    if let Some(result) = handle_redirect(stream, &loopback.state, &voice) {
                         return result;
                     }
                 }
@@ -520,8 +508,13 @@ fn listen_for_browser(port: Option<u16>, service: &str) -> Result<TcpListener, A
 }
 
 /// Handles one connection to the loopback listener. `None` means "not the
-/// redirect we wait for; keep listening".
-fn handle_redirect(mut stream: TcpStream, expected_state: &str) -> Option<Result<String, AuthStep>> {
+/// redirect we wait for; keep listening". The page the browser shows then is
+/// in the person's language.
+fn handle_redirect(
+    mut stream: TcpStream,
+    expected_state: &str,
+    voice: &Voice,
+) -> Option<Result<String, AuthStep>> {
     let _ = stream.set_nonblocking(false);
     let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
     let mut head = Vec::new();
@@ -542,14 +535,19 @@ fn handle_redirect(mut stream: TcpStream, expected_state: &str) -> Option<Result
         .to_string();
     let url = url::Url::parse(&format!("http://127.0.0.1{target}")).ok()?;
     if url.path() != "/callback" {
-        respond(&mut stream, "404 Not Found", "Not found.");
+        respond(&mut stream, "404 Not Found", "Not found.", voice);
         return None;
     }
     let query: Vec<(String, String)> = url.query_pairs().into_owned().collect();
     let get = |key: &str| query.iter().find(|(k, _)| k == key).map(|(_, v)| v.clone());
     let state_ok = get("state").is_some_and(|s| constant_time_eq(s.as_bytes(), expected_state.as_bytes()));
     if !state_ok {
-        respond(&mut stream, "400 Bad Request", "This login link is not valid.");
+        respond(
+            &mut stream,
+            "400 Bad Request",
+            "This login link is not valid.",
+            voice,
+        );
         return None;
     }
     if let Some(error) = get("error") {
@@ -557,6 +555,7 @@ fn handle_redirect(mut stream: TcpStream, expected_state: &str) -> Option<Result
             &mut stream,
             "200 OK",
             "The login was cancelled. You can close this window.",
+            voice,
         );
         let detail = get("error_description").unwrap_or(error);
         return Some(Err(failed(format!(
@@ -570,17 +569,19 @@ fn handle_redirect(mut stream: TcpStream, expected_state: &str) -> Option<Result
                 &mut stream,
                 "200 OK",
                 "You are logged in to Jellyfesh. You can close this window.",
+                voice,
             );
             Some(Ok(code))
         }
         _ => {
-            respond(&mut stream, "400 Bad Request", "The service sent no code.");
+            respond(&mut stream, "400 Bad Request", "The service sent no code.", voice);
             None
         }
     }
 }
 
-fn respond(stream: &mut TcpStream, status: &str, message: &str) {
+fn respond(stream: &mut TcpStream, status: &str, message: &str, voice: &Voice) {
+    let message = voice.say(message);
     let body = format!(
         "<!doctype html><meta charset=utf-8><title>Jellyfesh</title><p style=\"font:16px system-ui;margin:3em\">{message}</p>"
     );

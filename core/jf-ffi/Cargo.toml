@@ -43,6 +43,8 @@ jf-speech = { path = "../jf-speech", default-features = false }
 jf-speech = { path = "../jf-speech", default-features = false, features = ["whisper"] }
 
 [dev-dependencies]
+jf-net = { workspace = true, features = ["test-support"] }
+jf-tokens.workspace = true
 hound.workspace = true
 # The covers of the invented library the measurements read (tests/measure/library.rs).
 image.workspace = true

@@ -1,8 +1,9 @@
-//! Signing in with a QR code, as the music.163.com web player does it.
+//! Signing in: with a QR code, as the music.163.com web player does it, or with the session cookie of
+//! a browser that is signed in there.
 //!
-//! What the web player's sign-in asks for today, from public clients'
-//! sources and issue trackers read in December 2026 (see the README; the
-//! live service could not be reached from where this was written):
+//! **The QR code.** What the web player's sign-in asks for today, from public clients' sources and
+//! issue trackers read in December 2026 (see the README; the live service could not be reached from
+//! where this was written):
 //!
 //! 1. the web player's page (`GET https://music.163.com/`), as a browser
 //!    opens it before signing in, so NetEase sets its own cookies (`NMTID`
@@ -17,13 +18,22 @@
 //! 4. `weapi/login/qrcode/client/login` (`key`, `type: 1`, `noCheckToken`)
 //!    says how it is going: 801 waiting for a scan, 802 scanned and waiting
 //!    for the person to confirm, 803 signed in (the answer sets the session
-//!    cookies), 800 expired. 8821 is NetEase's security check, which
-//!    Jellyfesh cannot show: the sign-in ends saying so. The code is never
-//!    asked about again after 803;
+//!    cookies), 800 expired. The code is never asked about again after 803;
 //! 5. on 803 the plugin reads the `__csrf` cookie from the answer, asks
 //!    `weapi/nuser/account/get` who signed in, and keeps the account id, its
 //!    name and the csrf value in the keystore. The session cookie itself stays
 //!    in the host's encrypted cookie jar.
+//!
+//! **NetEase's own check.** Networks and accounts it does not know well (from abroad, behind a VPN) may
+//! get code -462 with the address of a page of its own (`st.music.163.com`). It opens in the person's
+//! browser, once; they do what NetEase asks there, and the sign-in goes on when NetEase lets it. The
+//! plugin takes no part in the check. 8821 and 8810 turn this way of signing in away altogether: the
+//! message names the other one.
+//!
+//! **The cookie** (Paste Cookies). The person signs in at music.163.com however they like (a phone number
+//! of any country, e-mail, another account) and pastes `MUSIC_U`, the cookie that keeps a browser signed
+//! in. The host puts it into the plugin's jar and tells the plugin only its name; step 5 above says whose
+//! it is. There is no csrf value then, and NetEase takes requests with an empty one.
 //!
 //! Every request carries the device cookies the web player's own scripts
 //! set in a browser ([`crate::api::Device`]), never a NetEase app's identity.
@@ -37,6 +47,7 @@
 //! the host keeps in memory while the sign-in is on screen. The key is shown
 //! to everyone in the QR code anyway, so it is not a secret.
 
+use jf_community_common::url_host;
 use jf_plugin_sdk::prelude::*;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -54,10 +65,27 @@ pub const MAX_MISSES: u32 = 3;
 /// The page the QR code opens in the NetEase Cloud Music app.
 const LOGIN_PAGE: &str = "https://music.163.com/login";
 
-/// What a QR flow keeps in `flow.state`.
+/// The code of NetEase's own check, and the host of its page.
+const CHECK: i64 = -462;
+const CHECK_HOST: &str = "st.music.163.com";
+
+/// What the waiting step says while the page of NetEase's check is open.
+const CHECKING: &str = "NetEase Cloud Music wants to check something first. Do what the page in your browser asks, \
+     then come back here.";
+
+/// What it says once the sign-in is done and only the account's name is missing.
+const WHO: &str = "Signed in. Waiting for NetEase Cloud Music to say who you are.";
+
+/// Where to find the cookie.
+const COOKIE_HELP: &str = "On a computer, sign in at music.163.com in the browser. Open its developer tools (F12, or \
+     ⌥⌘I on a Mac) and copy the value of MUSIC_U from the site's cookies: under Application in Chrome and Edge, \
+     under Storage in Firefox and Safari. Whoever has this value can use your account, so paste it only here.";
+
+/// What a flow keeps in `flow.state`.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 struct Pending {
-    /// The one-time key in the QR code.
+    /// The one-time key in the QR code; empty while there is none yet.
+    #[serde(default)]
     key: String,
     /// The QR code's text, chainId included, shown again while waiting.
     #[serde(default)]
@@ -73,6 +101,12 @@ struct Pending {
     /// said yet who that is. The code is not asked about again.
     #[serde(default)]
     signed_in: Option<String>,
+    /// The page of NetEase's own check has been opened.
+    #[serde(default)]
+    checking: bool,
+    /// Signed in with a pasted cookie, not with a code.
+    #[serde(default)]
+    pasted: bool,
 }
 
 /// `v1_<device>_web_login_<ms>`: what the web player adds to its QR code.
@@ -82,22 +116,50 @@ pub fn chain_id(device: &str, now_ms: u64) -> String {
 
 /// `auth.begin`.
 pub fn begin(flow: Flow) -> Result<FlowStep> {
-    if flow.kind != AuthKind::Qr {
-        return Ok(FlowStep::failed("This way of signing in is not supported."));
+    match flow.kind {
+        AuthKind::Qr => {
+            api::open_web_player();
+            Ok(new_code(Pending::default()))
+        }
+        AuthKind::CookieImport => Ok(FlowStep::new(Step::AskFields(vec![FieldSpec {
+            kind: FieldKind::CookieHeader,
+            help: Some(COOKIE_HELP.into()),
+            ..FieldSpec::secret("cookie", "MUSIC_U Cookie")
+        }]))),
+        _ => Ok(FlowStep::failed("This way of signing in is not supported.")),
     }
-    let device = api::device();
-    api::open_web_player();
+}
+
+/// `auth.submit`: the pasted cookie is in the plugin's jar by now.
+pub fn submit(flow: Flow) -> Result<FlowStep> {
+    if flow.kind != AuthKind::CookieImport {
+        return Ok(FlowStep::failed("Nothing to submit. Start again."));
+    }
+    let pending = Pending {
+        pasted: true,
+        signed_in: Some(String::new()),
+        scanned: Some(WHO.into()),
+        ..Pending::default()
+    };
+    Ok(finish(pending, String::new()))
+}
+
+/// Asks for a one-time key and shows its QR code.
+fn new_code(mut pending: Pending) -> FlowStep {
     let answer = match api::send_with(
         "/login/qrcode/unikey",
         json!({ "type": 1, "noCheckToken": true }),
         "",
     ) {
         Ok(answer) if TOO_OFTEN.contains(&answer.code()) => {
-            return Ok(FlowStep::failed(gave_up(&PluginError::RateLimited)));
+            return FlowStep::failed(gave_up(&PluginError::RateLimited));
         }
         Ok(answer) => answer,
-        Err(error) => return Ok(FlowStep::failed(gave_up(&error))),
+        Err(error) => return FlowStep::failed(gave_up(&error)),
     };
+    if let Some(step) = own_check(&mut pending, &answer) {
+        return step;
+    }
     let key = answer
         .body
         .get("unikey")
@@ -111,17 +173,50 @@ pub fn begin(flow: Flow) -> Result<FlowStep> {
         if key.is_empty() { "no key" } else { "a key" }
     );
     if answer.code() != 200 || key.is_empty() {
-        return Ok(FlowStep::failed(refused(&answer)));
+        return FlowStep::failed(refused(&answer));
     }
     let url = format!(
         "{LOGIN_PAGE}?codekey={key}&chainId={}",
-        chain_id(&device.s_device_id, clock::now_utc_ms())
+        chain_id(&api::device().s_device_id, clock::now_utc_ms())
     );
-    Ok(show_qr(&Pending {
+    show_qr(&Pending {
         key,
         url,
         ..Pending::default()
-    }))
+    })
+}
+
+/// NetEase's own check: its page opens in the browser once, and the sign-in waits for the person to
+/// do what it asks. `None`: it asks for none, or names no page of its own.
+fn own_check(pending: &mut Pending, answer: &Answer) -> Option<FlowStep> {
+    if answer.code() != CHECK {
+        pending.checking = false;
+        return None;
+    }
+    if pending.checking {
+        return Some(waiting(pending, CHECKING.into()));
+    }
+    let page = check_page(&answer.body)?;
+    jf_plugin_sdk::debug!("QR sign-in: NetEase asks for a check of its own");
+    pending.checking = true;
+    Some(
+        FlowStep::new(Step::OpenUrl(OpenUrl {
+            url: api::physical(&page),
+            capture: RedirectCapture::None,
+        }))
+        .state(state(pending))
+        .poll_after_ms(POLL_MS),
+    )
+}
+
+/// The page of NetEase's check in an answer: https, on the one host that has them.
+fn check_page(body: &serde_json::Value) -> Option<String> {
+    let page = [&body["data"]["url"], &body["url"]]
+        .into_iter()
+        .find_map(|url| url.as_str())?
+        .trim();
+    let ours = page.starts_with("https://") && url_host(page).as_deref() == Some(CHECK_HOST);
+    ours.then(|| page.to_string())
 }
 
 fn state(pending: &Pending) -> String {
@@ -154,8 +249,8 @@ fn waiting(pending: &Pending, message: String) -> FlowStep {
 }
 
 /// The step on screen again after a request without an answer: the code, or
-/// the wait for the confirmation. After [`MAX_MISSES`] in a row the sign-in
-/// ends.
+/// the wait for the confirmation or for NetEase's check. After [`MAX_MISSES`]
+/// in a row the sign-in ends.
 fn missed(mut pending: Pending, error: &PluginError) -> FlowStep {
     pending.misses += 1;
     jf_plugin_sdk::debug!(
@@ -167,6 +262,7 @@ fn missed(mut pending: Pending, error: &PluginError) -> FlowStep {
         return FlowStep::failed(gave_up(error));
     }
     match &pending.scanned {
+        _ if pending.checking => waiting(&pending, CHECKING.into()),
         Some(message) => waiting(&pending, message.clone()),
         None => show_qr(&pending),
     }
@@ -179,6 +275,10 @@ pub fn poll(flow: Flow) -> Result<FlowStep> {
     };
     if let Some(csrf) = pending.signed_in.clone() {
         return Ok(finish(pending, csrf));
+    }
+    if pending.key.is_empty() {
+        // NetEase wanted its check done before it gave a code.
+        return Ok(new_code(pending));
     }
     let answer = match api::send_with(
         "/login/qrcode/client/login",
@@ -197,6 +297,9 @@ pub fn poll(flow: Flow) -> Result<FlowStep> {
     pending.misses = 0;
     let code = answer.code();
     jf_plugin_sdk::debug!("QR sign-in poll: NetEase answered code {code}");
+    if let Some(step) = own_check(&mut pending, &answer) {
+        return Ok(step);
+    }
     match code {
         801 => {
             pending.scanned = None;
@@ -222,20 +325,19 @@ pub fn poll(flow: Flow) -> Result<FlowStep> {
                 jf_plugin_sdk::warn!("the sign-in answer set no __csrf cookie; continuing without one");
             }
             pending.signed_in = Some(csrf.clone());
-            pending.scanned = Some("Signed in. Waiting for NetEase Cloud Music to say who you are.".into());
+            pending.scanned = Some(WHO.into());
             Ok(finish(pending, csrf))
         }
         800 => Ok(FlowStep::failed(
             "The QR code expired. Start again for a new one.",
         )),
-        8821 => {
+        _ => {
             jf_plugin_sdk::debug!(
-                "QR sign-in: NetEase's security check, with the fields {}",
+                "QR sign-in: turned away, with the fields {}",
                 field_names(&answer.body)
             );
-            Ok(FlowStep::failed(security_check(&answer)))
+            Ok(FlowStep::failed(refused(&answer)))
         }
-        _ => Ok(FlowStep::failed(refused(&answer))),
     }
 }
 
@@ -247,27 +349,25 @@ fn field_names(body: &serde_json::Value) -> String {
 }
 
 /// Signed in: ask who, and keep the session.
-fn finish(pending: Pending, csrf: String) -> FlowStep {
+fn finish(pending: Pending, mut csrf: String) -> FlowStep {
+    let pasted = pending.pasted;
     let account = match api::send_with("/nuser/account/get", json!({}), &csrf) {
         Ok(account) if account.code() == 200 => account,
+        // "Needs a sign-in".
+        Ok(account) if pasted && account.code() == 301 => return FlowStep::failed(UNKNOWN_COOKIE),
         Ok(account) if TOO_OFTEN.contains(&account.code()) => {
             return missed(pending, &PluginError::RateLimited);
         }
         Ok(account) => {
             jf_plugin_sdk::debug!("QR sign-in: the account request answered code {}", account.code());
-            return FlowStep::failed(format!(
-                "Signed in, but NetEase Cloud Music did not say which account: {}",
-                refused(&account)
-            ));
+            return nameless(&refused(&account));
         }
         Err(error @ (PluginError::Network(_) | PluginError::RateLimited)) => return missed(pending, &error),
-        Err(error) => {
-            return FlowStep::failed(format!(
-                "Signed in, but NetEase Cloud Music did not say which account: {}",
-                unreachable(&error)
-            ));
-        }
+        Err(error) => return nameless(&unreachable(&error)),
     };
+    if csrf.is_empty() {
+        csrf = api::set_cookie(&account.response, "__csrf").unwrap_or_default();
+    }
     let profile: Option<Profile> = account
         .body
         .get("profile")
@@ -299,7 +399,10 @@ fn finish(pending: Pending, csrf: String) -> FlowStep {
         }
     );
     if user_id == 0 {
-        return FlowStep::failed("NetEase Cloud Music did not confirm the sign-in. Start again.");
+        return FlowStep::failed(match pasted {
+            true => UNKNOWN_COOKIE,
+            false => "NetEase Cloud Music did not confirm the sign-in. Start again.",
+        });
     }
     let nickname = profile
         .and_then(|p| p.nickname)
@@ -313,47 +416,52 @@ fn finish(pending: Pending, csrf: String) -> FlowStep {
     };
     match api::save_session(&session) {
         Ok(()) => FlowStep::done(nickname),
-        Err(error) => FlowStep::failed(format!(
-            "Jellyfesh could not keep the sign-in in your system's keystore: {}",
-            crate::error_text(&error)
-        )),
+        Err(error) => {
+            let why = crate::error_text(&error);
+            FlowStep::failed(format!(
+                "Jellyfesh could not keep the sign-in in your system's keystore: {why}"
+            ))
+        }
     }
 }
 
-/// What NetEase said when it would not go on.
+/// Signed in, and nobody knows as whom.
+fn nameless(why: &str) -> FlowStep {
+    FlowStep::failed(format!(
+        "Signed in, but NetEase Cloud Music did not say which account: {why}"
+    ))
+}
+
+/// The pasted cookie signs nobody in.
+const UNKNOWN_COOKIE: &str = "NetEase Cloud Music does not know this cookie, or it has ended. Sign in at \
+     music.163.com again and copy MUSIC_U once more.";
+
+/// What NetEase said when it would not go on, and what helps.
 fn refused(answer: &Answer) -> String {
-    match api::message_of(&answer.body) {
-        Some(message) => format!(
-            "NetEase Cloud Music stopped the sign-in: {message} (code {}).",
-            answer.code()
-        ),
-        None => format!(
-            "NetEase Cloud Music stopped the sign-in (code {}).",
-            answer.code()
-        ),
+    let number = answer.code();
+    let code = match api::message_of(&answer.body) {
+        Some(said) => format!("{number}: {said}"),
+        None => number.to_string(),
+    };
+    if matches!(number, 8810 | 8821) {
+        return format!(
+            "NetEase Cloud Music does not accept this way of signing in right now (code {code}). Sign in at \
+             music.163.com in your browser, then choose Paste Cookies."
+        );
     }
-}
-
-/// NetEase's security check (8821) in words: its own message, and what to do.
-pub fn security_check(answer: &Answer) -> String {
-    let said = api::message_of(&answer.body)
-        .map(|m| format!(": {m}"))
-        .unwrap_or_default();
-    format!(
-        "NetEase Cloud Music turned the sign-in away with a security check that Jellyfesh cannot show \
-         (code 8821{said}). Wait a while, then start again with a new code. If it keeps happening, NetEase \
-         is refusing sign-ins from this app for now."
-    )
+    api::turned_away(number)
+        .unwrap_or_else(|| format!("NetEase Cloud Music stopped the sign-in (code {code})."))
 }
 
 /// Why the sign-in ends without an answer, and what to do.
 fn gave_up(error: &PluginError) -> String {
     match error {
         PluginError::RateLimited => "NetEase Cloud Music is busy. Start again in a minute.".into(),
-        other => format!(
-            "{}. Check the connection and start again.",
-            unreachable(other).trim_end_matches('.')
-        ),
+        other => {
+            let what = unreachable(other);
+            let what = what.trim_end_matches('.');
+            format!("{what}. Check the connection and start again.")
+        }
     }
 }
 

@@ -8,16 +8,16 @@ play. Read the [community plugins' README](../README.md) first. The apps
 bundle it unsigned, off until you turn on Allow Unofficial Plugins; how to
 turn it on: [`docs/plugins/community-qqmusic.md`](../../../docs/plugins/community-qqmusic.md).
 
-> **Not tested against the live service.** y.qq.com, u.y.qq.com and WeChat
+> **Not tested against the live service.** y.qq.com, u.y.qq.com, WeChat and QQ
 > could not be reached from where this plugin was written. Everything below
 > is tested against a local mock built from the author's understanding of
 > the endpoints, with invented data. See [What to check first](#what-to-check-first).
 
 ## What it does
 
-* **Sign in** with WeChat: scan the QR code with WeChat on your phone and
-  confirm the sign-in to QQ Music there. Your WeChat account must already be
-  linked to QQ Music.
+* **Sign in** with WeChat or, from 0.1.5, with QQ, as the setting **Sign In
+  with** says: scan the QR code with that app on your phone and confirm the
+  sign-in to QQ Music there. The account must already be known to QQ Music.
 * **Search** songs, singers, albums and playlists.
 * **Library**: Liked Songs, My Playlists, and from 0.1.4 Saved Playlists,
   Saved Albums and Followed Singers; a playlist's and an album's tracks, a
@@ -105,16 +105,18 @@ turn it on: [`docs/plugins/community-qqmusic.md`](../../../docs/plugins/communit
 * Use anything from QQ Music's apps: no QIMEI device keys, no app sign-in,
   and no QRC word-timed lyrics (encrypted with an app key; an encrypted
   answer means no lyrics).
-* Reach any host but the seven in its manifest: `u.y.qq.com` (the API),
+* Reach any host but the ten in its manifest: `u.y.qq.com` (the API),
   `c.y.qq.com` (the saved albums and playlists),
   `open.weixin.qq.com` and `lp.open.weixin.qq.com` (WeChat sign-in),
+  `ssl.ptlogin2.qq.com`, `ssl.ptlogin2.graph.qq.com` and `graph.qq.com` (QQ
+  sign-in),
   `*.stream.qqmusic.qq.com` (streams), `y.gtimg.cn` and `qpic.y.qq.com`
   (pictures). A stream host outside that list is never used.
 
-**QQ's own QR sign-in (ptlogin) is not offered.** It hands out its QR code
-only as a picture, and Jellyfesh draws QR codes itself from their text;
-reading the picture would need a PNG and a QR decoder inside the plugin. The
-owner may decide to add that later.
+**QQ's QR code comes as a picture**, and Jellyfesh draws QR codes itself from
+their text. So `src/qr.rs` reads the text back (from 0.1.5): not a scanner, only
+the modules of a clean picture where they are, checked by the code's own check
+words, written from ISO/IEC 18004. The PNG is read by the `png` crate.
 
 ## How it talks to QQ Music
 
@@ -127,13 +129,14 @@ positions, the sixteen digest bytes mixed with sixteen fixed bytes in base64
 without `/`, `+` and `=`, eight more digits, all after `zzb` in lowercase.
 `comm` carries `g_tk` (the web player's hash of the session key) and, when
 signed in, `uin` (the account's `musicid`), `authst` (its `musickey`) and
-`tmeLoginType` 1; the key also goes in the cookies the web player sends
+`tmeLoginType` (1 WeChat, 2 QQ); the key also goes in the cookies the web player sends
 (`uin`, `qqmusic_key`, `qm_keyst`).
 
 | What | Call |
 | --- | --- |
 | WeChat sign-in | `GET open.weixin.qq.com/connect/qrconnect` (app id `wx48db31d50e334801`, the uuid in the page), QR payload `https://open.weixin.qq.com/connect/confirm?uuid=…`, long poll `lp.open.weixin.qq.com/connect/l/qrconnect` (408 waiting, 404 scanned, 405 confirmed with the code, 403 cancelled, 402 expired) |
-| Session from the code; renewing the key | `music.login.LoginServer` `Login` (`code`, `strAppid`; or `refresh_key`, `refresh_token`) |
+| QQ sign-in | `GET ssl.ptlogin2.qq.com/ptqrshow` (`appid` 716027609, `daid` 383, `pt_3rd_aid` 100497308: a PNG and the cookie `qrsig`), `GET ssl.ptlogin2.qq.com/ptqrlogin` with `ptqrtoken`, the `g_tk` hash of `qrsig` from 0 (`ptuiCB`: 66 waiting, 67 scanned, 68 refused, 65 expired, 0 done with an address), that address (`ssl.ptlogin2.graph.qq.com/check_sig`: the cookie `p_skey`), `POST graph.qq.com/oauth2.0/authorize` (`client_id` 100497308, `g_tk` of `p_skey`: a `Location` with the code) |
+| Session from the code; renewing the key | `music.login.LoginServer` `Login` (`code`, `strAppid`), `QQConnectLogin.LoginServer` `QQLogin` (`code`) for QQ; for both `music.login.LoginServer` `Login` (`refresh_key`, `refresh_token`, `openid`, `unionid`, `access_token`) |
 | Account name | `music.UserInfo.userInfoServer` `GetLoginUserInfo` (best effort) |
 | Search | `music.search.SearchCgiService` `DoSearchForQQMusicDesktop` (`search_type` 0 songs, 1 singers, 2 albums, 3 playlists) |
 | Own playlists, liked songs (folder 201) | `music.musicasset.PlaylistBaseRead` `GetPlaylistByUin` |
@@ -148,10 +151,10 @@ signed in, `uin` (the account's `musicid`), `authst` (its `musickey`) and
 
 | What | Where |
 | --- | --- |
-| Your `musicid`, its encrypted form, `musickey`, what renews the key, and your name | your system's keystore |
+| Your `musicid`, its encrypted form, `musickey`, what renews the key (WeChat's or QQ's ids for your account among it), and your name | your system's keystore |
 | A random 10-digit player id (`guid`) for the stream service | the plugin's small private storage |
-| Cookies QQ Music or WeChat set | the host's cookie jar for this plugin, encrypted on disk |
-| The translation setting | the plugin's settings |
+| Cookies QQ Music, WeChat or QQ set | the host's cookie jar for this plugin, encrypted on disk |
+| The two settings | the plugin's settings |
 
 The web player has no sign-out call; signing out forgets the session and
 Jellyfesh deletes the keystore entry and the cookies.
@@ -172,11 +175,18 @@ if possible, a VIP one), before anyone relies on the plugin:
 2. **WeChat sign-in.** The app id, the `redirect_uri`, where the uuid is in
    WeChat's page, the long poll's answers and its `last` parameter, and that
    WeChat scans the payload `https://open.weixin.qq.com/connect/confirm?uuid=…`.
-3. **The session.** `Login` with `code`, `strAppid` and `tmeLoginType` 1:
+   **QQ sign-in** (from 0.1.5, from public clients' sources read in December
+   2026 for the protocol only; no code was taken): the ids, whether the picture
+   is still a clean PNG without a frame, the `ptuiCB` codes, the host of the
+   address after 0, `p_skey` among the cookies of `check_sig`, and whether
+   `authorize` answers with a `Location` that has the code. Whether an account
+   from outside mainland China is asked for more.
+3. **The session.** `Login` with `code`, `strAppid` and `tmeLoginType` 1, and
+   `QQLogin` with `code` and `tmeLoginType` 2:
    the field names (`musicid`, `musickey`, `refresh_key`, `refresh_token`,
    `keyExpiresIn`), which of `comm.authst` or the cookies the service reads,
-   the "not signed in" code (the plugin assumes 1000), and the renewal
-   parameters.
+   the "not signed in" codes (the plugin takes 1000, 1001, 104400 and 104401),
+   and the renewal parameters.
 4. **Streams.** `CgiGetVkey`: the file name prefixes, `purl`, the `sip`
    hosts over https, what a free account gets for VIP songs and for
    region-locked ones (and their `result` codes: today both show as
@@ -215,7 +225,8 @@ if possible, a VIP one), before anyone relies on the plugin:
 
 ## Tests
 
-`cargo test -p jf-community-qqmusic`: 27 unit tests and 20 integration tests
+`cargo test -p jf-community-qqmusic`: 38 unit tests (the QR reader's against
+codes another encoder draws) and 30 integration tests
 that run the plugin's component in a real Jellyfesh plugin host, installed
 unsigned as a community plugin, against the mock in `tests/mock` (it checks
 every request's signature with its own implementation of the scheme). The

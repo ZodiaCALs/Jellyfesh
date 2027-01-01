@@ -25,8 +25,9 @@
 //!   64 from profile 1.7):
 //!   `type` (`string`, `integer`, `number`, `boolean`), `title`,
 //!   `description`, `default`, `enum` (strings), `format` (`uri`: an absolute
-//!   http or https URL; `email`), `minLength`, `maxLength`, `minimum`,
-//!   `maximum`.
+//!   http or https URL, which the host completes when a person leaves the
+//!   scheme out, [`tidy_address`]; `email`), `minLength`, `maxLength`,
+//!   `minimum`, `maximum`.
 //! * Any other keyword is an error, so a plugin cannot rely on validation the
 //!   host does not do. Secrets do not belong in settings: they are stored in
 //!   plain JSON; logins go through `auth` flows.
@@ -427,10 +428,15 @@ impl SettingsSchema {
 }
 
 impl Property {
-    /// `value`, already checked, as it is stored: a shortcut key in the one spelling it has.
+    /// `value`, already checked, as it is stored: an address as it is meant ([`tidy_address`]), a
+    /// shortcut key in the one spelling it has.
     fn stored(&self, value: &Value) -> Value {
-        match (self.format, value.as_str().map(str::parse::<Chosen>)) {
-            (Some(Format::Shortcut), Some(Ok(chosen))) => Value::String(chosen.to_string()),
+        match (self.format, value.as_str()) {
+            (Some(Format::Uri), Some(text)) => Value::String(tidy_address(text)),
+            (Some(Format::Shortcut), Some(text)) => match text.parse::<Chosen>() {
+                Ok(chosen) => Value::String(chosen.to_string()),
+                Err(_) => value.clone(),
+            },
             _ => value.clone(),
         }
     }
@@ -489,8 +495,8 @@ impl Property {
                     return Err(format!("{name} must be one of {}", choices.join(", ")));
                 }
                 match self.format {
-                    Some(Format::Uri) if !s.is_empty() => {
-                        check_uri(s).map_err(|e| format!("{name}: {e}"))?;
+                    Some(Format::Uri) if !tidy_address(s).is_empty() => {
+                        check_uri(&tidy_address(s)).map_err(|e| format!("{name}: {e}"))?;
                     }
                     Some(Format::Email) if !s.is_empty() => {
                         let ok = s
@@ -565,6 +571,48 @@ pub fn font_name(text: &str) -> Option<&str> {
 /// `#RRGGBB`.
 pub fn is_color(text: &str) -> bool {
     text.len() == 7 && text.starts_with('#') && text[1..].bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+/// An address as people type it, as it is meant: full-width characters, as a Chinese or Japanese
+/// keyboard writes them, and no `http://` or `https://` in front. Without one it is http on this device
+/// and the local network, where servers seldom have a certificate, and https elsewhere: a password
+/// never goes over the internet in the open because a few letters were left out.
+pub fn tidy_address(text: &str) -> String {
+    let text: String = text
+        .chars()
+        .map(|c| match c {
+            '\u{3000}' => ' ',
+            '。' | '｡' => '.',
+            '\u{ff01}'..='\u{ff5e}' => char::from_u32(u32::from(c) - 0xfee0).unwrap_or(c),
+            other => other,
+        })
+        .collect();
+    let text = text.trim();
+    if text.is_empty() || text.contains("://") || text.starts_with('/') {
+        return text.to_owned();
+    }
+    let at_home = url::Url::parse(&format!("http://{text}")).is_ok_and(|url| is_at_home(&url));
+    format!("{}://{text}", if at_home { "http" } else { "https" })
+}
+
+/// Whether `url` names this device or, by its address or its name alone, one on the local network.
+fn is_at_home(url: &url::Url) -> bool {
+    match url.host() {
+        Some(url::Host::Ipv4(ip)) => ip.is_private() || ip.is_loopback() || ip.is_link_local(),
+        Some(url::Host::Ipv6(ip)) => {
+            let first = ip.segments()[0];
+            ip.is_loopback() || first & 0xfe00 == 0xfc00 || first & 0xffc0 == 0xfe80
+        }
+        Some(url::Host::Domain(name)) => {
+            let name = name.trim_end_matches('.');
+            let zone = name.rsplit('.').next().unwrap_or_default();
+            // `nas`, `nas.local`, `nas.lan`, `nas.home.arpa`.
+            !name.contains('.')
+                || matches!(zone, "local" | "lan" | "home" | "internal" | "localhost")
+                || name.ends_with(".home.arpa")
+        }
+        None => false,
+    }
 }
 
 /// A `format: uri` value: an absolute http(s) URL with a host and no user
@@ -1163,6 +1211,53 @@ mod tests {
             json!({ "server_url": "http://192.168.1.2:4533", "max_bitrate": 0, "transcode": false, "quality": "high" })
         );
         assert_eq!(schema.defaults()["quality"], "high");
+    }
+
+    #[test]
+    fn addresses_are_taken_as_they_are_meant() {
+        let schema = SettingsSchema::parse(SCHEMA).unwrap();
+        let stored = |typed: &str| {
+            let value = schema.validate(&json!({ "server_url": typed }))?;
+            Ok::<_, String>(value["server_url"].as_str().unwrap_or_default().to_owned())
+        };
+        for (typed, meant) in [
+            (
+                "https://music.example.com/navidrome",
+                "https://music.example.com/navidrome",
+            ),
+            (" http://192.168.1.20:4533 ", "http://192.168.1.20:4533"),
+            // Without a scheme: http at home, https elsewhere.
+            ("192.168.1.20:8096", "http://192.168.1.20:8096"),
+            ("10.0.0.5/jellyfin", "http://10.0.0.5/jellyfin"),
+            ("nas:8096", "http://nas:8096"),
+            ("nas.local", "http://nas.local"),
+            ("server.home.arpa", "http://server.home.arpa"),
+            ("[fd00::20]:8096", "http://[fd00::20]:8096"),
+            ("localhost:4533", "http://localhost:4533"),
+            ("music.example.com:4533", "https://music.example.com:4533"),
+            ("203.0.113.9", "https://203.0.113.9"),
+            ("音楽.example.com", "https://音楽.example.com"),
+            // As a Chinese or Japanese keyboard writes them.
+            (
+                "ｈｔｔｐ：／／１９２．１６８．１．２０：８０９６",
+                "http://192.168.1.20:8096",
+            ),
+            ("192。168。1。20：8096", "http://192.168.1.20:8096"),
+            ("\u{3000}music.example.com", "https://music.example.com"),
+            ("", ""),
+        ] {
+            assert_eq!(stored(typed).as_deref(), Ok(meant), "{typed:?}");
+        }
+        for bad in [
+            "ftp://nas",
+            "javascript:alert(1)",
+            "two words",
+            "ada:word@nas",
+            "https://",
+            "/music",
+        ] {
+            assert!(stored(bad).is_err(), "accepted {bad:?}: {:?}", stored(bad));
+        }
     }
 
     #[test]

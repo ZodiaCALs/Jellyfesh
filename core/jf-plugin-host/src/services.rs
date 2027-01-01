@@ -6,15 +6,19 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use jf_net::Proxies;
+use jf_net::address::Resolve;
 use parking_lot::{Mutex, RwLock};
 use serde_json::Value;
 
 use crate::accounts::{Owner, Space};
 use crate::allow::Allowlist;
 use crate::http::HttpClient;
+use crate::l10n::Translation;
 use crate::manifest::{AllowRule, CookieImport, CookieUrl};
-use crate::net::Resolve;
+use crate::messages::Voice;
 use crate::plugin_log::LogLimiter;
+use crate::sanitize::Checker;
 use crate::schema::SettingsSchema;
 use crate::secrets::SecretStore;
 use crate::storage::{PluginPaths, PluginState, write_json};
@@ -32,12 +36,17 @@ pub(crate) struct Services {
     pub log: Mutex<LogLimiter>,
     allowlist: Arc<RwLock<Allowlist>>,
     rules: Vec<AllowRule>,
+    proxies: Arc<Proxies>,
     pub cookie_import: Option<CookieImport>,
     state: Mutex<PluginState>,
     settings: RwLock<Value>,
     /// The host imports the manifest declares (API 1.2).
     pub permissions: Vec<Permission>,
-    /// Host-wide state: Jellyfesh Pro, the speech models.
+    /// The package's translations: of its settings (API 1.2) and its messages
+    /// (API 1.8).
+    pub translations: Vec<Translation>,
+    /// Host-wide state: Jellyfesh Pro, the person's language, the speech
+    /// models.
     pub global: Arc<crate::host::Global>,
 }
 
@@ -53,25 +62,42 @@ impl Services {
         state: PluginState,
         secrets: Arc<dyn SecretStore>,
         resolve: Arc<dyn Resolve>,
+        proxies: Arc<Proxies>,
         permissions: Vec<Permission>,
+        translations: Vec<Translation>,
         global: Arc<crate::host::Global>,
     ) -> Services {
-        let allowlist = Arc::new(RwLock::new(Allowlist::new(&rules, &settings)));
+        let allowed = Allowlist::new(&rules, &settings);
+        proxies.set_own_servers(id, allowed.own_hosts());
+        let allowlist = Arc::new(RwLock::new(allowed));
         Services {
             id: id.to_string(),
-            http: HttpClient::new(id, allowlist.clone(), max_rps, resolve),
+            http: HttpClient::new(id, allowlist.clone(), max_rps, resolve, proxies.clone()),
             spaces: Mutex::new(HashMap::new()),
             secrets,
             log: Mutex::new(LogLimiter::default()),
             allowlist,
             rules,
+            proxies,
             cookie_import,
             state: Mutex::new(state),
             settings: RwLock::new(settings),
             paths,
             permissions,
+            translations,
             global,
         }
+    }
+
+    /// How the plugin and the host speak to the person: in their language,
+    /// where there are words for it.
+    pub(crate) fn voice(&self) -> Voice {
+        Voice::new(&self.translations, &self.global.language())
+    }
+
+    /// The checks for the plugin's answers.
+    pub(crate) fn checker<'a>(&'a self, allows: &'a dyn Fn(&url::Url) -> bool) -> Checker<'a> {
+        Checker::new(&self.id, allows).with_voice(self.voice())
     }
 
     /// Whether the manifest declares `permission`.
@@ -92,7 +118,9 @@ impl Services {
     /// Replaces the settings (already validated) and rebuilds the allowlist.
     pub(crate) fn set_settings(&self, settings: Value) -> std::io::Result<()> {
         write_json(&self.paths.settings(), &settings)?;
-        *self.allowlist.write() = Allowlist::new(&self.rules, &settings);
+        let allowed = Allowlist::new(&self.rules, &settings);
+        self.proxies.set_own_servers(&self.id, allowed.own_hosts());
+        *self.allowlist.write() = allowed;
         *self.settings.write() = settings;
         Ok(())
     }

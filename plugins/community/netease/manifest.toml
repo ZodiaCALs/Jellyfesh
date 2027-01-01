@@ -1,21 +1,29 @@
 id = "community.unofficial.netease"
 name = "NetEase Cloud Music (Unofficial)"
-version = "0.1.7"
-api_version = "1.4"
+version = "0.1.8"
+api_version = "1.8"
 author = "ZodiaCALs"
 description = "Unofficial community plugin, not made or endorsed by NetEase or Jellyfesh. Plays only what your account may play. Not yet tested against the live service."
 official = false
 capabilities = ["auth", "search", "browse", "resolve_stream", "lyrics", "artwork", "recommendations", "discover", "details", "comments", "library", "download"]
 playback_mode = "stream"
-auth = ["qr"]
+auth = ["qr", "cookie-import"]
 
 [network]
 # The web player's API (music.163.com) and the hosts of its streams and
-# pictures (m701.music.126.net, p1.music.126.net, …). Nothing else.
-allow = ["music.163.com", "*.music.126.net"]
+# pictures (m701.music.126.net, p1.music.126.net, …). st.music.163.com is only
+# opened in the browser: the page of NetEase's own check, when it wants one
+# before a sign-in. Nothing else.
+allow = ["music.163.com", "st.music.163.com", "*.music.126.net"]
 # Three at once, then three a second: a page takes one or two requests, and
 # NetEase answers "too frequent" (405) to more than it likes (ADR-0053).
 max_rps = 3
+
+# Paste Cookies: the one cookie that keeps a browser signed in at
+# music.163.com. Nothing else that was pasted is read.
+[cookie_import]
+url = "https://music.163.com/"
+names = ["MUSIC_U"]
 
 [settings]
 schema = "settings.schema.json"

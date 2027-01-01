@@ -28,6 +28,9 @@
 //! on the allowlist ([`crate::allow`]), and the address its host resolves to is checked again
 //! when connecting. Nothing is logged of a request but its method, host and status, and only
 //! with `--verbose`: never a path, query, header, body or the token.
+//!
+//! The relay leaves as the apps do (`jf_net`): through a proxy when there is one, which then looks
+//! the name up itself, and with the same words when a service cannot be reached.
 
 use std::io::{BufReader, Write};
 use std::net::{Shutdown, TcpListener, TcpStream};
@@ -35,14 +38,17 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
+use jf_net::address::refused;
+use jf_net::{Agents, Proxies, ProxyChoice, Route, explain};
 use jf_plugin_model::Header;
+use jf_plugin_model::allow::Access;
 use ureq::http;
 use ureq::unversioned::resolver::{DefaultResolver, ResolvedSocketAddrs, Resolver};
-use ureq::unversioned::transport::{DefaultConnector, NextTimeout};
+use ureq::unversioned::transport::NextTimeout;
 use url::Url;
 use zeroize::Zeroizing;
 
-use crate::allow::{Allow, permitted};
+use crate::allow::Allow;
 use crate::http::{Body, ReadError, Request, Response, read_request, write_response};
 
 /// The forwarding endpoint.
@@ -82,6 +88,9 @@ pub struct Config {
     /// them in `Origin`.
     pub origins: Vec<String>,
     pub allow: Allow,
+    /// The proxy services are reached through; [`ProxyChoice::System`] is the environment's
+    /// (`https_proxy` and its like), or none.
+    pub proxy: ProxyChoice,
     /// Log each request's method, host and status.
     pub verbose: bool,
 }
@@ -151,6 +160,10 @@ impl Resolver for CheckedResolver {
         config: &ureq::config::Config,
         timeout: NextTimeout,
     ) -> Result<ResolvedSocketAddrs, ureq::Error> {
+        // The person's proxy, which is on no allowlist; the service's name goes to it.
+        if config.proxy().is_some_and(|proxy| proxy.uri() == uri) {
+            return self.inner.resolve(uri, config, timeout);
+        }
         let refuse = |r: Refused| ureq::Error::Other(Box::new(r));
         let scheme = uri.scheme_str().unwrap_or_default();
         let host = uri.host().unwrap_or_default();
@@ -163,17 +176,22 @@ impl Resolver for CheckedResolver {
         })?;
         let found = self.inner.resolve(uri, config, timeout)?;
         for address in found.iter() {
-            permitted(access, address.ip())
-                .map_err(|why| refuse(Refused::Address(format!("{host}: {why}"))))?;
+            if let Some(why) = refused(host, address.ip(), access == Access::UserServer) {
+                return Err(refuse(Refused::Address(why)));
+            }
         }
         Ok(found)
     }
 }
 
+/// Makes the client for a proxy, or for none.
+type MakeAgent = Box<dyn Fn(Option<ureq::Proxy>) -> ureq::Agent + Send + Sync>;
+
 /// The relay.
 pub struct Relay {
     config: Config,
-    agent: ureq::Agent,
+    agents: Agents<MakeAgent>,
+    proxies: Proxies,
     log: Log,
     connections: AtomicUsize,
 }
@@ -217,34 +235,36 @@ pub fn ascii_json(value: &serde_json::Value) -> String {
 impl Relay {
     /// A relay for `config`, writing its lines to `log`.
     pub fn new(config: Config, log: Log) -> Arc<Relay> {
-        let tls = ureq::tls::TlsConfig::builder()
-            .provider(ureq::tls::TlsProvider::Rustls)
-            .root_certs(ureq::tls::RootCerts::PlatformVerifier)
-            .unversioned_rustls_crypto_provider(Arc::new(rustls::crypto::ring::default_provider()))
-            .build();
-        let agent_config = ureq::Agent::config_builder()
-            .http_status_as_error(false)
-            // Each hop goes back to the page, which checks it against the plugin's allowlist.
-            .max_redirects(0)
-            // A proxy would resolve names itself, past the address checks.
-            .proxy(None)
-            .user_agent("Jellyfesh")
-            .tls_config(tls)
-            .max_response_header_size(64 * 1024)
-            .timeout_resolve(Some(Duration::from_secs(10)))
-            .timeout_connect(Some(Duration::from_secs(15)))
-            .timeout_send_request(Some(Duration::from_secs(30)))
-            .timeout_send_body(Some(Duration::from_secs(60)))
-            // A long poll (WeChat's sign-in) waits up to the plugin's 30 s.
-            .timeout_recv_response(Some(Duration::from_secs(35)))
-            .timeout_per_read(Some(Duration::from_secs(60)))
-            .build();
-        let resolver = CheckedResolver {
-            allow: Arc::new(config.allow.clone()),
-            inner: DefaultResolver::default(),
-        };
+        let allow = Arc::new(config.allow.clone());
+        let make: MakeAgent = Box::new(move |proxy| {
+            let agent_config = ureq::Agent::config_builder()
+                .http_status_as_error(false)
+                // Each hop goes back to the page, which checks it against the plugin's allowlist.
+                .max_redirects(0)
+                .proxy(proxy)
+                .user_agent("Jellyfesh")
+                .tls_config(jf_net::tls())
+                .max_response_header_size(64 * 1024)
+                .timeout_resolve(Some(Duration::from_secs(10)))
+                .timeout_connect(Some(Duration::from_secs(15)))
+                .timeout_send_request(Some(Duration::from_secs(30)))
+                .timeout_send_body(Some(Duration::from_secs(60)))
+                // A long poll (WeChat's sign-in) waits up to the plugin's 30 s.
+                .timeout_recv_response(Some(Duration::from_secs(35)))
+                .timeout_per_read(Some(Duration::from_secs(60)))
+                .build();
+            let resolver = CheckedResolver {
+                allow: Arc::clone(&allow),
+                inner: DefaultResolver::default(),
+            };
+            ureq::Agent::with_parts(agent_config, jf_net::connector(), resolver)
+        });
+        let proxies = Proxies::new();
+        proxies.set_choice(config.proxy.clone());
+        proxies.set_own_servers("--allow", config.allow.own_hosts());
         Arc::new(Relay {
-            agent: ureq::Agent::with_parts(agent_config, DefaultConnector::new(), resolver),
+            agents: Agents::new(make),
+            proxies,
             config,
             log,
             connections: AtomicUsize::new(0),
@@ -485,8 +505,12 @@ impl Relay {
             Ok(upstream) => upstream,
             Err(error) => return refusal(400, "request", &error.to_string()),
         };
+        let (agent, route) = match self.agents.for_url(&target, &self.proxies) {
+            Ok(found) => found,
+            Err(error) => return refusal(502, "upstream", &error.to_string()),
+        };
         let started = Instant::now();
-        let result = self.agent.run(upstream);
+        let result = agent.run(upstream);
         let elapsed = started.elapsed().as_millis();
         match result {
             Ok(answer) => {
@@ -519,7 +543,7 @@ impl Relay {
                     .body(body)
             }
             Err(error) => {
-                let (status, code, message) = describe_error(error);
+                let (status, code, message) = describe_error(error, &target, &route);
                 self.note(&format!("{method} {host} -> {code} ({elapsed} ms)"));
                 refusal(status, code, &message)
             }
@@ -531,28 +555,25 @@ fn origin_of(url: &Url) -> String {
     url.origin().ascii_serialization()
 }
 
-/// A failed exchange as an answer: status, `Jf-Relay-Error` and a message.
-fn describe_error(error: ureq::Error) -> (u16, &'static str, String) {
-    match error {
-        ureq::Error::Other(inner) => match inner.downcast::<Refused>() {
-            Ok(refused) => match *refused {
-                Refused::NotAllowed(m) => (403, "host", m),
-                Refused::Address(m) => (403, "address", m),
-            },
-            Err(other) => (502, "upstream", other.to_string()),
-        },
-        ureq::Error::Timeout(_) => (504, "timeout", "The service did not answer in time.".into()),
-        ureq::Error::HostNotFound => (
-            502,
-            "dns",
-            "The service's host name could not be resolved.".into(),
-        ),
-        ureq::Error::Io(e) if e.kind() == std::io::ErrorKind::TimedOut => {
-            (504, "timeout", "The service did not answer in time.".into())
+/// A failed exchange as an answer: status, `Jf-Relay-Error` and a message, in the words the apps'
+/// plugin host has for it (a sign-in sheet shows them after "Cannot reach …: ").
+fn describe_error(error: ureq::Error, url: &Url, route: &Route) -> (u16, &'static str, String) {
+    let (status, code) = match error {
+        ureq::Error::Other(inner) => {
+            return match inner.downcast::<Refused>() {
+                Ok(refused) => match *refused {
+                    Refused::NotAllowed(m) => (403, "host", m),
+                    Refused::Address(m) => (403, "address", m),
+                },
+                Err(other) => (502, "upstream", other.to_string()),
+            };
         }
-        ureq::Error::Io(e) => (502, "upstream", format!("Could not reach the service: {e}")),
-        other => (502, "upstream", format!("Could not reach the service: {other}")),
-    }
+        ureq::Error::Timeout(_) => (504, "timeout"),
+        ureq::Error::HostNotFound => (502, "dns"),
+        ureq::Error::Io(ref e) if e.kind() == std::io::ErrorKind::TimedOut => (504, "timeout"),
+        _ => (502, "upstream"),
+    };
+    (status, code, explain(&error, url, route))
 }
 
 #[cfg(test)]

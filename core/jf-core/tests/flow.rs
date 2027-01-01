@@ -172,6 +172,67 @@ fn lyrics_and_theme_follow_the_current_track() {
     assert!(theme.backdrop_dark.as_ref().is_some_and(|p| p.is_file()));
 }
 
+/// Estimate the Words (ADR-0059 §4): lyrics with times for lines only get words while it is on, tried or
+/// saved, and are as they were found when it is off again.
+#[test]
+fn estimated_words_come_and_go_with_their_setting() {
+    let dir = tempfile::tempdir().unwrap();
+    let album = dir.path().join("album");
+    std::fs::create_dir_all(&album).unwrap();
+    let music = files(&album, &[("01 Tone.wav", 440.0)], 30.0);
+    // Original test lines, not from any song.
+    std::fs::write(
+        album.join("01 Tone.lrc"),
+        "[00:01.00]First test line\n[00:03.00]Second test line\n",
+    )
+    .unwrap();
+    let core = Core::start(config(dir.path(), OutputKind::Null { realtime: true }, false)).unwrap();
+    let rx = core.subscribe();
+    core.send(Command::PlayTracks {
+        tracks: vec![TrackRef::File(music[0].clone())],
+        start: 0,
+    });
+    let lyrics = |estimated: bool| {
+        let mut found = None;
+        wait_for(&rx, Duration::from_secs(20), |e| {
+            if let Event::Lyrics(l) = e
+                && l.estimated == estimated
+            {
+                found = Some(l.clone());
+            }
+            found.is_some()
+        });
+        found.unwrap()
+    };
+    let words = |l: &jf_core::LyricsSnapshot| l.timeline.as_ref().unwrap().word_starts.len();
+    let as_found = lyrics(false);
+    assert_eq!(words(&as_found), 0);
+
+    let on = jf_core::Settings {
+        word_estimate: true,
+        ..(*core.snapshot().settings).clone()
+    };
+    core.send(Command::TrySettings { settings: on.clone() });
+    let tried = lyrics(true);
+    let doc = tried.doc.as_ref().unwrap();
+    assert_eq!((words(&tried), doc.lines[1].words.len()), (6, 3));
+    assert_eq!(doc.lines[1].text, "Second test line");
+    assert!(
+        tried
+            .timeline
+            .as_ref()
+            .unwrap()
+            .word_held
+            .iter()
+            .all(|held| !held)
+    );
+    core.send(Command::UndoTrial);
+    assert_eq!(*lyrics(false), *as_found);
+
+    core.send(Command::SetSettings { settings: on });
+    assert_eq!(*lyrics(true), *tried);
+}
+
 #[test]
 fn next_previous_and_jump() {
     let dir = tempfile::tempdir().unwrap();

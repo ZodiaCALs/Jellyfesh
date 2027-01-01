@@ -219,6 +219,11 @@ pub enum Command {
     SetSettings {
         settings: Settings,
     },
+    /// The password of the Proxy setting's name, for the proxy it names now; blank forgets it. It
+    /// goes to the keystore, never into the settings (`ProxySettings.has_password`).
+    SetProxyPassword {
+        password: String,
+    },
     SetMuted {
         muted: bool,
     },
@@ -801,12 +806,16 @@ pub enum BackdropStyle {
     Misty,
 }
 
-/// The size of lyrics on Now Playing.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, uniffi::Enum)]
-pub enum LyricsSize {
-    Small,
-    Medium,
-    Large,
+/// How much the app moves (Settings › Appearance › Animations; ADR-0056).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize, uniffi::Enum)]
+pub enum Animations {
+    /// Springs, and lists that come in one after another.
+    #[default]
+    Lively,
+    /// Short, soft movements.
+    Calm,
+    /// Every change shows at once.
+    Off,
 }
 
 /// How lyrics lines line up on Now Playing.
@@ -841,7 +850,11 @@ pub struct Settings {
     /// How see-through glass is, from 0 (solid) to 1 (clearest); 0.5 keeps the tokens' own
     /// alphas. Apply it with the glass-alpha function (`tests/contract/glass-alpha.json`).
     pub transparency: f32,
-    pub lyrics_size: LyricsSize,
+    /// Lyrics Size (ADR-0059): Now Playing's line, translation and romanization sizes multiply
+    /// by it. 0.6 to 2.0 in steps of 0.05; 1 by default.
+    #[uniffi(default = 1.0)]
+    #[serde(default = "one")]
+    pub lyrics_scale: f32,
     pub lyrics_align: LyricsAlign,
     pub show_translation: bool,
     pub show_romanization: bool,
@@ -939,6 +952,84 @@ pub struct Settings {
     #[uniffi(default = true)]
     #[serde(default = "yes")]
     pub lyrics_gradual: bool,
+    /// The lyrics' font (ADR-0059): `system`, `rounded`, `serif`, `mono` or a family on the device;
+    /// none is the app's own. Draw `LookSnapshot.lyrics_typeface` and `lyrics_font_family`.
+    #[uniffi(default = None)]
+    #[serde(default)]
+    pub lyrics_font: Option<String>,
+    /// How heavy the lyrics are (Jellyfesh Pro); none leaves it to the look. Draw
+    /// `LookSnapshot.lyrics_weight`.
+    #[uniffi(default = None)]
+    #[serde(default)]
+    pub lyrics_weight: Option<LyricsWeight>,
+    /// The colour of the words already sung (Jellyfesh Pro); none leaves it to the look. Draw
+    /// `LookSnapshot.lyrics_highlight`.
+    #[uniffi(default = None)]
+    #[serde(default)]
+    pub lyrics_colour: Option<LyricsHighlight>,
+    /// Word by Word (ADR-0059): a word lights as it is sung, where the lyrics have times for
+    /// words; off, the whole line lights when it begins. On by default.
+    #[uniffi(default = true)]
+    #[serde(default = "yes")]
+    pub word_by_word: bool,
+    /// Words Rise: with Word by Word, a word goes up a little as it is sung. On by default.
+    #[uniffi(default = true)]
+    #[serde(default = "yes")]
+    pub word_rise: bool,
+    /// Long Notes Grow: with Word by Word, a word that is held (`LyricTimeline.word_held`) swells
+    /// letter by letter. On by default.
+    #[uniffi(default = true)]
+    #[serde(default = "yes")]
+    pub word_grow: bool,
+    /// Estimate the Words: lyrics with times for lines only get words spread over each line
+    /// (`LyricsSnapshot.estimated`). Off by default.
+    #[uniffi(default = false)]
+    #[serde(default)]
+    pub word_estimate: bool,
+    /// Animations (ADR-0056). Lively by default. Keep a copy beside that of `opening_animation`,
+    /// which does not play while this is Off.
+    #[serde(default)]
+    pub animations: Animations,
+    /// Proxy (Settings › Sources; docs/proxy.md): how everything Jellyfesh fetches reaches the
+    /// internet. The core always sends it; settings sent back without it leave it as it is.
+    #[uniffi(default = None)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub proxy: Option<ProxySettings>,
+}
+
+/// Which proxy Jellyfesh goes through (`Settings.proxy`), for sources, streams, covers, downloads,
+/// models, the update check and Jellyfesh Pro alike. An address on the local network never goes
+/// through one.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, uniffi::Record)]
+pub struct ProxySettings {
+    #[serde(default)]
+    pub mode: ProxyMode,
+    /// With `Custom`: `http://…`, `https://…` or `socks5://…` (`127.0.0.1:7890` alone is an HTTP
+    /// proxy). `proxy_address_ok` says whether it is one. While it is blank the system's proxies
+    /// count; while it is no address, nothing that needs the proxy goes out.
+    #[uniffi(default = "")]
+    #[serde(default)]
+    pub address: String,
+    /// The name the proxy wants; blank when it wants none. A name and password written in the
+    /// address move here and to the keystore.
+    #[uniffi(default = "")]
+    #[serde(default)]
+    pub name: String,
+    /// Whether the keystore has a password for this name and address (`SetProxyPassword`): the
+    /// core's to say, whatever `SetSettings` sends.
+    #[uniffi(default = false)]
+    #[serde(default)]
+    pub has_password: bool,
+}
+
+/// Where the proxy comes from: the system, address by address (by default); none at all; or
+/// `ProxySettings.address`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize, uniffi::Enum)]
+pub enum ProxyMode {
+    #[default]
+    System,
+    None,
+    Custom,
 }
 
 /// Where the places are in a wide window (ADR-0050): the panel at the side, a bar at the top with
@@ -1086,6 +1177,10 @@ pub enum PanelMaterial {
 
 fn yes() -> bool {
     true
+}
+
+fn one() -> f32 {
+    1.0
 }
 
 /// The streaming level asked of sources (ADR-0026 §1).
@@ -2545,6 +2640,11 @@ pub struct LyricTimeline {
     pub word_starts: Vec<u32>,
     /// Word ends, never before the word's start.
     pub word_ends: Vec<u32>,
+    /// Whether the word is a long note (ADR-0059): held for 900 ms or more and short enough to
+    /// swell letter by letter while it is sung.
+    #[serde(default)]
+    #[uniffi(default = [])]
+    pub word_held: Vec<bool>,
     /// What each line is to the views, by its index.
     #[serde(default)]
     #[uniffi(default = [])]
@@ -2585,6 +2685,11 @@ pub struct LyricsSnapshot {
     /// Flat arrays for the per-frame cursor lookup.
     pub timeline: Option<LyricTimeline>,
     pub source: Option<LyricsSource>,
+    /// The words' times are a guess (`Settings.word_estimate`; ADR-0059): the lyrics have times
+    /// for lines only, and Now Playing › Info still says so.
+    #[uniffi(default = false)]
+    #[serde(default)]
+    pub estimated: bool,
 }
 
 // ---- theme --------------------------------------------------------------------------------------
@@ -2908,7 +3013,7 @@ pub enum TrialChange {
     Backdrop,
     /// `Settings.fluid_motion` (Pro with Fluid).
     FluidMotion,
-    /// `Settings.lyrics_size`.
+    /// `Settings.lyrics_scale`.
     LyricsSize,
     /// `Settings.lyrics_align`.
     LyricsAlign,
@@ -2920,6 +3025,14 @@ pub enum TrialChange {
     LyricsBar,
     /// `Settings.lyrics_gradual`.
     LyricsGradual,
+    /// `Settings.lyrics_font`.
+    LyricsFont,
+    /// `Settings.lyrics_weight` (Pro when one is chosen).
+    LyricsWeight,
+    /// `Settings.lyrics_colour` (Pro when one is chosen).
+    LyricsColour,
+    /// `Settings.word_by_word`, `word_rise`, `word_grow` and `word_estimate`.
+    WordByWord,
     /// `Settings.navigation`.
     Navigation,
     /// `Settings.home_layout`.
@@ -3631,6 +3744,18 @@ pub struct LookSnapshot {
     #[uniffi(default = [])]
     #[serde(default)]
     pub shortcuts: Vec<Shortcut>,
+    /// The lyrics' typeface (ADR-0059): what `Settings.lyrics_font` names, else the interface's.
+    /// For everyone, Pro or not.
+    #[serde(default = "system_typeface")]
+    pub lyrics_typeface: Typeface,
+    /// The lyrics' font family, the same way; none draws `lyrics_typeface`.
+    #[uniffi(default = None)]
+    #[serde(default)]
+    pub lyrics_font_family: Option<String>,
+}
+
+fn system_typeface() -> Typeface {
+    Typeface::System
 }
 
 fn standard_recipe() -> GlassRecipe {

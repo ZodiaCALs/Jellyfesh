@@ -232,10 +232,13 @@ pub(crate) fn spawn(
 /// Reads and verifies the list: a plain GET of a public file, carrying no
 /// code and no identifier.
 fn read_list(url: &str, keys: &[PublicKey]) -> Result<List, check::Problem> {
-    let mut response = crate::sources::http_agent().get(url).call().map_err(|e| {
-        tracing::info!(%e, "could not reach the Pro code list");
-        check::Problem::Offline
-    })?;
+    let mut response = url::Url::parse(url)
+        .map_err(|e| e.to_string())
+        .and_then(|url| crate::sources::http_get(&url, &[]))
+        .map_err(|e| {
+            tracing::info!(%e, "could not reach the Pro code list");
+            check::Problem::Offline
+        })?;
     let status = response.status().as_u16();
     if !(200..300).contains(&status) {
         tracing::info!(status, "the Pro code list answered without the list");
@@ -266,10 +269,9 @@ fn ask_server(ask: &ServerAsk, device: &pro_server::Device) -> Result<Answer, ch
     let nonce = pro_server::new_nonce();
     let body = pro_server::request_body(&ask.hash, &ask.proof, &ask.device_id, &nonce, device);
     let url = pro_server::endpoint(&ask.server.url, ask.kind);
-    let mut response = crate::sources::http_agent()
-        .post(&url)
-        .header("content-type", "application/json")
-        .send(body.as_bytes())
+    let mut response = url::Url::parse(&url)
+        .map_err(|e| e.to_string())
+        .and_then(|url| crate::sources::http_post_json(&url, body.as_bytes()))
         .map_err(|e| {
             tracing::info!(%e, "could not reach the Pro server");
             check::Problem::Offline

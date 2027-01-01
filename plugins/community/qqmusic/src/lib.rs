@@ -37,6 +37,8 @@ mod items;
 mod login;
 mod lyrics;
 mod model;
+mod qq;
+mod qr;
 mod settings;
 mod sign;
 mod stream;

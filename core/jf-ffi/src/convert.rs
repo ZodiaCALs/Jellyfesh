@@ -303,6 +303,7 @@ mirror_enum!(CoreCommand => Command {
     PlayCollection { collection, start, shuffle },
     EnqueueCollection { collection, play_next },
     SetSettings { settings },
+    SetProxyPassword { password },
     SetMuted { muted },
     SetCrossfade { crossfade },
     SetOutputDevice { name },
@@ -508,11 +509,29 @@ mirror_enum!(CoreBackdropStyle => BackdropStyle { Artwork, Misty });
 use jf::HueSource as CoreHueSource;
 mirror_enum!(CoreHueSource => HueSource { Artwork, Fixed { hue } });
 
-use jf::LyricsSize as CoreLyricsSize;
-mirror_enum!(CoreLyricsSize => LyricsSize { Small, Medium, Large });
+use jf::Animations as CoreAnimations;
+mirror_enum!(CoreAnimations => Animations { Lively, Calm, Off });
 
 use jf::LyricsAlign as CoreLyricsAlign;
 mirror_enum!(CoreLyricsAlign => LyricsAlign { Start, Center });
+
+use jf::ProxyMode as CoreProxyMode;
+mirror_enum!(CoreProxyMode => ProxyMode { System, None, Custom });
+mirror_struct!(jf::ProxySettings => ProxySettings { mode, address, name, has_password });
+
+/// The core always has the setting; an app that does not know it sends none, which
+/// `JellyfeshCore::send` fills in before this reads it.
+impl Conv<Option<ProxySettings>> for jf::ProxySettings {
+    fn conv(self) -> Option<ProxySettings> {
+        Some(self.into())
+    }
+}
+
+impl Conv<jf::ProxySettings> for Option<ProxySettings> {
+    fn conv(self) -> jf::ProxySettings {
+        self.map(Into::into).unwrap_or_default()
+    }
+}
 
 mirror_struct!(jf::Settings => Settings {
     appearance,
@@ -521,7 +540,7 @@ mirror_struct!(jf::Settings => Settings {
     hue_source,
     reduce_effects,
     transparency,
-    lyrics_size,
+    lyrics_scale,
     lyrics_align,
     show_translation,
     show_romanization,
@@ -551,6 +570,15 @@ mirror_struct!(jf::Settings => Settings {
     navigation,
     home_layout,
     lyrics_gradual,
+    lyrics_font,
+    lyrics_weight,
+    lyrics_colour,
+    word_by_word,
+    word_rise,
+    word_grow,
+    word_estimate,
+    animations,
+    proxy,
 });
 
 use jf::Navigation as CoreNavigation;
@@ -1205,6 +1233,7 @@ mirror_struct!(jf::LyricTimeline => LyricTimeline {
     word_offsets,
     word_starts,
     word_ends,
+    word_held,
     line_kinds,
     place_starts,
     place_lines,
@@ -1234,7 +1263,7 @@ impl From<LyricsSource> for jf::LyricsSource {
 }
 conv_via_from!(jf::LyricsSource => LyricsSource);
 
-mirror_struct!(jf::LyricsSnapshot => LyricsSnapshot { uid, doc, timeline, source });
+mirror_struct!(jf::LyricsSnapshot => LyricsSnapshot { uid, doc, timeline, source, estimated });
 
 // ---- theme --------------------------------------------------------------------------------------
 
@@ -1526,6 +1555,8 @@ mirror_struct!(jf::LookSnapshot => LookSnapshot {
     vinyl,
     mini_window,
     shortcuts,
+    lyrics_typeface,
+    lyrics_font_family,
 });
 
 use jf::ProSource as CoreProSource;
@@ -1730,6 +1761,10 @@ mirror_enum!(CoreTrialChange => TrialChange {
     Romanization,
     LyricsBar,
     LyricsGradual,
+    LyricsFont,
+    LyricsWeight,
+    LyricsColour,
+    WordByWord,
     Navigation,
     HomeLayout,
     Plugin,

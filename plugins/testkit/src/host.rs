@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
+use jf_net::{Proxies, ProxyChoice};
 use jf_plugin_build::Build;
 use jf_plugin_host::package::{ICON, PackageBuilder};
 use jf_plugin_host::trust::{TrustList, test_key_seed};
@@ -303,9 +304,13 @@ impl Env {
             }),
             allow_community: false,
         };
+        // No proxy, whatever the machine running the tests has.
+        let proxies = Arc::new(Proxies::with_resolver(resolver.clone()));
+        proxies.set_choice(ProxyChoice::None);
         let options = HostOptions {
             trust: TrustList::builtin().with_test_key(),
             resolver,
+            proxies,
             limits: Limits::default(),
             ..HostOptions::default()
         };

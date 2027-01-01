@@ -1,0 +1,30 @@
+[package]
+name = "jf-net"
+description = "How everything that fetches reaches the network: the proxy an address gets, the certificates that count, and what a failed connection means in words."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+crossbeam-channel.workspace = true
+parking_lot.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+url.workspace = true
+# HTTP and SOCKS proxies (`socks-proxy` adds no dependency), and the operating system's own
+# certificate check; Android has none ureq can reach without Kotlin, see `certificates`.
+ureq = { workspace = true, features = ["socks-proxy", "platform-verifier"] }
+rustls = { workspace = true, features = ["logging"] }
+
+[features]
+# A proxy on this device for the tests of this crate and of those that fetch through it.
+test-support = []
+
+[dev-dependencies]
+jf-net = { path = ".", features = ["test-support"] }
+tempfile.workspace = true

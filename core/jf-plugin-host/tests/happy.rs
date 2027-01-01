@@ -439,6 +439,29 @@ fn cookie_import_login() {
     assert_eq!(titles(&env.host, ECHO, "do:cookies"), vec!["session=abc123"]);
     // The jar on disk is encrypted.
     assert!(files_containing(env.dir.path(), "abc123").is_empty());
+
+    // The value alone does too, as a browser's own page of cookies copies it.
+    let flow = env.host.begin_auth(ECHO, AuthKind::CookieImport).unwrap();
+    assert!(matches!(next(&flow), AuthStep::AskFields { .. }));
+    flow.submit(fields(&[("cookie", "abc123-alone")]));
+    assert!(matches!(next(&flow), AuthStep::Done { .. }));
+    assert_eq!(
+        titles(&env.host, ECHO, "do:cookies"),
+        vec!["session=abc123-alone"]
+    );
+
+    // Another site's cookie signs nobody in, and says what was wanted.
+    let flow = env.host.begin_auth(ECHO, AuthKind::CookieImport).unwrap();
+    assert!(matches!(next(&flow), AuthStep::AskFields { .. }));
+    flow.submit(fields(&[("cookie", "tracking=zzz")]));
+    match next(&flow) {
+        AuthStep::Failed { message } => assert!(message.contains("no session cookie"), "{message}"),
+        other => panic!("expected a refusal, got {other:?}"),
+    }
+    assert_eq!(
+        titles(&env.host, ECHO, "do:cookies"),
+        vec!["session=abc123-alone"]
+    );
 }
 
 #[test]

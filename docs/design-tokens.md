@@ -12,7 +12,8 @@ the Jellyfesh groups `brand`, `type-roles`, `lyrics`, `artwork`, `backdrop`,
 `edge-blur`, `glass-budget`, `player`, `panel` (the settings panel's 90%
 frosted fill, Misty 1.2 MAT-05), and from v0.1.1 `glass-styles` and
 `fluid-backdrop` (ADR-0039), `vinyl` (Now Playing's vinyl record,
-ADR-0038) and `switching` (how long switches take, ADR-0045), and from v0.1.2
+ADR-0038) and `switching` (how long switches take, ADR-0045), from v0.2.0
+`movement` (ADR-0056), and from v0.1.2
 `opening` (the opening animation, ADR-0047) and `mini-window` (the mini
 player's window at the screen's edge, ADR-0049). Later additions were made in
 the token file itself, so re-running the import needs them carried over by
@@ -60,6 +61,7 @@ same conversion as the Misty packages) and sends sRGB to every UI.
 | Vinyl | Now Playing's vinyl record (v0.1.1, ADR-0038): one turn every 10 s (`vinyl.turn`, 6 rpm), the cover label 42% of the disc (`vinyl.label`), a 3% spindle hole, grooves every 1.2% of the diameter in white at 7%, on a #141416 disc in both appearances |
 | Player | Mini-player 64 pt (72 dp Android), track rows 52 pt, scrubber track 4, thumb 14 with a 44 pt hit area; Now Playing opens with Misty's Deeper (240 ms from v0.1.1, was 320), closes with Back (200 ms, was 300) |
 | Switching (v0.1.1, ADR-0045) | Quicker than the Misty durations they replace, on the same curves: a page in 180 ms (dur-2 was 240), back 120 ms (dur-1), Now Playing 240 ms open and 200 ms close, a cover's or the artwork's morph 240 ms (dur-3 was 380), sheets and popovers 180 ms, panes 120 ms, a web list's cascade 8 rows 16 ms apart. Under Reduce Motion each is a fade of at most dur-1 |
+| Movement (v0.2.0, ADR-0056) | What **Lively** adds to the switching lengths, which are **Calm**'s. Two springs: 340 ms with a bounce of 0.16 for what travels, 260 ms with 0.34 for small things; a fade in of 140 ms and out of 90. A place comes 24 px, a section 32 px from its side (8 in Calm), a list's first 14 rows 24 ms apart rising 16 px; a press to 95 % (98), a cover pointed at up 4 px and to 102 % (2 px), a heart to 130 %; a sheet from 92 %, Now Playing's parts 40 ms apart, the next song 72 px. `ui.md`, "Movement", says what each is for |
 | Glass styles (v0.1.1, ADR-0039) | Recipes over the grades: tint alpha ×, blur ×, saturation, and for three of them a tint of their own. Standard 1 · 1 · 175% (Misty); Clear 0.55 · 0.5 · 150%; Frosted 1.15 · 1.6 · 120%; Smoked 1.1 · 1.15 · 80% with `smoke` (L 0.66 light, 0.13 dark); Milky 1.45 · 1.25 · 110% with `milk` (L 0.985, 0.34); Deep 0.95 · 1.8 · 230% with `deep` (L 0.965 C 0.035, 0.25 C 0.065, the theme's hue) |
 | Fluid backdrop (v0.1.1, ADR-0039) | Calm 56 s a round, travelling 6% of the window's longer side; Flowing 28 s, 11%; Lively 13 s, 16%. Glows keep the backdrop's lightness bands, with chroma at most 0.09 (light) or 0.13 (dark) |
 | Opening animation (v0.1.2, ADR-0047) | `opening`: 1.5 s in all: the tile 280 ms, the half disc from 120 ms, the inner arc from 220, the outer from 320, the tentacles from 460 a pair every 50, the name from 640, one stroke of the bell from 820, gone from 1,240 in 260; a skip is a fade of 140 ms; under Reduce Motion a fade in, and out from 800 ms. With them the icon's drawing on its canvas of 1024 and the ten palettes of the app icon |

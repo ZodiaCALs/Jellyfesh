@@ -105,10 +105,9 @@ pub(crate) fn current_version() -> semver::Version {
 
 /// Asks `url` for the releases.
 fn fetch(url: &str) -> Result<Vec<u8>, String> {
-    let mut response = crate::sources::http_agent()
-        .get(url)
-        .header("accept", "application/vnd.github+json")
-        .call()
+    let mut response = url::Url::parse(url)
+        .map_err(|e| e.to_string())
+        .and_then(|url| crate::sources::http_get(&url, &[("accept", "application/vnd.github+json")]))
         .map_err(|e| format!("could not reach the release list: {e}"))?;
     let status = response.status().as_u16();
     if !(200..300).contains(&status) {

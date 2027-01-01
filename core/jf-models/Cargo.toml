@@ -15,10 +15,9 @@ thiserror.workspace = true
 tracing.workspace = true
 sha1.workspace = true
 sha2.workspace = true
-# Model downloads: ureq over rustls with ring and the operating system's roots, as in jf-engine.
+# Model downloads: ureq over the proxy and certificates everything else uses.
+jf-net.workspace = true
 ureq.workspace = true
-rustls.workspace = true
-rustls-native-certs.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

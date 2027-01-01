@@ -125,6 +125,24 @@ public sealed record CrossfadeSettings(bool Enabled, uint DurationMs, bool Album
     public static CrossfadeSettings Default { get; } = new(false, 6_000, true);
 }
 
+/// <summary>Where the proxy comes from (docs/proxy.md): the system, address by address; none at all; or <see cref="ProxySettings.Address"/>.</summary>
+public enum ProxyMode
+{
+    System,
+    None,
+    Custom,
+}
+
+/// <summary>Which proxy everything Jellyfesh fetches goes through; an address on the local network never does.</summary>
+/// <param name="Address">With Custom: http://, https:// or socks5://; while it is blank the system's proxies count.</param>
+/// <param name="Name">The name the proxy wants, blank when it wants none.</param>
+/// <param name="HasPassword">The keystore has its password (<see cref="CoreCommand.SetProxyPassword"/>): the core's to say.</param>
+public sealed record ProxySettings(
+    ProxyMode Mode = ProxyMode.System,
+    string Address = "",
+    string Name = "",
+    bool HasPassword = false);
+
 /// <summary>
 /// The core's <c>Settings</c> slice. The core stores it and applies playback, library and source
 /// settings; the shell applies the appearance ones, the lyrics bar and Desktop Lyrics among them.
@@ -148,6 +166,7 @@ public sealed record CrossfadeSettings(bool Enabled, uint DurationMs, bool Album
 /// <param name="Navigation">Settings › Appearance › Layout › Navigation (ADR-0050).</param>
 /// <param name="HomeLayout">Settings › Appearance › Layout › Home (ADR-0050).</param>
 /// <param name="LyricsGradual">Settings › Appearance › Lyrics › Gradual Change (ADR-0051).</param>
+/// <param name="Proxy">Settings › Sources › Proxy (docs/proxy.md). The core always sends it; null (a record built without it) leaves the core's as it is.</param>
 public sealed record AppSettings(
     AppearancePreference Appearance,
     BackdropStyle Style,
@@ -184,7 +203,8 @@ public sealed record AppSettings(
     bool OpeningAnimation = true,
     Navigation Navigation = Navigation.Sidebar,
     HomeLayout HomeLayout = HomeLayout.Shelves,
-    bool LyricsGradual = true)
+    bool LyricsGradual = true,
+    ProxySettings? Proxy = null)
 {
     /// <summary>How see-through glass is by default: the tokens' own alphas (0 solid … 1 clearest).</summary>
     public const float DefaultTransparency = 0.5f;

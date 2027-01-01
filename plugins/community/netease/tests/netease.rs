@@ -16,9 +16,10 @@ use jf_community_testsupport::{
     Env, component, fetch, final_step, install_community, item, kinds, login, next_page, next_step, page,
     production_files, recv, with_mock,
 };
+use jf_plugin_host::manifest::CookieUrl;
 use jf_plugin_host::{
-    AuthKind, AuthStep, CallError, Capability, DownloadQuality, HostError, Item, ItemKind, LibraryStorage,
-    LyricFormat, PluginError, Quality, SecretStore, SignatureStatus, UnplayableReason,
+    AuthKind, AuthStep, CallError, Capability, DownloadQuality, FieldValue, HostError, Item, ItemKind,
+    LibraryStorage, LyricFormat, PluginError, Quality, SecretStore, SignatureStatus, UnplayableReason,
 };
 use mock::{AUDIO, Mock, PICTURE};
 use serde_json::json;
@@ -86,6 +87,12 @@ fn service_text(result: Result<impl std::fmt::Debug, CallError>) -> String {
     }
 }
 
+/// Everything the plugin tells people is there in every language (plugin API 1.8).
+#[test]
+fn what_it_says_is_in_every_language() {
+    jf_community_testsupport::check_words(dir(), &[]);
+}
+
 #[test]
 fn installs_only_as_a_community_plugin() {
     let env = Env::new();
@@ -106,7 +113,7 @@ fn installs_only_as_a_community_plugin() {
     assert!(!info.official);
     assert_eq!(info.signature, SignatureStatus::Unsigned);
     assert!(!info.enabled, "community plugins start turned off");
-    assert_eq!(info.auth_kinds, vec![AuthKind::Qr]);
+    assert_eq!(info.auth_kinds, vec![AuthKind::Qr, AuthKind::CookieImport]);
     assert_eq!(info.capabilities.len(), 12);
     for capability in [
         Capability::Discover,
@@ -161,12 +168,18 @@ fn installs_only_as_a_community_plugin() {
 }
 
 #[test]
-fn the_published_allowlist_is_two_hosts() {
+fn the_published_allowlist_is_netease_alone() {
     let manifest = jf_plugin_host::manifest::parse(&production_files(dir()).manifest).unwrap();
-    assert_eq!(manifest.allow.len(), 2);
+    assert_eq!(manifest.allow.len(), 3);
     assert!(manifest.allow[0].matches_fixed("music.163.com", 443));
-    assert!(manifest.allow[1].matches_fixed("m701.music.126.net", 443));
-    assert!(manifest.allow[1].matches_fixed("p1.music.126.net", 443));
+    // The page of NetEase's own check, which only the browser opens.
+    assert!(manifest.allow[1].matches_fixed("st.music.163.com", 443));
+    assert!(manifest.allow[2].matches_fixed("m701.music.126.net", 443));
+    assert!(manifest.allow[2].matches_fixed("p1.music.126.net", 443));
+    // Of everything pasted, one cookie is read, for one site.
+    let import = manifest.cookie_import.as_ref().unwrap();
+    assert_eq!(import.names, ["MUSIC_U"]);
+    assert!(matches!(&import.url, CookieUrl::Fixed(url) if url.as_str() == "https://music.163.com/"));
     assert!(
         !manifest
             .allow
@@ -413,8 +426,33 @@ fn three_dropped_polls_in_a_row_end_the_sign_in() {
     assert!(stored_session(&env).is_none());
 }
 
+/// Some networks, and ad blockers in them, answer a service's name with an
+/// address that is none. The sign-in says so, in the person's language.
 #[test]
-fn netease_security_check_ends_the_sign_in_in_words() {
+fn a_network_that_blocks_netease_is_named() {
+    let env = Env::with_names(&[("music.163.com", "0.0.0.0")]);
+    env.host.set_allow_community(true);
+    install_community(&env, &production_files(dir()), component(dir(), PACKAGE, &[])).unwrap();
+    for (language, says) in [
+        (
+            "en-GB",
+            "Cannot reach NetEase Cloud Music: this network sends music.163.com to 0.0.0.0, which is nowhere; \
+             it, or an ad blocker in it, blocks music.163.com. Check the connection and start again.",
+        ),
+        (
+            "zh-Hans-CN",
+            "无法连接到网易云音乐：此网络把 music.163.com 指向了不存在的地址 0.0.0.0：网络或其中的广告拦截器屏蔽了 \
+             music.163.com。请检查网络连接，然后重新开始。",
+        ),
+    ] {
+        env.host.set_language(language);
+        let flow = login(&env.host, ID, AuthKind::Qr);
+        assert_eq!(final_step(&flow), AuthStep::Failed { message: says.into() });
+    }
+}
+
+#[test]
+fn netease_turning_the_code_away_names_the_other_way_to_sign_in() {
     let mock = Mock::with(|state| state.qr_script = vec![802, 8821]);
     let env = env_for(&mock);
     let flow = login(&env.host, ID, AuthKind::Qr);
@@ -423,18 +461,169 @@ fn netease_security_check_ends_the_sign_in_in_words() {
     let AuthStep::Failed { message } = next_step(&flow) else {
         panic!("expected the sign-in to end");
     };
-    assert!(message.contains("security check"), "{message}");
     assert!(
         message.contains("code 8821: 请切换其他登录方式或升级新版本再试"),
         "{message}"
     );
-    assert!(message.contains("start again"), "{message}");
+    assert!(message.contains("choose Paste Cookies"), "{message}");
     assert!(
         !message.contains("qa-yyy"),
         "no page the app cannot open: {message}"
     );
     assert!(stored_session(&env).is_none());
     assert_eq!(mock.calls("/nuser/account/get"), 0);
+}
+
+/// The next step's page to open in the browser.
+fn page_to_open(flow: &jf_plugin_host::AuthFlow) -> String {
+    match next_step(flow) {
+        AuthStep::OpenUrl { url } => url,
+        other => panic!("expected a page to open, got {other:?}"),
+    }
+}
+
+fn message_of(step: AuthStep) -> String {
+    match step {
+        AuthStep::Waiting { message } | AuthStep::Failed { message } => message,
+        other => panic!("expected a message, got {other:?}"),
+    }
+}
+
+#[test]
+fn neteases_own_check_opens_in_the_browser_once_and_the_sign_in_goes_on() {
+    // -462 twice (the second while the person is still at it), a dropped poll, then as usual.
+    let mock = Mock::with(|state| state.qr_script = vec![801, -462, -462, 0, 801, 802, 803]);
+    let env = env_for(&mock);
+    let flow = login(&env.host, ID, AuthKind::Qr);
+    let AuthStep::ShowQr { data: shown, .. } = next_step(&flow) else {
+        panic!("expected a QR code");
+    };
+    assert!(matches!(next_step(&flow), AuthStep::ShowQr { .. }));
+    let page = page_to_open(&flow);
+    assert!(
+        page.ends_with("/st.music.163.com/encrypt-pages?params=mock-0123456789"),
+        "{page}"
+    );
+    for _ in 0..2 {
+        let message = message_of(next_step(&flow));
+        assert!(message.contains("the page in your browser"), "{message}");
+    }
+    // Done: the same code is on screen again.
+    match next_step(&flow) {
+        AuthStep::ShowQr { data, .. } => assert_eq!(data, shown),
+        other => panic!("expected the QR code again, got {other:?}"),
+    }
+    assert!(message_of(next_step(&flow)).contains("Confirm"));
+    assert!(matches!(next_step(&flow), AuthStep::Done { .. }));
+    // The page is the person's: the plugin never asks for it.
+    assert!(
+        mock.server
+            .requests()
+            .iter()
+            .all(|r| !r.path().contains("encrypt-pages"))
+    );
+    assert!(mock.violations().is_empty(), "{:?}", mock.violations());
+}
+
+#[test]
+fn neteases_own_check_may_come_before_the_code() {
+    let mock = Mock::with(|state| {
+        state.checks_first = 2;
+        state.qr_script = vec![803];
+    });
+    let env = env_for(&mock);
+    let flow = login(&env.host, ID, AuthKind::Qr);
+    page_to_open(&flow);
+    assert!(message_of(next_step(&flow)).contains("the page in your browser"));
+    let AuthStep::ShowQr { data, .. } = next_step(&flow) else {
+        panic!("expected a QR code");
+    };
+    assert!(data.contains("codekey=mock-unikey-1&"), "{data}");
+    assert!(matches!(next_step(&flow), AuthStep::Done { .. }));
+}
+
+#[test]
+fn what_netease_does_not_trust_is_said_with_what_helps() {
+    for (code, helps) in [
+        (-460, "Turn the VPN off"),
+        (10_004, "Open its app or music.163.com"),
+    ] {
+        let mock = Mock::with(|state| state.qr_script = vec![code]);
+        let env = env_for(&mock);
+        let flow = login(&env.host, ID, AuthKind::Qr);
+        assert!(matches!(next_step(&flow), AuthStep::ShowQr { .. }));
+        let message = message_of(next_step(&flow));
+        assert!(
+            message.contains(helps) && message.contains(&format!("(code {code})")),
+            "{message}"
+        );
+    }
+}
+
+/// Signs in with what the person pasted; returns the last step.
+fn paste(env: &Env, pasted: &str) -> AuthStep {
+    let flow = login(&env.host, ID, AuthKind::CookieImport);
+    let AuthStep::AskFields { fields } = next_step(&flow) else {
+        panic!("expected a form");
+    };
+    assert_eq!(fields.len(), 1);
+    assert!(fields[0].secret && fields[0].label.contains("MUSIC_U"));
+    assert!(fields[0].help.as_deref().unwrap().contains("music.163.com"));
+    flow.submit(vec![FieldValue {
+        name: fields[0].name.clone(),
+        value: pasted.into(),
+    }]);
+    final_step(&flow)
+}
+
+#[test]
+fn a_cookie_from_the_browser_signs_in() {
+    let mock = Mock::start();
+    let env = env_for(&mock);
+    let music_u = mock.browser_session();
+    // A row of the browser's table of cookies, and another cookie's beside it.
+    let step = paste(
+        &env,
+        &format!("NMTID\t1\t.music.163.com\nMUSIC_U\t{music_u}\t.music.163.com\t/"),
+    );
+    assert_eq!(
+        step,
+        AuthStep::Done {
+            account: "Mock Listener".into()
+        }
+    );
+    // No QR code was asked for, and the library is the account's.
+    assert_eq!(mock.calls("/login/qrcode/unikey"), 0);
+    let root = recv(env.host.browse(ID, None, page(10))).unwrap();
+    let liked = recv(env.host.browse(ID, Some(root.items[0].clone()), page(10))).unwrap();
+    assert!(!liked.items.is_empty());
+    for request in mock.decoded() {
+        assert!(
+            request.cookies.contains(&format!("MUSIC_U={music_u}")) && !request.cookies.contains("NMTID=1"),
+            "{}: {}",
+            request.endpoint,
+            request.cookies
+        );
+        assert_eq!(request.params["csrf_token"], "");
+    }
+    // The cookie lives in the host's encrypted jar alone, never in what the plugin keeps.
+    assert!(!stored_session(&env).unwrap().contains(&music_u));
+    assert!(env.files_containing(&music_u).is_empty());
+    assert!(mock.violations().is_empty(), "{:?}", mock.violations());
+
+    recv(env.host.logout(ID)).unwrap();
+    assert!(stored_session(&env).is_none());
+}
+
+#[test]
+fn a_cookie_that_signs_nobody_in_says_so() {
+    let mock = Mock::start();
+    let env = env_for(&mock);
+    let ended = message_of(paste(&env, "MUSIC_U=00ABCDEF00ABCDEF00ABCDEF"));
+    assert!(ended.contains("does not know this cookie"), "{ended}");
+    let other = message_of(paste(&env, "sessionid=00ABCDEF00ABCDEF"));
+    assert!(other.contains("no MUSIC_U cookie"), "{other}");
+    assert!(stored_session(&env).is_none());
 }
 
 #[test]
@@ -448,7 +637,7 @@ fn an_unknown_answer_ends_the_sign_in_with_netease_code_and_words() {
     };
     assert_eq!(
         message,
-        "NetEase Cloud Music stopped the sign-in: mock: QR code expired (code 8899)."
+        "NetEase Cloud Music stopped the sign-in (code 8899: mock: QR code expired)."
     );
 }
 
@@ -577,11 +766,52 @@ fn search_lists_every_kind_and_what_cannot_play() {
 }
 
 #[test]
-fn scrambled_search_results_are_an_error() {
+fn search_outside_mainland_china_asks_the_older_one() {
     let mock = Mock::with(|state| state.scrambled_search = true);
     let env = env_for(&mock);
+    let found = recv(env.host.search(ID, "mock", kinds(&[ItemKind::Track]), page(20))).unwrap();
+    assert_eq!(found.items.len(), 8);
+    let get = |id: &str| found.items.iter().find(|i| i.id == id).unwrap();
+    // As from the web player's own search: covers, names, and what the account may not play.
+    assert_eq!(
+        get("ncm:tr:1002").artist.as_deref(),
+        Some("Mock Artist, Guest Mock")
+    );
+    assert_eq!(get("ncm:tr:1001").album_id.as_deref(), Some("ncm:al:701"));
+    assert!(get("ncm:tr:1001").artwork.is_some());
+    assert_eq!(
+        get("ncm:tr:1003").unplayable.as_ref().unwrap().reason,
+        UnplayableReason::Paywall
+    );
+    // The scrambled one is asked once; from then on only the older one.
+    let all = recv(env.host.search(ID, "mock", kinds(&[]), page(20))).unwrap();
+    for kind in [
+        ItemKind::Artist,
+        ItemKind::Album,
+        ItemKind::Playlist,
+        ItemKind::Track,
+    ] {
+        assert!(all.items.iter().any(|i| i.kind == kind), "{kind:?}");
+    }
+    assert_eq!(mock.calls("/cloudsearch/get/web"), 1);
+    assert_eq!(mock.calls("/api/search/get"), 5);
+    // A song from another source is found with it too, picture included.
+    let mut foreign = item(ItemKind::Track, "elsewhere:1", &get("ncm:tr:1001").title);
+    foreign.artist = Some("Mock Artist".into());
+    let cover = recv(env.host.artwork(ID, foreign, 300)).unwrap();
+    assert!(cover.unwrap().url.contains("album-701.jpg"));
+    assert!(mock.violations().is_empty(), "{:?}", mock.violations());
+}
+
+#[test]
+fn search_results_scrambled_everywhere_are_an_error_in_words() {
+    let mock = Mock::with(|state| {
+        state.scrambled_search = true;
+        state.scrambled_older_search = true;
+    });
+    let env = env_for(&mock);
     let text = service_text(recv(env.host.search(ID, "mock", kinds(&[]), page(10))));
-    assert!(text.contains("scrambled"), "{text}");
+    assert!(text.contains("outside mainland China"), "{text}");
 }
 
 #[test]

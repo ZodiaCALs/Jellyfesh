@@ -2711,6 +2711,23 @@ pub fn lyric_timeline(doc: &str, end_ms: Option<u32>) -> Result<String, JsError>
     Ok(json(&lyrics::timeline_until(&doc, end_ms)))
 }
 
+/// Lyrics' `doc` with words estimated for its lines (Estimate the Words, ADR-0059 §4):
+/// `{doc, timeline}`, or `null` when there is nothing to estimate. Show it only
+/// for lyrics whose source allows synced ones.
+#[wasm_bindgen]
+pub fn estimated_lyrics(doc: &str, end_ms: Option<u32>) -> Result<String, JsError> {
+    let doc: jf_lyrics::LyricDoc = parse(doc, "doc")?;
+    Ok(json(&lyrics::estimated(&doc, end_ms)))
+}
+
+/// What Customize's stored settings had for the lyrics before v0.2.0 (ADR-0059
+/// §2): `{lyrics_weight, lyrics_colour}`, `null` where nothing was chosen.
+#[wasm_bindgen]
+pub fn lyrics_from_customize(stored: &str) -> Result<String, JsError> {
+    let stored: serde_json::Value = parse(stored, "settings")?;
+    Ok(json(&settings::lyrics_from_customize(&stored)))
+}
+
 /// `audio`, `lyrics` or `other`.
 #[wasm_bindgen]
 pub fn classify_file(name: &str, mime: &str) -> String {

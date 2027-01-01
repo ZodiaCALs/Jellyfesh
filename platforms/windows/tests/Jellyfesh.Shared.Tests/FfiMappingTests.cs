@@ -508,6 +508,7 @@ public class FfiMappingTests
         F.Command.Details d => new M.CoreCommand.Details(FfiMapping.ToModel(d.Item)),
         F.Command.Comments x => new M.CoreCommand.Comments(FfiMapping.ToModel(x.Item), x.Page),
         F.Command.SetNetworkState n => new M.CoreCommand.SetNetworkState(n.Online, n.Metered),
+        F.Command.SetProxyPassword p => new M.CoreCommand.SetProxyPassword(p.Password),
         F.Command.SearchMore m => new M.CoreCommand.SearchMore(m.Plugin, FfiMapping.ToModel(m.Kind), m.Cursor),
         F.Command.RefreshSourceLibrary r => new M.CoreCommand.RefreshSourceLibrary(r.Plugin),
         F.Command.SourceLibraryMore m => new M.CoreCommand.SourceLibraryMore(m.Plugin, FfiMapping.ToModel(m.Part), m.Cursor),
