@@ -12,6 +12,9 @@
 //!   SHA-1 (and SHA-256, once the catalogue has it) matched.
 //! * `ggml-base.bin.verified`: the file's size, modification time and
 //!   digests, so [`ModelStore::path`] hashes a file again only after it changed.
+//!
+//! [`Offer`] is what a person needs to know of a model to choose it, and
+//! [`Device`] says what the computer or phone runs.
 
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom, Write};
@@ -20,7 +23,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, UNIX_EPOCH};
 
+use serde::{Deserialize, Serialize};
 use sha2::Digest;
+
+mod device;
+
+pub use device::Device;
 
 /// What the store needs to know about a model in a catalogue.
 pub trait Model: Sync + 'static {
@@ -37,6 +45,51 @@ pub trait Model: Sync + 'static {
     /// The SHA-256 the catalogue gives, lowercase hex. A model with neither
     /// sum is never downloaded.
     fn sha256(&self) -> Option<&'static str>;
+}
+
+/// What a person needs to know of a model to choose it.
+pub trait Offer: Model {
+    /// The name shown to people ("Base"), the same in every language.
+    fn name(&self) -> &'static str;
+    /// What it is good at.
+    fn note(&self) -> Note;
+    /// The memory it takes while it works, at its most.
+    fn memory_bytes(&self) -> u64;
+    /// How many languages it understands.
+    fn languages(&self) -> u32;
+    /// The language it understands, a BCP 47 tag, when it is one alone.
+    fn language(&self) -> Option<&'static str> {
+        None
+    }
+}
+
+/// What a model is good at: the apps have a short line for each, in their
+/// languages (`docs/models.md`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Note {
+    /// The quickest, which misses many words.
+    Quickest,
+    /// Quick, for a phone or an older computer.
+    Quick,
+    /// Quick, for songs in English and no other language.
+    QuickEnglish,
+    /// More exact than the quick ones, and light enough for a phone.
+    Light,
+    /// A good balance of speed and exactness.
+    Balanced,
+    /// Exact, and slower.
+    Exact,
+    /// Nearly as exact as the largest, and much quicker.
+    ExactQuick,
+    /// The same at full precision: it takes more memory.
+    ExactFull,
+    /// The most exact in a third of the memory; slow.
+    MostExactLight,
+    /// The most exact, and the slowest.
+    MostExact,
+    /// Reads titles and lyrics, for moods and styles.
+    Texts,
 }
 
 /// Why a download did not finish.
@@ -170,6 +223,14 @@ impl<M: Model> ModelStore<M> {
         Ok(file)
     }
 
+    /// How much of the model `id` an interrupted download left, which the next
+    /// one continues and [`ModelStore::delete`] removes.
+    pub fn kept_bytes(&self, id: &str) -> u64 {
+        self.info(id)
+            .and_then(|model| fs::metadata(self.part_path(model)).ok())
+            .map_or(0, |part| part.len())
+    }
+
     /// Deletes the model `id`: its file, a partial download and the
     /// verification record. Deleting what is not there succeeds; a model
     /// downloading in this process is refused (cancel it first).
@@ -191,6 +252,11 @@ impl<M: Model> ModelStore<M> {
             }
         }
         Ok(())
+    }
+
+    /// The folder the models are kept in.
+    pub fn dir(&self) -> &Path {
+        &self.dir
     }
 
     /// The models this store offers.

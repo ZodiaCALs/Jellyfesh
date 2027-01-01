@@ -2717,6 +2717,7 @@ name = "jf-models"
 version = "0.1.2"
 dependencies = [
  "jf-net",
+ "serde",
  "sha1",
  "sha2 0.11.1",
  "tempfile",
