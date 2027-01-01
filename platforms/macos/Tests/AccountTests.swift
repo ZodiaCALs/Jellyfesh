@@ -1,6 +1,8 @@
 // v0.2.0: Jellyfesh Pro accounts in the app (ADR-0057; docs/accounts.md): what the sheets send and when they close, that a
 // device goes for this one in both forms, and what the app says of each state and each refusal. The rules are the core's.
 
+import AppKit
+import SwiftUI
 import XCTest
 @testable import Jellyfesh
 
@@ -188,9 +190,64 @@ final class AccountTests: XCTestCase {
         var bare = devices[0]
         bare.model = ""
         bare.os = ""
-        XCTAssertEqual(ProText.deviceName(bare), "windows")
+        XCTAssertEqual(ProText.deviceName(bare), "Windows")
         XCTAssertTrue(ProText.deviceUse(devices[0], now: ProText.date(AccountSample.now)).hasPrefix("Jellyfesh 0.2.0 · last used "))
         XCTAssertEqual(ProText.devices(AccountSample.account(), shown: 2), "Devices (2 of 3)")
         XCTAssertEqual(ProText.devices(AccountSample.account(limit: nil), shown: 2), "Devices")
+    }
+}
+
+/// The sheets in a window, as people meet them.
+@MainActor
+final class AccountSheetTests: XCTestCase {
+    private func show(_ view: some View, _ state: ProState) -> (NSWindow, AppModel, FakeCoreClient) {
+        let client = FakeCoreClient()
+        client.state.pro = state
+        let model = AppModel(client: client)
+        model.start()
+        let host = NSHostingView(rootView: view.frame(width: 700, height: 660).stores(model))
+        host.sizingOptions = []
+        let window = NSWindow(contentRect: CGRect(x: 60, y: 60, width: 700, height: 660), styleMask: [.titled],
+                              backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        window.makeKeyAndOrderFront(nil)
+        return (window, model, client)
+    }
+
+    private func close(_ window: NSWindow, _ model: AppModel) {
+        if let sheet = window.attachedSheet { window.endSheet(sheet) }
+        window.close()
+        model.shutdown()
+    }
+
+    func testTheCodeComesOnceSignInHasGone() async throws {
+        let (window, model, client) = show(Color.clear.proSheet(in: .main), AccountSample.state(nil))
+        defer { close(window, model) }
+        model.pro.startSignIn(in: .main)
+        let opened = await soon { window.attachedSheet != nil }
+        XCTAssertTrue(opened)
+        let signIn = window.attachedSheet
+        model.pro.enterCodeInstead()
+        let followed = await soon {
+            model.pro.codeEntryShown && window.attachedSheet != nil && window.attachedSheet !== signIn
+        }
+        XCTAssertTrue(followed)
+        XCTAssertFalse(client.sent.contains { if case .signInAccount = $0 { return true } else { return false } })
+    }
+
+    func testDeletingAsksForThePassword() async throws {
+        let (window, model, client) = show(YourAccountSheet(deleting: true), AccountSample.state(devices: AccountSample.devices))
+        defer { close(window, model) }
+        let asks = await soon { window.attachedSheet != nil }
+        XCTAssertTrue(asks)
+        let question = try XCTUnwrap(window.attachedSheet?.contentView)
+        let field = try XCTUnwrap(question.all(NSSecureTextField.self).first, "with the password")
+        XCTAssertTrue(question.window?.makeFirstResponder(field) == true)
+        (field.currentEditor() as? NSTextView)?.insertText("two two two", replacementRange: NSRange(location: 0, length: 0))
+        let button = try XCTUnwrap(question.all(NSButton.self).first { $0.title == "Delete Account" })
+        button.performClick(nil)
+        let sent = await soon { client.sent.contains(.deleteAccount(password: "two two two")) }
+        XCTAssertTrue(sent, "\(client.sent)")
     }
 }

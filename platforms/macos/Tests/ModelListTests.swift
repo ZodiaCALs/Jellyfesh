@@ -5,7 +5,7 @@ import XCTest
 @testable import Jellyfesh
 
 enum ModelSample {
-    private static func model(_ id: String, _ name: String, megabytes: UInt64, _ progress: SpeechModelProgress = .notDownloaded,
+    private static func model(_ id: String, _ name: String, megabytes: UInt64, _ progress: SpeechModelProgress,
                               _ strength: ModelStrength, memory: UInt64, language: String? = nil,
                               _ change: (inout ModelFacts) -> Void = { _ in }) -> SpeechModelInfo {
         var facts = ModelFacts(strength: strength, memoryBytes: memory * 1_000_000, languages: language == nil ? 99 : 1,

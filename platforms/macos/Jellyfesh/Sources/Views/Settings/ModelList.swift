@@ -102,23 +102,26 @@ private struct ModelRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: Tokens.Space.s3) {
-            Button(action: choose) {
-                HStack(alignment: .top, spacing: Tokens.Space.s3) {
-                    if marks {
+            if marks {
+                Button(action: choose) {
+                    HStack(alignment: .top, spacing: Tokens.Space.s3) {
                         RadioMark(on: model.facts.inUse)
                             // In the middle of the name's line.
                             .padding(.top, 1)
+                        words
                     }
-                    words
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(model.facts.inUse ? [.isButton, .isSelected] : .isButton)
+                .accessibilityValue(Text(verbatim: model.state ?? ""))
+            } else {
+                words
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityElement(children: .combine)
             }
-            .buttonStyle(.plain)
-            .disabled(!marks)
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(model.facts.inUse ? [.isButton, .isSelected] : .isButton)
-            .accessibilityValue(Text(verbatim: model.state ?? ""))
             controls
                 .buttonStyle(.pillSmall)
         }

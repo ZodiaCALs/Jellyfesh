@@ -98,7 +98,18 @@ extension ProText {
     /// "Mac14,2 · macOS 15.2": what is known of the device.
     static func deviceName(_ device: AccountDeviceInfo) -> String {
         let known = [device.model, device.os].filter { !$0.isEmpty }.joined(separator: " · ")
-        return known.isEmpty ? device.platform : known
+        return known.isEmpty ? platformName(device.platform) : known
+    }
+
+    private static func platformName(_ platform: String) -> String {
+        switch platform {
+        case "macos": return "macOS"
+        case "windows": return "Windows"
+        case "linux": return "Linux"
+        case "android": return "Android"
+        case "web": return "Jellyfesh Web"
+        default: return platform
+        }
     }
 
     /// "Jellyfesh 0.2.0 · last used yesterday".

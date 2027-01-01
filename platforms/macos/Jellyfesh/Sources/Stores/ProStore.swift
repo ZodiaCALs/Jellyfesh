@@ -58,7 +58,7 @@ final class ProStore {
 
     /// What opens once the sheet that closes has gone: a window shows one sheet at a time.
     private enum Following {
-        case codeEntry, signIn, account
+        case codeEntry, signIn
     }
 
     @ObservationIgnored private var following: Following?
@@ -169,7 +169,6 @@ final class ProStore {
         switch next {
         case .codeEntry?: startCodeEntry()
         case .signIn?: showSignIn()
-        case .account?: accountSheet = .signIn
         case nil: break
         }
     }
@@ -179,13 +178,7 @@ final class ProStore {
     /// Sign In…: the core looks for the Pro server meanwhile, and asks it who makes accounts.
     func startSignIn(in window: SheetWindow? = nil) {
         if let window { sheetWindow = window }
-        // From Your Account, once that has gone.
-        if accountSheet == .yourAccount {
-            following = .account
-            accountSheet = nil
-        } else {
-            accountSheet = .signIn
-        }
+        accountSheet = .signIn
         ask(.lookForAccounts)
     }
 

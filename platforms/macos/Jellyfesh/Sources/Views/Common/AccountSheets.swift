@@ -109,44 +109,48 @@ struct SignInAccountSheet: View {
     }
 
     private var buttons: some View {
-        HStack(spacing: Tokens.Space.s2) {
-            if form == .make {
-                Button {
-                    change(to: .signIn)
-                } label: {
-                    Label("Back", systemImage: "chevron.left")
+        VStack(alignment: .leading, spacing: Tokens.Space.s3) {
+            HStack(spacing: Tokens.Space.s2) {
+                if form == .make {
+                    Button {
+                        change(to: .signIn)
+                    } label: {
+                        Label("Back", systemImage: "chevron.left")
+                    }
+                    .buttonStyle(.pillSmall)
+                    .disabled(busy)
+                }
+                Spacer(minLength: 0)
+                if busy {
+                    ProgressView()
+                        .controlSize(.small)
+                }
+                Button("Cancel", role: .cancel) { pro.accountSheet = nil }
+                    .buttonStyle(.pill)
+                    .keyboardShortcut(.cancelAction)
+                Button(action: go) {
+                    switch form {
+                    case .signIn: busy ? Text("Signing In…") : Text("Sign In")
+                    case .make: busy ? Text("Making the Account…") : Text("Make an Account")
+                    }
+                }
+                .buttonStyle(.pillProminent)
+                .keyboardShortcut(.defaultAction)
+                .disabled(busy || name.isBlank || password.isEmpty || needsCode)
+            }
+            if form == .signIn, pro.state.signUp != .closed || pro.state.codes {
+                // The other ways to Pro.
+                PillRow {
+                    if pro.state.signUp != .closed {
+                        Button("Make an Account…") { change(to: .make) }
+                    }
+                    if pro.state.codes {
+                        Button("Enter Code Instead…") { pro.enterCodeInstead() }
+                    }
                 }
                 .buttonStyle(.pillSmall)
                 .disabled(busy)
-            } else {
-                if pro.state.signUp != .closed {
-                    Button("Make an Account…") { change(to: .make) }
-                        .buttonStyle(.pillSmall)
-                        .disabled(busy)
-                }
-                if pro.state.codes {
-                    Button("Enter Code Instead…") { pro.enterCodeInstead() }
-                        .buttonStyle(.pillSmall)
-                        .disabled(busy)
-                }
             }
-            Spacer(minLength: 0)
-            if busy {
-                ProgressView()
-                    .controlSize(.small)
-            }
-            Button("Cancel", role: .cancel) { pro.accountSheet = nil }
-                .buttonStyle(.pill)
-                .keyboardShortcut(.cancelAction)
-            Button(action: go) {
-                switch form {
-                case .signIn: busy ? Text("Signing In…") : Text("Sign In")
-                case .make: busy ? Text("Making the Account…") : Text("Make an Account")
-                }
-            }
-            .buttonStyle(.pillProminent)
-            .keyboardShortcut(.defaultAction)
-            .disabled(busy || name.isBlank || password.isEmpty || needsCode)
         }
     }
 
@@ -179,8 +183,13 @@ struct YourAccountSheet: View {
     @State private var new = ""
     /// A new password was sent from here: what came of it shows.
     @State private var sent = false
-    @State private var deleting = false
+    @State private var deleting: Bool
     @State private var lastPassword = ""
+
+    /// `deleting`: it opens with the question before Delete Account.
+    init(deleting: Bool = false) {
+        _deleting = State(initialValue: deleting)
+    }
 
     var body: some View {
         // What the core said last: nothing changes while the sheet slides away.
@@ -198,7 +207,7 @@ struct YourAccountSheet: View {
                 devices(account)
                 passwords(account)
                 HStack(spacing: Tokens.Space.s2) {
-                    if account.state != .on, pro.state.codes {
+                    if ProText.canEnterCode(pro.state) {
                         Button("Add a Code…") { pro.enterCodeInstead() }
                     }
                     Button("Delete Account…", role: .destructive) { deleting = true }
@@ -229,13 +238,14 @@ struct YourAccountSheet: View {
 
     @ViewBuilder private func devices(_ account: ProAccountInfo) -> some View {
         let busy = pro.state.accountActivity == .signingOut
+        let reading = pro.state.accountActivity == .loadingDevices
         let devices = pro.state.accountDevices?.ownFirst
         VStack(alignment: .leading, spacing: Tokens.Space.s2) {
             HStack(spacing: Tokens.Space.s2) {
                 Text(verbatim: ProText.devices(account, shown: devices?.count))
                     .font(.headline)
                     .accessibilityAddTraits(.isHeader)
-                if devices == nil || busy {
+                if reading || busy {
                     ProgressView()
                         .controlSize(.small)
                 }
@@ -342,46 +352,56 @@ private struct AccountDeviceList<Action: View>: View {
 
     @Environment(\.palette) private var palette
 
-    /// As many as a sheet shows at once; more scroll.
-    private static var shownHeight: CGFloat { 240 }
+    /// As many as a sheet shows at once: more scroll.
+    private static var shown: Int { 4 }
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 0) {
-                ForEach(devices) { device in
-                    if device.id != devices.first?.id { SettingsDivider() }
-                    HStack(spacing: Tokens.Space.s3) {
-                        Image(systemName: ProText.deviceSymbol(device))
-                            .frame(width: 24)
-                            .foregroundStyle(palette[Tokens.Ink.ink70])
-                            .accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(verbatim: ProText.deviceName(device))
-                                .lineLimit(1)
-                            if device.thisDevice {
-                                Text("This Device")
-                                    .font(.footnote)
-                                    .foregroundStyle(palette[Tokens.Accent.accentText])
-                            } else {
-                                Text(verbatim: ProText.deviceUse(device))
-                                    .font(.footnote)
-                                    .foregroundStyle(palette[Tokens.Ink.ink70])
-                            }
-                        }
-                        Spacer(minLength: Tokens.Space.s2)
-                        action(device)
-                            .buttonStyle(.pillSmall)
-                    }
-                    .padding(.vertical, Tokens.Space.s2)
-                    .accessibilityElement(children: .contain)
+        Group {
+            if devices.count > Self.shown {
+                ScrollView { rows }
+                    .frame(height: 240)
+            } else {
+                rows
+            }
+        }
+        .surfaceCard()
+    }
+
+    private var rows: some View {
+        VStack(spacing: 0) {
+            ForEach(devices) { device in
+                if device.id != devices.first?.id { SettingsDivider() }
+                row(device)
+            }
+        }
+        .padding(.horizontal, Tokens.Space.s3)
+    }
+
+    private func row(_ device: AccountDeviceInfo) -> some View {
+        HStack(spacing: Tokens.Space.s3) {
+            Image(systemName: ProText.deviceSymbol(device))
+                .frame(width: 24)
+                .foregroundStyle(palette[Tokens.Ink.ink70])
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(verbatim: ProText.deviceName(device))
+                    .lineLimit(1)
+                if device.thisDevice {
+                    Text("This Device")
+                        .font(.footnote)
+                        .foregroundStyle(palette[Tokens.Accent.accentText])
+                } else {
+                    Text(verbatim: ProText.deviceUse(device))
+                        .font(.footnote)
+                        .foregroundStyle(palette[Tokens.Ink.ink70])
                 }
             }
-            .padding(.horizontal, Tokens.Space.s3)
+            Spacer(minLength: Tokens.Space.s2)
+            action(device)
+                .buttonStyle(.pillSmall)
         }
-        .scrollBounceBehavior(.basedOnSize)
-        .frame(maxHeight: Self.shownHeight)
-        .fixedSize(horizontal: false, vertical: true)
-        .surfaceCard()
+        .padding(.vertical, Tokens.Space.s2)
+        .accessibilityElement(children: .contain)
     }
 }
 

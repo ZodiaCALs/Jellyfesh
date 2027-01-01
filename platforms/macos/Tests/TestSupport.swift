@@ -1,6 +1,7 @@
 // A CoreClient for tests: records every command, answers queries from canned values, and lets a
 // test hand events to whoever subscribed.
 
+import AppKit
 import Foundation
 import XCTest
 @testable import Jellyfesh
@@ -451,5 +452,24 @@ enum Fixture {
         session.version = version
         session.error = error
         return session
+    }
+}
+
+// MARK: On a real window
+
+/// Whether something comes true within 5 seconds.
+@MainActor
+func soon(_ condition: () -> Bool) async -> Bool {
+    for _ in 0..<100 {
+        if condition() { return true }
+        try? await Task.sleep(for: .milliseconds(50))
+    }
+    return condition()
+}
+
+extension NSView {
+    /// Every view of a kind under this one.
+    func all<Kind: NSView>(_ kind: Kind.Type) -> [Kind] {
+        subviews.flatMap { view in (view as? Kind).map { [$0] } ?? view.all(kind) }
     }
 }

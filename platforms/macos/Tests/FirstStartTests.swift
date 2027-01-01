@@ -160,12 +160,4 @@ final class FirstStartTests: XCTestCase {
         XCTAssertTrue(send(key, to: window), "\(key) does something")
         try await Task.sleep(for: .milliseconds(400))
     }
-
-    private func soon(_ condition: () -> Bool) async -> Bool {
-        for _ in 0..<100 {
-            if condition() { return true }
-            try? await Task.sleep(for: .milliseconds(50))
-        }
-        return condition()
-    }
 }
