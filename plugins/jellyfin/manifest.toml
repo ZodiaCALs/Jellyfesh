@@ -1,7 +1,7 @@
 id = "org.jellyfesh.jellyfin"
 name = "Jellyfin"
-version = "0.0.9"
-api_version = "1.5"
+version = "0.0.10"
+api_version = "1.8"
 author = "Jellyfesh"
 description = "Music from your Jellyfin server"
 official = true

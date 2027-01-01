@@ -1,0 +1,16 @@
+{
+  "title": "QQ 音樂",
+  "description": "QQ 音樂無需設定：使用你自己的 API 金鑰登入即可。",
+  "messages.Your own key from y.qq.com/n/ryqq_v2/qqmusic_skills, for your personal use only. Jellyfesh keeps it in your system's keystore and sends it only to QQ Music.": "來自 y.qq.com/n/ryqq_v2/qqmusic_skills 的你自己的金鑰，僅供個人使用。Jellyfesh 將它儲存在系統的金鑰儲存區中，並且只傳送給 QQ 音樂。",
+  "messages.A QQ Music API key starts with qmk- and has no spaces. Copy it again from y.qq.com/n/ryqq_v2/qqmusic_skills.": "QQ 音樂 API 金鑰以 qmk- 開頭，且不含空格。請從 y.qq.com/n/ryqq_v2/qqmusic_skills 重新複製。",
+  "messages.QQ Music did not accept this API key. Check it on the key page, or reset it there and paste the new one.": "QQ 音樂沒有接受此 API 金鑰。請在金鑰頁面檢查，或在那裡重設後貼上新的金鑰。",
+  "messages.QQ Music turned the request away before it looked at the key (HTTP 403). It may not serve this network or country. Try another network, without a VPN or proxy if you use one.": "QQ 音樂在查看金鑰之前就拒絕了請求（HTTP 403）。它可能不向此網路或國家/地區提供服務。請換一個網路；如果你在使用 VPN 或代理伺服器，請關閉後再試。",
+  "messages.QQ Music asks to slow down. Try again in a minute.": "QQ 音樂要求放慢請求。請過一分鐘再試。",
+  "messages.QQ Music answered: {why}": "QQ 音樂的回應：{why}",
+  "messages.QQ Music answered something unexpected: {why}": "QQ 音樂傳回了非預期的內容：{why}",
+  "messages.QQ Music answered HTTP {status}.": "QQ 音樂傳回了 HTTP {status}。",
+  "messages.QQ Music answered error {code}.": "QQ 音樂傳回了錯誤 {code}。",
+  "messages.QQ Music's open API does not stream; open it in QQ Music.": "QQ 音樂的開放 API 不支援播放，請在 QQ 音樂中開啟。",
+  "messages.QQ Music's open API cannot list an album's tracks. Open the album in QQ Music.": "QQ 音樂的開放 API 無法列出專輯的歌曲。請在 QQ 音樂中開啟該專輯。",
+  "messages.QQ Music's open API cannot list a singer's music. Open the singer in QQ Music.": "QQ 音樂的開放 API 無法列出歌手的音樂。請在 QQ 音樂中開啟該歌手。"
+}

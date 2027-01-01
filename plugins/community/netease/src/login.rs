@@ -360,18 +360,10 @@ fn finish(pending: Pending, mut csrf: String) -> FlowStep {
         }
         Ok(account) => {
             jf_plugin_sdk::debug!("QR sign-in: the account request answered code {}", account.code());
-            return FlowStep::failed(format!(
-                "Signed in, but NetEase Cloud Music did not say which account: {}",
-                refused(&account)
-            ));
+            return nameless(&refused(&account));
         }
         Err(error @ (PluginError::Network(_) | PluginError::RateLimited)) => return missed(pending, &error),
-        Err(error) => {
-            return FlowStep::failed(format!(
-                "Signed in, but NetEase Cloud Music did not say which account: {}",
-                unreachable(&error)
-            ));
-        }
+        Err(error) => return nameless(&unreachable(&error)),
     };
     if csrf.is_empty() {
         csrf = api::set_cookie(&account.response, "__csrf").unwrap_or_default();
@@ -424,11 +416,20 @@ fn finish(pending: Pending, mut csrf: String) -> FlowStep {
     };
     match api::save_session(&session) {
         Ok(()) => FlowStep::done(nickname),
-        Err(error) => FlowStep::failed(format!(
-            "Jellyfesh could not keep the sign-in in your system's keystore: {}",
-            crate::error_text(&error)
-        )),
+        Err(error) => {
+            let why = crate::error_text(&error);
+            FlowStep::failed(format!(
+                "Jellyfesh could not keep the sign-in in your system's keystore: {why}"
+            ))
+        }
     }
+}
+
+/// Signed in, and nobody knows as whom.
+fn nameless(why: &str) -> FlowStep {
+    FlowStep::failed(format!(
+        "Signed in, but NetEase Cloud Music did not say which account: {why}"
+    ))
 }
 
 /// The pasted cookie signs nobody in.
@@ -456,10 +457,11 @@ fn refused(answer: &Answer) -> String {
 fn gave_up(error: &PluginError) -> String {
     match error {
         PluginError::RateLimited => "NetEase Cloud Music is busy. Start again in a minute.".into(),
-        other => format!(
-            "{}. Check the connection and start again.",
-            unreachable(other).trim_end_matches('.')
-        ),
+        other => {
+            let what = unreachable(other);
+            let what = what.trim_end_matches('.');
+            format!("{what}. Check the connection and start again.")
+        }
     }
 }
 

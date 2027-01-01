@@ -27,8 +27,10 @@ You need the address you open your server at, for example
 `http://192.168.1.20:4533` (Navidrome's usual port) or
 `https://music.example.com`. If the server runs under a path behind a
 reverse proxy, include it (`https://example.com/navidrome`), but not a page
-of its web app. A server on your home network works: Jellyfesh lets the
-plugin reach that one address.
+of its web app. From Jellyfesh v0.2.0 the address may be without its beginning:
+`192.168.1.20:4533` or `nas.local` is taken as http, `music.example.com` as
+https. A server on your home network works: Jellyfesh lets the plugin reach
+that one address, always directly, never through a proxy.
 
 If your server offers API keys, create one for Jellyfesh in your server's
 settings (see its documentation for where; on Navidrome, open **Players &
@@ -141,6 +143,9 @@ everywhere, revoke it in your server's settings.
 | Message | What to do |
 | --- | --- |
 | Cannot reach the server at … | Check the address and port, that the server runs, and that this device can reach it (same network, VPN). |
+| … this device does not trust the certificate of … | The server has a certificate of its own, or something on the way (a company, a school, a security program) reads the connection. Add the server's certificate, or the one that signed it, to those your system trusts: Jellyfesh trusts what the system does, on Android the ones you add in its settings too. |
+| … the certificate of … is not valid today … | This device's date or time is wrong, or the server's certificate has run out. |
+| … the proxy … does not answer … | The proxy your system or Jellyfesh's Proxy setting names is off. A server at home never goes through one. |
 | No Subsonic server answers at this address (HTTP 404) | Use the address you open the server at, without a page path. |
 | The address answered HTTP 401 (or 403) before reaching a Subsonic server | A proxy in front of the server asks for its own sign-in. Let `/rest/` through to the server. |
 | Wrong user name or password. | Check them on the server's web page. |

@@ -13,12 +13,15 @@ workspace = true
 [dependencies]
 clap.workspace = true
 getrandom.workspace = true
+# How the apps leave too: proxies, certificates, which addresses count, and words for what fails.
+jf-net.workspace = true
 # Manifests, allowlists and the request rules the plugin hosts share.
 jf-plugin-model.workspace = true
-# TLS for ureq: ring as the crypto provider, the operating system's trust store (as the plugin
-# host does).
-rustls.workspace = true
 serde_json.workspace = true
-ureq = { workspace = true, features = ["platform-verifier"] }
+ureq.workspace = true
 url.workspace = true
 zeroize.workspace = true
+
+[dev-dependencies]
+# A proxy on this device.
+jf-net = { workspace = true, features = ["test-support"] }

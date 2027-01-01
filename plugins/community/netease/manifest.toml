@@ -1,7 +1,7 @@
 id = "community.unofficial.netease"
 name = "NetEase Cloud Music (Unofficial)"
 version = "0.1.8"
-api_version = "1.4"
+api_version = "1.8"
 author = "ZodiaCALs"
 description = "Unofficial community plugin, not made or endorsed by NetEase or Jellyfesh. Plays only what your account may play. Not yet tested against the live service."
 official = false

@@ -132,13 +132,13 @@ pub fn not_kept(what: &str, error: &PluginError) -> String {
 }
 
 /// A code instead of an answer, with NetEase's code and its words.
-fn refusal(code: i64, message: &str) -> String {
+fn refusal(number: i64, message: &str) -> String {
     let message = message.trim().trim_end_matches(['.', '。']);
-    if message.is_empty() {
-        format!("NetEase Cloud Music stopped the sign-in (code {code}).")
-    } else {
-        format!("NetEase Cloud Music stopped the sign-in: {message} (code {code}).")
-    }
+    let code = match message {
+        "" => number.to_string(),
+        said => format!("{number}: {said}"),
+    };
+    format!("NetEase Cloud Music stopped the sign-in (code {code}).")
 }
 
 /// Why the first request of a sign-in may be refused through no fault of
@@ -152,7 +152,8 @@ const OWN_CLIENT_ONLY: &str = "Other developers report that NetEase's open platf
 
 /// The message when NetEase gives no QR code: its own words, then why.
 fn no_code(detail: &str) -> String {
-    format!("NetEase Cloud Music did not give a sign-in code ({detail}). {OWN_CLIENT_ONLY}")
+    let refused = format!("NetEase Cloud Music did not give a sign-in code ({detail}).");
+    format!("{refused} {OWN_CLIENT_ONLY}")
 }
 
 /// Asks NetEase for a QR key and shows it.
@@ -208,12 +209,17 @@ fn plain(error: PluginError) -> String {
         PluginError::Service(message) => message,
         PluginError::RateLimited => "NetEase Cloud Music is busy. Try again in a minute.".into(),
         PluginError::Network(detail) => format!("Cannot reach NetEase Cloud Music: {detail}"),
-        PluginError::Internal(text) if text.starts_with("storage") => format!(
-            "Jellyfesh could not use your system's keystore ({}), so the sign-in stopped. Start again; if it \
-             happens again, send the app's log.",
-            text.strip_prefix("storage unavailable: ").unwrap_or(&text)
-        ),
-        other => format!("NetEase Cloud Music sign-in failed: {other:?}"),
+        PluginError::Internal(text) if text.starts_with("storage") => {
+            let detail = text.strip_prefix("storage unavailable: ").unwrap_or(&text);
+            format!(
+                "Jellyfesh could not use your system's keystore ({detail}), so the sign-in stopped. Start again; \
+                 if it happens again, send the app's log."
+            )
+        }
+        other => {
+            let why = format!("{other:?}");
+            format!("NetEase Cloud Music sign-in failed: {why}")
+        }
     }
 }
 
@@ -221,7 +227,10 @@ fn plain(error: PluginError) -> String {
 fn gave_up(error: PluginError) -> String {
     match error {
         PluginError::RateLimited => "NetEase Cloud Music is busy. Start again in a minute.".into(),
-        other => format!("{}. Check the connection and start again.", plain(other)),
+        other => {
+            let what = plain(other);
+            format!("{what}. Check the connection and start again.")
+        }
     }
 }
 
@@ -389,9 +398,9 @@ pub fn poll(flow: Flow) -> Result<FlowStep> {
                 .filter(|m| !m.is_empty())
                 .map(|m| format!(": {m}"))
                 .unwrap_or_default();
+            let status = other.map_or("none".to_owned(), |s| s.to_string()) + &said;
             Ok(FlowStep::failed(format!(
-                "NetEase Cloud Music answered an unknown sign-in status ({}{said}).",
-                other.map_or("none".to_owned(), |s| s.to_string())
+                "NetEase Cloud Music answered an unknown sign-in status ({status})."
             )))
         }
     }
@@ -405,7 +414,7 @@ mod tests {
     fn refusals_carry_netease_code_and_words() {
         assert_eq!(
             refusal(-1, "签名错误。"),
-            "NetEase Cloud Music stopped the sign-in: 签名错误 (code -1)."
+            "NetEase Cloud Music stopped the sign-in (code -1: 签名错误)."
         );
         assert_eq!(
             refusal(500, " "),

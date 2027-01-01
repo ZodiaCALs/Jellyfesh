@@ -31,13 +31,15 @@ impl From<HttpError> for PluginError {
         match error {
             HttpError::RateLimited => PluginError::RateLimited,
             HttpError::NotAllowed(m) => PluginError::Network(format!("not allowed: {m}")),
-            HttpError::BlockedAddress(m) => PluginError::Network(format!("blocked address: {m}")),
             HttpError::InvalidRequest(m) => PluginError::Internal(format!("invalid request: {m}")),
             HttpError::Timeout => PluginError::Network("timed out".into()),
             HttpError::TooLarge => PluginError::Network("response too large".into()),
             HttpError::TooManyRedirects => PluginError::Network("too many redirects".into()),
-            HttpError::Dns(m) => PluginError::Network(format!("DNS: {m}")),
-            HttpError::Connection(m) => PluginError::Network(m),
+            // Written for the person, who reads them in their own language: the host knows the whole
+            // text, and no longer does with a word in front of it.
+            HttpError::BlockedAddress(m) | HttpError::Dns(m) | HttpError::Connection(m) => {
+                PluginError::Network(m)
+            }
         }
     }
 }
