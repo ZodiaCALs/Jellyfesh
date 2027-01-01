@@ -2005,6 +2005,28 @@
         }
       }
     },
+    "Address": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アドレス"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "地址"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "位址"
+          }
+        }
+      }
+    },
     "Adventurous": {
       "localizations": {
         "ja": {
@@ -2287,6 +2309,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "優雅、輕巧的音樂播放器。"
+          }
+        }
+      }
+    },
+    "Animations": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アニメーション"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "动画"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動畫"
           }
         }
       }
@@ -3733,6 +3777,28 @@
         }
       }
     },
+    "Colour": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カラー"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "颜色"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "顏色"
+          }
+        }
+      }
+    },
     "Comments": {
       "localizations": {
         "ja": {
@@ -4019,24 +4085,24 @@
         }
       }
     },
-    "Corners, glass, type, lyrics style, layout and shortcut keys.": {
+    "Corners, glass, type, layout and shortcut keys.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "角の丸み、ガラス、文字、歌詞のスタイル、レイアウト、ショートカットキー。"
+            "value": "角の丸み、ガラス、文字、レイアウト、ショートカットキー。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "圆角、玻璃、字体、歌词样式、布局和快捷键。"
+            "value": "圆角、玻璃、字体、布局和快捷键。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "圓角、玻璃、字體、歌詞樣式、版面配置和快捷鍵。"
+            "value": "圓角、玻璃、字體、版面配置和快捷鍵。"
           }
         }
       }
@@ -4301,6 +4367,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "自訂"
+          }
+        }
+      }
+    },
+    "Custom Colour…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カスタムカラー…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自定颜色…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自訂顏色…"
           }
         }
       }
@@ -5515,6 +5603,28 @@
         }
       }
     },
+    "Estimate the Words": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "言葉のタイミングを推定"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "估算逐字时间"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "估算逐字時間"
+          }
+        }
+      }
+    },
     "Evens out loudness using the ReplayGain tags in your files.": {
       "localizations": {
         "ja": {
@@ -6131,6 +6241,28 @@
         }
       }
     },
+    "Font": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フォント"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "字体"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "字體"
+          }
+        }
+      }
+    },
     "Fonts on This Device": {
       "localizations": {
         "ja": {
@@ -6171,6 +6303,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "為你推薦"
+          }
+        }
+      }
+    },
+    "For lyrics with times for lines only. The words may not match the singing.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "行ごとの時間しかない歌詞に使います。歌声とずれることがあります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用于只有逐行时间的歌词。字词可能与演唱不完全对应。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用於只有逐行時間的歌詞。字詞可能與演唱不完全對應。"
           }
         }
       }
@@ -6611,6 +6765,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "首頁"
+          }
+        }
+      }
+    },
+    "How Jellyfesh reaches the internet. Servers on your local network are always reached directly.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jellyfesh がインターネットに接続する方法です。ローカルネットワーク上のサーバーには、常に直接接続します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jellyfesh 连接互联网的方式。本地网络中的服务器始终直接连接。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jellyfesh 連上網際網路的方式。區域網路中的伺服器一律直接連線。"
           }
         }
       }
@@ -7473,6 +7649,28 @@
         }
       }
     },
+    "Jellyfesh changes its language when it starts again.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "言語は、Jellyfesh を次に起動したときに変わります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新启动 Jellyfesh 后，语言才会更改。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新啟動 Jellyfesh 後，語言才會變更。"
+          }
+        }
+      }
+    },
     "Jellyfesh checks a code by downloading the public list of valid codes; it sends nothing about you or the code. If the code signs devices in, Jellyfesh asks you first.": {
       "localizations": {
         "ja": {
@@ -8199,6 +8397,28 @@
         }
       }
     },
+    "Lively is springy, Calm is soft and short, and Off changes everything at once.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「軽快」は弾むように、「穏やか」は短くやわらかく動きます。「オフ」ではすべてがすぐに切り替わります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“活泼”富有弹性，“平静”轻柔短促，“关”则立即切换。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「活潑」富有彈性，「平靜」輕柔短促，「關閉」則立即切換。"
+          }
+        }
+      }
+    },
     "Load More": {
       "localizations": {
         "ja": {
@@ -8327,6 +8547,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "鎖定桌面歌詞"
+          }
+        }
+      }
+    },
+    "Long Notes Grow": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "長い音で大きくなる"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "长音放大"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "長音放大"
           }
         }
       }
@@ -8481,6 +8723,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "歌詞對齊"
+          }
+        }
+      }
+    },
+    "Lyrics Look": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "歌詞の見た目"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "歌词外观"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "歌詞外觀"
           }
         }
       }
@@ -9673,6 +9937,28 @@
         }
       }
     },
+    "None": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "なし"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無"
+          }
+        }
+      }
+    },
     "Normal": {
       "localizations": {
         "ja": {
@@ -9735,6 +10021,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "未分類"
+          }
+        }
+      }
+    },
+    "Not a proxy address. Enter one like http://127.0.0.1:7890 or socks5://127.0.0.1:1080.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロキシのアドレスではありません。http://127.0.0.1:7890 や socks5://127.0.0.1:1080 のように入力してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这不是代理地址。请输入类似 http://127.0.0.1:7890 或 socks5://127.0.0.1:1080 的地址。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這不是代理伺服器位址。請輸入類似 http://127.0.0.1:7890 或 socks5://127.0.0.1:1080 的位址。"
           }
         }
       }
@@ -10549,6 +10857,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "這是 Jellyfesh Pro 的功能。"
+          }
+        }
+      }
+    },
+    "Password": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "パスワード"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "密码"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "密碼"
           }
         }
       }
@@ -11631,6 +11961,28 @@
         }
       }
     },
+    "Proxy": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロキシ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "代理"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "代理伺服器"
+          }
+        }
+      }
+    },
     "Quality": {
       "localizations": {
         "ja": {
@@ -11979,6 +12331,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "減少動態效果和透明度"
+          }
+        }
+      }
+    },
+    "Reduce Motion and Transparency is on, so Jellyfesh only fades.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「動きと透明度を減らす」がオンのため、Jellyfesh はフェードだけを使います。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“减少动态效果和透明度”已打开，因此 Jellyfesh 只使用淡入淡出。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「減少動態效果和透明度」已開啟，因此 Jellyfesh 只使用淡入淡出。"
           }
         }
       }
@@ -12643,6 +13017,28 @@
         }
       }
     },
+    "Restart Now": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今すぐ再起動"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "立即重新启动"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "立即重新啟動"
+          }
+        }
+      }
+    },
     "Restore Purchases": {
       "localizations": {
         "ja": {
@@ -12837,6 +13233,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "傷感"
+          }
+        }
+      }
+    },
+    "Same as the App": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アプリと同じ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "与应用相同"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "與應用程式相同"
           }
         }
       }
@@ -15391,6 +15809,28 @@
         }
       }
     },
+    "The language Jellyfesh is shown in.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jellyfesh の表示言語。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jellyfesh 显示所用的语言。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jellyfesh 顯示所用的語言。"
+          }
+        }
+      }
+    },
     "The line being sung and the next one, in a window that stays above other apps.": {
       "localizations": {
         "ja": {
@@ -15849,6 +16289,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "無法讀取此外掛的設定：%@"
+          }
+        }
+      }
+    },
+    "This song’s lyrics have times for lines only.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この曲の歌詞には、行ごとの時間しかありません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这首歌的歌词只有逐行时间。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這首歌的歌詞只有逐行時間。"
           }
         }
       }
@@ -16843,6 +17305,28 @@
         }
       }
     },
+    "User Name": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ユーザー名"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用户名"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用者名稱"
+          }
+        }
+      }
+    },
     "Vendor playback": {
       "localizations": {
         "ja": {
@@ -17195,6 +17679,28 @@
         }
       }
     },
+    "Weight": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "太さ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "粗细"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "粗細"
+          }
+        }
+      }
+    },
     "Welcome Guide…": {
       "localizations": {
         "ja": {
@@ -17415,6 +17921,28 @@
         }
       }
     },
+    "Word by Word": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一語ずつ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "逐字"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "逐字"
+          }
+        }
+      }
+    },
     "Word by word": {
       "localizations": {
         "ja": {
@@ -17433,6 +17961,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "逐字同步"
+          }
+        }
+      }
+    },
+    "Words Rise": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "言葉が浮き上がる"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "字词上浮"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "字詞上浮"
+          }
+        }
+      }
+    },
+    "Words light as they are sung, when the lyrics have their times.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "歌詞に言葉ごとの時間があれば、歌われる言葉から順に光ります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "歌词带有逐字时间时，唱到的字词会逐个亮起。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "歌詞帶有逐字時間時，唱到的字詞會逐個亮起。"
           }
         }
       }
@@ -17917,6 +18489,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "你的播放清單"
+          }
+        }
+      }
+    },
+    "Your system asks for less movement, so Jellyfesh only fades.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "システムで動きを減らす設定になっているため、Jellyfesh はフェードだけを使います。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "系统已设为减少动态效果，因此 Jellyfesh 只使用淡入淡出。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "系統已設為減少動態效果，因此 Jellyfesh 只使用淡入淡出。"
           }
         }
       }

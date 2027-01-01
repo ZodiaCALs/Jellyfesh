@@ -170,6 +170,21 @@ final class SettingsStore {
     func setWatchFolders(_ value: Bool) { update { $0.watchFolders = value } }
     func setAllowCommunityPlugins(_ value: Bool) { update { $0.allowCommunityPlugins = value } }
 
+    // MARK: Proxy (docs/proxy.md)
+
+    /// Custom's address and name, and the password for them, which goes on its own after them.
+    func setProxy(address: String, name: String, password: String?) {
+        update {
+            $0.proxy.address = address
+            $0.proxy.name = name
+        }
+        guard let password else { return }
+        tracker.watch(client.send(.setProxyPassword(password))) { [toasts] message in toasts.show(message) }
+    }
+
+    /// The text is no proxy's address: nothing would leave through it.
+    func refusesProxy(_ address: String) -> Bool { !address.isBlank && !client.isProxyAddress(address) }
+
     // MARK: Updates
 
     func setCheckForUpdates(_ value: Bool) { update { $0.checkForUpdates = value } }
