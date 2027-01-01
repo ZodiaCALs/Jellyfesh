@@ -722,6 +722,9 @@ impl LyricLine {
             snapshot.append_layout(&layout, &base);
             return;
         };
+        // What was sung of a line that is left fades.
+        let left = (1.0 - imp.faded.get()) as f32;
+        let sung = sung.with_alpha(sung.alpha() * left);
         let (spans, rtl) = (imp.spans.borrow(), imp.rtl.get());
         let edge = if imp.soft.get() {
             jf_tokens::lyrics::SWEEP_EDGE * self.em()
@@ -740,17 +743,15 @@ impl LyricLine {
             let (y, h) = rows.get(span.line)?;
             Some(graphene::Rect::new(span.x0, *y, span.x1 - span.x0, *h))
         };
-        // What was sung of a line that is left fades.
-        let left = 1.0 - imp.faded.get();
         for area in lit.iter().filter_map(area) {
             snapshot.push_clip(&area);
-            fading(snapshot, left, |s| s.append_layout(&layout, &sung));
+            snapshot.append_layout(&layout, &sung);
             snapshot.pop();
         }
         for edge in edges.iter().filter(|e| !e.is_sung() && !e.is_unsung()) {
             let Some(area) = area(&edge.span) else { continue };
             snapshot.push_clip(&area);
-            sung_up_to(snapshot, edge, &area, left, |s| s.append_layout(&layout, &sung));
+            sung_up_to(snapshot, edge, &area, |s| s.append_layout(&layout, &sung));
             snapshot.pop();
         }
     }
@@ -770,15 +771,15 @@ impl LyricLine {
         let (times, effects, ms) = (imp.times.borrow(), imp.effects.get(), imp.at.get());
         let em = f64::from(self.em()) * imp.size_kept.get();
         // Once the line is left the words come down as their light goes.
+        let left = 1.0 - imp.faded.get();
         let paint = Paint {
             base,
             sung,
-            left: 1.0 - imp.faded.get(),
             room: INK_ROOM * em as f32,
         };
         let rows = imp.rows.borrow();
         for (index, (one, time)) in words.iter().zip(times.iter()).enumerate() {
-            let up = effects.risen(time, ms) * em * paint.left;
+            let up = effects.risen(time, ms) * em * left;
             snapshot.save();
             snapshot.translate(&graphene::Point::new(0.0, -up as f32));
             for piece in &one.pieces {
@@ -798,7 +799,7 @@ impl LyricLine {
                 }
                 let size = |place: usize, of: usize| {
                     let size = effects.swell(time, place, of, ms);
-                    1.0 + (size - 1.0) * paint.left
+                    1.0 + (size - 1.0) * left
                 };
                 if one.joined {
                     grown(snapshot, size(0, 1), across, piece.baseline, |s| {
@@ -848,8 +849,6 @@ enum Lit {
 struct Paint {
     base: gdk::RGBA,
     sung: gdk::RGBA,
-    /// How much of what is sung shows: all of it while the line is the current one.
-    left: f64,
     /// Room beside letters that are half sung ([`INK_ROOM`]), in px.
     room: f32,
 }
@@ -874,14 +873,12 @@ impl Paint {
             }
         };
         match edge {
-            None => fading(snapshot, self.left, |s| ink.draw(s, true, &self.sung)),
+            None => ink.draw(snapshot, true, &self.sung),
             Some(edge) if edge.is_unsung() => {}
             Some(edge) => {
                 let (room, wide) = (self.room, x1 - x0 + 2.0 * self.room);
                 let area = graphene::Rect::new(x0 - room, top - room, wide, height + 2.0 * room);
-                sung_up_to(snapshot, &edge, &area, self.left, |s| {
-                    ink.draw(s, true, &self.sung);
-                });
+                sung_up_to(snapshot, &edge, &area, |s| ink.draw(s, true, &self.sung));
             }
         }
     }
@@ -904,23 +901,11 @@ fn grown(
     snapshot.restore();
 }
 
-/// Draws with `draw`, as much of it as is `left`.
-fn fading(snapshot: &gtk::Snapshot, left: f64, draw: impl FnOnce(&gtk::Snapshot)) {
-    if left >= 1.0 {
-        draw(snapshot);
-        return;
-    }
-    snapshot.push_opacity(left);
-    draw(snapshot);
-    snapshot.pop();
-}
-
-/// Draws with `draw` in `area` what is sung up to `edge`, as much of it as is `left`.
+/// Draws with `draw` in `area` what is sung up to `edge`.
 fn sung_up_to(
     snapshot: &gtk::Snapshot,
     edge: &SoftSpan,
     area: &graphene::Rect,
-    left: f64,
     draw: impl FnOnce(&gtk::Snapshot),
 ) {
     let (sung, unsung) = (edge.sung, edge.unsung);
@@ -933,19 +918,17 @@ fn sung_up_to(
         };
         let width = (x1 - x0).max(0.0);
         snapshot.push_clip(&graphene::Rect::new(x0, area.y(), width, area.height()));
-        fading(snapshot, left, draw);
+        draw(snapshot);
         snapshot.pop();
         return;
     }
-    // The mask has what is left: a mask in something that fades does not fade with it
-    // in GTK's older renderer.
     snapshot.push_mask(gtk::gsk::MaskMode::Alpha);
     snapshot.append_linear_gradient(
         area,
         &graphene::Point::new(sung, 0.0),
         &graphene::Point::new(unsung, 0.0),
         &[
-            gtk::gsk::ColorStop::new(0.0, gdk::RGBA::BLACK.with_alpha(left as f32)),
+            gtk::gsk::ColorStop::new(0.0, gdk::RGBA::BLACK),
             gtk::gsk::ColorStop::new(1.0, gdk::RGBA::BLACK.with_alpha(0.0)),
         ],
     );

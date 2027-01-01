@@ -201,8 +201,27 @@ pub fn aux_sizes(scale: f64) -> (f64, f64) {
     )
 }
 
+/// Lines further from the first one to set out than this all go with the last one.
+const MOST_IN_TURN: usize = 12;
+
+/// The turn in which each line sets out to the next one: a moment after the one above
+/// it, and where the song goes `back`, and the lines down, after the one below it, so
+/// that none runs into another. The first is the first of those `on_screen`.
+pub fn setting_out(on_screen: &[bool], back: bool) -> Vec<usize> {
+    let first = match back {
+        true => on_screen.iter().rposition(|seen| *seen),
+        false => on_screen.iter().position(|seen| *seen),
+    };
+    let first = first.unwrap_or(0);
+    let turn = |i: usize| match back {
+        true => first.saturating_sub(i),
+        false => i.saturating_sub(first),
+    };
+    (0..on_screen.len()).map(|i| turn(i).min(MOST_IN_TURN)).collect()
+}
+
 /// The lines on their way to the next one: each from where it is drawn to its
-/// place, a moment after the one above it.
+/// place, each in its turn ([`setting_out`]).
 #[derive(Debug, Clone, Default)]
 pub struct Glides {
     /// Each line's way, and how long it waits, in ms.
@@ -316,6 +335,18 @@ mod tests {
         assert!(aux_lines(&d, first, false, false).is_empty());
         // Blank translations are not shown.
         assert!(aux_lines(&d, &d.lines[1], true, true).is_empty());
+    }
+
+    #[test]
+    fn the_lines_set_out_one_after_another() {
+        let on_screen = [false, true, true, true, false];
+        assert_eq!(setting_out(&on_screen, false), [0, 0, 1, 2, 3]);
+        // Going back they go down: the lowest first.
+        assert_eq!(setting_out(&on_screen, true), [3, 2, 1, 0, 0]);
+        let many = setting_out(&[true; 30], false);
+        assert_eq!((many[11], many[12], many[29]), (11, 12, 12));
+        assert_eq!(setting_out(&[false; 3], false), [0, 1, 2]);
+        assert!(setting_out(&[], true).is_empty());
     }
 
     #[test]

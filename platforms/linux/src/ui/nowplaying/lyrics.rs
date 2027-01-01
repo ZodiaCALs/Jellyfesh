@@ -30,7 +30,7 @@ use jf_core::{AuxKind, Command, Cursor, LineKind, LyricsAlign, LyricsSnapshot};
 
 use crate::logic::lyrics::{
     Glides, LineState, aux_lines, aux_sizes, background_vocals, change_ms, last_started, line_kind,
-    line_size, line_state, pane_fade, scroll_target, shown_text,
+    line_size, line_state, pane_fade, scroll_target, setting_out, shown_text,
 };
 use crate::logic::motion;
 use crate::logic::schedule::{self, cursor_ms};
@@ -46,8 +46,6 @@ use crate::ui::widgets::motion::Frames;
 
 /// Manual scrolling pauses following for this long.
 const FOLLOW_PAUSE: Duration = Duration::from_secs(4);
-/// Lines further down the screen than this all start with the last one.
-const MAX_STAGGERED: usize = 12;
 /// The room above and below a line's words, inside the fill it shows under
 /// the pointer (`.lyric-words` in style.css). It is always there, so
 /// pointing at a line moves nothing, and is part of the space between lines.
@@ -991,20 +989,15 @@ impl Lyrics {
         let distance = target - from;
         adj.set_value(target);
         let n = self.column.len();
-        let viewport_top = f64::from(self.column.margin_top()) - from;
-        let mut rank = vec![0; n];
-        let mut first_on_screen: Option<usize> = None;
-        for (i, r) in rank.iter_mut().enumerate() {
-            let Some((top, height)) = self.column.line_rect(i) else {
-                continue;
-            };
-            // Where the line is on screen before the move.
-            let y = top + viewport_top;
-            if y + height >= 0.0 {
-                let first = *first_on_screen.get_or_insert(i);
-                *r = (i - first).min(MAX_STAGGERED);
-            }
-        }
+        // Where the lines are on screen before the move.
+        let (top, height) = (f64::from(self.column.margin_top()) - from, adj.page_size());
+        let on_screen: Vec<bool> = (0..n)
+            .map(|i| {
+                let rect = self.column.line_rect(i);
+                rect.is_some_and(|(y, h)| top + y + h >= 0.0 && top + y <= height)
+            })
+            .collect();
+        let rank = setting_out(&on_screen, distance < 0.0);
         let start: Vec<f64> = (0..n).map(|i| self.column.motion(i) + distance).collect();
         let glides = Glides::new(&self.glides.borrow(), &start, &rank, drive, stagger);
         self.column.set_motion(|i| start[i]);
