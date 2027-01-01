@@ -1,6 +1,7 @@
 // Builds the app's state once: the core, the plugin host, the player and the views' stores.
 
 import { getContext, setContext } from 'svelte';
+import { carryLyricsOver } from './carryOver';
 import { loadCore, type Jf } from './core/wasm';
 import { DownloadsFolder } from './downloads/folder.svelte';
 import { setLanguage } from './i18n/index.svelte';
@@ -139,6 +140,7 @@ export async function createApp(): Promise<App> {
     desktopLyrics.follow(value.desktop_lyrics);
   });
   await Promise.all([sources.init(), library.init().then(() => collections.init()), aiSorting.init()]);
+  await carryLyricsOver(jf, store, settings, (plugin) => host.get(plugin)?.state.settings);
   await sourceLibraries.init();
   const forYou = new ForYou(jf, store, sources, library, collections);
   await forYou.init();
