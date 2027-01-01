@@ -416,6 +416,10 @@ fn without_an_answer_pro_holds_fourteen_days_and_comes_back_with_the_network() {
     list.name_server(Some(&other));
     let env = env.restart_with(launch(&list, &server, T0 + GRACE_MS + 2 * DAY_MS));
     settled(&env, AccountState::SignedOut);
+    assert!(
+        other.server.requests().is_empty(),
+        "and is never shown its secret"
+    );
 }
 
 #[test]
