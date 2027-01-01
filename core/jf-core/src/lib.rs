@@ -33,6 +33,7 @@ pub mod lyrics;
 mod made;
 mod names;
 mod network;
+mod on_device;
 pub mod paths;
 mod playlist_import;
 mod pro;
@@ -69,6 +70,8 @@ pub use jf_library::{
 /// go of, and never shown by `Debug`.
 pub use jf_licence::account::Password;
 pub use jf_lyrics::{AuxKind, AuxTrack, Cursor, Line, LineKind, LyricDoc, LyricTimeline, Word};
+/// The computer or phone the on-device models run on ([`Config::computer`]).
+pub use jf_models::Device;
 /// How the app tells the core which proxy the system has for an address
 /// ([`Core::set_system_proxies`]).
 pub use jf_net::SystemProxies;

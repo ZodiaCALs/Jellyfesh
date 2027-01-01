@@ -139,8 +139,10 @@ Jellyfesh sends the server:
   you have the code, but never the code itself;
 * for an account: when you sign in, the name you chose and a key that your
   device makes from your password, but never the password itself; after that
-  only the account's random ID and a random secret made for this device. If
-  you join a code to the account, the code's two fingerprints as well;
+  only the account's random ID and a random secret made for this device, and,
+  when you change the password or delete the account, that key again (and the
+  new password's). If you join a code to the account, the code's two
+  fingerprints as well;
 * a random ID made for this installation of Jellyfesh;
 * your device's platform (such as macOS or Android), its operating system
   and version, and its model (such as "Mac14,2" or "Google Pixel 9");
@@ -165,11 +167,12 @@ launch checks are off.
 What the server keeps, and for how long:
 
 * for each account: its name; a one-way fingerprint of the key made from
-  your password, from which nobody can sign in; who made it, whether it has
-  Jellyfesh Pro and until when, its device limit, and the code joined to
-  it, if there is one; when it was made and the day it was last used; and
-  our own note about it, encrypted so that only we can read it: until you or
-  we delete the account. An account without Jellyfesh Pro that nobody has
+  your password, from which nobody can sign in, and whether the password is
+  one we made for you; who made the account, whether it has Jellyfesh Pro and
+  until when, its device limit, whether we blocked it, and the code joined to
+  it, if there is one; when it was made and last used; and our own note about
+  it, encrypted so that only we can read it: until you or we delete the
+  account. An account without Jellyfesh Pro that nobody has
   used for a year is deleted by itself;
 * for each device signed in with a code or an account: the code's
   fingerprints, or the account's ID and a one-way fingerprint of the
@@ -181,18 +184,21 @@ What the server keeps, and for how long:
 * the IP address and approximate location the device last came from: 30
   days;
 * a history of each code's and each account's sign-ins, refused sign-ins
-  and sign-outs, and of changes to it (such as a new password, without the
-  password), with the device, the time, and the IP address and location: 90
-  days, the IP address and location 30 days;
+  and sign-outs, and of changes to it (that the account was made, with its
+  name; a new password, without the password), with the device, the time, and
+  the IP address and location: 90 days, the IP address and location 30 days;
 * how often each code and each account was used on each day, counted by
   platform, without saying on which device or where: 90 days;
 * to slow down guessing: for each wrong password, the time, a one-way
-  fingerprint of the name that was tried and the address it came from, and
-  for each account made, the time and the address: a day.
+  fingerprint of the name that was tried and the IP address it came from (of
+  an IPv6 address only the part that names the network), and for each account
+  made, the time and that address: a day.
 
-The server deletes them by itself when their time is up, and deletes a
-code's or an account's records at once when the code or the account is
-deleted. It keeps no other log of requests.
+Once a day, the server deletes what is past its time. It deletes a code's or
+an account's records at once when the code or the account is deleted. Copies
+from which we could put the server back hold deleted records for up to
+[7 days, or the age of our oldest backup] more. The server keeps no other log
+of requests.
 
 We use this information only to enforce the device limits and expiry dates
 of codes and accounts, to protect accounts against guessing, and to see
@@ -201,7 +207,7 @@ you, for example by signing out a device you lost. We may match a code with
 your order (section 5) for the same purpose, and we do not use it for
 anything else.
 
-[Keep the one of these three paragraphs that says where your server runs.]
+[Keep the one of these four paragraphs that says where your server runs.]
 
 The server runs on Cloudflare Workers, with its records in a Cloudflare D1
 database, in our own Cloudflare account. Cloudflare, Inc. processes this
@@ -223,6 +229,9 @@ The server runs on a computer of our own in [Country], which also keeps its
 records. Requests reach it through Tailscale Funnel: Tailscale Inc. passes
 the encrypted connection on and sees the IP address it comes from, but
 cannot read what is in it.
+
+The server runs on a computer of our own in [Country], which also keeps its
+records. Requests reach it without another company in between.
 
 To have a device signed out or records deleted sooner:
 

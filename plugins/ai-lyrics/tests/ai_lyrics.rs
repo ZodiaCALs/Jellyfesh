@@ -173,7 +173,7 @@ fn plans_follow_the_settings_the_models_and_the_key() {
     assert_eq!(plan().need, MakerNeed::Nothing);
     env.settings(ID, json!({ "model": "large-v3-turbo-q5_0", "automatic": true }));
     let p = plan();
-    assert_eq!(p.engine, "Whisper Large Turbo on this device");
+    assert_eq!(p.engine, "Whisper Large Turbo Compact on this device");
     assert_eq!(p.need, MakerNeed::Model("large-v3-turbo-q5_0".into()));
     assert!(p.automatic);
 
