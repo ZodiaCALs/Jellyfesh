@@ -26,7 +26,7 @@ function tiles(rows) {
     { class: `tiles${people ? ' five' : ''}` },
     active,
     people && tile({ label: 'Accounts', value: number(people.total), detail: [`${number(people.pro)} with Pro`, people.waiting && `${number(people.waiting)} waiting`, people.new && `${number(people.new)} new this week`].filter(Boolean).slice(0, 2).join(', '), href: '#/accounts' }),
-    tile({ label: 'Signed-In Devices', value: n('active'), detail: people ? 'With codes and accounts' : 'With all codes', href: '#/sessions' }),
+    tile({ label: 'Signed-In Devices', value: n('active'), detail: people ? 'Codes and accounts' : 'With all codes', href: '#/sessions' }),
     tile({ label: 'Used in 24 Hours', value: n('day'), detail: 'Devices' }),
     tile({ label: 'Used in 7 Days', value: n('week'), detail: 'Devices' }),
   );

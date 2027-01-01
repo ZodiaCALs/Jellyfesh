@@ -196,6 +196,11 @@ export function twoLines(first, second, { title = null } = {}) {
   return h('span', { class: 'two', title }, h('span', { class: 'one' }, first), second && h('small', {}, second));
 }
 
+/** A name that may break after its signs where it has no room: `mio@` and `example.com`. */
+export function breakable(name) {
+  return name.split(/(?<=[@._+-])/).flatMap((part, i) => [i > 0 && h('wbr'), part]);
+}
+
 /** Short facts on a line, with a dot between them that isn't drawn where the line breaks. */
 export function parts(...facts) {
   const said = facts.flat().filter((fact) => fact != null && fact !== false && fact !== '');
@@ -214,7 +219,8 @@ export function select(id, label, options, value, onchange) {
   const one = ([v, text]) => h('option', { value: v }, text);
   const node = h('select', { id, 'aria-label': label, onchange: (event) => onchange(event.target.value) }, ...options.map((option) => (option.group ? h('optgroup', { label: option.group }, ...option.options.map(one)) : one(option))));
   node.value = value;
-  return h('span', { class: `select${value ? ' set' : ''}` }, node, icon('right', 'small'));
+  // Set to something else than what it starts with, its first option: that shows.
+  return h('span', { class: `select${value !== options[0][0] ? ' set' : ''}` }, node, icon('right', 'small'));
 }
 
 /** Buttons of which one is chosen, in a capsule: `options` are [value, text], with how many there are of

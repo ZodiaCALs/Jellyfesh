@@ -249,7 +249,7 @@ function render() {
   if (!app.key || !current) return;
   draw($('page'), ...current.page.view());
   const title = $('page-title')?.textContent ?? current.page.title;
-  document.title = `${title} · Pro Codes · Jellyfesh`;
+  document.title = `${title} · Control Panel · Jellyfesh Pro`;
   for (const link of $('nav').children) {
     if (link.dataset.page === current.nav) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');

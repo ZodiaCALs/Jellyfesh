@@ -10,7 +10,7 @@ import { DAY, count, number } from '../format.js';
 import { LANGUAGES, letter } from '../letter.js';
 import { ACCOUNT_FILTERS, ACCOUNT_SORTS, countAccounts, filterAccounts, sortAccounts } from '../model.js';
 import { NAME_RULE } from '../server.js';
-import { act, badge, button, card, choice, choices, copyText, copyable, dialog, draw, emptyState, field, h, icon, linkButton, notice, pageHead, segmented, select, table, timeAgo, twoLines } from '../ui.js';
+import { act, badge, breakable, button, card, choice, choices, copyText, copyable, dialog, draw, emptyState, field, h, icon, linkButton, notice, pageHead, segmented, select, table, timeAgo, twoLines } from '../ui.js';
 import { answered, dayOf, noServer, proBadge } from './parts.js';
 
 /** How many accounts are shown at first, and with each Show More. */
@@ -19,8 +19,8 @@ const PAGE = 50;
 // ---- who may make one ------------------------------------------------------------------------------
 
 const SIGN_UP = [
-  { value: 'code', title: 'With a Code', text: 'Who has a code that works makes an account in the app. The code belongs to it from then on.' },
-  { value: 'open', title: 'Anyone', text: 'Anyone makes an account in the app. It has no Pro until you turn it on, or a code is added to it.' },
+  { value: 'code', title: 'With a Code', text: 'People make an account in the app with a code that works. The code belongs to it from then on.' },
+  { value: 'open', title: 'Anyone', text: 'Anyone can make an account in the app. It has no Pro until you turn it on, or a code is added to it.' },
   { value: 'off', title: 'Only Me', text: 'You make every account here, and send its name and password.' },
 ];
 
@@ -65,7 +65,7 @@ function results() {
       rows: shown.map((row) => ({
         className: `open${row.pro && !row.blocked ? '' : ' dim'}`,
         cells: [
-          h('a', { href: `#/accounts/${row.id}`, class: 'over-row', id: `account-${row.id.slice(0, 12)}` }, twoLines(row.name, row.sealed ? h('em', {}, 'Sealed with another key') : row.note)),
+          h('a', { href: `#/accounts/${row.id}`, class: 'over-row', id: `account-${row.id.slice(0, 12)}` }, twoLines(breakable(row.name), row.sealed ? h('em', {}, 'Sealed with another key') : row.note)),
           row.blocked ? badge('Blocked', 'bad') : proBadge(row),
           meter(row.active, row.limit),
           row.last_ms ? timeAgo(row.last_ms, app.now()) : h('span', { class: 'quiet' }, 'Not used yet'),
@@ -115,8 +115,8 @@ function filters(rows) {
   const many = Object.fromEntries(Object.keys(ACCOUNT_FILTERS).map((show) => [show, filterAccounts(rows, { text: '', show }, app.now()).length]));
   return h(
     'div',
-    { class: 'filters', role: 'group', 'aria-label': 'Filters' },
-    h('span', { class: 'search' }, icon('search'), h('input', { type: 'search', id: 'accounts-search', 'aria-label': 'Search Accounts', placeholder: 'Search names and notes', autocomplete: 'off', spellcheck: 'false', value: filter.text, oninput: (event) => set('text', event.target.value) })),
+    { class: 'filters one-line', role: 'group', 'aria-label': 'Filters' },
+    h('span', { class: 'search' }, icon('search'), h('input', { type: 'search', id: 'accounts-search', 'aria-label': 'Search Accounts', placeholder: 'Name or note', autocomplete: 'off', spellcheck: 'false', value: filter.text, oninput: (event) => set('text', event.target.value) })),
     choice('accounts-show', 'Show', Object.entries(ACCOUNT_FILTERS).map(([show, name]) => [show, name, many[show]]), filter.show, (show) => set('show', show)),
     h('div', { class: 'selects' }, select('accounts-sort', 'Sort', Object.entries(ACCOUNT_SORTS), filter.by, (by) => set('by', by))),
   );
@@ -225,6 +225,7 @@ export function showLogin({ title, id, name, password, again = false }) {
       h('pre', { class: 'letter', id: 'letter-text', lang: language, tabindex: '0', role: 'group', 'aria-label': 'The Words to Send' }, text()),
     );
   drawWords();
+  const said = h('p', { class: 'only-heard', role: 'status' });
   const copy = button('Copy the Words to Send', {
     kind: 'primary',
     icon: 'copy',
@@ -232,9 +233,12 @@ export function showLogin({ title, id, name, password, again = false }) {
     onclick: async () => {
       const done = await copyText(text());
       if (!done) getSelection()?.selectAllChildren(words.querySelector('.letter'));
-      const told = done ? 'Copied' : 'Press Ctrl+C or ⌘C to copy them';
-      copy.replaceChildren(icon(done ? 'check' : 'copy'), h('span', { role: 'status' }, told));
-      setTimeout(() => copy.replaceChildren(icon('copy'), h('span', {}, 'Copy the Words to Send')), 2500);
+      said.textContent = done ? 'Copied' : 'Press Ctrl+C or ⌘C to copy them';
+      copy.replaceChildren(icon(done ? 'check' : 'copy'), h('span', {}, said.textContent));
+      setTimeout(() => {
+        said.textContent = '';
+        copy.replaceChildren(icon('copy'), h('span', {}, 'Copy the Words to Send'));
+      }, 2500);
     },
   });
   const row = (term, value, key, className) => h('div', {}, h('dt', {}, term), h('dd', {}, copyable(value, { id: key, className, label: `Copy the ${term}` })));
@@ -245,6 +249,7 @@ export function showLogin({ title, id, name, password, again = false }) {
       h('dl', { class: 'login' }, row('Name', name, 'login-name', ''), row('Password', password, 'login-password', 'big')),
       notice('info', h('p', {}, 'The password is shown only now, and nobody can read it again. Jellyfesh asks the person to choose their own once they are signed in.')),
       words,
+      said,
     ],
     actions: (close) => [!again && linkButton('Open Its Page', `#/accounts/${id}`, { onclick: () => close() }), copy, button('Done', { id: 'login-done', onclick: () => close() })].filter(Boolean),
   });

@@ -36,40 +36,7 @@ import {
   signIn,
   TEST_SECRET,
 } from './admin-fakes';
-
-const DAY = 86_400_000;
-
-const heading = (page: Page, name: string | RegExp) => page.getByRole('heading', { name, exact: true, level: 1 });
-const message = (page: Page) => page.locator('#message');
-const dialog = (page: Page) => page.getByRole('dialog');
-const row = (page: Page, text: string) => page.getByRole('row').filter({ hasText: text });
-/** Opens one of the panel's pages from its navigation. */
-async function goTo(page: Page, name: string) {
-  await page.getByRole('navigation', { name: 'Pages' }).getByRole('link', { name, exact: true }).click();
-  await expect(heading(page, name)).toBeVisible();
-}
-/** Says yes in the question the panel asks. */
-const sayYes = (page: Page, name: string) => dialog(page).getByRole('button', { name, exact: true }).click();
-/** New Code with what `fields` say; returns the code, its dialog closed. */
-async function newCode(page: Page, fields: { note?: string; limit?: string; expires?: string } = {}) {
-  await page.getByRole('button', { name: 'New Code' }).first().click();
-  if (fields.note) await dialog(page).getByLabel('Note').fill(fields.note);
-  if (fields.limit !== undefined) await dialog(page).getByLabel('Device Limit').fill(fields.limit);
-  if (fields.expires) await dialog(page).getByLabel('Expires').fill(fields.expires);
-  await dialog(page).getByRole('button', { name: 'Add Code' }).click();
-  const shown = page.locator('#new-code-text');
-  await expect(shown).toHaveText(/^[0-9A-HJKMNP-TV-Z]{5}(-[0-9A-HJKMNP-TV-Z]{5}){3}$/);
-  const code = (await shown.textContent())!;
-  await dialog(page).getByRole('button', { name: 'Done' }).click();
-  await expect(dialog(page)).toBeHidden();
-  return code;
-}
-
-/** No control without a name for a screen reader, also where only its sign is drawn. */
-async function everythingIsNamed(page: Page) {
-  const heard = await page.locator('body').ariaSnapshot();
-  expect(heard.split('\n').filter((line) => /^\s*- (button|link|textbox|searchbox|combobox|switch|checkbox|spinbutton)( \[[^\]]*\])*:?$/.test(line))).toEqual([]);
-}
+import { DAY, dialog, everythingIsNamed, goTo, heading, message, newCode, row, sayYes } from './admin-page';
 
 /** Everything this origin keeps in the tab's storage, as text. */
 function storedText(page: Page): Promise<string> {
@@ -82,7 +49,7 @@ test.beforeEach(async ({ page }) => {
 
 test('the panel is hidden from search engines and says what it needs', async ({ page }) => {
   await page.goto(ADMIN);
-  await expect(page).toHaveTitle('Pro Codes · Jellyfesh');
+  await expect(page).toHaveTitle('Control Panel · Jellyfesh Pro');
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, nofollow');
   await expect(page.getByLabel('Repository')).toHaveValue('owner/jellyfesh');
   await expect(page.getByText('Contents: Read and write on this repository only')).toBeVisible();
@@ -98,7 +65,7 @@ test('the first code makes the branch, and codes are added, checked and removed'
   await page.goto(ADMIN);
   await signIn(page);
   await expect(heading(page, 'Overview')).toBeVisible();
-  await expect(page).toHaveTitle('Overview · Pro Codes · Jellyfesh');
+  await expect(page).toHaveTitle('Overview · Control Panel · Jellyfesh Pro');
   await expect(page.getByText('No list yet: adding the first code makes it.')).toBeVisible();
   await goTo(page, 'Settings');
   await expect(page.getByRole('switch', { name: 'Check Codes at Every Launch' })).toBeChecked();
@@ -940,7 +907,7 @@ test('what a device says about itself is shown as text, never as the page’s ow
   await goTo(page, 'Overview');
   await expect(page.locator('#recent')).toContainText(model);
   await expect(page.locator('#page img')).toHaveCount(0);
-  await expect(page).toHaveTitle('Overview · Pro Codes · Jellyfesh');
+  await expect(page).toHaveTitle('Overview · Control Panel · Jellyfesh Pro');
 });
 
 test.describe('on a phone', () => {

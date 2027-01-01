@@ -742,6 +742,15 @@ input[type="file"]::file-selector-button {
   margin-bottom: 14px;
 }
 
+/* Many short ones, which fit beside the search where the window has room. */
+.one-line .search {
+  flex-basis: 200px;
+}
+
+.one-line .segmented button {
+  padding: 0 12px;
+}
+
 .selects {
   display: flex;
   flex-wrap: wrap;
@@ -1371,6 +1380,11 @@ p.nothing {
   text-decoration: none;
 }
 
+.over-row small,
+.accounts td:not(.main) .one {
+  font-weight: 400;
+}
+
 .over-row::after {
   content: "";
   position: absolute;
@@ -1538,9 +1552,9 @@ p.nothing {
   background: var(--fill);
 }
 
-.gives .hint {
+.gives .switch + .hint {
   max-width: 78ch;
-  margin-top: 4px;
+  margin-top: 0;
   padding-right: 62px;
 }
 
@@ -1743,7 +1757,7 @@ p + .hint {
 
 .letter {
   width: 100%;
-  max-height: 208px;
+  max-height: 300px;
   margin: 0;
   padding: 13px 16px;
   border-radius: 15px;
@@ -1966,7 +1980,7 @@ p + .hint {
 }
 
 .bars td {
-  width: 56%;
+  width: 50%;
   padding: 0;
 }
 
@@ -2634,7 +2648,7 @@ p + .hint {
     padding: 11px 14px 12px 12px;
   }
 
-  .gives .hint {
+  .gives .switch + .hint {
     padding-right: 0;
   }
 

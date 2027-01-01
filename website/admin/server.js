@@ -23,7 +23,7 @@ export class ServerError extends Error {
 const TIMEOUT_MS = 20_000;
 
 /** What a name can be, for the field that takes it and for one that can't be used. */
-export const NAME_RULE = 'A name has 3 to 64 letters, numbers and . _ - @ +, without spaces. An e-mail address fits.';
+export const NAME_RULE = 'A name has 3 to 64 letters, numbers and . _ - @ +, without spaces. An email address fits.';
 
 /**
  * What a server says about itself to anyone, `{api, keys, admin, list}`: whether it is a Jellyfesh

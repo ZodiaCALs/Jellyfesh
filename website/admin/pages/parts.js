@@ -6,7 +6,7 @@ import { accountOf, accountWith, accounts, app, codeName, codes, entryOf, hasAcc
 import { bars, columns } from '../charts.js';
 import { count, deviceName, exactTime, formatExpiry, formatTime, number, placeName, shortId, systemName } from '../format.js';
 import { SESSION_STATES, SOON, eventText, isIn, perDay } from '../model.js';
-import { act, badge, button, card, emptyState, h, icon, iconButton, linkButton, notice, parts, sure, systemIcon, table, timeAgo, twoLines, waiting } from '../ui.js';
+import { act, badge, breakable, button, card, emptyState, h, icon, iconButton, linkButton, notice, parts, sure, systemIcon, table, timeAgo, twoLines, waiting } from '../ui.js';
 
 /** The dimming of what is being asked for again. */
 export const asking = (answer) => (answer.loading && answer.data ? 'true' : null);
@@ -54,7 +54,7 @@ export function answered(answer, again, view, rows = 4) {
 /** The way to the page of a code or an account, by what it is called. */
 export function whoseLink(hash) {
   const account = accountOf(hash);
-  if (account) return h('a', { class: 'whose', href: `#/accounts/${hash}` }, icon('person', 'small'), h('span', { class: 'only-heard' }, 'Account '), h('span', {}, account.name));
+  if (account) return h('a', { class: 'whose', href: `#/accounts/${hash}` }, icon('person', 'small'), h('span', { class: 'only-heard' }, 'Account '), h('span', {}, breakable(account.name)));
   if (entryOf(hash)) return h('a', { class: 'whose', href: `#/codes/${hash}` }, hasAccounts() && [icon('codes', 'small'), h('span', { class: 'only-heard' }, 'Code ')], h('span', {}, codeName(hash)));
   // An account's name comes with the accounts.
   return h('span', { class: 'quiet' }, hasAccounts() === null && app.accounts.loading ? '…' : 'A deleted code');
@@ -115,8 +115,8 @@ function placeCell(row) {
   return twoLines(place || 'Unknown', row.ip ? h('code', {}, row.ip) : null);
 }
 
-/** A day, with the whole time to hover. */
-export const dayOf = (ms) => (ms == null ? h('span', { class: 'quiet' }, '—') : h('time', { datetime: new Date(ms).toISOString(), title: exactTime(ms) }, new Date(ms).toLocaleDateString('en-GB', { dateStyle: 'medium' })));
+/** A day, with the whole time to hover (`of`: what it is the time of). */
+export const dayOf = (ms, of = '') => h('time', { datetime: new Date(ms).toISOString(), title: `${of}${exactTime(ms)}` }, new Date(ms).toLocaleDateString('en-GB', { dateStyle: 'medium' }));
 
 /** Sessions, a row each; `whose`: with the code or account they belong to. */
 export function sessionTable(rows, { label, whose = true }) {
@@ -124,7 +124,6 @@ export function sessionTable(rows, { label, whose = true }) {
     { label: 'Device', className: 'main' },
     whose && { label: whoseLabel() },
     { label: 'Place' },
-    { label: 'First Sign-In' },
     { label: 'Last Use' },
     { label: 'State', className: 'state' },
     { label: 'Sign Out', heard: true, className: 'end' },
@@ -139,8 +138,7 @@ export function sessionTable(rows, { label, whose = true }) {
         deviceCell(row),
         whose && whoseLink(row.hash),
         placeCell(row),
-        dayOf(row.first_ms),
-        timeAgo(row.last_ms, app.now()),
+        h('span', { class: 'two' }, timeAgo(row.last_ms, app.now()), row.first_ms != null && h('small', {}, 'Since ', dayOf(row.first_ms, 'First sign-in: '))),
         stateBadge(row),
         ['active', 'over', 'locked'].includes(row.state)
           ? button('Sign Out', { kind: 'danger small', id: `out-${row.hash.slice(0, 12)}-${row.device}`, label: `Sign Out ${deviceName(row)}, ${shortId(row.device)}`, onclick: () => void askSignOut(row) })
