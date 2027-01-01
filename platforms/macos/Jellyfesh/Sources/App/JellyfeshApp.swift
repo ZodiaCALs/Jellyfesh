@@ -58,6 +58,7 @@ extension View {
             .environment(model.opening)
             .environment(model.welcome)
             .environment(model.pluginGuide)
+            .environment(model.language)
             .environment(model.refresh)
             .environment(model.gathering)
             .environment(model.recorder)

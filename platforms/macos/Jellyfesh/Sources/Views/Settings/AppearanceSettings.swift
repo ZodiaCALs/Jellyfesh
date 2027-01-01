@@ -5,8 +5,8 @@
 // shows its music (ADR-0050); the Now Playing background with previews, Fluid (Pro) and its motion
 // among them; the lyrics' size, alignment, translation, romanization and gradual change (ADR-0051), the
 // lyrics bar and Desktop Lyrics (ADR-0022 §6); the mini player (ADR-0026 §4, ADR-0049); the app icon (ADR-0017) and the
-// opening animation (ADR-0047); and Customize…, which opens Settings › Extensions › Customize
-// (ADR-0020). Every look is tried on the whole app first (TrySettings, ADR-0046), sliders while they
+// opening animation (ADR-0047); the language (ADR-0055); and Customize…, which opens Settings › Extensions ›
+// Customize (ADR-0020). Every look is tried on the whole app first (TrySettings, ADR-0046), sliders while they
 // move, and Settings' trial bar keeps or undoes it; leaving the section undoes what was not kept.
 // Reduce Motion and Transparency, Desktop Lyrics, the mini player, the app icon and the opening
 // animation apply at once (SetSettings).
@@ -21,6 +21,7 @@ struct AppearanceSettings: View {
     @Environment(LookStore.self) private var look
     @Environment(TrialStore.self) private var trial
     @Environment(OpeningStore.self) private var opening
+    @Environment(LanguageStore.self) private var language
     @Environment(\.palette) private var palette
     @Environment(\.effects) private var effects
     @State private var hueDraft: Double?
@@ -29,7 +30,7 @@ struct AppearanceSettings: View {
     @State private var lastLiveTry = Date.distantPast
 
     var body: some View {
-        SettingsCardsColumn {
+        SettingsCardsColumn(opensAt: language.reveals ? LanguageCard.id : nil) {
             themeCard
             accentCard
             transparencyCard
@@ -39,10 +40,15 @@ struct AppearanceSettings: View {
             miniPlayerCard
             appIconCard
             openingCard
+            LanguageCard()
+                .id(LanguageCard.id)
             customizeCard
         }
         // Another section, another page or the window closing: looks tried here and not kept go.
-        .onDisappear { trial.leave() }
+        .onDisappear {
+            trial.leave()
+            language.reveals = false
+        }
     }
 
     private var themeCard: some View {
@@ -392,6 +398,47 @@ struct AppearanceSettings: View {
             }
             .buttonStyle(.plain)
         }
+    }
+}
+
+/// The language Jellyfesh is shown in (ADR-0055): the one System Settings keeps for the app, so each shows the
+/// other's choice. It holds from the next start, which Restart Now is. A globe, and the word in English after its
+/// own, for who cannot read the language the app is in.
+private struct LanguageCard: View {
+    static let id = "language"
+
+    @Environment(AppModel.self) private var model
+    @Environment(LanguageStore.self) private var language
+
+    var body: some View {
+        SettingsCard(heading: heading, symbol: "globe", note: nil) {
+            EmptyView()
+        } content: {
+            SettingsRow(title: nil, help: Text("The language Jellyfesh is shown in.")) {
+                ChoiceMenu(label: Text("Language"),
+                           selection: Binding(get: { language.choice }, set: { language.choose($0) }),
+                           chosen: Text(verbatim: language.choice.title)) {
+                    ForEach(LanguageChoice.allCases, id: \.self) { choice in
+                        Text(verbatim: choice.title).tag(choice)
+                    }
+                }
+            }
+            if language.waitsForRestart {
+                SettingsDivider()
+                SettingsRow(title: nil, help: Text("Jellyfesh changes its language when it starts again.")) {
+                    Button("Restart Now") {
+                        model.restart()
+                    }
+                    .buttonStyle(.pillSmallProminent)
+                }
+            }
+        }
+        .onAppear { language.refresh() }
+    }
+
+    private var heading: Text {
+        let own = Text("Language")
+        return language.inUse == "en" ? own : own + Text(verbatim: " · Language")
     }
 }
 

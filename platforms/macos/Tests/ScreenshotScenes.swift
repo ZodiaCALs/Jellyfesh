@@ -122,6 +122,20 @@ struct ScreenshotScene {
         section("sign-in-this-device-settings-light", .extensions, pro: SignInSample.state()),
         section("sign-in-this-device-settings-dark", .extensions, dark: true, own: true,
                 pro: SignInSample.state(needed: true)),
+        // Another language chosen, and the section opened where Restart Now goes back to.
+        ScreenshotScene(name: "settings-language-light") { model, _, _ in
+            model.language.choose(.japanese)
+            model.language.reveals = true
+            model.settingsTab = .appearance
+            model.router.select(.settings)
+        },
+        ScreenshotScene(name: "settings-proxy-dark", dark: true, scrolled: 2_000) { model, sample, _ in
+            model.handle([.sources(PluginGuideSample.sources), sample.settings {
+                $0.proxy = ProxyOptions(mode: .custom, address: "my proxy", name: "ada", hasPassword: true)
+            }])
+            model.settingsTab = .sources
+            model.router.select(.settings)
+        },
         place("playlist-light", .playlists, route: .playlist(1)),
         place("sidebar-low-light", .home, size: CGSize(width: 1180, height: 628)),
         ScreenshotScene(name: "search-light") { model, sample, _ in

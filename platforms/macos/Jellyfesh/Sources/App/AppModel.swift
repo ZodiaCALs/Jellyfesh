@@ -74,6 +74,8 @@ final class AppModel {
     let welcome: WelcomeStore
     /// The plugin guide (ADR-0048).
     let pluginGuide: PluginGuideStore
+    /// The language Jellyfesh is shown in (ADR-0055).
+    let language: LanguageStore
     /// Each page's Refresh, and a source's long list on its way (ADR-0044, ADR-0053).
     let refresh: RefreshStore
     let gathering: GatheringStore
@@ -106,7 +108,8 @@ final class AppModel {
     @ObservationIgnored private var movedDownloadFolder: String?
     @ObservationIgnored private var appliedAppearance: AppearanceOption?
 
-    init(client: CoreClient, startupError: String? = nil, distribution: AppDistribution = .source) {
+    init(client: CoreClient, startupError: String? = nil, distribution: AppDistribution = .source,
+         language: LanguageStore? = nil) {
         let tracker = CommandTracker()
         let toasts = ToastCenter()
         let playback = PlaybackStore(client: client, tracker: tracker)
@@ -152,6 +155,7 @@ final class AppModel {
         opening = OpeningStore()
         welcome = WelcomeStore()
         pluginGuide = PluginGuideStore()
+        self.language = language ?? LanguageStore()
         refresh = RefreshStore(client: client, tracker: tracker, toasts: toasts)
         gathering = GatheringStore(client: client, toasts: toasts)
         answers = CoreAnswers(client: client, tracker: tracker)
@@ -173,11 +177,18 @@ final class AppModel {
 
     /// Starts the core in the default folders with the plugins bundled in the app and this
     /// build's distribution. When it cannot start, the app runs on an offline client and the
-    /// window says why. Its first window opens under the opening animation (ADR-0047).
+    /// window says why. Its first window opens under the opening animation (ADR-0047), and after
+    /// Restart Now without it, where Jellyfesh was closed (ADR-0055).
     static func launch() -> AppModel {
+        let reopens = Reopening().take()
         let model = make()
-        model.opening.start(OpeningCopy(kept: .standard),
-                            reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+        if reopens {
+            model.language.reveals = true
+            model.openSettings(.appearance)
+        } else {
+            model.opening.start(OpeningCopy(kept: .standard),
+                                reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+        }
         return model
     }
 
@@ -232,6 +243,8 @@ final class AppModel {
         settings.onChange = { [weak self] value in
             self?.applyAppSettings(value)
         }
+        // What sources and plugins say comes in this language (ADR-0055), from the first state on.
+        client.setLanguage(language.inUse)
         let state = client.start { [weak self] events in
             self?.handle(events)
         }
@@ -279,8 +292,19 @@ final class AppModel {
         }, recorder: recorder))
     }
 
+    /// Settings › Appearance › Language › Restart Now (ADR-0055): closes the app and opens it again on this
+    /// page. The core stops first, as both would have the library open otherwise.
+    func restart() {
+        language.reopen()
+        shutdown()
+        Reopening.open {
+            NSApplication.shared.terminate(nil)
+        }
+    }
+
     /// Saves the session and stops the core (the app is quitting).
     func shutdown() {
+        guard !quitting else { return }
         quitting = true
         network.stop()
         deviceWatcher?.stop()

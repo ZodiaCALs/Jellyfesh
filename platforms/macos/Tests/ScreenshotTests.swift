@@ -71,7 +71,12 @@ final class ScreenshotTests: XCTestCase {
         }
 
         let client = sample.client(backdrop: .artwork)
-        let model = AppModel(client: client)
+        // A language of its own to choose, and not the one this Mac's Jellyfesh is in.
+        let languages = "org.jellyfesh.ScreenshotTests"
+        defer { UserDefaults.standard.removePersistentDomain(forName: languages) }
+        let model = AppModel(client: client, language: LanguageStore(language: AppLanguage(
+            defaults: UserDefaults(suiteName: languages) ?? .standard, domain: languages,
+            systemLanguages: { ["en-GB"] }, inUse: "en")))
         // The words of a lyric fill, as they do for most people; every change is at its end.
         model.system.picture = PictureMode()
         model.start()
@@ -294,8 +299,12 @@ final class ScreenshotTests: XCTestCase {
     /// The library's Home with the sample song playing, everything as the app starts.
     private func putBack(_ model: AppModel, sample: SampleLibrary, props: SceneProps?, sources: SourcesState = .empty,
                          pro: ProState = .inactive) {
-        props?.pointedLyric = nil
-        props?.locale = Locale(identifier: "en")
+        if let props {
+            props.pointedLyric = nil
+            props.locale = Locale(identifier: "en")
+            model.language.choose(.system)
+            model.language.reveals = false
+        }
         if model.pluginGuide.shown { model.pluginGuide.close(settings: model.settings) }
         model.router.infoRequest = nil
         // The notice of a long list goes with the list.
