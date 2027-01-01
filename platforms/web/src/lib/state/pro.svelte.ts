@@ -252,6 +252,10 @@ export class Pro {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private accountTimer: ReturnType<typeof setTimeout> | undefined;
   private started = false;
+  /** What is being done with accounts, each once. */
+  private readonly acting = new Map<AccountTask, Promise<AccountError | null>>();
+  /** What waits for the key of its password, before jf-web hears of it. */
+  private preparing: AccountTask | null = null;
   /** The page's errands, one after another. */
   private errands: Promise<void> = Promise.resolve();
   /** The browser described for the Pro server (Client Hints answer asynchronously). */
@@ -427,49 +431,58 @@ export class Pro {
 
   // ---- accounts (ADR-0057; docs/accounts.md) -----------------------------------------------------
   //
-  // Each answers null once it is done, else why it wasn't: also in `snapshot.account_error`. Asking
-  // again for what runs already does nothing.
+  // Each answers null once it is done, else why it wasn't: also in `snapshot.account_error`. Asked for
+  // again while it runs, it is the same one, with the same answer: a button pressed twice does no harm.
 
   /** Sign In… was opened: finds the Pro server and asks it who makes accounts (`snapshot.sign_up`).
    * Nothing about the person is sent. */
   lookForAccounts(): Promise<AccountError | null> {
-    return this.act(() => this.inner.look_for_accounts());
+    return this.act('LookingUp', async () => () => this.inner.look_for_accounts());
   }
 
   /** Sign In. `insteadOf` is a device of `snapshot.account_devices` to sign out first, after Limit. */
-  async signInAccount(name: string, password: string, insteadOf?: string): Promise<AccountError | null> {
-    const code = await this.secret('code').catch(() => undefined);
-    return this.act((key) => this.inner.sign_in_account(name, key, insteadOf, code, this.now()), { name, password });
+  signInAccount(name: string, password: string, insteadOf?: string): Promise<AccountError | null> {
+    return this.act('SigningIn', async () => {
+      const [key, code] = [await accountKey(this.jf, name, password), await this.keptCode()];
+      return () => this.inner.sign_in_account(name, key, insteadOf, code, this.now());
+    });
   }
 
   /** Make an Account, and sign this browser in to it, with the code that was typed or the one kept here.
    * After Limit the account was made all the same: `signInAccount` with `insteadOf` goes on. */
-  async makeAccount(name: string, password: string, typed?: string): Promise<AccountError | null> {
-    const code = await this.secret('code').catch(() => undefined);
-    return this.act((key) => this.inner.make_account(name, key, typed, code, this.now()), { name, password });
+  makeAccount(name: string, password: string, typed?: string): Promise<AccountError | null> {
+    return this.act('Making', async () => {
+      const [key, code] = [await accountKey(this.jf, name, password), await this.keptCode()];
+      return () => this.inner.make_account(name, key, typed, code, this.now());
+    });
   }
 
   /** Change Password…; the account's other devices stay signed in. */
-  async changeAccountPassword(current: string, next: string): Promise<AccountError | null> {
+  changeAccountPassword(current: string, next: string): Promise<AccountError | null> {
     const name = this.snapshot.account?.name ?? '';
-    const key = await accountKey(this.jf, name, current);
-    return this.act((newKey) => this.inner.change_account_password(key, newKey), { name, password: next });
+    return this.act('ChangingPassword', async () => {
+      const [key, newKey] = [await accountKey(this.jf, name, current), await accountKey(this.jf, name, next)];
+      return () => this.inner.change_account_password(key, newKey);
+    });
   }
 
   /** Loads `snapshot.account_devices`. */
   loadAccountDevices(): Promise<AccountError | null> {
-    return this.act(() => this.inner.load_account_devices());
+    return this.act('LoadingDevices', async () => () => this.inner.load_account_devices());
   }
 
   /** Signs another device out of the account (its `id`), or all others. */
   signOutAccountDevices(device?: string): Promise<AccountError | null> {
-    return this.act(() => this.inner.sign_out_account_devices(device));
+    return this.act('SigningOut', async () => () => this.inner.sign_out_account_devices(device));
   }
 
   /** Delete Account…: the account, its devices and its history, at once. */
   deleteAccount(password: string): Promise<AccountError | null> {
     const name = this.snapshot.account?.name ?? '';
-    return this.act((key) => this.inner.delete_account(key), { name, password });
+    return this.act('Deleting', async () => {
+      const key = await accountKey(this.jf, name, password);
+      return () => this.inner.delete_account(key);
+    });
   }
 
   /** Sign Out: this browser leaves the account at once, offline too. */
@@ -488,14 +501,34 @@ export class Pro {
     this.refresh();
   }
 
-  /** Starts something with an account, with the key of its password where it needs one, and fetches
-   * what it asks until it is over. */
-  private async act(
-    start: (key: string | undefined) => number | undefined,
-    login?: { name: string; password: string },
-  ): Promise<AccountError | null> {
-    const key = login && (await accountKey(this.jf, login.name, login.password));
-    const number = start(key);
+  /** The code kept with the secrets, which goes along into an account. */
+  private keptCode(): Promise<string | undefined> {
+    return this.secret('code').catch(() => undefined);
+  }
+
+  /** Does `task`, or waits for the one that runs: `prepare` makes the keys it needs, and says how it
+   * starts. */
+  private act(task: AccountTask, prepare: () => Promise<() => number | undefined>): Promise<AccountError | null> {
+    const running = this.acting.get(task);
+    if (running) return running;
+    const act = this.follow(task, prepare).finally(() => this.acting.delete(task));
+    this.acting.set(task, act);
+    return act;
+  }
+
+  /** Starts something with an account, and fetches what it asks until it is over. */
+  private async follow(task: AccountTask, prepare: () => Promise<() => number | undefined>): Promise<AccountError | null> {
+    // (The look-up of an open sheet needs no key, and isn't shown over what the person does in it.)
+    if (task !== 'LookingUp') this.preparing = task;
+    this.refresh();
+    let start: () => number | undefined;
+    try {
+      start = await prepare();
+    } finally {
+      if (this.preparing === task) this.preparing = null;
+      this.refresh();
+    }
+    const number = start();
     this.refresh();
     if (number === undefined) return this.snapshot.account_error;
     await this.described;
@@ -571,7 +604,8 @@ export class Pro {
 
   private refresh() {
     const was = this.snapshot.active;
-    this.snapshot = JSON.parse(this.inner.snapshot(this.now()));
+    const snapshot = JSON.parse(this.inner.snapshot(this.now())) as ProSnapshot;
+    this.snapshot = this.preparing ? { ...snapshot, account_task: this.preparing, account_error: null } : snapshot;
     if (!this.snapshot.sign_in) this.signInSheet = false;
     if (was !== this.snapshot.active) for (const listener of this.listeners) listener(this.snapshot.active);
   }

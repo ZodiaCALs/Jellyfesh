@@ -129,10 +129,13 @@ describe('the key of a password', () => {
 
   it('is the one the server and the other apps have, with WebCrypto and without', async () => {
     for (const { name, password, key } of golden.keys) expect(await accountKey(jf as unknown as Jf, name, password)).toBe(key);
-    // A page over plain http has no WebCrypto.
-    vi.stubGlobal('crypto', { getRandomValues: crypto.getRandomValues.bind(crypto) });
+    // A page over plain http has no WebCrypto, and a browser's may refuse.
     const [{ name, password, key }] = golden.keys;
-    expect(await accountKey(jf as unknown as Jf, name, password)).toBe(key);
+    for (const subtle of [undefined, { importKey: () => Promise.reject(new Error('refused')) }]) {
+      vi.stubGlobal('crypto', { getRandomValues: crypto.getRandomValues.bind(crypto), subtle });
+      expect(await accountKey(jf as unknown as Jf, name, password)).toBe(key);
+      vi.unstubAllGlobals();
+    }
   }, 60_000);
 
   it('is none when this can’t be a name or a password', async () => {
@@ -161,8 +164,7 @@ describe('accounts in the page', () => {
     expect(pro.snapshot).toMatchObject({ account_error: 'Wrong', account_task: null, account: null });
     pro.forgetAccountError();
     expect(pro.snapshot.account_error).toBeNull();
-    const signingIn = pro.signInAccount(' taro ', PASSWORD);
-    expect(await signingIn).toBeNull();
+    expect(await pro.signInAccount(' taro ', PASSWORD)).toBeNull();
     expect(pro.snapshot).toMatchObject({ active: true, source: { Account: { name: 'Taro' } }, account: { name: 'Taro', state: 'On' } });
 
     const posted = server.sent.at(-1)!;
@@ -183,6 +185,19 @@ describe('accounts in the page', () => {
     const later = visit(server, secrets, T0 + 2 * DAY);
     await later.start();
     expect(later.snapshot).toMatchObject({ active: false, account: { state: 'SignedOut' } });
+  });
+
+  it('does a thing once however often it is asked for, and shows it while the key is made', async () => {
+    const server = new Server();
+    const pro = visit(server, new Map());
+    expect(await pro.signInAccount('Taro', 'another password')).toBe('Wrong');
+    const clicks = [pro.signInAccount('Taro', PASSWORD), pro.signInAccount('Taro', PASSWORD)];
+    expect(pro.snapshot).toMatchObject({ account_task: 'SigningIn', account_error: null });
+    // What is refused at once says so, and leaves the other alone.
+    expect(await pro.changeAccountPassword(PASSWORD, 'short')).toBe('Password');
+    expect(await Promise.all(clicks)).toEqual([null, null]);
+    expect(pro.snapshot).toMatchObject({ active: true, account_task: null, account_error: null });
+    expect(server.posted('/v1/account/sign-in')).toHaveLength(2);
   });
 
   it('makes room at the limit, changes the password and signs out', async () => {
