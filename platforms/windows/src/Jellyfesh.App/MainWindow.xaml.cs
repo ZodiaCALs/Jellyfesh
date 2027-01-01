@@ -1189,6 +1189,7 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         Optional("the window's frame", () =>
         {
             _frame.Dark = dark;
+            _frame.Colour = ThemeBrushes.Rgb(_vm.Palette, "JfSky");
             if (_frame.IsOwn == _accessibility.HighContrast)
             {
                 _frame.Use(own: !_accessibility.HighContrast); // high contrast has Windows' own frame and buttons

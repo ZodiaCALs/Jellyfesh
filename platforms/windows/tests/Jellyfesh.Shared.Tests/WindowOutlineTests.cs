@@ -163,4 +163,32 @@ public class WindowOutlineTests
             }
         }
     }
+
+    [Fact]
+    public void The_ground_under_the_content_has_the_outlines_corners()
+    {
+        const int side = 40;
+        var pixels = new uint[side * side];
+        WindowOutline.Fill(pixels, side, 19, 0x4080C0);
+        uint At(int x, int y) => pixels[(y * side) + x];
+
+        // All of the colour in the middle, up to the sides between the corners, and nothing in the corners.
+        Assert.Equal(0xFF4080C0, At(20, 20));
+        Assert.Equal(0xFF4080C0, At(20, 0));
+        Assert.Equal(0xFF4080C0, At(0, 19));
+        Assert.Equal(0u, At(0, 0));
+        Assert.Equal(0u, At(side - 1, side - 1));
+
+        // Between them smooth, the colour never stronger than its alpha, and the same in all four.
+        Assert.Contains(pixels, p => (p >> 24) is > 40 and < 215);
+        Assert.All(pixels, p => Assert.True((p & 0xFF) <= p >> 24 && ((p >> 16) & 0xFF) <= p >> 24));
+        for (var y = 0; y < side; y++)
+        {
+            for (var x = 0; x < side; x++)
+            {
+                Assert.Equal(At(x, y), At(side - 1 - x, y));
+                Assert.Equal(At(x, y), At(x, side - 1 - y));
+            }
+        }
+    }
 }

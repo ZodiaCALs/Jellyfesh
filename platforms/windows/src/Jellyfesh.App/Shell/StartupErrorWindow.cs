@@ -110,7 +110,12 @@ internal static class StartupErrorWindow
         content.Background = ThemeBrushes.Of(colours, "JfCloud");
         content.BorderBrush = ThemeBrushes.Of(colours, "JfGlassEdge");
         content.BorderThickness = new Thickness(1);
-        var frame = new RoundFrame(window) { Radius = WindowOutline.Radius(TokenValues.Number("Radius.2xl")), Dark = dark };
+        if (window.AppWindow.Presenter is OverlappedPresenter presenter)
+        {
+            presenter.IsMaximizable = false;
+        }
+
+        var frame = new RoundFrame(window) { Radius = WindowOutline.Radius(TokenValues.Number("Radius.2xl")), Dark = dark, Colour = ThemeBrushes.Rgb(colours, "JfCloud") };
         window.Closed += (_, _) => frame.Dispose();
         frame.Changed += () => content.CornerRadius = new CornerRadius(frame.Shown);
         content.Loaded += (_, _) => frame.ShowShadow();

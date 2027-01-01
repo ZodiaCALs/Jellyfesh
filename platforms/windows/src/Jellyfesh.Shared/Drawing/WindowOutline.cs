@@ -161,4 +161,27 @@ public static class WindowOutline
         var half = side / 2;
         return Math.Max(gap, radius - half - (Math.Max(0, radius - half - Clear) / Math.Sqrt(2)));
     }
+
+    /// <summary>
+    /// A square with the outline's four corners in it, in one colour with smooth edges: what the window's own
+    /// surface shows under its content is put together from it.
+    /// </summary>
+    /// <param name="pixels">Its pixels, BGRA with the colours multiplied by the alpha, from the top row.</param>
+    /// <param name="side">Its side; at least twice the radius.</param>
+    /// <param name="radius">The corners' radius, in the same pixels.</param>
+    /// <param name="colour">0xRRGGBB.</param>
+    public static void Fill(Span<uint> pixels, int side, double radius, uint colour)
+    {
+        var (red, green, blue) = ((colour >> 16) & 0xFF, (colour >> 8) & 0xFF, colour & 0xFF);
+        for (var y = 0; y < side; y++)
+        {
+            for (var x = 0; x < side; x++)
+            {
+                var alpha = (uint)Math.Round(255 * Math.Clamp(MiniEdge.Inside(x + 0.5, y + 0.5, side, side, radius) + 0.5, 0, 1));
+                pixels[(y * side) + x] = (alpha << 24) | (Part(red, alpha) << 16) | (Part(green, alpha) << 8) | Part(blue, alpha);
+            }
+        }
+
+        static uint Part(uint value, uint alpha) => ((value * alpha) + 127) / 255;
+    }
 }

@@ -40,7 +40,7 @@ internal static unsafe partial class ClearWindow
         Win32.SetWindowLongPtr(hwnd, Win32.GWL_EXSTYLE, Win32.GetWindowLongPtr(hwnd, Win32.GWL_EXSTYLE) | NoActivate);
         Win32.SetWindowSubclass(hwnd, &OnMessage, 2, 0);
         window.Closed += (_, _) => Win32.RemoveWindowSubclass(hwnd, &OnMessage, 2);
-        Compose(hwnd, clear: true, frame: false);
+        Compose(hwnd, clear: true);
         Win32.SetWindowPos(hwnd, 0, 0, 0, 0, 0, Win32.SWP_FRAMECHANGED | Win32.SWP_NOMOVE | Win32.SWP_NOSIZE | Win32.SWP_NOZORDER | Win32.SWP_NOACTIVATE);
         Win32.InvalidateRect(hwnd, 0, true);
     }
@@ -48,14 +48,16 @@ internal static unsafe partial class ClearWindow
     private const nint NoActivate = 0x08000000;
 
     /// <summary>
-    /// Has Windows' compositor blend the window by its own alpha and draw no corners or edge for it, or
-    /// (<paramref name="clear"/> false) draw it as any window. Whether it does as it was asked. A window whose style
-    /// has a frame (<paramref name="frame"/>) keeps the compositor for it: without, Windows' themes take the frame
-    /// over, and cut the window's upper corners as their own title bar's.
+    /// Has Windows' compositor blend the window by its own alpha and draw no frame, corners, edge or shadow for it,
+    /// or (<paramref name="clear"/> false) draw it as any window. Whether it does as it was asked. Where the
+    /// compositor draws no frame Windows' themes would, and cut the upper corners of a window with a title bar as
+    /// their own: for a clear window they are off too.
     /// </summary>
-    public static bool Compose(nint hwnd, bool clear, bool frame)
+    public static bool Compose(nint hwnd, bool clear)
     {
-        var (drawn, corners, edge) = clear ? (frame ? 0 : 1, 1, unchecked((int)0xFFFFFFFE)) : (0, 0, -1);
+        var none = clear ? string.Empty : null;
+        SetWindowTheme(hwnd, none, none);
+        var (drawn, corners, edge) = clear ? (1, 1, unchecked((int)0xFFFFFFFE)) : (0, 0, -1);
         DwmSetWindowAttribute(hwnd, NoFrameRendering, ref drawn, sizeof(int)); // no shadow of the rectangle
         DwmSetWindowAttribute(hwnd, CornerPreference, ref corners, sizeof(int)); // Windows 11's own corners and edge
         DwmSetWindowAttribute(hwnd, BorderColor, ref edge, sizeof(int));
@@ -94,7 +96,7 @@ internal static unsafe partial class ClearWindow
                 ((MinMax*)lParam)->LeastTrackHeight = 1;
                 return result;
             case CompositionChanged:
-                Compose(hwnd, clear: true, frame: false);
+                Compose(hwnd, clear: true);
                 break;
             case DisplayChange or SettingChange:
                 try
@@ -147,6 +149,9 @@ internal static unsafe partial class ClearWindow
         public int MostTrackWidth;
         public int MostTrackHeight;
     }
+
+    [LibraryImport("uxtheme.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int SetWindowTheme(nint window, string? application, string? parts);
 
     [LibraryImport("dwmapi.dll")]
     private static partial int DwmSetWindowAttribute(nint window, uint attribute, ref int value, int size);

@@ -14,14 +14,16 @@ namespace Jellyfesh.App.Platform;
 /// (ClearWindow) and its content gives it its outline. To Windows it stays a window with a title bar and a
 /// sizing frame that has given all of its room to the content: Windows moves and sizes it, snaps it, shows
 /// Snap Layouts, animates it and has its menu, because what a point of it is is answered here
-/// (WM_NCHITTEST). The shadow is the app's too (WindowShadow). Maximised or snapped the window is square,
-/// as Windows has them. With high contrast, or where a window cannot be clear, it has Windows' own frame.
+/// (WM_NCHITTEST). The shadow is the app's too (WindowShadow), and under the content the sky's colour stands
+/// in for what is still to be drawn (WindowGround). Maximised or snapped the window is square, as Windows has
+/// them. With high contrast, or where a window cannot be clear, it has Windows' own frame.
 /// </summary>
 internal sealed unsafe partial class RoundFrame : IDisposable
 {
     private const uint Activate = 0x0006;
     private const uint SetText = 0x000C;
     private const uint EraseBackground = 0x0014;
+    private const uint PlaceChanging = 0x0046;
     private const uint PlaceChanged = 0x0047;
     private const uint SetIcon = 0x0080;
     private const uint FrameSize = 0x0083;
@@ -36,6 +38,8 @@ internal sealed unsafe partial class RoundFrame : IDisposable
     private const uint ThemedFrame = 0x00AF;
     private const uint FrameMouseLeave = 0x02A2;
     private const uint SystemCommand = 0x0112;
+    private const uint SizingBegins = 0x0231; // moving too
+    private const uint SizingEnds = 0x0232;
     private const uint FramePointerMove = 0x0241; // the mouse too: WinUI has Windows send it as a pointer
     private const uint FramePointerDown = 0x0242;
     private const uint FramePointerUp = 0x0243;
@@ -50,22 +54,31 @@ internal sealed unsafe partial class RoundFrame : IDisposable
     private readonly Window _window;
     private readonly nint _hwnd;
     private readonly WindowShadow? _shadow;
+    private readonly WindowGround _ground = new();
     private readonly DispatcherQueueTimer _watch;
+    private readonly DispatcherQueueTimer _whole;
     private double _radius = WindowOutline.Radius(0);
     private bool _own;
     private bool _square;
     private bool _active = true;
     private bool _dark;
-    private bool _drawn; // the content has been: nothing shows of the window before, so no shadow either
-    private bool _tracked;
+    private bool _drawn; // the content has been: the shadow comes with it
+    private uint? _colour;
+    private (int Width, int Height) _painted;
+    private bool _sizing;
+    private (Win32.Point At, int Time)? _clicked;
 
     public RoundFrame(Window window)
     {
         _window = window;
         _hwnd = WindowNative.GetWindowHandle(window);
         _watch = window.DispatcherQueue.CreateTimer();
-        _watch.Interval = TimeSpan.FromMilliseconds(150);
+        _watch.Interval = TimeSpan.FromMilliseconds(60);
         _watch.Tick += (_, _) => LookAtPointer();
+        _whole = window.DispatcherQueue.CreateTimer();
+        _whole.Interval = TimeSpan.FromMilliseconds(120);
+        _whole.IsRepeating = false;
+        _whole.Tick += (_, _) => Cut(null);
         Frames[_hwnd] = this;
         Win32.SetWindowSubclass(_hwnd, &OnMessage, 4, 0);
         try
@@ -108,6 +121,7 @@ internal sealed unsafe partial class RoundFrame : IDisposable
             if (value != _radius)
             {
                 _radius = value;
+                DrawGround();
                 DrawShadow();
                 Changed?.Invoke();
             }
@@ -128,16 +142,29 @@ internal sealed unsafe partial class RoundFrame : IDisposable
         }
     }
 
+    /// <summary>The sky's colour (0xRRGGBB), which stands in for content that is still to come; until it is set nothing does.</summary>
+    public uint Colour
+    {
+        set
+        {
+            if (value != _colour)
+            {
+                _colour = value;
+                DrawGround();
+            }
+        }
+    }
+
     /// <summary>
     /// Has the app draw the frame, or Windows. The app's needs a clear window: where Windows does not make it
     /// one, its own frame stays, which is how the window looked before.
     /// </summary>
     public void Use(bool own)
     {
-        own = own && ClearWindow.Compose(_hwnd, clear: true, frame: true);
+        own = own && ClearWindow.Compose(_hwnd, clear: true);
         if (!own)
         {
-            ClearWindow.Compose(_hwnd, clear: false, frame: true);
+            ClearWindow.Compose(_hwnd, clear: false);
         }
 
         if (own != _own)
@@ -151,6 +178,7 @@ internal sealed unsafe partial class RoundFrame : IDisposable
         bar.PreferredHeightOption = own ? TitleBarHeightOption.Collapsed : TitleBarHeightOption.Tall;
 
         _square = IsSquare();
+        DrawGround();
         Win32.SetWindowPos(_hwnd, 0, 0, 0, 0, 0, Win32.SWP_FRAMECHANGED | Win32.SWP_NOMOVE | Win32.SWP_NOSIZE | Win32.SWP_NOZORDER | Win32.SWP_NOACTIVATE);
         Win32.InvalidateRect(_hwnd, 0, true);
         AppLog.Write($"the window's frame: {(own ? "the app's" : "Windows' own")}");
@@ -185,7 +213,10 @@ internal sealed unsafe partial class RoundFrame : IDisposable
     {
         Frames.Remove(_hwnd);
         Win32.RemoveWindowSubclass(_hwnd, &OnMessage, 4);
+        _whole.Stop();
+        _watch.Stop();
         _shadow?.Dispose();
+        _ground.Dispose();
     }
 
     [UnmanagedCallersOnly]
@@ -217,6 +248,7 @@ internal sealed unsafe partial class RoundFrame : IDisposable
                 // snapped the window only afterwards.
                 LookAtShape();
                 var placed = Win32.DefSubclassProc(_hwnd, message, wParam, lParam);
+                PaintNewSize();
                 PlaceShadow();
                 _window.DispatcherQueue.TryEnqueue(LookAtShape);
                 return placed;
@@ -226,6 +258,7 @@ internal sealed unsafe partial class RoundFrame : IDisposable
                 return null;
             case Win32.WM_DPICHANGED:
                 var scaled = Win32.DefSubclassProc(_hwnd, message, wParam, lParam); // the window gets its size on the other display
+                DrawGround();
                 DrawShadow();
                 return scaled;
         }
@@ -238,8 +271,20 @@ internal sealed unsafe partial class RoundFrame : IDisposable
         switch (message)
         {
             case EraseBackground:
-                ClearWindow.Erase(_hwnd, wParam);
+                Paint(wParam);
                 return 1;
+            case SizingBegins:
+                _sizing = true;
+                _whole.Stop();
+                return null;
+            case SizingEnds:
+                _sizing = false;
+                _whole.Start();
+                return null;
+            case PlaceChanging when _sizing && !_square:
+                var changing = Win32.DefSubclassProc(_hwnd, message, wParam, lParam); // which keeps to the least size
+                Cut((Placing*)lParam);
+                return changing;
             case FrameSize when wParam != 0 && !Win32.IsZoomed(_hwnd):
                 return 0; // all of the window is its content's; maximised it reaches past the screen, and Windows takes that off
             case FramePaint when !Win32.IsZoomed(_hwnd):
@@ -253,26 +298,23 @@ internal sealed unsafe partial class RoundFrame : IDisposable
                 Win32.InvalidateRect(_hwnd, 0, true);
                 return set;
             case CompositionChanged:
-                ClearWindow.Compose(_hwnd, clear: true, frame: true);
+                ClearWindow.Compose(_hwnd, clear: true);
                 return null;
             case HitTest:
                 return PartAt(lParam) is { } part ? (nint)(int)part : null;
             case FramePointerMove:
                 return Moved(ButtonOf(Win32.HiWord(wParam)));
             case FrameMouseMove:
-                Track();
                 return Moved(ButtonOf(wParam));
-            case PointerLeave:
-                Point(null, null);
-                return null;
-            case FrameMouseLeave:
-                _tracked = false;
-                Point(null, null);
+            case PointerLeave or FrameMouseLeave:
+                LookAtPointer(); // said of the window's parts too, as the pointer goes from one to the next
                 return null;
             case FramePointerDown when ButtonOf(Win32.HiWord(wParam)) is { } touched:
                 return Down(touched, IsFirst(Win32.LoWord(wParam)));
             case FrameLeftDown or FrameLeftDouble when ButtonOf(wParam) is { } clicked:
                 return Down(clicked, true);
+            case FrameLeftDown when wParam == (nint)(int)WindowPart.Title:
+                return ClickedTwice(lParam) ? 0 : null;
             case FramePointerUp:
                 return Up(ButtonOf(Win32.HiWord(wParam)));
             case FrameLeftUp:
@@ -379,13 +421,69 @@ internal sealed unsafe partial class RoundFrame : IDisposable
         return null;
     }
 
-    /// <summary>Windows says when a mouse has left the title bar's buttons.</summary>
-    private void Track()
+    /// <summary>
+    /// A press on the title bar that is the second of a double click maximises or restores the window. Windows tells
+    /// a window whose mouse comes as a pointer of two single ones.
+    /// </summary>
+    private bool ClickedTwice(nint at)
     {
-        if (!_tracked)
+        var (point, time) = (new Win32.Point { X = (short)Win32.LoWord(at), Y = (short)Win32.HiWord(at) }, GetMessageTime());
+        var twice = _clicked is { } first && unchecked((uint)(time - first.Time)) <= GetDoubleClickTime()
+            && Math.Abs(point.X - first.At.X) <= GetSystemMetrics(36) / 2 && Math.Abs(point.Y - first.At.Y) <= GetSystemMetrics(37) / 2
+            && (Win32.GetWindowLongPtr(_hwnd, -16) & 0x00010000) != 0; // it has a Maximise button
+        _clicked = twice ? null : (point, time);
+        if (twice)
         {
-            var leave = new Leaving { Size = (uint)sizeof(Leaving), Flags = 0x12, Window = _hwnd };
-            _tracked = TrackMouseEvent(ref leave);
+            Press(WindowPart.Maximise);
+        }
+
+        return twice;
+    }
+
+    /// <summary>The window's own surface: the ground in the outline as it is now, or clear until it has a colour.</summary>
+    private void Paint(nint context)
+    {
+        if (!Win32.GetClientRect(_hwnd, out var all) || !_ground.Paint(context, all.Right, all.Bottom, !_square))
+        {
+            ClearWindow.Erase(_hwnd, context);
+        }
+    }
+
+    /// <summary>The window has another size: its surface at once, in the compositor's same frame, before the content.</summary>
+    private void PaintNewSize()
+    {
+        if (_own && Win32.GetClientRect(_hwnd, out var all) && _painted != (all.Right, all.Bottom))
+        {
+            _painted = (all.Right, all.Bottom);
+            RedrawWindow(_hwnd, 0, 0, 0x0001 | 0x0004 | 0x0200 | 0x0040); // all of it, now, without what is in it
+        }
+    }
+
+    private void DrawGround()
+    {
+        if (_own && _colour is { } colour)
+        {
+            var scale = Scale;
+            _ground.Set(colour, _radius * scale, scale);
+            Win32.InvalidateRect(_hwnd, 0, true);
+        }
+    }
+
+    /// <summary>
+    /// While a person sizes the window its content is a moment behind, and once the window is smaller than the content
+    /// Windows would cut that off square: so the window is cut to its new outline as it gets its size, a pixel outside
+    /// of it, where the content's own smooth edge is not touched. Null: it is whole again, as the content has caught up.
+    /// </summary>
+    private void Cut(Placing* placing)
+    {
+        if (placing is null)
+        {
+            SetWindowRgn(_hwnd, 0, false);
+        }
+        else if ((placing->Flags & Win32.SWP_NOSIZE) == 0)
+        {
+            var across = (int)Math.Ceiling(2 * ((_radius * Scale) + 1));
+            SetWindowRgn(_hwnd, CreateRoundRectRgn(-1, -1, placing->Width + 2, placing->Height + 2, across, across), false); // Windows owns the region then
         }
     }
 
@@ -414,6 +512,15 @@ internal sealed unsafe partial class RoundFrame : IDisposable
         if (square != _square || maximised != IsMaximised)
         {
             (_square, IsMaximised) = (square, maximised);
+            if (_own)
+            {
+                Win32.InvalidateRect(_hwnd, 0, true); // the ground's corners
+                if (square)
+                {
+                    Cut(null);
+                }
+            }
+
             Changed?.Invoke();
             PlaceShadow();
         }
@@ -450,14 +557,17 @@ internal sealed unsafe partial class RoundFrame : IDisposable
             ? (delegate* unmanaged<nint, int>)found
             : null;
 
-    /// <summary>TRACKMOUSEEVENT: the pointer leaving what is not the content.</summary>
+    /// <summary>WINDOWPOS: the place and the size a window is about to get.</summary>
     [StructLayout(LayoutKind.Sequential)]
-    private struct Leaving
+    private struct Placing
     {
-        public uint Size;
-        public uint Flags;
         public nint Window;
-        public uint Hover;
+        public nint After;
+        public int X;
+        public int Y;
+        public int Width;
+        public int Height;
+        public uint Flags;
     }
 
     /// <summary>ANIMATIONINFO.</summary>
@@ -483,8 +593,23 @@ internal sealed unsafe partial class RoundFrame : IDisposable
     }
 
     [LibraryImport("user32.dll")]
+    private static partial int GetMessageTime();
+
+    [LibraryImport("user32.dll")]
+    private static partial uint GetDoubleClickTime();
+
+    [LibraryImport("user32.dll")]
+    private static partial int GetSystemMetrics(int index);
+
+    [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool TrackMouseEvent(ref Leaving what);
+    private static partial bool RedrawWindow(nint window, nint bounds, nint region, uint how);
+
+    [LibraryImport("user32.dll")]
+    private static partial int SetWindowRgn(nint window, nint region, [MarshalAs(UnmanagedType.Bool)] bool redraw);
+
+    [LibraryImport("gdi32.dll")]
+    private static partial nint CreateRoundRectRgn(int left, int top, int right, int bottom, int across, int down);
 
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
