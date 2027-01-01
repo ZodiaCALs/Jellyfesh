@@ -76,16 +76,21 @@ final class FilmStage {
         }])
     }
 
+    /// How many songs were sung: the app's clock never goes back within one.
+    private var songs: UInt64 = 0
+
     /// The song at a moment of these lyrics, where it stands or goes on as slowly as everything here.
     func sings(_ lyrics: TimedLyrics, at ms: Int64, goesOn: Bool) {
         let client = model.client as? FakeCoreClient
         client?.timeGoesOn = true
+        if !goesOn { songs += 1 }
         for event in sample.playing(lyrics, atMs: ms) {
             guard case .playback(var playback) = event else {
                 // The same lyrics again are no change.
                 if !goesOn { model.handle([event]) }
                 continue
             }
+            playback.anchor.trackGeneration += songs * 1_000_000
             playback.anchor.rate = goesOn ? Float(1 / Self.slowness) : 0
             playback.anchor.anchorMonoNs = model.client.monotonicNowNs()
             model.handle([.playback(playback)])
