@@ -4,15 +4,12 @@ using Jellyfesh.App.Shell;
 using Jellyfesh.App.Theming;
 using Jellyfesh.Drawing;
 using Microsoft.UI;
-using Microsoft.UI.Composition;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Documents;
-using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Media.Animation;
 using Windows.Foundation;
 using Windows.UI;
 using Windows.UI.Text;
@@ -22,18 +19,13 @@ namespace Jellyfesh.App.Controls;
 /// <summary>
 /// The text of a lyric line, wherever one shows (Now Playing, the player bar, the mini player, Desktop
 /// Lyrics). One text block lays it out, sung or not, so its breaks, spaces and height never change
-/// (docs/ui.md, "Lyrics that stay still"); being sung is colour only. What is sung and what is still to
-/// come are painted in that block (TextHighlighters, which change nothing of the layout). The word
-/// being sung is left out of it and drawn by copies of the same block, one for each colour of the edge
-/// (<see cref="EdgeSlice"/>): two for a sharp edge, a few for a soft one. Each copy is clipped to its side
-/// of the edge, and the compositor slides the clips through the word, linearly over the time it has left
-/// (Misty MOT-06), so no app code runs per frame.
+/// (docs/ui.md, "Lyrics that stay still"). At rest, or lit as a whole, that block is what shows; what is sung of a line whose words
+/// light without a fill is painted in it (TextHighlighters, which change nothing of the layout). While a line's words fill,
+/// <see cref="SungWords"/> draws them at the same places instead.
 /// </summary>
 /// <remarks>
-/// Every letter is drawn once, in one colour, by the same text engine at the same place: nothing is
-/// lighter, heavier or half a pixel off while it is sung, in right-to-left text, joined words, Han and
-/// Kana and at every scale of the display. Where the word stands is measured in the laid-out text
-/// (TextPointer.GetCharacterRect), again when the text gets another size, type or display.
+/// Where the words stand is measured in the laid-out text (TextPointer.GetCharacterRect), again when the text gets another
+/// size, type or display.
 /// </remarks>
 public sealed partial class SungText : Grid
 {
@@ -42,24 +34,28 @@ public sealed partial class SungText : Grid
 
     private static SolidColorBrush? _clear;
 
+    /// <summary>Words cannot be drawn by themselves on this PC: they light without a fill from then on.</summary>
+    private static bool _plain;
+
     private readonly TextBlock _text = Block();
 
     /// <summary>The text in the colours it had, over the time it takes to get its new ones.</summary>
     private readonly TextBlock _before = Block();
 
-    /// <summary>The text and the copies of it that draw the word being sung.</summary>
-    private readonly Grid _layer = new();
-
-    private readonly List<Copy> _copies = [];
     private readonly bool _oneRow;
     private LyricText _shown = LyricText.Of(string.Empty, []);
     private Paint? _paint;
-    private SweepState _sweep;
-    private long _sweptAt;
+    private Singing? _singing;
     private double _edge;
-    private Storyboard? _sliding;
-    private Storyboard? _changing;
+    private double _size = 15;
+    private FontFamily? _font;
     private bool _waits;
+
+    /// <summary>Where the words show that are drawn by themselves, and the text they are cut from: made for the first line that needs them.</summary>
+    private (Border Stage, TextBlock Letters, SungWords Words)? _words;
+
+    /// <summary>The words drawn by themselves are what shows, not the text block.</summary>
+    private bool _wordsShow;
 
     /// <summary>The characters at the end of a row that is too short for the line, and how strong each is drawn; null until measured.</summary>
     private List<(int Index, double Strength)>? _faint;
@@ -67,9 +63,8 @@ public sealed partial class SungText : Grid
     public SungText()
     {
         _before.Visibility = Visibility.Collapsed;
-        _layer.Children.Add(_text);
         Children.Add(_before);
-        Children.Add(_layer);
+        Children.Add(_text);
         _text.SizeChanged += (_, _) => Measured();
         SizeChanged += (_, e) =>
         {
@@ -93,7 +88,7 @@ public sealed partial class SungText : Grid
             }
 
             AppHost.App.ThemeChanged -= OnThemeChanged;
-            Stop();
+            Wait(false);
         };
     }
 
@@ -124,10 +119,11 @@ public sealed partial class SungText : Grid
 
             _shown = value;
             _paint = null;
+            _singing = null;
             _faint = null;
-            Stop();
-            Settle();
-            HideCopies();
+            Wait(false);
+            ShowWords(false, Pace.AtOnce);
+            _before.Visibility = Visibility.Collapsed;
             foreach (var block in Blocks())
             {
                 block.Text = value.Text;
@@ -156,49 +152,82 @@ public sealed partial class SungText : Grid
     /// <summary>The type of the text; the line's height in ems, or 0 for the type's own.</summary>
     public void SetType(double size, FontWeight weight, double lineHeight, TextAlignment alignment)
     {
+        _size = size;
+        _text.FontSize = size;
+        _text.FontWeight = weight;
+        _text.LineHeight = lineHeight > 0 ? TextScale.Shown(size) * lineHeight : 0;
+        _text.LineStackingStrategy = lineHeight > 0 ? LineStackingStrategy.BlockLineHeight : LineStackingStrategy.MaxHeight;
+        _text.TextAlignment = alignment;
+        foreach (var block in Blocks().Skip(1))
+        {
+            LikeTheText(block);
+        }
+
+        Measured();
+    }
+
+    /// <summary>The text's font, when it is not the one of what it stands in.</summary>
+    public void SetFont(FontFamily font)
+    {
+        _font = font;
         foreach (var block in Blocks())
         {
-            block.FontSize = size;
-            block.FontWeight = weight;
-            block.LineHeight = lineHeight > 0 ? TextScale.Shown(size) * lineHeight : 0;
-            block.LineStackingStrategy = lineHeight > 0 ? LineStackingStrategy.BlockLineHeight : LineStackingStrategy.MaxHeight;
-            block.TextAlignment = alignment;
+            block.FontFamily = font;
         }
 
         Measured();
     }
 
     /// <summary>The whole text in <paramref name="ink"/>, changing to it over <paramref name="change"/>.</summary>
-    public void Show(Brush ink, TimeSpan change)
-    {
-        Become(new Paint((SolidColorBrush)ink, null, _shown.Text.Length), change);
-        Draw();
-    }
+    public void Show(Brush ink, TimeSpan change) => Become(new Paint((SolidColorBrush)ink, null, 0), change);
 
     /// <summary>
-    /// The text sung as far as <paramref name="sweep"/> says, in <paramref name="sung"/>, the rest in
-    /// <paramref name="unsung"/>; while the song runs the word being sung goes on filling.
+    /// The line while it is sung: what is sung of it in <paramref name="sung"/>, the rest in <paramref name="unsung"/>. While the
+    /// song goes on its words light by themselves; told again of what is drawn already, this does nothing.
     /// </summary>
-    public void Show(SweepState sweep, Brush sung, Brush unsung, TimeSpan change)
+    public void Show(LyricLineViewModel line, SweepState sweep, SungMoment moment, WordStyle style, Brush sung, Brush unsung, TimeSpan change)
     {
-        _sweep = sweep;
-        _sweptAt = Stopwatch.GetTimestamp();
-        Become(new Paint((SolidColorBrush)unsung, (SolidColorBrush)sung, 0), change);
+        var (lit, still) = ((SolidColorBrush)sung, (SolidColorBrush)unsung);
+        if (style.Light != WordLight.Fills || _plain || WordMoves.HasPictures(_shown.Text))
+        {
+            Become(new Paint(still, lit, _shown.LitInSteps(sweep)), change);
+            return;
+        }
+
+        var next = new Singing(line.Pieces, moment, Stopwatch.GetTimestamp(), sweep, style, lit, still, change);
+        if (_singing is { } was)
+        {
+            if (was.LooksLike(next) && moment.GoesOn(was.Moment, Stopwatch.GetElapsedTime(was.Told)))
+            {
+                return;
+            }
+
+            // Told where the song is before it is drawn, it still takes the time it was given to change its colours.
+            next = next with { Change = _wordsShow || was.Change < change ? change : was.Change };
+        }
+
+        _singing = next;
+        if (_paint is null)
+        {
+            // A line that is sung as soon as it shows: as it is before its first word, until its words are laid out.
+            _paint = new Paint(still, null, 0);
+            Colour(_text, still, []);
+        }
+
         Draw();
     }
 
-    /// <summary>What the text is painted with: its ink, and while it is sung the colour of its first characters.</summary>
-    private sealed record Paint(SolidColorBrush Ink, SolidColorBrush? Sung, int Length);
-
-    /// <summary>A copy of the text that draws the word being sung on one side of the edge, or in a step of it.</summary>
-    private sealed class Copy
+    /// <summary>What the text block is painted with: its ink, and the colour of its first characters while they are sung without a fill.</summary>
+    private sealed record Paint(SolidColorBrush Ink, SolidColorBrush? Sung, int Lit)
     {
-        public TextBlock Block { get; } = Block();
+        public IReadOnlyList<(TextSpan Characters, SolidColorBrush Ink)> Own => Sung is { } sung ? [(new TextSpan(0, Lit), sung)] : [];
+    }
 
-        public RectangleGeometry Side { get; } = new();
-
-        /// <summary>Where the edge is: what the compositor moves.</summary>
-        public TranslateTransform At { get; } = new();
+    /// <summary>A line whose words are drawn by themselves: as the view was last told, and when that was.</summary>
+    private sealed record Singing(
+        IReadOnlyList<SungPiece> Pieces, SungMoment Moment, long Told, SweepState Sweep, WordStyle Style, SolidColorBrush Sung, SolidColorBrush Unsung, TimeSpan Change)
+    {
+        public bool LooksLike(Singing other) => ReferenceEquals(Pieces, other.Pieces) && Style == other.Style && Sung == other.Sung && Unsung == other.Unsung;
     }
 
     /// <summary>A text block that only draws: screen readers read the line itself.</summary>
@@ -209,61 +238,64 @@ public sealed partial class SungText : Grid
         return block;
     }
 
-    private IEnumerable<TextBlock> Blocks() => _copies.Select(c => c.Block).Prepend(_before).Prepend(_text);
+    /// <summary>The text first, then what has to be laid out as it is.</summary>
+    private IEnumerable<TextBlock> Blocks() => _words is { } words ? [_text, _before, words.Letters] : [_text, _before];
+
+    private void LikeTheText(TextBlock block)
+    {
+        if (_font is { } font)
+        {
+            block.FontFamily = font;
+        }
+
+        block.FontSize = _text.FontSize;
+        block.FontWeight = _text.FontWeight;
+        block.LineHeight = _text.LineHeight;
+        block.LineStackingStrategy = _text.LineStackingStrategy;
+        block.TextAlignment = _text.TextAlignment;
+        block.TextWrapping = _text.TextWrapping;
+        block.TextTrimming = _text.TextTrimming;
+        if (_words is { } words && ReferenceEquals(block, words.Letters))
+        {
+            var room = SungWords.Room(TextScale.Shown(_size));
+            (block.Padding, block.Margin) = (new Thickness(room), new Thickness(-room));
+        }
+    }
 
     // ---- colours ----
 
     /// <summary>
-    /// Takes new colours. Over <paramref name="change"/> the text in its old ones fades out while the text in
-    /// the new ones fades in at the same place: one opacity animation each, on the compositor.
+    /// Takes new colours. Over <paramref name="change"/> the text in its old ones, or the words that were drawn by themselves,
+    /// fades out while the text in the new ones fades in at the same place: one opacity animation each, on the compositor.
     /// </summary>
     private void Become(Paint paint, TimeSpan change)
     {
         var old = _paint;
+        var pace = change > TimeSpan.Zero && IsLoaded && ActualHeight > 0 ? Pace.In((int)change.TotalMilliseconds) : Pace.AtOnce;
         _paint = paint;
-        if (old is null || (old.Ink == paint.Ink && old.Sung == paint.Sung))
+        _singing = null;
+        if (_wordsShow)
         {
-            return;
+            ShowWords(false, pace);
         }
-
-        Settle();
-        if (change <= TimeSpan.Zero || !IsLoaded || ActualHeight <= 0)
+        else if (old is not null && (old.Ink != paint.Ink || old.Sung != paint.Sung))
         {
-            return;
-        }
-
-        Colour(_before, old.Ink, old.Sung is { } sung ? [(new TextSpan(0, old.Length), sung)] : []);
-        _before.Visibility = Visibility.Visible;
-        var changing = new Storyboard();
-        changing.Children.Add(Fade(_before, 1, 0, change));
-        changing.Children.Add(Fade(_layer, 0, 1, change));
-        changing.Completed += (_, _) =>
-        {
-            if (ReferenceEquals(_changing, changing))
+            if (pace.IsAtOnce)
             {
-                Settle();
+                _before.Visibility = Visibility.Collapsed;
+                Motion.Fade(_text, 1, pace);
             }
-        };
-        _changing = changing;
-        changing.Begin();
-    }
+            else
+            {
+                Colour(_before, old.Ink, old.Own);
+                _before.Visibility = Visibility.Visible;
+                _before.Opacity = 1;
+                Motion.Go(_before, Passage.Fading(pace), () => _before.Visibility = Visibility.Collapsed);
+                Motion.Come(_text, Passage.Fading(pace));
+            }
+        }
 
-    private static DoubleAnimationUsingKeyFrames Fade(UIElement element, double from, double to, TimeSpan duration)
-    {
-        var fade = new DoubleAnimationUsingKeyFrames();
-        fade.KeyFrames.Add(new DiscreteDoubleKeyFrame { KeyTime = KeyTime.FromTimeSpan(TimeSpan.Zero), Value = from });
-        fade.KeyFrames.Add(Motion.Key(to, duration, TokenValues.Fluid));
-        Storyboard.SetTarget(fade, element);
-        Storyboard.SetTargetProperty(fade, "Opacity");
-        return fade;
-    }
-
-    /// <summary>The change of colours is over, or another begins: only the text as it is now shows.</summary>
-    private void Settle()
-    {
-        _changing?.Stop();
-        _changing = null;
-        _before.Visibility = Visibility.Collapsed;
+        Draw();
     }
 
     /// <summary>
@@ -303,155 +335,111 @@ public sealed partial class SungText : Grid
         block.TextHighlighters.Add(highlighter);
     }
 
-    // ---- the word being sung ----
+    // ---- drawing ----
 
-    /// <summary>The colours, and the word being sung where the song is now.</summary>
+    /// <summary>The text in its colours, or its words where the song is now.</summary>
     private void Draw()
     {
-        _sliding?.Stop();
-        _sliding = null;
-        if (_paint is not { } paint)
-        {
-            return;
-        }
-
         if (OneRow)
         {
             _faint ??= FaintEnd();
         }
 
-        if (paint.Sung is not { } sung)
+        if (_singing is { } singing)
         {
-            Colour(_text, paint.Ink, []);
-            HideCopies();
+            // Before the text is laid out nobody knows where its words stand: drawn as soon as it is.
+            Wait(!DrawWords(singing));
+        }
+        else if (_paint is { } paint)
+        {
+            Colour(_text, paint.Ink, paint.Own);
             Wait(OneRow && _faint is null);
+        }
+    }
+
+    /// <summary>The words by themselves; false while the text is not laid out.</summary>
+    private bool DrawWords(Singing singing)
+    {
+        if (Boxes(new TextSpan(0, _shown.Text.Length)) is not { } boxes || (OneRow && _faint is null))
+        {
+            return false;
+        }
+
+        try
+        {
+            var words = _words ?? MakeWords();
+            if (Boxes(new TextSpan(0, 1), words.Letters) is null)
+            {
+                return false;
+            }
+
+            var size = TextScale.Shown(_size);
+            words.Words.Draw(
+                singing.Pieces,
+                new TextRows(_shown.Text, boxes),
+                new SungWords.Look(singing.Style, singing.Sung.Color, singing.Unsung.Color, size, _edge * size, _faint ?? []),
+                singing.Moment.After(Stopwatch.GetElapsedTime(singing.Told)));
+            if (!_wordsShow)
+            {
+                ShowWords(true, singing.Change > TimeSpan.Zero ? Pace.In((int)singing.Change.TotalMilliseconds) : Pace.AtOnce);
+            }
+
+            return true;
+        }
+        catch (Exception e) when (e is COMException or InvalidCastException or ArgumentException)
+        {
+            AppLog.Write("the words of a lyric line cannot be drawn by themselves on this PC, and light without a fill", e);
+            _plain = true;
+            Become(new Paint(singing.Unsung, singing.Sung, _shown.LitInSteps(singing.Sweep)), TimeSpan.Zero);
+            return true;
+        }
+    }
+
+    private (Border Stage, TextBlock Letters, SungWords Words) MakeWords()
+    {
+        var letters = Block();
+        letters.Text = _shown.Text;
+        letters.Foreground = new SolidColorBrush(Colors.Black);
+        // High contrast's plate behind text would be in the picture of the letters.
+        letters.HighContrastAdjustment = ElementHighContrastAdjustment.None;
+        var stage = new Border { IsHitTestVisible = false, Opacity = 0 };
+        Children.Add(letters);
+        Children.Add(stage);
+        var made = (stage, letters, new SungWords(stage, letters));
+        _words = made;
+        LikeTheText(letters);
+        return made;
+    }
+
+    /// <summary>The words drawn by themselves take the text's place, or give it back.</summary>
+    private void ShowWords(bool show, Pace pace)
+    {
+        if (_words is not { } words)
+        {
             return;
         }
 
-        var sweep = _sweep.After(Stopwatch.GetElapsedTime(_sweptAt));
-        var lit = _shown.Lit(sweep);
-        _paint = paint with { Length = lit.Sung };
-        var parts = lit.Filling is { } word ? Boxes(word) is { } boxes ? WordPart.Of(boxes) : null : [];
-        if (parts is { Count: > 0 })
+        _wordsShow = show;
+        if (show)
         {
-            Colour(_text, paint.Ink, [(new TextSpan(0, lit.Sung), sung), (lit.Filling!.Value, Clear)]);
-            Fill(lit.Filling.Value, parts, sweep, sung.Color, paint.Ink.Color);
+            _before.Visibility = Visibility.Collapsed;
+            Motion.Fade(_text, 0, pace);
+            Motion.Come(words.Stage, Passage.Fading(pace));
         }
         else
         {
-            Colour(_text, paint.Ink, [(new TextSpan(0, lit.Sung), sung)]);
-            HideCopies();
-        }
-
-        // Before the text is laid out nobody knows where the word stands: drawn again as soon as it is.
-        Wait(parts is null || (OneRow && _faint is null));
-    }
-
-    /// <summary>
-    /// The word in each row it stands in, drawn by a copy for each slice of the edge: clipped to the slice, and the
-    /// clips slide from where the edge is to where the word's part ends.
-    /// </summary>
-    private void Fill(TextSpan word, IReadOnlyList<WordPart> parts, SweepState sweep, Color sung, Color unsung)
-    {
-        var soft = _edge * _text.FontSize;
-        var slices = EdgeSlice.Of(soft);
-        var reach = Math.Max(ActualWidth, _text.ActualWidth) + soft + _text.FontSize;
-        var sliding = new Storyboard();
-        var used = 0;
-        foreach (var part in parts.Select(p => p.Soft(soft)))
-        {
-            var (wait, duration) = part.Timing(sweep.Progress, sweep.Remaining);
-            foreach (var slice in slices)
+            Motion.Fade(_text, 1, pace);
+            if (!pace.IsAtOnce)
             {
-                var copy = used < _copies.Count ? _copies[used] : AddCopy();
-                used++;
-                Colour(copy.Block, Clear, [(word, new SolidColorBrush(Mix(unsung, sung, slice.Share)))]);
-                var (from, to) = (Math.Max(slice.From, -reach), Math.Min(slice.To, reach));
-                if (part.IsLeftwards)
-                {
-                    (from, to) = (-to, -from);
-                }
-
-                copy.Side.Rect = new Rect(from, part.Top, to - from, part.Bottom - part.Top);
-                copy.At.X = part.EdgeAt(sweep.Progress);
-                copy.Block.Visibility = Visibility.Visible;
-                if (sweep.Running && duration > TimeSpan.Zero)
-                {
-                    var slide = new DoubleAnimation
-                    {
-                        From = copy.At.X,
-                        To = part.To,
-                        BeginTime = wait,
-                        Duration = new Duration(duration),
-                        EnableDependentAnimation = false,
-                    };
-                    Storyboard.SetTarget(slide, copy.At);
-                    Storyboard.SetTargetProperty(slide, "X");
-                    sliding.Children.Add(slide);
-                }
+                words.Words.Leave(pace);
             }
+
+            Motion.Go(words.Stage, Passage.Fading(pace), () =>
+            {
+                words.Stage.Opacity = 0;
+                words.Words.Clear();
+            });
         }
-
-        foreach (var spare in _copies.Skip(used))
-        {
-            spare.Block.Visibility = Visibility.Collapsed;
-        }
-
-        if (sliding.Children.Count > 0)
-        {
-            _sliding = sliding;
-            sliding.Begin();
-        }
-    }
-
-    /// <summary>One more copy, in the type of the text.</summary>
-    private Copy AddCopy()
-    {
-        if (_copies.Count == 0)
-        {
-            // Where two copies meet, a clip with a soft border of its own would let the ground show through.
-            ElementCompositionPreview.GetElementVisual(_layer).BorderMode = CompositionBorderMode.Hard;
-        }
-
-        var copy = new Copy();
-        var block = copy.Block;
-        block.Text = _shown.Text;
-        block.FontSize = _text.FontSize;
-        block.FontWeight = _text.FontWeight;
-        block.LineHeight = _text.LineHeight;
-        block.LineStackingStrategy = _text.LineStackingStrategy;
-        block.TextAlignment = _text.TextAlignment;
-        block.TextWrapping = _text.TextWrapping;
-        block.TextTrimming = _text.TextTrimming;
-        // High contrast's plate behind text would hide the copies under this one.
-        block.HighContrastAdjustment = ElementHighContrastAdjustment.None;
-        copy.Side.Transform = copy.At;
-        block.Clip = copy.Side;
-        _copies.Add(copy);
-        _layer.Children.Add(block);
-        return copy;
-    }
-
-    private void HideCopies()
-    {
-        foreach (var copy in _copies)
-        {
-            copy.Block.Visibility = Visibility.Collapsed;
-        }
-    }
-
-    /// <summary>Nothing moves any more and nothing is waited for.</summary>
-    private void Stop()
-    {
-        _sliding?.Stop();
-        _sliding = null;
-        Wait(false);
-    }
-
-    private static Color Mix(Color from, Color to, double share)
-    {
-        byte Between(byte a, byte b) => (byte)Math.Round(a + ((b - a) * share));
-        return Color.FromArgb(Between(from.A, to.A), Between(from.R, to.R), Between(from.G, to.G), Between(from.B, to.B));
     }
 
     // ---- places ----
@@ -488,28 +476,33 @@ public sealed partial class SungText : Grid
         }
     }
 
-    /// <summary>For the smoke test: where every letter stands, in the text and in each copy of it that shows, which must be the same places; null before the layout.</summary>
+    /// <summary>
+    /// For the smoke test: where every letter stands; null before the layout. The text the words are cut from must have
+    /// each at the same place, its room around it aside.
+    /// </summary>
     internal string? LettersForSmokeTest()
     {
         var all = new TextSpan(0, _shown.Text.Length);
-        string? letters = null;
-        foreach (var block in _copies.Where(c => c.Block.Visibility == Visibility.Visible).Select(c => c.Block).Prepend(_text))
+        if (Boxes(all) is not { Count: > 0 } boxes)
         {
-            if (Boxes(all, block) is not { } boxes)
+            return null;
+        }
+
+        if (_wordsShow && _words is { } words)
+        {
+            if (Boxes(all, words.Letters) is not { } cut)
             {
                 return null;
             }
 
-            var here = string.Join(' ', boxes.Select(b => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{b.Leading:0.#},{b.Top:0.#}")));
-            if (letters is not null && letters != here)
+            var (across, down) = (cut[0].Leading - boxes[0].Leading, cut[0].Top - boxes[0].Top);
+            if (boxes.Zip(cut).Any(pair => Math.Abs(pair.Second.Leading - pair.First.Leading - across) > 0.1 || Math.Abs(pair.Second.Top - pair.First.Top - down) > 0.1))
             {
-                throw new InvalidOperationException($"a copy of \"{_shown.Text}\" is laid out in another way than the text");
+                throw new InvalidOperationException($"the letters \"{_shown.Text}\" is cut from are laid out in another way than the text");
             }
-
-            letters = here;
         }
 
-        return letters;
+        return string.Join(' ', boxes.Select(b => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{b.Leading:0.#},{b.Top:0.#}")));
     }
 
     /// <summary>The text has another size, type or row: its letters stand elsewhere.</summary>
@@ -550,13 +543,13 @@ public sealed partial class SungText : Grid
     /// <summary>Another display with another scale: the text is laid out anew.</summary>
     private void OnRootChanged(XamlRoot sender, XamlRootChangedEventArgs args)
     {
-        if (_paint?.Sung is not null)
+        if (_singing is not null)
         {
             Draw();
         }
     }
 
-    /// <summary>The theme's colours cross over in dur-4; the copies' own are mixed from them, so once that is done.</summary>
+    /// <summary>The theme's colours cross over in dur-4; the words' own are taken from them, so once that is done.</summary>
     private async void OnThemeChanged()
     {
         try

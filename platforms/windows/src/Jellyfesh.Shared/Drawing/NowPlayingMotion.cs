@@ -90,10 +90,13 @@ public static class NowPlayingMotion
     /// How much later than the scroll line <paramref name="index"/> starts moving: nothing for the
     /// active line and those above it, then <see cref="Stagger"/> more for each line below it.
     /// </summary>
-    public static TimeSpan CascadeDelay(int index, int activeIndex) =>
+    public static TimeSpan CascadeDelay(int index, int activeIndex) => CascadeDelay(index, activeIndex, Stagger);
+
+    /// <summary>The same with another time between two lines: none has them all start together.</summary>
+    public static TimeSpan CascadeDelay(int index, int activeIndex, TimeSpan stagger) =>
         index <= activeIndex || activeIndex < 0
             ? TimeSpan.Zero
-            : Stagger * Math.Min(index - activeIndex, MaxStaggeredLines);
+            : stagger * Math.Min(index - activeIndex, MaxStaggeredLines);
 
     /// <summary>
     /// The extra offset that makes a line start <paramref name="delay"/> after a scroll of
@@ -106,13 +109,22 @@ public static class NowPlayingMotion
     {
         ArgumentNullException.ThrowIfNull(curve);
         var d = Math.Max(1, duration.TotalMilliseconds);
+        return CascadeLag(distance, delay, d, t => curve.Ease(t / d), samples);
+    }
+
+    /// <summary>The same for a scroll on a pace, a spring's or a curve's.</summary>
+    public static IReadOnlyList<CascadeKeyframe> CascadeLag(double distance, TimeSpan delay, Pace pace, int samples = 24) =>
+        CascadeLag(distance, delay, Math.Max(1, pace.Ends), pace.At, samples);
+
+    private static List<CascadeKeyframe> CascadeLag(double distance, TimeSpan delay, double ends, Func<double, double> at, int samples)
+    {
         var lag = Math.Max(0, delay.TotalMilliseconds);
-        var total = d + lag;
+        var total = ends + lag;
         var frames = new List<CascadeKeyframe>(samples + 1);
         for (var i = 0; i <= samples; i++)
         {
             var t = total * i / samples;
-            var offset = distance * (curve.Ease(t / d) - curve.Ease((t - lag) / d));
+            var offset = distance * (at(t) - at(t - lag));
             frames.Add(new CascadeKeyframe((double)i / samples, i == samples ? 0 : offset));
         }
 

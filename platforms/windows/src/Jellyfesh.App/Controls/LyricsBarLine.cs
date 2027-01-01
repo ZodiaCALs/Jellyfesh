@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using Jellyfesh.App.Shell;
 using Jellyfesh.App.Theming;
+using Jellyfesh.Core;
 using Jellyfesh.Drawing;
 using Jellyfesh.ViewModels;
 using Microsoft.UI.Text;
@@ -36,8 +37,11 @@ public sealed partial class LyricsBarLine : StackPanel
     private readonly TextBlock _translation = new() { TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis, Visibility = Visibility.Collapsed };
     private Brush? _highlight;
     private Brush? _onCover;
+    private SolidColorBrush? _faintWhite;
     private SweepState? _sweep;
     private double _lineHeight;
+    private string? _font;
+    private Windows.UI.Text.FontWeight _weight = FontWeights.SemiBold;
 
     public LyricsBarLine()
     {
@@ -49,6 +53,7 @@ public sealed partial class LyricsBarLine : StackPanel
         {
             AppHost.App.PropertyChanged += OnAppChanged;
             _text.Edge = LyricsLook.Edge(AppHost.App.Settings.LyricsGradual);
+            ApplyLook();
         };
         Unloaded += (_, _) => AppHost.App.PropertyChanged -= OnAppChanged;
     }
@@ -116,12 +121,33 @@ public sealed partial class LyricsBarLine : StackPanel
         ApplyInk(TimeSpan.Zero);
     }
 
-    /// <summary>Gradual Change (ADR-0051): one line has no more of it than the soft edge of a word.</summary>
     private void OnAppChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(AppViewModel.Settings))
+        switch (e.PropertyName)
         {
-            _text.Edge = LyricsLook.Edge(AppHost.App.Settings.LyricsGradual);
+            case nameof(AppViewModel.Settings):
+                // Gradual Change (ADR-0051): one line has no more of it than the soft edge of a word.
+                _text.Edge = LyricsLook.Edge(AppHost.App.Settings.LyricsGradual);
+                break;
+            case nameof(AppViewModel.Look):
+                ApplyLook();
+                break;
+            case nameof(AppViewModel.WordStyle):
+                ApplyInk(TimeSpan.Zero);
+                break;
+        }
+    }
+
+    /// <summary>The lyrics' font and weight (ADR-0059); how large the line is stays the bar's.</summary>
+    private void ApplyLook()
+    {
+        var (font, weight) = (LookRules.LyricsFontFamily(AppHost.App.Look), LyricsLook.BarWeight(AppHost.App.Look));
+        if (font != _font || weight.Weight != _weight.Weight)
+        {
+            (_font, _weight) = (font, weight);
+            _text.SetFont(new FontFamily(font));
+            _translation.FontFamily = new FontFamily(font);
+            ApplyType();
         }
     }
 
@@ -159,7 +185,7 @@ public sealed partial class LyricsBarLine : StackPanel
                 ShowTranslation();
                 break;
             case nameof(LyricLineViewModel.IsActive):
-                ApplyInk(TokenValues.Duration(AppHost.App.ReduceMotion ? 1 : 2)); // it dims in a long pause
+                ApplyInk(LyricsLook.Change(gradual: false, Motion.Moving)); // it dims in a long pause
                 break;
         }
     }
@@ -177,7 +203,7 @@ public sealed partial class LyricsBarLine : StackPanel
 
     private void ApplyType()
     {
-        _text.SetType(LineFontSize, FontWeights.SemiBold, LineHeight, TextAlignment.Start);
+        _text.SetType(LineFontSize, _weight, LineHeight, TextAlignment.Start);
         _translation.FontSize = Math.Max(10, Math.Round(LineFontSize * 0.8));
         ApplyInk(TimeSpan.Zero);
     }
@@ -194,12 +220,13 @@ public sealed partial class LyricsBarLine : StackPanel
         }
 
         var res = Application.Current.Resources;
+        var (style, moment) = (AppHost.App.WordStyle, AppHost.App.LyricsBar.Moment);
+        var words = line.HasWords && style.Light != WordLight.Line && _sweep is { } told && told.Line == line.Index ? _sweep : null;
         if (_onCover is { } white)
         {
-            var sung = line.HasWords && _sweep is { } over && over.Line == line.Index ? _sweep : null;
-            if (sung is { } words)
+            if (words is { } over)
             {
-                _text.Show(words, white, new SolidColorBrush(Windows.UI.Color.FromArgb(158, 255, 255, 255)), change); // ink-70 in the dark
+                _text.Show(line, over, moment, style, white, _faintWhite ??= new SolidColorBrush(Windows.UI.Color.FromArgb(158, 255, 255, 255)), change); // ink-70 in the dark
             }
             else
             {
@@ -215,9 +242,9 @@ public sealed partial class LyricsBarLine : StackPanel
         {
             _text.Show((Brush)res[quiet], change);
         }
-        else if (line.HasWords && _sweep is { } sweep && sweep.Line == line.Index)
+        else if (words is { } sweep)
         {
-            _text.Show(sweep, _highlight ?? (Brush)res["JfAccentText"], (Brush)res["JfInk70"], change);
+            _text.Show(line, sweep, moment, style, _highlight ?? (Brush)res["JfAccentText"], (Brush)res["JfInk70"], change);
         }
         else
         {

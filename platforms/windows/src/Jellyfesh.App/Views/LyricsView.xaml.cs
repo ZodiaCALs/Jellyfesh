@@ -49,7 +49,7 @@ public sealed partial class LyricsView : UserControl
         _resume.Tick += (_, _) =>
         {
             _resume.Stop();
-            Follow(animate: !_app.ReduceMotion);
+            Follow(animate: true);
         };
         Scroller.AddHandler(PointerWheelChangedEvent, new PointerEventHandler((_, _) => PauseFollow()), handledEventsToo: true);
         Scroller.AddHandler(KeyDownEvent, new KeyEventHandler(OnScrollerKey), handledEventsToo: true);
@@ -83,7 +83,7 @@ public sealed partial class LyricsView : UserControl
     {
         if (e.PropertyName == nameof(LyricsPresenter.ScrollIndex))
         {
-            Follow(animate: !_app.ReduceMotion);
+            Follow(animate: true);
         }
     }
 
@@ -101,13 +101,9 @@ public sealed partial class LyricsView : UserControl
 
     private void OnAppChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(AppViewModel.ReduceMotion))
+        if (e.PropertyName == nameof(AppViewModel.WordStyle))
         {
-            ForEachLine(view =>
-            {
-                view.ReduceMotion = _app.ReduceMotion;
-                view.ApplyInk(TimeSpan.Zero);
-            });
+            ForEachLine(view => view.ApplyInk(TimeSpan.Zero));
         }
         else if (e.PropertyName == nameof(AppViewModel.Settings))
         {
@@ -115,7 +111,7 @@ public sealed partial class LyricsView : UserControl
         }
         else if (e.PropertyName == nameof(AppViewModel.Look))
         {
-            // The look's weight and highlight and its text size, live (ADR-0020).
+            // The look's font, weight and highlight and its text size, live (ADR-0020, ADR-0059).
             _look = LyricsLook.From(_app.Look);
             ForEachLine(view => view.SetLook(_look));
             if (_app.Look.TextSize != _textSize)
@@ -140,7 +136,7 @@ public sealed partial class LyricsView : UserControl
         }
     }
 
-    /// <summary>Brings the active line to 38 % of the viewport, unless the person scrolled away a moment ago.</summary>
+    /// <summary>Brings the active line to 38 % of the viewport, unless the person scrolled away a moment ago; the lines glide there when the app moves.</summary>
     private void Follow(bool animate)
     {
         var index = Presenter.ScrollIndex;
@@ -165,7 +161,7 @@ public sealed partial class LyricsView : UserControl
                 element.StartBringIntoView(new BringIntoViewOptions
                 {
                     VerticalAlignmentRatio = TokenValues.Number("Lyrics.AnchorPosition"),
-                    AnimationDesired = animate && _settled,
+                    AnimationDesired = animate && _settled && Glides,
                 });
                 _settled = true;
             }
@@ -226,14 +222,17 @@ public sealed partial class LyricsView : UserControl
             line.StartBringIntoView(new BringIntoViewOptions
             {
                 VerticalAlignmentRatio = TokenValues.Number("Lyrics.AnchorPosition"),
-                AnimationDesired = !_app.ReduceMotion,
+                AnimationDesired = Glides,
             });
         }
     }
 
     // ---- scrolling ----
 
-    /// <summary>The line advance runs 380 ms on the Fluid curve (lyrics tokens), not the system's default.</summary>
+    /// <summary>The lines glide to their next place; where less or nothing is to move they are there at once.</summary>
+    private static bool Glides => !Movement.LinesGlide(Motion.Moving).Pace.IsAtOnce;
+
+    /// <summary>The lines glide as Drawing/Movement says, on its spring or its curve, and not as the system scrolls.</summary>
     private void OnScrollAnimationStarting(ScrollView sender, ScrollingScrollAnimationStartingEventArgs args)
     {
         if (args.Animation is not Vector3KeyFrameAnimation animation)
@@ -241,37 +240,44 @@ public sealed partial class LyricsView : UserControl
             return;
         }
 
-        var fluid = TokenValues.Fluid;
-        var easing = animation.Compositor.CreateCubicBezierEasingFunction(
-            new Vector2((float)fluid.X1, (float)fluid.Y1),
-            new Vector2((float)fluid.X2, (float)fluid.Y2));
-        animation.InsertKeyFrame(1f, new Vector3((float)args.EndPosition.X, (float)args.EndPosition.Y, 0f), easing);
-        animation.Duration = TokenValues.Duration(3);
-        Cascade(args.EndPosition.Y - args.StartPosition.Y);
+        var (pace, stagger) = Movement.LinesGlide(Motion.Moving);
+        var (from, to) = (new Vector3((float)args.StartPosition.X, (float)args.StartPosition.Y, 0), new Vector3((float)args.EndPosition.X, (float)args.EndPosition.Y, 0));
+        if (pace.Spring is { } spring)
+        {
+            foreach (var (time, at, _, easing) in Motion.Along(spring))
+            {
+                animation.InsertKeyFrame(time, from + ((to - from) * at), easing);
+            }
+        }
+        else
+        {
+            animation.InsertKeyFrame(1f, to, Motion.Easing(Motion.Curve(pace.Curve)));
+        }
+
+        animation.Duration = TimeSpan.FromMilliseconds(Math.Max(1, pace.Ends));
+        Cascade(to.Y - from.Y, pace, stagger);
     }
 
     /// <summary>
-    /// The lines below the new active line follow the scroll one after another, each starting
-    /// lyrics.stagger (Luminous: 40 ms) after the one above, so they settle in a cascade (Apple
-    /// Music). Each gets a compositor keyframe animation of its Translation; nothing runs per frame
-    /// here. Reduced motion (the system's or Reduce Motion and Transparency) has no cascade.
+    /// The lines below the new current one follow the scroll one after another, each starting lyrics.stagger
+    /// (40 ms) after the one above (Lively, ADR-0059 §3). Each gets a compositor animation of its Translation; nothing
+    /// runs per frame here.
     /// </summary>
-    private void Cascade(double distance)
+    private void Cascade(double distance, Pace pace, TimeSpan stagger)
     {
         var active = Presenter.ActiveIndex;
-        if (distance <= 0 || active < 0 || _app.ReduceMotion)
+        if (distance <= 0 || active < 0 || stagger <= TimeSpan.Zero)
         {
             return;
         }
 
-        var duration = TokenValues.Duration(3);
         var last = Math.Min(Presenter.Lines.Count - 1, active + NowPlayingMotion.MaxStaggeredLines + 4);
         for (var i = active + 1; i <= last; i++)
         {
             if (Lines.TryGetElement(i) is UIElement element)
             {
-                var delay = NowPlayingMotion.CascadeDelay(i, active);
-                Motion.Lag(element, NowPlayingMotion.CascadeLag(distance, delay, duration, TokenValues.Fluid), duration + delay);
+                var delay = NowPlayingMotion.CascadeDelay(i, active, stagger);
+                Motion.Lag(element, NowPlayingMotion.CascadeLag(distance, delay, pace), TimeSpan.FromMilliseconds(pace.Ends) + delay);
             }
         }
     }
@@ -317,12 +323,11 @@ public sealed partial class LyricsView : UserControl
             return;
         }
 
-        view.ReduceMotion = _app.ReduceMotion;
         view.Gradual = _app.Settings.LyricsGradual;
         view.SetLayout(_lineSize, _app.Settings.LyricsAlign);
         view.SetLook(_look);
         view.PlayRequested += OnPlayRequested;
-        view.ApplySweep(args.Index == Presenter.ActiveIndex ? Presenter.Sweep : null);
+        view.ApplySweep(args.Index == Presenter.ActiveIndex ? Presenter.Sweep : null, Presenter.Moment);
     }
 
     private void OnElementClearing(ItemsRepeater sender, ItemsRepeaterElementClearingEventArgs args)
@@ -330,7 +335,7 @@ public sealed partial class LyricsView : UserControl
         if (args.Element is LyricLineView view)
         {
             view.PlayRequested -= OnPlayRequested;
-            view.ApplySweep(null);
+            view.ApplySweep(null, default);
         }
     }
 
@@ -339,7 +344,7 @@ public sealed partial class LyricsView : UserControl
         var index = sweep?.Line ?? Presenter.ActiveIndex;
         if (index >= 0 && Lines.TryGetElement(index) is LyricLineView view)
         {
-            view.ApplySweep(sweep);
+            view.ApplySweep(sweep, Presenter.Moment);
         }
     }
 
@@ -354,7 +359,7 @@ public sealed partial class LyricsView : UserControl
         Player.PlayFromUs(startMs * 1_000L);
         if (sender is LyricLineView { Line.Index: var index } && index == Presenter.ScrollIndex)
         {
-            Follow(animate: !_app.ReduceMotion);
+            Follow(animate: true);
         }
     }
 

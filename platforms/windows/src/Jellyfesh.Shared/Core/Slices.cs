@@ -145,6 +145,18 @@ public sealed record LyricTimelineData(
     public bool[] WordHeld { get; init; } = [];
 
     public static LyricTimelineData Empty { get; } = new([], [], [], [], [], [], []);
+
+    /// <summary>Which words of a line are held, in their order; none when the core did not say.</summary>
+    public ReadOnlySpan<bool> HeldIn(int line)
+    {
+        if (line < 0 || line + 1 >= WordOffsets.Length)
+        {
+            return [];
+        }
+
+        var (first, last) = ((int)WordOffsets[line], (int)WordOffsets[line + 1]);
+        return first < last && last <= WordHeld.Length ? WordHeld.AsSpan(first, last - first) : [];
+    }
 }
 
 public abstract record LyricsOrigin

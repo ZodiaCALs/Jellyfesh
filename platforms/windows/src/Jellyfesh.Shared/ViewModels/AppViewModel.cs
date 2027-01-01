@@ -68,6 +68,10 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(ReduceMotion))]
     private Moving _moving = Moving.Lively;
 
+    /// <summary>How the words of the current lyric line light (ADR-0059): what the person chose, as far as anything moves.</summary>
+    [ObservableProperty]
+    private WordStyle _wordStyle = new(WordLight.Fills, Rises: true, Grows: true);
+
     /// <summary>The look (ADR-0020): the window applies it live.</summary>
     [ObservableProperty]
     private LookState _look = LookState.Default;
@@ -406,11 +410,18 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
     {
         var appearance = AppearanceResolver.Effective(state.Settings.Appearance, _systemIsDark);
         Moving = Movement.Of(state.Settings.Animations, systemLess: false, systemNone: _systemStandsStill, state.Settings.ReduceEffects);
-        Lyrics.ReduceMotion = LyricsBar.ReduceMotion = ReduceMotion;
+        WordStyle = Drawing.WordStyle.Of(state.Settings, Moving);
         Appearance = appearance;
         Palette = AppearanceResolver.Palette(state.Theme, appearance);
         BackdropPath = state.Theme?.BackdropFor(appearance);
         BlurredCoverPath = state.Theme?.BlurredCoverFor(appearance);
+    /// <summary>The lyrics' views draw in the new style as soon as the presenters tell them where the song is.</summary>
+    partial void OnWordStyleChanged(WordStyle value)
+    {
+        Lyrics.Style = LyricsBar.Style = value;
+        Services.Ticker.Invalidate();
+    }
+
         NowPlayingBackdropPath = NowPlayingBackdrops.PathFor(state.Settings, state.Theme, appearance, state.Look);
         FluidColors = FluidField.Colors(state.Theme, Palette, appearance);
         AppIcon = AppIcons.Resolve(state.Settings.AppIcon, appearance);

@@ -766,12 +766,17 @@ public static class LookRules
     /// <summary>
     /// The interface font for the look (ADR-0039): the family Customize's Typeface names, then the
     /// typeface's own faces, so XAML falls back to them where the family is missing (and for
-    /// characters it lacks). Lyrics follow it like the rest of the interface.
+    /// characters it lacks).
     /// </summary>
-    public static string FontFamily(LookState look) =>
-        global::Jellyfesh.Appearance.FontChoices.ForXaml(look.FontFamily) is { Length: > 0 } family
-            ? $"{family}, {FontFamily(look.Typeface)}"
-            : FontFamily(look.Typeface);
+    public static string FontFamily(LookState look) => FontFamily(look.FontFamily, look.Typeface);
+
+    /// <summary>The lyrics' font (ADR-0059): the one chosen for them, which the core makes the interface's when none is.</summary>
+    public static string LyricsFontFamily(LookState look) => FontFamily(look.LyricsFontFamily, look.LyricsTypeface);
+
+    private static string FontFamily(string? chosen, Typeface typeface) =>
+        global::Jellyfesh.Appearance.FontChoices.ForXaml(chosen) is { Length: > 0 } family
+            ? $"{family}, {FontFamily(typeface)}"
+            : FontFamily(typeface);
 
     /// <summary>The aurora field's opacity: its glows are drawn at the default strength, scaled down (never up) to the slice's.</summary>
     public static double AuroraOpacity(LookState look) => Math.Clamp(look.Aurora / LookState.DefaultAurora, 0, 1);
