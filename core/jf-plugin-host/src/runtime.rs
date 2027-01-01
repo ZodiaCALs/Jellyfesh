@@ -285,10 +285,10 @@ impl CallState {
         }
     }
 
-    /// Moves the deadline by the time the app's own recogniser worked. That
-    /// is as long as the model and the song are, hours with the largest model
-    /// on an old computer; the person sees it move on and can stop it, and
-    /// what it heard is not thrown away for being late.
+    /// Moves the deadline by the time the app's own recogniser worked: an
+    /// hour, for a long song with the largest model on an old computer. The
+    /// person sees it move on and can stop it, and what it heard is not thrown
+    /// away for being late.
     pub(crate) fn give(&mut self, spent: Duration) {
         self.given += spent;
         self.net.deadline += spent;
