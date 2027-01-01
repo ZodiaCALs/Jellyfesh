@@ -421,9 +421,6 @@
     <string name="home_layout_shelves">シェルフ</string>
     <string name="home_layout_compact">コンパクト</string>
     <string name="lyrics_size">歌詞のサイズ</string>
-    <string name="lyrics_size_small">小</string>
-    <string name="lyrics_size_medium">中</string>
-    <string name="lyrics_size_large">大</string>
     <string name="lyrics_align">歌詞の配置</string>
     <string name="lyrics_align_start">左揃え</string>
     <string name="lyrics_align_centre">中央揃え</string>

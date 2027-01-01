@@ -7,6 +7,7 @@ import org.jellyfesh.ffi.CoreFfiException
 import org.jellyfesh.ffi.CoreListener
 import org.jellyfesh.ffi.Event
 import org.jellyfesh.ffi.JellyfeshCore
+import org.jellyfesh.ffi.SystemProxies
 import org.jellyfesh.logic.core.Album
 import org.jellyfesh.logic.core.AlbumSort
 import org.jellyfesh.logic.core.Artist
@@ -20,6 +21,7 @@ import org.jellyfesh.logic.core.Distribution
 import org.jellyfesh.logic.core.StoreEntitlement
 import org.jellyfesh.logic.core.EqPreset
 import org.jellyfesh.logic.core.HistoryEntry
+import org.jellyfesh.logic.core.LibraryRevisions
 import org.jellyfesh.logic.core.LibraryStats
 import org.jellyfesh.logic.core.MiniWindow
 import org.jellyfesh.logic.core.NameEdit
@@ -102,6 +104,20 @@ class UniffiCoreClient private constructor(private val core: JellyfeshCore) : Co
     override fun roots(): List<String> = query { core.roots() }
 
     override fun stats(): LibraryStats = query { core.stats().toLogic() }
+
+    override fun libraryRevisions(): LibraryRevisions = query { with(FfiMappingV20) { core.libraryRevisions().toLogic() } }
+
+    override fun setLanguage(language: String) = query { core.setLanguage(language) }
+
+    override fun setSystemProxies(proxiesFor: (url: String) -> List<String>) {
+        core.setSystemProxies(
+            object : SystemProxies {
+                override fun proxiesFor(url: String): List<String> = proxiesFor(url)
+            },
+        )
+    }
+
+    override fun proxyAddressOk(address: String): Boolean = query { org.jellyfesh.ffi.proxyAddressOk(address) }
 
     override fun localizedSettingsSchema(plugin: String, language: String): String? =
         query { core.localizedSettingsSchema(plugin, language) }

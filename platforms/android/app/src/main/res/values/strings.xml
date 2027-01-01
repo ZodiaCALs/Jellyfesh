@@ -462,9 +462,6 @@
     <string name="home_layout_shelves">Shelves</string>
     <string name="home_layout_compact">Compact</string>
     <string name="lyrics_size">Lyrics Size</string>
-    <string name="lyrics_size_small">Small</string>
-    <string name="lyrics_size_medium">Medium</string>
-    <string name="lyrics_size_large">Large</string>
     <string name="lyrics_align">Lyrics Alignment</string>
     <string name="lyrics_align_start">Start</string>
     <string name="lyrics_align_centre">Centre</string>

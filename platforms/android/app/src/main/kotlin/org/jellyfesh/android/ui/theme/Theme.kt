@@ -192,7 +192,7 @@ fun JfTheme(
     val colors = remember(from, to) { JfColors(from, to, progress.asState()) }
     val indication = remember(colors) { PressFill(colors) }
     // Typeface names a font on the device (ADR-0039): its files are read once, off the main thread.
-    val family = look.state.fontFamily
+    val family = look.state.fontFamily ?: look.state.lyricsFontFamily
     LaunchedEffect(family) { if (family != null) org.jellyfesh.android.system.DeviceFonts.load() }
     // The look's text size scales every sp (the person's own font size stays under it).
     val density = androidx.compose.ui.platform.LocalDensity.current

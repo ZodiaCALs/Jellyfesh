@@ -22,6 +22,7 @@ import org.jellyfesh.logic.core.DevicesSnapshot
 import org.jellyfesh.logic.core.EqPreset
 import org.jellyfesh.logic.core.HistoryEntry
 import org.jellyfesh.logic.core.ItemRef
+import org.jellyfesh.logic.core.LibraryRevisions
 import org.jellyfesh.logic.core.LibraryStats
 import org.jellyfesh.logic.core.LyricsSnapshot
 import org.jellyfesh.logic.core.LyricsSource
@@ -203,6 +204,10 @@ internal class SampleLibrary(media: File, private val now: () -> Long) : CoreCli
     override fun roots(): List<String> = listOf("/Music")
     override fun stats(): LibraryStats =
         LibraryStats(1, tracks.size.toLong(), ALBUMS.size.toLong(), 2, ALBUMS.size.toLong(), tracks.sumOf { it.durationMs ?: 0 }, 412_000_000)
+    override fun libraryRevisions(): LibraryRevisions = LibraryRevisions(1, 1, 1, 1, 1)
+    override fun setLanguage(language: String) = Unit
+    override fun setSystemProxies(proxiesFor: (url: String) -> List<String>) = Unit
+    override fun proxyAddressOk(address: String): Boolean = ':' in address
     override fun localizedSettingsSchema(plugin: String, language: String): String? = null
     override fun sourceArtwork(url: String, sizePx: Int): String? = null
     override fun setStoreEntitlement(entitlement: StoreEntitlement) = Unit

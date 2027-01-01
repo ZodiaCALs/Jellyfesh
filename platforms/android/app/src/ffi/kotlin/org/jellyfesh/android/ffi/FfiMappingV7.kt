@@ -252,30 +252,15 @@ object FfiMappingV7 {
         cornerScale = cornerScale,
         glass = glass,
         aurora = aurora,
-        typeface = when (typeface) {
-            FTypeface.SYSTEM -> Typeface.System
-            FTypeface.ROUNDED -> Typeface.Rounded
-            FTypeface.SERIF -> Typeface.Serif
-            FTypeface.MONO -> Typeface.Mono
-        },
+        typeface = typeface.toLogic(),
         textScale = textScale,
         density = when (density) {
             FDensity.COMPACT -> Density.Compact
             FDensity.STANDARD -> Density.Standard
             FDensity.ROOMY -> Density.Roomy
         },
-        lyricsWeight = when (lyricsWeight) {
-            FLyricsWeight.REGULAR -> LyricsWeight.Regular
-            FLyricsWeight.MEDIUM -> LyricsWeight.Medium
-            FLyricsWeight.SEMIBOLD -> LyricsWeight.Semibold
-            FLyricsWeight.BOLD -> LyricsWeight.Bold
-            FLyricsWeight.HEAVY -> LyricsWeight.Heavy
-        },
-        lyricsHighlight = when (val h = lyricsHighlight) {
-            is FLyricsHighlight.Artwork -> LyricsHighlight.Artwork
-            is FLyricsHighlight.Accent -> LyricsHighlight.Accent
-            is FLyricsHighlight.Custom -> LyricsHighlight.Custom(h.rgb.toInt() and 0xFFFFFF)
-        },
+        lyricsWeight = with(FfiMappingV20) { lyricsWeight.toLogic() },
+        lyricsHighlight = with(FfiMappingV20) { lyricsHighlight.toLogic() },
         sidebar = sidebar.map {
             when (it) {
                 FPlace.HOME -> Place.Home
@@ -316,7 +301,16 @@ object FfiMappingV7 {
         fluid = fluid?.let { with(FfiMappingV11) { it.toLogic() } },
         vinyl = vinyl,
         miniWindow = with(FfiMappingV12) { miniWindow.toLogic() },
+        lyricsTypeface = lyricsTypeface.toLogic(),
+        lyricsFontFamily = lyricsFontFamily,
     )
+
+    fun FTypeface.toLogic(): Typeface = when (this) {
+        FTypeface.SYSTEM -> Typeface.System
+        FTypeface.ROUNDED -> Typeface.Rounded
+        FTypeface.SERIF -> Typeface.Serif
+        FTypeface.MONO -> Typeface.Mono
+    }
 
     fun FProSnapshot.toLogic(): ProSnapshot = ProSnapshot(
         version = version.toLong(),

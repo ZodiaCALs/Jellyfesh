@@ -2,7 +2,7 @@ package org.jellyfesh.android.ui.player
 
 import org.jellyfesh.android.ui.theme.sungInk
 import org.jellyfesh.android.ui.theme.focusRing
-import org.jellyfesh.android.ui.theme.fontFamily
+import org.jellyfesh.android.ui.theme.lyricsFamily
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -200,8 +200,8 @@ fun LyricsBarStrip(state: CoreState, onOpen: () -> Unit, modifier: Modifier = Mo
                 val look = Jf.look
                 val style = JfType.listTitle.copy(
                     fontSize = 16.sp,
-                    fontWeight = androidx.compose.ui.text.font.FontWeight(look.lyricsWeight(700)),
-                    fontFamily = look.fontFamily(),
+                    fontWeight = androidx.compose.ui.text.font.FontWeight(look.lyricsWeight),
+                    fontFamily = look.lyricsFamily(),
                     textAlign = TextAlign.Center,
                 )
                 val lit = if (look.sungInk == org.jellyfesh.logic.theme.SungInk.Token) colors.accentText else sungInk()
@@ -262,7 +262,7 @@ private fun SmallLyricsLine(state: CoreState, shown: ShownLine, style: TextStyle
     val lit = if (look.sungInk == org.jellyfesh.logic.theme.SungInk.Token) colors.accentText else sungInk()
     LyricText(
         row,
-        style.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, fontFamily = look.fontFamily()),
+        style.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, fontFamily = look.lyricsFamily()),
         ink = { if (shown.dim) colors.ink50 else colors.ink70 },
         lit = { lit },
         sweep = shown.sweep,
@@ -284,8 +284,8 @@ fun SungLine(state: CoreState, modifier: Modifier = Modifier) {
     val row = shown.row
     val look = Jf.look
     val style = JfType.lyricLine(26.sp, row?.cjk == true).copy(
-        fontWeight = androidx.compose.ui.text.font.FontWeight(look.lyricsWeight(Tokens.Lyrics.line.weight)),
-        fontFamily = look.fontFamily(),
+        fontWeight = androidx.compose.ui.text.font.FontWeight(look.lyricsWeight),
+        fontFamily = look.lyricsFamily(),
         textAlign = TextAlign.Center,
     )
     Column(modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {

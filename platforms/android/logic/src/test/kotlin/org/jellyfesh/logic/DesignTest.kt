@@ -13,7 +13,6 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.jellyfesh.logic.core.HueSource
-import org.jellyfesh.logic.core.LyricsSize
 import org.jellyfesh.logic.player.CubicBezier
 import org.jellyfesh.logic.lyrics.LyricStand
 import org.jellyfesh.logic.player.LyricLineRole
@@ -64,8 +63,6 @@ class DesignTest {
         assertEquals(token("vinyl", "hole"), VinylSpin.HOLE.toDouble(), 1e-6)
         assertEquals(token("vinyl", "groove-step"), VinylSpin.GROOVE_STEP.toDouble(), 1e-6)
         assertEquals(token("vinyl", "groove-alpha"), VinylSpin.GROOVE_ALPHA.toDouble(), 1e-6)
-        assertEquals(token("lyrics", "scale-small"), NowPlayingMotion.SMALL_LYRICS.toDouble(), 1e-6)
-        assertEquals(token("lyrics", "scale-large"), NowPlayingMotion.LARGE_LYRICS.toDouble(), 1e-6)
         assertEquals(token("lyrics", "stagger"), NowPlayingMotion.STAGGER_MS.toDouble())
     }
 
@@ -139,8 +136,6 @@ class DesignTest {
         assertEquals(0.88f, NowPlayingMotion.artworkScale(playing = false, reduceMotion = false))
         assertEquals(1f, NowPlayingMotion.artworkScale(playing = false, reduceMotion = true))
         assertEquals(1f, NowPlayingMotion.artworkScale(playing = true, reduceMotion = false))
-        assertEquals(0.8f, NowPlayingMotion.lyricsScale(LyricsSize.Small))
-        assertEquals(1.2f, NowPlayingMotion.lyricsScale(LyricsSize.Large))
         val sung = LyricStand(LyricPlace(3, current = true), started = 4)
         assertEquals(LyricLineRole.Sung, sung.role(1))
         assertEquals(LyricLineRole.Active, sung.role(3))

@@ -46,6 +46,25 @@ interface CoreClient {
     fun roots(): List<String>
     fun stats(): LibraryStats
 
+    /** When each part of the library last changed. Answered at once, never behind a query. */
+    fun libraryRevisions(): LibraryRevisions
+
+    /**
+     * The language the person reads (a BCP 47 tag), at the start and after a change: what sources tell people
+     * comes in it, where they have words for it.
+     */
+    fun setLanguage(language: String)
+
+    /**
+     * How the core asks which proxies the system has for an address, while the Proxy setting is System
+     * (docs/proxy.md): [proxiesFor] answers in the order to try (`http://host:port`, `socks5://host:port`,
+     * `direct://`), from the core's own threads, several at once. Set it right after the start.
+     */
+    fun setSystemProxies(proxiesFor: (url: String) -> List<String>)
+
+    /** Whether [address] is one the Proxy setting can use (the free function `proxy_address_ok`). */
+    fun proxyAddressOk(address: String): Boolean
+
     /**
      * The plugin's settings schema in [language] (a BCP 47 tag; English where a word has no
      * translation), the settings in the plugin's order; null when it is not installed.

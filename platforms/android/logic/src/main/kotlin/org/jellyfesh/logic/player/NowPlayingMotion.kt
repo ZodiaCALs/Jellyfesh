@@ -1,7 +1,6 @@
 package org.jellyfesh.logic.player
 
 import kotlin.math.min
-import org.jellyfesh.logic.core.LyricsSize
 
 /** What a lyric line is while the lyrics stay at one ([org.jellyfesh.logic.lyrics.LyricStand.role]). */
 enum class LyricLineRole {
@@ -42,18 +41,12 @@ class CubicBezier(private val x1: Float, private val y1: Float, private val x2: 
 
 /**
  * Now Playing's motion after Apple Music (docs/design-controls.md, "v0.0.4"), as numbers the views
- * animate with Compose: the artwork's pause scale, lyric sizes and roles, and the lyrics cascade.
+ * animate with Compose: the artwork's pause scale, lyric roles, and the lyrics cascade.
  * With reduced motion the artwork stays at full size and the lyrics jump.
  */
 object NowPlayingMotion {
     /** player.artwork-paused-scale. */
     const val ARTWORK_PAUSED_SCALE = 0.88f
-
-    /** lyrics.scale-small. */
-    const val SMALL_LYRICS = 0.8f
-
-    /** lyrics.scale-large. */
-    const val LARGE_LYRICS = 1.2f
 
     /** lyrics.stagger: each following line starts this much after the one above (Luminous: 40 ms). */
     const val STAGGER_MS = 40
@@ -63,13 +56,6 @@ object NowPlayingMotion {
 
     /** 1 while playing, 0.88 paused; always 1 with reduced motion. */
     fun artworkScale(playing: Boolean, reduceMotion: Boolean): Float = if (playing || reduceMotion) 1f else ARTWORK_PAUSED_SCALE
-
-    /** The Lyrics size setting as a factor of the token sizes (line, translation, romanization). */
-    fun lyricsScale(size: LyricsSize): Float = when (size) {
-        LyricsSize.Small -> SMALL_LYRICS
-        LyricsSize.Medium -> 1f
-        LyricsSize.Large -> LARGE_LYRICS
-    }
 
     /** How much later than the scroll line [index] starts moving: 0 at and above [active], then 40 ms per line. */
     fun cascadeDelayMs(index: Int, active: Int?): Int =

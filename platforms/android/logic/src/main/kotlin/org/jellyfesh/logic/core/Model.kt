@@ -100,9 +100,6 @@ sealed interface HueSource {
     data class Fixed(val hue: Float) : HueSource
 }
 
-/** The size of lyrics on Now Playing: lines, translations and romanizations scale together. */
-enum class LyricsSize { Small, Medium, Large }
-
 /** How lyrics lines line up on Now Playing: the start edge (left in left-to-right text) or centred. */
 enum class LyricsAlign { Start, Center }
 
@@ -161,7 +158,8 @@ data class Settings(
     val reduceEffects: Boolean = false,
     /** How see-through glass is, 0 (solid) to 1 (clearest); 0.5 keeps the tokens' alphas. */
     val transparency: Float = DEFAULT_TRANSPARENCY,
-    val lyricsSize: LyricsSize = LyricsSize.Medium,
+    /** Lyrics Size (ADR-0059): Now Playing's lines, translations and romanizations × this, 0.6 to 2. */
+    val lyricsScale: Float = 1f,
     val lyricsAlign: LyricsAlign = LyricsAlign.Start,
     val showTranslation: Boolean = true,
     val showRomanization: Boolean = true,
@@ -210,6 +208,27 @@ data class Settings(
     val homeLayout: HomeLayout = HomeLayout.Shelves,
     /** Settings › Appearance › Lyrics › Gradual Change (ADR-0051). */
     val lyricsGradual: Boolean = true,
+    /**
+     * The lyrics' Font (ADR-0059): `system`, `rounded`, `serif`, `mono` or a family on the device; null is the
+     * app's own. [LookSnapshot.lyricsTypeface] and [LookSnapshot.lyricsFontFamily] say what to draw.
+     */
+    val lyricsFont: String? = null,
+    /** The lyrics' Weight (Jellyfesh Pro); null leaves it to the look. Draw [LookSnapshot.lyricsWeight]. */
+    val lyricsWeight: LyricsWeight? = null,
+    /** The Colour of the words already sung (Jellyfesh Pro); null leaves it to the look. Draw [LookSnapshot.lyricsHighlight]. */
+    val lyricsColour: LyricsHighlight? = null,
+    /** Word by Word: a word lights as it is sung, where the lyrics have times for words. */
+    val wordByWord: Boolean = true,
+    /** Words Rise, with [wordByWord]. */
+    val wordRise: Boolean = true,
+    /** Long Notes Grow, with [wordByWord]. */
+    val wordGrow: Boolean = true,
+    /** Estimate the Words: lyrics with times for lines only get words ([LyricsSnapshot.estimated]). */
+    val wordEstimate: Boolean = false,
+    /** Settings › Appearance › Animations (ADR-0056). */
+    val animations: Animations = Animations.Lively,
+    /** Settings › Sources › Proxy (docs/proxy.md). */
+    val proxy: ProxySettings = ProxySettings(),
 ) {
     companion object {
         /** The core's default transparency: the glass tokens' own alphas. */
@@ -711,6 +730,8 @@ data class LyricsSnapshot(
     val doc: LyricDoc?,
     val timeline: LyricTimelineLookup?,
     val source: LyricsSource?,
+    /** The words' times are a guess ([Settings.wordEstimate]): the lyrics have times for lines only, and Info still says so. */
+    val estimated: Boolean = false,
 )
 
 // ---- remote sessions (ADR-0018) -------------------------------------------------------------------

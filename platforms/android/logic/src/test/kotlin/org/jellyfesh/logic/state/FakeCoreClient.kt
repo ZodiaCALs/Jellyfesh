@@ -12,6 +12,7 @@ import org.jellyfesh.logic.core.CoreSnapshot
 import org.jellyfesh.logic.core.DeviceInfo
 import org.jellyfesh.logic.core.EqPreset
 import org.jellyfesh.logic.core.HistoryEntry
+import org.jellyfesh.logic.core.LibraryRevisions
 import org.jellyfesh.logic.core.LibraryStats
 import org.jellyfesh.logic.core.MiniWindow
 import org.jellyfesh.logic.core.NameEdit
@@ -73,6 +74,21 @@ class FakeCoreClient(private var snapshot: CoreSnapshot) : CoreClient {
     override fun history(): List<HistoryEntry> = emptyList()
     override fun roots(): List<String> = emptyList()
     override fun stats(): LibraryStats = LibraryStats(0, 0, 0, 0, 0, 0, 0)
+    var revisions = LibraryRevisions(0, 0, 0, 0, 0)
+    override fun libraryRevisions(): LibraryRevisions = revisions
+
+    /** Every language said, and what the app answers for the system's proxies. */
+    val languages = mutableListOf<String>()
+    var askProxies: ((String) -> List<String>)? = null
+    override fun setLanguage(language: String) {
+        languages += language
+    }
+    override fun setSystemProxies(proxiesFor: (url: String) -> List<String>) {
+        askProxies = proxiesFor
+    }
+
+    /** A stand-in for the core's rule: a server and its port. */
+    override fun proxyAddressOk(address: String): Boolean = ':' in address
     /** The schemas [localizedSettingsSchema] answers, by plugin and language. */
     val schemas = mutableMapOf<Pair<String, String>, String>()
 

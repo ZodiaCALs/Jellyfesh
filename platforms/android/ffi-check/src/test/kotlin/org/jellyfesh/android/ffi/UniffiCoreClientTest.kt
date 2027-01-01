@@ -16,6 +16,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import org.jellyfesh.ffi.CoreConfig
 import org.jellyfesh.ffi.OutputKind
+import org.jellyfesh.logic.core.Animations
 import org.jellyfesh.logic.core.CollectionRef
 import org.jellyfesh.logic.core.Command
 import org.jellyfesh.logic.core.CoreEvent
@@ -27,6 +28,8 @@ import org.jellyfesh.logic.core.DownloadTarget
 import org.jellyfesh.logic.core.DownloadsPaused
 import org.jellyfesh.logic.core.HomeLayout
 import org.jellyfesh.logic.core.ItemKind
+import org.jellyfesh.logic.core.LyricsHighlight
+import org.jellyfesh.logic.core.LyricsWeight
 import org.jellyfesh.logic.core.MiniPlayerLayout
 import org.jellyfesh.logic.core.MiniPlayerSettings
 import org.jellyfesh.logic.core.MiniWindow
@@ -36,18 +39,22 @@ import org.jellyfesh.logic.core.NameIssue
 import org.jellyfesh.logic.core.NamePart
 import org.jellyfesh.logic.core.NameSeparator
 import org.jellyfesh.logic.core.Navigation
+import org.jellyfesh.logic.core.ProxyMode
+import org.jellyfesh.logic.core.ProxySettings
 import org.jellyfesh.logic.core.QualityNote
 import org.jellyfesh.logic.core.RemoteAction
 import org.jellyfesh.logic.core.RemoteDeviceKind
 import org.jellyfesh.logic.core.ScanStatus
 import org.jellyfesh.logic.core.Settings
 import org.jellyfesh.logic.core.SourceLibraryPart
+import org.jellyfesh.logic.core.SpeechModelStatus
 import org.jellyfesh.logic.core.Status
 import org.jellyfesh.logic.core.StreamingQuality
 import org.jellyfesh.logic.core.TrackQuery
 import org.jellyfesh.logic.core.TrackRef
 import org.jellyfesh.logic.core.TrackSort
 import org.jellyfesh.logic.core.TrialChange
+import org.jellyfesh.logic.core.Typeface
 import org.jellyfesh.logic.settings.TrialModel
 import org.jellyfesh.logic.state.CoreStore
 import org.jellyfesh.logic.theme.FallbackTheme
@@ -670,6 +677,84 @@ class UniffiCoreClientTest {
                 assertEquals(layout == MiniPlayerLayout.Cover, large.width == large.height, "$layout")
                 assertEquals(layout, large.layout)
             }
+            client.shutdown()
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    /** v0.2.0: the lyrics' look and words (ADR-0059), how much the app moves (ADR-0056) and the proxy go to the core and come back. */
+    @Test
+    fun theV020SettingsAndLooksThroughTheShellsStore() {
+        library()
+        val dir = Files.createTempDirectory("jf-android-ffi-v020").toFile()
+        try {
+            val client = start(dir)
+            val store = CoreStore()
+            store.attach(client)
+            client.setListener(store::onEvent)
+            val first = store.state.value.settings
+            val shell = Settings()
+            fun own(s: Settings) = listOf(
+                s.lyricsScale, s.lyricsFont, s.lyricsWeight, s.lyricsColour, s.wordByWord, s.wordRise, s.wordGrow, s.wordEstimate, s.animations, s.proxy,
+            )
+            assertEquals(own(shell), own(first), "the shell's defaults are the core's")
+            assertEquals(LyricsWeight.Bold, store.state.value.look.lyricsWeight)
+            assertEquals(LyricsHighlight.Artwork, store.state.value.look.lyricsHighlight)
+
+            // A font is everyone's; a weight and a colour are tried without Pro and need it to be kept.
+            client.send(TrialModel.tryLooks(first) { copy(lyricsFont = "serif", lyricsWeight = LyricsWeight.Heavy, lyricsColour = LyricsHighlight.Custom(0xFF9F0A), wordRise = false) })
+            settle("the lyrics' look is tried") { store.state.value.trial.active && store.state.value.look.lyricsWeight == LyricsWeight.Heavy }
+            assertEquals(
+                listOf(TrialChange.LyricsFont, TrialChange.LyricsWeight, TrialChange.LyricsColour, TrialChange.WordByWord),
+                store.state.value.trial.changes.sortedBy { it.ordinal },
+            )
+            assertEquals(true, store.state.value.trial.needsPro)
+            assertEquals(Typeface.Serif, store.state.value.look.lyricsTypeface)
+            assertEquals(LyricsHighlight.Custom(0xFF9F0A), store.state.value.look.lyricsHighlight)
+            client.send(Command.UndoTrial)
+            settle("the saved look is back") { !store.state.value.trial.active && store.state.value.look.lyricsTypeface == Typeface.System }
+
+            val chosen = store.state.value.settings.copy(
+                lyricsScale = 1.35f, lyricsFont = "Harbour Sans", wordByWord = false, wordRise = false, wordGrow = false, wordEstimate = true,
+                animations = Animations.Calm, proxy = ProxySettings(ProxyMode.Custom, "socks5://127.0.0.1:1080", "ada"),
+            )
+            client.send(Command.SetSettings(chosen))
+            settle("the settings come back") { store.state.value.settings == chosen }
+            assertEquals("Harbour Sans", store.state.value.look.lyricsFontFamily)
+            assertEquals(true, client.proxyAddressOk("127.0.0.1:7890"))
+            assertEquals(false, client.proxyAddressOk("ftp://127.0.0.1"))
+            assertEquals(org.jellyfesh.ffi.Command.SetProxyPassword(password = "word"), FfiMapping.ffi(Command.SetProxyPassword("word")))
+            client.setLanguage("ja-JP")
+            // What a list reads again: nothing has changed here yet.
+            assertEquals(client.libraryRevisions().all, client.libraryRevisions().songs)
+            client.shutdown()
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    /** The system's proxies (docs/proxy.md): the core asks the app for the address it needs, and the answer is where it goes. */
+    @Test
+    fun theSystemsProxiesAreAsked() {
+        library()
+        val dir = Files.createTempDirectory("jf-android-ffi-proxy").toFile()
+        try {
+            val client = start(dir)
+            val store = CoreStore()
+            store.attach(client)
+            client.setListener(store::onEvent)
+            val asked = LinkedBlockingQueue<String>()
+            client.setSystemProxies { url ->
+                asked.put(url)
+                listOf("http://127.0.0.1:9")
+            }
+            // A model's download starts only when asked for, so nothing goes out before.
+            client.send(Command.DownloadSpeechModel("tiny"))
+            fun failure() = store.state.value.aiLyrics.models.firstNotNullOfOrNull { (it.state as? SpeechModelStatus.Failed)?.message }
+            settle("the download fails") { failure() != null }
+            assertTrue("the proxy 127.0.0.1:9 does not answer" in failure().orEmpty(), failure())
+            assertEquals(setOf("https://huggingface.co/"), asked.toSet())
             client.shutdown()
         } finally {
             dir.deleteRecursively()

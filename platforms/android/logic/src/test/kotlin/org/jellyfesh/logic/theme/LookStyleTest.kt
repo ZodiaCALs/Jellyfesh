@@ -41,8 +41,6 @@ class LookStyleTest {
         assertEquals(Typeface.System, style.typeface)
         assertEquals(1f, style.textScale)
         assertEquals(1f, style.densityScale)
-        assertEquals(700, style.lyricsWeight(700))
-        assertEquals(SungInk.Token, style.sungInk)
         assertFalse(style.vinyl)
         assertEquals(Place.entries, style.places)
         assertEquals(LookSnapshot.Default.home, style.home)
@@ -60,7 +58,7 @@ class LookStyleTest {
         assertEquals(Typeface.Serif, style.typeface)
         assertEquals(1.2f, style.textScale)
         assertEquals(8f, style.spacing(10f), 1e-6f)
-        assertEquals(800, style.lyricsWeight(700))
+        assertEquals(800, style.lyricsWeight)
         assertEquals(SungInk.Custom(0xFF8A3D), style.sungInk)
         assertEquals(listOf(Place.Home, Place.Songs, Place.Albums, Place.Search), style.places)
         assertEquals(listOf(HomeSection.MostPlayed, HomeSection.Summary), style.home)
@@ -90,6 +88,22 @@ class LookStyleTest {
         assertEquals(LibrarySection.entries, LookPlaces.librarySections(LookStyle.Luminous))
         assertFalse(LookPlaces.summaryUnderTitle(style))
         assertTrue(LookPlaces.summaryUnderTitle(LookStyle.Luminous))
+    }
+
+    /** ADR-0059: the core says what to draw lyrics with, whether an appearance plugin has a look of its own or not. */
+    @Test
+    fun theLyricsLookIsTheCoresWithOrWithoutAPlugin() {
+        assertEquals(700, LookStyle.Luminous.lyricsWeight)
+        assertEquals(SungInk.Token, LookStyle.Luminous.sungInk)
+        assertEquals(Typeface.System, LookStyle.Luminous.lyricsTypeface)
+        val own = LookStyle(custom.copy(customized = false, lyricsTypeface = Typeface.Mono, lyricsFontFamily = " Harbour Sans "))
+        assertEquals(800, own.lyricsWeight)
+        assertEquals(SungInk.Custom(0xFF8A3D), own.sungInk)
+        assertEquals(Typeface.Mono, own.lyricsTypeface)
+        assertEquals(Typeface.System, own.typeface)
+        assertEquals("Harbour Sans", own.lyricsFontFamily { true })
+        assertEquals(null, own.lyricsFontFamily { false })
+        assertEquals(null, LookStyle.Luminous.lyricsFontFamily { true })
     }
 
     @Test

@@ -78,14 +78,13 @@ import org.jellyfesh.android.ui.theme.JfMotion
 import org.jellyfesh.android.ui.theme.JfType
 import org.jellyfesh.android.ui.theme.fadeEdges
 import org.jellyfesh.android.ui.theme.focusRing
-import org.jellyfesh.android.ui.theme.fontFamily
+import org.jellyfesh.android.ui.theme.lyricsFamily
 import org.jellyfesh.android.ui.theme.rememberSoftFill
 import org.jellyfesh.android.ui.theme.rounded
 import org.jellyfesh.android.ui.theme.sungInk
 import org.jellyfesh.android.ui.time.LocalPlaybackTime
 import org.jellyfesh.android.ui.time.TimeDemandEffect
 import org.jellyfesh.logic.core.LyricsAlign
-import org.jellyfesh.logic.core.LyricsSize
 import org.jellyfesh.logic.core.LyricsSnapshot
 import org.jellyfesh.logic.core.TextDir
 import org.jellyfesh.logic.core.Timing
@@ -111,8 +110,8 @@ import org.jellyfesh.tokens.Tokens
  * filling words linearly as they are sung. The current line sits at 38 % of the view, a tall one
  * clear of its fading top ([LyricsLayout.lineTopPx]), and moves there in 380 ms (Fluid), each
  * following line starting 40 ms after the one above so they settle in a cascade; the lines fade
- * towards the pane's top and bottom. The Lyrics size and alignment
- * settings apply live. Under reduced motion there is no sweep, no cascade and no scrolling
+ * towards the pane's top and bottom. Lyrics Size ([scale]) and the alignment
+ * apply live. Under reduced motion there is no sweep, no cascade and no scrolling
  * animation: the current line lights whole and the view jumps.
  *
  * With [gradual] (Settings › Appearance › Lyrics › Gradual Change, ADR-0051) a line's colours
@@ -137,7 +136,7 @@ fun LyricsView(
     showRomanization: Boolean,
     playing: Boolean,
     modifier: Modifier = Modifier,
-    size: LyricsSize = LyricsSize.Medium,
+    scale: Float = 1f,
     align: LyricsAlign = LyricsAlign.Start,
     gradual: Boolean = true,
     making: (@Composable () -> Unit)? = null,
@@ -180,7 +179,6 @@ fun LyricsView(
     BoxWithConstraints(modifier.fillMaxSize()) {
         val viewport = with(LocalDensity.current) { maxHeight.toPx() }
         val anchor = viewport * Tokens.Lyrics.anchorPosition
-        val scale = NowPlayingMotion.lyricsScale(size)
         val fontSize = lyricSize(maxWidth.value) * scale
         val fade = if (gradual) Tokens.Lyrics.fadeGradual else Tokens.Lyrics.fade
         // What the lines are set with: another one moves them all, and the current one goes back at once.
@@ -477,8 +475,8 @@ private fun LyricLine(
     val style = JfType.lyricLine(fontSize, row.cjk).copy(
         textDirection = dir,
         textAlign = textAlign,
-        fontWeight = FontWeight(look.lyricsWeight(Tokens.Lyrics.line.weight)),
-        fontFamily = look.fontFamily(),
+        fontWeight = FontWeight(look.lyricsWeight),
+        fontFamily = look.lyricsFamily(),
     )
     val interaction = remember { MutableInteractionSource() }
     val pointed by interaction.collectIsHoveredAsState()

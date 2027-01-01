@@ -306,6 +306,10 @@ data class LookSnapshot(
     val vinyl: Boolean = false,
     /** The mini player's window (ADR-0049), from its settings and this look's corners and text size. */
     val miniWindow: MiniWindow = MiniWindow.Default,
+    /** The lyrics' typeface (ADR-0059): what [Settings.lyricsFont] names, else the interface's; Pro or not. */
+    val lyricsTypeface: Typeface = Typeface.System,
+    /** The lyrics' font family, the same way; null draws [lyricsTypeface]. */
+    val lyricsFontFamily: String? = null,
 ) {
     companion object {
         /** The Luminous defaults (`LookSnapshot::defaults`), before the core's first Look slice. */

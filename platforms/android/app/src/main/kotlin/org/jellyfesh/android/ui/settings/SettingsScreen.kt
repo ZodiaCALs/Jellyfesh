@@ -112,7 +112,6 @@ import org.jellyfesh.logic.core.AppearancePref
 import org.jellyfesh.logic.core.Command
 import org.jellyfesh.logic.core.HueSource
 import org.jellyfesh.logic.core.LyricsAlign
-import org.jellyfesh.logic.core.LyricsSize
 import org.jellyfesh.logic.core.MiniPlayerLayout
 import org.jellyfesh.logic.core.ReplayGainMode
 import org.jellyfesh.logic.core.ScanStatus
@@ -773,23 +772,7 @@ private fun LazyListScope.lyrics(settings: Settings) {
     item(key = "lyrics") {
         val edit = rememberTry(settings)
         SettingsCard(stringResource(R.string.np_lyrics)) {
-            SettingColumn(stringResource(R.string.lyrics_size), null) {
-                SegmentedControl(
-                    options = LyricsSize.entries,
-                    selected = settings.lyricsSize,
-                    label = {
-                        stringResource(
-                            when (it) {
-                                LyricsSize.Small -> R.string.lyrics_size_small
-                                LyricsSize.Medium -> R.string.lyrics_size_medium
-                                LyricsSize.Large -> R.string.lyrics_size_large
-                            },
-                        )
-                    },
-                    onSelect = { edit { copy(lyricsSize = it) } },
-                    description = stringResource(R.string.lyrics_size),
-                )
-            }
+            LyricsSizeRow(settings.lyricsScale) { edit { copy(lyricsScale = it) } }
             Divider()
             SettingColumn(stringResource(R.string.lyrics_align), null) {
                 SegmentedControl(

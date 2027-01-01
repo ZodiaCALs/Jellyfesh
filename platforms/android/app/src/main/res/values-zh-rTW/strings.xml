@@ -421,9 +421,6 @@
     <string name="home_layout_shelves">橫排封面</string>
     <string name="home_layout_compact">精簡</string>
     <string name="lyrics_size">歌詞大小</string>
-    <string name="lyrics_size_small">小</string>
-    <string name="lyrics_size_medium">中</string>
-    <string name="lyrics_size_large">大</string>
     <string name="lyrics_align">歌詞對齊</string>
     <string name="lyrics_align_start">靠左</string>
     <string name="lyrics_align_centre">置中</string>
