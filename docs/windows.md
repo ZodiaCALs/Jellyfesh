@@ -612,20 +612,21 @@ The script runs `cargo xtask bindings --lang csharp --release` and
 architecture (`x86_64-pc-windows-msvc`, `aarch64-pc-windows-msvc`), publishes
 `Jellyfesh.App` unpackaged and self-contained for `win-x64` and `win-arm64`
 (the Windows App SDK runtime and .NET are in the folder, so nothing needs
-installing, ADR-0016), and writes
+installing, ADR-0016) in the folders of "The app's folder" below, and writes
 `platforms/windows/artifacts/jellyfesh-<version>-windows-<arch>.zip` with a
 `.sha256`. The version comes from the `v*` tag in `GITHUB_REF_NAME`, else from
 `Directory.Build.props`. `CARGO_TARGET_DIR` is respected. The app is published
 ReadyToRun (precompiled, for start-up time) except where that buys little:
 the Windows SDK projection (24.9 MB of IL, 55.3 MB precompiled; the app calls
-a few of its methods), and the WebView2 and package deployment projections,
-which are never loaded (`PublishReadyToRunExclude` in `Jellyfesh.App.csproj`).
-Trimming stays off.
+a few of its methods), and the package deployment projection, which is never
+loaded (`PublishReadyToRunExclude` in `Jellyfesh.App.csproj`). Trimming stays
+off.
 
 **The installer** that releases carry, `Jellyfesh-<version>-Windows-Setup.exe`, is
 made from the two published folders (`platforms/windows/publish/win-<arch>/Jellyfesh`)
 by `scripts/installer.ps1` with Inno Setup 6.3 or later (`installer/Jellyfesh.iss`;
-the `windows-2025` runner image has Inno Setup 6.7):
+the `windows-2025` runner image has Inno Setup 6.7). What is the same for both
+processors is in it once (`publish/setup`, made of hard links):
 
 ```powershell
 pwsh platforms/windows/scripts/build.ps1                  # both architectures first
@@ -672,9 +673,11 @@ Chinese when the compiler has their official translations (Inno Setup 7.0 and
 later; the `windows-2025` runner's Inno Setup 6.7 has not, so its Setup leaves
 them out); the guide is translated into all four. With `-SigningCertificate`,
 Setup and its uninstaller are signed; `build.ps1 -SigningCertificate` signs
-Jellyfesh's own files inside first. CI compiles Setup and installs it silently
-into a chosen folder, for all users, and into a folder with other files, which
-it must refuse.
+Jellyfesh's own files inside first. `scripts/test-setup.ps1`, which CI runs on
+the Setup it compiled, installs it silently into a chosen folder, moves it with
+an update, uninstalls it, has it refuse a folder with other files, updates
+v0.1.2 (whose files were all in one folder) while that runs with Jellyfesh
+pinned to the taskbar, and installs it for all users.
 
 To run from Visual Studio 2022 (17.14+ with the WinUI workload) or
 `dotnet build`, generate first, then pick x64 or ARM64:
@@ -689,7 +692,7 @@ dotnet build platforms/windows/src/Jellyfesh.App -p:Platform=x64
 app (releases no longer carry them separately; the commercial edition of the
 release workflow leaves out the unofficial community plugins). The project copies `dist/plugins/*.jfpkg`
 (made by `plugins/release.sh`, or the release workflow's `plugins` artifact)
-into the app's `Plugins` folder; `-p:JfBundledPluginsDir=<folder>` points
+into the `Plugins` folder beside `Jellyfesh.exe`; `-p:JfBundledPluginsDir=<folder>` points
 elsewhere. Without them the script warns and the app starts with no sources.
 At start the app passes their paths to the core (`CoreConfig.BundledPlugins`),
 which installs them on first start and updates them with the app. Until the
@@ -703,12 +706,81 @@ builds for x64 and runs the smoke test below. The library and session live in
 `%APPDATA%\Jellyfesh`, artwork and backdrops in `%LOCALAPPDATA%\Jellyfesh\cache`
 (the core's defaults; `JF_DATA_DIR` and `JF_CACHE_DIR` override them); the
 app's own log is `%LOCALAPPDATA%\Jellyfesh\logs\app.log` (`JF_LOG_DIR` moves it).
-`build.ps1` stops when a published folder lacks a file the app cannot start
-without (`Jellyfesh.exe`, `Jellyfesh.dll`, `jf_ffi.dll`, the Windows App SDK
-runtime, WinUI, `Microsoft.UI.Xaml.Controls.pri` and the app's own resource index)
-and lists the folder's `.pri` files. An unpackaged build names its index after the
-executable, `Jellyfesh.pri` (its compiled XAML and strings); MRT Core looks for
-`resources.pri`, then `<executable>.pri`, next to the executable, so either serves.
+`build.ps1` stops when a published folder is not as "The app's folder" says, or
+lacks a file the app cannot start without (`Jellyfesh.exe`, and in `App`
+`Jellyfesh.dll`, `jf_ffi.dll`, .NET's host, the Windows App SDK runtime, WinUI
+and the app's resource index). An unpackaged build names that index after the
+executable, `Jellyfesh.pri` (its compiled XAML and strings, with WinUI's merged
+in); MRT Core looks for `resources.pri`, then `<executable>.pri`, in the folder
+`Program.LoadWindowsAppRuntime` names (`App`), so either serves.
+
+## The app's folder
+
+Until v0.1.2 Jellyfesh's folder held some 440 files and folders side by side. From
+v0.2.0 whoever opens it sees at once what is what:
+
+```text
+Jellyfesh\
+  Jellyfesh.exe   starts Jellyfesh
+  App\            everything the app needs: its own files, .NET and the Windows App SDK
+  Licences\       Third-Party Notices.txt (Settings › About opens it) and the licences of
+                  .NET, the Windows App SDK and the MVVM Toolkit
+  Plugins\        the plugins that come with Jellyfesh
+  Uninstall\      Setup's uninstaller (not in the portable zip)
+```
+
+`src/Jellyfesh.App/Folders.targets` arranges the published files, for the zip and for
+Setup; `Jellyfesh.Services.AppFolders` is where the app looks for what lies beside
+`Jellyfesh.exe`, and `AppContext.BaseDirectory` is `App`. A build that is not
+published, and the Microsoft Store package, have everything in one folder, as the
+SDKs make it.
+
+**`Jellyfesh.exe` is the app's own process**, the .NET host, and not a small program
+that starts another one. Windows knows an app without a package by the path of its
+executable: the taskbar and what is pinned there, shortcuts, the firewall, and the
+Windows App SDK's single-instance key. The path has not changed, so nothing shows
+twice and everything pinned to v0.1.2 starts the new version. Two things lead
+into `App`:
+
+* **.NET.** The host has the path of the app's assembly written into it, relative to
+  the executable (`CreateAppHost`, the SDK's own task): `App/Jellyfesh.dll`. It takes
+  the runtime from that assembly's folder.
+* **Windows.** The executable's manifest depends on a private side-by-side assembly
+  named `App`. Windows looks for one in a folder of its name beside the executable and
+  finds `App\App.manifest`, which lists each library of the Windows App SDK with its
+  classes, as the SDK's build would otherwise write into the executable's manifest.
+  Whoever loads one of these libraries by name then gets it from `App`. Before
+  Windows 11 24H2 the Windows App SDK does not use Windows' own support for classes
+  without registration; it reads the same manifest itself (UndockedRegFreeWinRT), with
+  a reader that needs an end tag for every library, also one without classes
+  (`build.ps1` checks). CI starts the app on both. The SDK's own way for an executable
+  that lies elsewhere (`PublishSingleFile`: the library's folder in an environment
+  variable that the manifest names) is not used: there the older Windows versions
+  could not start the app from a folder with an ampersand in its name.
+
+**What is left out**, because Jellyfesh never loads it:
+
+* the Windows App SDK's components the project does not name (machine learning, AI,
+  search, widgets, DirectWrite's separate copy), and of those it names the web view,
+  the start with an installed runtime, background tasks and push notifications for
+  packages, and Visual Studio's designer;
+* WinUI's own words (`Microsoft.ui.xaml.dll.mui`) but in English, Japanese, Simplified
+  and Traditional Chinese;
+* .NET's parts for debuggers, its garbage collectors that a setting chooses, and
+  HTTP/3 (the core has the network);
+* the `.winmd` files, which describe the libraries to compilers, and the packages'
+  resource indexes, which the build merges into the app's own.
+
+The list is `JfLeftOut` in `Folders.targets`. A file .NET's host checks at start
+(`Jellyfesh.deps.json`) may not simply be deleted: the host stops for a missing one,
+so the targets take it out before that list is made. The smoke test's first run says
+which of the libraries in `App` it never loaded; what the app starts to use later
+(a component, a language) has to come back off the list.
+
+**Shortcuts.** The app gives the Start menu's, the desktop's and the taskbar's
+shortcuts that start it the chosen icon, a file under `App\Assets\Icons`. In dark
+mode that is Steel for everyone, so a shortcut pinned to v0.1.2 names a file that is
+no longer where it was: at its first start the new version gives it its icon back.
 
 ## When Jellyfesh does not start
 
@@ -782,11 +854,12 @@ single-instance key, so a running Jellyfesh never takes it, and shows nothing:
 
 `scripts/smoke-test.ps1` runs it twice: from the publish folder (its own data,
 cache and log folders, or with `-DefaultFolders` the user's, as in CI), and from
-a copy in a folder whose path has spaces and non-ASCII characters, with its
-folders on such paths too, as for a Windows user name that is not ASCII. It
-prints the log after each run and the event log's entries about Jellyfesh after
+a copy in a folder whose path has spaces, an ampersand and non-ASCII characters,
+with its folders on such paths too, as for a Windows user name that is not ASCII.
+It prints the log after each run and the event log's entries about Jellyfesh after
 a failed one, and keeps the logs in `<WorkDir>\logs`; `-InPlaceOnly` runs only
-the first (the release workflow uses it for the app Setup installed).
+the first (the release workflow uses it for the app Setup installed). CI also runs
+it on Windows Server 2022, an older Windows ("The app's folder" says why).
 
 With `-Screenshots` the first run also pictures every step and uses the app as a person does, with
 the desktop's own mouse and keyboard (`Shell/SmokeDesktop`, through `SendInput`: a cursor that
@@ -802,10 +875,11 @@ unofficial plugin (only in a run started by hand: it takes minutes). The second 
 Japanese (`JF_SMOKE_LANGUAGE`), on CI with Windows' text at 130 %, and its pictures (`ja-…`) are
 the ones to look at for words that do not fit. A last start is a person's first one, without
 `--smoke-test`: the opening animation and the guides that open by themselves (`start-…`); it has
-to stay, and to end when its window is closed. This build has no plugins of its own, so the rows
-that Settings › Sources and the plugin guide have for a release's are pictured with stand-ins
-(`Shell/SmokeDialogs`). Beside the shapes a run fails for a picture that does not load, a dialog
-that is not in the window, and a switch in another colour than the theme's.
+to stay, to take a second start (which hands itself over and ends), and to end when its window is
+closed. This build has no plugins of its own, so the rows that Settings › Sources and the plugin
+guide have for a release's are pictured with stand-ins (`Shell/SmokeDialogs`). Beside the shapes a
+run fails for a picture that does not load, a dialog that is not in the window, and a switch in
+another colour than the theme's.
 
 ```powershell
 pwsh platforms/windows/scripts/build.ps1 -Architectures x64
