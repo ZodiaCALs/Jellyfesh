@@ -15,10 +15,11 @@ use jf_core::{Collection, Track, TrackQuery, TrackSort};
 use crate::logic::format::{self, Length};
 use crate::logic::library;
 use crate::ui::convert;
+use crate::ui::fresh::Fresh;
 use crate::ui::i18n::{tr, trf, trn};
 use crate::ui::models::{Item, ItemData, Kind};
-use crate::ui::pages::{frame, heading, scroller};
-use crate::ui::rows::{Card, ListRow, RowStyle, from_the_start};
+use crate::ui::pages::{column_scroller, frame, heading, scroller};
+use crate::ui::rows::{Card, ListRow, RowStyle, from_the_start, row_factory};
 use crate::ui::state::{Change, app, spawn};
 use crate::ui::thumbs::ArtKey;
 use crate::ui::widgets::art::Art;
@@ -166,25 +167,87 @@ pub fn track_box(style: RowStyle, on_activate: impl Fn(usize) + 'static) -> gtk:
     list
 }
 
-pub fn fill_track_box(list: &gtk::ListBox, style: RowStyle, rows: &[ItemData]) {
-    while let Some(child) = list.first_child() {
-        list.remove(&child);
+/// A list of songs of any length: only the rows in view are built, and only
+/// their covers are asked for. For [`crate::ui::pages::column_scroller`].
+pub struct SongList {
+    pub view: gtk::ListView,
+    songs: gtk::gio::ListStore,
+}
+
+impl SongList {
+    /// `rows` names the column the rows stand in, for the space beside them
+    /// (style.css); activating a row calls `on_activate(index)`.
+    pub fn new(style: RowStyle, rows: &str, on_activate: impl Fn(usize) + 'static) -> SongList {
+        let songs = gtk::gio::ListStore::new::<Item>();
+        let view = gtk::ListView::builder()
+            .model(&gtk::NoSelection::new(Some(songs.clone())))
+            .factory(&row_factory(style, None))
+            .single_click_activate(true)
+            .build();
+        view.add_css_class("track-list");
+        view.add_css_class(rows);
+        view.connect_activate(move |_, position| on_activate(position as usize));
+        SongList { view, songs }
     }
-    for data in rows {
-        let row = ListRow::new(style);
-        row.bind(&Item::new(Some(data.clone())));
-        list.append(&gtk::ListBoxRow::builder().child(&row).activatable(true).build());
+
+    /// Shows `rows`: a song that is there already keeps its row as it is.
+    pub fn fill(&self, rows: &[ItemData]) {
+        let before = self.songs.n_items();
+        for (position, data) in (0..before).zip(rows) {
+            if let Some(item) = self.songs.item(position).and_downcast::<Item>() {
+                item.set_data(Some(data.clone()));
+            }
+        }
+        let len = u32::try_from(rows.len()).unwrap_or(u32::MAX);
+        let more: Vec<Item> = rows
+            .iter()
+            .skip(before as usize)
+            .map(|data| Item::new(Some(data.clone())))
+            .collect();
+        if before != len {
+            let kept = before.min(len);
+            self.songs.splice(kept, before - kept, &more);
+        }
     }
 }
 
-/// A detail page's column: at most 1,000 px wide, lined up with the page's
-/// start, as on the web.
-fn page_body(header: &Header) -> (gtk::Box, MaxWidth) {
+/// Makes a track box's rows show `rows`. A row that shows its item already stays
+/// as it is, and one that shows another is filled again: making a row costs
+/// far more, and the focus and the scroll position stay.
+pub fn fill_track_box(list: &gtk::ListBox, style: RowStyle, rows: &[ItemData]) {
+    let mut next = list.first_child();
+    for data in rows {
+        let old = next.take();
+        next = old.as_ref().and_then(|row| row.next_sibling());
+        let row = old
+            .and_downcast::<gtk::ListBoxRow>()
+            .and_then(|row| row.child())
+            .and_downcast::<ListRow>();
+        match row {
+            Some(row) => row.show(data),
+            None => {
+                let row = ListRow::new(style);
+                row.show(data);
+                list.append(&gtk::ListBoxRow::builder().child(&row).activatable(true).build());
+            }
+        }
+    }
+    while let Some(row) = next {
+        next = row.next_sibling();
+        list.remove(&row);
+    }
+}
+
+/// The widest a detail page's column gets, lined up with the page's start, as
+/// on the web.
+const DETAIL_WIDTH: i32 = 1000;
+
+/// A detail page's column, with its header.
+fn page_column(header: &Header) -> gtk::Box {
     let body = gtk::Box::new(gtk::Orientation::Vertical, 20);
     body.add_css_class("detail");
     body.append(&header.root);
-    let column = MaxWidth::new(&body, 1000);
-    (body, column)
+    body
 }
 
 /// Genre, year and song count under an album's artist.
@@ -265,12 +328,13 @@ pub fn album_page(id: i64, known: Option<ItemData>) -> adw::NavigationPage {
     let tracks = track_box(RowStyle::ALBUM_TRACK, move |i| {
         actions::play(Collection::Album { id }, i, false);
     });
-    let (body, clamp) = page_body(&header);
+    let body = page_column(&header);
     body.append(&tracks);
     let foot = footer();
     body.append(&foot);
     let title = known.as_ref().map_or_else(|| tr("Album"), |k| k.title.clone());
-    let (page, page_header) = frame(&title, &format!("album-{id}"), &scroller(&clamp));
+    let column = MaxWidth::new(&body, DETAIL_WIDTH);
+    let (page, page_header) = frame(&title, &format!("album-{id}"), &scroller(&column));
 
     // The artist link opens the album artist's page.
     let artist_link = Rc::new(std::cell::RefCell::new(String::new()));
@@ -362,18 +426,19 @@ pub fn album_page(id: i64, known: Option<ItemData>) -> adw::NavigationPage {
             });
         }
     };
-    load();
+    let fresh = Fresh::new(&page, load);
+    fresh.now();
     // Refresh (ADR-0044): the album read again.
-    let reload = load.clone();
+    let again = fresh.clone();
     crate::ui::pages::refresh_button(
         &page,
         &page_header,
         move || Some(jf_core::RefreshPage::Album { id }),
-        move |_| reload(),
+        move |_| again.now(),
     );
     app().listen_for(&page, move |change| {
-        if matches!(change, Change::Library) {
-            load();
+        if matches!(change, Change::Library(parts) if parts.songs || parts.favorites) {
+            fresh.changed();
         }
     });
     crate::ui::pages::keep_alive(&page, header);
@@ -422,22 +487,22 @@ pub fn artist_page(id: i64, known: Option<ItemData>) -> adw::NavigationPage {
         }
     });
     let songs_heading = heading(&tr("Songs"));
-    let tracks = track_box(RowStyle::TRACK, move |i| {
+    let tracks = Rc::new(SongList::new(RowStyle::TRACK, "detail-rows", move |i| {
         actions::play(Collection::Artist { id }, i, false);
-    });
-    let (body, clamp) = page_body(&header);
+    }));
+    let body = page_column(&header);
     body.append(&albums_heading);
     body.append(&albums);
     body.append(&songs_heading);
-    body.append(&tracks);
     let title = known.as_ref().map_or_else(|| tr("Artist"), |k| k.title.clone());
-    let (page, page_header) = frame(&title, &format!("artist-{id}"), &scroller(&clamp));
+    let scroll = column_scroller(&body, &tracks.view, None, DETAIL_WIDTH, None);
+    let (page, page_header) = frame(&title, &format!("artist-{id}"), &scroll);
 
     let header = Rc::new(header);
     let load = {
         let header = Rc::downgrade(&header);
         let page = page.downgrade();
-        let (albums, tracks) = (albums.downgrade(), tracks.downgrade());
+        let (albums, tracks) = (albums.downgrade(), Rc::downgrade(&tracks));
         move || load_artist(id, header.clone(), page.clone(), albums.clone(), tracks.clone())
     };
     load();
@@ -448,9 +513,7 @@ pub fn artist_page(id: i64, known: Option<ItemData>) -> adw::NavigationPage {
         move || Some(jf_core::RefreshPage::Artist { id }),
         move |_| load(),
     );
-    let _ = &albums_heading;
-    let _ = &songs_heading;
-    crate::ui::pages::keep_alive(&page, header);
+    crate::ui::pages::keep_alive(&page, (header, tracks));
     page
 }
 
@@ -460,7 +523,7 @@ fn load_artist(
     weak_header: std::rc::Weak<Header>,
     weak_page: glib::WeakRef<adw::NavigationPage>,
     weak_albums: glib::WeakRef<gtk::FlowBox>,
-    weak_tracks: glib::WeakRef<gtk::ListBox>,
+    weak_tracks: std::rc::Weak<SongList>,
 ) {
     spawn(async move {
         let result = app()
@@ -530,6 +593,6 @@ fn load_artist(
             card.bind(&Item::new(Some(data.clone())));
             albums.append(&card);
         }
-        fill_track_box(&list, RowStyle::TRACK, &rows);
+        list.fill(&rows);
     });
 }

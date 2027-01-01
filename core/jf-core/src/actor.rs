@@ -122,7 +122,8 @@ pub(crate) enum LibraryMsg {
     Progress(ScanProgress),
     ScanFinished(Result<ScanReport, String>),
     Failed(CommandId, String),
-    Changed(u64),
+    /// The worker is done with the library, and changed it or not.
+    Done { changed: bool },
 }
 
 /// The play in progress, recorded in the play statistics when it ends.
@@ -195,6 +196,8 @@ pub(crate) struct Shared {
     /// This core's finished downloads: their songs play the files, and rows
     /// show the Downloaded mark.
     pub(crate) finished: crate::downloads::Finished,
+    /// When each part of the library last changed, as last published.
+    pub(crate) library_revisions: Mutex<jf_library::LibraryRevisions>,
 }
 
 /// A player the app registered, with the name its source shows.
@@ -470,6 +473,7 @@ impl Shared {
             artwork: std::sync::OnceLock::new(),
             remote_devices: Mutex::new(HashMap::new()),
             finished: crate::downloads::Finished::default(),
+            library_revisions: Mutex::default(),
         }
     }
 
@@ -531,7 +535,7 @@ impl Actor {
     pub(crate) fn new(config: Config, tx: Sender<Msg>) -> Result<(Actor, Arc<Shared>), CoreError> {
         let db = config.data_dir.join("library.sqlite");
         let library = Library::open(&db, &config.cache_dir)?;
-        let store = if config.persist_session || config.restore_session {
+        let mut store = if config.persist_session || config.restore_session {
             Some(SessionStore::open(&config.data_dir.join("session.sqlite"))?)
         } else {
             None
@@ -545,7 +549,7 @@ impl Actor {
         let mut settings: Option<Settings> = None;
         let mut declined_bundled = std::collections::BTreeSet::new();
         if config.restore_session
-            && let Some(store) = &store
+            && let Some(store) = &mut store
         {
             match store.load_queue() {
                 Ok(Some(q)) => queue = q,
@@ -826,8 +830,10 @@ impl Actor {
             trial_look: trial::TrialLook::default(),
         };
         actor.sources.set_level(actor.streaming_level());
-        let revision = actor.library.revision().unwrap_or(0);
+        let revisions = actor.library.revisions().unwrap_or_default();
+        let revision = revisions.all;
         actor.library_revision = revision;
+        *shared.library_revisions.lock().unwrap_or_else(|e| e.into_inner()) = revisions;
         // A fixed hue colours the app before anything plays.
         let idle = actor.current_theme().map(Arc::new);
         shared.update(|s| s.theme = idle);
@@ -1739,9 +1745,10 @@ impl Actor {
 
     /// Fails unless playlist `id` exists, as adding to it would.
     fn require_playlist(&self, id: i64) -> Result<(), CoreError> {
-        match self.library.playlist(id)? {
-            Some(_) => Ok(()),
-            None => Err(jf_library::LibraryError::PlaylistNotFound(id).into()),
+        if self.library.has_playlist(id)? {
+            Ok(())
+        } else {
+            Err(jf_library::LibraryError::PlaylistNotFound(id).into())
         }
     }
 
@@ -1868,9 +1875,9 @@ impl Actor {
         let library = |q: jf_library::TrackQuery| -> Result<Vec<TrackRef>, CoreError> {
             Ok(self
                 .library
-                .tracks(&q)?
+                .track_ids(&q)?
                 .into_iter()
-                .map(|t| TrackRef::Library(t.id))
+                .map(TrackRef::Library)
                 .collect())
         };
         match collection {
@@ -1912,44 +1919,45 @@ impl Actor {
     ) -> Result<(Vec<TrackRef>, usize), CoreError> {
         match collection {
             Collection::Playlist { id } => {
-                if self.library.playlist(*id)?.is_none() {
+                if !self.library.has_playlist(*id)? {
                     return Err(CoreError::Other(format!("there is no playlist {id}")));
                 }
-                let entries = self.library.playlist_entries(*id, 0, usize::MAX)?;
-                Ok(items::queue_entries(
-                    entries.iter().map(|e| (&e.item, e.track.as_ref())),
-                    start,
-                ))
+                Ok(items::queue_entries(self.library.playlist_plays(*id)?, start))
             }
-            Collection::Favorites => {
-                let favorites = self.library.favorites(0, usize::MAX)?;
-                Ok(items::queue_entries(
-                    favorites.iter().map(|f| (&f.item, f.track.as_ref())),
-                    start,
-                ))
-            }
+            Collection::Favorites => Ok(items::queue_entries(self.library.favorite_plays()?, start)),
             _ => Ok((self.collection_tracks(collection)?, start)),
         }
     }
 
-    /// Publishes the library's revision after a change made here.
+    /// Publishes the library's revision after a change made here, unless it is
+    /// out already.
     fn library_changed(&mut self) {
-        match self.library.revision() {
-            Ok(revision) => self.set_library_revision(revision),
-            Err(e) => tracing::warn!("could not read the library revision: {e}"),
-        }
+        self.tell_library_revision(false);
     }
 
-    /// Publishes a library revision unless a newer one already went out (the
-    /// library worker and the actor both write).
-    fn set_library_revision(&mut self, revision: u64) {
-        if revision <= self.library_revision {
+    /// Publishes the library's revision: a new one, or (`again`) the one that
+    /// is out already, too.
+    fn tell_library_revision(&mut self, again: bool) {
+        let revisions = match self.library.revisions() {
+            Ok(revisions) => revisions,
+            Err(e) => {
+                tracing::warn!("could not read the library revision: {e}");
+                return;
+            }
+        };
+        let revision = revisions.all;
+        if revision <= self.library_revision && !again {
             return;
         }
         self.library_revision = revision;
+        // Before the event: an app asks for them when it hears of the change.
+        *self
+            .shared
+            .library_revisions
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = revisions;
         self.shared.update(|s| s.library_revision = revision);
         self.shared.emit(Event::LibraryChanged { revision });
-        self.link_downloads();
     }
 
     /// Finished downloads learn their library tracks once scanned.
@@ -2881,9 +2889,12 @@ impl Actor {
                 }));
             }
             LibraryMsg::Failed(id, error) => self.shared.emit(Event::CommandFailed { id, error }),
-            LibraryMsg::Changed(revision) => {
-                self.shared.update(|s| s.library_revision = revision);
-                self.shared.emit(Event::LibraryChanged { revision });
+            LibraryMsg::Done { changed } => {
+                // Also when a change of the actor's own told this revision
+                // already: what a scan found is told after its end.
+                if changed {
+                    self.tell_library_revision(true);
+                }
                 self.link_downloads();
             }
         }
@@ -3327,23 +3338,14 @@ impl Actor {
             .iter()
             .flat_map(|g| g.songs.iter().filter_map(|s| s.entry))
             .collect();
-        let mut now: Vec<i64> = self
-            .library
-            .playlist_entries(playlist, 0, usize::MAX)?
-            .iter()
-            .map(|e| e.entry_id)
-            .collect();
-        let mut wanted = order.clone();
-        wanted.sort_unstable();
-        now.sort_unstable();
-        if wanted != now {
-            return Err(CoreError::Other(
-                "The playlist changed after it was grouped.".into(),
-            ));
-        }
-        for (to, entry) in order.iter().enumerate() {
-            self.library.move_playlist_entry(playlist, *entry, to)?;
-        }
+        self.library
+            .reorder_playlist(playlist, &order)
+            .map_err(|e| match e {
+                jf_library::LibraryError::PlaylistEntryNotFound { .. } => {
+                    CoreError::Other("The playlist changed after it was grouped.".into())
+                }
+                e => e.into(),
+            })?;
         self.library_changed();
         Ok(())
     }
@@ -5344,7 +5346,7 @@ fn spawn_library_worker(
             match job {
                 LibraryJob::AddRoot(id, path) => match worker.library.add_root(&path) {
                     Ok(_) => {
-                        send(LibraryMsg::Changed(worker.library.revision().unwrap_or(0)));
+                        send(LibraryMsg::Done { changed: true });
                         worker.rewatch();
                         worker.scan(Some(id), Some(&[path]));
                     }
@@ -5352,7 +5354,7 @@ fn spawn_library_worker(
                 },
                 LibraryJob::RemoveRoot(id, path) => match worker.library.remove_root(&path) {
                     Ok(()) => {
-                        send(LibraryMsg::Changed(worker.library.revision().unwrap_or(0)));
+                        send(LibraryMsg::Done { changed: true });
                         worker.rewatch();
                     }
                     Err(e) => send(LibraryMsg::Failed(id, e.to_string())),
@@ -5402,7 +5404,7 @@ impl LibraryWorker {
     }
 
     /// Scans every root (`paths` `None`) or the given paths, reporting
-    /// progress, the result and the new revision.
+    /// progress, the result and whether the library changed.
     fn scan(&self, id: Option<CommandId>, paths: Option<&[PathBuf]>) {
         self.send(LibraryMsg::ScanStarted);
         let mut last = Instant::now();
@@ -5412,14 +5414,16 @@ impl LibraryWorker {
                 let _ = self.tx.send(Msg::Library(LibraryMsg::Progress(p)));
             }
         };
+        let before = self.library.revision().ok();
         let result = match paths {
             Some(paths) => self.library.scan_paths(paths, &mut progress),
             None => self.library.scan(&mut progress),
         };
         match result {
             Ok(report) => {
+                let changed = self.library.revision().ok() != before;
                 self.send(LibraryMsg::ScanFinished(Ok(report)));
-                self.send(LibraryMsg::Changed(self.library.revision().unwrap_or(0)));
+                self.send(LibraryMsg::Done { changed });
             }
             Err(e) => {
                 if let Some(id) = id {
@@ -5480,6 +5484,7 @@ fn spawn_media_worker(
     let (jobs, rx) = unbounded::<MediaJob>();
     thread::Builder::new().name("jf-media".into()).spawn(move || {
         let library = Library::open(&db, &cache).ok();
+        let mut covers = theme::Covers::new(cache);
         for mut job in rx.iter() {
             // Only the newest request matters when several are queued.
             while let Ok(newer) = rx.try_recv() {
@@ -5586,27 +5591,13 @@ fn spawn_media_worker(
                     bytes
                 }
             };
-            let t = theme::theme_for_artwork(bytes.as_deref());
-            let (backdrop_light, backdrop_dark) = match &bytes {
-                Some(b) if !b.is_empty() => match theme::backdrops(b, &theme::artwork_key(b), &cache) {
-                    Ok((l, d)) => (Some(l), Some(d)),
-                    Err(e) => {
-                        tracing::warn!("could not bake a backdrop: {e}");
-                        (None, None)
-                    }
-                },
-                _ => (None, None),
-            };
-            let (blurred_cover_light, blurred_cover_dark) = match &bytes {
-                Some(b) if !b.is_empty() => match theme::blurred_covers(b, &theme::artwork_key(b), &cache) {
-                    Ok((l, d)) => (Some(l), Some(d)),
-                    Err(e) => {
-                        tracing::warn!("could not bake the blurred cover: {e}");
-                        (None, None)
-                    }
-                },
-                _ => (None, None),
-            };
+            let theme::Dressed {
+                theme: t,
+                backdrops,
+                blurred_covers,
+            } = covers.of(bytes.as_deref());
+            let (backdrop_light, backdrop_dark) = backdrops.unzip();
+            let (blurred_cover_light, blurred_cover_dark) = blurred_covers.unzip();
             let snapshot = ThemeSnapshot {
                 uid: Some(uid),
                 hue: t.pick.hue,

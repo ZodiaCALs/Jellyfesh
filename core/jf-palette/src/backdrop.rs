@@ -117,8 +117,20 @@ pub fn bake_backdrop(img: &DynamicImage, appearance: Appearance, p: &BackdropPar
 /// Decode artwork (JPEG or PNG), bake it with the token parameters for `appearance` and encode
 /// the result as an 8-bit RGB PNG (the backdrop is opaque).
 pub fn bake_backdrop_png(bytes: &[u8], appearance: Appearance) -> Result<Vec<u8>, PaletteError> {
-    let img = image::load_from_memory(bytes)?;
-    let baked = bake_backdrop(&img, appearance, &BackdropParams::for_appearance(appearance));
+    backdrop_png(&image::load_from_memory(bytes)?, appearance)
+}
+
+/// [`bake_backdrop_png`] of artwork decoded already.
+pub fn backdrop_png(img: &DynamicImage, appearance: Appearance) -> Result<Vec<u8>, PaletteError> {
+    opaque_png(&bake_backdrop(
+        img,
+        appearance,
+        &BackdropParams::for_appearance(appearance),
+    ))
+}
+
+/// An opaque image as an 8-bit RGB PNG.
+pub(crate) fn opaque_png(baked: &RgbaImage) -> Result<Vec<u8>, PaletteError> {
     let rgb: Vec<u8> = baked.pixels().flat_map(|px| [px[0], px[1], px[2]]).collect();
     let mut png = Vec::new();
     let mut encoder = png::Encoder::new(&mut png, baked.width(), baked.height());

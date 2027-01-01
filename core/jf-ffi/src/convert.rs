@@ -1051,6 +1051,14 @@ mirror_enum!(CoreAlbumSort => AlbumSort { Title, Artist, Year, Added });
 
 mirror_struct!(jf::TrackQuery => TrackQuery { offset, limit, sort, descending, album_id, artist_id });
 mirror_struct!(jf::SearchResults => SearchResults { tracks, albums, artists });
+mirror_struct!(jf::LibraryRevisions => LibraryRevisions {
+    all,
+    songs,
+    playlists,
+    favorites,
+    plays,
+});
+
 mirror_struct!(jf::LibraryStats => LibraryStats {
     roots,
     tracks,

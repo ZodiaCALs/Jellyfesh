@@ -2457,6 +2457,16 @@ pub fn playlist_entry() -> jf::PlaylistEntry {
     }
 }
 
+pub fn library_revisions() -> jf::LibraryRevisions {
+    jf::LibraryRevisions {
+        all: 31,
+        songs: 12,
+        playlists: 27,
+        favorites: 30,
+        plays: 31,
+    }
+}
+
 pub fn stats() -> jf::LibraryStats {
     jf::LibraryStats {
         roots: 1,

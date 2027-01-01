@@ -55,15 +55,16 @@
   );
 
   const saved = (stats: ItemStats[]): Saved[] => stats.map((s) => ({ plugin: s.plugin, item: s.item }));
-  const songs = $derived.by((): Partial<Record<HomeSection, Saved[]>> => {
-    void app.collections.revision;
+  const played = $derived.by(() => {
+    void app.collections.plays;
     void library.revision;
     return {
       RecentlyPlayed: saved(app.collections.recentlyPlayed(songsShown)),
       MostPlayed: saved(app.collections.mostPlayed(songsShown)),
-      Favourites: saved(app.collections.favorites(0, songsShown)),
     };
   });
+  const favourites = $derived((void app.collections.hearts, void library.revision, saved(app.collections.favorites(0, songsShown))));
+  const songs = $derived<Partial<Record<HomeSection, Saved[]>>>({ ...played, Favourites: favourites });
 
   function songsTitle(section: HomeSection): string {
     switch (section) {

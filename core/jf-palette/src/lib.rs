@@ -22,11 +22,11 @@ mod styles;
 mod theme;
 
 pub use backdrop::{
-    BACKDROP_MAX_EDGE, BACKDROP_MIN_CONTRAST, BackdropParams, bake_backdrop, bake_backdrop_png,
+    BACKDROP_MAX_EDGE, BACKDROP_MIN_CONTRAST, BackdropParams, backdrop_png, bake_backdrop, bake_backdrop_png,
 };
 pub use blurred::{
     BLURRED_COVER_EDGE, BLURRED_COVER_SATURATION, BLURRED_COVER_SIGMA, BlurredCover, bake_blurred_cover,
-    bake_blurred_cover_png,
+    bake_blurred_cover_png, blurred_cover_png,
 };
 pub use color::{
     Oklch, composite, contrast_ratio, hex, oklch_to_srgb, relative_luminance, srgb_to_oklch, to_rgba8,
@@ -41,6 +41,13 @@ pub use theme::{Appearance, GLASS_TINTS, Theme, glass_alpha, resolve_color, reso
 
 /// The `image` crate this API takes and returns images from.
 pub use image;
+
+/// Artwork (JPEG or PNG) decoded once for everything that is made of it: its hue, the Fluid
+/// colours, the backdrops. As RGBA8, which each of them reads without a copy of its own.
+pub fn rgba8(bytes: &[u8]) -> Result<image::DynamicImage, PaletteError> {
+    let decoded = image::load_from_memory(bytes)?;
+    Ok(image::DynamicImage::ImageRgba8(decoded.into_rgba8()))
+}
 
 /// Errors from decoding artwork or encoding a backdrop.
 #[derive(Debug, thiserror::Error)]

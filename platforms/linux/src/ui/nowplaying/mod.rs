@@ -688,7 +688,7 @@ impl NowPlaying {
                     update_transport(&inner);
                     transport::update_toggles(&inner.shuffle, &inner.repeat);
                 }
-                Change::Library => update_favorite(&inner),
+                Change::Library(parts) if parts.favorites || parts.songs => update_favorite(&inner),
                 Change::Playback | Change::Muted => {
                     update_transport(&inner);
                     update_spin(&inner);

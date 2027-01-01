@@ -13,9 +13,10 @@ use std::rc::Rc;
 use adw::prelude::*;
 use jf_core::{Command, QueueItem, TrackRef};
 
-use crate::logic::queue::{move_target, up_next_index};
+use crate::logic::queue::{UpNext, move_target, up_next_index};
 use crate::ui::convert;
 use crate::ui::dnd;
+use crate::ui::fresh::Fresh;
 use crate::ui::i18n::{tr, trf, trn};
 use crate::ui::models::{ItemData, PagedModel};
 use crate::ui::rows::{Handler, RowStyle, row_factory};
@@ -32,6 +33,8 @@ pub struct Queue {
     /// The service whose remote session plays, if one does.
     remote_service: RefCell<Option<String>>,
     cache: Rc<RefCell<HashMap<u64, ItemData>>>,
+    /// The entries the list was last told of.
+    shown: RefCell<UpNext>,
 }
 
 impl std::fmt::Debug for Queue {
@@ -195,12 +198,19 @@ impl Queue {
             remote,
             remote_service: RefCell::new(None),
             cache,
+            shown: RefCell::default(),
         });
-        queue.refresh();
+        // The pane is behind the library, or another pane, most of the time.
         let weak = Rc::downgrade(&queue);
-        app().listen_for(&queue.root, move |change| {
-            if let (Change::Queue, Some(q)) = (change, weak.upgrade()) {
+        let fresh = Fresh::new(&queue.root, move || {
+            if let Some(q) = weak.upgrade() {
                 q.refresh();
+            }
+        });
+        fresh.now();
+        app().listen_for(&queue.root, move |change| {
+            if let Change::Queue = change {
+                fresh.changed();
             }
         });
         queue
@@ -229,14 +239,20 @@ impl Queue {
             return;
         }
         self.clear.set_visible(true);
-        let (len, position) = {
+        let now = {
             let a = app();
             let q = a.queue.borrow();
-            (q.len, q.position)
+            UpNext {
+                len: q.len.saturating_sub(q.position.map_or(0, |p| p + 1)),
+                first: q.up_next.iter().map(|entry| entry.uid).collect(),
+            }
         };
-        let after = len.saturating_sub(position.map_or(0, |p| p + 1));
-        let n = u32::try_from(after).unwrap_or(u32::MAX);
-        self.model.reset(n);
+        let n = u32::try_from(now.len).unwrap_or(u32::MAX);
+        let gone = self.shown.replace(now.clone()).gone(&now);
+        match gone {
+            Some(gone) => self.model.advance(u32::try_from(gone).unwrap_or(u32::MAX)),
+            None => self.model.reset(n),
+        }
         self.count.set_label(&if n > 0 {
             trn("{n} song", "{n} songs", u64::from(n))
         } else {

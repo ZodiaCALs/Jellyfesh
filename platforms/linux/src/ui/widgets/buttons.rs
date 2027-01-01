@@ -52,16 +52,46 @@ impl Circle {
 }
 
 /// Makes `button` an icon button of `kind`, with `label` as its tooltip and
-/// accessible name. It keeps its size wherever it stands: a row or a bar
-/// higher than it must not stretch the circle.
+/// accessible name.
 fn shape(button: &impl IsA<gtk::Widget>, kind: Circle, label: &str) {
     let button = button.upcast_ref::<gtk::Widget>();
+    circle(button, kind);
+    button.set_tooltip_text(Some(label));
+    button.update_property(&[gtk::accessible::Property::Label(label)]);
+}
+
+/// Gives `button` the shape of `kind`. It keeps its size wherever it stands: a
+/// row or a bar higher than it must not stretch the circle.
+fn circle(button: &gtk::Widget, kind: Circle) {
     button.add_css_class("icon-button");
     button.add_css_class(kind.class());
     button.set_halign(gtk::Align::Center);
     button.set_valign(gtk::Align::Center);
-    button.set_tooltip_text(Some(label));
-    button.update_property(&[gtk::accessible::Property::Label(label)]);
+}
+
+/// Gives `widget` a tooltip whose words are asked for when the pointer rests
+/// on it. For what a list has many of: `set_tooltip_text` asks the display
+/// where the pointer is each time it is called, which on X11 is a question to
+/// the server and its answer, and a row has four buttons.
+pub fn tip(widget: &impl IsA<gtk::Widget>, words: impl Fn() -> String + 'static) {
+    let widget = widget.upcast_ref::<gtk::Widget>();
+    widget.set_has_tooltip(true);
+    widget.connect_query_tooltip(move |_, _, _, _, tooltip| {
+        tooltip.set_text(Some(&words()));
+        true
+    });
+}
+
+/// An icon button of a row or a cover, with a [`tip`]; its accessible name is
+/// the row's to give, since it names the song or the album.
+pub fn row_icon(kind: Circle, glyph: &str, words: impl Fn() -> String + 'static) -> gtk::Button {
+    let b = gtk::Button::builder()
+        .child(&Glyph::new(glyph, kind.glyph()))
+        .focus_on_click(false)
+        .build();
+    circle(b.upcast_ref(), kind);
+    tip(&b, words);
+    b
 }
 
 /// An icon button showing `child`, which changes with the app's state.

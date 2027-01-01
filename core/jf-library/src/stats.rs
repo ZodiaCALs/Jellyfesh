@@ -7,9 +7,9 @@
 
 use rusqlite::{Connection, OptionalExtension, params};
 
-use crate::item::{self, ITEM_COLUMN_COUNT, ITEM_COLUMNS, StoredItem};
+use crate::item::{self, ITEM_COLUMN_COUNT, ITEM_COLUMNS, PLAYED_COLUMNS, StoredItem};
 use crate::query::{self, TRACK_COLUMNS, non_negative, to_i64};
-use crate::scan::bump_revision;
+use crate::scan::{Part, bump_revision};
 use crate::util::unix_now_ms;
 use crate::{ItemStats, LibraryError, PlaylistItem};
 
@@ -82,7 +82,7 @@ pub(crate) fn set_favorite(
         }
     };
     if changed {
-        bump_revision(&tx)?;
+        bump_revision(&tx, Part::Favorites)?;
     }
     tx.commit()?;
     Ok(())
@@ -119,7 +119,7 @@ pub(crate) fn record_play(
             [id],
         )?;
     }
-    bump_revision(&tx)?;
+    bump_revision(&tx, Part::Plays)?;
     tx.commit()?;
     Ok(())
 }
@@ -176,6 +176,18 @@ pub(crate) fn favorites(
         offset,
         limit,
     )
+}
+
+/// What every favourite plays, the latest first.
+pub(crate) fn favorite_plays(conn: &Connection) -> Result<Vec<PlaylistItem>, LibraryError> {
+    let rows = conn
+        .prepare_cached(&format!(
+            "SELECT {PLAYED_COLUMNS} FROM item_stats x WHERE x.favorite_at_ms IS NOT NULL
+             ORDER BY x.favorite_at_ms DESC, x.id DESC"
+        ))?
+        .query_map([], item::played_at)?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(rows)
 }
 
 pub(crate) fn most_played(conn: &Connection, limit: usize) -> Result<Vec<ItemStats>, LibraryError> {
