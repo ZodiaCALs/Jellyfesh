@@ -442,9 +442,9 @@ jobs:
           if ($previous) { $options.Previous = $previous.FullName }
           platforms/windows/scripts/test-setup.ps1 @options
 
-  # The same app where the Windows App SDK finds the classes in its libraries by itself: before Windows 11 24H2
-  # it reads App.manifest on its own, which newer versions of Windows, the other jobs' among them, do for it
-  # (docs/windows.md, "The app's folder"). Most people have such a Windows.
+  # The same app where the Windows App SDK finds the classes in its libraries by itself: on Windows 10 and on
+  # Windows 11 before 24H2 it reads App.manifest on its own, which newer versions of Windows, the other jobs'
+  # among them, do for it (docs/windows.md, "The app's folder").
   windows-older:
     # Also when Setup's test in windows-app failed: the app itself is there.
     if: (!cancelled()) && (github.event_name != 'workflow_dispatch' || inputs.jobs == '' || contains(format(',{0},', inputs.jobs), ',windows-app,'))
