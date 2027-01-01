@@ -150,6 +150,8 @@ private struct SungLine: View {
     /// What is drawn may reach this far past the line: letters that are up, a low tail.
     var room: CGFloat
 
+    @Environment(\.displayScale) private var displayScale
+
     var body: some View {
         ZStack {
             copy.foregroundStyle(sung)
@@ -158,7 +160,7 @@ private struct SungLine: View {
         .opacity(0)
         .overlayPreferenceValue(Text.LayoutKey.self) { layouts in
             GeometryReader { proxy in
-                if layouts.count == 2, let letters = LyricLetters(sung: layouts[0], unsung: layouts[1], in: proxy) {
+                if layouts.count == 2, let letters = LyricLetters(sung: layouts[0], unsung: layouts[1], in: proxy, scale: displayScale) {
                     SungLetters(letters: letters, words: words, edge: edge, rise: rise, room: room)
                         .padding(-room)
                 } else {
@@ -185,10 +187,12 @@ private struct LyricLetters {
     var rows: [[Run]]
     var geometry: LyricSweepGeometry
 
-    /// Nil where the two copies aren't laid out alike, or have nothing in them.
-    init?(sung: Text.LayoutKey.AnchoredLayout, unsung: Text.LayoutKey.AnchoredLayout, in proxy: GeometryProxy) {
+    /// Nil where the two copies aren't laid out alike, or have nothing in them. `scale`: the screen's pixels to a point.
+    init?(sung: Text.LayoutKey.AnchoredLayout, unsung: Text.LayoutKey.AnchoredLayout, in proxy: GeometryProxy, scale: CGFloat) {
         guard sung.layout.count == unsung.layout.count else { return nil }
-        origin = proxy[sung.origin]
+        // A text is drawn from a whole pixel, wherever its place begins (a centred one begins anywhere).
+        let place = proxy[sung.origin]
+        origin = CGPoint(x: (place.x * scale).rounded() / scale, y: (place.y * scale).rounded() / scale)
         var rows: [[Run]] = []
         var places: [LyricSweepGeometry.Row] = []
         var count = 0
