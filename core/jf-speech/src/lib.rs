@@ -1,7 +1,8 @@
 //! On-device speech recognition for AI Lyrics (ADR-0019 §5).
 //!
 //! * [`catalogue`] lists the Whisper models the app offers: whisper.cpp's
-//!   converted `ggml` files, with the SHA-1 sums whisper.cpp publishes.
+//!   converted `ggml` files, with their published checksums, what each is good
+//!   at and what it asks of the device; [`recommended`] picks one for it.
 //! * [`ModelStore`] downloads a model only when asked, into a folder the app
 //!   chooses (`<data>/speech-models/`): resumable with HTTP ranges,
 //!   verified before use, cancellable and deletable.
@@ -22,7 +23,7 @@ mod whisper;
 #[cfg(any(test, feature = "whisper"))]
 mod words;
 
-pub use catalogue::{DEFAULT_MODEL, ModelInfo, catalogue, model};
+pub use catalogue::{DEFAULT_MODEL, ModelInfo, catalogue, model, recommended};
 pub use store::ModelStore;
 
 /// What steers one recognition.
@@ -109,6 +110,11 @@ pub trait Recognizer: Send + Sync {
         progress: &mut dyn FnMut(f32),
         cancel: &AtomicBool,
     ) -> Result<Transcript, SpeechError>;
+
+    /// Lets go of the model kept from the last recognition, which takes up to
+    /// gigabytes of memory; the next one loads it again. Does nothing while a
+    /// recognition runs, and never waits for one.
+    fn release(&self) {}
 }
 
 /// The recogniser this build has: whisper.cpp's with the feature `whisper`

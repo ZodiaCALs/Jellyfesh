@@ -487,6 +487,9 @@ pub fn commands() -> Vec<jf::Command> {
             plugin: "org.jellyfesh.ai-lyrics".into(),
             origin: "https://api.example.com".into(),
         },
+        ChooseSpeechModel {
+            id: "small-q5_1".into(),
+        },
         DownloadSpeechModel { id: "base".into() },
         CancelSpeechModelDownload { id: "base".into() },
         DeleteSpeechModel { id: "tiny".into() },
@@ -663,6 +666,9 @@ pub fn commands() -> Vec<jf::Command> {
                 },
             ],
         },
+        ChooseTextModel {
+            id: "granite-107m-multilingual".into(),
+        },
         DownloadTextModel {
             id: "granite-107m-multilingual".into(),
         },
@@ -699,6 +705,12 @@ pub fn ai_sorting() -> jf::AiSortingSnapshot {
         confidence,
     };
     let facet = |by, need| jf::AiSortingFacet { by, need };
+    let model = |id: &str, name: &str, bytes, state| jf::TextModelState {
+        note: Some(jf::ModelNote::Texts),
+        memory_bytes: 50_000_000,
+        languages: 12,
+        ..jf::TextModelState::new(id, name, bytes, state)
+    };
     jf::AiSortingSnapshot {
         version: 4,
         available: true,
@@ -724,30 +736,35 @@ pub fn ai_sorting() -> jf::AiSortingSnapshot {
         ],
         models: vec![
             jf::TextModelState {
-                id: "granite-107m-multilingual".into(),
-                name: "Granite Multilingual".into(),
-                bytes: 73_400_320,
-                state: jf::TextModelStatus::Downloading { fraction: 0.35 },
+                recommended: true,
+                next: true,
+                ..model(
+                    "granite-107m-multilingual",
+                    "Granite Multilingual",
+                    73_400_320,
+                    jf::TextModelStatus::Downloading { fraction: 0.35 },
+                )
             },
             jf::TextModelState {
-                id: "a".into(),
-                name: "A".into(),
-                bytes: 1,
-                state: jf::TextModelStatus::NotDownloaded,
+                kept_bytes: 1,
+                ..model("a", "A", 1, jf::TextModelStatus::NotDownloaded)
             },
             jf::TextModelState {
-                id: "b".into(),
-                name: "B".into(),
-                bytes: 2,
-                state: jf::TextModelStatus::Ready,
+                in_use: true,
+                language: Some("ja".into()),
+                languages: 1,
+                ..model("b", "B", 2, jf::TextModelStatus::Ready)
             },
             jf::TextModelState {
-                id: "c".into(),
-                name: "C".into(),
-                bytes: 3,
-                state: jf::TextModelStatus::Failed {
-                    message: "the download was cut off".into(),
-                },
+                note: None,
+                ..model(
+                    "c",
+                    "C",
+                    3,
+                    jf::TextModelStatus::Failed {
+                        message: "the download was cut off".into(),
+                    },
+                )
             },
         ],
         grouping: Some(Arc::new(jf::Grouping {
@@ -1043,11 +1060,74 @@ pub fn ai_lyrics() -> jf::AiLyricsSnapshot {
         stage,
     };
     let model = |id: &str, name: &str, bytes, state| jf::SpeechModelState {
-        id: id.into(),
-        name: name.into(),
-        bytes,
-        state,
+        memory_bytes: 2 * bytes,
+        languages: 99,
+        ..jf::SpeechModelState::new(id, name, bytes, state)
     };
+    /// Every line a model can have.
+    const NOTES: [jf::ModelNote; 11] = [
+        jf::ModelNote::Quickest,
+        jf::ModelNote::Quick,
+        jf::ModelNote::QuickEnglish,
+        jf::ModelNote::Light,
+        jf::ModelNote::Balanced,
+        jf::ModelNote::Exact,
+        jf::ModelNote::ExactQuick,
+        jf::ModelNote::ExactFull,
+        jf::ModelNote::MostExactLight,
+        jf::ModelNote::MostExact,
+        jf::ModelNote::Texts,
+    ];
+    let mut models = vec![
+        model("tiny", "Tiny", 77_691_713, jf::SpeechModelStatus::NotDownloaded),
+        jf::SpeechModelState {
+            next: true,
+            ..model(
+                "base",
+                "Base",
+                147_951_465,
+                jf::SpeechModelStatus::Downloading { fraction: 0.35 },
+            )
+        },
+        jf::SpeechModelState {
+            languages: 1,
+            language: Some("en".into()),
+            ..model(
+                "base.en",
+                "Base English",
+                147_960_000,
+                jf::SpeechModelStatus::NotDownloaded,
+            )
+        },
+        jf::SpeechModelState {
+            in_use: true,
+            ..model(
+                "small-q5_1",
+                "Small Compact",
+                190_085_487,
+                jf::SpeechModelStatus::Ready,
+            )
+        },
+        jf::SpeechModelState {
+            kept_bytes: 123_456_789,
+            recommended: true,
+            ..model(
+                "large-v3-turbo-q5_0",
+                "Large Turbo Compact",
+                574_041_195,
+                jf::SpeechModelStatus::Failed {
+                    message: "the download was cut off".into(),
+                },
+            )
+        },
+    ];
+    for i in models.len()..NOTES.len() {
+        let id = format!("invented-{i}");
+        models.push(model(&id, &id, 1, jf::SpeechModelStatus::NotDownloaded));
+    }
+    for (model, note) in models.iter_mut().zip(NOTES) {
+        model.note = Some(note);
+    }
     jf::AiLyricsSnapshot {
         version: 3,
         available: true,
@@ -1086,24 +1166,7 @@ pub fn ai_lyrics() -> jf::AiLyricsSnapshot {
                 ..job(8, jf::LyricsJobStage::Cancelled)
             },
         ],
-        models: vec![
-            model("tiny", "Tiny", 77_691_713, jf::SpeechModelStatus::NotDownloaded),
-            model(
-                "base",
-                "Base",
-                147_951_465,
-                jf::SpeechModelStatus::Downloading { fraction: 0.35 },
-            ),
-            model("small", "Small", 487_601_967, jf::SpeechModelStatus::Ready),
-            model(
-                "large-v3-turbo-q5_0",
-                "Large Turbo",
-                574_041_195,
-                jf::SpeechModelStatus::Failed {
-                    message: "the download was cut off".into(),
-                },
-            ),
-        ],
+        models,
         consents: vec![jf::AudioConsent {
             plugin: "org.jellyfesh.ai-lyrics".into(),
             origin: "https://api.example.com".into(),

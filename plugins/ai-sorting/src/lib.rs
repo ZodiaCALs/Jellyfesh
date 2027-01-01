@@ -92,6 +92,8 @@ impl Verdict {
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct Settings {
+    /// The app's text model to read with, by its id.
+    pub model: String,
     /// The moods to group by, in order.
     pub moods: Vec<mood::Mood>,
     /// Read the songs' lyrics where they have them.
@@ -105,6 +107,7 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Settings {
         Settings {
+            model: MODEL.to_owned(),
             moods: mood::Mood::ALL.to_vec(),
             use_lyrics: true,
             guess_styles: true,
@@ -118,6 +121,9 @@ impl Settings {
     pub fn from_json(json: &str) -> Settings {
         let mut settings: Settings = serde_json::from_str(json).unwrap_or_default();
         settings.moods.dedup();
+        if settings.model.is_empty() {
+            settings.model = MODEL.to_owned();
+        }
         if settings.moods.is_empty() {
             settings.moods = mood::Mood::ALL.to_vec();
         }
@@ -197,6 +203,8 @@ mod tests {
     fn settings_from_json() {
         assert_eq!(Settings::from_json("{}"), Settings::default());
         assert_eq!(Settings::from_json("not json"), Settings::default());
+        assert_eq!(Settings::from_json(r#"{"model":""}"#).model, MODEL);
+        assert_eq!(Settings::from_json(r#"{"model":"another"}"#).model, "another");
         let s = Settings::from_json(r#"{"moods":["sad","calm"],"use_lyrics":false,"cantonese":false}"#);
         assert_eq!(s.moods, [mood::Mood::Sad, mood::Mood::Calm]);
         assert!(!s.use_lyrics && s.guess_styles && !s.cantonese);

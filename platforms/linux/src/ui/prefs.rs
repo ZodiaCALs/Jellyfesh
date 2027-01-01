@@ -250,7 +250,7 @@ impl<T: Copy + 'static> Throttle<T> {
     }
 
     /// Whether a value is waiting or was sent within the last interval.
-    fn busy(&self) -> bool {
+    pub(crate) fn busy(&self) -> bool {
         self.timer.borrow().is_some()
     }
 }
@@ -716,7 +716,9 @@ pub fn appearance_page() -> gtk::Box {
             "Lyrics come from a .ttml, .lrc or .vtt file with the same name as the song, or from its tags. Word-timed lyrics light up word by word.",
         )),
     );
-    let (size_row, sizes) = segmented_row(&tr("Lyrics Size"), &[tr("Small"), tr("Medium"), tr("Large")]);
+    // Tried on the whole app before they are kept (ADR-0046).
+    let tried: crate::ui::lyricslook::Change = Rc::new(|change| app().try_settings(change));
+    let size_row = crate::ui::lyricslook::size_row(&tried);
     let (align_row, aligns) = segmented_row(
         &tr("Lyrics Alignment"),
         &[trc("alignment", "Start"), trc("alignment", "Centre")],
@@ -747,7 +749,7 @@ pub fn appearance_page() -> gtk::Box {
         .title(tr("Desktop Lyrics"))
         .subtitle(tr("The current and next line in a small window of their own."))
         .build();
-    lyrics_group.add(&size_row.row);
+    lyrics_group.add(&size_row);
     lyrics_group.add(&align_row.row);
     lyrics_group.add(&translation);
     lyrics_group.add(&romanization);
@@ -942,16 +944,6 @@ pub fn appearance_page() -> gtk::Box {
             app().try_settings(|s| s.fluid_motion = motion);
         });
     }
-    for (i, b) in sizes.iter().enumerate() {
-        let g = guard.clone();
-        b.connect_toggled(move |b| {
-            if g.get() || !b.is_active() {
-                return;
-            }
-            let size = look::lyrics_size_at(i as u32);
-            app().try_settings(|s| s.lyrics_size = size);
-        });
-    }
     for (i, b) in aligns.iter().enumerate() {
         let g = guard.clone();
         b.connect_toggled(move |b| {
@@ -1144,9 +1136,6 @@ pub fn appearance_page() -> gtk::Box {
         motion_row
             .row
             .set_visible(app().look.borrow().backdrop == jf_core::NowPlayingBackground::Fluid);
-        if let Some(b) = sizes.get(look::lyrics_size_index(s.lyrics_size) as usize) {
-            b.set_active(true);
-        }
         if let Some(b) = aligns.get(look::lyrics_align_index(s.lyrics_align) as usize) {
             b.set_active(true);
         }

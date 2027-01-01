@@ -200,13 +200,13 @@ pub fn make_job(title: &str, access: &Arc<TestAccess>, consent: &[&str]) -> Make
     }
 }
 
-/// The app's four speech models (ADR-0019), the ones in `ready` downloaded.
+/// Some of the app's speech models (ADR-0019), the ones in `ready` downloaded.
 pub fn speech_models(ready: &[&str]) -> Vec<SpeechModel> {
     [
         ("tiny", "Tiny", 77_691_713),
         ("base", "Base", 147_951_465),
         ("small", "Small", 487_601_967),
-        ("large-v3-turbo-q5_0", "Large Turbo", 574_041_195),
+        ("large-v3-turbo-q5_0", "Large Turbo Compact", 574_041_195),
     ]
     .into_iter()
     .map(|(id, name, bytes)| SpeechModel {

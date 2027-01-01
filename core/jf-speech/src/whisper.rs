@@ -213,6 +213,12 @@ impl Recognizer for Whisper {
         progress(1.0);
         Ok(transcript)
     }
+
+    fn release(&self) {
+        if let Ok(mut loaded) = self.loaded.try_lock() {
+            *loaded = None;
+        }
+    }
 }
 
 /// The model at `path`, loaded unless it is the one loaded last.

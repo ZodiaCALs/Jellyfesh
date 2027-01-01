@@ -379,6 +379,7 @@ fn cancelling_keeps_the_partial_for_the_next_download() {
     assert_eq!(result, Err(ModelError::Cancelled));
     let kept = fs::metadata(dir.path().join("test-data.bin.part")).unwrap().len();
     assert!(kept > 0 && kept < LEN as u64, "{kept}");
+    assert_eq!(store.kept_bytes("test"), kept);
     assert_eq!(store.path("test"), None);
 
     // Cancelled before it starts: nothing is requested.
@@ -391,6 +392,7 @@ fn cancelling_keeps_the_partial_for_the_next_download() {
     let (result, _) = download(&store, &no_cancel());
     assert_eq!(fs::read(result.unwrap()).unwrap(), body);
     assert_eq!(server.seen()[1].range, Some(format!("bytes={kept}-")));
+    assert_eq!(store.kept_bytes("test"), 0);
 }
 
 #[test]
@@ -402,8 +404,9 @@ fn delete_removes_the_model_its_record_and_a_partial() {
     download(&store, &no_cancel()).0.unwrap();
     fs::write(dir.path().join("test-data.bin.part"), b"test data").unwrap();
 
+    assert_eq!(store.kept_bytes("test"), 9);
     store.delete("test").unwrap();
-    assert_eq!(store.path("test"), None);
+    assert_eq!((store.path("test"), store.kept_bytes("test")), (None, 0));
     for name in ["test-data.bin", "test-data.bin.part", "test-data.bin.verified"] {
         assert!(!dir.path().join(name).exists(), "{name}");
     }
@@ -444,6 +447,7 @@ fn unknown_ids_are_refused() {
         "{err:?}"
     );
     assert_eq!(store.path("medium"), None);
+    assert_eq!(store.kept_bytes("medium"), 0);
     assert_eq!(store.path("../ggml-tiny"), None);
     assert!(store.delete("medium").is_err());
     assert!(server.seen().is_empty());

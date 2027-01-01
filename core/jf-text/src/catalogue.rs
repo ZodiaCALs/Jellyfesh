@@ -7,6 +7,8 @@
 //! from `tools/jf-text-model/models/granite-107m-multilingual.toml` once CI
 //! has made the file; until then the store refuses to download it.
 
+use jf_models::{Device, Note, Offer};
+
 /// A downloadable text model.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TextModelInfo {
@@ -26,6 +28,12 @@ pub struct TextModelInfo {
     pub dimensions: u32,
     /// The most tokens of one text it reads.
     pub max_tokens: u32,
+    /// What it is good at.
+    pub note: Note,
+    /// The memory it takes while it reads, at its most.
+    pub memory_bytes: u64,
+    /// How many languages its makers trained it for.
+    pub languages: u32,
 }
 
 /// The model used unless the person picks another.
@@ -41,9 +49,12 @@ static CATALOGUE: [TextModelInfo; 1] = [TextModelInfo {
     sha256: Some("2e309a4b8de80c5ab2a5ae710447665293066fe5f10362bac9feb365c32b051c"),
     dimensions: 384,
     max_tokens: 256,
+    note: Note::Texts,
+    memory_bytes: 50_000_000,
+    languages: 12,
 }];
 
-/// Every text model the app offers.
+/// Every text model the app offers, the quickest first and the most exact last.
 pub fn catalogue() -> &'static [TextModelInfo] {
     &CATALOGUE
 }
@@ -51,6 +62,32 @@ pub fn catalogue() -> &'static [TextModelInfo] {
 /// The model with this id.
 pub fn model(id: &str) -> Option<&'static TextModelInfo> {
     CATALOGUE.iter().find(|m| m.id == id)
+}
+
+/// Of `models` (in the catalogue's order), the one to recommend on `device`: the most exact that
+/// leaves enough memory to everything else; the first where none does.
+pub fn recommended(models: &[TextModelInfo], device: &Device) -> Option<&'static str> {
+    models
+        .iter()
+        .rev()
+        .find(|m| device.spares(m.memory_bytes))
+        .or(models.first())
+        .map(|m| m.id)
+}
+
+impl Offer for TextModelInfo {
+    fn name(&self) -> &'static str {
+        self.name
+    }
+    fn note(&self) -> Note {
+        self.note
+    }
+    fn memory_bytes(&self) -> u64 {
+        self.memory_bytes
+    }
+    fn languages(&self) -> u32 {
+        self.languages
+    }
 }
 
 impl jf_models::Model for TextModelInfo {
@@ -127,5 +164,7 @@ mod tests {
         assert!(model("granite-107m-multilingual").is_some());
         assert!(model("Granite").is_none());
         assert_eq!(catalogue().len(), 1);
+        assert_eq!(recommended(catalogue(), &Device::this()), Some(DEFAULT_MODEL));
+        assert_eq!(recommended(&[], &Device::this()), None);
     }
 }

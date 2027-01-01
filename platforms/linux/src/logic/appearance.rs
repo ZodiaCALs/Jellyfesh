@@ -5,8 +5,8 @@
 //! controls to settings and back.
 
 use jf_core::{
-    AppearancePref, FluidMotion, GlassStyle, HomeLayout, HueSource, LyricsAlign, LyricsSize, Navigation,
-    NowPlayingBackground, PanelMaterial,
+    AppearancePref, FluidMotion, GlassStyle, HomeLayout, HueSource, LYRICS_SCALE_MAX, LYRICS_SCALE_MIN,
+    LYRICS_SCALE_STEP, LyricsAlign, Navigation, NowPlayingBackground, PanelMaterial,
 };
 
 /// The accent swatches' hues in the order shown: blue, sky, teal, green,
@@ -154,21 +154,29 @@ pub fn fluid_motion_at(index: u32) -> FluidMotion {
     FluidMotion::ALL.get(index as usize).copied().unwrap_or_default()
 }
 
-/// Lyrics size: Small · Medium · Large.
-pub fn lyrics_size_index(size: LyricsSize) -> u32 {
-    match size {
-        LyricsSize::Small => 0,
-        LyricsSize::Medium => 1,
-        LyricsSize::Large => 2,
-    }
+/// Lyrics Size's slider, in percent: from, to and the step between two
+/// sizes (ADR-0059: 60 % to 200 % in steps of 5).
+pub fn lyrics_percents() -> (f64, f64, f64) {
+    let percent = |scale: f32| f64::from(lyrics_percent(scale));
+    (
+        percent(LYRICS_SCALE_MIN),
+        percent(LYRICS_SCALE_MAX),
+        percent(LYRICS_SCALE_STEP),
+    )
 }
 
-pub fn lyrics_size_at(index: u32) -> LyricsSize {
-    match index {
-        0 => LyricsSize::Small,
-        2 => LyricsSize::Large,
-        _ => LyricsSize::Medium,
+/// A lyrics size in whole percent.
+pub fn lyrics_percent(scale: f32) -> u32 {
+    (f64::from(scale) * 100.0).round() as u32
+}
+
+/// The lyrics size for a slider at `percent`, on a step; 1 for no number.
+pub fn lyrics_scale_at(percent: f64) -> f32 {
+    let (from, to, step) = lyrics_percents();
+    if !percent.is_finite() {
+        return 1.0;
     }
+    (((percent / step).round() * step).clamp(from, to) / 100.0) as f32
 }
 
 /// Lyrics alignment: Start · Centre.
@@ -336,12 +344,22 @@ mod tests {
     fn segmented_choices_round_trip() {
         for i in 0..3 {
             assert_eq!(appearance_index(appearance_at(i)), i);
-            assert_eq!(lyrics_size_index(lyrics_size_at(i)), i);
         }
         for i in 0..2 {
             assert_eq!(lyrics_align_index(lyrics_align_at(i)), i);
         }
         assert_eq!(appearance_at(9), AppearancePref::System);
-        assert_eq!(lyrics_size_at(9), LyricsSize::Medium);
+    }
+
+    #[test]
+    fn the_lyrics_size_goes_in_steps_of_five_percent() {
+        assert_eq!(lyrics_percents(), (60.0, 200.0, 5.0));
+        for percent in (60..=200).step_by(5) {
+            assert_eq!(lyrics_percent(lyrics_scale_at(f64::from(percent))), percent);
+        }
+        assert_eq!(lyrics_percent(lyrics_scale_at(117.6)), 120);
+        assert_eq!(lyrics_percent(lyrics_scale_at(10.0)), 60);
+        assert_eq!(lyrics_percent(lyrics_scale_at(900.0)), 200);
+        assert_eq!(lyrics_scale_at(f64::NAN), 1.0);
     }
 }

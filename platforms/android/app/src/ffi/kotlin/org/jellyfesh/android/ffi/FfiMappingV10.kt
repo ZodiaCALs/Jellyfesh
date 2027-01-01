@@ -5,6 +5,7 @@ package org.jellyfesh.android.ffi
 // fixed here.
 
 import org.jellyfesh.android.ffi.FfiMapping.toLogic
+import org.jellyfesh.android.ffi.FfiMappingV7.toLogic
 import org.jellyfesh.android.ffi.FfiMappingV7.toLogicKind
 import org.jellyfesh.ffi.AiSortingNeed as FAiSortingNeed
 import org.jellyfesh.ffi.AiSortingSnapshot as FAiSortingSnapshot
@@ -25,6 +26,7 @@ import org.jellyfesh.logic.core.GroupName
 import org.jellyfesh.logic.core.GroupedSong
 import org.jellyfesh.logic.core.Grouping
 import org.jellyfesh.logic.core.GroupingState
+import org.jellyfesh.logic.core.ModelFacts
 import org.jellyfesh.logic.core.SongGroup
 import org.jellyfesh.logic.core.TextModelState
 import org.jellyfesh.logic.core.TextModelStatus
@@ -49,7 +51,21 @@ object FfiMappingV10 {
         plugin = plugin,
         engine = engine,
         facets = facets.map { AiSortingFacet(it.by.toLogic(), it.need.toLogic()) },
-        models = models.map { TextModelState(it.id, it.name, it.bytes.toLong(), it.state.toLogic()) },
+        models = models.map { m ->
+            TextModelState(
+                m.id, m.name, m.bytes.toLong(), m.state.toLogic(),
+                ModelFacts(
+                    keptBytes = m.keptBytes.toLong(),
+                    note = m.note?.toLogic(),
+                    memoryBytes = m.memoryBytes.toLong(),
+                    languages = m.languages.toInt(),
+                    language = m.language,
+                    recommended = m.recommended,
+                    inUse = m.inUse,
+                    next = m.next,
+                ),
+            )
+        },
         grouping = grouping?.toLogic(),
     )
 

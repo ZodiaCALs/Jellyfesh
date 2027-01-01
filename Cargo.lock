@@ -2445,7 +2445,7 @@ dependencies = [
 
 [[package]]
 name = "jf-ai-lyrics"
-version = "0.0.7"
+version = "0.0.8"
 dependencies = [
  "jf-lyrics",
  "jf-plugin-host",
@@ -2458,7 +2458,7 @@ dependencies = [
 
 [[package]]
 name = "jf-ai-sorting"
-version = "0.0.10"
+version = "0.0.11"
 dependencies = [
  "jf-plugin-host",
  "jf-plugin-sdk",
@@ -2721,6 +2721,7 @@ name = "jf-models"
 version = "0.1.2"
 dependencies = [
  "jf-net",
+ "serde",
  "sha1",
  "sha2 0.11.1",
  "tempfile",
