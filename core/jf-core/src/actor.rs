@@ -123,7 +123,9 @@ pub(crate) enum LibraryMsg {
     ScanFinished(Result<ScanReport, String>),
     Failed(CommandId, String),
     /// The worker is done with the library, and changed it or not.
-    Done { changed: bool },
+    Done {
+        changed: bool,
+    },
 }
 
 /// The play in progress, recorded in the play statistics when it ends.
