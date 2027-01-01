@@ -3,6 +3,9 @@
 * Status: **Accepted**
 * Date: 2026-11-17
 * Amends: ADR-0003 (runtime), ADR-0004 (packaging and sandbox), ADR-0018 (API 1.1)
+* Amended for v0.2.0 (2027-01-01): §5's catalogue has ten models, chosen in the app's own list rather than in the
+  plugin's form (`docs/models.md`; where each was read and how it was measured: `core/jf-speech/README.md`); of §8's 30
+  minutes the app's own recognition no longer counts, since a long song with a large model on a slow computer takes longer
 
 ## Context
 

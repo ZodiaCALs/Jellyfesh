@@ -5,6 +5,8 @@
 * Amends: ADR-0004 (a `text` permission), ADR-0019 §5 (the model store is
   shared), ADR-0021 §1 (a third Pro capability), ADR-0029 §2 (API 1.4 gains
   `text` and `sorter`)
+* Amended for v0.2.0 (2027-01-01): the model of §5 is chosen in the app's list, as AI Lyrics' are
+  (`docs/models.md`); there is still one to choose
 
 ## Context
 

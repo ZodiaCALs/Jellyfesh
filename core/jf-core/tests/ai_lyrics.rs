@@ -751,16 +751,21 @@ fn why_a_download_failed_is_said_in_the_persons_language() {
     let env = ai_env(&server, Arc::new(Hears::default()));
     let why = |language: &str| {
         env.core.set_language(language);
-        let failed = |e: &Event| match e {
-            Event::AiLyrics(a) => match &a.models[0].state {
-                SpeechModelStatus::Failed { message } => Some(message.clone()),
-                _ => None,
-            },
-            _ => None,
-        };
+        // The list may still come once more as it was after the last failure: only what comes after
+        // this download began counts.
+        let (mut began, mut why) = (false, None);
         let id = "tiny".into();
-        let events = env.run(Command::DownloadSpeechModel { id }, |e| failed(e).is_some());
-        events.iter().filter_map(failed).next_back()
+        env.run(Command::DownloadSpeechModel { id }, |e| {
+            if let Event::AiLyrics(a) = e {
+                match &a.models[0].state {
+                    SpeechModelStatus::Downloading { .. } => began = true,
+                    SpeechModelStatus::Failed { message } if began => why = Some(message.clone()),
+                    _ => {}
+                }
+            }
+            why.is_some()
+        });
+        why
     };
     assert_eq!(
         why("ja-JP").as_deref(),

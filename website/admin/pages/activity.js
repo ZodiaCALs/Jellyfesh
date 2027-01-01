@@ -5,8 +5,11 @@ import { app, hasAccounts, loadAccounts, loadActivity, loadHistory } from '../ap
 import { bars, columns } from '../charts.js';
 import { SYSTEMS, count, number, systemName } from '../format.js';
 import { bySystem, perDay } from '../model.js';
-import { card, h, pageHead, segmented, select } from '../ui.js';
+import { card, h, pageHead, section, segmented, select } from '../ui.js';
 import { answered, devices, historyOf, noServer, uses, whoseLabel, whoseOptions } from './parts.js';
+
+/** How far back the charts can look, in days. */
+const PERIODS = [7, 30, 90];
 
 function set(name, value) {
   app.filters.activity[name] = value;
@@ -22,7 +25,7 @@ function filters() {
   return h(
     'div',
     { class: 'filters', role: 'group', 'aria-label': 'Filters' },
-    segmented('activity-days', 'Period', [[7, '7 Days'], [30, '30 Days'], [90, '90 Days']], days, (value) => set('days', value)),
+    segmented('activity-days', 'Period', PERIODS.map((n) => [n, `${n} Days`]), days, (value) => set('days', value)),
     h(
       'div',
       { class: 'selects' },
@@ -42,13 +45,14 @@ function charts({ days, now_ms }) {
   const byDevices = columns({ id: 'activity-devices', label: `Devices on each of the last ${filter.days} days`, rows: of('devices'), unit: devices, redraw: app.changed });
   const busy = rows.filter((row) => row.uses).length;
   const systems = bySystem(rows.flatMap((row) => row.systems));
-  return h(
+  const cards = h(
     'div',
     { class: 'cards' },
     card('Uses per Day', { id: 'uses', className: 'wide', side: byUses.toggle, hint: `${count(used, 'use')} on ${number(busy)} of ${number(rows.length)} days (UTC): each time an app starts and checks its code${hasAccounts() ? ' or account' : ''}` }, byUses.node),
     card('Devices per Day', { id: 'devices', className: systems.length > 1 ? 'two-thirds' : 'wide', side: byDevices.toggle, hint: 'Each device counts once a day' }, byDevices.node),
     systems.length > 1 && card('Uses by System', { id: 'systems', hint: `The last ${filter.days} days` }, bars({ label: 'Uses by system', of: 'System', unit: 'Uses', rows: systems })),
   );
+  return section('period', PERIODS.indexOf(filter.days), cards);
 }
 
 export const activity = {

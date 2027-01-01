@@ -185,6 +185,16 @@ From v0.2.0, the network and the language ([`proxy.md`](proxy.md), ADR-0055): `S
 `jf_core_set_system_proxies`, C# `SetSystemProxies`), registered right after the core starts; and `set_language(language)` (C ABI
 `jf_core_set_language`, C# `SetLanguage`), at the start and after a change, with the language in use when the setting is System.
 
+From v0.2.0, Jellyfesh Pro accounts ([`accounts.md`](accounts.md), ADR-0057): the commands `LookForAccounts`, `SignInAccount`,
+`MakeAccount`, `LeaveAccount`, `ChangeAccountPassword`, `LoadAccountDevices`, `SignOutAccountDevices`, `DeleteAccount` and
+`ForgetAccountError`; `ProSource.Account { name }`; in `ProSnapshot` `accounts`, `account` (`ProAccount` with its
+`AccountState`), `account_task`, `account_error`, `account_wait_ms`, `account_devices` (`AccountDevice`) and `sign_up`, all with
+defaults; `CodeError.Taken`. Passwords cross as plain text and are wiped in the core.
+
+From v0.2.0, the on-device models ([`models.md`](models.md)): the commands `ChooseSpeechModel` and `ChooseTextModel`;
+`SpeechModelState` and `TextModelState` gain `kept_bytes`, `note` (`ModelNote`), `memory_bytes`, `languages`, `language`,
+`recommended`, `in_use` and `next`.
+
 From v0.2.0, long lists (`core-api.md`, "Long lists"): `library_revisions() -> LibraryRevisions { all, songs, playlists,
 favorites, plays }`, `favorites_among(tracks) -> [bool]` and `forget_source_artwork(url, size_px) -> bool` (C ABI
 `jf_core_library_revisions`, `jf_core_favorites_among` with `{"tracks"}`, `jf_core_forget_source_artwork` with `{"url",
