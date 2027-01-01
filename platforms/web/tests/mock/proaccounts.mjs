@@ -15,7 +15,7 @@ export function phone(more = {}) {
 }
 
 export class ProAccounts {
-  /** Who makes accounts: `open`, `code` or `closed`. */
+  /** Who makes accounts, in the server's words: `open`, `code`, or `off` (only the seller). */
   signUp = 'open';
   /** @type {any[]} */
   accounts = [];
@@ -70,7 +70,7 @@ export class ProAccounts {
     if (what === 'sign-in' || what === 'make') {
       let account = named;
       if (what === 'make') {
-        if (this.signUp === 'closed') return { result: 'closed' };
+        if (this.signUp === 'off') return { result: 'closed' };
         if (named) return { result: 'taken' };
         if (this.signUp === 'code' && !body.code) return { result: 'code_needed' };
         account = { id: newId(), name: body.name, key: body.key, pro: Boolean(body.code), until_ms: null, limit: 3, code: Boolean(body.code), temporary: false, devices: [], secrets: {} };

@@ -224,7 +224,7 @@ test('an account is made, with a code, without one, and not where only the selle
   // Only the seller makes them: there is no such button.
   await button(page, 'Sign Out…').click();
   await page.getByRole('dialog', { name: 'Sign Out of “jiro”?' }).getByRole('button', { name: 'Sign Out', exact: true }).click();
-  server.signUp = 'closed';
+  server.signUp = 'off';
   await button(page, 'Sign In…').click();
   await expect(signIn(page).getByRole('button', { name: 'Make an Account…' })).toHaveCount(0);
   await signIn(page).getByRole('button', { name: 'Enter Code Instead…' }).click();
