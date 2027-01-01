@@ -25,8 +25,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use adw::prelude::*;
-use gtk::glib;
-use jf_core::{Command, Cursor, LineKind, LyricsAlign, LyricsSize, LyricsSnapshot};
+use gtk::{glib, pango};
+use jf_core::{AuxKind, Command, Cursor, LineKind, LyricsAlign, LyricsSnapshot};
 
 use crate::logic::lyrics::{
     LineState, aux_lines, aux_sizes, background_vocals, cascade_ms, cascade_offset, change_ms, last_started,
@@ -57,8 +57,31 @@ struct Line {
     /// What seeks to the line, when it has a time.
     button: Option<gtk::Button>,
     text: LyricLine,
+    /// What is written under it, and whose size it takes.
+    aux: Vec<(gtk::Label, AuxKind)>,
     /// How many words are timed (0: the line has no word timing).
     words: usize,
+}
+
+impl Line {
+    fn set_sizes(&self, sizes: Sizes) {
+        // The pane's width is not known yet: the stylesheet's sizes until then.
+        if sizes.line <= 0.0 {
+            return;
+        }
+        self.text.set_size(sizes.line);
+        for (label, kind) in &self.aux {
+            let px = match kind {
+                AuxKind::Translation => sizes.translation,
+                AuxKind::Romanization => sizes.romanization,
+            };
+            let attributes = pango::AttrList::new();
+            attributes.insert(pango::AttrSize::new_size_absolute(
+                (px * f64::from(pango::SCALE)) as i32,
+            ));
+            label.set_attributes(Some(&attributes));
+        }
+    }
 }
 
 /// The settings the lines were built for.
@@ -67,6 +90,14 @@ struct Look {
     translation: bool,
     romanization: bool,
     align: LyricsAlign,
+}
+
+/// How large the type is, in px.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+struct Sizes {
+    line: f64,
+    translation: f64,
+    romanization: f64,
 }
 
 /// Where the song is in its lines.
@@ -109,16 +140,14 @@ pub struct Lyrics {
     paused_until: Cell<Option<Instant>>,
     animation: RefCell<Option<adw::TimedAnimation>>,
     cascade: RefCell<Cascade>,
-    size_class: RefCell<String>,
-    aux_class: RefCell<String>,
     look: Cell<Option<Look>>,
     width: Cell<i32>,
     /// Set while the lines wait for their first layout.
     waiting_layout: Cell<bool>,
     /// The panel's size, as last reported.
     size: Cell<(i32, i32)>,
-    /// The Lyrics size the type is set for.
-    shown_size: Cell<Option<LyricsSize>>,
+    /// The sizes of a line, its translation and its romanization, in px.
+    sizes: Cell<Sizes>,
     /// This panel, for callbacks that outlive a borrow of it.
     weak_self: RefCell<std::rc::Weak<Lyrics>>,
     empty: adw::StatusPage,
@@ -136,16 +165,27 @@ impl std::fmt::Debug for Lyrics {
     }
 }
 
-fn settings_look() -> (Look, LyricsSize) {
+fn settings_look() -> Look {
     let s = app().settings.borrow().clone();
-    (
-        Look {
-            translation: s.show_translation,
-            romanization: s.show_romanization,
-            align: s.lyrics_align,
-        },
-        s.lyrics_size,
-    )
+    Look {
+        translation: s.show_translation,
+        romanization: s.show_romanization,
+        align: s.lyrics_align,
+    }
+}
+
+/// The type's sizes in a pane `width` px wide: Lyrics Size, and the whole
+/// app's Text Size with it.
+fn settings_sizes(width: i32) -> Sizes {
+    let scale = try_app().map_or(1.0, |a| {
+        f64::from(a.settings.borrow().lyrics_scale) * crate::logic::look::text_scale(&a.look.borrow())
+    });
+    let (translation, romanization) = aux_sizes(scale);
+    Sizes {
+        line: line_size(f64::from(width), scale),
+        translation,
+        romanization,
+    }
 }
 
 impl Lyrics {
@@ -207,13 +247,11 @@ impl Lyrics {
             paused_until: Cell::new(None),
             animation: RefCell::new(None),
             cascade: RefCell::new(Cascade::default()),
-            size_class: RefCell::new(String::new()),
-            aux_class: RefCell::new(String::new()),
             look: Cell::new(None),
             width: Cell::new(0),
             waiting_layout: Cell::new(false),
             size: Cell::new((0, 0)),
-            shown_size: Cell::new(None),
+            sizes: Cell::new(Sizes::default()),
             weak_self: RefCell::new(std::rc::Weak::new()),
             empty,
             remote,
@@ -381,23 +419,17 @@ impl Lyrics {
         });
     }
 
-    /// The type size classes for the column's width and the Lyrics size.
-    fn apply_size(&self) {
-        let size = try_app().map_or(LyricsSize::Medium, |a| a.settings.borrow().lyrics_size);
-        let px = line_size(f64::from(self.width.get()), size) as i32;
-        let (translation, _) = aux_sizes(size);
-        for (cell, class) in [
-            (&self.size_class, format!("lyrics-{px}")),
-            (&self.aux_class, format!("lyrics-aux-{}", translation as i32)),
-        ] {
-            if *cell.borrow() != class {
-                let old = cell.replace(class.clone());
-                if !old.is_empty() {
-                    self.column.remove_css_class(&old);
-                }
-                self.column.add_css_class(&class);
-            }
+    /// Sets the type in the sizes for the pane's width and Lyrics Size; true
+    /// when they changed.
+    fn apply_size(&self) -> bool {
+        let sizes = settings_sizes(self.width.get());
+        if self.sizes.replace(sizes) == sizes {
+            return false;
         }
+        for line in self.lines.borrow().iter() {
+            line.set_sizes(sizes);
+        }
+        true
     }
 
     /// Gradual Change, or not: how long a line's colours take to change
@@ -429,9 +461,8 @@ impl Lyrics {
     /// translation, romanization and alignment rebuild the lines.
     pub fn apply_settings(self: &Rc<Self>) {
         self.apply_gradual();
-        let (look, size) = settings_look();
-        let sized = self.shown_size.replace(Some(size)).is_some_and(|s| s != size);
-        self.apply_size();
+        let look = settings_look();
+        let sized = self.apply_size();
         if self.look.get().is_some_and(|l| l != look) {
             self.rebuild();
         } else if sized {
@@ -521,7 +552,7 @@ impl Lyrics {
         self.active.set(None);
         self.at.set(None);
         self.last.set(None);
-        let (look, _) = settings_look();
+        let look = settings_look();
         self.look.set(Some(look));
         if look.align == LyricsAlign::Center {
             self.column.add_css_class("centred");
@@ -577,21 +608,26 @@ impl Lyrics {
             let aux = aux_lines(doc, line, look.translation, look.romanization)
                 .into_iter()
                 .map(|(kind, text)| match kind {
-                    jf_core::AuxKind::Translation => (&["lyric-translation"][..], text),
-                    jf_core::AuxKind::Romanization => (&["lyric-romanization"][..], text),
+                    AuxKind::Translation => (&["lyric-translation"][..], kind, text),
+                    AuxKind::Romanization => (&["lyric-romanization"][..], kind, text),
                 });
-            let background =
-                background_vocals(line).map(|text| (&["lyric-translation", "lyric-background"][..], text));
-            for (classes, text) in background.into_iter().chain(aux) {
+            // The voices behind a line, in the translation's size.
+            let background = background_vocals(line).map(|text| {
+                let classes = &["lyric-translation", "lyric-background"][..];
+                (classes, AuxKind::Translation, text)
+            });
+            let mut under = Vec::new();
+            for (classes, kind, text) in background.into_iter().chain(aux) {
                 let label = gtk::Label::new(Some(&text));
                 label.set_xalign(xalign);
                 label.set_justify(justify);
                 label.set_wrap(true);
-                label.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+                label.set_wrap_mode(pango::WrapMode::WordChar);
                 for class in classes {
                     label.add_css_class(class);
                 }
                 words.append(&label);
+                under.push((label, kind));
             }
             let container = gtk::Box::builder()
                 .accessible_role(gtk::AccessibleRole::ListItem)
@@ -617,12 +653,15 @@ impl Lyrics {
             let shown = kind != LineKind::End;
             container.set_visible(shown);
             self.column.append_line(&container, button.is_some() && shown);
-            lines.push(Line {
+            let line = Line {
                 container,
                 button,
                 text,
+                aux: under,
                 words: line.words.len(),
-            });
+            };
+            line.set_sizes(self.sizes.get());
+            lines.push(line);
         }
         *self.lines.borrow_mut() = lines;
         self.apply_gradual();

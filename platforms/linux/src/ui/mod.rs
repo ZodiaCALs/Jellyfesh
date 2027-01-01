@@ -23,6 +23,7 @@ mod importsheet;
 mod keys;
 mod languages;
 mod lyricsbar;
+mod lyricslook;
 mod miniedge;
 mod miniplayer;
 mod miniwindow;
@@ -470,7 +471,7 @@ fn show_view(spec: &str) {
 /// `appearance:system|light|dark`, `style:artwork|misty`,
 /// `hue:artwork|<degrees>`, `transparency:<0 to 1>`, `reduce-effects:on|off`,
 /// `panel-material:solid|frosted`, `background:artwork|blurred-cover|misty`,
-/// `lyrics-size:small|medium|large`, `lyrics-align:start|center`,
+/// `lyrics-size:<60 to 200>`, `lyrics-align:start|center`,
 /// `lyrics-gradual:on|off`,
 /// `navigation:sidebar|top-bar|rail`, `home-layout:shelves|compact`,
 /// `mini-player-look:<layout> <shape> <size>` (by the names their menu has:
@@ -564,13 +565,11 @@ fn run_command(spec: &str) {
                 miniwindow::choose(&mut s.mini_player, word);
             }
         }),
-        "lyrics-size" => a.update_settings(|s| {
-            s.lyrics_size = match arg {
-                "small" => jf_core::LyricsSize::Small,
-                "large" => jf_core::LyricsSize::Large,
-                _ => jf_core::LyricsSize::Medium,
+        "lyrics-size" => {
+            if let Ok(percent) = arg.parse() {
+                a.update_settings(|s| s.lyrics_scale = crate::logic::appearance::lyrics_scale_at(percent));
             }
-        }),
+        }
         "lyrics-align" => a.update_settings(|s| {
             s.lyrics_align = if arg == "center" {
                 jf_core::LyricsAlign::Center

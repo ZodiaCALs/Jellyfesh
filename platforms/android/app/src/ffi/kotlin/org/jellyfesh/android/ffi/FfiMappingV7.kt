@@ -31,6 +31,7 @@ import org.jellyfesh.ffi.LyricsHighlight as FLyricsHighlight
 import org.jellyfesh.ffi.LyricsJobStage as FLyricsJobStage
 import org.jellyfesh.ffi.LyricsWeight as FLyricsWeight
 import org.jellyfesh.ffi.MiniPlayerStyle as FMiniPlayerStyle
+import org.jellyfesh.ffi.ModelNote as FModelNote
 import org.jellyfesh.ffi.NowPlayingLayout as FNowPlayingLayout
 import org.jellyfesh.ffi.Place as FPlace
 import org.jellyfesh.ffi.PluginKind as FPluginKind
@@ -81,6 +82,8 @@ import org.jellyfesh.logic.core.LyricsJob
 import org.jellyfesh.logic.core.LyricsJobStage
 import org.jellyfesh.logic.core.LyricsWeight
 import org.jellyfesh.logic.core.MiniPlayerStyle
+import org.jellyfesh.logic.core.ModelFacts
+import org.jellyfesh.logic.core.ModelNote
 import org.jellyfesh.logic.core.NowPlayingLayout
 import org.jellyfesh.logic.core.Place
 import org.jellyfesh.logic.core.PluginKind
@@ -254,10 +257,34 @@ object FfiMappingV7 {
                     is FSpeechModelStatus.Ready -> SpeechModelStatus.Ready
                     is FSpeechModelStatus.Failed -> SpeechModelStatus.Failed(st.message)
                 },
+                facts = ModelFacts(
+                    keptBytes = m.keptBytes.toLong(),
+                    note = m.note?.toLogic(),
+                    memoryBytes = m.memoryBytes.toLong(),
+                    languages = m.languages.toInt(),
+                    language = m.language,
+                    recommended = m.recommended,
+                    inUse = m.inUse,
+                    next = m.next,
+                ),
             )
         },
         consents = consents.map { AudioConsent(it.plugin, it.origin) },
     )
+
+    fun FModelNote.toLogic(): ModelNote = when (this) {
+        FModelNote.QUICKEST -> ModelNote.Quickest
+        FModelNote.QUICK -> ModelNote.Quick
+        FModelNote.QUICK_ENGLISH -> ModelNote.QuickEnglish
+        FModelNote.LIGHT -> ModelNote.Light
+        FModelNote.BALANCED -> ModelNote.Balanced
+        FModelNote.EXACT -> ModelNote.Exact
+        FModelNote.EXACT_QUICK -> ModelNote.ExactQuick
+        FModelNote.EXACT_FULL -> ModelNote.ExactFull
+        FModelNote.MOST_EXACT_LIGHT -> ModelNote.MostExactLight
+        FModelNote.MOST_EXACT -> ModelNote.MostExact
+        FModelNote.TEXTS -> ModelNote.Texts
+    }
 
     fun FLookSnapshot.toLogic(): LookSnapshot = LookSnapshot(
         version = version.toLong(),

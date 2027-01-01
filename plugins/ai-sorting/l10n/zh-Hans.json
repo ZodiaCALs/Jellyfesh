@@ -1,6 +1,8 @@
 {
   "title": "AI 分类",
   "description": "按语言、歌手、风格或情绪为播放列表中的歌曲分组，依据它们的标签、标题和歌词。一切都在这台设备上完成，不会发送到任何地方。",
+  "properties.model.title": "模型",
+  "properties.model.description": "读取标题和歌词的文本模型，用于情绪分组和推测风格。",
   "properties.moods.title": "情绪",
   "properties.moods.description": "歌曲会被分到这些情绪中。歌词与任何一种都不明显相符的歌曲会归入“不明确”。",
   "properties.moods.x-jf-group": "情绪",

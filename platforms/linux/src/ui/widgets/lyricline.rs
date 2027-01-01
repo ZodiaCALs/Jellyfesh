@@ -45,6 +45,8 @@ mod imp {
         pub text: RefCell<Option<LineText>>,
         pub layout: RefCell<Option<pango::Layout>>,
         pub width: Cell<i32>,
+        /// The size of its letters in px; 0 leaves it to the stylesheet.
+        pub size: Cell<f64>,
         pub font: RefCell<Option<pango::FontDescription>>,
         pub spans: RefCell<Vec<Vec<Span>>>,
         pub rows: RefCell<Vec<(f32, f32)>>,
@@ -303,9 +305,28 @@ impl LyricLine {
         fading.play();
     }
 
+    /// Draws the line's letters `px` high instead of at the stylesheet's size.
+    pub fn set_size(&self, px: f64) {
+        let imp = self.imp();
+        if imp.size.replace(px) != px {
+            imp.layout.borrow_mut().take();
+            self.queue_resize();
+        }
+    }
+
+    /// The stylesheet's font at the line's size.
+    fn font(&self) -> Option<pango::FontDescription> {
+        let mut font = self.pango_context().font_description()?;
+        let px = self.imp().size.get();
+        if px > 0.0 {
+            font.set_absolute_size(px * f64::from(pango::SCALE));
+        }
+        Some(font)
+    }
+
     /// The size of the line's letters, in px.
     fn em(&self) -> f32 {
-        let Some(font) = self.pango_context().font_description() else {
+        let Some(font) = self.font() else {
             return 0.0;
         };
         let size = font.size() as f32 / pango::SCALE as f32;
@@ -320,6 +341,7 @@ impl LyricLine {
         let text = self.imp().text.borrow();
         let text = text.as_ref().map_or("", |t| t.text.as_str());
         let layout = self.create_pango_layout(Some(text));
+        layout.set_font_description(self.font().as_ref());
         layout.set_wrap(pango::WrapMode::WordChar);
         // The edge fade keeps the whole line on one unbroken row.
         let fades = self.fades();

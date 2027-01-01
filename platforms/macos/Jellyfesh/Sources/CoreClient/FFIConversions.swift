@@ -1678,7 +1678,12 @@ extension AiLyricsState {
             },
             models: a.models.map { model in
                 SpeechModelInfo(id: model.id, name: model.name, bytes: model.bytes,
-                                progress: SpeechModelProgress(model.state))
+                                progress: SpeechModelProgress(model.state),
+                                facts: ModelFacts(keptBytes: model.keptBytes,
+                                                  strength: model.note.map(ModelStrength.init),
+                                                  memoryBytes: model.memoryBytes, languages: model.languages,
+                                                  language: model.language, recommended: model.recommended,
+                                                  inUse: model.inUse, next: model.next))
             },
             consents: a.consents.map { AudioUploadConsent(plugin: $0.plugin, origin: $0.origin) }
         )
@@ -1709,6 +1714,24 @@ extension LyricsJobStep {
         case .done: self = .done
         case .failed(let message): self = .failed(message: message)
         case .cancelled: self = .cancelled
+        }
+    }
+}
+
+extension ModelStrength {
+    init(_ note: ModelNote) {
+        switch note {
+        case .quickest: self = .quickest
+        case .quick: self = .quick
+        case .quickEnglish: self = .quickEnglish
+        case .light: self = .light
+        case .balanced: self = .balanced
+        case .exact: self = .exact
+        case .exactQuick: self = .exactQuick
+        case .exactFull: self = .exactFull
+        case .mostExactLight: self = .mostExactLight
+        case .mostExact: self = .mostExact
+        case .texts: self = .texts
         }
     }
 }
@@ -2223,7 +2246,12 @@ extension AiSortingState {
             case .ready: progress = .ready
             case .failed(let message): progress = .failed(message)
             }
-            return TextModelInfo(id: model.id, name: model.name, bytes: model.bytes, progress: progress)
+            return TextModelInfo(id: model.id, name: model.name, bytes: model.bytes, progress: progress,
+                                 facts: ModelFacts(keptBytes: model.keptBytes,
+                                                   strength: model.note.map(ModelStrength.init),
+                                                   memoryBytes: model.memoryBytes, languages: model.languages,
+                                                   language: model.language, recommended: model.recommended,
+                                                   inUse: model.inUse, next: model.next))
         }
         let grouping = s.grouping.map { g -> SongGrouping in
             let phase: GroupingPhase
@@ -2337,6 +2365,7 @@ extension CoreCommand {
         case .deleteMadeLyrics(let song): return .deleteMadeLyrics(song: song.ffi)
         case .allowAudioUpload(let plugin, let origin): return .allowAudioUpload(plugin: plugin, origin: origin)
         case .revokeAudioUpload(let plugin, let origin): return .revokeAudioUpload(plugin: plugin, origin: origin)
+        case .chooseSpeechModel(let id): return .chooseSpeechModel(id: id)
         case .downloadSpeechModel(let id): return .downloadSpeechModel(id: id)
         case .cancelSpeechModelDownload(let id): return .cancelSpeechModelDownload(id: id)
         case .deleteSpeechModel(let id): return .deleteSpeechModel(id: id)
@@ -2373,6 +2402,7 @@ extension CoreCommand {
         case .sortPlaylistByGroups(let id): return .sortPlaylistByGroups(id: id)
         case .makeGroupPlaylists(let names):
             return .makeGroupPlaylists(names: names.map { GroupName(group: $0.group, name: $0.name) })
+        case .chooseTextModel(let id): return .chooseTextModel(id: id)
         case .downloadTextModel(let id): return .downloadTextModel(id: id)
         case .cancelTextModelDownload(let id): return .cancelTextModelDownload(id: id)
         case .deleteTextModel(let id): return .deleteTextModel(id: id)

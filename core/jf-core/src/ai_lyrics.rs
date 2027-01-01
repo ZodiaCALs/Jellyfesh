@@ -8,9 +8,10 @@
 //! decoders, 16 kHz mono) and recognises it with the app's recogniser and a
 //! downloaded model, or sends it to the origin the person allowed. What it
 //! makes is kept in `<data>/made-lyrics/` ([`MadeLyrics`]) and shown when
-//! the song has no synced lyrics of its own.
+//! the song has no synced lyrics of its own. Which model that is, and the
+//! models' downloads: [`crate::on_device`].
 
-use std::collections::{BTreeSet, HashMap, VecDeque};
+use std::collections::{BTreeSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -18,10 +19,12 @@ use std::time::Duration;
 
 use crossbeam_channel::Sender;
 use jf_engine::{AudioInput, MonoAudio, SPEECH_RATE};
+use jf_models::Offer;
 use jf_plugin_host::{self as host, CallError, MakeJob, MakeStage, MakerAccess, PluginHost};
 
 use crate::actor::{Msg, Shared};
 use crate::made::{MadeLyrics, MadeMeta};
+use crate::on_device::{ModelMsg, OnDevice, Status};
 use crate::types::{
     AiLyricsMode, AiLyricsNeed, AiLyricsPlan, AiLyricsSnapshot, AudioConsent, Event, LyricsJob,
     LyricsJobStage, SpeechModelState, SpeechModelStatus,
@@ -53,10 +56,8 @@ pub(crate) enum AiMsg {
         job: u64,
         result: Result<host::Made, CallError>,
     },
-    /// Which models are downloaded and verified (checked at start).
-    Models(Vec<(String, bool)>),
-    /// A model download moved on or ended.
-    Download { id: String, status: SpeechModelStatus },
+    /// The speech models: which are here, and how a download goes.
+    Model(ModelMsg),
 }
 
 /// Where a job's audio comes from.
@@ -129,8 +130,9 @@ pub(crate) struct AiLyrics {
     running: Option<Job>,
     finished: VecDeque<LyricsJob>,
     next_job: u64,
-    models: Vec<SpeechModelState>,
-    downloads: HashMap<String, Arc<AtomicBool>>,
+    models: OnDevice<jf_speech::ModelInfo>,
+    /// The plugin's settings name another model since the sources were published.
+    model_named: bool,
     version: u64,
 }
 
@@ -154,22 +156,24 @@ impl AiLyrics {
         store: jf_speech::ModelStore,
         recognizer: Option<Arc<dyn jf_speech::Recognizer>>,
         host: Option<PluginHost>,
+        device: jf_models::Device,
     ) -> AiLyrics {
         let consents: Vec<AudioConsent> = std::fs::read(data_dir.join(CONSENTS_FILE))
             .ok()
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
             .unwrap_or_default();
-        let models = store
-            .models()
-            .iter()
-            .map(|m| SpeechModelState {
-                id: m.id.to_owned(),
-                name: m.name.to_owned(),
-                bytes: m.approx_bytes,
-                state: SpeechModelStatus::NotDownloaded,
-            })
-            .collect();
-        let ai = AiLyrics {
+        // A build that cannot recognise offers no models: the plugin then says so.
+        let told = tx.clone();
+        let models = OnDevice::new(
+            store.shared().clone(),
+            device,
+            jf_speech::recommended(store.models(), &device),
+            recognizer.is_some(),
+            move |msg| {
+                let _ = told.send(Msg::AiLyrics(AiMsg::Model(msg)));
+            },
+        );
+        AiLyrics {
             tx,
             data_dir: data_dir.to_owned(),
             made: MadeLyrics::new(data_dir),
@@ -186,11 +190,9 @@ impl AiLyrics {
             finished: VecDeque::new(),
             next_job: 1,
             models,
-            downloads: HashMap::new(),
+            model_named: false,
             version: 0,
-        };
-        ai.check_models();
-        ai
+        }
     }
 
     /// The made-lyrics folder.
@@ -198,44 +200,35 @@ impl AiLyrics {
         &self.made
     }
 
-    /// Checks which models are downloaded, on a thread of its own (the
-    /// first look at a model hashes it).
-    fn check_models(&self) {
-        let store = self.store.clone();
-        let tx = self.tx.clone();
-        let spawned = std::thread::Builder::new()
-            .name("jf-models".into())
-            .spawn(move || {
-                let ready = store
-                    .models()
-                    .iter()
-                    .map(|m| (m.id.to_owned(), store.path(m.id).is_some()))
-                    .collect();
-                let _ = tx.send(Msg::AiLyrics(AiMsg::Models(ready)));
-            });
-        if let Err(e) = spawned {
-            tracing::warn!("could not check the speech models: {e}");
-        }
-    }
-
-    /// The plugins changed (or Pro did): finds the AI Lyrics plugin and asks
-    /// for its plan again when anything it depends on changed.
+    /// The plugins changed (or Pro did, or the plugin's settings): finds the
+    /// AI Lyrics plugin and asks for its plan again when anything it depends
+    /// on changed. The model its settings name may not be here while another
+    /// one is: then the settings name that one from now on
+    /// ([`AiLyrics::take_model_named`]).
     pub(crate) fn plugins_changed(&mut self, pro: bool, force: bool) -> bool {
-        let found = self.host.as_ref().and_then(|host| {
+        let info = self.host.as_ref().and_then(|host| {
             host.plugins()
                 .into_iter()
                 .find(|p| p.enabled && p.capabilities.contains(&host::Capability::MakeLyrics))
-                .map(|p| {
-                    let key = format!(
-                        "{}\n{}\n{}",
-                        p.version,
-                        p.account.unwrap_or_default(),
-                        p.api_version
-                    );
-                    (p.id, key)
-                })
         });
-        if !force && found == self.plugin && pro == self.pro {
+        let chosen = info.as_ref().and_then(|p| {
+            let setting = p.speech_model_setting.as_ref()?;
+            p.settings.get(setting)?.as_str().map(str::to_owned)
+        });
+        let found = info.map(|p| {
+            let key = format!(
+                "{}\n{}\n{}",
+                p.version,
+                p.account.unwrap_or_default(),
+                p.api_version
+            );
+            (p.id, key)
+        });
+        let (model, take) = self.models.set_chosen(chosen);
+        if let (Some((plugin, _)), Some(id)) = (&found, take) {
+            self.name_model(plugin, id);
+        }
+        if !force && found == self.plugin && pro == self.pro && !model {
             return false;
         }
         if self.pro && !pro {
@@ -246,6 +239,45 @@ impl AiLyrics {
         self.pro = pro;
         self.refresh_plan();
         true
+    }
+
+    /// Has the plugin's settings name the model `id`.
+    fn name_model(&mut self, plugin: &str, id: &str) {
+        let Some(host) = &self.host else { return };
+        match crate::on_device::name_model(host, plugin, |p| p.speech_model_setting.as_deref(), id) {
+            Ok(()) => self.model_named = true,
+            Err(e) => tracing::warn!("could not set the speech model: {e}"),
+        }
+    }
+
+    /// Whether the plugin's settings name another model since this was last
+    /// asked: the sources show the settings.
+    pub(crate) fn take_model_named(&mut self) -> bool {
+        std::mem::take(&mut self.model_named)
+    }
+
+    /// The models changed, or the plugin's settings must name another one
+    /// (`take`): tells the plugin host which are ready and asks for the plan
+    /// again (the plugin's need may have changed).
+    fn models_changed(&mut self, take: Option<&'static str>) {
+        if let (Some(id), Some(plugin)) = (take, self.plugin().map(str::to_owned)) {
+            self.name_model(&plugin, id);
+        }
+        if let Some(host) = &self.host {
+            host.set_speech_models(
+                self.models
+                    .list()
+                    .into_iter()
+                    .map(|m| host::SpeechModel {
+                        id: m.model.id.to_owned(),
+                        name: m.model.name.to_owned(),
+                        bytes: m.model.approx_bytes,
+                        ready: m.status == Status::Ready,
+                    })
+                    .collect(),
+            );
+        }
+        self.refresh_plan();
     }
 
     /// Asks the plugin for its plan again (its settings changed, a model
@@ -292,7 +324,7 @@ impl AiLyrics {
             &self.plan,
             &self.consents,
             self.recognizer.is_some(),
-            &self.models,
+            &self.model_states(),
         )
     }
 
@@ -401,102 +433,55 @@ impl AiLyrics {
         Ok(())
     }
 
+    /// The person chose the model `id` ([`OnDevice::choose`]).
+    pub(crate) fn choose_model(&mut self, id: &str) -> Result<(), String> {
+        let take = self.models.choose(id)?;
+        self.models_changed(take);
+        Ok(())
+    }
+
     /// Downloads a model on a thread of its own.
     pub(crate) fn download(&mut self, id: &str) -> Result<(), String> {
-        let model = self
-            .store
-            .model(id)
-            .ok_or_else(|| format!("there is no speech model {id:?}"))?;
-        if self.downloads.contains_key(id) {
-            return Ok(());
-        }
-        let cancel = Arc::new(AtomicBool::new(false));
-        self.downloads.insert(id.to_owned(), cancel.clone());
-        self.set_model(id, SpeechModelStatus::Downloading { fraction: 0.0 });
-        let (store, tx, model_id) = (self.store.clone(), self.tx.clone(), model.id.to_owned());
-        let spawned = std::thread::Builder::new()
-            .name("jf-model-download".into())
-            .spawn(move || {
-                let mut last = -1.0_f32;
-                let mut progress = |done: u64, total: u64| {
-                    let fraction = if total == 0 {
-                        0.0
-                    } else {
-                        (done as f64 / total as f64).min(1.0) as f32
-                    };
-                    if fraction - last >= PROGRESS_STEP {
-                        last = fraction;
-                        let status = SpeechModelStatus::Downloading { fraction };
-                        let _ = tx.send(Msg::AiLyrics(AiMsg::Download {
-                            id: model_id.clone(),
-                            status,
-                        }));
-                    }
-                };
-                let status = match store.download(&model_id, &mut progress, &cancel) {
-                    Ok(_) => SpeechModelStatus::Ready,
-                    Err(jf_speech::SpeechError::Cancelled) => SpeechModelStatus::NotDownloaded,
-                    Err(e) => SpeechModelStatus::Failed {
-                        message: e.to_string(),
-                    },
-                };
-                let _ = tx.send(Msg::AiLyrics(AiMsg::Download { id: model_id, status }));
-            });
-        if let Err(e) = spawned {
-            self.downloads.remove(id);
-            self.set_model(id, SpeechModelStatus::NotDownloaded);
-            return Err(format!("could not start the download: {e}"));
-        }
-        Ok(())
+        self.models.download(id)
     }
 
     /// Stops a model download; what came so far is kept.
     pub(crate) fn cancel_download(&mut self, id: &str) -> Result<(), String> {
-        match self.downloads.get(id) {
-            Some(cancel) => {
-                cancel.store(true, Ordering::Relaxed);
-                Ok(())
-            }
-            None => Err(format!("the speech model {id:?} is not downloading")),
-        }
+        self.models.cancel(id)
     }
 
-    /// Deletes a downloaded model.
+    /// Deletes a downloaded model, or what is there of it.
     pub(crate) fn delete_model(&mut self, id: &str) -> Result<(), String> {
-        if self.downloads.contains_key(id) {
-            return Err("the model is downloading; cancel the download first".into());
-        }
-        self.store
-            .delete(id)
-            .map_err(|e| format!("could not delete the speech model: {e}"))?;
-        self.set_model(id, SpeechModelStatus::NotDownloaded);
-        self.models_changed();
+        let take = self.models.delete(id)?;
+        self.models_changed(take);
         Ok(())
     }
 
-    fn set_model(&mut self, id: &str, status: SpeechModelStatus) {
-        if let Some(model) = self.models.iter_mut().find(|m| m.id == id) {
-            model.state = status;
-        }
-    }
-
-    /// Tells the plugin host which models are ready and asks for the plan
-    /// again (the plugin's need may have changed).
-    fn models_changed(&mut self) {
-        if let Some(host) = &self.host {
-            host.set_speech_models(
-                self.models
-                    .iter()
-                    .map(|m| host::SpeechModel {
-                        id: m.id.clone(),
-                        name: m.name.clone(),
-                        bytes: m.bytes,
-                        ready: m.state == SpeechModelStatus::Ready,
-                    })
-                    .collect(),
-            );
-        }
-        self.refresh_plan();
+    /// The models as the slice lists them.
+    fn model_states(&self) -> Vec<SpeechModelState> {
+        self.models
+            .list()
+            .into_iter()
+            .map(|m| SpeechModelState {
+                id: m.model.id.to_owned(),
+                name: m.model.name.to_owned(),
+                bytes: m.model.approx_bytes,
+                state: match m.status {
+                    Status::NotDownloaded => SpeechModelStatus::NotDownloaded,
+                    Status::Downloading { fraction } => SpeechModelStatus::Downloading { fraction },
+                    Status::Ready => SpeechModelStatus::Ready,
+                    Status::Failed { message } => SpeechModelStatus::Failed { message },
+                },
+                kept_bytes: m.kept_bytes,
+                note: Some(m.model.note()),
+                memory_bytes: m.model.memory_bytes(),
+                languages: m.model.languages(),
+                language: m.model.language().map(str::to_owned),
+                recommended: m.recommended,
+                in_use: m.in_use,
+                next: m.next,
+            })
+            .collect()
     }
 
     /// Handles what a helper sent; returns what the actor must do next.
@@ -541,29 +526,10 @@ impl AiLyrics {
                 self.finish(running.info);
                 self.start_next();
             }
-            AiMsg::Models(ready) => {
-                for (id, ready) in ready {
-                    if !self.downloads.contains_key(&id) {
-                        let status = if ready {
-                            SpeechModelStatus::Ready
-                        } else {
-                            SpeechModelStatus::NotDownloaded
-                        };
-                        self.set_model(&id, status);
-                    }
-                }
-                self.models_changed();
-            }
-            AiMsg::Download { id, status } => {
-                let ended = !matches!(status, SpeechModelStatus::Downloading { .. });
-                if ended {
-                    self.downloads.remove(&id);
-                } else if !self.downloads.contains_key(&id) {
-                    return outcome; // progress after the end
-                }
-                self.set_model(&id, status);
-                if ended {
-                    self.models_changed();
+            AiMsg::Model(msg) => {
+                let (news, take) = self.models.on_message(msg);
+                if news {
+                    self.models_changed(take);
                 }
             }
         }
@@ -605,6 +571,10 @@ impl AiLyrics {
             return;
         }
         let Some(mut job) = self.waiting.pop_front() else {
+            // Nothing more to recognise: the model's memory goes back, gigabytes for the largest.
+            if let Some(recognizer) = &self.recognizer {
+                recognizer.release();
+            }
             return;
         };
         let (Some(host), Some(plugin)) = (self.host.clone(), self.plugin().map(str::to_owned)) else {
@@ -685,7 +655,7 @@ impl AiLyrics {
             plan,
             need: self.need(),
             jobs,
-            models: self.models.clone(),
+            models: self.model_states(),
             consents: self.consents.iter().cloned().collect(),
         });
         shared.update(|s| s.ai_lyrics = snapshot.clone());
@@ -982,12 +952,12 @@ mod tests {
     }
 
     fn models() -> Vec<SpeechModelState> {
-        vec![SpeechModelState {
-            id: "base".into(),
-            name: "Base".into(),
-            bytes: 142,
-            state: SpeechModelStatus::NotDownloaded,
-        }]
+        vec![SpeechModelState::new(
+            "base",
+            "Base",
+            142,
+            SpeechModelStatus::NotDownloaded,
+        )]
     }
 
     #[test]
