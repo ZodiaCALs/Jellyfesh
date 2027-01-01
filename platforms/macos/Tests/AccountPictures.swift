@@ -6,7 +6,6 @@
 import SwiftUI
 @testable import Jellyfesh
 
-@MainActor
 enum AccountSample {
     /// 5 January 2027.
     static let now: Int64 = 1_799_150_400_000
