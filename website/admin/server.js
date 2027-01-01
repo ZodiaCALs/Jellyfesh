@@ -1,15 +1,16 @@
-// The control panel's side of the Jellyfesh Pro server (ADR-0043, ADR-0054): its public status, and
-// requests to its admin endpoint, each signed with the owner's list key (the key the page already
-// holds), with the time and a random nonce so none can be replayed. There is no admin password: the
-// server checks the signature with the owner's public keys. The server is the one the signed list
-// names, else the one the site was built with (JF_PRO_SERVER_URL).
+// The control panel's side of the Jellyfesh Pro server (ADR-0043, ADR-0054, ADR-0057 §5): its public
+// status, and requests to its admin endpoint, each signed with the owner's list key (the key the page
+// already holds), with the time and a random nonce so none can be replayed. There is no admin
+// password: the server checks the signature with the owner's public keys. The server is the one the
+// signed list names, else the one the site was built with (JF_PRO_SERVER_URL).
 
 import { adminPayload, signAdmin } from './codes.js';
+import { onWorkers } from './deploy.js';
 
-/** What the panel needs of a server's `api` number (server/pro/src/index.ts). */
-export const SERVER_API = 2;
+/** What the panel needs of a server's `api` number (server/pro/src/index.ts): 3 has accounts. */
+export const SERVER_API = 3;
 
-/** What went wrong, for the page to say: network, refused, rate, old, or other. */
+/** What went wrong, for the page to say: network, refused, rate, old, taken, name, gone, or other. */
 export class ServerError extends Error {
   constructor(kind, message, status = 0) {
     super(message);
@@ -20,6 +21,9 @@ export class ServerError extends Error {
 
 /** How long the page waits for the server. */
 const TIMEOUT_MS = 20_000;
+
+/** What a name can be, for the field that takes it and for one that can't be used. */
+export const NAME_RULE = 'A name has 3 to 64 letters, numbers and . _ - @ +, without spaces. An e-mail address fits.';
 
 /**
  * What a server says about itself to anyone, `{api, keys, admin, list}`: whether it is a Jellyfesh
@@ -92,8 +96,11 @@ export class ProServer {
     }
     if (response.status === 429) throw new ServerError('rate', 'Too many requests to the Pro server just now. Wait a minute, then try again.', 429);
     if (error === 'unknown-op') {
-      throw new ServerError('old', 'The Pro server is from an earlier version and can’t answer this. Deploy it again (the Server page).', response.status);
+      throw new ServerError('old', `The Pro server is from an earlier version and can’t answer this. ${onWorkers(this.url) ? 'Deploy it again' : 'Update it'} (the Server page).`, response.status);
     }
+    if (error === 'taken') throw new ServerError('taken', 'There is an account with this name already (capital letters make no difference).', response.status);
+    if (error === 'name') throw new ServerError('name', NAME_RULE, response.status);
+    if (error === 'unknown-account') throw new ServerError('gone', 'The Pro server has no such account any more: it was deleted meanwhile. Reload to see what there is.', response.status);
     throw new ServerError('other', `The Pro server answered ${response.status}${error ? ` (${error})` : ''}.`, response.status);
   }
 
@@ -173,5 +180,43 @@ export class ProServer {
   /** Deletes everything the server keeps about the code (after Delete for Good). */
   async forget(hash) {
     await this.call('forget', { hash });
+  }
+
+  // ---- accounts (ADR-0057 §5) ----
+  // `devices`, `history`, `activity`, `signOut` and `signOutAll` take an account's id as they take a
+  // code's hash.
+
+  /** Every account, the newest first, and who may make one (`sign_up`: code, open or off). */
+  async accounts() {
+    const answer = await this.call('accounts');
+    return { now_ms: answer.now_ms ?? this.now(), sign_up: answer.sign_up ?? 'code', accounts: answer.accounts ?? [] };
+  }
+
+  /** Makes an account: its `id`, `name` and the `key` of its password, which the panel made, and what
+   * the owner gives it. */
+  async addAccount({ id, name, key, pro, pro_until_ms, devices, note }) {
+    await this.call('account_add', { id, name, key, pro, pro_until_ms, devices, note });
+  }
+
+  /** Changes what `changes` names of `pro`, `pro_until_ms`, `devices`, `note` and `blocked`. Returns how
+   * many devices blocking signed out. */
+  async setAccount(id, changes) {
+    return (await this.call('account_set', { id, ...changes })).devices ?? 0;
+  }
+
+  /** A new password for the account, as its `key`; with `signOut` its devices are signed out. Returns how
+   * many were. */
+  async setPassword(id, key, signOut) {
+    return (await this.call('account_password', { id, key, sign_out: signOut })).devices ?? 0;
+  }
+
+  /** Deletes the account and everything recorded about it. */
+  async forgetAccount(id) {
+    await this.call('account_forget', { id });
+  }
+
+  /** Who may make accounts: who has a code (`code`), anyone (`open`), or only the owner (`off`). */
+  async setSignUp(value) {
+    await this.call('sign_up', { value });
   }
 }

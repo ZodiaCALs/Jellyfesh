@@ -157,10 +157,15 @@ export async function readSetup(repo) {
   return { secrets, runs: true, run, deployed };
 }
 
+/** Whether the server at `url` is on Cloudflare, where the deploy puts it: at a workers.dev address. */
+export function onWorkers(url) {
+  return /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.workers\.dev$/i.test(url ?? '');
+}
+
 /** Whether this page may talk to a server at `url`: its Content-Security-Policy lets it reach any
  * workers.dev address (where the deploy puts the server), and the one the site was built with. */
 export function isReachable(url, built = '') {
-  return /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.workers\.dev$/i.test(url ?? '') || (!!built && url === built.replace(/\/+$/, ''));
+  return onWorkers(url) || (!!built && url === built.replace(/\/+$/, ''));
 }
 
 /** Whether the list names the server that was deployed: its address, and its key among the ones the
