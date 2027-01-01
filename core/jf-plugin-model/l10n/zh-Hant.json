@@ -61,7 +61,7 @@
   "{file} failed verification: {why}": "{file} 未通過驗證：{why}",
   "its SHA-1 is {found}, not {expected}": "其 SHA-1 為 {found}，而不是 {expected}",
   "its SHA-256 is {found}, not {expected}": "其 SHA-256 為 {found}，而不是 {expected}",
-  "creating the model folder: {why}": "無法建立模型檔案夾：{why}",
+  "creating the model folder: {why}": "無法建立模型資料夾：{why}",
   "writing the model: {why}": "無法寫入模型：{why}",
   "saving the model: {why}": "無法儲存模型：{why}",
   "reading the partial download: {why}": "無法讀取未下載完的檔案：{why}",
