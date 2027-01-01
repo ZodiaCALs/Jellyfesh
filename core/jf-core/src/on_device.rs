@@ -678,12 +678,23 @@ mod tests {
                 .unwrap_err()
                 .contains("cancel the download")
         );
-        kit.ends(
-            "small",
-            Status::Failed {
-                message: "no network".into(),
-            },
-        );
+        // Nothing answers there, so the download ends by itself.
+        let failed = loop {
+            let msg = kit.told.recv_timeout(Duration::from_secs(20)).unwrap();
+            let ended = matches!(
+                &msg,
+                ModelMsg::Download {
+                    status: Status::Failed { .. },
+                    ..
+                }
+            );
+            kit.models.on_message(msg);
+            if ended {
+                break kit.status("small");
+            }
+        };
+        assert!(matches!(failed, Status::Failed { .. }), "{failed:?}");
+        assert_eq!(kit.marks(), (Some("base"), Some("small")));
         assert_eq!(kit.models.delete("small"), Ok(None));
         assert_eq!(kit.marks(), (Some("base"), None));
     }

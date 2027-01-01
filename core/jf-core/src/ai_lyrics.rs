@@ -318,13 +318,27 @@ impl AiLyrics {
 
     /// What making lyrics needs first.
     pub(crate) fn need(&self) -> AiLyricsNeed {
-        need(
+        let need = need(
             self.plugin(),
             self.pro,
             &self.plan,
             &self.consents,
             self.recognizer.is_some(),
             &self.model_states(),
+        );
+        match need {
+            AiLyricsNeed::Unavailable { reason } => AiLyricsNeed::Unavailable {
+                reason: self.words(&reason),
+            },
+            other => other,
+        }
+    }
+
+    /// What the plugin or the host said, in the person's language.
+    fn words(&self, text: &str) -> String {
+        self.host.as_ref().map_or_else(
+            || text.to_owned(),
+            |host| host.say(self.plugin().unwrap_or_default(), text),
         )
     }
 
@@ -470,7 +484,9 @@ impl AiLyrics {
                     Status::NotDownloaded => SpeechModelStatus::NotDownloaded,
                     Status::Downloading { fraction } => SpeechModelStatus::Downloading { fraction },
                     Status::Ready => SpeechModelStatus::Ready,
-                    Status::Failed { message } => SpeechModelStatus::Failed { message },
+                    Status::Failed { message } => SpeechModelStatus::Failed {
+                        message: self.words(&message),
+                    },
                 },
                 kept_bytes: m.kept_bytes,
                 note: Some(m.model.note()),
@@ -515,12 +531,14 @@ impl AiLyrics {
                             outcome.made = Some(running.song.identity.clone());
                             LyricsJobStage::Done
                         }
-                        Err(message) => LyricsJobStage::Failed { message },
+                        Err(message) => LyricsJobStage::Failed {
+                            message: self.words(&message),
+                        },
                     },
                     Err(CallError::Cancelled) => LyricsJobStage::Cancelled,
                     Err(_) if running.cancel.load(Ordering::Relaxed) => LyricsJobStage::Cancelled,
                     Err(e) => LyricsJobStage::Failed {
-                        message: e.to_string(),
+                        message: self.words(&e.to_string()),
                     },
                 };
                 self.finish(running.info);

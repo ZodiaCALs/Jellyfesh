@@ -1,24 +1,17 @@
-// One code: what it is, who has it, where it is signed in and what happened to it, and everything the
-// owner can do with it.
+// One code: what it is, who has it, the account it is joined to, where it is signed in and what
+// happened to it, and everything the owner can do with it.
 
-import { app, changeExpiry, changeLimit, changeNote, codeSessions, deleteCode, entryOf, expiryOf, limitOf, loadCode, loadOverview, lockCode, openCodePage, readCode, removeCode, restoreCode, signOutAll } from '../app.js';
-import { columns, meter } from '../charts.js';
+import { accountWith, app, changeExpiry, changeLimit, changeNote, codes, deleteCode, entryOf, expiryOf, hasAccounts, limitOf, loadAccounts, loadOne, loadOverview, lockCode, oneSessions, openOne, readCode, removeCode, restoreCode } from '../app.js';
+import { meter } from '../charts.js';
 import { dayOfExpiry, display, entryStatus } from '../codes.js';
-import { count, formatDay, formatExpiry, number, systemName } from '../format.js';
-import { isIn, locksOf, perDay } from '../model.js';
-import { act, button, card, copyable, dialog, emptyState, field, h, iconButton, linkButton, notice, pageHead, sure } from '../ui.js';
+import { count, formatDay, formatExpiry, number } from '../format.js';
+import { locksOf } from '../model.js';
+import { act, button, card, copyable, dialog, emptyState, field, h, linkButton, notice, pageHead, sure } from '../ui.js';
 import { newCode } from './codes.js';
-import { answered, historyOf, sessionTable, statusBadge, uses } from './parts.js';
+import { editButton, fact, historyCard, placesTaken, sessionsCard, statusBadge, usesCard, whoseLink } from './parts.js';
 
 /** The code shown on its page: its hash and its text, gone when the page is left. */
 let shown = null;
-
-/** A fact with its Edit button beside it; `whole`: over the whole line on a phone. */
-function fact(term, value, edit = null, { whole = false } = {}) {
-  return h('div', { class: `fact${whole ? ' whole' : ''}` }, h('dt', {}, term), h('dd', {}, h('span', { class: 'fact-value' }, value), edit));
-}
-
-const editButton = (what, id, onclick, disabled = false) => iconButton('pencil', `Edit ${what}`, { id, kind: 'ghost small', onclick, disabled });
 
 /** The code itself: hidden until asked for, from its copy sealed in the list. */
 function codeValue(entry) {
@@ -64,6 +57,7 @@ function editNote(entry) {
 
 function facts(entry, active) {
   const note = app.notes.get(entry.hash);
+  const account = accountWith(entry.hash);
   return card(
     'Details',
     { id: 'details', className: 'wide' },
@@ -78,7 +72,8 @@ function facts(entry, active) {
         entry.lock == null ? h('span', { class: 'quiet' }, 'Can’t apply: the code has no lock') : entry.devices != null ? count(entry.devices, 'device') : 'No limit',
         editButton('Device Limit', 'edit-limit', () => void editLimit(entry), entry.lock == null),
       ),
-      fact('Signed In On', !app.server ? h('span', { class: 'quiet' }, 'No Pro server') : active == null ? '—' : meter(active, entry.devices ?? null)),
+      fact('Signed In On', !app.server ? h('span', { class: 'quiet' }, 'No Pro server') : active == null ? '—' : meter(active, entry.devices ?? null, entry.hash)),
+      hasAccounts() && fact('Account', account ? whoseLink(account.id) : h('span', { class: 'quiet' }, 'Joined to none')),
       fact('Added', entry.added ? formatDay(entry.added) : '—'),
       fact('Fingerprint', h('code', { class: 'hash', title: 'The code’s hash: what the public list holds in place of the code.' }, entry.hash), null, { whole: true }),
     ),
@@ -136,59 +131,17 @@ async function lockToDevices(entry, lock, agree, others) {
   if (yes) await act(() => lockCode(entry.hash, { lock }));
 }
 
-function sessionsCard(entry, rows) {
-  const signedIn = rows.filter((row) => isIn(row.state)).length;
-  const out = rows.length - signedIn;
-  return card(
-    'Sessions',
-    {
-      id: 'sessions',
-      className: 'wide flush',
-      side: signedIn > 1 && button('Sign Out All…', { kind: 'danger small', id: 'sign-out-all', onclick: () => void askSignOutAll(entry, signedIn) }),
-      hint: app.code.devices.data ? (rows.length ? `${number(signedIn)} signed in${out ? `, ${number(out)} not` : ''}` : null) : null,
-    },
-    ...answered(
-      app.code.devices,
-      loadCode,
-      () => (rows.length ? sessionTable(rows, { label: 'Sessions of this code', code: false }) : h('p', { class: 'nothing' }, 'No device has signed in with this code.')),
-      3,
-    ),
-  );
-}
-
-async function askSignOutAll(entry, signedIn) {
-  const yes = await sure({ title: `Sign Out All ${number(signedIn)} Devices?`, text: 'Each loses Pro at its next check. Whoever has the code can enter it again and sign in while there is room. To stop the code itself, remove it.', action: 'Sign Out All' });
-  if (yes) await act(() => signOutAll(entry.hash));
-}
-
-function usesCard() {
-  const { activity } = app.code;
-  if (!activity.data) return null;
-  const days = perDay(activity.data.days, 30, activity.data.now_ms);
-  if (!days.some((day) => day.uses)) return null;
-  const chart = columns({ id: 'code-uses', label: 'Uses of this code on each of the last 30 days', rows: days.map((day) => ({ day: day.day, value: day.uses, parts: day.systems.map((s) => ({ name: systemName(s.platform), value: s.uses })) })), unit: uses, redraw: app.changed });
-  return card('Uses per Day', { id: 'uses', className: 'wide', side: chart.toggle, hint: 'Each time an app starts and checks the code. The last 30 days, in UTC.' }, chart.node);
-}
-
-function historyCard(entry) {
-  const { history } = app.code;
-  // One word about a server that doesn't answer is enough: the sessions say it.
-  if (!history.data) return null;
-  return card(
-    'History',
-    { id: 'history', className: 'wide', hint: 'Kept for 90 days; addresses and places for 30.' },
-    h('div', { 'aria-busy': history.loading ? 'true' : null }, historyOf(history, { hash: entry.hash, label: 'What happened to this code', code: false, shown: app.shown.codeHistory, more: () => (app.shown.codeHistory += 30), empty: 'Nothing has happened to this code yet.' })),
-  );
-}
-
 async function askRemove(hash) {
   const note = app.notes.get(hash);
-  const yes = await sure({ title: note ? `Remove the Code for ${note}?` : 'Remove This Code?', text: 'Apps that check at launch turn Pro off for it. It stays in the list as removed, so you can restore it.', action: 'Remove Code' });
+  const account = accountWith(hash);
+  const also = account ? (account.given.pro && account.from === 'owner' ? ` The account “${account.name}” keeps the Pro you gave it.` : ` The account “${account.name}” loses the Pro it has from this code.`) : '';
+  const yes = await sure({ title: note ? `Remove the Code for ${note}?` : 'Remove This Code?', text: `Apps that check at launch turn Pro off for it. It stays in the list as removed, so you can restore it.${also}`, action: 'Remove Code' });
   if (yes) await act(() => removeCode(hash));
 }
 
 async function askDelete(hash) {
-  const yes = await sure({ title: 'Delete This Code for Good?', text: 'It leaves the list with its note and the copy of the code, and the Pro server forgets its devices and history. This can’t be undone.', action: 'Delete for Good' });
+  const account = accountWith(hash);
+  const yes = await sure({ title: 'Delete This Code for Good?', text: `It leaves the list with its note and the copy of the code, and the Pro server forgets its devices and history.${account ? ` The account “${account.name}” stays, without a code.` : ''} This can’t be undone.`, action: 'Delete for Good' });
   if (yes) await act(() => deleteCode(hash));
 }
 
@@ -196,24 +149,25 @@ export const code = {
   title: 'Code',
   nav: 'codes',
   open(hash) {
-    openCodePage(hash);
+    openOne(hash);
     shown = null;
   },
   load() {
-    if (!entryOf(app.code.hash)) return;
-    if (app.server && app.code.devices.stale) void loadCode();
-    if (app.server && app.overview.stale) void loadOverview();
+    if (!entryOf(app.one.hash) || !app.server) return;
+    if (app.one.devices.stale) void loadOne();
+    else if (app.accounts.stale) void loadAccounts();
+    if (app.overview.stale) void loadOverview();
   },
   view() {
-    const entry = entryOf(app.code.hash);
+    const entry = entryOf(app.one.hash);
     const back = { href: '#/codes', text: 'Codes' };
     if (!entry) {
       return [pageHead('Code', { back }), card(null, {}, emptyState('codes', 'This Code Is Not Listed', 'It may have been deleted, or the list was read before it was added. Reload to read the list again.', linkButton('Show All Codes', '#/codes')))];
     }
     const status = entryStatus(entry, app.now());
     const note = app.notes.get(entry.hash);
-    const rows = codeSessions();
-    const active = app.code.devices.data ? rows.filter((row) => isIn(row.state)).length : (app.overview.data?.codes.find((row) => row.hash === entry.hash)?.active ?? null);
+    const rows = oneSessions();
+    const active = placesTaken(rows, app.overview.data ? codes().find((row) => row.hash === entry.hash).active : null);
     const actions =
       status === 'removed'
         ? [button('Restore Code', { icon: 'refresh', id: 'restore-code', onclick: () => void act(() => restoreCode(entry.hash)) }), button('Delete for Good…', { kind: 'danger', icon: 'trash', id: 'delete-code', onclick: () => void askDelete(entry.hash) })]
@@ -221,7 +175,7 @@ export const code = {
     return [
       pageHead(note ? `Code for ${note}` : 'Code Without a Note', { back, line: [statusBadge(status), status === 'removed' ? h('span', {}, ` on ${formatDay(entry.removed)}`) : null], actions }),
       status === 'expired' && notice('warn', h('p', {}, `The code expired after ${formatExpiry(entry.expires_ms)}. Change the expiry to bring it back.`)),
-      h('div', { class: 'cards' }, facts(entry, active), status === 'active' && entry.lock == null && lockCard(entry, rows), app.server ? sessionsCard(entry, rows) : card('Sessions', { id: 'sessions', className: 'wide' }, h('p', { class: 'nothing' }, 'No Pro server: devices aren’t signed in, so there are none to show. ', h('a', { href: '#/server' }, 'Set Up the Pro Server'))), usesCard(), historyCard(entry)),
+      h('div', { class: 'cards' }, facts(entry, active), status === 'active' && entry.lock == null && lockCard(entry, rows), app.server ? sessionsCard(entry.hash, rows) : card('Sessions', { id: 'sessions', className: 'wide' }, h('p', { class: 'nothing' }, 'No Pro server: devices aren’t signed in, so there are none to show. ', h('a', { href: '#/server' }, 'Set Up the Pro Server'))), usesCard('code'), historyCard(entry.hash, 'code')),
     ];
   },
 };

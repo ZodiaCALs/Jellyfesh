@@ -28,7 +28,7 @@ pub fn check_words(dir: &Path, names: &[&str]) {
         .schema
         .as_ref()
         .map_or_else(SettingsSchema::empty, |(name, text)| {
-            SettingsSchema::parse_with(text, Profile::V1_7).unwrap_or_else(|e| panic!("{name}: {e}"))
+            SettingsSchema::parse_with(text, Profile::LATEST).unwrap_or_else(|e| panic!("{name}: {e}"))
         });
     let translations: Vec<Translation> = files
         .translations
@@ -142,7 +142,8 @@ fn is_for_people(literal: &Literal) -> bool {
     let logs = [
         "debug!(", "info!(", "warn!(", "error!(", "expect(", "panic!(", "assert",
     ];
-    if logs.iter().any(|log| literal.before.contains(log)) {
+    // A line that ends as a protocol's does is for a server.
+    if logs.iter().any(|log| literal.before.contains(log)) || literal.text.contains('\r') {
         return false;
     }
     let text = literal.text.trim();
@@ -242,6 +243,7 @@ fn literals(source: &str) -> Vec<Literal> {
                             }
                         }
                         'n' => text.push('\n'),
+                        'r' => text.push('\r'),
                         't' => text.push('\t'),
                         'u' => {
                             let digits: String = chars[i + 1..].iter().take_while(|c| **c != '}').collect();
@@ -292,6 +294,7 @@ mod tests {
                 ),
             }
             kv::get("a key");
+            format!("Content-Type: {content_type}\r\n");
         "##;
         let said: Vec<String> = literals(source)
             .into_iter()

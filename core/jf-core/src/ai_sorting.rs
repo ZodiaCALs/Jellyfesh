@@ -383,10 +383,18 @@ impl AiSorting {
             });
     }
 
+    /// What the plugin or the host said, in the person's language.
+    fn words(&self, text: &str) -> String {
+        self.host.as_ref().map_or_else(
+            || text.to_owned(),
+            |host| host.say(self.plugin().unwrap_or_default(), text),
+        )
+    }
+
     fn need(&self, by: GroupBy) -> AiSortingNeed {
         if self.plugin.is_none() {
             return AiSortingNeed::Unavailable {
-                reason: "AI Sorting is not installed or is turned off".into(),
+                reason: self.words("AI Sorting is not installed or is turned off"),
             };
         }
         if !self.pro {
@@ -402,7 +410,7 @@ impl AiSorting {
             },
             // A model of another version of the app.
             None => AiSortingNeed::Unavailable {
-                reason: "choose a model in the settings of AI Sorting".into(),
+                reason: self.words("choose a model in the settings of AI Sorting"),
             },
         }
     }
@@ -545,6 +553,7 @@ impl AiSorting {
                 if self.running.as_ref().is_some_and(|(j, _)| *j == job) {
                     self.running = None;
                     let flags = self.finished_flags.remove(&job).unwrap_or((false, false));
+                    let result = result.map_err(|message| self.words(&message));
                     if let Some(g) = self.grouping.as_mut().filter(|g| g.id == job) {
                         let g = Arc::make_mut(g);
                         match result {
@@ -613,7 +622,9 @@ impl AiSorting {
                     Status::NotDownloaded => TextModelStatus::NotDownloaded,
                     Status::Downloading { fraction } => TextModelStatus::Downloading { fraction },
                     Status::Ready => TextModelStatus::Ready,
-                    Status::Failed { message } => TextModelStatus::Failed { message },
+                    Status::Failed { message } => TextModelStatus::Failed {
+                        message: self.words(&message),
+                    },
                 },
                 kept_bytes: m.kept_bytes,
                 note: Some(m.model.note()),

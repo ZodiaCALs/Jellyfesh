@@ -3,7 +3,8 @@
 // are set from script, so the page needs neither inline styles nor inline scripts.
 
 import { app, words } from './app.js';
-import { ago, exactTime } from './format.js';
+import { ago, exactTime, number } from './format.js';
+import { drop, follow, lift, moving, rise, sink, springUp } from './motion.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 
@@ -29,6 +30,8 @@ export function h(tag, props = {}, ...children) {
 const ICONS = {
   overview: 'M4 6a2 2 0 0 1 2-2h2.5a2 2 0 0 1 2 2v2.5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM13.5 6a2 2 0 0 1 2-2H18a2 2 0 0 1 2 2v2.5a2 2 0 0 1-2 2h-2.5a2 2 0 0 1-2-2zM4 15.5a2 2 0 0 1 2-2h2.5a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM13.5 15.5a2 2 0 0 1 2-2H18a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2h-2.5a2 2 0 0 1-2-2z',
   codes: 'M8 19.5a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM10.9 12.7 19.5 4M15.5 8l3 3',
+  accounts: 'M9.5 11.5a3.6 3.6 0 1 0 0-7.2 3.6 3.6 0 0 0 0 7.2zM3 19.5a6.5 6.5 0 0 1 13 0M15.6 4.6a3.6 3.6 0 0 1 0 6.6M18.2 14a6.5 6.5 0 0 1 2.8 5.5',
+  person: 'M12 11.5a3.8 3.8 0 1 0 0-7.6 3.8 3.8 0 0 0 0 7.6zM5 19.8a7 7 0 0 1 14 0',
   sessions: 'M16 16.5H3.5M5 14V6.5A1.5 1.5 0 0 1 6.5 5h10A1.5 1.5 0 0 1 18 6.5V8M17.5 11h2.5a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5h-2.5a1.5 1.5 0 0 1-1.5-1.5v-5a1.5 1.5 0 0 1 1.5-1.5z',
   activity: 'M3.5 12h3.7l2.8-7 4 14 2.8-7h3.7',
   server: 'M6 4.5h12a2 2 0 0 1 2 2V9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6.5a2 2 0 0 1 2-2zM6 13h12a2 2 0 0 1 2 2v2.5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V15a2 2 0 0 1 2-2zM7.7 7.75h.1M7.7 16.25h.1M11.5 7.75h5M11.5 16.25h5',
@@ -55,6 +58,10 @@ const ICONS = {
   link: 'M13.5 5H19v5.5M19 5l-8.5 8.5M10 6H7.5A2.5 2.5 0 0 0 5 8.5v8A2.5 2.5 0 0 0 7.5 19h8a2.5 2.5 0 0 0 2.5-2.5V14',
   eye: 'M2.7 12S6 5.7 12 5.7 21.3 12 21.3 12 18 18.3 12 18.3 2.7 12 2.7 12zM12 14.7a2.7 2.7 0 1 0 0-5.4 2.7 2.7 0 0 0 0 5.4z',
   trash: 'M5 7h14M10 7V5h4v2M7 7l.8 12h8.4L17 7',
+  block: 'M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM6.2 6.2l11.6 11.6',
+  cloud: 'M7.2 18.5a4.2 4.2 0 0 1-.5-8.4 5.6 5.6 0 0 1 10.8-.6 4.5 4.5 0 0 1-.3 9z',
+  nas: 'M7 3.5h10a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2zM5 14.5h14M9 7.2v3.6M12 7.2v3.6M15 7.2v3.6M15.6 17.5h.1',
+  download: 'M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14',
   table: 'M6 5h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM4 10h16M10 10v9',
   chart: 'M5 19v-7M10 19V6M15 19v-5M20 19V9',
   pencil: 'M5 19l1-4L16.2 4.8l3 3L9 18z',
@@ -89,10 +96,10 @@ export function iconButton(name, label, { id = null, kind = '', onclick = null, 
 }
 
 /** A link that looks like a button; to another site it opens a new tab and says so. */
-export function linkButton(text, href, { kind = '', icon: name = null, id = null, outside = false } = {}) {
+export function linkButton(text, href, { kind = '', icon: name = null, id = null, outside = false, onclick = null } = {}) {
   return h(
     'a',
-    { class: `btn ${kind}`.trim(), href, id, ...(outside ? { target: '_blank', rel: 'noopener noreferrer' } : {}) },
+    { class: `btn ${kind}`.trim(), href, id, onclick, ...(outside ? { target: '_blank', rel: 'noopener noreferrer' } : {}) },
     name && icon(name),
     h('span', {}, text),
     outside && [icon('link', 'small'), h('span', { class: 'only-heard' }, ' (opens in a new tab)')],
@@ -104,9 +111,10 @@ export function outsideLink(text, href) {
   return h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, text, h('span', { class: 'only-heard' }, ' (opens in a new tab)'));
 }
 
-/** A state: a dot and a word, never the colour alone. */
-export function badge(text, tone) {
-  return h('span', { class: `badge ${tone}` }, h('span', { class: 'dot', 'aria-hidden': 'true' }), text);
+/** A state: a dot and a word, never the colour alone. `of`: what it is the state of, so that a change of it
+ * is seen. */
+export function badge(text, tone, of = null) {
+  return h('span', { class: `badge ${tone}`, ...(of ? { 'data-move': `pop:state/${of}`, 'data-is': text, 'data-scale': '1.12' } : {}) }, h('span', { class: 'dot', 'aria-hidden': 'true' }), text);
 }
 
 /** How long ago `ms` was, with the whole time to hover; `tick` keeps it right. */
@@ -167,19 +175,20 @@ export function columnsOf(...columns) {
 
 /**
  * A table that becomes a list of cards on a phone: `columns` are `{label, className}` (a label for
- * people who hear the table can be `heard`), and each row `{cells, className, id}`. Its roles are
- * written out, since the phone's layout would otherwise take them away.
+ * people who hear the table can be `heard`), and each row `{key, cells, className, id}`. Its roles are
+ * written out, since the phone's layout would otherwise take them away. `name` and the rows' keys stay
+ * the same from one drawing to the next (motion.js).
  */
-export function table({ label, columns, rows, className = '' }) {
+export function table({ name, label, columns, rows, className = '' }) {
   return h(
     'table',
-    { role: 'table', class: `table ${className}`.trim(), 'aria-label': label },
+    { role: 'table', class: `table ${className}`.trim(), 'aria-label': label, 'data-list': name },
     h('thead', { role: 'rowgroup' }, h('tr', { role: 'row' }, ...columns.map((c) => h('th', { role: 'columnheader', scope: 'col', class: c.className }, c.heard ? h('span', { class: 'only-heard' }, c.label) : c.label)))),
     h(
       'tbody',
       { role: 'rowgroup' },
       ...rows.map((row) =>
-        h('tr', { role: 'row', class: row.className, id: row.id }, ...row.cells.map((cell, i) => h('td', { role: 'cell', class: columns[i].className, 'data-label': columns[i].heard ? null : columns[i].label }, cell))),
+        h('tr', { role: 'row', class: row.className, id: row.id, 'data-move': `row:${name}/${row.key}`, 'data-table': `table ${className}`.trim() }, ...row.cells.map((cell, i) => h('td', { role: 'cell', class: columns[i].className, 'data-label': columns[i].heard ? null : columns[i].label }, cell))),
       ),
     ),
   );
@@ -188,6 +197,11 @@ export function table({ label, columns, rows, className = '' }) {
 /** Two lines in a cell: what matters, then the rest. */
 export function twoLines(first, second, { title = null } = {}) {
   return h('span', { class: 'two', title }, h('span', { class: 'one' }, first), second && h('small', {}, second));
+}
+
+/** A name that may break after its signs where it has no room: `mio@` and `example.com`. */
+export function breakable(name) {
+  return name.split(/(?<=[@._+-])/).flatMap((part, i) => [i > 0 && h('wbr'), part]);
 }
 
 /** Short facts on a line, with a dot between them that isn't drawn where the line breaks. */
@@ -203,28 +217,73 @@ export function field(label, control, hint = null) {
   return h('div', { class: 'field' }, h('label', { for: id }, label), control, hint && h('p', { class: 'hint', id: `${id}-hint` }, hint));
 }
 
-/** A menu of `options` ([value, text]). */
+/** A menu of `options`: [value, text], or `{group, options}` for some of them under a name. */
 export function select(id, label, options, value, onchange) {
-  const node = h('select', { id, 'aria-label': label, onchange: (event) => onchange(event.target.value) }, ...options.map(([v, text]) => h('option', { value: v }, text)));
+  const one = ([v, text]) => h('option', { value: v }, text);
+  const node = h('select', { id, 'aria-label': label, onchange: (event) => onchange(event.target.value) }, ...options.map((option) => (option.group ? h('optgroup', { label: option.group }, ...option.options.map(one)) : one(option))));
   node.value = value;
-  return h('span', { class: `select${value ? ' set' : ''}` }, node, icon('right', 'small'));
+  // Set to something else than what it starts with, its first option: that shows.
+  return h('span', { class: `select${value !== options[0][0] ? ' set' : ''}` }, node, icon('right', 'small'));
 }
 
-/** Buttons of which one is chosen, in a capsule: `options` are [value, text]. */
+/** Buttons of which one is chosen, in a capsule: `options` are [value, text], with how many there are of
+ * it when that helps. */
 export function segmented(id, label, options, value, onchange) {
   return h(
     'div',
     { class: 'segmented', role: 'group', 'aria-label': label },
-    ...options.map(([v, text]) => h('button', { type: 'button', id: `${id}-${v || 'all'}`, 'aria-pressed': v === value ? 'true' : 'false', onclick: () => onchange(v) }, text)),
+    ...options.map(([v, text, n]) => h('button', { type: 'button', id: `${id}-${v || 'all'}`, 'aria-pressed': v === value ? 'true' : 'false', onclick: () => onchange(v) }, v === value && pill(id), h('span', {}, text), n != null && [' ', h('small', {}, number(n))])),
   );
 }
 
-/** Puts `children` into `box`, and the focus (and the caret) back on the element that had it, found by
- * its id. */
+/** The mark of a choice: it glides from the one that was chosen to the one that is. */
+export const pill = (of) => h('i', { class: 'pill', 'aria-hidden': 'true', 'data-move': `mark:${of}` });
+
+/** A switch: the box itself is there for the keyboard and screen readers, the track and its knob show it. */
+export function toggle({ id, label, hint, checked, onchange }) {
+  return h(
+    'label',
+    { class: 'switch' },
+    h('span', {}, label),
+    h('input', { type: 'checkbox', role: 'switch', id, 'aria-describedby': hint, checked, onchange: (event) => onchange(event.target.checked) }),
+    h('span', { class: 'track', 'aria-hidden': 'true' }, h('i', { 'data-move': `mark:${id}`, 'data-spring': 'snappy' })),
+  );
+}
+
+/** A section that a tab chooses: `at` is its place among them, so that it comes from its side. */
+export const section = (name, at, ...children) => h('div', { class: 'part', 'data-move': `part:${name}`, 'data-is': String(at) }, ...children);
+
+/** The same choice as buttons side by side, or as a menu where a phone has no room for them. */
+export function choice(id, label, options, value, onchange) {
+  const counted = options.map(([v, text, n]) => [v, n == null ? text : `${text} (${number(n)})`]);
+  return h('div', { class: 'choice' }, segmented(id, label, options, value, onchange), select(`${id}-menu`, label, counted, value, onchange));
+}
+
+/** One of a few things, each with a line that says what it means: `options` are `{value, title, text,
+ * icon, mark}`. What is chosen counts at once. */
+export function choices({ id, label, options, value, onchange }) {
+  return h(
+    'div',
+    { class: 'choices', role: 'radiogroup', 'aria-label': label },
+    ...options.map((option) =>
+      h(
+        'label',
+        { class: 'option' },
+        h('input', { type: 'radio', name: id, id: `${id}-${option.value}`, value: option.value, checked: option.value === value, 'aria-labelledby': `${id}-${option.value}-title`, 'aria-describedby': `${id}-${option.value}-text`, onchange: () => onchange(option.value) }),
+        option.icon ? h('span', { class: 'mark-icon' }, icon(option.icon)) : h('span', { class: 'ring', 'aria-hidden': 'true' }),
+        h('span', { class: 'two' }, h('span', { class: 'one', id: `${id}-${option.value}-title` }, option.title, option.mark && badge(option.mark, 'good')), h('small', { id: `${id}-${option.value}-text` }, option.text)),
+      ),
+    ),
+  );
+}
+
+/** Puts `children` into `box`, where they move from where they were (motion.js), and the focus (and the
+ * caret) back on the element that had it, found by its id. */
 export function draw(box, ...children) {
   const had = box.contains(document.activeElement) ? document.activeElement : null;
-  const caret = had?.matches('input[type="search"], input[type="text"]') ? [had.selectionStart, had.selectionEnd] : null;
-  box.replaceChildren(...children.flat(Infinity).filter((child) => child != null && child !== false));
+  const caret = had?.matches('input:is([type="search"], [type="text"], [type="url"])') ? [had.selectionStart, had.selectionEnd] : null;
+  const next = children.flat(Infinity).filter((child) => child != null && child !== false);
+  moving(box, () => box.replaceChildren(...next), next);
   const now = had?.id ? document.getElementById(had.id) : null;
   now?.focus({ preventScroll: true });
   if (now && caret) now.setSelectionRange(...caret);
@@ -236,6 +295,7 @@ export function draw(box, ...children) {
  * thing happens or it is closed: it may hold what the owner has to do. */
 export function say(text, ok = false) {
   const line = document.getElementById('message');
+  if (!text) lift(line);
   line.replaceChildren();
   line.hidden = !text;
   if (!text) return;
@@ -246,10 +306,11 @@ export function say(text, ok = false) {
     h('p', { role: ok ? 'status' : 'alert' }, text),
     iconButton('close', 'Close This Message', { kind: 'ghost', onclick: () => say('') }),
   );
+  drop(line);
 }
 
 /** Copies `text`; false when the browser doesn't allow it. */
-async function copyText(text) {
+export async function copyText(text) {
   try {
     await navigator.clipboard.writeText(text);
     return true;
@@ -270,6 +331,7 @@ export function copyable(text, { id, label = 'Copy', className = '' } = {}) {
       if (!done) getSelection()?.selectAllChildren(code);
       said.textContent = done ? 'Copied' : 'Press Ctrl+C or ⌘C to copy it';
       copy.replaceChildren(icon(done ? 'check' : 'copy'));
+      if (done) springUp(copy.firstChild);
       setTimeout(() => {
         said.textContent = '';
         copy.replaceChildren(icon('copy'));
@@ -321,36 +383,42 @@ export function dialog({ title, body, actions, work = null, className = '' }) {
   const opener = document.activeElement?.id;
   return new Promise((resolve) => {
     let result;
+    let working = false;
     const close = (value) => {
       result = value;
-      sheet.close();
+      sink(sheet, () => sheet.close());
     };
     const failure = h('p', { class: 'failure', role: 'alert', hidden: true });
     const fail = (text) => {
       failure.hidden = !text;
       failure.textContent = text;
     };
-    const inside = [h('h2', { id: 'dialog-title' }, title), ...[body].flat(), failure, h('div', { class: 'actions' }, ...actions(close))];
+    const heading = h('h2', { id: 'dialog-title' }, title);
+    const inside = [heading, ...[body].flat(), failure, h('div', { class: 'actions' }, ...actions(close))];
     const onsubmit = async (event) => {
       event.preventDefault();
       const form = event.target;
       fail('');
       let said;
+      working = true;
       const done = await act(
         async () => {
           said = await work(form);
         },
         { failed: fail },
       );
+      working = false;
       // `false` keeps it open: the answer is in the dialog itself.
       if (!done || said === false) return;
       close(true);
       if (typeof said === 'string') say(said, true);
     };
     const sheet = h('dialog', { class: `sheet ${className}`.trim(), 'aria-labelledby': 'dialog-title' }, work ? h('form', { novalidate: true, onsubmit }, ...inside) : h('div', { class: 'inside' }, ...inside));
-    // While it is at work it stays: what comes of it is said here.
     sheet.addEventListener('cancel', (event) => {
-      if (app.busy) event.preventDefault();
+      // Closed here, so that it leaves as it does by its buttons. While it is at work it stays: what comes
+      // of it is said here.
+      event.preventDefault();
+      if (!working) close();
     });
     sheet.addEventListener('close', () => {
       sheet.remove();
@@ -360,16 +428,22 @@ export function dialog({ title, body, actions, work = null, className = '' }) {
     });
     document.body.append(sheet);
     sheet.showModal();
+    rise(sheet);
+    follow(sheet, heading, () => {
+      if (!working) close();
+      return !working;
+    });
   });
 }
 
-/** Asks before something the owner can't simply undo; true when they said yes. */
-export async function sure({ title, text, action, danger = true }) {
+/** Asks before something the owner can't simply undo; true when they said yes. `also`: a second thing to
+ * know, `{text, link, href}`, with the way to where the owner does something about it. */
+export async function sure({ title, text, action, danger = true, also = null }) {
   const yes = await dialog({
     title,
-    body: h('p', {}, text),
+    body: [h('p', {}, text), also && h('p', {}, also.text)].filter(Boolean),
     className: 'small',
-    actions: (close) => [button('Cancel', { onclick: () => close(false) }), button(action, { kind: danger ? 'danger solid' : 'primary', id: 'dialog-yes', onclick: () => close(true) })],
+    actions: (close) => [also && linkButton(also.link, also.href, { kind: 'ghost', onclick: () => close(false) }), button('Cancel', { onclick: () => close(false) }), button(action, { kind: danger ? 'danger solid' : 'primary', id: 'dialog-yes', onclick: () => close(true) })].filter(Boolean),
   });
   return yes === true;
 }

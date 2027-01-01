@@ -1,5 +1,6 @@
 // The Jellyfesh Pro server (ADR-0043): a Cloudflare Worker with a D1 database, deployed to the
-// owner's own Cloudflare account by .github/workflows/pro-server.yml.
+// owner's own Cloudflare account by .github/workflows/pro-server.yml, or the same code on a machine
+// of the owner's (src/nas, ADR-0058).
 //
 // * Apps: POST /v1/activate (Enter Code), /v1/check (the launch check) and /v1/leave (Remove
 //   Code), each with the code's hash and proof (never the code), the install's random id, a nonce
@@ -8,6 +9,9 @@
 //   minute and kept in the database), enforces the code's expiry and device limit, records the
 //   device with the IP address it came from and Cloudflare's guess of its country and city, and
 //   answers with a signed answer that repeats the nonce, hash and id.
+// * Apps with an account (src/accounts.ts, ADR-0057): POST /v1/account/… makes one, signs this device
+//   in with its name and password, and lets it manage the account; /v1/check and /v1/leave take the
+//   account's id where a code's hash stands.
 // * The owner's control panel: POST /v1/admin, a request signed with the owner's list key, with its
 //   time and a nonce (src/admin.ts: sessions, history, activity, signing devices out, …).
 // * GET /v1/status: the server's public key and the list it reads, for the owner, the panel and the
@@ -16,6 +20,7 @@
 // Nothing is logged about requests: no addresses, no bodies. What is kept (src/records.ts), and
 // for how long: src/retention.ts.
 
+import { account, checkAccount, signUp } from './accounts';
 import { operate } from './admin';
 import {
   ADMIN_SKEW_MS,
@@ -24,14 +29,17 @@ import {
   lockOf,
   parsePublicKeys,
   type SigningKey,
+  signAccountAnswer,
   signAnswer,
   signingKey,
   type Verdict,
   verifyAdmin,
   verifyList,
 } from './protocol';
-import { activeCount, eventStatement, type Origin, record, signIn, touch, useStatement } from './records';
-import { sweep, utcDay } from './retention';
+import { activeCount, eventStatement, network, type Origin, type Places, record, signInStatement, touch, useStatement } from './records';
+import { type AccountPath, accountRequest, codeRequest } from './requests';
+import { utcDay } from './days';
+import { sweep } from './retention';
 
 export interface Env {
   DB: D1Database;
@@ -50,29 +58,36 @@ export interface Env {
   SERVER_KEY?: string;
 }
 
-/** What this server can do, for the panel, which may be newer or older: 2 is the first one deployed
- * (ADR-0054). Count it up when the panel needs something an older server lacks. */
-const API = 2;
-/** The platforms apps say they are. */
-const PLATFORMS = new Set(['macos', 'windows', 'linux', 'android', 'web']);
+/** What this server can do, for the panel, which may be newer or older: 2 has the sessions
+ * (ADR-0054), 3 accounts (ADR-0057). Count it up when the panel needs something an older server
+ * lacks. */
+const API = 3;
 /** The app endpoints, by path. */
 const APP_PATHS: Record<string, 'activate' | 'check' | 'leave'> = {
   '/v1/activate': 'activate',
   '/v1/check': 'check',
   '/v1/leave': 'leave',
 };
+const ACCOUNT_PATHS: Record<string, AccountPath> = {
+  '/v1/account/make': 'make',
+  '/v1/account/sign-in': 'sign-in',
+  '/v1/account/code': 'code',
+  '/v1/account/devices': 'devices',
+  '/v1/account/sign-out': 'sign-out',
+  '/v1/account/password': 'password',
+  '/v1/account/delete': 'delete',
+};
 /** The most an app request may carry, and an admin request. */
 const MAX_APP_BODY = 4096;
 const MAX_ADMIN_BODY = 16384;
-/** How long a verified list is used before it is read again. */
+/** How long a verified list is used before it is read again, and how long reading it may take. */
 const LIST_TTL_MS = 60_000;
+const LIST_WAIT_MS = 10_000;
 /** The same event of one device (a refusal, Enter Code once more) is recorded at most once an hour. */
 const SAME_EVENT_MS = 60 * 60 * 1000;
 /** The most devices signed in with a code the list has no lock for: anyone who reads the public
  * list can show such a code's hash, so without this one person could fill the database. */
 const MAX_UNPROVEN = 500;
-/** The longest system and model texts, as the apps cut them. */
-const MAX_TEXT = 64;
 
 // Per isolate: the list read last and the signing key.
 let listCache: { list: List; at: number; url: string } | null = null;
@@ -133,42 +148,6 @@ async function body(request: Request, max: number): Promise<string | null> {
   }
 }
 
-/** A text field: a string of at most `max` characters, without control characters. */
-function field(value: unknown, max: number): string | null {
-  if (typeof value !== 'string' || [...value].length > max || /[\u0000-\u001f\u007f-\u009f]/.test(value)) return null;
-  return value;
-}
-
-interface AppRequest {
-  hash: string;
-  proof: string;
-  device: string;
-  nonce: string;
-  platform: string;
-  os: string;
-  model: string;
-  app: string;
-}
-
-/** An app's request, checked field by field; null when anything is off. */
-function appRequest(text: string): AppRequest | null {
-  let input: any;
-  try {
-    input = JSON.parse(text);
-  } catch {
-    return null;
-  }
-  if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
-  const { hash, proof, device, nonce, platform } = input;
-  if (!isHex(hash, 32) || !isHex(proof, 32) || !isHex(device, 16) || !isHex(nonce, 16)) return null;
-  if (typeof platform !== 'string' || !PLATFORMS.has(platform)) return null;
-  const os = field(input.os, MAX_TEXT);
-  const model = field(input.model, MAX_TEXT);
-  const app = field(input.app, 32);
-  if (os === null || model === null || app === null || !/^[0-9A-Za-z.+-]*$/.test(app)) return null;
-  return { hash, proof, device, nonce, platform, os, model, app };
-}
-
 /** The server's signing key, from its secret. */
 async function serverKey(env: Env): Promise<SigningKey | null> {
   const secret = env.SERVER_KEY ?? '';
@@ -196,7 +175,7 @@ async function currentList(env: Env, now: number): Promise<List | null> {
   let fetched: { list: List; text: string } | null = null;
   if (env.LIST_URL) {
     try {
-      const response = await fetch(env.LIST_URL, { headers: { 'user-agent': 'jellyfesh-pro-server' } });
+      const response = await fetch(env.LIST_URL, { headers: { 'user-agent': 'jellyfesh-pro-server' }, signal: AbortSignal.timeout(LIST_WAIT_MS) });
       if (response.ok) {
         const text = await response.text();
         const checked = await verifyList(text, keys);
@@ -230,30 +209,52 @@ async function currentList(env: Env, now: number): Promise<List | null> {
   return list;
 }
 
-async function app(kind: 'activate' | 'check' | 'leave', request: Request, env: Env, now: number): Promise<Response> {
+/** A request of an app that got as far as being answered: what it asks, where it came from, and what
+ * an answer takes. Otherwise why not. */
+async function asked<T>(read: (text: string) => T | null, request: Request, env: Env, now: number): Promise<{ input: T; from: Origin; key: SigningKey; list: List } | Response> {
   const from = origin(request);
-  if (!(await allowed(env.APP_LIMIT, `app:${from.ip}`))) return json({ error: 'rate-limited' }, 429, { ...APP_CORS, 'retry-after': '60' });
+  if (!(await allowed(env.APP_LIMIT, `app:${network(from.ip)}`))) return json({ error: 'rate-limited' }, 429, { ...APP_CORS, 'retry-after': '60' });
   const text = await body(request, MAX_APP_BODY);
   if (text === null) return json({ error: 'too-large' }, 413, APP_CORS);
-  const input = appRequest(text);
+  const input = read(text);
   if (!input) return json({ error: 'bad-request' }, 400, APP_CORS);
   const key = await serverKey(env);
   if (!key) return json({ error: 'no-signing-key' }, 503, APP_CORS);
   const list = await currentList(env, now);
   if (!list) return json({ error: 'no-list' }, 503, APP_CORS);
+  return { input, from, key, list };
+}
 
+/** A signed answer, as the apps get it. */
+function signedAnswer(text: string): Response {
+  return new Response(text, { status: 200, headers: { 'content-type': 'application/json; charset=utf-8', ...SECURITY_HEADERS, ...APP_CORS } });
+}
+
+async function app(kind: 'activate' | 'check' | 'leave', request: Request, env: Env, now: number): Promise<Response> {
+  const good = await asked(codeRequest, request, env, now);
+  if (good instanceof Response) return good;
+  const { input, from, key, list } = good;
+  const { nonce, hash, device } = input;
+  const read = { check_at_launch: list.check_at_launch, list_ms: list.updated_ms };
   const entry = list.entries.get(input.hash);
+  // What the list doesn't have may be an account's id.
+  const checked = entry || kind === 'activate' ? null : await checkAccount(env.DB, list, kind, input, from, now);
+  if (checked) return signedAnswer(await signAnswer({ nonce, hash, device, at_ms: now, ...checked, ...read }, key));
+
   const lock = entry?.lock ?? null;
   const shown = await lockOf(input.proof);
   const proven = !!entry && (lock === null || shown === lock);
   // A code without a lock can't tell its holder from someone who read the list: what the device
   // showed is kept, so the owner can give the code its lock later.
-  const locks = { lock, shown: lock === null ? shown : null };
+  const shownLock = lock === null ? shown : null;
   const listed = proven && !entry!.removed;
   const expired = listed && entry!.expires_ms !== null && now >= entry!.expires_ms;
   const detail = { platform: input.platform, os: input.os, model: input.model, app: input.app };
   const event = (kind: string) => ({ hash: input.hash, at: now, kind, device: input.device, detail, ...from });
   const refusal = (kind: string) => record(env.DB, event(kind), SAME_EVENT_MS, lock === null);
+  // The devices of the account the code is joined to count within its limit too (ADR-0057 §3).
+  const joined = proven && lock !== null ? await env.DB.prepare('SELECT id FROM accounts WHERE code = ?1').bind(input.hash).first<{ id: string }>() : null;
+  const places: Places = { account: joined?.id ?? null, code: input.hash, lock };
   let verdict: Verdict;
   if (kind === 'leave') {
     // A code whose lock the proof doesn't open is not this device's to leave.
@@ -281,12 +282,12 @@ async function app(kind: 'activate' | 'check' | 'leave', request: Request, env: 
     const limit = lock === null ? Math.min(entry!.devices ?? MAX_UNPROVEN, MAX_UNPROVEN) : entry!.devices;
     if (known?.state === 'active') {
       // Signed in already: Enter Code again changes nothing but what it says about itself.
-      await env.DB.batch(touch(env.DB, input, locks.shown, from, now, first));
+      await env.DB.batch(touch(env.DB, input, shownLock, from, now, first));
       if (kind === 'activate') await record(env.DB, event('sign_in'), SAME_EVENT_MS);
       verdict = 'active';
     } else if (kind === 'check') {
       verdict = known ? 'signed_out' : 'unknown';
-    } else if (await signIn(env.DB, input, limit, locks, from, now)) {
+    } else if (((await signInStatement(env.DB, input, places, limit, shownLock, from, now).run()).meta.changes ?? 0) > 0) {
       await env.DB.batch([useStatement(env.DB, input, now, first), eventStatement(env.DB, event('sign_in'))]);
       verdict = 'active';
     } else {
@@ -296,22 +297,34 @@ async function app(kind: 'activate' | 'check' | 'leave', request: Request, env: 
   }
   // Someone without the code learns nothing about it.
   const about = proven ? entry! : null;
-  const answer = await signAnswer(
-    {
-      nonce: input.nonce,
-      hash: input.hash,
-      device: input.device,
-      at_ms: now,
-      verdict,
-      devices: about ? await activeCount(env.DB, input.hash, lock) : 0,
-      limit: about?.devices ?? null,
-      expires_ms: about?.expires_ms ?? null,
-      check_at_launch: list.check_at_launch,
-      list_ms: list.updated_ms,
-    },
-    key,
+  const devices = about ? await activeCount(env.DB, places) : 0;
+  return signedAnswer(
+    await signAnswer({ nonce, hash, device, at_ms: now, verdict, devices, limit: about?.devices ?? null, expires_ms: about?.expires_ms ?? null, ...read }, key),
   );
-  return new Response(answer, { status: 200, headers: { 'content-type': 'application/json; charset=utf-8', ...SECURITY_HEADERS, ...APP_CORS } });
+}
+
+/** What an app asks about an account (ADR-0057 §4). */
+async function aboutAccount(path: AccountPath, request: Request, env: Env, now: number): Promise<Response> {
+  const good = await asked((text) => accountRequest(path, text), request, env, now);
+  if (good instanceof Response) return good;
+  const { input, from, key, list } = good;
+  const outcome = await account(env.DB, list, input, from, now);
+  return signedAnswer(
+    await signAccountAnswer(
+      {
+        nonce: input.nonce,
+        device: input.device,
+        at_ms: now,
+        result: outcome.result,
+        account: outcome.account ?? null,
+        list: outcome.list ?? null,
+        wait_ms: outcome.wait_ms ?? null,
+        check_at_launch: list.check_at_launch,
+        list_ms: list.updated_ms,
+      },
+      key,
+    ),
+  );
 }
 
 // ---- the owner's control panel ------------------------------------------------------------------
@@ -333,7 +346,7 @@ async function admin(request: Request, env: Env, now: number): Promise<Response>
   const page = request.headers.get('origin');
   if (page && !isPanel(env, page)) return json({ error: 'origin' }, 403);
   const cors = adminCors(page);
-  if (!(await allowed(env.ADMIN_LIMIT, `admin:${clientIp(request)}`))) return json({ error: 'rate-limited' }, 429, { ...cors, 'retry-after': '60' });
+  if (!(await allowed(env.ADMIN_LIMIT, `admin:${network(clientIp(request))}`))) return json({ error: 'rate-limited' }, 429, { ...cors, 'retry-after': '60' });
   const text = await body(request, MAX_ADMIN_BODY);
   if (text === null) return json({ error: 'too-large' }, 413, cors);
   const keys = parsePublicKeys(env.LIST_KEYS ?? '') ?? [];
@@ -349,7 +362,7 @@ async function admin(request: Request, env: Env, now: number): Promise<Response>
   } catch {
     return json({ error: 'replayed' }, 401, cors);
   }
-  const answer = await operate(env.DB, payload, now);
+  const answer = await operate(env.DB, payload, now, () => currentList(env, now));
   return json(answer.body, answer.status, cors);
 }
 
@@ -369,7 +382,7 @@ function preflight(request: Request, env: Env, path: string): Response {
       },
     });
   }
-  if (path in APP_PATHS || path === '/v1/status') {
+  if (path in APP_PATHS || path in ACCOUNT_PATHS || path === '/v1/status') {
     return new Response(null, {
       status: 204,
       headers: {
@@ -384,7 +397,7 @@ function preflight(request: Request, env: Env, path: string): Response {
 }
 
 async function status(request: Request, env: Env, now: number): Promise<Response> {
-  if (!(await allowed(env.APP_LIMIT, `app:${clientIp(request)}`))) return json({ error: 'rate-limited' }, 429, APP_CORS);
+  if (!(await allowed(env.APP_LIMIT, `app:${network(clientIp(request))}`))) return json({ error: 'rate-limited' }, 429, APP_CORS);
   const key = await serverKey(env);
   const list = await currentList(env, now);
   const page = request.headers.get('origin');
@@ -395,6 +408,8 @@ async function status(request: Request, env: Env, now: number): Promise<Response
       keys: key?.publicText ?? null,
       // Whether the page that asks is the owner's panel, which alone may send admin requests.
       ...(page ? { admin: isPanel(env, page) } : {}),
+      // Who may make an account: who has a code, anyone, or only the owner.
+      accounts: { sign_up: await signUp(env.DB) },
       list: list
         ? {
             format: list.format,
@@ -421,6 +436,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
   }
   if (request.method === 'GET' && path === '/v1/status') return status(request, env, now);
   if (request.method === 'POST' && path in APP_PATHS) return app(APP_PATHS[path], request, env, now);
+  if (request.method === 'POST' && path in ACCOUNT_PATHS) return aboutAccount(ACCOUNT_PATHS[path], request, env, now);
   if (request.method === 'POST' && path === '/v1/admin') return admin(request, env, now);
   return json({ error: 'not-found' }, 404);
 }
@@ -435,6 +451,7 @@ export default {
     }
   },
   async scheduled(_controller, env, ctx): Promise<void> {
-    ctx.waitUntil(sweep(env.DB, Date.now()));
+    const now = Date.now();
+    ctx.waitUntil(currentList(env, now).then((list) => sweep(env.DB, now, list)));
   },
 } satisfies ExportedHandler<Env>;

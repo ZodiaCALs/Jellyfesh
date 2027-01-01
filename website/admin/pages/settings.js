@@ -3,28 +3,16 @@
 import { app, setSwitch } from '../app.js';
 import { LIST_FORMAT } from '../codes.js';
 import { formatTime, number } from '../format.js';
-import { act, button, card, columnsOf, h, notice, outsideLink, pageHead } from '../ui.js';
+import { act, button, card, columnsOf, h, notice, outsideLink, pageHead, toggle } from '../ui.js';
 
 const fact = (term, value, whole = '') => h('div', { class: `fact ${whole}`.trim() }, h('dt', {}, term), h('dd', {}, value));
 
 function checking() {
-  const on = app.list?.check_at_launch ?? true;
-  const input = h('input', {
-    type: 'checkbox',
-    role: 'switch',
-    id: 'check-at-launch',
-    'aria-describedby': 'check-at-launch-hint',
-    checked: on,
-    onchange: (event) => {
-      const wanted = event.target.checked;
-      // Drawn again afterwards, so a change that failed goes back to what the list says.
-      void act(() => setSwitch(wanted));
-    },
-  });
   return card(
     'Checking',
     { id: 'checking' },
-    h('label', { class: 'switch' }, h('span', {}, 'Check Codes at Every Launch'), input, h('span', { class: 'track', 'aria-hidden': 'true' })),
+    // Drawn again afterwards, so a change that failed goes back to what the list says.
+    toggle({ id: 'check-at-launch', label: 'Check Codes at Every Launch', hint: 'check-at-launch-hint', checked: app.list?.check_at_launch ?? true, onchange: (on) => void act(() => setSwitch(on)) }),
     h(
       'div',
       { class: 'hint', id: 'check-at-launch-hint' },

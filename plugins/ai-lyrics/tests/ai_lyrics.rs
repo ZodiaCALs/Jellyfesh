@@ -123,6 +123,12 @@ fn service_text<T: std::fmt::Debug>(result: Result<T, CallError>) -> String {
     }
 }
 
+/// Everything the plugin tells people is there in every language (plugin API 1.8).
+#[test]
+fn what_it_says_is_in_every_language() {
+    check_words(dir(), &["sk-…", "gsk_…"]);
+}
+
 #[test]
 fn installs_as_an_extension_with_its_permissions_and_translations() {
     let env = env();

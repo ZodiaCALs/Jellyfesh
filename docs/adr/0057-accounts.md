@@ -116,6 +116,18 @@ whose fields are, in this order: `nonce`, `device`, `at_ms`, `result`, `account`
   many wrong tries: `wait_ms`); `full` (no more accounts without Pro now); `signed_out` (this device is not
   signed in to that account).
 
+`tests/contract/pro-accounts.json` holds the server, the core, Jellyfesh Web and the panel to the same names, keys and
+answers, and says the rest in its `rules` and `results`. What is easy to miss:
+
+* `account` comes with `ok` (but after `delete`) and with `limit`; its `limit` and `devices` count the account's devices and
+  those signed in with its code itself.
+* `limit` after `make` means that the account **was** made, with its code, and only this device is not signed in yet:
+  `sign-in` with `instead_of` does that.
+* A device of an account is signed out when a check says `signed_out`, `unknown` or `not_listed` (the account is gone).
+* A code kept on the device is let go of only once the account's own Pro works.
+* An IPv6 network (/64) counts as one address.
+* A blocked account's joined code goes on working by itself: who wants that to end too removes the code.
+
 Against guessing and filling: 10 wrong passwords for a name from one address, 30 from one address and 50 for a
 name in 15 minutes, then `wait`; 5 new accounts a day from one address; at most 1,000 accounts that have
 neither Pro nor a code. An account without Pro that nobody used for a year is deleted. The rest is kept as

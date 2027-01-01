@@ -1,14 +1,18 @@
 // Stand-ins for what the owner's control panel (website/admin) talks to, for its end-to-end tests: a
 // GitHub API with the list's branch, the repository's secrets and the workflow that deploys the Pro
 // server; and a Pro server that checks each request's signature and answers as the Worker does
-// (server/pro/src/admin.ts). Both live in the test and are reached through page.route; every other
-// host is blocked. Codes, people, devices and addresses are invented; the key is the TEST key ([7;
-// 32], key id 3, never a release key).
+// (server/pro/src/admin.ts, ADR-0057 §5). Both live in the test and are reached through page.route;
+// every other host is blocked. Codes, accounts, people, devices and addresses are invented; the key is
+// the TEST key ([7; 32], key id 3, never a release key).
 
 import type { Page, Route } from '@playwright/test';
+import { foldName, readName } from '../../../../website/admin/accounts.js';
 import * as codes from '../../../../website/admin/codes.js';
+import { rightOf } from '../../../../website/admin/model.js';
 
-export const ADMIN = 'http://127.0.0.1:4660/admin/';
+/** The website as tests/mock/serve.mjs serves it. */
+const SITE = `http://127.0.0.1:${process.env.MOCK_SITE_PORT ?? 4660}`;
+export const ADMIN = `${SITE}/admin/`;
 export const TEST_SECRET = '07'.repeat(32);
 export const TEST_KEYS = codes.parsePublicKeys('3:ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c')!;
 export const API = 'https://api.github.com/repos/owner/jellyfesh';
@@ -81,8 +85,9 @@ export interface FakeGitHub {
 let shas = 0;
 let runs = 7000;
 
-const TEST_JOB = 'Test (workerd, no account)';
+const TEST_JOB = 'Test (workerd and Node, no account)';
 const DEPLOY_JOB = 'Deploy to Cloudflare';
+const IMAGE_JOB = 'Image for a NAS';
 const DEPLOY_STEPS = [
   'Set up job',
   'Are the Cloudflare secrets set?',
@@ -110,6 +115,7 @@ export function newRun(at = Date.now(), event = 'workflow_dispatch'): Run {
     jobs: [
       { id: id * 10, name: TEST_JOB, status: 'in_progress', conclusion: null, steps: [] },
       { id: id * 10 + 1, name: DEPLOY_JOB, status: 'queued', conclusion: null, steps: [] },
+      { id: id * 10 + 2, name: IMAGE_JOB, status: 'queued', conclusion: null, steps: [] },
     ],
     annotations: new Map(),
   };
@@ -153,6 +159,25 @@ export function failed(run: Run, step: string, title: string, message: string) {
     { annotation_level: 'failure', title: '.github', message: 'Process completed with exit code 1.' },
     { annotation_level: 'failure', title, message },
   ]);
+}
+
+/** The run is over for the image: it was published, GitHub keeps it private still, it was left out without
+ * the public keys, or it failed. Its deploy, which has no secrets, left itself out. */
+export function imaged(run: Run, how: 'published' | 'private' | 'missing' | 'failed') {
+  if (run.status !== 'completed') leftOut(run);
+  Object.assign(run.jobs[2], { status: 'completed', conclusion: how === 'failed' ? 'failure' : 'success' });
+  if (how === 'failed') run.conclusion = 'failure';
+  const image = 'ghcr.io/owner/jellyfesh-pro-server';
+  const published = { annotation_level: 'notice', title: 'Pro server image published', message: `${image}:0.2.0` };
+  run.annotations.set(
+    run.jobs[2].id,
+    {
+      published: [published],
+      private: [published, { annotation_level: 'warning', title: 'Pro server image is private', message: `A NAS can't pull ${image} yet. Open https://github.com/users/owner/packages/container/jellyfesh-pro-server/settings and, under Danger Zone, choose Change visibility, then Public. Once is enough.` }],
+      missing: [{ annotation_level: 'notice', title: 'Pro server image not published', message: "The repository variable JF_LICENCE_PUBLIC_KEYS is not set: the server checks the list and the control panel's requests with it (docs/github.md)." }],
+      failed: [{ annotation_level: 'failure', title: 'JF_LICENCE_PUBLIC_KEYS', message: 'The variable must be key-id:hex entries, as jf-licence keygen prints them' }],
+    }[how],
+  );
 }
 
 export async function fakeGitHub(page: Page): Promise<FakeGitHub> {
@@ -293,9 +318,31 @@ export interface Device {
   lock: string | null;
 }
 
-/** The Pro server as the fake holds it: devices, history and daily counts by code, and the
- * operations asked. */
+/** An account as the server keeps it. */
+export interface Account {
+  id: string;
+  name: string;
+  /** What the server makes its verifier from: here it is kept, for the tests to check. */
+  key: string;
+  made_by: 'owner' | 'person';
+  pro: boolean;
+  pro_until_ms: number | null;
+  devices: number | null;
+  code: string | null;
+  temporary: boolean;
+  blocked: boolean;
+  note: string | null;
+  made_ms: number;
+  last_ms: number | null;
+}
+
+/** The Pro server as the fake holds it: accounts, and devices, history and daily counts by code or
+ * account, and the operations asked. */
 export interface FakeServer {
+  accounts: Map<string, Account>;
+  sign_up: string;
+  /** It is from before accounts (api 2). */
+  old: boolean;
   devices: Map<string, Device[]>;
   events: Map<string, any[]>;
   daily: { hash: string; day: string; platform: string; uses: number; devices: number }[];
@@ -324,6 +371,14 @@ export function device(server: FakeServer, hash: string, given: Partial<Device> 
   return row;
 }
 
+/** Adds an account that `ago` ms ago was made, by default by the person who uses it. */
+export function addAccount(server: FakeServer, given: Partial<Account> & { id: string; name: string; ago?: number }) {
+  const { ago = 20 * DAY, ...rest } = given;
+  const account: Account = { key: '', made_by: 'person', pro: false, pro_until_ms: null, devices: 3, code: null, temporary: false, blocked: false, note: null, made_ms: Date.now() - ago, last_ms: null, ...rest };
+  server.accounts.set(account.id, account);
+  return account;
+}
+
 const group = <T>(rows: T[], key: (row: T) => string) => {
   const found = new Map<string, T[]>();
   for (const row of rows) found.set(key(row), [...(found.get(key(row)) ?? []), row]);
@@ -335,23 +390,24 @@ const group = <T>(rows: T[], key: (row: T) => string) => {
  * refuses a nonce seen before, and answers as the Worker does (server/pro/src/admin.ts).
  */
 export async function fakeServer(page: Page, { url = SERVER, keys = SERVER_KEY, github = null as FakeGitHub | null } = {}): Promise<FakeServer> {
-  const fake: FakeServer = { devices: new Map(), events: new Map(), daily: [], ops: [], fail: null, status: {} };
+  const fake: FakeServer = { accounts: new Map(), sign_up: 'code', old: false, devices: new Map(), events: new Map(), daily: [], ops: [], fail: null, status: {} };
   const verifying = await crypto.subtle.importKey('raw', TEST_KEYS[0].bytes!, { name: 'Ed25519' }, false, ['verify']);
   const nonces = new Set<string>();
   await page.route(`${url}/**`, async (route: Route) => {
     const request = route.request();
     const now = Date.now();
     const json = (status: number, value: unknown) =>
-      route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': 'http://127.0.0.1:4660' }, body: JSON.stringify(value) });
+      route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': SITE }, body: JSON.stringify(value) });
     const path = new URL(request.url()).pathname;
     if (fake.fail) return json(fake.fail, { error: 'down' });
     if (request.method() === 'GET' && path === '/v1/status') {
       const list = github?.file ? (await codes.verifyList(github.file.text, TEST_KEYS)).list : null;
       return json(200, {
         server: 'jellyfesh-pro',
-        api: 2,
+        api: fake.old ? 2 : 3,
         keys,
         admin: true,
+        ...(fake.old ? {} : { accounts: { sign_up: fake.sign_up } }),
         list: list ? { format: list.format, version: list.version, updated_ms: list.updated_ms, check_at_launch: list.check_at_launch, codes: list.codes.length } : null,
         ...fake.status,
       });
@@ -379,20 +435,42 @@ export async function fakeServer(page: Page, { url = SERVER, keys = SERVER_KEY, 
       )
         .map((rows) => ({ day: rows[0].day, platform: rows[0].platform, uses: rows.reduce((sum, r) => sum + r.uses, 0), devices: rows.reduce((sum, r) => sum + r.devices, 0) }))
         .sort((a, b) => a.day.localeCompare(b.day) || a.platform.localeCompare(b.platform));
-    const counts = [...fake.devices].map(([hash, list]) => ({
-      hash,
+    const countOf = (list: Device[]) => ({
       active: list.filter((d) => d.state === 'active').length,
       signed_out: list.filter((d) => d.state !== 'active').length,
       last_ms: Math.max(...list.map((d) => d.last_ms)),
-    }));
+    });
+    const counts = [...fake.devices].filter(([hash, list]) => list.length > 0 && !fake.accounts.has(hash)).map(([hash, list]) => ({ hash, ...countOf(list) }));
+    const signOut = (hash: string, which: (d: Device) => boolean = () => true) => {
+      const out = (fake.devices.get(hash) ?? []).filter((d) => d.state === 'active' && which(d));
+      for (const row of out) {
+        Object.assign(row, { state: 'signed_out', signed_out_ms: now });
+        happened(fake, hash, { kind: 'sign_out', device: row.device, detail: { platform: row.platform, os: row.os, model: row.model, app: row.app } });
+      }
+      return out.length;
+    };
     const ranked = (rows: any[][], fields: string[]) => rows.map((r) => ({ ...Object.fromEntries(fields.map((f) => [f, r[0][f]])), active: r.length })).sort((a: any, b: any) => b.active - a.active);
     switch (op.op) {
       case 'summary':
         return json(200, { now_ms: now, codes: counts });
-      case 'overview':
+      case 'overview': {
+        const listed = github?.file ? (await codes.verifyList(github.file.text, TEST_KEYS)).list : null;
+        const open = [...fake.accounts.values()].filter((a) => !a.blocked);
+        const pro = open.filter((a) => rightOf(a as any, listed?.codes.find((c: any) => c.hash === a.code) ?? null, now).pro);
         return json(200, {
           now_ms: now,
           codes: counts,
+          ...(fake.old
+            ? {}
+            : {
+                accounts: {
+                  total: fake.accounts.size,
+                  pro: pro.length,
+                  waiting: open.filter((a) => !a.code && !pro.includes(a)).length,
+                  blocked: fake.accounts.size - open.length,
+                  new: [...fake.accounts.values()].filter((a) => a.made_by === 'person' && a.made_ms > now - 7 * DAY).length,
+                },
+              }),
           used: { active: active.length, day: active.filter((d) => d.last_ms > now - DAY).length, week: active.filter((d) => d.last_ms > now - 7 * DAY).length, month: active.filter((d) => d.last_ms > now - 30 * DAY).length },
           platforms: ranked(group(active, (d) => d.platform), ['platform']),
           versions: ranked(group(active, (d) => d.app), ['app']),
@@ -400,6 +478,7 @@ export async function fakeServer(page: Page, { url = SERVER, keys = SERVER_KEY, 
           days: daysOf(null, 30),
           events: history.slice(0, 12),
         });
+      }
       case 'sessions': {
         // Two a page, so the tests see the panel ask for the next.
         const sorted = [...all].sort((a, b) => b.last_ms - a.last_ms || b.hash.localeCompare(a.hash) || b.device.localeCompare(a.device));
@@ -419,12 +498,8 @@ export async function fakeServer(page: Page, { url = SERVER, keys = SERVER_KEY, 
       case 'activity':
         return json(200, { now_ms: now, days: daysOf(op.hash ?? null, op.days ?? 30) });
       case 'sign_out': {
-        const out = (fake.devices.get(op.hash) ?? []).filter((d) => d.state === 'active' && (op.all ? !op.lock || (d.lock !== null && d.lock !== op.lock) : d.device === op.device));
-        for (const row of out) {
-          Object.assign(row, { state: 'signed_out', signed_out_ms: now });
-          happened(fake, op.hash, { kind: 'sign_out', device: row.device, detail: { platform: row.platform, os: row.os, model: row.model, app: row.app } });
-        }
-        return json(200, { signed_out: out.length > 0, ...(op.all ? { devices: out.length } : {}) });
+        const out = signOut(op.hash, (d) => (op.all ? !op.lock || (d.lock !== null && d.lock !== op.lock) : d.device === op.device));
+        return json(200, { signed_out: out > 0, ...(op.all ? { devices: out } : {}) });
       }
       case 'log':
         happened(fake, op.hash, { kind: op.kind, detail: { from: op.from, to: op.to } });
@@ -433,10 +508,62 @@ export async function fakeServer(page: Page, { url = SERVER, keys = SERVER_KEY, 
         fake.devices.delete(op.hash);
         fake.events.delete(op.hash);
         fake.daily = fake.daily.filter((row) => row.hash !== op.hash);
+        for (const a of fake.accounts.values()) if (a.code === op.hash) a.code = null;
         return json(200, { ok: true });
-      default:
-        return json(400, { error: 'unknown-op' });
     }
+    if (fake.old) return json(400, { error: 'unknown-op' });
+    // Accounts (ADR-0057 §5).
+    if (op.op === 'accounts') {
+      const shown = [...fake.accounts.values()].map(({ key: _key, ...a }) => {
+        const used = fake.devices.get(a.id) ?? [];
+        const count = countOf(used);
+        return { ...a, active: count.active, signed_out: count.signed_out, last_ms: used.length ? Math.max(count.last_ms, a.last_ms ?? 0) : a.last_ms };
+      });
+      return json(200, { now_ms: now, sign_up: fake.sign_up, accounts: shown.sort((a, b) => b.made_ms - a.made_ms) });
+    }
+    if (op.op === 'sign_up') {
+      if (!['code', 'open', 'off'].includes(op.value)) return json(400, { error: 'bad-request' });
+      fake.sign_up = op.value;
+      return json(200, { ok: true });
+    }
+    const badGift = (g: any) => typeof g.pro !== 'boolean' || (g.pro_until_ms !== null && (!g.pro || !Number.isSafeInteger(g.pro_until_ms))) || (g.devices !== null && !(Number.isInteger(g.devices) && g.devices >= 1 && g.devices <= 1000)) || (g.note !== null && typeof g.note !== 'string');
+    if (op.op === 'account_add') {
+      if (!/^[0-9a-f]{64}$/.test(op.id ?? '') || !/^[0-9a-f]{64}$/.test(op.key ?? '') || badGift(op)) return json(400, { error: 'bad-request' });
+      const name = readName(op.name);
+      if (!name) return json(400, { error: 'name' });
+      if ([...fake.accounts.values()].some((a) => foldName(a.name) === foldName(name))) return json(409, { error: 'taken' });
+      addAccount(fake, { id: op.id, name, key: op.key, made_by: 'owner', pro: op.pro, pro_until_ms: op.pro_until_ms, devices: op.devices, note: op.note, temporary: true, ago: 0 });
+      happened(fake, op.id, { kind: 'account_added', detail: { name } });
+      if (op.pro) happened(fake, op.id, { kind: 'pro_on', detail: { to: op.pro_until_ms } });
+      return json(200, { ok: true });
+    }
+    if (!['account_set', 'account_password', 'account_forget'].includes(op.op)) return json(400, { error: 'unknown-op' });
+    const account = fake.accounts.get(op.id);
+    if (!account) return json(404, { error: 'unknown-account' });
+    if (op.op === 'account_forget') {
+      fake.accounts.delete(op.id);
+      fake.devices.delete(op.id);
+      fake.events.delete(op.id);
+      fake.daily = fake.daily.filter((row) => row.hash !== op.id);
+      return json(200, { ok: true });
+    }
+    if (op.op === 'account_password') {
+      if (!/^[0-9a-f]{64}$/.test(op.key ?? '') || typeof op.sign_out !== 'boolean') return json(400, { error: 'bad-request' });
+      Object.assign(account, { key: op.key, temporary: true });
+      happened(fake, op.id, { kind: 'password', detail: { by: 'owner' } });
+      return json(200, { ok: true, ...(op.sign_out ? { devices: signOut(op.id) } : {}) });
+    }
+    const before = { ...account };
+    const after = { pro: op.pro ?? before.pro, pro_until_ms: op.pro_until_ms === undefined ? ((op.pro ?? before.pro) ? before.pro_until_ms : null) : op.pro_until_ms, devices: op.devices === undefined ? before.devices : op.devices, note: op.note === undefined ? before.note : op.note, blocked: op.blocked ?? before.blocked };
+    if (badGift(after) || typeof after.blocked !== 'boolean') return json(400, { error: 'bad-request' });
+    Object.assign(account, after);
+    if (after.pro && !before.pro) happened(fake, op.id, { kind: 'pro_on', detail: { to: after.pro_until_ms } });
+    if (!after.pro && before.pro) happened(fake, op.id, { kind: 'pro_off' });
+    if (after.pro && before.pro && after.pro_until_ms !== before.pro_until_ms) happened(fake, op.id, { kind: 'expiry', detail: { from: before.pro_until_ms, to: after.pro_until_ms } });
+    if (after.devices !== before.devices) happened(fake, op.id, { kind: 'limit_changed', detail: { from: before.devices, to: after.devices } });
+    if (after.note !== before.note) happened(fake, op.id, { kind: 'note', detail: { from: null, to: null } });
+    if (after.blocked !== before.blocked) happened(fake, op.id, { kind: after.blocked ? 'blocked' : 'unblocked' });
+    return json(200, { ok: true, ...(op.blocked === true ? { devices: signOut(op.id) } : {}) });
   });
   return fake;
 }
@@ -519,4 +646,50 @@ export async function sample(github: FakeGitHub, server: FakeServer | null, { na
   uses('old', 'linux', 2, 12, 9);
   uses('lena', 'windows', 3, 40, 2.5, 9);
   return hash;
+}
+
+/** Six invented accounts beside the codes of `sample`, by name: with Pro for good, until a day and from a
+ * code, one that waits for Pro, one blocked, and one whose Pro ended. Returns their ids. */
+export async function sampleAccounts(server: FakeServer, hash: Record<keyof typeof SAMPLE, string>) {
+  const now = Date.now();
+  const end = (days: number) => Date.parse(utcDay(now + days * DAY)) + DAY;
+  const id = (n: number) => n.toString(16).padStart(2, '0').repeat(32);
+  const key = await codes.signingKey(TEST_SECRET, 3);
+  const note = (of: string, text: string) => codes.sealNote(key.noteKey, of, text);
+  const device16 = (n: number) => n.toString(16).padStart(2, '0').repeat(16);
+  const ids = { mio: id(0xa1), ana: id(0xa2), taro: id(0xa3), lee: id(0xa4), zoe: id(0xa5), rui: id(0xa6) };
+  addAccount(server, { id: ids.mio, name: 'mio@example.com', made_by: 'owner', pro: true, note: await note(ids.mio, 'Mio, met at the concert'), ago: 12 * DAY });
+  addAccount(server, { id: ids.ana, name: 'ana.lima', code: hash.ana, ago: 6 * DAY });
+  addAccount(server, { id: ids.taro, name: '山田太郎', made_by: 'owner', pro: true, pro_until_ms: end(10), devices: 2, temporary: true, note: await note(ids.taro, 'Yamada, trial'), ago: 2 * DAY });
+  addAccount(server, { id: ids.lee, name: 'lee_88', ago: 3 * HOUR });
+  addAccount(server, { id: ids.zoe, name: 'Zoé', blocked: true, pro: true, ago: 70 * DAY });
+  addAccount(server, { id: ids.rui, name: 'rui', pro: true, pro_until_ms: end(-12), made_by: 'owner', ago: 90 * DAY });
+  device(server, ids.mio, { device: device16(0xd1), platform: 'macos', os: 'macOS 26.1', model: 'Mac16,10', app: '0.2.0', ip: '198.51.100.12', country: 'JP', city: 'Kyoto', ago: 7 * MINUTE, since: 11 * DAY });
+  device(server, ids.mio, { device: device16(0xd2), platform: 'android', os: 'Android 16', model: 'Google Pixel 10', app: '0.2.0', ip: '198.51.100.12', country: 'JP', city: 'Kyoto', ago: 90 * MINUTE, since: 9 * DAY });
+  device(server, ids.ana, { device: device16(0xd3), platform: 'windows', os: 'Windows 11 (10.0.26200)', model: 'Microsoft Surface Pro 11', app: '0.2.0', ip: '203.0.113.7', country: 'NZ', city: 'Wellington', ago: 20 * MINUTE, since: 6 * DAY });
+  device(server, ids.lee, { device: device16(0xd4), platform: 'web', os: 'Windows 11', model: 'Chrome 149', app: '0.2.0', ip: '192.0.2.9', country: 'SG', city: 'Singapore', ago: 2 * HOUR, since: 3 * HOUR });
+  device(server, ids.zoe, { device: device16(0xd5), state: 'signed_out', platform: 'linux', os: 'Ubuntu 26.04', model: 'Dell XPS 13', app: '0.2.0', ip: null, country: null, city: null, ago: 44 * DAY, since: 69 * DAY, signed_out_ms: now - 30 * DAY });
+  const said = (d: Device) => ({ platform: d.platform, os: d.os, model: d.model, app: d.app });
+  const event = (of: string, i: number, kind: string, ago: number) => {
+    const d = server.devices.get(of)![i];
+    happened(server, of, { kind, device: d.device, detail: said(d), at_ms: now - ago, ip: d.ip, country: d.country, city: d.city });
+  };
+  happened(server, ids.zoe, { kind: 'blocked', at_ms: now - 30 * DAY });
+  happened(server, ids.mio, { kind: 'account_added', detail: { name: 'mio@example.com' }, at_ms: now - 12 * DAY });
+  happened(server, ids.mio, { kind: 'pro_on', detail: { to: null }, at_ms: now - 12 * DAY });
+  event(ids.mio, 0, 'sign_in', 11 * DAY);
+  happened(server, ids.mio, { kind: 'password', device: device16(0xd1), detail: { by: 'person' }, at_ms: now - 11 * DAY, country: 'JP', city: 'Kyoto' });
+  event(ids.mio, 1, 'sign_in', 9 * DAY);
+  happened(server, ids.ana, { kind: 'account_made', device: device16(0xd3), detail: { name: 'ana.lima' }, at_ms: now - 6 * DAY, country: 'NZ', city: 'Wellington' });
+  happened(server, ids.ana, { kind: 'code_joined', device: device16(0xd3), detail: { code: hash.ana }, at_ms: now - 6 * DAY, country: 'NZ', city: 'Wellington' });
+  event(ids.ana, 0, 'sign_in', 6 * DAY);
+  happened(server, ids.taro, { kind: 'account_added', detail: { name: '山田太郎' }, at_ms: now - 2 * DAY });
+  happened(server, ids.lee, { kind: 'account_made', device: device16(0xd4), detail: { name: 'lee_88' }, at_ms: now - 3 * HOUR, country: 'SG', city: 'Singapore' });
+  event(ids.lee, 0, 'sign_in', 3 * HOUR);
+  for (let i = 0; i < 12; i++) {
+    server.daily.push({ hash: ids.mio, day: utcDay(now - i * DAY), platform: 'macos', uses: 1 + ((i * 5) % 4), devices: 1 });
+    if (i % 2 === 0 && i < 10) server.daily.push({ hash: ids.mio, day: utcDay(now - i * DAY), platform: 'android', uses: 1 + (i % 3), devices: 1 });
+    if (i < 7) server.daily.push({ hash: ids.ana, day: utcDay(now - i * DAY), platform: 'windows', uses: 2 + (i % 2), devices: 1 });
+  }
+  return ids;
 }

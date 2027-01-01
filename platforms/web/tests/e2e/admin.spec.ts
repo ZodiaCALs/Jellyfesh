@@ -10,7 +10,7 @@
 // open. Every list it publishes is checked with the panel's own code, as the apps check it, and every
 // request to the Pro server with the owner's public key.
 
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import * as codes from '../../../../website/admin/codes.js';
 import {
   ADMIN,
@@ -31,45 +31,13 @@ import {
   publishList,
   SAMPLE,
   sample,
+  sampleAccounts,
   SERVER,
   SERVER_KEY,
   signIn,
   TEST_SECRET,
 } from './admin-fakes';
-
-const DAY = 86_400_000;
-
-const heading = (page: Page, name: string | RegExp) => page.getByRole('heading', { name, exact: true, level: 1 });
-const message = (page: Page) => page.locator('#message');
-const dialog = (page: Page) => page.getByRole('dialog');
-const row = (page: Page, text: string) => page.getByRole('row').filter({ hasText: text });
-/** Opens one of the panel's pages from its navigation. */
-async function goTo(page: Page, name: string) {
-  await page.getByRole('navigation', { name: 'Pages' }).getByRole('link', { name, exact: true }).click();
-  await expect(heading(page, name)).toBeVisible();
-}
-/** Says yes in the question the panel asks. */
-const sayYes = (page: Page, name: string) => dialog(page).getByRole('button', { name, exact: true }).click();
-/** New Code with what `fields` say; returns the code, its dialog closed. */
-async function newCode(page: Page, fields: { note?: string; limit?: string; expires?: string } = {}) {
-  await page.getByRole('button', { name: 'New Code' }).first().click();
-  if (fields.note) await dialog(page).getByLabel('Note').fill(fields.note);
-  if (fields.limit !== undefined) await dialog(page).getByLabel('Device Limit').fill(fields.limit);
-  if (fields.expires) await dialog(page).getByLabel('Expires').fill(fields.expires);
-  await dialog(page).getByRole('button', { name: 'Add Code' }).click();
-  const shown = page.locator('#new-code-text');
-  await expect(shown).toHaveText(/^[0-9A-HJKMNP-TV-Z]{5}(-[0-9A-HJKMNP-TV-Z]{5}){3}$/);
-  const code = (await shown.textContent())!;
-  await dialog(page).getByRole('button', { name: 'Done' }).click();
-  await expect(dialog(page)).toBeHidden();
-  return code;
-}
-
-/** No control without a name for a screen reader, also where only its sign is drawn. */
-async function everythingIsNamed(page: Page) {
-  const heard = await page.locator('body').ariaSnapshot();
-  expect(heard.split('\n').filter((line) => /^\s*- (button|link|textbox|searchbox|combobox|switch|checkbox|spinbutton)( \[[^\]]*\])*:?$/.test(line))).toEqual([]);
-}
+import { atRest, DAY, dialog, everythingIsNamed, goTo, heading, message, newCode, row, sayYes } from './admin-page';
 
 /** Everything this origin keeps in the tab's storage, as text. */
 function storedText(page: Page): Promise<string> {
@@ -82,7 +50,7 @@ test.beforeEach(async ({ page }) => {
 
 test('the panel is hidden from search engines and says what it needs', async ({ page }) => {
   await page.goto(ADMIN);
-  await expect(page).toHaveTitle('Pro Codes · Jellyfesh');
+  await expect(page).toHaveTitle('Control Panel · Jellyfesh Pro');
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, nofollow');
   await expect(page.getByLabel('Repository')).toHaveValue('owner/jellyfesh');
   await expect(page.getByText('Contents: Read and write on this repository only')).toBeVisible();
@@ -98,7 +66,7 @@ test('the first code makes the branch, and codes are added, checked and removed'
   await page.goto(ADMIN);
   await signIn(page);
   await expect(heading(page, 'Overview')).toBeVisible();
-  await expect(page).toHaveTitle('Overview · Pro Codes · Jellyfesh');
+  await expect(page).toHaveTitle('Overview · Control Panel · Jellyfesh Pro');
   await expect(page.getByText('No list yet: adding the first code makes it.')).toBeVisible();
   await goTo(page, 'Settings');
   await expect(page.getByRole('switch', { name: 'Check Codes at Every Launch' })).toBeChecked();
@@ -682,7 +650,7 @@ test('Activity: uses and devices per day, by period, system and code, and the wh
   await more.click();
   await expect(history).toHaveCount(48);
   await expect(more).toBeHidden();
-  await page.getByRole('combobox', { name: 'Code' }).selectOption({ label: 'All Codes' });
+  await page.getByRole('combobox', { name: 'Code or Account' }).selectOption({ label: 'Codes and Accounts' });
   await expect(page.locator('#history')).toContainText('Refused: the code was at its device limit');
 });
 
@@ -757,8 +725,9 @@ test.describe('setting the server up', () => {
     await expect(step(page, 'secrets')).toContainText('Not Set');
     await expect(step(page, 'secrets').getByRole('link', { name: 'New Secret' }).first()).toHaveAttribute('href', 'https://github.com/owner/jellyfesh/settings/secrets/actions/new');
     await expect(page.locator('#step-deploy')).not.toHaveAttribute('open', '');
-    // The page has no field for the Cloudflare token.
-    await expect(page.locator('#page input')).toHaveCount(0);
+    // Where it should run, and no field for the Cloudflare token.
+    await expect(page.getByRole('radio', { name: 'On Cloudflare Recommended' })).toBeChecked();
+    await expect(page.locator('#page input:not([type="radio"])')).toHaveCount(0);
     fake.secrets.CLOUDFLARE_API_TOKEN = '2026-12-28T09:12:00Z';
     await step(page, 'secrets').getByRole('button', { name: 'Check Again' }).click();
     await expect(state(page, 'secrets')).toHaveText('To do');
@@ -851,7 +820,7 @@ test.describe('setting the server up', () => {
     // They may have added it since, which this token can't see: the deploy can still be started.
     await expect(step(page, 'deploy').getByRole('button', { name: 'Start the Deploy' })).toBeEnabled();
 
-    // By hand: an address the page may not reach, one that says another key, then the right one.
+    // By hand: one over http, one where nothing answers, one that says another key, then the right one.
     const server = await fakeServer(page, { url: DEPLOYED, github: fake });
     await page.locator('#step-use-title').click();
     await step(page, 'use').getByRole('button', { name: 'Enter Them by Hand…' }).click();
@@ -862,7 +831,7 @@ test.describe('setting the server up', () => {
     await expect(dialog(page).getByRole('alert')).toContainText('The address is https:// and a host, without a path');
     await dialog(page).getByLabel('Address').fill('https://pro.example.org');
     await save.click();
-    await expect(dialog(page).getByRole('alert')).toContainText('This page may only reach servers at workers.dev.');
+    await expect(dialog(page).getByRole('alert')).toContainText('Nothing was published. The Pro server could not be reached.');
     await dialog(page).getByLabel('Address').fill(`${DEPLOYED}/`);
     await dialog(page).getByLabel('Public Key').fill(`1:${'0'.repeat(64)}`);
     await save.click();
@@ -910,20 +879,28 @@ test.describe('setting the server up', () => {
   });
 });
 
-test('the page reaches only GitHub’s API and servers at workers.dev', async ({ page }) => {
+test('the page asks addresses over https only, and runs nothing that isn’t the site’s own', async ({ page }) => {
   await page.goto(ADMIN);
-  await page.route('https://elsewhere.example/**', (route) => route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, body: 'reached' }));
-  await page.route('https://jellyfesh-pro.someone.workers.dev/**', (route) => route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, body: 'reached' }));
+  // A server of the owner's can be at any address, which nobody knows when the site is built (ADR-0058).
+  for (const where of ['https://jellyfesh-pro.someone.workers.dev/**', 'https://pro.example.org/**', 'http://plain.example/**']) {
+    await page.route(where, (route) => route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, body: 'reached' }));
+  }
   const asked = await page.evaluate(async () => {
     const blocked: string[] = [];
-    document.addEventListener('securitypolicyviolation', (event) => blocked.push(`${event.effectiveDirective} ${new URL(event.blockedURI).host}`));
+    document.addEventListener('securitypolicyviolation', (event) => blocked.push(`${event.effectiveDirective} ${event.blockedURI && event.blockedURI !== 'inline' ? new URL(event.blockedURI).host : event.blockedURI}`));
     const ask = (url: string) => fetch(url).then((r) => r.text()).catch(() => 'refused');
-    const answers = [await ask('https://jellyfesh-pro.someone.workers.dev/v1/status'), await ask('https://elsewhere.example/')];
-    // The event comes just after the refusal.
+    const answers = [await ask('https://jellyfesh-pro.someone.workers.dev/v1/status'), await ask('https://pro.example.org/v1/status'), await ask('http://plain.example/')];
+    for (const source of ['https://pro.example.org/a.js', null]) {
+      const script = document.createElement('script');
+      if (source) script.src = source;
+      else script.textContent = 'document.title = "run"';
+      document.head.append(script);
+    }
+    // The events come just after the refusals.
     await new Promise((resolve) => setTimeout(resolve, 200));
-    return { answers, blocked };
+    return { answers, blocked: blocked.sort(), title: document.title };
   });
-  expect(asked).toEqual({ answers: ['reached', 'refused'], blocked: ['connect-src elsewhere.example'] });
+  expect(asked).toEqual({ answers: ['reached', 'reached', 'refused'], blocked: ['connect-src plain.example', 'script-src-elem inline', 'script-src-elem pro.example.org'], title: 'Control Panel · Jellyfesh Pro' });
 });
 
 test('what a device says about itself is shown as text, never as the page’s own', async ({ page }) => {
@@ -940,7 +917,7 @@ test('what a device says about itself is shown as text, never as the page’s ow
   await goTo(page, 'Overview');
   await expect(page.locator('#recent')).toContainText(model);
   await expect(page.locator('#page img')).toHaveCount(0);
-  await expect(page).toHaveTitle('Overview · Pro Codes · Jellyfesh');
+  await expect(page).toHaveTitle('Overview · Control Panel · Jellyfesh Pro');
 });
 
 test.describe('on a phone', () => {
@@ -955,7 +932,7 @@ test.describe('on a phone', () => {
     await fits();
     await signIn(page);
     const bar = page.getByRole('navigation', { name: 'Pages' });
-    for (const name of ['Overview', 'Codes', 'Sessions', 'Activity', 'Server', 'Settings']) {
+    for (const name of ['Overview', 'Codes', 'Accounts', 'Sessions', 'Activity', 'Server', 'Settings']) {
       await bar.getByRole('link', { name, exact: true }).tap();
       await expect(heading(page, name)).toBeVisible();
       await page.waitForLoadState('networkidle');
@@ -979,6 +956,47 @@ test.describe('on a phone', () => {
     await page.getByRole('button', { name: 'Edit Device Limit' }).tap();
     await expect(dialog(page)).toBeInViewport({ ratio: 1 });
   });
+});
+
+test('on a tablet and in a small window nothing reaches over its card, and a device stays on its line', async ({ page }) => {
+  const fake = await fakeGitHub(page);
+  const server = await fakeServer(page, { url: DEPLOYED, github: fake });
+  await sampleAccounts(server, await sample(fake, server, { named: true }));
+  await page.goto(ADMIN);
+  await signIn(page);
+  /** The cards something reaches over, and the page itself. */
+  const over = () => page.evaluate(() => [document.documentElement, ...document.querySelectorAll('.card')].filter((box) => box.scrollWidth > box.clientWidth).map((box) => box.querySelector('h2, table')?.ariaLabel ?? box.querySelector('h2')?.textContent ?? 'a card'));
+  /** On how many lines a text is written. */
+  const lines = (text: Locator) =>
+    text.evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return new Set([...range.getClientRects()].map((line) => Math.round(line.bottom))).size;
+    });
+  const everyWidth = async (name: string) => {
+    for (const width of [721, 768, 900, 1024, 1180]) {
+      await page.setViewportSize({ width, height: 800 });
+      await atRest(page);
+      expect(await over(), `${name}, ${width} px wide`).toEqual([]);
+      const device = row(page, 'Surface Pro 11');
+      if (await device.count()) {
+        expect(await lines(device.getByText('Microsoft Surface Pro 11')), `a device on ${name}, ${width} px wide`).toBe(1);
+        const state = (await device.getByText('Over the Limit').boundingBox())!;
+        const signOut = (await device.getByRole('button', { name: /^Sign Out/ }).boundingBox())!;
+        expect(state.x + state.width, `the state beside Sign Out on ${name}, ${width} px wide`).toBeLessThanOrEqual(signOut.x);
+      }
+    }
+  };
+  for (const name of ['Overview', 'Codes', 'Accounts', 'Sessions', 'Activity', 'Server', 'Settings']) {
+    await goTo(page, name);
+    await page.waitForLoadState('networkidle');
+    await everyWidth(name);
+  }
+  // A code with an account: its sessions say which of the two they signed in with.
+  await goTo(page, 'Codes');
+  await page.getByRole('link', { name: /^Ana Lima/ }).click();
+  await expect(heading(page, 'Code for Ana Lima')).toBeVisible();
+  await everyWidth('a code’s page');
 });
 
 test('with the keyboard and a screen reader: the way past the navigation, dialogs that close with Escape, the focus kept, everything named', async ({ page }) => {
@@ -1008,7 +1026,7 @@ test('with the keyboard and a screen reader: the way past the navigation, dialog
   await page.keyboard.press('Space');
   await expect(page.getByRole('button', { name: '30 Days' })).toBeFocused();
   await expect(page.getByRole('button', { name: '30 Days' })).toHaveAttribute('aria-pressed', 'true');
-  for (const name of ['Overview', 'Codes', 'Sessions', 'Activity', 'Server', 'Settings']) {
+  for (const name of ['Overview', 'Codes', 'Accounts', 'Sessions', 'Activity', 'Server', 'Settings']) {
     await goTo(page, name);
     await page.waitForLoadState('networkidle');
     await everythingIsNamed(page);
