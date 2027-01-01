@@ -246,6 +246,12 @@ select {
   pointer-events: none;
 }
 
+/* The room of the rows that a long list does not draw (src/lib/near.svelte.ts): the browser keeps what shows where it
+   is as things above it change, and this is nothing to keep. */
+.room {
+  overflow-anchor: none;
+}
+
 /* A row that is gone from its list fades where it stood (src/lib/rows.ts). */
 .going {
   position: absolute;

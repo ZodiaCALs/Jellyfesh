@@ -53,11 +53,11 @@
 </script>
 
 <div class="viewport" bind:this={viewport} onscroll={() => (scrollTop = viewport?.scrollTop ?? 0)} role="list" aria-label={label}>
-  <div style:height="{start * rowHeight}px" aria-hidden="true"></div>
+  <div class="room" style:height="{start * rowHeight}px" aria-hidden="true"></div>
   {#each visible as item, i (key(item))}
     <div class="slot" role="listitem" aria-setsize={count} aria-posinset={start + i + 1} style:height="{rowHeight}px">{@render row(item, start + i)}</div>
   {/each}
-  <div style:height="{Math.max(0, count - end) * rowHeight}px" aria-hidden="true"></div>
+  <div class="room" style:height="{Math.max(0, count - end) * rowHeight}px" aria-hidden="true"></div>
 </div>
 
 <style>

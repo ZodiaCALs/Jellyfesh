@@ -41,7 +41,7 @@
 </script>
 
 <div class="rows surface-mist" bind:this={list} use:cascade={'rows'}>
-  {#if near.above}<div aria-hidden="true" style:height="{near.above}px"></div>{/if}
+  {#if near.above}<div class="room" aria-hidden="true" style:height="{near.above}px"></div>{/if}
   {#each shown as item, i (keys[i])}
     <ItemRow
       {plugin}
@@ -52,7 +52,7 @@
       onactivate={() => onactivate(item)}
     />
   {/each}
-  {#if near.below}<div aria-hidden="true" style:height="{near.below}px"></div>{/if}
+  {#if near.below}<div class="room" aria-hidden="true" style:height="{near.below}px"></div>{/if}
 </div>
 
 <style>

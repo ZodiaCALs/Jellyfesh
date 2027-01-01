@@ -103,7 +103,7 @@
 </script>
 
 <div class="rows surface-mist" class:reordering={held !== null} bind:this={list} use:cascade={'rows'} role="list" aria-label={label}>
-  {#if near.above}<div aria-hidden="true" style:height="{near.above}px"></div>{/if}
+  {#if near.above}<div class="room" aria-hidden="true" style:height="{near.above}px"></div>{/if}
   {#each shown as row, i (keys[first + i])}
     {@const index = first + i}
     <div
@@ -146,7 +146,7 @@
       </div>
     </div>
   {/each}
-  {#if near.below}<div aria-hidden="true" style:height="{near.below}px"></div>{/if}
+  {#if near.below}<div class="room" aria-hidden="true" style:height="{near.below}px"></div>{/if}
 </div>
 
 <style>

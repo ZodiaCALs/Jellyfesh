@@ -333,6 +333,8 @@ test('sizes and aligns lyrics from the settings', async () => {
 });
 
 test('stops moving with reduced motion', async () => {
+  // (Now Playing may still be closing.)
+  await settled(page);
   await page.evaluate(() => (globalThis as any).jellyfesh.settings.update((d: any) => (d.reduce_effects = true)));
   try {
     await expect(page.locator('html')).toHaveAttribute('data-motion', 'reduced');
