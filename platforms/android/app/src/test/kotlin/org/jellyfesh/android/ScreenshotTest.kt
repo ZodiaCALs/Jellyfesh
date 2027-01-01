@@ -160,8 +160,10 @@ class ScreenshotTest {
             )
         }
         val options = RoborazziOptions(taskType = RoborazziTaskType.Record)
+        val watch = Watch(Thread.currentThread())
         var taken = 0
         for (shot in shots) {
+            watch.takes(shot.name)
             try {
                 RuntimeEnvironment.setQualifiers(shot.qualifiers)
                 graph.nav.value = shot.nav
@@ -190,8 +192,57 @@ class ScreenshotTest {
                 e.printStackTrace()
             }
         }
+        watch.ends()
         File(out, "README.md").writeText(README)
         assertTrue("no screenshot could be taken", taken > 0)
+    }
+
+    /**
+     * Says how long each picture took, and ends the whole test when one takes longer than [LIMIT_S]: a page that never
+     * comes to rest holds its thread for good, which a test's own time limit cannot end. First it says where that [thread] is.
+     */
+    private class Watch(private val thread: Thread) {
+        private var shot = ""
+        private var since = 0L
+
+        init {
+            kotlin.concurrent.thread(isDaemon = true, name = "screenshot-watch") {
+                while (true) {
+                    Thread.sleep(1_000)
+                    val (name, seconds) = now()
+                    if (name.isEmpty() || seconds < LIMIT_S) continue
+                    repeat(STACKS) { at ->
+                        val stack = thread.stackTrace.joinToString("\n") { "    at $it" }
+                        System.err.println("screenshot $name is not done after ${seconds.toInt()} s (${at + 1} of $STACKS); ${thread.state}:\n$stack")
+                        Thread.sleep(2_000)
+                    }
+                    Runtime.getRuntime().halt(STUCK)
+                }
+            }
+        }
+
+        fun takes(name: String) {
+            ends()
+            synchronized(this) {
+                shot = name
+                since = System.nanoTime()
+            }
+        }
+
+        fun ends() {
+            val (name, seconds) = now()
+            if (name.isNotEmpty()) System.err.println("screenshot $name: %.1f s".format(seconds))
+            synchronized(this) { shot = "" }
+        }
+
+        private fun now(): Pair<String, Double> = synchronized(this) { shot to (System.nanoTime() - since) / 1e9 }
+
+        private companion object {
+            /** A picture takes about two seconds on a machine of CI, the first one some more. */
+            const val LIMIT_S = 120
+            const val STACKS = 6
+            const val STUCK = 3
+        }
     }
 
     /** Lets pictures decode off the main thread, and frames, animations and their results run on it. */
