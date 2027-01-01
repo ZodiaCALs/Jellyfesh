@@ -2,8 +2,58 @@
 
 WinUI 3 (Windows App SDK 2.6.5) in C# on .NET 10 (LTS), over the Rust core through
 the hand-written `Jellyfesh.Ffi` binding ([`ffi.md`](ffi.md)). Windows 10 1809
-or later; Mica on Windows 11. Everything except XAML and WinUI builds and is
-tested on any OS.
+or later. Everything except XAML and WinUI builds and is tested on any OS.
+
+## v0.2.0: the window's own frame, and a look for the whole app
+
+### The window's corners
+
+The panels stand 12 epx from the window's edges with corners of 24, so the window's corners are 36:
+concentric (`Drawing/WindowOutline`; Customize's Corners changes the panels' part). Windows 11 rounds windows
+by 8 and Windows 10 not at all, so the app draws the window's frame (`Platform/RoundFrame`).
+
+* **The window is clear and its content gives it its outline**, as the mini player's is (`Platform/ClearWindow`):
+  a `SystemBackdrop` that draws nothing, blur behind an empty region, and `Root.CornerRadius`, which cuts
+  everything the window shows with smooth edges. `WindowEdge` is its one thin edge.
+* **To Windows it stays a window with a title bar and a sizing frame.** Its style is as it was; `WM_NCCALCSIZE`
+  gives all of it to the content, and `WM_NCHITTEST` says what each point is, so Windows itself moves, sizes, snaps
+  and animates it, shows Snap Layouts over Maximise and opens its menu. `InputNonClientPointerSource` passes that
+  question on only for its Caption regions: `Shell/TitleRegions` gives it the title bar's row and the whole outline
+  (6 epx inside it, along the arcs in steps), and takes out what the content needs there (Back in the window's round
+  corner only in its circle). The Windows App SDK's title bar puts its own regions back at times; then they are set
+  again.
+* **Nothing of Windows' frame may be drawn.** The compositor draws none for it (`DWMNCRP_DISABLED`), or its square
+  shadow shows round the corners; then Windows' themes would, and give the window a region that cuts its upper
+  corners: they are off for it too (`SetWindowTheme`).
+* **The buttons are the app's** (`Views/CaptionButtons`): round, in the title bar's row, with Windows' names, the
+  red of Windows' Close under the pointer, and each takes the pointer up to the window's edge. They are no Tab stops, as
+  Windows' are not. The mouse comes as a pointer (`WM_NCPOINTER…`) where WinUI has asked for that and as
+  `WM_NCMOUSEMOVE` too; `WM_NCMOUSELEAVE` comes while the pointer is still on a button, so the frame looks where it is.
+  A double click on the title bar arrives as two single ones: the frame counts them.
+* **The shadow** (`Platform/WindowShadow`, drawn by `Drawing/WindowShade`) is four windows of its own around the
+  window, which no click meets. It comes once the window stands: Windows moves a window into its place for a moment.
+* **Sizing.** Windows gives the window its size at once and the content is drawn a frame or more later. Under the
+  content the window's own surface therefore has the sky's colour in the new outline (`Platform/WindowGround`), and
+  while a person sizes it the window is cut to that outline (`SetWindowRgn`), or a window that gets smaller would cut
+  the content square.
+* **Square** while it is maximised or snapped (`IsWindowArranged`), as every window.
+* **High contrast**, or a window the compositor does not blend, has Windows' own frame and buttons.
+* A dialog's scrim is a popup over all of the window, its clear corners too: `th:WindowCorners.Follow` cuts it.
+* **Desktop Lyrics** is a clear window too, a sheet of glass with the panels' corners (`Shell/DesktopLyricsWindow`),
+  sized by its edges as the mini player. Locked it is a layered window, and its corners stay clear. **The start-up
+  error window** has the main window's frame, or Windows' where that cannot be made.
+* The smoke test (`Shell/SmokeWindow`) asks Windows what each kind of point is, moves and sizes the window by every side
+  and corner, maximises, snaps and minimises it, points at its buttons, opens its menus, turns high contrast on and off,
+  and pictures the corners four times as large and the frames of a quick sizing.
+
+### Customize's Corners, Text Size and Density
+
+`Theming/LookResources` has the radii, type sizes and row heights as the application's resources (`JfRadiusLg`,
+`JfType13`, `JfRowHeight`), and XAML names them with `{ThemeResource …}`, never with a number or `{th:Token}`
+(`ShapesAndXamlTests` looks). WinUI looks a theme resource up again when an element's theme changes and when it comes
+into a window, so for another look the values are written and the window's theme is changed and changed back, which shows
+nothing. What is made in code takes a style (`JfCoverFrameStyle`, …); what is worked out in code (Now Playing's stage, the
+cover grid, the top bar's fit, the lyrics) follows `AppViewModel.Look`. Circles and capsules stay what they are.
 
 ## v0.1.2: one shape for every button, lyrics that stay still, and new parts
 
@@ -83,10 +133,8 @@ tested on any OS.
   a few more copies of the block, each in one step of the colour, whose clips slide together), and the
   lines fade out over 24 % of the pane at its top and bottom instead of 12 %. The lyrics bar, the mini player
   and Desktop Lyrics follow it for the word's edge. `LyricsLook` has the three rules.
-* **Desktop Lyrics' window** can be sized and has no title bar: Windows would keep the upper edge of its frame in
-  sight, a strip without glass (`Platform/TopFrame` gives it to the content). Its content has the app's
-  `RequestedTheme`, as every window beside the app's needs one: the lines have the app's colours, and the glass
-  is Windows' light or dark otherwise.
+* **Desktop Lyrics' window** has the app's `RequestedTheme`, as every window beside the app's needs one: the lines
+  have the app's colours, and the glass is Windows' light or dark otherwise.
 * **The next song's lyrics** may come up to a minute after it has begun (ADR-0053). Until the slice has
   the song's `uid` the pane is empty (`LyricsPresenter.IsWaiting`): the last song's lines are gone, and
   "No Lyrics" shows only once it is known.
@@ -103,10 +151,10 @@ tested on any OS.
 
 * **`ViewModels/ShellLayout`** says where the places are: the phone's tabs under 761 epx, else what
   Settings › Appearance › Layout › Navigation says, tried like every look. `MainWindow.ApplyLayout` follows.
-* **The title bar is the app's own element** (`SetTitleBar`): WinUI makes it the window's caption, so
-  what takes the pointer in it is told to `InputNonClientPointerSource` as passthrough regions
-  (`Shell/TitleRegions`), again after every layout that moves one, and no longer once the window closes.
-* **The top bar** (`Views/TopBar`) stands in the title bar's row, short of Windows' caption buttons. What
+* **The title bar is the app's own element**: what takes the pointer in it is told to
+  `InputNonClientPointerSource` (`Shell/TitleRegions`; "The window's corners", above), again after every
+  layout that moves one, and no longer once the window closes.
+* **The top bar** (`Views/TopBar`) stands in the title bar's row, short of the window's buttons. What
   fits is `Drawing/TopBarFit`'s: the field gives up width first, then the names fold away, all at once,
   then the icons and their targets get smaller. With the caption buttons beside it the names need a window
   of about 1,450 epx in English. Back (dimmed when there is no page to go back to) and Refresh are in it.
@@ -579,9 +627,9 @@ or the player bar, Now Playing, notices, keys, what opens by itself),
 sign-in), `Controls/` (seek bar, lyric line, play/pause and level glyphs,
 album tile, track number cell, theme previews, composition motion helpers,
 QR code),
-`Theming/` (theme brushes from the core's Theme slice, `{th:Token}`, Mica and
-the glass fallbacks), `Platform/` (System Media Transport Controls, taskbar
-buttons, window and shortcut icons, pickers, device notifications),
+`Theming/` (theme brushes from the core's Theme slice, the look's measures,
+`{th:Token}` and the glass fallbacks), `Platform/` (the window's frame, System Media
+Transport Controls, taskbar buttons, window and shortcut icons, pickers, device notifications),
 `Styles/Controls.xaml` (control style D, the only place control shapes live),
 `Styles/Templates.xaml` (row and tile templates), `Strings/<lang>/Resources.resw`.
 
@@ -750,7 +798,7 @@ later start through the single-instance redirect. Other safety nets:
   instead (`WindowsAppSdkUndockedRegFreeWinRTInitialize` is off), so a runtime
   that cannot load is reported rather than ending the process before any of
   Jellyfesh's code runs.
-* Optional Windows parts (the title bar, Mica, the window and taskbar icons,
+* Optional Windows parts (the title bar, the window and taskbar icons,
   the taskbar buttons, the system media controls, audio device notifications,
   the caption buttons' colours) are each guarded: one that fails on a PC is
   logged once and the window opens without it.
@@ -930,8 +978,8 @@ pwsh platforms/windows/scripts/smoke-test.ps1
   plugin); no URL is ever loaded by the app itself.
 * **Look.** Colours come from the core's Theme slice into shared brushes
   (Misty PLT-03), crossfaded over 600 ms on a new hue; sizes from the
-  generated tokens through `{th:Token}`. Mica on Windows 11, the solid field
-  elsewhere; glass (in-app acrylic tinted Clear, Mist or Veil, its tint
+  generated tokens through the look's resources and `{th:Token}`. The field covers
+  the window; glass (in-app acrylic tinted Clear, Mist or Veil, its tint
   opacity set by the Transparency setting) turns into solid Cloud when
   transparency is off, in Battery Saver, high contrast, with Reduce motion and
   transparency or at a Transparency of 0 %. Now Playing has both styles: the
@@ -992,7 +1040,7 @@ checked against the WinUI metadata and the compiled view models (element
 types, properties, attached properties, events and their handlers, enum
 values, resource keys, `x:Bind` paths and two-way types, content models).
 The XAML compiler itself, MRT Core resource loading, and everything at run
-time (Mica, SMTC, taskbar buttons, icons, NativeAOT spike S8) first run on
+time (the window's frame, SMTC, taskbar buttons, icons, NativeAOT spike S8) first run on
 Windows in CI.
 
 Every project targets .NET 10 (LTS, ADR-0007); .NET 8 reached end of support
