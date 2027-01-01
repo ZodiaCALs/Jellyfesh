@@ -130,13 +130,6 @@ public sealed partial class SettingsViewModel : PageViewModel
     private static readonly TimeSpan EchoGuard = TimeSpan.FromMilliseconds(700);
 
     private bool _syncing;
-
-    /// <summary>
-    /// The Preset menu is changing its own selection (<see cref="UpdatePresetChoice"/>), so the
-    /// change applies no preset. Its own flag: the menu is refreshed after the presets load, which
-    /// without a UI thread (tests) can run beside other edits that <see cref="_syncing"/> would drop.
-    /// </summary>
-    private bool _choosingPreset;
     private long _lastAudioEditMs = long.MinValue / 2;
     private long _lastLookEditMs = long.MinValue / 2;
     private IReadOnlyList<EqPreset> _eqPresets = [];
@@ -440,16 +433,13 @@ public sealed partial class SettingsViewModel : PageViewModel
             var presets = await S.QueryAsync(c => c.EqPresets());
             if (presets.IsOk && presets.Value!.Count > 0)
             {
-                // The menu first, then the presets UpdatePresetChoice waits for: without a UI thread
-                // (in tests) a slice change can run it meanwhile, and it must not read a menu still
-                // being filled.
+                _eqPresets = presets.Value!;
                 Presets.Clear();
-                foreach (var preset in presets.Value!)
+                foreach (var preset in _eqPresets)
                 {
                     Presets.Add(EqPresetChoice.For(preset, S.L));
                 }
 
-                Volatile.Write(ref _eqPresets, presets.Value!);
                 UpdatePresetChoice();
             }
         }
@@ -693,7 +683,7 @@ public sealed partial class SettingsViewModel : PageViewModel
     /// </summary>
     partial void OnSelectedPresetChanged(EqPresetChoice? value)
     {
-        if (!_syncing && !_choosingPreset && value?.Settings is { } preset)
+        if (!_syncing && value?.Settings is { } preset)
         {
             ApplyEq(preset);
         }
@@ -944,7 +934,7 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     /// <summary>
     /// The Preset menu follows the bands: the core's preset whose gains they have, else Custom, which
-    /// is listed only then. Never called while the menu changes its own selection.
+    /// is listed only then. The menu's own selection, changed here, applies no preset.
     /// </summary>
     private void UpdatePresetChoice()
     {
@@ -955,7 +945,8 @@ public sealed partial class SettingsViewModel : PageViewModel
 
         var current = CurrentEq();
         var match = Presets.FirstOrDefault(p => p.Settings is { } s && current.SameGains(s));
-        _choosingPreset = true;
+        var syncing = _syncing;
+        _syncing = true;
         try
         {
             if (match is not null)
@@ -979,7 +970,7 @@ public sealed partial class SettingsViewModel : PageViewModel
         }
         finally
         {
-            _choosingPreset = false;
+            _syncing = syncing;
         }
     }
 

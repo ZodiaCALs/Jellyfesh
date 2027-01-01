@@ -79,12 +79,17 @@ internal sealed class FakePlatform : IShellPlatform
     }
 }
 
-/// <summary>An AppViewModel over a FakeCore, with a dispatcher, clock and timer the test drives.</summary>
+/// <summary>
+/// An AppViewModel over a FakeCore, with a dispatcher, clock and timer the test drives. All of it runs on the test's own
+/// thread, as it runs on the UI thread in the app: queries are answered where they are asked, and the slices' changes
+/// come when the test runs <see cref="Ui"/>.
+/// </summary>
 internal sealed class AppHarness : IDisposable
 {
-    public AppHarness(ILocalizer? localizer = null)
+    public AppHarness(ILocalizer? localizer = null, DevicePreferences? device = null)
     {
-        App = new AppViewModel(Core, Ui, localizer ?? KeyLocalizer.Instance, Platform, PortDrawingTime.Instance, Clock, Timer);
+        App = new AppViewModel(Core, Ui, localizer ?? KeyLocalizer.Instance, Platform, PortDrawingTime.Instance, Clock, Timer, device: device);
+        App.Services.Background = new HereScheduler();
     }
 
     public FakeCore Core { get; } = new();
@@ -123,3 +128,13 @@ internal sealed class AppHarness : IDisposable
     {
     }
 }
+
+    /// <summary>Runs a task at once, on the thread that starts it.</summary>
+    private sealed class HereScheduler : TaskScheduler
+    {
+        protected override void QueueTask(Task task) => TryExecuteTask(task);
+
+        protected override bool TryExecuteTaskInline(Task task, bool taskWasPreviouslyQueued) => TryExecuteTask(task);
+
+        protected override IEnumerable<Task> GetScheduledTasks() => [];
+    }

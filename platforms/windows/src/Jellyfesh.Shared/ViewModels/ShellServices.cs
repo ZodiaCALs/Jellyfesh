@@ -63,6 +63,12 @@ public sealed class ShellServices
     private const int MaxFailureHandlers = 64;
     private readonly HashSet<ulong> _handled = [];
     private readonly Dictionary<ulong, Action<string>> _onFailed = [];
+    /// <summary>
+    /// Where queries run: the thread pool. The portable tests, which have no UI thread for an answer to come back
+    /// to, ask on their own thread, so that nothing of a view model runs beside the test (AppHarness).
+    /// </summary>
+    internal TaskScheduler Background { get; set; } = TaskScheduler.Default;
+
 
     public ulong Send(CoreCommand command) => Hub.Send(command);
 
@@ -117,7 +123,7 @@ public sealed class ShellServices
     {
         try
         {
-            var value = await Task.Run(() => query(Core));
+            var value = await Task.Factory.StartNew(() => query(Core), CancellationToken.None, TaskCreationOptions.DenyChildAttach, Background);
             return QueryResult<T>.Ok(value);
         }
         catch (CoreQueryException e) when (e.IsNotYetAvailable)
