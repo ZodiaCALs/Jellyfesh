@@ -48,7 +48,8 @@ run. An empty list (a build without on-device recognition) has no heading either
    Sorting's groups are. The size format is the one file sizes have.
 5. **Recommended for this device** as a quiet label.
 6. On the right, by `state`, the words as today: **Download**; "Downloading… 35%" and
-   **Cancel**; "Ready" and **Delete…**; the message and **Download**. With `kept_bytes`,
+   **Cancel**; "Ready" and **Delete…**; the message and **Download**. The core says the message
+   in the language the app told it (`set_language`). With `kept_bytes`,
    "Stopped at 40%" (`kept_bytes` of `bytes`), **Download** and **Delete…**. With `next`,
    "Used when it is ready" beside it.
 
