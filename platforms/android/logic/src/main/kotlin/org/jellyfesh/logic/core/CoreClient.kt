@@ -39,6 +39,9 @@ interface CoreClient {
     fun favorites(offset: Int, limit: Int): List<TrackRow>
     fun isFavorite(track: TrackRef): Boolean
 
+    /** Which of [tracks] are favourites, in their order: a page of rows asks once, not each row as it appears. */
+    fun favoritesAmong(tracks: List<TrackRef>): List<Boolean>
+
     /** A cached JPEG of the artwork with this hash at about [sizePx] (64 to 1024), or null. */
     fun artworkThumbnail(hash: String, sizePx: Int): String?
     fun queueWindow(offset: Int, limit: Int): List<QueueItem>
@@ -76,6 +79,12 @@ interface CoreClient {
      * when it is cached, else null while the core fetches it ([CoreEvent.Artwork] follows).
      */
     fun sourceArtwork(url: String, sizePx: Int): String?
+
+    /**
+     * Takes back a [sourceArtwork] request that still waits its turn: a cover that was scrolled past. True: it is
+     * not fetched, and no [CoreEvent.Artwork] comes for it. False: it is on its way or done, and its event comes.
+     */
+    fun forgetSourceArtwork(url: String, sizePx: Int): Boolean
 
     /** Reports what the store says about Jellyfesh Pro, after the store glue verified it. */
     fun setStoreEntitlement(entitlement: StoreEntitlement)

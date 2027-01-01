@@ -720,7 +720,7 @@ private fun rememberSongHeart(state: CoreState, track: PlayerTrack?): SongHeart?
     val now = track?.local ?: return null
     val ref = now.track
     val graph = LocalGraph.current
-    val favourite by rememberQuery(now.uid, state.libraryRevision) { it.isFavorite(ref) }
+    val favourite by rememberQuery(now.uid, state.library.favorites) { it.isFavorite(ref) }
     val on = (favourite as? org.jellyfesh.android.QueryResult.Ok)?.value ?: false
     val last = remember { arrayOfNulls<SongHeart>(1) }
     return remember(now.uid, on) {

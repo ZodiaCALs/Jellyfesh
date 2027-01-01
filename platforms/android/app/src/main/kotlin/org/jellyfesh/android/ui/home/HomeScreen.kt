@@ -83,21 +83,22 @@ fun HomeScreen(state: CoreState) {
     val graph = LocalGraph.current
     val nav = LocalNav.current
     val actions = rememberTrackActions()
-    val revision = state.libraryRevision
+    // A song played reads its own two lists again, and nothing else here.
+    val library = state.library
     // Home's layout (ADR-0050): shelves and lists, or columns of small rows, which a wide window has room
     // for more of.
     val compact = state.settings.homeLayout == HomeLayout.Compact
     val shelf = if (compact) CompactGrid.ENTRIES_MAX else SHELF_ALBUMS
     val list = if (compact) CompactGrid.ENTRIES_MAX else RECENT_ROWS
-    val stats by rememberPageQuery("stats", revision) { it.stats() }
-    val added by rememberPageQuery("added", revision, shelf) { it.albumsSorted(AlbumSort.Added, true, 0, shelf) }
-    val played by rememberPageQuery("played", revision, list) { it.recentlyPlayed(list) }
-    val most by rememberPageQuery("most", revision, list) { it.mostPlayed(list) }
+    val stats by rememberPageQuery("stats", library.songs) { it.stats() }
+    val added by rememberPageQuery("added", library.songs, shelf) { it.albumsSorted(AlbumSort.Added, true, 0, shelf) }
+    val played by rememberPageQuery("played", library.played, list) { it.recentlyPlayed(list) }
+    val most by rememberPageQuery("most", library.played, list) { it.mostPlayed(list) }
     // Home's sections in the look's order (ADR-0020); Luminous's while not customized.
     val look = Jf.look
     val sections = look.home
     val summaryUnderTitle = LookPlaces.summaryUnderTitle(look)
-    val favourites by rememberPageQuery("favourites", revision, HomeSection.Favourites in sections, list) {
+    val favourites by rememberPageQuery("favourites", library.rows, HomeSection.Favourites in sections, list) {
         if (HomeSection.Favourites in sections) it.favorites(0, list) else emptyList()
     }
     val listState = rememberLazyListState()

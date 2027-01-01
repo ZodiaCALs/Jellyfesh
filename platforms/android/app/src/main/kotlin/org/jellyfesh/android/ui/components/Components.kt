@@ -74,6 +74,7 @@ import org.jellyfesh.android.R
 import org.jellyfesh.android.images.ArtKey
 import org.jellyfesh.android.images.rememberArtwork
 import org.jellyfesh.android.ui.LocalPointerCanHover
+import org.jellyfesh.android.ui.LocalRowWidthDp
 import org.jellyfesh.android.ui.LocalWindowWidthDp
 import org.jellyfesh.android.ui.data.LocalGraph
 import org.jellyfesh.android.ui.motion.LocalFlights
@@ -231,11 +232,11 @@ fun TrackRow(
     val menuLabel = stringResource(R.string.a11y_show_menu)
     val haptics = LocalHapticFeedback.current
     val interaction = remember { MutableInteractionSource() }
-    val hovered by interaction.collectIsHoveredAsState()
-    val focused by interaction.collectIsFocusedAsState()
-    val showPlay = enabled && !playing && (hovered || focused)
     val windowWidth = LocalWindowWidthDp.current
     val canHover = LocalPointerCanHover.current
+    // Under a finger alone there is nothing to follow, and a row of a long list follows nothing for it.
+    val pointed = (canHover || LocalInputModeManager.current.inputMode == InputMode.Keyboard) && pointedAt(interaction)
+    val showPlay = enabled && !playing && pointed
     // What the window decides (the length, the links); the row's own width decides the album's column.
     val base = SongRows.layout(0f, windowWidth, canHover, hasAlbum = false)
     Row(
@@ -245,7 +246,7 @@ fun TrackRow(
             // 52 dp as on the Mac, at the look's density (never under the 48 dp touch target).
             .heightIn(min = maxOf(spaced(Tokens.Player.rowHeight.dp), 48.dp))
             .then(if (playing) Modifier.padding(horizontal = 6.dp).background(colors.accentSoft, rounded(Tokens.Radius.rMd.dp)) else Modifier)
-            .onSecondaryClick(onMenu)
+            .then(if (canHover) Modifier.onSecondaryClick(onMenu) else Modifier)
             .combinedClickable(
                 interaction,
                 indication = LocalIndication.current,
@@ -296,7 +297,11 @@ fun TrackRow(
             playing -> colors.accentText
             else -> colors.ink90
         }
-        if (names != null && names.album != null && base.length) {
+        val rowWidth = LocalRowWidthDp.current
+        if (names != null && names.album != null && base.length && rowWidth > 0f) {
+            // The page knows how wide its rows are, so none of them is measured for it.
+            Box(Modifier.weight(1f)) { SongLines(title, titleColor, names, SongRows.layout(rowWidth, windowWidth, canHover, hasAlbum = true), missing) }
+        } else if (names != null && names.album != null && base.length) {
             // Wide enough for the album's own column? The row's width is the text's and the rest's.
             BoxWithConstraints(Modifier.weight(1f)) {
                 val rest = TrackRowRest + (if (number != null) 28.dp + 12.dp else if (showArt) RowArt + 12.dp else 0.dp)
@@ -330,8 +335,58 @@ fun TrackRow(
     }
 }
 
+/** Whether a pointer is over what [interaction] is of, or the focus on it. */
+@Composable
+private fun pointedAt(interaction: MutableInteractionSource): Boolean {
+    val hovered by interaction.collectIsHoveredAsState()
+    val focused by interaction.collectIsFocusedAsState()
+    return hovered || focused
+}
+
 /** A track row's artwork: 40 dp, as on the Mac. */
 private val RowArt = 40.dp
+
+/** A row of a long list while its page is read: its place, as high as the row will be, with a quiet tile and two lines. */
+@Composable
+fun TrackRowWaiting(modifier: Modifier = Modifier) {
+    val fill = Jf.colors.ink06
+    val tile = rounded(Tokens.Artwork.radiusList.dp)
+    Row(
+        modifier.fillMaxWidth().heightIn(min = maxOf(spaced(Tokens.Player.rowHeight.dp), 48.dp)).padding(horizontal = 16.dp, vertical = spaced(4.dp)),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(Modifier.size(RowArt).background(fill, tile))
+        // As high as the row's two lines, whatever the size of the text, and as its buttons.
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            WaitingLine(JfType.listTitle, 0.5f, fill)
+            WaitingLine(JfType.listSecondary, 0.3f, fill)
+        }
+        Spacer(Modifier.height(TouchTarget))
+    }
+}
+
+/** A cover of a long list while its page is read ([TrackRowWaiting]). */
+@Composable
+fun AlbumCardWaiting(modifier: Modifier = Modifier) {
+    val fill = Jf.colors.ink06
+    Column(modifier.padding(4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(1f).background(fill, rounded(Tokens.Artwork.radiusGrid.dp)))
+        Column(Modifier.padding(horizontal = 2.dp)) {
+            WaitingLine(JfType.listTitle, 0.7f, fill)
+            WaitingLine(JfType.listSecondary, 0.5f, fill)
+        }
+    }
+}
+
+/** A line of text that is not there yet: as high as one of [style], and [share] of the width. */
+@Composable
+private fun WaitingLine(style: TextStyle, share: Float, fill: Color) {
+    val height = with(LocalDensity.current) { style.lineHeight.toDp() }
+    Box(Modifier.fillMaxWidth().height(height), contentAlignment = Alignment.CenterStart) {
+        Box(Modifier.fillMaxWidth(share).height(height / 2).background(fill, CircleShape))
+    }
+}
 
 /** What a song row's text shares its width with, besides the artwork: the sides, the gaps and the trailing columns. */
 private val TrackRowRest = 16.dp + 16.dp + 12.dp + SongRows.HEART_DP.dp + SongRows.LENGTH_DP.dp + TouchTarget + (2 * SongRows.TRAILING_GAP_DP).dp
@@ -733,7 +788,8 @@ fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> 
         blur = false,
         raised = true,
     ) {
-        CompositionLocalProvider(LocalGround provides Ground.Card) {
+        // Narrower than the page: its rows measure themselves.
+        CompositionLocalProvider(LocalGround provides Ground.Card, LocalRowWidthDp provides 0f) {
             Column(Modifier.fillMaxWidth().clip(shape).padding(vertical = 4.dp), content = content)
         }
     }

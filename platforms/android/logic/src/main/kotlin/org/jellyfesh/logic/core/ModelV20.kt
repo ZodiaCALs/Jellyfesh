@@ -44,4 +44,24 @@ data class LibraryRevisions(
     val favorites: Long,
     /** Play and skip counts. */
     val plays: Long,
-)
+) {
+    // The newest change of what a list shows: it is read again when that moves, and not for what it does not show. A
+    // song that was played changes the counts alone.
+
+    /** Songs with their hearts: Songs, Favourites, an album's songs. */
+    val rows: Long get() = maxOf(songs, favorites)
+
+    /** The playlists with their names, lengths and covers. */
+    val lists: Long get() = maxOf(playlists, songs)
+
+    /** A playlist's songs with their hearts. */
+    val entries: Long get() = maxOf(playlists, rows)
+
+    /** Recently Played and Most Played, and a list sorted by them. */
+    val played: Long get() = maxOf(plays, rows)
+
+    companion object {
+        /** All of it is as [revision] has it: where the core does not say more. */
+        fun at(revision: Long) = LibraryRevisions(revision, revision, revision, revision, revision)
+    }
+}

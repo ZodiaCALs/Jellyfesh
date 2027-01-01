@@ -294,7 +294,7 @@ private fun MainUi(graph: AppGraph, state: CoreState, overlays: Overlays) {
     CompositionLocalProvider(
         LocalNav provides nav,
         LocalPlaybackRunning provides (PlayerModel.isPlaying(state.playback.status) && !PlayerModel.isRemote(state)),
-        LocalLibraryRevision provides state.libraryRevision,
+        LocalLibraryRevision provides state.library.favorites,
         LocalFocusReturns provides returns,
         LocalTouchExploration provides touchExploration,
         LocalSearchQuery provides searchQuery,
@@ -358,6 +358,11 @@ private fun MainUi(graph: AppGraph, state: CoreState, overlays: Overlays) {
                                     LocalChromePadding provides PaddingValues(bottom = foot),
                                     LocalWindowWidthDp provides windowWidth,
                                     LocalPlacesAt provides places,
+                                    LocalRowWidthDp provides windowWidth - (if (wideLayout) pageInset(windowWidth).value * 2 else 0f) - when (places) {
+                                        PlacesAt.Sidebar -> SidebarWidth.value
+                                        PlacesAt.Rail -> RailWidth.value
+                                        PlacesAt.TopBar, PlacesAt.Tabs -> 0f
+                                    },
                                 ) {
                                     Pages(
                                         navState,

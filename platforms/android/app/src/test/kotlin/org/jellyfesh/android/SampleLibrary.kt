@@ -198,6 +198,7 @@ internal class SampleLibrary(media: File, private val now: () -> Long) : CoreCli
     override fun exportPlaylist(id: Long, path: String) = Unit
     override fun favorites(offset: Int, limit: Int): List<TrackRow> = rows.filter { it.favorite }.drop(offset).take(limit)
     override fun isFavorite(track: TrackRef): Boolean = track in favourites
+    override fun favoritesAmong(tracks: List<TrackRef>): List<Boolean> = tracks.map(::isFavorite)
     override fun artworkThumbnail(hash: String, sizePx: Int): String? = hash.removePrefix("cover-").toLongOrNull()?.let { covers[it] }
     override fun queueWindow(offset: Int, limit: Int): List<QueueItem> = upNext.drop(offset).take(limit)
     override fun history(): List<HistoryEntry> = emptyList()
@@ -210,6 +211,7 @@ internal class SampleLibrary(media: File, private val now: () -> Long) : CoreCli
     override fun proxyAddressOk(address: String): Boolean = ':' in address
     override fun localizedSettingsSchema(plugin: String, language: String): String? = null
     override fun sourceArtwork(url: String, sizePx: Int): String? = null
+    override fun forgetSourceArtwork(url: String, sizePx: Int): Boolean = false
     override fun setStoreEntitlement(entitlement: StoreEntitlement) = Unit
     override fun outputDevices(): List<DeviceInfo> = emptyList()
     override fun eqPresets(): List<EqPreset> = emptyList()

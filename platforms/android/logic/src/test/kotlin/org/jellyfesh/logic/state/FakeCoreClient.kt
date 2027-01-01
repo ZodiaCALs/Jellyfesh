@@ -69,6 +69,7 @@ class FakeCoreClient(private var snapshot: CoreSnapshot) : CoreClient {
     override fun exportPlaylist(id: Long, path: String) = Unit
     override fun favorites(offset: Int, limit: Int): List<TrackRow> = emptyList()
     override fun isFavorite(track: TrackRef): Boolean = false
+    override fun favoritesAmong(tracks: List<TrackRef>): List<Boolean> = tracks.map { false }
     override fun artworkThumbnail(hash: String, sizePx: Int): String? = null
     override fun queueWindow(offset: Int, limit: Int): List<QueueItem> = emptyList()
     override fun history(): List<HistoryEntry> = emptyList()
@@ -98,6 +99,7 @@ class FakeCoreClient(private var snapshot: CoreSnapshot) : CoreClient {
 
     override fun localizedSettingsSchema(plugin: String, language: String): String? = schemas[plugin to language]
     override fun sourceArtwork(url: String, sizePx: Int): String? = covers[url]
+    override fun forgetSourceArtwork(url: String, sizePx: Int): Boolean = false
     override fun setStoreEntitlement(entitlement: StoreEntitlement) {
         entitlements += entitlement
     }

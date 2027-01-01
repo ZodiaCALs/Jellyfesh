@@ -1540,7 +1540,7 @@ private fun LazyListScope.musicFolders(state: CoreState) {
         val graph = LocalGraph.current
         val overlays = LocalOverlays.current
         val access = rememberLibraryAccess()
-        val roots by rememberQuery(state.libraryRevision) { it.roots() }
+        val roots by rememberQuery(state.library.songs) { it.roots() }
         val removeBody = stringResource(R.string.folder_remove_body)
         val removeAsk = stringResource(R.string.action_remove_folder_ask)
         val removeLabel = stringResource(R.string.action_remove_folder)

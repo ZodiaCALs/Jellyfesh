@@ -154,7 +154,7 @@ fun SearchScreen(state: CoreState) {
         onSent = { search = SearchModel.refreshing(search, it) },
         reload = { libraryReads++ },
     )
-    LaunchedEffect(query, state.libraryRevision, libraryReads) {
+    LaunchedEffect(query, state.library.songs, libraryReads) {
         if (query.isBlank()) return@LaunchedEffect
         delay(SearchModel.DEBOUNCE_MS)
         val q = query

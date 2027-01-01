@@ -33,9 +33,12 @@ fun JfText(
     BasicText(
         text = text,
         modifier = modifier,
-        style = style.copy(color = color, textAlign = textAlign ?: style.textAlign, fontFamily = family),
+        // Most text has its style as it is: a list makes no new one for each of its rows.
+        style = if (family == style.fontFamily && textAlign == null) style else style.copy(textAlign = textAlign ?: style.textAlign, fontFamily = family),
         maxLines = maxLines,
         overflow = overflow,
+        // The colour is the drawing's alone: another one lays nothing out again.
+        color = { color },
     )
 }
 

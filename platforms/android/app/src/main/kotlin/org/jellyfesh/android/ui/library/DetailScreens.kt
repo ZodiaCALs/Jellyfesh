@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -76,6 +77,7 @@ import org.jellyfesh.android.ui.components.PullToRefresh
 import org.jellyfesh.android.ui.components.rememberPageRefresh
 import org.jellyfesh.logic.core.RefreshPage
 import org.jellyfesh.android.ui.components.TrackRow
+import org.jellyfesh.android.ui.components.TrackRowWaiting
 import org.jellyfesh.android.ui.data.LocalGraph
 import org.jellyfesh.android.ui.data.rememberPagedSource
 import org.jellyfesh.android.ui.data.rememberPageQuery
@@ -233,7 +235,7 @@ fun AlbumScreen(id: Long, title: String, state: CoreState) {
     var reloads by remember(id) { mutableIntStateOf(0) }
     val refresh = rememberPageRefresh({ RefreshPage.Album(id) }, reload = { reloads++ })
     val refreshAction = SheetAction(stringResource(R.string.action_refresh), R.drawable.ic_refresh) { refresh.refresh() }
-    val tracks by rememberPageQuery("tracks", id, state.libraryRevision, reloads) { it.albumTracks(id) }
+    val tracks by rememberPageQuery("tracks", id, state.library.songs, reloads) { it.albumTracks(id) }
     val listState = rememberLazyListState()
     val headerGone by remember { derivedStateOf { listState.firstVisibleItemIndex > 1 } }
     val playing = state.nowPlaying?.track
@@ -342,7 +344,7 @@ fun ArtistScreen(id: Long, name: String, state: CoreState) {
     var reloads by remember(id) { mutableIntStateOf(0) }
     val refresh = rememberPageRefresh({ RefreshPage.Artist(id) }, reload = { reloads++ })
     val refreshAction = SheetAction(stringResource(R.string.action_refresh), R.drawable.ic_refresh) { refresh.refresh() }
-    val albums by rememberPageQuery("albums", id, state.libraryRevision, reloads) { it.artistAlbums(id) }
+    val albums by rememberPageQuery("albums", id, state.library.songs, reloads) { it.artistAlbums(id) }
     val cellPx = with(LocalDensity.current) { 180.dp.roundToPx() }
     val first = rememberCascade(albums is QueryResult.Ok)
     Box(Modifier.fillMaxSize()) {
@@ -416,9 +418,11 @@ fun PlaylistScreen(id: Long, name: String, state: CoreState) {
     var reloads by remember(id) { mutableIntStateOf(0) }
     val refresh = rememberPageRefresh({ RefreshPage.Playlist(id) }, reload = { reloads++ })
     val refreshAction = SheetAction(stringResource(R.string.action_refresh), R.drawable.ic_refresh) { refresh.refresh() }
-    val summary by rememberPageQuery("playlist", id, state.libraryRevision, reloads) { it.playlist(id) }
+    val summary by rememberPageQuery("playlist", id, state.library.entries, reloads) { it.playlist(id) }
     val listState = rememberLazyListState()
-    val entries = rememberPagedSource(listState, state.libraryRevision, id, rowOffset = 3) { core, offset, limit -> core.playlistEntries(id, offset, limit) }
+    val entries = rememberPagedSource(listState, state.library.entries, id, rowOffset = 3, total = { it.playlist(id)?.entryCount ?: 0 }) { core, offset, limit ->
+        core.playlistEntries(id, offset, limit).map { PlaylistSong(it.entryId, SongItem.of(it.row)) }
+    }
     val headerGone by remember { derivedStateOf { listState.firstVisibleItemIndex > 1 } }
     val playing = state.nowPlaying?.track
     val current = (summary as? QueryResult.Ok)?.value
@@ -471,16 +475,22 @@ fun PlaylistScreen(id: Long, name: String, state: CoreState) {
                 }
                 pagedStates(entries, R.drawable.ic_playlist, R.string.playlist_empty, R.string.playlist_empty_body)
                 val count = entries.count
-                items(count, key = { i -> entries[PlaylistReorder.rowAt(i, shownPending)]?.entryId ?: "pending-$i" }) { i ->
+                items(
+                    count,
+                    key = { i -> entries.key(PlaylistReorder.rowAt(i, shownPending)) { it.entryId } },
+                    contentType = { i -> if (entries[PlaylistReorder.rowAt(i, shownPending)] == null) null else "song" },
+                ) { i ->
                     val entry = entries[PlaylistReorder.rowAt(i, shownPending)]
-                    if (entry != null) {
-                        val row = entry.row
-                        val subtitle = Labels.artistAlbum(row.artist, row.album)
+                    if (entry == null) {
+                        TrackRowWaiting()
+                    } else {
+                        val song = entry.song
+                        val target = song.target
                         val dragging = drag?.entryId == entry.entryId
                         // The song menu with Remove from Playlist: More, a long press or a right-click.
                         val menu = {
                             actions.showFor(
-                                TrackTarget.ofRow(row, subtitle),
+                                target,
                                 extra = listOf(
                                     SheetAction(removeLabel, R.drawable.ic_close, destructive = true) {
                                         graph.send(Command.RemoveFromPlaylist(id, listOf(entry.entryId)))
@@ -489,16 +499,16 @@ fun PlaylistScreen(id: Long, name: String, state: CoreState) {
                             )
                         }
                         TrackRow(
-                            title = row.title,
-                            subtitle = subtitle,
-                            art = ArtKey.ofHash(row.artworkHash) ?: ArtKey.of(row.artwork),
-                            durationMs = row.durationMs,
-                            playing = row.track == playing,
-                            missing = row.missing,
-                            downloaded = row.downloaded,
-                            heart = rememberHeart(row.track, known = row.favorite),
-                            returnKey = ReturnFocus.song(row.track),
-                            names = rememberNames(actions, TrackTarget.ofRow(row, subtitle)),
+                            title = target.title,
+                            subtitle = target.subtitle,
+                            art = song.art,
+                            durationMs = song.durationMs,
+                            playing = song.track == playing,
+                            missing = song.missing,
+                            downloaded = target.downloaded,
+                            heart = rememberHeart(song.track, known = song.favorite),
+                            returnKey = song.returnKey,
+                            names = rememberNames(actions, target),
                             modifier = Modifier.cascades(first, i).then(glides(rows, still))
                                 .zIndex(if (dragging) 1f else 0f)
                                 .makesRoom(i, PlaylistReorder.shift(i, drag, rowPx, count), dragging, rowPx)
@@ -526,7 +536,7 @@ fun PlaylistScreen(id: Long, name: String, state: CoreState) {
                                         val held = drag
                                         drag = null
                                         if (held != null) {
-                                            PlaylistReorder.drop(id, held, rowPx, count, state.libraryRevision)?.let { (move, command) ->
+                                            PlaylistReorder.drop(id, held, rowPx, count, state.library.entries)?.let { (move, command) ->
                                                 pending = move
                                                 graph.send(command)
                                             }
@@ -542,6 +552,10 @@ fun PlaylistScreen(id: Long, name: String, state: CoreState) {
         BackBar(onBack = nav::back, title = title.takeIf { headerGone }, modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars))
     }
 }
+
+/** A song of a playlist: an entry, for the same song can be in it twice. */
+@Immutable
+private class PlaylistSong(val entryId: Long, val song: SongItem)
 
 /** A playlist row's height (a [TrackRow]: the 52 dp row with its 8 dp of padding). */
 private val PLAYLIST_ROW = (Tokens.Player.rowHeight + 8).dp

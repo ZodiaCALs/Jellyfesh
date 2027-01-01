@@ -59,10 +59,13 @@ import org.jellyfesh.android.ui.components.Notice
 import org.jellyfesh.android.ui.components.Overlays
 import org.jellyfesh.android.ui.components.ScreenTitle
 import org.jellyfesh.android.ui.components.SettingRow
+import org.jellyfesh.android.ui.components.AlbumCardWaiting
 import org.jellyfesh.android.ui.components.TrackRow
+import org.jellyfesh.android.ui.components.TrackRowWaiting
 import org.jellyfesh.android.ui.components.bleed
 import org.jellyfesh.android.ui.data.LocalGraph
 import org.jellyfesh.android.ui.data.PagedSource
+import org.jellyfesh.android.ui.data.pagedItems
 import org.jellyfesh.android.ui.data.rememberPagedGridSource
 import org.jellyfesh.android.ui.data.rememberPagedSource
 import org.jellyfesh.android.ui.data.rememberPageQuery
@@ -365,7 +368,7 @@ private fun AlbumsGrid(state: CoreState, head: LibraryHead) {
     var descending by rememberSaveable { mutableStateOf(SortMenus.DEFAULT_ALBUMS.descending) }
     val order = SortOrder(sortField, descending)
     val gridState = head.gridState()
-    val albums = rememberPagedGridSource(gridState, state.libraryRevision, order, rowOffset = 1) { core, offset, limit ->
+    val albums = rememberPagedGridSource(gridState, state.library.songs, order, rowOffset = 1, total = { it.stats().albums.toInt() }) { core, offset, limit ->
         core.albumsSorted(order.field, order.descending, offset, limit)
     }
     val first = rememberCascade(albums.count > 0)
@@ -404,22 +407,19 @@ private fun AlbumsGrid(state: CoreState, head: LibraryHead) {
             }
         }
         pagedStates(albums, emptyTitle = R.string.albums_empty_title, emptyBody = R.string.albums_empty_body)
-        items(albums.count, key = { i -> albums[i]?.id ?: "pending-$i" }) { i ->
-            val album = albums[i]
-            if (album != null) {
-                AlbumCard(
-                    modifier = Modifier.cascades(first, i, cover = true),
-                    artist = album.albumArtist,
-                    title = album.title,
-                    subtitle = album.albumArtist ?: stringResource(R.string.unknown_artist),
-                    art = ArtKey.ofHash(album.artworkHash),
-                    sizePx = ArtworkSizes.bucket(cellPx),
-                    onClick = { nav.openAlbum(album.id, album.title) },
-                    returnKey = ReturnFocus.album(album.id),
-                    onMenu = { actions.showForAlbum(album.id, album.title, album.albumArtist) },
-                    onPlay = { graph.send(Command.PlayCollection(CollectionRef.Album(album.id), 0, false)) },
-                )
-            }
+        pagedItems(albums, { it.id }, "album", { AlbumCardWaiting() }) { i, album ->
+            AlbumCard(
+                modifier = Modifier.cascades(first, i, cover = true),
+                artist = album.albumArtist,
+                title = album.title,
+                subtitle = album.albumArtist ?: stringResource(R.string.unknown_artist),
+                art = ArtKey.ofHash(album.artworkHash),
+                sizePx = ArtworkSizes.bucket(cellPx),
+                onClick = { nav.openAlbum(album.id, album.title) },
+                returnKey = ReturnFocus.album(album.id),
+                onMenu = { actions.showForAlbum(album.id, album.title, album.albumArtist) },
+                onPlay = { graph.send(Command.PlayCollection(CollectionRef.Album(album.id), 0, false)) },
+            )
         }
         sourceLibrarySections(
             SourceLibraryModel.likedAlbums(state.sourceLibrary),
@@ -522,7 +522,7 @@ private fun ArtistsList(state: CoreState, head: LibraryHead) {
     val graph = LocalGraph.current
     val actions = rememberTrackActions()
     val listState = head.listState()
-    val artists = rememberPagedSource(listState, state.libraryRevision, rowOffset = 1) { core, offset, limit -> core.artists(offset, limit) }
+    val artists = rememberPagedSource(listState, state.library.songs, rowOffset = 1, total = { it.stats().artists.toInt() }) { core, offset, limit -> core.artists(offset, limit) }
     val first = rememberCascade(artists.count > 0)
     // The sources' followed artists after the library's (v0.0.10), as Favourites shows its likes.
     val sourcePages = rememberSourceLibraryPages()
@@ -532,19 +532,16 @@ private fun ArtistsList(state: CoreState, head: LibraryHead) {
     LazyColumn(with(head) { Modifier.fillMaxSize().fades() }, listState, contentPadding = listPadding()) {
         item(key = "header") { head.Title() }
         pagedStates(artists, R.drawable.ic_artist, R.string.artists_empty_title, R.string.artists_empty_body) { LibraryAccessButtons() }
-        items(artists.count, key = { i -> artists[i]?.id ?: "pending-$i" }) { i ->
-            val artist = artists[i]
-            if (artist != null) {
-                NavRow(
-                    modifier = Modifier.cascades(first, i),
-                    title = artist.name,
-                    subtitle = pluralStringResource(R.plurals.count_songs, artist.trackCount, artist.trackCount),
-                    onClick = { nav.openArtist(artist.id, artist.name) },
-                    returnKey = ReturnFocus.artist(artist.id),
-                    leading = { InitialTile(artist.name) },
-                    onMore = { actions.showForCollection(artist.name, null, CollectionRef.Artist(artist.id)) },
-                )
-            }
+        pagedItems(artists, { it.id }, "artist", { TrackRowWaiting() }) { i, artist ->
+            NavRow(
+                modifier = Modifier.cascades(first, i),
+                title = artist.name,
+                subtitle = pluralStringResource(R.plurals.count_songs, artist.trackCount, artist.trackCount),
+                onClick = { nav.openArtist(artist.id, artist.name) },
+                returnKey = ReturnFocus.artist(artist.id),
+                leading = { InitialTile(artist.name) },
+                onMore = { actions.showForCollection(artist.name, null, CollectionRef.Artist(artist.id)) },
+            )
         }
         sourceLibrarySections(
             SourceLibraryModel.followedArtists(state.sourceLibrary),
@@ -568,8 +565,8 @@ private fun SongsList(state: CoreState, head: LibraryHead) {
     var sortField by rememberSaveable { mutableStateOf(SortMenus.DEFAULT_SONGS.field) }
     var descending by rememberSaveable { mutableStateOf(SortMenus.DEFAULT_SONGS.descending) }
     val order = SortOrder(sortField, descending)
-    val songs = rememberPagedSource(listState, state.libraryRevision, order, rowOffset = 2) { core, offset, limit ->
-        core.tracks(SortMenus.songsQuery(order, offset, limit))
+    val songs = rememberPagedSource(listState, state.library.rows, order, rowOffset = 2, total = { it.stats().tracks.toInt() }) { core, offset, limit ->
+        SongItem.page(core, SortMenus.songsQuery(order, offset, limit))
     }
     val first = rememberCascade(songs.count > 0)
     val sortTitle = stringResource(R.string.sort_songs)
@@ -600,26 +597,8 @@ private fun SongsList(state: CoreState, head: LibraryHead) {
             )
         }
         pagedStates(songs, R.drawable.ic_song, R.string.songs_empty_title, R.string.songs_empty_body) { LibraryAccessButtons() }
-        items(songs.count, key = { i -> songs[i]?.id ?: "pending-$i" }) { i ->
-            val track = songs[i]
-            if (track != null) {
-                val ref = TrackRef.Library(track.id)
-                val subtitle = Labels.artistAlbum(track.artist, track.album)
-                val target = TrackTarget(ref, track.title, subtitle, track.albumId, track.album, artist = track.artist)
-                TrackRow(
-                    modifier = Modifier.cascades(first, i),
-                    title = track.title,
-                    subtitle = subtitle,
-                    art = ArtKey.ofHash(track.artworkHash),
-                    durationMs = track.durationMs,
-                    playing = ref == playing,
-                    onClick = { graph.send(Command.PlayCollection(SortMenus.allSongs(order), i, false)) },
-                    onMore = { actions.showFor(target) },
-                    heart = rememberHeart(ref),
-                    returnKey = ReturnFocus.song(ref),
-                    names = rememberNames(actions, target),
-                )
-            }
+        pagedItems(songs, { it.returnKey }, "song", { TrackRowWaiting() }) { i, song ->
+            SongItemRow(song, actions, song.track == playing, { graph.send(Command.PlayCollection(SortMenus.allSongs(order), i, false)) }, Modifier.cascades(first, i))
         }
     }
 }
@@ -663,7 +642,7 @@ private fun PlaylistsList(state: CoreState, head: LibraryHead) {
     }
     val transfer = rememberPlaylistTransfer()
     val playlistActions = rememberPlaylistActions(transfer)
-    val playlists by rememberPageQuery("playlists", state.libraryRevision) { it.playlists() }
+    val playlists by rememberPageQuery("playlists", state.library.lists) { it.playlists() }
     val newLabel = stringResource(R.string.action_new_playlist)
     val first = rememberCascade(playlists is QueryResult.Ok)
     val rows = rememberRowMoves()
@@ -739,7 +718,7 @@ private fun FavouritesList(state: CoreState, head: LibraryHead) {
         SourceLibraryModel.showMore(plugin, list, sourcePages.value)?.let { sourcePages.value = SourceLibraryModel.moreSent(sourcePages.value, plugin, list, graph.send(it)) }
     }
     val listState = head.listState()
-    val favourites = rememberPagedSource(listState, state.libraryRevision, rowOffset = 2) { core, offset, limit -> core.favorites(offset, limit) }
+    val favourites = rememberPagedSource(listState, state.library.rows, rowOffset = 2) { core, offset, limit -> core.favorites(offset, limit).map { SongItem.of(it, favorite = true) } }
     val first = rememberCascade(favourites.count > 0)
     val playing = state.nowPlaying?.track
     LazyColumn(with(head) { Modifier.fillMaxSize().fades() }, listState, contentPadding = listPadding()) {
@@ -753,27 +732,8 @@ private fun FavouritesList(state: CoreState, head: LibraryHead) {
             )
         }
         pagedStates(favourites, R.drawable.ic_heart, R.string.favourites_empty_title, R.string.favourites_empty_body)
-        items(favourites.count, key = { i -> favourites[i]?.let { "f-$i-${it.track}" } ?: "pending-$i" }) { i ->
-            val row = favourites[i]
-            if (row != null) {
-                val subtitle = Labels.artistAlbum(row.artist, row.album)
-                val target = TrackTarget.ofRow(row, subtitle, favorite = true)
-                TrackRow(
-                    modifier = Modifier.cascades(first, i),
-                    title = row.title,
-                    subtitle = subtitle,
-                    art = ArtKey.ofHash(row.artworkHash) ?: ArtKey.of(row.artwork),
-                    durationMs = row.durationMs,
-                    playing = row.track == playing,
-                    missing = row.missing,
-                    downloaded = row.downloaded,
-                    onClick = { graph.send(Command.PlayCollection(CollectionRef.Favorites, i, false)) },
-                    onMore = { actions.showFor(target) },
-                    heart = rememberHeart(row.track, known = true),
-                    returnKey = ReturnFocus.song(row.track),
-                    names = rememberNames(actions, target),
-                )
-            }
+        pagedItems(favourites, { "f:" + it.returnKey }, "song", { TrackRowWaiting() }) { i, song ->
+            SongItemRow(song, actions, song.track == playing, { graph.send(Command.PlayCollection(CollectionRef.Favorites, i, false)) }, Modifier.cascades(first, i))
         }
         // Then each signed-in source's likes: its songs, albums and artists (ADR-0024).
         sourceLibrarySections(
