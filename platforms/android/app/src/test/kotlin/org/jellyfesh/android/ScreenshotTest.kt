@@ -172,7 +172,7 @@ class ScreenshotTest {
                 controller.get().setContent {
                     AppRoot(graph, MutableSharedFlow())
                     shot.openingMs?.let { ms ->
-                        JfTheme(null, isSystemInDarkTheme(), JfEffects(GlassTier.Solid, reduceMotion = false, systemReducesMotion = false)) {
+                        JfTheme(null, isSystemInDarkTheme(), JfEffects(GlassTier.Solid)) {
                             OpeningCover(OpeningRun(1, AppIcons.AUTOMATIC, still = false), onTouch = {}, onEnd = {}, atMs = ms)
                         }
                     }
