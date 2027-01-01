@@ -547,10 +547,9 @@ public sealed partial class MainWindow : Window, IShortcutWindow
 
         var cards = Cards(page);
         var opener = -1;
-        if (page.XamlRoot is { } root && FocusManager.GetFocusedElement(root) is DependencyObject focused && Lists.RowOf(focused) is { } container
-            && ItemsControl.ItemsControlFromItemContainer(container) is ListViewBase list)
+        if (page.XamlRoot is { } root && FocusManager.GetFocusedElement(root) is DependencyObject focused && Lists.RowOf(focused) is { } row
+            && Lists.PlaceOf(row) is var (list, item))
         {
-            var item = list.ItemFromContainer(container);
             opener = cards.FindIndex(c => ReferenceEquals(c.List, list) && ReferenceEquals(c.Item, item));
         }
 
@@ -573,10 +572,7 @@ public sealed partial class MainWindow : Window, IShortcutWindow
                 var at = target.Find(cards.ConvertAll(c => c.Key));
                 if (at >= 0)
                 {
-                    var (list, item, _) = cards[at];
-                    list.ScrollIntoView(item);
-                    list.UpdateLayout();
-                    (list.ContainerFromItem(item) as Control)?.Focus(FocusState.Keyboard);
+                    Lists.BringIntoView(cards[at].List, cards[at].Item)?.Focus(FocusState.Keyboard);
                     return;
                 }
 
@@ -596,19 +592,33 @@ public sealed partial class MainWindow : Window, IShortcutWindow
     }
 
     /// <summary>A page's cards and rows in order, list by list, each with its key (ReturnKeys).</summary>
-    private static List<(ListViewBase List, object Item, string? Key)> Cards(FrameworkElement page)
+    private static List<(FrameworkElement List, object Item, string? Key)> Cards(FrameworkElement page)
     {
-        var cards = new List<(ListViewBase List, object Item, string? Key)>();
+        var cards = new List<(FrameworkElement List, object Item, string? Key)>();
         var pending = new Stack<DependencyObject>();
         pending.Push(page);
-        var lists = new List<ListViewBase>();
+        var lists = new List<FrameworkElement>();
+        var rows = new HashSet<DependencyObject>();
         while (pending.Count > 0)
         {
             var node = pending.Pop();
+            if (rows.Contains(node))
+            {
+                continue; // a list's own rows are read from its items; what stands under them may have lists of its own
+            }
+
             if (node is ListViewBase list)
             {
                 lists.Add(list);
-                continue; // a list's own rows are read from its items
+                if (list.ItemsPanelRoot is { } panel)
+                {
+                    rows.Add(panel);
+                }
+            }
+            else if (node is Controls.RowList listed)
+            {
+                lists.Add(listed);
+                continue;
             }
 
             for (var i = VisualTreeHelper.GetChildrenCount(node) - 1; i >= 0; i--)
@@ -619,7 +629,7 @@ public sealed partial class MainWindow : Window, IShortcutWindow
 
         foreach (var list in lists)
         {
-            foreach (var item in list.Items)
+            foreach (var item in Lists.ItemsIn(list))
             {
                 cards.Add((list, item, ReturnKeys.Of(item)));
             }
@@ -1829,10 +1839,10 @@ public sealed partial class MainWindow : Window, IShortcutWindow
     private int PlaceAt(string? place) => place == "settings" ? int.MaxValue : place is null ? -1 : _places.Keys.ToList().IndexOf(place);
 
     /// <summary>The container of a card or row on a page, if the page has made it.</summary>
-    private static SelectorItem? CardOf(FrameworkElement page, ReturnTarget target)
+    private static Control? CardOf(FrameworkElement page, ReturnTarget target)
     {
         var cards = Cards(page);
-        return target.Find(cards.ConvertAll(c => c.Key)) is >= 0 and var at ? cards[at].List.ContainerFromItem(cards[at].Item) as SelectorItem : null;
+        return target.Find(cards.ConvertAll(c => c.Key)) is >= 0 and var at ? Lists.RowFor(cards[at].List, cards[at].Item) : null;
     }
 
     // ---- Refresh (v0.1.1, ADR-0044) ----

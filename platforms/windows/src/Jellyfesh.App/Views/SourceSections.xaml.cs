@@ -1,3 +1,4 @@
+using Jellyfesh.App.Controls;
 using Jellyfesh.App.Shell;
 using Jellyfesh.ViewModels;
 using Microsoft.UI.Xaml;
@@ -47,27 +48,13 @@ public sealed partial class SourceSections : UserControl
 
     private static void OnOpenRequested(SourceTarget target) => AppHost.Window.Navigate(typeof(SourceBrowsePage), target);
 
-    private void OnTrackClick(object sender, ItemClickEventArgs e) => _model?.PlayTrack(e.ClickedItem as TrackItem);
+    private void OnTrackClick(RowList sender, object item) => _model?.PlayTrack(item as TrackItem);
 
-    private void OnEntryClick(object sender, ItemClickEventArgs e) => _model?.Open(e.ClickedItem as SourceEntryItem);
+    private void OnEntryClick(RowList sender, object item) => _model?.Open(item as SourceEntryItem);
 
-    /// <summary>A list of songs: thumbnails and the song menu, once per list.</summary>
-    private void OnTracksLoaded(object sender, RoutedEventArgs e)
-    {
-        if (sender is ListView { Tag: null } list)
-        {
-            list.Tag = this;
-            Lists.Attach(list, 40, menu: _trackMenu);
-        }
-    }
+    /// <summary>A list of songs: its rows, which come when it is laid out, have the song menu.</summary>
+    private void OnTracksLoaded(object sender, RoutedEventArgs e) => ((RowList)sender).Menu = _trackMenu;
 
-    /// <summary>A list of albums, artists or playlists: thumbnails and their menu, once per list.</summary>
-    private void OnEntriesLoaded(object sender, RoutedEventArgs e)
-    {
-        if (sender is ListView { Tag: null } list)
-        {
-            list.Tag = this;
-            Lists.Attach(list, 40, menu: _entryMenu);
-        }
-    }
+    /// <summary>A list of albums, artists or playlists, with their menu.</summary>
+    private void OnEntriesLoaded(object sender, RoutedEventArgs e) => ((RowList)sender).Menu = _entryMenu;
 }

@@ -26,9 +26,9 @@ public sealed partial class SearchPage : JfPage
         InitializeComponent();
         _menu = new TrackMenu(AppHost.Services).Flyout;
         _entryMenu = new EntryMenu(AppHost.Services).Flyout;
-        Lists.Attach(TrackList, 40, menu: _menu);
-        Lists.Attach(AlbumList, 40, menu: new CollectionMenu(AppHost.Services, o => o is AlbumItem a ? new Collection.Album(a.Id) : null, goToArtist: true).Flyout);
-        Lists.Attach(ArtistList, 0, menu: new CollectionMenu(AppHost.Services, o => o is ArtistItem { IsLoaded: true } a ? new Collection.Artist(a.Id) : null).Flyout);
+        TrackList.Menu = _menu;
+        AlbumList.Menu = new CollectionMenu(AppHost.Services, o => o is AlbumItem a ? new Collection.Album(a.Id) : null, goToArtist: true).Flyout;
+        ArtistList.Menu = new CollectionMenu(AppHost.Services, o => o is ArtistItem { IsLoaded: true } a ? new Collection.Artist(a.Id) : null).Flyout;
         ViewModel.OpenRequested += target => AppHost.Window.Navigate(typeof(SourceBrowsePage), target);
         Loaded += (_, _) => FocusBox();
     }
@@ -54,7 +54,7 @@ public sealed partial class SearchPage : JfPage
         }
     }
 
-    private void OnTrackClick(object sender, ItemClickEventArgs e) => ViewModel.PlayTrackCommand.Execute(e.ClickedItem as TrackItem);
+    private void OnTrackClick(RowList sender, object item) => ViewModel.PlayTrackCommand.Execute(item as TrackItem);
 
     /// <summary>A tab: All, Library or a source's.</summary>
     private void OnTabClick(object sender, RoutedEventArgs e)
@@ -88,41 +88,25 @@ public sealed partial class SearchPage : JfPage
         }
     }
 
-    /// <summary>A source's group of songs (From Your Sources): thumbnails and the song menu, once per list.</summary>
-    private void OnOnlineTracksLoaded(object sender, RoutedEventArgs e)
+    /// <summary>A source's group of songs (From Your Sources), with the song menu.</summary>
+    private void OnOnlineTracksLoaded(object sender, RoutedEventArgs e) => ((RowList)sender).Menu = _menu;
+
+    /// <summary>A source's group of albums, artists, playlists and folders, with their menu.</summary>
+    private void OnOnlineEntriesLoaded(object sender, RoutedEventArgs e) => ((RowList)sender).Menu = _entryMenu;
+
+    private void OnEntryClick(RowList sender, object item) => ViewModel.OpenEntryCommand.Execute(item as SourceEntryItem);
+
+    private void OnAlbumClick(RowList sender, object item)
     {
-        if (sender is ListView { Tag: null } list)
-        {
-            list.Tag = this;
-            Lists.Attach(list, 40, menu: _menu);
-        }
-    }
-
-    /// <summary>A source's group of albums, artists, playlists and folders: thumbnails and their menu, once per list.</summary>
-    private void OnOnlineEntriesLoaded(object sender, RoutedEventArgs e)
-    {
-        if (sender is ListView { Tag: null } list)
-        {
-            list.Tag = this;
-            Lists.Attach(list, 40, menu: _entryMenu);
-        }
-    }
-
-    private void OnOnlineTrackClick(object sender, ItemClickEventArgs e) => ViewModel.PlayTrackCommand.Execute(e.ClickedItem as TrackItem);
-
-    private void OnEntryClick(object sender, ItemClickEventArgs e) => ViewModel.OpenEntryCommand.Execute(e.ClickedItem as SourceEntryItem);
-
-    private void OnAlbumClick(object sender, ItemClickEventArgs e)
-    {
-        if (e.ClickedItem is AlbumItem { Model: { } album })
+        if (item is AlbumItem { Model: { } album })
         {
             AppHost.Window.Navigate(typeof(AlbumPage), album);
         }
     }
 
-    private void OnArtistClick(object sender, ItemClickEventArgs e)
+    private void OnArtistClick(RowList sender, object item)
     {
-        if (e.ClickedItem is ArtistItem { Model: { } artist })
+        if (item is ArtistItem { Model: { } artist })
         {
             AppHost.Window.Navigate(typeof(ArtistPage), artist);
         }

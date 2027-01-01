@@ -14,26 +14,9 @@
     x:Class="Jellyfesh.App.Views.SourceSections"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:Jellyfesh.App.Controls"
     xmlns:shell="using:Jellyfesh.App.Shell"
     xmlns:vm="using:Jellyfesh.ViewModels">
-
-    <UserControl.Resources>
-        <Style x:Key="InlineListStyle" TargetType="ListView">
-            <Setter Property="SelectionMode" Value="None" />
-            <Setter Property="IsItemClickEnabled" Value="True" />
-            <Setter Property="ItemContainerStyle" Value="{StaticResource JfPageRowStyle}" />
-            <Setter Property="ScrollViewer.VerticalScrollMode" Value="Disabled" />
-            <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
-            <!-- No theme transitions of the rows' own: they show with the page (Styles/Controls.xaml, ADR-0045). -->
-            <Setter Property="ItemContainerTransitions">
-                <Setter.Value>
-                    <TransitionCollection>
-                        <ReorderThemeTransition />
-                    </TransitionCollection>
-                </Setter.Value>
-            </Setter>
-        </Style>
-    </UserControl.Resources>
 
     <ItemsRepeater x:Name="Repeater" Margin="0,24,0,0">
         <ItemsRepeater.Layout>
@@ -64,8 +47,8 @@
                                         <ProgressRing Width="16" Height="16" IsActive="{x:Bind IsLoading, Mode=OneWay}" />
                                         <TextBlock x:Uid="SourceLibrary_Loading" VerticalAlignment="Center" Style="{StaticResource JfSecondaryBodyText}" Text="Loading…" />
                                     </StackPanel>
-                                    <ListView AutomationProperties.Name="{x:Bind Title}" ItemClick="OnTrackClick" ItemTemplate="{StaticResource TrackRowTemplate}" ItemsSource="{x:Bind Tracks}" Loaded="OnTracksLoaded" Style="{StaticResource InlineListStyle}" Visibility="{x:Bind shell:Bind.Visible(IsSongs)}" />
-                                    <ListView AutomationProperties.Name="{x:Bind Title}" ItemClick="OnEntryClick" ItemTemplate="{StaticResource SourceEntryTemplate}" ItemsSource="{x:Bind Entries}" Loaded="OnEntriesLoaded" Style="{StaticResource InlineListStyle}" Visibility="{x:Bind shell:Bind.Collapsed(IsSongs)}" />
+                                    <controls:RowList AutomationProperties.Name="{x:Bind Title}" ItemsSource="{x:Bind Tracks}" Loaded="OnTracksLoaded" Opens="OnTrackClick" RowTemplate="{StaticResource TrackRowTemplate}" Visibility="{x:Bind shell:Bind.Visible(IsSongs)}" />
+                                    <controls:RowList AutomationProperties.Name="{x:Bind Title}" ItemsSource="{x:Bind Entries}" Loaded="OnEntriesLoaded" Opens="OnEntryClick" RowTemplate="{StaticResource SourceEntryTemplate}" Visibility="{x:Bind shell:Bind.Collapsed(IsSongs)}" />
                                     <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind MoreError, Mode=OneWay}" TextWrapping="Wrap" Visibility="{x:Bind shell:Bind.Visible(HasMoreError), Mode=OneWay}" />
                                     <Button Margin="0,8,0,0" Command="{x:Bind ShowMoreCommand}" Content="{x:Bind ShowMoreLabel, Mode=OneWay}" Style="{StaticResource JfSmallPillStyle}" Visibility="{x:Bind shell:Bind.Visible(HasMore), Mode=OneWay}" />
                                 </StackPanel>
