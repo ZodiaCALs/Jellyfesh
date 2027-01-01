@@ -127,7 +127,7 @@ impl Effects {
         words.iter().any(|word| {
             let since = word.since(ms);
             let rises = self.rise.is_some_and(|w| since < w.rise_ms(word.length()));
-            since >= 0.0 && (rises || (self.swells(word) && since < word.length()))
+            (rises && since >= 0.0) || self.swelling(word, ms)
         })
     }
 
@@ -139,6 +139,11 @@ impl Effects {
     /// Whether `word` swells while it is sung.
     pub fn swells(&self, word: &WordTime) -> bool {
         word.held && self.grow.is_some()
+    }
+
+    /// Whether it does so at `ms`.
+    pub fn swelling(&self, word: &WordTime, ms: f64) -> bool {
+        self.swells(word) && (0.0..word.length()).contains(&word.since(ms))
     }
 
     /// How large letter `letter` of `word`, which has `letters`, is at `ms`.

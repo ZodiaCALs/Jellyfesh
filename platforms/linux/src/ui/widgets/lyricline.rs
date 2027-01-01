@@ -18,6 +18,7 @@
 //! line is laid out again.
 
 use std::cell::{Cell, RefCell};
+use std::cmp::Ordering;
 use std::rc::Rc;
 
 use adw::prelude::*;
@@ -72,8 +73,8 @@ mod imp {
         pub moving: Cell<bool>,
         /// The words by themselves, from the layout they were made for.
         pub(super) apart: RefCell<Option<(pango::Layout, Rc<Vec<Word>>)>>,
-        /// How much smaller than its font the text is, on one row.
-        pub shrunk: Cell<f64>,
+        /// What share of its font's size the text has, which shrinks on one row.
+        pub size_kept: Cell<f64>,
         pub rtl: Cell<bool>,
         pub centred: Cell<bool>,
         /// One row (the lyrics bar, Desktop Lyrics).
@@ -615,9 +616,11 @@ impl LyricLine {
         if width > 0 && !fades {
             layout.set_width(width * pango::SCALE);
         }
-        if self.imp().single.get() && width > 0 && !fades {
-            self.imp().shrunk.set(fit_layout(&layout, text, width));
-        }
+        let fits = self.imp().single.get() && width > 0 && !fades;
+        self.imp().size_kept.set(match fits {
+            true => fit_layout(&layout, text, width),
+            false => 1.0,
+        });
         if self.imp().centred.get() {
             layout.set_alignment(pango::Alignment::Center);
         }
@@ -727,7 +730,7 @@ impl LyricLine {
         };
         let (mut lit, edges) = soft_spans(&spans, Some(word), progress, edge, rtl);
         if imp.effects.get().move_any(&imp.times.borrow()) {
-            self.draw_words(snapshot, &layout, word, &edges, (&base, &sung));
+            self.draw_words(snapshot, &layout, word, &edges, (base, sung));
             return;
         }
         snapshot.append_layout(&layout, &base);
@@ -737,119 +740,82 @@ impl LyricLine {
             let (y, h) = rows.get(span.line)?;
             Some(graphene::Rect::new(span.x0, *y, span.x1 - span.x0, *h))
         };
-        let faded = imp.faded.get();
-        if faded > 0.0 {
-            snapshot.push_opacity(1.0 - faded);
-        }
+        // What was sung of a line that is left fades.
+        let left = 1.0 - imp.faded.get();
         for area in lit.iter().filter_map(area) {
             snapshot.push_clip(&area);
-            snapshot.append_layout(&layout, &sung);
+            fading(snapshot, left, |s| s.append_layout(&layout, &sung));
             snapshot.pop();
         }
         for edge in edges.iter().filter(|e| !e.is_sung() && !e.is_unsung()) {
             let Some(area) = area(&edge.span) else { continue };
             snapshot.push_clip(&area);
-            sung_up_to(snapshot, edge, &area, |s| s.append_layout(&layout, &sung));
-            snapshot.pop();
-        }
-        if faded > 0.0 {
+            sung_up_to(snapshot, edge, &area, left, |s| s.append_layout(&layout, &sung));
             snapshot.pop();
         }
     }
 
-    /// Draws the line word by word, each as far up and as large as it is now: what was
-    /// sung before `word` and, up to its `edges`, `word` itself in the second of
-    /// `colours`.
+    /// Draws the line word by word, each as far up and as large as it is now. What was
+    /// sung is lit: the words before `word`, and that one up to its `edges`.
     fn draw_words(
         &self,
         snapshot: &gtk::Snapshot,
         layout: &pango::Layout,
         word: usize,
         edges: &[SoftSpan],
-        (base, sung): (&gdk::RGBA, &gdk::RGBA),
+        (base, sung): (gdk::RGBA, gdk::RGBA),
     ) {
         let imp = self.imp();
         let words = self.words(layout);
         let (times, effects, ms) = (imp.times.borrow(), imp.effects.get(), imp.at.get());
-        // What they did goes back with the colours once the line has been sung.
-        let left = 1.0 - imp.faded.get();
-        let em = f64::from(self.em()) * imp.shrunk.get();
+        let em = f64::from(self.em()) * imp.size_kept.get();
+        // Once the line is left the words come down as their light goes.
+        let paint = Paint {
+            base,
+            sung,
+            left: 1.0 - imp.faded.get(),
+            room: INK_ROOM * em as f32,
+        };
         let rows = imp.rows.borrow();
-        let room = INK_ROOM * em as f32;
-        for lit in [false, true] {
-            if lit && left < 1.0 {
-                snapshot.push_opacity(left);
-            }
-            for (index, (one, time)) in words.iter().zip(times.iter()).enumerate() {
-                if lit && index > word {
-                    break;
-                }
-                let up = effects.risen(time, ms) * em * left;
-                snapshot.save();
-                snapshot.translate(&graphene::Point::new(0.0, -up as f32));
-                let swells = effects.swells(time) && effects.moving(std::slice::from_ref(time), ms);
-                let (letters, whole) = match one.joined {
-                    true => (1, true),
-                    false => (one.letters(), !swells),
-                };
-                for piece in &one.pieces {
-                    let edge = edges.iter().filter(|_| lit && index == word);
-                    let edge = edge.clone().find(|e| e.span.line == piece.row);
-                    let (top, height) = rows.get(piece.row).copied().unwrap_or_default();
-                    // What of it is lit, where it is half sung.
-                    let draw = |ink: &Ink, x0: f32, x1: f32| {
-                        let colour = if lit { sung } else { base };
-                        let edge = edge.map(|e| SoftSpan {
-                            span: Span {
-                                line: piece.row,
-                                x0,
-                                x1,
-                            },
-                            ..*e
-                        });
-                        match edge {
-                            Some(e) if e.is_unsung() => {}
-                            Some(e) if !e.is_sung() => {
-                                let (x, wide) = (x0 - room, x1 - x0 + 2.0 * room);
-                                let area = graphene::Rect::new(x, top - room, wide, height + 2.0 * room);
-                                sung_up_to(snapshot, &e, &area, |s| ink.draw(s, lit, colour));
-                            }
-                            _ => ink.draw(snapshot, lit, colour),
-                        }
-                    };
-                    let size = |place: usize| {
-                        let size = effects.swell(time, place, letters, ms);
-                        1.0 + (size - 1.0) * left
-                    };
-                    // Each grows where it stands, on its line.
-                    let grown = |size: f64, x0: f32, x1: f32, draw: &dyn Fn()| {
-                        let at = graphene::Point::new((x0 + x1) / 2.0, piece.baseline);
-                        snapshot.save();
-                        snapshot.translate(&at);
-                        snapshot.scale(size as f32, size as f32);
-                        snapshot.translate(&graphene::Point::new(-at.x(), -at.y()));
-                        draw();
-                        snapshot.restore();
-                    };
-                    if !swells {
-                        draw(&piece.ink, piece.x0, piece.x1);
-                    } else if whole {
-                        grown(size(0), piece.x0, piece.x1, &|| {
-                            draw(&piece.ink, piece.x0, piece.x1);
-                        });
-                    } else {
-                        for letter in &piece.letters {
-                            grown(size(one.place_of(letter)), letter.x0, letter.x1, &|| {
-                                draw(&letter.ink, letter.x0, letter.x1);
-                            });
-                        }
+        for (index, (one, time)) in words.iter().zip(times.iter()).enumerate() {
+            let up = effects.risen(time, ms) * em * paint.left;
+            snapshot.save();
+            snapshot.translate(&graphene::Point::new(0.0, -up as f32));
+            for piece in &one.pieces {
+                let row = rows.get(piece.row).copied().unwrap_or_default();
+                let lit = match index.cmp(&word) {
+                    Ordering::Less => Lit::All,
+                    Ordering::Equal => {
+                        let edge = edges.iter().find(|e| e.span.line == piece.row);
+                        edge.map_or(Lit::None, |e| Lit::UpTo(*e))
                     }
+                    Ordering::Greater => Lit::None,
+                };
+                let across = (piece.x0, piece.x1);
+                if !effects.swelling(time, ms) {
+                    paint.draw(snapshot, &piece.ink, across, row, lit);
+                    continue;
                 }
-                snapshot.restore();
+                let size = |place: usize, of: usize| {
+                    let size = effects.swell(time, place, of, ms);
+                    1.0 + (size - 1.0) * paint.left
+                };
+                if one.joined {
+                    grown(snapshot, size(0, 1), across, piece.baseline, |s| {
+                        paint.draw(s, &piece.ink, across, row, lit);
+                    });
+                    continue;
+                }
+                let letters = one.letters();
+                for letter in &piece.letters {
+                    let across = (letter.x0, letter.x1);
+                    let size = size(one.place_of(letter), letters);
+                    grown(snapshot, size, across, piece.baseline, |s| {
+                        paint.draw(s, &letter.ink, across, row, lit);
+                    });
+                }
             }
-            if lit && left < 1.0 {
-                snapshot.pop();
-            }
+            snapshot.restore();
         }
     }
 
@@ -870,12 +836,92 @@ impl LyricLine {
     }
 }
 
-/// Draws with `draw` in `area` what is sung up to `edge`.
+/// How much of something is sung.
+#[derive(Clone, Copy)]
+enum Lit {
+    None,
+    All,
+    UpTo(SoftSpan),
+}
+
+/// The colours a line's words are drawn in now.
+struct Paint {
+    base: gdk::RGBA,
+    sung: gdk::RGBA,
+    /// How much of what is sung shows: all of it while the line is the current one.
+    left: f64,
+    /// Room beside letters that are half sung ([`INK_ROOM`]), in px.
+    room: f32,
+}
+
+impl Paint {
+    /// Draws `ink`, which stands from `x0` to `x1` on a row that begins at `top`.
+    fn draw(
+        &self,
+        snapshot: &gtk::Snapshot,
+        ink: &Ink,
+        (x0, x1): (f32, f32),
+        (top, height): (f32, f32),
+        lit: Lit,
+    ) {
+        ink.draw(snapshot, false, &self.base);
+        let edge = match lit {
+            Lit::None => return,
+            Lit::All => None,
+            Lit::UpTo(edge) => {
+                let span = Span { x0, x1, ..edge.span };
+                Some(SoftSpan { span, ..edge }).filter(|e| !e.is_sung())
+            }
+        };
+        match edge {
+            None => fading(snapshot, self.left, |s| ink.draw(s, true, &self.sung)),
+            Some(edge) if edge.is_unsung() => {}
+            Some(edge) => {
+                let (room, wide) = (self.room, x1 - x0 + 2.0 * self.room);
+                let area = graphene::Rect::new(x0 - room, top - room, wide, height + 2.0 * room);
+                sung_up_to(snapshot, &edge, &area, self.left, |s| {
+                    ink.draw(s, true, &self.sung);
+                });
+            }
+        }
+    }
+}
+
+/// Draws something `size` times as large where it stands on its line.
+fn grown(
+    snapshot: &gtk::Snapshot,
+    size: f64,
+    (x0, x1): (f32, f32),
+    baseline: f32,
+    draw: impl FnOnce(&gtk::Snapshot),
+) {
+    let x = (x0 + x1) / 2.0;
+    snapshot.save();
+    snapshot.translate(&graphene::Point::new(x, baseline));
+    snapshot.scale(size as f32, size as f32);
+    snapshot.translate(&graphene::Point::new(-x, -baseline));
+    draw(snapshot);
+    snapshot.restore();
+}
+
+/// Draws with `draw`, as much of it as is `left`.
+fn fading(snapshot: &gtk::Snapshot, left: f64, draw: impl FnOnce(&gtk::Snapshot)) {
+    if left >= 1.0 {
+        draw(snapshot);
+        return;
+    }
+    snapshot.push_opacity(left);
+    draw(snapshot);
+    snapshot.pop();
+}
+
+/// Draws with `draw` in `area` what is sung up to `edge`, as much of it as is `left`.
 fn sung_up_to(
     snapshot: &gtk::Snapshot,
     edge: &SoftSpan,
     area: &graphene::Rect,
-    draw: impl Fn(&gtk::Snapshot),
+    left: f64,
+    draw: impl FnOnce(&gtk::Snapshot),
 ) {
     let (sung, unsung) = (edge.sung, edge.unsung);
     if (sung - unsung).abs() <= 2.0 * SHARP {
@@ -887,18 +933,20 @@ fn sung_up_to(
         };
         let width = (x1 - x0).max(0.0);
         snapshot.push_clip(&graphene::Rect::new(x0, area.y(), width, area.height()));
-        draw(snapshot);
+        fading(snapshot, left, draw);
         snapshot.pop();
         return;
     }
+    // The mask has what is left: a mask in something that fades does not fade with it
+    // in GTK's older renderer.
     snapshot.push_mask(gtk::gsk::MaskMode::Alpha);
     snapshot.append_linear_gradient(
         area,
         &graphene::Point::new(sung, 0.0),
         &graphene::Point::new(unsung, 0.0),
         &[
-            gtk::gsk::ColorStop::new(0.0, gdk::RGBA::BLACK),
-            gtk::gsk::ColorStop::new(1.0, gdk::RGBA::new(0.0, 0.0, 0.0, 0.0)),
+            gtk::gsk::ColorStop::new(0.0, gdk::RGBA::BLACK.with_alpha(left as f32)),
+            gtk::gsk::ColorStop::new(1.0, gdk::RGBA::BLACK.with_alpha(0.0)),
         ],
     );
     snapshot.pop();
