@@ -2740,7 +2740,7 @@ dependencies = [
 
 [[package]]
 name = "jf-netease"
-version = "0.0.14"
+version = "0.0.15"
 dependencies = [
  "base64",
  "getrandom 0.4.3",

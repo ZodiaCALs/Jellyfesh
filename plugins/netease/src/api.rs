@@ -181,7 +181,7 @@ pub fn answer(status: u16, body: &[u8]) -> Result<Answer> {
         429 | 503 => return Err(PluginError::RateLimited),
         status => {
             return Err(PluginError::service(format!(
-                "NetEase Cloud Music answered HTTP {status}"
+                "NetEase Cloud Music answered HTTP {status}."
             )));
         }
     }
@@ -207,7 +207,7 @@ pub fn code_error(code: i64, message: &str) -> PluginError {
         code if TOO_FAST.contains(&code) => PluginError::RateLimited,
         // The official client reads 404 as "no such playlist".
         404 => PluginError::NotFound,
-        _ if message.is_empty() => PluginError::service(format!("NetEase Cloud Music answered code {code}")),
+        _ if message.is_empty() => PluginError::service(format!("NetEase Cloud Music answered code {code}.")),
         _ => PluginError::service(message),
     }
 }
