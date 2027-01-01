@@ -169,6 +169,7 @@ fn core_error(error: CodeError) -> &'static str {
         CodeError::Invalid => "invalid",
         CodeError::Limit => "limit",
         CodeError::Expired => "expired",
+        CodeError::Taken => "taken",
     }
 }
 
@@ -181,6 +182,7 @@ fn web_error(error: EntryError) -> &'static str {
         EntryError::Invalid => "invalid",
         EntryError::Limit => "limit",
         EntryError::Expired => "expired",
+        EntryError::Taken => "taken",
     }
 }
 

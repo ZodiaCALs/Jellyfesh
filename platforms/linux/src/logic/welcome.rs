@@ -131,6 +131,13 @@ mod tests {
             devices_in_use: None,
             signs_in: false,
             sign_in: None,
+            accounts: false,
+            account: None,
+            account_task: None,
+            account_error: None,
+            account_wait_ms: None,
+            account_devices: None,
+            sign_up: None,
         }
     }
 
