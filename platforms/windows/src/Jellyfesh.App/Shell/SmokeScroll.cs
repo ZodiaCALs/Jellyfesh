@@ -261,6 +261,16 @@ internal sealed partial class SmokeScroll(MainWindow window)
         AppLog.Write($"timing: memory {when}: {process.PrivateMemorySize64 >> 20} MB, of them {GC.GetTotalMemory(false) >> 20} MB .NET's");
     }
 
+    /// <summary>How long the thread that asks has been at work, in milliseconds.</summary>
+    internal static double BusyMs
+    {
+        get
+        {
+            QueryThreadCycleTime(GetCurrentThread(), out var cycles);
+            return cycles / CyclesInMs;
+        }
+    }
+
     /// <summary>How many of the processor's cycles are a millisecond of a thread that is at work.</summary>
     private static double CyclesInMs { get; } = MeasureCycles();
 

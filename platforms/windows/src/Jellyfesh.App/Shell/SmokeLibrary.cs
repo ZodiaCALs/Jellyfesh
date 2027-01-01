@@ -48,7 +48,8 @@ internal static class SmokeLibrary
 
     private static string Name(int seed, int number) => $"{First[seed % First.Length]} {Second[seed / First.Length % Second.Length]} {number + 1}";
 
-    private static byte[] Song(string title, string artist, string album, int track, int year)
+    /// <summary>A song of silence with its tags; a fifth of a second long unless it says how many.</summary>
+    internal static byte[] Song(string title, string artist, string album, int track, int year, double seconds = 0.2)
     {
         var info = new MemoryStream();
         info.Write("INFO"u8);
@@ -60,7 +61,7 @@ internal static class SmokeLibrary
         var all = new MemoryStream();
         all.Write("WAVE"u8);
         Chunk(all, "fmt ", [1, 0, 1, 0, 0x40, 0x1F, 0, 0, 0x40, 0x1F, 0, 0, 1, 0, 8, 0]); // one channel of 8 bits, 8,000 a second
-        var silence = new byte[1600];
+        var silence = new byte[(int)(8000 * seconds)];
         Array.Fill(silence, (byte)128);
         Chunk(all, "data", silence);
         Chunk(all, "LIST", info.ToArray());
@@ -83,7 +84,7 @@ internal static class SmokeLibrary
     }
 
     /// <summary>A PNG in two colours of the album's own, one corner to the other.</summary>
-    private static byte[] Cover(int album)
+    internal static byte[] Cover(int album)
     {
         var rows = new byte[CoverSide * (1 + (CoverSide * 3))];
         var (from, to) = (Colour(album * 47), Colour((album * 47) + 150));

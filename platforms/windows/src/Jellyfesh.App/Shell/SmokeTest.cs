@@ -147,6 +147,7 @@ internal static class SmokeTest
             else if (Timed)
             {
                 await PlayAndOpenNowPlayingAsync(window);
+                await StepAsync("what the lyrics cost", new SmokeWords(window).MeasureAsync);
                 await StepAsync("long lists", new SmokeScroll(window).RunAsync);
             }
 
