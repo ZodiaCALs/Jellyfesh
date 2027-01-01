@@ -966,6 +966,12 @@ public sealed partial class MainWindow : Window, IShortcutWindow
     /// <summary>The window's frame, its buttons and its regions, for the smoke test.</summary>
     internal RoundFrame Frame => _frame;
 
+    /// <summary>Whether the pages fade out at their edges, for the smoke test to see what that costs.</summary>
+    internal bool FadesForSmokeTest
+    {
+        set => PageEdges.Visibility = Bind.Visible(value);
+    }
+
     internal CaptionButtons ButtonsForSmokeTest => WindowButtons;
 
     internal int RegionsPutBack => _regions?.PutBack ?? 0;

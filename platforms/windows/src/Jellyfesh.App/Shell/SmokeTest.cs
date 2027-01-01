@@ -129,11 +129,17 @@ internal static class SmokeTest
                 }
 
                 await new SmokeLayouts(window, shots, shapes).RunAsync();
+                if (shots.HasSampleMusic)
+                {
+                    await StepAsync("Customize's Corners, Text Size and Density", new SmokeLook(window, shots, shapes).RunAsync);
+                }
+
                 await new SmokeShortcuts(window, shots, shapes).RunAsync();
             }
             else if (Timed)
             {
                 await PlayAndOpenNowPlayingAsync(window);
+                await StepAsync("long lists", new SmokeScroll(window).RunAsync);
             }
 
             // The welcome guide (ADR-0042) opens over the window and closes again; with pictures, the other dialogs too.

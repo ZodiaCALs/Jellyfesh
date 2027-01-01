@@ -349,6 +349,7 @@ internal sealed partial class SmokeWindow(MainWindow window, SmokeScreenshots sh
         await Task.Delay(1500);
         await StandAsync();
         await ScreenAsync("window-after-high-contrast");
+        await CornerPictureAsync("window-corners-after-high-contrast");
     }
 
     // ---- how it is done ----
