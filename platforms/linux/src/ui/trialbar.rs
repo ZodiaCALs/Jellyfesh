@@ -39,11 +39,10 @@ pub fn bar(page: &MotionBin) -> MotionBin {
     row.append(&undo);
     row.append(&keep);
     row.update_property(&[gtk::accessible::Property::Label(&tr("Trying a new look."))]);
-    // It comes out from under the header bar, and the page from under it.
+    // It comes out from under the header bar.
     let bar = MotionBin::new(&row);
     bar.set_overflow(gtk::Overflow::Hidden);
     bar.set_visible(false);
-    page.set_overflow(gtk::Overflow::Hidden);
     undo.connect_clicked(|_| {
         app().send(Command::UndoTrial);
     });
@@ -95,7 +94,8 @@ pub fn bar(page: &MotionBin) -> MotionBin {
 fn come(bar: &MotionBin, page: &MotionBin) {
     let m = style::movement();
     page.make_way(motion::rows(m).glide, || bar.set_visible(true));
-    bar.come(motion::notice(m).coming.turned());
+    let (_, height, _, _) = bar.measure(gtk::Orientation::Vertical, page.width());
+    bar.come(motion::bar(m, f64::from(height)).coming);
 }
 
 fn go(bar: &MotionBin, page: &MotionBin) {
@@ -106,7 +106,9 @@ fn go(bar: &MotionBin, page: &MotionBin) {
     let was = picture(bar);
     page.make_way(motion::rows(m).glide, || bar.set_visible(false));
     if let Some(was) = was {
-        page.part_with(was, motion::notice(m).going.turned(), None);
+        let (width, height) = (page.width() as f32, page.height() as f32);
+        let under = gtk::graphene::Rect::new(0.0, 0.0, width, height + was.height as f32);
+        page.part_with(was.clone(), motion::bar(m, was.height).going, Some(under));
     }
 }
 

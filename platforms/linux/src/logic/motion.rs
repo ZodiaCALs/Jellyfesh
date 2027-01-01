@@ -261,15 +261,6 @@ impl Step {
         }
     }
 
-    /// The same from the other side.
-    pub const fn turned(self) -> Step {
-        Step {
-            x: -self.x,
-            y: -self.y,
-            ..self
-        }
-    }
-
     /// Whether it shows its end at once.
     pub fn is_at_once(&self) -> bool {
         self.travel == Drive::Jump && self.fade == Drive::Jump
@@ -654,6 +645,22 @@ pub fn rows(m: Movement) -> Rows {
             ..Step::AT_ONCE
         },
         going: leaving(m),
+    }
+}
+
+/// A bar over a page that makes way for it, `height` px high (looks being tried): the
+/// two go together, the bar from under the edge above it.
+pub fn bar(m: Movement, height: f64) -> Change {
+    let rows = rows(m);
+    let beside = |step: Step| Step {
+        y: -height,
+        scale: 1.0,
+        travel: rows.glide,
+        ..step
+    };
+    Change {
+        coming: beside(rows.coming),
+        going: beside(rows.going),
     }
 }
 
