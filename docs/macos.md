@@ -808,10 +808,10 @@ platforms/macos/
   Resume Playback), Library (folders with Show in Finder, Remove Folder… and
   Add Folder…; Watch Folders; Rescan Library with the scan's progress and Last
   Scan), Downloads (folder, quality, file names, tags, Pause on Metered Connections, downloads at
-  once, space used and Remove All Downloads…), Sources (Proxy; Add a Source; Installed with Install from File… in its
+  once, space used and Remove All Downloads…), Sources (Add a Source; Installed with Install from File… in its
   heading: enable, sign-in by QR code, browser or fields, settings forms from
   each plugin's JSON Schema, "Version · Author", Uninstall…; Unofficial Plugins
-  with Allow Unofficial Plugins and its one warning, ADR-0033), Extensions, and About (Keyboard
+  with Allow Unofficial Plugins and its one warning, ADR-0033; Proxy), Extensions, and About (Keyboard
   Shortcuts, the version, Welcome Guide…, Plugin Guide…, the links, Check for Updates in direct
   downloads, the credits).
 * **App icon (ADR-0017).** The bundle icon is Ice. Automatic shows Steel in the
