@@ -123,7 +123,9 @@ pub(crate) enum LibraryMsg {
     ScanFinished(Result<ScanReport, String>),
     Failed(CommandId, String),
     /// The worker is done with the library, and changed it or not.
-    Done { changed: bool },
+    Done {
+        changed: bool,
+    },
 }
 
 /// The play in progress, recorded in the play statistics when it ends.
@@ -486,6 +488,13 @@ impl Shared {
     /// [`crate::Core::source_artwork`]).
     pub(crate) fn source_artwork(&self, url: &str, size_px: u32) -> Option<PathBuf> {
         self.artwork.get()?.get(url, size_px)
+    }
+
+    /// See [`crate::Core::forget_source_artwork`].
+    pub(crate) fn forget_source_artwork(&self, url: &str, size_px: u32) -> bool {
+        self.artwork
+            .get()
+            .is_some_and(|artwork| artwork.forget(url, size_px))
     }
 
     pub(crate) fn read_queue(&self) -> RwLockReadGuard<'_, Queue> {

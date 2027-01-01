@@ -793,7 +793,7 @@ jobs:
       # The Flatpak's files hold every unofficial plugin (ADR-0033 §1): tools/release/
       # check_bundled_plugins.py's rule, in shell, as this image may have no Python. The files are
       # flatpak-builder's build folder in the workspace, found by what install.sh puts there.
-      - name: The plugins in the Flatpak
+      - name: The plugins and translations in the Flatpak
         shell: bash
         run: |
           plugins=$(find . -path ./.flatpak-builder -prune -o -type d -path '*/files/share/org.jellyfesh.Jellyfesh/plugins' -print | head -n 1)
@@ -809,6 +809,17 @@ jobs:
               exit 1
             fi
           done
+          # The translations are in the app itself: flatpak-builder would otherwise put them into an
+          # extension, org.jellyfesh.Jellyfesh.Locale, leave links behind, and the bundle, which is the app
+          # alone, would be in English only (as until v0.1.2).
+          share="${plugins%/org.jellyfesh.Jellyfesh/plugins}"
+          for language in $(grep -v '^#' platforms/linux/po/LINGUAS); do
+            if [ -L "$share/locale/$language" ] || [ ! -s "$share/locale/$language/LC_MESSAGES/jellyfesh.mo" ]; then
+              echo "::error::The Flatpak does not carry the $language translation (separate-locales in the manifest)"
+              exit 1
+            fi
+          done
+          echo "its translations: $(cd "$share/locale" && echo *)"
       - name: Into the release files
         shell: bash
         run: |
