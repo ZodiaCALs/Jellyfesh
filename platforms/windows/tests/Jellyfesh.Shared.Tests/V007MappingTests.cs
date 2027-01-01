@@ -92,6 +92,52 @@ public class V007MappingTests
     }
 
     [Fact]
+    public void Accounts_map_with_their_devices_refusals_and_what_is_being_done()
+    {
+        var pro = Events("Pro").Cast<M.CoreEvent.Pro>().Select(p => p.State).ToList();
+        // Signed in: the devices loaded, another one being signed out (ADR-0057).
+        var on = pro.Single(p => p.Source == new M.ProSource.Account("Taro") && p.Account?.State == M.AccountState.On);
+        Assert.Equal(new M.ProAccount("Taro", M.AccountState.On, 1_796_688_000_000, null, null, 1_799_280_000_000, 2, 3, true, false), on.Account);
+        Assert.True(on.Accounts && on.Active);
+        Assert.Equal((M.AccountTask.SigningOut, M.SignUp.WithCode), (on.AccountTask, on.SignUp));
+        Assert.Equal([true, false], on.AccountDevices!.Select(d => d.ThisDevice));
+        Assert.Equal(
+            new M.AccountDevice("fedcba9876543210fedcba9876543210", "android", "Android 15", "小米平板 6", "0.2.0", 1_794_960_000_000, 1_796_684_400_000, false),
+            on.AccountDevices![1]);
+        // At the account's limit, one of its devices has to go.
+        Assert.Contains(pro, p => p.AccountError == M.AccountError.Limit && p.Account is null && p.AccountDevices is [{ ThisDevice: false }] && p.SignUp == M.SignUp.Open);
+        // A code kept beside an account without Pro gives it.
+        Assert.Contains(pro, p => p.Source is M.ProSource.Code && p.CodeError == M.CodeError.Taken && p.Account is { State: M.AccountState.NoPro, Limit: null, ExpiresMs: null, TemporaryPassword: true, Problem: M.CodeProblem.Offline });
+        Assert.Contains(pro, p => p.Account is { State: M.AccountState.Unchecked, UntilMs: 1_797_897_600_000, Problem: M.CodeProblem.Unavailable });
+        Assert.Contains(pro, p => p.Account?.State == M.AccountState.SignedOut && p.AccountError == M.AccountError.TooManyTries && p.AccountWaitMs == 540_000 && p.SignUp == M.SignUp.Closed);
+        Assert.False(M.ProState.Initial.Accounts);
+    }
+
+    [Fact]
+    public void Passwords_cross_to_the_core_and_are_never_shown()
+    {
+        Assert.Equal(
+            """{"type":"SignInAccount","name":"Taro","password":"an invented password","instead_of":null}""",
+            Json(new M.CoreCommand.SignInAccount("Taro", "an invented password")));
+        Assert.Equal(
+            """{"type":"ChangeAccountPassword","current":"an invented password","new":"another"}""",
+            Json(new M.CoreCommand.ChangeAccountPassword("an invented password", "another")));
+        Assert.Equal("""{"type":"SignOutAccountDevices","device":null}""", Json(new M.CoreCommand.SignOutAccountDevices()));
+        Assert.Equal("""{"type":"LeaveAccount"}""", Json(new M.CoreCommand.LeaveAccount()));
+        foreach (M.CoreCommand command in new M.CoreCommand[]
+        {
+            new M.CoreCommand.SignInAccount("Taro", "invented"),
+            new M.CoreCommand.MakeAccount("Taro", "invented", "invented"),
+            new M.CoreCommand.ChangeAccountPassword("invented", "invented"),
+            new M.CoreCommand.DeleteAccount("invented"),
+        })
+        {
+            Assert.DoesNotContain("invented", command.ToString(), StringComparison.Ordinal);
+            Assert.DoesNotContain("invented", FfiMapping.ToFfi(command).ToString(), StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
     public void The_update_slice_arrives_as_update_status()
     {
         var updates = Events("Update").Cast<M.CoreEvent.UpdateStatus>().Select(u => u.State).ToList();

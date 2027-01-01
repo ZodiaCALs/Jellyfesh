@@ -65,7 +65,7 @@ pub fn status(pro: &ProSnapshot, now_ms: i64, utc_offset_s: i64) -> Status {
     match &pro.source {
         ProSource::Preview => return Status::Preview,
         ProSource::Store { .. } => return Status::Purchased,
-        ProSource::Code { .. } | ProSource::None => {}
+        ProSource::Code { .. } | ProSource::Account { .. } | ProSource::None => {}
     }
     let Some(code) = &pro.code else {
         return Status::Inactive;
@@ -216,7 +216,7 @@ pub enum CodeProblemWords {
 pub fn code_problem(error: CodeError, devices_in_use: Option<u32>) -> CodeProblemWords {
     match error {
         CodeError::Malformed => CodeProblemWords::Malformed,
-        CodeError::NotListed => CodeProblemWords::NotListed,
+        CodeError::NotListed | CodeError::Taken => CodeProblemWords::NotListed,
         CodeError::Offline => CodeProblemWords::Offline,
         CodeError::Unavailable => CodeProblemWords::Unavailable,
         CodeError::Invalid => CodeProblemWords::Invalid,
@@ -297,6 +297,13 @@ mod tests {
             devices_in_use: None,
             signs_in: false,
             sign_in: None,
+            accounts: false,
+            account: None,
+            account_task: None,
+            account_error: None,
+            account_wait_ms: None,
+            account_devices: None,
+            sign_up: None,
         }
     }
 

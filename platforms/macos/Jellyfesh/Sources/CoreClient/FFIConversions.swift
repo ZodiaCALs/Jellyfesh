@@ -1459,11 +1459,103 @@ extension ProState {
         case .preview: origin = .preview
         case .store(let store): origin = .store(ProShop(store))
         case .code(let suffix): origin = .code(suffix: suffix)
+        case .account(let name): origin = .account(name: name)
         }
         self.init(version: p.version, active: p.active, origin: origin, preview: p.preview,
                   stores: p.stores.map(ProShop.init), codes: p.codes, code: p.code.map(ProCodeInfo.init),
                   entering: p.entering, codeRefusal: p.codeError.map(CodeRefusal.init),
-                  devicesInUse: p.devicesInUse, signsIn: p.signsIn, signIn: p.signIn.map(ProSignInInfo.init))
+                  devicesInUse: p.devicesInUse, signsIn: p.signsIn, signIn: p.signIn.map(ProSignInInfo.init),
+                  accounts: p.accounts, account: p.account.map(ProAccountInfo.init),
+                  accountActivity: p.accountTask.map(AccountActivity.init),
+                  accountRefusal: p.accountError.map(AccountRefusal.init), accountWaitMs: p.accountWaitMs,
+                  accountDevices: p.accountDevices.map { $0.map(AccountDeviceInfo.init) },
+                  signUp: p.signUp.map(SignUpPolicy.init))
+    }
+}
+
+extension ProAccountInfo {
+    init(_ a: ProAccount) {
+        self.init(name: a.name, state: AccountStanding(a.state), checkedAtMs: a.checkedAtMs, untilMs: a.untilMs,
+                  problem: a.problem.map(CodeCheckProblem.init), expiresMs: a.expiresMs, devices: a.devices,
+                  limit: a.limit, fromCode: a.fromCode, temporaryPassword: a.temporaryPassword)
+    }
+}
+
+extension AccountStanding {
+    init(_ s: AccountState) {
+        switch s {
+        case .on: self = .on
+        case .noPro: self = .noPro
+        case .checking: self = .checking
+        case .unchecked: self = .unchecked
+        case .paused: self = .paused
+        case .expired: self = .expired
+        case .signedOut: self = .signedOut
+        }
+    }
+}
+
+extension AccountDeviceInfo {
+    init(_ d: AccountDevice) {
+        self.init(id: d.id, platform: d.platform, os: d.os, model: d.model, app: d.app, firstMs: d.firstMs,
+                  lastMs: d.lastMs, thisDevice: d.thisDevice)
+    }
+}
+
+extension AccountActivity {
+    init(_ t: AccountTask) {
+        switch t {
+        case .lookingUp: self = .lookingUp
+        case .signingIn: self = .signingIn
+        case .making: self = .making
+        case .changingPassword: self = .changingPassword
+        case .loadingDevices: self = .loadingDevices
+        case .signingOut: self = .signingOut
+        case .deleting: self = .deleting
+        }
+    }
+}
+
+extension AccountRefusal {
+    init(_ e: AccountError) {
+        switch e {
+        case .name: self = .name
+        case .password: self = .password
+        case .wrong: self = .wrong
+        case .taken: self = .taken
+        case .closed: self = .closed
+        case .codeNeeded: self = .codeNeeded
+        case .codeInvalid: self = .codeInvalid
+        case .codeTaken: self = .codeTaken
+        case .limit: self = .limit
+        case .blocked: self = .blocked
+        case .tooManyTries: self = .tooManyTries
+        case .full: self = .full
+        case .noServer: self = .noServer
+        case .offline: self = .offline
+        case .unavailable: self = .unavailable
+        case .invalid: self = .invalid
+        }
+    }
+}
+
+extension SignUpPolicy {
+    init(_ s: SignUp) {
+        switch s {
+        case .open: self = .open
+        case .withCode: self = .withCode
+        case .closed: self = .closed
+        }
+    }
+}
+
+extension CodeCheckProblem {
+    init(_ p: CodeProblem) {
+        switch p {
+        case .offline: self = .offline
+        case .unavailable: self = .unavailable
+        case .invalid: self = .invalid
+        }
     }
 }
 
@@ -1477,6 +1569,7 @@ extension CodeRefusal {
         case .invalid: self = .invalid
         case .limit: self = .limit
         case .expired: self = .expired
+        case .taken: self = .taken
         }
     }
 }
@@ -1500,14 +1593,8 @@ extension ProCodeInfo {
         case .expired: state = .expired
         case .signedOut: state = .signedOut
         }
-        let problem: CodeCheckProblem?
-        switch c.problem {
-        case .offline?: problem = .offline
-        case .unavailable?: problem = .unavailable
-        case .invalid?: problem = .invalid
-        case nil: problem = nil
-        }
-        self.init(suffix: c.suffix, state: state, checkedAtMs: c.checkedAtMs, untilMs: c.untilMs, problem: problem,
+        self.init(suffix: c.suffix, state: state, checkedAtMs: c.checkedAtMs, untilMs: c.untilMs,
+                  problem: c.problem.map(CodeCheckProblem.init),
                   checkAtLaunch: c.checkAtLaunch, expiresMs: c.expiresMs, signedIn: c.signedIn)
     }
 }
@@ -2198,6 +2285,18 @@ extension CoreCommand {
         case .checkCode: return .checkCode
         case .signInDevice: return .signInDevice
         case .putOffSignIn: return .putOffSignIn
+        case .lookForAccounts: return .lookForAccounts
+        case .signInAccount(let name, let password, let insteadOf):
+            return .signInAccount(name: name, password: password, insteadOf: insteadOf)
+        case .makeAccount(let name, let password, let code):
+            return .makeAccount(name: name, password: password, code: code)
+        case .leaveAccount: return .leaveAccount
+        case .changeAccountPassword(let current, let new):
+            return .changeAccountPassword(current: current, new: new)
+        case .loadAccountDevices: return .loadAccountDevices
+        case .signOutAccountDevices(let device): return .signOutAccountDevices(device: device)
+        case .deleteAccount(let password): return .deleteAccount(password: password)
+        case .forgetAccountRefusal: return .forgetAccountError
         case .checkForUpdates: return .checkForUpdates
         case .discover(let source): return .discover(source: source)
         case .details(let item): return .details(item: item.ffi)

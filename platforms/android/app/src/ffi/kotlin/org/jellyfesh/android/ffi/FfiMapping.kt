@@ -258,6 +258,16 @@ object FfiMapping {
         Command.CheckCode -> FCommand.CheckCode
         Command.SignInDevice -> FCommand.SignInDevice
         Command.PutOffSignIn -> FCommand.PutOffSignIn
+        Command.LookForAccounts -> FCommand.LookForAccounts
+        is Command.SignInAccount ->
+            FCommand.SignInAccount(name = command.name, password = command.password, insteadOf = command.insteadOf)
+        is Command.MakeAccount -> FCommand.MakeAccount(name = command.name, password = command.password, code = command.code)
+        Command.LeaveAccount -> FCommand.LeaveAccount
+        is Command.ChangeAccountPassword -> FCommand.ChangeAccountPassword(current = command.current, new = command.new)
+        Command.LoadAccountDevices -> FCommand.LoadAccountDevices
+        is Command.SignOutAccountDevices -> FCommand.SignOutAccountDevices(device = command.device)
+        is Command.DeleteAccount -> FCommand.DeleteAccount(password = command.password)
+        Command.ForgetAccountError -> FCommand.ForgetAccountError
         Command.CheckForUpdates -> FCommand.CheckForUpdates
         is Command.Discover -> FCommand.Discover(source = command.source)
         is Command.Details -> FCommand.Details(item = FfiMappingV7.ffi(command.item))

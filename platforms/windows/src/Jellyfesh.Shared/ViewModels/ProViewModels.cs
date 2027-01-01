@@ -122,7 +122,7 @@ public static class ProWords
     public static string? CodeErrorText(CodeError? error, ILocalizer l, uint? devices = null) => error switch
     {
         CodeError.Malformed => l.Get("Code_Malformed"),
-        CodeError.NotListed => l.Get("Code_NotListed"),
+        CodeError.NotListed or CodeError.Taken => l.Get("Code_NotListed"),
         CodeError.Offline => l.Get("Code_Offline"),
         CodeError.Unavailable => l.Get("Code_Unavailable"),
         CodeError.Invalid => l.Get("Code_Invalid"),

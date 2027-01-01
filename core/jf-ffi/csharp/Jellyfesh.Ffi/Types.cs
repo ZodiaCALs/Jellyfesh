@@ -176,6 +176,15 @@ public abstract record OutputKind
 [JsonDerivedType(typeof(Command.CheckCode), "CheckCode")]
 [JsonDerivedType(typeof(Command.SignInDevice), "SignInDevice")]
 [JsonDerivedType(typeof(Command.PutOffSignIn), "PutOffSignIn")]
+[JsonDerivedType(typeof(Command.LookForAccounts), "LookForAccounts")]
+[JsonDerivedType(typeof(Command.SignInAccount), "SignInAccount")]
+[JsonDerivedType(typeof(Command.MakeAccount), "MakeAccount")]
+[JsonDerivedType(typeof(Command.LeaveAccount), "LeaveAccount")]
+[JsonDerivedType(typeof(Command.ChangeAccountPassword), "ChangeAccountPassword")]
+[JsonDerivedType(typeof(Command.LoadAccountDevices), "LoadAccountDevices")]
+[JsonDerivedType(typeof(Command.SignOutAccountDevices), "SignOutAccountDevices")]
+[JsonDerivedType(typeof(Command.DeleteAccount), "DeleteAccount")]
+[JsonDerivedType(typeof(Command.ForgetAccountError), "ForgetAccountError")]
 [JsonDerivedType(typeof(Command.CheckForUpdates), "CheckForUpdates")]
 [JsonDerivedType(typeof(Command.Discover), "Discover")]
 [JsonDerivedType(typeof(Command.Details), "Details")]
@@ -408,6 +417,56 @@ public abstract record Command
     /// <summary>Not Now: the person saw the offer to sign this device in; it isn't shown by itself
     /// again.</summary>
     public sealed record PutOffSignIn : Command;
+
+    /// <summary>Sign In… was opened (ADR-0057, docs/accounts.md): finds the Jellyfesh Pro server and
+    /// asks it who makes accounts (ProSnapshot.SignUp). Nothing about the person is sent.</summary>
+    public sealed record LookForAccounts : Command;
+
+    /// <summary>Sign In: signs this device in to the account. InsteadOf is a device of
+    /// ProSnapshot.AccountDevices to sign out first, after AccountError.Limit. A refusal sets
+    /// ProSnapshot.AccountError and fails the command, as for all of these.</summary>
+    public sealed record SignInAccount(string Name, string Password, string? InsteadOf = null) : Command
+    {
+        /// <summary>Never the password.</summary>
+        public override string ToString() => $"SignInAccount {{ Name = {Name}, InsteadOf = {InsteadOf} }}";
+    }
+
+    /// <summary>Make an Account, and sign this device in to it, with the code that was typed or the
+    /// one kept on this device. After AccountError.Limit the account was made all the same:
+    /// SignInAccount with InsteadOf goes on.</summary>
+    public sealed record MakeAccount(string Name, string Password, string? Code = null) : Command
+    {
+        /// <summary>Never the password, nor the code.</summary>
+        public override string ToString() => $"MakeAccount {{ Name = {Name} }}";
+    }
+
+    /// <summary>Sign Out: this device leaves its Jellyfesh Pro account, at once and offline too
+    /// (SignOutAccount is for a source's accounts).</summary>
+    public sealed record LeaveAccount : Command;
+
+    /// <summary>Change Password…; the account's other devices stay signed in.</summary>
+    public sealed record ChangeAccountPassword(string Current, string New) : Command
+    {
+        /// <summary>Never the passwords.</summary>
+        public override string ToString() => "ChangeAccountPassword";
+    }
+
+    /// <summary>Loads ProSnapshot.AccountDevices.</summary>
+    public sealed record LoadAccountDevices : Command;
+
+    /// <summary>Signs another device out of the account (its AccountDevice.Id), or all others
+    /// (null).</summary>
+    public sealed record SignOutAccountDevices(string? Device = null) : Command;
+
+    /// <summary>Delete Account…: the account, its devices and its history, at once.</summary>
+    public sealed record DeleteAccount(string Password) : Command
+    {
+        /// <summary>Never the password.</summary>
+        public override string ToString() => "DeleteAccount";
+    }
+
+    /// <summary>The person read ProSnapshot.AccountError, or its sheet closed.</summary>
+    public sealed record ForgetAccountError : Command;
 
     /// <summary>Checks for a newer release now (direct downloads only).</summary>
     public sealed record CheckForUpdates : Command;
@@ -2953,6 +3012,7 @@ public enum ShortcutRefusal
 [JsonDerivedType(typeof(ProSource.Preview), "Preview")]
 [JsonDerivedType(typeof(ProSource.Store), "Store")]
 [JsonDerivedType(typeof(ProSource.Code), "Code")]
+[JsonDerivedType(typeof(ProSource.Account), "Account")]
 public abstract record ProSource
 {
     private ProSource() { }
@@ -2967,6 +3027,9 @@ public abstract record ProSource
 
     /// <summary>A code, whose last group is Suffix; ProSnapshot.Code has its status.</summary>
     public sealed record Code(string Suffix) : ProSource;
+
+    /// <summary>The account this device is signed in to; ProSnapshot.Account has its status.</summary>
+    public sealed record Account(string Name) : ProSource;
 }
 
 /// <summary>What the apps show about the code kept on this device (ADR-0032 §5).</summary>
@@ -3037,6 +3100,10 @@ public enum CodeError
 
     /// <summary>The code's expiry has passed.</summary>
     Expired,
+
+    /// <summary>This device is signed in to an account whose Pro works, and the code belongs to
+    /// another account (ADR-0057).</summary>
+    Taken,
 }
 
 /// <summary>The offer to sign this device in with the Jellyfesh Pro server (ADR-0054): there is one,
@@ -3072,6 +3139,18 @@ public sealed record ProSignIn(
 /// (ADR-0043): Settings and Enter Code say what that sends.</param>
 /// <param name="SignIn">The offer to sign this device in with it (ADR-0054), while there is
 /// one.</param>
+/// <param name="Accounts">This build can sign in to accounts (ADR-0057): show Sign In… before Enter
+/// Code….</param>
+/// <param name="Account">The account this device is signed in to, or was until the server said
+/// otherwise. A code may be kept beside it: Source says which one gives Pro.</param>
+/// <param name="AccountTask">What is being done with accounts now.</param>
+/// <param name="AccountError">Why the last thing done with accounts failed, until the next try or
+/// Command.ForgetAccountError.</param>
+/// <param name="AccountWaitMs">With AccountError TooManyTries: how long to wait, in ms.</param>
+/// <param name="AccountDevices">The devices the account is signed in on, the last used first: after
+/// Command.LoadAccountDevices, and with AccountError Limit, when one of them has to go for this
+/// one.</param>
+/// <param name="SignUp">Who makes accounts, once the server said it (Command.LookForAccounts).</param>
 public sealed record ProSnapshot(
     ulong Version,
     bool Active,
@@ -3084,7 +3163,169 @@ public sealed record ProSnapshot(
     CodeError? CodeError,
     uint? DevicesInUse = null,
     bool SignsIn = false,
-    ProSignIn? SignIn = null);
+    ProSignIn? SignIn = null,
+    bool Accounts = false,
+    ProAccount? Account = null,
+    AccountTask? AccountTask = null,
+    AccountError? AccountError = null,
+    long? AccountWaitMs = null,
+    IReadOnlyList<AccountDevice>? AccountDevices = null,
+    SignUp? SignUp = null);
+
+/// <summary>The account this device is signed in to (ADR-0057), and what its checks said. The words
+/// are in docs/accounts.md.</summary>
+/// <param name="CheckedAtMs">When the server last answered for it, ms since the epoch.</param>
+/// <param name="UntilMs">While Unchecked (or Checking after it): when Pro pauses.</param>
+/// <param name="Problem">Why the last check failed, until one succeeds; null while On or
+/// SignedOut.</param>
+/// <param name="ExpiresMs">When the account's Pro ends; while Expired, when it ended. Null: it has no
+/// end.</param>
+/// <param name="Devices">How many devices are signed in, this one among them.</param>
+/// <param name="Limit">How many may be; null: any number.</param>
+/// <param name="FromCode">Its Pro comes from a code that is joined to it.</param>
+/// <param name="TemporaryPassword">The seller made its password: ask the person to choose their
+/// own.</param>
+public sealed record ProAccount(
+    string Name,
+    AccountState State,
+    long CheckedAtMs,
+    long? UntilMs,
+    CodeProblem? Problem,
+    long? ExpiresMs,
+    uint Devices,
+    uint? Limit,
+    bool FromCode,
+    bool TemporaryPassword);
+
+/// <summary>How the account this device is signed in to stands.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<AccountState>))]
+public enum AccountState
+{
+    /// <summary>Signed in, and its Pro works.</summary>
+    On,
+
+    /// <summary>Signed in, and the account has no Pro.</summary>
+    NoPro,
+
+    /// <summary>A check is running and the account is not On.</summary>
+    Checking,
+
+    /// <summary>The last check failed; Pro stays on until UntilMs.</summary>
+    Unchecked,
+
+    /// <summary>Checks have failed for 14 days: Pro is paused, saying why (Problem).</summary>
+    Paused,
+
+    /// <summary>The account's Pro ended (ExpiresMs).</summary>
+    Expired,
+
+    /// <summary>This device was signed out of the account, which may be gone: the person signs in
+    /// again.</summary>
+    SignedOut,
+}
+
+/// <summary>A device that is signed in to the account, or with its code.</summary>
+/// <param name="Id">For SignOutAccountDevices and SignInAccount.InsteadOf; never shown.</param>
+/// <param name="Platform">macos, windows, linux, android or web.</param>
+/// <param name="Os">"macOS 15.2"; may be empty.</param>
+/// <param name="Model">"Mac14,2", "Chrome 131"; may be empty.</param>
+/// <param name="App">The Jellyfesh version it has; may be empty.</param>
+/// <param name="FirstMs">When it first signed in, ms since the epoch.</param>
+/// <param name="LastMs">When it was last used.</param>
+/// <param name="ThisDevice">It is this device.</param>
+public sealed record AccountDevice(
+    string Id,
+    string Platform,
+    string Os,
+    string Model,
+    string App,
+    long FirstMs,
+    long LastMs,
+    bool ThisDevice);
+
+/// <summary>What is being done with accounts.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<AccountTask>))]
+public enum AccountTask
+{
+    LookingUp,
+    SigningIn,
+    Making,
+    ChangingPassword,
+    LoadingDevices,
+
+    /// <summary>Other devices are being signed out.</summary>
+    SigningOut,
+    Deleting,
+}
+
+/// <summary>Why it wasn't done. The apps word them (docs/accounts.md).</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<AccountError>))]
+public enum AccountError
+{
+    /// <summary>This can't be a name: 3 to 64 letters, digits and . _ - @ +, without spaces.</summary>
+    Name,
+
+    /// <summary>This can't be a password: it has fewer than 8 characters (or more than 128).</summary>
+    Password,
+
+    /// <summary>The name or the password is wrong: never which.</summary>
+    Wrong,
+
+    /// <summary>Another account has the name.</summary>
+    Taken,
+
+    /// <summary>Only the seller makes accounts.</summary>
+    Closed,
+
+    /// <summary>An account is made only with a code.</summary>
+    CodeNeeded,
+
+    /// <summary>The code can't be used for an account.</summary>
+    CodeInvalid,
+
+    /// <summary>The code belongs to another account.</summary>
+    CodeTaken,
+
+    /// <summary>The account is signed in on as many devices as it allows
+    /// (ProSnapshot.AccountDevices).</summary>
+    Limit,
+
+    /// <summary>The seller blocked the account.</summary>
+    Blocked,
+
+    /// <summary>Too many tries (ProSnapshot.AccountWaitMs).</summary>
+    TooManyTries,
+
+    /// <summary>The server takes no more accounts now.</summary>
+    Full,
+
+    /// <summary>No Jellyfesh Pro server is known that has accounts: a code still works.</summary>
+    NoServer,
+
+    /// <summary>The server could not be reached.</summary>
+    Offline,
+
+    /// <summary>The server gave no answer.</summary>
+    Unavailable,
+
+    /// <summary>The answer did not verify: an update may help.</summary>
+    Invalid,
+}
+
+/// <summary>Who makes accounts, as the seller chose.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<SignUp>))]
+public enum SignUp
+{
+    /// <summary>Anyone: Make an Account, with a code or without.</summary>
+    Open,
+
+    /// <summary>Whoever has a code: Make an Account asks for one, unless one is kept on this
+    /// device.</summary>
+    WithCode,
+
+    /// <summary>Only the seller: no Make an Account.</summary>
+    Closed,
+}
 
 // ---- updates (ADR-0021 §5) ------------------------------------------------------------------
 

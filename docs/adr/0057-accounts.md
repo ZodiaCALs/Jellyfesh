@@ -142,6 +142,20 @@ code's hash; `overview` counts the accounts. The history has the accounts' event
 Notes are sealed for the owner as the codes' are (ADR-0032 §2), with the id as additional data: the server
 cannot read them.
 
+What it answers:
+
+* `accounts`: `{"now_ms", "sign_up", "accounts": [{"id", "name", "made_by": "owner" | "person", "pro",
+  "pro_until_ms", "devices", "code", "temporary", "blocked", "note", "made_ms", "last_ms", "active", "signed_out"}]}`.
+  `pro`, `pro_until_ms` and `devices` (the limit, or null) are what the owner gave, as `account_set` takes them;
+  `code` is the joined code's hash or null; `active` and `signed_out` count the devices.
+* The other five: `{"ok": true}`, and `"devices": n`, how many were signed out, with `blocked: true` and with
+  `sign_out: true`. Refused: `{"error": …}` with `taken` (409), `name` (400) or `unknown-account` (404).
+* `overview.accounts`: `{"total", "pro", "waiting", "blocked", "new"}`: with Pro now, without Pro and without a
+  code, blocked (and in neither of those two), made by people in the last 7 days. `overview.codes` has codes only.
+* The history's `detail`: `pro_on` `{"to": pro_until_ms}`, `pro_off` `{}`, `password` `{"by": "owner" | "person"}`,
+  `code_joined` `{"code": hash}`, `account_made` and `account_added` `{"name"}`. A limit, day or note that
+  `account_set` changes is written as the codes' `limit_changed`, `expiry` and `note`.
+
 ### 6. The rules in the apps
 
 In `jf_licence::check`, shared by the core and Jellyfesh Web as before. What is kept is an account
