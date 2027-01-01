@@ -105,8 +105,9 @@ extension LookLyricsWeight: CaseIterable {
 
 /// The colours of the words already sung that the swatches offer, before one of the person's own.
 enum LyricsColours {
-    static let offered: [LookHighlight] = [.artwork, .accent] + [0xFF_FFFF, 0xFF_5A5F, 0xFF_9F0A, 0xFF_D60A, 0x30_D158, 0x64_D2FF,
-                                                                 0x5E_9EFF, 0xBF_5AF2].map { .custom(rgb: $0) }
+    static let offered: [LookHighlight] = [.artwork, .accent] + named.map { LookHighlight.custom(rgb: $0) }
+    /// White, red, orange, yellow, green, cyan, blue and violet.
+    private static let named: [UInt32] = [0xFF_FFFF, 0xFF_5A5F, 0xFF_9F0A, 0xFF_D60A, 0x30_D158, 0x64_D2FF, 0x5E_9EFF, 0xBF_5AF2]
 
     /// What a swatch is called, for VoiceOver and its tooltip.
     static func name(of colour: LookHighlight) -> String {

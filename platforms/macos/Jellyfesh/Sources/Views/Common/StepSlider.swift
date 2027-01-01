@@ -56,7 +56,9 @@ final class SteppedSlider: NSSlider {
     }
 
     @available(*, unavailable)
-    required init?(coder: NSCoder) { nil }
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not used")
+    }
 
     /// The value it has from outside; the knob under the person's finger is the person's.
     func show(_ value: Double) {
