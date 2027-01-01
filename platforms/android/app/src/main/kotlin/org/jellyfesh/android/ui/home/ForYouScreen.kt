@@ -53,6 +53,11 @@ import org.jellyfesh.logic.player.RadioModel
 import org.jellyfesh.logic.sources.ForYouModel
 import org.jellyfesh.logic.sources.ForYouShelf
 import org.jellyfesh.logic.state.CoreState
+import org.jellyfesh.android.ui.motion.Loads
+import org.jellyfesh.android.ui.motion.MoveClock
+import org.jellyfesh.android.ui.motion.cascades
+import org.jellyfesh.android.ui.motion.rememberCascade
+import org.jellyfesh.android.ui.sources.SHELF_STEP
 
 /**
  * For You (docs/ui.md, "For You", v0.0.10): the sidebar's place after Home on wide windows. The
@@ -64,6 +69,7 @@ fun ForYouScreen(state: CoreState) {
     val chrome = LocalChromePadding.current
     // Pull to refresh (ADR-0044): every shelf and Because You Played, however new.
     val refresh = rememberPageRefresh({ RefreshPage.ForYou })
+    val first = rememberCascade(ForYouModel.shelves(state.forYou).isNotEmpty())
     PullToRefresh(refresh.refreshing, onRefresh = refresh::refresh) {
         LazyColumn(
             modifier = Modifier.fillMaxSize().statusBarFade(),
@@ -72,7 +78,7 @@ fun ForYouScreen(state: CoreState) {
             item(key = "title") {
                 ScreenTitle(stringResource(R.string.discover_for_you), modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars))
             }
-            forYouShelves(state)
+            forYouShelves(state, first)
         }
     }
 }
@@ -95,9 +101,10 @@ fun RefreshForYouOnShow() {
  * "Updated {time} ago" (and "Content from {Service}" where its terms ask), its placeholder while
  * it loads, or its reason with Try Again; then Because You Played; or "Nothing for You Yet". Items
  * play and open as on Discover. [nested] on Home, under its For You heading: the shelves' titles
- * are a step below it, 16/600 (type-roles.now-playing-artist) instead of the section's 20/700.
+ * are a step below it, 16/600 (type-roles.now-playing-artist) instead of the section's 20/700. The page's
+ * [first] shelves come in one after another.
  */
-fun LazyListScope.forYouShelves(state: CoreState, nested: Boolean = false) {
+internal fun LazyListScope.forYouShelves(state: CoreState, first: MoveClock, nested: Boolean = false) {
     val titleStyle = if (nested) JfType.nowPlayingArtist else JfType.section
     // Radio's card comes first (v0.1.0, ADR-0035).
     item(key = "fy-radio") { RadioCard(state.radio, titleStyle) }
@@ -108,25 +115,26 @@ fun LazyListScope.forYouShelves(state: CoreState, nested: Boolean = false) {
         }
         return
     }
-    shelves.forEach { shelf ->
+    shelves.forEachIndexed { at, shelf ->
+        val from = at * SHELF_STEP
         when (shelf) {
             is ForYouShelf.Source -> {
-                item(key = "${shelf.key}-h") { SourceShelfHeader(shelf, state, titleStyle) }
+                item(key = "${shelf.key}-h") { Box(Modifier.cascades(first, from)) { SourceShelfHeader(shelf, state, titleStyle) } }
                 item(key = shelf.key) {
                     val failed = shelf.failed
-                    when {
-                        shelf.placeholder -> ShelfPlaceholders(shelves = 1)
-                        failed != null -> {
+                    Loads(shelf.placeholder, { ShelfPlaceholders(shelves = 1) }) {
+                        if (failed != null) {
                             val graph = LocalGraph.current
                             Notice(failed, warning = true, action = stringResource(R.string.action_retry) to { graph.send(ForYouModel.retry(shelf.source)) })
+                        } else {
+                            ShelfContent(Shelf(shelf.key, shelf.source.name, ShelfStyle.Row, shelf.source.items, null), state, first, from + 1)
                         }
-                        else -> ShelfContent(Shelf(shelf.key, shelf.source.name, ShelfStyle.Row, shelf.source.items, null), state)
                     }
                 }
             }
             is ForYouShelf.Because -> {
-                item(key = "${shelf.key}-h") { SectionHeader(stringResource(R.string.for_you_because, shelf.because.artist), style = titleStyle) }
-                item(key = shelf.key) { ShelfContent(Shelf(shelf.key, shelf.because.artist, ShelfStyle.Row, shelf.because.items, null), state) }
+                item(key = "${shelf.key}-h") { SectionHeader(stringResource(R.string.for_you_because, shelf.because.artist), Modifier.cascades(first, from), style = titleStyle) }
+                item(key = shelf.key) { ShelfContent(Shelf(shelf.key, shelf.because.artist, ShelfStyle.Row, shelf.because.items, null), state, first, from + 1) }
             }
             is ForYouShelf.BecausePlaceholder -> item(key = shelf.key) { ShelfPlaceholders(shelves = 1) }
         }
@@ -191,7 +199,7 @@ private fun SourceShelfHeader(shelf: ForYouShelf.Source, state: CoreState, title
 }
 
 /** Home's For You section on phones (v0.0.10): its heading, then the shelves, titled a step below it. */
-fun LazyListScope.forYouSection(state: CoreState) {
+internal fun LazyListScope.forYouSection(state: CoreState, first: MoveClock) {
     item(key = "fy-section") { Box { SectionHeader(stringResource(R.string.discover_for_you)) } }
-    forYouShelves(state, nested = true)
+    forYouShelves(state, first, nested = true)
 }

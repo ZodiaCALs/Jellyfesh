@@ -101,13 +101,13 @@ import org.jellyfesh.android.ui.components.JfIcon
 import org.jellyfesh.android.ui.components.JfText
 import org.jellyfesh.android.ui.components.passedByWhileCovered
 import org.jellyfesh.android.ui.motion.Glide
-import org.jellyfesh.android.ui.motion.Pops
 import org.jellyfesh.android.ui.motion.REST_DP
 import org.jellyfesh.android.ui.motion.rememberGlide
 import org.jellyfesh.logic.motion.Moves
 import org.jellyfesh.logic.seek.SeekGeometry
 import org.jellyfesh.logic.seek.SeekKey
 import org.jellyfesh.tokens.Tokens
+import org.jellyfesh.android.ui.motion.Tick
 
 // Control style D as built in v0.0.4 (docs/design-controls.md, "v0.0.4: the controls as built"): a
 // straight seek line with inline times (Media Player's ringed thumb with a mouse), the volume in its
@@ -561,10 +561,7 @@ fun CheckMark(on: Boolean, modifier: Modifier = Modifier) {
         modifier.size(22.dp).then(if (on) Modifier.background(colors.accent, shape) else Modifier.border(1.5.dp, colors.lineStrong, shape)),
         contentAlignment = Alignment.Center,
     ) {
-        val first = remember { on }
-        var moved by remember { mutableStateOf(false) }
-        if (on != first) moved = true
-        Pops(on, moved) { if (it) JfIcon(R.drawable.ic_check, colors.onAccent, size = 16.dp) }
+        Tick(on) { JfIcon(R.drawable.ic_check, colors.onAccent, size = 16.dp) }
     }
 }
 

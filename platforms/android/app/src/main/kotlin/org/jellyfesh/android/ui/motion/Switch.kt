@@ -27,6 +27,11 @@ import kotlinx.coroutines.CoroutineScope
 import org.jellyfesh.android.ui.components.Coverable
 import org.jellyfesh.logic.motion.Passage
 import org.jellyfesh.logic.motion.Turn
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
+import org.jellyfesh.android.ui.theme.Jf
 
 /** One of the things a [Switch] has on screen: the one there is, or one on its way out. */
 @Stable
@@ -178,7 +183,8 @@ internal fun <T> Switch(
 }
 
 /** Where [item] is on its way. */
-private fun Modifier.passes(item: Shown<*>, end: Float): Modifier = graphicsLayer {
+private fun Modifier.passes(item: Shown<*>, end: Float, origin: TransformOrigin = TransformOrigin.Center): Modifier = graphicsLayer {
+    transformOrigin = origin
     translationX = item.x.value.dp.toPx() * end
     translationY = item.y.value.dp.toPx()
     scaleX = item.scale.value
@@ -210,7 +216,14 @@ internal class OpensState(open: Boolean) {
 
 /** What opens and closes, as [turn] says: composed while any of it shows. Until it opens it is nothing at all. */
 @Composable
-internal fun Opens(open: Boolean, turn: Turn, modifier: Modifier = Modifier, state: OpensState = remember { OpensState(open) }, content: @Composable () -> Unit) {
+internal fun Opens(
+    open: Boolean,
+    turn: Turn,
+    modifier: Modifier = Modifier,
+    state: OpensState = remember { OpensState(open) },
+    origin: TransformOrigin = TransformOrigin.Center,
+    content: @Composable () -> Unit,
+) {
     if (!open && !state.there) return
     val scope = rememberCoroutineScope()
     val item = state.item
@@ -227,5 +240,18 @@ internal fun Opens(open: Boolean, turn: Turn, modifier: Modifier = Modifier, sta
         if (item.turns > 0) item.start(scope) { if (item.here) state.rests = true else state.there = false }
     }
     val end = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
-    Box(modifier.passes(item, end), propagateMinConstraints = true) { Coverable(!open, content) }
+    Box(modifier.passes(item, end, origin), propagateMinConstraints = true) { Coverable(!open, content) }
+}
+
+/**
+ * A menu, a popover or a tip in a window of its own at [place]: it grows out of the corner at what opened it ([origin])
+ * and fades away again. [focusable]: it has the keys while it is open, and Back or a touch outside asks to close it.
+ */
+@Composable
+internal fun Popover(open: Boolean, place: PopupPositionProvider, origin: TransformOrigin, focusable: Boolean = false, onClose: (() -> Unit)? = null, content: @Composable () -> Unit) {
+    val state = remember { OpensState(open = false) }
+    if (!open && !state.there) return
+    Popup(place, onDismissRequest = onClose, properties = PopupProperties(focusable = focusable && open)) {
+        Opens(open, Jf.effects.moves.popup, state = state, origin = origin, content = content)
+    }
 }

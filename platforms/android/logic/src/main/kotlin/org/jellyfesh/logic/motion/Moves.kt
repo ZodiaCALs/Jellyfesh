@@ -322,6 +322,9 @@ class Moves(val movement: Movement) {
         const val DUR_3 = 380
         const val DUR_4 = 600
 
+        /** When the last of a page's parts sets out: what follows them, its rows, starts then. */
+        const val PARTS_MS = 3 * STAGE_STEP
+
         /** lyrics.stagger. */
         const val LINE_STEP = 40
 

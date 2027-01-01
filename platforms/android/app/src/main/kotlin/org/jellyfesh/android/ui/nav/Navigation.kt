@@ -5,9 +5,7 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
-import androidx.compose.ui.window.PopupProperties
 import org.jellyfesh.android.ui.LocalPointerCanHover
 import org.jellyfesh.android.ui.actions.rememberHeart
 import org.jellyfesh.android.ui.actions.rememberNames
@@ -129,6 +127,8 @@ import org.jellyfesh.android.ui.motion.Perch
 import org.jellyfesh.android.ui.motion.Switch
 import org.jellyfesh.android.ui.motion.perch
 import org.jellyfesh.logic.motion.Turn
+import androidx.compose.ui.graphics.TransformOrigin
+import org.jellyfesh.android.ui.motion.Popover
 
 /** Moves through :logic's [Navigator] over the app's navigation state. Main thread. */
 @Stable
@@ -648,17 +648,11 @@ private fun FoldedVolume(state: CoreState) {
             },
             kind = IconKind.Bar,
         )
-        if (open) {
-            Popup(
-                popupPositionProvider = remember(gap) { AboveAnchor(gap) },
-                onDismissRequest = { open = false },
-                properties = PopupProperties(focusable = true),
-            ) {
-                // Room around the panel for its shadow, inside the popup's window.
-                Box(Modifier.padding(12.dp)) {
-                    Box(Modifier.panelSurface(rounded(Tokens.Radius.rLg.dp), blur = false).padding(horizontal = 8.dp, vertical = 4.dp)) {
-                        DockVolume(state, Modifier.width(PlayerBarLayout.VOLUME_DP.dp + 40.dp))
-                    }
+        Popover(open, remember(gap) { AboveAnchor(gap) }, TransformOrigin(0.5f, 1f), focusable = true, onClose = { open = false }) {
+            // Room around the panel for its shadow, inside the popup's window.
+            Box(Modifier.padding(12.dp)) {
+                Box(Modifier.panelSurface(rounded(Tokens.Radius.rLg.dp), blur = false).padding(horizontal = 8.dp, vertical = 4.dp)) {
+                    DockVolume(state, Modifier.width(PlayerBarLayout.VOLUME_DP.dp + 40.dp))
                 }
             }
         }

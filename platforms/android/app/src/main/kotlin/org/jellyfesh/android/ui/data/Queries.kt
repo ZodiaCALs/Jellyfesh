@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import org.jellyfesh.android.AppGraph
 import org.jellyfesh.android.QueryResult
+import org.jellyfesh.android.ui.nav.LocalPageKey
 import org.jellyfesh.logic.core.CoreClient
 import org.jellyfesh.logic.library.PagedList
 
@@ -40,6 +41,40 @@ fun <T> rememberQuery(vararg keys: Any?, block: (CoreClient) -> T): State<QueryR
 }
 
 /**
+ * What the pages have read, kept while others are shown: Back has the page's rows in its first frame, where they were
+ * scrolled to, and for the cover that flies back to its card; then the page reads them again as ever. Of the pages shown
+ * last only, and none when the system is short of memory.
+ */
+class PageReads {
+    private val pages = object : LinkedHashMap<String, HashMap<String, Any>>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, HashMap<String, Any>>?): Boolean = size > PAGES
+    }
+
+    fun of(page: String): HashMap<String, Any> = pages.getOrPut(page) { HashMap() }
+
+    fun trim() = pages.clear()
+
+    private companion object {
+        const val PAGES = 16
+    }
+}
+
+/** [rememberQuery] for what a page is made of ([name] tells its queries apart): the answer is there when the page comes back. */
+@Composable
+fun <T> rememberPageQuery(name: String, vararg keys: Any?, block: (CoreClient) -> T): State<QueryResult<T>> {
+    val graph = LocalGraph.current
+    val page = LocalPageKey.current ?: return rememberQuery(*keys, block = block)
+    val kept = remember(page) { graph.reads.of(page) }
+
+    @Suppress("UNCHECKED_CAST")
+    return produceState(kept[name] as QueryResult<T>? ?: QueryResult.Loading, *keys, graph.client) {
+        val answer = graph.query(block)
+        if (answer is QueryResult.Ok) kept[name] = answer
+        value = answer
+    }
+}
+
+/**
  * A long list read from the core page by page as rows come into view (ADR-0001: paging, not
  * pushing). Rows are read through [get]; reading [count] and [version] subscribes the list to new
  * pages. Pages of an older library revision are dropped when the revision changes.
@@ -47,10 +82,18 @@ fun <T> rememberQuery(vararg keys: Any?, block: (CoreClient) -> T): State<QueryR
 @Stable
 class PagedSource<T>(
     private val graph: AppGraph,
-    private val scope: CoroutineScope,
+    private var scope: CoroutineScope,
     pageSize: Int,
-    private val fetch: (CoreClient, offset: Int, limit: Int) -> List<T>,
+    private var fetch: (CoreClient, offset: Int, limit: Int) -> List<T>,
 ) {
+    /** The page is shown again: it reads on with [scope], and what was on its way when it was left is asked for again. */
+    internal fun shownAgain(scope: CoroutineScope, fetch: (CoreClient, offset: Int, limit: Int) -> List<T>) {
+        if (scope === this.scope) return
+        this.scope = scope
+        this.fetch = fetch
+        loading.clear()
+    }
+
     private val list = PagedList<T>(pageSize)
     private val loading = HashSet<Int>()
     private var revision = -1L
@@ -141,9 +184,7 @@ fun <T> rememberPagedSource(
     rowOffset: Int = 0,
     fetch: (CoreClient, Int, Int) -> List<T>,
 ): PagedSource<T> {
-    val graph = LocalGraph.current
-    val scope = rememberCoroutineScope()
-    val source = remember(*keys, graph.client) { PagedSource(graph, scope, pageSize, fetch) }
+    val source = rememberSource(pageSize, keys, fetch)
     LaunchedEffect(source, revision) {
         snapshotFlow {
             val info = listState.layoutInfo
@@ -155,6 +196,27 @@ fun <T> rememberPagedSource(
     return source
 }
 
+/** The page's long list for [keys], with what was read of it when the page was shown before. */
+@Composable
+private fun <T> rememberSource(pageSize: Int, keys: Array<out Any?>, fetch: (CoreClient, Int, Int) -> List<T>): PagedSource<T> {
+    val graph = LocalGraph.current
+    val scope = rememberCoroutineScope()
+    val page = LocalPageKey.current
+    return remember(*keys, graph.client) {
+        val which = ListOf(keys.toList() + graph.client)
+        val kept = page?.let { graph.reads.of(it) }
+
+        @Suppress("UNCHECKED_CAST")
+        val before = (kept?.get(LIST) as Pair<ListOf, PagedSource<T>>?)?.takeIf { it.first == which }?.second
+        before?.also { it.shownAgain(scope, fetch) } ?: PagedSource(graph, scope, pageSize, fetch).also { kept?.put(LIST, which to it) }
+    }
+}
+
+/** What a long list is of: another sorting is another list. */
+private data class ListOf(val keys: List<Any?>)
+
+private const val LIST = "list"
+
 /** [rememberPagedSource] for a lazy grid. */
 @Composable
 fun <T> rememberPagedGridSource(
@@ -165,9 +227,7 @@ fun <T> rememberPagedGridSource(
     rowOffset: Int = 0,
     fetch: (CoreClient, Int, Int) -> List<T>,
 ): PagedSource<T> {
-    val graph = LocalGraph.current
-    val scope = rememberCoroutineScope()
-    val source = remember(*keys, graph.client) { PagedSource(graph, scope, pageSize, fetch) }
+    val source = rememberSource(pageSize, keys, fetch)
     LaunchedEffect(source, revision) {
         snapshotFlow {
             val info = gridState.layoutInfo

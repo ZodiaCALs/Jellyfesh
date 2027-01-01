@@ -112,6 +112,7 @@ import org.jellyfesh.logic.motion.Moves
 import org.jellyfesh.logic.motion.Turn
 import org.jellyfesh.logic.theme.Luminous
 import org.jellyfesh.tokens.Tokens
+import org.jellyfesh.android.ui.motion.Tick
 
 /**
  * Artwork at [size]: the image once it has loaded off the main thread, else a placeholder tile
@@ -312,7 +313,7 @@ fun TrackRow(
             }
         }
         if (heart == null && favorite) JfIcon(R.drawable.ic_heart_filled, colors.accentText, size = 16.dp, description = stringResource(R.string.a11y_favourite))
-        if (downloaded) JfIcon(R.drawable.ic_downloaded, colors.ink50, size = 16.dp, description = stringResource(R.string.a11y_downloaded))
+        Tick(downloaded) { JfIcon(R.drawable.ic_downloaded, colors.ink50, size = 16.dp, description = stringResource(R.string.a11y_downloaded)) }
         // The heart, the length and More: fixed widths 4 dp apart, lined up down the list.
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(SongRows.TRAILING_GAP_DP.dp)) {
             if (heart != null) HeartButton(heart, title)
@@ -513,6 +514,8 @@ fun AlbumCard(
     onPlay: (() -> Unit)? = null,
     /** The key of the page it opens: Back focuses it again (PRI-06, [ReturnFocus.keyOf]). */
     returnKey: String? = null,
+    /** Whose it is, for the page it opens to say until it has read it. */
+    artist: String? = null,
 ) {
     val colors = Jf.colors
     val menuLabel = stringResource(R.string.a11y_show_menu)
@@ -544,7 +547,7 @@ fun AlbumCard(
                 onLongClickLabel = menuLabel.takeIf { onMenu != null },
                 onLongClick = onMenu,
                 onClick = {
-                    if (perch != null) flights?.press(perch)
+                    if (perch != null) flights?.press(perch, artist)
                     onClick()
                 },
             )
@@ -798,7 +801,7 @@ fun ChoiceRow(
             maxLines = 1,
             modifier = Modifier.weight(1f),
         )
-        if (selected) JfIcon(R.drawable.ic_check, colors.accentText, size = 20.dp)
+        Tick(selected) { JfIcon(R.drawable.ic_check, colors.accentText, size = 20.dp) }
     }
 }
 

@@ -18,14 +18,16 @@ import androidx.compose.ui.unit.dp
 import org.jellyfesh.android.ui.theme.Jf
 import org.jellyfesh.logic.motion.Moves
 import org.jellyfesh.logic.motion.Pace
+import org.jellyfesh.logic.motion.Passage
 import org.jellyfesh.logic.motion.Side
+import org.jellyfesh.logic.motion.Turn
 
 // What comes in one after another: the first rows and covers of a page, and the parts of a page or of Now Playing that
 // opens. One clock runs for all of them, and each reads it while drawing, so a frame composes nothing.
 
-/** How long ago something started, in milliseconds, until it is over. */
+/** How long ago something started, in milliseconds, until it is over. [fade]: all of it only fades in, together. */
 @Stable
-internal class MoveClock(private val endsMs: Int, over: Boolean) {
+internal class MoveClock(private val endsMs: Int, internal val fade: Pace? = null, over: Boolean = false) {
     var ms by mutableFloatStateOf(if (over) endsMs.toFloat() else 0f)
         private set
 
@@ -33,10 +35,11 @@ internal class MoveClock(private val endsMs: Int, over: Boolean) {
     var over = over
         private set
 
-    suspend fun run() {
+    /** Runs it, from [waitMs] later on. */
+    suspend fun run(waitMs: Float = 0f) {
         if (over) return
-        val start = withFrameNanos { it } - LEAD_NANOS
-        while (ms < endsMs) withFrameNanos { ms = ((it - start) / 1_000_000f).coerceAtMost(endsMs.toFloat()) }
+        val start = withFrameNanos { it } - LEAD_NANOS + (waitMs * 1_000_000).toLong()
+        while (ms < endsMs) withFrameNanos { ms = ((it - start) / 1_000_000f).coerceIn(0f, endsMs.toFloat()) }
         over = true
     }
 
@@ -47,25 +50,37 @@ internal class MoveClock(private val endsMs: Int, over: Boolean) {
 }
 
 /**
- * The clock of a page's first rows, or null where they come with their page. It starts when they are there ([ready])
- * and runs once: a page that was left and comes back has its rows at once, and so does a list that is read again.
+ * The clock of a page's first rows. It starts when they are there ([ready]) and runs once: the first time the page
+ * shows they come one after another, where the level has that. Else they come with the page, and when they had to be read
+ * first they fade in where the page said so. A list that is read again only changes.
  */
 @Composable
-internal fun rememberCascade(ready: Boolean): MoveClock? {
-    val plan = Jf.effects.moves.cascade
+internal fun rememberCascade(ready: Boolean): MoveClock {
+    val moves = Jf.effects.moves
     var done by rememberSaveable { mutableStateOf(false) }
-    val clock = remember { MoveClock(Moves.CascadePlan.ENDS_MS, over = done || plan == null) }
+    val clock = remember {
+        val loaded = moves.loaded
+        when {
+            !done && moves.cascade != null -> MoveClock(Moves.CascadePlan.ENDS_MS)
+            !ready && loaded is Pace.Over -> MoveClock(loaded.ms, loaded)
+            else -> MoveClock(0, over = true)
+        }
+    }
+    // On a page whose parts rise (its title, its buttons) the rows follow them.
+    val parts = LocalParts.current
     LaunchedEffect(ready) {
         if (!ready) return@LaunchedEffect
         done = true
-        clock.run()
+        clock.run(parts?.let { (Moves.PARTS_MS - it.ms).coerceAtLeast(0f) } ?: 0f)
     }
-    return if (plan == null) null else clock
+    return clock
 }
 
 /** Row or [cover] number [index] of a page that comes in by [clock]: it rises and fades in after the one before it. */
 internal fun Modifier.cascades(clock: MoveClock?, index: Int, cover: Boolean = false): Modifier {
     if (clock == null || clock.over) return this
+    val fade = clock.fade
+    if (fade != null) return graphicsLayer { alpha = fade.at(clock.ms) }
     return graphicsLayer {
         val plan = Moves.CascadePlan
         val way = plan.travelled(index, clock.ms)
@@ -78,6 +93,19 @@ internal fun Modifier.cascades(clock: MoveClock?, index: Int, cover: Boolean = f
     }
 }
 
+/** Something that was loading, which fades in over what stood for it; what was there at once is simply there. */
+@Composable
+internal fun Loads(waiting: Boolean, placeholder: @Composable () -> Unit, content: @Composable () -> Unit) {
+    val waited = remember { waiting }
+    if (!waited) {
+        content()
+        return
+    }
+    val loaded = Jf.effects.moves.loaded
+    val turn = Turn(Passage(Pace.Now, loaded), Passage(Pace.Now, loaded))
+    Switch(waiting, { _, _ -> turn }) { if (it) placeholder() else content() }
+}
+
 /** The clock of what opens now, for its parts ([part]); null where they come with it. */
 internal val LocalParts = staticCompositionLocalOf<MoveClock?> { null }
 
@@ -85,7 +113,7 @@ internal val LocalParts = staticCompositionLocalOf<MoveClock?> { null }
 @Composable
 internal fun rememberParts(opens: Boolean): MoveClock? {
     val last = Jf.effects.moves.part(PARTS - 1)?.travel?.let { it as? Pace.Spring }?.settlesMs
-    val clock = remember { if (last == null || !opens) null else MoveClock(last, over = false) }
+    val clock = remember { if (last == null || !opens) null else MoveClock(last) }
     LaunchedEffect(clock) { clock?.run() }
     return clock
 }

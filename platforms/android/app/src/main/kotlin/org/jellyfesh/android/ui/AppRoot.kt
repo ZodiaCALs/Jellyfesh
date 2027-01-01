@@ -375,8 +375,8 @@ private fun MainUi(graph: AppGraph, state: CoreState, overlays: Overlays) {
                                             ),
                                     ) { page ->
                                         val screen = page.screen
-                                        // A phone's Library has its sections in one page, each with a state of its own.
-                                        if (screen is Screen.Library && !wideLayout) LibraryScreen(screen.section, state) else Page(page.tab, screen) { ScreenContent(screen, state) }
+                                        // Settings and a phone's Library have their sections in one page, each with a state of its own.
+                                        if (sectioned(screen, phone = !wideLayout)) ScreenContent(screen, state) else Page(page.tab, screen) { ScreenContent(screen, state) }
                                     }
                                 }
                                 TrialBar(

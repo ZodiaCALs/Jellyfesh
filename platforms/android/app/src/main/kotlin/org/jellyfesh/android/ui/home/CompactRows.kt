@@ -61,8 +61,8 @@ import org.jellyfesh.tokens.Tokens
  * entries in as many columns of small rows as fit ([CompactGrid]), on one grouped surface.
  */
 @Composable
-internal fun CompactSection(count: Int, row: @Composable (Int) -> Unit) {
-    Panel {
+internal fun CompactSection(count: Int, modifier: Modifier = Modifier, row: @Composable (Int) -> Unit) {
+    Panel(modifier) {
         BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = Tokens.Space.s2.dp, vertical = Tokens.Space.s1.dp)) {
             val grid = CompactGrid.of(maxWidth.value, count)
             Row(horizontalArrangement = Arrangement.spacedBy(CompactGrid.GAP_DP.dp)) {

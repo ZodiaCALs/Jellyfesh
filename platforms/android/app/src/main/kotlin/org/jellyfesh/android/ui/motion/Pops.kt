@@ -21,6 +21,15 @@ internal fun <T> Morph(shown: T, modifier: Modifier = Modifier, content: @Compos
     Switch(shown, { _, _ -> Turn(moves.morph, moves.morphOut) }, modifier, alignment = Alignment.Center, content = content)
 }
 
+/** A mark that is there while something is [on] (a tick, "downloaded"): it pops when that changes here, and is simply there in a page that comes. */
+@Composable
+internal fun Tick(on: Boolean, mark: @Composable () -> Unit) {
+    val first = remember { on }
+    var moved by remember { mutableStateOf(false) }
+    if (on != first) moved = true
+    if (on || moved) Pops(on, moved) { if (it) mark() }
+}
+
 /**
  * A heart, a tick, or another mark that is given and taken away: given, the new shape grows and springs back; taken
  * away, the old one shrinks first. Where nothing springs the two fade into each other.

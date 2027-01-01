@@ -164,6 +164,11 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import org.jellyfesh.android.ui.motion.SectionRoom
 import org.jellyfesh.android.ui.motion.Sections
 import org.jellyfesh.android.ui.motion.follows
+import org.jellyfesh.android.ui.Page
+import org.jellyfesh.android.ui.nav.LocalPageKey
+import org.jellyfesh.android.ui.nav.pageKey
+import org.jellyfesh.logic.nav.Screen
+import org.jellyfesh.logic.nav.Tab
 
 /**
  * Settings, one page as on Jellyfesh Web (docs/ui.md, "Settings"; ADR-0023): its title, the
@@ -186,9 +191,12 @@ fun SettingsScreen(section: SettingsSection, state: CoreState) {
         top = {
             Column {
                 val guide = rememberPluginGuide()
-                ScreenTitle(stringResource(R.string.settings_title), Modifier.windowInsetsPadding(WindowInsets.statusBars).readingWidth()) {
-                    // Where the plugins are, their guide is a button away (ADR-0048).
-                    if (section == SettingsSection.Sources || section == SettingsSection.Extensions) JfButton(stringResource(R.string.about_plugin_guide), guide::open)
+                // The title is every section's: Back finds it from any of them.
+                CompositionLocalProvider(LocalPageKey provides pageKey(Tab.Settings, Screen.Settings(section))) {
+                    ScreenTitle(stringResource(R.string.settings_title), Modifier.windowInsetsPadding(WindowInsets.statusBars).readingWidth()) {
+                        // Where the plugins are, their guide is a button away (ADR-0048).
+                        if (section == SettingsSection.Sources || section == SettingsSection.Extensions) JfButton(stringResource(R.string.about_plugin_guide), guide::open)
+                    }
                 }
                 PillTabs(
                     options = SettingsSection.entries,
@@ -201,11 +209,13 @@ fun SettingsScreen(section: SettingsSection, state: CoreState) {
             }
         },
     ) { shown, here, top ->
-        val list = rememberLazyListState(0, top.startOffset)
-        top.follows(list, here)
-        LazyColumn(Modifier.fillMaxSize(), list, contentPadding = listPadding()) {
-            item(key = "top") { SectionRoom(top) }
-            SettingsLayout.groups(shown).forEach { group(it, state) }
+        Page(Tab.Settings, Screen.Settings(shown)) {
+            val list = rememberLazyListState(0, top.startOffset)
+            top.follows(list, here)
+            LazyColumn(Modifier.fillMaxSize(), list, contentPadding = listPadding()) {
+                item(key = "top") { SectionRoom(top) }
+                SettingsLayout.groups(shown).forEach { group(it, state) }
+            }
         }
     }
 }

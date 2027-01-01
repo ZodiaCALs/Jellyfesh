@@ -44,7 +44,7 @@ import org.jellyfesh.android.ui.components.Panel
 import org.jellyfesh.android.ui.components.ScreenTitle
 import org.jellyfesh.android.ui.components.SectionHeader
 import org.jellyfesh.android.ui.components.TrackRow
-import org.jellyfesh.android.ui.data.rememberQuery
+import org.jellyfesh.android.ui.data.rememberPageQuery
 import org.jellyfesh.android.ui.library.LibraryAccessButtons
 import org.jellyfesh.android.ui.nav.LocalNav
 import org.jellyfesh.android.ui.theme.Jf
@@ -63,6 +63,10 @@ import org.jellyfesh.logic.library.CompactGrid
 import org.jellyfesh.logic.library.HomeModel
 import org.jellyfesh.logic.nav.Tab
 import org.jellyfesh.logic.state.CoreState
+import androidx.compose.foundation.lazy.itemsIndexed
+import org.jellyfesh.android.ui.motion.MoveClock
+import org.jellyfesh.android.ui.motion.cascades
+import org.jellyfesh.android.ui.motion.rememberCascade
 
 private const val SHELF_ALBUMS = 12
 private const val RECENT_ROWS = 10
@@ -85,18 +89,20 @@ fun HomeScreen(state: CoreState) {
     val compact = state.settings.homeLayout == HomeLayout.Compact
     val shelf = if (compact) CompactGrid.ENTRIES_MAX else SHELF_ALBUMS
     val list = if (compact) CompactGrid.ENTRIES_MAX else RECENT_ROWS
-    val stats by rememberQuery(revision) { it.stats() }
-    val added by rememberQuery(revision, shelf) { it.albumsSorted(AlbumSort.Added, true, 0, shelf) }
-    val played by rememberQuery(revision, list) { it.recentlyPlayed(list) }
-    val most by rememberQuery(revision, list) { it.mostPlayed(list) }
+    val stats by rememberPageQuery("stats", revision) { it.stats() }
+    val added by rememberPageQuery("added", revision, shelf) { it.albumsSorted(AlbumSort.Added, true, 0, shelf) }
+    val played by rememberPageQuery("played", revision, list) { it.recentlyPlayed(list) }
+    val most by rememberPageQuery("most", revision, list) { it.mostPlayed(list) }
     // Home's sections in the look's order (ADR-0020); Luminous's while not customized.
     val look = Jf.look
     val sections = look.home
     val summaryUnderTitle = LookPlaces.summaryUnderTitle(look)
-    val favourites by rememberQuery(revision, HomeSection.Favourites in sections, list) {
+    val favourites by rememberPageQuery("favourites", revision, HomeSection.Favourites in sections, list) {
         if (HomeSection.Favourites in sections) it.favorites(0, list) else emptyList()
     }
     val listState = rememberLazyListState()
+    // The first time Home shows, its shelves come in one after another.
+    val first = rememberCascade(listOf(added, played, most).none { it is QueryResult.Loading })
     val cardPx = with(LocalDensity.current) { 148.dp.roundToPx() }
     // Phones: For You is a section of Home, after the library's size (v0.0.10); wider windows have its place.
     val forYouHere = !org.jellyfesh.logic.nav.Layout.isWide(org.jellyfesh.android.ui.LocalWindowWidthDp.current)
@@ -135,8 +141,8 @@ fun HomeScreen(state: CoreState) {
                 item(key = "failed") { Notice(stringResource(R.string.query_failed, (stats as QueryResult.Failed).message), warning = true) }
             }
             // The library's size is under the title, or a section of its own (For You follows it there).
-            if (forYouHere && (summaryUnderTitle || HomeSection.Summary !in sections)) forYouSection(state)
-            sections.forEach { section ->
+            if (forYouHere && (summaryUnderTitle || HomeSection.Summary !in sections)) forYouSection(state, first)
+            sections.forEachIndexed { at, section ->
                 when (section) {
                     // The library's size, here when the look moves it from under the title.
                     HomeSection.Summary -> if (!summaryUnderTitle) {
@@ -145,12 +151,12 @@ fun HomeScreen(state: CoreState) {
                                 JfText(it, style = JfType.small, color = Jf.colors.ink70, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
                             }
                         }
-                        if (forYouHere) forYouSection(state)
+                        if (forYouHere) forYouSection(state, first)
                     }
                     HomeSection.RecentlyAdded -> {
                         val albums = (added as? QueryResult.Ok)?.value.orEmpty()
                         if (albums.isNotEmpty()) {
-                            item(key = "added-h") { SectionHeader(stringResource(R.string.home_recently_added)) }
+                            item(key = "added-h") { SectionHeader(stringResource(R.string.home_recently_added), Modifier.cascades(first, at * SECTION_STEP)) }
                             item(key = if (compact) "added-compact" else "added") {
                                 val open = { album: Album -> nav.openAlbum(album.id, album.title) }
                                 val menu = { album: Album -> actions.showForAlbum(album.id, album.title, album.albumArtist) }
@@ -159,7 +165,7 @@ fun HomeScreen(state: CoreState) {
                                     Unit
                                 }
                                 if (compact) {
-                                    CompactSection(albums.size) { i ->
+                                    CompactSection(albums.size, Modifier.cascades(first, at * SECTION_STEP + 1)) { i ->
                                         val album = albums[i]
                                         CompactRow(
                                             title = album.title,
@@ -173,7 +179,7 @@ fun HomeScreen(state: CoreState) {
                                     }
                                 } else {
                                     LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        items(albums, key = { it.id }) { album ->
+                                        itemsIndexed(albums, key = { _, it -> it.id }) { i, album ->
                                             AlbumCard(
                                                 title = album.title,
                                                 subtitle = album.albumArtist,
@@ -181,7 +187,8 @@ fun HomeScreen(state: CoreState) {
                                                 sizePx = ArtworkSizes.bucket(cardPx),
                                                 onClick = { open(album) },
                                                 returnKey = ReturnFocus.album(album.id),
-                                                modifier = Modifier.width(148.dp),
+                                                modifier = Modifier.width(148.dp).cascades(first, at * SECTION_STEP + 1 + i, cover = true),
+                                                artist = album.albumArtist,
                                                 onMenu = { menu(album) },
                                                 onPlay = { play(album) },
                                             )
@@ -191,14 +198,17 @@ fun HomeScreen(state: CoreState) {
                             }
                         }
                     }
-                    HomeSection.RecentlyPlayed -> trackSection("played", played, R.string.home_recently_played, compact, playingUid, graph::send, actions)
-                    HomeSection.MostPlayed -> trackSection("most", most, R.string.home_most_played, compact, playingUid, graph::send, actions)
-                    HomeSection.Favourites -> trackSection("favourites", favourites, R.string.section_favourites, compact, playingUid, graph::send, actions)
+                    HomeSection.RecentlyPlayed -> trackSection("played", played, R.string.home_recently_played, compact, playingUid, graph::send, actions, first, at)
+                    HomeSection.MostPlayed -> trackSection("most", most, R.string.home_most_played, compact, playingUid, graph::send, actions, first, at)
+                    HomeSection.Favourites -> trackSection("favourites", favourites, R.string.section_favourites, compact, playingUid, graph::send, actions, first, at)
                 }
             }
         }
     }
 }
+
+/** How much later a section of Home comes in than the one above it, in rows of the cascade: its heading, and what is under it. */
+private const val SECTION_STEP = 3
 
 /** "1,204 songs · 96 albums · 41 artists", or null for an empty library. */
 @Composable
@@ -223,14 +233,16 @@ private fun androidx.compose.foundation.lazy.LazyListScope.trackSection(
     playing: TrackRef?,
     send: (Command) -> Long,
     actions: TrackActions,
+    first: MoveClock,
+    at: Int,
 ) {
     val rows = (result as? QueryResult.Ok)?.value.orEmpty()
     if (rows.isEmpty()) return
-    item(key = "$key-h") { SectionHeader(stringResource(title)) }
+    item(key = "$key-h") { SectionHeader(stringResource(title), Modifier.cascades(first, at * SECTION_STEP)) }
     val refs = rows.map { it.track }
     if (compact) {
         item(key = "$key-compact") {
-            CompactSection(rows.size) { i ->
+            CompactSection(rows.size, Modifier.cascades(first, at * SECTION_STEP + 1)) { i ->
                 val row = rows[i]
                 CompactRow(
                     title = row.title,
@@ -248,7 +260,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.trackSection(
         return
     }
     item(key = key) {
-        Panel {
+        Panel(Modifier.cascades(first, at * SECTION_STEP + 1)) {
             rows.forEachIndexed { index, row ->
                 if (index > 0) Divider()
                 val target = TrackTarget.ofRow(row, Labels.artistAlbum(row.artist, row.album))

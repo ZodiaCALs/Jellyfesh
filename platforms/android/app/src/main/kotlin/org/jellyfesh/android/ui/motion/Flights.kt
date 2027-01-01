@@ -104,19 +104,31 @@ internal class End(val page: String, val of: String, var rect: Rect = Rect.Zero,
 /** A cover on its way between its card and its page. */
 @Stable
 internal class Flight(val art: ArtKey?, val title: String, val card: End, val page: End) {
-    /** 0 on the card, 1 on the page. */
-    val share = Glide(0f)
+    /** 0 on the card, 1 on the page; it is there half a pixel before it is. */
+    val share = Glide(0f, REST)
 
     /** Towards the page; back to the card when it turns round. */
     var out by mutableStateOf(true)
 
     /** A finger has it. */
     var held by mutableStateOf(false)
+
+    private companion object {
+        const val REST = 0.004f
+    }
 }
 
 /** What a page was opened from: what shows of it until it is read, and where its cover goes back to. */
 @Stable
-class Origin internal constructor(internal val page: String, internal val of: String, internal val rect: Rect, internal val radius: Dp, val art: ArtKey?, val title: String)
+class Origin internal constructor(
+    internal val page: String,
+    internal val of: String,
+    internal val rect: Rect,
+    internal val radius: Dp,
+    val art: ArtKey?,
+    val title: String,
+    val artist: String?,
+)
 
 /** The covers that can fly, and those that do. */
 @Stable
@@ -124,8 +136,9 @@ class Flights {
     private val perches = ArrayList<Perch>()
     private val origins = HashMap<String, Origin>()
 
-    /** The card pressed last: the next page is opened from it. */
+    /** The card pressed last, from which the next page is opened, and whose it is. */
     private var pressed: Perch? = null
+    private var artist: String? = null
 
     /** The cover between two pages, and the artwork between the player and Now Playing. */
     internal var between by mutableStateOf<Flight?>(null)
@@ -153,8 +166,9 @@ class Flights {
     }
 
     /** [perch]'s card is chosen: the page that opens now comes from it. */
-    fun press(perch: Perch) {
+    fun press(perch: Perch, artist: String?) {
         pressed = perch
+        this.artist = artist
     }
 
     /** What [page] was opened from, where a card did it. */
@@ -169,7 +183,7 @@ class Flights {
             origins.remove(to)
             return false
         }
-        origins[to] = Origin(from, card.of, at, card.radius, card.art, card.title)
+        origins[to] = Origin(from, card.of, at, card.radius, card.art, card.title, artist)
         if (!flies) return false
         start(Flight(card.art, card.title, End(from, card.of, at, card.radius), End(to, Perch.OWN, at, card.radius)), staged = false)
         return true

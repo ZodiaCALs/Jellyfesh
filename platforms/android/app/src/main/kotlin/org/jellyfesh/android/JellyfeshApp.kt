@@ -30,6 +30,9 @@ class JellyfeshApp : Application() {
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         // In the background the decoded artwork is the first thing to give back.
-        if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) graph.images.trim()
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) {
+            graph.images.trim()
+            graph.reads.trim()
+        }
     }
 }

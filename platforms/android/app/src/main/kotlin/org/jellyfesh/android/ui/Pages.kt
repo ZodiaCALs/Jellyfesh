@@ -50,17 +50,14 @@ fun Page(tab: Tab, screen: Screen, content: @Composable () -> Unit) {
 /** What counts as one page: a screen and how deep it lies, but Settings and a phone's Library change their sections in place. */
 private data class PageId(val tab: Tab, val screen: Any, val depth: Int)
 
-private object SETTINGS_PAGE
+private object SECTIONS
 
-private object LIBRARY_PAGE
+/** Whether [screen] is one section of a page that stays while they change, each in a [Page] of its own. */
+internal fun sectioned(screen: Screen, phone: Boolean): Boolean = screen is Screen.Settings || screen is Screen.Library && phone
 
 private fun pageId(at: NavState, phone: Boolean): PageId = PageId(
     at.tab,
-    when (at.screen) {
-        is Screen.Settings -> SETTINGS_PAGE
-        is Screen.Library -> if (phone) LIBRARY_PAGE else at.screen
-        else -> at.screen
-    },
+    if (sectioned(at.screen, phone)) SECTIONS else at.screen,
     at.stack.size,
 )
 

@@ -105,6 +105,9 @@ class AppGraph(private val app: Application) {
     val purchases: StorePurchases? get() = play
 
     val images = ArtworkLoader(app, this)
+
+    /** What the pages shown last have read. */
+    val reads = org.jellyfesh.android.ui.data.PageReads()
     val icons = IconSwitcher(app)
     val library = LibraryAccess(app, this)
 

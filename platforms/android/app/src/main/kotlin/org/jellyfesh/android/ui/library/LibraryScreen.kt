@@ -65,7 +65,7 @@ import org.jellyfesh.android.ui.data.LocalGraph
 import org.jellyfesh.android.ui.data.PagedSource
 import org.jellyfesh.android.ui.data.rememberPagedGridSource
 import org.jellyfesh.android.ui.data.rememberPagedSource
-import org.jellyfesh.android.ui.data.rememberQuery
+import org.jellyfesh.android.ui.data.rememberPageQuery
 import org.jellyfesh.android.ui.nav.LocalNav
 import org.jellyfesh.android.ui.theme.ButtonStyle
 import org.jellyfesh.android.ui.theme.Jf
@@ -116,6 +116,11 @@ import org.jellyfesh.android.ui.motion.Sections
 import org.jellyfesh.android.ui.motion.follows
 import org.jellyfesh.logic.nav.Screen
 import org.jellyfesh.logic.nav.Tab
+import org.jellyfesh.android.ui.motion.cascades
+import org.jellyfesh.android.ui.motion.glides
+import org.jellyfesh.android.ui.motion.rememberCascade
+import org.jellyfesh.android.ui.motion.rememberGlide
+import org.jellyfesh.android.ui.motion.rememberRowMoves
 
 /**
  * A library page (docs/ui.md, "Navigation"): Albums, Artists, Songs, Playlists, Favourites or
@@ -214,6 +219,8 @@ private fun DownloadsPage(state: CoreState, head: LibraryHead) {
     val actions = rememberTrackActions()
     val context = LocalContext.current
     val downloads = state.downloads
+    val first = rememberCascade(ready = true)
+    val rows = rememberRowMoves()
     val inProgress = DownloadsModel.inProgress(downloads)
     val albums = DownloadsModel.albums(downloads)
     val songs = albums.sumOf { it.items.size }
@@ -254,7 +261,7 @@ private fun DownloadsPage(state: CoreState, head: LibraryHead) {
         }
         if (inProgress.isNotEmpty()) {
             item(key = "progress-h") { SectionHeader(stringResource(R.string.downloads_in_progress)) }
-            items(inProgress, key = { "dl-${it.id}" }) { item -> DownloadProgressRow(item, graph::send, retry) }
+            items(inProgress, key = { "dl-${it.id}" }) { item -> DownloadProgressRow(item, graph::send, retry, glides(rows)) }
         }
         albums.forEach { album ->
             val title = album.album ?: unknownAlbum
@@ -273,6 +280,7 @@ private fun DownloadsPage(state: CoreState, head: LibraryHead) {
                 val track = item.track
                 val target = TrackTarget.of(DownloadsModel.track(item), track.title, track.artist, downloaded = true)
                 TrackRow(
+                    modifier = Modifier.cascades(first, index).then(glides(rows)),
                     title = track.title,
                     subtitle = track.artist,
                     onClick = { graph.send(DownloadsModel.playFrom(album, index)) },
@@ -298,7 +306,7 @@ private fun DownloadsPage(state: CoreState, head: LibraryHead) {
 
 /** A download on its way: the song, "Waiting", its percentage or the failure with Try Again, and Cancel. */
 @Composable
-private fun DownloadProgressRow(item: DownloadItem, send: (Command) -> Long, retry: (Command) -> Unit) {
+private fun DownloadProgressRow(item: DownloadItem, send: (Command) -> Long, retry: (Command) -> Unit, modifier: Modifier = Modifier) {
     val colors = Jf.colors
     val progress = DownloadsModel.progress(item)
     val status = when (progress) {
@@ -307,7 +315,7 @@ private fun DownloadProgressRow(item: DownloadItem, send: (Command) -> Long, ret
         is DownloadProgress.Failed -> downloadErrorText(progress.error)
     }
     Row(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+        modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -320,8 +328,8 @@ private fun DownloadProgressRow(item: DownloadItem, send: (Command) -> Long, ret
                 maxLines = 2,
             )
             if (progress is DownloadProgress.Downloading) {
-                val fraction = (progress.percent ?: 0) / 100f
-                MiniProgressLine({ fraction }, Modifier.padding(top = 4.dp), inset = 0.dp)
+                val fraction = rememberGlide((progress.percent ?: 0) / 100f, Jf.effects.moves.value)
+                MiniProgressLine({ fraction.value }, Modifier.padding(top = 4.dp), inset = 0.dp)
             }
         }
         if (progress is DownloadProgress.Failed) {
@@ -360,6 +368,7 @@ private fun AlbumsGrid(state: CoreState, head: LibraryHead) {
     val albums = rememberPagedGridSource(gridState, state.libraryRevision, order, rowOffset = 1) { core, offset, limit ->
         core.albumsSorted(order.field, order.descending, offset, limit)
     }
+    val first = rememberCascade(albums.count > 0)
     val sortTitle = stringResource(R.string.sort_albums)
     val cellPx = with(LocalDensity.current) { 180.dp.roundToPx() }
     // The sources' liked albums after the library's (v0.0.10), as Favourites shows its likes.
@@ -399,6 +408,8 @@ private fun AlbumsGrid(state: CoreState, head: LibraryHead) {
             val album = albums[i]
             if (album != null) {
                 AlbumCard(
+                    modifier = Modifier.cascades(first, i, cover = true),
+                    artist = album.albumArtist,
                     title = album.title,
                     subtitle = album.albumArtist ?: stringResource(R.string.unknown_artist),
                     art = ArtKey.ofHash(album.artworkHash),
@@ -512,6 +523,7 @@ private fun ArtistsList(state: CoreState, head: LibraryHead) {
     val actions = rememberTrackActions()
     val listState = head.listState()
     val artists = rememberPagedSource(listState, state.libraryRevision, rowOffset = 1) { core, offset, limit -> core.artists(offset, limit) }
+    val first = rememberCascade(artists.count > 0)
     // The sources' followed artists after the library's (v0.0.10), as Favourites shows its likes.
     val sourcePages = rememberSourceLibraryPages()
     val showMore: (String, SourceLibraryList) -> Unit = { plugin, list ->
@@ -524,6 +536,7 @@ private fun ArtistsList(state: CoreState, head: LibraryHead) {
             val artist = artists[i]
             if (artist != null) {
                 NavRow(
+                    modifier = Modifier.cascades(first, i),
                     title = artist.name,
                     subtitle = pluralStringResource(R.plurals.count_songs, artist.trackCount, artist.trackCount),
                     onClick = { nav.openArtist(artist.id, artist.name) },
@@ -558,6 +571,7 @@ private fun SongsList(state: CoreState, head: LibraryHead) {
     val songs = rememberPagedSource(listState, state.libraryRevision, order, rowOffset = 2) { core, offset, limit ->
         core.tracks(SortMenus.songsQuery(order, offset, limit))
     }
+    val first = rememberCascade(songs.count > 0)
     val sortTitle = stringResource(R.string.sort_songs)
     val playing = state.nowPlaying?.track
     LazyColumn(with(head) { Modifier.fillMaxSize().fades() }, listState, contentPadding = listPadding()) {
@@ -593,6 +607,7 @@ private fun SongsList(state: CoreState, head: LibraryHead) {
                 val subtitle = Labels.artistAlbum(track.artist, track.album)
                 val target = TrackTarget(ref, track.title, subtitle, track.albumId, track.album, artist = track.artist)
                 TrackRow(
+                    modifier = Modifier.cascades(first, i),
                     title = track.title,
                     subtitle = subtitle,
                     art = ArtKey.ofHash(track.artworkHash),
@@ -648,8 +663,10 @@ private fun PlaylistsList(state: CoreState, head: LibraryHead) {
     }
     val transfer = rememberPlaylistTransfer()
     val playlistActions = rememberPlaylistActions(transfer)
-    val playlists by rememberQuery(state.libraryRevision) { it.playlists() }
+    val playlists by rememberPageQuery("playlists", state.libraryRevision) { it.playlists() }
     val newLabel = stringResource(R.string.action_new_playlist)
+    val first = rememberCascade(playlists is QueryResult.Ok)
+    val rows = rememberRowMoves()
     LazyColumn(with(head) { Modifier.fillMaxSize().fades() }, head.listState(), contentPadding = listPadding()) {
         item(key = "header") { head.Title() }
         item(key = "new") {
@@ -674,6 +691,7 @@ private fun PlaylistsList(state: CoreState, head: LibraryHead) {
                     val playlist = p.value[i]
                     val subtitle = pluralStringResource(R.plurals.count_songs, playlist.entryCount, playlist.entryCount)
                     NavRow(
+                        modifier = Modifier.cascades(first, i).then(glides(rows)),
                         title = playlist.name,
                         subtitle = subtitle,
                         onClick = { nav.openPlaylist(playlist.id, playlist.name) },
@@ -722,6 +740,7 @@ private fun FavouritesList(state: CoreState, head: LibraryHead) {
     }
     val listState = head.listState()
     val favourites = rememberPagedSource(listState, state.libraryRevision, rowOffset = 2) { core, offset, limit -> core.favorites(offset, limit) }
+    val first = rememberCascade(favourites.count > 0)
     val playing = state.nowPlaying?.track
     LazyColumn(with(head) { Modifier.fillMaxSize().fades() }, listState, contentPadding = listPadding()) {
         item(key = "header") { head.Title() }
@@ -740,6 +759,7 @@ private fun FavouritesList(state: CoreState, head: LibraryHead) {
                 val subtitle = Labels.artistAlbum(row.artist, row.album)
                 val target = TrackTarget.ofRow(row, subtitle, favorite = true)
                 TrackRow(
+                    modifier = Modifier.cascades(first, i),
                     title = row.title,
                     subtitle = subtitle,
                     art = ArtKey.ofHash(row.artworkHash) ?: ArtKey.of(row.artwork),
