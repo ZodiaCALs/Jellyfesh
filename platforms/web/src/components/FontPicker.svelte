@@ -3,7 +3,8 @@
   // shows the font in use, in that font; it opens a searchable list of the setting's presets, the
   // common font stacks and, where the browser can list them (Chrome and Edge on a computer, after
   // the person allows it), the fonts on this device. A font the device lacks says so: the system's
-  // font stands in for it. The choice goes into the form as `name`.
+  // font stands in for it. The choice goes into the form as `name`, or to `onchoose` as it is made (the
+  // lyrics' own font).
   import { t } from '../lib/i18n/index.svelte';
   import {
     canListDeviceFonts,
@@ -25,13 +26,16 @@
     value,
     presets,
     describedby,
+    onchoose,
   }: {
     id: string;
     name: string;
     label: string;
     value: string;
-    presets: { value: string; title: string }[];
+    /** `stack`: what one is drawn in, where its value does not say (the app's own font). */
+    presets: { value: string; title: string; stack?: string }[];
     describedby?: string;
+    onchoose?: (value: string) => void;
   } = $props();
 
   // The tokens' own stacks: the system's font ends every choice's list.
@@ -86,6 +90,7 @@
     chosen = choice.value;
     open = false;
     query = '';
+    onchoose?.(choice.value);
   }
 
   const groups = $derived<[FontChoice['kind'], string | null][]>([

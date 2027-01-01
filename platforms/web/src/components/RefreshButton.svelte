@@ -6,6 +6,7 @@
   // on screen (Ctrl+R is Repeat in Jellyfesh Web, and the browser keeps its own reload).
   import { useApp } from '../lib/app';
   import { t } from '../lib/i18n/index.svelte';
+  import { listsAreFresh } from '../lib/rows';
   import { toast } from '../lib/state/toast.svelte';
   import Icon from './Icon.svelte';
 
@@ -16,6 +17,8 @@
   async function refresh() {
     if (busy) return;
     busy = true;
+    // What is read again takes the place of what was there: no list comes in anew.
+    listsAreFresh(false);
     try {
       await onrefresh();
     } catch (error) {

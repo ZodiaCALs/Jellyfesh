@@ -173,6 +173,15 @@ const DRAWN: [(&str, usize, [f64; 4]); 2] = [
     ("elevation.shadow-3", 1, [26.0, 36.0, -6.0, 0.5]),
 ];
 
+/// What is drawn for layer `layer` of a shadow token instead of its own numbers,
+/// if anything: the drop, the blur, the spread and the share of its colour.
+pub fn drawn(path: &str, layer: usize) -> Option<[f64; 4]> {
+    DRAWN
+        .iter()
+        .find(|(name, n, _)| *name == path && *n == layer)
+        .map(|(_, _, numbers)| *numbers)
+}
+
 fn shadow(path: &str, v: &Value) -> Option<String> {
     let layers = v.as_array()?;
     let mut parts = Vec::with_capacity(layers.len());
@@ -186,15 +195,13 @@ fn shadow(path: &str, v: &Value) -> Option<String> {
             // A themed colour of its own: elevation.shadow-1.0, -1.1, …
             _ => format!("@{}", color_name(&format!("{path}.{i}"))),
         };
-        if let Some((_, _, [drop, blur, spread, share])) =
-            DRAWN.iter().find(|(name, n, _)| *name == path && *n == i)
-        {
+        if let Some([drop, blur, spread, share]) = drawn(path, i) {
             parts.push(format!(
                 "0px {}px {}px {}px alpha({color}, {})",
-                num(*drop),
-                num(*blur),
-                num(*spread),
-                num(*share),
+                num(drop),
+                num(blur),
+                num(spread),
+                num(share),
             ));
             continue;
         }

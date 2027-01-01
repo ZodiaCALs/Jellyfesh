@@ -248,6 +248,8 @@ export interface PackageInfo {
   permissions?: Permission[];
   /** The schema translated by the package, by language tag (API 1.2). */
   localized_schemas?: Record<string, SettingsSchema>;
+  /** What the package tells people, by language tag: `messages.<English text>` and its words (API 1.8). */
+  messages?: Record<string, Record<string, string>>;
   requires_pro?: boolean;
   extension?: boolean;
   /** `[qr] code_link` (API 1.5, ADR-0036): a QR code beside a code a login shows. */
@@ -731,8 +733,13 @@ export interface CrossfadeSettings {
   album_continuity: boolean;
 }
 
-export type LyricsSize = 'small' | 'medium' | 'large';
+/** How much the page moves (Settings › Appearance › Animations; ADR-0056). */
+export type Animations = 'lively' | 'calm' | 'off';
 export type LyricsAlign = 'start' | 'center';
+/** How heavy the lyrics are, as the settings have it (ADR-0059, Jellyfesh Pro). */
+export type LyricsWeightChoice = 'regular' | 'medium' | 'semibold' | 'bold' | 'heavy';
+/** The colour of the words already sung (ADR-0059, Jellyfesh Pro); `rgb` is 0xRRGGBB. */
+export type LyricsColour = { kind: 'artwork' } | { kind: 'accent' } | { kind: 'custom'; rgb: number };
 
 /** The Now Playing backdrop (Blurred Cover from v0.0.10, ADR-0029 §6; Fluid from v0.1.1, ADR-0039, Pro). */
 export type BackdropStyle = 'artwork' | 'blurred_cover' | 'misty' | 'fluid';
@@ -752,6 +759,10 @@ export type TrialChange =
   | 'Romanization'
   | 'LyricsBar'
   | 'LyricsGradual'
+  | 'LyricsFont'
+  | 'LyricsWeight'
+  | 'LyricsColour'
+  | 'WordByWord'
   | 'Navigation'
   | 'HomeLayout'
   | 'Plugin';
@@ -776,6 +787,8 @@ export interface TrialSnapshot {
 export interface TrialUnlocks {
   glass_style: boolean;
   backdrop: boolean;
+  lyrics_weight: boolean;
+  lyrics_colour: boolean;
 }
 
 export interface WebSettings {
@@ -792,7 +805,8 @@ export interface WebSettings {
   reduce_effects: boolean;
   /** How see-through glass is: 0 solid … 1 clearest, 0.5 the tokens' own alphas (clamped by the core). */
   transparency: number;
-  lyrics_size: LyricsSize;
+  /** Lyrics Size (ADR-0059): 0.6 to 2.0 in steps of 0.05; Now Playing's lyrics multiply by it. */
+  lyrics_scale: number;
   lyrics_align: LyricsAlign;
   show_translation: boolean;
   show_romanization: boolean;
@@ -828,6 +842,21 @@ export interface WebSettings {
   home_layout: HomeLayout;
   /** Settings › Appearance › Lyrics › Gradual Change (ADR-0051); on by default. */
   lyrics_gradual: boolean;
+  /** The lyrics' font (ADR-0059): `system`, `rounded`, `serif`, `mono` or a family's name; null is the
+   *  page's own. */
+  lyrics_font: string | null;
+  /** How heavy the lyrics are, and the colour of the words already sung (Jellyfesh Pro); null leaves it
+   *  to the look. */
+  lyrics_weight: LyricsWeightChoice | null;
+  lyrics_colour: LyricsColour | null;
+  /** Word by Word, with Words Rise and Long Notes Grow: on by default. */
+  word_by_word: boolean;
+  word_rise: boolean;
+  word_grow: boolean;
+  /** Estimate the Words of lyrics with times for lines only; off by default. */
+  word_estimate: boolean;
+  /** Animations (ADR-0056); Lively by default. */
+  animations: Animations;
 }
 
 /** Where the places are in a window 761 px or wider (ADR-0050). */
@@ -1029,9 +1058,12 @@ export interface AuxTrack {
   lines: Record<string, { text: string; words: Word[] }>;
 }
 
+/** What has times in lyrics: nothing, each line, or each word. */
+export type LyricTiming = 'unsynced' | 'line' | 'word';
+
 export interface LyricDoc {
   language: string | null;
-  timing: 'unsynced' | 'line' | 'word';
+  timing: LyricTiming;
   offset_ms: number;
   lines: Line[];
   tracks: AuxTrack[];

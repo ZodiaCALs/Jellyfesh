@@ -5,6 +5,7 @@
   // scroll sideways, grid shelves wrap, chart shelves are numbered lists. While loading:
   // placeholders the shape of the shelves; on failure: the error and Try Again. What the page holds
   // comes from jf-web's discover rules (src/lib/state/discover.ts).
+  import { untrack } from 'svelte';
   import Icon from '../components/Icon.svelte';
   import ItemList from '../components/ItemList.svelte';
   import Menu from '../components/Menu.svelte';
@@ -20,8 +21,12 @@
 
   let { plugin }: { plugin: string } = $props();
   const app = useApp();
-  let page = $state.raw<DiscoverPage | null>(null);
-  let loading = $state(true);
+  // Back on this page, it is as it was left (src/lib/state/nav.svelte.ts, `keep`).
+  const route = app.nav.route;
+  const mark = $derived(app.sources.mark(plugin));
+  const left = untrack(() => app.nav.kept<DiscoverPage>(route, mark));
+  let page = $state.raw<DiscoverPage | null>(left);
+  let loading = $state(left === null);
   let attempt = $state(0);
   const view = $derived(app.sources.list.find((s) => s.id === plugin));
   const name = $derived(view?.name ?? plugin);
@@ -45,9 +50,14 @@
     return source ? updateNotice(app, source) : null;
   });
 
+  let asLeft = left !== null;
   $effect(() => {
-    void app.sources.revision;
+    void mark;
     void attempt;
+    if (asLeft) {
+      asLeft = false;
+      return;
+    }
     const source = app.sources.get(plugin);
     let live = true;
     loading = true;
@@ -66,6 +76,10 @@
     return () => {
       live = false;
     };
+  });
+
+  $effect(() => {
+    if (!loading && page && !page.error) app.nav.keep(route, mark, page);
   });
 
   /**

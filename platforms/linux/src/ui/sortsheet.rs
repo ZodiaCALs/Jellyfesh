@@ -19,6 +19,7 @@ use crate::logic::aisorting::{self, GroupWord, Mood, Step, Style};
 use crate::logic::format;
 use crate::ui::i18n::{tr, trf, trn};
 use crate::ui::state::{Change, app};
+use crate::ui::widgets::progress::Progress;
 
 /// Sort…: the sheet, or the Pro sheet while Pro is inactive.
 pub fn open(collection: Collection, name: String) {
@@ -121,7 +122,7 @@ struct SortSheet {
     /// Set while the toggles follow the slice, not the person.
     quiet: Cell<bool>,
     line: gtk::Label,
-    bar: gtk::ProgressBar,
+    bar: Progress,
     action: gtk::Button,
     groups: gtk::ListBox,
     groups_scroll: gtk::ScrolledWindow,
@@ -172,9 +173,9 @@ impl SortSheet {
         step.append(&line);
         step.append(&action);
         body.append(&step);
-        let bar = gtk::ProgressBar::new();
-        bar.set_visible(false);
-        body.append(&bar);
+        let bar = Progress::new();
+        bar.bar.set_visible(false);
+        body.append(&bar.bar);
         // The groups, each with its name and number of songs.
         let groups = gtk::ListBox::new();
         groups.add_css_class("boxed-list");
@@ -289,7 +290,7 @@ impl SortSheet {
         });
         sheet.update();
         let parent = app().window.borrow().upgrade();
-        sheet.dialog.present(parent.as_ref());
+        crate::ui::popups::present(&sheet.dialog, parent.as_ref());
     }
 
     /// Whether this sheet's grouping is running.
@@ -439,8 +440,8 @@ impl SortSheet {
             };
         self.line.set_visible(text.is_some());
         self.line.set_label(text.as_deref().unwrap_or_default());
-        self.bar.set_visible(fraction.is_some());
-        self.bar.set_fraction(fraction.unwrap_or(0.0));
+        self.bar.bar.set_visible(fraction.is_some());
+        self.bar.set(fraction.unwrap_or(0.0));
         self.act.set(act);
         let label = match act {
             Act::None => None,

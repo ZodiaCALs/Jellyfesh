@@ -12,8 +12,10 @@
 // Times are processor time in ms, from the renderer's own threads: `main` is the page's thread, `all`
 // every thread of the page, `gpu` the process that puts the layers together (in software here, so far
 // more than on a real screen's hardware). `script` and `layout` are the parts of `main` the browser
-// counts for them; `long` is how many tasks took over 50 ms on the clock, and the longest. Compare two
-// builds run one after the other on the same machine. A whole run takes about two minutes, on Linux.
+// counts for them; `long` is how many tasks took over 50 ms on the clock, and the longest. While something
+// scrolls, `late` is how many of its frames came more than half a frame late, of how many, and the longest wait for
+// one (ms on the clock). Compare two builds run one after the other on the same machine, with nothing else running. A
+// whole run takes about two minutes, on Linux.
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -154,12 +156,35 @@ class Watched {
     };
   }
 
-  async say(name, before) {
+  async say(name, before, more = '') {
     const after = await this.counts();
     const tasks = await this.page.evaluate((from) => globalThis.longTasks.slice(from), before.long);
     const parts = ['main', 'script', 'layout', 'all', 'gpu'].map((part) => (after[part] - before[part]).toFixed(1).padStart(9));
     parts.push(String(tasks.length).padStart(9), Math.max(0, ...tasks).toFixed(0).padStart(9));
-    console.log(`${name.padEnd(46)}${parts.join('')}`);
+    console.log(`${name.padEnd(46)}${parts.join('')}${more}`);
+  }
+
+  /** As `step`, for something that scrolls: how its frames came, too. */
+  async scrolls(name, action, ms = 500) {
+    await this.page.evaluate(() => {
+      const frames = (globalThis.frames = { waits: [], on: true });
+      let last = performance.now();
+      const tick = (now) => {
+        frames.waits.push(now - last);
+        last = now;
+        if (frames.on) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+    const before = await this.counts();
+    await action();
+    const waits = await this.page.evaluate(() => {
+      globalThis.frames.on = false;
+      return globalThis.frames.waits.slice(2);
+    });
+    await wait(ms);
+    const late = waits.filter((wait) => wait > 25).length;
+    await this.say(name, before, `   ${late} late of ${waits.length}, the longest ${Math.max(...waits).toFixed(0)} ms`);
   }
 
   /** Does something and says what the page did in the `ms` after it. */
@@ -414,18 +439,44 @@ try {
   }
 
   if (wanted.has('scroll')) {
-    for (const place of ['songs', 'albums']) {
-      await watched.go(place);
+    const wheel = async () => {
+      for (let notch = 0; notch < 60; notch++) {
+        await watched.page.mouse.wheel(0, 120);
+        await wait(25);
+      }
+    };
+    /** As far in one go as a hand on the scroll bar takes it, there and back. */
+    const drag = () =>
+      watched.run(async () => {
+        let list = document.querySelector('.route');
+        while (list && !/auto|scroll/.test(getComputedStyle(list).overflowY)) list = list.parentElement;
+        const most = Math.min(list.scrollHeight - list.clientHeight, 200_000);
+        const from = list.scrollTop;
+        for (let step = 1; step <= 60; step++) {
+          list.scrollTop = from + ((most - from) * step) / 60;
+          await new Promise((done) => requestAnimationFrame(done));
+        }
+      });
+    for (const [place, open] of [
+      ['songs', () => watched.go('songs')],
+      ['albums', () => watched.go('albums')],
+      ['artists', () => watched.go('artists')],
+      ['favourites', () => watched.go('favourites')],
+      [
+        'a playlist of 5 000',
+        async () => {
+          await watched.go('playlists');
+          await wait(1000);
+          await watched.click('[aria-label="Open Five Thousand"]');
+        },
+      ],
+    ]) {
+      await open();
       await wait(1000);
       await watched.page.mouse.move(900, 500);
-      const wheel = async () => {
-        for (let notch = 0; notch < 60; notch++) {
-          await watched.page.mouse.wheel(0, 120);
-          await wait(25);
-        }
-      };
-      await watched.step(`${place}, sixty notches of the wheel`, wheel, 500);
-      await watched.step('and sixty more', wheel, 500);
+      await watched.scrolls(`${place}, sixty notches of the wheel`, wheel);
+      await watched.scrolls('and sixty more', wheel);
+      await watched.scrolls('and on by the scroll bar', drag);
     }
     await watched.go('songs');
     await wait(1000);
@@ -440,6 +491,7 @@ try {
             list.scrollTop = list.scrollHeight;
             await new Promise((done) => requestAnimationFrame(done));
           }
+          list.scrollTop = 5000 * 50;
         }),
       500,
     );

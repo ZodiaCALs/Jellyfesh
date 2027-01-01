@@ -7,6 +7,7 @@
 use std::cell::{Cell, RefCell};
 
 use adw::prelude::*;
+use gtk::glib;
 use jf_core::Navigation as Layout;
 
 use crate::logic::nav::{self, Section};
@@ -14,6 +15,7 @@ use crate::ui::i18n::{tr, trc};
 use crate::ui::state::try_app;
 use crate::ui::topbar::TopBar;
 use crate::ui::widgets::glyph::Glyph;
+use crate::ui::widgets::markbox::{Mark, MarkBox};
 use crate::ui::window;
 
 /// The sidebar panel's width: the web's 248 px column less its 12 px margin.
@@ -88,10 +90,12 @@ fn separate_places(row: &gtk::ListBoxRow, before: Option<&gtk::ListBoxRow>) {
 /// as the rail, the same with icons alone.
 #[derive(Debug)]
 struct Panel {
-    root: gtk::Box,
+    root: MarkBox,
     places: gtk::ListBox,
     foot: gtk::ListBox,
     rail: bool,
+    /// The row of the place shown.
+    chosen: RefCell<Option<glib::WeakRef<gtk::ListBoxRow>>>,
 }
 
 impl Panel {
@@ -150,7 +154,7 @@ impl Panel {
             }
         });
 
-        let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        let root = MarkBox::new(gtk::Orientation::Vertical, 0);
         root.add_css_class("sidebar-panel");
         if rail {
             root.add_css_class("rail");
@@ -164,6 +168,7 @@ impl Panel {
             places,
             foot,
             rail,
+            chosen: RefCell::default(),
         };
         panel.fill();
         panel
@@ -192,6 +197,13 @@ impl Panel {
             while let Some(row) = list.row_at_index(i) {
                 let on = row.widget_name() == current.tag();
                 if on {
+                    let before = self
+                        .chosen
+                        .replace(Some(row.downgrade()))
+                        .and_then(|r| r.upgrade());
+                    if before.as_ref() != Some(&row) {
+                        self.root.glide(Mark::Place, before.as_ref(), &row);
+                    }
                     row.add_css_class("current");
                 } else {
                     row.remove_css_class("current");

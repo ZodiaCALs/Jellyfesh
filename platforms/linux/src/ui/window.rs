@@ -8,10 +8,12 @@
 //! and hides while Now Playing covers everything. The pages fade out just
 //! above the floating player and tabs (Luminous).
 //!
-//! Motion (design-controls.md, "Motion"): pages fade in and rise 8 px, going
-//! back fades, Now Playing slides up and fades in ("Deeper") and closes on
-//! Exit ("Back"); with reduced motion each is a short fade, with the
-//! system's animations off nothing animates.
+//! Movement (ADR-0056, `logic::motion`): all the pages are in one motion bin. A
+//! place's page comes from where its place is in the list, a page opened from its
+//! cover with the cover growing into its own, and Back is the same the other way;
+//! the page left is drawn going, and the header bar, which has the window's
+//! buttons, stays where it is. Now Playing grows out of the player's artwork. The
+//! covers fly on a layer over the window (`ui::flight`).
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -21,17 +23,21 @@ use adw::prelude::*;
 use gtk::{gdk, glib};
 
 use crate::logic::layout::{self, Chrome};
-use crate::logic::motion::{Transition, plan};
-use crate::logic::nav::{self, Tab};
+use crate::logic::motion::{self, Change as Switch};
+use crate::logic::nav::{self, Tab, Turn};
+use crate::ui::flight::Flight;
 use crate::ui::i18n::{tr, trc};
 use crate::ui::models::ItemData;
 use crate::ui::navigation::{Navigation, look_places};
 use crate::ui::nowplaying::{NowPlaying, Tab as NowPlayingTab};
+use crate::ui::rows::Card;
 use crate::ui::state::{App, Change, app, try_app};
+use crate::ui::widgets::art::Art;
 use crate::ui::widgets::fade::FadeBin;
 use crate::ui::widgets::glyph::Glyph;
-use crate::ui::widgets::motion::MotionBin;
-use crate::ui::{actions, miniplayer, pages, playerbar};
+use crate::ui::widgets::markbox::{Mark, MarkBox};
+use crate::ui::widgets::motion::{MotionBin, Parted};
+use crate::ui::{actions, miniplayer, pages, playerbar, style};
 
 pub use crate::logic::nav::Section;
 pub use crate::ui::navigation::title;
@@ -48,17 +54,19 @@ fn tab_title(tab: Tab) -> String {
 
 /// The phone tabs: a floating Veil capsule (the web's `.tabs`).
 struct PhoneTabs {
-    root: gtk::Box,
-    buttons: RefCell<Vec<(Tab, gtk::Button)>>,
+    root: MarkBox,
+    /// Each with the pill behind its icon, which marks the one chosen.
+    buttons: RefCell<Vec<(Tab, gtk::Button, gtk::Box)>>,
+    current: Cell<Option<Tab>>,
 }
 
 impl PhoneTabs {
     fn new() -> PhoneTabs {
-        let root = gtk::Box::builder()
-            .orientation(gtk::Orientation::Horizontal)
-            .homogeneous(true)
-            .valign(gtk::Align::End)
-            .accessible_role(gtk::AccessibleRole::TabList)
+        let root: MarkBox = glib::Object::builder()
+            .property("orientation", gtk::Orientation::Horizontal)
+            .property("homogeneous", true)
+            .property("valign", gtk::Align::End)
+            .property("accessible-role", gtk::AccessibleRole::TabList)
             .build();
         root.add_css_class("phone-tabs");
         root.add_css_class("veil");
@@ -71,6 +79,7 @@ impl PhoneTabs {
         let tabs = PhoneTabs {
             root,
             buttons: RefCell::new(Vec::new()),
+            current: Cell::new(None),
         };
         tabs.fill();
         tabs
@@ -105,13 +114,19 @@ impl PhoneTabs {
             b.update_property(&[gtk::accessible::Property::Label(&name)]);
             b.connect_clicked(move |_| show_tab(tab));
             self.root.append(&b);
-            buttons.push((tab, b));
+            buttons.push((tab, b, pill));
         }
         *self.buttons.borrow_mut() = buttons;
     }
 
     fn mark(&self, current: Tab) {
-        for (tab, b) in self.buttons.borrow().iter() {
+        let buttons = self.buttons.borrow();
+        let pill = |tab: Option<Tab>| buttons.iter().find(|(t, ..)| Some(*t) == tab).map(|(.., p)| p);
+        let before = self.current.replace(Some(current));
+        if let Some(to) = pill(Some(current)).filter(|_| before != Some(current)) {
+            self.root.glide(Mark::Capsule, pill(before), to);
+        }
+        for (tab, b, _) in buttons.iter() {
             let on = *tab == current;
             if on {
                 b.add_css_class("on");
@@ -128,6 +143,12 @@ pub struct Shell {
     /// The places, and the pages beside or under them.
     body: gtk::Box,
     pub content: adw::NavigationView,
+    /// All the pages, on their way in and out.
+    pages_bin: MotionBin,
+    /// A page is on its way out or in by `switch_pages`, not by a swipe.
+    switching: Cell<bool>,
+    /// Over everything: covers on their way.
+    flight: Flight,
     navigation: Navigation,
     tabs: PhoneTabs,
     /// The pages, fading out above the floating player.
@@ -136,8 +157,12 @@ pub struct Shell {
     /// Now Playing over the library, in its motion bin.
     now_playing_bin: MotionBin,
     now_playing_open: Cell<bool>,
-    mini: gtk::Widget,
+    mini: miniplayer::MiniPlayer,
+    mini_bin: MotionBin,
     bar: playerbar::PlayerBar,
+    bar_bin: MotionBin,
+    /// The player that shows, if any.
+    player: Cell<Option<Chrome>>,
     phone_layout: adw::Breakpoint,
     wide: adw::Breakpoint,
     chrome: Cell<Chrome>,
@@ -146,6 +171,8 @@ pub struct Shell {
     page_end: Cell<i32>,
     pages: RefCell<HashMap<Section, adw::NavigationPage>>,
     current: Cell<Section>,
+    /// The place shown before it.
+    before: Cell<Option<Section>>,
     /// The library place shown last, which the Library tab returns to.
     last_library: Cell<Option<Section>>,
     /// The place Search was opened from, which Escape goes back to.
@@ -166,13 +193,23 @@ pub fn shell() -> Option<Rc<Shell>> {
     SHELL.with(|s| s.borrow().clone())
 }
 
+/// The layer over the window on which covers fly.
+pub fn flight() -> Option<Flight> {
+    shell().map(|s| s.flight.clone())
+}
+
 /// Builds and shows the main window.
 pub fn build(application: &adw::Application, state: &Rc<App>) -> adw::ApplicationWindow {
+    // After a restart for another language, as large as it was.
+    let (width, height, maximized) = crate::ui::i18n::reopened().map_or((1200, 780, false), |place| {
+        (place.width, place.height, place.maximized)
+    });
     let window = adw::ApplicationWindow::builder()
         .application(application)
         .title("Jellyfesh")
-        .default_width(1200)
-        .default_height(780)
+        .default_width(width)
+        .default_height(height)
+        .maximized(maximized)
         .width_request(360)
         .height_request(480)
         .icon_name(crate::ui::APP_ID)
@@ -185,22 +222,28 @@ pub fn build(application: &adw::Application, state: &Rc<App>) -> adw::Applicatio
 
     // Content: section pages and detail pages, with the floating player
     // above (the capsule or the bar, by the window's width) and, on
-    // phones, the tabs. The app runs page transitions itself (fade and
-    // rise); swipes keep libadwaita's.
+    // phones, the tabs. The app moves the pages itself; swipes keep
+    // libadwaita's way.
     let content = adw::NavigationView::new();
     content.add_css_class("content-pages");
     // Back is a shortcut key like the others (`ui::keys`).
     content.set_pop_on_escape(false);
     content.set_animate_transitions(false);
-    let fade = FadeBin::new(&content);
+    let pages_bin = MotionBin::new(&content);
+    let fade = FadeBin::new(&pages_bin);
     let content_area = gtk::Overlay::new();
     content_area.set_child(Some(&fade));
     content_area.set_hexpand(true);
     content_area.set_vexpand(true);
     let mini = miniplayer::build();
-    content_area.add_overlay(&mini);
+    let mini_bin = MotionBin::new(&mini.root);
     let bar = playerbar::build();
-    content_area.add_overlay(&bar.root);
+    let bar_bin = MotionBin::new(&bar.root);
+    for bin in [&mini_bin, &bar_bin] {
+        bin.set_valign(gtk::Align::End);
+        bin.set_visible(false);
+        content_area.add_overlay(bin);
+    }
     let tabs = PhoneTabs::new();
     content_area.add_overlay(&tabs.root);
 
@@ -209,9 +252,8 @@ pub fn build(application: &adw::Application, state: &Rc<App>) -> adw::Applicatio
     body.append(&navigation.root);
     body.append(&content_area);
 
-    // Now Playing slides in over everything ("Deeper" in, "Back" out); once
-    // it covers the window, the rest is hidden, so nothing under it is
-    // drawn or scheduled.
+    // Now Playing comes in over everything; once it covers the window, the
+    // rest is hidden, so nothing under it is drawn or scheduled.
     let root = gtk::Overlay::new();
     root.set_child(Some(&body));
     let now_playing = NowPlaying::new();
@@ -220,9 +262,12 @@ pub fn build(application: &adw::Application, state: &Rc<App>) -> adw::Applicatio
     root.add_overlay(&now_playing_bin);
     let toasts = adw::ToastOverlay::new();
     toasts.set_child(Some(&root));
-    // Over all of it, the opening animation while it plays.
+    // Over all of it, the covers on their way, and the opening animation while
+    // it plays.
     let top = gtk::Overlay::new();
     top.set_child(Some(&toasts));
+    let flight = Flight::default();
+    top.add_overlay(&flight);
     top.add_overlay(&crate::ui::opening::cover());
     window.set_content(Some(&top));
 
@@ -247,6 +292,9 @@ pub fn build(application: &adw::Application, state: &Rc<App>) -> adw::Applicatio
         window: window.clone(),
         body,
         content: content.clone(),
+        pages_bin,
+        switching: Cell::new(false),
+        flight,
         navigation,
         tabs,
         fade,
@@ -254,7 +302,10 @@ pub fn build(application: &adw::Application, state: &Rc<App>) -> adw::Applicatio
         now_playing_bin,
         now_playing_open: Cell::new(false),
         mini,
+        mini_bin,
         bar,
+        bar_bin,
+        player: Cell::new(None),
         phone_layout,
         wide,
         chrome: Cell::new(Chrome::Mini),
@@ -262,32 +313,25 @@ pub fn build(application: &adw::Application, state: &Rc<App>) -> adw::Applicatio
         page_end: Cell::new(layout::page_end(0, false)),
         pages: RefCell::new(HashMap::new()),
         current: Cell::new(Section::Home),
+        before: Cell::new(None),
         last_library: Cell::new(None),
         before_search: Cell::new(Section::Home),
     });
     SHELL.with(|sh| *sh.borrow_mut() = Some(s.clone()));
     // Breakpoints change during allocation: apply the new chrome after it.
     window.connect_current_breakpoint_notify(|_| {
-        glib::idle_add_local_once(update_chrome);
+        crate::ui::state::soon(update_chrome);
     });
     update_chrome();
-    content.connect_pushed(|view| {
-        if let Some(page) = view.visible_page() {
-            pages::animate(&page, Transition::PageEnter);
-        }
-    });
-    content.connect_replaced(|view| {
-        if let Some(page) = view.visible_page() {
-            pages::animate(&page, Transition::PageEnter);
-        }
-    });
-    // Back fades in the page underneath, unless a swipe has been showing it,
-    // and focuses the card or row that opened the page (PRI-06).
-    content.connect_popped(|view, popped| {
-        if let Some(page) = view.visible_page()
+    // Back focuses the card or row that opened the page (PRI-06). A page that came
+    // back by another way than `go_back` (a mouse's button, a key of the toolkit's)
+    // comes as any; one that a swipe has been showing is there.
+    content.connect_popped(|_, popped| {
+        if let Some(s) = shell()
+            && !s.switching.get()
             && pages::shown_at_once()
         {
-            pages::animate(&page, Transition::PageBack);
+            s.pages_bin.come(motion::back(style::movement()).coming);
         }
         refocus_opener(popped);
     });
@@ -309,8 +353,9 @@ pub fn build(application: &adw::Application, state: &Rc<App>) -> adw::Applicatio
     crate::ui::keys::attach(&window, crate::ui::keys::Reach::Everything);
     track_visibility(&window);
     show_section(Section::Home);
-    // With the window's first frame; the app loads under it (ADR-0047).
-    if state.settings.borrow().opening_animation {
+    // With the window's first frame; the app loads under it (ADR-0047). Not when the
+    // app only starts again in another language.
+    if crate::ui::opening::wanted() && crate::ui::i18n::reopened().is_none() {
         crate::ui::opening::play();
     }
     window
@@ -416,6 +461,12 @@ fn track_visibility(window: &adw::ApplicationWindow) {
             a.scheduler.set_window_live(w.is_visible());
         }
     });
+    // The system's settings may have changed meanwhile, in their own window.
+    window.connect_is_active_notify(|w| {
+        if w.is_active() {
+            style::ask_the_system();
+        }
+    });
 }
 
 /// Hears of the window's new sizes until it goes (`size_changes`).
@@ -438,7 +489,7 @@ pub fn size_changes(changed: impl Fn() + 'static) -> Option<SizeWatch> {
     let id = surface.connect_layout(move |_, _, _| {
         // Once GTK has laid the window out.
         let changed = changed.clone();
-        glib::idle_add_local_once(move || changed());
+        crate::ui::state::soon(move || changed());
     });
     Some(SizeWatch(surface, Some(id)))
 }
@@ -467,6 +518,11 @@ pub fn top_bar_shown() -> bool {
 /// The place shown, or the one a page was opened from.
 pub fn current_section() -> Option<Section> {
     shell().map(|s| s.current.get())
+}
+
+/// The place that the one shown has taken the place of.
+pub fn section_before() -> Option<Section> {
+    shell().and_then(|s| s.before.get())
 }
 
 /// The Top Bar's search field, while the bar shows with one.
@@ -518,17 +574,83 @@ pub fn show_section(section: Section) {
         })
         .clone();
     let before = s.current.replace(section);
+    s.before.set((before != section).then_some(before));
     if section == Section::Search && before != Section::Search {
         s.before_search.set(before);
     }
     if section.in_library_tab() {
         s.last_library.set(Some(section));
     }
-    s.content.replace(&[page]);
+    let m = style::movement();
+    let movement = match nav::turn(&look_places(), s.phone.get(), before, section) {
+        Turn::Place(side) => motion::place(m, side),
+        Turn::Section(side) => motion::section(m, side),
+        Turn::Back => motion::back(m),
+    };
+    switch_pages(&s, movement, || s.content.replace(&[page]));
     mark_current(&s);
     if section == Section::Search {
         pages::search::focus();
     }
+}
+
+/// How high a page's bars at its top are: they stay where they are while the page
+/// under them comes and goes.
+fn top_of(page: Option<&adw::NavigationPage>) -> f64 {
+    page.and_then(|p| p.child())
+        .and_downcast::<adw::ToolbarView>()
+        .map_or(0.0, |view| f64::from(view.top_bar_height()))
+}
+
+/// Shows another page with `swap`: the one that was there goes and the new one
+/// comes, as `movement` says.
+fn switch_pages(s: &Rc<Shell>, movement: Switch, swap: impl FnOnce()) {
+    switch_pages_around(s, movement, None, swap);
+}
+
+/// [`switch_pages`] with `hole`, a place of the old page that is drawn elsewhere.
+fn switch_pages_around(
+    s: &Rc<Shell>,
+    movement: Switch,
+    hole: Option<gtk::graphene::Rect>,
+    swap: impl FnOnce(),
+) {
+    let old = s.content.visible_page();
+    let name = |page: Option<&adw::NavigationPage>| {
+        page.and_then(|p| p.tag())
+            .map_or_else(String::new, |t| t.to_string())
+    };
+    let still = top_of(old.as_ref());
+    s.switching.set(true);
+    let from = name(old.as_ref());
+    if !s.pages_bin.is_mapped() {
+        swap();
+        s.switching.set(false);
+        return;
+    }
+    let bin = s.pages_bin.clone();
+    bin.switch_parted(&from, || {
+        swap();
+        let new = s.content.visible_page();
+        // The same page again: nothing comes.
+        let same = new == old;
+        (
+            name(new.as_ref()),
+            (!same).then_some(movement),
+            Parted {
+                still: (still, still),
+                hole,
+            },
+        )
+    });
+    s.switching.set(false);
+    // The new page's bars, once they have their height.
+    let content = s.content.downgrade();
+    bin.before_drawing(move |bin| {
+        if let Some(content) = content.upgrade() {
+            bin.set_still(top_of(content.visible_page().as_ref()));
+        }
+    });
 }
 
 /// A phone tab: its section, or for Library the library place shown last.
@@ -549,7 +671,9 @@ fn show_tab(tab: Tab) {
 pub fn pop_to_section() {
     if let Some(s) = shell() {
         let section = s.current.get();
-        let _ = s.content.pop_to_tag(section.tag());
+        switch_pages(&s, motion::back(style::movement()), || {
+            let _ = s.content.pop_to_tag(section.tag());
+        });
     }
 }
 
@@ -559,6 +683,34 @@ struct Opener {
     page: glib::WeakRef<adw::NavigationPage>,
     focus: glib::WeakRef<gtk::Widget>,
     next: Option<glib::WeakRef<gtk::Widget>>,
+}
+
+/// The cover that the card in use (`focus`) shows.
+fn cover_of(focus: &gtk::Widget) -> Option<Art> {
+    let card = focus
+        .downcast_ref::<Card>()
+        .cloned()
+        .or_else(|| focus.first_child().and_downcast::<Card>())?;
+    card.art()
+}
+
+/// The large cover at the top of an album's or a playlist's page.
+fn cover_in(page: &gtk::Widget) -> Option<Art> {
+    if page.has_css_class("hero-art") {
+        return page.downcast_ref::<Art>().cloned();
+    }
+    let mut child = page.first_child();
+    while let Some(c) = child {
+        // Never down into the songs.
+        if !c.is::<gtk::ListBox>()
+            && !c.is::<gtk::ListView>()
+            && let Some(art) = cover_in(&c)
+        {
+            return Some(art);
+        }
+        child = c.next_sibling();
+    }
+    None
 }
 
 thread_local! {
@@ -572,6 +724,16 @@ fn push(page: adw::NavigationPage) {
     let under = s.content.visible_page();
     let focus = gtk::prelude::GtkWindowExt::focus(&s.window)
         .filter(|f| under.as_ref().is_some_and(|u| f.is_ancestor(u)));
+    // The card's cover grows into the page's own; from a row or a name the page
+    // comes as a place.
+    let m = style::movement();
+    let large = cover_in(page.upcast_ref());
+    let small = focus.as_ref().and_then(cover_of);
+    let flies = motion::from_cover(m).and_then(|movement| {
+        let (small, large) = (small?, large?);
+        let departure = s.flight.from(&small).filter(|_| small.key() == large.key())?;
+        Some((movement, departure, large))
+    });
     if let Some(focus) = focus {
         let next = focus.next_sibling().map(|n| n.downgrade());
         OPENERS.with(|o| {
@@ -584,7 +746,58 @@ fn push(page: adw::NavigationPage) {
             });
         });
     }
-    s.content.push(&page);
+    let Some((movement, departure, large)) = flies else {
+        switch_pages(&s, motion::place(m, motion::Side::After), || {
+            s.content.push(&page)
+        });
+        return;
+    };
+    let hole = departure.square_in(&s.pages_bin, &s.flight);
+    switch_pages_around(&s, movement.page, hole, || s.content.push(&page));
+    // Its words and its buttons, one after another.
+    pages::detail::rise(page.upcast_ref());
+    let flight = s.flight.clone();
+    s.pages_bin.before_drawing(move |_| {
+        flight.fly(departure, &large, movement.cover);
+    });
+}
+
+/// Back from a detail page to the page under it; false on a section's own page.
+pub fn go_back() -> bool {
+    let Some(s) = shell() else { return false };
+    let Some(page) = s.content.visible_page() else {
+        return false;
+    };
+    if s.content.previous_page(&page).is_none() {
+        return false;
+    }
+    let m = style::movement();
+    // The cover goes back to the card it came from, if that is in sight.
+    let card = OPENERS.with(|o| {
+        let o = o.borrow();
+        let opener = o.iter().find(|e| e.page.upgrade().as_ref() == Some(&page))?;
+        cover_of(&opener.focus.upgrade()?)
+    });
+    let flies = motion::from_cover(m).and_then(|movement| {
+        let (small, large) = (card?, cover_in(page.upcast_ref())?);
+        let departure = s.flight.from(&large).filter(|_| small.key() == large.key())?;
+        Some((movement, departure, small))
+    });
+    let hole = flies
+        .as_ref()
+        .and_then(|(_, departure, _)| departure.square_in(&s.pages_bin, &s.flight));
+    switch_pages_around(&s, motion::back(m), hole, || {
+        s.content.pop();
+    });
+    if let Some((movement, departure, small)) = flies {
+        let flight = s.flight.clone();
+        s.pages_bin.before_drawing(move |bin| {
+            if flight.fly(departure, &small, movement.cover) {
+                bin.come_as(movement.page.coming);
+            }
+        });
+    }
+    true
 }
 
 /// Going back from a page focuses the card or row that opened it and
@@ -597,7 +810,7 @@ fn refocus_opener(popped: &adw::NavigationPage) {
         Some(o.remove(at))
     });
     let Some(opener) = opener else { return };
-    glib::idle_add_local_once(move || {
+    crate::ui::state::soon(move || {
         let Some(page) = shell().and_then(|s| s.content.visible_page()) else {
             return;
         };
@@ -679,19 +892,18 @@ fn update_chrome() {
         crate::logic::look::mini_player(&a.look.borrow())
     });
     let (chrome, floating) = layout::chrome_for(style, wide);
-    if let Some(clamp) = s.mini.downcast_ref::<adw::Clamp>() {
-        clamp.set_maximum_size(if floating { layout::FLOATING_WIDTH } else { 560 });
-        clamp.set_tightening_threshold(if floating { layout::FLOATING_WIDTH } else { 400 });
-        clamp.set_halign(if floating {
-            gtk::Align::End
-        } else {
-            gtk::Align::Fill
-        });
-    }
-    if floating {
-        s.mini.add_css_class("floating");
+    let clamp = &s.mini.root;
+    clamp.set_maximum_size(if floating { layout::FLOATING_WIDTH } else { 560 });
+    clamp.set_tightening_threshold(if floating { layout::FLOATING_WIDTH } else { 400 });
+    s.mini_bin.set_halign(if floating {
+        gtk::Align::End
     } else {
-        s.mini.remove_css_class("floating");
+        gtk::Align::Fill
+    });
+    if floating {
+        clamp.add_css_class("floating");
+    } else {
+        clamp.remove_css_class("floating");
     }
     s.chrome.set(chrome);
     if chrome == Chrome::Bar {
@@ -706,15 +918,14 @@ fn update_chrome() {
     }
     // The player floats over the content's gutters, over the tabs on phones.
     let side = layout::gutter(phone);
-    for w in [&s.mini, &s.bar.root] {
+    for w in [&s.mini_bin, &s.bar_bin] {
         w.set_margin_start(side);
         w.set_margin_end(side);
         w.set_margin_bottom(layout::dock_bottom(phone));
     }
     let has_current = try_app()
         .is_some_and(|a| a.now.borrow().is_some() || a.queue.borrow().current.is_some() || a.is_remote());
-    s.mini.set_visible(has_current && chrome == Chrome::Mini);
-    s.bar.root.set_visible(has_current && chrome == Chrome::Bar);
+    show_player(&s, has_current.then_some(chrome));
     // Pages end above the floating player and tabs, so they never cover a
     // last row, and fade out just above them; their last row can scroll
     // clear of the fade.
@@ -737,6 +948,51 @@ fn update_chrome() {
     }
 }
 
+/// Shows the capsule, the bar or no player. It rises from below the window's edge
+/// when the first song starts and sinks there when the queue ends; a window that
+/// has another width now just has the other one.
+fn show_player(s: &Shell, player: Option<Chrome>) {
+    let before = s.player.replace(player);
+    if before == player {
+        return;
+    }
+    let bin = |chrome| match chrome {
+        Chrome::Mini => &s.mini_bin,
+        Chrome::Bar => &s.bar_bin,
+    };
+    let movement = |chrome| {
+        let height = match chrome {
+            Chrome::Mini => jf_tokens::player::MINI_HEIGHT,
+            Chrome::Bar => jf_tokens::player::BAR_HEIGHT,
+        };
+        let hidden = f64::from(height) + f64::from(bin(chrome).margin_bottom());
+        motion::player(style::movement(), hidden)
+    };
+    match (before, player) {
+        (None, Some(chrome)) => {
+            bin(chrome).set_visible(true);
+            bin(chrome).come(movement(chrome).coming);
+        }
+        (Some(chrome), None) => {
+            bin(chrome).go(movement(chrome).going, |bin| bin.set_visible(false));
+        }
+        _ => {
+            for (own, chrome) in [(&s.mini_bin, Chrome::Mini), (&s.bar_bin, Chrome::Bar)] {
+                own.settle();
+                own.set_visible(player == Some(chrome));
+            }
+        }
+    }
+}
+
+/// The artwork in the player that shows.
+fn player_art(s: &Shell) -> Option<Art> {
+    match s.player.get()? {
+        Chrome::Mini => Some(s.mini.art.clone()),
+        Chrome::Bar => Some(s.bar.art.clone()),
+    }
+}
+
 /// The space a scrolled page leaves after its last row, for the player and
 /// the tabs on screen now (`layout::page_end`; `Change::PageEnd` says when
 /// it changes).
@@ -752,8 +1008,9 @@ pub fn present() {
     }
 }
 
-/// Opens Now Playing on `tab` (or where it was): it slides up and fades in
-/// over the window, whose pages are hidden once covered.
+/// Opens Now Playing on `tab` (or where it was) over the window, whose pages are
+/// hidden once covered: in Lively out of the player's artwork, which grows into its
+/// own, while its parts rise one after another.
 pub fn open_now_playing(tab: Option<NowPlayingTab>) {
     let Some(s) = shell() else { return };
     crate::ui::frametimes::mark("now-playing open");
@@ -761,47 +1018,75 @@ pub fn open_now_playing(tab: Option<NowPlayingTab>) {
     if s.now_playing_open.replace(true) {
         return;
     }
+    let stage = motion::now_playing(style::movement());
+    let departure = stage.artwork.and_then(|_| s.flight.from(&player_art(&s)?));
     s.now_playing_bin.set_visible(true);
     let body = s.body.downgrade();
-    s.now_playing_bin.enter(
-        plan(Transition::NowPlayingOpen, crate::ui::style::allowed()),
-        move |_| {
-            if let Some(body) = body.upgrade() {
-                body.set_visible(false);
+    s.now_playing_bin.come_then(stage.opening, move |_| {
+        if let Some(body) = body.upgrade() {
+            body.set_visible(false);
+        }
+    });
+    if let Some(drive) = stage.artwork {
+        s.now_playing.rise();
+        let (flight, now_playing) = (s.flight.clone(), s.now_playing.clone());
+        s.now_playing_bin.before_drawing(move |_| {
+            if let (Some(departure), Some(art)) = (departure, now_playing.artwork()) {
+                flight.fly(departure, &art, drive);
             }
-        },
-    );
+        });
+    }
     s.now_playing.focus_default();
     if let Some(a) = try_app() {
         a.scheduler.refresh();
     }
 }
 
-/// Closes Now Playing: the pages show again under it as it slides down
-/// and fades out (Exit).
+/// Closes Now Playing: the pages show again under it at once as it goes, and its
+/// artwork goes back into the player.
 pub fn close_now_playing() {
     let Some(s) = shell() else { return };
     if !s.now_playing_open.replace(false) {
         return;
     }
     crate::ui::frametimes::mark("now-playing close");
+    let stage = motion::now_playing(style::movement());
+    let departure = stage
+        .artwork
+        .and_then(|_| s.flight.from(&s.now_playing.artwork()?));
     s.body.set_visible(true);
-    s.now_playing_bin.leave(
-        plan(Transition::NowPlayingClose, crate::ui::style::allowed()),
-        |bin| {
-            bin.set_visible(false);
-        },
-    );
+    if let (Some(drive), Some(departure)) = (stage.artwork, departure) {
+        let (flight, art) = (s.flight.clone(), player_art(&s));
+        // Once the pages and the player under it have their places again.
+        s.now_playing_bin.before_drawing(move |_| {
+            if let Some(art) = art {
+                flight.fly(departure, &art, drive);
+            }
+        });
+    }
+    s.now_playing_bin.go(stage.closing, |bin| {
+        bin.set_visible(false);
+    });
 }
 
 pub fn now_playing_open() -> bool {
     shell().is_some_and(|s| s.now_playing_open.get())
 }
 
-/// Back from a detail page to the page under it; false on a section's own
-/// page.
-pub fn go_back() -> bool {
-    shell().is_some_and(|s| s.content.pop())
+/// Where the window is, on `page` (as the `show` action names it), for the
+/// process that takes over from this one.
+pub fn place(page: &str) -> crate::logic::language::Reopen {
+    let (width, height, maximized) = shell().map_or((1200, 780, false), |s| {
+        let (width, height) = s.window.default_size();
+        (width, height, s.window.is_maximized())
+    });
+    crate::logic::language::Reopen {
+        page: page.to_owned(),
+        scrolled: pages::settings::scrolled() as i32,
+        width,
+        height,
+        maximized,
+    }
 }
 
 /// Opens Settings, optionally on a section (`appearance`, `playback`,
@@ -809,6 +1094,10 @@ pub fn go_back() -> bool {
 /// `shortcuts` in About).
 pub fn show_settings(section: Option<&str>) {
     close_now_playing();
+    // Before the page shows, if it is there already: it comes with the section.
+    if current_section() != Some(Section::Settings) {
+        pages::settings::show(section);
+    }
     show_section(Section::Settings);
     pages::settings::show(section);
 }
@@ -842,6 +1131,7 @@ pub fn listen() {
             update_chrome();
         }
         if let Change::Settings = change {
+            crate::ui::style::apply_movement();
             crate::ui::style::apply_appearance();
             crate::ui::style::apply_glass();
             crate::ui::style::apply_theme(false);

@@ -2,7 +2,7 @@
   // The places in a floating bar above the pages, in windows 761 px and wider (docs/ui.md, "Navigation",
   // Top Bar; ADR-0050): the app's mark, the places as capsules with icon and name, the search field, and
   // at the end Open Files… and Settings. The sidebar's glass and corners, 56 px high, 12 px from the
-  // window's edges. The place shown is a filled capsule.
+  // window's edges. The place shown is a filled capsule, which glides to the next one chosen.
   //
   // The search field stands for Search, which is not among the places here. Typing in it opens Search
   // with the results over the page on screen; Esc clears it, and again goes back to that page. It is
@@ -13,6 +13,7 @@
   import { useApp } from '../lib/app';
   import { t } from '../lib/i18n/index.svelte';
   import { barPlaces, FIELD, hasSearch, namesFit, SETTINGS } from '../lib/places';
+  import { glides } from '../lib/tracks';
   import Icon from './Icon.svelte';
   import SearchField from './SearchField.svelte';
 
@@ -57,7 +58,7 @@
   }
 </script>
 
-<nav class="top-bar glass-mist" aria-label={t('Library sections')} style:--widest="{FIELD.widest}px">
+<nav class="top-bar glass-mist marks" aria-label={t('Library sections')} style:--widest="{FIELD.widest}px" use:glides={nav.place}>
   <img class="mark" src="./icons/icon.svg" alt="" width="28" height="28" />
   <div class="middle" bind:clientWidth={room} style:--gap="{FIELD.gap}px">
     <div class="places">
@@ -65,11 +66,11 @@
         {@const current = nav.place === place.id ? 'page' : undefined}
         {@const name = t(place.label)}
         {#if names}
-          <button class="place-button" aria-current={current} onclick={() => nav.switchTab(place.id)}>
+          <button class="place-button" class:marked={current} aria-current={current} onclick={() => nav.switchTab(place.id)}>
             <Icon name={place.icon} /><span class="name" data-name={name}>{name}</span>
           </button>
         {:else}
-          <button class="icon-button in-page" aria-current={current} aria-label={name} title={name} onclick={() => nav.switchTab(place.id)}>
+          <button class="icon-button in-page" class:marked={current} aria-current={current} aria-label={name} title={name} onclick={() => nav.switchTab(place.id)}>
             <Icon name={place.icon} />
           </button>
         {/if}
@@ -97,6 +98,7 @@
   <button class="icon-button in-page" aria-label={t('Open Files…')} title={t('Open Files…')} onclick={onopenfiles}><Icon name="file" /></button>
   <button
     class="icon-button in-page"
+    class:marked={nav.place === SETTINGS.id}
     aria-label={t(SETTINGS.label)}
     title={t(SETTINGS.label)}
     aria-current={nav.place === SETTINGS.id ? 'page' : undefined}

@@ -18,7 +18,7 @@ use jf_core::{WindowDock, WindowRect};
 use jf_tokens::mini_window as tokens;
 
 use crate::logic::miniwindow::{EdgeHiding, Step, on_docked, row_inset};
-use crate::logic::motion::{Allowed, EXIT, FLUID};
+use crate::logic::motion::{EXIT, FLUID, Movement};
 use crate::ui::i18n::tr;
 use crate::ui::miniwindow::{Mini, cut_out, keep_on_a_screen, keep_place, put};
 use crate::ui::state::try_app;
@@ -184,20 +184,21 @@ impl AtEdge {
         if !hide {
             self.in_sight(m, true);
         }
-        let allowed = style::allowed();
-        let ms = match (allowed, hide) {
-            (Allowed::Full, true) => tokens::SLIDE_OUT_MS,
-            (Allowed::Full, false) => tokens::SLIDE_IN_MS,
-            (Allowed::Reduced, _) => jf_tokens::motion::DUR_1_MS,
-            (Allowed::Nothing, _) => 0,
+        let movement = style::movement();
+        let ms = match (movement, hide) {
+            (Movement::Lively | Movement::Calm, true) => tokens::SLIDE_OUT_MS,
+            (Movement::Lively | Movement::Calm, false) => tokens::SLIDE_IN_MS,
+            (Movement::Fades, _) => jf_tokens::motion::DUR_1_MS,
+            (Movement::None, _) => 0,
         };
+        let slides = movement.travels();
         let curve = if hide { EXIT } else { FLUID };
         let weak = Rc::downgrade(m);
         let at = move |t: f64| {
             let Some(m) = weak.upgrade() else { return };
             // How much of the window is in sight.
             let seen = if hide { 1.0 - curve.ease(t) } else { curve.ease(t) };
-            if allowed == Allowed::Full {
+            if slides {
                 let seen = seen as f32;
                 let between = WindowRect {
                     x: hidden.x + (shown.x - hidden.x) * seen,

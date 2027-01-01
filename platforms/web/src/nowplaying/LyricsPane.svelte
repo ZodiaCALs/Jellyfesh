@@ -7,12 +7,13 @@
   //
   // After Apple Music (v0.0.4; Luminous v0.0.6): when the line changes, the lines move up in a
   // cascade. The pane jumps to its new scroll position, every line on screen is put back where it
-  // was drawn with a translate, and CSS transitions (dur-3 Fluid) bring them home, each line
-  // lyrics.stagger (40 ms) after the one above (a per-line transition-delay). Lines are
+  // was drawn with a translate, and CSS transitions bring them home, each line a little after the one above
+  // (src/lib/motion.ts, `lines`). Lines are
   // lyrics.line (40 px bold where the pane is wide, line height 1.18); the active line is ink-90,
   // the others fade to lyrics.ink-inactive (sung ones ink-30) through opacity alone. Lines stay
   // crisp (ADR-0038): every line keeps its size, and nothing is blurred, scaled or glows. Size and
   // alignment follow the settings. Reduced motion: lines jump, and the whole line lights at once.
+  // Words light one by one, rise, and swell while they are held (ADR-0059): LyricWords.svelte.
   //
   // A line keeps its layout while it is sung (v0.1.2): it is drawn from the same pieces before,
   // while and after (lyricPieces), so only colours change, and every line has its real height at
@@ -29,14 +30,17 @@
   // and brings the list back to it. Its text can be selected, so a drag is no click. Lyrics without
   // times are plain text.
   import { tick, untrack } from 'svelte';
+  import LyricWords from '../components/LyricWords.svelte';
   import { useApp } from '../lib/app';
   import type { Line, Lyrics } from '../lib/core/types';
   import { cascadeStep } from '../lib/drawing/cascade';
   import { cursor, isSung, type LineKind, nextChange, type Place, place as placeAt, wordsOver } from '../lib/drawing/lyricCursor';
   import type { PlaybackAnchor } from '../lib/drawing/displayClock';
-  import { isTall, type LyricPiece, lyricPieces } from '../lib/drawing/lyricPieces';
+  import { isTall } from '../lib/drawing/lyricPieces';
   import { Ticker } from '../lib/drawing/ticker';
+  import { wordLight } from '../lib/drawing/wordLight';
   import { t } from '../lib/i18n/index.svelte';
+  import { lyricsFace } from '../lib/state/look.svelte';
   import MakeLyrics from './MakeLyrics.svelte';
 
   // `made`: AI Lyrics made these, with this engine ("Made by AI Lyrics · {engine}" under the last
@@ -61,10 +65,15 @@
   /** When the person last scrolled by hand; the list follows again FOLLOW_AFTER_MS later. */
   let userScrolledAt = Number.NEGATIVE_INFINITY;
   const FOLLOW_AFTER_MS = 4000;
+  /** The room between letters, of the text's size: large type stands closer. */
+  const SPACING = -0.02;
   /** The first follow after the lyrics appear jumps; later ones cascade. */
   let settled = false;
 
   const reduced = $derived(app.theme.reducedMotion);
+  /** How the words light now, and what with. */
+  const light = $derived(wordLight(app.settings.value, app.theme.movement));
+  const face = $derived(lyricsFace(app.look.value));
   const synced = $derived(lyrics.synced && lyrics.doc.timing !== 'unsynced');
   const wordTimed = $derived(lyrics.doc.timing === 'word');
   /** The song's lines. They stay the same when its length comes to be known, which only changes the
@@ -76,11 +85,9 @@
   const romanization = $derived(
     app.settings.value.show_romanization ? lyrics.doc.tracks.find((tr) => tr.kind === 'romanization') : undefined,
   );
-  const size = $derived(app.settings.value.lyrics_size);
+  /** Lyrics Size: every line's text, its translation and its romanization multiply by it. */
+  const size = $derived(app.settings.value.lyrics_scale);
   const align = $derived(app.settings.value.lyrics_align);
-  const scale = $derived(
-    size === 'small' ? 'var(--jf-lyrics-scale-small)' : size === 'large' ? 'var(--jf-lyrics-scale-large)' : '1',
-  );
 
   const ticker = new Ticker((us, isRunning) => {
     const tl = lyrics.timeline;
@@ -166,10 +173,16 @@
     return () => observer.disconnect();
   });
 
-  /** The lyrics.anchor-position token: where the active line's middle sits in the pane. */
-  function anchorAt(element: HTMLElement): number {
-    const value = Number.parseFloat(getComputedStyle(element).getPropertyValue('--jf-lyrics-anchor-position'));
-    return Number.isFinite(value) ? value : 0.38;
+  /** Where the active line sits in the pane: its middle at lyrics.anchor-position, or, when it is so high that
+   *  its first row would fade with the lines above it, that row under the fade (app.css, --lyrics-fade). */
+  function restOf(line: HTMLElement, element: HTMLElement): number {
+    const style = getComputedStyle(element);
+    const share = (name: string, other: number) => {
+      const value = Number.parseFloat(style.getPropertyValue(name));
+      return Number.isFinite(value) ? value * element.clientHeight : other * element.clientHeight;
+    };
+    const middle = line.offsetTop + line.offsetHeight / 2 - share('--jf-lyrics-anchor-position', 0.38);
+    return Math.min(middle, line.offsetTop - share('--lyrics-fade', 0.24));
   }
 
   /** How far a line is drawn from its place now (still moving in a cascade), px. */
@@ -194,7 +207,7 @@
     if (place.line !== null) {
       const line = pane.querySelector<HTMLElement>(`[data-line="${place.line}"]`);
       if (!line) return;
-      target = Math.min(most, Math.max(0, line.offsetTop + line.offsetHeight / 2 - height * anchorAt(pane)));
+      target = Math.min(most, Math.max(0, restOf(line, pane)));
     }
     const from = pane.scrollTop;
     const lines = [...pane.querySelectorAll<HTMLElement>('.line')];
@@ -256,18 +269,6 @@
     void tick().then(() => follow());
   }
 
-  /** Whether word `w` of the active line is over (-1, the text before the first one, always is; with
-   *  reduced motion the whole line is lit). */
-  function isOver(w: number): boolean {
-    return w < 0 || reduced || (activeWord !== null && (w < activeWord || (w === activeWord && progress >= 1)));
-  }
-
-  /** How much of a piece of the line just left was sung, 0 to 1. */
-  function leftOf(piece: LyricPiece): number {
-    if (!left || piece.word < left.over || reduced) return 1;
-    return piece.timed && piece.word === left.over ? left.progress : 0;
-  }
-
   function aux(track: typeof translation, line: Line): string | null {
     return track?.lines[String(line.id)]?.text ?? null;
   }
@@ -279,9 +280,10 @@
 <div
   class="lyrics"
   class:synced
-  class:reduced
+  class:fades={app.theme.movement === 'fades'}
   class:center={align === 'center'}
-  style:--size={scale}
+  style:--size={size}
+  style:--spacing="{SPACING}em"
   tabindex={synced ? undefined : 0}
   bind:this={pane}
   onwheel={() => (userScrolledAt = performance.now())}
@@ -316,10 +318,10 @@
             onpointerdown={(event) => (pressed = { x: event.clientX, y: event.clientY })}
             onclick={(event) => jumpTo(event, line)}
           >
-            {@render content(line, kind, active, leaving)}
+            {@render content(line, index, kind, active, leaving)}
           </button>
         {:else}
-          <div class="hit">{@render content(line, kind, active, leaving)}</div>
+          <div class="hit">{@render content(line, index, kind, active, leaving)}</div>
         {/if}
       </div>
     {/if}
@@ -336,19 +338,25 @@
 </div>
 
 <!-- A line's text, with its background vocals, romanization and translation under it. -->
-{#snippet content(line: Line, kind: LineKind, active: boolean, leaving: boolean)}
+{#snippet content(line: Line, index: number, kind: LineKind, active: boolean, leaving: boolean)}
   {@const translated = aux(translation, line)}
   {@const romanized = aux(romanization, line)}
+  {@const first = lyrics.timeline.word_offsets[index] ?? 0}
   <span class="ink">
     {#if kind === 'Dots'}
       <span class="text">• • •</span>
     {:else}
       <span class="text" dir={line.direction} lang={lyrics.doc.language ?? undefined}
-        >{#if wordTimed}{#each lyricPieces(line) as piece, p (p)}{#if piece.text === ' '}{piece.text}{:else}{@render word(
-                piece,
-                active,
-                leaving,
-              )}{/if}{/each}{:else}{line.text}{/if}</span
+        >{#if wordTimed}<LyricWords
+            {line}
+            {light}
+            font={face}
+            spacing={SPACING}
+            sung={active ? { word: activeWord, progress, remainingMs, running, parity } : null}
+            left={leaving && left ? left : null}
+            held={(word) => lyrics.timeline.word_held[first + word] ?? false}
+            lengthOf={(word) => lyrics.timeline.word_ends[first + word] - lyrics.timeline.word_starts[first + word]}
+          />{:else}{line.text}{/if}</span
       >
     {/if}
     {#if line.background.length}
@@ -359,24 +367,6 @@
     {#if romanized}<span class="aux romanization" lang="{lyrics.doc.language ?? 'und'}-Latn">{romanized}</span>{/if}
     {#if translated}<span class="aux translation" lang={translation?.language ?? undefined}>{translated}</span>{/if}
   </span>
-{/snippet}
-
-<!-- A word (or untimed text) of a word-timed line: while its line is the active one, sung, still to
-     come or filling now; in the line just left, as it stood. -->
-{#snippet word(piece: LyricPiece, active: boolean, leaving: boolean)}
-  {@const sung = active && isOver(piece.word)}
-  {@const current = active && !sung && piece.timed && piece.word === activeWord}
-  {@const sweeping = current && running && !reduced && remainingMs > 0}
-  <span
-    class="word"
-    class:layered={active || leaving}
-    class:sung
-    class:current
-    class:sweeping
-    style:--from={active ? (sung ? 1 : current ? progress : 0).toFixed(3) : leaving ? leftOf(piece).toFixed(3) : undefined}
-    style:--ms={sweeping ? `${Math.round(remainingMs)}ms` : undefined}
-    style:animation-name={sweeping ? `jf-sweep-${parity % 2}` : undefined}>{piece.text}</span
-  >
 {/snippet}
 
 <style>
@@ -414,7 +404,7 @@
     /* lyrics.line-gap between two lines, less the room above and below their text. */
     margin-bottom: calc(var(--jf-lyrics-line-gap) - 4px);
     translate: 0 var(--dy);
-    transition: translate var(--jf-motion-dur-3) var(--jf-motion-ease-fluid) calc(var(--k) * var(--jf-lyrics-stagger));
+    transition: translate var(--mv-lines) calc(var(--k) * var(--mv-line-step));
   }
   /* Put back where it was drawn, before the cascade brings it home. */
   .line:global(.jump) {
@@ -487,13 +477,16 @@
     outline: none;
     box-shadow: var(--jf-elevation-focus);
   }
+  .ink {
+    font-family: var(--jf-lyrics-font);
+  }
   .text {
     display: block;
     /* lyrics.line between its fluid ends, by the pane's width (Now Playing's pane is a container). */
     font-size: calc(clamp(var(--jf-lyrics-line-fluid-min), 6.4cqi, var(--jf-lyrics-line-fluid-max)) * var(--size, 1) * var(--jf-text-scale, 1));
     line-height: var(--jf-lyrics-line-line-height);
     font-weight: var(--jf-lyrics-line-weight);
-    letter-spacing: -0.02em;
+    letter-spacing: var(--spacing);
     color: var(--jf-ink-90);
     overflow-wrap: anywhere;
   }
@@ -518,39 +511,9 @@
     transition-duration: var(--lyrics-change);
     transition-timing-function: var(--jf-motion-ease-fluid);
   }
-  /* With reduced motion only the colours change, over dur-1 (every other transition is instant). */
-  .reduced :is(.ink, .text) {
+  /* With less movement asked for only the colours change, over dur-1 (every other transition is instant). */
+  .fades :is(.ink, .text) {
     transition-duration: var(--jf-motion-dur-1) !important;
-  }
-  .word {
-    line-height: inherit;
-  }
-  /* The sung part of a word lies over the unsung one, and ends in Gradual Change's soft edge, so the
-     sweep reads as light moving through the word (app.css, jf-sweep-*). The room above and below only
-     lets tall letters keep their tips: it is outside the line's own height. */
-  .word.layered {
-    --towards: 90deg;
-    padding-block: 0.15em;
-    color: transparent;
-    background-image:
-      linear-gradient(var(--towards), var(--lyrics-lit) calc(100% - var(--lyrics-edge)), transparent 100%),
-      linear-gradient(var(--lyrics-unsung), var(--lyrics-unsung));
-    background-repeat: no-repeat;
-    background-size:
-      calc((100% + var(--lyrics-edge)) * var(--from)) 100%,
-      100% 100%;
-    -webkit-background-clip: text;
-    background-clip: text;
-  }
-  /* A right-to-left word fills from its right. */
-  .rtl .word.layered {
-    --towards: 270deg;
-    background-position: 100% 0;
-  }
-  .active .word.sweeping {
-    animation-duration: var(--ms);
-    animation-timing-function: linear;
-    animation-fill-mode: forwards;
   }
   .background {
     display: block;

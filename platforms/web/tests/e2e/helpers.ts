@@ -26,6 +26,22 @@ export async function openApp(page: Page) {
   await expect(page.getByRole('heading', { name: 'Home', level: 1 })).toBeVisible();
 }
 
+/** The page that is shown, not the one before it on its way out (docs/web.md, "Movement"). */
+export const SHOWN = '.route:not([inert])';
+
+/** Waits until nothing in the window is on its way any more: what has a place is in it, and what went is gone. */
+export async function settled(target: Page) {
+  await expect
+    .poll(() =>
+      target.evaluate(
+        () =>
+          document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.getComputedTiming().iterations !== Infinity).length +
+          document.querySelectorAll('.route[inert], .going, .flight').length,
+      ),
+    )
+    .toBe(0);
+}
+
 export async function snapshot(page: Page): Promise<Snapshot> {
   return page.evaluate(() => {
     const app = (globalThis as any).jellyfesh;

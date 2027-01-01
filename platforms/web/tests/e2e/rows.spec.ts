@@ -5,7 +5,7 @@
 // offers a source's song its album and artist (ADR-0027 §2), also after a reload.
 
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { nav, openAlbum, openApp, signInSubsonic, snapshot, waitPlaying } from './helpers';
+import { nav, openAlbum, openApp, settled, signInSubsonic, snapshot, waitPlaying } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -30,14 +30,7 @@ function openMenu(): Locator {
 async function openSlowTide() {
   await openAlbum(page, 'Subsonic', 'Slow Tide');
   await expect(page.getByRole('button', { name: 'Play Still Water' })).toBeVisible();
-  await page.locator('.route').evaluate((route) =>
-    Promise.allSettled(
-      route
-        .getAnimations({ subtree: true })
-        .filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity)
-        .map((animation) => animation.finished),
-    ),
-  );
+  await settled(page);
 }
 
 /** The labels of the open menu's items. */

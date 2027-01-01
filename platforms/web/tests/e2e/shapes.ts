@@ -78,8 +78,13 @@ export interface Audit {
 
 /** Measures every control the page draws (and the small windows it has open). */
 export async function audit(page: Page, { corners = 1 }: { corners?: number } = {}): Promise<Audit> {
-  // Presses, pages and sheets at rest: a scale changes what is measured.
+  // Presses, pages and sheets at rest, no cover that is pointed at larger and no Play on one waiting smaller to
+  // be: a scale changes what is measured.
   await page.evaluate(async () => {
+    const still = document.createElement('style');
+    still.id = 'measured';
+    still.textContent = '.card :is(.cover, .overlay, .play) { translate: none !important; scale: none !important; transition: none !important }';
+    document.head.append(still);
     const pages = [document, (globalThis as any).documentPictureInPicture?.window?.document].filter(Boolean) as Document[];
     const ending = pages.flatMap((d) => d.getAnimations()).filter((a) => a.effect?.getComputedTiming().iterations !== Infinity);
     await Promise.race([Promise.allSettled(ending.map((a) => a.finished)), new Promise((done) => setTimeout(done, 2000))]);
@@ -261,6 +266,7 @@ export async function audit(page: Page, { corners = 1 }: { corners?: number } = 
       measure(document);
       const small = (globalThis as any).documentPictureInPicture?.window?.document as Document | undefined;
       if (small) measure(small);
+      document.getElementById('measured')?.remove();
       return { controls, problems: [...problems] };
     },
     { KINDS, ROWS, corners },

@@ -1,7 +1,7 @@
 // The clock of the opening animation (ADR-0047), a script in the page itself so that the cover is in its
 // first paint (scripts/opening.mjs puts it there, with TIMES from the design tokens). It reads the settings the page
-// kept (`jf.settings`; none yet: the animation plays), and plays the cover unless Opening Animation is
-// off. A click or a tap on the cover ends it, and reaches nothing under it; a key ends it and does what
+// kept (`jf.settings`; none yet: the animation plays), and plays the cover unless Opening Animation or
+// Animations is off. A click or a tap on the cover ends it, and reaches nothing under it; a key ends it and does what
 // it does in the app. Nothing waits for it: Jellyfesh loads underneath, and its end is only an event.
 // Test runs have none unless they ask for it (?e2e&opening).
 (() => {
@@ -72,5 +72,6 @@
 
   window.jfOpening = { play, playing: () => cover !== null };
   const query = new URLSearchParams(location.search);
-  if (saved().opening_animation !== false && (!query.has('e2e') || query.has('opening'))) play();
+  const { opening_animation, animations } = saved();
+  if (opening_animation !== false && animations !== 'off' && (!query.has('e2e') || query.has('opening'))) play();
 })();

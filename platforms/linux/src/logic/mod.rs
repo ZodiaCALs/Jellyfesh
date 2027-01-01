@@ -9,6 +9,7 @@
 //! slice and the items' links offer.
 
 pub mod about;
+pub mod account;
 pub mod ailyrics;
 pub mod aisorting;
 pub mod appearance;
@@ -31,6 +32,7 @@ pub mod format;
 pub mod foryou;
 pub mod hue;
 pub mod keys;
+pub mod language;
 pub mod layout;
 pub mod library;
 pub mod links;
@@ -38,7 +40,9 @@ pub mod look;
 pub mod lru;
 pub mod lyrics;
 pub mod lyricsbar;
+pub mod lyricslook;
 pub mod miniwindow;
+pub mod models;
 pub mod motion;
 pub mod names;
 pub mod nav;
@@ -68,3 +72,4 @@ pub mod trial;
 pub mod unofficial;
 pub mod vinyl;
 pub mod welcome;
+pub mod words;

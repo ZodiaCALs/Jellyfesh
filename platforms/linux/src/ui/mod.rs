@@ -1,6 +1,7 @@
 //! The GTK 4 and libadwaita app.
 
 mod about;
+mod account;
 mod actions;
 mod ailyrics;
 mod bridge;
@@ -15,6 +16,7 @@ mod downloads_prefs;
 mod downloadsheet;
 mod extensions;
 mod fields;
+mod flight;
 mod frametimes;
 mod fresh;
 mod gathering;
@@ -27,6 +29,7 @@ mod lyricslook;
 mod miniedge;
 mod miniplayer;
 mod miniwindow;
+mod modelrows;
 mod models;
 mod mpris;
 mod navigation;
@@ -37,12 +40,15 @@ mod outputs;
 mod pages;
 mod playerbar;
 mod pluginguide;
+mod popups;
 mod prefs;
 mod pro;
 mod prosignin;
+mod proxy;
 mod quality;
 mod radio;
 mod rowhearts;
+mod rowmoves;
 mod rows;
 mod shortcuts;
 mod songheart;
@@ -73,8 +79,9 @@ use crate::ui::thumbs::Thumbs;
 pub const APP_ID: &str = "org.jellyfesh.Jellyfesh";
 
 pub fn run() -> glib::ExitCode {
-    init_logging();
+    // First, while this is the only thread (`i18n`).
     i18n::init();
+    init_logging();
     if let Err(e) = gio::resources_register_include!("jellyfesh.gresource") {
         eprintln!("cannot load the app's resources: {e}");
         return glib::ExitCode::FAILURE;
@@ -104,7 +111,10 @@ pub fn run() -> glib::ExitCode {
             bridge.shutdown();
         }
     });
-    application.run()
+    let code = application.run();
+    // Another language was chosen, and Restart Now.
+    i18n::run_again();
+    code
 }
 
 fn init_logging() {
@@ -211,6 +221,10 @@ fn startup(application: &adw::Application) {
             return;
         }
     };
+    // Before anything is fetched: the desktop's proxies, and the language that
+    // sources answer in.
+    bridge.core().set_system_proxies(Some(proxy::desktop()));
+    bridge.core().set_language(i18n::language().tag());
     let thumbs = match Thumbs::start(bridge.core().clone(), cache_dir) {
         Ok(t) => t,
         Err(e) => {
@@ -244,6 +258,10 @@ fn startup(application: &adw::Application) {
     desktoplyrics::follow();
     window::build(application, &state);
     window::listen();
+    if let Some(place) = i18n::reopened() {
+        show_view(&place.page);
+        pages::settings::scroll_to(f64::from(place.scrolled));
+    }
     // The guides, once, over the window activate presents, and the offer to
     // sign this device in (ADR-0042, ADR-0048, ADR-0054).
     byitself::follow();
@@ -470,9 +488,11 @@ fn show_view(spec: &str) {
 /// `play-album:<id>`, `play-playlist:<id>`, `seek:<ms>`, `play`, `pause`,
 /// `appearance:system|light|dark`, `style:artwork|misty`,
 /// `hue:artwork|<degrees>`, `transparency:<0 to 1>`, `reduce-effects:on|off`,
+/// `animations:lively|calm|off`,
 /// `panel-material:solid|frosted`, `background:artwork|blurred-cover|misty`,
 /// `lyrics-size:<60 to 200>`, `lyrics-align:start|center`,
-/// `lyrics-gradual:on|off`,
+/// `lyrics-gradual:on|off`, `language:system|en|zh-Hans|zh-Hant|ja` (the app
+/// starts again in it),
 /// `navigation:sidebar|top-bar|rail`, `home-layout:shelves|compact`,
 /// `mini-player-look:<layout> <shape> <size>` (by the names their menu has:
 /// `cover capsule large`).
@@ -538,6 +558,13 @@ fn run_command(spec: &str) {
             }
         }
         "reduce-effects" => a.update_settings(|s| s.reduce_effects = arg == "on"),
+        "animations" => a.update_settings(|s| {
+            s.animations = match arg {
+                "calm" => jf_core::Animations::Calm,
+                "off" => jf_core::Animations::Off,
+                _ => jf_core::Animations::Lively,
+            };
+        }),
         "panel-material" => style::set_panel_material(crate::logic::appearance::panel_named(arg)),
         "background" => a.update_settings(|s| {
             s.now_playing_background = match arg {
@@ -578,6 +605,10 @@ fn run_command(spec: &str) {
             }
         }),
         "lyrics-gradual" => a.update_settings(|s| s.lyrics_gradual = arg == "on"),
+        "language" => match i18n::choose(crate::logic::language::Choice::from_word(arg)) {
+            Ok(()) => i18n::restart(window::place("settings:appearance")),
+            Err(e) => tracing::warn!("cannot keep the language: {e}"),
+        },
         _ if run_debug_command(kind, arg) => {}
         _ => tracing::warn!("unknown command {spec}"),
     }
@@ -664,6 +695,9 @@ fn run_debug_command(kind: &str, arg: &str) -> bool {
         "keep-trial" => {
             a.send(Command::KeepTrial);
         }
+        "pretend-account" => account::pretend(arg),
+        "sign-in" => account::sign_in((!arg.is_empty()).then_some(arg)),
+        "your-account" => account::your_account(false),
         "undo-trial" => {
             a.send(Command::UndoTrial);
         }

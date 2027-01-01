@@ -1,18 +1,19 @@
-//! The play/pause glyph that morphs between its shapes (design-controls.md,
-//! "Transport": `dur-2` Spring). Each shape is two quadrilaterals: the play
+//! The play/pause glyph whose shapes change into each other
+//! (design-controls.md, "Transport"). Each shape is two quadrilaterals: the play
 //! triangle cut down its middle, and the two pause bars; the morph moves
 //! every corner from one to the other. They are filled and stroked with
 //! round joins in the widget's CSS colour, so their corners are as soft as
-//! the other Misty glyphs'. With reduced motion the glyph changes at once.
+//! the other Misty glyphs'. With less movement the glyph changes at once.
 
-use std::cell::{Cell, RefCell};
+use std::cell::{Cell, OnceCell};
+use std::rc::Rc;
 
-use adw::prelude::*;
 use gtk::subclass::prelude::*;
-use gtk::{glib, graphene, gsk};
+use gtk::{glib, graphene, gsk, prelude::*};
 
 use crate::logic::motion;
 use crate::ui::style;
+use crate::ui::widgets::motion::Glide;
 
 type Quad = [(f32, f32); 4];
 
@@ -54,8 +55,7 @@ mod imp {
         pub playing: Cell<bool>,
         /// The morph shown: 0 play, 1 pause.
         pub shown: Cell<f64>,
-        pub from: Cell<f64>,
-        pub animation: RefCell<Option<adw::TimedAnimation>>,
+        pub glide: OnceCell<Rc<Glide>>,
     }
 
     #[glib::object_subclass]
@@ -135,45 +135,27 @@ impl PlayPause {
         self.imp().playing.get()
     }
 
-    /// Shows pause while playing and play while paused, morphing when the
-    /// widget is on screen and motion is allowed.
+    /// Shows pause while playing and play while paused; the one becomes the other
+    /// when the widget is on screen and things may move.
     pub fn set_playing(&self, playing: bool) {
         let imp = self.imp();
-        let target = if playing { 1.0 } else { 0.0 };
-        let settled = (imp.shown.get() - target).abs() < f64::EPSILON;
-        if imp.playing.get() == playing && (settled || imp.animation.borrow().is_some()) {
-            return;
-        }
         imp.playing.set(playing);
-        if let Some(a) = imp.animation.borrow_mut().take() {
-            a.pause();
+        let glide = imp
+            .glide
+            .get_or_init(|| {
+                let weak = self.downgrade();
+                Glide::new(self, imp.shown.get(), move |shown| {
+                    if let Some(glyph) = weak.upgrade() {
+                        glyph.imp().shown.set(shown);
+                        glyph.queue_draw();
+                    }
+                })
+            })
+            .clone();
+        let to = if playing { 1.0 } else { 0.0 };
+        if glide.end() != to {
+            glide.send(to, motion::shape(style::movement()));
         }
-        let plan = motion::morph_plan(style::allowed());
-        if !plan.animates() || !self.is_mapped() {
-            imp.shown.set(target);
-            self.queue_draw();
-            return;
-        }
-        imp.from.set(imp.shown.get());
-        let weak = self.downgrade();
-        let callback = adw::CallbackAnimationTarget::new(move |t| {
-            let Some(g) = weak.upgrade() else { return };
-            let imp = g.imp();
-            let to = if imp.playing.get() { 1.0 } else { 0.0 };
-            let from = imp.from.get();
-            imp.shown.set(from + (to - from) * plan.ease(t));
-            g.queue_draw();
-        });
-        let anim = adw::TimedAnimation::new(self, 0.0, 1.0, plan.duration_ms, callback);
-        anim.set_easing(adw::Easing::Linear);
-        let weak = self.downgrade();
-        anim.connect_done(move |_| {
-            if let Some(g) = weak.upgrade() {
-                g.imp().animation.borrow_mut().take();
-            }
-        });
-        anim.play();
-        *imp.animation.borrow_mut() = Some(anim);
     }
 }
 

@@ -5,7 +5,7 @@
 // or redrawing while paused.
 
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { nav, openAlbum, openApp, signInSubsonic, snapshot, waitPlaying } from './helpers';
+import { nav, openAlbum, openApp, settled, SHOWN, signInSubsonic, snapshot, waitPlaying } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -35,25 +35,6 @@ function style(locator: Locator, property: string): Promise<string> {
 function alphaOf(colour: string): number {
   const numbers = colour.match(/[\d.]+/g)?.map(Number) ?? [];
   return numbers.length >= 4 ? numbers[3] : 1;
-}
-
-/** Counts view transitions from now on (Now Playing's artwork growing out of the player's). */
-async function countViewTransitions(target: Page) {
-  await target.evaluate(() => {
-    const doc = document as any;
-    doc.viewTransitions = 0;
-    if (doc.countingViewTransitions || typeof doc.startViewTransition !== 'function') return;
-    const original = doc.startViewTransition.bind(doc);
-    doc.startViewTransition = (update: () => Promise<void>) => {
-      doc.viewTransitions += 1;
-      return original(update);
-    };
-    doc.countingViewTransitions = true;
-  });
-}
-
-function viewTransitions(target: Page): Promise<number> {
-  return target.evaluate(() => (document as any).viewTransitions as number);
 }
 
 async function openPreferences() {
@@ -104,8 +85,9 @@ test('shows the player bar at 1280 px', async () => {
   await expect(page.getByRole('dialog', { name: 'Now Playing' })).toBeHidden();
 });
 
-/** The visible elements that blur what is behind them (live backdrop-filter layers). */
-function liveBlurLayers(target: Page): Promise<string[]> {
+/** The visible elements that blur what is behind them (live backdrop-filter layers), once what goes is gone. */
+async function liveBlurLayers(target: Page): Promise<string[]> {
+  await settled(target);
   return target.evaluate(() =>
     [...document.querySelectorAll('*')]
       .filter((element) => {
@@ -120,13 +102,13 @@ function liveBlurLayers(target: Page): Promise<string[]> {
 test('follows Luminous: type, covers and the glass budget', async () => {
   // Page titles 48 px (type.text-h1); the sidebar is Mist glass (Misty 1.2: it carries text).
   await nav(page, 'Home').click();
-  expect(await style(page.locator('.page-title').first(), 'font-size')).toBe('48px');
+  expect(await style(page.locator(`${SHOWN} .page-title`).first(), 'font-size')).toBe('48px');
   expect(await style(page.locator('nav.sidebar'), 'backdrop-filter')).toContain('blur(26px)');
   // Grid covers: radius 16 with shadow-2.
   await openAlbum(page, 'Subsonic', 'Slow Tide');
   // The artist's page shows its albums in a grid.
   await page.locator('button.artist').click();
-  const cover = page.locator('.card .cover').first();
+  const cover = page.locator(`${SHOWN} .card .cover`).first();
   await expect(cover).toBeVisible();
   expect(await style(cover, 'border-top-left-radius')).toBe('16px');
   expect(await style(cover, 'box-shadow')).not.toBe('none');
@@ -135,7 +117,7 @@ test('follows Luminous: type, covers and the glass budget', async () => {
   expect(library.length, library.join(', ')).toBeLessThanOrEqual(3);
   await page.getByRole('button', { name: 'Open Now Playing' }).click();
   await expect(page.getByRole('region', { name: 'Lyrics' })).toBeVisible();
-  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.viewTransition ?? '')).toBe('');
+  await settled(page);
   const nowPlaying = await liveBlurLayers(page);
   expect(nowPlaying.length, nowPlaying.join(', ')).toBeLessThanOrEqual(3);
   expect(await style(page.locator('.lyrics .line .text').first(), 'font-size')).toBe('40px');
@@ -157,6 +139,7 @@ test('follows Luminous: type, covers and the glass budget', async () => {
     expect(phone.length, phone.join(', ')).toBeLessThanOrEqual(2);
     await page.getByRole('button', { name: 'Open Now Playing' }).click();
     await expect(page.getByRole('dialog', { name: 'Now Playing' })).toBeVisible();
+    await settled(page);
     const phoneNowPlaying = await liveBlurLayers(page);
     expect(phoneNowPlaying.length, phoneNowPlaying.join(', ')).toBeLessThanOrEqual(2);
     await page.keyboard.press('Escape');
@@ -209,7 +192,7 @@ test('draws the seek bar as a straight line that thickens on hover and while dra
   await slider.hover();
   await expect.poll(() => height(line)).toBe(6);
   await expect.poll(() => style(thumb, 'opacity')).toBe('1');
-  expect(await height(thumb)).toBe(14);
+  await expect.poll(() => height(thumb)).toBe(14);
 
   // Dragging: 8 px, the times follow the thumb, and the song seeks on release.
   const box = (await slider.boundingBox())!;
@@ -331,52 +314,62 @@ test('sizes and aligns lyrics from the settings', async () => {
   const medium = await fontSize();
   expect(medium.align).toBe('start');
   await openPreferences();
-  // The mini player has a Size of its own, with the same names.
-  const sizes = page.getByRole('radiogroup', { name: 'Lyrics Size' });
-  await sizes.getByRole('radio', { name: 'Large' }).check();
+  // A slider from v0.2.0, from 60 % to 200 % (ADR-0059); the mini player has a Size of its own.
+  const sizes = page.getByRole('slider', { name: 'Lyrics Size' });
+  await sizes.fill('120');
   await page.getByRole('radio', { name: 'Centre' }).check();
   const large = await fontSize();
   expect(large.size).toBeCloseTo(medium.size * 1.2, 0);
   expect(large.align).toBe('center');
   await openPreferences();
-  await sizes.getByRole('radio', { name: 'Small' }).check();
+  await sizes.fill('80');
   const small = await fontSize();
   expect(small.size).toBeCloseTo(medium.size * 0.8, 0);
   await page.evaluate(() =>
     (globalThis as any).jellyfesh.settings.update((d: any) => {
-      d.lyrics_size = 'medium';
+      d.lyrics_scale = 1;
       d.lyrics_align = 'start';
     }),
   );
 });
 
 test('stops moving with reduced motion', async () => {
+  // (Now Playing may still be closing.)
+  await settled(page);
   await page.evaluate(() => (globalThis as any).jellyfesh.settings.update((d: any) => (d.reduce_effects = true)));
   try {
     await expect(page.locator('html')).toHaveAttribute('data-motion', 'reduced');
-    await countViewTransitions(page);
-    await page.getByRole('button', { name: 'Open Now Playing' }).click();
-    // Now Playing just fades in: the artwork does not grow out of the player's.
+    // Now Playing just fades in: the artwork does not fly out of the player.
+    const flown = await page.evaluate(async () => {
+      document.querySelector<HTMLButtonElement>('button[aria-label="Open Now Playing"]')!.click();
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      return { flights: document.querySelectorAll('.flight').length, frames: (document.querySelector('.np')!.getAnimations()[0].effect as KeyframeEffect).getKeyframes() };
+    });
+    expect(flown.flights).toBe(0);
+    expect(flown.frames.map((frame) => ('translate' in frame ? 'moves' : frame.opacity))).toEqual(['0', '1']);
     await expect(page.getByRole('dialog', { name: 'Now Playing' })).toBeVisible();
-    expect(await viewTransitions(page)).toBe(0);
     // Paused: the artwork does not shrink.
-    const cover = page.locator('.hero .cover, .hero .art').first();
+    const cover = page.locator('.hero :is(.cover, .art)').first();
     await expect(cover).toBeVisible();
-    await expect.poll(() => style(cover, 'scale')).toBe('none');
+    await expect.poll(() => style(page.locator('.hero .sleeve'), 'scale')).toBe('1');
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog', { name: 'Now Playing' })).toBeHidden();
     // The level glyph stands still.
     await openAlbum(page, 'Subsonic', 'Slow Tide');
-    await expect(page.locator('.row.playing .level span').first()).toHaveCSS('animation-name', 'none');
+    await expect(page.locator(`${SHOWN} .row.playing .level span`).first()).toHaveCSS('animation-name', 'none');
   } finally {
     await page.evaluate(() => (globalThis as any).jellyfesh.settings.update((d: any) => (d.reduce_effects = false)));
   }
-  // Without it, the artwork grows out of the player's (where the browser has view transitions,
-  // as Chromium does) and settles at 0.88 while paused.
-  await countViewTransitions(page);
-  await page.getByRole('button', { name: 'Open Now Playing' }).click();
-  await expect.poll(() => viewTransitions(page)).toBe(1);
-  await expect.poll(() => style(page.locator('.hero .cover, .hero .art').first(), 'scale')).toBe('0.88');
+  // Without it, the artwork flies out of the player and rests at 0.88 while paused.
+  const flights = await page.evaluate(async () => {
+    document.querySelector<HTMLButtonElement>('button[aria-label="Open Now Playing"]')!.click();
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    return document.querySelectorAll('.sky .flight').length;
+  });
+  expect(flights).toBe(1);
+  await expect(page.locator('.flight')).toHaveCount(0);
+  await expect(page.locator('.hero :is(.cover, .art)').first()).toBeVisible();
+  await expect.poll(() => style(page.locator('.hero .sleeve'), 'scale')).toBe('0.88');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog', { name: 'Now Playing' })).toBeHidden();
 });
@@ -401,7 +394,7 @@ test('animates and redraws nothing while paused', async () => {
         page.evaluate(() => {
           const app = (globalThis as any).jellyfesh;
           const moving = document.getAnimations().some((a) => a.playState === 'running');
-          return !document.documentElement.dataset.viewTransition && !app.player.loading && !moving;
+          return !app.player.loading && !moving;
         }),
       )
       .toBe(true);
@@ -458,8 +451,7 @@ test('uses the touch seek bar on touch screens', async ({ browser }) => {
     await phone.getByRole('button', { name: 'Open Now Playing' }).click();
     const slider = phone.getByRole('slider', { name: 'Position' });
     await expect(slider).toBeVisible();
-    // The page takes input again once the artwork has grown into place (a view transition).
-    await expect.poll(() => phone.evaluate(() => document.documentElement.dataset.viewTransition ?? '')).toBe('');
+    await settled(phone);
     // 6 px (once Now Playing has finished opening), and no thumb.
     await expect.poll(() => height(slider.locator('.line'))).toBe(6);
     expect(await style(slider.locator('.thumb'), 'display')).toBe('none');

@@ -6,7 +6,7 @@
 
 import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
-import { nav, openAlbum, openApp, signInSubsonic, SUBSONIC, waitPlaying } from './helpers';
+import { nav, openAlbum, openApp, SHOWN, signInSubsonic, SUBSONIC, waitPlaying } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -208,7 +208,7 @@ test('For You leaves out a source that doesn’t recommend for the person (v0.0.
   // Showing the page again doesn't ask it again: still no shelf, not even a loading one.
   await nav(page, 'Home').click();
   await nav(page, 'For You').click();
-  await expect(page.getByText('Nothing for You Yet')).toBeVisible();
+  await expect(page.locator(SHOWN).getByText('Nothing for You Yet')).toBeVisible();
   await expect(page.getByRole('region', { name: 'Subsonic' })).toHaveCount(0);
 });
 
