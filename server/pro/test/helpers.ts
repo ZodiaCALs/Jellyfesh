@@ -3,13 +3,15 @@
 // (requests, and answers checked with the server's TEST public key) and a stubbed GitHub.
 
 import { env } from 'cloudflare:workers';
+import { call } from '#home';
 import { vi } from 'vitest';
 import golden from '../../../tests/contract/pro-server.json';
-import worker, { forgetCaches } from '../src/index';
+import { forgetCaches } from '../src/index';
 import { ACCOUNT_CONTEXT, type AccountAnswer, ADMIN_CONTEXT, ANSWER_CONTEXT, hex, LIST_CONTEXTS, unhex } from '../src/protocol';
 import type { AccountPath } from '../src/requests';
 
-export { golden };
+// The server's answer to a request, from the home the tests run against.
+export { call, golden };
 
 const encoder = new TextEncoder();
 const PKCS8_PREFIX = [0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04, 0x22, 0x04, 0x20];
@@ -82,12 +84,6 @@ export async function fresh(entries: TestEntry[] = [], options = {}) {
   github.text = await listFile(entries, options);
 }
 
-/** The Worker's answer to `request` (as Cloudflare hands it over: with `cf` for an incoming
- * request, which the tests set themselves). */
-export async function call(request: Request): Promise<Response> {
-  return worker.fetch(request as Request<unknown, IncomingRequestCfProperties>, env);
-}
-
 export interface Device {
   id: string;
   platform?: string;
@@ -133,7 +129,8 @@ function about({ id, platform, os, model, app }: Device) {
 function post(path: string, body: string, { ip = nextAddress(), country = 'NZ', city = 'Wellington' }: { ip?: string; country?: string; city?: string } = {}): Request {
   return new Request(`https://pro.example.workers.dev/v1/${path}`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip, 'user-agent': 'jellyfesh/0.1.1' },
+    // Where it comes from, as Cloudflare tells a Worker (cf) and what is behind its tunnel (headers).
+    headers: { 'content-type': 'application/json', 'user-agent': 'jellyfesh/0.1.1', 'cf-connecting-ip': ip, 'cf-ipcountry': country, 'cf-ipcity': city },
     body,
     cf: { country, city },
   } as RequestInit);
