@@ -53,7 +53,9 @@ pub(crate) fn name_model(
     let info = host
         .plugin(plugin)
         .ok_or_else(|| format!("{plugin} is not installed"))?;
-    let name = setting(&info).ok_or("the plugin chooses its model itself")?.to_owned();
+    let name = setting(&info)
+        .ok_or("the plugin chooses its model itself")?
+        .to_owned();
     let mut settings = info.settings;
     settings[name] = id.into();
     host.set_settings(plugin, &settings.to_string())
@@ -518,10 +520,7 @@ mod tests {
         let tell = move |msg| {
             let _ = tx.send(msg);
         };
-        (
-            OnDevice::new(store, device, Some("small"), runs, tell),
-            told,
-        )
+        (OnDevice::new(store, device, Some("small"), runs, tell), told)
     }
 
     /// The models once `here` were found, with `chosen` in the plugin's settings.
@@ -679,12 +678,23 @@ mod tests {
                 .unwrap_err()
                 .contains("cancel the download")
         );
-        kit.ends(
-            "small",
-            Status::Failed {
-                message: "no network".into(),
-            },
-        );
+        // Nothing answers there, so the download ends by itself.
+        let failed = loop {
+            let msg = kit.told.recv_timeout(Duration::from_secs(20)).unwrap();
+            let ended = matches!(
+                &msg,
+                ModelMsg::Download {
+                    status: Status::Failed { .. },
+                    ..
+                }
+            );
+            kit.models.on_message(msg);
+            if ended {
+                break kit.status("small");
+            }
+        };
+        assert!(matches!(failed, Status::Failed { .. }), "{failed:?}");
+        assert_eq!(kit.marks(), (Some("base"), Some("small")));
         assert_eq!(kit.models.delete("small"), Ok(None));
         assert_eq!(kit.marks(), (Some("base"), None));
     }
