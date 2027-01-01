@@ -157,7 +157,7 @@ extension SampleLibrary {
             sung([("Hold", 3_000), ("the", 3_300), ("evening", 3_500), ("longer", 4_000)], to: 6_400, id: 1),
             sung([("Slow", 7_000), ("tide,", 7_400), ("carry", 7_800), ("me", 8_200)], to: 9_000, id: 2),
         ], endMs: 180_000)
-        song.timeline = song.timeline.withLongNotes()
+        song.timeline = song.timeline.withLongNotes
         return song
     }()
 
@@ -167,7 +167,7 @@ extension SampleLibrary {
             sung([("海", 3_000), ("の", 3_300), ("灯", 3_600), ("ゆらり", 4_000)], to: 6_400, joined: true, id: 1),
             sung([("塩", 7_000), ("の", 7_400), ("道", 7_800), ("を", 8_200)], to: 9_000, joined: true, id: 2),
         ], language: "ja", endMs: 180_000)
-        song.timeline = song.timeline.withLongNotes()
+        song.timeline = song.timeline.withLongNotes
         return song
     }()
 
