@@ -72,7 +72,7 @@ function facts(entry, active) {
         entry.lock == null ? h('span', { class: 'quiet' }, 'Can’t apply: the code has no lock') : entry.devices != null ? count(entry.devices, 'device') : 'No limit',
         editButton('Device Limit', 'edit-limit', () => void editLimit(entry), entry.lock == null),
       ),
-      fact('Signed In On', !app.server ? h('span', { class: 'quiet' }, 'No Pro server') : active == null ? '—' : meter(active, entry.devices ?? null)),
+      fact('Signed In On', !app.server ? h('span', { class: 'quiet' }, 'No Pro server') : active == null ? '—' : meter(active, entry.devices ?? null, entry.hash)),
       hasAccounts() && fact('Account', account ? whoseLink(account.id) : h('span', { class: 'quiet' }, 'Joined to none')),
       fact('Added', entry.added ? formatDay(entry.added) : '—'),
       fact('Fingerprint', h('code', { class: 'hash', title: 'The code’s hash: what the public list holds in place of the code.' }, entry.hash), null, { whole: true }),

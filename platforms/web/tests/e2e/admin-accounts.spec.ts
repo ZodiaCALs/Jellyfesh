@@ -102,7 +102,8 @@ test('a new account: its password is made here, shown once with the words to sen
 
   // The password went nowhere, and nothing of it stays.
   for (const request of sent) expect(request).not.toContain(password);
-  expect(await page.evaluate(() => document.documentElement.outerHTML + JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }))).not.toContain(password);
+  // (The dialog fades away for a moment after it has closed.)
+  await expect.poll(() => page.evaluate(() => document.documentElement.outerHTML + JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }))).not.toContain(password);
   const kei = row(page, 'Kei.Sato');
   await expect(kei).toContainText('On until 31 Mar 2099');
   await expect(kei).toContainText('0 of 1');

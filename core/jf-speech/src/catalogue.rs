@@ -119,7 +119,7 @@ static CATALOGUE: [ModelInfo; 10] = [
         multilingual: true,
         note: Note::Exact,
         memory_bytes: 1400 * MB,
-        work_seconds: 700,
+        work_seconds: 550,
     },
     ModelInfo {
         id: "large-v3-turbo-q5_0",
@@ -132,7 +132,7 @@ static CATALOGUE: [ModelInfo; 10] = [
         multilingual: true,
         note: Note::ExactQuick,
         memory_bytes: 1100 * MB,
-        work_seconds: 850,
+        work_seconds: 840,
     },
     ModelInfo {
         id: "large-v3-turbo",
@@ -158,7 +158,7 @@ static CATALOGUE: [ModelInfo; 10] = [
         multilingual: true,
         note: Note::MostExactLight,
         memory_bytes: 2400 * MB,
-        work_seconds: 1100,
+        work_seconds: 1130,
     },
     ModelInfo {
         id: "large-v3",
@@ -171,7 +171,7 @@ static CATALOGUE: [ModelInfo; 10] = [
         multilingual: true,
         note: Note::MostExact,
         memory_bytes: 4400 * MB,
-        work_seconds: 1100,
+        work_seconds: 1130,
     },
 ];
 

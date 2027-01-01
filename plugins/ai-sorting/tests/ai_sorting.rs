@@ -6,7 +6,9 @@ use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
-use jf_plugin_host::{CallError, SortFacet, SortJob, SortNeed, SortSong, TextAccess, TextFailure, TextModel};
+use jf_plugin_host::{
+    CallError, PluginError, SortFacet, SortJob, SortNeed, SortSong, TextAccess, TextFailure, TextModel,
+};
 use jf_plugin_testkit::*;
 
 fn env() -> (Env, String) {
@@ -25,6 +27,12 @@ fn granite(ready: bool) -> TextModel {
         dimensions: 4,
         max_tokens: 256,
     }
+}
+
+/// Everything the plugin tells people is there in every language (plugin API 1.8).
+#[test]
+fn what_it_says_is_in_every_language() {
+    check_words(Path::new(env!("CARGO_MANIFEST_DIR")), &[]);
 }
 
 /// A stand-in for the text model: one dimension per mood, counting the
@@ -60,9 +68,9 @@ impl TextAccess for Keywords {
     }
 }
 
-/// [`Keywords`], counting the texts it embeds.
+/// [`Keywords`], counting the texts it embeds, and the models asked for.
 #[derive(Default)]
-struct Counting(std::sync::Mutex<usize>);
+struct Counting(std::sync::Mutex<usize>, std::sync::Mutex<Vec<String>>);
 
 impl TextAccess for Counting {
     fn embed(
@@ -72,6 +80,7 @@ impl TextAccess for Counting {
         cancel: &AtomicBool,
     ) -> Result<Vec<Vec<f32>>, TextFailure> {
         *self.0.lock().unwrap() += texts.len();
+        self.1.lock().unwrap().push(model.to_owned());
         Keywords.embed(model, texts, cancel)
     }
 }
@@ -185,7 +194,18 @@ fn moods_through_the_text_model_and_the_plan() {
             Arc::new(Missing),
         ),
     ));
-    assert!(matches!(missing, Err(CallError::Plugin(_))), "{missing:?}");
+    let Err(CallError::Plugin(PluginError::Service(why))) = missing else {
+        panic!("{missing:?}");
+    };
+    assert_eq!(
+        why,
+        "The Granite Multilingual model is not downloaded. Download it in AI Sorting's settings."
+    );
+    env.host.set_language("ja-JP");
+    assert_eq!(
+        env.host.say(&id, &why),
+        "Granite Multilingual モデルはダウンロードされていません。AI 分類の設定でダウンロードしてください。"
+    );
 }
 
 #[test]
@@ -210,6 +230,46 @@ fn a_second_batch_does_not_embed_the_anchors_again() {
     // kv: it embeds its song alone.
     assert_eq!(batch(2)[0].group, "sad");
     assert_eq!(embedded() - first, 1);
+}
+
+#[test]
+fn the_model_its_settings_name_reads() {
+    let (env, id) = env();
+    let info = env.host.plugin(&id).unwrap();
+    assert_eq!(info.text_model_setting.as_deref(), Some("model"));
+    assert_eq!(info.settings["model"], "granite-107m-multilingual");
+    let other = |ready| TextModel {
+        id: "another".into(),
+        name: "Another".into(),
+        ..granite(ready)
+    };
+    let plan = || recv(env.host.sorter_plan(&id)).unwrap();
+    let asked = Arc::new(Counting::default());
+    let sort = |facet| {
+        let songs = vec![song(1, "Rain", Some("tears fall and I cry\nso lonely tonight"))];
+        recv(env.host.sort_songs(&id, job(facet, songs, asked.clone()))).unwrap()
+    };
+
+    // The other model is the one it needs, whatever else is there.
+    env.settings(&id, serde_json::json!({ "model": "another" }));
+    env.host.set_text_models(vec![granite(true), other(false)]);
+    assert_eq!(plan().facets[2].need, SortNeed::Model("another".into()));
+    assert_eq!(plan().engine, "Another on this device");
+    env.host.set_text_models(vec![granite(true), other(true)]);
+    assert_eq!(plan().facets[2].need, SortNeed::Nothing);
+    assert_eq!(sort(SortFacet::Mood)[0].group, "sad");
+    assert!(asked.1.lock().unwrap().iter().all(|model| model == "another"));
+
+    // And back: each model has prototypes of its own, so the anchors are read again once.
+    let (texts, calls) = (*asked.0.lock().unwrap(), asked.1.lock().unwrap().len());
+    env.settings(&id, serde_json::json!({ "model": "granite-107m-multilingual" }));
+    assert_eq!(sort(SortFacet::Mood)[0].group, "sad");
+    assert!(*asked.0.lock().unwrap() - texts > 100);
+    assert!(
+        asked.1.lock().unwrap()[calls..]
+            .iter()
+            .all(|model| model == "granite-107m-multilingual")
+    );
 }
 
 #[test]

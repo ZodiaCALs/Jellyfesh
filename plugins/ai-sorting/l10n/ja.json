@@ -18,5 +18,7 @@
   "choices.calm": "穏やか",
   "choices.upbeat": "明るい",
   "choices.sad": "切ない",
-  "choices.romantic": "ロマンチック"
+  "choices.romantic": "ロマンチック",
+  "messages.The {model} model is not downloaded. Download it in AI Sorting's settings.": "{model} モデルはダウンロードされていません。AI 分類の設定でダウンロードしてください。",
+  "messages.there is no text model on this device": "このデバイスにはテキストモデルがありません"
 }

@@ -52,7 +52,7 @@ function runSteps(run) {
   return h(
     'ul',
     { class: 'run', 'aria-label': 'The deploy’s steps' },
-    ...run.steps.map((step) => h('li', { class: step.state }, h('span', { class: 'run-mark' }, step.state === 'done' ? icon('check', 'small') : step.state === 'failed' ? icon('close', 'small') : null), step.name, h('span', { class: 'only-heard' }, `: ${STEP_STATES[step.state]}`))),
+    ...run.steps.map((step) => h('li', { class: step.state }, h('span', { class: 'run-mark', 'data-move': `pop:run/${step.name}`, 'data-is': step.state }, step.state === 'done' ? icon('check', 'small') : step.state === 'failed' ? icon('close', 'small') : null), step.name, h('span', { class: 'only-heard' }, `: ${STEP_STATES[step.state]}`))),
   );
 }
 

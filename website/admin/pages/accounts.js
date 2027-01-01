@@ -9,8 +9,9 @@ import { utcDay } from '../codes.js';
 import { DAY, count, number } from '../format.js';
 import { LANGUAGES, letter } from '../letter.js';
 import { ACCOUNT_FILTERS, ACCOUNT_SORTS, countAccounts, filterAccounts, sortAccounts } from '../model.js';
+import { springUp } from '../motion.js';
 import { NAME_RULE } from '../server.js';
-import { act, badge, breakable, button, card, choice, choices, copyText, copyable, dialog, draw, emptyState, field, h, icon, linkButton, notice, pageHead, segmented, select, table, timeAgo, twoLines } from '../ui.js';
+import { act, badge, breakable, button, card, choice, choices, copyText, copyable, dialog, draw, emptyState, field, h, icon, linkButton, notice, pageHead, section, segmented, select, table, timeAgo, twoLines } from '../ui.js';
 import { answered, dayOf, noServer, proBadge } from './parts.js';
 
 /** How many accounts are shown at first, and with each Show More. */
@@ -59,15 +60,17 @@ function results() {
   const shown = rows.slice(0, app.shown.accounts);
   return [
     table({
+      name: 'accounts',
       label: 'Accounts',
       className: 'accounts',
       columns: [{ label: 'Name', className: 'main' }, { label: 'Pro', className: 'state' }, { label: 'Devices' }, { label: 'Last Use' }, { label: 'Made' }, { label: 'Open', heard: true, className: 'end' }],
       rows: shown.map((row) => ({
+        key: row.id,
         className: `open${row.pro && !row.blocked ? '' : ' dim'}`,
         cells: [
           h('a', { href: `#/accounts/${row.id}`, class: 'over-row', id: `account-${row.id.slice(0, 12)}` }, twoLines(breakable(row.name), row.sealed ? h('em', {}, 'Sealed with another key') : row.note)),
-          row.blocked ? badge('Blocked', 'bad') : proBadge(row),
-          meter(row.active, row.limit),
+          row.blocked ? badge('Blocked', 'bad', row.id) : proBadge(row),
+          meter(row.active, row.limit, row.id),
           row.last_ms ? timeAgo(row.last_ms, app.now()) : h('span', { class: 'quiet' }, 'Not used yet'),
           h('span', { class: 'quiet' }, twoLines(dayOf(row.made_ms), row.made_by === 'owner' ? 'By you' : 'In the app')),
           icon('right', 'small'),
@@ -222,7 +225,7 @@ export function showLogin({ title, id, name, password, again = false }) {
         language = chosen;
         drawWords();
       }),
-      h('pre', { class: 'letter', id: 'letter-text', lang: language, tabindex: '0', role: 'group', 'aria-label': 'The Words to Send' }, text()),
+      section('letter', Object.keys(LANGUAGES).indexOf(language), h('pre', { class: 'letter', id: 'letter-text', lang: language, tabindex: '0', role: 'group', 'aria-label': 'The Words to Send' }, text())),
     );
   drawWords();
   const said = h('p', { class: 'only-heard', role: 'status' });
@@ -235,6 +238,7 @@ export function showLogin({ title, id, name, password, again = false }) {
       if (!done) getSelection()?.selectAllChildren(words.querySelector('.letter'));
       said.textContent = done ? 'Copied' : 'Press Ctrl+C or ⌘C to copy them';
       copy.replaceChildren(icon(done ? 'check' : 'copy'), h('span', {}, said.textContent));
+      if (done) springUp(copy.firstChild);
       setTimeout(() => {
         said.textContent = '';
         copy.replaceChildren(icon('copy'), h('span', {}, 'Copy the Words to Send'));

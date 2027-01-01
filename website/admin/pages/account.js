@@ -6,7 +6,7 @@ import { accountOf, app, blockAccount, changeAccountLimit, changeAccountNote, co
 import { meter } from '../charts.js';
 import { dayOfExpiry } from '../codes.js';
 import { count, formatExpiry, formatTime } from '../format.js';
-import { act, badge, button, card, dialog, emptyState, field, h, icon, linkButton, pageHead, sure, timeAgo } from '../ui.js';
+import { act, badge, button, card, dialog, emptyState, field, h, icon, linkButton, pageHead, sure, timeAgo, toggle } from '../ui.js';
 import { showLogin } from './accounts.js';
 import { answered, editButton, fact, historyCard, noServer, placesTaken, proBadge, sessionsCard, usesCard, whoseLink } from './parts.js';
 
@@ -25,16 +25,13 @@ function proHint(row) {
 }
 
 function proSwitch(row) {
-  const input = h('input', {
-    type: 'checkbox',
-    role: 'switch',
-    id: 'account-gives-pro',
-    'aria-describedby': 'account-gives-pro-hint',
-    checked: gives(row),
+  return h(
+    'div',
+    { class: 'gives' },
     // Drawn again afterwards, so a change that failed goes back to what the server says.
-    onchange: (event) => void act(() => setPro(row.id, event.target.checked)),
-  });
-  return h('div', { class: 'gives' }, h('label', { class: 'switch' }, h('span', {}, 'Give It Jellyfesh Pro'), input, h('span', { class: 'track', 'aria-hidden': 'true' })), h('p', { class: 'hint', id: 'account-gives-pro-hint' }, proHint(row)));
+    toggle({ id: 'account-gives-pro', label: 'Give It Jellyfesh Pro', hint: 'account-gives-pro-hint', checked: gives(row), onchange: (on) => void act(() => setPro(row.id, on)) }),
+    h('p', { class: 'hint', id: 'account-gives-pro-hint' }, proHint(row)),
+  );
 }
 
 function editUntil(row) {
@@ -77,7 +74,7 @@ function facts(row, active) {
       fact('Code', row.code ? whoseLink(row.code) : quiet('None joined')),
       // While its Pro is its code's, so is its limit.
       fact('Device Limit', row.limit != null ? `${count(row.limit, 'device')}${fromCode ? ', as its code' : ''}` : fromCode ? 'No limit, as its code' : 'No limit', editButton('Device Limit', 'edit-limit', () => void editLimit(row), fromCode)),
-      fact('Signed In On', meter(active, row.limit)),
+      fact('Signed In On', meter(active, row.limit, row.id)),
       fact('Note', row.sealed ? h('em', {}, 'Sealed with another key') : row.note || quiet('No note'), editButton('Note', 'edit-note', () => void editNote(row))),
       fact('Password', row.temporary ? 'Made here, not changed yet' : 'The person’s own'),
       fact('Made', `${formatTime(row.made_ms)}, ${row.made_by === 'owner' ? 'by you' : 'in the app'}`),

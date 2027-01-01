@@ -22,6 +22,7 @@ use jf_core::{
 };
 use jf_plugin_host::package::PackageBuilder;
 use jf_plugin_host::trust::test_key_seed;
+use jf_plugin_model::schema::SettingsSchema;
 use jf_plugin_model::{Item, ItemKind, SortFacet, SortFacetPlan, SortNeed, SorterPlan};
 use jf_web::ai_sorting::{self, AiSorting, LyricsText, PlanState, Sorter, Step};
 use jf_web::collections::{Collections, LIBRARY, Saved};
@@ -502,17 +503,20 @@ fn sorter() -> Sorter {
     sorter_with(None)
 }
 
-/// The same with `stored` settings, fitted to the schema as the page fits them.
+/// The same with `stored` settings, fitted to the schema as the page fits them. The page gets the
+/// schema from the package's reader (`core/jf-web/sandbox`) without the setting that names the text
+/// model, as no model runs in the browser; the core leaves it out of what it remembers a verdict
+/// under, so the two are the same.
 fn sorter_with(stored: Option<Value>) -> Sorter {
     let manifest = jf_plugin_model::manifest::parse(
         &std::fs::read_to_string(plugin_dir().join("manifest.toml")).unwrap(),
     )
     .unwrap();
-    let schema: Value =
-        serde_json::from_str(&std::fs::read_to_string(plugin_dir().join("settings.schema.json")).unwrap())
-            .unwrap();
     let api_version = manifest.api_version.to_string();
     let profile = jf_web::sources::profile(Some(&api_version));
+    let text = std::fs::read_to_string(plugin_dir().join("settings.schema.json")).unwrap();
+    let schema = SettingsSchema::parse_with(&text, profile).unwrap();
+    let schema: Value = serde_json::from_str(schema.form_text()).unwrap();
     let settings = jf_web::sources::effective_settings(&schema, stored.as_ref(), profile).unwrap();
     let facet = |facet, need| SortFacetPlan { facet, need };
     Sorter {

@@ -11,6 +11,7 @@ import { app, followDeploy, forgetEverything, loadList, loadSetup, openOne, refr
 import { hex, openToken, parsePublicKeys, sealToken, signingKey } from './codes.js';
 import { tokenLink } from './deploy.js';
 import { GitHubError, Repository } from './github.js';
+import { moving, startMoving, turnPage } from './motion.js';
 import { account } from './pages/account.js';
 import { accounts } from './pages/accounts.js';
 import { activity } from './pages/activity.js';
@@ -20,7 +21,7 @@ import { overview } from './pages/overview.js';
 import { server } from './pages/server.js';
 import { sessions } from './pages/sessions.js';
 import { settings } from './pages/settings.js';
-import { act, button, draw, h, icon, iconButton, say, tickTimes } from './ui.js';
+import { act, button, draw, h, icon, iconButton, pill, say, tickTimes } from './ui.js';
 
 /** Where the remembered token is kept, sealed. */
 const SEALED_TOKEN = 'jellyfesh-pro-codes-token-sealed';
@@ -203,23 +204,40 @@ function route() {
 let current = null;
 /** A page opened by something that has just said how it went: its message stays. */
 let keepMessage = false;
+/** How far down each list was when one of its codes or accounts was opened: going back leads there. */
+const places = new Map();
 
-/** Opens the page the address names: at its top, with the focus on its title. */
+/** Whether `next` is the list that `from`, a code or an account, was opened from. */
+const isBack = (from, next) => !!from?.hash && !next.hash && from.nav === next.nav;
+
+/** From where a page comes (motion.js): from below when its place is further down the navigation, or it
+ * was opened from the page before; from above when it is further up, or gone back to. */
+function wayTo(from, next) {
+  if (!from) return 1;
+  if (isBack(from, next)) return -1;
+  const at = (page) => Object.keys(PAGES).indexOf(page.nav);
+  return at(next) === at(from) ? 1 : Math.sign(at(next) - at(from));
+}
+
+/** Opens the page the address names: at its top, with the focus on its title; a list that is gone back to
+ * where it was, with the focus on the row that was opened. */
 function open() {
   if (!app.key) return;
+  const from = current;
   current = route();
+  const back = isBack(from, current);
+  if (from && !from.hash) places.set(from.nav, scrollY);
   if (current.hash) current.page.open(current.hash);
   else openOne(null);
   if (!keepMessage) say('');
   keepMessage = false;
-  render();
+  turnPage($('page'), from?.nav === current.nav && from.hash === current.hash ? 0 : wayTo(from, current), () => {
+    render();
+    scrollTo(0, back ? (places.get(current.nav) ?? 0) : 0);
+  });
   void current.page.load();
-  const page = $('page');
-  page.classList.remove('enter');
-  void page.offsetWidth;
-  page.classList.add('enter');
-  scrollTo(0, 0);
-  $('page-title')?.focus({ preventScroll: true });
+  const opened = back ? document.querySelector(`#page .over-row[href="#/${current.nav}/${from.hash}"]`) : null;
+  (opened ?? $('page-title'))?.focus({ preventScroll: true });
 }
 
 /** Goes to another page at once, keeping what the message line says. */
@@ -246,19 +264,30 @@ app.changed = () => {
 };
 
 function render() {
-  if (!app.key || !current) return;
-  draw($('page'), ...current.page.view());
+  const view = document.querySelector('#page > .view');
+  if (!app.key || !current || !view) return;
+  draw(view, ...current.page.view());
   const title = $('page-title')?.textContent ?? current.page.title;
   document.title = `${title} · Control Panel · Jellyfesh Pro`;
-  for (const link of $('nav').children) {
-    if (link.dataset.page === current.nav) link.setAttribute('aria-current', 'page');
-    else link.removeAttribute('aria-current');
-  }
+  markPlace();
   drawSideEnd();
 }
 
 function drawNav() {
   $('nav').replaceChildren(...Object.entries(PAGES).map(([name, page]) => h('a', { href: `#/${name}`, 'data-page': name }, icon(name), h('span', {}, page.title))));
+}
+
+/** Marks the page that is open in the navigation: the mark glides there from the one before. */
+function markPlace() {
+  const nav = $('nav');
+  const link = nav.querySelector(`[data-page="${current.nav}"]`);
+  if (link.hasAttribute('aria-current')) return;
+  moving(nav, () => {
+    nav.querySelector('[aria-current]')?.removeAttribute('aria-current');
+    nav.querySelector('.pill')?.remove();
+    link.setAttribute('aria-current', 'page');
+    link.prepend(pill('place'));
+  });
 }
 
 /** How the server is, Reload and Sign Out. */
@@ -304,6 +333,7 @@ setInterval(() => {
   if (current?.nav === 'server' && document.visibilityState === 'visible') void followDeploy();
 }, 15_000);
 
+startMoving();
 if (!globalThis.crypto?.subtle) {
   say('This page needs a secure connection (https) and a browser with WebCrypto.');
 }

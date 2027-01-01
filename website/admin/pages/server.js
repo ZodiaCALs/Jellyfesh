@@ -7,9 +7,9 @@ import { app, loadAccounts, loadOverview, loadSetup, nameServer, testServer } fr
 import { onWorkers, setupSteps, tokenLink } from '../deploy.js';
 import { count, number } from '../format.js';
 import { nasLinks, nasSteps } from '../nas.js';
-import { act, badge, button, card, choices, columnsOf, copyable, h, icon, linkButton, notice, outsideLink, pageHead, sure, waiting } from '../ui.js';
+import { act, badge, button, card, choices, columnsOf, copyable, h, icon, linkButton, notice, outsideLink, pageHead, section, sure, waiting } from '../ui.js';
 import { CLOUDFLARE_TITLES, cloudflareSteps, start } from './cloudflare.js';
-import { loadWay, nasContents, nasTitles, wayIn } from './nas.js';
+import { loadWay, nasContents, nasTitles, wayAt, wayIn } from './nas.js';
 import { byHand, checks, findings, host, steps, testStep } from './setup.js';
 
 /** Where the owner wants it to run, once they chose: until then where it does, or Cloudflare. */
@@ -136,7 +136,7 @@ function setUp() {
   const test = (states) => ({ test: () => testStep(states.test) });
   if (homeNow() === 'nas') {
     const states = nasSteps({ ...known, image: app.image.at ? app.image.data : undefined });
-    return { states, known: true, view: () => [wayIn(), steps(states, { ...nasTitles(), test: 'Test the Connection' }, { ...nasContents(states), ...test(states) })] };
+    return { states, known: true, view: () => [wayIn(), section('way', wayAt(), steps(states, { ...nasTitles(), test: 'Test the Connection' }, { ...nasContents(states), ...test(states) }))] };
   }
   const states = setupSteps({ setup: app.setup.data, ...known, named: known.named && onWorkers(known.named.url) ? known.named : null });
   return {
@@ -175,7 +175,7 @@ export const server = {
               side: homeNow() === 'cloudflare' && app.setup.loading && app.setup.data && h('span', { class: 'hint', role: 'status' }, 'Asking GitHub…'),
             },
             where(),
-            ...view(),
+            section('home', HOMES.findIndex(({ value }) => value === homeNow()), ...view()),
           ),
         ],
         [app.list?.server && whatNext(), permissions()],

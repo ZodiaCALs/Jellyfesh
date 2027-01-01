@@ -16,14 +16,14 @@ function tiles(rows) {
   const active = tile({ label: 'Active Codes', value: number(by('active')), detail: app.server ? others : null, href: '#/codes' });
   if (!app.server) {
     const soon = attention(app.list, rows, app.now()).filter((found) => found.kind === 'soon').length;
-    return h('div', { class: 'tiles' }, active, tile({ label: 'Expire Within 14 Days', value: number(soon) }), tile({ label: 'Expired', value: number(by('expired')) }), tile({ label: 'Removed', value: number(by('removed')) }));
+    return h('div', { class: 'tiles', 'data-list': 'tiles', 'data-as': 'cards' }, active, tile({ label: 'Expire Within 14 Days', value: number(soon) }), tile({ label: 'Expired', value: number(by('expired')) }), tile({ label: 'Removed', value: number(by('removed')) }));
   }
   const used = app.overview.data?.used;
   const n = (key) => (used ? number(used[key] ?? 0) : '—');
   const people = app.overview.data?.accounts;
   return h(
     'div',
-    { class: `tiles${people ? ' five' : ''}` },
+    { class: `tiles${people ? ' five' : ''}`, 'data-list': 'tiles', 'data-as': 'cards' },
     active,
     people && tile({ label: 'Accounts', value: number(people.total), detail: [`${number(people.pro)} with Pro`, people.waiting && `${number(people.waiting)} waiting`, people.new && `${number(people.new)} new this week`].filter(Boolean).slice(0, 2).join(', '), href: '#/accounts' }),
     tile({ label: 'Signed-In Devices', value: n('active'), detail: people ? 'Codes and accounts' : 'With all codes', href: '#/sessions' }),
@@ -37,14 +37,14 @@ function toLookAt(rows) {
   const found = attention(app.list, rows, app.now(), accounts());
   if (!found.length) return null;
   // The whole row is the way there.
-  const line = (mark, text, href, onclick = null) => h('li', {}, h('a', { href, onclick }, h('span', { class: 'event-mark warn' }, icon(mark)), h('span', {}, text), icon('right', 'small')));
+  const line = (mark, text, href, onclick = null) => h('li', { 'data-move': `row:look/${mark}${href}` }, h('a', { href, onclick }, h('span', { class: 'event-mark warn' }, icon(mark)), h('span', {}, text), icon('right', 'small')));
   const name = (row) => row.note || 'A code without a note';
   return card(
     'Worth a Look',
     { id: 'look', className: 'wide' },
     h(
       'ul',
-      { class: 'look' },
+      { class: 'look', 'data-list': 'look' },
       ...found.map((item) => {
         switch (item.kind) {
           case 'off':
@@ -115,7 +115,7 @@ function records(data) {
     card(
       'Recent Activity',
       { id: 'recent', className: 'wide', side: data.events.length > 0 && h('a', { class: 'btn ghost small', href: '#/activity' }, h('span', {}, 'Show All')) },
-      data.events.length ? eventList(data.events.slice(0, 8), { label: 'The newest events' }) : h('p', { class: 'nothing' }, 'Nothing has happened yet.'),
+      data.events.length ? eventList(data.events.slice(0, 8), { name: 'recent', label: 'The newest events' }) : h('p', { class: 'nothing' }, 'Nothing has happened yet.'),
     ),
   );
 }

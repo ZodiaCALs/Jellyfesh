@@ -203,8 +203,8 @@ pub trait Plugin {
     /// Makes synced lyrics for `song`: read its audio with [`crate::audio`]
     /// (online, after consent) or recognise it with [`crate::speech`] (on the
     /// device), then time the words. Runs under its own limits (30 minutes,
-    /// 10 s of plugin CPU, 128 MiB) and may be cancelled: return when an
-    /// import answers `cancelled`.
+    /// the app's recognition not counted, 10 s of plugin CPU, 128 MiB) and
+    /// may be cancelled: return when an import answers `cancelled`.
     fn make_lyrics(song: Song) -> Result<Made> {
         let _ = song;
         Err(PluginError::Unsupported)

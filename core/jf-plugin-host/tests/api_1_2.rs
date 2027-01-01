@@ -448,13 +448,31 @@ fn make_counts_only_the_plugins_own_cpu_and_has_a_wall_clock_cap() {
     assert_eq!(result.map(|m| m.engine), Err(CallError::CpuLimit));
     assert!(elapsed < Duration::from_secs(3), "took {elapsed:?}");
 
-    // Recognition outlasting the wall clock ends the call when it returns.
+    // Recognition may outlast the wall clock: a large model on a slow computer does, and what it
+    // heard counts. The person can stop it.
     let slower = Arc::new(FakeAccess {
         delay: Duration::from_millis(3500),
         ..FakeAccess::default()
     });
-    let result = recv(env.host.make_lyrics(MAKER, job("do:slow-import", &slower, &[])));
+    let answer = report(recv(
+        env.host.make_lyrics(MAKER, job("do:slow-import", &slower, &[])),
+    ));
+    assert_eq!(answer, "segments=2");
+
+    // Waiting for a server is the plugin's own time: that ends the call.
+    let silent = TestServer::start(|_| {
+        std::thread::sleep(Duration::from_millis(3500));
+        Response::new(200, "late")
+    });
+    settings(&env, json!({ "model": "base", "other_url": silent.url() }));
+    let (result, elapsed) = timed(|| {
+        recv(
+            env.host
+                .make_lyrics(MAKER, job("do:http-before-audio", &access, &[])),
+        )
+    });
     assert_eq!(result.map(|m| m.engine), Err(CallError::Timeout));
+    assert!(elapsed < Duration::from_secs(6), "took {elapsed:?}");
 }
 
 #[test]
