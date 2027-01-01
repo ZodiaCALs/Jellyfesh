@@ -810,7 +810,7 @@ fn files_added_to_a_watched_folder_are_scanned() {
 fn a_scan_that_finds_nothing_new_is_no_change() {
     let dir = tempfile::tempdir().unwrap();
     let (core, rx, music) = library_core(dir.path(), &[("first.wav", 440.0)], 0.2, false);
-    let mut scans = |count: usize| {
+    let scans = |count: usize| {
         for _ in 0..count {
             core.send(Command::Rescan);
         }
