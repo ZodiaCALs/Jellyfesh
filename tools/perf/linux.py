@@ -7,7 +7,10 @@ scrolling Songs, Next, Now Playing with word-timed lyrics, resting, and memory.
 The library is the invented one that `cargo test -p jf-ffi --test scale -- --ignored` makes (50 000
 songs, in /dev/shm/jf-perf or where JF_PERF_DIR says): run that first. The app runs in a display of
 its own (Xvfb) on a session bus of its own, with a copy of the library's data, and is driven through
-its `show` and `command` actions. Its frames are those JELLYFESH_FRAME_TIMES writes.
+its `show` and `command` actions. Its frames are those JELLYFESH_FRAME_TIMES writes, and long lists are
+scrolled by the `fling` action it has then: the same way each frame, as a finger or the scrollbar moves
+them. (The wheel of xdotool is a button's press: on X11 each notch takes the pointer out of the window
+and back in, which no real wheel does, and GTK then works out the styles of every row again.)
 
 Times are processor time in ms: `main` is the thread that draws, `all` every thread's. Compare them
 between two builds run one after the other on the same machine. The clock's times (`first`: when the
@@ -166,6 +169,22 @@ class App:
             stdout=subprocess.DEVNULL,
         )
 
+    def fling(self, name, step, frames):
+        """Scrolls the page that shows by `step` px a frame, and says what a frame cost."""
+        marks, drawn = len(self.marks), len(self.frames)
+        main, every = self.processor()
+        self.act("fling", f"{step}:{frames}")
+        while not any(what == "fling done" for _, what in self.marks[marks:]):
+            time.sleep(0.01)
+        after_main, after_every = self.processor()
+        took = [took / 1000 for _, took in self.frames[drawn:]]
+        late = sum(ms > 1000 / 60 for ms in took)
+        print(
+            f"{name:<44} {after_main - main:>8.1f} {after_every - every:>8.1f} {len(took):>7}"
+            f"   {(after_main - main) / max(len(took), 1):.1f} ms a frame, {late} late, the longest {max(took):.0f}",
+            flush=True,
+        )
+
     def pointer(self, *words):
         subprocess.run(["xdotool", *map(str, words)], env=self.env, check=True)
 
@@ -280,15 +299,17 @@ def main():
                     app.step(f"{place}, {visit} visit", lambda place=place: app.show(place))
             app.remember("after a tour")
         if "scroll" in wanted:
-            app.show("songs")
-            time.sleep(1.5)
-            app.pointer("mousemove", 900, 600)
-
-            def wheel():
-                app.pointer("click", "--repeat", 60, "--delay", 25, 5)
-
-            app.step("Songs, sixty notches of the wheel", wheel, 0.5)
-            app.step("and sixty more", wheel, 0.5)
+            for place, opens in (
+                ("Songs", "songs"),
+                ("a playlist of 5 000", "playlist:1"),
+                ("Albums", "albums"),
+            ):
+                app.show(opens)
+                time.sleep(1.5)
+                app.pointer("mousemove", 900, 600)
+                app.fling(f"{place}, a slow fling", 40, 120)
+                app.fling("a fast one", 400, 60)
+                app.fling("the scrollbar, a screen a frame" if place == "Albums" else "the scrollbar", 9_000, 30)
             app.remember("after scrolling")
         if "next" in wanted:
             for place in ("songs", "albums", "home") if "places" not in wanted else ("home",):

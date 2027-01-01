@@ -92,7 +92,10 @@ public static class FfiMapping
             F.TextModelStatus.Ready => new M.TextModelStatus.Ready(),
             F.TextModelStatus.Failed f => new M.TextModelStatus.Failed(f.Message),
             _ => new M.TextModelStatus.NotDownloaded(),
-        })),
+        })
+        {
+            Facts = new(m.KeptBytes, (M.ModelNote?)(int?)m.Note, m.MemoryBytes, m.Languages, m.Language, m.Recommended, m.InUse, m.Next),
+        }),
         a.Grouping is not { } g ? null : new M.Grouping(
             g.Id,
             ToModel(g.Collection),
@@ -648,7 +651,10 @@ public static class FfiMapping
             F.SpeechModelStatus.Ready => new M.SpeechModelStatus.Ready(),
             F.SpeechModelStatus.Failed f => new M.SpeechModelStatus.Failed(f.Message),
             _ => new M.SpeechModelStatus.NotDownloaded(),
-        })),
+        })
+        {
+            Facts = new(m.KeptBytes, (M.ModelNote?)(int?)m.Note, m.MemoryBytes, m.Languages, m.Language, m.Recommended, m.InUse, m.Next),
+        }),
         List(a.Consents, c => new M.AudioConsent(c.Plugin, c.Origin)));
 
     public static M.LyricsJob ToModel(F.LyricsJob j) => new(j.Id, j.Title, j.Artist, j.Uid, j.LibraryId, j.Stage switch
@@ -794,6 +800,7 @@ public static class FfiMapping
             F.ProSource.Preview => new M.ProSource.Preview(),
             F.ProSource.Store s => new M.ProSource.Purchased(ToModel(s.Value)),
             F.ProSource.Code c => new M.ProSource.Code(c.Suffix),
+            F.ProSource.Account a => new M.ProSource.Account(a.Name),
             _ => new M.ProSource.None(),
         },
         p.Preview,
@@ -804,7 +811,75 @@ public static class FfiMapping
         ToModel(p.CodeError),
         p.DevicesInUse,
         p.SignsIn,
-        p.SignIn is { } signIn ? ToModel(signIn) : null);
+        p.SignIn is { } signIn ? ToModel(signIn) : null,
+        p.Accounts,
+        p.Account is { } account ? ToModel(account) : null,
+        p.AccountTask switch
+        {
+            null => null,
+            F.AccountTask.SigningIn => M.AccountTask.SigningIn,
+            F.AccountTask.Making => M.AccountTask.Making,
+            F.AccountTask.ChangingPassword => M.AccountTask.ChangingPassword,
+            F.AccountTask.LoadingDevices => M.AccountTask.LoadingDevices,
+            F.AccountTask.SigningOut => M.AccountTask.SigningOut,
+            F.AccountTask.Deleting => M.AccountTask.Deleting,
+            _ => M.AccountTask.LookingUp,
+        },
+        ToModel(p.AccountError),
+        p.AccountWaitMs,
+        p.AccountDevices is { } devices ? List(devices, ToModel) : null,
+        p.SignUp switch
+        {
+            null => null,
+            F.SignUp.Open => M.SignUp.Open,
+            F.SignUp.WithCode => M.SignUp.WithCode,
+            _ => M.SignUp.Closed,
+        });
+
+    public static M.ProAccount ToModel(F.ProAccount a) => new(
+        a.Name,
+        a.State switch
+        {
+            F.AccountState.On => M.AccountState.On,
+            F.AccountState.NoPro => M.AccountState.NoPro,
+            F.AccountState.Checking => M.AccountState.Checking,
+            F.AccountState.Unchecked => M.AccountState.Unchecked,
+            F.AccountState.Paused => M.AccountState.Paused,
+            F.AccountState.Expired => M.AccountState.Expired,
+            _ => M.AccountState.SignedOut,
+        },
+        a.CheckedAtMs,
+        a.UntilMs,
+        ToModel(a.Problem),
+        a.ExpiresMs,
+        a.Devices,
+        a.Limit,
+        a.FromCode,
+        a.TemporaryPassword);
+
+    public static M.AccountDevice ToModel(F.AccountDevice d) => new(
+        d.Id, d.Platform, d.Os, d.Model, d.App, d.FirstMs, d.LastMs, d.ThisDevice);
+
+    private static M.AccountError? ToModel(F.AccountError? e) => e switch
+    {
+        null => null,
+        F.AccountError.Name => M.AccountError.Name,
+        F.AccountError.Password => M.AccountError.Password,
+        F.AccountError.Wrong => M.AccountError.Wrong,
+        F.AccountError.Taken => M.AccountError.Taken,
+        F.AccountError.Closed => M.AccountError.Closed,
+        F.AccountError.CodeNeeded => M.AccountError.CodeNeeded,
+        F.AccountError.CodeInvalid => M.AccountError.CodeInvalid,
+        F.AccountError.CodeTaken => M.AccountError.CodeTaken,
+        F.AccountError.Limit => M.AccountError.Limit,
+        F.AccountError.Blocked => M.AccountError.Blocked,
+        F.AccountError.TooManyTries => M.AccountError.TooManyTries,
+        F.AccountError.Full => M.AccountError.Full,
+        F.AccountError.NoServer => M.AccountError.NoServer,
+        F.AccountError.Offline => M.AccountError.Offline,
+        F.AccountError.Invalid => M.AccountError.Invalid,
+        _ => M.AccountError.Unavailable,
+    };
 
     private static M.CodeError? ToModel(F.CodeError? e) => e switch
     {
@@ -815,6 +890,7 @@ public static class FfiMapping
         F.CodeError.Unavailable => M.CodeError.Unavailable,
         F.CodeError.Limit => M.CodeError.Limit,
         F.CodeError.Expired => M.CodeError.Expired,
+        F.CodeError.Taken => M.CodeError.Taken,
         _ => M.CodeError.Invalid,
     };
 
@@ -841,16 +917,18 @@ public static class FfiMapping
         },
         c.CheckedAtMs,
         c.UntilMs,
-        c.Problem switch
-        {
-            null => null,
-            F.CodeProblem.Offline => M.CodeProblem.Offline,
-            F.CodeProblem.Unavailable => M.CodeProblem.Unavailable,
-            _ => M.CodeProblem.Invalid,
-        },
+        ToModel(c.Problem),
         c.CheckAtLaunch,
         c.ExpiresMs,
         c.SignedIn);
+
+    private static M.CodeProblem? ToModel(F.CodeProblem? p) => p switch
+    {
+        null => null,
+        F.CodeProblem.Offline => M.CodeProblem.Offline,
+        F.CodeProblem.Unavailable => M.CodeProblem.Unavailable,
+        _ => M.CodeProblem.Invalid,
+    };
 
     public static M.ProStore ToModel(F.Store s) => s switch
     {
@@ -1350,6 +1428,7 @@ public static class FfiMapping
         M.CoreCommand.CancelGrouping => new F.Command.CancelGrouping(),
         M.CoreCommand.SortPlaylistByGroups sp => new F.Command.SortPlaylistByGroups(sp.Id),
         M.CoreCommand.MakeGroupPlaylists mg => new F.Command.MakeGroupPlaylists(List(mg.Names, n => new F.GroupName(n.Group, n.Name))),
+        M.CoreCommand.ChooseTextModel use => new F.Command.ChooseTextModel(use.Id),
         M.CoreCommand.DownloadTextModel dt => new F.Command.DownloadTextModel(dt.Id),
         M.CoreCommand.CancelTextModelDownload ct => new F.Command.CancelTextModelDownload(ct.Id),
         M.CoreCommand.DeleteTextModel del => new F.Command.DeleteTextModel(del.Id),
@@ -1378,6 +1457,7 @@ public static class FfiMapping
         M.CoreCommand.DeleteMadeLyrics d => new F.Command.DeleteMadeLyrics(ToFfi(d.Song)),
         M.CoreCommand.AllowAudioUpload a => new F.Command.AllowAudioUpload(a.Plugin, a.Origin),
         M.CoreCommand.RevokeAudioUpload r => new F.Command.RevokeAudioUpload(r.Plugin, r.Origin),
+        M.CoreCommand.ChooseSpeechModel use => new F.Command.ChooseSpeechModel(use.Id),
         M.CoreCommand.DownloadSpeechModel d => new F.Command.DownloadSpeechModel(d.Id),
         M.CoreCommand.CancelSpeechModelDownload x => new F.Command.CancelSpeechModelDownload(x.Id),
         M.CoreCommand.DeleteSpeechModel d => new F.Command.DeleteSpeechModel(d.Id),
@@ -1386,6 +1466,15 @@ public static class FfiMapping
         M.CoreCommand.CheckCode => new F.Command.CheckCode(),
         M.CoreCommand.SignInDevice => new F.Command.SignInDevice(),
         M.CoreCommand.PutOffSignIn => new F.Command.PutOffSignIn(),
+        M.CoreCommand.LookForAccounts => new F.Command.LookForAccounts(),
+        M.CoreCommand.SignInAccount a => new F.Command.SignInAccount(a.Name, a.Password, a.InsteadOf),
+        M.CoreCommand.MakeAccount a => new F.Command.MakeAccount(a.Name, a.Password, a.Code),
+        M.CoreCommand.LeaveAccount => new F.Command.LeaveAccount(),
+        M.CoreCommand.ChangeAccountPassword a => new F.Command.ChangeAccountPassword(a.Current, a.New),
+        M.CoreCommand.LoadAccountDevices => new F.Command.LoadAccountDevices(),
+        M.CoreCommand.SignOutAccountDevices a => new F.Command.SignOutAccountDevices(a.Device),
+        M.CoreCommand.DeleteAccount a => new F.Command.DeleteAccount(a.Password),
+        M.CoreCommand.ForgetAccountError => new F.Command.ForgetAccountError(),
         M.CoreCommand.CheckForUpdates => new F.Command.CheckForUpdates(),
         M.CoreCommand.Discover d => new F.Command.Discover(d.Source),
         M.CoreCommand.Details d => new F.Command.Details(ToFfi(d.Item)),

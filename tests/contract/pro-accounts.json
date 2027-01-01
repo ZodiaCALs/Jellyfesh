@@ -1,0 +1,1203 @@
+{
+  "about": "Golden vectors of accounts (ADR-0057) for the Rust side (core/jf-licence), the control panel (website/admin) and the Pro server (server/pro/test). Written by server/pro/test/golden-accounts.mjs with Node's crypto; run it again to change them. The keys are the TEST SEEDS of pro-server.json, never release keys: the list's [7; 32] as key 3, the server's [5; 32] as key 1. Names, passwords, devices and accounts are invented.",
+  "contexts": {
+    "salt": "jellyfesh pro account salt v1\\0",
+    "verifier": "jellyfesh pro account verifier v1\\0",
+    "answer": "jellyfesh pro account v1\\0",
+    "check": "jellyfesh pro server v1\\0",
+    "lock": "jellyfesh pro code lock v1\\0",
+    "admin": "jellyfesh pro admin v1\\0"
+  },
+  "rules": {
+    "name": "In NFKC: 3 to 64 characters (code points), each alphabetic (Unicode Alphabetic), a mark (Mark), a number (Number) or one of . _ - @ +, and none that nobody can see: U+034F, U+115F-1160, U+17B4-17B5, U+180B-180F, U+FE00-FE0F, U+E0100-E01EF. kept: the NFKC form, which the server keeps and answers with. folded: its lower case without a language; two names are the same when theirs are.",
+    "password": "In NFKC: 8 to 128 characters (code points), any at all.",
+    "salt": "SHA-256(context salt, folded name)",
+    "key": "PBKDF2-HMAC-SHA-256(password in NFKC, salt, 600,000 rounds, 32 bytes)",
+    "verifier": "SHA-256(context verifier, the id's 32 bytes, the key's 32 bytes)",
+    "lock": "SHA-256(context lock, the secret's 32 bytes): what the server keeps of a device's secret (proof)",
+    "account": "In an answer account is there with ok (but after delete) and with limit, and null otherwise. pro: whether it works now. until_ms: when it ends, or, with pro false, when it ended; null when it has no end or never was. limit and devices count this account's devices and those signed in with its code itself.",
+    "list": "After devices and sign-out, and with limit.",
+    "limit": "After make too: the account was made, with its code, but this device is not signed in: sign-in with instead_of does that.",
+    "check": "A device of an account is signed out when the verdict is signed_out, unknown or not_listed (the account is gone)."
+  },
+  "rounds": 600000,
+  "results": {
+    "make": [
+      "ok",
+      "limit",
+      "name",
+      "closed",
+      "code_needed",
+      "code_invalid",
+      "code_taken",
+      "taken",
+      "full",
+      "wait"
+    ],
+    "sign-in": [
+      "ok",
+      "limit",
+      "wrong",
+      "blocked",
+      "wait"
+    ],
+    "code": [
+      "ok",
+      "code_invalid",
+      "code_taken",
+      "signed_out"
+    ],
+    "devices": [
+      "ok",
+      "signed_out"
+    ],
+    "sign-out": [
+      "ok",
+      "signed_out"
+    ],
+    "password": [
+      "ok",
+      "wrong",
+      "wait",
+      "signed_out"
+    ],
+    "delete": [
+      "ok",
+      "wrong",
+      "wait",
+      "signed_out"
+    ]
+  },
+  "names": [
+    {
+      "name": "taro",
+      "kept": "taro",
+      "folded": "taro",
+      "salt": "4f14adb7abaf2353a3bff9ddbb023908d892442658f2e861f6a092fbcfae0add"
+    },
+    {
+      "name": "Taro.Yamada",
+      "kept": "Taro.Yamada",
+      "folded": "taro.yamada",
+      "salt": "0ca45bb8fc6882697e6cdbc3c54b7b349cd623661481e790e89edca189f0c9b9"
+    },
+    {
+      "name": "TARO",
+      "kept": "TARO",
+      "folded": "taro",
+      "salt": "4f14adb7abaf2353a3bff9ddbb023908d892442658f2e861f6a092fbcfae0add"
+    },
+    {
+      "name": "Ｔａｒｏ",
+      "kept": "Taro",
+      "folded": "taro",
+      "salt": "4f14adb7abaf2353a3bff9ddbb023908d892442658f2e861f6a092fbcfae0add"
+    },
+    {
+      "name": "Mio+Music@Example.COM",
+      "kept": "Mio+Music@Example.COM",
+      "folded": "mio+music@example.com",
+      "salt": "5cf275a443aac70267400080bec10ac68e854b08d71f34ef84a36c2c21b8810f"
+    },
+    {
+      "name": "x_1",
+      "kept": "x_1",
+      "folded": "x_1",
+      "salt": "0b4905c705d4f2992f909967de7ffbdf7cb6b55e86c4f9012b698ea36dd53f61"
+    },
+    {
+      "name": "José",
+      "kept": "José",
+      "folded": "josé",
+      "salt": "247b0eecf9aebce12c6e9f1a111a0ad1bf0c2a658f5d5e8fd74240d7d8b7bb56"
+    },
+    {
+      "name": "José",
+      "kept": "José",
+      "folded": "josé",
+      "salt": "247b0eecf9aebce12c6e9f1a111a0ad1bf0c2a658f5d5e8fd74240d7d8b7bb56"
+    },
+    {
+      "name": "JOSÉ",
+      "kept": "JOSÉ",
+      "folded": "josé",
+      "salt": "247b0eecf9aebce12c6e9f1a111a0ad1bf0c2a658f5d5e8fd74240d7d8b7bb56"
+    },
+    {
+      "name": "山田太郎",
+      "kept": "山田太郎",
+      "folded": "山田太郎",
+      "salt": "51dc80220631e5d0668361139a40945edfdd9cd45560bb3ffe94d7f9a3fff35f"
+    },
+    {
+      "name": "小明同学",
+      "kept": "小明同学",
+      "folded": "小明同学",
+      "salt": "75883e9b5c7000571da6ffc90dc5400f200c26db40889b2ff6d119f0f0fc4523"
+    },
+    {
+      "name": "小明同學",
+      "kept": "小明同學",
+      "folded": "小明同學",
+      "salt": "4e9f9e0efb9f73c8baf4f11af32db91444aa978a27594b75b49cb97521bedc37"
+    },
+    {
+      "name": "さくら",
+      "kept": "さくら",
+      "folded": "さくら",
+      "salt": "e0e4b4600c638d882d3b324cf99679a2160ac089b3bcf704b23cca433606e697"
+    },
+    {
+      "name": "ﾊﾞﾝﾄﾞ２号",
+      "kept": "バンド2号",
+      "folded": "バンド2号",
+      "salt": "26a00dc4660f307f0179152b5024223f30bd47776a7e0e09960b1f76b6fb5a8f"
+    },
+    {
+      "name": "김민준",
+      "kept": "김민준",
+      "folded": "김민준",
+      "salt": "b087c686204c06208fbe22d0a2b0a7447f2642d49352eb90475e8faf298d647e"
+    },
+    {
+      "name": "İSTANBUL",
+      "kept": "İSTANBUL",
+      "folded": "i̇stanbul",
+      "salt": "b6a7bcbc79423439badd013a2ff672e50866537e11596a0c60e232308f89d0fc"
+    },
+    {
+      "name": "ISPARTA",
+      "kept": "ISPARTA",
+      "folded": "isparta",
+      "salt": "388c56e6e73c54b082cc0132e8f0950366b2d17032c92331da7ee6cfde0ab000"
+    },
+    {
+      "name": "ısparta",
+      "kept": "ısparta",
+      "folded": "ısparta",
+      "salt": "ffadf83901a39db0e7f804a372af7c7ba3eef18406d1441a91f3e02d999cd58e"
+    },
+    {
+      "name": "ΟΔΥΣΣΕΥΣ",
+      "kept": "ΟΔΥΣΣΕΥΣ",
+      "folded": "οδυσσευς",
+      "salt": "d4111637798d01e34f8c0c67823fcfaa836d0f0e1c08f1c77d5b3f3ee7d9eee4"
+    },
+    {
+      "name": "Οδυσσευς",
+      "kept": "Οδυσσευς",
+      "folded": "οδυσσευς",
+      "salt": "d4111637798d01e34f8c0c67823fcfaa836d0f0e1c08f1c77d5b3f3ee7d9eee4"
+    },
+    {
+      "name": "ΣΑΣ.ΣΑΣ",
+      "kept": "ΣΑΣ.ΣΑΣ",
+      "folded": "σασ.σας",
+      "salt": "e5fcf719f94dc73cd124d3d695c41e1f799203931f5e6740cfe12b1a59131d39"
+    },
+    {
+      "name": "Straße",
+      "kept": "Straße",
+      "folded": "straße",
+      "salt": "fb40adeb459eb8f325b9294a0300e533c166e115177e55edd550d1884e7ce8ef"
+    },
+    {
+      "name": "ﬁnn",
+      "kept": "finn",
+      "folded": "finn",
+      "salt": "3d130fa8832b5ba613b41011862763813fcf9ac812a5974b0df5de48bf422800"
+    },
+    {
+      "name": "Kelvin",
+      "kept": "Kelvin",
+      "folded": "kelvin",
+      "salt": "d080ae568aea5c525e43a32a0345a3e1740a8097ab0c98ed6bdce6d5dae7745d"
+    },
+    {
+      "name": "㍿",
+      "kept": "株式会社",
+      "folded": "株式会社",
+      "salt": "aeb5eef73bcad34381ab4d025c0928c31a390ade081927809bfbe50e55a59819"
+    },
+    {
+      "name": "Ⅷteam",
+      "kept": "VIIIteam",
+      "folded": "viiiteam",
+      "salt": "a9785de2f7b87db6fcdf60aadd4ac00fe8624be5d8fc0ebf823367013ca4fc88"
+    },
+    {
+      "name": "नमस्ते",
+      "kept": "नमस्ते",
+      "folded": "नमस्ते",
+      "salt": "2808163fd27977b303d1488f7e001a38d1c2c1723d7145f31c91b555f44e84be"
+    },
+    {
+      "name": "สวัสดี",
+      "kept": "สวัสดี",
+      "folded": "สวัสดี",
+      "salt": "295ff8a4452b6ff77034633f7e1ca1c8c640b848658a5fbfab1b419ae6f6eb70"
+    },
+    {
+      "name": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+      "kept": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+      "folded": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+      "salt": "dbb41e73d868418d7841a7f9e1580887c437d7476c1b9268346fa43b0fa82059"
+    }
+  ],
+  "bad_names": [
+    {
+      "name": "",
+      "why": "empty"
+    },
+    {
+      "name": "ab",
+      "why": "shorter than 3"
+    },
+    {
+      "name": "名前",
+      "why": "shorter than 3"
+    },
+    {
+      "name": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+      "why": "longer than 64"
+    },
+    {
+      "name": "㍿㍿㍿㍿㍿㍿㍿㍿㍿㍿㍿㍿㍿㍿㍿㍿㍿",
+      "why": "longer than 64 once in NFKC"
+    },
+    {
+      "name": "two words",
+      "why": "a space"
+    },
+    {
+      "name": "taro ",
+      "why": "a space at the end"
+    },
+    {
+      "name": "山田　太郎",
+      "why": "an ideographic space"
+    },
+    {
+      "name": "taro\tyamada",
+      "why": "a tab"
+    },
+    {
+      "name": "taro!",
+      "why": "a mark that is not one of . _ - @ +"
+    },
+    {
+      "name": "山田・太郎",
+      "why": "a mark that is not one of . _ - @ +"
+    },
+    {
+      "name": "½½½",
+      "why": "a mark that is not one of . _ - @ + once in NFKC"
+    },
+    {
+      "name": "taro🎵",
+      "why": "a symbol"
+    },
+    {
+      "name": "ta‍ro",
+      "why": "a character nobody can see"
+    },
+    {
+      "name": "taro︀",
+      "why": "a character nobody can see"
+    },
+    {
+      "name": "ㅤㅤㅤ",
+      "why": "a character nobody can see"
+    }
+  ],
+  "passwords": [
+    {
+      "password": "correct horse battery staple",
+      "nfkc": "correct horse battery staple",
+      "characters": 28,
+      "ok": true
+    },
+    {
+      "password": "12345678",
+      "nfkc": "12345678",
+      "characters": 8,
+      "ok": true
+    },
+    {
+      "password": "1234567",
+      "nfkc": "1234567",
+      "characters": 7,
+      "ok": false
+    },
+    {
+      "password": "        ",
+      "nfkc": "        ",
+      "characters": 8,
+      "ok": true
+    },
+    {
+      "password": "pässwörd",
+      "nfkc": "pässwörd",
+      "characters": 8,
+      "ok": true
+    },
+    {
+      "password": "pässwörd",
+      "nfkc": "pässwörd",
+      "characters": 8,
+      "ok": true
+    },
+    {
+      "password": "ｐａｓｓｗｏｒｄ",
+      "nfkc": "password",
+      "characters": 8,
+      "ok": true
+    },
+    {
+      "password": "パスワードです！",
+      "nfkc": "パスワードです!",
+      "characters": 8,
+      "ok": true
+    },
+    {
+      "password": "密码密码密码密码",
+      "nfkc": "密码密码密码密码",
+      "characters": 8,
+      "ok": true
+    },
+    {
+      "password": "🎵🎶🎵🎶🎵🎶🎵🎶",
+      "nfkc": "🎵🎶🎵🎶🎵🎶🎵🎶",
+      "characters": 8,
+      "ok": true
+    },
+    {
+      "password": "🎵🎶🎵🎶",
+      "nfkc": "🎵🎶🎵🎶",
+      "characters": 4,
+      "ok": false
+    },
+    {
+      "password": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "nfkc": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "characters": 128,
+      "ok": true
+    },
+    {
+      "password": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "nfkc": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "characters": 129,
+      "ok": false
+    }
+  ],
+  "keys": [
+    {
+      "name": "Taro",
+      "password": "correct horse battery staple",
+      "salt": "4f14adb7abaf2353a3bff9ddbb023908d892442658f2e861f6a092fbcfae0add",
+      "rounds": 600000,
+      "key": "7166d77c991dae5bff89bb630164953fbe6807b75cbacdd3cb4da6e7d1322c41"
+    },
+    {
+      "name": "ＴＡＲＯ",
+      "password": "ｃｏｒｒｅｃｔ horse battery staple",
+      "salt": "4f14adb7abaf2353a3bff9ddbb023908d892442658f2e861f6a092fbcfae0add",
+      "rounds": 600000,
+      "key": "7166d77c991dae5bff89bb630164953fbe6807b75cbacdd3cb4da6e7d1322c41"
+    },
+    {
+      "name": "Mio+Music@Example.COM",
+      "password": "pässwörd",
+      "salt": "5cf275a443aac70267400080bec10ac68e854b08d71f34ef84a36c2c21b8810f",
+      "rounds": 600000,
+      "key": "c307fce83126ea0227ca4105e8bac21acbfc733074309d540727c3ea7d1d3fa0"
+    },
+    {
+      "name": "山田太郎",
+      "password": "密码密码密码密码",
+      "salt": "51dc80220631e5d0668361139a40945edfdd9cd45560bb3ffe94d7f9a3fff35f",
+      "rounds": 600000,
+      "key": "e68dc434b73b309f354534929fc67c0d18669c72d0afe2ee7683b6e6f5d2716b"
+    },
+    {
+      "name": "ΟΔΥΣΣΕΥΣ",
+      "password": "🎵🎶🎵🎶🎵🎶🎵🎶",
+      "salt": "d4111637798d01e34f8c0c67823fcfaa836d0f0e1c08f1c77d5b3f3ee7d9eee4",
+      "rounds": 600000,
+      "key": "ce2704a35d05d1a35436ba174b1032d6a917a52372e0c1726c3ba6157b29db1c"
+    }
+  ],
+  "quick_keys": [
+    {
+      "password": "password",
+      "salt": "4f14adb7abaf2353a3bff9ddbb023908d892442658f2e861f6a092fbcfae0add",
+      "rounds": 1,
+      "key": "ed47fee51710b977940ced8a639d621e3db33710887a9698f9d4752c1b5968f6"
+    },
+    {
+      "password": "correct horse battery staple",
+      "salt": "4f14adb7abaf2353a3bff9ddbb023908d892442658f2e861f6a092fbcfae0add",
+      "rounds": 2,
+      "key": "5e38ca10190e62cc8053d2dbfefb575c41829c38b227976af5555dd32a3f30e5"
+    },
+    {
+      "password": "pässwörd",
+      "salt": "4f14adb7abaf2353a3bff9ddbb023908d892442658f2e861f6a092fbcfae0add",
+      "rounds": 1000,
+      "key": "45b8d88837aebddb70dcb6de9bc8ff293a6ec84cb0651193ae6fa919d5bfdbdc"
+    },
+    {
+      "password": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "salt": "4f14adb7abaf2353a3bff9ddbb023908d892442658f2e861f6a092fbcfae0add",
+      "rounds": 3,
+      "key": "622795128ecacf739bf6868de72c188514ba6da1b2d21f4ca67613145883877e"
+    }
+  ],
+  "verifiers": [
+    {
+      "id": "101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f",
+      "key": "7166d77c991dae5bff89bb630164953fbe6807b75cbacdd3cb4da6e7d1322c41",
+      "verifier": "0bc19215d82bb174b6216578c64fdcac3ad5b22380b62c682b62eea635ca3fe8"
+    },
+    {
+      "id": "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+      "key": "7166d77c991dae5bff89bb630164953fbe6807b75cbacdd3cb4da6e7d1322c41",
+      "verifier": "a5dde5218482afbf852be7cb8318934e777daa8d31d81a0ed94ed58d8f316a44"
+    },
+    {
+      "id": "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+      "key": "c307fce83126ea0227ca4105e8bac21acbfc733074309d540727c3ea7d1d3fa0",
+      "verifier": "89cdfd463082ff9b1a47c88c01a2c73994c3e49bddc478b0b2cbb773670efa38"
+    }
+  ],
+  "secrets": [
+    {
+      "proof": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+      "lock": "cca87191da35bf6a4629f55d8232e441ccf3f6349bca90eb3ddc9de4cb512b0c"
+    },
+    {
+      "proof": "0000000000000000000000000000000000000000000000000000000000000000",
+      "lock": "3ba755c14a3e90a4adc38a84da8c44d9d53666f4e78b169810637700e65e0721"
+    },
+    {
+      "proof": "f0e1d2c3b4a5968778695a4b3c2d1e0ff0e1d2c3b4a5968778695a4b3c2d1e0f",
+      "lock": "2fd952258a4ab884019f9966a49eb85d5118b640bd7114dfcd26b392bbe42bac"
+    }
+  ],
+  "server_key": "1:6e7a1cdd29b0b78fd13af4c5598feff4ef2a97166e3ca6f2e4fbfccd80505bf1",
+  "server_seed": "0505050505050505050505050505050505050505050505050505050505050505",
+  "public_key": "3:ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c",
+  "test_seed": "0707070707070707070707070707070707070707070707070707070707070707",
+  "requests": [
+    {
+      "path": "make",
+      "body": "{\"name\":\"Taro\",\"key\":\"7166d77c991dae5bff89bb630164953fbe6807b75cbacdd3cb4da6e7d1322c41\",\"code\":{\"hash\":\"1204d1da73cc3c84bfbc32c745933bae98a653c95800829362d36e11ce67e8a1\",\"proof\":\"b93ed84350e590d70c718d93a3a6e3206f834c8857dfe043293b95b3da996525\"},\"proof\":\"5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e\",\"device\":\"0123456789abcdef0123456789abcdef\",\"nonce\":\"00112233445566778899aabbccddeeff\",\"platform\":\"macos\",\"os\":\"macOS 15.2\",\"model\":\"Mac14,2\",\"app\":\"0.2.0\"}"
+    },
+    {
+      "path": "make",
+      "body": "{\"name\":\"Taro\",\"key\":\"7166d77c991dae5bff89bb630164953fbe6807b75cbacdd3cb4da6e7d1322c41\",\"proof\":\"5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e\",\"device\":\"0123456789abcdef0123456789abcdef\",\"nonce\":\"00112233445566778899aabbccddeeff\",\"platform\":\"macos\",\"os\":\"macOS 15.2\",\"model\":\"Mac14,2\",\"app\":\"0.2.0\"}"
+    },
+    {
+      "path": "sign-in",
+      "body": "{\"name\":\"Taro\",\"key\":\"7166d77c991dae5bff89bb630164953fbe6807b75cbacdd3cb4da6e7d1322c41\",\"proof\":\"5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e\",\"device\":\"0123456789abcdef0123456789abcdef\",\"nonce\":\"00112233445566778899aabbccddeeff\",\"platform\":\"macos\",\"os\":\"macOS 15.2\",\"model\":\"Mac14,2\",\"app\":\"0.2.0\"}"
+    },
+    {
+      "path": "sign-in",
+      "body": "{\"name\":\"Taro\",\"key\":\"7166d77c991dae5bff89bb630164953fbe6807b75cbacdd3cb4da6e7d1322c41\",\"code\":{\"hash\":\"1204d1da73cc3c84bfbc32c745933bae98a653c95800829362d36e11ce67e8a1\",\"proof\":\"b93ed84350e590d70c718d93a3a6e3206f834c8857dfe043293b95b3da996525\"},\"instead_of\":\"fedcba9876543210fedcba9876543210\",\"proof\":\"5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e\",\"device\":\"0123456789abcdef0123456789abcdef\",\"nonce\":\"00112233445566778899aabbccddeeff\",\"platform\":\"macos\",\"os\":\"macOS 15.2\",\"model\":\"Mac14,2\",\"app\":\"0.2.0\"}"
+    },
+    {
+      "path": "code",
+      "body": "{\"hash\":\"101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f\",\"code\":{\"hash\":\"1204d1da73cc3c84bfbc32c745933bae98a653c95800829362d36e11ce67e8a1\",\"proof\":\"b93ed84350e590d70c718d93a3a6e3206f834c8857dfe043293b95b3da996525\"},\"proof\":\"5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e\",\"device\":\"0123456789abcdef0123456789abcdef\",\"nonce\":\"00112233445566778899aabbccddeeff\",\"platform\":\"macos\",\"os\":\"macOS 15.2\",\"model\":\"Mac14,2\",\"app\":\"0.2.0\"}"
+    },
+    {
+      "path": "devices",
+      "body": "{\"hash\":\"101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f\",\"proof\":\"5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e\",\"device\":\"0123456789abcdef0123456789abcdef\",\"nonce\":\"00112233445566778899aabbccddeeff\",\"platform\":\"macos\",\"os\":\"macOS 15.2\",\"model\":\"Mac14,2\",\"app\":\"0.2.0\"}"
+    },
+    {
+      "path": "sign-out",
+      "body": "{\"hash\":\"101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f\",\"other\":\"fedcba9876543210fedcba9876543210\",\"proof\":\"5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e\",\"device\":\"0123456789abcdef0123456789abcdef\",\"nonce\":\"00112233445566778899aabbccddeeff\",\"platform\":\"macos\",\"os\":\"macOS 15.2\",\"model\":\"Mac14,2\",\"app\":\"0.2.0\"}"
+    },
+    {
+      "path": "sign-out",
+      "body": "{\"hash\":\"101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f\",\"others\":true,\"proof\":\"5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e\",\"device\":\"0123456789abcdef0123456789abcdef\",\"nonce\":\"00112233445566778899aabbccddeeff\",\"platform\":\"macos\",\"os\":\"macOS 15.2\",\"model\":\"Mac14,2\",\"app\":\"0.2.0\"}"
+    },
+    {
+      "path": "password",
+      "body": "{\"hash\":\"101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f\",\"key\":\"7166d77c991dae5bff89bb630164953fbe6807b75cbacdd3cb4da6e7d1322c41\",\"new_key\":\"c307fce83126ea0227ca4105e8bac21acbfc733074309d540727c3ea7d1d3fa0\",\"proof\":\"5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e\",\"device\":\"0123456789abcdef0123456789abcdef\",\"nonce\":\"00112233445566778899aabbccddeeff\",\"platform\":\"macos\",\"os\":\"macOS 15.2\",\"model\":\"Mac14,2\",\"app\":\"0.2.0\"}"
+    },
+    {
+      "path": "delete",
+      "body": "{\"hash\":\"101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f\",\"key\":\"7166d77c991dae5bff89bb630164953fbe6807b75cbacdd3cb4da6e7d1322c41\",\"proof\":\"5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e\",\"device\":\"0123456789abcdef0123456789abcdef\",\"nonce\":\"00112233445566778899aabbccddeeff\",\"platform\":\"macos\",\"os\":\"macOS 15.2\",\"model\":\"Mac14,2\",\"app\":\"0.2.0\"}"
+    }
+  ],
+  "answers": [
+    {
+      "path": "make",
+      "answer": {
+        "nonce": "00112233445566778899aabbccddeeff",
+        "device": "0123456789abcdef0123456789abcdef",
+        "at_ms": 1796688001234,
+        "result": "ok",
+        "account": {
+          "id": "101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f",
+          "name": "Taro",
+          "pro": true,
+          "until_ms": 1799280000000,
+          "limit": 3,
+          "devices": 1,
+          "code": true,
+          "temporary": false
+        },
+        "list": null,
+        "wait_ms": null,
+        "check_at_launch": true,
+        "list_ms": 1796688000000
+      },
+      "payload": "{\"nonce\":\"00112233445566778899aabbccddeeff\",\"device\":\"0123456789abcdef0123456789abcdef\",\"at_ms\":1796688001234,\"result\":\"ok\",\"account\":{\"id\":\"101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f\",\"name\":\"Taro\",\"pro\":true,\"until_ms\":1799280000000,\"limit\":3,\"devices\":1,\"code\":true,\"temporary\":false},\"list\":null,\"wait_ms\":null,\"check_at_launch\":true,\"list_ms\":1796688000000}",
+      "file": "{\"format\":1,\"key_id\":1,\"payload\":\"{\\\"nonce\\\":\\\"00112233445566778899aabbccddeeff\\\",\\\"device\\\":\\\"0123456789abcdef0123456789abcdef\\\",\\\"at_ms\\\":1796688001234,\\\"result\\\":\\\"ok\\\",\\\"account\\\":{\\\"id\\\":\\\"101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f\\\",\\\"name\\\":\\\"Taro\\\",\\\"pro\\\":true,\\\"until_ms\\\":1799280000000,\\\"limit\\\":3,\\\"devices\\\":1,\\\"code\\\":true,\\\"temporary\\\":false},\\\"list\\\":null,\\\"wait_ms\\\":null,\\\"check_at_launch\\\":true,\\\"list_ms\\\":1796688000000}\",\"signature\":\"a637bc73ff95e20a5b9f85e7c094d51f623ee937800e177562486a4fd8e1bbf2df629d7d6d9adfbe8dcfc3769e9c72d6ac055e0241d82ae8ca159a587eb90102\"}"
+    },
+    {
+      "path": "make",
+      "answer": {
+        "nonce": "00112233445566778899aabbccddeeff",
+        "device": "0123456789abcdef0123456789abcdef",
+        "at_ms": 1796688001234,
+        "result": "ok",
+        "account": {
+          "id": "101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f",
+          "name": "山田太郎",
+          "pro": false,
+          "until_ms": null,
+          "limit": 3,
+          "devices": 1,
+          "code": false,
+          "temporary": false
+        },
+        "list": null,
+        "wait_ms": null,
+        "check_at_launch": true,
+        "list_ms": 1796688000000
+      },
+      "payload": "{\"nonce\":\"00112233445566778899aabbccddeeff\",\"device\":\"0123456789abcdef0123456789abcdef\",\"at_ms\":1796688001234,\"result\":\"ok\",\"account\":{\"id\":\"101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f\",\"name\":\"山田太郎\",\"pro\":false,\"until_ms\":null,\"limit\":3,\"devices\":1,\"code\":false,\"temporary\":false},\"list\":null,\"wait_ms\":null,\"check_at_launch\":true,\"list_ms\":1796688000000}",
+      "file": "{\"format\":1,\"key_id\":1,\"payload\":\"{\\\"nonce\\\":\\\"00112233445566778899aabbccddeeff\\\",\\\"device\\\":\\\"0123456789abcdef0123456789abcdef\\\",\\\"at_ms\\\":1796688001234,\\\"result\\\":\\\"ok\\\",\\\"account\\\":{\\\"id\\\":\\\"101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f\\\",\\\"name\\\":\\\"山田太郎\\\",\\\"pro\\\":false,\\\"until_ms\\\":null,\\\"limit\\\":3,\\\"devices\\\":1,\\\"code\\\":false,\\\"temporary\\\":false},\\\"list\\\":null,\\\"wait_ms\\\":null,\\\"check_at_launch\\\":true,\\\"list_ms\\\":1796688000000}\",\"signature\":\"446f4da996e5e3fd8105e172effe774d71d92c1b0c2647d13dd7a797fc042efeb634e7da64f32f7305c7f91bb9e7660aeee4fd9234655aae2302831b80f6cc00\"}"
+    },
+    {
+      "path": "make",
+      "answer": {
+        "nonce": "00112233445566778899aabbccddeeff",
+        "device": "0123456789abcdef0123456789abcdef",
+        "at_ms": 1796688001234,
+        "result": "name",
+        "account": null,
+        "list": null,
+        "wait_ms": null,
+        "check_at_launch": true,
+        "list_ms": 1796688000000
+      },
+      "payload": "{\"nonce\":\"00112233445566778899aabbccddeeff\",\"device\":\"0123456789abcdef0123456789abcdef\",\"at_ms\":1796688001234,\"result\":\"name\",\"account\":null,\"list\":null,\"wait_ms\":null,\"check_at_launch\":true,\"list_ms\":1796688000000}",
+      "file": "{\"format\":1,\"key_id\":1,\"payload\":\"{\\\"nonce\\\":\\\"00112233445566778899aabbccddeeff\\\",\\\"device\\\":\\\"0123456789abcdef0123456789abcdef\\\",\\\"at_ms\\\":1796688001234,\\\"result\\\":\\\"name\\\",\\\"account\\\":null,\\\"list\\\":null,\\\"wait_ms\\\":null,\\\"check_at_launch\\\":true,\\\"list_ms\\\":1796688000000}\",\"signature\":\"ed86b6b53874f652a1a7f379e99888f1845f0568a13c342913ca2a7f4a90f8d609db97bc49701c54803dfe22d88672b0c077777b1e70b50a20a3439a8107c606\"}"
+    },
+    {
+      "path": "make",
+      "answer": {
+        "nonce": "00112233445566778899aabbccddeeff",
+        "device": "0123456789abcdef0123456789abcdef",
+        "at_ms": 1796688001234,
+        "result": "taken",
+        "account": null,
+        "list": null,
+        "wait_ms": null,
+        "check_at_launch": true,
+        "list_ms": 1796688000000
+      },
+      "payload": "{\"nonce\":\"00112233445566778899aabbccddeeff\",\"device\":\"0123456789abcdef0123456789abcdef\",\"at_ms\":1796688001234,\"result\":\"taken\",\"account\":null,\"list\":null,\"wait_ms\":null,\"check_at_launch\":true,\"list_ms\":1796688000000}",
+      "file": "{\"format\":1,\"key_id\":1,\"payload\":\"{\\\"nonce\\\":\\\"00112233445566778899aabbccddeeff\\\",\\\"device\\\":\\\"0123456789abcdef0123456789abcdef\\\",\\\"at_ms\\\":1796688001234,\\\"result\\\":\\\"taken\\\",\\\"account\\\":null,\\\"list\\\":null,\\\"wait_ms\\\":null,\\\"check_at_launch\\\":true,\\\"list_ms\\\":1796688000000}\",\"signature\":\"0de2f51281785e03c5d66714cff49126c0334fb42bc4f99a12a8255db5a282f3ca08e22b2c31727817b5d131a4d9430dcc8490b1d1df17cb34e649a715fa7202\"}"
+    },
+    {
+      "path": "make",
+      "answer": {
+        "nonce": "00112233445566778899aabbccddeeff",
+        "device": "0123456789abcdef0123456789abcdef",
+        "at_ms": 1796688001234,
+        "result": "closed",
+        "account": null,
+        "list": null,
+        "wait_ms": null,
+        "check_at_launch": true,
+        "list_ms": 1796688000000
+      },
+      "payload": "{\"nonce\":\"00112233445566778899aabbccddeeff\",\"device\":\"0123456789abcdef0123456789abcdef\",\"at_ms\":1796688001234,\"result\":\"closed\",\"account\":null,\"list\":null,\"wait_ms\":null,\"check_at_launch\":true,\"list_ms\":1796688000000}",
+      "file": "{\"format\":1,\"key_id\":1,\"payload\":\"{\\\"nonce\\\":\\\"00112233445566778899aabbccddeeff\\\",\\\"device\\\":\\\"0123456789abcdef0123456789abcdef\\\",\\\"at_ms\\\":1796688001234,\\\"result\\\":\\\"closed\\\",\\\"account\\\":null,\\\"list\\\":null,\\\"wait_ms\\\":null,\\\"check_at_launch\\\":true,\\\"list_ms\\\":1796688000000}\",\"signature\":\"897f2cfebfbecd62e81d1915b4c8eb7c8d4824e0372e49d2145392cfc23adfb643605eefdf03106d48d8ef547501a893ee7505725617a58c603dbdb0fd7f3600\"}"
+    },
+    {
+      "path": "make",
+      "answer": {
+        "nonce": "00112233445566778899aabbccddeeff",
+        "device": "0123456789abcdef0123456789abcdef",
+        "at_ms": 1796688001234,
+        "result": "code_needed",
+        "account": null,
+        "list": null,
+        "wait_ms": null,
+        "check_at_launch": true,
+        "list_ms": 1796688000000
+      },
+      "payload": "{\"nonce\":\"00112233445566778899aabbccddeeff\",\"device\":\"0123456789abcdef0123456789abcdef\",\"at_ms\":1796688001234,\"result\":\"code_needed\",\"account\":null,\"list\":null,\"wait_ms\":null,\"check_at_launch\":true,\"list_ms\":1796688000000}",
+      "file": "{\"format\":1,\"key_id\":1,\"payload\":\"{\\\"nonce\\\":\\\"00112233445566778899aabbccddeeff\\\",\\\"device\\\":\\\"0123456789abcdef0123456789abcdef\\\",\\\"at_ms\\\":1796688001234,\\\"result\\\":\\\"code_needed\\\",\\\"account\\\":null,\\\"list\\\":null,\\\"wait_ms\\\":null,\\\"check_at_launch\\\":true,\\\"list_ms\\\":1796688000000}\",\"signature\":\"efa3b7ee74c988b91042d4ae4b26b9e8687afb8255767512df929f239b9c247324a904b6048a54e3f92650e42915733cfe699dc014439df6dd6f357c30db4806\"}"
+    },
+    {
+      "path": "make",
+      "answer": {
+        "nonce": "00112233445566778899aabbccddeeff",
+        "device": "0123456789abcdef0123456789abcdef",
+        "at_ms": 1796688001234,
+        "result": "code_invalid",
+        "account": null,
+        "list": null,
+        "wait_ms": null,
+        "check_at_launch": true,
+        "list_ms": 1796688000000
+      },
+      "payload": "{\"nonce\":\"00112233445566778899aabbccddeeff\",\"device\":\"0123456789abcdef0123456789abcdef\",\"at_ms\":1796688001234,\"result\":\"code_invalid\",\"account\":null,\"list\":null,\"wait_ms\":null,\"check_at_launch\":true,\"list_ms\":1796688000000}",
+      "file": "{\"format\":1,\"key_id\":1,\"payload\":\"{\\\"nonce\\\":\\\"00112233445566778899aabbccddeeff\\\",\\\"device\\\":\\\"0123456789abcdef0123456789abcdef\\\",\\\"at_ms\\\":1796688001234,\\\"result\\\":\\\"code_invalid\\\",\\\"account\\\":null,\\\"list\\\":null,\\\"wait_ms\\\":null,\\\"check_at_launch\\\":true,\\\"list_ms\\\":1796688000000}\",\"signature\":\"dacfbe88f0275273fbff806d227765255ef400d3201b571db38f6f7199b7ab144f11be5503c53b0273dcf168c1941db20a1d93348194125a09138c84aae25107\"}"
+    },
+    {
+      "path": "make",
+      "answer": {
+        "nonce": "00112233445566778899aabbccddeeff",
+        "device": "0123456789abcdef0123456789abcdef",
+        "at_ms": 1796688001234,
+        "result": "code_taken",
+        "account": null,
+        "list": null,
+        "wait_ms": null,
+        "check_at_launch": true,
+        "list_ms": 1796688000000
+      },
+      "payload": "{\"nonce\":\"00112233445566778899aabbccddeeff\",\"device\":\"0123456789abcdef0123456789abcdef\",\"at_ms\":1796688001234,\"result\":\"code_taken\",\"account\":null,\"list\":null,\"wait_ms\":null,\"check_at_launch\":true,\"list_ms\":1796688000000}",
+      "file": "{\"format\":1,\"key_id\":1,\"payload\":\"{\\\"nonce\\\":\\\"00112233445566778899aabbccddeeff\\\",\\\"device\\\":\\\"0123456789abcdef0123456789abcdef\\\",\\\"at_ms\\\":1796688001234,\\\"result\\\":\\\"code_taken\\\",\\\"account\\\":null,\\\"list\\\":null,\\\"wait_ms\\\":null,\\\"check_at_launch\\\":true,\\\"list_ms\\\":1796688000000}\",\"signature\":\"c52cc52f72c226d6e5f3ab94f8233dc1cd413752dceac7fc3df952bf07c19249a4788cdcc1e21b8d968e17823cd7f0cc029689695d0e1b4280c6e94e22171b0c\"}"
+    },
+    {
+      "path": "make",
+      "answer": {
+        "nonce": "00112233445566778899aabbccddeeff",
+        "device": "0123456789abcdef0123456789abcdef",
+        "at_ms": 1796688001234,
+        "result": "full",
+        "account": null,
+        "list": null,
+        "wait_ms": null,
+        "check_at_launch": true,
+        "list_ms": 1796688000000
+      },
+      "payload": "{\"nonce\":\"00112233445566778899aabbccddeeff\",\"device\":\"0123456789abcdef0123456789abcdef\",\"at_ms\":1796688001234,\"result\":\"full\",\"account\":null,\"list\":null,\"wait_ms\":null,\"check_at_launch\":true,\"list_ms\":1796688000000}",
+      "file": "{\"format\":1,\"key_id\":1,\"payload\":\"{\\\"nonce\\\":\\\"00112233445566778899aabbccddeeff\\\",\\\"device\\\":\\\"0123456789abcdef0123456789abcdef\\\",\\\"at_ms\\\":1796688001234,\\\"result\\\":\\\"full\\\",\\\"account\\\":null,\\\"list\\\":null,\\\"wait_ms\\\":null,\\\"check_at_launch\\\":true,\\\"list_ms\\\":1796688000000}\",\"signature\":\"393e0071ae7d6361e7ec184ba30ecb0330bf8fe61594c01056abf0ed14c2c96ddca092ffa1c7c2ca209c088f691c9ebdb22915c12b843f9a9a42c6755581500e\"}"
+    },
+    {
+      "path": "sign-in",
+      "answer": {
+        "nonce": "00112233445566778899aabbccddeeff",
+        "device": "0123456789abcdef0123456789abcdef",
+        "at_ms": 1796688001234,
+        "result": "ok",
+        "account": {
+          "id": "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+          "name": "Mio+Music@Example.COM",
+          "pro": true,
+          "until_ms": null,
+          "limit": null,
+          "devices": 2,
+          "code": false,
+          "temporary": true
+        },
+        "list": null,
+        "wait_ms": null,
+        "check_at_launch": true,
+        "list_ms": 1796688000000
+      },
+      "payload": "{\"nonce\":\"00112233445566778899aabbccddeeff\",\"device\":\"0123456789abcdef0123456789abcdef\",\"at_ms\":1796688001234,\"result\":\"ok\",\"account\":{\"id\":\"a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf\",\"name\":\"Mio+Music@Example.COM\",\"pro\":true,\"until_ms\":null,\"limit\":null,\"devices\":2,\"code\":false,\"temporary\":true},\"list\":null,\"wait_ms\":null,\"check_at_launch\":true,\"list_ms\":1796688000000}",
+      "file": "{\"format\":1,\"key_id\":1,\"payload\":\"{\\\"nonce\\\":\\\"00112233445566778899aabbccddeeff\\\",\\\"device\\\":\\\"0123456789abcdef0123456789abcdef\\\",\\\"at_ms\\\":1796688001234,\\\"result\\\":\\\"ok\\\",\\\"account\\\":{\\\"id\\\":\\\"a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf\\\",\\\"name\\\":\\\"Mio+Music@Example.COM\\\",\\\"pro\\\":true,\\\"until_ms\\\":null,\\\"limit\\\":null,\\\"devices\\\":2,\\\"code\\\":false,\\\"temporary\\\":true},\\\"list\\\":null,\\\"wait_ms\\\":null,\\\"check_at_launch\\\":true,\\\"list_ms\\\":1796688000000}\",\"signature\":\"a92ffea4aa57b242f60994513b55bb671bb6110283c8aeb995f09076c1c682f69776c9f41df0e4b4d7c40fc31b39095c9bc04c83499ca2c44096e1fdc87b8702\"}"
+    },
+    {
+      "path": "sign-in",
+      "answer": {
+        "nonce": "00112233445566778899aabbccddeeff",
+        "device": "0123456789abcdef0123456789abcdef",
+        "at_ms": 1796688001234,
+        "result": "ok",
+        "account": {
+          "id": "101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f",
+          "name": "Taro",
+          "pro": false,
+          "until_ms": 1796601601234,
+          "limit": 3,
+          "devices": 1,
+          "code": false,
+          "temporary": false
+        },
+        "list": null,
+        "wait_ms": null,
+        "check_at_launch": true,
+        "list_ms": 1796688000000
+      },
+      "payload": "{\"nonce\":\"00112233445566778899aabbccddeeff\",\"device\":\"0123456789abcdef0123456789abcdef\",\"at_ms\":1796688001234,\"result\":\"ok\",\"account\":{\"id\":\"101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f\",\"name\":\"Taro\",\"pro\":false,\"until_ms\":1796601601234,\"limit\":3,\"devices\":1,\"code\":false,\"temporary\":false},\"list\":null,\"wait_ms\":null,\"check_at_launch\":true,\"list_ms\":1796688000000}",
+      "file": "{\"format\":1,\"key_id\":1,\"payload\":\"{\\\"nonce\\\":\\\"00112233445566778899aabbccddeeff\\\",\\\"device\\\":\\\"0123456789abcdef0123456789abcdef\\\",\\\"at_ms\\\":1796688001234,\\\"result\\\":\\\"ok\\\",\\\"account\\\":{\\\"id\\\":\\\"101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f\\\",\\\"name\\\":\\\"Taro\\\",\\\"pro\\\":false,\\\"until_ms\\\":1796601601234,\\\"limit\\\":3,\\\"devices\\\":1,\\\"code\\\":false,\\\"temporary\\\":false},\\\"list\\\":null,\\\"wait_ms\\\":null,\\\"check_at_launch\\\":true,\\\"list_ms\\\":1796688000000}\",\"signature\":\"04ee586aa9678869d035f64beb8b187c11d3e8d19bfa6b3a85c139bb65e61fcc74dbd4f6fb042c23ae1f9e87c38863653b150305c3d6056d7fc544f938d7af02\"}"
+    },
+    {
+      "path": "sign-in",
+      "answer": {
+        "nonce": "00112233445566778899aabbccddeeff",
+        "device": "0123456789abcdef0123456789abcdef",
+        "at_ms": 1796688001234,
+        "result": "wrong",
+        "account": null,
+        "list": null,
+        "wait_ms": null,
+        "check_at_launch": true,
+        "list_ms": 1796688000000
+      },
+      "payload": "{\"nonce\":\"00112233445566778899aabbccddeeff\",\"device\":\"0123456789abcdef0123456789abcdef\",\"at_ms\":1796688001234,\"result\":\"wrong\",\"account\":null,\"list\":null,\"wait_ms\":null,\"check_at_launch\":true,\"list_ms\":1796688000000}",
+      "file": "{\"format\":1,\"key_id\":1,\"payload\":\"{\\\"nonce\\\":\\\"00112233445566778899aabbccddeeff\\\",\\\"device\\\":\\\"0123456789abcdef0123456789abcdef\\\",\\\"at_ms\\\":1796688001234,\\\"result\\\":\\\"wrong\\\",\\\"account\\\":null,\\\"list\\\":null,\\\"wait_ms\\\":null,\\\"check_at_launch\\\":true,\\\"list_ms\\\":1796688000000}\",\"signature\":\"b4873d0ab6eab0c803cb0ecac35df3510f7e5026a93440dce747b4d8d6176176408c2d595334c089bac07e17569851a14c55d6f9f59d940534b53c63b4447d00\"}"
+    },
+    {
+      "path": "sign-in",
+      "answer": {
+        "nonce": "00112233445566778899aabbccddeeff",
+        "device": "0123456789abcdef0123456789abcdef",
+        "at_ms": 1796688001234,
+        "result": "blocked",
+        "account": null,
+        "list": null,
+        "wait_ms": null,
+        "check_at_launch": true,
+        "list_ms": 1796688000000
+      },
+      "payload": "{\"nonce\":\"00112233445566778899aabbccddeeff\",\"device\":\"0123456789abcdef0123456789abcdef\",\"at_ms\":1796688001234,\"result\":\"blocked\",\"account\":null,\"list\":null,\"wait_ms\":null,\"check_at_launch\":true,\"list_ms\":1796688000000}",
+      "file": "{\"format\":1,\"key_id\":1,\"payload\":\"{\\\"nonce\\\":\\\"00112233445566778899aabbccddeeff\\\",\\\"device\\\":\\\"0123456789abcdef0123456789abcdef\\\",\\\"at_ms\\\":1796688001234,\\\"result\\\":\\\"blocked\\\",\\\"account\\\":null,\\\"list\\\":null,\\\"wait_ms\\\":null,\\\"check_at_launch\\\":true,\\\"list_ms\\\":1796688000000}\",\"signature\":\"d65dc76304d1a98326260f125d2f4941e009a491fcc7d8115ce9ceecf87bc9a47cb406ef866afb5ac7e56d1e0d9351a18e4a9f40cbb1599ddee613c34198dd0c\"}"
+    },
+    {
+      "path": "sign-in",
+      "answer": {
+        "nonce": "00112233445566778899aabbccddeeff",
+        "device": "0123456789abcdef0123456789abcdef",
+        "at_ms": 1796688001234,
+        "result": "wait",
+        "account": null,
+        "list": null,
+        "wait_ms": 540000,
+        "check_at_launch": true,
+        "list_ms": 1796688000000
+      },
+      "payload": "{\"nonce\":\"00112233445566778899aabbccddeeff\",\"device\":\"0123456789abcdef0123456789abcdef\",\"at_ms\":1796688001234,\"result\":\"wait\",\"account\":null,\"list\":null,\"wait_ms\":540000,\"check_at_launch\":true,\"list_ms\":1796688000000}",
+      "file": "{\"format\":1,\"key_id\":1,\"payload\":\"{\\\"nonce\\\":\\\"00112233445566778899aabbccddeeff\\\",\\\"device\\\":\\\"0123456789abcdef0123456789abcdef\\\",\\\"at_ms\\\":1796688001234,\\\"result\\\":\\\"wait\\\",\\\"account\\\":null,\\\"list\\\":null,\\\"wait_ms\\\":540000,\\\"check_at_launch\\\":true,\\\"list_ms\\\":1796688000000}\",\"signature\":\"1ddf23d4cc70c4f11ea5a47eea03f976537577ba88f759581f879c0b736f104be2846d383ec68695d9adc91104eb6d7f201d34c8b55ba95a65b54e09124efd00\"}"
+    },
+    {
+      "path": "sign-in",
+      "answer": {
+        "nonce": "00112233445566778899aabbccddeeff",
+        "device": "0123456789abcdef0123456789abcdef",
+        "at_ms": 1796688001234,
+        "result": "limit",
+        "account": {
+          "id": "101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f",
+          "name": "Taro",
+          "pro": true,
+          "until_ms": null,
+          "limit": 3,
+          "devices": 3,
+          "code": false,
+          "temporary": false
+        },
+        "list": [
+          {
+            "device": "fedcba9876543210fedcba9876543210",
+            "platform": "android",
+            "os": "Android 15",
+            "model": "Google Pixel 9",
+            "app": "0.2.0",
+            "first_ms": 1794960001234,
+            "last_ms": 1796684401234
+          },
+          {
+            "device": "aaaaaaaaaaaaaaaabbbbbbbbbbbbbbbb",
+            "platform": "web",
+            "os": "Windows 11",
+            "model": "Chrome 131 · 14\"",
+            "app": "0.1.2",
+            "first_ms": 1795910401234,
+            "last_ms": 1796515201234
+          },
+          {
+            "device": "11223344556677881122334455667788",
+            "platform": "android",
+            "os": "Android 14",
+            "model": "小米平板 6",
+            "app": "0.2.0",
+            "first_ms": 1793232001234,
+            "last_ms": 1794096001234
+          }
+        ],
+        "wait_ms": null,
+        "check_at_launch": true,
+        "list_ms": 1796688000000
+      },
+      "payload": "{\"nonce\":\"00112233445566778899aabbccddeeff\",\"device\":\"0123456789abcdef0123456789abcdef\",\"at_ms\":1796688001234,\"result\":\"limit\",\"account\":{\"id\":\"101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f\",\"name\":\"Taro\",\"pro\":true,\"until_ms\":null,\"limit\":3,\"devices\":3,\"code\":false,\"temporary\":false},\"list\":[{\"device\":\"fedcba9876543210fedcba9876543210\",\"platform\":\"android\",\"os\":\"Android 15\",\"model\":\"Google Pixel 9\",\"app\":\"0.2.0\",\"first_ms\":1794960001234,\"last_ms\":1796684401234},{\"device\":\"aaaaaaaaaaaaaaaabbbbbbbbbbbbbbbb\",\"platform\":\"web\",\"os\":\"Windows 11\",\"model\":\"Chrome 131 · 14\\\"\",\"app\":\"0.1.2\",\"first_ms\":1795910401234,\"last_ms\":1796515201234},{\"device\":\"11223344556677881122334455667788\",\"platform\":\"android\",\"os\":\"Android 14\",\"model\":\"小米平板 6\",\"app\":\"0.2.0\",\"first_ms\":1793232001234,\"last_ms\":1794096001234}],\"wait_ms\":null,\"check_at_launch\":true,\"list_ms\":1796688000000}",
+      "file": "{\"format\":1,\"key_id\":1,\"payload\":\"{\\\"nonce\\\":\\\"00112233445566778899aabbccddeeff\\\",\\\"device\\\":\\\"0123456789abcdef0123456789abcdef\\\",\\\"at_ms\\\":1796688001234,\\\"result\\\":\\\"limit\\\",\\\"account\\\":{\\\"id\\\":\\\"101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f\\\",\\\"name\\\":\\\"Taro\\\",\\\"pro\\\":true,\\\"until_ms\\\":null,\\\"limit\\\":3,\\\"devices\\\":3,\\\"code\\\":false,\\\"temporary\\\":false},\\\"list\\\":[{\\\"device\\\":\\\"fedcba9876543210fedcba9876543210\\\",\\\"platform\\\":\\\"android\\\",\\\"os\\\":\\\"Android 15\\\",\\\"model\\\":\\\"Google Pixel 9\\\",\\\"app\\\":\\\"0.2.0\\\",\\\"first_ms\\\":1794960001234,\\\"last_ms\\\":1796684401234},{\\\"device\\\":\\\"aaaaaaaaaaaaaaaabbbbbbbbbbbbbbbb\\\",\\\"platform\\\":\\\"web\\\",\\\"os\\\":\\\"Windows 11\\\",\\\"model\\\":\\\"Chrome 131 · 14\\\\\\\"\\\",\\\"app\\\":\\\"0.1.2\\\",\\\"first_ms\\\":1795910401234,\\\"last_ms\\\":1796515201234},{\\\"device\\\":\\\"11223344556677881122334455667788\\\",\\\"platform\\\":\\\"android\\\",\\\"os\\\":\\\"Android 14\\\",\\\"model\\\":\\\"小米平板 6\\\",\\\"app\\\":\\\"0.2.0\\\",\\\"first_ms\\\":1793232001234,\\\"last_ms\\\":1794096001234}],\\\"wait_ms\\\":null,\\\"check_at_launch\\\":true,\\\"list_ms\\\":1796688000000}\",\"signature\":\"3f6f965c96605c62258a6071978af9946fe50c682d4d1e2bd432064c5791ea9eaa6ecc78893fc789eb692783fad28221f95419a816aeac2ddd7b3c56714b1602\"}"
+    },
+    {
+      "path": "code",
+      "answer": {
+        "nonce": "00112233445566778899aabbccddeeff",
+        "device": "0123456789abcdef0123456789abcdef",
+        "at_ms": 1796688001234,
+        "result": "ok",
+        "account": {
+          "id": "101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f",
+          "name": "Taro",
+          "pro": true,
+          "until_ms": 1799280000000,
+          "limit": 3,
+          "devices": 2,
+          "code": true,
+          "temporary": false
+        },
+        "list": null,
+        "wait_ms": null,
+        "check_at_launch": true,
+        "list_ms": 1796688000000
+      },
+      "payload": "{\"nonce\":\"00112233445566778899aabbccddeeff\",\"device\":\"0123456789abcdef0123456789abcdef\",\"at_ms\":1796688001234,\"result\":\"ok\",\"account\":{\"id\":\"101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f\",\"name\":\"Taro\",\"pro\":true,\"until_ms\":1799280000000,\"limit\":3,\"devices\":2,\"code\":true,\"temporary\":false},\"list\":null,\"wait_ms\":null,\"check_at_launch\":true,\"list_ms\":1796688000000}",
+      "file": "{\"format\":1,\"key_id\":1,\"payload\":\"{\\\"nonce\\\":\\\"00112233445566778899aabbccddeeff\\\",\\\"device\\\":\\\"0123456789abcdef0123456789abcdef\\\",\\\"at_ms\\\":1796688001234,\\\"result\\\":\\\"ok\\\",\\\"account\\\":{\\\"id\\\":\\\"101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f\\\",\\\"name\\\":\\\"Taro\\\",\\\"pro\\\":true,\\\"until_ms\\\":1799280000000,\\\"limit\\\":3,\\\"devices\\\":2,\\\"code\\\":true,\\\"temporary\\\":false},\\\"list\\\":null,\\\"wait_ms\\\":null,\\\"check_at_launch\\\":true,\\\"list_ms\\\":1796688000000}\",\"signature\":\"54942ae5b2aeab822343404db890ff05c4e235b8227ea0286b5a674febbd6d233fa61cd2ada185a6858c1c78e7608bed36c70afde3483b443ac3218cce2b4506\"}"
+    },
+    {
+      "path": "devices",
+      "answer": {
+        "nonce": "00112233445566778899aabbccddeeff",
+        "device": "0123456789abcdef0123456789abcdef",
+        "at_ms": 1796688001234,
+        "result": "ok",
+        "account": {
+          "id": "101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f",
+          "name": "Taro",
+          "pro": true,
+          "until_ms": null,
+          "limit": 3,
+          "devices": 2,
+          "code": false,
+          "temporary": false
+        },
+        "list": [
+          {
+            "device": "0123456789abcdef0123456789abcdef",
+            "platform": "macos",
+            "os": "macOS 15.2",
+            "model": "Mac14,2",
+            "app": "0.2.0",
+            "first_ms": 1796688001234,
+            "last_ms": 1796688001234
+          },
+          {
+            "device": "fedcba9876543210fedcba9876543210",
+            "platform": "android",
+            "os": "Android 15",
+            "model": "Google Pixel 9",
+            "app": "0.2.0",
+            "first_ms": 1794960001234,
+            "last_ms": 1796684401234
+          }
+        ],
+        "wait_ms": null,
+        "check_at_launch": true,
+        "list_ms": 1796688000000
+      },
+      "payload": "{\"nonce\":\"00112233445566778899aabbccddeeff\",\"device\":\"0123456789abcdef0123456789abcdef\",\"at_ms\":1796688001234,\"result\":\"ok\",\"account\":{\"id\":\"101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f\",\"name\":\"Taro\",\"pro\":true,\"until_ms\":null,\"limit\":3,\"devices\":2,\"code\":false,\"temporary\":false},\"list\":[{\"device\":\"0123456789abcdef0123456789abcdef\",\"platform\":\"macos\",\"os\":\"macOS 15.2\",\"model\":\"Mac14,2\",\"app\":\"0.2.0\",\"first_ms\":1796688001234,\"last_ms\":1796688001234},{\"device\":\"fedcba9876543210fedcba9876543210\",\"platform\":\"android\",\"os\":\"Android 15\",\"model\":\"Google Pixel 9\",\"app\":\"0.2.0\",\"first_ms\":1794960001234,\"last_ms\":1796684401234}],\"wait_ms\":null,\"check_at_launch\":true,\"list_ms\":1796688000000}",
+      "file": "{\"format\":1,\"key_id\":1,\"payload\":\"{\\\"nonce\\\":\\\"00112233445566778899aabbccddeeff\\\",\\\"device\\\":\\\"0123456789abcdef0123456789abcdef\\\",\\\"at_ms\\\":1796688001234,\\\"result\\\":\\\"ok\\\",\\\"account\\\":{\\\"id\\\":\\\"101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f\\\",\\\"name\\\":\\\"Taro\\\",\\\"pro\\\":true,\\\"until_ms\\\":null,\\\"limit\\\":3,\\\"devices\\\":2,\\\"code\\\":false,\\\"temporary\\\":false},\\\"list\\\":[{\\\"device\\\":\\\"0123456789abcdef0123456789abcdef\\\",\\\"platform\\\":\\\"macos\\\",\\\"os\\\":\\\"macOS 15.2\\\",\\\"model\\\":\\\"Mac14,2\\\",\\\"app\\\":\\\"0.2.0\\\",\\\"first_ms\\\":1796688001234,\\\"last_ms\\\":1796688001234},{\\\"device\\\":\\\"fedcba9876543210fedcba9876543210\\\",\\\"platform\\\":\\\"android\\\",\\\"os\\\":\\\"Android 15\\\",\\\"model\\\":\\\"Google Pixel 9\\\",\\\"app\\\":\\\"0.2.0\\\",\\\"first_ms\\\":1794960001234,\\\"last_ms\\\":1796684401234}],\\\"wait_ms\\\":null,\\\"check_at_launch\\\":true,\\\"list_ms\\\":1796688000000}\",\"signature\":\"c4528442f093812e20c173a0fa95a7864d73d11b19dab785b587838355081fb56cd3224cb67b711620dbb05bc70f25b52b6ca7b70405b194a4668689608fbe07\"}"
+    },
+    {
+      "path": "devices",
+      "answer": {
+        "nonce": "00112233445566778899aabbccddeeff",
+        "device": "0123456789abcdef0123456789abcdef",
+        "at_ms": 1796688001234,
+        "result": "signed_out",
+        "account": null,
+        "list": null,
+        "wait_ms": null,
+        "check_at_launch": true,
+        "list_ms": 1796688000000
+      },
+      "payload": "{\"nonce\":\"00112233445566778899aabbccddeeff\",\"device\":\"0123456789abcdef0123456789abcdef\",\"at_ms\":1796688001234,\"result\":\"signed_out\",\"account\":null,\"list\":null,\"wait_ms\":null,\"check_at_launch\":true,\"list_ms\":1796688000000}",
+      "file": "{\"format\":1,\"key_id\":1,\"payload\":\"{\\\"nonce\\\":\\\"00112233445566778899aabbccddeeff\\\",\\\"device\\\":\\\"0123456789abcdef0123456789abcdef\\\",\\\"at_ms\\\":1796688001234,\\\"result\\\":\\\"signed_out\\\",\\\"account\\\":null,\\\"list\\\":null,\\\"wait_ms\\\":null,\\\"check_at_launch\\\":true,\\\"list_ms\\\":1796688000000}\",\"signature\":\"b4679c29f804dc93254cb30827d03821238f10137a45c43e8e01265ce9c4da040d4d67bd08ef872fbadae2f49a7bd41bfad31821077b6a96c8cc68d77ac8f70e\"}"
+    },
+    {
+      "path": "sign-out",
+      "answer": {
+        "nonce": "00112233445566778899aabbccddeeff",
+        "device": "0123456789abcdef0123456789abcdef",
+        "at_ms": 1796688001234,
+        "result": "ok",
+        "account": {
+          "id": "101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f",
+          "name": "Taro",
+          "pro": true,
+          "until_ms": null,
+          "limit": 3,
+          "devices": 1,
+          "code": false,
+          "temporary": false
+        },
+        "list": [
+          {
+            "device": "0123456789abcdef0123456789abcdef",
+            "platform": "macos",
+            "os": "macOS 15.2",
+            "model": "Mac14,2",
+            "app": "0.2.0",
+            "first_ms": 1796688001234,
+            "last_ms": 1796688001234
+          }
+        ],
+        "wait_ms": null,
+        "check_at_launch": true,
+        "list_ms": 1796688000000
+      },
+      "payload": "{\"nonce\":\"00112233445566778899aabbccddeeff\",\"device\":\"0123456789abcdef0123456789abcdef\",\"at_ms\":1796688001234,\"result\":\"ok\",\"account\":{\"id\":\"101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f\",\"name\":\"Taro\",\"pro\":true,\"until_ms\":null,\"limit\":3,\"devices\":1,\"code\":false,\"temporary\":false},\"list\":[{\"device\":\"0123456789abcdef0123456789abcdef\",\"platform\":\"macos\",\"os\":\"macOS 15.2\",\"model\":\"Mac14,2\",\"app\":\"0.2.0\",\"first_ms\":1796688001234,\"last_ms\":1796688001234}],\"wait_ms\":null,\"check_at_launch\":true,\"list_ms\":1796688000000}",
+      "file": "{\"format\":1,\"key_id\":1,\"payload\":\"{\\\"nonce\\\":\\\"00112233445566778899aabbccddeeff\\\",\\\"device\\\":\\\"0123456789abcdef0123456789abcdef\\\",\\\"at_ms\\\":1796688001234,\\\"result\\\":\\\"ok\\\",\\\"account\\\":{\\\"id\\\":\\\"101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f\\\",\\\"name\\\":\\\"Taro\\\",\\\"pro\\\":true,\\\"until_ms\\\":null,\\\"limit\\\":3,\\\"devices\\\":1,\\\"code\\\":false,\\\"temporary\\\":false},\\\"list\\\":[{\\\"device\\\":\\\"0123456789abcdef0123456789abcdef\\\",\\\"platform\\\":\\\"macos\\\",\\\"os\\\":\\\"macOS 15.2\\\",\\\"model\\\":\\\"Mac14,2\\\",\\\"app\\\":\\\"0.2.0\\\",\\\"first_ms\\\":1796688001234,\\\"last_ms\\\":1796688001234}],\\\"wait_ms\\\":null,\\\"check_at_launch\\\":true,\\\"list_ms\\\":1796688000000}\",\"signature\":\"5ae1e8cdf8e412cd6a4fb3d10f2455aa9ad4f44fef9a1b288c2292a4435ba3930b40e335fb9911c61ae4f0915d0ddd6614bc2bb53b9c8fb71cc5e1639bf87209\"}"
+    },
+    {
+      "path": "password",
+      "answer": {
+        "nonce": "00112233445566778899aabbccddeeff",
+        "device": "0123456789abcdef0123456789abcdef",
+        "at_ms": 1796688001234,
+        "result": "ok",
+        "account": {
+          "id": "101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f",
+          "name": "Taro",
+          "pro": true,
+          "until_ms": null,
+          "limit": 3,
+          "devices": 2,
+          "code": false,
+          "temporary": false
+        },
+        "list": null,
+        "wait_ms": null,
+        "check_at_launch": true,
+        "list_ms": 1796688000000
+      },
+      "payload": "{\"nonce\":\"00112233445566778899aabbccddeeff\",\"device\":\"0123456789abcdef0123456789abcdef\",\"at_ms\":1796688001234,\"result\":\"ok\",\"account\":{\"id\":\"101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f\",\"name\":\"Taro\",\"pro\":true,\"until_ms\":null,\"limit\":3,\"devices\":2,\"code\":false,\"temporary\":false},\"list\":null,\"wait_ms\":null,\"check_at_launch\":true,\"list_ms\":1796688000000}",
+      "file": "{\"format\":1,\"key_id\":1,\"payload\":\"{\\\"nonce\\\":\\\"00112233445566778899aabbccddeeff\\\",\\\"device\\\":\\\"0123456789abcdef0123456789abcdef\\\",\\\"at_ms\\\":1796688001234,\\\"result\\\":\\\"ok\\\",\\\"account\\\":{\\\"id\\\":\\\"101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f\\\",\\\"name\\\":\\\"Taro\\\",\\\"pro\\\":true,\\\"until_ms\\\":null,\\\"limit\\\":3,\\\"devices\\\":2,\\\"code\\\":false,\\\"temporary\\\":false},\\\"list\\\":null,\\\"wait_ms\\\":null,\\\"check_at_launch\\\":true,\\\"list_ms\\\":1796688000000}\",\"signature\":\"c40cc77b8f32ec28212f48a15f5f93df6d4727dd33ca579558b2806aa75c76680625e900b497423043caba41c9d3279113d21b1849b0d0ca75ae527862323a05\"}"
+    },
+    {
+      "path": "delete",
+      "answer": {
+        "nonce": "00112233445566778899aabbccddeeff",
+        "device": "0123456789abcdef0123456789abcdef",
+        "at_ms": 1796688001234,
+        "result": "ok",
+        "account": null,
+        "list": null,
+        "wait_ms": null,
+        "check_at_launch": true,
+        "list_ms": 1796688000000
+      },
+      "payload": "{\"nonce\":\"00112233445566778899aabbccddeeff\",\"device\":\"0123456789abcdef0123456789abcdef\",\"at_ms\":1796688001234,\"result\":\"ok\",\"account\":null,\"list\":null,\"wait_ms\":null,\"check_at_launch\":true,\"list_ms\":1796688000000}",
+      "file": "{\"format\":1,\"key_id\":1,\"payload\":\"{\\\"nonce\\\":\\\"00112233445566778899aabbccddeeff\\\",\\\"device\\\":\\\"0123456789abcdef0123456789abcdef\\\",\\\"at_ms\\\":1796688001234,\\\"result\\\":\\\"ok\\\",\\\"account\\\":null,\\\"list\\\":null,\\\"wait_ms\\\":null,\\\"check_at_launch\\\":true,\\\"list_ms\\\":1796688000000}\",\"signature\":\"c69704830636fe35c69031afb8544cd245e32af8bbf6323258b7d702fd43c443a33874f8d65b84486b38d1b609dae47777cf96ce184e9731272afc654ab99a07\"}"
+    }
+  ],
+  "checks": [
+    {
+      "answer": {
+        "nonce": "00112233445566778899aabbccddeeff",
+        "hash": "101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f",
+        "device": "0123456789abcdef0123456789abcdef",
+        "at_ms": 1796688001234,
+        "verdict": "active",
+        "devices": 2,
+        "limit": 3,
+        "expires_ms": null,
+        "check_at_launch": true,
+        "list_ms": 1796688000000
+      },
+      "payload": "{\"nonce\":\"00112233445566778899aabbccddeeff\",\"hash\":\"101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f\",\"device\":\"0123456789abcdef0123456789abcdef\",\"at_ms\":1796688001234,\"verdict\":\"active\",\"devices\":2,\"limit\":3,\"expires_ms\":null,\"check_at_launch\":true,\"list_ms\":1796688000000}",
+      "file": "{\"format\":1,\"key_id\":1,\"payload\":\"{\\\"nonce\\\":\\\"00112233445566778899aabbccddeeff\\\",\\\"hash\\\":\\\"101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f\\\",\\\"device\\\":\\\"0123456789abcdef0123456789abcdef\\\",\\\"at_ms\\\":1796688001234,\\\"verdict\\\":\\\"active\\\",\\\"devices\\\":2,\\\"limit\\\":3,\\\"expires_ms\\\":null,\\\"check_at_launch\\\":true,\\\"list_ms\\\":1796688000000}\",\"signature\":\"e693aeceae925355eec6b49c7ce63d589bb19db5f27ba398fab6850874a51fff4d251eab04cd41be442aec991fc42a029b5f80a22636875fabeaf9315718a709\"}"
+    },
+    {
+      "answer": {
+        "nonce": "00112233445566778899aabbccddeeff",
+        "hash": "101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f",
+        "device": "0123456789abcdef0123456789abcdef",
+        "at_ms": 1796688001234,
+        "verdict": "active",
+        "devices": 1,
+        "limit": 3,
+        "expires_ms": 1799280000000,
+        "check_at_launch": true,
+        "list_ms": 1796688000000
+      },
+      "payload": "{\"nonce\":\"00112233445566778899aabbccddeeff\",\"hash\":\"101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f\",\"device\":\"0123456789abcdef0123456789abcdef\",\"at_ms\":1796688001234,\"verdict\":\"active\",\"devices\":1,\"limit\":3,\"expires_ms\":1799280000000,\"check_at_launch\":true,\"list_ms\":1796688000000}",
+      "file": "{\"format\":1,\"key_id\":1,\"payload\":\"{\\\"nonce\\\":\\\"00112233445566778899aabbccddeeff\\\",\\\"hash\\\":\\\"101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f\\\",\\\"device\\\":\\\"0123456789abcdef0123456789abcdef\\\",\\\"at_ms\\\":1796688001234,\\\"verdict\\\":\\\"active\\\",\\\"devices\\\":1,\\\"limit\\\":3,\\\"expires_ms\\\":1799280000000,\\\"check_at_launch\\\":true,\\\"list_ms\\\":1796688000000}\",\"signature\":\"3c1ebcd658aa99c6456156475ec1aab5eb4ac77df40af5607f65737d1d70ff2ff5b939597950df6f3a77eb64eb79e14f51134079462d4068cd50f73d80cbbb02\"}"
+    },
+    {
+      "answer": {
+        "nonce": "00112233445566778899aabbccddeeff",
+        "hash": "101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f",
+        "device": "0123456789abcdef0123456789abcdef",
+        "at_ms": 1796688001234,
+        "verdict": "no_pro",
+        "devices": 1,
+        "limit": 3,
+        "expires_ms": null,
+        "check_at_launch": true,
+        "list_ms": 1796688000000
+      },
+      "payload": "{\"nonce\":\"00112233445566778899aabbccddeeff\",\"hash\":\"101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f\",\"device\":\"0123456789abcdef0123456789abcdef\",\"at_ms\":1796688001234,\"verdict\":\"no_pro\",\"devices\":1,\"limit\":3,\"expires_ms\":null,\"check_at_launch\":true,\"list_ms\":1796688000000}",
+      "file": "{\"format\":1,\"key_id\":1,\"payload\":\"{\\\"nonce\\\":\\\"00112233445566778899aabbccddeeff\\\",\\\"hash\\\":\\\"101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f\\\",\\\"device\\\":\\\"0123456789abcdef0123456789abcdef\\\",\\\"at_ms\\\":1796688001234,\\\"verdict\\\":\\\"no_pro\\\",\\\"devices\\\":1,\\\"limit\\\":3,\\\"expires_ms\\\":null,\\\"check_at_launch\\\":true,\\\"list_ms\\\":1796688000000}\",\"signature\":\"72689e6f8866727004216322a12deedac6b80ababecc9547b8068781b825c6608f3986630217e392df1f3c664325ab41cc490e91fc4aa105d266fc8780c5b802\"}"
+    },
+    {
+      "answer": {
+        "nonce": "00112233445566778899aabbccddeeff",
+        "hash": "101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f",
+        "device": "0123456789abcdef0123456789abcdef",
+        "at_ms": 1796688001234,
+        "verdict": "expired",
+        "devices": 1,
+        "limit": 3,
+        "expires_ms": 1796601601234,
+        "check_at_launch": true,
+        "list_ms": 1796688000000
+      },
+      "payload": "{\"nonce\":\"00112233445566778899aabbccddeeff\",\"hash\":\"101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f\",\"device\":\"0123456789abcdef0123456789abcdef\",\"at_ms\":1796688001234,\"verdict\":\"expired\",\"devices\":1,\"limit\":3,\"expires_ms\":1796601601234,\"check_at_launch\":true,\"list_ms\":1796688000000}",
+      "file": "{\"format\":1,\"key_id\":1,\"payload\":\"{\\\"nonce\\\":\\\"00112233445566778899aabbccddeeff\\\",\\\"hash\\\":\\\"101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f\\\",\\\"device\\\":\\\"0123456789abcdef0123456789abcdef\\\",\\\"at_ms\\\":1796688001234,\\\"verdict\\\":\\\"expired\\\",\\\"devices\\\":1,\\\"limit\\\":3,\\\"expires_ms\\\":1796601601234,\\\"check_at_launch\\\":true,\\\"list_ms\\\":1796688000000}\",\"signature\":\"aff110d20a6581721dd39997cb355d69a782c40fd8801f517dc54e9903265fee8f147b87241434807173f4c7dd4267450dd750120f40fe06ee62364912d36206\"}"
+    },
+    {
+      "answer": {
+        "nonce": "00112233445566778899aabbccddeeff",
+        "hash": "101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f",
+        "device": "0123456789abcdef0123456789abcdef",
+        "at_ms": 1796688001234,
+        "verdict": "signed_out",
+        "devices": 0,
+        "limit": null,
+        "expires_ms": null,
+        "check_at_launch": true,
+        "list_ms": 1796688000000
+      },
+      "payload": "{\"nonce\":\"00112233445566778899aabbccddeeff\",\"hash\":\"101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f\",\"device\":\"0123456789abcdef0123456789abcdef\",\"at_ms\":1796688001234,\"verdict\":\"signed_out\",\"devices\":0,\"limit\":null,\"expires_ms\":null,\"check_at_launch\":true,\"list_ms\":1796688000000}",
+      "file": "{\"format\":1,\"key_id\":1,\"payload\":\"{\\\"nonce\\\":\\\"00112233445566778899aabbccddeeff\\\",\\\"hash\\\":\\\"101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f\\\",\\\"device\\\":\\\"0123456789abcdef0123456789abcdef\\\",\\\"at_ms\\\":1796688001234,\\\"verdict\\\":\\\"signed_out\\\",\\\"devices\\\":0,\\\"limit\\\":null,\\\"expires_ms\\\":null,\\\"check_at_launch\\\":true,\\\"list_ms\\\":1796688000000}\",\"signature\":\"72723aacc068a91d78842bab5f0db9c0876c2a72967374be3836926e47969b3b014b7a20cbf8d76302819002081a4c45623b67297920781982d6aea999b9d40b\"}"
+    },
+    {
+      "answer": {
+        "nonce": "00112233445566778899aabbccddeeff",
+        "hash": "101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f",
+        "device": "0123456789abcdef0123456789abcdef",
+        "at_ms": 1796688001234,
+        "verdict": "unknown",
+        "devices": 0,
+        "limit": null,
+        "expires_ms": null,
+        "check_at_launch": true,
+        "list_ms": 1796688000000
+      },
+      "payload": "{\"nonce\":\"00112233445566778899aabbccddeeff\",\"hash\":\"101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f\",\"device\":\"0123456789abcdef0123456789abcdef\",\"at_ms\":1796688001234,\"verdict\":\"unknown\",\"devices\":0,\"limit\":null,\"expires_ms\":null,\"check_at_launch\":true,\"list_ms\":1796688000000}",
+      "file": "{\"format\":1,\"key_id\":1,\"payload\":\"{\\\"nonce\\\":\\\"00112233445566778899aabbccddeeff\\\",\\\"hash\\\":\\\"101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f\\\",\\\"device\\\":\\\"0123456789abcdef0123456789abcdef\\\",\\\"at_ms\\\":1796688001234,\\\"verdict\\\":\\\"unknown\\\",\\\"devices\\\":0,\\\"limit\\\":null,\\\"expires_ms\\\":null,\\\"check_at_launch\\\":true,\\\"list_ms\\\":1796688000000}\",\"signature\":\"a26dca4803c1e6c89aeabb6d4924830f49a833b636916d4fcc49cda726f0bdecb625cf8c7d50f2ddb53caa432992ccfa19554699c2e98590b877e2efdf611c03\"}"
+    },
+    {
+      "answer": {
+        "nonce": "00112233445566778899aabbccddeeff",
+        "hash": "101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f",
+        "device": "0123456789abcdef0123456789abcdef",
+        "at_ms": 1796688001234,
+        "verdict": "not_listed",
+        "devices": 0,
+        "limit": null,
+        "expires_ms": null,
+        "check_at_launch": true,
+        "list_ms": 1796688000000
+      },
+      "payload": "{\"nonce\":\"00112233445566778899aabbccddeeff\",\"hash\":\"101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f\",\"device\":\"0123456789abcdef0123456789abcdef\",\"at_ms\":1796688001234,\"verdict\":\"not_listed\",\"devices\":0,\"limit\":null,\"expires_ms\":null,\"check_at_launch\":true,\"list_ms\":1796688000000}",
+      "file": "{\"format\":1,\"key_id\":1,\"payload\":\"{\\\"nonce\\\":\\\"00112233445566778899aabbccddeeff\\\",\\\"hash\\\":\\\"101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f\\\",\\\"device\\\":\\\"0123456789abcdef0123456789abcdef\\\",\\\"at_ms\\\":1796688001234,\\\"verdict\\\":\\\"not_listed\\\",\\\"devices\\\":0,\\\"limit\\\":null,\\\"expires_ms\\\":null,\\\"check_at_launch\\\":true,\\\"list_ms\\\":1796688000000}\",\"signature\":\"b25664d0d412a16d072cf3e9fbad0fb8534cc4fbdb33c08271519b980f78793f143aadff226ba7df31d6f1ece3721402d8e2ccab3d2d7d8b23a0f1e7ed9aec00\"}"
+    },
+    {
+      "answer": {
+        "nonce": "00112233445566778899aabbccddeeff",
+        "hash": "101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f",
+        "device": "0123456789abcdef0123456789abcdef",
+        "at_ms": 1796688001234,
+        "verdict": "left",
+        "devices": 1,
+        "limit": 3,
+        "expires_ms": null,
+        "check_at_launch": true,
+        "list_ms": 1796688000000
+      },
+      "payload": "{\"nonce\":\"00112233445566778899aabbccddeeff\",\"hash\":\"101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f\",\"device\":\"0123456789abcdef0123456789abcdef\",\"at_ms\":1796688001234,\"verdict\":\"left\",\"devices\":1,\"limit\":3,\"expires_ms\":null,\"check_at_launch\":true,\"list_ms\":1796688000000}",
+      "file": "{\"format\":1,\"key_id\":1,\"payload\":\"{\\\"nonce\\\":\\\"00112233445566778899aabbccddeeff\\\",\\\"hash\\\":\\\"101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f\\\",\\\"device\\\":\\\"0123456789abcdef0123456789abcdef\\\",\\\"at_ms\\\":1796688001234,\\\"verdict\\\":\\\"left\\\",\\\"devices\\\":1,\\\"limit\\\":3,\\\"expires_ms\\\":null,\\\"check_at_launch\\\":true,\\\"list_ms\\\":1796688000000}\",\"signature\":\"0aa3e32efa7b484663bf2c89c1d2826084a7189f4a1c26e13418d1a24a982b30990fbf3ddbf07d4c7d036fde479a2c32466f058ff64ce182e0eee7ad1a7b2a0b\"}"
+    }
+  ],
+  "note": {
+    "id": "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+    "note": "Mio, met at the concert · 音乐会",
+    "nonce": "080808080808080808080808",
+    "sealed": "CAgICAgICAgICAgIFq9aWvO9Awiv+y6vkEwXp+1UnCVzw0LR40BO7sr6Ss3UGDkkeM/TM/ky7yWVcwrM7M28IA=="
+  },
+  "admin_payloads": [
+    "{\"op\":\"account_add\",\"at_ms\":1796688001234,\"nonce\":\"00112233445566778899aabbccddeeff\",\"id\":\"a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf\",\"name\":\"Mio+Music@Example.COM\",\"key\":\"c307fce83126ea0227ca4105e8bac21acbfc733074309d540727c3ea7d1d3fa0\",\"pro\":true,\"pro_until_ms\":null,\"devices\":3,\"note\":\"CAgICAgICAgICAgIFq9aWvO9Awiv+y6vkEwXp+1UnCVzw0LR40BO7sr6Ss3UGDkkeM/TM/ky7yWVcwrM7M28IA==\"}",
+    "{\"op\":\"accounts\",\"at_ms\":1796688001234,\"nonce\":\"00112233445566778899aabbccddeeff\"}",
+    "{\"op\":\"account_set\",\"at_ms\":1796688001234,\"nonce\":\"00112233445566778899aabbccddeeff\",\"id\":\"a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf\",\"pro\":true,\"pro_until_ms\":1799280000000,\"devices\":null,\"note\":null}",
+    "{\"op\":\"account_set\",\"at_ms\":1796688001234,\"nonce\":\"00112233445566778899aabbccddeeff\",\"id\":\"a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf\",\"blocked\":true}",
+    "{\"op\":\"account_password\",\"at_ms\":1796688001234,\"nonce\":\"00112233445566778899aabbccddeeff\",\"id\":\"a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf\",\"key\":\"7166d77c991dae5bff89bb630164953fbe6807b75cbacdd3cb4da6e7d1322c41\",\"sign_out\":true}",
+    "{\"op\":\"account_forget\",\"at_ms\":1796688001234,\"nonce\":\"00112233445566778899aabbccddeeff\",\"id\":\"a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf\"}",
+    "{\"op\":\"sign_up\",\"at_ms\":1796688001234,\"nonce\":\"00112233445566778899aabbccddeeff\",\"value\":\"open\"}"
+  ],
+  "admin_payload": "{\"op\":\"account_add\",\"at_ms\":1796688001234,\"nonce\":\"00112233445566778899aabbccddeeff\",\"id\":\"a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf\",\"name\":\"Mio+Music@Example.COM\",\"key\":\"c307fce83126ea0227ca4105e8bac21acbfc733074309d540727c3ea7d1d3fa0\",\"pro\":true,\"pro_until_ms\":null,\"devices\":3,\"note\":\"CAgICAgICAgICAgIFq9aWvO9Awiv+y6vkEwXp+1UnCVzw0LR40BO7sr6Ss3UGDkkeM/TM/ky7yWVcwrM7M28IA==\"}",
+  "admin": "{\"key_id\":3,\"payload\":\"{\\\"op\\\":\\\"account_add\\\",\\\"at_ms\\\":1796688001234,\\\"nonce\\\":\\\"00112233445566778899aabbccddeeff\\\",\\\"id\\\":\\\"a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf\\\",\\\"name\\\":\\\"Mio+Music@Example.COM\\\",\\\"key\\\":\\\"c307fce83126ea0227ca4105e8bac21acbfc733074309d540727c3ea7d1d3fa0\\\",\\\"pro\\\":true,\\\"pro_until_ms\\\":null,\\\"devices\\\":3,\\\"note\\\":\\\"CAgICAgICAgICAgIFq9aWvO9Awiv+y6vkEwXp+1UnCVzw0LR40BO7sr6Ss3UGDkkeM/TM/ky7yWVcwrM7M28IA==\\\"}\",\"signature\":\"1daeee60dfd87060c9ac1d3f9aea9ded2098a2206d0b87bb721ed8da3e26de804c697cbbf7b4d35c3dc4043fdd6759c3a5d7b503b483ca307aad7a185ab6fd0c\"}",
+  "panel": {
+    "accounts": {
+      "now_ms": 1796688001234,
+      "sign_up": "code",
+      "accounts": [
+        {
+          "id": "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+          "name": "Mio+Music@Example.COM",
+          "made_by": "owner",
+          "pro": true,
+          "pro_until_ms": null,
+          "devices": 3,
+          "code": null,
+          "temporary": true,
+          "blocked": false,
+          "note": "CAgICAgICAgICAgIFq9aWvO9Awiv+y6vkEwXp+1UnCVzw0LR40BO7sr6Ss3UGDkkeM/TM/ky7yWVcwrM7M28IA==",
+          "made_ms": 1796601601234,
+          "last_ms": null,
+          "active": 0,
+          "signed_out": 0
+        },
+        {
+          "id": "101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f",
+          "name": "Taro",
+          "made_by": "person",
+          "pro": false,
+          "pro_until_ms": null,
+          "devices": 3,
+          "code": "1204d1da73cc3c84bfbc32c745933bae98a653c95800829362d36e11ce67e8a1",
+          "temporary": false,
+          "blocked": false,
+          "note": null,
+          "made_ms": 1794960001234,
+          "last_ms": 1796688001234,
+          "active": 2,
+          "signed_out": 1
+        }
+      ]
+    },
+    "overview_accounts": {
+      "total": 2,
+      "pro": 2,
+      "waiting": 0,
+      "blocked": 0,
+      "new": 0
+    }
+  }
+}

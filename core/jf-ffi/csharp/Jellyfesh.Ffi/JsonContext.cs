@@ -51,6 +51,7 @@ namespace Jellyfesh.Ffi;
 [JsonSerializable(typeof(IReadOnlyList<EqPreset>))]
 [JsonSerializable(typeof(IReadOnlyList<ShortcutRow>))]
 [JsonSerializable(typeof(IReadOnlyList<string>))]
+[JsonSerializable(typeof(IReadOnlyList<bool>))]
 [JsonSerializable(typeof(bool))]
 [JsonSerializable(typeof(string))]
 // Every variant record by its full name: several share a simple name (Event.Theme and Theme).
@@ -110,6 +111,7 @@ namespace Jellyfesh.Ffi;
 [JsonSerializable(typeof(Command.DeleteMadeLyrics), TypeInfoPropertyName = "CommandDeleteMadeLyrics")]
 [JsonSerializable(typeof(Command.AllowAudioUpload), TypeInfoPropertyName = "CommandAllowAudioUpload")]
 [JsonSerializable(typeof(Command.RevokeAudioUpload), TypeInfoPropertyName = "CommandRevokeAudioUpload")]
+[JsonSerializable(typeof(Command.ChooseSpeechModel), TypeInfoPropertyName = "CommandChooseSpeechModel")]
 [JsonSerializable(typeof(Command.DownloadSpeechModel), TypeInfoPropertyName = "CommandDownloadSpeechModel")]
 [JsonSerializable(typeof(Command.CancelSpeechModelDownload), TypeInfoPropertyName = "CommandCancelSpeechModelDownload")]
 [JsonSerializable(typeof(Command.DeleteSpeechModel), TypeInfoPropertyName = "CommandDeleteSpeechModel")]
@@ -119,6 +121,15 @@ namespace Jellyfesh.Ffi;
 [JsonSerializable(typeof(Command.CheckCode), TypeInfoPropertyName = "CommandCheckCode")]
 [JsonSerializable(typeof(Command.SignInDevice), TypeInfoPropertyName = "CommandSignInDevice")]
 [JsonSerializable(typeof(Command.PutOffSignIn), TypeInfoPropertyName = "CommandPutOffSignIn")]
+[JsonSerializable(typeof(Command.LookForAccounts), TypeInfoPropertyName = "CommandLookForAccounts")]
+[JsonSerializable(typeof(Command.SignInAccount), TypeInfoPropertyName = "CommandSignInAccount")]
+[JsonSerializable(typeof(Command.MakeAccount), TypeInfoPropertyName = "CommandMakeAccount")]
+[JsonSerializable(typeof(Command.LeaveAccount), TypeInfoPropertyName = "CommandLeaveAccount")]
+[JsonSerializable(typeof(Command.ChangeAccountPassword), TypeInfoPropertyName = "CommandChangeAccountPassword")]
+[JsonSerializable(typeof(Command.LoadAccountDevices), TypeInfoPropertyName = "CommandLoadAccountDevices")]
+[JsonSerializable(typeof(Command.SignOutAccountDevices), TypeInfoPropertyName = "CommandSignOutAccountDevices")]
+[JsonSerializable(typeof(Command.DeleteAccount), TypeInfoPropertyName = "CommandDeleteAccount")]
+[JsonSerializable(typeof(Command.ForgetAccountError), TypeInfoPropertyName = "CommandForgetAccountError")]
 [JsonSerializable(typeof(Command.CheckForUpdates), TypeInfoPropertyName = "CommandCheckForUpdates")]
 [JsonSerializable(typeof(Command.Discover), TypeInfoPropertyName = "CommandDiscover")]
 [JsonSerializable(typeof(Command.Details), TypeInfoPropertyName = "CommandDetails")]
@@ -279,6 +290,7 @@ namespace Jellyfesh.Ffi;
 [JsonSerializable(typeof(ProSource.Preview), TypeInfoPropertyName = "ProSourcePreview")]
 [JsonSerializable(typeof(ProSource.Store), TypeInfoPropertyName = "ProSourceStore")]
 [JsonSerializable(typeof(ProSource.Code), TypeInfoPropertyName = "ProSourceCode")]
+[JsonSerializable(typeof(ProSource.Account), TypeInfoPropertyName = "ProSourceAccount")]
 [JsonSerializable(typeof(FactKey.Version), TypeInfoPropertyName = "FactKeyVersion")]
 [JsonSerializable(typeof(FactKey.Genre), TypeInfoPropertyName = "FactKeyGenre")]
 [JsonSerializable(typeof(FactKey.Language), TypeInfoPropertyName = "FactKeyLanguage")]
@@ -333,6 +345,7 @@ public partial class JellyfeshJsonContext : JsonSerializerContext
 [JsonSerializable(typeof(PlaylistPageArgs))]
 [JsonSerializable(typeof(ExportArgs))]
 [JsonSerializable(typeof(TrackArgs))]
+[JsonSerializable(typeof(TracksArgs))]
 [JsonSerializable(typeof(ThumbnailArgs))]
 [JsonSerializable(typeof(EntitlementArgs))]
 [JsonSerializable(typeof(SchemaArgs))]
@@ -383,6 +396,8 @@ internal sealed record PlaylistPageArgs(long Id, uint Offset, uint Limit);
 internal sealed record ExportArgs(long Id, string Path);
 
 internal sealed record TrackArgs(TrackRef Track);
+
+internal sealed record TracksArgs(IReadOnlyList<TrackRef> Tracks);
 
 internal sealed record ThumbnailArgs(string Hash, uint SizePx);
 

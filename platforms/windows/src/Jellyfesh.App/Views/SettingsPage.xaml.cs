@@ -83,8 +83,8 @@ public sealed partial class SettingsPage : JfPage
 
     public SettingsViewModel ViewModel { get; }
 
-    /// <summary>The third-party notices the build puts next to the app (scripts/build.ps1).</summary>
-    private static string NoticesPath => Path.Combine(AppContext.BaseDirectory, "THIRD_PARTY_NOTICES.md");
+    /// <summary>The third-party notices the build puts in the app's Licences folder (scripts/build.ps1).</summary>
+    private static string NoticesPath => AppFolders.Notices;
 
     /// <summary>The website and its licences page, when the build knows the website (JfWebsite).</summary>
     private static AboutInfo.Links? Links => AppHost.Website;

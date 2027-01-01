@@ -175,6 +175,12 @@ class Watched {
     return this.page.evaluate(action, argument);
   }
 
+  /** Clicks what the selector finds in the page on screen: the driver's own ways to find a button walk
+   *  every element of a long list first. */
+  click(selector) {
+    return this.run((selector) => document.querySelector(`.route ${selector}`).click(), selector);
+  }
+
   go(place) {
     return this.run((place) => globalThis.jellyfesh.nav.switchTab(place), place);
   }
@@ -456,15 +462,15 @@ try {
     await watched.step(
       'a playlist of 5 000 opens',
       async () => {
-        await watched.page.getByRole('button', { name: 'Open Five Thousand' }).click();
-        await watched.page.getByRole('heading', { name: 'Five Thousand', level: 1 }).waitFor();
+        await watched.click('[aria-label="Open Five Thousand"]');
+        await watched.page.waitForFunction(() => document.querySelector('.route h1')?.textContent === 'Five Thousand');
       },
       1000,
     );
     await watched.step(
       'and plays',
       async () => {
-        await watched.page.locator('.route').getByRole('button', { name: 'Play', exact: true }).first().click();
+        await watched.click('.pill.primary');
         await playing(watched);
       },
       3000,
@@ -481,7 +487,7 @@ try {
     await watched.step(
       `all ${SONGS} songs play`,
       async () => {
-        await watched.page.locator('.route').getByRole('button', { name: 'Play', exact: true }).first().click();
+        await watched.click('.pill.primary');
         await playing(watched);
       },
       3000,

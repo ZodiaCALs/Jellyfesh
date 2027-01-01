@@ -31,7 +31,7 @@ mod tokenizer;
 #[cfg(test)]
 mod tests;
 
-pub use catalogue::{DEFAULT_MODEL, TextModelInfo, catalogue, model};
+pub use catalogue::{DEFAULT_MODEL, TextModelInfo, catalogue, model, recommended};
 pub use convert::{Conversion, convert};
 pub use model::{FORMAT, ModelConfig, Pooling, TextModel};
 pub use tokenizer::Tokenizer;

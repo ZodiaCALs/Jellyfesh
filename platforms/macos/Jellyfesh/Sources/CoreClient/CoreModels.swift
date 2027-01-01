@@ -1498,6 +1498,8 @@ enum ProOrigin: Hashable, Sendable {
     case store(ProShop)
     /// A code whose last group is `suffix`; `ProState.code` has its status.
     case code(suffix: String)
+    /// The account this Mac is signed in to; `ProState.account` has its status (ADR-0057).
+    case account(name: String)
 }
 
 /// What the code's checks said (`CodeState`, ADR-0032 §5).
@@ -1526,6 +1528,8 @@ enum CodeCheckProblem: Hashable, Sendable {
 /// Why Enter Code refused a code (`CodeError`); `limit` and `expired` come from the Pro server (ADR-0043).
 enum CodeRefusal: Hashable, Sendable {
     case malformed, notListed, offline, unavailable, invalid, limit, expired
+    /// This Mac is signed in to an account whose Pro works, and the code belongs to another account (ADR-0057).
+    case taken
 }
 
 /// The code kept on this device (`ProCodeStatus`).
@@ -1566,6 +1570,120 @@ struct ProSignInInfo: Hashable, Sendable {
     var codeNeeded: Bool = false
 }
 
+/// The account this Mac is signed in to (`ProAccount`, ADR-0057; docs/accounts.md), and what its checks said.
+struct ProAccountInfo: Hashable, Sendable {
+    var name: String
+    var state: AccountStanding
+    /// When the server last answered for it, ms since the epoch.
+    var checkedAtMs: Int64
+    /// While unchecked: when Pro pauses.
+    var untilMs: Int64? = nil
+    /// Why the last check failed, until one succeeds; nil while on or signed out.
+    var problem: CodeCheckProblem? = nil
+    /// When the account's Pro ends; while expired, when it ended. Nil: it has no end.
+    var expiresMs: Int64? = nil
+    /// How many devices are signed in, this one among them.
+    var devices: UInt32 = 1
+    /// How many may be; nil: any number.
+    var limit: UInt32? = nil
+    /// Its Pro comes from a code that is joined to it.
+    var fromCode: Bool = false
+    /// The seller made its password: ask the person to choose their own.
+    var temporaryPassword: Bool = false
+}
+
+/// How the account this Mac is signed in to stands (`AccountState`).
+enum AccountStanding: Hashable, Sendable {
+    /// Signed in, and its Pro works.
+    case on
+    /// Signed in, and the account has no Pro.
+    case noPro
+    /// A check is running and the account is not on.
+    case checking
+    /// The last check failed; Pro stays on until `untilMs`.
+    case unchecked
+    /// Checks have failed for 14 days: Pro is paused, saying why (`problem`).
+    case paused
+    /// The account's Pro ended (`expiresMs`).
+    case expired
+    /// This Mac was signed out of the account, which may be gone: the person signs in again.
+    case signedOut
+}
+
+/// A device that is signed in to the account, or with its code (`AccountDevice`).
+struct AccountDeviceInfo: Identifiable, Hashable, Sendable {
+    /// For `signOutAccountDevices` and `signInAccount`; never shown.
+    var id: String
+    /// `macos`, `windows`, `linux`, `android` or `web`.
+    var platform: String
+    /// "macOS 15.2"; may be empty.
+    var os: String
+    /// "Mac14,2", "Chrome 131"; may be empty.
+    var model: String
+    /// The Jellyfesh version it has; may be empty.
+    var app: String
+    /// When it first signed in, ms since the epoch.
+    var firstMs: Int64
+    /// When it was last used.
+    var lastMs: Int64
+    /// It is this Mac.
+    var thisDevice: Bool
+}
+
+/// What is being done with accounts (`AccountTask`).
+enum AccountActivity: Hashable, Sendable {
+    case lookingUp, signingIn, making, changingPassword, loadingDevices
+    /// Other devices are being signed out.
+    case signingOut
+    case deleting
+}
+
+/// Why it wasn't done (`AccountError`); the app words it.
+enum AccountRefusal: Hashable, Sendable {
+    /// This can't be a name: 3 to 64 letters, digits and . _ - @ +, without spaces.
+    case name
+    /// This can't be a password: it has fewer than 8 characters (or more than 128).
+    case password
+    /// The name or the password is wrong: never which.
+    case wrong
+    /// Another account has the name.
+    case taken
+    /// Only the seller makes accounts.
+    case closed
+    /// An account is made only with a code.
+    case codeNeeded
+    /// The code can't be used for an account.
+    case codeInvalid
+    /// The code belongs to another account.
+    case codeTaken
+    /// The account is signed in on as many devices as it allows (`ProState.accountDevices`).
+    case limit
+    /// The seller blocked the account.
+    case blocked
+    /// Too many tries (`ProState.accountWaitMs`).
+    case tooManyTries
+    /// The server takes no more accounts now.
+    case full
+    /// No Jellyfesh Pro server is known that has accounts: a code still works.
+    case noServer
+    /// The server could not be reached.
+    case offline
+    /// The server gave no answer.
+    case unavailable
+    /// The answer did not verify: an update may help.
+    case invalid
+}
+
+/// Who makes accounts, as the seller chose (`SignUp`).
+enum SignUpPolicy: Hashable, Sendable {
+    /// Anyone: Make an Account, with a code or without.
+    case open
+    /// Whoever has a code: Make an Account asks for one, unless one is kept on this Mac.
+    case withCode
+    /// Only the seller: no Make an Account.
+    case closed
+}
+
 /// The `Pro` slice.
 struct ProState: Hashable, Sendable {
     var version: UInt64
@@ -1588,6 +1706,22 @@ struct ProState: Hashable, Sendable {
     var signsIn: Bool = false
     /// The offer to sign this Mac in with it (ADR-0054), while there is one.
     var signIn: ProSignInInfo? = nil
+    /// This build can sign in to accounts (ADR-0057): Sign In… comes before Enter Code….
+    var accounts: Bool = false
+    /// The account this Mac is signed in to, or was until the server said otherwise. A code may be kept beside
+    /// it: `origin` says which one gives Pro.
+    var account: ProAccountInfo? = nil
+    /// What is being done with accounts now.
+    var accountActivity: AccountActivity? = nil
+    /// Why the last thing done with accounts failed, until the next try or `forgetAccountRefusal`.
+    var accountRefusal: AccountRefusal? = nil
+    /// With `accountRefusal` `.tooManyTries`: how long to wait, in ms.
+    var accountWaitMs: Int64? = nil
+    /// The devices the account is signed in on, the last used first: after `loadAccountDevices`, and with
+    /// `accountRefusal` `.limit`, when one of them has to go for this Mac.
+    var accountDevices: [AccountDeviceInfo]? = nil
+    /// Who makes accounts, once the server said it (`lookForAccounts`).
+    var signUp: SignUpPolicy? = nil
 
     static let inactive = ProState(version: 0, active: false, origin: .none, preview: false, stores: [], codes: true,
                                    code: nil, entering: false, codeRefusal: nil)
@@ -1690,12 +1824,40 @@ enum SpeechModelProgress: Hashable, Sendable {
     case failed(message: String)
 }
 
+/// What an on-device model is good at (`ModelNote`): each has its line in On-Device Models
+/// (docs/models.md).
+enum ModelStrength: Hashable, Sendable, CaseIterable {
+    case quickest, quick, quickEnglish, light, balanced, exact, exactQuick, exactFull
+    case mostExactLight, mostExact, texts
+}
+
+/// What On-Device Models says of a model beside its name, its size and its download
+/// (docs/models.md): of a speech model and a text model alike.
+struct ModelFacts: Hashable, Sendable {
+    /// What an interrupted download left: the next one goes on from there, Delete… removes it.
+    var keptBytes: UInt64 = 0
+    var strength: ModelStrength?
+    /// The memory it takes while it works, at its most.
+    var memoryBytes: UInt64 = 0
+    /// How many languages it understands.
+    var languages: UInt32 = 0
+    /// The language it understands (a BCP 47 tag), when it is one alone.
+    var language: String?
+    /// Recommended for this device.
+    var recommended = false
+    /// The round mark: the plugin works with it. One of them has it, here or not.
+    var inUse = false
+    /// Chosen, and used as soon as its download is done.
+    var next = false
+}
+
 /// An on-device speech model (`SpeechModelState`).
 struct SpeechModelInfo: Identifiable, Hashable, Sendable {
     var id: String
     var name: String
     var bytes: UInt64
     var progress: SpeechModelProgress
+    var facts = ModelFacts()
 }
 
 /// An origin the person allowed a plugin to send audio to (`AudioConsent`).
@@ -2206,6 +2368,7 @@ struct TextModelInfo: Identifiable, Hashable, Sendable {
     var name: String
     var bytes: UInt64
     var progress: TextModelProgress
+    var facts = ModelFacts()
 }
 
 /// A song of a group (`GroupedSong`).
@@ -2411,6 +2574,9 @@ enum CoreCommand: Equatable, Sendable {
     case deleteMadeLyrics(SongReference)
     case allowAudioUpload(plugin: String, origin: String)
     case revokeAudioUpload(plugin: String, origin: String)
+    /// On-Device Models: lyrics are made with this model from now on. One that is not here is
+    /// downloaded first (ask first), and the one in use is used until it is.
+    case chooseSpeechModel(id: String)
     case downloadSpeechModel(id: String)
     case cancelSpeechModelDownload(id: String)
     case deleteSpeechModel(id: String)
@@ -2424,6 +2590,28 @@ enum CoreCommand: Equatable, Sendable {
     case signInDevice
     /// Not Now: the offer to sign this Mac in was seen, and isn't shown by itself again.
     case putOffSignIn
+    // Jellyfesh Pro accounts (ADR-0057; docs/accounts.md): a refusal is `ProState.accountRefusal`
+    /// Sign In… was opened: the core finds the Pro server and asks it who makes accounts (`ProState.signUp`).
+    /// Nothing about the person is sent.
+    case lookForAccounts
+    /// Sign In. `insteadOf` is a device of `ProState.accountDevices` to sign out first, after `.limit`.
+    case signInAccount(name: String, password: String, insteadOf: String?)
+    /// Make an Account, and sign this Mac in to it, with the code that was typed or the one kept here. After
+    /// `.limit` the account was made all the same: `signInAccount` with `insteadOf` goes on.
+    case makeAccount(name: String, password: String, code: String?)
+    /// Sign Out: this Mac leaves its Jellyfesh Pro account, at once and offline too (`signOutAccount` is for a
+    /// source's accounts).
+    case leaveAccount
+    /// Change Password…; the account's other devices stay signed in.
+    case changeAccountPassword(current: String, new: String)
+    /// Loads `ProState.accountDevices`.
+    case loadAccountDevices
+    /// Signs another device out of the account (its `AccountDeviceInfo.id`), or all others (nil).
+    case signOutAccountDevices(device: String?)
+    /// Delete Account…: the account, its devices and its history, at once.
+    case deleteAccount(password: String)
+    /// `ProState.accountRefusal` was read, or its sheet closed.
+    case forgetAccountRefusal
     case checkForUpdates
     // Discover, details, comments
     case discover(source: String)
@@ -2450,6 +2638,8 @@ enum CoreCommand: Equatable, Sendable {
     case cancelGrouping
     case sortPlaylistByGroups(id: Int64)
     case makeGroupPlaylists([GroupPlaylistName])
+    /// The same for the text model songs are sorted with.
+    case chooseTextModel(id: String)
     case downloadTextModel(id: String)
     case cancelTextModelDownload(id: String)
     case deleteTextModel(id: String)

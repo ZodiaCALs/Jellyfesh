@@ -8,7 +8,8 @@
 //! remembered verdicts (`jf_sorting::VerdictCache`), asks the plugin for the
 //! rest in batches of 64 with the text model as the plugin's `text` import,
 //! applies the artist consensus and orders the groups. Text models download
-//! through the shared model store, from Jellyfesh's release.
+//! through the shared model store, from Jellyfesh's release; which one is
+//! used, and the downloads: [`crate::on_device`].
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -16,12 +17,14 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use crossbeam_channel::Sender;
+use jf_models::Offer;
 use jf_plugin_host::{self as host, CallError, PluginHost, SortJob, TextAccess, TextFailure};
 use jf_session::TrackRef;
 use jf_sorting::{Basis, Facet, Keep, Sorted, VerdictCache};
 
 use crate::actor::{Msg, Shared};
 use crate::made::MadeLyrics;
+use crate::on_device::{ModelMsg, OnDevice, Status};
 use crate::types::{
     AiSortingFacet, AiSortingNeed, AiSortingSnapshot, Collection, CommandId, Event, GroupBasis, GroupBy,
     GroupedSong, Grouping, GroupingState, SongGroup, TextModelState, TextModelStatus,
@@ -51,8 +54,8 @@ pub(crate) enum SortMsg {
         job: u64,
         result: Result<Vec<SongGroup>, String>,
     },
-    /// A model download moved on or ended, or a model was found ready.
-    Model { id: String, status: TextModelStatus },
+    /// The text models: which are here, and how a download goes.
+    Model(ModelMsg),
 }
 
 /// A song to group, resolved by the actor.
@@ -68,10 +71,17 @@ pub(crate) struct SongInput {
     pub path: Option<PathBuf>,
 }
 
-/// The real text model: the downloaded file, opened on first use.
+/// The real text model: the downloaded file, opened on first use and let go
+/// of after a grouping.
 struct ModelAccess {
     store: jf_models::ModelStore<jf_text::TextModelInfo>,
     open: Mutex<Option<(String, Arc<jf_text::TextModel>)>>,
+}
+
+impl ModelAccess {
+    fn release(&self) {
+        *self.open.lock().unwrap_or_else(PoisonError::into_inner) = None;
+    }
 }
 
 impl TextAccess for ModelAccess {
@@ -175,10 +185,12 @@ pub(crate) struct AiSorting {
     plan: Option<host::SorterPlan>,
     generation: u64,
     version: u64,
-    store: jf_models::ModelStore<jf_text::TextModelInfo>,
-    models: Vec<TextModelState>,
-    downloads: HashMap<String, Arc<AtomicBool>>,
+    models: OnDevice<jf_text::TextModelInfo>,
+    /// The plugin's settings name another model since the sources were published.
+    model_named: bool,
     access: Arc<dyn TextAccess>,
+    /// `access`, when it is the real one: a grouping's end frees its memory.
+    opened: Option<Arc<ModelAccess>>,
     cache: Arc<Verdicts>,
     made: MadeLyrics,
     grouping: Option<Arc<Grouping>>,
@@ -207,37 +219,28 @@ impl AiSorting {
         access: Option<Arc<dyn TextAccess>>,
         host: Option<PluginHost>,
         made: MadeLyrics,
+        device: jf_models::Device,
     ) -> AiSorting {
-        let models = jf_text::catalogue()
-            .iter()
-            .map(|m| TextModelState {
-                id: m.id.into(),
-                name: m.name.into(),
-                bytes: m.approx_bytes,
-                state: TextModelStatus::NotDownloaded,
-            })
-            .collect();
-        // Whether each model is here (hashing a new file takes a moment).
-        let check = store.clone();
-        let check_tx = tx.clone();
-        let _ = std::thread::Builder::new()
-            .name("jf-text-models".into())
-            .spawn(move || {
-                for m in check.models() {
-                    if check.path(m.id).is_some() {
-                        let _ = check_tx.send(Msg::Sorting(SortMsg::Model {
-                            id: m.id.into(),
-                            status: TextModelStatus::Ready,
-                        }));
-                    }
-                }
-            });
-        let access = access.unwrap_or_else(|| {
+        let told = tx.clone();
+        let models = OnDevice::new(
+            store.clone(),
+            device,
+            jf_text::recommended(store.models(), &device),
+            true,
+            move |msg| {
+                let _ = told.send(Msg::Sorting(SortMsg::Model(msg)));
+            },
+        );
+        let opened = access.is_none().then(|| {
             Arc::new(ModelAccess {
-                store: store.clone(),
+                store,
                 open: Mutex::new(None),
             })
         });
+        let access = match (access, &opened) {
+            (Some(access), _) => access,
+            (None, opened) => opened.clone().expect("made without one") as Arc<dyn TextAccess>,
+        };
         AiSorting {
             tx,
             host,
@@ -246,10 +249,10 @@ impl AiSorting {
             plan: None,
             generation: 0,
             version: 0,
-            store,
             models,
-            downloads: HashMap::new(),
+            model_named: false,
             access,
+            opened,
             cache: Arc::new(Verdicts::new(data_dir.join(VERDICTS))),
             made,
             grouping: None,
@@ -269,32 +272,45 @@ impl AiSorting {
     /// verified), by its id and checksum: verdicts for Mood and Style are fingerprinted with it,
     /// so that a new or different model sorts those songs again.
     fn ready_model(&self) -> Option<String> {
-        let ready = |id: &str| {
-            self.models
-                .iter()
-                .any(|m| m.id == id && m.state == TextModelStatus::Ready)
-        };
-        self.store
-            .models()
-            .iter()
-            .find(|m| m.id == jf_text::DEFAULT_MODEL && ready(m.id))
-            .map(|m| format!("{}\n{}", m.id, m.sha256.unwrap_or(m.release)))
+        self.model()
+            .filter(|(_, ready)| *ready)
+            .map(|(m, _)| format!("{}\n{}", m.id, m.sha256.unwrap_or(m.release)))
+    }
+
+    /// The model the plugin works with, and whether it is here: the one its
+    /// settings name, or for a plugin from before they did, the one there was.
+    fn model(&self) -> Option<(&'static jf_text::TextModelInfo, bool)> {
+        self.models
+            .get(self.models.named().unwrap_or(jf_text::DEFAULT_MODEL))
     }
 
     /// Looks for the plugin again and follows Pro; true when something changed,
     /// its settings included (they change its answers, so they are part of
-    /// the key its verdicts are remembered under).
+    /// the key its verdicts are remembered under; the model is not, as the
+    /// verdicts it has a say in are remembered with it). The model the
+    /// settings name may not be here while another one is: then they name
+    /// that one from now on ([`AiSorting::take_model_named`]).
     pub(crate) fn plugins_changed(&mut self, pro: bool, force: bool) -> bool {
-        let found = self.host.as_ref().and_then(|host| {
+        let info = self.host.as_ref().and_then(|host| {
             host.plugins()
                 .into_iter()
                 .find(|p| p.enabled && p.capabilities.contains(&host::Capability::SortSongs))
-                .map(|p| {
-                    let key = jf_sorting::plugin_key(&p.version, &p.api_version, &p.settings);
-                    (p.id, key)
-                })
         });
-        if !force && found == self.plugin && pro == self.pro {
+        let mut chosen = None;
+        let found = info.map(|mut p| {
+            if let (Some(setting), Some(settings)) = (&p.text_model_setting, p.settings.as_object_mut()) {
+                chosen = settings
+                    .remove(setting)
+                    .and_then(|id| id.as_str().map(str::to_owned));
+            }
+            let key = jf_sorting::plugin_key(&p.version, &p.api_version, &p.settings);
+            (p.id, key)
+        });
+        let (model, take) = self.models.set_chosen(chosen);
+        if let (Some((plugin, _)), Some(id)) = (&found, take) {
+            self.name_model(plugin, id);
+        }
+        if !force && found == self.plugin && pro == self.pro && !model {
             return false;
         }
         if self.pro && !pro {
@@ -305,6 +321,47 @@ impl AiSorting {
         self.pro = pro;
         self.refresh_plan();
         true
+    }
+
+    /// Has the plugin's settings name the model `id`.
+    fn name_model(&mut self, plugin: &str, id: &str) {
+        let Some(host) = &self.host else { return };
+        match crate::on_device::name_model(host, plugin, |p| p.text_model_setting.as_deref(), id) {
+            Ok(()) => self.model_named = true,
+            Err(e) => tracing::warn!("could not set the text model: {e}"),
+        }
+    }
+
+    /// Whether the plugin's settings name another model since this was last
+    /// asked: the sources show the settings.
+    pub(crate) fn take_model_named(&mut self) -> bool {
+        std::mem::take(&mut self.model_named)
+    }
+
+    /// The models changed, or the plugin's settings must name another one
+    /// (`take`): tells the plugin host which are ready, and asks for the plan
+    /// again.
+    fn models_changed(&mut self, take: Option<&'static str>) {
+        if let (Some(id), Some(plugin)) = (take, self.plugin().map(str::to_owned)) {
+            self.name_model(&plugin, id);
+        }
+        if let Some(host) = &self.host {
+            host.set_text_models(
+                self.models
+                    .list()
+                    .into_iter()
+                    .map(|m| host::TextModel {
+                        id: m.model.id.into(),
+                        name: m.model.name.into(),
+                        bytes: m.model.approx_bytes,
+                        ready: m.status == Status::Ready,
+                        dimensions: m.model.dimensions,
+                        max_tokens: m.model.max_tokens,
+                    })
+                    .collect(),
+            );
+        }
+        self.refresh_plan();
     }
 
     /// Asks the plugin for its plan again (its settings changed, a model arrived).
@@ -335,21 +392,19 @@ impl AiSorting {
         if !self.pro {
             return AiSortingNeed::Pro;
         }
-        if by == GroupBy::Mood {
-            let model = jf_text::model(jf_text::DEFAULT_MODEL);
-            let ready = self
-                .models
-                .iter()
-                .any(|m| m.id == jf_text::DEFAULT_MODEL && m.state == TextModelStatus::Ready);
-            if let (Some(m), false) = (model, ready) {
-                return AiSortingNeed::Model {
-                    id: m.id.into(),
-                    name: m.name.into(),
-                    bytes: m.approx_bytes,
-                };
-            }
+        match self.model() {
+            _ if by != GroupBy::Mood => AiSortingNeed::Nothing,
+            Some((_, true)) => AiSortingNeed::Nothing,
+            Some((m, false)) => AiSortingNeed::Model {
+                id: m.id.into(),
+                name: m.name.into(),
+                bytes: m.approx_bytes,
+            },
+            // A model of another version of the app.
+            None => AiSortingNeed::Unavailable {
+                reason: "choose a model in the settings of AI Sorting".into(),
+            },
         }
-        AiSortingNeed::Nothing
     }
 
     /// Starts grouping `songs` of `collection` by `by`, replacing a running grouping.
@@ -502,112 +557,74 @@ impl AiSorting {
                         }
                     }
                 }
+                // One that was cancelled ends too, while the next may be running.
+                if self.running.is_none()
+                    && let Some(opened) = &self.opened
+                {
+                    opened.release();
+                }
             }
-            SortMsg::Model { id, status } => {
-                let ready = status == TextModelStatus::Ready;
-                let ended = !matches!(status, TextModelStatus::Downloading { .. });
-                if let Some(m) = self.models.iter_mut().find(|m| m.id == id) {
-                    m.state = status;
-                }
-                if ended {
-                    self.downloads.remove(&id);
-                }
-                self.tell_host();
-                if ready {
-                    self.refresh_plan();
+            SortMsg::Model(msg) => {
+                let (news, take) = self.models.on_message(msg);
+                if news {
+                    self.models_changed(take);
                 }
             }
         }
     }
 
-    /// Gives the plugin host the models `text.models` lists.
-    fn tell_host(&self) {
-        let Some(host) = &self.host else { return };
-        host.set_text_models(
-            jf_text::catalogue()
-                .iter()
-                .map(|m| host::TextModel {
-                    id: m.id.into(),
-                    name: m.name.into(),
-                    bytes: m.approx_bytes,
-                    ready: self
-                        .models
-                        .iter()
-                        .any(|s| s.id == m.id && s.state == TextModelStatus::Ready),
-                    dimensions: m.dimensions,
-                    max_tokens: m.max_tokens,
-                })
-                .collect(),
-        );
+    /// The person chose the model `id` ([`OnDevice::choose`]).
+    pub(crate) fn choose_model(&mut self, id: &str) -> Result<(), String> {
+        let take = self.models.choose(id)?;
+        self.models_changed(take);
+        Ok(())
     }
 
     /// Downloads a text model, on a thread of its own.
     pub(crate) fn download(&mut self, id: &str) -> Result<(), String> {
-        let model = jf_text::model(id).ok_or_else(|| format!("there is no text model {id:?}"))?;
-        if self.downloads.contains_key(id) {
-            return Ok(());
-        }
-        let cancel = Arc::new(AtomicBool::new(false));
-        self.downloads.insert(id.to_owned(), cancel.clone());
-        if let Some(m) = self.models.iter_mut().find(|m| m.id == id) {
-            m.state = TextModelStatus::Downloading { fraction: 0.0 };
-        }
-        let store = self.store.clone();
-        let tx = self.tx.clone();
-        let id = model.id.to_owned();
-        let _ = std::thread::Builder::new()
-            .name("jf-text-download".into())
-            .spawn(move || {
-                let mut last = -1.0f32;
-                let result = store.download(
-                    &id,
-                    &mut |have, total| {
-                        let fraction = if total > 0 {
-                            have as f32 / total as f32
-                        } else {
-                            0.0
-                        };
-                        if fraction - last >= 0.01 {
-                            last = fraction;
-                            let _ = tx.send(Msg::Sorting(SortMsg::Model {
-                                id: id.clone(),
-                                status: TextModelStatus::Downloading { fraction },
-                            }));
-                        }
-                    },
-                    &cancel,
-                );
-                let status = match result {
-                    Ok(_) => TextModelStatus::Ready,
-                    Err(jf_models::ModelError::Cancelled) => TextModelStatus::NotDownloaded,
-                    Err(jf_models::ModelError::Download(message)) => TextModelStatus::Failed { message },
-                };
-                let _ = tx.send(Msg::Sorting(SortMsg::Model { id, status }));
-            });
-        Ok(())
+        self.models.download(id)
     }
 
+    /// Stops a model download; what came so far is kept.
     pub(crate) fn cancel_download(&mut self, id: &str) -> Result<(), String> {
-        match self.downloads.get(id) {
-            Some(cancel) => {
-                cancel.store(true, Ordering::Relaxed);
-                Ok(())
-            }
-            None => Err(format!("the text model {id:?} is not downloading")),
-        }
+        self.models.cancel(id)
     }
 
+    /// Deletes a downloaded model, or what is there of it.
     pub(crate) fn delete_model(&mut self, id: &str) -> Result<(), String> {
-        if self.downloads.contains_key(id) {
-            return Err("the model is downloading; cancel the download first".into());
+        let take = self.models.delete(id)?;
+        if let Some(opened) = self.opened.as_ref().filter(|_| self.running.is_none()) {
+            opened.release();
         }
-        self.store.delete(id).map_err(|e| e.to_string())?;
-        if let Some(m) = self.models.iter_mut().find(|m| m.id == id) {
-            m.state = TextModelStatus::NotDownloaded;
-        }
-        self.tell_host();
-        self.refresh_plan();
+        self.models_changed(take);
         Ok(())
+    }
+
+    /// The models as the slice lists them.
+    fn model_states(&self) -> Vec<TextModelState> {
+        self.models
+            .list()
+            .into_iter()
+            .map(|m| TextModelState {
+                id: m.model.id.to_owned(),
+                name: m.model.name.to_owned(),
+                bytes: m.model.approx_bytes,
+                state: match m.status {
+                    Status::NotDownloaded => TextModelStatus::NotDownloaded,
+                    Status::Downloading { fraction } => TextModelStatus::Downloading { fraction },
+                    Status::Ready => TextModelStatus::Ready,
+                    Status::Failed { message } => TextModelStatus::Failed { message },
+                },
+                kept_bytes: m.kept_bytes,
+                note: Some(m.model.note()),
+                memory_bytes: m.model.memory_bytes(),
+                languages: m.model.languages(),
+                language: m.model.language().map(str::to_owned),
+                recommended: m.recommended,
+                in_use: m.in_use,
+                next: m.next,
+            })
+            .collect()
     }
 
     /// Clear Sorting Results.
@@ -631,7 +648,7 @@ impl AiSorting {
             plugin: self.plugin().map(str::to_owned),
             engine: self.plan.as_ref().filter(|_| self.pro).map(|p| p.engine.clone()),
             facets,
-            models: self.models.clone(),
+            models: self.model_states(),
             grouping: self.grouping.clone(),
         });
         shared.update(|s| s.ai_sorting = snapshot.clone());

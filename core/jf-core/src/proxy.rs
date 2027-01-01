@@ -47,12 +47,13 @@ impl std::fmt::Debug for Proxy {
 
 impl Proxy {
     /// The setting as it was kept, in force from now on. The keystore is
-    /// asked only when a password was kept for the proxy in use: it may be
-    /// slow, and the first request must not go out without it.
+    /// asked only when it has a password: it may be slow, and the first
+    /// request must not go out without it. Also when another mode is chosen
+    /// now, so that Custom is complete again when the person comes back to it.
     pub(crate) fn start(settings: &mut ProxySettings, secrets: Option<Arc<dyn SecretStore>>) -> Proxy {
         let login = secrets
             .as_ref()
-            .filter(|_| settings.mode == ProxyMode::Custom && settings.has_password)
+            .filter(|_| settings.has_password)
             .and_then(|secrets| {
                 secrets
                     .get(PASSWORD_SECRET)
@@ -211,6 +212,32 @@ mod tests {
         );
         assert_eq!(login_in("http://127.0.0.1:7890"), None);
         assert_eq!(login_in("nonsense://ada:word@x"), None);
+    }
+
+    #[test]
+    fn a_password_outlives_a_start_with_another_mode() {
+        let secrets = Arc::new(jf_plugin_host::MemorySecretStore::new());
+        let login = Login {
+            proxy: "127.0.0.1:7890".into(),
+            name: "ada".into(),
+            password: "word".into(),
+        };
+        secrets
+            .set(PASSWORD_SECRET, &serde_json::to_string(&login).unwrap())
+            .unwrap();
+        let kept = ProxySettings {
+            mode: ProxyMode::System,
+            has_password: true,
+            ..custom("http://127.0.0.1:7890", "ada")
+        };
+        let mut settings = kept.clone();
+        let proxy = Proxy::start(&mut settings, Some(secrets.clone()));
+        assert_eq!(settings, kept, "there is one for this proxy still");
+        assert_eq!(proxy.password(&custom("127.0.0.1:7890", "ada")), Some("word"));
+        // Gone from the keystore: the settings no longer say so.
+        secrets.delete(PASSWORD_SECRET).unwrap();
+        Proxy::start(&mut settings, Some(secrets));
+        assert!(!settings.has_password);
     }
 
     #[test]

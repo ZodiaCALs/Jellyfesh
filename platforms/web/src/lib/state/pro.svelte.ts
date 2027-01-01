@@ -10,10 +10,16 @@
 // last group, the server and the browser's id, never the code), the code itself with the encrypted
 // secrets (space `~pro`, which no plugin id can be), and opens the Pro sheet from any Pro action while
 // Pro is inactive.
+//
+// Accounts (ADR-0057; docs/accounts.md) are the same rules' (core/jf-web/src/pro/accounts.rs): the page
+// makes the key of a password (proKey.ts: the password never leaves it), fetches what each step asks,
+// keeps this browser's secret for the account with the encrypted secrets, and keeps no password. The
+// account's checks go beside the code's.
 
 import type { Jf } from '../core/wasm';
 import type { Store } from '../plugins/storage';
 import { describeDevice, type DeviceDescription } from './proDevice';
+import { accountKey } from './proKey';
 
 const KEPT = 'jellyfesh.pro-code';
 /** Where earlier versions kept a licence key: forgotten (ADR-0032 §1). */
@@ -23,11 +29,13 @@ const SECRET_SPACE = '~pro';
 /** The longest a timer waits before the status is looked at again (a sleeping computer's timers lag). */
 const LONGEST_WAIT = 60 * 60 * 1000;
 
-export type CodeError = 'Malformed' | 'NotListed' | 'Offline' | 'Unavailable' | 'Invalid' | 'Limit' | 'Expired';
+/** `Taken`: this browser is signed in to an account whose Pro works, and the code belongs to another
+ * account (ADR-0057). */
+export type CodeError = 'Malformed' | 'NotListed' | 'Offline' | 'Unavailable' | 'Invalid' | 'Limit' | 'Expired' | 'Taken';
 export type CodeProblem = 'Offline' | 'Unavailable' | 'Invalid';
 export type CodeState = 'On' | 'Checking' | 'Unchecked' | 'Paused' | 'Removed' | 'Expired' | 'SignedOut';
 
-export type ProSource = 'None' | 'Preview' | { Code: { suffix: string } };
+export type ProSource = 'None' | 'Preview' | { Code: { suffix: string } } | { Account: { name: string } };
 
 /** The code kept in this browser and what its checks said (jf_licence::check::CodeStatus). */
 export interface CodeStatus {
@@ -60,7 +68,92 @@ export interface ProSnapshot {
   signs_in: boolean;
   /** The offer to sign this browser in with it (ADR-0054), while there is one. */
   sign_in: ProSignIn | null;
+  /** Sign In… is offered, before Enter Code… (ADR-0057; always on the web). */
+  accounts: boolean;
+  /** The account this browser is signed in to, or was until the server said otherwise. A code may be
+   * kept beside it: `source` says which one gives Pro. */
+  account: ProAccount | null;
+  /** What is being done with accounts now. */
+  account_task: AccountTask | null;
+  /** Why the last thing done with accounts failed, until the next try or `forgetAccountError`. */
+  account_error: AccountError | null;
+  /** With account_error TooManyTries: how long to wait, in ms. */
+  account_wait_ms: number | null;
+  /** The devices the account is signed in on, the last used first: after `loadAccountDevices`, and with
+   * account_error Limit, when one of them has to go for this browser. */
+  account_devices: AccountDevice[] | null;
+  /** Who makes accounts, once the server said it (`lookForAccounts`). */
+  sign_up: SignUp | null;
 }
+
+/** How the account this browser is signed in to stands: its Pro works (On); it has none (NoPro); the
+ * last check failed and Pro stays on until `until_ms` (Unchecked), or checks failed for 14 days
+ * (Paused); its Pro ended (Expired); or this browser was signed out of it (SignedOut). */
+export type AccountState = 'On' | 'NoPro' | 'Checking' | 'Unchecked' | 'Paused' | 'Expired' | 'SignedOut';
+
+/** The account this browser is signed in to (the core's ProAccount). */
+export interface ProAccount {
+  name: string;
+  state: AccountState;
+  active: boolean;
+  /** When the server last answered for it. */
+  checked_ms: number;
+  /** While Unchecked: when Pro pauses. */
+  until_ms: number | null;
+  /** Why the last check failed, until one succeeds; null while On or SignedOut. */
+  problem: CodeProblem | null;
+  /** When the account's Pro ends; while Expired, when it ended. Null: it has no end. */
+  expires_ms: number | null;
+  /** How many devices are signed in, this one among them. */
+  devices: number;
+  /** How many may be; null: any number. */
+  limit: number | null;
+  /** Its Pro comes from a code that is joined to it. */
+  from_code: boolean;
+  /** The seller made its password: ask the person to choose their own. */
+  temporary_password: boolean;
+}
+
+/** A device that is signed in to the account, or with its code (the core's AccountDevice). */
+export interface AccountDevice {
+  /** For `signOutAccountDevices` and `signInAccount`; never shown. */
+  id: string;
+  platform: string;
+  /** "macOS 15.2"; may be empty. */
+  os: string;
+  /** "Mac14,2", "Chrome 131"; may be empty. */
+  model: string;
+  /** The Jellyfesh version it has; may be empty. */
+  app: string;
+  first_ms: number;
+  last_ms: number;
+  this_device: boolean;
+}
+
+/** What is being done with accounts; SigningOut is of other devices. */
+export type AccountTask = 'LookingUp' | 'SigningIn' | 'Making' | 'ChangingPassword' | 'LoadingDevices' | 'SigningOut' | 'Deleting';
+
+/** Why it wasn't done (docs/accounts.md has the words). */
+export type AccountError =
+  | 'Name'
+  | 'Password'
+  | 'Wrong'
+  | 'Taken'
+  | 'Closed'
+  | 'CodeNeeded'
+  | 'CodeInvalid'
+  | 'CodeTaken'
+  | 'Limit'
+  | 'Blocked'
+  | 'TooManyTries'
+  | 'Full'
+  | 'NoServer'
+  | 'Offline'
+  | 'Unavailable'
+  | 'Invalid';
+
+/** Who makes accounts: anyone (Open), whoever has a code (WithCode), or only the seller (Closed). */
+export type SignUp = 'Open' | 'WithCode' | 'Closed';
 
 /** The offer to sign this browser in with the Jellyfesh Pro server (the core's ProSignIn). */
 export interface ProSignIn {
@@ -117,6 +210,13 @@ export async function sendRequest(request: ProRequest): Promise<ListAnswer> {
 
 type Plan = 'none' | 'check' | 'switch' | 'server';
 
+/** What jf-web leaves to the page after an answer: requests whose answers can be left unread, and
+ * secrets to keep or (null) to forget. */
+interface Errands {
+  send: ProRequest[];
+  secrets: ['account' | 'code', string | null][];
+}
+
 /** The most answers one check follows: the switch, the server, the list it may have moved in, and
  * the server there. (A guard: the rules end sooner.) */
 const MAX_STEPS = 6;
@@ -133,6 +233,13 @@ export class Pro {
     devices_in_use: null,
     signs_in: false,
     sign_in: null,
+    accounts: true,
+    account: null,
+    account_task: null,
+    account_error: null,
+    account_wait_ms: null,
+    account_devices: null,
+    sign_up: null,
   });
   /** The Pro sheet is open. */
   sheet = $state(false);
@@ -143,13 +250,16 @@ export class Pro {
   private readonly inner: InstanceType<Jf['Pro']>;
   private listeners = new Set<(active: boolean) => void>();
   private timer: ReturnType<typeof setTimeout> | undefined;
+  private accountTimer: ReturnType<typeof setTimeout> | undefined;
   private started = false;
+  /** The page's errands, one after another. */
+  private errands: Promise<void> = Promise.resolve();
   /** The browser described for the Pro server (Client Hints answer asynchronously). */
   private readonly described: Promise<void>;
 
   constructor(
-    jf: Jf,
-    private readonly store: Pick<Store, 'setSecret' | 'load'>,
+    private readonly jf: Jf,
+    private readonly store: Pick<Store, 'setSecret' | 'load' | 'keepsSecrets'>,
     private readonly now: () => number = () => Date.now(),
     private readonly send: (request: ProRequest) => Promise<ListAnswer> = sendRequest,
     describe: () => Promise<DeviceDescription> = describeDevice,
@@ -172,13 +282,28 @@ export class Pro {
     return this.snapshot.active;
   }
 
-  /** The visit's check (ADR-0032 §3), in the background: the page never waits for it. */
-  start(): Promise<void> {
+  /** The visit's check (ADR-0032 §3), in the background: the page never waits for it. The account's is
+   * beside it (ADR-0057 §6). */
+  async start(): Promise<void> {
     if (!this.started && typeof window !== 'undefined') {
       this.started = true;
-      window.addEventListener('online', () => void this.run(this.inner.network_back() as Plan));
+      window.addEventListener('online', () => {
+        void this.run(this.inner.network_back() as Plan);
+        void this.runAccount(this.inner.account_network_back(this.now()) as Plan);
+      });
     }
-    return this.run(this.inner.at_launch(this.now()) as Plan);
+    await Promise.all([this.run(this.inner.at_launch(this.now()) as Plan), this.startAccount()]);
+  }
+
+  private async startAccount(): Promise<void> {
+    if (!this.snapshot.account) return;
+    try {
+      this.inner.set_account_secret(await this.secret('account'), this.store.keepsSecrets);
+    } catch {
+      // Unreadable now: a check that fails, not a sign-in that is gone.
+      this.inner.set_account_secret(undefined, false);
+    }
+    await this.runAccount(this.inner.account_at_launch(this.now()) as Plan);
   }
 
   /** Runs `action` with Pro, or opens the Pro sheet. */
@@ -195,35 +320,58 @@ export class Pro {
     return this.send(JSON.parse(request) as ProRequest);
   }
 
-  /** Fetches what Enter Code or Sign In This Device waits for, until it is over. */
-  private async finishEntry(): Promise<{ ok: string } | { err: CodeError }> {
+  /** Fetches what Enter Code or Sign In This Device waits for, until it is over. `ok` is null for a code
+   * that is the account's now: none is kept here. */
+  private async finishEntry(): Promise<{ ok: string | null } | { err: CodeError }> {
     for (;;) {
       const { status, body } = await this.fetchAsked();
-      const answer = JSON.parse(this.inner.entered(status, body ?? undefined, this.now())) as { ok: string } | { err: CodeError } | { again: true };
+      const answer = JSON.parse(this.inner.entered(status, body ?? undefined, this.now())) as { ok: string | null } | { err: CodeError } | { again: true };
       this.save();
       this.refresh();
       // The server didn't answer, so the list is read to see whether it has moved.
       if ('again' in answer) continue;
+      if ('ok' in answer && answer.ok !== null) this.keep('code', answer.ok);
+      this.runErrands();
       this.schedule();
       return answer;
     }
   }
 
+  /** What the page's secrets have under `name`. */
+  private async secret(name: 'account' | 'code'): Promise<string | undefined> {
+    return (await this.store.load(SECRET_SPACE)).secrets.find(([key]) => key === name)?.[1];
+  }
+
+  /** Keeps a secret, or forgets it, after whatever was to be kept before. */
+  private keep(name: 'account' | 'code', value: string | null) {
+    this.errands = this.errands.then(async () => {
+      try {
+        await this.store.setSecret(SECRET_SPACE, name, value);
+      } catch {
+        // Kept for this visit all the same: a code's checks need only its hash, and jf-web has the
+        // account's secret.
+      }
+    });
+  }
+
+  /** Does what jf-web leaves to the page after an answer. */
+  private runErrands() {
+    const { send, secrets } = JSON.parse(this.inner.errands()) as Errands;
+    for (const request of send) void this.send(request).catch(() => {});
+    for (const [name, value] of secrets) this.keep(name, value);
+  }
+
   /** Enter Code: null once the code is kept, else why not (with Limit, `snapshot.devices_in_use`
    * says how many devices the code is signed in on). A code kept can still wait for Sign In This
-   * Device: `snapshot.active` says whether Pro is on. */
+   * Device: `snapshot.active` says whether Pro is on. While this browser is signed in to an account, the
+   * code is joined to it. */
   async enter(code: string): Promise<CodeError | null> {
     const refused = this.inner.enter(code);
     this.refresh();
     if (refused) return refused as CodeError;
     const answer = await this.finishEntry();
-    if ('err' in answer) return answer.err;
-    try {
-      await this.store.setSecret(SECRET_SPACE, 'code', answer.ok);
-    } catch {
-      // Kept for its checks all the same: they need only its hash.
-    }
-    return null;
+    await this.errands;
+    return 'err' in answer ? answer.err : null;
   }
 
   /** Sign In This Device (ADR-0054 §2), with the code kept with the secrets. `snapshot.sign_in` is
@@ -231,13 +379,8 @@ export class Pro {
    * must be entered again. */
   async signIn(): Promise<void> {
     if (!this.snapshot.sign_in || this.snapshot.sign_in.signing_in || this.snapshot.entering) return;
-    let code: string | undefined;
-    try {
-      code = (await this.store.load(SECRET_SPACE)).secrets.find(([name]) => name === 'code')?.[1];
-    } catch {
-      // Unreadable: the person enters it again.
-    }
-    const starts = this.inner.sign_in(code);
+    // (Unreadable: the person enters it again.)
+    const starts = this.inner.sign_in(await this.secret('code').catch(() => undefined));
     this.refresh();
     if (starts) await this.finishEntry();
   }
@@ -261,9 +404,12 @@ export class Pro {
     this.refresh();
   }
 
-  /** Check Again. */
-  checkAgain(): Promise<void> {
-    return this.run(this.inner.on_request() as Plan);
+  /** Check Again: the code, and the account. */
+  async checkAgain(): Promise<void> {
+    await Promise.all([
+      this.run(this.inner.on_request() as Plan),
+      this.runAccount(this.inner.account_on_request(this.now()) as Plan),
+    ]);
   }
 
   /** Remove Code: tells the Pro server this browser leaves the code (when there is one; its answer
@@ -275,11 +421,113 @@ export class Pro {
     clearTimeout(this.timer);
     this.save();
     this.refresh();
-    try {
-      await this.store.setSecret(SECRET_SPACE, 'code', null);
-    } catch {
-      // Nothing kept.
+    this.keep('code', null);
+    await this.errands;
+  }
+
+  // ---- accounts (ADR-0057; docs/accounts.md) -----------------------------------------------------
+  //
+  // Each answers null once it is done, else why it wasn't: also in `snapshot.account_error`. Asking
+  // again for what runs already does nothing.
+
+  /** Sign In… was opened: finds the Pro server and asks it who makes accounts (`snapshot.sign_up`).
+   * Nothing about the person is sent. */
+  lookForAccounts(): Promise<AccountError | null> {
+    return this.act(() => this.inner.look_for_accounts());
+  }
+
+  /** Sign In. `insteadOf` is a device of `snapshot.account_devices` to sign out first, after Limit. */
+  async signInAccount(name: string, password: string, insteadOf?: string): Promise<AccountError | null> {
+    const code = await this.secret('code').catch(() => undefined);
+    return this.act((key) => this.inner.sign_in_account(name, key, insteadOf, code, this.now()), { name, password });
+  }
+
+  /** Make an Account, and sign this browser in to it, with the code that was typed or the one kept here.
+   * After Limit the account was made all the same: `signInAccount` with `insteadOf` goes on. */
+  async makeAccount(name: string, password: string, typed?: string): Promise<AccountError | null> {
+    const code = await this.secret('code').catch(() => undefined);
+    return this.act((key) => this.inner.make_account(name, key, typed, code, this.now()), { name, password });
+  }
+
+  /** Change Password…; the account's other devices stay signed in. */
+  async changeAccountPassword(current: string, next: string): Promise<AccountError | null> {
+    const name = this.snapshot.account?.name ?? '';
+    const key = await accountKey(this.jf, name, current);
+    return this.act((newKey) => this.inner.change_account_password(key, newKey), { name, password: next });
+  }
+
+  /** Loads `snapshot.account_devices`. */
+  loadAccountDevices(): Promise<AccountError | null> {
+    return this.act(() => this.inner.load_account_devices());
+  }
+
+  /** Signs another device out of the account (its `id`), or all others. */
+  signOutAccountDevices(device?: string): Promise<AccountError | null> {
+    return this.act(() => this.inner.sign_out_account_devices(device));
+  }
+
+  /** Delete Account…: the account, its devices and its history, at once. */
+  deleteAccount(password: string): Promise<AccountError | null> {
+    const name = this.snapshot.account?.name ?? '';
+    return this.act((key) => this.inner.delete_account(key), { name, password });
+  }
+
+  /** Sign Out: this browser leaves the account at once, offline too. */
+  async leaveAccount(): Promise<void> {
+    this.inner.leave_account();
+    clearTimeout(this.accountTimer);
+    this.runErrands();
+    this.save();
+    this.refresh();
+    await this.errands;
+  }
+
+  /** `snapshot.account_error` was read, or its sheet closed. */
+  forgetAccountError() {
+    this.inner.forget_account_error();
+    this.refresh();
+  }
+
+  /** Starts something with an account, with the key of its password where it needs one, and fetches
+   * what it asks until it is over. */
+  private async act(
+    start: (key: string | undefined) => number | undefined,
+    login?: { name: string; password: string },
+  ): Promise<AccountError | null> {
+    const key = login && (await accountKey(this.jf, login.name, login.password));
+    const number = start(key);
+    this.refresh();
+    if (number === undefined) return this.snapshot.account_error;
+    await this.described;
+    for (let more = true; more; ) {
+      const request = this.inner.act_request(number);
+      this.save();
+      const { status, body } = request === undefined ? { status: 0, body: null } : await this.send(JSON.parse(request) as ProRequest);
+      more = this.inner.act_answered(number, status, body ?? undefined, this.now());
+      this.runErrands();
+      this.save();
+      this.refresh();
     }
+    this.schedule();
+    await this.errands;
+    return this.snapshot.account_error;
+  }
+
+  /** `run` for the account's check. */
+  private async runAccount(plan: Plan): Promise<void> {
+    let steps = 0;
+    await this.described;
+    while (plan !== 'none' && steps++ < MAX_STEPS) {
+      this.refresh();
+      const request = this.inner.account_request();
+      const { status, body } = request === undefined ? { status: 0, body: null } : await this.send(JSON.parse(request) as ProRequest);
+      plan = this.inner.account_apply(status, body ?? undefined, this.now()) as Plan;
+      this.runErrands();
+      this.save();
+    }
+    this.save();
+    this.refresh();
+    this.schedule();
   }
 
   onChange(listener: (active: boolean) => void): () => void {
@@ -305,10 +553,12 @@ export class Pro {
   /** The next look at the status: the grace period's end, or a retry while a check fails. */
   private schedule() {
     clearTimeout(this.timer);
+    clearTimeout(this.accountTimer);
     const now = this.now();
-    const wake = this.inner.next_wake(now);
-    if (wake === undefined || wake === null) return;
-    this.timer = setTimeout(() => void this.run(this.inner.at_wake(this.now()) as Plan), Math.min(Math.max(wake - now, 0), LONGEST_WAIT));
+    const after = (wake: number | undefined, look: () => void) =>
+      wake === undefined || wake === null ? undefined : setTimeout(look, Math.min(Math.max(wake - now, 0), LONGEST_WAIT));
+    this.timer = after(this.inner.next_wake(now), () => void this.run(this.inner.at_wake(this.now()) as Plan));
+    this.accountTimer = after(this.inner.account_next_wake(now), () => void this.runAccount(this.inner.account_at_wake(this.now()) as Plan));
   }
 
   private save() {
@@ -427,6 +677,7 @@ export function codeErrorText(error: CodeError, t: (text: string, args?: Record<
     case 'Malformed':
       return t('That doesn’t look like a Jellyfesh code.');
     case 'NotListed':
+    case 'Taken':
       return t('This code isn’t valid. If you just got it, try again in a few minutes.');
     case 'Offline':
       return t('Couldn’t check the code: connect to the internet and try again.');

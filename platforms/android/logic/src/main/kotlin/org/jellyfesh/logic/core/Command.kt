@@ -116,6 +116,12 @@ sealed interface Command {
 
     /** Stop Allowing. */
     data class RevokeAudioUpload(val plugin: String, val origin: String) : Command
+
+    /**
+     * On-Device Models: lyrics are made with this speech model from now on. One that is not here
+     * is downloaded first (ask first), and the one in use is used until it is.
+     */
+    data class ChooseSpeechModel(val id: String) : Command
     data class DownloadSpeechModel(val id: String) : Command
 
     /** Stops a model download; what came so far is kept to resume. */
@@ -137,6 +143,55 @@ sealed interface Command {
 
     /** Not Now: the offer to sign this device in was seen, and isn't shown by itself again. */
     data object PutOffSignIn : Command
+
+    // ---- Jellyfesh Pro accounts (ADR-0057; docs/accounts.md); a refusal is [ProSnapshot.accountError]
+    /**
+     * Sign In… was opened: the core finds the Pro server and asks it who makes accounts ([ProSnapshot.signUp]).
+     * Nothing about the person is sent.
+     */
+    data object LookForAccounts : Command
+
+    /** Sign In; [insteadOf] is a device of [ProSnapshot.accountDevices] to sign out first, after [AccountError.Limit]. */
+    data class SignInAccount(val name: String, val password: String, val insteadOf: String? = null) : Command {
+        /** Never the password. */
+        override fun toString(): String = "SignInAccount(name=$name, insteadOf=$insteadOf)"
+    }
+
+    /**
+     * Make an Account, and sign this device in to it, with the [code] that was typed or the one kept here. After
+     * [AccountError.Limit] the account was made all the same: [SignInAccount] with `insteadOf` goes on.
+     */
+    data class MakeAccount(val name: String, val password: String, val code: String? = null) : Command {
+        /** Never the password, nor the code. */
+        override fun toString(): String = "MakeAccount(name=$name)"
+    }
+
+    /**
+     * Sign Out: this device leaves its Jellyfesh Pro account, at once and offline too ([SignOutAccount] is for a
+     * source's accounts).
+     */
+    data object LeaveAccount : Command
+
+    /** Change Password…; the account's other devices stay signed in. */
+    data class ChangeAccountPassword(val current: String, val new: String) : Command {
+        /** Never the passwords. */
+        override fun toString(): String = "ChangeAccountPassword"
+    }
+
+    /** Loads [ProSnapshot.accountDevices]. */
+    data object LoadAccountDevices : Command
+
+    /** Signs another [device] out of the account (its [AccountDevice.id]), or all others (null). */
+    data class SignOutAccountDevices(val device: String? = null) : Command
+
+    /** Delete Account…: the account, its devices and its history, at once. */
+    data class DeleteAccount(val password: String) : Command {
+        /** Never the password. */
+        override fun toString(): String = "DeleteAccount"
+    }
+
+    /** [ProSnapshot.accountError] was read, or its sheet closed. */
+    data object ForgetAccountError : Command
     data object CheckForUpdates : Command
 
     // ---- Discover, details and comments (ADR-0022)
@@ -179,6 +234,9 @@ sealed interface Command {
     data object CancelGrouping : Command
     data class SortPlaylistByGroups(val id: Long) : Command
     data class MakeGroupPlaylists(val names: List<GroupName>) : Command
+
+    /** On-Device Models: songs are sorted with this text model from now on, as [ChooseSpeechModel] does. */
+    data class ChooseTextModel(val id: String) : Command
     data class DownloadTextModel(val id: String) : Command
     data class CancelTextModelDownload(val id: String) : Command
     data class DeleteTextModel(val id: String) : Command

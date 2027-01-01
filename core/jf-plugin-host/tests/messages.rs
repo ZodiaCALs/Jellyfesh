@@ -7,7 +7,10 @@ use std::net::TcpStream;
 use std::time::Duration;
 
 use common::*;
+use jf_net::address::refused;
+use jf_net::{Route, explain, parse_proxy};
 use jf_plugin_host::{AuthFlow, AuthKind, AuthStep, FieldValue};
+use rustls::CertificateError;
 
 /// The echo plugin as API 1.8 ships it: its messages in Chinese beside it.
 fn env() -> Env {
@@ -19,7 +22,8 @@ fn env() -> Env {
         "messages.Confirm on your phone": "请在手机上确认",
         "messages.User name": "用户名",
         "messages.Password": "密码",
-        "messages.Needs {plan} here": "此处需要 {plan}"
+        "messages.Needs {plan} here": "此处需要 {plan}",
+        "messages.The login was cancelled. You can close this window.": "<b>请输入密码</b>"
     }"#;
     env.install_with("echo", &manifest, ECHO, SCHEMA, &[("l10n/zh-Hans.json", hans)]);
     let server = serde_json::json!({ "server_url": "http://127.0.0.1:9" });
@@ -99,13 +103,35 @@ fn a_sign_in_speaks_the_persons_language() {
 #[test]
 fn the_page_the_browser_ends_on_does_too() {
     let env = env();
-    env.host.set_language("zh-Hant");
-    let flow = env.host.begin_auth(ECHO, AuthKind::Oauth).unwrap();
-    let AuthStep::OpenUrl { url } = next(&flow) else {
-        panic!("expected a page to open");
-    };
+    for (language, page, failed) in [
+        (
+            "zh-Hant",
+            "登入已取消。可以關閉此視窗。",
+            "服務拒絕了登入：access_denied",
+        ),
+        // The plugin has words of its own for it in this one, which the browser never shows.
+        (
+            "zh-Hans",
+            "登录已取消。可以关闭此窗口。",
+            "服务拒绝了登录：access_denied",
+        ),
+    ] {
+        env.host.set_language(language);
+        let flow = env.host.begin_auth(ECHO, AuthKind::Oauth).unwrap();
+        let AuthStep::OpenUrl { url } = next(&flow) else {
+            panic!("expected a page to open");
+        };
+        let shown = cancel_in_the_browser(&url);
+        assert!(shown.contains(page) && !shown.contains("<b>"), "{shown}");
+        // The service's own word for it stays.
+        assert_eq!(hint(next(&flow)), failed);
+    }
+}
+
+/// The browser comes back from the sign-in page `url` without one; the page it then shows.
+fn cancel_in_the_browser(url: &str) -> String {
     let query = |name: &str| {
-        let url = url::Url::parse(&url).unwrap();
+        let url = url::Url::parse(url).unwrap();
         let mut pairs = url.query_pairs();
         pairs.find(|(n, _)| n == name).unwrap().1.into_owned()
     };
@@ -119,9 +145,7 @@ fn the_page_the_browser_ends_on_does_too() {
     .unwrap();
     let mut page = String::new();
     stream.read_to_string(&mut page).unwrap();
-    assert!(page.contains("登入已取消。可以關閉此視窗。"), "{page}");
-    // The service's own word for it stays.
-    assert_eq!(hint(next(&flow)), "服務拒絕了登入：access_denied");
+    page
 }
 
 #[test]
@@ -148,4 +172,56 @@ fn why_a_song_does_not_play_and_errors_do_as_well() {
     // A plugin that is gone, and a text nobody knows.
     assert_eq!(env.host.say("org.example.gone", "not found"), "未找到");
     assert_eq!(env.host.say(ECHO, "It rains."), "It rains.");
+}
+
+/// Each reason the network gives (`jf_net`) is among the host's own words, in every language.
+#[test]
+fn what_the_network_refuses_for_is_said_in_every_language() {
+    use std::io::{Error as IoError, ErrorKind};
+    use ureq::Error;
+
+    let url = url::Url::parse("https://music.example.com/search?q=secret").unwrap();
+    let through = Route::Through(parse_proxy("127.0.0.1:7890", "", "").unwrap());
+    let certificate = |why| Error::Rustls(rustls::Error::InvalidCertificate(why));
+    let io = |kind: ErrorKind| Error::Io(kind.into());
+    let mut said: Vec<String> = [
+        Error::HostNotFound,
+        Error::Timeout(ureq::Timeout::Connect),
+        io(ErrorKind::ConnectionRefused),
+        io(ErrorKind::NetworkUnreachable),
+        io(ErrorKind::ConnectionReset),
+        certificate(CertificateError::Expired),
+        certificate(CertificateError::NotValidForName),
+        certificate(CertificateError::UnknownIssuer),
+        Error::Rustls(rustls::Error::InvalidMessage(
+            rustls::InvalidMessage::InvalidContentType,
+        )),
+        Error::Rustls(rustls::Error::DecryptError),
+    ]
+    .iter()
+    .map(|error| explain(error, &url, &Route::Direct))
+    .collect();
+    for error in [
+        Error::HostNotFound,
+        Error::Timeout(ureq::Timeout::Connect),
+        io(ErrorKind::ConnectionRefused),
+        io(ErrorKind::PermissionDenied),
+        Error::Io(IoError::other("host unreachable")),
+        Error::ConnectProxyFailed("proxy server responded 403/403".into()),
+        Error::ConnectProxyFailed("proxy server responded 502/502".into()),
+        Error::ConnectProxyFailed("proxy server did not respond".into()),
+    ] {
+        said.push(explain(&error, &url, &through));
+    }
+    said.push(jf_net::ProxyError::Address.to_string());
+    for address in ["192.168.1.1", "0.0.0.0"] {
+        said.push(refused("music.example.com", address.parse().unwrap(), false).unwrap());
+    }
+    let env = Env::new();
+    for language in ["ja", "zh-Hans", "zh-Hant"] {
+        env.host.set_language(language);
+        for text in &said {
+            assert_ne!(&env.host.say("org.example.none", text), text, "{language}");
+        }
+    }
 }

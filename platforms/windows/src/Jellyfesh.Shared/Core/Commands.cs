@@ -127,6 +127,9 @@ public abstract record CoreCommand
     /// <summary>Make a Playlist for Each Group, with the names the app worded; each arrives as PlaylistCreated.</summary>
     public sealed record MakeGroupPlaylists(IReadOnlyList<GroupName> Names) : CoreCommand;
 
+    /// <summary>On-Device Models: songs are sorted with this text model from now on, as <see cref="ChooseSpeechModel"/> does.</summary>
+    public sealed record ChooseTextModel(string Id) : CoreCommand;
+
     public sealed record DownloadTextModel(string Id) : CoreCommand;
 
     public sealed record CancelTextModelDownload(string Id) : CoreCommand;
@@ -215,6 +218,10 @@ public abstract record CoreCommand
     /// <summary>Stop Allowing: no more audio goes to <paramref name="Origin"/>.</summary>
     public sealed record RevokeAudioUpload(string Plugin, string Origin) : CoreCommand;
 
+    /// <summary>On-Device Models: lyrics are made with this speech model from now on. One that is not here is
+    /// downloaded first (ask first), and the one in use is used until it is.</summary>
+    public sealed record ChooseSpeechModel(string Id) : CoreCommand;
+
     public sealed record DownloadSpeechModel(string Id) : CoreCommand;
 
     /// <summary>Stops a model download; what came so far is kept to resume.</summary>
@@ -240,6 +247,56 @@ public abstract record CoreCommand
 
     /// <summary>Not Now: the offer to sign this PC in was seen, and isn't shown by itself again.</summary>
     public sealed record PutOffSignIn : CoreCommand;
+
+    // ---- Jellyfesh Pro accounts (ADR-0057; docs/accounts.md). A refusal is ProState.AccountError. ----
+
+    /// <summary>Sign In… was opened: the core finds the Pro server and asks it who makes accounts
+    /// (ProState.SignUp). Nothing about the person is sent.</summary>
+    public sealed record LookForAccounts : CoreCommand;
+
+    /// <summary>Sign In. InsteadOf is a device of ProState.AccountDevices to sign out first, after
+    /// AccountError.Limit.</summary>
+    public sealed record SignInAccount(string Name, string Password, string? InsteadOf = null) : CoreCommand
+    {
+        /// <summary>Never the password.</summary>
+        public override string ToString() => $"SignInAccount {{ Name = {Name}, InsteadOf = {InsteadOf} }}";
+    }
+
+    /// <summary>Make an Account, and sign this PC in to it, with the code that was typed or the one kept
+    /// here. After AccountError.Limit the account was made all the same: SignInAccount with InsteadOf
+    /// goes on.</summary>
+    public sealed record MakeAccount(string Name, string Password, string? Code = null) : CoreCommand
+    {
+        /// <summary>Never the password, nor the code.</summary>
+        public override string ToString() => $"MakeAccount {{ Name = {Name} }}";
+    }
+
+    /// <summary>Sign Out: this PC leaves its Jellyfesh Pro account, at once and offline too
+    /// (SignOutAccount is for a source's accounts).</summary>
+    public sealed record LeaveAccount : CoreCommand;
+
+    /// <summary>Change Password…; the account's other devices stay signed in.</summary>
+    public sealed record ChangeAccountPassword(string Current, string New) : CoreCommand
+    {
+        /// <summary>Never the passwords.</summary>
+        public override string ToString() => "ChangeAccountPassword";
+    }
+
+    /// <summary>Loads ProState.AccountDevices.</summary>
+    public sealed record LoadAccountDevices : CoreCommand;
+
+    /// <summary>Signs another device out of the account (its AccountDevice.Id), or all others (null).</summary>
+    public sealed record SignOutAccountDevices(string? Device = null) : CoreCommand;
+
+    /// <summary>Delete Account…: the account, its devices and its history, at once.</summary>
+    public sealed record DeleteAccount(string Password) : CoreCommand
+    {
+        /// <summary>Never the password.</summary>
+        public override string ToString() => "DeleteAccount";
+    }
+
+    /// <summary>ProState.AccountError was read, or its sheet closed.</summary>
+    public sealed record ForgetAccountError : CoreCommand;
 
     /// <summary>Checks for a newer release now (direct downloads only).</summary>
     public sealed record CheckForUpdates : CoreCommand;

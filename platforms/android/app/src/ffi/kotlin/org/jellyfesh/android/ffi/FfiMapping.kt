@@ -225,6 +225,7 @@ object FfiMapping {
         Command.CancelGrouping -> FCommand.CancelGrouping
         is Command.SortPlaylistByGroups -> FCommand.SortPlaylistByGroups(id = command.id)
         is Command.MakeGroupPlaylists -> FCommand.MakeGroupPlaylists(names = command.names.map(FfiMappingV10::ffi))
+        is Command.ChooseTextModel -> FCommand.ChooseTextModel(id = command.id)
         is Command.DownloadTextModel -> FCommand.DownloadTextModel(id = command.id)
         is Command.CancelTextModelDownload -> FCommand.CancelTextModelDownload(id = command.id)
         is Command.DeleteTextModel -> FCommand.DeleteTextModel(id = command.id)
@@ -248,6 +249,7 @@ object FfiMapping {
         is Command.DeleteMadeLyrics -> FCommand.DeleteMadeLyrics(song = FfiMappingV7.ffi(command.song))
         is Command.AllowAudioUpload -> FCommand.AllowAudioUpload(plugin = command.plugin, origin = command.origin)
         is Command.RevokeAudioUpload -> FCommand.RevokeAudioUpload(plugin = command.plugin, origin = command.origin)
+        is Command.ChooseSpeechModel -> FCommand.ChooseSpeechModel(id = command.id)
         is Command.DownloadSpeechModel -> FCommand.DownloadSpeechModel(id = command.id)
         is Command.CancelSpeechModelDownload -> FCommand.CancelSpeechModelDownload(id = command.id)
         is Command.DeleteSpeechModel -> FCommand.DeleteSpeechModel(id = command.id)
@@ -256,6 +258,16 @@ object FfiMapping {
         Command.CheckCode -> FCommand.CheckCode
         Command.SignInDevice -> FCommand.SignInDevice
         Command.PutOffSignIn -> FCommand.PutOffSignIn
+        Command.LookForAccounts -> FCommand.LookForAccounts
+        is Command.SignInAccount ->
+            FCommand.SignInAccount(name = command.name, password = command.password, insteadOf = command.insteadOf)
+        is Command.MakeAccount -> FCommand.MakeAccount(name = command.name, password = command.password, code = command.code)
+        Command.LeaveAccount -> FCommand.LeaveAccount
+        is Command.ChangeAccountPassword -> FCommand.ChangeAccountPassword(current = command.current, new = command.new)
+        Command.LoadAccountDevices -> FCommand.LoadAccountDevices
+        is Command.SignOutAccountDevices -> FCommand.SignOutAccountDevices(device = command.device)
+        is Command.DeleteAccount -> FCommand.DeleteAccount(password = command.password)
+        Command.ForgetAccountError -> FCommand.ForgetAccountError
         Command.CheckForUpdates -> FCommand.CheckForUpdates
         is Command.Discover -> FCommand.Discover(source = command.source)
         is Command.Details -> FCommand.Details(item = FfiMappingV7.ffi(command.item))
