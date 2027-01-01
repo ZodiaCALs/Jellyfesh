@@ -7,7 +7,7 @@ import { app, loadAccounts, loadOverview, loadSetup, nameServer, testServer } fr
 import { onWorkers, setupSteps, tokenLink } from '../deploy.js';
 import { count, number } from '../format.js';
 import { nasLinks, nasSteps } from '../nas.js';
-import { act, badge, button, card, choices, columnsOf, copyable, h, icon, linkButton, notice, pageHead, sure, waiting } from '../ui.js';
+import { act, badge, button, card, choices, columnsOf, copyable, h, icon, linkButton, notice, outsideLink, pageHead, sure, waiting } from '../ui.js';
 import { CLOUDFLARE_TITLES, cloudflareSteps, start } from './cloudflare.js';
 import { loadWay, nasContents, nasTitles, wayIn } from './nas.js';
 import { byHand, checks, findings, host, steps, testStep } from './setup.js';
@@ -18,8 +18,8 @@ let home = null;
 const homeNow = () => home ?? (app.list?.server && !onWorkers(app.list.server.url) ? 'nas' : 'cloudflare');
 
 const HOMES = [
-  { value: 'cloudflare', title: 'On Cloudflare', mark: 'Recommended', icon: 'cloud', text: 'On your own free account. It is always there, and there is nothing to look after.' },
-  { value: 'nas', title: 'On My NAS', icon: 'nas', text: 'On a machine of yours that runs Docker day and night. While it is off nobody can sign in; who is signed in keeps Pro for 14 days.' },
+  { value: 'cloudflare', title: 'On Cloudflare', mark: 'Recommended', icon: 'cloud', text: 'On your own free account. The page sets it up with you, and it goes on when your NAS or your internet connection is off.' },
+  { value: 'nas', title: 'On My NAS', icon: 'nas', text: 'With the records at home, on a NAS or another computer that is always on. While it is off nobody can sign in; who is signed in keeps Pro for 14 days.' },
 ];
 
 function where() {
@@ -37,7 +37,7 @@ function where() {
         app.changed();
       },
     }),
-    !app.server && h('p', { class: 'hint' }, 'Choose before you make accounts: the server keeps them, and another one starts without. Codes are in the signed list, wherever the server is.'),
+    !app.server && h('p', { class: 'hint' }, 'Choose first, then invite people: a new server starts empty, so accounts would have to be made again on it. Codes and your list are not touched. ', outsideLink('Compare Them in the Guide', nasLinks(app.repo.repository, app.repo.defaultBranch).guide('choose-where-it-runs'))),
   );
 }
 
@@ -72,7 +72,7 @@ function inUse() {
       'div',
       { class: 'actions' },
       button('Test Again', { icon: 'refresh', id: 'test-again', onclick: () => void testServer() }),
-      onWorkers(url) ? button('Deploy Again', { id: 'deploy-again', onclick: () => void deployAgain() }) : linkButton('How to Update It', nasLinks(app.repo.repository, app.repo.defaultBranch).guide, { outside: true, id: 'update-nas' }),
+      onWorkers(url) ? button('Deploy Again', { id: 'deploy-again', onclick: () => void deployAgain() }) : linkButton('How to Update It', nasLinks(app.repo.repository, app.repo.defaultBranch).guide('copies-and-updates'), { outside: true, id: 'update-nas' }),
       named && button('Stop Using This Server…', { kind: 'danger', id: 'stop-server', onclick: () => void stop() }),
     ),
   );
@@ -135,7 +135,7 @@ function setUp() {
   const known = { named: app.list?.server ?? null, status: app.status.error ? null : app.status.data, trusted: app.trusted };
   const test = (states) => ({ test: () => testStep(states.test) });
   if (homeNow() === 'nas') {
-    const states = nasSteps(known);
+    const states = nasSteps({ ...known, image: app.image.at ? app.image.data : undefined });
     return { states, known: true, view: () => [wayIn(), steps(states, { ...nasTitles(), test: 'Test the Connection' }, { ...nasContents(states), ...test(states) })] };
   }
   const states = setupSteps({ setup: app.setup.data, ...known, named: known.named && onWorkers(known.named.url) ? known.named : null });

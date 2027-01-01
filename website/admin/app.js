@@ -26,7 +26,7 @@ import {
   utcDay,
   verifyList,
 } from './codes.js';
-import { followRun, readSetup, WORKFLOW } from './deploy.js';
+import { followRun, readImage, readSetup, WORKFLOW } from './deploy.js';
 import { formatDay, formatExpiry } from './format.js';
 import { GitHubError } from './github.js';
 import { WAYS, composeText } from './nas.js';
@@ -125,7 +125,8 @@ export const app = {
   /** The server's set-up: what GitHub shows, and what the server says of itself. */
   setup: new Answer(false),
   status: new Answer(),
-  /** The compose text for each way to a server on a NAS. */
+  /** The image a server on a NAS runs, and the compose text for each way to reach it. */
+  image: new Answer(false),
   compose: Object.fromEntries(Object.keys(WAYS).map((way) => [way, new Answer(false)])),
   /** Whether the server took a request signed with this key: true, or why not. */
   trusted: null,
@@ -334,6 +335,12 @@ export function openOne(hash) {
 /** Reads the server's set-up from GitHub: the secrets, the newest deploy and what it left. */
 export function loadSetup() {
   return app.setup.ask(() => readSetup(app.repo));
+}
+
+/** Reads from GitHub whether the image for a NAS is there. */
+export function loadImage() {
+  const { state, run, at } = app.image.data ?? {};
+  return app.image.ask(() => readImage(app.repo, state === 'running' && run ? { id: run, at } : null));
 }
 
 /** Reads the compose file for a way to a server on a NAS, which the site has beside this page, with this
@@ -735,8 +742,17 @@ export async function startDeploy() {
   return 'The deploy started. This page follows it.';
 }
 
-/** Reads the running deploy again; once it is over, everything about the set-up. */
+/** Starts the workflow for the image of a server on a NAS; returns what to say. */
+export async function makeImage() {
+  const run = await allowed('start', () => app.repo.start(WORKFLOW));
+  app.image.data = { state: 'running', image: null, settings: null, problems: [], url: null, run, at: app.now() };
+  return 'GitHub makes the image now. This page looks again every 15 seconds.';
+}
+
+/** Reads the running deploy again; once it is over, everything about the set-up. And the image, while it
+ * is being made. */
 export async function followDeploy() {
+  if (app.image.data?.state === 'running' && !app.image.loading) void loadImage();
   const run = app.setup.data?.run;
   if (!run?.running || app.setup.loading) return;
   const next = await followRun(app.repo, run).catch(() => null);

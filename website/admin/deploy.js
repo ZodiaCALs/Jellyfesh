@@ -13,8 +13,14 @@ export const SECRETS = ['CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID'];
 /** The titles of the notices the workflow ends with (keep them in step with pro-server.yml). */
 const DEPLOYED = 'Pro server deployed';
 const NOT_DEPLOYED = 'Pro server not deployed';
-/** The job that deploys, and steps that say nothing to the owner. */
+/** What it says of the image for a NAS, which the same workflow makes. */
+const IMAGE_PUBLISHED = 'Pro server image published';
+const IMAGE_NOT_PUBLISHED = 'Pro server image not published';
+const IMAGE_PRIVATE = 'Pro server image is private';
+/** The job that deploys, the one that makes the image (no part of the deploy), and steps that say
+ * nothing to the owner. */
 const DEPLOY_JOB = 'Deploy to Cloudflare';
+const IMAGE_JOB = 'Image for a NAS';
 const QUIET_STEP = /^(Set up job|Complete job|Post |Run actions\/)/;
 
 /** Where the owner does each step on GitHub and Cloudflare. */
@@ -83,7 +89,7 @@ export function readSteps(jobs) {
   };
   const steps = [];
   for (const job of jobs) {
-    if (job.name !== DEPLOY_JOB) steps.push({ name: 'Test the server', state: state(job) });
+    if (job.name !== DEPLOY_JOB && job.name !== IMAGE_JOB) steps.push({ name: 'Test the server', state: state(job) });
   }
   const deploy = jobs.find((job) => job.name === DEPLOY_JOB);
   const own = (deploy?.steps ?? []).filter((step) => !QUIET_STEP.test(step.name));
@@ -105,7 +111,7 @@ export function canDeploy(run, repository, branch) {
 /** A run and what it did: `{id, url, at, running, ok, steps, read, deployed, missing, problems}`.
  * `read` is false when its notices can't be read. */
 async function readRun(repo, run) {
-  const jobs = await repo.jobs(run.id);
+  const jobs = (await repo.jobs(run.id)).filter((job) => job.name !== IMAGE_JOB);
   const running = run.status !== 'completed' && !(jobs.length > 1 && jobs.every((job) => job.status === 'completed'));
   const deploy = jobs.find((job) => job.name === DEPLOY_JOB);
   const failed = jobs.filter((job) => job.conclusion && !['success', 'skipped'].includes(job.conclusion));
@@ -155,6 +161,47 @@ export async function readSetup(repo) {
     if (before) deployed = (await readRun(repo, before)).deployed;
   }
   return { secrets, runs: true, run, deployed };
+}
+
+/** Whether a run is one that can make the image: as canDeploy, and the weekly one, which makes it anew. */
+function canMakeImage(run, repository, branch) {
+  return canDeploy(run.event === 'schedule' ? { ...run, event: 'push' } : run, repository, branch);
+}
+
+/**
+ * Whether there is an image of the server that a NAS can fetch, from what the newest run that made one
+ * said: `{state, image, settings, problems, run, url, at}`.
+ *
+ * * `published`: it is there (`image`: its name and version);
+ * * `private`: it is there, but GitHub shows it to nobody yet (`settings`: where the owner changes that);
+ * * `missing`: it was left out, since the public keys it needs are not set;
+ * * `running`, `failed` (`problems`), or `none`: no run has made one.
+ *
+ * null when the runs can't be read. `started`: a run that was just started, `{id, at}`, which may not be
+ * in the list yet.
+ */
+export async function readImage(repo, started = null) {
+  const listed = await repo.runs(WORKFLOW);
+  if (listed === null) return null;
+  const runs = listed.filter((run) => canMakeImage(run, repo.repository, repo.defaultBranch ?? 'main')).slice(0, 5);
+  if (started && !runs.some((run) => run.id === started.id)) runs.unshift({ id: started.id, status: 'in_progress', run_started_at: new Date(started.at).toISOString() });
+  const none = { state: 'none', image: null, settings: null, problems: [], url: null, run: null, at: null };
+  for (const run of runs) {
+    const jobs = await repo.jobs(run.id);
+    const job = jobs.find(({ name }) => name === IMAGE_JOB);
+    const found = { ...none, url: run.html_url ?? `https://github.com/${repo.repository}/actions/runs/${run.id}`, run: run.id, at: Date.parse(run.run_started_at ?? run.created_at ?? '') || null };
+    // A run from before there was an image, or one whose tests failed, says nothing of it.
+    if (run.status !== 'completed' && job?.status !== 'completed') return { ...found, state: 'running' };
+    if (!job || job.conclusion === 'skipped') continue;
+    const said = (await repo.annotations(job.id)) ?? [];
+    const of = (title) => said.find((annotation) => annotation.title === title)?.message ?? null;
+    const image = /ghcr\.io\/[\w./-]+(:[\w.-]+)?/.exec(of(IMAGE_PUBLISHED) ?? '')?.[0] ?? null;
+    if (of(IMAGE_PRIVATE) !== null) return { ...found, state: 'private', image, settings: /https:\/\/github\.com\/\S+\/settings/.exec(of(IMAGE_PRIVATE))?.[0] ?? null };
+    if (image) return { ...found, state: 'published', image };
+    if (of(IMAGE_NOT_PUBLISHED) !== null) return { ...found, state: 'missing' };
+    return { ...found, state: 'failed', problems: readAnnotations(said).problems };
+  }
+  return none;
 }
 
 /** Whether the server at `url` is on Cloudflare, where the deploy puts it: at a workers.dev address. */

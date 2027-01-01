@@ -1,11 +1,12 @@
 // The Pro server on a NAS (ADR-0058): the steps that set it up, for the Server page, with each of the three
 // ways the apps can reach it. What is done on the NAS can't be seen from here, so these steps say what to
-// do in short and where the guide has every step; the page gives the compose text, looks at the address
-// the owner enters and names the server in the signed list.
+// do in short, in the guide's words, and where the guide has every step (docs/pro-server.md); the page
+// itself reads whether the image is there, gives the compose text, looks at the address the owner enters
+// and names the server in the signed list.
 
-import { app, loadCompose } from '../app.js';
+import { app, loadCompose, loadImage, makeImage } from '../app.js';
 import { WAYS, addressOf, nasLinks } from '../nas.js';
-import { act, button, choices, copyText, draw, field, h, icon, linkButton, notice, outsideLink, waiting } from '../ui.js';
+import { act, button, choices, copyText, draw, field, h, icon, linkButton, notice, outsideLink, timeAgo, waiting } from '../ui.js';
 import { byHand, checks, host, lookAt, useServer } from './setup.js';
 
 const strong = (text) => h('strong', {}, text);
@@ -16,31 +17,30 @@ const links = () => nasLinks(app.repo.repository, app.repo.defaultBranch);
 const WORDS = {
   tailscale: {
     title: 'Free Tunnel',
-    text: 'Tailscale Funnel gives the NAS an address ending in .ts.net. It costs nothing, and needs a Tailscale account and one key.',
-    mark: 'Free',
+    text: 'Tailscale gives your NAS an address that ends in .ts.net, and only the NAS can read what passes. It needs a Tailscale account; the free plan is for non-commercial use, so who sells codes needs a paid one.',
     icon: 'link',
-    address: 'https://jellyfesh-pro.your-tailnet.ts.net',
-    where: 'Tailscale shows it on its page Machines, under jellyfesh-pro.',
-    hint: 'Look at the log of the container tunnel on the NAS: it says when Funnel or HTTPS is not turned on for your tailnet. A new name can take ten minutes until it is known everywhere.',
+    address: 'https://jellyfesh-pro.tail1a2b3.ts.net',
+    where: 'It is https://jellyfesh-pro. and your tailnet name, which Tailscale’s page DNS shows.',
+    hint: 'Look at the log of the container tunnel on the NAS: it says when the key was used already, or when HTTPS or Funnel isn’t turned on. It can take a few minutes until a new name is known everywhere.',
     behind: 'The tunnel works, so look at the log of the container server on the NAS.',
   },
   cloudflare: {
     title: 'Cloudflare Tunnel',
-    text: 'A name of your own, such as pro.example.org. It needs a domain that is on Cloudflare, whose free plan does, and the tunnel’s token.',
+    text: 'A name of your own domain, such as pro.example.com. It needs a Cloudflare account, whose free plan is enough, and a domain on it, around 10 US dollars a year.',
     icon: 'cloud',
-    address: 'https://pro.example.org',
-    where: 'It is the hostname of the tunnel’s published application.',
-    hint: 'On Cloudflare the tunnel must say Healthy, and its published application must have this hostname. A new name can take a few minutes.',
-    behind: 'The name works, so look at what the published application leads to (http://server:8787) and at the log of the container server.',
+    address: 'https://pro.example.com',
+    where: 'It is the hostname you gave the tunnel’s published application.',
+    hint: 'The tunnel’s page on Cloudflare must say Healthy, and have a route with this hostname. Bot Fight Mode must be off for the domain: it turns the apps and this page away.',
+    behind: 'The name works. The route’s service URL must be http://server:8787, and Bot Fight Mode must be off for the domain; then look at the log of the container server.',
   },
   proxy: {
     title: 'My Own Address',
-    text: 'The NAS’s own https: its reverse proxy with a certificate, a name that leads to your home, and a port that can be reached from outside.',
+    text: 'For a NAS that answers from outside already, under a name with a certificate. It needs a port open on your router and the NAS’s reverse proxy.',
     icon: 'server',
-    address: 'https://pro.example.org',
-    where: 'With its port when that isn’t 443, such as https://pro.example.org:8443.',
-    hint: 'The port must be open on your router, and the name must have a valid certificate. Try the address on a phone without your Wi-Fi.',
-    behind: 'The name works, so look at where the reverse proxy sends it (http://localhost:8787) and at the log of the container server.',
+    address: 'https://nas.example.com',
+    where: 'With its port when that isn’t 443, such as https://nas.example.com:8443.',
+    hint: 'Open the address on a phone with its Wi-Fi off: the port must be open on your router, and the certificate one that every device knows, such as Let’s Encrypt’s.',
+    behind: 'The name works, so look at where the reverse proxy sends it (http, localhost, port 8787) and at the log of the container server.',
   },
 };
 
@@ -56,7 +56,7 @@ export function wayIn() {
     choices({
       id: 'way',
       label: 'How Do the Apps Reach It?',
-      options: Object.entries(WORDS).map(([value, { title, text, mark, icon: sign }]) => ({ value, title, text, mark, icon: sign })),
+      options: Object.entries(WORDS).map(([value, { title, text, icon: sign }]) => ({ value, title, text, icon: sign })),
       value: chosen.way,
       onchange: (way) => {
         Object.assign(chosen, { way, found: null });
@@ -67,55 +67,116 @@ export function wayIn() {
   );
 }
 
-/** Asks for the compose text of the way chosen, once. */
+/** Asks for the compose text of the way chosen, once, and whether the image is there. */
 export function loadWay() {
-  if (app.compose[chosen.way].stale && !app.compose[chosen.way].data) void loadCompose(chosen.way);
+  const answer = app.compose[chosen.way];
+  if (!answer.data && answer.stale) void loadCompose(chosen.way);
+  if (app.image.stale) void loadImage();
 }
 
-// ---- 1: the tunnel's key, the tunnel, or the name ------------------------------------------------
+// ---- 1: the image --------------------------------------------------------------------------------
+
+/** Why the image could not be made from here. */
+let startError = '';
+
+async function make() {
+  await act(
+    async () => {
+      const said = await makeImage();
+      startError = '';
+      return said;
+    },
+    {
+      failed: (text) => {
+        startError = text;
+      },
+    },
+  );
+}
+
+const IMAGE = {
+  published: ({ image, at }) => [h('p', {}, 'Your NAS fetches the server as an image, which GitHub made ', timeAgo(at, app.now()), ': ', code(image), '.')],
+  private: ({ settings }) => [
+    notice('warn', h('p', {}, 'The image is there, but GitHub keeps a new package private, so your NAS can’t fetch it yet. In its settings, under Danger Zone, choose ', strong('Change visibility'), ', then ', strong('Public'), '. Once is enough, and nothing in the image is secret.')),
+    h('div', { class: 'actions' }, linkButton('Open the Package’s Settings', settings ?? links().package, { outside: true, kind: 'primary', id: 'open-package-settings' })),
+    h('p', { class: 'hint' }, 'To see whether it worked, open ', outsideLink('the package', links().package), ' in a private window: if you see a page, go on. This page learns it with the next image.'),
+  ],
+  missing: () => [
+    notice('warn', h('p', {}, 'GitHub left the image out: the repository variable ', code('JF_LICENCE_PUBLIC_KEYS'), ' isn’t set, and the server checks your list and this page’s requests with it. Set it to your public key, then make the image.')),
+    h('p', {}, 'Your public key: ', code(app.key.publicText)),
+    h('div', { class: 'actions' }, linkButton('Open the Variables', links().variables, { outside: true, id: 'open-variables' }), makeButton()),
+  ],
+  none: () => [h('p', {}, 'Your NAS fetches the server as an image, which GitHub makes from this repository. It hasn’t made one yet; it takes a few minutes, once.'), h('div', { class: 'actions' }, makeButton('primary'), openWorkflow())],
+  running: ({ at }) => [h('div', { class: 'live' }, h('p', { role: 'status' }, 'GitHub makes the image since ', timeAgo(at, app.now()), '. It takes a few minutes; this page looks every 15 seconds. You can go on with the next step meanwhile.'))],
+  failed: ({ problems, url }) => [
+    notice('bad', strong('The image could not be made.'), ...(problems.length ? problems.map((problem) => h('p', {}, problem.title && code(problem.title), problem.title && ': ', problem.message)) : [h('p', {}, 'Its log on GitHub says why.')])),
+    h('div', { class: 'actions' }, makeButton(), linkButton('Open the Run on GitHub', url, { outside: true, id: 'open-image-run' })),
+  ],
+};
+
+const makeButton = (kind = '') => button('Make the Image', { kind, id: 'make-image', onclick: () => void make() });
+const openWorkflow = () => linkButton('Open the Workflow on GitHub', `https://github.com/${app.repo.repository}/actions/workflows/pro-server.yml`, { outside: true, id: 'open-image-workflow' });
+
+function image(state) {
+  const { data, error, at } = app.image;
+  if (error) return [notice('bad', h('p', {}, error), h('div', { class: 'actions' }, button('Try Again', { icon: 'refresh', id: 'image-again', onclick: () => void loadImage() })))];
+  if (!at && !data) return [waiting(2)];
+  const parts = data ? IMAGE[data.state](data) : [h('p', {}, 'This page can’t read the repository’s workflow runs. Open ', outsideLink('the package', links().package), ' in a private window: if you see a page, your NAS can fetch the image, so go on.')];
+  return [
+    ...parts,
+    startError && notice('warn', h('p', {}, startError), h('p', {}, 'Make it on GitHub instead: open the workflow, choose ', strong('Run workflow'), ', then the green ', strong('Run workflow'), ' button. ', openWorkflow())),
+    data && data.state !== 'running' && state !== 'done' && h('div', { class: 'actions' }, button('Check Again', { icon: 'refresh', kind: 'ghost', id: 'check-image', onclick: () => void loadImage() })),
+  ];
+}
+
+// ---- 2: the tunnel's key, the tunnel, or the name ------------------------------------------------
+
+const never = (what) => notice('info', h('p', {}, `Never paste the ${what} into this page: it goes straight into the text on your NAS, in step 3.`));
 
 const PREPARE = {
   tailscale: () => {
     const to = links().tailscale;
     return [
-      h('p', {}, 'Tailscale carries the apps’ requests to your NAS, without a port opened on your router.'),
+      h('p', {}, 'Tailscale carries the requests to your NAS, without a port opened on your router. Nothing needs to be installed for it.'),
       h(
         'ol',
         { class: 'how' },
-        h('li', {}, h('p', {}, 'On Tailscale’s page DNS, turn on ', strong('HTTPS Certificates'), ' (and ', strong('MagicDNS'), ', if it is off). Sign up first if you have no account: the free plan is enough.'), linkButton('Open DNS', to.dns, { outside: true, id: 'open-dns' })),
-        h('li', {}, h('p', {}, 'On its page Access controls, under Funnel, choose ', strong('Add Funnel to policy'), '. That lets a machine of yours be reached from outside.'), linkButton('Open Access Controls', to.policy, { outside: true, id: 'open-policy' })),
-        h('li', {}, h('p', {}, 'On its page Keys, choose ', strong('Generate auth key'), ' and copy it. It is good for one start: afterwards the tunnel knows itself.'), linkButton('Open Keys', to.keys, { outside: true, id: 'open-keys' })),
+        h('li', {}, h('p', {}, 'Make an account, with a sign-in you have already.'), linkButton('Open Tailscale', to.start, { outside: true, id: 'open-tailscale' })),
+        h('li', {}, h('p', {}, 'On the page DNS, ', strong('MagicDNS'), ' must be on. Under HTTPS Certificates, choose ', strong('Enable HTTPS…'), '. The page shows your tailnet name too, which you need in step 5.'), linkButton('Open DNS', to.dns, { outside: true, id: 'open-dns' })),
+        h('li', {}, h('p', {}, 'On the page Access controls, open Funnel and choose ', strong('Add Funnel to policy'), '. It lets one address of yours be reached from outside.'), linkButton('Open Access Controls', to.policy, { outside: true, id: 'open-policy' })),
+        h('li', {}, h('p', {}, 'Under Settings › Keys, choose ', strong('Generate auth key…'), ', leave Reusable and Ephemeral off, and copy the key. Tailscale shows it once.'), linkButton('Open Keys', to.keys, { outside: true, id: 'open-keys' })),
       ),
-      notice('info', h('p', {}, 'Never paste the key into this page: it goes straight into the compose text on your NAS, in step 2.')),
+      never('key'),
     ];
   },
   cloudflare: () => [
-    h('p', {}, 'Cloudflare carries the apps’ requests to your NAS, without a port opened on your router.'),
+    h('p', {}, 'Cloudflare carries the requests to your NAS, without a port opened on your router.'),
     h(
       'ol',
       { class: 'how' },
-      h('li', {}, h('p', {}, 'On Cloudflare, under Networking › Tunnels, choose ', strong('Create Tunnel'), ' and give it a name. You don’t run the command it shows: open the tunnel again and copy its ', strong('Tunnel token'), ' from the tab Overview.'), linkButton('Open Tunnels', links().tunnels, { outside: true, id: 'open-tunnels' })),
-      h('li', {}, h('p', {}, 'In the tunnel, under Routes, choose ', strong('Add route'), ', then ', strong('Published application'), ': the hostname you want, and the service URL ', code('http://server:8787'), '.')),
+      h('li', {}, h('p', {}, 'Have a domain on Cloudflare: buy one there, or choose ', strong('Onboard a domain'), ' for one that you have. The Free plan is enough.')),
+      h('li', {}, h('p', {}, 'Under Networking › Tunnels, choose ', strong('Create Tunnel'), ', call it jellyfesh-pro, then ', strong('Create Tunnel'), '. Of what the page shows next you need only the token, the long text that begins with eyJ. The tunnel’s tab Overview shows it again.'), linkButton('Open Tunnels', links().tunnels, { outside: true, id: 'open-tunnels' })),
     ),
-    notice('info', h('p', {}, 'Never paste the token into this page: it goes straight into the compose text on your NAS, in step 2.')),
+    never('token'),
   ],
   proxy: () => [
-    h('p', {}, 'The apps only talk to a server over https with a certificate that everyone trusts.'),
+    h('p', {}, 'The apps talk to a server over https only, and trust a certificate that every device knows, such as Let’s Encrypt’s. One you made yourself won’t do.'),
     h(
       'ol',
       { class: 'how' },
-      h('li', {}, h('p', {}, 'Have a name that leads to your home, such as the one your NAS’s DDNS gives it, and let your router send a port to the NAS.')),
-      h('li', {}, h('p', {}, 'In the NAS’s reverse proxy, let https and that name lead to ', code('http://localhost:8787'), ', with a certificate for the name (Let’s Encrypt is free).')),
+      h('li', {}, h('p', {}, 'Have a name that leads to your home, such as the one the address service of your NAS’s maker gives it, with a certificate on the NAS.')),
+      h('li', {}, h('p', {}, 'Let your router send port 443 to the NAS.')),
     ),
   ],
 };
 
-// ---- 2 and 3: the compose text, and starting it ------------------------------------------------------
+// ---- 3 and 4: the compose text, and starting it ------------------------------------------------------
 
-/** The compose text with what the owner has to replace marked in it. */
+/** The compose text, with what the owner has to replace marked: the one after the setting's name, not
+ * the one the comment at the top speaks of. */
 function marked(text, secret) {
-  if (!secret) return [text];
-  return text.split(secret).flatMap((part, i) => [i > 0 && h('mark', {}, secret), part]);
+  const at = secret ? text.lastIndexOf(secret) : -1;
+  return at < 0 ? [text] : [text.slice(0, at), h('mark', {}, secret), text.slice(at + secret.length)];
 }
 
 function compose() {
@@ -127,9 +188,9 @@ function compose() {
     return [notice('bad', h('p', {}, answer.error), h('div', { class: 'actions' }, button('Try Again', { icon: 'refresh', id: 'compose-again', onclick: () => void loadCompose(way) }), linkButton('Open It on GitHub', links().file(way), { outside: true })))];
   }
   const text = answer.data;
-  const box = h('pre', { class: 'compose', id: 'compose-text', tabindex: '0', role: 'group', 'aria-label': 'The compose text' }, marked(text, secret));
+  const box = h('pre', { class: 'compose', id: 'compose-text', tabindex: '0', role: 'group', 'aria-label': 'The text for your NAS' }, marked(text, secret));
   const said = h('p', { class: 'only-heard', role: 'status' });
-  const copy = button('Copy the Compose Text', {
+  const copy = button('Copy the Text', {
     icon: 'copy',
     kind: 'primary',
     id: 'copy-compose',
@@ -140,38 +201,49 @@ function compose() {
       copy.replaceChildren(icon(done ? 'check' : 'copy'), h('span', {}, said.textContent));
       setTimeout(() => {
         said.textContent = '';
-        copy.replaceChildren(icon('copy'), h('span', {}, 'Copy the Compose Text'));
+        copy.replaceChildren(icon('copy'), h('span', {}, 'Copy the Text'));
       }, 2500);
     },
   });
   return [
-    h('p', {}, 'It tells the NAS’s Docker what to run: the server', way === 'proxy' ? '' : ' and the tunnel beside it', ', with its records in the folder ', code('data'), '. Nothing in it is secret until you put your own in.'),
-    secret && h('p', {}, 'On the NAS, put the ', way === 'tailscale' ? 'key' : 'token', ' from step 1 in place of ', h('mark', {}, secret), '.'),
+    h('p', {}, 'It tells the NAS’s Docker what to run: the server', way === 'proxy' ? '' : ', the tunnel beside it', ', and the folder ', code('data'), ' for its records.'),
+    secret && h('p', {}, 'On the NAS, put your ', way === 'tailscale' ? 'key' : 'token', ' in place of ', h('mark', {}, secret), '.'),
     box,
-    h('div', { class: 'actions' }, copy, button('Download It', { icon: 'download', id: 'download-compose', onclick: () => download(text) }), outsideLink(`See ${file} on GitHub`, links().file(way))),
+    h('div', { class: 'actions' }, copy, button('Download It', { icon: 'download', id: 'download-compose', onclick: () => download(text) }), h('span', { class: 'hint' }, outsideLink(`See ${file} on GitHub`, links().file(way)))),
     said,
   ];
 }
 
-/** Gives the text as a file called compose.yaml, as Docker looks for it. */
+/** Gives the text as a file, called as Docker and the NASes' pages look for it. */
 function download(text) {
   const url = URL.createObjectURL(new Blob([text], { type: 'text/yaml' }));
-  h('a', { href: url, download: 'compose.yaml' }).click();
+  h('a', { href: url, download: 'docker-compose.yml' }).click();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
+
+/** What is left to do once it runs. */
+const AFTER = {
+  tailscale: () => h('p', {}, 'Then, on Tailscale’s page Machines, open the menu of jellyfesh-pro and choose ', strong('Disable key expiry'), ': without this, the tunnel stops after half a year. ', outsideLink('Open Machines', links().tailscale.machines)),
+  cloudflare: () => [
+    h('p', {}, 'The tunnel’s page then says Healthy. Give it its address there: under Routes, ', strong('Add route'), ' › ', strong('Published application'), ', a name such as pro and your domain, and the service URL ', code('http://server:8787'), ', exactly so.'),
+    h('p', {}, 'For the domain, ', strong('Bot Fight Mode'), ' must be off (Security › Settings › Bot traffic): it turns the apps away.'),
+  ],
+  proxy: () => h('p', {}, 'Then let the reverse proxy send https, your name and port 443 to http, localhost, port 8787. On Synology: Control Panel › Login Portal › Advanced › Reverse Proxy › Create.'),
+};
 
 const start = () => [
   h(
     'ul',
     { class: 'nas-kinds' },
-    h('li', {}, strong('Synology'), h('p', {}, 'Make a folder for it, and a folder ', code('data'), ' inside. Then Container Manager › Project › Create: the name jellyfesh-pro, that folder, and the source Create docker-compose.yml, where you paste the text.')),
-    h('li', {}, strong('QNAP'), h('p', {}, 'Container Station › Create › Create Application: the name jellyfesh-pro, paste the text, then Create.')),
-    h('li', {}, strong('Any Machine With Docker'), h('p', {}, 'Put the file into a folder of its own and run ', code('docker compose up -d'), ' there.')),
+    h('li', {}, strong('Synology'), h('p', {}, 'In File Station, make the folder docker/jellyfesh-pro and in it one named data. Then Container Manager › Project › Create: the name jellyfesh-pro, that folder, and the source Create docker-compose.yml, where you paste the text. Next until the end.')),
+    h('li', {}, strong('QNAP'), h('p', {}, 'Make a folder for it, and in it one named data. In the text, write its whole path in place of ./data. Then Container Station › Applications › Create: the name jellyfesh-pro, paste the text, Validate, Create.')),
+    h('li', {}, strong('Any Machine With Docker'), h('p', {}, 'Save the text as docker-compose.yml in a folder of its own, and run ', code('docker compose up -d'), ' there.')),
   ),
-  h('p', { class: 'hint' }, 'The guide has every step for each of them, how to keep a copy, and what to do when it doesn’t work. ', outsideLink('Open the Guide', links().guide)),
+  AFTER[chosen.way](),
+  h('p', { class: 'hint' }, 'The guide has every step: ', outsideLink('before you start', links().guide('before-you-start')), ', ', outsideLink('this way in', links().guide(WAYS[chosen.way].part)), ', ', outsideLink('starting it', links().guide('starting-it')), ', and ', outsideLink('what to do when it doesn’t work', links().guide('when-it-doesnt-work')), '.'),
 ];
 
-// ---- 4: its address ----------------------------------------------------------------------------------
+// ---- 5: its address ------------------------------------------------------------------------------
 
 function use(state) {
   const words = WORDS[chosen.way];
@@ -193,42 +265,45 @@ function use(state) {
       void look();
     },
   });
-  const found = h('div', { id: 'nas-found' }, chosen.found && checks(chosen.found, 'What is at this address'));
+  const LABEL = 'What is at this address';
+  const found = h('div', { id: 'nas-found', role: 'status' }, chosen.found && checks(chosen.found, LABEL));
   const tell = (what) => {
     chosen.found = what;
-    draw(found, what && checks(what, 'What is at this address'));
+    draw(document.getElementById('nas-found') ?? found, what && checks(what, LABEL));
   };
   const failed = (text) => tell([{ ok: false, text }]);
-  const look = () =>
-    act(
-      async () => {
-        const url = addressOf(input.value);
-        tell([{ ok: null, text: `Asking ${host(url)}…` }]);
-        tell(await lookAt(url, words));
-      },
-      { failed },
-    );
-  const take = () =>
-    act(
+  /** Looks at the address and says what is there; the address when all is well, else null. */
+  const look = async () => {
+    let good = null;
+    await act(
       async () => {
         const url = addressOf(input.value);
         tell([{ ok: null, text: `Asking ${host(url)}…` }]);
         const looked = await lookAt(url, words);
-        // What is wrong with it is said here, and nothing is published.
-        if (looked.some((item) => item.ok === false)) {
-          tell(looked);
-          return undefined;
-        }
+        tell(looked);
+        if (looked.every((item) => item.ok !== false)) good = url;
+      },
+      { failed },
+    );
+    return good;
+  };
+  const take = async () => {
+    // What is wrong with it is said here, and nothing is published.
+    const url = await look();
+    if (!url) return;
+    await act(
+      async () => {
         const said = await useServer(url);
-        tell(null);
-        if (said === false) return 'Nothing was published: the list names the server it named before.';
-        for (const name of ['prepare', 'compose', 'start', 'use']) byHand.delete(name);
+        if (said === false) return 'Nothing was published: your list names the server it named before.';
+        chosen.found = null;
+        for (const name of ['image', 'prepare', 'compose', 'start', 'use']) byHand.delete(name);
         return said;
       },
       { failed },
     );
+  };
   return [
-    h('p', {}, 'The apps learn the server from your signed list: this asks the server for its public key and publishes both there. Apps take it up at their next launch, without an update.'),
+    h('p', {}, 'The apps learn the server from your signed list: the page asks the server for its public key and publishes both there. Apps take it up at their next launch, without an update.'),
     named && state !== 'done' && notice('warn', h('p', {}, `The list names ${host(named.url)} now. The new server starts with records of its own, and every device signs in again; codes and the list stay as they are.`)),
     field('Address', input, words.where),
     found,
@@ -237,11 +312,12 @@ function use(state) {
 }
 
 /** What each step says, by its name; the test is the same everywhere (setup.js). */
-export const nasContents = (states) => ({ prepare: () => PREPARE[chosen.way](), compose, start, use: () => use(states.use) });
+export const nasContents = (states) => ({ image: () => image(states.image), prepare: () => PREPARE[chosen.way](), compose, start, use: () => use(states.use) });
 
 export const nasTitles = () => ({
+  image: 'The Server’s Image',
   prepare: { tailscale: 'Get Tailscale Ready', cloudflare: 'Make the Tunnel', proxy: 'Get Your Address Ready' }[chosen.way],
-  compose: 'Copy the Compose Text',
+  compose: 'Take the Text for Your NAS',
   start: 'Start It on the NAS',
   use: 'Use This Server',
 });

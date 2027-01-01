@@ -15,12 +15,11 @@ export const host = (url) => url.replace(/^https?:\/\//, '');
 // ---- naming a server -----------------------------------------------------------------------------
 
 /**
- * Names a server in the list once it answers with the key it should have (`keys`; null: whatever key it
- * says, since its address is the owner's own): a wrong address or key would keep every device from
- * signing in. Asks first when the accounts are on another server. Returns what to say, or false when the
- * owner would rather not.
+ * Asks the server at `url` for its public key, and refuses it when that isn't the one it should have
+ * (`keys`; null: whatever key it says, since the address is the owner's own): a wrong address or key in
+ * the list would keep every device from signing in. Returns the keys to publish.
  */
-export async function useServer(url, keys = null) {
+async function keysOf(url, keys) {
   let status;
   try {
     status = await serverStatus(url);
@@ -29,10 +28,27 @@ export async function useServer(url, keys = null) {
   }
   if (!status.keys) throw new Error(`Nothing was published: the server answers, but has no signing key. ${onWorkers(url) ? 'Deploy it again.' : 'Its log on the NAS says why.'}`);
   if (keys !== null && !names({ url, keys }, { url, keys: status.keys })) throw new Error(`Nothing was published: the server at ${host(url)} has another public key (${status.keys.slice(0, 14)}…) than this one.`);
+  return keys ?? status.keys;
+}
+
+/**
+ * Names a server in the signed list, once it answered with its key. Asks first when there are accounts
+ * on another server, which stay there. Returns what to say, or false when the owner would rather not.
+ */
+export async function useServer(url, keys = null) {
+  const found = await keysOf(url, keys);
   const before = app.list?.server ?? null;
-  const there = before && before.url !== url && !names(before, { url: before.url, keys: status.keys }) ? accounts().length : 0;
-  if (there && !(await sure({ title: 'Use Another Server?', text: `The ${there === 1 ? 'account is' : `${there} accounts are`} on ${host(before.url)} and stay there. The server at ${host(url)} has its own records: without a copy of the old ones, accounts are made again there, and every device signs in again. Codes and the list stay as they are.`, action: 'Use This Server', danger: false }))) return false;
-  return nameServer({ url, keys: keys ?? status.keys });
+  const left = before && !names(before, { url: before.url, keys: found.split(',')[0] }) ? accounts().length : 0;
+  if (left) {
+    const yes = await sure({
+      title: 'Use Another Server?',
+      text: `Your ${left === 1 ? 'account is' : `${left} accounts are`} on ${host(before.url)} and ${left === 1 ? 'stays' : 'stay'} there: this server has records of its own, so accounts have to be made again, and every device signs in again. Codes and your list are not touched.`,
+      action: 'Use This Server',
+      danger: false,
+    });
+    if (!yes) return false;
+  }
+  return nameServer({ url, keys: found });
 }
 
 /**
@@ -47,7 +63,7 @@ export async function lookAt(url, { hint, behind }) {
     else found.push({ ok: false, text: 'It has no signing key: its log says why.' });
     found.push({ ok: admin, text: admin ? 'It takes requests from this page.' : `It doesn’t take requests from this page. Add the line ADMIN_ORIGINS: ${location.origin} under environment in its compose text, and start it again.` });
     if (!list) found.push({ ok: app.list ? false : null, text: app.list ? 'It could not read the list yet: try again in a minute.' : 'There is no list for it to read yet.' });
-    if (api < SERVER_API) found.push({ ok: false, text: 'It is from an earlier version: get the newest image and start it again.' });
+    if (api < SERVER_API) found.push({ ok: false, text: 'It is from an earlier version: start its project on the NAS anew, which takes the newest one.' });
     return found;
   } catch (error) {
     if (error.kind !== 'network') return [{ ok: false, text: words(error) }, { ok: null, text: behind }];
@@ -81,7 +97,7 @@ export function findings() {
   if (app.trusted !== null) found.push({ ok: app.trusted === true, text: app.trusted === true ? 'It accepts your signing key.' : app.trusted });
   if (!list) found.push({ ok: newest === 0 ? null : false, text: newest === 0 ? 'There is no list for it to read yet.' : `It could not read the list: ${cloud ? 'deploy it again' : 'look at its log on the NAS'}, or try in a minute.` });
   else found.push({ ok: list.version >= newest ? true : null, text: list.version >= newest ? `It reads the newest list (version ${list.version}).` : `It read list version ${list.version}; version ${newest} is newer. GitHub hands out a new list within about 5 minutes.` });
-  if (api < SERVER_API) found.push({ ok: false, text: `It is from an earlier version and can’t do everything here, such as accounts: ${cloud ? 'choose Deploy Again' : 'get the newest image on the NAS (docker compose pull, then docker compose up -d, or its own button)'}.` });
+  if (api < SERVER_API) found.push({ ok: false, text: `It is from an earlier version and can’t do everything here, such as accounts: ${cloud ? 'choose Deploy Again' : 'start its project on the NAS anew, which takes the newest one (How to Update It)'}.` });
   return found;
 }
 

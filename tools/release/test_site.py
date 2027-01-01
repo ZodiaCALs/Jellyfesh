@@ -225,7 +225,7 @@ def test_controller_stays_out_of_sight(problems):
         problems.append(f"admin/nas.js names {named}, and server/pro/nas/ has {sorted(files)}")
     for name, text in files.items():
         for part in ("image: ghcr.io/zodiacals/jellyfesh-pro-server",
-                     "https://github.com/ZodiaCALs/jellyfesh/blob/main/docs/pro-server.md"):
+                     "https://github.com/ZodiaCALs/Jellyfesh/blob/main/docs/pro-server.md"):
             if part not in text:
                 problems.append(f"server/pro/nas/{name}: has no {part}, which the control panel looks for")
     for name, secret in re.findall(r"file: '([\w.-]+)', secret: '([^']+)'", nas):
