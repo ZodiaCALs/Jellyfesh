@@ -14,13 +14,13 @@ mod common;
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use common::*;
 use jf_core::{
     AiSortingNeed, Collection, Command, Config, Event, GroupBasis, GroupBy, GroupName, Grouping,
-    GroupingState, ProConfig, SourceTrack, TextModelStatus, TrackRef,
+    GroupingState, ModelNote, ProConfig, SourceTrack, TextModelStatus, TrackRef,
 };
 use jf_models::ModelStore;
 use jf_plugin_host::package::PackageBuilder;
@@ -34,17 +34,31 @@ const PLUGIN: &str = "org.jellyfesh.ai-sorting";
 const MODEL_BYTES: &[u8] = b"an invented text model for the AI Sorting core tests\n";
 const MODEL_SHA256: &str = "a13bdd747c92b75d88d3d0a6b7c7fd8e41f07450ab90ed47b192f1d2a44f317a";
 
-/// The default text model, made of the invented bytes.
-static MODELS: [TextModelInfo; 1] = [TextModelInfo {
-    id: DEFAULT_MODEL,
-    name: "Granite Multilingual",
-    file: "test-text-model.safetensors",
-    release: "text-models-1",
-    approx_bytes: MODEL_BYTES.len() as u64,
-    sha256: Some(MODEL_SHA256),
-    dimensions: 4,
-    max_tokens: 256,
-}];
+/// The default text model, and another of the tests', both made of the invented bytes.
+static MODELS: [TextModelInfo; 2] = [
+    model(
+        DEFAULT_MODEL,
+        "Granite Multilingual",
+        "test-text-model.safetensors",
+    ),
+    model("another", "Another", "test-another.safetensors"),
+];
+
+const fn model(id: &'static str, name: &'static str, file: &'static str) -> TextModelInfo {
+    TextModelInfo {
+        id,
+        name,
+        file,
+        release: "text-models-1",
+        approx_bytes: MODEL_BYTES.len() as u64,
+        sha256: Some(MODEL_SHA256),
+        dimensions: 4,
+        max_tokens: 256,
+        note: ModelNote::Texts,
+        memory_bytes: 50_000_000,
+        languages: 12,
+    }
+}
 
 /// Each mood's words, in the plugin's order: calm, upbeat, sad, romantic.
 const MOODS: [&[&str]; 4] = [
@@ -59,6 +73,8 @@ const MOODS: [&[&str]; 4] = [
 #[derive(Default)]
 struct Keywords {
     calls: AtomicUsize,
+    /// The model of the last call.
+    model: Mutex<String>,
     /// Holds each call until the grouping is cancelled.
     stall: AtomicBool,
     stalled: AtomicBool,
@@ -68,11 +84,12 @@ struct Keywords {
 impl TextAccess for Keywords {
     fn embed(
         &self,
-        _model: &str,
+        model: &str,
         texts: &[String],
         cancel: &AtomicBool,
     ) -> Result<Vec<Vec<f32>>, TextFailure> {
         self.calls.fetch_add(1, Ordering::SeqCst);
+        *self.model.lock().unwrap() = model.to_owned();
         while self.stall.load(Ordering::SeqCst) {
             self.stalled.store(true, Ordering::SeqCst);
             if cancel.load(Ordering::SeqCst) {
@@ -428,14 +445,13 @@ fn mood_needs_the_text_model_then_sorts_with_it() {
     let keywords = Arc::new(Keywords::default());
     let env = sorting_env(&server, keywords.clone(), true);
     install(&env);
-    // The size the app's catalogue states (the pin file's once CI made the model).
-    let granite = jf_text::model(DEFAULT_MODEL).expect("the default text model");
+    // The size the list of models states.
     assert_eq!(
         need(&env, GroupBy::Mood),
         AiSortingNeed::Model {
             id: DEFAULT_MODEL.into(),
             name: "Granite Multilingual".into(),
-            bytes: granite.approx_bytes,
+            bytes: MODELS[0].approx_bytes,
         }
     );
     let songs = mood_songs(&env);
@@ -474,6 +490,69 @@ fn mood_needs_the_text_model_then_sorts_with_it() {
         keywords.calls.load(Ordering::SeqCst) > 0,
         "through the text model"
     );
+}
+
+#[test]
+fn another_text_model_is_chosen_and_sorts_again() {
+    let server = model_server();
+    let keywords = Arc::new(Keywords::default());
+    let env = sorting_env(&server, keywords.clone(), true);
+    install(&env);
+    let models = || env.core.snapshot().ai_sorting.models.clone();
+    let in_use = || -> Vec<String> { models().into_iter().filter(|m| m.in_use).map(|m| m.id).collect() };
+    assert_eq!(in_use(), [DEFAULT_MODEL]);
+    assert_eq!(
+        (models()[0].note, models()[0].languages),
+        (Some(ModelNote::Texts), 12)
+    );
+    // Its setting is in no form.
+    let setting = || {
+        let plugin = env.summary(PLUGIN);
+        assert!(!plugin.settings_schema_json.contains("text-model"));
+        let settings: serde_json::Value = serde_json::from_str(&plugin.settings_json).unwrap();
+        settings["model"].as_str().unwrap().to_owned()
+    };
+    assert_eq!(setting(), DEFAULT_MODEL);
+
+    download(&env);
+    let songs = mood_songs(&env);
+    let id = playlist(&env, "Moods", &songs);
+    let collection = Collection::Playlist { id };
+    group(&env, collection.clone(), GroupBy::Mood);
+    assert_eq!(*keywords.model.lock().unwrap(), DEFAULT_MODEL);
+    let calls = keywords.calls.load(Ordering::SeqCst);
+    group(&env, collection.clone(), GroupBy::Mood);
+    assert_eq!(keywords.calls.load(Ordering::SeqCst), calls, "remembered");
+
+    // Chosen: downloaded, then used, and what it reads is not what the other one read.
+    env.run(
+        Command::ChooseTextModel { id: "another".into() },
+        |e| matches!(e, Event::AiSorting(a) if a.models.iter().any(|m| m.id == "another" && m.in_use)),
+    );
+    assert!(until(Duration::from_secs(10), || setting() == "another"));
+    assert!(until(Duration::from_secs(10), || env
+        .core
+        .snapshot()
+        .ai_sorting
+        .engine
+        .as_deref()
+        == Some("Another on this device")));
+    group(&env, collection.clone(), GroupBy::Mood);
+    assert_eq!(*keywords.model.lock().unwrap(), "another");
+    assert!(keywords.calls.load(Ordering::SeqCst) > calls, "sorted again");
+
+    // Deleted, the other one is used again: a song keeps the verdict of the model in use only, so
+    // it is sorted once more, then remembered.
+    env.run(
+        Command::DeleteTextModel { id: "another".into() },
+        |e| matches!(e, Event::AiSorting(a) if a.models.iter().any(|m| m.id == DEFAULT_MODEL && m.in_use)),
+    );
+    assert!(until(Duration::from_secs(10), || setting() == DEFAULT_MODEL));
+    group(&env, collection.clone(), GroupBy::Mood);
+    assert_eq!(*keywords.model.lock().unwrap(), DEFAULT_MODEL);
+    let calls = keywords.calls.load(Ordering::SeqCst);
+    group(&env, collection, GroupBy::Mood);
+    assert_eq!(keywords.calls.load(Ordering::SeqCst), calls, "remembered since");
 }
 
 #[test]

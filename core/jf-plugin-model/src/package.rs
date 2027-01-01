@@ -50,7 +50,7 @@ use crate::l10n::{self, Translation};
 use crate::manifest::{self, Manifest};
 use crate::schema::{Format, Profile, PropertyKind, SettingsSchema};
 use crate::trust::{self, TrustList, hex, key_id, unhex};
-use crate::types::{Capability, LibraryStorage, SignatureStatus};
+use crate::types::{Capability, LibraryStorage, Permission, SignatureStatus};
 
 /// Name of the manifest entry.
 pub const MANIFEST: &str = "manifest.toml";
@@ -183,8 +183,23 @@ pub fn read(bytes: &[u8], trust: &TrustList) -> Result<Package, HostError> {
     })
 }
 
-/// Every `${settings.<key>}` must name a string property with `format: uri`.
+/// Every `${settings.<key>}` must name a string property with `format: uri`,
+/// and a setting that chooses an on-device model needs the permission to use
+/// one.
 fn check_settings_references(manifest: &Manifest, schema: &SettingsSchema) -> Result<(), HostError> {
+    for (kind, permission) in [
+        (Format::SpeechModel, Permission::Speech),
+        (Format::TextModel, Permission::Text),
+    ] {
+        if let Some(property) = schema.model_setting(kind)
+            && !manifest.permissions.contains(&permission)
+        {
+            return Err(HostError::Manifest(format!(
+                "the setting {} chooses a model, which needs the permission {permission}",
+                property.name
+            )));
+        }
+    }
     for key in manifest.referenced_settings() {
         let property = schema.property(key).ok_or_else(|| {
             HostError::Manifest(format!(
@@ -597,6 +612,41 @@ schema = "settings.schema.json"
         let error = package("1.7", true).unwrap_err().to_string();
         assert!(error.contains("need api_version 1.8"), "{error}");
         assert!(package("1.7", false).is_err());
+    }
+
+    #[test]
+    fn a_setting_that_chooses_a_model_needs_its_permission() {
+        let package = |format: &str, permission: &str| {
+            let manifest = MANIFEST_1_2
+                .replace("api_version = \"1.2\"", "api_version = \"1.8\"")
+                .replace(
+                    "capabilities = [\"appearance\"]",
+                    &format!("capabilities = [\"make_lyrics\"]\npermissions = [{permission:?}]"),
+                );
+            let schema = format!(
+                r#"{{"type": "object", "properties": {{
+                    "model": {{"type": "string", "format": "{format}", "default": "base"}}}}}}"#
+            );
+            let bytes = PackageBuilder::new()
+                .manifest(&manifest)
+                .wasm(b"\0asm-not-really".to_vec())
+                .file("settings.schema.json", schema.into_bytes())
+                .build()
+                .unwrap();
+            read(&bytes, &TrustList::builtin())
+        };
+        assert!(package("speech-model", "speech").is_ok());
+        assert!(package("text-model", "text").is_ok());
+        for (format, permission, needed) in [
+            ("speech-model", "text", "speech"),
+            ("text-model", "audio", "text"),
+        ] {
+            let error = package(format, permission).unwrap_err().to_string();
+            assert!(
+                error.contains(&format!("needs the permission {needed}")),
+                "{error}"
+            );
+        }
     }
 
     #[test]

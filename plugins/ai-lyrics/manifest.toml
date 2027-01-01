@@ -1,7 +1,7 @@
 id = "org.jellyfesh.ai-lyrics"
 name = "AI Lyrics"
-version = "0.0.7"
-api_version = "1.2"
+version = "0.0.8"
+api_version = "1.8"
 author = "Jellyfesh"
 description = "Word-timed lyrics made with Whisper, on this device or with your own speech API key"
 official = true

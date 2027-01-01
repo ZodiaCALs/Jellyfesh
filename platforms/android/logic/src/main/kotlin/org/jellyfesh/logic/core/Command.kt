@@ -122,6 +122,12 @@ sealed interface Command {
 
     /** Stop Allowing. */
     data class RevokeAudioUpload(val plugin: String, val origin: String) : Command
+
+    /**
+     * On-Device Models: lyrics are made with this speech model from now on. One that is not here
+     * is downloaded first (ask first), and the one in use is used until it is.
+     */
+    data class ChooseSpeechModel(val id: String) : Command
     data class DownloadSpeechModel(val id: String) : Command
 
     /** Stops a model download; what came so far is kept to resume. */
@@ -234,6 +240,9 @@ sealed interface Command {
     data object CancelGrouping : Command
     data class SortPlaylistByGroups(val id: Long) : Command
     data class MakeGroupPlaylists(val names: List<GroupName>) : Command
+
+    /** On-Device Models: songs are sorted with this text model from now on, as [ChooseSpeechModel] does. */
+    data class ChooseTextModel(val id: String) : Command
     data class DownloadTextModel(val id: String) : Command
     data class CancelTextModelDownload(val id: String) : Command
     data class DeleteTextModel(val id: String) : Command

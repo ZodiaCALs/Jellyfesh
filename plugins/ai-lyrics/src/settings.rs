@@ -66,8 +66,8 @@ impl Provider {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Settings {
     pub mode: Mode,
-    /// A speech model id of the app (`tiny`, `base`, `small`,
-    /// `large-v3-turbo-q5_0`).
+    /// A speech model id of the app (`base`), which its list of on-device
+    /// models chooses (`"format": "speech-model"`).
     pub model: String,
     pub provider: Provider,
     /// The Custom server's API address, as entered.
@@ -93,12 +93,19 @@ impl Default for Settings {
     }
 }
 
-/// The app's models, for names when the app does not list one.
-pub const MODELS: [(&str, &str); 4] = [
+/// The app's models, for names when the app does not list one: a phone with
+/// little memory does not offer the largest.
+pub const MODELS: [(&str, &str); 10] = [
     ("tiny", "Tiny"),
     ("base", "Base"),
+    ("base.en", "Base English"),
+    ("small-q5_1", "Small Compact"),
     ("small", "Small"),
-    ("large-v3-turbo-q5_0", "Large Turbo"),
+    ("medium-q5_0", "Medium Compact"),
+    ("large-v3-turbo-q5_0", "Large Turbo Compact"),
+    ("large-v3-turbo", "Large Turbo"),
+    ("large-v3-q5_0", "Large Compact"),
+    ("large-v3", "Large"),
 ];
 
 impl Settings {

@@ -99,7 +99,13 @@ sealed interface TextModelStatus {
     data class Failed(val message: String) : TextModelStatus
 }
 
-data class TextModelState(val id: String, val name: String, val bytes: Long, val state: TextModelStatus)
+data class TextModelState(
+    val id: String,
+    val name: String,
+    val bytes: Long,
+    val state: TextModelStatus,
+    val facts: ModelFacts = ModelFacts(),
+)
 
 /** A group's playlist name for Make a Playlist for Each Group: the app words it. */
 data class GroupName(val group: String, val name: String)
