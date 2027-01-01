@@ -127,7 +127,7 @@ your NAS.
    **HTTPS Certificates**, choose **Enable HTTPS…**. Tailscale tells you that the
    names of your machines become public. The name will be `jellyfesh-pro`, which
    says nothing about you. This page also shows your **tailnet name**, such as
-   `tail1a2b3.ts.net`: you need it in step 7.
+   `tail1a2b3.ts.net`: it is the end of the server's address.
 3. **Allow Funnel.** On the **Access controls** page, open **Funnel** and choose
    **Add Funnel to policy**. (Or, under **Node attributes**, **Add node
    attribute**: the target `autogroup:member`, the attribute `funnel`.)
@@ -137,7 +137,7 @@ your NAS.
 5. **Take the text for your NAS**: on the control panel's **Server** page, **On My
    NAS** → **Free Tunnel**, or
    [`tailscale.yaml`](https://github.com/ZodiaCALs/Jellyfesh/blob/main/server/pro/nas/tailscale.yaml).
-   Put your key in place of `tskey-auth-...`.
+   Put your key after `TS_AUTHKEY:`, in place of `tskey-auth-...`.
 6. **[Start it](#starting-it)**, as below.
 7. **Keep it signed in.** On the **Machines** page, `jellyfesh-pro` appears within
    a minute. Open its menu (**…**) and choose **Disable key expiry**. Without
@@ -161,7 +161,7 @@ known everywhere. Then go on with
 3. **Take the text for your NAS**: on the control panel's **Server** page, **On My
    NAS** → **Cloudflare Tunnel**, or
    [`cloudflare.yaml`](https://github.com/ZodiaCALs/Jellyfesh/blob/main/server/pro/nas/cloudflare.yaml).
-   Put your token in place of `eyJ...`.
+   Put your token after `TUNNEL_TOKEN:`, in place of `eyJ...`.
 4. **[Start it](#starting-it)**, as below. The tunnel's page then says **Healthy**.
 5. **Give it an address.** On the tunnel's page, under **Routes**: **Add route** →
    **Published application**. **Hostname**: a name such as `pro`, and your domain.
@@ -254,9 +254,12 @@ signs its answers with. Add the folder to your NAS's own backup (Hyper Backup on
 Synology, Hybrid Backup Sync on QNAP). Keep the copies to yourself: they hold
 people's names and addresses, and with the key anyone could pass for your server.
 
-To put a copy back: stop the project, put both files into `data`, start it again.
-If `server-key` is lost, delete what is left of it. The server makes a new one;
-choose **Use This Server** again, and every device signs in once more.
+While the server runs there can be files beside them, such as `pro.db-wal` with the
+last changes: a copy takes the whole folder.
+
+To put a copy back: stop the project, empty the folder `data`, put everything of the
+copy into it, start the project again. If `server-key` is lost, the server makes a
+new one: choose **Use This Server** again, and every device signs in once more.
 
 **Copies, on Cloudflare.** Cloudflare can put the database back to any minute of
 the last 7 days (30 on a paid plan) by itself.

@@ -1,7 +1,7 @@
 # The Jellyfesh Pro server on your NAS, with a Cloudflare Tunnel and a name of your own domain.
 # The guide says every step: https://github.com/ZodiaCALs/Jellyfesh/blob/main/docs/pro-server.md
 #
-# 1. Put your tunnel's token in place of eyJ... below.
+# 1. Put your tunnel's token after TUNNEL_TOKEN below.
 # 2. Make a folder named data beside this file, if your NAS doesn't do so by itself.
 # 3. Start it. On Cloudflare, the tunnel's published application has the service URL
 #    http://server:8787
