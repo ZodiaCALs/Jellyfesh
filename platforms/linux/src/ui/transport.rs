@@ -120,7 +120,7 @@ pub fn update_toggles(shuffle: &gtk::Button, repeat: &gtk::Button) {
         RepeatMode::One => ("repeat-one", tr("Repeat one")),
     };
     if let Some(g) = glyph::of(repeat) {
-        g.set_name_glyph(glyph_name);
+        g.turn_to(glyph_name);
     }
     set_on(repeat, mode != RepeatMode::Off, &label);
 }
@@ -233,7 +233,7 @@ impl Volume {
         }
         let muted = a.muted.get();
         if let Some(g) = glyph::of(&self.mute) {
-            g.set_name_glyph(if muted { "volume-muted" } else { "volume-low" });
+            g.turn_to(if muted { "volume-muted" } else { "volume-low" });
         }
         let label = if muted { tr("Unmute") } else { tr("Mute") };
         self.mute.set_tooltip_text(Some(&label));

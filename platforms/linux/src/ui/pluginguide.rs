@@ -14,6 +14,7 @@ use adw::prelude::*;
 use gtk::{gdk, glib};
 use jf_core::{Command, PluginBadge, PluginSummary};
 
+use crate::logic::motion;
 use crate::logic::pluginguide::{self, Page};
 use crate::logic::{plugins, unofficial};
 use crate::ui::i18n::{tr, trf};
@@ -25,6 +26,7 @@ use crate::ui::state::{Change, app};
 use crate::ui::style;
 use crate::ui::widgets::buttons::small_pill;
 use crate::ui::widgets::glyph::Glyph;
+use crate::ui::widgets::motion::MotionBin;
 
 /// The dialog's size; a narrow window gives it the window's.
 const WIDTH: i32 = 560;
@@ -62,11 +64,8 @@ pub fn present() {
         .width_request(300)
         .height_request(300)
         .build();
-    let stack = gtk::Stack::builder()
-        .transition_type(gtk::StackTransitionType::Crossfade)
-        .transition_duration(crate::logic::motion::pane_crossfade_ms(style::allowed()))
-        .vexpand(true)
-        .build();
+    let stack = gtk::Stack::builder().vexpand(true).build();
+    let bin = MotionBin::new(&stack);
     let before = Rc::new(before);
     let views: Vec<gtk::Widget> = pages
         .iter()
@@ -79,7 +78,7 @@ pub fn present() {
     let foot = Foot::new(pages.len());
     let view = adw::ToolbarView::new();
     view.add_top_bar(&adw::HeaderBar::new());
-    view.set_content(Some(&stack));
+    view.set_content(Some(&bin));
     view.add_bottom_bar(&foot.root);
     dialog.set_child(Some(&view));
     foot.follow_width(&dialog);
@@ -91,12 +90,19 @@ pub fn present() {
         let views: Vec<_> = views.iter().map(|v| v.downgrade()).collect();
         Rc::new(move |by: isize| {
             let page = pluginguide::turned(shown.get(), by, views.len());
-            if shown.replace(page) == page {
+            let before = shown.replace(page);
+            if before == page {
                 return;
             }
             foot.show(page);
             if let (Some(stack), Some(view)) = (stack.upgrade(), views[page].upgrade()) {
-                stack.set_visible_child(&view);
+                let side = motion::Side::of(before, page);
+                let section = motion::section(style::movement(), side);
+                let turn = || stack.set_visible_child(&view);
+                match MotionBin::around(&stack) {
+                    Some(bin) => bin.switch(&before.to_string(), &page.to_string(), section, turn),
+                    None => turn(),
+                }
                 stack.announce(&titles[page], gtk::AccessibleAnnouncementPriority::Medium);
             }
         })
@@ -146,7 +152,7 @@ pub fn present() {
         app().update_settings(|s| s.plugin_guide_seen = true);
     });
     let parent = a.window.borrow().upgrade();
-    dialog.present(parent.as_ref());
+    crate::ui::popups::present(&dialog, parent.as_ref());
 }
 
 /// Skip, a dot for each page, and Back and Continue, which is Done on the last

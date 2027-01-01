@@ -10,11 +10,13 @@ use std::cell::RefCell;
 use adw::prelude::*;
 use gtk::glib;
 
+use crate::logic::motion;
 use crate::logic::nav::{SETTINGS_SECTIONS as SECTIONS, settings_section as section_for};
 use crate::ui::i18n::tr;
 use crate::ui::pages::{follow_title, frame_with_bar, large_title, pill_tabs, scroller, small_title};
 use crate::ui::widgets::maxwidth::MaxWidth;
-use crate::ui::{about, extensions, prefs, sources_ui};
+use crate::ui::widgets::motion::MotionBin;
+use crate::ui::{about, extensions, prefs, sources_ui, style};
 
 fn section_title(name: &str) -> String {
     match name {
@@ -56,8 +58,8 @@ pub fn page() -> adw::NavigationPage {
     let stack = gtk::Stack::builder()
         .vhomogeneous(false)
         .hhomogeneous(false)
-        .transition_type(gtk::StackTransitionType::None)
         .build();
+    let bin = MotionBin::new(&stack);
     stack.add_css_class("settings-sections");
     for name in SECTIONS {
         stack.add_titled(&build_section(name), Some(name), &section_title(name));
@@ -68,7 +70,7 @@ pub fn page() -> adw::NavigationPage {
     column.add_css_class("settings-page");
     column.append(&title);
     column.append(&tabs_row);
-    column.append(&stack);
+    column.append(&bin);
     let holder = MaxWidth::new(&column, jf_tokens::layout::READING as i32);
     holder.add_css_class("page-column");
     let scroll = scroller(&holder);
@@ -84,13 +86,23 @@ pub fn page() -> adw::NavigationPage {
             if !b.is_active() {
                 return;
             }
-            if let Some(stack) = stack.upgrade()
-                && stack.visible_child_name().as_deref() != Some(name)
-            {
+            let Some(stack) = stack.upgrade() else { return };
+            let before = stack.visible_child_name().unwrap_or_default();
+            if before == name {
+                return;
+            }
+            let change = || {
                 stack.set_visible_child_name(name);
                 if let Some(scroll) = scroll.upgrade() {
                     scroll.vadjustment().set_value(0.0);
                 }
+            };
+            // From the side its tab is on.
+            let at = |section: &str| SECTIONS.iter().position(|s| *s == section).unwrap_or(0);
+            let side = motion::Side::of(at(&before), at(name));
+            match MotionBin::around(&stack) {
+                Some(bin) => bin.switch(&before, name, motion::section(style::movement(), side), change),
+                None => change(),
             }
         });
     }

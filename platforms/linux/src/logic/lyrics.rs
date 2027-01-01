@@ -8,8 +8,7 @@
 use jf_core::{AuxKind, Line, LineKind, LyricDoc, LyricTimeline};
 use jf_tokens::lyrics as tokens;
 
-use crate::logic::easing::CubicBezier;
-use crate::logic::motion::Allowed;
+use crate::logic::motion::{Drive, Movement, Way};
 use crate::logic::sweep::{LineText, line_text};
 
 /// Translation and romanization text to show under `line`, following the
@@ -99,12 +98,12 @@ pub fn pane_fade(gradual: bool) -> f64 {
 /// How long a line's colours take to change when it becomes the current one or
 /// stops being it: `lyrics.change-gradual` with Gradual Change, `dur-2`
 /// without, and `dur-1` with reduced motion, whatever the setting says.
-pub fn change_ms(gradual: bool, allowed: Allowed) -> u32 {
-    match (allowed, gradual) {
-        (Allowed::Nothing, _) => 0,
-        (Allowed::Reduced, _) => jf_tokens::motion::DUR_1_MS,
-        (Allowed::Full, true) => tokens::CHANGE_GRADUAL_MS,
-        (Allowed::Full, false) => jf_tokens::motion::DUR_2_MS,
+pub fn change_ms(gradual: bool, m: Movement) -> u32 {
+    match (m, gradual) {
+        (Movement::None, _) => 0,
+        (Movement::Fades, _) => jf_tokens::motion::DUR_1_MS,
+        (Movement::Lively | Movement::Calm, true) => tokens::CHANGE_GRADUAL_MS,
+        (Movement::Lively | Movement::Calm, false) => jf_tokens::motion::DUR_2_MS,
     }
 }
 
@@ -202,31 +201,66 @@ pub fn aux_sizes(scale: f64) -> (f64, f64) {
     )
 }
 
-/// The cascade when the active line changes: the lines on screen move by
-/// `distance` px (where the view scrolled), line `k` (counted from the top
-/// of the screen) starting `k × stagger_ms` after the first, each over
-/// `duration_ms` on `curve`. The distance line `k` still has to go
-/// `elapsed_ms` after the change.
-pub fn cascade_offset(
-    k: usize,
-    elapsed_ms: f64,
-    duration_ms: f64,
-    stagger_ms: f64,
-    distance: f64,
-    curve: &CubicBezier,
-) -> f64 {
-    let t = crate::logic::motion::delayed_progress(elapsed_ms, k as f64 * stagger_ms, duration_ms);
-    distance * (1.0 - curve.ease(t))
+/// The lines on their way to the next one: each from where it is drawn to its
+/// place, a moment after the one above it.
+#[derive(Debug, Clone, Default)]
+pub struct Glides {
+    /// Each line's way, and how long it waits, in ms.
+    lines: Vec<(Way, f64)>,
+    ms: f64,
 }
 
-/// How long a cascade over `lines` lines lasts.
-pub fn cascade_ms(lines: usize, duration_ms: f64, stagger_ms: f64) -> f64 {
-    duration_ms + lines.saturating_sub(1) as f64 * stagger_ms
+impl Glides {
+    /// From `from` px beside their places; line `i` is the `ranks[i]`th to set out,
+    /// each `stagger` ms after the one before. Lines that are on their way already
+    /// (`before`) go on with the speed they have.
+    pub fn new(before: &Glides, from: &[f64], ranks: &[usize], drive: Drive, stagger: f64) -> Glides {
+        let lines = from
+            .iter()
+            .enumerate()
+            .map(|(i, from)| {
+                let rank = ranks.get(i).copied().unwrap_or(0);
+                let way = Way::new(*from, 0.0, before.speed(i), drive);
+                (way, rank as f64 * stagger)
+            })
+            .collect();
+        Glides { lines, ms: 0.0 }
+    }
+
+    pub fn advance(&mut self, ms: f64) {
+        self.ms += ms;
+    }
+
+    /// How far line `index` is from its place.
+    pub fn offset(&self, index: usize) -> f64 {
+        self.lines
+            .get(index)
+            .map_or(0.0, |(way, waits)| way.at(self.ms - waits))
+    }
+
+    fn speed(&self, index: usize) -> f64 {
+        self.lines.get(index).map_or(0.0, |(way, waits)| {
+            let ms = self.ms - waits;
+            if way.over(ms.max(0.0)) {
+                0.0
+            } else {
+                way.speed_at(ms)
+            }
+        })
+    }
+
+    /// Whether every line is in its place.
+    pub fn over(&self) -> bool {
+        self.lines
+            .iter()
+            .all(|(way, waits)| self.ms >= *waits && way.over(self.ms - waits))
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::logic::motion;
     use serde_json::json;
 
     fn doc() -> LyricDoc {
@@ -254,11 +288,13 @@ mod tests {
     fn gradual_change_takes_longer_and_fades_further() {
         assert_eq!((pane_fade(true) * 100.0).round(), 24.0);
         assert_eq!((pane_fade(false) * 100.0).round(), 12.0);
-        assert_eq!(change_ms(true, Allowed::Full), 600);
-        assert_eq!(change_ms(false, Allowed::Full), 240);
+        for m in [Movement::Lively, Movement::Calm] {
+            assert_eq!(change_ms(true, m), 600);
+            assert_eq!(change_ms(false, m), 240);
+        }
         for gradual in [true, false] {
-            assert_eq!(change_ms(gradual, Allowed::Reduced), 160);
-            assert_eq!(change_ms(gradual, Allowed::Nothing), 0);
+            assert_eq!(change_ms(gradual, Movement::Fades), 160);
+            assert_eq!(change_ms(gradual, Movement::None), 0);
         }
     }
 
@@ -444,27 +480,46 @@ mod tests {
     }
 
     #[test]
-    fn lines_settle_in_a_cascade() {
-        let fluid = crate::logic::motion::FLUID;
-        // The first line moves at once, the third waits 60 ms.
-        assert_eq!(cascade_offset(0, 0.0, 380.0, 30.0, 90.0, &fluid), 90.0);
-        assert!(cascade_offset(0, 30.0, 380.0, 30.0, 90.0, &fluid) < 90.0);
-        assert_eq!(cascade_offset(2, 59.0, 380.0, 30.0, 90.0, &fluid), 90.0);
-        assert!(cascade_offset(2, 100.0, 380.0, 30.0, 90.0, &fluid) < 90.0);
-        // Every line arrives, and lower lines are never ahead of upper ones.
-        let total = cascade_ms(8, 380.0, 30.0);
-        assert_eq!(total, 380.0 + 7.0 * 30.0);
-        for k in 0..8 {
-            assert_eq!(cascade_offset(k, total, 380.0, 30.0, 90.0, &fluid), 0.0);
+    fn the_lines_glide_one_after_another() {
+        let (drive, stagger) = motion::lyrics_glide(Movement::Lively).unwrap();
+        let mut glides = Glides::new(
+            &Glides::default(),
+            &[90.0; 8],
+            &[0, 0, 1, 2, 3, 4, 5, 6],
+            drive,
+            stagger,
+        );
+        assert!((0..8).all(|i| glides.offset(i) == 90.0));
+        glides.advance(60.0);
+        // The first two set out together, the third after them, the fourth not yet.
+        assert_eq!(glides.offset(0), glides.offset(1));
+        assert!(glides.offset(1) < glides.offset(2) && glides.offset(2) < 90.0);
+        assert_eq!(glides.offset(3), 90.0);
+        // Each further down is further from its place.
+        glides.advance(140.0);
+        for i in 1..7 {
+            assert!(glides.offset(i) <= glides.offset(i + 1) + 1e-9, "{i}");
         }
-        for ms in (0..700).step_by(10) {
-            let t = f64::from(ms);
-            for k in 1..8 {
-                let above = cascade_offset(k - 1, t, 380.0, 30.0, 90.0, &fluid);
-                let below = cascade_offset(k, t, 380.0, 30.0, 90.0, &fluid);
-                assert!(below >= above - 1e-9, "line {k} at {ms} ms");
-            }
-        }
-        assert_eq!(cascade_ms(0, 380.0, 30.0), 380.0);
+        assert!(!glides.over());
+        // Another line begins midway: they go on from where they are, no slower.
+        let now: Vec<f64> = (0..8).map(|i| glides.offset(i) + 90.0).collect();
+        let mut next = Glides::new(&glides, &now, &[0; 8], drive, 0.0);
+        assert!((next.offset(2) - now[2]).abs() < 1e-9);
+        next.advance(1.0);
+        let still = Glides::new(&Glides::default(), &now, &[0; 8], drive, 0.0);
+        let mut still = still;
+        still.advance(1.0);
+        assert!(next.offset(2) < still.offset(2));
+        next.advance(1_500.0);
+        assert!(next.over() && next.offset(7).abs() < 0.1);
+        // Calm: all of them together.
+        let (drive, stagger) = motion::lyrics_glide(Movement::Calm).unwrap();
+        let mut calm = Glides::new(&Glides::default(), &[90.0; 3], &[0, 1, 2], drive, stagger);
+        calm.advance(100.0);
+        assert_eq!(calm.offset(0), calm.offset(2));
+        calm.advance(280.0);
+        assert!(calm.over() && calm.offset(1) == 0.0);
+        // A line that there is no more has nowhere to go.
+        assert_eq!(calm.offset(9), 0.0);
     }
 }

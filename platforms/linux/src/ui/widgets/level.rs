@@ -95,7 +95,7 @@ impl Level {
 
     /// Starts or stops the bars for the state, the screen and the settings.
     pub fn update(&self) {
-        let moving = motion::level_moves(self.imp().playing.get(), style::allowed()) && self.is_mapped();
+        let moving = motion::level_moves(self.imp().playing.get(), style::movement()) && self.is_mapped();
         if !moving {
             self.stop();
             return;

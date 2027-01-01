@@ -177,5 +177,5 @@ pub fn present() {
         app().update_settings(|s| s.welcome_seen = true);
     });
     let parent = a.window.borrow().upgrade();
-    dialog.present(parent.as_ref());
+    crate::ui::popups::present(&dialog, parent.as_ref());
 }

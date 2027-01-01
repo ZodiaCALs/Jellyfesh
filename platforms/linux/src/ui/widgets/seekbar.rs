@@ -20,7 +20,7 @@ use gtk::subclass::prelude::*;
 use gtk::{gdk, glib, graphene, gsk, pango};
 use jf_core::timing::next_second_us;
 
-use crate::logic::motion;
+use crate::logic::motion::{self, Drive};
 use crate::logic::seek::{self, Input, Interaction, Line, SliderKey, Times};
 use crate::logic::{format, schedule};
 use crate::ui::i18n::trf;
@@ -79,7 +79,7 @@ trait HasLine: IsA<gtk::Widget> {
     fn line_state(&self) -> &LineState;
 }
 
-/// Moves the slider's look towards its state: `dur-1` Fluid, or at once.
+/// Moves the slider's look towards its state (`motion::slider`).
 fn retarget<W: HasLine>(widget: &W) {
     let state = widget.line_state();
     if let Some(a) = state.animation.borrow_mut().take() {
@@ -87,8 +87,8 @@ fn retarget<W: HasLine>(widget: &W) {
     }
     let target = state.target();
     let from = state.shown();
-    let plan = motion::slider_plan(style::allowed());
-    if from == target || !plan.animates() || !widget.is_mapped() {
+    let drive = motion::slider(style::movement());
+    if from == target || drive == Drive::Jump || !widget.is_mapped() {
         state.shown.set(Some(target));
         widget.queue_draw();
         return;
@@ -99,12 +99,12 @@ fn retarget<W: HasLine>(widget: &W) {
         let Some(w) = weak.upgrade() else { return };
         let s = w.line_state();
         let (f, to) = (s.from.get(), s.target());
-        let e = plan.ease(t);
+        let e = drive.at(t * drive.ms());
         s.shown
             .set(Some((seek::lerp(f.0, to.0, e), seek::lerp(f.1, to.1, e))));
         w.queue_draw();
     });
-    let anim = adw::TimedAnimation::new(widget.as_ref(), 0.0, 1.0, plan.duration_ms, callback);
+    let anim = adw::TimedAnimation::new(widget.as_ref(), 0.0, 1.0, drive.ms() as u32, callback);
     anim.set_easing(adw::Easing::Linear);
     anim.play();
     *state.animation.borrow_mut() = Some(anim);

@@ -130,6 +130,6 @@ fn show_all(shown: Option<&Shown>) {
 fn show(heart: &gtk::Button, shown: Option<&Shown>) {
     heart.set_visible(shown.is_some());
     if let Some(s) = shown {
-        show_heart(heart, s.favorite, &s.title);
+        show_heart(heart, s.favorite, &s.title, Some(&s.track));
     }
 }

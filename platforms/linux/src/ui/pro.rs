@@ -254,7 +254,7 @@ pub fn present_sheet() {
         }
     });
     let parent = a.window.borrow().upgrade();
-    dialog.present(parent.as_ref());
+    crate::ui::popups::present(&dialog, parent.as_ref());
 }
 
 /// Enter Code: the code, what it sends, Cancel and Activate. Activate reads
@@ -396,7 +396,7 @@ pub fn enter_code() {
         }
     });
     let parent = a.window.borrow().upgrade();
-    dialog.present(parent.as_ref());
+    crate::ui::popups::present(&dialog, parent.as_ref());
     entry.grab_focus();
 }
 
@@ -420,7 +420,7 @@ pub fn remove_code() {
         dialog.set_response_appearance("remove", adw::ResponseAppearance::Destructive);
         dialog.set_close_response("cancel");
         let parent = a.window.borrow().upgrade();
-        if dialog.choose_future(parent.as_ref()).await == "remove" {
+        if crate::ui::popups::ask(&dialog, parent.as_ref()).await == "remove" {
             a.send(Command::RemoveCode);
         }
     });

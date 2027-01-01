@@ -284,7 +284,7 @@ impl LyricsBarView {
             widget.set_sweep(None, &sung);
             return false;
         }
-        if !style::allowed().moves() {
+        if !style::movement().travels() {
             // With reduced motion a word lights whole as it starts.
             let lit: Vec<f32> = now
                 .words

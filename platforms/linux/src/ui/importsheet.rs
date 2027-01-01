@@ -120,7 +120,7 @@ impl ImportSheet {
             }
         });
         let parent = app().window.borrow().upgrade();
-        sheet.dialog.present(parent.as_ref());
+        crate::ui::popups::present(&sheet.dialog, parent.as_ref());
         sheet
     }
 

@@ -34,7 +34,7 @@ pub fn make(song: SongRef) {
             dialog.set_default_response(Some("allow"));
             dialog.set_close_response("cancel");
             let parent = a.window.borrow().upgrade();
-            if dialog.choose_future(parent.as_ref()).await == "allow" {
+            if crate::ui::popups::ask(&dialog, parent.as_ref()).await == "allow" {
                 for command in allow {
                     a.send(command);
                 }
@@ -57,7 +57,7 @@ pub fn delete_made() {
         dialog.set_response_appearance("delete", adw::ResponseAppearance::Destructive);
         dialog.set_close_response("cancel");
         let parent = a.window.borrow().upgrade();
-        if dialog.choose_future(parent.as_ref()).await == "delete" {
+        if crate::ui::popups::ask(&dialog, parent.as_ref()).await == "delete" {
             a.send(Command::DeleteMadeLyrics {
                 song: SongRef::Current,
             });

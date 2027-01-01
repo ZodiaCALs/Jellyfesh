@@ -289,7 +289,7 @@ impl SortSheet {
         });
         sheet.update();
         let parent = app().window.borrow().upgrade();
-        sheet.dialog.present(parent.as_ref());
+        crate::ui::popups::present(&sheet.dialog, parent.as_ref());
     }
 
     /// Whether this sheet's grouping is running.

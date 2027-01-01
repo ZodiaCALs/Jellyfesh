@@ -877,7 +877,7 @@ fn open_menu(m: &Rc<Mini>, x: f64, y: f64, press: Option<gdk::Event>) {
     }
     m.window.insert_action_group("mini", Some(&actions));
     let menu = gtk::PopoverMenu::from_model(Some(&menu_model(top)));
-    crate::ui::style::animate_popup(&menu);
+    crate::ui::popups::grows(&menu);
     menu.set_parent(&m.view);
     if top == OnTop::Desktop {
         menu.set_offset(0, -MENU_ABOVE);

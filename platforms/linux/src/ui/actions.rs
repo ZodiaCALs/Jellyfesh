@@ -173,7 +173,7 @@ fn save_playlist_copy(args: SaveCopyArgs) {
             .build();
         dialog.set_extra_child(Some(&name));
         let parent = a.window.borrow().upgrade();
-        if dialog.choose_future(parent.as_ref()).await == "save" {
+        if crate::ui::popups::ask(&dialog, parent.as_ref()).await == "save" {
             let chosen = name.text().trim().to_owned();
             let request = a.send(Command::SavePlaylistCopy {
                 plugin: args.plugin,
@@ -566,7 +566,7 @@ pub fn now_playing_menu(np: &jf_core::NowPlaying, album_id: Option<i64>) -> gio:
 /// Shows the item's menu under a button.
 pub fn popup_menu(anchor: &gtk::Button, data: &ItemData) {
     let pop = gtk::PopoverMenu::from_model(Some(&menu_for(data)));
-    crate::ui::style::animate_popup(&pop);
+    crate::ui::popups::grows(&pop);
     pop.set_parent(anchor);
     pop.set_has_arrow(true);
     pop.connect_closed(|p| {
@@ -579,7 +579,7 @@ pub fn popup_menu(anchor: &gtk::Button, data: &ItemData) {
 /// Shows the item's menu at a point in `widget`.
 pub fn popup_menu_at(widget: &impl IsA<gtk::Widget>, data: &ItemData, x: f64, y: f64) {
     let pop = gtk::PopoverMenu::from_model(Some(&menu_for(data)));
-    crate::ui::style::animate_popup(&pop);
+    crate::ui::popups::grows(&pop);
     pop.set_parent(widget);
     pop.set_has_arrow(false);
     pop.set_halign(gtk::Align::Start);
@@ -911,7 +911,7 @@ pub fn add_to_playlist(collection: Collection) {
             .build();
         dialog.set_extra_child(Some(&scroller));
         let parent = a.window.borrow().upgrade();
-        let response = dialog.choose_future(parent.as_ref()).await;
+        let response = crate::ui::popups::ask(&dialog, parent.as_ref()).await;
         if response != "add" {
             return;
         }
@@ -973,7 +973,7 @@ fn rename_playlist(id: i64) {
         let entry = gtk::Entry::builder().activates_default(true).build();
         dialog.set_extra_child(Some(&entry));
         let parent = a.window.borrow().upgrade();
-        if dialog.choose_future(parent.as_ref()).await == "rename" {
+        if crate::ui::popups::ask(&dialog, parent.as_ref()).await == "rename" {
             let name = entry.text().trim().to_owned();
             if !name.is_empty() {
                 a.send(Command::RenamePlaylist { id, name });
@@ -1001,7 +1001,7 @@ fn delete_playlist(id: i64) {
         dialog.set_response_appearance("delete", adw::ResponseAppearance::Destructive);
         dialog.set_close_response("cancel");
         let parent = a.window.borrow().upgrade();
-        if dialog.choose_future(parent.as_ref()).await == "delete" {
+        if crate::ui::popups::ask(&dialog, parent.as_ref()).await == "delete" {
             a.send(Command::DeletePlaylist { id });
             window::pop_to_section();
         }

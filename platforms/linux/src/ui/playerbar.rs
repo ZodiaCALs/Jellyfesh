@@ -28,6 +28,7 @@ use gtk::glib;
 use jf_core::TrackRef;
 
 use crate::logic::layout;
+use crate::logic::motion;
 use crate::logic::rows::{Name, TRAILING_GAP, names_markup};
 use crate::logic::seek::Times;
 use crate::ui::actions;
@@ -45,6 +46,7 @@ use crate::ui::widgets::art::Art;
 use crate::ui::widgets::barcolumns::BarColumns;
 use crate::ui::widgets::buttons::{self, Circle};
 use crate::ui::widgets::glyph::Glyph;
+use crate::ui::widgets::motion::MotionBin;
 use crate::ui::widgets::seekbar::SeekBar;
 use crate::ui::window;
 
@@ -75,7 +77,7 @@ impl Volumes {
         self.popped.update();
         let muted = app().muted.get() && !app().is_remote();
         self.glyph
-            .set_name_glyph(if muted { "volume-muted" } else { "volume-low" });
+            .turn_to(if muted { "volume-muted" } else { "volume-low" });
     }
 }
 
@@ -134,9 +136,10 @@ fn with_mini_player(menu: Option<&gtk::gio::MenuModel>) -> gtk::gio::Menu {
     out
 }
 
-/// The bar, and what changes with the window's width.
+/// The bar, and its artwork, out of which Now Playing grows.
 pub struct PlayerBar {
     pub root: gtk::Widget,
+    pub art: Art,
 }
 
 impl std::fmt::Debug for PlayerBar {
@@ -206,9 +209,11 @@ pub fn build() -> PlayerBar {
     texts.append(&artist);
     texts.append(&lyrics_bar.root);
     texts.append(&error);
+    // The next song's cover and words come from the side it is on.
+    let (cover_bin, words_bin) = (MotionBin::new(&art), MotionBin::new(&texts));
     let open_box = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-    open_box.append(&art);
-    open_box.append(&texts);
+    open_box.append(&cover_bin);
+    open_box.append(&words_bin);
     let open = gtk::Button::builder().child(&open_box).build();
     open.add_css_class("bar-open");
     open.set_valign(gtk::Align::Center);
@@ -265,7 +270,7 @@ pub fn build() -> PlayerBar {
     popped.bar.set_natural_width(160);
     let volume_popover = gtk::Popover::builder().child(&popped.row).build();
     volume_popover.add_css_class("volume-popover");
-    crate::ui::style::animate_popup(&volume_popover);
+    crate::ui::popups::grows(&volume_popover);
     let volume_glyph = Glyph::new("volume-low", Circle::Bar.glyph());
     let volume_button = buttons::icon_menu_with(Circle::Bar, &volume_glyph, &tr("Volume"));
     volume_button.set_popover(Some(&volume_popover));
@@ -310,7 +315,7 @@ pub fn build() -> PlayerBar {
         };
         b.set_menu_model(menu.as_ref());
         if let Some(p) = b.popover() {
-            crate::ui::style::animate_popup(&p);
+            crate::ui::popups::grows(&p);
         }
     });
     // The volume row hides itself for a remote device without volume; the
@@ -515,6 +520,17 @@ pub fn build() -> PlayerBar {
             }
         }
     };
+    let update_track = {
+        let show = update_track;
+        let bins = (cover_bin.downgrade(), words_bin.downgrade());
+        let shown = Rc::new(RefCell::new(String::new()));
+        move || {
+            let (Some(cover), Some(words)) = (bins.0.upgrade(), bins.1.upgrade()) else {
+                return;
+            };
+            change_song(&shown, &cover, &words, &show);
+        }
+    };
     update_track();
     transport::update_play(&play, &glyph);
     transport::update_toggles(&shuffle, &repeat);
@@ -579,5 +595,22 @@ pub fn build() -> PlayerBar {
     );
     PlayerBar {
         root: holder.upcast(),
+        art,
     }
+}
+
+/// Has a player show what plays with `show`: another song's cover and words come
+/// from the side it is on (the capsule's too).
+pub fn change_song(shown: &RefCell<String>, cover: &MotionBin, words: &MotionBin, show: &dyn Fn()) {
+    let a = app();
+    let song = a.song_shown();
+    let before = shown.replace(song.clone());
+    if before == song {
+        show();
+        return;
+    }
+    let (m, side) = (crate::ui::style::movement(), a.song_side.get());
+    words.switch(&before, &song, motion::song_names(m, side), || {
+        cover.switch(&before, &song, motion::song_in_bar(m, side), show);
+    });
 }

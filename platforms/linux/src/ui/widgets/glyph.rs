@@ -8,6 +8,10 @@ use std::collections::HashMap;
 use gtk::subclass::prelude::*;
 use gtk::{glib, graphene, gsk, prelude::*};
 
+use crate::logic::motion::{self, Drive, Pop, Shapes};
+use crate::ui::style;
+use crate::ui::widgets::motion::Frames;
+
 /// Stroked outline or filled shape.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Mode {
@@ -263,6 +267,31 @@ fn path(name: &str) -> Option<(Mode, gsk::Path)> {
     })
 }
 
+/// A shape on its way to another.
+#[derive(Debug, Clone)]
+pub struct Turning {
+    /// The one that goes.
+    from: String,
+    how: How,
+    ms: f64,
+}
+
+#[derive(Debug, Clone, Copy)]
+enum How {
+    /// A heart that is given (true) or taken away.
+    Pops(Pop, bool),
+    Changes(Drive),
+}
+
+impl Turning {
+    fn shapes(&self) -> Option<Shapes> {
+        match self.how {
+            How::Pops(pop, given) => pop.at(given, self.ms),
+            How::Changes(drive) => motion::changing(drive, self.ms),
+        }
+    }
+}
+
 mod imp {
     use super::*;
 
@@ -270,6 +299,8 @@ mod imp {
     pub struct Glyph {
         pub name: RefCell<String>,
         pub size: Cell<i32>,
+        pub turning: RefCell<Option<Turning>>,
+        pub frames: Frames,
     }
 
     #[glib::object_subclass]
@@ -298,18 +329,43 @@ mod imp {
             (s, s, -1, -1)
         }
 
+        fn unmap(&self) {
+            self.frames.stop();
+            self.turning.take();
+            self.parent_unmap();
+        }
+
         fn snapshot(&self, snapshot: &gtk::Snapshot) {
+            let turning = self.turning.borrow();
+            let shapes = turning.as_ref().and_then(|t| Some((t, t.shapes()?)));
+            let Some((turning, shapes)) = shapes else {
+                self.draw(snapshot, &self.name.borrow(), 1.0, 1.0);
+                return;
+            };
+            if shapes.old > 0.0 {
+                self.draw(snapshot, &turning.from, shapes.old, shapes.scale);
+            }
+            if shapes.new > 0.0 {
+                self.draw(snapshot, &self.name.borrow(), shapes.new, shapes.scale);
+            }
+        }
+    }
+
+    impl Glyph {
+        /// Draws the glyph `name`, `shown` of it, `grown` times as large.
+        fn draw(&self, snapshot: &gtk::Snapshot, name: &str, shown: f64, grown: f64) {
             let widget = self.obj();
-            let Some((mode, path)) = path(&self.name.borrow()) else {
+            let Some((mode, path)) = path(name) else {
                 return;
             };
             let (w, h) = (widget.width() as f32, widget.height() as f32);
-            let size = self.size.get() as f32;
+            let size = self.size.get() as f32 * grown as f32;
             let scale = size / 24.0;
             snapshot.save();
             snapshot.translate(&graphene::Point::new((w - size) / 2.0, (h - size) / 2.0));
             snapshot.scale(scale, scale);
             let color = widget.color();
+            let color = color.with_alpha(color.alpha() * shown as f32);
             match mode {
                 Mode::Stroke => {
                     let stroke = gsk::Stroke::new(1.75);
@@ -339,12 +395,54 @@ impl Glyph {
         g
     }
 
-    /// Changes the glyph; redraws only when it differs.
+    /// Changes the glyph at once; redraws only when it differs.
     pub fn set_name_glyph(&self, name: &str) {
         if *self.imp().name.borrow() != name {
             *self.imp().name.borrow_mut() = name.to_owned();
+            self.imp().frames.stop();
+            self.imp().turning.take();
             self.queue_draw();
         }
+    }
+
+    /// Lets the glyph change into `name` (Repeat and Repeat One, a speaker and a
+    /// muted one).
+    pub fn turn_to(&self, name: &str) {
+        self.turn(name, How::Changes(motion::shape(style::movement())));
+    }
+
+    /// Lets a heart that is given (or a mark that something is done) spring up as
+    /// `name`, or one that is taken away shrink first.
+    pub fn pop_to(&self, name: &str, given: bool) {
+        self.turn(name, How::Pops(motion::pop(style::movement(), given), given));
+    }
+
+    fn turn(&self, name: &str, how: How) {
+        let imp = self.imp();
+        let from = imp.name.borrow().clone();
+        if from == name {
+            return;
+        }
+        self.set_name_glyph(name);
+        let turning = Turning { from, how, ms: 0.0 };
+        if !self.is_mapped() || turning.shapes().is_none() {
+            return;
+        }
+        *imp.turning.borrow_mut() = Some(turning);
+        imp.frames.run(self, |glyph, ms| {
+            let imp = glyph.imp();
+            let mut turning = imp.turning.borrow_mut();
+            let more = turning.as_mut().is_some_and(|t| {
+                t.ms += ms;
+                t.shapes().is_some()
+            });
+            if !more {
+                turning.take();
+                imp.frames.ended();
+            }
+            glyph.queue_draw();
+            more
+        });
     }
 
     pub fn glyph_name(&self) -> String {

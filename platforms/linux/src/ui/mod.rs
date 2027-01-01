@@ -15,6 +15,7 @@ mod downloads_prefs;
 mod downloadsheet;
 mod extensions;
 mod fields;
+mod flight;
 mod frametimes;
 mod fresh;
 mod gathering;
@@ -37,6 +38,7 @@ mod outputs;
 mod pages;
 mod playerbar;
 mod pluginguide;
+mod popups;
 mod prefs;
 mod pro;
 mod prosignin;
@@ -44,6 +46,7 @@ mod proxy;
 mod quality;
 mod radio;
 mod rowhearts;
+mod rowmoves;
 mod rows;
 mod shortcuts;
 mod songheart;
@@ -483,6 +486,7 @@ fn show_view(spec: &str) {
 /// `play-album:<id>`, `play-playlist:<id>`, `seek:<ms>`, `play`, `pause`,
 /// `appearance:system|light|dark`, `style:artwork|misty`,
 /// `hue:artwork|<degrees>`, `transparency:<0 to 1>`, `reduce-effects:on|off`,
+/// `animations:lively|calm|off`,
 /// `panel-material:solid|frosted`, `background:artwork|blurred-cover|misty`,
 /// `lyrics-size:<60 to 200>`, `lyrics-align:start|center`,
 /// `lyrics-gradual:on|off`, `language:system|en|zh-Hans|zh-Hant|ja` (the app
@@ -552,6 +556,13 @@ fn run_command(spec: &str) {
             }
         }
         "reduce-effects" => a.update_settings(|s| s.reduce_effects = arg == "on"),
+        "animations" => a.update_settings(|s| {
+            s.animations = match arg {
+                "calm" => jf_core::Animations::Calm,
+                "off" => jf_core::Animations::Off,
+                _ => jf_core::Animations::Lively,
+            };
+        }),
         "panel-material" => style::set_panel_material(crate::logic::appearance::panel_named(arg)),
         "background" => a.update_settings(|s| {
             s.now_playing_background = match arg {

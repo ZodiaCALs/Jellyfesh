@@ -301,7 +301,7 @@ fn remove_button(name: &str, ids: Vec<u64>) -> gtk::Button {
             dialog.set_response_appearance("remove", adw::ResponseAppearance::Destructive);
             dialog.set_close_response("cancel");
             let parent = a.window.borrow().upgrade();
-            if dialog.choose_future(parent.as_ref()).await == "remove" {
+            if crate::ui::popups::ask(&dialog, parent.as_ref()).await == "remove" {
                 for id in ids {
                     a.send(Command::RemoveDownload { id });
                 }

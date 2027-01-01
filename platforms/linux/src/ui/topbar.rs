@@ -18,6 +18,7 @@ use crate::ui::i18n::tr;
 use crate::ui::navigation::{look_places, title};
 use crate::ui::widgets::buttons::{self, Circle};
 use crate::ui::widgets::glyph::Glyph;
+use crate::ui::widgets::markbox::{Mark, MarkBox};
 use crate::ui::window;
 
 /// Between the bar's groups, and between two places.
@@ -137,7 +138,7 @@ mod row {
     pub struct Parts {
         pub start: gtk::WindowControls,
         pub mark: gtk::Widget,
-        pub places: gtk::Box,
+        pub places: MarkBox,
         pub field: gtk::SearchEntry,
         pub tools: gtk::Box,
         pub end: gtk::WindowControls,
@@ -283,9 +284,11 @@ pub struct TopBar {
     pub root: gtk::WindowHandle,
     /// Stands for Search: `pages::search` listens to it.
     pub field: gtk::SearchEntry,
-    places: gtk::Box,
+    places: MarkBox,
     buttons: RefCell<Vec<(Section, gtk::Button)>>,
     settings: gtk::Button,
+    /// The place shown last.
+    current: Cell<Option<Section>>,
 }
 
 impl TopBar {
@@ -293,10 +296,10 @@ impl TopBar {
         let mark = gtk::Image::from_icon_name(crate::ui::APP_ID);
         mark.set_pixel_size(32);
         mark.add_css_class("brand-icon");
-        let places = gtk::Box::builder()
-            .orientation(gtk::Orientation::Horizontal)
-            .spacing(PLACE_GAP)
-            .accessible_role(gtk::AccessibleRole::TabList)
+        let places: MarkBox = glib::Object::builder()
+            .property("orientation", gtk::Orientation::Horizontal)
+            .property("spacing", PLACE_GAP)
+            .property("accessible-role", gtk::AccessibleRole::TabList)
             .build();
         places.update_property(&[gtk::accessible::Property::Label(&tr("Library sections"))]);
         // As narrow as the bar needs it; the bar gives it its width.
@@ -353,6 +356,7 @@ impl TopBar {
             places,
             buttons: RefCell::new(Vec::new()),
             settings,
+            current: Cell::new(None),
         };
         bar.fill();
         bar
@@ -395,6 +399,16 @@ impl TopBar {
     /// Marks the place shown: its capsule, or Settings' own button.
     pub fn mark(&self, current: Section) {
         let buttons = self.buttons.borrow();
+        let button = |section: Option<Section>| {
+            let found = buttons.iter().find(|(s, _)| Some(*s) == section);
+            found.map(|(_, button)| button)
+        };
+        let before = self.current.replace(Some(current));
+        if let (Some(from), Some(to)) = (button(before), button(Some(current)))
+            && before != Some(current)
+        {
+            self.places.glide(Mark::Capsule, Some(from), to);
+        }
         let places = buttons
             .iter()
             .map(|(section, button)| (*section, button, "current"));

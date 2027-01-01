@@ -85,6 +85,27 @@ pub struct SongNames {
     pub after: Option<String>,
 }
 
+impl ItemData {
+    /// What it stands for, the same in every list and after every reading: what
+    /// says which row went where. `None` for one that says nothing of itself.
+    pub fn key(&self) -> Option<String> {
+        let of = |kind: &str, id: i64| Some(format!("{kind} {id}"));
+        match self.kind {
+            Kind::QueueEntry => Some(format!("queue {}", self.uid)),
+            Kind::PlaylistEntry => of("entry", self.id),
+            Kind::Album => of("album", self.id),
+            Kind::Artist => of("artist", self.id),
+            Kind::Playlist => of("playlist", self.id),
+            Kind::Track | Kind::Source => match (&self.source, &self.track) {
+                (Some(s), _) => Some(format!("{} {:?} {}", s.source, s.kind, s.id)),
+                (None, Some(track)) => Some(format!("{track:?}")),
+                (None, None) if self.id != 0 => of("track", self.id),
+                (None, None) => None,
+            },
+        }
+    }
+}
+
 mod imp {
     use super::*;
 

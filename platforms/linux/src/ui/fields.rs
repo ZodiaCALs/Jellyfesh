@@ -369,7 +369,7 @@ fn font_dialog(
     };
     fill("");
     search.connect_search_changed(move |s| fill(&s.text()));
-    dialog.present(Some(parent));
+    crate::ui::popups::present(&dialog, Some(parent));
 }
 
 fn number(v: f64, integer: bool) -> Value {

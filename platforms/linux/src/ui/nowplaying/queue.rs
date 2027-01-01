@@ -279,7 +279,7 @@ fn confirm_clear() {
         dialog.set_response_appearance("clear", adw::ResponseAppearance::Destructive);
         dialog.set_close_response("cancel");
         let parent = a.window.borrow().upgrade();
-        if dialog.choose_future(parent.as_ref()).await == "clear" {
+        if crate::ui::popups::ask(&dialog, parent.as_ref()).await == "clear" {
             a.send(Command::ClearQueue);
         }
     });

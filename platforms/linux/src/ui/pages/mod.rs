@@ -19,14 +19,12 @@ use adw::prelude::*;
 use gtk::{glib, graphene};
 
 use crate::logic::layout;
-use crate::logic::motion::{Transition, plan};
 use crate::logic::nav::LIBRARY_SWITCHER;
 use crate::ui::i18n::tr;
 use crate::ui::state::{Change, app};
-use crate::ui::style;
 use crate::ui::widgets::buttons::{self, Circle, pill};
 use crate::ui::widgets::glyph::Glyph;
-use crate::ui::widgets::motion::MotionBin;
+use crate::ui::widgets::markbox::{Mark, MarkBox, follow_segments};
 use crate::ui::widgets::titledscroll::TitledScroll;
 use crate::ui::window::{self, Section};
 
@@ -56,8 +54,8 @@ thread_local! {
 /// A page with a flat header bar over the Misty field: the window's own
 /// controls at its end, and on a page with one under it Jellyfesh Web's
 /// "‹ Back" at its start. The library's places have the phone layout's
-/// Library switcher under it. The page's content sits in a motion bin, so it
-/// can fade in and rise as it appears.
+/// Library switcher under it. The window moves the pages (`window::switch_pages`);
+/// a page's rows and covers come one after another the first time it has some.
 pub fn frame(
     title: &str,
     tag: &str,
@@ -89,13 +87,13 @@ pub fn frame_with_bar(
     }
     view.set_content(Some(content));
     view.set_top_bar_style(adw::ToolbarStyle::Flat);
-    let bin = MotionBin::new(&view);
     let page = adw::NavigationPage::builder()
         .title(title)
         .tag(tag)
-        .child(&bin)
+        .child(&view)
         .build();
     page.add_css_class("jf-page");
+    crate::ui::rowmoves::first_time(content);
     let fit = fit_header(&header, &view);
     let again = fit.clone();
     app().listen_for(&page, move |change| {
@@ -173,9 +171,9 @@ pub fn pill_tabs<K: Copy + 'static>(
     label: &str,
     fill: bool,
 ) -> (gtk::ScrolledWindow, Vec<(K, gtk::ToggleButton)>) {
-    let row = gtk::Box::builder()
-        .orientation(gtk::Orientation::Horizontal)
-        .accessible_role(gtk::AccessibleRole::TabList)
+    let row: MarkBox = glib::Object::builder()
+        .property("orientation", gtk::Orientation::Horizontal)
+        .property("accessible-role", gtk::AccessibleRole::TabList)
         .build();
     row.add_css_class("segmented");
     row.update_property(&[gtk::accessible::Property::Label(label)]);
@@ -196,12 +194,14 @@ pub fn pill_tabs<K: Copy + 'static>(
         row.append(&b);
         buttons.push((*key, b));
     }
+    let segments: Vec<gtk::ToggleButton> = buttons.iter().map(|(_, b)| b.clone()).collect();
+    follow_segments(&row, &segments);
     (tabs_track(&row, &buttons, fill), buttons)
 }
 
 /// The track that a row of segments stands in, and scrolls in where the
 /// window is too narrow for all of them; the chosen one stays in view.
-pub fn tabs_track<K>(row: &gtk::Box, buttons: &[(K, gtk::ToggleButton)], fill: bool) -> gtk::ScrolledWindow {
+pub fn tabs_track<K>(row: &MarkBox, buttons: &[(K, gtk::ToggleButton)], fill: bool) -> gtk::ScrolledWindow {
     let scroll = gtk::ScrolledWindow::builder()
         .child(row)
         .hscrollbar_policy(gtk::PolicyType::External)
@@ -221,7 +221,7 @@ pub fn tabs_track<K>(row: &gtk::Box, buttons: &[(K, gtk::ToggleButton)], fill: b
 /// (Settings opened on Sources), and when the row's width changes.
 fn keep_chosen_tab_in_view<K>(
     scroll: &gtk::ScrolledWindow,
-    row: &gtk::Box,
+    row: &MarkBox,
     buttons: &[(K, gtk::ToggleButton)],
 ) {
     let (scroll_w, row_w) = (scroll.downgrade(), row.downgrade());
@@ -274,19 +274,27 @@ fn library_switcher(current: Section) -> gtk::Widget {
     let items: Vec<(Section, String)> = LIBRARY_SWITCHER.iter().map(|s| (*s, window::title(*s))).collect();
     let (scroll, buttons) = pill_tabs(&items, &crate::ui::i18n::trc("sidebar", "Library"), true);
     scroll.add_css_class("library-switcher");
-    // Each page's switcher shows its own place whenever the page shows.
+    // Each page's switcher shows its own place whenever the page shows; the mark
+    // glides there from the place of the page before.
     let quiet = std::rc::Rc::new(Cell::new(false));
-    let own = buttons
-        .iter()
-        .find(|(s, _)| *s == current)
-        .map(|(_, b)| b.downgrade());
+    let places: Vec<(Section, glib::WeakRef<gtk::ToggleButton>)> =
+        buttons.iter().map(|(s, b)| (*s, b.downgrade())).collect();
     let show_own = {
         let quiet = quiet.clone();
         move || {
-            if let Some(b) = own.as_ref().and_then(|b| b.upgrade()) {
-                quiet.set(true);
-                b.set_active(true);
-                quiet.set(false);
+            let of = |section: Option<Section>| {
+                let found = places.iter().find(|(s, _)| Some(*s) == section)?;
+                found.1.upgrade()
+            };
+            let Some(own) = of(Some(current)) else { return };
+            quiet.set(true);
+            own.set_active(true);
+            quiet.set(false);
+            if let (Some(row), Some(before)) = (
+                own.parent().and_downcast::<MarkBox>(),
+                of(window::section_before()),
+            ) {
+                row.glide(Mark::Thumb, Some(&before), &own);
             }
         }
     };
@@ -315,13 +323,6 @@ fn library_switcher(current: Section) -> gtk::Widget {
 pub fn shown_at_once() -> bool {
     let since = glib::monotonic_time() - LAST_SHOWING.with(Cell::get);
     since < 50_000
-}
-
-/// Runs `transition` on a page made by [`frame`].
-pub fn animate(page: &adw::NavigationPage, transition: Transition) {
-    if let Some(bin) = page.child().and_downcast::<MotionBin>() {
-        bin.enter(plan(transition, style::allowed()), |_| {});
-    }
 }
 
 /// A large page title (design-controls.md, "Large titles"): `text-h2`, or

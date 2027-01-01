@@ -369,7 +369,7 @@ pub fn accounts_button(plugin: &PluginSummary) -> Option<gtk::MenuButton> {
     button.add_css_class("raised");
     let popover = gtk::Popover::new();
     popover.add_css_class("accounts-popover");
-    crate::ui::style::animate_popup(&popover);
+    crate::ui::popups::grows(&popover);
     button.set_popover(Some(&popover));
     fill_accounts(&popover, plugin);
     Some(button)
@@ -523,7 +523,7 @@ pub(crate) async fn confirm_uninstall(from: &gtk::Button, name: &str) -> bool {
     dialog.set_response_appearance("uninstall", adw::ResponseAppearance::Destructive);
     dialog.set_default_response(Some("cancel"));
     dialog.set_close_response("cancel");
-    dialog.choose_future(Some(from)).await == "uninstall"
+    crate::ui::popups::ask(&dialog, Some(from)).await == "uninstall"
 }
 
 /// The label of the button that signs in with `method`.
@@ -692,7 +692,7 @@ fn connect_dialog(from: &adw::ActionRow, preset: &SourcePreset) {
         address.connect_changed(ready);
         dialog.set_focus(Some(&address));
     }
-    dialog.present(Some(from));
+    crate::ui::popups::present(&dialog, Some(from));
 }
 
 /// A sign-in field as the source describes it: its label (with "Optional"
@@ -898,7 +898,7 @@ async fn warning() -> bool {
     dialog.set_default_response(Some("cancel"));
     dialog.set_close_response("cancel");
     let parent = app().window.borrow().upgrade();
-    dialog.choose_future(parent.as_ref()).await == "allow"
+    crate::ui::popups::ask(&dialog, parent.as_ref()).await == "allow"
 }
 
 /// A sign-in flow in its dialog: the core drives the steps, the dialog
@@ -1004,7 +1004,7 @@ pub(crate) fn sign_in(from: &impl IsA<gtk::Widget>, plugin: &str, name: &str, st
         }
     });
     flow.begin();
-    dialog.present(Some(from));
+    crate::ui::popups::present(&dialog, Some(from));
 }
 
 /// A centred sentence.

@@ -233,7 +233,7 @@ fn sort_menu(
     button.set_menu_model(Some(&menu));
     button.insert_action_group(prefix, Some(&group));
     if let Some(p) = button.popover() {
-        crate::ui::style::animate_popup(&p);
+        crate::ui::popups::grows(&p);
     }
     button
 }

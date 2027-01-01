@@ -24,6 +24,7 @@ use crate::ui::state::{Change, app, spawn};
 use crate::ui::widgets::buttons::{self, Circle};
 use crate::ui::widgets::evencolumns::EvenColumns;
 use crate::ui::widgets::glyph;
+use crate::ui::widgets::markbox::{MarkBox, follow_segments};
 use crate::ui::widgets::preview::{ColorDot, HueSlider, Picture, Preview};
 use crate::ui::widgets::wrap::Wrap;
 use crate::ui::window;
@@ -274,8 +275,8 @@ impl<T: Copy + 'static> Throttle<T> {
 }
 
 /// A segmented control: linked toggle buttons, one active.
-pub(crate) fn segmented(labels: &[String], label: &str) -> (gtk::Box, Vec<gtk::ToggleButton>) {
-    let row = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+pub(crate) fn segmented(labels: &[String], label: &str) -> (MarkBox, Vec<gtk::ToggleButton>) {
+    let row = MarkBox::new(gtk::Orientation::Horizontal, 0);
     row.add_css_class("segmented");
     row.add_css_class("pref-segmented");
     row.set_valign(gtk::Align::Center);
@@ -290,6 +291,7 @@ pub(crate) fn segmented(labels: &[String], label: &str) -> (gtk::Box, Vec<gtk::T
         row.append(&b);
         buttons.push(b);
     }
+    follow_segments(&row, &buttons);
     (row, buttons)
 }
 
@@ -2026,7 +2028,7 @@ fn folder_row(root: std::path::PathBuf) -> adw::ActionRow {
             dialog.set_response_appearance("remove", adw::ResponseAppearance::Destructive);
             dialog.set_default_response(Some("cancel"));
             dialog.set_close_response("cancel");
-            if dialog.choose_future(Some(&b)).await == "remove" {
+            if crate::ui::popups::ask(&dialog, Some(&b)).await == "remove" {
                 app().send(Command::RemoveRoot { path: root });
             }
         });

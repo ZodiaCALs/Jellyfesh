@@ -14,6 +14,7 @@ use jf_core::{Collection, Track, TrackQuery, TrackSort};
 
 use crate::logic::format::{self, Length};
 use crate::logic::library;
+use crate::logic::motion;
 use crate::ui::convert;
 use crate::ui::fresh::Fresh;
 use crate::ui::i18n::{tr, trf, trn};
@@ -25,10 +26,40 @@ use crate::ui::thumbs::ArtKey;
 use crate::ui::widgets::art::Art;
 use crate::ui::widgets::buttons::{self, Circle, pill};
 use crate::ui::widgets::maxwidth::MaxWidth;
+use crate::ui::widgets::motion::MotionBin;
 use crate::ui::{actions, window};
 
 /// The artwork's side on album, artist and playlist pages (desktop).
 const HERO_ART: i32 = 240;
+
+/// The class of a header's parts that rise.
+const RISES: &str = "rises";
+
+/// Lets the title and the buttons of a page rise one after another, as its cover
+/// grows into its own.
+pub fn rise(page: &gtk::Widget) {
+    fn parts(widget: &gtk::Widget, found: &mut Vec<MotionBin>) {
+        if let Some(bin) = widget.downcast_ref::<MotionBin>()
+            && bin.has_css_class(RISES)
+        {
+            found.push(bin.clone());
+            return;
+        }
+        let mut child = widget.first_child();
+        while let Some(c) = child {
+            // The header only, not down into the songs.
+            if !c.is::<gtk::ListBox>() && !c.is::<gtk::ListView>() {
+                parts(&c, found);
+            }
+            child = c.next_sibling();
+        }
+    }
+    let mut found = Vec::new();
+    parts(page, &mut found);
+    for (index, bin) in found.iter().enumerate() {
+        bin.come(motion::part(index));
+    }
+}
 
 /// The header shared by album, artist and playlist pages.
 pub struct Header {
@@ -89,11 +120,19 @@ impl Header {
         buttons.append(&play);
         buttons.append(&shuffle);
         buttons.append(&more);
-        texts.append(&kind_label);
-        texts.append(&title);
-        texts.append(&subtitle);
-        texts.append(&meta);
-        texts.append(&buttons);
+        // The title, what is under it and the buttons rise one after another where
+        // the cover grows into the page's ([`rise`]).
+        let names = gtk::Box::new(gtk::Orientation::Vertical, 6);
+        names.append(&kind_label);
+        names.append(&title);
+        let lines = gtk::Box::new(gtk::Orientation::Vertical, 6);
+        lines.append(&subtitle);
+        lines.append(&meta);
+        for part in [&names, &lines, &buttons] {
+            let bin = MotionBin::new(part);
+            bin.add_css_class(RISES);
+            texts.append(&bin);
+        }
         root.append(&texts);
         let header = Header {
             root,

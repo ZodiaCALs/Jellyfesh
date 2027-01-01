@@ -171,7 +171,7 @@ fn new_playlist() {
             .build();
         dialog.set_extra_child(Some(&entry));
         let parent = a.window.borrow().upgrade();
-        if dialog.choose_future(parent.as_ref()).await == "create" {
+        if crate::ui::popups::ask(&dialog, parent.as_ref()).await == "create" {
             let name = entry.text().trim().to_owned();
             let name = if name.is_empty() { tr("New Playlist") } else { name };
             let request = a.send(Command::CreatePlaylist {
