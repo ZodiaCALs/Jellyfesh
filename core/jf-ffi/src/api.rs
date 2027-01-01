@@ -360,7 +360,6 @@ impl JellyfeshCore {
             }
         };
         self.pump.set(None);
-        core.set_system_proxies(None);
         core.shutdown();
         // The event channel closes with the core, so the pump thread ends; joining it means no
         // event is delivered after this returns. A listener can call this from `on_event`,

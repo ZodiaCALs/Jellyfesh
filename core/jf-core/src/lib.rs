@@ -119,6 +119,8 @@ pub struct Core {
     shared: Arc<Shared>,
     queries: Mutex<Library>,
     next_id: AtomicU64,
+    /// How this core's app answers for the system's proxies.
+    system_proxies: Mutex<Option<Arc<dyn SystemProxies>>>,
     thread: Option<JoinHandle<()>>,
 }
 
@@ -149,6 +151,7 @@ impl Core {
             shared,
             queries: Mutex::new(queries),
             next_id: AtomicU64::new(1),
+            system_proxies: Mutex::new(None),
             thread: Some(thread),
         })
     }
@@ -225,9 +228,18 @@ impl Core {
     /// ([`ProxyMode::System`]): register it right after the start, before
     /// anything is fetched. Without it (`None`), and where the environment
     /// names proxies (`https_proxy`, …), those count. One set of proxies
-    /// serves the whole process.
+    /// serves the whole process: the one registered last, until the core it
+    /// was registered with ends.
     pub fn set_system_proxies(&self, system: Option<Arc<dyn SystemProxies>>) {
-        jf_net::shared().set_system(system);
+        let before = std::mem::replace(
+            &mut *self.system_proxies.lock().unwrap_or_else(|e| e.into_inner()),
+            system.clone(),
+        );
+        match (system, before) {
+            (Some(system), _) => jf_net::shared().set_system(Some(system)),
+            (None, Some(before)) => jf_net::shared().end_system(&before),
+            (None, None) => {}
+        }
     }
 
     /// A plugin's settings schema in `language` (a BCP 47 tag: `zh-Hans`,
@@ -568,6 +580,7 @@ impl Core {
     }
 
     fn stop(&mut self) {
+        self.set_system_proxies(None);
         let _ = self.tx.send(Msg::Shutdown);
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
