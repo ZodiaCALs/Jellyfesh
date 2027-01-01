@@ -1,11 +1,13 @@
 //! Jellyfesh Pro (ADR-0021, ADR-0032, ADR-0043, ADR-0054): where it comes
-//! from, the Pro code and its checks, and the `Pro` slice.
+//! from, the Pro code and its checks, and the `Pro` slice. Accounts
+//! (ADR-0057) are in [`accounts`].
 //!
 //! Sources, strongest first: a Pro Preview build (`JF_PRO_PREVIEW=1` when
-//! the core was built), an active store entitlement the app reported, a code
-//! the person entered. A code is accepted only when the owner's signed list
-//! lists it, and checked again at every launch while the list's switch is on
-//! (`jf_licence::check` holds the rules, which Jellyfesh Web shares).
+//! the core was built), an active store entitlement the app reported, the
+//! account this device is signed in to, a code the person entered. A code is
+//! accepted only when the owner's signed list lists it, and checked again at
+//! every launch while the list's switch is on (`jf_licence::check` holds the
+//! rules, which Jellyfesh Web shares).
 //!
 //! The list may name a Pro server (ADR-0054; `JF_PRO_SERVER_URL` and
 //! `JF_PRO_SERVER_KEYS` build one in, for as long as no list names one). A
@@ -26,6 +28,8 @@
 //! to the keystore entry [`CODE_SECRET`], where the core keeps the other
 //! secrets.
 
+mod accounts;
+
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -40,6 +44,7 @@ use jf_licence::{PublicKey, list};
 use jf_plugin_host::SecretStore;
 
 use crate::actor::Msg;
+use crate::secrets::Selection;
 use crate::types::{
     CodeError, CodeProblem, CodeState, CommandId, DeviceDetails, Distribution, ProClock, ProCodeStatus,
     ProConfig, ProSignIn, ProSnapshot, ProSource, Store, StoreEntitlement,
@@ -85,6 +90,8 @@ pub(crate) enum CodeJob {
     Store(Code),
     /// Forget it.
     Forget,
+    /// What the person does with accounts, and the account's checks.
+    Account(accounts::Job),
 }
 
 /// A request to the Pro server about the code: whom and what it asks, and
@@ -119,6 +126,10 @@ pub(crate) enum Purpose {
     Enter(u64),
     /// The code kept, for Sign In This Device `generation`.
     Recall(u64),
+    /// A check (or a read of the list) for the account.
+    CheckAccount(Plan),
+    /// What the person does with accounts, the act with this number.
+    Act(u64),
 }
 
 /// What the code thread got: the list, the server's answer, or the code kept
@@ -128,6 +139,15 @@ pub(crate) enum Got {
     List(List),
     Server(Answer),
     Code(Option<Code>),
+    /// The server's answer about accounts.
+    Account(jf_licence::account::Answer),
+    /// Who makes accounts, if the server knows any.
+    Status(Option<jf_licence::account::SignUp>),
+    /// Nothing was asked: this device's secret for the account is not in the
+    /// keystore any more (`gone`), or can't be read now.
+    NoSecret {
+        gone: bool,
+    },
 }
 
 /// The list, the server's answer or the code as the code thread got it.
@@ -145,8 +165,10 @@ impl CodeRead {
         match &self.result {
             Ok(Got::List(list)) => Fetched::List(list),
             Ok(Got::Server(answer)) => Fetched::Server(answer),
-            // The code is asked for by itself (`Purpose::Recall`), never by the rules.
-            Ok(Got::Code(_)) => Fetched::Failed(check::Problem::Unavailable),
+            // None of them is an answer to a check: whoever asks for them takes them as they are.
+            Ok(Got::Code(_) | Got::Account(_) | Got::Status(_) | Got::NoSecret { .. }) => {
+                Fetched::Failed(check::Problem::Unavailable)
+            }
             Err(problem) if self.server => Fetched::ServerFailed(*problem),
             Err(problem) => Fetched::Failed(*problem),
         }
@@ -159,15 +181,24 @@ pub(crate) fn spawn(
     url: String,
     keys: Vec<PublicKey>,
     device: pro_server::Device,
-    secrets: Option<Arc<dyn SecretStore>>,
+    secrets: Option<Arc<Selection>>,
     tx: Sender<Msg>,
 ) -> std::io::Result<Sender<CodeJob>> {
     let (jobs, rx) = unbounded::<CodeJob>();
     std::thread::Builder::new()
         .name("jf-pro-codes".into())
         .spawn(move || {
+            let mut accounts = accounts::Keeper::new(device.clone(), secrets.clone());
             for job in rx {
                 match job {
+                    CodeJob::Account(job) => {
+                        let list = || read_list(&url, &keys).map(Got::List);
+                        if let Some(read) = accounts.run(job, list)
+                            && tx.send(Msg::ProCode(read)).is_err()
+                        {
+                            return;
+                        }
+                    }
                     CodeJob::Read { purpose, server } => {
                         let result = match &server {
                             Some(ask) => ask_server(ask, &device).map(Got::Server),
@@ -232,30 +263,7 @@ pub(crate) fn spawn(
 /// Reads and verifies the list: a plain GET of a public file, carrying no
 /// code and no identifier.
 fn read_list(url: &str, keys: &[PublicKey]) -> Result<List, check::Problem> {
-    let mut response = url::Url::parse(url)
-        .map_err(|e| e.to_string())
-        .and_then(|url| crate::sources::http_get(&url, &[]))
-        .map_err(|e| {
-            tracing::info!(%e, "could not reach the Pro code list");
-            check::Problem::Offline
-        })?;
-    let status = response.status().as_u16();
-    if !(200..300).contains(&status) {
-        tracing::info!(status, "the Pro code list answered without the list");
-        return Err(check::Problem::Unavailable);
-    }
-    let body = response
-        .body_mut()
-        .with_config()
-        .limit(list::MAX_LIST_BYTES as u64)
-        .read_to_vec()
-        .map_err(|e| match e {
-            ureq::Error::BodyExceedsLimit(_) => check::Problem::Invalid,
-            e => {
-                tracing::info!(%e, "the Pro code list was cut off");
-                check::Problem::Offline
-            }
-        })?;
+    let body = get(url, list::MAX_LIST_BYTES)?;
     list::verify_from(url, &body, keys).map_err(|e| {
         tracing::warn!(%e, "the Pro code list was not accepted");
         check::Problem::from(e)
@@ -269,30 +277,7 @@ fn ask_server(ask: &ServerAsk, device: &pro_server::Device) -> Result<Answer, ch
     let nonce = pro_server::new_nonce();
     let body = pro_server::request_body(&ask.hash, &ask.proof, &ask.device_id, &nonce, device);
     let url = pro_server::endpoint(&ask.server.url, ask.kind);
-    let mut response = url::Url::parse(&url)
-        .map_err(|e| e.to_string())
-        .and_then(|url| crate::sources::http_post_json(&url, body.as_bytes()))
-        .map_err(|e| {
-            tracing::info!(%e, "could not reach the Pro server");
-            check::Problem::Offline
-        })?;
-    let status = response.status().as_u16();
-    if status != 200 {
-        tracing::info!(status, "the Pro server answered without an answer");
-        return Err(check::Problem::Unavailable);
-    }
-    let body = response
-        .body_mut()
-        .with_config()
-        .limit(pro_server::MAX_ANSWER_BYTES as u64)
-        .read_to_vec()
-        .map_err(|e| match e {
-            ureq::Error::BodyExceedsLimit(_) => check::Problem::Invalid,
-            e => {
-                tracing::info!(%e, "the Pro server's answer was cut off");
-                check::Problem::Offline
-            }
-        })?;
+    let body = post(&url, body.as_bytes(), pro_server::MAX_ANSWER_BYTES)?;
     let hash = ask.hash.to_hex();
     pro_server::verify_answer(
         &body,
@@ -303,10 +288,60 @@ fn ask_server(ask: &ServerAsk, device: &pro_server::Device) -> Result<Answer, ch
             device: &ask.device_id,
         },
     )
-    .map_err(|e| {
-        tracing::warn!(%e, "the Pro server's answer was not accepted");
-        check::Problem::from(e)
-    })
+    .map_err(not_accepted)
+}
+
+/// A GET of something public: the list, or the Pro server's status.
+fn get(url: &str, limit: usize) -> Result<Vec<u8>, check::Problem> {
+    let response = url::Url::parse(url)
+        .map_err(|e| e.to_string())
+        .and_then(|url| crate::sources::http_get(&url, &[]));
+    body_of(response, limit, |status| (200..300).contains(&status))
+}
+
+/// A POST to the Pro server.
+fn post(url: &str, body: &[u8], limit: usize) -> Result<Vec<u8>, check::Problem> {
+    let response = url::Url::parse(url)
+        .map_err(|e| e.to_string())
+        .and_then(|url| crate::sources::http_post_json(&url, body));
+    body_of(response, limit, |status| status == 200)
+}
+
+/// The body of an answer whose status is `fine`, or what its absence means.
+/// Nothing of it is logged but the status: an address or a body may say who
+/// asked.
+fn body_of(
+    response: Result<ureq::http::Response<ureq::Body>, String>,
+    limit: usize,
+    fine: impl Fn(u16) -> bool,
+) -> Result<Vec<u8>, check::Problem> {
+    let mut response = response.map_err(|e| {
+        tracing::info!(%e, "could not reach the Pro code list or the Pro server");
+        check::Problem::Offline
+    })?;
+    let status = response.status().as_u16();
+    if !fine(status) {
+        tracing::info!(status, "the Pro code list or the Pro server gave no answer");
+        return Err(check::Problem::Unavailable);
+    }
+    response
+        .body_mut()
+        .with_config()
+        .limit(limit as u64)
+        .read_to_vec()
+        .map_err(|e| match e {
+            ureq::Error::BodyExceedsLimit(_) => check::Problem::Invalid,
+            e => {
+                tracing::info!(%e, "the Pro code list or the Pro server's answer was cut off");
+                check::Problem::Offline
+            }
+        })
+}
+
+/// An answer of the Pro server that didn't verify.
+fn not_accepted(error: pro_server::AnswerError) -> check::Problem {
+    tracing::warn!(%error, "the Pro server's answer was not accepted");
+    check::Problem::from(error)
 }
 
 /// Enter Code or Sign In This Device while it waits for its answers.
@@ -351,6 +386,7 @@ pub(crate) struct Pro {
     sign_in_refused: Option<Refused>,
     /// The code isn't in the keystore: the person enters it again.
     code_needed: bool,
+    accounts: accounts::Accounts,
     version: u64,
 }
 
@@ -398,6 +434,7 @@ impl Pro {
             refused: None,
             sign_in_refused: None,
             code_needed: false,
+            accounts: accounts::Accounts::default(),
             version: 1,
         }
     }
@@ -437,6 +474,9 @@ impl Pro {
         {
             return ProSource::Store { store };
         }
+        if let Some(account) = self.account_status().filter(|status| status.active) {
+            return ProSource::Account { name: account.name };
+        }
         match self.code_status() {
             Some(status) if status.active => ProSource::Code {
                 suffix: status.suffix,
@@ -448,7 +488,7 @@ impl Pro {
     /// The `Pro` slice.
     pub(crate) fn snapshot(&self) -> ProSnapshot {
         let status = self.code_status();
-        ProSnapshot {
+        self.with_accounts(ProSnapshot {
             version: self.version,
             active: self.active(),
             source: self.source(),
@@ -460,17 +500,29 @@ impl Pro {
                 .and_then(|status| status.sign_in)
                 .and_then(|offer| self.sign_in_offer(offer)),
             code: status.map(code_status),
-            entering: self.entering.as_ref().is_some_and(|e| !e.entry.is_sign_in()),
+            entering: self.accounts.acts.joining()
+                || self.entering.as_ref().is_some_and(|e| !e.entry.is_sign_in()),
             code_error: self.refused.map(|refused| refused.error),
             devices_in_use: self.refused.and_then(|refused| refused.devices),
             signs_in: self.codes() && check::server(&self.kept).is_some(),
-        }
+            // What follows is the accounts' (`with_accounts`).
+            accounts: false,
+            account: None,
+            account_task: None,
+            account_error: None,
+            account_wait_ms: None,
+            account_devices: None,
+            sign_up: None,
+        })
     }
 
     /// The offer to sign this device in, unless Pro comes from somewhere the
     /// code isn't needed for.
     fn sign_in_offer(&self, offer: check::Offer) -> Option<ProSignIn> {
-        if matches!(self.source(), ProSource::Preview | ProSource::Store { .. }) {
+        if matches!(
+            self.source(),
+            ProSource::Preview | ProSource::Store { .. } | ProSource::Account { .. }
+        ) {
             return None;
         }
         Some(ProSignIn {
@@ -502,15 +554,16 @@ impl Pro {
         }
     }
 
+    /// Gives the code thread `job`. Returns whether it runs.
+    fn send(&self, job: CodeJob) -> bool {
+        self.jobs.as_ref().is_some_and(|jobs| jobs.send(job).is_ok())
+    }
+
     /// Asks the code thread to read the list, or ask the server, for
     /// `purpose`; without the thread, neither counts as reached.
     fn read(&mut self, purpose: Purpose, server: Option<ServerAsk>) -> Option<CodeRead> {
         let asks_server = server.is_some();
-        let sent = self
-            .jobs
-            .as_ref()
-            .is_some_and(|jobs| jobs.send(CodeJob::Read { purpose, server }).is_ok());
-        if sent {
+        if self.send(CodeJob::Read { purpose, server }) {
             None
         } else {
             Some(CodeRead {
@@ -578,9 +631,11 @@ impl Pro {
     }
 
     /// The launch check (ADR-0032 §3): in the background, never waited for.
+    /// The account's is beside it (ADR-0057 §6).
     pub(crate) fn launch(&mut self) -> Option<CodeRead> {
-        let plan = check::at_launch(&self.kept, self.clock.now_ms());
-        self.start_check(plan)
+        let now = self.clock.now_ms();
+        self.check_account(check::account::at_launch(&self.kept, now));
+        self.start_check(check::at_launch(&self.kept, now))
     }
 
     /// Check Again.
@@ -590,26 +645,31 @@ impl Pro {
                 "codes are not used in this edition of Jellyfesh: Jellyfesh Pro comes from its store",
             );
         }
-        match check::on_request(&self.kept) {
-            Plan::Nothing => Err("there is no code to check"),
-            plan => Ok(self.start_check(plan)),
+        let account = check::account::on_request(&self.kept);
+        let code = check::on_request(&self.kept);
+        if account == Plan::Nothing && code == Plan::Nothing {
+            return Err("there is no code to check");
         }
+        self.check_account(account);
+        Ok(self.start_check(code))
     }
 
     /// The network came back: a check that failed is tried again.
     pub(crate) fn network_back(&mut self) -> Option<CodeRead> {
-        let plan = check::network_back(&self.kept);
-        self.start_check(plan)
+        self.check_account(check::account::network_back(&self.kept));
+        self.start_check(check::network_back(&self.kept))
     }
 
     /// How long until [`Pro::wake`] is due: the grace period's end or a
     /// retry, at most an hour away.
     pub(crate) fn next_wake(&self) -> Option<Duration> {
-        if self.checking.is_some() || !self.codes() {
+        if !self.codes() {
             return None;
         }
         let now = self.clock.now_ms();
-        let wake = check::next_wake(&self.kept, now)?;
+        let code = check::next_wake(&self.kept, now).filter(|_| self.checking.is_none());
+        let account = self.next_account_wake(now);
+        let wake = code.into_iter().chain(account).min()?;
         let left = Duration::from_millis(u64::try_from(wake.saturating_sub(now)).unwrap_or(0));
         Some(left.min(LONGEST_WAIT))
     }
@@ -618,8 +678,9 @@ impl Pro {
     /// retry may be due.
     pub(crate) fn wake(&mut self) -> Option<CodeRead> {
         self.changed();
-        let plan = check::at_wake(&self.kept, self.clock.now_ms());
-        self.start_check(plan)
+        let now = self.clock.now_ms();
+        self.check_account(check::account::at_wake(&self.kept, now));
+        self.start_check(check::at_wake(&self.kept, now))
     }
 
     /// Enter Code: checks the text and asks the server to sign this device
@@ -640,6 +701,10 @@ impl Pro {
             });
             return Err(code_error_text(CodeError::Malformed).into());
         };
+        if let Some(read) = self.join_code(id, &code) {
+            self.refused = None;
+            return Ok(read);
+        }
         self.generation += 1;
         self.entering = Some(Entering {
             id,
@@ -689,6 +754,11 @@ impl Pro {
     pub(crate) fn on_read(&mut self, read: CodeRead) -> Option<(CommandId, String)> {
         let now = self.clock.now_ms();
         match read.purpose {
+            Purpose::CheckAccount(_) => {
+                self.on_account_check(read);
+                None
+            }
+            Purpose::Act(number) => self.on_act(number, read),
             Purpose::Check(plan) => {
                 if self.checking != Some(plan) {
                     return None;
@@ -758,9 +828,9 @@ impl Pro {
                     if refused.is_none() {
                         self.sign_in_refused = None;
                         self.code_needed = false;
-                        if let Some(jobs) = &self.jobs {
-                            let _ = jobs.send(CodeJob::Store(entering.entry.code().clone()));
-                        }
+                        self.send(CodeJob::Store(entering.entry.code().clone()));
+                        // (An account whose Pro came on meanwhile needs no code.)
+                        self.let_code_go(now);
                     }
                 }
                 refused.map(|refused| (entering.id, code_error_text(refused.error).into()))
@@ -786,10 +856,8 @@ impl Pro {
                 device_id: self.kept.device_id.clone()?,
             })
         });
-        if let Some(jobs) = &self.jobs {
-            for ask in [self.signed_in_ask(Kind::Leave), under_way].into_iter().flatten() {
-                let _ = jobs.send(CodeJob::Leave(ask));
-            }
+        for ask in [self.signed_in_ask(Kind::Leave), under_way].into_iter().flatten() {
+            self.send(CodeJob::Leave(ask));
         }
         check::remove(&mut self.kept);
         self.entering = None;
@@ -800,9 +868,7 @@ impl Pro {
         self.checking = None;
         self.save();
         self.changed();
-        if let Some(jobs) = &self.jobs {
-            let _ = jobs.send(CodeJob::Forget);
-        }
+        self.send(CodeJob::Forget);
     }
 
     /// What a store reported. Returns whether anything changed; stores the
@@ -864,6 +930,7 @@ fn entry_error(error: check::EntryError) -> CodeError {
         check::EntryError::Invalid => CodeError::Invalid,
         check::EntryError::Limit => CodeError::Limit,
         check::EntryError::Expired => CodeError::Expired,
+        check::EntryError::Taken => CodeError::Taken,
     }
 }
 
@@ -878,5 +945,6 @@ pub(crate) fn code_error_text(error: CodeError) -> &'static str {
         CodeError::Invalid => "could not check the code: the code list could not be verified",
         CodeError::Limit => "this code is signed in on as many devices as it allows",
         CodeError::Expired => "this code has expired",
+        CodeError::Taken => "this code belongs to another account",
     }
 }

@@ -115,6 +115,17 @@ impl Proxies {
         self.forget();
     }
 
+    /// Takes `system` back, unless another came after it: whoever registered it is ending, and an
+    /// app that starts anew registers the new one's before the old one has ended.
+    pub fn end_system(&self, system: &Arc<dyn SystemProxies>) {
+        let mut current = self.system.write();
+        if current.as_ref().is_some_and(|now| Arc::ptr_eq(now, system)) {
+            *current = None;
+            drop(current);
+            self.forget();
+        }
+    }
+
     /// The hosts of the person's own servers `owner` (a plugin) reaches, in place of those it
     /// named before.
     pub fn set_own_servers(&self, owner: &str, hosts: Vec<String>) {
@@ -458,6 +469,21 @@ mod tests {
             "home still works"
         );
         assert_eq!(script.1.load(Ordering::Relaxed), 1, "asked only while it counts");
+    }
+
+    #[test]
+    fn whoever_ends_takes_only_their_own_answers_back() {
+        let proxies = proxies(&[]);
+        let system = |answer| -> Arc<dyn SystemProxies> { Arc::new(Script(answer, AtomicUsize::new(0))) };
+        let old = system(|_| "http://10.0.0.1:8080");
+        let new = system(|_| "http://10.0.0.2:8080");
+        let url = "https://music.163.com/";
+        proxies.set_system(Some(old.clone()));
+        proxies.set_system(Some(new.clone()));
+        proxies.end_system(&old);
+        assert_eq!(route(&proxies, url), "Through(10.0.0.2:8080)");
+        proxies.end_system(&new);
+        assert_eq!(route(&proxies, url), "Direct");
     }
 
     #[test]

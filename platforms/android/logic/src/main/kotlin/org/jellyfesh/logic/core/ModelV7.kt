@@ -36,6 +36,9 @@ sealed interface ProSource {
 
     /** A code whose last group is [suffix]; [ProSnapshot.code] has its status (ADR-0032). */
     data class Code(val suffix: String) : ProSource
+
+    /** The account this device is signed in to; [ProSnapshot.account] has its status (ADR-0057). */
+    data class Account(val name: String) : ProSource
 }
 
 /** What the code's checks said (ADR-0032 §5). */
@@ -65,8 +68,12 @@ enum class CodeState {
 /** Why a check of the code could not answer. */
 enum class CodeProblem { Offline, Unavailable, Invalid }
 
-/** Why Enter Code refused a code (the apps word them, docs/ui.md); Limit and Expired come from the Pro server (ADR-0043). */
-enum class CodeError { Malformed, NotListed, Offline, Unavailable, Invalid, Limit, Expired }
+/**
+ * Why Enter Code refused a code (the apps word them, docs/ui.md); Limit and Expired come from the Pro server
+ * (ADR-0043), and Taken while this device is signed in to an account whose Pro works: the code belongs to another
+ * account (ADR-0057).
+ */
+enum class CodeError { Malformed, NotListed, Offline, Unavailable, Invalid, Limit, Expired, Taken }
 
 /** The code kept on this device, and what its checks said. */
 data class ProCodeStatus(
@@ -108,6 +115,137 @@ data class ProSignIn(
     val codeNeeded: Boolean,
 )
 
+/** The account this device is signed in to (ADR-0057; docs/accounts.md), and what its checks said. */
+data class ProAccount(
+    val name: String,
+    val state: AccountState,
+    /** When the server last answered for it, ms since the epoch. */
+    val checkedAtMs: Long,
+    /** While unchecked: when Pro pauses. */
+    val untilMs: Long?,
+    /** Why the last check failed, until one succeeds; null while on or signed out. */
+    val problem: CodeProblem?,
+    /** When the account's Pro ends; while expired, when it ended. Null: it has no end. */
+    val expiresMs: Long?,
+    /** How many devices are signed in, this one among them. */
+    val devices: Long,
+    /** How many may be; null: any number. */
+    val limit: Long?,
+    /** Its Pro comes from a code that is joined to it. */
+    val fromCode: Boolean,
+    /** The seller made its password: ask the person to choose their own. */
+    val temporaryPassword: Boolean,
+)
+
+/** How the account this device is signed in to stands. */
+enum class AccountState {
+    /** Signed in, and its Pro works. */
+    On,
+
+    /** Signed in, and the account has no Pro. */
+    NoPro,
+
+    /** A check is running and the account is not on. */
+    Checking,
+
+    /** The last check failed; Pro stays on until [ProAccount.untilMs]. */
+    Unchecked,
+
+    /** Checks have failed for 14 days: Pro is paused, saying why. */
+    Paused,
+
+    /** The account's Pro ended ([ProAccount.expiresMs]). */
+    Expired,
+
+    /** This device was signed out of the account, which may be gone: the person signs in again. */
+    SignedOut,
+}
+
+/** A device that is signed in to the account, or with its code. */
+data class AccountDevice(
+    /** For [Command.SignOutAccountDevices] and [Command.SignInAccount]; never shown. */
+    val id: String,
+    /** `macos`, `windows`, `linux`, `android` or `web`. */
+    val platform: String,
+    /** "macOS 15.2"; may be empty. */
+    val os: String,
+    /** "Mac14,2", "Chrome 131"; may be empty. */
+    val model: String,
+    /** The Jellyfesh version it has; may be empty. */
+    val app: String,
+    /** When it first signed in, ms since the epoch. */
+    val firstMs: Long,
+    /** When it was last used. */
+    val lastMs: Long,
+    val thisDevice: Boolean,
+)
+
+/** What is being done with accounts; SigningOut is of other devices. */
+enum class AccountTask { LookingUp, SigningIn, Making, ChangingPassword, LoadingDevices, SigningOut, Deleting }
+
+/** Why it wasn't done (the apps word them, docs/accounts.md). */
+enum class AccountError {
+    /** This can't be a name: 3 to 64 letters, digits and . _ - @ +, without spaces. */
+    Name,
+
+    /** This can't be a password: it has fewer than 8 characters (or more than 128). */
+    Password,
+
+    /** The name or the password is wrong: never which. */
+    Wrong,
+
+    /** Another account has the name. */
+    Taken,
+
+    /** Only the seller makes accounts. */
+    Closed,
+
+    /** An account is made only with a code. */
+    CodeNeeded,
+
+    /** The code can't be used for an account. */
+    CodeInvalid,
+
+    /** The code belongs to another account. */
+    CodeTaken,
+
+    /** The account is signed in on as many devices as it allows ([ProSnapshot.accountDevices]). */
+    Limit,
+
+    /** The seller blocked the account. */
+    Blocked,
+
+    /** Too many tries ([ProSnapshot.accountWaitMs]). */
+    TooManyTries,
+
+    /** The server takes no more accounts now. */
+    Full,
+
+    /** No Jellyfesh Pro server is known that has accounts: a code still works. */
+    NoServer,
+
+    /** The server could not be reached. */
+    Offline,
+
+    /** The server gave no answer. */
+    Unavailable,
+
+    /** The answer did not verify: an update may help. */
+    Invalid,
+}
+
+/** Who makes accounts, as the seller chose. */
+enum class SignUp {
+    /** Anyone: Make an Account, with a code or without. */
+    Open,
+
+    /** Whoever has a code: Make an Account asks for one, unless one is kept on this device. */
+    WithCode,
+
+    /** Only the seller: no Make an Account. */
+    Closed,
+}
+
 /** The Pro slice. */
 data class ProSnapshot(
     val version: Long,
@@ -131,6 +269,26 @@ data class ProSnapshot(
     val signsIn: Boolean = false,
     /** The offer to sign this device in with it (ADR-0054), while there is one. */
     val signIn: ProSignIn? = null,
+    /** This build can sign in to accounts (ADR-0057): Sign In… comes before Enter Code…. */
+    val accounts: Boolean = false,
+    /**
+     * The account this device is signed in to, or was until the server said otherwise. A code may be kept beside it:
+     * [source] says which one gives Pro.
+     */
+    val account: ProAccount? = null,
+    /** What is being done with accounts now. */
+    val accountTask: AccountTask? = null,
+    /** Why the last thing done with accounts failed, until the next try or [Command.ForgetAccountError]. */
+    val accountError: AccountError? = null,
+    /** With [accountError] TooManyTries: how long to wait, in ms. */
+    val accountWaitMs: Long? = null,
+    /**
+     * The devices the account is signed in on, the last used first: after [Command.LoadAccountDevices], and with
+     * [accountError] Limit, when one of them has to go for this one.
+     */
+    val accountDevices: List<AccountDevice>? = null,
+    /** Who makes accounts, once the server said it ([Command.LookForAccounts]). */
+    val signUp: SignUp? = null,
 ) {
     companion object {
         val Inactive = ProSnapshot(0, false, ProSource.None, false, emptyList(), true, null, false, null)

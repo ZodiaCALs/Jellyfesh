@@ -424,6 +424,19 @@ impl Waiting {
         }
     }
 
+    /// Takes a request out again; false when it is no longer waiting.
+    fn take_back(&self, job: &(String, u32)) -> bool {
+        let mut jobs = self.jobs.lock().unwrap_or_else(|e| e.into_inner());
+        // What goes past is among the newest.
+        match jobs.0.iter().rposition(|waiting| waiting == job) {
+            Some(at) => {
+                jobs.0.remove(at);
+                true
+            }
+            None => false,
+        }
+    }
+
     fn close(&self) {
         self.jobs.lock().unwrap_or_else(|e| e.into_inner()).1 = true;
         self.ready.notify_all();
@@ -554,15 +567,24 @@ impl Artwork {
             return Some(path);
         }
         let key = (url.to_owned(), size_px);
-        if self
-            .pending
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .insert(key.clone())
-        {
+        let mut pending = self.pending.lock().unwrap_or_else(|e| e.into_inner());
+        if pending.insert(key.clone()) {
             self.waiting.push(key);
         }
         None
+    }
+
+    /// Takes back a request that still waits for a fetcher; true when it did.
+    pub(crate) fn forget(&self, url: &str, size_px: u32) -> bool {
+        let key = (url.to_owned(), size_px);
+        // `pending` is held, so a request for it at this moment comes either
+        // before (and is taken back with it) or after, and waits anew.
+        let mut pending = self.pending.lock().unwrap_or_else(|e| e.into_inner());
+        let waited = self.waiting.take_back(&key);
+        if waited {
+            pending.remove(&key);
+        }
+        waited
     }
 }
 
@@ -721,5 +743,28 @@ mod tests {
         assert_eq!(left, [false, false, true, true]);
         trim(dir.path(), 3000);
         assert!(dir.path().join("c").exists(), "under the limit nothing goes");
+    }
+
+    #[test]
+    fn a_picture_scrolled_past_is_not_fetched() {
+        // Without fetchers, so that everything waits.
+        let dir = tempfile::tempdir().unwrap();
+        let artwork = Artwork {
+            dir: dir.path().to_path_buf(),
+            pending: Arc::default(),
+            waiting: Arc::default(),
+        };
+        for url in ["a", "b", "c", "b"] {
+            assert_eq!(artwork.get(url, 64), None);
+        }
+        assert!(artwork.forget("b", 64), "it waited");
+        assert!(!artwork.forget("b", 64), "once");
+        assert!(!artwork.forget("a", 128), "another size is another request");
+        assert_eq!(artwork.waiting.pop(), Some(("c".into(), 64)), "the newest first");
+        assert!(!artwork.forget("c", 64), "a fetcher has it");
+        // Asked for again, it waits again.
+        assert_eq!(artwork.get("b", 64), None);
+        assert_eq!(artwork.waiting.pop(), Some(("b".into(), 64)));
+        assert_eq!(artwork.waiting.pop(), Some(("a".into(), 64)));
     }
 }

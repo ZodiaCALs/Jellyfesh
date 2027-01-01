@@ -432,6 +432,18 @@ fn unreachable_server() {
         "{message}"
     );
 
+    // An address typed without its beginning counts as https outside the home; where nothing
+    // answers that, the sign-in says what to write.
+    let secure = down.replace("http://", "https://");
+    env.settings(ID, json!({ "server_url": secure }));
+    assert_eq!(
+        failure(&login(&env.host, ID, AuthKind::ApiKey)),
+        format!(
+            "Cannot reach the server at {secure}: 127.0.0.1 refused the connection. If your server has no \
+             https, write http:// before its address."
+        )
+    );
+
     // Signed in, then the server goes away.
     let server = Mock::with_api_keys().start();
     let env = env_for(&server);

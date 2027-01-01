@@ -94,6 +94,11 @@ targets:
         type: folder
         buildPhase: resources
         optional: true
+      # The notices of what the core and the plugins are made with (scripts/build.sh writes them).
+      - path: Generated/Licences
+        type: folder
+        buildPhase: resources
+        optional: true
     dependencies:
       - target: JellyfeshFFI
         embed: false

@@ -26,6 +26,11 @@
 //!   owner's list key over [`ADMIN_CONTEXT`], with the time and a nonce
 //!   (the Worker checks both); the Rust side only makes them for the golden
 //!   vectors.
+//!
+//! A device signed in to an account (ADR-0057) asks `/v1/check` and
+//! `/v1/leave` too, with the account's id where a code's hash stands and its
+//! own secret where the proof does; what else it asks is in
+//! [`crate::account`].
 
 use ed25519_dalek::{Signature, Verifier, VerifyingKey};
 use serde::{Deserialize, Serialize};
@@ -193,8 +198,8 @@ fn tidy_text(text: &str, max: usize) -> String {
 
 #[derive(Serialize)]
 struct RequestOut<'a> {
-    hash: String,
-    proof: String,
+    hash: &'a str,
+    proof: &'a str,
     device: &'a str,
     nonce: &'a str,
     platform: &'a str,
@@ -212,9 +217,15 @@ pub fn request_body(
     nonce: &str,
     device: &Device,
 ) -> String {
+    body_about(&hash.to_hex(), &proof.to_hex(), device_id, nonce, device)
+}
+
+/// [`request_body`] about what stands under `hash` (a code, or an account's
+/// id) with what shows that this device may ask.
+pub(crate) fn body_about(hash: &str, proof: &str, device_id: &str, nonce: &str, device: &Device) -> String {
     serde_json::to_string(&RequestOut {
-        hash: hash.to_hex(),
-        proof: proof.to_hex(),
+        hash,
+        proof,
         device: device_id,
         nonce,
         platform: &device.platform,
@@ -270,6 +281,9 @@ pub enum Verdict {
     /// The server doesn't know this device for the code (its record was
     /// deleted): it signs in again only with Enter Code.
     Unknown,
+    /// This device is signed in to the account, which has no Pro (ADR-0057):
+    /// never said about a code.
+    NoPro,
     /// Remove Code: this device is signed out.
     Left,
 }
@@ -357,16 +371,13 @@ struct PayloadJson {
     list_ms: i64,
 }
 
-/// Checks an answer against the server's public `keys` and the request it
-/// answers.
-pub fn verify_answer(
+/// The payload of a file the server signed in `context`, and the one of
+/// `keys` that signed it.
+pub(crate) fn open(
     file: &[u8],
     keys: &[PublicKey],
-    expected: &Expected<'_>,
-) -> Result<Answer, AnswerError> {
-    if file.len() > MAX_ANSWER_BYTES {
-        return Err(AnswerError::Malformed("it is larger than 64 KiB"));
-    }
+    context: &[u8],
+) -> Result<(PublicKey, String), AnswerError> {
     let file: FileJson =
         serde_json::from_slice(file).map_err(|_| AnswerError::Malformed("not an answer's JSON"))?;
     if file.format != ANSWER_FORMAT {
@@ -382,12 +393,26 @@ pub fn verify_answer(
         .ok_or(AnswerError::Malformed("the signature is not 128 hex digits"))?;
     verifying
         .verify(
-            &signed(ANSWER_CONTEXT, &file.payload),
+            &signed(context, &file.payload),
             &Signature::from_bytes(&signature),
         )
         .map_err(|_| AnswerError::BadSignature)?;
+    Ok((*key, file.payload))
+}
+
+/// Checks an answer against the server's public `keys` and the request it
+/// answers.
+pub fn verify_answer(
+    file: &[u8],
+    keys: &[PublicKey],
+    expected: &Expected<'_>,
+) -> Result<Answer, AnswerError> {
+    if file.len() > MAX_ANSWER_BYTES {
+        return Err(AnswerError::Malformed("it is larger than 64 KiB"));
+    }
+    let (key, payload) = open(file, keys, ANSWER_CONTEXT)?;
     let payload: PayloadJson =
-        serde_json::from_str(&file.payload).map_err(|_| AnswerError::Malformed("not an answer's payload"))?;
+        serde_json::from_str(&payload).map_err(|_| AnswerError::Malformed("not an answer's payload"))?;
     if payload.nonce != expected.nonce
         || !payload.hash.eq_ignore_ascii_case(expected.hash)
         || payload.device != expected.device
@@ -395,7 +420,7 @@ pub fn verify_answer(
         return Err(AnswerError::NotOurs);
     }
     Ok(Answer {
-        key: *key,
+        key,
         verdict: payload.verdict,
         devices: payload.devices,
         limit: payload.limit,
@@ -490,7 +515,7 @@ struct FileOut<'a> {
 /// `payload` signed with `secret` as key `key_id` in `context`, as compact
 /// JSON.
 #[cfg(feature = "issue")]
-fn sign_with(context: &[u8], payload: &str, secret: &[u8; 32], key_id: u8) -> String {
+pub(crate) fn sign_with(context: &[u8], payload: &str, secret: &[u8; 32], key_id: u8) -> String {
     use ed25519_dalek::Signer;
     let signature = ed25519_dalek::SigningKey::from_bytes(secret).sign(&signed(context, payload));
     serde_json::to_string(&FileOut {

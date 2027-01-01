@@ -1,10 +1,11 @@
 namespace Jellyfesh.Services;
 
 /// <summary>
-/// The official plugins shipped inside the app (the Subsonic and Jellyfin sources). The build
-/// script copies <c>dist/plugins/*.jfpkg</c> into the app's <see cref="FolderName"/> folder; the
-/// app passes their paths to the core (Config.bundled_plugins), which installs them on first start
-/// and updates them with the app. The same packages are also offered as separate downloads.
+/// The official plugins shipped inside the app (the Subsonic and Jellyfin sources). The project
+/// copies <c>dist/plugins/*.jfpkg</c> into the <see cref="FolderName"/> folder beside Jellyfesh.exe
+/// (<see cref="AppFolders.Home"/>); the app passes their paths to the core (Config.bundled_plugins),
+/// which installs them on first start and updates them with the app. The same packages are also
+/// offered as separate downloads.
 /// </summary>
 public static class BundledPlugins
 {

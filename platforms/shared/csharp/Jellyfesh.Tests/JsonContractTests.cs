@@ -54,7 +54,7 @@ public class JsonContractTests
             count++;
         }
         Assert.True(count > 100, $"only {count} samples");
-        Assert.Equal(23, seen.Count);
+        Assert.Equal(24, seen.Count);
     }
 
     [Fact]

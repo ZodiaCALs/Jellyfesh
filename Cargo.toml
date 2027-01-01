@@ -136,6 +136,9 @@ md-5 = "0.11.0"
 hmac = "0.13.0"
 aes = "0.9.4"
 aes-gcm = { version = "0.11.1", default-features = false, features = ["aes", "alloc"] }
+# Accounts' keys (core/jf-licence, ADR-0057): PBKDF2 with HMAC-SHA-256. Checked against crates.io
+# on 2027-01-01: 0.13.0 is the newest release, MIT OR Apache-2.0, on the digest 0.11 line.
+pbkdf2 = { version = "0.13.0", default-features = false, features = ["hmac"] }
 # The Pro code list's notes (core/jf-licence, ADR-0032): checked against crates.io on 2026-12-07,
 # 0.13.0 (2026-03-30) is the newest release, MIT OR Apache-2.0, on the digest 0.11 line.
 hkdf = "0.13.0"
@@ -201,6 +204,11 @@ debug = "line-tables-only"
 [profile.dev.package."*"]
 opt-level = 2
 debug = false
+
+# An account's key takes 600,000 rounds (ADR-0057), whose code is compiled into this crate: two
+# seconds a sign-in without optimising, in every test that signs in.
+[profile.dev.package.jf-licence]
+opt-level = 2
 
 # Jellyfesh Web's WebAssembly (core/jf-web, built by platforms/web/scripts/build-wasm.mjs):
 # downloaded by every visitor, so smaller beats faster here.

@@ -172,6 +172,8 @@ fn the_shared_scenario() {
     poll(timeout, every, "the favourite", || {
         core.is_favorite(track.clone()).unwrap().then_some(())
     });
+    let liked: Vec<bool> = refs.iter().map(|r| *r == track).collect();
+    assert_eq!(core.favorites_among(refs.clone()).unwrap(), liked);
     let titles: Vec<String> = core
         .favorites(0, 50)
         .unwrap()
@@ -606,6 +608,11 @@ fn the_proxy_setting_and_the_systems_proxies() {
     // A model's download starts only when asked for, so nothing goes out before the app answers.
     let system = Arc::new(OneProxy(Mutex::new(Vec::new())));
     core.set_system_proxies(system.clone());
+    // Another core that ends, such as the one before in an app that started anew, leaves them.
+    let other = tempfile::tempdir().unwrap();
+    JellyfeshCore::new(config(other.path(), OutputKind::Null { realtime: false }))
+        .unwrap()
+        .shutdown();
     core.send(Command::DownloadSpeechModel { id: "tiny".into() });
     let error = poll(timeout, Duration::from_millis(20), "the download to fail", || {
         let models = core.snapshot().ai_lyrics.models;

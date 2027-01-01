@@ -501,6 +501,11 @@ struct TrackArg {
 }
 
 #[derive(serde::Deserialize)]
+struct TracksArg {
+    tracks: Vec<TrackRef>,
+}
+
+#[derive(serde::Deserialize)]
 struct Thumbnail {
     hash: String,
     size_px: u32,
@@ -618,6 +623,8 @@ queries! {
     jf_core_favorites(Page) => |core, a| core.favorites(a.offset, a.limit);
     /// `{"track": TrackRef}` → `bool`.
     jf_core_is_favorite(TrackArg) => |core, a| core.is_favorite(a.track);
+    /// `{"tracks": [TrackRef]}` → `[bool]`, in their order.
+    jf_core_favorites_among(TracksArg) => |core, a| core.favorites_among(a.tracks);
     /// `{"hash", "size_px"}` → path or null.
     jf_core_artwork_thumbnail(Thumbnail) => |core, a| core.artwork_thumbnail(a.hash, a.size_px);
     /// `{"offset", "limit"}` → `[QueueItem]`.
@@ -638,6 +645,8 @@ queries! {
     jf_core_set_language(LanguageArg) => |core, a| core.set_language(a.language);
     /// `{"url", "size_px"}` → path or null (an `Artwork` event follows when null).
     jf_core_source_artwork(ArtworkArgs) => |core, a| core.source_artwork(a.url, a.size_px);
+    /// `{"url", "size_px"}` → `bool`: whether the request still waited, and is taken back.
+    jf_core_forget_source_artwork(ArtworkArgs) => |core, a| core.forget_source_artwork(a.url, a.size_px);
     /// `{"press": PressedKey, "typing"}` → `ShortcutCommand` or null (ADR-0052).
     jf_core_shortcut_for(ShortcutArgs) => |core, a| core.shortcut_for(a.press, a.typing);
     /// `{"plugin", "settings_json"}` → `[ShortcutRow]`.

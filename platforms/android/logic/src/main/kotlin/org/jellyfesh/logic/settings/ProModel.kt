@@ -69,7 +69,7 @@ object ProModel {
         when (pro.source) {
             ProSource.Preview -> return ProLine.Preview
             is ProSource.Purchased -> return ProLine.Purchased
-            ProSource.None, is ProSource.Code -> Unit
+            ProSource.None, is ProSource.Code, is ProSource.Account -> Unit
         }
         val code = pro.code ?: return ProLine.Offer
         if (SignInDeviceModel.needed(pro)) return ProLine.SignInNeeded
