@@ -773,6 +773,19 @@ row.expander:checked row.expander:not(:checked) image.expander-row-arrow:dir(rtl
   -gtk-icon-transform: rotate(-0.5turn);
 }
 
+/* A sentence of its own under a field (an address that is none). */
+/* What an empty field shows while it has the focus: GTK centres it in the row,
+ * and the words typed stand lower, under the field's name. */
+.settings-section row.entry text > placeholder {
+  transform: translateY(0.7em);
+  color: {{ink.ink-50}};
+}
+
+.settings-section .row-note {
+  margin: {{space.s2}} {{space.s3}} {{space.s3}};
+  font-size: 13px;
+}
+
 .settings-section .block-help {
   font-size: 13px;
   color: {{ink.ink-70}};

@@ -40,6 +40,7 @@ mod pluginguide;
 mod prefs;
 mod pro;
 mod prosignin;
+mod proxy;
 mod quality;
 mod radio;
 mod rowhearts;
@@ -215,6 +216,10 @@ fn startup(application: &adw::Application) {
             return;
         }
     };
+    // Before anything is fetched: the desktop's proxies, and the language that
+    // sources answer in.
+    bridge.core().set_system_proxies(Some(proxy::desktop()));
+    bridge.core().set_language(i18n::language().tag());
     let thumbs = match Thumbs::start(bridge.core().clone(), cache_dir) {
         Ok(t) => t,
         Err(e) => {

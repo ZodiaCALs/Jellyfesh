@@ -46,6 +46,7 @@ pub fn page() -> gtk::Box {
         .build();
     community.add(&unofficial_switch());
     p.append(&community);
+    p.append(&crate::ui::proxy::proxy_group());
 
     let rebuild = {
         let installed = installed.downgrade();
@@ -1079,7 +1080,6 @@ fn render_step(flow: &Rc<Flow>, step: &AuthStep, id: u64) {
                 let url = url.clone();
                 let dialog = flow.dialog.clone();
                 move || {
-                    let launcher = gtk::UriLauncher::new(&url);
                     let parent = dialog
                         .upgrade()
                         .and_then(|d| d.root())
