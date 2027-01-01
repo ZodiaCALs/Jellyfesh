@@ -42,6 +42,7 @@ pub mod lyrics;
 pub mod lyricsbar;
 pub mod lyricslook;
 pub mod miniwindow;
+pub mod models;
 pub mod motion;
 pub mod names;
 pub mod nav;

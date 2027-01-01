@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: jellyfesh\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-01 19:43+0000\n"
+"POT-Creation-Date: 2027-01-01 20:05+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -38,7 +38,7 @@ msgstr ""
 msgid "Jellyfesh icon"
 msgstr ""
 
-#: src/ui/about.rs:165 src/ui/extensions.rs:722 src/ui/sources_ui.rs:282
+#: src/ui/about.rs:165 src/ui/extensions.rs:542 src/ui/sources_ui.rs:282
 #, no-c-format
 msgid "Version {version}"
 msgstr ""
@@ -120,7 +120,7 @@ msgstr ""
 msgid "Check for Updates Automatically"
 msgstr ""
 
-#: src/ui/about.rs:341 src/ui/extensions.rs:301 src/ui/pro.rs:371
+#: src/ui/about.rs:341 src/ui/extensions.rs:307 src/ui/pro.rs:371
 #, no-c-format
 msgid "Checking…"
 msgstr ""
@@ -289,45 +289,45 @@ msgstr ""
 msgid "This Device"
 msgstr ""
 
-#: src/ui/account.rs:303
+#: src/ui/account.rs:307
 #, no-c-format
 msgid "Sign in with the account you were given, or make one of your own."
 msgstr ""
 
-#: src/ui/account.rs:311
+#: src/ui/account.rs:315
 #, no-c-format
 msgid "Account Name"
 msgstr ""
 
-#: src/ui/account.rs:313
+#: src/ui/account.rs:317
 #, no-c-format
 msgid "3 to 64 letters, numbers and . _ - @ +, without spaces."
 msgstr ""
 
-#: src/ui/account.rs:315 src/ui/account.rs:951 src/ui/account.rs:953
+#: src/ui/account.rs:319 src/ui/account.rs:966 src/ui/account.rs:968
 #: src/ui/proxy.rs:104
 #, no-c-format
 msgid "Password"
 msgstr ""
 
-#: src/ui/account.rs:315
+#: src/ui/account.rs:319
 #, no-c-format
 msgid "At least 8 characters."
 msgstr ""
 
-#: src/ui/account.rs:317 src/ui/account.rs:461
+#: src/ui/account.rs:321 src/ui/account.rs:466
 #, no-c-format
 msgid ""
 "Your Jellyfesh Pro code belongs to the account from then on. Its devices go "
 "on as before."
 msgstr ""
 
-#: src/ui/account.rs:324 src/ui/account.rs:459 src/ui/pro.rs:296
+#: src/ui/account.rs:328 src/ui/account.rs:464 src/ui/pro.rs:296
 #, no-c-format
 msgid "Code"
 msgstr ""
 
-#: src/ui/account.rs:330
+#: src/ui/account.rs:334
 #, no-c-format
 msgid ""
 "Signing in tells the Jellyfesh Pro server this device’s system and model and "
@@ -337,141 +337,141 @@ msgid ""
 "Nothing about your music is sent."
 msgstr ""
 
-#: src/ui/account.rs:338
+#: src/ui/account.rs:342
 #, no-c-format
 msgid "Make an Account…"
 msgstr ""
 
-#: src/ui/account.rs:339
+#: src/ui/account.rs:343
 #, no-c-format
 msgid "Enter Code Instead…"
 msgstr ""
 
-#: src/ui/account.rs:340 src/ui/lyricslook.rs:825 src/ui/pages/mod.rs:155
+#: src/ui/account.rs:344 src/ui/lyricslook.rs:825 src/ui/pages/mod.rs:155
 #: src/ui/pages/mod.rs:158 src/ui/pages/mod.rs:159 src/ui/pluginguide.rs:185
 #: src/ui/shortcuts.rs:60
 #, no-c-format
 msgid "Back"
 msgstr ""
 
-#: src/ui/account.rs:446 src/ui/account.rs:478
+#: src/ui/account.rs:451 src/ui/account.rs:483
 #, no-c-format
 msgid "Make an Account"
 msgstr ""
 
-#: src/ui/account.rs:447
+#: src/ui/account.rs:452
 #, no-c-format
 msgid "Sign In to Jellyfesh Pro"
 msgstr ""
 
-#: src/ui/account.rs:464
+#: src/ui/account.rs:469
 #, no-c-format
 msgid "Code (Optional)"
 msgstr ""
 
-#: src/ui/account.rs:466
+#: src/ui/account.rs:471
 #, no-c-format
 msgid "Without a code, Pro turns on when the seller gives it to your account."
 msgstr ""
 
-#: src/ui/account.rs:474
+#: src/ui/account.rs:479
 #, no-c-format
 msgid "Making the Account…"
 msgstr ""
 
-#: src/ui/account.rs:480 src/ui/prosignin.rs:142
+#: src/ui/account.rs:485 src/ui/prosignin.rs:142
 #, no-c-format
 msgid "Signing In…"
 msgstr ""
 
-#: src/ui/account.rs:481 src/ui/sources_ui.rs:535 src/ui/sources_ui.rs:1153
+#: src/ui/account.rs:486 src/ui/sources_ui.rs:535 src/ui/sources_ui.rs:1153
 #, no-c-format
 msgid "Sign In"
 msgstr ""
 
-#: src/ui/account.rs:519
+#: src/ui/account.rs:524
 #, no-c-format
 msgid "Sign Out and Sign In Here"
 msgstr ""
 
-#: src/ui/account.rs:601 src/ui/pro.rs:396
+#: src/ui/account.rs:615 src/ui/pro.rs:396
 #, no-c-format
 msgid "Jellyfesh Pro is on."
 msgstr ""
 
-#: src/ui/account.rs:709
+#: src/ui/account.rs:716
 #, no-c-format
 msgid "Sign Out All Others"
 msgstr ""
 
-#: src/ui/account.rs:714 src/ui/account.rs:723
+#: src/ui/account.rs:721 src/ui/account.rs:730
 #, no-c-format
 msgid "Change Password"
 msgstr ""
 
-#: src/ui/account.rs:717
+#: src/ui/account.rs:724
 #, no-c-format
 msgid "Current Password"
 msgstr ""
 
-#: src/ui/account.rs:719
+#: src/ui/account.rs:726
 #, no-c-format
 msgid "New Password"
 msgstr ""
 
-#: src/ui/account.rs:729
+#: src/ui/account.rs:744
 #, no-c-format
 msgid "Add a Code…"
 msgstr ""
 
-#: src/ui/account.rs:730
+#: src/ui/account.rs:745
 #, no-c-format
 msgid "Delete Account…"
 msgstr ""
 
-#: src/ui/account.rs:746
+#: src/ui/account.rs:761
 #, no-c-format
 msgid "Your Account"
 msgstr ""
 
-#: src/ui/account.rs:855
+#: src/ui/account.rs:870
 #, no-c-format
 msgid "Devices ({count} of {limit})"
 msgstr ""
 
-#: src/ui/account.rs:858 src/ui/outputs.rs:105
+#: src/ui/account.rs:873 src/ui/outputs.rs:105
 #, no-c-format
 msgid "Devices"
 msgstr ""
 
-#: src/ui/account.rs:866 src/ui/account.rs:993 src/ui/extensions.rs:780
+#: src/ui/account.rs:881 src/ui/account.rs:1008 src/ui/extensions.rs:600
 #: src/ui/sources_ui.rs:226 src/ui/sources_ui.rs:342 src/ui/sources_ui.rs:451
 #, no-c-format
 msgid "Sign Out"
 msgstr ""
 
-#: src/ui/account.rs:929
+#: src/ui/account.rs:944
 #, no-c-format
 msgid "Your password is changed."
 msgstr ""
 
-#: src/ui/account.rs:943
+#: src/ui/account.rs:958
 #, no-c-format
 msgid "Delete the Account “{name}”?"
 msgstr ""
 
-#: src/ui/account.rs:945
+#: src/ui/account.rs:960
 #, no-c-format
 msgid ""
 "Its name, devices and history are deleted from the Jellyfesh Pro server, and "
 "its Pro ends. This can’t be undone."
 msgstr ""
 
-#: src/ui/account.rs:955 src/ui/account.rs:992 src/ui/actions.rs:164
+#: src/ui/account.rs:970 src/ui/account.rs:1007 src/ui/actions.rs:164
 #: src/ui/actions.rs:881 src/ui/actions.rs:968 src/ui/actions.rs:999
 #: src/ui/ailyrics.rs:31 src/ui/ailyrics.rs:55 src/ui/downloads_prefs.rs:205
-#: src/ui/downloadsheet.rs:180 src/ui/extensions.rs:507
-#: src/ui/extensions.rs:536 src/ui/gathering.rs:228 src/ui/importsheet.rs:71
+#: src/ui/downloadsheet.rs:180 src/ui/gathering.rs:228 src/ui/importsheet.rs:71
+#: src/ui/modelrows.rs:158 src/ui/modelrows.rs:250 src/ui/modelrows.rs:269
 #: src/ui/nowplaying/making.rs:70 src/ui/nowplaying/queue.rs:280
 #: src/ui/pages/downloads.rs:225 src/ui/pages/downloads.rs:341
 #: src/ui/pages/playlists.rs:164 src/ui/prefs.rs:1985 src/ui/pro.rs:332
@@ -481,17 +481,17 @@ msgstr ""
 msgid "Cancel"
 msgstr ""
 
-#: src/ui/account.rs:956
+#: src/ui/account.rs:971
 #, no-c-format
 msgid "Delete Account"
 msgstr ""
 
-#: src/ui/account.rs:987
+#: src/ui/account.rs:1002
 #, no-c-format
 msgid "Sign Out of “{name}”?"
 msgstr ""
 
-#: src/ui/account.rs:989
+#: src/ui/account.rs:1004
 #, no-c-format
 msgid ""
 "Pro features stop on this device until you sign in again. Your music stays."
@@ -584,9 +584,9 @@ msgstr ""
 msgid "Create Synced Lyrics"
 msgstr ""
 
-#: src/ui/actions.rs:361 src/ui/downloadsheet.rs:181 src/ui/extensions.rs:506
-#: src/ui/nowplaying/making.rs:145 src/ui/pages/sources.rs:128
-#: src/ui/sortsheet.rs:448
+#: src/ui/actions.rs:361 src/ui/downloadsheet.rs:181 src/ui/modelrows.rs:159
+#: src/ui/modelrows.rs:249 src/ui/nowplaying/making.rs:145
+#: src/ui/pages/sources.rs:128 src/ui/sortsheet.rs:448
 #, no-c-format
 msgid "Download"
 msgstr ""
@@ -732,7 +732,7 @@ msgstr ""
 msgid "You can make them again."
 msgstr ""
 
-#: src/ui/ailyrics.rs:56 src/ui/extensions.rs:537
+#: src/ui/ailyrics.rs:56 src/ui/modelrows.rs:270
 #, no-c-format
 msgid "Delete"
 msgstr ""
@@ -1363,133 +1363,103 @@ msgstr ""
 msgid "Enter Code…"
 msgstr ""
 
-#: src/ui/extensions.rs:303
+#: src/ui/extensions.rs:309
 #, no-c-format
 msgid "Check Again"
 msgstr ""
 
-#: src/ui/extensions.rs:317 src/ui/extensions.rs:364 src/ui/pro.rs:219
+#: src/ui/extensions.rs:323 src/ui/extensions.rs:370 src/ui/pro.rs:219
 #, no-c-format
 msgid "Sign In…"
 msgstr ""
 
-#: src/ui/extensions.rs:326
+#: src/ui/extensions.rs:332
 #, no-c-format
 msgid "Sign Out…"
 msgstr ""
 
-#: src/ui/extensions.rs:338
+#: src/ui/extensions.rs:344
 #, no-c-format
 msgid "Change Password…"
 msgstr ""
 
-#: src/ui/extensions.rs:340
+#: src/ui/extensions.rs:346
 #, no-c-format
 msgid "Your password was made for you. Choose your own."
 msgstr ""
 
-#: src/ui/extensions.rs:344
+#: src/ui/extensions.rs:350
 #, no-c-format
 msgid "Your Account…"
 msgstr ""
 
-#: src/ui/extensions.rs:358 src/ui/pro.rs:205
+#: src/ui/extensions.rs:364 src/ui/pro.rs:205
 #, no-c-format
 msgid "Sign In This Device…"
 msgstr ""
 
-#: src/ui/extensions.rs:375
+#: src/ui/extensions.rs:381
 #, no-c-format
 msgid "Remove Code…"
 msgstr ""
 
-#: src/ui/extensions.rs:447
-#, no-c-format
-msgid "Downloading… {percent}%"
-msgstr ""
-
-#: src/ui/extensions.rs:454
-#, no-c-format
-msgid "Ready"
-msgstr ""
-
-#: src/ui/extensions.rs:508
-#, no-c-format
-msgid "Delete…"
-msgstr ""
-
-#: src/ui/extensions.rs:533
-#, no-c-format
-msgid "Delete the {model} Model?"
-msgstr ""
-
-#: src/ui/extensions.rs:534
-#, no-c-format
-msgid "You can download it again."
-msgstr ""
-
-#: src/ui/extensions.rs:599 src/ui/pluginguide.rs:514 src/ui/sources_ui.rs:191
+#: src/ui/extensions.rs:427 src/ui/pluginguide.rs:514 src/ui/sources_ui.rs:191
 #, no-c-format
 msgid "Enabled"
 msgstr ""
 
-#: src/ui/extensions.rs:616 src/ui/sortsheet.rs:400
+#: src/ui/extensions.rs:444 src/ui/sortsheet.rs:400
 #, no-c-format
 msgid "Part of Jellyfesh Pro."
 msgstr ""
 
-#: src/ui/extensions.rs:618
+#: src/ui/extensions.rs:446
 #, no-c-format
 msgid "Learn More…"
 msgstr ""
 
-#: src/ui/extensions.rs:666 src/ui/extensions.rs:678
-#, no-c-format
-msgid "On-Device Models"
-msgstr ""
-
-#: src/ui/extensions.rs:686
+#: src/ui/extensions.rs:506
 #, no-c-format
 msgid "Clear Sorting Results"
 msgstr ""
 
-#: src/ui/extensions.rs:692
+#: src/ui/extensions.rs:512
 #, no-c-format
 msgid "Sorting Results Cleared"
 msgstr ""
 
-#: src/ui/extensions.rs:704
+#: src/ui/extensions.rs:524
 #, no-c-format
 msgid "Sending Audio"
 msgstr ""
 
-#: src/ui/extensions.rs:709
+#: src/ui/extensions.rs:529
 #, no-c-format
 msgid "Stop Allowing"
 msgstr ""
 
-#: src/ui/extensions.rs:729 src/ui/lyricslook.rs:785
+#: src/ui/extensions.rs:549 src/ui/lyricslook.rs:785
 #, no-c-format
 msgid "Reset to Defaults"
 msgstr ""
 
-#: src/ui/extensions.rs:750 src/ui/extensions.rs:751 src/ui/sources_ui.rs:289
+#: src/ui/extensions.rs:570 src/ui/extensions.rs:571 src/ui/sources_ui.rs:289
 #: src/ui/sources_ui.rs:290
 #, no-c-format
 msgid "Uninstall…"
 msgstr ""
 
-#: src/ui/extensions.rs:772 src/ui/sources_ui.rs:217
+#: src/ui/extensions.rs:592 src/ui/sources_ui.rs:217
 #, no-c-format
 msgid "Account"
 msgstr ""
 
-#: src/ui/extensions.rs:775
+#: src/ui/extensions.rs:595
 #, no-c-format
 msgid "API Key Added"
 msgstr ""
 
-#: src/ui/extensions.rs:777 src/ui/pages/sources.rs:42 src/ui/sources_ui.rs:543
+#: src/ui/extensions.rs:597 src/ui/pages/sources.rs:42 src/ui/sources_ui.rs:543
 #, no-c-format
 msgid "Signed in as {account}"
 msgstr ""
@@ -2004,6 +1974,142 @@ msgstr ""
 #: src/ui/miniwindow.rs:982 src/ui/prefs.rs:1251
 #, no-c-format
 msgid "Hide at the Screen’s Edge"
+msgstr ""
+
+#: src/ui/modelrows.rs:32
+#, no-c-format
+msgid "The quickest. It misses many words."
+msgstr ""
+
+#: src/ui/modelrows.rs:33
+#, no-c-format
+msgid "Quick, for a phone or an older computer."
+msgstr ""
+
+#: src/ui/modelrows.rs:34
+#, no-c-format
+msgid "As quick as Base, and better at songs in English."
+msgstr ""
+
+#: src/ui/modelrows.rs:35
+#, no-c-format
+msgid "More exact than Base, and light enough for a phone."
+msgstr ""
+
+#: src/ui/modelrows.rs:36
+#, no-c-format
+msgid "A good balance of speed and exactness."
+msgstr ""
+
+#: src/ui/modelrows.rs:37
+#, no-c-format
+msgid "More exact than Small, and slower."
+msgstr ""
+
+#: src/ui/modelrows.rs:38
+#, no-c-format
+msgid "Nearly as exact as Large, and quicker."
+msgstr ""
+
+#: src/ui/modelrows.rs:39
+#, no-c-format
+msgid "Large Turbo Compact at full precision, in twice the memory."
+msgstr ""
+
+#: src/ui/modelrows.rs:40
+#, no-c-format
+msgid "Nearly as exact as Large, in half the memory. Slow."
+msgstr ""
+
+#: src/ui/modelrows.rs:41
+#, no-c-format
+msgid "The most exact, and the slowest."
+msgstr ""
+
+#: src/ui/modelrows.rs:42
+#, no-c-format
+msgid "Small and quick, for moods and guessed styles."
+msgstr ""
+
+#: src/ui/modelrows.rs:56
+#, no-c-format
+msgid "{language} only · needs {memory} of memory"
+msgstr ""
+
+#: src/ui/modelrows.rs:61
+#, no-c-format
+msgid "{count} languages · needs {memory} of memory"
+msgstr ""
+
+#: src/ui/modelrows.rs:149
+#, no-c-format
+msgid "{size}. {current} is used until it is ready."
+msgstr ""
+
+#: src/ui/modelrows.rs:152
+#, no-c-format
+msgid "{size}, downloaded once."
+msgstr ""
+
+#: src/ui/modelrows.rs:155
+#, no-c-format
+msgid "Download the {model} Model?"
+msgstr ""
+
+#: src/ui/modelrows.rs:170
+#, no-c-format
+msgid "Larger models recognise singing better and take longer."
+msgstr ""
+
+#: src/ui/modelrows.rs:171
+#, no-c-format
+msgid ""
+"The text model reads titles and lyrics, for Mood and for guessed styles."
+msgstr ""
+
+#: src/ui/modelrows.rs:173
+#, no-c-format
+msgid "On-Device Models"
+msgstr ""
+
+#: src/ui/modelrows.rs:194
+#, no-c-format
+msgid "Recommended for this device"
+msgstr ""
+
+#: src/ui/modelrows.rs:251
+#, no-c-format
+msgid "Delete…"
+msgstr ""
+
+#: src/ui/modelrows.rs:266
+#, no-c-format
+msgid "Delete the {model} Model?"
+msgstr ""
+
+#: src/ui/modelrows.rs:267
+#, no-c-format
+msgid "You can download it again."
+msgstr ""
+
+#: src/ui/modelrows.rs:308
+#, no-c-format
+msgid "Downloading… {percent}%"
+msgstr ""
+
+#: src/ui/modelrows.rs:311
+#, no-c-format
+msgid "Ready"
+msgstr ""
+
+#: src/ui/modelrows.rs:314
+#, no-c-format
+msgid "Stopped at {percent}%"
+msgstr ""
+
+#: src/ui/modelrows.rs:317
+#, no-c-format
+msgid "Used when it is ready"
 msgstr ""
 
 #: src/ui/navigation.rs:29 src/ui/prefs.rs:681 src/ui/shortcuts.rs:49

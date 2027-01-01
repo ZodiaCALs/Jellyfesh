@@ -29,6 +29,7 @@ mod lyricslook;
 mod miniedge;
 mod miniplayer;
 mod miniwindow;
+mod modelrows;
 mod models;
 mod mpris;
 mod navigation;

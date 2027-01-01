@@ -28,6 +28,7 @@ src/ui/miniedge.rs
 src/ui/miniplayer.rs
 src/ui/miniwindow.rs
 src/ui/mod.rs
+src/ui/modelrows.rs
 src/ui/models.rs
 src/ui/mpris.rs
 src/ui/navigation.rs

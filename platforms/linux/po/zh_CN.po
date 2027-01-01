@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: jellyfesh\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-01 19:43+0000\n"
+"POT-Creation-Date: 2027-01-01 20:05+0000\n"
 "PO-Revision-Date: 2026-11-08 12:00+0000\n"
 "Last-Translator: the Jellyfesh authors\n"
 "Language-Team: Chinese (simplified)\n"
@@ -35,7 +35,7 @@ msgstr "退出"
 msgid "Jellyfesh icon"
 msgstr "Jellyfesh 图标"
 
-#: src/ui/about.rs:165 src/ui/extensions.rs:722 src/ui/sources_ui.rs:282
+#: src/ui/about.rs:165 src/ui/extensions.rs:542 src/ui/sources_ui.rs:282
 #, no-c-format
 msgid "Version {version}"
 msgstr "版本 {version}"
@@ -118,7 +118,7 @@ msgstr "查看版本"
 msgid "Check for Updates Automatically"
 msgstr "自动检查更新"
 
-#: src/ui/about.rs:341 src/ui/extensions.rs:301 src/ui/pro.rs:371
+#: src/ui/about.rs:341 src/ui/extensions.rs:307 src/ui/pro.rs:371
 #, no-c-format
 msgid "Checking…"
 msgstr "正在检查…"
@@ -193,7 +193,8 @@ msgstr "此账号的 Pro 可使用至 {date}。"
 msgid ""
 "This name can’t be used. Use 3 to 64 letters, numbers and . _ - @ +, without "
 "spaces."
-msgstr "不能使用这个名称。请使用 3 至 64 个字母、文字、数字或 . _ - @ +，不含空格。"
+msgstr ""
+"不能使用这个名称。请使用 3 至 64 个字母、文字、数字或 . _ - @ +，不含空格。"
 
 #: src/ui/account.rs:92
 #, no-c-format
@@ -286,45 +287,45 @@ msgstr "Jellyfesh {version} · 上次使用：{time}"
 msgid "This Device"
 msgstr "此设备"
 
-#: src/ui/account.rs:303
+#: src/ui/account.rs:307
 #, no-c-format
 msgid "Sign in with the account you were given, or make one of your own."
 msgstr "用你拿到的账号登录，或创建自己的账号。"
 
-#: src/ui/account.rs:311
+#: src/ui/account.rs:315
 #, no-c-format
 msgid "Account Name"
 msgstr "账号名"
 
-#: src/ui/account.rs:313
+#: src/ui/account.rs:317
 #, no-c-format
 msgid "3 to 64 letters, numbers and . _ - @ +, without spaces."
 msgstr "3 至 64 个字母、文字、数字或 . _ - @ +，不含空格。"
 
-#: src/ui/account.rs:315 src/ui/account.rs:951 src/ui/account.rs:953
+#: src/ui/account.rs:319 src/ui/account.rs:966 src/ui/account.rs:968
 #: src/ui/proxy.rs:104
 #, no-c-format
 msgid "Password"
 msgstr "密码"
 
-#: src/ui/account.rs:315
+#: src/ui/account.rs:319
 #, no-c-format
 msgid "At least 8 characters."
 msgstr "至少 8 个字符。"
 
-#: src/ui/account.rs:317 src/ui/account.rs:461
+#: src/ui/account.rs:321 src/ui/account.rs:466
 #, no-c-format
 msgid ""
 "Your Jellyfesh Pro code belongs to the account from then on. Its devices go "
 "on as before."
 msgstr "你的 Jellyfesh Pro 激活码此后归此账号所有。已在使用它的设备照常使用。"
 
-#: src/ui/account.rs:324 src/ui/account.rs:459 src/ui/pro.rs:296
+#: src/ui/account.rs:328 src/ui/account.rs:464 src/ui/pro.rs:296
 #, no-c-format
 msgid "Code"
 msgstr "激活码"
 
-#: src/ui/account.rs:330
+#: src/ui/account.rs:334
 #, no-c-format
 msgid ""
 "Signing in tells the Jellyfesh Pro server this device’s system and model and "
@@ -332,143 +333,149 @@ msgid ""
 "suggests, and keeps them with the times of the first sign-in and the last "
 "check. Your password stays on this device: only a key made from it is sent. "
 "Nothing about your music is sent."
-msgstr "登录时，Jellyfesh Pro 服务器会收到此设备的系统和型号以及 Jellyfesh 版本。服务器能看到 IP 地址及其对应的大致位置，并连同首次登录和最后一次检查的时间一起保存。你的密码不会离开此设备：只会发送由它生成的密钥。不会发送任何关于你的音乐的信息。"
+msgstr ""
+"登录时，Jellyfesh Pro 服务器会收到此设备的系统和型号以及 Jellyfesh 版本。服务"
+"器能看到 IP 地址及其对应的大致位置，并连同首次登录和最后一次检查的时间一起保"
+"存。你的密码不会离开此设备：只会发送由它生成的密钥。不会发送任何关于你的音乐"
+"的信息。"
 
-#: src/ui/account.rs:338
+#: src/ui/account.rs:342
 #, no-c-format
 msgid "Make an Account…"
 msgstr "创建账号…"
 
-#: src/ui/account.rs:339
+#: src/ui/account.rs:343
 #, no-c-format
 msgid "Enter Code Instead…"
 msgstr "改为输入激活码…"
 
-#: src/ui/account.rs:340 src/ui/lyricslook.rs:825 src/ui/pages/mod.rs:155
+#: src/ui/account.rs:344 src/ui/lyricslook.rs:825 src/ui/pages/mod.rs:155
 #: src/ui/pages/mod.rs:158 src/ui/pages/mod.rs:159 src/ui/pluginguide.rs:185
 #: src/ui/shortcuts.rs:60
 #, no-c-format
 msgid "Back"
 msgstr "返回"
 
-#: src/ui/account.rs:446 src/ui/account.rs:478
+#: src/ui/account.rs:451 src/ui/account.rs:483
 #, no-c-format
 msgid "Make an Account"
 msgstr "创建账号"
 
-#: src/ui/account.rs:447
+#: src/ui/account.rs:452
 #, no-c-format
 msgid "Sign In to Jellyfesh Pro"
 msgstr "登录 Jellyfesh Pro"
 
-#: src/ui/account.rs:464
+#: src/ui/account.rs:469
 #, no-c-format
 msgid "Code (Optional)"
 msgstr "激活码（可选）"
 
-#: src/ui/account.rs:466
+#: src/ui/account.rs:471
 #, no-c-format
 msgid "Without a code, Pro turns on when the seller gives it to your account."
 msgstr "没有激活码时，Pro 会在卖家为你的账号开通后开启。"
 
-#: src/ui/account.rs:474
+#: src/ui/account.rs:479
 #, no-c-format
 msgid "Making the Account…"
 msgstr "正在创建账号…"
 
-#: src/ui/account.rs:480 src/ui/prosignin.rs:142
+#: src/ui/account.rs:485 src/ui/prosignin.rs:142
 #, no-c-format
 msgid "Signing In…"
 msgstr "正在登录…"
 
-#: src/ui/account.rs:481 src/ui/sources_ui.rs:535 src/ui/sources_ui.rs:1153
+#: src/ui/account.rs:486 src/ui/sources_ui.rs:535 src/ui/sources_ui.rs:1153
 #, no-c-format
 msgid "Sign In"
 msgstr "登录"
 
-#: src/ui/account.rs:519
+#: src/ui/account.rs:524
 #, no-c-format
 msgid "Sign Out and Sign In Here"
 msgstr "退出该设备并在此登录"
 
-#: src/ui/account.rs:601 src/ui/pro.rs:396
+#: src/ui/account.rs:615 src/ui/pro.rs:396
 #, no-c-format
 msgid "Jellyfesh Pro is on."
 msgstr "Jellyfesh Pro 已开启。"
 
-#: src/ui/account.rs:709
+#: src/ui/account.rs:716
 #, no-c-format
 msgid "Sign Out All Others"
 msgstr "将其他设备全部退出登录"
 
-#: src/ui/account.rs:714 src/ui/account.rs:723
+#: src/ui/account.rs:721 src/ui/account.rs:730
 #, no-c-format
 msgid "Change Password"
 msgstr "更改密码"
 
-#: src/ui/account.rs:717
+#: src/ui/account.rs:724
 #, no-c-format
 msgid "Current Password"
 msgstr "当前密码"
 
-#: src/ui/account.rs:719
+#: src/ui/account.rs:726
 #, no-c-format
 msgid "New Password"
 msgstr "新密码"
 
-#: src/ui/account.rs:729
+#: src/ui/account.rs:744
 #, no-c-format
 msgid "Add a Code…"
 msgstr "添加激活码…"
 
-#: src/ui/account.rs:730
+#: src/ui/account.rs:745
 #, no-c-format
 msgid "Delete Account…"
 msgstr "删除账号…"
 
-#: src/ui/account.rs:746
+#: src/ui/account.rs:761
 #, no-c-format
 msgid "Your Account"
 msgstr "你的账号"
 
-#: src/ui/account.rs:855
+#: src/ui/account.rs:870
 #, no-c-format
 msgid "Devices ({count} of {limit})"
 msgstr "设备（{count}/{limit}）"
 
-#: src/ui/account.rs:858 src/ui/outputs.rs:105
+#: src/ui/account.rs:873 src/ui/outputs.rs:105
 #, no-c-format
 msgid "Devices"
 msgstr "设备"
 
-#: src/ui/account.rs:866 src/ui/account.rs:993 src/ui/extensions.rs:780
+#: src/ui/account.rs:881 src/ui/account.rs:1008 src/ui/extensions.rs:600
 #: src/ui/sources_ui.rs:226 src/ui/sources_ui.rs:342 src/ui/sources_ui.rs:451
 #, no-c-format
 msgid "Sign Out"
 msgstr "退出登录"
 
-#: src/ui/account.rs:929
+#: src/ui/account.rs:944
 #, no-c-format
 msgid "Your password is changed."
 msgstr "密码已更改。"
 
-#: src/ui/account.rs:943
+#: src/ui/account.rs:958
 #, no-c-format
 msgid "Delete the Account “{name}”?"
 msgstr "要删除账号“{name}”吗？"
 
-#: src/ui/account.rs:945
+#: src/ui/account.rs:960
 #, no-c-format
 msgid ""
 "Its name, devices and history are deleted from the Jellyfesh Pro server, and "
 "its Pro ends. This can’t be undone."
-msgstr "它的名称、设备和历史记录会从 Jellyfesh Pro 服务器上删除，Pro 也随之结束。此操作无法撤销。"
+msgstr ""
+"它的名称、设备和历史记录会从 Jellyfesh Pro 服务器上删除，Pro 也随之结束。此操"
+"作无法撤销。"
 
-#: src/ui/account.rs:955 src/ui/account.rs:992 src/ui/actions.rs:164
+#: src/ui/account.rs:970 src/ui/account.rs:1007 src/ui/actions.rs:164
 #: src/ui/actions.rs:881 src/ui/actions.rs:968 src/ui/actions.rs:999
 #: src/ui/ailyrics.rs:31 src/ui/ailyrics.rs:55 src/ui/downloads_prefs.rs:205
-#: src/ui/downloadsheet.rs:180 src/ui/extensions.rs:507
-#: src/ui/extensions.rs:536 src/ui/gathering.rs:228 src/ui/importsheet.rs:71
+#: src/ui/downloadsheet.rs:180 src/ui/gathering.rs:228 src/ui/importsheet.rs:71
+#: src/ui/modelrows.rs:158 src/ui/modelrows.rs:250 src/ui/modelrows.rs:269
 #: src/ui/nowplaying/making.rs:70 src/ui/nowplaying/queue.rs:280
 #: src/ui/pages/downloads.rs:225 src/ui/pages/downloads.rs:341
 #: src/ui/pages/playlists.rs:164 src/ui/prefs.rs:1985 src/ui/pro.rs:332
@@ -478,17 +485,17 @@ msgstr "它的名称、设备和历史记录会从 Jellyfesh Pro 服务器上删
 msgid "Cancel"
 msgstr "取消"
 
-#: src/ui/account.rs:956
+#: src/ui/account.rs:971
 #, no-c-format
 msgid "Delete Account"
 msgstr "删除账号"
 
-#: src/ui/account.rs:987
+#: src/ui/account.rs:1002
 #, no-c-format
 msgid "Sign Out of “{name}”?"
 msgstr "要从“{name}”退出登录吗？"
 
-#: src/ui/account.rs:989
+#: src/ui/account.rs:1004
 #, no-c-format
 msgid ""
 "Pro features stop on this device until you sign in again. Your music stays."
@@ -581,9 +588,9 @@ msgstr "前往艺人"
 msgid "Create Synced Lyrics"
 msgstr "生成同步歌词"
 
-#: src/ui/actions.rs:361 src/ui/downloadsheet.rs:181 src/ui/extensions.rs:506
-#: src/ui/nowplaying/making.rs:145 src/ui/pages/sources.rs:128
-#: src/ui/sortsheet.rs:448
+#: src/ui/actions.rs:361 src/ui/downloadsheet.rs:181 src/ui/modelrows.rs:159
+#: src/ui/modelrows.rs:249 src/ui/nowplaying/making.rs:145
+#: src/ui/pages/sources.rs:128 src/ui/sortsheet.rs:448
 #, no-c-format
 msgid "Download"
 msgstr "下载"
@@ -730,7 +737,7 @@ msgstr "要删除这些歌词吗？"
 msgid "You can make them again."
 msgstr "你可以重新生成。"
 
-#: src/ui/ailyrics.rs:56 src/ui/extensions.rs:537
+#: src/ui/ailyrics.rs:56 src/ui/modelrows.rs:270
 #, no-c-format
 msgid "Delete"
 msgstr "删除"
@@ -1364,133 +1371,103 @@ msgstr "从 .jfpkg 文件安装扩展。"
 msgid "Enter Code…"
 msgstr "输入激活码…"
 
-#: src/ui/extensions.rs:303
+#: src/ui/extensions.rs:309
 #, no-c-format
 msgid "Check Again"
 msgstr "重新检查"
 
-#: src/ui/extensions.rs:317 src/ui/extensions.rs:364 src/ui/pro.rs:219
+#: src/ui/extensions.rs:323 src/ui/extensions.rs:370 src/ui/pro.rs:219
 #, no-c-format
 msgid "Sign In…"
 msgstr "登录…"
 
-#: src/ui/extensions.rs:326
+#: src/ui/extensions.rs:332
 #, no-c-format
 msgid "Sign Out…"
 msgstr "退出登录…"
 
-#: src/ui/extensions.rs:338
+#: src/ui/extensions.rs:344
 #, no-c-format
 msgid "Change Password…"
 msgstr "更改密码…"
 
-#: src/ui/extensions.rs:340
+#: src/ui/extensions.rs:346
 #, no-c-format
 msgid "Your password was made for you. Choose your own."
 msgstr "你的密码是别人为你创建的。请改成自己的密码。"
 
-#: src/ui/extensions.rs:344
+#: src/ui/extensions.rs:350
 #, no-c-format
 msgid "Your Account…"
 msgstr "你的账号…"
 
-#: src/ui/extensions.rs:358 src/ui/pro.rs:205
+#: src/ui/extensions.rs:364 src/ui/pro.rs:205
 #, no-c-format
 msgid "Sign In This Device…"
 msgstr "在此设备上登录…"
 
-#: src/ui/extensions.rs:375
+#: src/ui/extensions.rs:381
 #, no-c-format
 msgid "Remove Code…"
 msgstr "移除激活码…"
 
-#: src/ui/extensions.rs:447
-#, no-c-format
-msgid "Downloading… {percent}%"
-msgstr "正在下载… {percent}%"
-
-#: src/ui/extensions.rs:454
-#, no-c-format
-msgid "Ready"
-msgstr "已就绪"
-
-#: src/ui/extensions.rs:508
-#, no-c-format
-msgid "Delete…"
-msgstr "删除…"
-
-#: src/ui/extensions.rs:533
-#, no-c-format
-msgid "Delete the {model} Model?"
-msgstr "要删除 {model} 模型吗？"
-
-#: src/ui/extensions.rs:534
-#, no-c-format
-msgid "You can download it again."
-msgstr "你可以重新下载。"
-
-#: src/ui/extensions.rs:599 src/ui/pluginguide.rs:514 src/ui/sources_ui.rs:191
+#: src/ui/extensions.rs:427 src/ui/pluginguide.rs:514 src/ui/sources_ui.rs:191
 #, no-c-format
 msgid "Enabled"
 msgstr "已启用"
 
-#: src/ui/extensions.rs:616 src/ui/sortsheet.rs:400
+#: src/ui/extensions.rs:444 src/ui/sortsheet.rs:400
 #, no-c-format
 msgid "Part of Jellyfesh Pro."
 msgstr "Jellyfesh Pro 的一部分。"
 
-#: src/ui/extensions.rs:618
+#: src/ui/extensions.rs:446
 #, no-c-format
 msgid "Learn More…"
 msgstr "了解更多…"
 
-#: src/ui/extensions.rs:666 src/ui/extensions.rs:678
-#, no-c-format
-msgid "On-Device Models"
-msgstr "设备上的模型"
-
-#: src/ui/extensions.rs:686
+#: src/ui/extensions.rs:506
 #, no-c-format
 msgid "Clear Sorting Results"
 msgstr "清除分类结果"
 
-#: src/ui/extensions.rs:692
+#: src/ui/extensions.rs:512
 #, no-c-format
 msgid "Sorting Results Cleared"
 msgstr "已清除分类结果"
 
-#: src/ui/extensions.rs:704
+#: src/ui/extensions.rs:524
 #, no-c-format
 msgid "Sending Audio"
 msgstr "发送音频"
 
-#: src/ui/extensions.rs:709
+#: src/ui/extensions.rs:529
 #, no-c-format
 msgid "Stop Allowing"
 msgstr "停止允许"
 
-#: src/ui/extensions.rs:729 src/ui/lyricslook.rs:785
+#: src/ui/extensions.rs:549 src/ui/lyricslook.rs:785
 #, no-c-format
 msgid "Reset to Defaults"
 msgstr "恢复默认设置"
 
-#: src/ui/extensions.rs:750 src/ui/extensions.rs:751 src/ui/sources_ui.rs:289
+#: src/ui/extensions.rs:570 src/ui/extensions.rs:571 src/ui/sources_ui.rs:289
 #: src/ui/sources_ui.rs:290
 #, no-c-format
 msgid "Uninstall…"
 msgstr "卸载…"
 
-#: src/ui/extensions.rs:772 src/ui/sources_ui.rs:217
+#: src/ui/extensions.rs:592 src/ui/sources_ui.rs:217
 #, no-c-format
 msgid "Account"
 msgstr "账号"
 
-#: src/ui/extensions.rs:775
+#: src/ui/extensions.rs:595
 #, no-c-format
 msgid "API Key Added"
 msgstr "已添加 API 密钥"
 
-#: src/ui/extensions.rs:777 src/ui/pages/sources.rs:42 src/ui/sources_ui.rs:543
+#: src/ui/extensions.rs:597 src/ui/pages/sources.rs:42 src/ui/sources_ui.rs:543
 #, no-c-format
 msgid "Signed in as {account}"
 msgstr "已登录为 {account}"
@@ -2001,6 +1978,142 @@ msgstr "显示歌词行"
 #, no-c-format
 msgid "Hide at the Screen’s Edge"
 msgstr "在屏幕边缘隐藏"
+
+#: src/ui/modelrows.rs:32
+#, no-c-format
+msgid "The quickest. It misses many words."
+msgstr "速度最快，但会漏掉很多词。"
+
+#: src/ui/modelrows.rs:33
+#, no-c-format
+msgid "Quick, for a phone or an older computer."
+msgstr "速度快，适合手机或较旧的电脑。"
+
+#: src/ui/modelrows.rs:34
+#, no-c-format
+msgid "As quick as Base, and better at songs in English."
+msgstr "与 Base 一样快，对英语歌曲更准确。"
+
+#: src/ui/modelrows.rs:35
+#, no-c-format
+msgid "More exact than Base, and light enough for a phone."
+msgstr "比 Base 更准确，体积小，手机也能用。"
+
+#: src/ui/modelrows.rs:36
+#, no-c-format
+msgid "A good balance of speed and exactness."
+msgstr "速度与准确度兼顾。"
+
+#: src/ui/modelrows.rs:37
+#, no-c-format
+msgid "More exact than Small, and slower."
+msgstr "比 Small 更准确，也更慢。"
+
+#: src/ui/modelrows.rs:38
+#, no-c-format
+msgid "Nearly as exact as Large, and quicker."
+msgstr "准确度接近 Large，速度更快。"
+
+#: src/ui/modelrows.rs:39
+#, no-c-format
+msgid "Large Turbo Compact at full precision, in twice the memory."
+msgstr "Large Turbo Compact 的完整精度版，内存占用为两倍。"
+
+#: src/ui/modelrows.rs:40
+#, no-c-format
+msgid "Nearly as exact as Large, in half the memory. Slow."
+msgstr "准确度接近 Large，内存减半。速度慢。"
+
+#: src/ui/modelrows.rs:41
+#, no-c-format
+msgid "The most exact, and the slowest."
+msgstr "最准确，也最慢。"
+
+#: src/ui/modelrows.rs:42
+#, no-c-format
+msgid "Small and quick, for moods and guessed styles."
+msgstr "小而快，用于情绪分组和推测风格。"
+
+#: src/ui/modelrows.rs:56
+#, no-c-format
+msgid "{language} only · needs {memory} of memory"
+msgstr "仅{language} · 需要 {memory} 内存"
+
+#: src/ui/modelrows.rs:61
+#, no-c-format
+msgid "{count} languages · needs {memory} of memory"
+msgstr "{count} 种语言 · 需要 {memory} 内存"
+
+#: src/ui/modelrows.rs:149
+#, no-c-format
+msgid "{size}. {current} is used until it is ready."
+msgstr "{size}。在它就绪之前使用 {current}。"
+
+#: src/ui/modelrows.rs:152
+#, no-c-format
+msgid "{size}, downloaded once."
+msgstr "{size}，只需下载一次。"
+
+#: src/ui/modelrows.rs:155
+#, no-c-format
+msgid "Download the {model} Model?"
+msgstr "要下载 {model} 模型吗？"
+
+#: src/ui/modelrows.rs:170
+#, no-c-format
+msgid "Larger models recognise singing better and take longer."
+msgstr "模型越大，识别歌声越准确，耗时也越长。"
+
+#: src/ui/modelrows.rs:171
+#, no-c-format
+msgid ""
+"The text model reads titles and lyrics, for Mood and for guessed styles."
+msgstr "文本模型读取标题和歌词，用于情绪分组和推测风格。"
+
+#: src/ui/modelrows.rs:173
+#, no-c-format
+msgid "On-Device Models"
+msgstr "设备上的模型"
+
+#: src/ui/modelrows.rs:194
+#, no-c-format
+msgid "Recommended for this device"
+msgstr "推荐用于此设备"
+
+#: src/ui/modelrows.rs:251
+#, no-c-format
+msgid "Delete…"
+msgstr "删除…"
+
+#: src/ui/modelrows.rs:266
+#, no-c-format
+msgid "Delete the {model} Model?"
+msgstr "要删除 {model} 模型吗？"
+
+#: src/ui/modelrows.rs:267
+#, no-c-format
+msgid "You can download it again."
+msgstr "你可以重新下载。"
+
+#: src/ui/modelrows.rs:308
+#, no-c-format
+msgid "Downloading… {percent}%"
+msgstr "正在下载… {percent}%"
+
+#: src/ui/modelrows.rs:311
+#, no-c-format
+msgid "Ready"
+msgstr "已就绪"
+
+#: src/ui/modelrows.rs:314
+#, no-c-format
+msgid "Stopped at {percent}%"
+msgstr "已停在 {percent}%"
+
+#: src/ui/modelrows.rs:317
+#, no-c-format
+msgid "Used when it is ready"
+msgstr "就绪后使用"
 
 #: src/ui/navigation.rs:29 src/ui/prefs.rs:681 src/ui/shortcuts.rs:49
 msgctxt "sidebar"
@@ -4701,7 +4814,9 @@ msgstr "隐私"
 msgid ""
 "No account needed, no analytics, no tracking: your library, settings and "
 "sign-ins stay on this device."
-msgstr "不需要账号，没有统计分析，也没有追踪：你的资料库、设置和登录信息都保存在此设备上。"
+msgstr ""
+"不需要账号，没有统计分析，也没有追踪：你的资料库、设置和登录信息都保存在此设"
+"备上。"
 
 #: src/ui/welcome.rs:128
 #, no-c-format
@@ -4720,7 +4835,9 @@ msgid ""
 "If you sign in to Jellyfesh Pro or enter a code, the Jellyfesh Pro server "
 "keeps this device’s details and your IP address to enforce the device limit. "
 "Without either, nothing is sent to it."
-msgstr "如果你登录 Jellyfesh Pro 或输入激活码，Jellyfesh Pro 服务器会保存此设备的信息和你的 IP 地址，以执行设备上限。若都不使用，则不会向它发送任何内容。"
+msgstr ""
+"如果你登录 Jellyfesh Pro 或输入激活码，Jellyfesh Pro 服务器会保存此设备的信息"
+"和你的 IP 地址，以执行设备上限。若都不使用，则不会向它发送任何内容。"
 
 #: src/ui/widgets/preview.rs:309
 #, no-c-format

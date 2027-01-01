@@ -20,18 +20,18 @@ use std::rc::Rc;
 
 use adw::prelude::*;
 use gtk::glib;
-use jf_core::{
-    AuthMethod, Command, PluginBadge, PluginKind, PluginSummary, SpeechModelStatus, TextModelStatus,
-};
+use jf_core::{AuthMethod, Command, PluginBadge, PluginKind, PluginSummary};
 
 use crate::logic::account as account_words;
 use crate::logic::format;
+use crate::logic::models::Kind;
 use crate::logic::plugins::extension_order;
 use crate::logic::pro::{self as pro_words, Status};
 use crate::logic::trial;
 use crate::ui::account as account_sheets;
 use crate::ui::fields;
 use crate::ui::i18n::{tr, trf};
+use crate::ui::modelrows::Models;
 use crate::ui::pro;
 use crate::ui::sources_ui;
 use crate::ui::state::{Change, app, spawn};
@@ -100,7 +100,7 @@ pub fn page() -> gtk::Box {
     // The row that says there are none.
     let nothing: RefCell<Option<adw::ActionRow>> = RefCell::new(None);
     let open: Rc<RefCell<HashSet<String>>> = Rc::new(RefCell::new(HashSet::new()));
-    let models: Rc<RefCell<Vec<ModelRow>>> = Rc::new(RefCell::new(Vec::new()));
+    let models: Rc<RefCell<Vec<Rc<Models>>>> = Rc::new(RefCell::new(Vec::new()));
     let built = Rc::new(RefCell::new(String::new()));
     // Set by Reset to Defaults: the next settings from the core rebuild the
     // rows, whose fields all change.
@@ -122,7 +122,7 @@ pub fn page() -> gtk::Box {
             plugins.sort_by_key(extension_order);
             let now = shape(&plugins);
             if !force.replace(false) && *built.borrow() == now {
-                update_models(&models.borrow());
+                models.borrow().iter().for_each(|list| list.follow());
                 return;
             }
             *built.borrow_mut() = now;
@@ -151,12 +151,12 @@ pub fn page() -> gtk::Box {
                 open.borrow_mut().insert(id);
             }
             for plugin in &plugins {
-                let (row, model_rows) = extension_row(plugin, force.clone());
+                let (row, its_models) = extension_row(plugin, force.clone());
                 row.set_widget_name(&plugin.id);
                 row.set_expanded(open.borrow().contains(&plugin.id));
                 group.add(&row);
                 rows.borrow_mut().push(row);
-                models.borrow_mut().extend(model_rows);
+                models.borrow_mut().extend(its_models);
             }
         })
     };
@@ -390,182 +390,6 @@ fn code_rows(state: &jf_core::ProSnapshot, status: &Status, sign_in: bool) -> Ve
     vec![status_row(&pro::status_text(status), &under, &buttons)]
 }
 
-/// Where an on-device model is: AI Lyrics' speech models and AI Sorting's
-/// text models alike.
-enum Shown {
-    NotDownloaded,
-    Downloading { fraction: f32 },
-    Ready,
-    Failed { message: String },
-}
-
-impl From<&SpeechModelStatus> for Shown {
-    fn from(s: &SpeechModelStatus) -> Shown {
-        match s {
-            SpeechModelStatus::NotDownloaded => Shown::NotDownloaded,
-            SpeechModelStatus::Downloading { fraction } => Shown::Downloading { fraction: *fraction },
-            SpeechModelStatus::Ready => Shown::Ready,
-            SpeechModelStatus::Failed { message } => Shown::Failed {
-                message: message.clone(),
-            },
-        }
-    }
-}
-
-impl From<&TextModelStatus> for Shown {
-    fn from(s: &TextModelStatus) -> Shown {
-        match s {
-            TextModelStatus::NotDownloaded => Shown::NotDownloaded,
-            TextModelStatus::Downloading { fraction } => Shown::Downloading { fraction: *fraction },
-            TextModelStatus::Ready => Shown::Ready,
-            TextModelStatus::Failed { message } => Shown::Failed {
-                message: message.clone(),
-            },
-        }
-    }
-}
-
-/// A speech model (AI Lyrics) or a text model (AI Sorting).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Model {
-    Speech,
-    Text,
-}
-
-/// An on-device model's row, kept to follow its download.
-struct ModelRow {
-    id: String,
-    model: Model,
-    status: gtk::Label,
-    download: gtk::Button,
-    cancel: gtk::Button,
-    delete: gtk::Button,
-}
-
-impl ModelRow {
-    fn show(&self, state: &Shown) {
-        let (text, download, cancel, delete) = match state {
-            Shown::NotDownloaded => (String::new(), true, false, false),
-            Shown::Downloading { fraction } => (
-                trf(
-                    "Downloading… {percent}%",
-                    &[("percent", &format!("{:.0}", (fraction * 100.0).clamp(0.0, 100.0)))],
-                ),
-                false,
-                true,
-                false,
-            ),
-            Shown::Ready => (tr("Ready"), false, false, true),
-            Shown::Failed { message } => (message.clone(), true, false, false),
-        };
-        self.status.set_label(&text);
-        self.status.set_visible(!text.is_empty());
-        self.download.set_visible(download);
-        self.cancel.set_visible(cancel);
-        self.delete.set_visible(delete);
-    }
-}
-
-fn update_models(rows: &[ModelRow]) {
-    let ai = app().ai_lyrics.borrow().clone();
-    let sorting = app().ai_sorting.borrow().clone();
-    for row in rows {
-        let state: Option<Shown> = match row.model {
-            Model::Speech => ai
-                .models
-                .iter()
-                .find(|m| m.id == row.id)
-                .map(|m| (&m.state).into()),
-            Model::Text => sorting
-                .models
-                .iter()
-                .find(|m| m.id == row.id)
-                .map(|m| (&m.state).into()),
-        };
-        if let Some(state) = state {
-            row.show(&state);
-        }
-    }
-}
-
-/// "Base · 142 MB".
-fn model_line(name: &str, bytes: u64) -> String {
-    let size = format::size(bytes);
-    format::dot_join([Some(name), Some(size.as_str())])
-}
-
-fn model_row(model: Model, id: &str, name: &str, bytes: u64, state: &Shown) -> (adw::ActionRow, ModelRow) {
-    let row = adw::ActionRow::builder()
-        .title(glib::markup_escape_text(&model_line(name, bytes)).as_str())
-        .build();
-    let status = gtk::Label::new(None);
-    status.add_css_class("dim-label");
-    status.set_valign(gtk::Align::Center);
-    let button = |label: &str| {
-        let b = gtk::Button::with_label(label);
-        b.set_valign(gtk::Align::Center);
-        b
-    };
-    let (download, cancel, delete) = (
-        button(&tr("Download")),
-        button(&tr("Cancel")),
-        button(&tr("Delete…")),
-    );
-    let id_ = id.to_owned();
-    download.connect_clicked(move |_| {
-        let id = id_.clone();
-        app().send(match model {
-            Model::Speech => Command::DownloadSpeechModel { id },
-            Model::Text => Command::DownloadTextModel { id },
-        });
-    });
-    let id_ = id.to_owned();
-    cancel.connect_clicked(move |_| {
-        let id = id_.clone();
-        app().send(match model {
-            Model::Speech => Command::CancelSpeechModelDownload { id },
-            Model::Text => Command::CancelTextModelDownload { id },
-        });
-    });
-    let (id_, name) = (id.to_owned(), name.to_owned());
-    delete.connect_clicked(move |_| {
-        let id = id_.clone();
-        let name = name.clone();
-        spawn(async move {
-            let a = app();
-            let dialog = adw::AlertDialog::new(
-                Some(&trf("Delete the {model} Model?", &[("model", &name)])),
-                Some(&tr("You can download it again.")),
-            );
-            dialog.add_response("cancel", &tr("Cancel"));
-            dialog.add_response("delete", &tr("Delete"));
-            dialog.set_response_appearance("delete", adw::ResponseAppearance::Destructive);
-            dialog.set_close_response("cancel");
-            let parent = a.window.borrow().upgrade();
-            if crate::ui::popups::ask(&dialog, parent.as_ref()).await == "delete" {
-                a.send(match model {
-                    Model::Speech => Command::DeleteSpeechModel { id },
-                    Model::Text => Command::DeleteTextModel { id },
-                });
-            }
-        });
-    });
-    row.add_suffix(&status);
-    row.add_suffix(&download);
-    row.add_suffix(&cancel);
-    row.add_suffix(&delete);
-    let kept = ModelRow {
-        id: id.to_owned(),
-        model,
-        status,
-        download,
-        cancel,
-        delete,
-    };
-    kept.show(state);
-    (row, kept)
-}
-
 /// A heading inside an extension's row.
 fn heading(text: &str) -> gtk::Widget {
     fields::heading_row(text)
@@ -573,7 +397,7 @@ fn heading(text: &str) -> gtk::Widget {
 
 /// One extension: its name and summary, and when open its switch, account,
 /// settings, its own rows and its version.
-fn extension_row(plugin: &PluginSummary, rebuild: Rc<Cell<bool>>) -> (adw::ExpanderRow, Vec<ModelRow>) {
+fn extension_row(plugin: &PluginSummary, rebuild: Rc<Cell<bool>>) -> (adw::ExpanderRow, Vec<Rc<Models>>) {
     let a = app();
     let needs_pro = plugin.requires_pro && !a.pro.borrow().active;
     let row = adw::ExpanderRow::builder()
@@ -658,7 +482,7 @@ fn extension_row(plugin: &PluginSummary, rebuild: Rc<Cell<bool>>) -> (adw::Expan
         }
     });
 
-    let mut model_rows = Vec::new();
+    let mut models = Vec::new();
     let add_tail = |w: gtk::Widget| {
         row.add_row(&w);
         tail.borrow_mut().push(w);
@@ -666,26 +490,18 @@ fn extension_row(plugin: &PluginSummary, rebuild: Rc<Cell<bool>>) -> (adw::Expan
     let ai = a.ai_lyrics.borrow().clone();
     let makes_lyrics = ai.plugin.as_deref() == Some(plugin.id.as_str())
         || plugin.capabilities.iter().any(|c| c == "make_lyrics");
-    if makes_lyrics && !ai.models.is_empty() {
-        add_tail(heading(&tr("On-Device Models")));
-        for m in &ai.models {
-            let (r, kept) = model_row(Model::Speech, &m.id, &m.name, m.bytes, &(&m.state).into());
-            add_tail(r.upcast());
-            model_rows.push(kept);
-        }
+    if makes_lyrics {
+        let (list, rows) = Models::new(Kind::Speech);
+        rows.into_iter().for_each(&add_tail);
+        models.push(list);
     }
     // AI Sorting: its text models, and Clear Sorting Results (the results
     // stay on this device).
     let sorting = a.ai_sorting.borrow().clone();
     if sorting.plugin.as_deref() == Some(plugin.id.as_str()) {
-        if !sorting.models.is_empty() {
-            add_tail(heading(&tr("On-Device Models")));
-            for m in &sorting.models {
-                let (r, kept) = model_row(Model::Text, &m.id, &m.name, m.bytes, &(&m.state).into());
-                add_tail(r.upcast());
-                model_rows.push(kept);
-            }
-        }
+        let (list, rows) = Models::new(Kind::Text);
+        rows.into_iter().for_each(&add_tail);
+        models.push(list);
         let clear = adw::ActionRow::builder()
             .title(tr("Clear Sorting Results"))
             .activatable(true)
@@ -767,7 +583,7 @@ fn extension_row(plugin: &PluginSummary, rebuild: Rc<Cell<bool>>) -> (adw::Expan
     remove.add_suffix(&b);
     remove.set_activatable_widget(Some(&b));
     add_tail(remove.upcast());
-    (row, model_rows)
+    (row, models)
 }
 
 /// Sign In (or Enter API Key), or what is signed in and Sign Out; a
