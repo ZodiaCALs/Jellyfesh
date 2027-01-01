@@ -1,7 +1,7 @@
-// The Jellyfesh Pro protocol on the server's side (ADR-0032, ADR-0043): the same rules as
+// The Jellyfesh Pro protocol on the server's side (ADR-0032, ADR-0043, ADR-0057): the same rules as
 // core/jf-licence (codes.rs, list.rs, server.rs) and the controller (website/admin/codes.js),
-// checked against the same golden vectors (tests/contract/pro-codes.json, pro-server.json). Plain
-// WebCrypto: Ed25519 and SHA-256.
+// checked against the same golden vectors (tests/contract/pro-codes.json, pro-server.json,
+// pro-accounts.json). Plain WebCrypto: Ed25519 and SHA-256.
 
 const encoder = new TextEncoder();
 
@@ -14,8 +14,15 @@ export const LIST_CONTEXTS: Record<number, string> = {
 export const ANSWER_CONTEXT = 'jellyfesh pro server v1\0';
 /** The domain of the controller's admin requests. */
 export const ADMIN_CONTEXT = 'jellyfesh pro admin v1\0';
-/** The domain of a proof's lock: SHA-256(LOCK_CONTEXT ‖ the proof's 32 bytes). */
+/** The domain of a proof's lock: SHA-256(LOCK_CONTEXT ‖ the proof's 32 bytes). The secret of a device
+ * that is signed in to an account has its lock the same way. */
 export const LOCK_CONTEXT = 'jellyfesh pro code lock v1\0';
+/** The domain of the server's answers about accounts. */
+export const ACCOUNT_CONTEXT = 'jellyfesh pro account v1\0';
+/** The domain of an account's verifier: SHA-256(VERIFIER_CONTEXT ‖ the id's 32 bytes ‖ the key's). */
+export const VERIFIER_CONTEXT = 'jellyfesh pro account verifier v1\0';
+/** The domain of the hash a tried name is counted under. */
+export const TRY_CONTEXT = 'jellyfesh pro account try v1\0';
 /** The most of a list the server reads, as the apps do. */
 export const MAX_LIST_BYTES = 4 * 1024 * 1024;
 /** The most devices a code's limit may name. */
@@ -53,6 +60,43 @@ export async function lockOf(proofHex: string): Promise<string | null> {
   const proof = unhex(proofHex);
   if (!proof || proof.length !== 32) return null;
   return hex(await crypto.subtle.digest('SHA-256', concat(encoder.encode(LOCK_CONTEXT), proof)));
+}
+
+// ---- accounts -----------------------------------------------------------------------------------
+
+/** What a name may hold, in NFKC: letters, marks and digits of any script, and . _ - @ +. */
+const NAME = /^[\p{Alphabetic}\p{Mark}\p{Number}._@+-]{3,64}$/u;
+/** Of those, what nobody can see: with one of them, two names could look the same. */
+const UNSEEN = /[\u034F\u115F\u1160\u17B4\u17B5\u180B-\u180F\uFE00-\uFE0F\u{E0100}-\u{E01EF}]/u;
+
+/** A name in the form in which two names are the same: NFKC, then lower case. */
+export function foldName(name: string): string {
+  return name.normalize('NFKC').toLowerCase();
+}
+
+/** An account's name as it is kept (in NFKC), or null when it can't be one. */
+export function readName(name: string): string | null {
+  const kept = name.normalize('NFKC');
+  return NAME.test(kept) && !UNSEEN.test(kept) ? kept : null;
+}
+
+/** What the server keeps of a password: a hash over the account's id and the key (64 hex digits
+ * each) that the app made from it. */
+export async function verifierOf(id: string, key: string): Promise<string> {
+  return hex(await crypto.subtle.digest('SHA-256', concat(encoder.encode(VERIFIER_CONTEXT), unhex(id)!, unhex(key)!)));
+}
+
+/** What a folded name is counted under when someone tries passwords for it. */
+export async function tryName(folded: string): Promise<string> {
+  return hex(await crypto.subtle.digest('SHA-256', concat(encoder.encode(TRY_CONTEXT), encoder.encode(folded))));
+}
+
+/** Whether two hashes are the same, reading both to the end whatever their first digits say. */
+export function same(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let differs = 0;
+  for (let i = 0; i < a.length; i++) differs |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return differs === 0;
 }
 
 // ---- keys ---------------------------------------------------------------------------------------
@@ -184,7 +228,8 @@ export async function verifyList(text: string, keys: PublicKey[]): Promise<{ lis
 
 // ---- answers ------------------------------------------------------------------------------------
 
-export type Verdict = 'active' | 'limit' | 'signed_out' | 'expired' | 'not_listed' | 'unknown' | 'left';
+/** `no_pro` is an account's only: this device is signed in to it, and it has no Pro. */
+export type Verdict = 'active' | 'limit' | 'signed_out' | 'expired' | 'not_listed' | 'unknown' | 'left' | 'no_pro';
 
 export interface AnswerFields {
   nonce: string;
@@ -197,6 +242,12 @@ export interface AnswerFields {
   expires_ms: number | null;
   check_at_launch: boolean;
   list_ms: number;
+}
+
+/** `payload` signed with the server's key in the domain `context`. */
+async function signed(context: string, payload: string, key: SigningKey): Promise<string> {
+  const signature = await crypto.subtle.sign({ name: 'Ed25519' }, key.privateKey, concat(encoder.encode(context), encoder.encode(payload)));
+  return JSON.stringify({ format: 1, key_id: key.id, payload, signature: hex(signature) });
 }
 
 /** An answer signed with the server's key: compact JSON, its payload's fields in the order the
@@ -214,8 +265,92 @@ export async function signAnswer(fields: AnswerFields, key: SigningKey): Promise
     check_at_launch: fields.check_at_launch,
     list_ms: fields.list_ms,
   });
-  const signature = await crypto.subtle.sign({ name: 'Ed25519' }, key.privateKey, concat(encoder.encode(ANSWER_CONTEXT), encoder.encode(payload)));
-  return JSON.stringify({ format: 1, key_id: key.id, payload, signature: hex(signature) });
+  return signed(ANSWER_CONTEXT, payload, key);
+}
+
+/** What came of a request about an account (ADR-0057 §4). */
+export type AccountResult =
+  | 'ok'
+  | 'wrong'
+  | 'name'
+  | 'taken'
+  | 'closed'
+  | 'code_needed'
+  | 'code_invalid'
+  | 'code_taken'
+  | 'limit'
+  | 'blocked'
+  | 'wait'
+  | 'full'
+  | 'signed_out';
+
+/** An account as its own devices hear of it. */
+export interface AccountFields {
+  id: string;
+  name: string;
+  /** Whether Pro works now. */
+  pro: boolean;
+  /** When it ends, or when it ended (null: it has no end, or there never was one). */
+  until_ms: number | null;
+  /** The device limit that holds (null: none). */
+  limit: number | null;
+  /** The devices that count within it. */
+  devices: number;
+  /** Whether its Pro comes from the code joined to it. */
+  code: boolean;
+  /** Whether its password is one the owner made. */
+  temporary: boolean;
+}
+
+/** A device an account is signed in on. */
+export interface AccountDevice {
+  device: string;
+  platform: string;
+  os: string;
+  model: string;
+  app: string;
+  first_ms: number;
+  last_ms: number;
+}
+
+export interface AccountAnswer {
+  nonce: string;
+  device: string;
+  at_ms: number;
+  result: AccountResult;
+  account: AccountFields | null;
+  list: AccountDevice[] | null;
+  wait_ms: number | null;
+  check_at_launch: boolean;
+  list_ms: number;
+}
+
+/** An answer about an account, signed as the others in its own domain, its fields in the order of
+ * ADR-0057 §4. */
+export async function signAccountAnswer(fields: AccountAnswer, key: SigningKey): Promise<string> {
+  const account = fields.account && {
+    id: fields.account.id,
+    name: fields.account.name,
+    pro: fields.account.pro,
+    until_ms: fields.account.until_ms,
+    limit: fields.account.limit,
+    devices: fields.account.devices,
+    code: fields.account.code,
+    temporary: fields.account.temporary,
+  };
+  const list = fields.list?.map(({ device, platform, os, model, app, first_ms, last_ms }) => ({ device, platform, os, model, app, first_ms, last_ms }));
+  const payload = JSON.stringify({
+    nonce: fields.nonce,
+    device: fields.device,
+    at_ms: fields.at_ms,
+    result: fields.result,
+    account,
+    list: list ?? null,
+    wait_ms: fields.wait_ms,
+    check_at_launch: fields.check_at_launch,
+    list_ms: fields.list_ms,
+  });
+  return signed(ACCOUNT_CONTEXT, payload, key);
 }
 
 // ---- admin requests -----------------------------------------------------------------------------

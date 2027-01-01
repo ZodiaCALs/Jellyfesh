@@ -11,7 +11,7 @@
   "scripts": {
     "test": "vitest run",
     "test:deploy": "node --test deploy/account.test.mjs",
-    "check": "tsc --noEmit -p tsconfig.json",
+    "check": "tsc --noEmit -p tsconfig.json && node test/golden-accounts.mjs --check",
     "types": "wrangler types src/worker-configuration.d.ts",
     "dev": "wrangler dev --local"
   },
