@@ -979,11 +979,12 @@ copied. Clearing the site's data in the browser removes all of it.
 
 ## Performance
 
-* First load, compressed: **1,095 KiB with gzip, 809 KiB with Brotli** (the
-  page, its script and styles, the core's WebAssembly, 890 KiB of it with
+* First load, compressed: **1,206 KiB with gzip, 888 KiB with Brotli** (the
+  page, its script and styles, the core's WebAssembly, 972 KiB of it with
   gzip, the manifest, icon and plugin list; `npm run build` prints the
-  table), measured with the v0.1.2 working copy (the page itself is 4 KiB of
-  it, with the opening animation written into it). The
+  table), measured with the v0.2.0 working copy (the page itself is 4 KiB of
+  it, with the opening animation written into it); v0.1.2's was 1,095 KiB and
+  809 KiB, 890 KiB of it the core's. The
   media worker (artwork colours, backdrops, tags), the plugin sandbox and the
   plugins load when first needed; translations load only for their language.
 * Nothing runs per frame unless something on screen moves, and what moves
@@ -1154,7 +1155,10 @@ Tests:
   the aurora drifts only while music plays, lists come in one after another, a
   cover flies into its page and back, a movement turns round from where it is and
   holds up no click, and what Calm, Off and less movement asked for do; the
-  `?e2e` page keeps the aurora still for the other tests); faster
+  `?e2e` page keeps the aurora still for the other tests); long lists
+  (`long-lists.spec.ts`: as high as they are at once, what is drawn of them, the
+  scroll bar and the keyboard to their end, Back to the place and the card that
+  was opened, another order, and how long a playlist says it is); faster
   switching (`switching.spec.ts`, ADR-0045): each place arrives within 1.5 s
   and Now Playing opens and closes within 2 s, measured in the page and
   printed, with the entrance's length and the cascade's end checked
