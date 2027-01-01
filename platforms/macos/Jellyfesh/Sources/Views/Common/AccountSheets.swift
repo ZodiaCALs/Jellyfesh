@@ -212,9 +212,10 @@ struct YourAccountSheet: View {
                     }
                     Button("Delete Account…", role: .destructive) { deleting = true }
                     Spacer(minLength: 0)
+                    // Return is Change Password's while that is open.
                     Button("Done") { pro.accountSheet = nil }
-                        .buttonStyle(.pillProminent)
-                        .keyboardShortcut(.defaultAction)
+                        .buttonStyle(PillButtonStyle(prominent: !changing))
+                        .keyboardShortcut(changing ? nil : .defaultAction)
                 }
                 .buttonStyle(.pillSmall)
             }
@@ -284,6 +285,8 @@ struct YourAccountSheet: View {
                 if sent, let refusal = pro.state.accountRefusal { problem(refusal) }
                 HStack(spacing: Tokens.Space.s2) {
                     Button("Change Password", action: change)
+                        .buttonStyle(.pillSmallProminent)
+                        .keyboardShortcut(.defaultAction)
                         .disabled(current.isEmpty || new.isEmpty || pro.state.accountActivity == .changingPassword)
                     Button("Cancel") { close() }
                     if pro.state.accountActivity == .changingPassword {
