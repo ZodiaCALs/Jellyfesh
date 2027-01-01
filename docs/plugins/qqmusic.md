@@ -75,6 +75,7 @@ until you delete or reset it on the key page.
 | --- | --- |
 | A QQ Music API key starts with qmk- … | Copy the whole key again from the key page. |
 | QQ Music did not accept this API key | The key is wrong, reset or revoked: create a new one and sign in again. |
+| QQ Music turned the request away before it looked at the key (HTTP 403) | QQ Music, or a network on the way to it, refuses where the request comes from, not the key. Try another network; with a VPN or a proxy, try without it. |
 | Sign in again. | QQ Music stopped accepting the stored key. Sign in with a current one. |
 | QQ Music asks to slow down | Its rate limit was reached; wait a minute. Jellyfesh sends at most two requests a second. |
 | QQ Music's open API cannot list … Open … in QQ Music | Use **Open in QQ Music**. |
