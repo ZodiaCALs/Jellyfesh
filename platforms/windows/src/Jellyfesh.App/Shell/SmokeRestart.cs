@@ -23,6 +23,8 @@ internal static class SmokeRestart
             throw new InvalidOperationException("Settings did not open");
         }
 
+        // As large as fits CI's own screen: the larger one of the test ends with this process.
+        window.ResizeForSmokeTest(820, 620);
         page.ShowLanguage();
         await SmokeTest.FramesAsync(3);
         var language = page.ViewModel.Language;

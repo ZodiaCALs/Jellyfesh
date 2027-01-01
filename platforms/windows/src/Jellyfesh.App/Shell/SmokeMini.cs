@@ -15,6 +15,11 @@ internal sealed class SmokeMini(MainWindow window, SmokeScreenshots? shots, Smok
 {
     public async Task RunAsync()
     {
+        if (shots is not null)
+        {
+            await shots.PlayAsync(); // from its start: when the last song is over, the mini player closes
+        }
+
         Startup.EnterStage("smoke test: opening the mini player");
         SmokeShapes.Collect();
         window.EnterCompact(evenWithoutTrack: true);
