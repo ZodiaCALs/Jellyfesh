@@ -1,7 +1,7 @@
 id = "org.jellyfesh.qqmusic"
 name = "QQ Music"
-version = "0.0.7"
-api_version = "1.2"
+version = "0.0.8"
+api_version = "1.8"
 author = "Jellyfesh"
 description = "Find music in QQ Music with your own API key, and open it in QQ Music"
 official = true

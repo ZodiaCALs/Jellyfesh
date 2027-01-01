@@ -172,6 +172,72 @@ fn revision_bumps_on_every_change() {
     assert_eq!(fx.lib.revision().unwrap(), after_scan);
 }
 
+#[test]
+fn each_part_keeps_the_revision_of_its_own_changes() {
+    use jf_library::PlaylistItem;
+    let fx = Fixture::new();
+    standard::build(&fx);
+    fx.scan();
+    let start = fx.lib.revisions().unwrap();
+    assert_eq!((start.all, start.songs), (fx.lib.revision().unwrap(), start.all));
+    assert_eq!((start.playlists, start.favorites, start.plays), (0, 0, 0));
+    let song = PlaylistItem::Library(fx.track_at(standard::CJK).id);
+
+    fx.lib.record_play(&song, 1_000, true).unwrap();
+    let played = fx.lib.revisions().unwrap();
+    assert_eq!((played.all, played.plays), (start.all + 1, start.all + 1));
+    fx.lib.set_favorite(&song, true).unwrap();
+    let liked = fx.lib.revisions().unwrap();
+    assert_eq!((liked.favorites, liked.plays), (start.all + 2, start.all + 1));
+    let list = fx.lib.create_playlist("One").unwrap();
+    fx.lib.add_to_playlist(list, &[song], None).unwrap();
+    let listed = fx.lib.revisions().unwrap();
+    assert_eq!(listed.playlists, start.all + 4);
+    assert_eq!((listed.songs, listed.favorites), (start.songs, start.all + 2));
+
+    std::fs::remove_file(fx.path(standard::CJK)).unwrap();
+    fx.scan();
+    let removed = fx.lib.revisions().unwrap();
+    assert_eq!(removed.songs, removed.all);
+    assert!(removed.songs > listed.all);
+}
+
+#[test]
+fn answers_kept_until_their_part_changes_are_never_old() {
+    use jf_library::PlaylistItem;
+    let fx = Fixture::new();
+    standard::build(&fx);
+    fx.scan();
+    // As the core has it: one connection reads, another writes.
+    let reader = jf_library::Library::open(
+        &fx.dir.path().join("db").join("library.db"),
+        &fx.dir.path().join("cache"),
+    )
+    .unwrap();
+    let list = fx.lib.create_playlist("One").unwrap();
+    let agree = || {
+        assert_eq!(reader.stats().unwrap(), fx.lib.stats().unwrap());
+        let lists = reader.playlists().unwrap();
+        assert_eq!(lists, fx.lib.playlists().unwrap());
+        assert_eq!(reader.playlist(list).unwrap().as_ref(), lists.first());
+        (reader.stats().unwrap().tracks, lists[0].entry_count)
+    };
+    let (songs, entries) = agree();
+    assert_eq!(entries, 0);
+    let song = PlaylistItem::Library(fx.track_at(standard::CJK).id);
+    fx.lib.add_to_playlist(list, &[song], None).unwrap();
+    assert_eq!(agree(), (songs, 1));
+    std::fs::remove_file(fx.path(standard::CJK)).unwrap();
+    fx.scan();
+    assert_eq!(agree(), (songs - 1, 1));
+    assert_eq!(reader.playlists().unwrap()[0].duration_ms, 0, "its song has gone");
+    fx.lib.rename_playlist(list, "Two").unwrap();
+    assert_eq!(reader.playlist(list).unwrap().unwrap().name, "Two");
+    fx.lib.delete_playlist(list).unwrap();
+    assert_eq!(reader.playlists().unwrap(), []);
+    assert!(!reader.has_playlist(list).unwrap());
+}
+
 /// What a CSV import matches against (ADR-0031 §1) and Because You Played's
 /// artist lookup (ADR-0031 §2).
 #[test]

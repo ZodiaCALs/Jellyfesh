@@ -152,7 +152,7 @@ pub struct ApiError {
 }
 
 impl ApiError {
-    /// " More: <helpUrl>" when the server gave an http(s) address to explain
+    /// "More: <helpUrl>" when the server gave an http(s) address to explain
     /// the error (OpenSubsonic adds `helpUrl`, for example where to create
     /// an API key): printable ASCII only, at most 512 bytes; empty otherwise.
     pub fn more(&self) -> String {
@@ -162,7 +162,7 @@ impl ApiError {
                     && url.len() <= 512
                     && url.chars().all(|c| c.is_ascii_graphic()) =>
             {
-                format!(" More: {url}")
+                format!("More: {url}")
             }
             _ => String::new(),
         }
@@ -192,6 +192,12 @@ impl From<Failure> for PluginError {
     }
 }
 
+/// The sentences there are, one after the other.
+pub fn sentences(all: &[&str]) -> String {
+    let said: Vec<&str> = all.iter().copied().filter(|s| !s.is_empty()).collect();
+    said.join(" ")
+}
+
 impl From<ApiError> for PluginError {
     fn from(error: ApiError) -> PluginError {
         let said = |fallback: &str| {
@@ -213,19 +219,21 @@ impl From<ApiError> for PluginError {
             }
             // Jellyfesh sends one kind of sign-in; something on the way
             // added another (OpenSubsonic: never `u` with `apiKey`).
-            43 => PluginError::service(format!(
+            43 => PluginError::service(sentences(&[
                 "The server received two kinds of sign-in at once and refused both. Jellyfesh sends \
-                 only one, so a proxy between Jellyfesh and the server may be adding the other.{}",
-                error.more()
-            )),
+                 only one, so a proxy between Jellyfesh and the server may be adding the other.",
+                &error.more(),
+            ])),
             10 => PluginError::internal(format!(
                 "the server says a parameter is missing: {}",
                 error.message
             )),
-            20 => PluginError::service(format!(
-                "The server needs a newer Subsonic client than Jellyfesh: {}",
-                said("incompatible protocol version")
-            )),
+            20 => {
+                let why = said("incompatible protocol version");
+                PluginError::service(format!(
+                    "The server needs a newer Subsonic client than Jellyfesh: {why}"
+                ))
+            }
             30 => PluginError::service(format!(
                 "The server speaks an older Subsonic API than Jellyfesh needs ({API_VERSION}); update the server."
             )),
@@ -739,7 +747,7 @@ mod tests {
         };
         assert_eq!(
             error(Some(" https://music.example/settings/api-keys ")).more(),
-            " More: https://music.example/settings/api-keys"
+            "More: https://music.example/settings/api-keys"
         );
         let long = format!("https://music.example/{}", "x".repeat(600));
         for bad in [

@@ -9,10 +9,11 @@ use jf_core::{Collection, Command};
 use crate::logic::library::playlist_totals;
 use crate::logic::queue::move_target;
 use crate::ui::convert;
+use crate::ui::fresh::Fresh;
 use crate::ui::i18n::tr;
 use crate::ui::importsheet::ImportSheet;
-use crate::ui::models::{Item, ItemData, Kind};
-use crate::ui::pages::detail::{Header, footer, totals_text};
+use crate::ui::models::{ItemData, Kind};
+use crate::ui::pages::detail::{Header, fill_track_box, footer, totals_text};
 use crate::ui::pages::library::{LIST_WIDTH, clamped, paged};
 use crate::ui::pages::{follow_title, frame, keep_alive, large_title, scroller, small_title, status};
 use crate::ui::rows::{ListRow, RowStyle};
@@ -96,14 +97,8 @@ pub fn page() -> adw::NavigationPage {
                 };
                 match result {
                     Some(Ok(playlists)) => {
-                        while let Some(c) = list.first_child() {
-                            list.remove(&c);
-                        }
-                        for p in &playlists {
-                            let row = ListRow::new(RowStyle::PLAYLIST);
-                            row.bind(&Item::new(Some(convert::playlist(p))));
-                            list.append(&gtk::ListBoxRow::builder().child(&row).build());
-                        }
+                        let rows: Vec<ItemData> = playlists.iter().map(convert::playlist).collect();
+                        fill_track_box(&list, RowStyle::PLAYLIST, &rows);
                         // "No Playlists Yet" only when the sources have none either.
                         list.set_visible(!playlists.is_empty());
                         let empty = playlists.is_empty() && !sources.is_visible();
@@ -136,25 +131,25 @@ pub fn page() -> adw::NavigationPage {
         }
     };
     show_sources();
-    refresh();
+    let fresh = Fresh::new(&page, refresh);
+    fresh.now();
     // Refresh (ADR-0044): Jellyfesh's playlists read again, the sources' reloaded.
-    let reload = refresh.clone();
+    let again = fresh.clone();
     crate::ui::pages::refresh_button(
         &page,
         &header,
         || Some(jf_core::RefreshPage::Playlists),
-        move |_| reload(),
+        move |_| again.now(),
     );
-    let r = refresh.clone();
     page.connect_showing(move |_| {
-        r();
         crate::ui::pages::sourcelib::page_shown("playlists");
     });
     app().listen_for(&page, move |change| match change {
-        Change::Library => refresh(),
+        // A playlist's length and cover are its songs'.
+        Change::Library(parts) if parts.playlists || parts.songs => fresh.changed(),
         Change::SourceLibrary => {
             show_sources();
-            refresh();
+            fresh.changed();
         }
         _ => {}
     });
@@ -520,18 +515,19 @@ pub fn playlist_page(id: i64, known: Option<ItemData>) -> adw::NavigationPage {
             });
         }
     };
-    refresh();
+    let fresh = Fresh::new(&page, refresh);
+    fresh.now();
     // Refresh (ADR-0044): the playlist read again.
-    let reload = refresh.clone();
+    let again = fresh.clone();
     crate::ui::pages::refresh_button(
         &page,
         &page_header,
         move || Some(jf_core::RefreshPage::Playlist { id }),
-        move |_| reload(),
+        move |_| again.now(),
     );
     app().listen_for(&page, move |change| {
-        if matches!(change, Change::Library) {
-            refresh();
+        if matches!(change, Change::Library(parts) if parts.playlists || parts.songs || parts.favorites) {
+            fresh.changed();
         }
     });
     keep_alive(&page, header);

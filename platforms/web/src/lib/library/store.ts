@@ -46,7 +46,8 @@ export interface LibraryStore {
   saveFolder(folder: Folder): Promise<void>;
   /** Removes a folder and every track of it. */
   removeFolder(id: number): Promise<void>;
-  tracks(): Promise<LibTrack[]>;
+  /** The tracks in the order of their keys, a part at a time. */
+  trackParts(): AsyncIterable<LibTrack[]>;
   putTracks(tracks: LibTrack[]): Promise<void>;
   deleteTracks(keys: string[]): Promise<void>;
   cover(id: string): Promise<Cover | null>;
@@ -62,6 +63,8 @@ export interface LibraryStore {
   saveSourceLibraries(state: string): Promise<void>;
 }
 
+/** Tracks read at once: a large library keeps the page's thread for a moment at a time. */
+const PART = 1000;
 const DB = 'jellyfesh-library';
 const VERSION = 2;
 const COLLECTIONS_KEY = 'state';
@@ -118,9 +121,26 @@ class IndexedLibrary implements LibraryStore {
     await done(tx);
   }
 
-  async tracks(): Promise<LibTrack[]> {
-    const tx = this.db.transaction('tracks', 'readonly');
-    return (await request(tx.objectStore('tracks').getAll())) as LibTrack[];
+  async *trackParts(): AsyncGenerator<LibTrack[]> {
+    const ask = (after: string | null): Promise<LibTrack[]> => {
+      const tx = this.db.transaction('tracks', 'readonly');
+      const range = after === null ? null : IDBKeyRange.lowerBound(after, true);
+      return request(tx.objectStore('tracks').getAll(range, PART) as IDBRequest<LibTrack[]>);
+    };
+    let next = ask(null);
+    for (;;) {
+      const part = await next;
+      if (part.length === 0) return;
+      // The browser reads the next part while the page takes this one in.
+      const more = part.length === PART;
+      if (more) {
+        next = ask(part[part.length - 1].key);
+        // Its failure is told when it is waited for.
+        next.catch(() => undefined);
+      }
+      yield part;
+      if (!more) return;
+    }
   }
 
   async putTracks(tracks: LibTrack[]): Promise<void> {
@@ -212,8 +232,8 @@ class MemoryLibrary implements LibraryStore {
     for (const [key, track] of this.trackList) if (track.folder === id) this.trackList.delete(key);
   }
 
-  async tracks(): Promise<LibTrack[]> {
-    return [...this.trackList.values()];
+  async *trackParts(): AsyncGenerator<LibTrack[]> {
+    if (this.trackList.size > 0) yield [...this.trackList.values()];
   }
 
   async putTracks(tracks: LibTrack[]): Promise<void> {

@@ -19,6 +19,7 @@
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use rand::rngs::StdRng;
 use rand::seq::SliceRandom;
@@ -131,6 +132,15 @@ pub enum QueueError {
 /// Default number of entries kept in the play history.
 pub const DEFAULT_HISTORY_LIMIT: usize = 500;
 
+/// A mark no other change in this process has. A queue marks its entries at each change of them,
+/// and each song of its history: two queues have the same mark only for the same content, since
+/// one is a copy of the other. [`crate::SessionStore::save_queue`] goes by the marks to write
+/// only what is new.
+fn mark() -> u64 {
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    NEXT.fetch_add(1, Ordering::Relaxed)
+}
+
 /// The play queue. See the [module documentation](self).
 #[derive(Debug, Clone)]
 pub struct Queue {
@@ -146,6 +156,10 @@ pub struct Queue {
     seed: u64,
     shuffles: u64,
     revision: u64,
+    /// The [`mark`] of the last change of `tracks`, `canonical` or `order`.
+    entries_mark: u64,
+    /// The [`mark`]s of `history`'s entries.
+    history_marks: VecDeque<u64>,
 }
 
 /// A serialisable copy of a queue, used for persistence.
@@ -200,6 +214,8 @@ impl Queue {
             seed,
             shuffles: 0,
             revision: 0,
+            entries_mark: mark(),
+            history_marks: VecDeque::new(),
         }
     }
 
@@ -323,6 +339,7 @@ impl Queue {
                 if let Some(order) = order {
                     self.order = order;
                     self.shuffles += 1;
+                    self.entries_mark = mark();
                 }
                 self.position = Some(0);
                 self.touch();
@@ -387,7 +404,7 @@ impl Queue {
             self.order = uids.clone();
             self.position = start;
         }
-        self.touch();
+        self.touch_entries();
         Ok(uids)
     }
 
@@ -404,7 +421,7 @@ impl Queue {
             self.order = uids.clone();
         }
         self.position = (!self.order.is_empty()).then_some(0);
-        self.touch();
+        self.touch_entries();
         uids
     }
 
@@ -415,7 +432,7 @@ impl Queue {
         if !uids.is_empty() {
             self.canonical.extend_from_slice(&uids);
             self.order.extend_from_slice(&uids);
-            self.touch();
+            self.touch_entries();
         }
         uids
     }
@@ -439,7 +456,7 @@ impl Queue {
         } else {
             self.order.extend_from_slice(&uids);
         }
-        self.touch();
+        self.touch_entries();
         uids
     }
 
@@ -463,7 +480,7 @@ impl Queue {
         };
         self.canonical.splice(ci..ci, uids.iter().copied());
         self.order.splice(oi..oi, uids.iter().copied());
-        self.touch();
+        self.touch_entries();
         uids
     }
 
@@ -487,7 +504,7 @@ impl Queue {
                 self.position = (p < self.order.len()).then_some(p);
             }
         }
-        self.touch();
+        self.touch_entries();
         Ok(RemoveOutcome { was_current })
     }
 
@@ -512,7 +529,7 @@ impl Queue {
             self.canonical.insert(to, u);
         }
         self.position = cur.and_then(|c| self.index_of(c));
-        self.touch();
+        self.touch_entries();
         Ok(())
     }
 
@@ -522,7 +539,7 @@ impl Queue {
         self.canonical.clear();
         self.order.clear();
         self.position = None;
-        self.touch();
+        self.touch_entries();
     }
 
     /// Turns shuffle on or off. Turning it on keeps the current entry current
@@ -541,7 +558,7 @@ impl Queue {
             self.order = self.canonical.clone();
             self.position = cur.and_then(|c| self.index_of(c));
         }
-        self.touch();
+        self.touch_entries();
     }
 
     pub fn set_repeat(&mut self, mode: RepeatMode) {
@@ -555,16 +572,20 @@ impl Queue {
     /// dropping the oldest.
     pub fn record_played(&mut self, track: TrackRef, played_at_ms: i64) {
         self.history.push_back(HistoryEntry { track, played_at_ms });
-        while self.history.len() > self.history_limit {
-            self.history.pop_front();
-        }
+        self.history_marks.push_back(mark());
+        self.trim_history();
         self.touch();
     }
 
     pub fn set_history_limit(&mut self, limit: usize) {
         self.history_limit = limit;
-        while self.history.len() > limit {
+        self.trim_history();
+    }
+
+    fn trim_history(&mut self) {
+        while self.history.len() > self.history_limit {
             self.history.pop_front();
+            self.history_marks.pop_front();
         }
     }
 
@@ -582,6 +603,44 @@ impl Queue {
             seed: self.seed,
             shuffles: self.shuffles,
         }
+    }
+
+    /// Every entry's uid and track in canonical order, with its place in the playback order.
+    pub(crate) fn placed(&self) -> impl Iterator<Item = (u64, usize, &TrackRef)> + '_ {
+        let place: HashMap<u64, usize> = self.order.iter().enumerate().map(|(i, u)| (*u, i)).collect();
+        self.canonical
+            .iter()
+            .filter_map(move |u| Some((*u, *place.get(u)?, self.tracks.get(u)?)))
+    }
+
+    /// Marks this queue's entries: the same as long as none came, went or moved.
+    pub(crate) fn entries_mark(&self) -> u64 {
+        self.entries_mark
+    }
+
+    /// The history with each entry's mark, oldest first.
+    pub(crate) fn marked_history(&self) -> impl Iterator<Item = (u64, &HistoryEntry)> + '_ {
+        self.history_marks.iter().copied().zip(&self.history)
+    }
+
+    /// What a [`Queue::to_state`] says besides the entries and the history.
+    pub(crate) fn bearings(&self) -> [(&'static str, i64); 6] {
+        let bits = |v: u64| i64::from_ne_bytes(v.to_ne_bytes());
+        [
+            ("position", self.position.map_or(-1, |p| p as i64)),
+            ("shuffle", i64::from(self.shuffle)),
+            (
+                "repeat",
+                match self.repeat {
+                    RepeatMode::Off => 0,
+                    RepeatMode::All => 1,
+                    RepeatMode::One => 2,
+                },
+            ),
+            ("next_uid", bits(self.next_uid)),
+            ("seed", bits(self.seed)),
+            ("shuffles", bits(self.shuffles)),
+        ]
     }
 
     /// Rebuilds a queue from a saved state, checking that it is consistent.
@@ -625,12 +684,14 @@ impl Queue {
             position: state.position,
             shuffle: state.shuffle,
             repeat: state.repeat,
+            history_marks: state.history.iter().map(|_| mark()).collect(),
             history: state.history.into(),
             history_limit: DEFAULT_HISTORY_LIMIT,
             next_uid: state.next_uid.max(max_uid + 1),
             seed: state.seed,
             shuffles: state.shuffles,
             revision: 0,
+            entries_mark: mark(),
         })
     }
 
@@ -645,6 +706,12 @@ impl Queue {
 
     fn touch(&mut self) {
         self.revision += 1;
+    }
+
+    /// [`Queue::touch`] after a change of the entries or of their order.
+    fn touch_entries(&mut self) {
+        self.entries_mark = mark();
+        self.touch();
     }
 
     fn alloc(&mut self, tracks: Vec<TrackRef>) -> Vec<u64> {

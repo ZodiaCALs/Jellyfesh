@@ -73,6 +73,7 @@ fn query_results_and_arguments_convert_both_ways() {
         artists: vec![common::artist()],
     });
     check::<jf::LibraryStats, LibraryStats>(common::stats());
+    check::<jf::LibraryRevisions, LibraryRevisions>(common::library_revisions());
     check::<jf::TrackRow, TrackRow>(common::track_row());
     check::<jf::TrackRow, TrackRow>(common::source_track_row());
     check::<jf::PlaylistSummary, PlaylistSummary>(common::playlist());
@@ -228,7 +229,7 @@ fn source_tracks_and_rows_without_ids_read() {
 
 /// Settings JSON from an older app or file, without the newer fields, reads with their
 /// defaults: Check for Updates and Show Lyrics Bar on, Desktop Lyrics off, the welcome guide not
-/// seen (ADR-0042); and those of v0.1.2 (ADR-0047 to 0051).
+/// seen (ADR-0042); those of v0.1.2 (ADR-0047 to 0051) and of v0.2.0 (ADR-0056, ADR-0059).
 #[test]
 fn settings_without_newer_fields_take_their_defaults() {
     let mut json = serde_json::to_value(Settings::from(common::settings())).unwrap();
@@ -243,6 +244,15 @@ fn settings_without_newer_fields_take_their_defaults() {
         "navigation",
         "home_layout",
         "lyrics_gradual",
+        "lyrics_scale",
+        "lyrics_font",
+        "lyrics_weight",
+        "lyrics_colour",
+        "word_by_word",
+        "word_rise",
+        "word_grow",
+        "word_estimate",
+        "animations",
         "proxy",
     ] {
         assert!(fields.remove(key).is_some(), "{key} is written");
@@ -274,6 +284,12 @@ fn settings_without_newer_fields_take_their_defaults() {
         "settings from before v0.1.1 have not seen the welcome guide"
     );
     assert!(!read.plugin_guide_seen && read.opening_animation && read.lyrics_gradual);
+    assert_eq!((read.lyrics_scale, read.animations), (1.0, Animations::Lively));
+    assert_eq!(
+        (&read.lyrics_font, read.lyrics_weight, read.lyrics_colour),
+        (&None, None, None)
+    );
+    assert!(read.word_by_word && read.word_rise && read.word_grow && !read.word_estimate);
     assert_eq!(
         (read.navigation, read.home_layout),
         (Navigation::Sidebar, HomeLayout::Shelves)
@@ -815,6 +831,10 @@ fn contract() -> String {
         }),
     );
     add("LibraryStats", &LibraryStats::from(common::stats()));
+    add(
+        "LibraryRevisions",
+        &LibraryRevisions::from(common::library_revisions()),
+    );
     add("TrackRow", &TrackRow::from(common::track_row()));
     add("TrackRow", &TrackRow::from(common::source_track_row()));
     add("PlaylistSummary", &PlaylistSummary::from(common::playlist()));

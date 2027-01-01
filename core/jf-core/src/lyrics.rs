@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use jf_lyrics::{Format, LyricDoc};
 
 use crate::CoreError;
-use crate::types::LyricsSource;
+use crate::types::{LyricsSnapshot, LyricsSource};
 
 /// Lyric files above this size are refused (the parsers' own limit).
 const MAX_LYRICS_FILE: u64 = 4 * 1024 * 1024;
@@ -85,6 +85,23 @@ pub fn find_lyrics(
             None
         }
     }
+}
+
+/// `found` with words estimated for its lines (ADR-0059 §4), in a song that ends
+/// at `end_ms`; `None` when there is nothing to estimate: no times to follow, or
+/// words with times of their own. An estimated word is never a long note.
+pub(crate) fn estimated(found: &LyricsSnapshot, end_ms: Option<u32>) -> Option<LyricsSnapshot> {
+    found.timeline.as_ref()?;
+    let doc = found.doc.as_ref()?.with_estimated_words()?;
+    let mut timeline = doc.timeline_until(end_ms);
+    timeline.word_held.fill(false);
+    Some(LyricsSnapshot {
+        uid: found.uid,
+        doc: Some(doc),
+        timeline: Some(timeline),
+        source: found.source.clone(),
+        estimated: true,
+    })
 }
 
 /// Finds lyrics for an audio file that may not be in the library: a sidecar

@@ -8,7 +8,7 @@
 use image::{DynamicImage, Rgba, RgbaImage};
 
 use crate::PaletteError;
-use crate::backdrop::{gaussian_blur, ink_reads, least_readable_ink, to_srgb8};
+use crate::backdrop::{gaussian_blur, ink_reads, least_readable_ink, opaque_png, to_srgb8};
 use crate::color::linear_srgb_to_oklab;
 use crate::hue::extract_hue;
 use crate::scale::{downscale_rgba, scaled_size, srgb8_to_linear};
@@ -98,16 +98,16 @@ fn blurred_pixels(img: &DynamicImage, appearance: Appearance) -> Option<(u32, u3
 pub fn bake_blurred_cover_png(bytes: &[u8], appearance: Appearance) -> Result<Vec<u8>, PaletteError> {
     let img = image::load_from_memory(bytes)?;
     let hue = extract_hue(&img, brand::HUE_MIN_CHROMA, brand::HUE_FALLBACK).hue;
-    let baked = bake_blurred_cover(&img, appearance, hue).image;
-    let rgb: Vec<u8> = baked.pixels().flat_map(|px| [px[0], px[1], px[2]]).collect();
-    let mut png = Vec::new();
-    let mut encoder = png::Encoder::new(&mut png, baked.width(), baked.height());
-    encoder.set_color(png::ColorType::Rgb);
-    encoder.set_depth(png::BitDepth::Eight);
-    let mut writer = encoder.write_header()?;
-    writer.write_image_data(&rgb)?;
-    writer.finish()?;
-    Ok(png)
+    blurred_cover_png(&img, appearance, hue)
+}
+
+/// [`bake_blurred_cover_png`] of a cover decoded already, whose own hue is `hue`.
+pub fn blurred_cover_png(
+    img: &DynamicImage,
+    appearance: Appearance,
+    hue: f32,
+) -> Result<Vec<u8>, PaletteError> {
+    opaque_png(&bake_blurred_cover(img, appearance, hue).image)
 }
 
 /// `rgb` under a layer of `sky` at opacity `scrim`, composited in sRGB as

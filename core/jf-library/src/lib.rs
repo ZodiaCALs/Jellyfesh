@@ -59,11 +59,14 @@ mod util;
 mod watch;
 mod write;
 
+use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
+
+use scan::Part;
 
 pub use artwork::folder_art_among;
 pub use error::LibraryError;
@@ -246,6 +249,22 @@ pub struct LibraryStats {
     pub total_bytes: u64,
 }
 
+/// When each part of the library last changed, as the revision ([`Library::revision`]) its last
+/// change made: what a list reads again after a change, and what it need not. A song played
+/// changes `plays` alone.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LibraryRevisions {
+    /// The newest change of any part.
+    pub all: u64,
+    /// Songs, albums, artists, covers and the folders.
+    pub songs: u64,
+    /// Playlists and their entries.
+    pub playlists: u64,
+    pub favorites: u64,
+    /// Play and skip counts.
+    pub plays: u64,
+}
+
 /// Sort order for [`Library::albums_sorted`]. Unknown artists and years sort
 /// last in both directions.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -350,6 +369,17 @@ pub struct Library {
     conn: Connection,
     cache_dir: PathBuf,
     fs: Box<dyn FileSystem>,
+    /// Answers that read a whole table, with the revisions they were read at.
+    kept: RefCell<Kept>,
+}
+
+/// See [`Library::stats`] and [`Library::playlists`].
+#[derive(Default)]
+struct Kept {
+    /// At this change of the songs.
+    stats: Option<(u64, LibraryStats)>,
+    /// At these changes of the songs and the playlists.
+    playlists: Option<((u64, u64), Vec<Playlist>)>,
 }
 
 impl std::fmt::Debug for Library {
@@ -411,6 +441,7 @@ impl Library {
             conn,
             cache_dir: cache_dir.to_path_buf(),
             fs,
+            kept: RefCell::default(),
         })
     }
 
@@ -426,7 +457,7 @@ impl Library {
         )?;
         let id = tx.query_row("SELECT id FROM roots WHERE path = ?1", [&key], |row| row.get(0))?;
         if inserted > 0 {
-            scan::bump_revision(&tx)?;
+            scan::bump_revision(&tx, Part::Songs)?;
         }
         tx.commit()?;
         Ok(id)
@@ -445,7 +476,7 @@ impl Library {
         tx.execute("DELETE FROM tracks WHERE root_id = ?1", [root_id])?;
         tx.execute("DELETE FROM roots WHERE id = ?1", [root_id])?;
         let stale_art = scan::delete_orphans(&tx)?;
-        scan::bump_revision(&tx)?;
+        scan::bump_revision(&tx, Part::Songs)?;
         tx.commit()?;
         self.delete_artwork_files(&stale_art);
         Ok(())
@@ -542,6 +573,12 @@ impl Library {
     /// A sorted, filtered page of tracks.
     pub fn tracks(&self, q: &TrackQuery) -> Result<Vec<Track>, LibraryError> {
         query::tracks(&self.conn, q)
+    }
+
+    /// The ids of the tracks [`Library::tracks`] gives, in the same order: all
+    /// that a queue needs of them, for a fraction of the work.
+    pub fn track_ids(&self, q: &TrackQuery) -> Result<Vec<TrackId>, LibraryError> {
+        query::track_ids(&self.conn, q)
     }
 
     /// A page of albums sorted by title, then album artist.
@@ -667,6 +704,31 @@ impl Library {
                 row.get(0)
             })?;
         Ok(u64::try_from(value).unwrap_or(0))
+    }
+
+    /// The revision each part of the library last changed at, so that a list reads again only
+    /// after a change of what it shows. A database from before v0.2.0 has 0 for a part until it
+    /// changes.
+    pub fn revisions(&self) -> Result<LibraryRevisions, LibraryError> {
+        let mut revisions = LibraryRevisions::default();
+        let mut statement = self.conn.prepare_cached("SELECT key, value FROM meta")?;
+        let mut rows = statement.query([])?;
+        while let Some(row) = rows.next()? {
+            let value = u64::try_from(row.get::<_, i64>(1)?).unwrap_or(0);
+            let key = row.get_ref(0)?.as_str().unwrap_or_default();
+            if key == "revision" {
+                revisions.all = value;
+            } else if key == Part::Songs.key() {
+                revisions.songs = value;
+            } else if key == Part::Playlists.key() {
+                revisions.playlists = value;
+            } else if key == Part::Favorites.key() {
+                revisions.favorites = value;
+            } else if key == Part::Plays.key() {
+                revisions.plays = value;
+            }
+        }
+        Ok(revisions)
     }
 
     /// The cached front cover of a track: `cache_dir/artwork/<blake3>.<ext>`.
@@ -815,14 +877,48 @@ impl Library {
         playlist::delete(&self.conn, id)
     }
 
-    /// Every playlist, by name.
+    /// Every playlist, by name. Their lengths take a look at every entry, so the answer is kept
+    /// until a playlist or a song changes.
     pub fn playlists(&self) -> Result<Vec<Playlist>, LibraryError> {
-        playlist::list(&self.conn)
+        let at = self.playlists_at()?;
+        if let Some(kept) = self.kept_playlists(at) {
+            return Ok(kept);
+        }
+        let lists = playlist::list(&self.conn)?;
+        self.kept.borrow_mut().playlists = Some((at, lists.clone()));
+        Ok(lists)
     }
 
     /// One playlist by id.
     pub fn playlist(&self, id: i64) -> Result<Option<Playlist>, LibraryError> {
+        if let Some(kept) = self.kept_playlists(self.playlists_at()?) {
+            return Ok(kept.into_iter().find(|list| list.id == id));
+        }
         playlist::get(&self.conn, id)
+    }
+
+    /// The changes [`Library::playlists`]' answer goes by.
+    fn playlists_at(&self) -> Result<(u64, u64), LibraryError> {
+        let revisions = self.revisions()?;
+        Ok((revisions.songs, revisions.playlists))
+    }
+
+    fn kept_playlists(&self, at: (u64, u64)) -> Option<Vec<Playlist>> {
+        let kept = self.kept.borrow();
+        let (kept_at, lists) = kept.playlists.as_ref()?;
+        (*kept_at == at).then(|| lists.clone())
+    }
+
+    /// Whether there is a playlist with this id.
+    pub fn has_playlist(&self, id: i64) -> Result<bool, LibraryError> {
+        playlist::exists(&self.conn, id)
+    }
+
+    /// What each entry of a playlist plays, in order: the library track its
+    /// file is now, whether it was added as one or as a file, else the entry's
+    /// item as stored ([`PlaylistItem::File`] for a file not in the catalogue).
+    pub fn playlist_plays(&self, id: i64) -> Result<Vec<PlaylistItem>, LibraryError> {
+        playlist::plays(&self.conn, id)
     }
 
     /// Whether each of the entries [`Library::playlist_entries`] gives for
@@ -873,6 +969,14 @@ impl Library {
         playlist::move_entry(&self.conn, id, entry_id, to)
     }
 
+    /// Puts a playlist's entries in the order of `entry_ids`, all or nothing.
+    /// They must be the playlist's entries, each once
+    /// ([`LibraryError::PlaylistEntryNotFound`] names one that is not there, or
+    /// that is left out).
+    pub fn reorder_playlist(&self, id: i64, entry_ids: &[i64]) -> Result<(), LibraryError> {
+        playlist::reorder(&self.conn, id, entry_ids)
+    }
+
     /// Imports an M3U or M3U8 file (UTF-8, or UTF-16 with a byte-order mark) as a
     /// new playlist and returns its id.
     ///
@@ -913,6 +1017,12 @@ impl Library {
     /// A page of favourites, the latest first.
     pub fn favorites(&self, offset: usize, limit: usize) -> Result<Vec<ItemStats>, LibraryError> {
         stats::favorites(&self.conn, offset, limit)
+    }
+
+    /// What each favourite plays, the latest first, as [`Library::playlist_plays`]
+    /// says it.
+    pub fn favorite_plays(&self) -> Result<Vec<PlaylistItem>, LibraryError> {
+        stats::favorite_plays(&self.conn)
     }
 
     /// Records a play at `at_ms` (milliseconds since the Unix epoch).
@@ -964,13 +1074,20 @@ impl Library {
             .map(PathBuf::from))
     }
 
-    /// Counts of roots, tracks, albums, artists and artwork, total duration and size.
+    /// Counts of roots, tracks, albums, artists and artwork, total duration and size. The totals
+    /// read every track, so the answer is kept until the songs change.
     pub fn stats(&self) -> Result<LibraryStats, LibraryError> {
-        Ok(self.conn.query_row(
-            "SELECT (SELECT COUNT(*) FROM roots), (SELECT COUNT(*) FROM tracks),
-                    (SELECT COUNT(*) FROM albums), (SELECT COUNT(*) FROM artists),
-                    (SELECT COUNT(*) FROM artwork), (SELECT IFNULL(SUM(duration_ms), 0) FROM tracks),
-                    (SELECT IFNULL(SUM(file_size), 0) FROM tracks)",
+        let at = self.revisions()?.songs;
+        if let Some((kept_at, stats)) = self.kept.borrow().stats
+            && kept_at == at
+        {
+            return Ok(stats);
+        }
+        let stats = self.conn.query_row(
+            "SELECT (SELECT COUNT(*) FROM roots), t.n, (SELECT COUNT(*) FROM albums),
+                    (SELECT COUNT(*) FROM artists), (SELECT COUNT(*) FROM artwork), t.duration, t.bytes
+             FROM (SELECT COUNT(*) AS n, IFNULL(SUM(duration_ms), 0) AS duration,
+                          IFNULL(SUM(file_size), 0) AS bytes FROM tracks) t",
             [],
             |row| {
                 let count = |index| row.get(index).map(query::non_negative);
@@ -984,7 +1101,9 @@ impl Library {
                     total_bytes: count(6)?,
                 })
             },
-        )?)
+        )?;
+        self.kept.borrow_mut().stats = Some((at, stats));
+        Ok(stats)
     }
 
     pub(crate) fn artwork_dir(&self) -> PathBuf {

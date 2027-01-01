@@ -1,5 +1,19 @@
 # Changelog: NetEase Cloud Music plugin
 
+## 0.0.15 (Jellyfesh v0.2.0)
+
+* **NetEase's own words stand in brackets with its code**: "NetEase Cloud Music
+  stopped the sign-in (code -1: 签名错误)."
+* **In your language.** Plugin API 1.8 (the package needs Jellyfesh v0.2.0):
+  the steps of the sign-in, what the plugin says when something fails, why a
+  song does not play, and the settings are in Japanese, Simplified and
+  Traditional Chinese beside English.
+* With Jellyfesh v0.2.0 the plugin goes through the proxy your system or
+  Jellyfesh's Proxy setting names, as your browser does, and works beside VPN
+  programs that answer names with addresses of their own. When a proxy, the
+  network or this device's clock is in the way, the message says so.
+* Not yet tested against the live service.
+
 ## 0.0.14 (Jellyfesh v0.1.2, 2026-12-30)
 
 * **Far fewer requests** (ADR-0053). What NetEase answered stays in the

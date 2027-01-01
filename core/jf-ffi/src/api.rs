@@ -338,6 +338,13 @@ impl JellyfeshCore {
         self.query(|core| core.stats())
     }
 
+    /// When each part of the library last changed: what a list reads again after a
+    /// `LibraryChanged` event, and what it need not (a song played changes the plays alone).
+    /// Answered at once, never behind a query.
+    pub fn library_revisions(&self) -> Result<LibraryRevisions, CoreFfiError> {
+        self.query(|core| Ok(core.library_revisions()))
+    }
+
     /// Saves the session, stops playback and the listener, and releases the listener. Further
     /// calls do nothing.
     pub fn shutdown(&self) {

@@ -171,7 +171,9 @@ mod imp {
         pub play: RefCell<Option<gtk::Button>>,
         /// The song plays here: the play button is offered.
         pub plays: Cell<bool>,
-        pub playing: Cell<bool>,
+        /// What the row shows of the playing: that it is its song, that the
+        /// music moves, and the play button; `None` until it was told.
+        pub marks: Cell<Option<(bool, bool, bool)>>,
         pub avatar: RefCell<Option<gtk::Label>>,
         /// The title over the line under it, and a song's album column.
         pub text: RowText,
@@ -275,6 +277,7 @@ impl ListRow {
             .focus_on_click(false)
             .visible(false)
             .build();
+        buttons::tip(&play, || tr("Play"));
         play.add_css_class("row-play-button");
         play.connect_clicked(glib::clone!(
             #[weak]
@@ -352,7 +355,7 @@ impl ListRow {
         let downloaded = Glyph::new("download", 16);
         downloaded.add_css_class("downloaded-mark");
         downloaded.set_valign(gtk::Align::Center);
-        downloaded.set_tooltip_text(Some(&tr("Downloaded")));
+        buttons::tip(&downloaded, || tr("Downloaded"));
         downloaded.update_property(&[gtk::accessible::Property::Label(&tr("Downloaded"))]);
         downloaded.set_visible(false);
         row.append(&downloaded);
@@ -374,10 +377,13 @@ impl ListRow {
         let trailing = gtk::Box::new(gtk::Orientation::Horizontal, TRAILING_GAP);
         trailing.set_valign(gtk::Align::Center);
         if style.heart {
-            let heart = buttons::icon(Circle::Heart, "heart", &tr("Add to Favourites"));
+            let shown = row.downgrade();
+            let heart = buttons::row_icon(Circle::Heart, "heart", move || {
+                let data = shown.upgrade().and_then(|row| row.data());
+                heart_hint(data.is_some_and(|d| d.favorite))
+            });
             heart.add_css_class("row-button");
             heart.add_css_class("row-heart");
-            heart.set_focus_on_click(false);
             heart.connect_clicked(glib::clone!(
                 #[weak]
                 row,
@@ -407,10 +413,9 @@ impl ListRow {
         if style.more {
             // More at the row's end, shown on hover or keyboard focus (CSS):
             // the same menu as a right click.
-            let more = buttons::icon(Circle::Small, "more", &tr("More"));
+            let more = buttons::row_icon(Circle::Small, "more", || tr("More"));
             more.add_css_class("row-button");
             more.add_css_class("row-more");
-            more.set_focus_on_click(false);
             more.connect_clicked(glib::clone!(
                 #[weak]
                 row,
@@ -430,9 +435,10 @@ impl ListRow {
             Removal::Playlist => Some(tr("Remove from Playlist")),
         };
         if let Some(label) = remove_label {
-            let remove = buttons::icon(Circle::Small, "close", &label);
+            let words = label.clone();
+            let remove = buttons::row_icon(Circle::Small, "close", move || words.clone());
+            remove.update_property(&[gtk::accessible::Property::Label(&label)]);
             remove.add_css_class("row-button");
-            remove.set_focus_on_click(false);
             remove.connect_clicked(glib::clone!(
                 #[weak]
                 row,
@@ -524,6 +530,17 @@ impl ListRow {
         rowhearts::ask(item);
     }
 
+    /// Shows `data` in a row outside a list view; nothing is drawn again when it
+    /// does already.
+    pub fn show(&self, data: &ItemData) {
+        let same = self
+            .item()
+            .is_some_and(|item| item.with(|shown| shown == Some(data)));
+        if !same {
+            self.bind(&Item::new(Some(data.clone())));
+        }
+    }
+
     pub fn unbind(&self) {
         if let Some((item, id)) = self.imp().item.borrow_mut().take() {
             item.disconnect(id);
@@ -572,7 +589,7 @@ impl ListRow {
             // An outline until the song is a favourite; its label names the
             // song.
             let fav = d.is_some_and(|d| d.favorite);
-            show_heart(h, fav, d.map_or("", |d| d.title.as_str()));
+            paint_heart(h, fav, d.map_or("", |d| d.title.as_str()));
             h.set_visible(
                 d.is_some_and(|d| matches!(d.track, Some(TrackRef::Library(_) | TrackRef::Source(_)))),
             );
@@ -609,14 +626,16 @@ impl ListRow {
         let title = d.map_or("", |d| d.title.as_str());
         if let Some(play) = imp.play.borrow().as_ref() {
             let label = trf("Play {title}", &[("title", title)]);
-            play.set_tooltip_text(Some(&tr("Play")));
             play.update_property(&[gtk::accessible::Property::Label(&label)]);
         }
         if let Some(more) = imp.more.borrow().as_ref() {
             let label = trf("More for {title}", &[("title", title)]);
             more.update_property(&[gtk::accessible::Property::Label(&label)]);
         }
-        self.set_tooltip_text(service.map(|s| actions::open_in_label(&s)).as_deref());
+        let opens = service.map(|s| actions::open_in_label(&s));
+        if self.tooltip_text().as_deref() != opens.as_deref() {
+            self.set_tooltip_text(opens.as_deref());
+        }
         // One accessible name for the row: title and subtitle (and why it
         // cannot play).
         if let Some(d) = d {
@@ -624,7 +643,7 @@ impl ListRow {
             let name = format::dot_join([Some(d.title.as_str()), Some(d.subtitle.as_str()), reason]);
             self.update_property(&[gtk::accessible::Property::Label(&name)]);
         }
-        self.update_playing();
+        self.mark_playing(&Playing::now());
     }
 
     /// A song's names under its title, and its album in its column: links to
@@ -663,28 +682,28 @@ impl ListRow {
     }
 
     /// Marks the row of the song that is playing (tint and level glyph).
-    fn update_playing(&self) {
+    fn mark_playing(&self, playing: &Playing) {
         let imp = self.imp();
-        let now = try_app().and_then(|a| a.shown_track());
-        let track = imp
-            .item
-            .borrow()
-            .as_ref()
-            .and_then(|(i, _)| i.with(|d| d.and_then(|d| d.track.clone())));
-        let current = is_current(track.as_ref(), now.as_ref());
-        let playing = current && try_app().is_some_and(|a| a.is_playing());
+        let current = imp.item.borrow().as_ref().is_some_and(|(item, _)| {
+            item.with(|d| is_current(d.and_then(|d| d.track.as_ref()), playing.track.as_ref()))
+        });
+        let moves = current && playing.moves;
+        // The playing row shows its level glyph instead of the play button.
+        let offers_play = imp.plays.get() && !current;
+        // Every row hears of every change of what plays: most show it already.
+        let marks = Some((current, moves, offers_play));
+        if imp.marks.replace(marks) == marks {
+            return;
+        }
         if current {
             self.add_css_class("playing");
         } else {
             self.remove_css_class("playing");
         }
-        imp.playing.set(current);
         if let Some(level) = imp.level.borrow().as_ref() {
             level.set_visible(current);
-            level.set_playing(playing);
+            level.set_playing(moves);
         }
-        // The playing row shows its level glyph instead of the play button.
-        let offers_play = imp.plays.get() && !current;
         if let Some(play) = imp.play.borrow().as_ref() {
             play.set_visible(offers_play);
         }
@@ -725,6 +744,23 @@ fn add_menu_click<W: IsA<gtk::Widget>>(widget: &W, data: fn(&W) -> Option<ItemDa
     widget.add_controller(click);
 }
 
+/// What plays, for the rows to mark theirs.
+struct Playing {
+    track: Option<TrackRef>,
+    /// The music is not paused.
+    moves: bool,
+}
+
+impl Playing {
+    fn now() -> Playing {
+        let app = try_app();
+        Playing {
+            track: app.as_ref().and_then(|a| a.shown_track()),
+            moves: app.is_some_and(|a| a.is_playing()),
+        }
+    }
+}
+
 /// Whether a row's track is the one playing.
 fn is_current(track: Option<&TrackRef>, now: Option<&TrackRef>) -> bool {
     matches!((track, now), (Some(a), Some(b)) if a == b)
@@ -747,21 +783,29 @@ fn is_song(d: &ItemData) -> bool {
 /// A heart for a song: filled in the accent while it is a favourite, an
 /// outline until then; it says what it does, naming the song.
 pub fn show_heart(heart: &gtk::Button, favorite: bool, title: &str) {
+    heart.set_tooltip_text(Some(&heart_hint(favorite)));
+    paint_heart(heart, favorite, title);
+}
+
+/// What a click on a heart does.
+fn heart_hint(favorite: bool) -> String {
+    if favorite {
+        tr("Remove from Favourites")
+    } else {
+        tr("Add to Favourites")
+    }
+}
+
+/// [`show_heart`] without the tooltip, which a row's heart has for itself.
+fn paint_heart(heart: &gtk::Button, favorite: bool, title: &str) {
     if let Some(g) = glyph::of(heart) {
         g.set_name_glyph(if favorite { "heart-filled" } else { "heart" });
     }
-    let (hint, label) = if favorite {
-        (
-            tr("Remove from Favourites"),
-            trf("Remove {title} from Favourites", &[("title", title)]),
-        )
+    let label = if favorite {
+        trf("Remove {title} from Favourites", &[("title", title)])
     } else {
-        (
-            tr("Add to Favourites"),
-            trf("Add {title} to Favourites", &[("title", title)]),
-        )
+        trf("Add {title} to Favourites", &[("title", title)])
     };
-    heart.set_tooltip_text(Some(&hint));
     heart.update_property(&[gtk::accessible::Property::Label(&label)]);
     if favorite {
         heart.add_css_class("on");
@@ -914,20 +958,21 @@ fn register(row: &ListRow) {
     if !LISTENING.with(|l| l.replace(true)) {
         app().listen(|change| {
             let layout = matches!(change, Change::Layout);
-            let library = matches!(change, Change::Library);
-            if layout || library || matches!(change, Change::NowPlaying | Change::Playback | Change::Remote) {
+            let hearts = matches!(change, Change::Library(parts) if parts.favorites || parts.songs);
+            if layout || hearts || matches!(change, Change::NowPlaying | Change::Playback | Change::Remote) {
                 let rows: Vec<ListRow> =
                     ROWS.with(|r| r.borrow().iter().filter_map(|w| w.upgrade()).collect());
+                let playing = Playing::now();
                 for row in rows {
                     // Phones leave out the length and the links.
                     if layout {
                         row.update();
-                    } else if library {
+                    } else if hearts {
                         if let Some(item) = row.item() {
                             rowhearts::ask(&item);
                         }
                     } else {
-                        row.update_playing();
+                        row.mark_playing(&playing);
                     }
                 }
             }
@@ -958,10 +1003,13 @@ impl Card {
         // Hovering or focusing lifts the cover and shows a glass play button
         // in its bottom start corner that plays the album or playlist, and
         // More in its top end corner.
-        let play = buttons::icon(Circle::Bar, "play", &tr("Play"));
+        let shown = card.downgrade();
+        let play = buttons::row_icon(Circle::Bar, "play", move || {
+            let data = shown.upgrade().and_then(|card| card.data());
+            play_label(data.as_ref())
+        });
         play.set_halign(gtk::Align::Start);
         play.set_valign(gtk::Align::End);
-        play.set_focus_on_click(false);
         play.add_css_class("prominent");
         play.add_css_class("card-play");
         play.add_css_class("veil");
@@ -974,10 +1022,9 @@ impl Card {
                 }
             }
         ));
-        let more = buttons::icon(Circle::Small, "more", &tr("More"));
+        let more = buttons::row_icon(Circle::Small, "more", || tr("More"));
         more.set_halign(gtk::Align::End);
         more.set_valign(gtk::Align::Start);
-        more.set_focus_on_click(false);
         more.add_css_class("prominent");
         more.add_css_class("card-more");
         more.add_css_class("veil");
@@ -1090,9 +1137,7 @@ impl Card {
             let playable = d
                 .is_some_and(|d| card_plays(item_kind(d), d.playable) && actions::collection_of(d).is_some());
             play.set_visible(playable);
-            let label = trf("Play {title}", &[("title", d.map_or("", |d| d.title.as_str()))]);
-            play.set_tooltip_text(Some(&label));
-            play.update_property(&[gtk::accessible::Property::Label(&label)]);
+            play.update_property(&[gtk::accessible::Property::Label(&play_label(d))]);
         }
         if let Some(more) = imp.more.borrow().as_ref() {
             let label = trf(
@@ -1106,6 +1151,14 @@ impl Card {
             self.update_property(&[gtk::accessible::Property::Label(&name)]);
         }
     }
+}
+
+/// "Play {title}", for a cover's play button.
+fn play_label(data: Option<&ItemData>) -> String {
+    trf(
+        "Play {title}",
+        &[("title", data.map_or("", |d| d.title.as_str()))],
+    )
 }
 
 /// A factory of list rows in `style`.

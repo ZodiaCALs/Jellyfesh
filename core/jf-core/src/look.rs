@@ -4,7 +4,9 @@
 //! font setting names, and the glass style and Now Playing backdrop the
 //! settings choose, which need Jellyfesh Pro; and the vinyl record (ADR-0038
 //! §4), which needs Pro but no plugin; and the mini player's window (ADR-0049),
-//! with the look's corners and text size. Lyrics have no glow (ADR-0038 §1).
+//! with the look's corners and text size; and the lyrics' own font (for
+//! everyone), weight and colour (Pro), which the settings choose and the
+//! plugin's look gives where they don't (ADR-0059). Lyrics have no glow (ADR-0038 §1).
 //! While looks are tried (ADR-0046), the tried glass style and backdrop show
 //! without Pro, and the plugin's look is the one for the tried settings.
 //!
@@ -94,11 +96,11 @@ pub(crate) fn resolve(
         ..LookSnapshot::defaults(version)
     };
     let (Some(look), Some(plugin)) = (look, plugin) else {
-        return defaults;
+        return with_lyrics(defaults, extras);
     };
     let corner_scale = look.corner_scale.unwrap_or(defaults.corner_scale);
     let text_scale = look.text_scale.unwrap_or(defaults.text_scale);
-    LookSnapshot {
+    let resolved = LookSnapshot {
         version,
         corner_scale,
         glass: look.glass.unwrap_or(defaults.glass),
@@ -128,7 +130,67 @@ pub(crate) fn resolve(
             .choices
             .map_or(defaults.shortcuts, |choices| app_shortcuts(&choices.shortcuts)),
         ..defaults
+    };
+    with_lyrics(resolved, extras)
+}
+
+/// `look` with what the settings say of the lyrics (ADR-0059): their font, and
+/// while Pro is active or they are being tried their weight and colour.
+fn with_lyrics(mut look: LookSnapshot, extras: Extras<'_>) -> LookSnapshot {
+    let settings = extras.settings;
+    (look.lyrics_typeface, look.lyrics_font_family) = match settings.lyrics_font.as_deref() {
+        None => (look.typeface, look.font_family.clone()),
+        Some("system") => (Typeface::System, None),
+        Some("rounded") => (Typeface::Rounded, None),
+        Some("serif") => (Typeface::Serif, None),
+        Some("mono") => (Typeface::Mono, None),
+        Some(family) => (Typeface::System, Some(family.to_owned())),
+    };
+    if let Some(weight) = settings.lyrics_weight
+        && (extras.pro || extras.unlocks.lyrics_weight)
+    {
+        look.lyrics_weight = weight;
     }
+    if let Some(colour) = settings.lyrics_colour
+        && (extras.pro || extras.unlocks.lyrics_colour)
+    {
+        look.lyrics_highlight = colour;
+    }
+    look
+}
+
+/// The lyrics' weight and colour a person chose in Customize before v0.2.0, read
+/// from its stored settings in `plugins_dir` (the plugin host's folder) before its
+/// new version drops them: they are the app's now (ADR-0059 §2).
+pub(crate) fn carried_over(plugins_dir: &std::path::Path) -> (Option<LyricsWeight>, Option<LyricsHighlight>) {
+    let path = plugins_dir
+        .join("data")
+        .join("org.jellyfesh.customize")
+        .join("settings.json");
+    let Some(stored) = std::fs::read(path)
+        .ok()
+        .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok())
+    else {
+        return (None, None);
+    };
+    let text = |key: &str| stored.get(key).and_then(serde_json::Value::as_str);
+    let weight = match text("lyrics_weight") {
+        Some("regular") => Some(LyricsWeight::Regular),
+        Some("medium") => Some(LyricsWeight::Medium),
+        Some("semibold") => Some(LyricsWeight::Semibold),
+        Some("heavy") => Some(LyricsWeight::Heavy),
+        // Bold is what the lyrics are without a choice.
+        _ => None,
+    };
+    let colour = match text("highlight") {
+        Some("accent") => Some(LyricsHighlight::Accent),
+        Some("custom") => text("highlight_colour")
+            .filter(|hex| jf_plugin_host::schema::is_color(hex))
+            .and_then(|hex| u32::from_str_radix(&hex[1..], 16).ok())
+            .map(|rgb| LyricsHighlight::Custom { rgb }),
+        _ => None,
+    };
+    (weight, colour)
 }
 
 fn typeface(t: host::Typeface) -> Typeface {
@@ -208,6 +270,7 @@ fn mini_player(m: host::MiniPlayerStyle) -> MiniPlayerStyle {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::trial::Unlocks;
     use crate::types::FluidMotion;
 
     fn extras(settings: &Settings, pro: bool) -> Extras<'_> {
@@ -414,9 +477,10 @@ mod tests {
             ..Settings::default()
         };
         let with = |glass_style, backdrop| Extras {
-            unlocks: crate::trial::Unlocks {
+            unlocks: Unlocks {
                 glass_style,
                 backdrop,
+                ..Unlocks::default()
             },
             ..extras(&settings, false)
         };
@@ -478,5 +542,129 @@ mod tests {
         );
         let off = Settings::default();
         assert!(!resolve(Some(&host::Look::default()), Some("org.x"), extras(&off, true), 8).vinyl);
+    }
+
+    /// The lyrics' own font is for everyone; their weight and colour need Pro, or a
+    /// trial of them, and win over the plugin's look.
+    #[test]
+    fn the_lyrics_have_their_own_font_weight_and_colour() {
+        let settings = Settings {
+            lyrics_font: Some("Noto Serif".into()),
+            lyrics_weight: Some(LyricsWeight::Medium),
+            lyrics_colour: Some(LyricsHighlight::Custom { rgb: 0x12_34_56 }),
+            ..Settings::default()
+        };
+        let extras = |pro, unlocks| Extras {
+            choices: None,
+            settings: &settings,
+            pro,
+            unlocks,
+        };
+        let free = resolve(None, None, extras(false, Unlocks::default()), 1);
+        assert_eq!(
+            (free.lyrics_typeface, free.lyrics_font_family.as_deref()),
+            (Typeface::System, Some("Noto Serif"))
+        );
+        assert_eq!(free.font_family, None, "the interface keeps its font");
+        assert_eq!(
+            (free.lyrics_weight, free.lyrics_highlight),
+            (LyricsWeight::Bold, LyricsHighlight::Artwork)
+        );
+        let tried = resolve(
+            None,
+            None,
+            extras(
+                false,
+                Unlocks {
+                    lyrics_colour: true,
+                    ..Unlocks::default()
+                },
+            ),
+            1,
+        );
+        assert_eq!(tried.lyrics_weight, LyricsWeight::Bold);
+        assert_eq!(
+            tried.lyrics_highlight,
+            LyricsHighlight::Custom { rgb: 0x12_34_56 }
+        );
+        let look = host::Look {
+            typeface: Some(host::Typeface::Rounded),
+            lyrics_weight: Some(host::LyricsWeight::Heavy),
+            lyrics_highlight: Some(host::Highlight::Accent),
+            ..host::Look::default()
+        };
+        let pro = resolve(Some(&look), Some("org.x"), extras(true, Unlocks::default()), 1);
+        assert_eq!(pro.lyrics_weight, LyricsWeight::Medium);
+        assert_eq!(pro.lyrics_highlight, LyricsHighlight::Custom { rgb: 0x12_34_56 });
+        // Without a choice the lyrics follow the look and the interface's font.
+        let plain = Settings::default();
+        let follows = resolve(
+            Some(&look),
+            Some("org.x"),
+            Extras {
+                settings: &plain,
+                ..extras(true, Unlocks::default())
+            },
+            1,
+        );
+        assert_eq!(follows.lyrics_typeface, Typeface::Rounded);
+        assert_eq!(
+            (follows.lyrics_weight, follows.lyrics_highlight),
+            (LyricsWeight::Heavy, LyricsHighlight::Accent)
+        );
+        for (font, typeface) in [
+            ("system", Typeface::System),
+            ("rounded", Typeface::Rounded),
+            ("serif", Typeface::Serif),
+            ("mono", Typeface::Mono),
+        ] {
+            let settings = Settings {
+                lyrics_font: Some(font.into()),
+                ..Settings::default()
+            };
+            let own = resolve(
+                Some(&look),
+                Some("org.x"),
+                Extras {
+                    settings: &settings,
+                    ..extras(true, Unlocks::default())
+                },
+                1,
+            );
+            assert_eq!((own.lyrics_typeface, own.lyrics_font_family), (typeface, None));
+        }
+    }
+
+    #[test]
+    fn what_customize_had_of_the_lyrics_carries_over() {
+        let dir = tempfile::tempdir().unwrap();
+        assert_eq!(carried_over(dir.path()), (None, None), "nothing stored");
+        let folder = dir.path().join("data/org.jellyfesh.customize");
+        std::fs::create_dir_all(&folder).unwrap();
+        let stored = |json: &str| {
+            std::fs::write(folder.join("settings.json"), json).unwrap();
+            carried_over(dir.path())
+        };
+        assert_eq!(
+            stored(r##"{"lyrics_weight": "bold", "highlight": "artwork", "highlight_colour": "#FF8A3D"}"##),
+            (None, None),
+            "what they are without a choice"
+        );
+        assert_eq!(
+            stored(r##"{"lyrics_weight": "heavy", "highlight": "custom", "highlight_colour": "#00A0ff"}"##),
+            (
+                Some(LyricsWeight::Heavy),
+                Some(LyricsHighlight::Custom { rgb: 0x00A0FF })
+            )
+        );
+        assert_eq!(
+            stored(r#"{"highlight": "accent"}"#),
+            (None, Some(LyricsHighlight::Accent))
+        );
+        assert_eq!(
+            stored(r#"{"highlight": "custom", "highlight_colour": "red"}"#),
+            (None, None)
+        );
+        assert_eq!(stored("not json"), (None, None));
     }
 }

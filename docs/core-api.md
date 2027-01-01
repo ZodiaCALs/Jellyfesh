@@ -164,7 +164,7 @@ is left after half of it (at most 4 minutes); earlier it counts as a skip.
 appearance (system/light/dark), style (artwork/misty backdrop), app_icon
 (`automatic` or one of the ten, ADR-0017), hue_source (artwork or a fixed
 hue), reduce_effects, transparency (0 solid … 1 clearest, default 0.5;
-the core keeps it within 0–1), lyrics_size (small/medium/large),
+the core keeps it within 0–1), lyrics_scale (0.6–2.0, v0.2.0; `lyrics_size` until then),
 lyrics_align (start/center), show_translation, show_romanization, crossfade
 (enabled, 1–12 s, album continuity), replaygain_mode, preamp_db, eq,
 output_device, resume_on_launch (the core resumes the restored queue at its
@@ -223,7 +223,11 @@ same way; ADR-0048), opening_animation (on; each app keeps a copy for its next
 start, before the core is up; ADR-0047), navigation (`Sidebar`, the default,
 `TopBar`, `Rail`: where the places are in a wide window) and home_layout
 (`Shelves`, the default, `Compact`; ADR-0050), and lyrics_gradual (Gradual
-Change, on; ADR-0051). The core applies playback, library, source and
+Change, on; ADR-0051), and from v0.2.0 the lyrics' look (`lyrics_font`,
+`lyrics_weight`, `lyrics_colour`, `word_by_word`, `word_rise`, `word_grow`,
+`word_estimate`: "The lyrics' look" below), animations (`Lively`, the default, `Calm`,
+`Off`: how much the app moves; each app keeps a copy beside that of
+opening_animation; ADR-0056) and proxy ([`proxy.md`](proxy.md)). The core applies playback, library, source and
 download settings; shells apply the appearance ones, the lyrics bar, Desktop
 Lyrics and the mini player among them. Settings saved before a field existed
 read with its default (nested objects field by field). While looks are tried
@@ -687,6 +691,27 @@ is off.
 * **`shortcuts`** (v0.1.2, ADR-0052): the platform's commands with the keys they
   have now, below.
 
+* **`lyrics_weight`, `lyrics_highlight`, `lyrics_typeface`, `lyrics_font_family`** (v0.2.0,
+  ADR-0059): what to draw lyrics with, below.
+
+### The lyrics' look (v0.2.0, ADR-0059)
+
+`Settings` has what the person chose in the lyrics' menu or in Settings, and the `Look` slice what to
+draw:
+
+| `Settings` | | Draw |
+| --- | --- | --- |
+| `lyrics_scale` | 0.6 to 2.0 in steps of 0.05 (the core keeps it there), 1 by default | Now Playing's line, translation and romanization sizes × it |
+| `lyrics_font` | `None`: the app's own; `system`, `rounded`, `serif`, `mono`, or a family on the device (1–128 characters) | `LookSnapshot::lyrics_font_family`, else `lyrics_typeface` |
+| `lyrics_weight` (Pro) | `None`: as the look says | `LookSnapshot::lyrics_weight` |
+| `lyrics_colour` (Pro) | `None`, or `Artwork`, `Accent`, `Custom { rgb }` | `LookSnapshot::lyrics_highlight` |
+| `word_by_word`, `word_rise`, `word_grow` | on | the effects on a word being sung (ui.md); `LyricTimeline::word_held` marks the words that grow |
+| `word_estimate` | off | nothing: the `Lyrics` slice comes again with words in lines that had none, `LyricsSnapshot::estimated` set |
+
+They are looks: `TrySettings` tries them, a weight or a colour as a Pro look. The lyrics' menu sends `SetSettings`
+at once instead. Until v0.1.2 the weight and the colour were Customize's settings; the core reads what it had once, at the
+first start of v0.2.0, and makes it the app's.
+
 ### Shortcut keys (v0.1.2, ADR-0052)
 
 `LookSnapshot::shortcuts` lists the platform's commands (`ShortcutCommand`) in the
@@ -1146,6 +1171,10 @@ link-local fe80::/10 and unique local fc00::/7; multicast and broadcast;
 
 ## Status in this release's development
 
+v0.2.0: the types and commands of the sections above are the contract. New: the lyrics' look and words one by one (ADR-0059),
+`animations` (ADR-0056), `proxy` and `set_system_proxies` ([`proxy.md`](proxy.md)), `set_language` (ADR-0055), accounts
+([`accounts.md`](accounts.md), ADR-0057) and more on-device models ([`models.md`](models.md)). `lyrics_size` is gone.
+
 v0.1.2: the types and commands of the sections above are the contract. New in
 v0.1.2: where the lyrics stay (`LyricTimeline::place`, `LyricsBar::current`
 and `dots`; ADR-0051); the settings `opening_animation` (ADR-0047),
@@ -1394,9 +1423,10 @@ saved until `KeepTrial`, and quitting or a crash leaves the saved look.
   `SetSettings`; only its looks are read: `appearance`, `hue_source`,
   `transparency` (kept within 0–1), `glass_style`, `panel_material`,
   `now_playing_background` (with `style` kept in step), `fluid_motion`,
-  `lyrics_size`, `lyrics_align`, `show_translation`, `show_romanization`,
-  `show_lyrics_bar` and, from v0.1.2, `lyrics_gradual`, `navigation` and
-  `home_layout`. Everything else (Reduce Motion and Transparency, the app
+  `lyrics_scale`, `lyrics_align`, `show_translation`, `show_romanization`,
+  `show_lyrics_bar`, from v0.1.2 `lyrics_gradual`, `navigation` and
+  `home_layout`, and from v0.2.0 `lyrics_font`, `lyrics_weight`, `lyrics_colour`
+  and the four `word_…`. Everything else (Reduce Motion and Transparency, Animations, the app
   icon, the mini player, Desktop Lyrics, vinyl and every other setting) is
   saved with `SetSettings` as before.
 * `TryPluginSettings { id, settings_json }`: an appearance plugin's settings
@@ -1417,8 +1447,8 @@ saved until `KeepTrial`, and quitting or a crash leaves the saved look.
   `Sources` slice goes out first) and ends that part of the trial.
 * **Pro:** a trial tries a Pro look when it changes the glass style to one
   other than Standard, the backdrop or Fluid Motion while the tried backdrop
-  is Fluid, or the appearance plugin's settings. Without Pro the tried glass
-  style, backdrop (with its motion) and plugin look show anyway; the looks it
+  is Fluid, the lyrics' weight or colour to one, or the appearance plugin's settings. Without Pro the
+  tried glass style, backdrop (with its motion), lyrics' weight and colour and plugin look show anyway; the looks it
   leaves alone follow Pro as before.
 * `KeepTrial` saves the tried looks and stores the plugin's settings (the
   plugin's first; if they cannot be stored the trial stays and the command
@@ -1432,7 +1462,7 @@ plugin_settings_json, needs_pro, keeping })`: `changes` lists what the trial
 changes in the pages' order (`Theme`, `Accent`, `Transparency`,
 `GlassStyle`, `PanelMaterial`, `Backdrop`, `FluidMotion`, `LyricsSize`,
 `LyricsAlign`, `Translation`, `Romanization`, `LyricsBar`, `LyricsGradual`,
-`Navigation`, `HomeLayout`, `Plugin`); `plugin` and `plugin_settings_json` are the appearance plugin whose settings
+`LyricsFont`, `LyricsWeight`, `LyricsColour`, `WordByWord`, `Navigation`, `HomeLayout`, `Plugin`); `plugin` and `plugin_settings_json` are the appearance plugin whose settings
 are tried and those settings, defaults filled in, which its form shows in
 place of `PluginSummary.settings_json`. While `active`, show the bar
 ("Trying a new look." with Undo and Keep; docs/ui.md, "Settings"), and send

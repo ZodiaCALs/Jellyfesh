@@ -37,7 +37,7 @@ pub enum Kind {
 }
 
 /// What a row shows and acts on.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct ItemData {
     pub kind: Kind,
     /// Library id of the album, artist, track or playlist; entry id for
@@ -128,7 +128,12 @@ impl Item {
         f(self.imp().data.borrow().as_ref())
     }
 
+    /// Shows `data`. The same again (a page read after a change elsewhere) tells
+    /// nothing, so its row is not drawn again.
     pub fn set_data(&self, data: Option<ItemData>) {
+        if self.with(|shown| shown == data.as_ref()) {
+            return;
+        }
         *self.imp().data.borrow_mut() = data;
         self.emit_by_name::<()>("changed", &[]);
     }
@@ -277,6 +282,18 @@ impl PagedModel {
             self.imp().pages.borrow_mut().request(page);
             self.load_page(page);
         }
+    }
+
+    /// The first `gone` items went and the others moved up. Their rows stay as
+    /// they are and are read again in place.
+    pub fn advance(&self, gone: u32) {
+        let gone = gone.min(self.n_items());
+        if gone > 0 {
+            self.imp().pages.borrow_mut().reset();
+            self.imp().items.borrow_mut().drain(..gone as usize);
+            self.items_changed(0, gone, 0);
+        }
+        self.reload(self.n_items());
     }
 
     fn load_page(&self, page: u32) {

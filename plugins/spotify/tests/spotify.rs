@@ -93,6 +93,12 @@ fn browser_get(url: &str) -> String {
     answer
 }
 
+/// Everything the plugin tells people is there in every language (plugin API 1.8).
+#[test]
+fn what_it_says_is_in_every_language() {
+    check_words(Path::new(env!("CARGO_MANIFEST_DIR")), &["Client ID"]);
+}
+
 #[test]
 fn signs_in_with_pkce_and_the_persons_own_client_id() {
     let mock = mock::start();
@@ -248,6 +254,29 @@ fn an_account_without_a_seat_is_told_why() {
     assert!(message.contains("User Management"), "{message}");
     assert_eq!(stored(&env, "session"), None, "no half sign-in is kept");
     assert_eq!(account_stored(&env, "session"), None, "no half sign-in is kept");
+}
+
+/// The browser has a proxy of its own, and Jellyfesh does not know it: the
+/// sign-in page opens, and the exchange after it goes nowhere.
+#[test]
+fn a_browser_with_a_way_of_its_own_is_told_from_a_dead_service() {
+    let mock = mock::start();
+    let (env, port) = install(&mock);
+    let nowhere = format!("http://127.0.0.1:{}", free_port());
+    env.settings(
+        ID,
+        json!({ "test_server": nowhere, "client_id": mock::CLIENT_ID }),
+    );
+    let flow = login(&env.host, ID, AuthKind::Oauth);
+    let AuthStep::Failed { message } = finish_sign_in(&mock, &flow, port) else {
+        panic!("nothing answers there");
+    };
+    assert_eq!(
+        message,
+        "Your browser reached Spotify, but Jellyfesh cannot: 127.0.0.1 refused the connection. If your browser \
+         uses a proxy of its own, enter it in Jellyfesh's settings (Sources, Proxy), then sign in again."
+    );
+    assert_eq!(account_stored(&env, "session"), None);
 }
 
 #[test]
@@ -533,7 +562,7 @@ fn searches_and_browses_the_library() {
 fn the_published_package_keeps_to_spotify_and_its_terms() {
     let files = PluginFiles::read(crate_dir());
     let manifest = jf_plugin_host::manifest::parse(&files.manifest).unwrap();
-    assert_eq!(manifest.api_version.to_string(), "1.5");
+    assert_eq!(manifest.api_version.to_string(), "1.8");
     assert!(
         manifest
             .capabilities

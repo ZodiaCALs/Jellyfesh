@@ -628,6 +628,8 @@ queries! {
     jf_core_roots(NoArgs) => |core, _a| core.roots();
     /// No arguments → `LibraryStats`.
     jf_core_stats(NoArgs) => |core, _a| core.stats();
+    /// `{}` → `LibraryRevisions`.
+    jf_core_library_revisions(NoArgs) => |core, _a| core.library_revisions();
     /// `{"entitlement": StoreEntitlement}` → null.
     jf_core_set_store_entitlement(EntitlementArg) => |core, a| core.set_store_entitlement(a.entitlement);
     /// `{"plugin", "language"}` → schema text or null.

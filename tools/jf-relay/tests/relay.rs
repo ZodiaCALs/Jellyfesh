@@ -1,7 +1,7 @@
 //! The relay end to end on loopback: a browser-like client on one side (raw HTTP/1.1, as
 //! Jellyfesh Web's requests arrive), a mock service on the other, and the checks in between:
-//! origin, token and host; the headers a page may not set forwarded; the answer wrapped; nothing
-//! secret logged.
+//! origin, token and host; the headers a page may not set forwarded; the answer wrapped; the way
+//! out through a proxy; nothing secret logged.
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -9,6 +9,8 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 
+use jf_net::testing::{Kind, TestProxy};
+use jf_net::{ProxyChoice, parse_proxy};
 use jf_relay::{Allow, Config, Relay};
 use zeroize::Zeroizing;
 
@@ -127,6 +129,10 @@ struct Running {
 }
 
 fn relay(allow: Allow, verbose: bool) -> Running {
+    relay_through(ProxyChoice::None, allow, verbose)
+}
+
+fn relay_through(proxy: ProxyChoice, allow: Allow, verbose: bool) -> Running {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
     let log = Arc::new(Mutex::new(Vec::new()));
@@ -136,6 +142,7 @@ fn relay(allow: Allow, verbose: bool) -> Running {
             token: Zeroizing::new(TOKEN.to_owned()),
             origins: vec![ORIGIN.to_owned()],
             allow,
+            proxy,
             verbose,
         },
         Arc::new(move |line: &str| lines.lock().unwrap().push(line.to_owned())),
@@ -488,6 +495,76 @@ fn passes_redirects_and_ranges_back_without_following() {
     assert!(upstream.contains(&("content-range".into(), "bytes 0-3/10".into())));
     assert!(upstream.contains(&("x-asked".into(), "bytes=0-3".into())));
     assert_eq!(service.seen().len(), 2, "one request each, no redirect followed");
+}
+
+/// Behind a company's proxy, or a VPN program's, the proxy is asked for the service by its name.
+#[test]
+fn goes_out_through_the_proxy() {
+    let service = Service::start();
+    for kind in [Kind::Http, Kind::Socks5] {
+        let proxy = TestProxy::start(
+            kind,
+            &[("music.example.com:4533", ([127, 0, 0, 1], service.port).into())],
+            None,
+        );
+        let mut allow = allowing(&service);
+        allow.add("http://music.example.com:4533").unwrap();
+        let choice = ProxyChoice::Custom(parse_proxy(&proxy.url(), "", "").unwrap());
+        let running = relay_through(choice, allow, false);
+        let answer = forward(
+            running.port,
+            "http://music.example.com:4533/plain",
+            "GET",
+            "[]",
+            b"",
+        );
+        assert_eq!(answer.header("jf-relay-status"), Some("200"), "{answer:?}");
+        assert_eq!(proxy.seen(), ["music.example.com:4533"]);
+        // What is not on the allowlist is refused here, and a server on this device needs none.
+        let answer = forward(running.port, "https://elsewhere.example/", "GET", "[]", b"");
+        assert_eq!(answer.header("jf-relay-error"), Some("host"));
+        let answer = forward(
+            running.port,
+            &format!("{}/plain", service.origin()),
+            "GET",
+            "[]",
+            b"",
+        );
+        assert_eq!(answer.header("jf-relay-status"), Some("200"));
+        assert_eq!(proxy.seen().len(), 1);
+    }
+}
+
+#[test]
+fn says_why_a_service_cannot_be_reached() {
+    // A port nobody listens on any more.
+    let port = TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    let mut allow = Allow::bundled().unwrap();
+    allow.add(&format!("http://127.0.0.1:{port}")).unwrap();
+    let gone = ProxyChoice::Custom(parse_proxy(&format!("127.0.0.1:{port}"), "", "").unwrap());
+    let running = relay_through(gone, allow, false);
+    for (url, says) in [
+        (
+            "https://music.163.com/weapi/login".to_owned(),
+            format!("the proxy 127.0.0.1:{port} does not answer; check that it runs"),
+        ),
+        (
+            format!("http://127.0.0.1:{port}/"),
+            "127.0.0.1 refused the connection".to_owned(),
+        ),
+    ] {
+        let answer = forward(running.port, &url, "GET", "[]", b"");
+        assert_eq!(
+            (answer.status, answer.header("jf-relay-error")),
+            (502, Some("upstream"))
+        );
+        let body: serde_json::Value = serde_json::from_slice(&answer.body).unwrap();
+        assert_eq!(body["message"], says);
+    }
 }
 
 #[test]

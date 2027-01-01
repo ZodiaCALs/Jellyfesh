@@ -19,10 +19,10 @@ use gtk::glib;
 use jf_core::{
     AiLyricsSnapshot, AiSortingSnapshot, AuthUpdate, BrowseUpdate, CollectionLoadingUpdate, Command,
     CommandId, CommentsPage, DetailsPage, DevicesSnapshot, DiscoverPage, DisplayClock, DownloadsSnapshot,
-    Event, ForYouSnapshot, LookSnapshot, LyricsSnapshot, NowPlaying, PlaybackSnapshot, PlaylistImportUpdate,
-    ProSnapshot, QueueSnapshot, RadioSnapshot, RemoteSnapshot, RepeatMode, ScanStatus, SearchPage,
-    SearchUpdate, Settings, Snapshot, SourceLibrarySnapshot, SourcesSnapshot, Status, ThemeSnapshot,
-    TrialSnapshot, UpdateSnapshot, monotonic_now_ns,
+    Event, ForYouSnapshot, LibraryRevisions, LookSnapshot, LyricsSnapshot, NowPlaying, PlaybackSnapshot,
+    PlaylistImportUpdate, ProSnapshot, QueueSnapshot, RadioSnapshot, RemoteSnapshot, RepeatMode, ScanStatus,
+    SearchPage, SearchUpdate, Settings, Snapshot, SourceLibrarySnapshot, SourcesSnapshot, Status,
+    ThemeSnapshot, TrialSnapshot, UpdateSnapshot, monotonic_now_ns,
 };
 
 use crate::logic::remote::{self, RemoteView};
@@ -43,7 +43,8 @@ pub enum Change<'a> {
     Sources,
     /// The remote session changed (its track, state, device or devices).
     Remote,
-    Library,
+    /// The library changed, in these parts.
+    Library(Parts),
     Muted,
     Scan(&'a ScanStatus),
     Search(&'a Arc<SearchUpdate>),
@@ -96,6 +97,34 @@ pub enum Change<'a> {
     PageEnd,
 }
 
+/// The parts of the library a change was about, so that a page reads again
+/// only what it shows: a song played changes the plays alone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Parts {
+    /// Songs, albums, artists, covers and the folders.
+    pub songs: bool,
+    pub playlists: bool,
+    pub favorites: bool,
+    /// Play and skip counts.
+    pub plays: bool,
+}
+
+impl Parts {
+    /// What changed between two of the core's answers.
+    fn between(before: LibraryRevisions, now: LibraryRevisions) -> Parts {
+        Parts {
+            songs: before.songs != now.songs,
+            playlists: before.playlists != now.playlists,
+            favorites: before.favorites != now.favorites,
+            plays: before.plays != now.plays,
+        }
+    }
+
+    fn any(self) -> bool {
+        self.songs || self.playlists || self.favorites || self.plays
+    }
+}
+
 type Listener = Rc<dyn Fn(&Change)>;
 
 /// The app's mirror of the core and its shared services.
@@ -134,7 +163,8 @@ pub struct App {
     /// The `Trial` slice (ADR-0046): looks being tried.
     pub trial: RefCell<Arc<TrialSnapshot>>,
     pub muted: Cell<bool>,
-    pub library_revision: Cell<u64>,
+    /// When each part of the library last changed, as last announced.
+    library_revisions: Cell<LibraryRevisions>,
     pub scanning: Cell<bool>,
     /// How the last scan ended (finished or failed) in this run, for
     /// Settings › Library's Last Scan.
@@ -202,6 +232,7 @@ impl App {
         clock.update(snapshot.playback.anchor, monotonic_now_ns());
         let mut remote_clock = DisplayClock::new();
         remote_clock.update(snapshot.remote.anchor, monotonic_now_ns());
+        let library_revisions = Cell::new(bridge.core().library_revisions());
         let app = Rc::new(App {
             bridge: RefCell::new(Some(bridge)),
             thumbs,
@@ -228,7 +259,7 @@ impl App {
             radio: RefCell::new(snapshot.radio),
             trial: RefCell::new(snapshot.trial),
             muted: Cell::new(snapshot.muted),
-            library_revision: Cell::new(snapshot.library_revision),
+            library_revisions,
             scanning: Cell::new(snapshot.scanning),
             last_scan: RefCell::new(None),
             buffering: Cell::new(false),
@@ -385,8 +416,12 @@ impl App {
         if remote {
             self.emit(&Change::Remote);
         }
-        if library {
-            self.emit(&Change::Library);
+        if library && let Some(core) = self.core() {
+            let now = core.library_revisions();
+            let parts = Parts::between(self.library_revisions.replace(now), now);
+            if parts.any() {
+                self.emit(&Change::Library(parts));
+            }
         }
         if ai_lyrics {
             self.emit(&Change::AiLyrics);
@@ -463,10 +498,7 @@ impl App {
                 }
                 dirty.remote = true;
             }
-            Event::LibraryChanged { revision } => {
-                self.library_revision.set(revision);
-                dirty.library = true;
-            }
+            Event::LibraryChanged { .. } => dirty.library = true,
             Event::Scan(status) => {
                 self.scanning.set(matches!(status, ScanStatus::Progress(_)));
                 if !matches!(status, ScanStatus::Progress(_)) {
@@ -553,7 +585,7 @@ impl App {
         // Muted is part of the snapshot; it only changes with SetMuted, which
         // republishes the playback slice.
         if dirty.playback {
-            let muted = self.bridge.borrow().as_ref().map(|b| b.core().snapshot().muted);
+            let muted = self.bridge.borrow().as_ref().map(|b| b.core().is_muted());
             if let Some(m) = muted
                 && m != self.muted.get()
             {

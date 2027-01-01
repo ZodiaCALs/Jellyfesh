@@ -426,9 +426,8 @@ impl Ctx {
         let name = self.name(plugin);
         let text = match (Hold::of(error), error) {
             (Some(Hold::Busy), _) => format!("{name} is busy. Try again in a minute."),
-            (Some(Hold::Unreachable), CallError::Plugin(jf_plugin_host::PluginError::Network(why)))
-                if jf_net::helps(why) =>
-            {
+            // Also what asking again does not mend, such as a network that blocks the service.
+            (_, CallError::Plugin(jf_plugin_host::PluginError::Network(why))) if jf_net::helps(why) => {
                 format!("{name} can't be reached: {}.", why.trim_end_matches('.'))
             }
             (Some(Hold::Unreachable), _) => {

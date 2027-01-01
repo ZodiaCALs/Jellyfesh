@@ -46,7 +46,7 @@
   );
 
   /** The rows' heart for the song playing (none for a dropped file). */
-  const heart = $derived(row ? (void app.collections.revision, playingHeart(app, row, toast)) : null);
+  const heart = $derived(row ? (void app.collections.hearts, playingHeart(app, row, toast)) : null);
 
   const lyrics = $derived(
     settings.value.show_lyrics_bar && player.lyrics.status === 'ready' ? timedLyrics(player.lyrics.lyrics) : null,

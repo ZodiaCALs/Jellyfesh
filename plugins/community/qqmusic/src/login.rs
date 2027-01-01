@@ -133,9 +133,9 @@ pub fn begin(flow: Flow) -> Result<FlowStep> {
     {
         Ok(page) if page.is_success() => page.text(),
         Ok(page) => {
+            let status = page.status;
             return Ok(FlowStep::failed(format!(
-                "WeChat's sign-in page did not open (HTTP {}).",
-                page.status
+                "WeChat's sign-in page did not open (HTTP {status})."
             )));
         }
         Err(error) => return Ok(FlowStep::failed(unreachable("WeChat", &error.into()))),
@@ -273,10 +273,12 @@ pub fn finish(way: Way, code: &str) -> FlowStep {
     session.nickname = nickname(&data, &session);
     match api::save_session(&session) {
         Ok(()) => FlowStep::done(session.nickname.clone()),
-        Err(error) => FlowStep::failed(format!(
-            "Jellyfesh could not keep the sign-in in your system's keystore: {}",
-            crate::error_text(&error)
-        )),
+        Err(error) => {
+            let why = crate::error_text(&error);
+            FlowStep::failed(format!(
+                "Jellyfesh could not keep the sign-in in your system's keystore: {why}"
+            ))
+        }
     }
 }
 

@@ -27,15 +27,19 @@ pub enum TrialChange {
     Romanization,
     LyricsBar,
     LyricsGradual,
+    LyricsFont,
+    LyricsWeight,
+    LyricsColour,
+    WordByWord,
     Navigation,
     HomeLayout,
     Plugin,
 }
 
 /// The looks a trial tries, in the pages' order (the core's `trial::LOOKS`). Everything else
-/// (Reduce Motion and Transparency, the opening animation, the language, the mini player, Desktop
+/// (Reduce Motion and Transparency, Animations, the opening animation, the language, the mini player, Desktop
 /// Lyrics, vinyl and every setting not about looks) applies at once.
-pub const LOOKS: [TrialChange; 15] = [
+pub const LOOKS: [TrialChange; 19] = [
     TrialChange::Theme,
     TrialChange::Accent,
     TrialChange::Transparency,
@@ -49,6 +53,10 @@ pub const LOOKS: [TrialChange; 15] = [
     TrialChange::Romanization,
     TrialChange::LyricsBar,
     TrialChange::LyricsGradual,
+    TrialChange::LyricsFont,
+    TrialChange::LyricsWeight,
+    TrialChange::LyricsColour,
+    TrialChange::WordByWord,
     TrialChange::Navigation,
     TrialChange::HomeLayout,
 ];
@@ -62,12 +70,19 @@ pub fn copy_looks(to: &mut WebSettings, from: &WebSettings) {
     to.panel_material = from.panel_material;
     to.style = from.style;
     to.fluid_motion = from.fluid_motion;
-    to.lyrics_size = from.lyrics_size;
+    to.lyrics_scale = from.lyrics_scale;
     to.lyrics_align = from.lyrics_align;
     to.show_translation = from.show_translation;
     to.show_romanization = from.show_romanization;
     to.show_lyrics_bar = from.show_lyrics_bar;
     to.lyrics_gradual = from.lyrics_gradual;
+    to.lyrics_font.clone_from(&from.lyrics_font);
+    to.lyrics_weight = from.lyrics_weight;
+    to.lyrics_colour = from.lyrics_colour;
+    to.word_by_word = from.word_by_word;
+    to.word_rise = from.word_rise;
+    to.word_grow = from.word_grow;
+    to.word_estimate = from.word_estimate;
     to.navigation = from.navigation;
     to.home_layout = from.home_layout;
 }
@@ -82,12 +97,19 @@ fn differs(change: TrialChange, a: &WebSettings, b: &WebSettings) -> bool {
         TrialChange::PanelMaterial => a.panel_material != b.panel_material,
         TrialChange::Backdrop => a.style != b.style,
         TrialChange::FluidMotion => a.fluid_motion != b.fluid_motion,
-        TrialChange::LyricsSize => a.lyrics_size != b.lyrics_size,
+        TrialChange::LyricsSize => a.lyrics_scale != b.lyrics_scale,
         TrialChange::LyricsAlign => a.lyrics_align != b.lyrics_align,
         TrialChange::Translation => a.show_translation != b.show_translation,
         TrialChange::Romanization => a.show_romanization != b.show_romanization,
         TrialChange::LyricsBar => a.show_lyrics_bar != b.show_lyrics_bar,
         TrialChange::LyricsGradual => a.lyrics_gradual != b.lyrics_gradual,
+        TrialChange::LyricsFont => a.lyrics_font != b.lyrics_font,
+        TrialChange::LyricsWeight => a.lyrics_weight != b.lyrics_weight,
+        TrialChange::LyricsColour => a.lyrics_colour != b.lyrics_colour,
+        TrialChange::WordByWord => {
+            let words = |s: &WebSettings| (s.word_by_word, s.word_rise, s.word_grow, s.word_estimate);
+            words(a) != words(b)
+        }
         TrialChange::Navigation => a.navigation != b.navigation,
         TrialChange::HomeLayout => a.home_layout != b.home_layout,
         TrialChange::Plugin => false,
@@ -102,6 +124,10 @@ pub struct Unlocks {
     pub glass_style: bool,
     /// The tried backdrop, Fluid and its motion.
     pub backdrop: bool,
+    /// The lyrics' tried weight.
+    pub lyrics_weight: bool,
+    /// The lyrics' tried colour.
+    pub lyrics_colour: bool,
 }
 
 /// The appearance plugin's tried settings.
@@ -241,6 +267,8 @@ impl Trial {
         self.changes(saved).iter().any(|change| match change {
             TrialChange::GlassStyle => shown.glass_style != jf_palette::GlassStyle::Standard,
             TrialChange::Backdrop | TrialChange::FluidMotion => fluid,
+            TrialChange::LyricsWeight => shown.lyrics_weight.is_some(),
+            TrialChange::LyricsColour => shown.lyrics_colour.is_some(),
             TrialChange::Plugin => true,
             _ => false,
         })
@@ -252,6 +280,8 @@ impl Trial {
         Unlocks {
             glass_style: changes.contains(&TrialChange::GlassStyle),
             backdrop: changes.contains(&TrialChange::Backdrop) || changes.contains(&TrialChange::FluidMotion),
+            lyrics_weight: changes.contains(&TrialChange::LyricsWeight),
+            lyrics_colour: changes.contains(&TrialChange::LyricsColour),
         }
     }
 
@@ -300,7 +330,7 @@ impl Trial {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::settings::{AppearancePref, HueSource, LyricsSize, PanelMaterial};
+    use crate::settings::{AppearancePref, HueSource, PanelMaterial};
     use jf_palette::{FluidMotion, GlassStyle};
     use serde_json::json;
 
@@ -329,13 +359,13 @@ mod tests {
         // SetSettings beside it: Reduce Motion and Transparency is saved, a look joins the trial.
         let copy = WebSettings {
             reduce_effects: true,
-            lyrics_size: LyricsSize::Large,
+            lyrics_scale: 1.2,
             ..shown.clone()
         };
         let to_save = trial.beside(&saved, copy);
         assert!(to_save.reduce_effects);
         assert_eq!(to_save.appearance, AppearancePref::System);
-        assert_eq!(to_save.lyrics_size, LyricsSize::Medium);
+        assert_eq!(to_save.lyrics_scale, 1.0);
         assert!(trial.changes(&to_save).contains(&TrialChange::LyricsSize));
         match trial.keep(&to_save, false) {
             Keep::Save { settings, plugin } => {
@@ -397,8 +427,8 @@ mod tests {
         assert_eq!(
             trial.unlocks(&lapsed),
             Unlocks {
-                glass_style: false,
-                backdrop: true
+                backdrop: true,
+                ..Unlocks::default()
             }
         );
         assert_eq!(trial.keep(&lapsed, false), Keep::NeedsPro);

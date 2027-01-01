@@ -104,8 +104,11 @@ what the manifest declares. Things to know:
 * **Settings.** `settings_changed` receives the person's settings as JSON
   matching `settings.schema.json`, before any other call. The schema is a
   small profile of JSON Schema that the app renders natively
-  (`core/jf-plugin-host/src/schema.rs`): flat, scalar properties, `enum`,
-  `format: "uri"`, defaults. Secrets do not belong there.
+  (`core/jf-plugin-model/src/schema.rs`): flat, scalar properties, `enum`,
+  `format: "uri"`, defaults. Secrets do not belong there. An address of
+  `format: "uri"` reaches the plugin complete, however it was typed: without a
+  scheme the host adds `http://` for this device and the local network and
+  `https://` elsewhere, and full-width characters are read as they are meant.
 * **Network.** `[network] allow` lists fixed host names (https only) or
   `${settings.<key>}`, the origin the person entered, which may be on the
   local network (`core/jf-plugin-host/src/manifest.rs`). Redirects are
@@ -137,7 +140,12 @@ what the manifest declares. Things to know:
 * **Sign-in kinds.** `password-exchange` (fields, exchanged for a token in
   `submit`), `api-key`, `qr` (a QR code or, with `show-code`, a code to type
   elsewhere, then `poll`), `oauth` (PKCE in the system browser) and
-  `cookie-import`. The WIT `auth` interface documents each flow.
+  `cookie-import`. The WIT `auth` interface documents each flow. For
+  `cookie-import` the person may paste whatever their browser copies: a
+  `Cookie` header, a row of its table of cookies, a request as cURL, a
+  `cookies.txt` file, an extension's JSON, or the value alone when the manifest
+  names one cookie. The host keeps only the cookies the manifest names, puts
+  them into the plugin's jar and tells the plugin their names.
 * **Limits.** About 200 ms of CPU per call (2 s for `auth.begin`) and 100 ms
   more for every MiB the call receives, 10 s of wall time (30 s for sign-in
   steps), 64 MiB of memory, 16 MiB per HTTP response. Waiting for HTTP does
@@ -588,6 +596,58 @@ chose wins over another command's own key; a key the platform needs (such as
 ⌘Q, or Ctrl+T in a browser) is not used, and the command keeps its own.
 Phones and tablets show no shortcut settings. Customize's Shortcut Keys work
 this way.
+
+### API 1.8: messages in the person's language
+
+API 1.8 changes only the package's translations; the WIT package stays 1.5.0,
+so a plugin built with SDK 1.5 may declare `api_version = "1.8"`.
+
+Write what you tell people in English, as before, and put it into
+`l10n/<language>.json` beside the settings' words, under `messages.` and the
+English text. What changes in a text stands in braces, by the same names in
+both languages and in any order:
+
+```json
+{
+  "properties.server_url.title": "サーバーのアドレス",
+  "messages.The QR code expired. Start again.": "QR コードの期限が切れました。もう一度やり直してください。",
+  "messages.Scanned by {name}. Confirm the sign-in on your phone.": "{name} が読み取りました。スマートフォンでサインインを確認してください。",
+  "messages.Cannot reach Example: {why}": "Example に接続できません：{why}"
+}
+```
+
+The host looks a text up as it shows it. So the plugin knows neither the
+language nor that there is one, and `format!("Scanned by {name}. …")` is all it
+does. The host translates:
+
+* the steps of a sign-in: hints, waiting texts, a form's labels, placeholders
+  and help, and why it failed;
+* the reason an item does not play (`unplayable`);
+* the text of a `service`, `invalid-input` or `network` error, where the app
+  shows it.
+
+A text that is not there stays English. Some more rules:
+
+* A gap may hold a message itself: `{why}` above is often the host's own words
+  about the network, which it translates. They are what a failed request turns
+  into with `?` (`PluginError::Network`): a proxy that does not answer, a
+  network that blocks the service, this device's clock. Put them after yours
+  as they are.
+* A text of several sentences is translated when each of them is a message,
+  so put a form's help together from whole sentences.
+* The host has the words many plugins say ("User Name", "Wrong user name or
+  password.", "The QR code expired. Start again.") and its own; they are in
+  `core/jf-plugin-model/l10n/`, and what your package says comes first.
+* A gap's name is `a-z` and `_`; both languages must have the same gaps, a
+  message says at least four characters outside them, and no gap follows
+  another without anything between them. A package that breaks these rules does
+  not install.
+* A plugin without settings may have translations too.
+
+`jf_plugin_testkit::check_words(dir, &[])` reads your sources for what they say
+to people and fails when some of it has no words in Japanese, Simplified or
+Traditional Chinese, or when a translation is for a text you no longer say. Each
+of the plugins in this repository has it as a test.
 
 ## 3. Build
 
