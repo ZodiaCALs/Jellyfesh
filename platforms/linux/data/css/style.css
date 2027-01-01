@@ -1535,6 +1535,21 @@ list.track-box > row:active {
   opacity: 0.5;
 }
 
+/* The others make room for a row that is dragged: GTK's line around the one
+ * under the pointer says less. */
+.list-row:drop(active):not(.drop-above):not(.drop-below) {
+  box-shadow: none;
+}
+
+/* A row lifted out of its list (`ui::dnd`), with room around it for its
+ * shadow. */
+.drag-row {
+  margin: 24px;
+  border-radius: {{radius.r-md}};
+  background-color: {{glass.cloud}};
+  box-shadow: inset 0 0 0 1px {{glass.glass-edge}}, {{elevation.shadow-2}};
+}
+
 /* Rows that come one after another the first time there are any
  * (`ui::rowmoves`) do not show before they do. */
 .awaits-rows .list-row,

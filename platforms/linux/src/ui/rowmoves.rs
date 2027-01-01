@@ -16,6 +16,7 @@ use gtk::prelude::*;
 use gtk::{glib, graphene};
 
 use crate::logic::motion::{self, Look, Movement};
+use crate::ui::models::PagedModel;
 use crate::ui::rows::{Card, ListRow};
 use crate::ui::style;
 use crate::ui::widgets::motion::{MotionBin, Mover, Picture};
@@ -221,6 +222,8 @@ impl Waiting {
 struct Was {
     place: graphene::Rect,
     picture: Option<Picture>,
+    /// It was being dragged: it is where it was dropped.
+    lifted: bool,
 }
 
 /// Changes what `list` shows with `change`, at once; the rows that were there go to
@@ -245,6 +248,15 @@ pub fn rearrange(list: &impl IsA<gtk::Widget>, change: impl FnOnce()) {
     });
 }
 
+/// Lets the rows of `list` go to their new places as `model`'s change.
+pub fn follow(model: &PagedModel, list: &impl IsA<gtk::Widget>) {
+    let list = list.upcast_ref::<gtk::Widget>().downgrade();
+    model.set_arranger(move |change| match list.upgrade() {
+        Some(list) => rearrange(&list, change),
+        None => change(),
+    });
+}
+
 /// Where each of the list's rows is drawn now, by what it shows.
 fn places(list: &gtk::Widget, bin: &MotionBin) -> HashMap<String, Was> {
     let view = view(list, bin);
@@ -256,9 +268,15 @@ fn places(list: &gtk::Widget, bin: &MotionBin) -> HashMap<String, Was> {
                 .widget()
                 .compute_bounds(bin)?
                 .offset_r(look.x as f32, look.y as f32);
-            let seen = place.intersection(&view).is_some() && look.opacity > 0.0;
+            let lifted = look.opacity <= 0.0;
+            let seen = place.intersection(&view).is_some() && !lifted;
             let picture = seen.then(|| row.mover().last(row.widget())).flatten();
-            Some((key, Was { place, picture }))
+            let was = Was {
+                place,
+                picture,
+                lifted,
+            };
+            Some((key, was))
         })
         .collect()
 }
@@ -274,7 +292,7 @@ fn make_room(list: &gtk::Widget, bin: &MotionBin, mut before: HashMap<String, Wa
         };
         let seen = |place: &graphene::Rect| place.intersection(&view).is_some();
         match was {
-            Some(was) if seen(&now) || seen(&was.place) => {
+            Some(was) if !was.lifted && (seen(&now) || seen(&was.place)) => {
                 // One from far away comes from just out of sight.
                 let (wide, high) = (f64::from(view.width()), f64::from(view.height()));
                 let from = Look {
@@ -301,22 +319,34 @@ fn make_room(list: &gtk::Widget, bin: &MotionBin, mut before: HashMap<String, Wa
 
 // ---- A row that is dragged -------------------------------------------------------------------
 
-/// Lets the other rows of a list make room for the one dragged from `from`, were it
-/// dropped at `to`; `None`: they go back to their places.
-pub fn room_for(list: &impl IsA<gtk::Widget>, from: u32, to: Option<u32>, height: f64) {
+/// Lets the other rows of a list make room for the one dragged from `from`, which
+/// would be at `to` if it were dropped now. It is out of the list meanwhile.
+pub fn room_for(list: &impl IsA<gtk::Widget>, from: u32, to: u32, height: f64) {
     let drive = motion::rows(style::movement()).glide;
     for row in rows_in(list.upcast_ref()) {
         let Mobile::Row(row) = row else { continue };
-        let Some(at) = row.position() else { continue };
-        let aside = match to {
-            Some(to) if from < at && at <= to => -height,
-            Some(to) if to <= at && at < from => height,
-            _ => 0.0,
+        let Some(at) = row.position().filter(|at| *at != from) else {
+            continue;
         };
-        let look = Look {
-            y: aside,
-            ..Look::REST
+        let y = if from < at && at <= to {
+            -height
+        } else if to <= at && at < from {
+            height
+        } else {
+            0.0
         };
-        row.mover().send(&row, look, drive);
+        row.mover().send(&row, Look { y, ..Look::REST }, drive);
+    }
+}
+
+/// Every row goes back to its place, the one that was lifted out too.
+pub fn put_back(list: &impl IsA<gtk::Widget>) {
+    let drive = motion::rows(style::movement()).glide;
+    for row in rows_in(list.upcast_ref()) {
+        if row.mover().look().opacity <= 0.0 {
+            row.mover().rest(row.widget());
+        } else {
+            row.mover().send(row.widget(), Look::REST, drive);
+        }
     }
 }

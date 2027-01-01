@@ -16,6 +16,7 @@ use crate::ui::models::{Item, ItemData, PagedModel};
 use crate::ui::pages::{
     frame, play_and_shuffle, show_small_title, status, titled_scroller, titled_scroller_with,
 };
+use crate::ui::rowmoves;
 use crate::ui::rows::{RowStyle, card_factory, row_factory};
 use crate::ui::state::{Change, app, spawn};
 use crate::ui::widgets::buttons::{self, Circle};
@@ -238,11 +239,10 @@ fn sort_menu(
     button
 }
 
-/// Reloads a paged model in place (a new order).
+/// Reads a paged model again in place (a new order).
 fn reorder(model: &glib::WeakRef<PagedModel>) {
     if let Some(model) = model.upgrade() {
-        let len = model.len();
-        model.reset(len);
+        model.reorder();
     }
 }
 
@@ -275,6 +275,7 @@ pub fn albums() -> adw::NavigationPage {
         .single_click_activate(true)
         .build();
     grid.add_css_class("album-grid");
+    rowmoves::follow(&model, &grid);
     follow_grid_width(&grid);
     grid.update_property(&[gtk::accessible::Property::Label(&tr("Albums"))]);
     grid.connect_activate(|grid, position| {
@@ -331,6 +332,7 @@ pub fn artists() -> adw::NavigationPage {
         .single_click_activate(true)
         .build();
     list.add_css_class("track-list");
+    rowmoves::follow(&model, &list);
     list.update_property(&[gtk::accessible::Property::Label(&tr("Artists"))]);
     list.connect_activate(|list, position| {
         if let Some(data) = item_at(list.model().and_upcast(), position) {
@@ -409,6 +411,7 @@ pub fn songs() -> adw::NavigationPage {
         .single_click_activate(true)
         .build();
     list.add_css_class("track-list");
+    rowmoves::follow(&model, &list);
     list.update_property(&[gtk::accessible::Property::Label(&tr("Songs"))]);
     let s = sort.clone();
     list.connect_activate(move |_, position| play_songs_from(s.get(), position, false));

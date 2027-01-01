@@ -15,7 +15,7 @@ use std::rc::Rc;
 use adw::prelude::*;
 use gtk::{gdk, glib, graphene};
 
-use crate::logic::motion::{self, Corner, Step};
+use crate::logic::motion::{self, Corner, GROWS, Step};
 use crate::ui::style;
 use crate::ui::widgets::motion::{Keeper, Picture, in_window, picture};
 use crate::ui::window;
@@ -54,8 +54,6 @@ fn leave(
 
 /// The class of a popover that has been told how to grow.
 const TOLD: &str = "jf-popover";
-/// The class under which the stylesheet lets it grow.
-const GROWS: &str = "grows";
 
 /// Lets a popover grow out of the corner at its button as it opens, and go as it
 /// closes.
@@ -67,6 +65,7 @@ pub fn grows(popover: &impl IsA<gtk::Popover>) {
     popover.add_css_class(TOLD);
     let open = Rc::new(Open {
         corner: Cell::new(Corner { x: 50, y: 0 }),
+        at: Cell::new(None),
         contents: RefCell::new(None),
     });
     let opened = open.clone();
@@ -77,6 +76,7 @@ pub fn grows(popover: &impl IsA<gtk::Popover>) {
         }
         popover.add_css_class(&corner.name());
         opened.corner.set(corner);
+        opened.at.set(place_in_window(popover));
         *opened.contents.borrow_mut() = popover.first_child().map(|c| Keeper::of(&c));
         // Without a compositor nothing shows through it.
         if gdk::Display::default().is_some_and(|d| d.is_composited()) {
@@ -87,7 +87,7 @@ pub fn grows(popover: &impl IsA<gtk::Popover>) {
         popover.remove_css_class(GROWS);
         let picture = open.contents.take().and_then(|contents| contents.picture());
         let at = popover.first_child().and_then(|contents| {
-            let (x, y) = place_in_window(popover)?;
+            let (x, y) = open.at.get()?;
             let corner = contents.compute_point(popover, &graphene::Point::zero())?;
             Some((x + f64::from(corner.x()), y + f64::from(corner.y())))
         });
@@ -100,6 +100,8 @@ pub fn grows(popover: &impl IsA<gtk::Popover>) {
 /// How an open popover came, and what it shows.
 struct Open {
     corner: Cell<Corner>,
+    /// Where it opened in its window; once it has closed nothing says so.
+    at: Cell<Option<(f64, f64)>>,
     contents: RefCell<Option<Keeper>>,
 }
 
@@ -176,6 +178,7 @@ pub fn present(dialog: &impl IsA<adw::Dialog>, parent: Option<&impl IsA<gtk::Wid
     }
     goes(dialog);
     style::at_once(|| dialog.present(parent));
+    dialog.upcast_ref::<adw::Dialog>().add_css_class(GROWS);
 }
 
 /// Opens a question over `parent`'s window and waits for its answer.
@@ -194,6 +197,7 @@ pub async fn ask(dialog: &adw::AlertDialog, parent: Option<&impl IsA<gtk::Widget
     } else {
         goes(dialog);
         style::at_once(choose);
+        dialog.add_css_class(GROWS);
     }
     answer.recv().await.unwrap_or_default()
 }
@@ -206,13 +210,26 @@ pub fn notice(overlay: &adw::ToastOverlay, toast: adw::Toast) {
     let around = overlay.downgrade();
     toast.connect_dismissed(move |_| {
         let Some(overlay) = around.upgrade() else { return };
-        // The one that shows is the last of the overlay's own.
-        let shown = overlay.last_child().filter(|w| w.css_name() == "toast");
-        if let Some(widget) = shown {
+        if let Some(widget) = shown_in(&overlay) {
             let going = motion::notice(style::movement()).going;
             leave(&widget, picture(&widget), in_window(&widget), MIDDLE, going);
         }
         style::at_once_for_now();
+        // The next one that waited.
+        glib::idle_add_local_full(glib::Priority::HIGH, move || {
+            if let Some(next) = shown_in(&overlay) {
+                next.add_css_class(GROWS);
+            }
+            glib::ControlFlow::Break
+        });
     });
     style::at_once(|| overlay.add_toast(toast));
+    if let Some(widget) = shown_in(overlay) {
+        widget.add_css_class(GROWS);
+    }
+}
+
+/// The notice that shows in `overlay`: the last of the widgets of its own.
+fn shown_in(overlay: &adw::ToastOverlay) -> Option<gtk::Widget> {
+    overlay.last_child().filter(|w| w.css_name() == "toast")
 }

@@ -41,6 +41,7 @@ use crate::ui::state::{Change, app, try_app};
 use crate::ui::widgets::art::Art;
 use crate::ui::widgets::buttons::{self, Circle};
 use crate::ui::widgets::miniview::{MiniView, Parts};
+use crate::ui::widgets::motion::{MotionBin, grow_where_it_stands};
 use crate::ui::widgets::playpause::PlayPause;
 use crate::ui::widgets::progressline::ProgressLine;
 use crate::ui::{keys, window, x11};
@@ -240,7 +241,8 @@ pub fn open() {
             view.set_singing(showing);
         }
     });
-    window.set_child(Some(&view));
+    let bin = MotionBin::new(&view);
+    window.set_child(Some(&bin));
 
     let sizes = gtk::CssProvider::new();
     gtk::style_context_add_provider_for_display(
@@ -308,6 +310,7 @@ pub fn open() {
                 put_where_it_was(&m);
                 apply_keep_on_top(&m);
                 m.window.set_opacity(1.0);
+                grow_where_it_stands(&m.window);
             }
         });
     });

@@ -296,8 +296,16 @@ pub fn ask_the_system() {
         glib::EnumValue::from_value(&value).is_some_and(|(_, value)| value.nick() == "reduce")
     });
     system.less.set(less);
+    let before = style.moves_as.get();
     apply_movement();
     apply_glass();
+    // What moves by itself, and Settings, hear of it as of the app's own setting.
+    if before.is_some()
+        && before != style.moves_as.get()
+        && let Some(app) = try_app()
+    {
+        app.announce(&crate::ui::state::Change::Settings);
+    }
 }
 
 /// Goes by what may move now: the movement sheet, and whether GTK may move what it

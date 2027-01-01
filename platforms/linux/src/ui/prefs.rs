@@ -506,10 +506,10 @@ fn swatch_names() -> [String; 10] {
 
 /// Appearance (docs/ui.md, "Settings"): Theme, Accent Colour,
 /// Transparency, Layout, Now Playing Backdrop, Lyrics, the mini player, the
-/// note on the app icon and Opening Animation.
+/// note on the app icon, Animations and Language.
 /// The looks are tried on the whole app before they are kept (ADR-0046):
 /// Settings' bar offers Undo and Keep. Reduce Motion and Transparency,
-/// Desktop Lyrics, the mini player and Opening Animation apply at once.
+/// Desktop Lyrics, the mini player, Animations and Language apply at once.
 pub fn appearance_page() -> gtk::Box {
     let p = section("appearance");
     let guard = Rc::new(Cell::new(false));
@@ -788,15 +788,7 @@ pub fn appearance_page() -> gtk::Box {
     );
     p.append(&icon);
 
-    // Opening Animation (ADR-0047): at once, and turning it on plays it over
-    // the window as it is.
-    let opening_group = adw::PreferencesGroup::new();
-    let opening = adw::SwitchRow::builder()
-        .title(tr("Opening Animation"))
-        .subtitle(tr("The Jellyfesh icon draws itself when the app opens."))
-        .build();
-    opening_group.add(&opening);
-    p.append(&opening_group);
+    p.append(&animations_group(&guard));
 
     p.append(&language_group());
 
@@ -805,9 +797,7 @@ pub fn appearance_page() -> gtk::Box {
     let customize_group = adw::PreferencesGroup::new();
     let customize = adw::ActionRow::builder()
         .title(tr("Customize…"))
-        .subtitle(tr(
-            "Corners, glass, type, lyrics style, layout and shortcut keys.",
-        ))
+        .subtitle(tr("Corners, glass, type, layout and shortcut keys."))
         .activatable(true)
         .build();
     let badge = gtk::Label::new(Some("Pro"));
@@ -907,17 +897,6 @@ pub fn appearance_page() -> gtk::Box {
         }
         let on = r.is_active();
         app().update_settings(|s| s.reduce_effects = on);
-    });
-    let g = guard.clone();
-    opening.connect_active_notify(move |r| {
-        if g.get() {
-            return;
-        }
-        let on = r.is_active();
-        app().update_settings(|s| s.opening_animation = on);
-        if on {
-            crate::ui::opening::play();
-        }
     });
     // Fluid and the glass styles are Jellyfesh Pro (ADR-0039): without Pro
     // they are tried all the same, and keeping them opens the Pro sheet
@@ -1080,7 +1059,7 @@ pub fn appearance_page() -> gtk::Box {
             row.set_visible(app().look.borrow().backdrop == jf_core::NowPlayingBackground::Fluid);
         }
     });
-    let (opening, gradual) = (opening.downgrade(), gradual.downgrade());
+    let gradual = gradual.downgrade();
     follow_settings(&p, guard, move |s| {
         let (
             Some(follow),
@@ -1137,9 +1116,6 @@ pub fn appearance_page() -> gtk::Box {
             glass_preview.set_transparency(s.transparency);
         }
         reduce.set_active(s.reduce_effects);
-        if let Some(row) = opening.upgrade() {
-            row.set_active(s.opening_animation);
-        }
         show_panels();
         if let Some(b) = styles.get(look::background_index(s.now_playing_background) as usize) {
             b.set_active(true);
@@ -1172,6 +1148,64 @@ pub fn appearance_page() -> gtk::Box {
     // Looks tried here and not kept go when the page is left (ADR-0046).
     crate::ui::trialbar::undo_when_left(&p);
     p
+}
+
+/// Animations (ADR-0056): how much moves, or why less does, and Opening Animation
+/// (ADR-0047), which plays over the window as it is when it is turned on. Both hold
+/// at once.
+fn animations_group(guard: &Rc<Cell<bool>>) -> adw::PreferencesGroup {
+    use crate::logic::appearance::{ANIMATIONS, MovementNote, movement_note};
+    use crate::ui::style;
+    let g = group(&tr("Animations"), None);
+    let (row, buttons) = segmented_row(&tr("Animations"), &[tr("Lively"), tr("Calm"), tr("Off")]);
+    g.add(&row.row);
+    for (animations, b) in ANIMATIONS.into_iter().zip(&buttons) {
+        let quiet = guard.clone();
+        b.connect_toggled(move |b| {
+            if !quiet.get() && b.is_active() {
+                app().update_settings(|s| s.animations = animations);
+            }
+        });
+    }
+    let opening = adw::SwitchRow::builder()
+        .title(tr("Opening Animation"))
+        .subtitle(tr("The Jellyfesh icon draws itself when the app opens."))
+        .build();
+    g.add(&opening);
+    let quiet = guard.clone();
+    opening.connect_active_notify(move |r| {
+        if quiet.get() {
+            return;
+        }
+        let on = r.is_active();
+        app().update_settings(|s| s.opening_animation = on);
+        if on {
+            crate::ui::opening::play();
+        }
+    });
+    let shown = opening.downgrade();
+    follow_settings(&g, guard.clone(), move |s| {
+        for (animations, b) in ANIMATIONS.into_iter().zip(&buttons) {
+            if animations == s.animations {
+                b.set_active(true);
+            }
+        }
+        row.set_subtitle(
+            &match movement_note(s.animations, style::system_asks_for_less(), s.reduce_effects) {
+                MovementNote::Levels => {
+                    tr("Lively is springy, Calm is soft and short, and Off changes everything at once.")
+                }
+                MovementNote::System => tr("Your system asks for less movement, so Jellyfesh only fades."),
+                MovementNote::Reduced => tr("Reduce Motion and Transparency is on, so Jellyfesh only fades."),
+            },
+        );
+        if let Some(opening) = shown.upgrade() {
+            opening.set_active(s.opening_animation);
+            // It does not play then.
+            opening.set_sensitive(style::movement() != crate::logic::motion::Movement::None);
+        }
+    });
+    g
 }
 
 /// Language (ADR-0055). Its heading has a globe and, unless the app is in

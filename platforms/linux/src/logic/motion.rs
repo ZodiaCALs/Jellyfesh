@@ -1175,21 +1175,23 @@ pub fn css(m: Movement, slow: f64) -> String {
     css
 }
 
+/// The class of what has just opened.
+pub const GROWS: &str = "grows";
+
 /// The name of the keyframes in which something shows.
 const SHOW: &str = "jf-show";
 
-/// What the toolkit opens by itself: a popover out of the corner at its button
-/// (`ui::popups`), a sheet with the window under it dimming, a notice. Their own
-/// movement is turned off as they open (`ui::style::at_once`), and the sheet says
-/// this one.
+/// What the toolkit opens by itself: a popover out of the corner at its button, a
+/// sheet with the window under it dimming, a notice. `ui::popups` opens them at once
+/// and then gives them the class [`GROWS`], under which they move so.
 fn opening(m: Movement, slow: f64) -> String {
     if m == Movement::None {
         return String::new();
     }
     let kinds = [
         ("popover.grows > contents", "jf-popup", popup(m).coming),
-        ("floating-sheet > sheet", "jf-sheet", sheet(m).coming),
-        ("toast", "jf-notice", notice(m).coming),
+        (".grows floating-sheet > sheet", "jf-sheet", sheet(m).coming),
+        ("toast.grows", "jf-notice", notice(m).coming),
     ];
     let mut css = format!("@keyframes {SHOW} {{ from {{ opacity: 0; }} to {{ opacity: 1; }} }}\n");
     for (what, name, step) in kinds {
@@ -1212,7 +1214,14 @@ fn opening(m: Movement, slow: f64) -> String {
     }
     if let Some(timing) = drive_css(sheet(m).coming.fade, slow) {
         css.push_str(&format!(
-            "floating-sheet > dimming {{ animation: {SHOW} {timing}; }}\n"
+            ".grows floating-sheet > dimming {{ animation: {SHOW} {timing}; }}\n"
+        ));
+    }
+    // Its arrow is no part of what grows: it shows with it.
+    if let Some(timing) = drive_css(popup(m).coming.fade, slow) {
+        css.push_str(&format!(
+            "@keyframes jf-arrow {{ from {{ background-color: transparent; border-color: transparent; }} }}\n\
+             popover.grows > arrow {{ animation: jf-arrow {timing}; }}\n"
         ));
     }
     for class in CORNERS {
@@ -1741,8 +1750,8 @@ mod tests {
             "@keyframes jf-notice { from { transform: translate(0px, 24px) scale(1); }",
             "popover.grows > contents { animation: jf-popup 285ms cubic-bezier(0.185, -0.007, 0.294, 1.082), \
              jf-show 140ms cubic-bezier(0.22, 1, 0.36, 1); }",
-            "toast { animation: jf-notice 259ms",
-            "floating-sheet > dimming { animation: jf-show 140ms",
+            "toast.grows { animation: jf-notice 259ms",
+            ".grows floating-sheet > dimming { animation: jf-show 140ms",
             "popover.corner-75-100 > contents { transform-origin: 75% 100%; }",
         ] {
             assert!(lively.contains(part), "{part} in {lively}");
@@ -1752,7 +1761,7 @@ mod tests {
         assert!(calm.contains("popover.grows > contents { animation: jf-popup 180ms"));
         // With less movement they only fade, and shortly.
         let fades = css(Movement::Fades, 1.0);
-        assert!(!fades.contains("transform:") && fades.contains("toast { animation: jf-show 160ms"));
+        assert!(!fades.contains("transform:") && fades.contains("toast.grows { animation: jf-show 160ms"));
     }
 
     #[test]

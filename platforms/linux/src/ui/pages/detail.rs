@@ -20,6 +20,7 @@ use crate::ui::fresh::Fresh;
 use crate::ui::i18n::{tr, trf, trn};
 use crate::ui::models::{Item, ItemData, Kind};
 use crate::ui::pages::{column_scroller, frame, heading, scroller};
+use crate::ui::rowmoves;
 use crate::ui::rows::{Card, ListRow, RowStyle, from_the_start, row_factory};
 use crate::ui::state::{Change, app, spawn};
 use crate::ui::thumbs::ArtKey;
@@ -229,8 +230,13 @@ impl SongList {
         SongList { view, songs }
     }
 
-    /// Shows `rows`: a song that is there already keeps its row as it is.
+    /// Shows `rows`: a song that is there already keeps its row as it is, and where
+    /// others come or go between them they make room.
     pub fn fill(&self, rows: &[ItemData]) {
+        rowmoves::rearrange(&self.view, || self.put(rows));
+    }
+
+    fn put(&self, rows: &[ItemData]) {
         let before = self.songs.n_items();
         for (position, data) in (0..before).zip(rows) {
             if let Some(item) = self.songs.item(position).and_downcast::<Item>() {
@@ -252,8 +258,13 @@ impl SongList {
 
 /// Makes a track box's rows show `rows`. A row that shows its item already stays
 /// as it is, and one that shows another is filled again: making a row costs
-/// far more, and the focus and the scroll position stay.
+/// far more, and the focus and the scroll position stay. What they show goes to its
+/// new place from where it was.
 pub fn fill_track_box(list: &gtk::ListBox, style: RowStyle, rows: &[ItemData]) {
+    rowmoves::rearrange(list, || put_in_track_box(list, style, rows));
+}
+
+fn put_in_track_box(list: &gtk::ListBox, style: RowStyle, rows: &[ItemData]) {
     let mut next = list.first_child();
     for data in rows {
         let old = next.take();

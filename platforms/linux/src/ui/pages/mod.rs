@@ -503,6 +503,8 @@ pub fn scroller(child: &impl IsA<gtk::Widget>) -> gtk::ScrolledWindow {
         .vexpand(true)
         .build();
     s.add_css_class("page-scroll");
+    s.vadjustment()
+        .connect_value_changed(|_| crate::ui::widgets::motion::scrolled());
     let weak = content.downgrade();
     let end = move || {
         let Some(content) = weak.upgrade() else { return };

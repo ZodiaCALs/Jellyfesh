@@ -15,7 +15,8 @@ use std::rc::{Rc, Weak};
 use gtk::subclass::prelude::*;
 use gtk::{glib, graphene, gsk, prelude::*};
 
-use crate::logic::motion::{Change, Drive, Flow, Look, Pace, Step, Way};
+use crate::logic::motion::{self, Change, Drive, Flow, Look, Pace, Step, Way};
+use crate::ui::style;
 
 /// How many times as long everything takes: 1, or what `JELLYFESH_SLOW` says in a
 /// debug build, to look at a movement (docs/linux.md).
@@ -159,6 +160,17 @@ impl Glide {
             (glide.show)(way.at(ms));
             true
         });
+    }
+}
+
+/// Lets a small window that has just opened grow where it stands (the mini player,
+/// Desktop Lyrics), whose whole content is in a [`MotionBin`].
+pub fn grow_where_it_stands(window: &gtk::Window) {
+    // Around it the desktop shows, where something puts the two together.
+    let clear = gtk::prelude::WidgetExt::display(window).is_composited();
+    let bin = gtk::prelude::GtkWindowExt::child(window).and_downcast::<MotionBin>();
+    if let Some(bin) = bin.filter(|_| clear) {
+        bin.come(motion::window(style::movement()));
     }
 }
 

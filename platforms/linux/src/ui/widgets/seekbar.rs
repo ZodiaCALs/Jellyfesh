@@ -25,6 +25,7 @@ use crate::logic::seek::{self, Input, Interaction, Line, SliderKey, Times};
 use crate::logic::{format, schedule};
 use crate::ui::i18n::trf;
 use crate::ui::style;
+use crate::ui::widgets::motion::Glide;
 
 type SeekFn = Box<dyn Fn(u64)>;
 type VolumeFn = Box<dyn Fn(f64)>;
@@ -689,6 +690,10 @@ mod vol {
         pub line: LineState,
         pub natural: Cell<i32>,
         pub value: Cell<f64>,
+        /// Where the line is drawn to, on its way to the value when that came from
+        /// elsewhere (the keys, another app).
+        pub drawn: Cell<f64>,
+        pub glide: std::cell::OnceCell<std::rc::Rc<Glide>>,
         pub drag_x: Cell<f64>,
         pub drag_start: Cell<f64>,
         pub on_change: RefCell<Option<VolumeFn>>,
@@ -747,7 +752,7 @@ mod vol {
             let (thickness, thumb) = self.line.shown();
             let paint = Paint::of(&*obj);
             let thumb = if obj.is_sensitive() { thumb } else { 0.0 };
-            paint_line(snapshot, &line, self.value.get(), thickness, thumb, &paint);
+            paint_line(snapshot, &line, self.drawn.get(), thickness, thumb, &paint);
         }
     }
 
@@ -804,7 +809,21 @@ impl VolumeBar {
         }
         self.imp().value.set(v);
         self.update_accessible();
-        self.queue_draw();
+        self.show_value(motion::value(style::movement()));
+    }
+
+    /// Draws the line to the value.
+    fn show_value(&self, drive: Drive) {
+        let glide = self.imp().glide.get_or_init(|| {
+            let weak = self.downgrade();
+            Glide::new(self, self.imp().drawn.get(), move |drawn| {
+                if let Some(bar) = weak.upgrade() {
+                    bar.imp().drawn.set(drawn);
+                    bar.queue_draw();
+                }
+            })
+        });
+        glide.send(self.imp().value.get(), drive);
     }
 
     fn line(&self) -> Line {
@@ -834,7 +853,12 @@ impl VolumeBar {
         let v = value.clamp(0.0, 1.0);
         self.imp().value.set(v);
         self.update_accessible();
-        self.queue_draw();
+        // Under the finger it is where the finger is.
+        self.show_value(if self.is_dragging() {
+            Drive::Jump
+        } else {
+            motion::value(style::movement())
+        });
         if let Some(f) = self.imp().on_change.borrow().as_ref() {
             f(v);
         }

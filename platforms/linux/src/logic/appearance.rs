@@ -237,9 +237,47 @@ pub fn panel_material_in_use(choice: PanelMaterial, solid_only: bool) -> PanelMa
     if solid_only { PanelMaterial::Solid } else { choice }
 }
 
+/// Settings › Appearance › Animations, in the order they are shown.
+pub const ANIMATIONS: [jf_core::Animations; 3] = [
+    jf_core::Animations::Lively,
+    jf_core::Animations::Calm,
+    jf_core::Animations::Off,
+];
+
+/// What is said under the choice.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MovementNote {
+    /// What the levels are.
+    Levels,
+    /// Why things only fade: the system asks for it, or Reduce Motion and
+    /// Transparency is on.
+    System,
+    Reduced,
+}
+
+/// The note for the choice; with Off nothing moves whatever is asked for.
+pub fn movement_note(chosen: jf_core::Animations, system: bool, reduce_effects: bool) -> MovementNote {
+    match chosen {
+        jf_core::Animations::Off => MovementNote::Levels,
+        _ if system => MovementNote::System,
+        _ if reduce_effects => MovementNote::Reduced,
+        _ => MovementNote::Levels,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_is_said_under_the_animations() {
+        use jf_core::Animations::{Calm, Lively, Off};
+        assert_eq!(ANIMATIONS[0], jf_core::Animations::default());
+        assert_eq!(movement_note(Lively, false, false), MovementNote::Levels);
+        assert_eq!(movement_note(Calm, true, true), MovementNote::System);
+        assert_eq!(movement_note(Lively, false, true), MovementNote::Reduced);
+        assert_eq!(movement_note(Off, true, true), MovementNote::Levels);
+    }
 
     #[test]
     fn panels_are_solid_unless_frosted_is_chosen_and_allowed() {
