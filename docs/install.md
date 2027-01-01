@@ -177,8 +177,9 @@ Radio, downloads, the equalizer and every setting. **Jellyfesh Pro** adds AI
 Lyrics, AI Sorting and Customize (ADR-0021, ADR-0032):
 
 * In the apps from the website and the releases page, and in Jellyfesh Web,
-  unlock it with a code: **Settings › Extensions › Jellyfesh Pro › Enter
-  Code…**. The apps take codes; they don't sell them.
+  unlock it with a code or an account: **Settings › Extensions › Jellyfesh
+  Pro › Enter Code…** or **Sign In…**. The apps take codes; they don't sell
+  them.
 * App Store and Google Play copies sell Pro in their store and take no code;
   none is published yet. A Microsoft Store copy sells it in the Store and
   takes codes too.
@@ -201,12 +202,20 @@ sends nothing until you agree; Pro stays on for 14 days without it, then
 pauses until you sign in (Settings › Extensions › Jellyfesh Pro › Sign In
 This Device…). In every version, a code can have an expiry date.
 
+From v0.2.0, once the seller has set up that server, you can also **sign in**
+with a name and a password instead of entering a code (ADR-0057): Settings ›
+Extensions › Jellyfesh Pro › **Sign In…**. Who has a code makes an account
+with it there, and signs in with the name and the password on their other
+devices. The password never leaves the device. **Your Account…** lists the
+devices, signs any of them out, changes the password and deletes the account.
+Codes go on working as before.
+
 ## Privacy
 
-Jellyfesh has no account, no analytics and no tracking: your library,
-settings and sign-ins stay on your device. What leaves it, and when (your
-sources, AI Lyrics' online mode, the update check, the Pro code check), is on
-the website's [privacy page](https://zodiacals.github.io/Jellyfesh/privacy.html)
+Jellyfesh needs no account, and has no analytics and no tracking: your
+library, settings and sign-ins stay on your device. What leaves it, and when
+(your sources, AI Lyrics' online mode, the update check, the check of a Pro
+code or account), is on the website's [privacy page](https://zodiacals.github.io/Jellyfesh/privacy.html)
 and in the [Privacy Policy](https://zodiacals.github.io/Jellyfesh/legal/privacy.html).
 
 ## Legal texts

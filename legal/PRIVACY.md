@@ -8,19 +8,22 @@ Last updated: [Effective date]
 
 ## 1. In short
 
-* Jellyfesh has no account, no analytics, no advertising and no tracking.
-  The apps send nothing about your library or how you use them to us. The
-  one thing about you they send us is the check of a Jellyfesh Pro code you
-  use with the Jellyfesh Pro server: your device's details and IP address,
-  to keep the code within its device limit (section 4).
+* Jellyfesh needs no account, and has no analytics, no advertising and no
+  tracking. The apps send nothing about your library or how you use them to
+  us. The one thing about you they send us is what the Jellyfesh Pro server
+  needs when you use it with a Jellyfesh Pro code or account: your device's
+  details and IP address, to keep the code or the account within its device
+  limit, and, for an account, the name you chose for it (section 4).
 * Your library, playlists, play history, settings and lyrics are kept on
   your device.
 * Information leaves your device only when you use something that needs
   it: a source you set up, AI Lyrics in its online mode, a speech model
   download, the update check of copies downloaded from our website, the
-  check of a Jellyfesh Pro code, or a purchase. Each is described below.
+  check of a Jellyfesh Pro code or account, or a purchase. Each is
+  described below.
 * We hold personal information only if you buy a Jellyfesh Pro code from
-  us, sign a device in with one on the Jellyfesh Pro server, or write to us.
+  us, sign a device in with a code or an account on the Jellyfesh Pro
+  server, or write to us.
 
 ## 2. Who we are
 
@@ -40,10 +43,14 @@ Jellyfesh keeps these on your device, and does not send them to us:
   tags, artwork, playlists, favourites and play history.
 * **Settings:** your choices in Settings, the sources and plugins you have
   installed and their settings (such as a server address), the providers
-  you have allowed AI Lyrics to send audio to, and your Jellyfesh Pro code
-  if you enter one (in your system's keychain, with what its last check
-  said in the app's data folder and, in versions that use the Jellyfesh Pro
-  server, a random ID made for this installation).
+  you have allowed AI Lyrics to send audio to, the address of a proxy you
+  enter (its password in your system's keychain), and your Jellyfesh Pro
+  code if you enter one (in your system's keychain, with what its last
+  check said in the app's data folder and, in versions that use the
+  Jellyfesh Pro server, a random ID made for this installation).
+* **Your Jellyfesh Pro account,** if you sign in to one: its name and what
+  its last check said, and a random secret made for this device, in your
+  system's keychain. Its password is not kept.
 * **Sign-ins:** tokens, cookies and keys that let a plugin stay signed in
   to a service, and the API key you give AI Lyrics. Jellyfesh keeps these
   in your system's keychain: the Keychain on macOS, Credential Manager on
@@ -109,6 +116,14 @@ the Jellyfesh Pro server, which it learns of from that list. Settings ›
 Extensions › Jellyfesh Pro says whether this device is signed in with the
 server. Without a code, Jellyfesh does neither.
 
+**Jellyfesh Pro accounts.** From v0.2.0, and only once we have set the
+Jellyfesh Pro server up, you can sign in with a name and a password instead
+of entering a code. You never need an account to use Jellyfesh: it is a
+second way to hold Jellyfesh Pro, and has nothing to do with your music, your
+sources or your settings. Nothing is sent until you make an account or sign
+in to one. What is sent then is described below, with what the server gets for
+a code.
+
 **Jellyfesh asks first.** Before you enter a code, Jellyfesh says what
 signing in sends. If you entered your code when there was no server, Jellyfesh
 goes on checking the list, asks you once whether to sign this device in, and
@@ -116,12 +131,16 @@ sends the server nothing until you choose **Sign In This Device**. You have 14
 days to do so; after that Jellyfesh Pro pauses until you do. Everything else in
 Jellyfesh goes on as before.
 
-**With the Jellyfesh Pro server.** Signing in keeps each code on no more
-devices than it allows, and not after its expiry date. Jellyfesh sends the
-server:
+**With the Jellyfesh Pro server.** Signing in keeps each code and each
+account on no more devices than it allows, and not after its expiry date.
+Jellyfesh sends the server:
 
-* two one-way fingerprints of the code, one of which shows that you have
-  the code, but never the code itself;
+* for a code: two one-way fingerprints of the code, one of which shows that
+  you have the code, but never the code itself;
+* for an account: when you sign in, the name you chose and a key that your
+  device makes from your password, but never the password itself; after that
+  only the account's random ID and a random secret made for this device. If
+  you join a code to the account, the code's two fingerprints as well;
 * a random ID made for this installation of Jellyfesh;
 * your device's platform (such as macOS or Android), its operating system
   and version, and its model (such as "Mac14,2" or "Google Pixel 9");
@@ -130,39 +149,59 @@ server:
 * the Jellyfesh version.
 
 It never sends the name you gave your device, your name or email address,
-or anything about your library. The server also receives your IP address,
-as for any internet request, and our hosting provider tells it the
-approximate location of that address: the country and the city. Each check
-at launch asks the server again. **Remove Code** in Settings tells the
-server to sign the device out. While we have launch checks turned off,
-Jellyfesh sends the server nothing and reads only our public list, at most
-once a day.
+or anything about your library. (The name of an account is the one you type:
+an email address fits, but we do not ask for one.) The server also receives
+your IP address, as for any internet request, and our hosting provider may
+tell it the approximate location of that address: the country and the city.
+Each check at launch asks the server again. **Remove Code** and **Sign Out**
+in Settings tell the server to sign the device out. While we have launch
+checks turned off, Jellyfesh sends the server nothing by itself and reads
+only our public list, at most once a day.
+
+What you do with an account yourself (signing in, changing its password,
+seeing or signing out its devices) asks the server at once, also while
+launch checks are off.
 
 What the server keeps, and for how long:
 
-* for each device signed in with a code: the code's fingerprints, the
-  installation's random ID, the platform, system, model and Jellyfesh
-  version, when it first signed in and last checked, and whether it is
-  signed in or was signed out: until 90 days after its last check
-  (counting only time while launch checks are on), or 90 days after it was
-  signed out;
+* for each account: its name; a one-way fingerprint of the key made from
+  your password, from which nobody can sign in; who made it, whether it has
+  Jellyfesh Pro and until when, its device limit, and the code joined to
+  it, if there is one; when it was made and the day it was last used; and
+  our own note about it, encrypted so that only we can read it: until you or
+  we delete the account. An account without Jellyfesh Pro that nobody has
+  used for a year is deleted by itself;
+* for each device signed in with a code or an account: the code's
+  fingerprints, or the account's ID and a one-way fingerprint of the
+  device's secret; the installation's random ID, the platform, system, model
+  and Jellyfesh version, when it first signed in and last checked, and
+  whether it is signed in or was signed out: until 90 days after its last
+  check (counting only time while launch checks are on), or 90 days after it
+  was signed out;
 * the IP address and approximate location the device last came from: 30
   days;
-* a history of each code's sign-ins, refused sign-ins, sign-outs and our
-  changes to the code, with the device, the time, and the IP address and
-  location: 90 days, the IP address and location 30 days;
-* how often each code was used on each day, counted by platform, without
-  saying on which device or where: 90 days.
+* a history of each code's and each account's sign-ins, refused sign-ins
+  and sign-outs, and of changes to it (such as a new password, without the
+  password), with the device, the time, and the IP address and location: 90
+  days, the IP address and location 30 days;
+* how often each code and each account was used on each day, counted by
+  platform, without saying on which device or where: 90 days;
+* to slow down guessing: for each wrong password, the time, a one-way
+  fingerprint of the name that was tried and the address it came from, and
+  for each account made, the time and the address: a day.
 
 The server deletes them by itself when their time is up, and deletes a
-code's records at once when we delete the code. It keeps no other log of
-requests.
+code's or an account's records at once when the code or the account is
+deleted. It keeps no other log of requests.
 
-We use this information only to enforce each code's device limit and
-expiry date and to see which devices use a code and how much, so that we
-can help you, for example by signing out a device you lost. We may match a code with your
-order (section 5) for the same purpose, and we do not use it for anything
-else.
+We use this information only to enforce the device limits and expiry dates
+of codes and accounts, to protect accounts against guessing, and to see
+which devices use a code or an account and how much, so that we can help
+you, for example by signing out a device you lost. We may match a code with
+your order (section 5) for the same purpose, and we do not use it for
+anything else.
+
+[Keep the one of these three paragraphs that says where your server runs.]
 
 The server runs on Cloudflare Workers, with its records in a Cloudflare D1
 database, in our own Cloudflare account. Cloudflare, Inc. processes this
@@ -172,9 +211,32 @@ operates. Cloudflare may also keep its own records of requests, such as
 for security, under its own privacy policy. [Describe the safeguards for
 transfers outside the United Kingdom or the European Economic Area.]
 
-To have a device signed out, or a code's records deleted sooner, use
-**Remove Code** on that device, or write to [Contact email] with your
-order number or the last five characters of your code, and the device.
+The server runs on a computer of our own in [Country], which also keeps its
+records. Requests reach it through Cloudflare Tunnel: Cloudflare, Inc.
+passes them on for us as our service provider, and can read them while it
+does, under its terms and data processing addendum. It may also keep its own
+records of requests, such as for security, under its own privacy policy.
+[Describe the safeguards for transfers outside the United Kingdom or the
+European Economic Area.]
+
+The server runs on a computer of our own in [Country], which also keeps its
+records. Requests reach it through Tailscale Funnel: Tailscale Inc. passes
+the encrypted connection on and sees the IP address it comes from, but
+cannot read what is in it.
+
+To have a device signed out or records deleted sooner:
+
+* **with an account**, use Settings › Extensions › Jellyfesh Pro: **Sign
+  Out** for this device, the account's list of devices for another one, and
+  **Delete Account** for the account with everything the server keeps about
+  it;
+* **with a code**, use **Remove Code** on that device;
+* or write to [Contact email] with the account's name, or with your order
+  number or the last five characters of your code, and the device.
+
+If you forget an account's password, write to us: we can give the account a
+new one, which the app then asks you to change. We cannot see or send you the
+old one.
 
 **Without the server.** Jellyfesh downloads the public list of valid codes
 from GitHub (raw.githubusercontent.com): when you enter a code, each time
@@ -189,6 +251,11 @@ fingerprints, the day it was added, and its expiry date and device limit
 if it has them, and, encrypted so that only we can read them, our own notes
 and the code itself (so that we can send it to you again). It does not
 hold your name or email address. The Jellyfesh Pro server reads it too.
+
+**Through a proxy.** If your system has a proxy, or you enter one in
+Jellyfesh's settings, the connections described here go through it, except
+those to servers on your own network. Whoever runs the proxy can see which
+servers you contact and, where a connection is not encrypted, what is sent.
 
 **Links you open.** **Open in** a service, and links in Jellyfesh, open the
 service's app or your browser, which then work under their own terms.
@@ -215,7 +282,8 @@ address. A code may have an expiry date and a device limit (the
 server sign each device in with it (section 4); other versions check the
 public list and do not contact us. If we remove a code (for example after
 a refund) or sign a device out, or the code expires, Jellyfesh Pro turns
-off on the devices concerned.
+off on the devices concerned. A code joined to a Jellyfesh Pro account gives
+that account Pro for as long as the code works.
 
 ## 6. What we do not do
 
@@ -233,10 +301,12 @@ We hold personal information only in these cases:
 * **Code orders** (section 5): to deliver and support your code,
   because it is needed for our contract with you, and to keep accounting
   records, because the law requires it.
-* **Devices signed in with a code** (section 4): to enforce codes' device
-  limits and expiry dates and to help you with your code, because it is
-  needed for our contract with you and in our legitimate interest in
-  keeping each code to the devices it allows. [Lawyer: confirm the legal
+* **Jellyfesh Pro accounts, and devices signed in with an account or a
+  code** (section 4): to give you the account you asked for, to enforce
+  device limits and expiry dates and to help you with your account or your
+  code, because it is needed for our contract with you, and in our
+  legitimate interest in keeping each of them to the devices it allows and
+  in protecting accounts against guessing. [Lawyer: confirm the legal
   bases, and whether the IP address and location need any other.]
 * **Messages you send us**, by email or through our issue tracker: to
   answer them, because it is in our legitimate interest to help you, or
@@ -244,8 +314,8 @@ We hold personal information only in these cases:
   public and are also governed by GitHub's privacy statement.
 
 We share this information only with the service providers who help us
-provide it ([Code shop], [Email provider], and Cloudflare for the
-Jellyfesh Pro server), with professional advisers, and with authorities
+provide it ([Code shop], [Email provider], and [Cloudflare or Tailscale]
+for the Jellyfesh Pro server), with professional advisers, and with authorities
 when the law requires it. [Describe any
 transfers outside the United Kingdom or the European Economic Area and
 their safeguards.]
@@ -259,7 +329,8 @@ server's records are kept as section 4 says.
 Depending on where you live, you may have the right to ask us for a copy of
 the personal information we hold about you, to have it corrected or
 deleted, to restrict or object to how we use it, and to receive it in a
-portable form. Write to [Contact email]. You may also complain to a data
+portable form. You can delete a Jellyfesh Pro account yourself (section 4).
+Write to [Contact email]. You may also complain to a data
 protection authority, such as [Supervisory authority].
 
 We do not sell or share personal information, as those words are used in
@@ -272,11 +343,12 @@ can change or delete it in Jellyfesh, or delete the app and its data.
 
 Jellyfesh Web runs in your browser. The website it comes from sends the
 app's files and receives nothing back from the app. Jellyfesh Web talks
-only to the servers you sign in to, and, if you enter a Jellyfesh Pro code,
-to the Jellyfesh Pro server or GitHub for the code list (section 4). It
-keeps your settings, library and plugins in your browser's storage, with
-sign-ins encrypted using a key the browser keeps, and, for the Jellyfesh
-Pro server, the random ID made for this browser; it uses no cookies. Clearing the site's data in your
+only to the servers you sign in to, and, if you enter a Jellyfesh Pro code
+or sign in to a Jellyfesh Pro account, to the Jellyfesh Pro server or GitHub
+for the code list (section 4). It keeps your settings, library and plugins
+in your browser's storage, with sign-ins encrypted using a key the browser
+keeps, and, for the Jellyfesh Pro server, the random ID made for this
+browser; it uses no cookies. Clearing the site's data in your
 browser removes all of it. If you host Jellyfesh Web yourself, your own
 server's practices apply to it.
 
