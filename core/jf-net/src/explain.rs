@@ -50,12 +50,14 @@ pub fn explain(error: &Error, url: &Url, route: &Route) -> String {
 
 /// Whether `text` is one of [`explain`]'s that names something the person can change (a proxy, a
 /// network, a certificate, the clock), as it came back through a plugin: worth showing where
-/// "Check your connection" would send them the wrong way.
+/// "Check your connection" would send them the wrong way. A connection that is cut off counts:
+/// that is how many networks and countries block a service.
 pub fn helps(text: &str) -> bool {
     [
         "the proxy ",
         "The proxy address ",
         "this network ",
+        "the connection to ",
         "the certificate ",
         "this device does not trust ",
     ]
@@ -230,6 +232,7 @@ mod tests {
             certificate(CertificateError::NotValidForName),
             certificate(CertificateError::UnknownIssuer),
             io_error(io::ErrorKind::NetworkUnreachable),
+            io_error(io::ErrorKind::ConnectionReset),
         ] {
             assert!(helps(&explain(&error, &url(), &Route::Direct)), "{error}");
         }

@@ -629,7 +629,10 @@ does. The host translates:
 A text that is not there stays English. Some more rules:
 
 * A gap may hold a message itself: `{why}` above is often the host's own words
-  about the network, which it translates.
+  about the network, which it translates. They are what a failed request turns
+  into with `?` (`PluginError::Network`): a proxy that does not answer, a
+  network that blocks the service, this device's clock. Put them after yours
+  as they are.
 * A text of several sentences is translated when each of them is a message,
   so put a form's help together from whole sentences.
 * The host has the words many plugins say ("User Name", "Wrong user name or
