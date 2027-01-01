@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using Jellyfesh.Drawing;
 
 namespace Jellyfesh.App.Shell;
@@ -54,5 +55,46 @@ internal static class SmokeFilm
 
         AppLog.Write($"smoke test: {name}: moments at {string.Join(", ", times)} ms");
         await Task.Delay(250);
+    }
+
+    /// <summary>
+    /// The same in numbers: how much of something has come, or gone, from moment to moment. A few pixels of it are read as often
+    /// as the screen gives them, as a share of their way from what they were to what they are in the end, and the log says at how
+    /// many moments they were between the two.
+    /// </summary>
+    /// <returns>At how many moments each was on its way.</returns>
+    public static async Task<IReadOnlyList<int>> TraceAsync(MainWindow window, string name, Action act, IReadOnlyList<(string What, PixelRect At)> parts, int ms = 700)
+    {
+        SmokeDesktop.Raise(window.Handle);
+        await SmokeTest.FramesAsync(2);
+        var seen = new List<(long At, double[] Light)>();
+        var clock = Stopwatch.StartNew();
+        await Task.Run(() =>
+        {
+            while (clock.ElapsedMilliseconds < ms)
+            {
+                var at = clock.ElapsedMilliseconds;
+                seen.Add((at, [.. parts.Select(part => SmokeDesktop.Picture(part.At) is var (pixels, _, _) ? pixels.Where((_, i) => i % 4 != 3).Average(p => p) : 0)]));
+                if (seen.Count == 1)
+                {
+                    window.DispatcherQueue.TryEnqueue(() => act());
+                }
+
+                Thread.Sleep(4);
+            }
+        });
+        var between = new List<int>();
+        for (var i = 0; i < parts.Count; i++)
+        {
+            var (from, to) = (seen[0].Light[i], seen[^1].Light[i]);
+            var way = seen.ConvertAll(s => (s.At, Share: Math.Abs(to - from) < 3 ? 0 : (s.Light[i] - from) / (to - from)));
+            var first = way.FindIndex(w => w.Share > 0.04);
+            var last = way.FindLastIndex(w => w.Share < 0.96);
+            between.Add(way.Count(w => w.Share is > 0.04 and < 0.96));
+            var shown = first < 0 ? "nothing changes" : string.Join(" ", way.Skip(Math.Max(0, first - 1)).Take(Math.Max(2, last - first + 3)).Select(w => string.Create(CultureInfo.InvariantCulture, $"{w.At}:{w.Share:F2}")));
+            AppLog.Write($"smoke test: {name}: {parts[i].What}, {way.Count} moments, {between[i]} on the way: {shown}");
+        }
+
+        return between;
     }
 }

@@ -62,11 +62,11 @@ public static class Stage
 
         if (number > 0)
         {
-            Motion.Come(part, Movement.StageComes(Motion.Moving, number));
+            Motion.Come(part, Movement.StageComes(Motion.Moving, number), fresh: true);
         }
-        else if (!CoverFlight.Arrive(CoverFlight.ToPage, part))
+        else if (!PageCover.Arrive(part))
         {
-            Motion.Come(part, Movement.StageComes(Motion.Moving, 0));
+            Motion.Come(part, Movement.StageComes(Motion.Moving, 0), fresh: true);
         }
     }
 

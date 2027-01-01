@@ -41,7 +41,7 @@ internal static class Cascade
         var passage = Movement.Cascade(Motion.Moving, index, cover: list is GridView);
         if (passage != Passage.AtOnce)
         {
-            Motion.Come(row, passage);
+            Motion.Come(row, passage, fresh: true);
         }
     }
 }

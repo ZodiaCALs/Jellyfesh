@@ -179,6 +179,7 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         InitializeComponent();
         Startup.Step("MainWindow.xaml is loaded");
         Artwork.Room = Pictures;
+        PageCover.Layer = Flights;
 
         // Every place's page is kept once built (ADR-0045): the frame caches as many pages as there
         // are places, so going back to one never builds it again (eight evicted pages from the
@@ -478,7 +479,7 @@ public sealed partial class MainWindow : Window, IShortcutWindow
 
         // The pages move as ComesAs says (ADR-0056), not with the system's transitions; a card's cover grows into the page's own.
         _flies = Sections.ContainsKey(page) && opener is not null && ContentFrame.Content is FrameworkElement left
-            && CardOf(left, opener) is { } card && CoverFlight.Leave(CoverFlight.ToPage, CoverFlight.Of(card));
+            && CardOf(left, opener) is { } card && PageCover.Leave(PageCover.Of(card));
         ContentFrame.Navigate(page, parameter, new SuppressNavigationTransitionInfo());
         if (focused)
         {
@@ -731,7 +732,7 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         _nowPlayingOpen = true;
         _nowPlayingMoved = Environment.TickCount64;
         // The artwork grows out of the player's (with Lively).
-        CoverFlight.Leave(CoverFlight.ToPlayer, PlayerArt);
+        PlayerCover.Leave(PlayerArt);
         NowPlaying.Open(animate: true, panel);
         UpdateActivity();
         ShowRefresh();
@@ -862,9 +863,9 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         if (flies)
         {
             Dock.UpdateLayout(); // the player shows again
-            if (!CoverFlight.Arrive(CoverFlight.ToPlayer, PlayerArt))
+            if (!PlayerCover.Arrive(PlayerArt))
             {
-                CoverFlight.Forget(CoverFlight.ToPlayer);
+                PlayerCover.Forget();
             }
         }
 
@@ -1818,12 +1819,12 @@ public sealed partial class MainWindow : Window, IShortcutWindow
             }
 
             page.UpdateLayout(); // the card has its place again
-            if (_backTo is { } target && CardOf(page, target) is { } card && CoverFlight.Of(card) is { } cover && CoverFlight.Arrive(CoverFlight.ToPage, cover))
+            if (_backTo is { } target && CardOf(page, target) is { } card && PageCover.Of(card) is { } cover && PageCover.Arrive(cover))
             {
                 return Movement.Arrives(moving);
             }
 
-            CoverFlight.Forget(CoverFlight.ToPage);
+            PageCover.Forget();
             return Movement.BackComes(moving);
         }
 
@@ -1978,7 +1979,7 @@ public sealed partial class MainWindow : Window, IShortcutWindow
             var target = depth < _returns.Count ? _returns[depth] : null;
             var focused = FocusGoesWithPage();
             _backTo = target;
-            _flies = ContentFrame.Content is Page left && CoverFlight.Leave(CoverFlight.ToPage, Stage.CoverOf(left));
+            _flies = ContentFrame.Content is Page left && PageCover.Leave(Stage.CoverOf(left));
             ContentFrame.GoBack();
             if (focused)
             {

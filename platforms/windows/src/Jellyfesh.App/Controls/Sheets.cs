@@ -26,6 +26,7 @@ internal static class Sheets
         popup.ChildTransitions = null;
         Rectangle? dims = null;
         dialog.Loaded += Come;
+        dialog.SizeChanged += Sized;
         dialog.Opened += Opened;
 
         void Come(object sender, RoutedEventArgs e)
@@ -35,14 +36,17 @@ internal static class Sheets
             Dim();
         }
 
+        void Sized(object sender, SizeChangedEventArgs e) => Dim();
+
         void Opened(ContentDialog sender, ContentDialogOpenedEventArgs e)
         {
             dialog.Opened -= Opened;
+            dialog.SizeChanged -= Sized;
             Dim();
         }
 
-        // What dims the window is the dialog's own once its template is there, and something else of WinUI's before; with it
-        // the popup gets its transitions again.
+        // What dims the window is the dialog's own once its template is there and it has its size, and something else of WinUI's
+        // before; with it the popup gets its transitions again.
         void Dim()
         {
             popup.ChildTransitions = null;

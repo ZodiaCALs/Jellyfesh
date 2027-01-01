@@ -124,6 +124,9 @@
 
                 <Frame x:Name="ContentFrame" Grid.Row="1" Navigated="OnNavigated" />
 
+                <!-- A card's cover on its way into the page it opens, and back (Controls/PageCover). -->
+                <Canvas x:Name="Flights" Grid.Row="1" AutomationProperties.AccessibilityView="Raw" IsHitTestVisible="False" />
+
                 <!-- The pages fade out under what is above them, and are gone behind the floating player and the tabs (Controls/EdgeFade). -->
                 <Grid x:Name="PageEdges" Grid.Row="1" IsHitTestVisible="False" />
 

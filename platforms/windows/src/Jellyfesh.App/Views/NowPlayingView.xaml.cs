@@ -169,8 +169,8 @@ public sealed partial class NowPlayingView : UserControl
     /// <summary>The artwork and the song, a view of its own on a phone's width.</summary>
     internal void ShowPlayerForSmokeTest() => PlayerTab.IsChecked = true;
 
-    /// <summary>A picture of the artwork sets off for the player, which the window shows again (<see cref="CoverFlight"/>). False when none flies.</summary>
-    public bool SendArtworkBack() => PlayerScroller.Visibility == Visibility.Visible && CoverFlight.Leave(CoverFlight.ToPlayer, ArtFrame);
+    /// <summary>A picture of the artwork sets off for the player, which the window shows again (<see cref="PlayerCover"/>). False when none flies.</summary>
+    public bool SendArtworkBack() => PlayerScroller.Visibility == Visibility.Visible && PlayerCover.Leave(ArtFrame);
 
     /// <summary>The artwork rests at 88 % while paused and springs back when playing (Movement.Paused); at full size where nothing may move.</summary>
     private void ScaleArtwork(bool animate) =>
@@ -322,10 +322,10 @@ public sealed partial class NowPlayingView : UserControl
         {
             Visibility = Visibility.Visible;
             Motion.Come(Surface, Movement.NowPlayingComes(moving));
-            var flies = PlayerScroller.Visibility == Visibility.Visible && CoverFlight.Arrive(CoverFlight.ToPlayer, ArtFrame);
+            var flies = PlayerScroller.Visibility == Visibility.Visible && PlayerCover.Arrive(ArtFrame);
             if (!flies)
             {
-                CoverFlight.Forget(CoverFlight.ToPlayer);
+                PlayerCover.Forget();
             }
 
             var parts = new FrameworkElement[] { ArtFrame, TitleRow, Dock, SidePanel, TopBar };

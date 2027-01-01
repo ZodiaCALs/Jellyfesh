@@ -33,6 +33,9 @@ internal static class Motion
     /// <summary>Each spring as key frames, made once: every movement of the app is on this thread's compositor.</summary>
     private static readonly Dictionary<Spring, IReadOnlyList<(float Time, float At, string Way, CompositionEasingFunction Easing)>> Springs = [];
 
+    /// <summary>What waits for the next frame (<see cref="AfterFrame"/>).</summary>
+    private static List<Action>? _afterFrame;
+
     /// <summary>How much moves now: what a view asks <see cref="Movement"/> with.</summary>
     public static Moving Moving => AppHost.App.Moving;
 
@@ -86,11 +89,46 @@ internal static class Motion
     // ---- something comes, or goes ----
 
     /// <summary>
+    /// Once the next frame has been drawn. The compositor's clock runs on while a frame is made, and the first one of a page, a
+    /// dialog or a menu can take longer than a whole movement: one that starts here is seen from its beginning.
+    /// </summary>
+    public static void AfterFrame(Action then)
+    {
+        if (_afterFrame is not null)
+        {
+            _afterFrame.Add(then);
+            return;
+        }
+
+        _afterFrame = [then];
+        CompositionTarget.Rendered += Drawn;
+
+        static void Drawn(object? sender, RenderedEventArgs e)
+        {
+            CompositionTarget.Rendered -= Drawn;
+            var all = _afterFrame ?? [];
+            _afterFrame = null;
+            foreach (var then in all)
+            {
+                then();
+            }
+        }
+    }
+
+    /// <summary>
     /// Something that has just been shown comes in from beside its place, which is <paramref name="rest"/> (a Translation it has
     /// for its shadow, say), and to the size it rests at. One that was on its way out turns round where it is.
     /// </summary>
-    public static void Come(UIElement element, Passage passage, Vector3 rest = default, double size = 1)
+    /// <param name="fresh">It has only now been made, with the view it is in: it is there unseen for the frame that first draws it (<see cref="AfterFrame"/>).</param>
+    public static void Come(UIElement element, Passage passage, Vector3 rest = default, double size = 1, bool fresh = false)
     {
+        if (fresh && !passage.Fade.IsAtOnce)
+        {
+            element.Opacity = 0;
+            AfterFrame(() => Come(element, passage, rest, size));
+            return;
+        }
+
         var turns = element.GetValue(GoneProperty) is not null;
         element.SetValue(GoneProperty, null);
         if (passage.Fade.IsAtOnce)
@@ -227,15 +265,27 @@ internal static class Motion
     }
 
     /// <summary>
-    /// Something that comes and goes by itself (a menu, a dialog's sheet, what dims the window) comes in from its first frame,
-    /// and goes the other way when WinUI takes it out again. To be called each time it is loaded: WinUI plays an animation of its
-    /// own for what comes only if it has known the element before.
+    /// Something that comes and goes by itself (a menu, a dialog's sheet, what dims the window) comes in, unseen for its first
+    /// frame, and goes the other way when WinUI takes it out again. To be called each time it is loaded: WinUI plays an
+    /// animation of its own for what comes only if it has known the element before.
     /// </summary>
     public static void Enter(UIElement element, Passage coming, Passage leaving, Vector3 centre)
     {
         ElementCompositionPreview.SetIsTranslationEnabled(element, true);
-        ElementCompositionPreview.GetElementVisual(element).StartAnimationGroup(Together(coming, comes: true, turns: false, centre));
+        var visual = ElementCompositionPreview.GetElementVisual(element);
+        if (coming.Fade.IsAtOnce)
+        {
+            SetOut(); // it may have left with a movement the last time, and be clear since
+        }
+        else
+        {
+            visual.Opacity = 0;
+            AfterFrame(SetOut);
+        }
+
         ElementCompositionPreview.SetImplicitHideAnimation(element, leaving.Fade.IsAtOnce ? null : Together(leaving, comes: false, turns: false, centre));
+
+        void SetOut() => visual.StartAnimationGroup(Together(coming, comes: true, turns: false, centre));
     }
 
     /// <summary>
