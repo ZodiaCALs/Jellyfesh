@@ -123,48 +123,6 @@ enum NowPlayingMotion {
         return index < active ? .sung : .upcoming
     }
 
-    /// How much later than the scroll line `index` starts moving (ms).
-    static func cascadeDelayMs(index: Int, active: Int?) -> Int {
-        guard let active, index > active else { return 0 }
-        return staggerMs * min(index - active, maxStaggeredLines)
-    }
-
-    /// The extra offset that makes a line start `delayMs` after a scroll of `distance` running
-    /// `durationMs` on `curve`: distance·(E(t/D) − E((t−delay)/D)), at the fractions `at` of the
-    /// delay plus the duration (0 at both ends).
-    static func cascadeLag(distance: CGFloat, delayMs: Int, durationMs: Int, curve: CubicBezier,
-                           at fractions: [Double]) -> [CGFloat] {
-        let d = Double(max(durationMs, 1))
-        let lag = Double(max(delayMs, 0))
-        let total = d + lag
-        return fractions.map { p in
-            guard p < 1 else { return 0 }
-            let t = total * p
-            return distance * CGFloat(ease(curve, t / d) - ease(curve, (t - lag) / d))
-        }
-    }
-
-    /// The cascade as five linear keyframes (points, seconds) for a line starting `delayMs` after
-    /// the scroll: samples at half the delay, the delay, and 15 % and 40 % of the scroll after it,
-    /// then 0 when it ends. Empty without a delay or a distance.
-    static func cascadeKeyframes(distance: CGFloat, delayMs: Int, durationMs: Int,
-                                 curve: CubicBezier) -> [(value: CGFloat, seconds: Double)] {
-        guard delayMs > 0, distance > 0, durationMs > 0 else { return [] }
-        let d = Double(durationMs)
-        let lag = Double(delayMs)
-        let total = d + lag
-        let times = [lag * 0.5, lag, lag + 0.15 * d, lag + 0.4 * d, total]
-        let values = cascadeLag(distance: distance, delayMs: delayMs, durationMs: durationMs, curve: curve,
-                                at: times.map { $0 / total })
-        var frames: [(value: CGFloat, seconds: Double)] = []
-        var previous = 0.0
-        for (value, time) in zip(values, times) {
-            frames.append((value, (time - previous) / 1000))
-            previous = time
-        }
-        return frames
-    }
-
     /// The eased progress of a CSS cubic-bezier curve at time fraction `x`.
     static func ease(_ c: CubicBezier, _ x: Double) -> Double {
         if x <= 0 { return 0 }

@@ -77,12 +77,6 @@ final class DesignTests: XCTestCase {
         XCTAssertEqual(NowPlayingMotion.role(index: 3, active: 3), .active)
         XCTAssertEqual(NowPlayingMotion.role(index: 4, active: 3), .upcoming)
         XCTAssertEqual(NowPlayingMotion.role(index: 0, active: nil), .upcoming)
-        // Luminous: the cascade 40 ms apart.
-        XCTAssertEqual(NowPlayingMotion.cascadeDelayMs(index: 3, active: 3), 0)
-        XCTAssertEqual(NowPlayingMotion.cascadeDelayMs(index: 2, active: 3), 0)
-        XCTAssertEqual(NowPlayingMotion.cascadeDelayMs(index: 5, active: 3), 80)
-        XCTAssertEqual(NowPlayingMotion.cascadeDelayMs(index: 50, active: 3), 320)
-        XCTAssertEqual(NowPlayingMotion.cascadeDelayMs(index: 5, active: nil), 0)
     }
 
     func testThePlayerKeepsItsRoomUnderNowPlaying() {
@@ -94,34 +88,6 @@ final class DesignTests: XCTestCase {
         effects.movement = .calm
         XCTAssertFalse(effects.unseen.windowVisible, "nothing time-driven runs under Now Playing")
         XCTAssertEqual(effects.unseen.movement, .calm, "the rest of the effects stay")
-    }
-
-    func testTheCascadeLagTurnsOneScrollIntoALaterStart() {
-        let fluid = Tokens.Motion.easeFluid
-        let fractions = (0...12).map { Double($0) / 12 }
-        let lag = NowPlayingMotion.cascadeLag(distance: 60, delayMs: 90, durationMs: 380, curve: fluid, at: fractions)
-        XCTAssertEqual(lag.count, 13)
-        XCTAssertEqual(lag.first, 0)
-        XCTAssertEqual(lag.last, 0)
-        XCTAssertTrue(lag.allSatisfy { $0 >= 0 && $0 <= 60 })
-        let total = 380.0 + 90.0
-        for (p, offset) in zip(fractions, lag).dropLast() {
-            let t = p * total
-            // The scroll moves every line by 60·E(t/D); the lag holds this one back to E((t−90)/D).
-            let drawn = 60 * NowPlayingMotion.ease(fluid, t / 380) - Double(offset)
-            XCTAssertEqual(drawn, 60 * NowPlayingMotion.ease(fluid, (t - 90) / 380), accuracy: 1e-4)
-        }
-    }
-
-    func testTheCascadeAsFiveKeyframes() {
-        let fluid = Tokens.Motion.easeFluid
-        let frames = NowPlayingMotion.cascadeKeyframes(distance: 60, delayMs: 90, durationMs: 380, curve: fluid)
-        XCTAssertEqual(frames.count, 5)
-        XCTAssertEqual(frames.map { $0.seconds }.reduce(0, +), 0.47, accuracy: 1e-9)
-        XCTAssertEqual(frames.last?.value, 0)
-        XCTAssertTrue(frames.allSatisfy { $0.value >= 0 && $0.seconds > 0 })
-        XCTAssertTrue(NowPlayingMotion.cascadeKeyframes(distance: 60, delayMs: 0, durationMs: 380, curve: fluid).isEmpty)
-        XCTAssertTrue(NowPlayingMotion.cascadeKeyframes(distance: 0, delayMs: 90, durationMs: 380, curve: fluid).isEmpty)
     }
 
     func testEaseFollowsTheCurve() {

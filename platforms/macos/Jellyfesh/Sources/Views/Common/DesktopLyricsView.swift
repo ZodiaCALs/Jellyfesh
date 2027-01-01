@@ -70,6 +70,7 @@ struct DesktopLyricsView: View {
 
 /// The line being sung and the next one, centred.
 private struct DesktopLyricsLines: View {
+    @Environment(SettingsStore.self) private var settings
     @Environment(PlaybackStore.self) private var playback
     @Environment(LyricsStore.self) private var lyrics
     @Environment(\.effects) private var effects
@@ -86,8 +87,7 @@ private struct DesktopLyricsLines: View {
                 let uid = playback.nowPlaying?.uid
                 if !item.isRemote, let document = lyrics.document(for: uid), !document.lines.isEmpty,
                    let timeline = lyrics.timeline(for: uid) {
-                    TimelineView(LyricsSchedule(timeline: timeline, start: playback.scheduleStart(),
-                                                active: effects.windowVisible)) { _ in
+                    TimelineView(LyricsSchedule(timeline, of: playback, settings: settings.current, effects: effects)) { _ in
                         let ms = lyricMilliseconds(playback.positionUs())
                         let bar = timeline.bar(atMs: ms)
                         VStack(spacing: Tokens.Space.s1) {

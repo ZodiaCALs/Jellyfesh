@@ -302,6 +302,17 @@ struct TimedLyrics {
     }
 }
 
+extension LyricsTimeline {
+    /// The same with every word a long note.
+    var withLongNotes: LyricsTimeline {
+        LyricsTimeline(lineStarts: lineStarts, lineEnds: lineEnds, segmentStarts: segmentStarts, segmentLines: segmentLines,
+                       wordOffsets: wordOffsets, wordStarts: wordStarts, wordEnds: wordEnds,
+                       wordHeld: wordStarts.map { _ in true }, lineKinds: lineStarts.indices.map(kind(of:)),
+                       placeStarts: lineStarts, placeLines: lineStarts.indices.map(UInt32.init),
+                       placeCurrent: lineStarts.map { _ in true })
+    }
+}
+
 /// Waits (at most about two seconds) for work started on the main actor to finish.
 @MainActor
 func eventually(_ condition: () -> Bool, file: StaticString = #filePath, line: UInt = #line) async {

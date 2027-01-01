@@ -367,8 +367,19 @@ struct Moves: Equatable {
            fades: Entrance(fade: Self.seconds(Tokens.Motion.dur1Ms) * slowness), none: Entrance(fade: 0))
     }
 
-    /// The lyrics' lines on their way to the next one.
-    var lines: Animation? { by(lively: spring, calm: fluid(Tokens.Motion.dur3Ms), fades: nil, none: nil) }
+    /// The lyrics' lines on their way to the next one. In Lively each of those after it sets out a moment later than the
+    /// one over it, so many of them as can be seen; the others with it.
+    func lines(_ after: Int) -> Animation? {
+        let wait = Self.seconds(NowPlayingMotion.staggerMs * min(max(after, 0), NowPlayingMotion.maxStaggeredLines))
+        return by(lively: spring.delay(wait * slowness), calm: fluid(Tokens.Motion.dur3Ms), fades: nil, none: nil)
+    }
+
+    /// A lyric line's colours, and its words on their way down, when it becomes the current one and when it stops being
+    /// it: slowly with Gradual Change.
+    func inks(gradual: Bool) -> Animation? {
+        let change = gradual ? Tokens.Lyrics.changeGradualMs : Tokens.Motion.dur2Ms
+        return by(lively: fluid(change), calm: fluid(change), fades: short(change), none: nil)
+    }
 
     // MARK: The rest
 

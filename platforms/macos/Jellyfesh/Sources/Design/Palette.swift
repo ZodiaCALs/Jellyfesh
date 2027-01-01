@@ -84,8 +84,6 @@ struct Effects: Equatable {
 
     /// What each movement is: every view asks here (Movement.swift).
     var moves: Moves { Moves(movement: still ? .none : movement, slowness: slowness) }
-    /// The karaoke sweep runs; otherwise the whole active line lights at once.
-    var sweepsLyrics: Bool { movement.travels }
     /// What shows that music plays moves (the level glyph, the record, Fluid), and things travel rather than fade.
     var animates: Bool { movement.travels && !still }
 
