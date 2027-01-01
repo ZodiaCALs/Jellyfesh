@@ -1,3 +1,4 @@
+using Jellyfesh.Collections;
 using Jellyfesh.Drawing;
 using Jellyfesh.Qr;
 using Microsoft.UI.Xaml;
@@ -224,6 +225,15 @@ public static class Artwork
 
     public static void SetArrives(DependencyObject d, bool value) => d.SetValue(ArrivesProperty, value);
 
+    /// <summary>
+    /// The small covers of lists, as large as they were asked for last: one that comes back into view, or that a whole album's
+    /// songs have, is the same picture again and not another file to open and to decode.
+    /// </summary>
+    private static readonly Recent<(string Uri, int Size), BitmapImage> Kept = new(300);
+
+    /// <summary>The largest a kept picture is, in pixels across.</summary>
+    private const int LargestKept = 96;
+
     /// <summary>A picture decoded within this (ms) was there already: kept by WinUI, or a small file on this computer.</summary>
     private const int AtOnce = 50;
 
@@ -265,12 +275,24 @@ public static class Artwork
             size = (int)Math.Ceiling((double.IsNaN(image.Width) ? 256 : image.Width) * (image.XamlRoot?.RasterizationScale ?? 1.0));
         }
 
+        if (size <= LargestKept && Kept.TryGet((uri, size), out var kept))
+        {
+            image.Source = kept;
+            return;
+        }
+
         var bitmap = new BitmapImage
         {
             UriSource = parsed,
             DecodePixelWidth = size,
             DecodePixelType = DecodePixelType.Physical,
         };
+        if (size <= LargestKept)
+        {
+            Kept.Keep((uri, size), bitmap);
+            bitmap.ImageFailed += (_, _) => Kept.Forget((uri, size)); // it is tried again the next time
+        }
+
         if (Shell.Startup.SmokeTest)
         {
             Pending[bitmap] = ++Requested;
