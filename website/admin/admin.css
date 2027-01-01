@@ -655,8 +655,12 @@ input[type="file"]::file-selector-button {
 .option .badge {
   gap: 6px;
   padding: 1px 9px 1px 7px;
-  background: var(--solid);
   font-size: 12px;
+}
+
+/* The chosen card has a colour of its own: a soft green on it would be too pale to read on. */
+.option .badge.good {
+  background: var(--solid);
 }
 
 .option .mark-icon {
