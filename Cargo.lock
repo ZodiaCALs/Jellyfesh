@@ -2944,7 +2944,7 @@ dependencies = [
 
 [[package]]
 name = "jf-spotify"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "base64",
  "jf-plugin-host",

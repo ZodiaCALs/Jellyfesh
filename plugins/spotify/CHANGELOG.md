@@ -1,5 +1,16 @@
 # Changelog: Spotify plugin
 
+## 0.0.10 (Jellyfesh v0.2.0)
+
+* **In your language.** Plugin API 1.8 (the package needs Jellyfesh v0.2.0):
+  the steps of the sign-in, what the plugin says when something fails, why a
+  song does not play, and the settings are in Japanese, Simplified and
+  Traditional Chinese beside English.
+* With Jellyfesh v0.2.0 the plugin goes through the proxy your system or
+  Jellyfesh's Proxy setting names, as your browser does, and works beside VPN
+  programs that answer names with addresses of their own. When a proxy, the
+  network or this device's clock is in the way, the message says so.
+
 ## 0.0.9 (Jellyfesh v0.1.0, 2026-12-14)
 
 * With Jellyfesh v0.1.0: plugin API 1.5 (the package needs Jellyfesh

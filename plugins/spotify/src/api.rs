@@ -252,9 +252,9 @@ fn refresh(old: &Session) -> Result<Session> {
             kv::secret::delete(SESSION)?;
             return Err(PluginError::service(SIGN_IN_AGAIN));
         }
+        let status = response.status;
         return Err(PluginError::service(format!(
-            "Spotify could not renew the sign-in (HTTP {}).",
-            response.status
+            "Spotify could not renew the sign-in (HTTP {status})."
         )));
     }
     let mut session = Session::from_answer(response.json()?, Some(old), clock::now_utc_ms())?;
@@ -370,7 +370,7 @@ pub fn error(response: &http::Response, player: bool) -> PluginError {
         }
         404 => PluginError::NotFound,
         status if !message.is_empty() => PluginError::service(format!("Spotify: {message} (HTTP {status})")),
-        status => PluginError::service(format!("Spotify answered HTTP {status}")),
+        status => PluginError::service(format!("Spotify answered HTTP {status}.")),
     }
 }
 
@@ -427,7 +427,7 @@ mod tests {
         assert_eq!(error(&response(404, ""), false), PluginError::NotFound);
         assert_eq!(
             error(&response(500, "oops"), false),
-            PluginError::service("Spotify answered HTTP 500")
+            PluginError::service("Spotify answered HTTP 500.")
         );
     }
 

@@ -173,9 +173,9 @@ pub fn submit(flow: Flow, fields: Vec<FieldValue>) -> Result<FlowStep> {
         }));
     }
     if !answer.is_success() {
+        let status = answer.status;
         return Ok(FlowStep::failed(format!(
-            "Spotify answered HTTP {} after signing in. Try again later.",
-            answer.status
+            "Spotify answered HTTP {status} after signing in. Try again later."
         )));
     }
     let me: Me = answer.json()?;
