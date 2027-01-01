@@ -181,6 +181,7 @@ fn what_a_large_library_costs() {
     let playlists = core.playlists().unwrap();
     let long = playlists.iter().max_by_key(|p| p.entry_count).unwrap().id;
     places(core, long);
+    flings(core, long);
     search(&first);
     let tour = measure::resident_kib();
     listening(&first, long);
@@ -271,6 +272,66 @@ fn places(core: &JellyfeshCore, long: i64) {
             .unwrap()
         }),
     );
+}
+
+/// A long list moving under a finger, as the apps ask for it: its pages as they come by, and each
+/// row's heart. The pages are turned into JSON, which is how they cross to the Windows app.
+fn flings(core: &JellyfeshCore, long: i64) {
+    const PAGE: u32 = 100;
+    heading("a list moves past, 100 rows a page, with what crosses");
+    let mut crossed = 0;
+    let mut pages = |what: &str, rows: u32, page: &dyn Fn(u32) -> String| {
+        let cost = least(3, || {
+            crossed = (0..rows).step_by(PAGE as usize).map(|at| page(at).len()).sum();
+        });
+        say(&format!("{what} ({} KB)", crossed / 1_000), cost);
+    };
+    let songs = |sort: TrackSort, offset: u32| {
+        core.tracks(TrackQuery {
+            limit: PAGE,
+            ..page(sort, offset)
+        })
+        .unwrap()
+    };
+    let json = |value: &dyn erased::Json| value.json();
+    pages("the first 10 000 Songs", 10_000, &|at| {
+        json(&songs(TrackSort::Artist, at))
+    });
+    pages("the last 10 000", 10_000, &|at| {
+        json(&songs(TrackSort::Artist, 40_000 + at))
+    });
+    pages("all 6 000 Albums by artist", 6_000, &|at| {
+        json(&core.albums_sorted(AlbumSort::Artist, false, at, PAGE).unwrap())
+    });
+    pages("a playlist of 5 000", 5_000, &|at| {
+        json(&core.playlist_entries(long, at, PAGE).unwrap())
+    });
+    let tracks: Vec<TrackRef> = (0..10_000)
+        .step_by(PAGE as usize)
+        .flat_map(|at| songs(TrackSort::Artist, at))
+        .map(|track| TrackRef::Library { id: track.id })
+        .collect();
+    say(
+        "the hearts of 10 000 Songs, one by one",
+        least(3, || {
+            for track in &tracks {
+                core.is_favorite(track.clone()).unwrap();
+            }
+        }),
+    );
+}
+
+/// Anything as the JSON the C ABI hands out.
+mod erased {
+    pub trait Json {
+        fn json(&self) -> String;
+    }
+
+    impl<T: serde::Serialize> Json for T {
+        fn json(&self) -> String {
+            serde_json::to_string(self).unwrap()
+        }
+    }
 }
 
 fn search(heard: &Listening) {

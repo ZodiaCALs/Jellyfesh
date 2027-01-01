@@ -488,6 +488,13 @@ impl Shared {
         self.artwork.get()?.get(url, size_px)
     }
 
+    /// See [`crate::Core::forget_source_artwork`].
+    pub(crate) fn forget_source_artwork(&self, url: &str, size_px: u32) -> bool {
+        self.artwork
+            .get()
+            .is_some_and(|artwork| artwork.forget(url, size_px))
+    }
+
     pub(crate) fn read_queue(&self) -> RwLockReadGuard<'_, Queue> {
         self.queue.read().unwrap_or_else(|e| e.into_inner())
     }

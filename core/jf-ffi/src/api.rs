@@ -190,6 +190,14 @@ impl JellyfeshCore {
         self.query(|core| Ok(core.source_artwork(&url, size_px)))
     }
 
+    /// Takes back a `source_artwork` request whose picture nothing that shows waits for any more
+    /// (its rows were scrolled past). True when it still waited its turn: it is not fetched, no
+    /// `Event.Artwork` comes for it, and it has to be asked for again. False when it is being
+    /// fetched or is done: its event comes as usual.
+    pub fn forget_source_artwork(&self, url: String, size_px: u32) -> Result<bool, CoreFfiError> {
+        self.query(|core| Ok(core.forget_source_artwork(&url, size_px)))
+    }
+
     /// Removes the player registered under `id`.
     pub fn unregister_external_player(&self, id: String) {
         if let State::Running(core) = &*read(&self.state) {
@@ -311,6 +319,14 @@ impl JellyfeshCore {
     /// Whether a track is a favourite.
     pub fn is_favorite(&self, track: TrackRef) -> Result<bool, CoreFfiError> {
         self.query(|core| core.is_favorite(&track.into()))
+    }
+
+    /// Whether each of these tracks is a favourite, in their order: for the rows of a page,
+    /// together with the page, and for the rows that show after the favourites changed. One call
+    /// for them all, not one for each row as it comes into view.
+    pub fn favorites_among(&self, tracks: Vec<TrackRef>) -> Result<Vec<bool>, CoreFfiError> {
+        let tracks: Vec<jf::TrackRef> = tracks.into_iter().map(Into::into).collect();
+        self.query(|core| core.favorites_among(&tracks))
     }
 
     /// A square-fitted JPEG of the artwork with this content hash at about `size_px` (64, 128,

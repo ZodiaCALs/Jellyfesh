@@ -302,6 +302,50 @@ fn album_pages_sort_by_title_artist_year_and_added() {
     );
 }
 
+#[test]
+fn a_page_of_albums_is_of_the_songs_there_are_now() {
+    let fx = discography();
+    let orders = [
+        (AlbumSort::Title, false),
+        (AlbumSort::Artist, false),
+        (AlbumSort::Artist, true),
+        (AlbumSort::Year, false),
+        (AlbumSort::Year, true),
+        (AlbumSort::Added, true),
+    ];
+    // The order is kept from page to page, and the pages are the list's.
+    for (sort, descending) in orders {
+        let whole = sorted(&fx, sort, descending);
+        let pages: Vec<String> = (0..whole.len() + 2)
+            .step_by(2)
+            .flat_map(|at| fx.lib.albums_sorted(sort, descending, at, 2).unwrap())
+            .map(|album| album.title)
+            .collect();
+        assert_eq!(pages, whole, "{sort:?} {descending}");
+    }
+    // Songs that came and went since are in and out of every order.
+    add(
+        &fx,
+        Spec {
+            file: "latest/1.wav",
+            title: "New",
+            artist: Some("Aaron"),
+            album: "Latest",
+            year: Some("1980"),
+            ..Spec::default()
+        },
+    );
+    std::fs::remove_file(fx.path("solo/1.wav")).unwrap();
+    fx.scan();
+    for (sort, descending) in orders {
+        let now = sorted(&fx, sort, descending);
+        assert!(now.iter().any(|title| title == "Latest"), "{sort:?}: {now:?}");
+        assert!(now.iter().all(|title| title != "Solo"), "{sort:?}: {now:?}");
+    }
+    assert_eq!(sorted(&fx, AlbumSort::Year, false)[0], "Latest");
+    assert_eq!(sorted(&fx, AlbumSort::Artist, false)[0], "Latest");
+}
+
 /// Album pages, an artist's albums and a 10 000-entry playlist on 50 000
 /// synthetic tracks in 5 000 albums.
 #[test]

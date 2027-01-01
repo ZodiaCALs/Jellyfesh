@@ -172,6 +172,8 @@ fn the_shared_scenario() {
     poll(timeout, every, "the favourite", || {
         core.is_favorite(track.clone()).unwrap().then_some(())
     });
+    let liked: Vec<bool> = refs.iter().map(|r| *r == track).collect();
+    assert_eq!(core.favorites_among(refs.clone()).unwrap(), liked);
     let titles: Vec<String> = core
         .favorites(0, 50)
         .unwrap()
