@@ -229,7 +229,7 @@ internal fun codeErrorWords(error: CodeError, devicesInUse: Long?): String =
 /** Why a code was refused, in the words every app uses (docs/ui.md). */
 private fun codeErrorText(error: CodeError): Int = when (error) {
     CodeError.Malformed -> R.string.code_malformed
-    CodeError.NotListed -> R.string.code_not_listed
+    CodeError.NotListed, CodeError.Taken -> R.string.code_not_listed
     CodeError.Offline -> R.string.code_offline
     CodeError.Unavailable -> R.string.code_unavailable
     CodeError.Invalid -> R.string.code_invalid
