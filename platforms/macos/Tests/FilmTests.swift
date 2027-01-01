@@ -259,7 +259,7 @@ final class FilmTests: XCTestCase {
         }, action: { stage in
             let heart = stage.place(of: "Add Morning Harbour to Favourites")
             print("film: the heart is at \(String(describing: heart))")
-            stage.click(at: heart ?? CGPoint(x: 543, y: 644))
+            stage.click(at: heart ?? CGPoint(x: 537, y: 631))
         })
         + Film.both("cover-pointed-at", crop: CGRect(x: 430, y: 120, width: 300, height: 330), every: 30, setUp: {
             $0.model.router.select(.albums)
@@ -269,9 +269,11 @@ final class FilmTests: XCTestCase {
         }
         // Light to dark, as Settings › Appearance changes it.
         + [Film(name: "appearance-lively", level: .lively, every: 70, setUp: { stage in
+            stage.model.toasts.dismiss()
             stage.window.window.appearance = nil
             stage.settings = { $0.appearance = .light }
             stage.model.router.select(.settings)
+            stage.model.settingsTab = .appearance
         }, action: { stage in
             stage.settings = { $0.appearance = .dark }
             stage.rolls(true, level: .lively)

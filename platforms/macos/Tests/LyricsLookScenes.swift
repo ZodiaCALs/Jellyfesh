@@ -72,8 +72,8 @@ extension ScreenshotScene {
         sings("lyrics-menu-narrow-light", menu: .rows, size: CGSize(width: 600, height: 760)),
         sings("lyrics-menu-narrow-dark", menu: .rows, size: CGSize(width: 600, height: 600), dark: true),
         sings("lyrics-menu-wide-light", menu: .rows, size: CGSize(width: 1440, height: 760),
-              look: { $0.nowPlaying = .lyrics }),
-        sings("lyrics-menu-artwork-dark", menu: .rows, dark: true, look: { $0.nowPlaying = .artwork }),
+              look: { $0.customized = true; $0.nowPlaying = .lyrics }),
+        sings("lyrics-menu-artwork-dark", menu: .rows, dark: true, look: { $0.customized = true; $0.nowPlaying = .artwork }),
         sings("lyrics-menu-large-type-light", menu: .rows, look: {
             $0.customized = true
             $0.textScale = 1.3
@@ -92,7 +92,7 @@ extension ScreenshotScene {
 
 extension Film {
     /// The line being sung on Now Playing, in the films' window.
-    private static let line = CGRect(x: 396, y: 130, width: 580, height: 300)
+    private static let line = CGRect(x: 350, y: 130, width: 640, height: 320)
 
     private static func sung(_ name: String, _ lyrics: TimedLyrics, from ms: Int64, level: AnimationsOption = .lively,
                              dark: Bool = false, every: Double, frames: Int = 12, columns: Int = 3,

@@ -189,6 +189,9 @@ private struct LyricsColumn: View {
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heights[index] = $0 }
                     // Out of sight it takes no click: the lines reach past the pane, over what is beside it.
                     .allowsHitTesting(glide.shows(index, from: top))
+                    // It goes as one: each text in it would else move by itself, and the line sung, whose two drawings change
+                    // places at once, not at all.
+                    .geometryGroup()
                     .offset(y: top)
                     .animation(glides(index, from: line), value: step)
                 }
