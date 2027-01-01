@@ -14,6 +14,7 @@ using Jellyfesh.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.UI.Xaml.Navigation;
@@ -253,9 +254,6 @@ public sealed partial class SettingsPage : JfPage
             SystemMode.IsChecked = ViewModel.AppearanceIndex == 0;
             LightMode.IsChecked = ViewModel.AppearanceIndex == 1;
             DarkMode.IsChecked = ViewModel.AppearanceIndex == 2;
-            LyricsSmall.IsChecked = ViewModel.LyricsSizeIndex == 0;
-            LyricsMedium.IsChecked = ViewModel.LyricsSizeIndex == 1;
-            LyricsLarge.IsChecked = ViewModel.LyricsSizeIndex == 2;
             LyricsStart.IsChecked = ViewModel.LyricsAlignIndex == 0;
             LyricsCentre.IsChecked = ViewModel.LyricsAlignIndex == 1;
             NavigationSidebar.IsChecked = ViewModel.Navigation == Core.Navigation.Sidebar;
@@ -304,7 +302,7 @@ public sealed partial class SettingsPage : JfPage
     {
         if (e.PropertyName is nameof(SettingsViewModel.StyleIndex) or nameof(SettingsViewModel.SelectedIcon)
             or nameof(SettingsViewModel.AppearanceIndex) or nameof(SettingsViewModel.SwatchIndex)
-            or nameof(SettingsViewModel.LyricsSizeIndex) or nameof(SettingsViewModel.LyricsAlignIndex)
+            or nameof(SettingsViewModel.LyricsAlignIndex)
             or nameof(SettingsViewModel.SelectedPreset) or nameof(SettingsViewModel.PanelMaterial)
             or nameof(SettingsViewModel.RadioExplore) or nameof(SettingsViewModel.ReplayGainIndex)
             or nameof(SettingsViewModel.FluidMotionIndex) or nameof(SettingsViewModel.GlassStyleIndex)
@@ -480,13 +478,8 @@ public sealed partial class SettingsPage : JfPage
         }
     }
 
-    private void OnLyricsSizeChecked(object sender, RoutedEventArgs e)
-    {
-        if (!_syncing)
-        {
-            ViewModel.LyricsSizeIndex = ReferenceEquals(sender, LyricsSmall) ? 0 : ReferenceEquals(sender, LyricsLarge) ? 2 : 1;
-        }
-    }
+    /// <summary>A double click on the Lyrics Size gives the size it comes with.</summary>
+    private void OnLyricsSizeDoubleTapped(object sender, DoubleTappedRoutedEventArgs e) => ViewModel.LyricsPercent = 100;
 
     private void OnLyricsAlignChecked(object sender, RoutedEventArgs e)
     {

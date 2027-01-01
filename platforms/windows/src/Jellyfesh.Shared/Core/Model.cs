@@ -221,6 +221,13 @@ public sealed record SearchResults(IReadOnlyList<Track> Tracks, IReadOnlyList<Al
     public bool IsEmpty => Tracks.Count == 0 && Albums.Count == 0 && Artists.Count == 0;
 }
 
+/// <summary>
+/// When each part of the library last changed, as the library revision that change made (ICoreClient.LibraryRevisions): a
+/// song played changes <paramref name="Plays"/> alone, a heart <paramref name="Favorites"/> alone, and
+/// <paramref name="All"/> goes up with every change.
+/// </summary>
+public sealed record LibraryRevisions(ulong All, ulong Songs, ulong Playlists, ulong Favorites, ulong Plays);
+
 public sealed record LibraryStats(
     ulong Roots,
     ulong Tracks,

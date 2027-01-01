@@ -416,20 +416,11 @@
   <data name="Appearance_LyricsHint.Text" xml:space="preserve">
     <value>歌詞は曲のタグと、曲と同じ場所にある .lrc・.ttml・.vtt ファイルから読み込みます。翻訳とローマ字は歌詞に含まれている場合に表示されます。</value>
   </data>
-  <data name="Appearance_LyricsLarge.Content" xml:space="preserve">
-    <value>大</value>
-  </data>
-  <data name="Appearance_LyricsMedium.Content" xml:space="preserve">
-    <value>中</value>
-  </data>
   <data name="Appearance_LyricsSize.Text" xml:space="preserve">
     <value>歌詞のサイズ</value>
   </data>
-  <data name="Appearance_LyricsSizeChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+  <data name="Appearance_LyricsSizeSlider.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>歌詞のサイズ</value>
-  </data>
-  <data name="Appearance_LyricsSmall.Content" xml:space="preserve">
-    <value>小</value>
   </data>
   <data name="Appearance_LyricsStart.Content" xml:space="preserve">
     <value>左揃え</value>

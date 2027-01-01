@@ -416,20 +416,11 @@
   <data name="Appearance_LyricsHint.Text" xml:space="preserve">
     <value>Lyrics come from the song's tags and from .lrc, .ttml and .vtt files next to it. Translations and romanizations appear when the lyrics include them.</value>
   </data>
-  <data name="Appearance_LyricsLarge.Content" xml:space="preserve">
-    <value>Large</value>
-  </data>
-  <data name="Appearance_LyricsMedium.Content" xml:space="preserve">
-    <value>Medium</value>
-  </data>
   <data name="Appearance_LyricsSize.Text" xml:space="preserve">
     <value>Lyrics Size</value>
   </data>
-  <data name="Appearance_LyricsSizeChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+  <data name="Appearance_LyricsSizeSlider.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Lyrics Size</value>
-  </data>
-  <data name="Appearance_LyricsSmall.Content" xml:space="preserve">
-    <value>Small</value>
   </data>
   <data name="Appearance_LyricsStart.Content" xml:space="preserve">
     <value>Start</value>

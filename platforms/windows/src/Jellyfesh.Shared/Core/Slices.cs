@@ -141,6 +141,9 @@ public sealed record LyricTimelineData(
 
     public bool[] PlaceCurrent { get; init; } = [];
 
+    /// <summary>The words that are held on a long note, by the same index as <see cref="WordStarts"/> (ADR-0059); none when the core did not say.</summary>
+    public bool[] WordHeld { get; init; } = [];
+
     public static LyricTimelineData Empty { get; } = new([], [], [], [], [], [], []);
 }
 
@@ -160,7 +163,8 @@ public abstract record LyricsOrigin
 }
 
 /// <summary>The <c>Lyrics</c> slice for the track with <see cref="Uid"/>.</summary>
-public sealed record LyricsState(ulong Uid, LyricDocument? Doc, LyricTimelineData? Timeline, LyricsOrigin? Source);
+/// <param name="Estimated">The words' times are worked out from the lines' (Estimate the Words, ADR-0059): Info goes on saying "Line by line".</param>
+public sealed record LyricsState(ulong Uid, LyricDocument? Doc, LyricTimelineData? Timeline, LyricsOrigin? Source, bool Estimated = false);
 
 public enum Appearance
 {

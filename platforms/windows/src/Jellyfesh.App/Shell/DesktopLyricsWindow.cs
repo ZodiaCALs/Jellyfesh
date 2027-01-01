@@ -62,7 +62,7 @@ internal sealed partial class DesktopLyricsWindow : Window
         set => _glass.RequestedTheme = value;
     }
 
-    /// <summary>Its lines are this many times their size: the Lyrics size, times the look's text size.</summary>
+    /// <summary>Its lines are this many times their size: the look's text size (the Lyrics Size is Now Playing's alone).</summary>
     public double TextSize
     {
         set

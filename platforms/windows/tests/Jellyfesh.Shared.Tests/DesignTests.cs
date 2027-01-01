@@ -38,8 +38,6 @@ public class DesignTests
         Assert.Equal(VinylMotion.Hole, Num("vinyl", "hole"), 9);
         Assert.Equal(VinylMotion.GrooveStep, Num("vinyl", "groove-step"), 9);
         Assert.Equal(VinylMotion.GrooveAlpha, Num("vinyl", "groove-alpha"), 9);
-        Assert.Equal(NowPlayingMotion.SmallLyrics, Num("lyrics", "scale-small"));
-        Assert.Equal(NowPlayingMotion.LargeLyrics, Num("lyrics", "scale-large"));
         Assert.Equal(NowPlayingMotion.Stagger.TotalMilliseconds, Dim("lyrics", "stagger"));
     }
 
@@ -122,10 +120,32 @@ public class DesignTests
         Assert.Equal(LyricLineRole.Active, NowPlayingMotion.Role(3, 3));
         Assert.Equal(LyricLineRole.Upcoming, NowPlayingMotion.Role(4, 3));
         Assert.Equal(LyricLineRole.Upcoming, NowPlayingMotion.Role(0, -1)); // before the first line
-        Assert.Equal(0.8, NowPlayingMotion.LyricsScale(LyricsSize.Small));
-        Assert.Equal(1, NowPlayingMotion.LyricsScale(LyricsSize.Medium));
-        Assert.Equal(1.2, NowPlayingMotion.LyricsScale(LyricsSize.Large));
     }
+
+    /// <summary>The Lyrics Size's slider: 60 to 200 per cent in steps of 5, and what the core has from before (0.8, 1.2) on it.</summary>
+    [Theory]
+    [InlineData(100, 1f)]
+    [InlineData(60, 0.6f)]
+    [InlineData(200, 2f)]
+    [InlineData(83, 0.85f)]
+    [InlineData(20, 0.6f)]
+    [InlineData(400, 2f)]
+    [InlineData(double.NaN, 1f)]
+    public void The_lyrics_size_is_a_scale_in_steps_of_five_per_cent(double percent, float scale)
+    {
+        Assert.Equal(scale, LyricsSizes.Scale(percent));
+        if (percent is >= LyricsSizes.Least and <= LyricsSizes.Most && percent % LyricsSizes.Step == 0)
+        {
+            Assert.Equal(percent, LyricsSizes.Percent(scale));
+        }
+    }
+
+    [Theory]
+    [InlineData(0.8f, 80)]
+    [InlineData(1.2f, 120)]
+    [InlineData(0.1f, 60)]
+    [InlineData(float.NaN, 100)]
+    public void The_slider_shows_the_size_the_core_has(float scale, double percent) => Assert.Equal(percent, LyricsSizes.Percent(scale));
 
     [Fact]
     public void Each_following_line_starts_forty_milliseconds_later()
@@ -235,7 +255,7 @@ public class DesignTests
         settings.Activate(); // a page follows the slices while it is shown
         Assert.Equal(10, settings.Swatches.Count);
         Assert.Equal(50, settings.Transparency);
-        Assert.Equal(1, settings.LyricsSizeIndex);
+        Assert.Equal(100, settings.LyricsPercent);
         Assert.Empty(h.Core.Sent);
 
         // Every look is tried on the whole app first, and kept with Keep (ADR-0046).
@@ -250,8 +270,8 @@ public class DesignTests
 
         settings.Transparency = 25;
         Assert.Equal(0.25f, h.Core.LastSent<CoreCommand.TrySettings>().Settings.Transparency);
-        settings.LyricsSizeIndex = 2;
-        Assert.Equal(LyricsSize.Large, h.Core.LastSent<CoreCommand.TrySettings>().Settings.LyricsSize);
+        settings.LyricsPercent = 135;
+        Assert.Equal(1.35f, h.Core.LastSent<CoreCommand.TrySettings>().Settings.LyricsScale);
         settings.LyricsAlignIndex = 1;
         Assert.Equal(LyricsAlign.Center, h.Core.LastSent<CoreCommand.TrySettings>().Settings.LyricsAlign);
 
@@ -260,13 +280,27 @@ public class DesignTests
         {
             HueSource = new HueSource.Fixed(330),
             Transparency = 0.8f,
-            LyricsSize = LyricsSize.Small,
+            LyricsScale = 0.8f,
             LyricsAlign = LyricsAlign.Center,
         }));
         Assert.Equal(8, settings.SwatchIndex);
-        Assert.Equal(0, settings.LyricsSizeIndex);
+        Assert.Equal(135, settings.LyricsPercent); // the answers to a slider that moves do not pull at it
         Assert.Equal(1, settings.LyricsAlignIndex);
         Assert.Equal(sent, h.Core.Sent.Count); // following the slice sends nothing
+        settings.Deactivate();
+    }
+
+    [Fact]
+    public void The_lyrics_slider_follows_the_core_and_says_its_size()
+    {
+        using var h = new AppHarness(English.Instance);
+        h.Started();
+        var settings = h.App.CreateSettings(_ => null);
+        settings.Activate();
+        Assert.Equal("100%", settings.LyricsPercentText);
+        h.Emit(new CoreEvent.Settings(AppSettings.Default with { LyricsScale = 0.8f }));
+        Assert.Equal((80, "80%"), (settings.LyricsPercent, settings.LyricsPercentText));
+        Assert.Empty(h.Core.Sent);
         settings.Deactivate();
     }
 

@@ -203,8 +203,9 @@ public sealed partial class SettingsViewModel : PageViewModel
     public bool PanelMaterialSolidOnly => ReduceEffects || SystemSolidGlass;
 
     // Appearance › Lyrics: the only place the lyrics settings live.
+    /// <summary>The Lyrics Size (ADR-0059) in per cent, 60 to 200: Now Playing's line, translation and romanization.</summary>
     [ObservableProperty]
-    private int _lyricsSizeIndex = 1;
+    private double _lyricsPercent = 100;
 
     /// <summary>Playback › Radio › Explore (ADR-0040): how far Radio reaches; the core applies it from the next refill.</summary>
     [ObservableProperty]
@@ -353,6 +354,9 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     /// <summary>"50 %": the transparency slider's value for Narrator and the label beside it.</summary>
     public string TransparencyText => S.L.Format("Appearance_TransparencyValue", (int)Math.Round(Transparency));
+
+    /// <summary>"100 %", beside the Lyrics Size.</summary>
+    public string LyricsPercentText => S.L.Format("Appearance_TransparencyValue", (int)Math.Round(LyricsPercent));
 
     /// <summary>"Hue 212": the custom hue slider's value.</summary>
     public string HueText => S.L.Format("Appearance_SwatchName", (int)Math.Round(FixedHue));
@@ -644,15 +648,15 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     partial void OnHomeLayoutChanged(HomeLayout value) => TryLooks(s => s with { HomeLayout = value });
 
-    partial void OnLyricsSizeIndexChanged(int value) => TryLooks(s => s with
+    partial void OnLyricsPercentChanged(double value)
     {
-        LyricsSize = value switch
+        OnPropertyChanged(nameof(LyricsPercentText));
+        if (!_syncing)
         {
-            0 => LyricsSize.Small,
-            2 => LyricsSize.Large,
-            _ => LyricsSize.Medium,
-        },
-    });
+            _lastLookEditMs = Environment.TickCount64;
+            TryLooks(s => s with { LyricsScale = LyricsSizes.Scale(value) });
+        }
+    }
 
     partial void OnLyricsAlignIndexChanged(int value) => TryLooks(s => s with { LyricsAlign = value == 1 ? LyricsAlign.Center : LyricsAlign.Start });
 
@@ -1072,12 +1076,11 @@ public sealed partial class SettingsViewModel : PageViewModel
 
             ReduceEffects = s.ReduceEffects;
             OpeningAnimation = s.OpeningAnimation;
-            LyricsSizeIndex = s.LyricsSize switch
+            if (!lookEchoes)
             {
-                LyricsSize.Small => 0,
-                LyricsSize.Large => 2,
-                _ => 1,
-            };
+                LyricsPercent = LyricsSizes.Percent(s.LyricsScale);
+            }
+
             LyricsAlignIndex = s.LyricsAlign == LyricsAlign.Center ? 1 : 0;
             SelectedIcon = Icons.FirstOrDefault(i => i.Id == s.AppIcon) ?? Icons[0];
             ShowTranslation = s.ShowTranslation;

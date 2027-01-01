@@ -1132,7 +1132,7 @@ public sealed partial class MainWindow : Window, IShortcutWindow
     private void DressDesktopLyrics(DesktopLyricsWindow desktop)
     {
         desktop.Highlight = LyricsLook.BarHighlight(_vm.Look);
-        desktop.TextSize = NowPlayingMotion.LyricsScale(_vm.Settings.LyricsSize) * _vm.Look.TextSize;
+        desktop.TextSize = _vm.Look.TextSize;
         desktop.Corner = PanelCorner;
     }
 
@@ -1160,10 +1160,6 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         {
             _desktopLyrics = null;
             Optional("closing Desktop Lyrics", open.Close);
-        }
-        else if (_desktopLyrics is { } shown)
-        {
-            DressDesktopLyrics(shown); // the Lyrics size
         }
     }
 

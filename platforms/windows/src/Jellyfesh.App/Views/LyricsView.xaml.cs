@@ -285,7 +285,7 @@ public sealed partial class LyricsView : UserControl
         Lines.Margin = new Thickness(0, e.NewSize.Height * anchor, 0, e.NewSize.Height * (1 - anchor));
 
         // The line size follows the pane's width (Luminous: lyrics.line, 40, from a 640 epx pane, down
-        // to the fluid minimum, 28), times the Lyrics size setting (lyrics.scale-small, 1, -large).
+        // to the fluid minimum, 28), times the Lyrics Size (0.6 to 2).
         _widthSize = NowPlayingMotion.LyricLineSize(ActualWidth, TokenValues.Number("Lyrics.LineMin"), TokenValues.Number("Lyrics.LineMax"));
         ApplyLyricsSettings();
     }
@@ -293,7 +293,7 @@ public sealed partial class LyricsView : UserControl
     /// <summary>The Lyrics size and alignment settings and Gradual Change, applied live; the line being sung goes back to its place at once.</summary>
     private void ApplyLyricsSettings()
     {
-        var size = Math.Round(_widthSize * NowPlayingMotion.LyricsScale(_app.Settings.LyricsSize) * _app.Look.TextSize);
+        var size = Math.Round(_widthSize * _app.Settings.LyricsScale * _app.Look.TextSize);
         var align = _app.Settings.LyricsAlign;
         _lineSize = size;
         _textSize = _app.Look.TextSize;

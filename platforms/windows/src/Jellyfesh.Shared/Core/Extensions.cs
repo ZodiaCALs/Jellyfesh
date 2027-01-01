@@ -218,6 +218,8 @@ public enum MiniPlayerStyle
 /// this look's corners and text size; null reads as <see cref="Core.MiniWindow.Default"/>.</param>
 /// <param name="Shortcuts">The app's shortcut keys (ADR-0052): every command in the order to list them, with
 /// the keys it has now. Customize's Shortcut Keys change them while Pro is active.</param>
+/// <param name="LyricsTypeface">The lyrics' face (ADR-0059): the one the person chose for them, else the interface's.</param>
+/// <param name="LyricsFontFamily">A family on this PC for the lyrics, before <paramref name="LyricsTypeface"/>; null for none.</param>
 public sealed record LookState(
     ulong Version,
     float CornerScale,
@@ -241,7 +243,9 @@ public sealed record LookState(
     FluidSpec? Fluid = null,
     bool Vinyl = false,
     MiniWindow? MiniWindow = null,
-    IReadOnlyList<Shortcut>? Shortcuts = null)
+    IReadOnlyList<Shortcut>? Shortcuts = null,
+    Typeface LyricsTypeface = Typeface.System,
+    string? LyricsFontFamily = null)
 {
     /// <summary>The token field.aurora-strength, the default aurora.</summary>
     public const float DefaultAurora = 0.75f;

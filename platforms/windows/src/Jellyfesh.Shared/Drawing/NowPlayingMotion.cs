@@ -28,13 +28,6 @@ public static class NowPlayingMotion
     /// <summary>player.artwork-paused-scale.</summary>
     public const double ArtworkPausedScale = 0.88;
 
-
-    /// <summary>lyrics.scale-small.</summary>
-    public const double SmallLyrics = 0.8;
-
-    /// <summary>lyrics.scale-large.</summary>
-    public const double LargeLyrics = 1.2;
-
     /// <summary>lyrics.stagger (Luminous: 40 ms): each following line starts this much after the one above.</summary>
     public static readonly TimeSpan Stagger = TimeSpan.FromMilliseconds(40);
 
@@ -55,14 +48,6 @@ public static class NowPlayingMotion
     /// </summary>
     public static double LyricLineSize(double paneWidth, double min, double max) =>
         double.IsFinite(paneWidth) && paneWidth > 0 ? Math.Clamp(max * paneWidth / FullLyricsWidth, min, max) : min;
-
-    /// <summary>The Lyrics size setting as a factor of the token sizes (line, translation, romanization).</summary>
-    public static double LyricsScale(LyricsSize size) => size switch
-    {
-        LyricsSize.Small => SmallLyrics,
-        LyricsSize.Large => LargeLyrics,
-        _ => 1,
-    };
 
     /// <summary>The role of line <paramref name="index"/> when <paramref name="activeIndex"/> is sung (-1: none yet).</summary>
     public static LyricLineRole Role(int index, int activeIndex) =>

@@ -610,16 +610,30 @@
                     <Border x:Name="LyricsGroup" Style="{StaticResource SettingsGroup}">
                         <StackPanel Spacing="12">
                             <TextBlock x:Uid="Appearance_Lyrics" Style="{StaticResource CardHeading}" Text="Lyrics" />
-                            <controls:SettingRow>
-                                <TextBlock x:Uid="Appearance_LyricsSize" VerticalAlignment="Center" Style="{StaticResource JfBodyText}" Text="Lyrics Size" />
-                                <Border Style="{StaticResource JfSegmentTrackStyle}">
-                                    <StackPanel x:Uid="Appearance_LyricsSizeChoice" AutomationProperties.Name="Lyrics Size" Orientation="Horizontal">
-                                        <RadioButton x:Name="LyricsSmall" x:Uid="Appearance_LyricsSmall" Checked="OnLyricsSizeChecked" Content="Small" GroupName="LyricsSize" Style="{StaticResource JfSegmentStyle}" />
-                                        <RadioButton x:Name="LyricsMedium" x:Uid="Appearance_LyricsMedium" Checked="OnLyricsSizeChecked" Content="Medium" GroupName="LyricsSize" Style="{StaticResource JfSegmentStyle}" />
-                                        <RadioButton x:Name="LyricsLarge" x:Uid="Appearance_LyricsLarge" Checked="OnLyricsSizeChecked" Content="Large" GroupName="LyricsSize" Style="{StaticResource JfSegmentStyle}" />
-                                    </StackPanel>
-                                </Border>
-                            </controls:SettingRow>
+                            <!-- 60 to 200 % (ADR-0059); a double click gives 100. -->
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="220" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Uid="Appearance_LyricsSize" VerticalAlignment="Center" Style="{StaticResource JfBodyText}" Text="Lyrics Size" TextWrapping="Wrap" />
+                                <TextBlock Grid.Column="1" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" Style="{StaticResource JfCaptionText}" Text="A" />
+                                <Slider
+                                    x:Uid="Appearance_LyricsSizeSlider"
+                                    Grid.Column="2"
+                                    AutomationProperties.Name="Lyrics Size"
+                                    DoubleTapped="OnLyricsSizeDoubleTapped"
+                                    Maximum="200"
+                                    Minimum="60"
+                                    StepFrequency="5"
+                                    Style="{StaticResource JfThinSliderStyle}"
+                                    Value="{x:Bind ViewModel.LyricsPercent, Mode=TwoWay}" />
+                                <TextBlock Grid.Column="3" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" FontSize="{ThemeResource JfType22}" FontWeight="SemiBold" Foreground="{ThemeResource JfInk70}" Text="A" />
+                                <TextBlock Grid.Column="4" MinWidth="48" VerticalAlignment="Center" Style="{StaticResource JfTimeText}" Text="{x:Bind ViewModel.LyricsPercentText, Mode=OneWay}" TextAlignment="Right" />
+                            </Grid>
                             <controls:SettingRow>
                                 <TextBlock x:Uid="Appearance_LyricsAlign" VerticalAlignment="Center" Style="{StaticResource JfBodyText}" Text="Lyrics Alignment" />
                                 <Border Style="{StaticResource JfSegmentTrackStyle}">
