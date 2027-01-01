@@ -1,4 +1,4 @@
-// The owner's control panel for Jellyfesh Pro codes (ADR-0032 §4, ADR-0043, ADR-0054): signing in,
+// The owner's control panel for Jellyfesh Pro (ADR-0032 §4, ADR-0043, ADR-0054, ADR-0057): signing in,
 // the way between its pages, and drawing them. What it knows and can do is in app.js, what it looks
 // like in pages/ and ui.js.
 //
@@ -7,10 +7,12 @@
 // sealToken), so other pages of the site's address can't read it, and the next visit opens it once
 // the signing key is entered. Nothing goes anywhere but api.github.com and the Pro server.
 
-import { app, followDeploy, forgetEverything, loadList, loadSetup, openCodePage, refresh } from './app.js';
+import { app, followDeploy, forgetEverything, loadList, loadSetup, openOne, refresh } from './app.js';
 import { hex, openToken, parsePublicKeys, sealToken, signingKey } from './codes.js';
 import { tokenLink } from './deploy.js';
 import { GitHubError, Repository } from './github.js';
+import { account } from './pages/account.js';
+import { accounts } from './pages/accounts.js';
 import { activity } from './pages/activity.js';
 import { code } from './pages/code.js';
 import { codes } from './pages/codes.js';
@@ -24,7 +26,9 @@ import { act, button, draw, h, icon, iconButton, say, tickTimes } from './ui.js'
 const SEALED_TOKEN = 'jellyfesh-pro-codes-token-sealed';
 /** Where an earlier build of this page kept the token as text: forgotten at every visit. */
 const OLD_TOKEN = 'jellyfesh-pro-codes-token';
-const PAGES = { overview, codes, sessions, activity, server, settings };
+const PAGES = { overview, codes, accounts, sessions, activity, server, settings };
+/** The pages of one code and one account, by the page that lists them. */
+const ONE = { codes: code, accounts: account };
 const $ = (id) => document.getElementById(id);
 
 // ---- the remembered token ------------------------------------------------------------------------
@@ -189,10 +193,10 @@ function signOut() {
 
 // ---- the pages -----------------------------------------------------------------------------------
 
-/** The page the address names (#/codes/<hash>), and the hash of the code it is about. */
+/** The page the address names (#/codes/<hash>, #/accounts/<id>), and the hash or id it is about. */
 function route() {
   const [, name, hash = null] = /^#\/([a-z]+)(?:\/([0-9a-f]{64}))?$/.exec(location.hash) ?? [];
-  if (name === 'codes' && hash) return { page: code, nav: 'codes', hash };
+  if (hash && Object.hasOwn(ONE, name)) return { page: ONE[name], nav: name, hash };
   return Object.hasOwn(PAGES, name) ? { page: PAGES[name], nav: name, hash: null } : { page: overview, nav: 'overview', hash: null };
 }
 
@@ -205,7 +209,7 @@ function open() {
   if (!app.key) return;
   current = route();
   if (current.hash) current.page.open(current.hash);
-  else openCodePage(null);
+  else openOne(null);
   if (!keepMessage) say('');
   keepMessage = false;
   render();

@@ -682,7 +682,7 @@ test('Activity: uses and devices per day, by period, system and code, and the wh
   await more.click();
   await expect(history).toHaveCount(48);
   await expect(more).toBeHidden();
-  await page.getByRole('combobox', { name: 'Code' }).selectOption({ label: 'All Codes' });
+  await page.getByRole('combobox', { name: 'Code or Account' }).selectOption({ label: 'Codes and Accounts' });
   await expect(page.locator('#history')).toContainText('Refused: the code was at its device limit');
 });
 
@@ -955,7 +955,7 @@ test.describe('on a phone', () => {
     await fits();
     await signIn(page);
     const bar = page.getByRole('navigation', { name: 'Pages' });
-    for (const name of ['Overview', 'Codes', 'Sessions', 'Activity', 'Server', 'Settings']) {
+    for (const name of ['Overview', 'Codes', 'Accounts', 'Sessions', 'Activity', 'Server', 'Settings']) {
       await bar.getByRole('link', { name, exact: true }).tap();
       await expect(heading(page, name)).toBeVisible();
       await page.waitForLoadState('networkidle');
@@ -1008,7 +1008,7 @@ test('with the keyboard and a screen reader: the way past the navigation, dialog
   await page.keyboard.press('Space');
   await expect(page.getByRole('button', { name: '30 Days' })).toBeFocused();
   await expect(page.getByRole('button', { name: '30 Days' })).toHaveAttribute('aria-pressed', 'true');
-  for (const name of ['Overview', 'Codes', 'Sessions', 'Activity', 'Server', 'Settings']) {
+  for (const name of ['Overview', 'Codes', 'Accounts', 'Sessions', 'Activity', 'Server', 'Settings']) {
     await goTo(page, name);
     await page.waitForLoadState('networkidle');
     await everythingIsNamed(page);

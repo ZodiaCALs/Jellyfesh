@@ -4,8 +4,10 @@
 //
 // Every change to a code is published as a new signed list on the list's branch; the Pro server, when
 // there is one, is then told of it for the code's history. The list is what counts: what the server
-// fails to do is only said beside it.
+// fails to do is only said beside it. Accounts (ADR-0057) are the other way round: the server has
+// them, and a change there holds at once.
 
+import { foldName, keyOf, makePassword, newId, readName } from './accounts.js';
 import {
   display,
   entryStatus,
@@ -27,8 +29,8 @@ import {
 import { followRun, readSetup, WORKFLOW } from './deploy.js';
 import { formatDay, formatExpiry } from './format.js';
 import { GitHubError } from './github.js';
-import { ALL_SESSIONS, codeRows, sessionRows } from './model.js';
-import { ProServer, serverStatus } from './server.js';
+import { ALL_SESSIONS, accountIndex, accountRows, codeRows, sessionRows } from './model.js';
+import { NAME_RULE, ProServer, serverStatus } from './server.js';
 
 /** How old an answer may be before a page that opens asks again. */
 const FRESH_MS = 60_000;
@@ -40,6 +42,8 @@ class Answer {
   #server;
   data = null;
   error = '';
+  /** Whether it failed because the server is from an earlier version: it does answer. */
+  old = false;
   at = 0;
   loading = false;
   #turn = 0;
@@ -57,12 +61,14 @@ class Answer {
       if (turn !== this.#turn) return;
       this.data = data;
       this.error = '';
+      this.old = false;
       this.at = app.now();
       if (this.#server) app.answering = true;
     } catch (error) {
       if (turn !== this.#turn) return;
       this.error = words(error);
-      if (this.#server) app.answering = false;
+      this.old = error?.kind === 'old';
+      if (this.#server) app.answering = this.old;
     } finally {
       if (turn === this.#turn) {
         this.loading = false;
@@ -80,6 +86,7 @@ class Answer {
     this.#turn++;
     this.data = null;
     this.error = '';
+    this.old = false;
     this.at = 0;
     this.loading = false;
   }
@@ -105,11 +112,15 @@ export const app = {
   answering: null,
   /** What the Pro server answered. */
   overview: new Answer(),
+  accounts: new Answer(),
   sessions: new Answer(),
   activity: new Answer(),
   history: new Answer(),
-  /** The page of one code: its hash and its own answers. */
-  code: { hash: null, devices: new Answer(), activity: new Answer(), history: new Answer() },
+  /** Each account's note (null: sealed with another key). */
+  accountNotes: new Map(),
+  /** The code or account whose page is open: its hash or id, its own answers, and the devices of what it
+   * is joined to (an account's code, a code's account). */
+  one: { hash: null, devices: new Answer(), joined: new Answer(), activity: new Answer(), history: new Answer() },
   /** The server's set-up: what GitHub shows, and what the server says of itself. */
   setup: new Answer(false),
   status: new Answer(),
@@ -121,11 +132,12 @@ export const app = {
   /** What the pages' filters say, kept while the owner looks elsewhere. */
   filters: {
     codes: { text: '', status: '', hash: null },
+    accounts: { text: '', show: '', by: 'made' },
     sessions: { ...ALL_SESSIONS },
     activity: { days: 30, system: '', code: '' },
   },
   /** How many rows each long list shows. */
-  shown: { sessions: 50, history: 30, codeHistory: 15 },
+  shown: { accounts: 50, sessions: 50, history: 30, oneHistory: 15 },
   busy: false,
   now: () => Date.now(),
   /** Draws the page again, and goes to another one (admin.js). */
@@ -149,23 +161,62 @@ export function codeName(hash) {
   return noteOf(hash) || 'No note';
 }
 
+/** What `work` makes of `of()`, kept while that stays the same: pages ask for it many times over. */
+function kept(work, of) {
+  let from = [];
+  let made;
+  return () => {
+    const now = of();
+    if (now.some((part, i) => part !== from[i])) {
+      made = work(...now);
+      from = now;
+    }
+    return made;
+  };
+}
+
+/** How many devices are signed in with each code itself. */
+const counts = kept((overview) => new Map((overview?.codes ?? []).map((row) => [row.hash, row])), () => [app.overview.data]);
+
+/** Whether the server has accounts: null until it said so. */
+export const hasAccounts = () => (app.accounts.data ? true : app.accounts.old ? false : null);
+
+/** The accounts as the pages list them, and by their id and their code. */
+export const accounts = kept(
+  (data, notes, list, codes) => accountRows(data?.accounts ?? [], { codeOf: entryOf, notes, codes }, app.now()),
+  // Once a second at most, for what ends by itself.
+  () => [app.accounts.data, app.accountNotes, app.list, counts(), Math.floor(app.now() / 1000)],
+);
+const index = kept(accountIndex, () => [accounts()]);
+
+/** An account by its id, and the one a code is joined to; null when there is none. */
+export const accountOf = (id) => index().byId.get(id) ?? null;
+export const accountWith = (code) => index().byCode.get(code) ?? null;
+
 /** The codes as the pages list them. */
 export function codes() {
-  const counts = new Map((app.overview.data?.codes ?? []).map((row) => [row.hash, row]));
-  return codeRows(app.list, app.notes, counts, app.now());
+  return codeRows(app.list, app.notes, counts(), app.now(), index());
 }
 
-/** The sessions of every code. */
+/** The sessions of every code and account. */
 export function sessions() {
-  return app.sessions.data ? sessionRows(app.sessions.data, entryOf, noteOf) : [];
+  return app.sessions.data ? sessionRows(app.sessions.data, entryOf, noteOf, index()) : [];
 }
 
-/** The sessions of the open code. */
-export function codeSessions() {
-  const { hash, devices } = app.code;
+/** What shares the device limit of a code or an account: the account a code is joined to, or the code
+ * joined to an account. */
+function joinedTo(hash) {
+  return accountOf(hash)?.code ?? accountWith(hash)?.id ?? null;
+}
+
+/** The sessions of the open code or account, and those of what it is joined to. */
+export function oneSessions() {
+  const { hash, devices, joined } = app.one;
   if (!devices.data) return [];
-  const own = (rows) => rows.map((row) => ({ ...row, hash }));
-  return sessionRows({ sessions: own(devices.data.devices), refused: own(devices.data.refused) }, entryOf, noteOf);
+  const other = joinedTo(hash);
+  const all = [[hash, devices.data], ...(other && joined.data ? [[other, joined.data]] : [])];
+  const of = (field) => all.flatMap(([whose, data]) => data[field].map((row) => ({ ...row, hash: whose })));
+  return sessionRows({ sessions: of('devices'), refused: of('refused') }, entryOf, noteOf, index());
 }
 
 // ---- reading -------------------------------------------------------------------------------------
@@ -198,14 +249,34 @@ function chooseServer() {
   if (!url) app.server = null;
   else if (app.server?.url === url.replace(/\/+$/, '')) return;
   else app.server = new ProServer({ url, key: app.key });
-  for (const answer of [app.overview, app.sessions, app.activity, app.history, app.code.devices, app.code.activity, app.code.history, app.status]) answer.clear();
+  for (const answer of [app.overview, app.accounts, app.sessions, app.activity, app.history, ...answersOfOne(), app.status]) answer.clear();
   app.trusted = null;
   app.answering = null;
 }
 
+const answersOfOne = () => [app.one.devices, app.one.joined, app.one.activity, app.one.history];
+
 /** Asks the server for what the Overview and the Codes page show. */
 export function loadOverview() {
   return app.server ? app.overview.ask(() => app.server.overview()) : null;
+}
+
+/** Notes that were opened, by their sealed text: the same one is opened once. */
+const opened = new Map();
+
+/** Reads every account, and opens the owner's notes. */
+export function loadAccounts() {
+  if (!app.server) return null;
+  return app.accounts.ask(async () => {
+    const answer = await app.server.accounts();
+    const open = async ({ id, note }) => {
+      if (!note) return [id, ''];
+      if (!opened.has(note)) opened.set(note, await openNote(app.key.noteKey, id, note));
+      return [id, opened.get(note)];
+    };
+    app.accountNotes = new Map(await Promise.all(answer.accounts.map(open)));
+    return answer;
+  });
 }
 
 export function loadSessions() {
@@ -234,19 +305,27 @@ export function moreHistory(answer, hash) {
   });
 }
 
-/** Everything the server knows of the open code. */
-export function loadCode() {
-  const { hash, devices, activity, history } = app.code;
-  if (!app.server) return null;
-  return Promise.all([devices.ask(() => app.server.devices(hash)), activity.ask(() => app.server.activity({ hash, days: 30 })), history.ask(() => app.server.history({ hash }))]);
+/** Everything the server knows of the open code or account. */
+export async function loadOne() {
+  const { hash, devices, joined, activity, history } = app.one;
+  if (!app.server) return;
+  const others = async () => {
+    // What it is joined to is known once the accounts are.
+    if (!app.accounts.data && !app.accounts.old) await loadAccounts();
+    const other = joinedTo(hash);
+    if (app.one.hash !== hash) return;
+    if (other) await joined.ask(() => app.server.devices(other));
+    else joined.clear();
+  };
+  await Promise.all([devices.ask(() => app.server.devices(hash)), others(), activity.ask(() => app.server.activity({ hash, days: 30 })), history.ask(() => app.server.history({ hash }))]);
 }
 
-/** Opens the code `hash`: another code's answers go. */
-export function openCodePage(hash) {
-  if (app.code.hash === hash) return;
-  app.code.hash = hash;
-  app.shown.codeHistory = 15;
-  for (const answer of [app.code.devices, app.code.activity, app.code.history]) answer.clear();
+/** Opens the page of the code or account `hash` (null: another page): what another one had goes. */
+export function openOne(hash) {
+  if (app.one.hash === hash) return;
+  app.one.hash = hash;
+  app.shown.oneHistory = 15;
+  for (const answer of answersOfOne()) answer.clear();
 }
 
 /** Reads the server's set-up from GitHub: the secrets, the newest deploy and what it left. */
@@ -274,10 +353,11 @@ export async function testServer(url = app.server?.url) {
 export function refresh() {
   if (!app.server) return Promise.resolve();
   const again = [loadOverview()];
+  if (app.accounts.at) again.push(loadAccounts());
   if (app.sessions.at) again.push(loadSessions());
   if (app.history.at) again.push(loadHistory());
   if (app.activity.at) again.push(loadActivity());
-  if (app.code.hash) again.push(loadCode());
+  if (app.one.hash) again.push(loadOne());
   return Promise.all(again);
 }
 
@@ -502,16 +582,111 @@ export async function lockCode(hash, { typed = null, lock = null }) {
   return `Published: the code has its lock${copy ? ' and its copy' : ''}. It can have a device limit now.${out}${unlogged}`;
 }
 
+// ---- accounts ------------------------------------------------------------------------------------
+
+/** What the server now has of an account, here at once: the next answer says the same. */
+function patch(id, changes) {
+  const { data } = app.accounts;
+  if (data) app.accounts.data = { ...data, accounts: data.accounts.map((account) => (account.id === id ? { ...account, ...changes } : account)) };
+}
+
+/** Who may make accounts: `code`, `open` or `off`; returns what to say, as all of these do. */
+export async function setSignUp(value) {
+  await app.server.setSignUp(value);
+  if (app.accounts.data) app.accounts.data = { ...app.accounts.data, sign_up: value };
+  return { code: 'Saved: who has a code can make an account.', open: 'Saved: anyone can make an account. You turn Pro on for it.', off: 'Saved: only you make accounts.' }[value];
+}
+
+/**
+ * Makes an account with a password of this page's making, which only this page ever sees: the server
+ * gets the key made from it. Returns the account's name and id, the password, and what to say.
+ */
+export async function addAccount({ name: typed, pro, pro_until_ms, devices, note }) {
+  const name = readName(typed.trim());
+  if (!name) throw new Error(`This name can’t be used. ${NAME_RULE}`);
+  // Said before the work of the key; the server has the last word.
+  if (app.accounts.data?.accounts.some((account) => foldName(account.name) === foldName(name))) throw new Error('There is an account with this name already (capital letters make no difference).');
+  const id = newId();
+  const password = makePassword();
+  const key = await keyOf(name, password);
+  await app.server.addAccount({ id, name, key, pro, pro_until_ms: pro ? pro_until_ms : null, devices, note: note ? await sealNote(app.key.noteKey, id, note) : null });
+  void refresh();
+  return { id, name, password, said: `“${name}” can sign in now.` };
+}
+
+/** Gives the account a new password, which works at once; with `signOut` its devices are signed out.
+ * Returns the password and what to say. */
+export async function newPassword(id, signOut) {
+  const { name } = accountOf(id);
+  const password = makePassword();
+  const out = await app.server.setPassword(id, await keyOf(name, password), signOut);
+  patch(id, { temporary: true, ...(signOut ? { active: 0 } : {}) });
+  void refresh();
+  return { id, name, password, said: `“${name}” has a new password; the old one works no more.${signOut ? ` ${signedOut(out)}` : ''}` };
+}
+
+const signedOut = (n) => (n === 0 ? 'No device was signed in.' : n === 1 ? 'One device is signed out.' : `${n} devices are signed out.`);
+
+/** Gives the account Pro, for good or until `until_ms`, or takes it away (`on` false). */
+export async function setPro(id, on, until_ms = null) {
+  const { name, codeWorks } = accountOf(id);
+  const changes = { pro: on, pro_until_ms: on ? until_ms : null };
+  await app.server.setAccount(id, changes);
+  patch(id, changes);
+  void refresh();
+  if (!on) return codeWorks ? `“${name}” has Pro only from its code now.` : `Pro is off for “${name}”: its devices lose it at their next check.`;
+  return `Pro is on for “${name}”${until_ms === null ? '' : ` through ${formatExpiry(until_ms)}`}. A device that is signed in gets it when Jellyfesh starts next, or with Check Again.`;
+}
+
+export async function changeAccountLimit(id, devices) {
+  const { name, given } = accountOf(id);
+  if (given.limit === devices) return 'The limit is as it was.';
+  await app.server.setAccount(id, { devices });
+  patch(id, { devices });
+  void refresh();
+  return devices == null ? `“${name}” has no device limit.` : `“${name}” may be signed in on ${devices} ${devices === 1 ? 'device' : 'devices'}.`;
+}
+
+export async function changeAccountNote(id, note) {
+  if (accountOf(id).note === note && app.accountNotes.get(id) !== null) return 'The note is as it was.';
+  const sealed = note ? await sealNote(app.key.noteKey, id, note) : null;
+  await app.server.setAccount(id, { note: sealed });
+  app.accountNotes = new Map(app.accountNotes).set(id, note);
+  patch(id, { note: sealed });
+  void refresh();
+  return 'The note is saved, encrypted.';
+}
+
+/** Blocks signing in to the account, which signs its devices out, or allows it again. */
+export async function blockAccount(id, blocked) {
+  const { name } = accountOf(id);
+  const out = await app.server.setAccount(id, { blocked });
+  patch(id, { blocked, ...(blocked ? { active: 0 } : {}) });
+  void refresh();
+  return blocked ? `Nobody can sign in to “${name}” until you allow it again. ${signedOut(out)}` : `“${name}” can sign in again.`;
+}
+
+/** Deletes the account with everything the server keeps about it. */
+export async function deleteAccount(id) {
+  const { name } = accountOf(id);
+  await app.server.forgetAccount(id);
+  if (app.accounts.data) app.accounts.data = { ...app.accounts.data, accounts: app.accounts.data.accounts.filter((account) => account.id !== id) };
+  for (const filter of [app.filters.sessions, app.filters.activity]) if (filter.code === id) filter.code = '';
+  app.go('#/accounts');
+  void refresh();
+  return `The account “${name}” is deleted.`;
+}
+
 // ---- the Pro server ------------------------------------------------------------------------------
 
-/** Signs a device out of a code. */
+/** Signs a device out of a code or an account. */
 export async function signOutDevice(hash, device, name) {
   const done = await app.server.signOut(hash, device);
   void refresh();
   return done ? `Signed out: ${name} loses Pro at its next check.` : `${name} was already signed out.`;
 }
 
-/** Signs every device out of a code. */
+/** Signs every device out of a code or an account. */
 export async function signOutAll(hash) {
   const devices = await app.server.signOutAll(hash);
   void refresh();

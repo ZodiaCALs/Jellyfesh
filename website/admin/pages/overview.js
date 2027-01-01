@@ -1,11 +1,12 @@
-// Overview: how the codes and their devices are doing, in real numbers only. Without a Pro server the
-// numbers are the list's, and the way to the server comes first.
+// Overview: how the codes, the accounts and their devices are doing, in real numbers only. Without a Pro
+// server the numbers are the list's, and the way to the server comes first.
 
-import { app, codes, loadOverview } from '../app.js';
+import { accounts, app, codes, hasAccounts, loadAccounts, loadOverview } from '../app.js';
 import { bars, columns, tile } from '../charts.js';
 import { count, formatExpiry, number, systemName } from '../format.js';
 import { attention, byCountry, perDay } from '../model.js';
 import { button, card, h, icon, linkButton, pageHead } from '../ui.js';
+import { newAccount } from './accounts.js';
 import { newCode } from './codes.js';
 import { answered, eventList, listLine, systemBars, uses } from './parts.js';
 
@@ -19,11 +20,13 @@ function tiles(rows) {
   }
   const used = app.overview.data?.used;
   const n = (key) => (used ? number(used[key] ?? 0) : '—');
+  const people = app.overview.data?.accounts;
   return h(
     'div',
-    { class: 'tiles' },
+    { class: `tiles${people ? ' five' : ''}` },
     active,
-    tile({ label: 'Signed-In Devices', value: n('active'), detail: 'With all codes', href: '#/sessions' }),
+    people && tile({ label: 'Accounts', value: number(people.total), detail: [`${number(people.pro)} with Pro`, people.waiting && `${number(people.waiting)} waiting`, people.new && `${number(people.new)} new this week`].filter(Boolean).slice(0, 2).join(', '), href: '#/accounts' }),
+    tile({ label: 'Signed-In Devices', value: n('active'), detail: people ? 'With codes and accounts' : 'With all codes', href: '#/sessions' }),
     tile({ label: 'Used in 24 Hours', value: n('day'), detail: 'Devices' }),
     tile({ label: 'Used in 7 Days', value: n('week'), detail: 'Devices' }),
   );
@@ -31,10 +34,10 @@ function tiles(rows) {
 
 /** What the owner should look at: nothing when all is well. */
 function toLookAt(rows) {
-  const found = attention(app.list, rows, app.now());
+  const found = attention(app.list, rows, app.now(), accounts());
   if (!found.length) return null;
   // The whole row is the way there.
-  const line = (mark, text, href) => h('li', {}, h('a', { href }, h('span', { class: 'event-mark warn' }, icon(mark)), h('span', {}, text), icon('right', 'small')));
+  const line = (mark, text, href, onclick = null) => h('li', {}, h('a', { href, onclick }, h('span', { class: 'event-mark warn' }, icon(mark)), h('span', {}, text), icon('right', 'small')));
   const name = (row) => row.note || 'A code without a note';
   return card(
     'Worth a Look',
@@ -47,9 +50,17 @@ function toLookAt(rows) {
           case 'off':
             return line('alert', 'Codes aren’t checked at launch: apps keep their last answer, and no device signs in.', '#/settings');
           case 'over':
-            return line('sessions', `${name(item.code)}: signed in on ${number(item.code.active)} devices, but its limit is ${number(item.code.entry.devices)}.`, `#/codes/${item.code.hash}`);
+            return item.account
+              ? line('sessions', `The account ${item.account.name}: signed in on ${number(item.account.active)} devices, but its limit is ${number(item.account.limit)}.`, `#/accounts/${item.account.id}`)
+              : line('sessions', `${name(item.code)}: signed in on ${number(item.code.active)} devices, but its limit is ${number(item.code.entry.devices)}.`, `#/codes/${item.code.hash}`);
+          case 'waiting':
+            return item.accounts.length === 1
+              ? line('person', `The account ${item.accounts[0].name} waits for Pro: turn it on, or leave it as it is.`, `#/accounts/${item.accounts[0].id}`)
+              : line('accounts', `${number(item.accounts.length)} accounts wait for Pro: turn it on for them, or leave them as they are.`, '#/accounts', () => Object.assign(app.filters.accounts, { text: '', show: 'waiting' }));
           case 'soon':
-            return line('clock', `${name(item.code)}: works through ${formatExpiry(item.expires_ms)}, then expires.`, `#/codes/${item.code.hash}`);
+            return item.account
+              ? line('clock', `The account ${item.account.name}: has Pro through ${formatExpiry(item.expires_ms)}, then it ends.`, `#/accounts/${item.account.id}`)
+              : line('clock', `${name(item.code)}: works through ${formatExpiry(item.expires_ms)}, then expires.`, `#/codes/${item.code.hash}`);
           default:
             return line(
               'lock',
@@ -71,7 +82,7 @@ function setUp() {
       'div',
       {},
       h('h2', { id: 'set-up-title' }, 'See Where Each Code Is Used'),
-      h('p', {}, 'The Pro server records each code’s sessions: the system, the place, the last use. It also makes device limits work, and signs devices out. It runs on your own free Cloudflare account, and the apps learn it from the signed list, without an update.'),
+      h('p', {}, 'The Pro server records each code’s sessions: the system, the place, the last use. It also makes device limits work, signs devices out, and lets people sign in with an account instead of a code. It runs on your own free Cloudflare account or on your NAS, and the apps learn it from the signed list, without an update.'),
       h('div', { class: 'actions' }, linkButton('Set Up the Pro Server', '#/server', { kind: 'primary', id: 'to-server' })),
     ),
   );
@@ -87,7 +98,7 @@ function records(data) {
     { class: 'cards' },
     card(
       'Uses per Day',
-      { id: 'uses', className: 'wide', side: chart?.toggle, hint: 'Each time an app starts and checks its code. The last 30 days, in UTC.' },
+      { id: 'uses', className: 'wide', side: chart?.toggle, hint: `Each time an app starts and checks its code${hasAccounts() ? ' or account' : ''}. The last 30 days, in UTC.` },
       chart?.node ?? h('p', { class: 'nothing' }, 'No uses yet. They show here once a device signs in.'),
     ),
     card('Systems', { id: 'systems', hint: 'Signed-in devices' }, data.platforms.length ? systemBars(data.platforms) : h('p', { class: 'nothing' }, 'No device is signed in.')),
@@ -112,12 +123,21 @@ function records(data) {
 export const overview = {
   title: 'Overview',
   load() {
-    if (app.server && app.overview.stale) void loadOverview();
+    if (!app.server) return;
+    if (app.overview.stale) void loadOverview();
+    if (app.accounts.stale) void loadAccounts();
   },
   view() {
     const rows = codes();
     return [
-      pageHead('Overview', { line: listLine(), actions: [button('New Code', { kind: 'primary', icon: 'plus', id: 'new-code', onclick: () => void newCode() })] }),
+      pageHead('Overview', {
+        line: listLine(),
+        // Accounts come first once the server has them: they are the easier ones to look after.
+        actions: [
+          button('New Code', { kind: hasAccounts() ? 'folds' : 'primary', icon: hasAccounts() ? 'codes' : 'plus', id: 'new-code', onclick: () => void newCode() }),
+          hasAccounts() && button('New Account…', { kind: 'primary', icon: 'plus', id: 'new-account', onclick: () => void newAccount() }),
+        ].filter(Boolean),
+      }),
       !app.server && setUp(),
       tiles(rows),
       toLookAt(rows),
