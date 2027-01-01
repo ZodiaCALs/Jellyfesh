@@ -95,10 +95,11 @@ internal sealed partial class SmokeScroll(MainWindow window)
         await ToAsync(view, 0);
     }
 
-    /// <summary>What of a frame is the picture's and not the rows': the same scrolling without the pages' fades and without glass, and hardly any scrolling.</summary>
+    /// <summary>What of a frame is the picture's and not the rows': no scrolling at all, hardly any, and the same without the pages' fades and without glass.</summary>
     private async Task PartsAsync(ListViewBase list)
     {
         var view = Visuals.All<ScrollViewer>(list).First();
+        Report("nothing", await FramesAsync(100, _ => { }), 0);
         Report("Songs, hardly moving", await MoveAsync(list, view, 2, 100), 4);
         window.FadesForSmokeTest = false;
         Report("Songs, hardly moving, without the pages' fades", await MoveAsync(list, view, 2, 100), 4);
@@ -153,29 +154,43 @@ internal sealed partial class SmokeScroll(MainWindow window)
 
     // ---- measuring ----
 
-    private readonly record struct Frame(double Took, double Busy, int Empty);
+    private readonly record struct Frame(double Took, double Busy, int Empty, int Made, int Collected);
 
     private async Task<List<Frame>> MoveAsync(ListViewBase list, ScrollViewer view, double step, int frames)
     {
         var from = view.VerticalOffset;
-        return await FramesAsync(frames, i => view.ChangeView(null, from + (step * (i + 1)), null, true), () => Empty(list));
+        var made = 0;
+        list.ContainerContentChanging += OnMade;
+        try
+        {
+            return await FramesAsync(frames, i => view.ChangeView(null, from + (step * (i + 1)), null, true), () => Empty(list), () => made);
+        }
+        finally
+        {
+            list.ContainerContentChanging -= OnMade;
+        }
+
+        void OnMade(ListViewBase sender, ContainerContentChangingEventArgs e) => made += !e.InRecycleQueue && e.Phase == 0 ? 1 : 0;
     }
 
     /// <summary>Does <paramref name="step"/> at every frame, and says how long each frame was, how long the window's thread was at work in it, and how many rows it showed empty.</summary>
-    private static async Task<List<Frame>> FramesAsync(int count, Action<int> step, Func<int>? empty = null)
+    private static async Task<List<Frame>> FramesAsync(int count, Action<int> step, Func<int>? empty = null, Func<int>? made = null)
     {
         GC.Collect();
         await SmokeTest.FramesAsync(2);
         var frames = new List<Frame>(count);
         var done = new TaskCompletionSource();
         var (at, last, lastBusy) = (0, 0L, 0UL);
+        var (rows, collected) = (0, GC.CollectionCount(0));
         void OnRendering(object? sender, object e)
         {
             var now = Stopwatch.GetTimestamp();
             QueryThreadCycleTime(GetCurrentThread(), out var busy);
             if (last != 0)
             {
-                frames.Add(new Frame((now - last) * 1000.0 / Stopwatch.Frequency, (busy - lastBusy) / CyclesInMs, empty?.Invoke() ?? 0));
+                var (madeNow, collectedNow) = (made?.Invoke() ?? 0, GC.CollectionCount(0));
+                frames.Add(new Frame((now - last) * 1000.0 / Stopwatch.Frequency, (busy - lastBusy) / CyclesInMs, empty?.Invoke() ?? 0, madeNow - rows, collectedNow - collected));
+                (rows, collected) = (madeNow, collectedNow);
             }
 
             (last, lastBusy) = (now, busy);
@@ -201,7 +216,11 @@ internal sealed partial class SmokeScroll(MainWindow window)
         var busy = frames.Sum(f => f.Busy);
         var row = rows > 0 ? string.Create(CultureInfo.InvariantCulture, $", {busy / rows:F2} a row ({busy / rows / _line:F0} lines of text)") : string.Empty;
         AppLog.Write(string.Create(CultureInfo.InvariantCulture,
-            $"timing: scrolling {what}: {took.Count} frames of {took.Average():F1} ms, 95 % within {took[took.Count * 95 / 100]:F0}, the longest {took[^1]:F0}; the window's thread {busy / frames.Count:F1} ms a frame{row}; empty rows at most {frames.Max(f => f.Empty)}"));
+            $"timing: scrolling {what}: {took.Count} frames of {took.Average():F1} ms, half within {took[took.Count / 2]:F0}, 95 % within {took[took.Count * 95 / 100]:F0}, the longest {took[^1]:F0}; the window's thread {busy / frames.Count:F1} ms a frame{row}; {frames.Sum(f => f.Made)} rows made; empty rows at most {frames.Max(f => f.Empty)}"));
+
+        // What was in the longest ones: a hitch is seen where an average is not.
+        var longest = frames.Index().OrderByDescending(f => f.Item.Took).Take(3);
+        AppLog.Write($"timing:   the longest: {string.Join("; ", longest.Select(f => string.Create(CultureInfo.InvariantCulture, $"frame {f.Index} {f.Item.Took:F0} ms, the thread {f.Item.Busy:F0} ms, {f.Item.Made} rows made, {f.Item.Collected} collections")))}");
     }
 
     /// <summary>How many of the rows in view have nothing to show yet.</summary>
