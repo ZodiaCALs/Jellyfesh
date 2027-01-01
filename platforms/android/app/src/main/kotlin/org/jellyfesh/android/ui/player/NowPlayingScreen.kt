@@ -217,13 +217,14 @@ private fun Stage(state: CoreState, onClose: () -> Unit, wanted: NowPlayingPanel
 @Composable
 private fun Arranged(state: CoreState, track: PlayerTrack, arrangement: NowPlayingArrangement, wide: Boolean, width: Dp) {
     val moves = Jf.effects.moves
+    val heart = rememberSongHeart(state, track)
     when (arrangement) {
         is NowPlayingArrangement.Side -> Column(Modifier.fillMaxSize().padding(start = 32.dp, end = 32.dp, top = 8.dp, bottom = 16.dp)) {
             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(48.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).widthIn(max = 420.dp).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
                     HeroArea(state, track, artMax = 380.dp)
                     Spacer(Modifier.size(20.dp))
-                    TitleBlock(state, track, width.value, Modifier.part(NAMES))
+                    TitleBlock(state, track, heart, width.value, Modifier.part(NAMES))
                 }
                 Panes(arrangement.panel, state, track, Modifier.weight(1.3f).fillMaxHeight().part(PANE))
             }
@@ -238,14 +239,14 @@ private fun Arranged(state: CoreState, track: PlayerTrack, arrangement: NowPlayi
                     Column(Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, top = 8.dp)) {
                         HeroArea(state, track, artMax = 560.dp)
                         Spacer(Modifier.size(18.dp))
-                        TitleBlock(state, track, width.value, Modifier.part(NAMES))
+                        TitleBlock(state, track, heart, width.value, Modifier.part(NAMES))
                         Spacer(Modifier.size(14.dp))
                     }
                 } else {
                     Box(Modifier.fillMaxSize().part(NAMES)) { PanelContent(pane, state, track) }
                 }
             }
-            Dock(state, track, wide = false, Modifier.padding(start = 16.dp, end = 16.dp, top = if (panel == null) 0.dp else 8.dp, bottom = 8.dp).part(CONTROLS), withTitle = panel != null)
+            Dock(state, track, wide = false, Modifier.padding(start = 16.dp, end = 16.dp, top = if (panel == null) 0.dp else 8.dp, bottom = 8.dp).part(CONTROLS), title = if (panel != null) DockTitle(heart) else null)
         }
         // A large cover with the line being sung below it.
         NowPlayingArrangement.CoverAndLine -> Column(
@@ -255,7 +256,7 @@ private fun Arranged(state: CoreState, track: PlayerTrack, arrangement: NowPlayi
             Column(Modifier.weight(1f).widthIn(max = 640.dp)) {
                 HeroArea(state, track, artMax = if (wide) 480.dp else 560.dp, Modifier.padding(horizontal = 8.dp))
                 Spacer(Modifier.size(14.dp))
-                TitleBlock(state, track, width.value, Modifier.padding(horizontal = 8.dp).part(NAMES))
+                TitleBlock(state, track, heart, width.value, Modifier.padding(horizontal = 8.dp).part(NAMES))
                 if (!PlayerModel.isRemote(state)) SungLine(state, Modifier.padding(top = 12.dp).part(NAMES))
             }
             Spacer(Modifier.size(12.dp))
@@ -263,7 +264,7 @@ private fun Arranged(state: CoreState, track: PlayerTrack, arrangement: NowPlayi
         }
         // The pane across the screen, a small cover and the title in its corner.
         is NowPlayingArrangement.Across -> Column(Modifier.fillMaxSize().padding(horizontal = if (wide) 32.dp else 0.dp, vertical = 8.dp)) {
-            CornerCover(state, track, Modifier.padding(horizontal = 16.dp))
+            CornerCover(state, track, heart, Modifier.padding(horizontal = 16.dp))
             Panes(arrangement.panel, state, track, Modifier.weight(1f).fillMaxWidth().part(PANE))
             Dock(state, track, wide = wide, Modifier.padding(horizontal = if (wide) 0.dp else 16.dp, vertical = 8.dp).part(CONTROLS))
         }
@@ -608,7 +609,7 @@ private fun HeroArtworkImage(key: ArtKey?, title: String, size: Dp, framed: Bool
  * remote session "Playing on {Device}" with its error in a quieter line; the heart.
  */
 @Composable
-private fun TitleBlock(state: CoreState, track: PlayerTrack, widthDp: Float, modifier: Modifier = Modifier) {
+private fun TitleBlock(state: CoreState, track: PlayerTrack, heart: SongHeart?, widthDp: Float, modifier: Modifier = Modifier) {
     val colors = Jf.colors
     val remote = RemoteModel.session(state)
     val titleSize = Luminous.nowPlayingTitleSp(widthDp, Tokens.TypeRoles.nowPlayingTitle.size)
@@ -627,13 +628,13 @@ private fun TitleBlock(state: CoreState, track: PlayerTrack, widthDp: Float, mod
                 if (remote == null && state.isBuffering) JfText(stringResource(R.string.np_buffering), style = JfType.caption, color = colors.ink50)
             }
         }
-        Favourite(state, track)
+        Favourite(heart)
     }
 }
 
 /** The look's Lyrics layout: a small cover in the corner, with the title and the artist beside it. */
 @Composable
-private fun CornerCover(state: CoreState, track: PlayerTrack, modifier: Modifier = Modifier) {
+private fun CornerCover(state: CoreState, track: PlayerTrack, heart: SongHeart?, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         SmallCover(track, 56.dp)
         SongSwitch(track, Jf.effects.moves.names(LocalSongSide.current), Modifier.weight(1f)) { song ->
@@ -646,7 +647,7 @@ private fun CornerCover(state: CoreState, track: PlayerTrack, modifier: Modifier
                 }
             }
         }
-        Favourite(state, track)
+        Favourite(heart)
     }
 }
 
@@ -671,29 +672,42 @@ private fun RemoteLines(remote: RemoteSession?) {
     remote.error?.let { JfText(it, style = JfType.small, color = colors.ink70, maxLines = 2) }
 }
 
+/** The heart of the song that plays: whether it is a favourite, and what makes it one. The stage has one for both of its places. */
+private class SongHeart(val uid: Long, val on: Boolean, val toggle: (Boolean) -> Unit) {
+    /** It pops where it was pressed; the next song's is simply there. */
+    var pressed by mutableStateOf(false)
+}
+
+@Composable
+private fun rememberSongHeart(state: CoreState, track: PlayerTrack?): SongHeart? {
+    val now = track?.local ?: return null
+    val ref = now.track
+    val graph = LocalGraph.current
+    val favourite by rememberQuery(now.uid, state.libraryRevision) { it.isFavorite(ref) }
+    val on = (favourite as? org.jellyfesh.android.QueryResult.Ok)?.value ?: false
+    val last = remember { arrayOfNulls<SongHeart>(1) }
+    return remember(now.uid, on) {
+        SongHeart(now.uid, on) { graph.send(Command.SetFavorite(ref, it)) }.also { heart -> last[0]?.takeIf { it.uid == heart.uid }?.let { heart.pressed = it.pressed } }
+    }.also { last[0] = it }
+}
+
 /**
  * The heart beside the title: Jellyfesh's favourites, for every song playing here, a source's too
  * (v0.0.10, as the rows' and the bar's heart; the source's own likes stay read-only).
  */
 @Composable
-private fun Favourite(state: CoreState, track: PlayerTrack) {
-    val now = track.local ?: return
-    val ref = now.track
-    val graph = LocalGraph.current
-    val favourite by rememberQuery(now.uid, state.libraryRevision) { it.isFavorite(ref) }
-    val on = (favourite as? org.jellyfesh.android.QueryResult.Ok)?.value ?: false
-    // It pops where it was pressed; the next song's is simply there.
-    var pressed by remember(now.uid) { mutableStateOf(false) }
+private fun Favourite(heart: SongHeart?) {
+    if (heart == null) return
     JfToggleIconButton(
         icon = R.drawable.ic_heart,
         description = stringResource(R.string.a11y_favourite),
-        stateText = stringResource(if (on) R.string.state_on else R.string.state_off),
-        checked = on,
+        stateText = stringResource(if (heart.on) R.string.state_on else R.string.state_off),
+        checked = heart.on,
         onToggle = {
-            pressed = true
-            graph.send(Command.SetFavorite(ref, it))
+            heart.pressed = true
+            heart.toggle(it)
         },
-        glyph = { ink, size -> key(now.uid) { Pops(on, pressed) { filled -> JfIcon(if (filled) R.drawable.ic_heart_filled else R.drawable.ic_heart, ink, size = size) } } },
+        glyph = { ink, size -> key(heart.uid) { Pops(heart.on, heart.pressed) { filled -> JfIcon(if (filled) R.drawable.ic_heart_filled else R.drawable.ic_heart, ink, size = size) } } },
     )
 }
 
@@ -704,7 +718,7 @@ private fun Favourite(state: CoreState, track: PlayerTrack) {
  * radius. The quality badge sits beside More, as in Jellyfesh Web's dock.
  */
 @Composable
-private fun Dock(state: CoreState, track: PlayerTrack, wide: Boolean, modifier: Modifier = Modifier, withTitle: Boolean = false) {
+private fun Dock(state: CoreState, track: PlayerTrack, wide: Boolean, modifier: Modifier = Modifier, title: DockTitle? = null) {
     val shape = rounded(if (wide) 40.dp else 32.dp)
     GlassSurface(modifier.fillMaxWidth(), grade = GlassGrade.Veil, shape = shape, floating = true) {
         if (wide) {
@@ -722,7 +736,7 @@ private fun Dock(state: CoreState, track: PlayerTrack, wide: Boolean, modifier: 
             }
         } else {
             Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                if (withTitle) CompactTitle(state, track)
+                if (title != null) CompactTitle(state, track, title.heart)
                 SeekWithTimes(state)
                 Transport(state, PlayKind.Stage, spaced = true)
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -736,9 +750,12 @@ private fun Dock(state: CoreState, track: PlayerTrack, wide: Boolean, modifier: 
     }
 }
 
+/** The dock has the song's names and its [heart] while a panel is open on a phone. */
+private class DockTitle(val heart: SongHeart?)
+
 /** The small title row of the dock while a panel is open on a phone. */
 @Composable
-private fun CompactTitle(state: CoreState, track: PlayerTrack) {
+private fun CompactTitle(state: CoreState, track: PlayerTrack, heart: SongHeart?) {
     val remote = RemoteModel.session(state)
     Row(Modifier.padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         SmallCover(track, 48.dp)
@@ -751,7 +768,7 @@ private fun CompactTitle(state: CoreState, track: PlayerTrack) {
                 if (song.key == track.key) remote?.error?.let { JfText(it, style = JfType.listSecondary.copy(fontSize = 11.sp), color = Jf.colors.ink70, maxLines = 1) }
             }
         }
-        Favourite(state, track)
+        Favourite(heart)
     }
 }
 

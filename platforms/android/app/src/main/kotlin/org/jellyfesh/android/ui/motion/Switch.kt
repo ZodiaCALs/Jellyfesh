@@ -32,6 +32,7 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import org.jellyfesh.android.ui.theme.Jf
+import androidx.compose.ui.unit.Constraints
 
 /** One of the things a [Switch] has on screen: the one there is, or one on its way out. */
 @Stable
@@ -44,6 +45,9 @@ internal class Shown<T>(val id: Any, value: T) {
 
     /** The one the switch shows; the others leave. */
     var here by mutableStateOf(true)
+
+    /** The room it had while it was the one: what leaves is not laid out again. */
+    var room: Constraints? = null
 
     /** How it comes or goes now, and a count that tells one turn from the next. */
     var passage = Passage.Now
@@ -169,8 +173,12 @@ internal fun <T> Switch(
         },
         modifier = modifier,
     ) { measurables, constraints ->
-        val placeables = measurables.map { it.measure(constraints) }
         val at = state.all.indexOf(state.current)
+        val placeables = measurables.mapIndexed { i, it ->
+            val item = state.all.getOrNull(i)
+            if (i == at) item?.room = constraints
+            it.measure(item?.room ?: constraints)
+        }
         val there = placeables.getOrNull(at) ?: placeables.lastOrNull()
         val size = IntSize(there?.width ?: constraints.minWidth, there?.height ?: constraints.minHeight)
         layout(size.width, size.height) {

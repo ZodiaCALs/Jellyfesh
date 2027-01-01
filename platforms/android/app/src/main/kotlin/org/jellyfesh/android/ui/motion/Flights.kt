@@ -113,8 +113,20 @@ internal class Flight(val art: ArtKey?, val title: String, val card: End, val pa
     /** A finger has it. */
     var held by mutableStateOf(false)
 
+    /** For how many frames no card was there to land on. */
+    private var lost = 0
+
+    /** How much of it shows: where its page was laid out anew and has the card no more, it fades on its way. */
+    fun alpha(): Float {
+        lost = if (!out && card.perch == null) lost + 1 else 0
+        return if (lost > LOST) share.value.coerceIn(0f, 1f) else 1f
+    }
+
     private companion object {
         const val REST = 0.004f
+
+        /** The page is there after a frame or two. */
+        const val LOST = 4
     }
 }
 
@@ -379,8 +391,7 @@ internal fun FlightLayer(flights: Flights, staged: Boolean, modifier: Modifier =
                         ambientShadowColor = shadow.ambient.copy(alpha = shadow.ambient.alpha * share.coerceIn(0f, 1f))
                         spotShadowColor = shadow.spot.copy(alpha = shadow.spot.alpha * share.coerceIn(0f, 1f))
                     }
-                    // No card is there to land on (the page under it was laid out anew): it fades on its way.
-                    alpha = if (!flight.out && flight.card.perch == null) share.coerceIn(0f, 1f) else 1f
+                    alpha = flight.alpha()
                 },
                 want = with(density) { maxOf(flight.card.rect.width, flight.page.rect.width, SIDE.toPx()).toInt() },
             )
