@@ -101,7 +101,6 @@ import org.jellyfesh.tokens.Tokens
 import org.jellyfesh.android.ui.theme.rounded
 import androidx.compose.foundation.background
 import org.jellyfesh.android.ui.motion.glides
-import org.jellyfesh.android.ui.motion.justDropped
 import org.jellyfesh.android.ui.motion.makesRoom
 import org.jellyfesh.android.ui.motion.rememberRowMoves
 import org.jellyfesh.android.ui.motion.LocalFlights
@@ -113,6 +112,7 @@ import org.jellyfesh.android.ui.motion.perch
 import org.jellyfesh.android.ui.motion.rememberCascade
 import org.jellyfesh.android.ui.nav.LocalPageKey
 import org.jellyfesh.android.ui.theme.jfShadow
+import org.jellyfesh.android.ui.motion.underFinger
 
 /** The place of this page's own cover, which the card it was opened from flies to. */
 @Composable
@@ -248,7 +248,7 @@ fun AlbumScreen(id: Long, title: String, state: CoreState) {
                     QueryResult.Loading -> if (origin == null) {
                         item(key = "state") { LoadingRow() }
                     } else {
-                        item(key = "header") { AlbumHeader(origin.art, title, origin.artist, " ", null) }
+                        item(key = "header") { AlbumHeader(origin.art, title, origin.artist, " ", onArtist = {}) }
                         item(key = "play") { PlayButtons(onPlay = {}, onShuffle = {}, Modifier.part(2)) { JfIconButton(R.drawable.ic_more, stringResource(R.string.action_more), {}, kind = IconKind.Page) } }
                     }
                     is QueryResult.NotAvailable -> item(key = "state") { Notice(stringResource(R.string.not_available_yet)) }
@@ -434,7 +434,7 @@ fun PlaylistScreen(id: Long, name: String, state: CoreState) {
     val shownPending = PlaylistReorder.stillPending(pending, entries.rowsRevision)
     // Read page by page: what is new as it scrolls is simply there.
     val rows = rememberRowMoves(comes = false)
-    val still = drag != null || justDropped(drag?.entryId)
+    val still = underFinger(drag?.entryId)
     val lifted = rounded(Tokens.Radius.rMd.dp)
     val origin = rememberOrigin()
     val first = rememberCascade(entries.count > 0)

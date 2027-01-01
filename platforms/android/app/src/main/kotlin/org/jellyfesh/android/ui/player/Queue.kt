@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -25,7 +24,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -72,9 +70,11 @@ import org.jellyfesh.logic.queue.UpNextState
 import org.jellyfesh.tokens.Tokens
 import org.jellyfesh.android.ui.theme.rounded
 import org.jellyfesh.android.ui.motion.glides
-import org.jellyfesh.android.ui.motion.justDropped
 import org.jellyfesh.android.ui.motion.makesRoom
 import org.jellyfesh.android.ui.motion.rememberRowMoves
+import androidx.compose.foundation.background
+import org.jellyfesh.android.ui.motion.underFinger
+import org.jellyfesh.android.ui.theme.jfShadow
 
 private val ROW_HEIGHT = 64.dp
 
@@ -130,7 +130,7 @@ fun QueueView(queue: QueueSnapshot, modifier: Modifier = Modifier, radio: RadioS
     val drag = state.drag
     val target = drag?.let { QueueModel.target(it.from, it.offsetPx, rowPx, count) }
     val rows = rememberRowMoves()
-    val still = drag != null || justDropped(drag?.uid)
+    val still = underFinger(drag?.uid)
 
     LazyColumn(modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
         item(key = "header") {
@@ -222,11 +222,12 @@ private fun QueueRow(
     val dragLabel = stringResource(R.string.a11y_drag)
     val menuLabel = stringResource(R.string.a11y_show_menu)
     val menu = { onMenu(title, subtitle) }
+    val lifted = rounded(Tokens.Radius.rMd.dp)
     Row(
         modifier
             .fillMaxWidth()
             .height(ROW_HEIGHT)
-            .then(if (dragging) Modifier.graphicsLayer { shadowElevation = 12f; shape = RoundedCornerShape(12.dp); clip = true } else Modifier)
+            .then(if (dragging) Modifier.jfShadow(2, lifted).background(colors.cloud, lifted) else Modifier)
             .onSecondaryClick(menu)
             .combinedClickable(onLongClickLabel = menuLabel, onLongClick = menu, onClick = onClick)
             .padding(start = 16.dp, end = 4.dp),

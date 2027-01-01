@@ -42,9 +42,12 @@ internal fun rememberRowMoves(comes: Boolean = true): RowMoves {
 /** This row of the list moves as [rows] says; [still] while the list's order follows what a finger did already. */
 internal fun LazyItemScope.glides(rows: RowMoves, still: Boolean = false): Modifier = Modifier.animateItem(rows.come, if (still) null else rows.room, rows.go)
 
-/** Whether a drop is being laid out: for that frame the rows are where the finger left them, and glide from there themselves. */
+/**
+ * Whether the list is laid out by a finger: while it holds a row ([held]), and for the frame in which a drop is laid out.
+ * The rows are where the finger left them then, and glide from there themselves ([makesRoom]).
+ */
 @Composable
-internal fun justDropped(held: Any?): Boolean {
+internal fun underFinger(held: Any?): Boolean {
     val last = remember { arrayOfNulls<Any>(1) }
     var dropped by remember { mutableStateOf(false) }
     if (held == null && last[0] != null) dropped = true
@@ -55,7 +58,7 @@ internal fun justDropped(held: Any?): Boolean {
             dropped = false
         }
     }
-    return dropped
+    return held != null || dropped
 }
 
 /**

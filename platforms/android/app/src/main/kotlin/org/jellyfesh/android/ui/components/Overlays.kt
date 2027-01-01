@@ -243,14 +243,16 @@ private fun Messages(overlays: Overlays, bottomInset: androidx.compose.ui.unit.D
         }
     }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-        // Above the messages.
-        val place = Modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(start = 16.dp, end = 16.dp)
+        // 12 dp above what stands there and 16 from the window's sides, where its shadow has room in the layer that fades it.
+        val place = Modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(start = 4.dp, end = 4.dp)
+        val shadow = Modifier.padding(12.dp)
         val notice = overlays.notice
-        Opens(notice != null, turn, place.padding(bottom = bottomInset + if (message != null) 68.dp else 12.dp)) { kept(notice)?.let { NoticeCard(it, Modifier) } }
-        Opens(message != null, turn, place.padding(bottom = bottomInset + 12.dp)) {
+        // Above the messages.
+        Opens(notice != null, turn, place.padding(bottom = bottomInset + if (message != null) 56.dp else 0.dp)) { kept(notice)?.let { NoticeCard(it, shadow) } }
+        Opens(message != null, turn, place.padding(bottom = bottomInset)) {
             val said = kept(message) ?: return@Opens
             Box(
-                Modifier
+                shadow
                     .widthIn(max = 520.dp)
                     // A capsule, as the Mac's notices: Cloud (the Veil grade's solid fill) with the
                     // glass edge and shadow-2, 13 sp medium ink-90 text.

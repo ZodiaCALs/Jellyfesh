@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import org.jellyfesh.android.ui.components.Coverable
+import org.jellyfesh.logic.motion.Pace
 import org.jellyfesh.logic.motion.Passage
 import org.jellyfesh.logic.motion.Turn
 import androidx.compose.ui.graphics.TransformOrigin
@@ -61,8 +62,9 @@ internal class Shown<T>(val id: Any, value: T) {
         turns++
     }
 
-    /** At the far end of [passage], where it comes from. */
+    /** At the far end of [passage], where it comes from; one that comes at once is there already. */
     fun away(passage: Passage) {
+        if (passage.fade == Pace.Now) return
         x.set(passage.dx)
         y.set(passage.dy)
         scale.set(passage.scale)
@@ -102,6 +104,8 @@ internal class SwitchState<T>(first: T, id: Any) {
         next.turn(turn.enter)
         current = next
         peeked = null
+        // What goes at once is not drawn once more beside it.
+        if (turn.leave.fade == Pace.Now) all.remove(before)
     }
 
     /** What lies underneath, [share] of the way in: the finger has it. */
@@ -243,6 +247,10 @@ internal fun Opens(
         item.here = open
         item.turn(if (open) turn.enter else turn.leave)
         if (!open) state.rests = false
+        if (!open && turn.leave.fade == Pace.Now) {
+            state.there = false
+            return
+        }
     }
     LaunchedEffect(item.turns) {
         if (item.turns > 0) item.start(scope) { if (item.here) state.rests = true else state.there = false }
