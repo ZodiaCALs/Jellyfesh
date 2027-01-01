@@ -243,20 +243,24 @@ fun Modifier.panelSurface(shape: Shape, blur: Boolean = true): Modifier {
     return m.border(1.dp, colors.lineSoft, shape)
 }
 
-/**
- * One of Misty's shadows (elevation.shadow-1 to -3) under [shape]: its two layers' colours from
- * the theme, at about the depth of its larger layer.
- */
+/** One of Misty's shadows (elevation.shadow-1 to -3): its two layers' colours from the theme, at about the depth of its larger layer. */
+internal class JfShadow(val elevation: Dp, val ambient: Color, val spot: Color)
+
 @Composable
-fun Modifier.jfShadow(level: Int, shape: Shape): Modifier {
+internal fun shadowOf(level: Int): JfShadow {
     val colors = Jf.colors
     val (elevation, ambient, spot) = when (level) {
         1 -> Triple(4.dp, Tokens.Elevation.shadow1Layer0, Tokens.Elevation.shadow1Layer1)
         2 -> Triple(10.dp, Tokens.Elevation.shadow2Layer0, Tokens.Elevation.shadow2Layer1)
         else -> Triple(20.dp, Tokens.Elevation.shadow3Layer0, Tokens.Elevation.shadow3Layer1)
     }
-    return shadow(elevation = elevation, shape = shape, clip = false, ambientColor = colors[ambient], spotColor = colors[spot])
+    return JfShadow(elevation, colors[ambient], colors[spot])
 }
+
+/** The shadow of [level] under [shape]. */
+@Composable
+fun Modifier.jfShadow(level: Int, shape: Shape): Modifier =
+    shadowOf(level).let { shadow(elevation = it.elevation, shape = shape, clip = false, ambientColor = it.ambient, spotColor = it.spot) }
 
 /**
  * The tint of a grade from the theme (glass.tint-clear, -mist, -veil), resolved at the hue, in the look's glass

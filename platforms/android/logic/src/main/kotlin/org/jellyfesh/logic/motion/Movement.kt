@@ -6,6 +6,7 @@ import kotlin.math.exp
 import kotlin.math.sin
 import kotlin.math.sqrt
 import org.jellyfesh.logic.core.Animations
+import org.jellyfesh.logic.player.CubicBezier
 
 /**
  * How much the app moves, once everything that has a say is heard (ADR-0056; the port of the core's
@@ -39,23 +40,51 @@ enum class Movement {
             level == Animations.Lively -> Lively
             else -> Calm
         }
+
+        /** What the sentence under the choice [level] says: what the three do, or why the app moves less than it. */
+        fun note(level: Animations, systemNone: Boolean, reduce: Boolean): MovementNote = when {
+            level == Animations.Off -> MovementNote.Levels
+            systemNone -> MovementNote.SystemNone
+            reduce -> MovementNote.Reduced
+            else -> MovementNote.Levels
+        }
     }
 }
 
+/** The sentence under Settings › Appearance › Animations. */
+enum class MovementNote { Levels, SystemNone, Reduced }
+
 /** One of Misty's curves (motion.ease-fluid and motion.ease-exit). */
-enum class Curve { Fluid, Exit }
+enum class Curve(private val bezier: CubicBezier) {
+    Fluid(CubicBezier(0.22f, 1f, 0.36f, 1f)),
+    Exit(CubicBezier(0.4f, 0f, 1f, 1f));
+
+    /** How much of a way is done at [t] of its time, 0 to 1. */
+    fun ease(t: Float): Float = bezier.ease(t)
+}
 
 /** How a value gets from where it is to where it shall be, [delayMs] after it was told to. */
 sealed interface Pace {
     val delayMs: Int
 
+    /** How much of the way is done [ms] after it was told to: 0 to 1, and past it where a spring bounces. */
+    fun at(ms: Float): Float
+
     /** At once. */
     data object Now : Pace {
         override val delayMs: Int get() = 0
+
+        override fun at(ms: Float): Float = 1f
     }
 
     /** Over [ms] on a [curve]. */
-    data class Over(val ms: Int, val curve: Curve = Curve.Fluid, override val delayMs: Int = 0) : Pace
+    data class Over(val ms: Int, val curve: Curve = Curve.Fluid, override val delayMs: Int = 0) : Pace {
+        override fun at(ms: Float): Float = when {
+            ms < delayMs -> 0f
+            this.ms == 0 -> 1f
+            else -> curve.ease((ms - delayMs) / this.ms)
+        }
+    }
 
     /**
      * On a spring, written as Apple writes one: how long it takes to answer, and how much it bounces (0 to 1). It can
@@ -68,8 +97,8 @@ sealed interface Pace {
         /** With a mass of 1, in 1/s². */
         val stiffness: Float get() = (2 * PI / (responseMs / 1000.0)).let { (it * it).toFloat() }
 
-        /** Where it is [ms] after it started from rest at 0 towards 1: past 1 while it bounces. */
-        fun at(ms: Float): Float {
+        /** From rest at 0 towards 1. */
+        override fun at(ms: Float): Float {
             val t = (ms - delayMs) / 1000.0
             if (t <= 0) return 0f
             val omega = 2 * PI / (responseMs / 1000.0)

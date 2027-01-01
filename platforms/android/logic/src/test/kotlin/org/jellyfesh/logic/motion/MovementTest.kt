@@ -26,6 +26,7 @@ import org.jellyfesh.logic.nav.Screen
 import org.jellyfesh.logic.nav.Sidebar
 import org.jellyfesh.logic.nav.SidebarPlace
 import org.jellyfesh.logic.nav.Tab
+import org.jellyfesh.logic.player.CubicBezier
 import org.jellyfesh.logic.player.NowPlayingPanel
 import org.jellyfesh.logic.theme.LookStyle
 
@@ -53,6 +54,15 @@ class MovementTest {
         }
     }
 
+    /** Under the choice stands what it does, or why it does not do it; Off is what it says either way. */
+    @Test
+    fun theNoteSaysWhyTheAppMovesLess() {
+        assertEquals(MovementNote.Levels, Movement.note(Animations.Lively, systemNone = false, reduce = false))
+        assertEquals(MovementNote.Reduced, Movement.note(Animations.Calm, systemNone = false, reduce = true))
+        assertEquals(MovementNote.SystemNone, Movement.note(Animations.Lively, systemNone = true, reduce = true))
+        assertEquals(MovementNote.Levels, Movement.note(Animations.Off, systemNone = true, reduce = true))
+    }
+
     @Test
     fun theSpringsAreTheContracts() {
         for (spring in contract.getValue("springs").jsonArray.map { it.jsonObject }) {
@@ -68,6 +78,26 @@ class MovementTest {
                 assertTrue(abs(sample[1].jsonPrimitive.float - own.at(ms)) < 0.002f, "$ms ms: ${own.at(ms)}")
             }
         }
+    }
+
+    @Test
+    fun theCurvesAreTheTokens() {
+        for ((name, curve) in listOf("ease-fluid" to Curve.Fluid, "ease-exit" to Curve.Exit)) {
+            val (x1, y1, x2, y2) = tokens.getValue("motion").jsonObject.getValue(name).jsonObject.getValue("\$value").jsonArray.map { it.jsonPrimitive.float }
+            val token = CubicBezier(x1, y1, x2, y2)
+            for (t in listOf(0f, 0.1f, 0.35f, 0.7f, 1f)) assertEquals(token.ease(t), curve.ease(t), 1e-4f, "$name at $t")
+        }
+    }
+
+    @Test
+    fun aPaceStartsLaterAndEndsAtItsEnd() {
+        val slow = Pace.Over(100, Curve.Fluid, delayMs = 40)
+        assertEquals(0f, slow.at(39f))
+        assertTrue(slow.at(60f) > 0.4f)
+        assertEquals(1f, slow.at(140f))
+        assertEquals(0f, Moves.STANDARD.later(40).at(40f))
+        assertEquals(Moves.STANDARD.at(100f), Moves.STANDARD.later(40).at(140f))
+        assertEquals(1f, Pace.Now.at(0f))
     }
 
     @Test
@@ -110,6 +140,7 @@ class MovementTest {
         put("opened", moves.opened)
         put("back", moves.back(cover = false))
         put("back with its cover", moves.back(cover = true))
+        put("a cover's button", moves.hoverButton)
         put("popup", moves.popup)
         put("dialog", moves.dialog)
         put("notice", moves.notice)
@@ -118,8 +149,8 @@ class MovementTest {
     }
 
     private fun paces(moves: Moves): List<Pace> = with(moves) {
-        listOf(mark, rows, rowIn, rowOut, press, hover, sheet, sheetOut, dim, undim, rest, lines, value, loaded, colours, tint) +
-            listOf(hoverButton, morph, morphOut).flatMap { listOf(it.travel, it.fade) } + turns(moves).values.flatMap { listOf(it.enter, it.leave) }.flatMap { listOf(it.travel, it.fade) }
+        listOf(mark, rows, rowIn, rowOut, press, pressBack, slide, swell, hover, sheet, sheetOut, dim, undim, rest, lines, value, loaded, colours, tint, fillIn, fillOut) +
+            listOf(morph, morphOut, fade).flatMap { listOf(it.travel, it.fade) } + turns(moves).values.flatMap { listOf(it.enter, it.leave) }.flatMap { listOf(it.travel, it.fade) }
     }
 
     /** Off: every change shows at once. */

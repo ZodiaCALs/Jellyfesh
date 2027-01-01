@@ -1,7 +1,6 @@
 package org.jellyfesh.logic.motion
 
 import kotlin.math.min
-import org.jellyfesh.logic.player.CubicBezier
 
 /**
  * What each movement of the app is at a level: the whole table of docs/ui.md, "Movement", in one place. The views ask
@@ -107,7 +106,10 @@ class Moves(val movement: Movement) {
         Movement.Calm -> PRESS_SCALE_CALM
         else -> 1f
     }
-    val press: Pace get() = travel(SNAPPY, Pace.Over(DUR_0))
+
+    /** Down under the finger, and back when it lets go. */
+    val press: Pace get() = travel(Pace.Over(DUR_0), Pace.Over(DUR_0))
+    val pressBack: Pace get() = travel(SNAPPY, Pace.Over(DUR_0))
 
     /** A cover pointed at: how far it rises and how large it gets, and its play button. */
     val hoverLift: Float get() = when (movement) {
@@ -117,14 +119,21 @@ class Moves(val movement: Movement) {
     }
     val hoverScale: Float get() = if (lively) HOVER_SCALE else 1f
     val hover: Pace get() = travel(SNAPPY, Pace.Over(DUR_1))
-    val hoverButton: Passage get() = passage({ Passage(SNAPPY, Pace.Over(FADE), scale = HOVER_BUTTON_SCALE) }, { Passage(Pace.Now, Pace.Over(DUR_1)) }, DUR_1)
+    val hoverButton: Turn get() = Turn(
+        passage({ Passage(SNAPPY, Pace.Over(FADE), scale = HOVER_BUTTON_SCALE) }, { fade }, DUR_1),
+        if (lively) leaves else fade,
+    )
 
     /** A heart given, a tick, "added": the new shape grows to this and springs back. Null where the shapes crossfade ([morph]). */
-    val pop: Pop? get() = if (lively) Pop(SNAPPY, POP_SCALE, POP_AWAY_SCALE) else null
+    val pop: Pop? get() = if (lively) Pop(Pace.Over(DUR_0), SNAPPY, POP_SCALE, POP_AWAY_SCALE) else null
 
     /** Shapes that change into each other, a switch's knob and a round mark. */
     val morph: Passage get() = passage({ Passage(SNAPPY, Pace.Over(FADE), scale = MORPH_SCALE) }, { Passage(Pace.Over(DUR_1), Pace.Over(DUR_1), scale = MORPH_SCALE) }, DUR_1)
     val morphOut: Passage get() = if (travels) Passage(Pace.Over(FADE_OUT, Curve.Exit), gone, scale = MORPH_SCALE) else leaves
+    val slide: Pace get() = travel(SNAPPY, Pace.Over(DUR_1))
+
+    /** A line that thickens under the pointer, and its thumb. */
+    val swell: Pace get() = travel(Pace.Over(DUR_1), Pace.Over(DUR_1))
 
     // ---- what opens over the window
 
@@ -217,8 +226,22 @@ class Moves(val movement: Movement) {
         Movement.None -> Pace.Now
     }
 
-    /** A control's colour and a small thing that only fades. */
+    /** A picture that fills its place fades in over the one before it, which stays until it is hidden: nothing shows through. */
+    val backdrop: Turn get() = Turn(
+        Passage(Pace.Now, colours),
+        when (val pace = colours) {
+            is Pace.Over -> Passage(Pace.Now, Pace.Over(1, Curve.Exit, delayMs = pace.ms))
+            else -> Passage.Now
+        },
+    )
+
+    /** A control's colour and a small thing that only fades, and two shapes that fade into each other ([fade]). */
     val tint: Pace get() = quick(DUR_1, DUR_1)
+    val fade: Passage get() = Passage(Pace.Now, tint)
+
+    /** The soft fill under something pressed: there almost at once, and gone slowly, so that a quick tap shows too. */
+    val fillIn: Pace get() = quick(DUR_0, DUR_0)
+    val fillOut: Pace get() = quick(DUR_2, DUR_2)
 
     private fun quick(livelyMs: Int, calmMs: Int): Pace = when (movement) {
         Movement.Lively -> Pace.Over(livelyMs)
@@ -227,8 +250,11 @@ class Moves(val movement: Movement) {
         Movement.None -> Pace.Now
     }
 
-    /** A heart or a mark: the spring, how large the new shape gets, and how small the old one when it is taken away. */
-    data class Pop(val pace: Pace.Spring, val scale: Float, val away: Float)
+    /**
+     * A heart or a mark: the way there ([up]) and back on the spring, how large the new shape gets, and how small the old
+     * one when it is taken away.
+     */
+    data class Pop(val up: Pace, val back: Pace.Spring, val scale: Float, val away: Float)
 
     /** How a list's first rows or covers come in, [STEP] after one another; the rest come with the last of them. */
     object CascadePlan {
@@ -243,7 +269,7 @@ class Moves(val movement: Movement) {
         fun travelled(index: Int, ms: Float): Float = STANDARD.at(ms - delayMs(index))
 
         /** How much of it shows by then. */
-        fun shown(index: Int, ms: Float): Float = FLUID.ease((ms - delayMs(index)) / FADE)
+        fun shown(index: Int, ms: Float): Float = Curve.Fluid.ease((ms - delayMs(index)) / FADE)
 
         /** When the last of them rests. */
         val ENDS_MS: Int = delayMs(ROWS - 1) + STANDARD.settlesMs
@@ -315,7 +341,5 @@ class Moves(val movement: Movement) {
 
         /** A sheet as high as the screen cannot be gone in 90 ms without a jump: it takes motion.dur-1, as before. */
         private const val SHEET_OUT = DUR_1
-
-        private val FLUID = CubicBezier(0.22f, 1f, 0.36f, 1f)
     }
 }
