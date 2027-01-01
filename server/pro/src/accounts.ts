@@ -212,7 +212,8 @@ function deviceOf(account: Account, input: AccountRequest): DeviceRequest {
   return { hash: account.id, device: input.device, platform: input.platform, os: input.os, model: input.model, app: input.app };
 }
 
-/** That an account was used: its devices know when to the minute, it only knows the day. */
+/** That an account was used: noted at a sign-in and at a device's first check of a day, which is
+ * enough to know which accounts nobody uses. Its devices know each check. */
 function usedStatement(db: D1Database, id: string, now: number): D1PreparedStatement {
   return db.prepare('UPDATE accounts SET last_ms = ?2 WHERE id = ?1').bind(id, now);
 }
@@ -308,7 +309,8 @@ async function notMade(db: D1Database, { code, folded }: Account, address: strin
   ]);
   if (joined.results.length > 0) return { result: 'code_taken' };
   if (made.results.length > 0) return { result: 'wait', wait_ms: Math.max(1000, made.results[0].at_ms + DAY_MS - now) };
-  return { result: named.results.length > 0 ? 'taken' : 'full' };
+  // Only an account without a code can be one too many.
+  return { result: named.results.length > 0 || code !== null ? 'taken' : 'full' };
 }
 
 async function signIn(db: D1Database, list: List, input: AccountRequest & { path: 'sign-in' }, from: Origin, now: number): Promise<Outcome> {

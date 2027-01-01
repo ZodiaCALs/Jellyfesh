@@ -295,6 +295,7 @@ list is, and what went wrong.
 | "Provided Tunnel token is not valid" (Cloudflare) | Copy the token again, whole, from `eyJ` to its end |
 | Error 502 at the address (Cloudflare) | The route's Service URL must be `http://server:8787`, not `localhost` |
 | Error 1033 at the address (Cloudflare) | The tunnel isn't running: look at its log |
+| The app says to wait before signing in again | Too many wrong passwords for that name, or from that connection. It passes within 15 minutes; **New Password…** on the account's page ends the waiting for the name. Devices that are signed in are not affected |
 | A browser opens the address, but the apps and the panel can't | **Bot Fight Mode** is on for the domain: turn it off |
 | Every device in Sessions has the same address, such as 172.18.0.2 | `JF_PRO_BEHIND` in the compose file doesn't fit your way in |
 

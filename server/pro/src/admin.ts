@@ -5,7 +5,7 @@
 // checked who asks before anything here runs: the owner's signature, its time and nonce, and the
 // page's origin.
 
-import { type Account, deleteAccount, rightOf, SIGN_UP, signUp } from './accounts';
+import { type Account, deleteAccount, DEVICES, rightOf, SIGN_UP, signUp } from './accounts';
 import { foldName, isHex, type List, MAX_DEVICES, readName, tryName, verifierOf } from './protocol';
 import { eventStatement, forgetStatements, signOutStatements } from './records';
 import { DAY_MS, utcDay } from './days';
@@ -288,7 +288,7 @@ function given(payload: any, before: Given): Given | null {
 /** Makes an account, whose password the panel made: the person should choose another. */
 async function addAccount(db: D1Database, payload: any, now: number): Promise<AdminAnswer> {
   const { id, key } = payload;
-  const gives = given(payload, { pro: false, pro_until_ms: null, devices: null, note: null });
+  const gives = given(payload, { pro: false, pro_until_ms: null, devices: DEVICES, note: null });
   if (!isHex(key, 32) || typeof payload.name !== 'string' || !gives) return refused('bad-request');
   const name = readName(payload.name);
   if (name === null) return refused('name');
