@@ -280,6 +280,24 @@ export class Sources {
     return this.host.get(id);
   }
 
+  /** What a source's page depends on: whose account it shows, its settings, and whether the source answers; of
+   *  every source for a page that has them all. A page loads again when this changes, which is less often than
+   *  `revision` does: that counts every package read, too. */
+  mark(id?: string): string {
+    void this.revision;
+    const plugins = id === undefined ? this.host.plugins : this.host.plugins.filter((plugin) => plugin.id === id);
+    return JSON.stringify(
+      plugins.map(({ id, state, blocked, relay }) => [
+        id,
+        state.accounts?.active ?? state.account,
+        state.settings ?? null,
+        state.enabled,
+        blocked?.kind ?? null,
+        relay?.address ?? null,
+      ]),
+    );
+  }
+
   /** The sources ready to answer `capability` now (`isReady`): on, allowed, and signed in when they need it. */
   usable(capability: Capability): Plugin[] {
     return this.host.plugins.filter((p) => isReady(p, capability));

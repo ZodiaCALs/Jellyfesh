@@ -5,6 +5,7 @@
   // top). Settings › Appearance › Layout › Home lays every section out as shelves of covers and
   // lists of songs, or as columns of small rows (Compact, ADR-0050). With nothing at all, the welcome:
   // add music folders or connect a server (or drop files, which play without being kept).
+  import { untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import CompactShelf from '../components/CompactShelf.svelte';
   import ForYouShelves from '../components/ForYouShelves.svelte';
@@ -41,7 +42,11 @@
     loading: boolean;
   }
 
-  let shelves = $state.raw<Shelf[]>([]);
+  // Back on this page, its sources' shelves are as they were left (src/lib/state/nav.svelte.ts, `keep`).
+  const route = app.nav.route;
+  const mark = $derived(app.sources.mark());
+  const left = untrack(() => app.nav.kept<Shelf[]>(route, mark));
+  let shelves = $state.raw<Shelf[]>(left ?? []);
   const library = app.library;
   const recent = $derived((void library.revision, library.recentlyAdded(compact ? 40 : 24)));
   const size = $derived(
@@ -113,12 +118,17 @@
     );
   }
 
+  let asLeft = left !== null;
   $effect(() => {
-    void app.sources.revision;
-    void loadShelves(false);
+    void mark;
+    if (asLeft) asLeft = false;
+    else void loadShelves(false);
     return () => {
       generation += 1;
     };
+  });
+  $effect(() => {
+    if (shelves.length > 0 && shelves.every((shelf) => !shelf.loading && !shelf.error)) app.nav.keep(route, mark, shelves);
   });
 
   // Refresh (ADR-0044): the library is read as it is; the sources' start pages load again, and

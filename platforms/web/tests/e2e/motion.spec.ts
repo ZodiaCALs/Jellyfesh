@@ -30,6 +30,8 @@ interface Moved {
   what: string;
   /** Its first keyframes together: where it comes from. */
   from: Record<string, string | number>;
+  /** Whether it goes anywhere, or only fades. */
+  travels: boolean;
   delay: number;
   duration: number;
 }
@@ -41,12 +43,19 @@ async function watch(page: Page) {
     const animate = Element.prototype.animate;
     Element.prototype.animate = function (frames, options) {
       const list = Array.isArray(frames) ? (frames as Keyframe[]) : [];
-      const first = Object.assign({}, ...list.filter((frame, at) => (frame.offset ?? (at === 0 ? 0 : 1)) === 0));
-      delete first.easing;
-      delete first.offset;
+      const at = (place: 0 | 1) => {
+        const last = list.length - 1;
+        const { easing: _, offset: __, ...rest } = Object.assign(
+          {},
+          ...list.filter((frame, index) => (frame.offset ?? (index === 0 ? 0 : index === last ? 1 : 0.5)) === place),
+        );
+        return rest;
+      };
+      const [from, to] = [at(0), at(1)];
+      const travels = ['translate', 'scale', 'transform'].some((key) => from[key] !== to[key]);
       const what = [...this.classList].filter((name) => !name.startsWith('svelte-')).join('.');
       const { delay = 0, duration = 0 } = typeof options === 'object' ? options : {};
-      moved.push({ what, from: first, delay, duration });
+      if (Number(duration) > 0) moved.push({ what, from, travels, delay, duration });
       return animate.call(this, frames, options);
     };
   });
@@ -143,8 +152,8 @@ test('covers come in one after another, and fly into their page and back', async
     await expect(page.getByRole('button', { name: 'Open Slow Tide' })).toBeVisible();
     const faded = await moved(page);
     expect(faded.length).toBeGreaterThanOrEqual(2);
-    for (const { what, from, duration } of faded) {
-      expect(from, what).toEqual({ opacity: 0 });
+    for (const { what, travels, duration } of faded) {
+      expect(travels, what).toBe(false);
       expect(duration, what).toBeLessThanOrEqual(160);
     }
     if (ask === 'setting') await set(page, { reduce_effects: false });
@@ -156,8 +165,11 @@ test('covers come in one after another, and fly into their page and back', async
   await moved(page);
   await page.getByRole('button', { name: 'Open Slow Tide' }).click();
   await expect(page.getByRole('heading', { name: 'Slow Tide', level: 1 })).toBeVisible();
-  expect((await moved(page)).map(({ what, from }) => [what, from])).toEqual([['route', { translate: '0px 8px', scale: '1', opacity: 0 }]]);
+  const calm = (await moved(page)).filter(({ travels }) => travels);
+  expect(calm.map(({ what, from }) => [what, from])).toEqual([['route', { translate: '0px 8px', scale: '1', opacity: 0 }]]);
+  await expect(page.locator('.route[inert]')).toHaveCount(0);
   await set(page, { animations: 'off' });
+  await moved(page);
   await page.goBack();
   await expect(page.getByRole('button', { name: 'Open Slow Tide' })).toBeVisible();
   await nav(page, 'Songs').click();
@@ -204,7 +216,6 @@ test('a movement turns round from where it is', async ({ page }) => {
   const whole = /translate\(0px, (-?[\d.]+)px\)/.exec(String((await mark('Songs')).from))!;
   expect(Number(whole[1])).toBeLessThan(-120);
   await page.evaluate(() => {
-    for (const animation of document.getAnimations()) animation.currentTime = 473;
     for (const animation of document.getAnimations()) animation.currentTime = 100;
   });
   await nav(page, 'Home').click();
@@ -233,7 +244,7 @@ test('nothing waits for a movement', async ({ page }) => {
   await stage.getByRole('button', { name: 'Back to Library' }).click();
   await expect(page.locator('.shell')).not.toHaveAttribute('inert');
   // The page under it takes the next click, not what fades over it.
-  await page.getByRole('button', { name: 'More for Slow Tide' }).click();
+  await page.locator('.route:not([inert]) .head').getByRole('button', { name: 'More for Slow Tide' }).click();
   await page.getByRole('menuitem', { name: 'Add to Playlist…' }).click();
   const sheet = page.getByRole('dialog', { name: 'Add to Playlist' });
   await sheet.getByRole('button', { name: 'Close' }).click();

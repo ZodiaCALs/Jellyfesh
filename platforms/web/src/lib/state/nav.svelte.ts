@@ -104,12 +104,29 @@ export class Nav {
   private returns = new WeakMap<Route, { key: string; nth: number; next: string | null }>();
   /** The Refresh of the page on screen (ADR-0044), which its shortcut key presses; its button sets it. */
   private refresher: (() => void) | null = null;
+  /** What a page that loads from a source showed, and what it was of (`Sources.mark`). */
+  private left = new WeakMap<Route, { mark: string; shown: unknown }>();
   /** The browser is going back to the results (openSearch). */
   private returning = false;
   /** The places in the order they are listed in (App.svelte): which way a page comes from. */
   order: Tab[] = TABS;
   /** The phones' tabs, where the library's places are one tab's sections. */
   tabbed = false;
+
+  /**
+   * Keeps what the page at `route` shows that its source gave, as long as the page is there or under others:
+   * Back shows it at once, as it was left, and asks the source for nothing (Refresh does). `mark` is the
+   * source's (`Sources.mark`).
+   */
+  keep(route: Route, mark: string, shown: unknown) {
+    this.left.set(route, { mark, shown });
+  }
+
+  /** What `keep` has for a page that shows again; nothing once another account signed in, or the source went. */
+  kept<T>(route: Route, mark: string): T | null {
+    const left = this.left.get(route);
+    return left?.mark === mark ? (left.shown as T) : null;
+  }
 
   /** The page on screen's Refresh; returns what takes it away again when the page goes. */
   setRefresh(refresh: () => void): () => void {

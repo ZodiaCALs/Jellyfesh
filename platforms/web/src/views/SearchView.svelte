@@ -29,11 +29,11 @@
   });
 
   // Search again when sources sign in or out.
-  let seen = app.sources.revision;
+  let seen = app.sources.mark();
   $effect(() => {
-    const revision = app.sources.revision;
-    if (revision !== seen) {
-      seen = revision;
+    const mark = app.sources.mark();
+    if (mark !== seen) {
+      seen = mark;
       if (search.query.trim()) void search.run();
     }
   });
