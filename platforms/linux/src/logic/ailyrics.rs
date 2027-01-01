@@ -261,12 +261,12 @@ mod tests {
                 ..
             }
         ));
-        state.models = vec![SpeechModelState {
-            id: "base".into(),
-            name: "Base".into(),
-            bytes: 142_000_000,
-            state: SpeechModelStatus::Downloading { fraction: 0.35 },
-        }];
+        state.models = vec![SpeechModelState::new(
+            "base",
+            "Base",
+            142_000_000,
+            SpeechModelStatus::Downloading { fraction: 0.35 },
+        )];
         assert!(matches!(offer(None, &state), Offer::DownloadingModel { fraction, .. } if fraction == 0.35));
         assert_eq!(
             offer(None, &ai(AiLyricsNeed::Unavailable { reason: "  ".into() })),

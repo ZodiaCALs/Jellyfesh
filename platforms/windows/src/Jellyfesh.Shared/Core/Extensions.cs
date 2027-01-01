@@ -88,8 +88,47 @@ public abstract record SpeechModelStatus
     public sealed record Failed(string Message) : SpeechModelStatus;
 }
 
-/// <summary>An on-device speech model ("Base · 142 MB").</summary>
-public sealed record SpeechModel(string Id, string Name, ulong Bytes, SpeechModelStatus State);
+/// <summary>What an on-device model is good at: each has its line in On-Device Models (docs/models.md).</summary>
+public enum ModelNote
+{
+    Quickest,
+    Quick,
+    QuickEnglish,
+    Light,
+    Balanced,
+    Exact,
+    ExactQuick,
+    ExactFull,
+    MostExactLight,
+    MostExact,
+    Texts,
+}
+
+/// <summary>What On-Device Models says of a model beside its name, its size and its download (docs/models.md):
+/// of a speech model and a text model alike.</summary>
+/// <param name="KeptBytes">What an interrupted download left: the next one goes on from there, Delete… removes it.</param>
+/// <param name="Note">What it is good at: the line under its name.</param>
+/// <param name="MemoryBytes">The memory it takes while it works, at its most.</param>
+/// <param name="Languages">How many languages it understands.</param>
+/// <param name="Language">The language it understands (a BCP 47 tag), when it is one alone.</param>
+/// <param name="Recommended">Recommended for this device.</param>
+/// <param name="InUse">The round mark: the plugin works with it. One of them has it, here or not.</param>
+/// <param name="Next">Chosen, and used as soon as its download is done.</param>
+public sealed record ModelFacts(
+    ulong KeptBytes = 0,
+    ModelNote? Note = null,
+    ulong MemoryBytes = 0,
+    uint Languages = 0,
+    string? Language = null,
+    bool Recommended = false,
+    bool InUse = false,
+    bool Next = false);
+
+/// <summary>An on-device speech model ("Base · 148 MB").</summary>
+public sealed record SpeechModel(string Id, string Name, ulong Bytes, SpeechModelStatus State)
+{
+    public ModelFacts Facts { get; init; } = new();
+}
 
 /// <summary>An origin the person allowed a plugin to send audio to (Sending Audio).</summary>
 public sealed record AudioConsent(string Plugin, string Origin);

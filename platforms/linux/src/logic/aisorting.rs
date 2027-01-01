@@ -357,12 +357,7 @@ mod tests {
             name: "Granite Multilingual".into(),
             bytes: 70_000_000,
         };
-        let state = |state| TextModelState {
-            id: "granite".into(),
-            name: "Granite Multilingual".into(),
-            bytes: 70_000_000,
-            state,
-        };
+        let state = |state| TextModelState::new("granite", "Granite Multilingual", 70_000_000, state);
         let s = snapshot(model.clone(), vec![state(TextModelStatus::NotDownloaded)], None);
         assert_eq!(step(&s, &PLAYLIST, None), Step::Choose);
         assert_eq!(

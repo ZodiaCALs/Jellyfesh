@@ -213,7 +213,39 @@ sealed interface SpeechModelStatus {
     data class Failed(val message: String) : SpeechModelStatus
 }
 
-data class SpeechModel(val id: String, val name: String, val bytes: Long, val state: SpeechModelStatus)
+/** What an on-device model is good at: each has its line in On-Device Models (docs/models.md). */
+enum class ModelNote { Quickest, Quick, QuickEnglish, Light, Balanced, Exact, ExactQuick, ExactFull, MostExactLight, MostExact, Texts }
+
+/**
+ * What On-Device Models says of a model beside its name, its size and its download
+ * (docs/models.md): of a speech model and a text model alike.
+ */
+data class ModelFacts(
+    /** What an interrupted download left: the next one goes on from there, Delete… removes it. */
+    val keptBytes: Long = 0,
+    /** What it is good at: the line under its name. */
+    val note: ModelNote? = null,
+    /** The memory it takes while it works, at its most. */
+    val memoryBytes: Long = 0,
+    /** How many languages it understands. */
+    val languages: Int = 0,
+    /** The language it understands (a BCP 47 tag), when it is one alone. */
+    val language: String? = null,
+    /** Recommended for this device. */
+    val recommended: Boolean = false,
+    /** The round mark: the plugin works with it. One of them has it, here or not. */
+    val inUse: Boolean = false,
+    /** Chosen, and used as soon as its download is done. */
+    val next: Boolean = false,
+)
+
+data class SpeechModel(
+    val id: String,
+    val name: String,
+    val bytes: Long,
+    val state: SpeechModelStatus,
+    val facts: ModelFacts = ModelFacts(),
+)
 
 /** An origin the person allowed a plugin to send audio to. */
 data class AudioConsent(val plugin: String, val origin: String)

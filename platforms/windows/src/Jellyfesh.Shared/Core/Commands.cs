@@ -127,6 +127,9 @@ public abstract record CoreCommand
     /// <summary>Make a Playlist for Each Group, with the names the app worded; each arrives as PlaylistCreated.</summary>
     public sealed record MakeGroupPlaylists(IReadOnlyList<GroupName> Names) : CoreCommand;
 
+    /// <summary>On-Device Models: songs are sorted with this text model from now on, as <see cref="ChooseSpeechModel"/> does.</summary>
+    public sealed record ChooseTextModel(string Id) : CoreCommand;
+
     public sealed record DownloadTextModel(string Id) : CoreCommand;
 
     public sealed record CancelTextModelDownload(string Id) : CoreCommand;
@@ -214,6 +217,10 @@ public abstract record CoreCommand
 
     /// <summary>Stop Allowing: no more audio goes to <paramref name="Origin"/>.</summary>
     public sealed record RevokeAudioUpload(string Plugin, string Origin) : CoreCommand;
+
+    /// <summary>On-Device Models: lyrics are made with this speech model from now on. One that is not here is
+    /// downloaded first (ask first), and the one in use is used until it is.</summary>
+    public sealed record ChooseSpeechModel(string Id) : CoreCommand;
 
     public sealed record DownloadSpeechModel(string Id) : CoreCommand;
 

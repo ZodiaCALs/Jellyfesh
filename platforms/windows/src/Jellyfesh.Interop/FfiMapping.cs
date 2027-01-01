@@ -92,7 +92,10 @@ public static class FfiMapping
             F.TextModelStatus.Ready => new M.TextModelStatus.Ready(),
             F.TextModelStatus.Failed f => new M.TextModelStatus.Failed(f.Message),
             _ => new M.TextModelStatus.NotDownloaded(),
-        })),
+        })
+        {
+            Facts = new(m.KeptBytes, (M.ModelNote?)(int?)m.Note, m.MemoryBytes, m.Languages, m.Language, m.Recommended, m.InUse, m.Next),
+        }),
         a.Grouping is not { } g ? null : new M.Grouping(
             g.Id,
             ToModel(g.Collection),
@@ -648,7 +651,10 @@ public static class FfiMapping
             F.SpeechModelStatus.Ready => new M.SpeechModelStatus.Ready(),
             F.SpeechModelStatus.Failed f => new M.SpeechModelStatus.Failed(f.Message),
             _ => new M.SpeechModelStatus.NotDownloaded(),
-        })),
+        })
+        {
+            Facts = new(m.KeptBytes, (M.ModelNote?)(int?)m.Note, m.MemoryBytes, m.Languages, m.Language, m.Recommended, m.InUse, m.Next),
+        }),
         List(a.Consents, c => new M.AudioConsent(c.Plugin, c.Origin)));
 
     public static M.LyricsJob ToModel(F.LyricsJob j) => new(j.Id, j.Title, j.Artist, j.Uid, j.LibraryId, j.Stage switch
@@ -1350,6 +1356,7 @@ public static class FfiMapping
         M.CoreCommand.CancelGrouping => new F.Command.CancelGrouping(),
         M.CoreCommand.SortPlaylistByGroups sp => new F.Command.SortPlaylistByGroups(sp.Id),
         M.CoreCommand.MakeGroupPlaylists mg => new F.Command.MakeGroupPlaylists(List(mg.Names, n => new F.GroupName(n.Group, n.Name))),
+        M.CoreCommand.ChooseTextModel use => new F.Command.ChooseTextModel(use.Id),
         M.CoreCommand.DownloadTextModel dt => new F.Command.DownloadTextModel(dt.Id),
         M.CoreCommand.CancelTextModelDownload ct => new F.Command.CancelTextModelDownload(ct.Id),
         M.CoreCommand.DeleteTextModel del => new F.Command.DeleteTextModel(del.Id),
@@ -1378,6 +1385,7 @@ public static class FfiMapping
         M.CoreCommand.DeleteMadeLyrics d => new F.Command.DeleteMadeLyrics(ToFfi(d.Song)),
         M.CoreCommand.AllowAudioUpload a => new F.Command.AllowAudioUpload(a.Plugin, a.Origin),
         M.CoreCommand.RevokeAudioUpload r => new F.Command.RevokeAudioUpload(r.Plugin, r.Origin),
+        M.CoreCommand.ChooseSpeechModel use => new F.Command.ChooseSpeechModel(use.Id),
         M.CoreCommand.DownloadSpeechModel d => new F.Command.DownloadSpeechModel(d.Id),
         M.CoreCommand.CancelSpeechModelDownload x => new F.Command.CancelSpeechModelDownload(x.Id),
         M.CoreCommand.DeleteSpeechModel d => new F.Command.DeleteSpeechModel(d.Id),
