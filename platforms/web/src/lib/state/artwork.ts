@@ -12,7 +12,8 @@
 // An answer is kept per source, account, item and size; a failed one is not (the plugin was
 // restarting, the sign-in was not finished, the network dropped): it is asked again after a pause.
 // A source answers a few at a time and the newest requests go first, as in the core (while a long
-// list scrolls, the rows now on screen come before those already gone by).
+// list scrolls, the rows now on screen come before those already gone by). One whose row is gone when its
+// turn comes is not asked at all.
 
 import type { ImageRef, Item } from '../core/types';
 import type { Plugin } from '../plugins/host';
@@ -40,6 +41,8 @@ export class Artworks {
   /** Per source: calls running, and those waiting (a stack: the newest starts next). */
   private running = new Map<string, number>();
   private waiting = new Map<string, (() => void)[]>();
+  /** Who still waits for each answer that was not asked for yet. */
+  private wanting = new Map<string, (() => boolean)[]>();
 
   constructor(private readonly now: () => number = () => Date.now()) {}
 
@@ -64,18 +67,28 @@ export class Artworks {
     });
   }
 
-  /** The image for `item` at about `size` px. */
-  ref(plugin: Plugin | undefined, item: Item, size: number): Promise<ImageRef | null> {
+  /** The image for `item` at about `size` px; `wanted` says whether anyone still waits for it. */
+  ref(plugin: Plugin | undefined, item: Item, size: number, wanted: () => boolean = () => true): Promise<ImageRef | null> {
     const own = item.artwork;
     if (own && (own.width === null || own.width >= size * 0.75)) return Promise.resolve(own);
     if (!plugin || !plugin.declares('Artwork') || plugin.blocked) return Promise.resolve(own);
     // A new sign-in asks again: what the plugin answered before it may have been nothing.
     const key = `${plugin.id}\u0000${plugin.state.account ?? ''}\u0000${item.kind}\u0000${item.id}\u0000${size}`;
+    this.wanting.get(key)?.push(wanted);
     let found = this.refs.get(key);
     if (!found) {
       const failedAt = this.failed.get(key);
       if (failedAt !== undefined && this.now() - failedAt < RETRY_MS) return Promise.resolve(own);
-      found = this.schedule(plugin.id, () => plugin.artwork(item, size)).then(
+      this.wanting.set(key, [wanted]);
+      const ask = () => {
+        const waited = this.wanting.get(key)?.some((wanted) => wanted());
+        this.wanting.delete(key);
+        if (waited) return plugin.artwork(item, size);
+        // Its row is gone: the next one asks anew.
+        this.refs.delete(key);
+        return Promise.resolve(null);
+      };
+      found = this.schedule(plugin.id, ask).then(
         (image) => image ?? own,
         () => {
           this.refs.delete(key);

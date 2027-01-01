@@ -93,7 +93,7 @@
       }
       const owner = from ? sources.get(from) : undefined;
       void artworks
-        .ref(owner, current, Math.min(1024, Math.round(size * devicePixelRatio)))
+        .ref(owner, current, Math.min(1024, Math.round(size * devicePixelRatio)), () => live)
         .then((image) => (image ? artworks.url(image, owner?.relay ?? null) : null))
         .then((url) => {
           if (live) resolved = url;
