@@ -446,6 +446,69 @@
   <data name="MiniPlayer_Title" xml:space="preserve">
     <value>ミニプレーヤー</value>
   </data>
+  <data name="Models_AskBody" xml:space="preserve">
+    <value>{0}。準備ができるまでは {1} を使います。</value>
+  </data>
+  <data name="Models_AskBodyFirst" xml:space="preserve">
+    <value>{0}。ダウンロードは一度だけです。</value>
+  </data>
+  <data name="Models_AskTitle" xml:space="preserve">
+    <value>{0} モデルをダウンロードしますか？</value>
+  </data>
+  <data name="Models_HintSpeech" xml:space="preserve">
+    <value>大きいモデルほど歌声を正確に認識しますが、時間がかかります。</value>
+  </data>
+  <data name="Models_HintText" xml:space="preserve">
+    <value>テキストモデルは、ムードとスタイルの推測のためにタイトルと歌詞を読み取ります。</value>
+  </data>
+  <data name="Models_Languages" xml:space="preserve">
+    <value>{0} 言語 · メモリ {1} が必要</value>
+  </data>
+  <data name="Models_Note_Balanced" xml:space="preserve">
+    <value>速さと正確さのバランスがよいモデルです。</value>
+  </data>
+  <data name="Models_Note_Exact" xml:space="preserve">
+    <value>Small より正確で、時間がかかります。</value>
+  </data>
+  <data name="Models_Note_ExactFull" xml:space="preserve">
+    <value>Large Turbo Compact の完全精度版で、メモリを 2 倍使います。</value>
+  </data>
+  <data name="Models_Note_ExactQuick" xml:space="preserve">
+    <value>Large に近い正確さで、より速く終わります。</value>
+  </data>
+  <data name="Models_Note_Light" xml:space="preserve">
+    <value>Base より正確で、スマートフォンでも使える軽さです。</value>
+  </data>
+  <data name="Models_Note_MostExact" xml:space="preserve">
+    <value>最も正確で、最も時間がかかります。</value>
+  </data>
+  <data name="Models_Note_MostExactLight" xml:space="preserve">
+    <value>Large に近い正確さで、メモリは半分です。時間がかかります。</value>
+  </data>
+  <data name="Models_Note_Quick" xml:space="preserve">
+    <value>速いので、スマートフォンや古いパソコンに向いています。</value>
+  </data>
+  <data name="Models_Note_QuickEnglish" xml:space="preserve">
+    <value>Base と同じ速さで、英語の曲にはより正確です。</value>
+  </data>
+  <data name="Models_Note_Quickest" xml:space="preserve">
+    <value>最も速いモデルです。聞き逃す言葉が多くなります。</value>
+  </data>
+  <data name="Models_Note_Texts" xml:space="preserve">
+    <value>小さくて速く、ムードとスタイルの推測に使います。</value>
+  </data>
+  <data name="Models_OneLanguage" xml:space="preserve">
+    <value>{0}のみ · メモリ {1} が必要</value>
+  </data>
+  <data name="Models_RecommendedLabel" xml:space="preserve">
+    <value>このデバイスにおすすめ</value>
+  </data>
+  <data name="Models_Stopped" xml:space="preserve">
+    <value>{0}% で停止中</value>
+  </data>
+  <data name="Models_UsedWhenReady" xml:space="preserve">
+    <value>準備ができたら使用します</value>
+  </data>
   <data name="Notice_Dismiss" xml:space="preserve">
     <value>閉じる</value>
   </data>
@@ -1908,6 +1971,12 @@
   </data>
   <data name="Mini_Window.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>ミニプレーヤー</value>
+  </data>
+  <data name="Models_Recommended.Text" xml:space="preserve">
+    <value>このデバイスにおすすめ</value>
+  </data>
+  <data name="Models_UsedWhenReadyNote.Text" xml:space="preserve">
+    <value>準備ができたら使用します</value>
   </data>
   <data name="NowPlaying_LyricsLook.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>歌詞の見た目</value>

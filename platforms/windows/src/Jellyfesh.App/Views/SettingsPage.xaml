@@ -42,6 +42,22 @@
             <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
 
+        <!-- An on-device model's words (docs/models.md): its name and size, what it is good at, what it needs, and how its download goes. -->
+        <DataTemplate x:Key="ModelWords" x:DataType="vm:SpeechModelItem">
+            <StackPanel Spacing="2">
+                <controls:WrapPanel LineSpacing="2" Spacing="8">
+                    <TextBlock Style="{StaticResource RowTitle}" Text="{x:Bind Title, Mode=OneWay}" />
+                    <Border Style="{StaticResource JfQuietBadgeStyle}" Visibility="{x:Bind shell:Bind.Visible(IsRecommended), Mode=OneWay}">
+                        <TextBlock x:Uid="Models_Recommended" Style="{StaticResource JfQuietBadgeText}" Text="Recommended for this device" />
+                    </Border>
+                </controls:WrapPanel>
+                <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind NoteText, Mode=OneWay}" Visibility="{x:Bind shell:Bind.VisibleIf(NoteText), Mode=OneWay}" />
+                <TextBlock FontSize="{ThemeResource JfType12}" Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind NeedsText, Mode=OneWay}" Visibility="{x:Bind shell:Bind.VisibleIf(NeedsText), Mode=OneWay}" />
+                <TextBlock Style="{StaticResource JfProblemText}" Text="{x:Bind FailureText, Mode=OneWay}" Visibility="{x:Bind shell:Bind.VisibleIf(FailureText), Mode=OneWay}" />
+                <ProgressBar MaxWidth="240" Margin="0,4,0,0" HorizontalAlignment="Left" Maximum="100" Value="{x:Bind Progress, Mode=OneWay}" Visibility="{x:Bind shell:Bind.Visible(IsDownloading), Mode=OneWay}" />
+            </StackPanel>
+        </DataTemplate>
+
         <!-- A group of a plugin's settings: its title, 8 over the group's first field (fields are 12 apart). -->
         <Style x:Key="FieldGroupTitle" TargetType="TextBlock" BasedOn="{StaticResource RowTitle}">
             <Setter Property="Margin" Value="0,8,0,4" />
@@ -1606,37 +1622,48 @@
                                             </StackPanel>
                                         </StackPanel>
 
-                                        <!-- AI Lyrics: On-Device Models. -->
-                                        <StackPanel Spacing="8" Visibility="{x:Bind shell:Bind.Visible(HasModels), Mode=OneWay}">
-                                            <TextBlock x:Uid="Models_Title" Style="{StaticResource RowTitle}" Text="On-Device Models" />
+                                        <!-- On-Device Models (docs/models.md): AI Lyrics' speech models, AI Sorting's text models. The round
+                                             mark says which one is used, and chooses another; one that is not here yet asks first. -->
+                                        <StackPanel Spacing="4" Visibility="{x:Bind shell:Bind.Visible(HasModels), Mode=OneWay}">
+                                            <StackPanel Spacing="2">
+                                                <TextBlock x:Uid="Models_Title" Style="{StaticResource RowTitle}" Text="On-Device Models" />
+                                                <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind ModelsText, Mode=OneWay}" />
+                                            </StackPanel>
                                             <ItemsRepeater ItemsSource="{x:Bind Models}">
                                                 <ItemsRepeater.Layout>
-                                                    <StackLayout Spacing="8" />
+                                                    <StackLayout />
                                                 </ItemsRepeater.Layout>
                                                 <ItemsRepeater.ItemTemplate>
                                                     <DataTemplate x:DataType="vm:SpeechModelItem">
-                                                        <Grid ColumnSpacing="12">
-                                                            <Grid.ColumnDefinitions>
-                                                                <ColumnDefinition Width="*" />
-                                                                <ColumnDefinition Width="Auto" />
-                                                            </Grid.ColumnDefinitions>
-                                                            <StackPanel VerticalAlignment="Center" Spacing="2">
-                                                                <TextBlock Style="{StaticResource JfBodyText}" Text="{x:Bind Title, Mode=OneWay}" />
-                                                                <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind Status, Mode=OneWay}" TextWrapping="Wrap" Visibility="{x:Bind shell:Bind.VisibleIf(Status), Mode=OneWay}" />
-                                                                <ProgressBar MaxWidth="240" HorizontalAlignment="Left" Maximum="100" Value="{x:Bind Progress, Mode=OneWay}" Visibility="{x:Bind shell:Bind.Visible(IsDownloading), Mode=OneWay}" />
+                                                        <controls:SettingRow Margin="0,8">
+                                                            <Grid>
+                                                                <controls:ModelRadio
+                                                                    HorizontalAlignment="Stretch"
+                                                                    HorizontalContentAlignment="Stretch"
+                                                                    AutomationProperties.Name="{x:Bind AccessibleName, Mode=OneWay}"
+                                                                    Command="{x:Bind ChooseCommand}"
+                                                                    Content="{x:Bind}"
+                                                                    ContentTemplate="{StaticResource ModelWords}"
+                                                                    IsChecked="{x:Bind IsInUse, Mode=OneWay}"
+                                                                    Visibility="{x:Bind shell:Bind.Visible(CanChoose), Mode=OneWay}" />
+                                                                <ContentPresenter Content="{x:Bind}" ContentTemplate="{StaticResource ModelWords}" Visibility="{x:Bind shell:Bind.Collapsed(CanChoose), Mode=OneWay}" />
+                                                            </Grid>
+                                                            <StackPanel VerticalAlignment="Center" Spacing="4">
+                                                                <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8">
+                                                                    <TextBlock VerticalAlignment="Center" Style="{StaticResource JfNoteText}" Text="{x:Bind Progressing, Mode=OneWay}" TextWrapping="NoWrap" Typography.NumeralAlignment="Tabular" Visibility="{x:Bind shell:Bind.VisibleIf(Progressing), Mode=OneWay}" />
+                                                                    <Button x:Uid="Models_Download" Command="{x:Bind DownloadCommand}" Content="Download" Style="{StaticResource JfSmallPillStyle}" Visibility="{x:Bind shell:Bind.Visible(CanDownload), Mode=OneWay}" />
+                                                                    <Button x:Uid="Action_CancelButton" Command="{x:Bind CancelCommand}" Content="Cancel" Style="{StaticResource JfSmallPillStyle}" Visibility="{x:Bind shell:Bind.Visible(IsDownloading), Mode=OneWay}" />
+                                                                    <Button x:Uid="Models_Delete" Command="{x:Bind DeleteCommand}" Content="Delete…" Style="{StaticResource JfSmallDangerPillStyle}" Visibility="{x:Bind shell:Bind.Visible(CanDelete), Mode=OneWay}" />
+                                                                </StackPanel>
+                                                                <TextBlock x:Uid="Models_UsedWhenReadyNote" HorizontalAlignment="Right" Style="{StaticResource JfNoteText}" Text="Used when it is ready" Visibility="{x:Bind shell:Bind.Visible(IsNext), Mode=OneWay}" />
                                                             </StackPanel>
-                                                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Orientation="Horizontal" Spacing="8">
-                                                                <Button x:Uid="Models_Download" Command="{x:Bind DownloadCommand}" Content="Download" Style="{StaticResource JfSmallPillStyle}" Visibility="{x:Bind shell:Bind.Visible(CanDownload), Mode=OneWay}" />
-                                                                <Button x:Uid="Action_CancelButton" Command="{x:Bind CancelCommand}" Content="Cancel" Style="{StaticResource JfSmallPillStyle}" Visibility="{x:Bind shell:Bind.Visible(IsDownloading), Mode=OneWay}" />
-                                                                <Button x:Uid="Models_Delete" Command="{x:Bind DeleteCommand}" Content="Delete…" Style="{StaticResource JfSmallDangerPillStyle}" Visibility="{x:Bind shell:Bind.Visible(CanDelete), Mode=OneWay}" />
-                                                            </StackPanel>
-                                                        </Grid>
+                                                        </controls:SettingRow>
                                                     </DataTemplate>
                                                 </ItemsRepeater.ItemTemplate>
                                             </ItemsRepeater>
                                         </StackPanel>
 
-                                        <!-- AI Sorting (v0.0.10): its text model is listed above as AI Lyrics lists its models; then Clear Sorting Results. -->
+                                        <!-- AI Sorting (v0.0.10): its text models are listed above as AI Lyrics lists its models; then Clear Sorting Results. -->
                                         <Button x:Uid="Extensions_ClearSorting" Command="{x:Bind ClearSortingResultsCommand}" Content="Clear Sorting Results" Style="{StaticResource JfPillStyle}" Visibility="{x:Bind shell:Bind.Visible(IsAiSorting), Mode=OneWay}" />
 
                                         <!-- AI Lyrics: Sending Audio, each allowed origin with Stop Allowing. -->

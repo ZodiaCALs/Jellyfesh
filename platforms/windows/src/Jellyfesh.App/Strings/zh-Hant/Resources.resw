@@ -446,6 +446,69 @@
   <data name="MiniPlayer_Title" xml:space="preserve">
     <value>迷你播放器</value>
   </data>
+  <data name="Models_AskBody" xml:space="preserve">
+    <value>{0}。在它就緒之前使用 {1}。</value>
+  </data>
+  <data name="Models_AskBodyFirst" xml:space="preserve">
+    <value>{0}，只需下載一次。</value>
+  </data>
+  <data name="Models_AskTitle" xml:space="preserve">
+    <value>要下載 {0} 模型嗎？</value>
+  </data>
+  <data name="Models_HintSpeech" xml:space="preserve">
+    <value>模型越大，辨識歌聲越準確，所需時間也越長。</value>
+  </data>
+  <data name="Models_HintText" xml:space="preserve">
+    <value>文字模型讀取標題和歌詞，用於情緒分組和推測風格。</value>
+  </data>
+  <data name="Models_Languages" xml:space="preserve">
+    <value>{0} 種語言 · 需要 {1} 記憶體</value>
+  </data>
+  <data name="Models_Note_Balanced" xml:space="preserve">
+    <value>速度與準確度兼顧。</value>
+  </data>
+  <data name="Models_Note_Exact" xml:space="preserve">
+    <value>比 Small 更準確，也更慢。</value>
+  </data>
+  <data name="Models_Note_ExactFull" xml:space="preserve">
+    <value>Large Turbo Compact 的完整精度版，記憶體用量為兩倍。</value>
+  </data>
+  <data name="Models_Note_ExactQuick" xml:space="preserve">
+    <value>準確度接近 Large，速度更快。</value>
+  </data>
+  <data name="Models_Note_Light" xml:space="preserve">
+    <value>比 Base 更準確，體積小，手機也能用。</value>
+  </data>
+  <data name="Models_Note_MostExact" xml:space="preserve">
+    <value>最準確，也最慢。</value>
+  </data>
+  <data name="Models_Note_MostExactLight" xml:space="preserve">
+    <value>準確度接近 Large，記憶體減半。速度慢。</value>
+  </data>
+  <data name="Models_Note_Quick" xml:space="preserve">
+    <value>速度快，適合手機或較舊的電腦。</value>
+  </data>
+  <data name="Models_Note_QuickEnglish" xml:space="preserve">
+    <value>與 Base 一樣快，對英文歌曲更準確。</value>
+  </data>
+  <data name="Models_Note_Quickest" xml:space="preserve">
+    <value>速度最快，但會漏掉很多詞。</value>
+  </data>
+  <data name="Models_Note_Texts" xml:space="preserve">
+    <value>小而快，用於情緒分組和推測風格。</value>
+  </data>
+  <data name="Models_OneLanguage" xml:space="preserve">
+    <value>僅{0} · 需要 {1} 記憶體</value>
+  </data>
+  <data name="Models_RecommendedLabel" xml:space="preserve">
+    <value>推薦用於此裝置</value>
+  </data>
+  <data name="Models_Stopped" xml:space="preserve">
+    <value>已停在 {0}%</value>
+  </data>
+  <data name="Models_UsedWhenReady" xml:space="preserve">
+    <value>就緒後使用</value>
+  </data>
   <data name="Notice_Dismiss" xml:space="preserve">
     <value>關閉</value>
   </data>
@@ -1908,6 +1971,12 @@
   </data>
   <data name="Mini_Window.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>迷你播放器</value>
+  </data>
+  <data name="Models_Recommended.Text" xml:space="preserve">
+    <value>推薦用於此裝置</value>
+  </data>
+  <data name="Models_UsedWhenReadyNote.Text" xml:space="preserve">
+    <value>就緒後使用</value>
   </data>
   <data name="NowPlaying_LyricsLook.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>歌詞外觀</value>

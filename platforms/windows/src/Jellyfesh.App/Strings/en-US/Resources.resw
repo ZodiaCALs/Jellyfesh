@@ -446,6 +446,69 @@
   <data name="MiniPlayer_Title" xml:space="preserve">
     <value>Mini Player</value>
   </data>
+  <data name="Models_AskBody" xml:space="preserve">
+    <value>{0}. {1} is used until it is ready.</value>
+  </data>
+  <data name="Models_AskBodyFirst" xml:space="preserve">
+    <value>{0}, downloaded once.</value>
+  </data>
+  <data name="Models_AskTitle" xml:space="preserve">
+    <value>Download the {0} Model?</value>
+  </data>
+  <data name="Models_HintSpeech" xml:space="preserve">
+    <value>Larger models recognise singing better and take longer.</value>
+  </data>
+  <data name="Models_HintText" xml:space="preserve">
+    <value>The text model reads titles and lyrics, for Mood and for guessed styles.</value>
+  </data>
+  <data name="Models_Languages" xml:space="preserve">
+    <value>{0} languages · needs {1} of memory</value>
+  </data>
+  <data name="Models_Note_Balanced" xml:space="preserve">
+    <value>A good balance of speed and exactness.</value>
+  </data>
+  <data name="Models_Note_Exact" xml:space="preserve">
+    <value>More exact than Small, and slower.</value>
+  </data>
+  <data name="Models_Note_ExactFull" xml:space="preserve">
+    <value>Large Turbo Compact at full precision, in twice the memory.</value>
+  </data>
+  <data name="Models_Note_ExactQuick" xml:space="preserve">
+    <value>Nearly as exact as Large, and quicker.</value>
+  </data>
+  <data name="Models_Note_Light" xml:space="preserve">
+    <value>More exact than Base, and light enough for a phone.</value>
+  </data>
+  <data name="Models_Note_MostExact" xml:space="preserve">
+    <value>The most exact, and the slowest.</value>
+  </data>
+  <data name="Models_Note_MostExactLight" xml:space="preserve">
+    <value>Nearly as exact as Large, in half the memory. Slow.</value>
+  </data>
+  <data name="Models_Note_Quick" xml:space="preserve">
+    <value>Quick, for a phone or an older computer.</value>
+  </data>
+  <data name="Models_Note_QuickEnglish" xml:space="preserve">
+    <value>As quick as Base, and better at songs in English.</value>
+  </data>
+  <data name="Models_Note_Quickest" xml:space="preserve">
+    <value>The quickest. It misses many words.</value>
+  </data>
+  <data name="Models_Note_Texts" xml:space="preserve">
+    <value>Small and quick, for moods and guessed styles.</value>
+  </data>
+  <data name="Models_OneLanguage" xml:space="preserve">
+    <value>{0} only · needs {1} of memory</value>
+  </data>
+  <data name="Models_RecommendedLabel" xml:space="preserve">
+    <value>Recommended for this device</value>
+  </data>
+  <data name="Models_Stopped" xml:space="preserve">
+    <value>Stopped at {0}%</value>
+  </data>
+  <data name="Models_UsedWhenReady" xml:space="preserve">
+    <value>Used when it is ready</value>
+  </data>
   <data name="Notice_Dismiss" xml:space="preserve">
     <value>Dismiss</value>
   </data>
@@ -1908,6 +1971,12 @@
   </data>
   <data name="Mini_Window.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Mini Player</value>
+  </data>
+  <data name="Models_Recommended.Text" xml:space="preserve">
+    <value>Recommended for this device</value>
+  </data>
+  <data name="Models_UsedWhenReadyNote.Text" xml:space="preserve">
+    <value>Used when it is ready</value>
   </data>
   <data name="NowPlaying_LyricsLook.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Lyrics Look</value>

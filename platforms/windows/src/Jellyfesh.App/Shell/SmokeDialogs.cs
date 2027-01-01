@@ -12,14 +12,15 @@ namespace Jellyfesh.App.Shell;
 
 /// <summary>
 /// The smoke test's look at the app's dialogs: the welcome guide opens and closes, as the person's Continue
-/// would close it, the plugin guide turns its pages (ADR-0048), and with pictures Enter Code and Sign In
-/// This Device show in each of their states. A test's app has no code and CI's build no plugins, so the offer
-/// and the plugins in these pictures are stand-ins: nothing is sent for them.
+/// would close it, the plugin guide turns its pages (ADR-0048), and with pictures Enter Code, Sign In This
+/// Device and the sheets of an account (ADR-0057) show in each of their states. A test's app has no code and no
+/// account, and CI's build no plugins, so the offer, the account and the plugins in these pictures are stand-ins:
+/// nothing is sent for them.
 /// </summary>
 internal sealed class SmokeDialogs(MainWindow window, SmokeScreenshots? shots, SmokeShapes shapes)
 {
     /// <summary>A day far enough away for a picture that is made again next year.</summary>
-    private static readonly long Until = new DateTimeOffset(2027, 1, 15, 12, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds();
+    private static readonly long Until = new DateTimeOffset(2030, 1, 15, 12, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds();
 
     /// <summary>Names the folder of the repository's plugins, whose icons the stand-ins have.</summary>
     private const string PluginsVariable = "JF_SMOKE_PLUGINS";
@@ -35,6 +36,8 @@ internal sealed class SmokeDialogs(MainWindow window, SmokeScreenshots? shots, S
         if (shots is not null)
         {
             await ProAsync(shots);
+            await AccountsAsync(shots);
+            await ModelsAsync(shots);
         }
     }
 
@@ -129,6 +132,155 @@ internal sealed class SmokeDialogs(MainWindow window, SmokeScreenshots? shots, S
         await LookAsync(() => ProDialogs.Current, "sign-in-this-device-pro-sheet");
         await CloseAsync(() => ProDialogs.Current);
         pro.Update(real);
+    }
+
+    /// <summary>
+    /// An account's sheets (ADR-0057): signing in, what went wrong, making one, one device too many, Your Account with its
+    /// devices and another password, the question before its end, and what Settings and the Pro sheet offer.
+    /// </summary>
+    private async Task AccountsAsync(SmokeScreenshots pictures)
+    {
+        Startup.EnterStage("smoke test: the sheets of an account");
+        var pro = AppHost.App.Pro;
+        var real = pro.State;
+        var now = DateTimeOffset.Now.ToUnixTimeMilliseconds();
+        const long day = 86_400_000;
+        AccountDevice[] devices =
+        [
+            new("a", "windows", "Windows 11", "ThinkPad X1 Carbon", "0.2.0", now - (40 * day), now - 60_000, ThisDevice: true),
+            new("b", "android", "Android 16", "Pixel 9", "0.2.0", now - (30 * day), now - (3 * 3_600_000), ThisDevice: false),
+            new("c", "web", "macOS", "Chrome 131", "0.2.0", now - (90 * day), now - (12 * day), ThisDevice: false),
+        ];
+        var account = new ProAccount("mika.sato", AccountState.On, now, null, null, Until, Devices: 3, Limit: 3, FromCode: false, TemporaryPassword: false);
+        var nobody = real with { Accounts = true, Codes = true, Active = false, Code = null, Account = null, SignIn = null, SignUp = SignUp.Open };
+        var signedIn = nobody with { Active = true, Source = new ProSource.Account(account.Name), Account = account, AccountDevices = devices };
+
+        // Signing in: the keyboard begins at the name, the eye shows what was typed, and what went wrong keeps it.
+        var sheet = new AccountSignInViewModel(AppHost.Services);
+        sheet.Follow(nobody);
+        _ = ProDialogs.ShowAccountSignInAsync(AppHost.Platform, pro, sheet);
+        await LookAsync(() => AccountSignInDialog.Current, "account-sign-in");
+        var dialog = AccountSignInDialog.Current!;
+        Require(FocusManager.GetFocusedElement(window.ContentRoot.XamlRoot) is TextBox, "the keyboard does not begin at the account's name");
+        Visuals.All<TextBox>(dialog).First().Text = "mika.sato";
+        var password = Visuals.All<PasswordBox>(dialog).First();
+        password.Password = "correct horse battery";
+        await SmokeTest.UntilAsync(() => sheet.CanGo, "a name and a password can be sent");
+        var eye = Visuals.All<Button>(Visuals.All<Controls.PasswordField>(dialog).First()).First(button => button.Content is Controls.StrokeIcon);
+        new Microsoft.UI.Xaml.Automation.Peers.ButtonAutomationPeer(eye).Invoke();
+        await SmokeTest.UntilAsync(() => password.PasswordRevealMode == PasswordRevealMode.Visible, "the eye shows the password");
+        sheet.Follow(nobody with { Version = 2, AccountError = AccountError.Wrong });
+        await pictures.CaptureAsync(window, "account-sign-in-error");
+        new Microsoft.UI.Xaml.Automation.Peers.ButtonAutomationPeer(eye).Invoke();
+        await pictures.SetAppearanceAsync(AppearancePreference.Dark);
+        sheet.Follow(nobody with { Version = 3, AccountTask = AccountTask.SigningIn });
+        await pictures.CaptureAsync(window, "account-sign-in-works-dark");
+        await pictures.SetAppearanceAsync(AppearancePreference.Light);
+
+        // One device too many, and making an account.
+        sheet.Follow(nobody with { Version = 4, AccountError = AccountError.Limit, AccountDevices = [devices[1], devices[2], devices[0] with { ThisDevice = false, Model = "Surface Laptop 5", LastMs = now - (70 * day) }] });
+        await shapes.CheckAsync(window, "account-devices");
+        await pictures.CaptureAsync(window, "account-devices");
+        sheet.Follow(nobody with { Version = 5 });
+        sheet.MakeInsteadCommand.Execute(null);
+        await pictures.CaptureAsync(window, "account-make");
+        sheet.Follow(nobody with { Version = 6, SignUp = SignUp.WithCode });
+        window.ResizeForSmokeTest(ShellLayout.LeastWidth, ShellLayout.LeastHeight);
+        await pictures.CaptureAsync(window, "account-make-smallest");
+        CheckPlace(dialog, "account-make-smallest");
+        window.ResizeForSmokeTest(1280, 860);
+        await CloseAsync(() => AccountSignInDialog.Current);
+
+        // Your Account: its devices, another password, and the question, which takes its place and gives it back.
+        var yours = new AccountViewModel(AppHost.Services);
+        yours.Follow(signedIn);
+        _ = AccountDialog.ShowAsync(AppHost.Platform, yours, pro);
+        await LookAsync(() => AccountDialog.Current, "account-yours");
+        yours.OpenChangeCommand.Execute(null);
+        await pictures.CaptureAsync(window, "account-yours-password");
+        yours.CancelChangeCommand.Execute(null);
+        yours.DeleteCommand.Execute(null);
+        await LookAsync(() => ProDialogs.Current, "account-delete");
+        await CloseQuestionAsync();
+        await pictures.SetAppearanceAsync(AppearancePreference.Dark);
+        yours.Follow(signedIn with { Version = 7, Active = false, Source = new ProSource.None(), Account = account with { State = AccountState.NoPro, ExpiresMs = null, TemporaryPassword = true } });
+        await pictures.CaptureAsync(window, "account-yours-dark");
+        await pictures.SetAppearanceAsync(AppearancePreference.Light);
+        await CloseAsync(() => AccountDialog.Current);
+
+        window.ShowSection("settings");
+        ((SettingsPage)window.ShownPage!).ShowSection(SettingsSection.Extensions);
+        pro.Update(nobody);
+        await SmokeTest.FramesAsync(3);
+        await shapes.CheckAsync(window, "signing in, in Settings");
+        await pictures.CaptureAsync(window, "account-settings-out");
+        pro.Update(signedIn with { Account = account with { TemporaryPassword = true } });
+        await SmokeTest.FramesAsync(3);
+        await shapes.CheckAsync(window, "an account in Settings");
+        await pictures.CaptureAsync(window, "account-settings");
+        pro.Update(nobody);
+        pro.OpenSheetCommand.Execute(null);
+        await LookAsync(() => ProDialogs.Current, "account-pro-sheet");
+        await CloseAsync(() => ProDialogs.Current);
+        pro.Update(real);
+    }
+
+    /// <summary>
+    /// On-Device Models in Settings › Extensions (docs/models.md), in each of their states and on the narrowest window: the real
+    /// models' names and sizes under a stand-in for AI Lyrics, which CI's build does not have. The arrows go from mark to mark.
+    /// </summary>
+    private async Task ModelsAsync(SmokeScreenshots pictures)
+    {
+        Startup.EnterStage("smoke test: the on-device models");
+        window.ShowSection("settings");
+        var settings = (SettingsPage)window.ShownPage!;
+        settings.ShowSection(SettingsSection.Extensions);
+        static SpeechModel Model(string id, string name, ulong bytes, SpeechModelStatus state, ModelNote note, ulong memory, uint languages, ModelFacts? more = null) =>
+            new(id, name, bytes, state) { Facts = (more ?? new ModelFacts()) with { Note = note, MemoryBytes = memory * 1_000_000, Languages = languages } };
+        var away = new SpeechModelStatus.NotDownloaded();
+        SpeechModel[] models =
+        [
+            Model("tiny", "Tiny", 77_691_713, away, ModelNote.Quickest, 280, 99),
+            Model("base", "Base", 147_951_465, new SpeechModelStatus.Ready(), ModelNote.Quick, 410, 99, new ModelFacts(InUse: true)),
+            Model("base.en", "Base English", 147_964_211, away, ModelNote.QuickEnglish, 410, 1, new ModelFacts(Language: "en")),
+            Model("small-q5_1", "Small Compact", 190_085_487, new SpeechModelStatus.Downloading(0.35f), ModelNote.Light, 650, 99, new ModelFacts(Next: true)),
+            Model("small", "Small", 487_601_967, away, ModelNote.Balanced, 950, 99, new ModelFacts(Recommended: true)),
+            Model("medium-q5_0", "Medium Compact", 539_212_467, away, ModelNote.Exact, 1400, 99, new ModelFacts(KeptBytes: 215_000_000)),
+            Model("large-v3-turbo-q5_0", "Large Turbo Compact", 574_041_195, new SpeechModelStatus.Failed(AppHost.L.Get("Account_ErrorOffline")), ModelNote.ExactQuick, 1100, 100),
+        ];
+        var info = new PluginInfo("org.jellyfesh.ai-lyrics", "AI Lyrics", "0.2.0", "Jellyfesh", PluginBadge.Official, false, ["make_lyrics"], [], true, null, "{}", "{}", null, Kind: PluginKind.Extension);
+        var state = AppHost.Services.Hub.State;
+        var extension = new ExtensionViewModel(AppHost.Services, new PluginViewModel(AppHost.Services, settings.ViewModel));
+        extension.Update(info, state with { AiLyrics = state.AiLyrics with { Models = models } });
+        settings.ViewModel.Extensions.Clear();
+        settings.ViewModel.Extensions.Add(extension);
+        await SmokeTest.FramesAsync(3);
+        var marks = Visuals.All<Controls.ModelRadio>(settings).ToArray();
+        Require(marks.Length == models.Length && marks.Count(m => m.IsChecked == true) == 1 && marks[1].IsChecked == true, $"{marks.Length} models show, {marks.Count(m => m.IsChecked == true)} of them in use");
+        marks[3].StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0.5, AnimationDesired = false });
+        await shapes.CheckAsync(window, "the on-device models");
+        await pictures.CaptureAsync(window, "models");
+        await pictures.SetAppearanceAsync(AppearancePreference.Dark);
+        window.ResizeForSmokeTest(ShellLayout.LeastWidth, ShellLayout.LeastHeight);
+        marks[4].StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0.3, AnimationDesired = false });
+        await pictures.CaptureAsync(window, "models-smallest-dark");
+        window.ResizeForSmokeTest(1280, 860);
+        await pictures.SetAppearanceAsync(AppearancePreference.Light);
+
+        // Choosing one that is not here asks, and the mark waits for the core.
+        new Microsoft.UI.Xaml.Automation.Peers.RadioButtonAutomationPeer(marks[0]).Select();
+        await LookAsync(() => AppHost.Platform.Open, "models-question");
+        Require(marks[0].IsChecked != true && marks[1].IsChecked == true, "the mark moved before the core said so");
+        await CloseAsync(() => AppHost.Platform.Open);
+        settings.ViewModel.Activate(); // what the core has, in the stand-in's place
+    }
+
+    /// <summary>Cancels the question, and waits until Your Account has its place again.</summary>
+    private static async Task CloseQuestionAsync()
+    {
+        ProDialogs.Current?.Hide();
+        await SmokeTest.UntilAsync(() => ProDialogs.Current is null && AppHost.Platform.Open is AccountDialog, "Your Account comes back after the question");
+        await SmokeTest.FramesAsync(3);
     }
 
     /// <summary>Waits for a dialog, looks at its shapes and pictures it.</summary>
