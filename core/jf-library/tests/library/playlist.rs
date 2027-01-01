@@ -565,12 +565,14 @@ fn what_a_list_plays_is_what_its_entries_are_now() {
     }
     fs::remove_file(fx.path(standard::COVER_A)).unwrap();
     fx.scan();
+    // As the library keeps a file's path: whole, and with the system's own separators.
+    let file = |path: PathBuf| PlaylistItem::File(std::path::absolute(path).unwrap());
     let expected = [
         PlaylistItem::Library(song.id),
         source("a"),
         PlaylistItem::Library(fx.track_at(standard::COVER_B).id),
-        PlaylistItem::File(fx.path(standard::COVER_A)),
-        PlaylistItem::File(PathBuf::from("/elsewhere/x.flac")),
+        file(fx.path(standard::COVER_A)),
+        file(PathBuf::from("/elsewhere/x.flac")),
     ];
     assert_eq!(fx.lib.playlist_plays(list).unwrap(), expected);
     let mut latest_first = fx.lib.favorite_plays().unwrap();

@@ -185,6 +185,11 @@ From v0.2.0, the network and the language ([`proxy.md`](proxy.md), ADR-0055): `S
 `jf_core_set_system_proxies`, C# `SetSystemProxies`), registered right after the core starts; and `set_language(language)` (C ABI
 `jf_core_set_language`, C# `SetLanguage`), at the start and after a change, with the language in use when the setting is System.
 
+From v0.2.0, long lists (`core-api.md`, "Long lists"): `library_revisions() -> LibraryRevisions { all, songs, playlists,
+favorites, plays }`, `favorites_among(tracks) -> [bool]` and `forget_source_artwork(url, size_px) -> bool` (C ABI
+`jf_core_library_revisions`, `jf_core_favorites_among` with `{"tracks"}`, `jf_core_forget_source_artwork` with `{"url",
+"size_px"}`; C# `LibraryRevisions`, `FavoritesAmong`, `ForgetSourceArtwork`).
+
 ## Names
 
 The shells code against these names; they follow the Rust ones.

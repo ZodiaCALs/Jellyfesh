@@ -20,8 +20,8 @@ public enum WelcomeProLine
 }
 
 /// <summary>
-/// The welcome guide (ADR-0042; docs/ui.md, "Welcome Guide"): where Jellyfesh is installed (the app's
-/// own folder), what is free, what Jellyfesh Pro adds and how this build unlocks it, privacy in short,
+/// The welcome guide (ADR-0042; docs/ui.md, "Welcome Guide"): where Jellyfesh is installed (the folder
+/// with Jellyfesh.exe), what is free, what Jellyfesh Pro adds and how this build unlocks it, privacy in short,
 /// and the legal pages. It opens once at launch while the core's <see cref="AppSettings.WelcomeSeen"/>
 /// is off (<see cref="ByItself"/>), and from Settings › About › Welcome Guide…; the app shows it as a dialog when
 /// <see cref="Requested"/> is raised and reports its closing with <see cref="Closed"/>, which turns the
@@ -31,7 +31,7 @@ public sealed class WelcomeViewModel(ShellServices services, string installPath,
 {
     private readonly ShellServices _s = services;
 
-    /// <summary>The folder Jellyfesh runs from, as Setup installed it (or wherever it was copied).</summary>
+    /// <summary>Jellyfesh's folder, as Setup made it (or wherever it was copied).</summary>
     public string InstallPath { get; } = installPath;
 
     /// <summary>The website's legal pages, when the build knows the website.</summary>

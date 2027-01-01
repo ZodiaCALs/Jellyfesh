@@ -11,16 +11,18 @@
 ;     (links only: they are drafts until final, so there is no licence to accept);
 ;   * the folder chosen on Select Destination Location, which only a new, empty or earlier
 ;     Jellyfesh folder may be, as an update empties it first; the Ready to Install page shows it;
-;   * a Start menu shortcut, and an uninstaller listed in Settings > Apps;
+;   * a Start menu shortcut, and an uninstaller listed in Settings > Apps, in a folder of its own
+;     beside the app's (docs/windows.md, "The app's folder"): Jellyfesh.exe, App, Licences, Plugins
+;     and Uninstall are all that is in Jellyfesh's folder;
 ;   * over any earlier version, in the folder it is in: the folder's old files are removed first;
 ;     the settings, library and caches live elsewhere (%APPDATA%\Jellyfesh,
 ;     %LOCALAPPDATA%\Jellyfesh) and are kept, also when Jellyfesh is uninstalled.
 ;
 ; scripts/installer.ps1 compiles it with Inno Setup 6.3 or later from the folders that
-; scripts/build.ps1 publishes:
+; scripts/build.ps1 publishes, split into what is the same for both processors and what is not:
 ;
-;   ISCC /DJfVersion=0.0.7 /DJfFileVersion=0.0.7.0 /DJfX64=<publish\win-x64\Jellyfesh>
-;        /DJfArm64=<publish\win-arm64\Jellyfesh> /O<folder> /F<file name> Jellyfesh.iss
+;   ISCC /DJfVersion=0.0.7 /DJfFileVersion=0.0.7.0 /DJfBoth=<publish\setup\both>
+;        /DJfX64=<publish\setup\x64> /DJfArm64=<publish\setup\arm64> /O<folder> /F<file name> Jellyfesh.iss
 ;
 ; with /DJfSign /Sjellyfesh=<signtool command ending in $f> to sign Setup and the uninstaller.
 
@@ -28,7 +30,7 @@
   #error Inno Setup 6.3 or later is needed (the x64compatible and arm64 architectures)
 #endif
 #ifndef JfVersion
-  #error Pass /DJfVersion, /DJfFileVersion, /DJfX64 and /DJfArm64 (scripts/installer.ps1 does)
+  #error Pass /DJfVersion, /DJfFileVersion, /DJfBoth, /DJfX64 and /DJfArm64 (scripts/installer.ps1 does)
 #endif
 
 ; Chinese has been an official translation since Inno Setup 7.0; with an older compiler Setup is in
@@ -71,6 +73,9 @@ ShowLanguageDialog=auto
 SetupIconFile=..\src\Jellyfesh.App\Assets\Icons\ice.ico
 UninstallDisplayIcon={app}\Jellyfesh.exe
 UninstallDisplayName=Jellyfesh
+; Not beside Jellyfesh.exe, as until v0.1.2. [InstallDelete] removes the earlier uninstaller with the rest,
+; at every update, and this Setup writes one for all it installs.
+UninstallFilesDir={app}\Uninstall
 ; A running Jellyfesh is closed (after asking) before its files are replaced.
 CloseApplications=yes
 RestartApplications=no
@@ -126,9 +131,17 @@ chinesetraditional.JfFolderInUse=此資料夾中已有其他檔案。請為 Jell
 ; files (NextButtonClick and PrepareToInstall below), and this checks again.
 Type: filesandordirs; Name: "{app}\*"; Check: IsJellyfeshFolder(ExpandConstant('{app}'))
 
+[UninstallDelete]
+; An uninstall removes the folders its Setup made. After an update in place Jellyfesh's folder was there
+; before, and would stay behind empty.
+Type: dirifempty; Name: "{app}"
+
 [Files]
-Source: "{#JfX64}\*"; DestDir: "{app}"; Check: not IsArm64; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "{#JfArm64}\*"; DestDir: "{app}"; Check: IsArm64; Flags: ignoreversion recursesubdirs createallsubdirs
+; What is the same for both processors is in Setup once. Each processor's own files are compressed apart
+; (solidbreak), so that Setup need not read through the other's.
+Source: "{#JfBoth}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#JfX64}\*"; DestDir: "{app}"; Check: not IsArm64; Flags: ignoreversion recursesubdirs createallsubdirs solidbreak
+Source: "{#JfArm64}\*"; DestDir: "{app}"; Check: IsArm64; Flags: ignoreversion recursesubdirs createallsubdirs solidbreak
 
 [Icons]
 Name: "{autoprograms}\Jellyfesh"; Filename: "{app}\Jellyfesh.exe"; WorkingDir: "{app}"

@@ -51,6 +51,7 @@ namespace Jellyfesh.Ffi;
 [JsonSerializable(typeof(IReadOnlyList<EqPreset>))]
 [JsonSerializable(typeof(IReadOnlyList<ShortcutRow>))]
 [JsonSerializable(typeof(IReadOnlyList<string>))]
+[JsonSerializable(typeof(IReadOnlyList<bool>))]
 [JsonSerializable(typeof(bool))]
 [JsonSerializable(typeof(string))]
 // Every variant record by its full name: several share a simple name (Event.Theme and Theme).
@@ -343,6 +344,7 @@ public partial class JellyfeshJsonContext : JsonSerializerContext
 [JsonSerializable(typeof(PlaylistPageArgs))]
 [JsonSerializable(typeof(ExportArgs))]
 [JsonSerializable(typeof(TrackArgs))]
+[JsonSerializable(typeof(TracksArgs))]
 [JsonSerializable(typeof(ThumbnailArgs))]
 [JsonSerializable(typeof(EntitlementArgs))]
 [JsonSerializable(typeof(SchemaArgs))]
@@ -393,6 +395,8 @@ internal sealed record PlaylistPageArgs(long Id, uint Offset, uint Limit);
 internal sealed record ExportArgs(long Id, string Path);
 
 internal sealed record TrackArgs(TrackRef Track);
+
+internal sealed record TracksArgs(IReadOnlyList<TrackRef> Tracks);
 
 internal sealed record ThumbnailArgs(string Hash, uint SizePx);
 

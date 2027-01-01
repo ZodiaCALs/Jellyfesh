@@ -47,7 +47,7 @@ Whisper; `None` makes the on-device mode unavailable).
 | `devices: DevicesSnapshot` | `Devices` | output devices and the selected one (`None` = system default) |
 | `sources: SourcesSnapshot` | `Sources` | installed plugins (badge, signing key, capabilities, sign-in methods, accounts and the active one's name, settings schema and values, icon, why one is off, vendor or remote playback), the services offered in Add a Source (`presets`), community allowed, where sign-ins are kept, why sources are unavailable |
 | `remote: RemoteSnapshot` | `Remote` | the remote session (ADR-0018): source and its name, status, the track and its album or playlist (as `SourceItem`s), **anchor**, shuffle, repeat, the playing device, every device, the last error, and from v0.1.1 the track's `artists` and `album_page` (see "Now Playing's names"); `source` is `None` without a session |
-| `muted`, `scanning`, `library_revision` | `LibraryChanged`, `Scan` | `LibraryChanged` after any catalogue, playlist, favourite or play-count change: lists query again |
+| `muted`, `scanning`, `library_revision` | `LibraryChanged`, `Scan` | `LibraryChanged` after any catalogue, playlist, favourite or play-count change: lists query again, those the change is about ("Long lists") |
 | `ai_lyrics: AiLyricsSnapshot` | `AiLyrics` | AI Lyrics (ADR-0019): whether to offer it, the plugin, its plan, what is needed first, the jobs, the speech models, the consents; see "AI Lyrics" |
 | `look: LookSnapshot` | `Look` | the look, every value resolved (ADR-0020); see "The look" |
 | `pro: ProSnapshot` | `Pro` | Jellyfesh Pro (ADR-0021, ADR-0032); see "Jellyfesh Pro" |
@@ -549,6 +549,33 @@ Most Played (`most_played`, a chart by plays) and Rediscover (`rediscover`:
 songs played at least twice, but not in the last two months). Shelves the
 core makes have stable ids; word their titles by id.
 
+## Long lists
+
+A song played, a heart and a scan all change the library, and every one of
+them comes as `Event::LibraryChanged`. What a list does about it, and what its
+rows ask for, decides how a library of thousands of songs scrolls:
+
+* **Read again only what changed.** `library_revisions()` gives, for each part,
+  the revision of its last change: `songs` (songs, albums, artists, covers, the
+  folders), `playlists`, `favorites`, `plays` (play and skip counts), and `all`,
+  the newest of them, which `library_revision` and the event have too. Keep the
+  parts a list was read at and read it again when one it shows has moved: Songs
+  looks at `songs`, Most Played at `songs` and `plays`. A song played changes
+  `plays` alone. It is answered at once, also on the main thread.
+* **Only the page that shows.** A page behind it reads once, when it shows
+  again.
+* **A page at a time**, as it comes into view (`tracks`, `albums_sorted`,
+  `playlist_entries` and the others take `offset` and `limit`). The albums'
+  orders are kept for the next page.
+* **The hearts of a page in one question**: `favorites_among(tracks)`, in their
+  order, together with the page and again for the rows that show when
+  `favorites` moved; not `is_favorite` for each row as it appears.
+* **Covers that were scrolled past are not worth fetching**:
+  `forget_source_artwork(url, size_px)` takes a `source_artwork` request back
+  while it waits its turn. True: it is not fetched, no `Event::Artwork` comes
+  for it, and a row that shows again asks again. False: it is being fetched or
+  done, and its event comes as usual.
+
 ## Covers (ADR-0022 §5)
 
 Source pictures (`ArtworkRef::Url` of source items, Now Playing, shelves,
@@ -567,7 +594,8 @@ is allowed. For each one shown:
 
 Calling it for every list row as it appears is fine: requests for the same
 picture are made once, a few run at a time, and the newest requests go first
-while scrolling; the cache (`<cache>/source-artwork/`) is bounded and evicts
+while scrolling; take back those of rows that were scrolled past with
+`forget_source_artwork` ("Long lists"); the cache (`<cache>/source-artwork/`) is bounded and evicts
 the least recently used files. Library rows keep `artwork_hash` and
 `artwork_thumbnail`, and from v0.0.10 so do the library's `SourceItem`s
 (`source: "library"`: its search results, its Discover page and For You's
