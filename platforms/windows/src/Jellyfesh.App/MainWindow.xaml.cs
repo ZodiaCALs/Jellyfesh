@@ -386,6 +386,9 @@ public sealed partial class MainWindow : Window, IShortcutWindow
 
     public AppViewModel ViewModel => _vm;
 
+    /// <summary>The ground every page stands on, into which a page's own edges fade (Controls/EdgeFade).</summary>
+    internal UIElement Ground => Field;
+
     /// <summary>The Windows parts the first frame does not need: the media controls, audio device and network notifications.</summary>
     private void StartWindowsParts()
     {

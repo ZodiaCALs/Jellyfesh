@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using Jellyfesh.App.Theming;
 using Jellyfesh.ViewModels;
 using Microsoft.UI.Xaml;
 
@@ -12,6 +13,10 @@ namespace Jellyfesh.App.Shell;
 /// </summary>
 public sealed partial class ShellMetrics : INotifyPropertyChanged
 {
+    /// <summary>The settings' cards at the app's own text size, and that text.</summary>
+    private const double Column = 704;
+    private const double BodySize = 14;
+
     private ShellLayout _layout = ShellLayout.Initial;
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -39,6 +44,9 @@ public sealed partial class ShellMetrics : INotifyPropertyChanged
 
     /// <summary>Page titles: 48 epx from 900 epx wide, 30.4 below (type.text-h1, text-h2), in the look's text size.</summary>
     public double TitleSize => _layout.TitleSize;
+
+    /// <summary>How wide a page of settings is at most: the reading measure, and wider with larger text, the look's or Windows'.</summary>
+    public double ColumnWidth => Column * Math.Max(1, _layout.TextSize * (TextScale.Shown(BodySize) / BodySize));
 
     /// <summary>Search has its own field on its page, unless the top bar's stands for it (ADR-0050): there is one.</summary>
     public bool OwnSearchField { get; private set; } = true;

@@ -290,7 +290,7 @@
         -->
         <Grid Grid.Row="1" Margin="0,0,0,12">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" MaxWidth="704" />
+                <ColumnDefinition Width="*" MaxWidth="{x:Bind Layout.ColumnWidth, Mode=OneWay}" />
             </Grid.ColumnDefinitions>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
@@ -302,11 +302,14 @@
                 HorizontalScrollMode="Enabled"
                 SizeChanged="OnSectionScrollerSizeChanged"
                 VerticalScrollBarVisibility="Disabled"
-                VerticalScrollMode="Disabled">
+                VerticalScrollMode="Disabled"
+                ViewChanged="OnSectionsScrolled">
                 <Border x:Name="SectionTrack" Style="{StaticResource JfTabTrackStyle}">
-                    <Grid x:Name="Sections" x:Uid="Settings_Sections" AutomationProperties.Name="Settings" ColumnSpacing="4" />
+                    <Grid x:Name="Sections" x:Uid="Settings_Sections" AutomationProperties.Name="Settings" ColumnSpacing="4" SizeChanged="OnSectionsSizeChanged" />
                 </Border>
             </ScrollViewer>
+            <!-- Where more of them stand beyond an end, the strip fades there instead of being cut. -->
+            <Grid x:Name="SectionEdges" IsHitTestVisible="False" />
             <Border
                 x:Name="TrialBar"
                 Grid.Row="1"
@@ -333,11 +336,11 @@
             </Border>
         </Grid>
 
-        <ScrollViewer x:Name="Scroller" Grid.Row="2" Margin="{x:Bind Layout.Bleed, Mode=OneWay}">
+        <ScrollViewer x:Name="Scroller" Grid.Row="2" Margin="{x:Bind Layout.Bleed, Mode=OneWay}" ViewChanged="OnScrolled">
             <Grid Padding="{x:Bind Layout.EndPadding, Mode=OneWay}">
                 <!-- As wide as the sections' track above, however short a section's words are. -->
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" MaxWidth="704" />
+                    <ColumnDefinition Width="*" MaxWidth="{x:Bind Layout.ColumnWidth, Mode=OneWay}" />
                 </Grid.ColumnDefinitions>
 
                 <!-- ===== Appearance: Theme, Accent Colour, Transparency, Layout, Now Playing Backdrop, Lyrics, App Icon =====
@@ -1736,5 +1739,7 @@
                 </StackPanel>
             </Grid>
         </ScrollViewer>
+        <!-- What is scrolled up goes out under the strip. -->
+        <Grid x:Name="TopEdge" Grid.Row="2" Margin="{x:Bind Layout.Bleed, Mode=OneWay}" IsHitTestVisible="False" />
     </Grid>
 </shell:JfPage>

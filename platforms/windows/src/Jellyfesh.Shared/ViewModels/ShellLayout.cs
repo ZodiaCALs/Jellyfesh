@@ -34,8 +34,9 @@ public enum ShellPlaces
 /// <param name="Top">The content's top padding below the title bar, or below the top bar.</param>
 /// <param name="Floor">How far the floating capsules (the player, the phone tabs) reach up from the bottom.</param>
 /// <param name="TitleSize">The page titles: type.text-h1 from 900 epx, type.text-h2 below, in the look's text size.</param>
+/// <param name="TextSize">The look's text size, for what is as wide as its words need.</param>
 /// <param name="Spacing">The look's density (ADR-0020): the pages' margins are this many times theirs. The panels' and the player's stay.</param>
-public sealed record ShellLayout(ShellPlaces Places, bool Bar, bool VolumeLine, double Gutter, double Top, double Floor, double TitleSize, double Spacing = 1)
+public sealed record ShellLayout(ShellPlaces Places, bool Bar, bool VolumeLine, double Gutter, double Top, double Floor, double TitleSize, double Spacing = 1, double TextSize = 1)
 {
     /// <summary>The wide layouts from this window width (effective pixels); the phone tabs below it.</summary>
     public const double WideMinWidth = 761;
@@ -130,7 +131,8 @@ public sealed record ShellLayout(ShellPlaces Places, bool Bar, bool VolumeLine, 
             Top: wide ? 24 : S4,
             Floor: floor,
             TitleSize: (SeekGeometry.UsesPlayerBar(width) ? TitleWide : TitleNarrow) * text,
-            Spacing: spacing);
+            Spacing: spacing,
+            TextSize: text);
     }
 
     /// <summary>The phone layout: the tabs, one column, tighter margins.</summary>

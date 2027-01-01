@@ -51,6 +51,12 @@ public sealed partial class SettingsPage : JfPage
     private readonly Dictionary<SettingsSection, SidebarItem> _sections = [];
     private bool _syncing;
 
+    /// <summary>How far the strip of sections fades at an end, and the settings under it.</summary>
+    private const double EdgeRoom = 40;
+    private const double TopRoom = 20;
+    private EdgeFade? _sectionEdges;
+    private EdgeFade? _topEdge;
+
     /// <summary>The section shown: looks tried in it and not kept go when another is chosen (ADR-0046).</summary>
     private SettingsSection _shown = SettingsSection.Appearance;
 
@@ -225,6 +231,8 @@ public sealed partial class SettingsPage : JfPage
             Panel(each).Visibility = Bind.Visible(each == section);
         }
 
+        _sections[section].StartBringIntoView(); // in a strip that scrolls
+
         Scroller.ChangeView(null, 0, null, disableAnimation: true);
     }
 
@@ -291,7 +299,39 @@ public sealed partial class SettingsPage : JfPage
     }
 
     /// <summary>The pills fill the track as wide as the reading measure, and scroll sideways when they do not fit.</summary>
-    private void OnSectionScrollerSizeChanged(object sender, SizeChangedEventArgs e) => SectionTrack.MinWidth = e.NewSize.Width;
+    private void OnSectionScrollerSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        SectionTrack.MinWidth = e.NewSize.Width;
+        FadeSections();
+    }
+
+    private void OnSectionsSizeChanged(object sender, SizeChangedEventArgs e) => FadeSections();
+
+    private void OnSectionsScrolled(object? sender, ScrollViewerViewChangedEventArgs e) => FadeSections();
+
+    /// <summary>The strip fades at the end beyond which more sections stand, and only there.</summary>
+    private void FadeSections()
+    {
+        var (from, to) = (SectionScroller.HorizontalOffset, SectionScroller.ScrollableWidth);
+        if (to > 0.5)
+        {
+            _sectionEdges ??= EdgeFade.TryCreate(SectionEdges, AppHost.Window.Ground, sideways: true);
+        }
+
+        _sectionEdges?.Update(new EdgeBand(0, from > 0.5 ? EdgeRoom : 0), new EdgeBand(0, from < to - 0.5 ? EdgeRoom : 0));
+    }
+
+    /// <summary>The settings go out under the strip as a page goes out under the title bar.</summary>
+    private void OnScrolled(object? sender, ScrollViewerViewChangedEventArgs e)
+    {
+        var scrolled = Scroller.VerticalOffset > 0.5;
+        if (scrolled)
+        {
+            _topEdge ??= EdgeFade.TryCreate(TopEdge, AppHost.Window.Ground);
+        }
+
+        _topEdge?.Update(new EdgeBand(0, scrolled ? TopRoom : 0), default);
+    }
 
     // ---- choices that have no two-way binding of their own (typed selections) ----
 
