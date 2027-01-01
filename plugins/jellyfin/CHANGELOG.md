@@ -4,8 +4,9 @@
 
 * **The server address as you type it.** Without `http://` or `https://`
   Jellyfesh v0.2.0 completes it: http on your local network (`192.168.1.20:8096`,
-  `nas.local`), https elsewhere. Full-width characters, as Chinese and Japanese
-  keyboards write them, are read as they are meant.
+  `nas.local`), https elsewhere. When nothing answers https there, the sign-in
+  says what to write for a server that has none. Full-width characters, as
+  Chinese and Japanese keyboards write them, are read as they are meant.
 * **In your language.** Plugin API 1.8 (the package needs Jellyfesh v0.2.0):
   the steps of the sign-in, what the plugin says when something fails, why a
   song does not play, and the settings are in Japanese, Simplified and

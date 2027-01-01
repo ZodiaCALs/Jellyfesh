@@ -64,17 +64,17 @@ COMMON = {
         "pro_h": "Jellyfesh Pro",
         "pro": "AI Lyrics makes synced lyrics for any song. AI Sorting groups a playlist by language, singer, "
                "style and mood. Customize makes Jellyfesh yours: corners, glass, type, lyrics and layout.",
-        "pro_code": "Unlock it with a code: Settings › Extensions › Jellyfesh Pro › Enter Code…",
+        "pro_code": "Unlock it with an account or a code: Settings › Extensions › Jellyfesh Pro.",
         "pro_stores": "App Store and Google Play copies of Jellyfesh sell Pro in their store and take no code.",
         "privacy_h": "Privacy",
-        "privacy": "No account, no analytics, no tracking: your library, settings and sign-ins stay on this "
+        "privacy": "No account needed, no analytics, no tracking: your library, settings and sign-ins stay on this "
                    "device.",
         "privacy_code": "A Pro code is checked against a public list on GitHub. The check sends no code and "
                         "nothing that identifies you; without a code, nothing is downloaded. If the code "
                         "signs devices in, Jellyfesh asks you first.",
-        "privacy_server": "If you enter a Jellyfesh Pro code, this device signs in with the Jellyfesh Pro "
-                          "server, which keeps its details and your IP address to enforce the code’s device "
-                          "limit. Without a code, nothing is downloaded.",
+        "privacy_server": "If you sign in to Jellyfesh Pro or enter a code, the Jellyfesh Pro server keeps this "
+                          "device’s details and your IP address to enforce the device limit. Without either, "
+                          "nothing is sent to it.",
         "privacy_updates": "This copy of Jellyfesh checks GitHub for a newer version once a day while Check "
                            "for Updates Automatically is on.",
         "legal_h": "Legal texts",
@@ -93,13 +93,13 @@ COMMON = {
         "pro_h": "Jellyfesh Pro",
         "pro": "AI 歌詞は、どんな曲にも同期歌詞を作ります。AI 分類は、プレイリストを言語、歌手、スタイル、ムードでグループ分けします。"
                "カスタマイズでは、角、ガラス、書体、歌詞、レイアウトを自分好みにできます。",
-        "pro_code": "コードで有効にできます：設定 › 拡張機能 › Jellyfesh Pro › コードを入力…",
+        "pro_code": "アカウントまたはコードで有効にできます：設定 › 拡張機能 › Jellyfesh Pro。",
         "pro_stores": "App Store 版と Google Play 版の Jellyfesh では、Pro はそれぞれのストアで販売され、コードは使えません。",
         "privacy_h": "プライバシー",
-        "privacy": "アカウントも、解析も、トラッキングもありません。ライブラリ、設定、サインイン情報はこのデバイスに保存されます。",
+        "privacy": "アカウントは不要で、解析もトラッキングもありません。ライブラリ、設定、サインイン情報はこのデバイスに保存されます。",
         "privacy_code": "Pro のコードは GitHub 上の公開一覧と照合されます。確認ではコードも、あなたを識別する情報も送信しません。"
                         "コードがなければ、何もダウンロードされません。コードがデバイスでのサインインを必要とする場合は、先に確認します。",
-        "privacy_server": "Jellyfesh Pro のコードを入力すると、このデバイスは Jellyfesh Pro サーバーにサインインし、サーバーはコードのデバイス上限を守るため、デバイスの情報と IP アドレスを保存します。コードがなければ、何もダウンロードされません。",
+        "privacy_server": "Jellyfesh Pro にサインインするかコードを入力すると、デバイスの上限を守るため、Jellyfesh Pro サーバーがこのデバイスの情報と IP アドレスを保存します。どちらもしなければ、何も送信されません。",
         "privacy_updates": "この Jellyfesh は、「アップデートを自動的に確認」がオンのとき、1 日に 1 回 GitHub で新しいバージョンを確認します。",
         "legal_h": "法的情報",
         "legal": "使用許諾契約、プライバシーポリシー、販売条件は Jellyfesh のウェブサイトで読めます：",
@@ -116,13 +116,13 @@ COMMON = {
         "pro_h": "Jellyfesh Pro",
         "pro": "AI 歌词可为任何歌曲制作同步歌词。AI 分类可按语言、歌手、风格和情绪为歌单分组。自定义让 Jellyfesh 成为你的风格："
                "圆角、玻璃、字体、歌词和布局。",
-        "pro_code": "可使用激活码解锁：设置 › 扩展 › Jellyfesh Pro › 输入激活码…",
+        "pro_code": "可使用账号或激活码解锁：设置 › 扩展 › Jellyfesh Pro。",
         "pro_stores": "App Store 和 Google Play 版的 Jellyfesh 在各自的商店中出售 Pro，不接受激活码。",
         "privacy_h": "隐私",
-        "privacy": "无需账号，没有统计分析，也没有追踪：你的资料库、设置和登录信息都保存在此设备上。",
+        "privacy": "不需要账号，没有统计分析，也没有追踪：你的资料库、设置和登录信息都保存在此设备上。",
         "privacy_code": "Pro 激活码会与 GitHub 上的公开列表核对。检查时不会发送激活码，也不会发送任何能识别你的信息；没有激活码时，不会下载任何内容。"
                         "如果激活码需要在设备上登录，Jellyfesh 会先询问你。",
-        "privacy_server": "如果你输入 Jellyfesh Pro 激活码，此设备会登录 Jellyfesh Pro 服务器，服务器会保存设备信息和你的 IP 地址，以执行激活码的设备上限。没有激活码时，不会下载任何内容。",
+        "privacy_server": "如果你登录 Jellyfesh Pro 或输入激活码，Jellyfesh Pro 服务器会保存此设备的信息和你的 IP 地址，以执行设备上限。若都不使用，则不会向它发送任何内容。",
         "privacy_updates": "开启“自动检查更新”时，此 Jellyfesh 每天向 GitHub 检查一次是否有新版本。",
         "legal_h": "法律信息",
         "legal": "许可协议、隐私政策和销售条款请见 Jellyfesh 网站：",
@@ -139,13 +139,13 @@ COMMON = {
         "pro_h": "Jellyfesh Pro",
         "pro": "AI 歌詞可為任何歌曲製作同步歌詞。AI 分類可按語言、歌手、風格和情緒為播放清單分組。自訂讓 Jellyfesh 成為你的風格："
                "圓角、玻璃、字體、歌詞和佈局。",
-        "pro_code": "可使用啟用碼解鎖：設定 › 延伸功能 › Jellyfesh Pro › 輸入啟用碼…",
+        "pro_code": "可使用帳號或啟用碼解鎖：設定 › 延伸功能 › Jellyfesh Pro。",
         "pro_stores": "App Store 和 Google Play 版的 Jellyfesh 在各自的商店中販售 Pro，不接受啟用碼。",
         "privacy_h": "隱私",
-        "privacy": "無需帳號，沒有統計分析，也沒有追蹤：你的資料庫、設定和登入資訊都儲存在此裝置上。",
+        "privacy": "不需要帳號，沒有統計分析，也沒有追蹤：你的資料庫、設定和登入資訊都儲存在此裝置上。",
         "privacy_code": "Pro 啟用碼會與 GitHub 上的公開清單核對。檢查時不會傳送啟用碼，也不會傳送任何能識別你的資訊；沒有啟用碼時，不會下載任何內容。"
                         "如果啟用碼需要在裝置上登入，Jellyfesh 會先詢問你。",
-        "privacy_server": "如果你輸入 Jellyfesh Pro 啟用碼，此裝置會登入 Jellyfesh Pro 伺服器，伺服器會儲存裝置資訊和你的 IP 位址，以執行啟用碼的裝置上限。沒有啟用碼時，不會下載任何內容。",
+        "privacy_server": "如果你登入 Jellyfesh Pro 或輸入啟用碼，Jellyfesh Pro 伺服器會儲存此裝置的資訊和你的 IP 位址，以執行裝置上限。若都不使用，則不會向它傳送任何內容。",
         "privacy_updates": "開啟「自動檢查更新」時，此 Jellyfesh 每天向 GitHub 檢查一次是否有新版本。",
         "legal_h": "法律資訊",
         "legal": "授權合約、隱私權政策和銷售條款請見 Jellyfesh 網站：",

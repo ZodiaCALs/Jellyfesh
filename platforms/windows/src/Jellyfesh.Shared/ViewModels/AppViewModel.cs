@@ -97,7 +97,7 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
         AiLyrics = new AiLyricsViewModel(Services, Pro);
         MiniWindow = new MiniWindowViewModel(Services, Pro, Player);
         Comments = new CommentsViewModel(Services);
-        Welcome = new WelcomeViewModel(Services, Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory), links);
+        Welcome = new WelcomeViewModel(Services, AppFolders.Home, links);
         PluginGuide = new PluginGuideViewModel(Services, () => CreateSettings(_ => null));
         ByItself = new ByItself(Services, automated);
         ByItself.Requested += OpenByItself;

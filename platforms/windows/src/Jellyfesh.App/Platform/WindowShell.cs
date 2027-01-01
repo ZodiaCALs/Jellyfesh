@@ -19,6 +19,9 @@ internal sealed unsafe class WindowShell : IDisposable
     private const uint IdPlayPause = 2;
     private const uint IdNext = 3;
 
+    /// <summary>Where Explorer keeps the shortcuts of what is pinned to the taskbar, in the roaming app data folder.</summary>
+    private const string PinnedToTaskbar = @"Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar";
+
     private static readonly Dictionary<nint, WindowShell> Hooked = [];
 
     private readonly nint _hwnd;
@@ -82,9 +85,11 @@ internal sealed unsafe class WindowShell : IDisposable
         var changed = _iconId != iconId;
         var first = _iconId is null;
         _iconId = iconId;
-        if (changed && (!first || iconId != AppIcons.DefaultLight))
+        if (changed)
         {
-            _ = Task.Run(() => UpdateShortcuts(ico));
+            // The executable's own icon is Ice, so a start with it leaves the shortcuts as they are, but
+            // for one whose icon has gone.
+            _ = Task.Run(() => UpdateShortcuts(ico, onlyWithoutIcon: first && iconId == AppIcons.DefaultLight));
         }
     }
 
@@ -285,10 +290,12 @@ internal sealed unsafe class WindowShell : IDisposable
     }
 
     /// <summary>
-    /// Points the Start menu and desktop shortcuts that start this executable at the new icon.
-    /// A pinned taskbar shortcut may keep the old icon until Explorer refreshes (ADR-0017).
+    /// Points the Start menu, desktop and taskbar shortcuts that start this executable at the new icon.
+    /// Explorer may show the old one on the taskbar until it refreshes (ADR-0017). A shortcut can have
+    /// an icon that is no longer there: until v0.2.0 the icons were in another folder of the app
+    /// (docs/windows.md, "The app's folder"), and what was pinned then still names it.
     /// </summary>
-    private static void UpdateShortcuts(string ico)
+    private static void UpdateShortcuts(string ico, bool onlyWithoutIcon)
     {
         var exe = Environment.ProcessPath;
         if (exe is null)
@@ -302,6 +309,7 @@ internal sealed unsafe class WindowShell : IDisposable
             Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms),
             Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
             Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), PinnedToTaskbar),
         };
         var changed = false;
         foreach (var folder in folders.Where(Directory.Exists))
@@ -318,7 +326,7 @@ internal sealed unsafe class WindowShell : IDisposable
 
             foreach (var link in links)
             {
-                changed |= Retarget(link, exe, ico);
+                changed |= Retarget(link, exe, ico, onlyWithoutIcon);
             }
         }
 
@@ -328,7 +336,7 @@ internal sealed unsafe class WindowShell : IDisposable
         }
     }
 
-    private static bool Retarget(string link, string exe, string ico)
+    private static bool Retarget(string link, string exe, string ico, bool onlyWithoutIcon)
     {
         try
         {
@@ -348,14 +356,20 @@ internal sealed unsafe class WindowShell : IDisposable
 
             var current = stackalloc char[1024];
             shellLink.GetIconLocation(current, 1024, out var index);
-            if (index == 0 && string.Equals(new string(current), ico, StringComparison.OrdinalIgnoreCase))
+            var icon = new string(current);
+            if (index == 0 && string.Equals(icon, ico, StringComparison.OrdinalIgnoreCase))
             {
                 return false; // already this icon
             }
 
-            fixed (char* icon = ico)
+            if (onlyWithoutIcon && (icon.Length == 0 || File.Exists(Environment.ExpandEnvironmentVariables(icon))))
             {
-                shellLink.SetIconLocation(icon, 0);
+                return false; // the executable's own icon, or one that is there
+            }
+
+            fixed (char* path = ico)
+            {
+                shellLink.SetIconLocation(path, 0);
             }
 
             fixed (char* path = link)

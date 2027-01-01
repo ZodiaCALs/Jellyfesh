@@ -227,6 +227,16 @@ fn the_shared_scenario_over_json() {
     poll(timeout, every, "the favourite", || {
         ok(query(jf_core_is_favorite, core, json!({"track": track}))) == json!(true)
     });
+    let liked: Vec<bool> = refs.iter().map(|r| *r == track).collect();
+    assert_eq!(
+        ok(query(jf_core_favorites_among, core, json!({"tracks": refs}))),
+        json!(liked)
+    );
+    let cover = json!({"url": "https://img.example.com/never-asked.jpg", "size_px": 64});
+    assert_eq!(
+        ok(query(jf_core_forget_source_artwork, core, cover)),
+        json!(false)
+    );
     let favorites = ok(query(jf_core_favorites, core, json!({"offset": 0, "limit": 50})));
     assert_eq!(
         titles(&favorites, |r| &r["title"]),
