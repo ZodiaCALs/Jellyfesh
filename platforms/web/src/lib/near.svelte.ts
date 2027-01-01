@@ -68,6 +68,7 @@ export class Near {
   private gap = $state(0);
   private columns = $state(1);
   private scroller: HTMLElement | null = null;
+  private frame = 0;
   /** The room over the first row in the list (px). */
   private inset = 0;
 
@@ -79,14 +80,9 @@ export class Near {
       const list = of.list();
       if (!list) return;
       const scroller = (this.scroller = scrollerOf(list));
-      let frame = 0;
-      // Before the frame that scrolls is drawn.
       const scrolled = () => {
         scrolledAt = performance.now();
-        frame ||= requestAnimationFrame(() => {
-          frame = 0;
-          this.place();
-        });
+        this.soon();
       };
       // Another width, larger text, or something above the list that came or went.
       const resized = new ResizeObserver(() => this.learn());
@@ -101,7 +97,8 @@ export class Near {
         lists.delete(this);
         scroller.removeEventListener('scroll', scrolled);
         resized.disconnect();
-        cancelAnimationFrame(frame);
+        cancelAnimationFrame(this.frame);
+        this.frame = 0;
       };
     });
     // The list grew or shrank.
@@ -150,6 +147,14 @@ export class Near {
     this.place();
   }
 
+  /** Before the next frame is drawn. */
+  private soon() {
+    this.frame ||= requestAnimationFrame(() => {
+      this.frame = 0;
+      this.place();
+    });
+  }
+
   /** Finds which cells are near the screen, and draws them when some are missing. */
   place() {
     const list = this.of.list();
@@ -160,6 +165,9 @@ export class Near {
     const [least, most] = this.of.beyond;
     const needed = nearOf(shows, this.measures(least));
     if (needed.start >= this.start && needed.end <= this.end && this.end <= this.of.count()) return;
-    ({ start: this.start, end: this.end } = nearOf(shows, this.measures(most)));
+    // Far from all that is drawn, as the scroll bar goes: only what shows, and the rest once it stays.
+    const far = needed.start >= this.end || needed.end <= this.start;
+    ({ start: this.start, end: this.end } = nearOf(shows, this.measures(far ? 1 : most)));
+    if (far) this.soon();
   }
 }

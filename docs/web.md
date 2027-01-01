@@ -820,7 +820,8 @@ tells the truth from the first frame, and Back finds its place deep in a list.
 
 * `Near` says which rows are drawn: fewer than 6 left beyond an edge of the screen,
   and it draws up to 14, as several at once cost the browser little more than one.
-  It learns the height of a row, and how many covers stand side by side, from what
+  Where the scroll bar takes the list far from all of them, it draws what shows, and
+  the rest once the list stays. It learns the height of a row, and how many covers stand side by side, from what
   is there, and keeps both for the next list of its kind.
 * The library's lists are read where they are looked at (`lib/pages.ts`, 100 items
   a part, the last 24 parts kept), not all that was scrolled past.
@@ -835,7 +836,23 @@ again with each row that comes: name what is asked. The columns of a row ask the
 list for its width (`@container songs`), not each row for its own. A menu is made
 when it opens, and a cover's glass button has its blur only while it shows.
 
-`node tools/perf/web.mjs <dist> --only scroll` measures it, with 50,000 songs.
+The room is nothing the browser may hold on to (`.room`, `overflow-anchor: none`):
+it keeps what shows in its place as things above it change, and where only that room
+showed it carried the page to the list's end.
+
+`node tools/perf/web.mjs <dist> --only scroll` measures it. Processor time of the
+page's thread, and the frames that came late, before and after, with 50,000 songs
+(headless Chromium 153, four shared cores, other builds running):
+
+| | v0.1.2's lists | now |
+| --- | --- | --- |
+| Songs, 60 notches of the wheel | 731 ms, 25 of 178 late, the longest 83 ms | 470 ms, 3 of 177, 50 ms |
+| and 60 more | 856 ms, 5 of 178, 67 ms | 498 ms, 3 of 178, 33 ms |
+| Albums, 60 notches | 442 ms, 1 of 163 | 319 ms, 1 of 150 |
+| Favourites (500), 60 notches | 675 ms, none | 438 ms, none |
+| A playlist of 5,000, 60 notches | 839 ms, 23 of 179, 33 ms | 509 ms, 1 of 178, 33 ms |
+| the same by the scroll bar, to its end in 60 frames | 1,639 ms, 46 of 59, 100 ms | 808 ms, none |
+| Songs by the scroll bar | only as far as it was loaded | 743 ms for 3,800 songs, 3 of 59, 33 ms |
 
 ### How covers load
 
