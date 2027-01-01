@@ -55,7 +55,7 @@ adb logcat -c || true
 
 # What the emulator's network says, before anything of Jellyfesh runs on it: a failure below is then read rightly.
 note "Its network"
-for host in api.github.com huggingface.co; do
+for host in api.github.com github.com; do
     echo "here: $host is $(getent ahosts "$host" | awk '{print $1}' | sort -u | tr '\n' ' '), https $(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "https://$host/" || true)"
     echo "there: $(adb shell "ping -c 1 -W 5 $host | head -2 | tr '\n' ' '; nc -w 5 $host 443 < /dev/null > /dev/null 2>&1; echo \"a connection at 443: \$?\"" | tr -d '\r' || true)"
 done

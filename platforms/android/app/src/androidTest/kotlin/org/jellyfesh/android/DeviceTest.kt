@@ -15,7 +15,7 @@ import java.util.concurrent.TimeUnit
 import javax.net.ssl.HttpsURLConnection
 import org.jellyfesh.android.system.PhoneProxies
 import org.jellyfesh.logic.core.Command
-import org.jellyfesh.logic.core.SpeechModelStatus
+import org.jellyfesh.logic.core.TextModelStatus
 import org.jellyfesh.logic.core.UpdateSnapshot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -41,7 +41,8 @@ class DeviceTest {
     /**
      * Sources, covers, downloads, updates and Jellyfesh Pro all go out over https, which needs the certificates the
      * system trusts: the core reads Android's own (core/jf-net, certificates.rs). Two servers, each with a
-     * certificate of its own, and the second leads on to a third.
+     * certificate of its own, and the second leads on to a third. The model is the one for texts: an emulator's
+     * processor may be offered none for speech.
      */
     @Test
     fun theCoreReachesTheInternetOverHttps() {
@@ -51,7 +52,7 @@ class DeviceTest {
         // What the core cannot reach is its own fault only if Android's client can: both are asked, side by side.
         var update = checkForUpdates()
         for (again in 1..3) {
-            listOf("api.github.com", "huggingface.co").forEach(::asAndroid)
+            listOf("api.github.com", "github.com").forEach(::asAndroid)
             if (update.error?.startsWith("the release list answered") != false) break
             Thread.sleep(10_000)
             update = checkForUpdates()
@@ -59,13 +60,14 @@ class DeviceTest {
         // A runner that asked too often is answered 403, which is an answer over https all the same.
         update.error?.let { assertTrue(it, it.startsWith("the release list answered")) } ?: assertNull(update.error)
 
-        fun model() = graph.store.state.value.aiLyrics.models.first { it.id == "tiny" }.state
-        graph.send(Command.DownloadSpeechModel("tiny"))
-        await("the model's first bytes came") { model().let { it is SpeechModelStatus.Failed || it is SpeechModelStatus.Ready || it is SpeechModelStatus.Downloading && it.fraction > 0f } }
+        val id = graph.store.state.value.aiSorting.models.first().id
+        fun model() = graph.store.state.value.aiSorting.models.first { it.id == id }.state
+        graph.send(Command.DownloadTextModel(id))
+        await("the model's first bytes came") { model().let { it is TextModelStatus.Failed || it is TextModelStatus.Ready || it is TextModelStatus.Downloading && it.fraction > 0f } }
         val state = model()
-        graph.send(Command.CancelSpeechModelDownload("tiny"))
-        say("https to huggingface.co and where it keeps its files: $state")
-        assertTrue("$state", state !is SpeechModelStatus.Failed)
+        graph.send(Command.CancelTextModelDownload(id))
+        say("the core, https to github.com and where it keeps its files: $state")
+        assertTrue("$state", state !is TextModelStatus.Failed)
     }
 
     private fun checkForUpdates(): UpdateSnapshot {
