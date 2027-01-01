@@ -110,11 +110,8 @@ enum LyricLineRole: Equatable {
 
 /// Now Playing's motion after Apple Music, as numbers SwiftUI animates.
 enum NowPlayingMotion {
-    /// `player.artwork-paused-scale`, `lyrics.scale-small` and `-large`. Every lyric line keeps its
-    /// size (ADR-0038: no inactive-line scale).
+    /// `player.artwork-paused-scale`. Every lyric line keeps its size (ADR-0038: no inactive-line scale).
     static let artworkPausedScale: CGFloat = 0.88
-    static let smallLyrics: CGFloat = 0.8
-    static let largeLyrics: CGFloat = 1.2
     /// `lyrics.stagger` (Luminous: 40 ms): each following line starts this much after the one above.
     static let staggerMs = 40
     /// Lines further below the active one start together, so the cascade never drags.
@@ -123,14 +120,6 @@ enum NowPlayingMotion {
     /// 1 while playing, 0.88 paused; full size under reduced motion.
     static func artworkScale(playing: Bool, reduceMotion: Bool) -> CGFloat {
         playing || reduceMotion ? 1 : artworkPausedScale
-    }
-
-    static func lyricsScale(_ size: LyricsSizeOption) -> CGFloat {
-        switch size {
-        case .small: return smallLyrics
-        case .medium: return 1
-        case .large: return largeLyrics
-        }
     }
 
     static func role(index: Int, active: Int?) -> LyricLineRole {

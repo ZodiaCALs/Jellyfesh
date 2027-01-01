@@ -66,7 +66,7 @@ struct ScreenshotScene {
         sing("lyrics-pointed-dark", SampleLibrary.sungLyrics, atMs: 6_930, dark: true, pointed: 2),
         sing("lyrics-japanese-dark", SampleLibrary.sungInJapanese, atMs: 7_100, dark: true, own: true),
         sing("lyrics-centred-light", SampleLibrary.sungLyrics, atMs: 6_930) { $0.lyricsAlign = .center },
-        sing("lyrics-large-light", SampleLibrary.sungLyrics, atMs: 6_930) { $0.lyricsSize = .large },
+        sing("lyrics-large-light", SampleLibrary.sungLyrics, atMs: 6_930) { $0.lyricsScale = 1.2 },
         // Without Gradual Change: a sharp edge, and a shorter fade at the pane's ends.
         sing("lyrics-sharp-light", SampleLibrary.sungLyrics, atMs: 6_930) { $0.lyricsGradual = false },
         sing("lyrics-sharp-dark", SampleLibrary.sungLyrics, atMs: 6_930, dark: true) { $0.lyricsGradual = false },

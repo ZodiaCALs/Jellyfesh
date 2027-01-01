@@ -75,7 +75,12 @@ final class FakeCoreClient: CoreClient, @unchecked Sendable {
     /// The id the last `send` returned.
     var lastCommandID: CommandID { lastID }
 
+    /// The languages told, in order.
+    private(set) var languages: [String] = []
+    func setLanguage(_ tag: String) { languages.append(tag) }
+
     func monotonicNowNs() -> UInt64 { nowNs }
+    func isProxyAddress(_ address: String) -> Bool { address.contains("://") || address.contains(":") }
     func equalizerPresets() -> [EqualizerPreset] { equalizerPresetsResult }
     func downloadPreview(template: String) -> String { "Preview/\(template)" }
     /// What `downloadTemplate` answers by template; anything else is valid with no parts.

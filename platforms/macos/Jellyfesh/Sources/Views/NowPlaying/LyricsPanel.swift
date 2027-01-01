@@ -29,7 +29,7 @@ struct LyricsPanel: View {
     var body: some View {
         let uid = playback.nowPlaying?.uid
         let shown = settings.current
-        let look = LyricsLook(scale: NowPlayingMotion.lyricsScale(shown.lyricsSize),
+        let look = LyricsLook(scale: CGFloat(shown.lyricsScale),
                               centred: shown.lyricsAlign == .center, gradual: shown.lyricsGradual)
         if playback.isRemote {
             // The service plays its own track: no lyrics are drawn against it (ADR-0010, ADR-0018).
@@ -90,7 +90,7 @@ private struct LyricsOnTheirWay: View {
 
 /// The Lyrics size and alignment settings.
 private struct LyricsLook: Equatable {
-    /// `lyrics.scale-small`, 1 or `lyrics.scale-large`: line, translation and romanization sizes.
+    /// Lyrics Size: line, translation and romanization sizes ×.
     var scale: CGFloat
     /// Lines centred instead of at the start edge.
     var centred: Bool
@@ -396,7 +396,7 @@ private struct LyricLineView: View, Equatable {
     /// ink-30 sung; a step brighter while it is pointed at.
     private var lineInk: Color {
         switch role {
-        case .active: return style.customized ? style.sungInk(palette) : palette.ink(Tokens.Lyrics.inkActive)
+        case .active: return style.sungInk(palette)
         case .upcoming: return palette.ink(isPointedAt ? Tokens.Lyrics.inkUnsung : Tokens.Lyrics.inkInactive)
         case .sung: return palette[isPointedAt ? Tokens.Ink.ink50 : Tokens.Ink.ink30]
         }
@@ -464,7 +464,7 @@ private struct LyricLineView: View, Equatable {
                              inks: LyricInks(ink: lineInk, unsung: auxInk), sweep: sweep, rows: rows,
                              edge: look.gradual ? fontSize * CGFloat(Tokens.Lyrics.sweepEdge) : 0)
             .accessibilityLabel(dots ? Text("Instrumental") : Text(verbatim: line.text))
-            .font(style.face(size: fontSize, weight: style.lyricsWeight(token: Tokens.Lyrics.line.weight)))
+            .font(style.lyricsFace(size: fontSize, weight: style.lyricsWeight))
             .lineSpacing(max(0, fontSize * CGFloat(lineHeight - 1.2)))
             .environment(\.layoutDirection, line.direction == .rightToLeft ? .rightToLeft : .leftToRight)
     }

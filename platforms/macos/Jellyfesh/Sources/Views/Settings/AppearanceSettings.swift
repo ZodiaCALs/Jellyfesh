@@ -236,16 +236,11 @@ struct AppearanceSettings: View {
         let current = settings.current
         return SettingsCard(title: "Lyrics", note: Text("Lyrics come from the song's tags or from an .lrc, .ttml or .vtt file with the same name beside it. Jellyfesh never transliterates: romanization shows only when the lyrics carry it.")) {
             SettingsRow("Lyrics Size") {
-                SegmentedControl<LyricsSizeOption>(
-                    selection: Binding(get: { current.lyricsSize },
-                                       set: { value in settings.tryLooks { $0.lyricsSize = value } }),
-                    options: [
-                        .init(value: .small, title: "Small"),
-                        .init(value: .medium, title: "Medium"),
-                        .init(value: .large, title: "Large"),
-                    ],
-                    label: "Lyrics Size"
-                )
+                Slider(value: Binding(get: { current.lyricsScale },
+                                      set: { value in settings.tryLooks { $0.lyricsScale = LyricsScale.kept(value) } }),
+                       in: LyricsScale.range, step: LyricsScale.step)
+                    .frame(width: 220)
+                    .accessibilityLabel(Text("Lyrics Size"))
             }
             SettingsDivider()
             SettingsRow("Lyrics Alignment") {
@@ -381,7 +376,7 @@ struct AppearanceSettings: View {
                         Text("Customize…")
                             .lookFont(size: 15, weight: .semibold)
                             .foregroundStyle(palette[Tokens.Ink.ink90])
-                        Text("Corners, glass, type, lyrics style, layout and shortcut keys.")
+                        Text("Corners, glass, type, layout and shortcut keys.")
                             .lookFont(size: 13)
                             .foregroundStyle(palette[Tokens.Ink.ink70])
                     }

@@ -28,8 +28,6 @@ final class DesignTests: XCTestCase {
         XCTAssertEqual(Double(VinylMotion.hole), Tokens.Vinyl.hole, accuracy: 1e-9)
         XCTAssertEqual(Double(VinylMotion.grooveStep), Tokens.Vinyl.grooveStep, accuracy: 1e-9)
         XCTAssertEqual(Double(VinylMotion.grooveAlpha), Tokens.Vinyl.grooveAlpha, accuracy: 1e-9)
-        XCTAssertEqual(Double(NowPlayingMotion.smallLyrics), Tokens.Lyrics.scaleSmall, accuracy: 1e-9)
-        XCTAssertEqual(Double(NowPlayingMotion.largeLyrics), Tokens.Lyrics.scaleLarge, accuracy: 1e-9)
         XCTAssertEqual(NowPlayingMotion.staggerMs, Tokens.Lyrics.staggerMs)
     }
 
@@ -78,9 +76,6 @@ final class DesignTests: XCTestCase {
         XCTAssertEqual(NowPlayingMotion.artworkScale(playing: false, reduceMotion: false), 0.88)
         XCTAssertEqual(NowPlayingMotion.artworkScale(playing: false, reduceMotion: true), 1)
         XCTAssertEqual(NowPlayingMotion.artworkScale(playing: true, reduceMotion: false), 1)
-        XCTAssertEqual(NowPlayingMotion.lyricsScale(.small), 0.8)
-        XCTAssertEqual(NowPlayingMotion.lyricsScale(.medium), 1)
-        XCTAssertEqual(NowPlayingMotion.lyricsScale(.large), 1.2)
         XCTAssertEqual(NowPlayingMotion.role(index: 1, active: 3), .sung)
         XCTAssertEqual(NowPlayingMotion.role(index: 3, active: 3), .active)
         XCTAssertEqual(NowPlayingMotion.role(index: 4, active: 3), .upcoming)
@@ -291,12 +286,12 @@ final class AppearanceSettingsTests: XCTestCase {
         let client = FakeCoreClient()
         let store = SettingsStore(client: client, tracker: CommandTracker(), toasts: ToastCenter())
         store.apply(.defaults)
-        store.setLyricsSize(.large)
+        store.setLyricsScale(1.37)
         store.setLyricsAlign(.center)
         guard case .setSettings(let sent)? = client.sent.last else {
             return XCTFail("expected SetSettings")
         }
-        XCTAssertEqual(sent.lyricsSize, .large)
+        XCTAssertEqual(sent.lyricsScale, 1.35, accuracy: 1e-5, "in steps of 0.05")
         XCTAssertEqual(sent.lyricsAlign, .center)
     }
 }

@@ -33,7 +33,7 @@ final class LookStyleTests: XCTestCase {
         XCTAssertEqual(look.textScale, 1)
         XCTAssertEqual(look.size(13), 13)
         XCTAssertEqual(look.densityScale, 1)
-        XCTAssertEqual(look.lyricsWeight(token: 700), .bold)
+        XCTAssertEqual(look.lyricsWeight, .bold)
         XCTAssertEqual(resolved(look.sungInk(palette)), resolved(Color(rgba: 0x1020_30FF)))
         XCTAssertFalse(look.vinyl)
         XCTAssertEqual(look.sidebar, LookPlace.allCases)
@@ -49,8 +49,6 @@ final class LookStyleTests: XCTestCase {
         state.typeface = .serif
         state.textScale = 1.3
         state.density = .roomy
-        state.lyricsWeight = .regular
-        state.lyricsHighlight = .accent
         state.sidebar = [.songs]
         state.home = [.favourites]
         let look = LookStyle(state: state)
@@ -62,8 +60,28 @@ final class LookStyleTests: XCTestCase {
         XCTAssertEqual(look.sidebar, LookPlace.allCases)
         XCTAssertEqual(look.home, [.summary, .recentlyAdded, .recentlyPlayed, .mostPlayed])
         XCTAssertEqual(look.aurora, Tokens.Field.auroraStrength, accuracy: 1e-9)
-        XCTAssertEqual(look.lyricsWeight(token: 700), .bold)
-        XCTAssertEqual(resolved(look.sungInk(palette)), resolved(Color(rgba: 0x1020_30FF)))
+    }
+
+    /// From v0.2.0 the lyrics' look is a setting of the app (ADR-0059), which the core resolves into the look:
+    /// it holds without an appearance plugin.
+    func testTheLyricsOwnLookNeedsNoAppearancePlugin() {
+        var state = LookState.luminous
+        state.lyricsWeight = .regular
+        state.lyricsHighlight = .accent
+        state.lyricsTypeface = .serif
+        let look = LookStyle(state: state)
+        XCTAssertEqual(look.lyricsWeight, .regular)
+        XCTAssertEqual(resolved(look.sungInk(palette)), resolved(Color(rgba: 0x4050_60FF)))
+        XCTAssertEqual(look.lyricsFace(size: 40, weight: .bold), .system(size: 40, weight: .bold, design: .serif))
+        XCTAssertEqual(look.face(size: 40, weight: .bold), .system(size: 40, weight: .bold), "the app's stays")
+
+        // A family this Mac lacks: the typeface stands in for it. One it has is taken.
+        state.lyricsFontFamily = "No Such Family 7"
+        XCTAssertEqual(LookStyle(state: state).lyricsFace(size: 20, weight: .medium),
+                       .system(size: 20, weight: .medium, design: .serif))
+        state.lyricsFontFamily = " Menlo "
+        XCTAssertNotEqual(LookStyle(state: state).lyricsFace(size: 20, weight: .medium),
+                          .system(size: 20, weight: .medium, design: .serif))
     }
 
     func testTheVinylRecordNeedsProButNoAppearancePlugin() {
@@ -110,8 +128,8 @@ final class LookStyleTests: XCTestCase {
     }
 
     func testTheLyricsStyle() {
-        XCTAssertEqual(customized { $0.lyricsWeight = .medium }.lyricsWeight(token: 700), .medium)
-        XCTAssertEqual(customized { $0.lyricsWeight = .heavy }.lyricsWeight(token: 700), .heavy)
+        XCTAssertEqual(customized { $0.lyricsWeight = .medium }.lyricsWeight, .medium)
+        XCTAssertEqual(customized { $0.lyricsWeight = .heavy }.lyricsWeight, .heavy)
         XCTAssertEqual(resolved(customized { $0.lyricsHighlight = .artwork }.sungInk(palette)),
                        resolved(Color(rgba: 0x1020_30FF)))
         XCTAssertEqual(resolved(customized { $0.lyricsHighlight = .accent }.sungInk(palette)),

@@ -47,8 +47,15 @@ protocol CoreClient: AnyObject {
     @discardableResult
     func send(_ command: CoreCommand) -> CommandID
 
+    /// The language the person reads (`en`, `zh-Hans`, `zh-Hant`, `ja`): what sources tell them comes in it
+    /// (`set_language`, ADR-0055). At the start; choosing another starts the app again.
+    func setLanguage(_ tag: String)
+
     /// Nanoseconds on the clock playback anchors are stamped with. Cheap: no core call.
     func monotonicNowNs() -> UInt64
+
+    /// Whether the Proxy setting can use `address` (`proxy_address_ok`). Cheap: no query of the running core.
+    func isProxyAddress(_ address: String) -> Bool
 
     /// The equalizer presets, in the order every app lists them (`eq_presets()`). Cheap: a fixed
     /// list from the core's library, not a query of the running core.

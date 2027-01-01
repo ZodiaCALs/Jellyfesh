@@ -5,9 +5,9 @@
 // (lyrics have no glow: ADR-0038), and the order of the sidebar and Home. With `customized` false
 // every value is the Luminous default, whatever the slice holds, and the app draws exactly as in
 // v0.0.6. From v0.1.1 (ADR-0039) also a font family Customize's Typeface names, drawn where it is
-// installed (lyrics too: they follow the interface font), and settings the core resolves with
-// Jellyfesh Pro, customized or not: the glass style's recipe, the Now Playing backdrop and the
-// vinyl record (ADR-0038 §4). The rules are pure, for tests.
+// installed, and settings the core resolves with Jellyfesh Pro, customized or not: the glass style's
+// recipe, the Now Playing backdrop and the vinyl record (ADR-0038 §4); from v0.2.0 the lyrics' own font,
+// weight and colour too (ADR-0059). The rules are pure, for tests.
 
 import SwiftUI
 
@@ -61,8 +61,11 @@ struct LookStyle: Equatable {
 
     /// The platform's own face for the typeface: SF, SF Rounded, New York or SF Mono.
     var fontDesign: Font.Design {
-        guard customized else { return .default }
-        switch state.typeface {
+        customized ? Self.design(of: state.typeface) : .default
+    }
+
+    static func design(of typeface: LookTypeface) -> Font.Design {
+        switch typeface {
         case .system: return .default
         case .rounded: return .rounded
         case .serif: return .serif
@@ -73,10 +76,12 @@ struct LookStyle: Equatable {
     /// The family Customize's Typeface names (ADR-0039), while customized; nil for the typeface's
     /// face.
     var fontFamily: String? {
-        guard customized, let family = state.fontFamily?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !family.isEmpty
-        else { return nil }
-        return family
+        customized ? Self.family(state.fontFamily) : nil
+    }
+
+    /// A family's name, or nil for a blank one.
+    private static func family(_ name: String?) -> String? {
+        name?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
     }
 
     /// Every type size ×, 0.85–1.30.
@@ -123,9 +128,11 @@ struct LookStyle: Equatable {
 
     // MARK: Lyrics
 
-    /// The lyrics' weight: the token's while not customized.
-    func lyricsWeight(token: Int) -> Font.Weight {
-        guard customized else { return Font.Weight(cssWeight: token) }
+    // The lyrics' own look (ADR-0059): what the person chose in the lyrics' menu, or what an appearance
+    // plugin says, as the core resolves it. So these hold whether or not the look is customized.
+
+    /// The lyrics' weight.
+    var lyricsWeight: Font.Weight {
         switch state.lyricsWeight {
         case .regular: return .regular
         case .medium: return .medium
@@ -138,12 +145,26 @@ struct LookStyle: Equatable {
     /// The colour of sung words: the lyrics' sung ink for Artwork (v0.0.6), the accent, or the
     /// person's colour.
     func sungInk(_ palette: Palette) -> Color {
-        guard customized else { return palette.ink(Tokens.Lyrics.inkSung) }
         switch state.lyricsHighlight {
         case .artwork: return palette.ink(Tokens.Lyrics.inkSung)
         case .accent: return palette[Tokens.Accent.accentText]
         case .custom(let rgb): return Color(rgba: ((rgb & 0xFF_FFFF) << 8) | 0xFF)
         }
+    }
+
+    /// What lyrics are set in, at exactly `size` points: the family the core names, where this Mac has it, else
+    /// the system's font in the lyrics' typeface.
+    func lyricsFace(size: CGFloat, weight: Font.Weight) -> Font {
+        if let family = Self.family(state.lyricsFontFamily),
+           let font = InstalledFonts.font(family: family, size: size, weight: weight) {
+            return font
+        }
+        return .system(size: size, weight: weight, design: Self.design(of: state.lyricsTypeface))
+    }
+
+    /// The same at this look's scale.
+    func lyricsFont(size: CGFloat, weight: Font.Weight) -> Font {
+        lyricsFace(size: self.size(size), weight: weight)
     }
 
     /// Now Playing's artwork as a turning record (ADR-0038 §4): the core sets it only while Pro is

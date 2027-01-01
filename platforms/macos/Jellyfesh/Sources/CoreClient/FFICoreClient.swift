@@ -110,8 +110,16 @@ final class FFICoreClient: CoreClient, @unchecked Sendable {
         core.send(command: command.ffi)
     }
 
+    func setLanguage(_ tag: String) {
+        try? core.setLanguage(language: tag)
+    }
+
     func monotonicNowNs() -> UInt64 {
         JellyfeshFFI.monotonicNowNs()
+    }
+
+    func isProxyAddress(_ address: String) -> Bool {
+        JellyfeshFFI.proxyAddressOk(address: address)
     }
 
     func downloadPreview(template: String) -> String {

@@ -5,6 +5,20 @@
 import CoreGraphics
 import Foundation
 
+/// Lyrics Size (ADR-0059): what Now Playing's line, translation and romanization sizes are multiplied by.
+enum LyricsScale {
+    static let range: ClosedRange<Float> = 0.6...2
+    static let step: Float = 0.05
+    /// The sizes as designed.
+    static let own: Float = 1
+
+    /// The size the core keeps for `scale`: within the range, in its steps.
+    static func kept(_ scale: Float) -> Float {
+        guard scale.isFinite else { return own }
+        return min(max((scale / step).rounded() * step, range.lowerBound), range.upperBound)
+    }
+}
+
 enum LyricsLayout {
     /// A line under a lyric line: romanization first (it reads the original aloud), then the
     /// translation, each only when the Lyrics settings show it and the text is not blank.

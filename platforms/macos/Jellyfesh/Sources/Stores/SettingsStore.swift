@@ -127,7 +127,8 @@ final class SettingsStore {
 
     func setShowTranslation(_ value: Bool) { update { $0.showTranslation = value } }
     func setShowRomanization(_ value: Bool) { update { $0.showRomanization = value } }
-    func setLyricsSize(_ value: LyricsSizeOption) { update { $0.lyricsSize = value } }
+    /// 0.6 to 2, in steps of 0.05 (the core keeps it there); 1 is the size as designed.
+    func setLyricsScale(_ value: Float) { update { $0.lyricsScale = LyricsScale.kept(value) } }
     func setLyricsAlign(_ value: LyricsAlignOption) { update { $0.lyricsAlign = value } }
     func setShowLyricsBar(_ value: Bool) { update { $0.showLyricsBar = value } }
     func setDesktopLyrics(_ value: Bool) { update { $0.desktopLyrics = value } }

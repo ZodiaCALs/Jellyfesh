@@ -18,9 +18,13 @@ final class OfflineCoreClient: CoreClient {
     @discardableResult
     func send(_ command: CoreCommand) -> CommandID { 0 }
 
+    func setLanguage(_ tag: String) {}
+
     func monotonicNowNs() -> UInt64 {
         DispatchTime.now().uptimeNanoseconds
     }
+
+    func isProxyAddress(_ address: String) -> Bool { true }
 
     /// None: without the core there is no equalizer to set.
     func equalizerPresets() -> [EqualizerPreset] { [] }
@@ -104,7 +108,7 @@ extension AppSettings {
         hueSource: .artwork,
         reduceEffects: false,
         transparency: 0.5,
-        lyricsSize: .medium,
+        lyricsScale: 1,
         lyricsAlign: .start,
         showTranslation: true,
         showRomanization: true,

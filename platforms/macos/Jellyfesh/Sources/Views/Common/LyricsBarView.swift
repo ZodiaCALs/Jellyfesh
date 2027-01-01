@@ -74,7 +74,7 @@ struct NowPlayingSungLine: View {
                 let ms = lyricMilliseconds(playback.positionUs())
                 if let index = timeline.place(atMs: ms).line, index < document.lines.count {
                     LyricsBarLine(line: document.lines[index], index: index, timeline: timeline, tMs: ms,
-                                  fontSize: fontSize, weight: look.lyricsWeight(token: Tokens.Lyrics.line.weight),
+                                  fontSize: fontSize, weight: look.lyricsWeight,
                                   centred: true)
                 }
             }
@@ -116,7 +116,7 @@ struct LyricsBarLine: View {
                              // Gradual Change here is the word's edge alone.
                              edge: settings.current.lyricsGradual ? fontSize * CGFloat(Tokens.Lyrics.sweepEdge) : 0)
             .accessibilityLabel(dots ? Text("Instrumental") : Text(verbatim: line.text)))
-            .font(look.font(size: fontSize, weight: weight))
+            .font(look.lyricsFont(size: fontSize, weight: weight))
     }
 
     private var sweep: LyricSweep? {
