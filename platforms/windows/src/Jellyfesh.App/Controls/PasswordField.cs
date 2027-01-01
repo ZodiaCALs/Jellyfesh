@@ -41,7 +41,7 @@ public sealed partial class LabelledField : StackPanel
             {
                 value.Margin = new Thickness(0, 6, 0, 0);
                 Children.Insert(1, value);
-                Name(_label.Text, _note.Text);
+                Describe(_label.Text, _note.Text);
             }
         }
     }
@@ -49,7 +49,7 @@ public sealed partial class LabelledField : StackPanel
     public string Label
     {
         get => _label.Text;
-        set => Name(_label.Text = value, _note.Text);
+        set => Describe(_label.Text = value, _note.Text);
     }
 
     /// <summary>What goes in it; nothing: the line is not there.</summary>
@@ -60,15 +60,15 @@ public sealed partial class LabelledField : StackPanel
         {
             _note.Text = value ?? string.Empty;
             _note.Visibility = Bind.VisibleIf(value);
-            Name(_label.Text, _note.Text);
+            Describe(_label.Text, _note.Text);
         }
     }
 
-    private void Name(string label, string note)
+    private void Describe(string label, string note)
     {
         if (_field is PasswordField password)
         {
-            password.Name(label, note);
+            password.Describe(label, note);
         }
         else if (_field is not null)
         {
@@ -130,7 +130,7 @@ public sealed partial class PasswordField : Grid
     /// <summary>The field itself, for the focus.</summary>
     public Control Box => _box;
 
-    internal void Name(string label, string note)
+    internal void Describe(string label, string note)
     {
         AutomationProperties.SetName(_box, label);
         AutomationProperties.SetHelpText(_box, note);
