@@ -40,9 +40,12 @@
   );
 
   // Who makes accounts is asked as the sheet opens, and nothing about the person is sent for it. What failed is
-  // forgotten as it closes.
+  // forgotten as it closes, and what failed after the last one closed as this one opens.
   $effect(() => {
-    void pro.lookForAccounts();
+    untrack(() => {
+      pro.forgetAccountError();
+      void pro.lookForAccounts();
+    });
     return () => pro.forgetAccountError();
   });
 
