@@ -168,7 +168,6 @@ struct TrackRowView<MoreItems: View>: View {
     var showsHeart: Bool
 
     @Environment(\.palette) private var palette
-    @Environment(\.effects) private var effects
     @Environment(\.look) private var look
     @Environment(\.phoneRows) private var phoneRows
     @Environment(LibraryStore.self) private var library
@@ -214,9 +213,8 @@ struct TrackRowView<MoreItems: View>: View {
                 .padding(.horizontal, -Tokens.Space.s2)
         }
         .contentShape(Rectangle())
+        // At once: no movement belongs to a row while its list scrolls under the pointer.
         .onHover { hovering = $0 }
-        .animation(Motion.unless(!effects.animates, Motion.hover), value: hovering)
-        .animation(Motion.unless(!effects.animates, Motion.hover), value: revealed)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(accessibilityText))
         .accessibilityAddTraits(isCurrent ? .isSelected : [])
@@ -445,7 +443,7 @@ struct TrackRowView<MoreItems: View>: View {
                             }
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(PressScaleStyle(scale: 0.92))
+                        .buttonStyle(PressStyle())
                         .focused($focus, equals: .play)
                         .accessibilityLabel(Text("Play \(title)"))
                         .help(Text("Play \(title)"))
@@ -568,24 +566,38 @@ struct FavoriteHeart: View {
     var toggle: (() -> Void)?
 
     @Environment(\.palette) private var palette
+    @Environment(\.effects) private var effects
     @State private var hovering = false
+    /// What the person chose, until the core has it: the heart answers the click itself.
+    @State private var chosen: Bool?
+    @State private var scale: CGFloat = 1
 
     var body: some View {
-        let on = favorite == true
+        let on = chosen ?? (favorite == true)
         Button {
+            effects.moves.answer(!on, $scale)
+            withAnimation(effects.moves.shapes) { chosen = !on }
             toggle?()
+            Task {
+                // The core refused, or has nothing new to say.
+                try? await Task.sleep(for: .seconds(2))
+                chosen = nil
+            }
         } label: {
             Image(systemName: on ? "heart.fill" : "heart")
+                .contentTransition(effects.moves.answerShape)
+                .scaleEffect(scale)
                 .font(.system(size: CircleSize.medium.glyph, weight: .medium))
                 .foregroundStyle(palette[on ? Tokens.Accent.accentText : (hovering ? Tokens.Ink.ink90 : Tokens.Ink.ink50)])
                 .frame(width: RowColumns.heart, height: RowColumns.heart)
                 .background(Circle().fill(hovering && toggle != nil ? palette[Tokens.Line.fillHover] : .clear))
                 .contentShape(Circle())
         }
-        .buttonStyle(PressScaleStyle(scale: 0.9))
+        .buttonStyle(PressStyle())
         .disabled(toggle == nil)
         .opacity(favorite == nil ? 0 : 1)
         .onHover { hovering = $0 }
+        .onChange(of: favorite) { _, _ in chosen = nil }
         .accessibilityLabel(on ? Text("Remove \(title) from Favourites") : Text("Add \(title) to Favourites"))
         .help(on ? Text("Remove from Favourites") : Text("Add to Favourites"))
     }
@@ -641,7 +653,7 @@ extension TrackItem {
 @MainActor
 enum TrackPages {
     static func openAlbum(_ item: TrackItem, router: Router, library: LibraryStore) {
-        router.showNowPlaying(false, reduceMotion: true)
+        router.showNowPlaying(false)
         if let plugin = item.source, let albumID = item.sourceAlbumID {
             let album = SourcePage.album(plugin: plugin, id: albumID, title: item.album, artist: item.artist)
             router.open(.browse(plugin: plugin, node: albumID, title: album.title, item: album))
@@ -663,13 +675,13 @@ enum TrackPages {
 
     static func openArtist(_ item: TrackItem, router: Router, library: LibraryStore) {
         if let plugin = item.source, let artistID = item.sourceArtistID {
-            router.showNowPlaying(false, reduceMotion: true)
+            router.showNowPlaying(false)
             let artist = SourcePage.artist(plugin: plugin, id: artistID, name: item.artist)
             router.open(.browse(plugin: plugin, node: artistID, title: artist.title, item: artist))
             return
         }
         guard let name = item.artist else { return }
-        router.showNowPlaying(false, reduceMotion: true)
+        router.showNowPlaying(false)
         Task { @MainActor in
             if let artist = await library.artist(named: name) {
                 router.open(.artist(artist))
@@ -1069,7 +1081,7 @@ struct BackButton: View {
             .background(Capsule().fill(hovering ? palette[Tokens.Line.fillHover] : .clear))
             .contentShape(Capsule())
         }
-        .buttonStyle(PressScaleStyle(scale: 0.97))
+        .buttonStyle(PressStyle())
         .onHover { hovering = $0 }
         .padding(.leading, -Tokens.Space.s2)
         .help(Text("Back"))

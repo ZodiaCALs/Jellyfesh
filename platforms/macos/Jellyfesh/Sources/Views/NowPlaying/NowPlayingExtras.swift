@@ -72,7 +72,7 @@ struct NowPlayingNamesText: View {
             target = nil
         }
         guard let (page, title) = target, let route = NowPlayingLinks.route(for: page, title: title) else { return }
-        router.showNowPlaying(false, reduceMotion: true)
+        router.showNowPlaying(false)
         router.open(route)
     }
 }

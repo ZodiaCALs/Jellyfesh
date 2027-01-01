@@ -65,13 +65,14 @@ extension Color {
 
 /// What the person and the system allow: motion, translucency and live drawing.
 struct Effects: Equatable {
-    /// The system's Reduce Motion: motion completes instantly (Misty MOT-12), no lyric sweep.
-    var reduceMotion = false
+    /// How much moves (ADR-0056): what the Animations setting, the system's Reduce Motion and Reduce Motion and
+    /// Transparency come to together.
+    var movement = Movement.lively
+    /// How many times slower than it is everything moves: for a test that films it.
+    var slowness = 1.0
     /// Every glass grade becomes solid Cloud: Reduce Transparency, Low Power Mode or the app's
     /// Reduce effects (Misty MAT-08, ADR-0007).
     var solidGlass = false
-    /// The app's Reduce effects setting: fewer translucent layers and shorter motion.
-    var reduceEffects = false
     /// The window can be seen. When it cannot, nothing time-driven is drawn (Still mode).
     var windowVisible = true
     /// The Transparency setting, 0 (solid) to 1 (clearest); 0.5 keeps the glass tokens' alphas.
@@ -81,12 +82,12 @@ struct Effects: Equatable {
     /// A picture is taken (PictureMode): nothing is on its way anywhere.
     var still = false
 
-    /// The Now Playing backdrop crossfades instead of swapping.
-    var crossfadesBackdrop: Bool { !reduceMotion && !reduceEffects }
+    /// What each movement is: every view asks here (Movement.swift).
+    var moves: Moves { Moves(movement: still ? .none : movement, slowness: slowness) }
     /// The karaoke sweep runs; otherwise the whole active line lights at once.
-    var sweepsLyrics: Bool { !reduceMotion }
-    /// Motion runs: no short fades in its place (the system's Reduce Motion or Reduce effects).
-    var animates: Bool { !reduceMotion && !reduceEffects && !still }
+    var sweepsLyrics: Bool { movement.travels }
+    /// What shows that music plays moves (the level glyph, the record, Fluid), and things travel rather than fade.
+    var animates: Bool { movement.travels && !still }
 
     /// These effects for views that cannot be seen, such as the pages under Now Playing: nothing
     /// time-driven is drawn, as in a hidden window (ADR-0045).

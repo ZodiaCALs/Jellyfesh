@@ -119,7 +119,7 @@ private struct MiniArtworkButton: View {
                 .contentShape(shape)
                 .contentShape(.focusEffect, shape)
         }
-        .buttonStyle(PressScaleStyle(scale: 0.97))
+        .buttonStyle(PressStyle())
         .accessibilityLabel(Text("Open Jellyfesh"))
         .help(Text("Open Jellyfesh"))
     }

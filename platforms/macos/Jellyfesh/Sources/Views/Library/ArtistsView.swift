@@ -19,8 +19,8 @@ struct ArtistsView: View {
             PageHeader(title: String(localized: "Artists"), subtitle: subtitle)
                 .padding(.vertical, Tokens.Space.s4)
                 .trackListRow()
-            ForEach(list.items) { artist in
-                NavigationLink(value: Route.artist(artist)) {
+            ForEach(Array(list.items.enumerated()), id: \.element.id) { index, artist in
+                PageRow(route: .artist(artist)) { _, _ in
                     HStack(spacing: Tokens.Space.s3) {
                         Image(systemName: "music.mic")
                             .font(.system(size: 15))
@@ -40,6 +40,7 @@ struct ArtistsView: View {
                     }
                     .frame(height: Tokens.Player.rowHeight)
                 }
+                .comesIn(index)
                 .trackListRow()
                 .contextMenu {
                     Button("Play") { playback.play(.artist(id: artist.id)) }
@@ -72,7 +73,7 @@ struct ArtistsView: View {
         .onAppear {
             sourceLibrary.pageOpened(.artists)
         }
-        .navigationTitle(Text("Artists"))
+        .pageTitle(Text("Artists"))
         // Refresh (ADR-0044): the artists read again, and the sources' followed artists asked for
         // again.
         .pageRefresh(.artists, reload: {
@@ -136,8 +137,9 @@ struct ArtistDetailView: View {
                     VStack(alignment: .leading, spacing: Tokens.Space.s3) {
                         SectionTitle("Albums")
                         LazyVGrid(columns: columns, alignment: .leading, spacing: Tokens.Space.s6) {
-                            ForEach(albums) { album in
+                            ForEach(Array(albums.enumerated()), id: \.element.id) { index, album in
                                 AlbumCard(album: album)
+                                    .comesIn(index, covers: true)
                             }
                         }
                     }
@@ -145,7 +147,7 @@ struct ArtistDetailView: View {
                 if !items.isEmpty {
                     VStack(alignment: .leading, spacing: Tokens.Space.s3) {
                         SectionTitle("Songs")
-                        TrackStack(items: items) { index in
+                        TrackStack(items: items, comesAfter: min(albums.count, 4)) { index in
                             // The rows as shown, so the queue matches the page.
                             playback.play(.tracks(items.compactMap(\.track)), from: index)
                         }
@@ -160,7 +162,7 @@ struct ArtistDetailView: View {
             .pagePadding()
         }
         .clearScrollTrack()
-        .navigationTitle(Text(artist.name))
+        .pageTitle(Text(artist.name))
         // Refresh (ADR-0044): the artist's albums and songs read again.
         .pageRefresh(.artist(id: artist.id), reload: { reloads += 1 })
         .task(id: PageReads(revision: library.revision, reloads: reloads)) {

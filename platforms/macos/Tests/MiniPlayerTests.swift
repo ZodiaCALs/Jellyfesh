@@ -323,7 +323,7 @@ final class MiniPlayerWindowTests: XCTestCase {
         player.follow(window)
         let host = MiniPlayerWindow(player: player, content: { AnyView(MiniPlayerView().stores(model)) },
                                     tab: { AnyView(MiniPlayerTab().stores(model)) }, menu: { NSMenu() },
-                                    still: { false }, placeName: nil)
+                                    movement: { Moves(movement: .calm) }, placeName: nil)
         host.displays = { [display] in [display] }
         host.pointer = { [unowned self] in self.pointer }
         player.attach(host)

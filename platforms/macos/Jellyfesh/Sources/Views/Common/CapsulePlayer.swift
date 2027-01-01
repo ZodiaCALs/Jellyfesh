@@ -15,19 +15,22 @@ struct CapsulePlayer: View {
 
     @Environment(PlaybackStore.self) private var playback
     @Environment(Router.self) private var router
-    @Environment(\.palette) private var palette
-    @Environment(\.effects) private var effects
+    /// The song stays on the capsule while it goes, when the queue has ended.
+    @State private var last: PlayingItem?
 
     var body: some View {
-        if let item = playback.playing {
+        let playing = playback.playing
+        if let item = playing ?? last {
             FloatingGlass(cornerRadius: radius) {
                 HStack(spacing: Tokens.Space.s3) {
                     Button {
-                        router.showNowPlaying(true, reduceMotion: !effects.animates)
+                        router.showNowPlaying(true)
                     } label: {
                         HStack(spacing: Tokens.Space.s3) {
-                            ArtworkView(source: item.artwork, size: 44, cornerRadius: 44 / 2)
-                            NowPlayingLines(item: item)
+                            PlayerArtwork(item: item, size: 44, radius: 44 / 2)
+                            SongPassing(item: item) { item in
+                                if let item { NowPlayingLines(item: item) }
+                            }
                             Spacer(minLength: 0)
                         }
                         .contentShape(Rectangle())
@@ -65,7 +68,7 @@ struct CapsulePlayer: View {
             .elevation(Tokens.Elevation.shadow2)
             .padding(.horizontal, LuminousGeometry.playerMargin)
             .padding(.bottom, LuminousGeometry.playerMargin)
-            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .onChange(of: playing, initial: true) { _, now in last = now ?? last }
         }
     }
 
@@ -145,7 +148,7 @@ enum RemoteText {
     }
 }
 
-/// Play or pause, morphing into each other (an SF Symbol replace, dur-2 Spring). On the mini player
+/// Play or pause, morphing into each other (an SF Symbol replace). On the mini player
 /// a plain glyph button (never accent-filled); on Now Playing and the player bar the accent circle.
 struct PlayPauseButton: View {
     enum Look {
@@ -170,7 +173,7 @@ struct PlayPauseButton: View {
             playback.togglePlayPause()
         } label: {
             Image(systemName: playing ? "pause.fill" : "play.fill")
-                .contentTransition(.symbolEffect(.replace))
+                .contentTransition(effects.moves.shapeChange)
         }
         Group {
             switch look {
@@ -180,7 +183,7 @@ struct PlayPauseButton: View {
                 button.buttonStyle(IconButtonStyle(size, prominent: true))
             }
         }
-        .animation(Motion.unless(!effects.animates, Motion.spring(Tokens.Motion.dur2Ms)), value: playing)
+        .animation(effects.moves.shapes, value: playing)
         .accessibilityLabel(playing ? Text("Pause") : Text("Play"))
         .help(playing ? Text("Pause") : Text("Play"))
     }

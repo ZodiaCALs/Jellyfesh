@@ -31,11 +31,13 @@ struct PlaylistsView: View {
             }
             .padding(.vertical, Tokens.Space.s4)
             .trackListRow()
-            ForEach(library.playlists) { playlist in
-                NavigationLink(value: Route.playlist(playlist.id)) {
+            ForEach(Array(library.playlists.enumerated()), id: \.element.id) { index, playlist in
+                PageRow(route: .playlist(playlist.id)) { port, pointed in
+                    let artwork = playlist.artworkHash.map(ArtworkSource.hash)
                     HStack(spacing: Tokens.Space.s3) {
-                        ArtworkView(source: playlist.artworkHash.map(ArtworkSource.hash), size: 40,
-                                    placeholder: "music.note.list")
+                        ArtworkView(source: artwork, size: 40, placeholder: "music.note.list")
+                            .coverPort(port, cover: artwork, radius: Tokens.Artwork.radiusList, elevation: nil,
+                                       known: pointed && artwork != nil)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(playlist.name)
                                 .typography(Tokens.TypeRoles.listTitle)
@@ -52,6 +54,7 @@ struct PlaylistsView: View {
                     }
                     .frame(height: Tokens.Player.rowHeight)
                 }
+                .comesIn(index)
                 .trackListRow()
                 .contextMenu {
                     Button("Play") { playback.play(.playlist(id: playlist.id)) }
@@ -74,6 +77,7 @@ struct PlaylistsView: View {
                     .trackListRow()
             }
         }
+        .rowsGlide(library.playlists.map(\.id))
         .fieldList()
         .overlay {
             if library.playlists.isEmpty && sourceLibrary.playlists.isEmpty {
@@ -89,7 +93,7 @@ struct PlaylistsView: View {
         .onAppear {
             sourceLibrary.pageOpened(.playlists)
         }
-        .navigationTitle(Text("Playlists"))
+        .pageTitle(Text("Playlists"))
         // Refresh (ADR-0044): the playlists read again, and the sources' playlists asked for again.
         .pageRefresh(.playlists, reload: {
             Task { await library.refresh(force: true) }
@@ -125,6 +129,7 @@ struct PlaylistDetailView: View {
                 TrackRowView(item: item, isCurrent: item.track == playback.nowPlaying?.track,
                              isPlaying: playback.isPlaying, showsActions: selection.contains(item.id),
                              play: { playback.play(.playlist(id: playlistID), from: index) })
+                    .comesIn(index)
                     .trackListRow()
                     .tag(item.id)
                     .onAppear { entries?.rowAppeared(index: index) }
@@ -134,6 +139,7 @@ struct PlaylistDetailView: View {
                 library.moveEntry(from: first, to: to, in: rows, playlist: playlistID)
             }
         }
+        .rowsGlide(rows.map(\.entryID))
         .fieldList()
         .trackListActions(items) { index in
             playback.play(.playlist(id: playlistID), from: index)
@@ -149,7 +155,7 @@ struct PlaylistDetailView: View {
                            message: "Add songs from their menu with Add to Playlist.", error: list.error)
             }
         }
-        .navigationTitle(Text(info?.name ?? ""))
+        .pageTitle(Text(info?.name ?? ""))
         .alert("Rename Playlist", isPresented: $renaming) {
             TextField("Name", text: $newName)
             Button("Rename") { library.renamePlaylist(playlistID, to: newName) }

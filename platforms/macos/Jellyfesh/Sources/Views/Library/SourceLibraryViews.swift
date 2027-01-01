@@ -119,8 +119,9 @@ private struct SourceListView: View {
             }
         case .likedAlbums:
             LazyVGrid(columns: columns, alignment: .leading, spacing: Tokens.Space.s5) {
-                ForEach(list.entries) { entry in
+                ForEach(Array(list.entries.enumerated()), id: \.element.id) { index, entry in
                     SourceCard(item: entry.item, artwork: Self.artwork(entry.item))
+                        .comesIn(index, covers: true)
                 }
             }
         case .likedArtists, .playlists:

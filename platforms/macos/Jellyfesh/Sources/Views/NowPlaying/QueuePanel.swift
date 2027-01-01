@@ -82,6 +82,7 @@ private struct LocalQueuePanel: View {
                     .selectionDisabled()
             }
         }
+        .rowsGlide(rows.map(\.id))
         .fieldList()
         .contextMenu(forSelectionType: UInt64.self) { ids in
             if ids.count == 1, let id = ids.first, let row = rows.first(where: { $0.id == id }) {

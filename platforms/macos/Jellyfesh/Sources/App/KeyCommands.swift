@@ -63,7 +63,7 @@ extension AppModel {
         case .home, .forYou, .albums, .artists, .songs, .playlists, .favourites, .downloads, .sources:
             guard let place = command.place else { return false }
             showMainWindow()
-            router.showNowPlaying(false, reduceMotion: true)
+            router.showNowPlaying(false)
             router.select(place)
         case .back:
             return goBack(in: window)
@@ -90,7 +90,7 @@ extension AppModel {
 
     private func showNowPlaying(_ shown: Bool, panel: NowPlayingPanel? = nil) {
         if shown { showMainWindow() }
-        router.showNowPlaying(shown, panel: panel, reduceMotion: theme.reduceMotion)
+        router.showNowPlaying(shown, panel: panel)
     }
 
     /// The heart of the song playing, once the core has said whether it is a favourite; a remote source's

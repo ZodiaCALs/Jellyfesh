@@ -31,6 +31,7 @@ struct AlbumDetailView: View {
                 TrackRowView(item: item, style: .album, isCurrent: isCurrent(item), isPlaying: playback.isPlaying,
                              showsActions: selection.contains(item.id),
                              play: { playback.play(.album(id: album.id), from: index) })
+                    .comesIn(index)
                     .trackListRow()
                     .tag(item.id)
             }
@@ -55,7 +56,7 @@ struct AlbumDetailView: View {
         .trackListActions(items) { index in
             playback.play(.album(id: album.id), from: index)
         }
-        .navigationTitle(Text(title))
+        .pageTitle(Text(title))
         // Refresh (ADR-0044): the album's songs read again.
         .pageRefresh(.album(id: album.id), reload: { reloads += 1 })
         .task(id: PageReads(revision: library.revision, reloads: reloads)) {

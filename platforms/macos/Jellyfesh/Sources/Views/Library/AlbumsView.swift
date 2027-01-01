@@ -29,8 +29,9 @@ struct AlbumsView: View {
                     }
                 }
                 LazyVGrid(columns: columns, alignment: .leading, spacing: look.spacing(Tokens.Space.s7)) {
-                    ForEach(list.items) { album in
+                    ForEach(Array(list.items.enumerated()), id: \.element.id) { index, album in
                         AlbumCard(album: album)
+                            .comesIn(index, covers: true)
                             .onAppear { list.rowAppeared(album) }
                     }
                 }
@@ -53,7 +54,7 @@ struct AlbumsView: View {
         .onAppear {
             sourceLibrary.pageOpened(.albums)
         }
-        .navigationTitle(Text("Albums"))
+        .pageTitle(Text("Albums"))
         // Refresh (ADR-0044): the albums read again, and the sources' liked albums asked for again.
         .pageRefresh(.albums, reload: {
             Task { await list.reload(revision: library.revision) }

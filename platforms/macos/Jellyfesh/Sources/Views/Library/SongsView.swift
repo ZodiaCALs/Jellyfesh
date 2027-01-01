@@ -34,6 +34,7 @@ struct SongsView: View {
                 TrackRowView(item: item, isCurrent: item.track == playback.nowPlaying?.track,
                              isPlaying: playback.isPlaying, showsActions: selection.contains(item.id),
                              play: { songs.play(from: index, on: playback) })
+                    .comesIn(index)
                     .trackListRow()
                     .tag(item.id)
                     .onAppear { list.rowAppeared(index: index) }
@@ -51,7 +52,7 @@ struct SongsView: View {
                 }
             }
         }
-        .navigationTitle(Text("Songs"))
+        .pageTitle(Text("Songs"))
         // Refresh (ADR-0044): the songs read again.
         .pageRefresh(.songs, reload: {
             Task { await list.reload(revision: library.revision) }
@@ -128,6 +129,7 @@ struct FavoritesView: View {
                 TrackRowView(item: item, isCurrent: item.track == playback.nowPlaying?.track,
                              isPlaying: playback.isPlaying, showsActions: selection.contains(item.id),
                              play: { playback.play(.favorites, from: index) })
+                    .comesIn(index)
                     .trackListRow()
                     .tag(item.id)
                     .onAppear { list.rowAppeared(index: index) }
@@ -157,7 +159,7 @@ struct FavoritesView: View {
         .onAppear {
             sourceLibrary.pageOpened(.favourites)
         }
-        .navigationTitle(Text("Favourites"))
+        .pageTitle(Text("Favourites"))
         // Refresh (ADR-0044): the hearts read again, and the sources' likes asked for again.
         .pageRefresh(.favourites, reload: {
             Task { await list.reload(revision: library.revision) }

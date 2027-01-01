@@ -44,9 +44,14 @@ struct RootView: View {
                 if router.nowPlayingShown {
                     NowPlayingView()
                         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
-                        .transition(effects.animates ? .deeper : .opacity)
+                        .environment(\.pageLevel, 1)
+                        .environment(\.coverLands, router.stage.flies(to: 1))
+                        .transition(Passing { effects.moves.nowPlaying })
                         .zIndex(1)
                 }
+                // The player's artwork on its way to Now Playing's, and back.
+                FlyingCover(flights: router.stage)
+                    .zIndex(2)
             }
         }
         .overlay(alignment: .top) {
@@ -111,19 +116,23 @@ struct RootView: View {
         .fontDesign(style.customized ? style.fontDesign : nil)
         .font(style.defaultFont)
         .tint(palette[Tokens.Accent.accent])
-        .onChange(of: effects.reduceMotion || effects.reduceEffects, initial: true) { _, value in
-            theme.reduceMotion = value
+        .onChange(of: effects.moves, initial: true) { _, moves in
+            router.moves = moves
+            theme.moves = moves
+        }
+        .onChange(of: style.vinyl, initial: true) { _, vinyl in
+            router.stageHasCover = !vinyl
         }
         .onChange(of: model.library.createdPlaylist) { _, created in
             // A playlist made from this window (New Playlist, Import) opens when the core names it.
             if created != nil, let id = model.library.consumeCreatedPlaylist() {
-                router.showNowPlaying(false, reduceMotion: true)
+                router.showNowPlaying(false)
                 router.openPlaylist(id)
             }
         }
         .onChange(of: model.playback.hasTrack) { _, hasTrack in
             if !hasTrack && router.nowPlayingShown {
-                router.showNowPlaying(false, reduceMotion: !effects.animates)
+                router.showNowPlaying(false)
             }
         }
         .task {
@@ -147,9 +156,10 @@ struct RootView: View {
         let solid = reduceTransparency || contrast == .increased || system.lowPower || reduceEffects
             || transparency <= 0.001
         return Effects(
-            reduceMotion: system.picture?.reduceMotion ?? reduceMotion,
+            movement: Movement(settings.current.animations, systemLess: system.picture?.reduceMotion ?? reduceMotion,
+                               reduceEffects: reduceEffects),
+            slowness: system.picture?.slowness ?? 1,
             solidGlass: solid,
-            reduceEffects: reduceEffects,
             windowVisible: system.windowVisible,
             transparency: transparency,
             panelMaterial: PanelMaterial.shown(chosen: settings.current.panelMaterial, solidGlass: solid),
@@ -236,42 +246,38 @@ struct ContentColumn: View {
 
     @Environment(Router.self) private var router
     @Environment(PlaybackStore.self) private var playback
+    @Environment(SystemState.self) private var system
     @Environment(\.effects) private var effects
     @Environment(\.look) private var look
 
     var body: some View {
-        @Bindable var router = router
         let player = LuminousGeometry.bottomPlayer(style: look.miniPlayer, wide: layout.showsPlayerBar)
         let showsPlayer = ShellLayout.showsPlayer(hasTrack: playback.hasTrack, nowPlayingShown: router.nowPlayingShown)
         // The player's room stays while Now Playing is open, so opening and closing it neither
         // lays the page out again nor redraws the fade above the player frame by frame (ADR-0045).
         let reservesPlayer = ShellLayout.reservesPlayer(hasTrack: playback.hasTrack)
         let playerHeight: CGFloat? = reservesPlayer ? (player == .bar ? SeekGeometry.barHeight : Tokens.Player.miniHeight) : nil
-        NavigationStack(path: $router.path) {
-            SectionPage(item: router.selection)
-                .pageEntrance()
-                .id(router.selection)
-                .environment(\.showsLibrarySwitcher, layout.showsTabs && router.selection.isLibraryPlace)
-                .navigationDestination(for: Route.self) { route in
-                    // Back is the page's own, at its top, as on the web.
-                    RoutePage(route: route)
-                        .pageEntrance()
-                        .environment(\.showsBackButton, true)
-                        .environment(\.showsLibrarySwitcher, false)
-                        .navigationBarBackButtonHidden(true)
-                }
-        }
+        let zone = ShellLayout.bottomZone(playerHeight: playerHeight, tabs: layout.showsTabs)
+        PageStack(layout: layout)
         // Song rows in the phone layout leave out the length, and their names are text.
         .environment(\.phoneRows, layout.showsTabs)
         // Going back focuses the card that opened the page (PRI-06).
         .onChange(of: router.path) { old, new in
             router.pathChanged(from: old, to: new)
+            letGoOfKeys()
         }
+        .onChange(of: router.selection) { _, _ in letGoOfKeys() }
         .mask {
-            PlayerFadeMask(playerZone: ShellLayout.bottomZone(playerHeight: playerHeight, tabs: layout.showsTabs),
-                           top: layout.places == .topBar ? ShellLayout.topBarFade : 0)
+            PlayerFadeMask(playerZone: zone, top: layout.places == .topBar ? ShellLayout.topBarFade : 0)
         }
+        // The pages have the player's room at once; only the player itself is on its way (ADR-0056).
         .safeAreaInset(edge: .bottom, spacing: 0) {
+            Color.clear
+                .frame(height: zone)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+        .overlay(alignment: .bottom) {
             VStack(spacing: 0) {
                 if reservesPlayer {
                     ZStack(alignment: player == .floating ? .bottomTrailing : .bottom) {
@@ -287,16 +293,24 @@ struct ContentColumn: View {
                     .opacity(showsPlayer ? 1 : 0)
                     .allowsHitTesting(showsPlayer)
                     .accessibilityHidden(!showsPlayer)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .transition(Passing { effects.moves.player(depth: zone) })
                 }
                 if layout.showsTabs {
                     PhoneTabBar()
+                        .zIndex(1)
                 }
             }
-            .animation(Motion.unless(effects.reduceMotion, Motion.move), value: reservesPlayer)
-            .animation(Motion.unless(effects.reduceMotion, Motion.move), value: player)
+            .animation(effects.moves.holding, value: reservesPlayer)
         }
         .softScrollEdges()
+    }
+
+    /// The keyboard goes with the page that shows: what had it on the one before, a field or a row, lets it go. The
+    /// top bar's search field keeps it, as the page under it changes while one types.
+    private func letGoOfKeys() {
+        guard let window = system.mainWindow, let holder = window.firstResponder, holder !== window else { return }
+        if router.searchInBar, holder is NSText { return }
+        window.makeFirstResponder(nil)
     }
 }
 

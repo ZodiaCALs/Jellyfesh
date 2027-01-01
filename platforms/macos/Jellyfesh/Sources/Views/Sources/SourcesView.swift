@@ -34,12 +34,13 @@ struct SourcesView: View {
                 SectionTitle("Add a Source")
                     .padding(.top, Tokens.Space.s3)
                     .trackListRow()
-                ForEach(sources.presets) { preset in
+                ForEach(Array(sources.presets.enumerated()), id: \.element.id) { index, preset in
                     PresetRow(preset: preset, plugin: sources.plugin(preset.plugin), iconSize: 40) {
                         connecting = preset
                     }
                     .typography(Tokens.TypeRoles.listTitle)
                     .frame(minHeight: Tokens.Player.rowHeight)
+                    .comesIn(index)
                     .trackListRow()
                 }
                 if offersAppleMusic {
@@ -51,7 +52,7 @@ struct SourcesView: View {
                 .padding(.top, Tokens.Space.s5)
                 .trackListRow()
             if appleMusic.isAvailable {
-                NavigationLink(value: Route.appleMusic) {
+                PageRow(route: .appleMusic) { _, _ in
                     AppleMusicSourceRow()
                 }
                 .trackListRow()
@@ -69,16 +70,18 @@ struct SourcesView: View {
                 .accessibilityElement(children: .combine)
                 .trackListRow()
             }
-            ForEach(sources.plugins) { plugin in
-                if plugin.enabled && (plugin.canBrowse || plugin.hasDiscover) {
-                    NavigationLink(value: Route.discover(plugin: plugin.id, title: plugin.name)) {
+            ForEach(Array(sources.plugins.enumerated()), id: \.element.id) { index, plugin in
+                Group {
+                    if plugin.enabled && (plugin.canBrowse || plugin.hasDiscover) {
+                        PageRow(route: .discover(plugin: plugin.id, title: plugin.name)) { _, _ in
+                            SourceRow(plugin: plugin)
+                        }
+                    } else {
                         SourceRow(plugin: plugin)
                     }
-                    .trackListRow()
-                } else {
-                    SourceRow(plugin: plugin)
-                        .trackListRow()
                 }
+                .comesIn(sources.presets.count + index)
+                .trackListRow()
             }
             HStack {
                 Button("Sources Settings…") {
@@ -90,8 +93,9 @@ struct SourcesView: View {
             .padding(.vertical, Tokens.Space.s5)
             .trackListRow()
         }
+        .rowsGlide(sources.plugins.map(\.id))
         .fieldList()
-        .navigationTitle(Text("Sources"))
+        .pageTitle(Text("Sources"))
         .connectSourceFlow($connecting, in: .main)
     }
 
@@ -295,8 +299,9 @@ struct BrowseView: View {
                         .trackListRow()
                 }
             }
-            ForEach(items) { entry in
+            ForEach(Array(items.enumerated()), id: \.element.id) { index, entry in
                 row(for: entry, number: numbers[entry.id])
+                    .comesIn(index)
                     .trackListRow()
             }
             if let model, model.nextPage != nil {
@@ -331,7 +336,7 @@ struct BrowseView: View {
             }
         }
         .fieldList()
-        .navigationTitle(Text(title))
+        .pageTitle(Text(title))
         .alert("Save as Playlist", isPresented: Binding(get: { copyName != nil }, set: { if !$0 { copyName = nil } })) {
             TextField("Name", text: Binding(get: { copyName ?? "" }, set: { copyName = $0 }))
             Button("Save") {

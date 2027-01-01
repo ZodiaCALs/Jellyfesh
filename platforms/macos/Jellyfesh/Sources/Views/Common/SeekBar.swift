@@ -117,7 +117,7 @@ struct SeekBar: View {
                     .onChange(of: geometry.size.width) { _, width in trackWidth = width }
             }
         }
-        .animation(Motion.unless(!effects.animates, Motion.hover), value: state)
+        .animation(effects.moves.hover, value: state)
         .onHover { hovering = $0 }
         .focusable()
         // Focus thickens the line and shows the thumb instead.

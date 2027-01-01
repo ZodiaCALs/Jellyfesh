@@ -225,6 +225,7 @@ struct SettingsDivider: View {
 struct SettingsRows<Item: Identifiable, Row: View>: View {
     var items: [Item]
     @ViewBuilder var row: (Item) -> Row
+    @Environment(\.effects) private var effects
 
     init(_ items: [Item], @ViewBuilder row: @escaping (Item) -> Row) {
         self.items = items
@@ -232,26 +233,30 @@ struct SettingsRows<Item: Identifiable, Row: View>: View {
     }
 
     var body: some View {
-        ForEach(items) { item in
-            if item.id != items.first?.id {
-                SettingsDivider()
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(items) { item in
+                VStack(alignment: .leading, spacing: 0) {
+                    if item.id != items.first?.id {
+                        SettingsDivider()
+                    }
+                    row(item)
+                }
+                .transition(Passing(grows: true) { effects.moves.row })
             }
-            row(item)
         }
+        .rowsGlide(items.map(\.id))
     }
 }
 
 /// Words among the rows of a card, as wide as it is.
 struct SettingsNote: View {
     var text: Text
-    /// They say what is wrong with the row over them.
-    var refusal = false
     @Environment(\.palette) private var palette
 
     var body: some View {
         text
             .lookFont(size: 13)
-            .foregroundStyle(palette[refusal ? Tokens.Semantic.danger : Tokens.Ink.ink70])
+            .foregroundStyle(palette[Tokens.Ink.ink70])
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, Tokens.Space.s2)
@@ -324,7 +329,7 @@ private struct SettingsDisclosureBody: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Button {
-                withAnimation(Motion.unless(!effects.animates, Motion.move)) {
+                withAnimation(effects.moves.rows) {
                     configuration.isExpanded.toggle()
                 }
             } label: {
@@ -354,7 +359,7 @@ private struct SettingsDisclosureBody: View {
                 }
                 .padding(.leading, indent)
                 .padding(.bottom, Tokens.Space.s2)
-                .transition(.opacity)
+                .transition(Passing { effects.moves.row })
             }
         }
     }

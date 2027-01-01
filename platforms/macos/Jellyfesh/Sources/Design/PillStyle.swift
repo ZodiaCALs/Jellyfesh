@@ -74,7 +74,7 @@ private struct PillLabelStyle: LabelStyle {
     }
 }
 
-/// The app's labelled button: hover, a press to 96 %, and 40 % while it is disabled.
+/// The app's labelled button: hover, a press to which it gives way, and 40 % while it is disabled.
 struct PillButtonStyle: ButtonStyle {
     var size = PillSize.regular
     var prominent = false
@@ -99,10 +99,9 @@ private struct PillButtonBody: View {
         configuration.label
             .modifier(PillFace(size: size, prominent: prominent, destructive: configuration.role == .destructive,
                                isOn: isOn, hovering: hovering && isEnabled, pressed: configuration.isPressed))
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .pressed(configuration.isPressed)
             .opacity(isEnabled ? 1 : 0.4)
-            .animation(Motion.unless(!effects.animates, Motion.press), value: configuration.isPressed)
-            .animation(Motion.unless(!effects.animates, Motion.hover), value: hovering)
+            .animation(effects.moves.hover, value: hovering)
             .onHover { hovering = $0 }
     }
 }

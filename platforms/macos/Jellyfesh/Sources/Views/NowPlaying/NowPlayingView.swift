@@ -39,6 +39,7 @@ struct NowPlayingView: View {
                                 .frame(width: side)
                             panel
                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                .rises(3, always: true)
                         }
                         .padding(.horizontal, wide ? 96 : 40)
                         .padding(.top, Tokens.Space.s2)
@@ -51,6 +52,7 @@ struct NowPlayingView: View {
                                 .frame(width: side)
                             NowPlayingSungLine(fontSize: 26)
                                 .frame(maxWidth: 900)
+                                .rises(3, always: true)
                             Spacer(minLength: 0)
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -61,6 +63,7 @@ struct NowPlayingView: View {
                             CornerCover()
                             panel
                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                .rises(3, always: true)
                         }
                         .padding(.horizontal, wide ? 64 : 32)
                         .padding(.top, Tokens.Space.s2)
@@ -70,6 +73,7 @@ struct NowPlayingView: View {
                         .nowPlayingFrame("dock")
                         .padding(.horizontal, wide ? 96 : 32)
                         .padding(.bottom, 28)
+                        .rises(2, always: true)
                 }
                 .frame(width: width, height: geometry.size.height)
                 .nowPlayingFrame("now playing")
@@ -77,18 +81,20 @@ struct NowPlayingView: View {
         }
         .environment(\.buttonGround, .stage)
         .onExitCommand {
-            router.showNowPlaying(false, reduceMotion: !effects.animates)
+            router.showNowPlaying(false)
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Now Playing"))
     }
 
-    @ViewBuilder private var panel: some View {
-        switch router.panel {
-        case .lyrics: LyricsPanel()
-        case .queue: QueuePanel()
-        case .info: InfoPanel()
-        case .comments: CommentsPanel()
+    private var panel: some View {
+        Sections(shown: router.panel, order: NowPlayingPanel.allCases) { panel in
+            switch panel {
+            case .lyrics: LyricsPanel()
+            case .queue: QueuePanel()
+            case .info: InfoPanel()
+            case .comments: CommentsPanel()
+            }
         }
     }
 }
@@ -119,7 +125,7 @@ struct NowPlayingBackdrop: View {
             if style == .fluid, let spec = look.state.fluid {
                 FluidBackdrop(spec: spec, colors: theme.fluid(dark: colorScheme == .dark),
                               moving: effects.animates && effects.windowVisible,
-                              crossfades: effects.crossfadesBackdrop)
+                              crossfades: effects.animates)
             }
             if let picture = first ?? image, let id = first == nil ? shownPath : path {
                 // The window's size, filled by the picture: the picture alone would take the size
@@ -153,10 +159,10 @@ struct NowPlayingBackdrop: View {
                 image = loaded
                 shownPath = loaded == nil ? nil : path
             }
-            if effects.crossfadesBackdrop && !wasShown {
-                withAnimation(Motion.themeChange, show)
-            } else {
+            if wasShown {
                 show()
+            } else {
+                withAnimation(effects.moves.colours, show)
             }
         }
     }
@@ -191,7 +197,7 @@ struct NowPlayingBar: View {
                                           showsComments: { sources.plugin($0)?.hasComments == true }) != nil
         StageBarColumns(spacing: Tokens.Space.s2) {
             Button {
-                router.showNowPlaying(false, reduceMotion: !effects.animates)
+                router.showNowPlaying(false)
             } label: {
                 Label("Library", systemImage: "chevron.left")
             }
@@ -307,27 +313,37 @@ extension View {
 /// under it.
 private struct CornerCover: View {
     @Environment(PlaybackStore.self) private var playback
+    @Environment(Router.self) private var router
     @Environment(\.palette) private var palette
     @Environment(\.look) private var look
 
     var body: some View {
         let item = playback.playing
         VStack(alignment: .leading, spacing: Tokens.Space.s2) {
-            if look.vinyl {
-                VinylRecordView(source: item?.artwork, size: 120, playing: playback.isPlaying)
-            } else {
-                ArtworkView(source: item?.artwork, size: 120, cornerRadius: Tokens.Artwork.radiusGrid,
-                            elevation: Tokens.Elevation.shadow2)
+            SongPassing(item: item, artwork: true, alignment: .center) { item in
+                if look.vinyl {
+                    VinylRecordView(source: item?.artwork, size: 120, playing: playback.isPlaying)
+                } else {
+                    ArtworkView(source: item?.artwork, size: 120, cornerRadius: Tokens.Artwork.radiusGrid,
+                                elevation: Tokens.Elevation.shadow2)
+                        .pageCover(item?.artwork, radius: Tokens.Artwork.radiusGrid, elevation: Tokens.Elevation.shadow2,
+                                   of: router.stage)
+                }
             }
-            Text(item?.title ?? "")
-                .typography(Tokens.TypeRoles.listTitle)
-                .foregroundStyle(palette[Tokens.Ink.ink90])
-                .lineLimit(2)
-                .accessibilityAddTraits(.isHeader)
-            if let item {
-                NowPlayingNamesText(item: item, lineLimit: 2)
-                    .typography(Tokens.TypeRoles.listSecondary)
+            SongPassing(item: item, alignment: .topLeading) { item in
+                VStack(alignment: .leading, spacing: Tokens.Space.s2) {
+                    Text(item?.title ?? "")
+                        .typography(Tokens.TypeRoles.listTitle)
+                        .foregroundStyle(palette[Tokens.Ink.ink90])
+                        .lineLimit(2)
+                        .accessibilityAddTraits(.isHeader)
+                    if let item {
+                        NowPlayingNamesText(item: item, lineLimit: 2)
+                            .typography(Tokens.TypeRoles.listSecondary)
+                    }
+                }
             }
+            .rises(1, always: true)
         }
         .frame(width: 140, alignment: .leading)
         .padding(.top, Tokens.Space.s4)
@@ -342,6 +358,7 @@ struct StageArtwork: View {
     @Environment(PlaybackStore.self) private var playback
     @Environment(LibraryStore.self) private var library
     @Environment(SourcesStore.self) private var sources
+    @Environment(Router.self) private var router
     @Environment(\.palette) private var palette
     @Environment(\.effects) private var effects
     @Environment(\.look) private var look
@@ -349,51 +366,30 @@ struct StageArtwork: View {
 
     var body: some View {
         let item = playback.playing
-        let playing = playback.isPlaying
+        let rest = effects.moves.paused
+        // While the music is paused the artwork rests a little smaller.
+        let scale = playback.isPlaying ? 1 : rest.scale
         VStack(alignment: .leading, spacing: Tokens.Space.s5) {
-            artwork(item)
-                .frame(width: side, height: side)
-                .scaleEffect(NowPlayingMotion.artworkScale(playing: playing, reduceMotion: !effects.animates))
-                .animation(effects.animates ? (playing ? Motion.artworkScale : Motion.fluid(Tokens.Motion.dur3Ms)) : nil,
-                           value: playing)
+            SongPassing(item: item, artwork: true, alignment: .center) { item in
+                artwork(item, scale: scale)
+                    .frame(width: side, height: side)
+            }
+            .animation(rest.move) { $0.scaleEffect(scale) }
             HStack(alignment: .top, spacing: Tokens.Space.s3) {
-                VStack(alignment: .leading, spacing: Tokens.Space.s1) {
-                    Text(item?.title ?? "")
-                        .typography(Tokens.TypeRoles.nowPlayingTitle)
-                        .foregroundStyle(palette[Tokens.Ink.ink90])
-                        .lineLimit(2)
-                        .accessibilityAddTraits(.isHeader)
-                    if let item {
-                        NowPlayingNamesText(item: item, lineLimit: 2)
-                            .typography(Tokens.TypeRoles.nowPlayingArtist)
-                    }
-                    if let remote = item?.remote {
-                        Text(RemoteText.playingOn(remote))
-                            .lookFont(size: 13, weight: .semibold)
-                            .foregroundStyle(palette[Tokens.Ink.ink70])
-                            .lineLimit(1)
-                        if let error = remote.error {
-                            Text(error)
-                                .lookFont(size: 12)
-                                .foregroundStyle(palette[Tokens.Ink.ink50])
-                                .lineLimit(2)
-                        }
-                    }
+                SongPassing(item: item, alignment: .topLeading) { item in
+                    names(item)
                 }
                 Spacer(minLength: 0)
                 // The heart of every song that can be a favourite, as the player bar's
                 // (NowPlayingHeart): a file's and a source's too, not a remote one's (ADR-0018).
                 if let track = item?.track, !playback.isRemote, !sources.isRemote(track) {
-                    Button {
-                        library.setFavorite(track, !(favorite ?? false))
-                    } label: {
-                        Image(systemName: favorite == true ? "heart.fill" : "heart")
+                    HeartButton(given: favorite == true) { given in
+                        favorite = given
+                        library.setFavorite(track, given)
                     }
-                    .buttonStyle(ToggleButtonStyle(isOn: favorite == true))
-                    .accessibilityLabel(favorite == true ? Text("Remove from Favourites") : Text("Add to Favourites"))
-                    .help(favorite == true ? Text("Remove from Favourites") : Text("Add to Favourites"))
                 }
             }
+            .rises(1, always: true)
         }
         .task(id: FavoriteKey(track: item?.track, revision: library.revision)) {
             guard let track = item?.track else {
@@ -409,7 +405,33 @@ struct StageArtwork: View {
         var revision: UInt64
     }
 
-    @ViewBuilder private func artwork(_ item: PlayingItem?) -> some View {
+    private func names(_ item: PlayingItem?) -> some View {
+        VStack(alignment: .leading, spacing: Tokens.Space.s1) {
+            Text(item?.title ?? "")
+                .typography(Tokens.TypeRoles.nowPlayingTitle)
+                .foregroundStyle(palette[Tokens.Ink.ink90])
+                .lineLimit(2)
+                .accessibilityAddTraits(.isHeader)
+            if let item {
+                NowPlayingNamesText(item: item, lineLimit: 2)
+                    .typography(Tokens.TypeRoles.nowPlayingArtist)
+            }
+            if let remote = item?.remote {
+                Text(RemoteText.playingOn(remote))
+                    .lookFont(size: 13, weight: .semibold)
+                    .foregroundStyle(palette[Tokens.Ink.ink70])
+                    .lineLimit(1)
+                if let error = remote.error {
+                    Text(error)
+                        .lookFont(size: 12)
+                        .foregroundStyle(palette[Tokens.Ink.ink50])
+                        .lineLimit(2)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func artwork(_ item: PlayingItem?, scale: CGFloat) -> some View {
         let source = item?.artwork
         if look.vinyl {
             // The vinyl record (ADR-0038 §4), turning while music plays.
@@ -417,6 +439,7 @@ struct StageArtwork: View {
         } else if style == .misty {
             // Misty style: the artwork is hero media on a Clear frame.
             ArtworkView(source: source, size: side - 2 * Tokens.Space.s3, cornerRadius: Tokens.Artwork.radiusHero)
+                .pageCover(source, radius: Tokens.Artwork.radiusHero, elevation: nil, scale: scale, of: router.stage)
                 .padding(Tokens.Space.s3)
                 .glass(.clear, in: RoundedRectangle(cornerRadius: look.radius(Tokens.Artwork.radiusHero + Tokens.Space.s3),
                                                     style: .continuous))
@@ -424,6 +447,8 @@ struct StageArtwork: View {
         } else {
             ArtworkView(source: source, size: side, cornerRadius: Tokens.Artwork.radiusHero,
                         elevation: Tokens.Elevation.shadow3)
+                .pageCover(source, radius: Tokens.Artwork.radiusHero, elevation: Tokens.Elevation.shadow3, scale: scale,
+                           of: router.stage)
         }
     }
 }

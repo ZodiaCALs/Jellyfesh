@@ -152,7 +152,7 @@ struct AppleMusicView: View {
             .frame(maxWidth: 1100, alignment: .leading)
         }
         .clearScrollTrack()
-        .navigationTitle(Text(verbatim: AppleMusicStore.name))
+        .pageTitle(Text(verbatim: AppleMusicStore.name))
         .task(id: text) {
             // Searches after a short pause in typing.
             try? await Task.sleep(for: .milliseconds(350))

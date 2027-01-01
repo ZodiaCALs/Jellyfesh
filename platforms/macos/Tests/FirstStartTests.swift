@@ -111,7 +111,7 @@ final class FirstStartTests: XCTestCase {
         let stage = Stage()
         defer { stage.close() }
         let (model, window) = (stage.model, stage.window)
-        model.router.showNowPlaying(true, reduceMotion: false)
+        model.router.showNowPlaying(true)
         window.makeKeyAndOrderFront(nil)
         let offered = await soon { model.pro.signInShown }
         XCTAssertTrue(offered)

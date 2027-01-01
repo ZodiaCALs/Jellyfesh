@@ -78,7 +78,7 @@ struct VolumeSlider: View {
                 )
             }
             .frame(height: 24)
-            .animation(Motion.unless(!effects.animates, Motion.hover), value: state)
+            .animation(effects.moves.hover, value: state)
             .onHover { hovering = $0 }
             .focusable()
             // Focus thickens the line and shows the thumb, as on the seek bar.

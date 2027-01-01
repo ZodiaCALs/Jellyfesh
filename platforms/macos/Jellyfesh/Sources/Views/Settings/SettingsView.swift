@@ -33,12 +33,13 @@ struct SettingsPage: View {
             .padding(.horizontal, margin)
             .padding(.top, look.spacing(Tokens.Space.s6))
 
-            section(model.settingsTab)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .id(model.settingsTab)
+            Sections(shown: model.settingsTab, order: SettingsTab.allCases) { tab in
+                section(tab)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .navigationTitle(Text("Settings"))
+        .pageTitle(Text("Settings"))
     }
 
     @ViewBuilder private func section(_ tab: SettingsTab) -> some View {

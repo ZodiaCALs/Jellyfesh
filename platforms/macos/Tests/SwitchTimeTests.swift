@@ -105,8 +105,8 @@ final class SwitchTimeTests: XCTestCase {
             ("playlists to settings", { router.show(.settings) }),
             ("settings to its next section", { model.settingsTab = .playback }),
             ("settings to home", { router.show(.home); model.settingsTab = .appearance }),
-            ("now playing opens", { router.showNowPlaying(true, panel: .lyrics, reduceMotion: false) }),
-            ("now playing closes", { router.showNowPlaying(false, reduceMotion: false) }),
+            ("now playing opens", { router.showNowPlaying(true, panel: .lyrics) }),
+            ("now playing closes", { router.showNowPlaying(false) }),
         ]
         var times: [[SwitchTimer.Time]] = Array(repeating: [], count: steps.count)
         for round in 0..<8 {

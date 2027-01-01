@@ -32,6 +32,8 @@ struct PictureMode: Equatable {
     var reduceMotion = false
     /// Nothing is on its way anywhere. Off for a test that films a movement or times it.
     var still = true
+    /// How many times slower than it is everything moves, for a film.
+    var slowness = 1.0
 }
 
 /// Calls back when Low Power Mode turns on or off.

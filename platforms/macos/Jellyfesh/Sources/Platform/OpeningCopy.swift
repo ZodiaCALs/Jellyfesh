@@ -5,7 +5,7 @@
 import Foundation
 
 struct OpeningCopy: Equatable {
-    /// Opening Animation is on.
+    /// Opening Animation is on, and Animations isn't off.
     var plays = true
     /// The App Icon setting.
     var icon = AppIconChoice.automatic.rawValue
@@ -15,7 +15,7 @@ struct OpeningCopy: Equatable {
     init() {}
 
     init(_ settings: AppSettings) {
-        plays = settings.openingAnimation
+        plays = settings.openingAnimation && settings.animations != .off
         icon = settings.appIcon
         reduceEffects = settings.reduceEffects
     }

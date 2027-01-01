@@ -30,7 +30,7 @@ struct PlaylistImportSheet: View {
 
     @ViewBuilder private func searching(_ progress: PlaylistImportProgress) -> some View {
         ProgressView(value: Double(progress.done), total: Double(max(progress.total, 1)))
-            .progressViewStyle(.linear)
+            .progressViewStyle(.running)
         Text("Finding Songs… \(Int(progress.done)) of \(Int(progress.total))")
             .typography(Tokens.TypeRoles.listSecondary)
             .monospacedDigit()

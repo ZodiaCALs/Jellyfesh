@@ -48,7 +48,7 @@ struct ScreenshotScene {
                 settings(&$0)
             }])
             model.handle(sample.playing(lyrics, atMs: atMs))
-            model.router.showNowPlaying(true, panel: .lyrics, reduceMotion: true)
+            model.router.showNowPlaying(true, panel: .lyrics)
         } then: { props in
             props.pointedLyric = pointed
         }
@@ -129,7 +129,8 @@ struct ScreenshotScene {
             model.settingsTab = .appearance
             model.router.select(.settings)
         },
-        ScreenshotScene(name: "settings-proxy-dark", dark: true, scrolled: 2_000) { model, sample, _ in
+        ScreenshotScene(name: "settings-proxy-dark", size: CGSize(width: 1180, height: 900), dark: true,
+                        scrolled: 2_000) { model, sample, _ in
             model.handle([.sources(PluginGuideSample.sources), sample.settings {
                 $0.proxy = ProxyOptions(mode: .custom, address: "my proxy", name: "ada", hasPassword: true)
             }])
@@ -203,7 +204,7 @@ struct ScreenshotScene {
         },
         ScreenshotScene(name: "top-bar-now-playing-light", inOwnWindow: true) { model, sample, _ in
             model.handle([sample.settings(bar)])
-            model.router.showNowPlaying(true, panel: .lyrics, reduceMotion: true)
+            model.router.showNowPlaying(true, panel: .lyrics)
         },
         place("rail-light", .home, own: true, settings: rail),
         place("rail-dark", .albums, dark: true, own: true, settings: rail),
@@ -223,7 +224,7 @@ struct ScreenshotScene {
         },
         // Over Now Playing, whose bar is under it.
         ScreenshotScene(name: "busy-waiting-dark", dark: true) { model, _, _ in
-            model.router.showNowPlaying(true, panel: .queue, reduceMotion: true)
+            model.router.showNowPlaying(true, panel: .queue)
             model.handle([.collectionLoading(BusySourceSheet.waiting)])
         },
         // Under the top bar.

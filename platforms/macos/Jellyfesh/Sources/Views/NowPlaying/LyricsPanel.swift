@@ -235,7 +235,7 @@ private struct LyricsScroller: View {
                         cascade = cascade.next(row: timeline.row(of: line),
                                                distance: advance(from: previous, to: line, size: size))
                     }
-                    withAnimation(Motion.lyricScroll) {
+                    withAnimation(effects.moves.lines) {
                         proxy.scrollTo(line, anchor: UnitPoint(x: 0, y: anchor))
                     }
                 } else {
@@ -244,7 +244,7 @@ private struct LyricsScroller: View {
             }
             .onChange(of: following) { _, now in
                 guard now, let line = scrollLine else { return }
-                withAnimation(Motion.unless(!effects.animates, Motion.lyricScroll)) {
+                withAnimation(effects.moves.lines) {
                     proxy.scrollTo(line, anchor: UnitPoint(x: 0, y: anchor))
                 }
             }
@@ -412,7 +412,7 @@ private struct LyricLineView: View, Equatable {
     /// A line's inks change when it becomes the current one and when it stops being it: over 600 ms with
     /// Gradual Change, else dur-2; under reduced motion dur-1.
     private var inkChange: Animation {
-        guard effects.animates else { return Motion.shortFade }
+        guard effects.animates else { return Motion.fluid(Tokens.Motion.dur1Ms) }
         return Motion.fluid(look.gradual ? Tokens.Lyrics.changeGradualMs : Tokens.Motion.dur2Ms)
     }
 
@@ -444,7 +444,7 @@ private struct LyricLineView: View, Equatable {
                 .fill(palette[Tokens.Line.fill])
                 .opacity(isPointedAt ? 1 : 0)
         }
-        .animation(Motion.unless(effects.reduceMotion, Motion.hover), value: isPointedAt)
+        .animation(effects.moves.hover, value: isPointedAt)
         .contentShape(Rectangle())
         .contentShape(.focusEffect, RoundedRectangle(cornerRadius: style.radius(Tokens.Radius.rMd), style: .continuous))
         .onHover { hovering = $0 }

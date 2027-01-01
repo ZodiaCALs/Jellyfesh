@@ -215,7 +215,8 @@ final class AppModel {
             model.downloads.folderAccess = downloadAccess
             model.downloads.musicFolderAccess = folderAccess
             model.movedDownloadFolder = downloadMoves.last?.to
-            model.desktopLyrics.attach(DesktopLyricsWindow { [unowned model] in
+            let movement: () -> Moves = { [unowned model] in model.moves }
+            model.desktopLyrics.attach(DesktopLyricsWindow(movement: movement) { [unowned model] in
                 AnyView(DesktopLyricsView().stores(model))
             })
             model.miniPlayer.attach(MiniPlayerWindow(player: model.miniPlayer, content: { [unowned model] in
@@ -224,9 +225,7 @@ final class AppModel {
                 AnyView(MiniPlayerTab().stores(model))
             }, menu: { [unowned model] in
                 MiniPlayerMenu.make(for: model)
-            }, still: { [unowned model] in
-                NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || model.settings.current.reduceEffects
-            }))
+            }, movement: movement))
             return model
         } catch {
             let reason = CoreClientError.describe(error)
@@ -497,13 +496,21 @@ final class AppModel {
                          opensWhenWindowCloses: value.miniPlayer.openWhenWindowClosed)
     }
 
+    /// What moves now, for what no view draws (the small windows).
+    private var moves: Moves {
+        let settings = settings.current
+        return Moves(movement: Movement(settings.animations,
+                                        systemLess: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+                                        reduceEffects: settings.reduceEffects))
+    }
+
     // MARK: Navigation helpers
 
     /// Shows the Settings page (ADR-0023: a page in the main window), at `tab` when one is given;
     /// Now Playing closes. The menus open the main window first.
     func openSettings(_ tab: SettingsTab? = nil) {
         if let tab { settingsTab = tab }
-        router.showNowPlaying(false, reduceMotion: true)
+        router.showNowPlaying(false)
         router.select(.settings)
     }
 

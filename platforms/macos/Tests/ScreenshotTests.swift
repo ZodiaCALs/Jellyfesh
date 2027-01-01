@@ -105,7 +105,7 @@ final class ScreenshotTests: XCTestCase {
         for (name, size, dark, backdrop, panel) in nowPlaying {
             sample.use(backdrop: backdrop, in: model)
             model.router.path = []
-            model.router.showNowPlaying(true, panel: panel, reduceMotion: true)
+            model.router.showNowPlaying(true, panel: panel)
             await shoot(name, window: stage, size: size, dark: dark, folder: folder, probe: true)
         }
         // A title and names long enough to take two lines each, in a short window.
@@ -125,7 +125,7 @@ final class ScreenshotTests: XCTestCase {
                     folder: folder, probe: true)
         model.handle([.look(.luminous)])
         model.handle(sample.events(backdrop: .artwork))
-        model.router.showNowPlaying(false, reduceMotion: true)
+        model.router.showNowPlaying(false)
 
         // The pages under the floating player: covers, rows, the playing row, cards and the bar.
         let pages: [(String, CGSize, Bool, SidebarItem, Route?)] = [
@@ -273,7 +273,7 @@ final class ScreenshotTests: XCTestCase {
         let player = model.miniPlayer
         let host = MiniPlayerWindow(player: player, content: { AnyView(MiniPlayerView().stores(model)) },
                                     tab: { AnyView(MiniPlayerTab().stores(model)) }, menu: { NSMenu() },
-                                    still: { true }, placeName: nil)
+                                    movement: { Moves() }, placeName: nil)
         player.attach(host)
         let windows: [(String, MiniPlayerLayoutOption, MiniPlayerShapeOption, CGSize)] = [
             ("mini-window-card", .card, .rounded, CGSize(width: 340, height: 122)),
@@ -312,7 +312,7 @@ final class ScreenshotTests: XCTestCase {
             model.gathering.apply(CollectionLoadingProgress(request: list, loaded: 0, total: nil, limit: 0, done: true,
                                                             capped: false))
         }
-        model.router.showNowPlaying(false, reduceMotion: true)
+        model.router.showNowPlaying(false)
         model.search.text = ""
         model.search.clear()
         model.settingsTab = .appearance
@@ -440,14 +440,14 @@ final class ScreenshotTests: XCTestCase {
         note(Self.describe(window))
         save(window, as: folder.appendingPathComponent("real-window-playing-sample-data.png"))
         XCTAssertLessThan(window.frame.width, width + 1, "The player bar widened the app's window: \(window.frame)")
-        real.router.showNowPlaying(true, panel: .lyrics, reduceMotion: true)
+        real.router.showNowPlaying(true, panel: .lyrics)
         await settle(window)
         note("")
         note("== real-window-now-playing-sample-data.png: the same window with the sample song on Now Playing")
         note(Self.describe(window))
         save(window, as: folder.appendingPathComponent("real-window-now-playing-sample-data.png"))
         XCTAssertLessThan(window.frame.width, width + 1, "Now Playing widened the app's window: \(window.frame)")
-        real.router.showNowPlaying(false, reduceMotion: true)
+        real.router.showNowPlaying(false)
         real.router.panel = saved
         if scenes {
             let settings = real.settings.current
@@ -600,9 +600,9 @@ final class ScreenshotTests: XCTestCase {
         measure("LyricsPanel", LyricsPanel())
         measure("NowPlayingView", NowPlayingView())
         measure("RootView, the library", RootView())
-        model.router.showNowPlaying(true, panel: .lyrics, reduceMotion: true)
+        model.router.showNowPlaying(true, panel: .lyrics)
         measure("RootView, Now Playing", RootView())
-        model.router.showNowPlaying(false, reduceMotion: true)
+        model.router.showNowPlaying(false)
     }
 
     /// A line of diagnostics.txt, also in the test's output (the CI log).

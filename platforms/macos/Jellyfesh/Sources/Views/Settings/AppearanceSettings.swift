@@ -4,12 +4,12 @@
 // style (ADR-0039, Jellyfesh Pro); Reduce motion and transparency; where the places are and how Home
 // shows its music (ADR-0050); the Now Playing background with previews, Fluid (Pro) and its motion
 // among them; the lyrics' size, alignment, translation, romanization and gradual change (ADR-0051), the
-// lyrics bar and Desktop Lyrics (ADR-0022 §6); the mini player (ADR-0026 §4, ADR-0049); the app icon (ADR-0017) and the
-// opening animation (ADR-0047); the language (ADR-0055); and Customize…, which opens Settings › Extensions ›
-// Customize (ADR-0020). Every look is tried on the whole app first (TrySettings, ADR-0046), sliders while they
+// lyrics bar and Desktop Lyrics (ADR-0022 §6); the mini player (ADR-0026 §4, ADR-0049); the app icon (ADR-0017); how
+// much the app moves (ADR-0056) with the opening animation (ADR-0047); the language (ADR-0055); and Customize…, which
+// opens Settings › Extensions › Customize (ADR-0020). Every look is tried on the whole app first (TrySettings, ADR-0046), sliders while they
 // move, and Settings' trial bar keeps or undoes it; leaving the section undoes what was not kept.
-// Reduce Motion and Transparency, Desktop Lyrics, the mini player, the app icon and the opening
-// animation apply at once (SetSettings).
+// Reduce Motion and Transparency, Desktop Lyrics, the mini player, the app icon, the animations and the
+// language apply at once (SetSettings; the language is the system's to keep).
 
 import SwiftUI
 
@@ -39,7 +39,7 @@ struct AppearanceSettings: View {
             lyricsCard
             miniPlayerCard
             appIconCard
-            openingCard
+            animationsCard
             LanguageCard()
                 .id(LanguageCard.id)
             customizeCard
@@ -351,15 +351,40 @@ struct AppearanceSettings: View {
         }
     }
 
-    /// At once, not a tried look; turning it on plays it over the window as it is (ADR-0047).
-    private var openingCard: some View {
-        SettingsCard {
+    /// How much the app moves (ADR-0056), and the opening animation, which Off turns off too. At once, not tried
+    /// looks; turning the opening on plays it over the window as it is (ADR-0047).
+    private var animationsCard: some View {
+        let chosen = settings.current.animations
+        return SettingsCard(title: "Animations") {
+            SettingsRow(title: nil, help: Text(movementLine)) {
+                SegmentedControl<AnimationsOption>(
+                    selection: Binding(get: { chosen }, set: { value in settings.update { $0.animations = value } }),
+                    options: [
+                        .init(value: .lively, title: "Lively"),
+                        .init(value: .calm, title: "Calm"),
+                        .init(value: .off, title: "Off"),
+                    ],
+                    label: "Animations"
+                )
+            }
+            SettingsDivider()
             SettingsToggleRow("Opening Animation", help: "The Jellyfesh icon draws itself when the app opens.",
                               isOn: Binding(get: { settings.current.openingAnimation }, set: { on in
                                   settings.update { $0.openingAnimation = on }
                                   if on { opening.play(icon: settings.current.appIcon, still: !effects.animates) }
                               }))
+                .disabled(chosen == .off)
+                .opacity(chosen == .off ? 0.4 : 1)
         }
+    }
+
+    /// What the three do, or why there are only fades whichever is chosen.
+    private var movementLine: LocalizedStringKey {
+        guard effects.movement == .fades else {
+            return "Lively is springy, Calm is soft and short, and Off changes everything at once."
+        }
+        return settings.current.reduceEffects ? "Reduce Motion and Transparency is on, so Jellyfesh only fades."
+            : "Your system asks for less movement, so Jellyfesh only fades."
     }
 
     /// A slider's value tried on the whole app while it moves, at most every 80 ms; the value it is
@@ -492,14 +517,13 @@ private struct NavigationChoices: View {
 }
 
 /// The ten accent swatches (`AccentChoices.swatchHues`), each a 44 pt target named Blue … Violet.
-/// The ring slides to the chosen one (`matchedGeometryEffect`).
+/// The ring slides to the chosen one.
 private struct AccentSwatches: View {
     var selected: Int?
     var choose: (Float) -> Void
 
     @Environment(\.palette) private var palette
     @Environment(\.effects) private var effects
-    @Namespace private var namespace
 
     var body: some View {
         let names = AccentChoices.swatchNames
@@ -508,29 +532,25 @@ private struct AccentSwatches: View {
                 let chosen = selected == index
                 let name = index < names.count ? names[index] : ""
                 Button {
-                    withAnimation(Motion.unless(!effects.animates, Motion.move)) {
-                        choose(hue)
-                    }
+                    choose(hue)
                 } label: {
                     Circle()
                         .fill(Color(rgba: AccentChoices.accent(hue: hue, dark: palette.isDark)))
                         .frame(width: 26, height: 26)
                         .padding(3)
-                        .overlay {
-                            if chosen {
-                                Circle()
-                                    .strokeBorder(palette[Tokens.Ink.ink90], lineWidth: 2)
-                                    .matchedGeometryEffect(id: "ring", in: namespace)
-                            }
-                        }
+                        .markPlace(index)
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(PressScaleStyle(scale: 0.92))
+                .buttonStyle(PressStyle())
                 .accessibilityLabel(Text(name))
                 .accessibilityAddTraits(chosen ? [.isButton, .isSelected] : .isButton)
                 .help(Text(name))
             }
+        }
+        .glidingMark(at: selected ?? -1, on: effects.moves.choice) {
+            Circle()
+                .strokeBorder(palette[Tokens.Ink.ink90], lineWidth: 2)
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Accent Colour"))

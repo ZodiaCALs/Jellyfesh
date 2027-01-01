@@ -73,9 +73,6 @@ final class DesignTests: XCTestCase {
     }
 
     func testNowPlayingMotionFollowsTheTokens() {
-        XCTAssertEqual(NowPlayingMotion.artworkScale(playing: false, reduceMotion: false), 0.88)
-        XCTAssertEqual(NowPlayingMotion.artworkScale(playing: false, reduceMotion: true), 1)
-        XCTAssertEqual(NowPlayingMotion.artworkScale(playing: true, reduceMotion: false), 1)
         XCTAssertEqual(NowPlayingMotion.role(index: 1, active: 3), .sung)
         XCTAssertEqual(NowPlayingMotion.role(index: 3, active: 3), .active)
         XCTAssertEqual(NowPlayingMotion.role(index: 4, active: 3), .upcoming)
@@ -88,38 +85,15 @@ final class DesignTests: XCTestCase {
         XCTAssertEqual(NowPlayingMotion.cascadeDelayMs(index: 5, active: nil), 0)
     }
 
-    func testSwitchesAreQuickerThanMistysDurationsOnTheSameCurves() throws {
-        // ADR-0045: the switching tokens, shorter than the dur-2 and dur-3 they replace.
-        XCTAssertEqual(SwitchMotion.pageMs(back: false, reduceMotion: false), Tokens.Switching.pageInMs)
-        XCTAssertEqual(SwitchMotion.pageMs(back: true, reduceMotion: false), Tokens.Switching.pageBackMs)
-        XCTAssertLessThan(Tokens.Switching.pageInMs, Tokens.Motion.dur2Ms)
-        XCTAssertLessThan(Tokens.Switching.pageBackMs, Tokens.Motion.dur1Ms)
-        XCTAssertEqual(SwitchMotion.nowPlayingMs(opening: true, reduceMotion: false), Tokens.Switching.nowPlayingOpenMs)
-        XCTAssertEqual(SwitchMotion.nowPlayingMs(opening: false, reduceMotion: false), Tokens.Switching.nowPlayingCloseMs)
-        XCTAssertLessThan(Tokens.Switching.nowPlayingOpenMs, 320, "Misty's Deeper was 320 ms")
-        XCTAssertLessThan(Tokens.Switching.nowPlayingCloseMs, Tokens.Switching.nowPlayingOpenMs, "closing is quicker")
-        // The player's strings name the same lengths.
-        XCTAssertEqual(Tokens.Player.openNowPlaying, "Deeper \(Tokens.Switching.nowPlayingOpenMs) ms")
-        XCTAssertEqual(Tokens.Player.closeNowPlaying, "Back \(Tokens.Switching.nowPlayingCloseMs) ms")
-        let switching = try XCTUnwrap(tokens()["switching"] as? [String: Any])
-        XCTAssertNotNil(switching["page-in"], "the token file has the group the generated tokens came from")
-        // Reduced motion: a fade of the switch's own length, at most dur-1; nothing moves.
-        XCTAssertEqual(SwitchMotion.pageMs(back: false, reduceMotion: true), Tokens.Motion.dur1Ms)
-        XCTAssertEqual(SwitchMotion.pageMs(back: true, reduceMotion: true), Tokens.Switching.pageBackMs)
-        XCTAssertEqual(SwitchMotion.nowPlayingMs(opening: true, reduceMotion: true), Tokens.Motion.dur1Ms)
-        XCTAssertEqual(SwitchMotion.nowPlayingMs(opening: false, reduceMotion: true), Tokens.Motion.dur1Ms)
-        XCTAssertEqual(PageEntrance.rise, 8)
-    }
-
     func testThePlayerKeepsItsRoomUnderNowPlaying() {
         // Opening Now Playing fades the player out without giving its room to the page (ADR-0045).
         XCTAssertTrue(ShellLayout.reservesPlayer(hasTrack: true))
         XCTAssertFalse(ShellLayout.reservesPlayer(hasTrack: false))
         XCTAssertFalse(ShellLayout.showsPlayer(hasTrack: true, nowPlayingShown: true))
         var effects = Effects()
-        effects.reduceMotion = true
+        effects.movement = .calm
         XCTAssertFalse(effects.unseen.windowVisible, "nothing time-driven runs under Now Playing")
-        XCTAssertTrue(effects.unseen.reduceMotion, "the rest of the effects stay")
+        XCTAssertEqual(effects.unseen.movement, .calm, "the rest of the effects stay")
     }
 
     func testTheCascadeLagTurnsOneScrollIntoALaterStart() {
@@ -259,7 +233,6 @@ final class DesignTests: XCTestCase {
         XCTAssertEqual(LuminousGeometry.stageArtworkSide(width: 300, height: 300), 180, "never smaller than 180")
         XCTAssertEqual(LuminousGeometry.dockHeight, 80)
         XCTAssertEqual(LuminousGeometry.dockRadius, 40)
-        XCTAssertEqual(LuminousGeometry.coverLift, 4)
     }
 
     func testRemainingTimeHasATrueMinus() {

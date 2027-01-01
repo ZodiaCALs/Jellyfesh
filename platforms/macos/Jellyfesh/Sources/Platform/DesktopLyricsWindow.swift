@@ -15,11 +15,14 @@ final class DesktopLyricsWindow: DesktopLyricsHost {
     static let size = CGSize(width: 820, height: 136)
 
     private let content: () -> AnyView
+    /// How much moves.
+    private let movement: () -> Moves
     private var panel: NSPanel?
     private var clickThrough = false
 
     /// `content` makes the window's view the first time it shows.
-    init(content: @escaping () -> AnyView) {
+    init(movement: @escaping () -> Moves, content: @escaping () -> AnyView) {
+        self.movement = movement
         self.content = content
     }
 
@@ -27,7 +30,7 @@ final class DesktopLyricsWindow: DesktopLyricsHost {
         let panel = self.panel ?? makePanel()
         self.panel = panel
         panel.ignoresMouseEvents = clickThrough
-        panel.orderFrontRegardless()
+        WindowEntrance.open(panel, movement())
     }
 
     func hide() {
