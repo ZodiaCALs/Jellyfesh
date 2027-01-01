@@ -64,7 +64,8 @@ export function columns({ id, label, rows, unit, redraw }) {
     h(
       'span',
       { class: 'slot' },
-      row.value > 0 && h('span', { class: `mark${row.value === most && i === highest ? ' top' : ''}`, style: { height: `${(row.value / top) * 100}%` } }, i === highest && h('b', {}, number(row.value))),
+      row.value > 0 && h('span', { class: 'mark', style: { height: `${(row.value / top) * 100}%` }, 'data-move': `bar:${id}/${row.day}` }),
+      i === highest && row.value > 0 && h('b', { style: { bottom: `calc(${(row.value / top) * 100}% + 3px)` } }, number(row.value)),
     ),
   );
   const plot = h('div', { class: 'slots' }, ...slots);
@@ -159,7 +160,7 @@ export function bars({ label, of, unit, rows, most = 6 }) {
           'tr',
           {},
           h('th', { scope: 'row', title: row.detail ? `${row.name}: ${row.detail}` : null }, row.mark, h('span', { class: 'two' }, h('span', { class: 'one' }, row.name), row.detail && h('small', {}, row.detail))),
-          h('td', {}, h('span', { class: 'bar' }, h('i', { 'aria-hidden': 'true', style: { width: `${(row.value / top) * 100}%` } }), h('b', {}, number(row.value)))),
+          h('td', {}, h('span', { class: 'bar' }, h('i', { 'aria-hidden': 'true', style: { width: `${(row.value / top) * 100}%` }, 'data-move': `bar:${label}/${row.name}`, 'data-from': 'left' }), h('b', {}, number(row.value)))),
         ),
       ),
     ),
@@ -170,19 +171,21 @@ function rest(rows) {
   return { name: 'Others', value: rows.reduce((n, row) => n + row.value, 0), detail: rows.map((row) => row.name).join(', ') };
 }
 
-/** How many devices of a limit are taken: "2 of 3" over a bar; without a limit, only the number. */
-export function meter(used, limit) {
+/** How many devices of a limit are taken: "2 of 3" over a bar; without a limit, only the number. `of`: whose
+ * they are. */
+export function meter(used, limit, of) {
   const over = limit != null && used > limit;
   return h(
     'span',
     { class: `meter${over ? ' over' : ''}` },
     h('span', {}, limit == null ? (used == null ? '—' : number(used)) : `${used == null ? '—' : number(used)} of ${number(limit)}`),
-    limit != null && used != null && h('i', { 'aria-hidden': 'true' }, h('i', { style: { width: `${Math.min(1, used / limit) * 100}%` } })),
+    limit != null && used != null && h('i', { 'aria-hidden': 'true' }, used > 0 && h('i', { style: { width: `${Math.min(1, used / limit) * 100}%` }, 'data-move': `bar:meter-${of}/${of}`, 'data-from': 'left' })),
   );
 }
 
 /** One number with its name: a link when `href` says where the rest of it is. */
 export function tile({ label, value, detail = null, href = null }) {
-  const inside = [h('span', { class: 'tile-label' }, label), h('span', { class: 'tile-value' }, value), detail && h('span', { class: 'tile-detail' }, detail)];
-  return href ? h('a', { class: 'tile', href }, ...inside) : h('div', { class: 'tile' }, ...inside);
+  const n = Number(String(value).replaceAll(',', ''));
+  const inside = [h('span', { class: 'tile-label' }, label), h('span', { class: 'tile-value', ...(Number.isFinite(n) ? { 'data-move': `run:tile/${label}`, 'data-to': String(n) } : {}) }, value), detail && h('span', { class: 'tile-detail' }, detail)];
+  return h(href ? 'a' : 'div', { class: 'tile', href, 'data-move': `row:tiles/${label}` }, ...inside);
 }

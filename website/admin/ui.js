@@ -4,6 +4,7 @@
 
 import { app, words } from './app.js';
 import { ago, exactTime, number } from './format.js';
+import { drop, lift, moving, rise, sink, springUp } from './motion.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 
@@ -110,9 +111,10 @@ export function outsideLink(text, href) {
   return h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, text, h('span', { class: 'only-heard' }, ' (opens in a new tab)'));
 }
 
-/** A state: a dot and a word, never the colour alone. */
-export function badge(text, tone) {
-  return h('span', { class: `badge ${tone}` }, h('span', { class: 'dot', 'aria-hidden': 'true' }), text);
+/** A state: a dot and a word, never the colour alone. `of`: what it is the state of, so that a change of it
+ * is seen. */
+export function badge(text, tone, of = null) {
+  return h('span', { class: `badge ${tone}`, ...(of ? { 'data-move': `pop:state/${of}`, 'data-is': text, 'data-scale': '1.12' } : {}) }, h('span', { class: 'dot', 'aria-hidden': 'true' }), text);
 }
 
 /** How long ago `ms` was, with the whole time to hover; `tick` keeps it right. */
@@ -173,19 +175,20 @@ export function columnsOf(...columns) {
 
 /**
  * A table that becomes a list of cards on a phone: `columns` are `{label, className}` (a label for
- * people who hear the table can be `heard`), and each row `{cells, className, id}`. Its roles are
- * written out, since the phone's layout would otherwise take them away.
+ * people who hear the table can be `heard`), and each row `{key, cells, className, id}`. Its roles are
+ * written out, since the phone's layout would otherwise take them away. `name` and the rows' keys stay
+ * the same from one drawing to the next (motion.js).
  */
-export function table({ label, columns, rows, className = '' }) {
+export function table({ name, label, columns, rows, className = '' }) {
   return h(
     'table',
-    { role: 'table', class: `table ${className}`.trim(), 'aria-label': label },
+    { role: 'table', class: `table ${className}`.trim(), 'aria-label': label, 'data-list': name },
     h('thead', { role: 'rowgroup' }, h('tr', { role: 'row' }, ...columns.map((c) => h('th', { role: 'columnheader', scope: 'col', class: c.className }, c.heard ? h('span', { class: 'only-heard' }, c.label) : c.label)))),
     h(
       'tbody',
       { role: 'rowgroup' },
       ...rows.map((row) =>
-        h('tr', { role: 'row', class: row.className, id: row.id }, ...row.cells.map((cell, i) => h('td', { role: 'cell', class: columns[i].className, 'data-label': columns[i].heard ? null : columns[i].label }, cell))),
+        h('tr', { role: 'row', class: row.className, id: row.id, 'data-move': `row:${name}/${row.key}`, 'data-table': `table ${className}`.trim() }, ...row.cells.map((cell, i) => h('td', { role: 'cell', class: columns[i].className, 'data-label': columns[i].heard ? null : columns[i].label }, cell))),
       ),
     ),
   );
@@ -229,9 +232,26 @@ export function segmented(id, label, options, value, onchange) {
   return h(
     'div',
     { class: 'segmented', role: 'group', 'aria-label': label },
-    ...options.map(([v, text, n]) => h('button', { type: 'button', id: `${id}-${v || 'all'}`, 'aria-pressed': v === value ? 'true' : 'false', onclick: () => onchange(v) }, h('span', {}, text), n != null && [' ', h('small', {}, number(n))])),
+    ...options.map(([v, text, n]) => h('button', { type: 'button', id: `${id}-${v || 'all'}`, 'aria-pressed': v === value ? 'true' : 'false', onclick: () => onchange(v) }, v === value && pill(id), h('span', {}, text), n != null && [' ', h('small', {}, number(n))])),
   );
 }
+
+/** The mark of a choice: it glides from the one that was chosen to the one that is. */
+export const pill = (of) => h('i', { class: 'pill', 'aria-hidden': 'true', 'data-move': `mark:${of}` });
+
+/** A switch: the box itself is there for the keyboard and screen readers, the track and its knob show it. */
+export function toggle({ id, label, hint, checked, onchange }) {
+  return h(
+    'label',
+    { class: 'switch' },
+    h('span', {}, label),
+    h('input', { type: 'checkbox', role: 'switch', id, 'aria-describedby': hint, checked, onchange: (event) => onchange(event.target.checked) }),
+    h('span', { class: 'track', 'aria-hidden': 'true' }, h('i', { 'data-move': `mark:${id}`, 'data-spring': 'snappy' })),
+  );
+}
+
+/** A section that a tab chooses: `at` is its place among them, so that it comes from its side. */
+export const section = (name, at, ...children) => h('div', { class: 'part', 'data-move': `part:${name}`, 'data-is': String(at) }, ...children);
 
 /** The same choice as buttons side by side, or as a menu where a phone has no room for them. */
 export function choice(id, label, options, value, onchange) {
@@ -257,12 +277,13 @@ export function choices({ id, label, options, value, onchange }) {
   );
 }
 
-/** Puts `children` into `box`, and the focus (and the caret) back on the element that had it, found by
- * its id. */
+/** Puts `children` into `box`, where they move from where they were (motion.js), and the focus (and the
+ * caret) back on the element that had it, found by its id. */
 export function draw(box, ...children) {
   const had = box.contains(document.activeElement) ? document.activeElement : null;
   const caret = had?.matches('input:is([type="search"], [type="text"], [type="url"])') ? [had.selectionStart, had.selectionEnd] : null;
-  box.replaceChildren(...children.flat(Infinity).filter((child) => child != null && child !== false));
+  const next = children.flat(Infinity).filter((child) => child != null && child !== false);
+  moving(box, () => box.replaceChildren(...next), next);
   const now = had?.id ? document.getElementById(had.id) : null;
   now?.focus({ preventScroll: true });
   if (now && caret) now.setSelectionRange(...caret);
@@ -274,6 +295,7 @@ export function draw(box, ...children) {
  * thing happens or it is closed: it may hold what the owner has to do. */
 export function say(text, ok = false) {
   const line = document.getElementById('message');
+  if (!text) lift(line);
   line.replaceChildren();
   line.hidden = !text;
   if (!text) return;
@@ -284,6 +306,7 @@ export function say(text, ok = false) {
     h('p', { role: ok ? 'status' : 'alert' }, text),
     iconButton('close', 'Close This Message', { kind: 'ghost', onclick: () => say('') }),
   );
+  drop(line);
 }
 
 /** Copies `text`; false when the browser doesn't allow it. */
@@ -308,6 +331,7 @@ export function copyable(text, { id, label = 'Copy', className = '' } = {}) {
       if (!done) getSelection()?.selectAllChildren(code);
       said.textContent = done ? 'Copied' : 'Press Ctrl+C or ⌘C to copy it';
       copy.replaceChildren(icon(done ? 'check' : 'copy'));
+      if (done) springUp(copy.firstChild);
       setTimeout(() => {
         said.textContent = '';
         copy.replaceChildren(icon('copy'));
@@ -362,7 +386,7 @@ export function dialog({ title, body, actions, work = null, className = '' }) {
     let working = false;
     const close = (value) => {
       result = value;
-      sheet.close();
+      sink(sheet, () => sheet.close());
     };
     const failure = h('p', { class: 'failure', role: 'alert', hidden: true });
     const fail = (text) => {
@@ -389,9 +413,11 @@ export function dialog({ title, body, actions, work = null, className = '' }) {
       if (typeof said === 'string') say(said, true);
     };
     const sheet = h('dialog', { class: `sheet ${className}`.trim(), 'aria-labelledby': 'dialog-title' }, work ? h('form', { novalidate: true, onsubmit }, ...inside) : h('div', { class: 'inside' }, ...inside));
-    // While it is at work it stays: what comes of it is said here.
     sheet.addEventListener('cancel', (event) => {
-      if (working) event.preventDefault();
+      // Closed here, so that it leaves as it does by its buttons. While it is at work it stays: what comes
+      // of it is said here.
+      event.preventDefault();
+      if (!working) close();
     });
     sheet.addEventListener('close', () => {
       sheet.remove();
@@ -401,6 +427,7 @@ export function dialog({ title, body, actions, work = null, className = '' }) {
     });
     document.body.append(sheet);
     sheet.showModal();
+    rise(sheet);
   });
 }
 

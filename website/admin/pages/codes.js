@@ -32,10 +32,12 @@ function results() {
     return h('p', { class: 'nothing' }, filters.codes.hash ? 'That code is not listed.' : 'No code matches.');
   }
   return table({
+    name: 'codes',
     label: 'Codes',
     className: 'codes',
     columns: [{ label: 'Note', className: 'main' }, { label: 'Status', className: 'state' }, { label: 'Expires' }, { label: 'Devices' }, { label: 'Last Use' }, { label: 'Added' }, { label: 'Open', heard: true, className: 'end' }],
     rows: rows.map((row) => ({
+      key: row.hash,
       className: `open${row.status === 'active' ? '' : ' dim'}`,
       cells: [
         h(
@@ -45,9 +47,9 @@ function results() {
           row.entry.lock == null && h('span', { class: 'tag', title: 'Made before v0.1.1: no device limit can apply until it has a lock.' }, icon('lock', 'small'), 'No lock'),
           row.account && h('span', { class: 'tag', title: `Joined to the account “${row.account.name}”.` }, icon('person', 'small'), h('span', { class: 'only-heard' }, ', joined to the account '), row.account.name),
         ),
-        statusBadge(row.status),
+        statusBadge(row.status, row.hash),
         expiryCell(row),
-        meter(app.server && app.overview.data ? row.active : null, row.entry.devices ?? null),
+        meter(app.server && app.overview.data ? row.active : null, row.entry.devices ?? null, row.hash),
         app.server ? (row.last_ms ? timeAgo(row.last_ms, app.now()) : h('span', { class: 'quiet' }, app.overview.data ? 'Not used yet' : '—')) : h('span', { class: 'quiet' }, '—'),
         h('span', { class: 'quiet' }, row.entry.added ? formatDay(row.entry.added) : '—'),
         icon('right', 'small'),
@@ -60,7 +62,16 @@ function results() {
 function redraw() {
   const box = document.getElementById('codes-results');
   if (box) draw(box, results());
-  for (const option of document.querySelectorAll('#codes-status button')) option.setAttribute('aria-pressed', String(option.id === `codes-status-${app.filters.codes.status || 'all'}`));
+  const status = document.getElementById('codes-status');
+  if (status) draw(status, statuses());
+}
+
+function statuses() {
+  const { codes: filter } = app.filters;
+  return segmented('codes-status', 'Status', [['', 'All'], ['active', 'Active'], ['expired', 'Expired'], ['removed', 'Removed']], filter.status, (status) => {
+    filter.status = status;
+    redraw();
+  });
 }
 
 async function search(text) {
@@ -92,14 +103,7 @@ export const codes = {
           'div',
           { class: 'filters' },
           h('span', { class: 'search' }, icon('search'), h('input', { type: 'search', id: 'codes-search', 'aria-label': 'Search Codes', placeholder: 'Search notes, or paste a code', autocomplete: 'off', spellcheck: 'false', value: filter.text, oninput: (event) => void search(event.target.value) })),
-          h(
-            'div',
-            { id: 'codes-status' },
-            segmented('codes-status', 'Status', [['', 'All'], ['active', 'Active'], ['expired', 'Expired'], ['removed', 'Removed']], filter.status, (status) => {
-              filter.status = status;
-              redraw();
-            }),
-          ),
+          h('div', { id: 'codes-status' }, statuses()),
         ),
       card(null, { className: 'flush' }, h('div', { id: 'codes-results', 'aria-busy': app.overview.loading && app.overview.data ? 'true' : null }, results())),
       !app.server && any && h('p', { class: 'hint under' }, 'Without the Pro server, apps don’t sign devices in: limits don’t apply, and there is no use to show. ', h('a', { href: '#/server' }, 'Set Up the Pro Server')),

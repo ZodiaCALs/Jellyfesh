@@ -5,6 +5,7 @@
 // and names the server in the signed list.
 
 import { app, loadCompose, loadImage, makeImage } from '../app.js';
+import { springUp } from '../motion.js';
 import { WAYS, addressOf, nasLinks } from '../nas.js';
 import { act, button, choices, copyText, draw, field, h, icon, linkButton, notice, outsideLink, timeAgo, waiting } from '../ui.js';
 import { byHand, checks, host, lookAt, useServer } from './setup.js';
@@ -66,6 +67,9 @@ export function wayIn() {
     }),
   );
 }
+
+/** The place of the way chosen among them. */
+export const wayAt = () => Object.keys(WORDS).indexOf(chosen.way);
 
 /** Asks for the compose text of the way chosen, once, and whether the image is there. */
 export function loadWay() {
@@ -199,6 +203,7 @@ function compose() {
       if (!done) getSelection()?.selectAllChildren(box);
       said.textContent = done ? 'Copied' : 'Press Ctrl+C or ⌘C to copy it';
       copy.replaceChildren(icon(done ? 'check' : 'copy'), h('span', {}, said.textContent));
+      if (done) springUp(copy.firstChild);
       setTimeout(() => {
         said.textContent = '';
         copy.replaceChildren(icon('copy'), h('span', {}, 'Copy the Text'));

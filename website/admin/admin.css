@@ -246,7 +246,7 @@ h1:focus-visible {
   transition:
     background 160ms var(--ease),
     border-color 160ms var(--ease),
-    transform 160ms var(--ease);
+    transform var(--snappy-ms) var(--snappy);
 }
 
 .btn:hover {
@@ -254,8 +254,11 @@ h1:focus-visible {
   text-decoration: none;
 }
 
-.btn:active {
-  transform: scale(0.98);
+/* Held down, and back on a spring (--snappy: motion.js). */
+.btn:active:not(:disabled) {
+  transform: scale(0.95);
+  transition-duration: 80ms;
+  transition-timing-function: ease-out;
 }
 
 .btn > .icon {
@@ -496,11 +499,10 @@ input[type="file"]::file-selector-button {
   height: 28px;
   border-radius: 999px;
   background: var(--line-strong);
-  transition: background 240ms var(--ease);
+  transition: background 140ms linear;
 }
 
-.track::after {
-  content: "";
+.track i {
   position: absolute;
   top: 3px;
   left: 3px;
@@ -509,15 +511,15 @@ input[type="file"]::file-selector-button {
   border-radius: 50%;
   background: #fff;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
-  transition: transform 240ms var(--fluid);
+  transition: translate var(--snappy-ms) var(--snappy);
 }
 
 .switch input:checked + .track {
   background: var(--accent);
 }
 
-.switch input:checked + .track::after {
-  transform: translateX(18px);
+.switch input:checked + .track i {
+  translate: 18px 0;
 }
 
 .switch input:focus-visible + .track {
@@ -525,14 +527,25 @@ input[type="file"]::file-selector-button {
   outline-offset: 2px;
 }
 
+/* The mark of a choice lies under the words of all of them, and glides from one to another. */
+.pill {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  transform-origin: left;
+}
+
 .segmented {
   display: inline-flex;
+  isolation: isolate;
   padding: 3px;
   border-radius: 999px;
   background: var(--fill);
 }
 
 .segmented button {
+  position: relative;
   min-height: 32px;
   padding: 0 14px;
   border: 0;
@@ -544,7 +557,6 @@ input[type="file"]::file-selector-button {
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
-  transition: background 160ms var(--ease);
 }
 
 .segmented button:hover {
@@ -552,8 +564,11 @@ input[type="file"]::file-selector-button {
 }
 
 .segmented button[aria-pressed="true"] {
-  background: var(--thumb);
   color: var(--ink);
+}
+
+.segmented .pill {
+  background: var(--thumb);
   box-shadow: 0 1px 3px rgba(10, 20, 40, 0.14);
 }
 
@@ -670,7 +685,7 @@ input[type="file"]::file-selector-button {
   border-radius: 50%;
   background: var(--accent);
   transform: scale(0);
-  transition: transform 240ms var(--fluid);
+  transition: transform var(--snappy-ms) var(--snappy);
 }
 
 .option input:checked ~ .ring {
@@ -833,12 +848,14 @@ input[type="file"]::file-selector-button {
 nav {
   display: grid;
   gap: 2px;
+  isolation: isolate;
 }
 
 nav a {
   display: flex;
   gap: 12px;
   align-items: center;
+  position: relative;
   min-height: 40px;
   padding: 0 12px;
   border-radius: 13px;
@@ -854,8 +871,12 @@ nav a:hover {
 }
 
 nav a[aria-current="page"] {
-  background: var(--accent-soft);
+  background: transparent;
   color: var(--accent-text);
+}
+
+nav .pill {
+  background: var(--accent-soft);
 }
 
 .side-end {
@@ -915,15 +936,23 @@ nav a[aria-current="page"] {
   padding: 34px 32px 72px;
 }
 
-#page.enter {
-  animation: enter 320ms var(--fluid);
+/* What leaves the page fades away over it, and takes no clicks (motion.js). */
+#leaving {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  overflow: hidden;
+  pointer-events: none;
 }
 
-@keyframes enter {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
+.left {
+  position: absolute;
+}
+
+.scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--scrim);
 }
 
 .page-head {
@@ -1065,12 +1094,12 @@ nav a[aria-current="page"] {
 }
 
 a.tile {
-  transition: transform 240ms var(--fluid);
+  transition: translate var(--snappy-ms) var(--snappy);
 }
 
 a.tile:hover {
   text-decoration: none;
-  transform: translateY(-2px);
+  translate: 0 -4px;
 }
 
 .tile-label {
@@ -1263,7 +1292,7 @@ p.nothing {
   color: var(--danger);
 }
 
-#page > .notice {
+.view > .notice {
   margin-bottom: 16px;
 }
 
@@ -1839,17 +1868,16 @@ p + .hint {
 }
 
 .slot .mark {
-  position: relative;
   width: 100%;
   max-width: 24px;
   min-height: 2px;
   border-radius: 4px 4px 0 0;
   background: var(--mark);
+  transform-origin: bottom;
 }
 
-.slot .mark b {
+.slot b {
   position: absolute;
-  bottom: calc(100% + 3px);
   left: 50%;
   color: var(--ink-2);
   font-size: 12px;
@@ -2004,6 +2032,7 @@ p + .hint {
 
 .bar i {
   flex: none;
+  transform-origin: left;
   height: 12px;
   min-width: 3px;
   border-radius: 0 4px 4px 0;
@@ -2037,6 +2066,7 @@ p + .hint {
   height: 100%;
   border-radius: 999px;
   background: var(--mark);
+  transform-origin: left;
 }
 
 .meter.over {
@@ -2192,7 +2222,7 @@ p > mark {
 
 .turn {
   color: var(--ink-3);
-  transition: transform 240ms var(--fluid);
+  transition: transform var(--spring-ms) var(--spring);
 }
 
 .step[open] .turn {
@@ -2347,15 +2377,14 @@ p > mark {
   background: var(--raised);
   box-shadow: var(--lift);
   font-size: 14px;
-  transform: translateX(-50%);
-  animation: drop 320ms var(--fluid);
+  translate: -50% 0;
 }
 
-@keyframes drop {
-  from {
-    opacity: 0;
-    transform: translate(-50%, -14px);
-  }
+.message.picture {
+  position: static;
+  width: auto;
+  max-width: none;
+  translate: none;
 }
 
 .message > .icon {
@@ -2391,7 +2420,11 @@ p > mark {
   background: var(--solid);
   box-shadow: var(--lift);
   color: var(--ink);
-  animation: rise 320ms var(--fluid);
+}
+
+.sheet.picture {
+  width: auto;
+  overflow: hidden;
 }
 
 .sheet.small {
@@ -2402,16 +2435,9 @@ p > mark {
   width: min(560px, calc(100vw - 32px));
 }
 
-@keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(14px) scale(0.985);
-  }
-}
-
 .sheet::backdrop {
   background: var(--scrim);
-  animation: fade 240ms linear;
+  animation: fade 140ms linear;
 }
 
 @keyframes fade {
@@ -2941,20 +2967,29 @@ p > mark {
   }
 }
 
+/* Less movement: nothing travels or grows, and what changes fades (motion.js does the same). */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after,
-  *::backdrop {
-    animation-duration: 1ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 1ms !important;
+  .btn,
+  .track i,
+  .ring::after,
+  .turn,
+  a.tile {
+    transition-property: background, border-color;
   }
 
-  /* What turns to show that it is at work stands still, and still shows it. */
+  .btn:active:not(:disabled) {
+    transform: none;
+  }
+
+  a.tile:hover {
+    translate: none;
+  }
+
+  /* What turns to show that it is at work stands still, and still shows it; so do the bones. */
   .btn[aria-busy="true"]::after,
-  .run .running .run-mark {
-    animation: none !important;
+  .run .running .run-mark,
+  .bone {
+    animation: none;
   }
 }
 

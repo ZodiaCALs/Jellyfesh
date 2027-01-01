@@ -13,15 +13,15 @@ export const asking = (answer) => (answer.loading && answer.data ? 'true' : null
 
 const STATUS = { active: ['Active', 'good'], expired: ['Expired', 'warn'], removed: ['Removed', 'quiet'] };
 
-export function statusBadge(status) {
-  return badge(...STATUS[status]);
+export function statusBadge(status, hash = 'code') {
+  return badge(...STATUS[status], hash);
 }
 
 /** Whether an account has Pro, until when, and whether it comes from its code. */
 export function proBadge(row) {
-  if (!row.pro) return badge(row.until_ms === null ? 'Off' : `Ended ${formatExpiry(row.until_ms)}`, row.until_ms === null ? 'quiet' : 'warn');
-  if (row.from === 'code') return badge('From a Code', 'good');
-  return row.until_ms === null ? badge('On', 'good') : badge(`On until ${formatExpiry(row.until_ms)}`, row.until_ms - app.now() <= SOON ? 'warn' : 'good');
+  if (!row.pro) return badge(row.until_ms === null ? 'Off' : `Ended ${formatExpiry(row.until_ms)}`, row.until_ms === null ? 'quiet' : 'warn', row.id);
+  if (row.from === 'code') return badge('From a Code', 'good', row.id);
+  return row.until_ms === null ? badge('On', 'good', row.id) : badge(`On until ${formatExpiry(row.until_ms)}`, row.until_ms - app.now() <= SOON ? 'warn' : 'good', row.id);
 }
 
 /** "3 codes and 1 removed · list version 14, published 26 Dec 2026, 18:02". */
@@ -94,7 +94,7 @@ const MEANINGS = {
 };
 
 function stateBadge(row) {
-  const node = badge(SESSION_STATES[row.state], TONES[row.state]);
+  const node = badge(SESSION_STATES[row.state], TONES[row.state], row.key);
   node.title = MEANINGS[row.state][row.account ? 'account' : 'code'] ?? '';
   return node;
 }
@@ -119,7 +119,7 @@ function placeCell(row) {
 export const dayOf = (ms, of = '') => h('time', { datetime: new Date(ms).toISOString(), title: `${of}${exactTime(ms)}` }, new Date(ms).toLocaleDateString('en-GB', { dateStyle: 'medium' }));
 
 /** Sessions, a row each; `whose`: with the code or account they belong to. */
-export function sessionTable(rows, { label, whose = true }) {
+export function sessionTable(rows, { name = 'sessions', label, whose = true }) {
   const columns = [
     { label: 'Device', className: 'main' },
     whose && { label: whoseLabel() },
@@ -129,10 +129,12 @@ export function sessionTable(rows, { label, whose = true }) {
     { label: 'Sign Out', heard: true, className: 'end' },
   ].filter(Boolean);
   return table({
+    name,
     label,
     columns,
     className: `sessions${whose ? ' with-code' : ''}`,
     rows: rows.map((row) => ({
+      key: row.key,
       className: isIn(row.state) ? null : 'dim',
       cells: [
         deviceCell(row),
@@ -182,7 +184,7 @@ export function sessionsCard(hash, rows) {
     ...answered(
       app.one.devices,
       loadOne,
-      () => (rows.length ? sessionTable(rows, { label: `Sessions of this ${what}`, whose: both }) : h('p', { class: 'nothing' }, `No device has signed in ${account ? 'to this account' : 'with this code'}${other ? `, nor with the ${account ? 'code' : 'account'} it is joined to` : ''}.`)),
+      () => (rows.length ? sessionTable(rows, { name: `sessions-${hash}`, label: `Sessions of this ${what}`, whose: both }) : h('p', { class: 'nothing' }, `No device has signed in ${account ? 'to this account' : 'with this code'}${other ? `, nor with the ${account ? 'code' : 'account'} it is joined to` : ''}.`)),
       3,
     ),
   );
@@ -255,17 +257,17 @@ const EVENT_ICONS = {
   code_joined: 'codes',
 };
 
-/** Events, newest first; `whose`: each with the code or account it is about. */
-export function eventList(events, { label, whose = true }) {
+/** Events, newest first; `whose`: each with the code or account it is about. `name`: this list's own. */
+export function eventList(events, { name, label, whose = true }) {
   return h(
     'ul',
-    { class: 'events', 'aria-label': label },
+    { class: 'events', 'aria-label': label, 'data-list': name },
     ...events.map((event) => {
       const device = event.detail ?? {};
       const about = [whose && whoseLink(event.hash), event.kind === 'code_joined' && event.detail?.code && whoseLink(event.detail.code), ...(event.device && device.platform ? [h('span', { title: `Device ${event.device}` }, deviceName(device)), device.os === deviceName(device) ? null : device.os] : []), placeName(event)].filter(Boolean);
       return h(
         'li',
-        {},
+        { 'data-move': `row:${name}/${event.id}` },
         h('span', { class: `event-mark ${event.kind === 'limit' || event.kind === 'expired' ? 'warn' : ''}`.trim() }, icon(EVENT_ICONS[event.kind] ?? 'clock')),
         h('span', { class: 'two' }, h('span', { class: 'one' }, eventText(event, formatExpiry, !!accountOf(event.hash))), about.length > 0 && h('small', {}, parts(about))),
         timeAgo(event.at_ms, app.now()),
@@ -280,7 +282,7 @@ export function historyOf(answer, { hash = null, label, whose = true, shown, mor
   if (!events.length) return h('p', { class: 'nothing' }, empty);
   const left = events.length > shown || next != null;
   return [
-    eventList(events.slice(0, shown), { label, whose }),
+    eventList(events.slice(0, shown), { name: `history-${hash ?? 'all'}`, label, whose }),
     left &&
       h(
         'div',

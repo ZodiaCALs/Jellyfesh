@@ -4,6 +4,7 @@
 
 import { accounts, app, nameServer, testServer, words } from '../app.js';
 import { names, onWorkers } from '../deploy.js';
+import { moving, unfold } from '../motion.js';
 import { SERVER_API, answersAt, serverStatus } from '../server.js';
 import { button, h, icon, sure } from '../ui.js';
 
@@ -106,7 +107,7 @@ export function checks(found, label = 'What the test found') {
   return h(
     'ul',
     { class: 'run checks', 'aria-label': label },
-    ...found.map(({ ok, text }) => h('li', { class: ok === true ? 'done' : ok === false ? 'failed' : 'running' }, h('span', { class: 'run-mark' }, ok === true ? icon('check', 'small') : ok === false ? icon('close', 'small') : null), h('span', {}, text))),
+    ...found.map(({ ok, text }, i) => h('li', { class: ok === true ? 'done' : ok === false ? 'failed' : 'running' }, h('span', { class: 'run-mark', 'data-move': `pop:${label}/${i}`, 'data-is': String(ok) }, ok === true ? icon('check', 'small') : ok === false ? icon('close', 'small') : null), h('span', {}, text))),
   );
 }
 
@@ -130,23 +131,32 @@ export function steps(states, titles, contents) {
       // Open: what can be done now. What is done, or comes later, opens by hand; what the test found
       // stands in the card of the server in use.
       const open = byHand.get(name) ?? (!['done', 'later'].includes(state) && !(name === 'test' && app.server));
+      const body = h('div', { class: 'step-body' }, ...contents[name]());
       const details = h(
         'details',
         { class: `step ${state}`, id: `step-${name}`, open },
         h(
           'summary',
-          { id: `step-${name}-title` },
-          h('span', { class: 'step-mark', 'aria-hidden': 'true' }, state === 'done' ? icon('check') : state === 'failed' ? icon('alert') : String(i + 1)),
+          {
+            id: `step-${name}-title`,
+            // Opened and closed here, so that the steps below make room in one movement.
+            onclick: (event) => {
+              event.preventDefault();
+              moving(details.closest('.steps') ?? details, () => {
+                details.open = !details.open;
+              });
+              byHand.set(name, details.open);
+              if (details.open) unfold(body);
+            },
+          },
+          h('span', { class: 'step-mark', 'aria-hidden': 'true', 'data-move': `pop:step/${name}`, 'data-is': state }, state === 'done' ? icon('check') : state === 'failed' ? icon('alert') : String(i + 1)),
           h('span', { class: 'step-title' }, h('span', { class: 'only-heard' }, `Step ${i + 1}: `), titles[name]),
           h('span', { class: 'step-state' }, SAID[state]),
           icon('right', 'small turn'),
         ),
-        h('div', { class: 'step-body' }, ...contents[name]()),
+        body,
       );
-      details.addEventListener('toggle', () => {
-        if (details.isConnected && details.open !== open) byHand.set(name, details.open);
-      });
-      return h('li', {}, details);
+      return h('li', { 'data-move': `row:steps/${name}` }, details);
     }),
   );
 }
