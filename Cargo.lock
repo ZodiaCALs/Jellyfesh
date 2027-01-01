@@ -2808,6 +2808,7 @@ dependencies = [
  "jf-plugin-model",
  "parking_lot",
  "rsa",
+ "rustls",
  "serde",
  "serde_json",
  "sha2 0.11.1",
