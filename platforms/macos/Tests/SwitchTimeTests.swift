@@ -125,3 +125,57 @@ final class SwitchTimeTests: XCTestCase {
         XCTAssertFalse(router.nowPlayingShown)
     }
 }
+
+/// What the lyrics cost while they are sung word by word on Now Playing (ADR-0059: drawing must stay cheap). To the log,
+/// as the switches: compare them with another version's.
+@MainActor
+final class LyricsCostTests: XCTestCase {
+    func testWhatTheLyricsCostWhileTheyAreSung() async throws {
+        guard ScreenshotTests.outputFolder() != nil,
+              ProcessInfo.processInfo.operatingSystemVersion.majorVersion < 26 else {
+            throw XCTSkip("Only where CI takes pictures, in the test's own window")
+        }
+        let media = FileManager.default.temporaryDirectory.appendingPathComponent("LyricsCost-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: media) }
+        let sample = try SampleLibrary(media: media)
+        let client = sample.client(backdrop: .artwork)
+        client.timeGoesOn = true
+        let model = AppModel(client: client)
+        model.system.picture = PictureMode(still: false)
+        model.start()
+        let stage = ShotWindow(model: model, size: CGSize(width: 1180, height: 760))
+        defer {
+            stage.close()
+            model.shutdown()
+        }
+        for panel in [NowPlayingPanel.info, .lyrics] {
+            for level in [AnimationsOption.lively, .calm] {
+                model.handle([sample.settings {
+                    $0.animations = level
+                    $0.showTranslation = true
+                }])
+                model.handle(sample.playing(SampleLibrary.sungLyrics, atMs: 1_000))
+                var playback = Fixture.playback(generation: 90, positionUs: 1_000_000, monoNs: client.monotonicNowNs(),
+                                                durationUs: 200_000_000)
+                playback.version = 90
+                model.handle([.playback(playback)])
+                model.router.showNowPlaying(true, panel: panel)
+                try await Task.sleep(for: .seconds(1.5))
+                let before = Self.processorTime()
+                try await Task.sleep(for: .seconds(8))
+                let used = Self.processorTime() - before
+                print(String(format: "lyrics cost: %@, %@: %.1f %% of a processor", "\(panel)", level.rawValue, used / 8 * 100))
+                model.router.showNowPlaying(false)
+                try await Task.sleep(for: .seconds(1))
+            }
+        }
+    }
+
+    /// The processor time this process has used, in seconds.
+    private static func processorTime() -> Double {
+        var usage = rusage()
+        getrusage(RUSAGE_SELF, &usage)
+        func seconds(_ time: timeval) -> Double { Double(time.tv_sec) + Double(time.tv_usec) / 1_000_000 }
+        return seconds(usage.ru_utime) + seconds(usage.ru_stime)
+    }
+}

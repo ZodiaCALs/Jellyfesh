@@ -79,7 +79,9 @@ final class FakeCoreClient: CoreClient, @unchecked Sendable {
     private(set) var languages: [String] = []
     func setLanguage(_ tag: String) { languages.append(tag) }
 
-    func monotonicNowNs() -> UInt64 { nowNs }
+    /// Time goes on as it does, for what is measured while music plays; else it stands at `nowNs`.
+    var timeGoesOn = false
+    func monotonicNowNs() -> UInt64 { timeGoesOn ? DispatchTime.now().uptimeNanoseconds : nowNs }
     func isProxyAddress(_ address: String) -> Bool { address.contains("://") || address.contains(":") }
     func equalizerPresets() -> [EqualizerPreset] { equalizerPresetsResult }
     func downloadPreview(template: String) -> String { "Preview/\(template)" }
