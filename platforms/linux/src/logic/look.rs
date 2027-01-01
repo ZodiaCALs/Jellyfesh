@@ -599,8 +599,7 @@ mod tests {
         assert!(css.contains("window.phone .eq-label { font-size: 11px; }"));
         let sheet = include_str!("../../data/css/style.css");
         let sized = text_sizes(sheet, 1.2);
-        assert!(sized.contains(".lyrics-40 .lyric-text { font-size: 48px; }"));
-        assert!(sized.contains(".lyrics-aux-18 .lyric-translation { font-size: 21.6px; }"));
+        assert!(sized.contains(".scale-end {\n  font-size: 14.4px;"));
         let texts = text_css(&look);
         assert!(
             texts.contains("window, popover, tooltip { font-size: 1.2rem; }"),
