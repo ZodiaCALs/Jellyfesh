@@ -4,10 +4,11 @@
   // panel 68 px wide, where the names are tooltips. The app's mark, the places in their groups, and at
   // the foot Open Files… and Settings. A panel of Mist glass (Misty 1.2: it carries text), r-2xl, 12 px
   // from the window's edges. In a low window its rows and circles get lower, down to 36 px, before the
-  // panel scrolls.
+  // panel scrolls. The mark of the place shown glides to the next one chosen.
   import { useApp } from '../lib/app';
   import { t } from '../lib/i18n/index.svelte';
   import { placeGroups, SETTINGS } from '../lib/places';
+  import { glides } from '../lib/tracks';
   import Icon from './Icon.svelte';
 
   let { rail = false, onopenfiles }: { rail?: boolean; onopenfiles: () => void } = $props();
@@ -17,17 +18,17 @@
 
 {#snippet entry(name: string, icon: string, current: boolean, act: () => void, foot = false)}
   {#if rail}
-    <button class="icon-button" class:foot aria-label={name} title={name} aria-current={current ? 'page' : undefined} onclick={act}>
+    <button class="icon-button" class:foot class:marked={current} aria-label={name} title={name} aria-current={current ? 'page' : undefined} onclick={act}>
       <Icon name={icon} />
     </button>
   {:else}
-    <button class="nav-item" class:on={current} class:foot aria-current={current ? 'page' : undefined} onclick={act}>
+    <button class="nav-item" class:marked={current} class:foot aria-current={current ? 'page' : undefined} onclick={act}>
       <Icon name={icon} />{name}
     </button>
   {/if}
 {/snippet}
 
-<nav class="sidebar glass-mist" class:rail aria-label={t('Library sections')}>
+<nav class="sidebar glass-mist marks" class:rail aria-label={t('Library sections')} use:glides={nav.place}>
   <div class="brand">
     <img src="./icons/icon.svg" alt="" width="32" height="32" />
     {#if !rail}<span>Jellyfesh</span>{/if}
@@ -76,6 +77,7 @@
     border-radius: 9px;
   }
   .nav-item {
+    position: relative;
     display: flex;
     flex: 0 1 42px;
     align-items: center;
@@ -92,12 +94,11 @@
     text-align: start;
     cursor: pointer;
   }
-  .nav-item:hover {
+  .nav-item:hover:not(.marked) {
     background: var(--jf-fill-hover);
     color: var(--jf-ink-90);
   }
-  .nav-item.on {
-    background: var(--jf-accent-soft);
+  .nav-item.marked {
     color: var(--jf-accent-text);
     font-weight: 600;
   }

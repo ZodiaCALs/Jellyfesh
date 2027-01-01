@@ -25,6 +25,7 @@ use jf_core::{LineKind, LyricsBar, LyricsSnapshot};
 use crate::logic::lyrics::{aux_lines, shown_text};
 use crate::logic::lyricsbar;
 use crate::logic::schedule::cursor_ms;
+use crate::logic::words::{self, Effects, Light};
 use crate::ui::clock::frame_time_to_core_ns;
 use crate::ui::i18n::tr;
 use crate::ui::state::{Change, app, try_app};
@@ -217,9 +218,8 @@ impl LyricsBarView {
             widget.set_edge_fade(matches!(self.mode, Mode::Line | Mode::Mini));
             widget.set_centred(!matches!(self.mode, Mode::Line | Mode::Mini));
             widget.add_css_class("lyrics-bar-text");
-            if line.words.is_empty() {
-                // A line without word timing shows whole, in the sung colour.
-                widget.add_css_class("sung");
+            if let Some(timeline) = lyrics.timeline.as_ref().filter(|_| !line.words.is_empty()) {
+                widget.set_times(words::times(timeline, index));
             }
             let reads_left = widget.is_rtl();
             if let Some(old) = self.line.borrow_mut().take() {
@@ -258,44 +258,51 @@ impl LyricsBarView {
             self.content.add_css_class("resting");
         }
         self.show();
-        let sweeping = self.apply_sweep(&now);
-        if sweeping && running {
+        if self.sing(&now, pos_us) && running {
             self.start_tick();
         } else {
             self.stop_tick();
         }
     }
 
-    /// Draws the words' progress; true while a word is being sung.
-    fn apply_sweep(&self, now: &LyricsBar) -> bool {
-        let line = self.line.borrow();
-        let Some(widget) = line.as_ref() else {
+    /// Draws the line's words as they are at `pos_us`; true while every frame is to be
+    /// drawn.
+    fn sing(&self, now: &LyricsBar, pos_us: i64) -> bool {
+        let (line, shown) = (self.line.borrow(), self.shown.borrow());
+        let (Some(widget), Some(shown), Some(a)) = (line.as_ref(), shown.as_ref(), try_app()) else {
             return false;
         };
+        let (gradual, effects) = {
+            let settings = a.settings.borrow();
+            let effects = Effects::of(&settings, style::movement());
+            (settings.lyrics_gradual, effects)
+        };
         // Gradual Change softens the words' edge here too (ADR-0051 §4).
-        widget.set_soft_edge(try_app().is_some_and(|a| a.settings.borrow().lyrics_gradual));
+        widget.set_soft_edge(gradual);
+        // A line without its words' times shows whole, in the sung colour, and so
+        // does every line where the words do not light by themselves.
+        let whole = now.words.is_empty() || effects.light == Light::Line;
+        if whole {
+            widget.add_css_class("sung");
+        } else {
+            widget.remove_css_class("sung");
+        }
+        let cursor = shown
+            .lyrics
+            .timeline
+            .as_ref()
+            .map(|t| t.cursor(cursor_ms(pos_us)));
+        let Some(cursor) = cursor.filter(|_| now.current && !whole) else {
+            widget.end_sweep(0);
+            return false;
+        };
         // Desktop Lyrics draws light ink over the desktop, whatever the
         // appearance.
         let sung = match self.mode {
             Mode::Line | Mode::Cover | Mode::Mini => style::lyrics_sung(),
             Mode::WithNext => style::lyrics_sung_on_dark(),
         };
-        if !now.current {
-            widget.set_sweep(None, &sung);
-            return false;
-        }
-        if !style::allowed().moves() {
-            // With reduced motion a word lights whole as it starts.
-            let lit: Vec<f32> = now
-                .words
-                .iter()
-                .map(|w| if *w > 0.0 { 1.0 } else { 0.0 })
-                .collect();
-            widget.set_sweep(lyricsbar::sweep(&lit), &sung);
-            return false;
-        }
-        widget.set_sweep(lyricsbar::sweep(&now.words), &sung);
-        lyricsbar::sweeping(now)
+        widget.sing(effects, &cursor, shown.line, pos_us as f64 / 1_000.0, &sung)
     }
 
     fn show(&self) {
@@ -339,7 +346,7 @@ impl LyricsBarView {
                 .borrow()
                 .as_ref()
                 .and_then(|s| Self::line_at(&s.lyrics, pos).filter(|now| now.line == Some(s.line)));
-            if !now.is_some_and(|now| view.apply_sweep(&now)) {
+            if !now.is_some_and(|now| view.sing(&now, pos)) {
                 // The word ended or the line moved on: the scheduler takes
                 // over until the next change.
                 view.tick.borrow_mut().take();

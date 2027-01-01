@@ -2685,6 +2685,20 @@ impl Source {
         })
     }
 
+    /// From now on what this source and the host say comes in `language`, a BCP 47 tag, where there are words
+    /// for it (plugin API 1.8): why a song does not play, [`Source::say`], and the steps of a sign-in
+    /// ([`SignIn::speak`]). `messages` is the package's (`PackageInfo.messages`).
+    pub fn speak(&mut self, messages: &str, language: &str) -> Result<(), JsError> {
+        self.inner.voice = sources::voice(&parse(messages, "messages")?, language);
+        Ok(())
+    }
+
+    /// What the source or the host said, in the person's language, or as it is: for the text of an error,
+    /// which stays English so that it can be told from others.
+    pub fn say(&self, text: &str) -> String {
+        self.inner.voice.say(text)
+    }
+
     /// Whether the allowlist covers `url`.
     pub fn allows(&self, url: &str) -> bool {
         self.inner.allows(url)
@@ -2811,6 +2825,13 @@ impl SignIn {
         Ok(SignIn {
             inner: sources::SignIn::new(kind, flow_id.to_owned(), allowlist, code_links),
         })
+    }
+
+    /// Its steps come in the voice of `source` ([`Source::speak`]).
+    pub fn speak(self, source: &Source) -> SignIn {
+        SignIn {
+            inner: self.inner.with_voice(source.inner.voice.clone()),
+        }
     }
 
     pub fn start(&mut self) -> String {

@@ -35,22 +35,32 @@ export function focusPage() {
   window.focus();
 }
 
-/** Copies the page's style sheets (links and style elements) into `to`, replacing earlier copies. */
-function copyStyles(from: Document, to: Document) {
-  for (const old of to.head.querySelectorAll('[data-jf-copied]')) old.remove();
-  for (const element of from.head.querySelectorAll<HTMLLinkElement | HTMLStyleElement>('link[rel="stylesheet"], style')) {
-    let copy: HTMLElement;
-    if (element instanceof HTMLLinkElement) {
-      const link = to.createElement('link');
-      link.rel = 'stylesheet';
-      link.href = element.href;
-      copy = link;
-    } else {
-      copy = to.createElement('style');
-      copy.textContent = element.textContent;
+/** The page's style sheets, and what a window has for each. */
+type Copies = Map<HTMLLinkElement | HTMLStyleElement, HTMLElement>;
+
+/**
+ * Keeps copies of the page's style sheets (links and style elements) in a window, in their order, after `own`, what it
+ * has itself. One that is there stays, and a style element only gets its new words (the theme's, with every song): a
+ * link put in anew would leave the window without its styles until it has loaded.
+ */
+function copyStyles(copies: Copies, own: HTMLElement) {
+  const sheets = [...document.head.querySelectorAll<HTMLLinkElement | HTMLStyleElement>('link[rel="stylesheet"], style')];
+  for (const [sheet, copy] of copies) {
+    if (sheets.includes(sheet)) continue;
+    copy.remove();
+    copies.delete(sheet);
+  }
+  let last = own;
+  for (const sheet of sheets) {
+    let copy = copies.get(sheet);
+    if (!copy) {
+      copy = own.ownerDocument.createElement(sheet.localName);
+      if (sheet instanceof HTMLLinkElement) Object.assign(copy, { rel: 'stylesheet', href: sheet.href });
+      copies.set(sheet, copy);
+      last.after(copy);
     }
-    copy.dataset.jfCopied = '';
-    to.head.append(copy);
+    if (sheet instanceof HTMLStyleElement && copy.textContent !== sheet.textContent) copy.textContent = sheet.textContent;
+    last = copy;
   }
 }
 
@@ -85,10 +95,11 @@ export async function openPip(width: number, height: number, onclose: (win: Wind
     'html,body{height:100%;margin:0;overflow:hidden}' +
     'body{background:var(--jf-cloud,Canvas);color:var(--jf-ink-90,CanvasText);font-family:var(--jf-font-sans,system-ui,sans-serif)}';
   doc.head.append(base);
-  copyStyles(document, doc);
+  const copies: Copies = new Map();
+  copyStyles(copies, base);
   copyRoot(document, doc);
   // The theme rewrites its style element; settings change the root's attributes.
-  const styles = new MutationObserver(() => copyStyles(document, doc));
+  const styles = new MutationObserver(() => copyStyles(copies, base));
   styles.observe(document.head, { childList: true, subtree: true, characterData: true });
   const root = new MutationObserver(() => copyRoot(document, doc));
   root.observe(document.documentElement, { attributes: true });

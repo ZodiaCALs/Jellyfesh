@@ -61,8 +61,7 @@
   const lyrics = $derived.by(() => {
     const state = player.lyrics;
     if (state.status !== 'ready') return state.status === 'loading' ? t('Loading…') : t('None found');
-    const timing = state.lyrics.doc.timing;
-    return timing === 'word' ? t('Word by word') : timing === 'line' ? t('Line by line') : t('Unsynced');
+    return state.timing === 'word' ? t('Word by word') : state.timing === 'line' ? t('Line by line') : t('Unsynced');
   });
 </script>
 

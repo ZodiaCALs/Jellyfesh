@@ -9,7 +9,7 @@
 // With JF_SHOTS=<folder>, it saves screenshots of each there.
 
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { keepLooks, NEWCOMER, nav, openAlbum, openApp, PASSWORD, signInSubsonic, snapshot, sourceCard, USER, waitPlaying } from './helpers';
+import { keepLooks, nav, NEWCOMER, openAlbum, openApp, PASSWORD, settled, SHOWN, signInSubsonic, snapshot, sourceCard, USER, waitPlaying } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -464,8 +464,9 @@ async function accountMenu(): Promise<string[]> {
 
 test('a source keeps several accounts: Add Account…, switching and signing out (ADR-0029 §1)', async () => {
   await openSourcePage();
-  await expect(page.getByText(`Signed in as ${USER}`)).toBeVisible();
+  await expect(page.locator(SHOWN).getByText(`Signed in as ${USER}`)).toBeVisible();
   // Accounts sits with Browse at the header's end, not on its own between them and the title.
+  await settled(page);
   const menuBox = (await page.getByRole('button', { name: 'Accounts' }).boundingBox())!;
   const browseBox = (await page.getByRole('button', { name: 'Browse', exact: true }).boundingBox())!;
   expect(browseBox.x - (menuBox.x + menuBox.width)).toBeGreaterThanOrEqual(0);
@@ -482,7 +483,7 @@ test('a source keeps several accounts: Add Account…, switching and signing out
   await page.getByRole('menu').getByRole('menuitem', { name: 'Add Account…' }).click();
   await signInAs(NEWCOMER);
   // The new account is active: its (empty) likes show, the first one's are kept.
-  await expect(page.getByText(`Signed in as ${NEWCOMER}`)).toBeVisible();
+  await expect(page.locator(SHOWN).getByText(`Signed in as ${NEWCOMER}`)).toBeVisible();
   expect(await accountMenu()).toEqual([USER, `${NEWCOMER} ✓`, 'Add Account…', 'Sign Out']);
   await page.keyboard.press('Escape');
   await nav(page, 'Favourites').click();
@@ -493,7 +494,7 @@ test('a source keeps several accounts: Add Account…, switching and signing out
   await openSourcePage();
   await page.getByRole('button', { name: 'Accounts' }).click();
   await page.getByRole('menu').getByRole('menuitemcheckbox', { name: USER }).click();
-  await expect(page.getByText(`Signed in as ${USER}`)).toBeVisible();
+  await expect(page.locator(SHOWN).getByText(`Signed in as ${USER}`)).toBeVisible();
   await nav(page, 'Favourites').click();
   const songs = page.getByRole('region', { name: 'Subsonic' }).getByRole('group', { name: 'Songs' });
   await expect(songs.getByRole('button', { name: 'Play Still Water', exact: true })).toBeVisible();

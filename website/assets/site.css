@@ -251,6 +251,8 @@ footer img { height: 12px; width: auto; opacity: 0.7; }
 }
 .glow.tinted { opacity: 1; }
 
+.sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
 /* Words of the home page. */
 .home section h2.title { font-size: clamp(32px, 5vw, 56px); line-height: 1.06; letter-spacing: -0.028em; font-weight: 700; margin: 0 0 14px; text-wrap: balance; }
 .home .subtitle { font-size: clamp(24px, 3vw, 34px); line-height: 1.12; letter-spacing: -0.02em; font-weight: 700; margin: 0 0 12px; }
@@ -268,9 +270,9 @@ footer img { height: 12px; width: auto; opacity: 0.7; }
 .home .note, .home .more, .feature > .wrap, .get > .wrap { position: relative; z-index: 1; }
 .home .more { margin: 24px 0 0; font-weight: 600; }
 
-/* New in this version: the opening animation beside what else is new. Its drawing, its times and its curves
-   are the apps' (design/tokens.json, `opening`; platforms/web/src/opening/page.ts): Ice in light and Steel
-   in dark, as the app icon's Automatic. */
+/* New in this version: the lyrics as the apps draw them (ADR-0059; docs/ui.md, "Lyrics Look"), with three of their
+   controls, beside what else is new. effects.js sings them: words fill and rise by 6 % of their size, a long note
+   swells letter by letter, and the lines glide up, each 40 ms after the one above it. */
 .news { position: relative; padding: 88px 0 72px; }
 .news .head { max-width: 760px; margin-bottom: 32px; }
 /* Two sentences, a line each. */
@@ -281,6 +283,70 @@ footer img { height: 12px; width: auto; opacity: 0.7; }
 .news .card .mark { flex: none; margin: 0; }
 .news .card h3 { margin-top: 6px; }
 .news .mark svg, .prelude .again svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.sing { display: grid; grid-template-rows: minmax(360px, 1fr) auto; overflow: hidden; border: 1px solid var(--glass-edge); border-radius: 24px; background: var(--glass); box-shadow: var(--shadow); }
+.sing .stage {
+  --lit: #ffffff; --unsung: rgba(247, 248, 252, 0.5); --scale: 1;
+  position: relative; overflow: hidden;
+  background:
+    radial-gradient(80% 70% at 12% 0%, rgba(88, 74, 168, 0.75), transparent 70%),
+    radial-gradient(70% 80% at 100% 100%, rgba(18, 108, 128, 0.7), transparent 70%), #0c0f16;
+}
+.sing .lines { display: flex; flex-direction: column; gap: 18px; padding: 32px 28px 64px; }
+.sing .line { margin: 0; font-size: calc(clamp(24px, 2.5vw, 32px) * var(--scale)); line-height: 1.18; font-weight: 700; letter-spacing: -0.02em; color: var(--lit); overflow-wrap: break-word; }
+.sing .hold-it { position: absolute; right: 14px; bottom: 14px; z-index: 1; display: none; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.14); color: #fff; cursor: pointer; }
+.sing .hold-it:hover { background: rgba(255, 255, 255, 0.24); }
+.sing .hold-it svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sing .hold-it .play, .sing.held .hold-it .pause { display: none; }
+.sing.held .hold-it .play { display: block; }
+.sing .sample { position: absolute; left: 20px; right: 72px; bottom: 20px; z-index: 1; margin: 0; color: rgba(247, 248, 252, 0.62); }
+.sing .look { display: none; gap: 14px 24px; padding: 18px 20px 20px; }
+.fx .sing .look { display: grid; }
+/* Nothing moves with Reduce Motion, whatever is chosen. */
+.sing:not(.sings) .levels { display: none; }
+.sing fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.sing legend, .sing .size > span { padding: 0; font-size: 15px; font-weight: 600; color: var(--ink-90); }
+.sing legend { margin-bottom: 8px; }
+.sing .segments { display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--line); }
+.sing .segments label { position: relative; flex: 1; min-width: 0; }
+.sing .segments span { display: grid; place-items: center; min-height: 38px; padding: 0 10px; border-radius: 999px; font-size: 15px; font-weight: 600; color: var(--ink-70); cursor: pointer; text-align: center; }
+.sing .segments input:checked + span { background: var(--cloud); color: var(--ink-90); box-shadow: 0 1px 3px rgba(10, 20, 40, 0.16); }
+.sing input[type="radio"] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.sing input[type="radio"]:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sing .size { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; }
+.sing .size output { font-size: 15px; color: var(--ink-50); font-variant-numeric: tabular-nums; }
+.sing .size input { grid-column: 1 / -1; width: 100%; height: 32px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.sing .dots { display: flex; gap: 2px; margin-left: -9px; }
+.sing .dots label { position: relative; display: grid; place-items: center; width: 44px; height: 44px; }
+.sing .dot { width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--ink-50); background: #fff; }
+.sing input[value="#ff5a5f"] + .dot { background: #ff5a5f; }
+.sing input[value="#ffd60a"] + .dot { background: #ffd60a; }
+.sing input[value="#64d2ff"] + .dot { background: #64d2ff; }
+.sing input[value="#bf5af2"] + .dot { background: #bf5af2; }
+.sing input:checked + .dot { outline: 2px solid var(--ink-90); outline-offset: 3px; }
+
+/* While it sings (.sings, effects.js): the lines stand one over the other, the current one 30 % down. */
+.sing.sings .hold-it { display: grid; }
+.sing.sings .lines { position: absolute; inset: 0; padding: 0; -webkit-mask-image: linear-gradient(transparent, #000 16%, #000 calc(100% - 130px), transparent calc(100% - 56px)); mask-image: linear-gradient(transparent, #000 16%, #000 calc(100% - 130px), transparent calc(100% - 56px)); transition: opacity 300ms ease; }
+.sing.sings .lines.gone { opacity: 0; }
+.sing.sings .line { position: absolute; top: 0; left: 28px; right: 28px; transform: translate3d(0, var(--y, 0), 0); opacity: 0.72; transition: transform var(--glide-ms, 340ms) var(--glide, var(--ease-fluid)) var(--wait, 0ms), opacity 600ms linear; }
+.sing.sings .line.past { opacity: 0.5; }
+.sing.sings .line.now { opacity: 1; }
+.sing[data-level="calm"] .line { transition: transform var(--dur-3) var(--ease-fluid), opacity 600ms linear; }
+.sing[data-level="off"] .line, .sing .lines.set .line, .sing .lines.set .w { transition: none; }
+.sing .w, .sing .l { display: inline-block; }
+/* The room above and below only lets tall letters keep their tips. */
+.sing.sings .w:not(.long), .sing.sings .l {
+  --g: var(--f, 0);
+  margin-block: -0.15em; padding-block: 0.15em; color: transparent; -webkit-background-clip: text; background-clip: text;
+  background-image: linear-gradient(90deg, var(--lit) calc(var(--g) * (100% + 0.5em) - 0.5em), var(--unsung) calc(var(--g) * (100% + 0.5em)));
+}
+.sing.sings .l { --g: clamp(0, calc(var(--f, 0) * var(--n) - var(--i)), 1); transform-origin: 50% 80%; }
+.sing.sings .w { transition: transform max(300ms, var(--len)) var(--ease-fluid); }
+.sing[data-level="lively"] .now .w.up { transform: translateY(-0.06em); }
+.sing[data-level="lively"] .now .long.up .l { animation: sing-swell var(--each) cubic-bezier(0.37, 0, 0.63, 1) var(--at) both; }
+.sing.held .l { animation-play-state: paused; }
+@keyframes sing-swell { 50% { scale: 1.08; } }
+
 .prelude {
   --tile-top: #e7f9fd; --tile-bottom: #a4dcea; --shine: #ffffff99;
   --line-top: #0058a3; --line-bottom: #032e84; --name-1: #007bc4; --name-2: #0a2a81;
@@ -527,7 +593,8 @@ footer img { height: 12px; width: auto; opacity: 0.7; }
 
 @media (max-width: 899px) {
   .news .cols { grid-template-columns: minmax(0, 1fr); }
-  .prelude { min-height: 320px; }
+  .prelude { min-height: 320px; width: 100%; }
+  .sing { grid-template-rows: 320px auto; }
   .tour .cols, .feature .row { display: block; }
   .tour .hold { display: none; }
   .tour .step { min-height: 0; padding: 28px 0; }
@@ -571,12 +638,15 @@ footer img { height: 12px; width: auto; opacity: 0.7; }
 @media (prefers-reduced-transparency: reduce) {
   .top { background: var(--field); -webkit-backdrop-filter: none; backdrop-filter: none; }
   .cta { background: #141a23; -webkit-backdrop-filter: none; backdrop-filter: none; }
-  .card, .prelude, .tile, .every .platforms li { background: var(--cloud); }
+  .card, .prelude, .sing, .tile, .every .platforms li { background: var(--cloud); }
 }
 @media (prefers-contrast: more) {
-  .card, .prelude, .tile, .every .platforms li { background: var(--cloud); border-color: var(--ink-50); }
+  .card, .prelude, .sing, .tile, .every .platforms li { background: var(--cloud); border-color: var(--ink-50); }
 }
 @media (forced-colors: active) {
   .glow { display: none; }
   .fx .lyric .w { background: none; color: CanvasText; }
+  .sing .stage { background: Canvas; }
+  .sing .line, .sing.sings .w, .sing.sings .l { background: none; color: CanvasText; }
+  .sing .dot, .sing .segments input:checked + span { forced-color-adjust: none; }
 }

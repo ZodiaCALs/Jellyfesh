@@ -14,13 +14,14 @@ use jf_core::{Command, CommandId, PlaylistImportUpdate};
 
 use crate::ui::i18n::{tr, trf};
 use crate::ui::state::app;
+use crate::ui::widgets::progress::Progress;
 use crate::ui::window;
 
 pub struct ImportSheet {
     request: CommandId,
     dialog: adw::Dialog,
     line: gtk::Label,
-    bar: gtk::ProgressBar,
+    bar: Progress,
     cancel: gtk::Button,
     missing_title: gtk::Label,
     missing: gtk::Box,
@@ -46,9 +47,9 @@ impl ImportSheet {
         let line = gtk::Label::builder().xalign(0.0).wrap(true).build();
         line.add_css_class("import-line");
         body.append(&line);
-        let bar = gtk::ProgressBar::new();
-        bar.add_css_class("import-progress");
-        body.append(&bar);
+        let bar = Progress::new();
+        bar.bar.add_css_class("import-progress");
+        body.append(&bar.bar);
         let missing_title = gtk::Label::builder()
             .label(tr("Not Found"))
             .xalign(0.0)
@@ -120,7 +121,7 @@ impl ImportSheet {
             }
         });
         let parent = app().window.borrow().upgrade();
-        sheet.dialog.present(parent.as_ref());
+        crate::ui::popups::present(&sheet.dialog, parent.as_ref());
         sheet
     }
 
@@ -146,8 +147,7 @@ impl ImportSheet {
                 "Finding Songs… {done} of {total}",
                 &[("done", &u.done.to_string()), ("total", &u.total.to_string())],
             ));
-            self.bar
-                .set_fraction(f64::from(u.done) / f64::from(u.total.max(1)));
+            self.bar.set(f64::from(u.done) / f64::from(u.total.max(1)));
             return;
         }
         self.finished.set(true);
@@ -157,7 +157,7 @@ impl ImportSheet {
             &[("found", &u.found.to_string()), ("total", &u.total.to_string())],
         ));
         self.line.add_css_class("import-result");
-        self.bar.set_visible(false);
+        self.bar.bar.set_visible(false);
         self.cancel.set_visible(false);
         self.done.set_visible(true);
         for song in &u.missing {

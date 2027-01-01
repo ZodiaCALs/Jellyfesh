@@ -148,9 +148,49 @@ pub fn glass(gtk_minor: u32, high_contrast: bool, reduce_effects: bool, animatio
     }
 }
 
+/// The layers of a shadow token (`elevation.shadow-2`) as the stylesheets draw
+/// them, for what draws one itself: the colour's name, the share of it, and how far
+/// it falls to the side and down, its blur and its spread.
+pub fn shadow(path: &str, dark: bool) -> Vec<(String, f32, [f64; 4])> {
+    use jf_tokens::elevation::{SHADOW_1, SHADOW_2, SHADOW_3};
+    let token = match path {
+        "elevation.shadow-1" => &SHADOW_1,
+        "elevation.shadow-3" => &SHADOW_3,
+        _ => &SHADOW_2,
+    };
+    let layers = if dark { token.dark } else { token.light };
+    layers
+        .iter()
+        .enumerate()
+        .map(|(i, layer)| {
+            let own = [layer.x, layer.y, layer.blur, layer.spread].map(f64::from);
+            match crate::logic::tokens_css::drawn(path, i) {
+                Some([drop, blur, spread, share]) => {
+                    (layer.color.to_owned(), share as f32, [0.0, drop, blur, spread])
+                }
+                None => (layer.color.to_owned(), 1.0, own),
+            }
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_shadow_drawn_by_hand_is_the_stylesheets() {
+        let light = shadow("elevation.shadow-2", false);
+        assert_eq!(light.len(), 2);
+        assert_eq!(
+            light[0],
+            ("elevation.shadow-2.0".into(), 1.0, [0.0, 2.0, 6.0, 0.0])
+        );
+        assert_eq!(light[1].2, [0.0, 22.0, 48.0, -24.0]);
+        // The one GTK draws wrongly has the stylesheets' numbers.
+        let large = shadow("elevation.shadow-3", true);
+        assert_eq!((large[1].1, large[1].2), (0.5, [0.0, 26.0, 36.0, -6.0]));
+    }
 
     #[test]
     fn shadows_are_black_where_gtk_would_make_them_glow() {

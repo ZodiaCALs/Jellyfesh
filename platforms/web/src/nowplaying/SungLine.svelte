@@ -19,7 +19,7 @@
 </script>
 
 {#if clock.line}
-  <p class="sung"><LyricsBarLine {clock} reduced={app.theme.reducedMotion} /></p>
+  <p class="sung"><LyricsBarLine {clock} /></p>
 {/if}
 
 <style>
@@ -28,7 +28,6 @@
     max-width: 100%;
     text-align: center;
     font-size: calc(24px * var(--jf-text-scale, 1));
-    font-weight: var(--jf-lyrics-line-weight, 700);
     letter-spacing: -0.01em;
   }
 </style>

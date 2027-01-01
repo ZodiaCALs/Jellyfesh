@@ -15,6 +15,8 @@
 
 use jf_core::Place;
 
+use crate::logic::motion::Side;
+
 /// The widest window (px) with the phone layout; from one pixel more the
 /// sidebar panel shows (the web's `max-width: 760px`).
 pub const PHONE_MAX_WIDTH: u32 = 760;
@@ -267,6 +269,40 @@ pub fn tabs(places: &[Place]) -> Vec<Tab> {
     out
 }
 
+/// How a place's page comes in the place of another's (docs/ui.md, "Movement").
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Turn {
+    /// From where the place is in the list of places, or in the bar.
+    Place(Side),
+    /// Two of the library's places on a phone: sections of one panel, whose tabs
+    /// stand side by side.
+    Section(Side),
+    /// The same place, whose own page was under another.
+    Back,
+}
+
+/// How the page of `to` comes in the place of one of `from`.
+pub fn turn(places: &[Place], phone: bool, from: Section, to: Section) -> Turn {
+    if from == to {
+        return Turn::Back;
+    }
+    if phone && from.in_library_tab() && to.in_library_tab() {
+        let at = |section| LIBRARY_SWITCHER.iter().position(|s| *s == section);
+        return Turn::Section(Side::of(at(from).unwrap_or(0), at(to).unwrap_or(0)));
+    }
+    let at = |section: Section| {
+        if phone {
+            let tab = tab_of(section);
+            tabs(places).iter().position(|t| *t == tab)
+        } else {
+            sidebar(places).iter().position(|(s, _)| *s == section)
+        }
+        // Settings, at the foot, and a place that the look leaves out.
+        .unwrap_or(usize::MAX)
+    };
+    Turn::Place(Side::of(at(from), at(to)))
+}
+
 /// Settings' sections, in every app's order (docs/ui.md, "Settings").
 pub const SETTINGS_SECTIONS: [&str; 7] = [
     "appearance",
@@ -323,6 +359,31 @@ mod tests {
         assert_eq!(
             top_bar(&[Place::Songs, Place::Search]),
             [Section::ForYou, Section::Songs, Section::Downloads]
+        );
+    }
+
+    #[test]
+    fn a_page_comes_from_where_its_place_is() {
+        use Side::{After, Before};
+        let wide = |from, to| turn(&LUMINOUS, false, from, to);
+        assert_eq!(wide(Section::Home, Section::Songs), Turn::Place(After));
+        assert_eq!(wide(Section::Songs, Section::Albums), Turn::Place(Before));
+        assert_eq!(wide(Section::Home, Section::ForYou), Turn::Place(After));
+        // Settings is at the foot, below all of them.
+        assert_eq!(wide(Section::Sources, Section::Settings), Turn::Place(After));
+        assert_eq!(wide(Section::Settings, Section::Home), Turn::Place(Before));
+        assert_eq!(wide(Section::Albums, Section::Albums), Turn::Back);
+        // On a phone the tabs say where; the library's places are its sections.
+        let phone = |from, to| turn(&LUMINOUS, true, from, to);
+        assert_eq!(phone(Section::Home, Section::Songs), Turn::Place(After));
+        assert_eq!(phone(Section::Search, Section::Songs), Turn::Place(Before));
+        assert_eq!(phone(Section::Albums, Section::Songs), Turn::Section(After));
+        assert_eq!(phone(Section::Downloads, Section::Songs), Turn::Section(Before));
+        // The look may put them in another order.
+        let other = [Place::Songs, Place::Home];
+        assert_eq!(
+            turn(&other, false, Section::Home, Section::Songs),
+            Turn::Place(Before)
         );
     }
 

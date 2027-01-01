@@ -51,9 +51,26 @@ fn dark_now() -> bool {
 mod dot {
     use super::*;
 
+    /// What a dot shows.
+    #[derive(Debug, Clone, Copy, PartialEq)]
+    pub enum Shows {
+        /// The accent of a hue.
+        Accent(f32),
+        /// `0xRRGGBB`.
+        Colour(u32),
+        /// That there is any colour to choose.
+        Any,
+    }
+
+    impl Default for Shows {
+        fn default() -> Self {
+            Shows::Accent(0.0)
+        }
+    }
+
     #[derive(Debug, Default)]
     pub struct ColorDot {
-        pub hue: Cell<f32>,
+        pub shows: Cell<Shows>,
         pub size: Cell<i32>,
     }
 
@@ -87,14 +104,42 @@ mod dot {
             let (width, height) = (w.width() as f32, w.height() as f32);
             let side = width.min(height);
             let rect = graphene::Rect::new((width - side) / 2.0, (height - side) / 2.0, side, side);
-            let color = color_at("accent.accent", self.hue.get(), dark_now()).unwrap_or([0, 0, 0, 255]);
-            fill(snapshot, rect, side / 2.0, &rgba(color));
+            let color = match self.shows.get() {
+                Shows::Accent(hue) => {
+                    rgba(color_at("accent.accent", hue, dark_now()).unwrap_or([0, 0, 0, 255]))
+                }
+                Shows::Colour(rgb) => rgb_colour(rgb),
+                Shows::Any => {
+                    // Round the colours the lyrics have swatches for.
+                    let round = [
+                        0xFF_5A_5F, 0xFF_D6_0A, 0x30_D1_58, 0x64_D2_FF, 0xBF_5A_F2, 0xFF_5A_5F,
+                    ];
+                    let last = (round.len() - 1) as f32;
+                    let stops: Vec<gsk::ColorStop> = round
+                        .into_iter()
+                        .enumerate()
+                        .map(|(i, rgb)| gsk::ColorStop::new(i as f32 / last, rgb_colour(rgb)))
+                        .collect();
+                    snapshot.push_rounded_clip(&rounded(rect, side / 2.0));
+                    let middle = graphene::Point::new(width / 2.0, height / 2.0);
+                    snapshot.append_conic_gradient(&rect, &middle, 0.0, &stops);
+                    snapshot.pop();
+                    return;
+                }
+            };
+            fill(snapshot, rect, side / 2.0, &color);
         }
     }
 }
 
+/// `0xRRGGBB` as GTK has a colour.
+fn rgb_colour(rgb: u32) -> gdk::RGBA {
+    let [_, r, g, b] = rgb.to_be_bytes();
+    rgba([r, g, b, 255])
+}
+
 glib::wrapper! {
-    /// A round dot in the accent colour of a hue.
+    /// A round dot in the accent colour of a hue, or in any colour.
     pub struct ColorDot(ObjectSubclass<dot::ColorDot>)
         @extends gtk::Widget,
         @implements gtk::Accessible, gtk::Buildable, gtk::ConstraintTarget;
@@ -102,16 +147,34 @@ glib::wrapper! {
 
 impl ColorDot {
     pub fn new(hue: f32, size: i32) -> ColorDot {
+        ColorDot::showing(dot::Shows::Accent(hue), size)
+    }
+
+    /// A dot in `rgb`, or in every colour where there is none yet.
+    pub fn of(rgb: Option<u32>, size: i32) -> ColorDot {
+        ColorDot::showing(rgb.map_or(dot::Shows::Any, dot::Shows::Colour), size)
+    }
+
+    fn showing(shows: dot::Shows, size: i32) -> ColorDot {
         let d: ColorDot = glib::Object::new();
-        d.imp().hue.set(hue);
+        d.imp().shows.set(shows);
         d.imp().size.set(size);
         d
     }
 
-    pub fn set_hue(&self, hue: f32) {
-        if self.imp().hue.replace(hue) != hue {
+    fn show(&self, shows: dot::Shows) {
+        if self.imp().shows.replace(shows) != shows {
             self.queue_draw();
         }
+    }
+
+    pub fn set_hue(&self, hue: f32) {
+        self.show(dot::Shows::Accent(hue));
+    }
+
+    /// See [`ColorDot::of`].
+    pub fn set_rgb(&self, rgb: Option<u32>) {
+        self.show(rgb.map_or(dot::Shows::Any, dot::Shows::Colour));
     }
 }
 

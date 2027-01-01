@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: jellyfesh\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-29 17:29+0000\n"
+"POT-Creation-Date: 2027-01-01 20:05+0000\n"
 "PO-Revision-Date: 2026-11-08 12:00+0000\n"
 "Last-Translator: the Jellyfesh authors\n"
 "Language-Team: Chinese (traditional)\n"
@@ -35,12 +35,12 @@ msgstr "結束"
 msgid "Jellyfesh icon"
 msgstr "Jellyfesh 圖示"
 
-#: src/ui/about.rs:165 src/ui/extensions.rs:631 src/ui/sources_ui.rs:281
+#: src/ui/about.rs:165 src/ui/extensions.rs:542 src/ui/sources_ui.rs:282
 #, no-c-format
 msgid "Version {version}"
 msgstr "版本 {version}"
 
-#: src/ui/about.rs:166 src/ui/welcome.rs:74
+#: src/ui/about.rs:166 src/ui/welcome.rs:75
 #, no-c-format
 msgid "An elegant, lightweight music player."
 msgstr "優雅、輕巧的音樂播放器。"
@@ -55,7 +55,7 @@ msgstr "關於 Jellyfesh"
 msgid "Welcome Guide…"
 msgstr "歡迎指南…"
 
-#: src/ui/about.rs:231 src/ui/pluginguide.rs:40
+#: src/ui/about.rs:231 src/ui/pluginguide.rs:42
 #, no-c-format
 msgid "Plugin Guide…"
 msgstr "外掛指南…"
@@ -70,12 +70,12 @@ msgstr "網站"
 msgid "Third-Party Licences"
 msgstr "第三方授權"
 
-#: src/ui/about.rs:253 src/ui/pro.rs:153
+#: src/ui/about.rs:253 src/ui/pro.rs:152
 #, no-c-format
 msgid "Licence Agreement"
 msgstr "授權合約"
 
-#: src/ui/about.rs:254 src/ui/pro.rs:154
+#: src/ui/about.rs:254 src/ui/pro.rs:153
 #, no-c-format
 msgid "Privacy Policy"
 msgstr "隱私權政策"
@@ -118,7 +118,7 @@ msgstr "檢視版本"
 msgid "Check for Updates Automatically"
 msgstr "自動檢查更新"
 
-#: src/ui/about.rs:341 src/ui/extensions.rs:235 src/ui/pro.rs:349
+#: src/ui/about.rs:341 src/ui/extensions.rs:307 src/ui/pro.rs:371
 #, no-c-format
 msgid "Checking…"
 msgstr "正在檢查…"
@@ -127,6 +127,379 @@ msgstr "正在檢查…"
 #, no-c-format
 msgid "Jellyfesh {version} Is Available"
 msgstr "Jellyfesh {version} 現已推出"
+
+#: src/ui/account.rs:39
+#, no-c-format
+msgid "Signed in as {name} · Pro is on · checked today"
+msgstr "已登入為 {name} · Pro 已開啟 · 今天已檢查"
+
+#: src/ui/account.rs:46
+#, no-c-format
+msgid "Signed in as {name} · Pro is on · checked {date}"
+msgstr "已登入為 {name} · Pro 已開啟 · {date} 已檢查"
+
+#: src/ui/account.rs:50
+#, no-c-format
+msgid "Signed in as {name}. This account has no Pro yet."
+msgstr "已登入為 {name}。此帳號還沒有 Pro。"
+
+#: src/ui/account.rs:53
+#, no-c-format
+msgid "Checking your account…"
+msgstr "正在檢查你的帳號…"
+
+#: src/ui/account.rs:55
+#, no-c-format
+msgid "Couldn’t check your account; Pro stays on until {date}."
+msgstr "無法檢查你的帳號；Pro 將保持開啟至 {date}。"
+
+#: src/ui/account.rs:59
+#, no-c-format
+msgid ""
+"Pro is paused: connect to the internet so Jellyfesh can check your account."
+msgstr "Pro 已暫停：請連上網際網路，以便 Jellyfesh 檢查你的帳號。"
+
+#: src/ui/account.rs:62
+#, no-c-format
+msgid "Pro is paused: the Jellyfesh Pro server didn’t answer. Try again later."
+msgstr "Pro 已暫停：Jellyfesh Pro 伺服器沒有回應。請稍後再試。"
+
+#: src/ui/account.rs:65
+#, no-c-format
+msgid ""
+"Pro is paused: the server’s answer couldn’t be verified. Update Jellyfesh, "
+"then try again."
+msgstr "Pro 已暫停：無法驗證伺服器的回應。請更新 Jellyfesh，然後再試一次。"
+
+#: src/ui/account.rs:68
+#, no-c-format
+msgid "Signed in as {name}. Pro of this account ended on {date}."
+msgstr "已登入為 {name}。此帳號的 Pro 已於 {date} 結束。"
+
+#: src/ui/account.rs:72
+#, no-c-format
+msgid ""
+"This device was signed out of {name}, so Pro is off. Sign in again to use it "
+"here."
+msgstr "此裝置已從 {name} 登出，因此 Pro 已關閉。請重新登入以在此使用。"
+
+#: src/ui/account.rs:81
+#, no-c-format
+msgid "Pro of this account works until {date}."
+msgstr "此帳號的 Pro 可使用至 {date}。"
+
+#: src/ui/account.rs:90
+#, no-c-format
+msgid ""
+"This name can’t be used. Use 3 to 64 letters, numbers and . _ - @ +, without "
+"spaces."
+msgstr ""
+"不能使用這個名稱。請使用 3 至 64 個字母、文字、數字或 . _ - @ +，不含空格。"
+
+#: src/ui/account.rs:92
+#, no-c-format
+msgid "Use at least 8 characters for the password."
+msgstr "密碼至少需要 8 個字元。"
+
+#: src/ui/account.rs:93
+#, no-c-format
+msgid "That name or password isn’t right."
+msgstr "帳號名稱或密碼不正確。"
+
+#: src/ui/account.rs:94
+#, no-c-format
+msgid "This name is taken. Choose another, or sign in if it is yours."
+msgstr "這個名稱已被使用。請換一個，如果是你的帳號，請直接登入。"
+
+#: src/ui/account.rs:95
+#, no-c-format
+msgid "New accounts are made by the seller. Ask them for one."
+msgstr "新帳號由賣家建立。請向賣家索取。"
+
+#: src/ui/account.rs:96
+#, no-c-format
+msgid "To make an account, enter your Jellyfesh Pro code."
+msgstr "要建立帳號，請輸入你的 Jellyfesh Pro 啟用碼。"
+
+#: src/ui/account.rs:98
+#, no-c-format
+msgid "This code can’t be used for an account. Check it, or ask the seller."
+msgstr "此啟用碼不能用於帳號。請檢查啟用碼，或詢問賣家。"
+
+#: src/ui/account.rs:100 src/ui/pro.rs:37
+#, no-c-format
+msgid "This code belongs to another account. Sign in to that one."
+msgstr "此啟用碼屬於另一個帳號。請登入那個帳號。"
+
+#: src/ui/account.rs:102
+#, no-c-format
+msgid "This account can’t sign in now. Ask the seller."
+msgstr "此帳號現在無法登入。請詢問賣家。"
+
+#: src/ui/account.rs:106
+msgid "Too many tries. Try again in a minute."
+msgid_plural "Too many tries. Try again in {count} minutes."
+msgstr[0] "嘗試次數過多。請在 {count} 分鐘後再試。"
+
+#: src/ui/account.rs:112
+#, no-c-format
+msgid ""
+"No new accounts can be made right now. Try again later, or enter a code."
+msgstr "目前無法建立新帳號。請稍後再試，或輸入啟用碼。"
+
+#: src/ui/account.rs:113
+#, no-c-format
+msgid "Accounts aren’t set up yet. Enter a code instead."
+msgstr "帳號功能尚未設定。請改為輸入啟用碼。"
+
+#: src/ui/account.rs:114
+#, no-c-format
+msgid "Couldn’t sign in: connect to the internet and try again."
+msgstr "無法登入：請連上網際網路後再試。"
+
+#: src/ui/account.rs:116
+#, no-c-format
+msgid ""
+"Couldn’t sign in: the Jellyfesh Pro server didn’t answer. Try again later."
+msgstr "無法登入：Jellyfesh Pro 伺服器沒有回應。請稍後再試。"
+
+#: src/ui/account.rs:119
+#, no-c-format
+msgid ""
+"Couldn’t sign in: the server’s answer couldn’t be verified. Update "
+"Jellyfesh, then try again."
+msgstr "無法登入：無法驗證伺服器的回應。請更新 Jellyfesh，然後再試一次。"
+
+#: src/ui/account.rs:126
+#, no-c-format
+msgid ""
+"This account is signed in on as many devices as it allows ({count}). Choose "
+"one to sign out:"
+msgstr "此帳號登入的裝置已達上限（{count} 台）。請選擇要登出的裝置："
+
+#: src/ui/account.rs:203
+#, no-c-format
+msgid "Jellyfesh {version} · last used {time}"
+msgstr "Jellyfesh {version} · 上次使用：{time}"
+
+#: src/ui/account.rs:210
+#, no-c-format
+msgid "This Device"
+msgstr "此裝置"
+
+#: src/ui/account.rs:307
+#, no-c-format
+msgid "Sign in with the account you were given, or make one of your own."
+msgstr "用你拿到的帳號登入，或建立自己的帳號。"
+
+#: src/ui/account.rs:315
+#, no-c-format
+msgid "Account Name"
+msgstr "帳號名稱"
+
+#: src/ui/account.rs:317
+#, no-c-format
+msgid "3 to 64 letters, numbers and . _ - @ +, without spaces."
+msgstr "3 至 64 個字母、文字、數字或 . _ - @ +，不含空格。"
+
+#: src/ui/account.rs:319 src/ui/account.rs:966 src/ui/account.rs:968
+#: src/ui/proxy.rs:104
+#, no-c-format
+msgid "Password"
+msgstr "密碼"
+
+#: src/ui/account.rs:319
+#, no-c-format
+msgid "At least 8 characters."
+msgstr "至少 8 個字元。"
+
+#: src/ui/account.rs:321 src/ui/account.rs:466
+#, no-c-format
+msgid ""
+"Your Jellyfesh Pro code belongs to the account from then on. Its devices go "
+"on as before."
+msgstr "你的 Jellyfesh Pro 啟用碼此後歸此帳號所有。已在使用它的裝置照常使用。"
+
+#: src/ui/account.rs:328 src/ui/account.rs:464 src/ui/pro.rs:296
+#, no-c-format
+msgid "Code"
+msgstr "啟用碼"
+
+#: src/ui/account.rs:334
+#, no-c-format
+msgid ""
+"Signing in tells the Jellyfesh Pro server this device’s system and model and "
+"the Jellyfesh version. The server sees the IP address and the place it "
+"suggests, and keeps them with the times of the first sign-in and the last "
+"check. Your password stays on this device: only a key made from it is sent. "
+"Nothing about your music is sent."
+msgstr ""
+"登入時，Jellyfesh Pro 伺服器會收到此裝置的系統和型號以及 Jellyfesh 版本。伺服"
+"器能看到 IP 位址及其對應的大概位置，並連同首次登入和最後一次檢查的時間一起儲"
+"存。你的密碼不會離開此裝置：只會傳送由它產生的金鑰。不會傳送任何關於你的音樂"
+"的資訊。"
+
+#: src/ui/account.rs:342
+#, no-c-format
+msgid "Make an Account…"
+msgstr "建立帳號…"
+
+#: src/ui/account.rs:343
+#, no-c-format
+msgid "Enter Code Instead…"
+msgstr "改為輸入啟用碼…"
+
+#: src/ui/account.rs:344 src/ui/lyricslook.rs:825 src/ui/pages/mod.rs:155
+#: src/ui/pages/mod.rs:158 src/ui/pages/mod.rs:159 src/ui/pluginguide.rs:185
+#: src/ui/shortcuts.rs:60
+#, no-c-format
+msgid "Back"
+msgstr "返回"
+
+#: src/ui/account.rs:451 src/ui/account.rs:483
+#, no-c-format
+msgid "Make an Account"
+msgstr "建立帳號"
+
+#: src/ui/account.rs:452
+#, no-c-format
+msgid "Sign In to Jellyfesh Pro"
+msgstr "登入 Jellyfesh Pro"
+
+#: src/ui/account.rs:469
+#, no-c-format
+msgid "Code (Optional)"
+msgstr "啟用碼（選填）"
+
+#: src/ui/account.rs:471
+#, no-c-format
+msgid "Without a code, Pro turns on when the seller gives it to your account."
+msgstr "沒有啟用碼時，Pro 會在賣家為你的帳號開通後開啟。"
+
+#: src/ui/account.rs:479
+#, no-c-format
+msgid "Making the Account…"
+msgstr "正在建立帳號…"
+
+#: src/ui/account.rs:485 src/ui/prosignin.rs:142
+#, no-c-format
+msgid "Signing In…"
+msgstr "正在登入…"
+
+#: src/ui/account.rs:486 src/ui/sources_ui.rs:535 src/ui/sources_ui.rs:1153
+#, no-c-format
+msgid "Sign In"
+msgstr "登入"
+
+#: src/ui/account.rs:524
+#, no-c-format
+msgid "Sign Out and Sign In Here"
+msgstr "登出該裝置並在此登入"
+
+#: src/ui/account.rs:615 src/ui/pro.rs:396
+#, no-c-format
+msgid "Jellyfesh Pro is on."
+msgstr "Jellyfesh Pro 已開啟。"
+
+#: src/ui/account.rs:716
+#, no-c-format
+msgid "Sign Out All Others"
+msgstr "將其他裝置全部登出"
+
+#: src/ui/account.rs:721 src/ui/account.rs:730
+#, no-c-format
+msgid "Change Password"
+msgstr "更改密碼"
+
+#: src/ui/account.rs:724
+#, no-c-format
+msgid "Current Password"
+msgstr "目前的密碼"
+
+#: src/ui/account.rs:726
+#, no-c-format
+msgid "New Password"
+msgstr "新密碼"
+
+#: src/ui/account.rs:744
+#, no-c-format
+msgid "Add a Code…"
+msgstr "加入啟用碼…"
+
+#: src/ui/account.rs:745
+#, no-c-format
+msgid "Delete Account…"
+msgstr "刪除帳號…"
+
+#: src/ui/account.rs:761
+#, no-c-format
+msgid "Your Account"
+msgstr "你的帳號"
+
+#: src/ui/account.rs:870
+#, no-c-format
+msgid "Devices ({count} of {limit})"
+msgstr "裝置（{count}/{limit}）"
+
+#: src/ui/account.rs:873 src/ui/outputs.rs:105
+#, no-c-format
+msgid "Devices"
+msgstr "裝置"
+
+#: src/ui/account.rs:881 src/ui/account.rs:1008 src/ui/extensions.rs:600
+#: src/ui/sources_ui.rs:226 src/ui/sources_ui.rs:342 src/ui/sources_ui.rs:451
+#, no-c-format
+msgid "Sign Out"
+msgstr "登出"
+
+#: src/ui/account.rs:944
+#, no-c-format
+msgid "Your password is changed."
+msgstr "密碼已更改。"
+
+#: src/ui/account.rs:958
+#, no-c-format
+msgid "Delete the Account “{name}”?"
+msgstr "要刪除帳號「{name}」嗎？"
+
+#: src/ui/account.rs:960
+#, no-c-format
+msgid ""
+"Its name, devices and history are deleted from the Jellyfesh Pro server, and "
+"its Pro ends. This can’t be undone."
+msgstr ""
+"它的名稱、裝置和歷史記錄會從 Jellyfesh Pro 伺服器上刪除，Pro 也隨之結束。此操"
+"作無法還原。"
+
+#: src/ui/account.rs:970 src/ui/account.rs:1007 src/ui/actions.rs:164
+#: src/ui/actions.rs:881 src/ui/actions.rs:968 src/ui/actions.rs:999
+#: src/ui/ailyrics.rs:31 src/ui/ailyrics.rs:55 src/ui/downloads_prefs.rs:205
+#: src/ui/downloadsheet.rs:180 src/ui/gathering.rs:228 src/ui/importsheet.rs:71
+#: src/ui/modelrows.rs:158 src/ui/modelrows.rs:250 src/ui/modelrows.rs:269
+#: src/ui/nowplaying/making.rs:70 src/ui/nowplaying/queue.rs:280
+#: src/ui/pages/downloads.rs:225 src/ui/pages/downloads.rs:341
+#: src/ui/pages/playlists.rs:164 src/ui/prefs.rs:1985 src/ui/pro.rs:332
+#: src/ui/pro.rs:442 src/ui/shortcuts.rs:241 src/ui/sortsheet.rs:449
+#: src/ui/sources_ui.rs:521 src/ui/sources_ui.rs:895
+#, no-c-format
+msgid "Cancel"
+msgstr "取消"
+
+#: src/ui/account.rs:971
+#, no-c-format
+msgid "Delete Account"
+msgstr "刪除帳號"
+
+#: src/ui/account.rs:1002
+#, no-c-format
+msgid "Sign Out of “{name}”?"
+msgstr "要從「{name}」登出嗎？"
+
+#: src/ui/account.rs:1004
+#, no-c-format
+msgid ""
+"Pro features stop on this device until you sign in again. Your music stays."
+msgstr "在你重新登入之前，Pro 功能在此裝置上將停止。你的音樂會保留。"
 
 #: src/ui/actions.rs:49
 #, no-c-format
@@ -143,26 +516,12 @@ msgstr "已加入播放佇列"
 msgid "Save as Playlist"
 msgstr "儲存為播放清單"
 
-#: src/ui/actions.rs:164 src/ui/actions.rs:867 src/ui/actions.rs:954
-#: src/ui/actions.rs:985 src/ui/ailyrics.rs:31 src/ui/ailyrics.rs:55
-#: src/ui/downloads_prefs.rs:205 src/ui/downloadsheet.rs:180
-#: src/ui/extensions.rs:416 src/ui/extensions.rs:445 src/ui/gathering.rs:229
-#: src/ui/importsheet.rs:70 src/ui/nowplaying/making.rs:69
-#: src/ui/nowplaying/queue.rs:261 src/ui/pages/downloads.rs:221
-#: src/ui/pages/downloads.rs:299 src/ui/pages/playlists.rs:168
-#: src/ui/prefs.rs:1961 src/ui/pro.rs:310 src/ui/pro.rs:420
-#: src/ui/shortcuts.rs:241 src/ui/sortsheet.rs:448 src/ui/sources_ui.rs:520
-#: src/ui/sources_ui.rs:894
-#, no-c-format
-msgid "Cancel"
-msgstr "取消"
-
 #: src/ui/actions.rs:165
 #, no-c-format
 msgid "Save"
 msgstr "儲存"
 
-#: src/ui/actions.rs:171 src/ui/pages/playlists.rs:174
+#: src/ui/actions.rs:171 src/ui/pages/playlists.rs:170
 #, no-c-format
 msgid "Name"
 msgstr "名稱"
@@ -172,16 +531,16 @@ msgstr "名稱"
 msgid "Open in {service}"
 msgstr "在 {service} 中開啟"
 
-#: src/ui/actions.rs:292 src/ui/miniplayer.rs:67 src/ui/miniplayer.rs:157
-#: src/ui/miniplayer.rs:159 src/ui/miniwindow.rs:175 src/ui/miniwindow.rs:369
-#: src/ui/pages/detail.rs:84 src/ui/pages/mod.rs:516 src/ui/rows.rs:610
-#: src/ui/rows.rs:953 src/ui/transport.rs:36 src/ui/transport.rs:37
-#: src/ui/transport.rs:48 src/ui/window.rs:376
+#: src/ui/actions.rs:292 src/ui/miniplayer.rs:85 src/ui/miniplayer.rs:175
+#: src/ui/miniplayer.rs:177 src/ui/miniwindow.rs:176 src/ui/miniwindow.rs:372
+#: src/ui/pages/detail.rs:117 src/ui/pages/mod.rs:557 src/ui/rows.rs:319
+#: src/ui/transport.rs:36 src/ui/transport.rs:37 src/ui/transport.rs:48
+#: src/ui/window.rs:421
 #, no-c-format
 msgid "Play"
 msgstr "播放"
 
-#: src/ui/actions.rs:297 src/ui/pages/detail.rs:85 src/ui/pages/mod.rs:517
+#: src/ui/actions.rs:297 src/ui/pages/detail.rs:118 src/ui/pages/mod.rs:558
 #: src/ui/shortcuts.rs:39 src/ui/transport.rs:56
 #, no-c-format
 msgid "Shuffle"
@@ -202,14 +561,14 @@ msgstr "最後播放"
 msgid "Add to Playlist…"
 msgstr "加入播放清單…"
 
-#: src/ui/actions.rs:322 src/ui/nowplaying/mod.rs:1360 src/ui/rows.rs:753
+#: src/ui/actions.rs:322 src/ui/nowplaying/mod.rs:1484 src/ui/rows.rs:851
 #, no-c-format
 msgid "Remove from Favourites"
 msgstr "從最愛移除"
 
-#: src/ui/actions.rs:324 src/ui/nowplaying/mod.rs:305
-#: src/ui/nowplaying/mod.rs:1362 src/ui/rows.rs:376 src/ui/rows.rs:758
-#: src/ui/shortcuts.rs:41 src/ui/songheart.rs:35
+#: src/ui/actions.rs:324 src/ui/nowplaying/mod.rs:333
+#: src/ui/nowplaying/mod.rs:1486 src/ui/rows.rs:853 src/ui/shortcuts.rs:41
+#: src/ui/songheart.rs:35
 #, no-c-format
 msgid "Add to Favourites"
 msgstr "加入最愛"
@@ -224,14 +583,14 @@ msgstr "前往專輯"
 msgid "Go to Artist"
 msgstr "前往藝人"
 
-#: src/ui/actions.rs:346 src/ui/nowplaying/making.rs:125
+#: src/ui/actions.rs:346 src/ui/nowplaying/making.rs:126
 #, no-c-format
 msgid "Create Synced Lyrics"
 msgstr "製作同步歌詞"
 
-#: src/ui/actions.rs:361 src/ui/downloadsheet.rs:181 src/ui/extensions.rs:415
-#: src/ui/nowplaying/making.rs:144 src/ui/pages/sources.rs:128
-#: src/ui/sortsheet.rs:447
+#: src/ui/actions.rs:361 src/ui/downloadsheet.rs:181 src/ui/modelrows.rs:159
+#: src/ui/modelrows.rs:249 src/ui/nowplaying/making.rs:145
+#: src/ui/pages/sources.rs:128 src/ui/sortsheet.rs:448
 #, no-c-format
 msgid "Download"
 msgstr "下載"
@@ -257,7 +616,7 @@ msgid "Delete Playlist…"
 msgstr "刪除播放清單…"
 
 #: src/ui/actions.rs:417 src/ui/actions.rs:543 src/ui/downloads_prefs.rs:67
-#: src/ui/prefs.rs:1947
+#: src/ui/prefs.rs:1971
 #, no-c-format
 msgid "Show in Files"
 msgstr "在「檔案」中顯示"
@@ -267,14 +626,14 @@ msgstr "在「檔案」中顯示"
 msgid "Get Info"
 msgstr "取得資訊"
 
-#: src/ui/actions.rs:437 src/ui/desktoplyrics.rs:123 src/ui/prefs.rs:747
+#: src/ui/actions.rs:437 src/ui/desktoplyrics.rs:124 src/ui/prefs.rs:748
 #: src/ui/shortcuts.rs:46
 #, no-c-format
 msgid "Desktop Lyrics"
 msgstr "桌面歌詞"
 
-#: src/ui/actions.rs:439 src/ui/desktoplyrics.rs:103
-#: src/ui/desktoplyrics.rs:160
+#: src/ui/actions.rs:439 src/ui/desktoplyrics.rs:104
+#: src/ui/desktoplyrics.rs:161
 #, no-c-format
 msgid "Lock Desktop Lyrics"
 msgstr "鎖定桌面歌詞"
@@ -299,52 +658,52 @@ msgstr "重新製作"
 msgid "Delete Made Lyrics"
 msgstr "刪除製作的歌詞"
 
-#: src/ui/actions.rs:866
+#: src/ui/actions.rs:880
 #, no-c-format
 msgid "Add to Playlist"
 msgstr "加入播放清單"
 
-#: src/ui/actions.rs:868 src/ui/downloads_prefs.rs:369 src/ui/window.rs:347
+#: src/ui/actions.rs:882 src/ui/downloads_prefs.rs:369 src/ui/window.rs:392
 #, no-c-format
 msgid "Add"
 msgstr "加入"
 
-#: src/ui/actions.rs:875 src/ui/actions.rs:910 src/ui/pages/playlists.rs:167
-#: src/ui/pages/playlists.rs:181
+#: src/ui/actions.rs:889 src/ui/actions.rs:924 src/ui/pages/playlists.rs:163
+#: src/ui/pages/playlists.rs:177
 #, no-c-format
 msgid "New Playlist"
 msgstr "新增播放清單"
 
-#: src/ui/actions.rs:881 src/ui/convert.rs:91 src/ui/convert.rs:175
-#: src/ui/nowplaying/queue.rs:241 src/ui/pages/detail.rs:194
-#: src/ui/pages/detail.rs:207 src/ui/pages/detail.rs:495
-#: src/ui/pages/downloads.rs:135 src/ui/pages/home.rs:404
-#: src/ui/pages/sources.rs:678 src/ui/sortsheet.rs:476
+#: src/ui/actions.rs:895 src/ui/convert.rs:92 src/ui/convert.rs:176
+#: src/ui/nowplaying/queue.rs:260 src/ui/pages/detail.rs:307
+#: src/ui/pages/detail.rs:320 src/ui/pages/detail.rs:608
+#: src/ui/pages/downloads.rs:143 src/ui/pages/home.rs:418
+#: src/ui/pages/sources.rs:678 src/ui/sortsheet.rs:477
 msgid "{n} song"
 msgid_plural "{n} songs"
 msgstr[0] "{n} 首歌曲"
 
-#: src/ui/actions.rs:953
+#: src/ui/actions.rs:967
 #, no-c-format
 msgid "Rename Playlist"
 msgstr "重新命名播放清單"
 
-#: src/ui/actions.rs:955
+#: src/ui/actions.rs:969
 #, no-c-format
 msgid "Rename"
 msgstr "重新命名"
 
-#: src/ui/actions.rs:982
+#: src/ui/actions.rs:996
 #, no-c-format
 msgid "Delete “{name}”?"
 msgstr "要刪除「{name}」嗎？"
 
-#: src/ui/actions.rs:983
+#: src/ui/actions.rs:997
 #, no-c-format
 msgid "The songs stay in your library."
 msgstr "歌曲仍會保留在資料庫中。"
 
-#: src/ui/actions.rs:986
+#: src/ui/actions.rs:1000
 #, no-c-format
 msgid "Delete Playlist"
 msgstr "刪除播放清單"
@@ -378,73 +737,73 @@ msgstr "要刪除這些歌詞嗎？"
 msgid "You can make them again."
 msgstr "你可以重新製作。"
 
-#: src/ui/ailyrics.rs:56 src/ui/extensions.rs:446
+#: src/ui/ailyrics.rs:56 src/ui/modelrows.rs:270
 #, no-c-format
 msgid "Delete"
 msgstr "刪除"
 
-#: src/ui/convert.rs:14
+#: src/ui/convert.rs:15
 #, no-c-format
 msgid "Unknown Artist"
 msgstr "未知藝人"
 
-#: src/ui/convert.rs:18
+#: src/ui/convert.rs:19
 #, no-c-format
 msgid "Unknown Album"
 msgstr "未知專輯"
 
-#: src/ui/convert.rs:42 src/ui/outputs.rs:111
+#: src/ui/convert.rs:43 src/ui/outputs.rs:110
 #, no-c-format
 msgid "Playing on {device}"
 msgstr "正在 {device} 上播放"
 
-#: src/ui/convert.rs:177
+#: src/ui/convert.rs:178
 msgid "{n} min"
 msgid_plural "{n} min"
 msgstr[0] "{n} 分鐘"
 
-#: src/ui/convert.rs:199
+#: src/ui/convert.rs:200
 msgctxt "list"
 msgid ", "
 msgstr "、"
 
-#: src/ui/convert.rs:200
+#: src/ui/convert.rs:201
 #, no-c-format
 msgid "Also in {sources}"
 msgstr "也在 {sources} 中"
 
-#: src/ui/desktoplyrics.rs:101
+#: src/ui/desktoplyrics.rs:102
 #, no-c-format
 msgid "Unlock Desktop Lyrics"
 msgstr "解鎖桌面歌詞"
 
-#: src/ui/desktoplyrics.rs:161
+#: src/ui/desktoplyrics.rs:162
 #, no-c-format
 msgid "Close Desktop Lyrics"
 msgstr "關閉桌面歌詞"
 
-#: src/ui/desktoplyrics.rs:265 src/ui/miniwindow.rs:351
-#: src/ui/nowplaying/mod.rs:1048 src/ui/nowplaying/mod.rs:1056
+#: src/ui/desktoplyrics.rs:267 src/ui/miniwindow.rs:354
+#: src/ui/nowplaying/mod.rs:1162 src/ui/nowplaying/mod.rs:1170
 #, no-c-format
 msgid "Nothing Playing"
 msgstr "未在播放"
 
 #: src/ui/details.rs:146 src/ui/downloads_prefs.rs:547
-#: src/ui/pages/library.rs:174
+#: src/ui/pages/library.rs:170
 #, no-c-format
 msgid "Title"
 msgstr "標題"
 
 #: src/ui/details.rs:147 src/ui/downloads_prefs.rs:544
-#: src/ui/pages/detail.rs:384 src/ui/pages/detail.rs:433
-#: src/ui/pages/library.rs:175 src/ui/pages/sources.rs:550
+#: src/ui/pages/detail.rs:499 src/ui/pages/detail.rs:547
+#: src/ui/pages/library.rs:171 src/ui/pages/sources.rs:550
 #, no-c-format
 msgid "Artist"
 msgstr "藝人"
 
 #: src/ui/details.rs:148 src/ui/downloads_prefs.rs:546
-#: src/ui/pages/detail.rs:240 src/ui/pages/detail.rs:272
-#: src/ui/pages/library.rs:176 src/ui/pages/sources.rs:549 src/ui/prefs.rs:1376
+#: src/ui/pages/detail.rs:353 src/ui/pages/detail.rs:385
+#: src/ui/pages/library.rs:172 src/ui/pages/sources.rs:549 src/ui/prefs.rs:1400
 #, no-c-format
 msgid "Album"
 msgstr "專輯"
@@ -455,7 +814,7 @@ msgid "Version"
 msgstr "版本"
 
 #: src/ui/details.rs:150 src/ui/downloads_prefs.rs:550
-#: src/ui/pages/library.rs:177
+#: src/ui/pages/library.rs:173
 #, no-c-format
 msgid "Year"
 msgstr "年份"
@@ -480,14 +839,14 @@ msgstr "作詞"
 msgid "Label"
 msgstr "唱片公司"
 
-#: src/ui/details.rs:155 src/ui/prefs.rs:1360
+#: src/ui/details.rs:155 src/ui/prefs.rs:1384
 #, no-c-format
 msgid "Length"
 msgstr "長度"
 
 #: src/ui/details.rs:156 src/ui/details.rs:179 src/ui/downloads_prefs.rs:103
 #: src/ui/downloads_prefs.rs:105 src/ui/downloadsheet.rs:74
-#: src/ui/downloadsheet.rs:76 src/ui/quality.rs:85 src/ui/quality.rs:93
+#: src/ui/downloadsheet.rs:76 src/ui/quality.rs:84 src/ui/quality.rs:92
 #, no-c-format
 msgid "Quality"
 msgstr "音質"
@@ -507,7 +866,7 @@ msgstr "位元速率"
 msgid "Size"
 msgstr "大小"
 
-#: src/ui/details.rs:160 src/ui/prefs.rs:1376
+#: src/ui/details.rs:160 src/ui/prefs.rs:1400
 #, no-c-format
 msgid "ReplayGain"
 msgstr "ReplayGain"
@@ -522,7 +881,8 @@ msgstr "檔案"
 msgid "Source"
 msgstr "來源"
 
-#: src/ui/details.rs:171 src/ui/sortsheet.rs:51
+#: src/ui/details.rs:171 src/ui/prefs.rs:1145 src/ui/prefs.rs:1146
+#: src/ui/prefs.rs:1157 src/ui/sortsheet.rs:52
 #, no-c-format
 msgid "Language"
 msgstr "語言"
@@ -557,7 +917,7 @@ msgstr "ISRC"
 msgid "Disc"
 msgstr "光碟"
 
-#: src/ui/details.rs:182 src/ui/prefs.rs:1376
+#: src/ui/details.rs:182 src/ui/prefs.rs:1400
 #, no-c-format
 msgid "Track"
 msgstr "單曲"
@@ -567,22 +927,22 @@ msgstr "單曲"
 msgid "Hi-Res Lossless"
 msgstr "高解析度無損"
 
-#: src/ui/details.rs:191 src/ui/quality.rs:32
+#: src/ui/details.rs:191 src/ui/quality.rs:31
 #, no-c-format
 msgid "Lossless"
 msgstr "無損"
 
-#: src/ui/details.rs:192 src/ui/downloads_prefs.rs:37 src/ui/quality.rs:33
+#: src/ui/details.rs:192 src/ui/downloads_prefs.rs:37 src/ui/quality.rs:32
 #, no-c-format
 msgid "High"
 msgstr "高"
 
-#: src/ui/details.rs:193 src/ui/prefs.rs:628
+#: src/ui/details.rs:193 src/ui/prefs.rs:649
 #, no-c-format
 msgid "Standard"
 msgstr "標準"
 
-#: src/ui/details.rs:199 src/ui/quality.rs:41
+#: src/ui/details.rs:199 src/ui/quality.rs:40
 #, no-c-format
 msgid "{n}-bit"
 msgstr "{n} 位元"
@@ -617,8 +977,9 @@ msgstr "專輯 {gain}"
 msgid "{n} kbps"
 msgstr "{n} kbps"
 
-#: src/ui/details.rs:294 src/ui/nowplaying/mod.rs:356 src/ui/pages/detail.rs:86
-#: src/ui/playerbar.rs:299 src/ui/rows.rs:409 src/ui/rows.rs:969
+#: src/ui/details.rs:294 src/ui/nowplaying/mod.rs:386
+#: src/ui/pages/detail.rs:119 src/ui/playerbar.rs:304 src/ui/rows.rs:455
+#: src/ui/rows.rs:1093
 #, no-c-format
 msgid "More"
 msgstr "更多"
@@ -643,7 +1004,7 @@ msgstr "關於這張專輯"
 msgid "Audio"
 msgstr "音訊"
 
-#: src/ui/details.rs:385 src/ui/pages/foryou.rs:178 src/ui/pages/search.rs:506
+#: src/ui/details.rs:385 src/ui/pages/foryou.rs:178 src/ui/pages/search.rs:481
 #: src/ui/pages/sourcelib.rs:110 src/ui/pages/sources.rs:269
 #, no-c-format
 msgid "Content from {service}"
@@ -661,12 +1022,12 @@ msgstr "正在載入"
 msgid "Original"
 msgstr "原始"
 
-#: src/ui/downloads_prefs.rs:38 src/ui/quality.rs:34
+#: src/ui/downloads_prefs.rs:38 src/ui/quality.rs:33
 #, no-c-format
 msgid "Normal"
 msgstr "標準"
 
-#: src/ui/downloads_prefs.rs:39 src/ui/quality.rs:35
+#: src/ui/downloads_prefs.rs:39 src/ui/quality.rs:34
 #, no-c-format
 msgid "Low"
 msgstr "低"
@@ -839,7 +1200,7 @@ msgstr "所有已下載的檔案都會從此裝置中刪除。"
 msgid "Remove All"
 msgstr "全部移除"
 
-#: src/ui/downloads_prefs.rs:311 src/ui/pages/downloads.rs:136
+#: src/ui/downloads_prefs.rs:311 src/ui/pages/downloads.rs:144
 #, no-c-format
 msgid "{size} used"
 msgstr "已用 {size}"
@@ -910,8 +1271,8 @@ msgid "Cover"
 msgstr "封面"
 
 #: src/ui/downloads_prefs.rs:554 src/ui/nowplaying/info.rs:241
-#: src/ui/nowplaying/lyrics.rs:156 src/ui/nowplaying/mod.rs:209
-#: src/ui/pages/sources.rs:61 src/ui/playerbar.rs:253 src/ui/prefs.rs:714
+#: src/ui/nowplaying/lyrics.rs:193 src/ui/nowplaying/mod.rs:230
+#: src/ui/pages/sources.rs:61 src/ui/playerbar.rs:258 src/ui/prefs.rs:735
 #: src/ui/shortcuts.rs:43
 #, no-c-format
 msgid "Lyrics"
@@ -990,242 +1351,256 @@ msgid ""
 msgstr ""
 "之後的下載會直接按這些設定開始。可以在「設定 › 下載」中重新開啟「每次詢問」。"
 
-#: src/ui/extensions.rs:94 src/ui/pages/settings.rs:26
+#: src/ui/extensions.rs:96 src/ui/pages/settings.rs:28
 #, no-c-format
 msgid "Extensions"
 msgstr "延伸功能"
 
-#: src/ui/extensions.rs:141
+#: src/ui/extensions.rs:143
 #, no-c-format
 msgid "No Extensions Installed"
 msgstr "未安裝延伸功能"
 
-#: src/ui/extensions.rs:142
+#: src/ui/extensions.rs:144
 #, no-c-format
 msgid "Install an extension from a .jfpkg file."
 msgstr "從 .jfpkg 檔案安裝延伸功能。"
 
-#: src/ui/extensions.rs:227 src/ui/pro.rs:206
-#, no-c-format
-msgid "Sign In This Device…"
-msgstr "在此裝置上登入…"
-
-#: src/ui/extensions.rs:237
-#, no-c-format
-msgid "Check Again"
-msgstr "重新檢查"
-
-#: src/ui/extensions.rs:246
-#, no-c-format
-msgid "Remove Code…"
-msgstr "移除啟用碼…"
-
-#: src/ui/extensions.rs:280 src/ui/pro.rs:218
+#: src/ui/extensions.rs:241 src/ui/pro.rs:233
 #, no-c-format
 msgid "Enter Code…"
 msgstr "輸入啟用碼…"
 
-#: src/ui/extensions.rs:356
+#: src/ui/extensions.rs:309
 #, no-c-format
-msgid "Downloading… {percent}%"
-msgstr "正在下載… {percent}%"
+msgid "Check Again"
+msgstr "重新檢查"
 
-#: src/ui/extensions.rs:363
+#: src/ui/extensions.rs:323 src/ui/extensions.rs:370 src/ui/pro.rs:219
 #, no-c-format
-msgid "Ready"
-msgstr "已就緒"
+msgid "Sign In…"
+msgstr "登入…"
 
-#: src/ui/extensions.rs:417
+#: src/ui/extensions.rs:332
 #, no-c-format
-msgid "Delete…"
-msgstr "刪除…"
+msgid "Sign Out…"
+msgstr "登出…"
 
-#: src/ui/extensions.rs:442
+#: src/ui/extensions.rs:344
 #, no-c-format
-msgid "Delete the {model} Model?"
-msgstr "要刪除 {model} 模型嗎？"
+msgid "Change Password…"
+msgstr "更改密碼…"
 
-#: src/ui/extensions.rs:443
+#: src/ui/extensions.rs:346
 #, no-c-format
-msgid "You can download it again."
-msgstr "你可以重新下載。"
+msgid "Your password was made for you. Choose your own."
+msgstr "你的密碼是別人為你建立的。請改成自己的密碼。"
 
-#: src/ui/extensions.rs:508 src/ui/pluginguide.rs:508 src/ui/sources_ui.rs:190
+#: src/ui/extensions.rs:350
+#, no-c-format
+msgid "Your Account…"
+msgstr "你的帳號…"
+
+#: src/ui/extensions.rs:364 src/ui/pro.rs:205
+#, no-c-format
+msgid "Sign In This Device…"
+msgstr "在此裝置上登入…"
+
+#: src/ui/extensions.rs:381
+#, no-c-format
+msgid "Remove Code…"
+msgstr "移除啟用碼…"
+
+#: src/ui/extensions.rs:427 src/ui/pluginguide.rs:514 src/ui/sources_ui.rs:191
 #, no-c-format
 msgid "Enabled"
 msgstr "已啟用"
 
-#: src/ui/extensions.rs:525 src/ui/sortsheet.rs:399
+#: src/ui/extensions.rs:444 src/ui/sortsheet.rs:400
 #, no-c-format
 msgid "Part of Jellyfesh Pro."
 msgstr "Jellyfesh Pro 的一部分。"
 
-#: src/ui/extensions.rs:527
+#: src/ui/extensions.rs:446
 #, no-c-format
 msgid "Learn More…"
 msgstr "瞭解更多…"
 
-#: src/ui/extensions.rs:575 src/ui/extensions.rs:587
-#, no-c-format
-msgid "On-Device Models"
-msgstr "裝置上的模型"
-
-#: src/ui/extensions.rs:595
+#: src/ui/extensions.rs:506
 #, no-c-format
 msgid "Clear Sorting Results"
 msgstr "清除分類結果"
 
-#: src/ui/extensions.rs:601
+#: src/ui/extensions.rs:512
 #, no-c-format
 msgid "Sorting Results Cleared"
 msgstr "已清除分類結果"
 
-#: src/ui/extensions.rs:613
+#: src/ui/extensions.rs:524
 #, no-c-format
 msgid "Sending Audio"
 msgstr "傳送音訊"
 
-#: src/ui/extensions.rs:618
+#: src/ui/extensions.rs:529
 #, no-c-format
 msgid "Stop Allowing"
 msgstr "停止允許"
 
-#: src/ui/extensions.rs:638
+#: src/ui/extensions.rs:549 src/ui/lyricslook.rs:785
 #, no-c-format
 msgid "Reset to Defaults"
 msgstr "回復預設值"
 
-#: src/ui/extensions.rs:659 src/ui/extensions.rs:660 src/ui/sources_ui.rs:288
-#: src/ui/sources_ui.rs:289
+#: src/ui/extensions.rs:570 src/ui/extensions.rs:571 src/ui/sources_ui.rs:289
+#: src/ui/sources_ui.rs:290
 #, no-c-format
 msgid "Uninstall…"
 msgstr "解除安裝…"
 
-#: src/ui/extensions.rs:681 src/ui/sources_ui.rs:216
+#: src/ui/extensions.rs:592 src/ui/sources_ui.rs:217
 #, no-c-format
 msgid "Account"
 msgstr "帳號"
 
-#: src/ui/extensions.rs:684
+#: src/ui/extensions.rs:595
 #, no-c-format
 msgid "API Key Added"
 msgstr "已加入 API 金鑰"
 
-#: src/ui/extensions.rs:686 src/ui/pages/sources.rs:42 src/ui/sources_ui.rs:542
+#: src/ui/extensions.rs:597 src/ui/pages/sources.rs:42 src/ui/sources_ui.rs:543
 #, no-c-format
 msgid "Signed in as {account}"
 msgstr "已登入為 {account}"
 
-#: src/ui/extensions.rs:689 src/ui/sources_ui.rs:225 src/ui/sources_ui.rs:341
-#: src/ui/sources_ui.rs:450
-#, no-c-format
-msgid "Sign Out"
-msgstr "登出"
-
-#: src/ui/fields.rs:255
+#: src/ui/fields.rs:234
 #, no-c-format
 msgid "{font} isn’t on this device, so Jellyfesh uses the system font."
 msgstr "「{font}」不在此裝置上，因此 Jellyfesh 使用系統字體。"
 
-#: src/ui/fields.rs:294 src/ui/fields.rs:297
+#: src/ui/fields.rs:329 src/ui/fields.rs:332
 #, no-c-format
 msgid "Search Fonts"
 msgstr "搜尋字體"
 
-#: src/ui/fields.rs:336
+#: src/ui/fields.rs:400 src/ui/lyricslook.rs:352 src/ui/lyricslook.rs:828
+#, no-c-format
+msgid "Font"
+msgstr "字體"
+
+#: src/ui/fields.rs:418
 #, no-c-format
 msgid "Fonts on This Device"
 msgstr "此裝置上的字體"
 
-#: src/ui/fields.rs:371
+#: src/ui/fields.rs:421
 #, no-c-format
 msgid "No Fonts Found"
 msgstr "找不到字體"
 
-#: src/ui/fields.rs:558
+#: src/ui/fields.rs:658
 #, no-c-format
 msgid "Move Up"
 msgstr "上移"
 
-#: src/ui/fields.rs:559
+#: src/ui/fields.rs:659
 #, no-c-format
 msgid "Move Down"
 msgstr "下移"
 
-#: src/ui/fields.rs:613 src/ui/pages/settings.rs:55 src/ui/pages/settings.rs:66
-#: src/ui/pages/settings.rs:77 src/ui/pages/settings.rs:78
+#: src/ui/fields.rs:713 src/ui/pages/settings.rs:57 src/ui/pages/settings.rs:68
+#: src/ui/pages/settings.rs:80 src/ui/pages/settings.rs:81
 #: src/ui/shortcuts.rs:59
 #, no-c-format
 msgid "Settings"
 msgstr "設定"
 
-#: src/ui/fields.rs:615
+#: src/ui/fields.rs:715
 #, no-c-format
 msgid "This plugin's settings could not be read: {error}"
 msgstr "無法讀取此外掛的設定：{error}"
 
-#: src/ui/gathering.rs:89
+#: src/ui/gathering.rs:88
 #, no-c-format
 msgid "Loading Songs… {loaded} of {total}"
 msgstr "正在載入歌曲… {loaded}/{total}"
 
-#: src/ui/gathering.rs:92
+#: src/ui/gathering.rs:91
 #, no-c-format
 msgid "Loading Songs… {loaded}"
 msgstr "正在載入歌曲… {loaded}"
 
-#: src/ui/gathering.rs:100
+#: src/ui/gathering.rs:99
 #, no-c-format
 msgid "{loaded} of {total} songs are in the queue."
 msgstr "{total} 首歌曲中的 {loaded} 首已加入播放佇列。"
 
-#: src/ui/gathering.rs:107
+#: src/ui/gathering.rs:106
 msgid "{n} song is in the queue."
 msgid_plural "{n} songs are in the queue."
 msgstr[0] "{n} 首歌曲已加入播放佇列。"
 
-#: src/ui/gathering.rs:117
+#: src/ui/gathering.rs:116
 #, no-c-format
 msgid "{service} is busy. The rest will load by itself."
 msgstr "{service} 目前忙碌，Jellyfesh 會自動繼續載入。"
 
-#: src/ui/gathering.rs:121
+#: src/ui/gathering.rs:120
 #, no-c-format
 msgid "{service} can’t be reached. The rest will load by itself."
 msgstr "無法連線到 {service}，Jellyfesh 會自動繼續載入。"
 
-#: src/ui/gathering.rs:129
+#: src/ui/gathering.rs:128
 #, no-c-format
 msgid "The rest will load when the next song starts."
 msgstr "下一首開始播放時會載入其餘歌曲。"
 
-#: src/ui/gathering.rs:148
+#: src/ui/gathering.rs:147
 msgid "Shuffling the first {n} song."
 msgid_plural "Shuffling the first {n} songs."
 msgstr[0] "將隨機播放前 {n} 首歌曲。"
 
-#: src/ui/gathering.rs:229
+#: src/ui/gathering.rs:228
 #, no-c-format
 msgid "Load the Rest"
 msgstr "載入其餘歌曲"
 
-#: src/ui/importsheet.rs:40
+#: src/ui/i18n.rs:241
+#, no-c-format
+msgid "Just now"
+msgstr "剛剛"
+
+#: src/ui/i18n.rs:242
+msgid "{n} minute ago"
+msgid_plural "{n} minutes ago"
+msgstr[0] "{n} 分鐘前"
+
+#: src/ui/i18n.rs:243
+msgid "{n} hour ago"
+msgid_plural "{n} hours ago"
+msgstr[0] "{n} 小時前"
+
+#: src/ui/i18n.rs:244
+msgid "{n} day ago"
+msgid_plural "{n} days ago"
+msgstr[0] "{n} 天前"
+
+#: src/ui/importsheet.rs:41
 #, no-c-format
 msgid "Import “{name}”"
 msgstr "匯入「{name}」"
 
-#: src/ui/importsheet.rs:53
+#: src/ui/importsheet.rs:54
 #, no-c-format
 msgid "Not Found"
 msgstr "找不到"
 
-#: src/ui/importsheet.rs:71 src/ui/pluginguide.rs:247 src/ui/sortsheet.rs:199
+#: src/ui/importsheet.rs:72 src/ui/pluginguide.rs:253 src/ui/sortsheet.rs:200
 #: src/ui/sources_ui.rs:1110
 #, no-c-format
 msgid "Done"
 msgstr "完成"
 
-#: src/ui/importsheet.rs:146
+#: src/ui/importsheet.rs:147
 #, no-c-format
 msgid "Finding Songs… {done} of {total}"
 msgstr "正在尋找歌曲… {done}/{total}"
@@ -1235,214 +1610,572 @@ msgstr "正在尋找歌曲… {done}/{total}"
 msgid "{found} of {total} songs found"
 msgstr "找到 {found}/{total} 首歌曲"
 
-#: src/ui/lyricsbar.rs:212 src/ui/nowplaying/lyrics.rs:602
-#: src/ui/sortsheet.rs:63
+#: src/ui/lyricsbar.rs:213 src/ui/nowplaying/lyrics.rs:656
+#: src/ui/sortsheet.rs:64
 #, no-c-format
 msgid "Instrumental"
 msgstr "純音樂"
 
-#: src/ui/miniedge.rs:311
+#: src/ui/lyricslook.rs:74
+#, no-c-format
+msgid "Word by Word"
+msgstr "逐字"
+
+#: src/ui/lyricslook.rs:76
+#, no-c-format
+msgid "Words light as they are sung, when the lyrics have their times."
+msgstr "歌詞帶有逐字時間時，唱到的字詞會逐個亮起。"
+
+#: src/ui/lyricslook.rs:83
+#, no-c-format
+msgid "Words Rise"
+msgstr "字詞上浮"
+
+#: src/ui/lyricslook.rs:90
+#, no-c-format
+msgid "Long Notes Grow"
+msgstr "長音放大"
+
+#: src/ui/lyricslook.rs:98
+#, no-c-format
+msgid "Estimate the Words"
+msgstr "估算逐字時間"
+
+#: src/ui/lyricslook.rs:100
+#, no-c-format
+msgid ""
+"For lyrics with times for lines only. The words may not match the singing."
+msgstr "用於只有逐行時間的歌詞。字詞可能與演唱不完全對應。"
+
+#: src/ui/lyricslook.rs:107 src/ui/nowplaying/mod.rs:254
+#: src/ui/nowplaying/mod.rs:1290 src/ui/shortcuts.rs:45
+#, no-c-format
+msgid "Show Translations"
+msgstr "顯示翻譯"
+
+#: src/ui/lyricslook.rs:109
+#, no-c-format
+msgid ""
+"A line in another language under each lyric line, when the lyrics have one."
+msgstr "歌詞附有翻譯時，在每行歌詞下方顯示另一種語言。"
+
+#: src/ui/lyricslook.rs:116
+#, no-c-format
+msgid "Show Romanization"
+msgstr "顯示羅馬拼音"
+
+#: src/ui/lyricslook.rs:118
+#, no-c-format
+msgid "How each line reads in Latin letters, when the lyrics have it."
+msgstr "歌詞附有羅馬拼音時，顯示每行的拉丁字母讀法。"
+
+#: src/ui/lyricslook.rs:125
+#, no-c-format
+msgid "Gradual Change"
+msgstr "漸變"
+
+#: src/ui/lyricslook.rs:127
+#, no-c-format
+msgid ""
+"Lines brighten and dim gradually, words fill with a soft edge, and lines "
+"fade at the top and bottom."
+msgstr "歌詞行逐漸變亮和變暗，逐字填色的邊緣柔和，上下兩端的歌詞逐漸淡出。"
+
+#: src/ui/lyricslook.rs:221
+#, no-c-format
+msgid "This song’s lyrics have times for lines only."
+msgstr "這首歌的歌詞只有逐行時間。"
+
+#: src/ui/lyricslook.rs:264
+#, no-c-format
+msgid "Lyrics Size"
+msgstr "歌詞大小"
+
+#: src/ui/lyricslook.rs:294 src/ui/pages/downloads.rs:244 src/ui/prefs.rs:856
+#: src/ui/widgets/seekbar.rs:842
+#, no-c-format
+msgid "{percent} %"
+msgstr "{percent}%"
+
+#: src/ui/lyricslook.rs:333
+#, no-c-format
+msgid "Same as the App"
+msgstr "與應用程式相同"
+
+#: src/ui/lyricslook.rs:334 src/ui/prefs.rs:522 src/ui/prefs.rs:1152
+#: src/ui/proxy.rs:83
+#, no-c-format
+msgid "System"
+msgstr "跟隨系統"
+
+#: src/ui/lyricslook.rs:335
+msgctxt "font"
+msgid "Rounded"
+msgstr "圓體"
+
+#: src/ui/lyricslook.rs:336
+#, no-c-format
+msgid "Serif"
+msgstr "襯線"
+
+#: src/ui/lyricslook.rs:337
+#, no-c-format
+msgid "Monospaced"
+msgstr "等寬"
+
+#: src/ui/lyricslook.rs:385
+#, no-c-format
+msgid "Regular"
+msgstr "一般"
+
+#: src/ui/lyricslook.rs:386
+msgctxt "weight"
+msgid "Medium"
+msgstr "中等"
+
+#: src/ui/lyricslook.rs:387
+#, no-c-format
+msgid "Semibold"
+msgstr "半粗"
+
+#: src/ui/lyricslook.rs:388
+#, no-c-format
+msgid "Bold"
+msgstr "粗體"
+
+#: src/ui/lyricslook.rs:389
+#, no-c-format
+msgid "Heavy"
+msgstr "特粗"
+
+#: src/ui/lyricslook.rs:392 src/ui/lyricslook.rs:395
+#, no-c-format
+msgid "Weight"
+msgstr "粗細"
+
+#: src/ui/lyricslook.rs:445
+#, no-c-format
+msgid "White"
+msgstr "白色"
+
+#: src/ui/lyricslook.rs:446 src/ui/prefs.rs:501
+#, no-c-format
+msgid "Red"
+msgstr "紅色"
+
+#: src/ui/lyricslook.rs:447 src/ui/prefs.rs:500
+#, no-c-format
+msgid "Orange"
+msgstr "橙色"
+
+#: src/ui/lyricslook.rs:448
+#, no-c-format
+msgid "Yellow"
+msgstr "黃色"
+
+#: src/ui/lyricslook.rs:449 src/ui/prefs.rs:498
+#, no-c-format
+msgid "Green"
+msgstr "綠色"
+
+#: src/ui/lyricslook.rs:450 src/ui/prefs.rs:496
+#, no-c-format
+msgid "Cyan"
+msgstr "青色"
+
+#: src/ui/lyricslook.rs:451 src/ui/prefs.rs:495
+#, no-c-format
+msgid "Blue"
+msgstr "藍色"
+
+#: src/ui/lyricslook.rs:452 src/ui/prefs.rs:504
+#, no-c-format
+msgid "Violet"
+msgstr "紫羅蘭色"
+
+#: src/ui/lyricslook.rs:483 src/ui/prefs.rs:697
+#, no-c-format
+msgid "Artwork"
+msgstr "封面"
+
+#: src/ui/lyricslook.rs:484 src/ui/prefs.rs:532 src/ui/prefs.rs:549
+#, no-c-format
+msgid "Accent Colour"
+msgstr "強調色"
+
+#: src/ui/lyricslook.rs:489
+#, no-c-format
+msgid "Custom Colour…"
+msgstr "自訂顏色…"
+
+#: src/ui/lyricslook.rs:492 src/ui/lyricslook.rs:552
+msgctxt "lyrics"
+msgid "Colour"
+msgstr "顏色"
+
+#: src/ui/lyricslook.rs:575
+#, no-c-format
+msgid "Lyrics Alignment"
+msgstr "歌詞對齊"
+
+#: src/ui/lyricslook.rs:576
+msgctxt "alignment"
+msgid "Start"
+msgstr "靠左對齊"
+
+#: src/ui/lyricslook.rs:576
+msgctxt "alignment"
+msgid "Centre"
+msgstr "置中"
+
+#: src/ui/lyricslook.rs:608 src/ui/lyricslook.rs:713 src/ui/lyricslook.rs:796
+#, no-c-format
+msgid "Lyrics Look"
+msgstr "歌詞外觀"
+
+#: src/ui/lyricslook.rs:720
+#, no-c-format
+msgid "Close"
+msgstr "關閉"
+
+#: src/ui/miniedge.rs:312
 #, no-c-format
 msgid "Show Mini Player"
 msgstr "顯示迷你播放器"
 
-#: src/ui/miniplayer.rs:63 src/ui/playerbar.rs:215 src/ui/playerbar.rs:514
+#: src/ui/miniplayer.rs:81 src/ui/playerbar.rs:220 src/ui/playerbar.rs:519
 #, no-c-format
 msgid "Open Now Playing"
 msgstr "開啟正在播放"
 
-#: src/ui/miniplayer.rs:73 src/ui/miniwindow.rs:172 src/ui/transport.rs:79
+#: src/ui/miniplayer.rs:91 src/ui/miniwindow.rs:173 src/ui/transport.rs:79
 #, no-c-format
 msgid "Next"
 msgstr "下一首"
 
-#: src/ui/miniplayer.rs:146 src/ui/playerbar.rs:511
+#: src/ui/miniplayer.rs:164 src/ui/playerbar.rs:516
 #, no-c-format
 msgid "Ready to play"
 msgstr "準備播放"
 
-#: src/ui/miniplayer.rs:147 src/ui/playerbar.rs:512
+#: src/ui/miniplayer.rs:165 src/ui/playerbar.rs:517
 #, no-c-format
 msgid "Press play to resume"
 msgstr "按下播放即可繼續"
 
-#: src/ui/miniplayer.rs:155
+#: src/ui/miniplayer.rs:173
 #, no-c-format
 msgid "Pause, {percent} % played"
 msgstr "暫停，已播放 {percent}%"
 
-#: src/ui/miniplayer.rs:159 src/ui/miniwindow.rs:369 src/ui/transport.rs:48
+#: src/ui/miniplayer.rs:177 src/ui/miniwindow.rs:372 src/ui/transport.rs:48
 #, no-c-format
 msgid "Pause"
 msgstr "暫停"
 
-#: src/ui/miniwindow.rs:141 src/ui/miniwindow.rs:236 src/ui/prefs.rs:1171
+#: src/ui/miniwindow.rs:142 src/ui/miniwindow.rs:237 src/ui/prefs.rs:1195
 #, no-c-format
 msgid "Mini Player"
 msgstr "迷你播放器"
 
-#: src/ui/miniwindow.rs:159 src/ui/miniwindow.rs:162 src/ui/miniwindow.rs:982
+#: src/ui/miniwindow.rs:160 src/ui/miniwindow.rs:163 src/ui/miniwindow.rs:985
 #, no-c-format
 msgid "Open Jellyfesh"
 msgstr "開啟 Jellyfesh"
 
-#: src/ui/miniwindow.rs:170 src/ui/transport.rs:81
+#: src/ui/miniwindow.rs:171 src/ui/transport.rs:81
 #, no-c-format
 msgid "Previous"
 msgstr "上一首"
 
-#: src/ui/miniwindow.rs:180 src/ui/miniwindow.rs:989
+#: src/ui/miniwindow.rs:181 src/ui/miniwindow.rs:992
 #, no-c-format
 msgid "Keep on Top…"
 msgstr "置頂…"
 
-#: src/ui/miniwindow.rs:209 src/ui/miniwindow.rs:983
+#: src/ui/miniwindow.rs:210 src/ui/miniwindow.rs:986
 #, no-c-format
 msgid "Close Mini Player"
 msgstr "關閉迷你播放器"
 
-#: src/ui/miniwindow.rs:909
+#: src/ui/miniwindow.rs:912
 msgctxt "mini player"
 msgid "Card"
 msgstr "卡片"
 
-#: src/ui/miniwindow.rs:910
+#: src/ui/miniwindow.rs:913
 msgctxt "mini player"
 msgid "Cover"
 msgstr "封面"
 
-#: src/ui/miniwindow.rs:911
+#: src/ui/miniwindow.rs:914
 msgctxt "mini player"
 msgid "Bar"
 msgstr "橫條"
 
-#: src/ui/miniwindow.rs:917
+#: src/ui/miniwindow.rs:920
 #, no-c-format
 msgid "Rounded"
 msgstr "圓角"
 
-#: src/ui/miniwindow.rs:918
+#: src/ui/miniwindow.rs:921
 #, no-c-format
 msgid "Square"
 msgstr "方角"
 
-#: src/ui/miniwindow.rs:919
+#: src/ui/miniwindow.rs:922
 #, no-c-format
 msgid "Capsule"
 msgstr "膠囊"
 
-#: src/ui/miniwindow.rs:928 src/ui/prefs.rs:719
+#: src/ui/miniwindow.rs:931
 #, no-c-format
 msgid "Small"
 msgstr "小"
 
-#: src/ui/miniwindow.rs:929 src/ui/prefs.rs:719
+#: src/ui/miniwindow.rs:932
 #, no-c-format
 msgid "Medium"
 msgstr "中"
 
-#: src/ui/miniwindow.rs:930 src/ui/prefs.rs:719
+#: src/ui/miniwindow.rs:933
 #, no-c-format
 msgid "Large"
 msgstr "大"
 
-#: src/ui/miniwindow.rs:931
+#: src/ui/miniwindow.rs:934
 msgctxt "mini player"
 msgid "Custom"
 msgstr "自訂"
 
-#: src/ui/miniwindow.rs:948 src/ui/prefs.rs:645 src/ui/prefs.rs:1178
-#: src/ui/prefs.rs:1180
+#: src/ui/miniwindow.rs:951 src/ui/prefs.rs:666 src/ui/prefs.rs:1202
+#: src/ui/prefs.rs:1204
 #, no-c-format
 msgid "Layout"
 msgstr "版面配置"
 
-#: src/ui/miniwindow.rs:955 src/ui/prefs.rs:1189
+#: src/ui/miniwindow.rs:958 src/ui/prefs.rs:1213
 #, no-c-format
 msgid "Shape"
 msgstr "形狀"
 
-#: src/ui/miniwindow.rs:963 src/ui/prefs.rs:1200
+#: src/ui/miniwindow.rs:966 src/ui/prefs.rs:1224
 msgctxt "mini player"
 msgid "Size"
 msgstr "大小"
 
-#: src/ui/miniwindow.rs:975 src/ui/prefs.rs:1215
+#: src/ui/miniwindow.rs:978 src/ui/prefs.rs:1239
 #, no-c-format
 msgid "Keep on Top"
 msgstr "置頂"
 
-#: src/ui/miniwindow.rs:977 src/ui/prefs.rs:1224
+#: src/ui/miniwindow.rs:980 src/ui/prefs.rs:1248
 #, no-c-format
 msgid "Show Lyrics Line"
 msgstr "顯示歌詞行"
 
-#: src/ui/miniwindow.rs:979 src/ui/prefs.rs:1227
+#: src/ui/miniwindow.rs:982 src/ui/prefs.rs:1251
 #, no-c-format
 msgid "Hide at the Screen’s Edge"
 msgstr "在螢幕邊緣隱藏"
 
-#: src/ui/navigation.rs:27 src/ui/prefs.rs:660 src/ui/shortcuts.rs:49
+#: src/ui/modelrows.rs:32
+#, no-c-format
+msgid "The quickest. It misses many words."
+msgstr "速度最快，但會漏掉很多詞。"
+
+#: src/ui/modelrows.rs:33
+#, no-c-format
+msgid "Quick, for a phone or an older computer."
+msgstr "速度快，適合手機或較舊的電腦。"
+
+#: src/ui/modelrows.rs:34
+#, no-c-format
+msgid "As quick as Base, and better at songs in English."
+msgstr "與 Base 一樣快，對英文歌曲更準確。"
+
+#: src/ui/modelrows.rs:35
+#, no-c-format
+msgid "More exact than Base, and light enough for a phone."
+msgstr "比 Base 更準確，體積小，手機也能用。"
+
+#: src/ui/modelrows.rs:36
+#, no-c-format
+msgid "A good balance of speed and exactness."
+msgstr "速度與準確度兼顧。"
+
+#: src/ui/modelrows.rs:37
+#, no-c-format
+msgid "More exact than Small, and slower."
+msgstr "比 Small 更準確，也更慢。"
+
+#: src/ui/modelrows.rs:38
+#, no-c-format
+msgid "Nearly as exact as Large, and quicker."
+msgstr "準確度接近 Large，速度更快。"
+
+#: src/ui/modelrows.rs:39
+#, no-c-format
+msgid "Large Turbo Compact at full precision, in twice the memory."
+msgstr "Large Turbo Compact 的完整精度版，記憶體用量為兩倍。"
+
+#: src/ui/modelrows.rs:40
+#, no-c-format
+msgid "Nearly as exact as Large, in half the memory. Slow."
+msgstr "準確度接近 Large，記憶體減半。速度慢。"
+
+#: src/ui/modelrows.rs:41
+#, no-c-format
+msgid "The most exact, and the slowest."
+msgstr "最準確，也最慢。"
+
+#: src/ui/modelrows.rs:42
+#, no-c-format
+msgid "Small and quick, for moods and guessed styles."
+msgstr "小而快，用於情緒分組和推測風格。"
+
+#: src/ui/modelrows.rs:56
+#, no-c-format
+msgid "{language} only · needs {memory} of memory"
+msgstr "僅{language} · 需要 {memory} 記憶體"
+
+#: src/ui/modelrows.rs:61
+#, no-c-format
+msgid "{count} languages · needs {memory} of memory"
+msgstr "{count} 種語言 · 需要 {memory} 記憶體"
+
+#: src/ui/modelrows.rs:149
+#, no-c-format
+msgid "{size}. {current} is used until it is ready."
+msgstr "{size}。在它就緒之前使用 {current}。"
+
+#: src/ui/modelrows.rs:152
+#, no-c-format
+msgid "{size}, downloaded once."
+msgstr "{size}，只需下載一次。"
+
+#: src/ui/modelrows.rs:155
+#, no-c-format
+msgid "Download the {model} Model?"
+msgstr "要下載 {model} 模型嗎？"
+
+#: src/ui/modelrows.rs:170
+#, no-c-format
+msgid "Larger models recognise singing better and take longer."
+msgstr "模型越大，辨識歌聲越準確，所需時間也越長。"
+
+#: src/ui/modelrows.rs:171
+#, no-c-format
+msgid ""
+"The text model reads titles and lyrics, for Mood and for guessed styles."
+msgstr "文字模型讀取標題和歌詞，用於情緒分組和推測風格。"
+
+#: src/ui/modelrows.rs:173
+#, no-c-format
+msgid "On-Device Models"
+msgstr "裝置上的模型"
+
+#: src/ui/modelrows.rs:194
+#, no-c-format
+msgid "Recommended for this device"
+msgstr "推薦用於此裝置"
+
+#: src/ui/modelrows.rs:251
+#, no-c-format
+msgid "Delete…"
+msgstr "刪除…"
+
+#: src/ui/modelrows.rs:266
+#, no-c-format
+msgid "Delete the {model} Model?"
+msgstr "要刪除 {model} 模型嗎？"
+
+#: src/ui/modelrows.rs:267
+#, no-c-format
+msgid "You can download it again."
+msgstr "你可以重新下載。"
+
+#: src/ui/modelrows.rs:308
+#, no-c-format
+msgid "Downloading… {percent}%"
+msgstr "正在下載… {percent}%"
+
+#: src/ui/modelrows.rs:311
+#, no-c-format
+msgid "Ready"
+msgstr "已就緒"
+
+#: src/ui/modelrows.rs:314
+#, no-c-format
+msgid "Stopped at {percent}%"
+msgstr "已停在 {percent}%"
+
+#: src/ui/modelrows.rs:317
+#, no-c-format
+msgid "Used when it is ready"
+msgstr "就緒後使用"
+
+#: src/ui/navigation.rs:29 src/ui/prefs.rs:681 src/ui/shortcuts.rs:49
 msgctxt "sidebar"
 msgid "Home"
 msgstr "首頁"
 
-#: src/ui/navigation.rs:28 src/ui/pages/foryou.rs:40 src/ui/shortcuts.rs:50
+#: src/ui/navigation.rs:30 src/ui/pages/foryou.rs:40 src/ui/shortcuts.rs:50
 msgctxt "sidebar"
 msgid "For You"
 msgstr "為你推薦"
 
-#: src/ui/navigation.rs:29 src/ui/shortcuts.rs:51
+#: src/ui/navigation.rs:31 src/ui/shortcuts.rs:51
 msgctxt "sidebar"
 msgid "Albums"
 msgstr "專輯"
 
-#: src/ui/navigation.rs:30 src/ui/shortcuts.rs:52
+#: src/ui/navigation.rs:32 src/ui/shortcuts.rs:52
 msgctxt "sidebar"
 msgid "Artists"
 msgstr "藝人"
 
-#: src/ui/navigation.rs:31 src/ui/shortcuts.rs:53
+#: src/ui/navigation.rs:33 src/ui/shortcuts.rs:53
 msgctxt "sidebar"
 msgid "Songs"
 msgstr "歌曲"
 
-#: src/ui/navigation.rs:32 src/ui/shortcuts.rs:54
+#: src/ui/navigation.rs:34 src/ui/shortcuts.rs:54
 msgctxt "sidebar"
 msgid "Playlists"
 msgstr "播放清單"
 
-#: src/ui/navigation.rs:33 src/ui/pages/home.rs:192 src/ui/shortcuts.rs:55
+#: src/ui/navigation.rs:35 src/ui/pages/home.rs:201 src/ui/shortcuts.rs:55
 msgctxt "sidebar"
 msgid "Favourites"
 msgstr "最愛"
 
-#: src/ui/navigation.rs:34 src/ui/shortcuts.rs:56
+#: src/ui/navigation.rs:36 src/ui/shortcuts.rs:56
 msgctxt "sidebar"
 msgid "Downloads"
 msgstr "下載"
 
-#: src/ui/navigation.rs:35
+#: src/ui/navigation.rs:37
 msgctxt "sidebar"
 msgid "Search"
 msgstr "搜尋"
 
-#: src/ui/navigation.rs:36 src/ui/shortcuts.rs:58
+#: src/ui/navigation.rs:38 src/ui/shortcuts.rs:58
 msgctxt "sidebar"
 msgid "Sources"
 msgstr "來源"
 
-#: src/ui/navigation.rs:37
+#: src/ui/navigation.rs:39
 msgctxt "sidebar"
 msgid "Settings"
 msgstr "設定"
 
-#: src/ui/navigation.rs:119 src/ui/topbar.rs:301 src/ui/window.rs:69
+#: src/ui/navigation.rs:123 src/ui/topbar.rs:304 src/ui/window.rs:77
 #, no-c-format
 msgid "Library sections"
 msgstr "資料庫分區"
 
-#: src/ui/navigation.rs:138 src/ui/topbar.rs:310
+#: src/ui/navigation.rs:142 src/ui/topbar.rs:313
 #, no-c-format
 msgid "Open Files…"
 msgstr "開啟檔案…"
@@ -1467,27 +2200,7 @@ msgstr "最新"
 msgid "No Comments Yet"
 msgstr "還沒有評論"
 
-#: src/ui/nowplaying/comments.rs:239
-#, no-c-format
-msgid "Just now"
-msgstr "剛剛"
-
-#: src/ui/nowplaying/comments.rs:240
-msgid "{n} minute ago"
-msgid_plural "{n} minutes ago"
-msgstr[0] "{n} 分鐘前"
-
-#: src/ui/nowplaying/comments.rs:241
-msgid "{n} hour ago"
-msgid_plural "{n} hours ago"
-msgstr[0] "{n} 小時前"
-
-#: src/ui/nowplaying/comments.rs:242
-msgid "{n} day ago"
-msgid_plural "{n} days ago"
-msgstr[0] "{n} 天前"
-
-#: src/ui/nowplaying/comments.rs:287
+#: src/ui/nowplaying/comments.rs:277
 msgid "{n} like"
 msgid_plural "{n} likes"
 msgstr[0] "{n} 個讚"
@@ -1502,7 +2215,7 @@ msgstr "找不到"
 msgid "in the file's tags"
 msgstr "來自檔案標籤"
 
-#: src/ui/nowplaying/info.rs:291 src/ui/nowplaying/making.rs:184
+#: src/ui/nowplaying/info.rs:291 src/ui/nowplaying/making.rs:185
 #, no-c-format
 msgid "Made by AI Lyrics · {engine}"
 msgstr "由 AI 歌詞製作 · {engine}"
@@ -1522,13 +2235,13 @@ msgstr "逐字同步"
 msgid "Line by line"
 msgstr "逐行同步"
 
-#: src/ui/nowplaying/lyrics.rs:170 src/ui/nowplaying/lyrics.rs:538
-#: src/ui/sortsheet.rs:109
+#: src/ui/nowplaying/lyrics.rs:207 src/ui/nowplaying/lyrics.rs:587
+#: src/ui/sortsheet.rs:110
 #, no-c-format
 msgid "No Lyrics"
 msgstr "沒有歌詞"
 
-#: src/ui/nowplaying/lyrics.rs:172 src/ui/nowplaying/lyrics.rs:535
+#: src/ui/nowplaying/lyrics.rs:209 src/ui/nowplaying/lyrics.rs:584
 #, no-c-format
 msgid ""
 "Jellyfesh shows lyrics from a .lrc, .ttml or .vtt file next to the song, or "
@@ -1537,230 +2250,219 @@ msgstr ""
 "Jellyfesh 會顯示歌曲旁的 .lrc、.ttml 或 .vtt 檔案中的歌詞，或檔案標籤中的歌"
 "詞。"
 
-#: src/ui/nowplaying/lyrics.rs:454
+#: src/ui/nowplaying/lyrics.rs:505
 #, no-c-format
 msgid "Lyrics aren't shown while {service} plays."
 msgstr "{service} 播放時不顯示歌詞。"
 
-#: src/ui/nowplaying/lyrics.rs:664
+#: src/ui/nowplaying/lyrics.rs:720
 #, no-c-format
 msgid "Play from this line"
 msgstr "從這句歌詞開始播放"
 
-#: src/ui/nowplaying/making.rs:42
+#: src/ui/nowplaying/making.rs:43
 #, no-c-format
 msgid "Waiting…"
 msgstr "正在等待…"
 
-#: src/ui/nowplaying/making.rs:43
+#: src/ui/nowplaying/making.rs:44
 #, no-c-format
 msgid "Reading Audio…"
 msgstr "正在讀取音訊…"
 
-#: src/ui/nowplaying/making.rs:44
+#: src/ui/nowplaying/making.rs:45
 #, no-c-format
 msgid "Sending to {origin}…"
 msgstr "正在傳送到 {origin}…"
 
-#: src/ui/nowplaying/making.rs:46
+#: src/ui/nowplaying/making.rs:47
 #, no-c-format
 msgid "Recognising… {percent}%"
 msgstr "正在辨識… {percent}%"
 
-#: src/ui/nowplaying/making.rs:48
+#: src/ui/nowplaying/making.rs:49
 #, no-c-format
 msgid "Timing Words…"
 msgstr "正在為字詞計時…"
 
-#: src/ui/nowplaying/making.rs:123
+#: src/ui/nowplaying/making.rs:124
 #, no-c-format
 msgid "Time These Lyrics"
 msgstr "為這些歌詞計時"
 
-#: src/ui/nowplaying/making.rs:134
+#: src/ui/nowplaying/making.rs:135
 #, no-c-format
 msgid "Couldn’t make lyrics: {message}"
 msgstr "無法製作歌詞：{message}"
 
-#: src/ui/nowplaying/making.rs:135 src/ui/pages/discover.rs:290
-#: src/ui/pages/downloads.rs:197 src/ui/pages/foryou.rs:212
-#: src/ui/sortsheet.rs:449
+#: src/ui/nowplaying/making.rs:136 src/ui/pages/discover.rs:290
+#: src/ui/pages/downloads.rs:216 src/ui/pages/foryou.rs:212
+#: src/ui/sortsheet.rs:450
 #, no-c-format
 msgid "Try Again"
 msgstr "再試一次"
 
-#: src/ui/nowplaying/making.rs:141
+#: src/ui/nowplaying/making.rs:142
 #, no-c-format
 msgid "Download the {model} model ({size}) to make lyrics on this device."
 msgstr "下載 {model} 模型（{size}）即可在這部裝置上製作歌詞。"
 
-#: src/ui/nowplaying/making.rs:150 src/ui/sortsheet.rs:419
+#: src/ui/nowplaying/making.rs:151 src/ui/sortsheet.rs:420
 #, no-c-format
 msgid "Downloading {model}… {percent}%"
 msgstr "正在下載 {model}… {percent}%"
 
-#: src/ui/nowplaying/making.rs:158
+#: src/ui/nowplaying/making.rs:159
 #, no-c-format
 msgid "Add your API key to make lyrics online."
 msgstr "加入你的 API 金鑰即可在線上製作歌詞。"
 
-#: src/ui/nowplaying/making.rs:159
+#: src/ui/nowplaying/making.rs:160
 #, no-c-format
 msgid "Open AI Lyrics Settings"
 msgstr "打開 AI 歌詞設定"
 
-#: src/ui/nowplaying/mod.rs:195 src/ui/pages/search.rs:355
-#: src/ui/pages/settings.rs:23
+#: src/ui/nowplaying/mod.rs:216 src/ui/pages/search.rs:311
+#: src/ui/pages/settings.rs:25
 #, no-c-format
 msgid "Library"
 msgstr "資料庫"
 
-#: src/ui/nowplaying/mod.rs:201 src/ui/nowplaying/mod.rs:202
+#: src/ui/nowplaying/mod.rs:222 src/ui/nowplaying/mod.rs:223
 #, no-c-format
 msgid "Back to Library"
 msgstr "返回資料庫"
 
-#: src/ui/nowplaying/mod.rs:206
+#: src/ui/nowplaying/mod.rs:227
 #, no-c-format
 msgid "Now Playing views"
 msgstr "正在播放檢視"
 
-#: src/ui/nowplaying/mod.rs:210 src/ui/playerbar.rs:255 src/ui/shortcuts.rs:44
+#: src/ui/nowplaying/mod.rs:231 src/ui/playerbar.rs:260 src/ui/shortcuts.rs:44
 #, no-c-format
 msgid "Queue"
 msgstr "播放佇列"
 
-#: src/ui/nowplaying/mod.rs:211
+#: src/ui/nowplaying/mod.rs:232
 #, no-c-format
 msgid "Info"
 msgstr "資訊"
 
-#: src/ui/nowplaying/mod.rs:212 src/ui/pages/sources.rs:62
+#: src/ui/nowplaying/mod.rs:233 src/ui/pages/sources.rs:62
 #, no-c-format
 msgid "Comments"
 msgstr "評論"
 
-#: src/ui/nowplaying/mod.rs:228 src/ui/nowplaying/mod.rs:1167
-#: src/ui/prefs.rs:725 src/ui/shortcuts.rs:45
-#, no-c-format
-msgid "Show Translations"
-msgstr "顯示翻譯"
-
-#: src/ui/nowplaying/mod.rs:229 src/ui/nowplaying/mod.rs:1200
+#: src/ui/nowplaying/mod.rs:255 src/ui/nowplaying/mod.rs:1323
 #, no-c-format
 msgid "Vinyl"
 msgstr "黑膠唱片"
 
-#: src/ui/nowplaying/mod.rs:342 src/ui/playerbar.rs:237
+#: src/ui/nowplaying/mod.rs:372 src/ui/playerbar.rs:242
 #, no-c-format
 msgid "Position"
 msgstr "播放位置"
 
-#: src/ui/nowplaying/mod.rs:372 src/ui/playerbar.rs:355
+#: src/ui/nowplaying/mod.rs:402 src/ui/playerbar.rs:360
 #, no-c-format
 msgid "Player"
 msgstr "播放器"
 
-#: src/ui/nowplaying/mod.rs:1043 src/ui/nowplaying/mod.rs:1096
+#: src/ui/nowplaying/mod.rs:1157 src/ui/nowplaying/mod.rs:1211
 #, no-c-format
 msgid "Artwork of {title}"
 msgstr "〈{title}〉的封面"
 
-#: src/ui/nowplaying/mod.rs:1052
+#: src/ui/nowplaying/mod.rs:1166
 #, no-c-format
 msgid "Pick a song, an album or a playlist."
 msgstr "選擇一首歌、一張專輯或一個播放清單。"
 
-#: src/ui/nowplaying/queue.rs:138 src/ui/nowplaying/queue.rs:147
+#: src/ui/nowplaying/queue.rs:144 src/ui/nowplaying/queue.rs:153
 #, no-c-format
 msgid "Up Next"
 msgstr "接下來播放"
 
-#: src/ui/nowplaying/queue.rs:157 src/ui/nowplaying/queue.rs:262
+#: src/ui/nowplaying/queue.rs:163 src/ui/nowplaying/queue.rs:281
 #, no-c-format
 msgid "Clear Queue"
 msgstr "清除播放佇列"
 
-#: src/ui/nowplaying/queue.rs:173
+#: src/ui/nowplaying/queue.rs:179
 #, no-c-format
 msgid "Nothing Up Next"
 msgstr "接下來沒有歌曲"
 
-#: src/ui/nowplaying/queue.rs:174
+#: src/ui/nowplaying/queue.rs:180
 #, no-c-format
 msgid "Use Play Next or Play Last on any song, album or playlist."
 msgstr "在任何歌曲、專輯或播放清單上使用「接著播放」或「最後播放」。"
 
-#: src/ui/nowplaying/queue.rs:219
+#: src/ui/nowplaying/queue.rs:232
 #, no-c-format
 msgid "Up Next is in {service}."
 msgstr "接下來播放的歌曲在 {service} 中。"
 
-#: src/ui/nowplaying/queue.rs:258
+#: src/ui/nowplaying/queue.rs:277
 #, no-c-format
 msgid "Clear the Queue?"
 msgstr "清除播放佇列？"
 
-#: src/ui/nowplaying/queue.rs:259
+#: src/ui/nowplaying/queue.rs:278
 #, no-c-format
 msgid "Playback stops and every song is removed from the queue."
 msgstr "播放將停止，所有歌曲都會從佇列中移除。"
 
-#: src/ui/outputs.rs:52 src/ui/outputs.rs:125 src/ui/prefs.rs:1345
+#: src/ui/outputs.rs:51 src/ui/outputs.rs:124 src/ui/prefs.rs:1369
 #, no-c-format
 msgid "Output Device"
 msgstr "輸出裝置"
 
-#: src/ui/outputs.rs:106
-#, no-c-format
-msgid "Devices"
-msgstr "裝置"
-
-#: src/ui/outputs.rs:130 src/ui/outputs.rs:134 src/ui/prefs.rs:1745
+#: src/ui/outputs.rs:129 src/ui/outputs.rs:133 src/ui/prefs.rs:1769
 #, no-c-format
 msgid "System Default"
 msgstr "系統預設"
 
-#: src/ui/outputs.rs:131
+#: src/ui/outputs.rs:130
 #, no-c-format
 msgid "Output Device: {device}"
 msgstr "輸出裝置：{device}"
 
-#: src/ui/pages/detail.rs:210
+#: src/ui/pages/detail.rs:323
 #, no-c-format
 msgid "{songs}, {duration}"
 msgstr "{songs}，{duration}"
 
-#: src/ui/pages/detail.rs:219
+#: src/ui/pages/detail.rs:332
 msgid "{n} hour"
 msgid_plural "{n} hours"
 msgstr[0] "{n} 小時"
 
-#: src/ui/pages/detail.rs:220
+#: src/ui/pages/detail.rs:333
 msgid "{n} minute"
 msgid_plural "{n} minutes"
 msgstr[0] "{n} 分鐘"
 
-#: src/ui/pages/detail.rs:225
+#: src/ui/pages/detail.rs:338
 #, no-c-format
 msgid "{hours} {minutes}"
 msgstr "{hours} {minutes}"
 
-#: src/ui/pages/detail.rs:326
+#: src/ui/pages/detail.rs:440
 #, no-c-format
 msgid "This album has no songs left in your library."
 msgstr "這張專輯在資料庫中已沒有歌曲。"
 
-#: src/ui/pages/detail.rs:409 src/ui/pages/library.rs:284
-#: src/ui/pages/library.rs:290 src/ui/pages/library.rs:300
-#: src/ui/pages/search.rs:345
+#: src/ui/pages/detail.rs:524 src/ui/pages/library.rs:280
+#: src/ui/pages/library.rs:286 src/ui/pages/library.rs:296
+#: src/ui/pages/search.rs:301
 #, no-c-format
 msgid "Albums"
 msgstr "專輯"
 
-#: src/ui/pages/detail.rs:424 src/ui/pages/library.rs:417
-#: src/ui/pages/library.rs:426 src/ui/pages/library.rs:441
-#: src/ui/pages/search.rs:344
+#: src/ui/pages/detail.rs:539 src/ui/pages/library.rs:415
+#: src/ui/pages/library.rs:424 src/ui/pages/library.rs:439
+#: src/ui/pages/search.rs:300
 #, no-c-format
 msgid "Songs"
 msgstr "歌曲"
@@ -1780,13 +2482,13 @@ msgstr "這裡還沒有內容。"
 msgid "For You"
 msgstr "為你推薦"
 
-#: src/ui/pages/discover.rs:306 src/ui/pages/home.rs:175
-#: src/ui/pages/home.rs:187 src/ui/pages/library.rs:178
+#: src/ui/pages/discover.rs:306 src/ui/pages/home.rs:184
+#: src/ui/pages/home.rs:196 src/ui/pages/library.rs:174
 #, no-c-format
 msgid "Recently Added"
 msgstr "最近加入"
 
-#: src/ui/pages/discover.rs:307 src/ui/pages/home.rs:191
+#: src/ui/pages/discover.rs:307 src/ui/pages/home.rs:200
 #, no-c-format
 msgid "Most Played"
 msgstr "最常播放"
@@ -1801,121 +2503,115 @@ msgstr "重新發現"
 msgid "See All"
 msgstr "檢視全部"
 
-#: src/ui/pages/downloads.rs:29
+#: src/ui/pages/downloads.rs:31
 #, no-c-format
 msgid "Your {service} server doesn't allow downloads for this account."
 msgstr "你的 {service} 伺服器不允許此帳號下載。"
 
-#: src/ui/pages/downloads.rs:33
+#: src/ui/pages/downloads.rs:35
 #, no-c-format
 msgid "{service} doesn't offer downloads."
 msgstr "{service} 不提供下載。"
 
-#: src/ui/pages/downloads.rs:39
+#: src/ui/pages/downloads.rs:41
 #, no-c-format
 msgid "{service} only lets your account play a preview of this song."
 msgstr "{service} 只允許你的帳號試聽這首歌。"
 
-#: src/ui/pages/downloads.rs:43
+#: src/ui/pages/downloads.rs:45
 #, no-c-format
 msgid "{service} sent a protected file, which Jellyfesh doesn't download."
 msgstr "{service} 傳來的是受保護的檔案，Jellyfesh 不會下載。"
 
-#: src/ui/pages/downloads.rs:59 src/ui/pages/downloads.rs:91
-#: src/ui/pages/downloads.rs:92 src/ui/pages/settings.rs:24
+#: src/ui/pages/downloads.rs:65 src/ui/pages/downloads.rs:97
+#: src/ui/pages/downloads.rs:98 src/ui/pages/settings.rs:26
 #: src/ui/pages/sources.rs:64
 #, no-c-format
 msgid "Downloads"
 msgstr "下載"
 
-#: src/ui/pages/downloads.rs:85
+#: src/ui/pages/downloads.rs:91
 #, no-c-format
 msgid "No Downloads Yet"
 msgstr "還沒有下載內容"
 
-#: src/ui/pages/downloads.rs:86
+#: src/ui/pages/downloads.rs:92
 #, no-c-format
 msgid "Download albums and playlists from your servers to play them offline."
 msgstr "從你的伺服器下載專輯和播放清單，即可離線播放。"
 
-#: src/ui/pages/downloads.rs:143
+#: src/ui/pages/downloads.rs:151
 #, no-c-format
 msgid "Downloads resume when you're back online."
 msgstr "恢復連線後將繼續下載。"
 
-#: src/ui/pages/downloads.rs:144
+#: src/ui/pages/downloads.rs:152
 #, no-c-format
 msgid "Downloads resume when you're off a metered connection."
 msgstr "離開計量付費連線後將繼續下載。"
 
-#: src/ui/pages/downloads.rs:151
+#: src/ui/pages/downloads.rs:162
 #, no-c-format
 msgid "In Progress"
 msgstr "進行中"
 
-#: src/ui/pages/downloads.rs:190
+#: src/ui/pages/downloads.rs:242
 #, no-c-format
 msgid "Waiting"
 msgstr "等待中"
 
-#: src/ui/pages/downloads.rs:192 src/ui/prefs.rs:868
-#: src/ui/widgets/seekbar.rs:823
-#, no-c-format
-msgid "{percent} %"
-msgstr "{percent}%"
-
-#: src/ui/pages/downloads.rs:195
+#: src/ui/pages/downloads.rs:247
 #, no-c-format
 msgid "Downloading…"
 msgstr "正在下載…"
 
-#: src/ui/pages/downloads.rs:266 src/ui/rows.rs:354 src/ui/rows.rs:355
+#: src/ui/pages/downloads.rs:308 src/ui/rows.rs:397 src/ui/rows.rs:398
 #, no-c-format
 msgid "Downloaded"
 msgstr "已下載"
 
-#: src/ui/pages/downloads.rs:287
+#: src/ui/pages/downloads.rs:329
 #, no-c-format
 msgid "Remove Download…"
 msgstr "移除下載…"
 
-#: src/ui/pages/downloads.rs:294
+#: src/ui/pages/downloads.rs:336
 #, no-c-format
 msgid "Remove the Download of “{name}”?"
 msgstr "要移除「{name}」的下載嗎？"
 
-#: src/ui/pages/downloads.rs:296
+#: src/ui/pages/downloads.rs:338
 #, no-c-format
 msgid "The file is deleted from this device. You can download it again."
 msgstr "檔案會從此裝置中刪除。你可以再次下載。"
 
-#: src/ui/pages/downloads.rs:300
+#: src/ui/pages/downloads.rs:342
 #, no-c-format
 msgid "Remove Download"
 msgstr "移除下載"
 
-#: src/ui/pages/favourites.rs:54 src/ui/pages/favourites.rs:66
-#: src/ui/pages/favourites.rs:91 src/ui/pages/favourites.rs:92
+#: src/ui/pages/favourites.rs:56 src/ui/pages/favourites.rs:68
+#: src/ui/pages/favourites.rs:84 src/ui/pages/favourites.rs:102
 #, no-c-format
 msgid "Favourites"
 msgstr "最愛"
 
-#: src/ui/pages/favourites.rs:59 src/ui/prefs.rs:1516 src/ui/radio.rs:82
+#: src/ui/pages/favourites.rs:61 src/ui/prefs.rs:1540 src/ui/radio.rs:82
 #, no-c-format
 msgid "Radio"
 msgstr "電台"
 
-#: src/ui/pages/favourites.rs:87
+#: src/ui/pages/favourites.rs:98
 #, no-c-format
 msgid "Could Not Load Favourites"
 msgstr "無法載入最愛"
 
-#: src/ui/pages/favourites.rs:179
+#: src/ui/pages/favourites.rs:188
 #, no-c-format
 msgid "No Favourites Yet"
 msgstr "還沒有最愛"
 
-#: src/ui/pages/favourites.rs:180
+#: src/ui/pages/favourites.rs:189
 #, no-c-format
 msgid "Songs you mark with the heart appear here."
 msgstr "你以愛心標記的歌曲會出現在這裡。"
@@ -1935,210 +2631,204 @@ msgstr "尚無推薦"
 msgid "Play some music or sign in to a source to see recommendations here."
 msgstr "播放一些音樂，或登入一個來源，即可在這裡看到推薦。"
 
-#: src/ui/pages/home.rs:165 src/ui/pages/home.rs:201 src/ui/pages/home.rs:202
+#: src/ui/pages/home.rs:174 src/ui/pages/home.rs:210 src/ui/pages/home.rs:211
 #, no-c-format
 msgid "Home"
 msgstr "首頁"
 
-#: src/ui/pages/home.rs:190
+#: src/ui/pages/home.rs:199
 #, no-c-format
 msgid "Recently Played"
 msgstr "最近播放"
 
-#: src/ui/pages/home.rs:258 src/ui/welcome.rs:59 src/ui/welcome.rs:67
+#: src/ui/pages/home.rs:272 src/ui/welcome.rs:60 src/ui/welcome.rs:68
 #, no-c-format
 msgid "Welcome to Jellyfesh"
 msgstr "歡迎使用 Jellyfesh"
 
-#: src/ui/pages/home.rs:262
+#: src/ui/pages/home.rs:276
 #, no-c-format
 msgid "Add your music folders, or connect a server in Sources."
 msgstr "加入你的音樂資料夾，或在「來源」中連線至伺服器。"
 
-#: src/ui/pages/home.rs:267 src/ui/pages/library.rs:156
+#: src/ui/pages/home.rs:281 src/ui/pages/library.rs:152
 #, no-c-format
 msgid "Add Music Folder…"
 msgstr "加入音樂資料夾…"
 
-#: src/ui/pages/home.rs:270 src/ui/pages/sources.rs:154
-#: src/ui/pages/sources.rs:160 src/ui/pluginguide.rs:267
-#: src/ui/pluginguide.rs:411 src/ui/sources_ui.rs:31
+#: src/ui/pages/home.rs:284 src/ui/pages/sources.rs:154
+#: src/ui/pages/sources.rs:160 src/ui/pluginguide.rs:273
+#: src/ui/pluginguide.rs:417 src/ui/sources_ui.rs:31
 #, no-c-format
 msgid "Add a Source"
 msgstr "新增來源"
 
-#: src/ui/pages/home.rs:405
+#: src/ui/pages/home.rs:419
 msgid "{n} album"
 msgid_plural "{n} albums"
 msgstr[0] "{n} 張專輯"
 
-#: src/ui/pages/home.rs:406
+#: src/ui/pages/home.rs:420
 msgid "{n} artist"
 msgid_plural "{n} artists"
 msgstr[0] "{n} 位藝人"
 
-#: src/ui/pages/library.rs:201
+#: src/ui/pages/library.rs:197
 #, no-c-format
 msgid "Descending"
 msgstr "遞減"
 
-#: src/ui/pages/library.rs:295
+#: src/ui/pages/library.rs:291
 #, no-c-format
 msgid "No Albums Yet"
 msgstr "還沒有專輯"
 
-#: src/ui/pages/library.rs:296
+#: src/ui/pages/library.rs:292
 #, no-c-format
 msgid "Add a music folder to see your albums here."
 msgstr "加入音樂資料夾後，你的專輯會顯示在這裡。"
 
-#: src/ui/pages/library.rs:319
+#: src/ui/pages/library.rs:315
 #, no-c-format
 msgid "Sort Albums"
 msgstr "專輯排序"
 
-#: src/ui/pages/library.rs:339 src/ui/pages/library.rs:345
-#: src/ui/pages/library.rs:355 src/ui/pages/search.rs:346
+#: src/ui/pages/library.rs:336 src/ui/pages/library.rs:342
+#: src/ui/pages/library.rs:352 src/ui/pages/search.rs:302
 #, no-c-format
 msgid "Artists"
 msgstr "藝人"
 
-#: src/ui/pages/library.rs:350
+#: src/ui/pages/library.rs:347
 #, no-c-format
 msgid "No Artists Yet"
 msgstr "還沒有藝人"
 
-#: src/ui/pages/library.rs:351
+#: src/ui/pages/library.rs:348
 #, no-c-format
 msgid "Add a music folder to see your artists here."
 msgstr "加入音樂資料夾後，你的藝人會顯示在這裡。"
 
-#: src/ui/pages/library.rs:435
+#: src/ui/pages/library.rs:433
 #, no-c-format
 msgid "No Songs Yet"
 msgstr "還沒有歌曲"
 
-#: src/ui/pages/library.rs:436
+#: src/ui/pages/library.rs:434
 #, no-c-format
 msgid "Add a music folder to see your songs here."
 msgstr "加入音樂資料夾後，你的歌曲會顯示在這裡。"
 
-#: src/ui/pages/library.rs:458
+#: src/ui/pages/library.rs:456
 #, no-c-format
 msgid "Sort Songs"
 msgstr "歌曲排序"
 
-#: src/ui/pages/mod.rs:157 src/ui/pages/mod.rs:160 src/ui/pages/mod.rs:161
-#: src/ui/pluginguide.rs:179 src/ui/shortcuts.rs:60
-#, no-c-format
-msgid "Back"
-msgstr "返回"
-
-#: src/ui/pages/mod.rs:275 src/ui/window.rs:42
+#: src/ui/pages/mod.rs:275 src/ui/window.rs:48
 msgctxt "sidebar"
 msgid "Library"
 msgstr "資料庫"
 
-#: src/ui/pages/mod.rs:545 src/ui/shortcuts.rs:48
+#: src/ui/pages/mod.rs:586 src/ui/shortcuts.rs:48
 #, no-c-format
 msgid "Refresh"
 msgstr "重新整理"
 
-#: src/ui/pages/playlists.rs:31 src/ui/pages/playlists.rs:37
-#: src/ui/pages/playlists.rs:74 src/ui/pages/playlists.rs:75
-#: src/ui/pages/search.rs:347
+#: src/ui/pages/playlists.rs:33 src/ui/pages/playlists.rs:39
+#: src/ui/pages/playlists.rs:76 src/ui/pages/playlists.rs:77
+#: src/ui/pages/search.rs:303
 #, no-c-format
 msgid "Playlists"
 msgstr "播放清單"
 
-#: src/ui/pages/playlists.rs:40 src/ui/pages/playlists.rs:65
+#: src/ui/pages/playlists.rs:42 src/ui/pages/playlists.rs:67
 #, no-c-format
 msgid "New Playlist…"
 msgstr "新增播放清單…"
 
-#: src/ui/pages/playlists.rs:42
+#: src/ui/pages/playlists.rs:44
 #, no-c-format
 msgid "Import Playlist…"
 msgstr "匯入播放清單…"
 
-#: src/ui/pages/playlists.rs:62
+#: src/ui/pages/playlists.rs:64
 #, no-c-format
 msgid "No Playlists Yet"
 msgstr "還沒有播放清單"
 
-#: src/ui/pages/playlists.rs:63
+#: src/ui/pages/playlists.rs:65
 #, no-c-format
 msgid "Make a playlist to keep songs together."
 msgstr "建立播放清單，把歌曲收在一起。"
 
-#: src/ui/pages/playlists.rs:71
+#: src/ui/pages/playlists.rs:73
 #, no-c-format
 msgid "Could Not Load Playlists"
 msgstr "無法載入播放清單"
 
-#: src/ui/pages/playlists.rs:169
+#: src/ui/pages/playlists.rs:165
 #, no-c-format
 msgid "Create"
 msgstr "建立"
 
-#: src/ui/pages/playlists.rs:236
+#: src/ui/pages/playlists.rs:232
 #, no-c-format
 msgid "Playlists (M3U8, CSV)"
 msgstr "播放清單（M3U8、CSV）"
 
-#: src/ui/pages/playlists.rs:243
+#: src/ui/pages/playlists.rs:239
 #, no-c-format
 msgid "Import Playlist"
 msgstr "匯入播放清單"
 
-#: src/ui/pages/playlists.rs:300
+#: src/ui/pages/playlists.rs:296
 #, no-c-format
 msgid "Playlist (M3U8)"
 msgstr "播放清單（M3U8）"
 
-#: src/ui/pages/playlists.rs:300
+#: src/ui/pages/playlists.rs:296
 #, no-c-format
 msgid "Playlist (CSV)"
 msgstr "播放清單（CSV）"
 
-#: src/ui/pages/playlists.rs:307
+#: src/ui/pages/playlists.rs:303
 #, no-c-format
 msgid "Export Playlist"
 msgstr "匯出播放清單"
 
-#: src/ui/pages/playlists.rs:322
+#: src/ui/pages/playlists.rs:318
 #, no-c-format
 msgid "Saved to {path}"
 msgstr "已儲存到 {path}"
 
-#: src/ui/pages/playlists.rs:357 src/ui/pages/playlists.rs:370
+#: src/ui/pages/playlists.rs:353 src/ui/pages/playlists.rs:366
 #: src/ui/pages/sources.rs:551
 #, no-c-format
 msgid "Playlist"
 msgstr "播放清單"
 
-#: src/ui/pages/playlists.rs:381
+#: src/ui/pages/playlists.rs:377
 #, no-c-format
 msgid "Export Playlist…"
 msgstr "匯出播放清單…"
 
-#: src/ui/pages/playlists.rs:464
+#: src/ui/pages/playlists.rs:461
 #, no-c-format
 msgid "This Playlist Is Empty"
 msgstr "這個播放清單是空的"
 
-#: src/ui/pages/playlists.rs:465
+#: src/ui/pages/playlists.rs:462
 #, no-c-format
 msgid "Add songs from their menu with Add to Playlist."
 msgstr "在歌曲的選單中選擇「加入播放清單…」即可加入。"
 
-#: src/ui/pages/search.rs:148 src/ui/topbar.rs:304
+#: src/ui/pages/search.rs:148 src/ui/topbar.rs:307
 #, no-c-format
 msgid "Songs, albums and artists"
 msgstr "歌曲、專輯和藝人"
 
-#: src/ui/pages/search.rs:152 src/ui/pages/search.rs:197
-#: src/ui/pages/search.rs:369 src/ui/shortcuts.rs:57 src/ui/topbar.rs:309
+#: src/ui/pages/search.rs:152 src/ui/pages/search.rs:198
+#: src/ui/pages/search.rs:325 src/ui/shortcuts.rs:57 src/ui/topbar.rs:312
 #, no-c-format
 msgid "Search"
 msgstr "搜尋"
@@ -2153,8 +2843,8 @@ msgstr "搜尋你的音樂"
 msgid "Find songs, albums and artists in your library and in your sources."
 msgstr "在資料庫和來源中尋找歌曲、專輯和藝人。"
 
-#: src/ui/pages/search.rs:182 src/ui/pages/search.rs:426
-#: src/ui/pages/search.rs:441
+#: src/ui/pages/search.rs:182 src/ui/pages/search.rs:403
+#: src/ui/pages/search.rs:418
 #, no-c-format
 msgid "No Results"
 msgstr "沒有結果"
@@ -2164,48 +2854,48 @@ msgstr "沒有結果"
 msgid "Try other words."
 msgstr "換個關鍵字試試。"
 
-#: src/ui/pages/search.rs:348
+#: src/ui/pages/search.rs:304
 #, no-c-format
 msgid "Folders"
 msgstr "資料夾"
 
-#: src/ui/pages/search.rs:354
+#: src/ui/pages/search.rs:310
 #, no-c-format
 msgid "All"
 msgstr "全部"
 
-#: src/ui/pages/search.rs:451
+#: src/ui/pages/search.rs:428
 #, no-c-format
 msgid "From Your Sources"
 msgstr "來自我的來源"
 
-#: src/ui/pages/search.rs:475
+#: src/ui/pages/search.rs:452
 #, no-c-format
 msgid "Results from {service}"
 msgstr "來自 {service} 的結果"
 
-#: src/ui/pages/search.rs:522
+#: src/ui/pages/search.rs:497
 #, no-c-format
 msgid "Show More"
 msgstr "顯示更多"
 
-#: src/ui/pages/settings.rs:21
+#: src/ui/pages/settings.rs:23
 #, no-c-format
 msgid "Appearance"
 msgstr "外觀"
 
-#: src/ui/pages/settings.rs:22
+#: src/ui/pages/settings.rs:24
 #, no-c-format
 msgid "Playback"
 msgstr "播放"
 
-#: src/ui/pages/settings.rs:25 src/ui/pages/sources.rs:144
+#: src/ui/pages/settings.rs:27 src/ui/pages/sources.rs:144
 #: src/ui/pages/sources.rs:183 src/ui/pages/sources.rs:184
 #, no-c-format
 msgid "Sources"
 msgstr "來源"
 
-#: src/ui/pages/settings.rs:27
+#: src/ui/pages/settings.rs:29
 #, no-c-format
 msgid "About"
 msgstr "關於"
@@ -2230,7 +2920,7 @@ msgstr[0] "{n} 天前更新"
 msgid "Nothing liked in {service} yet."
 msgstr "你在 {service} 中還沒有喜歡的內容。"
 
-#: src/ui/pages/sources.rs:30 src/ui/sources_ui.rs:167
+#: src/ui/pages/sources.rs:30 src/ui/sources_ui.rs:168
 #, no-c-format
 msgid "Official"
 msgstr "官方"
@@ -2325,17 +3015,17 @@ msgstr "我的來源"
 msgid "Sources Settings…"
 msgstr "來源設定…"
 
-#: src/ui/pages/sources.rs:212 src/ui/sources_ui.rs:581
+#: src/ui/pages/sources.rs:212 src/ui/sources_ui.rs:582
 #, no-c-format
 msgid "No Sources Installed"
 msgstr "尚未安裝來源"
 
-#: src/ui/pages/sources.rs:213 src/ui/sources_ui.rs:582
+#: src/ui/pages/sources.rs:213 src/ui/sources_ui.rs:583
 #, no-c-format
 msgid "Install a source plugin from a .jfpkg file."
 msgstr "從 .jfpkg 檔案安裝來源外掛。"
 
-#: src/ui/pages/sources.rs:255 src/ui/prefs.rs:1376
+#: src/ui/pages/sources.rs:255 src/ui/prefs.rs:1085 src/ui/prefs.rs:1400
 #, no-c-format
 msgid "Off"
 msgstr "關閉"
@@ -2360,72 +3050,72 @@ msgstr "這裡什麼也沒有"
 msgid "{service} lists this playlist's songs only in {service}."
 msgstr "此播放清單中的歌曲只在 {service} 中列出。"
 
-#: src/ui/playerbar.rs:129 src/ui/playerbar.rs:332 src/ui/shortcuts.rs:47
+#: src/ui/playerbar.rs:131 src/ui/playerbar.rs:337 src/ui/shortcuts.rs:47
 #, no-c-format
 msgid "Open Mini Player"
 msgstr "開啟迷你播放器"
 
-#: src/ui/playerbar.rs:270 src/ui/transport.rs:165
+#: src/ui/playerbar.rs:275 src/ui/transport.rs:165
 #, no-c-format
 msgid "Volume"
 msgstr "音量"
 
-#: src/ui/playerbar.rs:471 src/ui/playerbar.rs:506
+#: src/ui/playerbar.rs:476 src/ui/playerbar.rs:511
 #, no-c-format
 msgid "Open Now Playing: {title}"
 msgstr "開啟正在播放：{title}"
 
-#: src/ui/pluginguide.rs:59 src/ui/pluginguide.rs:271
+#: src/ui/pluginguide.rs:61 src/ui/pluginguide.rs:277
 #, no-c-format
 msgid "Managing Plugins"
 msgstr "管理外掛"
 
-#: src/ui/pluginguide.rs:178
+#: src/ui/pluginguide.rs:184
 #, no-c-format
 msgid "Skip"
 msgstr "略過"
 
-#: src/ui/pluginguide.rs:180 src/ui/pluginguide.rs:247 src/ui/welcome.rs:137
+#: src/ui/pluginguide.rs:186 src/ui/pluginguide.rs:253 src/ui/welcome.rs:138
 #, no-c-format
 msgid "Continue"
 msgstr "繼續"
 
-#: src/ui/pluginguide.rs:241
+#: src/ui/pluginguide.rs:247
 #, no-c-format
 msgid "Page {n} of {total}"
 msgstr "第 {n} 頁，共 {total} 頁"
 
-#: src/ui/pluginguide.rs:266
+#: src/ui/pluginguide.rs:272
 #, no-c-format
 msgid "What Plugins Are"
 msgstr "什麼是外掛"
 
-#: src/ui/pluginguide.rs:268 src/ui/sources_ui.rs:42
+#: src/ui/pluginguide.rs:274 src/ui/sources_ui.rs:42
 #, no-c-format
 msgid "Unofficial Plugins"
 msgstr "非官方外掛"
 
-#: src/ui/pluginguide.rs:269
+#: src/ui/pluginguide.rs:275
 #, no-c-format
 msgid "Turn On, Update and Uninstall"
 msgstr "開啟、更新和解除安裝"
 
-#: src/ui/pluginguide.rs:270
+#: src/ui/pluginguide.rs:276
 #, no-c-format
 msgid "Install from a File"
 msgstr "從檔案安裝"
 
-#: src/ui/pluginguide.rs:277
+#: src/ui/pluginguide.rs:283
 #, no-c-format
 msgid "Jellyfesh plays the music in your folders. Plugins add the rest."
 msgstr "Jellyfesh 播放你資料夾中的音樂，其餘的由外掛加入。"
 
-#: src/ui/pluginguide.rs:278
+#: src/ui/pluginguide.rs:284
 #, no-c-format
 msgid "Choose a service, then sign in. You can add more later in Sources."
 msgstr "選擇一項服務，然後登入。之後可以在「來源」中新增更多。"
 
-#: src/ui/pluginguide.rs:280
+#: src/ui/pluginguide.rs:286
 #, no-c-format
 msgid ""
 "Some services have no official way in. Unofficial plugins connect without "
@@ -2434,7 +3124,7 @@ msgstr ""
 "有些服務沒有官方的連線方式。非官方外掛未經這些服務許可就會連線，因此在你允許"
 "之前保持關閉。"
 
-#: src/ui/pluginguide.rs:283
+#: src/ui/pluginguide.rs:289
 #, no-c-format
 msgid ""
 "Turn a plugin off and its sign-in and settings stay. The plugins that come "
@@ -2443,7 +3133,7 @@ msgstr ""
 "關閉外掛後，它的登入和設定仍會保留。Jellyfesh 內建的外掛會隨 Jellyfesh 一起更"
 "新。"
 
-#: src/ui/pluginguide.rs:286
+#: src/ui/pluginguide.rs:292
 #, no-c-format
 msgid ""
 "A plugin is one .jfpkg file. Install only plugins whose maker you trust: "
@@ -2452,187 +3142,147 @@ msgstr ""
 "一個外掛就是一個 .jfpkg 檔案。請只安裝你信任其作者的外掛：Jellyfesh 不會檢查"
 "非官方外掛。"
 
-#: src/ui/pluginguide.rs:293
+#: src/ui/pluginguide.rs:299
 #, no-c-format
 msgid "You find all of this in Settings › Sources and Settings › Extensions."
 msgstr "這些都在「設定 › 來源」和「設定 › 延伸功能」中。"
 
-#: src/ui/pluginguide.rs:328
+#: src/ui/pluginguide.rs:334
 #, no-c-format
 msgid "**Sources** play music from your own server or a service."
 msgstr "**來源**播放你自己的伺服器或某項服務中的音樂。"
 
-#: src/ui/pluginguide.rs:332
+#: src/ui/pluginguide.rs:338
 #, no-c-format
 msgid "**Extensions** add features, such as AI Lyrics and Customize."
 msgstr "**延伸功能**加入功能，例如 AI 歌詞和自訂。"
 
-#: src/ui/pluginguide.rs:346
+#: src/ui/pluginguide.rs:352
 #, no-c-format
 msgid "A plugin can reach only the addresses it lists, and never your files."
 msgstr "外掛只能連線到它列出的位址，絕不會接觸你的檔案。"
 
-#: src/ui/pluginguide.rs:358
+#: src/ui/pluginguide.rs:364
 #, no-c-format
 msgid "To remove one, choose Uninstall… under it in Settings."
 msgstr "要移除外掛，請在「設定」中該外掛下方選擇「解除安裝…」。"
 
-#: src/ui/pluginguide.rs:372 src/ui/sources_ui.rs:104
+#: src/ui/pluginguide.rs:378 src/ui/sources_ui.rs:105
 #, no-c-format
 msgid "Install from File…"
 msgstr "從檔案安裝…"
 
-#: src/ui/pluginguide.rs:458 src/ui/sources_ui.rs:37
+#: src/ui/pluginguide.rs:464 src/ui/sources_ui.rs:37
 #, no-c-format
 msgid "Installed"
 msgstr "已安裝"
 
-#: src/ui/prefs.rs:474
-#, no-c-format
-msgid "Blue"
-msgstr "藍色"
-
-#: src/ui/prefs.rs:475
-#, no-c-format
-msgid "Cyan"
-msgstr "青色"
-
-#: src/ui/prefs.rs:476
+#: src/ui/prefs.rs:497
 #, no-c-format
 msgid "Teal"
 msgstr "藍綠色"
 
-#: src/ui/prefs.rs:477
-#, no-c-format
-msgid "Green"
-msgstr "綠色"
-
-#: src/ui/prefs.rs:478
+#: src/ui/prefs.rs:499
 #, no-c-format
 msgid "Olive"
 msgstr "橄欖綠"
 
-#: src/ui/prefs.rs:479
-#, no-c-format
-msgid "Orange"
-msgstr "橙色"
-
-#: src/ui/prefs.rs:480
-#, no-c-format
-msgid "Red"
-msgstr "紅色"
-
-#: src/ui/prefs.rs:481
+#: src/ui/prefs.rs:502
 #, no-c-format
 msgid "Rose"
 msgstr "玫瑰紅"
 
-#: src/ui/prefs.rs:482
+#: src/ui/prefs.rs:503
 #, no-c-format
 msgid "Magenta"
 msgstr "洋紅"
 
-#: src/ui/prefs.rs:483
-#, no-c-format
-msgid "Violet"
-msgstr "紫羅蘭色"
-
-#: src/ui/prefs.rs:498 src/ui/prefs.rs:505 src/ui/prefs.rs:507
+#: src/ui/prefs.rs:519 src/ui/prefs.rs:526 src/ui/prefs.rs:528
 #, no-c-format
 msgid "Theme"
 msgstr "主題"
 
-#: src/ui/prefs.rs:498
+#: src/ui/prefs.rs:519
 #, no-c-format
 msgid "Light, dark, or the same as the system."
 msgstr "淺色、深色或與系統相同。"
 
-#: src/ui/prefs.rs:501
-#, no-c-format
-msgid "System"
-msgstr "跟隨系統"
-
-#: src/ui/prefs.rs:502
+#: src/ui/prefs.rs:523
 #, no-c-format
 msgid "Light"
 msgstr "淺色"
 
-#: src/ui/prefs.rs:503
+#: src/ui/prefs.rs:524
 #, no-c-format
 msgid "Dark"
 msgstr "深色"
 
-#: src/ui/prefs.rs:511 src/ui/prefs.rs:528
-#, no-c-format
-msgid "Accent Colour"
-msgstr "強調色"
-
-#: src/ui/prefs.rs:513
+#: src/ui/prefs.rs:534
 #, no-c-format
 msgid "Follow the Artwork"
 msgstr "跟隨封面"
 
-#: src/ui/prefs.rs:514
+#: src/ui/prefs.rs:535
 #, no-c-format
 msgid "The colour of buttons, selections and the Misty field."
 msgstr "按鈕、選取項目和 Misty 背景的顏色。"
 
-#: src/ui/prefs.rs:545
+#: src/ui/prefs.rs:566
 #, no-c-format
 msgid "Colour"
 msgstr "顏色"
 
-#: src/ui/prefs.rs:547
+#: src/ui/prefs.rs:568
 #, no-c-format
 msgid "Custom Hue"
 msgstr "自訂色相"
 
-#: src/ui/prefs.rs:552 src/ui/prefs.rs:1702
+#: src/ui/prefs.rs:573 src/ui/prefs.rs:1726 src/ui/proxy.rs:83
 #, no-c-format
 msgid "Custom"
 msgstr "自訂"
 
-#: src/ui/prefs.rs:560 src/ui/prefs.rs:569 src/ui/prefs.rs:584
+#: src/ui/prefs.rs:581 src/ui/prefs.rs:590 src/ui/prefs.rs:605
 #, no-c-format
 msgid "Transparency"
 msgstr "透明度"
 
-#: src/ui/prefs.rs:561
+#: src/ui/prefs.rs:582
 #, no-c-format
 msgid "How much of the background shows through the glass."
 msgstr "玻璃透出多少背景。"
 
-#: src/ui/prefs.rs:570
+#: src/ui/prefs.rs:591
 msgctxt "transparency"
 msgid "Solid"
 msgstr "不透明"
 
-#: src/ui/prefs.rs:572
+#: src/ui/prefs.rs:593
 msgctxt "transparency"
 msgid "Clear"
 msgstr "透明"
 
-#: src/ui/prefs.rs:587
+#: src/ui/prefs.rs:608
 #, no-c-format
 msgid "Panel Material"
 msgstr "面板材質"
 
-#: src/ui/prefs.rs:588
+#: src/ui/prefs.rs:609
 msgctxt "panel material"
 msgid "Solid"
 msgstr "不透明"
 
-#: src/ui/prefs.rs:588 src/ui/prefs.rs:630
+#: src/ui/prefs.rs:609 src/ui/prefs.rs:651
 #, no-c-format
 msgid "Frosted"
 msgstr "磨砂"
 
-#: src/ui/prefs.rs:596
+#: src/ui/prefs.rs:617
 #, no-c-format
 msgid "Menus and popovers stay solid while transparency is reduced."
 msgstr "減少透明度時，選單和彈出面板保持不透明。"
 
-#: src/ui/prefs.rs:598
+#: src/ui/prefs.rs:619
 #, no-c-format
 msgid ""
 "Menus and popovers open on a solid surface. Frosted lets the page show "
@@ -2640,22 +3290,22 @@ msgid ""
 msgstr ""
 "選單和彈出面板以不透明的表面開啟。選擇「磨砂」時，下方的頁面會隱約透出。"
 
-#: src/ui/prefs.rs:616
+#: src/ui/prefs.rs:637
 #, no-c-format
 msgid "Reduce Motion and Transparency"
 msgstr "減少動態效果與透明度"
 
-#: src/ui/prefs.rs:618
+#: src/ui/prefs.rs:639
 #, no-c-format
 msgid "Solid surfaces instead of glass, and short fades instead of movement."
 msgstr "以純色表面取代玻璃效果，以短暫的淡入淡出取代移動。"
 
-#: src/ui/prefs.rs:623
+#: src/ui/prefs.rs:644
 #, no-c-format
 msgid "Glass Style"
 msgstr "玻璃樣式"
 
-#: src/ui/prefs.rs:625
+#: src/ui/prefs.rs:646
 #, no-c-format
 msgid ""
 "How glass looks everywhere: Standard is Misty’s; the others change its blur, "
@@ -2663,72 +3313,72 @@ msgid ""
 msgstr ""
 "整個 App 中玻璃的外觀：標準是 Misty 的玻璃，其他樣式會改變模糊、色調和色彩。"
 
-#: src/ui/prefs.rs:629
+#: src/ui/prefs.rs:650
 msgctxt "glass"
 msgid "Clear"
 msgstr "透明"
 
-#: src/ui/prefs.rs:631
+#: src/ui/prefs.rs:652
 #, no-c-format
 msgid "Smoked"
 msgstr "煙灰"
 
-#: src/ui/prefs.rs:632
+#: src/ui/prefs.rs:653
 #, no-c-format
 msgid "Milky"
 msgstr "乳白"
 
-#: src/ui/prefs.rs:633
+#: src/ui/prefs.rs:654
 #, no-c-format
 msgid "Deep"
 msgstr "深邃"
 
-#: src/ui/prefs.rs:648
+#: src/ui/prefs.rs:669
 #, no-c-format
 msgid "Sidebar"
 msgstr "側邊欄"
 
-#: src/ui/prefs.rs:649
+#: src/ui/prefs.rs:670
 #, no-c-format
 msgid "Top Bar"
 msgstr "頂端列"
 
-#: src/ui/prefs.rs:650
+#: src/ui/prefs.rs:671
 #, no-c-format
 msgid "Icon Rail"
 msgstr "圖示列"
 
-#: src/ui/prefs.rs:652 src/ui/prefs.rs:655
+#: src/ui/prefs.rs:673 src/ui/prefs.rs:676
 #, no-c-format
 msgid "Navigation"
 msgstr "導覽"
 
-#: src/ui/prefs.rs:656
+#: src/ui/prefs.rs:677
 #, no-c-format
 msgid "Where the places are in a wide window."
 msgstr "寬視窗中各頁面入口的位置。"
 
-#: src/ui/prefs.rs:661
+#: src/ui/prefs.rs:682
 msgctxt "home layout"
 msgid "Shelves"
 msgstr "橫排封面"
 
-#: src/ui/prefs.rs:661
+#: src/ui/prefs.rs:682
 msgctxt "home layout"
 msgid "Compact"
 msgstr "精簡"
 
-#: src/ui/prefs.rs:663
+#: src/ui/prefs.rs:684
 #, no-c-format
 msgid "Compact shows more of your music at once."
 msgstr "「精簡」一次顯示更多音樂。"
 
-#: src/ui/prefs.rs:669 src/ui/prefs.rs:681 src/ui/prefs.rs:706
+#: src/ui/prefs.rs:690 src/ui/prefs.rs:702 src/ui/prefs.rs:727
 #, no-c-format
 msgid "Now Playing Backdrop"
 msgstr "正在播放背景"
 
-#: src/ui/prefs.rs:671
+#: src/ui/prefs.rs:692
 #, no-c-format
 msgid ""
 "Artwork tones the cover’s colours behind Now Playing; Blurred Cover shows "
@@ -2737,54 +3387,49 @@ msgstr ""
 "「封面」在正在播放畫面後方鋪上封面的色調；「模糊封面」顯示模糊後的封面本身；"
 "「Misty」則使用同色調的 Misty 背景。"
 
-#: src/ui/prefs.rs:676
-#, no-c-format
-msgid "Artwork"
-msgstr "封面"
-
-#: src/ui/prefs.rs:677
+#: src/ui/prefs.rs:698
 #, no-c-format
 msgid "Blurred Cover"
 msgstr "模糊封面"
 
-#: src/ui/prefs.rs:678
+#: src/ui/prefs.rs:699
 #, no-c-format
 msgid "Misty"
 msgstr "Misty"
 
-#: src/ui/prefs.rs:679
+#: src/ui/prefs.rs:700
 #, no-c-format
 msgid "Fluid"
 msgstr "流體"
 
-#: src/ui/prefs.rs:698
+#: src/ui/prefs.rs:719
 #, no-c-format
 msgid ""
 "Fluid moves the cover’s colours slowly behind Now Playing. It stays still "
 "while motion is reduced."
 msgstr "流體會讓封面的顏色在正在播放背景中緩緩流動。減少動態效果時保持靜止。"
 
-#: src/ui/prefs.rs:708
+#: src/ui/prefs.rs:729
 #, no-c-format
 msgid "Fluid Motion"
 msgstr "流體動態"
 
-#: src/ui/prefs.rs:708 src/ui/sortsheet.rs:104
+#: src/ui/prefs.rs:729 src/ui/prefs.rs:1085 src/ui/sortsheet.rs:105
 #, no-c-format
 msgid "Calm"
 msgstr "平靜"
 
-#: src/ui/prefs.rs:708
+#: src/ui/prefs.rs:729
 #, no-c-format
 msgid "Flowing"
 msgstr "流暢"
 
-#: src/ui/prefs.rs:708
+#: src/ui/prefs.rs:729 src/ui/prefs.rs:1085
 #, no-c-format
 msgid "Lively"
 msgstr "活潑"
 
-#: src/ui/prefs.rs:716
+#: src/ui/prefs.rs:737
 #, no-c-format
 msgid ""
 "Lyrics come from a .ttml, .lrc or .vtt file with the same name as the song, "
@@ -2793,75 +3438,27 @@ msgstr ""
 "歌詞來自與歌曲同名的 .ttml、.lrc 或 .vtt 檔案，或來自歌曲標籤。逐字計時的歌詞"
 "會一個字一個字地亮起。"
 
-#: src/ui/prefs.rs:719
-#, no-c-format
-msgid "Lyrics Size"
-msgstr "歌詞大小"
-
-#: src/ui/prefs.rs:721
-#, no-c-format
-msgid "Lyrics Alignment"
-msgstr "歌詞對齊"
-
-#: src/ui/prefs.rs:722
-msgctxt "alignment"
-msgid "Start"
-msgstr "靠左對齊"
-
-#: src/ui/prefs.rs:722
-msgctxt "alignment"
-msgid "Centre"
-msgstr "置中"
-
-#: src/ui/prefs.rs:727
-#, no-c-format
-msgid ""
-"A line in another language under each lyric line, when the lyrics have one."
-msgstr "歌詞附有翻譯時，在每行歌詞下方顯示另一種語言。"
-
-#: src/ui/prefs.rs:731
-#, no-c-format
-msgid "Show Romanization"
-msgstr "顯示羅馬拼音"
-
-#: src/ui/prefs.rs:733
-#, no-c-format
-msgid "How each line reads in Latin letters, when the lyrics have it."
-msgstr "歌詞附有羅馬拼音時，顯示每行的拉丁字母讀法。"
-
-#: src/ui/prefs.rs:737
-#, no-c-format
-msgid "Gradual Change"
-msgstr "漸變"
-
-#: src/ui/prefs.rs:739
-#, no-c-format
-msgid ""
-"Lines brighten and dim gradually, words fill with a soft edge, and lines "
-"fade at the top and bottom."
-msgstr "歌詞行逐漸變亮和變暗，逐字填色的邊緣柔和，上下兩端的歌詞逐漸淡出。"
-
-#: src/ui/prefs.rs:743
+#: src/ui/prefs.rs:744
 #, no-c-format
 msgid "Show Lyrics Bar"
 msgstr "顯示歌詞列"
 
-#: src/ui/prefs.rs:744
+#: src/ui/prefs.rs:745
 #, no-c-format
 msgid "The line being sung, under the title in the player bar."
 msgstr "在播放列的標題下方顯示正在演唱的那一行。"
 
-#: src/ui/prefs.rs:748
+#: src/ui/prefs.rs:749
 #, no-c-format
 msgid "The current and next line in a small window of their own."
 msgstr "在獨立的小視窗中顯示目前這一行和下一行。"
 
-#: src/ui/prefs.rs:762
+#: src/ui/prefs.rs:758
 #, no-c-format
 msgid "App Icon"
 msgstr "應用程式圖示"
 
-#: src/ui/prefs.rs:764
+#: src/ui/prefs.rs:760
 #, no-c-format
 msgid ""
 "Linux shows the Ice icon everywhere: GNOME takes one icon from the app’s "
@@ -2871,40 +3468,77 @@ msgstr ""
 
 #: src/ui/prefs.rs:773
 #, no-c-format
+msgid "Customize…"
+msgstr "自訂…"
+
+#: src/ui/prefs.rs:774
+#, no-c-format
+msgid "Corners, glass, type, layout and shortcut keys."
+msgstr "圓角、玻璃、字體、版面配置和快捷鍵。"
+
+#: src/ui/prefs.rs:1084 src/ui/prefs.rs:1085
+#, no-c-format
+msgid "Animations"
+msgstr "動畫"
+
+#: src/ui/prefs.rs:1096
+#, no-c-format
 msgid "Opening Animation"
 msgstr "開場動畫"
 
-#: src/ui/prefs.rs:774
+#: src/ui/prefs.rs:1097
 #, no-c-format
 msgid "The Jellyfesh icon draws itself when the app opens."
 msgstr "開啟應用程式時，Jellyfesh 的圖示會自己畫出來。"
 
-#: src/ui/prefs.rs:783
+#: src/ui/prefs.rs:1121
 #, no-c-format
-msgid "Customize…"
-msgstr "自訂…"
+msgid ""
+"Lively is springy, Calm is soft and short, and Off changes everything at "
+"once."
+msgstr "「活潑」富有彈性，「平靜」輕柔短促，「關閉」則立即切換。"
 
-#: src/ui/prefs.rs:785
+#: src/ui/prefs.rs:1123
 #, no-c-format
-msgid "Corners, glass, type, lyrics style, layout and shortcut keys."
-msgstr "圓角、玻璃、字體、歌詞樣式、版面配置和快捷鍵。"
+msgid "Your system asks for less movement, so Jellyfesh only fades."
+msgstr "系統已設為減少動態效果，因此 Jellyfesh 只使用淡入淡出。"
 
-#: src/ui/prefs.rs:1201
+#: src/ui/prefs.rs:1124
+#, no-c-format
+msgid "Reduce Motion and Transparency is on, so Jellyfesh only fades."
+msgstr "「減少動態效果和透明度」已開啟，因此 Jellyfesh 只使用淡入淡出。"
+
+#: src/ui/prefs.rs:1158
+#, no-c-format
+msgid "The language Jellyfesh is shown in."
+msgstr "Jellyfesh 顯示所用的語言。"
+
+#: src/ui/prefs.rs:1163
+#, no-c-format
+msgid "Jellyfesh changes its language when it starts again."
+msgstr "重新啟動 Jellyfesh 後，語言才會變更。"
+
+#: src/ui/prefs.rs:1166
+#, no-c-format
+msgid "Restart Now"
+msgstr "立即重新啟動"
+
+#: src/ui/prefs.rs:1225
 #, no-c-format
 msgid "Drag the mini player’s edge for any other size."
 msgstr "拖曳迷你播放器的邊緣即可調成其他大小。"
 
-#: src/ui/prefs.rs:1219
+#: src/ui/prefs.rs:1243
 #, no-c-format
 msgid "Open When the Window Is Closed"
 msgstr "關閉視窗時開啟"
 
-#: src/ui/prefs.rs:1221
+#: src/ui/prefs.rs:1245
 #, no-c-format
 msgid "Keep the mini player when you close the window while music plays."
 msgstr "播放音樂時關閉視窗，會保留迷你播放器。"
 
-#: src/ui/prefs.rs:1229
+#: src/ui/prefs.rs:1253
 #, no-c-format
 msgid ""
 "Dragged to an edge, the mini player slides out of sight until you point at "
@@ -2912,233 +3546,233 @@ msgid ""
 msgstr ""
 "將迷你播放器拖到螢幕邊緣後，它會滑出視線；指向邊緣的小標籤即可讓它回來。"
 
-#: src/ui/prefs.rs:1315
+#: src/ui/prefs.rs:1339
 #, no-c-format
 msgid "Flat"
 msgstr "平坦"
 
-#: src/ui/prefs.rs:1316
+#: src/ui/prefs.rs:1340
 #, no-c-format
 msgid "Bass Boost"
 msgstr "低音增強"
 
-#: src/ui/prefs.rs:1317
+#: src/ui/prefs.rs:1341
 #, no-c-format
 msgid "Vocal"
 msgstr "人聲"
 
-#: src/ui/prefs.rs:1318
+#: src/ui/prefs.rs:1342
 #, no-c-format
 msgid "Treble"
 msgstr "高音"
 
-#: src/ui/prefs.rs:1331
+#: src/ui/prefs.rs:1355
 #, no-c-format
 msgid "{n} s"
 msgstr "{n} 秒"
 
-#: src/ui/prefs.rs:1343
+#: src/ui/prefs.rs:1367
 #, no-c-format
 msgid "Output"
 msgstr "輸出"
 
-#: src/ui/prefs.rs:1346
+#: src/ui/prefs.rs:1370
 #, no-c-format
 msgid "Where the sound goes."
 msgstr "聲音從哪裡播放。"
 
-#: src/ui/prefs.rs:1353 src/ui/prefs.rs:1355
+#: src/ui/prefs.rs:1377 src/ui/prefs.rs:1379
 #, no-c-format
 msgid "Crossfade"
 msgstr "淡入淡出"
 
-#: src/ui/prefs.rs:1356
+#: src/ui/prefs.rs:1380
 #, no-c-format
 msgid "Blend the end of a song into the next."
 msgstr "讓一首歌的結尾漸漸融入下一首。"
 
-#: src/ui/prefs.rs:1363
+#: src/ui/prefs.rs:1387
 #, no-c-format
 msgid "Album Continuity"
 msgstr "專輯連貫"
 
-#: src/ui/prefs.rs:1364
+#: src/ui/prefs.rs:1388
 #, no-c-format
 msgid "Songs of the same album join without a fade."
 msgstr "同一張專輯的歌曲直接銜接，不淡入淡出。"
 
-#: src/ui/prefs.rs:1373
+#: src/ui/prefs.rs:1397
 #, no-c-format
 msgid "Volume Levelling"
 msgstr "音量平衡"
 
-#: src/ui/prefs.rs:1374
+#: src/ui/prefs.rs:1398
 #, no-c-format
 msgid "Evens out loudness using the ReplayGain tags in your files."
 msgstr "依據檔案中的 ReplayGain 標籤平衡響度。"
 
-#: src/ui/prefs.rs:1378 src/ui/prefs.rs:1394
+#: src/ui/prefs.rs:1402 src/ui/prefs.rs:1418
 #, no-c-format
 msgid "Preamp"
 msgstr "前級增益"
 
-#: src/ui/prefs.rs:1379
+#: src/ui/prefs.rs:1403
 #, no-c-format
 msgid "Decibels added to every song"
 msgstr "每首歌增加的分貝數"
 
-#: src/ui/prefs.rs:1387 src/ui/prefs.rs:1388
+#: src/ui/prefs.rs:1411 src/ui/prefs.rs:1412
 #, no-c-format
 msgid "Equalizer"
 msgstr "等化器"
 
-#: src/ui/prefs.rs:1391
+#: src/ui/prefs.rs:1415
 #, no-c-format
 msgid "Preset"
 msgstr "預設集"
 
-#: src/ui/prefs.rs:1395
+#: src/ui/prefs.rs:1419
 #, no-c-format
 msgid "Decibels added before the bands"
 msgstr "在各頻段之前增加的分貝數"
 
-#: src/ui/prefs.rs:1412
+#: src/ui/prefs.rs:1436
 #, no-c-format
 msgid "{freq} Hz"
 msgstr "{freq} 赫茲"
 
-#: src/ui/prefs.rs:1424
+#: src/ui/prefs.rs:1448
 #, no-c-format
 msgid "Reset to Flat"
 msgstr "重設為平坦"
 
-#: src/ui/prefs.rs:1448
+#: src/ui/prefs.rs:1472
 #, no-c-format
 msgid "Streaming"
 msgstr "串流"
 
-#: src/ui/prefs.rs:1471
+#: src/ui/prefs.rs:1495
 #, no-c-format
 msgid "Streaming Quality"
 msgstr "串流音質"
 
-#: src/ui/prefs.rs:1472
+#: src/ui/prefs.rs:1496
 #, no-c-format
 msgid "Auto plays lossless, or High on a metered connection."
 msgstr "「自動」以無損播放，在計量制連線上以「高」播放。"
 
-#: src/ui/prefs.rs:1518
+#: src/ui/prefs.rs:1542
 #, no-c-format
 msgid "Explore"
 msgstr "探索範圍"
 
-#: src/ui/prefs.rs:1519
+#: src/ui/prefs.rs:1543
 #, no-c-format
 msgid "Familiar"
 msgstr "熟悉"
 
-#: src/ui/prefs.rs:1519
+#: src/ui/prefs.rs:1543
 #, no-c-format
 msgid "Balanced"
 msgstr "均衡"
 
-#: src/ui/prefs.rs:1519
+#: src/ui/prefs.rs:1543
 #, no-c-format
 msgid "Adventurous"
 msgstr "冒險"
 
-#: src/ui/prefs.rs:1521
+#: src/ui/prefs.rs:1545
 #, no-c-format
 msgid "How far Radio reaches beyond your liked songs."
 msgstr "電台從你最愛的歌曲向外延伸多遠。"
 
-#: src/ui/prefs.rs:1541
+#: src/ui/prefs.rs:1565
 #, no-c-format
 msgid "Startup"
 msgstr "啟動"
 
-#: src/ui/prefs.rs:1543
+#: src/ui/prefs.rs:1567
 #, no-c-format
 msgid "Resume Playback"
 msgstr "繼續播放"
 
-#: src/ui/prefs.rs:1544
+#: src/ui/prefs.rs:1568
 #, no-c-format
 msgid "Start playing where you left off when Jellyfesh opens."
 msgstr "開啟 Jellyfesh 時從上次停下的地方繼續播放。"
 
-#: src/ui/prefs.rs:1786
+#: src/ui/prefs.rs:1810
 #, no-c-format
 msgid "Music Folders"
 msgstr "音樂資料夾"
 
-#: src/ui/prefs.rs:1787
+#: src/ui/prefs.rs:1811
 #, no-c-format
 msgid "Jellyfesh reads every audio file in these folders."
 msgstr "Jellyfesh 會讀取這些資料夾中的所有音訊檔案。"
 
-#: src/ui/prefs.rs:1797
+#: src/ui/prefs.rs:1821
 #, no-c-format
 msgid "Watch Folders"
 msgstr "監看資料夾"
 
-#: src/ui/prefs.rs:1798
+#: src/ui/prefs.rs:1822
 #, no-c-format
 msgid "Update the library when files change."
 msgstr "檔案變更時更新資料庫。"
 
-#: src/ui/prefs.rs:1806
+#: src/ui/prefs.rs:1830
 #, no-c-format
 msgid "Look for new, changed and removed files."
 msgstr "尋找新增、變更與已移除的檔案。"
 
-#: src/ui/prefs.rs:1808
+#: src/ui/prefs.rs:1832
 #, no-c-format
 msgid "Rescan Library"
 msgstr "重新掃描資料庫"
 
-#: src/ui/prefs.rs:1823
+#: src/ui/prefs.rs:1847
 #, no-c-format
 msgid "Last Scan"
 msgstr "上次掃描"
 
-#: src/ui/prefs.rs:1862
+#: src/ui/prefs.rs:1886
 #, no-c-format
 msgid "No Folders Yet"
 msgstr "還沒有資料夾"
 
-#: src/ui/prefs.rs:1870
+#: src/ui/prefs.rs:1894
 #, no-c-format
 msgid "Add Folder…"
 msgstr "加入資料夾…"
 
-#: src/ui/prefs.rs:1902
+#: src/ui/prefs.rs:1926
 msgid "{n} file checked"
 msgid_plural "{n} files checked"
 msgstr[0] "已檢查 {n} 個檔案"
 
-#: src/ui/prefs.rs:1911
+#: src/ui/prefs.rs:1935
 #, no-c-format
 msgid "{added} added, {updated} updated, {removed} removed"
 msgstr "新增 {added}，更新 {updated}，移除 {removed}"
 
-#: src/ui/prefs.rs:1951
+#: src/ui/prefs.rs:1975
 #, no-c-format
 msgid "Remove Folder…"
 msgstr "移除資料夾…"
 
-#: src/ui/prefs.rs:1956
+#: src/ui/prefs.rs:1980
 #, no-c-format
 msgid "Remove “{name}” from the library?"
 msgstr "要從資料庫中移除「{name}」嗎？"
 
-#: src/ui/prefs.rs:1958
+#: src/ui/prefs.rs:1982
 #, no-c-format
 msgid ""
 "Its songs leave the library and its playlists. The files stay where they are."
 msgstr "其中的歌曲將離開資料庫及其播放清單。檔案仍保留在原處。"
 
-#: src/ui/prefs.rs:1962
+#: src/ui/prefs.rs:1986
 #, no-c-format
 msgid "Remove Folder"
 msgstr "移除資料夾"
@@ -3186,17 +3820,17 @@ msgstr ""
 msgid "This code has expired."
 msgstr "此啟用碼已過期。"
 
-#: src/ui/pro.rs:42
+#: src/ui/pro.rs:43
 #, no-c-format
 msgid "This code works until {date}."
 msgstr "此啟用碼可使用至 {date}。"
 
-#: src/ui/pro.rs:48
+#: src/ui/pro.rs:49
 #, no-c-format
 msgid "Sign in this device by {date} to keep Pro on."
 msgstr "請在 {date} 前在此裝置上登入，以保持 Pro 開啟。"
 
-#: src/ui/pro.rs:57
+#: src/ui/pro.rs:58
 #, no-c-format
 msgid ""
 "Entering a code signs this device in with the Jellyfesh Pro server: "
@@ -3210,7 +3844,7 @@ msgstr ""
 "Jellyfesh 版本，伺服器也會看到你的 IP 位址和大概位置。啟動時的檢查會再次詢問"
 "伺服器。「移除啟用碼」會讓此裝置登出。"
 
-#: src/ui/pro.rs:60
+#: src/ui/pro.rs:61
 #, no-c-format
 msgid ""
 "Jellyfesh checks a code by downloading the public list of valid codes; it "
@@ -3220,102 +3854,102 @@ msgstr ""
 "Jellyfesh 透過下載公開的有效啟用碼清單來檢查啟用碼，不會傳送任何關於你或啟用"
 "碼的資訊。如果啟用碼需要在裝置上登入，Jellyfesh 會先詢問你。"
 
-#: src/ui/pro.rs:84 src/ui/welcome.rs:46
+#: src/ui/pro.rs:83 src/ui/welcome.rs:46
 #, no-c-format
 msgid "Pro features are free in this preview build."
 msgstr "在此預覽版中，Pro 功能免費。"
 
-#: src/ui/pro.rs:85
+#: src/ui/pro.rs:84
 #, no-c-format
 msgid "Jellyfesh Pro · Purchased"
 msgstr "Jellyfesh Pro · 已購買"
 
-#: src/ui/pro.rs:91
+#: src/ui/pro.rs:90
 #, no-c-format
 msgid "Pro is on · code …-{suffix} · checked today"
 msgstr "Pro 已開啟 · 啟用碼 …-{suffix} · 今天已檢查"
 
-#: src/ui/pro.rs:99
+#: src/ui/pro.rs:98
 #, no-c-format
 msgid "Pro is on · code …-{suffix} · checked {date}"
 msgstr "Pro 已開啟 · 啟用碼 …-{suffix} · {date} 已檢查"
 
-#: src/ui/pro.rs:107
+#: src/ui/pro.rs:106
 #, no-c-format
 msgid "Pro is on · code …-{suffix} · signed in on this device · checked today"
 msgstr "Pro 已開啟 · 啟用碼 …-{suffix} · 已在此裝置上登入 · 今天已檢查"
 
-#: src/ui/pro.rs:115
+#: src/ui/pro.rs:114
 #, no-c-format
 msgid "Pro is on · code …-{suffix} · signed in on this device · checked {date}"
 msgstr "Pro 已開啟 · 啟用碼 …-{suffix} · 已在此裝置上登入 · {date} 已檢查"
 
-#: src/ui/pro.rs:118
+#: src/ui/pro.rs:117
 #, no-c-format
 msgid "Checking your code…"
 msgstr "正在檢查你的啟用碼…"
 
-#: src/ui/pro.rs:120
+#: src/ui/pro.rs:119
 #, no-c-format
 msgid "Couldn’t check your code; Pro stays on until {date}."
 msgstr "無法檢查你的啟用碼；Pro 將保持開啟至 {date}。"
 
-#: src/ui/pro.rs:124
+#: src/ui/pro.rs:123
 #, no-c-format
 msgid ""
 "Pro is paused: connect to the internet so Jellyfesh can check your code."
 msgstr "Pro 已暫停：請連上網際網路，以便 Jellyfesh 檢查你的啟用碼。"
 
-#: src/ui/pro.rs:127
+#: src/ui/pro.rs:126
 #, no-c-format
 msgid "Pro is paused: Jellyfesh couldn’t get the code list. Try again later."
 msgstr "Pro 已暫停：Jellyfesh 無法取得啟用碼清單。請稍後再試。"
 
-#: src/ui/pro.rs:130
+#: src/ui/pro.rs:129
 #, no-c-format
 msgid ""
 "Pro is paused: the code list couldn’t be verified. Update Jellyfesh, then "
 "try again."
 msgstr "Pro 已暫停：無法驗證啟用碼清單。請更新 Jellyfesh，然後再試一次。"
 
-#: src/ui/pro.rs:132
+#: src/ui/pro.rs:131
 #, no-c-format
 msgid "Pro is paused: sign in this device to use your code."
 msgstr "Pro 已暫停：請在此裝置上登入，以使用你的啟用碼。"
 
-#: src/ui/pro.rs:133
+#: src/ui/pro.rs:132
 #, no-c-format
 msgid "This code was removed, so Pro is off."
 msgstr "此啟用碼已被移除，因此 Pro 已關閉。"
 
-#: src/ui/pro.rs:135
+#: src/ui/pro.rs:134
 #, no-c-format
 msgid "This code expired on {date}, so Pro is off."
 msgstr "此啟用碼已於 {date} 過期，因此 Pro 已關閉。"
 
-#: src/ui/pro.rs:139
+#: src/ui/pro.rs:138
 #, no-c-format
 msgid ""
 "This device was signed out of this code, so Pro is off. Enter the code again "
 "to sign it back in."
 msgstr "此裝置已從此啟用碼登出，因此 Pro 已關閉。再次輸入啟用碼即可重新登入。"
 
-#: src/ui/pro.rs:141
+#: src/ui/pro.rs:140
 #, no-c-format
 msgid "AI Lyrics, AI Sorting and Customize are part of Jellyfesh Pro."
 msgstr "AI 歌詞、AI 分類和自訂是 Jellyfesh Pro 的一部分。"
 
-#: src/ui/pro.rs:157
+#: src/ui/pro.rs:156
 #, no-c-format
 msgid "Terms of Sale"
 msgstr "銷售條款"
 
-#: src/ui/pro.rs:175 src/ui/pro.rs:181 src/ui/welcome.rs:113
+#: src/ui/pro.rs:174 src/ui/pro.rs:180 src/ui/welcome.rs:114
 #, no-c-format
 msgid "Jellyfesh Pro"
 msgstr "Jellyfesh Pro"
 
-#: src/ui/pro.rs:188 src/ui/welcome.rs:115
+#: src/ui/pro.rs:187 src/ui/welcome.rs:116
 #, no-c-format
 msgid ""
 "AI Lyrics makes synced lyrics for any song. AI Sorting groups a playlist by "
@@ -3325,42 +3959,32 @@ msgstr ""
 "AI 歌詞可為任何歌曲製作同步歌詞。AI 分類可按語言、歌手、風格和情緒為播放清單"
 "分組。自訂讓 Jellyfesh 成為你的風格：圓角、玻璃、字體、歌詞和佈局。"
 
-#: src/ui/pro.rs:231 src/ui/prosignin.rs:63
+#: src/ui/pro.rs:246 src/ui/prosignin.rs:63
 #, no-c-format
 msgid "Not Now"
 msgstr "稍後再說"
 
-#: src/ui/pro.rs:269
+#: src/ui/pro.rs:291
 #, no-c-format
 msgid "Enter Code"
 msgstr "輸入啟用碼"
 
-#: src/ui/pro.rs:274
-#, no-c-format
-msgid "Code"
-msgstr "啟用碼"
-
-#: src/ui/pro.rs:311 src/ui/pro.rs:393
+#: src/ui/pro.rs:333 src/ui/pro.rs:415
 #, no-c-format
 msgid "Activate"
 msgstr "啟用"
 
-#: src/ui/pro.rs:374
-#, no-c-format
-msgid "Jellyfesh Pro is on."
-msgstr "Jellyfesh Pro 已開啟。"
-
-#: src/ui/pro.rs:415
+#: src/ui/pro.rs:437
 #, no-c-format
 msgid "Remove the Code?"
 msgstr "移除啟用碼？"
 
-#: src/ui/pro.rs:417
+#: src/ui/pro.rs:439
 #, no-c-format
 msgid "Pro features stop until you enter a code or buy Jellyfesh Pro."
 msgstr "在你輸入啟用碼或購買 Jellyfesh Pro 之前，Pro 功能將停止。"
 
-#: src/ui/pro.rs:421
+#: src/ui/pro.rs:443
 #, no-c-format
 msgid "Remove Code"
 msgstr "移除啟用碼"
@@ -3408,42 +4032,78 @@ msgid ""
 "on as before."
 msgstr "在你登入之前，Jellyfesh Pro 會暫停。你的音樂和其他功能都照常使用。"
 
-#: src/ui/prosignin.rs:142
+#: src/ui/proxy.rs:75 src/ui/proxy.rs:81
 #, no-c-format
-msgid "Signing In…"
-msgstr "正在登入…"
+msgid "Proxy"
+msgstr "代理伺服器"
 
-#: src/ui/quality.rs:29
+#: src/ui/proxy.rs:77
+#, no-c-format
+msgid ""
+"How Jellyfesh reaches the internet. Servers on your local network are always "
+"reached directly."
+msgstr "Jellyfesh 連上網際網路的方式。區域網路中的伺服器一律直接連線。"
+
+#: src/ui/proxy.rs:83
+msgctxt "proxy"
+msgid "None"
+msgstr "無"
+
+#: src/ui/proxy.rs:85
+#, no-c-format
+msgid "Address"
+msgstr "位址"
+
+#: src/ui/proxy.rs:90
+#, no-c-format
+msgid ""
+"Not a proxy address. Enter one like http://127.0.0.1:7890 or "
+"socks5://127.0.0.1:1080."
+msgstr ""
+"這不是代理伺服器位址。請輸入類似 http://127.0.0.1:7890 或 "
+"socks5://127.0.0.1:1080 的位址。"
+
+#: src/ui/proxy.rs:102
+#, no-c-format
+msgid "User Name"
+msgstr "使用者名稱"
+
+#: src/ui/proxy.rs:103 src/ui/proxy.rs:105 src/ui/sources_ui.rs:720
+#, no-c-format
+msgid "Optional"
+msgstr "選填"
+
+#: src/ui/quality.rs:28
 #, no-c-format
 msgid "Auto"
 msgstr "自動"
 
-#: src/ui/quality.rs:30
+#: src/ui/quality.rs:29
 #, no-c-format
 msgid "Master"
 msgstr "母帶"
 
-#: src/ui/quality.rs:31
+#: src/ui/quality.rs:30
 #, no-c-format
 msgid "Hi-Res"
 msgstr "高解析度"
 
-#: src/ui/quality.rs:45
+#: src/ui/quality.rs:44
 #, no-c-format
 msgid "{n} kbit/s"
 msgstr "{n} kbit/s"
 
-#: src/ui/quality.rs:166
+#: src/ui/quality.rs:165
 #, no-c-format
 msgid "Quality: {quality}"
 msgstr "音質：{quality}"
 
-#: src/ui/quality.rs:181
+#: src/ui/quality.rs:180
 #, no-c-format
 msgid "Files play as they are."
 msgstr "檔案會按原樣播放。"
 
-#: src/ui/quality.rs:182
+#: src/ui/quality.rs:181
 #, no-c-format
 msgid "Quality is set in {service}."
 msgstr "音質在 {service} 中設定。"
@@ -3474,32 +4134,32 @@ msgstr "正在從電台播放"
 msgid "Songs like your favourites, from your library and your sources."
 msgstr "與你的最愛相似的歌，來自資料庫和你的來源。"
 
-#: src/ui/rows.rs:428
+#: src/ui/rows.rs:473
 #, no-c-format
 msgid "Remove from Queue"
 msgstr "從播放佇列中移除"
 
-#: src/ui/rows.rs:429
+#: src/ui/rows.rs:474
 #, no-c-format
 msgid "Remove from Playlist"
 msgstr "從播放清單移除"
 
-#: src/ui/rows.rs:609 src/ui/rows.rs:1085
+#: src/ui/rows.rs:683 src/ui/rows.rs:1242
 #, no-c-format
 msgid "Play {title}"
 msgstr "播放 {title}"
 
-#: src/ui/rows.rs:614 src/ui/rows.rs:1091
+#: src/ui/rows.rs:687 src/ui/rows.rs:1226
 #, no-c-format
 msgid "More for {title}"
 msgstr "{title} 的更多操作"
 
-#: src/ui/rows.rs:754
+#: src/ui/rows.rs:863
 #, no-c-format
 msgid "Remove {title} from Favourites"
 msgstr "將 {title} 從最愛移除"
 
-#: src/ui/rows.rs:759
+#: src/ui/rows.rs:865
 #, no-c-format
 msgid "Add {title} to Favourites"
 msgstr "將 {title} 加入最愛"
@@ -3614,192 +4274,192 @@ msgstr "{keys} 已被系統使用。"
 msgid "Jellyfesh uses {keys} for something else."
 msgstr "Jellyfesh 已將 {keys} 用於其他操作。"
 
-#: src/ui/sortsheet.rs:52
+#: src/ui/sortsheet.rs:53
 #, no-c-format
 msgid "Singer"
 msgstr "歌手"
 
-#: src/ui/sortsheet.rs:53
+#: src/ui/sortsheet.rs:54
 #, no-c-format
 msgid "Style"
 msgstr "風格"
 
-#: src/ui/sortsheet.rs:54
+#: src/ui/sortsheet.rs:55
 #, no-c-format
 msgid "Mood"
 msgstr "情緒"
 
-#: src/ui/sortsheet.rs:62
+#: src/ui/sortsheet.rs:63
 #, no-c-format
 msgid "Cantonese"
 msgstr "粵語"
 
-#: src/ui/sortsheet.rs:64
+#: src/ui/sortsheet.rs:65
 #, no-c-format
 msgid "Unknown Language"
 msgstr "未知語言"
 
-#: src/ui/sortsheet.rs:72
+#: src/ui/sortsheet.rs:73
 #, no-c-format
 msgid "Unknown Singer"
 msgstr "未知歌手"
 
-#: src/ui/sortsheet.rs:73
+#: src/ui/sortsheet.rs:74
 #, no-c-format
 msgid "Unknown Style"
 msgstr "未知風格"
 
-#: src/ui/sortsheet.rs:77
+#: src/ui/sortsheet.rs:78
 #, no-c-format
 msgid "Not Sorted"
 msgstr "未分類"
 
-#: src/ui/sortsheet.rs:83
+#: src/ui/sortsheet.rs:84
 #, no-c-format
 msgid "Pop"
 msgstr "流行"
 
-#: src/ui/sortsheet.rs:84
+#: src/ui/sortsheet.rs:85
 #, no-c-format
 msgid "Rock"
 msgstr "搖滾"
 
-#: src/ui/sortsheet.rs:85
+#: src/ui/sortsheet.rs:86
 #, no-c-format
 msgid "Metal"
 msgstr "金屬"
 
-#: src/ui/sortsheet.rs:86
+#: src/ui/sortsheet.rs:87
 #, no-c-format
 msgid "Hip-Hop"
 msgstr "嘻哈"
 
-#: src/ui/sortsheet.rs:87
+#: src/ui/sortsheet.rs:88
 #, no-c-format
 msgid "R&B & Soul"
 msgstr "R&B 與靈魂樂"
 
-#: src/ui/sortsheet.rs:88
+#: src/ui/sortsheet.rs:89
 #, no-c-format
 msgid "Electronic"
 msgstr "電子"
 
-#: src/ui/sortsheet.rs:89
+#: src/ui/sortsheet.rs:90
 #, no-c-format
 msgid "Jazz"
 msgstr "爵士"
 
-#: src/ui/sortsheet.rs:90
+#: src/ui/sortsheet.rs:91
 #, no-c-format
 msgid "Blues"
 msgstr "藍調"
 
-#: src/ui/sortsheet.rs:91
+#: src/ui/sortsheet.rs:92
 #, no-c-format
 msgid "Classical"
 msgstr "古典"
 
-#: src/ui/sortsheet.rs:92
+#: src/ui/sortsheet.rs:93
 #, no-c-format
 msgid "Folk"
 msgstr "民謠"
 
-#: src/ui/sortsheet.rs:93
+#: src/ui/sortsheet.rs:94
 #, no-c-format
 msgid "Country"
 msgstr "鄉村"
 
-#: src/ui/sortsheet.rs:94
+#: src/ui/sortsheet.rs:95
 #, no-c-format
 msgid "Latin"
 msgstr "拉丁"
 
-#: src/ui/sortsheet.rs:95
+#: src/ui/sortsheet.rs:96
 #, no-c-format
 msgid "Reggae"
 msgstr "雷鬼"
 
-#: src/ui/sortsheet.rs:96
+#: src/ui/sortsheet.rs:97
 #, no-c-format
 msgid "Soundtrack"
 msgstr "原聲"
 
-#: src/ui/sortsheet.rs:97
+#: src/ui/sortsheet.rs:98
 #, no-c-format
 msgid "World"
 msgstr "世界音樂"
 
-#: src/ui/sortsheet.rs:98
+#: src/ui/sortsheet.rs:99
 #, no-c-format
 msgid "Easy Listening"
 msgstr "輕音樂"
 
-#: src/ui/sortsheet.rs:105
+#: src/ui/sortsheet.rs:106
 #, no-c-format
 msgid "Upbeat"
 msgstr "歡快"
 
-#: src/ui/sortsheet.rs:106
+#: src/ui/sortsheet.rs:107
 #, no-c-format
 msgid "Sad"
 msgstr "傷感"
 
-#: src/ui/sortsheet.rs:107
+#: src/ui/sortsheet.rs:108
 #, no-c-format
 msgid "Romantic"
 msgstr "浪漫"
 
-#: src/ui/sortsheet.rs:108
+#: src/ui/sortsheet.rs:109
 #, no-c-format
 msgid "Unclear"
 msgstr "不明確"
 
-#: src/ui/sortsheet.rs:148
+#: src/ui/sortsheet.rs:149
 #, no-c-format
 msgid "Sort “{name}”"
 msgstr "分類「{name}」"
 
-#: src/ui/sortsheet.rs:155 src/ui/sortsheet.rs:156
+#: src/ui/sortsheet.rs:156 src/ui/sortsheet.rs:157
 #, no-c-format
 msgid "Group By"
 msgstr "分組依據"
 
-#: src/ui/sortsheet.rs:182
+#: src/ui/sortsheet.rs:183
 #, no-c-format
 msgid "Groups"
 msgstr "分組"
 
-#: src/ui/sortsheet.rs:194
+#: src/ui/sortsheet.rs:195
 #, no-c-format
 msgid "Make a Playlist for Each Group"
 msgstr "為每個分組建立播放清單"
 
-#: src/ui/sortsheet.rs:196
+#: src/ui/sortsheet.rs:197
 #, no-c-format
 msgid "Sort Playlist"
 msgstr "按分組排序"
 
-#: src/ui/sortsheet.rs:407
+#: src/ui/sortsheet.rs:408
 #, no-c-format
 msgid "Download the {model} text model ({size}) to sort on this device."
 msgstr "下載 {model} 文字模型（{size}）即可在此裝置上分類。"
 
-#: src/ui/sortsheet.rs:427
+#: src/ui/sortsheet.rs:428
 #, no-c-format
 msgid "Sorting… {percent}%"
 msgstr "正在分類… {percent}%"
 
-#: src/ui/sortsheet.rs:433
+#: src/ui/sortsheet.rs:434
 #, no-c-format
 msgid "Couldn’t sort: {message}"
 msgstr "無法分類：{message}"
 
-#: src/ui/sortsheet.rs:478
+#: src/ui/sortsheet.rs:479
 #, no-c-format
 msgid "Guessed"
 msgstr "推測"
 
-#: src/ui/sortsheet.rs:488
+#: src/ui/sortsheet.rs:489
 #, no-c-format
 msgid "{name} doesn't allow its songs to be used with AI."
 msgstr "{name} 不允許其歌曲用於 AI。"
@@ -3813,154 +4473,144 @@ msgstr ""
 "官方來源由 Jellyfesh 簽署。非官方外掛未經服務許可使用服務，除非你允許，否則會"
 "保持關閉。"
 
-#: src/ui/sources_ui.rs:115
+#: src/ui/sources_ui.rs:116
 #, no-c-format
 msgid "Allow Unofficial Plugins"
 msgstr "允許非官方外掛"
 
-#: src/ui/sources_ui.rs:168
+#: src/ui/sources_ui.rs:169
 #, no-c-format
 msgid "Community"
 msgstr "社群"
 
-#: src/ui/sources_ui.rs:218
+#: src/ui/sources_ui.rs:219
 #, no-c-format
 msgid "No sign-in needed"
 msgstr "不需要登入"
 
-#: src/ui/sources_ui.rs:344
+#: src/ui/sources_ui.rs:345
 #, no-c-format
 msgid "Sign Out of {account}"
 msgstr "登出 {account}"
 
-#: src/ui/sources_ui.rs:367
+#: src/ui/sources_ui.rs:368
 #, no-c-format
 msgid "Accounts"
 msgstr "帳號"
 
-#: src/ui/sources_ui.rs:421 src/ui/sources_ui.rs:475
+#: src/ui/sources_ui.rs:422 src/ui/sources_ui.rs:476
 #, no-c-format
 msgid "Add Account…"
 msgstr "新增帳號…"
 
-#: src/ui/sources_ui.rs:517
+#: src/ui/sources_ui.rs:518
 #, no-c-format
 msgid "Uninstall {name}?"
 msgstr "要解除安裝 {name} 嗎？"
 
-#: src/ui/sources_ui.rs:518
+#: src/ui/sources_ui.rs:519
 #, no-c-format
 msgid "Its settings and sign-in are removed."
 msgstr "其設定與登入資訊將被移除。"
 
-#: src/ui/sources_ui.rs:521
+#: src/ui/sources_ui.rs:522
 #, no-c-format
 msgid "Uninstall"
 msgstr "解除安裝"
 
-#: src/ui/sources_ui.rs:531
+#: src/ui/sources_ui.rs:532
 #, no-c-format
 msgid "Sign In with QR Code"
 msgstr "掃描 QR 碼登入"
 
-#: src/ui/sources_ui.rs:532
+#: src/ui/sources_ui.rs:533
 #, no-c-format
 msgid "Sign In in Browser"
 msgstr "在瀏覽器中登入"
 
-#: src/ui/sources_ui.rs:533
+#: src/ui/sources_ui.rs:534
 #, no-c-format
 msgid "Paste Cookies"
 msgstr "貼上 Cookie"
 
-#: src/ui/sources_ui.rs:534 src/ui/sources_ui.rs:1153
-#, no-c-format
-msgid "Sign In"
-msgstr "登入"
-
-#: src/ui/sources_ui.rs:535
+#: src/ui/sources_ui.rs:536
 #, no-c-format
 msgid "Enter API Key"
 msgstr "輸入 API 金鑰"
 
-#: src/ui/sources_ui.rs:545
+#: src/ui/sources_ui.rs:546
 #, no-c-format
 msgid "Your Jellyfin server"
 msgstr "你的 Jellyfin 伺服器"
 
-#: src/ui/sources_ui.rs:546
+#: src/ui/sources_ui.rs:547
 #, no-c-format
 msgid "Your Navidrome server"
 msgstr "你的 Navidrome 伺服器"
 
-#: src/ui/sources_ui.rs:547
+#: src/ui/sources_ui.rs:548
 #, no-c-format
 msgid "Airsonic, Gonic and other Subsonic servers"
 msgstr "Airsonic、Gonic 等 Subsonic 伺服器"
 
-#: src/ui/sources_ui.rs:548
+#: src/ui/sources_ui.rs:549
 #, no-c-format
 msgid "Your QQ Music account"
 msgstr "你的 QQ 音樂帳號"
 
-#: src/ui/sources_ui.rs:549
+#: src/ui/sources_ui.rs:550
 #, no-c-format
 msgid "Your Spotify devices"
 msgstr "你的 Spotify 裝置"
 
-#: src/ui/sources_ui.rs:550
+#: src/ui/sources_ui.rs:551
 #, no-c-format
 msgid "Your NetEase Cloud Music account"
 msgstr "你的網易雲音樂帳號"
 
-#: src/ui/sources_ui.rs:612
+#: src/ui/sources_ui.rs:613
 #, no-c-format
 msgid "Connect to {name}"
 msgstr "連線至 {name}"
 
-#: src/ui/sources_ui.rs:632
+#: src/ui/sources_ui.rs:633
 #, no-c-format
 msgid "Server Address"
 msgstr "伺服器位址"
 
-#: src/ui/sources_ui.rs:719
-#, no-c-format
-msgid "Optional"
-msgstr "選填"
-
-#: src/ui/sources_ui.rs:853
+#: src/ui/sources_ui.rs:854
 #, no-c-format
 msgid "Jellyfesh Plugins"
 msgstr "Jellyfesh 外掛"
 
-#: src/ui/sources_ui.rs:858
+#: src/ui/sources_ui.rs:859
 #, no-c-format
 msgid "Install Plugin"
 msgstr "安裝外掛"
 
-#: src/ui/sources_ui.rs:876
+#: src/ui/sources_ui.rs:877
 #, no-c-format
 msgid ""
 "This turns on every unofficial plugin, those that come with Jellyfesh and "
 "any you install from a file."
 msgstr "這會啟用所有非官方外掛，包括 Jellyfesh 內附的和你從檔案安裝的。"
 
-#: src/ui/sources_ui.rs:879
+#: src/ui/sources_ui.rs:880
 #, no-c-format
 msgid "They may break the terms of the service they connect to."
 msgstr "它們可能違反所連接服務的條款。"
 
-#: src/ui/sources_ui.rs:881
+#: src/ui/sources_ui.rs:882
 #, no-c-format
 msgid "They may stop working at any time."
 msgstr "它們可能隨時失效。"
 
-#: src/ui/sources_ui.rs:882
+#: src/ui/sources_ui.rs:883
 #, no-c-format
 msgid "Use them for personal use only."
 msgstr "僅限個人使用。"
 
-#: src/ui/sources_ui.rs:885
+#: src/ui/sources_ui.rs:886
 #, no-c-format
 msgid ""
 "Downloading from them breaks the service’s terms. Download only songs your "
@@ -3968,52 +4618,52 @@ msgid ""
 msgstr ""
 "從它們下載違反服務條款。請只下載你的帳號已經可以播放的歌曲，並僅供自己使用。"
 
-#: src/ui/sources_ui.rs:889
+#: src/ui/sources_ui.rs:890
 #, no-c-format
 msgid "Plugins you install from files are not made or checked by Jellyfesh."
 msgstr "從檔案安裝的外掛並非由 Jellyfesh 製作或審核。"
 
-#: src/ui/sources_ui.rs:893
+#: src/ui/sources_ui.rs:894
 #, no-c-format
 msgid "Allow Unofficial Plugins?"
 msgstr "允許非官方外掛？"
 
-#: src/ui/sources_ui.rs:895
+#: src/ui/sources_ui.rs:896
 #, no-c-format
 msgid "I Understand, Allow"
 msgstr "我了解，允許"
 
-#: src/ui/sources_ui.rs:957
+#: src/ui/sources_ui.rs:958
 #, no-c-format
 msgid "Sign In to {name}"
 msgstr "登入 {name}"
 
-#: src/ui/sources_ui.rs:1023 src/ui/sources_ui.rs:1057
+#: src/ui/sources_ui.rs:1024 src/ui/sources_ui.rs:1058
 #, no-c-format
 msgid "Sign-in QR code"
 msgstr "登入 QR 碼"
 
-#: src/ui/sources_ui.rs:1028
+#: src/ui/sources_ui.rs:1029
 #, no-c-format
 msgid "Scan the code with the {name} app on your phone."
 msgstr "用手機上的 {name} App 掃描 QR 碼。"
 
-#: src/ui/sources_ui.rs:1047
+#: src/ui/sources_ui.rs:1048
 #, no-c-format
 msgid "Code {code}"
 msgstr "代碼 {code}"
 
-#: src/ui/sources_ui.rs:1060
+#: src/ui/sources_ui.rs:1061
 #, no-c-format
 msgid "Scan with your phone, sign in to {name} there, then approve."
 msgstr "用手機掃描，在手機上登入 {name}，然後核准。"
 
-#: src/ui/sources_ui.rs:1064
+#: src/ui/sources_ui.rs:1065
 #, no-c-format
 msgid "Your phone must reach {name} at the same address as this device."
 msgstr "你的手機必須能透過與此裝置相同的位址連線到 {name}。"
 
-#: src/ui/sources_ui.rs:1072
+#: src/ui/sources_ui.rs:1073
 #, no-c-format
 msgid "Waiting for approval…"
 msgstr "等待核准…"
@@ -4068,27 +4718,27 @@ msgstr "單曲重複"
 msgid "Unmute"
 msgstr "取消靜音"
 
-#: src/ui/trialbar.rs:20 src/ui/trialbar.rs:40 src/ui/trialbar.rs:79
+#: src/ui/trialbar.rs:21 src/ui/trialbar.rs:41 src/ui/trialbar.rs:79
 #, no-c-format
 msgid "Trying a new look."
 msgstr "正在試用新外觀。"
 
-#: src/ui/trialbar.rs:32
+#: src/ui/trialbar.rs:33
 #, no-c-format
 msgid "Undo"
 msgstr "復原"
 
-#: src/ui/trialbar.rs:33
+#: src/ui/trialbar.rs:34
 #, no-c-format
 msgid "Keep"
 msgstr "保留"
 
-#: src/ui/trialbar.rs:73
+#: src/ui/trialbar.rs:72
 #, no-c-format
 msgid "Keep it, or Undo to go back."
 msgstr "可以保留，或復原以回到原樣。"
 
-#: src/ui/trialbar.rs:74
+#: src/ui/trialbar.rs:73
 #, no-c-format
 msgid "Keeping it needs Jellyfesh Pro."
 msgstr "保留需要 Jellyfesh Pro。"
@@ -4096,15 +4746,21 @@ msgstr "保留需要 Jellyfesh Pro。"
 #: src/ui/welcome.rs:47
 #, no-c-format
 msgid ""
+"Unlock it with an account or a code: Settings › Extensions › Jellyfesh Pro."
+msgstr "可使用帳號或啟用碼解鎖：設定 › 延伸功能 › Jellyfesh Pro。"
+
+#: src/ui/welcome.rs:48
+#, no-c-format
+msgid ""
 "Unlock it with a code: Settings › Extensions › Jellyfesh Pro › Enter Code…"
 msgstr "可使用啟用碼解鎖：設定 › 延伸功能 › Jellyfesh Pro › 輸入啟用碼…"
 
-#: src/ui/welcome.rs:48
+#: src/ui/welcome.rs:49
 #, no-c-format
 msgid "Buy it in Settings › Extensions › Jellyfesh Pro."
 msgstr "可在「設定 › 延伸功能 › Jellyfesh Pro」中購買。"
 
-#: src/ui/welcome.rs:50
+#: src/ui/welcome.rs:51
 #, no-c-format
 msgid ""
 "App Store and Google Play copies of Jellyfesh sell Pro in their store and "
@@ -4113,34 +4769,34 @@ msgstr ""
 "App Store 和 Google Play 版的 Jellyfesh 在各自的商店中販售 Pro，不接受啟用"
 "碼。"
 
-#: src/ui/welcome.rs:82
+#: src/ui/welcome.rs:83
 #, no-c-format
 msgid "Where Jellyfesh Is Installed"
 msgstr "Jellyfesh 的安裝位置"
 
-#: src/ui/welcome.rs:83
+#: src/ui/welcome.rs:84
 #, no-c-format
 msgid "Jellyfesh is installed here:"
 msgstr "Jellyfesh 安裝在這裡："
 
-#: src/ui/welcome.rs:101
+#: src/ui/welcome.rs:102
 #, no-c-format
 msgid "Installed with Flatpak."
 msgstr "透過 Flatpak 安裝。"
 
-#: src/ui/welcome.rs:104
+#: src/ui/welcome.rs:105
 #, no-c-format
 msgid ""
 "Your library and settings are kept apart from the app, so they stay when you "
 "remove or move it."
 msgstr "你的資料庫和設定與應用程式分開儲存，因此移除或移動應用程式後仍會保留。"
 
-#: src/ui/welcome.rs:108
+#: src/ui/welcome.rs:109
 #, no-c-format
 msgid "What’s Free"
 msgstr "免費功能"
 
-#: src/ui/welcome.rs:110
+#: src/ui/welcome.rs:111
 #, no-c-format
 msgid ""
 "Everything but Jellyfesh Pro: your library and sources, lyrics, Radio, "
@@ -4149,21 +4805,21 @@ msgstr ""
 "除 Jellyfesh Pro 外的一切：你的資料庫和來源、歌詞、電台、下載、等化器以及所有"
 "設定。"
 
-#: src/ui/welcome.rs:121
+#: src/ui/welcome.rs:122
 #, no-c-format
 msgid "Privacy"
 msgstr "隱私"
 
-#: src/ui/welcome.rs:123
+#: src/ui/welcome.rs:124
 #, no-c-format
 msgid ""
-"No account, no analytics, no tracking: your library, settings and sign-ins "
-"stay on this device."
+"No account needed, no analytics, no tracking: your library, settings and "
+"sign-ins stay on this device."
 msgstr ""
-"無需帳號，沒有統計分析，也沒有追蹤：你的資料庫、設定和登入資訊都儲存在此裝置"
-"上。"
+"不需要帳號，沒有統計分析，也沒有追蹤：你的資料庫、設定和登入資訊都儲存在此裝"
+"置上。"
 
-#: src/ui/welcome.rs:127
+#: src/ui/welcome.rs:128
 #, no-c-format
 msgid ""
 "A Pro code is checked against a public list on GitHub. The check sends no "
@@ -4174,155 +4830,42 @@ msgstr ""
 "能識別你的資訊；沒有啟用碼時，不會下載任何內容。如果啟用碼需要在裝置上登入，"
 "Jellyfesh 會先詢問你。"
 
-#: src/ui/welcome.rs:130
+#: src/ui/welcome.rs:131
 #, no-c-format
 msgid ""
-"If you enter a Jellyfesh Pro code, this device signs in with the Jellyfesh "
-"Pro server, which keeps its details and your IP address to enforce the "
-"code’s device limit. Without a code, nothing is downloaded."
+"If you sign in to Jellyfesh Pro or enter a code, the Jellyfesh Pro server "
+"keeps this device’s details and your IP address to enforce the device limit. "
+"Without either, nothing is sent to it."
 msgstr ""
-"如果你輸入 Jellyfesh Pro 啟用碼，此裝置會登入 Jellyfesh Pro 伺服器，伺服器會"
-"儲存裝置資訊和你的 IP 位址，以執行啟用碼的裝置上限。沒有啟用碼時，不會下載任"
-"何內容。"
+"如果你登入 Jellyfesh Pro 或輸入啟用碼，Jellyfesh Pro 伺服器會儲存此裝置的資訊"
+"和你的 IP 位址，以執行裝置上限。若都不使用，則不會向它傳送任何內容。"
 
-#: src/ui/widgets/preview.rs:246
+#: src/ui/widgets/preview.rs:309
 #, no-c-format
 msgid "{degrees}°"
 msgstr "{degrees}°"
 
-#: src/ui/widgets/seekbar.rs:525
+#: src/ui/widgets/seekbar.rs:526
 #, no-c-format
 msgid "{position} of {duration}"
 msgstr "{position}，共 {duration}"
 
-#: src/ui/window.rs:346
+#: src/ui/window.rs:391
 #, no-c-format
 msgid "Add Music Folder"
 msgstr "加入音樂資料夾"
 
-#: src/ui/window.rs:358
+#: src/ui/window.rs:403
 #, no-c-format
 msgid "Adding the folder to your library…"
 msgstr "正在將資料夾加入資料庫…"
 
-#: src/ui/window.rs:367
+#: src/ui/window.rs:412
 #, no-c-format
 msgid "Audio Files"
 msgstr "音訊檔案"
 
-#: src/ui/window.rs:375
+#: src/ui/window.rs:420
 #, no-c-format
 msgid "Open Files"
 msgstr "開啟檔案"
-
-#, no-c-format
-#~ msgid "Download from {service}?"
-#~ msgstr "從 {service} 下載？"
-
-#, no-c-format
-#~ msgid ""
-#~ "Downloading from {service} breaks its terms. Download only songs your "
-#~ "account can already play, and keep them for yourself."
-#~ msgstr ""
-#~ "從 {service} 下載違反其服務條款。請只下載你的帳號已經可以播放的歌曲，並僅"
-#~ "供自己使用。"
-
-#, no-c-format
-#~ msgid ""
-#~ "{artist}, {album_artist}, {album}, {title}, {track}, {disc}, {year} and "
-#~ "{source}, with / between folders."
-#~ msgstr ""
-#~ "可用 {artist}、{album_artist}、{album}、{title}、{track}、{disc}、{year} "
-#~ "和 {source}，資料夾之間以 / 分隔。"
-
-#, no-c-format
-#~ msgid "Example"
-#~ msgstr "範例"
-
-#, no-c-format
-#~ msgid "Add Missing Cover and Lyrics"
-#~ msgstr "補上缺少的封面和歌詞"
-
-#, no-c-format
-#~ msgid "Jellyfesh Pro · Licence …{suffix}"
-#~ msgstr "Jellyfesh Pro · 授權 …{suffix}"
-
-#, no-c-format
-#~ msgid "Remove Licence…"
-#~ msgstr "移除授權…"
-
-#, no-c-format
-#~ msgid "This licence key isn’t valid."
-#~ msgstr "此授權金鑰無效。"
-
-#, no-c-format
-#~ msgid "This key is for another product."
-#~ msgstr "此金鑰適用於其他產品。"
-
-#, no-c-format
-#~ msgid "This licence key has been withdrawn."
-#~ msgstr "此授權金鑰已被撤銷。"
-
-#, no-c-format
-#~ msgid "Enter Licence Key"
-#~ msgstr "輸入授權金鑰"
-
-#, no-c-format
-#~ msgid "Licence Key"
-#~ msgstr "授權金鑰"
-
-#, no-c-format
-#~ msgid "Remove the Licence Key?"
-#~ msgstr "要移除授權金鑰嗎？"
-
-#, no-c-format
-#~ msgid "Remove Licence"
-#~ msgstr "移除授權"
-
-#, no-c-format
-#~ msgid "The artwork, blurred, or the Misty field in its colour."
-#~ msgstr "模糊的封面，或同一顏色的 Misty 背景。"
-
-#, no-c-format
-#~ msgid "Add the songs from the source's own page."
-#~ msgstr "請在該來源的頁面中加入歌曲。"
-
-#, no-c-format
-#~ msgid "Views"
-#~ msgstr "檢視"
-
-#, no-c-format
-#~ msgid "General"
-#~ msgstr "一般"
-
-#, no-c-format
-#~ msgid "Main Menu"
-#~ msgstr "主選單"
-
-#, no-c-format
-#~ msgid "gapless"
-#~ msgstr "無縫"
-
-#, no-c-format
-#~ msgid "No licence has been chosen yet: all rights reserved."
-#~ msgstr "尚未選擇授權：保留所有權利。"
-
-#, no-c-format
-#~ msgid "The accent and the Misty field take the hue of the album cover."
-#~ msgstr "強調色與 Misty 背景採用專輯封面的色相。"
-
-#, no-c-format
-#~ msgid "Add a folder with music."
-#~ msgstr "加入含有音樂的資料夾。"
-
-#, no-c-format
-#~ msgid "For example {address}"
-#~ msgstr "例如 {address}"
-
-#, no-c-format
-#~ msgid "Speakers"
-#~ msgstr "喇叭"
-
-#, no-c-format
-#~ msgid "Rescan"
-#~ msgstr "重新掃描"

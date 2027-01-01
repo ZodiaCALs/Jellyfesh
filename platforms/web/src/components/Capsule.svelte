@@ -8,13 +8,15 @@
   // inactive. The rows' heart sits between the title and play (v0.0.10), for any song but a
   // dropped file.
   import { untrack } from 'svelte';
+  import { anew } from '../lib/anew.svelte';
   import { useApp } from '../lib/app';
-  import { crossfade } from '../lib/motion';
+  import { turns } from '../lib/motion';
   import { nextDrawUs } from '../lib/drawing/steps';
   import { Ticker } from '../lib/drawing/ticker';
   import { t } from '../lib/i18n/index.svelte';
   import { playingHeart } from '../lib/items';
   import { toast } from '../lib/state/toast.svelte';
+  import HeartGlyph from './HeartGlyph.svelte';
   import Icon from './Icon.svelte';
   import PlayGlyph from './PlayGlyph.svelte';
 
@@ -63,6 +65,13 @@
     return () => observer.disconnect();
   });
 
+  // The next song's cover and names come from the side it is on (src/lib/motion.ts).
+  const song = anew(() => row?.uid);
+  const cover = anew(() => theme.artwork);
+  const way = () => player.way;
+  const art = turns((p) => p.song.cover, way);
+  const words = turns((p) => p.song.names, way);
+
   const status = $derived(
     player.waitingForPlay
       ? t('Press play to resume')
@@ -76,18 +85,22 @@
   <div class="mini glass-veil" class:floating role="region" aria-label={t('Now Playing')}>
     <button class="open" onclick={() => nav.openNowPlaying()} aria-label={t('Open Now Playing')}>
       <span class="art">
-        {#each theme.artwork ? [theme.artwork] : [] as url (url)}
-          <img src={url} alt="" referrerpolicy="no-referrer" transition:crossfade />
+        {#each cover.shown.is ? [cover.shown] : [] as picture (picture)}
+          <img src={picture.is} alt="" decoding="sync" referrerpolicy="no-referrer" use:art.enters out:art.goes />
         {/each}
       </span>
-      <span class="text">
-        <span class="title">{row.title}</span>
-        <span class="second">{player.playing ? (row.artist ?? t('Unknown Artist')) : status}</span>
+      <span class="words">
+        {#key song.shown}
+          <span class="text" use:words.enters out:words.goes>
+            <span class="title">{row.title}</span>
+            <span class="second">{player.playing ? (row.artist ?? t('Unknown Artist')) : status}</span>
+          </span>
+        {/key}
       </span>
     </button>
     {#if heart}
       <button class="icon-button in-row heart" class:on={heart.on} aria-label={heart.label} title={heart.hint} onclick={heart.toggle}>
-        <Icon name={heart.on ? 'heart-filled' : 'heart'} />
+        <HeartGlyph on={heart.on} />
       </button>
     {/if}
     <button
@@ -152,7 +165,7 @@
   .art {
     position: relative;
   }
-  /* A new song's artwork fades in over the last (dur-3 Fluid). */
+  /* Two lie here while a new song's comes and the last one goes. */
   .art img {
     position: absolute;
     inset: 0;
@@ -160,11 +173,12 @@
     height: 100%;
     object-fit: cover;
   }
-  /* Grows into Now Playing's artwork (src/lib/motion.ts, viewTransition). */
-  :global(:root[data-view-transition='now-playing']) .art {
-    view-transition-name: np-artwork;
+  .words {
+    display: grid;
+    min-width: 0;
   }
   .text {
+    grid-area: 1 / 1;
     min-width: 0;
     display: flex;
     flex-direction: column;

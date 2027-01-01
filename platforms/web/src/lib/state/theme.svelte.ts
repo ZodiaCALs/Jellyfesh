@@ -11,6 +11,7 @@
 import type { Jf } from '../core/wasm';
 import type { ImageRef, Theme as CoreTheme, Themes, WebSettings } from '../core/types';
 import { analyseArtwork } from '../media/client';
+import { type Movement, movementCss, movementOf, plan, setMovement } from '../motion';
 import type { RelayConfig } from '../plugins/relay';
 import { fetchDirect, fetchRelayed } from './artwork';
 import { cssColour as rgba, fluidCss, inkOpacity, withGlassStyle, withTransparency } from './glass';
@@ -20,6 +21,9 @@ export type Appearance = 'light' | 'dark';
 
 /** Changes closer together than this are a slider being dragged: no crossfade. */
 const BURST_MS = 150;
+
+/** How long the last song's artwork may stand for the next one's while that is fetched. */
+const STALE_MS = 400;
 
 /** Artwork to show and take colours from. */
 export type ArtworkSource =
@@ -35,6 +39,12 @@ interface Analysed {
   /** The Blurred Covers by appearance (docs/ui.md, ADR-0029 §6). */
   blurred: Map<string, string>;
   owned: string[];
+}
+
+/** A picture being read: first there to show, then with its colours. */
+interface Reading {
+  shown: Promise<string | null>;
+  done: Promise<Analysed>;
 }
 
 const CACHE = 24;
@@ -57,16 +67,24 @@ export class Theme {
   /** The baked Blurred Cover of the current artwork for the appearance in use. */
   blurredCover = $state<string | null>(null);
 
-  /** Motion is reduced (the system's preference, or Reduce motion and transparency). */
-  reducedMotion = $state(false);
+  /** How much moves: the setting Animations, the system's wish and Reduce Motion and Transparency together
+   *  (src/lib/motion.ts). */
+  movement = $state<Movement>('lively');
+  /** The system asks for less movement. */
+  systemLess = $state(false);
+  /** Nothing travels, and what shows that music plays (the aurora, Vinyl, Fluid, the level) stands still. */
+  readonly reducedMotion = $derived(this.movement === 'fades' || this.movement === 'none');
 
   private settings: WebSettings;
   private system: MediaQueryList | null;
   private motion: MediaQueryList | null;
   private style: HTMLStyleElement;
+  /** The movements the styles ask for, at the level in force (`movementCss`). */
+  private moving: HTMLStyleElement;
   private cache = new Map<string, Analysed>();
   private currentKey: string | null = null;
-  private loading: string | null = null;
+  /** The pictures being read, by key. */
+  private reading = new Map<string, Reading>();
   private lastApply = -Infinity;
 
   constructor(
@@ -80,7 +98,9 @@ export class Theme {
     this.motion?.addEventListener('change', () => this.apply());
     this.style = document.createElement('style');
     this.style.id = 'jf-theme';
-    document.head.append(this.style);
+    this.moving = document.createElement('style');
+    this.moving.id = 'jf-movement';
+    document.head.append(this.style, this.moving);
     this.themes = this.fixedThemes();
     // The theme's colours and the Fluid backdrop's four (ADR-0039) crossfade alike.
     this.registerColours([...Object.keys(this.themes.light.colors), ...[0, 1, 2, 3].map((i) => `fluid.fluid-${i}`)]);
@@ -104,10 +124,7 @@ export class Theme {
     }
     const fade = document.createElement('style');
     fade.id = 'jf-theme-fade';
-    fade.textContent =
-      `:root[data-theme-fade]{transition-property:${names.join(',')};` +
-      'transition-duration:var(--jf-motion-dur-4);transition-timing-function:var(--jf-motion-ease-fluid)}' +
-      ":root[data-theme-fade][data-motion='reduced']{transition-duration:var(--jf-motion-dur-1)}";
+    fade.textContent = `:root[data-theme-fade]{transition:${names.map((name) => `${name} var(--mv-colours)`).join(',')}}`;
     document.head.append(fade);
   }
 
@@ -152,19 +169,44 @@ export class Theme {
       this.refresh();
       return;
     }
-    // Until the new artwork is read, keep the old colours (no flash of the default hue).
-    this.artwork =
-      source.kind === 'remote' && source.image.headers.length === 0 && !source.relay ? source.image.url : this.artwork;
-    if (this.loading === source.key) return;
-    this.loading = source.key;
-    const analysed = await this.analyse(source);
-    if (this.loading === source.key) this.loading = null;
-    this.remember(source.key, analysed);
+    // Until the new picture is there the last one stays, so that one takes the other's place; not for long,
+    // as it is another song's. The old colours stay until the new ones are there (no flash of the default hue).
+    const { shown, done } = this.read(source);
+    const stale = setTimeout(() => {
+      if (this.currentKey === source.key) this.artwork = null;
+    }, STALE_MS);
+    const picture = await shown;
+    clearTimeout(stale);
+    if (this.currentKey === source.key) this.artwork = picture;
+    await done;
     if (this.currentKey === source.key) this.refresh();
   }
 
-  private async analyse(source: ArtworkSource): Promise<Analysed> {
+  /** Reads the artwork of the song that follows, so that it is there when that song starts. */
+  prepare(source: ArtworkSource) {
+    if (!this.cache.has(source.key)) this.read(source);
+  }
+
+  private read(source: ArtworkSource): Reading {
+    const { key } = source;
+    const running = this.reading.get(key);
+    if (running) return running;
     const result: Analysed = { display: null, themes: null, backdrops: new Map(), blurred: new Map(), owned: [] };
+    const picture = this.fetchPicture(source, result);
+    const done = picture
+      .then((blob) => (blob ? this.analyse(blob, result) : undefined))
+      .then(() => {
+        this.reading.delete(key);
+        this.remember(key, result);
+        return result;
+      });
+    const reading = { shown: picture.then(() => result.display), done };
+    this.reading.set(key, reading);
+    return reading;
+  }
+
+  /** The picture's bytes, and what an <img> shows of it, decoded: it is drawn in the frame it comes in. */
+  private async fetchPicture(source: ArtworkSource, result: Analysed): Promise<Blob | null> {
     let blob: Blob | null = null;
     if (source.kind === 'bytes') {
       blob = new Blob([source.bytes as BlobPart], source.mime ? { type: source.mime } : {});
@@ -175,10 +217,21 @@ export class Theme {
       // No CORS for images on this server: show it, without its colours.
       if (!blob && source.image.headers.length === 0 && !source.relay) result.display = source.image.url;
     }
-    if (!blob) return result;
-    const display = URL.createObjectURL(blob);
-    result.display = display;
-    result.owned.push(display);
+    if (blob) {
+      result.display = URL.createObjectURL(blob);
+      result.owned.push(result.display);
+    }
+    if (result.display) {
+      const image = new Image();
+      image.referrerPolicy = 'no-referrer';
+      image.src = result.display;
+      // One that cannot be drawn is shown as such, as before.
+      await image.decode().catch(() => undefined);
+    }
+    return blob;
+  }
+
+  private async analyse(blob: Blob, result: Analysed) {
     try {
       const analysed = await analyseArtwork(blob, ['light', 'dark']);
       result.themes = analysed.themes;
@@ -195,7 +248,6 @@ export class Theme {
     } catch {
       // Not an image the browser can decode: no colours from it.
     }
-    return result;
   }
 
   private remember(key: string, analysed: Analysed) {
@@ -218,17 +270,28 @@ export class Theme {
     this.apply();
   }
 
+  /** What moves from now on, for the page's scripts and its styles. */
+  private move() {
+    this.systemLess = this.motion?.matches ?? false;
+    const movement = movementOf(this.settings.animations, this.systemLess, false, this.settings.reduce_effects);
+    const css = movementCss(setMovement(movement));
+    if (this.moving.textContent !== css) this.moving.textContent = css;
+    this.movement = movement;
+    document.documentElement.dataset.movement = movement;
+    document.documentElement.dataset.motion = this.reducedMotion ? 'reduced' : 'full';
+  }
+
   /**
-   * Sets the custom properties and attributes for the appearance in use. A change crossfades
-   * (dur-4) when `animate`, unless it follows another within BURST_MS, as while a slider is dragged.
+   * Sets the custom properties and attributes for the appearance in use. A change crossfades when
+   * `animate` (`plan().colours`), unless it follows another within BURST_MS, as while a slider is dragged.
    */
   apply(animate = true) {
+    this.move();
     const now = typeof performance === 'object' ? performance.now() : 0;
-    const fade = animate && now - this.lastApply > BURST_MS;
+    const fade = animate && now - this.lastApply > BURST_MS && plan().colours !== null;
     this.lastApply = now;
     const choice = this.settings.appearance;
     this.appearance = choice === 'system' ? (this.system?.matches ? 'dark' : 'light') : choice;
-    this.reducedMotion = this.settings.reduce_effects || (this.motion?.matches ?? false);
     const theme: CoreTheme = this.themes[this.appearance];
     // Reduce motion and transparency makes glass solid wherever it is used.
     const transparency = this.settings.reduce_effects ? 0 : this.settings.transparency;
@@ -251,7 +314,6 @@ export class Theme {
     this.style.textContent = css;
     root.dataset.appearance = this.appearance;
     root.dataset.effects = this.settings.reduce_effects ? 'reduced' : 'full';
-    root.dataset.motion = this.reducedMotion ? 'reduced' : 'full';
     // Gradual Change (ADR-0051), for every lyrics view and the small windows, which copy the root's marks.
     root.dataset.lyrics = this.settings.lyrics_gradual ? 'gradual' : 'plain';
     root.style.colorScheme = this.appearance;

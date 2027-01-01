@@ -34,6 +34,7 @@ pub fn code_problem_text(problem: CodeProblemWords) -> String {
             )],
         ),
         CodeProblemWords::Expired => tr("This code has expired."),
+        CodeProblemWords::Taken => tr("This code belongs to another account. Sign in to that one."),
     }
 }
 
@@ -62,12 +63,10 @@ pub fn sent_text(sent: Sent) -> String {
     }
 }
 
-/// A date as the device's locale writes it.
+/// A date in the app's language.
 pub fn date(ms: i64) -> String {
     gtk::glib::DateTime::from_unix_local(ms.div_euclid(1_000))
-        .ok()
-        .and_then(|d| d.format("%x").ok())
-        .map(|s| s.to_string())
+        .map(|day| crate::ui::i18n::date(&day))
         .unwrap_or_default()
 }
 
@@ -167,8 +166,8 @@ pub fn legal_links(terms_of_sale: bool) -> Option<gtk::Box> {
     Some(row)
 }
 
-/// The Pro sheet: what Pro adds, Enter Code… where the build takes codes,
-/// Not Now, and the legal pages. It closes itself once Pro is active.
+/// The Pro sheet: what Pro adds, Sign In… and Enter Code… where the build takes
+/// them, Not Now, and the legal pages. It closes itself once Pro is active.
 pub fn present_sheet() {
     let a = app();
     let dialog = adw::Dialog::builder()
@@ -214,9 +213,25 @@ pub fn present_sheet() {
         });
         buttons.append(&sign_in);
     }
+    // An account comes before a code (ADR-0057).
+    let account = crate::logic::account::offers(&a.pro.borrow()).sign_in;
+    if account {
+        let sign_in = gtk::Button::with_label(&tr("Sign In…"));
+        if !needed {
+            sign_in.add_css_class("suggested-action");
+        }
+        let weak = dialog.downgrade();
+        sign_in.connect_clicked(move |_| {
+            if let Some(d) = weak.upgrade() {
+                d.close();
+            }
+            sign_in_again();
+        });
+        buttons.append(&sign_in);
+    }
     if a.pro.borrow().codes {
         let enter = gtk::Button::with_label(&tr("Enter Code…"));
-        if !needed {
+        if !needed && !account {
             enter.add_css_class("suggested-action");
         }
         let weak = dialog.downgrade();
@@ -256,7 +271,14 @@ pub fn present_sheet() {
         }
     });
     let parent = a.window.borrow().upgrade();
-    dialog.present(parent.as_ref());
+    crate::ui::popups::present(&dialog, parent.as_ref());
+}
+
+/// Sign In…, with the name of the account this device was signed out of, if there is
+/// one.
+pub fn sign_in_again() {
+    let name = app().pro.borrow().account.as_ref().map(|a| a.name.clone());
+    crate::ui::account::sign_in(name.as_deref());
 }
 
 /// Enter Code: the code, what it sends, Cancel and Activate. Activate reads
@@ -398,7 +420,7 @@ pub fn enter_code() {
         }
     });
     let parent = a.window.borrow().upgrade();
-    dialog.present(parent.as_ref());
+    crate::ui::popups::present(&dialog, parent.as_ref());
     entry.grab_focus();
 }
 
@@ -422,7 +444,7 @@ pub fn remove_code() {
         dialog.set_response_appearance("remove", adw::ResponseAppearance::Destructive);
         dialog.set_close_response("cancel");
         let parent = a.window.borrow().upgrade();
-        if dialog.choose_future(parent.as_ref()).await == "remove" {
+        if crate::ui::popups::ask(&dialog, parent.as_ref()).await == "remove" {
             a.send(Command::RemoveCode);
         }
     });

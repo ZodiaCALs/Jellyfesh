@@ -22,11 +22,20 @@ export const PRO_SERVER = {
   keys: '1:6e7a1cdd29b0b78fd13af4c5598feff4ef2a97166e3ca6f2e4fbfccd80505bf1',
 };
 
+/** `fields` as the Pro server signs what it answers in `context`. */
+export async function signed(context, fields) {
+  const payload = JSON.stringify(fields);
+  const seed = Buffer.concat([Buffer.from('302e020100300506032b657004220420', 'hex'), Buffer.alloc(32, 5)]);
+  const key = await crypto.subtle.importKey('pkcs8', seed, { name: 'Ed25519' }, false, ['sign']);
+  const signature = await crypto.subtle.sign({ name: 'Ed25519' }, key, Buffer.from(`${context}\0${payload}`));
+  return JSON.stringify({ format: 1, key_id: 1, payload, signature: hex(new Uint8Array(signature)) });
+}
+
 /** What the Pro server answers to `body`: `active`, or `limit` with how many devices the code is on. */
 export async function proAnswer(body, { verdict = 'active', devices = 1 } = {}) {
   const asked = JSON.parse(body);
   const now = Date.now();
-  const payload = JSON.stringify({
+  return signed('jellyfesh pro server v1', {
     nonce: asked.nonce,
     hash: asked.hash,
     device: asked.device,
@@ -38,10 +47,6 @@ export async function proAnswer(body, { verdict = 'active', devices = 1 } = {}) 
     check_at_launch: true,
     list_ms: now,
   });
-  const seed = Buffer.concat([Buffer.from('302e020100300506032b657004220420', 'hex'), Buffer.alloc(32, 5)]);
-  const key = await crypto.subtle.importKey('pkcs8', seed, { name: 'Ed25519' }, false, ['sign']);
-  const signature = await crypto.subtle.sign({ name: 'Ed25519' }, key, Buffer.from(`jellyfesh pro server v1\0${payload}`));
-  return JSON.stringify({ format: 1, key_id: 1, payload, signature: hex(new Uint8Array(signature)) });
 }
 
 export async function startProCodes({ port }) {

@@ -16,6 +16,7 @@ use crate::ui::models::{ItemData, Kind};
 use crate::ui::pages::detail::{Header, fill_track_box, footer, totals_text};
 use crate::ui::pages::library::{LIST_WIDTH, clamped, paged};
 use crate::ui::pages::{follow_title, frame, keep_alive, large_title, scroller, small_title, status};
+use crate::ui::rowmoves;
 use crate::ui::rows::{ListRow, RowStyle};
 use crate::ui::state::{Change, app, spawn};
 use crate::ui::thumbs::ArtKey;
@@ -171,7 +172,7 @@ fn new_playlist() {
             .build();
         dialog.set_extra_child(Some(&entry));
         let parent = a.window.borrow().upgrade();
-        if dialog.choose_future(parent.as_ref()).await == "create" {
+        if crate::ui::popups::ask(&dialog, parent.as_ref()).await == "create" {
             let name = entry.text().trim().to_owned();
             let name = if name.is_empty() { tr("New Playlist") } else { name };
             let request = a.send(Command::CreatePlaylist {
@@ -433,6 +434,7 @@ pub fn playlist_page(id: i64, known: Option<ItemData>) -> adw::NavigationPage {
         .single_click_activate(true)
         .build();
     list.add_css_class("track-list");
+    rowmoves::follow(&model, &list);
     list.connect_activate(move |_, position| {
         actions::play(Collection::Playlist { id }, position as usize, false);
     });

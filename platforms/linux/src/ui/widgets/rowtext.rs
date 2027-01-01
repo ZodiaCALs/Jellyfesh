@@ -181,6 +181,14 @@ impl RowText {
         self.imp().title.set_text(title);
     }
 
+    /// No words for now; the lines keep their places.
+    pub fn blank(&self) {
+        let imp = self.imp();
+        for label in [&imp.title, &imp.line, &imp.line_wide, &imp.album] {
+            label.set_text("");
+        }
+    }
+
     /// A plain line under the title (an album's artist, a playlist's
     /// count), or none.
     pub fn set_plain_line(&self, line: &str) {

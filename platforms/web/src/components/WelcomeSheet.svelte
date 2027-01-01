@@ -32,16 +32,16 @@
     {#each lines as line (line)}
       <p>
         {#if line === 'preview'}{t('Pro features are free in this preview build.')}
-        {:else if line === 'code'}{t('Unlock it with a code: Settings › Extensions › Jellyfesh Pro › Enter Code…')}
+        {:else if line === 'code'}{t('Unlock it with an account or a code: Settings › Extensions › Jellyfesh Pro.')}
         {:else if line === 'store'}{t('Buy it in Settings › Extensions › Jellyfesh Pro.')}
         {:else}{t('App Store and Google Play copies of Jellyfesh sell Pro in their store and take no code.')}{/if}
       </p>
     {/each}
 
     <h3>{t('Privacy')}</h3>
-    <p>{t('No account, no analytics, no tracking: your library, settings and sign-ins stay on this device.')}</p>
+    <p>{t('No account needed, no analytics, no tracking: your library, settings and sign-ins stay on this device.')}</p>
     {#if check === 'server'}
-      <p>{t('If you enter a Jellyfesh Pro code, this device signs in with the Jellyfesh Pro server, which keeps its details and your IP address to enforce the code’s device limit. Without a code, nothing is downloaded.')}</p>
+      <p>{t('If you sign in to Jellyfesh Pro or enter a code, the Jellyfesh Pro server keeps this device’s details and your IP address to enforce the device limit. Without either, nothing is sent to it.')}</p>
     {:else}
       <p>{t('A Pro code is checked against a public list on GitHub. The check sends no code and nothing that identifies you; without a code, nothing is downloaded. If the code signs devices in, Jellyfesh asks you first.')}</p>
     {/if}

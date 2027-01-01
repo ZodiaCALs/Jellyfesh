@@ -10,8 +10,8 @@
 
 <script lang="ts">
   // A "More" menu: a popover (light dismiss, Esc) placed next to its button, growing out of it;
-  // arrow keys move. Its items can be given as a function, which runs when it opens (a long list's
-  // rows then make no menus until one is opened). `openAt` opens the same menu without the button:
+  // arrow keys move. It is in the page from when it first opens, and its items can be given as a function, which
+  // runs then (a long list's rows make no menus until one is opened). `openAt` opens the same menu without the button:
   // at the pointer for a right-click or a long press, under an element for the keyboard's menu key
   // (docs/ui.md, "Rows and cards"). Closing it returns the focus to where the person was.
   import { tick } from 'svelte';
@@ -37,6 +37,7 @@
   let button: HTMLButtonElement | undefined = $state();
   let menu: HTMLDivElement | undefined = $state();
   let open = $state(false);
+  let made = $state(false);
   let opened = $state.raw<MenuItem[]>([]);
   const shown = $derived(typeof items === 'function' ? opened : items);
   /** With a check item among them, every item keeps the check's room, so the words line up. */
@@ -88,13 +89,12 @@
   }
 
   async function show(place: MenuPlace | null) {
-    if (!menu) return;
-    if (typeof items === 'function') {
-      opened = items();
-      await tick();
-    }
-    if (shown.length === 0) return;
+    made = true;
+    if (typeof items === 'function') opened = items();
+    await tick();
+    if (!menu || shown.length === 0) return;
     menu.showPopover();
+    open = true;
     if (place) placeAt(place);
     else placeByButton();
     menu.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
@@ -102,8 +102,7 @@
 
   async function toggle(event: MouseEvent) {
     event.stopPropagation();
-    if (!menu) return;
-    if (open) menu.hidePopover();
+    if (open) menu?.hidePopover();
     else {
       back = button ?? null;
       await show(null);
@@ -115,8 +114,7 @@
    * `returnTo` (what was right-clicked or long-pressed) when it closes.
    */
   export async function openAt(place: MenuPlace, returnTo: HTMLElement | null = null) {
-    if (!menu) return;
-    if (open) menu.hidePopover();
+    if (open) menu?.hidePopover();
     back = returnTo ?? button ?? null;
     await show(place);
   }
@@ -165,12 +163,14 @@
     <Icon name={icon} />
   </button>
 {/if}
+{#if made}
 <div
-  class="menu panel-surface"
+  class="menu popup panel-surface"
   class:checks
   role="menu"
   tabindex="-1"
   popover="auto"
+  aria-hidden={!open}
   bind:this={menu}
   ontoggle={(event) => (open = (event as ToggleEvent).newState === 'open')}
   onkeydown={keys}
@@ -185,6 +185,7 @@
     {/if}
   {/each}
 </div>
+{/if}
 
 <style>
   .menu button:focus-visible {
@@ -201,13 +202,6 @@
     border-radius: var(--jf-radius-r-lg);
     /* The Panel Material (app.css .panel-surface) draws its fill, edge and shadow. */
     color: var(--jf-ink-90);
-  }
-  /* Popovers scale from 96 % and fade in (switching.popup Fluid); with reduced motion they only fade. */
-  .menu:popover-open {
-    animation: jf-pop-in var(--jf-switching-popup) var(--jf-motion-ease-fluid);
-  }
-  :global(:root[data-motion='reduced']) .menu:popover-open {
-    animation: jf-fade-in var(--jf-motion-dur-1) linear;
   }
   .menu button {
     display: block;

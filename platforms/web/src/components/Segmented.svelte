@@ -1,7 +1,7 @@
 <script lang="ts" generics="V extends string">
   // A choice of a few, side by side (controls.css .segmented): native radios, so the arrow keys
   // move, each invisible over its whole option, so a click anywhere on it lands on the radio.
-  import { chosenInView } from '../lib/tracks';
+  import { chosenInView, glides } from '../lib/tracks';
 
   let {
     name,
@@ -25,7 +25,7 @@
   } = $props();
 </script>
 
-<div class="segmented" role="radiogroup" aria-labelledby={labelledby} use:chosenInView={value}>
+<div class="segmented" role="radiogroup" aria-labelledby={labelledby} use:chosenInView={value} use:glides={value}>
   {#each options as [id, text] (id)}
     <label class:on={value === id}>
       <input

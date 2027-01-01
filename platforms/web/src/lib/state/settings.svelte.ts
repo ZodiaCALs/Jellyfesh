@@ -16,6 +16,9 @@ export type KeepOutcome =
   | { kind: 'needs_pro' }
   | { kind: 'save'; plugin: { id: string; settings: Record<string, unknown> } | null };
 
+/** What a trial shows without Pro while nothing is tried: nothing. */
+export const NO_UNLOCKS: TrialUnlocks = { glass_style: false, backdrop: false, lyrics_weight: false, lyrics_colour: false };
+
 /** The trial of no look. */
 export const NO_TRIAL: TrialSnapshot = {
   active: false,
@@ -29,6 +32,8 @@ export const NO_TRIAL: TrialSnapshot = {
 export class Settings {
   /** The settings as the page shows them: the saved ones, with the tried looks while a trial is on. */
   value = $state<WebSettings>() as WebSettings;
+  /** The settings of who changed none. */
+  readonly defaults: WebSettings;
   /** The saved settings. */
   private saved: WebSettings;
   private readonly trial: InstanceType<Jf['LookTrial']>;
@@ -45,7 +50,8 @@ export class Settings {
     } catch {
       // Storage blocked: defaults for this visit.
     }
-    let value: WebSettings = JSON.parse(core.settings());
+    this.defaults = JSON.parse(core.settings()) as WebSettings;
+    let value = this.defaults;
     if (stored) {
       try {
         value = JSON.parse(core.set_settings(stored));
@@ -133,9 +139,7 @@ export class Settings {
 
   /** What the trial shows without Pro (the look's inputs). */
   trialUnlocks(): TrialUnlocks {
-    return this.trial.active()
-      ? (JSON.parse(this.trial.unlocks(JSON.stringify(this.saved))) as TrialUnlocks)
-      : { glass_style: false, backdrop: false };
+    return this.trial.active() ? (JSON.parse(this.trial.unlocks(JSON.stringify(this.saved))) as TrialUnlocks) : NO_UNLOCKS;
   }
 
   /** The appearance plugin's tried settings, or null. */

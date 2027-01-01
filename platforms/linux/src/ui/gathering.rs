@@ -9,7 +9,6 @@
 use std::cell::RefCell;
 
 use adw::prelude::*;
-use gtk::glib;
 use jf_core::{Command, CommandId, RefreshPage};
 
 use crate::logic::format::count as number;
@@ -219,7 +218,7 @@ fn notice(request: CommandId, left: bool) -> Shown {
                 child = part.next_sibling();
             }
         }
-        glib::idle_add_local_once(fit_shown);
+        crate::ui::state::soon(fit_shown);
     });
     words.append(&count);
     words.append(&line);

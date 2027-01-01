@@ -115,6 +115,25 @@ test('opens as the card, each part as large as the core says', async () => {
   await expect.poll(() => page.evaluate(() => (globalThis as any).jellyfesh.miniPlayer.shown)).toBe(false);
 });
 
+test('the window follows the page’s styles, and is never without the ones it has', async () => {
+  const mini = await openMini();
+  const title = () => mini.locator('.title').evaluate((title) => getComputedStyle(title).textIndent);
+  const links = () => mini.evaluate(() => [...document.head.querySelectorAll('link')].map((link) => Boolean((link as any).first)));
+  await mini.evaluate(() => document.head.querySelectorAll('link').forEach((link) => ((link as any).first = true)));
+  const first = await links();
+  expect(first.length).toBeGreaterThan(0);
+  // As the theme is with every song: a style element that comes, is written again and goes. The sheets that were
+  // there are not put in anew for it, which would leave the window bare until they have loaded.
+  await page.evaluate(() => document.head.append(Object.assign(document.createElement('style'), { id: 'try', textContent: '.title { text-indent: 3px }' })));
+  await expect.poll(title).toBe('3px');
+  await page.evaluate(() => (document.getElementById('try')!.textContent = '.title { text-indent: 5px }'));
+  await expect.poll(title).toBe('5px');
+  await page.evaluate(() => document.getElementById('try')!.remove());
+  await expect.poll(title).toBe('0px');
+  expect(await links()).toEqual(first);
+  await clickToClose(mini, mini.getByRole('button', { name: 'Close Mini Player' }));
+});
+
 test('Settings choose its layout and size, and the window follows at once', async () => {
   const mini = await openMini();
   await nav(page, 'Settings').click();

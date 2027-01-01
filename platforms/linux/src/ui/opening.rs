@@ -18,6 +18,7 @@ use gtk::subclass::prelude::*;
 use gtk::{gdk, gdk_pixbuf, glib, graphene, gsk};
 use jf_tokens::opening as tokens;
 
+use crate::logic::motion::Movement;
 use crate::logic::nav;
 use crate::logic::opening::{self, Moment, Pace};
 use crate::ui::state::app;
@@ -338,6 +339,12 @@ pub fn playing() -> bool {
     COVER.with(|c| c.borrow().as_ref().is_some_and(|c| c.imp().playing.get()))
 }
 
+/// Whether it plays as the app opens: while its switch is on and anything is to
+/// move at all (ADR-0056 §5).
+pub fn wanted() -> bool {
+    app().settings.borrow().opening_animation && style::movement() != Movement::None
+}
+
 /// Plays it once over the main window, with the settings as they are.
 pub fn play() {
     if let Some(cover) = COVER.with(|c| c.borrow().clone()) {
@@ -365,7 +372,7 @@ impl Opening {
         if imp.dark.replace(dark) != dark {
             imp.name.take();
         }
-        imp.moves.set(style::allowed().moves());
+        imp.moves.set(style::movement().travels());
         *imp.pace.borrow_mut() = Pace::default();
         imp.ended.set(None);
         imp.now_ms.set(0.0);

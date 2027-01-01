@@ -6,8 +6,9 @@
 //! Most of the look is CSS: the stylesheet templates are expanded again
 //! from the design tokens with the look applied ([`tokens`]): radii × the
 //! corner scale, spacing × the density, every type size × the text scale,
-//! the aurora's strength, glass blur × the glass, and the lyrics' weight;
-//! [`extra_css`] adds the typeface. Glass alpha is the Transparency
+//! the aurora's strength and glass blur × the glass;
+//! [`extra_css`] adds the typeface, and [`lyrics_css`] is the lyrics' own font,
+//! weight and colour. Glass alpha is the Transparency
 //! setting × the glass ([`transparency`]); the highlight of a word being
 //! sung is drawn in code (lyrics have no glow, ADR-0038); the sidebar, Home
 //! and the layouts are widgets. The vinyl record ([`vinyl`]) needs Pro but no appearance plugin.
@@ -58,11 +59,9 @@ pub enum Sung {
     Rgb(u32),
 }
 
-/// What sung words are drawn in.
+/// What sung words are drawn in. The core says it for everyone (ADR-0059): the colour
+/// the person chose while Pro is active, else the appearance plugin's.
 pub fn sung(look: &LookSnapshot) -> Sung {
-    if !look.customized {
-        return Sung::Ink;
-    }
     match look.lyrics_highlight {
         LyricsHighlight::Artwork => Sung::Ink,
         LyricsHighlight::Accent => Sung::Accent,
@@ -130,17 +129,6 @@ pub fn density_scale(look: &LookSnapshot) -> f64 {
     }
 }
 
-/// The lyrics' weight as CSS: `None` while not customized (the token's).
-pub fn lyrics_weight(look: &LookSnapshot) -> Option<u32> {
-    look.customized.then_some(match look.lyrics_weight {
-        LyricsWeight::Regular => 400,
-        LyricsWeight::Medium => 500,
-        LyricsWeight::Semibold => 600,
-        LyricsWeight::Bold => 700,
-        LyricsWeight::Heavy => 800,
-    })
-}
-
 /// Now Playing's artwork as a turning record (ADR-0038 §4): the core's
 /// `vinyl`, which it sets only while Pro is active, with or without an
 /// appearance plugin (so `customized` does not matter here).
@@ -148,29 +136,29 @@ pub fn vinyl(look: &LookSnapshot) -> bool {
     look.vinyl
 }
 
-/// The font of every window as CSS: a family Typeface names while it is
-/// one of `installed` (Pango's families), else the typeface's
-/// ([`font_family`]); `None` keeps the system font.
+/// The font of every window as CSS, as [`family_css`] has it; `None` while the look
+/// is not customized.
 pub fn font_css(look: &LookSnapshot, installed: &[String]) -> Option<String> {
-    if let Some(family) = look.font_family.as_deref()
+    if !look.customized {
+        return None;
+    }
+    family_css(look.typeface, look.font_family.as_deref(), installed)
+}
+
+/// A font as CSS: the `family` named while it is one of `installed` (Pango's
+/// families), else the typeface, which is one of the system's own faces. GNOME has no
+/// rounded face, so Rounded is its sans (docs/ui.md, "Allowed differences"). `None` is
+/// the system font.
+fn family_css(typeface: Typeface, family: Option<&str>, installed: &[String]) -> Option<String> {
+    if let Some(family) = family
         && crate::logic::fonts::installed(family, installed)
     {
         return Some(crate::logic::fonts::css_family(family.trim()));
     }
-    font_family(look).map(str::to_owned)
-}
-
-/// The typeface as a CSS font family: the system's own faces. GNOME has no
-/// rounded face, so Rounded is its sans (docs/ui.md, "Allowed
-/// differences").
-pub fn font_family(look: &LookSnapshot) -> Option<&'static str> {
-    if !look.customized {
-        return None;
-    }
-    match look.typeface {
+    match typeface {
         Typeface::System | Typeface::Rounded => None,
-        Typeface::Serif => Some("serif"),
-        Typeface::Mono => Some("monospace"),
+        Typeface::Serif => Some("serif".to_owned()),
+        Typeface::Mono => Some("monospace".to_owned()),
     }
 }
 
@@ -281,9 +269,9 @@ fn each(tokens: &mut Value, group: &str, kind: &str, f: impl Fn(&str, &mut Value
 
 /// The design tokens with the look applied: radii × the corner scale (not
 /// the pill radius), spacing × the density, every type size × the text
-/// scale, the aurora's strength, glass blur × the glass, and the lyrics'
-/// weight; and, customized or not, the glass style's blur × and saturation
-/// (ADR-0039). Not customized in Standard glass, the tokens are as they are.
+/// scale, the aurora's strength and glass blur × the glass; and, customized or
+/// not, the glass style's blur × and saturation (ADR-0039). Not customized in
+/// Standard glass, the tokens are as they are.
 pub fn tokens(base: &Value, look: &LookSnapshot) -> Value {
     let mut t = base.clone();
     let recipe = &look.glass_recipe;
@@ -338,12 +326,6 @@ pub fn tokens(base: &Value, look: &LookSnapshot) -> Value {
     if let Some(v) = t.pointer_mut("/field/aurora-strength/$value") {
         *v = Value::from(aurora(look));
     }
-    if let (Some(weight), Some(v)) = (
-        lyrics_weight(look),
-        t.pointer_mut("/lyrics/line/$value/fontWeight"),
-    ) {
-        *v = Value::from(weight);
-    }
     t
 }
 
@@ -397,12 +379,9 @@ pub fn text_css(look: &LookSnapshot) -> String {
 }
 
 /// What the tokens cannot say: the typeface or font for every window (a family
-/// only while it is `installed`), the lyrics' weight where the stylesheet gives
-/// one of its own (the lyrics bar and Desktop Lyrics), the highlight for lines
-/// sung whole, and what a phone has no room for in larger text. Empty while not
-/// customized.
+/// only while it is `installed`), and what a phone has no room for in larger text.
+/// Empty while not customized.
 pub fn extra_css(look: &LookSnapshot, installed: &[String]) -> String {
-    use crate::logic::tokens_css::color_name;
     let mut css = String::new();
     if text_scale(look) > 1.1 {
         // Side by side in a phone's width: three words; the names of the five
@@ -421,21 +400,47 @@ pub fn extra_css(look: &LookSnapshot, installed: &[String]) -> String {
             "window, popover, tooltip {{ font-family: {family}; }}\n"
         ));
     }
-    if let Some(weight) = lyrics_weight(look) {
+    css
+}
+
+/// The lyrics' own font, weight and colour (ADR-0059), wherever lyrics are drawn: Now
+/// Playing, the line under the cover, the lyrics bar, the mini player and Desktop Lyrics.
+/// The core says them for everyone, whether an appearance plugin sets the look or not.
+/// A sheet of its own over the app's, which choosing one need not make again.
+pub fn lyrics_css(look: &LookSnapshot, installed: &[String]) -> String {
+    use crate::logic::tokens_css::color_name;
+    let mut css = String::new();
+    let own = family_css(
+        look.lyrics_typeface,
+        look.lyrics_font_family.as_deref(),
+        installed,
+    );
+    if own != font_css(look, installed) {
+        // `initial` is the desktop's own font.
+        let family = own.unwrap_or_else(|| "initial".to_owned());
         css.push_str(&format!(
-            ".lyrics-bar-text, .desktop-lyrics .lyrics-bar-text, .desktop-lyrics-title {{ font-weight: {weight}; }}\n"
+            ".lyric-text, .lyric-translation, .lyric-romanization, .lyrics-bar-text, \
+             .lyrics-bar-translation, .lyrics-bar-next {{ font-family: {family}; }}\n"
         ));
     }
-    // Words fill with the highlight in code; a line without word timing
-    // takes it whole.
-    let highlight = match sung(look) {
+    // Bold is what the sheets have, each of those places with its own.
+    if look.lyrics_weight != LyricsWeight::Bold {
+        let weight = crate::logic::lyricslook::weight_css(look.lyrics_weight);
+        css.push_str(&format!(
+            ".lyric-text, .lyrics-bar-text, .desktop-lyrics-title {{ font-weight: {weight}; }}\n"
+        ));
+    }
+    // Words fill with the colour in code; a line that is sung whole takes it whole, but
+    // for one that dims in a long pause.
+    let colour = match sung(look) {
         Sung::Ink => None,
         Sung::Accent => Some(format!("@{}", color_name("accent.accent-text"))),
         Sung::Rgb(rgb) => Some(format!("#{rgb:06x}")),
     };
-    if let Some(color) = highlight {
+    if let Some(colour) = colour {
         css.push_str(&format!(
-            ".lyric.active .lyric-text, .lyrics-bar-text.sung {{ color: {color}; }}\n"
+            ".lyric.active:not(.swept) .lyric-text, \
+             .lyrics-bar > box:not(.resting) .lyrics-bar-text.sung {{ color: {colour}; }}\n"
         ));
     }
     css
@@ -504,16 +509,15 @@ mod tests {
     #[test]
     fn not_customized_is_luminous() {
         let look = LookSnapshot {
-            lyrics_highlight: LyricsHighlight::Accent,
             corner_scale: 2.0,
             typeface: Typeface::Serif,
             now_playing: NowPlayingLayout::Lyrics,
             sidebar: vec![Place::Songs],
             ..LookSnapshot::defaults(1)
         };
-        assert_eq!(sung(&look), Sung::Ink);
         assert_eq!(tokens(&base(), &look), base());
         assert_eq!(extra_css(&look, &[]), "");
+        assert_eq!(lyrics_css(&LookSnapshot::defaults(1), &[]), "");
         assert_eq!(
             stylesheet(TEMPLATE, &base(), &look, &[]).unwrap(),
             crate::logic::tokens_css::expand(TEMPLATE, &base()).unwrap(),
@@ -534,18 +538,60 @@ mod tests {
     }
 
     #[test]
-    fn the_highlight() {
-        let mut look = custom();
+    fn the_lyrics_colour() {
+        // The core's answer counts also where no plugin customizes the look (ADR-0059).
+        let mut look = LookSnapshot::defaults(1);
         assert_eq!(sung(&look), Sung::Ink);
-        assert!(!extra_css(&look, &[]).contains("color:"));
         look.lyrics_highlight = LyricsHighlight::Accent;
         assert_eq!(sung(&look), Sung::Accent);
-        // A line without word timing is sung whole, in the same colour.
-        let whole = ".lyric.active .lyric-text, .lyrics-bar-text.sung";
-        assert!(extra_css(&look, &[]).contains(&format!("{whole} {{ color: @jf_accent_text; }}")));
+        // A line that is sung whole takes it, one that dims in a long pause does not,
+        // nor the words to come of one that fills.
+        let whole = ".lyric.active:not(.swept) .lyric-text, \
+                     .lyrics-bar > box:not(.resting) .lyrics-bar-text.sung";
+        assert_eq!(
+            lyrics_css(&look, &[]),
+            format!("{whole} {{ color: @jf_accent_text; }}\n")
+        );
         look.lyrics_highlight = LyricsHighlight::Custom { rgb: 0xFF12_3456 };
         assert_eq!(sung(&look), Sung::Rgb(0x12_3456));
-        assert!(extra_css(&look, &[]).contains(&format!("{whole} {{ color: #123456; }}")));
+        assert!(lyrics_css(&look, &[]).contains(&format!("{whole} {{ color: #123456; }}")));
+    }
+
+    #[test]
+    fn the_lyrics_font_and_weight() {
+        let families = ["Inter".to_owned()];
+        let of = |look: &LookSnapshot| lyrics_css(look, &families);
+        let mut look = LookSnapshot {
+            lyrics_typeface: Typeface::Serif,
+            lyrics_weight: LyricsWeight::Medium,
+            ..LookSnapshot::defaults(1)
+        };
+        let css = of(&look);
+        assert!(
+            css.contains(".lyrics-bar-translation, .lyrics-bar-next { font-family: serif; }"),
+            "{css}"
+        );
+        assert!(
+            css.contains(".lyric-text, .lyrics-bar-text, .desktop-lyrics-title { font-weight: 500; }"),
+            "{css}"
+        );
+        look.lyrics_font_family = Some("Inter".into());
+        assert!(of(&look).contains("font-family: \"Inter\";"));
+        // One that is not installed leaves the typeface.
+        look.lyrics_font_family = Some("Avenir Next".into());
+        assert!(of(&look).contains("font-family: serif;"));
+        // The app's own font needs no words; the system's does where the app has another.
+        let app = LookSnapshot {
+            typeface: Typeface::Mono,
+            lyrics_typeface: Typeface::Mono,
+            ..custom()
+        };
+        assert_eq!(of(&app), "");
+        let system = LookSnapshot {
+            lyrics_typeface: Typeface::System,
+            ..app
+        };
+        assert!(of(&system).contains("font-family: initial;"));
     }
 
     #[test]
@@ -556,7 +602,6 @@ mod tests {
             text_scale: 1.2,
             glass: 0.5,
             aurora: 0.3,
-            lyrics_weight: LyricsWeight::Medium,
             typeface: Typeface::Serif,
             ..custom()
         };
@@ -577,7 +622,7 @@ mod tests {
             "{css}"
         );
         assert!(
-            css.contains(".lyric-text { font-size: 48px; line-height: 1.18; font-weight: 500; }"),
+            css.contains(".lyric-text { font-size: 48px; line-height: 1.18; font-weight: 700; }"),
             "{css}"
         );
         assert!(css.contains("filter: blur(12px)"), "{css}");
@@ -588,9 +633,6 @@ mod tests {
         );
         assert!(css.contains("opacity: 0.321"), "{css}");
         assert!(css.contains("font-family: serif"), "{css}");
-        assert!(css.contains(
-            ".lyrics-bar-text, .desktop-lyrics .lyrics-bar-text, .desktop-lyrics-title { font-weight: 500; }"
-        ));
         // The sizes the sheet gives itself, and the text without one.
         assert!(
             css.contains(".note { font-size: 15.6px; } .glyph { font-size: 80%; }"),
@@ -643,11 +685,11 @@ mod tests {
 
     #[test]
     fn typefaces() {
-        let face = |typeface| font_family(&LookSnapshot { typeface, ..custom() });
+        let face = |typeface| font_css(&LookSnapshot { typeface, ..custom() }, &[]);
         assert_eq!(face(Typeface::System), None);
         assert_eq!(face(Typeface::Rounded), None, "GNOME's sans");
-        assert_eq!(face(Typeface::Serif), Some("serif"));
-        assert_eq!(face(Typeface::Mono), Some("monospace"));
+        assert_eq!(face(Typeface::Serif).as_deref(), Some("serif"));
+        assert_eq!(face(Typeface::Mono).as_deref(), Some("monospace"));
     }
 
     #[test]

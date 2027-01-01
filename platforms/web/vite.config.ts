@@ -20,5 +20,7 @@ export default defineConfig({
   test: {
     include: ['tests/unit/**/*.test.ts'],
     environment: 'node',
+    // The tokens are read as text too (src/lib/tokens.ts); vitest leaves style sheets empty otherwise.
+    css: { include: /tokens\.css/ },
   },
 });

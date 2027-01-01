@@ -4,6 +4,8 @@
 //! entry should have once it has moved. A drop lands before or after a row;
 //! these helpers turn that into the `to` index.
 
+use crate::logic::motion::Side;
+
 /// Where a dragged row was dropped relative to the row under the pointer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Drop {
@@ -45,6 +47,40 @@ pub fn up_next_index(position: Option<usize>, row: usize) -> usize {
     position.map_or(0, |p| p + 1) + row
 }
 
+/// The songs that played one after another, which tell on which side of the one
+/// before a song is (docs/ui.md, "Movement", "The next song").
+#[derive(Debug, Clone, Default)]
+pub struct Played(Vec<u64>);
+
+impl Played {
+    /// How many songs back Previous is still known to go.
+    const KEPT: usize = 200;
+
+    /// The song `uid` begins, with `next` after it in the queue. It is before the
+    /// one that played if that one follows it now, or if it played right before it.
+    pub fn begins(&mut self, uid: u64, next: Option<u64>) -> Side {
+        let last = self.0.last().copied();
+        if last == Some(uid) {
+            return Side::After;
+        }
+        let before = self.0.len().checked_sub(2).map(|i| self.0[i]);
+        if before == Some(uid) {
+            self.0.pop();
+            return Side::Before;
+        }
+        if last.is_some() && last == next {
+            self.0.pop();
+            self.0.push(uid);
+            return Side::Before;
+        }
+        self.0.push(uid);
+        if self.0.len() > Self::KEPT {
+            self.0.remove(0);
+        }
+        Side::After
+    }
+}
+
 /// What the queue's list showed: how many entries, and the first ones' uids.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct UpNext {
@@ -71,6 +107,25 @@ impl UpNext {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_song_is_on_the_side_it_is_in_the_queue() {
+        let mut played = Played::default();
+        assert_eq!(played.begins(1, Some(2)), Side::After);
+        assert_eq!(played.begins(2, Some(3)), Side::After);
+        assert_eq!(played.begins(3, Some(4)), Side::After);
+        // Previous, and on again.
+        assert_eq!(played.begins(2, Some(3)), Side::Before);
+        assert_eq!(played.begins(1, Some(2)), Side::Before);
+        assert_eq!(played.begins(2, Some(3)), Side::After);
+        // Further back than the app has been running: the one that played is next.
+        let mut played = Played::default();
+        played.begins(9, Some(10));
+        assert_eq!(played.begins(8, Some(9)), Side::Before);
+        // Another queue.
+        assert_eq!(played.begins(40, Some(41)), Side::After);
+        assert_eq!(played.begins(40, Some(41)), Side::After);
+    }
 
     #[test]
     fn a_song_that_begins_leaves_the_top_of_up_next() {

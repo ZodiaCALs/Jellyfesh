@@ -15,6 +15,7 @@
   import { t, tn } from '../lib/i18n/index.svelte';
   import { FACETS, facetName, groupName, type SortTarget } from '../lib/state/aiSorting.svelte';
   import Segmented from './Segmented.svelte';
+  import ProgressBar from './ProgressBar.svelte';
   import Sheet from './Sheet.svelte';
 
   let { target }: { target: SortTarget } = $props();
@@ -111,7 +112,7 @@
     </div>
   {/if}
   {#if step.type === 'Running'}
-    <progress class="progress" max="100" value={step.percent}></progress>
+    <div class="far"><ProgressBar value={step.percent} /></div>
   {/if}
 
   {#if step.type === 'Done' && step.groups.length > 0}
@@ -185,7 +186,7 @@
     color: var(--jf-ink-70);
     overflow-wrap: anywhere;
   }
-  progress {
+  .far {
     margin-bottom: var(--jf-space-s4);
   }
   .groups {

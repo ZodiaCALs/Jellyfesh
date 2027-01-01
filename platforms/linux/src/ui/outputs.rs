@@ -17,7 +17,6 @@ use jf_core::{Command, RemoteAction};
 use crate::logic::remote::{self, DeviceRow};
 use crate::ui::i18n::{tr, trf};
 use crate::ui::state::{Change, app};
-use crate::ui::style;
 use crate::ui::widgets::buttons::{self, Circle};
 use crate::ui::widgets::glyph::Glyph;
 
@@ -54,7 +53,7 @@ impl DeviceButton {
         let popover = gtk::Popover::new();
         popover.add_css_class("menu");
         popover.add_css_class("device-popover");
-        style::animate_popup(&popover);
+        crate::ui::popups::grows(&popover);
         let title = gtk::Label::builder()
             .xalign(0.0)
             .accessible_role(gtk::AccessibleRole::Heading)

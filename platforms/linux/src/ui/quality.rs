@@ -19,7 +19,6 @@ use crate::logic::format;
 use crate::logic::quality::{self, Badge, Choices};
 use crate::ui::i18n::{tr, trf};
 use crate::ui::state::{Change, app};
-use crate::ui::style;
 use crate::ui::widgets::glyph::Glyph;
 use crate::ui::widgets::whole::Whole;
 
@@ -88,7 +87,7 @@ impl QualityButton {
         let popover = gtk::Popover::new();
         popover.add_css_class("menu");
         popover.add_css_class("quality-popover");
-        style::animate_popup(&popover);
+        crate::ui::popups::grows(&popover);
         let title = gtk::Label::builder()
             .label(tr("Quality"))
             .xalign(0.0)

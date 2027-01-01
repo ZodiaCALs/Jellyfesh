@@ -10,7 +10,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
-import { nav, openApp, openSourcesSettings, PASSWORD, sourceCard, SUBSONIC, USER } from './helpers';
+import { PASSWORD, SHOWN, SUBSONIC, USER, nav, openApp, openSourcesSettings, settled, sourceCard } from './helpers';
 import { audit } from './shapes';
 
 const SHOTS = process.env.JF_SHOTS;
@@ -219,7 +219,7 @@ for (const [form, options] of Object.entries(FORMS)) {
     ];
     for (const [name, language, text] of cases) {
       await change(page, { language });
-      const open = page.locator('.route').getByRole('button', { name: /^(Plugin Guide…|プラグインガイド…|插件指南…|外掛指南…)$/ });
+      const open = page.locator(SHOWN).getByRole('button', { name: /^(Plugin Guide…|プラグインガイド…|插件指南…|外掛指南…)$/ });
       await expect(open).toHaveText({ en: 'Plugin Guide…', ja: 'プラグインガイド…', 'zh-Hans': '插件指南…', 'zh-Hant': '外掛指南…' }[language]!);
       // Text this large, as Customize gives it.
       await page.evaluate((text) => {
@@ -230,7 +230,7 @@ for (const [form, options] of Object.entries(FORMS)) {
       await open.click();
       const sheet = page.locator('dialog[open]');
       await expect(sheet.locator('.guide')).toBeVisible();
-      await page.waitForTimeout(350);
+      await settled(page);
       const foot = (await sheet.locator('footer').boundingBox())!;
       for (let at = 0; at < TITLES.length; at += 1) {
         const where = `${form}${name && `, ${name}`}, page ${at + 1}`;

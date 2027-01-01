@@ -51,6 +51,7 @@
       return;
     }
     panel.showPopover();
+    open = true;
     place();
     panel.querySelector<HTMLElement>('input')?.focus();
   }
@@ -74,10 +75,11 @@
   <Icon name={icon} />
 </button>
 <div
-  class="panel panel-surface"
+  class="panel popup panel-surface"
   role="dialog"
   aria-label={t('Volume')}
   popover="auto"
+  aria-hidden={!open}
   bind:this={panel}
   ontoggle={(event) => toggled(event as ToggleEvent)}
 >
@@ -95,11 +97,5 @@
     border: 0;
     border-radius: var(--jf-radius-r-lg);
     color: var(--jf-ink-90);
-  }
-  .panel:popover-open {
-    animation: jf-pop-in var(--jf-switching-popup) var(--jf-motion-ease-fluid);
-  }
-  :global(:root[data-motion='reduced']) .panel:popover-open {
-    animation: jf-fade-in var(--jf-motion-dur-1) linear;
   }
 </style>

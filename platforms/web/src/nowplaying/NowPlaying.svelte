@@ -9,24 +9,28 @@
   // (radius 40, 80 px high; a rounded card on phones): shuffle, previous, play, next, repeat, the
   // seek bar with its times, the volume, the quality badge and More; the heart beside the title
   // (a dropped file has none). There is no device button: a browser decides where sound goes, and
-  // Jellyfesh Web has no remote sessions (ADR-0018). After Apple Music: the
-  // artwork scales to 0.88 while paused and springs back when playing, the backdrop crossfades
-  // between songs, and the whole view opens with Deeper and closes with Back (src/lib/motion.ts).
+  // Jellyfesh Web has no remote sessions (ADR-0018). How it moves (src/lib/motion.ts): the player's artwork
+  // flies into its own as it opens, and back as it closes (src/lib/state/nav.svelte.ts), while its parts come
+  // one after another over the backdrop, which fades in; after Apple Music, the artwork rests smaller while
+  // paused, the next song's comes from the side that song is on, and the backdrops crossfade.
   // The dock is the view's one live blur layer; the top controls are Veil without blur.
   // From v0.1.1 the Fluid backdrop too (ADR-0039, Pro: the look says which backdrop to draw).
   // ADR-0038: the artist names and the album under the title open their pages (the library's, or
   // the song's source's when it gave their ids; plain text otherwise), closing Now Playing; at the
-  // top right, Show Translations (while the lyrics have a translation; it has a key) and Vinyl,
-  // which turns the artwork into a record turning while music plays (Pro: the Pro sheet without
-  // it; Vinyl.svelte).
+  // top right, Show Translations (while the lyrics have a translation; it has a key), Lyrics Look (while the
+  // lyrics show; ADR-0059, LyricsLook.svelte) and Vinyl, which turns the artwork into a record turning while
+  // music plays (Pro: the Pro sheet without it; Vinyl.svelte).
   import { MediaQuery } from 'svelte/reactivity';
   import Art from '../components/Art.svelte';
+  import HeartGlyph from '../components/HeartGlyph.svelte';
   import Icon from '../components/Icon.svelte';
   import Menu from '../components/Menu.svelte';
   import QualityMenu from '../components/QualityMenu.svelte';
   import SeekBar from '../components/SeekBar.svelte';
   import Transport from '../components/Transport.svelte';
+  import Turn from '../components/Turn.svelte';
   import Volume from '../components/Volume.svelte';
+  import { anew } from '../lib/anew.svelte';
   import { useApp } from '../lib/app';
   import { t } from '../lib/i18n/index.svelte';
   import { nowPlayingMenu, nowPlayingNames, type NamePiece } from '../lib/items';
@@ -34,14 +38,16 @@
   import type { Saved } from '../lib/core/types';
   import { refusalText } from '../lib/state/collections.svelte';
   import { toast } from '../lib/state/toast.svelte';
-  import { back, crossfade, deeper } from '../lib/motion';
+  import { come, comeOneByOne, leaving, plan, turns } from '../lib/motion';
   import type { Pane } from '../lib/state/nav.svelte';
+  import { glides } from '../lib/tracks';
   import { arrangement } from '../lib/look';
   import CommentsPane from './CommentsPane.svelte';
   import Fluid from './Fluid.svelte';
   import MakeLyrics from './MakeLyrics.svelte';
   import SungLine from './SungLine.svelte';
   import InfoPane from './InfoPane.svelte';
+  import LyricsLook from './LyricsLook.svelte';
   import LyricsPane from './LyricsPane.svelte';
   import QueuePane from './QueuePane.svelte';
   import Vinyl from './Vinyl.svelte';
@@ -74,8 +80,8 @@
     }
   }
 
-  // The backdrop crossfades over dur-4 when the artwork changes (instant with reduced motion). The
-  // one Now Playing opens with comes with it, in its first frame (ADR-0045).
+  // The backdrop crossfades when the artwork changes. The one Now Playing opens with comes with it, in its
+  // first frame (ADR-0045).
   let layers = $state<{ id: number; url: string; blurred: boolean; first: boolean }[]>([]);
   let layerId = 0;
   let opening = true;
@@ -99,6 +105,11 @@
   // The look's layout (ADR-0020): Stage (v0.0.6), Artwork (the cover and the sung line in place of
   // the Lyrics pane) or Lyrics (any pane across the window, a small cover in the corner).
   const arranged = $derived(arrangement(app.look.value.now_playing, nav.pane));
+
+  /** The lyrics are in sight, in their pane (on a phone, while it is open). */
+  const lyricsShow = $derived(
+    nav.pane === 'lyrics' && player.lyrics.status === 'ready' && (wide.current ? arranged !== 'cover' : phonePane),
+  );
 
   // A fourth pane, Comments, for songs of a source whose plugin has comments (API 1.2).
   const commented = $derived.by(() => {
@@ -129,13 +140,28 @@
   $effect(() => {
     dialog?.focus();
   });
+
+  /** It opens: its parts one after another beside the artwork, which flies, or all of it at once. */
+  function opens(view: HTMLElement) {
+    const { stage, rest, nowPlaying } = plan();
+    if (!stage) {
+      come(view, nowPlaying.comes);
+      return;
+    }
+    for (const part of view.querySelectorAll('.backdrop, .top, .hero')) come(part, rest);
+    comeOneByOne(view.querySelectorAll('.titles, .pane, :scope > .dock'), stage.part, stage.step);
+  }
+
+  const cover = anew(() => theme.artwork);
+  const way = () => player.way;
+  const art = turns((p) => p.song.art, way);
 </script>
 
 <div
   class="np {backdrop}"
   class:pane-open={phonePane}
-  in:deeper
-  out:back
+  use:opens
+  out:leaving={plan().nowPlaying.goes}
   role="dialog"
   aria-modal="true"
   aria-label={t('Now Playing')}
@@ -154,7 +180,7 @@
     <button class="back-button on-stage" onclick={() => nav.closeNowPlaying()} aria-label={t('Back to Library')}>
       <Icon name="back" size={18} /><span class="back-label">{t('Library')}</span>
     </button>
-    <div class="segmented on-stage" role="toolbar" aria-label={t('Now Playing views')}>
+    <div class="segmented on-stage" role="toolbar" aria-label={t('Now Playing views')} use:glides={nav.pane}>
       {#each PANES as [id, label, icon] (id)}
         <button
           aria-pressed={nav.pane === id}
@@ -180,8 +206,9 @@
           <Icon name="translate" />
         </button>
       {/if}
+      {#if lyricsShow}<LyricsLook />{/if}
       <button
-        class="icon-button in-bar on-stage"
+        class="icon-button in-bar on-stage vinyl-button"
         aria-pressed={vinyl}
         aria-label={t('Vinyl')}
         title={t('Vinyl')}
@@ -195,25 +222,35 @@
   <main class="stage" class:cover-layout={arranged === 'cover'} class:wide-pane={arranged === 'wide-pane'}>
     <section class="player" aria-label={t('Player')}>
       <div class="hero" class:paused={!player.playing}>
-        {#if vinyl}
-          <Vinyl url={theme.artwork} label={t('Artwork of {title}', { title: row?.title ?? '' })} playing={player.playing} />
-        {:else}
-          {#each theme.artwork ? [theme.artwork] : [] as url (url)}
-            <img
-              class="cover"
-              src={url}
-              alt={t('Artwork of {title}', { title: row?.title ?? '' })}
-              referrerpolicy="no-referrer"
-              transition:crossfade
-            />
+        <!-- It rests smaller while paused, whatever lies in it and goes from it. -->
+        <div class="sleeve">
+          {#if vinyl}
+            <Vinyl url={theme.artwork} label={t('Artwork of {title}', { title: row?.title ?? '' })} playing={player.playing} />
           {:else}
-            <Art kind="Album" size={380} radius="hero" />
-          {/each}
-        {/if}
+            {#key cover.shown}
+              {@const url = cover.shown.is}
+              <div class="side" use:art.enters out:art.goes>
+                {#if url}
+                  <img
+                    class="cover"
+                    src={url}
+                    alt={t('Artwork of {title}', { title: row?.title ?? '' })}
+                    decoding="sync"
+                    referrerpolicy="no-referrer"
+                  />
+                {:else}
+                  <Art kind="Album" size={380} radius="hero" />
+                {/if}
+              </div>
+            {/key}
+          {/if}
+        </div>
       </div>
       <div class="titles">
         <div class="title-line">
-          <h1 class="title">{row?.title ?? t('Nothing Playing')}</h1>
+          <Turn at={row?.uid} way={player.way} change={(p) => p.song.names}>
+            <h1 class="title">{row?.title ?? t('Nothing Playing')}</h1>
+          </Turn>
           {#if saved}
             <button
               class="icon-button heart"
@@ -222,17 +259,19 @@
               title={favourite ? t('Remove from Favourites') : t('Add to Favourites')}
               onclick={heart}
             >
-              <Icon name={favourite ? 'heart-filled' : 'heart'} />
+              <HeartGlyph on={favourite} />
             </button>
           {/if}
         </div>
-        <p class="artist">
-          {#if row && names}{#each names.artists as piece, i (i)}{@render name(piece, t('Go to Artist'))}{:else}{t(
-                'Unknown Artist',
-              )}{/each}{#if names.album}{' · '}{@render name(names.album, t('Go to Album'))}{/if}{:else}{t(
-              'Pick a song, an album or a playlist.',
-            )}{/if}
-        </p>
+        <Turn at={row?.uid} way={player.way} change={(p) => p.song.names}>
+          <p class="artist">
+            {#if row && names}{#each names.artists as piece, i (i)}{@render name(piece, t('Go to Artist'))}{:else}{t(
+                  'Unknown Artist',
+                )}{/each}{#if names.album}{' · '}{@render name(names.album, t('Go to Album'))}{/if}{:else}{t(
+                'Pick a song, an album or a playlist.',
+              )}{/if}
+          </p>
+        </Turn>
       </div>
       {#if arranged === 'cover' && wide.current}<SungLine />{/if}
       {#if player.problem}
@@ -241,31 +280,33 @@
     </section>
 
     <section class="pane" aria-label={t(PANES.find((p) => p[0] === nav.pane)?.[1] ?? 'Lyrics')}>
-      {#if nav.pane === 'lyrics'}
-        {#if player.lyrics.status === 'ready'}
-          <LyricsPane lyrics={player.lyrics.lyrics} anchor={player.anchor} made={player.lyrics.made ?? null} />
-        {:else if player.lyrics.status === 'loading'}
-          <p class="muted">{t('Loading…')}</p>
-        {:else}
-          <div class="no-lyrics">
-            <p class="title-2">{t('No Lyrics')}</p>
-            <p>
-              {row?.kind === 'file'
-                ? t('Jellyfesh shows lyrics from a .lrc, .ttml or .vtt file next to the song, or from its tags.')
-                : t('The server has no lyrics for this song.')}
-            </p>
-            {#if row}<MakeLyrics {row} />{/if}
-          </div>
-        {/if}
-      {:else if nav.pane === 'queue'}
-        <QueuePane />
-      {:else}
-        {#if nav.pane === 'comments' && commented}
-          <CommentsPane plugin={commented.plugin} item={commented.item} />
-        {:else}
-          <InfoPane />
-        {/if}
-      {/if}
+      <Turn at={nav.pane} order={PANES.findIndex(([id]) => id === nav.pane)} full>
+        {#snippet children(pane)}
+          {#if pane === 'lyrics'}
+            {#if player.lyrics.status === 'ready'}
+              <LyricsPane lyrics={player.lyrics.lyrics} anchor={player.anchor} made={player.lyrics.made ?? null} />
+            {:else if player.lyrics.status === 'loading'}
+              <p class="muted">{t('Loading…')}</p>
+            {:else}
+              <div class="no-lyrics">
+                <p class="title-2">{t('No Lyrics')}</p>
+                <p>
+                  {row?.kind === 'file'
+                    ? t('Jellyfesh shows lyrics from a .lrc, .ttml or .vtt file next to the song, or from its tags.')
+                    : t('The server has no lyrics for this song.')}
+                </p>
+                {#if row}<MakeLyrics {row} />{/if}
+              </div>
+            {/if}
+          {:else if pane === 'queue'}
+            <QueuePane />
+          {:else if pane === 'comments' && commented}
+            <CommentsPane plugin={commented.plugin} item={commented.item} />
+          {:else}
+            <InfoPane />
+          {/if}
+        {/snippet}
+      </Turn>
     </section>
   </main>
 
@@ -298,9 +339,9 @@
     z-index: 20;
     overflow: hidden;
     color: var(--jf-ink-90);
-    background: var(--jf-sky);
     outline: none;
   }
+  /* Behind everything, the sky under it: it fades in as a whole. */
   .backdrop {
     position: absolute;
     inset: 0;
@@ -322,11 +363,8 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
-    /* The next song's backdrop crossfades in over the last (backdrop.crossfade: dur-4 Fluid). */
-    animation: jf-fade-in var(--jf-motion-dur-4) var(--jf-motion-ease-fluid);
-  }
-  :global(:root[data-motion='reduced']) .layer {
-    animation-duration: var(--jf-motion-dur-1);
+    /* The next song's backdrop crossfades in over the last. */
+    animation: jf-fade-in var(--mv-backdrop);
   }
   /* The backdrop Now Playing opens with fades in with Now Playing itself. */
   .layer.first {
@@ -394,45 +432,30 @@
     place-items: center;
     container-type: size;
   }
-  /* Two covers share the place while a new song's crossfades in over the last. */
-  .hero > :global(*) {
-    grid-area: 1 / 1;
-  }
   /* Square, as large as the space allows (on a phone the space is taller than wide or the
-     other way round). */
+     other way round); two covers share it while one follows the other. Paused, it rests smaller. */
+  .sleeve {
+    display: grid;
+    width: min(100cqw, 100cqh);
+    height: min(100cqw, 100cqh);
+    transition: scale var(--mv-paused-pace);
+  }
+  .paused .sleeve {
+    scale: var(--mv-paused);
+  }
+  .sleeve > :global(*) {
+    grid-area: 1 / 1;
+    min-width: 0;
+    min-height: 0;
+  }
   .cover,
   .hero :global(.art) {
     display: block;
-    width: min(100cqw, 100cqh);
-    height: min(100cqw, 100cqh);
+    width: 100%;
+    height: 100%;
     object-fit: cover;
     border-radius: var(--jf-artwork-radius-hero);
     box-shadow: var(--jf-elevation-shadow-3);
-    /* Springs back to full size when playing (dur-3 Spring)... */
-    transition: scale var(--jf-motion-dur-3) var(--jf-motion-ease-spring);
-  }
-  /* The vinyl record (ADR-0038 §4) takes the cover's place and size, round. */
-  .hero :global(.vinyl) {
-    width: min(100cqw, 100cqh);
-    height: min(100cqw, 100cqh);
-    transition: scale var(--jf-motion-dur-3) var(--jf-motion-ease-spring);
-  }
-  /* ...and settles at 0.88 when paused (dur-3 Fluid). Reduced motion: no scaling. */
-  .paused .cover,
-  .paused :global(.art),
-  .paused :global(.vinyl) {
-    scale: var(--jf-player-artwork-paused-scale);
-    transition-timing-function: var(--jf-motion-ease-fluid);
-  }
-  :global(:root[data-motion='reduced']) .hero .cover,
-  :global(:root[data-motion='reduced']) .hero :global(.art),
-  :global(:root[data-motion='reduced']) .hero :global(.vinyl) {
-    scale: none;
-  }
-  /* Grows out of the player's artwork as Now Playing opens (src/lib/motion.ts, viewTransition). */
-  :global(:root[data-view-transition='now-playing']) .cover,
-  :global(:root[data-view-transition='now-playing']) .hero :global(.art) {
-    view-transition-name: np-artwork;
   }
   .titles {
     display: flex;
@@ -445,7 +468,7 @@
     align-items: flex-start;
     gap: var(--jf-space-s2);
   }
-  .title-line .title {
+  .title-line > :global(.turn) {
     flex: 1;
     min-width: 0;
   }
@@ -648,9 +671,10 @@
       display: grid;
     }
     .segmented button.on:not(.phone-on) {
-      background: transparent;
       color: var(--jf-ink-70);
-      box-shadow: none;
+    }
+    .segmented button.on:not(.phone-on)::before {
+      visibility: hidden;
     }
     .stage {
       left: var(--jf-space-s6);
@@ -688,7 +712,8 @@
       height: auto;
       min-height: 0;
     }
-    .pane-open .player {
+    /* The artwork, which Vinyl turns into a record, is out of sight with it. */
+    .pane-open :is(.player, .vinyl-button) {
       display: none;
     }
     .dock,

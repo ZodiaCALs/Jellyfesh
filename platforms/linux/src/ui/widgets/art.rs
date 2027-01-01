@@ -8,14 +8,20 @@
 //! its round label with a spindle hole, drawn turned by [`Art::set_angle`].
 //! The disc is recorded once per size and only its transform changes from
 //! frame to frame, so turning it lays nothing out again.
+//!
+//! A cover that had to be loaded takes the note's place in a short fade (ADR-0056),
+//! but not while its list is scrolled.
 
 use std::cell::{Cell, RefCell};
 
 use gtk::subclass::prelude::*;
 use gtk::{gdk, glib, graphene, gsk, prelude::*};
 
+use crate::logic::motion::{self, Way};
 use crate::ui::state::try_app;
+use crate::ui::style;
 use crate::ui::thumbs::{ArtKey, size_for};
+use crate::ui::widgets::motion::{Frames, scrolls};
 
 mod imp {
     use super::*;
@@ -37,6 +43,9 @@ mod imp {
         pub angle: Cell<f32>,
         /// The disc and its grooves, recorded for one side length.
         pub disc: RefCell<Option<(f32, Option<gsk::RenderNode>)>>,
+        /// A picture that was loading, on its way in, and for how long already.
+        pub coming: Cell<Option<(Way, f64)>>,
+        pub frames: Frames,
     }
 
     #[glib::object_subclass]
@@ -73,6 +82,12 @@ mod imp {
             }
         }
 
+        fn unmap(&self) {
+            self.frames.stop();
+            self.coming.set(None);
+            self.parent_unmap();
+        }
+
         fn snapshot(&self, snapshot: &gtk::Snapshot) {
             let widget = self.obj();
             let (w, h) = (widget.width() as f32, widget.height() as f32);
@@ -85,58 +100,58 @@ mod imp {
                 self.draw_vinyl(snapshot, &bounds);
                 return;
             }
-            let radius = if self.round.get() {
-                side / 2.0
-            } else {
-                // The look's corners (ADR-0020); 1 in Luminous. Never past
-                // half the side, so Corners at 2 rounds a small cover into a
-                // circle at most.
-                let scale = crate::ui::state::try_app()
-                    .map_or(1.0, |a| crate::logic::look::corner_scale(&a.look.borrow()));
-                ((f64::from(self.radius.get()) * scale) as f32).min(side / 2.0)
-            };
+            let radius = widget.corner(side);
             let corner = graphene::Size::new(radius, radius);
             let rounded = gsk::RoundedRect::new(bounds, corner, corner, corner, corner);
-            if let Some(texture) = self.texture.borrow().as_ref() {
-                // Cover: fill the square, crop the longer side.
-                let (tw, th) = (texture.width() as f32, texture.height() as f32);
-                let scale = (side / tw).max(side / th);
-                let (dw, dh) = (tw * scale, th * scale);
-                let rect = graphene::Rect::new(
-                    bounds.x() + (side - dw) / 2.0,
-                    bounds.y() + (side - dh) / 2.0,
-                    dw,
-                    dh,
-                );
-                super::append_clipped(snapshot, &rounded, texture, &rect);
-            } else {
-                // A placeholder note in the CSS colour, at a third of the side.
-                let glyph = side / 3.0;
-                if glyph >= 8.0 {
-                    let Ok(path) = gsk::Path::parse(
-                        "M9 17.5V6l10-2v11.5 M9 17.5a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0z \
-                         M19 15.5a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0z",
-                    ) else {
-                        return;
-                    };
-                    snapshot.save();
-                    snapshot.translate(&graphene::Point::new(
-                        bounds.x() + (side - glyph) / 2.0,
-                        bounds.y() + (side - glyph) / 2.0,
-                    ));
-                    let s = glyph / 24.0;
-                    snapshot.scale(s, s);
-                    let stroke = gsk::Stroke::new(1.5);
-                    stroke.set_line_cap(gsk::LineCap::Round);
-                    stroke.set_line_join(gsk::LineJoin::Round);
-                    snapshot.append_stroke(&path, &stroke, &widget.color());
-                    snapshot.restore();
+            let texture = self.texture.borrow();
+            let shown = match (texture.as_ref(), self.coming.get()) {
+                (None, _) => 0.0,
+                (Some(_), None) => 1.0,
+                (Some(_), Some((way, ms))) => way.at(ms).clamp(0.0, 1.0),
+            };
+            if shown < 1.0 {
+                self.draw_note(snapshot, &bounds);
+            }
+            if let Some(texture) = texture.as_ref().filter(|_| shown > 0.0) {
+                if shown < 1.0 {
+                    snapshot.push_opacity(shown);
+                }
+                super::append_cover(snapshot, &rounded, texture);
+                if shown < 1.0 {
+                    snapshot.pop();
                 }
             }
         }
     }
 
     impl Art {
+        /// A placeholder note in the CSS colour, at a third of the side.
+        fn draw_note(&self, snapshot: &gtk::Snapshot, bounds: &graphene::Rect) {
+            let side = bounds.width();
+            let glyph = side / 3.0;
+            if glyph < 8.0 {
+                return;
+            }
+            let Ok(path) = gsk::Path::parse(
+                "M9 17.5V6l10-2v11.5 M9 17.5a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0z \
+                 M19 15.5a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0z",
+            ) else {
+                return;
+            };
+            snapshot.save();
+            snapshot.translate(&graphene::Point::new(
+                bounds.x() + (side - glyph) / 2.0,
+                bounds.y() + (side - glyph) / 2.0,
+            ));
+            let s = glyph / 24.0;
+            snapshot.scale(s, s);
+            let stroke = gsk::Stroke::new(1.5);
+            stroke.set_line_cap(gsk::LineCap::Round);
+            stroke.set_line_join(gsk::LineJoin::Round);
+            snapshot.append_stroke(&path, &stroke, &self.obj().color());
+            snapshot.restore();
+        }
+
         /// The record in `bounds` (a square), turned by the angle.
         fn draw_vinyl(&self, snapshot: &gtk::Snapshot, bounds: &graphene::Rect) {
             let side = bounds.width();
@@ -199,6 +214,23 @@ const GROOVE_ALPHA: f32 = jf_tokens::vinyl::GROOVE_ALPHA;
 const DISC: gdk::RGBA = gdk::RGBA::new(0x14 as f32 / 255.0, 0x14 as f32 / 255.0, 0x16 as f32 / 255.0, 1.0);
 /// The label before the cover arrives.
 const LABEL_EMPTY: gdk::RGBA = gdk::RGBA::new(0.24, 0.24, 0.26, 1.0);
+
+/// The cover in `outline` (a square with its corners): it fills the square, and the
+/// longer side is cropped.
+pub fn append_cover(snapshot: &gtk::Snapshot, outline: &gsk::RoundedRect, texture: &gdk::Texture) {
+    let bounds = outline.bounds();
+    let side = bounds.width();
+    let (tw, th) = (texture.width() as f32, texture.height() as f32);
+    let scale = (side / tw).max(side / th);
+    let (dw, dh) = (tw * scale, th * scale);
+    let rect = graphene::Rect::new(
+        bounds.x() + (side - dw) / 2.0,
+        bounds.y() + (side - dh) / 2.0,
+        dw,
+        dh,
+    );
+    append_clipped(snapshot, outline, texture, &rect);
+}
 
 /// The picture at `rect`, inside `clip`.
 fn append_clipped(
@@ -330,14 +362,60 @@ impl Art {
             if let Some(art) = weak.upgrade()
                 && art.imp().generation.get() == generation
             {
-                art.set_texture(texture.cloned());
+                art.loaded(texture.cloned());
             }
         });
     }
 
     pub fn set_texture(&self, texture: Option<gdk::Texture>) {
-        *self.imp().texture.borrow_mut() = texture;
+        let imp = self.imp();
+        *imp.texture.borrow_mut() = texture;
+        imp.coming.set(None);
+        imp.frames.stop();
         self.queue_draw();
+    }
+
+    /// Shows a picture that had to be loaded first, in the place of the note.
+    fn loaded(&self, texture: Option<gdk::Texture>) {
+        let drive = motion::loaded(style::movement());
+        let fades = texture.is_some() && drive != motion::Drive::Jump;
+        self.set_texture(texture);
+        if !fades || !self.is_mapped() || scrolls() {
+            return;
+        }
+        let imp = self.imp();
+        imp.coming.set(Some((Way::new(0.0, 1.0, 0.0, drive), 0.0)));
+        imp.frames.run(self, |art, ms| {
+            let imp = art.imp();
+            let now = imp.coming.get().map(|(way, since)| (way, since + ms));
+            let now = now.filter(|(way, ms)| !way.over(*ms));
+            imp.coming.set(now);
+            if now.is_none() {
+                imp.frames.ended();
+            }
+            art.queue_draw();
+            now.is_some()
+        });
+    }
+
+    /// What it shows.
+    pub fn key(&self) -> Option<ArtKey> {
+        self.imp().key.borrow().clone()
+    }
+
+    pub fn is_vinyl(&self) -> bool {
+        self.imp().vinyl.get()
+    }
+
+    /// Its corners where it is `side` px wide: the look's (ADR-0020), and never more
+    /// than half the side, so Corners at 2 rounds a small cover into a circle at
+    /// most.
+    pub fn corner(&self, side: f32) -> f32 {
+        if self.imp().round.get() {
+            side / 2.0
+        } else {
+            style::corner(self.imp().radius.get()).min(side / 2.0)
+        }
     }
 
     pub fn texture(&self) -> Option<gdk::Texture> {
