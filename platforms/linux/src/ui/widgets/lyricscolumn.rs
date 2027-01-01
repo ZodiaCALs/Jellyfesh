@@ -1,8 +1,8 @@
 //! The column of lyric lines. It stacks its lines like a vertical box, and
 //! draws each one with its own offset (the cascade when the active line
 //! changes). Every line keeps its size (ADR-0038: no depth). A frame of the
-//! cascade only re-allocates the lines with new offsets; their layout is
-//! measured once per width.
+//! cascade only draws the lines' finished pictures elsewhere: nothing is laid
+//! out again, and a click finds each line in its place.
 //!
 //! For the keyboard the lines are one Tab stop, entered at the current line,
 //! with Up and Down from line to line (`logic::lyrics::key_line`): a song has
@@ -169,21 +169,35 @@ mod imp {
 
         fn size_allocate(&self, width: i32, _height: i32, _baseline: i32) {
             let children = self.children.borrow();
-            let motion = self.motion.borrow();
             let mut rects = self.rects.borrow_mut();
             rects.clear();
             let mut y = 0;
-            for (i, child) in children.iter().enumerate() {
+            for child in children.iter() {
                 if !child.should_layout() {
                     rects.push((f64::from(y), 0.0));
                     continue;
                 }
                 let (_, h, _, _) = child.measure(gtk::Orientation::Vertical, width);
                 rects.push((f64::from(y), f64::from(h)));
-                let dy = motion.get(i).copied().unwrap_or(0.0) as f32;
-                let transform = gsk::Transform::new().translate(&graphene::Point::new(0.0, y as f32 + dy));
+                let transform = gsk::Transform::new().translate(&graphene::Point::new(0.0, y as f32));
                 child.allocate(width, h, -1, Some(transform));
                 y += h + self.spacing.get();
+            }
+        }
+
+        fn snapshot(&self, snapshot: &gtk::Snapshot) {
+            let obj = self.obj();
+            let motion = self.motion.borrow();
+            for (i, child) in self.children.borrow().iter().enumerate() {
+                match motion.get(i).copied().unwrap_or(0.0) {
+                    0.0 => obj.snapshot_child(child, snapshot),
+                    dy => {
+                        snapshot.save();
+                        snapshot.translate(&graphene::Point::new(0.0, dy as f32));
+                        obj.snapshot_child(child, snapshot);
+                        snapshot.restore();
+                    }
+                }
             }
         }
     }
@@ -269,7 +283,7 @@ impl LyricsColumn {
         self.imp().motion.borrow().get(index).copied().unwrap_or(0.0)
     }
 
-    /// Sets every line's offset, then re-allocates once.
+    /// Sets every line's offset, for the next frame.
     pub fn set_motion(&self, f: impl Fn(usize) -> f64) {
         let mut changed = false;
         {
@@ -283,7 +297,7 @@ impl LyricsColumn {
             }
         }
         if changed {
-            self.queue_allocate();
+            self.queue_draw();
         }
     }
 }

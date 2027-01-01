@@ -34,7 +34,7 @@ use crate::logic::lyrics::{
 };
 use crate::logic::motion;
 use crate::logic::schedule::{self, cursor_ms};
-use crate::logic::sweep;
+use crate::logic::words::{self, Effects, Light};
 use crate::ui::clock::frame_time_to_core_ns;
 use crate::ui::i18n::{tr, trf};
 use crate::ui::state::{app, try_app};
@@ -83,6 +83,11 @@ impl Line {
             label.set_attributes(Some(&attributes));
         }
     }
+}
+
+/// What the words of the line being sung do now.
+fn effects() -> Effects {
+    Effects::of(&app().settings.borrow(), style::movement())
 }
 
 /// The settings the lines were built for.
@@ -640,6 +645,9 @@ impl Lyrics {
             let shown = kind != LineKind::End;
             container.set_visible(shown);
             self.column.append_line(&container, button.is_some() && shown);
+            if let Some(timeline) = timeline.filter(|_| !line.words.is_empty()) {
+                text.set_times(words::times(timeline, index));
+            }
             let line = Line {
                 container,
                 button,
@@ -808,8 +816,7 @@ impl Lyrics {
         if begins || here.at != was.at {
             self.follow(here.at);
         }
-        let sweeping = self.apply_sweep(&cursor);
-        if sweeping && running {
+        if self.sing(&cursor, pos_us) && running {
             self.start_tick();
         } else {
             self.stop_tick();
@@ -818,6 +825,7 @@ impl Lyrics {
 
     fn restyle(&self) {
         let ms = change_ms(app().settings.borrow().lyrics_gradual, style::movement());
+        let by_word = effects().light != Light::Line;
         let lines = self.lines.borrow();
         for (i, line) in lines.iter().enumerate() {
             let state = line_state(i, self.active.get(), self.last.get());
@@ -833,7 +841,7 @@ impl Lyrics {
                     c.remove_css_class(class);
                 }
             }
-            if line.words > 0 && state == LineState::Active && style::movement().travels() {
+            if line.words > 0 && state == LineState::Active && by_word {
                 c.add_css_class("swept");
             } else {
                 c.remove_css_class("swept");
@@ -850,8 +858,9 @@ impl Lyrics {
         self.restyle();
     }
 
-    /// Updates the active line's sweep; true while a word is being swept.
-    fn apply_sweep(&self, cursor: &Cursor) -> bool {
+    /// Draws the words of the current line as they are at `pos_us`; true while one of
+    /// them is being sung or is on its way, and every frame is to be drawn.
+    fn sing(&self, cursor: &Cursor, pos_us: i64) -> bool {
         let Some(index) = self.active.get() else {
             return false;
         };
@@ -859,26 +868,12 @@ impl Lyrics {
         let Some(line) = lines.get(index) else {
             return false;
         };
-        if line.words == 0 || !style::movement().travels() {
+        let effects = effects();
+        if line.words == 0 || effects.light == Light::Line {
             return false;
         }
-        let singing = cursor.line == Some(index);
-        let sweep = if singing {
-            cursor.word.map(|w| (w, cursor.word_progress))
-        } else {
-            // In the pause after the line every word of it stays lit.
-            Some((line.words - 1, 1.0))
-        };
-        line.text.set_sweep(sweep, &style::lyrics_sung());
-        if !singing {
-            return false;
-        }
-        let lyrics = self.lyrics.borrow();
-        let doc_line = lyrics
-            .as_ref()
-            .and_then(|l| l.doc.as_ref())
-            .and_then(|d| d.lines.get(index));
-        doc_line.is_some_and(|l| sweep::is_sweeping(l, cursor))
+        let ms = pos_us as f64 / 1_000.0;
+        line.text.sing(effects, cursor, index, ms, &style::lyrics_sung())
     }
 
     fn start_tick(self: &Rc<Self>) {
@@ -895,11 +890,11 @@ impl Lyrics {
             };
             let now = frame_time_to_core_ns(clock.frame_time());
             let pos = a.clock.borrow_mut().position_us(now);
-            let Some(cursor) = lyrics.cursor(pos) else {
+            let (Some(cursor), Some(here)) = (lyrics.cursor(pos), lyrics.here(pos)) else {
                 lyrics.tick.borrow_mut().take();
                 return glib::ControlFlow::Break;
             };
-            if cursor.line != lyrics.active.get() || !lyrics.apply_sweep(&cursor) {
+            if here.current != lyrics.active.get() || !lyrics.sing(&cursor, pos) {
                 // The word finished or the line moved on: the scheduler takes
                 // over until the next change.
                 lyrics.tick.borrow_mut().take();

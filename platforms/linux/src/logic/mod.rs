@@ -69,3 +69,4 @@ pub mod trial;
 pub mod unofficial;
 pub mod vinyl;
 pub mod welcome;
+pub mod words;

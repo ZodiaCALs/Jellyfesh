@@ -1039,6 +1039,57 @@ pub fn lyrics_glide(m: Movement) -> Option<(Drive, f64)> {
     }
 }
 
+/// The words of the line being sung (ADR-0059 §3).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Words {
+    /// How far a word goes up as it begins, as a share of the text's size.
+    rise: f64,
+    /// It takes its own length for it, but at least this long, in ms.
+    least_ms: f64,
+    /// How much larger a letter of a long note gets.
+    grow: f64,
+    /// How much of the note one letter takes for that.
+    letter: f64,
+}
+
+/// `None`: they only light.
+pub fn words(m: Movement) -> Option<Words> {
+    (m == Movement::Lively).then_some(Words {
+        rise: 0.06,
+        least_ms: 300.0,
+        grow: 0.08,
+        letter: 0.5,
+    })
+}
+
+impl Words {
+    /// How long a word `length` ms long takes to go up.
+    pub fn rise_ms(&self, length: f64) -> f64 {
+        length.max(self.least_ms)
+    }
+
+    /// How far up it is `ms` after it began, as a share of the text's size.
+    pub fn risen(&self, ms: f64, length: f64) -> f64 {
+        self.rise * FLUID.ease((ms / self.rise_ms(length)).clamp(0.0, 1.0))
+    }
+
+    /// The size of letter `letter` of a note of `letters`, `ms` after it began. Each
+    /// swells and shrinks again for as long as the others, the first with the note's
+    /// beginning, the last with its end.
+    pub fn swell(&self, ms: f64, length: f64, letter: usize, letters: usize) -> f64 {
+        let (share, step) = match letters {
+            0 | 1 => (1.0, 0.0),
+            n => (self.letter, (1.0 - self.letter) / (n - 1) as f64),
+        };
+        if length <= 0.0 {
+            return 1.0;
+        }
+        let at = (ms / length - step * letter as f64) / share;
+        let up = (std::f64::consts::PI * at.clamp(0.0, 1.0)).sin();
+        1.0 + self.grow * up * up
+    }
+}
+
 /// Whether the level glyph on the playing row moves: only while playing, and it
 /// stands still where less movement is asked for.
 pub fn level_moves(playing: bool, m: Movement) -> bool {
