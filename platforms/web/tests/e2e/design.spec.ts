@@ -5,7 +5,7 @@
 // or redrawing while paused.
 
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { nav, openAlbum, openApp, settled, signInSubsonic, snapshot, waitPlaying } from './helpers';
+import { nav, openAlbum, openApp, settled, SHOWN, signInSubsonic, snapshot, waitPlaying } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -85,8 +85,9 @@ test('shows the player bar at 1280 px', async () => {
   await expect(page.getByRole('dialog', { name: 'Now Playing' })).toBeHidden();
 });
 
-/** The visible elements that blur what is behind them (live backdrop-filter layers). */
-function liveBlurLayers(target: Page): Promise<string[]> {
+/** The visible elements that blur what is behind them (live backdrop-filter layers), once what goes is gone. */
+async function liveBlurLayers(target: Page): Promise<string[]> {
+  await settled(target);
   return target.evaluate(() =>
     [...document.querySelectorAll('*')]
       .filter((element) => {
@@ -101,13 +102,13 @@ function liveBlurLayers(target: Page): Promise<string[]> {
 test('follows Luminous: type, covers and the glass budget', async () => {
   // Page titles 48 px (type.text-h1); the sidebar is Mist glass (Misty 1.2: it carries text).
   await nav(page, 'Home').click();
-  expect(await style(page.locator('.page-title').first(), 'font-size')).toBe('48px');
+  expect(await style(page.locator(`${SHOWN} .page-title`).first(), 'font-size')).toBe('48px');
   expect(await style(page.locator('nav.sidebar'), 'backdrop-filter')).toContain('blur(26px)');
   // Grid covers: radius 16 with shadow-2.
   await openAlbum(page, 'Subsonic', 'Slow Tide');
   // The artist's page shows its albums in a grid.
   await page.locator('button.artist').click();
-  const cover = page.locator('.card .cover').first();
+  const cover = page.locator(`${SHOWN} .card .cover`).first();
   await expect(cover).toBeVisible();
   expect(await style(cover, 'border-top-left-radius')).toBe('16px');
   expect(await style(cover, 'box-shadow')).not.toBe('none');
@@ -191,7 +192,7 @@ test('draws the seek bar as a straight line that thickens on hover and while dra
   await slider.hover();
   await expect.poll(() => height(line)).toBe(6);
   await expect.poll(() => style(thumb, 'opacity')).toBe('1');
-  expect(await height(thumb)).toBe(14);
+  await expect.poll(() => height(thumb)).toBe(14);
 
   // Dragging: 8 px, the times follow the thumb, and the song seeks on release.
   const box = (await slider.boundingBox())!;
@@ -355,7 +356,7 @@ test('stops moving with reduced motion', async () => {
     await expect(page.getByRole('dialog', { name: 'Now Playing' })).toBeHidden();
     // The level glyph stands still.
     await openAlbum(page, 'Subsonic', 'Slow Tide');
-    await expect(page.locator('.row.playing .level span').first()).toHaveCSS('animation-name', 'none');
+    await expect(page.locator(`${SHOWN} .row.playing .level span`).first()).toHaveCSS('animation-name', 'none');
   } finally {
     await page.evaluate(() => (globalThis as any).jellyfesh.settings.update((d: any) => (d.reduce_effects = false)));
   }

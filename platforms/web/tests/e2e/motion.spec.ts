@@ -129,7 +129,7 @@ test('covers come in one after another, and fly into their page and back', async
   expect(names.map(({ delay }) => delay)).toEqual(names.map((_, at) => at * 40));
   // It has landed: its copy is gone, and the page's own artwork shows.
   await expect(page.locator('.flight')).toHaveCount(0);
-  await expect(page.locator('.hero-art')).toBeVisible();
+  await expect(page.locator('.route:not([inert]) .hero-art')).toBeVisible();
 
   // Back, it flies to its card, and no list comes in again.
   await page.goBack();
@@ -138,7 +138,7 @@ test('covers come in one after another, and fly into their page and back', async
   expect(back.filter(({ what }) => what === 'flight')).toHaveLength(1);
   expect(back.filter(({ what }) => what === 'card')).toEqual([]);
   await expect(page.locator('.flight')).toHaveCount(0);
-  await expect(page.locator('.card .cover').first()).toBeVisible();
+  await expect(page.locator('.route:not([inert]) .card .cover').first()).toBeVisible();
 
   // Less movement asked for: the pages only fade, and nothing flies.
   for (const ask of ['setting', 'system'] as const) {
