@@ -6,6 +6,7 @@
   "messages.32 letters and digits": "32 個字母和數字",
   "messages.From your own app in the Spotify Developer Dashboard (developer.spotify.com/dashboard), in Development Mode, with you added as a user. Its Redirect URI must be exactly {redirect_uri}. Controlling playback needs Spotify Premium.": "來自你在 Spotify Developer Dashboard（developer.spotify.com/dashboard）中自己的應用程式，處於 Development Mode，並已將你加入為使用者。其 Redirect URI 必須正好是 {redirect_uri}。控制播放需要 Spotify Premium。",
   "messages.That is not a Client ID: copy the 32 letters and digits from your app's settings.": "這不是 Client ID：請從你的應用程式設定中複製那 32 個字母和數字。",
+  "messages.Your browser reached Spotify, but Jellyfesh cannot: {why}. If your browser uses a proxy of its own, enter it in Jellyfesh's settings (Sources, Proxy), then sign in again.": "瀏覽器能連線 Spotify，但 Jellyfesh 無法連線：{why}。如果瀏覽器使用自己的代理伺服器，請在 Jellyfesh 的設定（來源，代理伺服器）中填寫它，然後重新登入。",
   "messages.Spotify sent no sign-in code. Start again.": "Spotify 沒有傳送登入代碼。請重新開始。",
   "messages.Spotify does not accept this Client ID ({detail}). Check it in your app's settings and sign in again.": "Spotify 不接受此 Client ID（{detail}）。請在你的應用程式設定中檢查，然後重新登入。",
   "messages.Spotify refused the sign-in: {detail}": "Spotify 拒絕了登入：{detail}",

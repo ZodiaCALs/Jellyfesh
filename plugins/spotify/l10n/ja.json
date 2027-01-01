@@ -6,6 +6,7 @@
   "messages.32 letters and digits": "英数字 32 文字",
   "messages.From your own app in the Spotify Developer Dashboard (developer.spotify.com/dashboard), in Development Mode, with you added as a user. Its Redirect URI must be exactly {redirect_uri}. Controlling playback needs Spotify Premium.": "Spotify Developer Dashboard（developer.spotify.com/dashboard）にある自分のアプリの Client ID です。アプリは Development Mode にし、自分をユーザーに追加してください。Redirect URI は {redirect_uri} と完全に一致させます。再生の操作には Spotify Premium が必要です。",
   "messages.That is not a Client ID: copy the 32 letters and digits from your app's settings.": "これは Client ID ではありません。アプリの設定から英数字 32 文字をコピーしてください。",
+  "messages.Your browser reached Spotify, but Jellyfesh cannot: {why}. If your browser uses a proxy of its own, enter it in Jellyfesh's settings (Sources, Proxy), then sign in again.": "ブラウザは Spotify に接続できましたが、Jellyfesh は接続できません：{why}。ブラウザが独自のプロキシを使っている場合は、Jellyfesh の設定（ソース、プロキシ）にそのアドレスを入力して、もう一度サインインしてください。",
   "messages.Spotify sent no sign-in code. Start again.": "Spotify からサインインのコードが届きませんでした。もう一度やり直してください。",
   "messages.Spotify does not accept this Client ID ({detail}). Check it in your app's settings and sign in again.": "Spotify はこの Client ID を受け付けませんでした（{detail}）。アプリの設定で確認して、もう一度サインインしてください。",
   "messages.Spotify refused the sign-in: {detail}": "Spotify がサインインを拒否しました：{detail}",

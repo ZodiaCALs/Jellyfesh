@@ -256,6 +256,29 @@ fn an_account_without_a_seat_is_told_why() {
     assert_eq!(account_stored(&env, "session"), None, "no half sign-in is kept");
 }
 
+/// The browser has a proxy of its own, and Jellyfesh does not know it: the
+/// sign-in page opens, and the exchange after it goes nowhere.
+#[test]
+fn a_browser_with_a_way_of_its_own_is_told_from_a_dead_service() {
+    let mock = mock::start();
+    let (env, port) = install(&mock);
+    let nowhere = format!("http://127.0.0.1:{}", free_port());
+    env.settings(
+        ID,
+        json!({ "test_server": nowhere, "client_id": mock::CLIENT_ID }),
+    );
+    let flow = login(&env.host, ID, AuthKind::Oauth);
+    let AuthStep::Failed { message } = finish_sign_in(&mock, &flow, port) else {
+        panic!("nothing answers there");
+    };
+    assert_eq!(
+        message,
+        "Your browser reached Spotify, but Jellyfesh cannot: 127.0.0.1 refused the connection. If your browser \
+         uses a proxy of its own, enter it in Jellyfesh's settings (Sources, Proxy), then sign in again."
+    );
+    assert_eq!(account_stored(&env, "session"), None);
+}
+
 #[test]
 fn tokens_are_renewed_and_rotated_and_invalid_grant_asks_to_sign_in() {
     let mock = mock::start();

@@ -10,6 +10,9 @@
   Jellyfesh's Proxy setting names, as your browser does, and works beside VPN
   programs that answer names with addresses of their own. When a proxy, the
   network or this device's clock is in the way, the message says so.
+* A browser with a proxy of its own (an extension, or its own settings)
+  reaches Spotify where Jellyfesh does not: the sign-in then says that, and
+  where to enter the proxy.
 
 ## 0.0.9 (Jellyfesh v0.1.0, 2026-12-14)
 
