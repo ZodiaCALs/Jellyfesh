@@ -64,6 +64,7 @@ function bodyOf(request: IncomingMessage): Promise<Buffer | undefined> {
 export type Answer = (request: Request) => Promise<Response>;
 
 async function handle(incoming: IncomingMessage, outgoing: ServerResponse, answer: Answer, behind: Behind): Promise<void> {
+  if (!incoming.url?.startsWith('/')) throw new TypeError('no path');
   const headers = new Headers();
   for (let i = 0; i < incoming.rawHeaders.length; i += 2) headers.append(incoming.rawHeaders[i], incoming.rawHeaders[i + 1]);
   const { ip, country, city } = visitor(incoming, behind);
