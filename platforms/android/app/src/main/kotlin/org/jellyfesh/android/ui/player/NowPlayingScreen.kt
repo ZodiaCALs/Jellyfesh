@@ -1,5 +1,10 @@
 package org.jellyfesh.android.ui.player
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import org.jellyfesh.android.ui.components.Coverable
+import org.jellyfesh.logic.lyrics.LyricsLook
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -169,6 +174,7 @@ fun NowPlayingScreen(state: CoreState, onClose: () -> Unit, requestedPanel: NowP
 
 @Composable
 private fun Stage(state: CoreState, onClose: () -> Unit, wanted: NowPlayingPanel?, onPanel: (NowPlayingPanel?) -> Unit) {
+    var look by rememberSaveable { mutableStateOf(false) }
     val track = PlayerModel.track(state)
     val dark = Jf.colors.dark
     // Comments are for a song from a source that shows them (docs/ui.md, "Comments"); the next song may
@@ -186,32 +192,57 @@ private fun Stage(state: CoreState, onClose: () -> Unit, wanted: NowPlayingPanel
         if (backdrop is NowPlayingBackdrop.Fluid) {
             org.jellyfesh.android.ui.theme.FluidBackdrop(backdrop.spec, backdrop.colours, moving = !Jf.effects.reduceMotion)
         }
-        GlassBackdrop(Modifier.fillMaxSize(), invalidateKey = state.theme) {
-            // Now Playing Background (v0.0.10): the artwork backdrop, the Blurred Cover or the field. The core
-            // bakes none for a remote session's song: the field stands in rather than another song's.
-            if (backdrop !is NowPlayingBackdrop.Fluid) Backdrop(backdrop)
-            // The look's layout (ADR-0020): Stage (v0.0.6), Artwork or Lyrics.
-            val arrangement = NowPlayingLayouts.arrangement(Jf.look.nowPlaying, wide, panel)
-            Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
-                TopControls(
-                    panel = NowPlayingLayouts.chosen(arrangement),
-                    compact = width < 600.dp,
-                    onPanel = { chosen -> onPanel(if (!wide && panel == chosen) null else chosen) },
-                    onClose = onClose,
-                    panels = NowPlayingPanel.entries.filter { it != NowPlayingPanel.Comments || comments },
-                    tools = { NowPlayingTools(state) },
-                )
-                Box(Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars)) {
-                    if (track == null) {
-                        EmptyState(R.drawable.ic_song, stringResource(R.string.np_nothing_title), stringResource(R.string.np_nothing_body), Modifier.align(Alignment.Center))
-                    } else {
-                        Arranged(state, track, arrangement, wide, width)
+        // The look's layout (ADR-0020): Stage (v0.0.6), Artwork or Lyrics.
+        val arrangement = NowPlayingLayouts.arrangement(Jf.look.nowPlaying, wide, panel)
+        // Lyrics Look is there while lyrics are (ADR-0059).
+        val lyrics = NowPlayingLayouts.chosen(arrangement) == NowPlayingPanel.Lyrics && LyricsLook.offered(state)
+        val compact = width < 600.dp
+        if (!lyrics && look) SideEffect { look = false }
+        Coverable(look) {
+            GlassBackdrop(Modifier.fillMaxSize().then(if (look) Modifier.clearAndSetSemantics {} else Modifier), invalidateKey = state.theme) {
+                // Now Playing Background (v0.0.10): the artwork backdrop, the Blurred Cover or the field. The core
+                // bakes none for a remote session's song: the field stands in rather than another song's.
+                if (backdrop !is NowPlayingBackdrop.Fluid) Backdrop(backdrop)
+                Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
+                    TopControls(
+                        panel = NowPlayingLayouts.chosen(arrangement),
+                        compact = compact,
+                        onPanel = { chosen -> onPanel(if (!wide && panel == chosen) null else chosen) },
+                        onClose = onClose,
+                        panels = NowPlayingPanel.entries.filter { it != NowPlayingPanel.Comments || comments },
+                        // On a phone the lyrics are in the artwork's place: no Vinyl, whose room their own button has.
+                        tools = { NowPlayingTools(state, vinyl = !(compact && lyrics), onLook = if (lyrics) ({ look = true }) else null) },
+                    )
+                    Box(Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars)) {
+                        if (track == null) {
+                            EmptyState(R.drawable.ic_song, stringResource(R.string.np_nothing_title), stringResource(R.string.np_nothing_body), Modifier.align(Alignment.Center))
+                        } else {
+                            Arranged(state, track, arrangement, wide, width)
+                        }
                     }
                 }
             }
         }
+        val top = if (wide) Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = TOP_CONTROLS) else Modifier
+        Box(top.fillMaxSize()) {
+            LyricsMenu(
+                open = look && lyrics,
+                state,
+                when {
+                    !wide -> LyricsMenuPlace.Below
+                    arrangement is NowPlayingArrangement.Side -> LyricsMenuPlace.Beside(SIDE_EDGE + (width - SIDE_EDGE * 2 - SIDE_GAP) / (1f + SIDE_PANE) + SIDE_GAP)
+                    else -> LyricsMenuPlace.AtEnd
+                },
+            ) { look = false }
+        }
     }
 }
+
+/** The room of the top controls, and of the two columns of a wide window's stage: its edges, what is between them, and the pane's share of the artwork's. */
+private val TOP_CONTROLS = 60.dp
+private val SIDE_EDGE = 32.dp
+private val SIDE_GAP = 48.dp
+private const val SIDE_PANE = 1.3f
 
 /** The stage in the look's layout: its parts stay, and a pane comes in from the side its button is on. */
 @Composable
@@ -219,14 +250,14 @@ private fun Arranged(state: CoreState, track: PlayerTrack, arrangement: NowPlayi
     val moves = Jf.effects.moves
     val heart = rememberSongHeart(state, track)
     when (arrangement) {
-        is NowPlayingArrangement.Side -> Column(Modifier.fillMaxSize().padding(start = 32.dp, end = 32.dp, top = 8.dp, bottom = 16.dp)) {
-            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(48.dp), verticalAlignment = Alignment.CenterVertically) {
+        is NowPlayingArrangement.Side -> Column(Modifier.fillMaxSize().padding(start = SIDE_EDGE, end = SIDE_EDGE, top = 8.dp, bottom = 16.dp)) {
+            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(SIDE_GAP), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).widthIn(max = 420.dp).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
                     HeroArea(state, track, artMax = 380.dp)
                     Spacer(Modifier.size(20.dp))
                     TitleBlock(state, track, heart, width.value, Modifier.part(NAMES))
                 }
-                Panes(arrangement.panel, state, track, Modifier.weight(1.3f).fillMaxHeight().part(PANE))
+                Panes(arrangement.panel, state, track, Modifier.weight(SIDE_PANE).fillMaxHeight().part(PANE))
             }
             Spacer(Modifier.size(12.dp))
             Dock(state, track, wide = true, Modifier.part(CONTROLS))
@@ -332,7 +363,7 @@ private fun TopControls(
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 60.dp)
+            .heightIn(min = TOP_CONTROLS)
             .padding(horizontal = if (compact) 12.dp else 16.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -501,15 +532,16 @@ private fun VinylRecord(key: ArtKey?, title: String, size: Dp, playing: Boolean)
 }
 
 /**
- * Show Translations (while the lyrics have a translation, ADR-0038 §2) and Vinyl (§4: with Pro it
- * turns the artwork into a record; without, the Pro sheet).
+ * Show Translations (while the lyrics have a translation, ADR-0038 §2), Lyrics Look while the lyrics
+ * show ([onLook], ADR-0059) and, where the artwork does, [vinyl] (§4: with Pro it turns the artwork
+ * into a record; without, the Pro sheet).
  */
 @Composable
-private fun NowPlayingTools(state: CoreState) {
+private fun NowPlayingTools(state: CoreState, vinyl: Boolean, onLook: (() -> Unit)?) {
     val graph = LocalGraph.current
     val pro = rememberProSheets()
     val translatable = !PlayerModel.isRemote(state) && NowPlayingNames.hasTranslation(state.currentLyrics?.doc)
-    val vinyl = Jf.look.vinyl
+    val turns = Jf.look.vinyl
     val on = stringResource(R.string.state_on)
     val off = stringResource(R.string.state_off)
     if (translatable) {
@@ -524,15 +556,24 @@ private fun NowPlayingTools(state: CoreState) {
             ground = Ground.Stage,
         )
     }
-    JfToggleIconButton(
-        icon = R.drawable.ic_vinyl,
-        description = stringResource(R.string.np_vinyl),
-        stateText = if (vinyl) on else off,
-        checked = vinyl,
-        onToggle = { if (pro.require(state.pro)) graph.send(Command.SetSettings(state.settings.copy(vinyl = !vinyl))) },
-        kind = IconKind.Bar,
-        ground = Ground.Stage,
-    )
+    if (onLook != null) {
+        JfIconButton(R.drawable.ic_lyrics, stringResource(R.string.lyrics_look), onLook, kind = IconKind.Bar, ground = Ground.Stage) {
+            // As large as an icon, whatever the size of the text.
+            val size = with(LocalDensity.current) { 15.dp.toSp() }
+            JfText("Aa", Modifier.clearAndSetSemantics {}, JfType.settingTitle.copy(fontSize = size, lineHeight = size, fontWeight = FontWeight.SemiBold), maxLines = 1)
+        }
+    }
+    if (vinyl) {
+        JfToggleIconButton(
+            icon = R.drawable.ic_vinyl,
+            description = stringResource(R.string.np_vinyl),
+            stateText = if (turns) on else off,
+            checked = turns,
+            onToggle = { if (pro.require(state.pro)) graph.send(Command.SetSettings(state.settings.copy(vinyl = !turns))) },
+            kind = IconKind.Bar,
+            ground = Ground.Stage,
+        )
+    }
 }
 
 /**

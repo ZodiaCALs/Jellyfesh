@@ -53,7 +53,7 @@ class LineGlide {
 
         private const val NS_PER_MS = 1_000_000f
 
-        /** How long a move lasts for as long as anyone could see it: on a spring, until it is within a few thousandths of a hundredth. */
+        /** How long a move lasts: on a spring, until nobody could see what is left of it. */
         private fun lengthMs(pace: Pace): Int = pace.delayMs + when (pace) {
             Pace.Now -> 0
             is Pace.Over -> pace.ms

@@ -278,7 +278,7 @@ private fun LazyListScope.group(group: SettingsGroup, state: CoreState) {
         SettingsGroup.Transparency -> transparency(state.settings, state.pro)
         SettingsGroup.Layout -> layout(state)
         SettingsGroup.NowPlayingBackdrop -> backdrop(state)
-        SettingsGroup.Lyrics -> lyrics(state.settings)
+        SettingsGroup.Lyrics -> lyrics(state)
         SettingsGroup.AppIcon -> item(key = "icon") { AppIconPicker(state.settings) }
         SettingsGroup.Animations -> item(key = "animations") { AnimationsCard(state.settings) }
         SettingsGroup.Language -> item(key = "language") { LanguageCard() }
@@ -384,7 +384,7 @@ private fun LazyListScope.accentColour(settings: Settings) {
                 ) {
                     AccentChoices.SWATCH_HUES.forEachIndexed { i, swatch ->
                         Swatch(
-                            colour = Color(AccentChoices.accent(swatch, dark)),
+                            fill = SolidColor(Color(AccentChoices.accent(swatch, dark))),
                             label = stringResource(swatchName(AccentChoices.SWATCH_NAMES[i])),
                             selected = i == chosen,
                             onClick = { edit { copy(hueSource = SettingsEdits.hue(swatch)) } },
@@ -774,38 +774,16 @@ private fun MiniPlayerPreview(layout: MiniPlayerLayout) {
     }
 }
 
-/** Appearance › Lyrics: the only place the lyrics settings live (docs/ui.md). */
-private fun LazyListScope.lyrics(settings: Settings) {
+/** Appearance › Lyrics: everything of the lyrics' menu, as looks to try, and the lyrics bar (docs/ui.md). */
+private fun LazyListScope.lyrics(state: CoreState) {
     item(key = "lyrics") {
-        val edit = rememberTry(settings)
+        val edit = rememberTry(state.settings)
         SettingsCard(stringResource(R.string.np_lyrics)) {
-            LyricsSizeRow(settings.lyricsScale) { edit { copy(lyricsScale = it) } }
-            Divider()
-            SettingColumn(stringResource(R.string.lyrics_align), null) {
-                SegmentedControl(
-                    options = LyricsAlign.entries,
-                    selected = settings.lyricsAlign,
-                    label = { stringResource(if (it == LyricsAlign.Center) R.string.lyrics_align_centre else R.string.lyrics_align_start) },
-                    onSelect = { edit { copy(lyricsAlign = it) } },
-                    description = stringResource(R.string.lyrics_align),
-                )
-            }
-            Divider()
-            SettingRow(stringResource(R.string.show_translation), description = stringResource(R.string.show_translation_desc)) {
-                JfSwitch(settings.showTranslation, { on -> edit { copy(showTranslation = on) } })
-            }
-            Divider()
-            SettingRow(stringResource(R.string.show_romanization), description = stringResource(R.string.show_romanization_desc)) {
-                JfSwitch(settings.showRomanization, { on -> edit { copy(showRomanization = on) } })
-            }
-            Divider()
-            SettingRow(stringResource(R.string.gradual_change), description = stringResource(R.string.gradual_change_desc)) {
-                JfSwitch(settings.lyricsGradual, { on -> edit { copy(lyricsGradual = on) } })
-            }
+            LyricsLookRows(state, menu = false, edit, open = rememberLyricsLists())
             Divider()
             // Desktop Lyrics, the other v0.0.7 switch here, is for desktops (docs/ui.md, Allowed differences).
             SettingRow(stringResource(R.string.show_lyrics_bar), description = stringResource(R.string.show_lyrics_bar_desc)) {
-                JfSwitch(settings.showLyricsBar, { on -> edit { copy(showLyricsBar = on) } })
+                JfSwitch(state.settings.showLyricsBar, { on -> edit { copy(showLyricsBar = on) } })
             }
         }
     }
@@ -867,27 +845,6 @@ private fun ThemePreview(state: CoreState, pref: AppearancePref) {
             drawRoundRect(Color(p[Tokens.Ink.ink90.name]), Offset(x + 2 * card, 2 * card), Size((part - 4 * card) * 0.7f, 3.dp.toPx()), CornerRadius(2.dp.toPx()))
             drawRoundRect(Color(p[Tokens.Ink.ink50.name]), Offset(x + 2 * card, 2 * card + 6.dp.toPx()), Size((part - 4 * card) * 0.45f, 3.dp.toPx()), CornerRadius(2.dp.toPx()))
             drawCircle(Color(p[Tokens.Accent.accent.name]), 4.dp.toPx(), Offset(x + part - 2 * card, size.height - 2 * card))
-        }
-    }
-}
-
-/**
- * An accent swatch, as the Mac draws it: a 26 dp dot in a 48 dp target, the chosen one ringed in
- * ink-90 (2 dp, 1 dp outside the dot); a press sinks it to 92 %.
- */
-@Composable
-private fun Swatch(colour: Color, label: String, selected: Boolean, onClick: () -> Unit) {
-    val colors = Jf.colors
-    val interaction = remember { MutableInteractionSource() }
-    Box(
-        Modifier
-            .size(TouchTarget)
-            .selectable(selected, interaction, indication = null, role = Role.RadioButton, onClick = onClick)
-            .semantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(Modifier.size(32.dp).pressScale(interaction).then(if (selected) Modifier.border(2.dp, colors.ink90, CircleShape) else Modifier), contentAlignment = Alignment.Center) {
-            Box(Modifier.size(26.dp).clip(CircleShape).background(colour))
         }
     }
 }

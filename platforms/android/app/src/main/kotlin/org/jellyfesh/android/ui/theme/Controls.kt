@@ -46,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -106,6 +107,7 @@ import org.jellyfesh.android.ui.motion.rememberGlide
 import org.jellyfesh.logic.motion.Moves
 import org.jellyfesh.logic.seek.SeekGeometry
 import org.jellyfesh.logic.seek.SeekKey
+import org.jellyfesh.logic.seek.SliderKeys
 import org.jellyfesh.tokens.Tokens
 import org.jellyfesh.android.ui.motion.Tick
 
@@ -567,7 +569,9 @@ fun CheckMark(on: Boolean, modifier: Modifier = Modifier) {
 
 /**
  * A horizontal slider: the value between [range], snapped to [step] when it is above zero.
- * [onChange] follows the finger; [onChangeFinished] marks the end of a drag or tap.
+ * [onChange] follows the finger; [onChangeFinished] marks the end of a drag or tap. With the keyboard Left and Right
+ * (mirrored right to left) go a step, Page Up and Page Down ten, Home and End to the ends. A second tap after the first
+ * gives [resting], the value it was designed with, where it has one.
  */
 @Composable
 fun JfSlider(
@@ -581,11 +585,17 @@ fun JfSlider(
     enabled: Boolean = true,
     onChangeFinished: () -> Unit = {},
     track: Brush? = null,
+    resting: Float? = null,
 ) {
     val colors = Jf.colors
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val span = (range.endInclusive - range.start).takeIf { it > 0f } ?: 1f
     val fraction = ((value - range.start) / span).coerceIn(0f, 1f)
+    val interaction = remember { MutableInteractionSource() }
+    val modes = LocalInputModeManager.current
+    val current by rememberUpdatedState(value)
+    val change by rememberUpdatedState(onChange)
+    val finished by rememberUpdatedState(onChangeFinished)
     var widthPx by remember { mutableFloatStateOf(1f) }
     fun valueAt(x: Float): Float {
         val f = ((if (rtl) widthPx - x else x) / widthPx).coerceIn(0f, 1f)
@@ -598,6 +608,17 @@ fun JfSlider(
             .height(TouchTarget)
             .graphicsLayer { alpha = if (enabled) 1f else DISABLED_ALPHA }
             .onSizeChanged { widthPx = it.width.toFloat().coerceAtLeast(1f) }
+            .onKeyEvent { event ->
+                if (!enabled || event.type != KeyEventType.KeyDown) return@onKeyEvent false
+                val key = seekKey(event.key, rtl) ?: return@onKeyEvent false
+                change(SliderKeys.to(key, current, range, if (step > 0f) step else span / 20))
+                finished()
+                true
+            }
+            .focusRing(interaction)
+            // As the buttons: no place for the focus while the window is used by touch, or while something lies over it.
+            .focusProperties { canFocus = modes.inputMode != InputMode.Touch }
+            .focusable(enabled, interaction)
             .semantics {
                 contentDescription = description
                 stateDescription = valueText
@@ -615,17 +636,22 @@ fun JfSlider(
                     Modifier
                 } else {
                     Modifier
-                        .pointerInput(range, step) {
+                        .pointerInput(range, step, resting) {
+                            // A tap counts at once, so nobody waits to see whether another one follows it.
+                            var last = Long.MIN_VALUE / 2
                             detectTapGestures {
-                                onChange(valueAt(it.x))
-                                onChangeFinished()
+                                val now = System.currentTimeMillis()
+                                val again = resting != null && now - last < viewConfiguration.doubleTapTimeoutMillis
+                                last = if (again) Long.MIN_VALUE / 2 else now
+                                change(if (again && resting != null) resting else valueAt(it.x))
+                                finished()
                             }
                         }
                         .pointerInput(range, step) {
                             detectHorizontalDragGestures(
-                                onDragEnd = onChangeFinished,
-                                onDragCancel = onChangeFinished,
-                                onHorizontalDrag = { change, _ -> onChange(valueAt(change.position.x)) },
+                                onDragEnd = { finished() },
+                                onDragCancel = { finished() },
+                                onHorizontalDrag = { drag, _ -> change(valueAt(drag.position.x)) },
                             )
                         }
                 },

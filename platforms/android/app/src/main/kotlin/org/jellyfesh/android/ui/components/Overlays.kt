@@ -486,7 +486,7 @@ private fun BesideOrUnder(modifier: Modifier, under: Boolean, content: @Composab
 }
 
 /** A tap on the dark behind a sheet or a dialog, or on nothing in it. Keys have Back, and no stop there that nothing shows. */
-private fun Modifier.takesTaps(onTap: () -> Unit): Modifier =
+internal fun Modifier.takesTaps(onTap: () -> Unit): Modifier =
     focusProperties { canFocus = false }.clickable(interactionSource = null, indication = null, onClick = onTap)
 
 @Composable

@@ -5,6 +5,8 @@ import org.jellyfesh.logic.core.LyricsHighlight
 import org.jellyfesh.logic.core.LyricsSnapshot
 import org.jellyfesh.logic.core.Settings
 import org.jellyfesh.logic.core.Timing
+import org.jellyfesh.logic.player.PlayerModel
+import org.jellyfesh.logic.state.CoreState
 
 /**
  * The lyrics' own look (ADR-0059), as Settings › Appearance › Lyrics and the lyrics' menu show and change it. What is
@@ -61,6 +63,9 @@ object LyricsLook {
             lyricsGradual = first.lyricsGradual,
         )
     }
+
+    /** Whether there are lyrics for the menu to be beside: the song's own, while it plays here. */
+    fun offered(state: CoreState): Boolean = !PlayerModel.isRemote(state) && !state.lyricsPending && state.currentLyrics?.doc?.lines?.isNotEmpty() == true
 
     /** Whether the menu says that the song's lyrics have times for lines only: Word by Word is on and does nothing for them. */
     fun saysLinesOnly(settings: Settings, lyrics: LyricsSnapshot?): Boolean =

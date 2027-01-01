@@ -18,15 +18,19 @@ import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.style.ResolvedTextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import org.jellyfesh.logic.lyrics.Box
+import org.jellyfesh.logic.lyrics.Letters
 import org.jellyfesh.logic.lyrics.LyricRow
+import org.jellyfesh.logic.lyrics.PlacedLetter
+import org.jellyfesh.logic.lyrics.SoftRow
 import org.jellyfesh.logic.lyrics.SweepGeometry
 import org.jellyfesh.logic.lyrics.TextRow
 import org.jellyfesh.logic.lyrics.WordMotion
@@ -117,29 +121,51 @@ private fun ContentDrawScope.drawWords(line: LaidOutLine, now: WordsNow?, ink: C
 private fun DrawScope.fill(layout: TextLayoutResult, word: LaidOutWord, progress: Float, edge: Float, ink: Color, lit: Color, swelling: WordMotion?, index: Int, tMs: Float) {
     word.before?.let { clipPath(it) { drawText(layout, color = lit) } }
     word.after?.let { clipPath(it) { drawText(layout, color = ink) } }
-    SweepGeometry.soft(word.placed.rows, progress, edge, word.rtl).forEachIndexed { k, (row, from, to) ->
-        val brush = if (edge > 0f) Brush.horizontalGradient(listOf(lit, ink), startX = from, endX = to) else null
-        val until = from.roundToInt().toFloat()
-        fun part(room: Box) {
-            if (brush != null) {
-                clipRect(room.left, room.top, room.right, room.bottom) { drawText(layout, brush, alpha = 1f) }
-            } else {
-                val at = until.coerceIn(room.left, room.right)
-                if (at > room.left) clipRect(room.left, room.top, at, room.bottom) { drawText(layout, color = if (word.rtl) ink else lit) }
-                if (at < room.right) clipRect(at, room.top, room.right, room.bottom) { drawText(layout, color = if (word.rtl) lit else ink) }
-            }
-        }
-        if (swelling == null) {
-            part(word.placed.rooms[k])
-        } else {
-            word.letters.forEachIndexed { i, letter ->
-                if (letter.foot < row.top || letter.foot > row.bottom) return@forEachIndexed
-                val size = swelling.swell(index, i, word.letters.size, tMs)
-                if (size == 1f) part(letter.room) else scale(size, Offset(letter.middle, letter.foot)) { part(letter.room) }
-            }
+    val parts = SweepGeometry.soft(word.placed.rows, progress, edge, word.rtl)
+    if (swelling == null) {
+        parts.forEachIndexed { k, part -> drawFilled(layout, Offset.Zero, word.placed.rooms[k], clips = true, part, edge, word.rtl, ink, lit) }
+        return
+    }
+    word.letters.forEachIndexed { i, letter ->
+        val part = parts.firstOrNull { letter.foot.y in it.box.top..it.box.bottom } ?: return@forEachIndexed
+        val size = swelling.swell(index, i, word.letters.size, tMs)
+        // A letter that is laid out by itself is drawn whole: what of it reaches past its own width goes with it.
+        val own = letter.text
+        withTransform({ if (size != 1f) scale(size, size, letter.foot) }) {
+            drawFilled(own ?: layout, if (own == null) Offset.Zero else letter.at, letter.room, clips = own == null, part, edge, word.rtl, ink, lit)
         }
     }
 }
+
+/**
+ * [text], which stands [at] there, in [room] (and only in it, where it [clips]): lit before the edge that [part] says, in [ink]
+ * after it, and along a soft [edge] from one to the other.
+ */
+private fun DrawScope.drawFilled(text: TextLayoutResult, at: Offset, room: Box, clips: Boolean, part: SoftRow, edge: Float, rtl: Boolean, ink: Color, lit: Color) {
+    val (left, right) = if (rtl) ink to lit else lit to ink
+    val from = minOf(part.from, part.to)
+    val to = maxOf(part.from, part.to)
+    val whole = when {
+        from >= room.right -> left
+        to <= room.left -> right
+        else -> null
+    }
+    when {
+        whole != null -> within(room, clips) { drawText(text, color = whole, topLeft = at) }
+        edge > 0f -> {
+            val brush = Brush.horizontalGradient(listOf(left, right), startX = from - at.x, endX = to - at.x)
+            within(room, clips) { drawText(text, brush, topLeft = at, alpha = 1f) }
+        }
+        else -> {
+            val x = from.roundToInt().toFloat()
+            clipRect(room.left, room.top, x, room.bottom) { drawText(text, color = left, topLeft = at) }
+            clipRect(x, room.top, room.right, room.bottom) { drawText(text, color = right, topLeft = at) }
+        }
+    }
+}
+
+private inline fun DrawScope.within(room: Box, clips: Boolean, draw: DrawScope.() -> Unit) =
+    if (clips) clipRect(room.left, room.top, room.right, room.bottom) { draw() } else draw()
 
 /**
  * Where the words of a laid-out line are. Each is looked up once for a layout, when it is first sung, so a frame of the
@@ -199,13 +225,30 @@ private class LaidOutLine(private val row: LyricRow) {
 /** One word of a laid-out line, as it is drawn apart from it. */
 private class LaidOutWord(places: WordPlaces, index: Int, layout: TextLayoutResult) {
     val placed = places.place(index)
-    val letters by lazy(LazyThreadSafetyMode.NONE) { places.letters(index, placed) }
+    val letters by lazy(LazyThreadSafetyMode.NONE) { lettersOf(layout, places.range(index), places.letters(index, placed)) }
 
     /** The way it reads, which in a line of two scripts is not always the line's. */
     val rtl = layout.getBidiRunDirection(places.range(index).first) == ResolvedTextDirection.Rtl
     val before = placed.before.takeIf { it.isNotEmpty() }?.let(::path)
     val after = placed.after.takeIf { it.isNotEmpty() }?.let(::path)
     val all = path(placed.before + placed.rooms + placed.after)
+}
+
+/**
+ * A letter of a long note: [text] is its own, laid out as the line is, and stands [at] its place there; without one it is drawn
+ * out of the line, in its [room]. It grows about the middle of its [foot].
+ */
+private class LaidOutLetter(val text: TextLayoutResult?, val at: Offset, val room: Box, val foot: Offset)
+
+/** The letters of the word [range] of [layout], each laid out by itself where the script lets one stand by itself. */
+private fun lettersOf(layout: TextLayoutResult, range: IntRange, letters: List<PlacedLetter>): List<LaidOutLetter> {
+    val line = layout.layoutInput
+    val alone = !Letters.joined(line.text.text, range)
+    val measurer = TextMeasurer(line.fontFamilyResolver, line.density, line.layoutDirection, cacheSize = 0)
+    return letters.map { letter ->
+        val text = if (alone) measurer.measure(line.text.text.substring(letter.text), line.style, softWrap = false, maxLines = 1) else null
+        LaidOutLetter(text, Offset(letter.left, letter.foot - (text?.firstBaseline ?: 0f)), letter.room, Offset(letter.middle, letter.foot))
+    }
 }
 
 private fun path(boxes: List<Box>) = Path().apply { boxes.forEach { if (it.right > it.left) addRect(Rect(it.left, it.top, it.right, it.bottom)) } }

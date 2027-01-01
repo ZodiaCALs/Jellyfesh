@@ -21,6 +21,7 @@ import org.jellyfesh.logic.time.LyricPlace
 import org.jellyfesh.logic.seek.SeekBarState
 import org.jellyfesh.logic.seek.SeekGeometry
 import org.jellyfesh.logic.seek.SeekKey
+import org.jellyfesh.logic.seek.SliderKeys
 import org.jellyfesh.logic.settings.SettingsEdits
 import org.jellyfesh.logic.theme.AccentChoices
 import org.jellyfesh.logic.theme.AuroraColour
@@ -95,6 +96,14 @@ class DesignTest {
         // Dragging wins over hover and focus.
         assertEquals(SeekBarState.Drag, SeekGeometry.state(dragging = true, hovered = true, focused = true))
         assertEquals(SeekBarState.Hover, SeekGeometry.state(dragging = false, hovered = true, focused = false))
+    }
+
+    @Test
+    fun aSlidersKeysStayInItsRange() {
+        fun to(key: SeekKey, at: Float) = SliderKeys.to(key, at, 60f..200f, 5f)
+        assertEquals(listOf(95f, 105f, 60f, 150f, 60f, 200f), SeekKey.entries.map { to(it, 100f) })
+        assertEquals(60f, to(SeekKey.Back, 60f))
+        assertEquals(200f, to(SeekKey.PageForward, 190f))
     }
 
     @Test

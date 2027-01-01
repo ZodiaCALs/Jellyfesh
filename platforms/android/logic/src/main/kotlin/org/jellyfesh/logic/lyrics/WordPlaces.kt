@@ -22,8 +22,8 @@ data class PlacedWord(
     val after: List<Box>,
 )
 
-/** A letter of a long note: where it is drawn, and the middle of its foot, about which it grows. */
-data class PlacedLetter(val room: Box, val middle: Float, val foot: Float)
+/** A letter of a long note: what of the line's text it is, where it stands and its [room], and the middle of its foot, about which it grows. */
+data class PlacedLetter(val text: IntRange, val left: Float, val room: Box, val middle: Float, val foot: Float)
 
 /**
  * Finds the words of a line in its one layout, which the view asks only for the box of a character ([box]) and for its
@@ -77,18 +77,21 @@ class WordPlaces(private val text: String, words: List<IntRange>, private val li
     fun letters(index: Int, placed: PlacedWord): List<PlacedLetter> {
         val word = words[index]
         return Letters.of(text, word).flatMap { letter ->
-            rows(letter).mapNotNull { at ->
+            SweepGeometry.rows(letter.map(box)).mapNotNull { exact ->
+                val at = whole(exact)
                 val k = placed.rows.indexOfFirst { it.sameRow(at) }.takeIf { it >= 0 } ?: return@mapNotNull null
                 val row = placed.rows[k]
                 val room = placed.rooms[k]
                 PlacedLetter(
-                    Box(
+                    letter,
+                    left = exact.left,
+                    room = Box(
                         if (at.left <= row.left) room.left else at.left,
                         room.top,
                         if (at.right >= row.right) room.right else at.right,
                         room.bottom,
                     ),
-                    middle = (at.left + at.right) / 2,
+                    middle = (exact.left + exact.right) / 2,
                     foot = line(at)?.foot ?: at.bottom,
                 )
             }
@@ -142,8 +145,8 @@ object Letters {
     /** The letters of [text] in [range], each with the marks on it. */
     fun of(text: String, range: IntRange): List<IntRange> {
         if (range.isEmpty()) return emptyList()
+        if (joined(text, range)) return listOf(range)
         val word = text.substring(range.first, range.last + 1)
-        if (joined(word)) return listOf(range)
         val breaks = BreakIterator.getCharacterInstance().apply { setText(word) }
         val letters = ArrayList<IntRange>(word.length)
         var from = breaks.first()
@@ -155,10 +158,11 @@ object Letters {
         }
     }
 
-    private fun joined(word: String): Boolean {
-        var i = 0
-        while (i < word.length) {
-            val cp = word.codePointAt(i)
+    /** Whether the letters of [text] in [range] are joined: no one of them can be drawn by itself. */
+    fun joined(text: String, range: IntRange): Boolean {
+        var i = range.first
+        while (i <= range.last) {
+            val cp = text.codePointAt(i)
             if (Character.UnicodeScript.of(cp) in JOINED) return true
             i += Character.charCount(cp)
         }

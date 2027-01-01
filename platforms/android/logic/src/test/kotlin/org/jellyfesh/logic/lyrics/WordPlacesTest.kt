@@ -107,9 +107,9 @@ class WordPlacesTest {
         val places = places("a looong b", listOf("a", "looong", "b"))
         val letters = places.letters(1, places.place(1))
         assertEquals(6, letters.size)
-        assertEquals(PlacedLetter(Box(15f, -5f, 30f, 25f), 25f, 15f), letters.first())
-        assertEquals(PlacedLetter(Box(30f, -5f, 40f, 25f), 35f, 15f), letters[1])
-        assertEquals(PlacedLetter(Box(70f, -5f, 85f, 25f), 75f, 15f), letters.last())
+        assertEquals(PlacedLetter(2..2, 20f, Box(15f, -5f, 30f, 25f), 25f, 15f), letters.first())
+        assertEquals(PlacedLetter(3..3, 30f, Box(30f, -5f, 40f, 25f), 35f, 15f), letters[1])
+        assertEquals(PlacedLetter(7..7, 70f, Box(70f, -5f, 85f, 25f), 75f, 15f), letters.last())
     }
 
     @Test

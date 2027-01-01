@@ -11,6 +11,11 @@ import org.jellyfesh.logic.core.LyricsHighlight
 import org.jellyfesh.logic.core.LyricsSnapshot
 import org.jellyfesh.logic.core.LyricsWeight
 import org.jellyfesh.logic.core.Settings
+import org.jellyfesh.logic.core.LyricLine
+import org.jellyfesh.logic.core.NowPlaying
+import org.jellyfesh.logic.core.TextDir
+import org.jellyfesh.logic.core.TrackRef
+import org.jellyfesh.logic.state.CoreState
 import org.jellyfesh.logic.core.Timing
 
 class LyricsLookTest {
@@ -58,6 +63,17 @@ class LyricsLookTest {
         assertEquals(first, LyricsLook.reset(changed))
         // Each of them alone is a difference.
         assertTrue(LyricsLook.differs(first.copy(lyricsGradual = false)) && LyricsLook.differs(first.copy(wordEstimate = true)))
+    }
+
+    @Test
+    fun theMenuIsThereWhileTheSongsOwnLyricsAre() {
+        val playing = CoreState(nowPlaying = NowPlaying(7, TrackRef.Library(1), null, "Morning Harbour", "Glass Harbour", "Slow Tide", 180_000, null, null))
+        fun lyrics(uid: Long, lines: List<LyricLine>) = LyricsSnapshot(uid, LyricDoc("en", Timing.Line, 0, emptyList(), lines, emptyList(), LyricFormat.Lrc, null), null, null)
+        val line = LyricLine(0, 0, 1_000, null, "Slow tide, carry me", emptyList(), emptyList(), TextDir.Ltr)
+        assertFalse(LyricsLook.offered(playing))
+        assertTrue(LyricsLook.offered(playing.copy(lyrics = lyrics(7, listOf(line)))))
+        assertFalse(LyricsLook.offered(playing.copy(lyrics = lyrics(7, emptyList()))), "the song has none")
+        assertFalse(LyricsLook.offered(playing.copy(lyrics = lyrics(6, listOf(line)))), "the last song's")
     }
 
     @Test

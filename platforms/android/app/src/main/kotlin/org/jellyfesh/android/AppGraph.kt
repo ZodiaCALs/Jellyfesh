@@ -108,6 +108,9 @@ class AppGraph(private val app: Application) {
 
     /** What the pages shown last have read. */
     val reads = org.jellyfesh.android.ui.data.PageReads()
+
+    /** Whether something lies over the pages that Esc closes. */
+    var covered = false
     val icons = IconSwitcher(app)
     val library = LibraryAccess(app, this)
 

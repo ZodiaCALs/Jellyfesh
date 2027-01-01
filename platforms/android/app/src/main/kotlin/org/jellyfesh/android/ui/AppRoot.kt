@@ -332,6 +332,7 @@ private fun MainUi(graph: AppGraph, state: CoreState, overlays: Overlays) {
                 val foot = chromeHeight + navigationInset + trialBar
                 // Library screens and their chrome. Hidden from accessibility, and no place for the keyboard's focus, while a layer covers them.
                 val covered = navState.nowPlayingOpen || overlays.isOpen
+                SideEffect { graph.covered = covered }
                 Coverable(covered) {
                     GlassBackdrop(
                         Modifier.fillMaxSize().then(if (covered) Modifier.clearAndSetSemantics {} else Modifier),
