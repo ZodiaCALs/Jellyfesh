@@ -509,8 +509,8 @@ mirror_enum!(CoreBackdropStyle => BackdropStyle { Artwork, Misty });
 use jf::HueSource as CoreHueSource;
 mirror_enum!(CoreHueSource => HueSource { Artwork, Fixed { hue } });
 
-use jf::LyricsSize as CoreLyricsSize;
-mirror_enum!(CoreLyricsSize => LyricsSize { Small, Medium, Large });
+use jf::Animations as CoreAnimations;
+mirror_enum!(CoreAnimations => Animations { Lively, Calm, Off });
 
 use jf::LyricsAlign as CoreLyricsAlign;
 mirror_enum!(CoreLyricsAlign => LyricsAlign { Start, Center });
@@ -540,7 +540,7 @@ mirror_struct!(jf::Settings => Settings {
     hue_source,
     reduce_effects,
     transparency,
-    lyrics_size,
+    lyrics_scale,
     lyrics_align,
     show_translation,
     show_romanization,
@@ -570,6 +570,14 @@ mirror_struct!(jf::Settings => Settings {
     navigation,
     home_layout,
     lyrics_gradual,
+    lyrics_font,
+    lyrics_weight,
+    lyrics_colour,
+    word_by_word,
+    word_rise,
+    word_grow,
+    word_estimate,
+    animations,
     proxy,
 });
 
@@ -1043,6 +1051,14 @@ mirror_enum!(CoreAlbumSort => AlbumSort { Title, Artist, Year, Added });
 
 mirror_struct!(jf::TrackQuery => TrackQuery { offset, limit, sort, descending, album_id, artist_id });
 mirror_struct!(jf::SearchResults => SearchResults { tracks, albums, artists });
+mirror_struct!(jf::LibraryRevisions => LibraryRevisions {
+    all,
+    songs,
+    playlists,
+    favorites,
+    plays,
+});
+
 mirror_struct!(jf::LibraryStats => LibraryStats {
     roots,
     tracks,
@@ -1217,6 +1233,7 @@ mirror_struct!(jf::LyricTimeline => LyricTimeline {
     word_offsets,
     word_starts,
     word_ends,
+    word_held,
     line_kinds,
     place_starts,
     place_lines,
@@ -1246,7 +1263,7 @@ impl From<LyricsSource> for jf::LyricsSource {
 }
 conv_via_from!(jf::LyricsSource => LyricsSource);
 
-mirror_struct!(jf::LyricsSnapshot => LyricsSnapshot { uid, doc, timeline, source });
+mirror_struct!(jf::LyricsSnapshot => LyricsSnapshot { uid, doc, timeline, source, estimated });
 
 // ---- theme --------------------------------------------------------------------------------------
 
@@ -1538,6 +1555,8 @@ mirror_struct!(jf::LookSnapshot => LookSnapshot {
     vinyl,
     mini_window,
     shortcuts,
+    lyrics_typeface,
+    lyrics_font_family,
 });
 
 use jf::ProSource as CoreProSource;
@@ -1742,6 +1761,10 @@ mirror_enum!(CoreTrialChange => TrialChange {
     Romanization,
     LyricsBar,
     LyricsGradual,
+    LyricsFont,
+    LyricsWeight,
+    LyricsColour,
+    WordByWord,
     Navigation,
     HomeLayout,
     Plugin,

@@ -26,6 +26,38 @@ use crate::rules::ReplayGainInfo;
 
 /// Normalises text for matching (`jf_library` `normalize`).
 pub fn normalize(text: &str) -> String {
+    normalize_plain(text).unwrap_or_else(|| normalize_any(text))
+}
+
+/// [`normalize`] for the text most names are made of, which only needs lower
+/// case and single spaces: ASCII, kana, Han and Hangul syllables. `None` when
+/// there is anything else in it (`jf_library` `normalize_plain`).
+fn normalize_plain(text: &str) -> Option<String> {
+    let mut out = String::with_capacity(text.len());
+    let mut gap = false;
+    for c in text.chars() {
+        if c.is_ascii() {
+            if c.is_whitespace() {
+                gap = true;
+                continue;
+            }
+        } else if !matches!(c,
+            '\u{3041}'..='\u{3096}' | '\u{30A1}'..='\u{30FA}' | '\u{30FC}'..='\u{30FE}'
+            | '\u{3400}'..='\u{4DBF}' | '\u{4E00}'..='\u{9FFF}' | '\u{AC00}'..='\u{D7A3}')
+        {
+            return None;
+        }
+        if gap && !out.is_empty() {
+            out.push(' ');
+        }
+        gap = false;
+        out.push(c.to_ascii_lowercase());
+    }
+    Some(out)
+}
+
+/// [`normalize`] for any text.
+fn normalize_any(text: &str) -> String {
     let lower = text.nfkc().collect::<String>().to_lowercase();
     let folded: String = lower
         .nfd()
@@ -218,6 +250,14 @@ fn split_featuring(text: &str) -> (&str, Option<&str>) {
 
 /// The artists a track is credited to, as the native scan finds them.
 pub fn artists_of(artist_values: &[String], explicit_artists: &[String]) -> Vec<String> {
+    credited(artist_values, explicit_artists)
+        .into_iter()
+        .map(|(name, _)| name)
+        .collect()
+}
+
+/// [`artists_of`], each with the name normalised.
+fn credited(artist_values: &[String], explicit_artists: &[String]) -> Vec<(String, String)> {
     let names = if !explicit_artists.is_empty() {
         explicit_artists.to_vec()
     } else if artist_values.len() > 1 {
@@ -228,11 +268,14 @@ pub fn artists_of(artist_values: &[String], explicit_artists: &[String]) -> Vec<
             .map(|one| split_artists(one))
             .unwrap_or_default()
     };
-    let mut seen = HashSet::new();
-    names
-        .into_iter()
-        .filter(|name| seen.insert(normalize(name)))
-        .collect()
+    let mut found: Vec<(String, String)> = Vec::with_capacity(names.len());
+    for name in names {
+        let norm = normalize(&name);
+        if !found.iter().any(|(_, known)| *known == norm) {
+            found.push((name, norm));
+        }
+    }
+    found
 }
 
 /// A track as the page keeps it, after reading the file's tags.
@@ -402,10 +445,16 @@ struct Artist {
     tracks: Vec<usize>,
 }
 
-#[derive(Debug)]
+/// What the lists need of the tracks, in the order of the tracks: made for the ones there are, and
+/// added to as more come after them.
+#[derive(Debug, Default)]
 struct Index {
     norms: Vec<Norms>,
     albums: Vec<Album>,
+    /// By normalised title and artist.
+    album_ids: HashMap<(String, String), usize>,
+    /// The albums grouped under an artist, by the artist's normalised name.
+    albums_by: HashMap<String, Vec<usize>>,
     album_of: Vec<Option<usize>>,
     artists: Vec<Artist>,
     /// Each track's first credited artist.
@@ -416,8 +465,13 @@ struct Index {
 /// The catalogue.
 #[derive(Debug, Default)]
 pub struct Library {
+    /// In key order.
     tracks: Vec<LibTrack>,
+    /// Of the first tracks, or none after any change but more of them at the end.
     index: Option<Index>,
+    /// The last lists asked for, in their order: the next page of one needs no sorting.
+    track_order: Option<(TrackSort, bool, Vec<usize>)>,
+    album_order: Option<(AlbumSort, bool, Vec<usize>)>,
 }
 
 impl Library {
@@ -430,30 +484,68 @@ impl Library {
         tracks.sort_by(|a, b| a.key.cmp(&b.key));
         tracks.dedup_by(|a, b| a.key == b.key);
         self.tracks = tracks;
-        self.index = None;
+        self.forget();
+    }
+
+    /// Adds tracks that come after all the others by key, as the page's store lists them one part
+    /// after the other: the index grows with them. Any others go where they belong.
+    pub fn append(&mut self, tracks: Vec<LibTrack>) {
+        let mut last = self.tracks.last().map(|t| t.key.as_str());
+        let after = tracks.iter().all(|t| {
+            let before = last.replace(&t.key);
+            before.is_none_or(|before| before < t.key.as_str())
+        });
+        if !after {
+            self.upsert(tracks);
+            return;
+        }
+        self.tracks.extend(tracks);
+        self.track_order = None;
+        self.album_order = None;
+        self.index();
     }
 
     /// Adds tracks, replacing those with the same key.
-    pub fn upsert(&mut self, tracks: Vec<LibTrack>) {
-        let mut by_key: HashMap<String, LibTrack> =
-            self.tracks.drain(..).map(|t| (t.key.clone(), t)).collect();
+    pub fn upsert(&mut self, mut tracks: Vec<LibTrack>) {
+        tracks.sort_by(|a, b| a.key.cmp(&b.key));
+        // The last one of a key counts.
+        tracks.dedup_by(|later, kept| {
+            let same = later.key == kept.key;
+            if same {
+                std::mem::swap(later, kept);
+            }
+            same
+        });
+        let known = self.tracks.len();
         for track in tracks {
-            by_key.insert(track.key.clone(), track);
+            match self.tracks[..known].binary_search_by(|t| t.key.cmp(&track.key)) {
+                Ok(i) => self.tracks[i] = track,
+                Err(_) => self.tracks.push(track),
+            }
         }
-        self.load(by_key.into_values().collect());
+        // Two sorted runs: put together in one pass.
+        self.tracks.sort_by(|a, b| a.key.cmp(&b.key));
+        self.forget();
     }
 
     /// Removes the tracks with these keys.
     pub fn remove(&mut self, keys: &[String]) {
         let keys: HashSet<&str> = keys.iter().map(String::as_str).collect();
         self.tracks.retain(|t| !keys.contains(t.key.as_str()));
-        self.index = None;
+        self.forget();
     }
 
     /// Removes every track of a folder.
     pub fn remove_folder(&mut self, folder: u32) {
         self.tracks.retain(|t| t.folder != folder);
+        self.forget();
+    }
+
+    /// The tracks changed: the index and the orders are made again when they are asked for.
+    fn forget(&mut self) {
         self.index = None;
+        self.track_order = None;
+        self.album_order = None;
     }
 
     /// Every track, in key order.
@@ -492,10 +584,9 @@ impl Library {
     }
 
     fn index(&mut self) -> &Index {
-        if self.index.is_none() {
-            self.index = Some(build(&self.tracks));
-        }
-        self.index.as_ref().expect("built above")
+        let index = self.index.get_or_insert_default();
+        index.add(&self.tracks);
+        index
     }
 
     pub fn stats(&mut self) -> Stats {
@@ -563,11 +654,7 @@ impl Library {
     /// (unknown last), then title.
     fn artist_album_indexes(&self, index: &Index, artist: &Artist) -> Vec<usize> {
         let mut set: BTreeSet<usize> = artist.tracks.iter().filter_map(|&i| index.album_of[i]).collect();
-        for (a, album) in index.albums.iter().enumerate() {
-            if album.artist_norm == artist.norm {
-                set.insert(a);
-            }
-        }
+        set.extend(index.albums_by.get(&artist.norm).into_iter().flatten());
         let years: HashMap<usize, Option<i32>> = set
             .iter()
             .map(|&a| {
@@ -596,6 +683,22 @@ impl Library {
         offset: usize,
         limit: usize,
     ) -> Vec<AlbumView> {
+        self.sort_albums(sort, descending);
+        let index = self.index.as_ref().expect("built to sort");
+        let (_, _, order) = self.album_order.as_ref().expect("sorted above");
+        order
+            .iter()
+            .skip(offset)
+            .take(limit)
+            .map(|&a| self.album_view(index, &index.albums[a]))
+            .collect()
+    }
+
+    /// Puts the albums into an order, unless they are in it.
+    fn sort_albums(&mut self, sort: AlbumSort, descending: bool) {
+        if matches!(&self.album_order, Some((s, d, _)) if (*s, *d) == (sort, descending)) {
+            return;
+        }
         self.index();
         let index = self.index.as_ref().expect("built above");
         let year = |a: usize| {
@@ -635,12 +738,7 @@ impl Library {
                 AlbumSort::Added => dir(added(a).total_cmp(&added(b))).then_with(|| dir(a.cmp(&b))),
             }
         });
-        order
-            .into_iter()
-            .skip(offset)
-            .take(limit)
-            .map(|a| self.album_view(index, &index.albums[a]))
-            .collect()
+        self.album_order = Some((sort, descending, order));
     }
 
     /// An album and its tracks in disc and track order.
@@ -702,6 +800,22 @@ impl Library {
         offset: usize,
         limit: usize,
     ) -> Vec<TrackView> {
+        self.sort_tracks(sort, descending);
+        let index = self.index.as_ref().expect("built to sort");
+        let (_, _, order) = self.track_order.as_ref().expect("sorted above");
+        order
+            .iter()
+            .skip(offset)
+            .take(limit)
+            .map(|&i| self.track_view(index, i))
+            .collect()
+    }
+
+    /// Puts the tracks into an order, unless they are in it.
+    fn sort_tracks(&mut self, sort: TrackSort, descending: bool) {
+        if matches!(&self.track_order, Some((s, d, _)) if (*s, *d) == (sort, descending)) {
+            return;
+        }
         self.index();
         let index = self.index.as_ref().expect("built above");
         let t = &self.tracks;
@@ -750,21 +864,14 @@ impl Library {
             TrackSort::Path => dir((t[a].folder, &t[a].path).cmp(&(t[b].folder, &t[b].path))),
             TrackSort::Added => dir(t[a].added_ms.total_cmp(&t[b].added_ms)).then_with(|| dir(a.cmp(&b))),
         });
-        order
-            .into_iter()
-            .skip(offset)
-            .take(limit)
-            .map(|i| self.track_view(index, i))
-            .collect()
+        self.track_order = Some((sort, descending, order));
     }
 
     /// The keys of every track, in `sort` order (to play the whole list).
     pub fn track_keys(&mut self, sort: TrackSort, descending: bool) -> Vec<String> {
-        let len = self.tracks.len();
-        self.tracks(sort, descending, 0, len)
-            .into_iter()
-            .map(|t| t.key)
-            .collect()
+        self.sort_tracks(sort, descending);
+        let (_, _, order) = self.track_order.as_ref().expect("sorted above");
+        order.iter().map(|&i| self.tracks[i].key.clone()).collect()
     }
 
     /// The tracks with these keys, in the order asked: `None` for a key the
@@ -893,82 +1000,104 @@ fn rank<'a>(
     found.into_iter().take(limit).map(|(_, i)| i).collect()
 }
 
-fn build(tracks: &[LibTrack]) -> Index {
-    let mut norms = Vec::with_capacity(tracks.len());
-    let mut albums: Vec<Album> = Vec::new();
-    let mut album_ids: HashMap<(String, String), usize> = HashMap::new();
-    let mut album_of = Vec::with_capacity(tracks.len());
-    let mut artists: Vec<Artist> = Vec::new();
-    let mut artist_ids: HashMap<String, usize> = HashMap::new();
-    let mut artist_of = Vec::with_capacity(tracks.len());
-    for (i, track) in tracks.iter().enumerate() {
-        norms.push(Norms {
-            title: normalize(&track.display_title()),
-            artist: normalize(track.artist.as_deref().unwrap_or_default()),
-            album: normalize(track.album.as_deref().unwrap_or_default()),
-        });
-        let credited = artists_of(&track.artist_values, &track.explicit_artists);
-        // Grouped by album artist, else the primary track artist.
-        let group_artist = track
-            .album_artist
-            .clone()
-            .or_else(|| credited.first().cloned())
-            .or_else(|| track.artist.clone());
-        let album = track.album.as_deref().and_then(|title| {
-            let key = (
-                normalize(title),
-                normalize(group_artist.as_deref().unwrap_or_default()),
-            );
-            if key.0.is_empty() {
-                return None;
-            }
-            let next = albums.len();
-            let a = *album_ids.entry(key.clone()).or_insert(next);
-            if a == next {
-                albums.push(Album {
-                    id: format!("{}\u{1f}{}", key.0, key.1),
-                    title: title.to_owned(),
-                    artist: group_artist.clone(),
-                    title_norm: key.0,
-                    artist_norm: key.1,
-                    tracks: Vec::new(),
+impl Index {
+    /// Takes in the tracks after those it has.
+    fn add(&mut self, tracks: &[LibTrack]) {
+        // The artists of the track before.
+        let mut artists: Vec<usize> = Vec::new();
+        let mut before: Option<&LibTrack> = None;
+        for (i, track) in tracks.iter().enumerate().skip(self.norms.len()) {
+            let title = normalize(&track.display_title());
+            // The songs of an album follow each other: what they have in common was found already.
+            if before.is_none_or(|before| !same_but_title(before, track)) {
+                let credited = credited(&track.artist_values, &track.explicit_artists);
+                let title_norm = normalize(track.album.as_deref().unwrap_or_default());
+                let album = self.album(track, &title_norm, &credited);
+                self.album_of.push(album);
+                self.norms.push(Norms {
+                    title,
+                    artist: normalize(track.artist.as_deref().unwrap_or_default()),
+                    album: title_norm,
+                });
+                artists.clear();
+                artists.extend(
+                    credited
+                        .into_iter()
+                        .filter(|(_, norm)| !norm.is_empty())
+                        .map(|(name, norm)| self.artist(name, norm)),
+                );
+            } else if let (Some(album), Some(norms)) = (self.album_of.last(), self.norms.last()) {
+                self.album_of.push(*album);
+                self.norms.push(Norms {
+                    title,
+                    artist: norms.artist.clone(),
+                    album: norms.album.clone(),
                 });
             }
-            albums[a].tracks.push(i);
-            Some(a)
-        });
-        album_of.push(album);
-        let mut mine = Vec::new();
-        for name in credited {
-            let norm = normalize(&name);
-            if norm.is_empty() {
-                continue;
+            if let Some(Some(album)) = self.album_of.last() {
+                self.albums[*album].tracks.push(i);
             }
-            let next = artists.len();
-            let a = *artist_ids.entry(norm.clone()).or_insert(next);
-            if a == next {
-                artists.push(Artist {
-                    id: norm.clone(),
-                    name,
-                    norm,
-                    tracks: Vec::new(),
-                });
+            for artist in &artists {
+                self.artists[*artist].tracks.push(i);
             }
-            if !mine.contains(&a) {
-                artists[a].tracks.push(i);
-                mine.push(a);
-            }
+            self.artist_of.push(artists.first().copied());
+            before = Some(track);
         }
-        artist_of.push(mine.first().copied());
     }
-    Index {
-        norms,
-        albums,
-        album_of,
-        artists,
-        artist_of,
-        artist_ids,
+
+    /// The album of a track whose album's name is `title_norm`, normalised; made when it is new.
+    fn album(&mut self, track: &LibTrack, title_norm: &str, credited: &[(String, String)]) -> Option<usize> {
+        let title = track.album.as_ref().filter(|_| !title_norm.is_empty())?;
+        // Grouped by album artist, else the primary track artist.
+        let artist = track
+            .album_artist
+            .as_ref()
+            .or_else(|| credited.first().map(|(name, _)| name))
+            .or(track.artist.as_ref());
+        let key = (
+            title_norm.to_owned(),
+            normalize(artist.map(String::as_str).unwrap_or_default()),
+        );
+        let known = self
+            .album_ids
+            .entry(key)
+            .or_insert_with_key(|(title_norm, artist_norm)| {
+                let next = self.albums.len();
+                self.albums_by.entry(artist_norm.clone()).or_default().push(next);
+                self.albums.push(Album {
+                    id: format!("{title_norm}\u{1f}{artist_norm}"),
+                    title: title.clone(),
+                    artist: artist.cloned(),
+                    title_norm: title_norm.clone(),
+                    artist_norm: artist_norm.clone(),
+                    tracks: Vec::new(),
+                });
+                next
+            });
+        Some(*known)
     }
+
+    /// The artist of a normalised name; made, as `name`, when it is new.
+    fn artist(&mut self, name: String, norm: String) -> usize {
+        *self.artist_ids.entry(norm).or_insert_with_key(|norm| {
+            self.artists.push(Artist {
+                id: norm.clone(),
+                name,
+                norm: norm.clone(),
+                tracks: Vec::new(),
+            });
+            self.artists.len() - 1
+        })
+    }
+}
+
+/// Whether two tracks have the same artists and the same album by their tags.
+fn same_but_title(a: &LibTrack, b: &LibTrack) -> bool {
+    a.album == b.album
+        && a.artist == b.artist
+        && a.artist_values == b.artist_values
+        && a.album_artist == b.album_artist
+        && a.explicit_artists == b.explicit_artists
 }
 
 #[cfg(test)]
@@ -1118,6 +1247,106 @@ mod tests {
         assert_eq!(library.len(), 1);
         library.remove_folder(2);
         assert!(library.is_empty());
+    }
+
+    /// Songs of a few artists and albums, some with a guest or without an album.
+    fn some_tracks() -> Vec<LibTrack> {
+        (0..60)
+            .map(|n| {
+                let artist = ["Aurora", "Bo", "夜曲", "Zoë"][n % 4];
+                let by = if n % 7 == 0 {
+                    format!("{artist} feat. Bo")
+                } else {
+                    artist.into()
+                };
+                let album = ["Sky", "Sea", "Été"][n % 3];
+                let key = format!("1/{artist}/{:02}.flac", 59 - n);
+                let mut t = track(
+                    &key,
+                    &format!("Song {}", n % 11),
+                    &by,
+                    (n % 5 > 0).then_some(album),
+                );
+                t.year = (n % 4 > 0).then_some(1990 + (n % 6) as i32);
+                t.album_artist = (n % 13 == 0).then(|| "Cy".into());
+                t.track_no = Some((n % 9) as u32);
+                t.added_ms = ((n * 37) % 60) as f64;
+                t
+            })
+            .collect()
+    }
+
+    /// Everything the lists say.
+    fn lists(library: &mut Library) -> String {
+        let artists = library.artists(0, 100);
+        format!(
+            "{:?}\n{:?}\n{:?}\n{:?}\n{:?}\n{:?}",
+            library.stats(),
+            library.tracks(TrackSort::Artist, false, 0, 100),
+            library.tracks(TrackSort::Year, true, 0, 100),
+            library.albums(AlbumSort::Added, true, 0, 100),
+            artists.iter().map(|a| library.artist(&a.id)).collect::<Vec<_>>(),
+            library.search("so", 100),
+        )
+    }
+
+    #[test]
+    fn a_library_loaded_in_parts_is_the_same() {
+        let mut whole = Library::new();
+        whole.load(some_tracks());
+        let mut sorted = some_tracks();
+        sorted.sort_by(|a, b| a.key.cmp(&b.key));
+        let mut parts = Library::new();
+        for part in sorted.chunks(7) {
+            parts.append(part.to_vec());
+            // A list asked for in between is not the last word.
+            parts.tracks(TrackSort::Artist, false, 0, 5);
+            parts.albums(AlbumSort::Added, true, 0, 5);
+        }
+        assert_eq!(lists(&mut parts), lists(&mut whole));
+        // Parts in any order, and one song twice: the later one counts.
+        let mut any = Library::new();
+        let mut old = some_tracks()[20].clone();
+        old.title = Some("Before".into());
+        any.append(vec![old]);
+        for part in some_tracks().chunks(9) {
+            any.append(part.to_vec());
+        }
+        assert_eq!(lists(&mut any), lists(&mut whole));
+    }
+
+    #[test]
+    fn upserts_leave_the_library_as_a_load_of_all_would() {
+        let mut whole = Library::new();
+        whole.load(some_tracks());
+        let mut library = Library::new();
+        let (first, rest) = (some_tracks(), some_tracks());
+        library.load(first.into_iter().step_by(3).collect());
+        library.tracks(TrackSort::Artist, false, 0, 5);
+        for part in rest.chunks(8) {
+            let mut stale = part[0].clone();
+            stale.title = Some("Before".into());
+            library.upsert([vec![stale], part.to_vec()].concat());
+        }
+        assert_eq!(lists(&mut library), lists(&mut whole));
+    }
+
+    #[test]
+    fn pages_put_together_are_the_list() {
+        let mut library = Library::new();
+        library.load(some_tracks());
+        for sort in [TrackSort::Title, TrackSort::Artist, TrackSort::Added] {
+            for descending in [false, true] {
+                let whole = library.tracks(sort, descending, 0, 100);
+                let pages: Vec<TrackView> = (0..60)
+                    .step_by(13)
+                    .flat_map(|at| library.tracks(sort, descending, at, 13))
+                    .collect();
+                assert_eq!(pages, whole);
+                let keys: Vec<&str> = whole.iter().map(|t| t.key.as_str()).collect();
+                assert_eq!(library.track_keys(sort, descending), keys);
+            }
+        }
     }
 
     #[test]

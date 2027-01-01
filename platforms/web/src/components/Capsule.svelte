@@ -23,7 +23,7 @@
   const app = useApp();
   const { player, nav, theme } = app;
   const row = $derived(player.current);
-  const heart = $derived(row ? (void app.collections.revision, playingHeart(app, row, toast)) : null);
+  const heart = $derived(row ? (void app.collections.hearts, playingHeart(app, row, toast)) : null);
   let fraction = $state(0);
   let line: HTMLSpanElement | undefined = $state();
   let width = $state(0);

@@ -18,6 +18,7 @@ namespace Jellyfesh.Ffi;
 [JsonSerializable(typeof(Artist))]
 [JsonSerializable(typeof(SearchResults))]
 [JsonSerializable(typeof(LibraryStats))]
+[JsonSerializable(typeof(LibraryRevisions))]
 [JsonSerializable(typeof(TrackRow))]
 [JsonSerializable(typeof(PlaylistSummary))]
 [JsonSerializable(typeof(PlaylistEntry))]

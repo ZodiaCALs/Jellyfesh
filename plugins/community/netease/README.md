@@ -276,7 +276,7 @@ if possible, a VIP one), before anyone relies on the plugin:
 ## Tests
 
 `cargo test -p jf-community-netease`: 58 unit tests (among them the YRC golden
-cases in `tests/golden/yrc/`) and 60 integration tests
+cases in `tests/golden/yrc/`) and 62 integration tests
 that run the plugin's component in a real Jellyfesh plugin host, installed
 unsigned as a community plugin, against the mock in `tests/mock` (it opens
 every request, so a wrongly encoded one fails). The mock and its data are

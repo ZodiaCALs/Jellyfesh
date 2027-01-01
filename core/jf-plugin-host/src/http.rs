@@ -22,7 +22,7 @@ use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use jf_net::address::{AddressClass, Resolve, classify, lookup};
+use jf_net::address::{Resolve, lookup, refused};
 use jf_net::{Agents, Proxies, Route, explain};
 use parking_lot::{Mutex, RwLock};
 use ureq::http;
@@ -476,24 +476,8 @@ impl Resolver for SandboxResolver {
             ))));
         }
         for ip in &ips {
-            match (classify(*ip), access) {
-                // A fake address of the person's VPN program: the program
-                // makes the connection by the name. Fixed hosts are https
-                // only, so whoever answers has to prove the name.
-                (AddressClass::Public | AddressClass::MadeUp, _)
-                | (AddressClass::Local, Access::UserServer) => {}
-                (AddressClass::Local, Access::Fixed) => {
-                    return Err(fail(SandboxError::Blocked(format!(
-                        "this network sends {host} to {ip}, an address inside it, where only your own server \
-                         may be; it may be blocking {host}, or want you to sign in to the network first"
-                    ))));
-                }
-                (AddressClass::Forbidden, _) => {
-                    return Err(fail(SandboxError::Blocked(format!(
-                        "this network sends {host} to {ip}, which is nowhere; it, or an ad blocker in it, \
-                         blocks {host}"
-                    ))));
-                }
+            if let Some(why) = refused(host, *ip, access == Access::UserServer) {
+                return Err(fail(SandboxError::Blocked(why)));
             }
         }
         let mut out = self.empty();

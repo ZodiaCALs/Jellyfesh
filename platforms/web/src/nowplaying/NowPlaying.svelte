@@ -55,10 +55,10 @@
   let phonePane = $state(false);
   /** Wider than a phone: the dock is one row, with the seek bar's times beside it. */
   const wide = new MediaQuery('min-width: 761px');
-  const more = $derived((void app.sources.revision, void app.collections.revision, nowPlayingMenu(app, row, toast)));
+  const more = $derived((void app.sources.revision, void app.collections.hearts, nowPlayingMenu(app, row, toast)));
   // The heart for the song playing (kept in this browser; a dropped file has none).
   const saved = $derived<Saved | null>(row ? (JSON.parse(app.core.saved(row.uid)) as Saved | null) : null);
-  const favourite = $derived(saved !== null && (void app.collections.revision, app.collections.isFavorite(saved.plugin, saved.item.id)));
+  const favourite = $derived(saved !== null && (void app.collections.hearts, app.collections.isFavorite(saved.plugin, saved.item.id)));
   /** The artists and the album under the title, each a link to its page where it has one. */
   const names = $derived(row ? (void app.sources.revision, void app.library.revision, nowPlayingNames(app, row)) : null);
   /** Show Translations: only while the lyrics have a translation. */

@@ -547,7 +547,7 @@ impl<'c> Writer<'c> {
                 }
             }
         }
-        bump_revision(&tx)?;
+        bump_revision(&tx, Part::Songs)?;
         tx.commit()?;
         Ok(())
     }
@@ -560,7 +560,7 @@ impl<'c> Writer<'c> {
                 .prepare_cached("DELETE FROM tracks WHERE id = ?1")?
                 .execute([id])? as u64;
         }
-        bump_revision(&tx)?;
+        bump_revision(&tx, Part::Songs)?;
         tx.commit()?;
         Ok(())
     }
@@ -740,9 +740,40 @@ pub(crate) fn delete_orphans(conn: &Connection) -> Result<Vec<String>, LibraryEr
     Ok(files)
 }
 
-pub(crate) fn bump_revision(conn: &Connection) -> Result<(), LibraryError> {
+/// What a change of the library is about: each part keeps the revision its last change made
+/// ([`Library::revisions`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Part {
+    /// Songs, albums, artists, covers and the folders.
+    Songs,
+    Playlists,
+    Favorites,
+    /// Play and skip counts.
+    Plays,
+}
+
+impl Part {
+    /// Its key in `meta`. The keys come with the first change, so they are no schema version: an
+    /// older app leaves them alone.
+    pub(crate) const fn key(self) -> &'static str {
+        match self {
+            Part::Songs => "songs",
+            Part::Playlists => "playlists",
+            Part::Favorites => "favorites",
+            Part::Plays => "plays",
+        }
+    }
+}
+
+/// Counts a change of `part`.
+pub(crate) fn bump_revision(conn: &Connection, part: Part) -> Result<(), LibraryError> {
     conn.prepare_cached("UPDATE meta SET value = value + 1 WHERE key = 'revision'")?
         .execute([])?;
+    conn.prepare_cached(
+        "INSERT INTO meta (key, value) SELECT ?1, value FROM meta WHERE key = 'revision'
+         ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+    )?
+    .execute([part.key()])?;
     Ok(())
 }
 

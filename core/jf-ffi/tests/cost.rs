@@ -6,12 +6,12 @@
 //!
 //! `cargo test -p jf-ffi --test cost -- --ignored --nocapture`
 
-// A counting global allocator.
+// A counting global allocator and the processor clock.
 #![allow(unsafe_code)]
 
 mod common;
+mod measure;
 
-use std::alloc::{GlobalAlloc, Layout, System};
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
@@ -19,40 +19,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use jf_ffi::*;
-
-struct Counting;
-
-static ALLOCS: AtomicU64 = AtomicU64::new(0);
-static BYTES: AtomicU64 = AtomicU64::new(0);
-
-// SAFETY: forwards to the system allocator; the counters are atomics.
-unsafe impl GlobalAlloc for Counting {
-    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
-        ALLOCS.fetch_add(1, Relaxed);
-        BYTES.fetch_add(layout.size() as u64, Relaxed);
-        // SAFETY: the caller's contract.
-        unsafe { System.alloc(layout) }
-    }
-    unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
-        ALLOCS.fetch_add(1, Relaxed);
-        BYTES.fetch_add(layout.size() as u64, Relaxed);
-        // SAFETY: the caller's contract.
-        unsafe { System.alloc_zeroed(layout) }
-    }
-    unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
-        ALLOCS.fetch_add(1, Relaxed);
-        BYTES.fetch_add(new_size as u64, Relaxed);
-        // SAFETY: the caller's contract.
-        unsafe { System.realloc(ptr, layout, new_size) }
-    }
-    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
-        // SAFETY: the caller's contract.
-        unsafe { System.dealloc(ptr, layout) }
-    }
-}
-
-#[global_allocator]
-static COUNTING: Counting = Counting;
+use measure::{allocated, threads, wait_until};
 
 /// Every event the listener got: its kind and the size of its JSON (what the C ABI hands C#).
 #[derive(Default)]
@@ -65,51 +32,6 @@ impl CoreListener for Tally {
         let kind = value["type"].as_str().unwrap_or("?").to_owned();
         self.0.lock().unwrap().push((kind, json.len()));
     }
-}
-
-/// A thread's name, context switches and CPU ticks, from `/proc/self/task` (empty elsewhere).
-#[derive(Debug, Clone, Default)]
-struct ThreadSample {
-    name: String,
-    switches: u64,
-    ticks: u64,
-}
-
-fn threads() -> BTreeMap<u32, ThreadSample> {
-    let mut out = BTreeMap::new();
-    let Ok(tasks) = std::fs::read_dir("/proc/self/task") else {
-        return out;
-    };
-    for entry in tasks.flatten() {
-        let Ok(tid) = entry.file_name().to_string_lossy().parse::<u32>() else {
-            continue;
-        };
-        let dir = entry.path();
-        let name = std::fs::read_to_string(dir.join("comm")).unwrap_or_default();
-        let status = std::fs::read_to_string(dir.join("status")).unwrap_or_default();
-        let switches = status
-            .lines()
-            .filter(|l| {
-                l.starts_with("voluntary_ctxt_switches") || l.starts_with("nonvoluntary_ctxt_switches")
-            })
-            .filter_map(|l| l.split_whitespace().nth(1)?.parse::<u64>().ok())
-            .sum();
-        let stat = std::fs::read_to_string(dir.join("stat")).unwrap_or_default();
-        // Fields after the parenthesised name: state is field 3, utime 14, stime 15.
-        let after = stat.rsplit_once(')').map(|(_, rest)| rest).unwrap_or("");
-        let fields: Vec<&str> = after.split_whitespace().collect();
-        let ticks = fields.get(11).and_then(|v| v.parse::<u64>().ok()).unwrap_or(0)
-            + fields.get(12).and_then(|v| v.parse::<u64>().ok()).unwrap_or(0);
-        out.insert(
-            tid,
-            ThreadSample {
-                name: name.trim().to_owned(),
-                switches,
-                ticks,
-            },
-        );
-    }
-    out
 }
 
 struct Window {
@@ -130,14 +52,12 @@ fn measure(label: &'static str, tally: &Tally, length: Duration) -> Window {
 fn measure_from(label: &'static str, tally: &Tally, length: Duration, begin: impl FnOnce()) -> Window {
     let before_threads = threads();
     let first_event = tally.0.lock().unwrap().len();
-    let allocs = ALLOCS.load(Relaxed);
-    let bytes = BYTES.load(Relaxed);
+    let (allocs, bytes) = allocated();
     let start = Instant::now();
     begin();
     std::thread::sleep(length.saturating_sub(start.elapsed()));
     let seconds = start.elapsed().as_secs_f64();
-    let allocs = ALLOCS.load(Relaxed) - allocs;
-    let bytes = BYTES.load(Relaxed) - bytes;
+    let (allocs, bytes) = (allocated().0 - allocs, allocated().1 - bytes);
     let after_threads = threads();
     let mut events = BTreeMap::new();
     for (kind, size) in tally.0.lock().unwrap()[first_event..].iter() {
@@ -212,14 +132,6 @@ fn config(dir: &Path, output: OutputKind) -> CoreConfig {
         distribution: Distribution::Source,
         downloads_dir: Some(dir.join("downloads").to_string_lossy().into_owned()),
         device: None,
-    }
-}
-
-fn wait_until(what: &str, timeout: Duration, mut probe: impl FnMut() -> bool) {
-    let end = Instant::now() + timeout;
-    while !probe() {
-        assert!(Instant::now() < end, "timed out waiting for {what}");
-        std::thread::sleep(Duration::from_millis(20));
     }
 }
 

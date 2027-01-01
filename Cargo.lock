@@ -2582,7 +2582,7 @@ dependencies = [
 
 [[package]]
 name = "jf-customize"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "jf-plugin-host",
  "jf-plugin-sdk",
@@ -2618,12 +2618,14 @@ name = "jf-ffi"
 version = "0.1.2"
 dependencies = [
  "hound",
+ "image",
  "jf-core",
  "jf-library",
  "jf-lyrics",
  "jf-net",
  "jf-session",
  "jf-speech",
+ "jf-tokens",
  "jni-sys 0.4.1",
  "ndk-context",
  "serde",
@@ -2644,7 +2646,7 @@ dependencies = [
 
 [[package]]
 name = "jf-jellyfin"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "jf-plugin-host",
  "jf-plugin-sdk",
@@ -2740,7 +2742,7 @@ dependencies = [
 
 [[package]]
 name = "jf-netease"
-version = "0.0.14"
+version = "0.0.15"
 dependencies = [
  "base64",
  "getrandom 0.4.3",
@@ -2873,7 +2875,7 @@ dependencies = [
 
 [[package]]
 name = "jf-qqmusic"
-version = "0.0.7"
+version = "0.0.8"
 dependencies = [
  "jf-plugin-host",
  "jf-plugin-sdk",
@@ -2899,8 +2901,8 @@ version = "0.1.2"
 dependencies = [
  "clap",
  "getrandom 0.4.3",
+ "jf-net",
  "jf-plugin-model",
- "rustls",
  "serde_json",
  "ureq",
  "url",
@@ -2944,7 +2946,7 @@ dependencies = [
 
 [[package]]
 name = "jf-spotify"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "base64",
  "jf-plugin-host",
@@ -2958,7 +2960,7 @@ dependencies = [
 
 [[package]]
 name = "jf-subsonic"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "jf-plugin-host",
  "jf-plugin-sdk",

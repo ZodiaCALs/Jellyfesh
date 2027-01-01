@@ -9,9 +9,10 @@
 //!   addresses only), or the origin of their own server (`http://192.168.1.20:4533`), which may
 //!   be on the local network, as the server address of a Subsonic or Jellyfin source may.
 //!
-//! Matching is `jf_plugin_model::allow::Allowlist`'s, the plugin hosts' own rules.
+//! Matching is `jf_plugin_model::allow::Allowlist`'s, the plugin hosts' own rules, and which address
+//! a host may have is `jf_net::address::refused`'s, as in the apps' plugin host.
 
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
+use std::net::IpAddr;
 
 use jf_plugin_model::allow::{Access, Allowlist};
 use jf_plugin_model::manifest::{self, AllowRule};
@@ -144,6 +145,12 @@ impl Allow {
         self.list.check_origin(scheme, host, port)
     }
 
+    /// The hosts of the origins given with `--allow`: the person's own servers, which may be on the
+    /// local network whatever their names say, and are then never behind a proxy.
+    pub fn own_hosts(&self) -> Vec<String> {
+        self.list.own_hosts()
+    }
+
     /// Every entry, for people.
     pub fn entries(&self) -> &[String] {
         &self.entries
@@ -208,91 +215,6 @@ fn host_rule(entry: &str) -> Result<AllowRule, String> {
         wildcard,
         port,
     })
-}
-
-/// Where an address leads, as the apps' plugin host sorts them.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum AddressClass {
-    /// A public address.
-    Public,
-    /// Loopback, private, link-local, shared or otherwise local: only the person's own server
-    /// may be there.
-    Local,
-    /// Never reachable through the relay (unspecified, broadcast, multicast, reserved).
-    Forbidden,
-}
-
-/// The class of `ip`.
-pub fn classify(ip: IpAddr) -> AddressClass {
-    match ip {
-        IpAddr::V4(v4) => classify_v4(v4),
-        IpAddr::V6(v6) => classify_v6(v6),
-    }
-}
-
-fn classify_v4(ip: Ipv4Addr) -> AddressClass {
-    let [a, b, c, _] = ip.octets();
-    if ip.is_unspecified() || ip.is_broadcast() || ip.is_multicast() || a >= 240 {
-        return AddressClass::Forbidden;
-    }
-    let local = a == 0
-        || a == 10
-        || a == 127
-        || (a == 100 && (64..128).contains(&b))
-        || (a == 169 && b == 254)
-        || (a == 172 && (16..32).contains(&b))
-        || (a == 192 && b == 168)
-        || (a == 192 && b == 0 && c == 0)
-        || (a == 198 && (18..20).contains(&b));
-    if local {
-        AddressClass::Local
-    } else {
-        AddressClass::Public
-    }
-}
-
-fn classify_v6(ip: Ipv6Addr) -> AddressClass {
-    if ip.is_unspecified() || ip.is_multicast() {
-        return AddressClass::Forbidden;
-    }
-    if ip.is_loopback() {
-        return AddressClass::Local;
-    }
-    let segments = ip.segments();
-    let embedded = |o: [u8; 16], at: usize| Ipv4Addr::new(o[at], o[at + 1], o[at + 2], o[at + 3]);
-    // IPv4-mapped and IPv4-compatible, NAT64's well-known prefix, and 6to4 carry an IPv4 address.
-    if segments[..5] == [0; 5] && (segments[5] == 0xffff || segments[5] == 0) {
-        return classify_v4(embedded(ip.octets(), 12));
-    }
-    if segments[..6] == [0x64, 0xff9b, 0, 0, 0, 0] {
-        return classify_v4(embedded(ip.octets(), 12));
-    }
-    if segments[0] == 0x2002 {
-        return classify_v4(embedded(ip.octets(), 2));
-    }
-    let local = (segments[0] & 0xfe00) == 0xfc00
-        || (segments[0] & 0xffc0) == 0xfe80
-        || (segments[0] & 0xffc0) == 0xfec0
-        || segments[..3] == [0x64, 0xff9b, 1]
-        || segments[..2] == [0x2001, 0]
-        || segments[..4] == [0x100, 0, 0, 0];
-    if local {
-        AddressClass::Local
-    } else {
-        AddressClass::Public
-    }
-}
-
-/// Whether a host reached with `access` may be at `ip`: fixed hosts only at public addresses,
-/// the person's own servers also on the local network, nothing at a forbidden address.
-pub fn permitted(access: Access, ip: IpAddr) -> Result<(), String> {
-    match (classify(ip), access) {
-        (AddressClass::Public, _) | (AddressClass::Local, Access::UserServer) => Ok(()),
-        (AddressClass::Local, Access::Fixed) => Err(format!(
-            "it resolved to {ip}, a local address; only a server given with --allow http://… may be on the local network"
-        )),
-        (AddressClass::Forbidden, _) => Err(format!("it resolved to {ip}, which is never allowed")),
-    }
 }
 
 #[cfg(test)]
@@ -389,14 +311,18 @@ mod tests {
         }
     }
 
+    /// The plugin host's own rule (`jf_net::address`), with the addresses this relay met before it
+    /// had it from there.
     #[test]
     fn addresses_are_sorted_like_the_plugin_host() {
+        let refused = |ip: &str, own| jf_net::address::refused("music.163.com", ip.parse().unwrap(), own);
         for public in ["8.8.8.8", "203.0.113.7", "2606:4700::1111"] {
-            assert_eq!(
-                classify(public.parse().unwrap()),
-                AddressClass::Public,
-                "{public}"
-            );
+            assert_eq!(refused(public, false), None, "{public}");
+            assert_eq!(refused(public, true), None, "{public}");
+        }
+        // A VPN program on the relay's computer answers every name with one of these.
+        for made_up in ["198.18.0.7", "198.19.3.4", "fc00::7", "fdfe:dcba:9876::7"] {
+            assert_eq!(refused(made_up, false), None, "{made_up}");
         }
         for local in [
             "127.0.0.1",
@@ -411,7 +337,8 @@ mod tests {
             "::ffff:192.168.1.1",
             "2002:c0a8:0101::1",
         ] {
-            assert_eq!(classify(local.parse().unwrap()), AddressClass::Local, "{local}");
+            assert!(refused(local, false).is_some(), "a fixed host at {local}");
+            assert_eq!(refused(local, true), None, "{local}");
         }
         for forbidden in [
             "0.0.0.0",
@@ -421,20 +348,8 @@ mod tests {
             "::",
             "ff02::1",
         ] {
-            assert_eq!(
-                classify(forbidden.parse().unwrap()),
-                AddressClass::Forbidden,
-                "{forbidden}"
-            );
+            assert!(refused(forbidden, false).is_some(), "{forbidden}");
+            assert!(refused(forbidden, true).is_some(), "{forbidden}");
         }
-        let ip = |s: &str| s.parse::<IpAddr>().unwrap();
-        assert!(permitted(Access::Fixed, ip("203.0.113.7")).is_ok());
-        assert!(
-            permitted(Access::Fixed, ip("127.0.0.1")).is_err(),
-            "a fixed host on loopback"
-        );
-        assert!(permitted(Access::Fixed, ip("192.168.1.20")).is_err());
-        assert!(permitted(Access::UserServer, ip("192.168.1.20")).is_ok());
-        assert!(permitted(Access::UserServer, ip("0.0.0.0")).is_err());
     }
 }

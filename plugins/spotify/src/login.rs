@@ -86,6 +86,18 @@ fn oauth(flow: &Flow) -> Result<&OauthRequest> {
         .ok_or_else(|| PluginError::invalid_input("the host prepared no OAuth request"))
 }
 
+/// A request after the browser's part did not arrive. The browser was at Spotify a moment ago, so
+/// it has a way there that Jellyfesh does not: most often a proxy of its own.
+fn cut_off(error: PluginError) -> Result<FlowStep> {
+    match error {
+        PluginError::Network(why) => Ok(FlowStep::failed(format!(
+            "Your browser reached Spotify, but Jellyfesh cannot: {why}. If your browser uses a proxy of \
+             its own, enter it in Jellyfesh's settings (Sources, Proxy), then sign in again."
+        ))),
+        other => Err(other),
+    }
+}
+
 pub fn begin(flow: Flow) -> Result<FlowStep> {
     if flow.kind != AuthKind::Oauth {
         return Err(PluginError::Unsupported);
@@ -123,15 +135,17 @@ pub fn submit(flow: Flow, fields: Vec<FieldValue>) -> Result<FlowStep> {
     if code.is_empty() || verifier.is_empty() {
         return Ok(FlowStep::failed("Spotify sent no sign-in code. Start again."));
     }
-    let response = http::Request::post(format!("{}/api/token", api::accounts()))
-        .form(&[
-            ("grant_type", "authorization_code"),
-            ("code", &code),
-            ("redirect_uri", &redirect_uri),
-            ("client_id", &client_id),
-            ("code_verifier", &verifier),
-        ])
-        .send()?;
+    let request = http::Request::post(format!("{}/api/token", api::accounts())).form(&[
+        ("grant_type", "authorization_code"),
+        ("code", &code),
+        ("redirect_uri", &redirect_uri),
+        ("client_id", &client_id),
+        ("code_verifier", &verifier),
+    ]);
+    let response = match request.send() {
+        Ok(response) => response,
+        Err(error) => return cut_off(error.into()),
+    };
     if !response.is_success() {
         let error: TokenError = response.json().unwrap_or_default();
         let detail = error.error_description.unwrap_or(error.error);
@@ -160,7 +174,10 @@ pub fn submit(flow: Flow, fields: Vec<FieldValue>) -> Result<FlowStep> {
     }
     // Spotify signs in any account, then refuses its calls when the app has
     // no seat for it (Development Mode).
-    let answer = api::send(http::Method::Get, "/me", None)?;
+    let answer = match api::send(http::Method::Get, "/me", None) {
+        Ok(answer) => answer,
+        Err(error) => return cut_off(error),
+    };
     if answer.status == 403 {
         kv::secret::delete(api::SESSION)?;
         let built_in = api::built_in_client_id() == Some(client_id.as_str());
@@ -173,9 +190,9 @@ pub fn submit(flow: Flow, fields: Vec<FieldValue>) -> Result<FlowStep> {
         }));
     }
     if !answer.is_success() {
+        let status = answer.status;
         return Ok(FlowStep::failed(format!(
-            "Spotify answered HTTP {} after signing in. Try again later.",
-            answer.status
+            "Spotify answered HTTP {status} after signing in. Try again later."
         )));
     }
     let me: Me = answer.json()?;

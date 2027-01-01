@@ -27,7 +27,7 @@
   const step = $derived(sorting.step(target.collection, by));
   // A Jellyfesh playlist by the name it has now.
   const name = $derived.by(() => {
-    void app.collections.revision;
+    void app.collections.lists;
     const collection = target.collection;
     return collection.kind === 'playlist' ? (app.collections.playlist(collection.id)?.name ?? target.name) : target.name;
   });

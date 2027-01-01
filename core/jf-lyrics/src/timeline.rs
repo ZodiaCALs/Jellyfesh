@@ -15,6 +15,8 @@ const LONG_PAUSE_MS: u32 = 8_000;
 /// The shortest pause the lyrics mark (a timed line without text) that shows
 /// as an instrumental.
 const MARKED_PAUSE_MS: u32 = 4_000;
+/// How long a word is sung at least to be a long note.
+const LONG_NOTE_MS: u32 = 900;
 
 /// What a line of a synced document is to the views.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -87,6 +89,10 @@ pub struct LyricTimeline {
     pub word_starts: Vec<u32>,
     /// Word ends, never before the word's start.
     pub word_ends: Vec<u32>,
+    /// Whether the word is a long note (ADR-0059 §3): sung for 900 ms or more and
+    /// short enough to swell letter by letter while it is.
+    #[serde(default)]
+    pub word_held: Vec<bool>,
     /// What each line is to the views, by its index.
     pub line_kinds: Vec<LineKind>,
     /// Breakpoints of the places, strictly ascending.
@@ -144,7 +150,10 @@ impl LyricDoc {
             for word in &line.words {
                 floor = floor.max(word.start_ms);
                 tl.word_starts.push(floor);
-                tl.word_ends.push(word.end_ms.max(floor));
+                let end = word.end_ms.max(floor);
+                tl.word_ends.push(end);
+                tl.word_held
+                    .push(end - floor >= LONG_NOTE_MS && is_short(&word.text));
             }
             tl.word_offsets.push(tl.word_starts.len() as u32);
         }
@@ -164,6 +173,22 @@ impl LyricDoc {
         tl.set_places(end_ms);
         tl
     }
+}
+
+/// Whether a word is short enough to swell letter by letter: at most 12 letters,
+/// 4 syllables of Korean or 3 characters of Chinese or Japanese.
+fn is_short(text: &str) -> bool {
+    let (mut letters, mut characters, mut syllables) = (0, 0, 0);
+    for c in text.chars().filter(|c| c.is_alphanumeric()) {
+        if matches!(c as u32, 0xAC00..=0xD7A3) {
+            syllables += 1;
+        } else if crate::text::is_cjk(c) {
+            characters += 1;
+        } else {
+            letters += 1;
+        }
+    }
+    letters + characters + syllables > 0 && letters <= 12 && characters <= 3 && syllables <= 4
 }
 
 /// Sweeps line starts and ends to precompute the active line between breakpoints.
@@ -420,6 +445,26 @@ mod tests {
         assert_eq!(tl.cursor(4_200).word_progress, 1.0, "zero-length word");
         assert_eq!(at(&tl, 5_000), (None, None), "after the last line ends");
         assert_eq!(at(&tl, u32::MAX), (None, None));
+    }
+
+    #[test]
+    fn long_notes_are_words_held_and_short() {
+        let sung = |text: &str, ms: u32| Word {
+            start_ms: 1_000,
+            end_ms: 1_000 + ms,
+            text: text.into(),
+            joins_next: false,
+        };
+        let held = |text: &str, ms: u32| {
+            let tl = doc(&[(1_000, None, vec![sung(text, ms)])]).timeline();
+            assert_eq!(tl.word_held.len(), tl.word_starts.len());
+            tl.word_held[0]
+        };
+        assert!(held("love", 900) && !held("love", 899));
+        assert!(held("remembering,", 2_000) && !held("internationally", 2_000));
+        assert!(held("爱", 1_500) && held("夜の歌", 1_500) && !held("走在纸灯", 1_500));
+        assert!(held("사랑해요", 1_500) && !held("사랑했었어요", 1_500));
+        assert!(!held("…", 5_000), "nothing to swell");
     }
 
     #[test]

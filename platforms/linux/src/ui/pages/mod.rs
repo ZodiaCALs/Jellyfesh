@@ -439,6 +439,44 @@ pub fn titled_scroller_with(
     (s, small)
 }
 
+/// A page's column (its title and what comes before its list) over a list that
+/// builds only the rows in view, then `footer`: at most `max_width` px wide, at
+/// the page's start. `small`, in the header bar, fades in as `large` goes.
+pub fn column_scroller(
+    column: &gtk::Box,
+    list: &gtk::ListView,
+    footer: Option<&gtk::Widget>,
+    max_width: i32,
+    fades: Option<(&gtk::Label, &adw::WindowTitle)>,
+) -> gtk::ScrolledWindow {
+    // The list follows the column as its next row would.
+    column.set_margin_bottom(column.spacing());
+    let titled = TitledScroll::new(column, list);
+    titled.set_max_width(max_width);
+    if let Some(footer) = footer {
+        titled.set_footer(footer);
+    }
+    let s = scroller(&titled);
+    if let Some((large, small)) = fades {
+        let weak = (column.downgrade(), large.downgrade(), small.downgrade());
+        s.vadjustment().connect_value_changed(move |adj| {
+            let (Some(column), Some(large), Some(small)) =
+                (weak.0.upgrade(), weak.1.upgrade(), weak.2.upgrade())
+            else {
+                return;
+            };
+            let top = large
+                .compute_point(&column, &graphene::Point::new(0.0, 0.0))
+                .map_or(0.0, |p| f64::from(p.y()));
+            let hidden = layout::title_hidden(adj.value(), top.max(0.0), f64::from(large.height()));
+            if (small.opacity() - hidden).abs() > 0.01 {
+                small.set_opacity(hidden);
+            }
+        });
+    }
+    s
+}
+
 /// Puts a small title made by [`titled_scroller`] in a header bar.
 pub fn show_small_title(header: &adw::HeaderBar, small: &adw::WindowTitle) {
     header.set_title_widget(Some(small));

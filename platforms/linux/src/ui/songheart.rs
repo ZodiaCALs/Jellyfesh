@@ -42,7 +42,8 @@ pub fn button() -> gtk::Button {
     HEARTS.with(|h| h.borrow_mut().push(heart.downgrade()));
     if !LISTENING.with(|l| l.replace(true)) {
         app().listen(|change| {
-            if matches!(change, Change::NowPlaying | Change::Library | Change::Remote) {
+            let hearts = matches!(change, Change::Library(parts) if parts.favorites || parts.songs);
+            if hearts || matches!(change, Change::NowPlaying | Change::Remote) {
                 refresh();
             }
         });

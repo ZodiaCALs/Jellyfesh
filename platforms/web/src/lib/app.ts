@@ -147,7 +147,7 @@ export async function createApp(): Promise<App> {
     forYou.accountChanged(plugin.id, gone);
   };
   const radio = new Radio(jf, player, sources, library, collections, sourceLibraries, () => settings.value.radio_explore);
-  player.restore(() => library.restoreQueue());
+  player.restore();
   radio.restore();
   const app: App = {
     jf,

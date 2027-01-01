@@ -542,3 +542,70 @@ fn m3u_import_reads_relative_paths_urls_comments_and_byte_order_marks() {
     );
     assert_eq!(fx.lib.playlists().unwrap().len(), 2);
 }
+
+#[test]
+fn what_a_list_plays_is_what_its_entries_are_now() {
+    let fx = Fixture::new();
+    standard::build(&fx);
+    fx.scan();
+    let song = fx.track_at(standard::CJK);
+    let gone = fx.track_at(standard::COVER_A);
+    let list = fx.lib.create_playlist("Mixed").unwrap();
+    let items = [
+        PlaylistItem::Library(song.id),
+        source("a"),
+        // In the catalogue, added as a file.
+        PlaylistItem::File(fx.path(standard::COVER_B)),
+        PlaylistItem::Library(gone.id),
+        PlaylistItem::File(PathBuf::from("/elsewhere/x.flac")),
+    ];
+    fx.lib.add_to_playlist(list, &items, None).unwrap();
+    for item in &items {
+        fx.lib.set_favorite(item, true).unwrap();
+    }
+    fs::remove_file(fx.path(standard::COVER_A)).unwrap();
+    fx.scan();
+    let expected = [
+        PlaylistItem::Library(song.id),
+        source("a"),
+        PlaylistItem::Library(fx.track_at(standard::COVER_B).id),
+        PlaylistItem::File(fx.path(standard::COVER_A)),
+        PlaylistItem::File(PathBuf::from("/elsewhere/x.flac")),
+    ];
+    assert_eq!(fx.lib.playlist_plays(list).unwrap(), expected);
+    let mut latest_first = fx.lib.favorite_plays().unwrap();
+    latest_first.reverse();
+    assert_eq!(latest_first, expected);
+    assert_eq!(fx.lib.playlist_plays(list + 1).unwrap(), []);
+}
+
+#[test]
+fn entries_are_put_in_an_order_at_once_or_not_at_all() {
+    let fx = Fixture::new();
+    let list = fx.lib.create_playlist("Order").unwrap();
+    let other = fx.lib.create_playlist("Other").unwrap();
+    let names = ["a", "b", "c", "d"];
+    let ids = fx.lib.add_to_playlist(list, &names.map(source), None).unwrap();
+    let foreign = fx.lib.add_to_playlist(other, &[source("z")], None).unwrap()[0];
+    let revision = fx.lib.revision().unwrap();
+    fx.lib
+        .reorder_playlist(list, &[ids[2], ids[0], ids[3], ids[1]])
+        .unwrap();
+    assert_eq!(order(&fx, list), ["c", "a", "d", "b"]);
+    assert_eq!(fx.lib.revision().unwrap(), revision + 1);
+    for wrong in [
+        vec![ids[0], ids[1], ids[2]],
+        vec![ids[0], ids[1], ids[2], foreign],
+        vec![ids[0], ids[1], ids[2], ids[2]],
+        vec![ids[0], ids[1], ids[2], ids[3], ids[0]],
+    ] {
+        let error = fx.lib.reorder_playlist(list, &wrong).unwrap_err();
+        assert!(
+            matches!(error, LibraryError::PlaylistEntryNotFound { .. }),
+            "{error}"
+        );
+    }
+    assert_eq!(order(&fx, list), ["c", "a", "d", "b"], "nothing moved");
+    assert_eq!(fx.lib.revision().unwrap(), revision + 1);
+    fx.lib.reorder_playlist(other, &[foreign]).unwrap();
+}

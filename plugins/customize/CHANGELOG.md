@@ -1,5 +1,13 @@
 # Changelog: Customize plugin
 
+## 0.0.10 (Jellyfesh v0.2.0)
+
+* The lyrics' Weight, Highlight and Highlight Colour are the app's own now: in
+  the lyrics' menu on the lyrics page, and in Settings › Appearance › Lyrics,
+  with their font, their size and how words light (ADR-0059). What you had
+  chosen here moves there by itself. Weight and colour stay part of Jellyfesh
+  Pro.
+
 ## 0.0.9 (Jellyfesh v0.1.2, 2026-12-30)
 
 * Shortcut Keys: a key of your own, or none, for each of the app's commands

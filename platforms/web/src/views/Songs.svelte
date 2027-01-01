@@ -9,6 +9,7 @@
   import { useApp } from '../lib/app';
   import type { Item, TrackSort } from '../lib/core/types';
   import { t } from '../lib/i18n/index.svelte';
+  import { Pages } from '../lib/pages';
   import { LIBRARY } from '../lib/state/library.svelte';
   import { remember, remembered } from '../lib/state/prefs';
 
@@ -21,16 +22,13 @@
     remember('songs.sort', sort);
     remember('songs.descending', descending);
   });
-  const items = $derived((void app.library.revision, app.library.songs(sort, descending, 0, count)));
+  const pages = new Pages((offset, limit) => app.library.songs(sort, descending, offset, limit));
+  const items = $derived(pages.first(count, `${app.library.revision} ${sort} ${descending}`));
   const total = $derived(app.library.stats.tracks);
 
+  /** Shuffle starts on a random song (the core picks it). */
   function playAll(from: Item | null, shuffle: boolean) {
-    const keys = app.library.songs(sort, descending).map((i) => i.id);
-    if (keys.length === 0) return;
-    const entries = keys.map((key) => app.library.entry(key));
-    // Shuffle starts on a random song (the core picks it).
-    if (shuffle) app.player.shuffleEntries(entries);
-    else app.player.playEntries(entries, from ? Math.max(0, keys.indexOf(from.id)) : 0);
+    app.player.playLibrary(sort, descending, from?.id ?? null, shuffle);
   }
 </script>
 

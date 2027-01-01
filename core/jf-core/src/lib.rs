@@ -62,8 +62,8 @@ pub use jf_engine::{
     TrackInfo, monotonic_now_ns,
 };
 pub use jf_library::{
-    Album, AlbumSort, Artist, LibraryStats, ScanProgress, ScanReport, SearchResults, Track, TrackQuery,
-    TrackSort,
+    Album, AlbumSort, Artist, LibraryRevisions, LibraryStats, ScanProgress, ScanReport, SearchResults, Track,
+    TrackQuery, TrackSort,
 };
 pub use jf_lyrics::{AuxKind, AuxTrack, Cursor, Line, LineKind, LyricDoc, LyricTimeline, Word};
 /// How the app tells the core which proxy the system has for an address
@@ -178,6 +178,16 @@ impl Core {
         self.shared.snapshot()
     }
 
+    /// Whether the sound is off ([`Snapshot::muted`]), without a copy of the
+    /// other slices.
+    pub fn is_muted(&self) -> bool {
+        self.shared
+            .snapshot
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .muted
+    }
+
     /// Registers a player the app provides (ADR-0018 item 5) under the
     /// source id `id`, shown as `name` (for example `apple-music`, "Apple
     /// Music"). Ids must not look like plugin ids (no dots), so they never
@@ -245,7 +255,14 @@ impl Core {
     /// and stays the app's. While a text field has the focus (`typing`), only
     /// the keys that work there too count.
     pub fn shortcut_for(&self, press: &PressedKey, typing: bool) -> Option<ShortcutCommand> {
-        shortcuts::command_for(&self.snapshot().look.shortcuts, press, typing)
+        let look = self
+            .shared
+            .snapshot
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .look
+            .clone();
+        shortcuts::command_for(&look.shortcuts, press, typing)
     }
 
     /// The shortcut settings of `plugin` (`"format": "shortcut"`), for its
@@ -361,6 +378,18 @@ impl Core {
         Ok(self.library()?.stats()?)
     }
 
+    /// When each part of the library last changed: what a list has to read
+    /// again after an [`Event::LibraryChanged`], and what it need not. A song
+    /// played changes the plays alone, a heart the favourites alone. Never
+    /// waits for a query.
+    pub fn library_revisions(&self) -> LibraryRevisions {
+        *self
+            .shared
+            .library_revisions
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+    }
+
     /// Library tracks to play for a search. A query that names an album
     /// exactly plays that album in disc and track order; one that names an
     /// artist plays their tracks album by album; anything else plays the
@@ -371,9 +400,9 @@ impl Core {
         let wanted = text.trim().to_lowercase();
         let all = |q: TrackQuery| -> Result<Vec<TrackRef>, CoreError> {
             Ok(library
-                .tracks(&q)?
+                .track_ids(&q)?
                 .into_iter()
-                .map(|t| TrackRef::Library(t.id))
+                .map(TrackRef::Library)
                 .collect())
         };
         if let Some(album) = results.albums.iter().find(|a| a.title.to_lowercase() == wanted) {

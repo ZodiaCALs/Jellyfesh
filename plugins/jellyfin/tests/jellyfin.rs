@@ -116,6 +116,12 @@ fn browse(env: &Env, id: &str, cursor: Option<String>, limit: u32) -> ItemPage {
     .unwrap_or_else(|e| panic!("browse {id}: {e}"))
 }
 
+/// Everything the plugin tells people is there in every language (plugin API 1.8).
+#[test]
+fn what_it_says_is_in_every_language() {
+    check_words(Path::new(env!("CARGO_MANIFEST_DIR")), &[]);
+}
+
 #[test]
 fn installs_with_its_manifest() {
     let server = Mock::default().start();

@@ -1,6 +1,8 @@
 //! Area-averaged downscaling (fast_image_resize) shared by hue analysis and the backdrop bake.
 
-use fast_image_resize::images::Image;
+use std::borrow::Cow;
+
+use fast_image_resize::images::{Image, ImageRef};
 use fast_image_resize::{FilterType, PixelType, ResizeAlg, ResizeOptions, Resizer};
 use image::DynamicImage;
 
@@ -28,14 +30,19 @@ pub(crate) fn scaled_size(width: u32, height: u32, scale: f32, max_edge: u32) ->
 /// The image as straight-alpha RGBA8, area-averaged down to `width × height`.
 ///
 /// Averaging is alpha-weighted, so transparent pixels contribute no colour. The caller passes a
-/// size from [`scaled_size`], which is never larger than the image.
+/// size from [`scaled_size`], which is never larger than the image. An image that is RGBA8
+/// already is read where it is: several scales of one cover ([`crate::rgba8`]) then copy its
+/// pixels (tens of megabytes) once at most.
 pub(crate) fn downscale_rgba(img: &DynamicImage, width: u32, height: u32) -> Vec<u8> {
-    let rgba = img.to_rgba8();
+    let rgba = match img {
+        DynamicImage::ImageRgba8(rgba) => Cow::Borrowed(rgba),
+        other => Cow::Owned(other.to_rgba8()),
+    };
     let (src_width, src_height) = rgba.dimensions();
     if (src_width, src_height) == (width, height) {
-        return rgba.into_raw();
+        return rgba.into_owned().into_raw();
     }
-    let src = Image::from_vec_u8(src_width, src_height, rgba.into_raw(), PixelType::U8x4)
+    let src = ImageRef::new(src_width, src_height, rgba.as_raw(), PixelType::U8x4)
         .expect("an RGBA8 buffer always matches its own size");
     let mut dst = Image::new(width, height, PixelType::U8x4);
     let options = ResizeOptions::new()

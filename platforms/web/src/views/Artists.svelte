@@ -8,13 +8,15 @@
   import SourceLibrarySection from '../components/SourceLibrarySection.svelte';
   import { useApp } from '../lib/app';
   import { t } from '../lib/i18n/index.svelte';
+  import { Pages } from '../lib/pages';
   import { LIBRARY } from '../lib/state/library.svelte';
   import { useSourceLibrary } from '../lib/state/sourceLibrary.svelte';
 
   const app = useApp();
   const PAGE = 120;
   let count = $state(PAGE);
-  const items = $derived((void app.library.revision, app.library.artists(0, count)));
+  const pages = new Pages((offset, limit) => app.library.artists(offset, limit));
+  const items = $derived(pages.first(count, `${app.library.revision}`));
   const total = $derived(app.library.stats.artists);
   useSourceLibrary(app, 'favourites');
   const sources = $derived(app.sourceLibraries.artists);

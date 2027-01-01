@@ -187,16 +187,19 @@ pub fn refusal(song: &Track, grant: &Grant) -> Unplayable {
             }),
         };
     }
-    let code = match grant {
-        Grant::Nothing(Some(code)) => format!(" (code {code})"),
-        _ => String::new(),
-    };
     Unplayable {
         reason: UnplayableReason::Unavailable,
-        message: Some(format!(
-            "QQ Music gives your account no stream for this track{code}; it may be unavailable, or \
-             limited to some regions."
-        )),
+        message: Some(match grant {
+            Grant::Nothing(Some(code)) => format!(
+                "QQ Music gives your account no stream for this track (code {code}); it may be unavailable, or \
+                 limited to some regions."
+            ),
+            _ => {
+                "QQ Music gives your account no stream for this track; it may be unavailable, or limited to \
+                  some regions."
+                    .into()
+            }
+        }),
     }
 }
 

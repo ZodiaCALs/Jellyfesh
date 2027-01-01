@@ -74,6 +74,29 @@ pub enum AddressClass {
     Forbidden,
 }
 
+/// Why `host` is not asked at `ip`, as a sentence without its full stop;
+/// `None` when it is. A service a plugin names is somewhere on the internet;
+/// only the person's `own` server may be on the local network.
+///
+/// Both are the network's doing, so the words are about the network: a name
+/// server at home or at work that answers a name it blocks with an address of
+/// its own, or with one that is nowhere.
+pub fn refused(host: &str, ip: IpAddr, own: bool) -> Option<String> {
+    match (classify(ip), own) {
+        // A fake address of the person's VPN program: the program makes the
+        // connection by the name. A plugin's services are https only, so
+        // whoever answers has to prove the name.
+        (AddressClass::Public | AddressClass::MadeUp, _) | (AddressClass::Local, true) => None,
+        (AddressClass::Local, false) => Some(format!(
+            "this network sends {host} to {ip}, an address inside it, where only your own server may be; it may \
+             be blocking {host}, or want you to sign in to the network first"
+        )),
+        (AddressClass::Forbidden, _) => Some(format!(
+            "this network sends {host} to {ip}, which is nowhere; it, or an ad blocker in it, blocks {host}"
+        )),
+    }
+}
+
 /// Classifies an address. IPv4 addresses embedded in IPv6 (mapped,
 /// compatible, NAT64, 6to4) are classified by the embedded address.
 pub fn classify(ip: IpAddr) -> AddressClass {
@@ -157,6 +180,35 @@ mod tests {
 
     fn class(text: &str) -> AddressClass {
         classify(text.parse().unwrap())
+    }
+
+    #[test]
+    fn a_service_is_on_the_internet_and_ones_own_server_anywhere() {
+        let why = |ip: &str, own| refused("music.163.com", ip.parse().unwrap(), own);
+        for (ip, service, own) in [
+            ("203.0.113.7", true, true),
+            // A VPN program's made-up addresses: the service is behind them.
+            ("198.18.0.7", true, true),
+            ("fc00::7", true, true),
+            ("127.0.0.1", false, true),
+            ("192.168.1.20", false, true),
+            ("fd00::20", false, true),
+            ("0.0.0.0", false, false),
+            ("::", false, false),
+        ] {
+            assert_eq!(why(ip, false).is_none(), service, "{ip}");
+            assert_eq!(why(ip, true).is_none(), own, "{ip}");
+        }
+        assert_eq!(
+            why("192.168.1.1", false).unwrap(),
+            "this network sends music.163.com to 192.168.1.1, an address inside it, where only your own server \
+             may be; it may be blocking music.163.com, or want you to sign in to the network first"
+        );
+        assert!(
+            why("0.0.0.0", false)
+                .unwrap()
+                .contains("0.0.0.0, which is nowhere")
+        );
     }
 
     #[test]

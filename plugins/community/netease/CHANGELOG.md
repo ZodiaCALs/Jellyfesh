@@ -19,6 +19,10 @@
   VPNs (-460), a risk it sees for the account (10004), a way of signing in it
   does not accept (8821, 8810). A search that needs a sign-in (50000005) asks
   for one.
+* **In your language.** Plugin API 1.8 (the package needs Jellyfesh v0.2.0):
+  the steps of the sign-in, what the plugin says when something fails, why a
+  song does not play, and the settings are in Japanese, Simplified and
+  Traditional Chinese beside English.
 * With Jellyfesh v0.2.0 the plugin goes through the proxy your system or
   Jellyfesh's Proxy setting names, and works beside VPN programs that answer
   names with addresses of their own.

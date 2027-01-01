@@ -74,6 +74,12 @@ fn signed_in(mock: &Mock) -> Env {
     env
 }
 
+/// Everything the plugin tells people is there in every language (plugin API 1.8).
+#[test]
+fn what_it_says_is_in_every_language() {
+    check_words(Path::new(env!("CARGO_MANIFEST_DIR")), &[]);
+}
+
 #[test]
 fn signs_in_with_own_credentials_and_a_qr_code() {
     let mock = mock::start(&[801, 802, 803]);
@@ -198,7 +204,7 @@ fn a_refusal_or_an_unknown_status_ends_with_netease_words() {
     for (statuses, expected) in [
         (
             [9001],
-            "NetEase Cloud Music stopped the sign-in: mock: the sign-in is refused (code 9001).",
+            "NetEase Cloud Music stopped the sign-in (code 9001: mock: the sign-in is refused).",
         ),
         (
             [804],
@@ -523,7 +529,7 @@ fn the_published_package_searches_and_has_no_links() {
     let manifest = jf_plugin_host::manifest::parse(&files.manifest).unwrap();
     assert_eq!(
         manifest.api_version.to_string(),
-        "1.5",
+        "1.8",
         "the signing import is API 1.1; Discover and details 1.2; the library and qualities 1.3; similar songs 1.5"
     );
     assert!(

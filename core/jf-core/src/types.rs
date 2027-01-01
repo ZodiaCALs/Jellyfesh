@@ -1106,15 +1106,43 @@ pub enum HueSource {
     Fixed { hue: f32 },
 }
 
-/// The size of lyrics on Now Playing: line, translation and romanization
-/// sizes multiply by `jf_tokens::lyrics::SCALE_SMALL`, 1 or `SCALE_LARGE`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+/// How much the app moves (Settings › Appearance › Animations; ADR-0056). The
+/// system's own setting for less movement and Reduce Motion and Transparency
+/// leave short fades of Lively and Calm.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum LyricsSize {
-    Small,
+pub enum Animations {
+    /// Springs, and lists that come in one after another.
     #[default]
-    Medium,
-    Large,
+    Lively,
+    /// Short, soft movements.
+    Calm,
+    /// Every change shows at once.
+    Off,
+}
+
+/// The smallest and the largest lyrics (`Settings::lyrics_scale`), and the
+/// steps between them.
+pub const LYRICS_SCALE_MIN: f32 = 0.6;
+pub const LYRICS_SCALE_MAX: f32 = 2.0;
+pub const LYRICS_SCALE_STEP: f32 = 0.05;
+
+/// Reads `lyrics_scale`: a number, or one of the three sizes of before v0.2.0.
+fn lyrics_scale<'de, D: serde::Deserializer<'de>>(d: D) -> Result<f32, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Saved {
+        Scale(f32),
+        Size(String),
+    }
+    Ok(match Saved::deserialize(d)? {
+        Saved::Scale(scale) => scale,
+        Saved::Size(size) => match size.as_str() {
+            "small" => jf_tokens::lyrics::SCALE_SMALL,
+            "large" => jf_tokens::lyrics::SCALE_LARGE,
+            _ => 1.0,
+        },
+    })
 }
 
 /// How lyrics lines line up on Now Playing.
@@ -1146,7 +1174,13 @@ pub struct Settings {
     /// [`jf_palette::glass_alpha`] (or [`Theme::with_transparency`]). The
     /// core keeps it within 0..=1.
     pub transparency: f32,
-    pub lyrics_size: LyricsSize,
+    /// Lyrics Size (the lyrics' menu and Settings › Appearance › Lyrics;
+    /// ADR-0059): Now Playing's line, translation and romanization sizes
+    /// multiply by it. 0.6 to 2.0 in steps of 0.05; 1 by default. Until
+    /// v0.1.2 there were three sizes (`lyrics_size`), which are read as 0.8, 1
+    /// and 1.2.
+    #[serde(alias = "lyrics_size", deserialize_with = "lyrics_scale")]
+    pub lyrics_scale: f32,
     pub lyrics_align: LyricsAlign,
     pub show_translation: bool,
     pub show_romanization: bool,
@@ -1241,6 +1275,34 @@ pub struct Settings {
     /// fade further at the pane's top and bottom (`jf_tokens::lyrics`, the
     /// `*_GRADUAL` values and `SWEEP_EDGE`). On by default.
     pub lyrics_gradual: bool,
+    /// The lyrics' font (ADR-0059): `system`, `rounded`, `serif`, `mono` or the
+    /// name of a family on the device, as Customize's Typeface has them; `None`
+    /// is the app's own. The look says what to draw
+    /// ([`LookSnapshot::lyrics_typeface`], [`LookSnapshot::lyrics_font_family`]).
+    pub lyrics_font: Option<String>,
+    /// How heavy the lyrics are (ADR-0059, Jellyfesh Pro); `None` leaves it to
+    /// the look. Draw [`LookSnapshot::lyrics_weight`].
+    pub lyrics_weight: Option<LyricsWeight>,
+    /// The colour of the words already sung (ADR-0059, Jellyfesh Pro); `None`
+    /// leaves it to the look. Draw [`LookSnapshot::lyrics_highlight`].
+    pub lyrics_colour: Option<LyricsHighlight>,
+    /// Word by Word (ADR-0059): a word lights as it is sung, where the lyrics
+    /// have times for words; off, the whole line lights when it begins. On by
+    /// default.
+    pub word_by_word: bool,
+    /// Words Rise: with Word by Word, a word goes up a little as it is sung. On
+    /// by default.
+    pub word_rise: bool,
+    /// Long Notes Grow: with Word by Word, a word that is held
+    /// (`LyricTimeline::word_held`) swells letter by letter. On by default.
+    pub word_grow: bool,
+    /// Estimate the Words: lyrics with times for lines only get words spread
+    /// over each line ([`LyricsSnapshot::estimated`]). Off by default.
+    pub word_estimate: bool,
+    /// Animations (Settings › Appearance; ADR-0056). Lively by default. The apps
+    /// keep a copy of their own with that of `opening_animation`, which does not
+    /// play while this is Off.
+    pub animations: Animations,
     /// Proxy (Settings › Sources; docs/proxy.md): how everything Jellyfesh
     /// fetches reaches the internet.
     pub proxy: ProxySettings,
@@ -1335,6 +1397,26 @@ pub enum PanelMaterial {
 }
 
 impl Settings {
+    /// The lyrics' settings as the core keeps them: the size on a step within
+    /// its range, a font that can be one, a colour of 24 bits.
+    pub(crate) fn lyrics_in_range(&mut self) {
+        self.lyrics_scale = if self.lyrics_scale.is_finite() {
+            let steps = (self.lyrics_scale / LYRICS_SCALE_STEP).round();
+            // Through hundredths, so that a step reads 1.15 and not 1.1500001.
+            ((steps * LYRICS_SCALE_STEP * 100.0).round() / 100.0).clamp(LYRICS_SCALE_MIN, LYRICS_SCALE_MAX)
+        } else {
+            1.0
+        };
+        self.lyrics_font = self
+            .lyrics_font
+            .as_deref()
+            .and_then(jf_plugin_host::schema::font_name)
+            .map(str::to_owned);
+        if let Some(LyricsHighlight::Custom { rgb }) = &mut self.lyrics_colour {
+            *rgb &= 0x00FF_FFFF;
+        }
+    }
+
     /// Keeps `style` and `now_playing_background` in step (ADR-0029 §6).
     /// Against the settings `before` a change, the one that changed wins;
     /// settings saved before `now_playing_background` existed (`None`) read
@@ -1775,7 +1857,7 @@ impl Default for Settings {
             hue_source: HueSource::Artwork,
             reduce_effects: false,
             transparency: 0.5,
-            lyrics_size: LyricsSize::Medium,
+            lyrics_scale: 1.0,
             lyrics_align: LyricsAlign::Start,
             show_translation: true,
             show_romanization: true,
@@ -1805,6 +1887,14 @@ impl Default for Settings {
             navigation: Navigation::Sidebar,
             home_layout: HomeLayout::Shelves,
             lyrics_gradual: true,
+            lyrics_font: None,
+            lyrics_weight: None,
+            lyrics_colour: None,
+            word_by_word: true,
+            word_rise: true,
+            word_grow: true,
+            word_estimate: false,
+            animations: Animations::Lively,
             proxy: ProxySettings::default(),
         }
     }
@@ -2584,6 +2674,10 @@ pub struct LyricsSnapshot {
     /// Flat arrays for the per-frame cursor lookup.
     pub timeline: Option<LyricTimeline>,
     pub source: Option<LyricsSource>,
+    /// The words' times in `doc` and `timeline` are a guess
+    /// (`Settings::word_estimate`; ADR-0059 §4): the lyrics have times for lines
+    /// only, and Now Playing › Info still says so.
+    pub estimated: bool,
 }
 
 /// The `Theme` slice: Misty colours from the artwork's hue, and baked Now
@@ -3196,8 +3290,18 @@ pub struct LookSnapshot {
     /// Every type size × this (0.85–1.30).
     pub text_scale: f32,
     pub density: Density,
+    /// How heavy lyrics are: `Settings::lyrics_weight` while Pro is active or it
+    /// is being tried, else what the appearance plugin says.
     pub lyrics_weight: LyricsWeight,
+    /// The colour of the words already sung: `Settings::lyrics_colour`, the same
+    /// way.
     pub lyrics_highlight: LyricsHighlight,
+    /// The lyrics' typeface, and below their family: what
+    /// `Settings::lyrics_font` names, else the interface's (`typeface`,
+    /// `font_family`). For everyone, Pro or not.
+    pub lyrics_typeface: Typeface,
+    /// See `lyrics_typeface`; `None` draws that.
+    pub lyrics_font_family: Option<String>,
     /// The places shown, in order (Settings is never listed, always shown).
     pub sidebar: Vec<Place>,
     /// Home's sections, in order.
@@ -3253,6 +3357,8 @@ impl LookSnapshot {
             density: Density::Standard,
             lyrics_weight: LyricsWeight::Bold,
             lyrics_highlight: LyricsHighlight::Artwork,
+            lyrics_typeface: Typeface::System,
+            lyrics_font_family: None,
             sidebar: vec![
                 Place::Home,
                 Place::Albums,
@@ -3885,7 +3991,7 @@ pub enum TrialChange {
     Backdrop,
     /// `Settings::fluid_motion` (Pro with the Fluid backdrop).
     FluidMotion,
-    /// `Settings::lyrics_size`.
+    /// `Settings::lyrics_scale`.
     LyricsSize,
     /// `Settings::lyrics_align`.
     LyricsAlign,
@@ -3897,6 +4003,14 @@ pub enum TrialChange {
     LyricsBar,
     /// `Settings::lyrics_gradual`.
     LyricsGradual,
+    /// `Settings::lyrics_font`.
+    LyricsFont,
+    /// `Settings::lyrics_weight` (Pro when one is chosen).
+    LyricsWeight,
+    /// `Settings::lyrics_colour` (Pro when one is chosen).
+    LyricsColour,
+    /// `Settings::word_by_word`, `word_rise`, `word_grow` and `word_estimate`.
+    WordByWord,
     /// `Settings::navigation`.
     Navigation,
     /// `Settings::home_layout`.
@@ -4039,6 +4153,52 @@ mod tests {
         );
         assert!(read.show_lyrics_bar);
         assert!(!read.desktop_lyrics);
+    }
+
+    /// Until v0.1.2 the lyrics had three sizes (ADR-0059 §2).
+    #[test]
+    fn the_three_lyric_sizes_read_as_scales() {
+        let read = |size: serde_json::Value| {
+            let mut saved = serde_json::to_value(Settings::default()).unwrap();
+            let fields = saved.as_object_mut().unwrap();
+            for field in ["lyrics_scale", "word_by_word", "word_estimate", "animations"] {
+                fields.remove(field);
+            }
+            fields.insert("lyrics_size".into(), size);
+            serde_json::from_value::<Settings>(saved).unwrap()
+        };
+        assert_eq!(read("small".into()).lyrics_scale, 0.8);
+        assert_eq!(read("medium".into()).lyrics_scale, 1.0);
+        let large = read("large".into());
+        assert_eq!(large.lyrics_scale, 1.2);
+        assert!(large.word_by_word && !large.word_estimate);
+        assert_eq!(large.animations, Animations::Lively);
+        // Saved again it is a number, and is read back.
+        let again = serde_json::to_value(&large).unwrap();
+        assert!(again.get("lyrics_size").is_none());
+        assert_eq!(serde_json::from_value::<Settings>(again).unwrap(), large);
+    }
+
+    #[test]
+    fn the_lyrics_settings_stay_in_their_range() {
+        let kept = |scale: f32, font: Option<&str>| {
+            let mut settings = Settings {
+                lyrics_scale: scale,
+                lyrics_font: font.map(str::to_owned),
+                lyrics_colour: Some(LyricsHighlight::Custom { rgb: 0xFF12_3456 }),
+                ..Settings::default()
+            };
+            settings.lyrics_in_range();
+            assert_eq!(
+                settings.lyrics_colour,
+                Some(LyricsHighlight::Custom { rgb: 0x12_3456 })
+            );
+            (settings.lyrics_scale, settings.lyrics_font)
+        };
+        assert_eq!(kept(1.163, None), (1.15, None));
+        assert_eq!(kept(9.0, Some("  Inter ")), (2.0, Some("Inter".into())));
+        assert_eq!(kept(0.1, Some(" ")), (0.6, None));
+        assert_eq!(kept(f32::NAN, Some("a\nb")), (1.0, None));
     }
 
     #[test]

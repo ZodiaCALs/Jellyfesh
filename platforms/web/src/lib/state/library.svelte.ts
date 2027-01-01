@@ -17,7 +17,6 @@ import type {
   LibStats,
   LibTrack,
   LibTrackView,
-  NewEntry,
   TrackSort,
 } from '../core/types';
 import { readTags } from '../media/client';
@@ -175,15 +174,16 @@ export class Library {
     private readonly pickFallback: () => Promise<PickedFolder | null>,
   ) {
     this.catalogue = new jf.Library();
+    this.core.use_library(this.catalogue);
   }
 
   /** Loads the folders and the catalogue kept from earlier visits. */
   async init() {
-    const [folders, tracks] = await Promise.all([this.store.folders(), this.store.tracks()]);
-    for (const folder of folders) this.records.set(folder.id, folder);
-    for (const track of tracks) this.tracks.set(track.key, track);
-    this.catalogue.load(JSON.stringify(tracks));
-    this.core.add_files(JSON.stringify(tracks.map((t) => this.metaOf(t))));
+    for (const folder of await this.store.folders()) this.records.set(folder.id, folder);
+    for await (const part of this.store.trackParts()) {
+      for (const track of part) this.tracks.set(track.key, track);
+      this.catalogue.append(JSON.stringify(part));
+    }
     this.publish();
   }
 
@@ -254,6 +254,7 @@ export class Library {
     this.handles.delete(id);
     this.visit.delete(id);
     for (const [key, track] of this.tracks) if (track.folder === id) this.tracks.delete(key);
+    this.core.keep_library_files();
     this.catalogue.remove_folder(id);
     await this.store.pruneCovers(this.usedCovers());
     this.publish();
@@ -339,7 +340,6 @@ export class Library {
       if (batch.length === 0) return;
       await this.store.putTracks(batch);
       this.catalogue.upsert(JSON.stringify(batch));
-      this.core.add_files(JSON.stringify(batch.map((t) => this.metaOf(t))));
       batch = [];
       if (performance.now() - published >= PUBLISH_MS) {
         published = performance.now();
@@ -379,6 +379,7 @@ export class Library {
     if (gone.length > 0) {
       for (const key of gone) this.tracks.delete(key);
       await this.store.deleteTracks(gone);
+      this.core.keep_library_files();
       this.catalogue.remove(JSON.stringify(gone));
       report.removed = gone.length;
     }
@@ -517,11 +518,7 @@ export class Library {
 
   // ---- playing ----------------------------------------------------------------------------------
 
-  entry(key: string): NewEntry {
-    return { kind: 'file', id: `${LIBRARY_ID}${key}` };
-  }
-
-  /** What the core keeps of a library song (its tags), so the queue can hold it. */
+  /** A library song as a file that plays, as the queue has it (jf-web's `FileMeta`). */
   metaOf(track: LibTrack): FileMeta {
     const name = nameOf(track.path);
     return {
@@ -537,14 +534,6 @@ export class Library {
 
   track(key: string): LibTrack | undefined {
     return this.tracks.get(key);
-  }
-
-  /**
-   * Right after the core restored a saved queue: restoring starts a fresh session, so the
-   * library's songs are handed to the core again (those in the queue get their tags back).
-   */
-  restoreQueue() {
-    this.core.add_files(JSON.stringify([...this.tracks.values()].map((t) => this.metaOf(t))));
   }
 
   /** Opens a song's file (and its lyrics file and cover) through the browser; null when the

@@ -59,15 +59,83 @@ pub enum HueSource {
     Fixed { hue: f32 },
 }
 
-/// The size of lyrics on Now Playing (sizes multiply by the `lyrics.scale-*`
-/// tokens).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+/// How much the page moves (Settings › Appearance › Animations; ADR-0056).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum LyricsSize {
-    Small,
+pub enum Animations {
     #[default]
+    Lively,
+    Calm,
+    Off,
+}
+
+/// The smallest and the largest lyrics, and the steps between them.
+pub const LYRICS_SCALE_MIN: f32 = 0.6;
+pub const LYRICS_SCALE_MAX: f32 = 2.0;
+pub const LYRICS_SCALE_STEP: f32 = 0.05;
+
+/// How heavy the lyrics are (ADR-0059), as the core's settings have it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LyricsWeight {
+    Regular,
     Medium,
-    Large,
+    Semibold,
+    Bold,
+    Heavy,
+}
+
+impl From<LyricsWeight> for jf_plugin_model::LyricsWeight {
+    fn from(weight: LyricsWeight) -> Self {
+        match weight {
+            LyricsWeight::Regular => jf_plugin_model::LyricsWeight::Regular,
+            LyricsWeight::Medium => jf_plugin_model::LyricsWeight::Medium,
+            LyricsWeight::Semibold => jf_plugin_model::LyricsWeight::Semibold,
+            LyricsWeight::Bold => jf_plugin_model::LyricsWeight::Bold,
+            LyricsWeight::Heavy => jf_plugin_model::LyricsWeight::Heavy,
+        }
+    }
+}
+
+/// The colour of the words already sung (ADR-0059), as the core's settings
+/// have it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum LyricsColour {
+    Artwork,
+    Accent,
+    /// `0xRRGGBB`.
+    Custom {
+        rgb: u32,
+    },
+}
+
+impl From<LyricsColour> for jf_plugin_model::Highlight {
+    fn from(colour: LyricsColour) -> Self {
+        match colour {
+            LyricsColour::Artwork => jf_plugin_model::Highlight::Artwork,
+            LyricsColour::Accent => jf_plugin_model::Highlight::Accent,
+            LyricsColour::Custom { rgb } => jf_plugin_model::Highlight::Custom(rgb),
+        }
+    }
+}
+
+/// Reads `lyrics_scale`: a number, or one of the three sizes of before v0.2.0.
+fn lyrics_scale<'de, D: serde::Deserializer<'de>>(d: D) -> Result<f32, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Saved {
+        Scale(f32),
+        Size(String),
+    }
+    Ok(match Saved::deserialize(d)? {
+        Saved::Scale(scale) => scale,
+        Saved::Size(size) => match size.as_str() {
+            "small" => jf_tokens::lyrics::SCALE_SMALL,
+            "large" => jf_tokens::lyrics::SCALE_LARGE,
+            _ => 1.0,
+        },
+    })
 }
 
 /// How lyrics lines line up on Now Playing.
@@ -275,7 +343,10 @@ pub struct WebSettings {
     /// How see-through glass is, from 0 (solid) to 1 (clearest); 0.5 keeps
     /// the tokens' own alphas (`jf_palette::glass_alpha`).
     pub transparency: f32,
-    pub lyrics_size: LyricsSize,
+    /// Lyrics Size (ADR-0059): Now Playing's line, translation and romanization
+    /// sizes multiply by it. 0.6 to 2.0 in steps of 0.05; 1 by default.
+    #[serde(alias = "lyrics_size", deserialize_with = "lyrics_scale")]
+    pub lyrics_scale: f32,
     pub lyrics_align: LyricsAlign,
     pub show_translation: bool,
     pub show_romanization: bool,
@@ -327,6 +398,26 @@ pub struct WebSettings {
     /// Settings › Appearance › Lyrics › Gradual Change (ADR-0051). On by
     /// default, as in the core.
     pub lyrics_gradual: bool,
+    /// The lyrics' font (ADR-0059): `system`, `rounded`, `serif`, `mono` or a
+    /// family's name; `None` is the page's own.
+    pub lyrics_font: Option<String>,
+    /// How heavy the lyrics are (Jellyfesh Pro); `None` leaves it to the look.
+    pub lyrics_weight: Option<LyricsWeight>,
+    /// The colour of the words already sung (Jellyfesh Pro); `None` leaves it
+    /// to the look.
+    pub lyrics_colour: Option<LyricsColour>,
+    /// Word by Word: a word lights as it is sung. On by default.
+    pub word_by_word: bool,
+    /// Words Rise: a word goes up a little as it is sung. On by default.
+    pub word_rise: bool,
+    /// Long Notes Grow: a word that is held swells letter by letter. On by
+    /// default.
+    pub word_grow: bool,
+    /// Estimate the Words of lyrics with times for lines only
+    /// ([`crate::lyrics::estimated`]). Off by default.
+    pub word_estimate: bool,
+    /// Animations (ADR-0056). Lively by default.
+    pub animations: Animations,
 }
 
 impl Default for WebSettings {
@@ -340,7 +431,7 @@ impl Default for WebSettings {
             hue_source: HueSource::Artwork,
             reduce_effects: false,
             transparency: 0.5,
-            lyrics_size: LyricsSize::Medium,
+            lyrics_scale: 1.0,
             lyrics_align: LyricsAlign::Start,
             show_translation: true,
             show_romanization: true,
@@ -363,7 +454,47 @@ impl Default for WebSettings {
             navigation: Navigation::Sidebar,
             home_layout: HomeLayout::Shelves,
             lyrics_gradual: true,
+            lyrics_font: None,
+            lyrics_weight: None,
+            lyrics_colour: None,
+            word_by_word: true,
+            word_rise: true,
+            word_grow: true,
+            word_estimate: false,
+            animations: Animations::Lively,
         }
+    }
+}
+
+/// What a person chose for the lyrics in Customize before v0.2.0 (its stored
+/// settings): the weight and the colour are the page's own now (ADR-0059 §2). The
+/// page asks once, before Customize's new version drops them.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+pub struct LyricsFromCustomize {
+    pub lyrics_weight: Option<LyricsWeight>,
+    pub lyrics_colour: Option<LyricsColour>,
+}
+
+/// Reads [`LyricsFromCustomize`] from Customize's stored settings.
+pub fn lyrics_from_customize(stored: &Value) -> LyricsFromCustomize {
+    let text = |key: &str| stored.get(key).and_then(Value::as_str);
+    LyricsFromCustomize {
+        lyrics_weight: match text("lyrics_weight") {
+            Some("regular") => Some(LyricsWeight::Regular),
+            Some("medium") => Some(LyricsWeight::Medium),
+            Some("semibold") => Some(LyricsWeight::Semibold),
+            Some("heavy") => Some(LyricsWeight::Heavy),
+            // Bold is what the lyrics are without a choice.
+            _ => None,
+        },
+        lyrics_colour: match text("highlight") {
+            Some("accent") => Some(LyricsColour::Accent),
+            Some("custom") => text("highlight_colour")
+                .filter(|hex| jf_plugin_model::schema::is_color(hex))
+                .and_then(|hex| u32::from_str_radix(&hex[1..], 16).ok())
+                .map(|rgb| LyricsColour::Custom { rgb }),
+            _ => None,
+        },
     }
 }
 
@@ -421,6 +552,26 @@ impl WebSettings {
             self.downloads.name_template = jf_plugin_model::filenames::DEFAULT_TEMPLATE.to_owned();
         }
         self.mini_player = self.mini_player.normalized();
+        self.lyrics_in_range()
+    }
+
+    /// The lyrics' settings as the core keeps them: the size on a step within
+    /// its range, a font that can be one, a colour of 24 bits.
+    pub(crate) fn lyrics_in_range(mut self) -> Self {
+        self.lyrics_scale = if self.lyrics_scale.is_finite() {
+            let steps = (self.lyrics_scale / LYRICS_SCALE_STEP).round();
+            ((steps * LYRICS_SCALE_STEP * 100.0).round() / 100.0).clamp(LYRICS_SCALE_MIN, LYRICS_SCALE_MAX)
+        } else {
+            1.0
+        };
+        self.lyrics_font = self
+            .lyrics_font
+            .as_deref()
+            .and_then(jf_plugin_model::schema::font_name)
+            .map(str::to_owned);
+        if let Some(LyricsColour::Custom { rgb }) = &mut self.lyrics_colour {
+            *rgb &= 0x00FF_FFFF;
+        }
         self
     }
 }
