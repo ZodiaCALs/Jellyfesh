@@ -268,10 +268,15 @@ fn refused(base: &str, failure: Failure, with_key: bool) -> String {
     }
 }
 
-/// "The server cannot be reached" in words.
+/// "The server cannot be reached" in words, and that the address may be why: typed without its
+/// beginning it counts as https outside the home.
 pub fn unreachable(base: &str, error: &PluginError) -> String {
     match error {
-        PluginError::Network(detail) => format!("Cannot reach the server at {base}: {detail}"),
+        PluginError::Network(why) if base.starts_with("https://") && http::may_lack_https(why) => format!(
+            "Cannot reach the server at {base}: {why}. If your server has no https, write http:// before its \
+             address."
+        ),
+        PluginError::Network(why) => format!("Cannot reach the server at {base}: {why}"),
         other => crate::api_text(other),
     }
 }

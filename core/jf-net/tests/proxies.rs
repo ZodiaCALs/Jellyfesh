@@ -67,6 +67,24 @@ fn body(proxies: &Proxies, url: &str) -> Result<String, String> {
         .map(|mut r| r.body_mut().read_to_string().unwrap())
 }
 
+/// A server of one's own that has no https, asked with it: it answers, in the open.
+#[test]
+fn a_server_without_https_is_told() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    std::thread::spawn(move || {
+        for mut stream in listener.incoming().flatten() {
+            let mut hello = [0u8; 512];
+            let _ = stream.read(&mut hello);
+            let _ = stream.write_all(b"HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n");
+        }
+    });
+    assert_eq!(
+        body(&Proxies::new(), &format!("https://{address}/")),
+        Err("127.0.0.1 answers without encryption, so https does not work there".into())
+    );
+}
+
 #[test]
 fn a_name_goes_to_the_proxy_as_it_is() {
     let (music, _) = server(ok);

@@ -32,7 +32,7 @@ Pro features of Jellyfesh:
 * the Pro features we add in later versions, at no extra cost.
 
 Pro does not include any online service from us, apart from the check of
-your code (section 5). AI Lyrics in its online mode uses your own account
+your code or your account (section 5). AI Lyrics in its online mode uses your own account
 and API key with the provider you choose, and that provider may charge you
 for it. Pro does not include subscriptions to
 music services.
@@ -78,6 +78,14 @@ deleted.
   up to its device limit if it has one. Do not share, publish or sell it.
 * Keep it safe. If you lose it, write to us with your order number and we
   will send it to you again.
+* **With an account.** From v0.2.0, and while we run the Jellyfesh Pro
+  server, you can make a Jellyfesh Pro account with a name and a password
+  and join your code to it (Settings › Extensions › Jellyfesh Pro › **Sign
+  In…**). You then sign in with the name and the password on your other
+  devices. The account is yours alone, as the code is: a code can be joined
+  to one account, its device limit and expiry date hold for the account's
+  devices as well, and what these terms say of a code holds for an account
+  that has Pro from it. You do not need an account: a code works by itself.
 * **Its limits.** A code may work on a limited number of devices at once
   (its device limit) and may work until a date (its expiry date). If yours
   has either, the offer says so before you buy, and the email with your
@@ -87,16 +95,17 @@ deleted.
   checks turned on, each time the app opens. Versions that use the
   Jellyfesh Pro server sign your device in with it; other versions check a
   public list of valid codes that we publish on GitHub (the
-  [Privacy Policy](PRIVACY.md) says what each sends and keeps). There is no
-  account. Entering a code needs an internet connection. If a later check
+  [Privacy Policy](PRIVACY.md) says what each sends and keeps). Entering a
+  code and signing in need an internet connection. If a later check
   cannot reach us, Pro stays on for 14 days from the last successful check,
   never past the code's expiry date, and then pauses until a check
   succeeds.
 * **Devices.** While your code is signed in on as many devices as its
   device limit allows, Jellyfesh refuses it on another device. **Remove
-  Code** (Settings › Extensions › Jellyfesh Pro) on a device you no longer
-  use frees its place; if you can't (the device is lost or broken), write
-  to us and we will sign it out. A device that hasn't checked for 90 days
+  Code** or **Sign Out** (Settings › Extensions › Jellyfesh Pro) on a device
+  you no longer use frees its place. With an account you can also sign out
+  another device from its list; with a code alone, if the device is lost or
+  broken, write to us and we will sign it out. A device that hasn't checked for 90 days
   while launch checks are on is signed out by itself, and entering the code
   again signs it back in if there is room. Only versions that use the
   Jellyfesh Pro server count devices.
