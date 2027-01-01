@@ -128,7 +128,7 @@
           />
           {@render problem('password')}
           <div class="buttons">
-            <button type="submit" class="pill small" disabled={current === '' || next === '' || task === 'ChangingPassword'}>{t('Change Password')}</button>
+            <button type="submit" class="pill small quiet" disabled={current === '' || next === '' || task === 'ChangingPassword'}>{t('Change Password')}</button>
             <button type="button" class="pill small quiet" onclick={close}>{t('Cancel')}</button>
           </div>
         </form>

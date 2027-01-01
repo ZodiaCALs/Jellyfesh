@@ -183,7 +183,7 @@
             <p>{accountErrorText('Limit', t, { devices: devices.length })}</p>
             <AccountDevices {devices} label={t('Devices')}>
               {#snippet action(device)}
-                <button type="button" class="pill small" disabled={busy} onclick={() => void send(device.id)}
+                <button type="button" class="pill small quiet" disabled={busy} onclick={() => void send(device.id)}
                   >{going === device.id ? t('Signing In…') : t('Sign Out and Sign In Here')}</button
                 >
               {/snippet}
@@ -199,6 +199,9 @@
     </p>
     {#if said && !(form === 'devices' && error === 'Limit')}<p class="error" id="account-error" role="alert">{said}</p>{/if}
     <div class="sheet-actions">
+      {#if form !== 'signIn'}
+        <button type="button" class="pill quiet back" disabled={busy} onclick={() => turn('signIn')}>{t('Back')}</button>
+      {/if}
       <button type="button" class="pill quiet" onclick={onclose}>{t('Cancel')}</button>
       {#if form === 'signIn'}
         <button type="submit" class="pill primary" disabled={busy || !ready}>{busy ? t('Signing In…') : t('Sign In')}</button>
@@ -206,16 +209,14 @@
         <button type="submit" class="pill primary" disabled={busy || !ready}>{busy ? t('Making the Account…') : t('Make an Account')}</button>
       {/if}
     </div>
-    <div class="others">
-      {#if form === 'signIn'}
+    {#if form === 'signIn'}
+      <div class="others">
         {#if pro.snapshot.sign_up !== 'Closed'}
           <button type="button" class="pill small quiet" disabled={busy} onclick={() => turn('make')}>{t('Make an Account…')}</button>
         {/if}
         <button type="button" class="pill small quiet" disabled={busy} onclick={enterCode}>{t('Enter Code Instead…')}</button>
-      {:else}
-        <button type="button" class="pill small quiet" disabled={busy} onclick={() => turn('signIn')}>{t('Back')}</button>
-      {/if}
-    </div>
+      </div>
+    {/if}
   </form>
 </Sheet>
 
@@ -241,6 +242,9 @@
   .error {
     margin-top: var(--jf-space-s4);
     color: var(--jf-danger);
+  }
+  .back {
+    margin-inline-end: auto;
   }
   .others {
     display: flex;

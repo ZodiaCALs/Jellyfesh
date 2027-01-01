@@ -44,7 +44,7 @@
     {#if signedIn && account?.temporary_password}
       <div class="actions own">
         <p class="expiry">{t('Your password was made for you. Choose your own.')}</p>
-        <button class="pill small" onclick={() => (pro.yourAccount = 'password')}>{t('Change Password…')}</button>
+        <button class="pill small quiet" onclick={() => (pro.yourAccount = 'password')}>{t('Change Password…')}</button>
       </div>
     {/if}
     {#if beside}<p class="expiry">{beside}</p>{/if}
