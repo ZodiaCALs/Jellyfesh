@@ -9,6 +9,8 @@ enum WelcomeInfo {
     enum ProLine: Equatable {
         /// "Pro features are free in this preview build."
         case preview
+        /// "Unlock it with an account or a code: Settings › Extensions › Jellyfesh Pro." (ADR-0057)
+        case account
         /// "Unlock it with a code: Settings › Extensions › Jellyfesh Pro › Enter Code…"
         case code
         /// "Buy it in Settings › Extensions › Jellyfesh Pro."
@@ -23,19 +25,19 @@ enum WelcomeInfo {
         !seen && !automated
     }
 
-    /// How Pro is unlocked: free in a Pro Preview build; else a code where the build takes codes,
-    /// and the store where it sells Pro (the direct download says the app stores' copies sell it
+    /// How Pro is unlocked: free in a Pro Preview build; else an account or a code where the build has
+    /// them, and the store where it sells Pro (the direct download says the app stores' copies sell it
     /// there instead).
-    static func proLines(preview: Bool, codes: Bool, sellsInStore: Bool) -> [ProLine] {
+    static func proLines(preview: Bool, codes: Bool, accounts: Bool = false, sellsInStore: Bool) -> [ProLine] {
         if preview { return [.preview] }
         var lines: [ProLine] = []
-        if codes { lines.append(.code) }
+        if accounts { lines.append(.account) } else if codes { lines.append(.code) }
         lines.append(sellsInStore ? .store : .storeCopies)
         return lines
     }
 
     static func proLines(_ pro: ProState) -> [ProLine] {
-        proLines(preview: pro.preview, codes: pro.codes, sellsInStore: !pro.stores.isEmpty)
+        proLines(preview: pro.preview, codes: pro.codes, accounts: pro.accounts, sellsInStore: !pro.stores.isEmpty)
     }
 
     /// The privacy part's sentence about a Jellyfesh Pro code.
@@ -43,8 +45,8 @@ enum WelcomeInfo {
         /// "A Pro code is checked against a public list on GitHub. The check sends no code and nothing
         /// that identifies you; …"
         case list
-        /// "If you enter a Jellyfesh Pro code, this device signs in with the Jellyfesh Pro server, …":
-        /// builds made with a Pro server (ADR-0043 §8).
+        /// "If you sign in to Jellyfesh Pro or enter a code, the Jellyfesh Pro server keeps …": builds made
+        /// with a Pro server (ADR-0043 §8).
         case server
     }
 

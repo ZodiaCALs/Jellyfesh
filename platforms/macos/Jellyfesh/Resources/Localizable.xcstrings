@@ -1081,6 +1081,28 @@
         }
       }
     },
+    "3 to 64 letters, numbers and . _ - @ +, without spaces.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3〜64 文字。文字、数字、. _ - @ + が使えます。スペースは使えません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3 至 64 个字母、文字、数字或 . _ - @ +，不含空格。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3 至 64 個字母、文字、數字或 . _ - @ +，不含空格。"
+          }
+        }
+      }
+    },
     "A Pro code is checked against a public list on GitHub. The check sends no code and nothing that identifies you; without a code, nothing is downloaded. If the code signs devices in, Jellyfesh asks you first.": {
       "localizations": {
         "ja": {
@@ -1565,6 +1587,28 @@
         }
       }
     },
+    "Account Name": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アカウント名"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "账号名"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "帳號名稱"
+          }
+        }
+      }
+    },
     "Accounts": {
       "localizations": {
         "ja": {
@@ -1583,6 +1627,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "帳號"
+          }
+        }
+      }
+    },
+    "Accounts aren’t set up yet. Enter a code instead.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アカウントはまだ用意されていません。代わりにコードを入力してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "账号功能尚未设置。请改为输入激活码。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "帳號功能尚未設定。請改為輸入啟用碼。"
           }
         }
       }
@@ -1759,6 +1825,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "加入音樂資料夾…"
+          }
+        }
+      }
+    },
+    "Add a Code…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コードを追加…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加激活码…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加入啟用碼…"
           }
         }
       }
@@ -2787,6 +2875,28 @@
         }
       }
     },
+    "At least 8 characters.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "8 文字以上。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "至少 8 个字符。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "至少 8 個字元。"
+          }
+        }
+      }
+    },
     "Audio": {
       "localizations": {
         "ja": {
@@ -3315,6 +3425,50 @@
         }
       }
     },
+    "Change Password": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "パスワードを変更"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更改密码"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更改密碼"
+          }
+        }
+      }
+    },
+    "Change Password…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "パスワードを変更…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更改密码…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更改密碼…"
+          }
+        }
+      }
+    },
     "Changes the shortcut key.": {
       "localizations": {
         "ja": {
@@ -3421,6 +3575,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "自動檢查更新"
+          }
+        }
+      }
+    },
+    "Checking your account…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アカウントを確認しています…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在检查你的账号…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在檢查你的帳號…"
           }
         }
       }
@@ -3773,6 +3949,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "代碼 %@"
+          }
+        }
+      }
+    },
+    "Code (Optional)": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コード（省略可）"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "激活码（可选）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "啟用碼（選填）"
           }
         }
       }
@@ -4239,6 +4437,94 @@
         }
       }
     },
+    "Couldn’t check your account; Pro stays on until %@.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アカウントを確認できませんでした。Pro は %@ までオンのままです。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法检查你的账号；Pro 将保持开启至 %@。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法檢查你的帳號；Pro 將保持開啟至 %@。"
+          }
+        }
+      }
+    },
+    "Couldn’t sign in: connect to the internet and try again.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サインインできませんでした。インターネットに接続して、もう一度お試しください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法登录：请连接互联网后再试。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法登入：請連上網際網路後再試。"
+          }
+        }
+      }
+    },
+    "Couldn’t sign in: the Jellyfesh Pro server didn’t answer. Try again later.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サインインできませんでした。Jellyfesh Pro サーバーが応答しませんでした。後でもう一度お試しください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法登录：Jellyfesh Pro 服务器没有响应。请稍后再试。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法登入：Jellyfesh Pro 伺服器沒有回應。請稍後再試。"
+          }
+        }
+      }
+    },
+    "Couldn’t sign in: the server’s answer couldn’t be verified. Update Jellyfesh, then try again.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サインインできませんでした。サーバーの応答を検証できませんでした。Jellyfesh をアップデートしてから、もう一度お試しください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法登录：无法验证服务器的响应。请更新 Jellyfesh，然后再试一次。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法登入：無法驗證伺服器的回應。請更新 Jellyfesh，然後再試一次。"
+          }
+        }
+      }
+    },
     "Country": {
       "localizations": {
         "ja": {
@@ -4345,6 +4631,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "淡入淡出"
+          }
+        }
+      }
+    },
+    "Current Password": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "現在のパスワード"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前密码"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目前的密碼"
           }
         }
       }
@@ -4547,6 +4855,50 @@
         }
       }
     },
+    "Delete Account": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アカウントを削除"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除账号"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刪除帳號"
+          }
+        }
+      }
+    },
+    "Delete Account…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アカウントを削除…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除账号…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刪除帳號…"
+          }
+        }
+      }
+    },
     "Delete Made Lyrics": {
       "localizations": {
         "ja": {
@@ -4653,6 +5005,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "刪除 %@ 模型？"
+          }
+        }
+      }
+    },
+    "Delete the Account “%@”?": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アカウント「%@」を削除しますか？"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要删除账号“%@”吗？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要刪除帳號「%@」嗎？"
           }
         }
       }
@@ -4851,6 +5225,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "裝置"
+          }
+        }
+      }
+    },
+    "Devices (%lld of %lld)": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "デバイス（%2$lld 台中 %1$lld 台）"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设备（%lld/%lld）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "裝置（%lld/%lld）"
           }
         }
       }
@@ -5511,6 +5907,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "輸入啟用碼"
+          }
+        }
+      }
+    },
+    "Enter Code Instead…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "代わりにコードを入力…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "改为输入激活码…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "改為輸入啟用碼…"
           }
         }
       }
@@ -6765,6 +7183,28 @@
         }
       }
     },
+    "Hide Password": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "パスワードを隠す"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隐藏密码"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隱藏密碼"
+          }
+        }
+      }
+    },
     "Hide at the Screen’s Edge": {
       "localizations": {
         "ja": {
@@ -7073,24 +7513,24 @@
         }
       }
     },
-    "If you enter a Jellyfesh Pro code, this device signs in with the Jellyfesh Pro server, which keeps its details and your IP address to enforce the code’s device limit. Without a code, nothing is downloaded.": {
+    "If you sign in to Jellyfesh Pro or enter a code, the Jellyfesh Pro server keeps this device’s details and your IP address to enforce the device limit. Without either, nothing is sent to it.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Jellyfesh Pro のコードを入力すると、このデバイスは Jellyfesh Pro サーバーにサインインし、サーバーはコードのデバイス上限を守るため、デバイスの情報と IP アドレスを保存します。コードがなければ、何もダウンロードされません。"
+            "value": "Jellyfesh Pro にサインインするかコードを入力すると、デバイスの上限を守るため、Jellyfesh Pro サーバーがこのデバイスの情報と IP アドレスを保存します。どちらもしなければ、何も送信されません。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "如果你输入 Jellyfesh Pro 激活码，此设备会登录 Jellyfesh Pro 服务器，服务器会保存设备信息和你的 IP 地址，以执行激活码的设备上限。没有激活码时，不会下载任何内容。"
+            "value": "如果你登录 Jellyfesh Pro 或输入激活码，Jellyfesh Pro 服务器会保存此设备的信息和你的 IP 地址，以执行设备上限。若都不使用，则不会向它发送任何内容。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "如果你輸入 Jellyfesh Pro 啟用碼，此裝置會登入 Jellyfesh Pro 伺服器，伺服器會儲存裝置資訊和你的 IP 位址，以執行啟用碼的裝置上限。沒有啟用碼時，不會下載任何內容。"
+            "value": "如果你登入 Jellyfesh Pro 或輸入啟用碼，Jellyfesh Pro 伺服器會儲存此裝置的資訊和你的 IP 位址，以執行裝置上限。若都不使用，則不會向它傳送任何內容。"
           }
         }
       }
@@ -7403,6 +7843,28 @@
         }
       }
     },
+    "Its name, devices and history are deleted from the Jellyfesh Pro server, and its Pro ends. This can’t be undone.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アカウント名、デバイス、履歴が Jellyfesh Pro サーバーから削除され、Pro も終了します。この操作は取り消せません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "它的名称、设备和历史记录会从 Jellyfesh Pro 服务器上删除，Pro 也随之结束。此操作无法撤销。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "它的名稱、裝置和歷史記錄會從 Jellyfesh Pro 伺服器上刪除，Pro 也隨之結束。此操作無法還原。"
+          }
+        }
+      }
+    },
     "Its own Discover page": {
       "localizations": {
         "ja": {
@@ -7531,6 +7993,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Jellyfesh %@ 已推出"
+          }
+        }
+      }
+    },
+    "Jellyfesh %@ · last used %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jellyfesh %@ · 最後の使用：%@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jellyfesh %@ · 上次使用：%@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jellyfesh %@ · 上次使用：%@"
           }
         }
       }
@@ -9031,6 +9515,72 @@
         }
       }
     },
+    "Make an Account": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アカウントを作成"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "创建账号"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "建立帳號"
+          }
+        }
+      }
+    },
+    "Make an Account…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アカウントを作成…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "创建账号…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "建立帳號…"
+          }
+        }
+      }
+    },
+    "Making the Account…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アカウントを作成しています…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在创建账号…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在建立帳號…"
+          }
+        }
+      }
+    },
     "Managing Plugins": {
       "localizations": {
         "ja": {
@@ -9603,6 +10153,28 @@
         }
       }
     },
+    "New Password": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新しいパスワード"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新密码"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新密碼"
+          }
+        }
+      }
+    },
     "New Playlist": {
       "localizations": {
         "ja": {
@@ -9643,6 +10215,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "新增播放清單…"
+          }
+        }
+      }
+    },
+    "New accounts are made by the seller. Ask them for one.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新しいアカウントは販売者が作成します。販売者にお問い合わせください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新账号由卖家创建。请向卖家索取。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新帳號由賣家建立。請向賣家索取。"
           }
         }
       }
@@ -9977,24 +10571,46 @@
         }
       }
     },
-    "No account, no analytics, no tracking: your library, settings and sign-ins stay on this device.": {
+    "No account needed, no analytics, no tracking: your library, settings and sign-ins stay on this device.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "アカウントも、解析も、トラッキングもありません。ライブラリ、設定、サインイン情報はこのデバイスに保存されます。"
+            "value": "アカウントは不要で、解析もトラッキングもありません。ライブラリ、設定、サインイン情報はこのデバイスに保存されます。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无需账号，没有统计分析，也没有追踪：你的资料库、设置和登录信息都保存在此设备上。"
+            "value": "不需要账号，没有统计分析，也没有追踪：你的资料库、设置和登录信息都保存在此设备上。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "無需帳號，沒有統計分析，也沒有追蹤：你的資料庫、設定和登入資訊都儲存在此裝置上。"
+            "value": "不需要帳號，沒有統計分析，也沒有追蹤：你的資料庫、設定和登入資訊都儲存在此裝置上。"
+          }
+        }
+      }
+    },
+    "No new accounts can be made right now. Try again later, or enter a code.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "現在、新しいアカウントを作成できません。後でもう一度試すか、コードを入力してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目前无法创建新账号。请稍后再试，或输入激活码。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目前無法建立新帳號。請稍後再試，或輸入啟用碼。"
           }
         }
       }
@@ -11825,6 +12441,28 @@
         }
       }
     },
+    "Pro features stop on this device until you sign in again. Your music stays.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "もう一度サインインするまで、このデバイスでは Pro の機能が使えなくなります。音楽はそのまま残ります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在你重新登录之前，Pro 功能在此设备上将停止。你的音乐会保留。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在你重新登入之前，Pro 功能在此裝置上將停止。你的音樂會保留。"
+          }
+        }
+      }
+    },
     "Pro features stop until you enter a code or buy Jellyfesh Pro.": {
       "localizations": {
         "ja": {
@@ -11957,6 +12595,28 @@
         }
       }
     },
+    "Pro is paused: connect to the internet so Jellyfesh can check your account.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro は一時停止中です。Jellyfesh がアカウントを確認できるよう、インターネットに接続してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro 已暂停：请连接互联网，以便 Jellyfesh 检查你的账号。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro 已暫停：請連上網際網路，以便 Jellyfesh 檢查你的帳號。"
+          }
+        }
+      }
+    },
     "Pro is paused: connect to the internet so Jellyfesh can check your code.": {
       "localizations": {
         "ja": {
@@ -12001,6 +12661,28 @@
         }
       }
     },
+    "Pro is paused: the Jellyfesh Pro server didn’t answer. Try again later.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro は一時停止中です。Jellyfesh Pro サーバーが応答しませんでした。後でもう一度お試しください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro 已暂停：Jellyfesh Pro 服务器没有响应。请稍后再试。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro 已暫停：Jellyfesh Pro 伺服器沒有回應。請稍後再試。"
+          }
+        }
+      }
+    },
     "Pro is paused: the code list couldn't be verified. Update Jellyfesh, then try again.": {
       "localizations": {
         "ja": {
@@ -12019,6 +12701,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pro 已暫停：無法驗證啟用碼清單。請更新 Jellyfesh，然後再試一次。"
+          }
+        }
+      }
+    },
+    "Pro is paused: the server’s answer couldn’t be verified. Update Jellyfesh, then try again.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro は一時停止中です。サーバーの応答を検証できませんでした。Jellyfesh をアップデートしてから、もう一度お試しください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro 已暂停：无法验证服务器的响应。请更新 Jellyfesh，然后再试一次。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro 已暫停：無法驗證伺服器的回應。請更新 Jellyfesh，然後再試一次。"
+          }
+        }
+      }
+    },
+    "Pro of this account works until %@.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このアカウントの Pro は %@ まで使えます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此账号的 Pro 可使用至 %@。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此帳號的 Pro 可使用至 %@。"
           }
         }
       }
@@ -14009,6 +14735,28 @@
         }
       }
     },
+    "Show Password": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "パスワードを表示"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示密码"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "顯示密碼"
+          }
+        }
+      }
+    },
     "Show Romanization": {
       "localizations": {
         "ja": {
@@ -14287,6 +15035,28 @@
         }
       }
     },
+    "Sign In to Jellyfesh Pro": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jellyfesh Pro にサインイン"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登录 Jellyfesh Pro"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登入 Jellyfesh Pro"
+          }
+        }
+      }
+    },
     "Sign In with QR Code": {
       "localizations": {
         "ja": {
@@ -14305,6 +15075,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "掃描 QR 碼登入"
+          }
+        }
+      }
+    },
+    "Sign In…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サインイン…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登录…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登入…"
           }
         }
       }
@@ -14331,6 +15123,94 @@
         }
       }
     },
+    "Sign Out All Others": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ほかのデバイスをすべてサインアウト"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将其他设备全部退出登录"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "將其他裝置全部登出"
+          }
+        }
+      }
+    },
+    "Sign Out and Sign In Here": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サインアウトしてここでサインイン"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "退出该设备并在此登录"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登出該裝置並在此登入"
+          }
+        }
+      }
+    },
+    "Sign Out of “%@”?": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」からサインアウトしますか？"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要从“%@”退出登录吗？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要從「%@」登出嗎？"
+          }
+        }
+      }
+    },
+    "Sign Out…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サインアウト…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "退出登录…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登出…"
+          }
+        }
+      }
+    },
     "Sign in this device by %@ to keep Pro on.": {
       "localizations": {
         "ja": {
@@ -14349,6 +15229,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "請在 %@ 前在此裝置上登入，以保持 Pro 開啟。"
+          }
+        }
+      }
+    },
+    "Sign in with the account you were given, or make one of your own.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "受け取ったアカウントでサインインするか、自分のアカウントを作成します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用你拿到的账号登录，或创建自己的账号。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用你拿到的帳號登入，或建立自己的帳號。"
           }
         }
       }
@@ -14397,6 +15299,50 @@
         }
       }
     },
+    "Signed in as %@ · Pro is on · checked %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ としてサインイン中 · Pro はオン · %@ に確認済み"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已登录为 %@ · Pro 已开启 · %@ 已检查"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已登入為 %@ · Pro 已開啟 · %@ 已檢查"
+          }
+        }
+      }
+    },
+    "Signed in as %@ · Pro is on · checked today": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ としてサインイン中 · Pro はオン · 今日確認済み"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已登录为 %@ · Pro 已开启 · 今天已检查"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已登入為 %@ · Pro 已開啟 · 今天已檢查"
+          }
+        }
+      }
+    },
     "Signed in as %@.": {
       "localizations": {
         "ja": {
@@ -14419,6 +15365,50 @@
         }
       }
     },
+    "Signed in as %@. Pro of this account ended on %@.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ としてサインイン中です。このアカウントの Pro は %@ に終了しました。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已登录为 %@。此账号的 Pro 已于 %@ 结束。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已登入為 %@。此帳號的 Pro 已於 %@ 結束。"
+          }
+        }
+      }
+    },
+    "Signed in as %@. This account has no Pro yet.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ としてサインイン中です。このアカウントには、まだ Pro がありません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已登录为 %@。此账号还没有 Pro。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已登入為 %@。此帳號還沒有 Pro。"
+          }
+        }
+      }
+    },
     "Signing In…": {
       "localizations": {
         "ja": {
@@ -14437,6 +15427,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在登入…"
+          }
+        }
+      }
+    },
+    "Signing in tells the Jellyfesh Pro server this device’s system and model and the Jellyfesh version. The server sees the IP address and the place it suggests, and keeps them with the times of the first sign-in and the last check. Your password stays on this device: only a key made from it is sent. Nothing about your music is sent.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サインインすると、このデバイスのシステムとモデル、Jellyfesh のバージョンが Jellyfesh Pro サーバーに送られます。サーバーは IP アドレスとそこから推定される場所を受け取り、最初のサインインと最後の確認の日時とともに保存します。パスワードはこのデバイスから出ません。送られるのは、パスワードから作った鍵だけです。音楽に関する情報は送られません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登录时，Jellyfesh Pro 服务器会收到此设备的系统和型号以及 Jellyfesh 版本。服务器能看到 IP 地址及其对应的大致位置，并连同首次登录和最后一次检查的时间一起保存。你的密码不会离开此设备：只会发送由它生成的密钥。不会发送任何关于你的音乐的信息。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登入時，Jellyfesh Pro 伺服器會收到此裝置的系統和型號以及 Jellyfesh 版本。伺服器能看到 IP 位址及其對應的大概位置，並連同首次登入和最後一次檢查的時間一起儲存。你的密碼不會離開此裝置：只會傳送由它產生的金鑰。不會傳送任何關於你的音樂的資訊。"
           }
         }
       }
@@ -15739,6 +16751,28 @@
         }
       }
     },
+    "That name or password isn’t right.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アカウント名またはパスワードが正しくありません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "账号名或密码不正确。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "帳號名稱或密碼不正確。"
+          }
+        }
+      }
+    },
     "The App Store couldn't confirm this purchase.": {
       "localizations": {
         "ja": {
@@ -16113,6 +17147,28 @@
         }
       }
     },
+    "This Device": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このデバイス"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此设备"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此裝置"
+          }
+        }
+      }
+    },
     "This Mac": {
       "localizations": {
         "ja": {
@@ -16179,6 +17235,50 @@
         }
       }
     },
+    "This account can’t sign in now. Ask the seller.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このアカウントは現在サインインできません。販売者にお問い合わせください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此账号现在无法登录。请询问卖家。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此帳號現在無法登入。請詢問賣家。"
+          }
+        }
+      }
+    },
+    "This account is signed in on as many devices as it allows (%lld). Choose one to sign out:": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このアカウントは、上限の %lld 台のデバイスでサインインしています。サインアウトするデバイスを選んでください："
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此账号登录的设备已达上限（%lld 台）。请选择要退出登录的设备："
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此帳號登入的裝置已達上限（%lld 台）。請選擇要登出的裝置："
+          }
+        }
+      }
+    },
     "This build of the player cannot install, sign in to or browse sources yet. They arrive in an update.": {
       "localizations": {
         "ja": {
@@ -16197,6 +17297,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "此版本的播放器還不能安裝、登入或瀏覽來源，將在後續更新中提供。"
+          }
+        }
+      }
+    },
+    "This code belongs to another account. Sign in to that one.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このコードは別のアカウントのものです。そのアカウントでサインインしてください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此激活码属于另一个账号。请登录那个账号。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此啟用碼屬於另一個帳號。請登入那個帳號。"
+          }
+        }
+      }
+    },
+    "This code can’t be used for an account. Check it, or ask the seller.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このコードはアカウントに使えません。コードを確認するか、販売者にお問い合わせください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此激活码不能用于账号。请检查激活码，或询问卖家。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此啟用碼不能用於帳號。請檢查啟用碼，或詢問賣家。"
           }
         }
       }
@@ -16333,6 +17477,28 @@
         }
       }
     },
+    "This device was signed out of %@, so Pro is off. Sign in again to use it here.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このデバイスは %@ からサインアウトされたため、Pro はオフです。ここで使うには、もう一度サインインしてください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此设备已从 %@ 退出登录，因此 Pro 已关闭。请重新登录以在此使用。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此裝置已從 %@ 登出，因此 Pro 已關閉。請重新登入以在此使用。"
+          }
+        }
+      }
+    },
     "This device was signed out of this code, so Pro is off. Enter the code again to sign it back in.": {
       "localizations": {
         "ja": {
@@ -16351,6 +17517,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "此裝置已從此啟用碼登出，因此 Pro 已關閉。再次輸入啟用碼即可重新登入。"
+          }
+        }
+      }
+    },
+    "This name can’t be used. Use 3 to 64 letters, numbers and . _ - @ +, without spaces.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この名前は使えません。文字、数字、. _ - @ + を使い、スペースなしで 3〜64 文字にしてください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不能使用这个名称。请使用 3 至 64 个字母、文字、数字或 . _ - @ +，不含空格。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不能使用這個名稱。請使用 3 至 64 個字母、文字、數字或 . _ - @ +，不含空格。"
+          }
+        }
+      }
+    },
+    "This name is taken. Choose another, or sign in if it is yours.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この名前はすでに使われています。別の名前を選ぶか、自分のものならサインインしてください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个名称已被使用。请换一个，如果是你的账号，请直接登录。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這個名稱已被使用。請換一個，如果是你的帳號，請直接登入。"
           }
         }
       }
@@ -16509,6 +17719,28 @@
         }
       }
     },
+    "To make an account, enter your Jellyfesh Pro code.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アカウントを作成するには、Jellyfesh Pro のコードを入力してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要创建账号，请输入你的 Jellyfesh Pro 激活码。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要建立帳號，請輸入你的 Jellyfesh Pro 啟用碼。"
+          }
+        }
+      }
+    },
     "To remove one, choose Uninstall… under it in Settings.": {
       "localizations": {
         "ja": {
@@ -16527,6 +17759,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "要移除外掛，請在「設定」中該外掛下方選擇「解除安裝…」。"
+          }
+        }
+      }
+    },
+    "Too many tries. Try again in %lld minutes.": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Too many tries. Try again in a minute."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Too many tries. Try again in %lld minutes."
+                }
+              }
+            }
+          }
+        },
+        "ja": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "試行回数が多すぎます。%lld 分後にもう一度お試しください。"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "尝试次数过多。请在 %lld 分钟后再试。"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hant": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "嘗試次數過多。請在 %lld 分鐘後再試。"
+                }
+              }
+            }
           }
         }
       }
@@ -17147,6 +18437,28 @@
         }
       }
     },
+    "Unlock it with an account or a code: Settings › Extensions › Jellyfesh Pro.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アカウントまたはコードで有効にできます：設定 › 拡張機能 › Jellyfesh Pro。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可使用账号或激活码解锁：设置 › 扩展 › Jellyfesh Pro。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可使用帳號或啟用碼解鎖：設定 › 延伸功能 › Jellyfesh Pro。"
+          }
+        }
+      }
+    },
     "Unmute": {
       "localizations": {
         "ja": {
@@ -17385,6 +18697,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "下次也使用這些設定"
+          }
+        }
+      }
+    },
+    "Use at least 8 characters for the password.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "パスワードは 8 文字以上にしてください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "密码至少需要 8 个字符。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "密碼至少需要 8 個字元。"
           }
         }
       }
@@ -18145,6 +19479,28 @@
         }
       }
     },
+    "Without a code, Pro turns on when the seller gives it to your account.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コードがない場合、Pro は販売者がアカウントに付けたときにオンになります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有激活码时，Pro 会在卖家为你的账号开通后开启。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "沒有啟用碼時，Pro 會在賣家為你的帳號開通後開啟。"
+          }
+        }
+      }
+    },
     "Without the title, songs may get the same name.": {
       "localizations": {
         "ja": {
@@ -18431,6 +19787,50 @@
         }
       }
     },
+    "Your Account": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アカウント"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的账号"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的帳號"
+          }
+        }
+      }
+    },
+    "Your Account…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アカウント…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的账号…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的帳號…"
+          }
+        }
+      }
+    },
     "Your Apple Music subscription, on this Mac": {
       "localizations": {
         "ja": {
@@ -18449,6 +19849,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "你在這台 Mac 上的 Apple Music 訂閱"
+          }
+        }
+      }
+    },
+    "Your Jellyfesh Pro code belongs to the account from then on. Its devices go on as before.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jellyfesh Pro のコードは、以後このアカウントのものになります。コードを使っているデバイスは、そのまま使えます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的 Jellyfesh Pro 激活码此后归此账号所有。已在使用它的设备照常使用。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的 Jellyfesh Pro 啟用碼此後歸此帳號所有。已在使用它的裝置照常使用。"
           }
         }
       }
@@ -18713,6 +20135,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "你喜歡的歌曲"
+          }
+        }
+      }
+    },
+    "Your password is changed.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "パスワードを変更しました。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "密码已更改。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "密碼已更改。"
+          }
+        }
+      }
+    },
+    "Your password was made for you. Choose your own.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このパスワードは用意されたものです。自分のパスワードに変えてください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的密码是别人为你创建的。请改成自己的密码。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的密碼是別人為你建立的。請改成自己的密碼。"
           }
         }
       }

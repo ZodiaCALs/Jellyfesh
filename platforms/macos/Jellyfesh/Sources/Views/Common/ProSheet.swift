@@ -1,6 +1,7 @@
 // The Pro sheet (docs/ui.md "AI Lyrics, Customize and Pro"): opened by any Pro action while Pro is
 // inactive. What Pro holds, Buy Jellyfesh Pro – {price} and Restore Purchases where this build sells
-// Pro in the App Store, Enter Code… where codes work, Not Now, and the Licence Agreement and Privacy
+// Pro in the App Store, Sign In… where this build has accounts (ADR-0057; AccountSheets.swift), Enter Code…
+// where codes work, Not Now, and the Licence Agreement and Privacy
 // Policy where the build knows the website. Enter Code asks for the code and shows why the core
 // refused one (ADR-0032). Both windows that offer Pro actions attach them (`proSheet(in:)`), and they
 // show in the window that asked. Sign In This Device (ADR-0054, SignInDeviceSheet) opens like them.
@@ -30,8 +31,8 @@ private struct ProSheetPresenter: ViewModifier {
 }
 
 private extension View {
-    /// Enter Code and Sign In This Device, over the window or over the Pro sheet, whichever is in front. One may
-    /// follow the other, once that has gone.
+    /// The accounts' sheets, Enter Code and Sign In This Device, over the window or over the Pro sheet, whichever is in
+    /// front. One may follow the other, once that has gone.
     func proSteps(shown: Bool) -> some View {
         modifier(ProSteps(shown: shown))
     }
@@ -48,6 +49,16 @@ private struct ProSteps: ViewModifier {
                    onDismiss: { pro.sheetGone() }) {
                 CodeEntrySheet()
                     .sheetGround()
+            }
+            .sheet(item: Binding(get: { shown ? pro.accountSheet : nil }, set: { if $0 == nil { pro.accountSheet = nil } }),
+                   onDismiss: { pro.sheetGone() }) { sheet in
+                Group {
+                    switch sheet {
+                    case .signIn: SignInAccountSheet()
+                    case .yourAccount: YourAccountSheet()
+                    }
+                }
+                .sheetGround()
             }
             // Closed in any way, it was put off; it closes by itself once this Mac is signed in.
             .sheet(isPresented: Binding(get: { shown && pro.signInShown },
@@ -109,6 +120,15 @@ struct ProSheet: View {
                     }
                     .buttonStyle(.pillProminent)
                     .keyboardShortcut(.defaultAction)
+                }
+                if ProText.canSignIn(pro.state) {
+                    // The suggested one, unless this Mac's own code only waits for its sign-in.
+                    let suggested = pro.state.signIn?.needed != true
+                    Button("Sign In…") {
+                        pro.startSignIn()
+                    }
+                    .buttonStyle(PillButtonStyle(prominent: suggested))
+                    .keyboardShortcut(suggested ? .defaultAction : nil)
                 }
                 if pro.state.codes {
                     Button("Enter Code…") {

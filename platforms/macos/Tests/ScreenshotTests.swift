@@ -64,6 +64,7 @@ final class ScreenshotTests: XCTestCase {
             await shootShortcutKeys(folder: folder)
             await shootPluginGuide(folder: folder)
             await shootSignInDevice(folder: folder)
+            await shootAccounts(folder: folder)
             await shootOpening(folder: folder)
             await shootBusySources(folder: folder)
             try finish(folder: folder, media: media)
@@ -165,6 +166,7 @@ final class ScreenshotTests: XCTestCase {
         await shootShortcutKeys(folder: folder)
         await shootPluginGuide(folder: folder)
         await shootSignInDevice(folder: folder)
+        await shootAccounts(folder: folder)
         await shootOpening(folder: folder)
         await shootBusySources(folder: folder)
         try finish(folder: folder, media: media)
@@ -219,6 +221,18 @@ final class ScreenshotTests: XCTestCase {
             model.start()
             await shoot(SignInDeviceShotView(shot: shot).stores(model), as: shot.name, size: nil, dark: shot.dark,
                         folder: folder)
+            model.shutdown()
+        }
+    }
+
+    /// Jellyfesh Pro accounts (AccountPictures.swift).
+    private func shootAccounts(folder: URL) async {
+        for shot in AccountShot.all {
+            let client = FakeCoreClient()
+            client.state.pro = shot.state
+            let model = AppModel(client: client)
+            model.start()
+            await shoot(AccountShotView(shot: shot).stores(model), as: shot.name, size: nil, dark: shot.dark, folder: folder)
             model.shutdown()
         }
     }

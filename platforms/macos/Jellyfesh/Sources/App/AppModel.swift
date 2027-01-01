@@ -427,6 +427,7 @@ final class AppModel {
                 if pro.apply(state) {
                     toasts.show(String(localized: "Jellyfesh Pro is on."), good: true)
                 }
+                if let news = pro.takeAccountNews() { toasts.show(news, good: true) }
             case .update(let state):
                 updates.apply(state)
             case .discover(let answer):

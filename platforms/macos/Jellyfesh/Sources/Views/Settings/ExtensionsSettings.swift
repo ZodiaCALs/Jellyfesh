@@ -63,6 +63,7 @@ private struct ProSection: View {
     @Environment(ProStore.self) private var pro
     @Environment(\.palette) private var palette
     @State private var confirmRemove = false
+    @State private var confirmSignOut = false
 
     private let links = AboutInfo.links(website: AboutInfo.buildWebsite())
 
@@ -77,7 +78,7 @@ private struct ProSection: View {
                     }
                     .disabled(ProText.isChecking(pro.state))
                 }
-                if ProText.hasCode(pro.state) {
+                if ProText.hasCode(pro.state), pro.state.account == nil {
                     Button("Remove Code…") {
                         confirmRemove = true
                     }
@@ -87,6 +88,10 @@ private struct ProSection: View {
         } content: {
             // Between its state and the first line under it.
             Color.clear.frame(height: Tokens.Space.s2)
+            if let account = pro.state.account {
+                SettingsDivider()
+                accountRows(account)
+            }
             if pro.state.signIn != nil {
                 SettingsDivider()
                 HStack(spacing: Tokens.Space.s3) {
@@ -109,7 +114,7 @@ private struct ProSection: View {
                 SettingsDivider()
                 SettingsNote(text: Text(sent))
             }
-            if !pro.isActive && (pro.sellsInAppStore || ProText.canEnterCode(pro.state)) {
+            if !pro.isActive && (pro.sellsInAppStore || ProText.canEnterCode(pro.state) || ProText.canSignIn(pro.state)) {
                 SettingsDivider()
                 VStack(alignment: .leading, spacing: Tokens.Space.s2) {
                     ways
@@ -126,12 +131,64 @@ private struct ProSection: View {
                 .padding(.vertical, Tokens.Space.s3)
             }
         }
+        .confirmationDialog(Text("Sign Out of “\(pro.state.account?.name ?? "")”?"), isPresented: $confirmSignOut,
+                            titleVisibility: .visible) {
+            Button("Sign Out", role: .destructive) {
+                pro.signOut()
+            }
+        } message: {
+            Text("Pro features stop on this device until you sign in again. Your music stays.")
+        }
         .confirmationDialog(Text("Remove the Code?"), isPresented: $confirmRemove, titleVisibility: .visible) {
             Button("Remove Code", role: .destructive) {
                 pro.removeCode()
             }
         } message: {
             Text("Pro features stop until you enter a code or buy Jellyfesh Pro.")
+        }
+    }
+
+    /// The account under its line: when its Pro ends, the password that was made for it, what can be done with it, and a code
+    /// that is kept beside it.
+    @ViewBuilder private func accountRows(_ account: ProAccountInfo) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let end = ProText.accountEnd(account) {
+                SettingsNote(text: Text(end))
+            }
+            if let problem = ProText.accountProblem(account) {
+                SettingsNote(text: Text(problem))
+            }
+            if account.temporaryPassword, account.state != .signedOut {
+                HStack(spacing: Tokens.Space.s3) {
+                    SettingsNote(text: Text("Your password was made for you. Choose your own."))
+                    Button("Change Password…") {
+                        pro.showAccount(in: .main, newPassword: true)
+                    }
+                }
+            }
+            PillRow {
+                if account.state != .signedOut {
+                    Button("Your Account…") {
+                        pro.showAccount(in: .main)
+                    }
+                }
+                Button("Sign Out…") {
+                    confirmSignOut = true
+                }
+            }
+            .padding(.vertical, Tokens.Space.s3)
+        }
+        .buttonStyle(.pillSmall)
+        if let line = ProText.codeLine(pro.state) {
+            SettingsDivider()
+            HStack(spacing: Tokens.Space.s3) {
+                SettingsNote(text: Text(line))
+                Button("Remove Code…") {
+                    confirmRemove = true
+                }
+                .buttonStyle(.pillSmall)
+            }
+            .padding(.vertical, Tokens.Space.s1)
         }
     }
 
@@ -158,11 +215,19 @@ private struct ProSection: View {
                 .disabled(pro.buying)
             }
         }
-        if ProText.canEnterCode(pro.state) {
-            Button("Enter Code…") {
-                pro.startCodeEntry(in: .main)
+        HStack(spacing: Tokens.Space.s2) {
+            if ProText.canSignIn(pro.state) {
+                Button("Sign In…") {
+                    pro.startSignIn(in: .main)
+                }
+                .buttonStyle(.pillSmallProminent)
             }
-            .buttonStyle(.pillSmall)
+            if ProText.canEnterCode(pro.state) {
+                Button("Enter Code…") {
+                    pro.startCodeEntry(in: .main)
+                }
+                .buttonStyle(.pillSmall)
+            }
         }
         if let failure = pro.storeFailure {
             Text(failure)

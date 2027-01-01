@@ -125,6 +125,10 @@ struct ScreenshotScene {
         section("sign-in-this-device-settings-light", .extensions, pro: SignInSample.state()),
         section("sign-in-this-device-settings-dark", .extensions, dark: true, own: true,
                 pro: SignInSample.state(needed: true)),
+        // Signed in to an account with Pro, and to one without that has a code beside it.
+        section("settings-account-light", .extensions, pro: AccountSample.state()),
+        section("settings-account-no-pro-dark", .extensions, dark: true, own: true, pro: AccountSample.withoutPro),
+        section("settings-account-sign-in-light", .extensions, pro: AccountSample.state(nil)),
         // Another language chosen, and the section opened where Restart Now goes back to.
         ScreenshotScene(name: "settings-language-light") { model, _, _ in
             model.language.choose(.japanese)
