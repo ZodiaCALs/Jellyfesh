@@ -88,7 +88,7 @@ test('it is there while the lyrics are, and opens and closes as menus do', async
       await page.evaluate(() => {
         const control = document.activeElement as HTMLInputElement;
         const label = control.labels?.[0];
-        return control.getAttribute('aria-label') ?? (label?.querySelector('.label') ?? label)?.firstChild?.textContent?.trim() ?? control.textContent?.trim();
+        return control.getAttribute('aria-label') ?? (label?.querySelector('.label')?.firstChild ?? label ?? control).textContent?.trim();
       }),
     );
     await page.keyboard.press('Tab');
@@ -191,7 +191,7 @@ test('every change shows on the lyrics at once and is kept; Reset to Defaults ta
   }
   await menu(page).getByRole('switch', { name: 'Word by Word' }).check();
   await menu(page).getByRole('switch', { name: 'Words Rise' }).uncheck();
-  await menu(page).getByText('Centre', { exact: true }).click();
+  await menu(page).getByRole('radio', { name: 'Centre' }).check();
   await expect(pane(page)).toHaveClass(/center/);
   await menu(page).getByRole('switch', { name: 'Gradual Change' }).uncheck();
 

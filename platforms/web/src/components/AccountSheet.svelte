@@ -49,7 +49,7 @@
   /** The field to go on from: the first one that is empty, or the one that was refused. */
   function focus(field?: string) {
     const fields = [...(sheet?.querySelectorAll<HTMLInputElement>('.side:not([inert]) input') ?? [])];
-    (fields.find((input) => input.id === field) ?? fields.find((input) => input.value === '') ?? fields.at(-1))?.focus();
+    (fields.find((input) => field && input.id.endsWith(field)) ?? fields.find((input) => input.value === '') ?? fields.at(-1))?.focus();
   }
   $effect(() => {
     void form;
@@ -65,14 +65,16 @@
     if (pro.snapshot.account_error) pro.forgetAccountError();
   }
 
+  /** The field that says what was refused, by the end of its id: each form has its own, as one goes while the other
+   *  comes. */
   const REFUSED: Partial<Record<AccountError, string>> = {
-    Name: 'account-name',
-    Taken: 'account-name',
-    Password: 'account-password',
-    Wrong: 'account-password',
-    CodeNeeded: 'account-code',
-    CodeInvalid: 'account-code',
-    CodeTaken: 'account-code',
+    Name: 'name',
+    Taken: 'name',
+    Password: 'password',
+    Wrong: 'password',
+    CodeNeeded: 'code',
+    CodeInvalid: 'code',
+    CodeTaken: 'code',
   };
 
   /** Signs in, or makes the account and signs in to it; `insteadOf` signs that device of the account out first. */
@@ -107,10 +109,11 @@
 </script>
 
 {#snippet fields(making: boolean)}
+  {@const own = making ? 'make' : 'account'}
   <div class="labelled">
-    <label for="account-name">{t('Account Name')}</label>
+    <label for="{own}-name">{t('Account Name')}</label>
     <input
-      id="account-name"
+      id="{own}-name"
       name="username"
       class="text-field"
       bind:value={name}
@@ -119,12 +122,12 @@
       autocapitalize="off"
       spellcheck="false"
       aria-invalid={error === 'Name' || error === 'Taken' || undefined}
-      aria-describedby={[making && 'account-name-help', said && 'account-error'].filter(Boolean).join(' ') || undefined}
+      aria-describedby={[making && 'make-name-help', said && 'account-error'].filter(Boolean).join(' ') || undefined}
     />
-    {#if making}<p class="help" id="account-name-help">{t('3 to 64 letters, numbers and . _ - @ +, without spaces.')}</p>{/if}
+    {#if making}<p class="help" id="make-name-help">{t('3 to 64 letters, numbers and . _ - @ +, without spaces.')}</p>{/if}
   </div>
   <PasswordField
-    id="account-password"
+    id="{own}-password"
     label={t('Password')}
     bind:value={password}
     oninput={typed}
@@ -155,9 +158,9 @@
               <p>{t('Your Jellyfesh Pro code belongs to the account from then on. Its devices go on as before.')}</p>
             {:else}
               <div class="labelled">
-                <label for="account-code">{needsCode ? t('Code') : t('Code (Optional)')}</label>
+                <label for="make-code">{needsCode ? t('Code') : t('Code (Optional)')}</label>
                 <input
-                  id="account-code"
+                  id="make-code"
                   name="code"
                   class="text-field code"
                   bind:value={code}
@@ -167,9 +170,9 @@
                   autocapitalize="characters"
                   spellcheck="false"
                   aria-invalid={error?.startsWith('Code') || undefined}
-                  aria-describedby={['account-code-help', said && 'account-error'].filter(Boolean).join(' ')}
+                  aria-describedby={['make-code-help', said && 'account-error'].filter(Boolean).join(' ')}
                 />
-                <p class="help" id="account-code-help">
+                <p class="help" id="make-code-help">
                   {needsCode
                     ? t('Your Jellyfesh Pro code belongs to the account from then on. Its devices go on as before.')
                     : t('Without a code, Pro turns on when the seller gives it to your account.')}

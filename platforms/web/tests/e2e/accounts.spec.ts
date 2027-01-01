@@ -210,6 +210,7 @@ test('an account is made, with a code, without one, and not where only the selle
   server.signUp = 'code';
   await button(page, 'Sign In…').click();
   await signIn(page).getByRole('button', { name: 'Make an Account…' }).click();
+  await settled(page);
   await expect(sheet.getByText('Your Jellyfesh Pro code belongs to the account from then on. Its devices go on as before.')).toBeVisible();
   await fill(page, sheet, 'jiro', PASSWORD);
   await expect(make).toBeDisabled();

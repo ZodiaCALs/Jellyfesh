@@ -34,7 +34,7 @@
     return () => pro.forgetAccountError();
   });
   $effect(() => {
-    if (changing) form?.querySelector('input')?.focus();
+    if (changing) form?.querySelector<HTMLInputElement>('#current-password')?.focus();
   });
 
   /** Waits for something, and says where it failed. */
