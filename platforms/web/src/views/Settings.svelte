@@ -33,7 +33,7 @@
     Themes,
     WebSettings,
   } from '../lib/core/types';
-  import { LANGUAGES, pt, t } from '../lib/i18n/index.svelte';
+  import { language, LANGUAGES, pt, t } from '../lib/i18n/index.svelte';
   import { levelName, streamingLevels } from '../lib/details';
   import { TAGS } from '../lib/downloads/names';
   import { miniLayouts, miniSizes } from '../lib/miniPlayer';
@@ -611,14 +611,18 @@
     </div>
   </section>
   <section class="group" aria-labelledby="g-language">
-    <h2 id="g-language" class="section">{t('Language')}</h2>
+    <!-- A globe, and the word in English after its own, so that who cannot read the language the page is in
+         finds it (ADR-0055). -->
+    <h2 id="g-language" class="section language">
+      <Icon name="globe" size={20} /><span>{t('Language')}{#if language() !== 'en'}<span lang="en">{' · Language'}</span>{/if}</span>
+    </h2>
     <div class="card">
       <div class="row">
         <label class="text" for="language"><span class="help">{t('The language Jellyfesh Web is shown in.')}</span></label>
         <Select id="language" value={s.language ?? ''} onchange={(event) => set((d) => (d.language = value(event) || null))}>
           <option value="">{t('System')}</option>
-          {#each LANGUAGES as language (language.id)}
-            <option value={language.id} lang={language.id}>{language.name}</option>
+          {#each LANGUAGES as { id, name } (id)}
+            <option value={id} lang={id}>{name}</option>
           {/each}
         </Select>
       </div>
@@ -971,6 +975,15 @@
   }
   .group > :global(.section) {
     margin-bottom: var(--jf-space-s1);
+  }
+  .language {
+    display: flex;
+    align-items: center;
+    gap: var(--jf-space-s2);
+  }
+  .language > :global(svg) {
+    flex: none;
+    color: var(--jf-accent-text);
   }
   .card + .card {
     margin-top: var(--jf-space-s3);
