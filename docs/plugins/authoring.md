@@ -599,8 +599,9 @@ this way.
 
 ### API 1.8: messages in the person's language
 
-API 1.8 changes only the package's translations; the WIT package stays 1.5.0,
-so a plugin built with SDK 1.5 may declare `api_version = "1.8"`.
+API 1.8 changes only the package: its translations here, and the settings
+schema [below](#api-18-which-on-device-model). The WIT package stays 1.5.0, so
+a plugin built with SDK 1.5 may declare `api_version = "1.8"`.
 
 Write what you tell people in English, as before, and put it into
 `l10n/<language>.json` beside the settings' words, under `messages.` and the
@@ -648,6 +649,41 @@ A text that is not there stays English. Some more rules:
 to people and fails when some of it has no words in Japanese, Simplified or
 Traditional Chinese, or when a translation is for a text you no longer say. Each
 of the plugins in this repository has it as a test.
+
+### API 1.8: which on-device model
+
+A plugin that works with the app's models (`speech` for `make_lyrics`, `text`
+for `sort_songs`) has the one to use in a setting, and the app's own list of
+models, **On-Device Models**, is where a person chooses it. Settings schema
+profile 1.8 adds `"format": "speech-model"` and `"format": "text-model"` on a
+string:
+
+```json
+"model": {
+  "type": "string",
+  "format": "speech-model",
+  "title": "Model",
+  "default": "base"
+}
+```
+
+* Its value is a model's id, such as `base` or `granite-107m-multilingual`: 1–64
+  of `a-z`, `0-9`, `.`, `_` and `-`. The setting needs a `default` and has no
+  `enum`, `oneOf`, `minLength` or `maxLength`: the app knows which models there
+  are, and a later version may have others.
+* No settings form shows it. The host leaves it out of the schema the apps get,
+  and settings sent without it keep the model chosen.
+* The app writes it: the model the person chose once it is downloaded, and the
+  nearest one that is there when the chosen one is deleted. `settings_changed`
+  tells you, as for every setting.
+* Use the id as it is, in `speech::transcribe` or `text::embed`. While the model
+  is not there (`speech::ready(&id)`, `text::ready(&id)`), your plan's need is
+  that model, and the app offers to download it.
+* A schema has each of the two at most once. `speech-model` needs the
+  permission `speech`, `text-model` the permission `text`.
+
+AI Lyrics and AI Sorting work this way. Jellyfesh Web runs no models: the page
+never gets the setting.
 
 ## 3. Build
 
