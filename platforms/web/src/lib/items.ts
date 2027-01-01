@@ -342,7 +342,7 @@ export async function playWhole(
     why: async (error) => {
       const said = await explain(error, source);
       // A plugin's own words do not say whose they are.
-      return error instanceof CallError && error.kind === 'plugin' && said === error.message && source ? `${source.name}: ${said}` : said;
+      return error instanceof CallError && error.kind === 'plugin' && source && said === source.say(error.message) ? `${source.name}: ${said}` : said;
     },
   };
   let gathered;

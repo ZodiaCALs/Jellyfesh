@@ -69,7 +69,7 @@ describe('a source that gives no songs', () => {
       if (cursor) throw error;
       return { items: [item('Track')], next: '100', total: 200 };
     });
-    const source = { name: 'Invented Music', settings: {}, networkError: null, browse, link: () => null };
+    const source = { name: 'Invented Music', settings: {}, networkError: null, browse, link: () => null, say: (text: string) => text };
     const app = { sources: { get: () => source, allowsDownload: () => false }, player } as unknown as App;
     return { app, player };
   }

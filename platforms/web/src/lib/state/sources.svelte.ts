@@ -170,20 +170,22 @@ export async function explain(error: unknown, plugin?: Plugin): Promise<string> 
         if (problem) return problem;
       }
     }
+    // What the plugin or the host said, in the person's language where there are words for it (API 1.8).
+    const said = plugin?.say(error.message) ?? error.message;
     switch (error.kind) {
       case 'timeout':
         return t('{name} did not answer in time.', { name: plugin?.name ?? '' });
       case 'community-disabled':
         return t('Unofficial plugins are turned off.');
       case 'disabled':
-        return error.message;
+        return said;
       case 'plugin':
         if (error.plugin === 'AuthRequired') return t('Sign in again to {name}.', { name: plugin?.name ?? '' });
         // As the core says it (ADR-0053).
         if (error.plugin === 'RateLimited' && plugin) return t('{service} is busy. Try again in a minute.', { service: plugin.name });
-        return error.message;
+        return said;
       default:
-        return error.message;
+        return said;
     }
   }
   return error instanceof Error ? error.message : String(error);
@@ -504,14 +506,17 @@ export class SignInFlow {
       if (this.over) return;
     }
     const id = `web-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-    this.machine = new this.jf.SignIn(
+    const machine = new this.jf.SignIn(
       kind,
       id,
       JSON.stringify(info.allow),
       JSON.stringify(this.plugin.settings),
       info.code_link ?? false,
     );
-    void this.run(JSON.parse(this.machine.start()) as FlowAction);
+    const { source } = this.plugin;
+    const started = source ? machine.speak(source) : machine;
+    this.machine = started;
+    void this.run(JSON.parse(started.start()) as FlowAction);
   }
 
   /** What the person typed for an AskFields step. */

@@ -4,12 +4,16 @@
 //! first (`jf-web-sandbox`); what decides anything is here, shared with the
 //! apps through `jf-plugin-model`.
 
+use std::collections::BTreeMap;
+
 use jf_plugin_model::allow::Allowlist;
 use jf_plugin_model::auth::{AuthHost, Machine, Next, Request};
+use jf_plugin_model::l10n::Translation;
 use jf_plugin_model::links::Links;
 use jf_plugin_model::manifest::AllowRule;
 use jf_plugin_model::manifest::ApiVersion;
 use jf_plugin_model::merge::{self, MergedItem};
+use jf_plugin_model::messages::Voice;
 use jf_plugin_model::sanitize::{self, Checker};
 use jf_plugin_model::schema::{Profile, SettingsSchema};
 use jf_plugin_model::{
@@ -60,8 +64,25 @@ fn parse_schema(schema: &Value, profile: Profile) -> Result<SettingsSchema, Stri
     SettingsSchema::parse_with(&schema.to_string(), profile)
 }
 
+/// How a package and the host speak to the person in the app's language, a BCP 47 tag (plugin API 1.8):
+/// `messages` are the package's translations by their language, as its reader gives them
+/// (`jf_web_sandbox::PackageInfo::messages`), none for the host's own words. What neither has words for
+/// stays English.
+pub fn voice(messages: &BTreeMap<String, BTreeMap<String, String>>, language: &str) -> Voice {
+    let schema = SettingsSchema::empty();
+    // (The reader checked them: one that cannot be read is another version's, and stays English too.)
+    let translations: Vec<Translation> = messages
+        .iter()
+        .filter_map(|(language, words)| {
+            let text = serde_json::to_string(words).ok()?;
+            Translation::parse_with(language, &text, &schema, true).ok()
+        })
+        .collect();
+    Voice::new(&translations, language)
+}
+
 /// One installed source as the browser's host uses it: its id, name,
-/// effective allowlist, content policy and link templates.
+/// effective allowlist, content policy, link templates and voice.
 #[derive(Debug, Clone)]
 pub struct Source {
     pub id: String,
@@ -70,6 +91,8 @@ pub struct Source {
     pub content_policy: ContentPolicy,
     /// The manifest's `[links]` (API 1.1); empty for 1.0 plugins.
     pub links: Links,
+    /// What it and the host say, in the person's language ([`voice`]); English until it is given one.
+    pub voice: Voice,
 }
 
 impl Source {
@@ -87,6 +110,7 @@ impl Source {
             allowlist: Allowlist::new(rules, settings),
             content_policy,
             links: Links::default(),
+            voice: Voice::default(),
         }
     }
 
@@ -113,7 +137,7 @@ impl Source {
 
     fn with_checker<T>(&self, f: impl FnOnce(&Checker<'_>) -> T) -> T {
         let allows = |url: &Url| self.allowlist.check(url).is_ok();
-        f(&Checker::new(&self.id, &allows))
+        f(&Checker::new(&self.id, &allows).with_voice(self.voice.clone()))
     }
 
     /// A page from the plugin, checked: at most `limit` items, invalid ones
@@ -323,6 +347,7 @@ pub enum FlowAction {
 pub struct SignIn {
     machine: Machine,
     allowlist: Allowlist,
+    voice: Voice,
 }
 
 impl SignIn {
@@ -333,7 +358,13 @@ impl SignIn {
         SignIn {
             machine: Machine::new(kind, flow_id, None).with_code_links(code_links),
             allowlist,
+            voice: Voice::default(),
         }
+    }
+
+    /// The same flow, whose steps come in `voice` (API 1.8).
+    pub fn with_voice(self, voice: Voice) -> SignIn {
+        SignIn { voice, ..self }
     }
 
     fn action(&self, next: Next) -> FlowAction {
@@ -375,12 +406,18 @@ impl SignIn {
                 }
             }
             Next::Poll { step, after } => FlowAction::Poll {
-                step,
+                step: self.voice.step(step),
                 after_ms: after.as_millis() as u64,
             },
-            Next::Form(step) => FlowAction::Form { step },
-            Next::Redirect(step) => FlowAction::Redirect { step },
-            Next::Finish(step) => FlowAction::Finish { step },
+            Next::Form(step) => FlowAction::Form {
+                step: self.voice.step(step),
+            },
+            Next::Redirect(step) => FlowAction::Redirect {
+                step: self.voice.step(step),
+            },
+            Next::Finish(step) => FlowAction::Finish {
+                step: self.voice.step(step),
+            },
         }
     }
 
@@ -574,6 +611,78 @@ mod tests {
         );
         assert_eq!(page.items.len(), 1);
         assert!(page.items[0].artwork.is_none());
+    }
+
+    #[test]
+    fn a_source_speaks_the_persons_language() {
+        let messages: BTreeMap<String, BTreeMap<String, String>> = serde_json::from_value(json!({
+            "ja": {
+                "messages.Scanned by {name}. Confirm it.": "{name} が読み取りました。確認してください。",
+                "messages.Part of the large plan": "大きなプランに含まれます",
+            },
+        }))
+        .unwrap();
+        let ja = voice(&messages, "ja");
+        let mut source = Source::new(
+            "org.example.music",
+            "Example",
+            &[],
+            &json!({}),
+            ContentPolicy::default(),
+        );
+        let gone = |message: Option<&str>| {
+            let mut gone = item("1", "Song", None);
+            gone.playable = false;
+            gone.unplayable = Some(jf_plugin_model::Unplayable {
+                reason: jf_plugin_model::UnplayableReason::Paywall,
+                message: message.map(str::to_owned),
+            });
+            ItemPage {
+                items: vec![gone],
+                next: None,
+                total: None,
+            }
+        };
+        let why = |source: &Source, message| {
+            let page = source.check_page(gone(message), 50);
+            page.items[0].unplayable.clone().and_then(|why| why.message)
+        };
+        // English until it is given a voice: nothing is made up, the page has its own words.
+        assert_eq!(
+            why(&source, Some("Part of the large plan")).as_deref(),
+            Some("Part of the large plan")
+        );
+        assert_eq!(why(&source, None), None);
+        source.voice = ja.clone();
+        assert_eq!(
+            why(&source, Some("Part of the large plan")).as_deref(),
+            Some("大きなプランに含まれます")
+        );
+        // The host's own words, also without a package's.
+        assert!(why(&source, None).is_some_and(|text| !text.is_ascii()));
+        assert_eq!(voice(&BTreeMap::new(), "zh-Hans").say("Password"), "密码");
+        assert_eq!(
+            voice(&messages, "en").say("Scanned by Ada. Confirm it."),
+            "Scanned by Ada. Confirm it."
+        );
+
+        let mut flow =
+            SignIn::new(AuthKind::Qr, "f1".into(), Allowlist::new(&[], &json!({})), false).with_voice(ja);
+        let _ = flow.start();
+        let waiting = FlowStep {
+            step: Step::Waiting("Scanned by Ada. Confirm it.".into()),
+            state: String::new(),
+            poll_after_ms: Some(1000),
+        };
+        let FlowAction::Poll { step, .. } = flow.reply(Ok(waiting), 1_000) else {
+            panic!("expected to wait");
+        };
+        assert_eq!(
+            step,
+            AuthStep::Waiting {
+                message: "Ada が読み取りました。確認してください。".into()
+            }
+        );
     }
 
     #[test]

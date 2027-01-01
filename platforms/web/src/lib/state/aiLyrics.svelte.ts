@@ -152,7 +152,7 @@ export class AiLyrics {
       const plan = await plugin.plan();
       if (this.key === key) this.plan = { ready: plan };
     } catch (error) {
-      if (this.key === key) this.plan = { failed: (error as Error).message };
+      if (this.key === key) this.plan = { failed: plugin.say((error as Error).message) };
     }
   }
 
@@ -241,7 +241,7 @@ export class AiLyrics {
       this.revision += 1;
       if (this.player.current && songKey(this.player.current) === key) this.player.refreshLyrics();
     } catch (error) {
-      if (!this.cancelled) this.job = { key, title: row.title, state: { stage: 'failed', message: (error as Error).message } };
+      if (!this.cancelled) this.job = { key, title: row.title, state: { stage: 'failed', message: plugin.say((error as Error).message) } };
     }
   }
 

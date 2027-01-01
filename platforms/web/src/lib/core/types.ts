@@ -248,6 +248,8 @@ export interface PackageInfo {
   permissions?: Permission[];
   /** The schema translated by the package, by language tag (API 1.2). */
   localized_schemas?: Record<string, SettingsSchema>;
+  /** What the package tells people, by language tag: `messages.<English text>` and its words (API 1.8). */
+  messages?: Record<string, Record<string, string>>;
   requires_pro?: boolean;
   extension?: boolean;
   /** `[qr] code_link` (API 1.5, ADR-0036): a QR code beside a code a login shows. */
