@@ -11,6 +11,20 @@
 
 import SwiftUI
 
+extension LookHighlight {
+    /// The colour it is: the lyrics' sung ink for Artwork (v0.0.6), the accent, or the person's own.
+    func ink(in palette: Palette) -> Color { rgba(in: palette).map(Color.init(rgba:)) ?? .primary }
+
+    /// The same as 0xRRGGBBAA; nil while the theme has no such colour.
+    func rgba(in palette: Palette) -> UInt32? {
+        switch self {
+        case .artwork: return palette.colors["ink.\(Tokens.Lyrics.inkSung)"]
+        case .accent: return palette.colors[Tokens.Accent.accentText.name]
+        case .custom(let rgb): return ((rgb & 0xFF_FFFF) << 8) | 0xFF
+        }
+    }
+}
+
 struct LookStyle: Equatable {
     var state: LookState
 
@@ -142,15 +156,8 @@ struct LookStyle: Equatable {
         }
     }
 
-    /// The colour of sung words: the lyrics' sung ink for Artwork (v0.0.6), the accent, or the
-    /// person's colour.
-    func sungInk(_ palette: Palette) -> Color {
-        switch state.lyricsHighlight {
-        case .artwork: return palette.ink(Tokens.Lyrics.inkSung)
-        case .accent: return palette[Tokens.Accent.accentText]
-        case .custom(let rgb): return Color(rgba: ((rgb & 0xFF_FFFF) << 8) | 0xFF)
-        }
-    }
+    /// The colour of sung words.
+    func sungInk(_ palette: Palette) -> Color { state.lyricsHighlight.ink(in: palette) }
 
     /// What lyrics are set in, at exactly `size` points: the family the core names, where this Mac has it, else
     /// the system's font in the lyrics' typeface.

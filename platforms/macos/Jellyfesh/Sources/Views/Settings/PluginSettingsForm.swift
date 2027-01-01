@@ -150,7 +150,9 @@ private struct SchemaFieldRow: View {
                     }
                 }
             case .font(let presets):
-                SchemaFontPicker(field: field, presets: presets, value: current?.stringValue ?? "") { value in
+                // `"format": "font"` (ADR-0039): the presets, and the families installed on this Mac.
+                FontPickerRow(title: Text(verbatim: field.title), help: field.help, presets: presets,
+                              value: current?.stringValue ?? "") { value in
                     save(.string(value))
                 }
             case .shortcut:
@@ -230,61 +232,6 @@ private struct SchemaValue: View {
             .foregroundStyle(palette[Tokens.Ink.ink70])
             .frame(minWidth: 36, alignment: .trailing)
     }
-}
-
-/// A font (`"format": "font"`, ADR-0039): the font in use, shown in itself, opens a searchable list
-/// of the presets and the families installed on this Mac (Jellyfesh adds none). A family the Mac
-/// lacks says the system's font stands in for it.
-private struct SchemaFontPicker: View {
-    var field: SchemaField
-    var presets: [SchemaField.Choice]
-    var value: String
-    var choose: (String) -> Void
-
-    @State private var open = false
-    @State private var installed: [String] = []
-
-    var body: some View {
-        let shown = FontChoices.title(of: value, presets: presets)
-        VStack(alignment: .leading, spacing: 0) {
-            SettingsRow(title: Text(verbatim: field.title), help: field.help) {
-                Button {
-                    open = true
-                } label: {
-                    HStack(spacing: PillSize.small.gap) {
-                        Text(shown)
-                            .font(sample(value))
-                        Image(systemName: "chevron.up.chevron.down")
-                            .font(.system(size: PillSize.small.chevron, weight: .semibold))
-                            .accessibilityHidden(true)
-                    }
-                }
-                .buttonStyle(.pillSmall)
-                .accessibilityLabel(Text(field.title))
-                .accessibilityValue(Text(shown))
-                .popover(isPresented: $open, arrowEdge: .bottom) {
-                    list
-                }
-            }
-            if !installed.isEmpty && FontChoices.isMissing(value, presets: presets, installed: installed) {
-                SettingsNote(text: Text("\(shown) isn’t on this device, so Jellyfesh uses the system font."))
-            }
-        }
-        .task {
-            installed = await Task.detached(priority: .userInitiated) { InstalledFonts.families() }.value
-        }
-    }
-
-    private var list: some View {
-        FontList(presets: presets, installed: installed, value: value) { chosen in
-            choose(chosen)
-            open = false
-        }
-        .frame(width: 300, height: 380)
-        .padding(Tokens.Space.s3)
-    }
-
-    private func sample(_ value: String) -> Font { FontList.sample(value) }
 }
 
 /// A number between two bounds: the value beside the slider, sent when the slider is let go, or

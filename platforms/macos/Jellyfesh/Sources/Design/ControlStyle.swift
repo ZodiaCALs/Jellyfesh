@@ -286,10 +286,10 @@ private struct Segment: View {
     var body: some View {
         Button(action: choose) {
             title
-                .lookFont(size: SegmentSize.text, weight: .semibold)
+                .lookFont(size: size.text, weight: .semibold)
                 .lineLimit(1)
                 .foregroundStyle(palette[selected || hovering ? Tokens.Ink.ink90 : Tokens.Ink.ink70])
-                .padding(.horizontal, SegmentSize.padding)
+                .padding(.horizontal, size.padding)
                 .frame(height: size.thumb)
                 .contentShape(Rectangle())
                 .contentShape(.focusEffect, Capsule())
@@ -329,7 +329,7 @@ private struct SegmentTrack: ViewModifier {
         let track = content.background(shape.fill(palette[Tokens.Ink.ink06]))
         return Group {
             switch size {
-            case .regular:
+            case .regular, .small:
                 track.overlay(shape.strokeBorder(palette[Tokens.Line.lineSoft], lineWidth: 1))
             case .bar:
                 track

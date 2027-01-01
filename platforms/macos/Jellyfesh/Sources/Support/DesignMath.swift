@@ -235,6 +235,66 @@ enum LuminousGeometry {
         return narrow && arrangement == .stage ? .widePane : arrangement
     }
 
+    /// Now Playing's margins, and the room between the artwork and the pane.
+    struct StageSpaces: Equatable {
+        var margin: CGFloat
+        var between: CGFloat
+    }
+
+    static func stageSpaces(_ arrangement: NowPlayingArrangement, width: CGFloat) -> StageSpaces {
+        let wide = width >= 1100
+        switch arrangement {
+        case .stage: return StageSpaces(margin: wide ? 96 : 40, between: wide ? 64 : 40)
+        case .cover: return StageSpaces(margin: 40, between: 0)
+        case .widePane: return StageSpaces(margin: wide ? 64 : 32, between: wide ? 48 : 32)
+        }
+    }
+
+    /// The small cover in the corner, and the names under it.
+    static let cornerCover: CGFloat = 140
+    /// Under the dock.
+    static let dockMargin: CGFloat = 28
+    /// The top bar's ends from the window's.
+    static let stageBarMargin: CGFloat = 28
+
+    /// Where the lyrics' menu stands over Now Playing, and how high it may be (ADR-0059).
+    struct LookMenuPlace: Equatable {
+        var x: CGFloat
+        /// Its upper edge, or its lower one where it stands `low`.
+        var y: CGFloat
+        var width: CGFloat
+        var most: CGFloat
+        /// On the dock instead of under the top bar.
+        var low = false
+    }
+
+    static let lookMenuWidth: CGFloat = 320
+    /// The least of the lyrics that stays in sight beside the menu.
+    static let lookMenuBeside: CGFloat = 260
+
+    /// Beside the lyrics, which follow what is chosen there: before them, over the artwork; where that has no room, under
+    /// its button, over the ends of their lines. Where that would leave too little of them, in a narrow window, it
+    /// stands on the dock, under the line being sung.
+    static func lookMenu(_ arrangement: NowPlayingArrangement, width: CGFloat, height: CGFloat) -> LookMenuPlace {
+        let floor = height - dockMargin - dockHeight - Tokens.Space.s3
+        let room = max(0, floor - stageBarHeight)
+        let atButton = width - stageBarMargin - lookMenuWidth
+        guard arrangement != .cover else {
+            // The line being sung is at the foot of the page.
+            return LookMenuPlace(x: atButton, y: stageBarHeight, width: lookMenuWidth, most: max(0, room - 120))
+        }
+        let spaces = stageSpaces(arrangement, width: width)
+        let cover = arrangement == .stage ? stageArtworkSide(width: width, height: height) : cornerCover
+        let lyrics = spaces.margin + cover + spaces.between
+        let before = lyrics - Tokens.Space.s5 - lookMenuWidth
+        if before >= Tokens.Space.s4 || atButton - lyrics >= lookMenuBeside {
+            return LookMenuPlace(x: before >= Tokens.Space.s4 ? before : atButton, y: stageBarHeight, width: lookMenuWidth,
+                                 most: room)
+        }
+        let wide = min(420, width - 2 * Tokens.Space.s4)
+        return LookMenuPlace(x: ((width - wide) / 2).rounded(), y: floor, width: wide, most: (room * 0.46).rounded(), low: true)
+    }
+
     /// The cover in the Artwork layout: up to 520 pt, as the window allows (the top bar, the dock,
     /// the title and the sung line take about 420 pt of the height), never under 180.
     static func coverArtworkSide(width: CGFloat, height: CGFloat) -> CGFloat {

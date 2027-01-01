@@ -27,21 +27,22 @@ struct NowPlayingView: View {
             GeometryReader { geometry in
                 let width = geometry.size.width
                 let height = geometry.size.height
-                let wide = width >= 1100
+                let narrow = width <= ShellLayout.narrowMax
+                let arrangement = LuminousGeometry.nowPlayingArrangement(look.nowPlaying, panel: router.panel, narrow: narrow)
+                let spaces = LuminousGeometry.stageSpaces(arrangement, width: width)
                 VStack(spacing: 0) {
-                    NowPlayingBar()
-                    switch LuminousGeometry.nowPlayingArrangement(look.nowPlaying, panel: router.panel,
-                                                                  narrow: width <= ShellLayout.narrowMax) {
+                    NowPlayingBar(narrow: narrow)
+                    switch arrangement {
                     case .stage:
                         let side = LuminousGeometry.stageArtworkSide(width: width, height: height)
-                        HStack(alignment: .center, spacing: wide ? 64 : 40) {
+                        HStack(alignment: .center, spacing: spaces.between) {
                             StageArtwork(style: style, side: side)
                                 .frame(width: side)
                             panel
                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                                 .rises(3, always: true)
                         }
-                        .padding(.horizontal, wide ? 96 : 40)
+                        .padding(.horizontal, spaces.margin)
                         .padding(.top, Tokens.Space.s2)
                         .padding(.bottom, Tokens.Space.s5)
                     case .cover:
@@ -56,32 +57,35 @@ struct NowPlayingView: View {
                             Spacer(minLength: 0)
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .padding(.horizontal, 40)
+                        .padding(.horizontal, spaces.margin)
                         .padding(.bottom, Tokens.Space.s5)
                     case .widePane:
-                        HStack(alignment: .top, spacing: wide ? 48 : 32) {
+                        HStack(alignment: .top, spacing: spaces.between) {
                             CornerCover()
                             panel
                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                                 .rises(3, always: true)
                         }
-                        .padding(.horizontal, wide ? 64 : 32)
+                        .padding(.horizontal, spaces.margin)
                         .padding(.top, Tokens.Space.s2)
                         .padding(.bottom, Tokens.Space.s5)
                     }
                     NowPlayingDock(compact: width < NowPlayingDock.compactBelow)
                         .nowPlayingFrame("dock")
-                        .padding(.horizontal, wide ? 96 : 32)
-                        .padding(.bottom, 28)
+                        .padding(.horizontal, width >= 1100 ? 96 : 32)
+                        .padding(.bottom, LuminousGeometry.dockMargin)
                         .rises(2, always: true)
                 }
                 .frame(width: width, height: geometry.size.height)
+                .overlay(alignment: .topLeading) {
+                    LyricsLookLayer(place: LuminousGeometry.lookMenu(arrangement, width: width, height: height))
+                }
                 .nowPlayingFrame("now playing")
             }
         }
         .environment(\.buttonGround, .stage)
         .onExitCommand {
-            router.showNowPlaying(false)
+            if !router.leaveLyricsLook() { router.showNowPlaying(false) }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Now Playing"))
@@ -90,7 +94,10 @@ struct NowPlayingView: View {
     private var panel: some View {
         Sections(shown: router.panel, order: NowPlayingPanel.allCases) { panel in
             switch panel {
-            case .lyrics: LyricsPanel()
+            case .lyrics:
+                LyricsPanel()
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { router.lyricsPane = $0 }
+                    .onDisappear { router.lyricsPane = .zero }
             case .queue: QueuePanel()
             case .info: InfoPanel()
             case .comments: CommentsPanel()
@@ -186,6 +193,9 @@ struct NowPlayingBackdrop: View {
 /// Library, the Lyrics/Queue/Info control and the mini player button (as on Windows), floating at
 /// the top of the stage.
 struct NowPlayingBar: View {
+    /// Of a narrow window: it has room for fewer buttons.
+    var narrow = false
+
     @Environment(Router.self) private var router
     @Environment(PlaybackStore.self) private var playback
     @Environment(SourcesStore.self) private var sources
@@ -219,13 +229,13 @@ struct NowPlayingBar: View {
             .nowPlayingFrame("views")
 
             HStack(spacing: Tokens.Space.s2) {
-                NowPlayingToolButtons()
+                NowPlayingToolButtons(narrow: narrow)
                     .nowPlayingFrame("tools")
                 NowPlayingMiniPlayerButton()
                     .nowPlayingFrame("mini player")
             }
         }
-        .padding(.horizontal, 28)
+        .padding(.horizontal, LuminousGeometry.stageBarMargin)
         .frame(height: LuminousGeometry.stageBarHeight)
     }
 
@@ -345,7 +355,7 @@ private struct CornerCover: View {
             }
             .rises(1, always: true)
         }
-        .frame(width: 140, alignment: .leading)
+        .frame(width: LuminousGeometry.cornerCover, alignment: .leading)
         .padding(.top, Tokens.Space.s4)
     }
 }

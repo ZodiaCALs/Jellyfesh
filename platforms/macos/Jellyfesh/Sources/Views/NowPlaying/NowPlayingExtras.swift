@@ -1,9 +1,9 @@
 // Now Playing's names, buttons and record (ADR-0038). The names under the title: the artist line in
 // pieces and the album, each name with a page a link (the page the core names: the library's, or
 // the song's source's), underlined while the pointer is over the line; choosing one closes Now
-// Playing and opens the page. Show Translations (while the lyrics have a translation; View › Show
-// Translations, ⌥⌘T) and Vinyl (the Pro sheet without Pro) sit in the top bar as round Veil
-// buttons. The vinyl record takes the artwork's place: a #141416 disc with hairline grooves, the
+// Playing and opens the page. Lyrics Look (LyricsLookMenu.swift), Show Translations (while the lyrics
+// have a translation; View › Show Translations, ⌥⌘T) and Vinyl (the Pro sheet without Pro) sit in the
+// top bar as round Veil buttons. The vinyl record takes the artwork's place: a #141416 disc with hairline grooves, the
 // cover as its round label with a spindle hole, turning once every 10 s while music plays; paused
 // it stays where it is, and under Reduce Motion it does not turn. It is drawn once, flattened, and
 // only rotated per frame (no layout).
@@ -77,17 +77,23 @@ struct NowPlayingNamesText: View {
     }
 }
 
-/// Show Translations and Vinyl, round Veil buttons at the top right of the stage.
+/// Lyrics Look, Show Translations and Vinyl, round Veil buttons at the top right of the stage.
 struct NowPlayingToolButtons: View {
+    /// In a narrow window Show Translations is in the lyrics' menu only, while that is there.
+    var narrow = false
+
     @Environment(PlaybackStore.self) private var playback
     @Environment(LyricsStore.self) private var lyrics
     @Environment(SettingsStore.self) private var settings
     @Environment(ProStore.self) private var pro
+    @Environment(Router.self) private var router
     @Environment(\.look) private var look
 
     var body: some View {
         HStack(spacing: Tokens.Space.s2) {
-            if !playback.isRemote, NowPlayingLinks.hasTranslation(lyrics.document(for: playback.nowPlaying?.uid)) {
+            LyricsLookButton()
+            if !playback.isRemote, NowPlayingLinks.hasTranslation(lyrics.document(for: playback.nowPlaying?.uid)),
+               !(narrow && LyricsLookButton.isOffered(router, playback, lyrics)) {
                 ToolButton(symbol: "character.bubble", label: "Show Translations",
                            on: settings.current.showTranslation) {
                     settings.setShowTranslation(!settings.current.showTranslation)

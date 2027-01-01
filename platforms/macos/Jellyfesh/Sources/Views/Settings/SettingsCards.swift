@@ -108,6 +108,18 @@ extension SettingsCard where Accessory == EmptyView {
     }
 }
 
+private struct CompactRowsKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// Rows in a menu of the app's own (the lyrics'): closer together than a card's, and in smaller type.
+    var compactRows: Bool {
+        get { self[CompactRowsKey.self] }
+        set { self[CompactRowsKey.self] = newValue }
+    }
+}
+
 /// A row: its label and a line of help, and its control at the end; or under them, `stacked`, and
 /// where the card is too narrow for a wide control beside its label (a small window, long words). A row
 /// without a label is the card's one setting, which the heading names.
@@ -119,9 +131,10 @@ struct SettingsRow<Control: View>: View {
     @ViewBuilder var control: Control
 
     @Environment(\.palette) private var palette
+    @Environment(\.compactRows) private var compact
 
     /// The least room a label keeps beside its control.
-    private static var labelWidth: CGFloat { 160 }
+    private var labelWidth: CGFloat { compact ? 96 : 160 }
 
     var body: some View {
         Group {
@@ -131,19 +144,19 @@ struct SettingsRow<Control: View>: View {
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .center, spacing: Tokens.Space.s3) {
                         label
-                            .frame(idealWidth: Self.labelWidth, maxWidth: .infinity, alignment: .leading)
+                            .frame(idealWidth: labelWidth, maxWidth: .infinity, alignment: .leading)
                         control
                     }
                     under
                 }
             }
         }
-        .padding(.vertical, Tokens.Space.s3)
-        .frame(minHeight: 60)
+        .padding(.vertical, compact ? Tokens.Space.s1 : Tokens.Space.s3)
+        .frame(minHeight: compact ? 36 : 60)
     }
 
     private var under: some View {
-        VStack(alignment: .leading, spacing: Tokens.Space.s3) {
+        VStack(alignment: .leading, spacing: compact ? Tokens.Space.s2 : Tokens.Space.s3) {
             label
             control
         }
@@ -153,12 +166,12 @@ struct SettingsRow<Control: View>: View {
         VStack(alignment: .leading, spacing: 2) {
             if let title {
                 title
-                    .lookFont(size: 15, weight: .semibold)
+                    .lookFont(size: compact ? 13 : 15, weight: .semibold)
                     .foregroundStyle(palette[Tokens.Ink.ink90])
             }
             if let help {
                 help
-                    .lookFont(size: 13)
+                    .lookFont(size: compact ? 12 : 13)
                     .foregroundStyle(palette[Tokens.Ink.ink70])
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -180,6 +193,7 @@ struct SettingsToggleRow: View {
     var help: Text?
     var badged: Bool
     @Binding var isOn: Bool
+    @Environment(\.compactRows) private var compact
 
     init(_ title: LocalizedStringKey, help: LocalizedStringKey? = nil, badged: Bool = false, isOn: Binding<Bool>) {
         self.init(title: Text(title), help: help.map { Text($0) }, badged: badged, isOn: isOn)
@@ -202,6 +216,7 @@ struct SettingsToggleRow: View {
                     title
                 }
                 .toggleStyle(.switch)
+                .controlSize(compact ? .small : .regular)
                 .labelsHidden()
             }
         }
@@ -252,10 +267,11 @@ struct SettingsRows<Item: Identifiable, Row: View>: View {
 struct SettingsNote: View {
     var text: Text
     @Environment(\.palette) private var palette
+    @Environment(\.compactRows) private var compact
 
     var body: some View {
         text
-            .lookFont(size: 13)
+            .lookFont(size: compact ? 12 : 13)
             .foregroundStyle(palette[Tokens.Ink.ink70])
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)

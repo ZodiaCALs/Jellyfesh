@@ -35,6 +35,18 @@ enum FontChoices {
         return presets.filter { fold($0.label).contains(wanted) || fold($0.value.stringValue ?? "").contains(wanted) }
     }
 
+    /// What the list has for `query`, from its first row to its last.
+    struct List: Equatable {
+        var presets: [SchemaField.Choice]
+        var families: [String]
+        var values: [String] { presets.map { $0.value.stringValue ?? "" } + families }
+    }
+
+    static func list(presets: [SchemaField.Choice], installed: [String], query: String) -> List {
+        List(presets: Self.presets(presets, query: query),
+             families: families(installed: installed, presets: presets.compactMap(\.value.stringValue), query: query))
+    }
+
     /// What the picker shows for a value: a preset's title, else the family name.
     static func title(of value: String, presets: [SchemaField.Choice]) -> String {
         presets.first { $0.value.stringValue == value }?.label ?? value

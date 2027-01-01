@@ -368,10 +368,12 @@ private struct LocalInfoPanel: View {
     /// when AI Lyrics did; "No Lyrics" without.
     private func lyricsText(_ now: NowPlayingInfo) -> String {
         guard let document = lyrics.document(for: now.uid) else { return String(localized: "No Lyrics") }
+        // Of what was found: estimated words (ADR-0059) are not.
+        let timing = timingText(lyrics.state?.timing ?? document.timing)
         if let engine = lyrics.madeBy(for: now.uid) {
-            return CountText.joined([AiLyricsText.madeBy(engine: engine), timingText(document.timing)])
+            return CountText.joined([AiLyricsText.madeBy(engine: engine), timing])
         }
-        return CountText.joined([document.format, timingText(document.timing), document.language])
+        return CountText.joined([document.format, timing, document.language])
     }
 
     private func timingText(_ timing: LyricsTiming) -> String {

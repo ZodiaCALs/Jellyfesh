@@ -481,6 +481,9 @@ struct LyricsState: Equatable, Sendable {
     var origin: LyricsOrigin?
     /// The words' times are a guess (Estimate the Words, ADR-0059): the lyrics have times for lines only.
     var estimated = false
+
+    /// How the lyrics are timed as they were found.
+    var timing: LyricsTiming? { estimated ? .line : document?.timing }
 }
 
 // MARK: - Theme

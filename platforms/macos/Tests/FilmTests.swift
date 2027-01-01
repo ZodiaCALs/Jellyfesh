@@ -64,10 +64,32 @@ final class FilmStage {
         model.shutdown()
     }
 
+    /// What the film's settings have beside how much moves.
+    var settings: (inout AppSettings) -> Void = { _ in }
+
     /// Everything that is under way ends at once, and what comes now is filmed or not.
     func rolls(_ rolls: Bool, level: AnimationsOption) {
         model.system.picture = PictureMode(still: !rolls, slowness: Self.slowness)
-        model.handle([sample.settings { $0.animations = level }])
+        model.handle([sample.settings {
+            settings(&$0)
+            $0.animations = level
+        }])
+    }
+
+    /// The song at a moment of these lyrics, where it stands or goes on as slowly as everything here.
+    func sings(_ lyrics: TimedLyrics, at ms: Int64, goesOn: Bool) {
+        let client = model.client as? FakeCoreClient
+        client?.timeGoesOn = true
+        for event in sample.playing(lyrics, atMs: ms) {
+            guard case .playback(var playback) = event else {
+                // The same lyrics again are no change.
+                if !goesOn { model.handle([event]) }
+                continue
+            }
+            playback.anchor.rate = goesOn ? Float(1 / Self.slowness) : 0
+            playback.anchor.anchorMonoNs = model.client.monotonicNowNs()
+            model.handle([.playback(playback)])
+        }
     }
 
     private func event(_ type: NSEvent.EventType, at point: CGPoint) -> NSEvent? {
@@ -139,13 +161,16 @@ final class FilmTests: XCTestCase {
         let window = stage.window.window
         window.appearance = NSAppearance(named: film.dark ? .darkAqua : .aqua)
         stage.window.resize(to: film.size)
+        stage.settings = { _ in }
         stage.rolls(false, level: film.level)
         // The window hears of it before it is put back.
         try? await Task.sleep(for: .milliseconds(150))
+        (stage.model.client as? FakeCoreClient)?.timeGoesOn = false
         stage.model.handle(stage.sample.events(backdrop: .artwork))
         stage.model.router.showNowPlaying(false)
         stage.model.router.select(.home)
         await film.setUp(stage)
+        stage.rolls(false, level: film.level)
         try? await Task.sleep(for: .milliseconds(900))
         stage.rolls(true, level: film.level)
         try? await Task.sleep(for: .milliseconds(250))
@@ -181,14 +206,14 @@ final class FilmTests: XCTestCase {
     /// The second album of the grid, and where its page has its cover.
     private static let card = CGPoint(x: 560, y: 250)
 
-    static let films: [Film] = places + pages + stage + small
+    static let films: [Film] = places + pages + stage + small + Film.lyrics
 
     private static let places: [Film] =
         Film.both("place-down") { $0.model.router.show(.albums) }
         + Film.both("place-up", setUp: { $0.model.router.select(.settings) }) { $0.model.router.show(.songs) }
         + Film.both("section", setUp: { $0.model.router.select(.settings) }) { $0.model.settingsTab = .sources }
         + Film.both("top-bar", setUp: { stage in
-            stage.model.handle([stage.sample.settings { $0.navigation = .topBar }])
+            stage.settings = { $0.navigation = .topBar }
         }, action: { $0.model.router.show(.playlists) })
 
     private static let pages: [Film] =

@@ -34,7 +34,7 @@ struct ScreenshotScene {
     /// What happens once that has settled, as a pointer comes to a line that is there.
     var then: (@MainActor (_ props: SceneProps) -> Void)?
 
-    static let all: [ScreenshotScene] = lyrics + buttons + layouts + busySources + sheets
+    static let all: [ScreenshotScene] = lyrics + lyricsLook + buttons + layouts + busySources + sheets
 
     // MARK: Lyrics
 
@@ -102,11 +102,14 @@ struct ScreenshotScene {
         // The thumbs of Home's layout and of Lyrics Alignment, whose round ends are not always in the picture.
         section("settings-appearance-2-light", .appearance, scrolled: 620, own: true,
                 looksAt: CGPoint(x: 790, y: 547)),
-        section("settings-appearance-3-light", .appearance, scrolled: 1_240, own: true,
+        section("settings-lyrics-light", .appearance, scrolled: 1_240, own: true),
+        section("settings-lyrics-dark", .appearance, scrolled: 1_400, dark: true),
+        section("settings-appearance-3-light", .appearance, scrolled: 1_670, own: true,
                 looksAt: CGPoint(x: 828, y: 398)),
-        section("settings-mini-player-light", .appearance, scrolled: 1_740),
-        section("settings-mini-player-2-dark", .appearance, scrolled: 2_110, dark: true, own: true),
+        section("settings-mini-player-light", .appearance, scrolled: 2_170),
+        section("settings-mini-player-2-dark", .appearance, scrolled: 2_540, dark: true, own: true),
         section("settings-appearance-narrow-light", .appearance, scrolled: 620, size: CGSize(width: 600, height: 760)),
+        section("settings-lyrics-narrow-light", .appearance, scrolled: 1_500, size: CGSize(width: 600, height: 760)),
         section("settings-playback-light", .playback, own: true),
         section("settings-library-light", .library),
         section("settings-downloads-light", .downloads),

@@ -29,6 +29,46 @@ extension AppSettings {
     }
 }
 
+/// The rows of the lyrics' look, as they stand in the menu and in Settings.
+enum LyricsLookRow: Hashable, CaseIterable {
+    case size, font, weight, colour
+    case wordByWord, wordsRise, longNotesGrow, estimate
+    case alignment, translations, romanization, gradual
+    case reset
+
+    /// Those there are: the ones under Word by Word while it is on, and Reset to Defaults while anything differs.
+    static func shown(_ settings: AppSettings) -> [LyricsLookRow] {
+        allCases.filter { row in
+            switch row {
+            case .wordsRise, .longNotesGrow, .estimate: return settings.wordByWord
+            case .reset: return settings.hasOwnLyricsLook
+            default: return true
+            }
+        }
+    }
+
+    /// What a switch turns on and off.
+    var flag: WritableKeyPath<AppSettings, Bool>? {
+        switch self {
+        case .wordByWord: return \.wordByWord
+        case .wordsRise: return \.wordRise
+        case .longNotesGrow: return \.wordGrow
+        case .estimate: return \.wordEstimate
+        case .translations: return \.showTranslation
+        case .romanization: return \.showRomanization
+        case .gradual: return \.lyricsGradual
+        case .size, .font, .weight, .colour, .alignment, .reset: return nil
+        }
+    }
+}
+
+/// What the lyrics' menu shows over Now Playing.
+enum LyricsLookPage: Hashable, CaseIterable {
+    case rows
+    /// The list of fonts, in the rows' place.
+    case fonts
+}
+
 enum LyricsFontChoice {
     /// The app's own font, by the value the list has for it: the setting has none then.
     static let same = ""

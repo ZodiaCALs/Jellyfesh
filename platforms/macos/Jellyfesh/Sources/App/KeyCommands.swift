@@ -105,13 +105,13 @@ extension AppModel {
     }
 
     /// Back in the main window: Now Playing closes, or the page before comes back. A popover over the window
-    /// closes first, by its own Esc.
+    /// closes first, by its own Esc, and the lyrics' menu before Now Playing.
     private func goBack(in window: NSWindow?) -> Bool {
         if let window {
             guard window === system.mainWindow, window.childWindows?.contains(where: \.isVisible) != true else { return false }
         }
         if router.nowPlayingShown {
-            showNowPlaying(false)
+            if !router.leaveLyricsLook() { showNowPlaying(false) }
             return true
         }
         return router.back()

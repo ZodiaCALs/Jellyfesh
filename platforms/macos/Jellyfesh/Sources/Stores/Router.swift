@@ -189,6 +189,11 @@ final class Router {
     /// is hidden. False again once it has finished closing (ADR-0045).
     private(set) var pagesCovered = false
     var panel: NowPlayingPanel = .lyrics
+    /// What the lyrics' menu shows over Now Playing (ADR-0059); nil while it is closed.
+    var lyricsLook: LyricsLookPage?
+    /// Where its button and the lyrics are in the window, for a click outside it (LyricsLookMenu).
+    @ObservationIgnored var lyricsLookButton = CGRect.zero
+    @ObservationIgnored var lyricsPane = CGRect.zero
     /// What moves (RootView says so).
     @ObservationIgnored var moves = Moves() {
         didSet {
@@ -302,12 +307,21 @@ final class Router {
         return true
     }
 
+    /// Esc in the lyrics' menu: its list of fonts goes back to its rows, and they close. False while it is closed.
+    @discardableResult
+    func leaveLyricsLook() -> Bool {
+        guard let page = lyricsLook else { return false }
+        lyricsLook = page == .fonts ? .rows : nil
+        return true
+    }
+
     /// Opens or closes Now Playing, around the player's artwork that grows into its own and goes back. Once it
     /// has opened, the pages under it stop their clocks; once it has closed, they start them again
     /// (`pagesCovered`), so neither change costs a frame of the movement.
     func showNowPlaying(_ shown: Bool, panel: NowPlayingPanel? = nil) {
         if let panel { self.panel = panel }
         guard shown != nowPlayingShown else { return }
+        lyricsLook = nil
         if shown {
             stage.depart(from: stageHasCover ? player : nil, to: 1)
         } else {
