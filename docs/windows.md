@@ -777,6 +777,22 @@ so the targets take it out before that list is made. The smoke test's first run 
 which of the libraries in `App` it never loaded; what the app starts to use later
 (a component, a language) has to come back off the list.
 
+v0.1.2 against the same app in its new folders. The Setups are the released one and the
+release workflow's (run 53082917927), both with the plugins; the apps are CI's builds,
+without them (runs 52674106756 and 52991716607):
+
+| | v0.1.2 | In folders |
+| --- | --- | --- |
+| Files and folders side by side, as Setup installs it | 445 | 5 |
+| The app for x64 | 305 MiB in 604 files | 223 MiB in 335 files |
+| The app for Arm64 | 317 MiB in 600 files | 232 MiB in 335 files |
+| Setup, which has both | 158 MiB | 108 MiB |
+| A start: the first frame | 953 ms | 952 ms |
+| … Home's first content | 1,047 ms | 1,045 ms |
+
+The times are medians of twenty starts each, in turn, on one GitHub `windows-latest`
+runner, each on fresh folders; within either, single starts differ by 50 ms and more.
+
 **Shortcuts.** The app gives the Start menu's, the desktop's and the taskbar's
 shortcuts that start it the chosen icon, a file under `App\Assets\Icons`. In dark
 mode that is Steel for everyone, so a shortcut pinned to v0.1.2 names a file that is
