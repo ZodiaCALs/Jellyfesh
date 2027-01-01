@@ -110,6 +110,21 @@
   <data name="Appearance_AnimationsSystemOff" xml:space="preserve">
     <value>Windows’ animation effects are off, so everything changes at once.</value>
   </data>
+  <data name="Font_Monospaced" xml:space="preserve">
+    <value>Monospaced</value>
+  </data>
+  <data name="Font_OnThisDevice" xml:space="preserve">
+    <value>Fonts on This Device</value>
+  </data>
+  <data name="Font_Rounded" xml:space="preserve">
+    <value>Rounded</value>
+  </data>
+  <data name="Font_Serif" xml:space="preserve">
+    <value>Serif</value>
+  </data>
+  <data name="Font_System" xml:space="preserve">
+    <value>System</value>
+  </data>
   <data name="Gather_Busy" xml:space="preserve">
     <value>{0} is busy. The rest will load by itself.</value>
   </data>
@@ -133,6 +148,36 @@
   </data>
   <data name="Language_System" xml:space="preserve">
     <value>System</value>
+  </data>
+  <data name="LyricsLook_Accent" xml:space="preserve">
+    <value>Accent Colour</value>
+  </data>
+  <data name="LyricsLook_Artwork" xml:space="preserve">
+    <value>Artwork</value>
+  </data>
+  <data name="LyricsLook_Colour" xml:space="preserve">
+    <value>Colour</value>
+  </data>
+  <data name="LyricsLook_Font" xml:space="preserve">
+    <value>Font</value>
+  </data>
+  <data name="LyricsLook_OwnColour" xml:space="preserve">
+    <value>Custom Colour…</value>
+  </data>
+  <data name="LyricsLook_SameFont" xml:space="preserve">
+    <value>Same as the App</value>
+  </data>
+  <data name="LyricsLook_Title" xml:space="preserve">
+    <value>Lyrics Look</value>
+  </data>
+  <data name="LyricsLook_Weight" xml:space="preserve">
+    <value>Weight</value>
+  </data>
+  <data name="LyricsLook_White" xml:space="preserve">
+    <value>White</value>
+  </data>
+  <data name="LyricsLook_Yellow" xml:space="preserve">
+    <value>Yellow</value>
   </data>
   <data name="MiniPlayer_Bar" xml:space="preserve">
     <value>Bar</value>
@@ -344,6 +389,12 @@
   <data name="Appearance_DesktopLyrics.Hint" xml:space="preserve">
     <value>The line being sung and the next one, in a window that stays above other apps.</value>
   </data>
+  <data name="Appearance_EstimateWords.Hint" xml:space="preserve">
+    <value>For lyrics with times for lines only. The words may not match the singing.</value>
+  </data>
+  <data name="Appearance_EstimateWords.Label" xml:space="preserve">
+    <value>Estimate the Words</value>
+  </data>
   <data name="Appearance_FluidCalm.Content" xml:space="preserve">
     <value>Calm</value>
   </data>
@@ -428,6 +479,12 @@
   <data name="Appearance_LightLabel.Text" xml:space="preserve">
     <value>Light</value>
   </data>
+  <data name="Appearance_LineTimesOnly.Text" xml:space="preserve">
+    <value>This song’s lyrics have times for lines only.</value>
+  </data>
+  <data name="Appearance_LongNotesGrow.Label" xml:space="preserve">
+    <value>Long Notes Grow</value>
+  </data>
   <data name="Appearance_Lyrics.Text" xml:space="preserve">
     <value>Lyrics</value>
   </data>
@@ -446,6 +503,12 @@
   <data name="Appearance_LyricsCentre.Content" xml:space="preserve">
     <value>Centre</value>
   </data>
+  <data name="Appearance_LyricsColour.Text" xml:space="preserve">
+    <value>Colour</value>
+  </data>
+  <data name="Appearance_LyricsFont.Text" xml:space="preserve">
+    <value>Font</value>
+  </data>
   <data name="Appearance_LyricsGradual.Hint" xml:space="preserve">
     <value>Lines brighten and dim gradually, words fill with a soft edge, and lines fade at the top and bottom.</value>
   </data>
@@ -463,6 +526,9 @@
   </data>
   <data name="Appearance_LyricsStart.Content" xml:space="preserve">
     <value>Start</value>
+  </data>
+  <data name="Appearance_LyricsWeight.Text" xml:space="preserve">
+    <value>Weight</value>
   </data>
   <data name="Appearance_MiniLyrics.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Show Lyrics Line</value>
@@ -625,6 +691,15 @@
   </data>
   <data name="Appearance_TransparencyValue" xml:space="preserve">
     <value>{0}%</value>
+  </data>
+  <data name="Appearance_WordByWord.Hint" xml:space="preserve">
+    <value>Words light as they are sung, when the lyrics have their times.</value>
+  </data>
+  <data name="Appearance_WordByWord.Label" xml:space="preserve">
+    <value>Word by Word</value>
+  </data>
+  <data name="Appearance_WordsRise.Label" xml:space="preserve">
+    <value>Words Rise</value>
   </data>
   <data name="Artist_AlbumList.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Albums</value>
@@ -1318,6 +1393,9 @@
   <data name="ForYou_BecauseYouPlayed" xml:space="preserve">
     <value>Because You Played {0}</value>
   </data>
+  <data name="Font_NoneFound.Text" xml:space="preserve">
+    <value>No Fonts Found</value>
+  </data>
   <data name="ForYou_Empty.Text" xml:space="preserve">
     <value>Play some music or sign in to a source to see recommendations here.</value>
   </data>
@@ -1543,6 +1621,12 @@
   <data name="About_WelcomeGuide.Content" xml:space="preserve">
     <value>Welcome Guide…</value>
   </data>
+  <data name="LyricsLook_Gradual.Label" xml:space="preserve">
+    <value>Gradual Change</value>
+  </data>
+  <data name="LyricsLook_Reset.Content" xml:space="preserve">
+    <value>Reset to Defaults</value>
+  </data>
   <data name="Mini_Bar.Label" xml:space="preserve">
     <value>Bar</value>
   </data>
@@ -1617,6 +1701,12 @@
   </data>
   <data name="Mini_Window.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Mini Player</value>
+  </data>
+  <data name="NowPlaying_LyricsLook.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Lyrics Look</value>
+  </data>
+  <data name="NowPlaying_LyricsLook.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Lyrics Look</value>
   </data>
   <data name="PluginGuide_Open.Content" xml:space="preserve">
     <value>Plugin Guide…</value>
@@ -1887,6 +1977,21 @@
   </data>
   <data name="Trial_Undo.Content" xml:space="preserve">
     <value>Undo</value>
+  </data>
+  <data name="Weight_Bold" xml:space="preserve">
+    <value>Bold</value>
+  </data>
+  <data name="Weight_Heavy" xml:space="preserve">
+    <value>Heavy</value>
+  </data>
+  <data name="Weight_Medium" xml:space="preserve">
+    <value>Medium</value>
+  </data>
+  <data name="Weight_Regular" xml:space="preserve">
+    <value>Regular</value>
+  </data>
+  <data name="Weight_Semibold" xml:space="preserve">
+    <value>Semibold</value>
   </data>
   <data name="Welcome_Title" xml:space="preserve">
     <value>Welcome to Jellyfesh</value>

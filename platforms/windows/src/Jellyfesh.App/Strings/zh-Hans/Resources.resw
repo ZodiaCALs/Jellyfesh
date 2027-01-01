@@ -110,6 +110,21 @@
   <data name="Appearance_AnimationsSystemOff" xml:space="preserve">
     <value>Windows 的动画效果已关闭，因此一切都会立即切换。</value>
   </data>
+  <data name="Font_Monospaced" xml:space="preserve">
+    <value>等宽</value>
+  </data>
+  <data name="Font_OnThisDevice" xml:space="preserve">
+    <value>此设备上的字体</value>
+  </data>
+  <data name="Font_Rounded" xml:space="preserve">
+    <value>圆体</value>
+  </data>
+  <data name="Font_Serif" xml:space="preserve">
+    <value>衬线</value>
+  </data>
+  <data name="Font_System" xml:space="preserve">
+    <value>系统</value>
+  </data>
   <data name="Gather_Busy" xml:space="preserve">
     <value>{0} 当前繁忙，Jellyfesh 会自动继续加载。</value>
   </data>
@@ -133,6 +148,36 @@
   </data>
   <data name="Language_System" xml:space="preserve">
     <value>系统</value>
+  </data>
+  <data name="LyricsLook_Accent" xml:space="preserve">
+    <value>强调色</value>
+  </data>
+  <data name="LyricsLook_Artwork" xml:space="preserve">
+    <value>封面</value>
+  </data>
+  <data name="LyricsLook_Colour" xml:space="preserve">
+    <value>颜色</value>
+  </data>
+  <data name="LyricsLook_Font" xml:space="preserve">
+    <value>字体</value>
+  </data>
+  <data name="LyricsLook_OwnColour" xml:space="preserve">
+    <value>自定颜色…</value>
+  </data>
+  <data name="LyricsLook_SameFont" xml:space="preserve">
+    <value>与应用相同</value>
+  </data>
+  <data name="LyricsLook_Title" xml:space="preserve">
+    <value>歌词外观</value>
+  </data>
+  <data name="LyricsLook_Weight" xml:space="preserve">
+    <value>粗细</value>
+  </data>
+  <data name="LyricsLook_White" xml:space="preserve">
+    <value>白色</value>
+  </data>
+  <data name="LyricsLook_Yellow" xml:space="preserve">
+    <value>黄色</value>
   </data>
   <data name="MiniPlayer_Bar" xml:space="preserve">
     <value>横条</value>
@@ -344,6 +389,12 @@
   <data name="Appearance_DesktopLyrics.Hint" xml:space="preserve">
     <value>在一个始终位于其他应用上方的窗口中，显示正在唱的一行和下一行。</value>
   </data>
+  <data name="Appearance_EstimateWords.Hint" xml:space="preserve">
+    <value>用于只有逐行时间的歌词。字词可能与演唱不完全对应。</value>
+  </data>
+  <data name="Appearance_EstimateWords.Label" xml:space="preserve">
+    <value>估算逐字时间</value>
+  </data>
   <data name="Appearance_FluidCalm.Content" xml:space="preserve">
     <value>平静</value>
   </data>
@@ -428,6 +479,12 @@
   <data name="Appearance_LightLabel.Text" xml:space="preserve">
     <value>浅色</value>
   </data>
+  <data name="Appearance_LineTimesOnly.Text" xml:space="preserve">
+    <value>这首歌的歌词只有逐行时间。</value>
+  </data>
+  <data name="Appearance_LongNotesGrow.Label" xml:space="preserve">
+    <value>长音放大</value>
+  </data>
   <data name="Appearance_Lyrics.Text" xml:space="preserve">
     <value>歌词</value>
   </data>
@@ -446,6 +503,12 @@
   <data name="Appearance_LyricsCentre.Content" xml:space="preserve">
     <value>居中</value>
   </data>
+  <data name="Appearance_LyricsColour.Text" xml:space="preserve">
+    <value>颜色</value>
+  </data>
+  <data name="Appearance_LyricsFont.Text" xml:space="preserve">
+    <value>字体</value>
+  </data>
   <data name="Appearance_LyricsGradual.Hint" xml:space="preserve">
     <value>歌词行逐渐变亮和变暗，逐字填充的边缘柔和，上下两端的歌词逐渐淡出。</value>
   </data>
@@ -463,6 +526,9 @@
   </data>
   <data name="Appearance_LyricsStart.Content" xml:space="preserve">
     <value>靠左</value>
+  </data>
+  <data name="Appearance_LyricsWeight.Text" xml:space="preserve">
+    <value>粗细</value>
   </data>
   <data name="Appearance_MiniLyrics.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>显示歌词行</value>
@@ -625,6 +691,15 @@
   </data>
   <data name="Appearance_TransparencyValue" xml:space="preserve">
     <value>{0}%</value>
+  </data>
+  <data name="Appearance_WordByWord.Hint" xml:space="preserve">
+    <value>歌词带有逐字时间时，唱到的字词会逐个亮起。</value>
+  </data>
+  <data name="Appearance_WordByWord.Label" xml:space="preserve">
+    <value>逐字</value>
+  </data>
+  <data name="Appearance_WordsRise.Label" xml:space="preserve">
+    <value>字词上浮</value>
   </data>
   <data name="Artist_AlbumList.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>专辑</value>
@@ -1241,7 +1316,7 @@
     <value>AI 歌词和自定义随 Jellyfesh 提供；其他扩展可从 .jfpkg 文件安装。</value>
   </data>
   <data name="Extensions_Reset.Content" xml:space="preserve">
-    <value>恢复默认值</value>
+    <value>恢复默认设置</value>
   </data>
   <data name="Fact_Arranger" xml:space="preserve">
     <value>编曲</value>
@@ -1317,6 +1392,9 @@
   </data>
   <data name="ForYou_BecauseYouPlayed" xml:space="preserve">
     <value>因为你听过 {0}</value>
+  </data>
+  <data name="Font_NoneFound.Text" xml:space="preserve">
+    <value>未找到字体</value>
   </data>
   <data name="ForYou_Empty.Text" xml:space="preserve">
     <value>播放一些音乐，或登录一个来源，即可在这里看到推荐。</value>
@@ -1543,6 +1621,12 @@
   <data name="About_WelcomeGuide.Content" xml:space="preserve">
     <value>欢迎指南…</value>
   </data>
+  <data name="LyricsLook_Gradual.Label" xml:space="preserve">
+    <value>渐变</value>
+  </data>
+  <data name="LyricsLook_Reset.Content" xml:space="preserve">
+    <value>恢复默认设置</value>
+  </data>
   <data name="Mini_Bar.Label" xml:space="preserve">
     <value>横条</value>
   </data>
@@ -1617,6 +1701,12 @@
   </data>
   <data name="Mini_Window.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>迷你播放器</value>
+  </data>
+  <data name="NowPlaying_LyricsLook.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>歌词外观</value>
+  </data>
+  <data name="NowPlaying_LyricsLook.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>歌词外观</value>
   </data>
   <data name="PluginGuide_Open.Content" xml:space="preserve">
     <value>插件指南…</value>
@@ -1887,6 +1977,21 @@
   </data>
   <data name="Trial_Undo.Content" xml:space="preserve">
     <value>撤销</value>
+  </data>
+  <data name="Weight_Bold" xml:space="preserve">
+    <value>粗体</value>
+  </data>
+  <data name="Weight_Heavy" xml:space="preserve">
+    <value>特粗</value>
+  </data>
+  <data name="Weight_Medium" xml:space="preserve">
+    <value>中等</value>
+  </data>
+  <data name="Weight_Regular" xml:space="preserve">
+    <value>常规</value>
+  </data>
+  <data name="Weight_Semibold" xml:space="preserve">
+    <value>半粗</value>
   </data>
   <data name="Welcome_Title" xml:space="preserve">
     <value>欢迎使用 Jellyfesh</value>

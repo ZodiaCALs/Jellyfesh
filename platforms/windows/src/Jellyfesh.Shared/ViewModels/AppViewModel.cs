@@ -113,6 +113,7 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
         Lyrics = new LyricsPresenter(time);
         LyricsBar = new LyricsBarPresenter(time);
         Pro = new ProViewModel(Services, store, links);
+        LyricsLook = new LyricsLookViewModel(Services, Pro, tries: false);
         AiLyrics = new AiLyricsViewModel(Services, Pro);
         MiniWindow = new MiniWindowViewModel(Services, Pro, Player);
         Comments = new CommentsViewModel(Services);
@@ -144,6 +145,9 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
 
     /// <summary>The lyrics bar (the player bar's line, Desktop Lyrics).</summary>
     public LyricsBarPresenter LyricsBar { get; }
+
+    /// <summary>The lyrics' menu in Now Playing (ADR-0059).</summary>
+    public LyricsLookViewModel LyricsLook { get; }
 
     /// <summary>Jellyfesh Pro: the Pro sheet and Settings › Extensions show it.</summary>
     public ProViewModel Pro { get; }
@@ -364,6 +368,11 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
             Lyrics.ShowRomanization = state.Settings.ShowRomanization;
         }
 
+        if ((changes & (SliceChange.Settings | SliceChange.Look | SliceChange.Lyrics | SliceChange.Pro)) != 0)
+        {
+            LyricsLook.Follow(state);
+        }
+
         if (changes.HasFlag(SliceChange.Scan))
         {
             IsScanning = state.Scanning;
@@ -406,6 +415,13 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>The lyrics' views draw in the new style as soon as the presenters tell them where the song is.</summary>
+    partial void OnWordStyleChanged(WordStyle value)
+    {
+        Lyrics.Style = LyricsBar.Style = value;
+        Services.Ticker.Invalidate();
+    }
+
     private void UpdateAppearance(CoreSnapshot state)
     {
         var appearance = AppearanceResolver.Effective(state.Settings.Appearance, _systemIsDark);
@@ -415,13 +431,6 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
         Palette = AppearanceResolver.Palette(state.Theme, appearance);
         BackdropPath = state.Theme?.BackdropFor(appearance);
         BlurredCoverPath = state.Theme?.BlurredCoverFor(appearance);
-    /// <summary>The lyrics' views draw in the new style as soon as the presenters tell them where the song is.</summary>
-    partial void OnWordStyleChanged(WordStyle value)
-    {
-        Lyrics.Style = LyricsBar.Style = value;
-        Services.Ticker.Invalidate();
-    }
-
         NowPlayingBackdropPath = NowPlayingBackdrops.PathFor(state.Settings, state.Theme, appearance, state.Look);
         FluidColors = FluidField.Colors(state.Theme, Palette, appearance);
         AppIcon = AppIcons.Resolve(state.Settings.AppIcon, appearance);

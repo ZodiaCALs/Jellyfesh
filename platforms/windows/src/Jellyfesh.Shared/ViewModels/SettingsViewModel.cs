@@ -336,6 +336,7 @@ public sealed partial class SettingsViewModel : PageViewModel
         Updates = new UpdatesViewModel(services);
         Downloads = new DownloadSettingsViewModel(services);
         Language = new LanguageViewModel(services);
+        LyricsLook = new LyricsLookViewModel(services, Pro, tries: true);
         Proxy = new ProxyViewModel(services);
         SignIns = new SourceSignIns(services);
         SignIns.Requested += flow => SignInRequested?.Invoke(flow);
@@ -419,6 +420,9 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     /// <summary>Settings › Appearance › Language (ADR-0055).</summary>
     public LanguageViewModel Language { get; }
+
+    /// <summary>Settings › Appearance › Lyrics: the lyrics' font, weight and colour, and words one by one (ADR-0059), tried as every look here.</summary>
+    public LyricsLookViewModel LyricsLook { get; }
 
     /// <summary>Settings › Sources › Proxy (docs/proxy.md).</summary>
     public ProxyViewModel Proxy { get; }
@@ -532,6 +536,11 @@ public sealed partial class SettingsViewModel : PageViewModel
             {
                 extension.Plugin.TrialChanged(state.Trial);
             }
+        }
+
+        if ((changes & (SliceChange.Look | SliceChange.Lyrics | SliceChange.Pro)) != 0)
+        {
+            LyricsLook.Follow(state);
         }
 
         if (changes.HasFlag(SliceChange.Look))
@@ -1059,6 +1068,7 @@ public sealed partial class SettingsViewModel : PageViewModel
         _applied = state;
         var s = state.Settings;
         Trial.Update(state.Trial);
+        LyricsLook.Follow(state);
         OnPropertyChanged(nameof(ShowFluidMotion));
         _syncing = true;
         try

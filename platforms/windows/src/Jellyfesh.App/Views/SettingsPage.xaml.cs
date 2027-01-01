@@ -79,6 +79,8 @@ public sealed partial class SettingsPage : JfPage
         ViewModel.SignInRequested += OnSignInRequested;
         ViewModel.ExtensionsRequested += () => ShowSection(SettingsSection.Extensions); // Customize…
         ViewModel.OpeningRequested += AppHost.Window.PlayOpening;
+        LyricsWeightRow.Model = LyricsColourRow.Model = LyricsFonts.Model = ViewModel.LyricsLook;
+        LyricsColourRow.OwnAsked += OnLyricsColourAsked;
         BuildSections();
         ShowSection(SettingsSection.Appearance);
         Loaded += (_, _) =>
@@ -582,6 +584,17 @@ public sealed partial class SettingsPage : JfPage
         }
     }
 
+    /// <summary>The lyrics' fonts open at the one in use (ADR-0059).</summary>
+    private void OnLyricsFontsOpened(object? sender, object e) => LyricsFonts.Open();
+
+    /// <summary>A colour of one's own for the lyrics: the picker opens at its swatch, and each colour it goes over is tried.</summary>
+    private void OnLyricsColourAsked(object? sender, FrameworkElement swatch)
+    {
+        var picker = new ColorPicker { Color = LyricsColours.Colour(ViewModel.LyricsLook.OwnColour), IsAlphaEnabled = false, IsMoreButtonVisible = false };
+        picker.ColorChanged += (_, args) => ViewModel.LyricsLook.ChooseOwnColour(LyricsColours.Rgb(args.NewColor));
+        Grow.From(new Flyout { Content = picker }).ShowAt(swatch);
+    }
+
     /// <summary>A double click on the Lyrics Size gives the size it comes with.</summary>
     private void OnLyricsSizeDoubleTapped(object sender, DoubleTappedRoutedEventArgs e) => ViewModel.LyricsPercent = 100;
 
@@ -654,7 +667,7 @@ public sealed partial class SettingsPage : JfPage
             {
                 Tag = swatch,
                 GroupName = "AccentSwatch",
-                Style = (Style)Resources["SwatchStyle"],
+                Style = (Style)Application.Current.Resources["JfSwatchStyle"],
                 IsChecked = swatch.Index == ViewModel.SwatchIndex,
             };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, swatch.Name);

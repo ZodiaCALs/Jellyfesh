@@ -1115,6 +1115,20 @@
         <Setter Property="controls:Grow.Is" Value="True" />
     </Style>
 
+    <!-- A popover that is a small page of its own, with its own room, size and scrolling (the lyrics' menu, a list of fonts). -->
+    <Style x:Key="JfPagePresenterStyle" TargetType="FlyoutPresenter" BasedOn="{StaticResource DefaultFlyoutPresenterStyle}">
+        <Setter Property="controls:Grow.Is" Value="True" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="MaxWidth" Value="2000" />
+        <Setter Property="MaxHeight" Value="2000" />
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="ScrollViewer.HorizontalScrollMode" Value="Disabled" />
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+        <Setter Property="ScrollViewer.VerticalScrollMode" Value="Disabled" />
+        <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
+    </Style>
+
     <!--
         Lists and grids show their rows with their page (ADR-0045). The default styles give every row
         theme transitions of its own: each slid in as it first appeared, after the page's own rise, and

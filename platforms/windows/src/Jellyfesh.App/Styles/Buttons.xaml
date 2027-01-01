@@ -782,6 +782,47 @@
         <Setter Property="BorderThickness" Value="1" />
     </Style>
 
+    <!-- A colour to choose (the accent's, the lyrics'), as macOS's swatches: a 26 px dot of its Background in a 44 px target, the chosen
+         one ringed in ink-90 1 px outside it; nothing under the pointer. -->
+    <Style x:Key="JfSwatchStyle" TargetType="RadioButton">
+        <Setter Property="Width" Value="44" />
+        <Setter Property="Height" Value="44" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="CornerRadius" Value="{StaticResource JfFullRadius}" />
+        <Setter Property="th:Corners.Fit" Value="True" />
+        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="FocusVisualMargin" Value="3" />
+        <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource JfAccentText}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Grid Background="Transparent">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver" />
+                                <VisualState x:Name="Pressed" />
+                                <VisualState x:Name="Disabled" />
+                            </VisualStateGroup>
+                            <VisualStateGroup x:Name="CheckStates">
+                                <VisualState x:Name="Checked">
+                                    <VisualState.Setters>
+                                        <Setter Target="Ring.Opacity" Value="1" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Unchecked" />
+                                <VisualState x:Name="Indeterminate" />
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <Ellipse x:Name="Ring" Width="32" Height="32" Opacity="0" Stroke="{ThemeResource JfInk90}" StrokeThickness="2" />
+                        <Ellipse Width="26" Height="26" Fill="{TemplateBinding Background}" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!--
         ===== Choices side by side (Lyrics | Queue | Info) =====
         A capsule track and a capsule thumb 3 inside it all round (the track's edge and 2), so the corners

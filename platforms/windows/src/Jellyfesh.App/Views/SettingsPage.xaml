@@ -13,6 +13,7 @@
     xmlns:settings="using:Jellyfesh.Settings"
     xmlns:shell="using:Jellyfesh.App.Shell"
     xmlns:th="using:Jellyfesh.App.Theming"
+    xmlns:views="using:Jellyfesh.App.Views"
     xmlns:vm="using:Jellyfesh.ViewModels"
     NavigationCacheMode="Enabled">
 
@@ -21,45 +22,6 @@
         <Style x:Key="JfSecondaryBodyText" TargetType="TextBlock" BasedOn="{StaticResource JfBodyText}">
             <Setter Property="FontSize" Value="{ThemeResource JfType13}" />
             <Setter Property="Foreground" Value="{ThemeResource JfInk70}" />
-        </Style>
-
-        <!-- An accent swatch, as macOS's: a 26 px dot in a 44 px target, the chosen one ringed in ink-90 1 px outside it; nothing under the pointer. -->
-        <Style x:Key="SwatchStyle" TargetType="RadioButton">
-            <Setter Property="Width" Value="44" />
-            <Setter Property="Height" Value="44" />
-            <Setter Property="MinWidth" Value="0" />
-            <Setter Property="Padding" Value="0" />
-            <Setter Property="CornerRadius" Value="22" />
-            <Setter Property="UseSystemFocusVisuals" Value="True" />
-            <Setter Property="FocusVisualMargin" Value="3" />
-            <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource JfAccentText}" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="RadioButton">
-                        <Grid Background="Transparent">
-                            <VisualStateManager.VisualStateGroups>
-                                <VisualStateGroup x:Name="CommonStates">
-                                    <VisualState x:Name="Normal" />
-                                    <VisualState x:Name="PointerOver" />
-                                    <VisualState x:Name="Pressed" />
-                                    <VisualState x:Name="Disabled" />
-                                </VisualStateGroup>
-                                <VisualStateGroup x:Name="CheckStates">
-                                    <VisualState x:Name="Checked">
-                                        <VisualState.Setters>
-                                            <Setter Target="Ring.Opacity" Value="1" />
-                                        </VisualState.Setters>
-                                    </VisualState>
-                                    <VisualState x:Name="Unchecked" />
-                                    <VisualState x:Name="Indeterminate" />
-                                </VisualStateGroup>
-                            </VisualStateManager.VisualStateGroups>
-                            <Ellipse x:Name="Ring" Width="32" Height="32" Opacity="0" Stroke="{ThemeResource JfInk90}" StrokeThickness="2" />
-                            <Ellipse Width="26" Height="26" Fill="{TemplateBinding Background}" />
-                        </Grid>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
         </Style>
 
         <!-- A group of settings, as Jellyfesh Web draws it: a Mist card (JfCardStyle) with its heading inside, 20 by 24 epx in. -->
@@ -609,7 +571,7 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- Lyrics: Lyrics Size, Lyrics Alignment, Show Translations, Show Romanization, Gradual Change (ADR-0051), the bar and the desktop's (they live only here). -->
+                    <!-- Lyrics: Lyrics Size, Font, Weight, Colour and Word by Word (ADR-0059), Lyrics Alignment, Show Translations, Show Romanization, Gradual Change (ADR-0051), the bar and the desktop's. -->
                     <Border x:Name="LyricsGroup" Style="{StaticResource SettingsGroup}">
                         <StackPanel Spacing="12">
                             <TextBlock x:Uid="Appearance_Lyrics" Style="{StaticResource CardHeading}" Text="Lyrics" />
@@ -637,6 +599,49 @@
                                 <TextBlock Grid.Column="3" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" FontSize="{ThemeResource JfType22}" FontWeight="SemiBold" Foreground="{ThemeResource JfInk70}" Text="A" />
                                 <TextBlock Grid.Column="4" MinWidth="48" VerticalAlignment="Center" Style="{StaticResource JfTimeText}" Text="{x:Bind ViewModel.LyricsPercentText, Mode=OneWay}" TextAlignment="Right" />
                             </Grid>
+
+                            <!-- Font, Weight and Colour (Jellyfesh Pro), and words one by one (ADR-0059), as in the lyrics' menu in Now Playing. -->
+                            <controls:SettingRow>
+                                <TextBlock x:Uid="Appearance_LyricsFont" VerticalAlignment="Center" Style="{StaticResource JfBodyText}" Text="Font" />
+                                <Button x:Name="LyricsFontButton" Style="{StaticResource JfPillStyle}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <TextBlock MaxWidth="260" VerticalAlignment="Center" FontFamily="{x:Bind views:FontList.Face(ViewModel.LyricsLook.Font), Mode=OneWay}" Text="{x:Bind ViewModel.LyricsLook.FontTitle, Mode=OneWay}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                        <controls:StrokeIcon VerticalAlignment="Center" Data="{StaticResource IconChevronDown}" Size="14" />
+                                    </StackPanel>
+                                    <Button.Flyout>
+                                        <Flyout controls:Grow.In="True" FlyoutPresenterStyle="{StaticResource JfPagePresenterStyle}" Opened="OnLyricsFontsOpened" Placement="BottomEdgeAlignedRight">
+                                            <views:FontList x:Name="LyricsFonts" Width="320" Height="420" Margin="12" />
+                                        </Flyout>
+                                    </Button.Flyout>
+                                </Button>
+                            </controls:SettingRow>
+                            <controls:SettingRow>
+                                <StackPanel VerticalAlignment="Center" Orientation="Horizontal" Spacing="8">
+                                    <TextBlock x:Uid="Appearance_LyricsWeight" VerticalAlignment="Center" Style="{StaticResource JfBodyText}" Text="Weight" />
+                                    <Border VerticalAlignment="Center" Style="{StaticResource JfProBadgeStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.LooksNeedPro), Mode=OneWay}">
+                                        <TextBlock x:Uid="Pro_Badge" Style="{StaticResource JfProBadgeText}" Text="Pro" />
+                                    </Border>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="12">
+                                    <TextBlock VerticalAlignment="Center" Style="{StaticResource JfCaptionText}" Text="{x:Bind ViewModel.LyricsLook.WeightName, Mode=OneWay}" />
+                                    <controls:LyricsWeights x:Name="LyricsWeightRow" Width="280" />
+                                </StackPanel>
+                            </controls:SettingRow>
+                            <controls:SettingRow>
+                                <StackPanel VerticalAlignment="Center" Orientation="Horizontal" Spacing="8">
+                                    <TextBlock x:Uid="Appearance_LyricsColour" VerticalAlignment="Center" Style="{StaticResource JfBodyText}" Text="Colour" />
+                                    <Border VerticalAlignment="Center" Style="{StaticResource JfProBadgeStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.LooksNeedPro), Mode=OneWay}">
+                                        <TextBlock x:Uid="Pro_Badge" Style="{StaticResource JfProBadgeText}" Text="Pro" />
+                                    </Border>
+                                </StackPanel>
+                                <controls:LyricsColours x:Name="LyricsColourRow" Margin="-9,-4" />
+                            </controls:SettingRow>
+                            <controls:SwitchRow x:Uid="Appearance_WordByWord" Hint="Words light as they are sung, when the lyrics have their times." IsOn="{x:Bind ViewModel.LyricsLook.WordByWord, Mode=TwoWay}" Label="Word by Word" />
+                            <StackPanel Margin="20,0,0,0" Spacing="12" Visibility="{x:Bind shell:Bind.Visible(ViewModel.LyricsLook.WordByWord), Mode=OneWay}">
+                                <controls:SwitchRow x:Uid="Appearance_WordsRise" IsOn="{x:Bind ViewModel.LyricsLook.WordsRise, Mode=TwoWay}" Label="Words Rise" />
+                                <controls:SwitchRow x:Uid="Appearance_LongNotesGrow" IsOn="{x:Bind ViewModel.LyricsLook.LongNotesGrow, Mode=TwoWay}" Label="Long Notes Grow" />
+                                <controls:SwitchRow x:Uid="Appearance_EstimateWords" Hint="For lyrics with times for lines only. The words may not match the singing." IsOn="{x:Bind ViewModel.LyricsLook.EstimateWords, Mode=TwoWay}" Label="Estimate the Words" />
+                            </StackPanel>
                             <controls:SettingRow>
                                 <TextBlock x:Uid="Appearance_LyricsAlign" VerticalAlignment="Center" Style="{StaticResource JfBodyText}" Text="Lyrics Alignment" />
                                 <Border Style="{StaticResource JfSegmentTrackStyle}">

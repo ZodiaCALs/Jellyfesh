@@ -4,6 +4,8 @@ using System.Security;
 using System.Text;
 using Jellyfesh.App.Views;
 using Jellyfesh.Core;
+using Jellyfesh.ViewModels;
+using Microsoft.UI.Xaml;
 
 namespace Jellyfesh.App.Shell;
 
@@ -52,6 +54,125 @@ internal sealed class SmokeWords(MainWindow window)
             $"timing: the lyrics while they are sung, word by word: {sung.All:F1} % of a processor, the window's thread {sung.Window:F1} %; paused {still.All:F1} % and {still.Window:F1} %"));
         window.CloseNowPlaying();
         await Task.Delay(600);
+    }
+
+    /// <summary>
+    /// The words as they light, in films and in pictures of a moment: the lines gliding to the next one, quick words, a long
+    /// note in each script, at the smallest and the largest size; with Calm, without a fill and as a whole; and the lyrics' menu.
+    /// </summary>
+    public async Task PictureAsync(SmokeScreenshots shots)
+    {
+        if (!SmokeDesktop.IsThere)
+        {
+            AppLog.Write("smoke test: no desktop to film the words on");
+            return;
+        }
+
+        await PlayAsync();
+        window.ResizeForSmokeTest(1280, 860);
+        window.OpenNowPlaying(NowPlayingPanel.Lyrics);
+        SmokeDesktop.Park();
+        await Task.Delay(1500);
+        await FilmAsync(shots, "words-glide", 10_700, apart: 45, whole: true);
+        await FilmAsync(shots, "words-quick", 5_950, apart: 60);
+        await FilmAsync(shots, "words-held-latin", 17_150, apart: 170);
+        await FilmAsync(shots, "words-held-chinese", 22_100, apart: 140);
+        await FilmAsync(shots, "words-held-japanese", 26_600, apart: 130);
+        await FilmAsync(shots, "words-held-korean", 32_100, apart: 150);
+
+        // In the middle of a long note, at rest: every pixel can be looked at.
+        foreach (var (name, scale) in new[] { ("60", 0.6f), ("100", 1f), ("200", 2f) })
+        {
+            await SetAsync(s => s with { LyricsScale = scale });
+            await AtAsync(18_000);
+            await shots.CaptureAsync(window, $"words-size-{name}", settle: 0);
+        }
+
+        await AtAsync(27_300);
+        await shots.CaptureAsync(window, "words-size-200-japanese", settle: 0);
+        await SetAsync(s => s with { LyricsScale = 1f });
+        await shots.SetAppearanceAsync(AppearancePreference.Dark);
+        await AtAsync(18_000);
+        await shots.CaptureAsync(window, "words-dark", settle: 0);
+        await shots.SetAppearanceAsync(AppearancePreference.Light);
+
+        // Calm only fills; with Word by Word off the whole line is lit; with Animations Off a word lights when it begins.
+        await SetAsync(s => s with { Animations = Animations.Calm });
+        await FilmAsync(shots, "words-calm", 5_950, apart: 60);
+        await SetAsync(s => s with { Animations = Animations.Lively, WordByWord = false });
+        await AtAsync(18_000);
+        await shots.CaptureAsync(window, "words-whole-line", settle: 0);
+        await SetAsync(s => s with { Animations = Animations.Off, WordByWord = true });
+        await AtAsync(18_000);
+        await shots.CaptureAsync(window, "words-steps", settle: 0);
+        await SetAsync(s => s with { Animations = Animations.Lively });
+
+        await MenuAsync(shots);
+        window.CloseNowPlaying();
+        await Task.Delay(600);
+    }
+
+    /// <summary>The lyrics' menu beside the lyrics, its fonts, and as a sheet in the narrowest window.</summary>
+    public async Task MenuAsync(SmokeScreenshots shots)
+    {
+        var view = (NowPlayingView)window.NowPlayingElement;
+        await AtAsync(18_000);
+        view.ToggleLyricsLookForSmokeTest();
+        await SmokeTest.UntilAsync(() => view.LyricsLookForSmokeTest is not null, "the lyrics' menu opens");
+        await shots.CaptureAsync(window, "lyrics-look", settle: 700);
+        view.LyricsLookForSmokeTest!.ShowFontsForSmokeTest();
+        await shots.CaptureAsync(window, "lyrics-look-fonts", settle: 900);
+        view.ToggleLyricsLookForSmokeTest();
+        await SmokeTest.UntilAsync(() => view.LyricsLookForSmokeTest is null, "the lyrics' menu closes");
+
+        await shots.SetAppearanceAsync(AppearancePreference.Dark);
+        view.ToggleLyricsLookForSmokeTest();
+        await shots.CaptureAsync(window, "lyrics-look-dark", settle: 700);
+        view.ToggleLyricsLookForSmokeTest();
+        await shots.SetAppearanceAsync(AppearancePreference.Light);
+        window.ResizeForSmokeTest(ShellLayout.LeastWidth, 700);
+        await Task.Delay(700);
+        view.ToggleLyricsLookForSmokeTest();
+        await SmokeTest.UntilAsync(() => view.LyricsLookForSmokeTest is not null, "the lyrics' menu opens in a narrow window");
+        await shots.CaptureAsync(window, "lyrics-look-narrow", settle: 700);
+        view.ToggleLyricsLookForSmokeTest();
+        window.ResizeForSmokeTest(1280, 860);
+        await Task.Delay(500);
+    }
+
+    /// <summary>Films the line that is sung from <paramref name="ms"/> on, while the song plays; <paramref name="whole"/>: the whole pane.</summary>
+    private async Task FilmAsync(SmokeScreenshots shots, string name, int ms, int apart, bool whole = false)
+    {
+        await AtAsync(ms - 700);
+        AppHost.Services.Send(new CoreCommand.Play());
+        await SmokeTest.UntilAsync(() => AppHost.Services.Ticker.PositionUsNow() / 1000 >= ms, $"the song comes to {ms} ms");
+        var line = whole ? null : window.NowPlayingElement is { } view ? Visuals.All<Controls.LyricLineView>(view).FirstOrDefault(l => l.Line is { IsActive: true }) : null;
+        var part = SmokeDesktop.PlaceOf(window.Handle, (FrameworkElement?)line ?? Visuals.All<LyricsView>(window.NowPlayingElement).First());
+        await SmokeFilm.TakeAsync(window, shots, name, () => { }, part, apart: apart, columns: whole ? 4 : 2, divide: whole ? 2 : 1);
+        AppHost.Services.Send(new CoreCommand.Pause());
+        await SmokeTest.UntilAsync(() => !AppHost.App.Player.IsPlaying, "the song pauses");
+    }
+
+    /// <summary>The song stands still at this moment, with the lines and their colours at rest.</summary>
+    private static async Task AtAsync(int ms)
+    {
+        if (AppHost.App.Player.IsPlaying)
+        {
+            AppHost.Services.Send(new CoreCommand.Pause());
+            await SmokeTest.UntilAsync(() => !AppHost.App.Player.IsPlaying, "the song pauses");
+        }
+
+        AppHost.App.Player.SeekToUs(ms * 1000L);
+        await SmokeTest.UntilAsync(() => Math.Abs((AppHost.Services.Ticker.PositionUsNow() / 1000) - ms) < 40, $"the song goes to {ms} ms");
+        await Task.Delay(1100);
+    }
+
+    private static async Task SetAsync(Func<AppSettings, AppSettings> change)
+    {
+        var wanted = change(AppHost.App.Settings);
+        AppHost.Services.Send(new CoreCommand.SetSettings(wanted));
+        await SmokeTest.UntilAsync(() => AppHost.App.Settings == wanted, "the setting changes");
+        await Task.Delay(300);
     }
 
     /// <summary>Puts the song into the library and plays it, with Windows' animations on.</summary>

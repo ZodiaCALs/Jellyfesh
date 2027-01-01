@@ -140,6 +140,7 @@ internal static class SmokeTest
                 {
                     await StepAsync("Customize's Corners, Text Size and Density", new SmokeLook(window, shots, shapes).RunAsync);
                     await StepAsync("what moves", new SmokeMotion(window, shots).RunAsync);
+                    await StepAsync("words one by one", () => new SmokeWords(window).PictureAsync(shots));
                 }
 
                 await new SmokeShortcuts(window, shots, shapes).RunAsync();

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The list of fonts (ADR-0039, ADR-0059): a field that searches it, Same as the App and the typefaces, then the fonts on
+    this device under their heading, each name in its own font. What the keyboard or a click goes to is chosen at once, and the list
+    stays, so that the lyrics beside it show one after another.
+-->
+<UserControl
+    x:Class="Jellyfesh.App.Views.FontList"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:shell="using:Jellyfesh.App.Shell"
+    xmlns:views="using:Jellyfesh.App.Views"
+    xmlns:vm="using:Jellyfesh.ViewModels"
+    IsTabStop="False">
+    <Grid RowSpacing="8">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <TextBox x:Name="Search" x:Uid="Settings_FontSearch" PlaceholderText="Search Fonts" PreviewKeyDown="OnSearchKeyDown" TextChanged="OnSearchChanged" />
+        <ListView x:Name="List" Grid.Row="1" ContainerContentChanging="OnRowShown" SelectionChanged="OnChosen" SelectionMode="Single">
+            <ListView.ItemContainerStyle>
+                <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+                    <Setter Property="MinHeight" Value="36" />
+                    <Setter Property="Padding" Value="12,0,8,0" />
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                </Style>
+            </ListView.ItemContainerStyle>
+            <ListView.ItemTemplate>
+                <DataTemplate x:DataType="vm:FontRow">
+                    <Grid>
+                        <TextBlock VerticalAlignment="Center" FontFamily="{x:Bind views:FontList.Face(Value)}" Style="{StaticResource JfBodyText}" Text="{x:Bind Title}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Visibility="{x:Bind shell:Bind.Collapsed(IsHeading)}" />
+                        <TextBlock Margin="0,8,0,4" VerticalAlignment="Bottom" AutomationProperties.HeadingLevel="Level3" FontWeight="SemiBold" Style="{StaticResource JfCaptionText}" Text="{x:Bind Title}" Visibility="{x:Bind shell:Bind.Visible(IsHeading)}" />
+                    </Grid>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
+        <TextBlock x:Name="None" x:Uid="Font_NoneFound" Grid.Row="1" Margin="12,8,0,0" Style="{StaticResource JfSecondaryBodyText}" Text="No Fonts Found" Visibility="Collapsed" />
+    </Grid>
+</UserControl>

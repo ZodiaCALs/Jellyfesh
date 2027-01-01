@@ -103,8 +103,18 @@
                         <RadioButton x:Name="CommentsTab" x:Uid="NowPlaying_CommentsTab" Checked="OnViewChecked" Content="Comments" GroupName="NowPlayingViews" Style="{StaticResource JfSegmentStyle}" Visibility="{x:Bind shell:Bind.Visible(Comments.IsAvailable), Mode=OneWay}" />
                     </StackPanel>
                 </Border>
-                <!-- Show Translations (while the lyrics have a translation) and Vinyl (ADR-0038), then the mini player. -->
+                <!-- Lyrics Look (while the lyrics show: ADR-0059), Show Translations (while the lyrics have a translation) and Vinyl (ADR-0038), then the mini player. -->
                 <StackPanel Grid.Column="2" HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8">
+                    <ToggleButton
+                        x:Name="LyricsLookButton"
+                        x:Uid="NowPlaying_LyricsLook"
+                        AutomationProperties.Name="Lyrics Look"
+                        Click="OnLyricsLookClick"
+                        Style="{StaticResource JfStageToggleCircleStyle}"
+                        ToolTipService.ToolTip="Lyrics Look"
+                        Visibility="Collapsed">
+                        <TextBlock AutomationProperties.AccessibilityView="Raw" FontSize="{ThemeResource JfType15}" FontWeight="SemiBold" Text="Aa" />
+                    </ToggleButton>
                     <ToggleButton
                         x:Name="TranslationsToggle"
                         x:Uid="NowPlaying_Translations"

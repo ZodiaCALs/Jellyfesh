@@ -110,6 +110,21 @@
   <data name="Appearance_AnimationsSystemOff" xml:space="preserve">
     <value>Windows のアニメーション効果がオフのため、すべてがすぐに切り替わります。</value>
   </data>
+  <data name="Font_Monospaced" xml:space="preserve">
+    <value>等幅</value>
+  </data>
+  <data name="Font_OnThisDevice" xml:space="preserve">
+    <value>このデバイスのフォント</value>
+  </data>
+  <data name="Font_Rounded" xml:space="preserve">
+    <value>丸ゴシック</value>
+  </data>
+  <data name="Font_Serif" xml:space="preserve">
+    <value>明朝</value>
+  </data>
+  <data name="Font_System" xml:space="preserve">
+    <value>システム</value>
+  </data>
   <data name="Gather_Busy" xml:space="preserve">
     <value>{0} が混み合っています。続きは自動で読み込みます。</value>
   </data>
@@ -133,6 +148,36 @@
   </data>
   <data name="Language_System" xml:space="preserve">
     <value>システム</value>
+  </data>
+  <data name="LyricsLook_Accent" xml:space="preserve">
+    <value>アクセントカラー</value>
+  </data>
+  <data name="LyricsLook_Artwork" xml:space="preserve">
+    <value>アートワーク</value>
+  </data>
+  <data name="LyricsLook_Colour" xml:space="preserve">
+    <value>カラー</value>
+  </data>
+  <data name="LyricsLook_Font" xml:space="preserve">
+    <value>フォント</value>
+  </data>
+  <data name="LyricsLook_OwnColour" xml:space="preserve">
+    <value>カスタムカラー…</value>
+  </data>
+  <data name="LyricsLook_SameFont" xml:space="preserve">
+    <value>アプリと同じ</value>
+  </data>
+  <data name="LyricsLook_Title" xml:space="preserve">
+    <value>歌詞の見た目</value>
+  </data>
+  <data name="LyricsLook_Weight" xml:space="preserve">
+    <value>太さ</value>
+  </data>
+  <data name="LyricsLook_White" xml:space="preserve">
+    <value>ホワイト</value>
+  </data>
+  <data name="LyricsLook_Yellow" xml:space="preserve">
+    <value>イエロー</value>
   </data>
   <data name="MiniPlayer_Bar" xml:space="preserve">
     <value>バー</value>
@@ -344,6 +389,12 @@
   <data name="Appearance_DesktopLyrics.Hint" xml:space="preserve">
     <value>歌われている行と次の行を、ほかのアプリより手前に表示されるウインドウに表示します。</value>
   </data>
+  <data name="Appearance_EstimateWords.Hint" xml:space="preserve">
+    <value>行ごとの時間しかない歌詞に使います。歌声とずれることがあります。</value>
+  </data>
+  <data name="Appearance_EstimateWords.Label" xml:space="preserve">
+    <value>言葉のタイミングを推定</value>
+  </data>
   <data name="Appearance_FluidCalm.Content" xml:space="preserve">
     <value>穏やか</value>
   </data>
@@ -428,6 +479,12 @@
   <data name="Appearance_LightLabel.Text" xml:space="preserve">
     <value>ライト</value>
   </data>
+  <data name="Appearance_LineTimesOnly.Text" xml:space="preserve">
+    <value>この曲の歌詞には、行ごとの時間しかありません。</value>
+  </data>
+  <data name="Appearance_LongNotesGrow.Label" xml:space="preserve">
+    <value>長い音で大きくなる</value>
+  </data>
   <data name="Appearance_Lyrics.Text" xml:space="preserve">
     <value>歌詞</value>
   </data>
@@ -446,6 +503,12 @@
   <data name="Appearance_LyricsCentre.Content" xml:space="preserve">
     <value>中央揃え</value>
   </data>
+  <data name="Appearance_LyricsColour.Text" xml:space="preserve">
+    <value>カラー</value>
+  </data>
+  <data name="Appearance_LyricsFont.Text" xml:space="preserve">
+    <value>フォント</value>
+  </data>
   <data name="Appearance_LyricsGradual.Hint" xml:space="preserve">
     <value>行がゆっくり明るくなって暗くなり、単語はやわらかな境目で塗られ、上下の端で行が薄れます。</value>
   </data>
@@ -463,6 +526,9 @@
   </data>
   <data name="Appearance_LyricsStart.Content" xml:space="preserve">
     <value>左揃え</value>
+  </data>
+  <data name="Appearance_LyricsWeight.Text" xml:space="preserve">
+    <value>太さ</value>
   </data>
   <data name="Appearance_MiniLyrics.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>歌詞の行を表示</value>
@@ -625,6 +691,15 @@
   </data>
   <data name="Appearance_TransparencyValue" xml:space="preserve">
     <value>{0}%</value>
+  </data>
+  <data name="Appearance_WordByWord.Hint" xml:space="preserve">
+    <value>歌詞に言葉ごとの時間があれば、歌われる言葉から順に光ります。</value>
+  </data>
+  <data name="Appearance_WordByWord.Label" xml:space="preserve">
+    <value>一語ずつ</value>
+  </data>
+  <data name="Appearance_WordsRise.Label" xml:space="preserve">
+    <value>言葉が浮き上がる</value>
   </data>
   <data name="Artist_AlbumList.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>アルバム</value>
@@ -1241,7 +1316,7 @@
     <value>AI 歌詞とカスタマイズは Jellyfesh に含まれています。ほかの拡張機能は .jfpkg ファイルからインストールします。</value>
   </data>
   <data name="Extensions_Reset.Content" xml:space="preserve">
-    <value>既定値に戻す</value>
+    <value>デフォルトに戻す</value>
   </data>
   <data name="Fact_Arranger" xml:space="preserve">
     <value>編曲</value>
@@ -1317,6 +1392,9 @@
   </data>
   <data name="ForYou_BecauseYouPlayed" xml:space="preserve">
     <value>{0} を再生したあなたへ</value>
+  </data>
+  <data name="Font_NoneFound.Text" xml:space="preserve">
+    <value>フォントが見つかりません</value>
   </data>
   <data name="ForYou_Empty.Text" xml:space="preserve">
     <value>音楽を再生するか、ソースにサインインすると、ここにおすすめが表示されます。</value>
@@ -1543,6 +1621,12 @@
   <data name="About_WelcomeGuide.Content" xml:space="preserve">
     <value>ウェルカムガイド…</value>
   </data>
+  <data name="LyricsLook_Gradual.Label" xml:space="preserve">
+    <value>なめらかに変化</value>
+  </data>
+  <data name="LyricsLook_Reset.Content" xml:space="preserve">
+    <value>デフォルトに戻す</value>
+  </data>
   <data name="Mini_Bar.Label" xml:space="preserve">
     <value>バー</value>
   </data>
@@ -1617,6 +1701,12 @@
   </data>
   <data name="Mini_Window.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>ミニプレーヤー</value>
+  </data>
+  <data name="NowPlaying_LyricsLook.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>歌詞の見た目</value>
+  </data>
+  <data name="NowPlaying_LyricsLook.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>歌詞の見た目</value>
   </data>
   <data name="PluginGuide_Open.Content" xml:space="preserve">
     <value>プラグインガイド…</value>
@@ -1887,6 +1977,21 @@
   </data>
   <data name="Trial_Undo.Content" xml:space="preserve">
     <value>元に戻す</value>
+  </data>
+  <data name="Weight_Bold" xml:space="preserve">
+    <value>ボールド</value>
+  </data>
+  <data name="Weight_Heavy" xml:space="preserve">
+    <value>ヘビー</value>
+  </data>
+  <data name="Weight_Medium" xml:space="preserve">
+    <value>ミディアム</value>
+  </data>
+  <data name="Weight_Regular" xml:space="preserve">
+    <value>レギュラー</value>
+  </data>
+  <data name="Weight_Semibold" xml:space="preserve">
+    <value>セミボールド</value>
   </data>
   <data name="Welcome_Title" xml:space="preserve">
     <value>Jellyfesh へようこそ</value>

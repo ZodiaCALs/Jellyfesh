@@ -96,6 +96,20 @@ public sealed partial class NowPlayingView : UserControl
                 ApplyVinyl();
             }
         };
+        Shell.Lyrics.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(LyricsPresenter.HasLyrics))
+            {
+                OfferLyricsLook();
+            }
+        };
+        Player.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(PlayerViewModel.IsRemote))
+            {
+                OfferLyricsLook();
+            }
+        };
         Player.SongChanging += OnSongChanging;
         Player.HeartPressed += given => Pop.Play(Heart, given);
         ShowNames();
@@ -206,6 +220,7 @@ public sealed partial class NowPlayingView : UserControl
     public void Close(bool animate)
     {
         _open = false;
+        _lyricsLook?.Hide();
         ApplyVinyl();
         Animate(opening: false, animate);
     }
@@ -465,6 +480,7 @@ public sealed partial class NowPlayingView : UserControl
         {
             Comments.Open();
         }
+        OfferLyricsLook();
         ViewsChanged?.Invoke(this, EventArgs.Empty);
         if (ShowsLyrics && !lyricsWereShown)
         {

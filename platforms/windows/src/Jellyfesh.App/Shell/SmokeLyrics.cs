@@ -51,6 +51,7 @@ internal sealed class SmokeLyrics(MainWindow window, SmokeScreenshots shots)
             // With Windows' larger text: a line in two rows, one with what stands under it, and the narrowest window.
             await AtAsync(5250, "wrapped");
             await AtAsync(33_300, "joined");
+            await new SmokeWords(window).MenuAsync(shots);
             await SmallAsync();
             window.CloseNowPlaying();
             return;
@@ -81,7 +82,7 @@ internal sealed class SmokeLyrics(MainWindow window, SmokeScreenshots shots)
         await AtAsync(5250, "gradual-off");
         await GradualAsync(true);
 
-        // Reduce Motion: the whole line is lit at once.
+        // Windows' animations off: a word lights when it begins, without a fill.
         AppHost.App.SetSystemPreferences(isDark: false, standsStill: true);
         await AtAsync(5250, "still");
         AppHost.App.SetSystemPreferences(isDark: false, standsStill: false);

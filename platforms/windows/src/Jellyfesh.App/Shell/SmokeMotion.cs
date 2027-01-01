@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Jellyfesh.App.Controls;
 using Jellyfesh.App.Platform;
@@ -11,17 +10,12 @@ using Microsoft.UI.Xaml.Controls;
 namespace Jellyfesh.App.Shell;
 
 /// <summary>
-/// The smoke test's look at what moves (ADR-0056; docs/ui.md, "Movement"), of which a picture at rest shows nothing: a strip of
-/// twelve moments through each of the main movements, in Lively and in Calm, in one picture each. The screen is read on
-/// a thread of its own while the window goes on, as neither may wait for the other, and the log has the times the moments
-/// are from. It also goes through the places faster than they come, and looks whether the last one is there.
+/// The smoke test's look at what moves (ADR-0056; docs/ui.md, "Movement"): a strip of twelve moments through each of the main
+/// movements, in Lively and in Calm, in one picture each (SmokeFilm). It also goes through the places faster than they come,
+/// and looks whether the last one is there.
 /// </summary>
 internal sealed class SmokeMotion(MainWindow window, SmokeScreenshots shots)
 {
-    /// <summary>The moments of a strip, and how far apart they are meant to be.</summary>
-    private const int Moments = 12;
-    private const int Apart = 30;
-
     public async Task RunAsync()
     {
         if (!SmokeDesktop.IsThere || !AppHost.App.Player.HasTrack)
@@ -44,6 +38,7 @@ internal sealed class SmokeMotion(MainWindow window, SmokeScreenshots shots)
 
     private async Task LevelAsync(string level)
     {
+        await shots.PlayAsync(); // an album, for the songs to follow one another
         await RestAsync(() => window.ShowSection("home"));
         await FilmAsync($"motion-place-down-{level}", () => window.ShowSection("songs"));
         await FilmAsync($"motion-place-up-{level}", () => window.ShowSection("albums"));
@@ -84,8 +79,8 @@ internal sealed class SmokeMotion(MainWindow window, SmokeScreenshots shots)
         await Task.Delay(300);
         Task<bool>? asked = null;
         var dialog = new ContentDialog { Title = "Jellyfesh", Content = new TextBlock { Text = "1 2 3" }, CloseButtonText = AppHost.L.Get("Action_Cancel") };
-        await FilmAsync($"motion-sheet-{level}", () => asked = AskAsync(dialog));
-        await FilmAsync($"motion-sheet-away-{level}", dialog.Hide);
+        await FilmAsync($"motion-sheet-{level}", () => asked = AskAsync(dialog), MiddlePart());
+        await FilmAsync($"motion-sheet-away-{level}", dialog.Hide, MiddlePart());
         if (asked is not null)
         {
             await asked;
@@ -94,13 +89,13 @@ internal sealed class SmokeMotion(MainWindow window, SmokeScreenshots shots)
         if (Visuals.All<Button>(window.BarForSmokeTest).LastOrDefault(b => b.IsLoaded && b.ActualWidth > 0) is { } more)
         {
             await SmokeDesktop.PointAtAsync(window, more);
-            await FilmAsync($"motion-menu-{level}", () => _ = SmokeDesktop.ClickAsync(), BarPart());
+            await FilmAsync($"motion-menu-{level}", () => _ = SmokeDesktop.ClickAsync(), BarPart(), after: 200);
             await FilmAsync($"motion-menu-away-{level}", () => _ = SmokeDesktop.KeyAsync(Windows.System.VirtualKey.Escape), BarPart());
         }
 
         SmokeDesktop.Park();
         await Task.Delay(300);
-        await FilmAsync($"motion-heart-{level}", () => AppHost.App.Player.ToggleFavoriteCommand.Execute(null), BarPart());
+        await FilmAsync($"motion-heart-{level}", () => AppHost.App.Player.ToggleFavoriteCommand.Execute(null), HeartPart());
         AppHost.App.Player.ToggleFavoriteCommand.Execute(null);
 
         await RestAsync(() => window.ShowSection("albums"));
@@ -122,6 +117,20 @@ internal sealed class SmokeMotion(MainWindow window, SmokeScreenshots shots)
         await shots.CaptureAsync(window, $"motion-after-haste-{level}", settle: 100);
     }
 
+    /// <summary>The player bar's start: the cover, the names and the heart.</summary>
+    private PixelRect HeartPart()
+    {
+        var at = SmokeDesktop.PlaceOf(window.Handle, window.BarForSmokeTest);
+        return new PixelRect(at.X, at.Y, Math.Min(400, at.Width / 2), at.Height);
+    }
+
+    /// <summary>The middle of the window, where a dialog's sheet stands.</summary>
+    private PixelRect MiddlePart()
+    {
+        var (at, size) = (window.AppWindow.Position, window.AppWindow.Size);
+        return new PixelRect(at.X + (size.Width / 2) - 230, at.Y + (size.Height / 2) - 130, 460, 260);
+    }
+
     /// <summary>The player bar's end, with room over it for a menu.</summary>
     private PixelRect BarPart()
     {
@@ -139,46 +148,5 @@ internal sealed class SmokeMotion(MainWindow window, SmokeScreenshots shots)
         await Task.Delay(900);
     }
 
-    private async Task FilmAsync(string name, Action act, PixelRect? part = null)
-    {
-        SmokeDesktop.Raise(window.Handle);
-        await SmokeTest.FramesAsync(2);
-        var (at, size) = (window.AppWindow.Position, window.AppWindow.Size);
-        var all = part ?? new PixelRect(at.X, at.Y, size.Width, size.Height);
-        var divide = part is null ? 3 : 1;
-        var times = new List<long>();
-        var pictures = new List<(byte[] Pixels, int Width, int Height)>();
-        var clock = Stopwatch.StartNew();
-        var filming = Task.Run(() =>
-        {
-            for (var i = 0; i < Moments; i++)
-            {
-                var wait = (i * Apart) - clock.ElapsedMilliseconds;
-                if (wait > 0)
-                {
-                    Thread.Sleep((int)wait);
-                }
-
-                times.Add(clock.ElapsedMilliseconds);
-                if (SmokeDesktop.Picture(all) is { } picture)
-                {
-                    pictures.Add(SmokeWindow.Smaller(picture, divide));
-                }
-
-                if (i == 0)
-                {
-                    window.DispatcherQueue.TryEnqueue(() => act()); // after the moment before it
-                }
-            }
-        });
-        await filming;
-        if (pictures.Count > 0)
-        {
-            var (pixels, width, height) = SmokeWindow.Sheet(pictures, columns: 4, times: 1);
-            await shots.SaveAsync(name, pixels, width, height);
-        }
-
-        AppLog.Write($"smoke test: {name}: moments at {string.Join(", ", times)} ms");
-        await Task.Delay(250);
-    }
+    private Task FilmAsync(string name, Action act, PixelRect? part = null, int after = 0) => SmokeFilm.TakeAsync(window, shots, name, act, part, after: after);
 }
