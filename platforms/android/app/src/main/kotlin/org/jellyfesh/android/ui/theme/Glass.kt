@@ -331,7 +331,11 @@ fun Modifier.fadeOutAbove(bottom: Dp, fade: Dp = Tokens.EdgeBlur.bottomHeight.dp
  * gradients, made again only for another size: nothing is worked out per frame.
  */
 fun Modifier.fadeEdges(fraction: Float): Modifier =
-    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    graphicsLayer {
+        compositingStrategy = CompositingStrategy.Offscreen
+        // Nothing past the edges shows, nor takes a touch.
+        clip = true
+    }
         .drawWithCache {
             val band = Size(size.width, size.height * fraction)
             val foot = Offset(0f, size.height - band.height)

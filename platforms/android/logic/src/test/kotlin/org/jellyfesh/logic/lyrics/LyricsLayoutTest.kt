@@ -164,22 +164,22 @@ class LyricsLayoutTest {
     @Test
     fun theSweepFollowsTheCursor() {
         val row = LyricsLayout.rows(doc(listOf(line(0, "", listOf(word("Every", 0, 100), word("rope", 100, 200))))), true, true)[0]
-        assertEquals(Sweep.NoneSung, LyricsLayout.sweep(row, LyricCursor(0, null, 0f), reduceMotion = false))
-        assertEquals(Sweep(0, 0..4, 0.5f), LyricsLayout.sweep(row, LyricCursor(0, 0, 0.5f), reduceMotion = false))
+        assertEquals(Sweep.NoneSung, LyricsLayout.sweep(row, LyricCursor(0, null, 0f), WordLight.Fill))
+        assertEquals(Sweep(0, 0..4, 0.5f), LyricsLayout.sweep(row, LyricCursor(0, 0, 0.5f), WordLight.Fill))
         // A finished word lights the space after it too.
-        assertEquals(Sweep(6, null, 0f), LyricsLayout.sweep(row, LyricCursor(0, 0, 1f), reduceMotion = false))
-        assertEquals(Sweep(10, null, 0f), LyricsLayout.sweep(row, LyricCursor(0, 1, 1f), reduceMotion = false))
+        assertEquals(Sweep(6, null, 0f), LyricsLayout.sweep(row, LyricCursor(0, 0, 1f), WordLight.Fill))
+        assertEquals(Sweep(10, null, 0f), LyricsLayout.sweep(row, LyricCursor(0, 1, 1f), WordLight.Fill))
         // Between two lines, when the cursor has left it, all of the line is sung.
-        assertEquals(Sweep.allSung(row), LyricsLayout.sweep(row, LyricCursor.None, reduceMotion = false))
-        assertEquals(Sweep.allSung(row), LyricsLayout.sweep(row, LyricCursor(1, null, 0f), reduceMotion = false))
+        assertEquals(Sweep.allSung(row), LyricsLayout.sweep(row, LyricCursor.None, WordLight.Fill))
+        assertEquals(Sweep.allSung(row), LyricsLayout.sweep(row, LyricCursor(1, null, 0f), WordLight.Fill))
         // Reduced motion lights the whole active line at once.
-        assertEquals(Sweep.allSung(row), LyricsLayout.sweep(row, LyricCursor(0, 0, 0.1f), reduceMotion = true))
+        assertEquals(Sweep.allSung(row), LyricsLayout.sweep(row, LyricCursor(0, 0, 0.1f), WordLight.Line))
     }
 
     @Test
     fun lineTimedLinesLightWhole() {
         val row = LyricsLayout.rows(doc(listOf(line(0, "Hold still")), timing = Timing.Line), true, true)[0]
-        assertEquals(Sweep(10, null, 0f), LyricsLayout.sweep(row, LyricCursor(0, null, 0f), reduceMotion = false))
+        assertEquals(Sweep(10, null, 0f), LyricsLayout.sweep(row, LyricCursor(0, null, 0f), WordLight.Fill))
     }
 
     @Test
@@ -268,20 +268,20 @@ class LyricsLayoutTest {
     fun theLyricsBarFillsWordsByTheCoresProgress() {
         val row = LyricRow(0, "one two three", listOf(0..2, 4..6, 8..12), 0, null, null, null, org.jellyfesh.logic.core.TextDir.Ltr, cjk = false)
         // The first word sung, the second half-way.
-        assertEquals(Sweep(4, 4..6, 0.5f), LyricsLayout.barSweep(row, LyricsBar(0, 1, listOf(1f, 0.5f, 0f), 0.4f), reduceMotion = false))
+        assertEquals(Sweep(4, 4..6, 0.5f), LyricsLayout.barSweep(row, LyricsBar(0, 1, listOf(1f, 0.5f, 0f), 0.4f), WordLight.Fill))
         // Every word sung: the whole line, with the gap after it.
-        assertEquals(Sweep(13, null, 0f), LyricsLayout.barSweep(row, LyricsBar(0, 1, listOf(1f, 1f, 1f), 1f), reduceMotion = false))
+        assertEquals(Sweep(13, null, 0f), LyricsLayout.barSweep(row, LyricsBar(0, 1, listOf(1f, 1f, 1f), 1f), WordLight.Fill))
         // Before the first word.
-        assertEquals(Sweep(0, null, 0f), LyricsLayout.barSweep(row, LyricsBar(0, 1, listOf(0f, 0f, 0f), 0f), reduceMotion = false))
+        assertEquals(Sweep(0, null, 0f), LyricsLayout.barSweep(row, LyricsBar(0, 1, listOf(0f, 0f, 0f), 0f), WordLight.Fill))
         // Reduced motion lights the line whole.
-        assertEquals(Sweep.allSung(row), LyricsLayout.barSweep(row, LyricsBar(0, 1, listOf(0.2f, 0f, 0f), 0.1f), reduceMotion = true))
+        assertEquals(Sweep.allSung(row), LyricsLayout.barSweep(row, LyricsBar(0, 1, listOf(0.2f, 0f, 0f), 0.1f), WordLight.Line))
     }
 
     @Test
     fun aLineWithoutWordTimingFillsByItsProgress() {
         val row = LyricRow(0, "a timed line", emptyList(), 0, null, null, null, org.jellyfesh.logic.core.TextDir.Ltr, cjk = false)
-        assertEquals(Sweep(0, 0 until 12, 0.25f), LyricsLayout.barSweep(row, LyricsBar(0, null, emptyList(), 0.25f), reduceMotion = false))
-        assertEquals(Sweep.NoneSung, LyricsLayout.barSweep(row, LyricsBar(0, null, emptyList(), 0f), reduceMotion = false))
-        assertEquals(Sweep.allSung(row), LyricsLayout.barSweep(row, LyricsBar(0, null, emptyList(), 1f), reduceMotion = false))
+        assertEquals(Sweep(0, 0 until 12, 0.25f), LyricsLayout.barSweep(row, LyricsBar(0, null, emptyList(), 0.25f), WordLight.Fill))
+        assertEquals(Sweep.NoneSung, LyricsLayout.barSweep(row, LyricsBar(0, null, emptyList(), 0f), WordLight.Fill))
+        assertEquals(Sweep.allSung(row), LyricsLayout.barSweep(row, LyricsBar(0, null, emptyList(), 1f), WordLight.Fill))
     }
 }

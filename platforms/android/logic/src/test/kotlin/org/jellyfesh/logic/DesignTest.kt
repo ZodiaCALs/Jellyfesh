@@ -13,7 +13,6 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.jellyfesh.logic.core.HueSource
-import org.jellyfesh.logic.player.CubicBezier
 import org.jellyfesh.logic.lyrics.LyricStand
 import org.jellyfesh.logic.player.LyricLineRole
 import org.jellyfesh.logic.player.NowPlayingMotion
@@ -63,7 +62,6 @@ class DesignTest {
         assertEquals(token("vinyl", "hole"), VinylSpin.HOLE.toDouble(), 1e-6)
         assertEquals(token("vinyl", "groove-step"), VinylSpin.GROOVE_STEP.toDouble(), 1e-6)
         assertEquals(token("vinyl", "groove-alpha"), VinylSpin.GROOVE_ALPHA.toDouble(), 1e-6)
-        assertEquals(token("lyrics", "stagger"), NowPlayingMotion.STAGGER_MS.toDouble())
     }
 
     @Test
@@ -141,26 +139,6 @@ class DesignTest {
         assertEquals(LyricLineRole.Active, sung.role(3))
         assertEquals(LyricLineRole.Upcoming, sung.role(4))
         assertEquals(LyricLineRole.Upcoming, LyricStand.None.role(0))
-        // Luminous: the cascade 40 ms apart.
-        assertEquals(0, NowPlayingMotion.cascadeDelayMs(3, 3))
-        assertEquals(80, NowPlayingMotion.cascadeDelayMs(5, 3))
-        assertEquals(320, NowPlayingMotion.cascadeDelayMs(50, 3))
-    }
-
-    @Test
-    fun theCascadeLagTurnsOneScrollIntoALaterStart() {
-        val fluid = CubicBezier(0.22f, 1f, 0.36f, 1f)
-        val frames = NowPlayingMotion.cascadeLag(60f, delayMs = 90, durationMs = 380, ease = fluid::ease)
-        assertEquals(13, frames.size)
-        assertEquals(0f, frames.first().offset)
-        assertEquals(0f, frames.last().offset)
-        assertTrue(frames.all { it.offset in 0f..60f })
-        val total = 380f + 90f
-        frames.dropLast(1).forEach { f ->
-            val t = f.progress * total
-            val drawn = 60f * fluid.ease(t / 380f) - f.offset
-            assertEquals(60f * fluid.ease((t - 90f) / 380f), drawn, 1e-4f)
-        }
     }
 
     private fun fluid(group: String, key: String, field: String): Double =

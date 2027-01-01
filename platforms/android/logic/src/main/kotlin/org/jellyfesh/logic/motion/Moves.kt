@@ -211,6 +211,13 @@ class Moves(val movement: Movement) {
     val lines: Pace get() = travel(STANDARD, Pace.Over(DUR_3))
     val lineStep: Int get() = if (lively) LINE_STEP else 0
 
+    /** A line's colours when it becomes the current one and when it stops, and its words on their way down: slowly with Gradual Change. */
+    fun line(gradual: Boolean): Pace = when (movement) {
+        Movement.Lively, Movement.Calm -> Pace.Over(if (gradual) LINE_GRADUAL else DUR_2)
+        Movement.Fades -> Pace.Over(DUR_1)
+        Movement.None -> Pace.Now
+    }
+
     // ---- values, content and colours
 
     /** A number, a bar or a ring that runs to its new value. */
@@ -325,8 +332,9 @@ class Moves(val movement: Movement) {
         /** When the last of a page's parts sets out: what follows them, its rows, starts then. */
         const val PARTS_MS = 3 * STAGE_STEP
 
-        /** lyrics.stagger. */
+        /** lyrics.stagger and lyrics.change-gradual. */
         const val LINE_STEP = 40
+        const val LINE_GRADUAL = 600
 
         // What the table of docs/ui.md says and no token holds.
         private const val PAGE_RISE_CALM = 8f

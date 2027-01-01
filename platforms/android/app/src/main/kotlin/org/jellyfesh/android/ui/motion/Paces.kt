@@ -30,7 +30,7 @@ import org.jellyfesh.logic.motion.Pace
  * A movement shows in the first frame after the one that started it, rather than one later, which only says that
  * nothing has moved yet: it begins this far in.
  */
-private const val LEAD_MS = 16
+internal const val LEAD_MS = 16
 
 /** What is left of a way when a spring counts as at rest: of a share, and of a way in dp (a third of a pixel). */
 internal const val REST_SHARE = 0.001f

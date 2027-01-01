@@ -55,7 +55,10 @@ import org.jellyfesh.logic.core.Timing
 import org.jellyfesh.logic.lyrics.LyricRow
 import org.jellyfesh.logic.lyrics.LyricsBars
 import org.jellyfesh.logic.lyrics.LyricsLayout
-import org.jellyfesh.logic.lyrics.Sweep
+import org.jellyfesh.logic.lyrics.WordEffects
+import org.jellyfesh.logic.lyrics.WordLight
+import org.jellyfesh.logic.lyrics.WordMotion
+import org.jellyfesh.logic.lyrics.WordsNow
 import org.jellyfesh.logic.player.MiniPlayerPip
 import org.jellyfesh.logic.player.PlayerModel
 import org.jellyfesh.logic.state.CoreState
@@ -120,8 +123,8 @@ private class ShownLine(
     val row: LyricRow?,
     /** Whether the line has dimmed: a long pause follows it. */
     val dim: Boolean,
-    /** How much of the line is sung; read it while drawing. */
-    val sweep: () -> Sweep,
+    /** How its words stand; read it while drawing. */
+    val words: () -> WordsNow,
 ) {
     /** Right to left: the line's own direction, or the screen's for one without letters. */
     val rtl: Boolean
@@ -144,19 +147,23 @@ private fun rememberShownLine(state: CoreState, translates: Boolean): ShownLine?
     val doc = lyrics.doc ?: return null
     val timeline = lyrics.timeline?.takeIf { !it.isEmpty && doc.timing != Timing.Unsynced } ?: return null
     val time = LocalPlaybackTime.current
-    val reduce = Jf.effects.reduceMotion
-    val words = doc.timing == Timing.Word
+    // A line without times for its words lights whole, as in Now Playing.
+    val words = if (doc.timing == Timing.Word) WordEffects.of(state.settings, Jf.effects.movement) else WordEffects(WordLight.Line)
     val playing = PlayerModel.isPlaying(state.playback.status)
-    TimeDemandEffect(TimeDemand.Lyrics(timeline, sweep = words && playing && !reduce))
+    TimeDemandEffect(TimeDemand.Lyrics(timeline, sweep = playing && words.light == WordLight.Fill, rises = words.rises))
     val rows = remember(doc, translates) { LyricsLayout.rows(doc, translates, false) }
     val arrays = timeline.arrays
     val line by remember(arrays, time) { derivedStateOf { LyricsBars.line(arrays, Math.floorDiv(time.positionUs, 1_000L)) } }
     val row = line.line?.takeIf { !line.dots }?.let(rows::getOrNull)
     val dim = line.dim
-    return remember(arrays, row, dim, reduce, words, time) {
+    return remember(arrays, row, dim, words, time) {
+        val motion = row?.let { WordMotion(arrays, it.index, words) }
         ShownLine(row, dim) {
-            // A line-timed line lights whole, as in Now Playing, and under reduced motion every line does.
-            if (row == null || dim) Sweep.NoneSung else LyricsLayout.barSweep(row, LyricsBars.bar(arrays, Math.floorDiv(time.positionUs, 1_000L)), reduceMotion = reduce || !words)
+            if (row == null || dim) {
+                WordsNow.None
+            } else {
+                WordsNow(LyricsLayout.barSweep(row, LyricsBars.bar(arrays, Math.floorDiv(time.positionUs, 1_000L)), words.light), motion, time.positionUs / 1_000f)
+            }
         }
     }
 }
@@ -210,7 +217,7 @@ fun LyricsBarStrip(state: CoreState, onOpen: () -> Unit, modifier: Modifier = Mo
                     style,
                     ink = { if (shown.dim) colors.ink50 else colors.ink70 },
                     lit = { lit },
-                    sweep = shown.sweep,
+                    words = shown.words,
                     softEdge = state.settings.lyricsGradual,
                     fadesOut = true,
                     rtl = shown.rtl,
@@ -265,7 +272,7 @@ private fun SmallLyricsLine(state: CoreState, shown: ShownLine, style: TextStyle
         style.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, fontFamily = look.lyricsFamily()),
         ink = { if (shown.dim) colors.ink50 else colors.ink70 },
         lit = { lit },
-        sweep = shown.sweep,
+        words = shown.words,
         softEdge = state.settings.lyricsGradual,
         fadesOut = true,
         rtl = shown.rtl,
@@ -298,7 +305,7 @@ fun SungLine(state: CoreState, modifier: Modifier = Modifier) {
                 style,
                 ink = { if (shown.dim) colors.ink50 else colors.ink70 },
                 lit = { lit },
-                sweep = shown.sweep,
+                words = shown.words,
                 softEdge = state.settings.lyricsGradual,
                 maxLines = 2,
             )

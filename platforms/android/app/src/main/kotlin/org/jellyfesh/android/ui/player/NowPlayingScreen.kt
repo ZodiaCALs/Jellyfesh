@@ -385,12 +385,8 @@ private fun PanelContent(panel: NowPlayingPanel, state: CoreState, track: Player
             val step = LyricsMakingModel.step(LyricsMakingModel.jobFor(state.aiLyrics, state.nowPlaying?.uid), state.aiLyrics)
             LyricsView(
                 lyrics,
-                state.settings.showTranslation,
-                state.settings.showRomanization,
+                state.settings,
                 playing = PlayerModel.isPlaying(PlayerModel.status(state)),
-                scale = state.settings.lyricsScale,
-                align = state.settings.lyricsAlign,
-                gradual = state.settings.lyricsGradual,
                 making = if (LyricsMakingModel.shows(step, lyrics)) ({ LyricsMakingCard(step, lyrics) }) else null,
                 madeBy = LyricsMakingModel.madeWith(lyrics),
             )

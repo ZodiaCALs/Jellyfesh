@@ -120,8 +120,13 @@ class MovementTest {
             "popup" to Moves.POPUP, "pane" to Moves.PANE,
         )
         for ((key, value) in switching) assertEquals(token("switching", key), value.toFloat(), key)
+        // What the player's own tokens say of them in words.
+        fun says(key: String) = tokens.getValue("player").jsonObject.getValue(key).jsonObject.getValue("\$value").jsonPrimitive.content
+        assertEquals("Deeper ${Moves.OPEN} ms", says("open-now-playing"))
+        assertEquals("Back ${Moves.CLOSE} ms", says("close-now-playing"))
         listOf(Moves.DUR_0, Moves.DUR_1, Moves.DUR_2, Moves.DUR_3, Moves.DUR_4).forEachIndexed { i, ms -> assertEquals(token("motion", "dur-$i"), ms.toFloat()) }
         assertEquals(token("lyrics", "stagger"), Moves.LINE_STEP.toFloat())
+        assertEquals(token("lyrics", "change-gradual"), Moves.LINE_GRADUAL.toFloat())
     }
 
     private val lively = Moves(Movement.Lively)
