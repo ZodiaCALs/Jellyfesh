@@ -13,6 +13,7 @@ import {
   entryStatus,
   expiryOfDay,
   generateCode,
+  GROUP_LENGTH,
   hashCode,
   lockOf,
   MAX_DEVICES,
@@ -545,6 +546,13 @@ export async function readCode(hash) {
   const code = entry?.code ? await openCode(app.key.codeKey, entry.hash, entry.code) : null;
   if (code == null) throw new Error('This code was sealed with another signing key, so it can’t be shown.');
   return code;
+}
+
+/** What a code is called in a sentence: its last group, as the apps show it ("…-0CBND"), or, when it was
+ * never kept, its note. */
+export async function codeInShort(hash) {
+  const code = await readCode(hash).catch(() => null);
+  return code ? `…-${code.slice(-GROUP_LENGTH)}` : noteOf(hash) ? `for ${noteOf(hash)}` : 'joined to it';
 }
 
 /** What the list says about a code as typed: `{text, hash}`, the hash when it is listed. */

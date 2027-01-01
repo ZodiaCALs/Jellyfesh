@@ -2,7 +2,7 @@
 // is signed in and what happened to it, and everything the owner can do with it. What changes here holds
 // at once: the Pro server has the accounts, and the signed list says nothing of them.
 
-import { accountOf, app, blockAccount, changeAccountLimit, changeAccountNote, deleteAccount, expiryOf, hasAccounts, limitOf, loadAccounts, loadOne, loadOverview, newPassword, oneSessions, openOne, setPro } from '../app.js';
+import { accountOf, app, blockAccount, changeAccountLimit, changeAccountNote, codeInShort, deleteAccount, expiryOf, hasAccounts, limitOf, loadAccounts, loadOne, loadOverview, newPassword, oneSessions, openOne, setPro } from '../app.js';
 import { meter } from '../charts.js';
 import { dayOfExpiry } from '../codes.js';
 import { count, formatExpiry, formatTime } from '../format.js';
@@ -112,8 +112,10 @@ async function askBlock(row) {
   const devices = row.own ? ` It signs ${itsDevices(row.own)} out, which ${row.own === 1 ? 'loses' : 'lose'} Pro at the next check.` : '';
   const yes = await sure({
     title: `Block Sign-In for “${row.name}”?`,
-    text: `Nobody can sign in to the account until you allow it again.${devices} Its name, its Pro and its history stay.${row.codeWorks ? ' Its code goes on working by itself: remove it on its own page to stop that too.' : ''}`,
+    text: `Nobody can sign in to the account until you allow it again.${devices} Its name, its Pro and its history stay.`,
     action: 'Block Sign-In',
+    // Whoever has the code can enter it without the account.
+    also: row.codeWorks && { text: `Its code ${await codeInShort(row.code)} goes on working. To end that too, remove the code.`, link: 'Open the Code', href: `#/codes/${row.code}` },
   });
   if (yes) await act(() => blockAccount(row.id, true));
 }
@@ -122,8 +124,9 @@ async function askDelete(row) {
   const devices = row.own ? ` ${itsDevices(row.own)[0].toUpperCase()}${itsDevices(row.own).slice(1)} ${row.own === 1 ? 'loses' : 'lose'} Pro at the next check.` : '';
   const yes = await sure({
     title: `Delete the Account “${row.name}”?`,
-    text: `Its name, password, note, devices and history are deleted from the Pro server, and its Pro ends.${devices}${row.code ? ' Its code stays in the list, joined to no account.' : ''} This can’t be undone.`,
+    text: `Its name, password, note, devices and history are deleted from the Pro server, and its Pro ends.${devices} This can’t be undone.`,
     action: 'Delete Account',
+    also: row.codeWorks && { text: `Its code ${await codeInShort(row.code)} goes on working, joined to no account. To end that too, remove the code.`, link: 'Open the Code', href: `#/codes/${row.code}` },
   });
   if (yes) await act(() => deleteAccount(row.id));
 }

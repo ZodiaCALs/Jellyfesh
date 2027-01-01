@@ -404,13 +404,14 @@ export function dialog({ title, body, actions, work = null, className = '' }) {
   });
 }
 
-/** Asks before something the owner can't simply undo; true when they said yes. */
-export async function sure({ title, text, action, danger = true }) {
+/** Asks before something the owner can't simply undo; true when they said yes. `also`: a second thing to
+ * know, `{text, link, href}`, with the way to where the owner does something about it. */
+export async function sure({ title, text, action, danger = true, also = null }) {
   const yes = await dialog({
     title,
-    body: h('p', {}, text),
+    body: [h('p', {}, text), also && h('p', {}, also.text)].filter(Boolean),
     className: 'small',
-    actions: (close) => [button('Cancel', { onclick: () => close(false) }), button(action, { kind: danger ? 'danger solid' : 'primary', id: 'dialog-yes', onclick: () => close(true) })],
+    actions: (close) => [also && linkButton(also.link, also.href, { kind: 'ghost', onclick: () => close(false) }), button('Cancel', { onclick: () => close(false) }), button(action, { kind: danger ? 'danger solid' : 'primary', id: 'dialog-yes', onclick: () => close(true) })].filter(Boolean),
   });
   return yes === true;
 }
