@@ -56,6 +56,30 @@ says otherwise.
   would move together. The wheel moves the column for 4 seconds, as before.
 * The fonts to choose from are one list (`Views/Common/FontList.swift`), Customize's Typeface too.
 
+### Long lists ([`core-api.md`](core-api.md), "Long lists")
+
+* **A row is made once**, as its page of the list is read (`PagedList`, `TrackItem.rows`), with its place in the list and its
+  heart. A page that is drawn again makes none of them again.
+* **A page hears of no music.** `ListedTrackRow` asks by itself whether its song plays; a row that is the same as before is not
+  drawn again (`TrackRowView` is `Equatable`).
+* **A row holds as little as it shows.** The names are text and the heart is a picture until the row is pointed at, selected or
+  has the keyboard; one layout (`SongColumns`) puts the album in a column or after the artist.
+* **What changed is read again, and only by the page that is seen** (`.reads(at:)`): the library store has a revision for songs,
+  playlists, hearts and plays each. A song that was played moves the plays alone.
+* A source's liked songs are rows of Favourites' own list, which makes them as they come into sight; `TrackStack` does the same
+  from 20 songs on. A source's cover that every row has left before the core began to fetch it is taken back.
+* `Tests/ScrollCostTests.swift` scrolls Songs, a playlist and a source's liked songs with thousands of rows and logs how long
+  the main thread works for a frame.
+
+### Accounts ([`accounts.md`](accounts.md)) and on-device models ([`models.md`](models.md))
+
+* `Views/Common/AccountSheets.swift` has Sign In to Jellyfesh Pro, with Make an Account as its second form, and Your Account.
+  `ProStore` sends what was typed and closes a sheet when the slice says that its work is done; `ProAccountText.swift` is the
+  tables of accounts.md. A sheet that leads to another closes first (`ProStore.sheetGone`): a window shows one at a time.
+* A password is in its field and in the command. Log no `CoreCommand`: Swift would print it.
+* `Views/Settings/ModelList.swift` draws the models of AI Lyrics and of AI Sorting alike (`Support/DeviceModels.swift`): one
+  group of radio buttons that the keyboard goes through, where a click chooses, and asks first before a download.
+
 ### Language and proxy (ADR-0055, [`proxy.md`](proxy.md))
 
 * **The language** is the one System Settings keeps for the app (`AppleLanguages` in its defaults), so each shows the other's
