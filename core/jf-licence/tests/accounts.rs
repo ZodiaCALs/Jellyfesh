@@ -8,6 +8,7 @@ use jf_licence::account::{
     self, Account, AccountId, Answer, Device, Key, Name, Outcome, Pass, Password, Request, Secret, ShownCode,
     SignUp,
 };
+use jf_licence::check::account::acts::{Acts, Failed, Next, Over, Refusal};
 use jf_licence::check::account::{
     AccountError, AccountState, Act, Doing, Ended, Joined, Told, apply, asks, at_launch, at_wake, joined,
     leave, let_code_go, network_back, next_wake, no_secret, on_request, status,
@@ -1079,6 +1080,163 @@ fn enter_code_while_signed_in_joins_it_or_keeps_it_here() {
     assert_eq!(joined(&kept, &refused, T0), Joined::Refused(EntryError::Offline));
     assert!(Act::join(&knows_home(), &code()).is_none(), "not signed in");
     assert!(joined(&kept, &Ended::default(), T0) == Joined::Yes);
+}
+
+// ---- what runs, and what is shown of it ------------------------------------------------------------
+
+/// Hands `says` to the act `number`, which is then over.
+fn over(acts: &mut Acts, kept: &mut Kept, number: u64, says: &Answer) -> Over {
+    match acts.take(kept, number, Told::Answer(says), T0) {
+        Next::Over(over) => *over,
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn what_cannot_be_right_is_refused_before_anything_runs() {
+    let (mut acts, kept) = (Acts::default(), knows_home());
+    let short = || Pass::Word(Password::from("1234567"));
+    for (refused, error) in [
+        (
+            acts.sign_in(&kept, "two words", pass(), None, T0),
+            AccountError::Name,
+        ),
+        // No account has such a password: saying more would tell what isn't known.
+        (
+            acts.sign_in(&kept, "Taro", short(), None, T0),
+            AccountError::Wrong,
+        ),
+        (
+            acts.make(&kept, "Taro", short(), None, T0),
+            AccountError::Password,
+        ),
+        (
+            acts.make(&kept, "Taro", pass(), Some("nope"), T0),
+            AccountError::CodeInvalid,
+        ),
+    ] {
+        assert_eq!(refused, Err(Refusal::Error(error)));
+    }
+    assert_eq!(
+        (acts.error(), acts.doing()),
+        (Some(AccountError::CodeInvalid), None)
+    );
+    // Without an account there is nothing to manage, and that is no error of what was typed.
+    acts.forget_error();
+    assert_eq!(acts.load_devices(&kept), Err(Refusal::NotSignedIn));
+    assert_eq!(acts.delete(&kept, pass()), Err(Refusal::NotSignedIn));
+    assert_eq!(acts.error(), None);
+    // Spaces around a name are the keyboard's, and a blank code is none.
+    let number = acts
+        .make(&kept, " Taro ", pass(), Some("  "), T0)
+        .unwrap()
+        .unwrap();
+    assert!(matches!(
+        acts.act(number).unwrap().request(),
+        Some(Request::Make { name, code: None, .. }) if name.as_str() == "Taro"
+    ));
+}
+
+#[test]
+fn the_same_thing_runs_once_and_an_open_sheets_look_up_never_speaks_over_the_person() {
+    let (mut acts, mut kept) = (Acts::default(), knows_home());
+    let look = acts.look_up(&kept).unwrap();
+    assert_eq!(acts.look_up(&kept), None, "it runs already");
+    assert_eq!(acts.doing(), Some(Doing::LookingUp));
+    let sign_in = acts.sign_in(&kept, "Taro", pass(), None, T0).unwrap().unwrap();
+    assert_eq!(acts.sign_in(&kept, "Taro", pass(), None, T0), Ok(None));
+    assert_eq!(acts.doing(), Some(Doing::SigningIn));
+    // The look-up fails while the person signs in: whoever asked hears it, and the sheet doesn't.
+    let failed = match acts.take(&mut kept, look, Told::Status(None), T0) {
+        Next::Over(over) => over.failed,
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(failed, Some(Failed::Error(AccountError::NoServer)));
+    assert_eq!((acts.error(), acts.doing()), (None, Some(Doing::SigningIn)));
+    let done = over(
+        &mut acts,
+        &mut kept,
+        sign_in,
+        &answer(Outcome::Ok, Some(taro(true, None)), T0),
+    );
+    assert!(done.failed.is_none() && done.keep.is_some() && done.leave.is_none());
+    assert_eq!(acts.doing(), None);
+    assert!(matches!(
+        acts.take(&mut kept, sign_in, Told::Failed(Problem::Offline), T0),
+        Next::Nothing
+    ));
+}
+
+#[test]
+fn the_devices_of_a_refusal_go_with_it_and_an_accounts_own_stay() {
+    let (mut acts, mut kept) = (Acts::default(), knows_home());
+    let phone = Device {
+        device: PHONE.into(),
+        platform: "android".into(),
+        os: String::new(),
+        model: String::new(),
+        app: String::new(),
+        first_ms: T0,
+        last_ms: T0,
+    };
+    let listed = |result| Answer {
+        list: Some(vec![phone.clone()]),
+        ..answer(result, Some(taro(true, None)), T0)
+    };
+    let number = acts.sign_in(&kept, "Taro", pass(), None, T0).unwrap().unwrap();
+    over(&mut acts, &mut kept, number, &listed(Outcome::Limit));
+    assert_eq!(acts.devices().map(<[Device]>::len), Some(1));
+    acts.forget_error();
+    assert_eq!((acts.error(), acts.devices()), (None, None));
+    let number = acts.sign_in(&kept, "Taro", pass(), None, T0).unwrap().unwrap();
+    over(
+        &mut acts,
+        &mut kept,
+        number,
+        &answer(Outcome::Ok, Some(taro(true, None)), T0),
+    );
+    let number = acts.load_devices(&kept).unwrap().unwrap();
+    over(&mut acts, &mut kept, number, &listed(Outcome::Ok));
+    // A wrong password elsewhere on the page leaves them.
+    let number = acts.delete(&kept, pass()).unwrap().unwrap();
+    over(&mut acts, &mut kept, number, &answer(Outcome::Wrong, None, T0));
+    acts.forget_error();
+    assert!(acts.devices().is_some());
+    // Signed out elsewhere: they are nobody's here, and the state says why.
+    let number = acts.load_devices(&kept).unwrap().unwrap();
+    let out = over(
+        &mut acts,
+        &mut kept,
+        number,
+        &answer(Outcome::SignedOut, None, T0),
+    );
+    assert_eq!(out.failed, Some(Failed::SignedOut));
+    assert_eq!((acts.error(), acts.devices()), (None, None));
+}
+
+#[test]
+fn signing_out_while_a_sign_in_runs_undoes_it() {
+    let (mut acts, mut kept) = (Acts::default(), knows_home());
+    let number = acts.sign_in(&kept, "Taro", pass(), None, T0).unwrap().unwrap();
+    let secret = acts.act(number).unwrap().secret().cloned();
+    assert_eq!(acts.leave(&mut kept), Ok(None), "there is nothing to leave yet");
+    assert_eq!(acts.doing(), None);
+    // The server signed this device in all the same: it leaves with the secret it had then.
+    let ok = answer(Outcome::Ok, Some(taro(true, None)), T0);
+    let undone = over(&mut acts, &mut kept, number, &ok);
+    let leave = undone.leave.expect("it leaves");
+    assert_eq!((leave.id, leave.server, leave.secret), (TARO, home(), secret));
+    assert!(undone.keep.is_none() && kept.account.is_none());
+    // Refused by the server: nothing to undo. With nothing at all, nothing to sign out of.
+    let number = acts.sign_in(&kept, "Taro", pass(), None, T0).unwrap().unwrap();
+    acts.leave(&mut kept).unwrap();
+    let wrong = over(&mut acts, &mut kept, number, &answer(Outcome::Wrong, None, T0));
+    assert!(wrong.leave.is_none() && acts.error().is_none());
+    assert_eq!(acts.leave(&mut kept), Err(Refusal::NotSignedIn));
+    // Signed in, it leaves with the secret that is kept.
+    let mut kept = signed_in(true, None);
+    let leave = acts.leave(&mut kept).unwrap().expect("it leaves");
+    assert_eq!((leave.id, leave.secret), (TARO, None));
 }
 
 #[test]

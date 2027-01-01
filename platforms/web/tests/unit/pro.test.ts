@@ -47,9 +47,13 @@ beforeAll(async () => {
   knowsTestKey = !probe.entered(200, await list([CODE]), T0).includes('Invalid');
 });
 
+/** What the slice says of accounts while there is none (ADR-0057). */
+const NO_ACCOUNT = { accounts: true, account: null, account_task: null, account_error: null, account_wait_ms: null, account_devices: null, sign_up: null };
+
 /** The page's secret store over `secrets` (`space/name` → value). */
-function storeOf(secrets: Map<string, string | null>) {
+function storeOf(secrets: Map<string, string | null>, keepsSecrets = true) {
   return {
+    keepsSecrets,
     setSecret: async (space: string, name: string, value: string | null) => void secrets.set(`${space}/${name}`, value),
     load: async (space: string) => ({
       state: null,
@@ -132,7 +136,7 @@ describe('Pro codes in the page', () => {
   it('says what the slice says, in the apps’ words', () => {
     const t = (text: string, args?: Record<string, string>) => text.replace(/\{(\w+)\}/g, (_, k) => args?.[k] ?? '');
     const date = (ms: number) => new Date(ms).toISOString().slice(0, 10);
-    const base: ProSnapshot = { active: false, source: 'None', preview: false, codes: true, code: null, entering: false, code_error: null, devices_in_use: null, signs_in: false, sign_in: null };
+    const base: ProSnapshot = { active: false, source: 'None', preview: false, codes: true, code: null, entering: false, code_error: null, devices_in_use: null, signs_in: false, sign_in: null, ...NO_ACCOUNT };
     const code = { suffix: 'ABCDE', active: true, checked_ms: T0, until_ms: null, problem: null, check_at_launch: true, expires_ms: null, signed_in: false } as const;
     expect(statusText(base, t, date, T0)).toBe('AI Lyrics, AI Sorting and Customize are part of Jellyfesh Pro.');
     expect(statusText({ ...base, preview: true, source: 'Preview' }, t, date, T0)).toBe('Pro features are free in this preview build.');
@@ -221,7 +225,8 @@ class ServerPro {
     this.device = [os, model];
   }
   snapshot() {
-    return JSON.stringify({ active: false, source: 'None', preview: false, codes: true, code: null, entering: false, code_error: null, devices_in_use: null, signs_in: true, sign_in: null });
+    const code = { codes: true, code: null, entering: false, code_error: null, devices_in_use: null, signs_in: true, sign_in: null };
+    return JSON.stringify({ active: false, source: 'None', preview: false, ...code, ...NO_ACCOUNT });
   }
   kept() {
     return '{}';
@@ -231,6 +236,13 @@ class ServerPro {
   }
   next_wake() {
     return undefined;
+  }
+  // No account: nothing to check, and nothing left to do after an answer.
+  account_next_wake() {
+    return undefined;
+  }
+  errands() {
+    return JSON.stringify({ send: [], secrets: [] });
   }
   request() {
     this.pending = this.pending === 'enter' ? 'enter' : 'check';

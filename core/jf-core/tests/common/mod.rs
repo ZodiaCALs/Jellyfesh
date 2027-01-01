@@ -5,6 +5,8 @@
 
 #![allow(dead_code, reason = "each test file uses a different part of this module")]
 
+pub mod accounts;
+
 use std::f64::consts::PI;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
@@ -1001,6 +1003,7 @@ pub struct ServedDevice {
 
 #[derive(Debug)]
 struct ProServerState {
+    accounts: accounts::ServedAccounts,
     codes: std::collections::BTreeMap<String, ServedCode>,
     devices: std::collections::BTreeMap<(String, String), ServedDevice>,
     check_at_launch: bool,
@@ -1029,6 +1032,7 @@ impl ProServer {
         let (secret, public) = jf_licence::generate_keypair_with_id(2);
         let (other, _) = jf_licence::generate_keypair_with_id(2);
         let state = Arc::new(Mutex::new(ProServerState {
+            accounts: accounts::ServedAccounts::default(),
             codes: codes
                 .iter()
                 .map(|(code, limit, expires_ms)| {
@@ -1055,6 +1059,14 @@ impl ProServer {
                 ("POST", "/v1/activate") => "activate",
                 ("POST", "/v1/check") => "check",
                 ("POST", "/v1/leave") => "leave",
+                ("POST", path) if path.starts_with("/v1/account/") => "account",
+                ("GET", "/v1/status") => {
+                    let state = served.lock().unwrap();
+                    return match state.mode {
+                        ListMode::Status(status) => Response::new(status, "{\"error\":\"down\"}"),
+                        ListMode::Serve | ListMode::BadSignature => state.accounts.status(),
+                    };
+                }
                 _ => return Response::new(404, ""),
             };
             let Ok(body) = serde_json::from_slice::<serde_json::Value>(&req.body) else {
@@ -1071,6 +1083,48 @@ impl ProServer {
                 ListMode::Serve | ListMode::BadSignature => {}
             }
             let now = state.now_ms;
+            let signer = if state.mode == ListMode::BadSignature {
+                &other
+            } else {
+                &secret
+            };
+            let about_account = {
+                let ProServerState {
+                    accounts,
+                    codes,
+                    devices,
+                    check_at_launch,
+                    list_ms,
+                    ..
+                } = &mut *state;
+                let rest = accounts::Rest {
+                    codes,
+                    devices,
+                    now_ms: now,
+                    check_at_launch: *check_at_launch,
+                    list_ms: *list_ms,
+                };
+                if let Some(what) = req.path().strip_prefix("/v1/account/") {
+                    return accounts.answer(what, &body, &rest, signer);
+                }
+                accounts.check(kind == "leave", &body, &rest)
+            };
+            if let Some((verdict, devices, limit, expires_ms)) = about_account {
+                let answer = jf_licence::server::AnswerOut {
+                    nonce,
+                    hash,
+                    device,
+                    at_ms: now,
+                    verdict,
+                    devices,
+                    limit,
+                    expires_ms,
+                    check_at_launch: state.check_at_launch,
+                    list_ms: state.list_ms,
+                };
+                return Response::new(200, jf_licence::server::sign_answer(&answer, signer, 2))
+                    .header("content-type", "application/json");
+            }
             let key = (hash.clone(), device.clone());
             let code = state.codes.get(&hash).cloned();
             let lock_matches = jf_licence::codes::CodeProof::from_hex(&proof)
@@ -1135,11 +1189,6 @@ impl ProServer {
                 check_at_launch: state.check_at_launch,
                 list_ms: state.list_ms,
             };
-            let signer = if state.mode == ListMode::BadSignature {
-                &other
-            } else {
-                &secret
-            };
             Response::new(200, jf_licence::server::sign_answer(&answer, signer, 2))
                 .header("content-type", "application/json")
         });
@@ -1175,6 +1224,16 @@ impl ProServer {
             c.restore_session = true;
             c.update_url = "http://127.0.0.1:9/releases".into();
         }
+    }
+
+    /// What the server's clock says.
+    pub fn set_now(&self, now_ms: i64) {
+        self.state.lock().unwrap().now_ms = now_ms;
+    }
+
+    /// The server's accounts, to look at or change as the owner does in the control panel.
+    pub fn accounts<T>(&self, with: impl FnOnce(&mut accounts::ServedAccounts) -> T) -> T {
+        with(&mut self.state.lock().unwrap().accounts)
     }
 
     /// The owner signs `device` out of `code` in the controller.
