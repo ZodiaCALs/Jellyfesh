@@ -202,8 +202,8 @@
   .song .cells {
     grid-template-columns: [lead] auto [text] minmax(0, 1fr) [heart] var(--heart) [length] var(--length) [more] auto;
   }
-  /* From 720 px of the list's width the album has a column of its own. */
-  @container songs (min-width: 720px) {
+  /* From 720 px of row width, which the list's insets take 16 px from, the album has a column of its own. */
+  @container songs (min-width: 736px) {
     .song.with-album .cells {
       grid-template-columns:
         [lead] auto [text] minmax(0, 1.4fr) [album] minmax(0, 1fr) [heart] var(--heart) [length] var(--length)
