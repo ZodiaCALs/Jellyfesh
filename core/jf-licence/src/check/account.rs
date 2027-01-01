@@ -21,6 +21,8 @@
 //!   in, so that it can be joined. It stays, and works on, until the account's
 //!   own Pro works ([`let_code_go`]).
 
+pub mod acts;
+
 use serde::{Deserialize, Serialize};
 
 use super::{

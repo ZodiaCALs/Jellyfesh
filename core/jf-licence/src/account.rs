@@ -26,7 +26,6 @@
 //! never shows them.
 
 use serde::{Deserialize, Serialize};
-use sha2::block_api::compress256;
 use sha2::{Digest, Sha256};
 use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
@@ -96,6 +95,12 @@ impl Name {
         hasher.update(self.folded.as_bytes());
         hasher.finalize().into()
     }
+
+    /// [`Name::salt`] as 64 lower-case hex digits, for a page that makes the
+    /// key itself.
+    pub fn salt_hex(&self) -> String {
+        crate::hex(&self.salt())
+    }
 }
 
 fn belongs_in_a_name(c: char) -> bool {
@@ -163,7 +168,14 @@ impl Password {
     /// The key of this password for the name whose salt is `salt`. It takes a
     /// tenth of a second or more: never on a thread something waits for.
     pub fn key(&self, salt: &[u8; 32]) -> Key {
-        Key(pbkdf2(self.normalized().as_bytes(), salt, ROUNDS, 1))
+        let mut key = Zeroizing::new([0u8; 32]);
+        derive(self.normalized().as_bytes(), salt, ROUNDS, key.as_mut_slice());
+        Key(key)
+    }
+
+    /// [`Password::key`] for a salt as [`Name::salt_hex`] writes it.
+    pub fn key_for(&self, salt_hex: &str) -> Option<Key> {
+        crate::unhex::<32>(salt_hex).map(|salt| self.key(&salt))
     }
 }
 
@@ -208,6 +220,15 @@ pub enum Pass {
 }
 
 impl Pass {
+    /// Whether an account can have it ([`Password::fits`]); a key was made of
+    /// one that can.
+    pub fn fits(&self) -> bool {
+        match self {
+            Pass::Word(password) => password.fits(),
+            Pass::Key(_) => true,
+        }
+    }
+
     fn key(&self, salt: &[u8; 32]) -> Key {
         match self {
             Pass::Word(password) => password.key(salt),
@@ -216,80 +237,9 @@ impl Pass {
     }
 }
 
-/// SHA-256's state before the first block (FIPS 180-4).
-const SHA256_START: [u32; 8] = [
-    0x6a09_e667,
-    0xbb67_ae85,
-    0x3c6e_f372,
-    0xa54f_f53a,
-    0x510e_527f,
-    0x9b05_688c,
-    0x1f83_d9ab,
-    0x5be0_cd19,
-];
-
-/// The block `index` (from 1) of PBKDF2 with HMAC-SHA-256 (RFC 8018 §5.2).
-///
-/// Each round is an HMAC of the 32 bytes before it, and the two hashes of an
-/// HMAC begin with the password's own block each time. The states after those
-/// two blocks are worked out once, so a round is two runs of SHA-256's block
-/// function and nothing else.
-fn pbkdf2(password: &[u8], salt: &[u8], rounds: u32, index: u32) -> Zeroizing<[u8; 32]> {
-    let mut word = Zeroizing::new([0u8; 64]);
-    if password.len() > word.len() {
-        word[..32].copy_from_slice(&Sha256::digest(password));
-    } else {
-        word[..password.len()].copy_from_slice(password);
-    }
-    let inner_pad = Zeroizing::new(word.map(|b| b ^ 0x36));
-    let outer_pad = Zeroizing::new(word.map(|b| b ^ 0x5c));
-
-    let first = Sha256::new()
-        .chain_update(inner_pad.as_slice())
-        .chain_update(salt)
-        .chain_update(index.to_be_bytes())
-        .finalize();
-    let first = Sha256::new()
-        .chain_update(outer_pad.as_slice())
-        .chain_update(first)
-        .finalize();
-
-    let after = |pad: &[u8; 64]| {
-        let mut state = Zeroizing::new(SHA256_START);
-        compress256(&mut state, std::slice::from_ref(pad));
-        state
-    };
-    let (inner, outer) = (after(&inner_pad), after(&outer_pad));
-    // 32 bytes of message, then the padding of a message of 64 + 32 bytes.
-    let mut block = Zeroizing::new([0u8; 64]);
-    block[32] = 0x80;
-    block[56..].copy_from_slice(&((64 + 32) * 8u64).to_be_bytes());
-    let mut round = Zeroizing::new([0u32; 8]);
-    for (word, bytes) in round.iter_mut().zip(first.as_chunks::<4>().0) {
-        *word = u32::from_be_bytes(*bytes);
-    }
-    let mut sum = round.clone();
-    for _ in 1..rounds {
-        write_words(&round, block.as_mut_slice());
-        let mut state = inner.clone();
-        compress256(&mut state, std::slice::from_ref(&*block));
-        write_words(&state, block.as_mut_slice());
-        *round = *outer;
-        compress256(&mut round, std::slice::from_ref(&*block));
-        for (sum, word) in sum.iter_mut().zip(round.iter()) {
-            *sum ^= word;
-        }
-    }
-    let mut out = Zeroizing::new([0u8; 32]);
-    write_words(&sum, out.as_mut_slice());
-    out
-}
-
-/// Writes eight words at the start of `out`.
-fn write_words(words: &[u32; 8], out: &mut [u8]) {
-    for (i, word) in words.iter().enumerate() {
-        out[4 * i..4 * i + 4].copy_from_slice(&word.to_be_bytes());
-    }
+/// PBKDF2 with HMAC-SHA-256 (RFC 8018).
+fn derive(password: &[u8], salt: &[u8], rounds: u32, out: &mut [u8]) {
+    pbkdf2::pbkdf2_hmac::<Sha256>(password, salt, rounds, out);
 }
 
 /// Lower-case hex that never moves while it is written, and is wiped.
@@ -786,31 +736,46 @@ pub fn sign_answer(answer: &AnswerOut, secret: &[u8; 32], key_id: u8) -> String 
 mod tests {
     use super::*;
 
-    /// PBKDF2's two blocks, as the published vectors have them.
-    fn both_blocks(password: &[u8], salt: &[u8], rounds: u32) -> String {
-        [1, 2]
-            .map(|index| crate::hex(pbkdf2(password, salt, rounds, index).as_slice()))
-            .concat()
-    }
-
     #[test]
-    fn pbkdf2_gives_the_published_numbers() {
+    fn keys_are_the_published_numbers() {
+        let derived = |password: &[u8], salt: &[u8], rounds| {
+            let mut out = [0u8; 64];
+            derive(password, salt, rounds, &mut out);
+            crate::hex(&out)
+        };
         // RFC 7914 §11.
         assert_eq!(
-            both_blocks(b"passwd", b"salt", 1),
+            derived(b"passwd", b"salt", 1),
             "55ac046e56e3089fec1691c22544b605f94185216dde0465e68b9d57c20dacbc\
              49ca9cccf179b645991664b39d77ef317c71b845b1e30bd509112041d3a19783"
         );
         assert_eq!(
-            both_blocks(b"Password", b"NaCl", 80_000),
+            derived(b"Password", b"NaCl", 80_000),
             "4ddcd8f60b98be21830cee5ef22701f9641a4418d04c0414aeff08876b34ab56\
              a1d425a1225833549adb841b51c9b3176a272bdebba1d078478f62b397f33c8d"
         );
-        // A password longer than a block is hashed first (Python's hashlib).
+        // A password longer than a block of SHA-256 (Python's hashlib).
         assert_eq!(
-            crate::hex(pbkdf2(&[b'x'; 100], b"salt", 3, 1).as_slice()),
-            "59bfa49750dd5462ce38370a1e7abe0736ff334cf1c2f0d84f23a03435d660d1"
+            derived(&[b'x'; 100], b"salt", 3)[..64],
+            *"59bfa49750dd5462ce38370a1e7abe0736ff334cf1c2f0d84f23a03435d660d1"
         );
+        // OpenSSL's, with few rounds, as the server's and the panel's tests have them.
+        let vectors: serde_json::Value = serde_json::from_slice(
+            &std::fs::read(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../tests/contract/pro-accounts.json"
+            ))
+            .unwrap(),
+        )
+        .unwrap();
+        for vector in vectors["quick_keys"].as_array().unwrap() {
+            let password = Password::from(vector["password"].as_str().unwrap());
+            let salt = crate::unhex::<32>(vector["salt"].as_str().unwrap()).unwrap();
+            let rounds = u32::try_from(vector["rounds"].as_u64().unwrap()).unwrap();
+            let mut key = [0u8; 32];
+            derive(password.normalized().as_bytes(), &salt, rounds, &mut key);
+            assert_eq!(crate::hex(&key), vector["key"].as_str().unwrap(), "{vector}");
+        }
     }
 
     #[test]

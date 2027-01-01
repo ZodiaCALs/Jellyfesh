@@ -22,9 +22,10 @@ sha2.workspace = true
 # Device ids and nonces for the Pro server's requests (ADR-0043); Jellyfesh Web turns on its
 # browser backend (`wasm_js`) for wasm32.
 getrandom.workspace = true
-# Accounts (ADR-0057): names and passwords in one form (NFKC), however they are typed, and
-# passwords, keys and secrets wiped when they are let go of.
+# Accounts (ADR-0057): names and passwords in one form (NFKC), however they are typed; a password's
+# key; and passwords, keys and secrets wiped when they are let go of.
 unicode-normalization.workspace = true
+pbkdf2.workspace = true
 zeroize.workspace = true
 # The controller's side, for tests and tools: notes sealed with AES-256-GCM under an HKDF key.
 hkdf = { workspace = true, optional = true }
