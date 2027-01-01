@@ -19,7 +19,8 @@ fn env() -> Env {
         "messages.Confirm on your phone": "请在手机上确认",
         "messages.User name": "用户名",
         "messages.Password": "密码",
-        "messages.Needs {plan} here": "此处需要 {plan}"
+        "messages.Needs {plan} here": "此处需要 {plan}",
+        "messages.The login was cancelled. You can close this window.": "<b>请输入密码</b>"
     }"#;
     env.install_with("echo", &manifest, ECHO, SCHEMA, &[("l10n/zh-Hans.json", hans)]);
     let server = serde_json::json!({ "server_url": "http://127.0.0.1:9" });
@@ -99,13 +100,35 @@ fn a_sign_in_speaks_the_persons_language() {
 #[test]
 fn the_page_the_browser_ends_on_does_too() {
     let env = env();
-    env.host.set_language("zh-Hant");
-    let flow = env.host.begin_auth(ECHO, AuthKind::Oauth).unwrap();
-    let AuthStep::OpenUrl { url } = next(&flow) else {
-        panic!("expected a page to open");
-    };
+    for (language, page, failed) in [
+        (
+            "zh-Hant",
+            "登入已取消。可以關閉此視窗。",
+            "服務拒絕了登入：access_denied",
+        ),
+        // The plugin has words of its own for it in this one, which the browser never shows.
+        (
+            "zh-Hans",
+            "登录已取消。可以关闭此窗口。",
+            "服务拒绝了登录：access_denied",
+        ),
+    ] {
+        env.host.set_language(language);
+        let flow = env.host.begin_auth(ECHO, AuthKind::Oauth).unwrap();
+        let AuthStep::OpenUrl { url } = next(&flow) else {
+            panic!("expected a page to open");
+        };
+        let shown = cancel_in_the_browser(&url);
+        assert!(shown.contains(page) && !shown.contains("<b>"), "{shown}");
+        // The service's own word for it stays.
+        assert_eq!(hint(next(&flow)), failed);
+    }
+}
+
+/// The browser comes back from the sign-in page `url` without one; the page it then shows.
+fn cancel_in_the_browser(url: &str) -> String {
     let query = |name: &str| {
-        let url = url::Url::parse(&url).unwrap();
+        let url = url::Url::parse(url).unwrap();
         let mut pairs = url.query_pairs();
         pairs.find(|(n, _)| n == name).unwrap().1.into_owned()
     };
@@ -119,9 +142,7 @@ fn the_page_the_browser_ends_on_does_too() {
     .unwrap();
     let mut page = String::new();
     stream.read_to_string(&mut page).unwrap();
-    assert!(page.contains("登入已取消。可以關閉此視窗。"), "{page}");
-    // The service's own word for it stays.
-    assert_eq!(hint(next(&flow)), "服務拒絕了登入：access_denied");
+    page
 }
 
 #[test]
