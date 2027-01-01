@@ -287,9 +287,9 @@ pub fn public_info() -> Result<PublicInfo> {
             "No Jellyfin server answers at this address (HTTP 404). Check the server address: use the one \
              you open Jellyfin at, without a page path.",
         )),
-        401 | 403 => Err(PluginError::service(format!(
-            "The address answered HTTP {} before reaching Jellyfin; a proxy in front of it may want its own sign-in.",
-            response.status
+        status @ (401 | 403) => Err(PluginError::service(format!(
+            "The address answered HTTP {status} before reaching Jellyfin; a proxy in front of it may want its own \
+             sign-in."
         ))),
         status => Err(PluginError::service(status_text(status))),
     }
@@ -308,10 +308,12 @@ pub fn server_problem(info: &PublicInfo) -> Option<String> {
     }
     let version = info.version.as_deref().unwrap_or_default();
     match parse_version(version) {
-        Some(found) if found < OLDEST => Some(format!(
-            "This server runs Jellyfin {version}; Jellyfesh needs Jellyfin {}.{} or newer. Update the server.",
-            OLDEST.0, OLDEST.1
-        )),
+        Some(found) if found < OLDEST => {
+            let needed = format!("{}.{}", OLDEST.0, OLDEST.1);
+            Some(format!(
+                "This server runs Jellyfin {version}; Jellyfesh needs Jellyfin {needed} or newer. Update the server."
+            ))
+        }
         _ => None,
     }
 }

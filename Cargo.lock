@@ -2644,7 +2644,7 @@ dependencies = [
 
 [[package]]
 name = "jf-jellyfin"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "jf-plugin-host",
  "jf-plugin-sdk",
