@@ -618,6 +618,24 @@
   color: var(--jf-ink-50);
 }
 
+/* A field under its name, with a line on what goes in it. */
+.labelled {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.labelled > label {
+  font-size: calc(14px * var(--jf-text-scale, 1));
+  font-weight: 600;
+}
+.labelled > .help {
+  margin: 0;
+  color: var(--jf-ink-70);
+  font-size: calc(12px * var(--jf-text-scale, 1));
+  line-height: 1.4;
+}
+
 /* Where one searches (components/SearchField.svelte): a capsule with a magnifying glass at its start and
  * Clear at its end, as high as the buttons; the Search page's own (`large`) is 48 px high. */
 .search-field {

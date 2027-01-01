@@ -9,6 +9,7 @@
   // (v0.0.10): the panel and the top bar are floating Mist glass, the player and the phone tabs are
   // Veil capsules floating over the content, which fades out just above them.
   import { MediaQuery } from 'svelte/reactivity';
+  import AccountSheet from './components/AccountSheet.svelte';
   import ConfirmSheet from './components/ConfirmSheet.svelte';
   import DownloadSheet from './components/DownloadSheet.svelte';
   import GatheringNotice from './components/GatheringNotice.svelte';
@@ -25,6 +26,7 @@
   import SignInDeviceSheet from './components/SignInDeviceSheet.svelte';
   import SortSheet from './components/SortSheet.svelte';
   import WelcomeSheet from './components/WelcomeSheet.svelte';
+  import YourAccountSheet from './components/YourAccountSheet.svelte';
   import Icon from './components/Icon.svelte';
   import Capsule from './components/Capsule.svelte';
   import PlayerBar from './components/PlayerBar.svelte';
@@ -406,6 +408,13 @@
 {/if}
 {#if app.pro.signInSheet && app.pro.snapshot.sign_in}
   <SignInDeviceSheet offer={app.pro.snapshot.sign_in} onclose={() => app.pro.closeSignIn()} />
+{/if}
+
+{#if app.pro.accountSheet}
+  <AccountSheet onclose={() => (app.pro.accountSheet = false)} />
+{/if}
+{#if app.pro.yourAccount && app.pro.snapshot.account}
+  <YourAccountSheet account={app.pro.snapshot.account} password={app.pro.yourAccount === 'password'} onclose={() => (app.pro.yourAccount = null)} />
 {/if}
 
 {#if app.pro.codeSheet}
