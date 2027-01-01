@@ -327,9 +327,21 @@ impl Core {
     /// through its plugin (the plugin's allowlist and the picture's headers)
     /// and an `Event::Artwork` follows with the path, or with `None` when it
     /// cannot be had. Cheap enough to call for every list row as it appears:
-    /// requests are deduplicated and fetched a few at a time.
+    /// requests are deduplicated and fetched a few at a time, the newest
+    /// first.
     pub fn source_artwork(&self, url: &str, size_px: u32) -> Option<std::path::PathBuf> {
         self.shared.source_artwork(url, size_px)
+    }
+
+    /// Takes back a [`Core::source_artwork`] request whose picture nothing
+    /// that shows waits for any more: the rows that asked were scrolled past.
+    /// True when it still waited its turn: it is not fetched, no
+    /// `Event::Artwork` comes for it, and it has to be asked for again. False
+    /// when it is being fetched or is done (its event comes as usual).
+    /// Without this, a fling through a source's long list downloads every
+    /// cover that went past.
+    pub fn forget_source_artwork(&self, url: &str, size_px: u32) -> bool {
+        self.shared.forget_source_artwork(url, size_px)
     }
 
     /// Removes the player registered under `id`; its tracks can no longer
@@ -553,6 +565,15 @@ impl Core {
     /// Whether a track is a favourite.
     pub fn is_favorite(&self, track: &TrackRef) -> Result<bool, CoreError> {
         Ok(self.library()?.is_favorite(&items::item_for(track))?)
+    }
+
+    /// Whether each of these tracks is a favourite, in their order: for the
+    /// rows of a page (Songs, an album, search, a source's list), together
+    /// with the page, and for the rows that show after the favourites changed.
+    /// One call for them all, not one for each row as it comes into view.
+    pub fn favorites_among(&self, tracks: &[TrackRef]) -> Result<Vec<bool>, CoreError> {
+        let items: Vec<_> = tracks.iter().map(items::item_for).collect();
+        Ok(self.library()?.favorites_among(&items)?)
     }
 
     /// A square-fitted JPEG of the artwork with this content hash, at about

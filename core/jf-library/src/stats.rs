@@ -88,13 +88,28 @@ pub(crate) fn set_favorite(
     Ok(())
 }
 
+/// Lists ask this of each row: one statement each, without the item's other parts.
 pub(crate) fn is_favorite(conn: &Connection, item: &PlaylistItem) -> Result<bool, LibraryError> {
-    let stored = match item::resolve(conn, item) {
-        Ok(stored) => stored,
-        Err(LibraryError::TrackNotFound(_)) => return Ok(false),
-        Err(err) => return Err(err),
+    let found = match item {
+        PlaylistItem::Library(id) => conn
+            .prepare_cached(
+                "SELECT x.favorite_at_ms IS NOT NULL FROM tracks t JOIN item_stats x ON x.path = t.path
+                 WHERE t.id = ?1",
+            )?
+            .query_row([id], |row| row.get(0))
+            .optional()?,
+        PlaylistItem::File(path) => conn
+            .prepare_cached("SELECT favorite_at_ms IS NOT NULL FROM item_stats WHERE path = ?1")?
+            .query_row([item::file_key(path)?], |row| row.get(0))
+            .optional()?,
+        PlaylistItem::Source { plugin, id, .. } => conn
+            .prepare_cached(
+                "SELECT favorite_at_ms IS NOT NULL FROM item_stats WHERE plugin = ?1 AND source_id = ?2",
+            )?
+            .query_row([plugin, id], |row| row.get(0))
+            .optional()?,
     };
-    Ok(find(conn, &stored)?.is_some_and(|(_, favorite)| favorite.is_some()))
+    Ok(found.unwrap_or(false))
 }
 
 pub(crate) fn record_play(

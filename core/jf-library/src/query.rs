@@ -293,17 +293,32 @@ pub(crate) fn artist_albums(conn: &Connection, artist_id: i64) -> Result<Vec<Alb
     Ok(rows)
 }
 
-/// A page of albums. Unknown artists and years sort last in both directions.
-///
-/// The inner query computes only the sort key `k` of every album; the album
-/// columns, three lookups each, are computed for the page alone.
-pub(crate) fn albums_sorted(
+/// A page of albums by title, which is read in the order of an index.
+pub(crate) fn albums_by_title(
     conn: &Connection,
-    sort: AlbumSort,
     descending: bool,
     offset: usize,
     limit: usize,
 ) -> Result<Vec<Album>, LibraryError> {
+    let d = if descending { "DESC" } else { "ASC" };
+    let sql =
+        format!("{ALBUM_SELECT} ORDER BY a.title_norm {d}, a.artist_norm {d}, a.id {d} LIMIT ?1 OFFSET ?2");
+    let rows = conn
+        .prepare_cached(&sql)?
+        .query_map(params![to_i64(limit), to_i64(offset)], album_from_row)?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(rows)
+}
+
+/// Every album's id in this order. Unknown artists and years sort last in both
+/// directions. The artist, year and added orders look up a sort key `k` for
+/// every album and sort them all, whatever page is wanted:
+/// [`crate::Library::albums_sorted`] keeps what comes of it for the next page.
+pub(crate) fn album_order(
+    conn: &Connection,
+    sort: AlbumSort,
+    descending: bool,
+) -> Result<Vec<i64>, LibraryError> {
     const YEAR: &str = "(SELECT MIN(year) FROM tracks WHERE album_id = a.id)";
     const ADDED: &str = "(SELECT MIN(added_at) FROM tracks WHERE album_id = a.id)";
     let d = if descending { "DESC" } else { "ASC" };
@@ -320,16 +335,14 @@ pub(crate) fn albums_sorted(
         AlbumSort::Added => (ADDED, format!("k {d}, k_id {d}")),
     };
     let sql = format!(
-        "SELECT {} FROM (
+        "SELECT k_id FROM (
             SELECT a.id AS k_id, a.title_norm AS k_title, a.artist_norm AS k_artist, {key} AS k
-            FROM albums a ORDER BY {order} LIMIT ?1 OFFSET ?2
-         ) JOIN albums a ON a.id = k_id
-         ORDER BY {order}",
-        album_columns!()
+            FROM albums a
+         ) ORDER BY {order}"
     );
     let rows = conn
         .prepare_cached(&sql)?
-        .query_map(params![to_i64(limit), to_i64(offset)], album_from_row)?
+        .query_map([], |row| row.get(0))?
         .collect::<Result<Vec<_>, _>>()?;
     Ok(rows)
 }
