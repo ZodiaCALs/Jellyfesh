@@ -309,6 +309,28 @@
         }
       }
     },
+    "%@ only · needs %@ of memory": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@のみ · メモリ %@ が必要"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅%@ · 需要 %@ 内存"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "僅%@ · 需要 %@ 記憶體"
+          }
+        }
+      }
+    },
     "%@ sent a protected file, which Jellyfesh doesn't download.": {
       "localizations": {
         "ja": {
@@ -371,6 +393,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@，%2$@"
+          }
+        }
+      }
+    },
+    "%@, downloaded once.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@。ダウンロードは一度だけです。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@，只需下载一次。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@，只需下載一次。"
+          }
+        }
+      }
+    },
+    "%@. %@ is used until it is ready.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@。準備ができるまでは %@ を使います。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@。在它就绪之前使用 %@。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@。在它就緒之前使用 %@。"
           }
         }
       }
@@ -669,6 +735,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld kbps"
+          }
+        }
+      }
+    },
+    "%lld languages · needs %@ of memory": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 言語 · メモリ %@ が必要"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 种语言 · 需要 %@ 内存"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 種語言 · 需要 %@ 記憶體"
           }
         }
       }
@@ -1165,6 +1253,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "有一個資料夾沒有名稱：請刪除多餘的 /。"
+          }
+        }
+      }
+    },
+    "A good balance of speed and exactness.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "速さと正確さのバランスがよいモデルです。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "速度与准确度兼顾。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "速度與準確度兼顧。"
           }
         }
       }
@@ -2849,6 +2959,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "「封面」在正在播放畫面後方鋪上封面的色調；「模糊封面」顯示模糊後的封面本身；「Misty」則使用同色調的 Misty 背景。"
+          }
+        }
+      }
+    },
+    "As quick as Base, and better at songs in English.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Base と同じ速さで、英語の曲にはより正確です。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "与 Base 一样快，对英语歌曲更准确。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "與 Base 一樣快，對英文歌曲更準確。"
           }
         }
       }
@@ -5445,6 +5577,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "從你的伺服器下載專輯和播放清單，即可離線播放。"
+          }
+        }
+      }
+    },
+    "Download the %@ Model?": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ モデルをダウンロードしますか？"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要下载 %@ 模型吗？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要下載 %@ 模型嗎？"
           }
         }
       }
@@ -8613,6 +8767,50 @@
         }
       }
     },
+    "Large Turbo Compact at full precision, in twice the memory.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Large Turbo Compact の完全精度版で、メモリを 2 倍使います。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Large Turbo Compact 的完整精度版，内存占用为两倍。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Large Turbo Compact 的完整精度版，記憶體用量為兩倍。"
+          }
+        }
+      }
+    },
+    "Larger models recognise singing better and take longer.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大きいモデルほど歌声を正確に認識しますが、時間がかかります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "模型越大，识别歌声越准确，耗时也越长。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "模型越大，辨識歌聲越準確，所需時間也越長。"
+          }
+        }
+      }
+    },
     "Last Scan": {
       "localizations": {
         "ja": {
@@ -9867,6 +10065,50 @@
         }
       }
     },
+    "More exact than Base, and light enough for a phone.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Base より正確で、スマートフォンでも使える軽さです。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "比 Base 更准确，体积小，手机也能用。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "比 Base 更準確，體積小，手機也能用。"
+          }
+        }
+      }
+    },
+    "More exact than Small, and slower.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Small より正確で、時間がかかります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "比 Small 更准确，也更慢。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "比 Small 更準確，也更慢。"
+          }
+        }
+      }
+    },
     "More for %@": {
       "localizations": {
         "ja": {
@@ -10127,6 +10369,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "深藍潮"
+          }
+        }
+      }
+    },
+    "Nearly as exact as Large, and quicker.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Large に近い正確さで、より速く終わります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "准确度接近 Large，速度更快。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "準確度接近 Large，速度更快。"
+          }
+        }
+      }
+    },
+    "Nearly as exact as Large, in half the memory. Slow.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Large に近い正確さで、メモリは半分です。時間がかかります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "准确度接近 Large，内存减半。速度慢。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "準確度接近 Large，記憶體減半。速度慢。"
           }
         }
       }
@@ -12881,6 +13167,28 @@
         }
       }
     },
+    "Quick, for a phone or an older computer.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "速いので、スマートフォンや古いパソコンに向いています。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "速度快，适合手机或较旧的电脑。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "速度快，適合手機或較舊的電腦。"
+          }
+        }
+      }
+    },
     "Quit": {
       "localizations": {
         "ja": {
@@ -13075,6 +13383,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "「為你推薦」中的推薦"
+          }
+        }
+      }
+    },
+    "Recommended for this device": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このデバイスにおすすめ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "推荐用于此设备"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "推薦用於此裝置"
           }
         }
       }
@@ -15607,6 +15937,28 @@
         }
       }
     },
+    "Small and quick, for moods and guessed styles.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "小さくて速く、ムードとスタイルの推測に使います。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "小而快，用于情绪分组和推测风格。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "小而快，用於情緒分組和推測風格。"
+          }
+        }
+      }
+    },
     "Smoked": {
       "localizations": {
         "ja": {
@@ -16487,6 +16839,28 @@
         }
       }
     },
+    "Stopped at %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ で停止中"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已停在 %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已停在 %@"
+          }
+        }
+      }
+    },
     "Streaming": {
       "localizations": {
         "ja": {
@@ -16993,6 +17367,28 @@
         }
       }
     },
+    "The most exact, and the slowest.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最も正確で、最も時間がかかります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最准确，也最慢。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最準確，也最慢。"
+          }
+        }
+      }
+    },
     "The name ends with a folder: add a part after the last /.": {
       "localizations": {
         "ja": {
@@ -17059,6 +17455,28 @@
         }
       }
     },
+    "The quickest. It misses many words.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最も速いモデルです。聞き逃す言葉が多くなります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "速度最快，但会漏掉很多词。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "速度最快，但會漏掉很多詞。"
+          }
+        }
+      }
+    },
     "The rest will load when the next song starts.": {
       "localizations": {
         "ja": {
@@ -17099,6 +17517,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "歌曲仍會保留在資料庫中。"
+          }
+        }
+      }
+    },
+    "The text model reads titles and lyrics, for Mood and for guessed styles.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "テキストモデルは、ムードとスタイルの推測のためにタイトルと歌詞を読み取ります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文本模型读取标题和歌词，用于情绪分组和推测风格。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字模型讀取標題和歌詞，用於情緒分組和推測風格。"
           }
         }
       }
@@ -18719,6 +19159,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "密碼至少需要 8 個字元。"
+          }
+        }
+      }
+    },
+    "Used when it is ready": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "準備ができたら使用します"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "就绪后使用"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "就緒後使用"
           }
         }
       }

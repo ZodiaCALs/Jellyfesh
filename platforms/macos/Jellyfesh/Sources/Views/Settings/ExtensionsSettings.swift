@@ -1,11 +1,12 @@
 // Settings › Extensions (docs/ui.md "Settings"; ADR-0019, ADR-0020, ADR-0021, ADR-0032): Jellyfesh Pro
-// (where it comes from or what the code's checks said, Sign In This Device… while it is offered
-// (ADR-0054), Buy and Restore Purchases in the App Store build, Enter Code… where codes work, Check
-// Again and Remove Code… for a code, and the legal pages),
+// (where it comes from or what the account's or the code's checks said, the account (ADR-0057), Sign In
+// This Device… while it is offered (ADR-0054), Buy and Restore Purchases in the App Store build, Sign In…
+// and Enter Code… where they work, Check Again and Remove Code…, and the legal pages),
 // then every extension (AI Lyrics, Customize and others: plugins that only make lyrics or set the
 // look), a row that opens to its switch, its account, its settings in the app's language under their
-// headings, and its version, all in the cards of the other sections (SettingsCards). AI Lyrics adds its On-Device Models (Download, Cancel, Delete… asked first) and the
-// origins it may send audio to (Stop Allowing). Customize and other appearance plugins add Reset to
+// headings, and its version, all in the cards of the other sections (SettingsCards). AI Lyrics and AI Sorting add their
+// On-Device Models, which are also where one is chosen (ModelList.swift), AI Lyrics the origins it may send audio to
+// (Stop Allowing). Customize and other appearance plugins add Reset to
 // Defaults. A Pro extension says so while Pro is inactive. Install from File… is in the heading
 // where the build may install plugins. An appearance plugin's settings are tried on the whole app
 // before they are kept (ADR-0046); closing its row or leaving the section undoes them.
@@ -272,25 +273,18 @@ private struct ExtensionRow: View {
                 }
             }
             PluginSettingsForm(plugin: plugin)
+            // The models that run on this Mac, and which of them is used (docs/models.md).
             if makesLyrics, !aiLyrics.state.models.isEmpty {
-                SettingsHeading(title: Text("On-Device Models"))
-                SettingsRows(aiLyrics.state.models) { model in
-                    ModelRow(name: model.name, line: AiLyricsText.modelLine(model), progress: progress(of: model),
-                             download: { aiLyrics.download(model: model.id) },
-                             cancel: { aiLyrics.cancelDownload(model: model.id) },
-                             delete: { aiLyrics.delete(model: model.id) })
-                }
+                ModelList(note: "Larger models recognise singing better and take longer.",
+                          models: aiLyrics.state.models.map { DeviceModel($0) }, choose: { aiLyrics.choose(model: $0) },
+                          download: { aiLyrics.download(model: $0) }, cancel: { aiLyrics.cancelDownload(model: $0) },
+                          delete: { aiLyrics.delete(model: $0) })
             }
-            // AI Sorting (ADR-0030): its text model, as AI Lyrics shows its models, and Clear
-            // Sorting Results.
             if sorts, !aiSorting.state.models.isEmpty {
-                SettingsHeading(title: Text("On-Device Models"))
-                SettingsRows(aiSorting.state.models) { model in
-                    ModelRow(name: model.name, line: "\(model.name) · \(Self.size(of: model))", progress: progress(of: model),
-                             download: { aiSorting.download(model: model.id) },
-                             cancel: { aiSorting.cancelDownload(model: model.id) },
-                             delete: { aiSorting.delete(model: model.id) })
-                }
+                ModelList(note: "The text model reads titles and lyrics, for Mood and for guessed styles.",
+                          models: aiSorting.state.models.map { DeviceModel($0) }, choose: { aiSorting.choose(model: $0) },
+                          download: { aiSorting.download(model: $0) }, cancel: { aiSorting.cancelDownload(model: $0) },
+                          delete: { aiSorting.delete(model: $0) })
             }
             if makesLyrics {
                 let consents = aiLyrics.state.consents.filter { $0.plugin == plugin.id }
@@ -335,28 +329,6 @@ private struct ExtensionRow: View {
         .id(plugin.id)
     }
 
-    private func progress(of model: SpeechModelInfo) -> ModelRow.Progress {
-        switch model.progress {
-        case .notDownloaded: return .notDownloaded
-        case .downloading(let fraction): return .downloading(fraction)
-        case .ready: return .ready
-        case .failed(let message): return .failed(message)
-        }
-    }
-
-    private func progress(of model: TextModelInfo) -> ModelRow.Progress {
-        switch model.progress {
-        case .notDownloaded: return .notDownloaded
-        case .downloading(let fraction): return .downloading(fraction)
-        case .ready: return .ready
-        case .failed(let message): return .failed(message)
-        }
-    }
-
-    private static func size(of model: TextModelInfo) -> String {
-        ByteCountFormatter.string(fromByteCount: Int64(clamping: model.bytes), countStyle: .file)
-    }
-
     /// Sign In, or what is signed in and Sign Out. A key-only sign-in (AI Lyrics' online mode)
     /// says "API Key Added".
     @ViewBuilder private var account: some View {
@@ -375,57 +347,6 @@ private struct ExtensionRow: View {
             }
             .buttonStyle(.pillSmall)
             .disabled(!plugin.enabled)
-        }
-    }
-}
-
-/// An on-device model, AI Lyrics' speech models and AI Sorting's text model: "Name · Size" with Download, its
-/// download with Cancel, or Ready with Delete… (asked first).
-private struct ModelRow: View {
-    enum Progress {
-        case notDownloaded
-        /// 0–1.
-        case downloading(Float)
-        case ready
-        case failed(String)
-    }
-
-    var name: String
-    /// "Name · Size".
-    var line: String
-    var progress: Progress
-    var download: () -> Void
-    var cancel: () -> Void
-    var delete: () -> Void
-
-    @State private var confirmDelete = false
-
-    var body: some View {
-        SettingsRow(title: Text(verbatim: line)) {
-            HStack(spacing: Tokens.Space.s2) {
-                switch progress {
-                case .notDownloaded:
-                    Button("Download", action: download)
-                case .downloading(let fraction):
-                    PluginStateText(text: Text("Downloading… \(AiLyricsText.percent(fraction))"))
-                    Button("Cancel", action: cancel)
-                case .ready:
-                    PluginStateText(text: Text("Ready"))
-                    Button("Delete…") {
-                        confirmDelete = true
-                    }
-                case .failed(let message):
-                    PluginStateText(text: Text(verbatim: message))
-                        .lineLimit(2)
-                    Button("Download", action: download)
-                }
-            }
-            .buttonStyle(.pillSmall)
-        }
-        .confirmationDialog(Text("Delete the \(name) Model?"), isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("Delete", role: .destructive, action: delete)
-        } message: {
-            Text("You can download it again.")
         }
     }
 }

@@ -125,6 +125,9 @@ struct ScreenshotScene {
         section("sign-in-this-device-settings-light", .extensions, pro: SignInSample.state()),
         section("sign-in-this-device-settings-dark", .extensions, dark: true, own: true,
                 pro: SignInSample.state(needed: true)),
+        models("settings-models-light", scrolled: 420),
+        models("settings-models-dark", scrolled: 420, dark: true),
+        models("settings-models-narrow-light", scrolled: 560, size: CGSize(width: 600, height: 760)),
         // Signed in to an account with Pro, and to one without that has a code beside it.
         section("settings-account-light", .extensions, pro: AccountSample.state()),
         section("settings-account-no-pro-dark", .extensions, dark: true, own: true, pro: AccountSample.withoutPro),
@@ -166,6 +169,17 @@ struct ScreenshotScene {
             model.handle([.sources(sources)])
             model.settingsTab = .extensions
             model.extensionsFocus = LookStore.customizeID
+            model.router.select(.settings)
+        }
+    }
+
+    /// Settings › Extensions with AI Lyrics open, at its On-Device Models.
+    private static func models(_ name: String, scrolled: CGFloat, size: CGSize = CGSize(width: 1180, height: 760),
+                               dark: Bool = false) -> ScreenshotScene {
+        ScreenshotScene(name: name, size: size, dark: dark, scrolled: scrolled) { model, _, _ in
+            model.handle([.sources(PluginGuideSample.sources), .aiLyrics(ModelSample.lyrics)])
+            model.settingsTab = .extensions
+            model.extensionsFocus = ModelSample.lyrics.plugin
             model.router.select(.settings)
         }
     }
