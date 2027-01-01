@@ -73,7 +73,7 @@ final class LookStyleTests: XCTestCase {
         XCTAssertEqual(look.lyricsWeight, .regular)
         XCTAssertEqual(resolved(look.sungInk(palette)), resolved(Color(rgba: 0x4050_60FF)))
         XCTAssertEqual(look.lyricsFace(size: 40, weight: .bold), .system(size: 40, weight: .bold, design: .serif))
-        XCTAssertEqual(look.face(size: 40, weight: .bold), .system(size: 40, weight: .bold), "the app's stays")
+        XCTAssertEqual(look.face(size: 40, weight: .bold), .system(size: 40, weight: .bold, design: .default), "the app's stays")
 
         // A family this Mac lacks: the typeface stands in for it. One it has is taken.
         state.lyricsFontFamily = "No Such Family 7"

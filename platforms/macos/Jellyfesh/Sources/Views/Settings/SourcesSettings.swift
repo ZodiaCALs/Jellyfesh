@@ -58,6 +58,7 @@ struct SourcesSettings: View {
 /// keychain on its own and never comes back.
 private struct ProxyCard: View {
     @Environment(SettingsStore.self) private var settings
+    @Environment(\.palette) private var palette
     @State private var form = ProxyForm(ProxyOptions())
     @FocusState private var typingIn: ProxyForm.Field?
 
@@ -79,13 +80,9 @@ private struct ProxyCard: View {
             }
             if mode == .custom {
                 SettingsDivider()
-                SettingsRow("Address") {
+                SettingsRow(title: Text("Address"), help: refusesAddress ? refusal : nil) {
                     TextField("Address", text: $form.address, prompt: Text(verbatim: "http://127.0.0.1:7890"))
                         .modifier(ProxyField(field: .address, typingIn: $typingIn, send: send))
-                }
-                if refusesAddress {
-                    SettingsNote(text: Text("Not a proxy address. Enter one like http://127.0.0.1:7890 or socks5://127.0.0.1:1080."),
-                                 refusal: true)
                 }
                 SettingsDivider()
                 SettingsRow("User Name") {
@@ -104,6 +101,12 @@ private struct ProxyCard: View {
         .onChange(of: kept) { _, kept in form.take(kept, typingIn: typingIn) }
         .onChange(of: typingIn) { _, _ in send() }
         .onDisappear(perform: send)
+    }
+
+    /// As it is: SwiftUI would make links of the addresses in it.
+    private var refusal: Text {
+        Text(verbatim: String(localized: "Not a proxy address. Enter one like http://127.0.0.1:7890 or socks5://127.0.0.1:1080."))
+            .foregroundStyle(palette[Tokens.Semantic.danger])
     }
 
     private func choose(_ mode: ProxyModeOption) {

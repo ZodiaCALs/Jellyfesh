@@ -20,11 +20,14 @@ enum SystemProxyReader {
 
     static func proxies(for url: URL, settings: CFDictionary) -> [String] {
         let entries = CFNetworkCopyProxiesForURL(url as CFURL, settings).takeRetainedValue() as? [[String: Any]] ?? []
-        return entries.flatMap { entry -> [String] in
+        let proxies = entries.flatMap { entry -> [String] in
             guard let script = script(in: entry) else { return proxy(entry).map { [$0] } ?? [] }
             // What a script gives are proxies, never another script.
             return answers(of: script, for: url).compactMap(proxy)
         }
+        // The system's list ends with none, as a script's own often does: each way is tried once.
+        var tried = Set<String>()
+        return proxies.filter { tried.insert($0).inserted }
     }
 
     /// A proxy as the core reads it; nil for an entry that is none.
