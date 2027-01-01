@@ -28,8 +28,8 @@ struct WordStyle: Equatable {
     }
 
     init(_ settings: AppSettings, movement: Movement) {
-        guard settings.wordByWord else { return }
         switch movement {
+        case _ where !settings.wordByWord: self.init(light: .line)
         case .lively: self.init(light: .fills, rises: settings.wordRise, grows: settings.wordGrow)
         case .calm: self.init(light: .fills)
         case .fades: self.init(light: .line)
