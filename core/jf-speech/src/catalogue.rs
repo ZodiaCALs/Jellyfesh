@@ -29,10 +29,10 @@ pub struct ModelInfo {
     pub multilingual: bool,
     /// What it is good at.
     pub note: Note,
-    /// The memory a recognition takes with it, at its most.
+    /// The memory a recognition takes with it, at its most (measured).
     pub memory_bytes: u64,
     /// How long one core of an ordinary computer works on a song of four
-    /// minutes with it, in seconds.
+    /// minutes with it, in seconds: to recommend one, not to be shown.
     pub work_seconds: u32,
 }
 
@@ -52,8 +52,8 @@ static CATALOGUE: [ModelInfo; 10] = [
         sha256: Some("be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21"),
         multilingual: true,
         note: Note::Quickest,
-        memory_bytes: 300 * MB,
-        work_seconds: 30,
+        memory_bytes: 280 * MB,
+        work_seconds: 20,
     },
     ModelInfo {
         id: "base",
@@ -65,8 +65,8 @@ static CATALOGUE: [ModelInfo; 10] = [
         sha256: Some("60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe"),
         multilingual: true,
         note: Note::Quick,
-        memory_bytes: 400 * MB,
-        work_seconds: 60,
+        memory_bytes: 410 * MB,
+        work_seconds: 45,
     },
     ModelInfo {
         id: "base.en",
@@ -78,8 +78,8 @@ static CATALOGUE: [ModelInfo; 10] = [
         sha256: Some("a03779c86df3323075f5e796cb2ce5029f00ec8869eee3fdfb897afe36c6d002"),
         multilingual: false,
         note: Note::QuickEnglish,
-        memory_bytes: 400 * MB,
-        work_seconds: 60,
+        memory_bytes: 410 * MB,
+        work_seconds: 45,
     },
     ModelInfo {
         id: "small-q5_1",
@@ -92,8 +92,8 @@ static CATALOGUE: [ModelInfo; 10] = [
         sha256: Some("ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb"),
         multilingual: true,
         note: Note::Light,
-        memory_bytes: 600 * MB,
-        work_seconds: 200,
+        memory_bytes: 650 * MB,
+        work_seconds: 170,
     },
     ModelInfo {
         id: "small",
@@ -105,8 +105,8 @@ static CATALOGUE: [ModelInfo; 10] = [
         sha256: Some("1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b"),
         multilingual: true,
         note: Note::Balanced,
-        memory_bytes: 900 * MB,
-        work_seconds: 200,
+        memory_bytes: 950 * MB,
+        work_seconds: 170,
     },
     ModelInfo {
         id: "medium-q5_0",
@@ -118,8 +118,8 @@ static CATALOGUE: [ModelInfo; 10] = [
         sha256: Some("19fea4b380c3a618ec4723c3eef2eb785ffba0d0538cf43f8f235e7b3b34220f"),
         multilingual: true,
         note: Note::Exact,
-        memory_bytes: 1100 * MB,
-        work_seconds: 600,
+        memory_bytes: 1400 * MB,
+        work_seconds: 700,
     },
     ModelInfo {
         id: "large-v3-turbo-q5_0",
@@ -131,8 +131,8 @@ static CATALOGUE: [ModelInfo; 10] = [
         sha256: Some("394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2"),
         multilingual: true,
         note: Note::ExactQuick,
-        memory_bytes: 1000 * MB,
-        work_seconds: 700,
+        memory_bytes: 1100 * MB,
+        work_seconds: 850,
     },
     ModelInfo {
         id: "large-v3-turbo",
@@ -144,8 +144,8 @@ static CATALOGUE: [ModelInfo; 10] = [
         sha256: Some("1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69"),
         multilingual: true,
         note: Note::ExactFull,
-        memory_bytes: 2100 * MB,
-        work_seconds: 700,
+        memory_bytes: 2200 * MB,
+        work_seconds: 870,
     },
     ModelInfo {
         id: "large-v3-q5_0",
@@ -157,8 +157,8 @@ static CATALOGUE: [ModelInfo; 10] = [
         sha256: Some("d75795ecff3f83b5faa89d1900604ad8c780abd5739fae406de19f23ecd98ad1"),
         multilingual: true,
         note: Note::MostExactLight,
-        memory_bytes: 1900 * MB,
-        work_seconds: 1200,
+        memory_bytes: 2400 * MB,
+        work_seconds: 1100,
     },
     ModelInfo {
         id: "large-v3",
@@ -170,8 +170,8 @@ static CATALOGUE: [ModelInfo; 10] = [
         sha256: Some("64d182b440b98d5203c4f9bd541544d84c605196c4f7b845dfa11fb23594d1e2"),
         multilingual: true,
         note: Note::MostExact,
-        memory_bytes: 3900 * MB,
-        work_seconds: 1400,
+        memory_bytes: 4400 * MB,
+        work_seconds: 1100,
     },
 ];
 

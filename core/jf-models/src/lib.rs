@@ -80,7 +80,7 @@ pub enum Note {
     Balanced,
     /// Exact, and slower.
     Exact,
-    /// Nearly as exact as the largest, and much quicker.
+    /// Nearly as exact as the largest, and quicker.
     ExactQuick,
     /// The same at full precision: it takes more memory.
     ExactFull,

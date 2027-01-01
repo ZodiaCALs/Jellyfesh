@@ -132,7 +132,7 @@ translated.
 | `Light` | Small Compact | More exact than Base, and light enough for a phone. | Base より正確で、スマートフォンでも使える軽さです。 | 比 Base 更准确，体积小，手机也能用。 | 比 Base 更準確，體積小，手機也能用。 |
 | `Balanced` | Small | A good balance of speed and exactness. | 速さと正確さのバランスがよいモデルです。 | 速度与准确度兼顾。 | 速度與準確度兼顧。 |
 | `Exact` | Medium Compact | More exact than Small, and slower. | Small より正確で、時間がかかります。 | 比 Small 更准确，也更慢。 | 比 Small 更準確，也更慢。 |
-| `ExactQuick` | Large Turbo Compact | Nearly as exact as Large, and much quicker. | Large に近い正確さで、ずっと速く終わります。 | 准确度接近 Large，速度快得多。 | 準確度接近 Large，速度快得多。 |
+| `ExactQuick` | Large Turbo Compact | Nearly as exact as Large, and quicker. | Large に近い正確さで、より速く終わります。 | 准确度接近 Large，速度更快。 | 準確度接近 Large，速度更快。 |
 | `ExactFull` | Large Turbo | Large Turbo Compact at full precision, in twice the memory. | Large Turbo Compact の完全精度版で、メモリを 2 倍使います。 | Large Turbo Compact 的完整精度版，内存占用为两倍。 | Large Turbo Compact 的完整精度版，記憶體用量為兩倍。 |
 | `MostExactLight` | Large Compact | Nearly as exact as Large, in half the memory. Slow. | Large に近い正確さで、メモリは半分です。時間がかかります。 | 准确度接近 Large，内存减半。速度慢。 | 準確度接近 Large，記憶體減半。速度慢。 |
 | `MostExact` | Large | The most exact, and the slowest. | 最も正確で、最も時間がかかります。 | 最准确，也最慢。 | 最準確，也最慢。 |
