@@ -417,7 +417,7 @@
                             <Border x:Name="Hover" Background="{ThemeResource JfFillHover}" CornerRadius="{TemplateBinding CornerRadius}" Opacity="0" />
                             <Border x:Name="Press" Background="{ThemeResource JfFillPress}" CornerRadius="{TemplateBinding CornerRadius}" Opacity="0" />
                         </Grid>
-                        <Border x:Name="Current" Background="{ThemeResource JfAccentSoft}" CornerRadius="{TemplateBinding CornerRadius}" Opacity="0" />
+                        <Border x:Name="Current" Background="{ThemeResource JfAccentSoft}" BackgroundSizing="OuterBorderEdge" BorderBrush="{ThemeResource JfContrastLine}" BorderThickness="2" CornerRadius="{TemplateBinding CornerRadius}" Opacity="0" />
                         <Grid x:Name="RestContent" Padding="{TemplateBinding Padding}" ColumnSpacing="12">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="20" />
@@ -553,7 +553,7 @@
                         </VisualStateManager.VisualStateGroups>
                         <Grid Width="54" Height="30" HorizontalAlignment="Center">
                             <Border x:Name="Hover" Background="{ThemeResource JfFillHover}" th:Corners.Fit="True" CornerRadius="{StaticResource JfFullRadius}" Opacity="0" />
-                            <Border x:Name="Current" Background="{ThemeResource JfAccentSoft}" th:Corners.Fit="True" CornerRadius="{StaticResource JfFullRadius}" Opacity="0" />
+                            <Border x:Name="Current" Background="{ThemeResource JfAccentSoft}" BackgroundSizing="OuterBorderEdge" BorderBrush="{ThemeResource JfContrastLine}" BorderThickness="2" th:Corners.Fit="True" CornerRadius="{StaticResource JfFullRadius}" Opacity="0" />
                             <controls:StrokeIcon x:Name="RestIcon" HorizontalAlignment="Center" VerticalAlignment="Center" Data="{TemplateBinding Glyph}" Foreground="{ThemeResource JfInk70}" Size="20" />
                             <controls:StrokeIcon x:Name="CurrentIcon" HorizontalAlignment="Center" VerticalAlignment="Center" Data="{TemplateBinding Glyph}" Foreground="{ThemeResource JfAccentText}" Opacity="0" Size="20" />
                         </Grid>
