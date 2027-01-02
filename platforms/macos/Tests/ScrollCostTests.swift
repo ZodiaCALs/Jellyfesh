@@ -124,6 +124,7 @@ final class ScrollCostTests: XCTestCase {
         let songs = model.pages.songs.list
         for _ in 0..<20 where songs.items.count < 4_000 { await songs.loadMore() }
         try await measure("songs, \(songs.items.count) read", stage)
+        try await click("songs, \(songs.items.count) read", stage)
         // A song that is played on the way changes the library.
         model.handle([.libraryChanged(revision: model.library.revision + 1)])
         try await measure("songs, one played on the way", stage, settles: 0)
@@ -143,6 +144,20 @@ final class ScrollCostTests: XCTestCase {
         print("scroll cost: \(name): \(result?.line ?? "no list"); \(Int(Memory.megabytes)) MB")
         XCTAssertNotNil(result, name)
         try await Task.sleep(for: .milliseconds(500))
+    }
+
+    /// A click on a song in sight: how soon the list shows it as selected, the middle of five.
+    private func click(_ name: String, _ stage: ShotWindow) async throws {
+        let list = try XCTUnwrap(stage.window.contentView.flatMap(ScrollMeter.longest), name)
+        let table = try XCTUnwrap(list.documentView as? NSTableView, name)
+        let first = table.rows(in: table.visibleRect).location + 2
+        var times: [SwitchTimer.Time] = []
+        for row in first..<first + 5 {
+            times.append(await SwitchTimer.time { table.selectRowIndexes([row], byExtendingSelection: false) })
+            XCTAssertEqual(table.selectedRowIndexes, [row], name)
+        }
+        let middle = times.sorted { $0.shown < $1.shown }[2]
+        print(String(format: "a click: %@: shown %.1f ms, work %.1f ms", name, middle.shown, middle.work))
     }
 
     /// Songs that a source likes, all of them read.
