@@ -27,7 +27,8 @@ ADR-0019 and ADR-0030).
 - **Movement** (ADR-0056), in all five apps: pages come from where they are,
   an album's cover grows into its page and goes back, the mark on a choice
   glides, panels slide a little to the side chosen, rows glide to their new
-  places, and sheets, menus and Now Playing grow out of what opened them.
+  places, sheets rise while the window dims, and menus and Now Playing grow out of
+  what opened them.
   Settings › Appearance › **Animations** has Lively (the default), Calm and
   Off. A new page takes clicks from its first frame, and nothing moves in a
   list while it scrolls. One table (`tests/contract/movement.json`) holds the
@@ -128,6 +129,7 @@ ADR-0019 and ADR-0030).
 - **Jellyfesh Web:** switching a source's account while its plugin was still
   starting left the source's lists on "loading" for half a minute, and an answer
   for the account before could show as the new one's.
+- **Windows:** the queue went back to its top whenever the next song began.
 - **Linux:** a cover whose request was dropped in a fast scroll was never asked
   for again.
 - **Jellyfesh Web:** the mini player's and Desktop Lyrics' windows stood without

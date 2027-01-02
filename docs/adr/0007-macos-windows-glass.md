@@ -80,3 +80,11 @@ use the nearest material and lay the grade's tint over it (PLT-05).
   confirms GPU frame cost on macOS 14 and 26 and on an integrated-GPU Windows
   laptop.
 * Windows App SDK changes quickly; we update deliberately, not automatically.
+
+## Amendment (v0.2.0)
+
+The Windows app's window is clear, and its content draws the field, the outline and
+the frame, so that the window's corners share their centre with the panels in it
+([`docs/windows.md`](../windows.md), "The window's corners"). Mica, which fills a
+window of Windows' own shape, is no longer used for it. With a contrast theme the window
+has Windows' own frame.

@@ -129,8 +129,9 @@ not change. *(core)*
   * When the names no longer fit, the field gives up width first (320 px down to
     200 px), then the names fold away, all at once: icons with tooltips.
   * It moves the window where it has no control. macOS keeps the window's three
-    buttons at its start, Windows its caption buttons at its end. On Windows Back
-    and Refresh, which stand in the title bar otherwise, are in it too.
+    buttons at its start; on Windows the app's own round Minimise, Maximise and Close
+    stand at its end (from v0.2.0, with the app's own window frame: docs/windows.md),
+    and Back and Refresh, which stand in the title bar otherwise, are in it too.
 * **Icon Rail**: the sidebar's panel, 68 px wide: the mark, the places as icons in
   targets of 44 px with their names as tooltips and for screen readers, the
   separator, Search and Sources; Open Files… and Settings at its foot.
