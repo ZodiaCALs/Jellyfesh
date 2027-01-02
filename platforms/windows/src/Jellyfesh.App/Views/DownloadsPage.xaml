@@ -108,7 +108,7 @@
                                             <Button x:Uid="Downloads_RemoveSong" Grid.Column="2" VerticalAlignment="Center" AutomationProperties.Name="Remove Download…" Click="OnRemoveSongClick" Style="{StaticResource JfSmallCircleStyle}" ToolTipService.ToolTip="Remove Download…">
                                                 <controls:StrokeIcon Data="{StaticResource IconClose}" />
                                             </Button>
-                                            <controls:RowMoreButton Grid.Column="3" />
+                                            <controls:RowMore Grid.Column="3" />
                                         </Grid>
                                     </DataTemplate>
                                 </ListView.ItemTemplate>

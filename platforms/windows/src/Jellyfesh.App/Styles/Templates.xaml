@@ -9,7 +9,7 @@
     Rows (docs/ui.md, "Rows and cards", v0.0.9): while the pointer is over a row or it has keyboard
     focus, a song row shows its play button over its artwork or its number (the row's own: it plays
     from there as choosing the row does) and every row More at its end, which opens the menu
-    right-click opens (Controls/RowPlayGlyph, RowMoreButton; Shell/Lists gives each row its menu).
+    right-click opens (Controls/RowPlayGlyph, RowMore; Shell/Lists gives each row its menu).
     Cards show, the same way, a play button on the cover of an album or playlist that plays here
     and More in the cover's top end corner (Controls/AlbumTile, CardPlayButton).
 -->
@@ -73,7 +73,7 @@
                 <TextBlock Style="{StaticResource JfListTitleText}" Text="{x:Bind Title, Mode=OneWay}" />
                 <TextBlock Style="{StaticResource JfListSecondaryText}" Text="{x:Bind Subtitle, Mode=OneWay}" />
             </StackPanel>
-            <controls:RowMoreButton Grid.Column="2" />
+            <controls:RowMore Grid.Column="2" />
         </Grid>
     </DataTemplate>
 
@@ -93,7 +93,7 @@
                 <TextBlock Style="{StaticResource JfListSecondaryText}" Text="{x:Bind Subtitle, Mode=OneWay}" />
             </StackPanel>
             <TextBlock Grid.Column="2" VerticalAlignment="Center" Style="{StaticResource JfRowTimeText}" Text="{x:Bind Duration, Mode=OneWay}" />
-            <controls:RowMoreButton Grid.Column="2" HorizontalAlignment="Right" />
+            <controls:RowMore Grid.Column="2" HorizontalAlignment="Right" />
         </controls:CompactRow>
     </DataTemplate>
 
@@ -107,7 +107,7 @@
                 <TextBlock Style="{StaticResource JfListTitleText}" Text="{x:Bind Title, Mode=OneWay}" />
                 <TextBlock Style="{StaticResource JfListSecondaryText}" Text="{x:Bind Subtitle, Mode=OneWay}" />
             </StackPanel>
-            <controls:RowMoreButton Grid.Column="2" HorizontalAlignment="Right" />
+            <controls:RowMore Grid.Column="2" HorizontalAlignment="Right" />
         </controls:CompactRow>
     </DataTemplate>
 
@@ -142,7 +142,7 @@
                 <TextBlock Style="{StaticResource JfListTitleText}" Text="{x:Bind Name, Mode=OneWay}" />
                 <TextBlock Style="{StaticResource JfListSecondaryText}" Text="{x:Bind Subtitle, Mode=OneWay}" />
             </StackPanel>
-            <controls:RowMoreButton Grid.Column="2" />
+            <controls:RowMore Grid.Column="2" />
         </Grid>
     </DataTemplate>
 
@@ -162,7 +162,7 @@
                 <TextBlock Style="{StaticResource JfListTitleText}" Text="{x:Bind Name}" />
                 <TextBlock Style="{StaticResource JfListSecondaryText}" Text="{x:Bind Subtitle}" />
             </StackPanel>
-            <controls:RowMoreButton Grid.Column="2" />
+            <controls:RowMore Grid.Column="2" />
         </Grid>
     </DataTemplate>
 
@@ -184,7 +184,7 @@
                 <TextBlock Style="{StaticResource JfListSecondaryText}" Text="{x:Bind Subtitle, Mode=OneWay}" />
             </StackPanel>
             <TextBlock Grid.Column="2" Style="{StaticResource JfRowTimeText}" VerticalAlignment="Center" Text="{x:Bind Duration, Mode=OneWay}" />
-            <controls:RowMoreButton Grid.Column="3" />
+            <controls:RowMore Grid.Column="3" />
         </Grid>
     </DataTemplate>
 
@@ -236,7 +236,7 @@
                 <TextBlock Style="{StaticResource JfCaptionText}" Text="{x:Bind Origin}" Visibility="{x:Bind shell:Bind.VisibleIf(Origin)}" />
                 <TextBlock Style="{StaticResource JfCaptionText}" Text="{x:Bind KindLabel}" />
             </StackPanel>
-            <controls:RowMoreButton Grid.Column="3" />
+            <controls:RowMore Grid.Column="3" />
         </Grid>
     </DataTemplate>
 </ResourceDictionary>
