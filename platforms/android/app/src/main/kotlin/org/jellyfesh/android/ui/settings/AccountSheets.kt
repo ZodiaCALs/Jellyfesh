@@ -48,7 +48,6 @@ import org.jellyfesh.android.ui.theme.JfTextField
 import org.jellyfesh.android.ui.theme.JfType
 import org.jellyfesh.logic.core.AccountDevice
 import org.jellyfesh.logic.core.AccountError
-import org.jellyfesh.logic.core.AccountState
 import org.jellyfesh.logic.core.AccountTask
 import org.jellyfesh.logic.core.CodeProblem
 import org.jellyfesh.logic.core.Command

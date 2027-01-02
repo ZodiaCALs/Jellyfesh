@@ -122,8 +122,8 @@ private fun BackGesture(enabled: Boolean, hold: (travels: Boolean) -> HeldBack?)
         var on: HeldBack? = null
         try {
             progress.collect { event ->
-                if (on == null) on = held(travels) ?: return@collect
-                on?.move?.invoke(event.progress * HELD)
+                val back = on ?: held(travels)?.also { on = it } ?: return@collect
+                back.move(event.progress * HELD)
             }
             nav.back()
         } catch (stopped: CancellationException) {

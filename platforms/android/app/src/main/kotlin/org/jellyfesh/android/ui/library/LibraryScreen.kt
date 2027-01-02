@@ -83,7 +83,6 @@ import org.jellyfesh.logic.core.CollectionRef
 import org.jellyfesh.logic.core.Command
 import org.jellyfesh.logic.core.TrackRef
 import org.jellyfesh.logic.core.TrackSort
-import org.jellyfesh.logic.format.Labels
 import org.jellyfesh.logic.images.ArtworkSizes
 import org.jellyfesh.logic.library.SortMenus
 import org.jellyfesh.logic.library.SortOrder

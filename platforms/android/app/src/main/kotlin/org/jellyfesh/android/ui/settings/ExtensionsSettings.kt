@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -28,7 +27,6 @@ import org.jellyfesh.android.ui.components.BackBar
 import org.jellyfesh.android.ui.components.Divider
 import org.jellyfesh.android.ui.components.EmptyState
 import org.jellyfesh.android.ui.components.JfText
-import org.jellyfesh.android.ui.components.LocalOverlays
 import org.jellyfesh.android.ui.components.NavRow
 import org.jellyfesh.android.ui.components.Notice
 import org.jellyfesh.android.ui.components.Panel

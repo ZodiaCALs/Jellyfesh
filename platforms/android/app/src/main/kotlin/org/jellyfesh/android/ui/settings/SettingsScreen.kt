@@ -105,13 +105,10 @@ import org.jellyfesh.android.ui.theme.MistyField
 import org.jellyfesh.android.ui.theme.SegmentedControl
 import org.jellyfesh.android.ui.theme.PillTabs
 import org.jellyfesh.android.ui.theme.statusBarFade
-import org.jellyfesh.android.ui.theme.TouchTarget
-import org.jellyfesh.android.ui.theme.pressScale
 import org.jellyfesh.android.ui.theme.VerticalBandSlider
 import org.jellyfesh.logic.core.AppearancePref
 import org.jellyfesh.logic.core.Command
 import org.jellyfesh.logic.core.HueSource
-import org.jellyfesh.logic.core.LyricsAlign
 import org.jellyfesh.logic.core.MiniPlayerLayout
 import org.jellyfesh.logic.core.ReplayGainMode
 import org.jellyfesh.logic.core.ScanStatus
@@ -134,7 +131,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.selected
 import org.jellyfesh.logic.core.RadioExplore
 import org.jellyfesh.logic.core.Settings
-import org.jellyfesh.logic.core.StreamingQuality
 import org.jellyfesh.android.ui.player.streamingQualityName
 import org.jellyfesh.logic.core.HomeLayout
 import org.jellyfesh.logic.core.Navigation
