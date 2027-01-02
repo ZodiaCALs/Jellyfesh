@@ -62,12 +62,14 @@ Songs, Albums, Artists, Favourites, a playlist and the rest of the queue are rea
   ahead and one behind. What changed in the library is told apart (`LibraryRevisions`), and only what is on screen is
   read again.
 * **A row's data is made where the page is read**, off the main thread, once (`SongItem`), with the hearts of the whole page
-  in one question.
+  in one question. Rows whose list does not say which songs are favourites (a source's, the queue's) are asked for together
+  as well, those of a frame in one (`Hearts`), and what choosing a row of a source plays is worked out when it is chosen.
+* **What a list does not show leaves it alone.** What the views get from the core and from `:logic` is never changed once it
+  is made; `compose-stability.conf` tells Compose so, and a row is composed again only when it has something else to say.
 * **A row costs little to come in.** Icons are painted once for a size and shared, a cover is one thing that is drawn
   rather than two layers (`components/Pictures.kt`), and a control is told directly of a press, a pointer or the focus
   (`theme/Touches.kt`) where Compose starts a coroutine for each. Nothing above the rows may read where the list is while
   composing: the whole list would be composed for every row that goes by.
-
 * **The first start and the first visit of a page** run what was compiled when the app was installed, instead of what the
   phone has yet to learn: `app/src/main/baseline-prof.txt` names the app's own code, the bindings and what carries them
   (Compose brings its own list). `build.sh` checks that the APK has it.
@@ -670,7 +672,7 @@ gradle :ffi-check:test          # runs the adapter against target/debug/libjf_ff
 gradle :ui-check:compileKotlin  # compiles the app against the stand-ins
 ```
 
-Results for v0.2.0: `:logic` 541 tests pass; `:ffi-check` 14 tests pass against the core;
+Results for v0.2.0: `:logic` 542 tests pass; `:ffi-check` 14 tests pass against the core;
 `:ui-check` compiles.
 
 ### The APK
