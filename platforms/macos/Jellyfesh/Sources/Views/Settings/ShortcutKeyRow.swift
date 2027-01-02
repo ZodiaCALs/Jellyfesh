@@ -162,9 +162,8 @@ private struct ShortcutKeyButtonBody: View {
             }
             .contentShape(shape)
             .contentShape(.focusEffect, shape)
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .animation(Motion.unless(!effects.animates, Motion.press), value: configuration.isPressed)
-            .animation(Motion.unless(!effects.animates, Motion.hover), value: hovering)
+            .pressed(configuration.isPressed)
+            .animation(effects.moves.hover, value: hovering)
             .onHover { hovering = $0 }
     }
 

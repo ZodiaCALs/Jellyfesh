@@ -1,6 +1,7 @@
 // Jellyfesh Pro (ADR-0021, ADR-0032; docs/ui.md "The Pro sheet"): the `Pro` slice, the Pro sheet that
-// any Pro action opens while Pro is inactive, codes, the offer to sign this Mac in with the Pro server
-// (ADR-0054; docs/sign-in-this-device.md), and in the Mac App Store build Buy and Restore Purchases.
+// any Pro action opens while Pro is inactive, accounts (ADR-0057; docs/accounts.md), codes, the offer to
+// sign this Mac in with the Pro server (ADR-0054; docs/sign-in-this-device.md), and in the Mac App Store
+// build Buy and Restore Purchases.
 // Where Pro comes from is the core's decision: the app reports what the App Store says
 // (StoreKitPurchases, behind ProPurchasing) and sends the codes typed; the core checks them against
 // the owner's list, and signs this Mac in only once the person said so.
@@ -26,6 +27,12 @@ final class ProStore {
     private(set) var sheetWindow: SheetWindow = .main
     /// Enter Code… is open.
     var codeEntryShown = false
+    /// Sign In to Jellyfesh Pro, or Your Account, while it is open (ADR-0057).
+    var accountSheet: AccountSheet?
+    /// Your Account opens at Change Password.
+    private(set) var opensNewPassword = false
+    /// What signing in came to, for the app to say once (`takeAccountNews`).
+    @ObservationIgnored private var accountNews: String?
     /// Sign In This Device is open.
     private(set) var signInShown = false
     /// The offer it shows: the last there was, so that it keeps its words while it closes.
@@ -43,6 +50,11 @@ final class ProStore {
     private(set) var buying = false
     /// Why the last purchase or restore did not go through.
     private(set) var storeFailure: String?
+
+    enum AccountSheet: Identifiable {
+        case signIn, yourAccount
+        var id: Self { self }
+    }
 
     /// What opens once the sheet that closes has gone: a window shows one sheet at a time.
     private enum Following {
@@ -90,6 +102,7 @@ final class ProStore {
                 codeEntryShown = false
             }
         }
+        accountMoved(to: state)
         self.state = state
         return turnedOn
     }
@@ -157,6 +170,84 @@ final class ProStore {
         case .codeEntry?: startCodeEntry()
         case .signIn?: showSignIn()
         case nil: break
+        }
+    }
+
+    // MARK: Accounts (ADR-0057; docs/accounts.md)
+
+    /// Sign In…: the core looks for the Pro server meanwhile, and asks it who makes accounts.
+    func startSignIn(in window: SheetWindow? = nil) {
+        if let window { sheetWindow = window }
+        accountSheet = .signIn
+        ask(.lookForAccounts)
+    }
+
+    /// Your Account…, with its devices as the server has them now; `newPassword`: at Change Password.
+    func showAccount(in window: SheetWindow? = nil, newPassword: Bool = false) {
+        guard state.account != nil else { return }
+        if let window { sheetWindow = window }
+        opensNewPassword = newPassword
+        accountSheet = .yourAccount
+        ask(.loadAccountDevices)
+    }
+
+    /// The code instead of an account, or beside one: once the sheet has gone.
+    func enterCodeInstead() {
+        following = .codeEntry
+        accountSheet = nil
+    }
+
+    /// `insteadOf`: the device that is signed out for this one, once the account has as many as it allows.
+    func signIn(name: String, password: String, insteadOf device: String? = nil) {
+        ask(.signInAccount(name: name, password: password, insteadOf: device))
+    }
+
+    func makeAccount(name: String, password: String, code: String) {
+        let code = code.trimmingCharacters(in: .whitespacesAndNewlines)
+        ask(.makeAccount(name: name, password: password, code: code.isEmpty ? nil : code))
+    }
+
+    /// Sign Out (asked first by the view): this Mac forgets the account, also without the internet.
+    func signOut() {
+        accountSheet = nil
+        ask(.leaveAccount)
+    }
+
+    /// Signs one of the account's devices out, or with nil all but this one.
+    func signOutDevice(_ id: String?) { ask(.signOutAccountDevices(device: id)) }
+    func changePassword(current: String, new: String) { ask(.changeAccountPassword(current: current, new: new)) }
+    func deleteAccount(password: String) { ask(.deleteAccount(password: password)) }
+
+    /// The person types again, or the sheet has closed: what was wrong is over.
+    func forgetAccountRefusal() {
+        if state.accountRefusal != nil { ask(.forgetAccountRefusal) }
+    }
+
+    /// What signing in came to, once.
+    func takeAccountNews() -> String? {
+        defer { accountNews = nil }
+        return accountNews
+    }
+
+    /// The slice says what came of it (`accountRefusal`); the command's failure says the same.
+    private func ask(_ command: CoreCommand) {
+        tracker.watch(client.send(command)) { _ in }
+    }
+
+    /// Closes the sheets whose work is done: Sign In once this Mac is signed in, both once it was signed out.
+    private func accountMoved(to state: ProState) {
+        switch accountSheet {
+        case .signIn?:
+            guard let account = state.account, state.accountActivity == nil, state.accountRefusal == nil,
+                  self.state.accountActivity == .signingIn || self.state.accountActivity == .making else { return }
+            accountSheet = nil
+            if account.state != .signedOut {
+                accountNews = state.active ? String(localized: "Jellyfesh Pro is on.") : ProText.accountLine(account)
+            }
+        case .yourAccount?:
+            if state.account == nil || state.account?.state == .signedOut { accountSheet = nil }
+        case nil:
+            break
         }
     }
 
@@ -257,17 +348,22 @@ final class ProStore {
 enum ProText {
     static let name = "Jellyfesh Pro"
 
-    /// The line under Jellyfesh Pro in Settings: where Pro comes from, what the code's checks said,
-    /// or what Pro holds. "Today" is `calendar`'s day of `now`.
+    /// The line under Jellyfesh Pro in Settings: where Pro comes from, what the account's or the code's
+    /// checks said, or what Pro holds. "Today" is `calendar`'s day of `now`.
     static func status(_ state: ProState, now: Date = Date(), calendar: Calendar = .current) -> String {
         switch state.origin {
         case .preview: return String(localized: "Pro features are free in this preview build.")
         case .store: return String(localized: "Jellyfesh Pro · Purchased")
         case .code, .account, .none: break
         }
-        guard let code = state.code else {
-            return String(localized: "AI Lyrics, AI Sorting and Customize are part of Jellyfesh Pro.")
-        }
+        if let account = state.account { return accountLine(account, now: now, calendar: calendar) }
+        return codeLine(state, now: now, calendar: calendar)
+            ?? String(localized: "AI Lyrics, AI Sorting and Customize are part of Jellyfesh Pro.")
+    }
+
+    /// What the checks said of the code that is kept; nil without one. Beside an account it may be what gives Pro.
+    static func codeLine(_ state: ProState, now: Date = Date(), calendar: Calendar = .current) -> String? {
+        guard let code = state.code else { return nil }
         // Whatever the last check said: signing in is what turns it on.
         if state.signIn?.needed == true {
             return String(localized: "Pro is paused: sign in this device to use your code.")
@@ -350,7 +446,8 @@ enum ProText {
         case .expired:
             return String(localized: "This code has expired.")
         case .malformed: return String(localized: "That doesn't look like a Jellyfesh code.")
-        case .notListed, .taken: return String(localized: "This code isn't valid. If you just got it, try again in a few minutes.")
+        case .taken: return String(localized: "This code belongs to another account. Sign in to that one.")
+        case .notListed: return String(localized: "This code isn't valid. If you just got it, try again in a few minutes.")
         case .offline: return String(localized: "Couldn't check the code: connect to the internet and try again.")
         case .unavailable:
             return String(localized: "Couldn't check the code: Jellyfesh couldn't get the code list. Try again later.")
@@ -369,25 +466,27 @@ enum ProText {
         state.codes && state.code != nil
     }
 
-    /// Check Again: the status line is about a code whose last check failed, or that expired (an
-    /// extension brings it back).
+    /// Check Again: the status line is about an account or a code whose last check failed, or that expired (an
+    /// extension brings it back); or an account that has no Pro yet, which it may have got meanwhile.
     static func canCheckAgain(_ state: ProState) -> Bool {
-        guard state.codes, !state.preview, let code = state.code else { return false }
+        guard state.codes || state.accounts, !state.preview else { return false }
         if case .store = state.origin { return false }
+        if let account = state.account, account.state != .on, account.state != .signedOut { return true }
+        guard let code = state.code else { return false }
         return [.unchecked, .paused, .checking, .expired].contains(code.state)
     }
 
     /// A check is running: Check Again reads "Checking…" and is dimmed.
     static func isChecking(_ state: ProState) -> Bool {
-        canCheckAgain(state) && state.code?.state == .checking
+        canCheckAgain(state) && (state.code?.state == .checking || state.account?.state == .checking)
     }
 
-    private static func date(_ ms: Int64) -> Date {
+    static func date(_ ms: Int64) -> Date {
         Date(timeIntervalSince1970: TimeInterval(ms) / 1000)
     }
 
     /// The medium date in the person's locale.
-    private static func medium(_ date: Date) -> String {
+    static func medium(_ date: Date) -> String {
         date.formatted(date: .abbreviated, time: .omitted)
     }
 }

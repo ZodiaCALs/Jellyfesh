@@ -14,6 +14,11 @@ enum InstalledFonts {
         return FontChoices.families(installed: names)
     }
 
+    /// The same for a view that is about to list them: read beside what it does, as there may be hundreds.
+    static func all() async -> [String] {
+        await Task.detached(priority: .userInitiated) { families() }.value
+    }
+
     /// The face of `family` nearest `weight` at `size` points, or nil when no font of that family is
     /// installed (CoreText would otherwise give another font in its place).
     static func font(family: String, size: CGFloat, weight: Font.Weight) -> Font? {

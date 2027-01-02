@@ -8,11 +8,12 @@
 // highlight and weight. Between two lines the line just sung stays the current one; it dims only in
 // a long pause, and an instrumental the lyrics mark shows as dots, as the core says
 // (`LyricsTimeline.place`; docs/lyrics-model.md, "The current line"). The view wakes only when a
-// line or word changes (LyricsSchedule) and draws per frame only while a word is being sung. The
-// current line scrolls to 38 % of the panel in 380 ms and the lines below follow 40 ms
-// apart (the cascade); manual scrolling pauses that for 4 s. A click on a timed line plays from it
-// and brings the list back to it. Under reduced motion there is no cascade and the view jumps;
-// under the system's Reduce Motion there is no sweep. While a remote session plays, no lyrics show:
+// line or word changes (LyricsSchedule) and draws per frame only while a word is being sung, which goes
+// up as it begins and comes down with its line (ADR-0059). The lines glide until the current one stands at
+// 38 % of the panel, in Lively each further down a moment after the one over it (Movement.swift); the
+// person's own scrolling pauses that for 4 s. A click on a timed line plays from it
+// and brings the lines back to it. Under reduced motion they are there at once, and the whole line lights
+// when it begins. While a remote session plays, no lyrics show:
 // the service plays its own track. AI Lyrics (LyricsMaking.swift) offers Create Synced Lyrics with
 // no lyrics and Time These Lyrics under plain ones, shows a job's stage over the pane, and credits
 // made lyrics under their last line.
@@ -29,7 +30,7 @@ struct LyricsPanel: View {
     var body: some View {
         let uid = playback.nowPlaying?.uid
         let shown = settings.current
-        let look = LyricsLook(scale: NowPlayingMotion.lyricsScale(shown.lyricsSize),
+        let look = LyricsLook(scale: CGFloat(shown.lyricsScale),
                               centred: shown.lyricsAlign == .center, gradual: shown.lyricsGradual)
         if playback.isRemote {
             // The service plays its own track: no lyrics are drawn against it (ADR-0010, ADR-0018).
@@ -90,7 +91,7 @@ private struct LyricsOnTheirWay: View {
 
 /// The Lyrics size and alignment settings.
 private struct LyricsLook: Equatable {
-    /// `lyrics.scale-small`, 1 or `lyrics.scale-large`: line, translation and romanization sizes.
+    /// Lyrics Size: line, translation and romanization sizes ×.
     var scale: CGFloat
     /// Lines centred instead of at the start edge.
     var centred: Bool
@@ -114,234 +115,220 @@ private struct SyncedLyrics: View {
     var madeBy: String?
 
     @Environment(PlaybackStore.self) private var playback
+    @Environment(SettingsStore.self) private var settings
     @Environment(\.effects) private var effects
-    @State private var userScrolledAt: Date?
 
     var body: some View {
-        let start = playback.scheduleStart()
-        TimelineView(LyricsSchedule(timeline: timeline, start: start, active: effects.windowVisible)) { context in
-            LyricsScroller(
-                document: document,
-                timeline: timeline,
-                tMs: lyricMilliseconds(playback.positionUs()),
-                translation: translation,
-                romanization: romanization,
-                look: look,
-                madeBy: madeBy,
-                following: following(at: context.date),
-                onUserScroll: { userScrolledAt = Date() },
-                onJump: { jump(to: $0) }
-            )
+        TimelineView(LyricsSchedule(timeline, of: playback, settings: settings.current, effects: effects)) { _ in
+            LyricsColumn(document: document, timeline: timeline, tMs: lyricMilliseconds(playback.positionUs()),
+                         words: WordStyle(settings.current, movement: effects.movement), translation: translation,
+                         romanization: romanization, look: look, madeBy: madeBy)
         }
-    }
-
-    /// Follow mode, paused for 4 s after the person scrolls.
-    private func following(at date: Date) -> Bool {
-        guard let scrolled = userScrolledAt else { return true }
-        return date.timeIntervalSince(scrolled) > 4
-    }
-
-    /// A click on a timed line plays from it, and the list follows again at once.
-    private func jump(to line: LyricsLine) {
-        guard let start = line.startMs else { return }
-        userScrolledAt = nil
-        playback.play(fromUs: Int64(start) * 1_000)
     }
 }
 
-/// The lines in a scroll view that keeps the current one at 38 % of its height.
-private struct LyricsScroller: View {
+/// The lines in a column that keeps the current one at 38 % of its height. Each line has a height of its own over it
+/// (`LyricsGlide`), so that they can set out for the next line one after another; the person's wheel moves them all
+/// together, and after 4 s they go back to the line being sung.
+private struct LyricsColumn: View {
     var document: LyricsDocument
     var timeline: LyricsTimeline
     /// The time the lines are drawn at.
     var tMs: UInt32
+    var words: WordStyle
     var translation: Bool
     var romanization: Bool
     var look: LyricsLook
     var madeBy: String?
-    var following: Bool
-    var onUserScroll: () -> Void
-    var onJump: (LyricsLine) -> Void
 
     @Environment(PlaybackStore.self) private var playback
     @Environment(\.effects) private var effects
     @Environment(\.look) private var style
-    @State private var width: CGFloat = 600
-    @State private var height: CGFloat = 600
-    @State private var cascade = LyricsCascade()
+    @State private var pane = CGSize.zero
+    /// Each line's height, by its place in the document, once it has been laid out.
+    @State private var heights: [Int: CGFloat] = [:]
+    /// Where the person moved the column to; nil while it follows.
+    @State private var moved: CGFloat?
+    /// Counts the person's moves: the last one is waited after.
+    @State private var moves = 0
+    @State private var followed = Followed()
+    @FocusState private var focused: Int?
+
+    /// How long the column stays where the person moved it, in seconds.
+    private static let pause = 4.0
 
     var body: some View {
         // The Lyrics Size setting and the look's text scale.
-        let size = (LyricsLayout.lineSize(forWidth: width) * look.scale * style.textScale).rounded()
-        let anchor = Tokens.Lyrics.anchorPosition
+        let size = (LyricsLayout.lineSize(forWidth: pane.width) * look.scale * style.textScale).rounded()
         let place = timeline.place(atMs: tMs)
-        let scrollLine = timeline.scrollLine(at: place)
-        ScrollViewReader { proxy in
-            ScrollView {
-                VStack(alignment: look.centred ? .center : .leading, spacing: Tokens.Lyrics.lineGap) {
-                    ForEach(Array(document.lines.enumerated()), id: \.offset) { index, line in
-                        // A line that only says where the one before it ends is not shown.
-                        if timeline.kind(of: index) != .end {
-                            LyricLineView(
-                                line: line,
-                                index: index,
-                                dots: timeline.kind(of: index) == .dots,
-                                aux: LyricsLayout.auxLines(in: document, for: line, translation: translation,
-                                                           romanization: romanization),
-                                role: LyricsLayout.role(of: index, at: place),
-                                sweep: index == place.line ? sweep(of: line, at: index) : nil,
-                                fontSize: size,
-                                look: look,
-                                language: document.language,
-                                onJump: { onJump(line) }
-                            )
-                            .equatable()
-                            .modifier(CascadeOffset(
-                                cascade: cascade,
-                                delayMs: effects.animates
-                                    ? NowPlayingMotion.cascadeDelayMs(index: timeline.row(of: index),
-                                                                      active: cascade.row) : 0
-                            ))
-                            .id(index)
-                        }
-                    }
-                    if let madeBy {
-                        MadeByLine(engine: madeBy)
-                    }
-                }
-                .padding(.top, height * anchor)
-                .padding(.bottom, height * (1 - anchor))
-                .padding(.horizontal, LyricLineView.outset.width)
-                .frame(maxWidth: .infinity, alignment: look.centred ? .center : .leading)
-            }
-            .scrollIndicators(.never)
-            .mask {
-                // Lines fade towards the panel's edges instead of being cut.
-                LinearGradient(stops: [
-                    .init(color: .clear, location: 0),
-                    .init(color: .black, location: look.fade),
-                    .init(color: .black, location: 1 - look.fade),
-                    .init(color: .clear, location: 1),
-                ], startPoint: .top, endPoint: .bottom)
-            }
-            .modifier(UserScrollDetector(onScroll: onUserScroll))
-            // Room beside the lines for the fill under the one pointed at; the lines keep their place.
-            .padding(.horizontal, -LyricLineView.outset.width)
-            .onChange(of: scrollLine, initial: true) { previous, line in
-                guard following, let line else { return }
-                if effects.animates {
-                    if let previous, line > previous, timeline.row(of: line) - timeline.row(of: previous) <= 2 {
-                        // The lines below follow the scroll one after another.
-                        cascade = cascade.next(row: timeline.row(of: line),
-                                               distance: advance(from: previous, to: line, size: size))
-                    }
-                    withAnimation(Motion.lyricScroll) {
-                        proxy.scrollTo(line, anchor: UnitPoint(x: 0, y: anchor))
-                    }
-                } else {
-                    proxy.scrollTo(line, anchor: UnitPoint(x: 0, y: anchor))
+        let glide = LyricsGlide(heights: heights, gap: Tokens.Lyrics.lineGap, pane: pane.height,
+                                anchor: Tokens.Lyrics.anchorPosition)
+        let line = timeline.scrollLine(at: place)
+        let _ = followed.go(to: line.map(timeline.row(of:)))
+        let top = moved ?? glide.top(following: line)
+        let step = Step(line: moved == nil ? line : nil, moves: moves)
+        VStack(alignment: look.centred ? .center : .leading, spacing: Tokens.Lyrics.lineGap) {
+            ForEach(Array(document.lines.enumerated()), id: \.offset) { index, text in
+                // A line that only says where the one before it ends is not shown.
+                if timeline.kind(of: index) != .end {
+                    LyricLineView(
+                        line: text,
+                        index: index,
+                        dots: timeline.kind(of: index) == .dots,
+                        aux: LyricsLayout.auxLines(in: document, for: text, translation: translation,
+                                                   romanization: romanization),
+                        role: LyricsLayout.role(of: index, at: place),
+                        words: wordsToDraw(of: text, at: index, current: place.line),
+                        fontSize: size,
+                        look: look,
+                        language: document.language,
+                        onJump: { jump(to: text) }
+                    )
+                    .equatable()
+                    .focused($focused, equals: index)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heights[index] = $0 }
+                    // Out of sight it takes no click: the lines reach past the pane, over what is beside it.
+                    .allowsHitTesting(glide.shows(index, from: top))
+                    // It goes as one: each text in it would else move by itself, and the line sung, whose two drawings change
+                    // places at once, not at all.
+                    .geometryGroup()
+                    .offset(y: top)
+                    .animation(glides(index, from: line), value: step)
                 }
             }
-            .onChange(of: following) { _, now in
-                guard now, let line = scrollLine else { return }
-                withAnimation(Motion.unless(!effects.animates, Motion.lyricScroll)) {
-                    proxy.scrollTo(line, anchor: UnitPoint(x: 0, y: anchor))
-                }
-            }
-            .onChange(of: LyricsShape(width: width, height: height, size: size, look: look, translation: translation,
-                                      romanization: romanization)) { _, _ in
-                // Every line moved: the current one goes back to its place at once.
-                guard following, let line = scrollLine else { return }
-                proxy.scrollTo(line, anchor: UnitPoint(x: 0, y: anchor))
+            if let madeBy {
+                MadeByLine(engine: madeBy)
+                    .offset(y: top)
+                    .animation(effects.moves.lines(0), value: step)
             }
         }
-        .background {
-            GeometryReader { geometry in
-                Color.clear
-                    .onAppear {
-                        width = geometry.size.width
-                        height = geometry.size.height
-                    }
-                    .onChange(of: geometry.size) { _, size in
-                        width = size.width
-                        height = size.height
-                    }
-            }
+        .padding(.horizontal, LyricLineView.outset.width)
+        .frame(maxWidth: .infinity, alignment: look.centred ? .center : .leading)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)
+        // Before the lines have been laid out there is no telling where they belong.
+        .opacity(heights.isEmpty ? 0 : 1)
+        .mask {
+            // Lines fade towards the panel's edges instead of being cut.
+            LinearGradient(stops: [
+                .init(color: .clear, location: 0),
+                .init(color: .black, location: look.fade),
+                .init(color: .black, location: 1 - look.fade),
+                .init(color: .clear, location: 1),
+            ], startPoint: .top, endPoint: .bottom)
+        }
+        .modifier(WheelReader { by in move(by: by, glide: glide, from: top) })
+        // Room beside the lines for the fill under the one pointed at; the lines keep their place.
+        .padding(.horizontal, -LyricLineView.outset.width)
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { pane = $0 }
+        .onChange(of: focused) { _, line in
+            // The keyboard came to a line that can't be seen: it comes to the current one's place.
+            guard let line, !glide.shows(line, from: top) else { return }
+            moved = glide.held(glide.top(following: line))
+            moves += 1
+        }
+        .task(id: moves) {
+            guard moved != nil, (try? await Task.sleep(for: .seconds(Self.pause))) != nil else { return }
+            moved = nil
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Lyrics"))
     }
 
-    /// About how far the lines scroll when the current line moves from `from` to `to`: the lines
-    /// between, one row each with their translation and romanization, and the gaps.
-    private func advance(from: Int, to: Int, size: CGFloat) -> CGFloat {
-        var distance: CGFloat = 0
-        for index in from..<min(to, document.lines.count) where timeline.kind(of: index) != .end {
-            let line = document.lines[index]
-            distance += size * CGFloat(LyricsLayout.lineHeight(for: line.text, language: document.language))
-            for extra in LyricsLayout.auxLines(in: document, for: line, translation: translation,
-                                               romanization: romanization) {
-                let role = extra.kind == .translation ? Tokens.Lyrics.translation : Tokens.Lyrics.romanization
-                distance += style.size(look.size(role)) * CGFloat(role.lineHeight) + Tokens.Space.s1
-            }
-            distance += Tokens.Lyrics.lineGap
+    /// The row that is followed, and whether the lines after it set out one after another: on the way to one of the next
+    /// two. Back, or far on, they would run into each other.
+    private final class Followed {
+        private var row: Int?
+        private(set) var apart = false
+
+        func go(to row: Int?) {
+            guard row != self.row else { return }
+            apart = (1...2).contains((row ?? 0) - (self.row ?? 0))
+            self.row = row
         }
-        return distance
     }
 
-    /// The sweep of the current line, while words of it are still to be sung.
-    private func sweep(of line: LyricsLine, at index: Int) -> LyricSweep? {
-        // Under Reduce Motion the whole line lights at once.
-        guard effects.sweepsLyrics else { return nil }
-        return LyricSweep(line: line, index: index, timeline: timeline, atMs: tMs,
-                          moving: playback.isPlaying && !playback.buffering && effects.windowVisible)
+    /// What the lines set out for: another line to follow, or the one they left.
+    private struct Step: Equatable {
+        var line: Int?
+        /// The person's own moves are at once: only the way back from them is not.
+        var moves: Int
+    }
+
+    /// How a line goes to where it belongs when another is the current one.
+    private func glides(_ index: Int, from line: Int?) -> Animation? {
+        // The person's hand moves them.
+        guard moved == nil else { return nil }
+        let after = line.map { timeline.row(of: index) - timeline.row(of: $0) } ?? 0
+        return effects.moves.lines(followed.apart ? after : 0)
+    }
+
+    private func move(by distance: CGFloat, glide: LyricsGlide, from top: CGFloat) {
+        moved = glide.held(top + distance)
+        moves += 1
+    }
+
+    /// A click on a timed line plays from it, and the lines follow again at once.
+    private func jump(to line: LyricsLine) {
+        guard let start = line.startMs else { return }
+        moved = nil
+        playback.play(fromUs: Int64(start) * 1_000)
+    }
+
+    /// The words of the current line, and of the one before it, which may still be on its way down.
+    private func wordsToDraw(of line: LyricsLine, at index: Int, current: Int?) -> LyricWords? {
+        guard let current else { return nil }
+        guard index != current else {
+            return LyricWords(line: line, index: index, timeline: timeline, style: words, atMs: tMs,
+                              goesOn: playback.isPlaying && !playback.buffering && effects.windowVisible)
+        }
+        // All of it sung, whatever the time is.
+        guard words.rises, abs(index - current) <= 2 else { return nil }
+        return LyricWords(line: line, index: index, timeline: timeline, style: words, atMs: .max, goesOn: false)
     }
 }
 
-/// What every line's place in the panel depends on.
-private struct LyricsShape: Equatable {
-    var width: CGFloat
-    var height: CGFloat
-    var size: CGFloat
-    var look: LyricsLook
-    var translation: Bool
-    var romanization: Bool
-}
-
-/// A line change's scroll, which the lines below the new current line follow one after another.
-private struct LyricsCascade: Equatable {
-    var serial = 0
-    /// The new current line's row among the lines on show.
-    var row: Int?
-    var distance: CGFloat = 0
-
-    func next(row: Int, distance: CGFloat) -> LyricsCascade {
-        LyricsCascade(serial: serial + 1, row: row, distance: distance)
-    }
-}
-
-/// A line's part in the cascade: it starts `delayMs` after the scroll by lagging behind it and
-/// catching up (`NowPlayingMotion.cascadeKeyframes`), on SwiftUI's keyframe animator. Lines with no
-/// delay keep a fixed trigger, so nothing runs for them.
-private struct CascadeOffset: ViewModifier {
-    var cascade: LyricsCascade
-    var delayMs: Int
+/// Hears the wheel over the lyrics, which have no scroll view: how far the person moves them, the swing after a flick
+/// among it.
+private struct WheelReader: ViewModifier {
+    var onMove: (CGFloat) -> Void
+    @State private var wheel = Wheel()
 
     func body(content: Content) -> some View {
-        let frames = NowPlayingMotion.cascadeKeyframes(distance: cascade.distance, delayMs: delayMs,
-                                                       durationMs: Tokens.Motion.dur3Ms,
-                                                       curve: Tokens.Motion.easeFluid)
-        let k = frames.count == 5 ? frames : Array(repeating: (value: CGFloat(0), seconds: 0.001), count: 5)
-        return content.keyframeAnimator(initialValue: CGFloat(0), trigger: frames.isEmpty ? -1 : cascade.serial) { view, y in
-            view.offset(y: y)
-        } keyframes: { _ in
-            KeyframeTrack(\.self) {
-                LinearKeyframe(k[0].value, duration: k[0].seconds)
-                LinearKeyframe(k[1].value, duration: k[1].seconds)
-                LinearKeyframe(k[2].value, duration: k[2].seconds)
-                LinearKeyframe(k[3].value, duration: k[3].seconds)
-                LinearKeyframe(k[4].value, duration: k[4].seconds)
+        let _ = wheel.tells(onMove)
+        content
+            .contentShape(Rectangle())
+            .onHover { inside in
+                if inside { wheel.listen() } else { wheel.stop() }
             }
+            .onDisappear { wheel.stop() }
+    }
+
+    @MainActor
+    private final class Wheel {
+        private var onMove: ((CGFloat) -> Void)?
+        private var monitor: Any?
+        /// What one notch of a wheel without fine steps moves, in points.
+        private static let notch: CGFloat = 24
+
+        /// Who hears it: the view as it was drawn last.
+        func tells(_ onMove: @escaping (CGFloat) -> Void) { self.onMove = onMove }
+
+        func listen() {
+            guard monitor == nil else { return }
+            monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
+                let by = event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.scrollingDeltaY * Self.notch
+                // Monitors are called on the main thread.
+                MainActor.assumeIsolated {
+                    if by != 0 { self?.onMove?(by) }
+                }
+                return event
+            }
+        }
+
+        func stop() {
+            if let monitor { NSEvent.removeMonitor(monitor) }
+            monitor = nil
         }
     }
 }
@@ -359,7 +346,8 @@ private struct LyricLineView: View, Equatable {
     var dots: Bool
     var aux: [LyricsLayout.AuxLine]
     var role: LyricLineRole
-    var sweep: LyricSweep?
+    /// Its words, where it is drawn by them (LyricLineText).
+    var words: LyricWords?
     var fontSize: CGFloat
     var look: LyricsLook
     var language: String?
@@ -374,7 +362,7 @@ private struct LyricLineView: View, Equatable {
 
     static func == (a: LyricLineView, b: LyricLineView) -> Bool {
         a.line == b.line && a.index == b.index && a.dots == b.dots && a.aux == b.aux && a.role == b.role
-            && a.sweep == b.sweep && a.fontSize == b.fontSize && a.look == b.look && a.language == b.language
+            && a.words == b.words && a.fontSize == b.fontSize && a.look == b.look && a.language == b.language
     }
 
     /// Only a line with a time can be played from.
@@ -396,7 +384,7 @@ private struct LyricLineView: View, Equatable {
     /// ink-30 sung; a step brighter while it is pointed at.
     private var lineInk: Color {
         switch role {
-        case .active: return style.customized ? style.sungInk(palette) : palette.ink(Tokens.Lyrics.inkActive)
+        case .active: return style.sungInk(palette)
         case .upcoming: return palette.ink(isPointedAt ? Tokens.Lyrics.inkUnsung : Tokens.Lyrics.inkInactive)
         case .sung: return palette[isPointedAt ? Tokens.Ink.ink50 : Tokens.Ink.ink30]
         }
@@ -409,20 +397,13 @@ private struct LyricLineView: View, Equatable {
         role == .active ? palette.ink(Tokens.Lyrics.inkUnsung) : lineInk
     }
 
-    /// A line's inks change when it becomes the current one and when it stops being it: over 600 ms with
-    /// Gradual Change, else dur-2; under reduced motion dur-1.
-    private var inkChange: Animation {
-        guard effects.animates else { return Motion.shortFade }
-        return Motion.fluid(look.gradual ? Tokens.Lyrics.changeGradualMs : Tokens.Motion.dur2Ms)
-    }
-
     var body: some View {
         VStack(alignment: alignment, spacing: Tokens.Space.s1) {
             mainLine
             if !line.background.isEmpty {
                 Text(line.background.map(LyricsBarText.wordText).joined().trimmingCharacters(in: .whitespaces))
-                    .lookFont(size: look.size(Tokens.Lyrics.translation),
-                              weight: Font.Weight(cssWeight: Tokens.Lyrics.translation.weight))
+                    .font(style.lyricsFont(size: look.size(Tokens.Lyrics.translation),
+                                           weight: Font.Weight(cssWeight: Tokens.Lyrics.translation.weight)))
                     .foregroundStyle(auxInk)
                     .multilineTextAlignment(textAlignment)
             }
@@ -435,7 +416,7 @@ private struct LyricLineView: View, Equatable {
                 LyricAuxLine(extra: aux[1], ink: auxInk, look: look, alignment: textAlignment)
             }
         }
-        .animation(inkChange, value: role)
+        .animation(effects.moves.inks(gradual: look.gradual), value: role)
         .frame(maxWidth: .infinity, alignment: Alignment(horizontal: alignment, vertical: .center))
         .padding(.horizontal, Self.outset.width)
         .padding(.vertical, Self.outset.height)
@@ -444,7 +425,7 @@ private struct LyricLineView: View, Equatable {
                 .fill(palette[Tokens.Line.fill])
                 .opacity(isPointedAt ? 1 : 0)
         }
-        .animation(Motion.unless(effects.reduceMotion, Motion.hover), value: isPointedAt)
+        .animation(effects.moves.hover, value: isPointedAt)
         .contentShape(Rectangle())
         .contentShape(.focusEffect, RoundedRectangle(cornerRadius: style.radius(Tokens.Radius.rMd), style: .continuous))
         .onHover { hovering = $0 }
@@ -461,10 +442,11 @@ private struct LyricLineView: View, Equatable {
         // The start edge is the right one in a right-to-left line, whose text reads from there.
         let rows: HorizontalAlignment = look.centred ? .center : .leading
         return LyricLineText(pieces: dots ? LyricPiece.dots : LyricPiece.pieces(of: line),
-                             inks: LyricInks(ink: lineInk, unsung: auxInk), sweep: sweep, rows: rows,
+                             inks: LyricInks(ink: lineInk, unsung: auxInk), words: words, current: role == .active,
+                             rows: rows, size: fontSize,
                              edge: look.gradual ? fontSize * CGFloat(Tokens.Lyrics.sweepEdge) : 0)
             .accessibilityLabel(dots ? Text("Instrumental") : Text(verbatim: line.text))
-            .font(style.face(size: fontSize, weight: style.lyricsWeight(token: Tokens.Lyrics.line.weight)))
+            .font(style.lyricsFace(size: fontSize, weight: style.lyricsWeight))
             .lineSpacing(max(0, fontSize * CGFloat(lineHeight - 1.2)))
             .environment(\.layoutDirection, line.direction == .rightToLeft ? .rightToLeft : .leftToRight)
     }
@@ -476,11 +458,14 @@ private struct LyricAuxLine: View {
     var ink: Color
     var look: LyricsLook
     var alignment: TextAlignment
+    @Environment(\.look) private var style
 
     var body: some View {
         let role = extra.kind == .translation ? Tokens.Lyrics.translation : Tokens.Lyrics.romanization
+        // In the lyrics' own font, as the line over it.
         Text(extra.text)
-            .typography(role, size: look.size(role))
+            .font(style.lyricsFont(size: look.size(role), weight: Font.Weight(cssWeight: role.weight)))
+            .lineSpacing(max(0, style.size(look.size(role)) * CGFloat(role.lineHeight - 1.2)))
             .foregroundStyle(ink)
             .multilineTextAlignment(alignment)
     }
@@ -535,6 +520,7 @@ private struct UnsyncedLyrics: View {
     var look: LyricsLook
 
     @Environment(\.palette) private var palette
+    @Environment(\.look) private var style
 
     var body: some View {
         let alignment: HorizontalAlignment = look.centred ? .center : .leading
@@ -543,13 +529,13 @@ private struct UnsyncedLyrics: View {
                 ForEach(Array(document.lines.enumerated()), id: \.offset) { _, line in
                     VStack(alignment: alignment, spacing: Tokens.Space.s1) {
                         Text(line.text)
-                            .lookFont(size: (22 * look.scale).rounded(), weight: .semibold)
+                            .font(style.lyricsFont(size: (22 * look.scale).rounded(), weight: .semibold))
                             .foregroundStyle(palette[Tokens.Ink.ink90])
                         ForEach(LyricsLayout.auxLines(in: document, for: line, translation: translation,
                                                       romanization: romanization), id: \.self) { extra in
                             let role = extra.kind == .translation ? Tokens.Lyrics.translation : Tokens.Lyrics.romanization
                             Text(extra.text)
-                                .typography(role, size: look.size(role))
+                                .font(style.lyricsFont(size: look.size(role), weight: Font.Weight(cssWeight: role.weight)))
                                 .foregroundStyle(palette[Tokens.Ink.ink70])
                         }
                     }
@@ -567,36 +553,5 @@ private struct UnsyncedLyrics: View {
         .clearScrollTrack()
         .scrollIndicators(.automatic)
         .accessibilityLabel(Text("Lyrics"))
-    }
-}
-
-/// Pauses lyric follow mode when the person scrolls the panel with a wheel or trackpad.
-private struct UserScrollDetector: ViewModifier {
-    var onScroll: () -> Void
-    @State private var monitor: Any?
-
-    func body(content: Content) -> some View {
-        content
-            .onHover { inside in
-                if inside { install() } else { remove() }
-            }
-            .onDisappear { remove() }
-    }
-
-    private func install() {
-        guard monitor == nil else { return }
-        let onScroll = self.onScroll
-        monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { event in
-            // Momentum after the fingers lift is not a new scroll.
-            if event.momentumPhase.isEmpty {
-                onScroll()
-            }
-            return event
-        }
-    }
-
-    private func remove() {
-        if let monitor { NSEvent.removeMonitor(monitor) }
-        monitor = nil
     }
 }

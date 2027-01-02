@@ -111,7 +111,7 @@ final class FirstStartTests: XCTestCase {
         let stage = Stage()
         defer { stage.close() }
         let (model, window) = (stage.model, stage.window)
-        model.router.showNowPlaying(true, reduceMotion: false)
+        model.router.showNowPlaying(true)
         window.makeKeyAndOrderFront(nil)
         let offered = await soon { model.pro.signInShown }
         XCTAssertTrue(offered)
@@ -159,13 +159,5 @@ final class FirstStartTests: XCTestCase {
     private func press(_ key: Key, in window: NSWindow) async throws {
         XCTAssertTrue(send(key, to: window), "\(key) does something")
         try await Task.sleep(for: .milliseconds(400))
-    }
-
-    private func soon(_ condition: () -> Bool) async -> Bool {
-        for _ in 0..<100 {
-            if condition() { return true }
-            try? await Task.sleep(for: .milliseconds(50))
-        }
-        return condition()
     }
 }

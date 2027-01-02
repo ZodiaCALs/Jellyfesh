@@ -28,7 +28,7 @@ struct DesktopLyricsView: View {
             // while pointed at; it also keeps the whole window under the pointer while unlocked.
             RoundedRectangle(cornerRadius: look.radius(Tokens.Radius.r2xl), style: .continuous)
                 .fill(Color.black.opacity(chrome ? 0.6 : 0.45))
-            DesktopLyricsLines(scale: NowPlayingMotion.lyricsScale(settings.current.lyricsSize))
+            DesktopLyricsLines()
                 .padding(.horizontal, Tokens.Space.s8)
                 .padding(.vertical, Tokens.Space.s3)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -43,7 +43,7 @@ struct DesktopLyricsView: View {
             // A locked window gets no pointer events, so it cannot hear the pointer leave.
             hovering = false
         }
-        .animation(Motion.unless(reduceMotion, Motion.hover), value: chrome)
+        .animation(effects.moves.hover, value: chrome)
         .background {
             ZStack {
                 WindowVisibilityReader(onChange: { visible = $0 })
@@ -60,9 +60,8 @@ struct DesktopLyricsView: View {
         let current = settings.current
         let transparency = Double(current.transparency)
         return Effects(
-            reduceMotion: reduceMotion,
+            movement: Movement(current.animations, systemLess: reduceMotion, reduceEffects: current.reduceEffects),
             solidGlass: reduceTransparency || system.lowPower || current.reduceEffects || transparency <= 0.001,
-            reduceEffects: current.reduceEffects,
             windowVisible: visible,
             transparency: transparency
         )
@@ -71,17 +70,16 @@ struct DesktopLyricsView: View {
 
 /// The line being sung and the next one, centred.
 private struct DesktopLyricsLines: View {
-    /// The Lyrics Size setting's scale.
-    var scale: CGFloat
-
+    @Environment(SettingsStore.self) private var settings
     @Environment(PlaybackStore.self) private var playback
     @Environment(LyricsStore.self) private var lyrics
     @Environment(\.effects) private var effects
     @Environment(\.palette) private var palette
     @Environment(\.look) private var look
 
-    private var mainSize: CGFloat { (30 * scale).rounded() }
-    private var nextSize: CGFloat { (20 * scale).rounded() }
+    /// Lyrics Size is Now Playing's alone: the window has a size of its own (ADR-0059).
+    private let mainSize: CGFloat = 30
+    private let nextSize: CGFloat = 20
 
     var body: some View {
         Group {
@@ -89,15 +87,14 @@ private struct DesktopLyricsLines: View {
                 let uid = playback.nowPlaying?.uid
                 if !item.isRemote, let document = lyrics.document(for: uid), !document.lines.isEmpty,
                    let timeline = lyrics.timeline(for: uid) {
-                    TimelineView(LyricsSchedule(timeline: timeline, start: playback.scheduleStart(),
-                                                active: effects.windowVisible)) { _ in
+                    TimelineView(LyricsSchedule(timeline, of: playback, settings: settings.current, effects: effects)) { _ in
                         let ms = lyricMilliseconds(playback.positionUs())
                         let bar = timeline.bar(atMs: ms)
                         VStack(spacing: Tokens.Space.s1) {
                             if let index = bar.line, index < document.lines.count {
                                 LyricsBarLine(line: document.lines[index], index: index, timeline: timeline, tMs: ms,
                                               fontSize: mainSize,
-                                              weight: look.lyricsWeight(token: Tokens.Lyrics.line.weight),
+                                              weight: look.lyricsWeight,
                                               centred: true)
                             } else {
                                 first(item.title)
@@ -124,7 +121,7 @@ private struct DesktopLyricsLines: View {
 
     private func first(_ text: String) -> some View {
         Text(text)
-            .font(look.font(size: mainSize, weight: look.lyricsWeight(token: Tokens.Lyrics.line.weight)))
+            .font(look.lyricsFont(size: mainSize, weight: look.lyricsWeight))
             .foregroundStyle(look.sungInk(palette))
             .lineLimit(1)
             .minimumScaleFactor(0.6)
@@ -133,7 +130,7 @@ private struct DesktopLyricsLines: View {
 
     private func second(_ text: String) -> some View {
         Text(text)
-            .font(look.font(size: nextSize, weight: .semibold))
+            .font(look.lyricsFont(size: nextSize, weight: .semibold))
             .foregroundStyle(palette.ink(Tokens.Lyrics.inkUnsung))
             .lineLimit(1)
             .minimumScaleFactor(0.7)

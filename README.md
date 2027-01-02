@@ -24,30 +24,35 @@
 > [release notes](docs/releases/v0.2.0.md) for what is new, what has been
 > tested and what is known not to work yet.
 
+<p align="center">
+  <a href="https://zodiacals.github.io/Jellyfesh/#new"><img src="website/assets/lyrics-sing.svg" width="100%" alt="Lyrics that light up word by word: each word fills as it is sung and rises a little, the last one swells letter by letter, and the lines glide up"></a><br>
+  <sub>Lyrics as Jellyfesh draws them, with an invented song. Try their size and colour on <a href="https://zodiacals.github.io/Jellyfesh/#new">the website</a>.</sub>
+</p>
+
 <table>
   <tr>
     <td width="50%" valign="top">
-      <picture><source media="(prefers-color-scheme: dark)" srcset="website/assets/shots/home-top-bar-compact-dark-desktop-mock-server.webp"><img src="website/assets/shots/home-top-bar-compact-light-desktop-mock-server.webp" alt="Home under the Top Bar: the places and the search field in one bar, and small rows in columns"></picture>
-      <p><strong>Your layout.</strong> The places in the sidebar, in a top bar with the search field or in a narrow rail of icons, and Home in covers or compact rows.</p>
+      <picture><source media="(prefers-color-scheme: dark)" srcset="website/assets/shots/lyrics-look-dark-desktop-mock-server.webp"><img src="website/assets/shots/lyrics-look-light-desktop-mock-server.webp" alt="Now Playing with Lyrics Look open beside the lyrics: size, font, weight, colour and the switches for the words"></picture>
+      <p><strong>Lyrics Look.</strong> Any font and any size, beside the lyrics it changes; with Jellyfesh Pro their weight and colour too.</p>
     </td>
     <td width="50%" valign="top">
-      <img src="docs/screenshots/linux/mini-player-light.png" alt="The mini player on Linux as a round Cover, a Card and a Bar">
-      <p><strong>Your mini player.</strong> A cover, a card or a bar, in three shapes and at any size. With Jellyfesh Pro it hides at the screen’s edge until you point at it.</p>
+      <picture><source media="(prefers-color-scheme: dark)" srcset="website/assets/shots/your-account-dark-desktop-mock-server.webp"><img src="website/assets/shots/your-account-light-desktop-mock-server.webp" alt="Your Account: the name, how Pro stands, and the devices that are signed in, each with Sign Out"></picture>
+      <p><strong>Your account.</strong> Sign in to Jellyfesh Pro with a name and a password instead of a code, and see every device that is.</p>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <picture><source media="(prefers-color-scheme: dark)" srcset="website/assets/shots/shortcut-keys-dark-desktop-mock-server.webp"><img src="website/assets/shots/shortcut-keys-light-desktop-mock-server.webp" alt="Shortcut Keys in Customize: a row for each command, from Play or Pause to Add to Favourites, with its key"></picture>
-      <p><strong>Your own keys</strong> (Jellyfesh Pro). Press the key you want for any of 31 commands, in Customize.</p>
+      <img src="docs/screenshots/linux/on-device-models-light.png" alt="The on-device models of AI Lyrics on Linux: ten, from Tiny to Large, each with its size, what it is good at and the memory it needs">
+      <p><strong>Ten models</strong> for AI Lyrics on your own device (Jellyfesh Pro), from a small quick one to the most accurate.</p>
     </td>
     <td width="50%" valign="top">
-      <picture><source media="(prefers-color-scheme: dark)" srcset="website/assets/shots/plugin-guide-source-dark-desktop-mock-server.webp"><img src="website/assets/shots/plugin-guide-source-light-desktop-mock-server.webp" alt="Managing Plugins, the plugin guide, at Add a Source: Jellyfin, Navidrome and Subsonic, with Skip, Back and Continue"></picture>
-      <p><strong>Managing Plugins.</strong> Five short pages at the first start: adding a source, turning plugins on and off, and removing them.</p>
+      <picture><source media="(prefers-color-scheme: dark)" srcset="website/assets/shots/home-top-bar-compact-dark-desktop-mock-server.webp"><img src="website/assets/shots/home-top-bar-compact-light-desktop-mock-server.webp" alt="Home under the Top Bar: the places and the search field in one bar, and small rows in columns"></picture>
+      <p><strong>Your layout, your language.</strong> The places in a sidebar, a top bar or a rail of icons, in English, 简体中文, 繁體中文 or 日本語, whatever your system's language is.</p>
     </td>
   </tr>
 </table>
 
-<p align="center"><sub>Jellyfesh Web and the Linux app, with invented sample music. <a href="https://zodiacals.github.io/Jellyfesh/#new">See the opening animation</a> on the website.</sub></p>
+<p align="center"><sub>Jellyfesh Web and the Linux app, with invented sample music, names and devices.</sub></p>
 
 <p align="center">
   <a href="https://zodiacals.github.io/Jellyfesh/#film"><img src="website/assets/video/jellyfesh-v0.1.1-refrain-play.jpg" width="720" alt="Play the Jellyfesh film, v0.1.1 Refrain, on the website"></a><br>

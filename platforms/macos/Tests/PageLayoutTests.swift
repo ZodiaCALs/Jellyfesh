@@ -255,9 +255,9 @@ final class TitleBarButtonsTests: XCTestCase {
             TitleBarButtons(window).map { abs(middle(of: $0.buttons[0], in: window).y - 40) < 1 } ?? false
         }
         await eventually { inBar() }
-        model.router.showNowPlaying(true, reduceMotion: true)
+        model.router.showNowPlaying(true)
         await eventually { TitleBarButtons(window)?.places == system }
-        model.router.showNowPlaying(false, reduceMotion: true)
+        model.router.showNowPlaying(false)
         await eventually { inBar() }
     }
 

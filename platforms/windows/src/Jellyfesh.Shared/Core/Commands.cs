@@ -318,7 +318,11 @@ public abstract record CoreCommand
     public sealed record SetNetworkState(bool Online, bool Metered) : CoreCommand;
 
     /// <summary>The password of the Proxy setting's name (docs/proxy.md), for the keystore; blank forgets it.</summary>
-    public sealed record SetProxyPassword(string Password) : CoreCommand;
+    public sealed record SetProxyPassword(string Password) : CoreCommand
+    {
+        /// <summary>Never the password.</summary>
+        public override string ToString() => "SetProxyPassword";
+    }
 
     /// <summary>Show More: more of one kind of a source's results for the newest search, answered by <see cref="CoreEvent.SearchPage"/>.</summary>
     public sealed record SearchMore(string Plugin, ItemKind Kind, string Cursor) : CoreCommand;

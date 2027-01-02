@@ -512,7 +512,7 @@ extension LyricsState {
         case nil: origin = nil
         }
         self.init(uid: l.uid, document: l.doc.map(LyricsDocument.init),
-                  timeline: l.timeline.map(LyricsTimeline.init), origin: origin)
+                  timeline: l.timeline.map(LyricsTimeline.init), origin: origin, estimated: l.estimated)
     }
 }
 
@@ -553,12 +553,6 @@ extension AppSettings {
         case .artwork: hueSource = .artwork
         case .fixed(let hue): hueSource = .fixed(hue: hue)
         }
-        let lyricsSize: LyricsSizeOption
-        switch s.lyricsSize {
-        case .small: lyricsSize = .small
-        case .medium: lyricsSize = .medium
-        case .large: lyricsSize = .large
-        }
         let lyricsAlign: LyricsAlignOption
         switch s.lyricsAlign {
         case .start: lyricsAlign = .start
@@ -571,7 +565,7 @@ extension AppSettings {
             hueSource: hueSource,
             reduceEffects: s.reduceEffects,
             transparency: s.transparency,
-            lyricsSize: lyricsSize,
+            lyricsScale: s.lyricsScale,
             lyricsAlign: lyricsAlign,
             showTranslation: s.showTranslation,
             showRomanization: s.showRomanization,
@@ -600,7 +594,16 @@ extension AppSettings {
             openingAnimation: s.openingAnimation,
             navigation: NavigationOption(s.navigation),
             homeLayout: HomeLayoutOption(s.homeLayout),
-            lyricsGradual: s.lyricsGradual
+            lyricsGradual: s.lyricsGradual,
+            lyricsFont: s.lyricsFont,
+            lyricsWeight: s.lyricsWeight.map(LookLyricsWeight.init),
+            lyricsColour: s.lyricsColour.map(LookHighlight.init),
+            wordByWord: s.wordByWord,
+            wordRise: s.wordRise,
+            wordGrow: s.wordGrow,
+            wordEstimate: s.wordEstimate,
+            animations: AnimationsOption(s.animations),
+            proxy: s.proxy.map(ProxyOptions.init) ?? ProxyOptions()
         )
     }
 
@@ -616,12 +619,6 @@ extension AppSettings {
         case .artwork: hue = .artwork
         case .fixed(let value): hue = .fixed(hue: value)
         }
-        let size: LyricsSize
-        switch lyricsSize {
-        case .small: size = .small
-        case .medium: size = .medium
-        case .large: size = .large
-        }
         let align: LyricsAlign
         switch lyricsAlign {
         case .start: align = .start
@@ -635,7 +632,7 @@ extension AppSettings {
             hueSource: hue,
             reduceEffects: reduceEffects,
             transparency: transparency,
-            lyricsSize: size,
+            lyricsScale: lyricsScale,
             lyricsAlign: align,
             showTranslation: showTranslation,
             showRomanization: showRomanization,
@@ -664,8 +661,63 @@ extension AppSettings {
             openingAnimation: openingAnimation,
             navigation: navigation.ffi,
             homeLayout: homeLayout.ffi,
-            lyricsGradual: lyricsGradual
+            lyricsGradual: lyricsGradual,
+            lyricsFont: lyricsFont,
+            lyricsWeight: lyricsWeight?.ffi,
+            lyricsColour: lyricsColour?.ffi,
+            wordByWord: wordByWord,
+            wordRise: wordRise,
+            wordGrow: wordGrow,
+            wordEstimate: wordEstimate,
+            animations: animations.ffi,
+            proxy: proxy.ffi
         )
+    }
+}
+
+extension AnimationsOption {
+    init(_ a: Animations) {
+        switch a {
+        case .lively: self = .lively
+        case .calm: self = .calm
+        case .off: self = .off
+        }
+    }
+
+    var ffi: Animations {
+        switch self {
+        case .lively: return .lively
+        case .calm: return .calm
+        case .off: return .off
+        }
+    }
+}
+
+extension ProxyModeOption {
+    init(_ m: ProxyMode) {
+        switch m {
+        case .system: self = .system
+        case .none: self = .none
+        case .custom: self = .custom
+        }
+    }
+
+    var ffi: ProxyMode {
+        switch self {
+        case .system: return .system
+        case .none: return .none
+        case .custom: return .custom
+        }
+    }
+}
+
+extension ProxyOptions {
+    init(_ p: ProxySettings) {
+        self.init(mode: ProxyModeOption(p.mode), address: p.address, name: p.name, hasPassword: p.hasPassword)
+    }
+
+    var ffi: ProxySettings {
+        ProxySettings(mode: mode.ffi, address: address, name: name, hasPassword: hasPassword)
     }
 }
 
@@ -1724,34 +1776,64 @@ extension LookHomeSection {
     }
 }
 
+extension LookTypeface {
+    init(_ t: Typeface) {
+        switch t {
+        case .system: self = .system
+        case .rounded: self = .rounded
+        case .serif: self = .serif
+        case .mono: self = .mono
+        }
+    }
+}
+
+extension LookLyricsWeight {
+    init(_ w: LyricsWeight) {
+        switch w {
+        case .regular: self = .regular
+        case .medium: self = .medium
+        case .semibold: self = .semibold
+        case .bold: self = .bold
+        case .heavy: self = .heavy
+        }
+    }
+
+    var ffi: LyricsWeight {
+        switch self {
+        case .regular: return .regular
+        case .medium: return .medium
+        case .semibold: return .semibold
+        case .bold: return .bold
+        case .heavy: return .heavy
+        }
+    }
+}
+
+extension LookHighlight {
+    init(_ h: LyricsHighlight) {
+        switch h {
+        case .artwork: self = .artwork
+        case .accent: self = .accent
+        case .custom(let rgb): self = .custom(rgb: rgb)
+        }
+    }
+
+    var ffi: LyricsHighlight {
+        switch self {
+        case .artwork: return .artwork
+        case .accent: return .accent
+        case .custom(let rgb): return .custom(rgb: rgb)
+        }
+    }
+}
+
 extension LookState {
     init(_ l: LookSnapshot) {
-        let typeface: LookTypeface
-        switch l.typeface {
-        case .system: typeface = .system
-        case .rounded: typeface = .rounded
-        case .serif: typeface = .serif
-        case .mono: typeface = .mono
-        }
         let density: LookDensity
         switch l.density {
         case .compact: density = .compact
         case .standard: density = .standard
         case .roomy: density = .roomy
-        }
-        let weight: LookLyricsWeight
-        switch l.lyricsWeight {
-        case .regular: weight = .regular
-        case .medium: weight = .medium
-        case .semibold: weight = .semibold
-        case .bold: weight = .bold
-        case .heavy: weight = .heavy
-        }
-        let highlight: LookHighlight
-        switch l.lyricsHighlight {
-        case .artwork: highlight = .artwork
-        case .accent: highlight = .accent
-        case .custom(let rgb): highlight = .custom(rgb: rgb)
         }
         let layout: LookNowPlayingLayout
         switch l.nowPlaying {
@@ -1766,14 +1848,16 @@ extension LookState {
         case .floating: mini = .floating
         }
         self.init(version: l.version, cornerScale: l.cornerScale, glass: l.glass, aurora: l.aurora,
-                  typeface: typeface, textScale: l.textScale, density: density, lyricsWeight: weight,
-                  lyricsHighlight: highlight, sidebar: l.sidebar.map(LookPlace.init),
+                  typeface: LookTypeface(l.typeface), textScale: l.textScale, density: density,
+                  lyricsWeight: LookLyricsWeight(l.lyricsWeight), lyricsHighlight: LookHighlight(l.lyricsHighlight),
+                  sidebar: l.sidebar.map(LookPlace.init),
                   home: l.home.map(LookHomeSection.init), nowPlaying: layout, miniPlayer: mini,
                   customized: l.customized, plugin: l.plugin, fontFamily: l.fontFamily,
                   glassStyle: GlassStyleOption(l.glassStyle), glassRecipe: GlassStyleRecipe(l.glassRecipe),
                   backdrop: BackdropOption(l.backdrop), fluid: l.fluid.map(FluidBackdropSpec.init),
                   vinyl: l.vinyl, miniWindow: MiniWindowSpec(l.miniWindow),
-                  shortcuts: l.shortcuts.map(CommandKeys.init))
+                  shortcuts: l.shortcuts.map(CommandKeys.init), lyricsTypeface: LookTypeface(l.lyricsTypeface),
+                  lyricsFontFamily: l.lyricsFontFamily)
     }
 }
 
@@ -2050,6 +2134,10 @@ extension TrialChangeKind {
         case .romanization: self = .romanization
         case .lyricsBar: self = .lyricsBar
         case .lyricsGradual: self = .lyricsGradual
+        case .lyricsFont: self = .lyricsFont
+        case .lyricsWeight: self = .lyricsWeight
+        case .lyricsColour: self = .lyricsColour
+        case .wordByWord: self = .wordByWord
         case .navigation: self = .navigation
         case .homeLayout: self = .homeLayout
         case .plugin: self = .plugin
@@ -2234,6 +2322,7 @@ extension CoreCommand {
         case .setShuffle(let on): return .setShuffle(on: on)
         case .setRepeat(let mode): return .setRepeat(mode: mode.ffi)
         case .setSettings(let settings): return .setSettings(settings: settings.ffi)
+        case .setProxyPassword(let password): return .setProxyPassword(password: password)
         case .setEq(let eq): return .setEq(eq: eq.ffi)
         case .setReplayGain(let mode, let preampDb): return .setReplayGain(mode: mode.ffi, preampDb: preampDb)
         case .setCrossfade(let crossfade): return .setCrossfade(crossfade: crossfade.ffi)

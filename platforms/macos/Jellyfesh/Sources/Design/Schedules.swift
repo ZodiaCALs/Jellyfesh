@@ -78,14 +78,16 @@ struct ProgressSchedule: TimelineSchedule {
     }
 }
 
-/// Wakes when the active lyric line or word changes or a word finishes (`nextChange`).
+/// Wakes when the active lyric line or word changes or a word finishes (`nextChange`), and where words rise, when a
+/// short one has come up.
 struct LyricsSchedule: TimelineSchedule {
     var timeline: LyricsTimeline
     var start: PlaybackSnapshotForSchedule
     var active: Bool
+    var rises = false
 
     func entries(from startDate: Date, mode: TimelineScheduleMode) -> Entries {
-        Entries(timeline: timeline, startDate: startDate, start: start, running: start.running && active)
+        Entries(timeline: timeline, startDate: startDate, start: start, running: start.running && active, rises: rises)
     }
 
     struct Entries: Sequence, IteratorProtocol {
@@ -93,13 +95,15 @@ struct LyricsSchedule: TimelineSchedule {
         let startDate: Date
         let start: PlaybackSnapshotForSchedule
         let running: Bool
+        let rises: Bool
         private var lastMs: UInt32?
 
-        init(timeline: LyricsTimeline, startDate: Date, start: PlaybackSnapshotForSchedule, running: Bool) {
+        init(timeline: LyricsTimeline, startDate: Date, start: PlaybackSnapshotForSchedule, running: Bool, rises: Bool) {
             self.timeline = timeline
             self.startDate = startDate
             self.start = start
             self.running = running
+            self.rises = rises
         }
 
         mutating func next() -> Date? {
@@ -107,7 +111,9 @@ struct LyricsSchedule: TimelineSchedule {
                 lastMs = lyricMilliseconds(start.positionUs)
                 return startDate
             }
-            guard running, let change = timeline.nextChange(afterMs: previous) else { return nil }
+            guard running else { return nil }
+            let risen = rises ? LyricWords.nextRisen(after: previous, in: timeline) : nil
+            guard let change = [timeline.nextChange(afterMs: previous), risen].compactMap({ $0 }).min() else { return nil }
             lastMs = change
             return ScheduleClock.date(for: Int64(change) * 1_000, start: start, at: startDate)
         }

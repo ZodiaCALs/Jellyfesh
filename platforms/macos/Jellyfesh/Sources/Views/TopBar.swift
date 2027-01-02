@@ -11,6 +11,8 @@ struct TopBar: View {
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
     @Environment(\.look) private var look
+    @Environment(\.effects) private var effects
+    @Environment(\.palette) private var palette
     /// In full screen the window's buttons are elsewhere, and the bar starts with the mark.
     @State private var fullScreen = false
 
@@ -50,6 +52,10 @@ struct TopBar: View {
         .padding(.trailing, Self.inset)
         .frame(height: ShellLayout.topBarHeight)
         .frame(maxWidth: .infinity)
+        // A capsule around a name, a circle around an icon. Search has its field and no mark.
+        .glidingMark(at: router.selection, on: effects.moves.mark) {
+            Capsule().fill(palette[Tokens.Accent.accentSoft])
+        }
         .background {
             WindowDragArea()
         }
@@ -96,8 +102,8 @@ private struct BarPlaces: View {
     }
 }
 
-/// A place as a capsule with its icon and name: a soft fill under the pointer, accent text on
-/// `accent-soft` while it is shown, as the sidebar's rows.
+/// A place as a capsule with its icon and name: a soft fill under the pointer, accent text over the bar's
+/// mark while it is shown, as the sidebar's rows.
 private struct NamedPlaceButton: View {
     var item: SidebarItem
 
@@ -119,12 +125,12 @@ private struct NamedPlaceButton: View {
                 : (hovering ? Tokens.Ink.ink90 : Tokens.Ink.ink70)])
             .padding(.horizontal, PillSize.small.padding)
             .frame(height: PillSize.regular.height)
-            .background(Capsule().fill(selected ? palette[Tokens.Accent.accentSoft]
-                : (hovering ? palette[Tokens.Line.fillHover] : .clear)))
+            .background(Capsule().fill(hovering && !selected ? palette[Tokens.Line.fillHover] : .clear))
             .contentShape(Capsule())
             .contentShape(.focusEffect, Capsule())
         }
-        .buttonStyle(PressScaleStyle(scale: 0.97))
+        .buttonStyle(PressStyle())
+        .markPlace(item)
         .onHover { hovering = $0 }
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
     }

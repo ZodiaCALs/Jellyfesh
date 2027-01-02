@@ -116,7 +116,7 @@ struct SortPlaylistSheet: View {
                case .downloading(let fraction) = model.progress {
                 HStack(spacing: Tokens.Space.s3) {
                     ProgressView(value: Double(min(max(fraction, 0), 1)))
-                        .progressViewStyle(.linear)
+                        .progressViewStyle(.running)
                     Text(AiLyricsText.downloading(name: name, fraction: fraction))
                         .monospacedDigit()
                         .foregroundStyle(palette[Tokens.Ink.ink70])
@@ -149,7 +149,7 @@ struct SortPlaylistSheet: View {
         case .running(let progress):
             HStack(spacing: Tokens.Space.s3) {
                 ProgressView(value: Double(min(max(progress, 0), 1)))
-                    .progressViewStyle(.linear)
+                    .progressViewStyle(.running)
                 Text(AiSortingText.sorting(progress))
                     .monospacedDigit()
                     .foregroundStyle(palette[Tokens.Ink.ink70])

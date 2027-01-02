@@ -16,6 +16,8 @@ struct SidebarPanel: View {
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
     @Environment(\.look) private var look
+    @Environment(\.effects) private var effects
+    @Environment(\.palette) private var palette
 
     /// Between two rows of the list.
     private static let gap: CGFloat = 3
@@ -38,12 +40,14 @@ struct SidebarPanel: View {
                                           height: rowHeight) {
                                     router.show(item)
                                 }
+                                .markPlace(item)
                             case .separator:
                                 PanelSeparator()
                             }
                         }
                     }
                 }
+                .markList(entries.places)
                 ScanStatus()
                 VStack(alignment: .leading, spacing: 2) {
                     PanelItem(title: "Open Files…", symbol: OpenFilesButton.symbol, selected: false,
@@ -55,11 +59,17 @@ struct SidebarPanel: View {
                               selected: router.selection == .settings, height: rowHeight) {
                         router.show(.settings)
                     }
+                    .markPlace(SidebarItem.settings)
                 }
                 .padding(.top, Tokens.Space.s2)
             }
             .padding(.vertical, Tokens.Space.s5)
             .padding(.horizontal, Tokens.Space.s3)
+            // Accent on `accent-soft` under the place that shows.
+            .glidingMark(at: router.selection, on: effects.moves.mark) {
+                RoundedRectangle(cornerRadius: look.radius(Tokens.Radius.rLg), style: .continuous)
+                    .fill(palette[Tokens.Accent.accentSoft])
+            }
         }
         .frame(width: ShellLayout.sidebarWidth)
         .frame(maxHeight: .infinity, alignment: .top)
@@ -95,8 +105,8 @@ struct PanelSeparator: View {
     }
 }
 
-/// A place as an icon (the rail, and the top bar once its names have folded away): accent on
-/// `accent-soft` while it is shown, its name as the tooltip and for VoiceOver.
+/// A place as an icon (the rail, and the top bar once its names have folded away): accent while it is
+/// shown, over the bar's mark, its name as the tooltip and for VoiceOver.
 struct PlaceButton: View {
     var item: SidebarItem
     var size: CircleSize
@@ -110,7 +120,9 @@ struct PlaceButton: View {
         } label: {
             Image(systemName: item.symbol)
         }
-        .buttonStyle(ToggleButtonStyle(isOn: selected, size: size))
+        // The mark under it is its bar's.
+        .buttonStyle(ToggleButtonStyle(isOn: selected, size: size, marked: true))
+        .markPlace(item)
         .accessibilityLabel(Text(item.title))
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
         .help(Text(item.title))
@@ -172,8 +184,8 @@ private struct Wordmark: View {
     }
 }
 
-/// A row of the panel: the place's glyph and name; on hover a soft fill, when chosen accent text on
-/// `accent-soft`, semibold.
+/// A row of the panel: the place's glyph and name; on hover a soft fill, when chosen accent text,
+/// semibold, over the panel's mark.
 private struct PanelItem: View {
     var title: LocalizedStringKey
     var symbol: String
@@ -204,7 +216,7 @@ private struct PanelItem: View {
             .background(shape.fill(background))
             .contentShape(shape)
         }
-        .buttonStyle(PressScaleStyle(scale: 0.97))
+        .buttonStyle(PressStyle())
         .onHover { hovering = $0 }
         .opacity(isEnabled ? 1 : 0.4)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
@@ -216,8 +228,7 @@ private struct PanelItem: View {
     }
 
     private var background: Color {
-        if selected { return palette[Tokens.Accent.accentSoft] }
-        return hovering ? palette[Tokens.Line.fillHover] : .clear
+        hovering && !selected ? palette[Tokens.Line.fillHover] : .clear
     }
 }
 

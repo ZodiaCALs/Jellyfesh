@@ -24,14 +24,19 @@ final class LyricLineDrawingTests: XCTestCase {
         var name: String { "\(text), \(size) pt in \(width)" }
     }
 
-    /// The line at a time, drawn in these inks; nil: before it begins, all of it in one ink.
-    private func line(_ setting: Setting, at ms: UInt32?, sung: Color, unsung: Color, edge: CGFloat = 0) -> some View {
+    /// The line at a time, drawn in these inks; nil: before it begins, all of it in one ink. `held`: its words are
+    /// long notes.
+    private func line(_ setting: Setting, at ms: UInt32?, sung: Color, unsung: Color, edge: CGFloat = 0,
+                      style: WordStyle = WordStyle(light: .fills), held: Bool = false) -> some View {
         let words = Fixture.words(setting.words, from: 1_000, each: 500, joined: setting.joined)
         let song = TimedLyrics([Fixture.line(setting.text, 1_000, 60_000, words: words)])
         let line = song.document.lines[0]
-        let sweep = ms.flatMap { LyricSweep(line: line, index: 0, timeline: song.timeline, atMs: $0, moving: false) }
+        let timeline = held ? song.timeline.withLongNotes : song.timeline
+        let drawn = ms.flatMap {
+            LyricWords(line: line, index: 0, timeline: timeline, style: style, atMs: $0, goesOn: false)
+        }
         return LyricLineText(pieces: LyricPiece.pieces(of: line), inks: LyricInks(ink: sung, unsung: unsung),
-                             sweep: sweep, rows: setting.rows, edge: edge)
+                             words: drawn, rows: setting.rows, size: setting.size, edge: edge)
             .font(.system(size: setting.size, weight: setting.weight))
             .frame(width: setting.rows == nil ? nil : setting.width)
             .environment(store)
@@ -146,6 +151,64 @@ final class LyricLineDrawingTests: XCTestCase {
         let soft = try mixed(32)
         XCTAssertGreaterThan(soft.count, 12)
         XCTAssertLessThanOrEqual(try XCTUnwrap(soft.max()) - XCTUnwrap(soft.min()), 32)
+    }
+
+    // MARK: Words that rise, and long notes (ADR-0059)
+
+    /// The pixels' rows that have something in them, for the columns of a picture from `from` to `to` of its width.
+    private func rows(_ picture: Picture, from: Double = 0, to: Double = 1) -> ClosedRange<Int>? {
+        var found: [Int] = []
+        for y in 0..<picture.height
+        where (Int(from * Double(picture.width))..<Int(to * Double(picture.width))).contains(where: { picture.value($0, y, 3) > 128 }) {
+            found.append(y)
+        }
+        return found.first.flatMap { first in found.last.map { first...$0 } }
+    }
+
+    func testAWordGoesUpAsItBeginsAndTheLineKeepsItsSize() throws {
+        let setting = Setting(words: ["mmmm", "mmmm"], size: 100, width: 900)
+        let rising = WordStyle(light: .fills, rises: true)
+        let still = try picture(of: line(setting, at: nil, sung: .black, unsung: .black))
+        let flat = try picture(of: line(setting, at: 1_500, sung: .black, unsung: .black))
+        let up = try picture(of: line(setting, at: 1_500, sung: .black, unsung: .black, style: rising))
+        XCTAssertEqual(CGSize(width: up.width, height: up.height), CGSize(width: still.width, height: still.height))
+        // The first word is all the way up, 6 % of 100 pt, and the second has just begun.
+        let scale = Double(still.width) / 900
+        let (before, after) = (try XCTUnwrap(rows(flat, to: 0.3)), try XCTUnwrap(rows(up, to: 0.3)))
+        XCTAssertEqual(Double(before.lowerBound - after.lowerBound), 6 * scale, accuracy: 1.5)
+        XCTAssertEqual(Double(before.upperBound - after.upperBound), 6 * scale, accuracy: 1.5)
+        XCTAssertEqual(rows(flat, from: 0.55, to: 0.8), rows(up, from: 0.55, to: 0.8), "the next word stands")
+        // Half way through, on the way up.
+        let half = try XCTUnwrap(rows(try picture(of: line(setting, at: 1_100, sung: .black, unsung: .black, style: rising)),
+                                      to: 0.3))
+        XCTAssertLessThan(half.lowerBound, before.lowerBound)
+        XCTAssertGreaterThan(half.lowerBound, after.lowerBound)
+    }
+
+    func testTheLettersOfALongNoteSwellOneAfterAnother() throws {
+        let setting = Setting(words: ["lllll"], size: 120, width: 600)
+        let swelling = WordStyle(light: .fills, grows: true)
+        func tops(_ ms: UInt32, held: Bool) throws -> [Int] {
+            let drawn = try picture(of: line(setting, at: ms, sung: .black, unsung: .black, style: swelling, held: held))
+            let columns = (0..<drawn.width).filter { x in (0..<drawn.height).contains { drawn.value(x, $0, 3) > 128 } }
+            // The stems, from left to right, each with its top.
+            var stems: [[Int]] = []
+            for x in columns {
+                if let last = stems.last?.last, last == x - 1 { stems[stems.count - 1].append(x) } else { stems.append([x]) }
+            }
+            return stems.map { stem in
+                stem.compactMap { x in (0..<drawn.height).first { drawn.value(x, $0, 3) > 128 } }.min() ?? 0
+            }
+        }
+        let flat = try tops(1_250, held: false)
+        XCTAssertEqual(flat.count, 5)
+        let middle = try tops(1_250, held: true)
+        XCTAssertEqual(middle.count, 5)
+        XCTAssertEqual(middle.firstIndex(of: middle.min()!), 2, "half way through the third letter is the tallest")
+        XCTAssertLessThan(middle[2], flat[2] - 4)
+        let early = try tops(1_100, held: true)
+        XCTAssertLessThan(early.firstIndex(of: early.min()!)!, 2)
+        XCTAssertEqual(try tops(1_700, held: true), flat, "and all is as it was once it is sung")
     }
 
     /// Where the picture is red (sung) and blue: the pixels' columns or rows.

@@ -3,13 +3,14 @@
 // on a hue track); transparency from Solid to Clear with a live preview, and from v0.1.1 the glass
 // style (ADR-0039, Jellyfesh Pro); Reduce motion and transparency; where the places are and how Home
 // shows its music (ADR-0050); the Now Playing background with previews, Fluid (Pro) and its motion
-// among them; the lyrics' size, alignment, translation, romanization and gradual change (ADR-0051), the
-// lyrics bar and Desktop Lyrics (ADR-0022 §6); the mini player (ADR-0026 §4, ADR-0049); the app icon (ADR-0017) and the
-// opening animation (ADR-0047); and Customize…, which opens Settings › Extensions › Customize
-// (ADR-0020). Every look is tried on the whole app first (TrySettings, ADR-0046), sliders while they
-// move, and Settings' trial bar keeps or undoes it; leaving the section undoes what was not kept.
-// Reduce Motion and Transparency, Desktop Lyrics, the mini player, the app icon and the opening
-// animation apply at once (SetSettings).
+// among them; the lyrics' own look (LyricsLookRows, ADR-0059), the lyrics bar and Desktop Lyrics
+// (ADR-0022 §6); the mini player (ADR-0026 §4, ADR-0049); the app icon (ADR-0017); how much the app
+// moves (ADR-0056) with the opening animation (ADR-0047); the language (ADR-0055); and Customize…,
+// which opens Settings › Extensions › Customize (ADR-0020). Every look is tried on the whole app first
+// (TrySettings, ADR-0046), sliders while they move, and Settings' trial bar keeps or undoes it; leaving
+// the section undoes what was not kept. Reduce Motion and Transparency, Desktop Lyrics, the mini
+// player, the app icon, the animations and the language apply at once (SetSettings; the language is
+// the system's to keep).
 
 import SwiftUI
 
@@ -21,6 +22,7 @@ struct AppearanceSettings: View {
     @Environment(LookStore.self) private var look
     @Environment(TrialStore.self) private var trial
     @Environment(OpeningStore.self) private var opening
+    @Environment(LanguageStore.self) private var language
     @Environment(\.palette) private var palette
     @Environment(\.effects) private var effects
     @State private var hueDraft: Double?
@@ -29,7 +31,7 @@ struct AppearanceSettings: View {
     @State private var lastLiveTry = Date.distantPast
 
     var body: some View {
-        SettingsCardsColumn {
+        SettingsCardsColumn(opensAt: language.reveals ? LanguageCard.id : nil) {
             themeCard
             accentCard
             transparencyCard
@@ -38,11 +40,16 @@ struct AppearanceSettings: View {
             lyricsCard
             miniPlayerCard
             appIconCard
-            openingCard
+            animationsCard
+            LanguageCard()
+                .id(LanguageCard.id)
             customizeCard
         }
         // Another section, another page or the window closing: looks tried here and not kept go.
-        .onDisappear { trial.leave() }
+        .onDisappear {
+            trial.leave()
+            language.reveals = false
+        }
     }
 
     private var themeCard: some View {
@@ -235,44 +242,8 @@ struct AppearanceSettings: View {
     private var lyricsCard: some View {
         let current = settings.current
         return SettingsCard(title: "Lyrics", note: Text("Lyrics come from the song's tags or from an .lrc, .ttml or .vtt file with the same name beside it. Jellyfesh never transliterates: romanization shows only when the lyrics carry it.")) {
-            SettingsRow("Lyrics Size") {
-                SegmentedControl<LyricsSizeOption>(
-                    selection: Binding(get: { current.lyricsSize },
-                                       set: { value in settings.tryLooks { $0.lyricsSize = value } }),
-                    options: [
-                        .init(value: .small, title: "Small"),
-                        .init(value: .medium, title: "Medium"),
-                        .init(value: .large, title: "Large"),
-                    ],
-                    label: "Lyrics Size"
-                )
-            }
-            SettingsDivider()
-            SettingsRow("Lyrics Alignment") {
-                SegmentedControl<LyricsAlignOption>(
-                    selection: Binding(get: { current.lyricsAlign },
-                                       set: { value in settings.tryLooks { $0.lyricsAlign = value } }),
-                    options: [
-                        .init(value: .start, title: "Start"),
-                        .init(value: .center, title: "Centre"),
-                    ],
-                    label: "Lyrics Alignment"
-                )
-            }
-            SettingsDivider()
-            SettingsToggleRow("Show Translations",
-                              help: "A line in another language under each lyric line, when the lyrics have one.",
-                              isOn: Binding(get: { current.showTranslation },
-                                            set: { value in settings.tryLooks { $0.showTranslation = value } }))
-            SettingsDivider()
-            SettingsToggleRow("Show Romanization", help: "How each line reads in Latin letters, when the lyrics have it.",
-                              isOn: Binding(get: { current.showRomanization },
-                                            set: { value in settings.tryLooks { $0.showRomanization = value } }))
-            SettingsDivider()
-            SettingsToggleRow("Gradual Change",
-                              help: "Lines brighten and dim gradually, words fill with a soft edge, and lines fade at the top and bottom.",
-                              isOn: Binding(get: { current.lyricsGradual },
-                                            set: { value in settings.tryLooks { $0.lyricsGradual = value } }))
+            // The same as in the lyrics' menu over Now Playing.
+            LyricsLookRows(place: .settings)
             SettingsDivider()
             SettingsToggleRow("Show Lyrics Bar", help: "The line being sung, under the song's title in the player bar.",
                               isOn: Binding(get: { current.showLyricsBar },
@@ -350,15 +321,40 @@ struct AppearanceSettings: View {
         }
     }
 
-    /// At once, not a tried look; turning it on plays it over the window as it is (ADR-0047).
-    private var openingCard: some View {
-        SettingsCard {
+    /// How much the app moves (ADR-0056), and the opening animation, which Off turns off too. At once, not tried
+    /// looks; turning the opening on plays it over the window as it is (ADR-0047).
+    private var animationsCard: some View {
+        let chosen = settings.current.animations
+        return SettingsCard(title: "Animations") {
+            SettingsRow(title: nil, help: Text(movementLine)) {
+                SegmentedControl<AnimationsOption>(
+                    selection: Binding(get: { chosen }, set: { value in settings.update { $0.animations = value } }),
+                    options: [
+                        .init(value: .lively, title: "Lively"),
+                        .init(value: .calm, title: "Calm"),
+                        .init(value: .off, title: "Off"),
+                    ],
+                    label: "Animations"
+                )
+            }
+            SettingsDivider()
             SettingsToggleRow("Opening Animation", help: "The Jellyfesh icon draws itself when the app opens.",
                               isOn: Binding(get: { settings.current.openingAnimation }, set: { on in
                                   settings.update { $0.openingAnimation = on }
                                   if on { opening.play(icon: settings.current.appIcon, still: !effects.animates) }
                               }))
+                .disabled(chosen == .off)
+                .opacity(chosen == .off ? 0.4 : 1)
         }
+    }
+
+    /// What the three do, or why there are only fades whichever is chosen.
+    private var movementLine: LocalizedStringKey {
+        guard effects.movement == .fades else {
+            return "Lively is springy, Calm is soft and short, and Off changes everything at once."
+        }
+        return settings.current.reduceEffects ? "Reduce Motion and Transparency is on, so Jellyfesh only fades."
+            : "Your system asks for less movement, so Jellyfesh only fades."
     }
 
     /// A slider's value tried on the whole app while it moves, at most every 80 ms; the value it is
@@ -381,7 +377,7 @@ struct AppearanceSettings: View {
                         Text("Customize…")
                             .lookFont(size: 15, weight: .semibold)
                             .foregroundStyle(palette[Tokens.Ink.ink90])
-                        Text("Corners, glass, type, lyrics style, layout and shortcut keys.")
+                        Text("Corners, glass, type, layout and shortcut keys.")
                             .lookFont(size: 13)
                             .foregroundStyle(palette[Tokens.Ink.ink70])
                     }
@@ -397,6 +393,47 @@ struct AppearanceSettings: View {
             }
             .buttonStyle(.plain)
         }
+    }
+}
+
+/// The language Jellyfesh is shown in (ADR-0055): the one System Settings keeps for the app, so each shows the
+/// other's choice. It holds from the next start, which Restart Now is. A globe, and the word in English after its
+/// own, for who cannot read the language the app is in.
+private struct LanguageCard: View {
+    static let id = "language"
+
+    @Environment(AppModel.self) private var model
+    @Environment(LanguageStore.self) private var language
+
+    var body: some View {
+        SettingsCard(heading: heading, symbol: "globe", note: nil) {
+            EmptyView()
+        } content: {
+            SettingsRow(title: nil, help: Text("The language Jellyfesh is shown in.")) {
+                ChoiceMenu(label: Text("Language"),
+                           selection: Binding(get: { language.choice }, set: { language.choose($0) }),
+                           chosen: Text(verbatim: language.choice.title)) {
+                    ForEach(LanguageChoice.allCases, id: \.self) { choice in
+                        Text(verbatim: choice.title).tag(choice)
+                    }
+                }
+            }
+            if language.waitsForRestart {
+                SettingsDivider()
+                SettingsRow(title: nil, help: Text("Jellyfesh changes its language when it starts again.")) {
+                    Button("Restart Now") {
+                        model.restart()
+                    }
+                    .buttonStyle(.pillSmallProminent)
+                }
+            }
+        }
+        .onAppear { language.refresh() }
+    }
+
+    private var heading: Text {
+        let own = Text("Language")
+        return language.inUse == "en" ? own : own + Text(verbatim: " · Language")
     }
 }
 
@@ -450,14 +487,13 @@ private struct NavigationChoices: View {
 }
 
 /// The ten accent swatches (`AccentChoices.swatchHues`), each a 44 pt target named Blue … Violet.
-/// The ring slides to the chosen one (`matchedGeometryEffect`).
+/// The ring slides to the chosen one.
 private struct AccentSwatches: View {
     var selected: Int?
     var choose: (Float) -> Void
 
     @Environment(\.palette) private var palette
     @Environment(\.effects) private var effects
-    @Namespace private var namespace
 
     var body: some View {
         let names = AccentChoices.swatchNames
@@ -466,29 +502,25 @@ private struct AccentSwatches: View {
                 let chosen = selected == index
                 let name = index < names.count ? names[index] : ""
                 Button {
-                    withAnimation(Motion.unless(!effects.animates, Motion.move)) {
-                        choose(hue)
-                    }
+                    choose(hue)
                 } label: {
                     Circle()
                         .fill(Color(rgba: AccentChoices.accent(hue: hue, dark: palette.isDark)))
                         .frame(width: 26, height: 26)
                         .padding(3)
-                        .overlay {
-                            if chosen {
-                                Circle()
-                                    .strokeBorder(palette[Tokens.Ink.ink90], lineWidth: 2)
-                                    .matchedGeometryEffect(id: "ring", in: namespace)
-                            }
-                        }
+                        .markPlace(index)
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(PressScaleStyle(scale: 0.92))
+                .buttonStyle(PressStyle())
                 .accessibilityLabel(Text(name))
                 .accessibilityAddTraits(chosen ? [.isButton, .isSelected] : .isButton)
                 .help(Text(name))
             }
+        }
+        .glidingMark(at: selected ?? -1, on: effects.moves.choice) {
+            Circle()
+                .strokeBorder(palette[Tokens.Ink.ink90], lineWidth: 2)
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Accent Colour"))

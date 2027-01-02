@@ -9,7 +9,7 @@ final class SettingsPageTests: XCTestCase {
     func testSettingsIsAPageOfTheMainWindow() {
         let model = AppModel(client: FakeCoreClient())
         model.router.select(.albums)
-        model.router.showNowPlaying(true, reduceMotion: true)
+        model.router.showNowPlaying(true)
         model.openSettings(.about)
         XCTAssertEqual(model.router.selection, .settings)
         XCTAssertEqual(model.settingsTab, .about, "About Jellyfesh opens Settings › About")

@@ -404,6 +404,11 @@ final class KeyCommandTests: XCTestCase {
         model.router.open(.playlist(3))
         XCTAssertTrue(model.perform(.nowPlaying))
         XCTAssertTrue(model.router.nowPlayingShown)
+        // The lyrics' menu over it closes first.
+        model.router.lyricsLook = .rows
+        XCTAssertTrue(model.perform(.back))
+        XCTAssertNil(model.router.lyricsLook)
+        XCTAssertTrue(model.router.nowPlayingShown)
         XCTAssertTrue(model.perform(.back))
         XCTAssertFalse(model.router.nowPlayingShown)
         XCTAssertEqual(model.router.path, [.playlist(3)])

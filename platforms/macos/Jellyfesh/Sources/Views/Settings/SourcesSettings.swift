@@ -1,10 +1,10 @@
 // Sources, in the order of docs/ui.md, as cards like the other sections (SettingsCards): the services
 // to add, each connected from a sheet with its server's address and a sign-in method; every installed
 // plugin, a row that opens to its enabling, account and sign-in flows, settings from its JSON Schema
-// and uninstalling, with installing a `.jfpkg` file in the heading; and Allow Unofficial Plugins with
-// its one warning (ADR-0033). Builds that may not install plugins (the App Store's) show neither
-// Install from File… nor the switch. Plugin Guide… in the heading explains all of it with the same
-// rows (PluginGuideSheet.swift).
+// and uninstalling, with installing a `.jfpkg` file in the heading; Allow Unofficial Plugins with
+// its one warning (ADR-0033); and the proxy everything goes through (docs/proxy.md). Builds that may not
+// install plugins (the App Store's) show neither Install from File… nor the switch. Plugin Guide… in the
+// heading explains all of it with the same rows (PluginGuideSheet.swift).
 
 import SwiftUI
 
@@ -46,8 +46,101 @@ struct SourcesSettings: View {
                     UnofficialPluginsSwitch()
                 }
             }
+
+            ProxyCard()
         }
         .connectSourceFlow($connecting, in: .settings)
+    }
+}
+
+/// How Jellyfesh reaches the internet (docs/proxy.md): through the Mac's proxies, none, or one of the person's
+/// own, whose address, name and password are sent as the person leaves their field. The password goes to the
+/// keychain on its own and never comes back.
+private struct ProxyCard: View {
+    @Environment(SettingsStore.self) private var settings
+    @Environment(\.palette) private var palette
+    @State private var form = ProxyForm(ProxyOptions())
+    @FocusState private var typingIn: ProxyForm.Field?
+
+    var body: some View {
+        // What the core keeps, and not the change under way: it may read an address another way than typed.
+        let kept = settings.settings.proxy
+        let mode = settings.current.proxy.mode
+        SettingsCard(title: "Proxy") {
+            SettingsRow(title: nil, help: Text("How Jellyfesh reaches the internet. Servers on your local network are always reached directly.")) {
+                SegmentedControl<ProxyModeOption>(
+                    selection: Binding(get: { mode }, set: { choose($0) }),
+                    options: [
+                        .init(value: .system, title: "System"),
+                        .init(value: .none, title: "None"),
+                        .init(value: .custom, title: "Custom"),
+                    ],
+                    label: "Proxy"
+                )
+            }
+            if mode == .custom {
+                SettingsDivider()
+                SettingsRow(title: Text("Address"), help: refusesAddress ? refusal : nil) {
+                    TextField("Address", text: $form.address, prompt: Text(verbatim: "http://127.0.0.1:7890"))
+                        .modifier(ProxyField(field: .address, typingIn: $typingIn, send: send))
+                }
+                SettingsDivider()
+                SettingsRow("User Name") {
+                    TextField("User Name", text: $form.name, prompt: Text("Optional"))
+                        .modifier(ProxyField(field: .name, typingIn: $typingIn, send: send))
+                }
+                SettingsDivider()
+                SettingsRow("Password") {
+                    SecureField("Password", text: Binding(get: { form.password }, set: { form.type(password: $0) }),
+                                prompt: Text("Optional"))
+                        .modifier(ProxyField(field: .password, typingIn: $typingIn, send: send))
+                }
+            }
+        }
+        .onAppear { form = ProxyForm(kept) }
+        .onChange(of: kept) { _, kept in form.take(kept, typingIn: typingIn) }
+        .onChange(of: typingIn) { _, _ in send() }
+        .onDisappear(perform: send)
+    }
+
+    /// As it is: SwiftUI would make links of the addresses in it.
+    private var refusal: Text {
+        Text(verbatim: String(localized: "Not a proxy address. Enter one like http://127.0.0.1:7890 or socks5://127.0.0.1:1080."))
+            .foregroundStyle(palette[Tokens.Semantic.danger])
+    }
+
+    private func choose(_ mode: ProxyModeOption) {
+        settings.update { $0.proxy.mode = mode }
+        guard mode == .custom, form.address.isBlank else { return }
+        // Once the field is there.
+        Task { typingIn = .address }
+    }
+
+    /// An address that is none, once the person has left the field; while it is put right, until it is one.
+    private var refusesAddress: Bool {
+        let sent = settings.current.proxy.address
+        return settings.refusesProxy(form.address) && (typingIn != .address || settings.refusesProxy(sent))
+    }
+
+    private func send() {
+        settings.setProxy(address: form.address, name: form.name, password: form.passwordToSend())
+    }
+}
+
+/// One of the Proxy card's fields: what is in it is sent on Return, as on leaving it.
+private struct ProxyField: ViewModifier {
+    var field: ProxyForm.Field
+    var typingIn: FocusState<ProxyForm.Field?>.Binding
+    var send: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .textFieldStyle(.roundedBorder)
+            .labelsHidden()
+            .autocorrectionDisabled()
+            .frame(width: 260)
+            .focused(typingIn, equals: field)
+            .onSubmit(send)
     }
 }
 

@@ -28,8 +28,6 @@ final class DesignTests: XCTestCase {
         XCTAssertEqual(Double(VinylMotion.hole), Tokens.Vinyl.hole, accuracy: 1e-9)
         XCTAssertEqual(Double(VinylMotion.grooveStep), Tokens.Vinyl.grooveStep, accuracy: 1e-9)
         XCTAssertEqual(Double(VinylMotion.grooveAlpha), Tokens.Vinyl.grooveAlpha, accuracy: 1e-9)
-        XCTAssertEqual(Double(NowPlayingMotion.smallLyrics), Tokens.Lyrics.scaleSmall, accuracy: 1e-9)
-        XCTAssertEqual(Double(NowPlayingMotion.largeLyrics), Tokens.Lyrics.scaleLarge, accuracy: 1e-9)
         XCTAssertEqual(NowPlayingMotion.staggerMs, Tokens.Lyrics.staggerMs)
     }
 
@@ -75,45 +73,10 @@ final class DesignTests: XCTestCase {
     }
 
     func testNowPlayingMotionFollowsTheTokens() {
-        XCTAssertEqual(NowPlayingMotion.artworkScale(playing: false, reduceMotion: false), 0.88)
-        XCTAssertEqual(NowPlayingMotion.artworkScale(playing: false, reduceMotion: true), 1)
-        XCTAssertEqual(NowPlayingMotion.artworkScale(playing: true, reduceMotion: false), 1)
-        XCTAssertEqual(NowPlayingMotion.lyricsScale(.small), 0.8)
-        XCTAssertEqual(NowPlayingMotion.lyricsScale(.medium), 1)
-        XCTAssertEqual(NowPlayingMotion.lyricsScale(.large), 1.2)
         XCTAssertEqual(NowPlayingMotion.role(index: 1, active: 3), .sung)
         XCTAssertEqual(NowPlayingMotion.role(index: 3, active: 3), .active)
         XCTAssertEqual(NowPlayingMotion.role(index: 4, active: 3), .upcoming)
         XCTAssertEqual(NowPlayingMotion.role(index: 0, active: nil), .upcoming)
-        // Luminous: the cascade 40 ms apart.
-        XCTAssertEqual(NowPlayingMotion.cascadeDelayMs(index: 3, active: 3), 0)
-        XCTAssertEqual(NowPlayingMotion.cascadeDelayMs(index: 2, active: 3), 0)
-        XCTAssertEqual(NowPlayingMotion.cascadeDelayMs(index: 5, active: 3), 80)
-        XCTAssertEqual(NowPlayingMotion.cascadeDelayMs(index: 50, active: 3), 320)
-        XCTAssertEqual(NowPlayingMotion.cascadeDelayMs(index: 5, active: nil), 0)
-    }
-
-    func testSwitchesAreQuickerThanMistysDurationsOnTheSameCurves() throws {
-        // ADR-0045: the switching tokens, shorter than the dur-2 and dur-3 they replace.
-        XCTAssertEqual(SwitchMotion.pageMs(back: false, reduceMotion: false), Tokens.Switching.pageInMs)
-        XCTAssertEqual(SwitchMotion.pageMs(back: true, reduceMotion: false), Tokens.Switching.pageBackMs)
-        XCTAssertLessThan(Tokens.Switching.pageInMs, Tokens.Motion.dur2Ms)
-        XCTAssertLessThan(Tokens.Switching.pageBackMs, Tokens.Motion.dur1Ms)
-        XCTAssertEqual(SwitchMotion.nowPlayingMs(opening: true, reduceMotion: false), Tokens.Switching.nowPlayingOpenMs)
-        XCTAssertEqual(SwitchMotion.nowPlayingMs(opening: false, reduceMotion: false), Tokens.Switching.nowPlayingCloseMs)
-        XCTAssertLessThan(Tokens.Switching.nowPlayingOpenMs, 320, "Misty's Deeper was 320 ms")
-        XCTAssertLessThan(Tokens.Switching.nowPlayingCloseMs, Tokens.Switching.nowPlayingOpenMs, "closing is quicker")
-        // The player's strings name the same lengths.
-        XCTAssertEqual(Tokens.Player.openNowPlaying, "Deeper \(Tokens.Switching.nowPlayingOpenMs) ms")
-        XCTAssertEqual(Tokens.Player.closeNowPlaying, "Back \(Tokens.Switching.nowPlayingCloseMs) ms")
-        let switching = try XCTUnwrap(tokens()["switching"] as? [String: Any])
-        XCTAssertNotNil(switching["page-in"], "the token file has the group the generated tokens came from")
-        // Reduced motion: a fade of the switch's own length, at most dur-1; nothing moves.
-        XCTAssertEqual(SwitchMotion.pageMs(back: false, reduceMotion: true), Tokens.Motion.dur1Ms)
-        XCTAssertEqual(SwitchMotion.pageMs(back: true, reduceMotion: true), Tokens.Switching.pageBackMs)
-        XCTAssertEqual(SwitchMotion.nowPlayingMs(opening: true, reduceMotion: true), Tokens.Motion.dur1Ms)
-        XCTAssertEqual(SwitchMotion.nowPlayingMs(opening: false, reduceMotion: true), Tokens.Motion.dur1Ms)
-        XCTAssertEqual(PageEntrance.rise, 8)
     }
 
     func testThePlayerKeepsItsRoomUnderNowPlaying() {
@@ -122,37 +85,9 @@ final class DesignTests: XCTestCase {
         XCTAssertFalse(ShellLayout.reservesPlayer(hasTrack: false))
         XCTAssertFalse(ShellLayout.showsPlayer(hasTrack: true, nowPlayingShown: true))
         var effects = Effects()
-        effects.reduceMotion = true
+        effects.movement = .calm
         XCTAssertFalse(effects.unseen.windowVisible, "nothing time-driven runs under Now Playing")
-        XCTAssertTrue(effects.unseen.reduceMotion, "the rest of the effects stay")
-    }
-
-    func testTheCascadeLagTurnsOneScrollIntoALaterStart() {
-        let fluid = Tokens.Motion.easeFluid
-        let fractions = (0...12).map { Double($0) / 12 }
-        let lag = NowPlayingMotion.cascadeLag(distance: 60, delayMs: 90, durationMs: 380, curve: fluid, at: fractions)
-        XCTAssertEqual(lag.count, 13)
-        XCTAssertEqual(lag.first, 0)
-        XCTAssertEqual(lag.last, 0)
-        XCTAssertTrue(lag.allSatisfy { $0 >= 0 && $0 <= 60 })
-        let total = 380.0 + 90.0
-        for (p, offset) in zip(fractions, lag).dropLast() {
-            let t = p * total
-            // The scroll moves every line by 60·E(t/D); the lag holds this one back to E((t−90)/D).
-            let drawn = 60 * NowPlayingMotion.ease(fluid, t / 380) - Double(offset)
-            XCTAssertEqual(drawn, 60 * NowPlayingMotion.ease(fluid, (t - 90) / 380), accuracy: 1e-4)
-        }
-    }
-
-    func testTheCascadeAsFiveKeyframes() {
-        let fluid = Tokens.Motion.easeFluid
-        let frames = NowPlayingMotion.cascadeKeyframes(distance: 60, delayMs: 90, durationMs: 380, curve: fluid)
-        XCTAssertEqual(frames.count, 5)
-        XCTAssertEqual(frames.map { $0.seconds }.reduce(0, +), 0.47, accuracy: 1e-9)
-        XCTAssertEqual(frames.last?.value, 0)
-        XCTAssertTrue(frames.allSatisfy { $0.value >= 0 && $0.seconds > 0 })
-        XCTAssertTrue(NowPlayingMotion.cascadeKeyframes(distance: 60, delayMs: 0, durationMs: 380, curve: fluid).isEmpty)
-        XCTAssertTrue(NowPlayingMotion.cascadeKeyframes(distance: 0, delayMs: 90, durationMs: 380, curve: fluid).isEmpty)
+        XCTAssertEqual(effects.unseen.movement, .calm, "the rest of the effects stay")
     }
 
     func testEaseFollowsTheCurve() {
@@ -264,7 +199,6 @@ final class DesignTests: XCTestCase {
         XCTAssertEqual(LuminousGeometry.stageArtworkSide(width: 300, height: 300), 180, "never smaller than 180")
         XCTAssertEqual(LuminousGeometry.dockHeight, 80)
         XCTAssertEqual(LuminousGeometry.dockRadius, 40)
-        XCTAssertEqual(LuminousGeometry.coverLift, 4)
     }
 
     func testRemainingTimeHasATrueMinus() {
@@ -291,12 +225,12 @@ final class AppearanceSettingsTests: XCTestCase {
         let client = FakeCoreClient()
         let store = SettingsStore(client: client, tracker: CommandTracker(), toasts: ToastCenter())
         store.apply(.defaults)
-        store.setLyricsSize(.large)
+        store.setLyricsScale(1.37)
         store.setLyricsAlign(.center)
         guard case .setSettings(let sent)? = client.sent.last else {
             return XCTFail("expected SetSettings")
         }
-        XCTAssertEqual(sent.lyricsSize, .large)
+        XCTAssertEqual(sent.lyricsScale, 1.35, accuracy: 1e-5, "in steps of 0.05")
         XCTAssertEqual(sent.lyricsAlign, .center)
     }
 }

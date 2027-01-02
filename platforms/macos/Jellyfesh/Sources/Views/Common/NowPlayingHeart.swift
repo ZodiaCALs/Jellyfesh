@@ -26,7 +26,7 @@ struct NowPlayingHeart: View {
                     .frame(width: RowColumns.heart, height: RowColumns.heart)
             }
         }
-        .task(id: Lookup(track: track, revision: library.revision)) {
+        .task(id: Lookup(track: track, revision: library.favoritesRevision)) {
             guard let track else { return }
             let client = library.client
             if let favorite = try? await client.isFavorite(track) {

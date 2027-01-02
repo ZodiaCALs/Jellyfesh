@@ -292,6 +292,31 @@ final class SourceCoverTests: XCTestCase {
         XCTAssertNotNil(image)
     }
 
+    /// Rows that were scrolled past before their covers came: the core need not fetch what nobody waits for.
+    func testACoverThatEveryRowHasLeftIsTakenBack() async {
+        let client = FakeCoreClient()
+        let loader = ArtworkLoader(client: client)
+        let url = "https://example.com/scrolled.jpg"
+        let first = Task { await loader.image(.url(url), pixels: 64) }
+        let second = Task { await loader.image(.url(url), pixels: 64) }
+        await eventually { client.sourceArtworkRequests.count == 1 }
+        try? await Task.sleep(for: .milliseconds(50))
+        first.cancel()
+        try? await Task.sleep(for: .milliseconds(100))
+        XCTAssertTrue(client.forgottenArtwork.isEmpty, "another row still waits for it")
+        second.cancel()
+        await eventually { client.forgottenArtwork == [url] }
+        let (one, two) = (await first.value, await second.value)
+        XCTAssertNil(one)
+        XCTAssertNil(two)
+
+        // A row that shows again asks anew, and is not left with the answer that was given up.
+        let again = Task { await loader.image(.url(url), pixels: 64) }
+        await eventually { client.sourceArtworkRequests.count == 2 }
+        again.cancel()
+        _ = await again.value
+    }
+
     /// Fails `url` once: the core answers that it cannot get the picture.
     private func failOnce(_ url: String, loader: ArtworkLoader, client: FakeCoreClient) async {
         let requests = client.sourceArtworkRequests.count

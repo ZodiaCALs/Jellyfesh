@@ -7,7 +7,8 @@
 //
 // A picture the core could not get is asked for again after a back-off (30 seconds, doubling up to
 // 10 minutes), at once when the core later sends it after all, and when a source signs in or out
-// (`forgetFailures`); views showing a placeholder then try again (`generation`).
+// (`forgetFailures`); views showing a placeholder then try again (`generation`). One that every view waiting
+// for it has left (its rows were scrolled past) is taken back while the core has not begun to fetch it.
 
 import AppKit
 import ImageIO
@@ -55,6 +56,8 @@ final class ArtworkLoader {
     private let now: () -> ContinuousClock.Instant
     private let cache = NSCache<NSString, NSImage>()
     @ObservationIgnored private var inFlight: [String: Task<DecodedImage?, Never>] = [:]
+    /// Who waits for each of them.
+    @ObservationIgnored private var wanted: [String: Set<UUID>] = [:]
     /// Waiting for `.artwork` events, by URL and size.
     @ObservationIgnored private var waiters: [String: [UUID: CheckedContinuation<String?, Never>]] = [:]
     /// Pictures the core said cannot be had, by URL and size: not asked for again until their
@@ -104,9 +107,29 @@ final class ArtworkLoader {
         let size = Self.thumbnailSize(for: pixels)
         let key = Self.key(source, size)
         if let hit = cache.object(forKey: key as NSString) { return hit }
-        if let running = inFlight[key] { return await running.value?.image }
+        let task = inFlight[key] ?? fetch(source, size: size)
+        inFlight[key] = task
+        let token = UUID()
+        wanted[key, default: []].insert(token)
+        let decoded = await withTaskCancellationHandler {
+            await task.value
+        } onCancel: {
+            Task { @MainActor [weak self] in self?.left(source, size: size, key: key, token: token) }
+        }
+        let image = decoded?.image
+        wanted[key]?.remove(token)
+        if wanted[key]?.isEmpty == true { wanted[key] = nil }
+        // Another may have taken its place since it was taken back.
+        if inFlight[key] == task { inFlight[key] = nil }
+        if let image {
+            cache.setObject(image, forKey: key as NSString, cost: size * size * 4)
+        }
+        return image
+    }
+
+    private func fetch(_ source: ArtworkSource, size: Int) -> Task<DecodedImage?, Never> {
         let client = self.client
-        let task = Task<DecodedImage?, Never> {
+        return Task<DecodedImage?, Never> {
             let path: String?
             switch source {
             case .hash(let hash):
@@ -119,13 +142,18 @@ final class ArtworkLoader {
             guard let path else { return nil }
             return await Self.decode(path: path, maxPixels: size)
         }
-        inFlight[key] = task
-        let image = await task.value?.image
+    }
+
+    /// A view that waited has gone. A source's picture that nothing waits for any more needs no fetching: the core takes
+    /// it out of its line, and a row that shows again asks anew (docs/core-api.md, "Long lists").
+    private func left(_ source: ArtworkSource, size: Int, key: String, token: UUID) {
+        guard wanted[key]?.remove(token) != nil, wanted[key]?.isEmpty == true else { return }
+        wanted[key] = nil
+        guard case .url(let url) = source, let pending = waiters.removeValue(forKey: "\(url)@\(size)") else { return }
         inFlight[key] = nil
-        if let image {
-            cache.setObject(image, forKey: key as NSString, cost: size * size * 4)
-        }
-        return image
+        for continuation in pending.values { continuation.resume(returning: nil) }
+        let client = self.client
+        Task { await client.forgetSourceArtwork(url: url, sizePx: size) }
     }
 
     private nonisolated static func key(_ source: ArtworkSource, _ size: Int) -> String {
