@@ -245,8 +245,7 @@ internal fun ShelfContent(shelf: Shelf, state: CoreState, first: MoveClock? = nu
         ShelfStyle.Chart -> Column {
             val playing = state.nowPlaying?.track
             shelf.items.forEachIndexed { i, item ->
-                val action = SourceItems.mainAction(item, shelf.items)
-                Box(Modifier.cascades(first, from + i)) { SourceItemRow(item, playing, action, onMore = sourceItemMenu(item, actions), number = i + 1) { open(item) } }
+                Box(Modifier.cascades(first, from + i)) { SourceItemRow(item, actions, playing, number = i + 1) { open(item) } }
             }
         }
     }

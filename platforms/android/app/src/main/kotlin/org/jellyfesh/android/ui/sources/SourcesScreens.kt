@@ -76,7 +76,6 @@ import org.jellyfesh.android.ui.nav.LocalNav
 import org.jellyfesh.android.ui.actions.rememberTrackActions
 import org.jellyfesh.android.ui.search.SourceItemRow
 import org.jellyfesh.android.ui.search.runItemAction
-import org.jellyfesh.android.ui.search.sourceItemMenu
 import org.jellyfesh.android.ui.signals.describeFailure
 import org.jellyfesh.android.ui.theme.Badge
 import org.jellyfesh.android.ui.theme.ButtonStyle
@@ -784,11 +783,10 @@ fun SourceBrowseScreen(screen: Screen.SourceBrowse, state: CoreState) {
                 details.page?.description?.takeIf { it.isNotBlank() }?.let { text ->
                     item(key = "blurb") { Blurb(text, Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
                 }
-                itemsIndexed(browse.items, key = { i, it -> "$i-${it.id}" }) { i, item ->
-                    val action = SourceItems.mainAction(item, browse.items)
+                itemsIndexed(browse.items, key = { i, it -> "$i-${it.id}" }, contentType = { _, it -> it.kind }) { i, item ->
                     Box(Modifier.cascades(first, i)) {
-                        SourceItemRow(item, playing, action, onMore = sourceItemMenu(item, actions), number = numbers.getOrNull(i)) {
-                            runItemAction(action, graph::send, nav::push, actions::openLink)
+                        SourceItemRow(item, actions, playing, number = numbers.getOrNull(i)) {
+                            runItemAction(SourceItems.mainAction(item, browse.items), graph::send, nav::push, actions::openLink)
                         }
                     }
                 }

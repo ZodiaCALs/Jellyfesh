@@ -109,6 +109,7 @@ import org.jellyfesh.logic.search.SearchModel
 import org.jellyfesh.logic.search.SearchState
 import org.jellyfesh.logic.sources.ItemAction
 import org.jellyfesh.logic.sources.Links
+import org.jellyfesh.logic.sources.RowDoes
 import org.jellyfesh.logic.sources.SourceItems
 import org.jellyfesh.logic.sources.YourSources
 import org.jellyfesh.logic.state.CoreState
@@ -392,10 +393,7 @@ private fun LazyListScope.sourceGroup(
             JfText(stringResource(kindLabel(kind)), style = JfType.label, color = Jf.colors.ink70, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
         }
         itemsIndexed(items, key = { i, it -> "src-${section.source}-$kind-$i-${it.id}" }) { _, item ->
-            val action = SourceItems.mainAction(item, items)
-            SourceItemRow(item, playing, action, onMore = sourceItemMenu(item, actions)) {
-                runItemAction(action, send, nav::push, actions::openLink)
-            }
+            SourceItemRow(item, actions, playing) { runItemAction(SourceItems.mainAction(item, items), send, nav::push, actions::openLink) }
         }
     }
 }
@@ -428,10 +426,7 @@ private fun LazyListScope.sourceTabGroups(
         val kind = group.kind
         item(key = "tab-${section.source}-$kind") { SectionHeader(stringResource(kindLabel(kind))) }
         itemsIndexed(group.items, key = { i, it -> "tab-${section.source}-$kind-$i-${it.id}" }) { _, item ->
-            val action = SourceItems.mainAction(item, group.items)
-            SourceItemRow(item, playing, action, onMore = sourceItemMenu(item, actions)) {
-                runItemAction(action, send, nav::push, actions::openLink)
-            }
+            SourceItemRow(item, actions, playing) { runItemAction(SourceItems.mainAction(item, group.items), send, nav::push, actions::openLink) }
         }
         search.moreErrors[SearchGroupKey(section.source, kind)]?.let { error ->
             item(key = "tab-${section.source}-$kind-error") { Notice(error, warning = true) }
@@ -476,19 +471,7 @@ fun sourceItemMenu(item: SourceItem, actions: TrackActions): (() -> Unit)? {
     return when {
         item.playable && track != null -> {
             {
-                actions.showFor(
-                    TrackTarget(
-                        track, item.title, subtitle,
-                        albumTitle = item.album,
-                        artist = item.subtitle,
-                        link = item.link,
-                        source = item.source,
-                        sourceAlbumId = item.albumId,
-                        sourceArtistId = item.artistId,
-                        durationMs = item.durationMs,
-                        downloaded = item.downloaded,
-                    ),
-                )
+                actions.showFor(item.target(track, subtitle))
             }
         }
         item.playable && (item.kind == ItemKind.Album || item.kind == ItemKind.Playlist || item.kind == ItemKind.Artist) -> {
@@ -519,55 +502,44 @@ fun kindLabel(kind: ItemKind): Int = when (kind) {
 }
 
 /**
- * A result from an online source: playable rows play and containers open ([action]); a row that
+ * A result from an online source: playable rows play and containers open ([onClick], [SourceItems.does]); a row that
  * cannot play here says why, dimmed, and opens its link in its service when it has one (with the
  * external glyph at its end). A song with a [number] (on an album's page) shows it in place of
- * its artwork.
+ * its artwork. Its menu is [sourceItemMenu]'s.
  */
 @Composable
-fun SourceItemRow(item: SourceItem, playing: TrackRef?, action: ItemAction, onMore: (() -> Unit)?, number: Int? = null, onClick: () -> Unit) {
-    val subtitle = when {
-        !item.playable && item.unplayableReason != null -> item.unplayableReason
-        item.alsoIn.isNotEmpty() -> listOfNotNull(item.subtitle, stringResource(R.string.search_also_in, item.alsoIn.joinToString())).joinToString(" · ")
-        else -> Labels.artistAlbum(item.subtitle, item.album)
-    }
-    val opensLink = action is ItemAction.OpenLink
+fun SourceItemRow(item: SourceItem, actions: TrackActions, playing: TrackRef?, number: Int? = null, onClick: () -> Unit) {
+    val reason = item.unplayableReason?.takeIf { !item.playable }
+    val alsoIn = if (reason == null && item.alsoIn.isNotEmpty()) stringResource(R.string.search_also_in, item.alsoIn.joinToString()) else null
+    val subtitle = remember(item, alsoIn) { reason ?: if (alsoIn != null) listOfNotNull(item.subtitle, alsoIn).joinToString(" · ") else Labels.artistAlbum(item.subtitle, item.album) }
+    val does = remember(item) { SourceItems.does(item) }
+    val onMore = remember(item, actions) { sourceItemMenu(item, actions) }
+    val returnKey = remember(item) { ReturnFocus.item(item) }
+    val art = remember(item) { ArtKey.of(item) }
     if (item.kind == ItemKind.Track) {
-        val actions = rememberTrackActions()
-        val openIn = if (opensLink) actions.openInLabel(item.source) else null
+        val openIn = if (does == RowDoes.OpensLink) actions.openInLabel(item.source) else null
         val track = item.track
         // Its heart and names (v0.0.10): why it cannot play, or where else it is, after the names.
-        val note = when {
-            !item.playable && item.unplayableReason != null -> item.unplayableReason
-            item.alsoIn.isNotEmpty() -> stringResource(R.string.search_also_in, item.alsoIn.joinToString())
-            else -> null
-        }
-        val target = track?.let {
-            TrackTarget(
-                it, item.title, subtitle, albumTitle = item.album, artist = item.subtitle, link = item.link, source = item.source,
-                sourceAlbumId = item.albumId, sourceArtistId = item.artistId, durationMs = item.durationMs, downloaded = item.downloaded,
-            )
-        }
+        val target = remember(item, subtitle) { track?.let { item.target(it, subtitle) } }
         TrackRow(
-            returnKey = ReturnFocus.item(item),
+            returnKey = returnKey,
             heart = track?.let { rememberHeart(it) },
-            names = target?.let { rememberNames(actions, it, showAlbum = number == null, note = note) },
+            names = target?.let { rememberNames(actions, it, showAlbum = number == null, note = reason ?: alsoIn) },
             title = item.title,
             subtitle = subtitle,
-            art = ArtKey.of(item),
+            art = art,
             showArt = number == null,
             number = number,
             durationMs = item.durationMs,
-            playing = item.track != null && item.track == playing,
+            playing = track != null && track == playing,
             downloaded = item.downloaded,
             dimmed = !item.playable,
-            enabled = action != ItemAction.None,
+            enabled = does != RowDoes.Nothing,
             onClick = onClick,
             onMore = onMore,
             trailing = openIn?.let { label -> { JfIcon(R.drawable.ic_external, Jf.colors.ink50, size = 18.dp, description = label) } },
         )
     } else {
-        val art = ArtKey.of(item)
         NavRow(
             item.title,
             subtitle,
@@ -581,11 +553,17 @@ fun SourceItemRow(item: SourceItem, playing: TrackRef?, action: ItemAction, onMo
                 }
             },
             onMore = onMore,
-            trailingIcon = if (opensLink) R.drawable.ic_external else R.drawable.ic_chevron_right,
-            returnKey = ReturnFocus.item(item),
+            trailingIcon = if (does == RowDoes.OpensLink) R.drawable.ic_external else R.drawable.ic_chevron_right,
+            returnKey = returnKey,
         )
     }
 }
+
+/** What the song menu and the row's names know of a source's [track]. */
+private fun SourceItem.target(track: TrackRef, subtitle: String?) = TrackTarget(
+    track, title, subtitle, albumTitle = album, artist = this.subtitle, link = link, source = source,
+    sourceAlbumId = albumId, sourceArtistId = artistId, durationMs = durationMs, downloaded = downloaded,
+)
 
 fun kindIcon(kind: ItemKind): Int = when (kind) {
     ItemKind.Track -> R.drawable.ic_song

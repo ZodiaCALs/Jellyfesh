@@ -109,6 +109,9 @@ class AppGraph(private val app: Application) {
     /** What the pages shown last have read. */
     val reads = org.jellyfesh.android.ui.data.PageReads()
 
+    /** Which of the songs shown are favourites, where their list does not say so. */
+    val hearts = org.jellyfesh.android.ui.data.Hearts(this)
+
     /** Whether something lies over the pages that Esc closes. */
     var covered = false
     val icons = IconSwitcher(app)

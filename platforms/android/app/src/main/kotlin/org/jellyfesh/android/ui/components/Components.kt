@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -220,9 +219,7 @@ fun TrackRow(
     returnKey: String? = null,
 ) {
     val colors = Jf.colors
-    val moreLabel = stringResource(R.string.action_more)
     val menuLabel = stringResource(R.string.a11y_show_menu)
-    val haptics = LocalHapticFeedback.current
     val windowWidth = LocalWindowWidthDp.current
     val canHover = LocalPointerCanHover.current
     // Under a finger alone there is nothing to follow, and a row of a long list has nothing for it until it is pressed.
@@ -248,82 +245,109 @@ fun TrackRow(
                 onClick = onClick,
             )
             // A row that does nothing when chosen still opens its menu on a long press (TalkBack has More).
-            .then(
-                if (!enabled && onMenu != null) {
-                    Modifier.pointerInput(onMenu) {
-                        detectTapGestures(onLongPress = {
-                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onMenu()
-                        })
-                    }
-                } else {
-                    Modifier
-                },
-            )
+            .then(if (!enabled && onMenu != null) Modifier.onLongPress(onMenu) else Modifier)
             .semantics { selected = playing }
             .padding(horizontal = if (playing) 10.dp else 16.dp, vertical = spaced(4.dp)),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        when {
-            number != null -> Box(Modifier.width(28.dp), contentAlignment = Alignment.Center) {
-                when {
-                    playing -> LevelGlyph(LocalPlaybackRunning.current)
-                    showPlay -> JfIcon(R.drawable.ic_play, colors.ink90, size = 16.dp)
-                    else -> JfText(number.toString(), style = JfType.listTime, color = colors.ink50, maxLines = 1)
-                }
-            }
-            showArt -> Box {
-                val shape = rounded(Tokens.Artwork.radiusList.dp)
-                ArtworkImage(art, title, RowArt, shape)
-                if (showPlay) {
-                    Box(Modifier.matchParentSize().background(colors.scrim, shape), contentAlignment = Alignment.Center) {
-                        JfIcon(R.drawable.ic_play, colors.onAccent, size = 18.dp)
-                    }
-                }
-            }
-        }
+        if (number != null || showArt) RowStart(title, art, number, playing, showPlay)
         val titleColor = when {
             dimmed -> colors.ink30
             playing -> colors.accentText
             else -> colors.ink90
         }
-        val rowWidth = LocalRowWidthDp.current
-        if (names != null && names.album != null && base.length && rowWidth > 0f) {
-            // The page knows how wide its rows are, so none of them is measured for it.
-            Box(Modifier.weight(1f)) { SongLines(title, titleColor, names, SongRows.layout(rowWidth, windowWidth, canHover, hasAlbum = true), missing) }
-        } else if (names != null && names.album != null && base.length) {
-            // Wide enough for the album's own column? The row's width is the text's and the rest's.
-            BoxWithConstraints(Modifier.weight(1f)) {
-                val rest = TrackRowRest + (if (number != null) 28.dp + 12.dp else if (showArt) RowArt + 12.dp else 0.dp)
-                val layout = SongRows.layout((maxWidth + rest).value, windowWidth, canHover, hasAlbum = true)
-                SongLines(title, titleColor, names, layout, missing)
-            }
-        } else if (names != null) {
-            Box(Modifier.weight(1f)) { SongLines(title, titleColor, names, base, missing) }
-        } else {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                JfText(title, style = JfType.listTitle, color = titleColor, maxLines = 1)
-                val second = if (missing) stringResource(R.string.track_missing) else subtitle
-                if (second != null) JfText(second, style = JfType.listSecondary, color = colors.ink70, maxLines = 1)
-            }
-        }
+        Box(Modifier.weight(1f)) { RowWords(title, titleColor, subtitle, names, base, windowWidth, if (number != null) 28.dp + 12.dp else if (showArt) RowArt + 12.dp else 0.dp, missing) }
         if (heart == null && favorite) JfIcon(R.drawable.ic_heart_filled, colors.accentText, size = 16.dp, description = stringResource(R.string.a11y_favourite))
         Tick(downloaded) { JfIcon(R.drawable.ic_downloaded, colors.ink50, size = 16.dp, description = stringResource(R.string.a11y_downloaded)) }
-        // The heart, the length and More: fixed widths 4 dp apart, lined up down the list.
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(SongRows.TRAILING_GAP_DP.dp)) {
-            if (heart != null) HeartButton(heart, title)
-            if (heart != null && base.length) {
-                Box(Modifier.width(SongRows.LENGTH_DP.dp), contentAlignment = Alignment.CenterEnd) {
-                    if (durationMs != null && durationMs > 0) JfText(TimeFormat.clock(durationMs), style = JfType.listTime, color = colors.ink50, maxLines = 1)
-                }
-            } else if (heart == null && durationMs != null && durationMs > 0) {
-                JfText(TimeFormat.clock(durationMs), style = JfType.listTime, color = colors.ink50, maxLines = 1)
-            }
-            if (onMore != null) JfIconButton(R.drawable.ic_more, moreLabel, onMore)
-        }
+        RowEnd(heart, title, durationMs, base.length, onMore)
         trailing?.invoke(this)
     }
+}
+
+/** A long press alone, for a row that does nothing else. */
+@Composable
+private fun Modifier.onLongPress(onMenu: () -> Unit): Modifier {
+    val haptics = LocalHapticFeedback.current
+    return pointerInput(onMenu) {
+        detectTapGestures(onLongPress = {
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            onMenu()
+        })
+    }
+}
+
+/** What a track row begins with: its number, or its cover; the bars while it plays, and Play while it is pointed at. */
+@Composable
+private fun RowStart(title: String, art: ArtKey?, number: Int?, playing: Boolean, showPlay: Boolean) {
+    val colors = Jf.colors
+    if (number != null) {
+        Box(Modifier.width(28.dp), contentAlignment = Alignment.Center) {
+            when {
+                playing -> LevelGlyph(LocalPlaybackRunning.current)
+                showPlay -> JfIcon(R.drawable.ic_play, colors.ink90, size = 16.dp)
+                else -> JfText(number.toString(), style = JfType.listTime, color = colors.ink50, maxLines = 1)
+            }
+        }
+        return
+    }
+    Box {
+        val shape = rounded(Tokens.Artwork.radiusList.dp)
+        ArtworkImage(art, title, RowArt, shape)
+        if (showPlay) {
+            Box(Modifier.matchParentSize().background(colors.scrim, shape), contentAlignment = Alignment.Center) {
+                JfIcon(R.drawable.ic_play, colors.onAccent, size = 18.dp)
+            }
+        }
+    }
+}
+
+/**
+ * A track row's title over its [names], or over [subtitle] as it is. [base] is what the window decides of it; the album
+ * has its own column where the row is wide enough, [start] being what the cover or the number takes.
+ */
+@Composable
+private fun RowWords(title: String, titleColor: Color, subtitle: String?, names: RowNames?, base: SongRowLayout, windowWidth: Float, start: Dp, missing: Boolean) {
+    if (names == null) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            JfText(title, style = JfType.listTitle, color = titleColor, maxLines = 1)
+            val second = if (missing) stringResource(R.string.track_missing) else subtitle
+            if (second != null) JfText(second, style = JfType.listSecondary, color = Jf.colors.ink70, maxLines = 1)
+        }
+        return
+    }
+    val rowWidth = LocalRowWidthDp.current
+    if (names.album == null || !base.length) {
+        SongLines(title, titleColor, names, base, missing)
+    } else if (rowWidth > 0f) {
+        // The page knows how wide its rows are, so none of them is measured for it.
+        SongLines(title, titleColor, names, SongRows.layout(rowWidth, windowWidth, LocalPointerCanHover.current, hasAlbum = true), missing)
+    } else {
+        // The row's width is the text's and the rest's.
+        BoxWithConstraints {
+            val layout = SongRows.layout((maxWidth + TrackRowRest + start).value, windowWidth, LocalPointerCanHover.current, hasAlbum = true)
+            SongLines(title, titleColor, names, layout, missing)
+        }
+    }
+}
+
+/** A track row's heart, its length and More: fixed widths 4 dp apart, lined up down the list. */
+@Composable
+private fun RowEnd(heart: RowHeart?, title: String, durationMs: Long?, length: Boolean, onMore: (() -> Unit)?) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(SongRows.TRAILING_GAP_DP.dp)) {
+        if (heart != null) HeartButton(heart, title)
+        if (heart != null && length) {
+            Box(Modifier.width(SongRows.LENGTH_DP.dp), contentAlignment = Alignment.CenterEnd) { RowLength(durationMs) }
+        } else if (heart == null) {
+            RowLength(durationMs)
+        }
+        if (onMore != null) JfIconButton(R.drawable.ic_more, stringResource(R.string.action_more), onMore)
+    }
+}
+
+@Composable
+private fun RowLength(durationMs: Long?) {
+    if (durationMs != null && durationMs > 0) JfText(TimeFormat.clock(durationMs), style = JfType.listTime, color = Jf.colors.ink50, maxLines = 1)
 }
 
 /** A track row's artwork: 40 dp, as on the Mac. */
