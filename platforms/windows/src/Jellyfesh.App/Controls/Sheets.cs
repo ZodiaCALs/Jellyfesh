@@ -79,11 +79,28 @@ internal static class Sheets
             }
 
             var wait = e.GetDeferral();
+            var closes = false;
             Motion.Centre(sheet);
-            Motion.Go(sheet, Movement.SheetLeaves(Motion.Moving), wait.Complete, new(0, 0, sheet.Translation.Z));
+            Motion.Go(sheet, Movement.SheetLeaves(Motion.Moving), Close, new(0, 0, sheet.Translation.Z));
             if (dims is not null)
             {
                 Motion.Go(dims, Movement.Leaves(Motion.Moving), () => { });
+            }
+
+            // Nothing moves in a window that is minimised, and a sign-in may end in the browser meanwhile.
+            var limit = dialog.DispatcherQueue.CreateTimer();
+            limit.Interval = TimeSpan.FromMilliseconds(400 * Motion.Slowed);
+            limit.IsRepeating = false;
+            limit.Tick += (_, _) => Close();
+            limit.Start();
+
+            void Close()
+            {
+                if (!closes)
+                {
+                    closes = true;
+                    wait.Complete();
+                }
             }
         }
 
