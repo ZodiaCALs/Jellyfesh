@@ -346,10 +346,10 @@ private fun Backdrop(backdrop: NowPlayingBackdrop) {
 }
 
 /**
- * The top controls, floating over the backdrop, all of one height: close, Show Translations and Vinyl
- * as circles, and the panel switch, a segmented control: Lyrics, Queue and Info as icons on phones, in
- * words on wider windows. They take the Veil tint alone: nothing scrolls under them, so a live blur
- * would cost a layer for nothing.
+ * The top controls, floating over the backdrop, all of one height: close and the [tools] as circles,
+ * and the panel switch, a segmented control: Lyrics, Queue and Info as icons on phones, in words on
+ * wider windows. They take the Veil tint alone: nothing scrolls under them, so a live blur would cost
+ * a layer for nothing.
  */
 @Composable
 private fun TopControls(
@@ -370,7 +370,7 @@ private fun TopControls(
     ) {
         JfIconButton(R.drawable.ic_chevron_down, stringResource(R.string.np_close), onClose, kind = IconKind.Bar, ground = Ground.Stage)
         Spacer(Modifier.weight(1f))
-        // Show Translations and Vinyl (ADR-0038), before the panels.
+        // Lyrics Look, Show Translations and Vinyl, before the panels.
         tools()
         SegmentedControl(
             options = panels,
@@ -532,8 +532,8 @@ private fun VinylRecord(key: ArtKey?, title: String, size: Dp, playing: Boolean)
 }
 
 /**
- * Show Translations (while the lyrics have a translation, ADR-0038 §2), Lyrics Look while the lyrics
- * show ([onLook], ADR-0059) and, where the artwork does, [vinyl] (§4: with Pro it turns the artwork
+ * Lyrics Look while the lyrics show ([onLook], ADR-0059), Show Translations (while the lyrics have a
+ * translation, ADR-0038 §2) and, where the artwork shows, [vinyl] (§4: with Pro it turns the artwork
  * into a record; without, the Pro sheet).
  */
 @Composable
@@ -544,6 +544,13 @@ private fun NowPlayingTools(state: CoreState, vinyl: Boolean, onLook: (() -> Uni
     val turns = Jf.look.vinyl
     val on = stringResource(R.string.state_on)
     val off = stringResource(R.string.state_off)
+    if (onLook != null) {
+        JfIconButton(R.drawable.ic_lyrics, stringResource(R.string.lyrics_look), onLook, kind = IconKind.Bar, ground = Ground.Stage) {
+            // As large as an icon, whatever the size of the text.
+            val size = with(LocalDensity.current) { 15.dp.toSp() }
+            JfText("Aa", Modifier.clearAndSetSemantics {}, JfType.settingTitle.copy(fontSize = size, lineHeight = size, fontWeight = FontWeight.SemiBold), maxLines = 1)
+        }
+    }
     if (translatable) {
         val shown = state.settings.showTranslation
         JfToggleIconButton(
@@ -555,13 +562,6 @@ private fun NowPlayingTools(state: CoreState, vinyl: Boolean, onLook: (() -> Uni
             kind = IconKind.Bar,
             ground = Ground.Stage,
         )
-    }
-    if (onLook != null) {
-        JfIconButton(R.drawable.ic_lyrics, stringResource(R.string.lyrics_look), onLook, kind = IconKind.Bar, ground = Ground.Stage) {
-            // As large as an icon, whatever the size of the text.
-            val size = with(LocalDensity.current) { 15.dp.toSp() }
-            JfText("Aa", Modifier.clearAndSetSemantics {}, JfType.settingTitle.copy(fontSize = size, lineHeight = size, fontWeight = FontWeight.SemiBold), maxLines = 1)
-        }
     }
     if (vinyl) {
         JfToggleIconButton(
