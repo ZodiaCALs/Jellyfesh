@@ -102,6 +102,101 @@ wider (`Settings::navigation`), and how Home is laid out
 * To try one from a script: `gapplication action org.jellyfesh.Jellyfesh command
   "'navigation:top-bar'"` (`sidebar`, `rail`), `"'home-layout:compact'"`.
 
+## Long lists (v0.2.0)
+
+Songs, a playlist, a source's liked songs and Albums are GTK's list and grid views,
+which keep some two hundred rows around what they show. What one row costs decides how
+they scroll.
+
+* **A row makes and fills itself when it is seen** (`src/ui/rows.rs`, `cards.rs`): GTK
+  maps a row as it comes into view. The others are filled when there is time between two
+  frames (`later.rs`), so they have their words and covers by then.
+* **Nothing a row shows makes it ask for other room.** It places its parts itself
+  (`logic::rows::place_row`), and its words are `widgets::textcell::TextCell`s: a
+  `GtkLabel` whose text changes has every widget around it measured again, up to the
+  window. A row without words yet is as high as one with them.
+* **No rule looks at the `:hover` of a row, a card or anything around one.** When the
+  pointer goes from one widget to another, which it does in every frame while a list
+  scrolls under it, GTK takes the hover from the whole window and gives it back, and
+  works out again the style of every node for which some rule looks at an ancestor's
+  hover. What shows while the pointer or the keyboard is on a row or a card has the class
+  `pointed`, which the row gives it, and is made only then (Play, More). For the same
+  reason rows and cards have node names of their own: libadwaita's rules for `box` look at
+  a hover too, and GTK counts a rule for every node that its last part fits.
+* **What was only scrolled past is not loaded**: pages wait their turn, two at a time,
+  and are asked for only while somebody looks at them (`logic::paging::Pages::next`); a
+  row that shows another song drops its cover's `Ticket` (`thumbs.rs`), which takes the
+  request back, from the core too.
+* **Measure it** with `tools/perf/linux.py BINARY --only places,scroll` (its header says
+  what it needs), two builds one after the other. On a machine without a graphics card,
+  after a visit to every page, main thread, in ms a frame:
+
+  | | 40 px a frame | 400 px a frame | the scrollbar |
+  | --- | --- | --- | --- |
+  | Songs, 50 000 | 12.9 → 5.1 | 31.2 → 7.3 | 40.0 → 7.2 |
+  | a playlist of 5 000 | 13.9 → 5.1 | 37.9 → 8.8 | 32.3 → 6.8 |
+  | Albums | 8.7 → 4.8 | 33.9 → 8.5 | 18.6 → 6.0 |
+
+## Movement (v0.2.0, ADR-0056)
+
+`src/logic/motion.rs` says what each movement of [`ui.md`](ui.md) is for a level
+(Lively, Calm, fades, none), tested against `tests/contract/movement.json`. A view asks
+it, and has no number of its own.
+
+* **Nothing is laid out for a movement.** `widgets/motion.rs` draws the finished picture
+  of something through another transform: `MotionBin` around a child, `Mover` in a widget
+  that draws itself (rows, covers). The child is in its place from the first frame and
+  takes clicks there. GTK throws a widget's own picture away, and those of everything
+  around it, as soon as anything in it is drawn again, so the bin keeps one.
+* `flight.rs` has the covers that fly from a page to the next and the pictures of what
+  closes; `popups.rs` opens and closes the toolkit's menus, sheets and notices at once and
+  lets them grow by the stylesheet; `rowmoves.rs` lets rows come one after another and
+  make room.
+* What the stylesheet moves (held down, pointed at) is in a sheet of its own over the
+  others (`motion::css`): a transition that another sheet gives the same button does not
+  count.
+* **Look at it**: a picture at rest shows nothing. `JELLYFESH_SLOW=10` makes a debug build
+  take ten times as long for every movement: take some pictures a second and put them side
+  by side.
+* libadwaita moves its sheets at a phone's width, its expander rows and its switches, and
+  GTK shows tooltips at once.
+
+## The lyrics' menu, and words one by one (v0.2.0, ADR-0059)
+
+* `src/ui/lyricslook.rs` makes the rows once, for Settings and for the menu (`Place`). The
+  menu opens over the artwork where it would cover the lyrics, and is a low sheet without
+  dimming at a phone's width, where Show Translations leaves the top bar for it.
+* The lyrics' font, weight and colour are a sheet of their own
+  (`logic::look::lyrics_css`), so choosing one does not make the app's again.
+* Words light, rise and swell from the time alone (`logic/words.rs`). `LyricLine` draws
+  the current line's words apart, from the glyphs of its one layout: no line is laid out
+  again, and the others are drawn as ever.
+* A word half sung fades by its colour's alpha: the older `gl` renderer does not fade a
+  mask inside an opacity group.
+
+## Language and network (v0.2.0, ADR-0055, [`proxy.md`](proxy.md))
+
+* Another language needs a start: GLib, GTK and Pango read it once. `i18n::restart` does
+  it in place, in the Flatpak too, and opens the page that was open.
+* The desktop's proxies are GIO's answer for each address (`src/ui/proxy.rs`), which runs
+  a PAC script and asks the portal in the Flatpak.
+
+## Accounts and on-device models (v0.2.0, [`accounts.md`](accounts.md), [`models.md`](models.md))
+
+* `logic/account.rs` says what Settings and the sheets show, `src/ui/account.rs` has them.
+  A password is in its field and in the command, nowhere else.
+* To look at a state that is hard to come by, in a debug build, with the action `command`:
+  `"'pretend-account:on,devices'"`. Its parts: `none`, `on`, `ends`, `temporary`, `no-pro`,
+  `checking`, `unchecked`, `paused`, `expired`, `signed-out`, `code`, `devices`, `limit`,
+  `wrong`, `tries`, `no-server`, `signing-in`, `making`, `loading`, `with-code`, `closed`,
+  `open`. `sign-in:NAME` and `your-account:` open the sheets.
+* To try it with the real server: `npm run build:nas` in `server/pro`, a list of codes
+  signed with the tests' key that names the server
+  (`platforms/web/tests/mock/procodes.mjs` has one), and a build of the app with that key
+  and the list's address (`JF_LICENCE_PUBLIC_KEYS`, `JF_PRO_CODES_URL`).
+* The rows of the models (`src/ui/modelrows.rs`) are made once and follow the core, so the
+  list stays as it is while one downloads.
+
 ## The mini player (v0.1.2, ADR-0049)
 
 A window of its own (`src/ui/miniwindow.rs`), drawn at the lengths the core has
