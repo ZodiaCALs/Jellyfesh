@@ -193,7 +193,8 @@ internal sealed class ShellPlatform(Window window, ILocalizer l) : IShellPlatfor
             _steppedAside = true;
             _coming++;
             _guide.Hide();
-            for (var i = 0; i < 250 && _open is not null; i++)
+            var guide = _guide;
+            for (var i = 0; i < 250 && _open == guide; i++)
             {
                 await Task.Delay(20);
             }
@@ -201,8 +202,7 @@ internal sealed class ShellPlatform(Window window, ILocalizer l) : IShellPlatfor
             _coming--; // and from here to where it is the one that is open nothing else runs
             if (_open is not null)
             {
-                AppLog.Write("a dialog was not shown: the one it was opened from did not close");
-                return ContentDialogResult.None;
+                return ContentDialogResult.None; // another was asked for at the same time (a double click) and has the place
             }
         }
 
