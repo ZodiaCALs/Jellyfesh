@@ -34,6 +34,9 @@ internal static class ThemeBrushes
     private static readonly SolidColorBrush MistSurface = new();
     private static readonly SolidColorBrush VeilSurface = new();
     private static readonly AcrylicBrush Panel = new();
+
+    /// <summary>The line around the place shown in high contrast, where a tint of the accent is no colour of Windows'; else nothing.</summary>
+    private static readonly SolidColorBrush ContrastLine = new(Microsoft.UI.Colors.Transparent);
     private static PanelMaterial _panelMaterial = PanelMaterial.Solid;
     private static ThemePalette _current = FallbackTheme.Value.Light;
     private static ThemePalette? _from;
@@ -86,6 +89,7 @@ internal static class ThemeBrushes
         // What stands on Now Playing's stage beside the dock: the Veil tint without a live blur, over a
         // backdrop that is a blurred picture already (ADR-0039: the dock is the one live blur there).
         resources["JfVeilSurface"] = VeilSurface;
+        resources["JfContrastLine"] = ContrastLine;
 
         // Menus and popovers (the song menu, More, the quality menu, Devices, the volume) on the
         // Panel Material, more opaque than the Veil bar they open over.
@@ -166,6 +170,7 @@ internal static class ThemeBrushes
     /// <summary>Restyles every brush for <paramref name="palette"/>: a crossfade as long as <paramref name="pace"/> (Movement.Colours), or at once.</summary>
     public static void Apply(ThemePalette palette, Pace pace)
     {
+        ContrastLine.Color = Microsoft.UI.Colors.Transparent;
         if (pace.IsAtOnce || ReferenceEquals(palette, _current))
         {
             StopFade();
@@ -195,6 +200,9 @@ internal static class ThemeBrushes
         ApplySurfaces();
         ApplyPanel();
     }
+
+    /// <summary>Menus and popovers open on solid Cloud, and nothing behind it shows through.</summary>
+    public static bool PanelIsSolid => Panel.AlwaysUseFallback;
 
     /// <summary>Settings › Appearance › Transparency › Panel Material: what menus and popovers open on.</summary>
     public static void SetPanelMaterial(PanelMaterial material)
@@ -253,6 +261,7 @@ internal static class ThemeBrushes
             };
         }
 
+        ContrastLine.Color = highlight;
         SetSolidGlass(true);
     }
 

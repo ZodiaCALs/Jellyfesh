@@ -13,7 +13,7 @@ namespace Jellyfesh.App.Controls;
 /// The play button over a row's artwork (docs/ui.md, "Rows and cards"; the web's ItemRow): the
 /// play glyph on the scrim while the row is pointed at or has keyboard focus. It is the row's own:
 /// a click passes through to the row, which plays from there as choosing it (a click, Enter) does,
-/// and Narrator reads the row. A row that cannot play here shows none.
+/// and Narrator reads the row. A row that cannot play here shows none. The glyph is made when it first shows.
 /// </summary>
 public sealed partial class RowPlayGlyph : Grid
 {
@@ -25,20 +25,10 @@ public sealed partial class RowPlayGlyph : Grid
 
     public RowPlayGlyph()
     {
-        var resources = Application.Current.Resources;
         IsHitTestVisible = false;
         Opacity = 0;
-        Style = (Style)resources["JfRowShadeStyle"];
+        Style = (Style)Application.Current.Resources["JfRowShadeStyle"];
         AutomationProperties.SetAccessibilityView(this, AccessibilityView.Raw);
-        Children.Add(new StrokeIcon
-        {
-            Data = Bind.Glyph("IconPlay"),
-            Filled = true,
-            Size = 18,
-            Foreground = (Brush)resources["JfOnAccent"],
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
         _row = new RowHover(this, Update);
     }
 
@@ -66,6 +56,19 @@ public sealed partial class RowPlayGlyph : Grid
         }
 
         _shown = shown;
+        if (Children.Count == 0)
+        {
+            Children.Add(new StrokeIcon
+            {
+                Data = Bind.Glyph("IconPlay"),
+                Filled = true,
+                Size = 18,
+                Foreground = (Brush)Application.Current.Resources["JfOnAccent"],
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            });
+        }
+
         Motion.Show(this, shown, Movement.Pointed(Motion.Moving));
     }
 }

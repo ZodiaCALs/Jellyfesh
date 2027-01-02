@@ -1,5 +1,6 @@
 using System.Numerics;
 using Jellyfesh.App.Platform;
+using Jellyfesh.App.Theming;
 using Jellyfesh.Drawing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -30,6 +31,7 @@ public static class Grow
         {
             if (d is FrameworkElement presenter)
             {
+                Plain(presenter);
                 presenter.Loaded -= OnLoaded;
                 presenter.Loaded += OnLoaded;
                 if (presenter is FlyoutPresenter)
@@ -63,7 +65,27 @@ public static class Grow
     private static void OnLoaded(object sender, RoutedEventArgs e)
     {
         var presenter = (FrameworkElement)sender;
+        Plain(presenter); // for the next time it opens
         Motion.Enter(presenter, Movement.MenuComes(Motion.Moving), () => Corner(presenter) is var corner ? new((float)corner.X, (float)corner.Y, 0) : default);
+    }
+
+    /// <summary>
+    /// WinUI gives a menu's window Windows' acrylic behind all of it. A solid panel covers it at rest, but not while it grows, so it has none
+    /// then; the frosted one is seen through and needs it.
+    /// </summary>
+    private static void Plain(FrameworkElement presenter)
+    {
+        if (presenter is MenuFlyoutPresenter menu)
+        {
+            if (ThemeBrushes.PanelIsSolid)
+            {
+                menu.SystemBackdrop = null;
+            }
+            else
+            {
+                menu.ClearValue(MenuFlyoutPresenter.SystemBackdropProperty);
+            }
+        }
     }
 
     private static Point Corner(FrameworkElement presenter)

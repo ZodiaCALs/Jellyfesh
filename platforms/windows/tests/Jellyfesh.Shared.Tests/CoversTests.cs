@@ -80,6 +80,55 @@ public class CoversTests
     }
 
     [Fact]
+    public async Task A_picture_every_row_has_scrolled_past_is_taken_back_and_asked_for_again_when_a_row_returns()
+    {
+        var core = new FakeCore();
+        var covers = new ThumbnailService(core);
+        using var first = new CancellationTokenSource();
+        using var second = new CancellationTokenSource();
+        var (one, two) = (covers.GetSourceAsync(Url, 64, first.Token), covers.GetSourceAsync(Url, 64, second.Token));
+        await Poll(() => core.ArtworkRequests.Count == 1);
+
+        await first.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => one);
+        await Task.Delay(30, TestContext.Current.CancellationToken);
+        Assert.Empty(core.ForgottenArtwork); // the other row still shows
+
+        await second.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => two);
+        await Poll(() => core.ForgottenArtwork.Count == 1);
+        Assert.Equal((Url, 64u), core.ForgottenArtwork[0]);
+
+        // The core has forgotten it, so a row that shows again asks again, and its event is that row's.
+        await Poll(() =>
+        {
+            _ = covers.GetSourceAsync(Url, 64, TestContext.Current.CancellationToken);
+            return core.ArtworkRequests.Count == 2;
+        });
+        var back = covers.GetSourceAsync(Url, 64, TestContext.Current.CancellationToken);
+        covers.OnArtwork(new ArtworkReady(Url, 64, "/cache/source-artwork/7-64.jpg"));
+        Assert.Equal("/cache/source-artwork/7-64.jpg", await back);
+        Assert.Equal(2, core.ArtworkRequests.Count);
+    }
+
+    [Fact]
+    public async Task A_picture_that_is_being_fetched_when_its_row_goes_is_there_when_the_row_returns()
+    {
+        var core = new FakeCore { ArtworkWaits = _ => false };
+        var covers = new ThumbnailService(core);
+        using var gone = new CancellationTokenSource();
+        var waiting = covers.GetSourceAsync(Url, 64, gone.Token);
+        await Poll(() => core.ArtworkRequests.Count == 1);
+        await gone.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting);
+        await Poll(() => core.ForgottenArtwork.Count == 1);
+
+        covers.OnArtwork(new ArtworkReady(Url, 64, "/cache/source-artwork/7-64.jpg"));
+        Assert.Equal("/cache/source-artwork/7-64.jpg", await covers.GetSourceAsync(Url, 64, TestContext.Current.CancellationToken));
+        Assert.Single(core.ArtworkRequests);
+    }
+
+    [Fact]
     public async Task A_build_without_source_pictures_stops_asking()
     {
         var core = new FakeCore { FailQueriesWith = new CoreQueryException(CoreQueryError.NotAvailable, "not yet") };

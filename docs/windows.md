@@ -68,13 +68,23 @@ out. Each kind of movement has a class of its own beside it: `Stage` (a page tha
   within a quarter of a hundredth of the true one (`MovementTests`).
 * **What comes waits for its first frame.** The compositor's clock runs while the window's thread makes the first frame
   of a page, a dialog or a menu, and that can take longer than the movement, which would be over when it shows. `Motion.AfterFrame` starts
-  it with the next one; until then the part is there and unseen.
+  it with the next one; until then the part is there and unseen. It gets its opacity back just before it moves: WinUI leaves what has
+  none out of the picture, and an animation alone does not have it drawn again where it has a visual of its own, as a dialog's
+  sheet has for its shadow. The sheet showed only once its fade was over.
 * **A movement turns round where it is**: it starts from the value the property has, not from its beginning. Its speed is lost
   there, which WinUI cannot say.
 * **A card's cover** is carried by a picture of its own in a layer over the pages and under the player. WinUI's connected
   animation runs on while the page is made and shows the frame the cover goes to, which is empty until the
   page's larger picture is decoded. The player's cover into Now Playing is WinUI's, as both are there all the time.
 * **WinUI's own movements are off** where ours are: page transitions, list items' theme transitions, the flyouts' and the dialogs'.
+* **A dialog** (`Sheets`) is in a popup that only the list of open popups gives. Its transitions are taken away in `Loading`, as WinUI sets
+  them up with the first layout. It goes before it closes: `Closing` waits for the sheet, 0.4 s at most, as nothing moves in a window that
+  is minimised. What moves has no `RenderTransform`: WinUI throws when it is asked for both (the sheet had the one of WinUI's template).
+* **One dialog takes another's place** (`ShellPlatform.ShowGuideAsync`: the question before Delete Account, a sign-in from the plugin guide).
+  WinUI has one at a time, so the first goes, and does not come back before the second has been there.
+* **A menu** goes at once: WinUI takes it out of the window as it closes. Behind a solid one there is no acrylic of Windows', which
+  showed round it while it grew.
+* **Rows** (`RowGlide`) are measured against the one the list keeps in its place: scrolled down, nothing glides for what goes above.
 * `Motion.Moving` is what the setting, Windows' animation effects and Reduce Motion and Transparency come to.
   Where Windows' effects are off, everything changes at once and Settings says so.
 * **The smoke test** (`Shell/SmokeMotion`) takes a strip of twelve moments through each main movement and reads in numbers how a
@@ -107,17 +117,22 @@ window's thread decides whether frames are dropped, and what else happens meanwh
 * **A song's row is one panel** (`Controls/SongRow`) that puts three texts, a cover and a heart where they go: 16 elements with
   its container instead of 59. Nothing in it is bound part by part, the same words again cost nothing, and its play button, More and the level
   glyph are made when the row is first pointed at or plays.
+* **The other rows** (queue, artists, albums, playlists, a source's entries, downloads) have the place of their More button
+  (`Controls/RowMore`); the button itself is eight elements and is made when a row is first pointed at: 12 in place of 20.
 * **Lists inside a page** (a source's liked songs, what a search found) are `Controls/RowList`, which makes the rows in view.
   A `ListView` inside a `ScrollViewer` made all of them.
 * **A page follows only what it shows** (`PageViewModel.Shows`, the core's `library_revisions`). A song played and a heart
   change the library too, and every one of them had the page read its whole list again as a new one. What did change is read again into
   the rows that are there (`PagedList.Renew`, `Collections/Rows`), the pages in view first, so nobody loses their place, and
   `RowGlide` shows what came and went.
+* **The queue** says its next 50 entries; those paged in after them stay while it goes on (`QueueViewModel`, `Rows.Follow`) and are
+  read again in their places. They were dropped at every new song, which took whoever had scrolled down back to the top.
 * **Hearts** are one question for a page (`ViewModels/Hearts`), and one again for all rows when a heart was given elsewhere.
 * **Covers** (`Controls/Artwork`) are decoded as large as they are shown on the sharpest screen there is, not for 200 %.
   WinUI lets a picture's pixels go a second after the last element that shows it has left the window and decodes it again
   for the next one, so rows scrolled back to, and the page that Back returns to, were grey for a moment: the last ones stay, in a
-  collapsed panel of the window, up to 48 MB.
+  collapsed panel of the window, up to 48 MB. A source's cover whose rows have all been scrolled past is not fetched
+  (`ThumbnailService`, the core's `forget_source_artwork`).
 * **.NET's full collections stay out of what moves** (`Platform/FullCollections`). WinUI's .NET projection tells the collector of
   a thousand bytes for every reference to one of WinUI's objects, and once those are 4 MB, or a third of .NET's heap, .NET collects
   everything: every few thousand references, which is about once a second while the window is sized. A full collection asks every WinUI
@@ -126,7 +141,9 @@ window's thread decides whether frames are dropped, and what else happens meanwh
 * **The next song's cover** is fetched and decoded while the one before it plays (`PlayerViewModel.NextArtworkUri`), so it comes with it.
 * **How a long list scrolls** is measured in the smoke test's timed run (`Shell/SmokeScroll`) with a library of 3,000 songs: 8 rows a frame,
   which is a fast throw, and one in two frames, each with the time of a frame, the window's thread in it and .NET's collections. Runners
-  differ about threefold, so a row is also counted in plain lines of text measured on the same runner.
+  differ about threefold, so a row is also counted in plain lines of text measured on the same runner. What does not depend on the runner is
+  held to: a song's row has 18 elements at most, a source's 3,000 liked songs make only the rows in view, and a queue that is
+  scrolled down stays where it is when the next song begins.
 
 CI's runners have no graphics card, so more than half of such a frame is drawing. Before and now, 3,000 songs at 8 rows a frame (the
 runners before were a third faster):

@@ -14,7 +14,7 @@ namespace Jellyfesh.App.Shell;
 /// row's thumbnail at the size it is drawn, off the UI thread, and gives it the context menu; a
 /// recycled container cancels its thumbnail. For a song whose list does not say whether it is a
 /// favourite the core is asked, once, for its heart (v0.0.10). Nothing is loaded for rows that are
-/// never shown.
+/// never shown. What comes, goes and moves among rows that show glides (Controls/RowGlide).
 /// </summary>
 internal static class Lists
 {
@@ -34,6 +34,11 @@ internal static class Lists
 
     private static void Attach(ListViewBase list, Func<double> artworkSize, Action<int>? realize, Func<object?, FlyoutBase?>? menuFor)
     {
+        if (list is ListView)
+        {
+            RowGlide.Follow(list);
+        }
+
         list.ContainerContentChanging += (sender, args) =>
         {
             if (args.InRecycleQueue)

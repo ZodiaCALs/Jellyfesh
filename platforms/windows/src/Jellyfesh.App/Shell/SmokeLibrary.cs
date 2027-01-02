@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Text;
+using Jellyfesh.Core;
 
 namespace Jellyfesh.App.Shell;
 
@@ -44,6 +45,19 @@ internal static class SmokeLibrary
             }
         });
         return root;
+    }
+
+    /// <summary>A source whose liked songs are as many, as the core would say them, without covers, which would have to be fetched.</summary>
+    public static SourceLibraryState LikedSongs()
+    {
+        const string plugin = "smoke.test.source";
+        var songs = Enumerable.Range(0, Count).Select(i =>
+        {
+            var (id, title, artist, album) = ($"{i}", Name(i * 31, i), Name(i / 36 * 5, i / 36), Name(i / 12 * 7, i / 12));
+            var song = new TrackRef.Source(new SourceTrack(plugin, id, title, artist, album, 184_000, null, null));
+            return new SourceLibraryEntry(new SourceItem(plugin, ItemKind.Track, id, title, artist, album, 184_000, null, true, null, song, []), true, true);
+        }).ToList();
+        return new SourceLibraryState(1, [new SourceLibrary(plugin, "Smoke Test", null, [new SourceLibraryList(SourceLibraryPart.LikedSongs, songs, (uint)Count, null, null, false, null)])]);
     }
 
     private static string Name(int seed, int number) => $"{First[seed % First.Length]} {Second[seed / First.Length % Second.Length]} {number + 1}";

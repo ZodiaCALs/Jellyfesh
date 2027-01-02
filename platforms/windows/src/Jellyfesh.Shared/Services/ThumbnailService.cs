@@ -7,7 +7,8 @@ namespace Jellyfesh.Services;
 /// a JPEG the first time a size is asked for; this caches the paths, runs at most two requests at
 /// once, and drops a request when every row that wanted it scrolled away before it started.
 /// Source pictures by URL (docs/core-api.md, "Covers"): the core fetches them, never the app;
-/// <see cref="GetSourceAsync"/> answers the cached file or waits for the core's Artwork event.
+/// <see cref="GetSourceAsync"/> answers the cached file or waits for the core's Artwork event, and the core is told of
+/// those that every row has scrolled past while they still wait their turn.
 /// </summary>
 public sealed class ThumbnailService
 {
@@ -99,7 +100,8 @@ public sealed class ThumbnailService
     /// A source picture's cached file at about <paramref name="size"/> pixels: the core's answer
     /// when it has it, else the path its Artwork event brings (<see cref="OnArtwork"/>). Null when
     /// the picture cannot be had (not asked again for a while), when it did not come within
-    /// <see cref="SourceWait"/>, or when this build fetches no source pictures.
+    /// <see cref="SourceWait"/>, or when this build fetches no source pictures. Once every row that waits for it has
+    /// cancelled, the core need not fetch it: a long list scrolled past quickly would fetch hundreds that nobody sees.
     /// </summary>
     public async Task<string?> GetSourceAsync(string? url, uint size, CancellationToken cancel = default)
     {
@@ -123,6 +125,8 @@ public sealed class ThumbnailService
                 _sources[(url, size)] = entry;
                 ask = true;
             }
+
+            entry.Waiters++;
         }
 
         if (ask)
@@ -130,7 +134,22 @@ public sealed class ThumbnailService
             _ = AskAsync(url, size, entry);
         }
 
-        return await entry.Ready.Task.WaitAsync(cancel).ConfigureAwait(false);
+        try
+        {
+            return await entry.Ready.Task.WaitAsync(cancel).ConfigureAwait(false);
+        }
+        finally
+        {
+            lock (_lock)
+            {
+                entry.Waiters--;
+            }
+
+            if (cancel.IsCancellationRequested)
+            {
+                _ = Task.Run(() => TakeBack(url, size, entry), CancellationToken.None);
+            }
+        }
     }
 
     /// <summary>The core's Artwork event (UI thread): a source picture is cached, or cannot be had.</summary>
@@ -200,6 +219,13 @@ public sealed class ThumbnailService
             return;
         }
 
+        lock (_lock)
+        {
+            entry.Asked = true;
+        }
+
+        TakeBack(url, size, entry); // when its rows have gone in the meantime
+
         // The core is fetching it: its Artwork event completes the entry, or the wait ends.
         if (await Task.WhenAny(entry.Ready.Task, Task.Delay(SourceWait)).ConfigureAwait(false) != entry.Ready.Task)
         {
@@ -208,15 +234,62 @@ public sealed class ThumbnailService
         }
     }
 
+    /// <summary>
+    /// Has the core not fetch a picture that no row waits for any more. One it is fetching already it keeps, and its event comes
+    /// as usual; for a row that came back at this very moment it is asked again.
+    /// </summary>
+    private void TakeBack(string url, uint size, SourceEntry entry)
+    {
+        lock (_lock)
+        {
+            if (entry.Waiters > 0 || !entry.Asked || entry.Ready.Task.IsCompleted)
+            {
+                return;
+            }
+        }
+
+        try
+        {
+            if (!_core.ForgetSourceArtwork(url, size))
+            {
+                return;
+            }
+
+            lock (_lock)
+            {
+                if (entry.Waiters == 0)
+                {
+                    Drop(url, size, entry);
+                    entry.Ready.TrySetResult(null); // nobody sees it: it ends the wait for the core's event
+                    return;
+                }
+            }
+
+            if (_core.SourceArtwork(url, size) is { } path)
+            {
+                entry.Ready.TrySetResult(path);
+            }
+        }
+        catch (CoreQueryException)
+        {
+            // It is fetched after all, or the wait ends by itself.
+        }
+    }
+
     /// <summary>Drops an entry that did not come to anything, so a later request asks again.</summary>
     private void Forget(string url, uint size, SourceEntry entry)
     {
         lock (_lock)
         {
-            if (_sources.TryGetValue((url, size), out var current) && ReferenceEquals(current, entry))
-            {
-                _sources.Remove((url, size));
-            }
+            Drop(url, size, entry);
+        }
+    }
+
+    private void Drop(string url, uint size, SourceEntry entry)
+    {
+        if (_sources.TryGetValue((url, size), out var current) && ReferenceEquals(current, entry))
+        {
+            _sources.Remove((url, size));
         }
     }
 
@@ -257,6 +330,12 @@ public sealed class ThumbnailService
         public readonly TaskCompletionSource<string?> Ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public bool Missing;
         public long MissingSinceMs;
+
+        /// <summary>How many rows wait for it.</summary>
+        public int Waiters;
+
+        /// <summary>The core has been asked for it, and will send its Artwork event.</summary>
+        public bool Asked;
     }
 
     private sealed class Entry

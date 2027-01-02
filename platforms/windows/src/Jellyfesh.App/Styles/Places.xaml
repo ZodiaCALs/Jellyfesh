@@ -75,7 +75,7 @@
                             <Border x:Name="Hover" Background="{ThemeResource JfFillHover}" CornerRadius="{TemplateBinding CornerRadius}" Opacity="0" />
                             <Border x:Name="Press" Background="{ThemeResource JfFillPress}" CornerRadius="{TemplateBinding CornerRadius}" Opacity="0" />
                         </Grid>
-                        <Border x:Name="Current" Background="{ThemeResource JfAccentSoft}" CornerRadius="{TemplateBinding CornerRadius}" Opacity="0" />
+                        <Border x:Name="Current" Background="{ThemeResource JfAccentSoft}" BackgroundSizing="OuterBorderEdge" BorderBrush="{ThemeResource JfContrastLine}" BorderThickness="2" CornerRadius="{TemplateBinding CornerRadius}" Opacity="0" />
                         <!-- Both are laid out, so the capsule keeps the room of the heavier name and choosing a place moves nothing beside it. -->
                         <StackPanel x:Name="RestContent" Padding="{TemplateBinding Padding}" Orientation="Horizontal" Spacing="6">
                             <controls:StrokeIcon x:Name="RestIcon" VerticalAlignment="Center" Data="{TemplateBinding Glyph}" Foreground="{ThemeResource JfInk70}" Size="16" />
@@ -148,7 +148,7 @@
                             <Border x:Name="Hover" Background="{ThemeResource JfFillHover}" CornerRadius="{TemplateBinding CornerRadius}" Opacity="0" />
                             <Border x:Name="Press" Background="{ThemeResource JfFillPress}" CornerRadius="{TemplateBinding CornerRadius}" Opacity="0" />
                         </Grid>
-                        <Border x:Name="Current" Background="{ThemeResource JfAccentSoft}" CornerRadius="{TemplateBinding CornerRadius}" Opacity="0" />
+                        <Border x:Name="Current" Background="{ThemeResource JfAccentSoft}" BackgroundSizing="OuterBorderEdge" BorderBrush="{ThemeResource JfContrastLine}" BorderThickness="2" CornerRadius="{TemplateBinding CornerRadius}" Opacity="0" />
                         <controls:StrokeIcon x:Name="RestIcon" HorizontalAlignment="Center" VerticalAlignment="Center" Data="{TemplateBinding Glyph}" Foreground="{ThemeResource JfInk70}" Size="20" />
                         <controls:StrokeIcon x:Name="CurrentIcon" HorizontalAlignment="Center" VerticalAlignment="Center" Data="{TemplateBinding Glyph}" Foreground="{ThemeResource JfAccentText}" Opacity="0" Size="20" />
                     </Grid>

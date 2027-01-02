@@ -304,6 +304,11 @@ public sealed partial class SettingsPage : JfPage
     private void OnSectionScrollerSizeChanged(object sender, SizeChangedEventArgs e)
     {
         SectionTrack.MinWidth = e.NewSize.Width;
+        if (SectionScroller.ScrollableWidth > 0)
+        {
+            _sections[_shown].StartBringIntoView(new BringIntoViewOptions { AnimationDesired = false }); // the one shown stays in sight
+        }
+
         FadeSections();
     }
 

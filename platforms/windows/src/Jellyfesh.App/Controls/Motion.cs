@@ -120,7 +120,7 @@ internal static class Motion
                 {
                     then();
                 }
-                catch (Exception failure) when (failure is ArgumentException or InvalidOperationException or System.Runtime.InteropServices.COMException)
+                catch (Exception failure) when (IsRefusal(failure))
                 {
                     AppLog.Write("a movement did not begin", failure); // the others do
                 }
@@ -128,21 +128,23 @@ internal static class Motion
         }
     }
 
+    /// <summary>WinUI does not let an element move so: one that has a RenderTransform too, one that has left the tree.</summary>
+    public static bool IsRefusal(Exception failure) =>
+        failure is ArgumentException or InvalidOperationException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException;
+
     /// <summary>It is there unseen until the next frame has been drawn, and comes then. What WinUI cannot do with it leaves it where it is, whole.</summary>
+    /// <remarks>
+    /// WinUI leaves what has no opacity out of the picture, and an animation alone does not always have it drawn again: a dialog's sheet,
+    /// which has a visual of its own for its shadow, showed only once its fade was over. So it is given its opacity first, and the
+    /// movement takes it from there in the same frame. It is whole too if the movement is refused.
+    /// </remarks>
     private static void AfterFrame(UIElement element, Action come)
     {
         element.Opacity = 0;
         AfterFrame(() =>
         {
-            try
-            {
-                come();
-            }
-            catch
-            {
-                element.Opacity = 1;
-                throw;
-            }
+            element.Opacity = 1;
+            come();
         });
     }
 
@@ -220,6 +222,7 @@ internal static class Motion
 
         void Grow()
         {
+            content.Opacity = 1; // before it moves, as in AfterFrame
             Centre(content);
             Come(content, passage);
         }
@@ -300,13 +303,19 @@ internal static class Motion
     /// </summary>
     public static void Enter(UIElement element, Passage coming, Func<Vector3> centre)
     {
-        if (coming.Fade.IsAtOnce)
+        if (!coming.Fade.IsAtOnce)
+        {
+            AfterFrame(element, Show);
+            return;
+        }
+
+        try
         {
             Show();
         }
-        else
+        catch (Exception failure) when (IsRefusal(failure))
         {
-            AfterFrame(element, Show);
+            AppLog.Write("something that opened is where WinUI put it", failure);
         }
 
         void Show()

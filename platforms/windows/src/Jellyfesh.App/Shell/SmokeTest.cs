@@ -4,6 +4,7 @@ using Jellyfesh.App.Controls;
 using Jellyfesh.Core;
 using Jellyfesh.Services;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 
 namespace Jellyfesh.App.Shell;
@@ -310,8 +311,23 @@ internal static class SmokeTest
             if (shots is not null && section != Views.SettingsSection.Appearance)
             {
                 await shots.CaptureAsync(window, "settings-" + name);
+                if (section == Views.SettingsSection.Playback && !shots.ForWords)
+                {
+                    await EqualizerAsync(window, settings, shots);
+                }
             }
         }
+    }
+
+    /// <summary>The equalizer, further down Playback, switched on for its picture.</summary>
+    private static async Task EqualizerAsync(MainWindow window, Views.SettingsPage settings, SmokeScreenshots shots)
+    {
+        var band = Visuals.All<Slider>(settings).FirstOrDefault(s => s.Orientation == Orientation.Vertical)
+            ?? throw new InvalidOperationException("the equalizer has no bands");
+        settings.ViewModel.EqEnabled = true;
+        band.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = false, VerticalAlignmentRatio = 0.5 });
+        await shots.CaptureAsync(window, "settings-equalizer");
+        settings.ViewModel.EqEnabled = false;
     }
 
     /// <summary>

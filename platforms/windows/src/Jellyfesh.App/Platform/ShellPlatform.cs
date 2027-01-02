@@ -19,6 +19,9 @@ internal sealed class ShellPlatform(Window window, ILocalizer l) : IShellPlatfor
     private ContentDialog? _open;
     private ContentDialog? _guide;
     private bool _steppedAside;
+
+    /// <summary>How many dialogs wait for the guide to have gone: it does not come back before they have been there.</summary>
+    private int _coming;
     private int _over;
 
     /// <summary>The dialog that is open.</summary>
@@ -185,12 +188,21 @@ internal sealed class ShellPlatform(Window window, ILocalizer l) : IShellPlatfor
                 return ContentDialogResult.None;
             }
 
-            // The guide gives its place to what was opened from it (ShowGuideAsync).
+            // The guide gives its place to what was opened from it (ShowGuideAsync), however long it takes to go: one that came
+            // back in between would have the click do nothing.
             _steppedAside = true;
+            _coming++;
             _guide.Hide();
-            for (var i = 0; i < 50 && _open is not null; i++)
+            var guide = _guide;
+            for (var i = 0; i < 250 && _open == guide; i++)
             {
                 await Task.Delay(20);
+            }
+
+            _coming--; // and from here to where it is the one that is open nothing else runs
+            if (_open is not null)
+            {
+                return ContentDialogResult.None; // another was asked for at the same time (a double click) and has the place
             }
         }
 
@@ -244,7 +256,7 @@ internal sealed class ShellPlatform(Window window, ILocalizer l) : IShellPlatfor
                 while (_steppedAside)
                 {
                     await Task.Delay(150); // one may follow another: how to sign in, then the sign-in
-                    if (_open is null)
+                    if (_open is null && _coming == 0)
                     {
                         break;
                     }
