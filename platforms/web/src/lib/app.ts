@@ -1,9 +1,10 @@
 // Builds the app's state once: the core, the plugin host, the player and the views' stores.
 
 import { getContext, setContext } from 'svelte';
+import { carryLyricsOver } from './carryOver';
 import { loadCore, type Jf } from './core/wasm';
 import { DownloadsFolder } from './downloads/folder.svelte';
-import { setLanguage } from './i18n/index.svelte';
+import { language, setLanguage } from './i18n/index.svelte';
 import { filesOfInput, type PickedFolder } from './library/folders';
 import { openLibraryStore } from './library/store';
 import { PluginHost } from './plugins/host';
@@ -99,6 +100,7 @@ export async function createApp(): Promise<App> {
   const theme = new Theme(jf, settings.value);
   const surfaces = new Surfaces(settings);
   const host = new PluginHost(jf, store);
+  host.speak(language());
   const sources = new Sources(jf, host);
   const files = new Files(jf, core);
   const library = new Library(jf, core, libraryStore, pickWithInput);
@@ -135,10 +137,11 @@ export async function createApp(): Promise<App> {
   settings.onChange((value) => {
     theme.setSettings(value);
     player.applySettings(value);
-    void setLanguage(value.language);
+    void setLanguage(value.language).then(() => host.speak(language()));
     desktopLyrics.follow(value.desktop_lyrics);
   });
   await Promise.all([sources.init(), library.init().then(() => collections.init()), aiSorting.init()]);
+  await carryLyricsOver(jf, store, settings, (plugin) => host.get(plugin)?.state.settings);
   await sourceLibraries.init();
   const forYou = new ForYou(jf, store, sources, library, collections);
   await forYou.init();

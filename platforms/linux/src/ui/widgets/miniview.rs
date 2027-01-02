@@ -18,7 +18,7 @@ use jf_tokens::mini_window as tokens;
 
 use crate::logic::easing::CubicBezier;
 use crate::logic::miniwindow::{Places, Rows, VEIL_FADE, mirrored, places};
-use crate::logic::motion::{Allowed, FLUID};
+use crate::logic::motion::{FLUID, Movement};
 use crate::ui::style;
 use crate::ui::widgets::glyph;
 use crate::ui::widgets::progressline::{ProgressLine, Track};
@@ -399,10 +399,10 @@ impl MiniView {
             a.pause();
         }
         let from = imp.controls.get();
-        let ms = match style::allowed() {
-            Allowed::Full => tokens::CONTROLS_MS,
-            Allowed::Reduced => jf_tokens::motion::DUR_1_MS,
-            Allowed::Nothing => 0,
+        let ms = match style::movement() {
+            Movement::Lively | Movement::Calm => tokens::CONTROLS_MS,
+            Movement::Fades => jf_tokens::motion::DUR_1_MS,
+            Movement::None => 0,
         };
         if ms == 0 || !self.is_mapped() || from == to {
             imp.controls.set(to);

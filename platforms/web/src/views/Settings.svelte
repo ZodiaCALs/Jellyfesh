@@ -5,15 +5,15 @@
   // Each Time, the folder, file names, tags, lyrics and cover files; ADR-0034 §4, ADR-0041), Sources (adding, installing and
   // managing sources) and About (keyboard shortcuts, version, notices). Every change goes through the
   // core, which keeps the values in range. Appearance's looks (theme, accent colour, transparency, layout,
-  // glass style, panel material, the Now Playing backdrop and its motion, the lyrics' size, alignment,
-  // translation, romanization and bar) are tried on the whole page first (ADR-0046): the trial bar
+  // glass style, panel material, the Now Playing backdrop and its motion, the lyrics' rows and bar) are tried on the whole page first (ADR-0046): the trial bar
   // keeps them or undoes them, and leaving the section undoes what was not kept. Reduce Motion and
-  // Transparency, Desktop Lyrics, the mini player's rows and the language apply at once.
+  // Transparency, Animations, Desktop Lyrics, the mini player's rows and the language apply at once.
   import { MediaQuery } from 'svelte/reactivity';
   import Icon from '../components/Icon.svelte';
   import KeyCaps from '../components/KeyCaps.svelte';
   import LayoutPicture from '../components/LayoutPicture.svelte';
   import LineSlider from '../components/LineSlider.svelte';
+  import LyricsRows from '../components/LyricsRows.svelte';
   import NamePicker from '../components/NamePicker.svelte';
   import Segmented from '../components/Segmented.svelte';
   import Select from '../components/Select.svelte';
@@ -21,9 +21,11 @@
   import ExtensionsSettings from './ExtensionsSettings.svelte';
   import SourcesSettings from './SourcesSettings.svelte';
   import TrialBar from '../components/TrialBar.svelte';
+  import Turn from '../components/Turn.svelte';
   import { useApp } from '../lib/app';
   import { commandName } from '../lib/commands';
   import type {
+    Animations,
     EqSettings,
     HomeLayout,
     MiniPlayerSize,
@@ -33,12 +35,12 @@
     Themes,
     WebSettings,
   } from '../lib/core/types';
-  import { LANGUAGES, pt, t } from '../lib/i18n/index.svelte';
+  import { language, LANGUAGES, pt, t } from '../lib/i18n/index.svelte';
   import { levelName, streamingLevels } from '../lib/details';
   import { TAGS } from '../lib/downloads/names';
   import { miniLayouts, miniSizes } from '../lib/miniPlayer';
   import { cssColour, type Rgba } from '../lib/state/glass';
-  import { chosenInView } from '../lib/tracks';
+  import { chosenInView, glides } from '../lib/tracks';
   import { BACKDROPS, FLUID_MOTIONS, GLASS_STYLES, type Backdrop, type PanelMaterial } from '../lib/state/surfaces.svelte';
   import type { FluidMotion, GlassStyle } from '../lib/core/types';
   import type { SettingsSection } from '../lib/state/nav.svelte';
@@ -158,6 +160,19 @@
     flowing: t('Flowing'),
     lively: t('Lively'),
   });
+  const ANIMATIONS = $derived<[Animations, string][]>([
+    ['lively', t('Lively')],
+    ['calm', t('Calm')],
+    ['off', t('Off')],
+  ]);
+  /** What the choice does, or why it only fades now (ADR-0056). */
+  const animationsHelp = $derived(
+    app.theme.movement !== 'fades'
+      ? t('Lively is springy, Calm is soft and short, and Off changes everything at once.')
+      : app.theme.systemLess
+        ? t('Your system asks for less movement, so Jellyfesh only fades.')
+        : t('Reduce Motion and Transparency is on, so Jellyfesh only fades.'),
+  );
   const proActive = $derived(app.pro.active);
   /** Fluid's motion shows while Fluid is drawn: with Pro, or while it is tried (ADR-0046). */
   const fluidDrawn = $derived(app.look.value.backdrop === 'fluid');
@@ -226,7 +241,7 @@
 <section class="page prefs" aria-labelledby="prefs-title">
   <h1 id="prefs-title" class="page-title">{t('Settings')}</h1>
 
-  <div class="pill-tabs sections" role="tablist" aria-label={t('Settings')} use:chosenInView={section}>
+  <div class="pill-tabs sections" role="tablist" aria-label={t('Settings')} use:chosenInView={section} use:glides={section}>
     {#each SECTION_LABELS as [id, label] (id)}
       <button
         role="tab"
@@ -240,6 +255,8 @@
   </div>
 
   <div class="panel" role="tabpanel" id="panel-{section}" aria-labelledby="tab-{section}">
+  <Turn at={section} order={SECTION_LABELS.findIndex(([id]) => id === section)}>
+  {#snippet children(section)}
   {#if section === 'appearance'}
   <TrialBar />
   <section class="group" aria-labelledby="g-theme">
@@ -497,45 +514,8 @@
   <section class="group" aria-labelledby="g-lyrics">
     <h2 id="g-lyrics" class="section">{t('Lyrics')}</h2>
     <div class="card">
-      {@render segmented(
-        'lyrics-size',
-        t('Lyrics Size'),
-        [
-          ['small', t('Small')],
-          ['medium', t('Medium')],
-          ['large', t('Large')],
-        ],
-        s.lyrics_size,
-        (v) => look((d) => (d.lyrics_size = v as WebSettings['lyrics_size'])),
-      )}
-      {@render segmented(
-        'lyrics-align',
-        t('Lyrics Alignment'),
-        [
-          ['start', t('Start')],
-          ['center', t('Centre')],
-        ],
-        s.lyrics_align,
-        (v) => look((d) => (d.lyrics_align = v as WebSettings['lyrics_align'])),
-      )}
-      {@render toggle(
-        t('Show Translations'),
-        t('A line in another language under each lyric line, when the lyrics have one.'),
-        s.show_translation,
-        (on) => look((d) => (d.show_translation = on)),
-      )}
-      {@render toggle(
-        t('Show Romanization'),
-        t('How each line reads in Latin letters, when the lyrics have it.'),
-        s.show_romanization,
-        (on) => look((d) => (d.show_romanization = on)),
-      )}
-      {@render toggle(
-        t('Gradual Change'),
-        t('Lines brighten and dim gradually, words fill with a soft edge, and lines fade at the top and bottom.'),
-        s.lyrics_gradual,
-        (on) => look((d) => (d.lyrics_gradual = on)),
-      )}
+      <LyricsRows change={look} />
+      <!-- Beside them, as rows of the same card. -->
       {@render toggle(
         t('Show Lyrics Bar'),
         t('The line being sung, under the song’s title in the player bar.'),
@@ -595,25 +575,36 @@
       </div>
     </section>
   {/if}
-  <section class="group" aria-labelledby="g-opening">
-    <h2 id="g-opening" class="section">{t('Opening Animation')}</h2>
+  <section class="group" aria-labelledby="g-animations">
+    <h2 id="g-animations" class="section">{t('Animations')}</h2>
     <div class="card">
+      {@render segmented('animations', t('Animations'), ANIMATIONS, s.animations, (value) => set((d) => (d.animations = value as Animations)), animationsHelp)}
       <!-- Turned on, it plays once: what it is, is seen. -->
-      {@render toggle(t('Opening Animation'), t('The Jellyfesh icon draws itself when the app opens.'), s.opening_animation, (on) => {
-        set((d) => (d.opening_animation = on));
-        if (on) opening.play();
-      })}
+      {@render toggle(
+        t('Opening Animation'),
+        t('The Jellyfesh icon draws itself when the app opens.'),
+        s.opening_animation,
+        (on) => {
+          set((d) => (d.opening_animation = on));
+          if (on) opening.play();
+        },
+        s.animations === 'off',
+      )}
     </div>
   </section>
   <section class="group" aria-labelledby="g-language">
-    <h2 id="g-language" class="section">{t('Language')}</h2>
+    <!-- A globe, and the word in English after its own, so that who cannot read the language the page is in
+         finds it (ADR-0055). -->
+    <h2 id="g-language" class="section language">
+      <Icon name="globe" size={20} /><span>{t('Language')}{#if language() !== 'en'}<span lang="en">{' · Language'}</span>{/if}</span>
+    </h2>
     <div class="card">
       <div class="row">
         <label class="text" for="language"><span class="help">{t('The language Jellyfesh Web is shown in.')}</span></label>
         <Select id="language" value={s.language ?? ''} onchange={(event) => set((d) => (d.language = value(event) || null))}>
           <option value="">{t('System')}</option>
-          {#each LANGUAGES as language (language.id)}
-            <option value={language.id} lang={language.id}>{language.name}</option>
+          {#each LANGUAGES as { id, name } (id)}
+            <option value={id} lang={id}>{name}</option>
           {/each}
         </Select>
       </div>
@@ -940,6 +931,8 @@
     </div>
   </section>
   {/if}
+  {/snippet}
+  </Turn>
   </div>
 </section>
 
@@ -967,6 +960,15 @@
   .group > :global(.section) {
     margin-bottom: var(--jf-space-s1);
   }
+  .language {
+    display: flex;
+    align-items: center;
+    gap: var(--jf-space-s2);
+  }
+  .language > :global(svg) {
+    flex: none;
+    color: var(--jf-accent-text);
+  }
   .card + .card {
     margin-top: var(--jf-space-s3);
   }
@@ -983,6 +985,7 @@
     padding: var(--jf-space-s3) 0;
   }
   .row + .row,
+  .card > :global(.rows + .row),
   .row + .bands {
     border-top: 1px solid var(--jf-line-soft);
   }
@@ -1301,7 +1304,7 @@
     outline-offset: 1px;
     transition:
       outline-color var(--jf-motion-dur-1) var(--jf-motion-ease-fluid),
-      scale var(--jf-motion-dur-1) var(--jf-motion-ease-spring);
+      scale var(--mv-press-up);
   }
   .dot :global(svg) {
     display: none;
@@ -1314,10 +1317,7 @@
     outline-offset: 2px;
   }
   .swatch:active .dot {
-    scale: 0.92;
-  }
-  :global(:root[data-motion='reduced']) .swatch:active .dot {
-    scale: none;
+    scale: var(--mv-press);
   }
   .slider {
     flex: 1 1 240px;

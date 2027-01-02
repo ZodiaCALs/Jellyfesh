@@ -5,7 +5,7 @@
 // frame. The player bar, the mini player, the Artwork layout and Desktop Lyrics each keep one.
 
 import type { PlaybackAnchor } from '../drawing/displayClock';
-import { nextChange } from '../drawing/lyricCursor';
+import { cursor, nextChange } from '../drawing/lyricCursor';
 import { type LyricsBar, lyricsBar } from '../drawing/lyricsBar';
 import { Ticker } from '../drawing/ticker';
 import type { Line, Lyrics } from '../core/types';
@@ -17,16 +17,6 @@ export function timedLyrics(lyrics: Lyrics | null): Lyrics | null {
   return lyrics?.synced && lyrics.doc.timing !== 'unsynced' ? lyrics : null;
 }
 
-/**
- * The word being sung and how much of it (0–1), or the last word whole once the line is sung;
- * null without word timing. As the apps' `sweep`.
- */
-export function sweepOf(words: number[]): { word: number; progress: number } | null {
-  if (words.length === 0) return null;
-  const word = words.findIndex((w) => w < 1);
-  return word < 0 ? { word: words.length - 1, progress: 1 } : { word, progress: Math.min(1, Math.max(0, words[word])) };
-}
-
 export class LyricsBarClock {
   /** The timed lyrics it follows, if any. */
   lyrics = $state.raw<Lyrics | null>(null);
@@ -35,6 +25,10 @@ export class LyricsBarClock {
   readonly line = $derived(this.lineAt(this.bar.line));
   /** The next line with text. */
   readonly next = $derived(this.lineAt(this.bar.next));
+  /** The word of the line that began last (all of them over between two lines), and how much of it is sung;
+   *  null before the first. */
+  word = $state<number | null>(null);
+  progress = $state(0);
   /** Whether the position moves (playing, not buffering). */
   running = $state(false);
   /** How long the word being sung still sweeps, ms of wall time. */
@@ -83,15 +77,14 @@ export class LyricsBarClock {
     if (!tl) return null;
     const ms = Number(us / 1000n);
     const bar = lyricsBar(tl, ms);
+    const at = cursor(tl, ms);
+    const singing = bar.line !== null && at.line === bar.line;
     this.bar = bar;
     this.running = running;
-    const sweeping = bar.words.findIndex((w) => w > 0 && w < 1);
-    if (bar.line !== null && sweeping >= 0) {
-      const end = tl.word_ends[tl.word_offsets[bar.line] + sweeping] ?? ms;
-      this.remainingMs = Math.max(0, end - ms) / this.rate;
-    } else {
-      this.remainingMs = 0;
-    }
+    this.word = singing ? at.word : bar.line === null ? null : bar.words.length;
+    this.progress = singing ? at.wordProgress : 0;
+    const end = singing && at.word !== null ? (tl.word_ends[tl.word_offsets[at.line!] + at.word] ?? ms) : ms;
+    this.remainingMs = Math.max(0, end - ms) / this.rate;
     this.parity += 1;
     const next = nextChange(tl, ms);
     return next === null ? null : BigInt(next) * 1000n;

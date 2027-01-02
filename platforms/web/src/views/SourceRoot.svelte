@@ -1,6 +1,7 @@
 <script lang="ts">
   // A source's own folders (what its `browse` lists at the top), opened from Browse on its
   // Discover page.
+  import { untrack } from 'svelte';
   import Icon from '../components/Icon.svelte';
   import ItemList from '../components/ItemList.svelte';
   import RefreshButton from '../components/RefreshButton.svelte';
@@ -12,9 +13,13 @@
 
   let { plugin }: { plugin: string } = $props();
   const app = useApp();
-  let items = $state.raw<Item[]>([]);
-  let next = $state<string | null>(null);
-  let loading = $state(true);
+  // Back on this page, it is as it was left (src/lib/state/nav.svelte.ts, `keep`).
+  const route = app.nav.route;
+  const mark = $derived(app.sources.mark(plugin));
+  const left = untrack(() => app.nav.kept<{ items: Item[]; next: string | null }>(route, mark));
+  let items = $state.raw<Item[]>(left?.items ?? []);
+  let next = $state<string | null>(left?.next ?? null);
+  let loading = $state(left === null);
   let error = $state<string | null>(null);
   const name = $derived(app.sources.get(plugin)?.name ?? plugin);
 
@@ -38,10 +43,18 @@
     }
   }
 
+  let asLeft = left !== null;
   $effect(() => {
-    void app.sources.revision;
+    void mark;
+    if (asLeft) {
+      asLeft = false;
+      return;
+    }
     items = [];
     void load(null);
+  });
+  $effect(() => {
+    if (!loading && !error) app.nav.keep(route, mark, { items, next });
   });
 
   /** Refresh (ADR-0044): the first page afresh, replacing the rows once it comes. */

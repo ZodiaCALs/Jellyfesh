@@ -7,9 +7,13 @@
 //! room, the dock keeps the quality badge whole and lets the volume line go
 //! (the mute button stays), as Jellyfesh Web's does. The
 //! backdrop is the core's baked artwork backdrop, crossfaded on track change
-//! (style Artwork), or the Misty field at the artwork hue (style Misty). The
-//! artwork scales to 0.88 while paused and springs back when playing; play
-//! and pause morph into each other.
+//! (style Artwork), or the Misty field at the artwork hue (style Misty).
+//!
+//! Movement (ADR-0056, `logic::motion`): as the view opens its names, its controls
+//! and its pane rise one after another ([`NowPlaying::rise`]), under the artwork
+//! that grows out of the player (`ui::window`). The next song's artwork and names
+//! come from the side the song is on. The artwork rests at 0.88 while paused; play
+//! and pause change into each other, and the panes come from the side of their tab.
 //!
 //! ADR-0038: the artists and the album under the title (and in the Lyrics
 //! layout's corner) are links to their pages, the library's or the song's
@@ -42,7 +46,7 @@ use jf_core::{ArtistLink, BackdropStyle, Command, ItemRef, NowPlayingBackground,
 
 use crate::logic::layout;
 use crate::logic::lyrics as lyrics_logic;
-use crate::logic::motion::{self, artwork_plan, artwork_scale};
+use crate::logic::motion::{self, Change as Switch, Look, Side};
 use crate::logic::nowplaying::{self as names, NamePage};
 use crate::logic::remote::{self, RemoteView};
 use crate::logic::seek::Times;
@@ -51,6 +55,7 @@ use crate::ui::actions;
 use crate::ui::convert;
 use crate::ui::i18n::{tr, trf};
 use crate::ui::lyricsbar::LyricsBarView;
+use crate::ui::lyricslook::LookButton;
 use crate::ui::outputs::DeviceButton;
 use crate::ui::quality::QualityButton;
 use crate::ui::state::{Change, app, spawn, try_app};
@@ -62,6 +67,7 @@ use crate::ui::widgets::buttons::{self, Circle};
 use crate::ui::widgets::fade::FadeBin;
 use crate::ui::widgets::fold::Fold;
 use crate::ui::widgets::glyph::{self, Glyph};
+use crate::ui::widgets::markbox::{MarkBox, follow_segments};
 use crate::ui::widgets::motion::MotionBin;
 use crate::ui::widgets::playpause::PlayPause;
 use crate::ui::widgets::seekbar::SeekBar;
@@ -105,12 +111,28 @@ struct Inner {
     art: Art,
     /// The artwork's frame (Misty's glass), round with the record.
     art_frame: gtk::Box,
-    /// The artwork and its frame, scaled while paused.
+    /// The artwork and its frame, smaller while paused, and in it the same as the
+    /// songs change.
     art_bin: MotionBin,
+    song_bin: MotionBin,
+    /// The title and the names as the songs change, and the corner's.
+    titles_bin: MotionBin,
+    corner_bin: MotionBin,
+    /// The song the view shows (`App::song_shown`).
+    song: RefCell<String>,
+    /// The names with the heart, the dock and the pane as the view opens; the pane
+    /// as another one is chosen; and the stage, where a narrow window has the
+    /// player or a pane.
+    names_bin: MotionBin,
+    dock_bin: MotionBin,
+    pane_bin: MotionBin,
+    stage_bin: MotionBin,
     title: gtk::Label,
     /// The artists and the album, each a link to its page.
     subtitle: gtk::Label,
     names: RefCell<Names>,
+    /// Lyrics Look, while the lyrics show.
+    look: LookButton,
     /// Show Translations, while the lyrics have a translation.
     translation: gtk::Button,
     /// Vinyl: the artwork as a turning record (Pro).
@@ -165,7 +187,6 @@ struct Inner {
     sung_box: gtk::Box,
     _sung: Rc<LyricsBarView>,
     /// The small cover, title and artist in the corner (the Lyrics layout).
-    corner: gtk::Box,
     corner_art: Art,
     corner_title: gtk::Label,
     corner_artist: gtk::Label,
@@ -201,7 +222,7 @@ impl NowPlaying {
         back.set_tooltip_text(Some(&tr("Back to Library")));
         back.update_property(&[gtk::accessible::Property::Label(&tr("Back to Library"))]);
         back.connect_clicked(|_| window::close_now_playing());
-        let segmented = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+        let segmented = MarkBox::new(gtk::Orientation::Horizontal, 0);
         segmented.add_css_class("segmented");
         segmented.update_property(&[gtk::accessible::Property::Label(&tr("Now Playing views"))]);
         let mut tabs = Vec::new();
@@ -217,6 +238,10 @@ impl NowPlaying {
             segmented.append(&b);
             tabs.push((tab, b));
         }
+        follow_segments(
+            &segmented,
+            &tabs.iter().map(|(_, b)| b.clone()).collect::<Vec<_>>(),
+        );
         // Narrow windows leave it less room than its words need: it scrolls, 8 px from the
         // buttons beside it.
         let switcher = crate::ui::pages::tabs_track(&segmented, &tabs, false);
@@ -224,11 +249,13 @@ impl NowPlaying {
         switcher.set_valign(gtk::Align::Center);
         switcher.set_margin_start(8);
         switcher.set_margin_end(8);
-        // The end: Show Translations and Vinyl (ADR-0038).
+        // The end: Lyrics Look (ADR-0059), Show Translations and Vinyl (ADR-0038).
+        let look = LookButton::new();
         let translation = buttons::icon(Circle::Bar, "translate", &tr("Show Translations"));
         let vinyl_button = buttons::icon(Circle::Bar, "vinyl", &tr("Vinyl"));
         let tools = gtk::Box::new(gtk::Orientation::Horizontal, 8);
         tools.add_css_class("np-tools");
+        tools.append(&look.root);
         for b in [&translation, &vinyl_button] {
             b.add_css_class("np-capsule");
             b.add_css_class("prominent");
@@ -257,7 +284,8 @@ impl NowPlaying {
         art_frame.set_valign(gtk::Align::Center);
         art_frame.append(&art);
         // Paused, the artwork (with its frame) rests at 0.88 of its size.
-        let art_bin = MotionBin::new(&art_frame);
+        let song_bin = MotionBin::new(&art_frame);
+        let art_bin = MotionBin::new(&song_bin);
         art_bin.add_css_class("np-art-bin");
         let title = gtk::Label::builder()
             .xalign(0.0)
@@ -304,16 +332,18 @@ impl NowPlaying {
         titles.append(&error_line);
         let heart = buttons::icon(Circle::Stage, "heart", &tr("Add to Favourites"));
         heart.set_valign(gtk::Align::Start);
+        let titles_bin = MotionBin::new(&titles);
         let title_row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
         title_row.add_css_class("np-titles");
-        title_row.append(&titles);
+        title_row.append(&titles_bin);
         title_row.append(&heart);
+        let names_bin = MotionBin::new(&title_row);
 
         let player = gtk::Box::new(gtk::Orientation::Vertical, 28);
         player.add_css_class("np-player");
         player.set_valign(gtk::Align::Center);
         player.append(&art_bin);
-        player.append(&title_row);
+        player.append(&names_bin);
         // The Artwork layout: the line being sung under the cover.
         let sung = LyricsBarView::new(crate::ui::lyricsbar::Mode::Cover);
         let sung_box = gtk::Box::new(gtk::Orientation::Vertical, 0);
@@ -373,8 +403,9 @@ impl NowPlaying {
         dock.append(&dock_transport);
         dock.append(&seek);
         dock.append(&dock_fold);
+        let dock_bin = MotionBin::new(&dock);
         let dock_clamp = adw::Clamp::builder()
-            .child(&dock)
+            .child(&dock_bin)
             .maximum_size(DOCK_MAX)
             .tightening_threshold(DOCK_MAX)
             .build();
@@ -385,11 +416,7 @@ impl NowPlaying {
         let queue_panel = queue::Queue::new();
         let info = info::Info::new();
         let comments_pane = comments::CommentsPane::new();
-        let panel = gtk::Stack::builder()
-            .transition_type(gtk::StackTransitionType::Crossfade)
-            .transition_duration(crate::logic::motion::pane_crossfade_ms(style::allowed()))
-            .vexpand(true)
-            .build();
+        let panel = gtk::Stack::builder().vexpand(true).build();
         // The lyrics fade out towards both ends, as far as on the Mac; the
         // queue and info, whose headings stay at the top, at the bottom only.
         panel.add_named(&lyrics.faded, Some(Tab::Lyrics.name()));
@@ -403,8 +430,9 @@ impl NowPlaying {
             panel.add_named(&faded, Some(tab.name()));
         }
         panel.add_css_class("np-panel");
+        let pane_bin = MotionBin::new(&panel);
         let panel_clamp = adw::Clamp::builder()
-            .child(&panel)
+            .child(&pane_bin)
             .maximum_size(lyrics_logic::FULL_SIZE_WIDTH as i32)
             .build();
         panel_clamp.set_hexpand(true);
@@ -441,18 +469,20 @@ impl NowPlaying {
         corner.append(&corner_art);
         corner.append(&corner_title);
         corner.append(&corner_artist);
-        corner.set_visible(false);
+        let corner_bin = MotionBin::new(&corner);
+        corner_bin.set_visible(false);
 
         let main = gtk::Box::new(gtk::Orientation::Horizontal, 64);
         main.add_css_class("np-main");
         main.set_vexpand(true);
-        main.append(&corner);
+        main.append(&corner_bin);
         main.append(&player_clamp);
         main.append(&panel_clamp);
+        let stage_bin = MotionBin::new(&main);
 
         let column = gtk::Box::new(gtk::Orientation::Vertical, 0);
         column.append(&topbar);
-        column.append(&main);
+        column.append(&stage_bin);
         column.append(&dock_clamp);
         // An empty drawing area reports the view's size, so the artwork can
         // shrink to keep the whole player visible in short windows.
@@ -484,9 +514,18 @@ impl NowPlaying {
             art,
             art_frame,
             art_bin,
+            song_bin,
+            titles_bin,
+            corner_bin,
+            song: RefCell::new(String::new()),
+            names_bin,
+            dock_bin,
+            pane_bin,
+            stage_bin,
             title,
             subtitle,
             names: RefCell::new(Names::default()),
+            look,
             translation,
             vinyl: vinyl_button,
             spin: Cell::new(Spin::default()),
@@ -526,7 +565,6 @@ impl NowPlaying {
             arrangement: Cell::new(layout::Arrangement::Stage),
             sung_box,
             _sung: sung,
-            corner,
             corner_art,
             corner_title,
             corner_artist,
@@ -540,11 +578,21 @@ impl NowPlaying {
                 return;
             }
             let weak = Rc::downgrade(&inner);
-            glib::idle_add_local_once(move || {
+            crate::ui::state::soon(move || {
                 if let Some(inner) = weak.upgrade() {
                     fit_art(&inner);
+                    update_look(&inner);
                 }
             });
+        });
+        let weak = Rc::downgrade(&inner);
+        inner.look.stand_by(move || {
+            let inner = weak.upgrade();
+            let of = |widget: &dyn Fn(&Inner) -> gtk::Widget| inner.as_deref().map(widget);
+            (
+                of(&|inner| inner.panel.clone().upcast()),
+                of(&|inner| inner.art_frame.clone().upcast()),
+            )
         });
         let np = NowPlaying(inner);
         np.wire(&player_clamp, &panel_clamp);
@@ -611,7 +659,7 @@ impl NowPlaying {
             // Breakpoints change during allocation: re-lay out after it.
             let narrow = bin.current_breakpoint().is_some();
             let (weak, pc, nc) = (weak.clone(), pc.clone(), nc.clone());
-            glib::idle_add_local_once(move || {
+            crate::ui::state::soon(move || {
                 if let Some(inner) = weak.upgrade() {
                     inner.narrow.set(narrow);
                     if narrow {
@@ -697,6 +745,7 @@ impl NowPlaying {
                 Change::Lyrics => {
                     inner.lyrics.set_lyrics(app().song_lyrics());
                     inner.lyrics.update_making();
+                    update_look(&inner);
                     update_translation(&inner);
                     update_more(&inner);
                     if !app().is_remote() {
@@ -776,7 +825,7 @@ impl NowPlaying {
             lyrics_logic::FULL_SIZE_WIDTH as i32
         });
         inner
-            .corner
+            .corner_bin
             .set_visible(arrangement == layout::Arrangement::WidePane);
         inner
             .sung_box
@@ -788,29 +837,66 @@ impl NowPlaying {
             b.set_active(show_panel && *t == tab);
         }
         inner.tab_guard.set(false);
+        update_look(inner);
     }
 
-    /// Shows a panel (`None`: the player alone, in narrow windows).
+    /// Shows a panel (`None`: the player alone, in narrow windows): it comes from
+    /// the side of its tab. In a narrow window the player is before them all.
     pub fn select(&self, tab: Option<Tab>) {
         let inner = &self.0;
-        if let Some(t) = tab {
-            inner.tab.set(t);
-            if inner.panel.visible_child_name().as_deref() != Some(t.name()) {
-                crate::ui::frametimes::mark(&format!("pane {}", t.name()));
+        let before = self.current_tab();
+        let narrow = inner.narrow.get();
+        let change = || {
+            if let Some(t) = tab {
+                inner.tab.set(t);
+                if inner.panel.visible_child_name().as_deref() != Some(t.name()) {
+                    crate::ui::frametimes::mark(&format!("pane {}", t.name()));
+                }
+                inner.panel.set_visible_child_name(t.name());
             }
-            // switching.pane (ADR-0045), as motion is allowed now.
-            inner
-                .panel
-                .set_transition_duration(crate::logic::motion::pane_crossfade_ms(style::allowed()));
-            inner.panel.set_visible_child_name(t.name());
+            inner.show_panel_narrow.set(tab.is_some());
+            if let (Some(pc), Some(nc)) = (
+                inner.player.parent().and_downcast::<adw::Clamp>(),
+                panel_clamp_of(&inner.panel),
+            ) {
+                self.layout(&pc, &nc);
+            }
+        };
+        let after = tab.or_else(|| (!narrow).then(|| inner.tab.get()));
+        if before == after {
+            change();
+            return;
         }
-        inner.show_panel_narrow.set(tab.is_some());
-        if let (Some(pc), Some(nc)) = (
-            inner.player.parent().and_downcast::<adw::Clamp>(),
-            panel_clamp_of(&inner.panel),
-        ) {
-            self.layout(&pc, &nc);
+        let name = |tab: Option<Tab>| tab.map_or("player", Tab::name);
+        let at = |tab: Option<Tab>| {
+            let place = inner.tabs.iter().position(|(t, _)| Some(*t) == tab);
+            place.map_or(0, |i| i + 1)
+        };
+        let section = motion::section(style::movement(), Side::of(at(before), at(after)));
+        // The stage itself changes where the look puts the lyrics across it, or where
+        // a narrow window has room for one thing.
+        let whole = narrow || arrangement_for(inner, tab) != inner.arrangement.get();
+        let bin = if whole { &inner.stage_bin } else { &inner.pane_bin };
+        bin.switch(name(before), name(after), section, change);
+    }
+
+    /// Lets the view's parts rise one after another as it opens: the names, the
+    /// controls, the pane.
+    pub fn rise(&self) {
+        let inner = &self.0;
+        let parts = [&inner.names_bin, &inner.dock_bin, &inner.pane_bin];
+        for (index, bin) in parts.into_iter().filter(|bin| bin.is_mapped()).enumerate() {
+            bin.come(motion::part(index));
         }
+    }
+
+    /// The artwork that shows now, if any: the large one, or the corner's.
+    pub fn artwork(&self) -> Option<Art> {
+        let inner = &self.0;
+        [&inner.art, &inner.corner_art]
+            .into_iter()
+            .find(|art| art.is_mapped())
+            .cloned()
     }
 
     /// Prepares the view for opening on `tab`. Without one, narrow windows
@@ -846,7 +932,9 @@ impl NowPlaying {
 
 /// The clamp around the panels.
 fn panel_clamp_of(panel: &gtk::Stack) -> Option<adw::Clamp> {
-    panel.parent().and_downcast::<adw::Clamp>()
+    panel
+        .ancestor(adw::Clamp::static_type())
+        .and_downcast::<adw::Clamp>()
 }
 
 /// The pane across the view (the Lyrics layout), at most this wide.
@@ -854,10 +942,16 @@ const WIDE_PANE: i32 = 1100;
 
 /// The look's arrangement for the pane shown now.
 fn arrangement_of(inner: &Inner) -> layout::Arrangement {
+    arrangement_for(inner, Some(inner.tab.get()))
+}
+
+/// The look's arrangement for the pane `tab`.
+fn arrangement_for(inner: &Inner, tab: Option<Tab>) -> layout::Arrangement {
     let layout = try_app().map_or(jf_core::NowPlayingLayout::Stage, |a| {
         crate::logic::look::now_playing(&a.look.borrow())
     });
-    layout::arrangement(layout, inner.tab.get() == Tab::Lyrics, inner.narrow.get())
+    let tab = tab.unwrap_or(inner.tab.get());
+    layout::arrangement(layout, tab == Tab::Lyrics, inner.narrow.get())
 }
 
 /// Lays the view out again (the look changed).
@@ -880,7 +974,7 @@ fn set_more(inner: &Inner, key: String, build: impl FnOnce() -> Option<gtk::gio:
     inner.more.set_sensitive(menu.is_some());
     inner.more.set_menu_model(menu.as_ref());
     if let Some(p) = inner.more.popover() {
-        style::animate_popup(&p);
+        crate::ui::popups::grows(&p);
     }
     *inner.more_key.borrow_mut() = Some(key);
 }
@@ -1017,7 +1111,27 @@ fn player_chrome(inner: &Inner, width: i32) -> Option<i32> {
     Some(all - art)
 }
 
+/// Shows the song playing. Another one than before comes from the side it is on.
 fn update_track(inner: &Inner) {
+    let a = app();
+    let song = a.song_shown();
+    let before = inner.song.replace(song.clone());
+    if before == song {
+        show_track(inner);
+        return;
+    }
+    let (m, side) = (style::movement(), a.song_side.get());
+    let names: Switch = motion::song_names(m, side);
+    inner.titles_bin.switch(&before, &song, names, || {
+        inner.corner_bin.switch(&before, &song, names, || {
+            inner
+                .song_bin
+                .switch(&before, &song, motion::song(m, side), || show_track(inner));
+        });
+    });
+}
+
+fn show_track(inner: &Inner) {
     let a = app();
     if let Some(view) = a.remote_view() {
         show_remote(inner, &view);
@@ -1059,6 +1173,7 @@ fn update_track(inner: &Inner) {
     }
     update_translation(inner);
     inner.lyrics.set_lyrics(a.song_lyrics());
+    update_look(inner);
     inner.info.update(now.as_ref(), a.song_lyrics().as_ref());
     inner.comments.update(now.as_ref());
     update_comments_tab(inner);
@@ -1111,6 +1226,7 @@ fn show_remote(inner: &Inner, view: &RemoteView) {
     inner.comments.update(None);
     update_comments_tab(inner);
     inner.lyrics.set_remote(Some(&view.service));
+    update_look(inner);
     inner.queue.set_remote(Some(&view.service));
     let key = format!("remote {} {:?}", view.service, view.link);
     set_more(inner, key, || Some(actions::remote_menu(view)));
@@ -1156,6 +1272,13 @@ fn open_name(inner: &Inner, key: &str) {
 fn translatable() -> bool {
     let a = app();
     !a.is_remote() && names::has_translation(a.song_lyrics().as_ref().and_then(|l| l.doc.as_ref()))
+}
+
+/// Lyrics Look: shown while the lyrics do, in their pane or across the view.
+fn update_look(inner: &Inner) {
+    let pane = panel_clamp_of(&inner.panel).is_some_and(|pane| pane.get_visible());
+    let lyrics = pane && inner.tab.get() == Tab::Lyrics && inner.lyrics.shows_lines();
+    inner.look.show(lyrics, inner.view_size.get().0);
 }
 
 /// Show Translations: shown while the lyrics have a translation, pressed
@@ -1216,7 +1339,7 @@ fn frame_time(widget: &impl IsA<gtk::Widget>) -> i64 {
 /// frame clock: each frame only redraws it at its new angle. Paused, it
 /// stays where it is.
 fn update_spin(inner: &Rc<Inner>) {
-    let turning = vinyl::turns(vinyl_shown(), app().is_playing(), style::animations_enabled());
+    let turning = vinyl::turns(vinyl_shown(), app().is_playing(), style::movement().travels());
     let now = frame_time(&inner.art);
     let mut spin = inner.spin.get();
     spin.set_turning(turning, now);
@@ -1354,7 +1477,8 @@ fn update_favorite(inner: &Inner) {
 fn show_favorite(inner: &Inner, favorite: bool) {
     inner.favorite.set(favorite);
     if let Some(g) = glyph::of(&inner.heart) {
-        g.set_name_glyph(if favorite { "heart-filled" } else { "heart" });
+        let track = app().now.borrow().as_ref().map(|n| n.track.clone());
+        crate::ui::rows::change_heart(&g, favorite, track.as_ref());
     }
     let label = if favorite {
         tr("Remove from Favourites")
@@ -1370,21 +1494,15 @@ fn update_transport(inner: &Inner) {
     update_art_scale(inner);
 }
 
-/// The artwork rests at 0.88 while paused and springs back to full size
-/// when playing (`dur-3` Spring); with reduced motion it stays at full size.
+/// The artwork rests at 0.88 while paused and is whole while playing; with less
+/// movement it stays at full size.
 fn update_art_scale(inner: &Inner) {
-    let allowed = style::allowed();
-    let target = artwork_scale(app().is_playing(), allowed);
-    let bin = &inner.art_bin;
-    if (bin.scale() - target).abs() < 1e-6 {
-        return;
-    }
-    let from = bin.scale();
-    bin.animate(
-        artwork_plan(allowed),
-        move |b, e| b.set_transform(0.0, from + (target - from) * e),
-        move |b| b.set_transform(0.0, target),
-    );
+    let m = style::movement();
+    let look = Look {
+        scale: motion::artwork_scale(app().is_playing(), m),
+        ..Look::REST
+    };
+    inner.art_bin.send(look, motion::paused(m));
 }
 
 /// The backdrop for Now Playing Backdrop and the theme: the baked artwork
@@ -1507,7 +1625,7 @@ impl Backdrop {
         let (old, new) = (self.pictures[front].clone(), self.pictures[back].clone());
         let has_new = texture.is_some();
         new.set_paintable(texture.as_ref());
-        let duration = motion::backdrop_crossfade_ms(style::allowed());
+        let duration = motion::colours_ms(style::movement());
         let old_start = old.opacity();
         let target = adw::CallbackAnimationTarget::new(glib::clone!(
             #[weak]

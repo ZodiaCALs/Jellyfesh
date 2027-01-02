@@ -3,7 +3,7 @@
 // Subsonic server, whose plugin (API 1.2) makes its own Discover shelves and describes songs.
 
 import { expect, type Page, test } from '@playwright/test';
-import { nav, openAlbum, openApp, signInSubsonic, sourceCard, waitPlaying } from './helpers';
+import { nav, openAlbum, openApp, SHOWN, signInSubsonic, sourceCard, waitPlaying } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -23,7 +23,7 @@ test('opens a source’s Discover page with its shelves, See All and Browse', as
   await nav(page, 'Sources').click();
   await page.getByRole('region', { name: 'Your Sources' }).getByRole('button', { name: /^Subsonic/ }).click();
   await expect(page.getByRole('heading', { name: 'Subsonic', level: 1 })).toBeVisible();
-  await expect(page.getByText('Signed in as demo')).toBeVisible();
+  await expect(page.locator(SHOWN).getByText('Signed in as demo')).toBeVisible();
   // The plugin's own shelves, in its words: rows, then a grid.
   for (const title of ['Recently Added', 'Most Played', 'Recently Played', 'Random Albums']) {
     await expect(page.getByRole('region', { name: title })).toBeVisible();

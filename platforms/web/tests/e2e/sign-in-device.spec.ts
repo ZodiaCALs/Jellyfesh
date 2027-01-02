@@ -10,7 +10,7 @@
 import { join } from 'node:path';
 import { expect, type Page, type Request, test } from '@playwright/test';
 import { PRO_SERVER, proAnswer, TEST_CODE } from '../mock/procodes.mjs';
-import { nav, openApp } from './helpers';
+import { nav, openApp, settled } from './helpers';
 import { audit } from './shapes';
 
 const LIST = 'http://127.0.0.1:4650';
@@ -192,6 +192,7 @@ test('a code entered while the list names a server waits for the sign-in, and sa
   const pro = page.getByRole('dialog', { name: 'Jellyfesh Pro' });
   await expect(pro).toContainText(line);
   const [signIn, code] = [pro.getByRole('button', { name: 'Sign In This Device…' }), pro.getByRole('button', { name: 'Enter Code…' })];
+  await settled(page);
   expect((await signIn.boundingBox())!.y).toBeLessThan((await code.boundingBox())!.y);
   await shoot('needed-pro');
   await signIn.click();

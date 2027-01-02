@@ -5,7 +5,7 @@
   import { useApp } from '../lib/app';
   import type { Saved } from '../lib/core/types';
   import { COMPACT, compactGrid } from '../lib/look';
-  import { CASCADE_ROWS } from '../lib/motion';
+  import { cascade } from '../lib/rows';
   import CompactRow from './CompactRow.svelte';
 
   let {
@@ -44,12 +44,7 @@
   >
     {#each shown as row, index (`${row.plugin}\u001f${row.item.id}\u001f${index}`)}
       <div role="listitem">
-        <CompactRow
-          plugin={row.plugin}
-          item={row.item}
-          enter={index < CASCADE_ROWS ? index : null}
-          onactivate={(origin) => activate(index, origin)}
-        />
+        <CompactRow plugin={row.plugin} item={row.item} onactivate={(origin) => activate(index, origin)} />
       </div>
     {/each}
   </div>

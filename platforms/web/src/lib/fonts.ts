@@ -82,7 +82,7 @@ export function familiesOf(value: string): string[] {
  * `query` (any part of the title, case and accents aside).
  */
 export function fontChoices(
-  presets: { value: string; title: string }[],
+  presets: { value: string; title: string; stack?: string }[],
   device: string[],
   query: string,
   system: string,
@@ -91,7 +91,7 @@ export function fontChoices(
   const out: FontChoice[] = [];
   for (const p of presets) {
     const face = p.value === 'mono' ? mono : PRESET_FACES[p.value];
-    out.push({ value: p.value, title: p.title, stack: face ? `${face}, ${system}` : system, kind: 'preset' });
+    out.push({ value: p.value, title: p.title, stack: p.stack ?? (face ? `${face}, ${system}` : system), kind: 'preset' });
   }
   const seen = new Set(out.map((c) => c.value.toLowerCase()));
   for (const [name] of COMMON_STACKS) {

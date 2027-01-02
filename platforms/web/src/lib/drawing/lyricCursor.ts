@@ -20,6 +20,8 @@ export interface LyricTimeline {
   word_offsets: number[];
   word_starts: number[];
   word_ends: number[];
+  /** The long notes, which swell while they are sung (v0.2.0, ADR-0059). */
+  word_held: boolean[];
   line_kinds: LineKind[];
   place_starts: number[];
   place_lines: number[];

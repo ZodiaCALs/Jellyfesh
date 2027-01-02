@@ -15,11 +15,12 @@ use crate::logic::format;
 use crate::ui::i18n::{tr, trf};
 use crate::ui::state::app;
 use crate::ui::widgets::buttons::page_pill;
+use crate::ui::widgets::progress::Progress;
 
 pub struct Making {
     pub root: gtk::Box,
     text: gtk::Label,
-    bar: gtk::ProgressBar,
+    bar: Progress,
     primary: gtk::Button,
     cancel: gtk::Button,
     made: gtk::Label,
@@ -61,9 +62,9 @@ impl Making {
             .max_width_chars(44)
             .build();
         text.add_css_class("lyrics-making-text");
-        let bar = gtk::ProgressBar::new();
-        bar.set_width_request(220);
-        bar.set_halign(gtk::Align::Center);
+        let bar = Progress::new();
+        bar.bar.set_width_request(220);
+        bar.bar.set_halign(gtk::Align::Center);
         // Its words come with the offer.
         let primary = page_pill("");
         let cancel = page_pill(&tr("Cancel"));
@@ -75,7 +76,7 @@ impl Making {
         made.add_css_class("lyrics-made-by");
         made.add_css_class("dim-label");
         root.append(&text);
-        root.append(&bar);
+        root.append(&bar.bar);
         root.append(&buttons);
         root.append(&made);
         let offer = std::rc::Rc::new(RefCell::new(Offer::None));
@@ -174,10 +175,10 @@ impl Making {
         self.cancel.set_visible(cancel);
         match bar {
             Some(f) => {
-                self.bar.set_fraction(f);
-                self.bar.set_visible(true);
+                self.bar.set(f);
+                self.bar.bar.set_visible(true);
             }
-            None => self.bar.set_visible(false),
+            None => self.bar.bar.set_visible(false),
         }
         let made = made_with
             .filter(|_| matches!(offer, Offer::None | Offer::Create))

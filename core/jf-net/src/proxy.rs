@@ -106,6 +106,9 @@ pub fn parse_proxy(text: &str, name: &str, password: &str) -> Result<Proxy, Prox
     }
     let with_scheme = if text.contains("://") {
         text.to_owned()
+    } else if authority(text).ends_with(':') {
+        // `http:/127.0.0.1:7890` lacks a slash; it does not name a server called "http".
+        return Err(ProxyAddressError::Scheme);
     } else {
         format!("http://{text}")
     };
@@ -160,9 +163,14 @@ fn decoded(text: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
+/// What stands before the path: `name:password@host:port`.
+fn authority(rest: &str) -> &str {
+    rest.split(['/', '?', '#']).next().unwrap_or(rest)
+}
+
 /// The port in `host:port/…`: `url` drops one that is http's own.
 fn written_port(rest: &str) -> Option<u16> {
-    let authority = rest.split(['/', '?', '#']).next()?;
+    let authority = authority(rest);
     let host = authority.rsplit_once('@').map_or(authority, |(_, host)| host);
     let after = match host.rsplit_once(']') {
         Some((_, after)) => after,
@@ -300,6 +308,18 @@ mod tests {
         for bad in ["http://", "http://:7890", "http://a b:1", "http://proxy:99999"] {
             assert_eq!(parse_proxy(bad, "", ""), Err(ProxyAddressError::Host), "{bad}");
         }
+        // A slash too few, or a port that is not there yet.
+        for bad in [
+            "http:/127.0.0.1:7890",
+            "socks5:/127.0.0.1:1080",
+            "ftp:/wrong",
+            "http:",
+            "127.0.0.1:",
+        ] {
+            assert_eq!(parse_proxy(bad, "", ""), Err(ProxyAddressError::Scheme), "{bad}");
+        }
+        // Without any slash the rest is no port.
+        assert!(parse_proxy("socks5:127.0.0.1:1080", "", "").is_err());
     }
 
     #[test]

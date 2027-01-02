@@ -10,14 +10,19 @@
 //! under the title and its error in a quieter line. The song's heart sits
 //! between the title and play (docs/ui.md, v0.0.10).
 
+use std::cell::RefCell;
+use std::rc::Rc;
+
 use adw::prelude::*;
 use jf_core::Command;
 
 use crate::ui::convert;
 use crate::ui::i18n::{tr, trf};
+use crate::ui::playerbar::change_song;
 use crate::ui::state::{Change, app};
 use crate::ui::widgets::art::Art;
 use crate::ui::widgets::buttons::{self, Circle};
+use crate::ui::widgets::motion::MotionBin;
 use crate::ui::widgets::playpause::PlayPause;
 use crate::ui::widgets::progressline::ProgressLine;
 use crate::ui::window;
@@ -25,7 +30,19 @@ use crate::ui::window;
 /// The capsule's corners (`radius.r-full`, as in the stylesheet): a pill.
 const CAPSULE_RADIUS: f64 = 999.0;
 
-pub fn build() -> gtk::Widget {
+/// The capsule, and its artwork, out of which Now Playing grows.
+pub struct MiniPlayer {
+    pub root: adw::Clamp,
+    pub art: Art,
+}
+
+impl std::fmt::Debug for MiniPlayer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("MiniPlayer").finish_non_exhaustive()
+    }
+}
+
+pub fn build() -> MiniPlayer {
     let art = Art::new(44, 22.0);
     art.set_round(true);
     art.set_size_request(44, 44);
@@ -56,8 +73,9 @@ pub fn build() -> gtk::Widget {
     texts.append(&artist);
     texts.append(&error);
     let open_box = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-    open_box.append(&art);
-    open_box.append(&texts);
+    let (cover_bin, words_bin) = (MotionBin::new(&art), MotionBin::new(&texts));
+    open_box.append(&cover_bin);
+    open_box.append(&words_bin);
     let open = gtk::Button::builder().child(&open_box).hexpand(true).build();
     open.add_css_class("mini-open");
     open.set_tooltip_text(Some(&tr("Open Now Playing")));
@@ -160,6 +178,17 @@ pub fn build() -> gtk::Widget {
             play.update_property(&[gtk::accessible::Property::Label(&label)]);
         }
     };
+    let update = {
+        let show = update;
+        let bins = (cover_bin.downgrade(), words_bin.downgrade());
+        let shown = Rc::new(RefCell::new(String::new()));
+        move || {
+            let (Some(cover), Some(words)) = (bins.0.upgrade(), bins.1.upgrade()) else {
+                return;
+            };
+            change_song(&shown, &cover, &words, &show);
+        }
+    };
     update();
     let a = app();
     let u = update.clone();
@@ -176,5 +205,5 @@ pub fn build() -> gtk::Widget {
         |line, pos, _running| line.set_position(pos, app().duration_us()),
         |line, pos| line.next_change(pos),
     );
-    clamp.upcast()
+    MiniPlayer { root: clamp, art }
 }

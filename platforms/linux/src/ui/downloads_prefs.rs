@@ -207,7 +207,7 @@ pub fn page() -> gtk::Box {
             dialog.set_response_appearance("remove", adw::ResponseAppearance::Destructive);
             dialog.set_close_response("cancel");
             let parent = a.window.borrow().upgrade();
-            if dialog.choose_future(parent.as_ref()).await == "remove" {
+            if crate::ui::popups::ask(&dialog, parent.as_ref()).await == "remove" {
                 a.send(Command::RemoveAllDownloads);
             }
         });

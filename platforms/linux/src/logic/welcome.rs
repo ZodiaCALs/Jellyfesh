@@ -19,6 +19,8 @@ pub fn due(settings: &Settings) -> bool {
 pub enum ProLine {
     /// "Pro features are free in this preview build."
     Preview,
+    /// "Unlock it with an account or a code: Settings › Extensions › Jellyfesh Pro."
+    Account,
     /// "Unlock it with a code: Settings › Extensions › Jellyfesh Pro › Enter Code…"
     Code,
     /// "Buy it in Settings › Extensions › Jellyfesh Pro."
@@ -28,7 +30,7 @@ pub enum ProLine {
 }
 
 /// How Pro is unlocked in this build, from the `Pro` slice: free in a Pro
-/// Preview build; else a code where the build takes codes, and the store
+/// Preview build; else an account or a code where the build takes them, and the store
 /// where it sells Pro (a direct download says the app stores' copies sell it
 /// there instead).
 pub fn pro_lines(pro: &ProSnapshot) -> Vec<ProLine> {
@@ -36,7 +38,9 @@ pub fn pro_lines(pro: &ProSnapshot) -> Vec<ProLine> {
         return vec![ProLine::Preview];
     }
     let mut lines = Vec::new();
-    if pro.codes {
+    if pro.accounts {
+        lines.push(ProLine::Account);
+    } else if pro.codes {
         lines.push(ProLine::Code);
     }
     lines.push(if pro.stores.is_empty() {
@@ -47,14 +51,14 @@ pub fn pro_lines(pro: &ProSnapshot) -> Vec<ProLine> {
     lines
 }
 
-/// The guide's privacy sentence about a Jellyfesh Pro code.
+/// The guide's privacy sentence about Jellyfesh Pro's accounts and codes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CodeCheck {
     /// "A Pro code is checked against a public list on GitHub. The check
     /// sends no code and nothing that identifies you; …"
     List,
-    /// "If you enter a Jellyfesh Pro code, this device signs in with the
-    /// Jellyfesh Pro server, …": builds made with a Pro server (ADR-0043 §8).
+    /// "If you sign in to Jellyfesh Pro or enter a code, the Jellyfesh Pro server
+    /// keeps …": builds made with a Pro server (ADR-0043 §8, ADR-0057).
     Server,
 }
 
@@ -169,6 +173,12 @@ mod tests {
             pro_lines(&pro(false, true, vec![])),
             [ProLine::Code, ProLine::StoreCopies]
         );
+        // With accounts, either of the two.
+        let accounts = ProSnapshot {
+            accounts: true,
+            ..pro(false, true, vec![])
+        };
+        assert_eq!(pro_lines(&accounts), [ProLine::Account, ProLine::StoreCopies]);
         // App Store and Google Play builds sell Pro only in their store.
         assert_eq!(
             pro_lines(&pro(false, false, vec![Store::AppStore])),

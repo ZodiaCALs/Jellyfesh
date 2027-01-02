@@ -15,9 +15,9 @@ test('the welcome guide opens once, then from Settings › About', async ({ page
   await expect(guide.getByText(/^Jellyfesh Web runs in this browser: nothing is installed/)).toBeVisible();
   await expect(guide.getByText(/^Everything but Jellyfesh Pro:/)).toBeVisible();
   await expect(guide.getByText(/^AI Lyrics makes synced lyrics for any song\./)).toBeVisible();
-  await expect(guide.getByText(/^No account, no analytics, no tracking/)).toBeVisible();
+  await expect(guide.getByText(/^No account needed, no analytics, no tracking/)).toBeVisible();
   await expect(guide.getByText(/The check sends no code and nothing that identifies you/)).toBeVisible();
-  await expect(guide.getByText(/signs in with the Jellyfesh Pro server/)).toHaveCount(0);
+  await expect(guide.getByText(/the Jellyfesh Pro server keeps/)).toHaveCount(0);
   await guide.getByRole('button', { name: 'Continue' }).click();
   await expect(guide).toBeHidden();
   const seen = await page.evaluate(() => JSON.parse(localStorage.getItem('jf.settings') ?? '{}').welcome_seen);
@@ -49,10 +49,10 @@ test('in a build made with a Pro server, the guide says the device signs in with
   await page.getByRole('button', { name: 'Welcome Guide…' }).click();
   const guide = page.getByRole('dialog', { name: 'Welcome to Jellyfesh' });
   await expect(guide).toBeVisible();
-  await expect(guide.getByText(/^No account, no analytics, no tracking/)).toBeVisible();
+  await expect(guide.getByText(/^No account needed, no analytics, no tracking/)).toBeVisible();
   await expect(
     guide.getByText(
-      'If you enter a Jellyfesh Pro code, this device signs in with the Jellyfesh Pro server, which keeps its details and your IP address to enforce the code’s device limit. Without a code, nothing is downloaded.',
+      'If you sign in to Jellyfesh Pro or enter a code, the Jellyfesh Pro server keeps this device’s details and your IP address to enforce the device limit. Without either, nothing is sent to it.',
     ),
   ).toBeVisible();
   await expect(guide.getByText(/The check sends no code and nothing that identifies you/)).toHaveCount(0);

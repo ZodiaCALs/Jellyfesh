@@ -119,10 +119,30 @@
   margin-inline-start: -4px;
 }
 
+/* The mark of a choice among a few (the place shown, a tab, an option): a fill of its own under the words of
+ * all of them, so that it can glide to the next one chosen (lib/tracks.ts, `glides`). It is the chosen one's
+ * `::before`, in its box and with its corners: `.marked` in a list of places (`.marks`), `.on` in a track. */
+.marks,
+.segmented,
+.pill-tabs {
+  isolation: isolate;
+}
+.marks .marked::before,
+:is(.segmented, .pill-tabs) > .on::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--jf-accent-soft);
+  transform-origin: 0 0;
+}
+
 /* A place in the top bar (components/TopBar.svelte): a capsule with its icon and name, bare until it is
  * pointed at, and accent-soft while its page shows. The name keeps the room of its heavier form, so
  * choosing a place moves nothing beside it. */
 .place-button {
+  position: relative;
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -153,7 +173,6 @@
   visibility: hidden;
 }
 .place-button[aria-current] {
-  background: var(--jf-accent-soft);
   color: var(--jf-accent-text);
   font-weight: 600;
 }
@@ -200,6 +219,7 @@
 .icon-button {
   --size: 44px;
   --glyph: 24px;
+  position: relative;
   flex: none;
   display: grid;
   place-items: center;
@@ -246,13 +266,28 @@
     var(--jf-elevation-shadow-1);
 }
 .icon-button:is([aria-pressed='true'], [aria-current]) {
-  background: var(--jf-accent-soft);
   color: var(--jf-accent-text);
 }
-.icon-button.on-stage[aria-pressed='true'] {
-  background:
-    linear-gradient(var(--jf-accent-soft), var(--jf-accent-soft)),
-    var(--veil);
+/* The accent-soft circle of one that can be on comes as it turns on. */
+.icon-button[aria-pressed] {
+  isolation: isolate;
+}
+.icon-button[aria-pressed]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--jf-accent-soft);
+  opacity: 0;
+  scale: var(--mv-button);
+  transition:
+    opacity var(--mv-swap),
+    scale var(--mv-swap);
+}
+.icon-button[aria-pressed='true']::before {
+  opacity: 1;
+  scale: 1;
 }
 /* The heart of a row, the player bar and the capsule only fills: a list's would be a column of circles. */
 .icon-button.in-row.heart {
@@ -357,8 +392,11 @@
 }
 .segmented > .on,
 .pill-tabs > .on {
-  background: var(--jf-cloud);
   color: var(--jf-ink-90);
+}
+.segmented > .on::before,
+.pill-tabs > .on::before {
+  background: var(--jf-cloud);
   box-shadow: var(--jf-elevation-shadow-1);
 }
 /* An option that is a radio: the native one (the arrow keys move), invisible over the whole option. */
@@ -433,27 +471,19 @@
   rotate: 45deg;
 }
 
-/* How far something is. */
-progress.progress {
-  display: block;
-  width: 100%;
+/* How far something is (components/ProgressBar.svelte). */
+.progress {
   height: 4px;
-  appearance: none;
   overflow: hidden;
-  border: 0;
   border-radius: var(--jf-radius-r-full);
   background: var(--jf-fill-press);
 }
-progress.progress::-webkit-progress-bar {
-  background: transparent;
-}
-progress.progress::-webkit-progress-value {
-  border-radius: var(--jf-radius-r-full);
+.progress > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
   background: var(--jf-accent);
-}
-progress.progress::-moz-progress-bar {
-  border-radius: var(--jf-radius-r-full);
-  background: var(--jf-accent);
+  transition: translate var(--mv-value);
 }
 
 /* A choice from a list (components/Select.svelte, FontPicker): a capsule like the chips beside it, with
@@ -520,6 +550,28 @@ progress.progress::-moz-progress-bar {
     box-shadow:
       inset 0 0 0 1px var(--jf-line-soft),
       var(--jf-elevation-shadow-3);
+    /* It comes and goes as the menus do (app.css .popup). */
+    opacity: 0;
+    scale: var(--mv-popup-to);
+    transform-origin: 50% 0;
+    transition:
+      opacity var(--mv-popup-out),
+      scale var(--mv-popup-out),
+      overlay var(--mv-popup-out) allow-discrete,
+      display var(--mv-popup-out) allow-discrete;
+  }
+  .select > select:open::picker(select) {
+    opacity: 1;
+    scale: 1;
+    transition:
+      opacity var(--mv-popup-fade),
+      scale var(--mv-popup-in);
+  }
+  @starting-style {
+    .select > select:open::picker(select) {
+      opacity: 0;
+      scale: var(--mv-popup-from);
+    }
   }
   .select option {
     display: flex;
@@ -564,6 +616,24 @@ progress.progress::-moz-progress-bar {
 }
 .text-field::placeholder {
   color: var(--jf-ink-50);
+}
+
+/* A field under its name, with a line on what goes in it. */
+.labelled {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.labelled > label {
+  font-size: calc(14px * var(--jf-text-scale, 1));
+  font-weight: 600;
+}
+.labelled > .help {
+  margin: 0;
+  color: var(--jf-ink-70);
+  font-size: calc(12px * var(--jf-text-scale, 1));
+  line-height: 1.4;
 }
 
 /* Where one searches (components/SearchField.svelte): a capsule with a magnifying glass at its start and
@@ -643,7 +713,8 @@ progress.progress::-moz-progress-bar {
   }
   .place-button:hover:not([aria-current]),
   .icon-button:hover:not(:disabled, [aria-pressed='true'], [aria-current], .on),
-  .segmented > :hover:not(:has(:disabled)),
+  .segmented > label:hover:not(:has(:disabled)),
+  .segmented > button:hover:not(:disabled),
   .pill-tabs > :hover {
     color: var(--jf-ink-90);
   }
@@ -654,7 +725,7 @@ progress.progress::-moz-progress-bar {
   color: var(--jf-ink-90);
 }
 
-/* Pressed: buttons sink a little (dur-0); reduced motion: they stay. */
+/* Pressed: a button sinks, and springs back when it is let go (src/lib/motion.ts). */
 .pill,
 .chip,
 .place-button,
@@ -666,21 +737,17 @@ progress.progress::-moz-progress-bar {
 .switch,
 .switch::before,
 .select > :is(select, button) {
+  --press: var(--mv-press-up);
   transition:
-    scale var(--jf-motion-dur-0) var(--jf-motion-ease-fluid),
+    scale var(--press),
+    translate var(--mv-swap),
     background-color var(--jf-motion-dur-1) var(--jf-motion-ease-fluid),
     color var(--jf-motion-dur-1) var(--jf-motion-ease-fluid),
-    box-shadow var(--jf-motion-dur-1) var(--jf-motion-ease-fluid),
-    translate var(--jf-motion-dur-1) var(--jf-motion-ease-fluid);
+    box-shadow var(--jf-motion-dur-1) var(--jf-motion-ease-fluid);
 }
-:is(.pill, .chip, .place-button, .back-button):active:not(:disabled) {
-  scale: 0.96;
-}
-:is(.icon-button, .play-button):active:not(:disabled) {
-  scale: 0.92;
-}
-:root[data-motion='reduced'] :is(.pill, .chip, .place-button, .back-button, .icon-button, .play-button):active {
-  scale: none;
+:is(.pill, .chip, .place-button, .back-button, .icon-button, .play-button):active:not(:disabled) {
+  --press: var(--mv-press-down);
+  scale: var(--mv-press);
 }
 
 /* What cannot be used now, and where the keyboard is. */
@@ -692,8 +759,10 @@ progress.progress::-moz-progress-bar {
   outline: none;
   box-shadow: var(--jf-elevation-focus);
 }
-/* Inside a track, the ring lies on the option: the track would cut one around it. */
-:is(.segmented, .pill-tabs) > :is(:focus-visible, :has(:focus-visible)) {
+/* Inside a track, the ring lies on the option: the track would cut one around it. (`:has` names what it asks: asked
+ * of every element, the whole page would be styled again with each row of a list that scrolls.) */
+:is(.segmented, .pill-tabs) > :focus-visible,
+.segmented > label:has(:focus-visible) {
   outline: none;
   box-shadow: inset 0 0 0 2px var(--jf-accent-text);
 }
@@ -703,9 +772,15 @@ progress.progress::-moz-progress-bar {
 @media (forced-colors: active) {
   .switch,
   .checkbox,
-  progress.progress,
   .select > select {
     appearance: auto;
+  }
+  .progress {
+    outline: 1px solid CanvasText;
+  }
+  .progress > span {
+    forced-color-adjust: none;
+    background: Highlight;
   }
   .switch::before,
   .checkbox::before {

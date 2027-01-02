@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import { type BrowserContextOptions, expect, type Locator, test } from '@playwright/test';
 import { png, taggedWav } from '../mock/media.mjs';
 import { TEST_CODE } from '../mock/procodes.mjs';
-import { NEWCOMER, nav, openAlbum, openApp, openSourcesSettings, PASSWORD, snapshot, sourceCard, SUBSONIC, USER, waitPlaying } from './helpers';
+import { NEWCOMER, PASSWORD, SHOWN, SUBSONIC, USER, nav, openAlbum, openApp, openSourcesSettings, snapshot, sourceCard, waitPlaying } from './helpers';
 import { audit } from './shapes';
 
 const LIST = 'http://127.0.0.1:4650';
@@ -80,7 +80,7 @@ for (const [form, options] of Object.entries(FORMS)) {
     /** Goes to a place as either layout's navigation does. */
     async function go(place: string) {
       await page.evaluate((place) => (globalThis as any).jellyfesh.nav.switchTab(place), place);
-      await expect(page.locator('.route')).toBeVisible();
+      await expect(page.locator(SHOWN)).toBeVisible();
     }
 
     async function openSettings(section: string): Promise<void> {
@@ -388,12 +388,18 @@ for (const [form, options] of Object.entries(FORMS)) {
       await look('clear-queue');
       await sheet('Clear the Queue?').getByRole('button', { name: 'Cancel' }).click();
       await lookAtMenu('stage-menu', stage.getByRole('button', { name: 'More', exact: true }));
-      // Vinyl, and a song without lyrics.
+      // Vinyl, and a song without lyrics. (On a phone the artwork, and with it Vinyl, shows while no pane is open: an
+      // open one's own button closes it.)
+      const artworkFrom = async (pane: string) => {
+        if (form === 'phone') await views.getByRole('button', { name: pane, exact: true }).click();
+      };
+      await artworkFrom('Queue');
       await stage.getByRole('button', { name: 'Vinyl' }).click();
       await page.evaluate(() => (globalThis as any).jellyfesh.player.next());
       await expect.poll(async () => (await snapshot(page)).title).toBe('Rope and Mast');
       await views.getByRole('button', { name: 'Lyrics', exact: true }).click();
       await look('stage-vinyl');
+      await artworkFrom('Lyrics');
       await stage.getByRole('button', { name: 'Vinyl' }).click();
       await stage.getByRole('button', { name: 'Back to Library' }).click();
       await expect(stage).toBeHidden();

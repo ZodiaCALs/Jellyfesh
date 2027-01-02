@@ -164,7 +164,7 @@ impl Scheduler {
 
 /// Refreshes on the next main-loop turn (map and unmap happen mid-layout).
 pub fn refresh_soon() {
-    glib::idle_add_local_once(|| {
+    crate::ui::state::soon(|| {
         if let Some(app) = try_app() {
             app.scheduler.refresh();
         }

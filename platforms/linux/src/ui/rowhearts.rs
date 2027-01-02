@@ -5,6 +5,7 @@
 
 use std::cell::RefCell;
 use std::collections::HashSet;
+use std::time::{Duration, Instant};
 
 use jf_core::TrackRef;
 
@@ -17,6 +18,24 @@ thread_local! {
     /// The songs the core last called favourites: a list filled again (its
     /// next page, another source's answer) shows their hearts from the start.
     static FAVOURITES: RefCell<HashSet<TrackRef>> = RefCell::new(HashSet::new());
+    /// The song whose heart was asked to change last, and when.
+    static CLICKED: RefCell<Option<(TrackRef, Instant)>> = const { RefCell::new(None) };
+}
+
+/// A song's heart was clicked (or its menu, or the key): the core is asked.
+pub fn clicked(track: &TrackRef) {
+    CLICKED.with(|c| *c.borrow_mut() = Some((track.clone(), Instant::now())));
+}
+
+/// Whether a song's heart is the one clicked just now: it springs as it changes,
+/// wherever it shows. One that is only found out changes at once.
+pub fn just_clicked(track: Option<&TrackRef>) -> bool {
+    const JUST: Duration = Duration::from_secs(2);
+    CLICKED.with(|c| {
+        c.borrow()
+            .as_ref()
+            .is_some_and(|(clicked, when)| Some(clicked) == track && when.elapsed() < JUST)
+    })
 }
 
 /// Whether the core last called a song a favourite.
@@ -111,6 +130,12 @@ mod tests {
         answered(&item, &track, false);
         assert!(!shown() && !known(Some(&track)));
         assert_eq!(drawn.get(), 2);
+
+        // Only the one clicked springs.
+        assert!(!just_clicked(Some(&track)));
+        clicked(&track);
+        assert!(just_clicked(Some(&track)) && !just_clicked(Some(&TrackRef::Library(8))));
+        assert!(!just_clicked(None));
 
         // An answer about the song the item had before leaves it alone.
         answered(&item, &TrackRef::Library(8), true);

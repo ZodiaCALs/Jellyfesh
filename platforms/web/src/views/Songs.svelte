@@ -2,10 +2,10 @@
   // Songs: Play and Shuffle, the sort menu, then every song (docs/ui.md). Playing a row plays
   // the whole list in this order from that song.
   import Icon from '../components/Icon.svelte';
-  import ItemList from '../components/ItemList.svelte';
   import LibraryState from '../components/LibraryState.svelte';
   import RefreshButton from '../components/RefreshButton.svelte';
   import SortMenu from '../components/SortMenu.svelte';
+  import TrackRows from '../components/TrackRows.svelte';
   import { useApp } from '../lib/app';
   import type { Item, TrackSort } from '../lib/core/types';
   import { t } from '../lib/i18n/index.svelte';
@@ -14,17 +14,18 @@
   import { remember, remembered } from '../lib/state/prefs';
 
   const app = useApp();
-  const PAGE = 200;
   let sort = $state<TrackSort>(remembered('songs.sort', 'artist'));
   let descending = $state(remembered('songs.descending', false));
-  let count = $state(PAGE);
   $effect(() => {
     remember('songs.sort', sort);
     remember('songs.descending', descending);
   });
-  const pages = new Pages((offset, limit) => app.library.songs(sort, descending, offset, limit));
-  const items = $derived(pages.first(count, `${app.library.revision} ${sort} ${descending}`));
   const total = $derived(app.library.stats.tracks);
+  const items = $derived.by(() => {
+    void app.library.revision;
+    const [by, down] = [sort, descending];
+    return new Pages(total, (offset, limit) => app.library.songs(by, down, offset, limit));
+  });
 
   /** Shuffle starts on a random song (the core picks it). */
   function playAll(from: Item | null, shuffle: boolean) {
@@ -57,7 +58,7 @@
   </header>
   <LibraryState title={t('No Songs Yet')} text={t('Add a music folder to see your songs here.')} />
   {#if total > 0}
-    <ItemList plugin={LIBRARY} {items} hasMore={count < total} onmore={() => (count += PAGE)} onplay={(item) => playAll(item, false)} />
+    <TrackRows plugin={LIBRARY} {items} onactivate={(item) => playAll(item, false)} />
   {/if}
 </section>
 

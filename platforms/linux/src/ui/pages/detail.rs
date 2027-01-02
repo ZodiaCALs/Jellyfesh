@@ -14,21 +14,53 @@ use jf_core::{Collection, Track, TrackQuery, TrackSort};
 
 use crate::logic::format::{self, Length};
 use crate::logic::library;
+use crate::logic::motion;
 use crate::ui::convert;
 use crate::ui::fresh::Fresh;
 use crate::ui::i18n::{tr, trf, trn};
 use crate::ui::models::{Item, ItemData, Kind};
 use crate::ui::pages::{column_scroller, frame, heading, scroller};
+use crate::ui::rowmoves;
 use crate::ui::rows::{Card, ListRow, RowStyle, from_the_start, row_factory};
 use crate::ui::state::{Change, app, spawn};
 use crate::ui::thumbs::ArtKey;
 use crate::ui::widgets::art::Art;
 use crate::ui::widgets::buttons::{self, Circle, pill};
 use crate::ui::widgets::maxwidth::MaxWidth;
+use crate::ui::widgets::motion::MotionBin;
 use crate::ui::{actions, window};
 
 /// The artwork's side on album, artist and playlist pages (desktop).
 const HERO_ART: i32 = 240;
+
+/// The class of a header's parts that rise.
+const RISES: &str = "rises";
+
+/// Lets the title and the buttons of a page rise one after another, as its cover
+/// grows into its own.
+pub fn rise(page: &gtk::Widget) {
+    fn parts(widget: &gtk::Widget, found: &mut Vec<MotionBin>) {
+        if let Some(bin) = widget.downcast_ref::<MotionBin>()
+            && bin.has_css_class(RISES)
+        {
+            found.push(bin.clone());
+            return;
+        }
+        let mut child = widget.first_child();
+        while let Some(c) = child {
+            // The header only, not down into the songs.
+            if !c.is::<gtk::ListBox>() && !c.is::<gtk::ListView>() {
+                parts(&c, found);
+            }
+            child = c.next_sibling();
+        }
+    }
+    let mut found = Vec::new();
+    parts(page, &mut found);
+    for (index, bin) in found.iter().enumerate() {
+        bin.come(motion::part(index));
+    }
+}
 
 /// The header shared by album, artist and playlist pages.
 pub struct Header {
@@ -89,11 +121,19 @@ impl Header {
         buttons.append(&play);
         buttons.append(&shuffle);
         buttons.append(&more);
-        texts.append(&kind_label);
-        texts.append(&title);
-        texts.append(&subtitle);
-        texts.append(&meta);
-        texts.append(&buttons);
+        // The title, what is under it and the buttons rise one after another where
+        // the cover grows into the page's ([`rise`]).
+        let names = gtk::Box::new(gtk::Orientation::Vertical, 6);
+        names.append(&kind_label);
+        names.append(&title);
+        let lines = gtk::Box::new(gtk::Orientation::Vertical, 6);
+        lines.append(&subtitle);
+        lines.append(&meta);
+        for part in [&names, &lines, &buttons] {
+            let bin = MotionBin::new(part);
+            bin.add_css_class(RISES);
+            texts.append(&bin);
+        }
         root.append(&texts);
         let header = Header {
             root,
@@ -190,8 +230,13 @@ impl SongList {
         SongList { view, songs }
     }
 
-    /// Shows `rows`: a song that is there already keeps its row as it is.
+    /// Shows `rows`: a song that is there already keeps its row as it is, and where
+    /// others come or go between them they make room.
     pub fn fill(&self, rows: &[ItemData]) {
+        rowmoves::rearrange(&self.view, || self.put(rows));
+    }
+
+    fn put(&self, rows: &[ItemData]) {
         let before = self.songs.n_items();
         for (position, data) in (0..before).zip(rows) {
             if let Some(item) = self.songs.item(position).and_downcast::<Item>() {
@@ -213,8 +258,13 @@ impl SongList {
 
 /// Makes a track box's rows show `rows`. A row that shows its item already stays
 /// as it is, and one that shows another is filled again: making a row costs
-/// far more, and the focus and the scroll position stay.
+/// far more, and the focus and the scroll position stay. What they show goes to its
+/// new place from where it was.
 pub fn fill_track_box(list: &gtk::ListBox, style: RowStyle, rows: &[ItemData]) {
+    rowmoves::rearrange(list, || put_in_track_box(list, style, rows));
+}
+
+fn put_in_track_box(list: &gtk::ListBox, style: RowStyle, rows: &[ItemData]) {
     let mut next = list.first_child();
     for data in rows {
         let old = next.take();

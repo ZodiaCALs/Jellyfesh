@@ -50,12 +50,12 @@ test('a theme is tried on the whole page; Undo and leaving bring the saved one b
   expect(await appearance()).toBe(other.toLowerCase());
   expect(await saved()).toBe('system');
   // Several changes make one trial.
-  await page.getByRole('radiogroup', { name: 'Lyrics Size' }).getByRole('radio', { name: 'Large' }).check();
+  await page.getByRole('slider', { name: 'Lyrics Size' }).fill('120');
   expect(await page.evaluate(() => (globalThis as any).jellyfesh.trial.snapshot.changes)).toEqual(['Theme', 'LyricsSize']);
   await bar().getByRole('button', { name: 'Undo' }).click();
   await expect(bar()).toBeHidden();
   expect(await appearance()).toBe(before);
-  await expect(page.getByRole('radiogroup', { name: 'Lyrics Size' }).getByRole('radio', { name: 'Medium' })).toBeChecked();
+  await expect(page.getByRole('slider', { name: 'Lyrics Size' })).toHaveValue('100');
 
   // Leaving the section undoes what was not kept.
   await page.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', { name: other }).check();

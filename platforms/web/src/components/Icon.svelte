@@ -56,6 +56,13 @@
     'mini-player': 'M3.5 5.5h17v13h-17zM12 11.5h6v4.5h-6z',
     // The device a remote source plays on: a screen and a speaker.
     devices: 'M3.5 5.5h11v8.5h-11zM6.5 18h5M9 14v4M16.5 8h4v10.5h-4zM18.5 15.5h.01',
+    // The devices of an account: a laptop, a screen on its foot, a phone.
+    laptop: 'M5.5 5.5h13v9.5h-13zM3.5 18.5h17',
+    desktop: 'M4 4.5h16V16H4zM12 16v3.5M8.5 19.5h7',
+    phone: 'M8 3.5h8a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1zM11 17.5h2',
+    // Show Password, and Hide Password.
+    eye: 'M3.5 12s3.2-6 8.5-6 8.5 6 8.5 6-3.2 6-8.5 6-8.5-6-8.5-6zM12 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z',
+    'eye-off': 'M3.5 12s3.2-6 8.5-6 8.5 6 8.5 6-3.2 6-8.5 6-8.5-6-8.5-6zM12 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM5 19 19 5',
     // Open in {Service}: out of the box, to another place.
     external: 'M13.5 4.5h6v6M19.5 4.5 11 13M17.5 13.5v5a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1h5',
     // Radio: a point sending waves both ways.

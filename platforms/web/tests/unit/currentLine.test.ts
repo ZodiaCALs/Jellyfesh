@@ -240,6 +240,7 @@ describe('the one-line views', () => {
       word_offsets: [],
       word_starts: [],
       word_ends: [],
+      word_held: [],
       line_kinds: [],
       place_starts: [],
       place_lines: [],

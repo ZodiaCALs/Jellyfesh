@@ -7,11 +7,12 @@
 //! the current one in full, with the space after it, and the current word up
 //! to its progress. The result is one span per visual line, so the widget
 //! draws the line at most once per visual line with a clip. With Gradual
-//! Change on the current word has a soft edge ([`soft_spans`]).
+//! Change on the current word has a soft edge ([`soft_spans`]). Which word that is
+//! and what else it does is `logic::words`' to say.
 
 use std::ops::Range;
 
-use jf_core::{Cursor, Line};
+use jf_core::Line;
 
 /// The display text of a lyric line and the byte range of each word in it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -204,15 +205,6 @@ fn merge_by_line(spans: Vec<Span>) -> Vec<Span> {
     out
 }
 
-/// True while the current word of `line` is being swept, so the view must
-/// draw every frame; otherwise it can sleep until the timeline's next change.
-pub fn is_sweeping(line: &Line, cursor: &Cursor) -> bool {
-    let Some(word) = cursor.word.and_then(|w| line.words.get(w)) else {
-        return false;
-    };
-    word.end_ms > word.start_ms && cursor.word_progress < 1.0
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -353,20 +345,5 @@ mod tests {
         assert_eq!(before, vec![span(0, 50.0, 100.0)]);
         // 20 to 30 along the word, from its right end.
         assert_eq!((soft[0].sung, soft[0].unsung), (30.0, 20.0));
-    }
-
-    #[test]
-    fn sweeping_needs_a_timed_unfinished_word() {
-        let l = line(vec![word("a", 0, 100, false), word("b", 100, 100, false)]);
-        let at = |word: Option<usize>, p: f32| Cursor {
-            line: Some(0),
-            word,
-            word_progress: p,
-        };
-        assert!(is_sweeping(&l, &at(Some(0), 0.5)));
-        assert!(!is_sweeping(&l, &at(Some(0), 1.0)));
-        assert!(!is_sweeping(&l, &at(Some(1), 0.0)), "zero-length word");
-        assert!(!is_sweeping(&l, &at(None, 0.0)));
-        assert!(!is_sweeping(&l, &at(Some(9), 0.0)));
     }
 }

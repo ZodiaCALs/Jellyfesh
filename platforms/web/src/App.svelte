@@ -9,6 +9,7 @@
   // (v0.0.10): the panel and the top bar are floating Mist glass, the player and the phone tabs are
   // Veil capsules floating over the content, which fades out just above them.
   import { MediaQuery } from 'svelte/reactivity';
+  import AccountSheet from './components/AccountSheet.svelte';
   import ConfirmSheet from './components/ConfirmSheet.svelte';
   import DownloadSheet from './components/DownloadSheet.svelte';
   import GatheringNotice from './components/GatheringNotice.svelte';
@@ -25,18 +26,22 @@
   import SignInDeviceSheet from './components/SignInDeviceSheet.svelte';
   import SortSheet from './components/SortSheet.svelte';
   import WelcomeSheet from './components/WelcomeSheet.svelte';
+  import YourAccountSheet from './components/YourAccountSheet.svelte';
   import Icon from './components/Icon.svelte';
   import Capsule from './components/Capsule.svelte';
   import PlayerBar from './components/PlayerBar.svelte';
   import Sidebar from './components/Sidebar.svelte';
   import TopBar from './components/TopBar.svelte';
+  import { anew } from './lib/anew.svelte';
   import { type App as AppState, provideApp } from './lib/app';
   import { t } from './lib/i18n/index.svelte';
   import { repeats, runCommand } from './lib/commands';
   import type { ShortcutCommand } from './lib/core/types';
   import { followLayout, MAC, pressedKey } from './lib/keys';
   import { bottomPlayer } from './lib/look';
-  import { hasSearch, libraryPlaces, phoneTabs, placesAt } from './lib/places';
+  import { come, comes, facing, glidesTo, leaving, notePress, type Place, placeOf, plan, pop, setAside } from './lib/motion';
+  import { hasSearch, libraryPlaces, phoneTabs, placeGroups, placesAt, SETTINGS } from './lib/places';
+  import { placeLists } from './lib/near.svelte';
   import { LIBRARY_PLACES, type Tab } from './lib/state/nav.svelte';
   import { opening } from './lib/state/opening.svelte';
   import { openSheets } from './lib/state/openSheets.svelte';
@@ -44,7 +49,7 @@
   import { sheets } from './lib/state/sheets.svelte';
   import { toast, toasts } from './lib/state/toast.svelte';
   import { welcome } from './lib/state/welcome.svelte';
-  import { chosenInView } from './lib/tracks';
+  import { chosenInView, glides } from './lib/tracks';
   import NowPlaying from './nowplaying/NowPlaying.svelte';
   import Albums from './views/Albums.svelte';
   import Artists from './views/Artists.svelte';
@@ -90,15 +95,71 @@
   let fileInput: HTMLInputElement | undefined = $state();
   let content: HTMLElement | undefined = $state();
 
+  // The page that shows, and Now Playing: each comes anew every time.
+  const visit = anew(() => nav.route);
+  const stage = anew(() => nav.nowPlaying);
+
   // Each page keeps where it was scrolled to: a page opened anew starts at its top, and going
   // back finds the one below where it was left (the content column is the one scroller).
   const offsets = new WeakMap<object, number>();
   let shown: object | null = null;
+  /** Where the page that goes was scrolled to, and where it lay in the column. */
+  let leftAt = 0;
+  let lay: Place | undefined;
   $effect.pre(() => {
     const route = nav.route;
-    if (shown && content) offsets.set(shown, content.scrollTop);
+    if (shown && content) {
+      leftAt = content.scrollTop;
+      offsets.set(shown, leftAt);
+      const page = content.querySelector<HTMLElement>(':scope > .route:not([inert])');
+      lay = page ? placeOf(page) : undefined;
+    }
     shown = route;
   });
+
+  // Which way a page comes from (docs/ui.md, "Movement"): the places in the order they are listed in, and the
+  // library's as the sections of the phones' Library tab.
+  $effect.pre(() => {
+    nav.order = [...placeGroups(app.look.value).flat(), SETTINGS].map((place) => place.id);
+    nav.tabbed = !beside.current;
+  });
+  $effect(() => {
+    nav.opened();
+    there = false;
+  });
+
+  /** A page on its way out: it stays where it was drawn, whatever the next one's place is. */
+  function goes(page: HTMLElement) {
+    const transition = leaving(page, plan().gone);
+    if (transition.duration) setAside(page, content ?? null, lay);
+    return transition;
+  }
+  /** The player is there already: as the app opens, and as Now Playing goes from over it. */
+  let there = true;
+  $effect.pre(() => {
+    if (nav.nowPlaying) there = true;
+  });
+  /** How far the player is from the window's lower edge, where it comes from and goes to. */
+  const under = (element: Element) => innerHeight - element.getBoundingClientRect().top;
+  /** The player comes as the first song starts... */
+  function arrives(element: Element) {
+    const { comes: how, edge } = plan().player;
+    if (!there && how) come(element, edge ? { ...how, y: under(element) } : how);
+    there = false;
+  }
+  /** ...and goes as the queue ends, or under Now Playing. */
+  function departs(element: Element) {
+    const { goes: how, edge } = plan().player;
+    if (nav.nowPlaying) return leaving(element, plan().gone);
+    return leaving(element, how && edge ? { ...how, y: under(element) } : how);
+  }
+
+  /** A tick that a press gives grows in. */
+  function ticked(event: Event) {
+    const box = event.target;
+    if (box instanceof HTMLInputElement && box.matches('.checkbox') && box.checked) pop(box, true, '::before');
+  }
+
   // The aurora drifts while music plays (app.css).
   $effect(() => {
     document.documentElement.toggleAttribute('data-playing', player.playing);
@@ -109,6 +170,10 @@
     if (!element) return;
     const top = offsets.get(route) ?? 0;
     element.scrollTop = top;
+    if (top > 0) placeLists();
+    for (const page of element.querySelectorAll<HTMLElement>(':scope > .route[inert]')) {
+      page.style.marginTop = `${element.scrollTop - leftAt}px`;
+    }
     // A page that loads its rows after the first paint is not tall enough yet: try once more.
     if (top > 0) requestAnimationFrame(() => (element.scrollTop = top));
   });
@@ -160,6 +225,7 @@
     }
     searching = false;
     if (searchInBar) void topBar?.focusSearch();
+    else if (nav.route.view === 'search') content?.querySelector<HTMLInputElement>('.search-field input')?.focus();
     else nav.switchTab('search');
   });
 
@@ -204,6 +270,8 @@
 
 <svelte:window
   onkeydown={key}
+  onclickcapture={notePress}
+  onchange={ticked}
   onbeforeinstallprompt={(event) => {
     event.preventDefault();
     installEvent = event as unknown as Event & { prompt(): Promise<void> };
@@ -250,9 +318,18 @@
     {#if nav.stack.length > 1}
       <button class="back-button" onclick={() => nav.back()}><Icon name="back" size={18} />{t('Back')}</button>
     {/if}
-    {#key nav.route}
+    {#if !beside.current && LIBRARY_PLACES.includes(nav.route.view as Tab)}
+      <nav class="pill-tabs library-tabs" aria-label={t('Library')} use:chosenInView={nav.route.view} use:glides={nav.route.view}>
+        {#each libraryPlaces(app.look.value) as { id, label } (id)}
+          <button class:on={nav.route.view === id} aria-current={nav.route.view === id ? 'page' : undefined} onclick={() => nav.switchTab(id)}
+            >{t(label)}</button
+          >
+        {/each}
+      </nav>
+    {/if}
+    {#key visit.shown}
       {@const route = nav.route}
-      <div class="route" class:fade={nav.motion === 'back'} class:grown={nav.motion === 'grown'}>
+      <div class="route" out:goes>
         {#if route.view === 'browse'}
           <Browse plugin={route.plugin} item={route.item} songsListed={route.songsListed ?? true} />
         {:else if route.view === 'source'}
@@ -261,16 +338,16 @@
           <SourceRoot plugin={route.plugin} />
         {:else if route.view === 'playlist'}
           <PlaylistPage id={route.id} />
-        {:else if LIBRARY_PLACES.includes(route.view as Tab)}
-          <nav class="pill-tabs library-tabs" aria-label={t('Library')} use:chosenInView={route.view}>
-            {#each libraryPlaces(app.look.value) as { id, label } (id)}
-              <button class:on={route.view === id} aria-current={route.view === id ? 'page' : undefined} onclick={() => nav.switchTab(id)}
-                >{t(label)}</button
-              >
-            {/each}
-          </nav>
-          {#if route.view === 'albums'}<Albums />{:else if route.view === 'artists'}<Artists />{:else if route.view === 'songs'}<Songs
-            />{:else if route.view === 'playlists'}<Playlists />{:else}<Favourites />{/if}
+        {:else if route.view === 'albums'}
+          <Albums />
+        {:else if route.view === 'artists'}
+          <Artists />
+        {:else if route.view === 'songs'}
+          <Songs />
+        {:else if route.view === 'playlists'}
+          <Playlists />
+        {:else if route.view === 'favourites'}
+          <Favourites />
         {:else if route.view === 'foryou'}
           <ForYouView />
         {:else if route.view === 'search'}
@@ -298,21 +375,23 @@
 
   <div class="dock">
     {#if player.problem && !nav.nowPlaying}
-      <p class="banner" role="alert">
+      <p class="banner" role="alert" use:comes={facing(plan().notice.comes, -1)} out:leaving={facing(plan().notice.goes, -1)}>
         <Icon name="alert" size={18} /><span>{player.problem}</span>
         <button class="icon-button in-row" aria-label={t('Close')} onclick={() => (player.problem = null)}><Icon name="close" /></button>
       </p>
     {/if}
-    <!-- Covered by Now Playing: not drawn at all, so its clock does not run. -->
-    {#if !nav.nowPlaying}
-      {#if bottom === 'bar'}<PlayerBar />{:else}<Capsule floating={bottom === 'floating'} />{/if}
+    <!-- Covered by Now Playing: not drawn at all, so its clock does not run. It goes as that comes. -->
+    {#if player.current && !nav.nowPlaying}
+      <div class="player" use:arrives out:departs>
+        {#if bottom === 'bar'}<PlayerBar />{:else}<Capsule floating={bottom === 'floating'} />{/if}
+      </div>
     {/if}
   </div>
 
-  <nav class="tabs glass-veil" aria-label={t('Library sections')}>
+  <nav class="tabs glass-veil marks" aria-label={t('Library sections')} use:glides={nav.place}>
     {#each phoneTabs(app.look.value) as { id, label, icon } (id)}
-      <button class:on={onTab(id)} aria-current={onTab(id) ? 'page' : undefined} onclick={() => goTab(id)}>
-        <span class="tab-pill"><Icon name={icon} /></span><span>{t(label)}</span>
+      <button aria-current={onTab(id) ? 'page' : undefined} onclick={() => goTab(id)}>
+        <span class="tab-pill" class:marked={onTab(id)}><Icon name={icon} /></span><span>{t(label)}</span>
       </button>
     {/each}
   </nav>
@@ -331,6 +410,13 @@
 {/if}
 {#if app.pro.signInSheet && app.pro.snapshot.sign_in}
   <SignInDeviceSheet offer={app.pro.snapshot.sign_in} onclose={() => app.pro.closeSignIn()} />
+{/if}
+
+{#if app.pro.accountSheet}
+  <AccountSheet onclose={() => (app.pro.accountSheet = false)} />
+{/if}
+{#if app.pro.yourAccount && app.pro.snapshot.account}
+  <YourAccountSheet account={app.pro.snapshot.account} password={app.pro.yourAccount === 'password'} onclose={() => (app.pro.yourAccount = null)} />
 {/if}
 
 {#if app.pro.codeSheet}
@@ -413,12 +499,15 @@
   <GetInfoSheet plugin={info.plugin} item={info.item} onclose={() => (nav.info = null)} />
 {/if}
 
-{#if nav.nowPlaying}
+{#each stage.shown.is ? [stage.shown] : [] as open (open)}
   <NowPlaying />
-{/if}
+{/each}
+
+<!-- Where the player's artwork flies into Now Playing and back (src/lib/flight.ts). -->
+<div class="sky" data-role="sky" aria-hidden="true"></div>
 
 {#if dragging}
-  <div class="drop" aria-hidden="true">
+  <div class="drop" aria-hidden="true" use:comes={plan().loaded} out:leaving={plan().gone}>
     <div class="drop-card"><Icon name="file" size={32} />{t('Drop audio files to play them. They are not saved.')}</div>
   </div>
 {/if}
@@ -426,7 +515,7 @@
 <div class="toasts" class:under-bar={places === 'top_bar' && !nav.nowPlaying} aria-live="polite" aria-atomic="false">
   <GatheringNotice />
   {#each toasts.items as item (item.id)}
-    <p class="toast glass-veil">{item.text}</p>
+    <p class="toast glass-veil" use:comes={plan().notice.comes} out:leaving={plan().notice.goes} animate:glidesTo>{item.text}</p>
   {/each}
 </div>
 
@@ -486,18 +575,16 @@
     /* The player bar, 16 px above the bottom. */
     --floor: calc(var(--jf-player-bar-height) + var(--jf-space-s4) + max(0px, env(safe-area-inset-bottom)));
   }
-  /* Albums, Artists and Songs as one Library tab on phones. */
-  .library-tabs {
-    display: none;
-  }
   button:focus-visible,
   a:focus-visible {
     outline: none;
     box-shadow: var(--jf-elevation-focus);
   }
+  /* Pages come in from a side or from below; what reaches out of the column meanwhile makes it no wider. */
   .content {
+    position: relative;
     min-width: 0;
-    overflow-y: auto;
+    overflow: hidden auto;
     padding: max(var(--jf-space-s8), env(safe-area-inset-top)) var(--jf-layout-gutter-fluid)
       calc(var(--floor) + var(--fade) + var(--jf-space-s7));
     outline: none;
@@ -521,23 +608,19 @@
   .back-button {
     margin: 0 0 var(--jf-space-s3) -8px;
   }
-  /* Pages fade in and rise 8 px (switching.page-in, Fluid; ADR-0045); going back fades
-     (switching.page-back); a page grown out of its cover (app.css, open-item) does neither, also not
-     once it has grown; reduced motion fades for at most dur-1. */
-  .route {
-    animation: jf-page-in var(--jf-switching-page-in) var(--jf-motion-ease-fluid);
+  /* A cover on its way between two pages, or between the player and Now Playing. */
+  .sky {
+    position: fixed;
+    inset: 0;
+    z-index: 21;
+    pointer-events: none;
   }
-  .route.fade {
-    animation: jf-fade-in var(--jf-switching-page-back) var(--jf-motion-ease-fluid);
-  }
-  .route.grown {
-    animation: none;
-  }
-  :global(:root[data-motion='reduced']) .route {
-    animation: jf-fade-in var(--jf-motion-dur-1) linear;
-  }
-  :global(:root[data-motion='reduced']) .route.fade {
-    animation-duration: var(--jf-switching-page-back);
+  :is(.content, .sky) > :global(.flight) {
+    position: absolute;
+    z-index: 4;
+    transform-origin: 0 0;
+    box-shadow: var(--jf-elevation-shadow-2);
+    pointer-events: none;
   }
   /* The player bar floats over the content column, its ends on the content's own gutters. */
   .dock {
@@ -551,6 +634,13 @@
     align-items: center;
     gap: var(--jf-space-s2);
     padding: 0 var(--jf-layout-gutter-fluid);
+    pointer-events: none;
+  }
+  .player {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
     pointer-events: none;
   }
   .banner {
@@ -697,6 +787,7 @@
     /* The glyph's capsule, as the Mac's tabs: accent-soft under the chosen place's, nothing else
        (it is not a page action's .pill, whose Mist tile and accent text showed under every glyph). */
     .tabs .tab-pill {
+      position: relative;
       display: grid;
       place-items: center;
       width: 54px;
@@ -704,19 +795,15 @@
       border-radius: 15px;
       transition: background-color var(--jf-motion-dur-1) var(--jf-motion-ease-fluid);
     }
-    .tabs button.on {
+    .tabs button[aria-current] {
       color: var(--jf-accent-text);
     }
-    .tabs button.on .tab-pill {
-      background: var(--jf-accent-soft);
-    }
     .library-tabs {
-      display: flex;
       margin-bottom: var(--jf-space-s4);
     }
   }
   @media (max-width: 760px) and (hover: hover) {
-    .tabs button:hover:not(.on) .tab-pill {
+    .tabs button:hover:not([aria-current]) .tab-pill {
       background: var(--jf-fill-hover);
     }
   }
