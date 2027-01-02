@@ -4,9 +4,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,7 +47,9 @@ import org.jellyfesh.android.ui.theme.GlassGrade
 import org.jellyfesh.android.ui.theme.GlassSurface
 import org.jellyfesh.android.ui.theme.Jf
 import org.jellyfesh.android.ui.theme.JfType
+import org.jellyfesh.android.ui.theme.Touches
 import org.jellyfesh.android.ui.theme.focusRing
+import org.jellyfesh.android.ui.theme.rememberTouches
 import org.jellyfesh.android.ui.theme.rounded
 import org.jellyfesh.logic.library.OpenedFiles
 import org.jellyfesh.logic.nav.Sidebar
@@ -142,7 +141,7 @@ internal fun PanelSeparator() {
 /** A place: the chosen one on the accent's soft tint, which the panel draws ([mark]), in accent text. */
 @Composable
 private fun PlaceItem(place: SidebarPlace, chosen: Boolean, mark: MarkState, onClick: () -> Unit) {
-    val interaction = remember { MutableInteractionSource() }
+    val interaction = rememberTouches()
     PanelRow(
         placeIcon(place),
         stringResource(placeLabel(place)),
@@ -155,17 +154,17 @@ private fun PlaceItem(place: SidebarPlace, chosen: Boolean, mark: MarkState, onC
 /** A foot action that is not a place (Open Files…). */
 @Composable
 private fun ActionItem(icon: Int, label: String, onClick: () -> Unit) {
-    val interaction = remember { MutableInteractionSource() }
+    val interaction = rememberTouches()
     PanelRow(icon, label, chosen = false, interaction, Modifier.clickable(interaction, indication = null, role = Role.Button, onClick = onClick))
 }
 
 /** A row of the panel: 42 dp high, a glyph and a name; [act] says what it does. */
 @Composable
-private fun PanelRow(icon: Int, label: String, chosen: Boolean, interaction: MutableInteractionSource, act: Modifier) {
+private fun PanelRow(icon: Int, label: String, chosen: Boolean, interaction: Touches, act: Modifier) {
     val colors = Jf.colors
     val shape = rounded(Tokens.Radius.rLg.dp)
-    val pressed by interaction.collectIsPressedAsState()
-    val hovered by interaction.collectIsHoveredAsState()
+    val pressed = interaction.held
+    val hovered = interaction.hovered
     val fill = when {
         chosen -> Color.Transparent
         pressed -> colors.fillPress

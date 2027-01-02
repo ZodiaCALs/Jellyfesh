@@ -6,7 +6,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +16,7 @@ import org.jellyfesh.android.ui.theme.DISABLED_ALPHA
 import org.jellyfesh.android.ui.theme.Ground
 import org.jellyfesh.android.ui.theme.IconKind
 import org.jellyfesh.android.ui.theme.LocalGround
+import org.jellyfesh.android.ui.theme.rememberTouches
 import org.jellyfesh.android.ui.theme.spaced
 import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.layout.widthIn
@@ -803,7 +803,7 @@ private fun PreviewChoice(label: String, selected: Boolean, onClick: () -> Unit,
     Column(
         Modifier
             .widthIn(min = 80.dp, max = 112.dp)
-            .selectable(selected, remember { MutableInteractionSource() }, indication = null, role = Role.RadioButton, onClick = onClick),
+            .selectable(selected, rememberTouches(), indication = null, role = Role.RadioButton, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {

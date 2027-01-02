@@ -2,7 +2,6 @@ package org.jellyfesh.android.ui.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -62,6 +61,7 @@ import org.jellyfesh.android.ui.theme.TouchTarget
 import org.jellyfesh.android.ui.theme.focusRing
 import org.jellyfesh.android.ui.theme.lyricsFamily
 import org.jellyfesh.android.ui.theme.pressScale
+import org.jellyfesh.android.ui.theme.rememberTouches
 import org.jellyfesh.logic.core.LyricsAlign
 import org.jellyfesh.logic.core.LyricsHighlight
 import org.jellyfesh.logic.core.LyricsWeight
@@ -302,7 +302,7 @@ private val HUES = listOf(0xFF5A5F, 0xFFD60A, 0x30D158, 0x64D2FF, 0xBF5AF2, 0xFF
 @Composable
 internal fun Swatch(fill: Brush, label: String, selected: Boolean, onClick: () -> Unit) {
     val colors = Jf.colors
-    val interaction = remember { MutableInteractionSource() }
+    val interaction = rememberTouches()
     Box(
         Modifier
             .size(TouchTarget)

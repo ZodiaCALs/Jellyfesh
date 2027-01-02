@@ -6,6 +6,7 @@ import androidx.compose.foundation.IndicationNodeFactory
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.interaction.FocusInteraction
 import androidx.compose.foundation.interaction.HoverInteraction
+import androidx.compose.foundation.interaction.Interaction
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -14,6 +15,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -118,8 +120,8 @@ data class JfEffects(
     val reduceMotion: Boolean get() = !movement.travels
 }
 
-/** Whether playback is running now: the playing row's level glyph moves only then. */
-val LocalPlaybackRunning = staticCompositionLocalOf { false }
+/** Whether playback is running now and the page is seen: the playing row's level glyph moves only then. Only who reads it follows it. */
+val LocalPlaybackRunning = compositionLocalOf { false }
 
 val LocalJfColors = staticCompositionLocalOf<JfColors> { error("JfTheme is missing") }
 val LocalJfEffects = staticCompositionLocalOf { JfEffects(GlassTier.Solid) }
@@ -203,29 +205,33 @@ private class PressFill(private val colors: JfColors) : IndicationNodeFactory {
 private val RowFocusShape = RoundedCornerShape(Tokens.Radius.rMd.dp)
 
 private class PressFillNode(private val source: InteractionSource, private val colors: JfColors) : Modifier.Node(), DrawModifierNode {
-    private var pressed = false
+    private var presses = 0
     private var focused = false
+    private val listens = Listens(::hear)
 
-    override fun onAttach() {
-        coroutineScope.launch {
-            var presses = 0
-            source.interactions.collect { interaction ->
-                val before = pressed to focused
-                when (interaction) {
-                    is PressInteraction.Press -> presses++
-                    is PressInteraction.Release, is PressInteraction.Cancel -> presses = (presses - 1).coerceAtLeast(0)
-                    is FocusInteraction.Focus -> focused = true
-                    is FocusInteraction.Unfocus -> focused = false
-                }
-                pressed = presses > 0
-                if (before != (pressed to focused)) invalidateDraw()
-            }
+    override fun onAttach() = listens.start(this, source)
+
+    override fun onDetach() {
+        listens.stop()
+        presses = 0
+        focused = false
+    }
+
+    private fun hear(interaction: Interaction) {
+        val pressed = presses > 0
+        val before = focused
+        when (interaction) {
+            is PressInteraction.Press -> presses++
+            is PressInteraction.Release, is PressInteraction.Cancel -> presses = (presses - 1).coerceAtLeast(0)
+            is FocusInteraction.Focus -> focused = true
+            is FocusInteraction.Unfocus -> focused = false
         }
+        if (pressed != presses > 0 || before != focused) invalidateDraw()
     }
 
     override fun ContentDrawScope.draw() {
         drawContent()
-        if (pressed) drawRect(colors.fillPress)
+        if (presses > 0) drawRect(colors.fillPress)
         if (focused) drawFocusRing(RowFocusShape, colors)
     }
 }
@@ -254,23 +260,28 @@ private class SoftFillNode(private val source: InteractionSource, private val sh
     Modifier.Node(), DrawModifierNode {
     private var press = Animatable(0f)
     private var hover = Animatable(0f)
+    private val listens = Listens(::hear)
 
     override fun onAttach() {
         press = Animatable(0f)
         hover = Animatable(0f)
+        listens.start(this, source)
+    }
+
+    override fun onDetach() = listens.stop()
+
+    private fun hear(interaction: Interaction) {
         coroutineScope.launch {
-            source.interactions.collect { interaction ->
-                when (interaction) {
-                    is PressInteraction.Press -> launch { press.animateTo(1f, moves.fillIn.spec()) }
-                    // A quick tap is over before it was drawn: it shows whole, then fades.
-                    is PressInteraction.Release -> launch {
-                        press.snapTo(1f)
-                        press.animateTo(0f, moves.fillOut.spec())
-                    }
-                    is PressInteraction.Cancel -> launch { press.animateTo(0f, moves.tint.spec()) }
-                    is HoverInteraction.Enter -> launch { hover.animateTo(1f, moves.tint.spec()) }
-                    is HoverInteraction.Exit -> launch { hover.animateTo(0f, moves.tint.spec()) }
+            when (interaction) {
+                is PressInteraction.Press -> press.animateTo(1f, moves.fillIn.spec())
+                // A quick tap is over before it was drawn: it shows whole, then fades.
+                is PressInteraction.Release -> {
+                    press.snapTo(1f)
+                    press.animateTo(0f, moves.fillOut.spec())
                 }
+                is PressInteraction.Cancel -> press.animateTo(0f, moves.tint.spec())
+                is HoverInteraction.Enter -> hover.animateTo(1f, moves.tint.spec())
+                is HoverInteraction.Exit -> hover.animateTo(0f, moves.tint.spec())
             }
         }
     }

@@ -1,10 +1,10 @@
 package org.jellyfesh.android.ui.player
 
+import org.jellyfesh.android.ui.theme.rememberTouches
 import org.jellyfesh.android.ui.theme.sungInk
 import org.jellyfesh.android.ui.theme.focusRing
 import org.jellyfesh.android.ui.theme.lyricsFamily
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -182,7 +182,7 @@ fun LyricsBarStrip(state: CoreState, onOpen: () -> Unit, modifier: Modifier = Mo
     val row = shown.row
     val lyricsLabel = stringResource(R.string.np_lyrics)
     val shape = rounded(lyricsBarHeight(translates) / 2)
-    val interaction = remember { MutableInteractionSource() }
+    val interaction = rememberTouches()
     GlassSurface(
         modifier
             .fillMaxWidth()

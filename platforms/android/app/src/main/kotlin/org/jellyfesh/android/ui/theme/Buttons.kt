@@ -5,9 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -150,14 +147,14 @@ private fun IconFace(
     on: Boolean,
     tint: Color,
     enabled: Boolean,
-    interaction: MutableInteractionSource,
+    interaction: Touches,
     modifier: Modifier,
     face: Modifier? = null,
     glyph: @Composable (icon: Int, tint: Color) -> Unit = { shown, ink -> JfIcon(shown, ink, size = kind.icon) },
 ) {
     val colors = Jf.colors
-    val pressed by interaction.collectIsPressedAsState()
-    val hovered by interaction.collectIsHoveredAsState()
+    val pressed = interaction.held
+    val hovered = interaction.hovered
     val ink = when {
         on -> colors.accentText
         tint != Color.Unspecified -> tint
@@ -198,7 +195,7 @@ fun JfIconButton(
     /** What is drawn in place of [icon] alone, for one that changes (a heart). */
     glyph: (@Composable (size: Dp) -> Unit)? = null,
 ) {
-    val interaction = remember { MutableInteractionSource() }
+    val interaction = rememberTouches()
     IconFace(
         icon,
         kind,
@@ -228,7 +225,7 @@ fun JfToggleIconButton(
     /** What is drawn in place of [icon], for one that does more than change into the next (a heart). */
     glyph: (@Composable (tint: Color, size: Dp) -> Unit)? = null,
 ) {
-    val interaction = remember { MutableInteractionSource() }
+    val interaction = rememberTouches()
     IconFace(
         icon,
         kind,
@@ -253,7 +250,7 @@ fun JfToggleIconButton(
  */
 @Composable
 internal fun PlaceIconButton(icon: Int, name: String, chosen: Boolean, onChoose: () -> Unit, mark: MarkState, modifier: Modifier = Modifier, kind: IconKind = IconKind.Stage) {
-    val interaction = remember { MutableInteractionSource() }
+    val interaction = rememberTouches()
     IconFace(
         icon,
         kind,
@@ -276,9 +273,9 @@ val NamedPlaceExtra = 10.dp + 18.dp + 5.dp + 10.dp
 @Composable
 internal fun NamedPlaceButton(icon: Int, name: String, chosen: Boolean, onChoose: () -> Unit, mark: MarkState, modifier: Modifier = Modifier) {
     val colors = Jf.colors
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val hovered by interaction.collectIsHoveredAsState()
+    val interaction = rememberTouches()
+    val pressed = interaction.held
+    val hovered = interaction.hovered
     val ink = if (chosen) colors.accentText else if (hovered || pressed) colors.ink90 else colors.ink70
     Box(
         modifier
@@ -320,9 +317,9 @@ enum class PlayKind(val circle: Dp, val icon: Dp, val accent: Boolean = true) {
 /** Play and pause. */
 @Composable
 fun PlayPauseButton(playing: Boolean, description: String, onClick: () -> Unit, kind: PlayKind, modifier: Modifier = Modifier) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val hovered by interaction.collectIsHoveredAsState()
+    val interaction = rememberTouches()
+    val pressed = interaction.held
+    val hovered = interaction.hovered
     val colors = Jf.colors
     val fill = when {
         !kind.accent -> colors[if (pressed) Tokens.Line.fillPress else Tokens.Line.fillHover]
@@ -395,9 +392,9 @@ fun JfButton(
     face: FontFamily? = null,
 ) {
     val colors = Jf.colors
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val hovered by interaction.collectIsHoveredAsState()
+    val interaction = rememberTouches()
+    val pressed = interaction.held
+    val hovered = interaction.hovered
     val accent = style == ButtonStyle.Accent
     val ink = when {
         accent -> colors.onAccent
@@ -457,9 +454,9 @@ fun JfButton(
 @Composable
 fun BackButton(onBack: () -> Unit, modifier: Modifier = Modifier) {
     val colors = Jf.colors
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val hovered by interaction.collectIsHoveredAsState()
+    val interaction = rememberTouches()
+    val pressed = interaction.held
+    val hovered = interaction.hovered
     Box(
         modifier
             .heightIn(min = TouchTarget)
@@ -581,9 +578,9 @@ private fun Choice(
     onChoose: () -> Unit,
 ) {
     val colors = Jf.colors
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val hovered by interaction.collectIsHoveredAsState()
+    val interaction = rememberTouches()
+    val pressed = interaction.held
+    val hovered = interaction.hovered
     val margin = (TouchTarget - kind.height) / 2
     Box(
         modifier

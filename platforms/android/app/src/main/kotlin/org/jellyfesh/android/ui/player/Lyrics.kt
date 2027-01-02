@@ -6,9 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.gestures.scrollBy
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -83,10 +81,12 @@ import org.jellyfesh.android.ui.motion.LEAD_MS
 import org.jellyfesh.android.ui.theme.Jf
 import org.jellyfesh.android.ui.theme.JfColors
 import org.jellyfesh.android.ui.theme.JfType
+import org.jellyfesh.android.ui.theme.Touches
 import org.jellyfesh.android.ui.theme.fadeEdges
 import org.jellyfesh.android.ui.theme.focusRing
 import org.jellyfesh.android.ui.theme.lyricsFamily
 import org.jellyfesh.android.ui.theme.rememberSoftFill
+import org.jellyfesh.android.ui.theme.rememberTouches
 import org.jellyfesh.android.ui.theme.rounded
 import org.jellyfesh.android.ui.theme.sungInk
 import org.jellyfesh.android.ui.time.LocalPlaybackTime
@@ -568,8 +568,8 @@ private fun LyricLine(
         fontWeight = FontWeight(look.lyricsWeight),
         fontFamily = look.lyricsFamily(),
     )
-    val interaction = remember { MutableInteractionSource() }
-    val pointed by interaction.collectIsHoveredAsState()
+    val interaction = rememberTouches()
+    val pointed = interaction.hovered
     val time = LocalPlaybackTime.current
     val motion = remember(timeline, row.index, words) { timeline?.let { WordMotion(it.arrays, row.index, words) } }
     val state = LineState(synced, role, fills = cursor != null && row.wordRanges.isNotEmpty(), pointed)
@@ -618,7 +618,7 @@ private fun LyricLine(
  * keyboard.
  */
 @Composable
-private fun Modifier.playsFromHere(interaction: MutableInteractionSource, onPlay: () -> Unit): Modifier {
+private fun Modifier.playsFromHere(interaction: Touches, onPlay: () -> Unit): Modifier {
     val shape = rounded(Tokens.Radius.rMd.dp)
     return pointerHoverIcon(PointerIcon.Hand)
         .focusRing(interaction, shape)

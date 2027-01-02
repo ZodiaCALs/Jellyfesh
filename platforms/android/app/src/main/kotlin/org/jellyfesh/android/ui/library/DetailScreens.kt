@@ -1,5 +1,6 @@
 package org.jellyfesh.android.ui.library
 
+import org.jellyfesh.android.ui.theme.rememberTouches
 import org.jellyfesh.logic.nav.ReturnFocus
 import org.jellyfesh.logic.core.ItemRef
 import org.jellyfesh.android.ui.player.KnownInfo
@@ -7,7 +8,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Box
@@ -189,7 +189,7 @@ fun AlbumHeader(
                 } else {
                     Modifier
                         .offset(x = if (wide) (-10).dp else 0.dp)
-                        .clickable(remember { MutableInteractionSource() }, rememberSoftFill(CircleShape), role = Role.Button, onClick = onArtist)
+                        .clickable(rememberTouches(), rememberSoftFill(CircleShape), role = Role.Button, onClick = onArtist)
                         .padding(horizontal = 10.dp, vertical = 2.dp)
                 }
                 JfText(artist, Modifier.part(1).then(link), JfType.nowPlayingArtist, Jf.colors.accentText, textAlign = align)

@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.Layout
@@ -68,8 +69,11 @@ internal class SectionTop(private val scope: CoroutineScope) {
         }
     }
 
-    /** How far a section that shows for the first time is scrolled: the top stays where it is. */
-    val startOffset: Int get() = -place()
+    /**
+     * How far a section that shows for the first time is scrolled: the top stays where it is. Asked while composing, which
+     * must not follow the list for it: the whole section would be composed again for every row that goes by.
+     */
+    val startOffset: Int get() = Snapshot.withoutReadObservation { -place() }
 }
 
 /** This is the list of the section that is shown, if it [shows]; its first thing is the [SectionRoom]. */

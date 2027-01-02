@@ -5,8 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -76,6 +74,7 @@ import org.jellyfesh.android.ui.theme.JfType
 import org.jellyfesh.android.ui.theme.LocalGround
 import org.jellyfesh.android.ui.theme.jfShadow
 import org.jellyfesh.android.ui.theme.panelSurface
+import org.jellyfesh.android.ui.theme.rememberTouches
 import org.jellyfesh.android.ui.theme.rounded
 import org.jellyfesh.android.ui.theme.roundedTop
 import org.jellyfesh.logic.motion.Pace
@@ -419,8 +418,8 @@ private fun NoticeCard(notice: Notice, modifier: Modifier) {
     val colors = Jf.colors
     val shape = RoundedCornerShape(22.dp)
     val close = notice.onClose
-    val interaction = remember { MutableInteractionSource() }
-    val pointed by interaction.collectIsHoveredAsState()
+    val interaction = rememberTouches()
+    val pointed = interaction.hovered
     var focused by remember { mutableStateOf(false) }
     if (close != null) {
         val ms = LocalAccessibilityManager.current?.calculateRecommendedTimeoutMillis(NOTICE_MS, containsText = true, containsControls = true) ?: NOTICE_MS

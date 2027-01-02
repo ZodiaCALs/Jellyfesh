@@ -13,11 +13,9 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.Interaction
 import androidx.compose.foundation.interaction.InteractionSource
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -138,20 +136,22 @@ private data class PressElement(val source: InteractionSource, val moves: Moves,
     override fun update(node: PressNode) = node.become(source, moves, alpha)
 }
 
-/** One layer and one listener: a press composes nothing, and a list's many buttons cost it little. */
+/** One layer and no more until it is pressed: a press composes nothing, and a list's many buttons cost it little. */
 private class PressNode(private var source: InteractionSource, private var moves: Moves, private var alpha: Float) : Modifier.Node(), LayoutModifierNode {
     private val held = Glide(1f)
-    private var listening: Job? = null
+    private var presses = 0
+    private val listens = Listens(::hear)
     private val layer: GraphicsLayerScope.() -> Unit = {
         scaleX = held.value
         scaleY = held.value
         alpha = this@PressNode.alpha
     }
 
-    override fun onAttach() = listen()
+    override fun onAttach() = listens.start(this, source)
 
     override fun onDetach() {
-        listening = null
+        listens.stop()
+        presses = 0
         held.set(1f)
     }
 
@@ -161,31 +161,25 @@ private class PressNode(private var source: InteractionSource, private var moves
         this.source = source
         this.moves = moves
         this.alpha = alpha
-        if (other && isAttached) listen()
+        if (other && isAttached) listens.start(this, source)
         if (faded && isAttached) invalidatePlacement()
     }
 
-    private fun listen() {
-        listening?.cancel()
-        listening = coroutineScope.launch {
-            var presses = 0
-            source.interactions.collect { interaction ->
-                when (interaction) {
-                    is PressInteraction.Press -> if (presses++ == 0) held.go(coroutineScope, moves.pressScale, moves.press)
-                    is PressInteraction.Release -> if (--presses <= 0) {
-                        presses = 0
-                        // A quick tap is over before it was drawn: it goes down whole, then back.
-                        if (held.goal == 1f || held.value > (1f + moves.pressScale) / 2f) {
-                            held.go(coroutineScope, moves.pressScale, moves.press) { back() }
-                        } else {
-                            back()
-                        }
-                    }
-                    is PressInteraction.Cancel -> if (--presses <= 0) {
-                        presses = 0
-                        back()
-                    }
+    private fun hear(interaction: Interaction) {
+        when (interaction) {
+            is PressInteraction.Press -> if (presses++ == 0) held.go(coroutineScope, moves.pressScale, moves.press)
+            is PressInteraction.Release -> if (--presses <= 0) {
+                presses = 0
+                // A quick tap is over before it was drawn: it goes down whole, then back.
+                if (held.goal == 1f || held.value > (1f + moves.pressScale) / 2f) {
+                    held.go(coroutineScope, moves.pressScale, moves.press) { back() }
+                } else {
+                    back()
                 }
+            }
+            is PressInteraction.Cancel -> if (--presses <= 0) {
+                presses = 0
+                back()
             }
         }
     }
@@ -203,9 +197,8 @@ private class PressNode(private var source: InteractionSource, private var moves
  * Drawn over the control, so a control that takes the focus keeps its size.
  */
 @Composable
-fun Modifier.focusRing(interaction: MutableInteractionSource, shape: androidx.compose.ui.graphics.Shape = CircleShape): Modifier {
-    val focused by interaction.collectIsFocusedAsState()
-    if (!focused) return this
+internal fun Modifier.focusRing(interaction: Touches, shape: androidx.compose.ui.graphics.Shape = CircleShape): Modifier {
+    if (!interaction.focused) return this
     val colors = Jf.colors
     return drawWithContent {
         drawContent()
@@ -253,9 +246,9 @@ fun SeekBar(
     val colors = Jf.colors
     val moves = Jf.effects.moves
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val interaction = remember { MutableInteractionSource() }
-    val hovered by interaction.collectIsHoveredAsState()
-    val focused by interaction.collectIsFocusedAsState()
+    val interaction = rememberTouches()
+    val hovered = interaction.hovered
+    val focused = interaction.focused
     // A mouse hovering is a pointer screen (desktop mode), and so are keys moving the focus (out of
     // touch mode): there focus thickens the line and shows its thumb, never a focus ring (v0.0.9).
     // Fingers get the touch variant.
@@ -395,9 +388,9 @@ fun VolumeBar(
     val moves = Jf.effects.moves
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val shown = if (muted) 0f else volume.coerceIn(0f, 1f)
-    val interaction = remember { MutableInteractionSource() }
-    val hovered by interaction.collectIsHoveredAsState()
-    val focused by interaction.collectIsFocusedAsState()
+    val interaction = rememberTouches()
+    val hovered = interaction.hovered
+    val focused = interaction.focused
     var dragging by remember { mutableStateOf(false) }
     // As the seek bar: keyboard focus thickens the line and shows its thumb, never a focus ring.
     val touch = SeekGeometry.touchLook(hovered, keyboard = LocalInputModeManager.current.inputMode == InputMode.Keyboard)
@@ -534,7 +527,7 @@ fun LevelGlyph(running: Boolean, modifier: Modifier = Modifier, tint: Color = Jf
 fun JfSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val colors = Jf.colors
     val moves = Jf.effects.moves
-    val interaction = remember { MutableInteractionSource() }
+    val interaction = rememberTouches()
     val position = rememberGlide(if (checked) 1f else 0f, moves.slide)
     val on = rememberGlide(if (checked) 1f else 0f, moves.tint)
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -605,7 +598,7 @@ fun JfSlider(
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val span = (range.endInclusive - range.start).takeIf { it > 0f } ?: 1f
     val fraction = ((value - range.start) / span).coerceIn(0f, 1f)
-    val interaction = remember { MutableInteractionSource() }
+    val interaction = rememberTouches()
     val modes = LocalInputModeManager.current
     val current by rememberUpdatedState(value)
     val change by rememberUpdatedState(onChange)
@@ -797,8 +790,8 @@ fun JfTextField(
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val colors = Jf.colors
-    val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
+    val interaction = rememberTouches()
+    val focused = interaction.focused
     val leave by rememberUpdatedState(onLeave)
     var entered by remember { mutableStateOf(false) }
     DisposableEffect(Unit) { onDispose { if (entered) leave?.invoke() } }

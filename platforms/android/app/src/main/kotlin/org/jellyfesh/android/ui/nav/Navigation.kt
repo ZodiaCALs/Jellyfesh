@@ -17,13 +17,13 @@ import org.jellyfesh.android.ui.theme.IconKind
 import org.jellyfesh.android.ui.theme.PlayKind
 import org.jellyfesh.android.ui.theme.focusRing
 import org.jellyfesh.android.ui.theme.panelSurface
+import org.jellyfesh.android.ui.theme.rememberTouches
 import org.jellyfesh.logic.player.VolumeScroll
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import org.jellyfesh.logic.player.PlayerBarLayout
 import org.jellyfesh.logic.player.MiniPlayerPip
@@ -311,7 +311,7 @@ private fun TabBar(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = 
             PhoneTabs.tabs(Jf.look).forEach { tab ->
                 val isSelected = tab == selected
                 val label = stringResource(tabLabel(tab))
-                val interaction = remember { MutableInteractionSource() }
+                val interaction = rememberTouches()
                 Column(
                     Modifier
                         .weight(1f)
@@ -416,7 +416,7 @@ fun MiniPlayer(state: CoreState, onOpen: () -> Unit, modifier: Modifier = Modifi
     )
     val height = if (floating) FloatingPlayerHeight else MiniPlayerHeight
     val shape = rounded(height / 2)
-    val interaction = remember { MutableInteractionSource() }
+    val interaction = rememberTouches()
     GlassSurface(
         modifier
             .fillMaxWidth()
@@ -509,7 +509,7 @@ fun PlayerBar(state: CoreState, onOpen: (NowPlayingPanel?) -> Unit, modifier: Mo
                 gap = Tokens.Space.s4.dp,
                 start = {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        val interaction = remember { MutableInteractionSource() }
+                        val interaction = rememberTouches()
                         Row(
                             Modifier
                                 .weight(1f)

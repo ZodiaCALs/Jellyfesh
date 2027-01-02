@@ -1,6 +1,5 @@
 package org.jellyfesh.android.ui.components
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -8,9 +7,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.hoverable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -53,7 +49,6 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -102,6 +97,7 @@ import org.jellyfesh.android.ui.theme.LocalPlaybackRunning
 import org.jellyfesh.android.ui.theme.TouchTarget
 import org.jellyfesh.android.ui.theme.jfShadow
 import org.jellyfesh.android.ui.theme.pressScale
+import org.jellyfesh.android.ui.theme.rememberTouches
 import org.jellyfesh.android.ui.theme.rounded
 import org.jellyfesh.android.ui.theme.spaced
 import org.jellyfesh.logic.format.Labels
@@ -137,12 +133,8 @@ fun ArtworkFill(key: ArtKey?, title: String, shape: Shape, sizePx: Int, modifier
 @Composable
 private fun ArtworkTile(image: androidx.compose.ui.graphics.ImageBitmap?, title: String, shape: Shape, modifier: Modifier) {
     val colors = Jf.colors
-    Box(modifier.clip(shape).background(colors.accentSoft), contentAlignment = Alignment.Center) {
-        if (image != null) {
-            Image(image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        } else {
-            JfText(Labels.initial(title), style = JfType.heading, color = colors.accentText, maxLines = 1)
-        }
+    Box(modifier.cover(image, shape, colors.accentSoft), contentAlignment = Alignment.Center) {
+        if (image == null) JfText(Labels.initial(title), style = JfType.heading, color = colors.accentText, maxLines = 1)
     }
 }
 
@@ -231,12 +223,11 @@ fun TrackRow(
     val moreLabel = stringResource(R.string.action_more)
     val menuLabel = stringResource(R.string.a11y_show_menu)
     val haptics = LocalHapticFeedback.current
-    val interaction = remember { MutableInteractionSource() }
     val windowWidth = LocalWindowWidthDp.current
     val canHover = LocalPointerCanHover.current
-    // Under a finger alone there is nothing to follow, and a row of a long list follows nothing for it.
-    val pointed = (canHover || LocalInputModeManager.current.inputMode == InputMode.Keyboard) && pointedAt(interaction)
-    val showPlay = enabled && !playing && pointed
+    // Under a finger alone there is nothing to follow, and a row of a long list has nothing for it until it is pressed.
+    val interaction = if (canHover || LocalInputModeManager.current.inputMode == InputMode.Keyboard) rememberTouches() else null
+    val showPlay = enabled && !playing && interaction != null && (interaction.hovered || interaction.focused)
     // What the window decides (the length, the links); the row's own width decides the album's column.
     val base = SongRows.layout(0f, windowWidth, canHover, hasAlbum = false)
     Row(
@@ -333,14 +324,6 @@ fun TrackRow(
         }
         trailing?.invoke(this)
     }
-}
-
-/** Whether a pointer is over what [interaction] is of, or the focus on it. */
-@Composable
-private fun pointedAt(interaction: MutableInteractionSource): Boolean {
-    val hovered by interaction.collectIsHoveredAsState()
-    val focused by interaction.collectIsFocusedAsState()
-    return hovered || focused
 }
 
 /** A track row's artwork: 40 dp, as on the Mac. */
@@ -457,8 +440,8 @@ private fun RowName(text: String, go: (() -> Unit)?, modifier: Modifier = Modifi
         JfText(text, modifier, style = style, color = colors.ink70, maxLines = 1)
         return
     }
-    val interaction = remember { MutableInteractionSource() }
-    val hovered by interaction.collectIsHoveredAsState()
+    val interaction = rememberTouches()
+    val hovered = interaction.hovered
     JfText(
         text,
         modifier
@@ -575,8 +558,8 @@ fun AlbumCard(
     val colors = Jf.colors
     val menuLabel = stringResource(R.string.a11y_show_menu)
     val moves = Jf.effects.moves
-    val interaction = remember { MutableInteractionSource() }
-    val hovered by interaction.collectIsHoveredAsState()
+    val interaction = rememberTouches()
+    val hovered = interaction.hovered
     // Focus on the card or on its play button or More: the buttons stay while keys move between them.
     var focusWithin by remember { mutableStateOf(false) }
     val raised = hovered || focusWithin
