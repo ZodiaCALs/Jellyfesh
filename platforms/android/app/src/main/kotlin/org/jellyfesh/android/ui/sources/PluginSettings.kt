@@ -16,6 +16,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -50,6 +51,7 @@ import org.jellyfesh.android.ui.components.bleed
 import org.jellyfesh.android.ui.data.LocalGraph
 import org.jellyfesh.android.ui.data.rememberQuery
 import org.jellyfesh.android.ui.library.DragHandle
+import org.jellyfesh.android.ui.motion.makesRoom
 import org.jellyfesh.android.ui.theme.ButtonStyle
 import org.jellyfesh.android.ui.theme.CheckMark
 import org.jellyfesh.android.ui.theme.Jf
@@ -464,69 +466,70 @@ private fun ChecklistField(field: SchemaField.Checklist, value: String, error: S
         JfText(field.title, style = JfType.label, color = Jf.colors.ink70)
         Column(Modifier.bleed(16.dp)) {
             rows.forEachIndexed { i, row ->
-                val held = row.shown && drag?.from == i
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(rowHeight)
-                        .zIndex(if (held) 1f else 0f)
-                        .graphicsLayer {
-                            if (row.shown) translationY = Checklists.shift(i, drag, rowPx, shown.size)
-                            if (held) shadowElevation = 12f
-                        }
-                        .background(if (held) Jf.colors.cloud else Color.Transparent)
-                        .semantics {
-                            if (row.shown) {
-                                customActions = listOfNotNull(
-                                    CustomAccessibilityAction(moveUp) {
-                                        onChange(SettingsSchema.checklistText(Checklists.move(shown, i, i - 1)))
-                                        true
-                                    }.takeIf { i > 0 },
-                                    CustomAccessibilityAction(moveDown) {
-                                        onChange(SettingsSchema.checklistText(Checklists.move(shown, i, i + 1)))
-                                        true
-                                    }.takeIf { i < shown.size - 1 },
-                                )
-                            }
-                        }
-                        .padding(start = 16.dp, end = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
+                // A row is its item wherever it stands: it glides to its place from where a finger left it.
+                key(row.value) {
+                    val held = row.shown && drag?.from == i
                     Row(
                         Modifier
-                            .weight(1f)
+                            .fillMaxWidth()
                             .height(rowHeight)
-                            .toggleable(row.shown, role = Role.Checkbox) { on ->
-                                onChange(SettingsSchema.checklistText(Checklists.toggle(shown, row.value, on)))
-                            },
+                            .zIndex(if (held) 1f else 0f)
+                            .makesRoom(i, if (row.shown) Checklists.shift(i, drag, rowPx, shown.size) else 0f, held, rowPx)
+                            .graphicsLayer { if (held) shadowElevation = 12f }
+                            .background(if (held) Jf.colors.cloud else Color.Transparent)
+                            .semantics {
+                                if (row.shown) {
+                                    customActions = listOfNotNull(
+                                        CustomAccessibilityAction(moveUp) {
+                                            onChange(SettingsSchema.checklistText(Checklists.move(shown, i, i - 1)))
+                                            true
+                                        }.takeIf { i > 0 },
+                                        CustomAccessibilityAction(moveDown) {
+                                            onChange(SettingsSchema.checklistText(Checklists.move(shown, i, i + 1)))
+                                            true
+                                        }.takeIf { i < shown.size - 1 },
+                                    )
+                                }
+                            }
+                            .padding(start = 16.dp, end = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        CheckMark(row.shown)
-                        JfText(
-                            row.label,
-                            style = JfType.listTitle.copy(fontSize = JfType.body.fontSize),
-                            color = if (row.shown) Jf.colors.ink90 else Jf.colors.ink50,
-                            maxLines = 1,
-                        )
-                    }
-                    if (row.shown) {
-                        DragHandle(
-                            key = row.value.hashCode().toLong(),
-                            onStart = { drag = Checklists.Drag(i, 0f) },
-                            onDrag = { dy -> drag = drag?.let { it.copy(offsetPx = it.offsetPx + dy) } },
-                            onEnd = {
-                                val let = drag
-                                drag = null
-                                if (let != null) {
-                                    val moved = Checklists.drop(shown, let, rowPx)
-                                    if (moved != shown) onChange(SettingsSchema.checklistText(moved))
-                                }
-                            },
-                        )
-                    } else {
-                        Box(Modifier.size(48.dp))
+                        Row(
+                            Modifier
+                                .weight(1f)
+                                .height(rowHeight)
+                                .toggleable(row.shown, role = Role.Checkbox) { on ->
+                                    onChange(SettingsSchema.checklistText(Checklists.toggle(shown, row.value, on)))
+                                },
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            CheckMark(row.shown)
+                            JfText(
+                                row.label,
+                                style = JfType.listTitle.copy(fontSize = JfType.body.fontSize),
+                                color = if (row.shown) Jf.colors.ink90 else Jf.colors.ink50,
+                                maxLines = 1,
+                            )
+                        }
+                        if (row.shown) {
+                            DragHandle(
+                                key = row.value.hashCode().toLong(),
+                                onStart = { drag = Checklists.Drag(i, 0f) },
+                                onDrag = { dy -> drag = drag?.let { it.copy(offsetPx = it.offsetPx + dy) } },
+                                onEnd = {
+                                    val let = drag
+                                    drag = null
+                                    if (let != null) {
+                                        val moved = Checklists.drop(shown, let, rowPx)
+                                        if (moved != shown) onChange(SettingsSchema.checklistText(moved))
+                                    }
+                                },
+                            )
+                        } else {
+                            Box(Modifier.size(48.dp))
+                        }
                     }
                 }
             }

@@ -50,8 +50,8 @@ each level of Animations; a view says `Jf.effects.moves.sheet` and never a numbe
   on the way is added to what is still going on. The list itself jumps, out of sight; where a line is drawn follows.
 * **The menu** ("Aa" on Now Playing) has the same rows as Settings › Appearance › Lyrics
   (`settings/LyricsRows.kt`): what it offers, what only Pro has and what the lyrics at hand cannot show is
-  `LyricsLook`. Under its button on a phone, over the artwork beside the lyrics in a wide window. On a phone it has
-  Vinyl's place while the lyrics show.
+  `LyricsLook`. It comes from below on a phone and lies over the artwork beside the lyrics in a wide window. On a phone
+  its button has Vinyl's place while the lyrics show.
 
 ### Long lists
 
