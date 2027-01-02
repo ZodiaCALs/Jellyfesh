@@ -31,6 +31,16 @@ public class LongListsTests
         return [.. rows];
     }
 
+    private static async Task Poll(Func<bool> done)
+    {
+        for (var i = 0; i < 200 && !done(); i++)
+        {
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+        }
+
+        Assert.True(done());
+    }
+
     private static long[] Ids(IEnumerable<TrackItem> rows) => [.. rows.Select(row => ((TrackRef.Library)row.Ref!).Id)];
 
     private static void Renew(ObservableCollection<TrackItem> rows, params long[] ids)
@@ -69,6 +79,61 @@ public class LongListsTests
 
         Renew(rows, 20, 21, 22); // all others: the rows take their words
         Assert.Equal(["Remove -1 4", "Remove -1 3"], changes);
+    }
+
+    /// <summary>The queue at a song of <paramref name="order"/>, as its slice says it: what plays and the 50 after it.</summary>
+    private static CoreEvent.Queue QueueAt(AppHarness h, ulong version, IReadOnlyList<QueueItem> order, int position)
+    {
+        h.Core.QueueRows.Clear();
+        h.Core.QueueRows.AddRange(order);
+        return new CoreEvent.Queue(QueueState.Initial with
+        {
+            Version = version, Length = (uint)order.Count, Position = (uint)position, Current = order[position], UpNext = [.. order.Skip(position + 1).Take(50)],
+        });
+    }
+
+    [Fact]
+    public async Task A_long_queue_keeps_its_rows_and_its_place_while_it_goes_on()
+    {
+        using var h = new AppHarness().Started();
+        var order = Enumerable.Range(1, 400).Select(i => new QueueItem((ulong)i, new TrackRef.File($"/music/{i}.mp3"))).ToList();
+        h.Emit(QueueAt(h, 1, order, 0));
+        var queue = h.App.Queue;
+        foreach (var loaded in new[] { 150, 250 })
+        {
+            queue.LoadMoreIfNeeded(queue.UpNext.Count - 1); // whoever scrolls down it pages in more
+            await Poll(() => queue.UpNext.Count == loaded);
+        }
+
+        var before = queue.UpNext.ToList();
+        var changes = new List<string>();
+        queue.UpNext.CollectionChanged += (_, e) => changes.Add($"{e.Action} {e.NewStartingIndex} {e.OldStartingIndex}");
+
+        // The next song begins: its row goes, and all the others are the ones they were.
+        h.Emit(QueueAt(h, 2, order, 1));
+        Assert.Equal(["Remove -1 0"], changes);
+        Assert.Equal(before[0], queue.Current);
+        Assert.Equal(before.Skip(1), queue.UpNext);
+        await Task.Delay(50, TestContext.Current.CancellationToken);
+        Assert.Equal(before.Skip(1), queue.UpNext); // read again, and nothing else is new
+
+        // The song before it again: its row comes back.
+        changes.Clear();
+        h.Emit(QueueAt(h, 3, order, 0));
+        Assert.Equal(["Add 0 -1"], changes);
+        Assert.Equal(before, queue.UpNext);
+
+        // One far below what the slice says is removed.
+        changes.Clear();
+        order.RemoveAt(201);
+        h.Emit(QueueAt(h, 4, order, 0));
+        await Poll(() => changes.Count == 2);
+        Assert.Equal(["Remove -1 200", "Add 249 -1"], changes);
+        Assert.Equal(before.Where((_, i) => i != 200), queue.UpNext.SkipLast(1));
+
+        // Another order: the next 50 of it, and the rest when someone scrolls there.
+        h.Emit(QueueAt(h, 5, [order[0], .. order.Skip(1).Reverse()], 0));
+        Assert.Equal(Enumerable.Range(351, 50).Reverse().Select(i => (ulong)i), queue.UpNext.Select(i => i.Uid));
     }
 
     [Fact]

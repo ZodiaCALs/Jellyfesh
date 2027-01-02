@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Jellyfesh.Collections;
 using Jellyfesh.Core;
 using Jellyfesh.Formatting;
 
@@ -73,7 +74,8 @@ public sealed partial class QueueEntryItem : ArtworkItem
 
 /// <summary>
 /// The play queue: the current entry and what follows, in playback order. The slice carries the
-/// next 50 entries; longer queues page in through QueueWindow as the list scrolls. Reordering by
+/// next 50 entries; longer queues page in through QueueWindow as the list scrolls, and stay while the
+/// queue goes on: whoever has scrolled down it keeps their place when the next song begins. Reordering by
 /// drag sends MoveInQueue; the next Queue slice is the truth.
 /// </summary>
 public sealed partial class QueueViewModel : ObservableObject
@@ -104,6 +106,9 @@ public sealed partial class QueueViewModel : ObservableObject
 
     private uint RemainingCount => _queue.Position is { } p ? _queue.Length - p - 1 : _queue.Length;
 
+    /// <summary>Where Up Next begins in the whole queue.</summary>
+    private uint Start => _queue.Position is { } p ? p + 1 : 0;
+
     public void OnQueue(QueueState queue)
     {
         _queue = queue;
@@ -113,13 +118,52 @@ public sealed partial class QueueViewModel : ObservableObject
             known[Current.Uid] = Current;
         }
 
+        var before = Current;
         Current = queue.Current is { } c ? Reuse(known, c) : null;
-        var next = queue.UpNext.Select(i => Reuse(known, i)).ToList();
-        Sync(next);
+        if (UpNext.Count > queue.UpNext.Count && GoesOn(queue.UpNext))
+        {
+            // The song that was playing may be among them again (Previous); what stands further down is another row.
+            Rows.Follow(UpNext, 0, queue.UpNext, IsOf, item => before?.Uid == item.Uid ? before : new QueueEntryItem(item, _s.L));
+            _ = RenewRestAsync();
+        }
+        else
+        {
+            Sync([.. queue.UpNext.Select(i => Reuse(known, i))]);
+        }
+
         IsEmpty = queue.Length == 0;
         Summary = IsEmpty ? string.Empty : _s.L.Plural("Count_Songs", queue.Length);
         OnPropertyChanged(nameof(HasMore));
         _ = ResolveAsync([.. (Current is null ? [] : new[] { Current }), .. UpNext]);
+    }
+
+    private static bool IsOf(QueueEntryItem row, QueueItem item) => row.Uid == item.Uid;
+
+    /// <summary>
+    /// The queue is the one that shows, a few entries further or with one that came, went or moved, and not another or a shuffled
+    /// one: most of what comes next stands among the first rows.
+    /// </summary>
+    private bool GoesOn(IReadOnlyList<QueueItem> next)
+    {
+        var first = UpNext.Take(next.Count * 2).Select(i => i.Uid).ToHashSet();
+        return next.Count(i => first.Contains(i.Uid)) * 2 > next.Count;
+    }
+
+    /// <summary>The entries paged in after the slice's are read again in their places: what changed may have been among them.</summary>
+    private async Task RenewRestAsync()
+    {
+        var (version, from) = (_queue.Version, _queue.UpNext.Count);
+        var (offset, count) = (Start + (uint)from, (uint)Math.Max(0, UpNext.Count - from));
+        var rest = await _s.QueryAsync(core => core.QueueWindow(offset, count));
+        if (!rest.IsOk || version != _queue.Version)
+        {
+            return;
+        }
+
+        Rows.Follow(UpNext, from, rest.Value!, IsOf, item => new QueueEntryItem(item, _s.L));
+        Cut(from + rest.Value!.Count);
+        OnPropertyChanged(nameof(HasMore));
+        await ResolveAsync([.. UpNext]);
     }
 
     /// <summary>The list showed a row near the end: page in the next entries.</summary>
@@ -133,7 +177,7 @@ public sealed partial class QueueViewModel : ObservableObject
         _loadingMore = true;
         try
         {
-            var offset = (_queue.Position is { } p ? p + 1 : 0) + (uint)UpNext.Count;
+            var offset = Start + (uint)UpNext.Count;
             var version = _queue.Version;
             var page = await _s.QueryAsync(core => core.QueueWindow(offset, PageSize));
             if (!page.IsOk || version != _queue.Version)
@@ -142,9 +186,10 @@ public sealed partial class QueueViewModel : ObservableObject
             }
 
             var added = new List<QueueEntryItem>();
+            var listed = UpNext.Select(u => u.Uid).ToHashSet();
             foreach (var item in page.Value!)
             {
-                if (UpNext.All(u => u.Uid != item.Uid))
+                if (listed.Add(item.Uid))
                 {
                     var entry = new QueueEntryItem(item, _s.L);
                     UpNext.Add(entry);
@@ -204,8 +249,7 @@ public sealed partial class QueueViewModel : ObservableObject
     /// </summary>
     public void MoveTo(QueueEntryItem item, int upNextIndex)
     {
-        var start = _queue.Position is { } p ? p + 1 : 0;
-        var to = (uint)Math.Clamp(start + upNextIndex, 0, Math.Max(0, (int)_queue.Length - 1));
+        var to = (uint)Math.Clamp((int)Start + upNextIndex, 0, Math.Max(0, (int)_queue.Length - 1));
         _s.Send(new CoreCommand.MoveInQueue(item.Uid, to));
     }
 
@@ -224,7 +268,7 @@ public sealed partial class QueueViewModel : ObservableObject
 
     /// <summary>
     /// Updates the list in place so a reorder or a skip moves rows instead of rebuilding them.
-    /// Entries paged in beyond the slice's window are dropped: they may be stale after a change,
+    /// Entries paged in beyond the slice's window are dropped: this is another queue or another order,
     /// and scrolling pages them in again.
     /// </summary>
     private void Sync(List<QueueEntryItem> next)
@@ -247,7 +291,12 @@ public sealed partial class QueueViewModel : ObservableObject
             }
         }
 
-        while (UpNext.Count > next.Count)
+        Cut(next.Count);
+    }
+
+    private void Cut(int count)
+    {
+        while (UpNext.Count > count)
         {
             UpNext.RemoveAt(UpNext.Count - 1);
         }
