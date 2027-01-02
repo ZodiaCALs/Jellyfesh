@@ -183,6 +183,52 @@ final class ShellLayoutTests: XCTestCase {
     }
 }
 
+/// A row of Settings (Views/Settings/SettingsCards.swift): its control beside its label as long as that keeps its room.
+@MainActor
+final class SettingsRowTests: XCTestCase {
+    private final class Places {
+        var control = CGRect.zero
+    }
+
+    /// Where a control stands in a row of a width.
+    private func places(_ control: some View, in width: CGFloat) -> CGRect {
+        let places = Places()
+        let row = SettingsRow(title: Text(verbatim: "Name"), help: nil) {
+            control.background {
+                GeometryReader { place in
+                    let _ = (places.control = place.frame(in: .global))
+                    Color.clear
+                }
+            }
+        }
+        let host = NSHostingView(rootView: row.frame(width: width, height: 200, alignment: .top))
+        host.frame = CGRect(x: 0, y: 0, width: width, height: 200)
+        host.layoutSubtreeIfNeeded()
+        return places.control
+    }
+
+    func testTheControlGoesUnderALabelThatHasNoRoom() {
+        let fixed = Color.clear.frame(width: 200, height: 30)
+        let beside = places(fixed, in: 600)
+        XCTAssertEqual(beside.maxX, 600, accuracy: 0.5, "at the row's end")
+        XCTAssertEqual(beside.midY, 30, accuracy: 0.5, "in its middle")
+        XCTAssertEqual(places(fixed, in: 372).maxX, 372, accuracy: 0.5, "160 pt are left for the label")
+        let under = places(fixed, in: 371)
+        XCTAssertEqual(under.minX, 0, accuracy: 0.5)
+        XCTAssertGreaterThan(under.minY, beside.minY)
+    }
+
+    func testAControlKeepsItsWidthAndOneThatStretchesTakesHalf() {
+        // A font's long name takes more than half of the row, and is not cut.
+        let name = Text(verbatim: "A font with a name of its own").font(.system(size: 15))
+        let own = places(name.fixedSize(), in: 900).width
+        XCTAssertGreaterThan(own, 160)
+        XCTAssertEqual(places(name.lineLimit(1), in: own + 180).width, own, accuracy: 0.5)
+        XCTAssertEqual(places(Color.clear.frame(minWidth: 100, maxWidth: .infinity).frame(height: 30), in: 600).width, 294,
+                       accuracy: 0.5)
+    }
+}
+
 /// A page's place is not the page's to say (Design/FillsItsPlace.swift): with a long page in it each question was dear.
 @MainActor
 final class FillsItsPlaceTests: XCTestCase {

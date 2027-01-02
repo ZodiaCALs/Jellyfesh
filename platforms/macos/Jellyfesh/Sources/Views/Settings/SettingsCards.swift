@@ -133,33 +133,23 @@ struct SettingsRow<Control: View>: View {
     @Environment(\.palette) private var palette
     @Environment(\.compactRows) private var compact
 
-    /// The least room a label keeps beside its control.
-    private var labelWidth: CGFloat { compact ? 96 : 160 }
-
     var body: some View {
+        let under = compact ? Tokens.Space.s2 : Tokens.Space.s3
         Group {
             if stacked {
-                under
+                VStack(alignment: .leading, spacing: under) {
+                    label
+                    control
+                }
             } else {
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .center, spacing: Tokens.Space.s3) {
-                        label
-                            .frame(idealWidth: labelWidth, maxWidth: .infinity, alignment: .leading)
-                        control
-                    }
-                    under
+                LabelAndControl(labelWidth: compact ? 96 : 160, beside: Tokens.Space.s3, under: under) {
+                    label
+                    HStack(spacing: Tokens.Space.s3) { control }
                 }
             }
         }
         .padding(.vertical, compact ? Tokens.Space.s1 : Tokens.Space.s3)
         .frame(minHeight: compact ? 36 : 60)
-    }
-
-    private var under: some View {
-        VStack(alignment: .leading, spacing: compact ? Tokens.Space.s2 : Tokens.Space.s3) {
-            label
-            control
-        }
     }
 
     private var label: some View {
@@ -175,6 +165,63 @@ struct SettingsRow<Control: View>: View {
                     .foregroundStyle(palette[Tokens.Ink.ink70])
                     .fixedSize(horizontal: false, vertical: true)
             }
+        }
+    }
+}
+
+/// A label with its control at the end of the row, or under it where the label would keep less than `labelWidth`. One
+/// layout of the two, and not two to choose between: a section of Settings has dozens of rows, all made as it opens.
+private struct LabelAndControl: Layout {
+    /// The least room the label keeps beside the control.
+    var labelWidth: CGFloat
+    var beside: CGFloat
+    var under: CGFloat
+
+    /// The two in a row of a width: how large each is, and what it was offered.
+    struct Sizes {
+        var width: CGFloat?
+        var besides = true
+        var label = CGSize.zero
+        var control = CGSize.zero
+        var offers = (label: ProposedViewSize.unspecified, control: ProposedViewSize.unspecified)
+    }
+
+    func makeCache(subviews: Subviews) -> Sizes? { nil }
+
+    private func measure(_ width: CGFloat?, _ subviews: Subviews, _ cache: inout Sizes?) -> Sizes {
+        if let known = cache, known.width == width { return known }
+        var sizes = Sizes(width: width)
+        let own = subviews[1].sizeThatFits(.unspecified)
+        // Without an end it is as wide as the two are.
+        let finite = width.flatMap { $0.isFinite ? $0 : nil } ?? labelWidth + beside + own.width
+        let room = max(finite - beside, 0)
+        sizes.besides = labelWidth + own.width <= room + 0.01
+        // Beside the label a control has its own width, and one that stretches half of the row.
+        sizes.offers.control.width = sizes.besides ? max(own.width, room / 2) : room + beside
+        sizes.control = subviews[1].sizeThatFits(sizes.offers.control)
+        sizes.offers.label.width = sizes.besides ? room - sizes.control.width : room + beside
+        sizes.label = subviews[0].sizeThatFits(sizes.offers.label)
+        cache = sizes
+        return sizes
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Sizes?) -> CGSize {
+        let sizes = measure(proposal.width, subviews, &cache)
+        let width = proposal.width ?? labelWidth + beside + sizes.control.width
+        return CGSize(width: width, height: sizes.besides ? max(sizes.label.height, sizes.control.height)
+            : sizes.label.height + under + sizes.control.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Sizes?) {
+        let sizes = measure(bounds.width, subviews, &cache)
+        if sizes.besides {
+            subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.midY - sizes.label.height / 2), proposal: sizes.offers.label)
+            subviews[1].place(at: CGPoint(x: bounds.maxX - sizes.control.width, y: bounds.midY - sizes.control.height / 2),
+                              proposal: sizes.offers.control)
+        } else {
+            subviews[0].place(at: bounds.origin, proposal: sizes.offers.label)
+            subviews[1].place(at: CGPoint(x: bounds.minX, y: bounds.minY + sizes.label.height + under),
+                              proposal: sizes.offers.control)
         }
     }
 }
