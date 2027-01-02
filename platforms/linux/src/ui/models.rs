@@ -260,13 +260,10 @@ mod paged {
                     .borrow_mut()
                     .wanted(position, page_size, u32::try_from(total).unwrap_or(u32::MAX));
             if !wanted.is_empty() {
+                self.pages.borrow_mut().wait_for(wanted);
                 let obj = self.obj().clone();
                 // Load outside the view's call into the model.
-                crate::ui::state::soon(move || {
-                    for page in wanted {
-                        obj.load_page(page);
-                    }
-                });
+                crate::ui::state::soon(move || obj.load_next());
             }
             Some(item.upcast())
         }
@@ -424,6 +421,27 @@ impl PagedModel {
         self.reload(self.n_items());
     }
 
+    /// Asks for the pages whose turn it is and that somebody looks at.
+    fn load_next(&self) {
+        let imp = self.imp();
+        let page_size = imp.page_size.get().max(1);
+        loop {
+            // A list item and its row have it too.
+            let seen = |page: u32| {
+                let items = imp.items.borrow();
+                let range = page_range(page, page_size, self.n_items());
+                items[range.start as usize..range.end as usize]
+                    .iter()
+                    .any(|item| item.as_ref().is_some_and(|item| item.ref_count() > 1))
+            };
+            let next = imp.pages.borrow_mut().next(seen);
+            match next {
+                Some(page) => self.load_page(page),
+                None => return,
+            }
+        }
+    }
+
     fn load_page(&self, page: u32) {
         let arriving = self.imp().arriving.borrow().as_ref().map(|a| a.len);
         let total = arriving.unwrap_or_else(|| self.n_items());
@@ -461,6 +479,8 @@ impl PagedModel {
             });
             return;
         }
+        let page = offset / self.imp().page_size.get().max(1);
+        self.imp().pages.borrow_mut().answered(page);
         let mut filled = Vec::with_capacity(rows.len());
         {
             let mut items = self.imp().items.borrow_mut();
@@ -474,6 +494,7 @@ impl PagedModel {
         for (item, data) in filled {
             item.set_data(Some(data));
         }
+        self.load_next();
     }
 
     /// A page could not be loaded; it is asked for again when shown.
@@ -487,6 +508,7 @@ impl PagedModel {
         }
         let page = offset / self.imp().page_size.get().max(1);
         self.imp().pages.borrow_mut().failed(page, generation);
+        self.load_next();
     }
 
     /// The loaded data at `index`, if any.

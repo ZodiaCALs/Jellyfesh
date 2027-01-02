@@ -20,7 +20,7 @@ use gtk::{gdk, glib, graphene, gsk, prelude::*};
 use crate::logic::motion::{self, Way};
 use crate::ui::state::try_app;
 use crate::ui::style;
-use crate::ui::thumbs::{ArtKey, size_for};
+use crate::ui::thumbs::{ArtKey, Ticket, size_for};
 use crate::ui::widgets::motion::{Frames, scrolls};
 
 mod imp {
@@ -36,7 +36,8 @@ mod imp {
         pub round: Cell<bool>,
         /// Grows past its size with the space it gets (grid cards) or not.
         pub fixed: Cell<bool>,
-        pub generation: Cell<u64>,
+        /// The picture it waits for.
+        pub ticket: RefCell<Option<Ticket>>,
         /// The vinyl record instead of the square cover.
         pub vinyl: Cell<bool>,
         /// How far the record has turned, in degrees.
@@ -116,7 +117,8 @@ mod imp {
                 if shown < 1.0 {
                     snapshot.push_opacity(shown);
                 }
-                super::append_cover(snapshot, &rounded, texture);
+                let wide = side * widget.scale_factor() as f32;
+                super::append_cover(snapshot, &rounded, texture, super::filter_at(texture, wide));
                 if shown < 1.0 {
                     snapshot.pop();
                 }
@@ -174,7 +176,8 @@ mod imp {
                     let scale = (label / tw).max(label / th);
                     let (dw, dh) = (tw * scale, th * scale);
                     let rect = graphene::Rect::new(at + (label - dw) / 2.0, at + (label - dh) / 2.0, dw, dh);
-                    super::append_clipped(snapshot, &label_clip, texture, &rect);
+                    let filter = gsk::ScalingFilter::Trilinear;
+                    super::append_clipped(snapshot, &label_clip, texture, &rect, filter);
                 }
                 None => {
                     snapshot.push_rounded_clip(&label_clip);
@@ -216,8 +219,13 @@ const DISC: gdk::RGBA = gdk::RGBA::new(0x14 as f32 / 255.0, 0x14 as f32 / 255.0,
 const LABEL_EMPTY: gdk::RGBA = gdk::RGBA::new(0.24, 0.24, 0.26, 1.0);
 
 /// The cover in `outline` (a square with its corners): it fills the square, and the
-/// longer side is cropped.
-pub fn append_cover(snapshot: &gtk::Snapshot, outline: &gsk::RoundedRect, texture: &gdk::Texture) {
+/// longer side is cropped. `filter`: how it is made smaller ([`filter_at`]).
+pub fn append_cover(
+    snapshot: &gtk::Snapshot,
+    outline: &gsk::RoundedRect,
+    texture: &gdk::Texture,
+    filter: gsk::ScalingFilter,
+) {
     let bounds = outline.bounds();
     let side = bounds.width();
     let (tw, th) = (texture.width() as f32, texture.height() as f32);
@@ -229,7 +237,19 @@ pub fn append_cover(snapshot: &gtk::Snapshot, outline: &gsk::RoundedRect, textur
         dw,
         dh,
     );
-    append_clipped(snapshot, outline, texture, &rect);
+    append_clipped(snapshot, outline, texture, &rect, filter);
+}
+
+/// How a picture is drawn that is `wide` px wide on the screen. Down to half its size
+/// each point has its neighbours to go by, and it is drawn as it is: a list's covers
+/// are, whose pictures are made for their size. Smaller than that, points would be
+/// left out, and the renderer makes a smaller picture of it first.
+fn filter_at(texture: &gdk::Texture, wide: f32) -> gsk::ScalingFilter {
+    if texture.width().min(texture.height()) as f32 <= wide * 2.0 {
+        gsk::ScalingFilter::Linear
+    } else {
+        gsk::ScalingFilter::Trilinear
+    }
 }
 
 /// The picture at `rect`, inside `clip`.
@@ -238,9 +258,15 @@ fn append_clipped(
     clip: &gsk::RoundedRect,
     texture: &gdk::Texture,
     rect: &graphene::Rect,
+    filter: gsk::ScalingFilter,
 ) {
     snapshot.push_rounded_clip(clip);
-    snapshot.append_scaled_texture(texture, gsk::ScalingFilter::Trilinear, rect);
+    if filter == gsk::ScalingFilter::Linear {
+        snapshot.append_texture(texture, rect);
+        snapshot.pop();
+        return;
+    }
+    snapshot.append_scaled_texture(texture, filter, rect);
     // GTK 4.14's older GL renderer, the one without a graphics card, keeps the
     // scaled picture under the key of what a clip holds, and took it, square,
     // for the clipped one when only a part of a cover was drawn again. With a
@@ -341,8 +367,8 @@ impl Art {
         if *imp.key.borrow() == key && (key.is_none() || imp.texture.borrow().is_some()) {
             return;
         }
-        let generation = imp.generation.get() + 1;
-        imp.generation.set(generation);
+        // What it waited for is not for it any more.
+        imp.ticket.take();
         *imp.key.borrow_mut() = key.clone();
         let Some(key) = key else {
             self.set_texture(None);
@@ -358,13 +384,20 @@ impl Art {
         // it is the same artwork; otherwise show the placeholder.
         self.set_texture(None);
         let weak = self.downgrade();
-        app.thumbs.load(key, size, move |texture| {
-            if let Some(art) = weak.upgrade()
-                && art.imp().generation.get() == generation
-            {
+        let ticket = app.thumbs.load(key, size, move |texture| {
+            if let Some(art) = weak.upgrade() {
+                art.imp().ticket.take();
                 art.loaded(texture.cloned());
             }
         });
+        *imp.ticket.borrow_mut() = ticket;
+    }
+
+    /// It will show another picture: one that is still loading is not waited for.
+    pub fn stop_waiting(&self) {
+        if self.imp().ticket.take().is_some() {
+            self.imp().key.take();
+        }
     }
 
     pub fn set_texture(&self, texture: Option<gdk::Texture>) {
