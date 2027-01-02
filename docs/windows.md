@@ -128,7 +128,16 @@ window's thread decides whether frames are dropped, and what else happens meanwh
   which is a fast throw, and one in two frames, each with the time of a frame, the window's thread in it and .NET's collections. Runners
   differ about threefold, so a row is also counted in plain lines of text measured on the same runner.
 
-@@NUMBERS@@
+CI's runners have no graphics card, so more than half of such a frame is drawing. Before and now, 3,000 songs at 8 rows a frame (the
+runners before were a third faster):
+
+| | Before | Now |
+| --- | --- | --- |
+| 95 % of the frames within | 43–46 ms | 35 ms |
+| The longest frame | 189–255 ms | 37 ms |
+| The window's thread a row, in plain lines of text | 92 | 49 |
+| A playlist of 3,000, the longest frame | 156–171 ms | 38 ms |
+| The window sized on Songs, 95 % of the frames within | 109–216 ms | 80 ms |
 
 ### The language, the proxy, accounts and on-device models
 
