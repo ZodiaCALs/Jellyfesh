@@ -285,6 +285,8 @@ mod imp {
         pub(super) parts: RefCell<Option<Rc<Parts>>>,
         pub(super) extras: Extras,
         pub(super) shows: Cell<Shows>,
+        /// The item it shows them of, by its address.
+        pub shown: Cell<usize>,
         pub(super) names: RefCell<Names>,
         /// The song plays here: the play button is offered.
         pub plays: Cell<bool>,
@@ -829,14 +831,26 @@ impl ListRow {
             });
             detail.set_text(&d.detail);
         }
+        let of = imp
+            .item
+            .borrow()
+            .as_ref()
+            .map_or(0, |(item, _)| item.as_ptr() as usize);
+        let same = imp.shown.replace(of) == of;
         if shows.downloaded {
-            made(&imp.extras.downloaded, self, || {
+            let mark = made(&imp.extras.downloaded, self, || {
                 let mark = Glyph::new("download", MARK);
                 mark.add_css_class("downloaded-mark");
                 buttons::tip(&mark, || tr("Downloaded"));
                 mark.update_property(&[gtk::accessible::Property::Label(&tr("Downloaded"))]);
                 mark
             });
+            if same && !imp.shows.get().downloaded && self.is_mapped() {
+                // Downloaded just now, under one's eyes: it springs up.
+                mark.set_child_visible(true);
+                mark.set_name_glyph("");
+                mark.pop_to("download", true);
+            }
         }
         if shows.link {
             made(&imp.extras.link, self, || {

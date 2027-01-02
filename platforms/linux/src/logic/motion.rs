@@ -1005,9 +1005,17 @@ pub fn value(m: Movement) -> Drive {
 
 /// What was loading, in the place of its placeholder.
 pub fn loaded(m: Movement) -> Drive {
+    match loaded_ms(m) {
+        0 => Drive::Jump,
+        ms => Drive::fluid(ms),
+    }
+}
+
+/// [`loaded`] in ms, for what the toolkit fades itself.
+pub fn loaded_ms(m: Movement) -> u32 {
     match m {
-        Movement::None => Drive::Jump,
-        _ => Drive::fluid(lively::FADE_MS),
+        Movement::None => 0,
+        _ => lively::FADE_MS,
     }
 }
 
@@ -1634,6 +1642,7 @@ mod tests {
         assert_eq!(shape(Movement::Calm).ms(), 160.0);
         assert_eq!(value(Movement::Calm).ms(), 240.0);
         assert_eq!(loaded(Movement::Fades).ms(), 140.0);
+        assert_eq!((loaded_ms(Movement::Lively), loaded_ms(Movement::None)), (140, 0));
         assert_eq!(colours_ms(Movement::Lively), 600);
         assert_eq!(colours_ms(Movement::Fades), 160);
         assert_eq!(slider(Movement::Fades).ms(), 160.0);
