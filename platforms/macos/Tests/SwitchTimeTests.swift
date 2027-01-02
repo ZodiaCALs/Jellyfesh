@@ -41,6 +41,8 @@ enum LargeLibrary {
 @MainActor
 final class SwitchTimer {
     struct Time {
+        /// From the change to the end of the first frame after it (ms).
+        var first: Double
         /// From the change to the end of the longest stretch of work, whose frame has the new page (ms).
         var shown: Double
         /// The main thread's work in the second after it (ms).
@@ -70,7 +72,8 @@ final class SwitchTimer {
         let done = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
         CFRunLoopRemoveObserver(CFRunLoopGetMain(), observer, .commonModes)
         let longest = stretches.max { $0.end - $0.start < $1.end - $1.start }
-        return Time(shown: ((longest?.end ?? began) - began) * 1_000, work: Double(done - work) / 1_000_000)
+        return Time(first: ((stretches.first?.end ?? began) - began) * 1_000, shown: ((longest?.end ?? began) - began) * 1_000,
+                    work: Double(done - work) / 1_000_000)
     }
 }
 
@@ -118,16 +121,18 @@ final class SwitchTimeTests: XCTestCase {
                 if round > 0 {
                     times[index].append(time)
                 } else {
-                    print(String(format: "first visit: %@: shown %.1f, work %.1f", step.0, time.shown, time.work))
+                    print(String(format: "first visit: %@: first frame %.1f, shown %.1f, work %.1f", step.0, time.first, time.shown,
+                                 time.work))
                 }
             }
             if round == 0 || round == 7 { print(String(format: "memory: %.0f MB after %d rounds", Memory.megabytes, round + 1)) }
         }
         func middle(_ values: [Double]) -> Double { values.sorted()[values.count / 2] }
-        print("switch times, the middle of \(times[0].count) (ms): shown, and the main thread's work in the second after")
+        print("switch times, the middle of \(times[0].count) (ms): the first frame, the longest's end, and the main thread's work "
+            + "in the second after")
         for (step, times) in zip(steps, times) {
-            print(String(format: "switch time: %@: shown %.1f, work %.1f", step.0, middle(times.map(\.shown)),
-                         middle(times.map(\.work))))
+            print(String(format: "switch time: %@: first frame %.1f, shown %.1f, work %.1f", step.0, middle(times.map(\.first)),
+                         middle(times.map(\.shown)), middle(times.map(\.work))))
         }
         XCTAssertFalse(router.nowPlayingShown)
     }
