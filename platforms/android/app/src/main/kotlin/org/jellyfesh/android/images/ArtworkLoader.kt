@@ -165,7 +165,8 @@ fun rememberArtwork(loader: ArtworkLoader, key: ArtKey?, sizePx: Int): ImageBitm
     // Keyed, so a new key never shows the previous key's image while it loads.
     val state = remember(key, sizePx) { mutableStateOf(key?.let { loader.cached(it, sizePx) ?: loader.near(it) }) }
     LaunchedEffect(key, sizePx) {
-        if (key != null && loader.cached(key, sizePx) == null) loader.load(key, sizePx)?.let { state.value = it }
+        // Also when it is in memory by now: another row may have read the same cover since this one was composed.
+        if (key != null) loader.load(key, sizePx)?.let { state.value = it }
     }
     return state.value
 }
