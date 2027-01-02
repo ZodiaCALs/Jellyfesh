@@ -133,20 +133,18 @@ internal static class Motion
         failure is ArgumentException or InvalidOperationException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException;
 
     /// <summary>It is there unseen until the next frame has been drawn, and comes then. What WinUI cannot do with it leaves it where it is, whole.</summary>
+    /// <remarks>
+    /// WinUI leaves what has no opacity out of the picture, and an animation alone does not always have it drawn again: a dialog's sheet,
+    /// which has a visual of its own for its shadow, showed only once its fade was over. So it is given its opacity first, and the
+    /// movement takes it from there in the same frame. It is whole too if the movement is refused.
+    /// </remarks>
     private static void AfterFrame(UIElement element, Action come)
     {
         element.Opacity = 0;
         AfterFrame(() =>
         {
-            try
-            {
-                come();
-            }
-            catch
-            {
-                element.Opacity = 1;
-                throw;
-            }
+            element.Opacity = 1;
+            come();
         });
     }
 
@@ -224,6 +222,7 @@ internal static class Motion
 
         void Grow()
         {
+            content.Opacity = 1; // before it moves, as in AfterFrame
             Centre(content);
             Come(content, passage);
         }

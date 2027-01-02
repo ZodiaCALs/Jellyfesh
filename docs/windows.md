@@ -68,7 +68,9 @@ out. Each kind of movement has a class of its own beside it: `Stage` (a page tha
   within a quarter of a hundredth of the true one (`MovementTests`).
 * **What comes waits for its first frame.** The compositor's clock runs while the window's thread makes the first frame
   of a page, a dialog or a menu, and that can take longer than the movement, which would be over when it shows. `Motion.AfterFrame` starts
-  it with the next one; until then the part is there and unseen.
+  it with the next one; until then the part is there and unseen. It gets its opacity back just before it moves: WinUI leaves what has
+  none out of the picture, and an animation alone does not have it drawn again where it has a visual of its own, as a dialog's
+  sheet has for its shadow. The sheet showed only once its fade was over.
 * **A movement turns round where it is**: it starts from the value the property has, not from its beginning. Its speed is lost
   there, which WinUI cannot say.
 * **A card's cover** is carried by a picture of its own in a layer over the pages and under the player. WinUI's connected
@@ -78,6 +80,8 @@ out. Each kind of movement has a class of its own beside it: `Stage` (a page tha
 * **A dialog** (`Sheets`) is in a popup that only the list of open popups gives. Its transitions are taken away in `Loading`, as WinUI sets
   them up with the first layout. It goes before it closes: `Closing` waits for the sheet, 0.4 s at most, as nothing moves in a window that
   is minimised. What moves has no `RenderTransform`: WinUI throws when it is asked for both (the sheet had the one of WinUI's template).
+* **One dialog takes another's place** (`ShellPlatform.ShowGuideAsync`: the question before Delete Account, a sign-in from the plugin guide).
+  WinUI has one at a time, so the first goes, and does not come back before the second has been there.
 * **A menu** goes at once: WinUI takes it out of the window as it closes. Behind a solid one there is no acrylic of Windows', which
   showed round it while it grew.
 * **Rows** (`RowGlide`) are measured against the one the list keeps in its place: scrolled down, nothing glides for what goes above.
