@@ -1,5 +1,6 @@
 package org.jellyfesh.android.ui.library
 
+import org.jellyfesh.android.ui.theme.rememberTouches
 import org.jellyfesh.logic.nav.ReturnFocus
 import org.jellyfesh.logic.core.ItemRef
 import org.jellyfesh.android.ui.player.KnownInfo
@@ -7,7 +8,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Box
@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -38,7 +39,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
@@ -77,9 +77,10 @@ import org.jellyfesh.android.ui.components.PullToRefresh
 import org.jellyfesh.android.ui.components.rememberPageRefresh
 import org.jellyfesh.logic.core.RefreshPage
 import org.jellyfesh.android.ui.components.TrackRow
+import org.jellyfesh.android.ui.components.TrackRowWaiting
 import org.jellyfesh.android.ui.data.LocalGraph
 import org.jellyfesh.android.ui.data.rememberPagedSource
-import org.jellyfesh.android.ui.data.rememberQuery
+import org.jellyfesh.android.ui.data.rememberPageQuery
 import org.jellyfesh.android.ui.nav.LocalNav
 import org.jellyfesh.android.ui.theme.IconKind
 import org.jellyfesh.android.ui.theme.Jf
@@ -100,6 +101,35 @@ import org.jellyfesh.logic.playlist.PlaylistReorder
 import org.jellyfesh.logic.state.CoreState
 import org.jellyfesh.tokens.Tokens
 import org.jellyfesh.android.ui.theme.rounded
+import androidx.compose.foundation.background
+import org.jellyfesh.android.ui.motion.glides
+import org.jellyfesh.android.ui.motion.makesRoom
+import org.jellyfesh.android.ui.motion.rememberRowMoves
+import org.jellyfesh.android.ui.motion.LocalFlights
+import org.jellyfesh.android.ui.motion.Origin
+import org.jellyfesh.android.ui.motion.Perch
+import org.jellyfesh.android.ui.motion.cascades
+import org.jellyfesh.android.ui.motion.part
+import org.jellyfesh.android.ui.motion.perch
+import org.jellyfesh.android.ui.motion.rememberCascade
+import org.jellyfesh.android.ui.nav.LocalPageKey
+import org.jellyfesh.android.ui.theme.jfShadow
+import org.jellyfesh.android.ui.motion.underFinger
+
+/** The place of this page's own cover, which the card it was opened from flies to. */
+@Composable
+internal fun rememberPagePerch(): Perch? {
+    val page = LocalPageKey.current
+    return remember(page) { page?.let { Perch(it, Perch.OWN) } }
+}
+
+/** What the card showed that this page was opened from: the page shows it until it has read its own. */
+@Composable
+internal fun rememberOrigin(): Origin? {
+    val page = LocalPageKey.current
+    val flights = LocalFlights.current
+    return remember(page) { page?.let { flights?.origin(it) } }
+}
 
 /** The large artwork, title and facts at the top of a detail screen. */
 @Composable
@@ -109,10 +139,11 @@ private fun DetailHeader(art: ArtKey?, title: String, subtitle: String?, facts: 
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        ArtworkImage(art, title, 220.dp, rounded(Tokens.Artwork.radiusGrid.dp), Modifier.padding(bottom = 10.dp))
-        JfText(title, style = JfType.title, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
-        if (subtitle != null) JfText(subtitle, style = JfType.nowPlayingArtist, color = Jf.colors.ink70, textAlign = TextAlign.Center)
-        if (facts != null) JfText(facts, style = JfType.listSecondary, color = Jf.colors.ink70, textAlign = TextAlign.Center)
+        ArtworkImage(art, title, 220.dp, rounded(Tokens.Artwork.radiusGrid.dp), Modifier.padding(bottom = 10.dp).perch(rememberPagePerch(), art, title, gridRadius()))
+        JfText(title, style = JfType.title, textAlign = TextAlign.Center, modifier = Modifier.part(0).semantics { heading() })
+        if (subtitle != null) JfText(subtitle, style = JfType.nowPlayingArtist, color = Jf.colors.ink70, textAlign = TextAlign.Center, modifier = Modifier.part(1))
+        // Its line is there before it is read, so nothing under it moves when it comes.
+        JfText(facts ?: " ", style = JfType.listSecondary, color = Jf.colors.ink70, textAlign = TextAlign.Center, modifier = Modifier.part(1))
     }
 }
 
@@ -145,15 +176,12 @@ fun AlbumHeader(
             horizontalAlignment = if (wide) Alignment.Start else Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            if (wide) {
-                ArtworkImage(art, title, 240.dp, rounded(Tokens.Artwork.radiusGrid.dp), Modifier.padding(bottom = 12.dp))
-            } else {
-                ArtworkFill(art, title, rounded(Tokens.Artwork.radiusGrid.dp), px, Modifier.padding(bottom = 12.dp))
-            }
+            val cover = Modifier.padding(bottom = 12.dp).perch(rememberPagePerch(), art, title, gridRadius())
+            if (wide) ArtworkImage(art, title, 240.dp, rounded(Tokens.Artwork.radiusGrid.dp), cover) else ArtworkFill(art, title, rounded(Tokens.Artwork.radiusGrid.dp), px, cover)
             val align = if (wide) TextAlign.Start else TextAlign.Center
             // What it is, as the Mac writes it: 11 sp bold capitals, spaced a little.
-            if (kind != null) JfText(kind.uppercase(), style = JfType.kind, color = Jf.colors.ink70, textAlign = align)
-            JfText(title, style = JfType.title, textAlign = align, modifier = Modifier.semantics { heading() })
+            if (kind != null) JfText(kind.uppercase(), style = JfType.kind, color = Jf.colors.ink70, textAlign = align, modifier = Modifier.part(0))
+            JfText(title, style = JfType.title, textAlign = align, modifier = Modifier.part(0).semantics { heading() })
             if (artist != null) {
                 // Pressed or pointed at, the name stands on a soft capsule that reaches a little past it.
                 val link = if (onArtist == null) {
@@ -161,16 +189,20 @@ fun AlbumHeader(
                 } else {
                     Modifier
                         .offset(x = if (wide) (-10).dp else 0.dp)
-                        .clickable(remember { MutableInteractionSource() }, rememberSoftFill(CircleShape), role = Role.Button, onClick = onArtist)
+                        .clickable(rememberTouches(), rememberSoftFill(CircleShape), role = Role.Button, onClick = onArtist)
                         .padding(horizontal = 10.dp, vertical = 2.dp)
                 }
-                JfText(artist, link, JfType.nowPlayingArtist, Jf.colors.accentText, textAlign = align)
+                JfText(artist, Modifier.part(1).then(link), JfType.nowPlayingArtist, Jf.colors.accentText, textAlign = align)
             }
-            if (details != null) JfText(details, style = JfType.listSecondary, color = Jf.colors.ink70, textAlign = align)
-            if (note != null) JfText(note, style = JfType.listSecondary, color = Jf.colors.ink70, textAlign = align)
+            if (details != null) JfText(details, style = JfType.listSecondary, color = Jf.colors.ink70, textAlign = align, modifier = Modifier.part(1))
+            if (note != null) JfText(note, style = JfType.listSecondary, color = Jf.colors.ink70, textAlign = align, modifier = Modifier.part(1))
         }
     }
 }
+
+/** How round a large cover is, in the look's corners. */
+@Composable
+private fun gridRadius(): androidx.compose.ui.unit.Dp = Tokens.Artwork.radiusGrid.dp * Jf.look.cornerScale
 
 /** The line under a list of songs: "12 songs, 48 minutes" (an album's, a source's album or playlist). */
 @Composable
@@ -203,26 +235,34 @@ fun AlbumScreen(id: Long, title: String, state: CoreState) {
     var reloads by remember(id) { mutableIntStateOf(0) }
     val refresh = rememberPageRefresh({ RefreshPage.Album(id) }, reload = { reloads++ })
     val refreshAction = SheetAction(stringResource(R.string.action_refresh), R.drawable.ic_refresh) { refresh.refresh() }
-    val tracks by rememberQuery(id, state.libraryRevision, reloads) { it.albumTracks(id) }
+    val tracks by rememberPageQuery("tracks", id, state.library.songs, reloads) { it.albumTracks(id) }
     val listState = rememberLazyListState()
     val headerGone by remember { derivedStateOf { listState.firstVisibleItemIndex > 1 } }
     val playing = state.nowPlaying?.track
+    val origin = rememberOrigin()
+    val first = rememberCascade(tracks is QueryResult.Ok)
     Box(Modifier.fillMaxSize()) {
         PullToRefresh(refresh.refreshing, onRefresh = refresh::refresh) {
             LazyColumn(state = listState, modifier = Modifier.fillMaxSize().fadeUnderTop(barFade()), contentPadding = listPadding()) {
                 item(key = "bar-space") { Box(Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = 56.dp)) }
                 when (val t = tracks) {
-                    QueryResult.Loading -> item(key = "state") { LoadingRow() }
+                    // What its card said is there from the first frame, for the cover to fly to.
+                    QueryResult.Loading -> if (origin == null) {
+                        item(key = "state") { LoadingRow() }
+                    } else {
+                        item(key = "header") { AlbumHeader(origin.art, title, origin.artist, " ", onArtist = {}) }
+                        item(key = "play") { PlayButtons(onPlay = {}, onShuffle = {}, Modifier.part(2)) { JfIconButton(R.drawable.ic_more, stringResource(R.string.action_more), {}, kind = IconKind.Page) } }
+                    }
                     is QueryResult.NotAvailable -> item(key = "state") { Notice(stringResource(R.string.not_available_yet)) }
                     is QueryResult.Failed -> item(key = "state") { Notice(stringResource(R.string.query_failed, t.message), warning = true) }
                     is QueryResult.Ok -> {
                         val list = t.value
-                        val first = list.firstOrNull()
-                        val artist = first?.albumArtist ?: first?.artist
+                        val song = list.firstOrNull()
+                        val artist = song?.albumArtist ?: song?.artist
                         item(key = "header") {
                             val details = listOfNotNull(
                                 list.firstNotNullOfOrNull { it.genre?.takeIf(String::isNotBlank) },
-                                first?.year?.toString(),
+                                song?.year?.toString(),
                                 pluralStringResource(R.plurals.count_songs, list.size, list.size),
                             ).joinToString(" · ")
                             val scope = rememberCoroutineScope()
@@ -236,12 +276,13 @@ fun AlbumScreen(id: Long, title: String, state: CoreState) {
                                     Unit
                                 }
                             }
-                            AlbumHeader(ArtKey.ofHash(first?.artworkHash), title, artist, details, openArtist)
+                            AlbumHeader(ArtKey.ofHash(song?.artworkHash), title, artist, details, openArtist)
                         }
                         item(key = "play") {
                             PlayButtons(
                                 onPlay = { graph.send(Command.PlayCollection(CollectionRef.Album(id), 0, false)) },
                                 onShuffle = { graph.send(Command.PlayCollection(CollectionRef.Album(id), 0, true)) },
+                                Modifier.part(2),
                             ) {
                                 JfIconButton(R.drawable.ic_more, stringResource(R.string.action_more), {
                                     actions.showForCollection(
@@ -265,6 +306,7 @@ fun AlbumScreen(id: Long, title: String, state: CoreState) {
                                 val artistLine = track.artist?.takeIf { it != artist }
                                 val target = TrackTarget(ref, track.title, Labels.artistAlbum(track.artist, track.album), id, title, artist = track.artist)
                                 TrackRow(
+                                    modifier = Modifier.cascades(first, index),
                                     title = track.title,
                                     subtitle = artistLine,
                                     showArt = false,
@@ -302,8 +344,9 @@ fun ArtistScreen(id: Long, name: String, state: CoreState) {
     var reloads by remember(id) { mutableIntStateOf(0) }
     val refresh = rememberPageRefresh({ RefreshPage.Artist(id) }, reload = { reloads++ })
     val refreshAction = SheetAction(stringResource(R.string.action_refresh), R.drawable.ic_refresh) { refresh.refresh() }
-    val albums by rememberQuery(id, state.libraryRevision, reloads) { it.artistAlbums(id) }
+    val albums by rememberPageQuery("albums", id, state.library.songs, reloads) { it.artistAlbums(id) }
     val cellPx = with(LocalDensity.current) { 180.dp.roundToPx() }
+    val first = rememberCascade(albums is QueryResult.Ok)
     Box(Modifier.fillMaxSize()) {
         PullToRefresh(refresh.refreshing, onRefresh = refresh::refresh) {
             LazyVerticalGrid(
@@ -339,8 +382,10 @@ fun ArtistScreen(id: Long, name: String, state: CoreState) {
                     is QueryResult.Ok -> items(a.value.size, key = { a.value[it].id }) { i ->
                         val album = a.value[i]
                         AlbumCard(
+                            modifier = Modifier.cascades(first, i, cover = true),
                             title = album.title,
                             subtitle = album.year?.toString(),
+                            artist = album.albumArtist,
                             art = ArtKey.ofHash(album.artworkHash),
                             sizePx = ArtworkSizes.bucket(cellPx),
                             onClick = { nav.openAlbum(album.id, album.title) },
@@ -373,9 +418,11 @@ fun PlaylistScreen(id: Long, name: String, state: CoreState) {
     var reloads by remember(id) { mutableIntStateOf(0) }
     val refresh = rememberPageRefresh({ RefreshPage.Playlist(id) }, reload = { reloads++ })
     val refreshAction = SheetAction(stringResource(R.string.action_refresh), R.drawable.ic_refresh) { refresh.refresh() }
-    val summary by rememberQuery(id, state.libraryRevision, reloads) { it.playlist(id) }
+    val summary by rememberPageQuery("playlist", id, state.library.entries, reloads) { it.playlist(id) }
     val listState = rememberLazyListState()
-    val entries = rememberPagedSource(listState, state.libraryRevision, id, rowOffset = 3) { core, offset, limit -> core.playlistEntries(id, offset, limit) }
+    val entries = rememberPagedSource(listState, state.library.entries, id, rowOffset = 3, total = { it.playlist(id)?.entryCount ?: 0 }) { core, offset, limit ->
+        core.playlistEntries(id, offset, limit).map { PlaylistSong(it.entryId, SongItem.of(it.row)) }
+    }
     val headerGone by remember { derivedStateOf { listState.firstVisibleItemIndex > 1 } }
     val playing = state.nowPlaying?.track
     val current = (summary as? QueryResult.Ok)?.value
@@ -389,6 +436,12 @@ fun PlaylistScreen(id: Long, name: String, state: CoreState) {
     var pending by remember(id) { mutableStateOf<PendingMove?>(null) }
     // The local order holds until rows read after the core's change arrive.
     val shownPending = PlaylistReorder.stillPending(pending, entries.rowsRevision)
+    // Read page by page: what is new as it scrolls is simply there.
+    val rows = rememberRowMoves(comes = false)
+    val still = underFinger(drag?.entryId)
+    val lifted = rounded(Tokens.Radius.rMd.dp)
+    val origin = rememberOrigin()
+    val first = rememberCascade(entries.count > 0)
     Box(Modifier.fillMaxSize()) {
         PullToRefresh(refresh.refreshing, onRefresh = refresh::refresh) {
             LazyColumn(state = listState, modifier = Modifier.fillMaxSize().fadeUnderTop(barFade()), contentPadding = listPadding()) {
@@ -400,12 +453,13 @@ fun PlaylistScreen(id: Long, name: String, state: CoreState) {
                             totalLength(it.durationMs).takeIf { _ -> it.durationMs > 0 },
                         ).joinToString(" · ")
                     }
-                    DetailHeader(ArtKey.ofHash(current?.artworkHash), title, null, facts)
+                    DetailHeader(ArtKey.ofHash(current?.artworkHash) ?: origin?.art.takeIf { current == null }, title, null, facts)
                 }
                 item(key = "play") {
                     PlayButtons(
                         onPlay = { graph.send(Command.PlayCollection(CollectionRef.Playlist(id), 0, false)) },
                         onShuffle = { graph.send(Command.PlayCollection(CollectionRef.Playlist(id), 0, true)) },
+                        Modifier.part(2),
                         centred = true,
                     ) {
                         JfIconButton(R.drawable.ic_more, stringResource(R.string.action_more), {
@@ -421,16 +475,22 @@ fun PlaylistScreen(id: Long, name: String, state: CoreState) {
                 }
                 pagedStates(entries, R.drawable.ic_playlist, R.string.playlist_empty, R.string.playlist_empty_body)
                 val count = entries.count
-                items(count, key = { i -> entries[PlaylistReorder.rowAt(i, shownPending)]?.entryId ?: "pending-$i" }) { i ->
+                items(
+                    count,
+                    key = { i -> entries.key(PlaylistReorder.rowAt(i, shownPending)) { it.entryId } },
+                    contentType = { i -> if (entries[PlaylistReorder.rowAt(i, shownPending)] == null) null else "song" },
+                ) { i ->
                     val entry = entries[PlaylistReorder.rowAt(i, shownPending)]
-                    if (entry != null) {
-                        val row = entry.row
-                        val subtitle = Labels.artistAlbum(row.artist, row.album)
+                    if (entry == null) {
+                        TrackRowWaiting()
+                    } else {
+                        val song = entry.song
+                        val target = song.target
                         val dragging = drag?.entryId == entry.entryId
                         // The song menu with Remove from Playlist: More, a long press or a right-click.
                         val menu = {
                             actions.showFor(
-                                TrackTarget.ofRow(row, subtitle),
+                                target,
                                 extra = listOf(
                                     SheetAction(removeLabel, R.drawable.ic_close, destructive = true) {
                                         graph.send(Command.RemoveFromPlaylist(id, listOf(entry.entryId)))
@@ -439,22 +499,20 @@ fun PlaylistScreen(id: Long, name: String, state: CoreState) {
                             )
                         }
                         TrackRow(
-                            title = row.title,
-                            subtitle = subtitle,
-                            art = ArtKey.ofHash(row.artworkHash) ?: ArtKey.of(row.artwork),
-                            durationMs = row.durationMs,
-                            playing = row.track == playing,
-                            missing = row.missing,
-                            downloaded = row.downloaded,
-                            heart = rememberHeart(row.track, known = row.favorite),
-                            returnKey = ReturnFocus.song(row.track),
-                            names = rememberNames(actions, TrackTarget.ofRow(row, subtitle)),
-                            modifier = Modifier
+                            title = target.title,
+                            subtitle = target.subtitle,
+                            art = song.art,
+                            durationMs = song.durationMs,
+                            playing = song.track == playing,
+                            missing = song.missing,
+                            downloaded = target.downloaded,
+                            heart = rememberHeart(song.track, known = song.favorite),
+                            returnKey = song.returnKey,
+                            names = rememberNames(actions, target),
+                            modifier = Modifier.cascades(first, i).then(glides(rows, still))
                                 .zIndex(if (dragging) 1f else 0f)
-                                .graphicsLayer {
-                                    translationY = PlaylistReorder.shift(i, drag, rowPx, count)
-                                    if (dragging) shadowElevation = 12f
-                                }
+                                .makesRoom(i, PlaylistReorder.shift(i, drag, rowPx, count), dragging, rowPx)
+                                .then(if (dragging) Modifier.jfShadow(2, lifted).background(Jf.colors.cloud, lifted) else Modifier)
                                 .semantics {
                                     customActions = listOfNotNull(
                                         PlaylistReorder.step(id, entry.entryId, i, -1, count)?.let { command ->
@@ -478,7 +536,7 @@ fun PlaylistScreen(id: Long, name: String, state: CoreState) {
                                         val held = drag
                                         drag = null
                                         if (held != null) {
-                                            PlaylistReorder.drop(id, held, rowPx, count, state.libraryRevision)?.let { (move, command) ->
+                                            PlaylistReorder.drop(id, held, rowPx, count, state.library.entries)?.let { (move, command) ->
                                                 pending = move
                                                 graph.send(command)
                                             }
@@ -494,6 +552,10 @@ fun PlaylistScreen(id: Long, name: String, state: CoreState) {
         BackBar(onBack = nav::back, title = title.takeIf { headerGone }, modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars))
     }
 }
+
+/** A song of a playlist: an entry, for the same song can be in it twice. */
+@Immutable
+private class PlaylistSong(val entryId: Long, val song: SongItem)
 
 /** A playlist row's height (a [TrackRow]: the 52 dp row with its 8 dp of padding). */
 private val PLAYLIST_ROW = (Tokens.Player.rowHeight + 8).dp

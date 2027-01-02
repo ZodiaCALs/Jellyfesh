@@ -56,6 +56,8 @@ tasks.test {
     useJUnitPlatform()
     systemProperty("uniffi.component.jellyfesh.libraryOverride", nativeLibrary)
     systemProperty("jellyfesh.repoRoot", repoRoot.path)
+    // Proxies named in the environment count before the ones the app answers for the system (docs/proxy.md).
+    listOf("https_proxy", "HTTPS_PROXY", "http_proxy", "HTTP_PROXY", "all_proxy", "ALL_PROXY").forEach { environment.remove(it) }
     testLogging {
         events("passed", "skipped", "failed")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL

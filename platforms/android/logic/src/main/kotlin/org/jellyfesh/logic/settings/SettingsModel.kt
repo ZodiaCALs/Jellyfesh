@@ -196,8 +196,11 @@ enum class SettingsGroup {
     MiniPlayer,
     AppIcon,
 
-    /** The app icon that draws itself at a cold start (v0.1.2, ADR-0047). */
-    OpeningAnimation,
+    /** How much the app moves (v0.2.0, ADR-0056), and the app icon that draws itself at a cold start (v0.1.2, ADR-0047). */
+    Animations,
+
+    /** The language the app is in (v0.2.0, ADR-0055). */
+    Language,
 
     /** Customize…, which opens Extensions › Customize (v0.0.7). */
     Customize,
@@ -242,6 +245,9 @@ enum class SettingsGroup {
     Installed,
     CommunityPlugins,
 
+    /** How everything Jellyfesh fetches reaches the internet (v0.2.0, docs/proxy.md). */
+    Proxy,
+
     // Extensions
     JellyfeshPro,
 
@@ -267,7 +273,8 @@ object SettingsLayout {
             SettingsGroup.Lyrics,
             SettingsGroup.MiniPlayer,
             SettingsGroup.AppIcon,
-            SettingsGroup.OpeningAnimation,
+            SettingsGroup.Animations,
+            SettingsGroup.Language,
             SettingsGroup.Customize,
         )
         SettingsSection.Playback -> listOf(
@@ -294,7 +301,7 @@ object SettingsLayout {
             SettingsGroup.DownloadNetwork,
             SettingsGroup.DownloadSpace,
         )
-        SettingsSection.Sources -> listOf(SettingsGroup.AddSource, SettingsGroup.Installed, SettingsGroup.CommunityPlugins)
+        SettingsSection.Sources -> listOf(SettingsGroup.AddSource, SettingsGroup.Installed, SettingsGroup.CommunityPlugins, SettingsGroup.Proxy)
         SettingsSection.Extensions -> listOf(SettingsGroup.JellyfeshPro, SettingsGroup.InstalledExtensions)
         SettingsSection.About -> listOf(SettingsGroup.About, SettingsGroup.Updates)
     }

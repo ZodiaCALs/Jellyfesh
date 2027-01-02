@@ -61,6 +61,7 @@ class PortLyricTimeline(private val timeline: LyricTimeline) : LyricTimelineLook
             placeStarts = timeline.placeStarts.longs(),
             placeLines = timeline.placeLines.longs(),
             placeCurrent = timeline.placeCurrent,
+            wordHeld = timeline.wordHeld,
         )
     }
 }

@@ -39,12 +39,34 @@ interface CoreClient {
     fun favorites(offset: Int, limit: Int): List<TrackRow>
     fun isFavorite(track: TrackRef): Boolean
 
+    /** Which of [tracks] are favourites, in their order: a page of rows asks once, not each row as it appears. */
+    fun favoritesAmong(tracks: List<TrackRef>): List<Boolean>
+
     /** A cached JPEG of the artwork with this hash at about [sizePx] (64 to 1024), or null. */
     fun artworkThumbnail(hash: String, sizePx: Int): String?
     fun queueWindow(offset: Int, limit: Int): List<QueueItem>
     fun history(): List<HistoryEntry>
     fun roots(): List<String>
     fun stats(): LibraryStats
+
+    /** When each part of the library last changed. Answered at once, never behind a query. */
+    fun libraryRevisions(): LibraryRevisions
+
+    /**
+     * The language the person reads (a BCP 47 tag), at the start and after a change: what sources tell people
+     * comes in it, where they have words for it.
+     */
+    fun setLanguage(language: String)
+
+    /**
+     * How the core asks which proxies the system has for an address, while the Proxy setting is System
+     * (docs/proxy.md): [proxiesFor] answers in the order to try (`http://host:port`, `socks5://host:port`,
+     * `direct://`), from the core's own threads, several at once. Set it right after the start.
+     */
+    fun setSystemProxies(proxiesFor: (url: String) -> List<String>)
+
+    /** Whether [address] is one the Proxy setting can use (the free function `proxy_address_ok`). */
+    fun proxyAddressOk(address: String): Boolean
 
     /**
      * The plugin's settings schema in [language] (a BCP 47 tag; English where a word has no
@@ -57,6 +79,12 @@ interface CoreClient {
      * when it is cached, else null while the core fetches it ([CoreEvent.Artwork] follows).
      */
     fun sourceArtwork(url: String, sizePx: Int): String?
+
+    /**
+     * Takes back a [sourceArtwork] request that still waits its turn: a cover that was scrolled past. True: it is
+     * not fetched, and no [CoreEvent.Artwork] comes for it. False: it is on its way or done, and its event comes.
+     */
+    fun forgetSourceArtwork(url: String, sizePx: Int): Boolean
 
     /** Reports what the store says about Jellyfesh Pro, after the store glue verified it. */
     fun setStoreEntitlement(entitlement: StoreEntitlement)

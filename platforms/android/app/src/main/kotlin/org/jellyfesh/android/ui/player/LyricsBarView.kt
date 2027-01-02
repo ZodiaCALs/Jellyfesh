@@ -1,16 +1,15 @@
 package org.jellyfesh.android.ui.player
 
+import org.jellyfesh.android.ui.theme.rememberTouches
 import org.jellyfesh.android.ui.theme.sungInk
 import org.jellyfesh.android.ui.theme.focusRing
-import org.jellyfesh.android.ui.theme.fontFamily
+import org.jellyfesh.android.ui.theme.lyricsFamily
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
@@ -55,7 +54,10 @@ import org.jellyfesh.logic.core.Timing
 import org.jellyfesh.logic.lyrics.LyricRow
 import org.jellyfesh.logic.lyrics.LyricsBars
 import org.jellyfesh.logic.lyrics.LyricsLayout
-import org.jellyfesh.logic.lyrics.Sweep
+import org.jellyfesh.logic.lyrics.WordEffects
+import org.jellyfesh.logic.lyrics.WordLight
+import org.jellyfesh.logic.lyrics.WordMotion
+import org.jellyfesh.logic.lyrics.WordsNow
 import org.jellyfesh.logic.player.MiniPlayerPip
 import org.jellyfesh.logic.player.PlayerModel
 import org.jellyfesh.logic.state.CoreState
@@ -120,8 +122,8 @@ private class ShownLine(
     val row: LyricRow?,
     /** Whether the line has dimmed: a long pause follows it. */
     val dim: Boolean,
-    /** How much of the line is sung; read it while drawing. */
-    val sweep: () -> Sweep,
+    /** How its words stand; read it while drawing. */
+    val words: () -> WordsNow,
 ) {
     /** Right to left: the line's own direction, or the screen's for one without letters. */
     val rtl: Boolean
@@ -144,19 +146,23 @@ private fun rememberShownLine(state: CoreState, translates: Boolean): ShownLine?
     val doc = lyrics.doc ?: return null
     val timeline = lyrics.timeline?.takeIf { !it.isEmpty && doc.timing != Timing.Unsynced } ?: return null
     val time = LocalPlaybackTime.current
-    val reduce = Jf.effects.systemReducesMotion
-    val words = doc.timing == Timing.Word
+    // A line without times for its words lights whole, as in Now Playing.
+    val words = if (doc.timing == Timing.Word) WordEffects.of(state.settings, Jf.effects.movement) else WordEffects(WordLight.Line)
     val playing = PlayerModel.isPlaying(state.playback.status)
-    TimeDemandEffect(TimeDemand.Lyrics(timeline, sweep = words && playing && !reduce))
+    TimeDemandEffect(TimeDemand.Lyrics(timeline, sweep = playing && words.light == WordLight.Fill, rises = words.rises))
     val rows = remember(doc, translates) { LyricsLayout.rows(doc, translates, false) }
     val arrays = timeline.arrays
     val line by remember(arrays, time) { derivedStateOf { LyricsBars.line(arrays, Math.floorDiv(time.positionUs, 1_000L)) } }
     val row = line.line?.takeIf { !line.dots }?.let(rows::getOrNull)
     val dim = line.dim
-    return remember(arrays, row, dim, reduce, words, time) {
+    return remember(arrays, row, dim, words, time) {
+        val motion = row?.let { WordMotion(arrays, it.index, words) }
         ShownLine(row, dim) {
-            // A line-timed line lights whole, as in Now Playing, and under reduced motion every line does.
-            if (row == null || dim) Sweep.NoneSung else LyricsLayout.barSweep(row, LyricsBars.bar(arrays, Math.floorDiv(time.positionUs, 1_000L)), reduceMotion = reduce || !words)
+            if (row == null || dim) {
+                WordsNow.None
+            } else {
+                WordsNow(LyricsLayout.barSweep(row, LyricsBars.bar(arrays, Math.floorDiv(time.positionUs, 1_000L)), words.light), motion, time.positionUs / 1_000f)
+            }
         }
     }
 }
@@ -175,7 +181,7 @@ fun LyricsBarStrip(state: CoreState, onOpen: () -> Unit, modifier: Modifier = Mo
     val row = shown.row
     val lyricsLabel = stringResource(R.string.np_lyrics)
     val shape = rounded(lyricsBarHeight(translates) / 2)
-    val interaction = remember { MutableInteractionSource() }
+    val interaction = rememberTouches()
     GlassSurface(
         modifier
             .fillMaxWidth()
@@ -200,8 +206,8 @@ fun LyricsBarStrip(state: CoreState, onOpen: () -> Unit, modifier: Modifier = Mo
                 val look = Jf.look
                 val style = JfType.listTitle.copy(
                     fontSize = 16.sp,
-                    fontWeight = androidx.compose.ui.text.font.FontWeight(look.lyricsWeight(700)),
-                    fontFamily = look.fontFamily(),
+                    fontWeight = androidx.compose.ui.text.font.FontWeight(look.lyricsWeight),
+                    fontFamily = look.lyricsFamily(),
                     textAlign = TextAlign.Center,
                 )
                 val lit = if (look.sungInk == org.jellyfesh.logic.theme.SungInk.Token) colors.accentText else sungInk()
@@ -210,7 +216,7 @@ fun LyricsBarStrip(state: CoreState, onOpen: () -> Unit, modifier: Modifier = Mo
                     style,
                     ink = { if (shown.dim) colors.ink50 else colors.ink70 },
                     lit = { lit },
-                    sweep = shown.sweep,
+                    words = shown.words,
                     softEdge = state.settings.lyricsGradual,
                     fadesOut = true,
                     rtl = shown.rtl,
@@ -262,10 +268,10 @@ private fun SmallLyricsLine(state: CoreState, shown: ShownLine, style: TextStyle
     val lit = if (look.sungInk == org.jellyfesh.logic.theme.SungInk.Token) colors.accentText else sungInk()
     LyricText(
         row,
-        style.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, fontFamily = look.fontFamily()),
+        style.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, fontFamily = look.lyricsFamily()),
         ink = { if (shown.dim) colors.ink50 else colors.ink70 },
         lit = { lit },
-        sweep = shown.sweep,
+        words = shown.words,
         softEdge = state.settings.lyricsGradual,
         fadesOut = true,
         rtl = shown.rtl,
@@ -284,8 +290,8 @@ fun SungLine(state: CoreState, modifier: Modifier = Modifier) {
     val row = shown.row
     val look = Jf.look
     val style = JfType.lyricLine(26.sp, row?.cjk == true).copy(
-        fontWeight = androidx.compose.ui.text.font.FontWeight(look.lyricsWeight(Tokens.Lyrics.line.weight)),
-        fontFamily = look.fontFamily(),
+        fontWeight = androidx.compose.ui.text.font.FontWeight(look.lyricsWeight),
+        fontFamily = look.lyricsFamily(),
         textAlign = TextAlign.Center,
     )
     Column(modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -298,7 +304,7 @@ fun SungLine(state: CoreState, modifier: Modifier = Modifier) {
                 style,
                 ink = { if (shown.dim) colors.ink50 else colors.ink70 },
                 lit = { lit },
-                sweep = shown.sweep,
+                words = shown.words,
                 softEdge = state.settings.lyricsGradual,
                 maxLines = 2,
             )

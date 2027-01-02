@@ -29,10 +29,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
+import org.jellyfesh.android.ui.motion.spec
 import org.jellyfesh.logic.core.FluidGlow
 import org.jellyfesh.logic.core.FluidSpec
 import org.jellyfesh.logic.theme.Fluid
-import org.jellyfesh.tokens.Tokens
 
 /**
  * The Fluid backdrop (ADR-0039, Jellyfesh Pro): the artwork's first colour, then each glow of the core's spec as a
@@ -40,13 +40,14 @@ import org.jellyfesh.tokens.Tokens
  * scale ([Fluid.at]) are read in the layer phase (`graphicsLayer { }`), so a frame only moves the RenderNodes: no
  * recomposition and no redraw of the glows' pixels. Still under Reduce Motion or with Android's animations off
  * ([moving] false); paused while the app is in the background (the lifecycle below STARTED stops the clocks). A new
- * song's colours crossfade over dur-4.
+ * song's colours come as the theme's do.
  */
 @Composable
 fun FluidBackdrop(spec: FluidSpec, colours: List<Int>, moving: Boolean, modifier: Modifier = Modifier) {
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val running = moving && lifecycle.isAtLeast(Lifecycle.State.STARTED)
-    val palette = colours.map { animateColorAsState(Color(it), tween(Tokens.Motion.dur4Ms.toInt()), label = "fluid colour") }
+    val turn = Jf.effects.moves.colours
+    val palette = colours.map { animateColorAsState(Color(it), turn.spec(), label = "fluid colour") }
     BoxWithConstraints(modifier.fillMaxSize().background(palette.firstOrNull()?.value ?: Color.Transparent)) {
         val long = if (maxWidth > maxHeight) maxWidth else maxHeight
         spec.glows.forEachIndexed { index, glow ->

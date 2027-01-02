@@ -57,6 +57,17 @@ class LinksTest {
     }
 
     @Test
+    fun aRowSaysWhatItDoesFromItsItemAlone() {
+        assertEquals(RowDoes.Plays, SourceItems.does(item("1")))
+        assertEquals(RowDoes.OpensLink, SourceItems.does(item("2", playable = false, link = "https://y.qq.example/song/2")))
+        assertEquals(RowDoes.Nothing, SourceItems.does(item("3", playable = false)))
+        assertEquals(RowDoes.Nothing, SourceItems.does(item("4", playable = false, link = "intent://x")))
+        assertEquals(RowDoes.Opens, SourceItems.does(item("al", kind = ItemKind.Album)))
+        assertEquals(RowDoes.Opens, SourceItems.does(item("ar", kind = ItemKind.Artist, playable = false)))
+        assertEquals(RowDoes.OpensLink, SourceItems.does(item("pl", kind = ItemKind.Playlist, playable = false, link = "https://y.qq.example/pl")))
+    }
+
+    @Test
     fun aPlayableSongPlaysWithTheListsOtherPlayableSongs() {
         val list = listOf(item("1"), item("2", playable = false, link = "https://y.qq.example/song/2"), item("3"))
         val action = SourceItems.mainAction(list[2], list)

@@ -81,6 +81,8 @@ android {
         ndk {
             abiFilters += listOf("arm64-v8a", "x86_64")
         }
+        // The tests that need Android itself (src/androidTest, scripts/device-test.sh).
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
@@ -126,6 +128,10 @@ android {
     }
 }
 
+composeCompiler {
+    stabilityConfigurationFiles.add(rootProject.layout.projectDirectory.file("compose-stability.conf"))
+}
+
 /**
  * The screenshot test (src/test/kotlin/org/jellyfesh/android/ScreenshotTest.kt, docs/testing.md
  * "Screenshots") runs only with `-Pjellyfesh.screenshots=<folder>`, the folder its pictures go to,
@@ -136,6 +142,10 @@ tasks.withType<Test>().configureEach {
         systemProperty("jellyfesh.screenshots", file(folder).absolutePath)
         systemProperty("robolectric.pixelCopyRenderMode", "hardware")
         maxHeapSize = "3g"
+        // A list lays out its rows while it is drawn here, deep inside the picture.
+        jvmArgs("-Xss8m")
+        // Which picture it is at, and what it says when one fails.
+        testLogging.showStandardStreams = true
     }
 }
 
@@ -211,4 +221,8 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(libs.roborazzi)
+
+    // The tests on an emulator only.
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.junit)
 }

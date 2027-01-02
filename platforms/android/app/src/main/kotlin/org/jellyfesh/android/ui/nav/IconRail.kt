@@ -25,6 +25,9 @@ import org.jellyfesh.android.ui.theme.rounded
 import org.jellyfesh.logic.nav.Sidebar
 import org.jellyfesh.logic.nav.SidebarPlace
 import org.jellyfesh.tokens.Tokens
+import org.jellyfesh.android.ui.motion.MarkState
+import org.jellyfesh.android.ui.motion.marks
+import org.jellyfesh.android.ui.motion.rememberMark
 
 /** The rail's column: its panel of 68 dp and the margin before it. */
 val RailWidth = 68.dp + PanelMargin
@@ -38,6 +41,8 @@ val RailWidth = 68.dp + PanelMargin
 @Composable
 fun IconRail(selected: SidebarPlace, appIcon: String, onSelect: (SidebarPlace) -> Unit, modifier: Modifier = Modifier) {
     val openFiles = rememberOpenFiles()
+    val mark = rememberMark()
+    val scroll = rememberScrollState()
     GlassSurface(
         modifier.padding(start = PanelMargin, top = PanelMargin, bottom = PanelMargin),
         grade = GlassGrade.Mist,
@@ -45,31 +50,31 @@ fun IconRail(selected: SidebarPlace, appIcon: String, onSelect: (SidebarPlace) -
         raised = true,
     ) {
         Column(
-            Modifier.fillMaxSize().padding(vertical = Tokens.Space.s5.dp),
+            Modifier.fillMaxSize().marks(mark, Jf.colors.accentSoft) { scroll.value }.padding(vertical = Tokens.Space.s5.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(Tokens.Space.s2.dp),
         ) {
             AppMark(appIcon, 32.dp, Modifier.padding(bottom = Tokens.Space.s2.dp))
             Column(
-                Modifier.weight(1f).verticalScroll(rememberScrollState()).selectableGroup(),
+                Modifier.weight(1f).verticalScroll(scroll).selectableGroup(),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Sidebar.groups(Jf.look).forEachIndexed { index, group ->
                     if (index > 0) PanelSeparator()
-                    group.forEach { place -> RailPlace(place, place == selected) { onSelect(place) } }
+                    group.forEach { place -> RailPlace(place, place == selected, mark) { onSelect(place) } }
                 }
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 val label = stringResource(R.string.action_open_files)
                 Tip(label, TipSide.End) { JfIconButton(R.drawable.ic_file, label, openFiles, kind = IconKind.Stage) }
-                RailPlace(SidebarPlace.Settings, selected == SidebarPlace.Settings) { onSelect(SidebarPlace.Settings) }
+                RailPlace(SidebarPlace.Settings, selected == SidebarPlace.Settings, mark) { onSelect(SidebarPlace.Settings) }
             }
         }
     }
 }
 
 @Composable
-private fun RailPlace(place: SidebarPlace, chosen: Boolean, onChoose: () -> Unit) {
+private fun RailPlace(place: SidebarPlace, chosen: Boolean, mark: MarkState, onChoose: () -> Unit) {
     val name = stringResource(placeLabel(place))
-    Tip(name, TipSide.End) { PlaceIconButton(placeIcon(place), name, chosen, onChoose) }
+    Tip(name, TipSide.End) { PlaceIconButton(placeIcon(place), name, chosen, onChoose, mark) }
 }

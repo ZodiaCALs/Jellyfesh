@@ -1,4 +1,4 @@
-# The Android app (v0.1.2)
+# The Android app (v0.2.0)
 
 Kotlin and Jetpack Compose over the Rust core through the UniFFI Kotlin bindings
 (docs/ffi.md). minSdk 26 (cpal's AAudio output, ADR-0009), compileSdk and targetSdk 37.
@@ -10,7 +10,90 @@ app's compiler: its job *Android app* tests `:logic`, builds the APK and draws t
 (docs/testing.md). Here the parts that need no Android are built and tested (`:logic`), the FFI
 adapter is compiled and run against the real core on the JVM (`:ffi-check`), and the whole app
 except the Media3 session and `MainActivity` is compiled on the JVM against stand-ins
-(`:ui-check`). None of it says how the app behaves on a device; see "Risks" below.
+(`:ui-check`). CI also runs the app with its real core on an emulator when it is started by hand
+("On an emulator" below). None of it says how the app behaves in a hand; see "Risks" below.
+
+## v0.2.0
+
+### Movement (ADR-0056)
+
+Every movement is a name in `:logic`'s `Moves` (`motion/Moves.kt`), which has the table of docs/ui.md, "Movement", for
+each level of Animations; a view says `Jf.effects.moves.sheet` and never a number, a spring or a duration. Android's
+"Remove animations" is the level Off, whatever is chosen, and Settings says so. What the views are made of is in
+`ui/motion/`:
+
+| | What it does |
+| --- | --- |
+| `Glide` | A number that goes somewhere from where it is, with the speed it has: everything else is made of these |
+| `Switch`, `Morph` | One thing turns into another (pages, sections, play and pause); a change on the way turns it round |
+| `Opens`, `Popover`, `Sheet` | What opens and closes: Now Playing, dialogs, notices, menus, tips, sheets with their drag |
+| `marks`, `marked`, `MarkThumb` | The mark of what is chosen glides from one choice to the next, and only drawing follows it |
+| `Flights`, `perch` | The cover flies from its card into the page, and from the player into Now Playing, and back |
+| `rememberCascade`, `rememberParts` | The first rows of a page, and the parts of one that opens, come one after another by one clock |
+| `glides`, `makesRoom` | Rows that are added, moved, taken away, or make room for the one a finger has |
+| `Pops`, `Tick` | A heart, a tick, "downloaded" |
+| `Sections`, `SectionTop` | A panel whose sections change under its tabs, which scroll away with the list that is shown |
+
+* **Values are read while drawing** or placing a layer, never while composing: a movement composes nothing per frame.
+* **What is told while something is laid out** (`onPlaced` and its like) **reads no state** there: read, it lays the same
+  thing out again for its own change, in every frame and for good. `RestTest` counts the frames of every page at rest.
+* **Back finds the page as it was** in its first frame: what the pages shown last have read is kept (`PageReads`).
+* **While a finger goes back** the page under it shows as far as the finger says, and both come to rest from there.
+
+### The lyrics' words, and their menu (ADR-0059)
+
+* **Words.** `lyrics/WordMotion.kt` says for a moment how far each word is sung, how high it stands and how a long
+  note swells; `WordPlaces.kt` where each word, and each letter of a held one, stands in the line's one layout.
+  `LyricText.kt` draws them: a word moves out of the line as a cut of its layout, a held word letter by letter (scripts
+  that join their letters as one word). The line never changes its breaks.
+* **Lines** go to the next one as `LineGlide` has it: each line a little after the one above it, and a step that comes
+  on the way is added to what is still going on. The list itself jumps, out of sight; where a line is drawn follows.
+* **The menu** ("Aa" on Now Playing) has the same rows as Settings › Appearance › Lyrics
+  (`settings/LyricsRows.kt`): what it offers, what only Pro has and what the lyrics at hand cannot show is
+  `LyricsLook`. Under its button on a phone, over the artwork beside the lyrics in a wide window. On a phone it has
+  Vinyl's place while the lyrics show.
+
+### Long lists
+
+Songs, Albums, Artists, Favourites, a playlist and the rest of the queue are read as they scroll:
+
+* **A list is as long as it is from the start** (`PagedList`, `PagedSource`): a row that is not read yet keeps its place
+  and its height, a fling goes on over it, and a page that arrives composes its own rows and no others. Pages are read one
+  ahead and one behind. What changed in the library is told apart (`LibraryRevisions`), and only what is on screen is
+  read again.
+* **A row's data is made where the page is read**, off the main thread, once (`SongItem`), with the hearts of the whole page
+  in one question.
+* **A row costs little to come in.** Icons are painted once for a size and shared, a cover is one thing that is drawn
+  rather than two layers (`components/Pictures.kt`), and a control is told directly of a press, a pointer or the focus
+  (`theme/Touches.kt`) where Compose starts a coroutine for each. Nothing above the rows may read where the list is while
+  composing: the whole list would be composed for every row that goes by.
+
+* **The first start and the first visit of a page** run what was compiled when the app was installed, instead of what the
+  phone has yet to learn: `app/src/main/baseline-prof.txt` names the app's own code, the bindings and what carries them
+  (Compose brings its own list). `build.sh` checks that the APK has it.
+
+### Accounts and the models on the device
+
+* **Your Account…**, **Sign In…** and **Make an Account…** (docs/accounts.md) are `settings/AccountSheets.kt` over the
+  Pro slice; `AccountForms` in `:logic` says what a form still needs and how a failure is worded. A password is the
+  field's and the command's alone: it is in no saved state and no log. The fields say what they are to Android's
+  password managers.
+* **On-Device Models** (docs/models.md) is one list in the settings of AI Lyrics and of AI Sorting
+  (`settings/DeviceModelsPanel.kt`, `DeviceModels`): what each is good for, its size, its download and its removal. A device whose
+  processor is offered none has no heading for them.
+
+### Language, and the proxy
+
+Language in Settings › Appearance is Android's own per-app language from Android 13 and the app's before that
+(`system/LanguageSetting.kt`); choosing one makes the window again, where it was. The proxy of the network is asked of
+Android for each address and handed to the core (`system/PhoneProxies.kt`).
+
+### On an emulator
+
+`platforms/android/scripts/device-test.sh` runs `app/src/androidTest` with the real core; CI does when it is started by hand.
+`DeviceTest`: the core starts and fetches over https with the system's certificates, from two servers. `RestTest`: no page
+asks for frames at rest. `LongListTest`: 3,000 made songs are scanned and flung through, and what the main thread did per
+frame is written down. An emulator paints in software, so its times are no phone's.
 
 ## v0.1.2
 
@@ -47,8 +130,8 @@ line plays from it, and TalkBack says so; under a mouse a line brightens a step.
 what is being sung is never the part that fades.
 
 **Gradual Change** (Settings › Appearance › Lyrics) is three things in one switch: a line's colours turn from
-those it shows to its new ones over 600 ms (`InkTurn` in `ui/player/Lyrics.kt`; 240 ms without it), the word
-being sung has an edge of 0.8 em (`SweepGeometry.soft`, a gradient the word's boxes are filled with), and the
+those it shows to its new ones over 600 ms (`InkTurn` in `ui/player/Lyrics.kt`; 240 ms without it, and both as
+Animations has it since v0.2.0), the word being sung has an edge of 0.8 em (`SweepGeometry.soft`, a gradient the word's boxes are filled with), and the
 pane fades over 24 % of its height rather than 12 %. Colours, sweep and edge are read while drawing: a change
 draws two lines again and composes nothing. The one-line views (the lyrics bar, the picture-in-picture, the
 Artwork layout) follow it for the word's edge.
@@ -587,7 +670,7 @@ gradle :ffi-check:test          # runs the adapter against target/debug/libjf_ff
 gradle :ui-check:compileKotlin  # compiles the app against the stand-ins
 ```
 
-Results for v0.1.2: `:logic` 463 tests pass; `:ffi-check` 12 tests pass against the core;
+Results for v0.2.0: `:logic` 541 tests pass; `:ffi-check` 14 tests pass against the core;
 `:ui-check` compiles.
 
 ### The APK
@@ -760,15 +843,9 @@ compiles and runs them):
 * **Cloudy at run time.** The backdrop blur's cost, its re-capture after artwork loads and
   progressive edges on real devices are unmeasured (spike S9); `GlassSurface` falls back to solid
   Cloud when in doubt.
-* **Native build.** cargo-ndk with CMake for libopus and the NDK's toolchain file is untested
-  here. HTTPS in the engine uses rustls-native-certs, which may find no root certificates on
-  Android, so online sources may fail TLS until the core uses Android's trust store or bundled
-  roots.
+* **Networks.** That the core finds Android's certificates is shown on an emulator with Android 16; a network with a
+  proxy, and IPv6 alone, are not.
 * **Storage access.** On Android 13+ the music permission lets native code read audio files by
   path, but FUSE may hide other files from it: `.lrc`/`.ttml` sidecar lyrics and cover images
   next to the songs may not be readable (embedded lyrics and artwork are). SAF-only use (music
   permission declined) cannot read anything until the core gets a SAF `FileSystem`.
-* **Library-wide playback.** Songs plays and shuffles the songs loaded so far (pages of 100):
-  the core has no "whole library" collection yet.
-* **Source commands** answer "not available in this build yet" until the sources work lands;
-  search, sign-in and browsing show that, and their rendering of real steps is untested.

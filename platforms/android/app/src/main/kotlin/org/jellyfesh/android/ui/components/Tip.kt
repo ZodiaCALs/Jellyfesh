@@ -24,13 +24,15 @@ import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import kotlinx.coroutines.delay
 import org.jellyfesh.android.ui.theme.JfType
 import org.jellyfesh.android.ui.theme.panelSurface
 import org.jellyfesh.android.ui.theme.rounded
 import org.jellyfesh.tokens.Tokens
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.platform.LocalLayoutDirection
+import org.jellyfesh.android.ui.motion.Popover
 
 /** Where a [Tip] shows: under its button, or beside it at its end. */
 enum class TipSide { Below, End }
@@ -116,17 +118,20 @@ fun Tip(name: String, side: TipSide, modifier: Modifier = Modifier, content: @Co
             },
     ) {
         content()
-        if (shown) {
-            val density = LocalDensity.current
-            Popup(popupPositionProvider = remember(side, density) { with(density) { TipPlace(side, TipGap.roundToPx(), TipShadow.roundToPx()) } }) {
-                Box(Modifier.padding(TipShadow).clearAndSetSemantics {}) {
-                    JfText(
-                        name,
-                        Modifier.panelSurface(rounded(Tokens.Radius.rSm.dp), blur = false).padding(horizontal = 10.dp, vertical = 6.dp),
-                        JfType.caption,
-                        maxLines = 1,
-                    )
-                }
+        val density = LocalDensity.current
+        val end = LocalLayoutDirection.current == LayoutDirection.Ltr
+        Popover(
+            shown,
+            remember(side, density) { with(density) { TipPlace(side, TipGap.roundToPx(), TipShadow.roundToPx()) } },
+            if (side == TipSide.Below) TransformOrigin(0.5f, 0f) else TransformOrigin(if (end) 0f else 1f, 0.5f),
+        ) {
+            Box(Modifier.padding(TipShadow).clearAndSetSemantics {}) {
+                JfText(
+                    name,
+                    Modifier.panelSurface(rounded(Tokens.Radius.rSm.dp), blur = false).padding(horizontal = 10.dp, vertical = 6.dp),
+                    JfType.caption,
+                    maxLines = 1,
+                )
             }
         }
     }

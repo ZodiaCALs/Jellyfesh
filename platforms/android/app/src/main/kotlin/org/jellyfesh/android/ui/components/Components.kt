@@ -1,19 +1,12 @@
 package org.jellyfesh.android.ui.components
 
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.hoverable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -23,7 +16,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -45,18 +37,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
-import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -77,8 +68,16 @@ import org.jellyfesh.android.R
 import org.jellyfesh.android.images.ArtKey
 import org.jellyfesh.android.images.rememberArtwork
 import org.jellyfesh.android.ui.LocalPointerCanHover
+import org.jellyfesh.android.ui.LocalRowWidthDp
 import org.jellyfesh.android.ui.LocalWindowWidthDp
 import org.jellyfesh.android.ui.data.LocalGraph
+import org.jellyfesh.android.ui.motion.LocalFlights
+import org.jellyfesh.android.ui.motion.Opens
+import org.jellyfesh.android.ui.motion.Perch
+import org.jellyfesh.android.ui.motion.Pops
+import org.jellyfesh.android.ui.motion.perch
+import org.jellyfesh.android.ui.motion.rememberGlide
+import org.jellyfesh.android.ui.nav.LocalPageKey
 import org.jellyfesh.android.ui.nav.returnFocus
 import org.jellyfesh.android.ui.nav.returnFocusTitle
 import org.jellyfesh.android.ui.theme.BackButton
@@ -90,30 +89,35 @@ import org.jellyfesh.android.ui.theme.IconKind
 import org.jellyfesh.android.ui.theme.Jf
 import org.jellyfesh.android.ui.theme.JfButton
 import org.jellyfesh.android.ui.theme.JfIconButton
-import org.jellyfesh.android.ui.theme.JfMotion
+import org.jellyfesh.android.ui.theme.JfType
 import org.jellyfesh.android.ui.theme.LevelGlyph
 import org.jellyfesh.android.ui.theme.LocalGround
 import org.jellyfesh.android.ui.theme.LocalPlaybackRunning
 import org.jellyfesh.android.ui.theme.TouchTarget
-import org.jellyfesh.android.ui.theme.JfType
 import org.jellyfesh.android.ui.theme.jfShadow
+import org.jellyfesh.android.ui.theme.pressScale
+import org.jellyfesh.android.ui.theme.rememberTouches
+import org.jellyfesh.android.ui.theme.rounded
+import org.jellyfesh.android.ui.theme.spaced
 import org.jellyfesh.logic.format.Labels
 import org.jellyfesh.logic.format.TimeFormat
 import org.jellyfesh.logic.library.CardControls
 import org.jellyfesh.logic.library.SongRowLayout
 import org.jellyfesh.logic.library.SongRows
+import org.jellyfesh.logic.motion.Moves
+import org.jellyfesh.logic.motion.Turn
 import org.jellyfesh.logic.theme.Luminous
 import org.jellyfesh.tokens.Tokens
-import org.jellyfesh.android.ui.theme.rounded
-import org.jellyfesh.android.ui.theme.spaced
+import org.jellyfesh.android.ui.motion.Tick
 
 /**
  * Artwork at [size]: the image once it has loaded off the main thread, else a placeholder tile
- * with the title's first letter on the accent's soft tint. Decorative: rows say what they are.
+ * with the title's first letter on the accent's soft tint. Decorative: rows say what they are. [want] is for
+ * one that is drawn larger than it is laid out: how many pixels wide.
  */
 @Composable
-fun ArtworkImage(key: ArtKey?, title: String, size: Dp, shape: Shape, modifier: Modifier = Modifier) {
-    val px = with(LocalDensity.current) { size.roundToPx() }
+fun ArtworkImage(key: ArtKey?, title: String, size: Dp, shape: Shape, modifier: Modifier = Modifier, want: Int? = null) {
+    val px = want ?: with(LocalDensity.current) { size.roundToPx() }
     val image = rememberArtwork(LocalGraph.current.images, key, px)
     ArtworkTile(image, title, shape, modifier.size(size))
 }
@@ -128,12 +132,8 @@ fun ArtworkFill(key: ArtKey?, title: String, shape: Shape, sizePx: Int, modifier
 @Composable
 private fun ArtworkTile(image: androidx.compose.ui.graphics.ImageBitmap?, title: String, shape: Shape, modifier: Modifier) {
     val colors = Jf.colors
-    Box(modifier.clip(shape).background(colors.accentSoft), contentAlignment = Alignment.Center) {
-        if (image != null) {
-            Image(image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        } else {
-            JfText(Labels.initial(title), style = JfType.heading, color = colors.accentText, maxLines = 1)
-        }
+    Box(modifier.cover(image, shape, colors.accentSoft), contentAlignment = Alignment.Center) {
+        if (image == null) JfText(Labels.initial(title), style = JfType.heading, color = colors.accentText, maxLines = 1)
     }
 }
 
@@ -219,15 +219,12 @@ fun TrackRow(
     returnKey: String? = null,
 ) {
     val colors = Jf.colors
-    val moreLabel = stringResource(R.string.action_more)
     val menuLabel = stringResource(R.string.a11y_show_menu)
-    val haptics = LocalHapticFeedback.current
-    val interaction = remember { MutableInteractionSource() }
-    val hovered by interaction.collectIsHoveredAsState()
-    val focused by interaction.collectIsFocusedAsState()
-    val showPlay = enabled && !playing && (hovered || focused)
     val windowWidth = LocalWindowWidthDp.current
     val canHover = LocalPointerCanHover.current
+    // Under a finger alone there is nothing to follow, and a row of a long list has nothing for it until it is pressed.
+    val interaction = if (canHover || LocalInputModeManager.current.inputMode == InputMode.Keyboard) rememberTouches() else null
+    val showPlay = enabled && !playing && interaction != null && (interaction.hovered || interaction.focused)
     // What the window decides (the length, the links); the row's own width decides the album's column.
     val base = SongRows.layout(0f, windowWidth, canHover, hasAlbum = false)
     Row(
@@ -237,7 +234,7 @@ fun TrackRow(
             // 52 dp as on the Mac, at the look's density (never under the 48 dp touch target).
             .heightIn(min = maxOf(spaced(Tokens.Player.rowHeight.dp), 48.dp))
             .then(if (playing) Modifier.padding(horizontal = 6.dp).background(colors.accentSoft, rounded(Tokens.Radius.rMd.dp)) else Modifier)
-            .onSecondaryClick(onMenu)
+            .then(if (canHover) Modifier.onSecondaryClick(onMenu) else Modifier)
             .combinedClickable(
                 interaction,
                 indication = LocalIndication.current,
@@ -248,82 +245,155 @@ fun TrackRow(
                 onClick = onClick,
             )
             // A row that does nothing when chosen still opens its menu on a long press (TalkBack has More).
-            .then(
-                if (!enabled && onMenu != null) {
-                    Modifier.pointerInput(onMenu) {
-                        detectTapGestures(onLongPress = {
-                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onMenu()
-                        })
-                    }
-                } else {
-                    Modifier
-                },
-            )
+            .then(if (!enabled && onMenu != null) Modifier.onLongPress(onMenu) else Modifier)
             .semantics { selected = playing }
             .padding(horizontal = if (playing) 10.dp else 16.dp, vertical = spaced(4.dp)),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        when {
-            number != null -> Box(Modifier.width(28.dp), contentAlignment = Alignment.Center) {
-                when {
-                    playing -> LevelGlyph(LocalPlaybackRunning.current)
-                    showPlay -> JfIcon(R.drawable.ic_play, colors.ink90, size = 16.dp)
-                    else -> JfText(number.toString(), style = JfType.listTime, color = colors.ink50, maxLines = 1)
-                }
-            }
-            showArt -> Box {
-                val shape = rounded(Tokens.Artwork.radiusList.dp)
-                ArtworkImage(art, title, RowArt, shape)
-                if (showPlay) {
-                    Box(Modifier.matchParentSize().background(colors.scrim, shape), contentAlignment = Alignment.Center) {
-                        JfIcon(R.drawable.ic_play, colors.onAccent, size = 18.dp)
-                    }
-                }
-            }
-        }
+        if (number != null || showArt) RowStart(title, art, number, playing, showPlay)
         val titleColor = when {
             dimmed -> colors.ink30
             playing -> colors.accentText
             else -> colors.ink90
         }
-        if (names != null && names.album != null && base.length) {
-            // Wide enough for the album's own column? The row's width is the text's and the rest's.
-            BoxWithConstraints(Modifier.weight(1f)) {
-                val rest = TrackRowRest + (if (number != null) 28.dp + 12.dp else if (showArt) RowArt + 12.dp else 0.dp)
-                val layout = SongRows.layout((maxWidth + rest).value, windowWidth, canHover, hasAlbum = true)
-                SongLines(title, titleColor, names, layout, missing)
-            }
-        } else if (names != null) {
-            Box(Modifier.weight(1f)) { SongLines(title, titleColor, names, base, missing) }
-        } else {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                JfText(title, style = JfType.listTitle, color = titleColor, maxLines = 1)
-                val second = if (missing) stringResource(R.string.track_missing) else subtitle
-                if (second != null) JfText(second, style = JfType.listSecondary, color = colors.ink70, maxLines = 1)
-            }
-        }
+        Box(Modifier.weight(1f)) { RowWords(title, titleColor, subtitle, names, base, windowWidth, if (number != null) 28.dp + 12.dp else if (showArt) RowArt + 12.dp else 0.dp, missing) }
         if (heart == null && favorite) JfIcon(R.drawable.ic_heart_filled, colors.accentText, size = 16.dp, description = stringResource(R.string.a11y_favourite))
-        if (downloaded) JfIcon(R.drawable.ic_downloaded, colors.ink50, size = 16.dp, description = stringResource(R.string.a11y_downloaded))
-        // The heart, the length and More: fixed widths 4 dp apart, lined up down the list.
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(SongRows.TRAILING_GAP_DP.dp)) {
-            if (heart != null) HeartButton(heart, title)
-            if (heart != null && base.length) {
-                Box(Modifier.width(SongRows.LENGTH_DP.dp), contentAlignment = Alignment.CenterEnd) {
-                    if (durationMs != null && durationMs > 0) JfText(TimeFormat.clock(durationMs), style = JfType.listTime, color = colors.ink50, maxLines = 1)
-                }
-            } else if (heart == null && durationMs != null && durationMs > 0) {
-                JfText(TimeFormat.clock(durationMs), style = JfType.listTime, color = colors.ink50, maxLines = 1)
-            }
-            if (onMore != null) JfIconButton(R.drawable.ic_more, moreLabel, onMore)
-        }
+        Tick(downloaded) { JfIcon(R.drawable.ic_downloaded, colors.ink50, size = 16.dp, description = stringResource(R.string.a11y_downloaded)) }
+        RowEnd(heart, title, durationMs, base.length, onMore)
         trailing?.invoke(this)
     }
 }
 
+/** A long press alone, for a row that does nothing else. */
+@Composable
+private fun Modifier.onLongPress(onMenu: () -> Unit): Modifier {
+    val haptics = LocalHapticFeedback.current
+    return pointerInput(onMenu) {
+        detectTapGestures(onLongPress = {
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            onMenu()
+        })
+    }
+}
+
+/** What a track row begins with: its number, or its cover; the bars while it plays, and Play while it is pointed at. */
+@Composable
+private fun RowStart(title: String, art: ArtKey?, number: Int?, playing: Boolean, showPlay: Boolean) {
+    val colors = Jf.colors
+    if (number != null) {
+        Box(Modifier.width(28.dp), contentAlignment = Alignment.Center) {
+            when {
+                playing -> LevelGlyph(LocalPlaybackRunning.current)
+                showPlay -> JfIcon(R.drawable.ic_play, colors.ink90, size = 16.dp)
+                else -> JfText(number.toString(), style = JfType.listTime, color = colors.ink50, maxLines = 1)
+            }
+        }
+        return
+    }
+    Box {
+        val shape = rounded(Tokens.Artwork.radiusList.dp)
+        ArtworkImage(art, title, RowArt, shape)
+        if (showPlay) {
+            Box(Modifier.matchParentSize().background(colors.scrim, shape), contentAlignment = Alignment.Center) {
+                JfIcon(R.drawable.ic_play, colors.onAccent, size = 18.dp)
+            }
+        }
+    }
+}
+
+/**
+ * A track row's title over its [names], or over [subtitle] as it is. [base] is what the window decides of it; the album
+ * has its own column where the row is wide enough, [start] being what the cover or the number takes.
+ */
+@Composable
+private fun RowWords(title: String, titleColor: Color, subtitle: String?, names: RowNames?, base: SongRowLayout, windowWidth: Float, start: Dp, missing: Boolean) {
+    if (names == null) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            JfText(title, style = JfType.listTitle, color = titleColor, maxLines = 1)
+            val second = if (missing) stringResource(R.string.track_missing) else subtitle
+            if (second != null) JfText(second, style = JfType.listSecondary, color = Jf.colors.ink70, maxLines = 1)
+        }
+        return
+    }
+    val rowWidth = LocalRowWidthDp.current
+    if (names.album == null || !base.length) {
+        SongLines(title, titleColor, names, base, missing)
+    } else if (rowWidth > 0f) {
+        // The page knows how wide its rows are, so none of them is measured for it.
+        SongLines(title, titleColor, names, SongRows.layout(rowWidth, windowWidth, LocalPointerCanHover.current, hasAlbum = true), missing)
+    } else {
+        // The row's width is the text's and the rest's.
+        BoxWithConstraints {
+            val layout = SongRows.layout((maxWidth + TrackRowRest + start).value, windowWidth, LocalPointerCanHover.current, hasAlbum = true)
+            SongLines(title, titleColor, names, layout, missing)
+        }
+    }
+}
+
+/** A track row's heart, its length and More: fixed widths 4 dp apart, lined up down the list. */
+@Composable
+private fun RowEnd(heart: RowHeart?, title: String, durationMs: Long?, length: Boolean, onMore: (() -> Unit)?) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(SongRows.TRAILING_GAP_DP.dp)) {
+        if (heart != null) HeartButton(heart, title)
+        if (heart != null && length) {
+            Box(Modifier.width(SongRows.LENGTH_DP.dp), contentAlignment = Alignment.CenterEnd) { RowLength(durationMs) }
+        } else if (heart == null) {
+            RowLength(durationMs)
+        }
+        if (onMore != null) JfIconButton(R.drawable.ic_more, stringResource(R.string.action_more), onMore)
+    }
+}
+
+@Composable
+private fun RowLength(durationMs: Long?) {
+    if (durationMs != null && durationMs > 0) JfText(TimeFormat.clock(durationMs), style = JfType.listTime, color = Jf.colors.ink50, maxLines = 1)
+}
+
 /** A track row's artwork: 40 dp, as on the Mac. */
 private val RowArt = 40.dp
+
+/** A row of a long list while its page is read: its place, as high as the row will be, with a quiet tile and two lines. */
+@Composable
+fun TrackRowWaiting(modifier: Modifier = Modifier) {
+    val fill = Jf.colors.ink06
+    val tile = rounded(Tokens.Artwork.radiusList.dp)
+    Row(
+        modifier.fillMaxWidth().heightIn(min = maxOf(spaced(Tokens.Player.rowHeight.dp), 48.dp)).padding(horizontal = 16.dp, vertical = spaced(4.dp)),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(Modifier.size(RowArt).background(fill, tile))
+        // As high as the row's two lines, whatever the size of the text, and as its buttons.
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            WaitingLine(JfType.listTitle, 0.5f, fill)
+            WaitingLine(JfType.listSecondary, 0.3f, fill)
+        }
+        Spacer(Modifier.height(TouchTarget))
+    }
+}
+
+/** A cover of a long list while its page is read ([TrackRowWaiting]). */
+@Composable
+fun AlbumCardWaiting(modifier: Modifier = Modifier) {
+    val fill = Jf.colors.ink06
+    Column(modifier.padding(4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(1f).background(fill, rounded(Tokens.Artwork.radiusGrid.dp)))
+        Column(Modifier.padding(horizontal = 2.dp)) {
+            WaitingLine(JfType.listTitle, 0.7f, fill)
+            WaitingLine(JfType.listSecondary, 0.5f, fill)
+        }
+    }
+}
+
+/** A line of text that is not there yet: as high as one of [style], and [share] of the width. */
+@Composable
+private fun WaitingLine(style: TextStyle, share: Float, fill: Color) {
+    val height = with(LocalDensity.current) { style.lineHeight.toDp() }
+    Box(Modifier.fillMaxWidth().height(height), contentAlignment = Alignment.CenterStart) {
+        Box(Modifier.fillMaxWidth(share).height(height / 2).background(fill, CircleShape))
+    }
+}
 
 /** What a song row's text shares its width with, besides the artwork: the sides, the gaps and the trailing columns. */
 private val TrackRowRest = 16.dp + 16.dp + 12.dp + SongRows.HEART_DP.dp + SongRows.LENGTH_DP.dp + TouchTarget + (2 * SongRows.TRAILING_GAP_DP).dp
@@ -394,8 +464,8 @@ private fun RowName(text: String, go: (() -> Unit)?, modifier: Modifier = Modifi
         JfText(text, modifier, style = style, color = colors.ink70, maxLines = 1)
         return
     }
-    val interaction = remember { MutableInteractionSource() }
-    val hovered by interaction.collectIsHoveredAsState()
+    val interaction = rememberTouches()
+    val hovered = interaction.hovered
     JfText(
         text,
         modifier
@@ -413,16 +483,22 @@ private fun RowName(text: String, go: (() -> Unit)?, modifier: Modifier = Modifi
  * It does what Add to Favourites and Remove from Favourites do, and its label names the song.
  */
 @Composable
-fun HeartButton(heart: RowHeart, title: String, modifier: Modifier = Modifier) {
-    val colors = Jf.colors
+fun HeartButton(heart: RowHeart, title: String, modifier: Modifier = Modifier, kind: IconKind = IconKind.Heart, ink: Color = Jf.colors.ink50) {
+    val accent = Jf.colors.accentText
+    // It pops where it was pressed; one the library says later is simply there.
+    var pressed by remember { mutableStateOf(false) }
     JfIconButton(
-        if (heart.on) R.drawable.ic_heart_filled else R.drawable.ic_heart,
+        R.drawable.ic_heart,
         stringResource(if (heart.on) R.string.heart_remove else R.string.heart_add, title),
-        heart.toggle,
+        {
+            pressed = true
+            heart.toggle()
+        },
         modifier,
-        IconKind.Heart,
-        tint = if (heart.on) colors.accentText else colors.ink50,
-    )
+        kind,
+    ) { size ->
+        Pops(heart.on, pressed) { on -> JfIcon(if (on) R.drawable.ic_heart_filled else R.drawable.ic_heart, if (on) accent else ink, size = size) }
+    }
 }
 
 /**
@@ -481,8 +557,8 @@ fun InitialTile(text: String, size: Dp = 44.dp, icon: Int? = null) {
 /**
  * An album card for grids and shelves (Luminous): square artwork with artwork.radius-grid (16)
  * and shadow-2, title and artist. Hovering with a mouse (desktop mode) or keyboard focus on the
- * card or a button in it lifts the cover 4 dp and shows a play button in its bottom start corner
- * ([onPlay]) and More in its top end corner; a press scales it to 97 % (after Apple
+ * card or a button in it lifts the cover and shows a play button in its bottom start corner
+ * ([onPlay]) and More in its top end corner; a press makes it a little smaller (after Apple
  * Music). Where nothing can hover (no mouse, touchpad or trackball), More shows at all times
  * ([CardControls]). A tap opens it; More, a long press or a right-click opens its menu ([onMenu]:
  * Play, Shuffle, Play Next, Play Last, Add to Playlist…, Go to Artist, Download and Open in
@@ -500,23 +576,25 @@ fun AlbumCard(
     onPlay: (() -> Unit)? = null,
     /** The key of the page it opens: Back focuses it again (PRI-06, [ReturnFocus.keyOf]). */
     returnKey: String? = null,
+    /** Whose it is, for the page it opens to say until it has read it. */
+    artist: String? = null,
 ) {
     val colors = Jf.colors
     val menuLabel = stringResource(R.string.a11y_show_menu)
-    val reduce = Jf.effects.reduceMotion
-    val interaction = remember { MutableInteractionSource() }
-    val hovered by interaction.collectIsHoveredAsState()
-    val pressed by interaction.collectIsPressedAsState()
+    val moves = Jf.effects.moves
+    val interaction = rememberTouches()
+    val hovered = interaction.hovered
     // Focus on the card or on its play button or More: the buttons stay while keys move between them.
     var focusWithin by remember { mutableStateOf(false) }
     val raised = hovered || focusWithin
-    val lift by animateDpAsState(if (raised) 4.dp else 0.dp, JfMotion.fluid(Tokens.Motion.dur1Ms, reduce), label = "lift")
-    val press by animateFloatAsState(if (pressed) 0.97f else 1f, JfMotion.spring(Tokens.Motion.dur0Ms, reduce), label = "press")
     val keyboard = LocalInputModeManager.current.inputMode == InputMode.Keyboard
-    val showsMore = onMenu != null && CardControls.showsMore(raised, LocalPointerCanHover.current, keyboard)
-    val playAlpha by animateFloatAsState(if (onPlay != null && CardControls.showsPlay(raised)) 1f else 0f, JfMotion.fluid(Tokens.Motion.dur1Ms, reduce), label = "play")
-    val moreAlpha by animateFloatAsState(if (showsMore) 1f else 0f, JfMotion.fluid(Tokens.Motion.dur1Ms, reduce), label = "more")
+    val canHover = LocalPointerCanHover.current
+    val showsMore = onMenu != null && CardControls.showsMore(raised, canHover, keyboard)
     val coverShape = rounded(Tokens.Artwork.radiusGrid.dp)
+    // The cover grows out of its card into the page it opens (docs/ui.md, "Movement").
+    val flights = LocalFlights.current
+    val page = LocalPageKey.current
+    val perch = remember(page, returnKey) { if (page != null && returnKey != null) Perch(page, returnKey) else null }
     Column(
         modifier
             .returnFocus(returnKey)
@@ -530,50 +608,49 @@ fun AlbumCard(
                 role = Role.Button,
                 onLongClickLabel = menuLabel.takeIf { onMenu != null },
                 onLongClick = onMenu,
-                onClick = onClick,
+                onClick = {
+                    if (perch != null) flights?.press(perch, artist)
+                    onClick()
+                },
             )
             .semantics(mergeDescendants = true) {}
             .padding(4.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Box(
-            Modifier
-                .graphicsLayer {
-                    translationY = -lift.toPx()
-                    scaleX = press
-                    scaleY = press
-                }
-                .jfShadow(if (raised) 3 else 2, coverShape),
-        ) {
-            ArtworkFill(art, title, coverShape, sizePx)
+        Box(Modifier.pressScale(interaction).raises(raised, moves).jfShadow(if (raised) 3 else 2, coverShape)) {
+            ArtworkFill(art, title, coverShape, sizePx, Modifier.perch(perch, art, title, Tokens.Artwork.radiusGrid.dp * Jf.look.cornerScale))
             // On a cover they have a surface of their own: the tint alone, for a third live layer would
             // break the glass budget, and it reads on any cover.
-            if (onPlay != null && playAlpha > 0f) {
-                JfIconButton(
-                    R.drawable.ic_play,
-                    stringResource(R.string.card_play, title),
-                    onPlay,
-                    Modifier.align(Alignment.BottomStart).padding(8.dp).graphicsLayer { alpha = playAlpha },
-                    IconKind.Bar,
-                    Ground.Page,
-                )
+            if (onPlay != null) {
+                Opens(CardControls.showsPlay(raised), moves.hoverButton, Modifier.align(Alignment.BottomStart).padding(8.dp)) {
+                    JfIconButton(R.drawable.ic_play, stringResource(R.string.card_play, title), onPlay, kind = IconKind.Bar, ground = Ground.Page)
+                }
             }
-            if (onMenu != null && moreAlpha > 0f) {
+            if (onMenu != null) {
+                val more = @Composable { JfIconButton(R.drawable.ic_more, stringResource(R.string.card_more, title), onMenu, kind = IconKind.Row, ground = Ground.Page) }
+                val corner = Modifier.align(Alignment.TopEnd).padding(8.dp)
                 // On touch screens it is always there to tap.
-                JfIconButton(
-                    R.drawable.ic_more,
-                    stringResource(R.string.card_more, title),
-                    onMenu,
-                    Modifier.align(Alignment.TopEnd).padding(8.dp).graphicsLayer { alpha = moreAlpha },
-                    IconKind.Row,
-                    Ground.Page,
-                )
+                if (canHover) Opens(showsMore, Turn(moves.fade, moves.fade), corner, content = more) else if (showsMore) Box(corner) { more() }
             }
         }
         Column(Modifier.padding(horizontal = 2.dp)) {
             JfText(title, style = JfType.listTitle, maxLines = 1)
             if (subtitle != null) JfText(subtitle, style = JfType.listSecondary, color = colors.ink70, maxLines = 1)
         }
+    }
+}
+
+/** A cover pointed at comes up a little and grows; only while it is, so a long list has no layer for it. */
+@Composable
+private fun Modifier.raises(raised: Boolean, moves: Moves): Modifier {
+    var ever by remember { mutableStateOf(false) }
+    if (raised) ever = true
+    if (!ever) return this
+    val up = rememberGlide(if (raised) 1f else 0f, moves.hover, from = 0f)
+    return graphicsLayer {
+        translationY = -moves.hoverLift.dp.toPx() * up.value
+        scaleX = 1f + (moves.hoverScale - 1f) * up.value
+        scaleY = scaleX
     }
 }
 
@@ -718,7 +795,8 @@ fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> 
         blur = false,
         raised = true,
     ) {
-        CompositionLocalProvider(LocalGround provides Ground.Card) {
+        // Narrower than the page: its rows measure themselves.
+        CompositionLocalProvider(LocalGround provides Ground.Card, LocalRowWidthDp provides 0f) {
             Column(Modifier.fillMaxWidth().clip(shape).padding(vertical = 4.dp), content = content)
         }
     }
@@ -757,7 +835,7 @@ fun SettingRow(
 /**
  * One choice of a list that picks one (a sort menu, the equalizer's presets, the output device):
  * its label, and a check mark when chosen. TalkBack reads it as a radio button. [inset] is 20 dp
- * in sheets and 16 dp in a [Panel].
+ * in sheets and 16 dp in a [Panel]; [fontFamily], [fontWeight] and [locales] are for a name that is in its own.
  */
 @Composable
 fun ChoiceRow(
@@ -767,6 +845,8 @@ fun ChoiceRow(
     modifier: Modifier = Modifier,
     inset: Dp = 20.dp,
     fontFamily: androidx.compose.ui.text.font.FontFamily? = null,
+    locales: androidx.compose.ui.text.intl.LocaleList? = null,
+    fontWeight: androidx.compose.ui.text.font.FontWeight? = null,
 ) {
     val colors = Jf.colors
     Row(
@@ -780,12 +860,12 @@ fun ChoiceRow(
     ) {
         JfText(
             label,
-            style = JfType.listTitle.copy(fontSize = JfType.body.fontSize, fontFamily = fontFamily),
+            style = JfType.listTitle.copy(fontSize = JfType.body.fontSize, fontFamily = fontFamily, localeList = locales, fontWeight = fontWeight ?: JfType.listTitle.fontWeight),
             color = if (selected) colors.accentText else colors.ink90,
             maxLines = 1,
             modifier = Modifier.weight(1f),
         )
-        if (selected) JfIcon(R.drawable.ic_check, colors.accentText, size = 20.dp)
+        Tick(selected) { JfIcon(R.drawable.ic_check, colors.accentText, size = 20.dp) }
     }
 }
 

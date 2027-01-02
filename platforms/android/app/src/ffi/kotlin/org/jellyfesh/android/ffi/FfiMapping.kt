@@ -40,7 +40,6 @@ import org.jellyfesh.ffi.LibraryStats as FLibraryStats
 import org.jellyfesh.ffi.Line as FLine
 import org.jellyfesh.ffi.LyricDoc as FLyricDoc
 import org.jellyfesh.ffi.LyricsAlign as FLyricsAlign
-import org.jellyfesh.ffi.LyricsSize as FLyricsSize
 import org.jellyfesh.ffi.LyricsSnapshot as FLyricsSnapshot
 import org.jellyfesh.ffi.LyricsSource as FLyricsSource
 import org.jellyfesh.ffi.NowPlaying as FNowPlaying
@@ -121,7 +120,6 @@ import org.jellyfesh.logic.core.LyricFormat
 import org.jellyfesh.logic.core.LyricLine
 import org.jellyfesh.logic.core.LyricWord
 import org.jellyfesh.logic.core.LyricsAlign
-import org.jellyfesh.logic.core.LyricsSize
 import org.jellyfesh.logic.core.LyricsSnapshot
 import org.jellyfesh.logic.core.LyricsSource
 import org.jellyfesh.logic.core.NowPlaying
@@ -143,6 +141,7 @@ import org.jellyfesh.logic.core.ScanStatus
 import org.jellyfesh.logic.core.SearchResults
 import org.jellyfesh.logic.core.SearchScope
 import org.jellyfesh.logic.core.SearchUpdate
+import org.jellyfesh.logic.core.ProxySettings
 import org.jellyfesh.logic.core.Settings
 import org.jellyfesh.logic.core.SourceItem
 import org.jellyfesh.logic.core.SourceAccount
@@ -191,6 +190,7 @@ object FfiMapping {
         is Command.SetShuffle -> FCommand.SetShuffle(on = command.on)
         is Command.SetRepeat -> FCommand.SetRepeat(mode = ffi(command.mode))
         is Command.SetSettings -> FCommand.SetSettings(settings = ffi(command.settings))
+        is Command.SetProxyPassword -> FCommand.SetProxyPassword(password = command.password)
         is Command.SetEq -> FCommand.SetEq(eq = ffi(command.eq))
         is Command.SetReplayGain -> FCommand.SetReplayGain(mode = ffi(command.mode), preampDb = command.preampDb)
         is Command.SetCrossfade -> FCommand.SetCrossfade(crossfade = ffi(command.crossfade))
@@ -390,11 +390,7 @@ object FfiMapping {
         },
         reduceEffects = settings.reduceEffects,
         transparency = settings.transparency,
-        lyricsSize = when (settings.lyricsSize) {
-            LyricsSize.Small -> FLyricsSize.SMALL
-            LyricsSize.Medium -> FLyricsSize.MEDIUM
-            LyricsSize.Large -> FLyricsSize.LARGE
-        },
+        lyricsScale = settings.lyricsScale,
         lyricsAlign = when (settings.lyricsAlign) {
             LyricsAlign.Start -> FLyricsAlign.START
             LyricsAlign.Center -> FLyricsAlign.CENTER
@@ -434,6 +430,15 @@ object FfiMapping {
         navigation = FfiMappingV12.ffi(settings.navigation),
         homeLayout = FfiMappingV12.ffi(settings.homeLayout),
         lyricsGradual = settings.lyricsGradual,
+        lyricsFont = settings.lyricsFont,
+        lyricsWeight = settings.lyricsWeight?.let(FfiMappingV20::ffi),
+        lyricsColour = settings.lyricsColour?.let(FfiMappingV20::ffi),
+        wordByWord = settings.wordByWord,
+        wordRise = settings.wordRise,
+        wordGrow = settings.wordGrow,
+        wordEstimate = settings.wordEstimate,
+        animations = FfiMappingV20.ffi(settings.animations),
+        proxy = FfiMappingV20.ffi(settings.proxy),
     )
 
     fun ffi(sort: TrackSort): FTrackSort = when (sort) {
@@ -750,6 +755,7 @@ object FfiMapping {
                 is FLyricsSource.Made -> LyricsSource.Made(s.plugin, s.engine)
                 null -> null
             },
+            estimated = estimated,
         )
 
     fun FTheme.toLogic(): Theme = Theme(
@@ -804,11 +810,7 @@ object FfiMapping {
         },
         reduceEffects = reduceEffects,
         transparency = transparency,
-        lyricsSize = when (lyricsSize) {
-            FLyricsSize.SMALL -> LyricsSize.Small
-            FLyricsSize.MEDIUM -> LyricsSize.Medium
-            FLyricsSize.LARGE -> LyricsSize.Large
-        },
+        lyricsScale = lyricsScale,
         lyricsAlign = when (lyricsAlign) {
             FLyricsAlign.START -> LyricsAlign.Start
             FLyricsAlign.CENTER -> LyricsAlign.Center
@@ -848,6 +850,16 @@ object FfiMapping {
         navigation = with(FfiMappingV12) { navigation.toLogic() },
         homeLayout = with(FfiMappingV12) { homeLayout.toLogic() },
         lyricsGradual = lyricsGradual,
+        lyricsFont = lyricsFont,
+        lyricsWeight = lyricsWeight?.let { with(FfiMappingV20) { it.toLogic() } },
+        lyricsColour = lyricsColour?.let { with(FfiMappingV20) { it.toLogic() } },
+        wordByWord = wordByWord,
+        wordRise = wordRise,
+        wordGrow = wordGrow,
+        wordEstimate = wordEstimate,
+        animations = with(FfiMappingV20) { animations.toLogic() },
+        // The core always sends it.
+        proxy = proxy?.let { with(FfiMappingV20) { it.toLogic() } } ?: ProxySettings(),
     )
 
     fun FDeviceInfo.toLogic(): DeviceInfo = DeviceInfo(id, name, isDefault, sampleRates.map { it.toInt() })

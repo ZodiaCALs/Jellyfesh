@@ -33,6 +33,10 @@ java {
     targetCompatibility = JavaVersion.VERSION_17
 }
 
+composeCompiler {
+    stabilityConfigurationFiles.add(rootProject.layout.projectDirectory.file("compose-stability.conf"))
+}
+
 kotlin {
     compilerOptions {
         jvmTarget = JvmTarget.JVM_17

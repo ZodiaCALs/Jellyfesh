@@ -37,6 +37,7 @@ import org.jellyfesh.logic.core.CoreEvent
 import org.jellyfesh.logic.core.CodeError
 import org.jellyfesh.logic.core.ProSnapshot
 import org.jellyfesh.logic.settings.AboutInfo
+import org.jellyfesh.logic.settings.AccountModel
 import org.jellyfesh.logic.settings.CodeAnswer
 import org.jellyfesh.logic.settings.CodeEntries
 import org.jellyfesh.logic.settings.CodeEntry
@@ -88,10 +89,10 @@ fun rememberProSheets(): ProSheets {
 }
 
 /**
- * The ways to get Pro, for the Pro group and the Pro sheet: Sign In This Device… while there is that to
- * offer (ADR-0054), Buy Jellyfesh Pro – {price} and Restore Purchases where this build's store sells it,
- * Enter Code… where codes work. [beforeCode] runs before a sheet or dialog opens (the Pro sheet closes
- * first).
+ * The ways to get Pro, for the Pro group and the Pro sheet, the first of them suggested: Sign In This Device…
+ * while there is that to offer (ADR-0054), Sign In… where this build has accounts (ADR-0057), Enter Code… where
+ * codes work, and Buy Jellyfesh Pro – {price} and Restore Purchases where its store sells it. [beforeCode] runs
+ * before a sheet or dialog opens (the Pro sheet closes first).
  */
 @Composable
 internal fun ProOffers(pro: ProSnapshot, sheets: ProSheets, modifier: Modifier = Modifier, beforeCode: () -> Unit = {}) {
@@ -100,8 +101,10 @@ internal fun ProOffers(pro: ProSnapshot, sheets: ProSheets, modifier: Modifier =
     val sells = purchases != null && ProModel.sellsIn(pro, purchases.store)
     val codes = ProModel.takesCodes(pro)
     val signsIn = pro.signIn != null
-    if (!sells && !codes && !signsIn) return
+    val accounts = AccountModel.offersSignIn(pro)
+    if (!sells && !codes && !signsIn && !accounts) return
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        fun style(first: Boolean) = if (first) ButtonStyle.Accent else ButtonStyle.Plain
         if (signsIn) {
             val signIn = rememberSignInDevice()
             JfButton(
@@ -114,15 +117,17 @@ internal fun ProOffers(pro: ProSnapshot, sheets: ProSheets, modifier: Modifier =
                 style = ButtonStyle.Accent,
             )
         }
-        if (sells && purchases != null) {
-            val price by purchases.price.collectAsState()
+        if (accounts) {
+            val account = rememberAccountSheets(sheets)
             JfButton(
-                price?.let { stringResource(R.string.pro_buy, it) } ?: stringResource(R.string.pro_buy_plain),
-                { context.findActivity()?.let(purchases::buy) },
+                stringResource(R.string.account_sign_in_ask),
+                {
+                    beforeCode()
+                    account.signIn()
+                },
                 Modifier.fillMaxWidth(),
-                style = if (signsIn) ButtonStyle.Plain else ButtonStyle.Accent,
+                style = style(!signsIn),
             )
-            JfButton(stringResource(R.string.pro_restore), purchases::restore, Modifier.fillMaxWidth())
         }
         if (codes) {
             JfButton(
@@ -132,9 +137,19 @@ internal fun ProOffers(pro: ProSnapshot, sheets: ProSheets, modifier: Modifier =
                     sheets.enterCode()
                 },
                 Modifier.fillMaxWidth(),
-                style = if (sells || signsIn) ButtonStyle.Plain else ButtonStyle.Accent,
+                style = style(!signsIn && !accounts && !sells),
                 icon = R.drawable.ic_key,
             )
+        }
+        if (sells && purchases != null) {
+            val price by purchases.price.collectAsState()
+            JfButton(
+                price?.let { stringResource(R.string.pro_buy, it) } ?: stringResource(R.string.pro_buy_plain),
+                { context.findActivity()?.let(purchases::buy) },
+                Modifier.fillMaxWidth(),
+                style = style(!signsIn && !accounts),
+            )
+            JfButton(stringResource(R.string.pro_restore), purchases::restore, Modifier.fillMaxWidth())
         }
     }
 }
@@ -204,6 +219,7 @@ private fun CodeEntryContent(dismiss: () -> Unit) {
             placeholder = "XXXXX-XXXXX-XXXXX-XXXXX",
             error = error,
         )
+        if (AccountModel.isIn(state.pro)) JfText(stringResource(R.string.account_code_joins), style = JfType.small, color = Jf.colors.ink70)
         // What entering a code sends, read before one is entered.
         ProModel.sent(state.pro)?.let { JfText(stringResource(codeSentText(it)), style = JfType.small, color = Jf.colors.ink70) }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
@@ -229,7 +245,8 @@ internal fun codeErrorWords(error: CodeError, devicesInUse: Long?): String =
 /** Why a code was refused, in the words every app uses (docs/ui.md). */
 private fun codeErrorText(error: CodeError): Int = when (error) {
     CodeError.Malformed -> R.string.code_malformed
-    CodeError.NotListed, CodeError.Taken -> R.string.code_not_listed
+    CodeError.NotListed -> R.string.code_not_listed
+    CodeError.Taken -> R.string.account_error_code_taken
     CodeError.Offline -> R.string.code_offline
     CodeError.Unavailable -> R.string.code_unavailable
     CodeError.Invalid -> R.string.code_invalid

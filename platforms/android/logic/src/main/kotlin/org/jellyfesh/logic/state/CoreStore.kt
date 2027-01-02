@@ -16,6 +16,7 @@ import org.jellyfesh.logic.core.CoreSnapshot
 import org.jellyfesh.logic.core.DevicesSnapshot
 import org.jellyfesh.logic.core.SourceLibrarySnapshot
 import org.jellyfesh.logic.core.DownloadsSnapshot
+import org.jellyfesh.logic.core.LibraryRevisions
 import org.jellyfesh.logic.core.LookSnapshot
 import org.jellyfesh.logic.core.LyricsSnapshot
 import org.jellyfesh.logic.core.NowPlaying
@@ -42,6 +43,8 @@ data class CoreState(
     val lyrics: LyricsSnapshot? = null,
     val theme: ThemeSnapshot? = null,
     val libraryRevision: Long = 0,
+    /** When each part of the library last changed: a list reads again only for what it shows. */
+    val library: LibraryRevisions = LibraryRevisions.at(0),
     val scanning: Boolean = false,
     val lastScan: ScanStatus? = null,
     val settings: Settings = Settings(),
@@ -102,8 +105,7 @@ object CoreReducer {
             scanning = event.status is ScanStatus.Progress,
             lastScan = event.status,
         )
-        is CoreEvent.LibraryChanged ->
-            if (event.revision >= state.libraryRevision) state.copy(libraryRevision = event.revision) else state
+        is CoreEvent.LibraryChanged -> changed(state, event.revision, null)
         is CoreEvent.SettingsChanged -> state.copy(settings = event.snapshot)
         is CoreEvent.Devices ->
             if (event.snapshot.version >= state.devices.version) state.copy(devices = event.snapshot) else state
@@ -146,6 +148,10 @@ object CoreReducer {
      * Merges a snapshot read after the listener was set: versioned slices keep whichever is
      * newer (an event may already have brought a later one), the rest take the snapshot.
      */
+    /** The library changed, up to [revision], in the [parts] the core names, or in all of it where it names none. */
+    fun changed(state: CoreState, revision: Long, parts: LibraryRevisions?): CoreState =
+        if (revision < state.libraryRevision) state else state.copy(libraryRevision = revision, library = parts ?: LibraryRevisions.at(revision))
+
     fun merge(state: CoreState, snapshot: CoreSnapshot): CoreState = state.copy(
         ready = true,
         playback = newer(state.playback, snapshot.playback) { it.version },
@@ -202,11 +208,17 @@ class CoreStore {
      */
     val signals: SharedFlow<CoreEvent> = _signals.asSharedFlow()
 
+    /** Says what of the library changed; answered at once, also on the core's event thread. */
+    @Volatile
+    private var parts: () -> LibraryRevisions? = { null }
+
     /** Listens to [client] and loads its snapshot (set the listener first, then read). */
     fun attach(client: CoreClient) {
+        // A core that has shut down meanwhile says nothing any more.
+        parts = { runCatching { client.libraryRevisions() }.getOrNull() }
         client.setListener(::onEvent)
         val snapshot = client.snapshot()
-        _state.update { CoreReducer.merge(it, snapshot) }
+        _state.update { CoreReducer.changed(CoreReducer.merge(it, snapshot), maxOf(it.libraryRevision, snapshot.libraryRevision), parts()) }
     }
 
     /**
@@ -220,6 +232,11 @@ class CoreStore {
     fun onEvent(event: CoreEvent) {
         if (event is CoreEvent.Artwork) {
             artworkListener?.invoke(event.ready)
+            return
+        }
+        if (event is CoreEvent.LibraryChanged) {
+            val now = parts()
+            _state.update { CoreReducer.changed(it, event.revision, now) }
             return
         }
         var endsSession = false

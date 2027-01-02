@@ -1,14 +1,11 @@
 package org.jellyfesh.android.ui.actions
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import org.jellyfesh.android.QueryResult
 import org.jellyfesh.android.ui.LocalLibraryRevision
 import org.jellyfesh.android.ui.components.RowHeart
 import org.jellyfesh.android.ui.components.RowNames
 import org.jellyfesh.android.ui.data.LocalGraph
-import org.jellyfesh.android.ui.data.rememberQuery
 import org.jellyfesh.logic.core.TrackRef
 import org.jellyfesh.logic.library.SongRows
 
@@ -26,8 +23,9 @@ fun rememberHeart(track: TrackRef, known: Boolean? = null): RowHeart {
 
 @Composable
 private fun coreFavourite(track: TrackRef): Boolean {
-    val answer by rememberQuery(track, LocalLibraryRevision.current) { it.isFavorite(track) }
-    return (answer as? QueryResult.Ok)?.value ?: false
+    val hearts = LocalGraph.current.hearts
+    val revision = LocalLibraryRevision.current
+    return remember(hearts, track, revision) { hearts.of(track, revision) }.value
 }
 
 /**

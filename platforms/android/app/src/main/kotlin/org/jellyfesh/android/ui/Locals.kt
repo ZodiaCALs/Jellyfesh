@@ -42,7 +42,10 @@ fun statusBarInset(): Dp =
     if (LocalPlacesAt.current == PlacesAt.TopBar) 0.dp else WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
 /**
- * The core's library revision (catalogue, playlists, favourites, play counts): what a row reads
- * from the core it reads again when this changes, without the row following every other slice.
+ * When the favourites last changed (the library's revision then): a heart that is asked for by itself is asked for
+ * again when this moves. The rows of a long list have theirs with their page.
  */
 val LocalLibraryRevision = compositionLocalOf { 0L }
+
+/** How wide the rows of a page are (dp), for those that span it; 0 where nobody said so, and a row measures itself. */
+val LocalRowWidthDp = compositionLocalOf { 0f }

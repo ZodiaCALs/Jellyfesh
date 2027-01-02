@@ -147,6 +147,8 @@ class ProModelTest {
         )
         // A newer slice that says nothing about the code: still waiting.
         assertEquals(CodeAnswer.Waiting, CodeEntries.answer(sent, inactive.copy(version = 5)))
+        // Joined to the account this device is in: the code is kept nowhere, and the account gives Pro.
+        assertEquals(CodeAnswer.Accepted, CodeEntries.answer(sent, inactive.copy(version = 5, active = true, source = ProSource.Account("yuki"))))
     }
 
     @Test

@@ -290,8 +290,8 @@ class CustomizeSchemaTest {
         assertTrue(schema.contains("\"format\": \"shortcut\""))
         val fields = SettingsSchema.parse(schema)
         assertEquals(emptyList(), fields.filter { it.key.startsWith("shortcut") })
-        // Neither they nor a heading with nothing under it.
-        assertEquals(listOf("Look", "Lyrics", "Layout"), SettingsSchema.groups(fields).map { it.title })
+        // Neither they nor a heading with nothing under it; its Lyrics group is the app's own now (ADR-0059).
+        assertEquals(listOf("Look", "Layout"), SettingsSchema.groups(fields).map { it.title })
         // Every other setting has its field: none of them is typed.
         assertEquals(emptyList(), fields.filterIsInstance<SchemaField.Text>())
         assertEquals(listOf("sidebar", "home", "now_playing", "mini_player"), SettingsSchema.groups(fields).last().fields.map { it.key })
