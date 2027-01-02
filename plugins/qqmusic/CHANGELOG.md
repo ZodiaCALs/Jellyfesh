@@ -1,6 +1,6 @@
 # Changelog: QQ Music plugin
 
-## 0.0.8 (Jellyfesh v0.2.0)
+## 0.0.8 (Jellyfesh v0.2.0, 2027-01-02)
 
 * **A blocked network is no longer called a wrong key.** An answer 403 that does
   not come from QQ Music's API itself (a network or a country it does not serve)

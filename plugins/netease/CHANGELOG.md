@@ -1,6 +1,6 @@
 # Changelog: NetEase Cloud Music plugin
 
-## 0.0.15 (Jellyfesh v0.2.0)
+## 0.0.15 (Jellyfesh v0.2.0, 2027-01-02)
 
 * **NetEase's own words stand in brackets with its code**: "NetEase Cloud Music
   stopped the sign-in (code -1: 签名错误)."
