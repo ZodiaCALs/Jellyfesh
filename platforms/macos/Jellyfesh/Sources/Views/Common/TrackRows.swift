@@ -522,48 +522,6 @@ struct ListedTrackRow: View {
     }
 }
 
-/// The songs selected in a list.
-@MainActor
-@Observable
-final class ListSelection {
-    var ids = Set<TrackItem.ID>()
-}
-
-/// A list whose songs can be selected. What is selected is read here and by the rows in sight, and not by the page that makes
-/// the rows: a click doesn't make thousands of them again.
-struct SongList<Content: View>: View {
-    private var selection: ListSelection
-    private var content: Content
-
-    init(_ selection: ListSelection, @ViewBuilder content: () -> Content) {
-        self.selection = selection
-        self.content = content()
-    }
-
-    var body: some View {
-        @Bindable var selection = selection
-        List(selection: $selection.ids) { content }
-    }
-}
-
-/// A song's row in a `SongList`. A List makes what stands around a row for every one of its rows, in sight or not: what a row
-/// needs only while it is in sight is inside it.
-struct SongListRow: View {
-    var item: TrackItem
-    var style: TrackRowStyle = .full
-    var selection: ListSelection
-    /// It has come into sight.
-    var appears: () -> Void = {}
-    /// Plays the list from the row's place in it.
-    var play: (Int) -> Void
-
-    var body: some View {
-        ListedTrackRow(item: item, style: style, selected: selection.ids.contains(item.id), play: play)
-            .comesIn(item.place)
-            .onAppear(perform: appears)
-    }
-}
-
 extension TrackRowView where MoreItems == TrackActionsMenu {
     /// A song's row whose More is the song menu (docs/ui.md, "Song menu").
     init(item: TrackItem, style: TrackRowStyle = .full, isCurrent: Bool = false, isPlaying: Bool = false,

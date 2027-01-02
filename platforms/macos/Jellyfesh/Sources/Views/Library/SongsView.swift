@@ -8,13 +8,13 @@ struct SongsView: View {
     @Environment(AppModel.self) private var model
     @Environment(LibraryStore.self) private var library
     @Environment(PlaybackStore.self) private var playback
-    @State private var selection = ListSelection()
+    @State private var selection = Set<TrackItem.ID>()
 
     private var songs: SongsModel { model.pages.songs }
 
     var body: some View {
         let list = songs.list
-        SongList(selection) {
+        List(selection: $selection) {
             PageHeader(title: String(localized: "Songs"), subtitle: subtitle) {
                 HStack(spacing: Tokens.Space.s2) {
                     PlayShuffleButtons(disabled: list.items.isEmpty) { shuffle in
@@ -29,12 +29,12 @@ struct SongsView: View {
             .trackListRow()
             .selectionDisabled()
             ForEach(list.items) { item in
-                SongListRow(item: item, selection: selection, appears: { list.rowAppeared(index: item.place) }) {
-                    songs.play(from: $0, on: playback)
-                }
-                .tag(item.id)
+                ListedTrackRow(item: item, selected: selection.contains(item.id)) { songs.play(from: $0, on: playback) }
+                    .comesIn(item.place)
+                    .trackListRow()
+                    .tag(item.id)
+                    .onAppear { list.rowAppeared(index: item.place) }
             }
-            .trackListRow()
         }
         .fieldList()
         .trackListActions({ list.items }) { songs.play(from: $0.place, on: playback) }
@@ -91,7 +91,7 @@ struct FavoritesView: View {
     @Environment(LibraryStore.self) private var library
     @Environment(PlaybackStore.self) private var playback
     @Environment(SourceLibraryStore.self) private var sourceLibrary
-    @State private var selection = ListSelection()
+    @State private var selection = Set<TrackItem.ID>()
 
     var body: some View {
         let list = model.pages.favorites
@@ -99,7 +99,7 @@ struct FavoritesView: View {
         let revision = max(library.favoritesRevision, library.songsRevision)
         // "No Favourites Yet": no song has the heart and no source likes anything.
         let empty = list.items.isEmpty && !sourceLibrary.anyLiked && (list.loadedRevision != nil || list.error != nil)
-        SongList(selection) {
+        List(selection: $selection) {
             PageHeader(title: String(localized: "Favourites"),
                        subtitle: list.items.isEmpty ? nil : CountText.songs(list.items.count)) {
                 HStack(spacing: Tokens.Space.s2) {
@@ -112,12 +112,12 @@ struct FavoritesView: View {
             .trackListRow()
             .selectionDisabled()
             ForEach(list.items) { item in
-                SongListRow(item: item, selection: selection, appears: { list.rowAppeared(index: item.place) }) {
-                    playback.play(.favorites, from: $0)
-                }
-                .tag(item.id)
+                ListedTrackRow(item: item, selected: selection.contains(item.id)) { playback.play(.favorites, from: $0) }
+                    .comesIn(item.place)
+                    .trackListRow()
+                    .tag(item.id)
+                    .onAppear { list.rowAppeared(index: item.place) }
             }
-            .trackListRow()
             // Nothing hearted and nothing liked anywhere, above the sources that like nothing yet.
             if empty && !sourceLibrary.likes.isEmpty {
                 emptyState(error: list.error)

@@ -17,21 +17,24 @@ struct AlbumDetailView: View {
     @State private var rows: [TrackItem] = []
     @State private var loaded = false
     @State private var error: String?
-    @State private var selection = ListSelection()
+    @State private var selection = Set<TrackItem.ID>()
     /// Refreshes so far: each reads the album again.
     @State private var reloads = 0
 
     var body: some View {
-        SongList(selection) {
+        List(selection: $selection) {
             header
                 .padding(.vertical, Tokens.Space.s5)
                 .trackListRow()
                 .selectionDisabled()
             ForEach(rows) { item in
-                SongListRow(item: item, style: .album, selection: selection) { playback.play(.album(id: album.id), from: $0) }
-                    .tag(item.id)
+                ListedTrackRow(item: item, style: .album, selected: selection.contains(item.id)) {
+                    playback.play(.album(id: album.id), from: $0)
+                }
+                .comesIn(item.place)
+                .trackListRow()
+                .tag(item.id)
             }
-            .trackListRow()
             if loaded && !songs.isEmpty {
                 Text(CountText.songsAndLength(count: songs.count,
                                               milliseconds: songs.reduce(0) { $0 + ($1.durationMs ?? 0) }))

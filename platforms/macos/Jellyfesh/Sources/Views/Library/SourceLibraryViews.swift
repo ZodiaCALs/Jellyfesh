@@ -26,7 +26,7 @@ struct SourceLibrarySection: View {
 /// into sight however many there are; they lie on one card, as the source's other lists do.
 struct SourceLikesRows: View {
     var shown: SourceLikes
-    var selection: ListSelection
+    var selection: Set<TrackItem.ID>
 
     @Environment(\.palette) private var palette
 
@@ -58,7 +58,7 @@ private struct LikedSongRows: View {
     var plugin: String
     var list: SourceList
     var showsTitle: Bool
-    var selection: ListSelection
+    var selection: Set<TrackItem.ID>
 
     @Environment(SourceLibraryStore.self) private var store
     @Environment(SourcesStore.self) private var sources
@@ -75,28 +75,16 @@ private struct LikedSongRows: View {
         }
         .likesRow()
         ForEach(rows) { item in
-            LikedSongRow(item: item, last: item.place == rows.count - 1, selection: selection) { place in
+            ListedTrackRow(item: item, selected: selection.contains(item.id)) { place in
                 if let queue = store.queue(from: rows[place]) { playback.play(tracks: queue.tracks, from: queue.start) }
             }
+            .padding(.horizontal, Tokens.Space.s2)
+            .modifier(CardSlice(first: item.place == 0, last: item.place == rows.count - 1))
+            .trackListRow()
             .tag(item.id)
         }
-        .trackListRow()
         ShowMoreOfList(plugin: plugin, list: list)
             .likesRow()
-    }
-}
-
-/// One of them, on its piece of the card.
-private struct LikedSongRow: View {
-    var item: TrackItem
-    var last: Bool
-    var selection: ListSelection
-    var play: (Int) -> Void
-
-    var body: some View {
-        ListedTrackRow(item: item, selected: selection.ids.contains(item.id), play: play)
-            .padding(.horizontal, Tokens.Space.s2)
-            .modifier(CardSlice(first: item.place == 0, last: last))
     }
 }
 
