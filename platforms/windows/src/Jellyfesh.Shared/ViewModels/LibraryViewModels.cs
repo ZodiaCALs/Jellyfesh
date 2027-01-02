@@ -26,8 +26,7 @@ public static class TrackActions
         if (item.Ref is { } r)
         {
             s.Send(new CoreCommand.SetFavorite(r, !item.IsFavorite));
-            item.IsFavorite = !item.IsFavorite;
-            item.HeartKnown = true;
+            item.TurnHeart();
         }
     }
 
@@ -454,16 +453,19 @@ public sealed partial class HomeViewModel(ShellServices services) : PageViewMode
             ? l.Format("Home_LibrarySize", l.Plural("Count_Songs", (long)st.Tracks), l.Plural("Count_Albums", (long)st.Albums), l.Plural("Count_Artists", (long)st.Artists))
             : string.Empty;
         var added = await addedQuery;
-        Fill(RecentlyAdded, added.IsOk ? added.Value!.Select(a => new AlbumItem(a, l)) : []);
+        Show(RecentlyAdded, added.Value ?? [], (row, album) => row.Id == album.Id, i => new AlbumItem(i) { Localizer = l });
         var played = await playedQuery;
         var most = await mostQuery;
         PlayStatsAvailable = !played.IsNotAvailable && !most.IsNotAvailable;
-        Fill(RecentlyPlayed, played.IsOk ? played.Value!.Select((r, i) => Item(i, x => x.Load(r))) : []);
-        Fill(MostPlayed, most.IsOk ? most.Value!.Select((r, i) => Item(i, x => x.Load(r))) : []);
+        ShowSongs(RecentlyPlayed, played.Value);
+        ShowSongs(MostPlayed, most.Value);
         var favourites = favouritesQuery is null ? QueryResult<IReadOnlyList<TrackRow>>.Failed : await favouritesQuery;
-        Fill(Favourites, favourites.IsOk ? favourites.Value!.Select((r, i) => Item(i, x => x.Load(r))) : []);
+        ShowSongs(Favourites, favourites.Value);
         IsEmpty = RecentlyAdded.Count == 0 && RecentlyPlayed.Count == 0 && MostPlayed.Count == 0 && Favourites.Count == 0;
         UpdateWelcome(S.Hub.State.Sources);
+
+        void ShowSongs(ObservableCollection<TrackItem> section, IReadOnlyList<TrackRow>? read) =>
+            Show(section, read ?? [], TrackItem.IsSame, i => new TrackItem(i) { Localizer = l });
     }
 
     /// <summary>One section's query: whatever goes wrong with it is that section's alone, said in the notice bar.</summary>
@@ -512,20 +514,12 @@ public sealed partial class HomeViewModel(ShellServices services) : PageViewMode
     private void UpdateWelcome(SourcesState sources) =>
         ShowWelcome = _songs == 0 && !sources.Plugins.Any(p => p.Account is not null);
 
-    private TrackItem Item(int index, Action<TrackItem> load)
+    /// <summary>A section in step with what was read: a card that stays is the same card, so a song played only moves the others along.</summary>
+    private static void Show<TItem, TModel>(ObservableCollection<TItem> section, IReadOnlyList<TModel> read, Func<TItem, TModel, bool> same, Func<int, TItem> make)
+        where TItem : class, IPagedItem<TModel>
     {
-        var item = new TrackItem(index) { Localizer = S.L };
-        load(item);
-        return item;
-    }
-
-    private static void Fill<T>(ObservableCollection<T> target, IEnumerable<T> items)
-    {
-        target.Clear();
-        foreach (var item in items)
-        {
-            target.Add(item);
-        }
+        Rows.Renew(section, 0, read, same, make);
+        Rows.Fit(section, read.Count, make);
     }
 }
 
@@ -550,7 +544,10 @@ public sealed partial class AlbumsViewModel(ShellServices services) : PageViewMo
 
     protected override void OnNotification(CoreEvent e) => Sources.OnNotification(e);
 
+    protected override LibraryParts Shows => LibraryParts.Songs;
+
     private bool _choosing;
+    private (AlbumSort Sort, bool Descending)? _order;
 
     [ObservableProperty]
     private PagedList<AlbumItem, Album>? _albums;
@@ -596,13 +593,20 @@ public sealed partial class AlbumsViewModel(ShellServices services) : PageViewMo
             return;
         }
 
-        var sort = Sort;
-        var descending = Descending;
+        var (sort, descending) = (Sort, Descending);
+        var count = (long)stats.Value!.Albums;
+        if (_order == (sort, descending) && Albums?.Renew(count) == true)
+        {
+            return;
+        }
+
+        _order = (sort, descending);
         var list = new PagedList<AlbumItem, Album>(
-            (long)stats.Value!.Albums,
+            count,
             i => new AlbumItem(i) { Localizer = S.L },
             (offset, limit) => S.Core.AlbumsSorted(sort, descending, (uint)offset, (uint)limit),
-            S.Ui);
+            S.Ui,
+            same: (row, album) => row.Id == album.Id);
         list.Start();
         Albums?.Invalidate();
         Albums = list;
@@ -656,6 +660,10 @@ public sealed partial class AlbumDetailViewModel : PageViewModel
     public event Action<Artist>? ArtistRequested;
 
     public ObservableCollection<TrackItem> Tracks { get; } = [];
+
+    protected override LibraryParts Shows => LibraryParts.Songs;
+
+    protected override IEnumerable<TrackItem> Hearted => Tracks;
 
     /// <summary>Discs, when the album has more than one: the view shows a heading per disc.</summary>
     public bool IsMultiDisc { get; private set; }
@@ -779,6 +787,8 @@ public sealed partial class ArtistsViewModel(ShellServices services) : PageViewM
 
     protected override void OnNotification(CoreEvent e) => Sources.OnNotification(e);
 
+    protected override LibraryParts Shows => LibraryParts.Songs;
+
     [ObservableProperty]
     private PagedList<ArtistItem, Artist>? _artists;
 
@@ -794,11 +804,18 @@ public sealed partial class ArtistsViewModel(ShellServices services) : PageViewM
             return;
         }
 
+        var count = (long)stats.Value!.Artists;
+        if (Artists?.Renew(count) == true)
+        {
+            return;
+        }
+
         var list = new PagedList<ArtistItem, Artist>(
-            (long)stats.Value!.Artists,
+            count,
             i => new ArtistItem(i) { Localizer = S.L },
             (offset, limit) => S.Core.Artists((uint)offset, (uint)limit),
-            S.Ui);
+            S.Ui,
+            same: (row, artist) => row.Id == artist.Id);
         list.Start();
         Artists?.Invalidate();
         Artists = list;
@@ -820,6 +837,10 @@ public sealed partial class ArtistDetailViewModel(ShellServices services, Artist
     public ObservableCollection<AlbumItem> Albums { get; } = [];
 
     public ObservableCollection<TrackItem> Songs { get; } = [];
+
+    protected override LibraryParts Shows => LibraryParts.Songs;
+
+    protected override IEnumerable<TrackItem> Hearted => Songs;
 
     protected override async Task LoadCoreAsync()
     {
@@ -883,6 +904,11 @@ public sealed partial class ArtistDetailViewModel(ShellServices services, Artist
 public sealed partial class SongsViewModel(ShellServices services) : PageViewModel(services)
 {
     private bool _choosing;
+    private (TrackSort Sort, bool Descending)? _order;
+
+    protected override LibraryParts Shows => LibraryParts.Songs;
+
+    protected override IEnumerable<TrackItem> Hearted => Songs?.Items.Where(song => song.IsLoaded) ?? [];
 
     /// <summary>Refresh (ADR-0044): the songs read again.</summary>
     protected override RefreshPage? RefreshTarget => new RefreshPage.Songs();
@@ -928,13 +954,20 @@ public sealed partial class SongsViewModel(ShellServices services) : PageViewMod
             return;
         }
 
-        var sort = Sort;
-        var descending = Descending;
+        var (sort, descending) = (Sort, Descending);
+        var count = (long)stats.Value!.Tracks;
+        if (_order == (sort, descending) && Songs?.Renew(count) == true)
+        {
+            return;
+        }
+
+        _order = (sort, descending);
         var list = new PagedList<TrackItem, Track>(
-            (long)stats.Value!.Tracks,
+            count,
             i => new TrackItem(i) { Localizer = S.L },
             (offset, limit) => S.Core.Tracks(new TrackQuery((uint)offset, (uint)limit, sort, descending)),
-            S.Ui);
+            S.Ui,
+            same: (row, song) => row.Ref is TrackRef.Library { Id: var id } && id == song.Id);
         list.RowsLoaded += S.Hearts.Ask; // a page's in one question, before its rows come into view
         list.Start();
         Songs?.Invalidate();
@@ -974,6 +1007,9 @@ public sealed partial class PlaylistsViewModel(ShellServices services) : PageVie
     protected override RefreshPage? RefreshTarget => new RefreshPage.Playlists();
 
     public ObservableCollection<PlaylistItem> Playlists { get; } = [];
+
+    /// <summary>A playlist's length and covers are its songs'.</summary>
+    protected override LibraryParts Shows => LibraryParts.Playlists | LibraryParts.Songs;
 
     /// <summary>After the Jellyfesh playlists, the sources' playlists (ADR-0024 §3).</summary>
     public SourceLibrarySections Sources { get; } = new(services, SourceLibraryPage.Playlists);
@@ -1089,6 +1125,10 @@ public sealed partial class PlaylistDetailViewModel : PageViewModel
     [ObservableProperty]
     private PagedList<TrackItem, PlaylistEntry>? _entries;
 
+    protected override LibraryParts Shows => LibraryParts.Playlists | LibraryParts.Songs;
+
+    protected override IEnumerable<TrackItem> Hearted => Entries?.Items.Where(song => song.IsLoaded) ?? [];
+
     public PlaylistDetailViewModel(ShellServices services, PlaylistSummary playlist)
         : base(services)
     {
@@ -1118,16 +1158,22 @@ public sealed partial class PlaylistDetailViewModel : PageViewModel
         Playlist = fresh.Value;
         Name = Playlist.Name;
         Summary = S.L.Format("Playlist_Summary", S.L.Plural("Count_Songs", Playlist.EntryCount), TimeFormat.Total(Playlist.DurationMs, S.L));
+        IsEmpty = Playlist.EntryCount == 0;
+        if (Entries?.Renew(Playlist.EntryCount) == true)
+        {
+            return;
+        }
+
         var id = Playlist.Id;
         var list = new PagedList<TrackItem, PlaylistEntry>(
             Playlist.EntryCount,
             i => new TrackItem(i) { Localizer = S.L },
             (offset, limit) => S.Core.PlaylistEntries(id, (uint)offset, (uint)limit),
-            S.Ui);
+            S.Ui,
+            same: (row, entry) => row.EntryId == entry.EntryId);
         list.Start();
         Entries?.Invalidate();
         Entries = list;
-        IsEmpty = Playlist.EntryCount == 0;
     }
 
     [RelayCommand]
@@ -1230,6 +1276,8 @@ public sealed partial class FavoritesViewModel(ShellServices services) : PageVie
     [ObservableProperty]
     private PagedList<TrackItem, TrackRow>? _favorites;
 
+    protected override LibraryParts Shows => LibraryParts.Favorites | LibraryParts.Songs;
+
     /// <summary>After the songs marked with the heart, the sources' likes (ADR-0024 §3).</summary>
     public SourceLibrarySections Sources { get; } = new(services, SourceLibraryPage.Favourites);
 
@@ -1248,11 +1296,17 @@ public sealed partial class FavoritesViewModel(ShellServices services) : PageVie
     protected override Task LoadCoreAsync()
     {
         Sources.Activate();
+        if (Favorites?.Renew(null) == true)
+        {
+            return Task.CompletedTask;
+        }
+
         var list = new PagedList<TrackItem, TrackRow>(
             null,
             i => new TrackItem(i) { Localizer = S.L },
             (offset, limit) => S.Core.Favorites((uint)offset, (uint)limit),
-            S.Ui);
+            S.Ui,
+            same: TrackItem.IsSame);
         list.Failed += e => IsNotAvailable = e.IsNotYetAvailable;
         list.PageLoaded += () => IsEmpty = list.Items.Count == 0;
         list.Start();

@@ -455,6 +455,9 @@ public sealed partial class SettingsViewModel : PageViewModel
     /// <summary>Raised when a source's sign-in should open (the app shows it in a dialog).</summary>
     public event Action<SignInViewModel>? SignInRequested;
 
+    /// <summary>The library's folders and how much is in them.</summary>
+    protected override LibraryParts Shows => LibraryParts.Songs;
+
     protected override async Task LoadCoreAsync()
     {
         // Shown again after the library changed (a load instead of OnActivated): catch up first.

@@ -9,18 +9,34 @@ namespace Jellyfesh.ViewModels;
 /// </summary>
 public sealed class Hearts(ShellServices s)
 {
-    private readonly List<(TrackItem Song, TrackRef Track)> _asked = [];
+    private readonly List<(TrackItem Song, TrackRef Track, int Turn)> _asked = [];
 
     /// <summary>Asks about a song whose heart is not known yet, once; the heart shows with the answer.</summary>
     public void Ask(TrackItem song)
     {
         ArgumentNullException.ThrowIfNull(song);
-        if (!song.AsksHeart(out var track))
+        if (song.AsksHeart(out var track))
         {
-            return;
+            Ask(song, track);
         }
+    }
 
-        _asked.Add((song, track));
+    /// <summary>A heart was given or taken somewhere: asks again about those of these that show one. They show what they did until the answer.</summary>
+    public void AskAgain(IEnumerable<TrackItem> songs)
+    {
+        ArgumentNullException.ThrowIfNull(songs);
+        foreach (var song in songs)
+        {
+            if (song is { ShowsHeart: true, Ref: { } track })
+            {
+                Ask(song, track);
+            }
+        }
+    }
+
+    private void Ask(TrackItem song, TrackRef track)
+    {
+        _asked.Add((song, track, song.HeartTurn));
         if (_asked.Count == 1)
         {
             s.Ui.Post(() => _ = AnswerAsync());
@@ -54,7 +70,7 @@ public sealed class Hearts(ShellServices s)
 
         for (var i = 0; i < asked.Length; i++)
         {
-            asked[i].Song.TakeHeart(asked[i].Track, i < known.Count ? known[i] : null);
+            asked[i].Song.TakeHeart(asked[i].Track, i < known.Count ? known[i] : null, asked[i].Turn);
         }
     }
 }
