@@ -145,7 +145,7 @@ final class SettingsStoreTests: XCTestCase {
     func testDefaultsMatchTheCore() {
         // core/jf-core/src/types.rs, Settings::default().
         XCTAssertEqual(AppSettings.defaults.transparency, 0.5)
-        XCTAssertEqual(AppSettings.defaults.lyricsSize, .medium)
+        XCTAssertEqual(AppSettings.defaults.lyricsScale, 1)
         XCTAssertEqual(AppSettings.defaults.lyricsAlign, .start)
     }
 

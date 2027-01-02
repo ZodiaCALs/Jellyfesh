@@ -47,19 +47,23 @@ struct SearchView: View {
                             RefreshButton()
                         }
                     }
-                    switch search.tab {
-                    case .all:
-                        allTab
-                    case .library:
-                        if let library = search.librarySection {
-                            SearchSectionView(section: library, showsSource: false)
-                        } else {
-                            EmptyState(title: "No Results", symbol: "magnifyingglass", message: "Try other words.")
-                                .frame(maxWidth: .infinity, minHeight: 240)
-                        }
-                    case .source(let id):
-                        if let section = search.section(for: id) {
-                            SourceTabView(section: section)
+                    Sections(shown: search.tab, order: search.tabs, alignment: .topLeading) { tab in
+                        switch tab {
+                        case .all:
+                            VStack(alignment: .leading, spacing: Tokens.Space.s6) {
+                                allTab
+                            }
+                        case .library:
+                            if let library = search.librarySection {
+                                SearchSectionView(section: library, showsSource: false)
+                            } else {
+                                EmptyState(title: "No Results", symbol: "magnifyingglass", message: "Try other words.")
+                                    .frame(maxWidth: .infinity, minHeight: 240)
+                            }
+                        case .source(let id):
+                            if let section = search.section(for: id) {
+                                SourceTabView(section: section)
+                            }
                         }
                     }
                 }
@@ -68,7 +72,7 @@ struct SearchView: View {
             .frame(maxWidth: 1100, alignment: .leading)
         }
         .clearScrollTrack()
-        .navigationTitle(Text("Search"))
+        .pageTitle(Text("Search"))
         // Refresh (ADR-0044): the same words, every source asked afresh.
         .pageRefresh(search.query.isEmpty ? nil : .search(query: search.query, area: .all), onSent: { id in
             search.refreshing(id)
@@ -342,7 +346,6 @@ struct SourceCard: View {
     var item: SourceResult
     var artwork: ArtworkSource?
 
-    @Environment(Router.self) private var router
     @Environment(SourcesStore.self) private var sources
     @Environment(PlaybackStore.self) private var playback
 
@@ -350,7 +353,7 @@ struct SourceCard: View {
         let line = secondLine
         CoverCard(artwork: artwork, placeholder: SourcePage.placeholder(item.kind), title: item.title, subtitle: line,
                   accessibilityText: [item.title, line].compactMap { $0 }.joined(separator: ", "),
-                  action: openItem, play: playAction, route: route) {
+                  action: { ServiceLink.open(item.link) }, play: playAction, route: route) {
             SourceContainerActions(item: item)
         }
     }
@@ -370,14 +373,6 @@ struct SourceCard: View {
     private var route: Route? {
         if ServiceLink.isMainAction(canPlay: item.playable, link: item.link) { return nil }
         return .browse(plugin: item.source, node: item.itemID, title: item.title, link: item.link, item: item)
-    }
-
-    private func openItem() {
-        if let route {
-            router.open(route)
-        } else {
-            ServiceLink.open(item.link)
-        }
     }
 }
 

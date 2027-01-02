@@ -28,7 +28,7 @@ struct VolumeSlider: View {
                 Button {
                     playback.toggleMute()
                 } label: {
-                    Image(systemName: playback.muted ? "speaker.slash.fill" : "speaker.fill")
+                    ChangingSymbol(name: playback.muted ? "speaker.slash.fill" : "speaker.fill")
                 }
                 .buttonStyle(IconButtonStyle(.small))
                 // The circle reaches past the glyph's place, so the line keeps its length and the
@@ -78,7 +78,7 @@ struct VolumeSlider: View {
                 )
             }
             .frame(height: 24)
-            .animation(Motion.unless(!effects.animates, Motion.hover), value: state)
+            .animation(effects.moves.hover, value: state)
             .onHover { hovering = $0 }
             .focusable()
             // Focus thickens the line and shows the thumb, as on the seek bar.
@@ -121,7 +121,7 @@ struct VolumeMuteButton: View {
         Button {
             playback.toggleMute()
         } label: {
-            Image(systemName: playback.muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
+            ChangingSymbol(name: playback.muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
         }
         .buttonStyle(IconButtonStyle(.bar))
         .accessibilityLabel(playback.muted ? Text("Unmute") : Text("Mute"))

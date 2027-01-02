@@ -72,14 +72,16 @@ struct HomeView: View {
             .frame(maxWidth: Self.widest, alignment: .leading)
         }
         .clearScrollTrack()
-        .navigationTitle(Text("Home"))
+        .pageTitle(Text("Home"))
         // Refresh (ADR-0044): the sections read again; in the phone layout For You's shelves too.
         .pageRefresh(.home(forYou: phoneLayout), reload: {
-            Task { await home.reload(revision: library.revision) }
+            Task { await home.reload(at: revisions) }
         })
-        .task(id: library.revision) {
-            await home.load(revision: library.revision)
-        }
+        .reads(at: revisions) { await home.load(at: revisions) }
+    }
+
+    private var revisions: HomeModel.Revisions {
+        HomeModel.Revisions(songs: library.songsRevision, plays: library.playsRevision, favorites: library.favoritesRevision)
     }
 
     /// For You's shelves under its title, in the phone layout (the sidebar has a page for it).
@@ -98,11 +100,13 @@ struct HomeView: View {
                 if compact {
                     CompactColumns(count: albums.count, width: sectionWidth) { index in
                         CompactAlbumRow(album: albums[index])
+                            .comesIn(index)
                     }
                 } else {
                     CoverShelf {
-                        ForEach(albums) { album in
+                        ForEach(Array(albums.enumerated()), id: \.element.id) { index, album in
                             AlbumCard(album: album, size: 160)
+                                .comesIn(index, covers: true)
                         }
                     }
                 }
@@ -119,10 +123,12 @@ struct HomeView: View {
                 if compact {
                     CompactColumns(count: items.count, width: sectionWidth) { index in
                         CompactSongRow(item: items[index]) { play(items, from: index) }
+                            .comesIn(index)
                     }
                 } else {
                     let listed = Array(items.prefix(HomeModel.listSize))
-                    TrackStack(items: listed) { index in
+                    // After the covers over them.
+                    TrackStack(items: listed, comesAfter: 4) { index in
                         play(listed, from: index)
                     }
                     .surfaceCard()

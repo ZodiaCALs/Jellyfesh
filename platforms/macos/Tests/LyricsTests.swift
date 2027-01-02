@@ -241,34 +241,34 @@ final class LyricSweepTests: XCTestCase {
         ]))
     }
 
+    private func reach(_ line: LyricSweepGeometry, _ word: Int, _ fill: CGFloat, edge: CGFloat = 0) -> [LyricSweepGeometry.Reach] {
+        line.reach(of: word, fill: fill, edge: edge)
+    }
+
     func testTheEdgeMovesThroughAWordInStepWithIt() throws {
         let line = try wrapped()
         XCTAssertEqual(line.bounds, CGRect(x: -20, y: -20, width: 220, height: 128))
-        XCTAssertEqual(line.cut([0, 0, 0, 0]).sung, [])
-        XCTAssertEqual(line.cut([0.5, 0, 0, 0]).sung, [CGRect(x: -20, y: -20, width: 60, height: 64)])
-        XCTAssertEqual(line.cut([1, 0, 0, 0]).sung, [CGRect(x: -20, y: -20, width: 110, height: 64)],
-                       "the space after a word goes with it")
-        XCTAssertEqual(line.cut([1, 0.25, 0, 0]).sung, [CGRect(x: -20, y: -20, width: 130, height: 64)])
+        XCTAssertEqual(reach(line, 0, 0.5), [.init(row: 0, from: 40, to: 40)])
+        XCTAssertEqual(reach(line, 1, 0.25), [.init(row: 0, from: 110, to: 110)])
+        XCTAssertEqual(reach(line, 2, 0.5), [.init(row: 1, from: 50, to: 50)])
+        XCTAssertEqual(reach(line, 7, 0.5), [], "no such word")
     }
 
-    func testARowIsFilledBeforeTheNextAndTheyMeetHalfway() throws {
+    func testTwoRowsMeetHalfway() throws {
         let line = try wrapped()
-        let first = CGRect(x: -20, y: -20, width: 220, height: 64)
-        XCTAssertEqual(line.cut([1, 1, 0, 0]).sung, [first])
-        XCTAssertEqual(line.cut([1, 1, 0.5, 0]).sung, [first, CGRect(x: -20, y: 44, width: 70, height: 64)])
-        XCTAssertEqual(line.cut([1, 1, 1, 1]).sung, [first, CGRect(x: -20, y: 44, width: 220, height: 64)],
-                       "all of the line, and no point twice")
+        XCTAssertEqual(line.band(ofRow: 0), CGRect(x: -20, y: -20, width: 220, height: 64))
+        XCTAssertEqual(line.band(ofRow: 1), CGRect(x: -20, y: 44, width: 220, height: 64))
+        XCTAssertNil(line.band(ofRow: 2))
     }
 
     func testAWordBrokenOverRowsFillsOneAfterTheOther() throws {
         let line = try XCTUnwrap(LyricSweepGeometry(rows: [
             Row(minY: 0, maxY: 40, runs: [word(0, 0, 300)]), Row(minY: 48, maxY: 88, runs: [word(0, 0, 100)]),
         ]))
-        let first = CGRect(x: -20, y: -20, width: 340, height: 64)
-        XCTAssertEqual(line.cut([0.5]).sung, [CGRect(x: -20, y: -20, width: 220, height: 64)])
-        XCTAssertEqual(line.cut([0.75]).sung, [first])
-        XCTAssertEqual(line.cut([0.875]).sung, [first, CGRect(x: -20, y: 44, width: 70, height: 64)])
-        XCTAssertEqual(line.cut([1]).sung, [first, CGRect(x: -20, y: 44, width: 340, height: 64)])
+        XCTAssertEqual(reach(line, 0, 0.5), [.init(row: 0, from: 200, to: 200),
+                                             .init(row: 1, from: -100, to: -100, isAhead: true)])
+        XCTAssertEqual(reach(line, 0, 0.875), [.init(row: 0, from: 350, to: 350, isBehind: true),
+                                               .init(row: 1, from: 50, to: 50)])
     }
 
     func testAWordThatReadsFromTheRightFillsFromTheRight() throws {
@@ -276,18 +276,9 @@ final class LyricSweepTests: XCTestCase {
             Row(minY: 0, maxY: 40, runs: [word(0, 0, 50), gap(after: 0, 50, 60), word(1, 60, 120, rightToLeft: true),
                                           gap(after: 1, 120, 130), word(2, 130, 200)]),
         ]))
-        XCTAssertEqual(line.cut([1, 0.5, 0]).sung, [CGRect(x: -20, y: -20, width: 80, height: 80),
-                                                CGRect(x: 90, y: -20, width: 30, height: 80)])
-        XCTAssertEqual(line.cut([1, 1, 0]).sung, [CGRect(x: -20, y: -20, width: 150, height: 80)])
-        XCTAssertEqual(line.cut([1, 1, 0.5]).sung, [CGRect(x: -20, y: -20, width: 185, height: 80)])
-    }
-
-    func testTextBeforeTheFirstWordLightsWithTheLine() throws {
-        let line = try XCTUnwrap(LyricSweepGeometry(rows: [
-            Row(minY: 0, maxY: 40, runs: [gap(after: -1, 0, 30), word(0, 30, 90)]),
-        ]))
-        XCTAssertEqual(line.cut([0]).sung, [CGRect(x: -20, y: -20, width: 50, height: 80)])
-        XCTAssertEqual(line.cut([0.5]).sung, [CGRect(x: -20, y: -20, width: 80, height: 80)])
+        XCTAssertEqual(reach(line, 1, 0.5), [.init(row: 0, from: 90, to: 90)])
+        XCTAssertEqual(reach(line, 1, 0.25), [.init(row: 0, from: 105, to: 105)])
+        XCTAssertEqual(reach(line, 2, 0.5), [.init(row: 0, from: 165, to: 165)])
         XCTAssertNil(LyricSweepGeometry(rows: []), "nothing was laid out")
     }
 
@@ -295,37 +286,27 @@ final class LyricSweepTests: XCTestCase {
 
     func testASoftEdgeStartsBeforeTheWordAndEndsAfterIt() throws {
         let line = try wrapped()
-        XCTAssertEqual(line.cut([0, 0, 0, 0], edge: 20), LyricSweepGeometry.Cut(), "unmarked before it is sung")
         // 80 pt of word and 20 of edge: the edge's end goes from the word's start to 20 pt after it.
-        let first = CGRect(x: -20, y: -20, width: 100, height: 64)
-        XCTAssertEqual(line.cut([0.125, 0, 0, 0], edge: 20).filling, [.init(rect: first, from: -7.5, to: 12.5)])
-        XCTAssertEqual(line.cut([0.5, 0, 0, 0], edge: 20).filling, [.init(rect: first, from: 30, to: 50)])
-        XCTAssertEqual(line.cut([0.875, 0, 0, 0], edge: 20).filling, [.init(rect: first, from: 67.5, to: 87.5)])
-        XCTAssertEqual(line.cut([1, 0, 0, 0], edge: 20), line.cut([1, 0, 0, 0]), "and all of it once it is")
-        // The word before it is whole while the next one fills.
-        let second = line.cut([1, 0.25, 0, 0], edge: 20)
-        XCTAssertEqual(second.sung, [CGRect(x: -20, y: -20, width: 110, height: 64)])
-        XCTAssertEqual(second.filling, [.init(rect: CGRect(x: 90, y: -20, width: 80, height: 64), from: 95, to: 115)])
+        XCTAssertEqual(reach(line, 0, 0, edge: 20), [.init(row: 0, from: -20, to: 0, isAhead: true)], "unmarked before it is sung")
+        XCTAssertEqual(reach(line, 0, 0.125, edge: 20), [.init(row: 0, from: -7.5, to: 12.5)])
+        XCTAssertEqual(reach(line, 0, 0.5, edge: 20), [.init(row: 0, from: 30, to: 50)])
+        XCTAssertEqual(reach(line, 0, 0.875, edge: 20), [.init(row: 0, from: 67.5, to: 87.5)])
+        XCTAssertEqual(reach(line, 0, 1, edge: 20), [.init(row: 0, from: 80, to: 100, isBehind: true)], "and after")
     }
 
     func testASoftEdgeGoesOnFromOneRowToTheNext() throws {
         let line = try XCTUnwrap(LyricSweepGeometry(rows: [
             Row(minY: 0, maxY: 40, runs: [word(0, 0, 300)]), Row(minY: 48, maxY: 88, runs: [word(0, 0, 100)]),
         ]))
-        let (first, second) = (CGRect(x: -20, y: -20, width: 340, height: 64), CGRect(x: -20, y: 44, width: 340, height: 64))
         // 400 pt of word and 40 of edge.
-        XCTAssertEqual(line.cut([0.5], edge: 40), .init(sung: [], filling: [.init(rect: first, from: 180, to: 220)]))
-        let across = line.cut([0.75], edge: 40)
-        XCTAssertEqual(across.filling, [.init(rect: first, from: 290, to: 330), .init(rect: second, from: -10, to: 30)])
-        XCTAssertEqual(line.cut([0.875], edge: 40), .init(sung: [first], filling: [.init(rect: second, from: 45, to: 85)]))
+        XCTAssertEqual(reach(line, 0, 0.75, edge: 40), [.init(row: 0, from: 290, to: 330), .init(row: 1, from: -10, to: 30)])
     }
 
     func testAWordThatReadsFromTheRightHasItsSoftEdgeTheOtherWayRound() throws {
         let line = try XCTUnwrap(LyricSweepGeometry(rows: [
             Row(minY: 0, maxY: 40, runs: [word(0, 0, 50), gap(after: 0, 50, 60), word(1, 60, 120, rightToLeft: true)]),
         ]))
-        XCTAssertEqual(line.cut([1, 0.5], edge: 20).filling,
-                       [.init(rect: CGRect(x: 60, y: -20, width: 80, height: 80), from: 100, to: 80)])
+        XCTAssertEqual(reach(line, 1, 0.5, edge: 20), [.init(row: 0, from: 100, to: 80)])
     }
 
     func testInksOnTheirWayAreBetweenTheTwo() {
@@ -343,39 +324,146 @@ final class LyricSweepTests: XCTestCase {
         XCTAssertEqual(ink.blue, 0.6, accuracy: 0.001)
         XCTAssertEqual(LyricInks.zero.magnitudeSquared, 0)
     }
+}
 
-    func testOnlyTheCurrentLineIsSweptWhileWordsAreToCome() {
-        let song = TimedLyrics([
-            Fixture.line("one two", 1_000, 3_000, words: Fixture.words(["one", "two"], from: 1_000, each: 500)),
+/// The words of a line at a moment (ADR-0059; Support/LyricWords.swift).
+final class LyricWordsTests: XCTestCase {
+    private let rising = WordStyle(light: .fills, rises: true, grows: true)
+
+    /// Two words of half a second, a pause, and a short one; then a line without word timing and one read from the right.
+    private func song() -> TimedLyrics {
+        TimedLyrics([
+            Fixture.line("one two ah", 1_000, 3_000, words: [
+                LyricsWord(startMs: 1_000, endMs: 1_500, text: "one", joinsNext: false),
+                LyricsWord(startMs: 1_500, endMs: 2_000, text: "two", joinsNext: false),
+                LyricsWord(startMs: 2_400, endMs: 2_500, text: "ah", joinsNext: false),
+            ]),
             Fixture.line("three", 3_000, 4_000),
             Fixture.line("أربعة", 4_000, 5_000, words: Fixture.words(["أربعة"], from: 4_000, each: 1_000),
                          direction: .rightToLeft),
         ])
-        let lines = song.document.lines
-        func sweep(_ index: Int, _ ms: UInt32, moving: Bool = true) -> LyricSweep? {
-            LyricSweep(line: lines[index], index: index, timeline: song.timeline, atMs: ms, moving: moving)
-        }
-        XCTAssertNil(sweep(0, 999), "it has not begun")
-        XCTAssertEqual(sweep(0, 1_250)?.drawn, [0.5, 0])
-        XCTAssertEqual(sweep(0, 1_250)?.live, true)
-        XCTAssertEqual(sweep(0, 1_250)?.fills(atMs: 1_375), [0.75, 0], "each frame reads its own time")
-        XCTAssertEqual(sweep(0, 1_250)?.fills(atMs: 3_001), [1, 1], "the next line has begun: this one is sung")
-        XCTAssertEqual(sweep(0, 1_250, moving: false)?.live, false)
-        XCTAssertEqual(sweep(0, 1_250, moving: false)?.fills(atMs: 1_375), [0.5, 0], "paused, it stands still")
-        XCTAssertNil(sweep(0, 2_000), "every word is sung: the line shows whole")
-        XCTAssertNil(sweep(1, 1_250), "another line is the current one")
-        XCTAssertNil(sweep(1, 3_500), "no words of its own")
-        XCTAssertNil(sweep(2, 4_500), "a right-to-left line lights whole")
     }
 
-    func testAPauseBetweenWordsDrawsNoFrames() {
-        let words = [LyricsWord(startMs: 1_000, endMs: 1_200, text: "one", joinsNext: false),
-                     LyricsWord(startMs: 2_000, endMs: 2_200, text: "two", joinsNext: false)]
-        let song = TimedLyrics([Fixture.line("one two", 1_000, 3_000, words: words)])
-        let sweep = LyricSweep(line: song.document.lines[0], index: 0, timeline: song.timeline, atMs: 1_500,
-                               moving: true)
-        XCTAssertEqual(sweep?.drawn, [1, 0])
-        XCTAssertEqual(sweep?.live, false)
+    private func words(_ song: TimedLyrics, _ index: Int, _ ms: UInt32, style: WordStyle? = nil) -> LyricWords? {
+        LyricWords(line: song.document.lines[index], index: index, timeline: song.timeline, style: style ?? rising, atMs: ms,
+                   goesOn: true)
+    }
+
+    func testAWordFillsOverItsLengthAndGoesUpWithIt() throws {
+        let line = try XCTUnwrap(words(song(), 0, 1_250))
+        let now = line.words(atMs: 1_250)
+        XCTAssertEqual(now.map(\.fill), [0.5, 0, 0])
+        XCTAssertEqual(now[0].rise, NowPlayingMotion.ease(Tokens.Motion.easeFluid, 0.5), accuracy: 1e-9)
+        XCTAssertEqual(now[1].rise, 0)
+        XCTAssertEqual(line.underWay(atMs: 1_250), [0])
+        // At its end it is up, and stays.
+        XCTAssertEqual(line.words(atMs: 2_200).map(\.rise), [1, 1, 0])
+        XCTAssertEqual(line.underWay(atMs: 2_200), [], "a pause between words draws no frames")
+    }
+
+    func testAShortWordTakesItsTimeToGoUp() throws {
+        let song = song()
+        let line = try XCTUnwrap(words(song, 0, 2_500))
+        let now = line.words(atMs: 2_500)
+        XCTAssertEqual(now[2].fill, 1, "all of it is sung")
+        XCTAssertEqual(now[2].rise, NowPlayingMotion.ease(Tokens.Motion.easeFluid, 1 / 3.0), accuracy: 1e-9)
+        XCTAssertEqual(line.underWay(atMs: 2_500), [2], "it still goes up, over 300 ms")
+        XCTAssertEqual(line.underWay(atMs: 2_700), [])
+        // The view wakes then too, to draw no more frames.
+        XCTAssertEqual(LyricWords.nextRisen(after: 2_500, in: song.timeline), 2_700)
+        XCTAssertNil(LyricWords.nextRisen(after: 2_700, in: song.timeline))
+        XCTAssertNil(LyricWords.nextRisen(after: 100, in: song.timeline), "before the first line")
+        let start = PlaybackSnapshotForSchedule(positionUs: 2_500_000, anchorPositionUs: 2_500_000, running: true)
+        func wakes(_ rises: Bool) -> [Double] {
+            LyricsSchedule(timeline: song.timeline, start: start, active: true, rises: rises)
+                .entries(from: Date(timeIntervalSince1970: 0), mode: .normal).prefix(2).map(\.timeIntervalSince1970)
+        }
+        XCTAssertEqual(wakes(true)[1], 0.201, accuracy: 1e-6)
+        XCTAssertEqual(wakes(false)[1], 0.501, accuracy: 1e-6, "the next line")
+    }
+
+    func testALineThatIsLeftIsAllSungAndUp() throws {
+        let line = try XCTUnwrap(words(song(), 0, 1_250))
+        XCTAssertEqual(line.words(atMs: 3_001), Array(repeating: LyricWords.Word(fill: 1, rise: 1), count: 3))
+        XCTAssertEqual(line.words(atMs: .max), Array(repeating: LyricWords.Word(fill: 1, rise: 1), count: 3))
+        XCTAssertFalse(line.isWhole, "it is up, and has a way down")
+        XCTAssertEqual(words(song(), 0, 2_950, style: WordStyle(light: .fills))?.isWhole, true, "flat, it is as any other")
+    }
+
+    func testWhichLinesAreDrawnByTheirWords() {
+        XCTAssertNotNil(words(song(), 0, 1_250))
+        XCTAssertNil(words(song(), 1, 3_500), "no words of its own")
+        XCTAssertNil(words(song(), 2, 4_500), "a right-to-left line lights whole")
+        XCTAssertNil(words(song(), 0, 1_250, style: WordStyle(light: .line)))
+    }
+
+    func testWithAnimationsOffAWordLightsWhenItBegins() throws {
+        let line = try XCTUnwrap(words(song(), 0, 1_001, style: WordStyle(light: .steps)))
+        XCTAssertEqual(line.words(atMs: 1_001).map(\.fill), [1, 0, 0])
+        XCTAssertEqual(line.words(atMs: 1_499).map(\.fill), [1, 0, 0])
+        XCTAssertEqual(line.words(atMs: 1_500).map(\.fill), [1, 1, 0])
+        XCTAssertEqual(line.underWay(atMs: 1_250), [], "no frame between")
+        XCTAssertTrue(line.words(atMs: 1_500).allSatisfy { $0.rise == 0 && $0.swell == nil })
+    }
+
+    func testWhatThePersonChoseAsFarAsTheAppMoves() {
+        var settings = AppSettings.defaults
+        XCTAssertEqual(WordStyle(settings, movement: .lively), WordStyle(light: .fills, rises: true, grows: true))
+        XCTAssertEqual(WordStyle(settings, movement: .calm), WordStyle(light: .fills), "with Calm a word only fills")
+        XCTAssertEqual(WordStyle(settings, movement: .fades), WordStyle(light: .line))
+        XCTAssertEqual(WordStyle(settings, movement: .none), WordStyle(light: .steps))
+        settings.wordRise = false
+        XCTAssertEqual(WordStyle(settings, movement: .lively), WordStyle(light: .fills, grows: true))
+        settings.wordByWord = false
+        for movement in Movement.allCases { XCTAssertEqual(WordStyle(settings, movement: movement), WordStyle(light: .line)) }
+    }
+
+    func testTheLettersOfALongNoteFollowEachOther() {
+        for letters in [1, 2, 5, 12] {
+            for letter in 0..<letters {
+                XCTAssertEqual(LyricWords.swell(letter: letter, of: letters, at: 0), 0, accuracy: 1e-9)
+                XCTAssertEqual(LyricWords.swell(letter: letter, of: letters, at: 1), 0, accuracy: 1e-9)
+                let way = stride(from: 0, through: 1, by: 0.001).map { LyricWords.swell(letter: letter, of: letters, at: $0) }
+                XCTAssertEqual(way.max() ?? 0, 1, accuracy: 0.01, "each to its full size and back")
+            }
+        }
+        XCTAssertEqual(LyricWords.swell(letter: 2, of: 5, at: 0.5), 1, accuracy: 1e-9)
+        XCTAssertGreaterThan(LyricWords.swell(letter: 0, of: 5, at: 0.2), LyricWords.swell(letter: 2, of: 5, at: 0.2))
+        XCTAssertLessThan(LyricWords.swell(letter: 0, of: 5, at: 0.8), LyricWords.swell(letter: 4, of: 5, at: 0.8))
+    }
+
+    func testOnlyALongNoteSwells() throws {
+        let song = song()
+        let line = song.document.lines[0]
+        let held = LyricWords(line: line, index: 0, timeline: song.timeline.withLongNotes, style: rising, atMs: 1_250, goesOn: true)
+        XCTAssertEqual(try XCTUnwrap(held).words(atMs: 1_250).map(\.swell), [0.5, nil, nil])
+        XCTAssertEqual(words(song, 0, 1_250)?.words(atMs: 1_250).map(\.swell), [nil, nil, nil])
+    }
+}
+
+/// Where the lines stand in their pane (Support/LyricsLayout.swift).
+final class LyricsGlideTests: XCTestCase {
+    /// Lines of 40, 80 and 40 pt, 20 apart; the third of the document isn't shown.
+    private let glide = LyricsGlide(heights: [0: 40, 1: 80, 3: 40], gap: 20, pane: 500, anchor: 0.38)
+
+    func testTheLineToFollowHasItsPlace() {
+        XCTAssertEqual(glide.top(following: 0), 190 - 0.38 * 40, accuracy: 1e-9)
+        XCTAssertEqual(glide.top(following: 1), 190 - 60 - 0.38 * 80, accuracy: 1e-9)
+        XCTAssertEqual(glide.top(following: 3), 190 - 160 - 0.38 * 40, accuracy: 1e-9)
+        XCTAssertEqual(glide.top(following: nil), glide.top(following: 0), "nothing moves when the first begins")
+    }
+
+    func testThePersonMovesNoFurtherThanTheEnds() {
+        XCTAssertEqual(glide.held(5_000), glide.top(following: 0))
+        XCTAssertEqual(glide.held(-5_000), glide.top(following: 3))
+        XCTAssertEqual(glide.held(100), 100)
+    }
+
+    func testWhatCanBeSeen() {
+        XCTAssertTrue(glide.shows(0, from: 0))
+        XCTAssertFalse(glide.shows(0, from: -40))
+        XCTAssertFalse(glide.shows(2, from: 0), "no such line")
+        XCTAssertFalse(glide.shows(3, from: 400))
     }
 }
 

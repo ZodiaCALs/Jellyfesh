@@ -37,6 +37,7 @@ final class DrawingContractTests: XCTestCase {
                 wordOffsets: uints("word_offsets"),
                 wordStarts: uints("word_starts"),
                 wordEnds: uints("word_ends"),
+                wordHeld: try XCTUnwrap(tl["word_held"] as? [Bool]),
                 lineKinds: try XCTUnwrap(tl["line_kinds"] as? [String]).map { try XCTUnwrap(kinds[$0]) },
                 placeStarts: uints("place_starts"),
                 placeLines: uints("place_lines"),

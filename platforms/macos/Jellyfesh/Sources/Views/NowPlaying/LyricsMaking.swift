@@ -35,6 +35,7 @@ struct LyricsMakingActions: View {
                 note(stage)
                 if let progress {
                     ProgressView(value: progress)
+                        .progressViewStyle(.running)
                         .frame(maxWidth: 220)
                 } else {
                     ProgressView()
@@ -59,6 +60,7 @@ struct LyricsMakingActions: View {
                 if !jobsOnly {
                     note(text)
                     ProgressView(value: fraction)
+                        .progressViewStyle(.running)
                         .frame(maxWidth: 220)
                     Button("Cancel") {
                         aiLyrics.cancelDownload(model: id)

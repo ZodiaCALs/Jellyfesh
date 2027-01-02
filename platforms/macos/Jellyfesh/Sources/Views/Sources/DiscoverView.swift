@@ -51,6 +51,7 @@ struct DiscoverView: View {
                         .frame(maxWidth: .infinity, minHeight: 240)
                     } else if !page.loaded {
                         ShelfPlaceholders()
+                            .transition(.opacity)
                     } else if page.shelves.isEmpty {
                         EmptyState(title: "Nothing Here", symbol: "tray")
                             .frame(maxWidth: .infinity, minHeight: 240)
@@ -58,6 +59,7 @@ struct DiscoverView: View {
                     ForEach(page.shelves) { shelf in
                         ShelfView(plugin: plugin, shelf: shelf,
                                   title: DiscoverText.title(shelf, sourceName: sources.name(of: plugin)))
+                            .transition(.opacity)
                     }
                 }
                 // What it gives Jellyfesh ends its page (ADR-0029).
@@ -65,10 +67,11 @@ struct DiscoverView: View {
                     SourceOffersSection(plugin: source)
                 }
             }
+            .fadesIn(when: page?.loaded)
             .pagePadding()
         }
         .clearScrollTrack()
-        .navigationTitle(Text(title))
+        .pageTitle(Text(title))
         // Refresh (ADR-0044): the page fetched afresh; the shelves shown stay until it comes.
         .pageRefresh(.discover(source: plugin), onSent: { id in
             page?.refreshing(id, model.answers)
@@ -126,23 +129,26 @@ struct ShelfItems: View {
             switch shelf.layout {
             case .row:
                 CoverShelf {
-                    ForEach(shelf.items) { item in
+                    ForEach(Array(shelf.items.enumerated()), id: \.element.id) { index, item in
                         ShelfItemCard(item: item, shelf: shelf)
                             .frame(width: 160)
+                            .comesIn(index, covers: true)
                     }
                 }
             case .grid:
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 220), spacing: look.spacing(Tokens.Space.s5),
                                              alignment: .top)],
                           alignment: .leading, spacing: look.spacing(Tokens.Space.s6)) {
-                    ForEach(shelf.items) { item in
+                    ForEach(Array(shelf.items.enumerated()), id: \.element.id) { index, item in
                         ShelfItemCard(item: item, shelf: shelf)
+                            .comesIn(index, covers: true)
                     }
                 }
             case .chart:
                 VStack(spacing: 0) {
                     ForEach(Array(shelf.items.enumerated()), id: \.element.id) { index, item in
                         ChartRow(number: index + 1, item: item, shelf: shelf)
+                            .comesIn(index)
                     }
                 }
                 .padding(.horizontal, Tokens.Space.s3)

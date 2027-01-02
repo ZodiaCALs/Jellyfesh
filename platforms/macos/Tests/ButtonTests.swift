@@ -9,6 +9,7 @@ final class ButtonTests: XCTestCase {
     func testButtonsThatStandSideBySideAreAsHighAsEachOther() {
         XCTAssertEqual(CircleSize.page.side, PillSize.regular.height, "Refresh and More beside Play and Shuffle")
         XCTAssertEqual(SegmentSize.regular.track, PillSize.regular.height, "a settings card's segments and pills")
+        XCTAssertEqual(SegmentSize.small.track, PillSize.small.height, "and the lyrics' menu's")
         XCTAssertEqual(CircleSize.bar.side, PillSize.bar.height, "Now Playing's top bar: Library and the tools")
         XCTAssertEqual(SegmentSize.bar.track, PillSize.bar.height, "and its views control")
         XCTAssertEqual(CircleSize.small.side, PillSize.small.height, "in a notice")
@@ -26,7 +27,7 @@ final class ButtonTests: XCTestCase {
         XCTAssertEqual(PillSize.allCases.map(\.text), [13, 12, 13])
         XCTAssertEqual(CircleSize.allCases.map(\.side), [44, 40, 36, 32, 28])
         XCTAssertEqual(CircleSize.allCases.map(\.glyph), [18, 16, 15, 13, 13])
-        XCTAssertEqual(SegmentSize.allCases.map(\.track), [36, 40])
+        XCTAssertEqual(SegmentSize.allCases.map(\.track), [36, 28, 40])
     }
 
     func testTheViewsControlStaysInTheMiddleWhileItFits() {

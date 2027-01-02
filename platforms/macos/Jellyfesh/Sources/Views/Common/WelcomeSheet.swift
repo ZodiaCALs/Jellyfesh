@@ -79,7 +79,7 @@ struct WelcomeSheet: View {
                     }
 
                     heading("Privacy")
-                    Text("No account, no analytics, no tracking: your library, settings and sign-ins stay on this device.")
+                    Text("No account needed, no analytics, no tracking: your library, settings and sign-ins stay on this device.")
                     codeCheck(WelcomeInfo.codeCheck(pro.state))
                 }
                 .fixedSize(horizontal: false, vertical: true)
@@ -114,7 +114,7 @@ struct WelcomeSheet: View {
     private func codeCheck(_ check: WelcomeInfo.CodeCheck) -> some View {
         switch check {
         case .list: Text("A Pro code is checked against a public list on GitHub. The check sends no code and nothing that identifies you; without a code, nothing is downloaded. If the code signs devices in, Jellyfesh asks you first.")
-        case .server: Text("If you enter a Jellyfesh Pro code, this device signs in with the Jellyfesh Pro server, which keeps its details and your IP address to enforce the code’s device limit. Without a code, nothing is downloaded.")
+        case .server: Text("If you sign in to Jellyfesh Pro or enter a code, the Jellyfesh Pro server keeps this device’s details and your IP address to enforce the device limit. Without either, nothing is sent to it.")
         }
     }
 
@@ -122,6 +122,7 @@ struct WelcomeSheet: View {
     private func proLine(_ line: WelcomeInfo.ProLine) -> some View {
         switch line {
         case .preview: Text("Pro features are free in this preview build.")
+        case .account: Text("Unlock it with an account or a code: Settings › Extensions › Jellyfesh Pro.")
         case .code: Text("Unlock it with a code: Settings › Extensions › Jellyfesh Pro › Enter Code…")
         case .store: Text("Buy it in Settings › Extensions › Jellyfesh Pro.")
         case .storeCopies: Text("App Store and Google Play copies of Jellyfesh sell Pro in their store and take no code.")

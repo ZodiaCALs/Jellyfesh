@@ -19,7 +19,7 @@ struct ForYouView: View {
             .pagePadding()
         }
         .clearScrollTrack()
-        .navigationTitle(Text("For You"))
+        .pageTitle(Text("For You"))
         // Refresh (ADR-0044): every shelf and Because You Played, however new.
         .pageRefresh(.forYou)
     }
@@ -36,6 +36,7 @@ struct ForYouShelves: View {
             RadioCard()
             if !forYou.received {
                 ShelfPlaceholders()
+                    .transition(.opacity)
             } else if forYou.isEmpty {
                 EmptyState(title: "Nothing for You Yet", symbol: SidebarItem.forYou.symbol,
                            message: "Play some music or sign in to a source to see recommendations here.")
@@ -43,18 +44,22 @@ struct ForYouShelves: View {
             } else {
                 ForEach(forYou.sourceShelves) { shelf in
                     ForYouSourceShelfView(shelf: shelf)
+                        .transition(.opacity)
                 }
                 ForEach(forYou.state.because) { shelf in
                     VStack(alignment: .leading, spacing: Tokens.Space.s3) {
                         SectionTitle(verbatim: ForYouText.because(shelf.artist))
                         ShelfItems(shelf: ForYouText.shelf(shelf))
                     }
+                    .transition(.opacity)
                 }
                 if forYou.becausePlaceholders {
                     ShelfPlaceholders()
+                        .transition(.opacity)
                 }
             }
         }
+        .fadesIn(when: [forYou.received, forYou.becausePlaceholders])
         .onAppear {
             forYou.appeared()
         }

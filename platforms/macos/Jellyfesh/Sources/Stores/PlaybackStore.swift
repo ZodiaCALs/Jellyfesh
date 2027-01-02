@@ -40,6 +40,14 @@ struct PlayingItem: Equatable {
     }
 
     var isRemote: Bool { remote != nil }
+
+    /// Which song it is: the same one may be changed meanwhile (its artwork found, its device).
+    enum Song: Hashable {
+        case entry(UInt64)
+        case remote(title: String, artist: String?)
+    }
+
+    var song: Song { uid.map(Song.entry) ?? .remote(title: title, artist: artist) }
 }
 
 /// One row of the Devices picker.
@@ -86,6 +94,13 @@ final class PlaybackStore {
     @ObservationIgnored private var remoteSeekExpiry: Task<Void, Never>?
     /// The version of the ended session whose error was shown, so it shows once.
     @ObservationIgnored private var shownEndingVersion: UInt64?
+    /// Next or Previous was pressed, when, and the song hasn't changed since.
+    @ObservationIgnored private var asked: (way: Way, at: ContinuousClock.Instant)?
+    /// Where in the queue the song playing is, and the one before it was.
+    @ObservationIgnored private var place: UInt32?
+    @ObservationIgnored private var placeBefore: UInt32?
+    /// Which way the song playing was asked for, when it was.
+    @ObservationIgnored private var askedFor: Way?
     /// A `SetMuted` was sent: read the muted state again when the playback slice it republishes
     /// arrives.
     @ObservationIgnored private var muteChangePending = false
@@ -121,12 +136,27 @@ final class PlaybackStore {
     func apply(nowPlaying info: NowPlayingInfo?) {
         if info?.uid != nowPlaying?.uid {
             buffering = false
+            placeBefore = place
+            place = queue.current?.uid == info?.uid ? queue.position : nil
+            // Previous may have only gone back to the song's start, and the song ended by itself since.
+            askedFor = asked.flatMap { $0.at.duration(to: .now) < .seconds(10) ? $0.way : nil }
+            asked = nil
         }
         nowPlaying = info
     }
 
     func apply(queue state: QueueState) {
         queue = state
+        if let uid = nowPlaying?.uid, state.current?.uid == uid { place = state.position }
+    }
+
+    /// Which way the song playing lies from the one before it, for the way its artwork comes: as Next or Previous was
+    /// pressed, else as they stand in the queue, whose first comes after its last.
+    var songWay: Way {
+        if let askedFor { return askedFor }
+        guard let place, let placeBefore else { return .onward }
+        if place == 0, placeBefore + 1 == queue.length { return .onward }
+        return Way(from: Int(placeBefore), to: Int(place))
     }
 
     func apply(devices state: DevicesState) {
@@ -315,8 +345,15 @@ final class PlaybackStore {
     func play() { client.send(.play) }
     func pause() { client.send(.pause) }
     func stop() { client.send(.stop) }
-    func next() { client.send(.next) }
-    func previous() { client.send(.previous) }
+    func next() {
+        asked = (.onward, .now)
+        client.send(.next)
+    }
+
+    func previous() {
+        asked = (.back, .now)
+        client.send(.previous)
+    }
 
     func seek(toUs target: Int64) {
         let clamped = max(0, durationUs.map { min(target, $0) } ?? target)

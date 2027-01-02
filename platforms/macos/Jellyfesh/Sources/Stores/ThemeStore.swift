@@ -1,7 +1,6 @@
 // The theme the core resolves from the artwork hue (Misty PLT-03): every colour for light and dark
 // appearance, the baked Now Playing backdrops and the Fluid backdrop's colours (ADR-0039). Until
-// the first snapshot the hue-250 theme is used. Theme colours crossfade on dur-4 with the Fluid
-// curve; under reduced motion, a short fade.
+// the first snapshot the hue-250 theme is used. Theme colours crossfade, as Movement says.
 
 import SwiftUI
 import Observation
@@ -10,12 +9,12 @@ import Observation
 @Observable
 final class ThemeStore {
     private(set) var theme: ThemeState?
-    /// Set by the window from the system's Reduce Motion and the app's Reduce effects.
-    @ObservationIgnored var reduceMotion = false
+    /// What moves (RootView says so).
+    @ObservationIgnored var moves = Moves()
 
     func apply(_ value: ThemeState?) {
         guard value != theme else { return }
-        withAnimation(reduceMotion ? Motion.shortFade : Motion.themeChange) {
+        withAnimation(moves.colours) {
             theme = value
         }
     }

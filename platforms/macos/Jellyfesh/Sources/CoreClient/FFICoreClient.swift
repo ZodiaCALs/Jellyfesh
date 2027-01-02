@@ -47,6 +47,8 @@ final class FFICoreClient: CoreClient, @unchecked Sendable {
         } catch {
             throw CoreClientError(error)
         }
+        // Before anything else: the first thing the core fetches may need the system's proxy (docs/proxy.md).
+        core.setSystemProxies(proxies: MacProxies())
     }
 
     /// This Mac for the Jellyfesh Pro server: "macOS 15.2" and the model identifier ("Mac14,2").
@@ -110,8 +112,16 @@ final class FFICoreClient: CoreClient, @unchecked Sendable {
         core.send(command: command.ffi)
     }
 
+    func setLanguage(_ tag: String) {
+        try? core.setLanguage(language: tag)
+    }
+
     func monotonicNowNs() -> UInt64 {
         JellyfeshFFI.monotonicNowNs()
+    }
+
+    func isProxyAddress(_ address: String) -> Bool {
+        JellyfeshFFI.proxyAddressOk(address: address)
     }
 
     func downloadPreview(template: String) -> String {
@@ -276,15 +286,17 @@ final class FFICoreClient: CoreClient, @unchecked Sendable {
     }
 
     func favoriteTracks(among tracks: [TrackReference]) async throws -> Set<TrackReference> {
-        try await query { core in
-            var found = Set<TrackReference>()
-            for track in tracks {
-                if try core.isFavorite(track: track.ffi) {
-                    found.insert(track)
-                }
-            }
-            return found
+        guard !tracks.isEmpty else { return [] }
+        return try await query { core in
+            let given = try core.favoritesAmong(tracks: tracks.map(\.ffi))
+            return Set(zip(tracks, given).lazy.filter(\.1).map(\.0))
         }
+    }
+
+    func libraryRevisions() -> LibraryRevisions? {
+        guard let now = try? core.libraryRevisions() else { return nil }
+        return LibraryRevisions(all: now.all, songs: now.songs, playlists: now.playlists, favorites: now.favorites,
+                                plays: now.plays)
     }
 
     func artworkThumbnail(hash: String, sizePx: Int) async throws -> String? {
@@ -317,6 +329,10 @@ final class FFICoreClient: CoreClient, @unchecked Sendable {
         try await artworkQuery { try $0.sourceArtwork(url: url, sizePx: UInt32(clamping: sizePx)) }
     }
 
+    func forgetSourceArtwork(url: String, sizePx: Int) async {
+        _ = try? await artworkQuery { try $0.forgetSourceArtwork(url: url, sizePx: UInt32(clamping: sizePx)) }
+    }
+
     func localizedSettingsSchema(plugin: String, language: String) async throws -> String? {
         try await query { try $0.localizedSettingsSchema(plugin: plugin, language: language) }
     }
@@ -324,6 +340,13 @@ final class FFICoreClient: CoreClient, @unchecked Sendable {
     func setStoreEntitlement(_ entitlement: ProEntitlement) async throws {
         let ffi = entitlement.ffi
         try await query { try $0.setStoreEntitlement(entitlement: ffi) }
+    }
+}
+
+/// The Mac's proxies for an address the core needs, on its own threads (Platform/SystemProxyReader.swift).
+private final class MacProxies: SystemProxies {
+    func proxiesFor(url: String) -> [String] {
+        SystemProxyReader.proxies(for: url)
     }
 }
 

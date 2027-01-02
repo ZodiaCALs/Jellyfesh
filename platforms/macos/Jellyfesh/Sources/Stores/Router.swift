@@ -83,9 +83,16 @@ enum SidebarItem: Hashable, CaseIterable {
     /// The top bar's places (ADR-0050): the panel's in their order, without the line, and without
     /// Search, which its search field stands for.
     static func barPlaces(for look: LookStyle) -> [SidebarItem] {
-        panelEntries(for: look).compactMap { entry in
-            guard case .place(let item) = entry, item != .search else { return nil }
-            return item
+        panelEntries(for: look).places.filter { $0 != .search }
+    }
+
+    /// The places as they stand where the window has them, from the first to the last: which way a place comes from
+    /// (docs/ui.md, "Movement").
+    static func inOrder(for look: LookStyle, places: ShellLayout.Places) -> [SidebarItem] {
+        switch places {
+        case .topBar: return barPlaces(for: look) + [.search, .settings]
+        case .sidebar, .rail, .tabs:
+            return panelEntries(for: look).places + [.settings]
         }
     }
 }
@@ -94,6 +101,16 @@ enum SidebarItem: Hashable, CaseIterable {
 enum PanelEntry: Hashable {
     case place(SidebarItem)
     case separator
+}
+
+extension [PanelEntry] {
+    /// The places among the rows.
+    var places: [SidebarItem] {
+        compactMap { entry in
+            guard case .place(let item) = entry else { return nil }
+            return item
+        }
+    }
 }
 
 /// A tab of the phone layout (ADR-0023: windows up to 760 pt wide).
@@ -172,6 +189,25 @@ final class Router {
     /// is hidden. False again once it has finished closing (ADR-0045).
     private(set) var pagesCovered = false
     var panel: NowPlayingPanel = .lyrics
+    /// What the lyrics' menu shows over Now Playing (ADR-0059); nil while it is closed.
+    var lyricsLook: LyricsLookPage?
+    /// Where its button and the lyrics are in the window, for a click outside it (LyricsLookMenu).
+    @ObservationIgnored var lyricsLookButton = CGRect.zero
+    @ObservationIgnored var lyricsPane = CGRect.zero
+    /// What moves (RootView says so).
+    @ObservationIgnored var moves = Moves() {
+        didSet {
+            covers.moves = moves
+            stage.moves = moves
+        }
+    }
+    /// The cover that flies between a card and the page it opens, and the one between the player and Now Playing.
+    let covers = CoverFlights()
+    let stage = CoverFlights()
+    /// The player's artwork.
+    let player = CoverPort()
+    /// Now Playing shows the artwork as it is, and not as a record: the player's can grow into it.
+    @ObservationIgnored var stageHasCover = true
     /// Bumped to move keyboard focus into the search field.
     private(set) var searchFocusRequest = 0
     /// The last request has not reached a field yet.
@@ -196,6 +232,7 @@ final class Router {
         if item != .search { beforeSearch = nil }
         guard item != selection || !path.isEmpty else { return }
         if item != selection { placeChanged = true }
+        covers.forget(from: 1)
         selection = item
         path = []
     }
@@ -203,7 +240,7 @@ final class Router {
     /// A place chosen in the sidebar panel, the icon rail or the top bar: it shows, and Now Playing
     /// closes over it.
     func show(_ item: SidebarItem) {
-        showNowPlaying(false, reduceMotion: true)
+        showNowPlaying(false)
         select(item)
     }
 
@@ -249,7 +286,9 @@ final class Router {
         select(place)
     }
 
-    func open(_ route: Route) {
+    /// Opens a page over the one shown. `cover`: the card it was chosen at, whose cover grows into the page's own.
+    func open(_ route: Route, from cover: CoverPort? = nil) {
+        covers.depart(from: cover, to: path.count + 1)
         path.append(route)
     }
 
@@ -263,19 +302,46 @@ final class Router {
     @discardableResult
     func back() -> Bool {
         guard !path.isEmpty else { return false }
+        covers.goBack(from: path.count)
         path.removeLast()
         return true
     }
 
-    /// Opens or closes Now Playing: it rises from the player (`player.open-now-playing`) and
-    /// sinks back on Exit (`player.close-now-playing`); with `reduceMotion`, a short fade. Once it
+    /// Esc in the lyrics' menu: its list of fonts goes back to its rows, and they close. False while it is closed.
+    @discardableResult
+    func leaveLyricsLook() -> Bool {
+        guard let page = lyricsLook else { return false }
+        lyricsLook = page == .fonts ? .rows : nil
+        return true
+    }
+
+    /// A click in the window outside the lyrics' menu, which closes it. It does what it does elsewhere; but one on the
+    /// lyrics, which would play from that line, ends there (true).
+    func clickedBesideLyricsLook(at point: CGPoint) -> Bool {
+        // The button's own click closes it.
+        guard lyricsLook != nil, !lyricsLookButton.contains(point) else { return false }
+        lyricsLook = nil
+        return lyricsPane.contains(point)
+    }
+
+    /// Opens or closes Now Playing, around the player's artwork that grows into its own and goes back. Once it
     /// has opened, the pages under it stop their clocks; once it has closed, they start them again
     /// (`pagesCovered`), so neither change costs a frame of the movement.
-    func showNowPlaying(_ shown: Bool, panel: NowPlayingPanel? = nil, reduceMotion: Bool) {
+    func showNowPlaying(_ shown: Bool, panel: NowPlayingPanel? = nil) {
         if let panel { self.panel = panel }
         guard shown != nowPlayingShown else { return }
-        let animation = reduceMotion ? Motion.shortFade : (shown ? Motion.openNowPlaying : Motion.closeNowPlaying)
-        withAnimation(animation) {
+        lyricsLook = nil
+        if shown {
+            stage.depart(from: stageHasCover ? player : nil, to: 1)
+        } else {
+            stage.goBack(from: 1)
+        }
+        guard let holding = moves.holding else {
+            nowPlayingShown = shown
+            pagesCovered = shown
+            return
+        }
+        withAnimation(holding) {
             nowPlayingShown = shown
         } completion: { [weak self] in
             guard let self, self.nowPlayingShown == shown else { return }
@@ -286,7 +352,7 @@ final class Router {
     /// The key for Search: the focus in the search field, on Search's page or in the top bar. There
     /// the page stays until something is typed.
     func focusSearch() {
-        showNowPlaying(false, reduceMotion: true)
+        showNowPlaying(false)
         if !searchInBar { select(.search) }
         searchFocusWaits = true
         searchFocusRequest += 1
@@ -302,7 +368,9 @@ final class Router {
     /// Typing in the top bar's field shows Search with the results, over any page opened from them.
     func openSearch() {
         guard selection != .search else {
-            if !path.isEmpty { path = [] }
+            guard !path.isEmpty else { return }
+            covers.forget(from: 1)
+            path = []
             return
         }
         let from = (place: selection, path: path)

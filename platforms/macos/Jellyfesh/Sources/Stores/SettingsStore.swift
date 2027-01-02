@@ -127,7 +127,8 @@ final class SettingsStore {
 
     func setShowTranslation(_ value: Bool) { update { $0.showTranslation = value } }
     func setShowRomanization(_ value: Bool) { update { $0.showRomanization = value } }
-    func setLyricsSize(_ value: LyricsSizeOption) { update { $0.lyricsSize = value } }
+    /// 0.6 to 2, in steps of 0.05 (the core keeps it there); 1 is the size as designed.
+    func setLyricsScale(_ value: Float) { update { $0.lyricsScale = LyricsScale.kept(value) } }
     func setLyricsAlign(_ value: LyricsAlignOption) { update { $0.lyricsAlign = value } }
     func setShowLyricsBar(_ value: Bool) { update { $0.showLyricsBar = value } }
     func setDesktopLyrics(_ value: Bool) { update { $0.desktopLyrics = value } }
@@ -168,6 +169,21 @@ final class SettingsStore {
 
     func setWatchFolders(_ value: Bool) { update { $0.watchFolders = value } }
     func setAllowCommunityPlugins(_ value: Bool) { update { $0.allowCommunityPlugins = value } }
+
+    // MARK: Proxy (docs/proxy.md)
+
+    /// Custom's address and name, and the password for them, which goes on its own after them.
+    func setProxy(address: String, name: String, password: String?) {
+        update {
+            $0.proxy.address = address
+            $0.proxy.name = name
+        }
+        guard let password else { return }
+        tracker.watch(client.send(.setProxyPassword(password))) { [toasts] message in toasts.show(message) }
+    }
+
+    /// The text is no proxy's address: nothing would leave through it.
+    func refusesProxy(_ address: String) -> Bool { !address.isBlank && !client.isProxyAddress(address) }
 
     // MARK: Updates
 

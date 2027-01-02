@@ -146,6 +146,32 @@ struct PlaylistInfo: Identifiable, Hashable, Sendable {
     var artworkHash: String?
 }
 
+/// When each part of the library changed last (`LibraryRevisions`), as the library's revision that the change made: a
+/// list is read again when a part that it shows has moved, and not for a song that was played.
+struct LibraryRevisions: Hashable, Sendable {
+    /// The newest of them.
+    var all: UInt64
+    /// Songs, albums, artists, covers and the folders.
+    var songs: UInt64
+    var playlists: UInt64
+    var favorites: UInt64
+    /// Play and skip counts.
+    var plays: UInt64
+
+    init(all: UInt64, songs: UInt64, playlists: UInt64, favorites: UInt64, plays: UInt64) {
+        self.all = all
+        self.songs = songs
+        self.playlists = playlists
+        self.favorites = favorites
+        self.plays = plays
+    }
+
+    /// Everything at once, where nobody says which part it was.
+    init(all revision: UInt64) {
+        self.init(all: revision, songs: revision, playlists: revision, favorites: revision, plays: revision)
+    }
+}
+
 /// One entry of a playlist (`PlaylistEntry`).
 struct PlaylistRow: Identifiable, Hashable, Sendable {
     var entryID: Int64
@@ -479,6 +505,11 @@ struct LyricsState: Equatable, Sendable {
     var document: LyricsDocument?
     var timeline: LyricsTimeline?
     var origin: LyricsOrigin?
+    /// The words' times are a guess (Estimate the Words, ADR-0059): the lyrics have times for lines only.
+    var estimated = false
+
+    /// How the lyrics are timed as they were found.
+    var timing: LyricsTiming? { estimated ? .line : document?.timing }
 }
 
 // MARK: - Theme
@@ -580,10 +611,27 @@ enum HueSourceOption: Hashable, Sendable {
     case fixed(hue: Float)
 }
 
-/// The size of lyrics on Now Playing (`LyricsSize`): lines, translations and romanizations
-/// scale together (`lyrics.scale-small`, 1, `lyrics.scale-large`).
-enum LyricsSizeOption: Hashable, Sendable, CaseIterable {
-    case small, medium, large
+/// How much the app moves (`Animations`, ADR-0056): Settings › Appearance › Animations. What a level comes
+/// to, with what the system and Reduce Motion and Transparency ask for, is `Movement` (Design/Movement.swift).
+enum AnimationsOption: String, Hashable, Sendable, CaseIterable {
+    case lively, calm, off
+}
+
+/// Where the proxy comes from (`ProxyMode`): the system, address by address; none at all; or the address
+/// the person gave.
+enum ProxyModeOption: Hashable, Sendable, CaseIterable {
+    case system, none, custom
+}
+
+/// Settings › Sources › Proxy (`ProxySettings`; docs/proxy.md).
+struct ProxyOptions: Hashable, Sendable {
+    var mode: ProxyModeOption = .system
+    /// With `custom`: `http://…`, `https://…` or `socks5://…`. While it is blank the system's proxies count.
+    var address = ""
+    /// The name the proxy wants; blank when it wants none.
+    var name = ""
+    /// The keychain has a password for this address and name: the core's to say.
+    var hasPassword = false
 }
 
 /// How lyrics lines line up on Now Playing (`LyricsAlign`).
@@ -613,7 +661,8 @@ struct AppSettings: Hashable, Sendable {
     /// How see-through glass is, 0 (solid) to 1 (clearest); 0.5 keeps the tokens' alphas.
     /// The core keeps it within 0...1.
     var transparency: Float
-    var lyricsSize: LyricsSizeOption
+    /// Lyrics Size (ADR-0059): Now Playing's line, translation and romanization sizes ×, 0.6 to 2.
+    var lyricsScale: Float = 1
     var lyricsAlign: LyricsAlignOption
     var showTranslation: Bool
     var showRomanization: Bool
@@ -662,6 +711,23 @@ struct AppSettings: Hashable, Sendable {
     var homeLayout: HomeLayoutOption = .shelves
     /// Settings › Appearance › Lyrics › Gradual Change (ADR-0051).
     var lyricsGradual: Bool = true
+    /// The lyrics' font (ADR-0059): `system`, `rounded`, `serif`, `mono` or a family on this Mac; nil is the
+    /// app's own. The look says what to draw with (`LookState.lyricsTypeface`, `lyricsFontFamily`).
+    var lyricsFont: String? = nil
+    /// How heavy the lyrics are and the colour of the words already sung (Jellyfesh Pro); nil leaves it to
+    /// the look, which says what to draw.
+    var lyricsWeight: LookLyricsWeight? = nil
+    var lyricsColour: LookHighlight? = nil
+    /// Word by Word, with Words Rise and Long Notes Grow: how a line is drawn while its words are sung.
+    var wordByWord: Bool = true
+    var wordRise: Bool = true
+    var wordGrow: Bool = true
+    /// Estimate the Words: the core gives words to lyrics that have times for lines only.
+    var wordEstimate: Bool = false
+    /// Settings › Appearance › Animations (ADR-0056).
+    var animations: AnimationsOption = .lively
+    /// Settings › Sources › Proxy.
+    var proxy = ProxyOptions()
 }
 
 /// Where the places are in a wide window (`Navigation`, ADR-0050): the panel at its side, the bar at
@@ -1949,7 +2015,8 @@ struct LookState: Hashable, Sendable {
     var home: [LookHomeSection]
     var nowPlaying: LookNowPlayingLayout
     var miniPlayer: LookMiniPlayerStyle
-    /// An appearance plugin sets the look; false: every value but `vinyl` is the Luminous default.
+    /// An appearance plugin sets the look; false: every value is the Luminous default but those the settings
+    /// give (the glass style, the backdrop, `vinyl`, the mini player's window and the lyrics' own).
     var customized: Bool
     var plugin: String?
     /// The font for the whole interface (ADR-0039): a family Customize's Typeface names, or nil
@@ -1972,6 +2039,10 @@ struct LookState: Hashable, Sendable {
     /// The app's shortcut keys (ADR-0052): every command, in the order to list them, with the keys it has
     /// now. None before the core has answered.
     var shortcuts: [CommandKeys] = []
+    /// What lyrics are set in (ADR-0059): the family, or without one the typeface. The person's choice in the
+    /// lyrics' menu, else the interface's.
+    var lyricsTypeface: LookTypeface = .system
+    var lyricsFontFamily: String? = nil
 
     /// The Luminous look (`LookSnapshot::defaults`).
     static let luminous = LookState(
@@ -2239,6 +2310,7 @@ enum CoreEvent: Equatable, Sendable {
 enum TrialChangeKind: String, CaseIterable, Hashable, Sendable {
     case theme, accent, transparency, glassStyle, panelMaterial, backdrop, fluidMotion
     case lyricsSize, lyricsAlign, translation, romanization, lyricsBar, lyricsGradual
+    case lyricsFont, lyricsWeight, lyricsColour, wordByWord
     case navigation, homeLayout
     /// The appearance plugin's settings (Customize's page).
     case plugin
@@ -2517,6 +2589,9 @@ enum CoreCommand: Equatable, Sendable {
     case setRepeat(RepeatOption)
     // Settings and output
     case setSettings(AppSettings)
+    /// The password of the Proxy setting's name, for the address it has then; blank forgets it. It goes to
+    /// the keychain, never into the settings.
+    case setProxyPassword(String)
     case setEq(EqualizerConfig)
     case setReplayGain(ReplayGainOption, preampDb: Float)
     case setCrossfade(CrossfadeConfig)

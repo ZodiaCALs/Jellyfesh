@@ -63,7 +63,7 @@ extension AppModel {
         case .home, .forYou, .albums, .artists, .songs, .playlists, .favourites, .downloads, .sources:
             guard let place = command.place else { return false }
             showMainWindow()
-            router.showNowPlaying(false, reduceMotion: true)
+            router.showNowPlaying(false)
             router.select(place)
         case .back:
             return goBack(in: window)
@@ -90,7 +90,7 @@ extension AppModel {
 
     private func showNowPlaying(_ shown: Bool, panel: NowPlayingPanel? = nil) {
         if shown { showMainWindow() }
-        router.showNowPlaying(shown, panel: panel, reduceMotion: theme.reduceMotion)
+        router.showNowPlaying(shown, panel: panel)
     }
 
     /// The heart of the song playing, once the core has said whether it is a favourite; a remote source's
@@ -105,13 +105,13 @@ extension AppModel {
     }
 
     /// Back in the main window: Now Playing closes, or the page before comes back. A popover over the window
-    /// closes first, by its own Esc.
+    /// closes first, by its own Esc, and the lyrics' menu before Now Playing.
     private func goBack(in window: NSWindow?) -> Bool {
         if let window {
             guard window === system.mainWindow, window.childWindows?.contains(where: \.isVisible) != true else { return false }
         }
         if router.nowPlayingShown {
-            showNowPlaying(false)
+            if !router.leaveLyricsLook() { showNowPlaying(false) }
             return true
         }
         return router.back()

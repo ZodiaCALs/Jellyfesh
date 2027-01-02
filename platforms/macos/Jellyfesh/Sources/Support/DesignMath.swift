@@ -110,75 +110,17 @@ enum LyricLineRole: Equatable {
 
 /// Now Playing's motion after Apple Music, as numbers SwiftUI animates.
 enum NowPlayingMotion {
-    /// `player.artwork-paused-scale`, `lyrics.scale-small` and `-large`. Every lyric line keeps its
-    /// size (ADR-0038: no inactive-line scale).
+    /// `player.artwork-paused-scale`. Every lyric line keeps its size (ADR-0038: no inactive-line scale).
     static let artworkPausedScale: CGFloat = 0.88
-    static let smallLyrics: CGFloat = 0.8
-    static let largeLyrics: CGFloat = 1.2
     /// `lyrics.stagger` (Luminous: 40 ms): each following line starts this much after the one above.
     static let staggerMs = 40
     /// Lines further below the active one start together, so the cascade never drags.
     static let maxStaggeredLines = 8
 
-    /// 1 while playing, 0.88 paused; full size under reduced motion.
-    static func artworkScale(playing: Bool, reduceMotion: Bool) -> CGFloat {
-        playing || reduceMotion ? 1 : artworkPausedScale
-    }
-
-    static func lyricsScale(_ size: LyricsSizeOption) -> CGFloat {
-        switch size {
-        case .small: return smallLyrics
-        case .medium: return 1
-        case .large: return largeLyrics
-        }
-    }
-
     static func role(index: Int, active: Int?) -> LyricLineRole {
         guard let active else { return .upcoming }
         if index == active { return .active }
         return index < active ? .sung : .upcoming
-    }
-
-    /// How much later than the scroll line `index` starts moving (ms).
-    static func cascadeDelayMs(index: Int, active: Int?) -> Int {
-        guard let active, index > active else { return 0 }
-        return staggerMs * min(index - active, maxStaggeredLines)
-    }
-
-    /// The extra offset that makes a line start `delayMs` after a scroll of `distance` running
-    /// `durationMs` on `curve`: distance·(E(t/D) − E((t−delay)/D)), at the fractions `at` of the
-    /// delay plus the duration (0 at both ends).
-    static func cascadeLag(distance: CGFloat, delayMs: Int, durationMs: Int, curve: CubicBezier,
-                           at fractions: [Double]) -> [CGFloat] {
-        let d = Double(max(durationMs, 1))
-        let lag = Double(max(delayMs, 0))
-        let total = d + lag
-        return fractions.map { p in
-            guard p < 1 else { return 0 }
-            let t = total * p
-            return distance * CGFloat(ease(curve, t / d) - ease(curve, (t - lag) / d))
-        }
-    }
-
-    /// The cascade as five linear keyframes (points, seconds) for a line starting `delayMs` after
-    /// the scroll: samples at half the delay, the delay, and 15 % and 40 % of the scroll after it,
-    /// then 0 when it ends. Empty without a delay or a distance.
-    static func cascadeKeyframes(distance: CGFloat, delayMs: Int, durationMs: Int,
-                                 curve: CubicBezier) -> [(value: CGFloat, seconds: Double)] {
-        guard delayMs > 0, distance > 0, durationMs > 0 else { return [] }
-        let d = Double(durationMs)
-        let lag = Double(delayMs)
-        let total = d + lag
-        let times = [lag * 0.5, lag, lag + 0.15 * d, lag + 0.4 * d, total]
-        let values = cascadeLag(distance: distance, delayMs: delayMs, durationMs: durationMs, curve: curve,
-                                at: times.map { $0 / total })
-        var frames: [(value: CGFloat, seconds: Double)] = []
-        var previous = 0.0
-        for (value, time) in zip(values, times) {
-            frames.append((value, (time - previous) / 1000))
-            previous = time
-        }
-        return frames
     }
 
     /// The eased progress of a CSS cubic-bezier curve at time fraction `x`.
@@ -195,34 +137,6 @@ enum NowPlayingMotion {
             if sample(Double(c.x1), Double(c.x2), t) < x { lo = t } else { hi = t }
         }
         return sample(Double(c.y1), Double(c.y2), t)
-    }
-}
-
-/// Switching places, pages and Now Playing (ADR-0045, the `switching` tokens): quicker than Misty's
-/// `dur-2` and `dur-3` they replace, on the same curves, with only opacity and offsets moving.
-/// Under reduced motion each is a fade of its own length, at most `dur-1`, and nothing moves.
-enum SwitchMotion {
-    /// How far a page rises as it appears, in points.
-    static let pageRise: CGFloat = 8
-    /// How far Now Playing rises as it opens, and sinks as it closes, in points.
-    static let nowPlayingRise: CGFloat = 32
-    static let nowPlayingSink: CGFloat = 24
-
-    /// A switch under reduced motion: a fade of its own length, at most `dur-1`.
-    static func reduced(_ milliseconds: Int) -> Int {
-        min(milliseconds, Tokens.Motion.dur1Ms)
-    }
-
-    /// A place or page appearing (`switching.page-in`), or the page under one you leave (`page-back`).
-    static func pageMs(back: Bool, reduceMotion: Bool) -> Int {
-        let ms = back ? Tokens.Switching.pageBackMs : Tokens.Switching.pageInMs
-        return reduceMotion ? reduced(ms) : ms
-    }
-
-    /// Now Playing opening (`switching.now-playing-open`, Fluid) or closing (`now-playing-close`, Exit).
-    static func nowPlayingMs(opening: Bool, reduceMotion: Bool) -> Int {
-        let ms = opening ? Tokens.Switching.nowPlayingOpenMs : Tokens.Switching.nowPlayingCloseMs
-        return reduceMotion ? reduced(ms) : ms
     }
 }
 
@@ -275,8 +189,6 @@ enum LuminousGeometry {
     static let stageBarClearance: CGFloat = (stageBarHeight + SegmentSize.bar.track) / 2
     /// Now Playing's artwork, the stage's hero.
     static let stageArtwork: CGFloat = 380
-    /// Grid covers lift this much on hover or focus.
-    static let coverLift: CGFloat = 4
 
     /// The player at the bottom of the window for the look's style (ADR-0020).
     enum BottomPlayer: Equatable {
@@ -321,6 +233,69 @@ enum LuminousGeometry {
         case .lyrics: arrangement = .widePane
         }
         return narrow && arrangement == .stage ? .widePane : arrangement
+    }
+
+    /// Now Playing's margins, and the room between the artwork and the pane.
+    struct StageSpaces: Equatable {
+        var margin: CGFloat
+        var between: CGFloat
+    }
+
+    static func stageSpaces(_ arrangement: NowPlayingArrangement, width: CGFloat) -> StageSpaces {
+        let wide = width >= 1100
+        switch arrangement {
+        case .stage: return StageSpaces(margin: wide ? 96 : 40, between: wide ? 64 : 40)
+        case .cover: return StageSpaces(margin: 40, between: 0)
+        case .widePane: return StageSpaces(margin: wide ? 64 : 32, between: wide ? 48 : 32)
+        }
+    }
+
+    /// The small cover in the corner, and the names under it.
+    static let cornerCover: CGFloat = 140
+    /// Under the dock.
+    static let dockMargin: CGFloat = 28
+    /// The top bar's ends from the window's.
+    static let stageBarMargin: CGFloat = 28
+
+    /// Where the lyrics' menu stands over Now Playing, and how high it may be (ADR-0059).
+    struct LookMenuPlace: Equatable {
+        var x: CGFloat
+        /// Its upper edge, or its lower one where it stands `low`.
+        var y: CGFloat
+        var width: CGFloat
+        var most: CGFloat
+        /// On the dock instead of under the top bar.
+        var low = false
+    }
+
+    static let lookMenuWidth: CGFloat = 320
+    /// The least of the lyrics that stays in sight beside the menu.
+    static let lookMenuBeside: CGFloat = 260
+
+    /// Beside the lyrics, which follow what is chosen there: before them, over the artwork and from its edge on, so that
+    /// no strip of it is left beside the menu; where that has no room, under its button, over the ends of their lines. Where that would leave too little of them, in a narrow window, it
+    /// stands on the dock, under the line being sung.
+    static func lookMenu(_ arrangement: NowPlayingArrangement, width: CGFloat, height: CGFloat) -> LookMenuPlace {
+        let floor = height - dockMargin - dockHeight - Tokens.Space.s3
+        let room = max(0, floor - stageBarHeight)
+        let atButton = width - stageBarMargin - lookMenuWidth
+        guard arrangement != .cover else {
+            // The line being sung is at the foot of the page.
+            return LookMenuPlace(x: atButton, y: stageBarHeight, width: lookMenuWidth, most: max(0, room - 120))
+        }
+        let spaces = stageSpaces(arrangement, width: width)
+        let cover = arrangement == .stage ? stageArtworkSide(width: width, height: height) : cornerCover
+        let lyrics = spaces.margin + cover + spaces.between
+        let before = lyrics - Tokens.Space.s5 - lookMenuWidth
+        if before >= Tokens.Space.s4 {
+            let x = min(before, spaces.margin)
+            return LookMenuPlace(x: x, y: stageBarHeight, width: lyrics - Tokens.Space.s5 - x, most: room)
+        }
+        if atButton - lyrics >= lookMenuBeside {
+            return LookMenuPlace(x: atButton, y: stageBarHeight, width: lookMenuWidth, most: room)
+        }
+        let wide = min(420, width - 2 * Tokens.Space.s4)
+        return LookMenuPlace(x: ((width - wide) / 2).rounded(), y: floor, width: wide, most: (room * 0.46).rounded(), low: true)
     }
 
     /// The cover in the Artwork layout: up to 520 pt, as the window allows (the top bar, the dock,

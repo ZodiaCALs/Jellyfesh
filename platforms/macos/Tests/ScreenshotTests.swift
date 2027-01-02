@@ -64,6 +64,7 @@ final class ScreenshotTests: XCTestCase {
             await shootShortcutKeys(folder: folder)
             await shootPluginGuide(folder: folder)
             await shootSignInDevice(folder: folder)
+            await shootAccounts(folder: folder)
             await shootOpening(folder: folder)
             await shootBusySources(folder: folder)
             try finish(folder: folder, media: media)
@@ -71,7 +72,12 @@ final class ScreenshotTests: XCTestCase {
         }
 
         let client = sample.client(backdrop: .artwork)
-        let model = AppModel(client: client)
+        // A language of its own to choose, and not the one this Mac's Jellyfesh is in.
+        let languages = "org.jellyfesh.ScreenshotTests"
+        defer { UserDefaults.standard.removePersistentDomain(forName: languages) }
+        let model = AppModel(client: client, language: LanguageStore(language: AppLanguage(
+            defaults: UserDefaults(suiteName: languages) ?? .standard, domain: languages,
+            systemLanguages: { ["en-GB"] }, inUse: "en")))
         // The words of a lyric fill, as they do for most people; every change is at its end.
         model.system.picture = PictureMode()
         model.start()
@@ -100,7 +106,7 @@ final class ScreenshotTests: XCTestCase {
         for (name, size, dark, backdrop, panel) in nowPlaying {
             sample.use(backdrop: backdrop, in: model)
             model.router.path = []
-            model.router.showNowPlaying(true, panel: panel, reduceMotion: true)
+            model.router.showNowPlaying(true, panel: panel)
             await shoot(name, window: stage, size: size, dark: dark, folder: folder, probe: true)
         }
         // A title and names long enough to take two lines each, in a short window.
@@ -120,7 +126,7 @@ final class ScreenshotTests: XCTestCase {
                     folder: folder, probe: true)
         model.handle([.look(.luminous)])
         model.handle(sample.events(backdrop: .artwork))
-        model.router.showNowPlaying(false, reduceMotion: true)
+        model.router.showNowPlaying(false)
 
         // The pages under the floating player: covers, rows, the playing row, cards and the bar.
         let pages: [(String, CGSize, Bool, SidebarItem, Route?)] = [
@@ -160,6 +166,7 @@ final class ScreenshotTests: XCTestCase {
         await shootShortcutKeys(folder: folder)
         await shootPluginGuide(folder: folder)
         await shootSignInDevice(folder: folder)
+        await shootAccounts(folder: folder)
         await shootOpening(folder: folder)
         await shootBusySources(folder: folder)
         try finish(folder: folder, media: media)
@@ -218,6 +225,18 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
+    /// Jellyfesh Pro accounts (AccountPictures.swift).
+    private func shootAccounts(folder: URL) async {
+        for shot in AccountShot.all {
+            let client = FakeCoreClient()
+            client.state.pro = shot.state
+            let model = AppModel(client: client)
+            model.start()
+            await shoot(AccountShotView(shot: shot).stores(model), as: shot.name, size: nil, dark: shot.dark, folder: folder)
+            model.shutdown()
+        }
+    }
+
     /// The opening animation (OpeningPictures.swift).
     private func shootOpening(folder: URL) async {
         for shot in OpeningShot.all {
@@ -268,7 +287,7 @@ final class ScreenshotTests: XCTestCase {
         let player = model.miniPlayer
         let host = MiniPlayerWindow(player: player, content: { AnyView(MiniPlayerView().stores(model)) },
                                     tab: { AnyView(MiniPlayerTab().stores(model)) }, menu: { NSMenu() },
-                                    still: { true }, placeName: nil)
+                                    movement: { Moves() }, placeName: nil)
         player.attach(host)
         let windows: [(String, MiniPlayerLayoutOption, MiniPlayerShapeOption, CGSize)] = [
             ("mini-window-card", .card, .rounded, CGSize(width: 340, height: 122)),
@@ -294,8 +313,12 @@ final class ScreenshotTests: XCTestCase {
     /// The library's Home with the sample song playing, everything as the app starts.
     private func putBack(_ model: AppModel, sample: SampleLibrary, props: SceneProps?, sources: SourcesState = .empty,
                          pro: ProState = .inactive) {
-        props?.pointedLyric = nil
-        props?.locale = Locale(identifier: "en")
+        if let props {
+            props.pointedLyric = nil
+            props.locale = Locale(identifier: "en")
+            model.language.choose(.system)
+            model.language.reveals = false
+        }
         if model.pluginGuide.shown { model.pluginGuide.close(settings: model.settings) }
         model.router.infoRequest = nil
         // The notice of a long list goes with the list.
@@ -303,7 +326,7 @@ final class ScreenshotTests: XCTestCase {
             model.gathering.apply(CollectionLoadingProgress(request: list, loaded: 0, total: nil, limit: 0, done: true,
                                                             capped: false))
         }
-        model.router.showNowPlaying(false, reduceMotion: true)
+        model.router.showNowPlaying(false)
         model.search.text = ""
         model.search.clear()
         model.settingsTab = .appearance
@@ -431,14 +454,14 @@ final class ScreenshotTests: XCTestCase {
         note(Self.describe(window))
         save(window, as: folder.appendingPathComponent("real-window-playing-sample-data.png"))
         XCTAssertLessThan(window.frame.width, width + 1, "The player bar widened the app's window: \(window.frame)")
-        real.router.showNowPlaying(true, panel: .lyrics, reduceMotion: true)
+        real.router.showNowPlaying(true, panel: .lyrics)
         await settle(window)
         note("")
         note("== real-window-now-playing-sample-data.png: the same window with the sample song on Now Playing")
         note(Self.describe(window))
         save(window, as: folder.appendingPathComponent("real-window-now-playing-sample-data.png"))
         XCTAssertLessThan(window.frame.width, width + 1, "Now Playing widened the app's window: \(window.frame)")
-        real.router.showNowPlaying(false, reduceMotion: true)
+        real.router.showNowPlaying(false)
         real.router.panel = saved
         if scenes {
             let settings = real.settings.current
@@ -591,9 +614,9 @@ final class ScreenshotTests: XCTestCase {
         measure("LyricsPanel", LyricsPanel())
         measure("NowPlayingView", NowPlayingView())
         measure("RootView, the library", RootView())
-        model.router.showNowPlaying(true, panel: .lyrics, reduceMotion: true)
+        model.router.showNowPlaying(true, panel: .lyrics)
         measure("RootView, Now Playing", RootView())
-        model.router.showNowPlaying(false, reduceMotion: true)
+        model.router.showNowPlaying(false)
     }
 
     /// A line of diagnostics.txt, also in the test's output (the CI log).
@@ -696,7 +719,7 @@ final class ScreenshotTests: XCTestCase {
 
 /// Where Now Playing's controls are, as the window's views last reported them (NowPlayingFrames).
 @MainActor
-private final class ReportedFrames {
+final class ReportedFrames {
     var now: [String: CGRect] = [:]
 }
 
@@ -724,7 +747,7 @@ private struct SceneRoot: View {
 /// resizable, its content under a transparent title bar with the title hidden, holding RootView in
 /// a hosting controller that bridges toolbars and titles to the window as a scene's does.
 @MainActor
-private final class ShotWindow {
+final class ShotWindow {
     let window: NSWindow
     let frames = ReportedFrames()
     let props = SceneProps()

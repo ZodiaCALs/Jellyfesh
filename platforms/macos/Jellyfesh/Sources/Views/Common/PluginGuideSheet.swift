@@ -52,13 +52,12 @@ struct PluginGuideSheet: View {
                 .padding(.top, Tokens.Space.s5)
                 // The last page of a build that installs nothing has it for its title.
                 .opacity(pages[index] == .install && !sources.canInstallPlugins ? 0 : 1)
-            PluginGuidePageView(page: pages[index], before: before, connecting: $connecting)
-                .id(pages[index])
-                .transition(.opacity)
-                .frame(maxHeight: .infinity, alignment: .top)
+            Sections(shown: pages[index], order: pages) { page in
+                PluginGuidePageView(page: page, before: before, connecting: $connecting)
+                    .frame(maxHeight: .infinity, alignment: .top)
+            }
             foot(index: index, count: pages.count)
         }
-        .animation(Motion.fluid(effects.animates ? Tokens.Switching.paneMs : Tokens.Motion.dur0Ms), value: index)
         .frame(width: Self.size.width, height: Self.size.height)
         .background { unseenKeys(last: index == pages.count - 1, count: pages.count) }
         // The window's messages are under this sheet: what went wrong is said here too.
@@ -76,9 +75,13 @@ struct PluginGuideSheet: View {
             HStack(spacing: Tokens.Space.s2) {
                 ForEach(0..<count, id: \.self) { dot in
                     Circle()
-                        .fill(palette[dot == index ? Tokens.Accent.accent : Tokens.Ink.ink30])
+                        .fill(dot == index ? .clear : palette[Tokens.Ink.ink30])
                         .frame(width: 7, height: 7)
+                        .markPlace(dot)
                 }
+            }
+            .glidingMark(at: index, on: effects.moves.mark) {
+                Circle().fill(palette[Tokens.Accent.accent])
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text("Page \(index + 1) of \(count)"))

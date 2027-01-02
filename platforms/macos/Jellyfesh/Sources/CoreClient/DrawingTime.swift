@@ -122,8 +122,9 @@ struct LyricsTimeline: Equatable, @unchecked Sendable {
 
     /// For tests and previews: the arrays as the core sends them (`u32::MAX` for none).
     init(lineStarts: [UInt32], lineEnds: [UInt32], segmentStarts: [UInt32], segmentLines: [UInt32],
-         wordOffsets: [UInt32], wordStarts: [UInt32], wordEnds: [UInt32], lineKinds: [LyricsLineKind] = [],
-         placeStarts: [UInt32] = [], placeLines: [UInt32] = [], placeCurrent: [Bool] = []) {
+         wordOffsets: [UInt32], wordStarts: [UInt32], wordEnds: [UInt32], wordHeld: [Bool] = [],
+         lineKinds: [LyricsLineKind] = [], placeStarts: [UInt32] = [], placeLines: [UInt32] = [],
+         placeCurrent: [Bool] = []) {
         self.init(LyricTimeline(
             lineStarts: lineStarts,
             lineEnds: lineEnds,
@@ -132,6 +133,7 @@ struct LyricsTimeline: Equatable, @unchecked Sendable {
             wordOffsets: wordOffsets,
             wordStarts: wordStarts,
             wordEnds: wordEnds,
+            wordHeld: wordHeld,
             lineKinds: lineKinds.map(\.ffi),
             placeStarts: placeStarts,
             placeLines: placeLines,
@@ -187,6 +189,18 @@ struct LyricsTimeline: Equatable, @unchecked Sendable {
     var wordOffsets: [UInt32] { timeline.wordOffsets }
     var wordStarts: [UInt32] { timeline.wordStarts }
     var wordEnds: [UInt32] { timeline.wordEnds }
+
+    /// The places of line `index`'s words in the word arrays; none for a line without word timing.
+    func words(of index: Int) -> Range<Int> {
+        let offsets = timeline.wordOffsets
+        guard index >= 0, index + 1 < offsets.count, offsets[index] < offsets[index + 1] else { return 0..<0 }
+        return Int(offsets[index])..<min(Int(offsets[index + 1]), timeline.wordStarts.count, timeline.wordEnds.count)
+    }
+
+    /// A long note (ADR-0059), by its place in the word arrays: the word swells while it is sung.
+    func isHeld(word: Int) -> Bool {
+        timeline.wordHeld.indices.contains(word) && timeline.wordHeld[word]
+    }
 }
 
 private extension LyricsLineKind {

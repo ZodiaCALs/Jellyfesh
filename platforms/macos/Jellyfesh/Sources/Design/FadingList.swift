@@ -32,7 +32,7 @@ struct FadingList<Content: View>: View {
                     Color.black
                     edge(faded: more.below, from: .top, to: .bottom)
                 }
-                .animation(Motion.unless(!effects.animates, Motion.hover), value: more)
+                .animation(effects.moves.hover, value: more)
             }
         }
     }

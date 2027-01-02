@@ -47,8 +47,15 @@ protocol CoreClient: AnyObject {
     @discardableResult
     func send(_ command: CoreCommand) -> CommandID
 
+    /// The language the person reads (`en`, `zh-Hans`, `zh-Hant`, `ja`): what sources tell them comes in it
+    /// (`set_language`, ADR-0055). At the start; choosing another starts the app again.
+    func setLanguage(_ tag: String)
+
     /// Nanoseconds on the clock playback anchors are stamped with. Cheap: no core call.
     func monotonicNowNs() -> UInt64
+
+    /// Whether the Proxy setting can use `address` (`proxy_address_ok`). Cheap: no query of the running core.
+    func isProxyAddress(_ address: String) -> Bool
 
     /// The equalizer presets, in the order every app lists them (`eq_presets()`). Cheap: a fixed
     /// list from the core's library, not a query of the running core.
@@ -110,9 +117,11 @@ protocol CoreClient: AnyObject {
     func exportPlaylist(id: Int64, to path: String) async throws
     func favorites(offset: Int, limit: Int) async throws -> [SongRow]
     func isFavorite(_ track: TrackReference) async throws -> Bool
-    /// Which of `tracks` are favourites, in one trip to the query thread (library rows do not
+    /// Which of `tracks` are favourites, in one question for a whole page (library rows do not
     /// carry the flag; playlist and favourite rows do).
     func favoriteTracks(among tracks: [TrackReference]) async throws -> Set<TrackReference>
+    /// When each part of the library changed last; answered at once. Nil where that is not known.
+    func libraryRevisions() -> LibraryRevisions?
     /// A cached JPEG of the artwork with this content hash at about `sizePx` (64 to 1024).
     func artworkThumbnail(hash: String, sizePx: Int) async throws -> String?
     func queueWindow(offset: Int, limit: Int) async throws -> [QueueEntry]
@@ -127,6 +136,9 @@ protocol CoreClient: AnyObject {
     /// when the core has it, else nil while the core fetches it through the plugin host, and an
     /// `.artwork` event follows (docs/core-api.md, "Covers").
     func sourceArtwork(url: String, sizePx: Int) async throws -> String?
+    /// Takes that back while it waits its turn, for a picture nothing that shows waits for any more: no `.artwork` event
+    /// comes for it then, and it has to be asked for again. One that is being fetched comes all the same.
+    func forgetSourceArtwork(url: String, sizePx: Int) async
     /// A plugin's settings schema in a language (a BCP 47 tag), English where it has no word; nil
     /// when the plugin is not installed.
     func localizedSettingsSchema(plugin: String, language: String) async throws -> String?

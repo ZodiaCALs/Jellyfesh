@@ -46,11 +46,11 @@ struct CompactRow<Items: View>: View {
     var isActive = true
     /// What VoiceOver reads for the row.
     var accessibilityText: String
-    /// The card's main action.
-    var action: () -> Void
+    /// The card's main action where it opens no page: plays it.
+    var action: () -> Void = {}
     /// The play button over the cover; nil for a row that does not play.
     var play: (() -> Void)?
-    /// The page its main action opens: going back from it focuses the row again (PRI-06).
+    /// The page its main action opens, which its cover grows into: going back from it focuses the row again (PRI-06).
     var route: Route? = nil
     /// The menu, for More and right-click.
     @ViewBuilder var menu: Items
@@ -61,13 +61,17 @@ struct CompactRow<Items: View>: View {
     @Environment(Router.self) private var router
     @State private var hovering = false
     @FocusState private var focus: CardControl?
+    @State private var port = CoverPort()
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: look.radius(Tokens.Radius.rLg), style: .continuous)
         let revealed = hovering || focus != nil
-        Button(action: action) {
+        let moves = effects.moves
+        Button(action: open) {
             HStack(spacing: Tokens.Space.s3) {
                 cover
+                    .coverPort(port, cover: artwork, radius: Tokens.Artwork.radiusList, elevation: nil,
+                               known: revealed && route != nil)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title)
                         .typography(Tokens.TypeRoles.listTitle)
@@ -92,7 +96,7 @@ struct CompactRow<Items: View>: View {
             .contentShape(shape)
             .contentShape(.focusEffect, shape)
         }
-        .buttonStyle(PressScaleStyle(scale: 0.98))
+        .buttonStyle(PressStyle())
         .focused($focus, equals: .cover)
         .opacity(isActive ? 1 : 0.45)
         .overlay(alignment: .leading) {
@@ -111,15 +115,23 @@ struct CompactRow<Items: View>: View {
             }
         }
         .onHover { hovering = $0 }
-        .animation(Motion.unless(!effects.animates, Motion.hover), value: revealed)
+        .animation(moves.hover, value: revealed)
         .contextMenu { menu }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(accessibilityText))
         .accessibilityAddTraits(isCurrent ? [.isButton, .isSelected] : .isButton)
-        .accessibilityAction { action() }
+        .accessibilityAction { open() }
         .modifier(CardPlayAction(title: title, play: play))
         .onAppear { takeReturnFocus() }
         .onChange(of: router.returnTarget) { _, _ in takeReturnFocus() }
+    }
+
+    private func open() {
+        if let route {
+            router.open(route, from: port)
+        } else {
+            action()
+        }
     }
 
     /// The cover sits as far from the row's start as from its top and bottom.
@@ -151,7 +163,7 @@ struct CompactRow<Items: View>: View {
             .frame(width: CompactGrid.cover, height: CompactGrid.cover)
             .contentShape(Rectangle())
         }
-        .buttonStyle(PressScaleStyle(scale: 0.92))
+        .buttonStyle(PressStyle())
         .focused($focus, equals: .play)
         .accessibilityLabel(Text("Play \(title)"))
         .help(Text("Play \(title)"))
@@ -190,7 +202,6 @@ struct CompactRow<Items: View>: View {
 struct CompactAlbumRow: View {
     var album: AlbumSummary
 
-    @Environment(Router.self) private var router
     @Environment(PlaybackStore.self) private var playback
 
     var body: some View {
@@ -198,7 +209,6 @@ struct CompactAlbumRow: View {
                    title: album.title.isEmpty ? String(localized: "Unknown Album") : album.title,
                    subtitle: album.albumArtist ?? String(localized: "Unknown Artist"),
                    accessibilityText: [album.title, album.albumArtist].compactMap { $0 }.joined(separator: ", "),
-                   action: { router.open(.album(album)) },
                    play: { playback.play(.album(id: album.id)) }, route: .album(album)) {
             AlbumCardMenu(album: album)
         }
