@@ -247,7 +247,7 @@ internal sealed partial class SmokeScroll(MainWindow window)
         Report("the queue, 4 rows a frame", await MoveAsync(list, view, 4 * RowHeight, 150), 150 * 4);
         await Task.Delay(500);
 
-        var (place, rows) = (First(), queue.UpNext.Count);
+        var (place, rows, moved) = (First(), queue.UpNext.Count, Controls.RowGlide.MovedForSmokeTest);
         var playing = queue.Current;
         AppHost.Services.Send(new CoreCommand.Next());
         await SmokeTest.UntilAsync(() => !ReferenceEquals(queue.Current, playing), "the next song of a long queue begins");
@@ -255,6 +255,7 @@ internal sealed partial class SmokeScroll(MainWindow window)
         await Task.Delay(700);
         Expect(rows > 200 && queue.UpNext.Count > rows - 20 && ReferenceEquals(First(), place),
             $"a queue scrolled to row {(place is null ? -1 : queue.UpNext.IndexOf(place))} of {rows} shows row {(list.ItemsPanelRoot as ItemsStackPanel)?.FirstVisibleIndex} of {queue.UpNext.Count} when the next song has begun");
+        Expect(Controls.RowGlide.MovedForSmokeTest == moved, $"{Controls.RowGlide.MovedForSmokeTest - moved} rows of a queue that is scrolled down glide when the next song has begun");
         window.CloseNowPlaying();
         AppHost.Services.Send(new CoreCommand.ClearQueue());
         await Task.Delay(700);
