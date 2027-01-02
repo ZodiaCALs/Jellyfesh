@@ -38,6 +38,8 @@ import com.skydoves.cloudy.Sky
 import com.skydoves.cloudy.cloudy
 import com.skydoves.cloudy.rememberSky
 import com.skydoves.cloudy.sky
+import kotlin.math.ceil
+import kotlin.math.floor
 import org.jellyfesh.android.system.GlassTier
 import org.jellyfesh.android.ui.statusBarInset
 import org.jellyfesh.logic.theme.PanelMaterial
@@ -299,7 +301,8 @@ private fun Modifier.edgeScrim(color: Color, edge: GlassEdge): Modifier = drawWi
  * the band is drawn in a layer of its own, so a page costs no second one of its whole size.
  */
 fun Modifier.fadeUnderTop(height: Dp): Modifier = drawWithCache {
-    val band = Size(size.width, height.toPx())
+    // To a whole pixel, where the two parts meet.
+    val band = Size(size.width, ceil(height.toPx()))
     val fade = Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.08f), 1f to Color.Black, startY = 0f, endY = band.height)
     val paint = Paint()
     onDrawWithContent {
@@ -314,16 +317,22 @@ fun Modifier.fadeUnderTop(height: Dp): Modifier = drawWithCache {
 /**
  * Fades what this draws out towards the floating chrome (Luminous): opaque until [fade] above
  * [bottom] (measured from the bottom edge), transparent from there down, so rows scrolling under
- * the mini-player and the tab bar fade out just above them and the glass shows the field.
+ * the mini-player and the tab bar fade out just above them and the glass shows the field. As
+ * [fadeUnderTop], in a layer of the band alone.
  */
-fun Modifier.fadeOutAbove(bottom: Dp, fade: Dp = Tokens.EdgeBlur.bottomHeight.dp): Modifier =
-    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-        .drawWithContent {
-            drawContent()
-            val end = size.height - bottom.toPx()
-            val start = end - fade.toPx()
-            drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = start, endY = end), blendMode = BlendMode.DstIn)
-        }
+fun Modifier.fadeOutAbove(bottom: Dp, fade: Dp = Tokens.EdgeBlur.bottomHeight.dp): Modifier = drawWithCache {
+    // From a whole pixel on, where the two parts meet.
+    val band = (size.height - bottom.toPx()).let { Rect(0f, floor(it - fade.toPx()), size.width, it) }
+    val brush = Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = band.top, endY = band.bottom)
+    val paint = Paint()
+    onDrawWithContent {
+        clipRect(bottom = band.top) { this@onDrawWithContent.drawContent() }
+        drawIntoCanvas { it.saveLayer(band, paint) }
+        clipRect(top = band.top, bottom = band.bottom) { this@onDrawWithContent.drawContent() }
+        drawRect(brush, topLeft = band.topLeft, size = band.size, blendMode = BlendMode.DstIn)
+        drawIntoCanvas { it.restore() }
+    }
+}
 
 /**
  * Fades what this draws towards its top and bottom edge, over [fraction] of its height at each (the

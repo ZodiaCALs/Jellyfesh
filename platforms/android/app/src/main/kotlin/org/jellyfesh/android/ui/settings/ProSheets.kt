@@ -141,7 +141,7 @@ internal fun ProOffers(pro: ProSnapshot, sheets: ProSheets, modifier: Modifier =
                 icon = R.drawable.ic_key,
             )
         }
-        if (sells && purchases != null) {
+        if (sells) {
             val price by purchases.price.collectAsState()
             JfButton(
                 price?.let { stringResource(R.string.pro_buy, it) } ?: stringResource(R.string.pro_buy_plain),

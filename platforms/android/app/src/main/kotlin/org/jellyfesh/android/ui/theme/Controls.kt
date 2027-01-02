@@ -648,7 +648,7 @@ fun JfSlider(
                                 val now = System.currentTimeMillis()
                                 val again = resting != null && now - last < viewConfiguration.doubleTapTimeoutMillis
                                 last = if (again) Long.MIN_VALUE / 2 else now
-                                change(if (again && resting != null) resting else valueAt(it.x))
+                                change(if (again) resting else valueAt(it.x))
                                 finished()
                             }
                         }
