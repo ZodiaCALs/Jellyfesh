@@ -1,6 +1,8 @@
 using System.Diagnostics;
+using System.Diagnostics.Tracing;
 using System.Globalization;
 using System.Runtime.InteropServices;
+using Jellyfesh.App.Platform;
 using Jellyfesh.App.Views;
 using Jellyfesh.Collections;
 using Jellyfesh.Core;
@@ -48,8 +50,10 @@ internal sealed partial class SmokeScroll(MainWindow window)
         Memory("before the long lists");
 
         await OpenAsync("songs");
-        await ListAsync("Songs", (ListViewBase)window.ShownPage!.FindName("SongList"));
-        await PartsAsync((ListViewBase)window.ShownPage!.FindName("SongList"));
+        var songs = (ListViewBase)window.ShownPage!.FindName("SongList");
+        await ListAsync("Songs", songs);
+        await PartsAsync(songs);
+        await CollectionsAsync(songs);
         await PlaylistAsync();
         await OpenAsync("albums");
         await CoversAsync((ListViewBase)window.ShownPage!.FindName("AlbumGrid"));
@@ -110,6 +114,51 @@ internal sealed partial class SmokeScroll(MainWindow window)
         await ToAsync(view, 0);
     }
 
+    /// <summary>What a row costs in references to WinUI's objects, and the same scrolling when .NET collects because of them (Platform/FullCollections).</summary>
+    private async Task CollectionsAsync(ListViewBase list)
+    {
+        var view = Visuals.All<ScrollViewer>(list).First();
+        await ToAsync(view, 0);
+        using (var references = new References())
+        {
+            var (from, rows) = (references.Count, 60 * 8);
+            await MoveAsync(list, view, 8 * RowHeight, 60);
+            await Task.Delay(300); // they are told of a little later
+            AppLog.Write(string.Create(CultureInfo.InvariantCulture, $"timing: scrolling Songs: {(references.Count - from) / (double)rows:F1} references to WinUI's objects a row"));
+        }
+
+        FullCollections.Ballasted = false;
+        GC.Collect();
+        await ToAsync(view, 0);
+        Report("Songs, 8 rows a frame, without room for references", await MoveAsync(list, view, 8 * RowHeight, 150), 150 * 8);
+        await ToAsync(view, 0);
+        FullCollections.Ballasted = true;
+    }
+
+    /// <summary>Counts the references to native objects that .NET is told of.</summary>
+    private sealed partial class References : EventListener
+    {
+        private long _count;
+
+        public long Count => Interlocked.Read(ref _count);
+
+        protected override void OnEventSourceCreated(EventSource eventSource)
+        {
+            if (eventSource.Name == "Microsoft-Windows-DotNETRuntime")
+            {
+                EnableEvents(eventSource, EventLevel.Informational, (EventKeywords)1); // the collector's
+            }
+        }
+
+        protected override void OnEventWritten(EventWrittenEventArgs eventData)
+        {
+            if (eventData.EventName?.StartsWith("IncreaseMemoryPressure", StringComparison.Ordinal) == true)
+            {
+                Interlocked.Increment(ref _count);
+            }
+        }
+    }
+
     private async Task PlaylistAsync()
     {
         var core = AppHost.Services.Core;
@@ -144,12 +193,33 @@ internal sealed partial class SmokeScroll(MainWindow window)
         {
             window.ShowSection(section);
             await Task.Delay(700);
-            var from = window.AppWindow.Size;
-            var frames = await FramesAsync(120, i => window.AppWindow.Resize(new SizeInt32(from.Width - (6 * (i < 60 ? i : 120 - i)), from.Height)));
-            Report($"sizing the window on {section}", frames, 0);
-            window.AppWindow.Resize(from);
-            await SmokeTest.FramesAsync(2);
+            await SizeAsync($"sizing the window on {section}", 120);
         }
+
+        using (var references = new References())
+        {
+            var from = references.Count;
+            await SizeAsync(null, 40);
+            await Task.Delay(300);
+            AppLog.Write($"timing: sizing the window on settings: {(references.Count - from) / 40} references to WinUI's objects a frame");
+        }
+
+        FullCollections.Ballasted = false;
+        await SizeAsync("sizing the window on settings, without room for references", 120);
+        FullCollections.Ballasted = true;
+    }
+
+    private async Task SizeAsync(string? name, int count)
+    {
+        var from = window.AppWindow.Size;
+        var frames = await FramesAsync(count, i => window.AppWindow.Resize(new SizeInt32(from.Width - (6 * (i < count / 2 ? i : count - i)), from.Height)));
+        if (name is not null)
+        {
+            Report(name, frames, 0);
+        }
+
+        window.AppWindow.Resize(from);
+        await SmokeTest.FramesAsync(2);
     }
 
     // ---- measuring ----

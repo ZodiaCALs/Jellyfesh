@@ -1,4 +1,5 @@
 using Jellyfesh.App.Controls;
+using Jellyfesh.App.Platform;
 using Jellyfesh.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -46,6 +47,7 @@ internal static class Lists
                 return;
             }
 
+            FullCollections.Soon();
             realize?.Invoke(args.ItemIndex);
             Cascade.RowMade(sender, args.ItemContainer, args.ItemIndex);
             if (menuFor is not null)

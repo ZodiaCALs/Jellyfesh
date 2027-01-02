@@ -1,3 +1,4 @@
+using Jellyfesh.App.Platform;
 using Jellyfesh.App.Shell;
 using Jellyfesh.ViewModels;
 using Microsoft.UI.Xaml;
@@ -31,7 +32,11 @@ public sealed partial class RowList : ItemsRepeater
         Layout = new StackLayout();
         ItemTemplate = new Rows(this);
         TabFocusNavigation = KeyboardNavigationMode.Once; // one stop for the list, as a ListView is
-        ElementPrepared += (_, e) => Show(e.Element as PageRow, e.Index);
+        ElementPrepared += (_, e) =>
+        {
+            FullCollections.Soon();
+            Show(e.Element as PageRow, e.Index);
+        };
         ElementClearing += (_, e) => ((e.Element as PageRow)?.Content as ArtworkItem)?.CancelArtwork();
         KeyDown += OnKeyDown;
     }

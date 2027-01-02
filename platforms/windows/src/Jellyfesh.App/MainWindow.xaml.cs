@@ -150,6 +150,7 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         // is logged until the first frame is drawn (Startup.Step): a crash names its step.
         Startup.Step("the view model");
         var queue = DispatcherQueue.GetForCurrentThread();
+        FullCollections.Start(queue);
         var l = new ResourceLocalizer();
         _platform = new ShellPlatform(this, l);
         IProStore? store = null;
@@ -723,6 +724,7 @@ public sealed partial class MainWindow : Window, IShortcutWindow
             return;
         }
 
+        FullCollections.Soon();
         if (_nowPlayingOpen)
         {
             NowPlaying.ShowPanel(panel);
@@ -884,6 +886,7 @@ public sealed partial class MainWindow : Window, IShortcutWindow
     /// <summary>The window's width picks the layout: the sidebar or the phone tabs, the player bar or the capsule.</summary>
     private void OnRootSizeChanged(object sender, SizeChangedEventArgs e)
     {
+        FullCollections.Soon();
         if (LayoutFor(e.NewSize.Width) != _layout)
         {
             UpdateActivity();
@@ -1782,6 +1785,7 @@ public sealed partial class MainWindow : Window, IShortcutWindow
 
     private void OnNavigated(object sender, NavigationEventArgs e)
     {
+        FullCollections.Soon();
         if (e.Content is FrameworkElement page)
         {
             if (_section is null)
