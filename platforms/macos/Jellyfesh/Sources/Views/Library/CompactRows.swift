@@ -100,7 +100,7 @@ struct CompactRow<Items: View>: View {
         .focused($focus, equals: .cover)
         .opacity(isActive ? 1 : 0.45)
         .overlay(alignment: .leading) {
-            if revealed, !isCurrent, let play {
+            if revealed, !isCurrent, !port.away, let play {
                 playButton(play)
                     .padding(.leading, Self.coverInset)
                     .transition(.opacity)

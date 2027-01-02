@@ -237,10 +237,19 @@ final class FilmTests: XCTestCase {
         }, action: { $0.model.router.back() })
 
     private static let stage: [Film] =
-        Film.both("now-playing-opens", every: 40) { $0.model.router.showNowPlaying(true, panel: .lyrics) }
-        + Film.both("now-playing-closes", every: 40, setUp: { $0.model.router.showNowPlaying(true, panel: .lyrics) }) {
-            $0.model.router.showNowPlaying(false)
-        }
+        // Not its first time, which takes the window longer to draw than all of the film.
+        Film.both("now-playing-opens", every: 40, setUp: { stage in
+            stage.model.router.showNowPlaying(true, panel: .lyrics)
+            try? await Task.sleep(for: .milliseconds(900))
+            stage.model.router.showNowPlaying(false)
+        }, action: { $0.model.router.showNowPlaying(true, panel: .lyrics) })
+        // Opened with its movement, or the artwork would have nowhere to go back to.
+        + Film.both("now-playing-closes", every: 40, setUp: { stage in
+            stage.rolls(true, level: .lively)
+            try? await Task.sleep(for: .milliseconds(250))
+            stage.model.router.showNowPlaying(true, panel: .lyrics)
+            try? await Task.sleep(for: .seconds(6))
+        }, action: { $0.model.router.showNowPlaying(false) })
         + Film.both("next-song", every: 40, setUp: { $0.model.router.showNowPlaying(true, panel: .lyrics) }) { stage in
             stage.model.playback.next()
             stage.model.handle(stage.sample.nextSong())

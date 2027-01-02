@@ -38,6 +38,8 @@ struct CoverCard<Items: View>: View {
 
     var body: some View {
         let lifted = hovering || focus != nil || (pointedCover != nil && pointedCover == route)
+        // Not while the cover flies: they are on it.
+        let controls = lifted && !port.away
         let moves = effects.moves
         let pointed = moves.cover
         let elevation = lifted ? Tokens.Elevation.shadow3 : Tokens.Elevation.shadow2
@@ -45,14 +47,14 @@ struct CoverCard<Items: View>: View {
             Button(action: open) {
                 ArtworkView(source: artwork, size: size, cornerRadius: Tokens.Artwork.radiusGrid,
                             placeholder: placeholder, elevation: elevation)
-                    .coverPort(port, cover: artwork, radius: Tokens.Artwork.radiusGrid, elevation: elevation,
-                               known: lifted && route != nil)
+                    .gone(with: port)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(PressStyle())
             .focused($focus, equals: .cover)
             .overlay(alignment: .bottomLeading) {
                 ZStack {
-                    if lifted, let play {
+                    if controls, let play {
                         Button(action: play) {
                             Image(systemName: "play.fill")
                         }
@@ -64,24 +66,23 @@ struct CoverCard<Items: View>: View {
                     }
                 }
                 .padding(Tokens.Space.s2)
-                .animation(pointed.move, value: lifted)
+                .animation(pointed.move, value: controls)
             }
             .overlay(alignment: .topTrailing) {
                 ZStack {
-                    if lifted {
+                    if controls {
                         MoreMenuButton(title: title, onCover: true) { menu }
                             .focused($focus, equals: .more)
                             .transition(Passing(grows: true) { moves.playOnCover })
                     }
                 }
                 .padding(Tokens.Space.s2)
-                .animation(pointed.move, value: lifted)
+                .animation(pointed.move, value: controls)
             }
-            .animation(pointed.move) { cover in
-                cover
-                    .scaleEffect(lifted ? pointed.scale : 1)
-                    .offset(y: lifted ? -pointed.lift : 0)
-            }
+            .animation(pointed.move) { $0.scaleEffect(lifted ? pointed.scale : 1) }
+            .shifted(CGSize(width: 0, height: lifted ? -pointed.lift : 0), pointed.move)
+            .coverPlace(port, cover: artwork, radius: Tokens.Artwork.radiusGrid, elevation: elevation,
+                        scale: lifted ? pointed.scale : 1, lift: lifted ? pointed.lift : 0, known: lifted && route != nil)
             VStack(alignment: .leading, spacing: 1) {
                 Text(title)
                     .typography(Tokens.TypeRoles.listTitle)

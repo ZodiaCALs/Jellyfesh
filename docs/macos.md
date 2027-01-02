@@ -31,8 +31,13 @@ says otherwise.
   stack around it asked, with the whole page to lay out for each answer.
 * **A cover that flies** is drawn once over both pages at its larger size, and only moved and scaled. Where a cover is in
   the window is asked when it is to fly: a list of covers has no more views for it than before. SwiftUI makes views that it
-  never shows, so a `CoverPort` keeps all that have its place and takes the one in the window. Without a place (scrolled
-  away, another window size) the page comes as any other.
+  never shows, so a `CoverPort` keeps all that have its place and takes the one in the window. The place is told on its page's
+  own ground (`coverGround`), as a page that another covers is drawn a little higher, and around what scales the cover
+  (`coverPlace`), as AppKit gives a scaled view a wrong place. Without one (scrolled away, another window size) the page comes
+  as any other.
+* **What moves is `shifted`.** SwiftUI hands a plain `offset` down to each text and picture in the view: they go with whatever
+  animation is around them, or jump, and `.animation(_:body:)` around the offset changes nothing. `shifted` moves the whole on
+  the curve it is given (`Passing.swift`).
 * **What goes asks again.** A `Passing` asks for its `Transit` as it leaves, because only then is it known which way the
   next one came. Whatever holds it has to animate with the change (`.animation(moves.holding, value:)`), or SwiftUI takes
   it out at once.

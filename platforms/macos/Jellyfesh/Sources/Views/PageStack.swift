@@ -110,6 +110,7 @@ private struct PageLayer<Content: View>: View {
         let under = effects.moves.covered(flying: flies)
         content
             .fillsItsPlace()
+            .coverGround()
             .environment(\.listEntrance, entrance ?? ownEntrance)
             .environment(\.pageLevel, level)
             .environment(\.pageShows, !covered)
