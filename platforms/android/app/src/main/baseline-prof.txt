@@ -1,0 +1,14 @@
+# What the app runs is compiled as it is installed, as Compose's own code is (it brings its own list), rather than read
+# step by step until the phone has learnt which parts are used often: the first start, the first visit of a page and the
+# first fling through a list are then as quick as the later ones. The classes' own names; the build follows R8's new ones.
+HSPLorg/jellyfesh/android/**->**(**)**
+HSPLorg/jellyfesh/logic/**->**(**)**
+HSPLorg/jellyfesh/shared/**->**(**)**
+HSPLorg/jellyfesh/tokens/**->**(**)**
+HSPLorg/jellyfesh/ffi/**->**(**)**
+# What carries a question to the core and its answer back.
+HSPLcom/sun/jna/**->**(**)**
+HSPLkotlinx/coroutines/**->**(**)**
+Lorg/jellyfesh/android/**;
+Lorg/jellyfesh/logic/**;
+Lorg/jellyfesh/ffi/**;

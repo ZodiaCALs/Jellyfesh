@@ -13,8 +13,6 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.jellyfesh.logic.core.HueSource
-import org.jellyfesh.logic.core.LyricsSize
-import org.jellyfesh.logic.player.CubicBezier
 import org.jellyfesh.logic.lyrics.LyricStand
 import org.jellyfesh.logic.player.LyricLineRole
 import org.jellyfesh.logic.player.NowPlayingMotion
@@ -23,6 +21,7 @@ import org.jellyfesh.logic.time.LyricPlace
 import org.jellyfesh.logic.seek.SeekBarState
 import org.jellyfesh.logic.seek.SeekGeometry
 import org.jellyfesh.logic.seek.SeekKey
+import org.jellyfesh.logic.seek.SliderKeys
 import org.jellyfesh.logic.settings.SettingsEdits
 import org.jellyfesh.logic.theme.AccentChoices
 import org.jellyfesh.logic.theme.AuroraColour
@@ -64,9 +63,6 @@ class DesignTest {
         assertEquals(token("vinyl", "hole"), VinylSpin.HOLE.toDouble(), 1e-6)
         assertEquals(token("vinyl", "groove-step"), VinylSpin.GROOVE_STEP.toDouble(), 1e-6)
         assertEquals(token("vinyl", "groove-alpha"), VinylSpin.GROOVE_ALPHA.toDouble(), 1e-6)
-        assertEquals(token("lyrics", "scale-small"), NowPlayingMotion.SMALL_LYRICS.toDouble(), 1e-6)
-        assertEquals(token("lyrics", "scale-large"), NowPlayingMotion.LARGE_LYRICS.toDouble(), 1e-6)
-        assertEquals(token("lyrics", "stagger"), NowPlayingMotion.STAGGER_MS.toDouble())
     }
 
     @Test
@@ -100,6 +96,14 @@ class DesignTest {
         // Dragging wins over hover and focus.
         assertEquals(SeekBarState.Drag, SeekGeometry.state(dragging = true, hovered = true, focused = true))
         assertEquals(SeekBarState.Hover, SeekGeometry.state(dragging = false, hovered = true, focused = false))
+    }
+
+    @Test
+    fun aSlidersKeysStayInItsRange() {
+        fun to(key: SeekKey, at: Float) = SliderKeys.to(key, at, 60f..200f, 5f)
+        assertEquals(listOf(95f, 105f, 60f, 150f, 60f, 200f), SeekKey.entries.map { to(it, 100f) })
+        assertEquals(60f, to(SeekKey.Back, 60f))
+        assertEquals(200f, to(SeekKey.PageForward, 190f))
     }
 
     @Test
@@ -139,33 +143,11 @@ class DesignTest {
         assertEquals(0.88f, NowPlayingMotion.artworkScale(playing = false, reduceMotion = false))
         assertEquals(1f, NowPlayingMotion.artworkScale(playing = false, reduceMotion = true))
         assertEquals(1f, NowPlayingMotion.artworkScale(playing = true, reduceMotion = false))
-        assertEquals(0.8f, NowPlayingMotion.lyricsScale(LyricsSize.Small))
-        assertEquals(1.2f, NowPlayingMotion.lyricsScale(LyricsSize.Large))
         val sung = LyricStand(LyricPlace(3, current = true), started = 4)
         assertEquals(LyricLineRole.Sung, sung.role(1))
         assertEquals(LyricLineRole.Active, sung.role(3))
         assertEquals(LyricLineRole.Upcoming, sung.role(4))
         assertEquals(LyricLineRole.Upcoming, LyricStand.None.role(0))
-        // Luminous: the cascade 40 ms apart.
-        assertEquals(0, NowPlayingMotion.cascadeDelayMs(3, 3))
-        assertEquals(80, NowPlayingMotion.cascadeDelayMs(5, 3))
-        assertEquals(320, NowPlayingMotion.cascadeDelayMs(50, 3))
-    }
-
-    @Test
-    fun theCascadeLagTurnsOneScrollIntoALaterStart() {
-        val fluid = CubicBezier(0.22f, 1f, 0.36f, 1f)
-        val frames = NowPlayingMotion.cascadeLag(60f, delayMs = 90, durationMs = 380, ease = fluid::ease)
-        assertEquals(13, frames.size)
-        assertEquals(0f, frames.first().offset)
-        assertEquals(0f, frames.last().offset)
-        assertTrue(frames.all { it.offset in 0f..60f })
-        val total = 380f + 90f
-        frames.dropLast(1).forEach { f ->
-            val t = f.progress * total
-            val drawn = 60f * fluid.ease(t / 380f) - f.offset
-            assertEquals(60f * fluid.ease((t - 90f) / 380f), drawn, 1e-4f)
-        }
     }
 
     private fun fluid(group: String, key: String, field: String): Double =

@@ -22,6 +22,7 @@ import org.jellyfesh.logic.core.DevicesSnapshot
 import org.jellyfesh.logic.core.EqPreset
 import org.jellyfesh.logic.core.HistoryEntry
 import org.jellyfesh.logic.core.ItemRef
+import org.jellyfesh.logic.core.LibraryRevisions
 import org.jellyfesh.logic.core.LibraryStats
 import org.jellyfesh.logic.core.LyricsSnapshot
 import org.jellyfesh.logic.core.LyricsSource
@@ -197,14 +198,20 @@ internal class SampleLibrary(media: File, private val now: () -> Long) : CoreCli
     override fun exportPlaylist(id: Long, path: String) = Unit
     override fun favorites(offset: Int, limit: Int): List<TrackRow> = rows.filter { it.favorite }.drop(offset).take(limit)
     override fun isFavorite(track: TrackRef): Boolean = track in favourites
+    override fun favoritesAmong(tracks: List<TrackRef>): List<Boolean> = tracks.map(::isFavorite)
     override fun artworkThumbnail(hash: String, sizePx: Int): String? = hash.removePrefix("cover-").toLongOrNull()?.let { covers[it] }
     override fun queueWindow(offset: Int, limit: Int): List<QueueItem> = upNext.drop(offset).take(limit)
     override fun history(): List<HistoryEntry> = emptyList()
     override fun roots(): List<String> = listOf("/Music")
     override fun stats(): LibraryStats =
         LibraryStats(1, tracks.size.toLong(), ALBUMS.size.toLong(), 2, ALBUMS.size.toLong(), tracks.sumOf { it.durationMs ?: 0 }, 412_000_000)
+    override fun libraryRevisions(): LibraryRevisions = LibraryRevisions(1, 1, 1, 1, 1)
+    override fun setLanguage(language: String) = Unit
+    override fun setSystemProxies(proxiesFor: (url: String) -> List<String>) = Unit
+    override fun proxyAddressOk(address: String): Boolean = ':' in address
     override fun localizedSettingsSchema(plugin: String, language: String): String? = null
     override fun sourceArtwork(url: String, sizePx: Int): String? = null
+    override fun forgetSourceArtwork(url: String, sizePx: Int): Boolean = false
     override fun setStoreEntitlement(entitlement: StoreEntitlement) = Unit
     override fun outputDevices(): List<DeviceInfo> = emptyList()
     override fun eqPresets(): List<EqPreset> = emptyList()

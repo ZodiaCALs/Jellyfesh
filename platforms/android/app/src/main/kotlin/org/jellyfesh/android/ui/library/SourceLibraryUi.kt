@@ -33,7 +33,6 @@ import org.jellyfesh.android.ui.theme.ButtonKind
 import org.jellyfesh.logic.nav.Screen
 import org.jellyfesh.android.ui.search.SourceItemRow
 import org.jellyfesh.android.ui.search.runItemAction
-import org.jellyfesh.android.ui.search.sourceItemMenu
 import org.jellyfesh.android.ui.signals.describeFailure
 import org.jellyfesh.android.ui.theme.Jf
 import org.jellyfesh.android.ui.theme.JfButton
@@ -172,10 +171,7 @@ private fun sourceLibraryItems(
             list.error?.let { error -> item.add("$key-e") { Notice(error, warning = true) } }
             entries.forEach { entry ->
                 item.add("$key-${entry.item.id}") {
-                    val action = SourceItems.mainAction(entry.item, items)
-                    SourceItemRow(entry.item, playing, action, onMore = sourceItemMenu(entry.item, actions)) {
-                        runItemAction(action, send, push, actions::openLink)
-                    }
+                    SourceItemRow(entry.item, actions, playing) { runItemAction(SourceItems.mainAction(entry.item, items), send, push, actions::openLink) }
                 }
             }
             SourceLibraryModel.error(pages, source.plugin, list.part)?.let { error -> item.add("$key-more-e") { Notice(error, warning = true) } }

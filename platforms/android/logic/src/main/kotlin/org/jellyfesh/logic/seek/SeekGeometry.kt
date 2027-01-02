@@ -18,6 +18,19 @@ enum class SeekBarState {
 /** The seek bar's keyboard (and D-pad) steps. */
 enum class SeekKey { Back, Forward, PageBack, PageForward, Start, End }
 
+/** The keys on a slider for a setting. */
+object SliderKeys {
+    /** Where [key] takes a slider of [range] that is at [value]: a [step] on, ten of them, or to an end. */
+    fun to(key: SeekKey, value: Float, range: ClosedFloatingPointRange<Float>, step: Float): Float = when (key) {
+        SeekKey.Back -> value - step
+        SeekKey.Forward -> value + step
+        SeekKey.PageBack -> value - 10 * step
+        SeekKey.PageForward -> value + 10 * step
+        SeekKey.Start -> range.start
+        SeekKey.End -> range.endInclusive
+    }.coerceIn(range)
+}
+
 /**
  * The straight seek bar of v0.0.4 (docs/design-controls.md): a line with round caps, 6 dp on
  * touch screens and 12 dp while dragged, never a thumb there; with a mouse (desktop mode,

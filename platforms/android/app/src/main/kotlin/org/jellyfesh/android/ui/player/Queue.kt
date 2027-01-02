@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -25,7 +24,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -71,6 +69,12 @@ import org.jellyfesh.logic.queue.UpNextTail
 import org.jellyfesh.logic.queue.UpNextState
 import org.jellyfesh.tokens.Tokens
 import org.jellyfesh.android.ui.theme.rounded
+import org.jellyfesh.android.ui.motion.glides
+import org.jellyfesh.android.ui.motion.makesRoom
+import org.jellyfesh.android.ui.motion.rememberRowMoves
+import androidx.compose.foundation.background
+import org.jellyfesh.android.ui.motion.underFinger
+import org.jellyfesh.android.ui.theme.jfShadow
 
 private val ROW_HEIGHT = 64.dp
 
@@ -123,6 +127,10 @@ fun QueueView(queue: QueueSnapshot, modifier: Modifier = Modifier, radio: RadioS
         core.queueWindow(UpNextTail.windowOffset(latest, offset), limit)
     }
     val count = state.items.size + tailCount
+    val drag = state.drag
+    val target = drag?.let { QueueModel.target(it.from, it.offsetPx, rowPx, count) }
+    val rows = rememberRowMoves()
+    val still = underFinger(drag?.uid)
 
     LazyColumn(modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
         item(key = "header") {
@@ -140,10 +148,8 @@ fun QueueView(queue: QueueSnapshot, modifier: Modifier = Modifier, radio: RadioS
         if (count == 0) {
             item(key = "empty") { EmptyState(R.drawable.ic_queue, stringResource(R.string.queue_empty_title), stringResource(R.string.queue_empty_body)) }
         }
-        val drag = state.drag
-        val target = drag?.let { QueueModel.target(it.from, it.offsetPx, rowPx, count) }
         // One row of Up Next at [index] (the slice's rows first, then those past them).
-        val row: @Composable (Int, QueueItem) -> Unit = { index, item ->
+        val row: @Composable (Int, QueueItem, Modifier) -> Unit = { index, item, glides ->
             val shift = when {
                 drag == null || target == null -> 0f
                 index == drag.from -> drag.offsetPx
@@ -154,9 +160,9 @@ fun QueueView(queue: QueueSnapshot, modifier: Modifier = Modifier, radio: RadioS
             QueueRow(
                 item = item,
                 dragging = drag?.uid == item.uid,
-                modifier = Modifier
+                modifier = glides
                     .zIndex(if (drag?.uid == item.uid) 1f else 0f)
-                    .graphicsLayer { translationY = shift }
+                    .makesRoom(index, shift, drag?.uid == item.uid, rowPx)
                     .semantics {
                         customActions = buildList {
                             if (index > 0) {
@@ -191,11 +197,11 @@ fun QueueView(queue: QueueSnapshot, modifier: Modifier = Modifier, radio: RadioS
                 },
             )
         }
-        itemsIndexed(state.items, key = { _, item -> item.uid }) { index, item -> row(index, item) }
+        itemsIndexed(state.items, key = { _, item -> item.uid }) { index, item -> row(index, item, glides(rows, still)) }
         // Keys of their own: an entry can show in both lists for a moment while a page is read again.
         items(tailCount, key = { i -> tail[i]?.let { "tail:${it.uid}" } ?: "tail-pending-$i" }) { i ->
             val item = tail[i]
-            if (item != null) row(state.items.size + i, item) else Box(Modifier.fillMaxWidth().height(ROW_HEIGHT))
+            if (item != null) row(state.items.size + i, item, Modifier) else Box(Modifier.fillMaxWidth().height(ROW_HEIGHT))
         }
     }
 }
@@ -216,11 +222,12 @@ private fun QueueRow(
     val dragLabel = stringResource(R.string.a11y_drag)
     val menuLabel = stringResource(R.string.a11y_show_menu)
     val menu = { onMenu(title, subtitle) }
+    val lifted = rounded(Tokens.Radius.rMd.dp)
     Row(
         modifier
             .fillMaxWidth()
             .height(ROW_HEIGHT)
-            .then(if (dragging) Modifier.graphicsLayer { shadowElevation = 12f; shape = RoundedCornerShape(12.dp); clip = true } else Modifier)
+            .then(if (dragging) Modifier.jfShadow(2, lifted).background(colors.cloud, lifted) else Modifier)
             .onSecondaryClick(menu)
             .combinedClickable(onLongClickLabel = menuLabel, onLongClick = menu, onClick = onClick)
             .padding(start = 16.dp, end = 4.dp),

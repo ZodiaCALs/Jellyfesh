@@ -153,6 +153,6 @@ object DeviceEffects {
     }
 
     /** The system's "remove animations" (animator duration scale 0). */
-    fun systemReducesMotion(context: Context): Boolean =
+    fun animationsRemoved(context: Context): Boolean =
         Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
 }

@@ -50,6 +50,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowChoreographer
 
 /**
  * Screenshots for CI (docs/testing.md, "Screenshots"): the whole app (AppRoot) drawn by Robolectric's
@@ -84,6 +85,20 @@ class ScreenshotTest {
         val out = folder!!.apply { mkdirs() }
         val app = ApplicationProvider.getApplicationContext<Application>()
         shadowOf(app.packageManager).addActivityIfNotPresent(ComponentName(app, ComponentActivity::class.java))
+        val options = RoborazziOptions(taskType = RoborazziTaskType.Record)
+        // Frames come as the time passes here. Else each one is there as soon as it is asked for, and a page where something
+        // goes on for ever (the bars of the song that plays) never lets go of the looper.
+        ShadowChoreographer.setPaused(true)
+        ShadowChoreographer.setFrameDelay(Duration.ofMillis(FRAME_MS))
+        // An empty window first, before anything of the app runs: Robolectric's native code looks up its Java classes at the
+        // first picture, and has ended the process there ("JniConstants: Class not found") while the app's threads were at work.
+        val first = File(app.cacheDir, "first.png")
+        Robolectric.buildActivity(ComponentActivity::class.java).setup().also { empty ->
+            settle(1)
+            captureScreenRoboImage(first, options)
+            empty.pause().stop().destroy()
+        }
+        System.err.println("an empty window was drawn")
         val graph = AppGraph(app)
         val sample = SampleLibrary(File(app.cacheDir, "sample-media"), graph::nowNs)
 
@@ -159,9 +174,10 @@ class ScreenshotTest {
                 Shot("$name-wide-dark", "$WIDE-night-hdpi", stacked(Tab.Settings, Screen.Settings(section))),
             )
         }
-        val options = RoborazziOptions(taskType = RoborazziTaskType.Record)
+        val watch = Watch(Thread.currentThread())
         var taken = 0
         for (shot in shots) {
+            watch.takes(shot.name)
             try {
                 RuntimeEnvironment.setQualifiers(shot.qualifiers)
                 graph.nav.value = shot.nav
@@ -172,7 +188,7 @@ class ScreenshotTest {
                 controller.get().setContent {
                     AppRoot(graph, MutableSharedFlow())
                     shot.openingMs?.let { ms ->
-                        JfTheme(null, isSystemInDarkTheme(), JfEffects(GlassTier.Solid, reduceMotion = false, systemReducesMotion = false)) {
+                        JfTheme(null, isSystemInDarkTheme(), JfEffects(GlassTier.Solid)) {
                             OpeningCover(OpeningRun(1, AppIcons.AUTOMATIC, still = false), onTouch = {}, onEnd = {}, atMs = ms)
                         }
                     }
@@ -182,6 +198,10 @@ class ScreenshotTest {
                     sample.say(it)
                     settle()
                 }
+                // Nothing is drawn here but for a picture, and a list lays out its rows when it is drawn: the first one lets
+                // them come, with their covers and their bars.
+                captureScreenRoboImage(first, options)
+                settle()
                 captureScreenRoboImage(File(out, "${shot.name}-sample-data.png"), options)
                 controller.pause().stop().destroy()
                 taken++
@@ -190,16 +210,66 @@ class ScreenshotTest {
                 e.printStackTrace()
             }
         }
+        watch.ends()
         File(out, "README.md").writeText(README)
         assertTrue("no screenshot could be taken", taken > 0)
     }
 
+    /**
+     * Says how long each picture took, and ends the whole test when one takes longer than [LIMIT_S]: a page that never
+     * comes to rest holds its thread for good, which a test's own time limit cannot end. First it says where that [thread] is.
+     */
+    private class Watch(private val thread: Thread) {
+        private var shot = ""
+        private var since = 0L
+
+        init {
+            kotlin.concurrent.thread(isDaemon = true, name = "screenshot-watch") {
+                while (true) {
+                    Thread.sleep(1_000)
+                    val (name, seconds) = now()
+                    if (name.isEmpty() || seconds < LIMIT_S) continue
+                    repeat(STACKS) { at ->
+                        val stack = thread.stackTrace.joinToString("\n") { "    at $it" }
+                        System.err.println("screenshot $name is not done after ${seconds.toInt()} s (${at + 1} of $STACKS); ${thread.state}:\n$stack")
+                        Thread.sleep(2_000)
+                    }
+                    Runtime.getRuntime().halt(STUCK)
+                }
+            }
+        }
+
+        fun takes(name: String) {
+            ends()
+            System.err.println("screenshot $name")
+            synchronized(this) {
+                shot = name
+                since = System.nanoTime()
+            }
+        }
+
+        fun ends() {
+            val (name, seconds) = now()
+            if (name.isNotEmpty()) System.err.println("screenshot $name was taken in %.1f s".format(seconds))
+            synchronized(this) { shot = "" }
+        }
+
+        private fun now(): Pair<String, Double> = synchronized(this) { shot to (System.nanoTime() - since) / 1e9 }
+
+        private companion object {
+            /** A picture takes about two seconds on a machine of CI, the first one some more. */
+            const val LIMIT_S = 120
+            const val STACKS = 6
+            const val STUCK = 3
+        }
+    }
+
     /** Lets pictures decode off the main thread, and frames, animations and their results run on it. */
-    private fun settle() {
+    private fun settle(times: Int = 15) {
         val looper = shadowOf(Looper.getMainLooper())
-        repeat(30) {
+        repeat(times) {
             Thread.sleep(40)
-            looper.idleFor(Duration.ofMillis(100))
+            repeat(6) { looper.idleFor(Duration.ofMillis(FRAME_MS)) }
         }
     }
 
@@ -234,6 +304,7 @@ class ScreenshotTest {
 
     companion object {
         const val FOLDER_PROPERTY = "jellyfesh.screenshots"
+        private const val FRAME_MS = 17L
         private const val PHONE = "w411dp-h891dp-port"
         private const val WIDE = "w1280dp-h800dp-land"
         private const val TABLET = "w800dp-h1280dp-port"

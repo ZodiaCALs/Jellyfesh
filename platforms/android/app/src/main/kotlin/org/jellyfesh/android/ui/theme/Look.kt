@@ -42,11 +42,22 @@ fun LookStyle.fontFamily(): FontFamily? {
     fontFamily { org.jellyfesh.android.system.DeviceFonts.installed(it) }?.let { name ->
         org.jellyfesh.android.system.DeviceFonts.family(name)?.let { return it }
     }
-    return when (typeface) {
-        Typeface.System, Typeface.Rounded -> null
-        Typeface.Serif -> FontFamily.Serif
-        Typeface.Mono -> FontFamily.Monospace
+    return typeface.face()
+}
+
+/** The lyrics' font (ADR-0059): the family they name while it is on the device, else the platform's own face for their typeface. */
+fun LookStyle.lyricsFamily(): FontFamily? {
+    lyricsFontFamily { org.jellyfesh.android.system.DeviceFonts.installed(it) }?.let { name ->
+        org.jellyfesh.android.system.DeviceFonts.family(name)?.let { return it }
     }
+    return lyricsTypeface.face()
+}
+
+/** The platform's own face for a typeface; null is the system's, which Rounded is too. */
+private fun Typeface.face(): FontFamily? = when (this) {
+    Typeface.System, Typeface.Rounded -> null
+    Typeface.Serif -> FontFamily.Serif
+    Typeface.Mono -> FontFamily.Monospace
 }
 
 /** The colour of sung lyrics: the lyrics' sung ink (ink-90), the accent text, or the person's colour. */

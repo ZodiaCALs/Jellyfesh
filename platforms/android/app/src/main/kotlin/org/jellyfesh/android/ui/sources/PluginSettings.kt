@@ -16,6 +16,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -25,7 +26,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -51,6 +51,7 @@ import org.jellyfesh.android.ui.components.bleed
 import org.jellyfesh.android.ui.data.LocalGraph
 import org.jellyfesh.android.ui.data.rememberQuery
 import org.jellyfesh.android.ui.library.DragHandle
+import org.jellyfesh.android.ui.motion.makesRoom
 import org.jellyfesh.android.ui.theme.ButtonStyle
 import org.jellyfesh.android.ui.theme.CheckMark
 import org.jellyfesh.android.ui.theme.Jf
@@ -86,7 +87,8 @@ import org.jellyfesh.logic.settings.TrialModel
 fun PluginSettingsPanel(plugin: PluginSummary, resetToDefaults: Boolean = false, trial: TrialSnapshot = TrialSnapshot.None) {
     val graph = LocalGraph.current
     val overlays = LocalOverlays.current
-    val language = LocalConfiguration.current.locales[0].toLanguageTag()
+    // The language the app's own words are in, so the form's are in the same.
+    val language = stringResource(R.string.language_tag)
     val translated by rememberQuery(plugin.id, plugin.settingsSchemaJson, language) { core ->
         if (SettingsSchema.wantsTranslation(language)) core.localizedSettingsSchema(plugin.id, language) else null
     }
@@ -216,18 +218,19 @@ private fun FontField(field: SchemaField.Font, value: String, error: String?, on
     val missingText = androidx.compose.ui.res.stringResource(R.string.font_missing, value)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         ListField(field.title, org.jellyfesh.logic.settings.Fonts.title(value, field.presets), fonts.family(value)) {
-            overlays.showSheet(field.title) { dismiss -> FontList(field, value) { chosen -> onChange(chosen); dismiss() } }
+            overlays.showSheet(field.title) { dismiss -> FontList(field.presets, value) { chosen -> onChange(chosen); dismiss() } }
         }
         FieldNotes(if (missing) missingText else field.description, error)
     }
 }
 
-/** The picker: a search field over the presets, then the device's fonts, each in its own face. */
+/** The picker: a search field over the [presets], then the device's fonts, each in its own face, in a list as high as [list] says. */
 @Composable
-private fun FontList(field: SchemaField.Font, value: String, choose: (String) -> Unit) {
+internal fun FontList(presets: List<Pair<String, String>>, value: String, list: Modifier = Modifier.heightIn(max = 420.dp), choose: (String) -> Unit) {
     var query by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
     val fonts = org.jellyfesh.android.system.DeviceFonts
-    val choices = org.jellyfesh.logic.settings.Fonts.choices(field.presets, fonts.families, query)
+    androidx.compose.runtime.LaunchedEffect(Unit) { fonts.load() }
+    val choices = org.jellyfesh.logic.settings.Fonts.choices(presets, fonts.families, query)
     Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         org.jellyfesh.android.ui.theme.JfTextField(
             value = query,
@@ -235,7 +238,7 @@ private fun FontList(field: SchemaField.Font, value: String, choose: (String) ->
             label = androidx.compose.ui.res.stringResource(R.string.font_search),
             modifier = Modifier.padding(horizontal = 16.dp),
         )
-        androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 420.dp)) {
+        androidx.compose.foundation.lazy.LazyColumn(list) {
             items(choices.size, key = { "${choices[it].family}:${choices[it].value}" }) { index ->
                 val choice = choices[index]
                 if (choice.family && (index == 0 || !choices[index - 1].family)) {
@@ -246,13 +249,20 @@ private fun FontList(field: SchemaField.Font, value: String, choose: (String) ->
                         modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp),
                     )
                 }
-                ChoiceRow(choice.title, choice.value == value, { choose(choice.value) }, fontFamily = if (choice.family) fonts.family(choice.value) else null)
+                ChoiceRow(choice.title, choice.value == value, { choose(choice.value) }, fontFamily = if (choice.family) fonts.family(choice.value) else presetFace(choice.value))
             }
             if (choices.isEmpty()) {
                 item { JfText(androidx.compose.ui.res.stringResource(R.string.font_none), style = JfType.small, color = Jf.colors.ink70, modifier = Modifier.padding(16.dp)) }
             }
         }
     }
+}
+
+/** The system's face for a preset that has one of its own; the others are drawn as everything is. */
+private fun presetFace(value: String): FontFamily? = when (value) {
+    "serif" -> FontFamily.Serif
+    "mono" -> FontFamily.Monospace
+    else -> null
 }
 
 @Composable
@@ -365,22 +375,41 @@ private fun ColourDot(rgb: Int?, size: Int = 28) {
 /** The colour well's picker: hue, saturation and brightness, or the code typed; Done keeps it. */
 @Composable
 private fun ColourPicker(initial: Int, dismiss: () -> Unit, onDone: (Int) -> Unit) {
+    var rgb by remember { mutableStateOf(initial) }
+    Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        ColourSliders(initial) { rgb = it }
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+            JfButton(stringResource(R.string.action_cancel), dismiss)
+            JfButton(stringResource(R.string.action_done), {
+                onDone(rgb)
+                dismiss()
+            }, style = ButtonStyle.Accent)
+        }
+    }
+}
+
+/** A colour by its hue, saturation and brightness, or the code typed: [onColour] hears every change. */
+@Composable
+internal fun ColourSliders(initial: Int, modifier: Modifier = Modifier, onColour: (Int) -> Unit) {
     var hsv by remember { mutableStateOf(ColourWell.hsv(initial)) }
     var code by remember { mutableStateOf(ColourWell.hex(initial)) }
-    val rgb = ColourWell.rgb(hsv)
     fun set(next: ColourWell.Hsv) {
         hsv = next
         code = ColourWell.hex(ColourWell.rgb(next))
+        onColour(ColourWell.rgb(next))
     }
     fun colour(h: Float, s: Float, v: Float) = Color(0xFF000000.toInt() or ColourWell.rgb(ColourWell.Hsv(h, s, v)))
-    Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            ColourDot(rgb, size = 44)
+            ColourDot(ColourWell.rgb(hsv), size = 44)
             JfTextField(
                 value = code,
                 onValueChange = { typed ->
                     code = typed
-                    ColourWell.parse(typed)?.let { hsv = ColourWell.hsv(it) }
+                    ColourWell.parse(typed)?.let {
+                        hsv = ColourWell.hsv(it)
+                        onColour(it)
+                    }
                 },
                 label = stringResource(R.string.colour_code),
                 placeholder = "#RRGGBB",
@@ -420,13 +449,6 @@ private fun ColourPicker(initial: Int, dismiss: () -> Unit, onDone: (Int) -> Uni
             valueText = stringResource(R.string.transparency_value, (hsv.value * 100).toInt()),
             track = Brush.horizontalGradient(listOf(colour(hsv.hue, hsv.saturation, 0f), colour(hsv.hue, hsv.saturation, 1f))),
         )
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-            JfButton(stringResource(R.string.action_cancel), dismiss)
-            JfButton(stringResource(R.string.action_done), {
-                onDone(rgb)
-                dismiss()
-            }, style = ButtonStyle.Accent)
-        }
     }
 }
 
@@ -444,69 +466,70 @@ private fun ChecklistField(field: SchemaField.Checklist, value: String, error: S
         JfText(field.title, style = JfType.label, color = Jf.colors.ink70)
         Column(Modifier.bleed(16.dp)) {
             rows.forEachIndexed { i, row ->
-                val held = row.shown && drag?.from == i
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(rowHeight)
-                        .zIndex(if (held) 1f else 0f)
-                        .graphicsLayer {
-                            if (row.shown) translationY = Checklists.shift(i, drag, rowPx, shown.size)
-                            if (held) shadowElevation = 12f
-                        }
-                        .background(if (held) Jf.colors.cloud else Color.Transparent)
-                        .semantics {
-                            if (row.shown) {
-                                customActions = listOfNotNull(
-                                    CustomAccessibilityAction(moveUp) {
-                                        onChange(SettingsSchema.checklistText(Checklists.move(shown, i, i - 1)))
-                                        true
-                                    }.takeIf { i > 0 },
-                                    CustomAccessibilityAction(moveDown) {
-                                        onChange(SettingsSchema.checklistText(Checklists.move(shown, i, i + 1)))
-                                        true
-                                    }.takeIf { i < shown.size - 1 },
-                                )
-                            }
-                        }
-                        .padding(start = 16.dp, end = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
+                // A row is its item wherever it stands: it glides to its place from where a finger left it.
+                key(row.value) {
+                    val held = row.shown && drag?.from == i
                     Row(
                         Modifier
-                            .weight(1f)
+                            .fillMaxWidth()
                             .height(rowHeight)
-                            .toggleable(row.shown, role = Role.Checkbox) { on ->
-                                onChange(SettingsSchema.checklistText(Checklists.toggle(shown, row.value, on)))
-                            },
+                            .zIndex(if (held) 1f else 0f)
+                            .makesRoom(i, if (row.shown) Checklists.shift(i, drag, rowPx, shown.size) else 0f, held, rowPx)
+                            .graphicsLayer { if (held) shadowElevation = 12f }
+                            .background(if (held) Jf.colors.cloud else Color.Transparent)
+                            .semantics {
+                                if (row.shown) {
+                                    customActions = listOfNotNull(
+                                        CustomAccessibilityAction(moveUp) {
+                                            onChange(SettingsSchema.checklistText(Checklists.move(shown, i, i - 1)))
+                                            true
+                                        }.takeIf { i > 0 },
+                                        CustomAccessibilityAction(moveDown) {
+                                            onChange(SettingsSchema.checklistText(Checklists.move(shown, i, i + 1)))
+                                            true
+                                        }.takeIf { i < shown.size - 1 },
+                                    )
+                                }
+                            }
+                            .padding(start = 16.dp, end = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        CheckMark(row.shown)
-                        JfText(
-                            row.label,
-                            style = JfType.listTitle.copy(fontSize = JfType.body.fontSize),
-                            color = if (row.shown) Jf.colors.ink90 else Jf.colors.ink50,
-                            maxLines = 1,
-                        )
-                    }
-                    if (row.shown) {
-                        DragHandle(
-                            key = row.value.hashCode().toLong(),
-                            onStart = { drag = Checklists.Drag(i, 0f) },
-                            onDrag = { dy -> drag = drag?.let { it.copy(offsetPx = it.offsetPx + dy) } },
-                            onEnd = {
-                                val let = drag
-                                drag = null
-                                if (let != null) {
-                                    val moved = Checklists.drop(shown, let, rowPx)
-                                    if (moved != shown) onChange(SettingsSchema.checklistText(moved))
-                                }
-                            },
-                        )
-                    } else {
-                        Box(Modifier.size(48.dp))
+                        Row(
+                            Modifier
+                                .weight(1f)
+                                .height(rowHeight)
+                                .toggleable(row.shown, role = Role.Checkbox) { on ->
+                                    onChange(SettingsSchema.checklistText(Checklists.toggle(shown, row.value, on)))
+                                },
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            CheckMark(row.shown)
+                            JfText(
+                                row.label,
+                                style = JfType.listTitle.copy(fontSize = JfType.body.fontSize),
+                                color = if (row.shown) Jf.colors.ink90 else Jf.colors.ink50,
+                                maxLines = 1,
+                            )
+                        }
+                        if (row.shown) {
+                            DragHandle(
+                                key = row.value.hashCode().toLong(),
+                                onStart = { drag = Checklists.Drag(i, 0f) },
+                                onDrag = { dy -> drag = drag?.let { it.copy(offsetPx = it.offsetPx + dy) } },
+                                onEnd = {
+                                    val let = drag
+                                    drag = null
+                                    if (let != null) {
+                                        val moved = Checklists.drop(shown, let, rowPx)
+                                        if (moved != shown) onChange(SettingsSchema.checklistText(moved))
+                                    }
+                                },
+                            )
+                        } else {
+                            Box(Modifier.size(48.dp))
+                        }
                     }
                 }
             }

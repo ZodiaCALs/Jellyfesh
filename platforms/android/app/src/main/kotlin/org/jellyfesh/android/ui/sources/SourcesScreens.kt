@@ -76,7 +76,6 @@ import org.jellyfesh.android.ui.nav.LocalNav
 import org.jellyfesh.android.ui.actions.rememberTrackActions
 import org.jellyfesh.android.ui.search.SourceItemRow
 import org.jellyfesh.android.ui.search.runItemAction
-import org.jellyfesh.android.ui.search.sourceItemMenu
 import org.jellyfesh.android.ui.signals.describeFailure
 import org.jellyfesh.android.ui.theme.Badge
 import org.jellyfesh.android.ui.theme.ButtonStyle
@@ -124,6 +123,12 @@ import org.jellyfesh.logic.sources.SourceOpen
 import org.jellyfesh.logic.sources.SourceState
 import org.jellyfesh.logic.sources.YourSources
 import org.jellyfesh.logic.state.CoreState
+import org.jellyfesh.android.ui.library.rememberOrigin
+import org.jellyfesh.android.ui.library.rememberPagePerch
+import org.jellyfesh.android.ui.motion.cascades
+import org.jellyfesh.android.ui.motion.part
+import org.jellyfesh.android.ui.motion.perch
+import org.jellyfesh.android.ui.motion.rememberCascade
 
 /**
  * The Sources tab (docs/ui.md, "Sources"): what sources are, Add a Source (the core's services),
@@ -689,7 +694,10 @@ fun SourceBrowseScreen(screen: Screen.SourceBrowse, state: CoreState) {
     val describes = state.sources.plugins.firstOrNull { it.id == pluginId }?.details == true
     val detailsItem = if (node != null && describes && (kind == ItemKind.Album || kind == ItemKind.Artist)) ItemRef.Source(pluginId, kind, node) else null
     val details = rememberDetails(detailsItem)
-    val picture = ArtKey.of(screen.artwork) ?: ArtKey.of(details.page?.image)
+    // Until the source has answered, the picture is the one on the card that opened the page.
+    val origin = rememberOrigin()
+    val picture = ArtKey.of(screen.artwork) ?: ArtKey.of(details.page?.image) ?: origin?.art
+    val first = rememberCascade(browse.items.isNotEmpty())
     val infoAction = detailsItem?.let { actions.getInfoAction(it, KnownInfo(screen.title, screen.subtitle, source = pluginId)) }
     val link = Links.openable(screen.link)
     val credit = Links.attributedService(state.sources, pluginId)?.let { stringResource(R.string.source_attribution, it) }
@@ -731,6 +739,7 @@ fun SourceBrowseScreen(screen: Screen.SourceBrowse, state: CoreState) {
                             browse.playable || songsElsewhere -> PlayButtons(
                                 onPlay = { graph.send(Command.PlayCollection(container, 0, false)) },
                                 onShuffle = { graph.send(Command.PlayCollection(container, 0, true)) },
+                                Modifier.part(2),
                             ) {
                                 JfIconButton(R.drawable.ic_more, moreLabel, {
                                     actions.showForCollection(screen.title, screen.subtitle, container, withPlay = false, link = screen.link, extra = listOfNotNull(infoAction, refreshAction))
@@ -752,7 +761,10 @@ fun SourceBrowseScreen(screen: Screen.SourceBrowse, state: CoreState) {
                     if (kind == ItemKind.Artist && picture != null) {
                         item(key = "picture") {
                             Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.Center) {
-                                org.jellyfesh.android.ui.components.ArtworkImage(picture, screen.title, 160.dp, androidx.compose.foundation.shape.CircleShape)
+                                org.jellyfesh.android.ui.components.ArtworkImage(
+                                    picture, screen.title, 160.dp, androidx.compose.foundation.shape.CircleShape,
+                                    Modifier.perch(rememberPagePerch(), picture, screen.title, 80.dp),
+                                )
                             }
                         }
                     }
@@ -771,10 +783,11 @@ fun SourceBrowseScreen(screen: Screen.SourceBrowse, state: CoreState) {
                 details.page?.description?.takeIf { it.isNotBlank() }?.let { text ->
                     item(key = "blurb") { Blurb(text, Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
                 }
-                itemsIndexed(browse.items, key = { i, it -> "$i-${it.id}" }) { i, item ->
-                    val action = SourceItems.mainAction(item, browse.items)
-                    SourceItemRow(item, playing, action, onMore = sourceItemMenu(item, actions), number = numbers.getOrNull(i)) {
-                        runItemAction(action, graph::send, nav::push, actions::openLink)
+                itemsIndexed(browse.items, key = { i, it -> "$i-${it.id}" }, contentType = { _, it -> it.kind }) { i, item ->
+                    Box(Modifier.cascades(first, i)) {
+                        SourceItemRow(item, actions, playing, number = numbers.getOrNull(i)) {
+                            runItemAction(SourceItems.mainAction(item, browse.items), graph::send, nav::push, actions::openLink)
+                        }
                     }
                 }
                 val error = browse.error

@@ -64,24 +64,32 @@ sealed interface ItemAction {
     data object None : ItemAction
 }
 
+/** What choosing a row from a source will do, as far as the row itself shows it ([SourceItems.does]). */
+enum class RowDoes { Plays, Opens, OpensLink, Nothing }
+
 object SourceItems {
+    /** What choosing [item] does, told from the item alone: a row of a long list asks no more until it is chosen. */
+    fun does(item: SourceItem): RowDoes = when {
+        item.playable && item.track != null -> RowDoes.Plays
+        !item.playable && Links.openable(item.link) != null -> RowDoes.OpensLink
+        item.kind != ItemKind.Track -> RowDoes.Opens
+        else -> RowDoes.Nothing
+    }
+
     /**
      * The main action of [item] in [list] (tap, click or Enter): a playable track plays with the
      * list's other playable tracks; an item that cannot play here but has a link opens it; other
      * albums, artists, playlists and folders open in the browser; anything else does nothing.
+     * It goes through the whole list, so it is asked when the row is chosen ([does] until then).
      */
-    fun mainAction(item: SourceItem, list: List<SourceItem>): ItemAction {
-        val track = item.track
-        val link = Links.openable(item.link)
-        return when {
-            item.playable && track != null -> {
-                val tracks = list.filter { it.playable }.mapNotNull { it.track }
-                ItemAction.Play(tracks, tracks.indexOf(track).coerceAtLeast(0))
-            }
-            !item.playable && link != null -> ItemAction.OpenLink(link)
-            item.kind != ItemKind.Track -> ItemAction.Browse(item.source, item.id, item.title, link, item.kind, item.subtitle, item.artwork)
-            else -> ItemAction.None
+    fun mainAction(item: SourceItem, list: List<SourceItem>): ItemAction = when (does(item)) {
+        RowDoes.Plays -> {
+            val tracks = list.filter { it.playable }.mapNotNull { it.track }
+            ItemAction.Play(tracks, tracks.indexOf(item.track).coerceAtLeast(0))
         }
+        RowDoes.OpensLink -> Links.openable(item.link)?.let(ItemAction::OpenLink) ?: ItemAction.None
+        RowDoes.Opens -> ItemAction.Browse(item.source, item.id, item.title, Links.openable(item.link), item.kind, item.subtitle, item.artwork)
+        RowDoes.Nothing -> ItemAction.None
     }
 
     /**

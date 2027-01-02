@@ -1,19 +1,10 @@
 package org.jellyfesh.android.ui.theme
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -32,6 +23,8 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,6 +59,12 @@ import kotlin.math.roundToInt
 import org.jellyfesh.android.R
 import org.jellyfesh.android.ui.components.JfIcon
 import org.jellyfesh.android.ui.components.JfText
+import org.jellyfesh.android.ui.motion.MarkState
+import org.jellyfesh.android.ui.motion.MarkThumb
+import org.jellyfesh.android.ui.motion.Morph
+import org.jellyfesh.android.ui.motion.marked
+import org.jellyfesh.android.ui.motion.rememberMark
+import org.jellyfesh.android.ui.motion.spec
 import org.jellyfesh.tokens.Tokens
 
 // The buttons (docs/ui.md, "Buttons (v0.1.2)"; docs/android.md, "Buttons"): one shape and one size for
@@ -136,7 +135,10 @@ enum class IconKind(val circle: Dp, val icon: Dp) {
     Row(28.dp, 18.dp),
 }
 
-/** The circle of an icon button in each state, inside its target ([modifier] says what it does). */
+/**
+ * The circle of an icon button in each state, inside its target ([modifier] says what it does). One that is [on] has
+ * the accent's soft fill, or [face] where something else draws it.
+ */
 @Composable
 private fun IconFace(
     icon: Int,
@@ -145,12 +147,14 @@ private fun IconFace(
     on: Boolean,
     tint: Color,
     enabled: Boolean,
-    interaction: MutableInteractionSource,
+    interaction: Touches,
     modifier: Modifier,
+    face: Modifier? = null,
+    glyph: @Composable (icon: Int, tint: Color) -> Unit = { shown, ink -> JfIcon(shown, ink, size = kind.icon) },
 ) {
     val colors = Jf.colors
-    val pressed by interaction.collectIsPressedAsState()
-    val hovered by interaction.collectIsHoveredAsState()
+    val pressed = interaction.held
+    val hovered = interaction.hovered
     val ink = when {
         on -> colors.accentText
         tint != Color.Unspecified -> tint
@@ -164,14 +168,15 @@ private fun IconFace(
             // Always the whole circle, also where a bar is too narrow for all of its targets.
             Modifier
                 .requiredSize(kind.circle)
-                .pressScale(interaction, alpha = if (enabled) 1f else DISABLED_ALPHA)
+                .then(if (on && face != null) face else Modifier)
+                .pressScale(interaction, if (enabled) 1f else DISABLED_ALPHA)
                 .focusRing(interaction)
                 .standsOn(ground, on)
-                .background(if (on) colors.accentSoft else Color.Transparent, CircleShape)
+                .background(if (on && face == null) colors.accentSoft else Color.Transparent, CircleShape)
                 .background(pointed(pressed, hovered), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            JfIcon(icon, ink, size = kind.icon)
+            glyph(icon, ink)
         }
     }
 }
@@ -187,8 +192,10 @@ fun JfIconButton(
     ground: Ground = if (kind == IconKind.Page) LocalGround.current else Ground.Bar,
     tint: Color = Color.Unspecified,
     enabled: Boolean = true,
+    /** What is drawn in place of [icon] alone, for one that changes (a heart). */
+    glyph: (@Composable (size: Dp) -> Unit)? = null,
 ) {
-    val interaction = remember { MutableInteractionSource() }
+    val interaction = rememberTouches()
     IconFace(
         icon,
         kind,
@@ -200,10 +207,11 @@ fun JfIconButton(
         modifier
             .clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description },
+        glyph = { shown, ink -> if (glyph != null) glyph(kind.icon) else JfIcon(shown, ink, size = kind.icon) },
     )
 }
 
-/** A button that switches something (Shuffle, Repeat, the heart): an accent icon on an accent-soft circle while on. */
+/** A button that switches something (Shuffle, Repeat): an accent icon on an accent-soft circle while on; its icons change into each other. */
 @Composable
 fun JfToggleIconButton(
     icon: Int,
@@ -214,8 +222,10 @@ fun JfToggleIconButton(
     modifier: Modifier = Modifier,
     kind: IconKind = IconKind.Stage,
     ground: Ground = Ground.Bar,
+    /** What is drawn in place of [icon], for one that does more than change into the next (a heart). */
+    glyph: (@Composable (tint: Color, size: Dp) -> Unit)? = null,
 ) {
-    val interaction = remember { MutableInteractionSource() }
+    val interaction = rememberTouches()
     IconFace(
         icon,
         kind,
@@ -230,16 +240,17 @@ fun JfToggleIconButton(
                 contentDescription = description
                 stateDescription = stateText
             },
+        glyph = { shown, ink -> if (glyph != null) glyph(ink, kind.icon) else Morph(shown) { JfIcon(it, ink, size = kind.icon) } },
     )
 }
 
 /**
  * A place of a bar or a rail that shows icons alone (ADR-0050): the one shown now on the accent's soft
- * circle, as the sidebar's rows have it.
+ * circle, as the sidebar's rows have it, which the bar draws ([mark]).
  */
 @Composable
-fun PlaceIconButton(icon: Int, name: String, chosen: Boolean, onChoose: () -> Unit, modifier: Modifier = Modifier, kind: IconKind = IconKind.Stage) {
-    val interaction = remember { MutableInteractionSource() }
+internal fun PlaceIconButton(icon: Int, name: String, chosen: Boolean, onChoose: () -> Unit, mark: MarkState, modifier: Modifier = Modifier, kind: IconKind = IconKind.Stage) {
+    val interaction = rememberTouches()
     IconFace(
         icon,
         kind,
@@ -251,19 +262,20 @@ fun PlaceIconButton(icon: Int, name: String, chosen: Boolean, onChoose: () -> Un
         modifier
             .selectable(chosen, interaction, indication = null, role = Role.Tab, onClick = onChoose)
             .semantics { contentDescription = name },
+        face = Modifier.marked(mark, name),
     )
 }
 
 /** What a [NamedPlaceButton] adds to its name's width: the room at its sides, its icon, and what is between them. */
 val NamedPlaceExtra = 10.dp + 18.dp + 5.dp + 10.dp
 
-/** A place with its name in a bar: a capsule as high as a page's buttons, with a surface only while pointed at or shown. */
+/** A place with its name in a bar: a capsule as high as a page's buttons, with a surface only while pointed at or shown ([mark], which the bar draws). */
 @Composable
-fun NamedPlaceButton(icon: Int, name: String, chosen: Boolean, onChoose: () -> Unit, modifier: Modifier = Modifier) {
+internal fun NamedPlaceButton(icon: Int, name: String, chosen: Boolean, onChoose: () -> Unit, mark: MarkState, modifier: Modifier = Modifier) {
     val colors = Jf.colors
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val hovered by interaction.collectIsHoveredAsState()
+    val interaction = rememberTouches()
+    val pressed = interaction.held
+    val hovered = interaction.hovered
     val ink = if (chosen) colors.accentText else if (hovered || pressed) colors.ink90 else colors.ink70
     Box(
         modifier
@@ -273,10 +285,10 @@ fun NamedPlaceButton(icon: Int, name: String, chosen: Boolean, onChoose: () -> U
         propagateMinConstraints = true,
     ) {
         Row(
-            Modifier
-                .pressScale(interaction, 0.96f)
+            (if (chosen) Modifier.marked(mark, name) else Modifier)
+                .pressScale(interaction)
                 .focusRing(interaction)
-                .background(if (chosen) colors.accentSoft else pointed(pressed, hovered), CircleShape)
+                .background(if (chosen) Color.Transparent else pointed(pressed, hovered), CircleShape)
                 .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -305,9 +317,9 @@ enum class PlayKind(val circle: Dp, val icon: Dp, val accent: Boolean = true) {
 /** Play and pause. */
 @Composable
 fun PlayPauseButton(playing: Boolean, description: String, onClick: () -> Unit, kind: PlayKind, modifier: Modifier = Modifier) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val hovered by interaction.collectIsHoveredAsState()
+    val interaction = rememberTouches()
+    val pressed = interaction.held
+    val hovered = interaction.hovered
     val colors = Jf.colors
     val fill = when {
         !kind.accent -> colors[if (pressed) Tokens.Line.fillPress else Tokens.Line.fillHover]
@@ -329,29 +341,10 @@ fun PlayPauseButton(playing: Boolean, description: String, onClick: () -> Unit, 
     }
 }
 
-/**
- * Play and pause morph into each other (docs/design-controls.md, "Now Playing"): the glyph that
- * goes fades and shrinks while the one that comes fades in and springs to size, dur-2 on the
- * Spring curve. Reduced motion swaps them.
- */
+/** Play and pause, which change into each other (docs/design-controls.md, "Now Playing"). */
 @Composable
 fun PlayPauseGlyph(playing: Boolean, tint: Color, size: Dp) {
-    val reduce = Jf.effects.reduceMotion
-    AnimatedContent(
-        targetState = playing,
-        transitionSpec = {
-            if (reduce) {
-                fadeIn(tween(0)) togetherWith fadeOut(tween(0))
-            } else {
-                (fadeIn(JfMotion.spring(Tokens.Motion.dur2Ms, false)) + scaleIn(JfMotion.spring(Tokens.Motion.dur2Ms, false), initialScale = 0.6f)) togetherWith
-                    (fadeOut(JfMotion.fluid(Tokens.Motion.dur1Ms, false)) + scaleOut(JfMotion.fluid(Tokens.Motion.dur1Ms, false), targetScale = 0.6f))
-            }
-        },
-        contentAlignment = Alignment.Center,
-        label = "play-pause",
-    ) { isPlaying ->
-        JfIcon(if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play, tint, size = size)
-    }
+    Morph(playing) { isPlaying -> JfIcon(if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play, tint, size = size) }
 }
 
 /** What a button with words is. */
@@ -399,9 +392,9 @@ fun JfButton(
     face: FontFamily? = null,
 ) {
     val colors = Jf.colors
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val hovered by interaction.collectIsHoveredAsState()
+    val interaction = rememberTouches()
+    val pressed = interaction.held
+    val hovered = interaction.hovered
     val accent = style == ButtonStyle.Accent
     val ink = when {
         accent -> colors.onAccent
@@ -440,7 +433,7 @@ fun JfButton(
         Row(
             Modifier
                 .then(if (menu) Modifier.widthIn(max = WIDEST_CHOICE) else Modifier)
-                .pressScale(interaction, 0.96f, if (enabled) 1f else DISABLED_ALPHA)
+                .pressScale(interaction, if (enabled) 1f else DISABLED_ALPHA)
                 .focusRing(interaction)
                 .then(surface)
                 .padding(horizontal = size.sides, vertical = 4.dp),
@@ -461,9 +454,9 @@ fun JfButton(
 @Composable
 fun BackButton(onBack: () -> Unit, modifier: Modifier = Modifier) {
     val colors = Jf.colors
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val hovered by interaction.collectIsHoveredAsState()
+    val interaction = rememberTouches()
+    val pressed = interaction.held
+    val hovered = interaction.hovered
     Box(
         modifier
             .heightIn(min = TouchTarget)
@@ -473,7 +466,7 @@ fun BackButton(onBack: () -> Unit, modifier: Modifier = Modifier) {
     ) {
         Row(
             Modifier
-                .pressScale(interaction, 0.96f)
+                .pressScale(interaction)
                 .background(pointed(pressed, hovered), CircleShape)
                 .focusRing(interaction)
                 .padding(start = 8.dp, end = 14.dp),
@@ -496,32 +489,55 @@ private enum class TrackKind(val height: Dp, val inset: Dp, val sides: Dp, val w
 }
 
 /**
+ * What a row of choices keeps from one choice to the next: how far it is scrolled, and where its raised thumb is on its
+ * way. A panel whose tabs are drawn with each of its sections ([org.jellyfesh.android.ui.motion.Switch]) hands the same
+ * to each of them, so that one row goes on.
+ */
+@Stable
+class TrackState internal constructor(internal val scroll: ScrollState, internal val mark: MarkState) {
+    /** The middle of the chosen one, from the side the row starts at, and whether the row has been there once. */
+    internal var middle by mutableStateOf<Int?>(null)
+    internal var shown = false
+}
+
+@Composable
+fun rememberTrackState(): TrackState {
+    val scroll = rememberScrollState()
+    val mark = rememberMark()
+    return remember(scroll, mark) { TrackState(scroll, mark) }
+}
+
+/**
  * The capsule the choices of [kind] stand on, in a target of 48 dp. Choices that do not fit scroll
  * sideways, cut at the capsule's round ends; that only shapes what is drawn, so the target keeps its
  * whole height. The chosen one takes [content]'s modifier: the row scrolls to it, so a page opened at
  * its last part shows which it is.
  */
 @Composable
-private fun ChoiceTrack(kind: TrackKind, description: String, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable (Modifier) -> Unit) {
+private fun ChoiceTrack(
+    kind: TrackKind,
+    description: String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    state: TrackState = rememberTrackState(),
+    content: @Composable (Modifier) -> Unit,
+) {
     val colors = Jf.colors
     val margin = (TouchTarget - kind.height) / 2
-    val scroll = rememberScrollState()
+    val scroll = state.scroll
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    // The middle of the chosen one, from the side the row starts at.
-    var middle by remember { mutableStateOf<Int?>(null) }
     val chosen = remember(rtl) {
         Modifier.onPlaced { place ->
             val x = place.positionInParent().x.roundToInt() + place.size.width / 2
-            middle = if (rtl) (place.parentLayoutCoordinates?.size?.width ?: 0) - x else x
+            state.middle = if (rtl) (place.parentLayoutCoordinates?.size?.width ?: 0) - x else x
         }
     }
-    val reduce = Jf.effects.reduceMotion
-    var shown by remember { mutableStateOf(false) }
-    LaunchedEffect(middle, scroll.viewportSize) {
-        val at = middle ?: return@LaunchedEffect
+    val pace = Jf.effects.moves.mark
+    LaunchedEffect(state.middle, scroll.viewportSize) {
+        val at = state.middle ?: return@LaunchedEffect
         val target = (at - scroll.viewportSize / 2).coerceIn(0, scroll.maxValue)
-        if (shown) scroll.animateScrollTo(target, JfMotion.fluid(Tokens.Motion.dur2Ms, reduce)) else scroll.scrollTo(target)
-        shown = true
+        if (state.shown) scroll.animateScrollTo(target, pace.spec()) else scroll.scrollTo(target)
+        state.shown = true
     }
     Box(modifier.alpha(if (enabled) 1f else DISABLED_ALPHA).semantics { contentDescription = description }) {
         val track = when (kind) {
@@ -543,26 +559,28 @@ private fun ChoiceTrack(kind: TrackKind, description: String, modifier: Modifier
                 .padding(horizontal = kind.inset)
                 .selectableGroup(),
         ) {
+            MarkThumb(state.mark, colors.cloud, colors.glassEdgeSoft, Modifier.matchParentSize())
             content(chosen)
         }
     }
 }
 
-/** One of a track's choices: its words, or its [icon] alone, on the raised thumb while it is chosen. */
+/** One of a track's choices: its words, or its [icon] alone, on the raised thumb while it is chosen ([mark] draws it). */
 @Composable
 private fun Choice(
     kind: TrackKind,
     text: String,
     chosen: Boolean,
+    mark: MarkState,
     modifier: Modifier = Modifier,
     icon: Int? = null,
     enabled: Boolean = true,
     onChoose: () -> Unit,
 ) {
     val colors = Jf.colors
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val hovered by interaction.collectIsHoveredAsState()
+    val interaction = rememberTouches()
+    val pressed = interaction.held
+    val hovered = interaction.hovered
     val margin = (TouchTarget - kind.height) / 2
     Box(
         modifier
@@ -575,13 +593,7 @@ private fun Choice(
         Box(
             Modifier
                 .focusRing(interaction)
-                .then(
-                    if (chosen) {
-                        Modifier.jfShadow(1, CircleShape).background(colors.cloud, CircleShape).border(1.dp, colors.glassEdgeSoft, CircleShape)
-                    } else {
-                        Modifier.background(pointed(pressed, hovered), CircleShape)
-                    },
-                )
+                .then(if (chosen) Modifier.marked(mark, text) else Modifier.background(pointed(pressed, hovered), CircleShape))
                 .padding(horizontal = if (icon != null) 12.dp else kind.sides),
             contentAlignment = Alignment.Center,
         ) {
@@ -610,10 +622,12 @@ fun <T> SegmentedControl(
     enabled: Boolean = true,
 ) {
     val kind = if (LocalGround.current == Ground.Stage) TrackKind.Stage else TrackKind.Page
-    ChoiceTrack(kind, description, modifier, enabled) { chosen ->
+    val state = rememberTrackState()
+    if (selected !in options) SideEffect { state.mark.clear() }
+    ChoiceTrack(kind, description, modifier, enabled, state) { chosen ->
         Row {
             options.forEach { option ->
-                Choice(kind, label(option), option == selected, if (option == selected) chosen else Modifier, icon?.invoke(option), enabled) { onSelect(option) }
+                Choice(kind, label(option), option == selected, state.mark, if (option == selected) chosen else Modifier, icon?.invoke(option), enabled) { onSelect(option) }
             }
         }
     }
@@ -623,7 +637,7 @@ fun <T> SegmentedControl(
  * A page's parts as tabs (the library's on phones, Settings' sections, Search's), as Jellyfesh Web's
  * pill switcher: a capsule of the quiet fill, 44 dp high, with one pill per choice 4 dp inside it, the
  * chosen one raised on Cloud. When the choices fit they share the width; when they do not, each keeps
- * its own width and the row scrolls sideways.
+ * its own width and the row scrolls sideways. A panel whose sections each draw these tabs gives them one [state].
  */
 @Composable
 fun <T> PillTabs(
@@ -633,15 +647,16 @@ fun <T> PillTabs(
     onSelect: (T) -> Unit,
     description: String,
     modifier: Modifier = Modifier,
+    state: TrackState = rememberTrackState(),
 ) {
     val kind = TrackKind.Tabs
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val inner = (constraints.maxWidth - with(LocalDensity.current) { (kind.inset * 2).roundToPx() }).coerceAtLeast(0)
-        ChoiceTrack(kind, description) { chosen ->
+        ChoiceTrack(kind, description, state = state) { chosen ->
             Layout(
                 content = {
                     options.forEach { option ->
-                        Choice(kind, label(option), option == selected, if (option == selected) chosen else Modifier) { onSelect(option) }
+                        Choice(kind, label(option), option == selected, state.mark, if (option == selected) chosen else Modifier) { onSelect(option) }
                     }
                 },
             ) { measurables, constraints ->

@@ -50,8 +50,8 @@ class LyricsBarTest {
         assertEquals(LyricsBarLine(0, dots = false, dim = false), LyricsBars.line(timeline.arrays, 1_200))
         assertNull(LyricsBars.line(timelineOf(emptyList()), 500).line)
         // It is not lit before it is sung, whatever the timing and with reduced motion too.
-        assertEquals(Sweep.NoneSung, LyricsLayout.barSweep(row, LyricsBars.bar(timeline.arrays, 500), reduceMotion = true))
-        assertEquals(Sweep(0, 0..2, 0.4f), LyricsLayout.barSweep(row, LyricsBars.bar(timeline.arrays, 1_200), reduceMotion = false))
+        assertEquals(Sweep.NoneSung, LyricsLayout.barSweep(row, LyricsBars.bar(timeline.arrays, 500), WordLight.Line))
+        assertEquals(Sweep(0, 0..2, 0.4f), LyricsLayout.barSweep(row, LyricsBars.bar(timeline.arrays, 1_200), WordLight.Fill))
     }
 
     @Test

@@ -100,6 +100,20 @@ class ArtworkLoader(context: Context, private val graph: AppGraph) {
     /** The decoded image when it is in memory already (no I/O; safe on the main thread). */
     fun cached(key: ArtKey, sizePx: Int): ImageBitmap? = cache.get(cacheKey(key, sizePx))
 
+    /**
+     * The same picture at another size that is in memory, the largest there is: a cover that grows, or a page's own, has it
+     * until its size has been read.
+     */
+    fun near(key: ArtKey): ImageBitmap? = when (key) {
+        is ArtKey.File -> synchronized(files) { files[key.path] }?.let { cached(key, it) }
+        else -> ArtworkSizes.BUCKETS.asReversed().firstNotNullOfOrNull { cached(key, it) }
+    }
+
+    /** The size each file was read at last; its key has the exact size, where the others have the core's few. */
+    private val files = object : LinkedHashMap<String, Int>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Int>?): Boolean = size > FILES
+    }
+
     /** Loads and decodes [key] for about [sizePx] pixels; null when there is none. */
     suspend fun load(key: ArtKey, sizePx: Int): ImageBitmap? {
         val ck = cacheKey(key, sizePx)
@@ -113,12 +127,18 @@ class ArtworkLoader(context: Context, private val graph: AppGraph) {
             } ?: return@withContext null
             val image = decode(path, sizePx) ?: return@withContext null
             cache.put(ck, image)
+            if (key is ArtKey.File) synchronized(files) { files[key.path] = sizePx }
             image
         }
     }
 
     /** Drops every decoded image (the system is short of memory). */
     fun trim() = cache.evictAll()
+
+    private companion object {
+        /** Covers and backdrops of the songs that played last. */
+        const val FILES = 32
+    }
 
     private fun decode(path: String, sizePx: Int): ImageBitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -137,14 +157,16 @@ class ArtworkLoader(context: Context, private val graph: AppGraph) {
 
 /**
  * The image for [key] at about [sizePx] pixels: at once when it is in memory, else after it
- * loads; null meanwhile (and when there is none), so the caller shows its placeholder.
+ * loads; meanwhile the same picture at another size, and with none of it in memory null (as when
+ * there is none), so the caller shows its placeholder.
  */
 @Composable
 fun rememberArtwork(loader: ArtworkLoader, key: ArtKey?, sizePx: Int): ImageBitmap? {
     // Keyed, so a new key never shows the previous key's image while it loads.
-    val state = remember(key, sizePx) { mutableStateOf(key?.let { loader.cached(it, sizePx) }) }
+    val state = remember(key, sizePx) { mutableStateOf(key?.let { loader.cached(it, sizePx) ?: loader.near(it) }) }
     LaunchedEffect(key, sizePx) {
-        if (state.value == null && key != null) state.value = loader.load(key, sizePx)
+        // Also when it is in memory by now: another row may have read the same cover since this one was composed.
+        if (key != null) loader.load(key, sizePx)?.let { state.value = it }
     }
     return state.value
 }

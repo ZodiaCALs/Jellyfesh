@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -81,6 +80,10 @@ import org.jellyfesh.logic.sources.SourceItems
 import org.jellyfesh.logic.sources.YourSources
 import org.jellyfesh.logic.state.CoreState
 import org.jellyfesh.tokens.Tokens
+import androidx.compose.foundation.lazy.itemsIndexed
+import org.jellyfesh.android.ui.motion.MoveClock
+import org.jellyfesh.android.ui.motion.cascades
+import org.jellyfesh.android.ui.motion.rememberCascade
 
 /**
  * A source's Discover page (docs/ui.md, "Discover"; ADR-0022): its name and status, with Browse
@@ -114,6 +117,7 @@ fun DiscoverScreen(pluginId: String, state: CoreState) {
     val credit = Links.attributedService(state.sources, pluginId)?.let { stringResource(R.string.source_attribution, it) }
     val shelves = DiscoverModel.shelves(discover)
     val error = discover.error
+    val first = rememberCascade(shelves.isNotEmpty())
     Box(Modifier.fillMaxSize()) {
         PullToRefresh(refresh.refreshing, onRefresh = refresh::refresh) {
             LazyColumn(Modifier.fillMaxSize().fadeUnderTop(barFade()), contentPadding = listPadding()) {
@@ -143,16 +147,16 @@ fun DiscoverScreen(pluginId: String, state: CoreState) {
                     discover.page == null -> item(key = "placeholders") { ShelfPlaceholders() }
                     shelves.isEmpty() -> item(key = "empty") { EmptyState(R.drawable.ic_sources, stringResource(R.string.browse_empty), null) }
                 }
-                shelves.forEach { shelf ->
+                shelves.forEachIndexed { at, shelf ->
                     item(key = "h:${shelf.id}") {
                         val title = shelf.titleText(plugin)
-                        SectionHeader(title) {
+                        SectionHeader(title, Modifier.cascades(first, at * SHELF_STEP)) {
                             shelf.more?.let { node ->
                                 JfButton(stringResource(R.string.discover_see_all), { nav.push(Screen.SourceBrowse(pluginId, node, title)) }, kind = ButtonKind.Small)
                             }
                         }
                     }
-                    item(key = "s:${shelf.id}") { ShelfContent(shelf, state) }
+                    item(key = "s:${shelf.id}") { ShelfContent(shelf, state, first, at * SHELF_STEP + 1) }
                 }
                 // The update notice, and what the source gives Jellyfesh at the page's end (v0.0.10).
                 if (plugin != null) {
@@ -183,9 +187,12 @@ private fun Shelf.titleText(plugin: PluginSummary?): String = when (val t = Disc
     )
 }
 
-/** A shelf as its style asks: a row of covers, a grid that wraps, or a numbered chart. */
+/** How much later a shelf comes in than the one above it, in rows of the cascade. */
+internal const val SHELF_STEP = 3
+
+/** A shelf as its style asks: a row of covers, a grid that wraps, or a numbered chart. The page's [first] shelves come in one after another, this one [from]. */
 @Composable
-internal fun ShelfContent(shelf: Shelf, state: CoreState) {
+internal fun ShelfContent(shelf: Shelf, state: CoreState, first: MoveClock? = null, from: Int = 0) {
     val graph = LocalGraph.current
     val nav = LocalNav.current
     val actions = rememberTrackActions()
@@ -195,7 +202,7 @@ internal fun ShelfContent(shelf: Shelf, state: CoreState) {
     fun play(item: SourceItem): (() -> Unit)? = SourceItems.playsWhole(item)?.let { collection -> { graph.send(Command.PlayCollection(collection, 0, false)) } }
     when (shelf.style) {
         ShelfStyle.Row -> LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            items(shelf.items, key = { "${it.kind}:${it.id}" }) { item ->
+            itemsIndexed(shelf.items, key = { _, it -> "${it.kind}:${it.id}" }) { i, item ->
                 AlbumCard(
                     title = item.title,
                     subtitle = item.subtitle,
@@ -203,7 +210,8 @@ internal fun ShelfContent(shelf: Shelf, state: CoreState) {
                     sizePx = ArtworkSizes.bucket(cardPx),
                     onClick = { open(item) },
                     returnKey = ReturnFocus.item(item),
-                    modifier = Modifier.width(148.dp),
+                    modifier = Modifier.width(148.dp).cascades(first, from + i, cover = true),
+                    artist = item.subtitle,
                     onMenu = sourceItemMenu(item, actions),
                     onPlay = play(item),
                 )
@@ -213,9 +221,9 @@ internal fun ShelfContent(shelf: Shelf, state: CoreState) {
             val columns = (maxWidth / 160.dp).toInt().coerceIn(2, 6)
             val px = with(LocalDensity.current) { (maxWidth / columns).roundToPx() }
             Column {
-                shelf.items.chunked(columns).forEach { row ->
+                shelf.items.chunked(columns).forEachIndexed { r, row ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        row.forEach { item ->
+                        row.forEachIndexed { i, item ->
                             AlbumCard(
                                 title = item.title,
                                 subtitle = item.subtitle,
@@ -223,7 +231,8 @@ internal fun ShelfContent(shelf: Shelf, state: CoreState) {
                                 sizePx = ArtworkSizes.bucket(px),
                                 onClick = { open(item) },
                                 returnKey = ReturnFocus.item(item),
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier.weight(1f).cascades(first, from + r * columns + i, cover = true),
+                                artist = item.subtitle,
                                 onMenu = sourceItemMenu(item, actions),
                                 onPlay = play(item),
                             )
@@ -236,8 +245,7 @@ internal fun ShelfContent(shelf: Shelf, state: CoreState) {
         ShelfStyle.Chart -> Column {
             val playing = state.nowPlaying?.track
             shelf.items.forEachIndexed { i, item ->
-                val action = SourceItems.mainAction(item, shelf.items)
-                SourceItemRow(item, playing, action, onMore = sourceItemMenu(item, actions), number = i + 1) { open(item) }
+                Box(Modifier.cascades(first, from + i)) { SourceItemRow(item, actions, playing, number = i + 1) { open(item) } }
             }
         }
     }

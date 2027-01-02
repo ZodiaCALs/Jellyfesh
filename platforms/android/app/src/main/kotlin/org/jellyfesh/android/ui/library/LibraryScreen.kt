@@ -24,6 +24,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -59,13 +60,16 @@ import org.jellyfesh.android.ui.components.Notice
 import org.jellyfesh.android.ui.components.Overlays
 import org.jellyfesh.android.ui.components.ScreenTitle
 import org.jellyfesh.android.ui.components.SettingRow
+import org.jellyfesh.android.ui.components.AlbumCardWaiting
 import org.jellyfesh.android.ui.components.TrackRow
+import org.jellyfesh.android.ui.components.TrackRowWaiting
 import org.jellyfesh.android.ui.components.bleed
 import org.jellyfesh.android.ui.data.LocalGraph
 import org.jellyfesh.android.ui.data.PagedSource
+import org.jellyfesh.android.ui.data.pagedItems
 import org.jellyfesh.android.ui.data.rememberPagedGridSource
 import org.jellyfesh.android.ui.data.rememberPagedSource
-import org.jellyfesh.android.ui.data.rememberQuery
+import org.jellyfesh.android.ui.data.rememberPageQuery
 import org.jellyfesh.android.ui.nav.LocalNav
 import org.jellyfesh.android.ui.theme.ButtonStyle
 import org.jellyfesh.android.ui.theme.Jf
@@ -80,7 +84,6 @@ import org.jellyfesh.logic.core.CollectionRef
 import org.jellyfesh.logic.core.Command
 import org.jellyfesh.logic.core.TrackRef
 import org.jellyfesh.logic.core.TrackSort
-import org.jellyfesh.logic.format.Labels
 import org.jellyfesh.logic.images.ArtworkSizes
 import org.jellyfesh.logic.library.SortMenus
 import org.jellyfesh.logic.library.SortOrder
@@ -107,6 +110,20 @@ import org.jellyfesh.logic.state.CoreState
 import org.jellyfesh.logic.theme.LookPlaces
 import org.jellyfesh.tokens.Tokens
 import org.jellyfesh.android.ui.theme.rounded
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import org.jellyfesh.android.ui.Page
+import org.jellyfesh.android.ui.motion.SectionRoom
+import org.jellyfesh.android.ui.motion.SectionTop
+import org.jellyfesh.android.ui.motion.Sections
+import org.jellyfesh.android.ui.motion.follows
+import org.jellyfesh.logic.nav.Screen
+import org.jellyfesh.logic.nav.Tab
+import org.jellyfesh.android.ui.motion.cascades
+import org.jellyfesh.android.ui.motion.glides
+import org.jellyfesh.android.ui.motion.rememberCascade
+import org.jellyfesh.android.ui.motion.rememberGlide
+import org.jellyfesh.android.ui.motion.rememberRowMoves
 
 /**
  * A library page (docs/ui.md, "Navigation"): Albums, Artists, Songs, Playlists, Favourites or
@@ -120,34 +137,63 @@ fun LibraryScreen(chosen: LibrarySection, state: CoreState) {
     val sections = LookPlaces.librarySections(Jf.look)
     val section = LookPlaces.shown(chosen, sections)
     val phone = !Layout.isWide(LocalWindowWidthDp.current)
-    val header: LibraryHeader = { actions ->
-        Column(Modifier.windowInsetsPadding(WindowInsets.statusBars)) {
-            if (phone) {
+    // Pull to refresh (ADR-0044): the core reloads the sources' parts of the place; the library's
+    // own rows follow the library as it changes. Downloads has nothing to reload.
+    val refresh = rememberPageRefresh({ Refresh.pageOf(section) })
+    PullToRefresh(refresh.refreshing, onRefresh = refresh::refresh, enabled = section != LibrarySection.Downloads) {
+        if (!phone) {
+            SectionList(state, LibraryHead(section))
+            return@PullToRefresh
+        }
+        Sections(
+            section,
+            sections,
+            Modifier.fillMaxSize().statusBarFade(),
+            top = {
                 PillTabs(
                     options = sections,
                     selected = section,
                     label = { stringResource(sectionLabel(it)) },
                     onSelect = { nav.openLibrary(it) },
                     description = stringResource(R.string.a11y_library_sections),
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
+                    modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(start = 16.dp, end = 16.dp, top = 8.dp),
                 )
-            }
+            },
+        ) { shown, here, top -> Page(Tab.Library, Screen.Library(shown)) { SectionList(state, LibraryHead(shown, top, here)) } }
+    }
+}
+
+@Composable
+private fun SectionList(state: CoreState, head: LibraryHead) {
+    when (head.section) {
+        LibrarySection.Albums -> AlbumsGrid(state, head)
+        LibrarySection.Artists -> ArtistsList(state, head)
+        LibrarySection.Songs -> SongsList(state, head)
+        LibrarySection.Playlists -> PlaylistsList(state, head)
+        LibrarySection.Favorites -> FavouritesList(state, head)
+        LibrarySection.Downloads -> DownloadsPage(state, head)
+    }
+}
+
+/** What a section's list begins with: its title, under the phone's tabs ([top]), which scroll with the list that is [shown]. */
+private class LibraryHead(val section: LibrarySection, val top: SectionTop? = null, private val shown: Boolean = true) {
+    @Composable
+    fun Title(actions: @Composable RowScope.() -> Unit = {}) {
+        Column(if (top == null) Modifier.windowInsetsPadding(WindowInsets.statusBars) else Modifier) {
+            if (top != null) SectionRoom(top)
             ScreenTitle(stringResource(sectionLabel(section)), actions = actions)
         }
     }
-    // Pull to refresh (ADR-0044): the core reloads the sources' parts of the place; the library's
-    // own rows follow the library as it changes. Downloads has nothing to reload.
-    val refresh = rememberPageRefresh({ Refresh.pageOf(section) })
-    PullToRefresh(refresh.refreshing, onRefresh = refresh::refresh, enabled = section != LibrarySection.Downloads) {
-        when (section) {
-            LibrarySection.Albums -> AlbumsGrid(state, header)
-            LibrarySection.Artists -> ArtistsList(state, header)
-            LibrarySection.Songs -> SongsList(state, header)
-            LibrarySection.Playlists -> PlaylistsList(state, header)
-            LibrarySection.Favorites -> FavouritesList(state, header)
-            LibrarySection.Downloads -> DownloadsPage(state, header)
-        }
-    }
+
+    @Composable
+    fun listState(): LazyListState = rememberLazyListState(0, top?.startOffset ?: 0).also { top?.follows(it, shown) }
+
+    @Composable
+    fun gridState(): LazyGridState = rememberLazyGridState(0, top?.startOffset ?: 0).also { top?.follows(it, shown) }
+
+    /** The list fades out under the status bar; with tabs over it the two do together. */
+    @Composable
+    fun Modifier.fades(): Modifier = if (top == null) statusBarFade() else this
 }
 
 fun sectionLabel(section: LibrarySection): Int = when (section) {
@@ -167,7 +213,7 @@ fun sectionLabel(section: LibrarySection): Int = when (section) {
  * Remove Download… (asks first) on each song and on a whole album. Empty: "No Downloads Yet".
  */
 @Composable
-private fun DownloadsPage(state: CoreState, header: LibraryHeader) {
+private fun DownloadsPage(state: CoreState, head: LibraryHead) {
     val graph = LocalGraph.current
     // Try Again on Android 8 and 9 goes through storage access too (ADR-0025 §2).
     val gate = LocalDownloadGate.current
@@ -176,6 +222,8 @@ private fun DownloadsPage(state: CoreState, header: LibraryHeader) {
     val actions = rememberTrackActions()
     val context = LocalContext.current
     val downloads = state.downloads
+    val first = rememberCascade(ready = true)
+    val rows = rememberRowMoves()
     val inProgress = DownloadsModel.inProgress(downloads)
     val albums = DownloadsModel.albums(downloads)
     val songs = albums.sumOf { it.items.size }
@@ -190,8 +238,8 @@ private fun DownloadsPage(state: CoreState, header: LibraryHeader) {
         val title = context.getString(R.string.download_remove_title, name)
         overlays.confirm(title, message, removeConfirm, destructive = true) { DownloadsModel.remove(items).forEach { graph.send(it) } }
     }
-    LazyColumn(Modifier.fillMaxSize().statusBarFade(), contentPadding = listPadding()) {
-        item(key = "header") { header {} }
+    LazyColumn(with(head) { Modifier.fillMaxSize().fades() }, head.listState(), contentPadding = listPadding()) {
+        item(key = "header") { head.Title() }
         item(key = "storage") { StorageOffNotice() }
         if (downloads.items.isEmpty()) {
             item(key = "empty") { EmptyState(R.drawable.ic_download, stringResource(R.string.downloads_empty_title), stringResource(R.string.downloads_empty_body)) }
@@ -216,7 +264,7 @@ private fun DownloadsPage(state: CoreState, header: LibraryHeader) {
         }
         if (inProgress.isNotEmpty()) {
             item(key = "progress-h") { SectionHeader(stringResource(R.string.downloads_in_progress)) }
-            items(inProgress, key = { "dl-${it.id}" }) { item -> DownloadProgressRow(item, graph::send, retry) }
+            items(inProgress, key = { "dl-${it.id}" }) { item -> DownloadProgressRow(item, graph::send, retry, glides(rows)) }
         }
         albums.forEach { album ->
             val title = album.album ?: unknownAlbum
@@ -235,6 +283,7 @@ private fun DownloadsPage(state: CoreState, header: LibraryHeader) {
                 val track = item.track
                 val target = TrackTarget.of(DownloadsModel.track(item), track.title, track.artist, downloaded = true)
                 TrackRow(
+                    modifier = Modifier.cascades(first, index).then(glides(rows)),
                     title = track.title,
                     subtitle = track.artist,
                     onClick = { graph.send(DownloadsModel.playFrom(album, index)) },
@@ -260,7 +309,7 @@ private fun DownloadsPage(state: CoreState, header: LibraryHeader) {
 
 /** A download on its way: the song, "Waiting", its percentage or the failure with Try Again, and Cancel. */
 @Composable
-private fun DownloadProgressRow(item: DownloadItem, send: (Command) -> Long, retry: (Command) -> Unit) {
+private fun DownloadProgressRow(item: DownloadItem, send: (Command) -> Long, retry: (Command) -> Unit, modifier: Modifier = Modifier) {
     val colors = Jf.colors
     val progress = DownloadsModel.progress(item)
     val status = when (progress) {
@@ -269,7 +318,7 @@ private fun DownloadProgressRow(item: DownloadItem, send: (Command) -> Long, ret
         is DownloadProgress.Failed -> downloadErrorText(progress.error)
     }
     Row(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+        modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -282,8 +331,8 @@ private fun DownloadProgressRow(item: DownloadItem, send: (Command) -> Long, ret
                 maxLines = 2,
             )
             if (progress is DownloadProgress.Downloading) {
-                val fraction = (progress.percent ?: 0) / 100f
-                MiniProgressLine({ fraction }, Modifier.padding(top = 4.dp), inset = 0.dp)
+                val fraction = rememberGlide((progress.percent ?: 0) / 100f, Jf.effects.moves.value)
+                MiniProgressLine({ fraction.value }, Modifier.padding(top = 4.dp), inset = 0.dp)
             }
         }
         if (progress is DownloadProgress.Failed) {
@@ -310,18 +359,19 @@ private fun downloadErrorText(error: DownloadError): String = when (error) {
 fun listPadding(): PaddingValues = PaddingValues(bottom = LocalChromePadding.current.calculateBottomPadding() + 16.dp)
 
 @Composable
-private fun AlbumsGrid(state: CoreState, header: LibraryHeader) {
+private fun AlbumsGrid(state: CoreState, head: LibraryHead) {
     val nav = LocalNav.current
     val graph = LocalGraph.current
     val overlays = LocalOverlays.current
     val actions = rememberTrackActions()
     var sortField by rememberSaveable { mutableStateOf(SortMenus.DEFAULT_ALBUMS.field) }
     var descending by rememberSaveable { mutableStateOf(SortMenus.DEFAULT_ALBUMS.descending) }
-    val order = SortOrder(sortField, descending)
-    val gridState = rememberLazyGridState()
-    val albums = rememberPagedGridSource(gridState, state.libraryRevision, order, rowOffset = 1) { core, offset, limit ->
+    val order = remember(sortField, descending) { SortOrder(sortField, descending) }
+    val gridState = head.gridState()
+    val albums = rememberPagedGridSource(gridState, state.library.songs, order, rowOffset = 1, total = { it.stats().albums.toInt() }) { core, offset, limit ->
         core.albumsSorted(order.field, order.descending, offset, limit)
     }
+    val first = rememberCascade(albums.count > 0)
     val sortTitle = stringResource(R.string.sort_albums)
     val cellPx = with(LocalDensity.current) { 180.dp.roundToPx() }
     // The sources' liked albums after the library's (v0.0.10), as Favourites shows its likes.
@@ -332,14 +382,14 @@ private fun AlbumsGrid(state: CoreState, header: LibraryHeader) {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(150.dp),
         state = gridState,
-        modifier = Modifier.fillMaxSize().statusBarFade(),
+        modifier = with(head) { Modifier.fillMaxSize().fades() },
         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = listPadding().calculateBottomPadding()),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item(key = "header", span = { GridItemSpan(maxLineSpan) }) {
             Column(Modifier.bleed(12.dp)) {
-                header {
+                head.Title {
                     SortButton(sortTitle, stringResource(albumSortLabel(order.field)), order.descending) {
                         showSortMenu(
                             overlays,
@@ -357,20 +407,19 @@ private fun AlbumsGrid(state: CoreState, header: LibraryHeader) {
             }
         }
         pagedStates(albums, emptyTitle = R.string.albums_empty_title, emptyBody = R.string.albums_empty_body)
-        items(albums.count, key = { i -> albums[i]?.id ?: "pending-$i" }) { i ->
-            val album = albums[i]
-            if (album != null) {
-                AlbumCard(
-                    title = album.title,
-                    subtitle = album.albumArtist ?: stringResource(R.string.unknown_artist),
-                    art = ArtKey.ofHash(album.artworkHash),
-                    sizePx = ArtworkSizes.bucket(cellPx),
-                    onClick = { nav.openAlbum(album.id, album.title) },
-                    returnKey = ReturnFocus.album(album.id),
-                    onMenu = { actions.showForAlbum(album.id, album.title, album.albumArtist) },
-                    onPlay = { graph.send(Command.PlayCollection(CollectionRef.Album(album.id), 0, false)) },
-                )
-            }
+        pagedItems(albums, { it.id }, "album", { AlbumCardWaiting() }) { i, album ->
+            AlbumCard(
+                modifier = Modifier.cascades(first, i, cover = true),
+                artist = album.albumArtist,
+                title = album.title,
+                subtitle = album.albumArtist ?: stringResource(R.string.unknown_artist),
+                art = ArtKey.ofHash(album.artworkHash),
+                sizePx = ArtworkSizes.bucket(cellPx),
+                onClick = { nav.openAlbum(album.id, album.title) },
+                returnKey = ReturnFocus.album(album.id),
+                onMenu = { actions.showForAlbum(album.id, album.title, album.albumArtist) },
+                onPlay = { graph.send(Command.PlayCollection(CollectionRef.Album(album.id), 0, false)) },
+            )
         }
         sourceLibrarySections(
             SourceLibraryModel.likedAlbums(state.sourceLibrary),
@@ -403,9 +452,6 @@ fun songSortLabel(sort: TrackSort): Int = when (sort) {
     TrackSort.Duration -> R.string.info_length
     TrackSort.Path -> R.string.info_file
 }
-
-/** A library page's header: the switcher on phones and the page's title, with [actions] beside it. */
-typealias LibraryHeader = @Composable (actions: @Composable RowScope.() -> Unit) -> Unit
 
 /** The sort menu's button beside the page's title, as on Jellyfesh Web: the order in use; it opens the menu. */
 @Composable
@@ -471,32 +517,31 @@ fun LazyListScope.pagedStates(source: PagedSource<*>, icon: Int, emptyTitle: Int
 }
 
 @Composable
-private fun ArtistsList(state: CoreState, header: LibraryHeader) {
+private fun ArtistsList(state: CoreState, head: LibraryHead) {
     val nav = LocalNav.current
     val graph = LocalGraph.current
     val actions = rememberTrackActions()
-    val listState = rememberLazyListState()
-    val artists = rememberPagedSource(listState, state.libraryRevision, rowOffset = 1) { core, offset, limit -> core.artists(offset, limit) }
+    val listState = head.listState()
+    val artists = rememberPagedSource(listState, state.library.songs, rowOffset = 1, total = { it.stats().artists.toInt() }) { core, offset, limit -> core.artists(offset, limit) }
+    val first = rememberCascade(artists.count > 0)
     // The sources' followed artists after the library's (v0.0.10), as Favourites shows its likes.
     val sourcePages = rememberSourceLibraryPages()
     val showMore: (String, SourceLibraryList) -> Unit = { plugin, list ->
         SourceLibraryModel.showMore(plugin, list, sourcePages.value)?.let { sourcePages.value = SourceLibraryModel.moreSent(sourcePages.value, plugin, list, graph.send(it)) }
     }
-    LazyColumn(state = listState, modifier = Modifier.fillMaxSize().statusBarFade(), contentPadding = listPadding()) {
-        item(key = "header") { header {} }
+    LazyColumn(with(head) { Modifier.fillMaxSize().fades() }, listState, contentPadding = listPadding()) {
+        item(key = "header") { head.Title() }
         pagedStates(artists, R.drawable.ic_artist, R.string.artists_empty_title, R.string.artists_empty_body) { LibraryAccessButtons() }
-        items(artists.count, key = { i -> artists[i]?.id ?: "pending-$i" }) { i ->
-            val artist = artists[i]
-            if (artist != null) {
-                NavRow(
-                    title = artist.name,
-                    subtitle = pluralStringResource(R.plurals.count_songs, artist.trackCount, artist.trackCount),
-                    onClick = { nav.openArtist(artist.id, artist.name) },
-                    returnKey = ReturnFocus.artist(artist.id),
-                    leading = { InitialTile(artist.name) },
-                    onMore = { actions.showForCollection(artist.name, null, CollectionRef.Artist(artist.id)) },
-                )
-            }
+        pagedItems(artists, { it.id }, "artist", { TrackRowWaiting() }) { i, artist ->
+            NavRow(
+                modifier = Modifier.cascades(first, i),
+                title = artist.name,
+                subtitle = pluralStringResource(R.plurals.count_songs, artist.trackCount, artist.trackCount),
+                onClick = { nav.openArtist(artist.id, artist.name) },
+                returnKey = ReturnFocus.artist(artist.id),
+                leading = { InitialTile(artist.name) },
+                onMore = { actions.showForCollection(artist.name, null, CollectionRef.Artist(artist.id)) },
+            )
         }
         sourceLibrarySections(
             SourceLibraryModel.followedArtists(state.sourceLibrary),
@@ -512,22 +557,23 @@ private fun ArtistsList(state: CoreState, header: LibraryHeader) {
 }
 
 @Composable
-private fun SongsList(state: CoreState, header: LibraryHeader) {
+private fun SongsList(state: CoreState, head: LibraryHead) {
     val graph = LocalGraph.current
     val overlays = LocalOverlays.current
     val actions = rememberTrackActions()
-    val listState = rememberLazyListState()
+    val listState = head.listState()
     var sortField by rememberSaveable { mutableStateOf(SortMenus.DEFAULT_SONGS.field) }
     var descending by rememberSaveable { mutableStateOf(SortMenus.DEFAULT_SONGS.descending) }
-    val order = SortOrder(sortField, descending)
-    val songs = rememberPagedSource(listState, state.libraryRevision, order, rowOffset = 2) { core, offset, limit ->
-        core.tracks(SortMenus.songsQuery(order, offset, limit))
+    val order = remember(sortField, descending) { SortOrder(sortField, descending) }
+    val songs = rememberPagedSource(listState, state.library.rows, order, rowOffset = 2, total = { it.stats().tracks.toInt() }) { core, offset, limit ->
+        SongItem.page(core, SortMenus.songsQuery(order, offset, limit))
     }
+    val first = rememberCascade(songs.count > 0)
     val sortTitle = stringResource(R.string.sort_songs)
     val playing = state.nowPlaying?.track
-    LazyColumn(state = listState, modifier = Modifier.fillMaxSize().statusBarFade(), contentPadding = listPadding()) {
+    LazyColumn(with(head) { Modifier.fillMaxSize().fades() }, listState, contentPadding = listPadding()) {
         item(key = "header") {
-            header {
+            head.Title {
                 SortButton(sortTitle, stringResource(songSortLabel(order.field)), order.descending) {
                     showSortMenu(
                         overlays,
@@ -551,25 +597,8 @@ private fun SongsList(state: CoreState, header: LibraryHeader) {
             )
         }
         pagedStates(songs, R.drawable.ic_song, R.string.songs_empty_title, R.string.songs_empty_body) { LibraryAccessButtons() }
-        items(songs.count, key = { i -> songs[i]?.id ?: "pending-$i" }) { i ->
-            val track = songs[i]
-            if (track != null) {
-                val ref = TrackRef.Library(track.id)
-                val subtitle = Labels.artistAlbum(track.artist, track.album)
-                val target = TrackTarget(ref, track.title, subtitle, track.albumId, track.album, artist = track.artist)
-                TrackRow(
-                    title = track.title,
-                    subtitle = subtitle,
-                    art = ArtKey.ofHash(track.artworkHash),
-                    durationMs = track.durationMs,
-                    playing = ref == playing,
-                    onClick = { graph.send(Command.PlayCollection(SortMenus.allSongs(order), i, false)) },
-                    onMore = { actions.showFor(target) },
-                    heart = rememberHeart(ref),
-                    returnKey = ReturnFocus.song(ref),
-                    names = rememberNames(actions, target),
-                )
-            }
+        pagedItems(songs, { it.returnKey }, "song", { TrackRowWaiting() }) { i, song ->
+            SongItemRow(song, actions, song.track == playing, { graph.send(Command.PlayCollection(SortMenus.allSongs(order), i, false)) }, Modifier.cascades(first, i))
         }
     }
 }
@@ -603,7 +632,7 @@ fun PlayButtons(onPlay: () -> Unit, onShuffle: () -> Unit, modifier: Modifier = 
  * playlists; each one's More menu adds Rename…, Export Playlist… and Delete Playlist….
  */
 @Composable
-private fun PlaylistsList(state: CoreState, header: LibraryHeader) {
+private fun PlaylistsList(state: CoreState, head: LibraryHead) {
     val nav = LocalNav.current
     val graph = LocalGraph.current
     val actions = rememberTrackActions()
@@ -613,10 +642,12 @@ private fun PlaylistsList(state: CoreState, header: LibraryHeader) {
     }
     val transfer = rememberPlaylistTransfer()
     val playlistActions = rememberPlaylistActions(transfer)
-    val playlists by rememberQuery(state.libraryRevision) { it.playlists() }
+    val playlists by rememberPageQuery("playlists", state.library.lists) { it.playlists() }
     val newLabel = stringResource(R.string.action_new_playlist)
-    LazyColumn(modifier = Modifier.fillMaxSize().statusBarFade(), contentPadding = listPadding()) {
-        item(key = "header") { header {} }
+    val first = rememberCascade(playlists is QueryResult.Ok)
+    val rows = rememberRowMoves()
+    LazyColumn(with(head) { Modifier.fillMaxSize().fades() }, head.listState(), contentPadding = listPadding()) {
+        item(key = "header") { head.Title() }
         item(key = "new") {
             Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 JfButton(newLabel, playlistActions::create, icon = R.drawable.ic_add)
@@ -639,6 +670,7 @@ private fun PlaylistsList(state: CoreState, header: LibraryHeader) {
                     val playlist = p.value[i]
                     val subtitle = pluralStringResource(R.plurals.count_songs, playlist.entryCount, playlist.entryCount)
                     NavRow(
+                        modifier = Modifier.cascades(first, i).then(glides(rows)),
                         title = playlist.name,
                         subtitle = subtitle,
                         onClick = { nav.openPlaylist(playlist.id, playlist.name) },
@@ -677,7 +709,7 @@ private fun PlaylistsList(state: CoreState, header: LibraryHeader) {
 }
 
 @Composable
-private fun FavouritesList(state: CoreState, header: LibraryHeader) {
+private fun FavouritesList(state: CoreState, head: LibraryHead) {
     val graph = LocalGraph.current
     val nav = LocalNav.current
     val actions = rememberTrackActions()
@@ -685,11 +717,12 @@ private fun FavouritesList(state: CoreState, header: LibraryHeader) {
     val showMore: (String, SourceLibraryList) -> Unit = { plugin, list ->
         SourceLibraryModel.showMore(plugin, list, sourcePages.value)?.let { sourcePages.value = SourceLibraryModel.moreSent(sourcePages.value, plugin, list, graph.send(it)) }
     }
-    val listState = rememberLazyListState()
-    val favourites = rememberPagedSource(listState, state.libraryRevision, rowOffset = 2) { core, offset, limit -> core.favorites(offset, limit) }
+    val listState = head.listState()
+    val favourites = rememberPagedSource(listState, state.library.rows, rowOffset = 2) { core, offset, limit -> core.favorites(offset, limit).map { SongItem.of(it, favorite = true) } }
+    val first = rememberCascade(favourites.count > 0)
     val playing = state.nowPlaying?.track
-    LazyColumn(state = listState, modifier = Modifier.fillMaxSize().statusBarFade(), contentPadding = listPadding()) {
-        item(key = "header") { header {} }
+    LazyColumn(with(head) { Modifier.fillMaxSize().fades() }, listState, contentPadding = listPadding()) {
+        item(key = "header") { head.Title() }
         item(key = "play") {
             PlayButtons(
                 onPlay = { graph.send(Command.PlayCollection(CollectionRef.Favorites, 0, false)) },
@@ -699,26 +732,8 @@ private fun FavouritesList(state: CoreState, header: LibraryHeader) {
             )
         }
         pagedStates(favourites, R.drawable.ic_heart, R.string.favourites_empty_title, R.string.favourites_empty_body)
-        items(favourites.count, key = { i -> favourites[i]?.let { "f-$i-${it.track}" } ?: "pending-$i" }) { i ->
-            val row = favourites[i]
-            if (row != null) {
-                val subtitle = Labels.artistAlbum(row.artist, row.album)
-                val target = TrackTarget.ofRow(row, subtitle, favorite = true)
-                TrackRow(
-                    title = row.title,
-                    subtitle = subtitle,
-                    art = ArtKey.ofHash(row.artworkHash) ?: ArtKey.of(row.artwork),
-                    durationMs = row.durationMs,
-                    playing = row.track == playing,
-                    missing = row.missing,
-                    downloaded = row.downloaded,
-                    onClick = { graph.send(Command.PlayCollection(CollectionRef.Favorites, i, false)) },
-                    onMore = { actions.showFor(target) },
-                    heart = rememberHeart(row.track, known = true),
-                    returnKey = ReturnFocus.song(row.track),
-                    names = rememberNames(actions, target),
-                )
-            }
+        pagedItems(favourites, { "f:" + it.returnKey }, "song", { TrackRowWaiting() }) { i, song ->
+            SongItemRow(song, actions, song.track == playing, { graph.send(Command.PlayCollection(CollectionRef.Favorites, i, false)) }, Modifier.cascades(first, i))
         }
         // Then each signed-in source's likes: its songs, albums and artists (ADR-0024).
         sourceLibrarySections(

@@ -120,6 +120,8 @@ internal class SampleTimeline(lines: List<LyricLine>, dims: Map<Long, Int> = emp
             placeStarts = stays.map { it.first }.toLongArray(),
             placeLines = stays.map { it.second.toLong() }.toLongArray(),
             placeCurrent = stays.map { it.third },
+            // The core's own rule also asks how many letters it has for its length (docs/lyrics-model.md).
+            wordHeld = words.map { it.endMs - it.startMs >= 900 && it.text.length <= 12 },
         )
     }
 
