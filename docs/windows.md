@@ -107,17 +107,22 @@ window's thread decides whether frames are dropped, and what else happens meanwh
 * **A song's row is one panel** (`Controls/SongRow`) that puts three texts, a cover and a heart where they go: 16 elements with
   its container instead of 59. Nothing in it is bound part by part, the same words again cost nothing, and its play button, More and the level
   glyph are made when the row is first pointed at or plays.
+* **The other rows** (queue, artists, albums, playlists, a source's entries, downloads) have the place of their More button
+  (`Controls/RowMore`); the button itself is eight elements and is made when a row is first pointed at: 11 in place of 20.
 * **Lists inside a page** (a source's liked songs, what a search found) are `Controls/RowList`, which makes the rows in view.
   A `ListView` inside a `ScrollViewer` made all of them.
 * **A page follows only what it shows** (`PageViewModel.Shows`, the core's `library_revisions`). A song played and a heart
   change the library too, and every one of them had the page read its whole list again as a new one. What did change is read again into
   the rows that are there (`PagedList.Renew`, `Collections/Rows`), the pages in view first, so nobody loses their place, and
   `RowGlide` shows what came and went.
+* **The queue** says its next 50 entries; those paged in after them stay while it goes on (`QueueViewModel`, `Rows.Follow`) and are
+  read again in their places. They were dropped at every new song, which took whoever had scrolled down back to the top.
 * **Hearts** are one question for a page (`ViewModels/Hearts`), and one again for all rows when a heart was given elsewhere.
 * **Covers** (`Controls/Artwork`) are decoded as large as they are shown on the sharpest screen there is, not for 200 %.
   WinUI lets a picture's pixels go a second after the last element that shows it has left the window and decodes it again
   for the next one, so rows scrolled back to, and the page that Back returns to, were grey for a moment: the last ones stay, in a
-  collapsed panel of the window, up to 48 MB.
+  collapsed panel of the window, up to 48 MB. A source's cover whose rows have all been scrolled past is not fetched
+  (`ThumbnailService`, the core's `forget_source_artwork`).
 * **.NET's full collections stay out of what moves** (`Platform/FullCollections`). WinUI's .NET projection tells the collector of
   a thousand bytes for every reference to one of WinUI's objects, and once those are 4 MB, or a third of .NET's heap, .NET collects
   everything: every few thousand references, which is about once a second while the window is sized. A full collection asks every WinUI
@@ -126,9 +131,20 @@ window's thread decides whether frames are dropped, and what else happens meanwh
 * **The next song's cover** is fetched and decoded while the one before it plays (`PlayerViewModel.NextArtworkUri`), so it comes with it.
 * **How a long list scrolls** is measured in the smoke test's timed run (`Shell/SmokeScroll`) with a library of 3,000 songs: 8 rows a frame,
   which is a fast throw, and one in two frames, each with the time of a frame, the window's thread in it and .NET's collections. Runners
-  differ about threefold, so a row is also counted in plain lines of text measured on the same runner.
+  differ about threefold, so a row is also counted in plain lines of text measured on the same runner. What does not depend on the runner is
+  held to: a song's row has 18 elements at most, a source's 3,000 liked songs make only the rows in view, and a queue that is
+  scrolled down stays where it is when the next song begins.
 
-@@NUMBERS@@
+CI's runners have no graphics card, so more than half of such a frame is drawing. Before and now, 3,000 songs at 8 rows a frame (the
+runners before were a third faster):
+
+| | Before | Now |
+| --- | --- | --- |
+| 95 % of the frames within | 43–46 ms | 35 ms |
+| The longest frame | 189–255 ms | 37 ms |
+| The window's thread a row, in plain lines of text | 92 | 49 |
+| A playlist of 3,000, the longest frame | 156–171 ms | 38 ms |
+| The window sized on Songs, 95 % of the frames within | 109–216 ms | 80 ms |
 
 ### The language, the proxy, accounts and on-device models
 
