@@ -466,7 +466,7 @@ pub enum Command {
     /// the proxy it names now; blank forgets it. It goes to the keystore, never
     /// into the settings.
     SetProxyPassword {
-        password: String,
+        password: Password,
     },
     SetMuted {
         muted: bool,
