@@ -7,7 +7,7 @@ import AppKit
 import XCTest
 @testable import Jellyfesh
 
-/// The sample's songs and albums, again and again, as a large library has them.
+/// The sample's songs and albums, again and again, as a large library has them: ten songs on each of the albums.
 @MainActor
 enum LargeLibrary {
     static func client(_ sample: SampleLibrary, albums: Int = 600, songs: Int = 6_000) -> FakeCoreClient {
@@ -27,6 +27,7 @@ enum LargeLibrary {
             if index >= few.count {
                 song.id = Int64(100_000 + index)
                 song.title += " \(index)"
+                song.albumID = Int64(1_000 + some.count + index / 10)
             }
             return song
         }

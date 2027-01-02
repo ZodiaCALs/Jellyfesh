@@ -582,25 +582,32 @@ private struct SongColumns: Layout {
     private static let between: CGFloat = 1
 
     struct Sizes {
-        var ideal: [SongPart: CGSize] = [:]
+        /// Nil until they are asked for: the words are measured once, and not again as the cache is brought up to date.
+        private(set) var measured: [SongPart: CGSize]?
+        var ideal: [SongPart: CGSize] { measured ?? [:] }
         var title: CGSize { ideal[.title] ?? .zero }
         /// How high the line under the title is.
         var names: CGFloat { ideal.filter { $0.key != .title }.values.map(\.height).max() ?? 0 }
         var height: CGFloat { title.height + (names > 0 ? SongColumns.between + names : 0) }
+
+        mutating func measure(_ subviews: LayoutSubviews) {
+            guard measured == nil else { return }
+            var sizes: [SongPart: CGSize] = [:]
+            for subview in subviews { sizes[subview[SongPart.self]] = subview.sizeThatFits(.unspecified) }
+            measured = sizes
+        }
     }
 
-    func makeCache(subviews: Subviews) -> Sizes {
-        var sizes = Sizes()
-        for subview in subviews { sizes.ideal[subview[SongPart.self]] = subview.sizeThatFits(.unspecified) }
-        return sizes
-    }
+    func makeCache(subviews: Subviews) -> Sizes { Sizes() }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Sizes) -> CGSize {
+        cache.measure(subviews)
         let names: CGFloat = cache.ideal.filter { $0.key != .title }.values.reduce(0) { $0 + $1.width }
         return CGSize(width: proposal.width ?? max(cache.title.width, names), height: cache.height)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Sizes) {
+        cache.measure(subviews)
         let columns = cache.ideal[.album] != nil && RowColumns.albumColumn(rowWidth: bounds.width + beside)
         let widths = RowColumns.split(bounds.width, spacing: spacing)
         let width = columns ? widths.title : bounds.width
